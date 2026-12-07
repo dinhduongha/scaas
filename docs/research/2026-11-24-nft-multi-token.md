@@ -5,7 +5,7 @@
 Research of 2026-11-24 for the owner's request to look at NFTs (multi-NFT).
 Nothing here is built, specified or ruled, except where §8 records an owner answer of 2026-11-24. Every design
 below is a proposal. All SCaaS code named here is **UNAUDITED**
-([ARCH-POS-14](../decisions.md#ARCH-POS-14)).
+([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
 
 Tags:
 - **[F]** a fact with its source: a SCaaS fact cites a repository path or a rule id, an external fact a URL in §9;
@@ -55,7 +55,7 @@ EIP statuses were read on eips.ethereum.org on 2026-11-24.
 - The gap is not fungible items. It is **many distinct ids under one issuer**, often with **per-id state**: durability,
   seat, bar number, due date.
 - A `NormalToken` clone per id is possible today. But it means a clone per id (~45,000 gas each,
-  [CTR-TOK-18](../contracts/token-wrappers.md#CTR-TOK-18)), a factory record per id, and no atomic multi-id operation.
+  [CTR-TOK-0018](../contracts/token-wrappers.md#CTR-TOK-0018)), a factory record per id, and no atomic multi-id operation.
 - So the need is a **multi-token** in which some ids have supply 1, more than a pure ERC-721.
 
 ## 2. The standards survey
@@ -103,13 +103,13 @@ How SCaaS holds balances per family today [F]:
 
 | Family | SCaaS holding today |
 |---|---|
-| Solana | SPL and Token-2022 through `token_interface`, in a program-level `SmartKeyAccount` PDA; a mint that is `NonTransferable`, has a transfer hook or a transfer fee is refused at every transfer ([NET-SOL-09](../networks/solana.md#NET-SOL-09)) |
-| NEAR | per-token records; the relayer pays storage ([NET-NEAR-09](../networks/near.md#NET-NEAR-09)) |
-| Algorand | **app boxes, not ASAs**: "An ASA needs the receiver's opt-in, which a UA id cannot give" ([algorand.md §1](../networks/algorand.md#overview)); `OptIn` refused everywhere ([NET-ALG-04](../networks/algorand.md#NET-ALG-04)) |
+| Solana | SPL and Token-2022 through `token_interface`, in a program-level `SmartKeyAccount` PDA; a mint that is `NonTransferable`, has a transfer hook or a transfer fee is refused at every transfer ([NET-SOL-0009](../networks/solana.md#NET-SOL-0009)) |
+| NEAR | per-token records; the relayer pays storage ([NET-NEAR-0009](../networks/near.md#NET-NEAR-0009)) |
+| Algorand | **app boxes, not ASAs**: "An ASA needs the receiver's opt-in, which a UA id cannot give" ([algorand.md §1](../networks/algorand.md#overview)); `OptIn` refused everywhere ([NET-ALG-0004](../networks/algorand.md#NET-ALG-0004)) |
 | Soroban | own SEP-41 contract; `approve` only to a contract spender ([soroban.md §4](../networks/soroban.md#contracts)) |
 | Aptos | the `Account` object's primary fungible stores ([aptos.md §2](../networks/aptos.md#accounts)) |
-| Sui | a shared `Account<T>` per subject ([NET-SUI-01](../networks/sui.md#overview)) |
-| TON | a Tact jetton whose wallet verifies `SignedOp` ([NET-TON-04](../networks/ton.md#NET-TON-04)) |
+| Sui | a shared `Account<T>` per subject ([NET-SUI-0001](../networks/sui.md#overview)) |
+| TON | a Tact jetton whose wallet verifies `SignedOp` ([NET-TON-0004](../networks/ton.md#NET-TON-0004)) |
 | Cosmos | CW20 with a contract-level meta-op; allowances only to contract spenders ([cosmos.md §4](../networks/cosmos.md#contracts)) |
 | Hedera | HTS only behind an EVM wrapper; HTS allowances cannot be restricted ([hedera.md §7](../networks/hedera.md#hts)) |
 
@@ -117,15 +117,15 @@ The native NFT standards (§9 sources) and how each maps:
 
 | Family | Native standard (status) | Maps | Does not map |
 |---|---|---|---|
-| Solana | **Metaplex Core** (Metaplex: "the recommended NFT standard for new projects"): one account per asset, plugins (royalties enforced by default, freeze, permanent delegates), collections. **Token Metadata** (legacy): an SPL mint with supply 1 and 0 decimals, a metadata PDA, a master edition; pNFTs freeze the token account and route every operation through rule sets. **Bubblegum v2** compressed NFTs: leaves of a concurrent Merkle tree, read through the DAS API. **Token-2022**: `MetadataPointer` / `TokenMetadata`, `NonTransferable`, group and member pointers | Core assets owned by the `SmartKeyAccount` PDA and moved by its CPI [I]; a Token-2022 mint of supply 1 per unique id in the existing `token_interface` path [I] | `NonTransferable` mints are refused by NET-SOL-09 today, so a soulbound id needs that policy revisited for this kind. pNFT rule sets and the Bubblegum proofs are extra programs and accounts per operation. Bubblegum v2: Phantom, Solflare and Backpack can display but not transfer them yet; Magic Eden and Tensor do not support them yet |
-| NEAR | **NEP-171** core (Final), NEP-177 metadata, NEP-178 approvals, NEP-181 enumeration, NEP-199 royalties (all Final). **NEP-245** multi-token (Final): `mt_transfer`, `mt_batch_transfer`, `mt_transfer_call` with `mt_on_transfer` | **NEP-245 maps almost 1:1 onto an ERC-6909-shaped kind**, batch included. The SCaaS path adds a signed `MetaOp` entry beside the native ones | NEP-178 approvals (refused for non-contracts, CTR-TOK-01's rule); `*_transfer_call` is a callback, off by default as on EVM; the native 1 yoctoNEAR deposit sits on the relayer's side |
+| Solana | **Metaplex Core** (Metaplex: "the recommended NFT standard for new projects"): one account per asset, plugins (royalties enforced by default, freeze, permanent delegates), collections. **Token Metadata** (legacy): an SPL mint with supply 1 and 0 decimals, a metadata PDA, a master edition; pNFTs freeze the token account and route every operation through rule sets. **Bubblegum v2** compressed NFTs: leaves of a concurrent Merkle tree, read through the DAS API. **Token-2022**: `MetadataPointer` / `TokenMetadata`, `NonTransferable`, group and member pointers | Core assets owned by the `SmartKeyAccount` PDA and moved by its CPI [I]; a Token-2022 mint of supply 1 per unique id in the existing `token_interface` path [I] | `NonTransferable` mints are refused by NET-SOL-0009 today, so a soulbound id needs that policy revisited for this kind. pNFT rule sets and the Bubblegum proofs are extra programs and accounts per operation. Bubblegum v2: Phantom, Solflare and Backpack can display but not transfer them yet; Magic Eden and Tensor do not support them yet |
+| NEAR | **NEP-171** core (Final), NEP-177 metadata, NEP-178 approvals, NEP-181 enumeration, NEP-199 royalties (all Final). **NEP-245** multi-token (Final): `mt_transfer`, `mt_batch_transfer`, `mt_transfer_call` with `mt_on_transfer` | **NEP-245 maps almost 1:1 onto an ERC-6909-shaped kind**, batch included. The SCaaS path adds a signed `MetaOp` entry beside the native ones | NEP-178 approvals (refused for non-contracts, CTR-TOK-0001's rule); `*_transfer_call` is a callback, off by default as on EVM; the native 1 yoctoNEAR deposit sits on the relayer's side |
 | Algorand | **ASA** (total 1, decimals 0) with **ARC-3** (Final), **ARC-19** (Final; mutable CID in the reserve address), **ARC-69** (Final; JSON in the note). **ARC-72** (Living): an app-based NFT with `arc72_ownerOf`, `arc72_transferFrom`, optional approvals | **ARC-72's shape** in SCaaS app boxes, keyed (id, holder) [I] | **ASA-based NFTs do not map**: the receiver's opt-in, which a UA id cannot give (the same reason SCaaS tokens are not ASAs). No multi-token ARC was found |
-| Soroban | **SEP-0050** (Draft v0.1.0): ERC-721-like, `approve(…, live_until_ledger)`, `approve_for_all`. **OpenZeppelin Stellar** NFT module (v0.8.0): Base, Enumerable or Consecutive, Burnable, Royalties | the SEP-50 shape for unique ids, signed through Soroban authorization ([NET-SOR-01](../networks/soroban.md#overview)) | `approve` / `approve_for_all` to non-contracts. No multi-token SEP was found |
+| Soroban | **SEP-0050** (Draft v0.1.0): ERC-721-like, `approve(…, live_until_ledger)`, `approve_for_all`. **OpenZeppelin Stellar** NFT module (v0.8.0): Base, Enumerable or Consecutive, Burnable, Royalties | the SEP-50 shape for unique ids, signed through Soroban authorization ([NET-SOR-0001](../networks/soroban.md#overview)) | `approve` / `approve_for_all` to non-contracts. No multi-token SEP was found |
 | Aptos | **Digital Asset** standard: a token is an object in a collection; `object::transfer` without opt-in; soulbound by `disable_ungated_transfer` and `aptos_token::mint_soul_bound` | unique ids as objects owned by the SCaaS `Account` object; fungible ids as fungible assets in its primary stores [I] | royalty enforcement on chain (not stated in the docs) |
 | Sui | objects with `key` (+ `store` for `public_transfer`). **Kiosk** and `TransferPolicy<T>`: a purchase returns a `TransferRequest` that must satisfy the policy's rules (royalty, for example); a policy enforces nothing by default | unique ids as objects held inside the subject's shared account (a dynamic object field), so a meta-op can move them as it moves `Balance<T>` today [I] | Kiosk sales would be a second path with its own policy; a `key`-only type cannot leave its module's rules |
 | TON | **TEP-62**: one contract per item plus a collection; TEP-64 content; TEP-66 royalty parameters; **TEP-85** SBT | item contracts that verify a `SignedOp` as the GRAM wallet does [I]; fungible ids as one jetton master per id | one contract per item makes a 10,000-item collection 10,000 deploys; no on-chain owner query (asynchronous). No multi-token TEP was found |
 | Cosmos | **CW-721** (cw-nfts v0.22.0, community-maintained): `TransferNft`, `SendNft` → `ReceiveNft`, per-token `Approve` with expiry, `ApproveAll`. **CW-1155** was removed from cw-plus in 2022 and is not in cw-nfts | the CW-721 shape for unique ids with a contract-level signed op | `Approve` / `ApproveAll` to non-contracts; `SendNft`'s hook (off by default). The multi-token would be our own |
-| Hedera | HTS NFTs (not checked in this round, §9) | the EVM kind under `IS_HEDERA`, as for the token wrappers | an HTS NFT directly: protocol allowances cannot be restricted ([NET-HED-04](../networks/hedera.md#NET-HED-04)) |
+| Hedera | HTS NFTs (not checked in this round, §9) | the EVM kind under `IS_HEDERA`, as for the token wrappers | an HTS NFT directly: protocol allowances cannot be restricted ([NET-HED-0004](../networks/hedera.md#NET-HED-0004)) |
 
 **One rule on every chain [I].** The common rule is not a standard's ABI. It is:
 
@@ -145,23 +145,23 @@ contract). Wallet display of the native standards is a by-product, not the rule.
 ### 4.1 No `approve`, no `setApprovalForAll`
 
 The rule [F]:
-- **[CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01):** only a contract may call `approve`, a spender must be a
+- **[CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001):** only a contract may call `approve`, a spender must be a
   contract, and only a contract may call `transferFrom`. No permit, no meta-tx `approve`. A UA has no `uaApprove`
-  ([CTR-UA-27](../contracts/accounts.md#CTR-UA-27)).
+  ([CTR-UA-0027](../contracts/accounts.md#CTR-UA-0027)).
 - Contract accounts (a Safe, `SmartKeyAccount`) approve through their own call path.
 
 What replaces allowances today [F]:
-- **service pull** ([CTR-MTX-32](../contracts/metatx.md#CTR-MTX-32)): one signed transfer bound to the service and one
+- **service pull** ([CTR-MTX-0032](../contracts/metatx.md#CTR-MTX-0032)): one signed transfer bound to the service and one
   operation;
-- **mandates** ([CTR-ACC-06](../contracts/mandates.md#CTR-ACC-06)): a `MandateWallet` pays under caps;
-- **DEX orders** ([CTR-DEX-15](../contracts/dex.md#CTR-DEX-15)): the sell token verifies the order and moves funds only
+- **mandates** ([CTR-ACC-0006](../contracts/mandates.md#CTR-ACC-0006)): a `MandateWallet` pays under caps;
+- **DEX orders** ([CTR-DEX-0015](../contracts/dex.md#CTR-DEX-0015)): the sell token verifies the order and moves funds only
   into `dex`;
-- **liquidity orders** ([CTR-DEX-30](../contracts/dex.md#CTR-DEX-30)), which also refuse `setApprovalForAll`
+- **liquidity orders** ([CTR-DEX-0030](../contracts/dex.md#CTR-DEX-0030)), which also refuse `setApprovalForAll`
   (`0xa22cb465`) in every DEX interaction.
 
 **What interop is lost [I].**
 - An EOA or UA holder cannot list on OpenSea / Seaport, because Seaport needs an approval to its contract or conduit (§2).
-- A contract-wallet holder could approve a Seaport conduit, which is a contract and therefore allowed by CTR-TOK-01.
+- A contract-wallet holder could approve a Seaport conduit, which is a contract and therefore allowed by CTR-TOK-0001.
   That works only if the kind speaks ERC-721 or 1155.
 - Blur-style operator listings are lost the same way.
 - Wallet galleries and indexers that read ERC-721 / 1155 events lose the kind unless it emits those events.
@@ -176,10 +176,10 @@ What replaces allowances today [F]:
 
 Holders [F]:
 - Holders are UA ids (`bytes32`). Derived UAs live in a separate `bytes32` ledger, seen by ERC-20 observers as the
-  sub-ledger of `UA_POOL` ([CTR-UA-18](../contracts/accounts.md#CTR-UA-18)).
+  sub-ledger of `UA_POOL` ([CTR-UA-0018](../contracts/accounts.md#CTR-UA-0018)).
 - Every operation open to a native id is open to a registered signing UA, sender and receiver alike
-  ([CTR-UA-27](../contracts/accounts.md#CTR-UA-27)).
-- A 7702-delegated caller is refused (`CallerDelegated`, [CTR-UA-24](../contracts/accounts.md#CTR-UA-24)).
+  ([CTR-UA-0027](../contracts/accounts.md#CTR-UA-0027)).
+- A 7702-delegated caller is refused (`CallerDelegated`, [CTR-UA-0024](../contracts/accounts.md#CTR-UA-0024)).
 
 Receivers [I]:
 - Under no-7702, a receiver that runs code is a deployed contract, never an EOA. A derived UA has no code at all.
@@ -195,7 +195,7 @@ Receivers [I]:
 
 Today [F]:
 - The integration's commitment format: `commitment = keccak256(abi.encode(REC_TAG, salt, payloadHash))`, where
-  `payloadHash = SHA-256(JCS(payload))` ([INT-ERP-23](../integration.md#INT-ERP-23)).
+  `payloadHash = SHA-256(JCS(payload))` ([INT-ERP-0023](../integration.md#INT-ERP-0023)).
 - A hash of a guessable payload is not a commitment.
 
 Proposal [I]:
@@ -212,7 +212,7 @@ Proposal [I]:
 - **Per-unit state (durability)** belongs in the game's own contract, keyed by (collection, id), not in the NFT kind. The
   kind stays generic and its audit surface small.
 
-**Arweave [F].** [ARCH-POS-19](../decisions.md#ARCH-POS-19) makes Arweave "a store of ciphertext only": PqChat messages and
+**Arweave [F].** [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) makes Arweave "a store of ciphertext only": PqChat messages and
 images, and files in messages and vault items, encrypted on the client.
 - Public NFT media on Arweave is **outside that ruling**: owner question Q3.
 - The Arweave credit payer in [sponsorship.md](../node/sponsorship.md) is SPECIFIED, nothing built.
@@ -225,10 +225,10 @@ The factory today [F]:
 - `TokenKind` is a fixed enum 0–13 in `IOpenFactory.sol`.
 - The generic catalogue takes **a new class or kind without a factory change**: `ReleaseId {contractClass ≥ 3, kind,
   version}`, `publishClassEnv`, `deployImplementation`, `setClassKindEnabled`, `createInstance`
-  ([CTR-TOK-28](../contracts/token-wrappers.md#CTR-TOK-28)).
-- Class 3 is `PqChat` ([CTR-CHAT-02](../contracts/pqchat.md#CTR-CHAT-02)) and class 4 is `PqVault` (owner 2026-11-17, O6
+  ([CTR-TOK-0028](../contracts/token-wrappers.md#CTR-TOK-0028)).
+- Class 3 is `PqChat` ([CTR-CHAT-0002](../contracts/pqchat.md#CTR-CHAT-0002)) and class 4 is `PqVault` (owner 2026-11-17, O6
   (a)).
-- Every instance is a clone with its `ChainEnv` appended ([CTR-TOK-29](../contracts/token-wrappers.md#CTR-TOK-29)).
+- Every instance is a clone with its `ChainEnv` appended ([CTR-TOK-0029](../contracts/token-wrappers.md#CTR-TOK-0029)).
 
 The kind [I]:
 - The kind is a **new generic class**, for example class 5, `MultiToken`, kind 0, or a kind per variant (plain,
@@ -239,16 +239,16 @@ The kind [I]:
   - one EIP-712 domain per collection.
 - A game may still keep its fungible currencies as `NORMAL` tokens. The guide's one-token-per-kind items stay valid.
 
-**Features and bits** [F for the bit table, `smartcontracts/vectors/governance/governance_bits.json`; [CTR-GOV-10](../decisions.md#ctr-gov-10--bit-bands-0-127-one-meaning-128-255-per-application-none-refused);
+**Features and bits** [F for the bit table, `smartcontracts/vectors/governance/governance_bits.json`; [CTR-GOV-0010](../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused);
 the rest I]:
 
 | Feature | Bit | Notes |
 |---|---|---|
 | Define ids, mint | 1 `MINTABLE` (power) | minting is by holders of the role. Defining a new id could be the same power or a new one (Q5) |
-| Holder burn / role burn | 2 `BURNABLE` / 30 `BURNER` | exclusive, as on tokens ([CTR-GOV-29](../decisions.md#CTR-GOV-29)); the recipe contract holds `BURNER` |
+| Holder burn / role burn | 2 `BURNABLE` / 30 `BURNER` | exclusive, as on tokens ([CTR-GOV-0029](../decisions.md#CTR-GOV-0029)); the recipe contract holds `BURNER` |
 | Supply cap per id | none: an immutable field of the id's definition | cap 1 = unique; cap 0 refused or "uncapped" (Q5) |
 | Non-transferable (soulbound) | **new capability bit**, plus a per-id flag at definition | the contract-wide bit allows the per-id flag. ERC-5192 `locked(id)` is a 721 extension; we would expose the view without claiming the id |
-| Regulated (freeze, pause, allow / deny, KYC) | 5, 7, 8, 9, 28 | only in a regulated variant, as for tokens ([CTR-GOV-03](../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)); per-id freeze would be a new meaning of 5, so a separate bit |
+| Regulated (freeze, pause, allow / deny, KYC) | 5, 7, 8, 9, 28 | only in a regulated variant, as for tokens ([CTR-GOV-0003](../decisions.md#ctr-gov-0003--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)); per-id freeze would be a new meaning of 5, so a separate bit |
 | Royalties | **new power bit** | `royaltyInfo(id, price)` per ERC-2981, voluntary by the EIP's own words; enforced only by the SCaaS market (§4.7) |
 | Per-id metadata freeze | **new power bit** (set and append versions), its freeze one-way | locked at creation means "metadata frozen at definition" |
 | Recipes | none in the kind | a recipe contract holds `MINTABLE` and `BURNER` (item-economies §6); inside one collection it is one call |
@@ -263,9 +263,9 @@ the rest I]:
 [F]:
 - `NormalToken` is 14,100 B runtime and its body module `NormalTokenA` 25,073 B; `PqVault` is 31,786 B
   (`smartcontracts/evm/size-baseline.json`).
-- The ceiling is 131,072 B on the reset chain ([CTR-TOK-24](../contracts/token-wrappers.md#CTR-TOK-24)).
+- The ceiling is 131,072 B on the reset chain ([CTR-TOK-0024](../contracts/token-wrappers.md#CTR-TOK-0024)).
 - Every release fits one transaction and no release needs a code limit above 65,536 B
-  ([CTR-TOK-30](../contracts/token-wrappers.md#CTR-TOK-30)).
+  ([CTR-TOK-0030](../contracts/token-wrappers.md#CTR-TOK-0030)).
 - Sepolia accepts 65,536 B runtime ([networks/evm.md](../networks/evm.md)).
 
 Estimate [E]:
@@ -296,8 +296,8 @@ Inference [I]:
 
 [F]:
 - `TradeOrder` / `UATradeOrder` carry `receiveToken` (an address) and amounts, **no id** (`src/trade/ITradeToken.sol`).
-- The sell token verifies the order ([CTR-DEX-15](../contracts/dex.md#CTR-DEX-15)).
-- The DEX is class 2 with its own typed catalogue path ([CTR-TOK-28](../contracts/token-wrappers.md#CTR-TOK-28): "tokens
+- The sell token verifies the order ([CTR-DEX-0015](../contracts/dex.md#CTR-DEX-0015)).
+- The DEX is class 2 with its own typed catalogue path ([CTR-TOK-0028](../contracts/token-wrappers.md#CTR-TOK-0028): "tokens
   and the DEX keep their typed paths").
 
 Inference [I]:
@@ -314,9 +314,9 @@ Inference [I]:
 
 [F]:
 - PQZ and Zether are separate layers on the token kinds 2–5 and 10–13
-  ([CTR-TOK-21](../contracts/token-wrappers.md#CTR-TOK-21)).
+  ([CTR-TOK-0021](../contracts/token-wrappers.md#CTR-TOK-0021)).
 - Ciphertexts stay in state (AGENTS.md "Never lose ciphertext").
-- Nothing decrypts a ciphertext someone else chose ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
+- Nothing decrypts a ciphertext someone else chose ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
 
 Inference [I]. Later work, in two different problems:
 - **Hidden amounts of a fungible id.** A PQZ layer per (holder, id): one ciphertext per holder per id in state, in the
@@ -327,13 +327,13 @@ Inference [I]. Later work, in two different problems:
   today's Zether.
 - Zether would be a separate classical design with the same split. Keep the two apart.
 - What can be private today without new cryptography: the metadata document. Store a salted commitment on chain and share
-  the document by the hybrid KEM, which is outside ARCH-POS-13 by its Change of 2026-11-13.
+  the document by the hybrid KEM, which is outside ARCH-POS-0013 by its Change of 2026-11-13.
 
 ## 5. Design options and a recommendation
 
 | | (A) ERC-6909-shaped, typed `mtx*`, no callbacks | (B) ERC-1155-compatible with callbacks, plus an adapter | (C) ERC-721 for unique ids, beside `decimals 0` | (D) hybrid: an id class is fungible or unique (ERC-3525 slots) |
 |---|---|---|---|---|
-| Interop | ERC-6909 readers; no Seaport; NEP-245 alike | wallets and Seaport for contract-wallet holders only (CTR-TOK-01 still bars EOAs) | widest wallet display; Seaport for contract-wallet holders only | ERC-3525 readers are few |
+| Interop | ERC-6909 readers; no Seaport; NEP-245 alike | wallets and Seaport for contract-wallet holders only (CTR-TOK-0001 still bars EOAs) | widest wallet display; Seaport for contract-wallet holders only | ERC-3525 readers are few |
 | Safety | no hook, no reentrancy point added | mandatory hook on every transfer and mint to a contract | hook only on `safeTransferFrom`; the kind could offer only `transferFrom` | ERC-3525 has `onERC3525Received` |
 | Gas | one slot per (holder, id); with the cap-1 owner slot of §4.6, as 721 for unique ids | as A plus the hook call | one owner slot per id; cheapest for unique ids | value moves between ids add writes |
 | Code size [E] | smallest: no hooks, no `{id}` URI logic | larger: hooks, batch hooks, ERC-1155 metadata | small, but a second kind is needed for fungible ids | largest: slots, value allowances |
@@ -346,7 +346,7 @@ Inference [I]. Later work, in two different problems:
 - gives each id a metadata hash and URI and a soulbound flag;
 - has typed `mtx*` entries for every state change, relayable at fee 0;
 - has no callbacks;
-- allows `approve` / `setOperator` only between contracts, as CTR-TOK-01 does for tokens.
+- allows `approve` / `setOperator` only between contracts, as CTR-TOK-0001 does for tokens.
 
 Reasons:
 1. One collection serves stackable, numbered and unique ids alike.
@@ -355,10 +355,10 @@ Reasons:
 4. NEAR has the same standard (NEP-245).
 
 (C) wins on wallet display for unique ids, but needs a second kind for fungible ids and still cannot reach Seaport for EOA
-or UA holders. That limit comes from CTR-TOK-01, not from the standard.
+or UA holders. That limit comes from CTR-TOK-0001, not from the standard.
 
 **ERC-165 [I].** The kind reports:
-- `0x01ffc9a7` (ERC-165) and `0x0f632fb3` (ERC-6909). The CTR-TOK-01 restriction is disclosed as for SCaaS ERC-20s,
+- `0x01ffc9a7` (ERC-165) and `0x0f632fb3` (ERC-6909). The CTR-TOK-0001 restriction is disclosed as for SCaaS ERC-20s,
   whose `approve` is likewise contract-only;
 - `0x2a55205a` (ERC-2981) only when the royalty bit is set.
 
@@ -373,7 +373,7 @@ the twin follows ERC rules (approvals, hooks), not SCaaS rules.
 
 Node [F, rules; the rows are I]:
 - The node builds every call from named fields and refuses hex (`HEX_DATA_REFUSED`,
-  [NODE-JOB-20](../node/job-api.md#NODE-JOB-20)).
+  [NODE-JOB-0020](../node/job-api.md#NODE-JOB-0020)).
 - Allow-lists stay equal to the contract's per kind, in both directions: `typed.rs` `TYPED` / `PLAIN` rows and
   `guard.rs` against `mtxSelectors`, `_uaAllowed` and `selector_audit.json` (AGENTS.md "Node").
 - The kind brings new rows: `defineId`, `mint`, `transfer`, `batchTransfer`, `burn`, `setMetadata`, `freezeMetadata`,
@@ -385,7 +385,7 @@ Indexer [F]:
   ([indexer-feeds.md §2](../node/indexer-feeds.md#event-normalization)).
 - The kind needs a `token_id` field and its `Transfer(caller, sender, receiver, id, amount)` events normalized. An
   ownership feed answers "who holds id X" and "what does UA Y hold", through finality and the event-set quorum
-  ([NODE-IDX-02](../node/indexer-feeds.md#NODE-IDX-02)).
+  ([NODE-IDX-0002](../node/indexer-feeds.md#NODE-IDX-0002)).
 - Job shape changes need a note for operators (AGENTS.md "Traps").
 
 SDK and clients [F, rules]:
@@ -397,15 +397,15 @@ SDK and clients [F, rules]:
   mint, transfer, batch, burn, metadata, read ownership), and a wallet display of the id's metadata after its hash is
   checked.
 - Fees [F]: `MetaTxBase`'s `_chargeFee` reverts unless the fee mode is `NONE`
-  ([CTR-MTX-22](../contracts/metatx.md#CTR-MTX-22)). A token fee for the relayer goes through `RelayFeeRouter`
-  ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)). Fee 0 is always relayable.
+  ([CTR-MTX-0022](../contracts/metatx.md#CTR-MTX-0022)). A token fee for the relayer goes through `RelayFeeRouter`
+  ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)). Fee 0 is always relayable.
 
 ## 7. The pre-freeze question
 
 **Can come after the freeze, as a new catalogue class, with no change to deployed contracts:**
-- the factory: the generic path takes class ≥ 3 with no factory change, [F] CTR-TOK-28;
+- the factory: the generic path takes class ≥ 3 with no factory change, [F] CTR-TOK-0028;
 - the UA registry: a chain-bound signature for any contract and purpose already works
-  ([CTR-UA-45](../contracts/accounts.md#CTR-UA-45) path (B)), and the `metatx` purpose covers `UAMetaTransaction`
+  ([CTR-UA-0045](../contracts/accounts.md#CTR-UA-0045) path (B)), and the `metatx` purpose covers `UAMetaTransaction`
   ([accounts.md §1.5](../contracts/accounts.md#15-keys-purposes-tags)). No new purpose is needed [I];
 - the bits: data plus the new release's constants [I];
 - the DEX and an id market: new releases;
@@ -415,12 +415,12 @@ SDK and clients [F, rules]:
 
 The facts [F]:
 - A role holder that is a derived UA, a PQ key or an `msig` acts through the chain's `GovernanceRouter`, which
-  authenticates it and calls the target. The token reads `_govSubject()` ([CTR-TOK-22](../contracts/token-wrappers.md#CTR-TOK-22)).
+  authenticates it and calls the target. The token reads `_govSubject()` ([CTR-TOK-0022](../contracts/token-wrappers.md#CTR-TOK-0022)).
 - The router's ops are a **closed table**. Its mint is `mtxMint` for `mint(to, amount, chainUid_)`; no op takes an id. The
   governance spec says "a closed table takes none later"
   ([2026-11-02-governance.md](../superpowers/specs/2026-11-02-governance.md) §3.2, "Another router").
 - The router is set once per chain by `configureChain` and appended to every clone's `ChainEnv` (`OpenFactory.sol`,
-  CTR-TOK-29).
+  CTR-TOK-0029).
 - The admin ops (`mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxDisableFeature`, `mtxTransferAdmin`, …) take a
   `target` and already work on any governed contract.
 
@@ -430,11 +430,11 @@ The options [I]:
   ABI before the kind is specified.
 - **P2.** The kind's role holders act directly when native. A derived or PQ holder acts through an issuer contract (as the
   recipe contract does) that checks the UA itself through `requireAuthorized`. No router change, but parity
-  (CTR-UA-27) then rests on that contract.
+  (CTR-UA-0027) then rests on that contract.
 - **P3.** A second router, "another child of `GovernanceRouterBase` with one typed entry per power"
   (governance spec §3.2). The kind's release would read it from its own env `deps` instead of `ChainEnv.govRouter`. It
   inherits every admin op. This needs no change to deployed code if a generic release may name its router in `deps`;
-  that is to be checked against `validateEnv` and the module checks of CTR-TOK-28 / CTR-TOK-30.
+  that is to be checked against `validateEnv` and the module checks of CTR-TOK-0028 / CTR-TOK-0030.
 
 **Answer [I].** Nothing *must* land before the EVM freeze **if P3 holds**. The kind is a new catalogue class after the
 freeze. Only the bit numbers and the class number should be reserved early, as documentation. If P3 does not hold, P1 is
@@ -463,7 +463,7 @@ at the branch point `origin/ua-rs-sign`. No `src/` change. All code named is **U
   release pins the router's code hash through `implArgs`, which the approval key binds. `SaltedEIP712` keeps `address(this)` and
   the separator as immutables (`:35`, `:37`), so a router's code hash names one deployment.
 - A rogue router named by a release speaks for anyone on that release's instances only (`test_p3_rogueRouter_bindsOnlyItsRelease`).
-  That is acceptable because a release and its env are governance's choice, as the env registry is under CTR-UA-67.
+  That is acceptable because a release and its env are governance's choice, as the env registry is under CTR-UA-0067.
 - Mutants, red: the release reading `ChainEnv.govRouter` instead fails 6 of 8 P3 tests at `NotAdmin(pad(r2))`. With
   `validateEnv`'s pin removed, the rogue dep passes.
 - **Limit.** `MetaTokenBase._govRouter` (`MetaTokenBase.sol:158`) and `SCaaSDexAdmin._govRouter` (`SCaaSDexAdmin.sol:58`) are
@@ -481,17 +481,17 @@ reach forward.
   with `UAUnauthorized(msig2)` (`UARegistry.sol:904-912`: holder 0, `via(0)` false).
 - **Q2:** a kind only generation 2 has (`mldsa65`) is refused the same way, `UAUnauthorized(pq65)`. It is never `UAConfig`.
 - **Controls:** a router bound to generation 2 serves holders of both generations (the walk back hands the check to the holder,
-  CTR-UA-60). A mutant that binds the chain's router to generation 2 turns both refusals green.
-- **Consequence:** a token from an env naming generation 2 (CTR-UA-67) checks its own `mtx*` on generation 2, but its
+  CTR-UA-0060). A mutant that binds the chain's router to generation 2 turns both refusals green.
+- **Consequence:** a token from an env naming generation 2 (CTR-UA-0067) checks its own `mtx*` on generation 2, but its
   governance goes through the generation-1 router. A PQ role holder of a generation-2-only kind cannot act, which breaks
-  CTR-UA-27 parity. P3 helps only new releases that name a router bound to the newer generation. Instances of the existing
+  CTR-UA-0027 parity. P3 helps only new releases that name a router bound to the newer generation. Instances of the existing
   kinds keep `ChainEnv.govRouter`.
 - **Smallest pre-freeze fix (proposal, not built):** the router authenticates a factory-made target through the target's own
   env registry.
   - The router takes the factory as a constructor immutable (it is deployed before `configureChain`).
   - In `_uaCall` it uses the registry of `ChainEnv` (code offset 77) when `factory.infoOf(target)` names an instance, and its own
     registry otherwise (the factory itself, a compliance registry, applications).
-  - That registry passed the CTR-UA-67 line check when its env was published, so governance and the token's own path use one
+  - That registry passed the CTR-UA-0067 line check when its env was published, so governance and the token's own path use one
     generation. It costs one staticcall and one `EXTCODECOPY`.
   - What changes: `GovernanceRouterBase` (frozen). It must not trust a registry the target merely answers: a fake one could burn
     a victim's router nonce on any lane.
@@ -534,7 +534,7 @@ reach forward.
   before the freeze.
 
 **Owner answers (2026-11-24).** Q10: owner direction, no ruling on the options yet; they are evaluated in §7.2. Q11 and
-Q12: R-b plus opt-in user routers, ruled in [CTR-GOV-32](../contracts/token-wrappers.md#CTR-GOV-32). Q13: yes, built (the `virtual`
+Q12: R-b plus opt-in user routers, ruled in [CTR-GOV-0032](../contracts/token-wrappers.md#CTR-GOV-0032). Q13: yes, built (the `virtual`
 keywords, no bytecode change). The answers are in §8.
 
 ### 7.2 Registry generations and the router: G1 against G3
@@ -545,7 +545,7 @@ branch. All code named is **UNAUDITED**.
 
 **Chosen: G1** (owner 2026-11-24: G1 before the freeze; then: the check covers every
 governed app, not only tokens). Built on branch `router-g1` as
-[CTR-GOV-33](../contracts/token-wrappers.md#CTR-GOV-33), with the nonces keyed by `(registry, id)` (§7.2.7). The analysis below
+[CTR-GOV-0033](../contracts/token-wrappers.md#CTR-GOV-0033), with the nonces keyed by `(registry, id)` (§7.2.7). The analysis below
 is kept as it was written before the ruling.
 
 #### 7.2.1 In plain words
@@ -557,7 +557,7 @@ is kept as it was written before the ruling.
   kinds (for example `mldsa65`) and new records. A later generation can read every earlier one (it walks back), but an
   earlier one never sees a later one (`UARegistry.sol:996-1002`).
 - Today the router is bound to **one** generation, a constructor immutable (`UAMetaTxBase.sol:35`, `:51`). The factory may
-  publish an env whose registry is a later generation (CTR-UA-67, `OpenFactory.sol:981-987`), but every instance still gets
+  publish an env whose registry is a later generation (CTR-UA-0067, `OpenFactory.sol:981-987`), but every instance still gets
   the one router (`_chainEnv`, `OpenFactory.sol:1002-1005`). So a token made on a generation-2 env checks its own signed calls
   on generation 2, while its governance is checked on generation 1. A role holder that only generation 2 knows is refused
   (`UAUnauthorized`, the four `RouterRegistryLineTest` tests).
@@ -633,7 +633,7 @@ the op's calldata; the real change passes `_uaCall`'s `target`; the fixture answ
 under G1, through the router too. Already-deployed tokens stay on generation 1 under both G1 and G3. A G1 router must be
 deployed with the next chain reset; the router on the SCaaS testnet today has no `FACTORY`.
 
-**Parity (CTR-UA-27): holds by construction.** Governance and the token's own signed calls use the same generation, so a
+**Parity (CTR-UA-0027): holds by construction.** Governance and the token's own signed calls use the same generation, so a
 holder that can sign a transfer can sign a governance op, and the other way round.
 
 **Replay.** One router, one EIP-712 domain, as today. The signature names `target`, so the registry chosen is a function of
@@ -642,7 +642,7 @@ signed data. A UA id is held in one generation only (a later generation refuses 
 
 **Risks.**
 - *A fake registry.* The router believes only a registry the factory wrote into a factory-made clone, and that registry
-  passed the env line check when the admin published the env (CTR-UA-67). That is the trust the token's own signed path
+  passed the env line check when the admin published the env (CTR-UA-0067). That is the trust the token's own signed path
   already has; G1 adds none for the token. A target that merely answers a registry is never asked.
 - *Nonce burning.* If the admin publishes an env with a bad registry, that registry could pass any id for calls to that env's
   instances. The router's nonces are shared, so such calls could burn any victim's router nonce on a lane (a denial of
@@ -682,7 +682,7 @@ to read its env, which the `virtual` keywords now allow. Per kind:
 
 | Kind | Router in its next version | What that version needs |
 |---|---|---|
-| Normal, Wrapped (kinds 0, 1) | `deps[0]` (unused today) | the override in the release and in every body module (the generated faces, `script/modules/gen_faces.py`; CTR-TOK-30), `validateEnv` pinning the catalogue row; a new env and release per generation |
+| Normal, Wrapped (kinds 0, 1) | `deps[0]` (unused today) | the override in the release and in every body module (the generated faces, `script/modules/gen_faces.py`; CTR-TOK-0030), `validateEnv` pinning the catalogue row; a new env and release per generation |
 | PQZ kinds (4, 5) | `deps[1]` (`deps[0]` is the verifier, `PqzLayer.sol:89`) | the same |
 | Zether kinds (2, 3) | a `params` word (all four deps used, `ZetherLayer.sol:59-90`) | the same, plus a reader of the params word |
 | Regulated kinds (8–13) | as their base kind | the same, plus a compliance registry bound to router N: the token requires the registry's `govRouter()` to be its own (`RegulatedLib.sol:150-152`), and the factory's one compliance entry must name the chain's router (`OpenFactory.sol:213`); so one compliance registry and its KYC set-up per generation, named in `initArgs` |
@@ -698,7 +698,7 @@ to read its env, which the `virtual` keywords now allow. Per kind:
 - *Admin transfer is safe:* two steps, the new admin accepts through the router (`GovernanceLib.sol:487-502`).
 - *The gap:* the initial admin and holders at `initialize` have no accept step (`GovernanceLib.init`, `initHolder`). A
   token whose admin only a later generation knows than its router's has no working admin, for good. Under G3 this
-  happens whenever an existing release that reads `ChainEnv.govRouter` gets a generation-N env, which CTR-UA-67 allows
+  happens whenever an existing release that reads `ChainEnv.govRouter` gets a generation-N env, which CTR-UA-0067 allows
   today. Under G1 it cannot happen, because router and token use one registry.
 - *Should `grantRole` refuse such a UA?* Not proposed. It needs a `holderOf` read in `GovernanceLib` (frozen code), costs gas
   on every grant, and would refuse a legitimate grant to a UA registered later.
@@ -730,7 +730,7 @@ registry, node config and SDK release data.
 | Frozen code before the freeze | `GovernanceRouterBase`: `FACTORY` immutable, registry chosen per target in `_uaCall` | none (the `virtual` keywords are in) |
 | Serves | every new instance of every kind, on any generation's env | only new instances of new release versions that read the router from their env |
 | Already-deployed instances | stay on generation 1 | stay on generation 1 |
-| CTR-UA-27 parity | by construction | for new versions only; an existing release on a generation-N env breaks it |
+| CTR-UA-0027 parity | by construction | for new versions only; an existing release on a generation-N env breaks it |
 | Replay separation | one domain; signed `target` decides the registry | one domain per router (tested) |
 | Node rows | unchanged: one `governance_routers` row | one row per router version, or read from the catalogue |
 | SDK discovery | unchanged: the profile's router | per target `GOV_ROUTER()`; the chain's router for factory ops |
@@ -771,7 +771,7 @@ a UA only a later generation knows should be able to create instances or hold fa
 - **Every governed contract** (the owner's scope). The factory writes all its instances through one path (`_instance`,
   `ChainEnvCode`) and indexes them through one (`_index`), so one reader serves the token kinds, `SCaaSDex` and generic catalogue
   instances. No factory view returns an instance's registry (`infoOf`'s `Created` has no env version). The inventory, with the
-  registry G1 uses per contract, is in [CTR-GOV-33](../contracts/token-wrappers.md#CTR-GOV-33). The fallback (the router's own
+  registry G1 uses per contract, is in [CTR-GOV-0033](../contracts/token-wrappers.md#CTR-GOV-0033). The fallback (the router's own
   registry) applies to the factory itself, `ComplianceRegistry`, every release and module, `SmartKeyAccount` and the wallets.
   Gap: a UA only a later generation knows cannot hold those contracts' roles.
 - **Nonce burning, fixed.** A derived signer's nonce on a registry other than the router's own is keyed `(registry, id, lane)`
@@ -798,12 +798,12 @@ a UA only a later generation knows should be able to create instances or hold fa
 - **Q1.** The router: P1 (ops before the freeze), P2 (issuer contracts), or P3 (a second router through the release's
   env)?
 - **Q2.** The shape: option (A) as recommended, or (C) / (B) for wallet display and Seaport reach?
-- **Q3.** Public NFT media on Arweave: does ARCH-POS-19 (ciphertext only) extend to public, unencrypted media? Or does
+- **Q3.** Public NFT media on Arweave: does ARCH-POS-0019 (ciphertext only) extend to public, unencrypted media? Or does
   public media stay off Arweave (IPFS or a web host, with the on-chain hash either way)?
 - **Q4.** Royalties: a power bit with ERC-2981 only (voluntary), or also enforced in a SCaaS id market?
 - **Q5.** Ids: may the role define new ids after creation (open collection), or are all ids fixed at creation? Is cap 0
   "uncapped" or refused?
-- **Q6.** Soulbound on Solana: NET-SOL-09 refuses `NonTransferable` mints. Should the multi-token kind take its own
+- **Q6.** Soulbound on Solana: NET-SOL-0009 refuses `NonTransferable` mints. Should the multi-token kind take its own
   extension policy there?
 - **Q7.** Family order: which non-EVM families get the kind, and when (NEAR's NEP-245 is the closest fit)?
 - **Q8.** A regulated variant (freeze, force, KYC per id) in the first release, or later?
@@ -821,12 +821,12 @@ a UA only a later generation knows should be able to create instances or hold fa
   router; evaluate it. Options evaluated in §7.2; no ruling on G1–G4. Then, on G1′: G1′ is dangerous, the registrar has
   too much power, so it is dropped; G1 and G3 are considered. G1′ is rejected (owner); G1 against G3 is still open.
 - **Q10, ruled (owner 2026-11-24):** G1 before the freeze, the check covering every governed app, not only tokens;
-  [CTR-GOV-33](../contracts/token-wrappers.md#CTR-GOV-33), built on branch `router-g1`.
+  [CTR-GOV-0033](../contracts/token-wrappers.md#CTR-GOV-0033), built on branch `router-g1`.
 - **Q11 and Q12 (b), ruled:** R-b with opt-in user routers: registrar-approved router versions in the generic catalogue are
-  the default; a user-supplied router only in a marked opt-in class. [CTR-GOV-32](../contracts/token-wrappers.md#CTR-GOV-32), SPECIFIED.
+  the default; a user-supplied router only in a marked opt-in class. [CTR-GOV-0032](../contracts/token-wrappers.md#CTR-GOV-0032), SPECIFIED.
 - **Q13 (c), ruled and built:** add `virtual` to `MetaTokenBase._govRouter` and `SCaaSDexAdmin._govRouter` before the
   freeze. BUILT on branch `router-gen`, with every contract's init and runtime bytecode byte-identical
-  ([CTR-GOV-32](../contracts/token-wrappers.md#CTR-GOV-32)'s Change).
+  ([CTR-GOV-0032](../contracts/token-wrappers.md#CTR-GOV-0032)'s Change).
 
 **Proposed TODO items:**
 
@@ -845,7 +845,7 @@ a UA only a later generation knows should be able to create instances or hold fa
 | N11 | DEX release with id-aware orders for fungible ids | N6 | 1.5–2 weeks |
 | N12 | Per family: NEAR (NEP-245), Solana (Core or Token-2022), Aptos, Sui, Soroban, Algorand (ARC-72 shape), Cosmos, TON | N3, Q7 | 1–3 weeks each |
 | N13 | Opt-in ERC-721 / 1155 adapter | N6, Q2 | 1–1.5 weeks |
-| N14 | AI audit round for the new release ([ARCH-POS-14](../decisions.md#ARCH-POS-14)) | N6 | per the audit plan |
+| N14 | AI audit round for the new release ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)) | N6 | per the audit plan |
 | N15 | Confidential ids (PQZ): research note first | Q9 | later |
 
 ## 9. Sources and what could not be verified

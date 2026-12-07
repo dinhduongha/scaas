@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Tokens (spec §8.2): the chain profile's reviewed list and, on request, the factory's contract index (CTR-TOK-27, class 1 `TOKEN`)
+//! Tokens (spec §8.2): the chain profile's reviewed list and, on request, the factory's contract index (CTR-TOK-0027, class 1 `TOKEN`)
 //! read at one block; metadata (`name`, `symbol`, `decimals`, `chainUid()`) read once per session. A token whose `chainUid()`
 //! is not the chain profile's is `ChainProfileMismatch`; an unlisted token's `name` and `symbol` are cut to 64 bytes and stripped of
 //! control and format characters (`crate::text::hidden`, owner 2026-11-18 Q2), and its display carries the mark.
@@ -40,7 +40,7 @@ pub(crate) fn sanitise(s: &str) -> String {
     out
 }
 
-/// The factory's class of tokens (CTR-TOK-27).
+/// The factory's class of tokens (CTR-TOK-0027).
 const TOKEN_CLASS: u16 = 1;
 /// `contractsPage`'s `MAX_PAGE`.
 const PAGE: u64 = 100;
@@ -171,7 +171,7 @@ pub(crate) async fn token(sdk: &Sdk, chain: &str, token: &str) -> Result<TokenIn
     Ok(info)
 }
 
-/// The factory's token index at one block (CTR-TOK-27), at most [`INDEX_MAX`] records, paged by `MAX_PAGE`.
+/// The factory's token index at one block (CTR-TOK-0027), at most [`INDEX_MAX`] records, paged by `MAX_PAGE`.
 async fn index(pool: &EvmPool, factory: Address) -> Result<Vec<String>, SdkError> {
     let a = pool
         .read_at_block(BlockChoice::default(), Purpose::Plain, |at| async move {
@@ -239,7 +239,7 @@ impl Wallet {
                 for (n, a) in addrs.iter().enumerate() {
                     match token(&sdk, &chain, a).await {
                         Ok(t) => out.push(t),
-                        // an index entry whose metadata does not read (CTR-TOK-27: `createTokenUnregistered` indexes unvetted
+                        // an index entry whose metadata does not read (CTR-TOK-0027: `createTokenUnregistered` indexes unvetted
                         // code) is shown as unreadable, not cached, never ending the list (T26 B2-14); a listed token's
                         // failure and another chain's token still end it
                         Err(e) if n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => {

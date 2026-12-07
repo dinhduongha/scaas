@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-32): the SDK's EVM part is the feature `evm`. Without it an EVM chain profile
+//! T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-0032): the SDK's EVM part is the feature `evm`. Without it an EVM chain profile
 //! is the shared `FeatureMissing` at `Sdk::open` (before any read or key), while `account` and `wallet` keep the rows and the
 //! native keys; with it the same chain profile opens (the twin). No network I/O: `Sdk::open` reads nothing.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
@@ -23,7 +23,7 @@ fn chain_profile(key: &str, family: Family) -> ChainProfile {
         family,
         chain_id: (family == Family::Evm).then_some(31337),
         chain_uid: if family == Family::Near {
-            // the word NEAR's genesis `00 … 1f` derives (NET-ALL-22; chain_uid.json's `near-kat`)
+            // the word NEAR's genesis `00 … 1f` derives (NET-ALL-0022; chain_uid.json's `near-kat`)
             "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae".into()
         } else {
             format!("0x{}", "60".repeat(32))
@@ -91,7 +91,7 @@ async fn an_evm_profile_needs_the_evm_feature() {
         near.is_ok(),
         "control: a NEAR chain profile opens in either build"
     );
-    // `pinned_reads` false is an EVM pool's setting (decisions ARCH-POS-20 (2)): on another family it is refused
+    // `pinned_reads` false is an EVM pool's setting (decisions ARCH-POS-0020 (2)): on another family it is refused
     let mut untrusted = chain_profile("near-testnet", Family::Near);
     untrusted.pinned_reads = false;
     assert!(matches!(

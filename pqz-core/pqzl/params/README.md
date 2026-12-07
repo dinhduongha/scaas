@@ -33,7 +33,7 @@ them with the estimator.
 |---|---|
 | lattice-estimator | the standard tool that estimates the cost of attacking a lattice problem (<https://github.com/malb/lattice-estimator>) |
 | MLWE, MSIS | the two lattice problems PQZL's security rests on (Module Learning With Errors, Module Short Integer Solution) |
-| β | the BKZ block size an attack needs; larger is harder. The target is β ≥ 450 (CTR-PQZ-03) |
+| β | the BKZ block size an attack needs; larger is harder. The target is β ≥ 450 (CTR-PQZ-0003) |
 | core-SVP, `ADPS16` | the cost model: an attack with block size β costs 2^(0.292β) classically and 2^(0.265β) on a quantum computer |
 | ABDLOP | the commitment scheme inside the LNP22 proof; its ranks `kmsis` / `kmlwe` set the MSIS / MLWE instances |
 | LaZer codegen, tbox | LaZer's code generator (`codegen/`) turns a relation spec (`*_params.sage`) into a C header (`pqz_*_params.h`); "tbox" is LaZer's proof toolbox that uses it |
@@ -70,7 +70,7 @@ them with the estimator.
 - the exactness checks of the norm proofs;
 - the soundness of each Fiat–Shamir round.
 
-Spec: `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-03, CTR-PQZ-04 and §5; write-up:
+Spec: `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-0003, CTR-PQZ-0004 and §5; write-up:
 `docs/research/pqz-parameters-e-s0.md`.
 
 ## E-S1: the generated headers (P6d and later)
@@ -81,7 +81,7 @@ Spec: `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-03, CTR-PQZ-04 and §5; writ
 - **`R_BURN`, `R_DS`, `R_DR`.** `burn_params.sage`, `ds_params.sage`, `dr_params.sage` → `pqz_{burn,ds,dr}_params.h` are
   the specs of the burn and the two disclosure relations (`docs/research/pqz-relations-burn-disclose.md`);
   `run_e_s1.sh <LaZer> <estimator> burn ds dr` sizes them (`estimator-e-s1-rel3.txt`).
-- **`R_TX0`.** `tx0_params.sage` → `pqz_tx0_params.h` is the transfer without the auditor (CTR-PQZ-24; P6e plan D8:
+- **`R_TX0`.** `tx0_params.sage` → `pqz_tx0_params.h` is the transfer without the auditor (CTR-PQZ-0024; P6e plan D8:
   `R_TX` without `pk_a` / `v_a` / `e2_a`, row 5 skipped; op 1 with the 66,560-byte statement), sized by
   `run_e_s1.sh <LaZer> <estimator> tx0` (`estimator-e-s1-tx0.txt`).
 
@@ -120,7 +120,7 @@ needed) compares the committed `.rs` files with the regenerated text, and `pqzl/
 | `R_TXM` M = 16, auditor on, oversize (`txm16`) | 25 | 33 | 383 + 70 | 452 (2^132.0 / 2^119.8) | 470 (462) | ≤ 2^−127 | ≈ 96,658 B |
 | `R_TXM` M = 16, auditor off, oversize (`txm160`) | 25 | 33 | 367 + 70 | 453 (2^132.3 / 2^120.0) | 470 (462) | ≤ 2^−127 | ≈ 90,570 B |
 
-`R_TX0` meets CTR-PQZ-03's β ≥ 450 at LaZer's default `pqz_delta` 1.00366 and the MLWE rank floor 33 on the first
+`R_TX0` meets CTR-PQZ-0003's β ≥ 450 at LaZer's default `pqz_delta` 1.00366 and the MLWE rank floor 33 on the first
 try, as the other relations did.
 
 **`R_TXM`** (the multi-recipient transfer, precompile op 7; plan P6-ANON L1):
@@ -180,7 +180,7 @@ PQZH (Ligero), the hash-based proof system, implements the same six relations as
 ## Rerun
 
 This reruns E-S0 (`estimator.txt`). Run from the repository root; it needs docker, and network access only for
-`scripts/vendor.sh install research` (the estimator at `53da598` in `vendor/`, [ARCH-POS-24](../../../docs/decisions.md#ARCH-POS-24)).
+`scripts/vendor.sh install research` (the estimator at `53da598` in `vendor/`, [ARCH-POS-0024](../../../docs/decisions.md#ARCH-POS-0024)).
 The other scripts here that take a LaZer or estimator checkout take `vendor/lazer-3330e48` (group `kat`),
 `vendor/lattice-estimator-53da598` and `vendor/leaky-LWE-Estimator-0a9caf8` the same way.
 

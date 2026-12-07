@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-31, ZAP-33: the ragequit circuits 16 (`LINEAGE`) and 17 (`CREATOR`): the positives (P4's plain prover, the
+//! ZAP-0031, ZAP-0033: the ragequit circuits 16 (`LINEAGE`) and 17 (`CREATOR`): the positives (P4's plain prover, the
 //! verifier), the nullifier equal to the note's withdraw `nf`, one cheat per binding, each meeting every other
 //! constraint and refused by the relation (and freed by its mutant), and the counts pinned. Proofs over an INSECURE
 //! seeded test SRS (feature `test-hooks`).
@@ -114,7 +114,7 @@ fn positive_17() {
     prove_verify(true, 1);
 }
 
-/// ZAP-31: the public order `leaf, index, label, v, nf, poolId, ctx`; ZAP-9's ids 16 and 17.
+/// ZAP-0031: the public order `leaf, index, label, v, nf, poolId, ctx`; ZAP-0009's ids 16 and 17.
 #[test]
 fn public_input_order() {
     let (p, _, _) = example(false, 0);
@@ -194,7 +194,7 @@ fn cheat_rq_pool_id() {
     }));
 }
 
-/// ZAP-31's key chain at 16 (controller call 124): a complete witness with a wrong `ask` and the correct `ak`.
+/// ZAP-0031's key chain at 16 (controller call 124): a complete witness with a wrong `ask` and the correct `ak`.
 #[test]
 fn cheat_rq_ak() {
     let (p, mut w, mut c) = example(false, 0);
@@ -260,7 +260,7 @@ fn honest_satisfied() {
     assert!(sat(true, example(true, 1)));
 }
 
-/// ZAP-34: the ragequit counts, pinned. 16: 1,384 measured (7 `hash2` with the key chain; estimate ≈ 1.4 k), domain
+/// ZAP-0034: the ragequit counts, pinned. 16: 1,384 measured (7 `hash2` with the key chain; estimate ≈ 1.4 k), domain
 /// 2^11; 17: 799 measured (4 `hash2`, the select and the flag), domain 2^10.
 #[test]
 fn gate_counts_ragequit() {

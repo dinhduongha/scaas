@@ -5,27 +5,27 @@ import {IERC5267} from "@openzeppelin/contracts/interfaces/IERC5267.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {ShortString, ShortStrings} from "@openzeppelin/contracts/utils/ShortStrings.sol";
 
-/// @title EIP-712 domain with `salt = chain_uid` (CTR-GEN-05) — OpenZeppelin `EIP712` has no salt.
+/// @title EIP-712 domain with `salt = chain_uid` (CTR-GEN-0005) — OpenZeppelin `EIP712` has no salt.
 /// @notice Domain `(name, version, chainId, verifyingContract = address(this), salt = chain_uid)`;
 ///         `eip712Domain()` (ERC-5267) reports fields `0x1f`. Name, version and (for every contract the factory does not
 ///         make) `chain_uid` are immutables of the implementation, so an EIP-1167 clone (which runs this code by
 ///         `DELEGATECALL`) uses the same ones with no storage, and the separator is rebuilt whenever `address(this)` or
 ///         `block.chainid` differs from the cached one. Name and version must fit 31 bytes (`ShortStrings`; longer
 ///         reverts at deploy): a storage fallback would read the clone's empty storage. A factory-made contract
-///         (CTR-TOK-29, chain-neutral spec §2.2: `_chainUidInCode()`) passes 0 and overrides `eip712Domain`,
+///         (CTR-TOK-0029, chain-neutral spec §2.2: `_chainUidInCode()`) passes 0 and overrides `eip712Domain`,
 ///         `_domainSeparatorV4` and `_chainUidRaw` with its clone's code (`_eip712DomainUnder`, `_separator`, `_chainUid`,
 ///         which reverts `ChainUidZero` on 0: the implementation builds no domain, Fable P2-1); the code of every other
 ///         contract is unchanged by the hook (`SmartKeyAccount` byte for byte).
 abstract contract SaltedEIP712Core {
     using ShortStrings for ShortString;
 
-    /// @notice NET-ALL-22: `chain_uid` is a non-zero bytes32.
+    /// @notice NET-ALL-0022: `chain_uid` is a non-zero bytes32.
     error ChainUidZero();
 
     bytes32 private constant TYPE_HASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
 
-    /// @notice The chain's `chain_uid`, the word derived from block 0's hash and the chain id (NET-ALL-22), fixed by the
+    /// @notice The chain's `chain_uid`, the word derived from block 0's hash and the chain id (NET-ALL-0022), fixed by the
     ///         implementation's constructor.
     bytes32 internal immutable CHAIN_UID;
 
@@ -37,7 +37,7 @@ abstract contract SaltedEIP712Core {
     uint256 private immutable _cachedChainId;
     address private immutable _cachedThis;
 
-    /// @param chainUid_ the chain's `chain_uid` (NET-ALL-22); 0 only on a factory-made contract (`_chainUidInCode()`).
+    /// @param chainUid_ the chain's `chain_uid` (NET-ALL-0022); 0 only on a factory-made contract (`_chainUidInCode()`).
     constructor(string memory name_, string memory version_, bytes32 chainUid_) {
         if (chainUid_ == bytes32(0) && !_chainUidInCode()) revert ChainUidZero();
         _name = ShortStrings.toShortString(name_);
@@ -82,7 +82,7 @@ abstract contract SaltedEIP712Core {
         return keccak256(abi.encode(TYPE_HASH, _hashedName, _hashedVersion, block.chainid, address(this), CHAIN_UID));
     }
 
-    // ------------------------------------------------------------------ the factory-made hook (CTR-TOK-29)
+    // ------------------------------------------------------------------ the factory-made hook (CTR-TOK-0029)
 
     /// @dev True on a factory-made contract: its `chain_uid` is in its clone's code, the constructor's is 0.
     function _chainUidInCode() internal pure virtual returns (bool) {

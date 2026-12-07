@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `seal_for_arweave` and the upload key (CLI-UAL-64, CLI-UAL-65; features `app-core` and `fam-arweave`; chains-arweave plan
+//! `seal_for_arweave` and the upload key (CLI-UAL-0064, CLI-UAL-0065; features `app-core` and `fam-arweave`; chains-arweave plan
 //! T17): in one call a fresh file key handle, the frame and the object ([`AppKeys::seal_file`]'s), `ctSha256` computed here
 //! over the object, the upload key `HKDF-SHA-256(ikm = app root key ‖ file key, salt empty, info = "scaas/arweave/v1/upload" ‖
 //! type ‖ ctSha256 [‖ counter], 32)`, and the item over the object built, signed and verified. The upload key lives in an
 //! `UploadSign` for that call only: bound to one type and one `ctSha256`, its one operation signs an item `ua-rs` built after
 //! recomputing SHA-256 of the item's data (another: `AppKeyUsage`), and no app core can name, make, import or unwrap one
-//! (it is no [`super::KeyUsage`]; controller call CLI-SDK-33). One upload key signs exactly one byte string: no target, no
+//! (it is no [`super::KeyUsage`]; controller call CLI-SDK-0033). One upload key signs exactly one byte string: no target, no
 //! anchor, no tag (C9), and both schemes are deterministic. No parameter carries a hash. UNAUDITED.
 use super::aead::hkdf_sha256;
 use super::{AppKeys, Error, KeyHandle, KeyUsage, Result};

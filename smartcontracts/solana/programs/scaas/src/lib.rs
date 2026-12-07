@@ -86,7 +86,7 @@ pub mod scaas {
         account::relay_fee(ctx, owner, args, target_data, target_accounts, auth)
     }
 
-    // CTR-MTX-27 static wrappers (owner 2026-10-27): the entry's arguments, then the payment.
+    // CTR-MTX-0027 static wrappers (owner 2026-10-27): the entry's arguments, then the payment.
 
     pub fn relay_fee_manage_signed<'info>(
         ctx: Context<'info, RelayFeeManageSigned<'info>>,
@@ -281,7 +281,7 @@ pub struct PaymentSettled {
     pub pay_ref: [u8; 32],
 }
 
-/// CTR-MTX-26: the payment id and the published `meta` (never parsed), before `PaymentSettled`.
+/// CTR-MTX-0026: the payment id and the published `meta` (never parsed), before `PaymentSettled`.
 #[event]
 pub struct PaymentMeta {
     pub contract: Pubkey,
@@ -289,7 +289,7 @@ pub struct PaymentMeta {
     pub meta: Vec<u8>,
 }
 
-/// CTR-MTX-27: `relay_ref` = the payment's `pay_ref`; `payer` = the payer's owner key, `payee` = the wallet paid (the
+/// CTR-MTX-0027: `relay_ref` = the payment's `pay_ref`; `payer` = the payer's owner key, `payee` = the wallet paid (the
 /// lane in open mode), both the 32-byte keys.
 #[event]
 pub struct RelayFeePaid {

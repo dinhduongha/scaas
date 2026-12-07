@@ -5,7 +5,7 @@
 //! `namedCall` and must give the digest `scaas-ua`'s typed data gives (two builders, one digest, else `Internal`). The Zether UA
 //! (`KeyRef::Ua { kind: 0x0141, index: 0 }`) signs through `scaas-ua`'s `sign_scaas` (its check first) by [`ZetherSigner`],
 //! which signs only the digest `submit` approved. The plaintext amount and recipient are reviewed as `Request` fields: the
-//! signed struct holds them encrypted. The order (CLI-SDK-10, core-l0 T5a): every request of a proof's `prepare` (the words,
+//! signed struct holds them encrypted. The order (CLI-SDK-0010, core-l0 T5a): every request of a proof's `prepare` (the words,
 //! the lane's nonce, the chain's time: [`Op::reads`]) precedes the facade's prove call; after it the operation is built
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
@@ -155,7 +155,7 @@ pub struct ZetherRollOverBatch {
 
 // --- the rows with a proof ---
 
-/// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
 /// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
 /// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
 /// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
@@ -242,7 +242,7 @@ pub struct ZetherLeg {
 }
 
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-/// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+/// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -348,7 +348,7 @@ struct Proof {
 }
 
 /// Whether a transfer on a token of `auditorMode` `mode` (0 NONE, 1 FULL, 2 OPTIONAL) with auditor key `y_aud` carries the
-/// auditor's copies (CTR-ZTH-42, CTR-ZTH-49; core-l0 CZT-7): the choice `given`, else the mode's. `Argument`: `Omit` on FULL,
+/// auditor's copies (CTR-ZTH-0042, CTR-ZTH-0049; core-l0 CZT-7): the choice `given`, else the mode's. `Argument`: `Omit` on FULL,
 /// `Include` on NONE, an auditor-carrying mode without a key, an unknown mode.
 fn auditor_on(
     mode: u8,
@@ -828,7 +828,7 @@ impl super::Confidential {
                     let mut amounts = vec![];
                     let mut drawn_aud = None;
                     if let Some((legs, decoys)) = &p.multi {
-                        // CTR-UA-29: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
+                        // CTR-UA-0029: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
                         // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
                         let mut exclude = vec![hex(&ua)];
                         exclude.extend(legs.iter().map(|l| hex(&l.0)));
@@ -868,7 +868,7 @@ impl super::Confidential {
                         return Err(SdkError::PreparedStale);
                     }
                 };
-                // ZP-CZT-6: a COMPACT token's single transfer reverts (`TransferEntryDisabled`, CTR-ZTH-48); refused here
+                // ZP-CZT-6: a COMPACT token's single transfer reverts (`TransferEntryDisabled`, CTR-ZTH-0048); refused here
                 if p.cmd == "proveTransfer" && r.disclosure_mode == 1 {
                     return Err(SdkError::Argument);
                 }
@@ -887,7 +887,7 @@ impl super::Confidential {
                 };
                 let e = &p.envelope;
                 let batch = dec(&json!(p.batch))?;
-                // the read half last (CLI-SDK-10's order, core-l0 T5a): the nonce and the chain's time, before the facade
+                // the read half last (CLI-SDK-0010's order, core-l0 T5a): the nonce and the chain's time, before the facade
                 // proves; after it the operation is built offline
                 let signer = KeyRef::Ua {
                     seed: p.seed.clone(),

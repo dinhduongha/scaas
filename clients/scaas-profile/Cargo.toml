@@ -6,9 +6,9 @@ edition = "2021"
 rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
-description = "SCaaS user profiles' local store (CLI-UPR-02): the sealed store of one profile over scaas-ua's profile arena; no SDK. UNAUDITED."
+description = "SCaaS user profiles' local store (CLI-UPR-0002): the sealed store of one profile over scaas-ua's profile arena; no SDK. UNAUDITED."
 
-# Owner 2026-11-27 (decisions CLI-UPR-02's Change): the profile store is its own crate, so an app's build without the SDK holds a
+# Owner 2026-11-27 (decisions CLI-UPR-0002's Change): the profile store is its own crate, so an app's build without the SDK holds a
 # profile; the SDK (feature `user-profile`) depends on it. Every KDF, AEAD and MAC runs in `scaas-ua`'s profile arena
 # (`ProfileKeys`); this crate holds handles, public bytes and files.
 [features]
@@ -31,7 +31,7 @@ serde_json = "1"
 base64 = "0.23"
 zeroize = "1.9.2"
 # the profile id (spec §4): UUIDv7 by `Builder::from_unix_timestamp_millis` (no feature; its 10 random bytes and the Matrix store
-# key's from `scaas-ua`'s `ProfileKeys::random_bytes`, CLI-SDK-01); `name_key` and the name check (NFKC / NFC), the pin of
+# key's from `scaas-ua`'s `ProfileKeys::random_bytes`, CLI-SDK-0001); `name_key` and the name check (NFKC / NFC), the pin of
 # scaas-ua
 uuid = { version = "1.29.3", default-features = false }
 unicode-normalization = "0.1.26"

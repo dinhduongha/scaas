@@ -14,7 +14,7 @@ import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
 ///         writes its book `deployments/onchain-<net>-<group>.json` (address -> contract label of groups.json) for
 ///         `coverage.py`. Keys from the environment, never printed: ONCHAIN_K1..K3 (default the SCaaS testnet genesis test keys
 ///         0x…01-0x…03). ONCHAIN_NET (the target: local | scaas-testnet | <name>) names the book. The deploy's book:
-///         DEPLOY_JSON, default this chain's `deployments/<key>.json` (NET-EVM-13), its header checked. Test chains
+///         DEPLOY_JSON, default this chain's `deployments/<key>.json` (NET-EVM-0013), its header checked. Test chains
 ///         only. UNAUDITED.
 abstract contract OnchainBase is DeployBook {
     bytes32 internal constant SALTED_DOMAIN =
@@ -25,7 +25,7 @@ abstract contract OnchainBase is DeployBook {
     string internal net;
     string internal group;
     string internal dj; // deployments/<key>.json of the Step 5 deploy (DEPLOY_JSON)
-    bytes32 internal bookUid; // this chain's chain_uid, derived from block 0 and the chain id (NET-ALL-22; its books)
+    bytes32 internal bookUid; // this chain's chain_uid, derived from block 0 and the chain id (NET-ALL-0022; its books)
     string internal bookJson;
     uint256 internal k1;
     uint256 internal k2;
@@ -96,7 +96,7 @@ abstract contract OnchainBase is DeployBook {
         );
     }
 
-    /// @dev CTR-GOV-27, CTR-GOV-28: the word of a sibling chain (the same chain id, another genesis), and the refusal of it
+    /// @dev CTR-GOV-0027, CTR-GOV-0028: the word of a sibling chain (the same chain id, another genesis), and the refusal of it
     ///      by name on a contract whose own word is `own` (`IAdmin.ChainUidMismatch(expected, got)`, one error everywhere).
     bytes32 internal constant SIBLING_WORD = keccak256("scaas.onchain.sibling-chain-word");
 
@@ -187,7 +187,7 @@ abstract contract OnchainBase is DeployBook {
     }
 
     /// @dev A `SmartKeyAccount`'s key 0 (secp256k1) signs the named struct `sh` (type `typ`, a flat struct) of `app` in
-    ///      ERC-7739 `TypedDataSign` (CTR-ACC-02, owner 2026-11-12): the account encoding of the ECDSA, then the suffix.
+    ///      ERC-7739 `TypedDataSign` (CTR-ACC-0002, owner 2026-11-12): the account encoding of the ECDSA, then the suffix.
     function _sign7739(uint256 pk, address account, address app, string memory typ, bytes32 sh)
         internal
         view

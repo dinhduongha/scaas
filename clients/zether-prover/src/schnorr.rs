@@ -1,4 +1,4 @@
-//! Schnorr (zether-design §11.1), the UA registry's PoP and owner authorization of a Zether UA (accounts.md CTR-UA-07,
+//! Schnorr (zether-design §11.1), the UA registry's PoP and owner authorization of a Zether UA (accounts.md CTR-UA-0007,
 //! §1.7 Z-auth) and transfer disclosure (§12).
 
 use ark_ff::Zero;
@@ -65,7 +65,7 @@ pub fn verify<C: ZCurve>(y: &G<C>, msg: &[u8; 32], sig: &[u8]) -> Result<(), ZEr
     Ok(())
 }
 
-/// `purposeTag = keccak256("scaas.ua.purpose.<p>.v<version>")` (accounts.md CTR-UA-10; the JS `purposeTag(p, version)`).
+/// `purposeTag = keccak256("scaas.ua.purpose.<p>.v<version>")` (accounts.md CTR-UA-0010; the JS `purposeTag(p, version)`).
 pub fn purpose_tag_v(purpose: &str, version: u32) -> [u8; 32] {
     keccak256(format!("scaas.ua.purpose.{purpose}.v{version}").as_bytes())
 }
@@ -80,7 +80,7 @@ pub fn pop_tag() -> [u8; 32] {
     purpose_tag_v("pop", 2)
 }
 
-/// `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)` of this curve's Zether kind (CTR-UA-12) — what the
+/// `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)` of this curve's Zether kind (CTR-UA-0012) — what the
 /// Zether key signs; the registry's `uaMessage(kind, purposeTag, digest)`.
 pub fn ua_message<C: ZCurve>(purpose: &[u8; 32], digest: &[u8; 32]) -> [u8; 32] {
     keccak256(
@@ -230,7 +230,7 @@ pub fn verify_pop<C: ZCurve>(y: &G<C>, pop: &[u8]) -> Result<(), ZError> {
 // ---- Legacy (backup, not delete): the chain-bound PoP before UA-8 (pop.v1) ----
 
 /// `pop_digest = keccak256(abi.encode(POP_TAG, keccak256("evm:" ‖ decimal(chainId)), chainUid, registry, ua, pqzKeyHash))`
-/// (CTR-UA-07) — the pre-UA-8 registry's `popDigest(ua, pqzKeyHash)`.
+/// (CTR-UA-0007) — the pre-UA-8 registry's `popDigest(ua, pqzKeyHash)`.
 pub fn pop_digest_v1(
     chain_id: u64,
     chain_uid: &[u8; 32],
@@ -290,7 +290,7 @@ pub fn owner_auth<C: ZCurve, R: RngCore + CryptoRng>(
 }
 
 // ---------------------------------------------------------------------------------------------
-// The auditor's proof of possession (bit 32, CTR-ZTH-95; set-auditor spec §5.2)
+// The auditor's proof of possession (bit 32, CTR-ZTH-0095; set-auditor spec §5.2)
 // ---------------------------------------------------------------------------------------------
 
 /// `c = hashToScalar(keccak256("SCAAS-ZETHER-AUDITOR-POP-V1" ‖ d ‖ G ‖ Y_a ‖ R))`: strong Fiat-Shamir over the statement points
@@ -582,7 +582,7 @@ pub fn verify_opening<C: ZCurve>(
     }
 }
 
-/// `c ≠ 0`, `[z]G − A1 − [c]K == O` and `[z]B − A2 − [c](M − [amount]G) == O` (CTR-ZTH-36; `c = 0` holds for
+/// `c ≠ 0`, `[z]G − A1 − [c]K == O` and `[z]B − A2 − [c](M − [amount]G) == O` (CTR-ZTH-0036; `c = 0` holds for
 /// `A1 = [z]G`, `A2 = [z]B` and any statement, as `ZetherDisclosure` refuses it).
 fn cp_holds<C: ZCurve>(
     e: &Entry<C>,

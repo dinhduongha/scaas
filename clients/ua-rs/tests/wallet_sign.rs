@@ -511,7 +511,7 @@ mod vectors {
             .filter(|n| **n != "PURPOSE_PQCHAT")
             .map(|n| tag(n))
             .collect();
-        // ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 5 -> 6, PURPOSE_PAYMENT_KEM
+        // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 5 -> 6, PURPOSE_PAYMENT_KEM
         assert_eq!(names.len(), 6, "{names:?}");
         let mut ours = scaas_ua::ua_portable::portable_record_purposes().to_vec();
         let mut theirs = contract.clone();
@@ -533,7 +533,7 @@ mod vectors {
         }
     }
 
-    /// One key, one kind (CLI-SGN-29): a request built for another kind is refused by the key; the same request is signed
+    /// One key, one kind (CLI-SGN-0029): a request built for another kind is refused by the key; the same request is signed
     /// by the key it was built for (positive control).
     #[test]
     fn kind_no_of_another_kind_refused() {
@@ -650,7 +650,7 @@ mod vectors {
     }
 }
 
-/// CTR-UA-46 (pqvault plan R2): the open portable app namespace against sign.json `portableApp` (written by clientkeys): each app's
+/// CTR-UA-0046 (pqvault plan R2): the open portable app namespace against sign.json `portableApp` (written by clientkeys): each app's
 /// purpose, `app_id` 0 refused, every row's `ua_msg`; `ua_sig_app` signs it with role Pop (keyData and members empty) and the
 /// signature fails under the other app; a native key has no portable record. An `msig` by `msig_sig_app`: the derived members'
 /// signatures byte-equal, a native member over the app record itself (byte-equal: RFC 6979), the record's domain exactly
@@ -796,7 +796,7 @@ fn portable_app_rows() {
     }
 }
 
-/// bls-multi T2: a `0x0121` member key on its own path `m/22776'/0'/<account>'/0x0121'` (CTR-UA-10 layer 1; EIP-2333 as the
+/// bls-multi T2: a `0x0121` member key on its own path `m/22776'/0'/<account>'/0x0121'` (CTR-UA-0010 layer 1; EIP-2333 as the
 /// `0x0106` key), not the `0x0106` key; it signs only member parts (its partial, its PoP part), which aggregate and verify.
 #[test]
 fn derive_0x0121_path() {

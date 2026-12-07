@@ -17,7 +17,7 @@ pub const NATIVE_EVM: u16 = 0;
 /// The name a chain profile opts in to for the SCaaS reference table.
 pub const REFERENCE: &str = "reference";
 
-/// The SCaaS reference table's files, generated from the forge measurement; data, not code. ARCH-POS-41: `table.json`
+/// The SCaaS reference table's files, generated from the forge measurement; data, not code. ARCH-POS-0041: `table.json`
 /// (the header), then one file per measured contract with its `base` and `verify` rows, in file-name order.
 const REFERENCE_FILES: [(&str, &str); 11] = [
     ("table.json", include_str!("../../gas/reference/table.json")),
@@ -341,11 +341,11 @@ pub(crate) async fn cached_for(
 const MLDSA65: u16 = 0x0131;
 
 /// The verify row of signer kind `signer` in `rows` for a quote bound to `registry` (spec 2026-11-19-registry-verify-only-kinds
-/// §12, CTR-UA-65): the rows keyed by that registry, the dearest of them (its paths and depths: the fallback worst, fail
+/// §12, CTR-UA-0065): the rows keyed by that registry, the dearest of them (its paths and depths: the fallback worst, fail
 /// closed; controller call, owner auto-run 2026-11-19); else the row of no registry, no path and depth 0 (the holder's own
 /// check, every row before the line). A write row (W1) never answers a quote; a row of a path or a depth without a registry
 /// (the reference table's line rows) is carried for the reader, never quoted: the SDK does not know a holder's depth.
-/// `cached` (wave-2 review X-1; ARCH-POS-18: a chain without an ML-DSA kind's precompile checks it in software, on the
+/// `cached` (wave-2 review X-1; ARCH-POS-0018: a chain without an ML-DSA kind's precompile checks it in software, on the
 /// registry's cached path): an ML-DSA signer's rows are then its `cache` rows only, the row of no registry a `cache` row of
 /// depth 0; the reference table's ML-DSA rows assume the precompile (their `stand_in`) and answer only where it is. Its
 /// callers pass `false` for the chain profile's own rows, measured on that chain.
@@ -772,7 +772,7 @@ impl Figure {
         }
     }
 
-    /// The rows' figure against the node's estimate `est` of the same call (ARCH-POS-33; wave-2 review B-1, E-2): the gas the
+    /// The rows' figure against the node's estimate `est` of the same call (ARCH-POS-0033; wave-2 review B-1, E-2): the gas the
     /// larger; where the estimate is above the rows' figure the rows do not describe this call, so the excess, of unknown
     /// kind, joins the regular bound (at most the gas) and the base is named `Estimate` (as `bls_multi`'s raise).
     pub(crate) fn with_estimate(self, est: u64) -> Self {
@@ -1134,7 +1134,7 @@ mod tests {
 
     /// Owner 2026-12-01 (review R4-C-2, option (a)): a flat PqChat rekey is quoted from the reference table's `app_3 rekey`
     /// row (derived from forge's pinned rows, `inputs.json#derived`): its regular bound the row's regular part, the member
-    /// keys' regular slope and no wrap's, the state on the whole; at 64 member keys (CLI-PQC-32's bound) the regular part
+    /// keys' regular slope and no wrap's, the state on the whole; at 64 member keys (CLI-PQC-0032's bound) the regular part
     /// with the margin under 2^24, the whole with every wrap above it, and 65 refused (never extrapolated).
     #[test]
     fn rekey_quote_takes_the_rows_regular_part() {
@@ -1395,7 +1395,7 @@ mod tests {
     const REG_A: &str = "0x5ca00000000000000000000000000000000000a2";
     const REG_B: &str = "0x5ca00000000000000000000000000000000000b2";
 
-    /// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): verify rows keyed by registry address and signer kind,
+    /// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-0065): verify rows keyed by registry address and signer kind,
     /// the path (`cache` / `precompile` / `fallback`), the depth and the write path columns; the same signer under several
     /// registries, paths, depths or the write path parses, the same five columns twice is refused; a column out of its
     /// format is refused; control: a row without the columns is the holder's (all absent).
@@ -1471,7 +1471,7 @@ mod tests {
         );
     }
 
-    /// CTR-UA-65: the quote takes the verify row of the registry the operation binds (the chain profile's), the dearest of its
+    /// CTR-UA-0065: the quote takes the verify row of the registry the operation binds (the chain profile's), the dearest of its
     /// rows (the fallback worst); without one, the holder's row (no registry, no path, depth 0); a write row (W1) and a
     /// registry-less line row (the reference's) never answer; in the chain's rows and a table's alike.
     #[test]
@@ -1716,7 +1716,7 @@ mod tests {
         assert!(!t.rows.base.is_empty() && !t.rows.verify.is_empty());
     }
 
-    /// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): the payment KEM record's rows, by name, both families,
+    /// ZAP-0054 / PQP-0080 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): the payment KEM record's rows, by name, both families,
     /// both lanes (the first version of a `(ua, family)` and a later one): the Zether L2 plan and the registration split read them.
     #[test]
     fn reference_has_the_payment_kem_rows() {
@@ -1739,7 +1739,7 @@ mod tests {
         }
     }
 
-    /// ZAP-54 (Task 25b): the published payment request's rows, by name, both families, both lanes (the first request of a
+    /// ZAP-0054 (Task 25b): the published payment request's rows, by name, both families, both lanes (the first request of a
     /// `(ua, family, token)` and the next).
     #[test]
     fn reference_has_the_payment_request_rows() {
@@ -1804,7 +1804,7 @@ mod tests {
                 );
                 continue;
             }
-            // CTR-UA-65: a line row (a path, a depth or the write path) is the kind's verify delta plus the input list's
+            // CTR-UA-0065: a line row (a path, a depth or the write path) is the kind's verify delta plus the input list's
             // line figure, named in its source with its forge test, marked `stand_in`, never keyed by a registry
             if r.get("depth").is_some() {
                 line += 1;
@@ -2072,7 +2072,7 @@ mod tests {
     /// held to the lower bound only; FN-DSA (not forge-signable) is held at its verify row: the delta less the measured extra
     /// plus the 64 further salts' extra (`verify_<kind>_safety_extra`) never above the row with its margin. The sampled
     /// signature's bytes are the verify row's `sig_bytes`.
-    /// ARCH-POS-41: `REFERENCE_FILES` is the directory `gas/reference/`, `table.json` first, then every other file in
+    /// ARCH-POS-0041: `REFERENCE_FILES` is the directory `gas/reference/`, `table.json` first, then every other file in
     /// name order (a file the generator writes is never left out of the table).
     #[test]
     fn reference_files_are_the_directory() {
@@ -2088,7 +2088,7 @@ mod tests {
         assert_eq!(ours, names);
     }
 
-    /// Review X-9 (ARCH-POS-41): a contract file holds `base` and `verify` row lists only; a list of another type or any
+    /// Review X-9 (ARCH-POS-0041): a contract file holds `base` and `verify` row lists only; a list of another type or any
     /// other key leaves the merged table empty, which `GasTable::parse` refuses (the control: the two lists merge).
     #[test]
     fn reference_merge_refuses_a_malformed_file() {

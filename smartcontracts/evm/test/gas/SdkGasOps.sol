@@ -399,7 +399,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
         _sgPartLines(kind, entry, variant, counts, tags);
     }
 
-    /// The line key's own parts (ARCH-POS-41's fix, owner 2026-12-06): `_regular` and `_state` each fitted over the points'
+    /// The line key's own parts (ARCH-POS-0041's fix, owner 2026-12-06): `_regular` and `_state` each fitted over the points'
     /// pinned parts, its slope the steepest between neighbouring points of any lane (at least 0), each lane's intercept the
     /// largest point less slope x count (at least 0); pinned as `<kind>_<entry>_<lane>_<variant>_regular` / `_state`, the
     /// count-0 point of the SDK table's regular line (`generate.py` `regular`). The line through it is at or above every

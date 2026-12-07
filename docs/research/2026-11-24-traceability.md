@@ -5,7 +5,7 @@
 Research of 2026-11-24 for the owner's request on traceability. It is a companion to
 [2026-11-24-nft-multi-token.md](2026-11-24-nft-multi-token.md), the NFT note. Nothing here is built, specified or ruled.
 Every design below is a proposal. All SCaaS code named here is **UNAUDITED**
-([ARCH-POS-14](../decisions.md#ARCH-POS-14)).
+([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
 
 The owner added two hints:
 - The ERP can follow an MRP model such as Odoo's to manage
@@ -113,10 +113,10 @@ Vietnamese platforms, one line each [F, their own descriptions]:
 
 Today [F]:
 - Every state change is a typed EIP-712 struct with named fields, relayable at fee 0, signed by the subject (AGENTS.md
-  "Explicit parameters", [CTR-MTX-19](../contracts/metatx.md#CTR-MTX-19)).
+  "Explicit parameters", [CTR-MTX-0019](../contracts/metatx.md#CTR-MTX-0019)).
 - A UA signs under a purpose tag; `metatx` covers `UAMetaTransaction`
   ([accounts.md §1.5](../contracts/accounts.md#15-keys-purposes-tags)).
-- PQ kinds sign like any UA ([CTR-UA-27](../contracts/accounts.md#CTR-UA-27)).
+- PQ kinds sign like any UA ([CTR-UA-0027](../contracts/accounts.md#CTR-UA-0027)).
 
 A proposed event, signed by the acting party's UA [I]:
 
@@ -128,7 +128,7 @@ struct TraceEvent {
     uint8   eventType;      // HARVEST 1, PROCESS 2, TRANSFORM 3, SPLIT 4, MERGE 5, SHIP 6, RECEIVE 7, SELL 8, RECALL 9
     bytes32 counterparty;   // the partner UA, or a salted commitment to it (section 5), or 0
     bytes32 locationRef;    // salted commitment to a GLN or geolocation
-    bytes32 docCommitment;  // INT-ERP-23 commitment to the EPCIS 2.0 event document
+    bytes32 docCommitment;  // INT-ERP-0023 commitment to the EPCIS 2.0 event document
     uint64  eventTime;      // the actor's claim; the block time only bounds it
     bytes32 prevEvent;      // the actor's previous event hash on this id: a per-actor chain
     uint256 batch;          // lane
@@ -152,9 +152,9 @@ struct TraceEvent {
   ([2026-11-06-attested-verify.md](../superpowers/specs/2026-11-06-attested-verify.md)).
 - The applicable pieces are:
   - the VC layer: optional; contracts consume credentials only through `ComplianceRegistry` flags; the on-chain anchor
-    `UAAttestations` is deferred ([CTR-UA-20](../contracts/accounts.md#CTR-UA-20));
+    `UAAttestations` is deferred ([CTR-UA-0020](../contracts/accounts.md#CTR-UA-0020));
   - trust lists as signed JSON, not chain state ([accounts.md §1.11](../contracts/accounts.md#credentials));
-  - the `ComplianceRegistry` with named providers ([CTR-AS-07](../contracts/asset-suite.md#CTR-AS-07)).
+  - the `ComplianceRegistry` with named providers ([CTR-AS-0007](../contracts/asset-suite.md#CTR-AS-0007)).
 
 So a certifier (organic body, lab) [I]:
 - signs a VC 2.0 credential about a lot, off chain;
@@ -180,14 +180,14 @@ The resolver is one more untrusted server. The page verifies on chain itself (§
 |---|---|---|
 | Event hash or commitment, actor UA, id, type, time claim | chain (state or log) | the signed, ordered record |
 | Token balances of lots and items | chain state | custody and mass balance enforced by the contract |
-| EPCIS documents, lab reports, photos | off chain: the company's store, or encrypted on Arweave if the owner extends ARCH-POS-19 (Q4) | size and privacy |
-| Salts, keys, party identities | client only | [INT-ERP-22](../integration.md#INT-ERP-22), [INT-ERP-24](../integration.md#INT-ERP-24), [INT-ERP-25](../integration.md#INT-ERP-25) |
+| EPCIS documents, lab reports, photos | off chain: the company's store, or encrypted on Arweave if the owner extends ARCH-POS-0019 (Q4) | size and privacy |
+| Salts, keys, party identities | client only | [INT-ERP-0022](../integration.md#INT-ERP-0022), [INT-ERP-0024](../integration.md#INT-ERP-0024), [INT-ERP-0025](../integration.md#INT-ERP-0025) |
 
 [F]:
 - Commitments use `commitment = keccak256(abi.encode(REC_TAG, salt, SHA-256(JCS(payload))))`, leaves `keccak256(0x00 ‖
-  commitment)`, nodes over sorted pairs ([INT-ERP-23](../integration.md#INT-ERP-23)).
+  commitment)`, nodes over sorted pairs ([INT-ERP-0023](../integration.md#INT-ERP-0023)).
 - "Anchoring contracts and batch scheduling are out of scope" there ([integration.md](../integration.md#data-protection)).
-- [ARCH-POS-19](../decisions.md#ARCH-POS-19) makes Arweave a store of **ciphertext only**, for PqChat and PqVault files.
+- [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) makes Arweave a store of **ciphertext only**, for PqChat and PqVault files.
   Encrypted traceability documents would be a new use (Q4).
 - "Never lose ciphertext" covers PQZ and Zether ciphertexts (AGENTS.md), not a document sealed by KEM.
 
@@ -195,15 +195,15 @@ The resolver is one more untrusted server. The page verifies on chain itself (§
 
 | Chain | Figure |
 |---|---|
-| EVM (Amsterdam) | a new 32-byte slot ≈ 97,920 state gas ([pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md), the EIP-8037 figure); a bare relayed `mtxExecute` 63,205 regular + 195,840 state = 259,045 gas, and a fee-less call paid through `RelayFeeRouter` with an `mldsa65` UA payer 701,848 gas ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27), cost). Log bytes cost regular gas only ([accounts.md](../contracts/accounts.md), the `msig` cost note). [E] an event as a log with one state-slot rewrite is ≈ 60–90 k regular with ECDSA, a few hundred k with a PQ signer |
-| NEAR | storage from the attached deposit at `env::storage_byte_cost()` (10^19 yocto per byte on near-sandbox), paid by the relayer ([NET-NEAR-09](../networks/near.md#NET-NEAR-09)) |
-| Solana | 5,000 lamports per signature, precompile-verified ones included; rent for new accounts ([solana.md §1](../networks/solana.md#overview), [NET-SOL-21](../networks/solana.md#NET-SOL-21)) |
-| Algorand | fees pooled in a group; the relayer pays the boxes' exact MBR ([NET-ALG-02](../networks/algorand.md#NET-ALG-02)) |
+| EVM (Amsterdam) | a new 32-byte slot ≈ 97,920 state gas ([pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md), the EIP-8037 figure); a bare relayed `mtxExecute` 63,205 regular + 195,840 state = 259,045 gas, and a fee-less call paid through `RelayFeeRouter` with an `mldsa65` UA payer 701,848 gas ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027), cost). Log bytes cost regular gas only ([accounts.md](../contracts/accounts.md), the `msig` cost note). [E] an event as a log with one state-slot rewrite is ≈ 60–90 k regular with ECDSA, a few hundred k with a PQ signer |
+| NEAR | storage from the attached deposit at `env::storage_byte_cost()` (10^19 yocto per byte on near-sandbox), paid by the relayer ([NET-NEAR-0009](../networks/near.md#NET-NEAR-0009)) |
+| Solana | 5,000 lamports per signature, precompile-verified ones included; rent for new accounts ([solana.md §1](../networks/solana.md#overview), [NET-SOL-0021](../networks/solana.md#NET-SOL-0021)) |
+| Algorand | fees pooled in a group; the relayer pays the boxes' exact MBR ([NET-ALG-0002](../networks/algorand.md#NET-ALG-0002)) |
 | Others | not measured |
 
 **Batching [I].**
 - A party with many events (a packing line) signs one `TraceBatch {actor, root, count, seq, prevRoot}` over a Merkle root
-  of INT-ERP-23 leaves, one leaf per event.
+  of INT-ERP-0023 leaves, one leaf per event.
 - One signature and one state write per batch; each event is proven later by its Merkle path.
 - Cost: individual events lose their on-chain effect. Token moves (custody) stay individual entries, because a root
   cannot move a balance.
@@ -217,7 +217,7 @@ Suppliers do not want volumes, prices and partners public.
 | What | Default proposal | Leaks [I] |
 |---|---|---|
 | Documents (contracts, lab tests, BoM, prices) | commitment on chain; the document encrypted and shared only with entitled parties by the hybrid KEM | nothing beyond the commitment and the timing |
-| Partner in an event | `counterparty` as a salted commitment; opened to an auditor on request ([INT-ERP-26](../integration.md#INT-ERP-26)) | nothing in the event itself, but see token transfers |
+| Partner in an event | `counterparty` as a salted commitment; opened to an auditor on request ([INT-ERP-0026](../integration.md#INT-ERP-0026)) | nothing in the event itself, but see token transfers |
 | Location | `locationRef` salted commitment; EUDR geolocation opened only in the due-diligence file | — |
 | Token transfers of lots | **public**: `from`, `to` (UA ids) and `amount` | **who supplies whom and how much**, readable by every competitor once a UA is linked to a company |
 | Quantities, later | a PQZ layer for amounts per id (NFT note §4.8) | amounts hidden; parties still visible. Hiding parties is separate anonymity work |
@@ -227,12 +227,12 @@ Suppliers do not want volumes, prices and partners public.
   ([pqvault-core.md](../clients/pqvault-core.md)).
 - The Zama note's §7a seals a bid to the buyer's KEM key with "the scheme-1 seal of PqChat and PqVault"
   ([2026-11-24-zama-lessons.md](2026-11-24-zama-lessons.md#7a-sealed-bids-where-losers-need-not-open)).
-- ARCH-POS-13's Change of 2026-11-13 puts the hybrid KEM (ML-KEM-1024 + X25519, [CTR-UA-32](../contracts/accounts.md#CTR-UA-32))
-  outside the no-oracle rule ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
+- ARCH-POS-0013's Change of 2026-11-13 puts the hybrid KEM (ML-KEM-1024 + X25519, [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032))
+  outside the no-oracle rule ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
 
 So [I]:
 - A document shared to a counterparty is a share-box item or a KEM-sealed file.
-- Its decapsulation is outside ARCH-POS-13.
+- Its decapsulation is outside ARCH-POS-0013.
 - No PQZ or Zether key is applied to it.
 
 **Plainly [I].** On a public chain, a model where lots move as tokens between company UAs **publishes the supply graph
@@ -293,13 +293,13 @@ sequenceDiagram
 
 [F]:
 - "The subject signs every valuable write"; the node never holds subject keys; a lane key holds gas only (AGENTS.md).
-- The ERP-held `env:` custody is dev-only ([INT-ERP-08](../integration.md#INT-ERP-08)).
+- The ERP-held `env:` custody is dev-only ([INT-ERP-0008](../integration.md#INT-ERP-0008)).
 - An `msig` names members, who accept by their own signature; members change by `updateMsig`
-  ([CTR-UA-37](../contracts/accounts.md#CTR-UA-37), [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)).
-- A mandate pays under caps without an allowance ([CTR-ACC-06](../contracts/mandates.md#CTR-ACC-06)).
-- A service takes custody by the payer's one signed transfer ([CTR-MTX-32](../contracts/metatx.md#CTR-MTX-32)).
-- Roles carry `WHOLE` or `LIMITED` grants with a delay for widening ([CTR-GOV-04](../decisions.md#ctr-gov-04--two-call-grantdelay-and-holdercount),
-  [CTR-TOK-22](../contracts/token-wrappers.md#CTR-TOK-22)).
+  ([CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037), [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)).
+- A mandate pays under caps without an allowance ([CTR-ACC-0006](../contracts/mandates.md#CTR-ACC-0006)).
+- A service takes custody by the payer's one signed transfer ([CTR-MTX-0032](../contracts/metatx.md#CTR-MTX-0032)).
+- Roles carry `WHOLE` or `LIMITED` grants with a delay for widening ([CTR-GOV-0004](../decisions.md#ctr-gov-0004--two-call-grantdelay-and-holdercount),
+  [CTR-TOK-0022](../contracts/token-wrappers.md#CTR-TOK-0022)).
 
 Per-company signing [I]:
 - **An operations key** on a device (a scanner, a line PC) or in an HSM, as a single-key UA that signs routine events.
@@ -312,7 +312,7 @@ Per-company signing [I]:
 ### 7.3 Onboarding many companies
 
 [I] unless cited:
-- **UA and KEM key.** Each company registers its UA and its KEM record ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)),
+- **UA and KEM key.** Each company registers its UA and its KEM record ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)),
   so documents can be sealed to it.
 - **Master data and who mints.**
   - A GTIN belongs to the brand owner's GS1 company prefix. The brand owner's collection defines product ids.
@@ -323,7 +323,7 @@ Per-company signing [I]:
 - **Certifiers.** Trust lists per network or market operator, as signed JSON whose hash may be anchored
   ([accounts.md §1.11](../contracts/accounts.md#credentials)).
 - **A directory of companies** (UA → legal name, tax id).
-  - [ARCH-POS-17](../decisions.md#ARCH-POS-17) [F]: business identifiers in clear on chain are "not recommended and never
+  - [ARCH-POS-0017](../decisions.md#ARCH-POS-0017) [F]: business identifiers in clear on chain are "not recommended and never
     refused"; wallets warn; a clear identifier is "publicly searchable forever".
   - Proposal: an off-chain directory signed by its operator, plus VCs presented to counterparties.
   - An on-chain directory makes the supply graph of §5 readable by name.
@@ -332,14 +332,14 @@ Per-company signing [I]:
 
 [F]:
 - The node is open: any operator may relay, and the node has no company notion
-  ([NODE-JOB-03](../node/job-api.md#NODE-JOB-03)).
-- A client routes each `(company, chain)` to exactly one node ([INT-ERP-16](../integration.md#INT-ERP-16)).
-- Fees: fee 0 is relayable ([CTR-MTX-19](../contracts/metatx.md#CTR-MTX-19)); a token fee goes to the relayer by
-  `RelayFeeRouter` ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)).
+  ([NODE-JOB-0003](../node/job-api.md#NODE-JOB-0003)).
+- A client routes each `(company, chain)` to exactly one node ([INT-ERP-0016](../integration.md#INT-ERP-0016)).
+- Fees: fee 0 is relayable ([CTR-MTX-0019](../contracts/metatx.md#CTR-MTX-0019)); a token fee goes to the relayer by
+  `RelayFeeRouter` ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)).
 - Sponsorship policies and budgets are SPECIFIED and `SponsorshipPool` is PLANNED ([sponsorship.md](../node/sponsorship.md)).
 
 [I] A company may run its own `scaas-node` or use a shared one. The shared operator sees job metadata (addresses,
-commitments) but no salts ([INT-ERP-22](../integration.md#INT-ERP-22)).
+commitments) but no salts ([INT-ERP-0022](../integration.md#INT-ERP-0022)).
 
 ### 7.5 Example: Odoo Community, one connector per company
 
@@ -351,7 +351,7 @@ This subsection is an example only. The connector would live beside [integration
   - It maps that company's MRP and stock records to signed events (§8.2) and pushes them through the job API.
   - Never through a client-specific path in the node.
 - **Several companies in one Odoo instance** (Odoo multi-company), against **one instance per company.**
-  - Inside one instance, the connector keeps one route and one signer per company, as INT-ERP-16 already requires per
+  - Inside one instance, the connector keeps one route and one signer per company, as INT-ERP-0016 already requires per
     `(company, chain)`.
   - Separate instances keep keys and data apart by construction.
   - [I] For competitors, separate instances are the safer default.
@@ -389,7 +389,7 @@ This subsection is an example only. The connector would live beside [integration
 [F]:
 - The client keeps its own outbox, pushes jobs to the node's job API and polls two feeds
   ([integration.md §3](../integration.md#3-pushing-jobs)).
-- The node builds every call from named fields and refuses hex ([NODE-JOB-20](../node/job-api.md#NODE-JOB-20)).
+- The node builds every call from named fields and refuses hex ([NODE-JOB-0020](../node/job-api.md#NODE-JOB-0020)).
 - The node allow-lists equal the contracts', per kind (AGENTS.md "Node").
 
 New event entries need node rows (`typed.rs`, `guard.rs`) as every kind does [I].
@@ -432,7 +432,7 @@ The connector pushes signed events through the job API only. The node never sees
 ### 8.4 Indexer feeds and the SDK
 
 [F]:
-- The indexer writes final, quorum-agreed, contiguous ranges ([NODE-IDX-02](../node/indexer-feeds.md#NODE-IDX-02)).
+- The indexer writes final, quorum-agreed, contiguous ranges ([NODE-IDX-0002](../node/indexer-feeds.md#NODE-IDX-0002)).
 - The normalized event has `amount` but **no id** ([indexer-feeds.md §2](../node/indexer-feeds.md#event-normalization)).
 
 [I]:
@@ -444,8 +444,8 @@ The connector pushes signed events through the job API only. The node never sees
 
 [F]:
 - Every RPC consumer takes a list of nodes: reads fail over by default, never mixing nodes, and an option asks a strict
-  majority to agree ([ARCH-POS-15](../decisions.md#ARCH-POS-15)).
-- `scaas-rpc` is the reader (ARCH-POS-19 item 3 names its profiles).
+  majority to agree ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)).
+- `scaas-rpc` is the reader (ARCH-POS-0019 item 3 names its profiles).
 
 [I] The page:
 1. scans the QR, parses the Digital Link, maps it to (chain, collection, id);
@@ -495,9 +495,9 @@ It does not depend on one indexer or on the brand's resolver.
 
 [I], from the facts of the NFT note §7:
 - Nothing must land before the EVM freeze for traceability itself. The trace contract and the lot collections are new
-  generic classes ([CTR-TOK-28](../contracts/token-wrappers.md#CTR-TOK-28)).
-- Signatures use the existing `metatx` purpose or the built app paths ([CTR-UA-45](../contracts/accounts.md#CTR-UA-45)).
-- The KEM record exists ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)).
+  generic classes ([CTR-TOK-0028](../contracts/token-wrappers.md#CTR-TOK-0028)).
+- Signatures use the existing `metatx` purpose or the built app paths ([CTR-UA-0045](../contracts/accounts.md#CTR-UA-0045)).
+- The KEM record exists ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)).
 - The one shared open point is the NFT note's router question (its Q1): if role uses by PQ or `msig` holders need router
   ops (its P1), that is pre-freeze work.
 
@@ -507,8 +507,8 @@ It does not depend on one indexer or on the brand's resolver.
 - **Q2.** Does the trace contract keep every event in state, or logs with a per-actor head in state? (Ciphertext is not
   involved, so "never lose ciphertext" does not decide it.)
 - **Q3.** The EPCIS 2.0 subset and the event types to support first.
-- **Q4.** Encrypted traceability documents on Arweave: an extension of ARCH-POS-19, or not?
-- **Q5.** The company directory: off chain and signed (proposed), or on chain despite ARCH-POS-17's warning?
+- **Q4.** Encrypted traceability documents on Arweave: an extension of ARCH-POS-0019, or not?
+- **Q5.** The company directory: off chain and signed (proposed), or on chain despite ARCH-POS-0017's warning?
 - **Q6.** Certifier trust lists: who publishes them, per network or per market?
 - **Q7.** Export to regulators' portals (the Vietnamese national portal, the EU DPP registry and EUDR information system):
   in scope for SCaaS, or the ERP's job?
@@ -525,7 +525,7 @@ It does not depend on one indexer or on the brand's resolver.
 | T-3 | EVM trace contract, tests, mutants, pins, size-gate row, gas table (log vs state, ECDSA vs `mldsa65`) | T-2 | 1.5–2 weeks |
 | T-4 | Node rows, the indexer's `token_id` and event fields, the lot history feed | T-3, NFT note N7 | 1 week |
 | T-5 | Vectors and clients for the new typehashes; `ua-rs` and `clientkeys` first | T-3 | 1–1.5 weeks |
-| T-6 | SDK trace operations; EPCIS 2.0 JSON-LD canonicalisation to the INT-ERP-23 commitment | T-5 | 1 week |
+| T-6 | SDK trace operations; EPCIS 2.0 JSON-LD canonicalisation to the INT-ERP-0023 commitment | T-5 | 1 week |
 | T-7 | Public verification page (Digital Link parser, multi-node reads, trust-list check) | T-6 | 1–1.5 weeks |
 | T-8 | Document sharing by share box / KEM seal for counterparties | PqVault client work | 1 week |
 | T-9 | Example connector for one MRP ERP (in the example doc's place) | T-6, Q9 | 2 weeks |

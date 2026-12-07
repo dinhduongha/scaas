@@ -516,7 +516,7 @@ describe("ScaasJettonWallet meta-tx (R30, R67)", () => {
   });
 });
 
-// CTR-MTX-26 (metatx-split T15): pay-meta is `OP_PAY` with `params = salt:uint256 ^meta`.
+// CTR-MTX-0026 (metatx-split T15): pay-meta is `OP_PAY` with `params = salt:uint256 ^meta`.
 describe("pay-meta on OP_PAY (CTR-MTX-26)", () => {
   const META = snakeCell(Buffer.from("invoice 2026-0042: thanh toán đợt 1"));
   const SALT = BigInt("0x" + "5a".repeat(32));

@@ -48,12 +48,12 @@ names its source or is marked **[estimate]**; no build, measurement or timing ru
 
 | Secret | Derived from | PQZ use | Zether use |
 |---|---|---|---|
-| `poolSeed` | BIP-39 seed, keyed by the note owner's `ua` ([PQP-90](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-90), [ZAP-53](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-53)) | the root of every row below except `dk` | the same |
-| `nk_k` | `poolSeed`; PQZ: `"SCAAS-PQZ-POOL-NK-V1" ‖ k` (no pool in it: "one static address serves every pool", [PQP-11](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-11) tag 3); Zether: bound to `chainUid`, `token`, `k`, `kemVersion` | address `a = H_3(nk)`; `LINEAGE` nullifier `C_10(ρ, nk)`; **withdraw authority** (ruling 4) | address `hash2(OWNER, nk, 0)`; `LINEAGE` nullifier `hash2(NF, nk, index + 2^32·poolId)`; `LINEAGE` `wMemo` mask; **withdraw authority** (ruling 5) |
+| `poolSeed` | BIP-39 seed, keyed by the note owner's `ua` ([PQP-0090](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090), [ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)) | the root of every row below except `dk` | the same |
+| `nk_k` | `poolSeed`; PQZ: `"SCAAS-PQZ-POOL-NK-V1" ‖ k` (no pool in it: "one static address serves every pool", [PQP-0011](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-0011) tag 3); Zether: bound to `chainUid`, `token`, `k`, `kemVersion` | address `a = H_3(nk)`; `LINEAGE` nullifier `C_10(ρ, nk)`; **withdraw authority** (ruling 4) | address `hash2(OWNER, nk, 0)`; `LINEAGE` nullifier `hash2(NF, nk, index + 2^32·poolId)`; `LINEAGE` `wMemo` mask; **withdraw authority** (ruling 5) |
 | `ρ`, `ρ′`, `ρ_w`, `ρ_l` | `poolSeed` (PQZ: per deposit, change, withdraw, link; Zether: per deposit and change) | note secrets; `CREATOR` nullifier `H_2(ρ)`; `ρ′ = H_8(ρ)` on a passed line | note secrets; `CREATOR` nullifier `hash2(NF, ρ, …)`; `CREATOR` `wMemo` mask |
-| pads, payout seeds, creator memo key | `poolSeed` | `wMemo`'s pad, `seed_out` of a hidden payout ([PQP-64](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-64)), the link's group seed, the creator memo ([PQP-81](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-81)) | the creator memo key |
-| `dk` (family 2 PQZ, family 1 Zether) | BIP-39 seed, its own path ([ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54), PQP-80) | opens delivery records: `(v, β, ρ, depositNo, k, seedLeg)` | opens delivery records |
-| op-1 / transfer randomness | PQZ: `seed_enc` from `pqzKeySeed` ([CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)); Zether: `s` from the Zether seed ([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30)) | the amount of an own hidden deposit (step-1 credit recovery, PQP-91) | the amount of an own hidden deposit (ZAP-53's recovery (1)) |
+| pads, payout seeds, creator memo key | `poolSeed` | `wMemo`'s pad, `seed_out` of a hidden payout ([PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)), the link's group seed, the creator memo ([PQP-0081](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0081)) | the creator memo key |
+| `dk` (family 2 PQZ, family 1 Zether) | BIP-39 seed, its own path ([ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054), PQP-0080) | opens delivery records: `(v, β, ρ, depositNo, k, seedLeg)` | opens delivery records |
+| op-1 / transfer randomness | PQZ: `seed_enc` from `pqzKeySeed` ([CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)); Zether: `s` from the Zether seed ([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030)) | the amount of an own hidden deposit (step-1 credit recovery, PQP-0091) | the amount of an own hidden deposit (ZAP-0053's recovery (1)) |
 
 What a device can do with each subset today:
 
@@ -79,16 +79,16 @@ holder of the nullifier key can be denied withdraw authority without a relation 
 - **Cold wallet:** the proof is the authority (PQZ ruling 4, Zether ruling 5), so the **prover runs where the spend
   secret is**. The cold device must run the Ligero or PLONK prover (PQZ proofs ≈ 165–227 KB at the design set,
   [§10](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#10-gas-specified-calibration-open) of the PQZ contract
-  spec; the wasm32 peak memory is not yet recorded, [PQP-52](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-52)):
+  spec; the wasm32 peak memory is not yet recorded, [PQP-0052](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-0052)):
   an air-gapped computer, not a hardware signer. Zcash's split where the hot device proves and the cold one only signs
   needs a separate spend signature (O5, not taken).
-- **An `msig` UA** ([PQP-90](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-90), ZAP-53): the building
+- **An `msig` UA** ([PQP-0090](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090), ZAP-0053): the building
   member's seed alone holds the note secrets; cosigners see nothing. A T2 export from that member to the group would
   make custody visible without moving spend authority.
 - **An auditor that is not the token's auditor** (the token's auditor reads amounts and, with the link option, which
   deposit each withdraw spends): the holder may disclose voluntarily, per note (O1) or per address (O3b), or in full.
-  Under `CREATOR` the line's creator already sees its payees' spends by design (PQP-33,
-  [ZAP-33](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-33)); a payee's own view key adds nothing to what
+  Under `CREATOR` the line's creator already sees its payees' spends by design (PQP-0033,
+  [ZAP-0033](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0033)); a payee's own view key adds nothing to what
   the creator sees.
 
 ## 3. Prior art
@@ -112,18 +112,18 @@ The prior art was cited from the published specifications for this note, not re-
 
 ## 4. Options
 
-Notation: PQZ `H_t` a sponge, `C_t` a tagged compression (PQP-11), each one permutation over `F_q`; new tags are left to
-the spec. Zether `hash2(tag, x, y)`, one Poseidon permutation (ZAP-27). "Spend branch" and "view branch" are two HKDF
+Notation: PQZ `H_t` a sponge, `C_t` a tagged compression (PQP-0011), each one permutation over `F_q`; new tags are left to
+the spec. Zether `hash2(tag, x, y)`, one Poseidon permutation (ZAP-0027). "Spend branch" and "view branch" are two HKDF
 children of `poolSeed`.
 
 ### O1 — Exports, no key change (L3, L4)
 
 1. **Address batch** for T3: the full wallet exports `(k, a_k)` for a range of `k` and the registered `kemPk`; the
-   device issues requests for that range only, checking the KEM record by a read keyed by its own UA, as PQP-90's
+   device issues requests for that range only, checking the KEM record by a read keyed by its own UA, as PQP-0090's
    issuance check does. Disjoint ranges per device; the gap limit (20) binds issuance only and a delivery seals its `k`,
    so ranges need no rule change.
 2. **Note-table sync** for T2 by assistance (Monero's key-image import): the full wallet's `poolScan` / `poolRecover`
-   already return per note its position, value, `k`, deposit number and nullifier (PQP-112); the wallet sends that table
+   already return per note its position, value, `k`, deposit number and nullifier (PQP-0112); the wallet sends that table
    and every new row to the watch device, which then sees each spend in the `poolSpends` pages. It stops seeing new change
    notes until the full wallet syncs again.
 3. **Per-note disclosure** for an outside auditor: the opening of chosen notes, verified by the viewer against the leaf
@@ -136,7 +136,7 @@ device.
 ### O2 — A view branch of `poolSeed` (L3 only)
 
 `poolSeed → spendSeed` (only `nk_k`, and under O3/O4 the spend secret) and `poolSeed → viewSeed` (every other row of
-PQP-90's and ZAP-53's tables: `ρ`, `ρ′`, `ρ_w`, `ρ_l`, the pads, `seed_out`, the link seeds, the creator memo key). The
+PQP-0090's and ZAP-0053's tables: `ρ`, `ρ′`, `ρ_w`, `ρ_l`, the pads, `seed_out`, the link seeds, the creator memo key). The
 export is `(viewSeed, dk versions)`. What it gives:
 
 - **Under `CREATOR`, a full view** (T2) with no relation change: every nullifier is `H_2(ρ)` / `hash2(NF, ρ, …)`, kept
@@ -144,12 +144,12 @@ export is `(viewSeed, dk versions)`. What it gives:
   `nk`) or ragequit (needs the depositor UA's signature).
 - **Under `LINEAGE`**, T1 plus own deposits: the nullifier needs `nk`, and so does the change `ρ′` (derived over `nf`),
   so the line stops at the first spend; with O1's sync it follows on.
-- **Own hidden deposits' amounts** (under `LINEAGE` at all, under `CREATOR` until the first spend's `vMemo`) still need the op-1 randomness (CTR-PQZ-19's `seed_enc`
-  from `pqzKeySeed`; Zether's `s`, CTR-ZTH-30), which also covers the account's other transfers. Moving the sink leg's
-  randomness onto `viewSeed` would be a wallet-side change to an owner rule (CTR-PQZ-19 applies CTR-ZTH-30's salt rule);
+- **Own hidden deposits' amounts** (under `LINEAGE` at all, under `CREATOR` until the first spend's `vMemo`) still need the op-1 randomness (CTR-PQZ-0019's `seed_enc`
+  from `pqzKeySeed`; Zether's `s`, CTR-ZTH-0030), which also covers the account's other transfers. Moving the sink leg's
+  randomness onto `viewSeed` would be a wallet-side change to an owner rule (CTR-PQZ-0019 applies CTR-ZTH-0030's salt rule);
   it is an open question (§9), not proposed.
 
-Changes PQP-90's and ZAP-53's derivation tables and their vectors only; nothing on chain or in a circuit.
+Changes PQP-0090's and ZAP-0053's derivation tables and their vectors only; nothing on chain or in a circuit.
 
 ### O3a — NAEST-shaped split (L0, +1 hash)
 
@@ -161,13 +161,13 @@ unbounded. One nullifier key for every address: no disclosure scoped to an addre
 
 ### O3b — Zcash-FVK-shaped split (L0, +1 hash)
 
-`ask` from the spend branch, `ak = H_s(ask)`; `nk_k` from `viewSeed` (PQP-90's / ZAP-53's inputs unchanged);
+`ask` from the spend branch, `ak = H_s(ask)`; `nk_k` from `viewSeed` (PQP-0090's / ZAP-0053's inputs unchanged);
 `a_k = C_t(ak, nk_k)` in place of `H_3(nk_k)`; nullifiers unchanged (`C_10(ρ, nk)`, `hash2(NF, nk, …)`). The withdraw
 proves `ask` and `nk` with `ak = H_s(ask)` and `a = C_t(ak, nk)`. Zether: `ak = hash2(AK, ask, 0)`, `a = hash2(OWNER, ak,
 nk)` (still one permutation, its third input now used). Net **+1**. The FVK `(ak, viewSeed, dk)` gives T1 + T2 + T3,
 unbounded; **`(ak, nk_k)` for chosen `k` is a T2 scoped to those addresses** (under `LINEAGE` a change keeps its owner,
 so the line stays on the address), which a third-party auditor can verify (`a_k` recomputes, nullifiers bind). The
-shift rule of PQP-11 holds: in `C_t(ak, nk)` the owner chooses both inputs. The Zether `LINEAGE` `wMemo` mask stays keyed
+shift rule of PQP-0011 holds: in `C_t(ak, nk)` the owner chooses both inputs. The Zether `LINEAGE` `wMemo` mask stays keyed
 by `nk`, so the FVK reads hidden amounts as the owner does.
 
 ### O4 — Three tiers (L0, +2 hashes)
@@ -197,19 +197,19 @@ far over the merged hidden withdraw's ≈ 0.92 M of headroom. Not pursued.
 | O4 three tiers | IVK | FVK | IVK, unbounded | no | +2 hashes | +2 / +2 |
 | O5 spend signature | — | — | — | — | contradicts PQZ ruling 4, Zether ruling 5 | not taken |
 
-O3a and O3b cost the same; O3b keeps PQP-90's per-address `nk_k` and the nullifier formulas, and adds verifiable
+O3a and O3b cost the same; O3b keeps PQP-0090's per-address `nk_k` and the nullifier formulas, and adds verifiable
 per-address scoping, so it dominates O3a here.
 
 ## 5. What each option changes, by layer
 
 | Layer | O1 | O2 | O3a / O3b / O4 |
 |---|---|---|---|
-| **L0** core | — | — | PQZ: tag 3 replaced by the new chain (one or two new tags); ops 9 (withdraw, step A), 10 (merged hidden) and 12 under `C0` (`LINEAGE` ragequit) prove `ask` (§7.3, §7.4, §7.6 of [L0](../superpowers/specs/2026-11-30-pqz-anonymity-core.md)); ops 8, 11, 14 and the `C1` ragequit prove no `nk` and are unchanged. Statement layouts unchanged (new values are witnesses). The hash note's per-use table gains the new uses. Zether: [ZAP-28](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-28)'s owner hash; the 16 withdraw variants ([ZAP-30](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-30), ZAP-33, [ZAP-64](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-64)) and the `LINEAGE` ragequit ([ZAP-31](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-31)); the deposit circuit is unchanged |
-| L0 ids, vectors, gate | — | derivation rows of [PQP-119](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-119) / [ZAP-79](../superpowers/specs/2026-11-30-zether-anonymity.md#ZAP-79) | PQZ: a relation change means a new pool `proofSystemId`, new vectors in every client and the full gate ([PQP-111](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-111)); **before the first build it is the first id, and the first build's gate**. Zether: new verifying keys and `POOL_KEY_DIGESTS` ([ZAP-9](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-9)), no new ceremony while every circuit stays under 2^14 ([ZAP-34](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-34)) |
+| **L0** core | — | — | PQZ: tag 3 replaced by the new chain (one or two new tags); ops 9 (withdraw, step A), 10 (merged hidden) and 12 under `C0` (`LINEAGE` ragequit) prove `ask` (§7.3, §7.4, §7.6 of [L0](../superpowers/specs/2026-11-30-pqz-anonymity-core.md)); ops 8, 11, 14 and the `C1` ragequit prove no `nk` and are unchanged. Statement layouts unchanged (new values are witnesses). The hash note's per-use table gains the new uses. Zether: [ZAP-0028](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0028)'s owner hash; the 16 withdraw variants ([ZAP-0030](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0030), ZAP-0033, [ZAP-0064](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0064)) and the `LINEAGE` ragequit ([ZAP-0031](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0031)); the deposit circuit is unchanged |
+| L0 ids, vectors, gate | — | derivation rows of [PQP-0119](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-0119) / [ZAP-0079](../superpowers/specs/2026-11-30-zether-anonymity.md#ZAP-0079) | PQZ: a relation change means a new pool `proofSystemId`, new vectors in every client and the full gate ([PQP-0111](../superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-0111)); **before the first build it is the first id, and the first build's gate**. Zether: new verifying keys and `POOL_KEY_DIGESTS` ([ZAP-0009](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009)), no new ceremony while every circuit stays under 2^14 ([ZAP-0034](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0034)) |
 | L1 verification | — | — | PQZ: `pqz-ffi`'s one pool dispatch, the precompile and `scaas-pqz-verifier` take the relations as built; no extra rule. Zether has no L1 file (EIP-2537) |
 | **L2** contract | — | — | **no record, state or entry change**; the token's pool id (PQZ) or key libraries (Zether) are those of the release; gas rows move as §6; after a build the change is a new catalogue version and existing pools never gain it (nothing deployed is upgraded) |
-| **L3** `ua-rs` | export calls (address batch, note table, per-note opening) under PQP-114's display rule | PQP-90 / ZAP-53 tables split; a **view handle** in the key worker that offers `poolScan` / `poolRecover` and refuses every proving and signing call by type; the export shown as a full, irrevocable disclosure before it leaves | O2's, plus the spend secret in the spend branch; the facade derives `ask` inside the key worker; the issuance check (PQP-90) runs on the view handle with `ak` (O3b) or `o` (O4); `msig`: the building member exports for the `msig`'s `ua` |
-| **L4** SDK | a sync format and a watch-only mode that builds nothing | a watch-only mode: the scans of [PQP-92](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-92) / [ZAP-56](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-56) unchanged (whole pages, so a watch device's reads equal the full wallet's and tell a node nothing new); balances and pending obligations shown, never re-proved | the same; the merchant mode issues requests |
+| **L3** `ua-rs` | export calls (address batch, note table, per-note opening) under PQP-0114's display rule | PQP-0090 / ZAP-0053 tables split; a **view handle** in the key worker that offers `poolScan` / `poolRecover` and refuses every proving and signing call by type; the export shown as a full, irrevocable disclosure before it leaves | O2's, plus the spend secret in the spend branch; the facade derives `ask` inside the key worker; the issuance check (PQP-0090) runs on the view handle with `ak` (O3b) or `o` (O4); `msig`: the building member exports for the `msig`'s `ua` |
+| **L4** SDK | a sync format and a watch-only mode that builds nothing | a watch-only mode: the scans of [PQP-0092](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0092) / [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056) unchanged (whole pages, so a watch device's reads equal the full wallet's and tell a node nothing new); balances and pending obligations shown, never re-proved | the same; the merchant mode issues requests |
 
 Two side effects to settle in the spec: (1) step B and the link prove no `nk` (op 11 and op 14 witnesses are `w`,
 `ρ_w`, `ρ_l` and the encryption randomness), so a view branch holding `ρ_w`, `ρ_l` and `seed_out` could re-prove a
@@ -234,19 +234,19 @@ and 33 permutations (§1 of the same note: 201,960 − 186,264 B, 59 − 38 rows
 | `n2560-kmax16384` ragequit hidden, opening token + EOA verdict or `OFFCHAIN` `mldsa65` | ≈ 16.63 M (0.15 M under) | ≈ 16.66–16.68 M | ≈ 16.69–16.73 M | **≈ 0.05 M** |
 
 The last row is the tightest that fits today; the ragequit has no two-step form, so O4 leaves it ≈ 0.05 M under
-2^24 before the calibration sets the precompile price (PQP-53) [estimate]. (The table assumes the spec's ragequit rows
+2^24 before the calibration sets the precompile price (PQP-0053) [estimate]. (The table assumes the spec's ragequit rows
 are the `C0` relation, which proves `nk`; a `C1` ragequit is unchanged.) Proving time grows with the row count, ≈ 1–4 %
 for 0.7–1.4 rows over 38–60 [estimate]. Steps 2 and B, the link and every deposit are unchanged.
 
-**Zether.** `hash2` ≈ 195 gates (ZAP-64). The base `LINEAGE` withdraw is 8,186 gates with 6 under 2^13 (ZAP-30,
-ZAP-34): O3 → ≈ 8,380, O4 → ≈ 8,580, both in the 2^14 domain, which doubles that variant's proving time (ZAP-34 records
+**Zether.** `hash2` ≈ 195 gates (ZAP-0064). The base `LINEAGE` withdraw is 8,186 gates with 6 under 2^13 (ZAP-0030,
+ZAP-0034): O3 → ≈ 8,380, O4 → ≈ 8,580, both in the 2^14 domain, which doubles that variant's proving time (ZAP-0034 records
 this as a cost, not a stop). The largest variant (`CREATOR`, association, link, hidden, ≈ 15.1 k) → ≈ 15.3 k (O3) or
-≈ 15.5 k (O4), under 16,384. The `LINEAGE` ragequit (≈ 5 `hash2`, domain 2^10, ZAP-31) → 6–7 `hash2`, likely the 2^11
+≈ 15.5 k (O4), under 16,384. The `LINEAGE` ragequit (≈ 5 `hash2`, domain 2^10, ZAP-0031) → 6–7 `hash2`, likely the 2^11
 domain. On chain the PLONK / KZG verify on EIP-2537 depends on the domain only through scalar-field work: verify gas
 ≈ unchanged; the verifying keys keep their shape and size.
 
 **O1 / O2:** nothing on chain; HKDF derivations in the key worker; the watch device's scan costs as the wallet's
-(PQP-92: a first scan of 10^6 entries ≈ 14–19 GB, ≈ 30 GB on an opening token; one hybrid decapsulation per record).
+(PQP-0092: a first scan of 10^6 entries ≈ 14–19 GB, ≈ 30 GB on an opening token; one hybrid decapsulation per record).
 
 ## 7. Privacy limits
 
@@ -254,7 +254,7 @@ domain. On chain the PLONK / KZG verify on EIP-2537 depends on the domain only t
   amount, the change notes, and the deposit → withdraw link of each own note, which the pool otherwise shows only to the
   token's auditor with the link option. Past and future: the derivations are deterministic.
 - **Scope:** a PQZ address carries no pool (tag 3's `dom = 0`) and `nk_k` no chain or token, so a PQZ view key covers
-  every PQZ pool of the UA on every chain; a Zether `nk_k` is bound to `(chainUid, token, k, kemVersion)` (ZAP-53), so a
+  every PQZ pool of the UA on every chain; a Zether `nk_k` is bound to `(chainUid, token, k, kemVersion)` (ZAP-0053), so a
   Zether view key exported per token stays per token. Per-pool PQZ scoping would bind the address to the pool (a change
   of tag 3's rule, §9).
 - **No revocation.** Nothing on chain knows the key, and the holder can compute every nullifier forever. Only forward
@@ -263,12 +263,12 @@ domain. On chain the PLONK / KZG verify on EIP-2537 depends on the domain only t
   and a new deposit (public, linkable by time and amount); under `CREATOR` one pass to a new own address, once.
 - **Incoming views** show the deposit number of each received note, so the depositor UA (public in the deposit record)
   is linked to the payee for the viewer.
-- **ARCH-POS-13** ([decisions](../decisions.md#ARCH-POS-13)): a watch device decapsulates the hybrid KEM (outside the
+- **ARCH-POS-0013** ([decisions](../decisions.md#ARCH-POS-0013)): a watch device decapsulates the hybrid KEM (outside the
   rule, its Change of 2026-11-13), computes hashes, and recovers hidden amounts by re-derived randomness and comparison
   or by memo pads; it never decrypts a PQZ or Zether ciphertext with a PQZ or Zether key, drops a bad record silently and
   sends nothing back to its source. The rule's "viewer the key holder names" is the watch device; what it forwards to a
   server (an accountant's) is the accepted notes only.
-- **Nodes:** the watch device reads whole ordered pages as the wallet does (PQP-92, ZAP-56), so the reads tell a node
+- **Nodes:** the watch device reads whole ordered pages as the wallet does (PQP-0092, ZAP-0056), so the reads tell a node
   nothing new; a second device scanning from another network location is an operational fingerprint, not a protocol
   one.
 - **Compromise of a view key** is a disclosure, never a loss of funds; compromise of the spend branch is a loss, as
@@ -299,22 +299,22 @@ domain. On chain the PLONK / KZG verify on EIP-2537 depends on the domain only t
    pool so a view key can be per pool, as Zether's already is per token?
 4. Should a view handle re-prove a pending step B or link (completion only, §5), or only show it?
 5. Own hidden deposits' amounts (under `LINEAGE` never visible to a view key, under `CREATOR` until the first spend): should the sink leg's randomness come from the pool's view
-   branch (a wallet-side change to CTR-PQZ-19's derivation for that leg, and the Zether counterpart of CTR-ZTH-30's `s`),
+   branch (a wallet-side change to CTR-PQZ-0019's derivation for that leg, and the Zether counterpart of CTR-ZTH-0030's `s`),
    or stay out of view keys?
 6. Is a key version in the view branch (forward rotation without a new UA) worth a restore that searches versions?
-7. Is a proof-based per-note disclosure (spend status proven without `nk`, like CTR-PQZ-14 for transfers) wanted for
+7. Is a proof-based per-note disclosure (spend status proven without `nk`, like CTR-PQZ-0014 for transfers) wanted for
    outside auditors, beyond O1's unverified spend status and O3b's per-address key? It would be another relation.
 
 ## 10. Sources
 
-- In this repository: the PQZ pool specs (PQP-3, PQP-11, PQP-52, PQP-64, PQP-81, PQP-90, PQP-92, PQP-111, PQP-112,
-  PQP-115, PQP-119, §7, §10 of the contract file, §12 and §13 of the overview) and the Zether pool specs (ZAP-9, ZAP-27,
-  ZAP-28, ZAP-30, ZAP-31, ZAP-33, ZAP-34, ZAP-53, ZAP-54, ZAP-56, ZAP-64, ZAP-79), all at this branch's head;
+- In this repository: the PQZ pool specs (PQP-0003, PQP-0011, PQP-0052, PQP-0064, PQP-0081, PQP-0090, PQP-0092, PQP-0111, PQP-0112,
+  PQP-0115, PQP-0119, §7, §10 of the contract file, §12 and §13 of the overview) and the Zether pool specs (ZAP-0009, ZAP-0027,
+  ZAP-0028, ZAP-0030, ZAP-0031, ZAP-0033, ZAP-0034, ZAP-0053, ZAP-0054, ZAP-0056, ZAP-0064, ZAP-0079), all at this branch's head;
   [2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §1 and §6 (slots, rows, proof bytes);
   [2026-11-30-pqz-pool-hash.md](2026-11-30-pqz-pool-hash.md) §4 (slots per permutation);
-  [2026-12-02-naest-faest.md](2026-12-02-naest-faest.md) §2, §4.2; [ARCH-POS-13](../decisions.md#ARCH-POS-13);
-  [CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19), [CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30),
-  [CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14).
+  [2026-12-02-naest-faest.md](2026-12-02-naest-faest.md) §2, §4.2; [ARCH-POS-0013](../decisions.md#ARCH-POS-0013);
+  [CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019), [CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030),
+  [CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014).
 - Zcash Protocol Specification, §4.2.2 (Sapling key components) and §4.2.3 (Orchard key components):
   https://zips.z.cash/protocol/protocol.pdf; ZIP 32 (shielded hierarchical deterministic wallets):
   https://zips.z.cash/zip-0032; ZIP 316 (unified addresses and viewing keys): https://zips.z.cash/zip-0316.

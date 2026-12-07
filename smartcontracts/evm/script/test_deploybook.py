@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Offline checks of deploybook.py (NET-EVM-13; test/governance/DeployBook.t.sol is the forge twin) and of basebook.py
+"""Offline checks of deploybook.py (NET-EVM-0013; test/governance/DeployBook.t.sol is the forge twin) and of basebook.py
 on a fixture book in the new format, in a temp dir (no chain, no live book):
   python3 -I script/test_deploybook.py      (from smartcontracts/evm)"""
 
@@ -140,7 +140,7 @@ fails("BOOK_SET_CHAIN", d.set_merge, on, dict(b1, chainUid=OTHER), "mldsa-on", "
 UID = d.chain_uid(SCAAS[1], SCAAS[0])
 assert d.set_prev(dict(b1, chainUid=UID), UID.upper().replace("0X", "0x"), SCAAS[1]) is True
 assert d.set_prev(dict(b1, chainUid=OTHER), UID, SCAAS[1]) is False
-assert d.set_prev({"key": "x"}, UID, SCAAS[1]) is False  # no chainUid: a book from before NET-EVM-13, no chain's
+assert d.set_prev({"key": "x"}, UID, SCAAS[1]) is False  # no chainUid: a book from before NET-EVM-0013, no chain's
 fails("BOOK_SET_CHAIN", d.set_prev, dict(b1, chainUid=SCAAS[1].lower()), UID, SCAAS[1])
 fails("BOOK_SET_CHAIN", d.set_prev, dict(b1, chainUid=SCAAS[1]), UID, SCAAS[1].lower())
 
@@ -179,7 +179,7 @@ def book_fields_roundtrip():
 
 book_fields_roundtrip()
 
-# NET-ALL-22, NET-ALL-25: chain-uids.json as read refuses a row whose chainUid is not the derived word of its genesisHash
+# NET-ALL-0022, NET-ALL-0025: chain-uids.json as read refuses a row whose chainUid is not the derived word of its genesisHash
 # (or whose genesisHash is zero), two rows with one chainUid, and a private chain's genesisHash in any other row; the
 # resolver finds a chain's row by the word derived from its block 0 and chain id, and refuses a chain with no row whose
 # block 0 is a private row's genesisHash. Each refusal beside its positive twin.
@@ -300,7 +300,7 @@ def row_finds_by_derived_word():
 
 
 def test_chain_uid_kat():
-    """NET-ALL-22: chain_uid(genesisHash, chainId) against every row of smartcontracts/vectors/chainuid/chain_uid.json; a
+    """NET-ALL-0022: chain_uid(genesisHash, chainId) against every row of smartcontracts/vectors/chainuid/chain_uid.json; a
     negative row's word for its inputs is not the word of its named mistake."""
     kat = json.load(open(os.path.join(EVM0, "../vectors/chainuid/chain_uid.json")))
     pos = neg = 0
@@ -314,7 +314,7 @@ def test_chain_uid_kat():
 
 
 def test_chain_uid_family():
-    """NET-ALL-22, non-EVM: chain_uid_family against the `family` section of chain_uid.json (positive rows equal, a negative
+    """NET-ALL-0022, non-EVM: chain_uid_family against the `family` section of chain_uid.json (positive rows equal, a negative
     row's word not its mistake's); the spec's two known answers; an unknown label and a wrong width refused by name, also
     through the kept CLI."""
     import subprocess
@@ -331,7 +331,7 @@ def test_chain_uid_family():
     kat32 = bytes(range(32))
     assert d.chain_uid_family("solana", kat32) == "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
     assert d.chain_uid_family("near", kat32) == "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
-    # NET-ICP-04: the 96-byte root key 00 01 … 5f (the DER form's 133 bytes refused below)
+    # NET-ICP-0004: the 96-byte root key 00 01 … 5f (the DER form's 133 bytes refused below)
     assert (
         d.chain_uid_family("icp", bytes(range(96)))
         == "0x43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"

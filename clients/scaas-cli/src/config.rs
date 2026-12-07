@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Chain profiles and the profile root (CLI-SDK-17, R17; CLI-UPR-16). A release build takes the chain profiles compiled into it
+//! Chain profiles and the profile root (CLI-SDK-0017, R17; CLI-UPR-0016). A release build takes the chain profiles compiled into it
 //! and no other; a `dev-chain-profiles` build may take `--chain-profiles <file>` and says so on every run. The overlay is
 //! withdrawn: its credentials and lowered caps are the profile's settings (`profile set-settings`), which the SDK applies
 //! (review E-7). The root is `--data-dir`, else the platform's (spec §5); today's data directory is migrated into "default"
@@ -13,7 +13,7 @@ use scaas_sdk::{
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// The release's chain profiles, compiled in (CLI-TUI-11's first form): `chain-profiles/release.json`.
+/// The release's chain profiles, compiled in (CLI-TUI-0011's first form): `chain-profiles/release.json`.
 pub const RELEASE_CHAIN_PROFILES: &str = include_str!("../chain-profiles/release.json");
 /// The largest chain profile or settings file (64 KiB).
 const FILE_MAX: u64 = 64 * 1024;
@@ -105,7 +105,7 @@ struct ChainProfileRow {
     /// the kinds the chain cannot carry, disabled by the owner (2026-11-22): UA kind names and `pqz`
     #[serde(default)]
     disabled_kinds: Vec<String>,
-    /// whether a read pinned by block hash is trusted (decisions ARCH-POS-20 (2)): false on Moonbeam and Moonbase; absent: true
+    /// whether a read pinned by block hash is trusted (decisions ARCH-POS-0020 (2)): false on Moonbeam and Moonbase; absent: true
     #[serde(default = "yes")]
     pinned_reads: bool,
 }
@@ -128,7 +128,7 @@ enum Fam {
     Ton(TonFam),
 }
 
-/// GRAM's zero state, root hash and file hash (base64): the identity `chain_uid` is derived from (NET-ALL-22).
+/// GRAM's zero state, root hash and file hash (base64): the identity `chain_uid` is derived from (NET-ALL-0022).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TonFam {
@@ -136,7 +136,7 @@ struct TonFam {
     zero_state_file: String,
 }
 
-/// NEAR's genesis hash (base58) or Algorand's (base64): the identity `chain_uid` is derived from (NET-ALL-22).
+/// NEAR's genesis hash (base58) or Algorand's (base64): the identity `chain_uid` is derived from (NET-ALL-0022).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GenesisFam {
@@ -349,7 +349,7 @@ fn root(g: &Globals) -> Option<String> {
 }
 
 /// The profiles of the root (spec §10 "start"): the root checked, the legacy store and its overlay migrated into "default"
-/// once; an open never writes `last` (the CLI never follows it, CLI-UPR-16).
+/// once; an open never writes `last` (the CLI never follows it, CLI-UPR-0016).
 pub async fn profiles(g: &Globals) -> Result<Arc<UserProfiles>, Fail> {
     let root = root(g).ok_or_else(|| Fail::cli("DataDirMissing", "--data-dir"))?;
     let mut c = ProfilesConfig::new(root);
@@ -388,7 +388,7 @@ mod tests {
         )
     }
     /// chain-uid-derived T7b: each identity is `00 … 1f` (GRAM's `00 … 3f`) in its family's form, the KAT's `<family>-kat` row,
-    /// whose word the chain profile carries (`*_UID`, NET-ALL-22).
+    /// whose word the chain profile carries (`*_UID`, NET-ALL-0022).
     const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm","genesis":"000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F","initial_height":5200791}}"#;
     const COSMOS_UID: &str = "0x19d57737d80658eede8f2d81b8901d1ca799d069093771a3fcf28b645a693971";
     const APTOS_UID: &str = "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c";
@@ -396,12 +396,12 @@ mod tests {
     const TON: &str = r#"{"ton":{"zero_state_root":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","zero_state_file":"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="}}"#;
     const TON_UID: &str = "0xbdd8641102cc003e3550decbdaafac81e6bdb228934b519a50f3c9a13396e910";
     const APTOS: &str = r#"{"aptos":{"chain_id":4,"package":"0x00000000000000000000000000000000000000000000000000000000000000aa"}}"#;
-    /// The genesis hash `00 … 1f` in base58, and its word: chain_uid.json's `solana-kat` row (NET-ALL-22).
+    /// The genesis hash `00 … 1f` in base58, and its word: chain_uid.json's `solana-kat` row (NET-ALL-0022).
     const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3","genesis":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
     const SOLANA_UID: &str = "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71";
     const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority","genesis_checkpoint":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
 
-    /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-32: no chain without
+    /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-0032: no chain without
     /// one): none, or a depth without its number, is `ChainProfilesRefused` (fail closed). Control: the tag and a depth load.
     #[test]
     fn a_profile_without_a_finality_depth_is_refused() {
@@ -461,7 +461,7 @@ mod tests {
             Some(scaas_sdk::FamilyParams::Ton { zero_state_root, zero_state_file })
                 if zero_state_root.starts_with("AAEC") && zero_state_file.starts_with("ICEi")
         ));
-        // chain-uid-derived T7a: the identities NET-ALL-22's word is derived from
+        // chain-uid-derived T7a: the identities NET-ALL-0022's word is derived from
         for (params, family, want) in [
             (r#"{"near":{"genesis":"n"}}"#, "Near", "n"),
             (r#"{"algorand":{"genesis":"a"}}"#, "Algorand", "a"),
@@ -520,7 +520,7 @@ mod tests {
             let r = sdk.wallet().balances(id, "f".into()).await;
             assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "{family}");
         }
-        // Soroban: the chain profile's chain_uid is the word the passphrase's network id derives (NET-ALL-22; chain_uid.json's
+        // Soroban: the chain profile's chain_uid is the word the passphrase's network id derives (NET-ALL-0022; chain_uid.json's
         // `soroban-standalone` row)
         let pass = "Standalone Network ; February 2017";
         let uid = "be6d1957abfa7943f24a4b1835602b9a3616e783e11995f0ab9d7d5d9791fc9b";
@@ -539,7 +539,7 @@ mod tests {
             )
             .await;
         assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Soroban");
-        // TON without family params (the old shape): refused (NET-ALL-22, T7b)
+        // TON without family params (the old shape): refused (NET-ALL-0022, T7b)
         assert_eq!(code(open_with(&fam("null", "Ton")).await), "Argument");
         let zero = APTOS.replace("\"chain_id\":4", "\"chain_id\":0");
         assert_eq!(code(open_with(&fam(&zero, "Aptos")).await), "Argument");

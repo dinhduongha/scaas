@@ -23,8 +23,8 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
 - **Gas calibration** (owner 2026-10-15): one run; re-calibrate before 22777; timing on a quiet host (ask the owner to
   stop other heavy sessions first).
 - **One `PQZ` precompile for PQZL and PQZH** (owner 2026-10-14): dispatch on `proofSystemId` via `pqz-ffi`, each id
-  priced separately, node limits sized for the PQZH input 393,216 B (CTR-PQZ-10).
-- **`R_TXM` e2 bound per vector ≤ 64** in ℓ2, not one block bound 64·√M (owner 2026-10-15, CTR-PQZ-03).
+  priced separately, node limits sized for the PQZH input 393,216 B (CTR-PQZ-0010).
+- **`R_TXM` e2 bound per vector ≤ 64** in ℓ2, not one block bound 64·√M (owner 2026-10-15, CTR-PQZ-0003).
 - **fee = 0 is valid** for classical Zether and PQZ (owner 2026-10-14); vectors and tests carry fee = 0 cases for every
   transfer form.
 - **PQZ = Post-Quantum Zero-knowledge** (owner 2026-10-15); code / opTags / ids keep `pqz`; wording "a post-quantum
@@ -70,7 +70,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
          log, ten client libraries, node call-job test, e2e scripts), A12 (docs, decisions, this TODO) and A13 (whole-branch gates:
          forge per set, size gate, client suites) done; the final whole-branch review (2026-10-30, two parts) is done and the
          **final fix wave is done** (owner rulings 2026-10-30: R-node, R-cross-set, R-7702 superseded the same day by the EIP-7702
-         ruling D1 (registry only), `docs/decisions.md` CTR-UA-31, CTR-UA-16, CTR-UA-07, CTR-UA-24; contracts / node / clientkeys /
+         ruling D1 (registry only), `docs/decisions.md` CTR-UA-0031, CTR-UA-0016, CTR-UA-0007, CTR-UA-0024; contracts / node / clientkeys /
          e2e.py `e6cdc13e` … `128becef`, runner / client pins / docs `2d819009` … `95b00fde`, integration and gate logs after them);
          re-review: Ready with fixes (doc-level, fixed by the controller); owner go to merge 2026-10-30 (push only together with
          `no7702`). UA-8 follow-ups (final review / re-review nits, not blocking): the node binds one registry per chain, so
@@ -83,16 +83,16 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      - **EIP-7702 on branch `no7702` — BUILT, next: review + merge into `main` + push** (one push with `ua8`, never `ua8`
        alone: disclosure rule). Owner rulings D1–D5 of 2026-10-30 (after the 2026-10-29 EIP-7702 hot-wallet drain: "an EOA
        must really sign — no delegation at all; an EOA must not run code"; audit `docs/research/eip7702-audit-2026-10-30.md`;
-       `docs/decisions.md` CTR-UA-24, CTR-MTX-25, CTR-MTX-18, CTR-MTX-27, CTR-TOK-03, NET-EVM-07, CLI-SGN-40). Rebased onto
+       `docs/decisions.md` CTR-UA-0024, CTR-MTX-0025, CTR-MTX-0018, CTR-MTX-0027, CTR-TOK-0003, NET-EVM-0007, CLI-SGN-0040). Rebased onto
        `main` `06cedadc`: D1 `SigCheck` own-key ECDSA only for a designator `5ddc577d`; D2 refuse a designator caller where the
        caller is authority + D3 bound relayer `6bb05818`; D4 relay target / native unwrap recipient + D5 deploy-time
        `isContract` `955f5337`; DEX KAT + size baseline `684f5643`; clientkeys `signDigest` opt-in + `signTyped` /
        `signKeyProof` `b76b168c`; node venue key-only + `is_contract_at` `dad611dc`; runner `20129a8b`; docs and gate logs
-       after them. D6 (Algorand rekeyed sender) dropped: record only (NET-ALL-83, `644cb40a`). Left as ruled: the DEX order
+       after them. D6 (Algorand rekeyed sender) dropped: record only (NET-ALL-0083, `644cb40a`). Left as ruled: the DEX order
        `relayer` binding, the `OpenFactory` creator, `TokenCall`'s code check, wallet `execute` / DEX interaction targets.
        Whole-branch review 2026-10-30: Ready with fixes, fixed in the `no7702 fix:` commits (m1 PQZ submitter read only
        on a pull `5f2724fa`, m2 registry `predecessor_` `isContract` + n3 `2738caee`, n1 / n2 `eaa1ba11`, n5 DEX test `d1a9ebe9`,
-       m3 CLI-SGN-40 scope, n4, n7 docs).
+       m3 CLI-SGN-0040 scope, n4, n7 docs).
        - [ ] **Watch: EIP-7851** (`0xef0101 ‖ delegate`, ECDSA key disabled; [research](docs/research/pq-eips-vs-scaas.md)):
          today such code is not a designator (`SigCheck.isDesignator` and the node's `is_contract` match only `0xef0100`),
          so it counts as a contract: ERC-1271 through its delegate, and allowed as a direct caller. If 7851 ships, classify
@@ -102,15 +102,15 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
          `ua8` merge evidence is overwritten in the tree; git history keeps it (`06cedadc` and before).
      - **Node:** follow-ups of the two merged branches — EVM node UA job path (`ua_metatx`; merged 2026-10-30), TON passkey relays (P-256
        in the node), relay-fee minimum before mainnet. **UA-8 (owner ruling R-node, 2026-10-30):** the gateway route
-       `POST /v1/ua/register` and the `~gateway` sponsor policy for the eight registry selectors (CTR-UA-36: `register`, the four typed entries, `setKemKey`,
-       `storePqzPop`, `setPqzKey`; NODE-GW-03, `sponsorship.md#admin`) **do not exist in code** — the ruling asked to extend them, but
+       `POST /v1/ua/register` and the `~gateway` sponsor policy for the eight registry selectors (CTR-UA-0036: `register`, the four typed entries, `setKemKey`,
+       `storePqzPop`, `setPqzKey`; NODE-GW-0003, `sponsorship.md#admin`) **do not exist in code** — the ruling asked to extend them, but
        there is no gateway route and no sponsor-policy code to extend; the node relays the eight writes through job-API `call` jobs only
        (`Rule::UaRegistry`, `[[chains]] ua_registry`, `UA_REGISTER_SPLIT`, `64c233d4` on `ua8`). Build the route (calldata from the
        checked body, split rule) and the sponsor policy; optional: registry revert names (`UAPoP`, …) in `abi::decode_revert`.
      - **pqz-core:** fs3 Task 12 (final gate; merged 2026-10-30) → Task 6 (reproduction package; **DONE**, merged 2026-10-30
        `2b162239`: Docker quick run 252 ok / 0 FAIL, review clean); its heavy gate interleaves with
        the forge runs for the `capped` slots.
-       **fs3 Task 13 (7622 reset): EIP-7702 off** (owner ruling 2026-10-30, NET-EVM-07): the reset must start from
+       **fs3 Task 13 (7622 reset): EIP-7702 off** (owner ruling 2026-10-30, NET-EVM-0007): the reset must start from
        `~dockers/mba-chain-nethermind/genesis.json` (`eip7702TransitionTimestamp` removed 2026-10-30; backup
        `genesis.json.bak-pre-no7702-20261030`) — **never from a scratchpad genesis copy** (17 stale copies still enable 7702);
        after the reset a type-4 transaction must be refused (`InvalidTxType`). **Mainnet 22777: 7702 off at launch** (no
@@ -124,10 +124,10 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      changed: a hybrid's unsold taker remainder is refunded when the sold part meets its `minFill` and limit, else revert;
      the batch form (path (a) only, parallel arrays) and the wrapped `InteractionFailed` confirmed). Plan written (no owner review):
      `docs/superpowers/plans/2026-10-30-dex-round.md` (T1–T19). **Built on branch `dex-round`, 2026-10-30 (pending the owner's
-     go to merge and push; T17–T19 gates, review and merge follow):** the signer's `minFill` only (CTR-DEX-14), `mtxHybrid` /
-     `mtxHybridVia` with the taker's unsold remainder refunded and its capacity restored by `restorePulled` (CTR-DEX-27),
-     `mtxExchangeBatch` and `InteractionFailed` (CTR-DEX-28), `UniswapExecutor` and the opt-in Uniswap fork test, 9 of 9 at
-     block 22,000,000 (CTR-DEX-29), node `min_fill` + depth bucket + ABI and call-table rows, clientkeys `minFill` +
+     go to merge and push; T17–T19 gates, review and merge follow):** the signer's `minFill` only (CTR-DEX-0014), `mtxHybrid` /
+     `mtxHybridVia` with the taker's unsold remainder refunded and its capacity restored by `restorePulled` (CTR-DEX-0027),
+     `mtxExchangeBatch` and `InteractionFailed` (CTR-DEX-0028), `UniswapExecutor` and the opt-in Uniswap fork test, 9 of 9 at
+     block 22,000,000 (CTR-DEX-0029), node `min_fill` + depth bucket + ABI and call-table rows, clientkeys `minFill` +
      `bidMinFill` / `bidMinBase`; `SCaaSDex` 26,967 B. `main` merged in (kem-scheme, msig-pophash, webauthn-clients); the KAT regenerated
      (the UA registry changed on main), sizes and gas pins unchanged. **The TradeEngine EVM stream (step 6) is unblocked** (the contracts it drives are built).
      **After the DEX round (owner 2026-10-30): BNB Smart Chain venues.** Uniswap v3 / v4 on BNB Chain through the
@@ -146,11 +146,11 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      Protocol 30), as the last step of the round.
      UA-Soroban spec accepted by the owner 2026-10-30: `docs/superpowers/specs/2026-10-30-ua-soroban-design.md`; plan next (no owner review)
      **Status (2026-10-31): UA-Soroban built on branch `ua-soroban`** (tasks T0 to T10 incl. T2b WebAuthn canonical blob and
-     T6b mandate epoch, each reviewed; local Protocol 30 end-to-end run passed; docs T11). Decisions: NET-SOR-17 to NET-SOR-26 in
+     T6b mandate epoch, each reviewed; local Protocol 30 end-to-end run passed; docs T11). Decisions: NET-SOR-0017 to NET-SOR-0026 in
      `docs/decisions.md` (spec rows S1-S18, plan SOR-D1 to SOR-D21). **Next:** the final review, the owner's go to merge, then UA-8
      Part B (`ua8-soroban`), Part Z (classical Zether, `zether-soroban`, Z0 measures first) and the Stellar testnet run (after
-     2026-11-03, SDK 30.0.0). Branches `kem-scheme` and `msig-pophash` are merged (CTR-UA-32, CTR-UA-33). NODE-JOB-08 `lane_hint` and
-     a per-job resource-fee cap for Soroban jobs are TODO items recorded on `main` (not repeated here); the CTR-ACC-07 epoch for NEAR,
+     2026-11-03, SDK 30.0.0). Branches `kem-scheme` and `msig-pophash` are merged (CTR-UA-0032, CTR-UA-0033). NODE-JOB-0008 `lane_hint` and
+     a per-job resource-fee cap for Soroban jobs are TODO items recorded on `main` (not repeated here); the CTR-ACC-0007 epoch for NEAR,
      Algorand, Cosmos and Solana goes in each family's own round.
      UA-Soroban plan: `docs/superpowers/plans/2026-10-30-ua-soroban.md`; runs without owner review (Part UA-Soroban on `ua-soroban`,
      then UA-8 Part B and Part Z — classical Zether on Soroban, branch `zether-soroban`, S13a — after its merge).
@@ -159,9 +159,9 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      BPs share `G_i` / `H_i`, ≈ 330 → ≈ 182 MSM points at M = 1, ≈ +24 instead of ≈ +164 per extra leg; proof bytes and
      prover unchanged. Needed off-EVM (NEAR / Algorand paper estimates fit only this way); on EVM it keeps the verifiers
      in sync and likely cuts gas (not measured). Do it when a `zether-near` / `zether-algorand` / `zether-soroban` track
-     needs it, or for EVM gas — measure first; on EVM a new verifier means a new implementation version (CTR-ZTH-20);
+     needs it, or for EVM gas — measure first; on EVM a new verifier means a new implementation version (CTR-ZTH-0020);
      security review of the weight derivation and of which untrusted points need a subgroup check.
-     **Done, merged 2026-11-01 (branch `zether-msm`, CTR-ZTH-53):** one MSM per proof, 182 points on a transfer, 154 on a
+     **Done, merged 2026-11-01 (branch `zether-msm`, CTR-ZTH-0053):** one MSM per proof, 182 points on a transfer, 154 on a
      burn, 159 + 25M on a multi-recipient transfer; the owner's order for the branch is code first, no gas measurement, so
      "measure first" above waits. Security derivation in zether.md §9.1, the per-equation verifier in `legacy/zether-msm/`.
      Left: the owner's go to merge; gas re-measurement, then `gas_limits` in `clients/zether-prover/src/zether.rs`, which holds
@@ -170,17 +170,17 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      A machine cryptographic review found it sound and complete with proof bytes unchanged (`docs/research/zether-msm-crypto-review.md`,
      not an independent audit: the verifier stays UNAUDITED).
      **Done 2026-10-31 (branch `scaas-testnet-rename`): the SCaaS testnet's identifier is `scaas-testnet`** (owner
-     2026-10-31, Change entry in NET-EVM-02): the Foundry profile, `src/chains/scaas-testnet/`, the `chain-uids.json` key,
+     2026-10-31, Change entry in NET-EVM-0002): the Foundry profile, `src/chains/scaas-testnet/`, the `chain-uids.json` key,
      CI, the deploy / verify scripts, `scaas-node/tests/e2e*.rs` and current docs; history / plans / reviews keep the old
      name. No hashed constant or vector preimage held it. The future mainnet will be `scaas-mainnet`.
   5. **Done 2026-10-31 (branch `fs3-t13-rollout`):** 7622 reset onto `2.2.0-pqz6` with the calibrated rows (option (b)),
      the CREATE2 deployer in the genesis alloc, EIP-7702 off (type-4 refused), contracts redeployed (`Deploy.s.sol` + PQZ e2e
-     full / `--split`, 0 failures), the node hardened (NET-EVM-08), Blockscout on (NET-EVM-09). Left: the option (c)
+     full / `--split`, 0 failures), the node hardened (NET-EVM-0008), Blockscout on (NET-EVM-0009). Left: the option (c)
      re-calibration on a quiet host (compare with (b); chainspec only if it differs materially); 22777: TLS reverse proxy
      with rate limits, and the same `sealer` + `rpc` topology as the SCaaS testnet proposed (owner decides at launch); an external
      signer for the sealer still to check (Nethermind 2.2.0 `Mining.Signer` / `Nethermind.ExternalSigner.Plugin`, not tried).
      **Node split done 2026-10-31 (branch `fs3-t13-rollout`, owner ruling):** 7622 runs `sealer` (key, pruned, no port,
-     internal network) + `rpc` (no key, archive, public RPC, the sentry for external nodes); NET-EVM-10; Blockscout on the
+     internal network) + `rpc` (no key, archive, public RPC, the sentry for external nodes); NET-EVM-0010; Blockscout on the
      archive `rpc`, its code backfill and coin-balance cleanup no longer needed. The metatx-split real-node e2e items (TODO below) are all non-EVM families.
      **Contract verification on 2026-10-31** (owner ruling option (a)): a locally patched sc-verifier image (built outside the
      repo, `~dockers/mba-chain-nethermind/sc-verifier/`), the 31 `Deploy.s.sol` contracts and the 95 of the five PQZ e2e runs a full match, their 10 token clones linked (EIP-1167). **TODO: switch to upstream
@@ -213,7 +213,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      `mtxSetMandate`, …, each with its own typehash; a generic `Execute` only for inherently arbitrary calls); code size
      kept under 64 KiB with the library split pattern. `UARegistry.kindName(uint16)` view. The portable part goes first:
      `ua8-soroban` M2 / M3 / B1–B3 / B5 / B7 wait for it. Plan `docs/superpowers/plans/2026-10-31-typed-signing.md`.
-     **Status 2026-11-02:** Parts P, R, C and N, R2 (`UARegistry` + `UARegistryLib`, owner), the `msig` minimal form, member acceptance (CTR-UA-37), CD, CG and CRV done on branch `typed-signing`, gates green; N2 moved to `ua8-soroban`.
+     **Status 2026-11-02:** Parts P, R, C and N, R2 (`UARegistry` + `UARegistryLib`, owner), the `msig` minimal form, member acceptance (CTR-UA-0037), CD, CG and CRV done on branch `typed-signing`, gates green; N2 moved to `ua8-soroban`.
      **After the round merges (owner 2026-10-31):** reset the SCaaS testnet **without a backup** (owner 2026-10-31) and load the new contracts (deploy with
      every kind incl. `DEPLOY_ZETHER=1`, PQZ / Zether e2e, `verify-blockscout.sh`, Blockscout DB reset, records).
   3. **Done 2026-11-01:** Zether verifier one merged MSM (EVM) — before `zether-soroban`, so the Soroban verifier is merged-MSM from the
@@ -235,13 +235,13 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      it does not wait for items 4 and 6: neither touches EVM source). Soroban after `zether-soroban`; NEAR, Algorand and the other
      families add-on audits when their UA rounds finish (owner 2026-10-31).
   9. P6h → P6i → P6j (below).
-  6. P6h (clients + WASM) → P6i (node) → P6j (review) → P6-PUB drafts. In parallel: TradeEngine EVM ∥ non-EVM 1 × N (the TradeEngine stream is unblocked: the DEX round contracts are built on `dex-round`; open follow-ups: NODE-DEX-15's "no settlement worth less than its gas", the `UniswapExecutor` deploy script with the first Uniswap chain)
+  6. P6h (clients + WASM) → P6i (node) → P6j (review) → P6-PUB drafts. In parallel: TradeEngine EVM ∥ non-EVM 1 × N (the TradeEngine stream is unblocked: the DEX round contracts are built on `dex-round`; open follow-ups: NODE-DEX-0015's "no settlement worth less than its gas", the `UniswapExecutor` deploy script with the first Uniswap chain)
      (DEX).
-  7. UA-7 PQ chat sessions (needs UA-8's KEM keys); then the next UA-Soroban / UA-8 plans in the family order (each spec answers the checklist [NET-ALL-84](docs/networks/README.md#NET-ALL-84))
+  7. UA-7 PQ chat sessions (needs UA-8's KEM keys); then the next UA-Soroban / UA-8 plans in the family order (each spec answers the checklist [NET-ALL-0084](docs/networks/README.md#NET-ALL-0084))
      NEAR → Cosmos / Sui / Aptos / Solana → Algorand (`fndsa512` once AVM v14 ships `falcon_verify` Falcon-DET-512, the same key signing deterministically there; no Falcon-DET-1024 kind, owner 2026-10-30) → TON (registry design first).
      **msig `pop` minimal form, every family (owner 2026-10-31: do it together with UA-8 Part B `ua8-soroban`):** a
      submitted msig `pop` that carries more member signatures than needed can be front-run with a slot removed and
-     still register the same id with other `pop` bytes / `pop_hash` (no authority gained; CTR-UA-07 "identical record or
+     still register the same id with other `pop` bytes / `pop_hash` (no authority gained; CTR-UA-0007 "identical record or
      revert" broken; EVM `UARegistry._msig` and the Soroban registry alike — UA-Soroban final review A m1). Rule: with
      T = the slots' total weight and N the threshold, require T >= N and, for every slot i, T - weight(i) < N (each
      slot necessary); clientkeys / ua-rs build only minimal sets; regenerate msig vector rows; one registry change
@@ -249,18 +249,18 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      **Soroban job fee cap (owner question, from UA-Soroban T10 2026-10-31):** the node has no per-job resource-fee cap
      on Soroban jobs. A first call to a fresh contract pays its 60-day TTL rent (measured 50–90 M stroops vs ≈0.7 M
      warm); `deploy.sh` now warms every contract at deploy (controller ruling), but an operator cap per job / per lane
-     (and on other families' storage-rent paths) is an operator policy to decide. Also: NODE-JOB-08 `lane_hint` — a
+     (and on other families' storage-rent paths) is an operator policy to decide. Also: NODE-JOB-0008 `lane_hint` — a
      lane-bound UA (or native relay_fee) job claimed by another lane goes `dead` on a two-lane chain.
-     **Mandate epoch on every family (owner 2026-10-30, CTR-ACC-07 parity):** EVM `MandateWallet` binds the delegate's
+     **Mandate epoch on every family (owner 2026-10-30, CTR-ACC-0007 parity):** EVM `MandateWallet` binds the delegate's
      revoke and pay to `epoch[token]` (incremented by every set / revoke), so a revoke + re-set voids unused delegate
      signatures. Soroban gets it in the UA-Soroban round (task T6b); NEAR, Algorand, Cosmos and Solana have no epoch
      today (an unused delegate revoke / pay signature survives a revoke + re-set until `valid_until`) — add it in each
      family's own UA round (Sui / Aptos / TON: check and add if missing).
   Details of the registration items:
-     - **UA on non-EVM families — every kind, not only PQ** (owner 2026-10-29; rules NET-ALL-20 / NET-ALL-21,
+     - **UA on non-EVM families — every kind, not only PQ** (owner 2026-10-29; rules NET-ALL-0020 / NET-ALL-0021,
        accounts.md "Where the records live"; today only EVM is built, NEAR / Algorand have a lazy-opened `Ua` on the
        `near-algorand` branch with classical / native / `msig` kinds): per family the UA id space (`webauthn-p256` owner
-       ids per NET-ALL-21, URN display), the registry or lazy open, the UA ledger in the tokens, the mtx entries and
+       ids per NET-ALL-0021, URN display), the registry or lazy open, the UA ledger in the tokens, the mtx entries and
        account / mandate / DEX paths accepting UA holders, and the kinds the family verifies — classical first
        (`webauthn-p256`, `ed25519`, `secp256k1`, `msig`, native), then PQ where an on-chain verifier exists (Soroban
        `mldsa44` / `mldsa65` via CAP-0087, NEAR `mldsa65` via `ml_dsa_verify`, Algorand `fndsa512` after AVM v14). Same
@@ -301,7 +301,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
      `docs-facts`), Dependabot #42–#45 fixed. Open: ~40 deferred minors (README "Fix round",
      `scratchpad/review2-fix-ledger-2026-10-27.md`). Part 3 (pqz-prover + node relay) after P6h / P6i.
   4. [ ] **Task 9 calibration** (timing: needs the owner's go) → final prices replace the provisional rows.
-  5. [x] **The metatx split, `mtxPayMeta` / `uaPayMeta` (CTR-MTX-26) and `MtxRelayFee` (CTR-MTX-27) — built on branch
+  5. [x] **The metatx split, `mtxPayMeta` / `uaPayMeta` (CTR-MTX-0026) and `MtxRelayFee` (CTR-MTX-0027) — built on branch
      `metatx-split` 2026-10-27/28 (Tasks 1-20, the final fix wave, the owner rulings 2026-10-28 incl. I2 Solana recovery;
      merged into `main` and pushed 2026-10-28 on the owner's go)**: T1 parity fixture `c9ec6fb0`/`2ceda92d`, T2 library `76dc5be2`,
      T3 token paths `04a2ede6`, T4 trade `b36c9dac`, T5 PQZ/Zether `840f0642`, T6 link closure `c213e24a`, T7 pay-meta
@@ -372,7 +372,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
   for `registrationOf`. Watch: decide whether to keep it in state if logs get pruned (EIP-4444) before anyone copies it. (3) **`pqz-core/stmt/src/lib.rs` doc comment**: it still names `popDigest`; UA-8 changed only the 32-byte
   message's pre-image (`uaMessage(0x0142, PURPOSE_POP_V2, portableRecordDigest(ua, kind, pqzKeyHash, kemRecordHash))`, typed since `typed-signing`), not the `R_REG`
   relation, statement or precompile. Edit the comment with the next pqz-core change (a doc-only edit in a core file would
-  force the full pqz-core gate; owner rule: full gate only for core changes). Decision: `docs/decisions.md` CTR-UA-31 (the plan decision
+  force the full pqz-core gate; owner rule: full gate only for core changes). Decision: `docs/decisions.md` CTR-UA-0031 (the plan decision
   "pqz-core untouched").
 - [ ] **SCaaS testnet at the next reset (plan fs3 Task 13):** ~~genesis `gasLimit` 200 M~~ **done 2026-10-22** (owner: reset now;
   genesis `0xa17faef4…2ac2`, `b62a54f1`; fail-closed drill, README v2-id note, `eth_estimateGas` probe row also done); the PQZ library v4 of the chosen set; the 32-bit precompile addresses; the
@@ -406,8 +406,8 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
   **Owner 2026-10-21: variant A** (DELEGATECALL library, the token keeps the entry points); pass the library only the
   envelope data hash (else a ≈ 340 KB op 7 pays ≈ +1 M gas).
 - [x] **`MtxRule`: allow-list vs fee class — owner 2026-10-20: keep as is.** `feeClass = 0` = not relayable,
-  `ABSOLUTE` / `AMOUNT` = the fee basis (CTR-MTX-20); on contracts with `supportedModes() = 0x03` (`SmartKeyAccount`,
-  `MandateWallet`, their `cancelNonce`) an `ABSOLUTE` selector can only run with fee mode `NONE` (CTR-MTX-22; node
+  `ABSOLUTE` / `AMOUNT` = the fee basis (CTR-MTX-0020); on contracts with `supportedModes() = 0x03` (`SmartKeyAccount`,
+  `MandateWallet`, their `cancelNonce`) an `ABSOLUTE` selector can only run with fee mode `NONE` (CTR-MTX-0022; node
   `guard.rs` checks both). Rollovers on the tokens are `ABSOLUTE` (fee `NONE`, `FIXED 0` or `FIXED x`). No change.
 - [ ] **Review order with Codex (owner 2026-10-20; Codex credits limited — two runs only, one type at a time, each on
   the owner's go):** (1) UA-6 (contracts, clients; Claude reviews) → (2) 5h part A (PQZ state, proof-free shield,
@@ -422,32 +422,32 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
   before P6h and before Codex run 2, so the review sees the final names) → (5b) **`clients/pqz-prover` (P6h)**: the
   wallet PQZ prover — a Rust crate over `pqzl` + `stmt` with wasm bindings, API shaped like `clients/zether-prover`
   (read state, decrypt the balance, build statements, prove, envelope; the wallet view list `pqzAccount`, `pqzAcc`,
-  `pqzPending`, `pqzPendingCt`, `pqzEntryBlob`, `minDecoyFee`; rollover by count; both `mtxRollOver` and `mtxPrepareAcc` are relayable (CTR-MTX-19), and the prover may also call `mtxPrepareAcc` directly) → (5c′) **UA-5c (c) + (d)**: the generic UA
+  `pqzPending`, `pqzPendingCt`, `pqzEntryBlob`, `minDecoyFee`; rollover by count; both `mtxRollOver` and `mtxPrepareAcc` are relayable (CTR-MTX-0019), and the prover may also call `mtxPrepareAcc` directly) → (5c′) **UA-5c (c) + (d)**: the generic UA
   envelope pipeline in `MetaTxBase` and `MandateWallet` (+ Hedera) with `bytes32` owner / delegate / payees (needed by
   the node's `ua_metatx`) → (5c) **node relay (P6i + the needed part of
   UA F5)**: `ua_metatx` jobs (UA envelopes, `from: bytes32` — after UA-6 every Zether UA and PQ signer writes only
   through them; today the node relays address envelopes only), `pqz_call` (direct PQZ calls on the private chain),
-  canonical re-encoding of Zether calldata (one intent, one id; NODE-JOB-20) → (6) **Codex run 2: contracts +
+  canonical re-encoding of Zether calldata (one intent, one id; NODE-JOB-0020) → (6) **Codex run 2: contracts +
   pqz-prover + node relay** (OpenFactory 5g-Z2, UA-6 registry, PQZ / Zether after 5h; the prover's secret handling;
   the relay paths) before the SCaaS testnet redeploy → (7) plan fs3 Task 13 (SCaaS testnet reset, real e2e: wallet with pqz-prover,
   node relay, fees; ask the owner before timing).
   If credits allow only one run: pqz-core first (proof soundness); contracts keep Claude reviews.
   **Every Codex run is paired with an agy (Antigravity / Gemini) review of the same scope at the same time** (owner
   2026-10-20), then one triage of both reports (as G / H on 2026-10-19).
-- **Next (2026-10-20 shutdown):** (`rev2-small-fixes` and Z2 merged 2026-10-20) → UA-6 (CTR-UA-30: PQZ key as an attribute of a PQ-signing UA, supplied in `register`; Zether key stays a UA) → 5h (+ `plainPending` removed, `SHIELD_POOL` for PQZ and Zether) → 16k parameter regen with B-1 / A-2 / R_REG under one `proofSystemId` → Task 12 → 6 → 13 → 14 (resume notes in HANDOFF.md).
+- **Next (2026-10-20 shutdown):** (`rev2-small-fixes` and Z2 merged 2026-10-20) → UA-6 (CTR-UA-0030: PQZ key as an attribute of a PQ-signing UA, supplied in `register`; Zether key stays a UA) → 5h (+ `plainPending` removed, `SHIELD_POOL` for PQZ and Zether) → 16k parameter regen with B-1 / A-2 / R_REG under one `proofSystemId` → Task 12 → 6 → 13 → 14 (resume notes in HANDOFF.md).
 - [ ] **P0 PQZL Fiat–Shamir fix — rest of plan `docs/superpowers/plans/2026-10-19-pqzl-fs3.md`** (owner 2026-10-19:
   first; code merged `361a86b`, PQZL `proofSystemId` v3; full item in COMPLETED.md): Task 5h, the 16k regeneration,
   Tasks 12 → 6 → 13 → 14 in the order of the Next line. Owner approval pending: the lazer#28 comment and the D-2/D-3
   issue (drafts in `scratchpad/`).
-- [x] **Zether BLS12-381 only (owner 2026-10-20, decisions CTR-ZTH-32; done inside UA-6, design U10)** — bn254 Zether (verifier, `proofSystemId`, UA kind `zether-bn254` 0x0140 + its Schnorr verifier, deploy steps, vectors, client paths) to `legacy/`; specs zether.md / accounts.md / README follow; with UA-6 and 5h. Also with 5h: drop `*_ZETHER_PQZ` kinds (CTR-TOK-21), `mtxShield` / `mtxUnshield` (CTR-ZTH-45), four flows with proof-free shield (CTR-PQZ-06). **Done on branch `ua6` (merge pending).**
-- [x] **UA-6: encryption keys as UA attributes (owner 2026-10-20, decisions CTR-UA-30; research `docs/research/ua-identity.md`; spec + plan merged 2026-10-20: `docs/superpowers/{specs,plans}/2026-10-20-ua6-encryption-key-attributes.md`, owner rulings at the plan's top; next: code)** — spec + plan, then code: registry `register` takes the PQZ key (PQ signers only), `keyOwner` uniqueness incl. msig, `pqz-mlwe` kind and `authRef` removed, `R_REG` message bound to the UA id (rides the 16k id bump), PQZ account keyed by the signing UA; classical Zether unchanged (key = UA, "self" mode). Before plan Task 5h. All UA clients follow. **Done on branch `ua6` (merge pending).**
+- [x] **Zether BLS12-381 only (owner 2026-10-20, decisions CTR-ZTH-0032; done inside UA-6, design U10)** — bn254 Zether (verifier, `proofSystemId`, UA kind `zether-bn254` 0x0140 + its Schnorr verifier, deploy steps, vectors, client paths) to `legacy/`; specs zether.md / accounts.md / README follow; with UA-6 and 5h. Also with 5h: drop `*_ZETHER_PQZ` kinds (CTR-TOK-0021), `mtxShield` / `mtxUnshield` (CTR-ZTH-0045), four flows with proof-free shield (CTR-PQZ-0006). **Done on branch `ua6` (merge pending).**
+- [x] **UA-6: encryption keys as UA attributes (owner 2026-10-20, decisions CTR-UA-0030; research `docs/research/ua-identity.md`; spec + plan merged 2026-10-20: `docs/superpowers/{specs,plans}/2026-10-20-ua6-encryption-key-attributes.md`, owner rulings at the plan's top; next: code)** — spec + plan, then code: registry `register` takes the PQZ key (PQ signers only), `keyOwner` uniqueness incl. msig, `pqz-mlwe` kind and `authRef` removed, `R_REG` message bound to the UA id (rides the 16k id bump), PQZ account keyed by the signing UA; classical Zether unchanged (key = UA, "self" mode). Before plan Task 5h. All UA clients follow. **Done on branch `ua6` (merge pending).**
 - [x] **Z2 owner questions (answers 2026-10-20; Z2 merged 2026-10-20, all applied; notice period: 3 days minimum on every mainnet, owner):** notice period defaults (10 min on the SCaaS testnet, 3 days on 22776) — **OK**;
   library pins = registrar list checked by code hash, not compared with the init code's link references — **OK**;
   `initialize` without Env — **answered**: keep the split explicit — the implementation carries what never changes for it (Env: verifier addresses, registry, chain, libraries; fixed in its constructor), the contract instance carries its own configuration from `initArgs` (e.g. a wrapped USDC → VND token at 1 : 25,000 and a USDC → RUB token at another rate; mint / burn / blacklist / … allowed or not), and both feed the governance matrix item; `deployImplementation` binds the kind's latest Env
   — **No**: to be discussed together with smart-contract governance and token governance.
 - [ ] **PQZL Rust port follow-ups** (port merged `5952951`; placed in the fs3 plan 2026-10-19; full text in
   COMPLETED.md): (1) roll-out on the SCaaS testnet — Rust-backed `Nethermind.Pqz` image (pqz-ffi default `pqzl-rust`), RUNBOOK steps
-  as P6f, PQZ gas rows re-calibrated on the chain host before or with the image switch (CTR-PQZ-09 controller proposal)
+  as P6f, PQZ gas rows re-calibrated on the chain host before or with the image switch (CTR-PQZ-0009 controller proposal)
   — Task 13; (2) at the roll-out pq-zero-knowledge.md (~1293 / 1320 / 1504) names the Rust crate as the production core
   — Task 13; (3) wasm32 limb path in `pqzl/rust/src/arith/ntt.rs` (wasm32 `verify_fast` 1.7–2.0× slower than C, R_TXM8
   p99 51.0 ms vs 60 ms; D6 `pqz-core/pqzl/rust/runs/d6/results-d6.md`) — Task 14, own branch; (4) M = 16 Rust rows
@@ -471,7 +471,7 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 - [ ] **P6c owner step:** audit the PQ verifiers and the expanded-key cache (labelled unaudited; not a deploy gate, owner
   2026-10-31).
 - [ ] **P6f follow-ups (owner):** deleting backups; the hourly `watch.sh` check is manual. Done on the SCaaS testnet
-  2026-10-31 (branch `fs3-t13-rollout`): follower + public RPC (node split, NET-EVM-10) and the restart policy
+  2026-10-31 (branch `fs3-t13-rollout`): follower + public RPC (node split, NET-EVM-0010) and the restart policy
   (`unless-stopped` on every service, owner ruling). (P6f done and live on the SCaaS testnet since 2026-10-16.)
 - [ ] **P6-PUB drafts** (owner 2026-10-14, session 4): after P6, the live precompiles and P6-ANON, the controller drafts
   the ePrint paper (LaTeX, citing the frozen package) and the ethresear.ch post (Markdown, results-first), kept private
@@ -501,7 +501,7 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 - [ ] **Family redeploys carry the formatted build** (code-format round, 2026-11-18): the family contracts' Rust was formatted (rustfmt); panic locations moved, so these artifacts differ from the deployed ones: Cosmos `scaas_mandate`, `scaas_relayfee`, `scaas_token` (docs/networks/cosmos.md §8); Solana `scaas.so` (docs/networks/solana.md §12); NEAR `scaas_near_token`, `scaas_near_dex`, `scaas_near_relayfee` (docs/networks/near.md §12). No hash of them is pinned.
 - [ ] **A gen-1 UA registry without `zether-bls12381` can never add it** (found 2026-10-31 on the SCaaS testnet, branch
   `zether-testnet`; a finding, not a ruling; **owner decision before the SCaaS mainnet 22777 deploys its gen-1 registry**;
-  note it for the contracts audit). Kinds are constructor immutables (CTR-UA-15), and `UARegistry._groupInPredecessor`
+  note it for the contracts audit). Kinds are constructor immutables (CTR-UA-0015), and `UARegistry._groupInPredecessor`
   refuses in gen 2 every single-key kind whose keyHash group gen 1 enables: `zether-bls12381` (0x0141) shares the group
   `bls12381-g1` with `schnorr-bls12381` (0x0105), so a gen 2 in front of a gen 1 with 0x0105 reverts `UAConfig(321)`
   (checked on the live chain by `eth_call --create`; the control 0x0142 constructs). The phase C registry (deployed before
@@ -511,15 +511,15 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   is `UA(Y)`, its own id; whether 0x0105 and 0x0141 may hold the same key is the question for the audit).
 - [ ] **DEX: drop the 50 % minimum-fill floor + four matching modes** (built on `dex-round`, see the status below) (owner 2026-10-29; research
   [docs/research/dex-matching-modes.md](docs/research/dex-matching-modes.md)): (a) owner decision: `MIN_FILL_PPM` goes,
-  the per-fill minimum is the signer's `minFill` only (§6.3: new CTR-DEX-14 text, then `TradeLib`, `SCaaSDex` Path B,
-  node `min_fill`, clientkeys, tests; non-EVM unchanged; spec DONE 2026-10-29: CTR-DEX-14 / NODE-DEX-15 / CLI-SGN-35 SPECIFIED; code after the near-algorand merge, owner 2026-10-29); (b) four modes book / outside / hybrid / CoW-ring on the two
-  existing entry points, NODE-DEX-17 rewritten to one atomic plan per order (§1–§6); owner answers 2026-10-29 (§8): hybrid / CoW both via `mtxExchange` plans and a new `mtxHybrid` / `mtxHybridVia` entry (maker price on chain, surplus to the taker); CoW price = AMM marginal, else midpoint; `mtxExchangeBatch` now; TradeEngine EVM and non-EVM 1 × N in parallel. Order: after the near-algorand merge → minFill code → EVM contract spec + code (mtxHybrid, batch, mode 3 / 4 tests, executor, Uniswap fork test) → TradeEngine ∥ non-EVM 1 × N.
-  **Status 2026-10-30:** (a) the minimum fill, (b) the modes 3 / 4 on `mtxExchange` plans and the new `mtxHybrid` / `mtxHybridVia`, and (c) `mtxExchangeBatch` are **built on branch `dex-round`** (pending the owner's go to merge; docs CTR-DEX-14 / -27 / -28 / -29, NODE-DEX-15, CLI-SGN-35); NODE-DEX-17 is rewritten in docs (SPECIFIED). Left, in the TradeEngine stream (step 6): the planner, quoter, routes, jobs and `GET /v1/dex/exchanges/{ref}`; the NODE-DEX-15 clause "no settlement worth less than its gas" (needs plan pricing); the executor deploy script and the `uniswap_executor` deployment key with the first chain that has Uniswap; non-EVM 1 × N in parallel.
+  the per-fill minimum is the signer's `minFill` only (§6.3: new CTR-DEX-0014 text, then `TradeLib`, `SCaaSDex` Path B,
+  node `min_fill`, clientkeys, tests; non-EVM unchanged; spec DONE 2026-10-29: CTR-DEX-0014 / NODE-DEX-0015 / CLI-SGN-0035 SPECIFIED; code after the near-algorand merge, owner 2026-10-29); (b) four modes book / outside / hybrid / CoW-ring on the two
+  existing entry points, NODE-DEX-0017 rewritten to one atomic plan per order (§1–§6); owner answers 2026-10-29 (§8): hybrid / CoW both via `mtxExchange` plans and a new `mtxHybrid` / `mtxHybridVia` entry (maker price on chain, surplus to the taker); CoW price = AMM marginal, else midpoint; `mtxExchangeBatch` now; TradeEngine EVM and non-EVM 1 × N in parallel. Order: after the near-algorand merge → minFill code → EVM contract spec + code (mtxHybrid, batch, mode 3 / 4 tests, executor, Uniswap fork test) → TradeEngine ∥ non-EVM 1 × N.
+  **Status 2026-10-30:** (a) the minimum fill, (b) the modes 3 / 4 on `mtxExchange` plans and the new `mtxHybrid` / `mtxHybridVia`, and (c) `mtxExchangeBatch` are **built on branch `dex-round`** (pending the owner's go to merge; docs CTR-DEX-0014 / -0027 / -0028 / -0029, NODE-DEX-0015, CLI-SGN-0035); NODE-DEX-0017 is rewritten in docs (SPECIFIED). Left, in the TradeEngine stream (step 6): the planner, quoter, routes, jobs and `GET /v1/dex/exchanges/{ref}`; the NODE-DEX-0015 clause "no settlement worth less than its gas" (needs plan pricing); the executor deploy script and the `uniswap_executor` deployment key with the first chain that has Uniswap; non-EVM 1 × N in parallel.
 - [x] **EVM node: the UA job path** (controller call 2026-10-28, metatx-split T17 fix 1; owner ruling 2026-10-28: after the
   metatx-split merge; a new feature, not T17): BUILT on branch `node-ua-jobs` (2026-10-30, `f0f8fd50`; merged into main 2026-10-30): the
   `ua_metatx` kind (`uaExecute`, `uaExecuteTransfer`, `uaPayMeta`), the call-table row `MtxRelayFee.uaRelay` priced at
   `params.relay_fee.min_wei_value` against the quote, `UAPaymentSettled` / `UAMetaTransactionExecuted` rows joined by
-  `join_pay_events`; choices in decisions.md (CTR-MTX-27, Change 2026-10-30). Left for UA F5 below: gateway route, record
+  `join_pay_events`; choices in decisions.md (CTR-MTX-0027, Change 2026-10-30). Left for UA F5 below: gateway route, record
   cache, mesh, the other `ua*` jobs.
   - [ ] Restart fee basis (node-ua-jobs fix 1 re-review minor 2): a tracked job's `Sent.fees` is the current `chain.fees()`,
     not the tracked tx's, so a priced job's replacements after a restart are refused by the mempool every stuck period
@@ -558,7 +558,7 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   `upgrade_policy = "immutable"` (the package registry reads back policy 2); neither has run against a network.
 - [ ] **metatx split — final review follow-ups** (review done, branch merged into `main` 2026-10-28; leftover minors the reviews deferred):
   - [x] 7702 intent: ruled (owner 2026-10-28): delegate-only signatures accepted on both paths. **Superseded** by owner
-    ruling D1 (2026-10-30): a designator signs with its own key only, never through its delegate's ERC-1271 (CTR-UA-24,
+    ruling D1 (2026-10-30): a designator signs with its own key only, never through its delegate's ERC-1271 (CTR-UA-0024,
     `SigCheck.isValid`); the parity case is now `err_e7702_viaDelegate_addr`.
   - Node items that T17 pulled forward (verify, they are believed done): bound-payee relay-fee jobs (Cosmos, Solana) refused
     unless `params.relay_fee.relay_bound_payee = true`; a plain pay to the router / marker / executor refused in every adapter;
@@ -591,29 +591,29 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   bytes and verdict; chain allowlist + self-test as `PqzSafety`); built only with an explicit option (Cargo feature +
   MSBuild property, image build argument; default off); a node built without it refuses a chainspec that activates it.
   bn254 stays Solidity-only. Controller notes in COMPLETED.md.
-- [ ] **NEAR and Algorand family bring-up — owner 2026-10-27: build right after the metatx split** (own item: family spec → plan → build; contracts, `scaas-node` adapters, clients, devnets, tests), with `mtxPayMeta` / `uaPayMeta` (CTR-MTX-26) and `MtxRelayFee` (CTR-MTX-27) from the start; the long-lived-balance assessment below (NEAR storage staking, Algorand minimum balance / boxes) is part of its family spec.
-  Status 2026-10-29: branch `near-algorand` (rebased onto main `f6d5d7d7`) Tasks 1–22 done and reviewed (T21 = docs: `docs/networks/near.md`, `docs/networks/algorand.md`, decisions.md §35 NEAR NET-NEAR-08…32 / 80–83 and §36 Algorand NET-ALG-01…23; T22 = gate steps + CI), the whole-branch review's final fix wave done (NET-NEAR-30…32); next the owner's go for merge / push. Ledger `.claude/worktrees/near-algorand/.superpowers/sdd/2026-10-28-near-algorand/progress.md`. Follow-ups from the build (none blocks the merge):
+- [ ] **NEAR and Algorand family bring-up — owner 2026-10-27: build right after the metatx split** (own item: family spec → plan → build; contracts, `scaas-node` adapters, clients, devnets, tests), with `mtxPayMeta` / `uaPayMeta` (CTR-MTX-0026) and `MtxRelayFee` (CTR-MTX-0027) from the start; the long-lived-balance assessment below (NEAR storage staking, Algorand minimum balance / boxes) is part of its family spec.
+  Status 2026-10-29: branch `near-algorand` (rebased onto main `f6d5d7d7`) Tasks 1–22 done and reviewed (T21 = docs: `docs/networks/near.md`, `docs/networks/algorand.md`, decisions.md §35 NEAR NET-NEAR-0008…0032 / 0080–0083 and §36 Algorand NET-ALG-0001…0023; T22 = gate steps + CI), the whole-branch review's final fix wave done (NET-NEAR-0030…0032); next the owner's go for merge / push. Ledger `.claude/worktrees/near-algorand/.superpowers/sdd/2026-10-28-near-algorand/progress.md`. Follow-ups from the build (none blocks the merge):
   - NEAR node: compare the contracts' code hashes at start with `deployments/<genesis>.json` (or configured hashes), and `implicit_transfer_gas()` on the token and relayexec too (today: keylessness, `executor()`, network, the pin on router + DEX; final review part 3 m6).
   - NEAR contracts: a backstop that forwards a panicked trade leg's deposit share at prune; NEP-616 `refund_to` once customer chains support it; an EVM-exact `mtx_pay` (derived lane, nonce 0) only if the owner wants it.
   - NEAR `deploy.py`: refuse adopting another deployment's same-code accounts under the same funder and symbols (today only metadata and admin are compared).
   - **NEAR indexer fix (owner 2026-10-29: deferred, not urgent; ≈ 1.5 days incl. tests and review)**, one item for final review part 3 I2 (one non-final tx to a watched contract stalls the chain's feed; a NEP-519 yield makes it cheap) and I4 (payments through a third-party proxy contract or a NEP-366 delegate action are never booked): scan each chunk's receipts by `receiver_id` (watched token / router / DEX); map each to its originating tx with `EXPERIMENTAL_receipt_to_tx` (needs an RPC with `save_receipt_to_tx`: probe it at start and refuse to start without it); read the outcome with `EXPERIMENTAL_tx_status` and keep only that receipt's events (reuse `tx_events`); dedupe with the direct-tx path by receipt id; a non-final tx goes to a persisted pending set instead of `bail!` for the whole range. Tests: mocked RPC + near-sandbox e2e with a proxy fixture contract and a NEP-366 delegate action. Until then both are accepted risks (near.md §9 / §14). Busy chains may still want NEAR Lake; Algorand: an indexer feed (two algod calls per round today). (`.claude/worktrees/near-algorand/.superpowers/sdd/2026-10-28-near-algorand/final-review-node-clients.md` I2, I4)
   - Algorand node: derive `SPENT_KEEP` from `MaxTxnLife` × round time; cache the round-time block fetch per round; map "valid_until before last block time" / "expires before round" to a refusal instead of a retry on very slow chains; persist signed bytes so a restart reports `mined` (and charge a recovered job to the breaker); subtract the overlap instead of refusing when mandate `terms.payee` = the lane on the payment token.
-  - Algorand contracts (owner ruling): `ensure_budget` at `token.mtx_pay_meta`'s start and after the router's inner pay (today the node's budget calls cover both, NET-ALG-08); optional: a router id in every app so lane-bound token / account / mandate ops can go through the router; a DEX view that tells an open order from a cancelled one; 4-member passkey msig if the argument limit rises.
+  - Algorand contracts (owner ruling): `ensure_budget` at `token.mtx_pay_meta`'s start and after the router's inner pay (today the node's budget calls cover both, NET-ALG-0008); optional: a router id in every app so lane-bound token / account / mandate ops can go through the router; a DEX view that tells an open order from a cancelled one; 4-member passkey msig if the argument limit rises.
   - Algorand deploy: the router salt race on a busy chain (orphans 128,500 µALGO each); T20 deferred minors N1 (`landed()` cannot tell two same-code apps without globals apart), N3 (`account_info` limits on a funder with many apps), N4 (read `status()` before `landed()`).
   - Algorand: protocol constants not in algod's REST (700 opcodes / app call, 2,048 B / page, 100-round deploy window): revisit if consensus changes.
-  - Clients: an Algorand-side P-256 verify test of `passkeyAssertion`; the readable-text renderer (NET-ALL-23) must read the params of op 10 (set_guardian / set_policy) and op 11 (start / finish recovery).
+  - Clients: an Algorand-side P-256 verify test of `passkeyAssertion`; the readable-text renderer (NET-ALL-0023) must read the params of op 10 (set_guardian / set_policy) and op 11 (start / finish recovery).
   - CI (Task 22): `--check` runs of both vector generators (+ `pip install cryptography`), `algorand-tx.json` check mode in `test.sh algorand`; `metatx-split` gets the `a01357a9` remap fix at its next quiet point.
-  - Final review: Solana recovery replaces all keys while CTR-ACC-03 (and NEAR / Algorand) add one: check the one-rule principle.
+  - Final review: Solana recovery replaces all keys while CTR-ACC-0003 (and NEAR / Algorand) add one: check the one-rule principle.
   - Public testnet / mainnet deployments of NEAR and of Algorand: none exist (owner only).
   - Final review "can wait" items (each with its review file under `.claude/worktrees/near-algorand/.superpowers/sdd/2026-10-28-near-algorand/`):
     - NEAR router `Stage::Settle` has no exit if `on_settle` itself fails (a 14 Tgas pin breach): let `relay_timeout` refund a Settle entry after `deadline + RELAY_TIMEOUT_S` (`final-review-near.md` m3).
     - NEAR DEX payout / refund that fails is not retried (`on_legs` sets `done` first; GAS_PAYOUT 4 vs 2.41 Tgas): record in near.md §14 or add a retry (`final-review-near.md` m4).
-    - NEAR `(from, pay_ref)` payable twice by plain `mtx_pay` on different lanes (recorded deviation NET-NEAR-07; the EVM-exact derived lane is an owner option) (`final-review-near.md` m6).
+    - NEAR `(from, pay_ref)` payable twice by plain `mtx_pay` on different lanes (recorded deviation NET-NEAR-0007; the EVM-exact derived lane is an owner option) (`final-review-near.md` m6).
     - CI: pin `dtolnay/rust-toolchain@master` (`.github/workflows/ci.yml`) to a tag or SHA (`final-review-near.md` m7).
-    - Algorand: a rekey does not revoke SCaaS record keys the address added: one sentence in NET-ALG-20 / NET-ALG-07 + client rotation guidance ("after a rotation, remove them") (`final-review-algorand.md` m2).
-    - Algorand: a relayed settle / mandate open signs its MBR split, so a box created meanwhile forces a re-sign (liveness only): state it in NET-ALG-12 / NET-ALG-17 (`final-review-algorand.md` m3).
+    - Algorand: a rekey does not revoke SCaaS record keys the address added: one sentence in NET-ALG-0020 / NET-ALG-0007 + client rotation guidance ("after a rotation, remove them") (`final-review-algorand.md` m2).
+    - Algorand: a relayed settle / mandate open signs its MBR split, so a box created meanwhile forces a re-sign (liveness only): state it in NET-ALG-0012 / NET-ALG-0017 (`final-review-algorand.md` m3).
     - Algorand: CI runs no contract behaviour test (localnet pytest and `e2e_algorand` only in the local gate): say so in the merge description, the gate stays mandatory for Algorand contract changes (`final-review-algorand.md` m5).
-    - NEAR node: the quote uses the build-time gas price (≤ ≈ 1 % rise per block under load vs ≈ 7 % headroom on the largest wrapper): note in NET-NEAR-23 (`final-review-node-clients.md` m1).
+    - NEAR node: the quote uses the build-time gas price (≤ ≈ 1 % rise per block under load vs ≈ 7 % headroom on the largest wrapper): note in NET-NEAR-0023 (`final-review-node-clients.md` m1).
     - Node: one breaker-accounting rule for every family (NEAR counts gas only, Algorand fee + MBR, Solana fee only) (`final-review-node-clients.md` m2).
     - Algorand node `recover_lane`: `sequence()` is the last round, so after a restart a landed group is requeued and reported `consumed` with its spend unbooked (T17 concern) (`final-review-node-clients.md` m3).
     - NEAR node: `relay_timeout` sent outside the runner's sequence (documented; at most one `Rejected` requeue) (`final-review-node-clients.md` m4).
@@ -631,22 +631,22 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 - [ ] **MT-4:** `salt = chain_uid` still open for the UA registry (UA F1).
 - [ ] **MT-5 / DEX:** `checkOrder` for the new DEX (not specified; with the node's P7 intake), `IS_HEDERA` in `SCaaSDex` (a Hedera ED25519 account cannot
   sign a `DexOrder`); the node's P7 gas rules for `mtxSettle` are in COMPLETED.md (P2b-2).
-- [ ] **P3 Zether:** a real-passkey envelope test (CTR-ZTH-21), gas of `mtxWrapShield` / `mtxUnshieldUnwrap`
+- [ ] **P3 Zether:** a real-passkey envelope test (CTR-ZTH-0021), gas of `mtxWrapShield` / `mtxUnshieldUnwrap`
   (zether.md gas tables re-measured on the new kinds), client Zether encoders, the disclosure questions (P3 plan header).
-- [ ] **MT-8 node:** breaker per `(from, selector)` and batching (NODE-LANE-11/25), TradeEngine (NODE-DEX-17/18, P7),
-  NODE-IDX-06 `repeat_of`, `ua_metatx` (UA F1), per-poll venue check (NODE-DEX-08); review leftovers (gateway guard
+- [ ] **MT-8 node:** breaker per `(from, selector)` and batching (NODE-LANE-0011/0025), TradeEngine (NODE-DEX-0017/0018, P7),
+  NODE-IDX-0006 `repeat_of`, `ua_metatx` (UA F1), per-poll venue check (NODE-DEX-0008); review leftovers (gateway guard
   order, config docs, `settle` refusal reason, padded gas above the maximum, entry 1271 floor, no client report for a
   guard-refused job rebuilt after a restart).
 - [ ] **MT-9 clientkeys:** the app bundle rebuild.
 - [ ] **Controller rulings pending the owner:** pay inline behind `PAYABLE`, no `PayLib` (P1); `increaseAllowance` and
   Permit2 `approve` refused with `ForbiddenSelector` (P2c); P4 mandate rulings (a revoke or any `setMandate` voids queued
-  delegate pays; `setMandate` keeps the running period when delegate and period are unchanged; CTR-ACC-07).
+  delegate pays; `setMandate` keeps the running period when delegate and period are unchanged; CTR-ACC-0007).
 - [ ] **Asset-suite stream notes** (P1c reviews): reword `asset-suite.md` ~791/793/794/854/906 ("minter renounced" →
   "`MINTABLE` disabled (`disableFeature`)"); issuer and compliance contract-only when flags 5–8 are built; roles keyed
   by role id (or mapped bits); every `_update` refusal mirrored in `_checkTransfer` and before the receiver-fee transfer.
 - [ ] **P1c–P1e parked:** P1c test gaps (list in COMPLETED.md "P1c notes" (e)); P1d test gaps (`mtxExecute(single-asset
   selector)` on a two-leg token, native `UnderlyingTransferMismatch`, `addReserve` with native `msg.value > amount`,
-  guardian revoke); a native 4th leg in the `WrapperInvariant` handler + §12 row for CTR-TOK-26; deploy scripts deploy
+  guardian revoke); a native 4th leg in the `WrapperInvariant` handler + §12 row for CTR-TOK-0026; deploy scripts deploy
   `WrappedToken` once it fits EIP-170; the size ratchet is lowered by hand; `deploy.sh` needs `PRIVATE_KEY` (KMS /
   hardware wallet needs a change); libraries placed from the sender's nonce (E7). Full notes in COMPLETED.md.
 - [ ] Mandate epoch-bound pay and period-keeping `setMandate` (M1/M2) are EVM-only in P4; the other families keep their rules. One follow-up per family, owner decision first: Solana (generation binding), Sui, Aptos, Soroban, Cosmos, TON (one-shot or own pay binding).
@@ -654,18 +654,18 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 
 **Non-EVM families (NM-*)** (full stream text in COMPLETED.md)
 - [ ] Per-family meta-call streams, new immutable deployments each: **NM-APT** (`MetaCall`/`MetaTransfer` in BCS,
-  `scaas::metacall::verify`; NET-APT-27, NET-ALL-26…29), **NM-SUI** (as Aptos + `mtx_forward`; NET-SUI-18, NET-SUI-16),
-  **NM-SOR** (`mtx_` functions, SEP-41 `transfer` kept, `__check_auth` allowlist per key; NET-SOR-16, NET-SOR-04),
-  **NM-COS** (`scaas-metacall` crate, `Mtx*` messages; NET-COS-12), **NM-TON** (`Mtx` messages, opcodes fixed with
-  vectors; NET-TON-20), **NM-SOL** (fixed layouts, `mtx_` instructions; NET-SOL-33); key / mandate entries move to
-  `mtx_` and the old op types go. Node adapters and clients (`fam/*.js`, CLI-SGN-27) follow each family; vectors per
+  `scaas::metacall::verify`; NET-APT-0027, NET-ALL-0026…0029), **NM-SUI** (as Aptos + `mtx_forward`; NET-SUI-0018, NET-SUI-0016),
+  **NM-SOR** (`mtx_` functions, SEP-41 `transfer` kept, `__check_auth` allowlist per key; NET-SOR-0016, NET-SOR-0004),
+  **NM-COS** (`scaas-metacall` crate, `Mtx*` messages; NET-COS-0012), **NM-TON** (`Mtx` messages, opcodes fixed with
+  vectors; NET-TON-0020), **NM-SOL** (fixed layouts, `mtx_` instructions; NET-SOL-0033); key / mandate entries move to
+  `mtx_` and the old op types go. Node adapters and clients (`fam/*.js`, CLI-SGN-0027) follow each family; vectors per
   family.
 
 ## 0. Finish the spec phase (6 items left)
 
 - [ ] **Owner 2026-11-01: review this file:** done items to COMPLETED.md, items no longer needed dropped, outdated items to a new `outdate.md`. §1 audit in `scratchpad/todo-audit-fix-first-2026-11-01.md`: 53 of 60 FIX ids are still open, `NET-TON-FIX1` BLOCK among them; the leftovers and stream-table audit must be redone.
 - [ ] **Defensive publication (owner 2026-11-02: no patent application anywhere, and nobody else should patent this work):** owner steps: archive the public repo in Software Heritage, a Zenodo DOI on a source tag, the P6-PUB paper; a lawyer on a patent clause in LICENSE with G-LIC.
-- [ ] **Node queue (NODE-JOB-21, owner 2026-11-02):** the node is open, so "a stopped kind never hides another" is the node's guarantee: its own queue claims by kind, with a per-namespace `call` quota. Before Soroban jobs open to real clients. The built pull path stops at 50 jobs.
+- [ ] **Node queue (NODE-JOB-0021, owner 2026-11-02):** the node is open, so "a stopped kind never hides another" is the node's guarantee: its own queue claims by kind, with a per-namespace `call` quota. Before Soroban jobs open to real clients. The built pull path stops at 50 jobs.
 - [ ] **`debit_min_gas` re-pin:** +9.4 k over the pin at every set, owner decides; see HANDOFF.
 
 - [ ] **Governance matrix for factory-made contracts (owner 2026-10-20)** — tokens, DEX, later lending and the other
@@ -675,9 +675,9 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   which delay, lockable or not). Covers smart-contract governance (releases, Env versions, `deployImplementation` — owner:
   it must not simply bind the kind's latest Env) and token governance (today's `features` / `lockedFeatures`, `AdminLib`
   roles, `owner = 0`, `RATE_ADJUSTABLE` with `rateDelay` / `maxRateStepBps`). Spec first (owner rule), then Z2 follows it.
-  - Status 2026-11-04: tokens and the DEX BUILT on branch `governance` (CTR-GOV-01 to -19; the matrix is §7 of
+  - Status 2026-11-04: tokens and the DEX BUILT on branch `governance` (CTR-GOV-0001 to -0019; the matrix is §7 of
     `docs/superpowers/specs/2026-11-02-governance.md`; `AdminLib` is now `GovernanceLib`). Open: the factory's own powers
-    (bits 18-20, no code), CTR-GOV-07 (Part D7 for Soroban, then each family's round), the regulated implementations,
+    (bits 18-20, no code), CTR-GOV-0007 (Part D7 for Soroban, then each family's round), the regulated implementations,
     later contract families.
   - Inputs (owner 2026-10-21, chat): (1) **mint allowance per minter** — `{total, perWindow, window, expiry}`, two-tier
     (USDC masterMinter pattern), a reduce-only role; (2) **moderator transfer** of a user's balance without the user's
@@ -686,7 +686,7 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
     (3) **hybrid underlying** — wrap (citizen brings a stablecoin) plus issuer mint under one `maxSupply`; reserve
     accounting needed (proposal: unbacked units not redeemable for the underlying; alternatives pro-rata or queue P15);
     PQZ / Zether minters never mint shielded value.
-- [ ] **SCaaS mainnet 22777** (owner 2026-10-12; chain id 22777 owner 2026-11-26, NET-EVM-21: public chain lists give the 22776 documented before to MAP Protocol): a new chain "SCaaS Chain", `scaas-mainnet`, chain id 22777, beside the existing ones; the SCaaS testnet moves to chain id 22779 at the reset before the pre-freeze tag; the UA key tree moved to `m/22776'/…` (owner 2026-11-05). Ports in the 22776+ range (proposed RPC HTTP 22776, WS 22777, P2P 22778). Onboard like any chain: docs/networks/evm.md row, profile, finality gate, genesis/identity pin, deploy, node config. The chain itself (docker/chainspec) is run by the owner outside this repo.
+- [ ] **SCaaS mainnet 22777** (owner 2026-10-12; chain id 22777 owner 2026-11-26, NET-EVM-0021: public chain lists give the 22776 documented before to MAP Protocol): a new chain "SCaaS Chain", `scaas-mainnet`, chain id 22777, beside the existing ones; the SCaaS testnet moves to chain id 22779 at the reset before the pre-freeze tag; the UA key tree moved to `m/22776'/…` (owner 2026-11-05). Ports in the 22776+ range (proposed RPC HTTP 22776, WS 22777, P2P 22778). Onboard like any chain: docs/networks/evm.md row, profile, finality gate, genesis/identity pin, deploy, node config. The chain itself (docker/chainspec) is run by the owner outside this repo.
 - [ ] **Template library** (owner 2026-10-12): every README use case (escrow with an arbiter, milestone service
   contracts, sale with delivery, leases, installment loans, subscriptions, revenue sharing, deposit with periodic
   withdrawal, provenance and family-tree registries) as an implementation deployed once per chain, instances by clone /
@@ -694,8 +694,8 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   COMPLETED.md.
 - [ ] **P0 follow-ups (minor doc nits, deferred by the final review):** `zether.md` (single-recipient-only gas-cap
   figures, ~1327 `recipient` vs `to`, informal `zetherShield(Y…)` prose), architecture sequence 5 (`WrappedLib`),
-  `asset-suite.md` 893–897 and the old `IRegulatedToken` names, `clients/app.md` CLI-APP-26, `node/store.md`:157,
-  `node/job-api.md`:328, CTR-TOK-26 wording, `dropped-artifacts.tsv` duplicates / bare `273`, CTR-ACC-80, budget
+  `asset-suite.md` 893–897 and the old `IRegulatedToken` names, `clients/app.md` CLI-APP-0026, `node/store.md`:157,
+  `node/job-api.md`:328, CTR-TOK-0026 wording, `dropped-artifacts.tsv` duplicates / bare `273`, CTR-ACC-0080, budget
   warnings in `token-wrappers.md` / `dex.md` (owner). Full list in COMPLETED.md.
 
 - [ ] **Rewrite `docs/integration.md`** (owner 2026-10-09: later). Goal to settle when started: shorten/restructure, align with the token tree and meta-tx v3, ERP-neutral; then `integration-odoo-example.md`. Keep the 27 `INT-ERP-*` ids (supersede, never renumber). No code dependency; PQZ parts stay open.
@@ -754,7 +754,7 @@ Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are 
 - [ ] **UA leftovers:** HIP-632 in a view (R19, UA-2a); FRB as a Flutter plugin with Android/iOS/web builds (does
   `scaas-ua` build for wasm?) and Qt packaging for Windows/macOS (UA-1b); T-V3-4 and the `ua*` fallback decoder wait for
   Glamsterdam (owner; real chains at 24,576 cannot take any token implementation until then); `metatx3.json` rows for
-  the group kinds and `msig` (UA F3). NET-ALL-04 parity (owner to rule; Fable review of `soroban-ua-gaps` D-2): a `topOrigin`
+  the group kinds and `msig` (UA F3). NET-ALL-0004 parity (owner to rule; Fable review of `soroban-ua-gaps` D-2): a `topOrigin`
   member is refused by the Soroban, NEAR, Algorand and Aptos grammars but accepted by `WebAuthnClientData.sol`, `ua-rs`
   `client_data_ok` and clientkeys `clientDataOk` (no honest browser sends it with `crossOrigin:false`; a portable-record
   gap, not an attack). Local Qt builds of `clients/ua-qt` need
@@ -766,11 +766,11 @@ Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are 
   payee; UA order intake, `bytes32` book / TradeEngine on `balanceOfUA`, settlement packing by the kinds' caps, PQ order
   gossip (UA-4, UA-5a, UA-5b open lists in COMPLETED.md).
 - [ ] **UA-5** UA parity (owner 2026-10-13; record `docs/history/specs/2026-10-13-ua-parity-design.md`; rules
-  CTR-UA-27/28, CTR-DEX-25/26, CTR-ZTH-51, CTR-ACC-12): UA-5a and UA-5b done (COMPLETED.md); left UA-5c below. Each
+  CTR-UA-0027/0028, CTR-DEX-0025/0026, CTR-ZTH-0051, CTR-ACC-0012): UA-5a and UA-5b done (COMPLETED.md); left UA-5c below. Each
   phase ends with the size gate and the full forge suite (default and `scaas-testnet`).
   - [ ] **UA-5c split (owner 2026-10-20):** (a) confidential ops via the UA envelope + (b) unshield to a UA → 5h part A;
     (c) generic UA pipeline in `MetaTxBase` + (d) `MandateWallet` `bytes32` → step 5c′ before the node relay (5c);
     `zetherShield` via `uaExecute` already built in UA-6.
   - [ ] **UA-5c** mandates (c)(d), step 5c′: the generic UA pipeline into `MetaTxBase`; `MandateWallet` (+ Hedera) with `bytes32` owner / delegate / payees and UA builders, no ERC-1271 for a derived owner. The contracts of (a)(b) are built in 5h part A (Task 3b: the confidential ops on the UA allowlist with the UA envelope binding `SCAAS-ZETHER-UA-ENVELOPE-V1`, `mtxUnshield` / `mtxUnshieldUnwrap` with a `bytes32` recipient, no `…ToUA` entry point) and the zether-prover builds a 32-byte recipient (final fix wave m3). Independent of UA-5b (needs UA-5a's `_uaMint` and `payWithFeeToUA`); the node part after UA F5.
-  - Later, with their own streams: regulated tokens key compliance by `bytes32` and hook the UA ledger (asset suite, CTR-AS-07); `SealedBidTender`, `VestingGrant`, `Distribution`, `ExchangeOffer` with UA bidders and beneficiaries when built.
+  - Later, with their own streams: regulated tokens key compliance by `bytes32` and hook the UA ledger (asset suite, CTR-AS-0007); `SealedBidTender`, `VestingGrant`, `Distribution`, `ExchangeOffer` with UA bidders and beneficiaries when built.
 - [x] ~~Zether prover gas cap: an authorization allowance by `authRef` kind in `check_gas`~~ — obsolete: UA-6 removed the Zether `authRef` and `authSig`, the allowance is gone (branch `ua6`, merge pending); full note in COMPLETED.md.

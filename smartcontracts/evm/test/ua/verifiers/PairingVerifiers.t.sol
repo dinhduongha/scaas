@@ -144,7 +144,7 @@ contract PairingVerifiersTest is Test {
             assertTrue(v.verifyPop(r.keyData, r.popOtherMsg, r.popOtherSig), "pop B");
             assertTrue(v.verify(r.keyData, r.metaMsg, r.metaSig), "metatx");
             assertTrue(v.verify(r.keyData, r.memberMsg, r.memberSig), "member");
-            // Schnorr: verifyPop == verify; BLS: the PoP domain is separate (CTR-UA-07).
+            // Schnorr: verifyPop == verify; BLS: the PoP domain is separate (CTR-UA-0007).
             assertEq(v.verify(r.keyData, r.popMsg, r.popSig), !_bls(r.kind), "pop via verify");
             assertEq(v.verifyPop(r.keyData, r.metaMsg, r.metaSig), !_bls(r.kind), "metatx via verifyPop");
             // UA-8: the PoP is portable (context A's verifies for B's message, the same bytes); another message does not.

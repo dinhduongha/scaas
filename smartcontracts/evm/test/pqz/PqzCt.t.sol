@@ -195,8 +195,8 @@ contract PqzCtTest is PqzMock {
         PqzSafety.requireSelfTest(PQZ);
     }
 
-    /// The ids at the build's set (plan 5h Task 8d, CTR-PQZ-09): its PQZL id, its PQZH id only where the set has PQZH;
-    /// the retired PQZL v2 .. v6 and split-v1, PQZH v1 .. v3 and the STARK backup id, every set's split id (CTR-PQZ-38: no precompile's), the zero word and every other set's ids refused.
+    /// The ids at the build's set (plan 5h Task 8d, CTR-PQZ-0009): its PQZL id, its PQZH id only where the set has PQZH;
+    /// the retired PQZL v2 .. v6 and split-v1, PQZH v1 .. v3 and the STARK backup id, every set's split id (CTR-PQZ-0038: no precompile's), the zero word and every other set's ids refused.
     function test_ids() public pure {
         assertEq(PqzSafety.PQZL_ID, PqzSet.PQZL_ID);
         assertTrue(PqzSafety.isPsid(PqzSet.PQZL_ID));
@@ -236,7 +236,7 @@ contract PqzCtTest is PqzMock {
             0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931, // n2560-kmax16384 PQZL v7
             0x4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7, // n2560-kmax16384 PQZH v4
             0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526, // n2816-kmax65536 PQZL v7
-            // CTR-PQZ-38: the split ids are no precompile's (OFFCHAIN only), at their own set too
+            // CTR-PQZ-0038: the split ids are no precompile's (OFFCHAIN only), at their own set too
             0x5be7c3642c1c2463f58a450e183b887449cd7ecb1529c6163ee825e50d2db716, // n2048-kmax1024 PQZL split-v2
             0x63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194, // n2304-kmax4096 PQZL split-v2
             0x0e5b99cd87824a3e13c66f083b333294b10db7eacc41d976adeeb7dfe4e2d2ff, // n2560-kmax16384 PQZL split-v2

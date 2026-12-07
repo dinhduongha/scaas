@@ -3,14 +3,14 @@
 //! PQZL backend; PQZH where the set has it). One parameter set per build (`pqz-set-<set>` → pqz-ffi `set-<set>`).
 //!
 //! - **Key.** [`crate::wallet::Wallet::pqz_key`]: `seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1", utf8("scaas.ua.pqz-mlwe.v1") ‖
-//!   be32(account) ‖ be32(index))` (CTR-PQZ-13), key version v ≥ 1 with `‖ be64(v)` ([`crate::wallet::Wallet::pqz_key_version`],
+//!   be32(account) ‖ be32(index))` (CTR-PQZ-0013), key version v ≥ 1 with `‖ be64(v)` ([`crate::wallet::Wallet::pqz_key_version`],
 //!   group 3g C8) into the wallet's arena; the handle holds the store, its generation and the slot
 //!   (no secret bytes) and the public `pk`. Every secret operation rebuilds `s`, `e` by `pqzl::keygen(seed32)` under the store's
 //!   read guard (wiped on drop), so `lock()` revokes the handle (`KeyRevoked`, for good; spec §8.2).
 //!   [`crate::wallet::Wallet::export_pqz_leaf_raw`] is the one export of `seed32` (marker [`AllowSecretExport`]).
 //! - **Set.** [`pqz_set`] names this build's set, `PK` length and `proofSystemId`s; [`check_set`] compares a token's deployed
 //!   `PqzSet` with it, and every proving command names the token's `proofSystemId`: another set's is `PqzSetMismatch`.
-//! - **No decryption oracle** (ARCH-POS-13, owner 2026-11-06; spec no-decryption-oracle §4.3–§4.6, T15e): a command that
+//! - **No decryption oracle** (ARCH-POS-0013, owner 2026-11-06; spec no-decryption-oracle §4.3–§4.6, T15e): a command that
 //!   decrypts takes a named location and the **raw** storage words the reading layer read at one block (account struct slots,
 //!   pending slots, `acc` slots, SSTORE2 codes, the registry's key record), never a ciphertext, statement, `T`, `p` or parsed
 //!   field. The facade alone checks `psid`, parses the words by the pinned layout ([`STATE_LAYOUT`]), checks them (public data
@@ -23,7 +23,7 @@
 //!   `openMemo`; the raw `dec` and `raw*` commands only under feature `vectors`): named-field JSON (bounded reader, 4 MiB, depth 8), each field on its
 //!   command's allow-list (so no `key`, `seed32`, `s`, `e` or witness field passes, at any depth: the only nested objects are
 //!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::enc`), `dec` (`dec` / `dec_win`), the proofs
-//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-43), over `pqz_reg_message` / the `setPqzKey` message of the named key
+//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-0043), over `pqz_reg_message` / the `setPqzKey` message of the named key
 //!   `version`: `UAPqzKey` at 0, `UAPqzKeyVersion` from 1, group 3g), `proveTransfer`
 //!   (op 1, `R_TX` / `R_TX0`) and `proveTransferMulti` (op 7), each with an explicit `mode` (owner 2026-11-06; T15b, T15k): `HASH`
 //!   with the sender memo `memo::seal` under `seed32` (op 1: op 7's encoding with M = 1, `PqzCore.SEALED` = 42, T36a),
@@ -35,8 +35,8 @@
 //!   (ua-rs-sign T20d2). `proveDiscloseSender` (op 4 of the
 //!   sender's own entry: `r, e1, e2_j` re-derived, the amount read from the entry, T15l), `proveDisclose` (op 5, receiver or
 //!   auditor), `openMemo`; path (B) `provenOpen`, `provenAdd`, `provenCancel`, `balanceProven` (submodule `proven`). Statements are `pqz-stmt`'s builders, witnesses pqz-ffi's layouts (`fixture::wit_*`), proofs
-//!   `pqz_ffi::prove` with `rnd32` from the OS RNG (hedged, CTR-PQZ-19). The debit's balance is `Dec(T)` with the handle's key.
-//! - **Encryption randomness** (CTR-PQZ-19): a transfer (op 1, op 7) draws a fresh 16-byte `salt` and encrypts from
+//!   `pqz_ffi::prove` with `rnd32` from the OS RNG (hedged, CTR-PQZ-0019). The debit's balance is `Dec(T)` with the handle's key.
+//! - **Encryption randomness** (CTR-PQZ-0019): a transfer (op 1, op 7) draws a fresh 16-byte `salt` and encrypts from
 //!   `seed_enc = HKDF-SHA256(seed32, "SCAAS-PQZ-ENC-V2", chainUid ‖ token(20) ‖ fromUA ‖ sendCounter ‖ salt)`, so the
 //!   sender re-derives it for `SENDER_S`; burn and refresh encrypt from a fresh OS-RNG seed. `sendCounter` enters `seed_enc`,
 //!   `ownTag` and the memo key as the 32-byte statement word `H_SEND_COUNTER` (owner 2026-12-02: no width conversion, no
@@ -78,7 +78,7 @@ use serde_json::{json, Map, Value};
 use sha2::Sha256;
 use std::sync::Arc;
 use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
-// ARCH-POS-13 (Fable P3-3, T15c2): what only the raw commands use (`dec`, the `raw*` commands) compiles only under the test
+// ARCH-POS-0013 (Fable P3-3, T15c2): what only the raw commands use (`dec`, the `raw*` commands) compiles only under the test
 // feature `vectors`, so a release build cannot construct `Req::Dec` or a request from a caller's `T`, statement or memo.
 #[cfg(feature = "vectors")]
 use pqz_ffi::stmt::{check_ct, parse};
@@ -97,7 +97,7 @@ const _: () = assert!(
     "feature pqz needs exactly one pqz-set-<set> feature"
 );
 
-/// The PQZ key's tag (CTR-PQZ-13): `utf8` in the HKDF info, as every PQ seed.
+/// The PQZ key's tag (CTR-PQZ-0013): `utf8` in the HKDF info, as every PQ seed.
 pub const TAG: &str = "scaas.ua.pqz-mlwe.v1";
 /// The command JSON's caps (spec §9.3; T15e: 4 MiB, not 1 MiB, for the raw words of a debit: up to `INLINE_MAX` pending blobs
 /// of an audited 8-leg op 7, the `acc` blob or slots and the key's code, in hex, at `n2816-kmax65536` ≈ 2.3 MiB).
@@ -113,7 +113,7 @@ pub const OUT_MAX: usize = 2 * pqz_ffi::MAX_INPUT + 4096;
 /// The set-description JSON's caps ([`PqzSet::from_json`]).
 pub const SET_MAX: usize = 1024;
 const CACHE_INFO: &[u8] = b"scaas-pqz-balance-cache-v1";
-/// CTR-PQZ-19's HKDF salt of a transfer's `seed_enc`.
+/// CTR-PQZ-0019's HKDF salt of a transfer's `seed_enc`.
 const ENC_SALT: &[u8] = b"SCAAS-PQZ-ENC-V2";
 
 /// The explicit opt-in of [`crate::wallet::Wallet::export_pqz_leaf_raw`] (spec §8.4: the raw-digest treatment).
@@ -161,7 +161,7 @@ impl PqzSet {
 }
 
 /// This build's set's `K_MAX` (the credits an account holds between refreshes, `pqz-core/params/sets/<set>`; P-T16-2), the
-/// opening tokens' `proofSystemId` (CTR-PQZ-38) and a ciphertext part `v`'s length (a statement's offsets).
+/// opening tokens' `proofSystemId` (CTR-PQZ-0038) and a ciphertext part `v`'s length (a statement's offsets).
 pub use pqz_ffi::stmt::{K_MAX, PQZL_SPLIT_ID, V_BYTES};
 
 /// This build's parameter set.
@@ -218,7 +218,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 
 /// The commands of [`PqzKey::call`], in this order (the fuzz target `pqz_cmd`, built with `vectors`, names them by index).
 ///
-/// ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; spec no-decryption-oracle §4.3–§4.6, T15c, T15e): no command of
+/// ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; spec no-decryption-oracle §4.3–§4.6, T15c, T15e): no command of
 /// a release build decrypts or opens a ciphertext, statement or `T` its caller chose. The decrypting commands take a named
 /// location and raw storage words and rebuild every ciphertext themselves (the words to read: [`STATE_LAYOUT`] and each
 /// command's line below). The raw forms, `dec` and the `raw*` commands (the vector files' `T`, statements and memos), exist only
@@ -244,7 +244,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   keyVersion}` on the auditor's handle → `{amount}`;
 /// - `proveDisclose {chainId, registry, entryRef, fromUA, sendCounter, entryPtr, leg, kind, [auditorMode, entryAuditorEpoch,
 ///   auditorUASlot, auditorUA, keyVersion]}`, `kind` `RECEIVER_X` (the leg's owner's handle) or `AUDITOR` (the auditor's) →
-///   `{stmt, proof, amount}` (op 5). An auditor read is the entry's auditor's (CTR-PQZ-43, set-auditor spec §9, T11): the
+///   `{stmt, proof, amount}` (op 5). An auditor read is the entry's auditor's (CTR-PQZ-0043, set-auditor spec §9, T11): the
 ///   entry's epoch (`entryAuditorEpoch`, at most the token's `auditorEpoch`) names the auditor UA, read at its slot
 ///   (`auditorUASlot`: 7 for the current epoch, `auditorUAs[epoch]` at 25 otherwise), pinned to the auditor's key version in
 ///   the entry's tail (`keyVersion` = `kv_a`); a handle that is not that auditor is refused before its key is used;
@@ -257,7 +257,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   (op 4 `SENDER_S`, the amount the entry's own);
 /// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`;
 /// - `pickDecoys {candidates, exclude, count, weights?, recipient?}` → `{decoys}`, with `recipient` `{decoys, legs}` (`legs` the
-///   shuffled leg order to use) (T15n, CTR-UA-29: [`super::decoys`]; op 7's decoy legs; the handle's key is not used).
+///   shuffled leg order to use) (T15n, CTR-UA-0029: [`super::decoys`]; op 7's decoy legs; the handle's key is not used).
 ///
 /// Path (B), the proof path of release 3h (no-oracle spec §4.14, T20d4: `proven`), one session per handle:
 /// - `provenOpen {…balance, chainId, registry, auditorUA, lastRecord?}` (`lastRecord` `{w0, w1}` of `debitRec[ua][lastDebit −
@@ -321,7 +321,7 @@ pub const COMMANDS: &[&str] = &[
 /// layer refuses an earlier release by name). The reading layer reads, at one block, for key version `v`:
 /// - `account`: `acct[ua][v]` slots `inner` 0 to 3 (`acct = keccak256(v ‖ keccak256(ua ‖ root + 8))`, then `+ inner`), in order;
 /// - `pending`: `{index, word}` for every index in `[rolled, p)`, `p = min(pendingCount, rolled + INLINE_MAX, rolled + K_MAX − 1 −
-///   accUnits)` (`INLINE_MAX` 16, 10 for op 7 of a PQZH token; CTR-PQZ-06), the word at `keccak256(index ‖ acct + 4)`:
+///   accUnits)` (`INLINE_MAX` 16, 10 for op 7 of a PQZH token; CTR-PQZ-0006), the word at `keccak256(index ‖ acct + 4)`:
 ///   `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)` (`PqzCore._credit`);
 /// - `accWords`: with `flags & 1` the `ACC_WORDS` slots from `acct + 5` as stored (`not()` of the packed stream), else none;
 /// - `sendCounterWord`: `sendCounter[ua]` (slot 12, `keccak256(ua ‖ root + 12)`), the UA's, advanced by a debit of any version;
@@ -334,7 +334,7 @@ pub const COMMANDS: &[&str] = &[
 ///   `keccak256(ua ‖ 17)`: `latest(64) ‖ current(64) ‖ listed(8)`); `keyVersion` the `v` read;
 /// - `psid`: slot 2; `auditorMode`: slot 0 (`pqz(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ pqzVerifyMode(8) ‖ proofStore(8) ‖
 ///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32)`); `auditorUA`: slot 7, an earlier epoch's `auditorUAs[e]` slot 25
-///   (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-43);
+///   (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-0043);
 ///   `entryPtr`: `entryPtr[entryRef]` (slot 9); `memo`: the bytes of `memos[entryRef]` (slot 10).
 pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("disclosureMode", 0, 0, 20, 1),
@@ -364,7 +364,7 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("verifierFee", 20, 0, 0, 8),
     ("debitRec[U][7].w0", 19, 0, 0, 32),
     ("debitRec[U][7].w1", 19, 1, 0, 32),
-    // set-auditor (CTR-PQZ-43): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
+    // set-auditor (CTR-PQZ-0043): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
     ("auditorEpoch", 0, 0, 26, 4),
     ("auditorUAs[E]", 25, 0, 0, 32),
     ("entryAuditorEpoch[V]", 26, 0, 0, 4),
@@ -373,7 +373,7 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("proofStore", 0, 0, 23, 1),
     ("pqzVerifierUA", 13, 0, 0, 32),
     ("pqzVerifierEpoch", 15, 0, 0, 4),
-    // scaas-sdk T16 part 3: the token's key class (CTR-PQZ-37: `OFFCHAIN` with `pqzOwnKey` the token's scope, else scope 0) and
+    // scaas-sdk T16 part 3: the token's key class (CTR-PQZ-0037: `OFFCHAIN` with `pqzOwnKey` the token's scope, else scope 0) and
     // the sealed opening, read by the debits' key reads
     ("pqzOwnKey", 0, 0, 24, 1),
     ("pqzOpening", 0, 0, 25, 1),
@@ -423,7 +423,7 @@ const DEBIT: &[&str] = &[
 ];
 /// An old entry's location.
 const ENTRY: &[&str] = &["chainId", "entryRef", "fromUA", "sendCounter", "entryPtr"];
-/// An auditor read's words (CTR-PQZ-43): the token's slot 0, the entry's epoch, the auditor of that epoch at its slot, the
+/// An auditor read's words (CTR-PQZ-0043): the token's slot 0, the entry's epoch, the auditor of that epoch at its slot, the
 /// auditor's key version the entry's tail records.
 const AUDITOR: &[&str] = &[
     "auditorMode",
@@ -623,7 +623,7 @@ impl<'a> Fields<'a> {
     fn id(&self) -> Result<Word> {
         system(&self.word("proofSystemId")?)
     }
-    /// An `R_REG` proof's `proofSystemId`: the build's PQZL id only (CTR-UA-43, core-l0 CPZ-5); another, the PQZH id
+    /// An `R_REG` proof's `proofSystemId`: the build's PQZL id only (CTR-UA-0043, core-l0 CPZ-5); another, the PQZH id
     /// included, is `PqzSetMismatch`.
     fn reg_id(&self) -> Result<Word> {
         Some(self.id()?)
@@ -830,7 +830,7 @@ pub fn unwrap_envelope(binding: &Word, underlying: &[u8; 20], min_out: u64) -> W
 }
 
 /// The typed `PqzAuth` message of a debit statement (`PqzCore.authDigest`; plan T16): `op` and the 20 header words by name,
-/// `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)` (ARCH-POS-33: signed after proving, the one signature
+/// `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)` (ARCH-POS-0033: signed after proving, the one signature
 /// binds the proof the token hashes from calldata); signed by the holder under `zether-auth` in the token's domain (the
 /// header's chainId, token, chainUid). `Argument`: a statement shorter than its header or an `op` other than 1, 2, 7.
 pub fn pqz_auth_message(op: u8, stmt: &[u8], proof: &[u8]) -> Result<Value> {
@@ -1045,7 +1045,7 @@ fn distinct(keys: &[&[u8]]) -> Result<()> {
 }
 
 /// `ua`'s own account from its raw words: the rebuilt `T` (`T = acc + Σ pending[rolled, p) + Trivial(shieldIn)`, reduced, as
-/// `PqzCore._total` with `p ≥ rolled`), the `p` the facade chooses (CTR-PQZ-06: `pendingCount` or the largest `p` the inline
+/// `PqzCore._total` with `p ≥ rolled`), the `p` the facade chooses (CTR-PQZ-0006: `pendingCount` or the largest `p` the inline
 /// window and `K_MAX` allow; never from the request), the UA's `sendCounter`, the version's registered key and whether the
 /// version is stale ([`stale`]).
 struct Own {
@@ -1236,7 +1236,7 @@ impl Entry {
     }
 }
 
-/// The auditor of the entry `e` (CTR-PQZ-43, set-auditor spec §9) from raw words: `auditorMode` (slot 0, nothing above
+/// The auditor of the entry `e` (CTR-PQZ-0043, set-auditor spec §9) from raw words: `auditorMode` (slot 0, nothing above
 /// `auditorEpoch`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
 /// `entryAuditorEpoch` (the word of `entryAuditorEpoch[entryRef]`, 0 when absent) at most the token's `auditorEpoch`, then
 /// `auditorUA` read at `auditorUASlot`, which must be that epoch's slot (7 for the current epoch, `auditorUAs[epoch]` at 25
@@ -1294,7 +1294,7 @@ enum Memo {
     Given(Word),
 }
 
-/// The op 4 / op 5 statement words of an old entry (CTR-PQZ-14, `PqzCore._discHead`): opTag, the id, `chainId`, `chainUid`,
+/// The op 4 / op 5 statement words of an old entry (CTR-PQZ-0014, `PqzCore._discHead`): opTag, the id, `chainId`, `chainUid`,
 /// `token`, `registry`, `entryRef`; the amount (word 7) and the kind word (word 8) are the caller's to fill.
 fn disc_words(
     f: &Fields<'_>,
@@ -2034,7 +2034,7 @@ impl Drop for WipedMulti {
     }
 }
 
-/// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-14: it never leaves).
+/// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-0014: it never leaves).
 fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
     let (m, mut noise) = d.ok_or(Error::Argument)?;
     noise.zeroize();
@@ -2125,7 +2125,7 @@ fn proved(stmt: &[u8], proof: &[u8]) -> Value {
     json!({"stmt": to_hex(stmt), "proof": to_hex(proof)})
 }
 
-/// CTR-PQZ-19: a transfer's `seed_enc` from `seed32` and the build's public words, `sendCounter` as its 32-byte statement word.
+/// CTR-PQZ-0019: a transfer's `seed_enc` from `seed32` and the build's public words, `sendCounter` as its 32-byte statement word.
 fn seed_enc(
     seed32: &[u8],
     chain_uid: &Word,
@@ -2344,17 +2344,17 @@ pub(crate) fn held(store: &Arc<SecretStore>, pqz_key_hash: &[u8; 32]) -> Result<
     })
 }
 
-/// The vault v2 label of the registry-class PQZ leaf of `account` / `index` / key `version` (CLI-SGN-55; clientkeys
+/// The vault v2 label of the registry-class PQZ leaf of `account` / `index` / key `version` (CLI-SGN-0055; clientkeys
 /// `pqzLeafLabel`): `pqz:registry:<account>:<index>:<version>`, decimal.
 pub fn pqz_leaf_label(account: u32, index: u32, version: u64) -> String {
     format!("pqz:registry:{account}:{index}:{version}")
 }
 
 impl PqzKey {
-    /// The Zether worker's / `pqz-cli`'s side of CLI-SGN-55 (clientkeys `openPqKey`): the leaf of a vault v2 JSON (bounded: 2 MiB,
+    /// The Zether worker's / `pqz-cli`'s side of CLI-SGN-0055 (clientkeys `openPqKey`): the leaf of a vault v2 JSON (bounded: 2 MiB,
     /// depth 2) sealed by [`crate::wallet::Wallet::seal_pq_key`] or clientkeys `sealPqKey`, whose label must be exactly
     /// [`pqz_leaf_label`] of `account` / `index` / `version` and whose payload is 32 bytes, into a store of its own (no wallet,
-    /// no seed; wiped when the last handle drops). Every refusal is `VaultOpen` (ARCH-POS-13: one class for a wrong unlock,
+    /// no seed; wiped when the last handle drops). Every refusal is `VaultOpen` (ARCH-POS-0013: one class for a wrong unlock,
     /// another leaf, an altered or truncated vault, another vault version or parameters).
     pub fn open_leaf(
         vault_json: &[u8],
@@ -2430,7 +2430,7 @@ impl PqzKey {
             return Err(Error::Argument);
         }
         let out = match &c.req {
-            // no key (CTR-UA-29: the reading layer's candidates, the OS CSPRNG)
+            // no key (CTR-UA-0029: the reading layer's candidates, the OS CSPRNG)
             Req::PickDecoys(r) => return r.pick(),
             Req::ProvenOpen(o) => self.proven_open(o)?,
             Req::ProvenAdd {
@@ -2742,7 +2742,7 @@ impl PqzKey {
         Ok((rest, digits(rest)))
     }
 
-    /// Op 2 (burn, refresh): `Enc(pk_f, balance − debit)` from a fresh seed (CTR-PQZ-19: never the counter's); `memoHash =
+    /// Op 2 (burn, refresh): `Enc(pk_f, balance − debit)` from a fresh seed (CTR-PQZ-0019: never the counter's); `memoHash =
     /// keccak256(ownTag)` (3h, the memo empty) or, feature `vectors`, the vector file's word.
     #[allow(clippy::too_many_arguments)]
     fn debit_own(
@@ -2791,7 +2791,7 @@ impl PqzKey {
         ))
     }
 
-    /// Op 1: `Enc([pk_t, pk_f, pk_a], [amount, balance − amount − fee, amount])` from CTR-PQZ-19's `seed_enc`; on `HASH` the
+    /// Op 1: `Enc([pk_t, pk_f, pk_a], [amount, balance − amount − fee, amount])` from CTR-PQZ-0019's `seed_enc`; on `HASH` the
     /// sender memo in op 7's encoding with the one leg `(amount, toUA)` (`PqzCore.SEALED` = 42, T36a), on `BUNDLE` none;
     /// `memoHash = keccak256(memo ‖ ownTag)` over `u_0` and `v_f` (3h, `PqzCore._parseTransfer`; T15k, T20d2).
     #[allow(clippy::too_many_arguments)]
@@ -2885,7 +2885,7 @@ impl PqzKey {
         Ok(v)
     }
 
-    /// Op 7: `pqzl::enc_multi` from CTR-PQZ-19's `seed_enc`, `recipientsHash` over the legs' UAs; on `HASH` the sender memo
+    /// Op 7: `pqzl::enc_multi` from CTR-PQZ-0019's `seed_enc`, `recipientsHash` over the legs' UAs; on `HASH` the sender memo
     /// `salt ‖ sealedMemo` under `seed32`, on `BUNDLE` none; `memoHash = keccak256(memo ‖ ownTag)` over `u_0` and `v_f` (3h) or,
     /// feature `vectors`, the vector file's word.
     #[allow(clippy::too_many_arguments)]
@@ -2997,7 +2997,7 @@ impl PqzKey {
 
     /// Op 4 `SENDER_S` of leg 0 of an op 1 transfer (`multi` `None`, `aud` its auditorOn) or leg `j` of an op 7 transfer of `M`
     /// legs (`multi` `Some((M, j))`) from a caller's statement (feature `vectors`, the vector files' rows): `r, e1, e2_t`
-    /// re-derived from CTR-PQZ-19's `seed_enc` (the transfer's `fromUA`, `sendCounter`, `salt`; `chainUid` and `token` from the
+    /// re-derived from CTR-PQZ-0019's `seed_enc` (the transfer's `fromUA`, `sendCounter`, `salt`; `chainUid` and `token` from the
     /// statement), checked against the statement's `u` and `v`.
     #[cfg(feature = "vectors")]
     #[allow(clippy::too_many_arguments)]
@@ -3036,7 +3036,7 @@ impl PqzKey {
     }
 
     /// Op 4 `SENDER_S` of leg `j` of the handle's own entry, rebuilt from its words (T15l, Fable P2-1; spec no-decryption-oracle
-    /// §4.6): `r, e1, e2_j` re-derived from CTR-PQZ-19's `seed_enc` (`fromUA`, `sendCounter`, the blob's salt; `chainUid` and
+    /// §4.6): `r, e1, e2_j` re-derived from CTR-PQZ-0019's `seed_enc` (`fromUA`, `sendCounter`, the blob's salt; `chainUid` and
     /// `token` the location's) by encrypting zero to the leg owner's registered key; the amount is the entry's own, read from the
     /// leg's `v` less that encryption (`Δ·digit` per coefficient, never a caller's guess); the leg's `u` and `v` must equal the
     /// re-derivation at that amount (constant time), else `Argument`. An `M = 1` entry is op 1's or op 7's (one shape, and one
@@ -3099,7 +3099,7 @@ impl PqzKey {
         Ok(out)
     }
 
-    /// CTR-PQZ-19's `seed_enc` of the sender's transfer named by op 4's `words` (`chainUid` word 3, `token` word 4).
+    /// CTR-PQZ-0019's `seed_enc` of the sender's transfer named by op 4's `words` (`chainUid` word 3, `token` word 4).
     fn sender_seed(
         &self,
         seed32: &[u8],

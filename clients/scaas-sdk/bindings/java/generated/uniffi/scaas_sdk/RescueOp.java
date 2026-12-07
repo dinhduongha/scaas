@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+ * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 public sealed interface RescueOp {
   

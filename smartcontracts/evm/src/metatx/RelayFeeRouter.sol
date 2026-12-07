@@ -10,7 +10,7 @@ import {RescueLib} from "../governance/RescueLib.sol";
 import {IERC20MetaTx} from "./IERC20MetaTx.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title The unprivileged caller of `RelayFeeRouter`'s targets (CTR-MTX-27, spec §7.1).
+/// @title The unprivileged caller of `RelayFeeRouter`'s targets (CTR-MTX-0027, spec §7.1).
 /// @notice Created by the router's constructor (CREATE). Holds nothing, is trusted by nothing, and runs a call only for
 ///         its router: a target sees this address, never the router, so a `callData` that is a token's
 ///         `mtxExecuteTransfer` of another router-bound payment fails that payment's relayer binding.
@@ -33,9 +33,9 @@ contract RelayFeeExecutor {
     }
 }
 
-/// @title `RelayFeeRouter`: a token fee to the relayer for a fee-less call (CTR-MTX-27, spec §7.1).
+/// @title `RelayFeeRouter`: a token fee to the relayer for a fee-less call (CTR-MTX-0027, spec §7.1).
 /// @notice Stateless, no owner, no constructor argument; deployed by CREATE2 (`DeployBase`), so it and its executor
-///         have the same addresses on every EVM chain. It grants no authority (CTR-MTX-16): every target checks its own
+///         have the same addresses on every EVM chain. It grants no authority (CTR-MTX-0016): every target checks its own
 ///         signer, the router calls targets only through its executor, and it only binds a payment the payer signed for
 ///         the router (`UARelayFee.relayer = router`) to one exact call that anyone could submit directly. Public balances
 ///         only: it calls the tokens' relay-fee paths, never a confidential one. It does not check `token`: the payer
@@ -54,7 +54,7 @@ contract RelayFeeRouter is ReentrancyGuardTransient {
     error RelayFeeShape();
     /// @notice The target has no code at relay time (a counterfactual address not yet deployed, an EOA, a precompile)
     ///         or is an EIP-7702 designator (an EOA: its delegate's code must not run, and a designator to a code-less
-    ///         address would succeed empty): the payer would pay for nothing (CTR-MTX-13; owner ruling 2026-10-30, D4).
+    ///         address would succeed empty): the payer would pay for nothing (CTR-MTX-0013; owner ruling 2026-10-30, D4).
     error RelayTargetNoCode(address target);
 
     address public immutable EXECUTOR;
@@ -63,7 +63,7 @@ contract RelayFeeRouter is ReentrancyGuardTransient {
         EXECUTOR = address(new RelayFeeExecutor());
     }
 
-    /// @notice CTR-MTX-27 steps 1-6: the shape, `target` called by the executor, then `token.mtxRelayFee(…, auth)`
+    /// @notice CTR-MTX-0027 steps 1-6: the shape, `target` called by the executor, then `token.mtxRelayFee(…, auth)`
     ///         with this router as the struct's `relayer`, then in open mode (`payee == pad(router)`) `value` forwarded
     ///         to `msg.sender`. Any failure reverts it all. `from` and `payee` are ids: a native payer signs `UARelayFee`
     ///         with its own key, a derived one through the token's registry. `batch` / `nonce` are the payer's lane (pay-meta-
@@ -87,7 +87,7 @@ contract RelayFeeRouter is ReentrancyGuardTransient {
         emit RelayFeePaid(relayRef(target, callData), target, token, from, _payee(token, payee, value), value);
     }
 
-    /// @notice CTR-GOV-26 (owner 2026-11-12): anyone; the router holds an open-mode payment only inside `relay`, so this
+    /// @notice CTR-GOV-0026 (owner 2026-11-12): anyone; the router holds an open-mode payment only inside `relay`, so this
     ///         runs under the same entry guard: the whole balance of `asset` (`address(0)`: the native coin) goes to
     ///         `RescueLib.SCAAS_DEV_RESCUE`, `IRescuable.Rescued`.
     function rescue(address asset) external nonReentrant {
@@ -99,7 +99,7 @@ contract RelayFeeRouter is ReentrancyGuardTransient {
         return keccak256(abi.encodePacked("scaas.relayfee", block.chainid, target, keccak256(callData)));
     }
 
-    /// @dev CTR-MTX-27 step 2: the payee not the executor (`to` as an id; the token's `mtxRelayFee` does not know it), the
+    /// @dev CTR-MTX-0027 step 2: the payee not the executor (`to` as an id; the token's `mtxRelayFee` does not know it), the
     ///      rest of the old shape being the signed `UARelayFee` itself (the token builds `ref` and the payment on the
     ///      signed lane, fee `NONE`, and takes this router as `relayer`); and the target is a contract: code, not an EIP-7702 designator
     ///      (conformance item 9).

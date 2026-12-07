@@ -13,7 +13,7 @@ import {regArgs} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §3.9, §3.10, §6 "O6"; CTR-GOV-28 Change, owner 2026-11-13: option (2),
+/// Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §3.9, §3.10, §6 "O6"; CTR-GOV-0028 Change, owner 2026-11-13: option (2),
 /// merged into round 3zb + 3zc): every direct entry of a role holder carries the chain word, the 24 of §3.9 on every kind that has
 /// them and the DEX. On a bare clone of each release (the test plays the factory; features and holders written into the
 /// governance namespace, as `AdminChainWord.t.sol`), per entry:
@@ -262,7 +262,7 @@ contract HolderChainWordTest is Test {
         if (i <= 1) return true;
         bool wrapped = k % 2 == 1;
         if (i <= 6) return wrapped;
-        if (i <= 18) return k >= 8; // `setAllowed` on 10-13 too: the entry exists; its bit is outside their mask (CTR-GOV-17)
+        if (i <= 18) return k >= 8; // `setAllowed` on 10-13 too: the entry exists; its bit is outside their mask (CTR-GOV-0017)
         if (i == 19) return k == 4 || k == 5 || k == 12 || k == 13;
         return false;
     }

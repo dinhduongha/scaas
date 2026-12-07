@@ -110,7 +110,7 @@ async fn a_failed_write_keeps_the_old_item() {
     assert!(m.load("k").unwrap().is_none());
 }
 
-/// Controller 2026-11-29 call 5 (CLI-PQC-09): the unread delete takes only the items the crate rebuilds from other data, a
+/// Controller 2026-11-29 call 5 (CLI-PQC-0009): the unread delete takes only the items the crate rebuilds from other data, a
 /// closed list: `sessions` (from the chain) and `prefs/<session>` (the defaults) are removed; `device`, an own counter, an
 /// epoch item, a draft, `prefs` and `prefs/` are `Argument`, nothing removed (twin: the allowed names).
 #[tokio::test]

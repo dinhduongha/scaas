@@ -1,11 +1,11 @@
 //! `pqz-ffi`: the precompile boundary in front of both PQZ verifiers (P6e plan D10, R5; pq-zero-knowledge.md §9.1,
-//! CTR-PQZ-10).
+//! CTR-PQZ-0010).
 //!
 //! Input `u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof` → `pqz_stmt::decode_input` (MAX_INPUT, op, opTag, id, the form's
 //! length — op 7: the `(id, M, auditorOn)` length of the header words, P6-ANON R4 —, every D15 / R6 rule, `1 ≤
 //! len(proof) ≤ MAX_PROOF(id)`) → dispatch on the `proofSystemId` word: PQZL to the specialised verifier of the PQZL
 //! core (`pqzl`, one process-wide lock; the Rust crate `pqzl` by default, the C core with feature `pqzl-c`,
-//! CTR-PQZ-09), PQZH to Ligero (`pqzh`); op 6 to the cached self-test (`selftest`). Output: 32 bytes, `…01` valid,
+//! CTR-PQZ-0009), PQZH to Ligero (`pqzh`); op 6 to the cached self-test (`selftest`). Output: 32 bytes, `…01` valid,
 //! `…00` anything else; the one revert is an input over `MAX_INPUT`. Every entry catches panics; nothing here aborts.
 //! Faults (controller 2026-10-14): a panic in the decode / verify logic is a property of the input (every node hits
 //! it on the same input) ⇒ `…00` (`PQZ_FFI_INTERNAL`); a fault of this node (worker or core unavailable; Rust core:
@@ -18,7 +18,7 @@
 //! fixtures in [`fixture`].
 #![deny(clippy::float_arithmetic)]
 
-// catch_unwind is the never-crash boundary (CTR-PQZ-10): a native build with panic = "abort" would turn every caught
+// catch_unwind is the never-crash boundary (CTR-PQZ-0010): a native build with panic = "abort" would turn every caught
 // panic into a process abort. wasm32 (clients, P6h) is panic = abort by design.
 #[cfg(all(panic = "abort", not(target_arch = "wasm32")))]
 compile_error!("pqz-ffi needs panic = \"unwind\" on native targets (catch_unwind is the precompile's never-crash boundary)");
@@ -54,7 +54,7 @@ const _: () = assert!(
     "feature pqzh at a set without PQZH (set.toml pqzh = false)"
 );
 
-/// CLI-UAL-42 (owner 2026-11-06; core L0 review M7, ARCH-POS-13): a raw decryption entry of the backend (`pqzl::dec`,
+/// CLI-UAL-0042 (owner 2026-11-06; core L0 review M7, ARCH-POS-0013): a raw decryption entry of the backend (`pqzl::dec`,
 /// `pqzl::dec_win`: digits and noise) is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the self-test keeps it)
 macro_rules! hazmat_pub {
     ($(#[$m:meta])* fn $($t:tt)*) => {
@@ -161,7 +161,7 @@ fn run(input: &[u8]) -> Outcome {
 }
 
 /// The precompile: `Ok(…01 / …00 / the self-test hash)`; `Err(Revert)` for an input over `MAX_INPUT`,
-/// `Err(NodeFault)` for a fault of this node. A panic in the decode / verify logic gives `…00` (CTR-PQZ-10).
+/// `Err(NodeFault)` for a fault of this node. A panic in the decode / verify logic gives `…00` (CTR-PQZ-0010).
 pub fn precompile(input: &[u8]) -> Result<Word, Error> {
     match run(input) {
         Outcome::Word(w) => Ok(w),
@@ -178,7 +178,7 @@ pub const PQZ_FFI_REVERT: i32 = 1;
 /// `input` null with `len > 0`, `out` null, or `out_len < 32`; nothing written
 pub const PQZ_FFI_BAD_ARGS: i32 = 2;
 /// a panic in the decode / verify logic was caught (input-caused, the same on every node); `out` = `…00`
-/// (CTR-PQZ-10); worth a log line
+/// (CTR-PQZ-0010); worth a log line
 pub const PQZ_FFI_INTERNAL: i32 = 3;
 /// a fault of this node, not of the input (worker or core unavailable; Rust core: out of memory in a verifier,
 /// `Error::Memory`; PQZH: a verifier buffer not reserved; C core: arena exhaustion or allocation): no result, nothing
@@ -247,11 +247,11 @@ pub enum ProveError {
 /// Prove `stmt` (op `op`) with the prover-API witness `wit` (pqz.h layouts, [`fixture`]) and 32 bytes of CSPRNG
 /// output; the proof system is the statement's `proofSystemId`. On wasm32 a PQZL op 7 statement with M >
 /// `pqzl::WASM_PQZL_MAX_LEGS` is refused (`Statement(Reject::Legs)`). Deterministic in its inputs (both provers hedge
-/// `rnd32` with the statement and the witness, CTR-PQZ-19). Panics are caught on native builds; wasm32 builds with
+/// `rnd32` with the statement and the witness, CTR-PQZ-0019). Panics are caught on native builds; wasm32 builds with
 /// `panic = "abort"`, so there a panic traps the instance and the cores' clearing guards (`Wiped`) do not run: the
 /// embedder must drop the instance and its memory after a trap (review 3w u3-7).
 ///
-/// ARCH-POS-13 (no decryption oracle): whether a debit or an R_DR proof succeeds depends on the decryption of a
+/// ARCH-POS-0013 (no decryption oracle): whether a debit or an R_DR proof succeeds depends on the decryption of a
 /// ciphertext in the statement under the witness's key. The result (proof, error, or only success or failure) goes to
 /// the key holder only, never to whoever chose the ciphertext; PQZL fails with one code, PQZH with one message for
 /// every decryption-dependent failure (review 3w u2-3).
@@ -268,7 +268,7 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         }
     }
     catch_unwind(|| {
-        // PQZL_SPLIT_ID (three-key spec K3-4): the PQZL library, its split forms (pqz-stmt ties forms to the id)
+        // PQZL_SPLIT_ID (three-key spec K3-0004): the PQZL library, its split forms (pqz-stmt ties forms to the id)
         if id == PQZL_ID || id == pqz_stmt::PQZL_SPLIT_ID {
             pqzl::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzl)
         } else {

@@ -4,20 +4,20 @@ pragma solidity ^0.8.24;
 import {IFactoryToken} from "./IFactoryToken.sol";
 import {IAdmin} from "../governance/IAdmin.sol";
 
-/// @title The one token factory of a chain (CTR-TOK-03, CTR-TOK-25, CTR-TOK-29; plan 5g-Z2): an append-only catalogue of
+/// @title The one token factory of a chain (CTR-TOK-0003, CTR-TOK-0025, CTR-TOK-0029; plan 5g-Z2): an append-only catalogue of
 ///        releases per kind and of DEX releases, each the factory's own `CREATE2` of chain-neutral init code the admin
 ///        approved, under a published, versioned deployment environment (`IFactoryToken.Env`); CREATE3 instances (EIP-1167
 ///        clones with the instance's `ChainEnv` appended) initialised in the same call with the creator's opaque
 ///        `initArgs`; no power over any token or DEX it created. Chain-neutral spec: the factory, every release and every
 ///        instance have the same address on every chain; the chain's values are written once (`configureChain`).
-///        Round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.2, §5.6): one UA admin (`IAdmin`, a native first
+///        Round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.2, §5.6): one UA admin (`IAdmin`, a native first
 ///        admin from the constructor, a two-step transfer, a renounce), every admin op `onlyAdmin`; a release is approved
 ///        by hash and deployed by anyone, the native admin's own deploy its own approval. **UNAUDITED.**
 interface IOpenFactory is IAdmin {
-    /// @notice CTR-TOK-21, a fresh enum (nothing deployed): the value equals the implementation's `kind()`.
+    /// @notice CTR-TOK-0021, a fresh enum (nothing deployed): the value equals the implementation's `kind()`.
     ///         `NORMAL_PQZ` / `WRAPPED_PQZ` are built (P6g); ids 6 and 7 (the dropped
     ///         `*_ZETHER_PQZ` kinds) are never reused: an out-of-range kind fails ABI decoding.
-    /// @notice CTR-GOV-16, spec §4.1: every id is a real member before the factory freezes. 6 and 7 are the dropped
+    /// @notice CTR-GOV-0016, spec §4.1: every id is a real member before the factory freezes. 6 and 7 are the dropped
     ///         `*_ZETHER_PQZ` ids, never reused: `deployTokenImplementation` refuses them (`KindRetired`). 8-13, the regulated
     ///         kinds, are off until a release is published and the kind enabled.
     enum TokenKind {
@@ -48,9 +48,9 @@ interface IOpenFactory is IAdmin {
         bool deprecated;
     }
 
-    /// @notice Factory index spec §2.1 (CTR-TOK-27, owner 2026-11-07): one record per contract this factory created, in
+    /// @notice Factory index spec §2.1 (CTR-TOK-0027, owner 2026-11-07): one record per contract this factory created, in
     ///         its own state, never changed or deleted. `creatorId` the creator's UA id (a direct call: `pad(msg.sender)`;
-    ///         a signed creation through the router: the signing UA, S3); no owner (round 3r R1, CTR-GOV-23: an admin
+    ///         a signed creation through the router: the signing UA, S3); no owner (round 3r R1, CTR-GOV-0023: an admin
     ///         moves, so the current one is the contract's own `admin()`, its history the contract's own events);
     ///         `contractClass` `CLASS_TOKEN` (`kind` a `TokenKind`) or `CLASS_DEX` (`kind` 0), 0 = not made here; `version`
     ///         the release (0 = `createTokenUnregistered`); `createdBlock` / `createdAt` the chain's `block.number` /
@@ -120,7 +120,7 @@ interface IOpenFactory is IAdmin {
     /// @notice A creation by the chain's router (S3) whose `subject()` is 0: the router names no signer.
     error RouterSubjectZero();
     /// @notice The chain can prove its genesis hash (`BLOCKHASH(0)`, EIP-2935) and `given` is not `expected`, the derived
-    ///         word of that genesis hash and `block.chainid` (NET-ALL-22).
+    ///         word of that genesis hash and `block.chainid` (NET-ALL-0022).
     error ChainUidNotGenesis(bytes32 given, bytes32 expected);
     /// @notice The reference block's hash on this chain is not `given` (`actual` 0: the chain cannot answer).
     error RefBlockMismatch(uint256 refBlock, bytes32 given, bytes32 actual);
@@ -132,13 +132,13 @@ interface IOpenFactory is IAdmin {
     error KindDisabled(TokenKind kind);
     error VersionAlreadyRegistered(TokenKind kind, uint64 version, address existing);
     error VersionUnknown(TokenKind kind, uint64 version);
-    /// @notice 6 and 7 are retired ids: no release of them is ever deployed (CTR-GOV-16).
+    /// @notice 6 and 7 are retired ids: no release of them is ever deployed (CTR-GOV-0016).
     error KindRetired(TokenKind kind);
     /// @notice The implementation's `kind()` differs (`got = type(uint256).max` when it does not answer).
     error VersionKindMismatch(TokenKind expected, uint256 got);
     error ImplementationNotAContract(address implementation);
     error ImplementationFactoryMismatch(address implementation);
-    // `ChainUidMismatch(expected, got)` is `IAdmin`'s (CTR-GOV-27: one error on every admin contract).
+    // `ChainUidMismatch(expected, got)` is `IAdmin`'s (CTR-GOV-0027: one error on every admin contract).
     /// @notice The factory's index takes at most 8 legs (`underlyings()` after `initialize`).
     error UnderlyingCountInvalid(uint256 n);
     error SaltAlreadyUsed(address existing);
@@ -268,12 +268,12 @@ interface IOpenFactory is IAdmin {
         uint64 until
     ) external;
     /// @notice Admin only, after `configureChain`: deletes a stored approval not consumed, live or not. `chainUid_` this
-    ///         factory's (`ChainUidMismatch`, CTR-GOV-27), checked after the admin, before any write.
+    ///         factory's (`ChainUidMismatch`, CTR-GOV-0027), checked after the admin, before any write.
     function revokeApproval(bytes32 key, bytes32 chainUid_) external;
     function approvalOf(bytes32 key) external view returns (Approval memory);
 
     /// @notice Admin only, direct only (before it the factory has no router), once (chain-neutral spec §3.1): this chain's `chain_uid` (≠ 0; the derived word of its genesis
-    ///         hash and chain id whenever the EVM can prove the genesis, NET-ALL-22: `ChainUidNotGenesis`), the notice period (≤ `MAX_NOTICE_PERIOD`), the router (0 with
+    ///         hash and chain id whenever the EVM can prove the genesis, NET-ALL-0022: `ChainUidNotGenesis`), the notice period (≤ `MAX_NOTICE_PERIOD`), the router (0 with
     ///         `govRouterCodeHash` 0 = none; else its code hash must be `govRouterCodeHash`, `CodeHashMismatch`; its
     ///         `chainUid()` must be `chainUid_`; its `registry()` an account with code, `RouterRegistryInvalid`; its
     ///         `smartKeyCloneHash()` its registry's, `SmartKeyCloneHashMismatch`: spec §13.3, §13.4) and a reference block
@@ -310,7 +310,7 @@ interface IOpenFactory is IAdmin {
         address zetherStatements;
     }
 
-    /// @notice `setChainEntries`'s named fields (CTR-GOV-27): each address with the code hash it must have; an address 0
+    /// @notice `setChainEntries`'s named fields (CTR-GOV-0027): each address with the code hash it must have; an address 0
     ///         leaves its entry open. The router signs it as the EIP-712 struct `ChainEntries`.
     struct ChainEntries {
         address relayFeeRouter;
@@ -336,7 +336,7 @@ interface IOpenFactory is IAdmin {
     error EntryMismatch(bytes4 view_);
     /// @notice `configureChain`: the router's `registry()` is no account with code (0 included), or no answer.
     error RouterRegistryInvalid(address registry);
-    /// @notice CTR-GOV-33 (G-3): `configureChain`'s router names another factory (`named`), or answers no `factory()`.
+    /// @notice CTR-GOV-0033 (G-3): `configureChain`'s router names another factory (`named`), or answers no `factory()`.
     error RouterFactoryMismatch(address named);
     /// @notice A `SmartKeyAccount` clone code hash that is not the router's (`expected`): its registry's at
     ///         `configureChain`, the account factory's `IMPLEMENTATION()` clone at `setChainEntries`.
@@ -352,7 +352,7 @@ interface IOpenFactory is IAdmin {
     ///         `ROUTER()` with the relay router; the compliance registry's `govRouter()` is the factory's; the account
     ///         factory's `chainUid()` is the factory's and, with a router, its `IMPLEMENTATION()`'s clone code hash the
     ///         router's. Every view call fails closed. `ChainEntrySet` per entry written, the relay executor's too (`view_` =
-    ///         `relayFeeExecutor.selector`, Fable 3r3s3t P3-10). `chainUid_` this factory's (`ChainUidMismatch`, CTR-GOV-27),
+    ///         `relayFeeExecutor.selector`, Fable 3r3s3t P3-10). `chainUid_` this factory's (`ChainUidMismatch`, CTR-GOV-0027),
     ///         checked after the admin, before any write.
     function setChainEntries(ChainEntries calldata entries, bytes32 chainUid_) external;
     /// @notice Every entry by its view (spec §13.6).
@@ -374,7 +374,7 @@ interface IOpenFactory is IAdmin {
     ///         `registry ≠ 0` must name this factory's `chainUid` (`ChainUidMismatch`); with a router, a `registry ≠ 0`
     ///         must be `uaRegistry()` (`EnvRegistryMismatch`) and a `smartKeyAccountImpl ≠ 0` an implementation of the
     ///         router's `smartKeyCloneHash()` (`EnvSmartKeyAccountMismatch`, spec §13.4). At most `MAX_LIBS` (32) libraries.
-    ///         `chainUid_` this factory's (`ChainUidMismatch`, CTR-GOV-27), checked after the admin, before any write; the
+    ///         `chainUid_` this factory's (`ChainUidMismatch`, CTR-GOV-0027), checked after the admin, before any write; the
     ///         same word on `publishDexEnv` and `publishClassEnv`.
     function publishTokenEnv(TokenKind kind, uint16 envVersion, bytes32 chainUid_, IFactoryToken.Env calldata env)
         external;
@@ -390,7 +390,7 @@ interface IOpenFactory is IAdmin {
     ///         `env.libs[i].codehash`, `CREATE2`s (salt `keccak256(abi.encode(kind, version))`) the chain-neutral
     ///         `initcode ‖ abi.encode(address(this), implArgs)` (the same address on every chain), checks `kind()`,
     ///         `factory()`, the release's `validateEnv` of the instance env and its body modules (`modules()`, each in the
-    ///         env's `libs`: `ModuleNotPinned`, CTR-TOK-30), records the release with its env version
+    ///         env's `libs`: `ModuleNotPinned`, CTR-TOK-0030), records the release with its env version
     ///         and hash (usable after `noticePeriod`). Append-only, version 0 refused; the same init code may be deployed
     ///         again as a later version on another env. `chainUid_` as `deprecateToken` (the native admin's own call
     ///         carries no approval key, Fable recheck-2 P3-1), on every deploy.
@@ -462,13 +462,13 @@ interface IOpenFactory is IAdmin {
     function isDexDeprecated(uint64 version) external view returns (bool);
     function latestDexVersion() external view returns (uint64);
     /// @notice An `SCaaSDex` clone of a usable, non-deprecated DEX release, `initialize(initArgs)` in the same call
-    ///         (`initArgs = abi.encode(ISCaaSDex.DexConfig)`, CTR-DEX-24).
+    ///         (`initArgs = abi.encode(ISCaaSDex.DexConfig)`, CTR-DEX-0024).
     function createDex(uint64 version, bytes calldata initArgs, bytes32 salt) external returns (address dex);
-    /// @notice Advisory (clients and the node); tokens never consult it (CTR-DEX-19).
+    /// @notice Advisory (clients and the node); tokens never consult it (CTR-DEX-0019).
     function isDex(address dex) external view returns (bool);
     function dexVersionOf(address dex) external view returns (uint64);
 
-    // ------------------------------------------------------------------ the index (factory index spec §2, CTR-TOK-27)
+    // ------------------------------------------------------------------ the index (factory index spec §2, CTR-TOK-0027)
 
     function CLASS_TOKEN() external view returns (uint16);
     function CLASS_DEX() external view returns (uint16);
@@ -487,7 +487,7 @@ interface IOpenFactory is IAdmin {
         view
         returns (Created[] memory page, uint256 total);
 
-    // ------------------------------------------------------------------ the generic catalogue (factory index spec §8, CTR-TOK-28)
+    // ------------------------------------------------------------------ the generic catalogue (factory index spec §8, CTR-TOK-0028)
 
     /// @notice A generic release's id: class (3..65535, the admin's), kind (per class), version (from 1).
     struct ReleaseId {
@@ -578,7 +578,7 @@ interface IOpenFactory is IAdmin {
     ///         `interfaceId`): the release `id` from chain-neutral init code, `initcode ‖ abi.encode(id, factory, implArgs)`
     ///         `CREATE2`d (salt `keccak256(abi.encode("release", id))`) on env `envVersion`; checked: code, `factoryInfo()`,
     ///         ERC-165 (`0x01ffc9a7`, `interfaceId`, not `0xffffffff`), `validateEnv`, its body modules (`modules()`, each
-    ///         in the env's `libs`: `ModuleNotPinned`, CTR-TOK-30; owner 2026-11-10). The first release of a class lists it in
+    ///         in the env's `libs`: `ModuleNotPinned`, CTR-TOK-0030; owner 2026-11-10). The first release of a class lists it in
     ///         `classes()`, the first of a kind in `kindsOf`. Usable after `noticePeriod`; a new `(class, kind)` starts off.
     ///         `chainUid_` as `deployTokenImplementation`.
     function deployImplementation(

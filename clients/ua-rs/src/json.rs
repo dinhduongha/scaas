@@ -153,7 +153,7 @@ pub enum DepthError {
     Unbalanced,
 }
 
-/// The flat depth scan of [`bounded`] on its own (scaas-rpc spec §7, F20; CLI-RPC-50): `Ok` when no array or object of `bytes`
+/// The flat depth scan of [`bounded`] on its own (scaas-rpc spec §7, F20; CLI-RPC-0050): `Ok` when no array or object of `bytes`
 /// nests deeper than `max_depth` (`[1]` is depth 1), counted without recursion, strings and escapes skipped, so a caller runs it
 /// before any parser sees a byte. A close with nothing open is `Unbalanced`; an open never closed passes the scan (the parser
 /// refuses it). It checks nothing else: a malformed text within the depth is `Ok`.
@@ -430,7 +430,7 @@ pub fn set_pqz_key_args_json(t: &str) -> JsonResult<String> {
     Ok(json!({ "ua": hx(&ua), "pqzKey": hx(&unhex(&v["pqzKey"])?), "pqzPopHash": hx(&hash), "sig": sig }).to_string())
 }
 
-/// CTR-UA-44 (TODO 3ze): `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled, validUntilBlock, sigs}` →
+/// CTR-UA-0044 (TODO 3ze): `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled, validUntilBlock, sigs}` →
 /// `{digest, message, memberDigest, args}`: what a quorum of the stored structure signs for `updateMsig` on that one registry, and its
 /// named arguments (clientkeys `msigUpdateMessage`; `enabled` a number or a decimal string, `sigs` the member signatures, absent: none).
 /// At most 256 members (`Argument`).
@@ -622,7 +622,7 @@ pub fn meta_pay_id_json(t: &str) -> JsonResult<String> {
     Ok(json!({ "payId": hx(&id), "payNo": hx(&pay_no), "payNoUuid": pay_no_to_uuid(&pay_no), "save": save }).to_string())
 }
 
-/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-48; [`crate::wallet::service_pull`]), JSON in and out, one call per
+/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-0048; [`crate::wallet::service_pull`]), JSON in and out, one call per
 /// step. In: `{name?, token, chainId, chainUid, entry, op, from, amount, batch, nonce, validUntil}` (`op` the operation's typed
 /// data in the service's domain), then `auth` (the payer's `UASig` over `digest`) and `relayFee` `{name?, feeToken, router,
 /// executor, value, batch, nonce, validUntil, feeAuth?}` as the payer signs. Out: `{service, entryRef, typedData, digest, selector,

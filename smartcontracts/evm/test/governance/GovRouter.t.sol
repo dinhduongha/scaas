@@ -61,7 +61,7 @@ contract ProbeTarget {
     }
 
     function setListedOnly(bool, bytes32) external {
-        // the DEX's entry with its chain word (CTR-GOV-28 Change)
+        // the DEX's entry with its chain word (CTR-GOV-0028 Change)
         seen = router.subject();
         seenByOther = other.peek(router);
         if (reenter.length != 0) {
@@ -80,7 +80,7 @@ contract ProbeTarget {
     }
 }
 
-/// `GovernanceRouter` (CTR-GOV-15 Change, owner 2026-11-04; spec `2026-11-04-governance-ua-identity.md` §3; governance spec
+/// `GovernanceRouter` (CTR-GOV-0015 Change, owner 2026-11-04; spec `2026-11-04-governance-ua-identity.md` §3; governance spec
 /// §3.2, §3.5 as adapted; plan T11). The real registry with PQ kinds (`mldsa44` single keys and an `msig` of three, 2-of-3) on
 /// the stand-in verifier of `UARegistryBase`: the registry's paths (kind caps, `msig` threshold and acceptance) are real, the
 /// signature check is the stand-in's. Every op of the closed table on its one signed entry (ua-mtx-merge T7), native and
@@ -194,7 +194,7 @@ abstract contract GovRouterFixture is UARegistryBase {
     }
 
     /// The factory the fixture's router names (0: none, every target its own registry). A suite that configures a factory
-    /// with the router rebuilds it naming that factory (`_routerNaming`: `configureChain` checks it, CTR-GOV-33 G-3).
+    /// with the router rebuilds it naming that factory (`_routerNaming`: `configureChain` checks it, CTR-GOV-0033 G-3).
     function _routerFactory() internal view virtual returns (address) {}
 
     /// G-3: `router` rebuilt naming `factory_` (`EnvKit.nextCreate(2)` when the factory is the next CREATE after it).
@@ -398,13 +398,13 @@ abstract contract GovRouterFixture is UARegistryBase {
         return bytes.concat(rows[op].sel, head, abi.encode(head.length + 32), sigTail);
     }
 
-    /// The target's chain word for the ops from `OP_MINT` on, whose words do not carry it (their last field, CTR-GOV-28);
+    /// The target's chain word for the ops from `OP_MINT` on, whose words do not carry it (their last field, CTR-GOV-0028);
     ///      empty for the rows before, whose `args` carry it.
     function _word(uint256 op, address target) internal view returns (bytes memory) {
         return op >= OP_MINT ? abi.encode(signWord != 0 ? signWord : EnvKit.codeUidOf(target)) : bytes("");
     }
 
-    /// Round 3zb + 3zc (CTR-GOV-28 Change): the word the struct signs (`signWord`) and the word the call forwards
+    /// Round 3zb + 3zc (CTR-GOV-0028 Change): the word the struct signs (`signWord`) and the word the call forwards
     /// (`sendWord`), each the target's own when 0; only the ops from `OP_MINT` on (and the regulated rows) read them.
     bytes32 internal signWord;
     bytes32 internal sendWord;
@@ -451,7 +451,7 @@ abstract contract GovRouterFixture is UARegistryBase {
         return _signed(router, op, from, 0, target, args, args);
     }
 
-    /// @dev `u` the target's chain word, the op's last field (CTR-GOV-28).
+    /// @dev `u` the target's chain word, the op's last field (CTR-GOV-0028).
     function _setGrantArgs(uint8 bit, bytes32 holder, IGovernance.GrantTerms memory t, bytes32 u)
         internal
         pure
@@ -569,7 +569,7 @@ contract GovRouterTest is GovRouterFixture {
         assertEq(d.relayerSharePpm(), 500_000, "SetFeeSplit");
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, sign a router op
+    /// recheck2 P2-2 (CTR-ACC-0002): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, sign a router op
     /// (`mtxCancelNonce`, `UACancelNonce`) in ERC-7739 `TypedDataSign`, at the router's 50 k cap; the raw digest is refused.
     function test_erc7739RealWallets_routerOp() public {
         uint256 pk = 0x7739;
@@ -611,7 +611,7 @@ contract GovRouterTest is GovRouterFixture {
         }
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): the registry's native contract path (`requireAuthorized`, ERC-1271 over `uaAuthDigest`)
+    /// recheck2 P2-2 (CTR-ACC-0002): the registry's native contract path (`requireAuthorized`, ERC-1271 over `uaAuthDigest`)
     /// with real wallets: ERC-7739 `TypedDataSign` over `UAAuth` passes, the raw `uaAuthDigest` is refused.
     function test_erc7739RealWallets_registryUAAuth() public {
         uint256 pk = 0x7739;
@@ -745,7 +745,7 @@ contract GovRouterTest is GovRouterFixture {
         assertEq(t.balanceOf(BOB), 1);
     }
 
-    /// An `msig` below its threshold authorizes nothing; nor does one whose members have not accepted (CTR-UA-37).
+    /// An `msig` below its threshold authorizes nothing; nor does one whose members have not accepted (CTR-UA-0037).
     function test_msigBelowThresholdRefused() public {
         NormalToken t = _normal(msig, 0, 0);
         MetaTxLib.UAEnvelope memory e = _envelope(router, msig, 0);
@@ -840,7 +840,7 @@ contract GovRouterTest is GovRouterFixture {
         assertEq(t.admin(), bytes32(0), "the control");
     }
 
-    /// CTR-GOV-27: `mtxTransferAdmin` signs the target's chain word and forwards it, on a token and on the DEX. Signed for a
+    /// CTR-GOV-0027: `mtxTransferAdmin` signs the target's chain word and forwards it, on a token and on the DEX. Signed for a
     /// sibling (another word) the target refuses it by name, nothing written, nonce unspent; the old entry without the word
     /// has no entry (empty revert); the control: the same signer with the target's word names the successor.
     function test_transferAdmin_siblingWordRefused() public {
@@ -871,7 +871,7 @@ contract GovRouterTest is GovRouterFixture {
         }
     }
 
-    /// CTR-GOV-28 (owner 2026-11-13): the router's five governance admin ops sign the target's chain word and forward it; one
+    /// CTR-GOV-0028 (owner 2026-11-13): the router's five governance admin ops sign the target's chain word and forward it; one
     /// signed for a sibling (another word) reaches the target, which refuses it by name, nothing written, the nonce unspent;
     /// a relayer cannot swap the word under a signature (another word, another digest); the own word is the control.
     /// Owner 2026-11-13 (renounceRole carries the chain word too): `mtxRenounceRole`, the holder's own, likewise.
@@ -926,7 +926,7 @@ contract GovRouterTest is GovRouterFixture {
         assertEq(t.features() & (uint256(1) << MINT), 0, "DisableFeature");
     }
 
-    /// Round 3zb + 3zc (CTR-GOV-28 Change, owner 2026-11-13, option (2), merged into round 3zb + 3zc): every role holder's op signs
+    /// Round 3zb + 3zc (CTR-GOV-0028 Change, owner 2026-11-13, option (2), merged into round 3zb + 3zc): every role holder's op signs
     /// the target's word. Signed and sent for a sibling (another word): the target refuses it by name, nothing written, the
     /// nonce unspent; signed for the own word but sent with another: another digest, `MetaTxBadSignature`; the own word, the
     /// control, is `_everyOp` (`test_eachOpByNative`).
@@ -1169,7 +1169,7 @@ contract GovRouterTest is GovRouterFixture {
     }
 }
 
-/// Plan T32 (regulated-kinds spec §3.1, Q8; owner 2026-11-05, CTR-GOV-20): the eight control ops of the regulated kinds on the
+/// Plan T32 (regulated-kinds spec §3.1, Q8; owner 2026-11-05, CTR-GOV-0020): the eight control ops of the regulated kinds on the
 /// router, `mtx<Op>(UAEnvelope, target, <the direct entry's params>, UASig)` over `UA<Op>`, fee mode `NONE`. Each runs on a
 /// real `NormalRegulatedToken` (kind 8) whose `GOV_ROUTER` is the router, signed by a contract holder (ERC-1271, `wallet`)
 /// and by an `msig` holder: two tokens, the issuer of one the compliance holder of the other (`FORCE` and `RECORD` never on
@@ -1305,7 +1305,7 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         assertEq(t.balanceOf(BOB), 965);
     }
 
-    /// Round 3zb + 3zc (CTR-GOV-28 Change): each regulated row signed and sent for a sibling's word is refused by the
+    /// Round 3zb + 3zc (CTR-GOV-0028 Change): each regulated row signed and sent for a sibling's word is refused by the
     /// target by name, nothing written; signed for the own word and sent with another, `MetaTxBadSignature`. The controls
     /// with the own word are the `test_routerRow_*` tests.
     function test_routerRow_siblingWordRefused() public {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! ua-rs-sign T15: the PQZ facade (spec §10.2, §8.2, §8.4; feature `pqz`). The PQZ key is the UA PQ rule with
-//! `utf8("scaas.ua.pqz-mlwe.v1")` (CTR-PQZ-13); `seed32` lives in the wallet's arena, so `lock()` revokes the handle; command
+//! `utf8("scaas.ua.pqz-mlwe.v1")` (CTR-PQZ-0013); `seed32` lives in the wallet's arena, so `lock()` revokes the handle; command
 //! JSON is read through the bounded reader (1 MiB, depth 8) and an allow-list of fields per command, so no key field reaches
 //! pqz-core; every proof made here verifies through pqz-ffi's precompile, and two proofs of one statement differ (`rnd32` from
 //! the OS RNG); a `proofSystemId` or deployed set of another build is `PqzSetMismatch`. Under feature `vectors` the vector
@@ -127,7 +127,7 @@ fn foreign_id() -> Word {
     hex::decode(other).unwrap().try_into().unwrap()
 }
 
-/// CTR-PQZ-13 / spec §10.2: `seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1", utf8("scaas.ua.pqz-mlwe.v1") ‖ be32(account) ‖
+/// CTR-PQZ-0013 / spec §10.2: `seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1", utf8("scaas.ua.pqz-mlwe.v1") ‖ be32(account) ‖
 /// be32(index))`, recomputed here with the tag spelled out; `pk = pqzl::keygen(seed32).pk`.
 #[test]
 fn pqz_key_is_the_ua_pq_rule() {
@@ -325,7 +325,7 @@ fn set_mismatch_refused() {
             "{cmd}: call"
         );
     }
-    // CTR-UA-43 (core-l0 CPZ-5): an `R_REG` proof (the registry key's record, a key version's record) is made under the
+    // CTR-UA-0043 (core-l0 CPZ-5): an `R_REG` proof (the registry key's record, a key version's record) is made under the
     // build's PQZL id only; the PQZH id, this build's too, is refused (the positive control above is PQZL)
     if pqz_ffi::PQZH {
         for (cmd, base) in &cmds[..2] {
@@ -583,7 +583,7 @@ fn words_request(k: &PqzKey, cmd: &str) -> Value {
     }
 }
 
-/// The raw commands ARCH-POS-13 keeps out of a release build (T15c): each decrypts or opens a ciphertext, statement or `T`
+/// The raw commands ARCH-POS-0013 keeps out of a release build (T15c): each decrypts or opens a ciphertext, statement or `T`
 /// its caller chose.
 const RAW: [&str; 8] = [
     "dec",
@@ -596,7 +596,7 @@ const RAW: [&str; 8] = [
     "rawProveDiscloseSender",
 ];
 
-/// ARCH-POS-13 (T15c, F1 / F2 / F3 / F8): a release build lists none of the raw commands and refuses each, with a well-formed
+/// ARCH-POS-0013 (T15c, F1 / F2 / F3 / F8): a release build lists none of the raw commands and refuses each, with a well-formed
 /// request, as `Argument` (an unknown command, before the key); under `vectors` they are there (the vector files' hooks).
 #[test]
 fn release_has_no_raw_decrypt() {
@@ -982,7 +982,7 @@ fn command_json_is_bounded_and_typed() {
 }
 
 /// Op 1 end to end: Alice pays Bob 300 with fee 7 from a balance of 1,000, the auditor Carol copied; the proof verifies,
-/// Bob, Alice and Carol each decrypt their part; the encryption seed is CTR-PQZ-19's (recomputed here from the exported leaf
+/// Bob, Alice and Carol each decrypt their part; the encryption seed is CTR-PQZ-0019's (recomputed here from the exported leaf
 /// and the statement's salt); `SENDER_S`, `RECEIVER_X` and `AUDITOR` disclosures verify; an overdraft is refused.
 #[cfg(feature = "vectors")]
 #[test]
@@ -1014,7 +1014,7 @@ fn transfer_and_disclosures_verify() {
     assert_eq!(dec(&b, &ct(d.v_t.unwrap()), 0), Ok(300));
     assert_eq!(dec(&a, &ct(d.v_f), 0), Ok(693));
     assert_eq!(dec(&c, &ct(d.v_a.unwrap()), 0), Ok(300));
-    // CTR-PQZ-19
+    // CTR-PQZ-0019
     let salt: [u8; 16] = d.header[st::H_SALT][16..].try_into().unwrap();
     let leaf = w.export_pqz_leaf_raw(0, 0, AllowSecretExport).unwrap();
     let info = [
@@ -1125,7 +1125,7 @@ fn burn_and_refresh_verify() {
         (Form::Burn, 100, [3; 32])
     );
     assert_eq!(dec(&k, &[d.u, d.v_f].concat(), 0), Ok(893));
-    // CTR-PQZ-19: a burn's randomness is fresh on every build (never fixed by the counter)
+    // CTR-PQZ-0019: a burn's randomness is fresh on every build (never fixed by the counter)
     let again = h(&call(&k, "rawProveBurn", &burn).unwrap()["stmt"]);
     let Stmt::Debit(d2) = st::parse(2, &again).unwrap() else {
         panic!()
@@ -1840,7 +1840,7 @@ mod vectors {
     }
 }
 
-/// T15n (CTR-UA-29, owner 2026-11-07): `pickDecoys` through the PQZ facade, op 7's decoys from the reading layer's candidates
+/// T15n (CTR-UA-0029, owner 2026-11-07): `pickDecoys` through the PQZ facade, op 7's decoys from the reading layer's candidates
 /// (the `0x0142` list up to the sync point): `count` distinct candidates, never an excluded UA, uniform by default and weighted
 /// by the optional activity filter's `weights`; too few is `Argument`; no key (a revoked handle still answers). The
 /// distribution is `facade::decoys`'s unit tests (chi-square at a fixed seed).
@@ -1947,7 +1947,7 @@ fn pick_decoys() {
 }
 
 /// Plan T16 part 3: `pqz_auth_message` of each debit statement row and its `auth_proof` (the bytes `proofHash` binds,
-/// ARCH-POS-33) gives, typed in the token's domain, the row's `auth_digest` (`PqzCore.authDigest`, pqz-core `pqz-vectors`);
+/// ARCH-POS-0033) gives, typed in the token's domain, the row's `auth_digest` (`PqzCore.authDigest`, pqz-core `pqz-vectors`);
 /// another proof gives another digest; a refused `op` and a statement shorter than its header are `Argument`.
 #[test]
 fn pqz_auth_message_rows() {

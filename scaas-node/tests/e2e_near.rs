@@ -1385,7 +1385,7 @@ async fn near_pay_relay_finalize() {
     );
 }
 
-/// CTR-MTX-26 pay-meta: `pay_ref = metaPayId(salt, meta)`, `lane = payLane`, nonce 0 ⇒ `mtx_pay_meta`, `PaymentMeta`
+/// CTR-MTX-0026 pay-meta: `pay_ref = metaPayId(salt, meta)`, `lane = payLane`, nonce 0 ⇒ `mtx_pay_meta`, `PaymentMeta`
 /// indexed with the meta bytes; a pay-meta whose `pay_ref` does not commit to them dies before simulation.
 #[tokio::test]
 #[ignore]
@@ -2163,7 +2163,7 @@ impl ChainAdapter for Held {
     }
 }
 
-/// Spec §3.7 / NET-ALL-03: X signed on lane 0 and held unsent; Y on lane 1 runs to `mined` meanwhile; then X passes.
+/// Spec §3.7 / NET-ALL-0003: X signed on lane 0 and held unsent; Y on lane 1 runs to `mined` meanwhile; then X passes.
 #[tokio::test]
 #[ignore]
 async fn near_lanes_do_not_block_each_other() {

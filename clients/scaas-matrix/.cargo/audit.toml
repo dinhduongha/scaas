@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# cargo-audit of scaas-matrix (CLI-MTX-01): the advisories deny.toml ignores, with the same reasons.
+# cargo-audit of scaas-matrix (CLI-MTX-0001): the advisories deny.toml ignores, with the same reasons.
 [advisories]
 ignore = [
   "RUSTSEC-2026-0620", # curve25519-dalek 5.0.0: the AVX-512 backend needs --cfg curve25519_dalek_backend or target_feature avx512ifma/avx512vl, set nowhere here; move to 5.1.0 once 14 days old (2026-12-13), then remove (deny.toml)

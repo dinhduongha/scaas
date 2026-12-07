@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Tests of gen_poseidon.py (ZAP-27): the Grain port regenerates the committed constants, and the recorded reference
+"""Tests of gen_poseidon.py (ZAP-0027): the Grain port regenerates the committed constants, and the recorded reference
 digest row equals the digest of ours. Run: python3 -I clients/zether-prover/pool/test_gen_poseidon.py"""
 
 import importlib.util

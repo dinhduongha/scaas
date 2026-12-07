@@ -148,7 +148,7 @@ function checkRow(name, row, kept = false) {
     );
     assert.equal(h(pc.sigHash(row.uaSig)), row.sigHash, name);
     assert.equal(h(pc.recordBlob(struct, row.record, row.uaSig)), row.blob, name);
-    // CTR-CHAT-23: an `sstore2` instance keeps abi.encode(record, sigHash, UASig) of a session record; a `none` one the blob
+    // CTR-CHAT-0023: an `sstore2` instance keeps abi.encode(record, sigHash, UASig) of a session record; a `none` one the blob
     // above (topic records are outside the setting)
     if (!kept) return assert.equal(row.blobSigned, undefined, name);
     assert.equal(h(pc.recordBlob(struct, row.record, row.uaSig, pc.SIG_STORE.sstore2)), row.blobSigned, name);
@@ -172,7 +172,7 @@ function checkRow(name, row, kept = false) {
 test("session records: digests, ids, scopes, the message signature and blob", () => {
   const { session: S, epoch: E, leave: L, message: Mg } = R;
   for (const n of ["session", "epoch", "epochDevices", "leave", "remove", "message"]) checkRow(n, R[n], true);
-  // owner (M) 2026-11-23 (CTR-CHAT-24): a member with two keys, (ua, keyId) strictly ascending, one wrap hash per entry, the
+  // owner (M) 2026-11-23 (CTR-CHAT-0024): a member with two keys, (ua, keyId) strictly ascending, one wrap hash per entry, the
   // MemberKey typehash unchanged
   const D = R.epochDevices.record;
   const keys = D.members.map((m) => [m.ua, m.keyId]);
@@ -193,7 +193,7 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
   assert.equal(L.scope, h(pc.scopeEpoch(L.record.sessionId, L.record.member)));
   assert.equal(Mg.id, Mg.typed);
   assert.equal(Mg.scope, h(pc.scopeMessage(Mg.record.epochId, Mg.record.sender, Mg.record.device)));
-  // CTR-CHAT-23: every control-plane record is signed in the vectors, as a client verifies it from an `sstore2` home
+  // CTR-CHAT-0023: every control-plane record is signed in the vectors, as a client verifies it from an `sstore2` home
   assert.ok(Mg.uaSig && S.uaSig && E.uaSig && L.uaSig && R.remove.uaSig);
   // shapes: members and admins strictly sorted, the creator in both, one non-zero via, two sorted parents, non-zero fields
   for (const rec of [S.record, E.record]) {
@@ -210,12 +210,12 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
   assert.ok(S.record.members.some((m) => m.via !== Z32));
   assert.equal(Mg.record.parents.length, 2);
   assert.deepEqual(Mg.record.parents, [...Mg.record.parents].sort());
-  // CTR-CHAT-25, CTR-CHAT-26: groupMode is 0 in every flat row; the sessionTreeKem row's is 1, no longer refused
+  // CTR-CHAT-0025, CTR-CHAT-0026: groupMode is 0 in every flat row; the sessionTreeKem row's is 1, no longer refused
   assert.equal(S.record.groupMode, 0);
   assert.equal(R.sessionTreeKem.record.groupMode, 1);
   assert.equal(R.sessionTreeKem.error, undefined);
   checkRow("sessionTreeKem", R.sessionTreeKem);
-  // ARCH-POS-33: mode 2 (path-less Adds) is accepted; review C-5 moved: the reserved mode 3 (with 4) is a signed record
+  // ARCH-POS-0033: mode 2 (path-less Adds) is accepted; review C-5 moved: the reserved mode 3 (with 4) is a signed record
   // refused by name
   assert.equal(R.sessionMode2.record.groupMode, 2);
   assert.equal(R.sessionMode2.error, undefined);
@@ -234,7 +234,7 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
     ["sessionBound511", 1, 511, "PqChatShape"],
     ["sessionMode0Bound1", 0, 1, "PqChatShape"],
     ["sessionMode0Tag", 0, 0, "PqChatShape"],
-    // ARCH-POS-33: the tree's size
+    // ARCH-POS-0033: the tree's size
     ["sessionSize1024", 2, 1022, undefined],
     ["sessionSize1024Bound1023", 1, 1023, "PqChatShape"],
     ["sessionSize0Mode1", 1, 0, "PqChatShape"],
@@ -567,7 +567,7 @@ test("a peer counter is bounded: a safe integer, at most WALK_MAX steps stateles
   const isCounter = (e) => e.code === "counter";
   for (const c of ["5", 1.5, -1, 2 ** 53, 10n])
     assert.throws(() => pc.decryptMessage(K, { ...msg, counter: c }), isCounter, String(c));
-  // the stateless path walks from ck_0 up to the walk bound of CLI-PQC-14 (2^20), past MAX_SKIP
+  // the stateless path walks from ck_0 up to the walk bound of CLI-PQC-0014 (2^20), past MAX_SKIP
   assert.equal(pc.WALK_MAX, 2 ** 20);
   assert.equal(h(pc.decryptMessage(K, at(pc.MAX_SKIP + 1))), M.message.pt, "stateless past MAX_SKIP");
   assert.equal(h(pc.decryptMessage(K, at(pc.WALK_MAX))), M.message.pt, "stateless at the walk bound");

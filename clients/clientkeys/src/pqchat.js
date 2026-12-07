@@ -185,11 +185,11 @@ const uaSigValue = (s) => [
 ];
 /** `sigHash = keccak256(abi.encode(UASig))`. */
 export const sigHash = (sig) => keccak_256(abiEncode([UASIG_ABI], [uaSigValue(sig)]));
-/** CTR-CHAT-23 (owner 2026-11-23): an instance's signature-storage setting, fixed at `initialize`; PQZ's numbering (1, log, is
+/** CTR-CHAT-0023 (owner 2026-11-23): an instance's signature-storage setting, fixed at `initialize`; PQZ's numbering (1, log, is
  *  never valid here). */
 export const SIG_STORE = Object.freeze({ none: 0, sstore2: 2 });
 /** A signed record's stored bytes: `abi.encode(record, sigHash)` on a `none` instance, `abi.encode(record, sigHash, UASig)` on
- *  an `sstore2` one (CTR-CHAT-05, CTR-CHAT-23). */
+ *  an `sstore2` one (CTR-CHAT-0005, CTR-CHAT-0023). */
 export function recordBlob(name, s, sig, sigStore = SIG_STORE.none) {
   const r = recordAbi(name, s);
   if (sigStore === SIG_STORE.none) return abiEncode([r.type, "bytes32"], [r.value, sigHash(sig)]);
@@ -308,7 +308,7 @@ const chainStep = (ck) => ({
 /** §6.3 (O6): a receiver keeps skipped message keys for at most 2,000 messages per chain, and no message moves a chain further
  *  than that in one go. `counter` comes from a peer: it costs one HMAC triple per step, so it is bounded before any work. */
 export const MAX_SKIP = 2000;
-/** CLI-PQC-14: a receiver that keeps no skipped key walks from the nearest position it holds (here `ck_0`) at most 2^20 steps. */
+/** CLI-PQC-0014: a receiver that keeps no skipped key walks from the nearest position it holds (here `ck_0`) at most 2^20 steps. */
 export const WALK_MAX = 2 ** 20;
 
 /** A receiver's state for one sender chain `(session, epoch, sender, device)`: the next counter `i`, `ck_i`, and the skipped
@@ -456,7 +456,7 @@ export function callKeys({ K, callSecret, sessionId: s, epochId: e, callId, call
   };
 }
 
-// ------------------------------------------------------------------ the signed contact card (§14 O7, CLI-PQC-05)
+// ------------------------------------------------------------------ the signed contact card (§14 O7, CLI-PQC-0005)
 
 /** A Matrix user id's bound (the Matrix spec's 255 bytes). */
 export const MATRIX_ID_MAX = 255;

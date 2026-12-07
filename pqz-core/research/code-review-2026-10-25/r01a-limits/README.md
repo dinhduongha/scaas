@@ -43,4 +43,4 @@ is 277,628 B at n2048 (n 65,512, k 817, t 117) and 294,782 B at n2304 (n 111,112
 Options (an owner decision; part a stopped here): (1) PQZH does not build audited R_TXM M = 4 at n2048 / n2304
 (PQZH built legs with the auditor {1, 2} there; PQZL keeps {1, 2, 4, 8}; no limit changes); (2) raise
 `MAX_PROOF_PQZH` at n2304 to ≥ 296,248 (input fits 512 KiB) and at n2048 to ≥ 279,756 together with `MAX_INPUT` ≥
-429,137 (a per-set limit raise, CTR-PQZ-10's option C).
+429,137 (a per-set limit raise, CTR-PQZ-0010's option C).

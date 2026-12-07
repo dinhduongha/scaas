@@ -5,13 +5,13 @@
 Research of 2026-11-27 for the owner, who asked how scaas-app's mobile builds (Flutter, Qt, Dioxus, Tauri v2 on Android and
 iOS) protect SCaaS secrets. This note starts from what SCaaS has already specified: the user-profiles spec
 [2026-11-27-user-profiles.md](../superpowers/specs/2026-11-27-user-profiles.md) (§7.1 envelope, §7.4 per-item passphrases, §7.5 KDF,
-§7.6 biometrics, §11 `ProfileKeychain`, §13 mobile notes, §14 threat model; rules [CLI-UPR-12](../clients/scaas-sdk.md#CLI-UPR-12),
-[CLI-UPR-21](../clients/scaas-sdk.md#CLI-UPR-21), [CLI-UPR-23](../clients/scaas-sdk.md#CLI-UPR-23)), the seed unlock rule
-[CLI-SDK-06](../clients/scaas-sdk.md#CLI-SDK-06) and its code (`clients/scaas-sdk/src/vault/prf.rs`, `src/platform.rs`
+§7.6 biometrics, §11 `ProfileKeychain`, §13 mobile notes, §14 threat model; rules [CLI-UPR-0012](../clients/scaas-sdk.md#CLI-UPR-0012),
+[CLI-UPR-0021](../clients/scaas-sdk.md#CLI-UPR-0021), [CLI-UPR-0023](../clients/scaas-sdk.md#CLI-UPR-0023)), the seed unlock rule
+[CLI-SDK-0006](../clients/scaas-sdk.md#CLI-SDK-0006) and its code (`clients/scaas-sdk/src/vault/prf.rs`, `src/platform.rs`
 `Authenticator`, `KeyPolicy`), PqVault's rulings O7 (b) and O8 ([pqvault spec](../superpowers/specs/2026-11-17-pqvault.md) §14),
 and scaas-app's spec §5 (`scaas-app:docs/superpowers/specs/2026-11-17-scaas-app-three-frontends.md`, a path in the scaas-app
 repository). Nothing here is built, specified or ruled; every recommendation is a proposal for the owner. The profile layer and the
-SDK's vault are **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14)). External claims carry a source tag; §8 lists the sources,
+SDK's vault are **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)). External claims carry a source tag; §8 lists the sources,
 all read on 2026-11-27. Claims marked *(inference)* are this note's reasoning, not a source's.
 
 ## Summary
@@ -28,11 +28,11 @@ in `ua-rs` in the app's memory, because no mobile secure hardware read for this 
    synchronizable; the output is HMAC-SHA256 of it over the salt. Do not use a plugin that only returns success or failure
    (`local_auth`, Tauri's `authenticate`, `robius-authentication`) for `K_plat`, and do not use Tauri Stronghold for SCaaS secrets.
 2. **Keep the profile root out of cloud backup and device transfer**: Android `getNoBackupFilesDir()`, iOS a directory marked
-   `isExcludedFromBackup` with Complete file protection. The profile export (CLI-UPR-17) stays the one portable path.
+   `isExcludedFromBackup` with Complete file protection. The profile export (CLI-UPR-0017) stays the one portable path.
 3. **The SDK and the user-profiles spec should add**: a pinned adapter contract per OS with a conformance test; a distinct
    "invalidated" answer from the adapter, after which the SDK drops the dead platform wrap; a security-level report at enable that
    refuses a software-only key; no key-attestation policy (an HMAC key cannot be attested, and Google advises against verifying on
-   the device itself); the mobile screen, snapshot and clipboard rules of §3.4 in the per-client notes (CLI-UPR-16).
+   the device itself); the mobile screen, snapshot and clipboard rules of §3.4 in the per-client notes (CLI-UPR-0016).
 4. **Passkeys stay a seed unlock, not a profile unlock.** A synced passkey puts its PRF secret in the user's Google or Apple
    account; the profile seal in front of the seed keeps that from being enough on its own.
 
@@ -61,7 +61,7 @@ in `ua-rs` in the app's memory, because no mobile secure hardware read for this 
   `CryptoObject` wrapping a `Signature`, `Cipher`, `Mac` or `KeyAgreement`; a key that also accepts the screen-lock credential
   is time-bound and cannot pass a `CryptoObject` [M3]. The `KeyAgreement` form is new: an API diff and the AndroidX annotation
   place it at Android 16 (API 36) [M9]. **`Mac` is the portable form**, so the SDK's existing contract, "HMAC of a Keychain or
-  Android Keystore key" (CLI-SDK-06), fits Android as written.
+  Android Keystore key" (CLI-SDK-0006), fits Android as written.
 - **Biometric classes.** `BIOMETRIC_STRONG` is Class 3, `BIOMETRIC_WEAK` Class 2 [M3]. "Only Class 3 (BIOMETRIC_STRONG) supports
   both time-based and operation-based Keystore keys. Class 2 and Class 1 support neither" [M4]. A Class 2 face unlock can only
   feed a boolean gate, which an attacker who controls the app process bypasses *(inference)*.
@@ -157,8 +157,8 @@ level (§1.1) is weaker but free; §6 proposes using it.
 *(inference throughout, from §1, §2 and the spec)* Neither Android's Keystore nor iOS's Secure Enclave can sign with a SCaaS PQ key,
 decapsulate ML-KEM, or run Argon2id. Hardware therefore only **gates `K_plat`**: one HMAC (Android) or one ACL-released item
 (iOS) per profile open, whose output goes through HKDF to `K_plat` and unwraps `DEK_p` (spec §7.1). The same pattern serves a seed's
-platform unlock (`scaas.unlock.<seed>`, CLI-SDK-06) and PqVault's device-keystore-wrapped `P_k` (O7 (b)): three handles, one
-adapter. The KDF is O8's and CLI-UPR-21's 64 MiB / 3 / 4, mobile bound 256 MiB, no timing run; this note measures nothing.
+platform unlock (`scaas.unlock.<seed>`, CLI-SDK-0006) and PqVault's device-keystore-wrapped `P_k` (O7 (b)): three handles, one
+adapter. The KDF is O8's and CLI-UPR-0021's 64 MiB / 3 / 4, mobile bound 256 MiB, no timing run; this note measures nothing.
 
 ### 3.2 What an attacker gets
 
@@ -166,7 +166,7 @@ adapter. The KDF is O8's and CLI-UPR-21's 64 MiB / 3 / 4, mobile bound 256 MiB, 
 |---|---|---|
 | thief with a locked phone, no exploit | nothing readable: the app sandbox and file protection; the platform key needs a Class 3 biometric or the enclave's check | [M1], [M4], [A1], [A6] |
 | a rooted or jailbroken device, profile locked | the profile root's files: the stolen-disk row of spec §14 (envelope, sealed items, names, sizes); one Argon2id per guess; the platform key **cannot be extracted** and **cannot be used without a fresh biometric** while the TEE, StrongBox or enclave holds | [M1], [M2], [A1]; a TEE or enclave exploit is out of scope |
-| root or jailbreak **while the user opens the profile** | everything the process holds: `DEK_p` and the item keys until lock; the platform secret during the call (static, so reusable with a copy of the envelope); a seed's kept PRF key while that seed is open (CLI-SDK-06) | none on the device; seeds and imported keys not opened in that session stay behind their own passphrases (§7.4, O11) |
+| root or jailbreak **while the user opens the profile** | everything the process holds: `DEK_p` and the item keys until lock; the platform secret during the call (static, so reusable with a copy of the envelope); a seed's kept PRF key while that seed is open (CLI-SDK-0006) | none on the device; seeds and imported keys not opened in that session stay behind their own passphrases (§7.4, O11) |
 | holder of a cloud backup or device transfer, root **not** excluded | the stolen-disk row plus an older copy for a rollback; the `platform` wrap is dead (the key does not travel); a Google backup also needs the old device's screen-lock credential | [M1], [M6], [A1]; with §4's exclusion: nothing |
 | someone with the phone **unlocked and the profile open** | spec §7.4's list (settings, public keystore fields, history, PqChat and Matrix stores, PqVault cache); no export and no weakening setting without the typed passphrase (§7.7); seeds only if open | the seeds' auto-lock on background (spec §13); the profile itself stays open by Q-UP6 (ruled), a stated residual |
 | someone who enrolls their own finger or face | the platform key and the Keychain item are invalidated; the passphrase is needed | [M2], [A3] |
@@ -210,8 +210,8 @@ with Complete protection (Class A [A6]); background writes while locked are then
 take into account. Keychain items: `ThisDeviceOnly`, never synchronizable.
 
 Why: a backup copy is the stolen-disk row plus rollback material (§3.2), the `platform` wrap cannot survive the move anyway, and
-PqChat's store is a device-bound cache recovered from chain state (CLI-PQC-09). The cost is that a new phone starts without
-profiles; the user imports the profile export (CLI-UPR-17) or restores seeds from their sealed backup or words. This is the owner's
+PqChat's store is a device-bound cache recovered from chain state (CLI-PQC-0009). The cost is that a new phone starts without
+profiles; the user imports the profile export (CLI-UPR-0017) or restores seeds from their sealed backup or words. This is the owner's
 trade-off; the alternative (back up the sealed root, keyed by the profile passphrase) is safe against everyone without the
 passphrase and costs only the offline-guessing exposure of §3.2.
 
@@ -227,7 +227,7 @@ passphrase and costs only the offline-guessing exposure of §3.2.
   passkeys have supported PRF since 2023 by a WebAuthn-list post, and some Android 14 providers may not [M12] (no current Google
   document confirming it was found). Native apps must be associated with the RP ID's domain: Digital Asset Links on Android [M11],
   the `apple-app-site-association` `webcredentials` entry on iOS [A11]. The RP ID is the deployment's
-  ([CLI-APP-14](../clients/app.md#CLI-APP-14)).
+  ([CLI-APP-0014](../clients/app.md#CLI-APP-0014)).
 - **Sync means the cloud holds the secret.** *(inference)* A synced passkey's PRF output is reproducible by anyone who recovers the
   provider account; a device-bound credential (BE = 0) or a security key over NFC or USB is not. The SDK's PRF envelope
   (`prf.rs`: one credential and one per-seed salt open every vault of the seed; an all-zero output is `AuthenticatorRefused`)
@@ -247,7 +247,7 @@ passphrase and costs only the offline-guessing exposure of §3.2.
 | Dioxus 0.7 | renders in the platform WebView [T9]; `keyring-rs` is now `keyring-core` plus store crates, with `apple-native-keyring-store` (a `protected` module) and `android-native-keyring-store` [T7]; no biometric access control documented | `robius-authentication`: a prompt returning success or failure; repository archived 2025-07-07 [T6] | no; the native adapter through JNI and Swift glue |
 | Tauri v2 | Stronghold: its own vault file with a caller-supplied password hash (argon2 option) [T5]; community `tauri-plugin-keyring-store`, `tauri-plugin-biometry` [T7], [T10] (unreviewed) | `biometric` 2.5.0 (2026-10-14): `authenticate()` returns success or failure; new `biometricCipher` "on Android with a key protected by strong biometric authentication", none on iOS [T4] | no; the native adapter as a Tauri mobile plugin (Kotlin and Swift) |
 
-*(inference)* Stronghold would put a second vault engine and KDF outside `ua-rs`, against CLI-SDK-01 and CLI-SDK-02 (every KDF, AEAD
+*(inference)* Stronghold would put a second vault engine and KDF outside `ua-rs`, against CLI-SDK-0001 and CLI-SDK-0002 (every KDF, AEAD
 and MAC in `ua-rs`). scaas-app's §5 table names `robius-authentication` and `local_auth`; both are boolean gates, and the first is
 archived.
 
@@ -272,7 +272,7 @@ already does where the anchor is a file.
 
 ## 7. What the SDK and the user-profiles spec would add (proposals)
 
-1. **An adapter contract per OS** in the SDK spec (§6.10) and CLI-UPR-12: §6.2's parameters, one table, with a conformance test on
+1. **An adapter contract per OS** in the SDK spec (§6.10) and CLI-UPR-0012: §6.2's parameters, one table, with a conformance test on
    an emulator and a simulator (enroll a second finger: the next unlock must fail as "invalidated"; device credential only: must
    fail; a key below TEE: enable must fail).
 2. **`AuthError::Invalidated`** beside `Refused`, `Cancelled`, `Unavailable`, `Unexpected` (`platform.rs`): the key is gone
@@ -282,12 +282,12 @@ already does where the anchor is a file.
    (§7.6) without naming this path.
 3. **A security-level report** at `enable_platform_unlock`: the adapter returns `strongbox`, `tee` or `software` (Android
    `KeyInfo`), the SDK refuses `software` and records the level for the settings screen. *(inference)* This is not a kind
-   disabled under [ARCH-POS-18](../decisions.md#ARCH-POS-18): the passphrase path always remains.
+   disabled under [ARCH-POS-0018](../decisions.md#ARCH-POS-0018): the passphrase path always remains.
 4. **No attestation policy** for `K_plat` (§1.3), stated with its reason.
 5. **One `platform` wrap per profile and device is already enough** (the directory is per device and, with §4, never copied by
    the OS); the spec only needs item 2's clean-up for a copy made by hand.
-6. **Backup placement** (§4) in CLI-UPR-16's mobile note, with the owner's choice on the trade-off.
-7. **Mobile hygiene** (§3.3, §3.4) in CLI-UPR-16.
+6. **Backup placement** (§4) in CLI-UPR-0016's mobile note, with the owner's choice on the trade-off.
+7. **Mobile hygiene** (§3.3, §3.4) in CLI-UPR-0016.
 8. **scaas-app §5 table**: replace `robius-authentication` and `local_auth` as the "KEK behind a biometric gate" with the shared
    adapter.
 

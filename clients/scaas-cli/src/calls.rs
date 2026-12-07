@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! One command per SDK call (CLI-SDK-17): `"<group> <call>"`, the SDK call it runs, its flags (one struct's fields, flattened,
+//! One command per SDK call (CLI-SDK-0017): `"<group> <call>"`, the SDK call it runs, its flags (one struct's fields, flattened,
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
@@ -232,7 +232,7 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "AllowOpaqueCall::new",
         "feature opaque-calls: off in the CLI",
     ),
-    // T41.arweave (CLI-SDK-21): an Arweave upload is public and permanent (a live one is the owner's, plan T21)
+    // T41.arweave (CLI-SDK-0021): an Arweave upload is public and permanent (a live one is the owner's, plan T21)
     (
         "ArweaveFiles::new",
         "feature arweave: off in the CLI (a permanent public upload)",
@@ -250,7 +250,7 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "AppCore::seal_for_arweave",
         "feature arweave: off in the CLI",
     ),
-    // the user profiles (CLI-UPR-16; plan W6): every command opens its profile; these calls are the options and the frame
+    // the user profiles (CLI-UPR-0016; plan W6): every command opens its profile; these calls are the options and the frame
     (
         "Sdk::close",
         "at every command's end, inside `UserProfile::lock`",
@@ -679,7 +679,7 @@ calls! { cx;
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
     "op resume" "Op::resume" {} => named("resumed", sdk(cx)?.op().resume().await?);
-    // plan W4: an imported operation followed on the user's word (CLI-UPR-18)
+    // plan W4: an imported operation followed on the user's word (CLI-UPR-0018)
     "op follow-imported" "Op::follow_imported" {op: String} => { sdk(cx)?.op().follow_imported(op).await?; ok() };
     // core-l0 audit G-1: a written-ahead OFFCHAIN debit whose verdict was never attached is dropped on the user's word; nothing
     // is sent then or later (the SDK refuses any other row)
@@ -1107,7 +1107,7 @@ calls! { cx;
         js(p.sign().await?)
     };
 
-    // ---- profile (CLI-UPR-16; plan W6; spec §13): one command per `UserProfiles` / `UserProfile` call. The commands of
+    // ---- profile (CLI-UPR-0016; plan W6; spec §13): one command per `UserProfiles` / `UserProfile` call. The commands of
     // [`NO_PROFILE`] open none; every other command runs inside the profile the options open (`--profile`, `--profile-name-fd`,
     // `--profile-hidden`, else "default"), whose passphrase (`--profile-passphrase-fd`) is read once and serves each call here
     // that takes it

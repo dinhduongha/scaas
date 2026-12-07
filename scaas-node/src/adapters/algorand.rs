@@ -1,4 +1,4 @@
-//! Algorand (near-algorand spec §5 Algorand column; §2 rows 1–17, §4; CTR-MTX-26 / -27; plan Task 17). A `signed_op`
+//! Algorand (near-algorand spec §5 Algorand column; §2 rows 1–17, §4; CTR-MTX-0026 / -0027; plan Task 17). A `signed_op`
 //! job carries `payload` = the `MetaOp` v1 encoding (`"scaas.metaop.v1"` ‖ the ARC-4 static tuple, the vectors'
 //! `encoding`), `signature` = the entry's `auth: byte[]` (a native payer's 64-byte wallet signature, else tag ‖ body,
 //! account.py), both hex, and `contract` = the token app id (decimal). Lane = an ed25519 account at
@@ -63,7 +63,7 @@ const ROUND_SAMPLE: u64 = 100;
 /// `simulate` extra budget of a read-only query (as the contract tests' `sim`): no inner budget call, no fee credit.
 const QUERY_BUDGET: u64 = 20_000;
 /// `params.max_min_fee`'s default, µALGO (ten times the protocol's 1,000): the most a lane pays as algod's `min-fee`
-/// (CLI-RPC-05, scaas-rpc T24.4).
+/// (CLI-RPC-0005, scaas-rpc T24.4).
 const DEFAULT_MAX_MIN_FEE: u64 = 10_000;
 /// `params.max_fee_per_byte`'s default, µALGO per byte (algod's `fee` is 0 outside congestion).
 const DEFAULT_MAX_FEE_PER_BYTE: u64 = 100;
@@ -361,7 +361,7 @@ impl MetaOp {
     }
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27 (spec §2 row 8, §4.8)
+// ------------------------------------------------------------------ CTR-MTX-0027 (spec §2 row 8, §4.8)
 
 /// `keccak256("scaas.relayfee" ‖ GenesisHash ‖ target app address ‖ keccak256(call) ‖ salt)` (common.py `relay_ref`).
 pub fn relay_ref(network: &[u8; 32], target: &[u8; 32], call: &[u8], salt: &[u8; 32]) -> [u8; 32] {
@@ -415,7 +415,7 @@ pub fn parse_router_call(call: &[u8]) -> Result<(u64, Vec<Vec<u8>>)> {
 
 /// What the node accepts (T17 uniform keys): `params = { account_app, mandate_app, dex_app, relayfee_app }` (app ids,
 /// TOML integers; `account_app` required, the others optional: no router = no relay-fee jobs), `params.relay_fee = {
-/// relay_bound_payee, targets }`, the fee file's tables (NODE-JOB-37), `params.max_pay_meta_bytes`, the chain's `tokens`
+/// relay_bound_payee, targets }`, the fee file's tables (NODE-JOB-0037), `params.max_pay_meta_bytes`, the chain's `tokens`
 /// (app ids).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
@@ -425,7 +425,7 @@ pub struct RelayFeePolicy {
     pub dex_app: Option<u64>,
     pub router: Option<u64>,
     pub params: crate::config::RelayParams,
-    /// The fee file's token tables (NODE-JOB-37), `rate` in µALGO per base unit.
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in µALGO per base unit.
     pub fees: HashMap<u64, crate::config::TokenFee>,
     /// `targets = { "<app id>" = ["method(sig)ret", …] }`: third-party router targets the operator vouches for, per method.
     pub targets: BTreeMap<u64, Vec<[u8; 4]>>,
@@ -1101,7 +1101,7 @@ pub fn target_check(
     Ok(info)
 }
 
-/// account.py `client_origin` (NET-ALL-04 item 4), byte for byte (fix 1, ruling (a); `vectors/webauthn-origin.json`
+/// account.py `client_origin` (NET-ALL-0004 item 4), byte for byte (fix 1, ruling (a); `vectors/webauthn-origin.json`
 /// runs against both): `{"type":"webauthn.get","challenge":"` b64url(d) (canonical) `","origin":"` origin `"` — the
 /// origin up to the first `"`, 1 to 128 bytes, no `\` — then `}`, or `,"crossOrigin":false}`, or `,"crossOrigin":false,`
 /// ‖ at least one byte ‖ `}` with no `"topOrigin"` / `"crossOrigin"` after crossOrigin. Unlike NEAR, the tail
@@ -2224,7 +2224,7 @@ pub fn block_events(ids: &Ids, block: &Mp, block_hash: &str) -> Result<Vec<Value
 
 // ------------------------------------------------------------------ adapter
 
-/// algod's raw JSON answer through the crate's bounded decode (scaas-rpc T24.9, CLI-RPC-07: 16 MiB, depth 64).
+/// algod's raw JSON answer through the crate's bounded decode (scaas-rpc T24.9, CLI-RPC-0007: 16 MiB, depth 64).
 fn json_of(what: &str, b: &[u8]) -> Result<Value> {
     scaas_rpc::http::decode(b, scaas_rpc::family::ANSWER_MAX)
         .map_err(|k| anyhow!("{what}: the answer: {k:?}"))
@@ -2281,7 +2281,7 @@ pub struct AlgorandAdapter {
     pks: Vec<[u8; 32]>,
     signers: Vec<LocalSigner>,
     policy: RelayFeePolicy,
-    /// algod's `min-fee` and `fee` (per byte) caps, µALGO (CLI-RPC-05, scaas-rpc T24.4)
+    /// algod's `min-fee` and `fee` (per byte) caps, µALGO (CLI-RPC-0005, scaas-rpc T24.4)
     max_min_fee: u64,
     max_fee_per_byte: u64,
     /// Derived at `start_check` from the router's salt global.
@@ -2397,7 +2397,7 @@ impl AlgorandAdapter {
             .await
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T18b): endpoint 0, then each next endpoint of this network (its genesis hash) not
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T18b): endpoint 0, then each next endpoint of this network (its genesis hash) not
     /// behind the round endpoint 0 last showed. A 404 (an absent box or app) or a 400 to a POST (a refused simulate) is
     /// endpoint 0's to classify as before (`AlgodError`), a later endpoint's no verdict (the next is asked); any other status
     /// (a rate limit, a 5xx) and a transport failure move on (T24.3); what a failover endpoint's answer refuses `build`
@@ -2467,7 +2467,7 @@ impl AlgorandAdapter {
             );
         }
         let n = |k: &str| v[k].as_u64().ok_or_else(|| anyhow!("params without {k}"));
-        // CLI-RPC-05 (scaas-rpc T24.4): the lane never pays a fee above the configured caps, whichever endpoint quoted it
+        // CLI-RPC-0005 (scaas-rpc T24.4): the lane never pays a fee above the configured caps, whichever endpoint quoted it
         let (min_fee, fpb) = (n("min-fee")?, n("fee")?);
         ensure!(
             min_fee <= self.max_min_fee,
@@ -3266,7 +3266,7 @@ impl AlgorandAdapter {
                 }
             })
             .sum();
-        // NODE-JOB-37: converted only when the token's rule sets `convert = true`
+        // NODE-JOB-0037: converted only when the token's rule sets `convert = true`
         let rate = crate::config::conversion(
             &self.policy.fees,
             self.policy.params.default.as_ref(),
@@ -3449,7 +3449,7 @@ impl ChainAdapter for AlgorandAdapter {
             }
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -4171,7 +4171,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    /// CTR-MTX-26: pay_ref = metaPayId(salt, meta), lane = payLane(pay_ref), nonce 0; the cap is Task 11's measured
+    /// CTR-MTX-0026: pay_ref = metaPayId(salt, meta), lane = payLane(pay_ref), nonce 0; the cap is Task 11's measured
     /// MAX_PAY_META_BYTES (507, the 1,024 B log limit), below `max_pay_meta_bytes`.
     #[test]
     fn algorand_pay_meta_job_checks_commitment() {
@@ -5259,7 +5259,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
     }
 
     /// T17 fee-covers-cost: a fee that is the node's (open mode or bound to the lane) must be worth, at
-    /// its token's `rate` (`convert = true`, NODE-JOB-37), the group's fee + every MBR payment (no resend: a group lands once or costs nothing).
+    /// its token's `rate` (`convert = true`, NODE-JOB-0037), the group's fee + every MBR payment (no resend: a group lands once or costs nothing).
     #[tokio::test]
     async fn quote_covers_fees_and_mbr() {
         let t = target_op(
@@ -6552,7 +6552,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    // ---- scaas-rpc T18b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T18b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -6623,7 +6623,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         a.start_check().await.unwrap();
     }
 
-    /// ARCH-POS-15: `build`'s reads (params, rounds, boxes, the simulates) fail over: endpoint 0 down, endpoint 1 builds the
+    /// ARCH-POS-0015: `build`'s reads (params, rounds, boxes, the simulates) fail over: endpoint 0 down, endpoint 1 builds the
     /// group. A refusal read while a failover endpoint answered is no verdict (requeued, FAILOVER_ANSWER); the same refusal on
     /// endpoint 0 is the job's, as before.
     #[tokio::test]
@@ -6670,7 +6670,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert!(a.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at round 5001 (or its head there), endpoint 1, at round 5000, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn algorand_a_mined_status_and_the_head_raise_the_floor() {
@@ -6735,7 +6735,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert_eq!(w.lock().unwrap().submitted.len(), 1, "control");
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn algorand_endpoint_0_of_another_network_answers_no_read() {
@@ -6766,7 +6766,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    /// scaas-rpc T24.9 (CLI-RPC-07): algod's raw JSON answers (`get`, a box) are decoded through the crate's bounded decode: one
+    /// scaas-rpc T24.9 (CLI-RPC-0007): algod's raw JSON answers (`get`, a box) are decoded through the crate's bounded decode: one
     /// nested 100 deep (which serde_json alone would read) is refused. Control: a shallow one is read.
     #[tokio::test]
     async fn algorand_a_raw_json_answer_deeper_than_64_is_refused() {
@@ -6809,7 +6809,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert_eq!(shallow.box_value(1, b"x").await.unwrap(), Some(vec![1]));
     }
 
-    /// scaas-rpc T24.4 (CLI-RPC-05, owner 2026-11-18): algod's `min-fee` above `params.max_min_fee`, or its `fee` above
+    /// scaas-rpc T24.4 (CLI-RPC-0005, owner 2026-11-18): algod's `min-fee` above `params.max_min_fee`, or its `fee` above
     /// `params.max_fee_per_byte`, is no verdict (`Transport`); at the caps the group is built.
     #[tokio::test]
     async fn algorand_a_fee_above_the_caps_is_refused() {

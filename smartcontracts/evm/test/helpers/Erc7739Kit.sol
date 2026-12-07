@@ -6,7 +6,7 @@ import {SmartKeyAccount, SubjectKey, KeyKind} from "../../src/account/SmartKeyAc
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {MandateWallet} from "../../src/wallet/MandateWallet.sol";
 
-/// ERC-7739 for tests (CTR-ACC-02): what a wallet key signs and the signature the wallet's `isValidSignature` takes,
+/// ERC-7739 for tests (CTR-ACC-0002): what a wallet key signs and the signature the wallet's `isValidSignature` takes,
 /// written from the EIP text independently of `src/common/ERC7739Lib.sol`.
 library Erc7739Kit {
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Owner (M) 2026-11-23 (CTR-CHAT-24, PqVault on the shared base): a member UA may hold several of its own KEM keys in an epoch,
+//! Owner (M) 2026-11-23 (CTR-CHAT-0024, PqVault on the shared base): a member UA may hold several of its own KEM keys in an epoch,
 //! members strictly ascending by `(ua, keyId)`, one wrap each, at most 8 keys per UA. `pqvault-core` keeps every key a caller
 //! names (sorted, a repeated `(ua, keyId)` once), refuses a ninth key of one UA before any SDK call, opens each own key's
 //! wrap, and reads rights per UA (a member's added key is no new member). Offline: a seam that wraps to the repository seed's
-//! KEM keys and signs with a dummy signer, counting its signing calls (CLI-SDK-36: nothing is signed before the confirm).
+//! KEM keys and signs with a dummy signer, counting its signing calls (CLI-SDK-0036: nothing is signed before the confirm).
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -549,7 +549,7 @@ async fn dropped_then_confirmed<R: pqvault_core::records::Record>(
     s
 }
 
-/// CLI-SDK-36 (rule 23): every write of `pqvault-core` is built for its review and quoted without a signing call; a review
+/// CLI-SDK-0036 (rule 23): every write of `pqvault-core` is built for its review and quoted without a signing call; a review
 /// left makes zero signing calls, its confirmed twin one. A vault, an item, an edit, a tombstone, a batch, a share (a rekey
 /// adding a member), a rekey by a named author (`rekey_by`), a passphrase change, a removal, a leave, an accept and a
 /// decline. `resolve` is `edit_item` after a read of the history: the anvil e2e's conflict runs it.
@@ -679,7 +679,7 @@ async fn nothing_is_signed_before_the_confirm() {
     assert_eq!(signs(&w), n + 1, "no second signature");
 }
 
-/// CLI-PQV-18 (owner 2026-11-27): after the confirm, the call is sent on that confirm only when the fresh quote's payer is
+/// CLI-PQV-0018 (owner 2026-11-27): after the confirm, the call is sent on that confirm only when the fresh quote's payer is
 /// the reviewed one and its `max_cost` at most the reviewed one; a higher cost, another payer, an unquoted review, a failed
 /// call or a figure that does not parse asks a second confirm.
 #[test]

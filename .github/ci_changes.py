@@ -24,11 +24,11 @@ import subprocess
 
 # Each on-chain family: its own directory, the shared build/test scripts and the cross-language vectors.
 SC = ["smartcontracts/scripts/", "smartcontracts/vectors/"]
-# the root rust-toolchain.toml: the one Rust toolchain of every crate (ARCH-POS-12)
+# the root rust-toolchain.toml: the one Rust toolchain of every crate (ARCH-POS-0012)
 RT = ["rust-toolchain.toml"]
 # ua-rs and every crate it builds (ua-rs-sign T18): scaas-ct, zether-prover (the Zether facade), pqz-ffi, pqzl, pqz-stmt, Ligero
 # and the parameter sets (the PQZ facade, MD-5); a job over ua-rs reads them all; vendor/ (the third-party sources it builds:
-# falcon-rs 0.4.0 `round3` and the 0.3.1 it re-exports, every target, CLI-UAL-66) and scripts/vendor.sh, which installs and checks it (ARCH-POS-24)
+# falcon-rs 0.4.0 `round3` and the 0.3.1 it re-exports, every target, CLI-UAL-0066) and scripts/vendor.sh, which installs and checks it (ARCH-POS-0024)
 VENDOR = ["vendor/", "scripts/vendor.sh"]
 UARS = (
     [
@@ -89,9 +89,9 @@ JOBS = {
     + RT,
     # secret_mul's own tests (ua-rs-sign T3c; T15o closes the gap T20 found: ua-rs and zether-prover only build the crate)
     "scaas-ct": ["clients/scaas-ct/"] + RT,
-    # the user-profile cell's no-signing gate (CLI-UPR-32) reads scaas-profile's graph too
+    # the user-profile cell's no-signing gate (CLI-UPR-0032) reads scaas-profile's graph too
     "ua-rs": UARS + ["smartcontracts/"] + PROFILE,
-    # the Falcon gate in wasm32 (CLI-UAL-66, Fable audit FR-4): tests/fndsa/wasm over ua-rs and the vectors it compiles in
+    # the Falcon gate in wasm32 (CLI-UAL-0066, Fable audit FR-4): tests/fndsa/wasm over ua-rs and the vectors it compiles in
     "ua-rs-fndsa-wasm": UARS + ["smartcontracts/vectors/"],
     "ua-cxx": ["clients/ua-cxx/", "smartcontracts/vectors/"] + UARS,
     "ua-c": ["clients/ua-c/", "smartcontracts/vectors/"] + UARS,
@@ -124,7 +124,7 @@ JOBS = {
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
         # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows) and the rule table the
-        # reference generator splits by (gas/generate.py --check, ARCH-POS-41)
+        # reference generator splits by (gas/generate.py --check, ARCH-POS-0041)
         "smartcontracts/evm/test/vectors/sdk_gas/",
         "smartcontracts/evm/test/vectors/sdk_gas_map.json",
         # the forge files whose `_row(...)` pins generate.py --check reads (inputs.json `forge`; follow-up FC-2)
@@ -156,7 +156,7 @@ JOBS = {
     ]
     + PROFILE
     + UARS,
-    # PqChat's app core (pqchat-core plan T2, CLI-PQC-01) over the SDK: the same inputs as pqvault-core's, and its own crate
+    # PqChat's app core (pqchat-core plan T2, CLI-PQC-0001) over the SDK: the same inputs as pqvault-core's, and its own crate
     "pqchat-core": [
         "clients/pqchat-core/",
         "clients/pqchat-transport/",
@@ -171,10 +171,10 @@ JOBS = {
     "keystore-vectors": ["clients/scaas-sdk/", "clients/clientkeys/", "smartcontracts/vectors/keystore/"]
     + PROFILE
     + UARS,
-    # the Matrix client crate (CLI-MTX-01): its own crate, the trait crate it implements and pqchat-core (whose e2e helper its
+    # the Matrix client crate (CLI-MTX-0001): its own crate, the trait crate it implements and pqchat-core (whose e2e helper its
     # e2e includes); no SDK input, it has none
     "scaas-matrix": ["clients/scaas-matrix/", "clients/pqchat-transport/", "clients/pqchat-core/"] + RT,
-    # ARCH-POS-13 (ua-rs-sign T15c2): no test feature in a production artifact; every manifest that can reach scaas-ua,
+    # ARCH-POS-0013 (ua-rs-sign T15c2): no test feature in a production artifact; every manifest that can reach scaas-ua,
     # zether-prover or pqz-ffi
     "test-features": ["clients/", "pqz-core/ffi/", "scaas-node/Cargo.toml", "scripts/check_test_features.py"]
     + VENDOR
@@ -252,7 +252,7 @@ RUNS_READ = {
     "smartcontracts/evm/runs/2026-10-27-metatx-split-node-floor.txt": [
         "node"
     ],  # guard.rs erc1271_floor_covers_forge_minimum
-    # CLI-UPR-32: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
+    # CLI-UPR-0032: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
     "clients/ua-rs/runs/2026-11-27-key-handles-nm.py": ["ua-rs"],
 }
 
@@ -303,7 +303,7 @@ def needed(paths, forced=()):
 
 
 # the bindings (plan T20, T20b-T20h): one matrix cell per language enabled in clients/scaas-sdk/bindings/langs (owner
-# 2026-11-22, decisions CLI-SDK-33 (102)). A change under bindings/<lang>/ needs that language's cell only; a change to what
+# 2026-11-22, decisions CLI-SDK-0033 (102)). A change under bindings/<lang>/ needs that language's cell only; a change to what
 # every cell builds or reads (the SDK, ffi, lib.sh, the shared rows, the list itself, scaas-rpc, the vectors, ua-rs and its
 # crates) and the generator under runs/ need every enabled cell; a language left out has no cell.
 BINDINGS = "clients/scaas-sdk/bindings/"
@@ -444,7 +444,7 @@ if __name__ == "__main__":
         "pqchat-core",
     }, sdk
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
-    # ARCH-POS-41 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
+    # ARCH-POS-0041 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
     for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
         assert needed([p])["scaas-sdk"], p
     # follow-up FF-2: contract-evm's e2e.py --self-test builds its messages through clients/clientkeys
@@ -515,7 +515,7 @@ if __name__ == "__main__":
         "scaas-profile",
         "scaas-matrix",
     }
-    # CLI-MTX-01: the Matrix crate's job on its own crate, the trait crate and pqchat-core, never on the SDK alone
+    # CLI-MTX-0001: the Matrix crate's job on its own crate, the trait crate and pqchat-core, never on the SDK alone
     assert all(
         needed([p])["scaas-matrix"]
         for p in (
@@ -568,14 +568,14 @@ if __name__ == "__main__":
     ):
         assert needed([p])["ua-rs-fndsa-wasm"], p
     assert not needed(["smartcontracts/evm/src/x.sol"])["ua-rs-fndsa-wasm"]
-    # ARCH-POS-24, TODO 8b-9 (4b): a pin change in vendor.sh reaches the jobs that build over the forge libraries and the
+    # ARCH-POS-0024, TODO 8b-9 (4b): a pin change in vendor.sh reaches the jobs that build over the forge libraries and the
     # pqz job, which installs and checks the kat and research groups
     assert all(needed(["scripts/vendor.sh"])[j] for j in ("contract-evm", "zether-prover", "clientkeys", "pqz", "node"))
     assert not needed(["scaas-node/src/main.rs"])["ua-deps"] and not needed(["clients/ua-py/x.py"])["ua-c"]
     assert needed(["smartcontracts/evm/foundry.txt"])["contract-evm"]  # a .txt outside runs/ counts
     assert needed(["scaas-node/runs/a.txt", "scaas-node/src/x.rs"])["node"]
     assert needed(["smartcontracts/evm/runs/a.txt"], ["ci-full-contracts"])["contract-evm"]  # a label still forces
-    # the bindings' cells (decisions CLI-SDK-33 (102)): the committed list enables all nine; a language's own directory needs
+    # the bindings' cells (decisions CLI-SDK-0033 (102)): the committed list enables all nine; a language's own directory needs
     # its cell only, what every cell builds needs them all, a left-out language none; an unknown or repeated name is refused
     nine = ["cpp", "cs", "python", "kotlin", "swift", "java", "go", "dart", "js"]
     assert LANGS.enabled(LANGS.FILE.read_text()) == nine and list(LANGS.KNOWN) == nine

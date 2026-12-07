@@ -40,7 +40,7 @@ contract SkewLeg {
     }
 }
 
-/// Signature wrap of a SCaaS underlying (CTR-TOK-20): the holder signs a `UAWrapOrder` in the underlying's domain, the
+/// Signature wrap of a SCaaS underlying (CTR-TOK-0020): the holder signs a `UAWrapOrder` in the underlying's domain, the
 /// wrapper pulling for itself; no allowance anywhere. ua-mtx-merge R39: the merged `mtxWrapOrder(address, UAWrapOrder,
 /// UASig)`, here an EOA holder (its id zero-padded, its own key) on tokens with no registry (C); the address `WrapOrder`
 /// entry and this file's earlier form are in legacy/ua-mtx-merge/.

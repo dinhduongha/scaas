@@ -157,7 +157,7 @@ impl Fx {
         }
     }
 
-    /// The honest openings of `seed_leg` over the current bytes (K3-6).
+    /// The honest openings of `seed_leg` over the current bytes (K3-0006).
     fn reseal(&mut self) {
         let c = self.credit();
         let o_t = seal(Role::Recipient, &c, &c.to, &self.seed_leg).expect("seal O_t");
@@ -196,7 +196,7 @@ fn honest_accepted_both_roles() {
     assert_eq!(f.auditor(), Ao::Unreadable); // no auditor copy
 }
 
-/// §14 item 2: one change per K3-7 step, each the identical outcome `None`; with and without the auditor (with it, step 9's
+/// §14 item 2: one change per K3-0007 step, each the identical outcome `None`; with and without the auditor (with it, step 9's
 /// digit comparison would also catch a step-7 fault, so each step-7 case must fail alone).
 #[test]
 fn holder_check_one_mutant_per_step() {
@@ -327,7 +327,7 @@ fn auditor_outcomes() {
         (g.recipient(), g.auditor()),
         (None, Ao::RecipientUnreadable)
     );
-    // O_a sealed with other coins than K3-6's (role 0's): a valid opening, not byte-equal
+    // O_a sealed with other coins than K3-0006's (role 0's): a valid opening, not byte-equal
     let mut g = f.clone();
     let c = g.credit();
     g.o_a = seal(Role::Recipient, &c, &c.auditor.unwrap(), &g.seed_leg).unwrap();
@@ -353,13 +353,13 @@ fn auditor_outcomes() {
 }
 
 /// Review 3w-delta U2-2: the auditor's last outcome, `Unreadable` after its own opening authenticated and the leg failed
-/// (each fixture's `O_a` opens; the leg check decides): `O_a` with other coins than K3-6's, `u` off by one, `v_a` off by
+/// (each fixture's `O_a` opens; the leg check decides): `O_a` with other coins than K3-0006's, `u` off by one, `v_a` off by
 /// one e2, each resealed honestly; with the recipient's outcome beside it. Control: the honest fixture is `Read`.
 #[test]
 fn auditor_unreadable_after_opening() {
     let f = Fx::new(true);
     assert_eq!((f.recipient(), f.auditor()), (Some(f.d), Ao::Read(f.d))); // control
-                                                                          // O_a: a valid opening of the right seed under role 0's coins, not byte-equal to K3-6's
+                                                                          // O_a: a valid opening of the right seed under role 0's coins, not byte-equal to K3-0006's
     let mut g = f.clone();
     let c = g.credit();
     g.o_a = seal(Role::Recipient, &c, &c.auditor.unwrap(), &g.seed_leg).unwrap();
@@ -631,7 +631,7 @@ fn split_seeds() {
     assert!(enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_f), &[9; 32]).is_none());
 }
 
-/// K3-6b and §14 items 7, 14: openKemSeed rows pairwise distinct over class, chain, token and version; mnemonic only
+/// K3-0006b and §14 items 7, 14: openKemSeed rows pairwise distinct over class, chain, token and version; mnemonic only
 /// restores the keys of versions 0 and 1, and each opens only its own version's openings.
 #[test]
 fn open_kem_seeds_and_restore() {
@@ -680,7 +680,7 @@ fn unreadable_taken() {
     assert!(!taken(5, 5, 5, false)); // still pending
 }
 
-/// The sealed seed's `aad` binds the stored form (CTR-PQZ-40): `keccak256(P(u) ‖ P(v))` with `P` the contract's packing.
+/// The sealed seed's `aad` binds the stored form (CTR-PQZ-0040): `keccak256(P(u) ‖ P(v))` with `P` the contract's packing.
 /// `pack` is checked against the contract itself: the first entry of the set's state.json (written by forge
 /// PqzStateVectors from the contract's state; an audited op 1 leg) holds `P(u)` and `P(v_t)` in its op blob
 /// `R = header(16) ‖ P(u) ‖ P(v_t) ‖ …` and the unpacked lanes in its `ct`. Then `aad` = the head ‖ keccak256 of the packed

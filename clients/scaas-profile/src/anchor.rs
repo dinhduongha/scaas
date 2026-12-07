@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The profile's anchor (spec §7.2, plan pinned format 8, CLI-UPR-28): `{"gen":N,"envelope":{"rev":R,"sha256":"…"},"parts":
+//! The profile's anchor (spec §7.2, plan pinned format 8, CLI-UPR-0028): `{"gen":N,"envelope":{"rev":R,"sha256":"…"},"parts":
 //! {"<part>":{"rev":M,"sha256":"…"},…}}`, parts sorted by name, `sha256` the first 16 bytes of SHA-256 of the file (the
 //! envelope; each part's manifest item), lower-case hex. Written to `profile.head` and, with a keychain, to
 //! `scaas.profile.<id>.head`; both compared by [`Anchor::compare`]. The hash is `scaas-ua`'s (no hashing here).
@@ -35,7 +35,7 @@ pub struct Anchor {
     pub parts: BTreeMap<String, Head>,
 }
 
-/// CLI-UPR-28's verdict, ordered: the worst component decides.
+/// CLI-UPR-0028's verdict, ordered: the worst component decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Verdict {
     Same,

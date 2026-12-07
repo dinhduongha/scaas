@@ -17,7 +17,7 @@
 //! key its key data and signature, an `msig` its structure as key data, no signature and the minimal member set at both levels.
 //! It opens only against what the opener expects ([`ContainerExpect`]): purpose, recipient, sender (expected UA or approved set),
 //! key data that derives the sender's UA (the container names no kind: each derived kind that may sign a container is tried),
-//! the signature (an `msig`: its member keys from `members`, never trusted; its signers accepted at both levels, CTR-UA-37), all
+//! the signature (an `msig`: its member keys from `members`, never trusted; its signers accepted at both levels, CTR-UA-0037), all
 //! before decapsulation. A container's recipient is a single-key KEM holder by type ([`Recipient`], MD-11: an `msig` has no KEM
 //! key; seal to each of its accepted members). UNAUDITED.
 //!
@@ -103,7 +103,7 @@ const CONTAINER_JSON: usize = 4 << 20;
 const CONTAINER_DEPTH: usize = 7;
 /// An approved sender set holds at most 64 UAs (spec §9.3).
 const SET_MAX: usize = 64;
-/// An `msig` has at most 16 members (CTR-UA-09): a longer list is malformed.
+/// An `msig` has at most 16 members (CTR-UA-0009): a longer list is malformed.
 const LIST_MAX: usize = 16;
 
 /// A seal: the named fields; [`Sealed::to_wire`] is the storage and transport form only.
@@ -234,7 +234,7 @@ impl KemKeyPair {
     /// UA or in the approved set, at most 64); `sender.auth.keyData` derives `sender.ua` as an `msig` or as exactly one
     /// single-key kind; then the `UASig` over the rebuilt `aad` and wire form (a single key: its signature, no members, neither
     /// lookup asked; an `msig`: no signature of its own, `accepted` present, the minimal member set at both levels, at each
-    /// level the accepted weight of its signing slots reaching the threshold (CTR-UA-37), every member signature over keys from
+    /// level the accepted weight of its signing slots reaching the threshold (CTR-UA-0037), every member signature over keys from
     /// `members`, each re-derived), then the seal. A mismatch, an `msig` sender without `accepted`, a signer not accepted or an
     /// unknown member: `ContainerSender`; a bad signature, a `UASig` of the wrong form, a non-minimal set or a bad tag:
     /// `SealOpen`. A link container needs its session's short code ([`Wallet::from_link`]): here `Argument`. **No replay
@@ -280,7 +280,7 @@ pub struct Recipient {
 
 impl Recipient {
     /// The KEM key `kem_pk` of record `version` of the UA of `(kind, key_data)` (its record on the chain): `KemHolder` for a kind
-    /// that holds none (CTR-UA-32), an `msig` (`0x0120`) included; the key data must derive its UA.
+    /// that holds none (CTR-UA-0032), an `msig` (`0x0120`) included; the key data must derive its UA.
     pub fn ua(kind: u16, key_data: &[u8], version: u64, kem_pk: &[u8]) -> Result<Recipient> {
         if !is_kem_holder(kind) {
             return Err(Error::KemHolder);
@@ -444,7 +444,7 @@ fn parse_container(v: &Value) -> Option<SealedContainer> {
                         index: index_of(x)?,
                         sig: bytes_of(x.get("sig")?)?,
                     }),
-                    _ => None, // a third level (CTR-UA-38)
+                    _ => None, // a third level (CTR-UA-0038)
                 })
                 .collect::<Option<Vec<_>>>()?;
             Some(MemberSig {
@@ -667,7 +667,7 @@ fn open_container_with(
 }
 
 /// At one level of the `msig` `id` (key data `d`): the weight of the signing slots `indexes` whose `accepted(id, index)` is
-/// `true` reaches the threshold (CTR-UA-37), else `ContainerSender`. The set is minimal, so this holds only when every signer is
+/// `true` reaches the threshold (CTR-UA-0037), else `ContainerSender`. The set is minimal, so this holds only when every signer is
 /// accepted.
 fn accepted_ok(
     id: &[u8; 32],
@@ -696,7 +696,7 @@ fn leaf_ok(kind: u16, key: &[u8], md: &[u8; 32], sig: &[u8]) -> Result<bool> {
     Ok(SENDER_KINDS.contains(&kind) && crate::verify::verify(kind, key, &msg, sig, false, false))
 }
 
-/// An `msig` sender's member signatures over its `ua_msg` `m0`, judged on the current structures (`current`, CTR-UA-44, T26
+/// An `msig` sender's member signatures over its `ua_msg` `m0`, judged on the current structures (`current`, CTR-UA-0044, T26
 /// A2-1: `d` is the first structure, which never authorizes once `current` answers) at both levels: member keys from `members`
 /// (re-derived; unknown: `ContainerSender`), the minimal set at both levels (else `false`), each level's signers accepted and
 /// enabled ([`accepted_ok`]), a derived member over `memberDigest(id, m0)`, an `msig` member with no `sig` and its own non-empty
@@ -763,7 +763,7 @@ fn msig_ok(
 /// show (8 decimal digits, OS RNG), its start (seconds, the opener's clock); a container opens while the opener's clock is at
 /// most `start + 600` and its `created` lies in `[start − 120, start + 720]` (the sender's clock, 120 s of skew), once:
 /// [`Wallet::from_link`] takes the session by value and wipes its key. The short code binds the container to the session's
-/// screens; it does not protect the payload against a swapped `kemPk` (CLI-UAL-12): the key must reach the existing device
+/// screens; it does not protect the payload against a swapped `kemPk` (CLI-UAL-0012): the key must reach the existing device
 /// over an authenticated channel.
 pub struct LinkSession {
     key: KemKeyPair,
@@ -1033,8 +1033,8 @@ impl AcceptedJson {
     }
 }
 
-/// The current structures of updated `msig`s ([`Current`], CTR-UA-44) as JSON: `{"<msig id>": {msig, enabled}}`, `msig` the
-/// CTR-UA-09 bytes of `msigOf` (hex), `enabled` the `msigStateOf` bitmap (a decimal string); an id not named was never updated.
+/// The current structures of updated `msig`s ([`Current`], CTR-UA-0044) as JSON: `{"<msig id>": {msig, enabled}}`, `msig` the
+/// CTR-UA-0009 bytes of `msigOf` (hex), `enabled` the `msigStateOf` bitmap (a decimal string); an id not named was never updated.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CurrentJson(Vec<([u8; 32], Vec<u8>, [u8; 32])>);
 

@@ -122,7 +122,7 @@ impl UaSig {
     }
 }
 
-/// An `msig` member (EVM `MsigMember`, TS-D10); `kind` and `weight` are `u16` in the CTR-UA-09 key data.
+/// An `msig` member (EVM `MsigMember`, TS-D10); `kind` and `weight` are `u16` in the CTR-UA-0009 key data.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MsigMember {
@@ -131,7 +131,7 @@ pub struct MsigMember {
     pub weight: u32,
 }
 
-/// An `msig` structure (EVM `MsigStructure`, TS-D10): the registry assembles the CTR-UA-09 key data from it.
+/// An `msig` structure (EVM `MsigStructure`, TS-D10): the registry assembles the CTR-UA-0009 key data from it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MsigStructure {
@@ -233,7 +233,7 @@ pub const fn h32(s: &str) -> [u8; 32] {
     out
 }
 
-/// `keccak256("scaas.ua.purpose.<name>.v<n>")`: the purposeTags of CTR-UA-12 (pinned by `kinds.json`).
+/// `keccak256("scaas.ua.purpose.<name>.v<n>")`: the purposeTags of CTR-UA-0012 (pinned by `kinds.json`).
 pub const PURPOSE_METATX: [u8; 32] =
     h32("659f1188c729a1ac7e7f664f5bdf6be9f45677d902d8cc3cf2c018ac7449c18f");
 pub const PURPOSE_METATX_CANCEL: [u8; 32] =
@@ -248,13 +248,13 @@ pub const PURPOSE_KEM: [u8; 32] =
     h32("99f2818f111f001f1f71ec2f8756cff7e9858c0fcb204b353c21f95b2ff3f2b8");
 pub const PURPOSE_PQZ_KEY: [u8; 32] =
     h32("8f354ac3b315d85e2c32c80857a1600c5aebe8bbe14a265d56079725a6602330");
-/// A member's acceptance of its `msig` slot (CTR-UA-37): never a `pop`, `kem` or `pqz-key` signature, and the reverse.
+/// A member's acceptance of its `msig` slot (CTR-UA-0037): never a `pop`, `kem` or `pqz-key` signature, and the reverse.
 pub const PURPOSE_MEMBERSHIP: [u8; 32] =
     h32("d7c6b488053a6f35540715ec029fa684c9445475cb4e38d564225334f7b3f253");
 
 /// typed-signing TS-D1 (owner 2026-10-31 decisions 2 + 8), byte-identical to EVM `UAKinds`: the portable records are
 /// EIP-712 structs under `EIP712Domain(string name,string version)` = ("SCaaS UA Portable", "1"), no chain id, contract
-/// or salt (a record registers a UA on every chain, CTR-UA-07); `kind` is `uint16`. Pinned by `portable.json` `typed`.
+/// or salt (a record registers a UA on every chain, CTR-UA-0007); `kind` is `uint16`. Pinned by `portable.json` `typed`.
 pub const PORTABLE_DOMAIN_SEPARATOR: [u8; 32] =
     h32("9a2c390d4dc940ccdb5fa6b21e673e87159bdd99aeef22ea791bcea9efc64ca1");
 /// `keccak256("UAKemRecord(bytes32 ua,uint64 version,uint8 scheme,bytes32 kemPkHash)")`.
@@ -454,7 +454,7 @@ pub fn membership_digest(env: &Env, ua: &BytesN<32>, member: &BytesN<32>) -> Has
     portable_digest(env, &s.into())
 }
 
-/// NET-SOR-16's op digest (spec §2): `sha256(xdr(Vec[Symbol("scaas_metaop_v1"), network_id, contract, Symbol(fn),
+/// NET-SOR-0016's op digest (spec §2): `sha256(xdr(Vec[Symbol("scaas_metaop_v1"), network_id, contract, Symbol(fn),
 /// Vec(args)]))`, the entry's arguments without `auth`. The token passes its own address; `ua_trade` passes itself with
 /// function `"ua_order"` (spec §5.3).
 pub fn op_digest(env: &Env, contract: &Address, function: &str, args: Vec<Val>) -> BytesN<32> {
@@ -492,12 +492,12 @@ fn keccak_of(env: &Env, prefix: &[u8], words: &[&BytesN<32>]) -> BytesN<32> {
     env.crypto().keccak256(&b).into()
 }
 
-/// CTR-MTX-03: `keccak256("scaas.pay.lane" ‖ pay_ref)`, as EVM `payLane`.
+/// CTR-MTX-0003: `keccak256("scaas.pay.lane" ‖ pay_ref)`, as EVM `payLane`.
 pub fn pay_lane(env: &Env, pay_ref: &BytesN<32>) -> BytesN<32> {
     keccak_of(env, b"scaas.pay.lane", &[pay_ref])
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`.
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`.
 pub fn meta_pay_id(env: &Env, salt: &BytesN<32>, meta: &Bytes) -> BytesN<32> {
     keccak_of(
         env,
@@ -524,8 +524,8 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
 
-/// NET-ALL-04's one `clientDataJSON` grammar, for every Soroban passkey verifier (the registry's `webauthn-p256`,
-/// `SmartKeyAccount`; NET-SOR-13): `{"type":"webauthn.get","challenge":"<b64url(challenge)>","origin":"<origin>"` then
+/// NET-ALL-0004's one `clientDataJSON` grammar, for every Soroban passkey verifier (the registry's `webauthn-p256`,
+/// `SmartKeyAccount`; NET-SOR-0013): `{"type":"webauthn.get","challenge":"<b64url(challenge)>","origin":"<origin>"` then
 /// exactly `}`, or `,"crossOrigin":false` followed by `}` or by `,` … `}`; no `"topOrigin"` member anywhere. The origin's
 /// bytes when `cd` matches, `None` otherwise; the caller compares them with a stored origin, or not at all.
 pub fn webauthn_client_data_origin<'a>(cd: &'a [u8], challenge: &[u8; 32]) -> Option<&'a [u8]> {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool's circuits per `circuitId` (ZAP-9): deposit (ZAP-29), withdraw (ZAP-30, ZAP-33, ZAP-64), ragequit
-//! (ZAP-31). Each builder takes its public inputs and an optional witness (`None`: the witness-free circuit of the key
+//! The pool's circuits per `circuitId` (ZAP-0009): deposit (ZAP-0029), withdraw (ZAP-0030, ZAP-0033, ZAP-0064), ragequit
+//! (ZAP-0031). Each builder takes its public inputs and an optional witness (`None`: the witness-free circuit of the key
 //! generator, the same gates and wiring) and returns the finalized circuit with its committed values. UNAUDITED.
 
 pub mod deposit;
@@ -8,7 +8,7 @@ pub mod gadgets;
 pub mod ragequit;
 pub mod withdraw;
 
-/// ZAP-9's circuit ids: withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink` (`ragequitMode` 1 =
+/// ZAP-0009's circuit ids: withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink` (`ragequitMode` 1 =
 /// `CREATOR`), ragequit `16 + ragequitMode`, deposit `18`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CircuitId {

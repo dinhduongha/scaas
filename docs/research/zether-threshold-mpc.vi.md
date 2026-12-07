@@ -23,55 +23,55 @@ nhỏ ở §5.8; [unverified] không kiểm chứng được. Nguồn: §10.
 | Chủ đề | Kết quả | Bằng chứng | Đổi hợp đồng | Khuyến nghị |
 |---|---|---|---|---|
 | `x` đi vào đâu | Giải mã, các dòng chứa `x` của mỗi bằng chứng Σ (`A_y`, `A_bal`, `z_x`), mọi chữ ký Schnorr Zether và các phép mở `RECEIVER_X` / `AUDITOR`: tất cả **tuyến tính** theo `x`. Các chỗ phi tuyến (HKDF của `x` cho `s`, `t_j`, khóa memo và khóa cache, đường EIP-2333 số 7) nằm ở client và không được kiểm trên chuỗi | [repo] | — | §3 |
-| (C) Giải mã ngưỡng | Chia `x` theo Shamir, giải mã từng phần `[x_i]D` kèm bằng chứng DLEQ, Lagrange trên số mũ, rồi BSGS như hiện có. Một vòng. Kinh điển từ 1989 | [paper] | không | xây, bắt đầu bằng auditor của CTR-ZTH-41 |
+| (C) Giải mã ngưỡng | Chia `x` theo Shamir, giải mã từng phần `[x_i]D` kèm bằng chứng DLEQ, Lagrange trên số mũ, rồi BSGS như hiện có. Một vòng. Kinh điển từ 1989 | [paper] | không | xây, bắt đầu bằng auditor của CTR-ZTH-0041 |
 | (D) Chứng minh ngưỡng | Chỉ `z_x` và phần `k_x` của `A_y`, `A_bal` cần các phần khóa: một Schnorr ngưỡng kiểu FROST với nonce trên hai cơ sở. Bulletproofs không chứa `x`, do một điều phối viên dựng ở dạng rõ | [repo] [inference] | không | làm prototype ngay, review mật mã trước khi có giá trị thật |
 | Bằng chứng chung có qua verifier cũ nguyên vẹn không? | **Có.** Cùng statement, transcript, định dạng truyền và verifier; không có `proofSystemId` mới, không có vector on-chain mới. Một script trên BLS12-381 thật kiểm E1–E8 cho một bằng chứng chung 3-of-5; **một bằng chứng chung 3-of-5 đúng định dạng truyền qua được verifier native thật `zether-cli verifyTransfer` (§5.10)** | [repo] | không | thêm một forge test với bằng chứng chung (§5.10) |
 | Giữ kín số dư ngay trong nhóm | Không làm được: ai dựng BP#2 cũng cần `b'` ở dạng rõ, và giải mã ngưỡng cho ra `[b]G`, mà ai giữ nó cũng tìm được log nhỏ. Chỉ điều phối viên phải biết | [inference] | — | chọn ai điều phối |
 | PoP, thao tác chủ tài khoản, ghi sổ UA | FROST với một ciphersuite Zether của SCaaS (như ciphersuite FROST-bn254 của ua-rs) cho ra một Schnorr Zether bình thường; registry và token xác minh không đổi. Ngưỡng BLS không áp dụng | [repo] [inference] | không | dùng lại frost-core |
-| Khóa auditor (CTR-ZTH-41) | Giải mã ngưỡng `C_aud_j` cộng một phép mở Chaum–Pedersen `AUDITOR` ngưỡng; cả hai xác minh không đổi | [repo] [inference] | không | sản phẩm đầu tiên |
+| Khóa auditor (CTR-ZTH-0041) | Giải mã ngưỡng `C_aud_j` cộng một phép mở Chaum–Pedersen `AUDITOR` ngưỡng; cả hai xác minh không đổi | [repo] [inference] | không | sản phẩm đầu tiên |
 | Khóa xem `<use> = 8` | Một khóa ElGamal độc lập từ cùng seed; nó không đọc được tài khoản. Zether không tách khóa xem / khóa tiêu: `x` làm cả hai | [repo] | — | đừng giới thiệu nó như khóa xem của tài khoản |
-| msig trên chuỗi | Với Zether cổ điển **chỉ bằng chứng là đủ để tiêu** (CTR-UA-16): hôm nay không `msig` nào trên chuỗi chặn được một lần tiêu Zether, khác PQZ (CTR-PQZ-12). Khóa ngưỡng là đa số mật mã duy nhất | [repo] | không cho (D) | chọn (D) thay vì móc vào hợp đồng |
+| msig trên chuỗi | Với Zether cổ điển **chỉ bằng chứng là đủ để tiêu** (CTR-UA-0016): hôm nay không `msig` nào trên chuỗi chặn được một lần tiêu Zether, khác PQZ (CTR-PQZ-0012). Khóa ngưỡng là đa số mật mã duy nhất | [repo] | không cho (D) | chọn (D) thay vì móc vào hợp đồng |
 | Tạm thời | Sao lưu k-of-n của `x`, song sinh của T16a cho PQZ: chữa mất khóa, không bỏ được người giữ duy nhất | [repo] [inference] | không | dùng lại mã T16a khi nó xong |
-| **Tổng thể** | (C) sẵn sàng để xây; (D) khả thi không đổi hợp đồng, chủ yếu là kỹ thuật cộng một lần review | | **không** | (C) ngay cùng CTR-ZTH-29, prototype (D) tiếp theo |
+| **Tổng thể** | (C) sẵn sàng để xây; (D) khả thi không đổi hợp đồng, chủ yếu là kỹ thuật cộng một lần review | | **không** | (C) ngay cùng CTR-ZTH-0029, prototype (D) tiếp theo |
 
 ## 2. Hôm nay: một người giữ `x`
 
 **`x` là gì.** Một tài khoản Zether là UA `keccak256(TAG_ZETHER_BLS12381 ‖ Y)` với `Y = [x]G`; "khóa Zether chính là UA,
 không có bản ghi quyền: chỉ bằng chứng là đủ để tiêu, mọi thao tác ghi khác là chữ ký Schnorr bằng `x`"
-([CTR-UA-16](../contracts/accounts.md#CTR-UA-16), phán quyết CTR-UA-30 của chủ dự án) [repo]. Cùng `x` đó còn giải mã mọi số
+([CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016), phán quyết CTR-UA-0030 của chủ dự án) [repo]. Cùng `x` đó còn giải mã mọi số
 dư, làm mầm cho độ ngẫu nhiên `s` và `t_j` của mỗi giao dịch và cho khóa memo của người gửi
-([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30), [CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)), và làm khóa cho cache số dư
+([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030), [CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)), và làm khóa cho cache số dư
 trên thiết bị (`HKDF(x, "scaas-zether-balance-cache-v1")`, facade ua-rs trên nhánh `ua-rs-sign`) [repo]. Ví dẫn xuất nó trên
-đường EIP-2333 `m/12381/<coin>/<account>/7` ([CLI-SGN-10](../clients/signers-clientkeys.md#CLI-SGN-10)) [repo].
+đường EIP-2333 `m/12381/<coin>/<account>/7` ([CLI-SGN-0010](../clients/signers-clientkeys.md#CLI-SGN-0010)) [repo].
 
 **Zether cổ điển không có cổng `msig`.** Tiền đề "`msig` cho phép, operator chứng minh" là mô hình của PQZ:
-[CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12) biến khóa PQZ thành thuộc tính của một UA ký hậu lượng tử, và mọi
+[CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) biến khóa PQZ thành thuộc tính của một UA ký hậu lượng tử, và mọi
 khoản trừ PQZ còn mang `requireAuthorized(from, PURPOSE_ZETHER_AUTH, …)` [repo]. Zether cổ điển đã bỏ `authRef` ở UA-6 (bảng
-chuyển đổi dưới [CTR-UA-22](../contracts/accounts.md#CTR-UA-22): "a threshold or multisig holder is an `msig` UA … that owns its
+chuyển đổi dưới [CTR-UA-0022](../contracts/accounts.md#CTR-UA-0022): "a threshold or multisig holder is an `msig` UA … that owns its
 own funds"), và `zether-bls12381` là SIGNING, không phải MEMBER, nên nó thậm chí không thể là thành viên của một `msig`
-([CTR-UA-14](../contracts/accounts.md#CTR-UA-14)) [repo]. Một bằng chứng cũng có thể được nộp trực tiếp (`ZTX_V1_DIRECT`,
-binding 0), bỏ qua mọi envelope mà một `msig` đã ký ([CTR-ZTH-34](../contracts/zether.md#direct-calls)) [repo]. Vậy hôm nay, ai
+([CTR-UA-0014](../contracts/accounts.md#CTR-UA-0014)) [repo]. Một bằng chứng cũng có thể được nộp trực tiếp (`ZTX_V1_DIRECT`,
+binding 0), bỏ qua mọi envelope mà một `msig` đã ký ([CTR-ZTH-0034](../contracts/zether.md#direct-calls)) [repo]. Vậy hôm nay, ai
 giữ `x` thì:
 
 1. **thấy** mọi số dư và mọi khoản tiền đến;
 2. **tiêu một mình**: không có gì trên chuỗi đòi một bên thứ hai;
-3. **là điểm mất duy nhất**: không xoay khóa ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)), giao thức không có đường khôi
+3. **là điểm mất duy nhất**: không xoay khóa ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), giao thức không có đường khôi
    phục (dòng U1 cũ của [03-zether-crypto.md](03-zether-crypto.md) đã nêu "MPC custody, chia nhỏ `x`" làm lối ra) [repo].
 
-**Những gì docs đã lên kế hoạch.** [CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41) (chủ dự án): khóa auditor "should be a
+**Những gì docs đã lên kế hoạch.** [CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041) (chủ dự án): khóa auditor "should be a
 k-of-n threshold key … `x_a` is split off chain by a DKG … No contract change; the prover / CLI protocol follows with
-[CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29)" [repo]; [zether-disclosure.md](zether-disclosure.md) ghi nhận nó là "docs only:
+[CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029)" [repo]; [zether-disclosure.md](zether-disclosure.md) ghi nhận nó là "docs only:
 no threshold decryption or threshold DLEQ protocol exists in the prover" [repo].
-[CLI-SGN-32](../clients/signers-clientkeys.md#CLI-SGN-32) (chủ dự án, PLANNED): `y_audit` của auditor là một khóa ElGamal
+[CLI-SGN-0032](../clients/signers-clientkeys.md#CLI-SGN-0032) (chủ dự án, PLANNED): `y_audit` của auditor là một khóa ElGamal
 ngưỡng 3-of-5, và thanh toán B2B có Zether dùng "`x` split Shamir 2-of-3, of which the platform holds **one share** — it cannot
 spend alone" [repo]. Tính chất cuối chỉ đúng nếu không bên nào ghép lại `x`, đúng là (D) bên dưới.
-[CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) (chủ dự án) thu hẹp một key oracle còn `zk_mul_by_x`,
+[CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) (chủ dự án) thu hẹp một key oracle còn `zk_mul_by_x`,
 `zk_nonce_commit`, `zk_response` và một `elgamal_decrypt` có chứng cứ chuỗi [repo]; §8 cho thấy đó chính là các thao tác trên
 từng phần khóa mà một nhóm ngưỡng cần.
 
-*Ghi chú bên lề cho chủ dự án (không phải kết quả của ghi chú này):* CLI-SGN-32 viết "the memo key derives from `D^x`"; khóa
-memo hiện nay là `HKDF(seed_zether, …)` với `seed_zether = x` ([CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)) và không có memo
-AEAD (CTR-ZTH-12). Câu đó có vẻ cũ hơn quy tắc [inference].
+*Ghi chú bên lề cho chủ dự án (không phải kết quả của ghi chú này):* CLI-SGN-0032 viết "the memo key derives from `D^x`"; khóa
+memo hiện nay là `HKDF(seed_zether, …)` với `seed_zether = x` ([CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)) và không có memo
+AEAD (CTR-ZTH-0012). Câu đó có vẻ cũ hơn quy tắc [inference].
 
 ## 3. Bề mặt bí mật
 
@@ -80,7 +80,7 @@ một bằng chứng.
 
 | # | Cách dùng `x` | Công thức (zether.md, zether-prover) | Tuyến tính theo `x`? | Với các phần khóa |
 |---|---|---|---|---|
-| 1 | Giải mã, kiểm số dư | `[b]G = C − [x]D`, rồi BSGS ([CTR-ZTH-19](../contracts/zether.md#CTR-ZTH-19)) | có (`[x]D`); phần log là việc công khai | từng phần `[x_i]D` + DLEQ, Lagrange (§4) |
+| 1 | Giải mã, kiểm số dư | `[b]G = C − [x]D`, rồi BSGS ([CTR-ZTH-0019](../contracts/zether.md#CTR-ZTH-0019)) | có (`[x]D`); phần log là việc công khai | từng phần `[x_i]D` + DLEQ, Lagrange (§4) |
 | 2 | Khóa công khai, id UA | `Y = [x]G`, `UA = keccak256(TAG ‖ Y)` | có | đầu ra DKG `Y = Σ C_i0` (§6) |
 | 3 | Σ chuyển, nhiều người nhận, burn | `A_y = [k_x]G`, `A_bal = [k_b]G + [k_x]B`, `z_x = k_x + c·x` (§8.1, §8.2, §11) | có | Schnorr ngưỡng hai cơ sở (§5) |
 | 4 | Các phản hồi Σ khác | `z_v, z_s, z_b, z_gv, z_gb, z_vj, z_tj` | không có `x` | điều phối viên |
@@ -88,8 +88,8 @@ một bằng chứng.
 | 6 | Bulletproofs | `A, S, T1, T2, L_j, R_j, τ_x, μ, t̂, a, b` trên `(v, γ_v)`, `(b', γ_b)` (§9) | không có `x`; phi tuyến theo `b'` (các bit) | điều phối viên, ở dạng rõ (§5.4) |
 | 7 | Fiat–Shamir | `c, y, z, x, w, u_j` từ transcript keccak (§5) | hash công khai | điều phối viên tính, người giữ tính lại `c` |
 | 8 | Schnorr: PoP, thao tác chủ, ghi sổ UA | `R = [k]G`, `e = H(tag ‖ R ‖ Y ‖ msg)`, `z = k + e·x` (§13) | có | FROST (§6) |
-| 9 | Phép mở `RECEIVER_X` / `AUDITOR` | DLEQ: `A1 = [k]G`, `A2 = [k]B`, `z = k + e·x` ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) | có | Schnorr ngưỡng hai cơ sở (§7) |
-| 10 | `s`, `t_j`, khóa memo | `HKDF-SHA256(x, "ZTX/s/v2" ‖ …)` v.v. ([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30), [CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)) | **không** | một seed nhóm `σ` thay vào; hợp đồng không bao giờ kiểm `s` được tạo ra thế nào |
+| 9 | Phép mở `RECEIVER_X` / `AUDITOR` | DLEQ: `A1 = [k]G`, `A2 = [k]B`, `z = k + e·x` ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) | có | Schnorr ngưỡng hai cơ sở (§7) |
+| 10 | `s`, `t_j`, khóa memo | `HKDF-SHA256(x, "ZTX/s/v2" ‖ …)` v.v. ([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030), [CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)) | **không** | một seed nhóm `σ` thay vào; hợp đồng không bao giờ kiểm `s` được tạo ra thế nào |
 | 11 | Khóa cache số dư | `HKDF(x, "scaas-zether-balance-cache-v1")` | **không** | khóa riêng của mỗi thành viên, hoặc `σ` |
 | 12 | Nonce có rào chắn | `k = SHA-512("ZETHER-NONCE-v1" ‖ secrets ‖ rng32 ‖ i) mod r` (`nonce.rs`) | **không**, cục bộ | mỗi người giữ rào chắn bằng phần khóa của mình; không bao giờ tất định (§5.7) |
 | 13 | Dẫn xuất khóa | EIP-2333 `m/12381/<coin>/<account>/7` từ một seed BIP-39 | **không** | không thể cho khóa nhóm: dùng DKG hoặc dealer (§6) |
@@ -134,15 +134,15 @@ flowchart LR
    chức thiết lập. Cách nào thì kết quả cũng là một khóa `Y` bình thường [inference].
 2. **Giải mã từng phần.** Với một bản mã `(C, D)` đọc từ trạng thái chuỗi, người giữ `i` trả về `P_i = [x_i]D` kèm bằng chứng
    Chaum–Pedersen `log_G Y_i = log_D P_i` [paper], cùng loại DLEQ mà `ZetherDisclosure` đã kiểm
-   ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) [repo].
+   ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) [repo].
 3. **Kết hợp.** Với t phần hợp lệ bất kỳ `S`: `[x]D = Σ_{i∈S} λ_i P_i` (hệ số Lagrange tại 0), `[b]G = C − [x]D`, rồi BSGS
    phía client như hiện có, hoặc với cache số dư thì chỉ kiểm một điểm `[b]G == C − [x]D`
-   ([CTR-ZTH-19](../contracts/zether.md#CTR-ZTH-19)) [repo]. Một phần sai trượt DLEQ của nó và chỉ ra người giữ nó (bền vững khi
+   ([CTR-ZTH-0019](../contracts/zether.md#CTR-ZTH-0019)) [repo]. Một phần sai trượt DLEQ của nó và chỉ ra người giữ nó (bền vững khi
    có t người trả lời trung thực) [paper].
 
 ### 4.2 Ai biết số dư
 
-**Bên kết hợp** biết `[b]G` và do đó biết `b` (số dư `≤ 2^54`, [CTR-ZTH-26](../contracts/zether.md#CTR-ZTH-26)). Đó có thể là
+**Bên kết hợp** biết `[b]G` và do đó biết `b` (số dư `≤ 2^54`, [CTR-ZTH-0026](../contracts/zether.md#CTR-ZTH-0026)). Đó có thể là
 thiết bị của chính thành viên yêu cầu (mỗi người giữ mã hóa `P_i` của mình cho người yêu cầu), hoặc mọi thành viên cùng lúc:
 các phần và bằng chứng DLEQ có thể được phát cho tất cả, và mỗi thành viên tự kiểm và tự kết hợp. Không người giữ nào biết `b`
 từ phần của riêng mình [inference]. So với Zcash, Penumbra và Monero (§5.5), nơi mỗi người tham gia giữ một khóa xem đầy đủ,
@@ -152,7 +152,7 @@ một nhóm Zether t-of-n chặt hơn: lần xem nào cũng cần t người gi�
 
 Một người giữ không bao giờ trả lời cho một `D` do người gọi chọn, chỉ cho `acc` / `pending` của UA nhóm hoặc một leg đã lưu
 (`transferEntry`), do chính người giữ đọc hoặc được chứng minh bằng `ChainWitness` của
-[CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) [repo]. Hai lý do:
+[CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) [repo]. Hai lý do:
 
 - **Chính sách.** Mọi bản mã dưới `Y` giải mã như nhau; một dịch vụ mở sẽ giải mã bất cứ gì được đưa tới.
 - **Diffie–Hellman tĩnh.** Một oracle `P ↦ [x]P` cho kẻ tấn công dựng `[x^d]G` bằng cách đưa đầu ra quay lại, rồi thuật toán của
@@ -171,7 +171,7 @@ Một người giữ không bao giờ trả lời cho một `D` do người gọ
 | Số vòng | 1 (yêu cầu, trả lời) | — |
 | Phép toán nhóm | 3 phép nhân vô hướng (`P_i`, `A1`, `A2`) | t lần kiểm DLEQ (mỗi lần 4), một MSM t hạng tử, rồi BSGS hoặc kiểm cache |
 | Byte gửi đi | `P_i` 128 B + DLEQ 288 B = **416 B** mỗi bản mã | — |
-| Tần suất | một `acc` mỗi `accSeq`, một cho mỗi lần đọc `pending` hay mỗi khoản đến | BSGS chiếm phần lớn (vài giây tới vài phút ở 2^54, [CTR-ZTH-19](../contracts/zether.md#CTR-ZTH-19)); cache tránh được nó |
+| Tần suất | một `acc` mỗi `accSeq`, một cho mỗi lần đọc `pending` hay mỗi khoản đến | BSGS chiếm phần lớn (vài giây tới vài phút ở 2^54, [CTR-ZTH-0019](../contracts/zether.md#CTR-ZTH-0019)); cache tránh được nó |
 
 [inference; kích thước điểm và vô hướng theo zether.md §3]. Không đo thời gian.
 
@@ -226,7 +226,7 @@ Các người giữ `S` (t trong n) và một **điều phối viên**, có th�
 4. **Gộp và challenge.** `A_y = Σ R_i`, `A_bal = K_b + Σ R'_i`; hấp thụ vào transcript **hiện có** đúng như một prover đơn;
    `c = T.challenge("sigma.c")`; dựng cả hai Bulletproof từ cùng transcript (chúng cần `v`, `b'`, các `γ`, không cần gì của `x`).
 5. **Vòng 2.** Điều phối viên gửi statement, mọi cam kết, và tùy chọn một phép mở `(v, s)` của `C_out`. Mỗi người giữ kiểm
-   statement (nó có thể tự dựng lại từ chuỗi qua `ZetherStatements`, [CTR-ZTH-46](../contracts/zether.md#CTR-ZTH-46)) và chính
+   statement (nó có thể tự dựng lại từ chuỗi qua `ZetherStatements`, [CTR-ZTH-0046](../contracts/zether.md#CTR-ZTH-0046)) và chính
    sách của nó, tự tính lại `ρ_i` và `c`, rồi trả lời **một lần**: `z_i = d_i + ρ_i·e_i + λ_i·c·x_i`, sau đó xóa `d_i, e_i`.
 6. **Ghép.** Với mỗi người giữ: `[z_i]G == R_i + [λ_i·c]Y_i` và `[z_i]B == R'_i + [λ_i·c]([x_i]D_acc − [s]Y_i)`; hạng tử
    `[x_i]D_acc` là phần giải mã của vòng 1, nên kiểm được trên cả hai cơ sở và một lỗi chỉ ra người giữ gây ra nó (dừng có
@@ -287,7 +287,7 @@ dạng chia sẻ bí mật, để không bên nào biết số dư?
 **Trả lời.** `b'` phải được điều phối viên biết ở dạng rõ, và không ai khác: người giữ trả lời bằng `z_i` và không bao giờ cần `v`
 hay `b'`, trừ khi chính sách của họ đòi xem `v` (họ có thể kiểm một phép mở). Giấu số dư khỏi **mọi** bên là không làm được với
 chi phí hợp lý trong Zether [inference]. Lựa chọn là **ai điều phối**: thiết bị của một thành viên, nền tảng nếu nó giữ một phần
-(CLI-SGN-32), hoặc một enclave của [CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) [repo].
+(CLI-SGN-0032), hoặc một enclave của [CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) [repo].
 
 ### 5.5 Tiền lệ cho "tiêu theo ngưỡng, điều phối viên thấy số tiền"
 
@@ -307,17 +307,17 @@ không cần khóa thứ hai, và việc xem vẫn cần t người giữ (§4.2
 ### 5.6 Những gì đổi ở client
 
 - **`s`, `t_j` và khóa memo.** Hôm nay chúng là `HKDF(seed_zether, …)` với `seed_zether = x` (một phán quyết của controller còn
-  chờ chủ dự án, [CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30)) [repo]. Một nhóm không có `x` để hash. Hợp đồng không bao giờ
+  chờ chủ dự án, [CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030)) [repo]. Một nhóm không có `x` để hash. Hợp đồng không bao giờ
   kiểm `s` hay `t_j` được chọn thế nào và chỉ đọc memo để kiểm độ dài và salt [repo], nên một **seed nhóm `σ`** (32 byte ngẫu
   nhiên tạo lúc thiết lập khóa và niêm phong cho mỗi người giữ) có thể thay `x` trong cùng các công thức HKDF mà không đổi gì
   on-chain. Ai giữ `σ` thì mở được các giao dịch **đi** của nhóm (`SENDER_S`, `SENDER_CP`) và dựng lại chúng từ storage
-  ([CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)), không cần các phần khóa [inference].
+  ([CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)), không cần các phần khóa [inference].
 - **API của prover.** `prove_*_core` tính `z_x = k_x + c·x` bên trong; một bản dựng ngưỡng cần tách nó thành "cam kết với phần
   `A_y`, `A_bal` từ bên ngoài → `c` và Bulletproofs" và "chèn `z_x`" [repo, `zether.rs`] [inference].
 - **Chế độ roll-over.** Một `mtxRollOver` công khai đổi `acc` và `accSeq`, làm vô hiệu các phần và nonce của vòng 1 và khiến bằng
   chứng bị từ chối là `StaleAccSeq` ([rollover](../contracts/zether.md#rollover)) [repo]. Phiên ngưỡng lâu hơn bằng chứng của một
   thiết bị, nên một tài khoản nhóm nên dùng `OWNER_ONLY`, nơi mỗi roll-over là một Schnorr ngưỡng
-  ([CTR-ZTH-16](../contracts/zether.md#CTR-ZTH-16)) [inference]. Hạn dùng: một `validUntilBlock` đủ dài cho các vòng
+  ([CTR-ZTH-0016](../contracts/zether.md#CTR-ZTH-0016)) [inference]. Hạn dùng: một `validUntilBlock` đủ dài cho các vòng
   ([expiry](../contracts/zether.md#valid-until)).
 
 ### 5.7 Cạm bẫy
@@ -325,7 +325,7 @@ không cần khóa thứ hai, và việc xem vẫn cần t người giữ (§4.2
 | Cạm bẫy | Điều gì hỏng | Biện pháp |
 |---|---|---|
 | ROS / phiên đồng thời | Lược đồ Schnorr hai vòng với một nonce mỗi bên không có chứng minh an toàn (Drijvers và cộng sự) và sụp trong thời gian đa thức khi hơn khoảng `log p` phiên chạy đồng thời (tấn công ROS) [paper] | hai nonce và hệ số ràng buộc của FROST; ở đây `ρ_i` phải hash **mọi** đầu vào của `c` ngoài nonce của người giữ: statement và mọi cam kết của điều phối viên, kể cả `K_b`. Một điều phối viên đổi được bất kỳ đầu vào tự do nào của `c` mà không đổi `ρ_i` sẽ mở lại tấn công [inference] |
-| Dùng lại nonce | Hai câu trả lời với một nonce và hai challenge cho ra `x_i` | nonce từ RNG mới, lưu lại, dùng một lần, xóa khi dùng hoặc khi hủy (quy tắc lấy-rồi-xóa của CLI-SGN-31) [repo] |
+| Dùng lại nonce | Hai câu trả lời với một nonce và hai challenge cho ra `x_i` | nonce từ RNG mới, lưu lại, dùng một lần, xóa khi dùng hoặc khi hủy (quy tắc lấy-rồi-xóa của CLI-SGN-0031) [repo] |
 | Nonce tất định | Ổn cho một bên ký, không an toàn cho nhiều bên: điều phối viên phát lại một thông điệp với cam kết khác của bên ký cùng và lấy được hai câu trả lời trên một nonce (MuSig-DN giải thích điều này) [paper] | không bao giờ dẫn xuất nonce vòng 1 chỉ từ `(phần khóa, thông điệp)`; `Nonces` có rào chắn của prover (thoái hóa thành tất định khi RNG chết) không được dùng lại nguyên trạng [repo] [inference] |
 | Nonce thiên lệch | Vài bit thiên lệch mỗi nonce làm lộ khóa qua rút gọn lưới (Breitner–Heninger) [paper] | nonce đủ độ rộng rút gọn từ 512 bit, như `hashToScalar` và `Nonces` đã làm [repo] |
 | Đổi nhóm giữa phiên | Một nonce được trả lời dưới hai tập Lagrange làm lộ phần khóa | một phiên gắn với tập `S` của nó; mọi thay đổi khởi động lại với nonce mới [inference] |
@@ -427,11 +427,11 @@ lập luận inner-product của nó chạy cục bộ trên các vectơ đã m�
 
 - **Khóa.** Một DKG (hoặc một dealer) cho ra `Y`; UA là `keccak256(TAG_ZETHER_BLS12381 ‖ Y)` như mọi khóa. Một khóa nhóm không
   dẫn xuất được từ seed của ai (dòng 13). Một UA khóa đơn hiện có không thể trở thành UA nhóm: không xoay khóa
-  ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)), nên con đường là một UA nhóm mới và một giao dịch mật từ UA cũ, do người giữ
+  ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), nên con đường là một UA nhóm mới và một giao dịch mật từ UA cũ, do người giữ
   cũ ký [repo].
 - **PoP.** `register(0x0141, Y, attrs0, pop, "")` nhận một Schnorr Zether trên
   `uaMessage(0x0141, PURPOSE_POP_V2, typed registration)`, khả chuyển và ai cũng relay được
-  ([CTR-UA-07](../contracts/accounts.md#CTR-UA-07), [registry](../contracts/zether.md#registry)) [repo]. Một chữ ký FROST của nhóm
+  ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007), [registry](../contracts/zether.md#registry)) [repo]. Một chữ ký FROST của nhóm
   trên thông điệp đó là một Schnorr Zether bình thường: `ZetherSchnorrBls12381Verifier` không phân biệt được với chữ ký của một
   người. Bằng chứng tri thức của chính DKG chặn khóa giả mạo trong nhóm; PoP của registry làm phần còn lại [inference].
 - **Thao tác chủ và ghi sổ UA.** `mtxRollOverSigned`, `mtxSetRollOverMode` và mọi thao tác `ua*` của UA nhóm là cùng Schnorr dưới
@@ -449,20 +449,20 @@ lập luận inner-product của nó chạy cục bộ trên các vectơ đã m�
 
 ## 7. Khóa auditor và khóa xem
 
-**Auditor ngưỡng (CTR-ZTH-41).** Quy tắc của chủ dự án yêu cầu `Y_a` giữ là một khóa với `x_a` chia bằng DKG, "so decrypting or an
+**Auditor ngưỡng (CTR-ZTH-0041).** Quy tắc của chủ dự án yêu cầu `Y_a` giữ là một khóa với `x_a` chia bằng DKG, "so decrypting or an
 `AUDITOR` opening needs k parties (FULL and OPTIONAL tokens)" [repo]. Cả hai phần đều được bao:
 
 - đọc leg `j`: giải mã ngưỡng (§4) của `(C_aud_j, D_aud_j)`; `t_j` riêng của leg giữ các leg tách nhau
-  ([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30)) [repo];
+  ([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030)) [repo];
 - chứng minh nó: phép mở `AUDITOR` là DLEQ `log_G Y_a == log_{D_aud_j}(C_aud_j − [v]G)` với challenge
-  `e = H("SCAAS-ZETHER-DISCLOSE-V2" ‖ … ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2)` ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) [repo]; với
+  `e = H("SCAAS-ZETHER-DISCLOSE-V2" ‖ … ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2)` ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) [repo]; với
   nonce FROST hai cơ sở trên `G` và `D_aud_j`, nhóm tạo ra `(A1, A2, z)` mà `ZetherDisclosure.verifyTransferAmount` chấp nhận
   không đổi (đã kiểm bằng script ở §5.8) [inference]. Phép xem vẫn miễn phí và không có gì được chứng thực trên chuỗi
-  ([CTR-ZTH-39](../contracts/zether.md#CTR-ZTH-39)) [repo].
+  ([CTR-ZTH-0039](../contracts/zether.md#CTR-ZTH-0039)) [repo].
 
 Auditor của một token FULL dựng lại được số dư chính xác bằng sổ sách ([zether-disclosure.md](zether-disclosure.md) R2) [repo];
 một auditor ngưỡng giữ năng lực đó nhưng cần k thành viên để dùng [inference]. CLI disclosure
-([CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29)) kiểm một phép mở ngưỡng y như một phép mở đơn.
+([CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029)) kiểm một phép mở ngưỡng y như một phép mở đơn.
 
 **Khóa `<use> = 8`.** `USE_DISCLOSURE = 8` của zether-prover, được facade ua-rs đưa ra dưới tên `USE_VIEWING`, dẫn xuất một vô
 hướng thứ hai, **độc lập**, trên `m/12381/<coin>/<account>/8` [repo]. Số dư được mã hóa dưới `Y = [x]G` của đường 7, nên khóa
@@ -492,9 +492,9 @@ kiểm cho mỗi `accSeq` cho mọi thành viên biết số dư với giá mộ
 - **Facade ua-rs** (`ua-rs-sign`): một handle phần khóa trong arena của ví cạnh handle `ZetherKey` hôm nay, `secret_mul` từ
   `scaas-ct` cho phép nhân phần khóa, bộ máy FROST của T3c với ciphersuite Zether ở §6, và container niêm phong (T8 / T9) để giao
   phần khóa và `σ` tới khóa KEM của UA khóa đơn riêng của các thành viên, như T16a làm cho seed PQZ [repo] [inference].
-- **Key oracle** ([CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31)) khớp một-một: `zk_mul_by_x` → giải mã từng phần kèm
+- **Key oracle** ([CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031)) khớp một-một: `zk_mul_by_x` → giải mã từng phần kèm
   DLEQ; `zk_nonce_commit(bases)` → hai nonce trên `G` và `D_acc`; `zk_response(nonce_id, challenge)` → `z_i`, thêm hệ số ràng buộc
-  và `λ_i`; quy tắc dùng một lần giữ nguyên. Một nhóm t-of-n các oracle như vậy chính là 2-of-3 của CLI-SGN-32 mà không ai ghép
+  và `λ_i`; quy tắc dùng một lần giữ nguyên. Một nhóm t-of-n các oracle như vậy chính là 2-of-3 của CLI-SGN-0032 mà không ai ghép
   lại `x` [inference].
 - **Node** vẫn không giữ khóa và không đổi: nó không bao giờ thấy một phần khóa, một nonce hay một phiên; bằng chứng hoàn chỉnh là
   một job bình thường, trực tiếp hoặc qua relay ([decisions.md](../decisions.md) về sự mù của relayer) [repo]. Kênh truyền phiên
@@ -507,7 +507,7 @@ Trên chuỗi, một `msig` không chặn được một lần tiêu Zether cổ
 1. **Nhóm ngưỡng là đa số (khuyến nghị).** t-of-n người giữ phần `x` là quyền tiêu; hợp đồng cưỡng chế điều đó bằng cách xác
    minh một bằng chứng mà chỉ t người giữ cùng nhau mới làm ra. `msig` của nhóm (nếu có) giữ tiền công khai và danh tính riêng.
 2. **Chính sách của người giữ trên envelope.** Người giữ chỉ trả lời cho một statement có `envelopeBinding` là một envelope UA do
-   `msig` của tổ chức ký (`uaExecute` / các entry có tên, [CTR-ZTH-34](../contracts/zether.md#direct-calls)) [repo]. Khi đó chuỗi
+   `msig` của tổ chức ký (`uaExecute` / các entry có tên, [CTR-ZTH-0034](../contracts/zether.md#direct-calls)) [repo]. Khi đó chuỗi
    cho thấy chữ ký `msig` trên mỗi lần tiêu qua relay, nhưng một bằng chứng DIRECT của t người giữ thông đồng vẫn qua: đây là phép
    kiểm ngoài chuỗi bổ sung, không bao giờ là hàng rào.
 3. **Một móc trên chuỗi** (một `authRef` Zether trỏ tới một `msig`, đã bỏ ở UA-6): đổi hợp đồng và registry mà lợi ít so với cách
@@ -516,13 +516,13 @@ Trên chuỗi, một `msig` không chặn được một lần tiêu Zether cổ
 ### 8.3 Đổi thành viên
 
 Một UA nhóm có thể giữ `Y` qua một lần đổi thành viên bằng **chia lại** (chia sẻ bí mật chủ động; ủy ban động như CHURP)
-[paper], điều một `msig` không làm được (ở đó đổi thành viên là một UA mới, [CTR-UA-13](../contracts/accounts.md#CTR-UA-13))
+[paper], điều một `msig` không làm được (ở đó đổi thành viên là một UA mới, [CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013))
 [repo]. Điểm vướng: t người giữ của lần chia **cũ** còn giữ phần vẫn dựng lại được `x`. Cho tới khi việc chia lại có review
 riêng, một UA nhóm mới cộng một giao dịch là con đường sạch [inference].
 
 ### 8.4 So với hôm nay và với sao lưu PQZ
 
-| | Hôm nay: một người giữ | (A′) sao lưu k-of-n của `x` | Chỉ (C) | (D) cùng (C) | PQZ hôm nay (CTR-PQZ-12 + T16a) |
+| | Hôm nay: một người giữ | (A′) sao lưu k-of-n của `x` | Chỉ (C) | (D) cùng (C) | PQZ hôm nay (CTR-PQZ-0012 + T16a) |
 |---|---|---|---|---|---|
 | Ai đọc được số dư | người giữ | người giữ (và k thành viên bất kỳ dựng lại) | t người giữ cùng nhau | điều phối viên của phiên, hoặc t người giữ | operator |
 | Ai tiêu được một mình | người giữ | người giữ | người giữ `x` (prover vẫn cần nó) | **không ai**: t người giữ | không ai (`msig` ký trên chuỗi), nhưng chỉ operator chứng minh được |
@@ -543,14 +543,14 @@ trước; với khóa tài khoản nó phải đi cùng (D).
 | Xây ngay? | **Có**: ElGamal ngưỡng với DLEQ đã có hàng chục năm | **Có, dạng prototype**: mọi bước đều tuyến tính; chưa thư viện nào làm Σ Zether hai cơ sở |
 | Cần nghiên cứu | không cho lược đồ; quy tắc trạng thái chuỗi là một điểm thiết kế | một lập luận an toàn viết ra cho FROST với thông điệp mở rộng và nonce hai cơ sở, rồi một review bên ngoài; giấu `b` khỏi mọi bên là nghiên cứu và không khuyến nghị |
 | Tác động hợp đồng | không | không (cùng verifier, transcript, `proofSystemId`, vector on-chain) |
-| Đổi quy tắc client | quy tắc chỉ-trạng-thái-chuỗi | `s`, `t_j` và khóa memo từ `σ` cho UA nhóm (câu chữ CTR-ZTH-30 / -50); khuyên roll-over `OWNER_ONLY` |
+| Đổi quy tắc client | quy tắc chỉ-trạng-thái-chuỗi | `s`, `t_j` và khóa memo từ `σ` cho UA nhóm (câu chữ CTR-ZTH-0030 / -0050); khuyên roll-over `OWNER_ONLY` |
 | Ước lượng prototype | **4–7 ngày-agent**: ciphersuite FROST Zether và DKG 1–2, phần giải mã và kết hợp 1–2, phép mở `AUDITOR` ngưỡng 1, kiểm thử có đối chứng âm và vector 1–2 | **7–10 ngày-agent** cộng thêm trên (C): tách prover 1–2, phiên hai cơ sở cho đơn, nhiều người nhận và burn 2–3, PoP và thao tác chủ qua FROST 1, dẫn xuất `σ` và khôi phục 1, xác minh native và forge cho bằng chứng chung 1–2, mutant 1 |
-| Mục tiêu đầu | auditor CTR-ZTH-41, giao cùng CLI CTR-ZTH-29 | tài khoản B2B 2-of-3 của CLI-SGN-32 |
+| Mục tiêu đầu | auditor CTR-ZTH-0041, giao cùng CLI CTR-ZTH-0029 | tài khoản B2B 2-of-3 của CLI-SGN-0032 |
 
 Ước lượng là [inference] cho một agent làm trong kho này, không tính review bên ngoài. Sao lưu (A′) khoảng 1–2 ngày-agent khi T16a
 đã xong.
 
-**Thứ tự gợi ý** [inference]: (A′) cùng hoặc sau T16a → (C) cho auditor cùng CTR-ZTH-29 → prototype (D) → review → mọi cách dùng có
+**Thứ tự gợi ý** [inference]: (A′) cùng hoặc sau T16a → (C) cho auditor cùng CTR-ZTH-0029 → prototype (D) → review → mọi cách dùng có
 giá trị thật. Xếp lịch là việc của chủ dự án.
 
 ### Câu hỏi mở cho chủ dự án
@@ -563,12 +563,12 @@ task hay thay đổi contract nào từ ghi chú này cho tới khi chủ dự �
 
 
 1. **Tài khoản Zether của một tổ chức nên là một nhóm ngưỡng (D) thay vì một người giữ?** *Khuyến nghị:* có cho tài khoản tổ chức;
-   đó là cách duy nhất để một lần tiêu Zether cổ điển cần hơn một bên, và 2-of-3 của CLI-SGN-32 đã giả định điều đó.
+   đó là cách duy nhất để một lần tiêu Zether cổ điển cần hơn một bên, và 2-of-3 của CLI-SGN-0032 đã giả định điều đó.
 2. **Seed nhóm `σ` cho `s`, `t_j` và khóa memo.** Niêm phong `σ` cho mọi người giữ, để người giữ nào cũng mở và dựng lại được các
-   giao dịch đi của nhóm? *Khuyến nghị:* có; mở rộng câu chữ CTR-ZTH-30 / CTR-ZTH-50 thành "`x`, hoặc `σ` cho khóa nhóm" (một
+   giao dịch đi của nhóm? *Khuyến nghị:* có; mở rộng câu chữ CTR-ZTH-0030 / CTR-ZTH-0050 thành "`x`, hoặc `σ` cho khóa nhóm" (một
    phán quyết của chủ dự án, vì `seed_zether = x` là một phán quyết controller còn chờ).
 3. **Ai điều phối và vì thế biết số dư?** *Khuyến nghị:* mặc định là thiết bị của thành viên khởi tạo; nền tảng chỉ khi nó giữ một
-   phần (CLI-SGN-32); không bao giờ là node.
+   phần (CLI-SGN-0032); không bao giờ là node.
 4. **Tạm thời (A′): sao lưu k-of-n `x` của một người giữ, như T16a cho PQZ?** *Khuyến nghị:* có, sau T16a, cùng mã, cảnh báo chứ
    không từ chối như T16a.
 5. **Một cổng `msig` trên chuỗi cho chi tiêu Zether?** *Khuyến nghị:* không đổi hợp đồng; khóa ngưỡng là cổng, và một chính sách
@@ -579,7 +579,7 @@ task hay thay đổi contract nào từ ghi chú này cho tới khi chủ dự �
 8. **Chế độ roll-over cho tài khoản nhóm.** *Khuyến nghị:* mặc định `OWNER_ONLY` (một Schnorr ngưỡng mỗi roll-over).
 9. **Review trước khi có giá trị thật.** *Khuyến nghị:* một review mật mã bên ngoài cho Σ ngưỡng hai cơ sở và hệ số ràng buộc trước
    mainnet 22776 hay mọi khách hàng dùng; tới lúc đó nó là UNAUDITED.
-10. **Câu chữ CLI-SGN-32** ("the memo key derives from `D^x`", ghi chú bên lề §2). *Khuyến nghị:* sửa trong một lượt docs; không
+10. **Câu chữ CLI-SGN-0032** ("the memo key derives from `D^x`", ghi chú bên lề §2). *Khuyến nghị:* sửa trong một lượt docs; không
     thuộc ghi chú này.
 11. **Kiểm bằng forge một bằng chứng chung (mới, 2026-11-06).** Cho phép một forge test chỉ để test trong
     `smartcontracts/evm/test/` đọc một bằng chứng dựng chung (bản sao `joint_transfer_bls12381.json` dưới `test/vectors/`) và gọi
@@ -587,9 +587,9 @@ task hay thay đổi contract nào từ ghi chú này cho tới khi chủ dự �
 
 ## 10. Nguồn
 
-Kho mã [repo]: [zether.md](../contracts/zether.md) (§3, §5, §8, §9, §9.1, §13, CTR-ZTH-16/19/26/29/30/34/39/40/41/46/50),
-[accounts.md](../contracts/accounts.md) (CTR-UA-07/13/14/16/22), [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md)
-(CTR-PQZ-12), [signers-clientkeys.md](../clients/signers-clientkeys.md) (CLI-SGN-10/31/32), [zether-disclosure.md](zether-disclosure.md),
+Kho mã [repo]: [zether.md](../contracts/zether.md) (§3, §5, §8, §9, §9.1, §13, CTR-ZTH-0016/0019/0026/0029/0030/0034/0039/0040/0041/0046/0050),
+[accounts.md](../contracts/accounts.md) (CTR-UA-0007/0013/0014/0016/0022), [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md)
+(CTR-PQZ-0012), [signers-clientkeys.md](../clients/signers-clientkeys.md) (CLI-SGN-0010/0031/0032), [zether-disclosure.md](zether-disclosure.md),
 [03-zether-crypto.md](03-zether-crypto.md) (U1), [pq-mpc-threshold.vi.md](pq-mpc-threshold.vi.md);
 `clients/zether-prover/src/{zether.rs,bulletproofs.rs,nonce.rs,keys.rs,schnorr.rs,api.rs}`;
 `smartcontracts/evm/src/zether/{ZetherTranscript.sol,ZetherLib.sol,ZetherLayer.sol}`; nhánh `ua-rs-sign`:

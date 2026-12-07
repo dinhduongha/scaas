@@ -8,11 +8,11 @@ import {UAKinds} from "../ua/UAKinds.sol";
 import {PqGroupBase} from "../pqgroup/PqGroupBase.sol";
 import {PqGroupTree} from "../pqgroup/PqGroupTree.sol";
 
-/// @title What `PqChat` and its body module `PqChatTopics` share (CTR-TOK-30, plan 3c 3C-D2): the ERC-7201 namespace
+/// @title What `PqChat` and its body module `PqChatTopics` share (CTR-TOK-0030, plan 3c 3C-D2): the ERC-7201 namespace
 ///        `scaas.pqchat`, the clone's chain values (`ChainEnv`, 3C-D1), the signature check, the nonce bitmaps and the
 ///        SSTORE2 blobs (3C-D3). The module runs by `DELEGATECALL` in the clone's context, so both read one state and one
-///        env. The group code (epochs, wraps, lists, nonces, blobs, the env read) is `PqGroupBase`'s (CTR-PQV-12), reached
-///        through this namespace by the hooks below; the TreeKEM mode's tree (`PqGroupTree`, CTR-CHAT-26) through the namespace
+///        env. The group code (epochs, wraps, lists, nonces, blobs, the env read) is `PqGroupBase`'s (CTR-PQV-0012), reached
+///        through this namespace by the hooks below; the TreeKEM mode's tree (`PqGroupTree`, CTR-CHAT-0026) through the namespace
 ///        `scaas.pqchat.tree`, with PqChat's typehashes, bounds and errors. **UNAUDITED.**
 abstract contract PqChatCore is PqGroupBase, PqGroupTree {
     struct Topic {
@@ -26,10 +26,10 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
     struct Entry {
         address record; // the original's head blob; 0 = unknown
         uint32 depth;
-        uint64 postedAt; // CTR-CHAT-29: the block time the original landed, in the slot's free 64 bits
+        uint64 postedAt; // CTR-CHAT-0029: the block time the original landed, in the slot's free 64 bits
     }
 
-    /// @dev CTR-CHAT-29: an edit's head blob and the block time it landed, one slot (was the `address` alone).
+    /// @dev CTR-CHAT-0029: an edit's head blob and the block time it landed, one slot (was the `address` alone).
     struct Version {
         address record;
         uint64 editedAt;
@@ -54,7 +54,7 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
     struct S {
         bytes32 ownerUA;
         bool initialized;
-        uint8 sigStore; // CTR-CHAT-23: SIG_NONE or SIG_SSTORE2, fixed at `initialize`
+        uint8 sigStore; // CTR-CHAT-0023: SIG_NONE or SIG_SSTORE2, fixed at `initialize`
         mapping(bytes32 => Epoch) epochs;
         mapping(bytes32 => bytes32) childOf;
         mapping(bytes32 => mapping(uint256 => uint256)) nonces;
@@ -75,10 +75,10 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
         mapping(bytes32 => bytes32[]) sessions; // per UA (owner 2026-11-10)
         mapping(bytes32 => bytes32[]) chain; // per session: its epochs >= 1 in completion order (epoch 0 implied)
         mapping(bytes32 => address[]) removals; // P48: per epoch, its `remove` records
-        mapping(bytes32 => address[]) leaves; // CTR-CHAT-23: per epoch, its `leave` records (`sstore2` only)
+        mapping(bytes32 => address[]) leaves; // CTR-CHAT-0023: per epoch, its `leave` records (`sstore2` only)
     }
 
-    /// @dev CTR-CHAT-23: the signature-storage modes, PQZ's numbering (`NONE` 0, `LOG` 1, `SSTORE2` 2); no log mode here.
+    /// @dev CTR-CHAT-0023: the signature-storage modes, PQZ's numbering (`NONE` 0, `LOG` 1, `SSTORE2` 2); no log mode here.
     uint8 internal constant SIG_NONE = 0;
     uint8 internal constant SIG_SSTORE2 = 2;
 
@@ -87,7 +87,7 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
 
     /// @dev `PqGroupTree`'s namespace for PqChat: ERC-7201 of `scaas.pqchat.tree` (the app's id `scaas.pqchat` + `.tree`).
     bytes32 internal constant TREE_SLOT = 0x6dbf1a211620db3f6ac9abbc89a5beccc42b16cce14417bf002a104ad4e19c00;
-    /// @dev CTR-CHAT-27 C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-33, owner 2026-11-30: the size per session,
+    /// @dev CTR-CHAT-0027 C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-0033, owner 2026-11-30: the size per session,
     ///      fixed in the signed record): leaf positions of one tree session, 512 (depth 9) or 1,024 (depth 10); C24: its
     ///      admins and its `sealedInfo` (the sealed form of the 4,096-B padding bucket).
     uint256 internal constant TREE_LEAVES_512 = 512;
@@ -96,7 +96,7 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
     uint256 internal constant TREE_INFO_MAX = 4124;
     /// @dev C10, C21: adds plus removes per commit, and the leaves one head may owe to removals (owner 2026-11-25: 32 ->
     ///      20, so the one-transaction commit of the last live leaf fits 2^24 with an ML-DSA-87 author at 512 leaves); in a
-    ///      session of 1,024, 8 (ARCH-POS-33, the controller call of plan gas-8037 T2 step 3b: every row of the harness fits
+    ///      session of 1,024, 8 (ARCH-POS-0033, the controller call of plan gas-8037 T2 step 3b: every row of the harness fits
     ///      2^24 regular with an ML-DSA-65 author at 8 changes, and 8 = `KEYS_PER_UA_MAX` keeps one UA's removal in one
     ///      commit).
     uint256 internal constant TREE_CHANGES_MAX = 20;
@@ -180,19 +180,19 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
         _chatFail(F_SHAPE, a, b);
     }
 
-    /// @dev A session in the TreeKEM mode (CTR-CHAT-26): its tree is open from `createSession` on.
+    /// @dev A session in the TreeKEM mode (CTR-CHAT-0026): its tree is open from `createSession` on.
     function _isTree(bytes32 sessionId) internal view returns (bool) {
         return _tree(sessionId).treeId != 0;
     }
 
     /// @dev A flat session's entry: on a tree session `PqChatModeEntry` names its `groupMode` as the tree holds it (1, or 2
-    ///      with path-less Adds, ARCH-POS-33).
+    ///      with path-less Adds, ARCH-POS-0033).
     function _flatOnly(bytes32 sessionId) internal view {
         Tree storage t = _tree(sessionId);
         if (t.treeId != 0) revert IPqChat.PqChatModeEntry(t.pathlessAdds ? 2 : 1);
     }
 
-    /// @dev ARCH-POS-33 (owner 2026-11-30): a session of 1,024 leaves takes no ML-DSA-87 signer on its tree records (the
+    /// @dev ARCH-POS-0033 (owner 2026-11-30): a session of 1,024 leaves takes no ML-DSA-87 signer on its tree records (the
     ///      session record, a commit, `treeLeave`, `treeRemove`): with that verify its commits miss 2^24 regular gas whatever
     ///      `TREE_CHANGES_MAX` is. The signer's kind is the registry's (`holderOf`).
     function _treeSigner(IUARegistry reg, Tree storage t, bytes32 ua) internal view {
@@ -213,7 +213,7 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
         }
     }
 
-    /// @dev Every `PqGroupBase` code to its `PqChat` error (CTR-PQV-12: the selectors unchanged), for `PqChat` and the tree
+    /// @dev Every `PqGroupBase` code to its `PqChat` error (CTR-PQV-0012: the selectors unchanged), for `PqChat` and the tree
     ///      module; the env and nonce codes as `_fail` here.
     function _chatFail(uint8 code, uint256 a, uint256 b) internal pure {
         if (code == F_SHAPE) revert IPqChat.PqChatShape();
@@ -245,7 +245,7 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
         return _word(ep.record, uint256(_word(ep.record, 0)) + 32);
     }
 
-    // ------------------------------------------------------------------ CTR-CHAT-23: the kept signatures
+    // ------------------------------------------------------------------ CTR-CHAT-0023: the kept signatures
 
     /// @dev An `sstore2` instance keeps each signed record as `abi.encode(record, sigHash, sig)`.
     function _keep() internal view returns (bool) {

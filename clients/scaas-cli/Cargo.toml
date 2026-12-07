@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The CLI `scaas` (CLI-SDK-17; spec docs/superpowers/specs/2026-11-17-scaas-sdk.md §20; plan T22): one command per SDK call over
+# The CLI `scaas` (CLI-SDK-0017; spec docs/superpowers/specs/2026-11-17-scaas-sdk.md §20; plan T22): one command per SDK call over
 # `scaas-sdk`, no logic of its own. UNAUDITED.
 [package]
 name = "scaas-cli"
@@ -8,19 +8,19 @@ edition = "2021"
 rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
-description = "scaas: the command line over scaas-sdk (CLI-SDK-17). UNAUDITED."
+description = "scaas: the command line over scaas-sdk (CLI-SDK-0017). UNAUDITED."
 
 [[bin]]
 name = "scaas"
 path = "src/main.rs"
 
 [features]
-# a chain profile file from the command line (`--chain-profiles`), only in a development build, which says so on every run (CLI-SDK-17, R17)
+# a chain profile file from the command line (`--chain-profiles`), only in a development build, which says so on every run (CLI-SDK-0017, R17)
 dev-chain-profiles = ["scaas-sdk/dev-chain-profiles"]
 
 [dependencies]
 # the SDK's shipped surface; never its test feature `vectors` (scripts/check_test_features.py), never `raw-native` or
-# `opaque-calls` (no input that signs undecoded bytes, as CLI-TUI-17)
+# `opaque-calls` (no input that signs undecoded bytes, as CLI-TUI-0017)
 scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
   "vault",
   "account",
@@ -45,7 +45,7 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
   "soroban",
   "sui",
   "ton",
-  # the user profiles (CLI-UPR-16; plan W6): every command runs inside one profile of the root
+  # the user profiles (CLI-UPR-0016; plan W6): every command runs inside one profile of the root
   "user-profile",
 ] }
 # plan T42: every family, as the SDK features above

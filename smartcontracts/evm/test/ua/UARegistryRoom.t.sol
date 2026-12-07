@@ -179,7 +179,7 @@ contract UARegistryRoomTest is UARegistryBase {
         string memory art = _artifact();
         string[] memory sigs = vm.parseJsonKeys(art, ".methodIdentifiers");
         string[] memory pinned = vm.parseJsonStringArray(vm.readFile(ROWS), ".abi.methods");
-        // Tasks 25a and 25b (ZAP-54) add the payment KEM record's and the payment request's entries; every recorded one stays
+        // Tasks 25a and 25b (ZAP-0054) add the payment KEM record's and the payment request's entries; every recorded one stays
         string[10] memory added = [
             "paymentKemAt(bytes32,uint8,uint64)",
             "paymentKemCount(bytes32,uint8)",
@@ -193,7 +193,7 @@ contract UARegistryRoomTest is UARegistryBase {
             "setPaymentKemKey(bytes32,uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"
         ];
         assertEq(sigs.length, pinned.length + added.length, "the face declares the recorded entries and Tasks 25a-25b'");
-        // Task 25c (ZAP-54): `UAAttrs.paymentKems` moved the six registration entries; each recorded one has its new form
+        // Task 25c (ZAP-0054): `UAAttrs.paymentKems` moved the six registration entries; each recorded one has its new form
         string memory o = "(bytes,bytes32,(uint8,bytes,bytes32),bytes32)";
         string memory n =
             "(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[])";

@@ -5,7 +5,7 @@ import {ITradeToken} from "../trade/ITradeToken.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Kind `WRAPPED` (CTR-TOK-21): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-26).
+/// @title Kind `WRAPPED` (CTR-TOK-0021): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-0026).
 /// @notice Events and errors raised by `WrappedLib` (an external library) are declared here so that they are in the
 ///         token ABI. The creation config is `IFactoryToken.TokenConfig` (`legs`, `rate`).
 interface IWrappedToken {
@@ -67,12 +67,12 @@ interface IWrappedToken {
     event Unwrapped(
         address indexed account, address indexed underlying, address recipient, uint256 burned, uint256 underlyingOut
     );
-    /// @notice `unwrapToUA` (accounts.md CTR-UA-28): `account` is `UA_POOL` under a derived subject (its burn's
+    /// @notice `unwrapToUA` (accounts.md CTR-UA-0028): `account` is `UA_POOL` under a derived subject (its burn's
     ///         `UATransfer(ua, 0)` names the UA).
     event UnwrappedToUA(
         address indexed account, address indexed underlying, bytes32 indexed to, uint256 burned, uint256 out
     );
-    /// @notice `mtxWrapOrder` (CTR-TOK-20, UA-5b): `to` is credited `minted`: the order's `destination` (or `from`) and the
+    /// @notice `mtxWrapOrder` (CTR-TOK-0020, UA-5b): `to` is credited `minted`: the order's `destination` (or `from`) and the
     ///         units net of the submitter's fee (W-Q).
     event UAWrapped(bytes32 indexed to, address indexed underlying, uint256 underlyingIn, uint256 minted);
     event ReserveAdded(address indexed from, address indexed underlying, uint256 amount);
@@ -88,7 +88,7 @@ interface IWrappedToken {
         bytes32 indexed by, uint64 eta, WrapLegLimits[] legs, bool netUnwrap, bool wrapList, bool unwrapList
     );
     event WrapMemberSet(bytes32 indexed account, bytes32 indexed by, bool canWrap, bool canUnwrap);
-    /// @notice Round 3zc (CTR-GOV-30): a cap change proposed (applies at `eta`, in `[eta, eta + grantDelay]`) or applied.
+    /// @notice Round 3zc (CTR-GOV-0030): a cap change proposed (applies at `eta`, in `[eta, eta + grantDelay]`) or applied.
     event MaxSupplyProposed(bytes32 indexed by, uint256 maxSupply, uint64 eta);
     event MaxSupplySet(bytes32 indexed by, uint256 oldMaxSupply, uint256 newMaxSupply);
     event MaxWrapSupplyProposed(bytes32 indexed by, uint256 maxWrapSupply, uint64 eta);
@@ -124,11 +124,11 @@ interface IWrappedToken {
     error RateChangeUndercollateralized(uint256 collateral, uint256 supply);
     error RateDecreaseWithDisabledLeg();
     error WrapPausedForRateChange(address u);
-    /// @notice `msg.value` must equal `used` (`previewWrap(amount)`, CTR-TOK-04 Change) on the native leg and be 0 on any
-    ///         other leg (CTR-TOK-26).
+    /// @notice `msg.value` must equal `used` (`previewWrap(amount)`, CTR-TOK-0004 Change) on the native leg and be 0 on any
+    ///         other leg (CTR-TOK-0026).
     error NativeValueMismatch(uint256 value, uint256 expected);
-    /// @notice `mtxWrapOrder` (CTR-TOK-20): a signature cannot carry coin; the order must buy this token; the underlying
-    ///         must deliver exactly `used` (`previewWrap(o.amount)`, CTR-TOK-04 Change).
+    /// @notice `mtxWrapOrder` (CTR-TOK-0020): a signature cannot carry coin; the order must buy this token; the underlying
+    ///         must deliver exactly `used` (`previewWrap(o.amount)`, CTR-TOK-0004 Change).
     error NativeNotGasless();
     error WrapOrderInvalid(address receiveToken);
     error WrapReceivedMismatch(uint256 expected, uint256 received);
@@ -155,7 +155,7 @@ interface IWrappedToken {
     error WrapControlActive(uint8 bit);
     /// @notice An unwrap check with no subject (`holder == 0`) on a token with a wrap control on.
     error WrapSubjectZero();
-    /// @notice Round 3zc (CTR-GOV-30): a wrap would bring `totalWrapped()` to `totalWrapped` above a non-zero `maxWrapSupply`.
+    /// @notice Round 3zc (CTR-GOV-0030): a wrap would bring `totalWrapped()` to `totalWrapped` above a non-zero `maxWrapSupply`.
     error MaxWrapSupplyExceeded(uint256 totalWrapped, uint256 maxWrapSupply);
     /// @notice Creation: a non-zero `maxWrapSupply` above a non-zero `maxSupply`.
     error MaxWrapSupplyInvalid();
@@ -173,13 +173,13 @@ interface IWrappedToken {
         external
         returns (uint256 out, uint256 burned);
     function addReserve(address underlying, uint256 amount) external payable;
-    /// @notice `wrap(underlying, amount)` minted into the registered SIGNING UA `to` (CTR-UA-28).
+    /// @notice `wrap(underlying, amount)` minted into the registered SIGNING UA `to` (CTR-UA-0028).
     function wrapToUA(address underlying, uint256 amount, bytes32 to) external payable returns (uint256 minted);
     /// @notice `unwrap(underlying, …)` paid into `to` in the leg's UA ledger; the leg must be a SCaaS ledger token.
     function unwrapToUA(address underlying, uint256 wrapped, bytes32 to, uint256 minOut)
         external
         returns (uint256 out, uint256 burned);
-    /// @notice Wrap a SCaaS underlying by the holder's `UAWrapOrder` (CTR-TOK-20, UA-5b; R39): the order is the
+    /// @notice Wrap a SCaaS underlying by the holder's `UAWrapOrder` (CTR-TOK-0020, UA-5b; R39): the order is the
     ///         underlying's `UATradeOrder` with `dex` = `receiveToken` = this token; a derived holder needs a ledger
     ///         underlying, and a leg with no `mtxTrade` is refused (`UALegNotLedger` both); `minted − fee` to `o.destination` (0 ⇒ `o.from`), a derived id into the UA
     ///         ledger; `fee` pays the submitter in minted units.
@@ -226,7 +226,7 @@ interface IWrappedToken {
         IUARegistry.UASig calldata auth
     ) external returns (bytes memory);
     /// @notice A hybrid's issuer (spec §5.2): `MINTABLE` and its holder, under `maxSupply`, into a public balance. Every role
-    ///         holder's direct entry names the token's chain word `chainUid_` (CTR-GOV-28 Change, round 3zb + 3zc): a holder
+    ///         holder's direct entry names the token's chain word `chainUid_` (CTR-GOV-0028 Change, round 3zb + 3zc): a holder
     ///         with another word is refused (`ChainUidMismatch`) before any write; a caller without the power keeps its
     ///         refusal of before.
     function mint(address to, uint256 amount, bytes32 chainUid_) external;
@@ -237,7 +237,7 @@ interface IWrappedToken {
     function executeRate(bytes32 chainUid_) external;
     /// @notice Group 3l (§6): the owner's limits of every leg (in leg order), the net rule and the two lists; a wrap-side
     ///         relaxation or an unwrap-side tightening waits the factory's `noticePeriod()` (two calls), the rest applies
-    ///         at once. Reached through `GovernanceRouter`. The admin, then the chain word (CTR-GOV-28), before any write.
+    ///         at once. Reached through `GovernanceRouter`. The admin, then the chain word (CTR-GOV-0028), before any write.
     function setWrapLimits(
         WrapLegLimits[] calldata legs,
         bool netUnwrap,
@@ -247,7 +247,7 @@ interface IWrappedToken {
     ) external;
     /// @notice Bit 26's holder: `account`'s membership of the wrapper and unwrapper lists, at once.
     function setWrapMember(bytes32 account, bool canWrap, bool canUnwrap, bytes32 chainUid_) external;
-    /// @notice Round 3zc (CTR-GOV-30), bit 31: the admin changes a hybrid's `maxSupply` (never to 0) or any wrapped kind's
+    /// @notice Round 3zc (CTR-GOV-0030), bit 31: the admin changes a hybrid's `maxSupply` (never to 0) or any wrapped kind's
     ///         `maxWrapSupply` (0: no wrap cap), both directions, after the token's `grantDelay` in two calls of the same
     ///         value (the first proposes; a `grantDelay` of 0 applies at once); the floors checked at the apply.
     function setMaxSupply(uint256 newMaxSupply, bytes32 chainUid_) external;
@@ -262,7 +262,7 @@ interface IWrappedToken {
     function collateralValue() external view returns (uint256);
     /// @notice The hybrid's cap on `totalSupply()`, wraps included; 0 = not a hybrid, fully backed (spec §5.5).
     function maxSupply() external view returns (uint256);
-    /// @notice Round 3zc (CTR-GOV-30): the wrap cap (0 = none) and the wrapped units outstanding through wraps, all legs.
+    /// @notice Round 3zc (CTR-GOV-0030): the wrap cap (0 = none) and the wrapped units outstanding through wraps, all legs.
     function maxWrapSupply() external view returns (uint256);
     function totalWrapped() external view returns (uint256);
     /// @notice Σ ⌊reserve_i · q_i⌋ over the legs (`collateralValue()`'s sum), to compare with `totalSupply()`.

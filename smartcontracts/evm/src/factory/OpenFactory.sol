@@ -14,9 +14,9 @@ import {RescueLib} from "../governance/RescueLib.sol";
 import {UAAdmin} from "../governance/UAAdmin.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title `OpenFactory` (CTR-TOK-03, CTR-TOK-25, CTR-TOK-29): the one token factory of a chain (plan 5g-Z2), at the same
+/// @title `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025, CTR-TOK-0029): the one token factory of a chain (plan 5g-Z2), at the same
 ///        address on every chain.
-/// @notice Anyone creates tokens and DEXes; the admin (a UA, `UAAdmin`: round 3r, CTR-GOV-23) configures the chain once
+/// @notice Anyone creates tokens and DEXes; the admin (a UA, `UAAdmin`: round 3r, CTR-GOV-0023) configures the chain once
 ///         (`configureChain`: `chain_uid`, the notice period, the router), publishes deployment environments
 ///         (`publishTokenEnv`, versioned per kind, never changed), approves releases by hash (`approve*`), from which anyone
 ///         deploys them from init code (`deployTokenImplementation`, `deployDexImplementation`: the factory's own
@@ -31,9 +31,9 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 ///         then `chainUid()` must be this factory's. `initArgs` and every kind-specific check (flags, legs, the Zether /
 ///         PQZ verifier and chain gates) are the implementation's. The admin is the trust root for code (an `msig` or a
 ///         PQ UA through the router after `configureChain`, spec §5.5). **Zether, PQZ and the admin are UNAUDITED.**
-///         The index (CTR-TOK-27, factory index spec §2): one record per created contract and two append-only lists per
+///         The index (CTR-TOK-0027, factory index spec §2): one record per created contract and two append-only lists per
 ///         class (all, by creator), written in the creating call, read by paged views; no owner information (round 3r
-///         R1, CTR-GOV-23): the factory reads no admin of anything it creates.
+///         R1, CTR-GOV-0023): the factory reads no admin of anything it creates.
 contract OpenFactory is IOpenFactory, UAAdmin {
     /// @dev `Created` without `addr` (the key), two slots: creator, class ‖ kind ‖ version ‖ block ‖ time.
     struct Rec {
@@ -58,7 +58,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     bytes32 private constant _TAG_DEX = keccak256("scaas.factory.release.dex");
     bytes32 private constant _TAG_CLASS = keccak256("scaas.factory.release.class");
     /// @dev EIP-165's stipend for one `supportsInterface` probe, and the floor's margin above `30,000 × 64 / 63` for the
-    ///      work between the floor check and the `STATICCALL` (SigCheck's rule, CTR-DEX-08).
+    ///      work between the floor check and the `STATICCALL` (SigCheck's rule, CTR-DEX-0008).
     uint256 private constant _PROBE_GAS = 30_000;
     uint256 private constant _PROBE_GAS_MARGIN = 5_000;
     /// @dev The most `libs` an env takes (spec §5.4, the node's decode bound; the largest env at T15, kind 13's, has 17).
@@ -131,7 +131,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     }
 
     /// @dev The deprecations and kind switches (Fable D P3-2), the deploys and `renounceAdmin` (Fable recheck-2 P3-1),
-    ///      `transferAdmin`, `setChainEntries`, the env publishes and `revokeApproval` (CTR-GOV-27): `configured` and the
+    ///      `transferAdmin`, `setChainEntries`, the env publishes and `revokeApproval` (CTR-GOV-0027): `configured` and the
     ///      caller's `chainUid_` this factory's, so a native admin's direct call is void on a sibling with the same chain
     ///      id (the approvals bind it the same way).
     modifier onChain(bytes32 chainUid_) {
@@ -147,7 +147,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     // ------------------------------------------------------------------ the chain (chain-neutral spec §3.1)
 
     /// @notice Admin only (direct: before it there is no router), once. `chainUid_` must equal the derived word of the
-    ///         genesis hash and `block.chainid` (`ChainUid.derive`, NET-ALL-22) whenever the EVM can prove the genesis
+    ///         genesis hash and `block.chainid` (`ChainUid.derive`, NET-ALL-0022) whenever the EVM can prove the genesis
     ///         (`BLOCKHASH(0)` within 256 blocks, else EIP-2935; no answer is nothing to compare); a reference block
     ///         `refBlock ≠ 0` must have the hash `refHash` on this chain (no answer is a mismatch), which ties the
     ///         transaction to this chain against a sibling with the same chain id (Fable P1-1); a router has the code
@@ -164,7 +164,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (chainUid != bytes32(0)) revert ChainAlreadyConfigured();
         if (chainUid_ == bytes32(0)) revert ChainUidZero();
         if (noticePeriod_ > MAX_NOTICE_PERIOD) revert NoticePeriodTooLong(noticePeriod_);
-        // the genesis (derived word, NET-ALL-22) and the reference block: `OpenFactoryLib` (the size split, owner 2026-12-02)
+        // the genesis (derived word, NET-ALL-0022) and the reference block: `OpenFactoryLib` (the size split, owner 2026-12-02)
         OpenFactoryLib.checkChain(chainUid_, refBlock, refHash);
         // the router's code hash, chain, registry, clone hash and `factory()` (G-3): `OpenFactoryLib` (the size split)
         if (govRouter_ != address(0)) {
@@ -293,7 +293,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         _renounceAdmin();
     }
 
-    /// @notice CTR-GOV-26 (owner 2026-11-12): anyone; this contract holds nothing by design, so the whole balance of
+    /// @notice CTR-GOV-0026 (owner 2026-11-12): anyone; this contract holds nothing by design, so the whole balance of
     ///         `asset` (`address(0)`: the native coin) goes to `RescueLib.SCAAS_DEV_RESCUE`, `IRescuable.Rescued`.
     function rescue(address asset) external {
         RescueLib.all(asset, RescueLib.SCAAS_DEV_RESCUE);
@@ -631,7 +631,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         return _byUnderlying[underlying][index];
     }
 
-    // ------------------------------------------------------------------ DEX (CTR-DEX-24)
+    // ------------------------------------------------------------------ DEX (CTR-DEX-0024)
 
     function deployDexImplementation(
         uint64 version,
@@ -713,7 +713,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         return r.contractClass == CLASS_DEX ? r.version : 0;
     }
 
-    // ------------------------------------------------------------------ the generic catalogue (index spec §8, CTR-TOK-28)
+    // ------------------------------------------------------------------ the generic catalogue (index spec §8, CTR-TOK-0028)
 
     function publishClassEnv(
         uint16 contractClass,
@@ -761,7 +761,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
 
     /// @dev The generic release `id`: `CREATE2` of `initcode ‖ abi.encode(id, factory, implArgs)` under the salt
     ///      `keccak256(abi.encode("release", id))`, then its checks (`_checkRelease`) and its body modules
-    ///      (`_checkModules`, CTR-TOK-30: every class's release, owner 2026-11-10).
+    ///      (`_checkModules`, CTR-TOK-0030: every class's release, owner 2026-11-10).
     function _newRelease(
         uint32 d,
         ReleaseId calldata id,
@@ -907,7 +907,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     }
 
     /// @dev Steps 5-6: the clone's `factoryInfo()` names this factory, this chain, the release and `initialized`; then
-    ///      `InstanceCreated` (the record was written before the initializer, CTR-GOV-33 G-1).
+    ///      `InstanceCreated` (the record was written before the initializer, CTR-GOV-0033 G-1).
     function _recordInstance(address instance, bytes32 creatorId, ReleaseId calldata id, address impl) private {
         (bool got, FactoryInfo memory fi) = _factoryInfo(instance);
         if (
@@ -924,7 +924,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         }
     }
 
-    // ------------------------------------------------------------------ the index (CTR-TOK-27)
+    // ------------------------------------------------------------------ the index (CTR-TOK-0027)
 
     function infoOf(address c) external view returns (Created memory) {
         return _created(c);
@@ -967,7 +967,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         // the env names its registry and its `SmartKeyAccount` implementation, or none (spec §13.4)
         if (govRouter != address(0)) {
             address reg = uaRegistry();
-            // spec 2026-11-19-registry-verify-only-kinds §10 (CTR-UA-67): or a later generation of the router's registry's line
+            // spec 2026-11-19-registry-verify-only-kinds §10 (CTR-UA-0067): or a later generation of the router's registry's line
             if (env.registry != address(0) && env.registry != reg && !_lineReaches(env.registry, reg)) {
                 revert EnvRegistryMismatch(reg, env.registry);
             }
@@ -1034,7 +1034,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         _validateEnv(implementation, env);
     }
 
-    /// @dev T66b §4.5, CTR-TOK-30: every body module the release names in `modules()` is one of env `v`'s `libs`, whose
+    /// @dev T66b §4.5, CTR-TOK-0030: every body module the release names in `modules()` is one of env `v`'s `libs`, whose
     ///      code hashes `_deploy` checked; an answer that is not one ABI-encoded `address[]` is `ModulesUnreadable`. Every
     ///      release of every class answers (an empty list allowed), read once here: its answer is fixed by its code.
     function _checkModules(address implementation, uint32 domain, uint16 v) private view {
@@ -1204,7 +1204,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     }
 
     /// @dev The generic gate (the kind enabled), the CREATE3 clone with its env, its record (before any of its code runs:
-    ///      CTR-GOV-33 G-1, so `registryFor` is fixed for the whole transaction), `initialize` with the creator's
+    ///      CTR-GOV-0033 G-1, so `registryFor` is fixed for the whole transaction), `initialize` with the creator's
     ///      `initArgs`, the `chainUid()` post-check (an unregistered implementation's code is unvetted: what it reports as
     ///      its domain salt must be this factory's), then the leg index and the event from the
     ///      token's own views (no `admin()` read: 3r R1).

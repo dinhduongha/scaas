@@ -199,7 +199,7 @@ async fn a_later_endpoint_is_checked_by_endpoint_0s_root_hash() {
     );
 }
 
-// ------------------------------------------------------------ the zero state (chain-uid-derived T7b, NET-ALL-22)
+// ------------------------------------------------------------ the zero state (chain-uid-derived T7b, NET-ALL-0022)
 //
 // Recorded 2026-12-03: TON Center v2 `getMasterchainInfo` of `https://toncenter.com/api/v2/getMasterchainInfo` (mainnet) and
 // `https://testnet.toncenter.com/api/v2/getMasterchainInfo` (testnet), trimmed to `ok` and `result.init` (the masterchain zero
@@ -304,7 +304,7 @@ fn the_recorded_zero_states() {
 
 /// A TON Center of another zero state (mainnet's) is not this network: endpoint 0 answers nothing, a later endpoint is
 /// dropped. The configured one answers; one serving no v2 is this network as before (the chain profile constant for endpoint
-/// 0, CLI-RPC-03).
+/// 0, CLI-RPC-0003).
 #[tokio::test]
 async fn a_ton_center_of_another_zero_state_is_dropped() {
     let (main, test, none) = (

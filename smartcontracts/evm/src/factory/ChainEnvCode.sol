@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "./IFactoryToken.sol";
 
-/// @title An instance's chain environment in its own code (CTR-TOK-29, chain-neutral spec §2.1, option I): the one format
+/// @title An instance's chain environment in its own code (CTR-TOK-0029, chain-neutral spec §2.1, option I): the one format
 ///        and the one decoder.
 /// @notice The runtime code of every factory-made instance is the 45-byte EIP-1167 proxy followed by its `ChainEnv` (the
 ///         "ERC-1167 with immutable arguments" layout of Solady's `LibClone`; no dependency):

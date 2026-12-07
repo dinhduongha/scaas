@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-native: the fixed-randomness rows of native.json (test-only, feature `vectors`; CLI-UAL-02: a release build draws the
+//! ua-rs-native: the fixed-randomness rows of native.json (test-only, feature `vectors`; CLI-UAL-0002: a release build draws the
 //! Taproot `aux` and the sr25519 `r` from the OS RNG and never takes them from a caller) and the published Taproot known answers
 //! (BIP-340 test-vectors.csv, BIP-341 keyPathSpending with a null Merkle root), through the release signers' own code. UNAUDITED.
 use scaas_ua::wallet::{

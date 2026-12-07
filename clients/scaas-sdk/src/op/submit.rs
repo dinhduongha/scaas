@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Sign, write ahead, send (spec §13.4, CLI-SDK-09; owner 2026-11-19, ruling A): sign → write the row (state `signed`) →
+//! Sign, write ahead, send (spec §13.4, CLI-SDK-0009; owner 2026-11-19, ruling A): sign → write the row (state `signed`) →
 //! simulate a self-relay's signed calldata → send → state `sent`. Nothing signed leaves the SDK before its row is written (the
 //! simulation sends the signed calldata to an endpoint). `submit` returns once the row is written; the simulation and the send
 //! run on as a task and report as `Event::OpState`, never as `submit`'s error: a refused simulation is `InFlight { SimRefused }`,
 //! the operation tracked to a chain fact like any other. A row still `signed` after a restart is sent by `resume` (unless its
 //! simulation was refused); a row `sent` is sent again only by the user's `resend`, the same bytes.
 //!
-//! An `OFFCHAIN` PQZ debit (CTR-PQZ-81, CLI-SDK-10; core-l0 D-1, E-1, G-1, G-4, G-5, codex G-2 / D-4) is written ahead with
+//! An `OFFCHAIN` PQZ debit (CTR-PQZ-0081, CLI-SDK-0010; core-l0 D-1, E-1, G-1, G-4, G-5, codex G-2 / D-4) is written ahead with
 //! its verdict request, which stays on the row: its verdict is asked after the write and attached before any send. A verdict
 //! refused or unreachable is no `submit` error: `submit` answers the row's id, its state `InFlight { VerdictPending }` and
 //! `Op::refusal` the reason, nothing has left the SDK; `resume` and `resend` ask again (an explicit `resend` that still gets
@@ -442,7 +442,7 @@ impl Op {
                         return Err(e);
                     }
                 };
-                // an `OFFCHAIN` PQZ debit (CTR-PQZ-81, CLI-SDK-10): written ahead as signed, its verdict asked after
+                // an `OFFCHAIN` PQZ debit (CTR-PQZ-0081, CLI-SDK-0010): written ahead as signed, its verdict asked after
                 let pending = match (&prepared.t.verdict, parts) {
                     (None, _) => None,
                     (Some(request), Some((sig, extra))) => Some(
@@ -743,7 +743,7 @@ impl Op {
 }
 
 impl Op {
-    /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-10: an at-send row never sent ends as any unsent
+    /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
     /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
     /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
     /// it).
@@ -930,7 +930,7 @@ async fn ensure(sdk: &Sdk, row: &mut Row, resign: bool) -> Result<(), SdkError> 
     Ok(())
 }
 
-/// The checked verdict of an `OFFCHAIN` PQZ debit (CTR-PQZ-81, CLI-SDK-10): asked of the chain profile's verifiers by the row's
+/// The checked verdict of an `OFFCHAIN` PQZ debit (CTR-PQZ-0081, CLI-SDK-0010): asked of the chain profile's verifiers by the row's
 /// stored request, checked ([`crate::confidential`]'s `request_verdict` rules), attached as the entry's `pqzVerdict` beside the
 /// holder's own signatures (`pqzAuth` binds the statement and the proof, never the verdict), the job and calldata rebuilt, the
 /// verdict kept as `attached` beside the request (which stays: core-l0 E-1); a self-relay's transaction signed then
@@ -1149,7 +1149,7 @@ fn nonce_taken(sdk: &Sdk, row: &Row) -> bool {
 
 /// One send's detail, with a refused simulation's reason (EXTRA (i)).
 async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
-    // an `OFFCHAIN` debit is never sent without its verdict (CTR-PQZ-81)
+    // an `OFFCHAIN` debit is never sent without its verdict (CTR-PQZ-0081)
     if awaiting(row) {
         return Err(SdkError::VerdictRefused);
     }
@@ -1207,7 +1207,7 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), S
     };
     let detail = match outcome {
         SubmitOutcome::Queued { .. } => InFlight::Queued,
-        // review T26 B-6 (CLI-RPC-09): an unreachable gateway may not have it; every gateway refusing has given it up
+        // review T26 B-6 (CLI-RPC-0009): an unreachable gateway may not have it; every gateway refusing has given it up
         SubmitOutcome::NotQueued { outcomes }
             if outcomes
                 .iter()

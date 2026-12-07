@@ -211,7 +211,7 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(chain_id),
-        // the word block 0 and the chain id derive (NET-ALL-22)
+        // the word block 0 and the chain id derive (NET-ALL-0022)
         chain_uid: {
             let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
             let g: [u8; 32] = alloy::hex::decode(g.trim_start_matches("0x"))
@@ -1311,7 +1311,7 @@ async fn a_second_app_core_is_kept_apart() {
     );
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (1)): KEM key rotation and an `msig` admin with a native member, V10e's rows. B stores
+/// Owner 2026-11-22 (CLI-PQV-0015 (1)): KEM key rotation and an `msig` admin with a native member, V10e's rows. B stores
 /// KEM key version 1 through the SDK's `prepare_set_kem_key` (the registry's `setKemKey` check); A wraps the next epoch to it
 /// (`member_key` reads `kemKeyOf`); B opens the old epoch by its version-0 key and the new one by version 1, and reads every
 /// item. Then, in both modes, an `msig` M of A's UA and A's native EVM key (threshold 2, both slots accepted at registration)
@@ -1534,7 +1534,7 @@ async fn kem_rotation_and_msig_admin() {
         "both slots accepted"
     );
     say("msig admin registered");
-    // CLI-PQV-15 controller call 3: a slot not accepted signs nothing on this path (`MsigSlotInactive`), beside its twins: the
+    // CLI-PQV-0015 controller call 3: a slot not accepted signs nothing on this path (`MsigSlotInactive`), beside its twins: the
     // accepted slot signs, and the same slot signs once it accepts
     {
         use scaas_sdk::account::AcceptMembership;
@@ -1807,10 +1807,10 @@ fn deploy_line(rpc: &str, chain_id: u64) -> (Value, String) {
     )
 }
 
-/// Controller call 2026-11-22 (CLI-PQV-15, F2): PqVault's dedicated path on a registry line of two generations (its own
+/// Controller call 2026-11-22 (CLI-PQV-0015, F2): PqVault's dedicated path on a registry line of two generations (its own
 /// anvil at anvil's chain id 31337: the SDK takes the head as final only there, owner 2026-11-23, T26 B-22; chain 31930
 /// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1 (each in its own SDK: one word names one
-/// chain, NET-ALL-25), where the FN-DSA-512 UA and the `msig` M of it and a
+/// chain, NET-ALL-0025), where the FN-DSA-512 UA and the `msig` M of it and a
 /// native EVM key are registered (generation 2 holds neither). Through `g2`: M's chain-bound record is signed with its native
 /// member over `UAAuth` in generation 1's domain (M's holder), generation 2's `requireAuthorized` forwards it there and
 /// accepts it, and `verify_pqvault_record` agrees; the native key signing alone is generation 2's (its own check); the same
@@ -1841,7 +1841,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     p1.key = "g1".into();
     let mut p2 = profile_of(&rpc, CHAIN, &gen2, &factory);
     p2.key = "g2".into();
-    // one chain, one word (NET-ALL-25, NET-ALL-22): the two generations' chain profiles share the chain's `chain_uid`, so
+    // one chain, one word (NET-ALL-0025, NET-ALL-0022): the two generations' chain profiles share the chain's `chain_uid`, so
     // each is opened in its own SDK over the same words (`d` through g1, `d2` through g2)
     let d = device_with(&rpc, vec![p1], REPO).await;
     let d2 = device_with(&rpc, vec![p2], REPO).await;

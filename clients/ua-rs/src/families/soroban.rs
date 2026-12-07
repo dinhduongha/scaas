@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Soroban (plan 2026-11-17-scaas-sdk T27.soroban; CLI-SGN-22, CLI-SGN-27; NET-SOR-01, NET-SOR-16): a `G…` subject's op
+//! Soroban (plan 2026-11-17-scaas-sdk T27.soroban; CLI-SGN-0022, CLI-SGN-0027; NET-SOR-0001, NET-SOR-0016): a `G…` subject's op
 //! envelope, the host authorization of a token entry (`transfer`, `pay`, `burn`), from named fields. [`check_terms`] rebuilds
 //! the `HashIdPreimage::SorobanAuthorization` XDR from the terms and checks them against what was shown; the subject's key
 //! signs only that result's `sha256` ([`crate::wallet::NativeKey::sign_soroban_auth`]). Byte-equal to clientkeys
@@ -146,7 +146,7 @@ pub(crate) fn opaque(out: &mut Vec<u8>, b: &[u8]) {
 pub enum OpKind {
     /// `transfer(from, to, amount)` (SEP-41)
     Transfer,
-    /// `pay(from, to, amount, pay_ref, valid_until)` (NET-SOR-09)
+    /// `pay(from, to, amount, pay_ref, valid_until)` (NET-SOR-0009)
     Pay,
     /// `burn(from, amount)`
     Burn,
@@ -183,7 +183,7 @@ pub struct OpFields {
     pub extra: Vec<String>,
 }
 
-/// What the subject is asked to sign (CLI-SGN-27's `terms`).
+/// What the subject is asked to sign (CLI-SGN-0027's `terms`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Terms {
     pub network_id: [u8; 32],
@@ -230,7 +230,7 @@ fn refuse<T>() -> Result<T> {
     Err(Error::Argument)
 }
 
-/// CLI-SGN-27: the op rebuilt from `t` and checked against `s`, in clientkeys `checkTerms`' order: the entry is known and the
+/// CLI-SGN-0027: the op rebuilt from `t` and checked against `s`, in clientkeys `checkTerms`' order: the entry is known and the
 /// one shown; the contract a `C…` and the token shown; no field the entry does not take; `from` the `G…` shown; `to` the
 /// recipient shown; the amount the positive `i128` shown; a pay's `pay_ref` 32 bytes and its `valid_until` a time; the network
 /// id the shown passphrase's; the expiry ledger within `[ledger, ledger + window]`; the nonce an `i64`. `Argument` for each.
@@ -314,7 +314,7 @@ pub fn check_terms(t: &Terms, s: &Shown) -> Result<Checked> {
     Ok(c)
 }
 
-/// NET-SOR-02's deterministic host nonce of a `pay`: `i64(sha256("scaas.soroban.nonce" ‖ pay_ref ‖ be64(valid_until))[0..8])`.
+/// NET-SOR-0002's deterministic host nonce of a `pay`: `i64(sha256("scaas.soroban.nonce" ‖ pay_ref ‖ be64(valid_until))[0..8])`.
 pub fn pay_nonce(pay_ref: &[u8; 32], valid_until: u64) -> i64 {
     let mut h = Sha256::new();
     h.update(b"scaas.soroban.nonce");

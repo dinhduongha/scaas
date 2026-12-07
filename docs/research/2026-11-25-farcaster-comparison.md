@@ -4,7 +4,7 @@
 
 Research of 2026-11-25 for the owner, who noted that SCaaS, like Farcaster, keeps identities and keys in an on-chain
 registry, and asked to study Farcaster further. Nothing here is built, specified or ruled; every lesson in §8 is a
-**proposal**. Any SCaaS cryptographic design it names is **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14)).
+**proposal**. Any SCaaS cryptographic design it names is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
 
 It is read beside two notes of the same week: the off-chain ledger direction
 [`2026-11-24-offchain-ledger-backends.md`](2026-11-24-offchain-ledger-backends.md) ("ledger note §n"; the owner's direction of
@@ -36,8 +36,8 @@ memory; **[I]** our inference; **[E]** an estimate, paper arithmetic, no run. A 
 - **Same split, different weight.** Farcaster puts only what needs global consistency on chain (account id and its owner
   address, app keys, paid storage) on OP Mainnet, and everything social (posts, reactions, follows, profiles) on Snapchain, its
   own ordered network [F, docs "Architecture"]. SCaaS keeps far more on chain today: the UA registry, the KEM key directory, and
-  for PqChat the whole control plane and every wrap in contract state ([CTR-CHAT-01](../contracts/pqchat.md#CTR-CHAT-01),
-  [CTR-CHAT-05](../contracts/pqchat.md#CTR-CHAT-05)). The ledger direction (ledger note §11) moves SCaaS towards Farcaster's
+  for PqChat the whole control plane and every wrap in contract state ([CTR-CHAT-0001](../contracts/pqchat.md#CTR-CHAT-0001),
+  [CTR-CHAT-0005](../contracts/pqchat.md#CTR-CHAT-0005)). The ledger direction (ledger note §11) moves SCaaS towards Farcaster's
   split, per deployment.
 - **Farcaster tried "no order" and gave it up.** Its hubs ran an eventually consistent CRDT set with gossip and diff sync; at
   thousands of nodes they drifted, per-node rate limits diverged, and pruning made sync hard, so it moved to **Snapchain**: a
@@ -292,16 +292,16 @@ and availability, not for encryption [I].
 
 | Farcaster | SCaaS counterpart | Note |
 |---|---|---|
-| `fid` (counter) + custody address | **UA** = `keccak256(keccak256(kind_tag) ‖ key_data)`, the same on every chain ([CTR-UA-02](../contracts/accounts.md#CTR-UA-02)) | a fid is assigned and stable across custody changes; a UA *is* its key: new key data, new UA |
-| custody transfer, recovery address | none inside a UA; `SmartKeyAccount` gives a stable address with guardian recovery ([CTR-ACC-09](../contracts/accounts.md#CTR-ACC-09)); an `msig` UA | SCaaS's registry is monotonic: no transfer, no recovery, no pause |
-| `KeyRegistry` app keys (Ed25519, add/remove, 1,000) | KEM key versions per UA, write-once, never revoked ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); PqChat device keys as extra KEM versions, at most 8 per UA per epoch ([CTR-CHAT-24](../contracts/pqchat.md#CTR-CHAT-24)) | SCaaS has **no delegated signing key**: every write is signed by the UA's own key |
-| SignedKeyRequest (the app that asked) | app ids on the portable namespace ([CTR-UA-45](../contracts/accounts.md#CTR-UA-45), [CTR-UA-46](../contracts/accounts.md#CTR-UA-46)) | an app purpose separates signatures; it does not name a delegate |
-| registry contracts on one L2 | one admin-free registry per chain, generations walking back ([CTR-UA-73](../contracts/accounts.md#CTR-UA-73)), portable registrations ([CTR-UA-31](../contracts/accounts.md#CTR-UA-31)) | multi-family; nothing to pause |
-| `StorageRegistry` units, rent, expiry | fee 0, sponsorship budgets, per-request or per-byte prices (ledger note §1.4); Arweave payer credits ([NODE-SPN-05](../node/sponsorship.md#NODE-SPN-05)) | no expiry and no pruning in SCaaS |
-| Storage lending | sponsor policy rows with budgets ([NODE-SPN-01](../node/sponsorship.md#NODE-SPN-01)) | similar intent |
+| `fid` (counter) + custody address | **UA** = `keccak256(keccak256(kind_tag) ‖ key_data)`, the same on every chain ([CTR-UA-0002](../contracts/accounts.md#CTR-UA-0002)) | a fid is assigned and stable across custody changes; a UA *is* its key: new key data, new UA |
+| custody transfer, recovery address | none inside a UA; `SmartKeyAccount` gives a stable address with guardian recovery ([CTR-ACC-0009](../contracts/accounts.md#CTR-ACC-0009)); an `msig` UA | SCaaS's registry is monotonic: no transfer, no recovery, no pause |
+| `KeyRegistry` app keys (Ed25519, add/remove, 1,000) | KEM key versions per UA, write-once, never revoked ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); PqChat device keys as extra KEM versions, at most 8 per UA per epoch ([CTR-CHAT-0024](../contracts/pqchat.md#CTR-CHAT-0024)) | SCaaS has **no delegated signing key**: every write is signed by the UA's own key |
+| SignedKeyRequest (the app that asked) | app ids on the portable namespace ([CTR-UA-0045](../contracts/accounts.md#CTR-UA-0045), [CTR-UA-0046](../contracts/accounts.md#CTR-UA-0046)) | an app purpose separates signatures; it does not name a delegate |
+| registry contracts on one L2 | one admin-free registry per chain, generations walking back ([CTR-UA-0073](../contracts/accounts.md#CTR-UA-0073)), portable registrations ([CTR-UA-0031](../contracts/accounts.md#CTR-UA-0031)) | multi-family; nothing to pause |
+| `StorageRegistry` units, rent, expiry | fee 0, sponsorship budgets, per-request or per-byte prices (ledger note §1.4); Arweave payer credits ([NODE-SPN-0005](../node/sponsorship.md#NODE-SPN-0005)) | no expiry and no pruning in SCaaS |
+| Storage lending | sponsor policy rows with budgets ([NODE-SPN-0001](../node/sponsorship.md#NODE-SPN-0001)) | similar intent |
 | Snapchain validators (order) | the chain today; the **ledger service** tomorrow (ledger note §11.2), its order one service plus witnesses and anchors | the open question of the TreeKEM note: who orders commits in `groupMode = 2` |
 | Snapchain read nodes | `scaas-node` (open relayer and indexer), a ledger replica | a read node relays and serves; so does `scaas-node` |
-| validation against OP registries | the ledger service checking UA signatures against the registry read from a list of nodes ([ARCH-POS-15](../decisions.md#ARCH-POS-15)) | §8, lesson 4 |
+| validation against OP registries | the ledger service checking UA signatures against the registry read from a list of nodes ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)) | §8, lesson 4 |
 | `SnapchainConfigRegistry` on L1 | the ledger's `info` (witness list, quorum, rule set) and the anchor contract (ledger note §6.4, §11.2) | §8, lesson 3 |
 | shard 0 for shared state | the UA registry and the KEM directory as the shared state every app reads | §8, lesson 7 |
 | daily snapshots, commit certificates | C2SP checkpoints and tiles, cosigned (ledger note §11.2) | similar |
@@ -313,21 +313,21 @@ and availability, not for encryption [I].
 
 1. **Post-quantum and sizes.** Farcaster signs with Ed25519 (32 B key, 64 B signature) and hashes to 160 bits [F]. A SCaaS PQ
    UA signs with ML-DSA-65 (1,952 B key, 3,309 B signature, FIPS 204) or FN-DSA-512 (897 B key, about 666 B signature) [B,
-   standards], and a KEM key is 1,601 B ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)). Per message a PQ signature is 10 to 50
+   standards], and a KEM key is 1,601 B ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)). Per message a PQ signature is 10 to 50
    times Farcaster's; a delegated small key (lesson 1) would recover part of that only by giving up PQ for that key [I].
 2. **KEM keys in the registry.** Farcaster stores no encryption keys at all. SCaaS's key directory is a confidentiality root: an
    operator who shows Bob a substituted KEM key reads Bob's messages (ledger note §5.3, §11.4). Anything Farcaster does off chain
    with keys (FIP #266) is safe for *signing* keys because a forged key add needs the custody signature; it would be unsafe for
    *KEM* keys only through **withholding** (a stale key served), which signing does not prevent [I].
 3. **Contracts verify records.** Snapchain validators re-execute fixed social rules; SCaaS contracts verify every typed record
-   (signature, nonce, rights, shapes, the TreeKEM tree hash) and keep it in state ([CTR-CHAT-05](../contracts/pqchat.md#CTR-CHAT-05)).
+   (signature, nonce, rights, shapes, the TreeKEM tree hash) and keep it in state ([CTR-CHAT-0005](../contracts/pqchat.md#CTR-CHAT-0005)).
 4. **Multi-chain and families.** One Farcaster network, one L2 for identity. SCaaS has one rule on every chain and family, the
-   same UA everywhere ([CTR-UA-04](../contracts/accounts.md#CTR-UA-04)).
+   same UA everywhere ([CTR-UA-0004](../contracts/accounts.md#CTR-UA-0004)).
 5. **Never lose ciphertext; state-only recovery.** Farcaster prunes by design. SCaaS keeps every ciphertext in contract state
    and lets a client rebuild from state alone.
-6. **No decryption oracle** ([ARCH-POS-13](../decisions.md#ARCH-POS-13)). Not a Farcaster concern (no encryption).
+6. **No decryption oracle** ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)). Not a Farcaster concern (no encryption).
 7. **Explicit typed records.** Farcaster messages are typed protobufs with named fields too [F]; the difference is the signature
-   domain: SCaaS signs EIP-712 typed data under a kind and purpose tag ([CTR-UA-10](../contracts/accounts.md#CTR-UA-10)).
+   domain: SCaaS signs EIP-712 typed data under a kind and purpose tag ([CTR-UA-0010](../contracts/accounts.md#CTR-UA-0010)).
 8. **No admin key.** Farcaster's registries can be paused, its storage owner sets prices and credits units, and its node set is
    an EOA's choice [F]. SCaaS contracts are immutable; versions live in the factory catalogue.
 9. **No rotation inside an identity.** Farcaster's strongest user feature (keep your fid, lose your keys) has no UA equivalent;
@@ -355,12 +355,12 @@ more than two thirds sign a block that **contains the blobs**. For `groupMode = 
 note's open risk: the contract would accept an epoch only with a committee certificate over the hashes it stores, the committee
 members having signed only blobs they hold (the validium data-availability committee pattern). Farcaster's caution applies too:
 its committee is 7 keys and one operator holds a quorum, so a committee is only as independent as its operators; the spec should
-state the operator distinct-count it requires, as ARCH-POS-15's majority option does for reads. [I]
+state the operator distinct-count it requires, as ARCH-POS-0015's majority option does for reads. [I]
 
 **L3 (adopt, with a difference). Publish the ledger's node set on chain, but not as an owner's mutable record.** The
 `SnapchainConfigRegistry` lets every validator and client find the current set from one chain read. SCaaS's level-2 session
 anchor (TreeKEM note) and the ledger's `info` could live in an on-chain record of the ledger (its id, witness or committee keys,
-quorum, rule-set hash, endpoints), discovered through ARCH-POS-15. Difference: no `Ownable2Step` EOA; a set change is a new
+quorum, rule-set hash, endpoints), discovered through ARCH-POS-0015. Difference: no `Ownable2Step` EOA; a set change is a new
 record signed by the outgoing quorum (and optionally the deployment's governance), appended, never overwritten, so a client can
 check the chain of sets. [I]
 
@@ -386,7 +386,7 @@ storage and channels in shard 0. A ledger at 100,000-member groups could shard b
 (L1) and quota (L5) in a shared shard every session reads. Only when one ledger outgrows a node. [I]
 
 **L8 (consider). A stable identity above rotating keys belongs above the UA, not in it.** The fid plus recovery address is why
-Farcaster users survive key loss. SCaaS keeps UAs immutable ([CTR-UA-02](../contracts/accounts.md#CTR-UA-02)); for chat and social
+Farcaster users survive key loss. SCaaS keeps UAs immutable ([CTR-UA-0002](../contracts/accounts.md#CTR-UA-0002)); for chat and social
 uses a ledger-level "profile" record could name the UA set a person uses over time, each change signed by the previous UA or by a
 guardian, like `SmartKeyAccount` but off chain. Only if PqChat users need a handle that survives key changes. [I]
 

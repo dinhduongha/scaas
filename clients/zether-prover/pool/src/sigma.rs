@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70: the Σ links, the opening proofs of knowledge, their transcripts and
+//! ZAP-0039, ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0068, ZAP-0070: the Σ links, the opening proofs of knowledge, their transcripts and
 //! P1's consuming entries (plan 2026-12-02-zether-anonymity-l0, Task 12), with the reference verifiers.
 //!
 //! **P1.** [`prove_deposit`] and [`prove_withdraw`] (a hidden-amount withdraw, or one with the auditor link) take every
 //! input the statement needs and cannot derive, each once, and draw every other secret themselves (the CP blinders, the
-//! credit's `s` and `t_w`, the link's `t`, every Σ and PoK nonce, the PLONK blinding; ZAP-68): the public points
-//! first, then a withdraw's digest over them (ZAP-19 or ZAP-61; P2), then the PLONK proof with `ctx = digest mod r`,
-//! then each Σ link and PoK; no opening leaves the call (ZAP-38 condition 5). A withdraw's `root`, `nf`, `changeLeaf`,
+//! credit's `s` and `t_w`, the link's `t`, every Σ and PoK nonce, the PLONK blinding; ZAP-0068): the public points
+//! first, then a withdraw's digest over them (ZAP-0019 or ZAP-0061; P2), then the PLONK proof with `ctx = digest mod r`,
+//! then each Σ link and PoK; no opening leaves the call (ZAP-0038 condition 5). A withdraw's `root`, `nf`, `changeLeaf`,
 //! `wMemo` and `aspRoot` are derived from the witness. The deposit's digest `D` is an input (it holds no point the call
 //! draws). The withdraw entry also proves the unlinked public-amount withdraws (no committed value; review Z-21); the
 //! ragequits are P4's plain prover's (`plonk::prove`).
 //!
-//! **Transcripts** (ZAP-70): zether.md §5's `absorb(label, data)` (`st = keccak(st ‖ 0x00 ‖ u8(len label) ‖ label ‖
+//! **Transcripts** (ZAP-0070): zether.md §5's `absorb(label, data)` (`st = keccak(st ‖ 0x00 ‖ u8(len label) ‖ label ‖
 //! u32be(len data) ‖ data)`) and `challenge("e")` (`st = keccak(st ‖ 0x01 ‖ 0x01 ‖ "e")`, `e = (keccak(st ‖ 0x02)·2^256
 //! + keccak(st ‖ 0x03)) mod r`, refused at 0) from `st = keccak(<init string>)`; every transcript first absorbs
-//! `chainUid`, `chainid`, the token and the statement digest's unreduced 32 bytes. Points as ZAP-36's 128-byte G1.
+//! `chainUid`, `chainid`, the token and the statement digest's unreduced 32 bytes. Points as ZAP-0036's 128-byte G1.
 //!
 //! Under the test-only feature `test-hooks`: one seed per call (P6), the nonce log by role and coordinate
 //! ([`Trace`]), the transcripts' records, the forgeries of the per-equation and condition-4 fixtures ([`Forge`]) and
@@ -39,11 +39,11 @@ pub const INIT_AUDIT: &str = "SCAAS-ZETHER-POOL-AUDIT-V1";
 pub const INIT_CREDIT: &str = "SCAAS-ZETHER-POOL-CREDIT-V1";
 pub const INIT_OPENING: &str = "SCAAS-ZETHER-POOL-OPENING-V1";
 
-/// The Zether token's EIP-712 domain name and version (`SaltedEIP712`, CTR-MTX-02; zether-prover `envelope.rs`).
+/// The Zether token's EIP-712 domain name and version (`SaltedEIP712`, CTR-MTX-0002; zether-prover `envelope.rs`).
 const TOKEN_NAME: &[u8] = b"SCaaS ZetherToken";
 const TOKEN_VERSION: &[u8] = b"1";
 
-/// ZAP-85's type strings.
+/// ZAP-0085's type strings.
 const WITHDRAW_TYPE: &[u8] = b"ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
 const WITHDRAW_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawCtx(ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
 const HIDDEN_TYPE: &[u8] = b"ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
@@ -58,20 +58,20 @@ pub enum SigmaError {
     /// A derived challenge of 0 (a retry is a new call).
     ZeroChallenge,
     BadProof,
-    /// The deposit's Σ link (ZAP-39).
+    /// The deposit's Σ link (ZAP-0039).
     BadSigma,
-    /// The hidden credit's Σ link (ZAP-65).
+    /// The hidden credit's Σ link (ZAP-0065).
     BadCreditSigma,
-    /// The auditor link (ZAP-40).
+    /// The auditor link (ZAP-0040).
     BadAuditorLink,
-    /// An opening PoK (ZAP-67).
+    /// An opening PoK (ZAP-0067).
     BadOpeningPok,
-    /// `dW` or `cCpW` is `O` (ZAP-62 (7)).
+    /// `dW` or `cCpW` is `O` (ZAP-0062 (7)).
     BadCredit,
     /// The key was not made for this entry's `circuitId` (`keys::preprocess_id`; review Z-1).
     KeyMismatch,
     /// The credit's auditor copy is not the one the statement asks for (`credit_copy`; review Z-9; on chain the
-    /// token's `auditorMode` decides, `PoolAuditorCopy`, ZAP-62 (7)).
+    /// token's `auditorMode` decides, `PoolAuditorCopy`, ZAP-0062 (7)).
     AuditorCopy,
 }
 
@@ -84,8 +84,8 @@ fn key_ok(p: &G1Affine, name: &'static str) -> Result<(), SigmaError> {
 }
 
 /// The Zether UA of a `zether-bls12381` key: `keccak256(keccak256("scaas.ua.zether-bls12381.v1") ‖ Y)`, `Y` in
-/// EIP-2537's 128 bytes (CTR-UA-16, CTR-UA-22; `zether-prover`'s `ua_of`). No key rotation: the registry's key of a
-/// Zether UA is the one key it hashes (CTR-UA-13).
+/// EIP-2537's 128 bytes (CTR-UA-0016, CTR-UA-0022; `zether-prover`'s `ua_of`). No key rotation: the registry's key of a
+/// Zether UA is the one key it hashes (CTR-UA-0013).
 pub fn zether_ua(y: &G1Affine) -> [u8; 32] {
     keccak(
         &[
@@ -97,7 +97,7 @@ pub fn zether_ua(y: &G1Affine) -> [u8; 32] {
 }
 
 /// A hidden withdraw's `recipient` is the UA of `Y_rcpt` (review Z-7: the contract reads `Y_rcpt` by `keyOf(recipient)`,
-/// ZAP-62 (2); a credit to another key would be readable by that key's holder before the call fails on chain).
+/// ZAP-0062 (2); a credit to another key would be readable by that key's holder before the call fails on chain).
 fn recipient_ok(st: &WithdrawStmt) -> Result<(), SigmaError> {
     (zether_ua(&st.y_rcpt) == st.recipient)
         .then_some(())
@@ -194,7 +194,7 @@ mod hooks {
         pub e: Option<Fr>,
     }
 
-    /// One logged secret: which link or PoK used it, the commitment's role, its coordinate (ZAP-68's names), its value.
+    /// One logged secret: which link or PoK used it, the commitment's role, its coordinate (ZAP-0068's names), its value.
     #[derive(Clone, Copy, Debug)]
     pub struct Draw {
         pub link: &'static str,
@@ -203,7 +203,7 @@ mod hooks {
         pub value: Fr,
     }
 
-    /// A call's nonce log (ZAP-68) and transcripts. The log of secret draws exists under `test-hooks` only: a product
+    /// A call's nonce log (ZAP-0068) and transcripts. The log of secret draws exists under `test-hooks` only: a product
     /// build keeps no copy of a nonce or a blinder (review Z-4).
     #[derive(Clone, Debug, Default)]
     pub struct Trace {
@@ -336,7 +336,7 @@ impl Transcript {
     }
 }
 
-/// The shared challenge check: `e ≠ 0` (ZAP-36).
+/// The shared challenge check: `e ≠ 0` (ZAP-0036).
 fn nonzero(e: Fr) -> Result<Fr, SigmaError> {
     if e.is_zero() {
         return Err(SigmaError::ZeroChallenge);
@@ -418,7 +418,7 @@ fn prove_cp(
     same.then_some(proof).ok_or(SigmaError::Prover)
 }
 
-// ---- the opening PoK (ZAP-67) ----
+// ---- the opening PoK (ZAP-0067) ----
 
 /// `ZetherPoolOpeningPok {G1 a; uint256 zV; uint256 zR0; uint256 zR1;}`, 224 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -439,7 +439,7 @@ impl OpeningPok {
         b
     }
 
-    /// ZAP-36: the point's encoding, curve, subgroup and not `O`; every scalar `< r`.
+    /// ZAP-0036: the point's encoding, curve, subgroup and not `O`; every scalar `< r`.
     pub fn from_bytes(b: &[u8; 224]) -> Result<OpeningPok, SigmaError> {
         let a = g1_from_bytes(b[..128].try_into().expect("128"))
             .map_err(|_| SigmaError::BadOpeningPok)?;
@@ -494,7 +494,7 @@ fn pok_prove(
     })
 }
 
-/// The reference PoK verifier: `zV·B_1 + zR0·B_2 + zR1·B_3 == a + e·cCp`, `e ≠ 0`, `cCp ≠ O` (ZAP-67).
+/// The reference PoK verifier: `zV·B_1 + zR0·B_2 + zR1·B_3 == a + e·cCp`, `e ≠ 0`, `cCp ≠ O` (ZAP-0067).
 pub fn verify_pok(
     d: &Domain,
     stmt: &[u8; 32],
@@ -519,9 +519,9 @@ pub fn verify_pok(
         .ok_or(SigmaError::BadOpeningPok)
 }
 
-// ---- the deposit (ZAP-29, ZAP-39) ----
+// ---- the deposit (ZAP-0029, ZAP-0039) ----
 
-/// The deposit's statement: its digest `D` (ZAP-15, the typed `ZetherPoolDepositHiddenStatement`; P2), the sink key,
+/// The deposit's statement: its digest `D` (ZAP-0015, the typed `ZetherPoolDepositHiddenStatement`; P2), the sink key,
 /// the transfer's `C_out = v·G + s·H_pool` and `D_out`, the label, the depositor UA and `entryRef`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DepositStmt {
@@ -535,7 +535,7 @@ pub struct DepositStmt {
     pub entry_ref: [u8; 32],
 }
 
-/// ZAP-39's Σ with the opening PoK of `cCp`.
+/// ZAP-0039's Σ with the opening PoK of `cCp`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DepositSigma {
     pub a1: G1Affine,
@@ -582,7 +582,7 @@ fn deposit_items(
     ]
 }
 
-/// Circuit 18's key and the statement's points: on the curve, in the subgroup, not `O` (ZAP-36).
+/// Circuit 18's key and the statement's points: on the curve, in the subgroup, not `O` (ZAP-0036).
 fn deposit_points_ok(pk: &ProvingKey, st: &DepositStmt) -> Result<(), SigmaError> {
     key_is(pk.vk.circuit_id(), 18)?;
     key_ok(&st.h_pool, "H_pool: O or off the subgroup")?;
@@ -618,7 +618,7 @@ fn deposit_call(
     };
     let (c, cm) = deposit::build(&public, Some(wit)).map_err(|_| SigmaError::Prover)?;
     let proof = prove_cp(&mut plonk_rng, pk, c, vec![cm], &[(r0, r1)], &[ccp], None)?;
-    // ZAP-39 over the linked value (the witness's, but in a condition-4 fixture)
+    // ZAP-0039 over the linked value (the witness's, but in a condition-4 fixture)
     let vl = forge.sigma_value.unwrap_or(v);
     let (kv, ks, k0, k1) = (
         Fr::rand(&mut rng),
@@ -642,7 +642,7 @@ fn deposit_call(
     );
     tr.transcripts.push(rec);
     let e = e?;
-    // ZAP-67, its own nonces
+    // ZAP-0067, its own nonces
     let ku = Fr::rand(&mut rng);
     let (q0, q1) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
     let pok = pok_prove(
@@ -783,7 +783,7 @@ pub fn verify_deposit_skipping(
     deposit_verify(vk, st, out, skip)
 }
 
-// ---- the committing withdraws (ZAP-30, ZAP-64, ZAP-40, ZAP-65) ----
+// ---- the committing withdraws (ZAP-0030, ZAP-0064, ZAP-0040, ZAP-0065) ----
 
 /// A committing withdraw's statement: the fields of `ZetherPoolWithdraw` / `ZetherPoolWithdrawHidden` the witness does
 /// not give (`leg` read on the public-amount variants), `poolId`, the delivery record's hash, the recipient's key
@@ -804,7 +804,7 @@ pub struct WithdrawStmt {
     pub credit_copy: bool,
 }
 
-/// `ZetherPoolCredit {cW, dW, cWa, dWa, cCpW}` (ZAP-65).
+/// `ZetherPoolCredit {cW, dW, cWa, dWa, cCpW}` (ZAP-0065).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Credit {
     pub c_w: G1Affine,
@@ -814,7 +814,7 @@ pub struct Credit {
     pub ccp_w: G1Affine,
 }
 
-/// `ZetherPoolCreditSigma` (ZAP-65): `a1 … a5`, the responses, the opening PoK of `cCpW`.
+/// `ZetherPoolCreditSigma` (ZAP-0065): `a1 … a5`, the responses, the opening PoK of `cCpW`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CreditSigma {
     pub a: [G1Affine; 5],
@@ -826,7 +826,7 @@ pub struct CreditSigma {
     pub pok: OpeningPok,
 }
 
-/// `ZetherPoolAuditorLink` (ZAP-40).
+/// `ZetherPoolAuditorLink` (ZAP-0040).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AuditorLink {
     pub c_a: G1Affine,
@@ -864,7 +864,7 @@ fn root_of(mut cur: Fr, path: &[Fr; DEPTH], index: u32) -> Fr {
     cur
 }
 
-/// The public values the relation computes from the witness (ZAP-30, ZAP-33, ZAP-64); `ctx` left 0.
+/// The public values the relation computes from the witness (ZAP-0030, ZAP-0033, ZAP-0064); `ctx` left 0.
 pub fn publics(
     var: Variant,
     st: &WithdrawStmt,
@@ -926,7 +926,7 @@ pub fn publics(
     })
 }
 
-/// ZAP-19's `ZetherPoolWithdrawCtx` or ZAP-61's `ZetherPoolWithdrawHiddenCtx` under the token's domain.
+/// ZAP-0019's `ZetherPoolWithdrawCtx` or ZAP-0061's `ZetherPoolWithdrawHiddenCtx` under the token's domain.
 fn digest_parts(
     var: Variant,
     st: &WithdrawStmt,
@@ -979,7 +979,7 @@ fn digest_parts(
             .concat(),
         )
     } else {
-        // ZAP-19's `uint64 amount`: a wider `w` is refused, never read by its low limb (review Z-22)
+        // ZAP-0019's `uint64 amount`: a wider `w` is refused, never read by its low limb (review Z-22)
         let b = p.w.into_bigint().0;
         if b[1..].iter().any(|l| *l != 0) {
             return Err(SigmaError::Input("w: not a uint64"));
@@ -1007,7 +1007,7 @@ fn digest_parts(
     Ok(st.domain.typed(ctx))
 }
 
-/// The withdraw's statement digest over `out`'s public values and points (ZAP-19, ZAP-61); a public `w ≥ 2^64` is
+/// The withdraw's statement digest over `out`'s public values and points (ZAP-0019, ZAP-0061); a public `w ≥ 2^64` is
 /// refused (`Input`).
 pub fn withdraw_digest(
     var: Variant,
@@ -1111,7 +1111,7 @@ fn withdraw_call(
     let honest = publics(var, st, &wit)?;
     let (g, w, o) = (gen(), Fr::from(wit.w), G1Affine::zero());
 
-    // the commitments' blinders, the credit's s, t_w and the link's t (ZAP-68): drawn before the digest
+    // the commitments' blinders, the credit's s, t_w and the link's t (ZAP-0068): drawn before the digest
     // wiped on drop, its capacity fixed so no reallocation leaves a copy behind (review R2-2)
     let mut blinders = zeroize::Zeroizing::new(Vec::<(Fr, Fr)>::with_capacity(2));
     let mut ccps = vec![];
@@ -1190,7 +1190,7 @@ fn withdraw_call(
     let proof = prove_cp(&mut plonk_rng, pk, c, cm, &blinders, &ccps, cheat)?;
     let pb = proof.to_bytes();
 
-    // the credit's Σ (ZAP-65) and the PoK of cCpW (role 2)
+    // the credit's Σ (ZAP-0065) and the PoK of cCpW (role 2)
     let credit = match credit {
         Some(cr) => {
             let b = pk.vk.cp_bases[0];
@@ -1254,7 +1254,7 @@ fn withdraw_call(
         None => None,
     };
 
-    // the auditor link's Σ (ZAP-40) and the PoK of its cCp (role 3)
+    // the auditor link's Σ (ZAP-0040) and the PoK of its cCp (role 3)
     let link = match link_pts {
         Some((c_a, d_a, ccp)) => {
             let b = pk.vk.cp_bases[nb - 1];
@@ -1324,7 +1324,7 @@ fn withdraw_call(
 }
 
 /// P1's withdraw entry, every variant (circuits 0–15): a hidden-amount withdraw (8–15), a public-amount one with the
-/// auditor link (the odd 1–7), or one without a committed value (0, 2, 4, 6; review Z-21: its `ctx` is ZAP-19's digest
+/// auditor link (the odd 1–7), or one without a committed value (0, 2, 4, 6; review Z-21: its `ctx` is ZAP-0019's digest
 /// with no link, computed here, never the caller's word).
 pub fn prove_withdraw(
     pk: &ProvingKey,
@@ -1394,7 +1394,7 @@ fn credit_ok(
     } else {
         o
     };
-    // without the copy: a3 = a4 = O, zT = 0 (ZAP-65); with it, both points
+    // without the copy: a3 = a4 = O, zT = 0 (ZAP-0065); with it, both points
     let shape = if copy {
         !c.c_wa.is_zero() && !c.d_wa.is_zero()
     } else {
@@ -1438,7 +1438,7 @@ fn withdraw_verify(
     {
         return Err(SigmaError::BadProof);
     }
-    // the shared `B2`, `B3` are the first column's, the ones ZAP-9's digest binds (review Z-19)
+    // the shared `B2`, `B3` are the first column's, the ones ZAP-0009's digest binds (review Z-19)
     if vk
         .cp_bases
         .iter()
@@ -1535,7 +1535,7 @@ fn withdraw_verify(
     Ok(())
 }
 
-/// The reference withdraw verifier (every variant), in ZAP-62 (9)'s order: the proof under the digest's `ctx` and the
+/// The reference withdraw verifier (every variant), in ZAP-0062 (9)'s order: the proof under the digest's `ctx` and the
 /// commitments `cCpW`, then `link.cCp` (`BadProof`); the auditor link (`BadAuditorLink`); the credit (`BadCredit`,
 /// `BadCreditSigma`); the opening PoKs (`BadOpeningPok`).
 pub fn verify_withdraw(

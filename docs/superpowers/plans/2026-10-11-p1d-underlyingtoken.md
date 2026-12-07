@@ -3,9 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace `SingleUnderlyingToken`, `MultiUnderlyingToken` and the two Hedera wrapper children by one
-implementation `WrappedToken` (kind `WRAPPED`, CTR-TOK-21) whose legs, reserves and rates live in an external
-library `WrappedLib` (ERC-7201 `scaas.underlying`, CTR-TOK-24), add the native-coin leg (CTR-TOK-26), and move the
-rate admin and the guardian onto the `AdminLib` roles of `RATE_ADJUSTABLE` and `WRAP_DISABLEABLE` (CTR-TOK-22).
+implementation `WrappedToken` (kind `WRAPPED`, CTR-TOK-0021) whose legs, reserves and rates live in an external
+library `WrappedLib` (ERC-7201 `scaas.underlying`, CTR-TOK-0024), add the native-coin leg (CTR-TOK-0026), and move the
+rate admin and the guardian onto the `AdminLib` roles of `RATE_ADJUSTABLE` and `WRAP_DISABLEABLE` (CTR-TOK-0022).
 
 **Architecture:** `WrappedLib` (public mutations linked at deploy, small internal helpers inlined) owns
 `WrappedStorage {legs, legIndex, pending, legCount, rateDelay, maxRateStepBps}` and does the core of wrap and unwrap
@@ -20,8 +20,8 @@ payout), emits `Wrapped`/`Unwrapped`/`ReserveAdded`, and declares every library 
 OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `scaas-node` e2e (Rust, `cargo test --ignored`) as the deploy check.
 
 **Spec:** `docs/history/specs/2026-10-08-token-tree-design.md` (§2, §4, §5, §7); normative:
-`docs/contracts/token-wrappers.md` CTR-TOK-04…08, -10, -11, -13, -19, -20, -21, -22, -23, -24, -25, -26, §8, §12;
-`docs/networks/hedera.md` NET-HED-14; TODO.md §00 P1 ("P1d: wrappers over EIP-170", P1c note (c)).
+`docs/contracts/token-wrappers.md` CTR-TOK-0004…0008, -0010, -0011, -0013, -0019, -0020, -0021, -0022, -0023, -0024, -0025, -0026, §8, §12;
+`docs/networks/hedera.md` NET-HED-0014; TODO.md §00 P1 ("P1d: wrappers over EIP-170", P1c note (c)).
 
 ## Global Constraints
 
@@ -34,7 +34,7 @@ OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `scaas-node` e2e (Rust, `cargo t
 - **Size: not optimised in this plan (owner, 2026-10-11: size is not a concern for now; it is optimised later).** Measured in
   the spike: `WrappedToken` 25,408 B (over EIP-170 24,576 — see D2), `WrappedLib` 11,018 B, `NormalToken`
   20,038 B (unchanged), `AdminLib` 3,406 B. Size tests pin ceilings, they do not shrink anything.
-- Flag bits (CTR-TOK-22): 0 `PAYABLE`, 1 `MINTABLE`, 2 `BURNABLE`, 3 `RATE_ADJUSTABLE` (role rateAdmin, contract only),
+- Flag bits (CTR-TOK-0022): 0 `PAYABLE`, 1 `MINTABLE`, 2 `BURNABLE`, 3 `RATE_ADJUSTABLE` (role rateAdmin, contract only),
   4 `WRAP_DISABLEABLE` (role guardian, any address), 5–8 regulated (refused `FeatureNotBuilt`). Valid on `WRAPPED`:
   {0, 3, 4} (+ 5–8 refused). Kind `WRAPPED` = 1.
 - Namespaces: `scaas.underlying` `0x38d6f7edefffa65376a58a6aced8a2c86698d3a0b5d15a785f69ed89d0cd1000`
@@ -50,7 +50,7 @@ OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `scaas-node` e2e (Rust, `cargo t
   `rateAdjustable`, `rateDelay`, `maxRateStepBps`, `pendingRate`, constant `RATE_WINDOW` (7 days). Removed:
   `renounceRateAdmin`, `renounceGuardian`, `rateAdmin()`, `guardian()`, events `RateAdminRenounced`,
   `GuardianRenounced`, error `RateAdminNotContract`. New error `NativeValueMismatch(uint256 value, uint256 expected)`.
-- Allowlist of `WrappedToken` (CTR-MTX-19), rule = (class, amountArg, staticLen): `cancelNonce` (1,0,36),
+- Allowlist of `WrappedToken` (CTR-MTX-0019), rule = (class, amountArg, staticLen): `cancelNonce` (1,0,36),
   `wrap(uint256)` (1,0,36), `unwrap(uint256,address,uint256)` (2,0,100), `wrap(address,uint256)` (1,0,68),
   `unwrap(address,uint256,address,uint256)` (2,1,132), `addReserve(address,uint256)` (1,0,68). `_mtxRule` falls back to
   `super._mtxRule` (closes P1c note (c)).
@@ -77,7 +77,7 @@ OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `scaas-node` e2e (Rust, `cargo t
 
 ## Rulings (docs vs code) and defaults taken
 
-- **D1 — `mtxWrap` (CTR-TOK-20) moves to P2.** It calls `underlying.mtxTrade(TradeOrder, …)`, which does not exist
+- **D1 — `mtxWrap` (CTR-TOK-0020) moves to P2.** It calls `underlying.mtxTrade(TradeOrder, …)`, which does not exist
   before `TradeLib` (P2, MT-5). `NativeNotGasless()` goes with it. A native wrap through `mtxExecute(wrap(…))` fails with
   `NativeValueMismatch(0, amount)` (a self-call carries no value). Cost if wrong: none now; P2 adds one entry point.
 - **D2 — Size is out of scope (owner).** `WrappedToken` is ~25.4 KB, over EIP-170, so it cannot be deployed on a real
@@ -89,14 +89,14 @@ OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `scaas-node` e2e (Rust, `cargo t
 - **D4 — Rate admin and guardian are `AdminLib` roles.** The spec's errors stay: `RateFixed()` when `RATE_ADJUSTABLE` is
   clear, `NotRateAdmin()` without the role, `NotGuardian()` when `WRAP_DISABLEABLE` is clear or without the role. A
   non-contract rate admin is `ITokenAdmin.RoleNotContract(3, a)` (from `AdminLib`, at init or grant), replacing
-  `RateAdminNotContract`. `renounceRole(bit)` replaces `renounceRateAdmin`/`renounceGuardian` and, per CTR-TOK-06,
+  `RateAdminNotContract`. `renounceRole(bit)` replaces `renounceRateAdmin`/`renounceGuardian` and, per CTR-TOK-0006,
   **leaves the rate and a pending change as they are**; `rateAdmin()`/`guardian()` are gone (a role may have several
   holders: `hasRole` + `RoleGranted`/`RoleRevoked`). The rate admin is optional at init (the owner may grant it later).
-- **D5 — `disableFeature(RATE_ADJUSTABLE)` cancels a pending change** (CTR-TOK-06): `MetaTokenBase.disableFeature`
+- **D5 — `disableFeature(RATE_ADJUSTABLE)` cancels a pending change** (CTR-TOK-0006): `MetaTokenBase.disableFeature`
   becomes `virtual`; `WrappedToken` overrides it, emits `FeatureDisabled(3, owner)` then, if a change was pending,
   `RateChangeCancelled(u)`.
 - **D6 — Native leg decimals: 18, but 8 on Hedera.** The spec says 18; Hedera's EVM counts HBAR in tinybars (8
-  decimals), and decimals are display only (CTR-TOK-08). Cost if wrong: a display value on Hedera.
+  decimals), and decimals are display only (CTR-TOK-0008). Cost if wrong: a display value on Hedera.
 - **D7 — `NativeValueMismatch(value, expected)`** is the one error for `msg.value ≠ amount` on the native leg and
   `msg.value ≠ 0` on an ERC-20 leg (the spec names none).
 - **D8 — Init encoding (transitional until P1e):** `initData = abi.encode(IWrappedToken.UnderlyingInit)` = the
@@ -174,11 +174,11 @@ pragma solidity ^0.8.24;
 
 import {AdminLib} from "./AdminLib.sol";
 
-/// @title Kind `WRAPPED` (CTR-TOK-21): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-26).
+/// @title Kind `WRAPPED` (CTR-TOK-0021): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-0026).
 /// @notice Events and errors raised by `WrappedLib` (an external library) are declared here so that they are in the
 ///         token ABI.
 interface IWrappedToken {
-    /// @notice One leg at creation: `underlying` (`address(0)` = the native coin), rate `num/den` (CTR-TOK-04).
+    /// @notice One leg at creation: `underlying` (`address(0)` = the native coin), rate `num/den` (CTR-TOK-0004).
     ///         `uint256` so a value `≥ 2^96` reverts `RateInvalid` instead of failing to decode.
     struct LegInit {
         address underlying;
@@ -192,7 +192,7 @@ interface IWrappedToken {
         uint16 maxRateStepBps;
     }
 
-    /// @notice The WRAPPED subset of `TokenConfig` (CTR-TOK-25); `legs[i].underlying == underlyings[i]` of the
+    /// @notice The WRAPPED subset of `TokenConfig` (CTR-TOK-0025); `legs[i].underlying == underlyings[i]` of the
     ///         factory call.
     struct UnderlyingInit {
         string name;
@@ -242,7 +242,7 @@ interface IWrappedToken {
     error RateChangeUndercollateralized(uint256 collateral, uint256 supply);
     error RateDecreaseWithDisabledLeg();
     error WrapPausedForRateChange(address u);
-    /// @notice `msg.value` must equal `amount` on the native leg and be 0 on any other leg (CTR-TOK-26).
+    /// @notice `msg.value` must equal `amount` on the native leg and be 0 on any other leg (CTR-TOK-0026).
     error NativeValueMismatch(uint256 value, uint256 expected);
     /// @notice Raised by `HederaLib` at init on Hedera (same selectors), listed here for the ABI.
     error HtsQueryFailed(address u, int64 responseCode);
@@ -290,15 +290,15 @@ import {AdminLib} from "./AdminLib.sol";
 import {MetaTokenBase} from "./MetaTokenBase.sol";
 import {HederaLib} from "../hedera/HederaLib.sol";
 
-/// @title Legs, reserve and rates of kind `WRAPPED` (CTR-TOK-24), in the ERC-7201 namespace `scaas.underlying`.
+/// @title Legs, reserve and rates of kind `WRAPPED` (CTR-TOK-0024), in the ERC-7201 namespace `scaas.underlying`.
 /// @notice External library: the core of wrap and unwrap **without a destination** (pull, rate, reserve; pay out),
 ///         rate changes with timelock, `disableWrap`. The token mints and burns (ERC-20 stays inline) and emits
 ///         `Wrapped`/`Unwrapped`/`ReserveAdded`.
 ///
-///         Rate `q = num/den` = wrapped raw units per underlying raw unit (CTR-TOK-04); every output rounds DOWN:
-///         `minted = ⌊in·q⌋`, `out = ⌊w/q⌋`, unwrap burns only `⌈out·q⌉ ≤ w`. Invariant (CTR-TOK-05):
+///         Rate `q = num/den` = wrapped raw units per underlying raw unit (CTR-TOK-0004); every output rounds DOWN:
+///         `minted = ⌊in·q⌋`, `out = ⌊w/q⌋`, unwrap burns only `⌈out·q⌉ ≤ w`. Invariant (CTR-TOK-0005):
 ///         `Σ⌊reserve_i·q_i⌋ ≥ totalSupply()`; `reserve` changes only through wrap, unwrap, `addReserve`; the raw
-///         balance never prices anything. The native leg (`address(0)`, CTR-TOK-26) reads `address(this).balance`
+///         balance never prices anything. The native leg (`address(0)`, CTR-TOK-0026) reads `address(this).balance`
 ///         where an ERC-20 leg reads `balanceOf(this)`.
 library WrappedLib {
     using SafeERC20 for IERC20;
@@ -467,7 +467,7 @@ library WrappedLib {
     }
 
     /// @notice After the token burned: `reserve -= out`, then the one outside call, under the token's guard (CEI).
-    ///         The balance must drop by EXACTLY `out` (a sender-pays fee reverts, CTR-TOK-11). The native coin goes
+    ///         The balance must drop by EXACTLY `out` (a sender-pays fee reverts, CTR-TOK-0011). The native coin goes
     ///         with all gas; a recipient that refuses it reverts the unwrap.
     function payOut(uint256 i, address recipient, uint256 out) public returns (address u) {
         Leg storage L = $().legs[i];
@@ -494,7 +494,7 @@ library WrappedLib {
         emit IWrappedToken.WrapDisabled(u, caller, reason);
     }
 
-    // ------------------------------------------------------------------ rates (CTR-TOK-06, CTR-TOK-13)
+    // ------------------------------------------------------------------ rates (CTR-TOK-0006, CTR-TOK-0013)
 
     function _onlyRateAdmin(address caller) private view {
         if (!AdminLib.hasFeature(AdminLib.RATE_ADJUSTABLE)) revert IWrappedToken.RateFixed();
@@ -526,7 +526,7 @@ library WrappedLib {
         _drop(s);
     }
 
-    /// @notice `disableFeature(RATE_ADJUSTABLE)` fixes the rate and cancels a pending change (CTR-TOK-06).
+    /// @notice `disableFeature(RATE_ADJUSTABLE)` fixes the rate and cancels a pending change (CTR-TOK-0006).
     function dropPending() public {
         WrappedStorage storage s = $();
         if (_isPending(s)) _drop(s);
@@ -659,11 +659,11 @@ import {MetaTxBase} from "./MetaTxBase.sol";
 import {IMetaTx} from "./IMetaTx.sol";
 import {IOpenFactoryV2} from "../common/IOpenFactoryV2.sol";
 
-/// @title Kind `WRAPPED` (CTR-TOK-21): a wrapper of 1–8 legs, each an ERC-20 or the native coin (CTR-TOK-26), at
+/// @title Kind `WRAPPED` (CTR-TOK-0021): a wrapper of 1–8 legs, each an ERC-20 or the native coin (CTR-TOK-0026), at
 ///        per-leg rates `num/den`, with internal per-leg reserves; the logic is in `WrappedLib`.
-/// @notice Any-of (CTR-TOK-07): wrap one chosen leg, unwrap into one chosen leg, bounded by that leg's reserve. The
+/// @notice Any-of (CTR-TOK-0007): wrap one chosen leg, unwrap into one chosen leg, bounded by that leg's reserve. The
 ///         single-asset ABI (`wrap(amount)`, `unwrap(amount, recipient[, minOut])`) works only with exactly one leg
-///         (`UnderlyingRequired`). Flags (CTR-TOK-22): `PAYABLE`, `RATE_ADJUSTABLE` (role rateAdmin, a contract:
+///         (`UnderlyingRequired`). Flags (CTR-TOK-0022): `PAYABLE`, `RATE_ADJUSTABLE` (role rateAdmin, a contract:
 ///         timelocked rate changes), `WRAP_DISABLEABLE` (role guardian: one-way `disableWrap`). Built by the factory
 ///         through `initialize(creator, underlyings, version, abi.encode(UnderlyingInit))`; P1e switches to
 ///         `TokenConfig`.
@@ -759,17 +759,17 @@ contract WrappedToken is MetaTokenBase, IWrappedToken {
         WrappedLib.executeRate(_msgSender(), totalSupply());
     }
 
-    /// @notice `disableFeature(RATE_ADJUSTABLE)` also cancels a pending rate change (CTR-TOK-06).
+    /// @notice `disableFeature(RATE_ADJUSTABLE)` also cancels a pending rate change (CTR-TOK-0006).
     function disableFeature(uint8 bit) external override {
         AdminLib.disableFeature(bit, _msgSender());
         if (bit == AdminLib.RATE_ADJUSTABLE) WrappedLib.dropPending();
     }
 
-    // ------------------------------------------------------------------ allowlist (CTR-MTX-19)
+    // ------------------------------------------------------------------ allowlist (CTR-MTX-0019)
 
     /// @notice `cancelNonce` (base); `wrap(uint256)`, `wrap(address,uint256)`, `addReserve` `ABSOLUTE` (fee from the
     ///         minted units or the caller's balance); `unwrap(uint256,address,uint256)` `AMOUNT(0)`,
-    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-12). The two-argument
+    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-0012). The two-argument
     ///         `unwrap` is not listed (same intent, second digest, no `minOut`).
     function mtxSelectors()
         public pure override(IMetaTx, MetaTxBase) returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
@@ -871,7 +871,7 @@ In `src/factory/OpenFactoryV2.sol` `_createTiered`, replace the count line:
 ```solidity
         uint256 n = underlyings.length;
         // Transitional (P1d): `META_SINGLE` is kind WRAPPED (`WrappedToken`, 1–8 legs); nothing implements
-        // `META_MULTI` any more. P1e replaces the enum (CTR-TOK-25).
+        // `META_MULTI` any more. P1e replaces the enum (CTR-TOK-0025).
         bool countBad = kind == TokenKind.META_NONE ? n != 0
             : kind == TokenKind.META_SINGLE ? n == 0 || n > MAX_LEGS : n < 2 || n > MAX_LEGS;
         if (countBad) revert UnderlyingCountInvalid(n);
@@ -1116,11 +1116,11 @@ index 83fa0a6..0ff60cc 100644
      function test_implementationSizes() public view {
 -        IOpenFactoryV2.TokenKind[3] memory k = [IOpenFactoryV2.TokenKind.META_NONE, IOpenFactoryV2.TokenKind.META_SINGLE,
 -            IOpenFactoryV2.TokenKind.META_MULTI];
--        assertLe(f.implementationOf(k[0], 1).code.length, 20_480); // CTR-TOK-24 (measured 20,038)
+-        assertLe(f.implementationOf(k[0], 1).code.length, 20_480); // CTR-TOK-0024 (measured 20,038)
 -        // Transitional (R3): Hedera wrappers over EIP-170 until P1d (`WrappedLib`); measured 29,201 / 30,052
 -        assertLe(f.implementationOf(k[1], 1).code.length, 29_696);
 -        assertLe(f.implementationOf(k[2], 1).code.length, 30_720);
-+        assertLe(f.implementationOf(IOpenFactoryV2.TokenKind.META_NONE, 1).code.length, 20_480); // CTR-TOK-24
++        assertLe(f.implementationOf(IOpenFactoryV2.TokenKind.META_NONE, 1).code.length, 20_480); // CTR-TOK-0024
 +        // Transitional (P1d, D2): over EIP-170 until the size work; measured 25,408
 +        assertLe(f.implementationOf(IOpenFactoryV2.TokenKind.META_SINGLE, 1).code.length, 26_624);
      }
@@ -1250,7 +1250,7 @@ import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
 import {ITokenAdmin} from "../../src/metatx/ITokenAdmin.sol";
 import {AdminLib} from "../../src/metatx/AdminLib.sol";
 
-/// Kind `WRAPPED` on `AdminLib` (CTR-TOK-22): flags valid for the kind, the rate role and the guardian as roles,
+/// Kind `WRAPPED` on `AdminLib` (CTR-TOK-0022): flags valid for the kind, the rate role and the guardian as roles,
 /// `disableFeature(RATE_ADJUSTABLE)` cancels a pending change, the single-asset ABI rule, init vs the factory's
 /// `underlyings`, and `WrappedLib` writing only its own namespace.
 contract WrappedTest is V2Fixture {
@@ -1420,7 +1420,7 @@ contract WrappedTest is V2Fixture {
         t.disableWrap(address(usdt), "x");
     }
 
-    // ------------------------------------------------------------------ single-asset ABI (CTR-TOK-07)
+    // ------------------------------------------------------------------ single-asset ABI (CTR-TOK-0007)
 
     function test_singleAssetAbi_onlyWithExactlyOneLeg() public {
         (address[] memory us, uint256[] memory one) = _two();
@@ -1448,7 +1448,7 @@ contract WrappedTest is V2Fixture {
         assertEq(usdc.balanceOf(bob), 20);
     }
 
-    // ------------------------------------------------------------------ storage (CTR-TOK-24)
+    // ------------------------------------------------------------------ storage (CTR-TOK-0024)
 
     /// `WrappedLib` keeps the legs in `scaas.underlying`: leg i at `keccak256(i ‖ NS)` (+1 rate, +2 reserve);
     /// a wrap and a rate proposal write nothing in `scaas.token`.
@@ -1501,7 +1501,7 @@ contract CoinReenterer {
     }
 }
 
-/// The native-coin leg (CTR-TOK-26): `address(0)`, payable wrap with `msg.value == amount`, CEI payout with all gas,
+/// The native-coin leg (CTR-TOK-0026): `address(0)`, payable wrap with `msg.value == amount`, CEI payout with all gas,
 /// balance mechanics on `address(this).balance`, forced coin is not reserve, no gasless native wrap.
 contract NativeLegTest is V2Fixture {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -1721,14 +1721,14 @@ Full suite: Task 1's count + 22.
   D2): `WrappedToken` is over EIP-170 until the size work; only META_NONE is deployed and registered".
 - Modify: `docs/contracts/token-wrappers.md` — every "Transitional (BUILT)" note that names the Single/Multi tiers,
   their init encodings, `renounceRateAdmin`/`renounceGuardian`, the Hedera wrapper children, `_legCount` or "until P1d":
-  §2.2 (built encoding = `UnderlyingInit`, D8; `RoleNotContract(3, a)`), CTR-TOK-26 (built in P1d: `NativeValueMismatch`
+  §2.2 (built encoding = `UnderlyingInit`, D8; `RoleNotContract(3, a)`), CTR-TOK-0026 (built in P1d: `NativeValueMismatch`
   (D7), native decimals 8 on Hedera (D6); `mtxWrap`/`NativeNotGasless` with P2 (D1)), §2.2.1 (built multi-leg encoding
-  replaced; `renounceRole(4)`), §3 CTR-TOK-06 "built: dropped by `renounceRateAdmin`" (now: `renounceRole` leaves it;
-  `disableFeature(RATE_ADJUSTABLE)` cancels, D5), CTR-TOK-20 (transitional: P2, D1), CTR-TOK-22 transitional (kind
+  replaced; `renounceRole(4)`), §3 CTR-TOK-0006 "built: dropped by `renounceRateAdmin`" (now: `renounceRole` leaves it;
+  `disableFeature(RATE_ADJUSTABLE)` cancels, D5), CTR-TOK-0020 (transitional: P2, D1), CTR-TOK-0022 transitional (kind
   `WRAPPED` on `AdminLib` roles), §7 Interfaces (block and table: one `WrappedToken` row with `IWrappedToken`
-  events/errors, no Single/Multi/Hedera-children rows), §8 CTR-TOK-24 (`WrappedLib` row as built with its size;
+  events/errors, no Single/Multi/Hedera-children rows), §8 CTR-TOK-0024 (`WrappedLib` row as built with its size;
   transitional sizes; D2 "controller ruling, pending the owner") and the storage table (`scaas.underlying` with the slot
-  formula of the Global Constraints; linear layout = ERC-20 slots 0–4), §10 CTR-TOK-23 transitional (children deleted;
+  formula of the Global Constraints; linear layout = ERC-20 slots 0–4), §10 CTR-TOK-0023 transitional (children deleted;
   association in `WrappedLib` under `IS_HEDERA`). Net ≤ 0 lines (budget warning).
 - Modify: `docs/contracts/metatx.md` — the P1b/P1c "(BUILT)" bullet of §16 gains P1d (the `WRAPPED` allowlist of six
   selectors, Global Constraints).

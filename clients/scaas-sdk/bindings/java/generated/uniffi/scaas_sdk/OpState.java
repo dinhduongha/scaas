@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+ * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 public sealed interface OpState {

@@ -5,7 +5,7 @@
 Research of 2026-11-27 for the owner, who asked what the PqVault UI should be on scaas-app's four front-ends (Qt, Flutter,
 Dioxus, Tauri with a React UI, the last also as a web app and a browser extension) and on `scaas-tui`. Nothing here is built,
 specified or ruled; every recommendation is a proposal for the owner. PqVault's contract, `pqvault-core` and the `ua-rs` paths
-they use are **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14)); so is everything proposed here. Gas figures are the
+they use are **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)); so is everything proposed here. Gas figures are the
 spec's estimates [E], not measured; build effort is an estimate *(estimate)*.
 
 **Method.** SCaaS facts come from this repository and are cited by path and rule id: the PqVault spec
@@ -13,7 +13,7 @@ spec's estimates [E], not measured; build effort is an estimate *(estimate)*.
 [`contracts/pqvault.md`](../contracts/pqvault.md) (CTR-PQV-*), the client rules
 [`clients/pqvault-core.md`](../clients/pqvault-core.md) (CLI-PQV-*), `clients/pqvault-core/src/` as built on
 `dev`, and `scaas-tui`'s vault screens as built on branch `scaas-tui` (plan T14 part A, `1df54236c` to `18fafe612`; its
-controller calls (a) to (n) in the `scaas-tui` branch's `docs/decisions.md` §42 under CLI-TUI-01; the T13 findings list).
+controller calls (a) to (n) in the `scaas-tui` branch's `docs/decisions.md` §42 under CLI-TUI-0001; the T13 findings list).
 Other password managers were learned from their **source code and public documentation only, never from screenshots**
 (owner rule); sources are listed in §12, each read 2026-11-27. A claim resting only on a vendor's help page is a
 **(vendor claim)**. No code was copied.
@@ -48,12 +48,12 @@ Other password managers were learned from their **source code and public documen
    add or a weaker passphrase, the affected items on a remove. No optimistic UI: an item shows "saving" until the
    transaction is final, and a version race comes back as the merge screen, never as an error.
 3. **Read-mostly, copy-careful, no autofill in v1.** Reveal one field for 30 s, copy one field on an explicit action with the
-   clipboard marked sensitive and cleared after 30 s, auto-lock at 5 min (CLI-PQV-04). OS autofill and browser autofill stay
+   clipboard marked sensitive and cleared after 30 s, auto-lock at 5 min (CLI-PQV-0004). OS autofill and browser autofill stay
    out of v1: the spec lists them as non-goals and Q-UP4 refuses app extensions while the app holds the profile open. The TUI
-   never copies a secret (CLI-TUI-14).
+   never copies a secret (CLI-TUI-0014).
 4. **Reports never become a decryption oracle.** Weak and reused passwords are computed on the device only; a breach check is
    a user action over items the user wrote, sending a padded k-anonymity prefix, and nothing at all is sent about a version
-   another member wrote (ARCH-POS-13, CLI-PQV-05).
+   another member wrote (ARCH-POS-0013, CLI-PQV-0005).
 5. **Build order.** `pqvault-core` first gets the gaps of §9 (the redacting item API with secret fields as `SecretBytes`, the
    secret-field table per type, the card and identity fields, TOTP codes, a password generator and strength estimate, the
    orchestrated "first personal vault" flow, the members' kinds); then Flutter and Qt (the two front-ends with a plan), then
@@ -65,29 +65,29 @@ What the rules already decide for the UI, so no front-end chooses it again:
 
 | Area | Fixed by | What the UI must do |
 |---|---|---|
-| Who may own a vault | P1, CLI-PQV-06 | `SeedNotPqRooted` before any other work for a classical-rooted seed set or a phrase under 24 words; explain how to make a 24-word set and migrate |
-| PQ only | CTR-UA-32 (owner 2026-11-27) | every member holds a KEM key, so is a single PQ kind (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`); an `msig` holds none and is reached through its accepted members (`via`); an `msig` admin may have native (classical) members: flag it (spec §10, R6) |
-| Personal or shared | ruling (a), O1 (c), CLI-PQV-02 | fixed at creation; a personal vault is never rekeyed to add a member: "share" from it copies items into a share box |
-| Passphrase | P2, VC19, CLI-PQV-07, CLI-PQV-10, CLI-PQV-15 | on by default; a generated 6-word BIP-39 passphrase offered; a chosen one ≥ 16 characters with a strength meter; never stored, sent or hinted; "a forgotten passphrase loses the vault" at creation and at every change; a shared vault's passphrase out of band and never the personal one |
-| Biometric unlock | O7 (b), CLI-PQV-07 | per device, opt-in, off by default; the client says that on this device the device key and the seed then open the vault |
+| Who may own a vault | P1, CLI-PQV-0006 | `SeedNotPqRooted` before any other work for a classical-rooted seed set or a phrase under 24 words; explain how to make a 24-word set and migrate |
+| PQ only | CTR-UA-0032 (owner 2026-11-27) | every member holds a KEM key, so is a single PQ kind (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`); an `msig` holds none and is reached through its accepted members (`via`); an `msig` admin may have native (classical) members: flag it (spec §10, R6) |
+| Personal or shared | ruling (a), O1 (c), CLI-PQV-0002 | fixed at creation; a personal vault is never rekeyed to add a member: "share" from it copies items into a share box |
+| Passphrase | P2, VC19, CLI-PQV-0007, CLI-PQV-0010, CLI-PQV-0015 | on by default; a generated 6-word BIP-39 passphrase offered; a chosen one ≥ 16 characters with a strength meter; never stored, sent or hinted; "a forgotten passphrase loses the vault" at creation and at every change; a shared vault's passphrase out of band and never the personal one |
+| Biometric unlock | O7 (b), CLI-PQV-0007 | per device, opt-in, off by default; the client says that on this device the device key and the seed then open the vault |
 | KDF | O8 | Argon2id 64 MiB / 3 / 4: the unlock takes visible time on a phone; show progress, never a frozen screen |
-| Pending vaults | VC18, CLI-PQV-11 | a vault the user did not create stays pending: creator, admins and members with their UA kinds shown; never unlocked into the item list, never a save or autofill target until accepted |
+| Pending vaults | VC18, CLI-PQV-0011 | a vault the user did not create stays pending: creator, admins and members with their UA kinds shown; never unlocked into the item list, never a save or autofill target until accepted |
 | Verify first | VC15, spec §6.9 | `ChainUnverified` refuses the unlock; nothing is encrypted under an unverified epoch |
 | Delete | spec §5.7 | a tombstone version; the result says the bytes stay |
-| Versions | CTR-PQV-08 | every version kept; a race is refused `PqVaultVersion` and the client merges (three-way per field, the loser kept in the item's `history` field) |
-| Unreadable versions | spec §5.7, CLI-PQV-05 | fall back to the newest readable version, show who wrote the unreadable one, send nothing |
+| Versions | CTR-PQV-0008 | every version kept; a race is refused `PqVaultVersion` and the client merges (three-way per field, the loser kept in the item's `history` field) |
+| Unreadable versions | spec §5.7, CLI-PQV-0005 | fall back to the newest readable version, show who wrote the unreadable one, send nothing |
 | Unopenable epoch | spec §6.5 | "epoch N by <author> cannot be opened"; older items read-only |
 | Removal | V5 | a removed member keeps what it read; the admin's client lists the items to change at their services and offers a passphrase change |
 | Exposure | spec §6.5, §6.7 | before an add or a weaker passphrase, "X will read N items and M old versions, deleted ones included", with the rekey without history offered |
-| Hardening | VC13, CLI-PQV-04 | reveal one field, hidden after 30 s or on leaving the foreground; no screenshot of a revealed secret where the platform allows; copy only on an explicit action, marked sensitive, cleared after 30 s; auto-lock 5 min (user-set, at most 1 h), at once on screen lock and exit; never a secret in a log, crash report, notification, URL or error |
+| Hardening | VC13, CLI-PQV-0004 | reveal one field, hidden after 30 s or on leaving the foreground; no screenshot of a revealed secret where the platform allows; copy only on an explicit action, marked sensitive, cleared after 30 s; auto-lock 5 min (user-set, at most 1 h), at once on screen lock and exit; never a secret in a log, crash report, notification, URL or error |
 | Who wrote what | spec §9 | the author of every version and every membership and passphrase change shown before the user writes a secret into a shared vault |
-| Label | VC14, CLI-PQV-08 | "UNAUDITED, test data only" on PqVault and an explicit confirmation before the first item |
-| Metadata | CLI-PQV-03 | nothing about an item in the clear in a job, a log or an analytics event; batches for imports |
+| Label | VC14, CLI-PQV-0008 | "UNAUDITED, test data only" on PqVault and an explicit confirmation before the first item |
+| Metadata | CLI-PQV-0003 | nothing about an item in the clear in a job, a log or an analytics event; batches for imports |
 | Instance | `scaas-tui` §42 (e), owner 2026-11-27 | the instance from the factory catalogue's class 4; an override shown as such on every vault screen (a TUI ruling; the same rule fits every front-end) |
-| Non-goals v1 | spec §2 | no deletion of bytes, no per-item sharing beyond the share box, no autofill integrations, no passkey storage, no files beyond 16 KiB on chain (files off chain, Arweave by ARCH-POS-19) |
+| Non-goals v1 | spec §2 | no deletion of bytes, no per-item sharing beyond the share box, no autofill integrations, no passkey storage, no files beyond 16 KiB on chain (files off chain, Arweave by ARCH-POS-0019) |
 
 Two drifts found while reading, for the spec's owner: spec §8 (`generate_passphrase()`: "5 random words") and §9 ("a
-generated 5-word passphrase") still state VC19's first form; §6.5, CLI-PQV-10 and CLI-PQV-15 say 6 BIP-39 words, and
+generated 5-word passphrase") still state VC19's first form; §6.5, CLI-PQV-0010 and CLI-PQV-0015 say 6 BIP-39 words, and
 `pqvault-core` draws 6. And the spec pins no field of a `card` or an `identity` (`scaas-tui` call (a) fails closed: every
 such field secret).
 
@@ -105,7 +105,7 @@ not drawn (call (c)); no anvil e2e.
 | Topic | Bitwarden | KeePassXC | Proton Pass | 1Password (vendor claim) | What PqVault takes |
 |---|---|---|---|---|---|
 | Item types | login, secure note, card, identity, SSH key; bank account, driver's licence, passport in the source's enum, not yet on the help page [B1] | entries: title, username, password, URL, notes, custom attributes, encrypted attachments; TOTP in the `otp` attribute [K6] | login (with email, username, URLs, TOTP, passkeys), alias, note, credit card (cardholder name, type, number, CVV, expiry, PIN), identity (about 36 fields), SSH key, Wi-Fi, custom; extra fields text, hidden, TOTP, timestamp [R1] | 22 categories, among them login, secure note, credit card, identity, password, document, SSH key, crypto wallet [O1] | the spec's nine types; card and identity fields to pin (G3), with Bitwarden's as a model: card `cardholderName`, `brand`, `number`, `expMonth`, `expYear`, `code` [B1] |
-| Clipboard clear | Never / 10 s to 5 min, default 5 min on desktop and browser, Never on mobile [B2]; desktop copies kept out of clipboard history through arboard; Android `EXTRA_IS_SENSITIVE`; iOS local-only with an expiry [B2] | on by default, 10 s; each copy marked with the macOS concealed type, the KDE hint and the three Windows history and cloud formats [K1] | extension: Never, 15 s, 1 min, 2 min, default 2 min once the clipboard permission is granted; cleared by an alarm only if the clipboard still holds the copied value; no sensitive marker found [R4] | 90 s, a setting [O2] | 30 s fixed, the sensitive flag and the local-only expiry where the platform has them (CLI-PQV-04) |
+| Clipboard clear | Never / 10 s to 5 min, default 5 min on desktop and browser, Never on mobile [B2]; desktop copies kept out of clipboard history through arboard; Android `EXTRA_IS_SENSITIVE`; iOS local-only with an expiry [B2] | on by default, 10 s; each copy marked with the macOS concealed type, the KDE hint and the three Windows history and cloud formats [K1] | extension: Never, 15 s, 1 min, 2 min, default 2 min once the clipboard permission is granted; cleared by an alarm only if the clipboard still holds the copied value; no sensitive marker found [R4] | 90 s, a setting [O2] | 30 s fixed, the sensitive flag and the local-only expiry where the platform has them (CLI-PQV-0004) |
 | Reveal guard | per-item master-password re-prompt for view, edit, copy of protected fields and autofill; "not an encryption mechanism" [B3] | not checked | not checked | a policy can hide reveal; the white paper says a filled value is still readable with devtools [O8] | no per-item re-prompt: the vault passphrase is a real key factor (P2); reveal is per field and timed |
 | History and conflicts | the last 5 passwords per login in the item [B4]; an update carries `lastKnownRevisionDate`, the server refuses one more than 1 s out of date, and without the date the last write wins [B4]; no full version history found | 10 history items and 6 MiB per entry by default; a merge matches entries by UUID, the newer modification time wins and the other goes into history; deletions travel as deleted-object UUIDs [K4] | item history with a timeline, a diff and Restore, revisions kept by the server, on a paid plan [R6] | previous versions viewable and restorable on desktop and the web; how sync conflicts resolve is not documented [O4] | every version kept by the contract; a race is refused and merged per field; S8 shows every version; restore is a new version |
 | Sharing | organisations with roles; collections with View, View except passwords, Edit, Edit except passwords, Manage [B5]; emergency access by a wait time, view or takeover [B5]; Send: a link with expiry, access count, password [B5] | KeeShare: a group shared as a password-protected container file (import, export or synchronise), merged in time order; the docs warn that a valid signer's older data could be replayed [K8] | vault and item shares with Manager, Editor and Viewer; secure links with the key in the URL fragment, expiry 1 h to 30 d (default 1 week), an optional view cap [R2] | vaults with view / edit / manage; some permissions enforced by cryptography, some by the server, some only by the client [O5]; links to anyone or named emails, with expiry [O5]; Travel Mode [O5] | shared vaults (any member writes, admins rekey); the share box for single items; no "except passwords" (read access is cryptographic: whoever opens an item reads every field); no emergency access (would be a member whose wrap waits: not in the spec); no links |
@@ -114,7 +114,7 @@ not drawn (call (c)); no anvil e2e.
 | Mobile autofill | Android autofill service, accessibility service, Credential Manager provider; iOS credential provider extension [B8]; a warning when the Argon2id memory is above **64 MiB** inside the iOS extension [B8] | — | Android `AutofillService` and a Credential Manager provider for passkeys; iOS AutoFill extension [R8] | Universal Autofill on Mac through the accessibility permission [O6] | none in v1 (spec §2, Q-UP4); O8's 64 MiB sits exactly at Bitwarden's extension threshold, so a later iOS extension is at the edge, as O8 foresaw |
 | Passkeys | stored in login items; browser, iOS 17+, Android 14+, desktop; behind the re-prompt [B9] | since 2.7.7, through the browser extension, as entry attributes holding the private key [K6] | in login items; extension, Android 14+, iOS 17+ [R5] | extension and apps (iOS 18+, Android 14+) [O7] | out (spec §2; Q8) |
 | Offline | the encrypted vault cached on the device and unlocked offline; offline is read-only (blog) [B10] | a local file: always offline | an Argon2-derived offline key and verifier in the persisted session ("unlock offline with password"), in the extension since 1.37.0; offline edits not verified [R7] | not checked | Q9: a cache of verified public records in the profile's store; reads only |
-| Lock and biometrics | lock by default; timeout choices, default on restart (desktop, browser), 15 min (web, Android) [B10]; biometric key in Android Keystore with user authentication, iOS Keychain `biometryCurrentSet`, Windows Hello [B10] | lock after 900 s idle and on screen lock by default; Quick Unlock: Windows Hello signs a challenge whose hash keys the in-memory database key, Touch ID keeps its key in the Keychain under `BiometryCurrentSet` [K7] | a PIN lock checked by the server [R7]; biometrics not checked | not checked | 5 min idle (CLI-PQV-04); the biometric key as G14 |
+| Lock and biometrics | lock by default; timeout choices, default on restart (desktop, browser), 15 min (web, Android) [B10]; biometric key in Android Keystore with user authentication, iOS Keychain `biometryCurrentSet`, Windows Hello [B10] | lock after 900 s idle and on screen lock by default; Quick Unlock: Windows Hello signs a challenge whose hash keys the in-memory database key, Touch ID keeps its key in the Keychain under `BiometryCurrentSet` [K7] | a PIN lock checked by the server [R7]; biometrics not checked | not checked | 5 min idle (CLI-PQV-0004); the biometric key as G14 |
 
 ### 3.2 What follows for PqVault
 
@@ -125,7 +125,7 @@ not drawn (call (c)); no anvil e2e.
 - **Reveal guards in the UI are not security.** Bitwarden calls its re-prompt an interface guardrail [B3], and 1Password's
   white paper says a concealed, filled password is readable with devtools [O8]. PqVault's reveal timer is the same kind of
   guard; the real factors are the seed and the passphrase.
-- **The strict defaults are PqVault's own.** The surveyed defaults are looser than CLI-PQV-04 on every axis: clipboard 90 s
+- **The strict defaults are PqVault's own.** The surveyed defaults are looser than CLI-PQV-0004 on every axis: clipboard 90 s
   to never, URL match by registrable domain, timeouts from 15 min to never. A user moving from them will meet stricter
   behaviour; the settings page says why in one line.
 - **History is the one place PqVault is richer.** Bitwarden keeps five passwords; PqVault keeps every version of every field
@@ -151,7 +151,7 @@ What no other manager has to show, and how the UI shows it:
 - **Every write is a signed, paid transaction.** Create, edit, delete, accept, decline, share, remove, leave and a
   passphrase change each cost gas (§10.1) and take a block or more. The UI quotes before it asks (spec §8: "costs are
   estimated and shown before any write"), names the payer, and offers fee 0 through a relayer where the user's lane allows it
-  (CTR-PQV-11). There is no "save" that is free.
+  (CTR-PQV-0011). There is no "save" that is free.
 - **No optimistic state.** A saved item is "saving" until a decisive read at a final block shows it; until then the item
   list shows the last confirmed version with a pending mark. A send that the endpoints refused may still land, and one they
   accepted may never land: the UI never shows "failed" while the bytes may land (scaas-app contract §6, "Neither is a
@@ -167,17 +167,17 @@ What no other manager has to show, and how the UI shows it:
   block (FN-DSA-512, spec §5.8), sized by the chain's limits (`ChainLimits`), never a constant. The import screen shows
   batches, gas and progress per batch, and resumes after a partial run.
 - **Members' UA kinds.** A shared vault is only as quantum-safe as its weakest member's seed, and no chain shows a seed's
-  class. The member list shows each member's UA kind (all PQ, CTR-UA-32), an `msig` admin's members with a native member
+  class. The member list shows each member's UA kind (all PQ, CTR-UA-0032), an `msig` admin's members with a native member
   flagged, and the line "other members' seed roots cannot be checked".
 - **Public metadata.** Vault ids, members, item counts, edit times, size buckets and authors are public for ever (spec §10).
   The vault details screen says so once, plainly, beside the per-vault UA that hides the link for personal vaults.
 - **Recovery from the chain.** A new device needs the seed (and the passphrase): no export file, no server account. The
   "add device" story is the seed's, not PqVault's. The UI's recovery is the vault list filling from the index vault.
-- **No events to subscribe to.** Clients read state, never logs (CTR-PQV-10). The list refreshes on open, after a write
+- **No events to subscribe to.** Clients read state, never logs (CTR-PQV-0010). The list refreshes on open, after a write
   and on the user's pull; a background poll, if any, is spread over the node list and over time (spec §9, node-side
   linkage).
 - **Rollback.** `pqvault-core` keeps the highest version and epoch seen (`Seen`) and refuses a lower one (`Rollback`); the UI
-  shows "a node answered an older state" and offers the strict-majority read (ARCH-POS-15).
+  shows "a node answered an older state" and offers the strict-majority read (ARCH-POS-0015).
 
 ## 5. Screens and flows
 
@@ -202,7 +202,7 @@ What no other manager has to show, and how the UI shows it:
 | S15 | Health | S4 or S1 | weak, reused (local), breach check (user action, own items only) |
 | S16 | Migration | S1 | plan (moves, skipped, unreadable, the warning), run |
 | S17 | Write review | every write | record summary, payer, cost, consequence, confirm |
-| S18 | PqVault settings | app settings | auto-lock (5 min, at most 1 h), reveal and clipboard 30 s (shown, fixed by CLI-PQV-04), the "UNAUDITED, test data only" confirmation |
+| S18 | PqVault settings | app settings | auto-lock (5 min, at most 1 h), reveal and clipboard 30 s (shown, fixed by CLI-PQV-0004), the "UNAUDITED, test data only" confirmation |
 
 The index vault (per-vault UA 0) never appears as a vault: it is where accept, decline and the user's vault list live.
 `vaultRef` items never appear in S4.
@@ -398,7 +398,7 @@ hidden, the clipboard cleared if it still holds a copied value.
 
 ### 7.1 Feasibility
 
-What each target can give for CLI-PQV-04's hardening and O7 (b)'s biometric `P_k`. "Own code" means a few lines of
+What each target can give for CLI-PQV-0004's hardening and O7 (b)'s biometric `P_k`. "Own code" means a few lines of
 platform code beside the toolkit, not a missing capability. [I] marks an inference not checked in a source.
 
 | Target | Profile keys at rest | Biometric `P_k` (O7 (b), needs G14) | Sensitive copy and 30-s clear | No screenshot of a reveal | OS / browser autofill |
@@ -411,12 +411,12 @@ platform code beside the toolkit, not a missing capability. [I] marks an inferen
 | Tauri mobile | stronghold; or the platform stores | the biometric plugin's opt-in `biometric_cipher` [P11] (to check against G14) | the plugin writes plain text only on mobile [P11]: own code for the sensitive flag | own code (`FLAG_SECURE`) | as Flutter |
 | Web (Tauri UI, wasm core) | the profile store in IndexedDB (wasm store PLANNED, user-profiles §9) | none from the OS [I]; a WebAuthn-derived key would be a new design for the owner | `navigator.clipboard.writeText` has no sensitive flag and no clear while the page is in the background [I]: copy shown with that warning, or copy off | none | none |
 | Browser extension (own instance) | as web, in the extension's storage | as web | since Chrome 157 the service worker may write the clipboard without an offscreen document [P9], so the 30-s clear runs after the popup closes; no sensitive flag | none | content scripts share the page's DOM [P9]; no content script in v1 |
-| `scaas-tui` | the SDK's store | none | no secret copy at all (CLI-TUI-14); OSC 52 reaches the local terminal even over SSH and its clearing varies by terminal [P15] | the alternate screen and the overwrite (CLI-TUI-16) | none |
+| `scaas-tui` | the SDK's store | none | no secret copy at all (CLI-TUI-0014); OSC 52 reaches the local terminal even over SSH and its clearing varies by terminal [P15] | the alternate screen and the overwrite (CLI-TUI-0016) | none |
 
 ### 7.2 Notes
 
 - **One Rust core for every behaviour that a test must hold.** Every front-end but Qt links `app-core-rust` as a crate or
-  through a bridge, and Qt reaches it through the C ABI (SDK CLI-SDK-12, scaas-app contract §12). So the clipboard write
+  through a bridge, and Qt reaches it through the C ABI (SDK CLI-SDK-0012, scaas-app contract §12). So the clipboard write
   with its hints and its timed clear, the reveal timer, the auto-lock deadline and the lock fan-out belong in
   `app-core-rust` (or `pqvault-core` where they are PqVault's), each tested once; front-ends call `copy(itemId, key)` and
   never see the copied value. The reveal is the one place a secret must reach the UI toolkit.
@@ -432,21 +432,21 @@ platform code beside the toolkit, not a missing capability. [I] marks an inferen
 - **Qt.** PqVault needs `app-core-rust` with `pqvault` even when the Qt binary runs `app-core-qt` for native chains
   (`SCAAS_PQVAULT` implies linking the Rust library, scaas-app contract §12). Every PqVault call crosses the C ABI with a
   completion callback onto the GUI thread; secret fields cross as a revealed value only.
-- **Flutter.** The mobile front-end. Lifecycle `paused` locks at once (CLI-PQV-04 "leaves the foreground" for the reveal;
+- **Flutter.** The mobile front-end. Lifecycle `paused` locks at once (CLI-PQV-0004 "leaves the foreground" for the reveal;
   the seeds' auto-lock on background per user-profiles §9). Platform code is small and the same four pieces in each app:
   `FLAG_SECURE`, the sensitive clip, the `UIPasteboard` options, the biometric key.
 - **Dioxus.** Desktop first (scaas-app README). The closest to the TUI's model: Rust view models, no IPC.
 - **Tauri with React.** The UI's state lives in TypeScript: models get placeholders only, and a reveal is a command
   returning one value. The web build and the extension reuse the React UI with the core compiled to wasm32 (G19); Tauri has
   no extension target [P11], so the extension is a separate build of the same UI.
-- **The extension, when it comes.** As its own instance with its own profile (CLI-UPR-06: no local channel to the desktop
+- **The extension, when it comes.** As its own instance with its own profile (CLI-UPR-0006: no local channel to the desktop
   app), so the surveyed managers' extension-to-app link (§3) does not fit. v1: popup or side panel, search, reveal, copy;
   no content script, no host permission. A later fill (Q7) would inject on the user's action into the top frame whose origin
   matches exactly (G9), handing the page only that item's username and password; nothing else of the vault ever enters a
   content script.
 - **`scaas-tui`.** Keep what is built (§2). Add, in this order: history (read-only, S8), search (G8), the members' kinds
   (G6), the TOTP code on reveal (G4), creation after G7. It never copies a secret; a public value it copied is cleared at the
-  lock (CLI-TUI-14's forward note).
+  lock (CLI-TUI-0014's forward note).
 
 ## 8. Security rules
 
@@ -455,30 +455,30 @@ AGENTS.md asks). Rows 1 to 21 restate existing rules; rows 22 to 25 are proposal
 
 | # | Rule | Source | In the UI | Test that can fail |
 |---|---|---|---|---|
-| 1 | Only a PQ-rooted 24-word seed set acts for a vault | CLI-PQV-06 | `SeedNotPqRooted` on S1 and S10 before any read | a 12-word set and an EOA-rooted set: zero calls reach the network seam; a 24-word set reaches it |
-| 2 | Pending is never unlocked, saved into or offered | VC18, CLI-PQV-11 | S1 "Invitations"; S4 unreachable for a pending row | `save` into a pending vault refused `Pending`; the accepted twin saves |
+| 1 | Only a PQ-rooted 24-word seed set acts for a vault | CLI-PQV-0006 | `SeedNotPqRooted` on S1 and S10 before any read | a 12-word set and an EOA-rooted set: zero calls reach the network seam; a 24-word set reaches it |
+| 2 | Pending is never unlocked, saved into or offered | VC18, CLI-PQV-0011 | S1 "Invitations"; S4 unreachable for a pending row | `save` into a pending vault refused `Pending`; the accepted twin saves |
 | 3 | Verify the signature chain before trusting an epoch | VC15, spec §6.9 | `ChainUnverified` on S3, nothing opened | a forged epoch from one node of the list refused; the honest state unlocks |
-| 4 | No decryption oracle | ARCH-POS-13, CLI-PQV-05 | no network call, retry, report, auto-repair edit, analytics or crash report depends on whether a version or a passphrase opened | count the network calls after an unreadable version and after a wrong passphrase: equal to the readable control |
-| 5 | Secrets drawn as a fixed placeholder (no length, no characters) until revealed | CLI-PQV-04, CLI-TUI-16 | `FieldRow.value` is the placeholder | a scan of every rendered frame / widget tree for the test secrets finds none before `reveal` |
-| 6 | One field revealed for 30 s, hidden on leaving the item or the foreground | CLI-PQV-04 | `revealed` / `revealEnded` | fake clock at 29 s shown, 30 s hidden; a background event hides at once |
-| 7 | No screenshot or task-switcher preview of a revealed secret where the platform allows | CLI-PQV-04 | §7.1 per platform | platform check where a test API exists, else a manual check row |
-| 8 | Copy only on an explicit action; marked sensitive; cleared after 30 s only if it still holds the copied value | CLI-PQV-04 | `copy`, `copied`, `clipboardCleared` | the clear does not erase a value the user copied after; the sensitive flag is set on the platform's format |
-| 9 | The TUI copies no secret | CLI-TUI-14 | `copyable` false for every vault field in the TUI | a key that would copy a field does nothing (built: `no_copy_of_a_secret`) |
-| 10 | Auto-lock: 5 min idle (at most 1 h), screen lock, background on mobile, seed lock, profile switch, exit; keys and plaintexts dropped | VC13, CLI-UPR-07 | `locked(vaultId, reason)` empties every model | after `locked`, no model holds a test secret (built in the TUI: `vault_locks_with_seed`) |
-| 11 | Never a secret in a log, crash report, notification, URL, error text, window title or test snapshot | CLI-PQV-04, CLI-TUI-16 | silent `Debug` for item types; errors carry codes only | secret scan of logs and goldens (built in the TUI: `vault_item_not_logged`, `secret_scan_vault`) |
+| 4 | No decryption oracle | ARCH-POS-0013, CLI-PQV-0005 | no network call, retry, report, auto-repair edit, analytics or crash report depends on whether a version or a passphrase opened | count the network calls after an unreadable version and after a wrong passphrase: equal to the readable control |
+| 5 | Secrets drawn as a fixed placeholder (no length, no characters) until revealed | CLI-PQV-0004, CLI-TUI-0016 | `FieldRow.value` is the placeholder | a scan of every rendered frame / widget tree for the test secrets finds none before `reveal` |
+| 6 | One field revealed for 30 s, hidden on leaving the item or the foreground | CLI-PQV-0004 | `revealed` / `revealEnded` | fake clock at 29 s shown, 30 s hidden; a background event hides at once |
+| 7 | No screenshot or task-switcher preview of a revealed secret where the platform allows | CLI-PQV-0004 | §7.1 per platform | platform check where a test API exists, else a manual check row |
+| 8 | Copy only on an explicit action; marked sensitive; cleared after 30 s only if it still holds the copied value | CLI-PQV-0004 | `copy`, `copied`, `clipboardCleared` | the clear does not erase a value the user copied after; the sensitive flag is set on the platform's format |
+| 9 | The TUI copies no secret | CLI-TUI-0014 | `copyable` false for every vault field in the TUI | a key that would copy a field does nothing (built: `no_copy_of_a_secret`) |
+| 10 | Auto-lock: 5 min idle (at most 1 h), screen lock, background on mobile, seed lock, profile switch, exit; keys and plaintexts dropped | VC13, CLI-UPR-0007 | `locked(vaultId, reason)` empties every model | after `locked`, no model holds a test secret (built in the TUI: `vault_locks_with_seed`) |
+| 11 | Never a secret in a log, crash report, notification, URL, error text, window title or test snapshot | CLI-PQV-0004, CLI-TUI-0016 | silent `Debug` for item types; errors carry codes only | secret scan of logs and goldens (built in the TUI: `vault_item_not_logged`, `secret_scan_vault`) |
 | 12 | Item text from other members is inert | `scaas-tui` `item_text_is_inert`; spec §10 "malicious member" | titles, notes, URLs drawn as plain text; no link opened without a confirm showing the full URL | a title with control sequences or markup renders as text |
 | 13 | Unknown types and fields are kept and never acted on | spec §6.8 | `unsupported` row, no edit form | an edit of an item with an unknown field keeps it byte for byte |
 | 14 | Show who wrote what; flag an `msig` admin with native members; "other members' seed roots cannot be checked" | spec §9, §6.1 | `authorIsMe`, `MemberRow.flags` | a vault with an `msig` admin holding a native member shows the flag; one without does not |
-| 15 | Exposure before a weaker rekey or an add; the rekey without history offered | CLI-PQV-10 | S11, S13 consequence block | the figures equal `Exposure` from the core; "without history" sends `Link::None` |
+| 15 | Exposure before a weaker rekey or an add; the rekey without history offered | CLI-PQV-0010 | S11, S13 consequence block | the figures equal `Exposure` from the core; "without history" sends `Link::None` |
 | 16 | The told-plainly lines at the moment they matter | spec §9 | S9, S11, S13, S16 consequence blocks | each write's review holds its line |
-| 17 | "UNAUDITED, test data only" and a confirmation before the first item | VC14, CLI-PQV-08 | banner on S1 and S4; S6 asks once per profile | the first save without the confirmation is refused locally (built in the TUI: `unaudited_label`) |
-| 18 | The passphrase never stored; a generated one shown once; the loss warning | P2, CLI-PQV-07 | S10 `showWords`, `confirmWords` | after creation no store, log or model holds the words |
+| 17 | "UNAUDITED, test data only" and a confirmation before the first item | VC14, CLI-PQV-0008 | banner on S1 and S4; S6 asks once per profile | the first save without the confirmation is refused locally (built in the TUI: `unaudited_label`) |
+| 18 | The passphrase never stored; a generated one shown once; the loss warning | P2, CLI-PQV-0007 | S10 `showWords`, `confirmWords` | after creation no store, log or model holds the words |
 | 19 | A shared vault's passphrase never the personal one | spec §6.5 | `PassphraseReused` on S10 / S13 | equal passphrase refused, a different one accepted |
-| 20 | Nothing about an item in the clear in a job, a log or an analytics event; search local | CLI-PQV-03 | search over the in-memory index only | the submitted job's fields hold no title, URL or tag of the test item |
+| 20 | Nothing about an item in the clear in a job, a log or an analytics event; search local | CLI-PQV-0003 | search over the in-memory index only | the submitted job's fields hold no title, URL or tag of the test item |
 | 21 | Rollback refused | spec §7 "Recovery" | `rollbackSeen` banner, strict-majority offered | a node answering a lower version count is refused |
 | 22 | A WebView front-end never inserts vault text as HTML, and its UI process gets only the commands it needs *(proposal)* | §7.2 | text bindings only; Tauri capabilities scoped per window; a strict CSP | a note holding markup and script renders as text and calls no command |
 | 23 | Nothing is signed before the confirm *(proposal)* | `scaas-tui` T13 list, T14c (d) for `pqchat-core`; the same holds for `pqvault-core` (call (h)) | the record is built for the review, signed after `confirm` | a review left produces no signature call |
-| 24 | Breach checks never touch a version another member wrote *(proposal)* | ARCH-POS-13 | S15 checks items whose latest version the user wrote, on the user's action only | a member-written item never reaches the breach request; the user's own item does |
+| 24 | Breach checks never touch a version another member wrote *(proposal)* | ARCH-POS-0013 | S15 checks items whose latest version the user wrote, on the user's action only | a member-written item never reaches the breach request; the user's own item does |
 | 25 | A secret field's earlier values are secrets too *(proposal)* | `pqvault-core` `merge` keeps the losing value in the item's `history` field | `history` entries of a secret field drawn as placeholders | a merged item's `history` holds no visible secret before `reveal` |
 
 ## 9. What the SDK and `pqvault-core` lack
@@ -492,27 +492,27 @@ Against spec §8's app-facing API and the screens above. "Core" is `pqvault-core
 | G3 | The fields of `card` and `identity` | unpinned (spec §6.8 names the types only) | named fields in the spec, as the other types have; §3 lists what the surveyed managers use | spec |
 | G4 | TOTP codes | none | RFC 6238 code and seconds left, computed in the core from the `Secret` field, returned as `Secret` | core |
 | G5 | A password generator and a strength estimate | the passphrase generator only (`generate_passphrase`, 6 BIP-39 words) | `generate_password(length, classes)` over the SDK's `random_bytes`; one estimate for the passphrase meter (VC19) and the login editor, so every front-end shows the same figure | core |
-| G6 | The members' UA kinds | `VaultState` carries each member's UA and key id only; CLI-PQV-01 "not built yet: the members' kind flags"; `scaas-tui` call (c) | a kind per member and admin, an `msig`'s members with a native flag, read once per unlock (`member_key` per member, spread over the node list) | core |
+| G6 | The members' UA kinds | `VaultState` carries each member's UA and key id only; CLI-PQV-0001 "not built yet: the members' kind flags"; `scaas-tui` call (c) | a kind per member and admin, an `msig`'s members with a native flag, read once per unlock (`member_key` per member, spread over the node list) | core |
 | G7 | The first personal vault as one flow | `create_vault` and `accept` exist; registering a per-vault UA with its KEM key has no SDK flow (`scaas-tui` call (i)) | the SDK registers a derived per-vault UA with its KEM key (relayed, fee 0 allowed); the core's `create_personal` plans §5.7's steps, resumable | SDK, core |
 | G8 | Local search | none (spec §7 "Local index": memory or the device's encrypted store) | an in-memory index of titles, usernames, hosts and tags over unlocked vaults, dropped at the lock; `search(query)` in the core | core |
 | G9 | URL matching | none (`autofill_candidates` of spec §8 not built) | the exact host and scheme rule as a core function now, used by "open site" and the phishing warning, later by autofill | core |
 | G10 | Import | none (`import` / `ImportPlan` of spec §8) | parsers for the surveyed managers' plain export formats into drafts, then `create_items` batches; the import file is plaintext and the UI says to delete it | core |
-| G11 | Files | none (`attach` / `fetch`, V7; Arweave by ARCH-POS-19) | after the Arweave store; fetch on the user's action only | core, SDK |
-| G12 | Migration's run | the plan only (`migration_plan`; CLI-PQV-01) | the run, resumable per batch | core |
+| G11 | Files | none (`attach` / `fetch`, V7; Arweave by ARCH-POS-0019) | after the Arweave store; fetch on the user's action only | core, SDK |
+| G12 | Migration's run | the plan only (`migration_plan`; CLI-PQV-0001) | the run, resumable per batch | core |
 | G13 | Rename and vault settings | `rekey` copies the newest `sealedInfo`'s name and settings; no call changes them (`scaas-tui` call (i)) | a rekey with a new `VaultInfo` (same members, `Link::Prev`) | core |
-| G14 | Biometric `P_k` (O7 (b)) | "scaas-app's" (CLI-PQV-01); no SDK call seals a handle for a device keystore | the SDK seals `P_k` under a fresh key `W` and gives `W`'s bytes once to the platform keystore behind biometrics; at unlock the platform returns `W` and the SDK reopens `P_k` as a handle. `P_k` never leaves `ua-rs`; `W` crosses into the platform's keystore only | SDK |
-| G15 | Reads spread over the node list and over time (spec §9) | "a `scaas-rpc` / SDK follow-up" (CLI-PQV-01) | as stated there | SDK, `scaas-rpc` |
+| G14 | Biometric `P_k` (O7 (b)) | "scaas-app's" (CLI-PQV-0001); no SDK call seals a handle for a device keystore | the SDK seals `P_k` under a fresh key `W` and gives `W`'s bytes once to the platform keystore behind biometrics; at unlock the platform returns `W` and the SDK reopens `P_k` as a handle. `P_k` never leaves `ua-rs`; `W` crosses into the platform's keystore only | SDK |
+| G15 | Reads spread over the node list and over time (spec §9) | "a `scaas-rpc` / SDK follow-up" (CLI-PQV-0001) | as stated there | SDK, `scaas-rpc` |
 | G16 | Sign after the confirm | the core signs when it builds a record (`scaas-tui` call (h)) | build the typed record for the review; sign on `confirm` (row 23) | core |
 | G17 | A multi-step plan's total cost | each `prepare_*` returns one quoted `AppCall` | a plan type summing its steps' quotes (first vault, import, share by copy, migration) | core |
 | G18 | Health | none | weak and reused over unlocked vaults in the core (one implementation); the breach request, if the owner allows one, through one SDK call that pads and spreads it | core, SDK |
-| G19 | `pqvault-core` on wasm32 | not checked; the SDK's JS / TS binding over wasm-bindgen is BUILT (CLI-SDK-12) | build and test the core on wasm32 before the web build and the extension | core |
+| G19 | `pqvault-core` on wasm32 | not checked; the SDK's JS / TS binding over wasm-bindgen is BUILT (CLI-SDK-0012) | build and test the core on wasm32 before the web build and the extension | core |
 
 ## 10. Cost
 
 ### 10.1 What the user pays, per write [E]
 
 From spec §5.14 (gas, not measured; per-operation pins come with the contract's gas tests). `sealedInfo` is padded to
-1,024 B since 2026-11-21 (CLI-PQV-09), about +1.18 M state gas per vault or epoch record, after §5.14's figures were made:
+1,024 B since 2026-11-21 (CLI-PQV-0009), about +1.18 M state gas per vault or epoch record, after §5.14's figures were made:
 added below as "+1.2 M".
 
 | Write | FN-DSA-512 | ML-DSA-65 cached | ML-DSA-65 by precompile |
@@ -558,7 +558,7 @@ None blocks the spec; each is a proposal of this note.
 | Q1 | Where the redacting item layer lives | in `pqvault-core` (G1), so the TUI and every front-end share one secret table and one zeroizing path |
 | Q2 | The `card` and `identity` fields and the secret table per type (G2, G3) | pin them in the spec; card number, security code and PIN secret; identity's document numbers secret; names and addresses plain |
 | Q3 | A note's body: secret or plain by default | plain by default (as the surveyed managers do and as `scaas-tui` does), with a per-item "hide body" choice stored in the item |
-| Q4 | A TOTP code: shown or reveal-gated | reveal-gated like a password (fail closed, CLI-PQV-04); copyable with the 30-s clear except in the TUI |
+| Q4 | A TOTP code: shown or reveal-gated | reveal-gated like a password (fail closed, CLI-PQV-0004); copyable with the 30-s clear except in the TUI |
 | Q5 | Breach checks | allowed only on the user's action, for items whose latest version the user wrote, as a padded k-anonymity range request (row 24); or none |
 | Q6 | "Decide later" for an invitation | yes: no write; decline stays the written choice that follows the user to other devices |
 | Q7 | Autofill after v1 | first an Android autofill service in the app's own process (Q-UP4 refuses only a separate process), then the browser extension filling on the user's action from its own instance; iOS waits for Q-UP4 and for O8's extension memory |

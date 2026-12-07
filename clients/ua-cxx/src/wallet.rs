@@ -219,7 +219,7 @@ mod ffi {
             key_use: u32,
         ) -> Result<Box<ZetherKey>>;
         fn wallet_pqz_key(w: &Wallet, account: u32, index: u32) -> Result<Box<PqzKey>>;
-        // P6h (3), CLI-SGN-55: the registry-class leaf sealed in vault v2 (sealPqKey) and opened alone (openPqKey)
+        // P6h (3), CLI-SGN-0055: the registry-class leaf sealed in vault v2 (sealPqKey) and opened alone (openPqKey)
         fn wallet_seal_pq_key(
             w: &Wallet,
             account: u32,
@@ -943,7 +943,7 @@ fn wallet_seal_pq_key(
     wipe(&mut [vault_passphrase]);
     r
 }
-/// Every refusal of the vault is `UAVaultOpen` (CLI-SGN-55).
+/// Every refusal of the vault is `UAVaultOpen` (CLI-SGN-0055).
 fn pqz_open_leaf(
     vault_json: &str,
     vault_passphrase: &mut [u8],

@@ -10,7 +10,7 @@ import {P256Precompile} from "./P256Precompile.sol";
 ///         uint256 r, uint256 s)` (the `SmartKeyAccount` encoding). Checks: authenticatorData[0:32] == rpIdHash, flags
 ///         UP and UV, the strict clientDataJSON grammar with challenge = base64url(`ua_msg`) and any origin, then low-s
 ///         P-256 over `sha256(authenticatorData ‖ sha256(clientDataJSON))` (`P256Precompile`). The
-///         ABI blob is accepted only in its canonical encoding (owner 2026-10-30, CTR-UA-33): byte-equal to
+///         ABI blob is accepted only in its canonical encoding (owner 2026-10-30, CTR-UA-0033): byte-equal to
 ///         `abi.encode(authenticatorData, clientDataJSON, r, s)` — heads 0x80 and 0x80 + 32 + pad32(len(authenticatorData)),
 ///         each field its length word ‖ data ‖ zero padding, no trailing bytes — checked first, before any field or the
 ///         signature; so a `pop` (and its `popHash`) and an `msig` member slot have one byte string per signature. Every

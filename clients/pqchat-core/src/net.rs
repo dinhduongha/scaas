@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The chain port (spec §5 R1–R3, W1): every read and write the crate makes, by the contract item's name. Each read's trust
-//! mark is in [`READS`], once (CLI-PQC-13): a read of a session's state at an instance, of a registry key or membership, or of
+//! mark is in [`READS`], once (CLI-PQC-0013): a read of a session's state at an instance, of a registry key or membership, or of
 //! the factory's listing feeds a decryption or chooses a key, a recipient or an epoch, so it is made under
-//! `Purpose::FeedsDecryption`, and so is a topic view a signed record's `seq` or `version` comes from (CLI-PQC-21); the
+//! `Purpose::FeedsDecryption`, and so is a topic view a signed record's `seq` or `version` comes from (CLI-PQC-0021); the
 //! discovery and the other topic views choose nothing. The gate `pqc-reads` holds every call site to the
 //! table. [`SdkNet`] is the port over the SDK (`read_app` at the chain profile's final block, `prepare_app_call`, the wallet's send);
 //! the tests put recording fakes in its place.
@@ -20,7 +20,7 @@ use std::sync::{Arc, OnceLock};
 /// A read's mark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trust {
-    /// `Purpose::FeedsDecryption` (CLI-RPC-06): never a discovered endpoint alone
+    /// `Purpose::FeedsDecryption` (CLI-RPC-0006): never a discovered endpoint alone
     Trusted,
     /// `Purpose::Plain`: a read that chooses nothing
     Plain,
@@ -90,7 +90,7 @@ pub const READS: &[(&str, Trust)] = &[
     ("IUARegistry.msigOf", Trusted),
     ("IUARegistry.msigStateOf", Trusted),
     ("IUARegistry.registrationOf", Trusted),
-    // a `chainstore` entry's identity (owner 2026-11-28, CLI-PQC-02): its contract a `PqChatStore`
+    // a `chainstore` entry's identity (owner 2026-11-28, CLI-PQC-0002): its contract a `PqChatStore`
     ("PqChatStore.supportsInterface", Trusted),
 ];
 
@@ -117,7 +117,7 @@ pub const WRITES: &[&str] = &[
     "IPqChat.voteEntry",
 ];
 
-/// The writes relayed by the chain's gateways by default (CLI-PQC-18 F3): the six topic records; the others are the payer's own
+/// The writes relayed by the chain's gateways by default (CLI-PQC-0018 F3): the six topic records; the others are the payer's own
 /// transactions.
 pub const RELAYED: &[&str] = &[
     "IPqChat.createTopic",
@@ -148,7 +148,7 @@ pub fn abi(item: &str) -> Result<&'static str, PqChatError> {
     m.get(item).map(String::as_str).ok_or(PqChatError::Internal)
 }
 
-/// What a confirm signs (CLI-SDK-36): one of the SDK's PqChat records prepared for its signature, signed once by
+/// What a confirm signs (CLI-SDK-0036): one of the SDK's PqChat records prepared for its signature, signed once by
 /// [`Net::sign`], only on the user's confirm ([`crate::confirm`]).
 pub enum Unsigned {
     /// a session, epoch, leave, removal or topic record, or a tree session's genesis (`prepare_pqchat_*`)
@@ -229,7 +229,7 @@ pub trait Net: Send + Sync {
     }
     /// Sends exactly a prepared write; the SDK operation's id.
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError>;
-    /// The quote of the write `item` before its record is signed (CLI-SDK-36, the SDK's `quote_app_call`): `args` with the
+    /// The quote of the write `item` before its record is signed (CLI-SDK-0036, the SDK's `quote_app_call`): `args` with the
     /// record's `UASig` empty, paid by `payer`, signed later by `signer`. A port without one answers it unquoted.
     async fn quote(
         &self,
@@ -262,11 +262,11 @@ pub trait Net: Send + Sync {
             quote: None,
         })
     }
-    /// The one signing call of a confirmed write (CLI-SDK-36); the tests count it.
+    /// The one signing call of a confirmed write (CLI-SDK-0036); the tests count it.
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         sign_now(u).await
     }
-    /// A signed topic write relayed by the chain's gateways, fee 0 (CLI-PQC-18 F3; the SDK's `relay_app_call`): whether a
+    /// A signed topic write relayed by the chain's gateways, fee 0 (CLI-PQC-0018 F3; the SDK's `relay_app_call`): whether a
     /// gateway queued it, each refusal, the gateways unreachable. A port or chain without gateways answers `RelayUnavailable`.
     async fn relay(
         &self,
@@ -279,14 +279,14 @@ pub trait Net: Send + Sync {
         Err(PqChatError::RelayUnavailable)
     }
     /// The keccak-256 of `contract`'s runtime code on `chain` at the final block (`eth_getCode`), `0x` + 64 hex: a trusted read
-    /// (`Purpose::FeedsDecryption`), agreed where the port's trusted instance reads are (CLI-PQC-16); spec 2026-11-21 §5.5 (C4)
+    /// (`Purpose::FeedsDecryption`), agreed where the port's trusted instance reads are (CLI-PQC-0016); spec 2026-11-21 §5.5 (C4)
     /// pins a `PqChatStore` by it. A port without one answers `Internal`.
     async fn code_hash(&self, chain: &str, contract: &str) -> Result<String, PqChatError> {
         let _ = (chain, contract);
         Err(PqChatError::Internal)
     }
-    /// R13 (CLI-PQC-17): the view `item` read by a strict majority of the chain's **named** endpoints at the final block
-    /// (CLI-RPC-05 over the named ones only: discovered and default endpoints do not count), with how many named endpoints the
+    /// R13 (CLI-PQC-0017): the view `item` read by a strict majority of the chain's **named** endpoints at the final block
+    /// (CLI-RPC-0005 over the named ones only: discovered and default endpoints do not count), with how many named endpoints the
     /// chain lists. A port without an agreed read answers `TreeInfoUnconfirmed`.
     async fn read_majority(
         &self,
@@ -306,12 +306,12 @@ pub struct SdkNet {
     pub app: Arc<AppCore>,
 }
 
-/// CLI-PQC-16 (`PqChatConfig.agreed_reads`): [`SdkNet`] with every trusted `IPqChat` and `IPqChatTreeViews` read (the control
+/// CLI-PQC-0016 (`PqChatConfig.agreed_reads`): [`SdkNet`] with every trusted `IPqChat` and `IPqChatTreeViews` read (the control
 /// plane at an instance) and a `PqChatStore`'s identity reads an agreed read, the SDK's `read_app_agreed`; every other read and
 /// every write as [`SdkNet`]'s.
 pub struct AgreedNet(pub SdkNet);
 
-/// Whether [`AgreedNet`] reads `item` agreed: a trusted read of an instance (CLI-PQC-16), its tree views included, or of a
+/// Whether [`AgreedNet`] reads `item` agreed: a trusted read of an instance (CLI-PQC-0016), its tree views included, or of a
 /// `PqChatStore` (its `supportsInterface`, beside the agreed code hash).
 pub fn agreed_item(item: &str) -> bool {
     ["IPqChat.", "IPqChatTreeViews.", "PqChatStore."]
@@ -584,7 +584,7 @@ impl Net for AgreedNet {
         self.0.submit(call).await
     }
 
-    /// agreed, as the trusted instance reads (CLI-PQC-16)
+    /// agreed, as the trusted instance reads (CLI-PQC-0016)
     async fn code_hash(&self, chain: &str, contract: &str) -> Result<String, PqChatError> {
         Ok(self
             .0

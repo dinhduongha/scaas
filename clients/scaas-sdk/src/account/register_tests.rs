@@ -301,7 +301,7 @@ struct Reg {
 }
 
 /// The portable row `name` unregistered on a fake chain of block gas limit `block`, whose chain rows are `rows`, under
-/// `tx_gas_cap` 2^24 and the default `Limits` (ARCH-POS-33: the whole held to 66 % of the block, the regular to the cap).
+/// `tx_gas_cap` 2^24 and the default `Limits` (ARCH-POS-0033: the whole held to 66 % of the block, the regular to the cap).
 async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
     reg_setup_with(name, block, rows, Limits::default()).await
 }
@@ -413,7 +413,7 @@ async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limit
 
 const PQ: &str = "mldsa65/n2304-kmax4096";
 
-/// ARCH-POS-33: an app's lower `Limits::max_regular_gas` or `Limits::max_gas` holds a registration step as the chain's caps do:
+/// ARCH-POS-0033: an app's lower `Limits::max_regular_gas` or `Limits::max_gas` holds a registration step as the chain's caps do:
 /// (a)'s one transaction (regular `r`, whole `g`) goes in two steps under a regular cap of `r - 1` or a total cap of `g - 1`;
 /// at `r` and `g` it stays one (the control).
 #[tokio::test(flavor = "multi_thread")]
@@ -974,7 +974,7 @@ fn registry_write_shapes() {
     );
 }
 
-/// The round's merge review A3 (§12, CTR-UA-65): a registry write goes where it belongs on the bound registry's line: a key
+/// The round's merge review A3 (§12, CTR-UA-0065): a registry write goes where it belongs on the bound registry's line: a key
 /// write (`setKemKey`, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write to its PQZ home (the holder where
 /// it has none), `registerMsig` to the bound registry, a registration of a kind the bound registry carries verify-only
 /// refused (`RegistrationVerifyOnly`); a UA no generation holds yet the bound registry. F2 (review A-7): the line is read

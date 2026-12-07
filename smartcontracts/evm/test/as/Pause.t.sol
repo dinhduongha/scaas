@@ -22,7 +22,7 @@ contract Approver {
     }
 }
 
-/// Plan T28 (regulated-kinds spec §3.2, §3.4, CTR-AS-06, RK-7, I4): `pause` / `unpause` and their bounds; while paused the
+/// Plan T28 (regulated-kinds spec §3.2, §3.4, CTR-AS-0006, RK-7, I4): `pause` / `unpause` and their bounds; while paused the
 /// ledger rows refuse `TokenPaused(pausedUntil)` but the holder's burn and unwrap; the pause-open set by the inner selector
 /// on the named, generic and address paths at fee mode `NONE`, each refused with a fee; `cancelNonce` refused.
 contract PauseTest is RegFixture {

@@ -39,10 +39,10 @@ flowchart LR
 the wasm32 runs, Python 3 stdlib (+ `clients/ua-py/scaas_ua`'s Keccak) for the independent KAT script.
 
 **Spec:** [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §4.1–§4.4 (parameters, algorithms, sizes), §5 (encodings,
-transcript), §7.4 / §7.5 / §7.7 / §7.9 (relations, statement layouts, disclosure), §8 CTR-PQZ-09 (engine, versioning,
-API, serialization), §9.1 CTR-PQZ-10 (precompile, never-crash, decoder, fuzzing), CTR-PQZ-11 (gas, `MAX_INPUT`),
-CTR-PQZ-18 (prover platforms), CTR-PQZ-19 (randomness), CTR-PQZ-23 / -24 (bundle, auditor modes), §14 (vectors and
-negative cases); [decisions.md](../../decisions.md) CTR-PQZ-03 / -09 Change lines (v2, z21 no bump, 60 ms); TODO.md P6
+transcript), §7.4 / §7.5 / §7.7 / §7.9 (relations, statement layouts, disclosure), §8 CTR-PQZ-0009 (engine, versioning,
+API, serialization), §9.1 CTR-PQZ-0010 (precompile, never-crash, decoder, fuzzing), CTR-PQZ-0011 (gas, `MAX_INPUT`),
+CTR-PQZ-0018 (prover platforms), CTR-PQZ-0019 (randomness), CTR-PQZ-0023 / -0024 (bundle, auditor modes), §14 (vectors and
+negative cases); [decisions.md](../../decisions.md) CTR-PQZ-0003 / -0009 Change lines (v2, z21 no bump, 60 ms); TODO.md P6
 rows: the session-4 mandate of 2026-10-14 (decisions are controller proposals recorded in decisions.md; merge and push
 when tests, size gate, docs checkers and review pass), P6-PQZH (PQZL / PQZH = one `proofSystemId` with two values,
 ZK required, PQZH soundness regime = proven, PQZH proof limit 256 KB proposal, verify limit 60 ms p99 incl. wasm32,
@@ -69,10 +69,10 @@ PQZH without precompile where it fits).
 
 ## 2. Gaps found (what P6e must do beyond the roadmap words)
 
-- **G1 Auditor-off transfer is not built.** CTR-PQZ-24 (`NONE`, `OPTIONAL` with `auditorOn = 0`: no `v_a`, row 5
+- **G1 Auditor-off transfer is not built.** CTR-PQZ-0024 (`NONE`, `OPTIONAL` with `auditorOn = 0`: no `v_a`, row 5
   skipped) needs an `R_TX` without `pk_a` / `v_a` (statement 66,560 B); `pqz_rel.c` builds only the auditor-on form and
   never reads the `auditorOn` word. Both proof systems need it (Task 2, Task 8).
-- **G2 The PQZL prover is not hedged.** CTR-PQZ-19 says masking randomness is `H(secret ‖ statement ‖ CSPRNG)`;
+- **G2 The PQZL prover is not hedged.** CTR-PQZ-0019 says masking randomness is `H(secret ‖ statement ‖ CSPRNG)`;
   `do_prove` derives all masks from `rnd32` alone (`SCAAS-PQZ-PROVER-RND-V1`, `…-SUB-V1`). A repeated `rnd32` (a weak
   browser RNG) for two witnesses repeats the masks `y` and leaks `c·s` differences. Ligero hedges with the statement
   but not the witness. Fix before vectors freeze (Task 1).
@@ -99,7 +99,7 @@ PQZH without precompile where it fits).
 - Task order below is fixed inside each part; Part B (Tasks 6, 8, 9) may interleave with Part A only between heavy runs.
 - Proof bytes for a fixed `rnd32` are part of the frozen vectors: after Task 11 any change that alters them is a
   `proofSystemId` bump (D4). Pure implementation changes must leave `proofs_fnv` unchanged (as P6d-2 did).
-- The C core keeps CTR-PQZ-09's rules: `check_symbols.sh` passes on native and wasm objects after every task; no
+- The C core keeps CTR-PQZ-0009's rules: `check_symbols.sh` passes on native and wasm objects after every task; no
   `malloc` / stdio / libm / GMP / MPFR / float on prove and verify paths; error returns, arena only.
 - Rust verify paths (`pqz-ffi` decoder, `pqzh-ligero` verify): no `unsafe` except the FFI calls into the C core, no
   `f32` / `f64` (`#![deny(clippy::float_arithmetic)]` on those modules; Ligero's `soundness()` moves behind a
@@ -143,13 +143,13 @@ PQZH without precompile where it fits).
 | **D3** | PQZH `proofSystemId` | **`keccak256("scaas/pqz/pqzh/ligero-fq-r431-keccak256-zk-proven/v1")` = `0x0a47a7689250ba178a52ad5972cdd9153358c022cb694c08d2389e82de2fead4`**: Ligero over F_q, radix-431 domains, Keccak-256 Merkle + transcript, ZK (modified construction), proven (unique-decoding) preset; parameters fixed per id and op, never read from the proof. The STARK id `0xaa1f92dd…` is retired unused. Frozen at gate B | Names every property a verifier must match. Cost if wrong: a string change before gate B costs nothing |
 | **D4** | Bump rule | **Any change to parameters, presets, relation rows or statement layout of an existing form, transcript, proof encoding, or the accepted set after a deployment ⇒ new id.** Prover-only changes must keep the frozen vectors' proof bytes; additions of a new statement form before the first deployment and accepted-set tightening before any deployment need no bump (recorded case by case). The precompile may implement several ids; retiring one is a chain activation (P6f), never silent | Makes "frozen" testable: `pqz-vectors --check` and the `proofs_fnv` lines fail on any byte change |
 | **D5** | Proof limits and `MAX_INPUT` | **Per-id `MAX_PROOF`: PQZL 98,304 B (unchanged), PQZH 262,144 B (the owner-session proposal, 256 KiB). `MAX_INPUT` 262,144 → 393,216 B (384 KiB)**: the largest input is 5 + 83,072 + 262,144 = 345,221 B. The contract bounds the proof by its token's id | The proposal "MAX_INPUT 262,144" forgot the statement. Consequence for P6g (not decided here): a PQZH transfer's proof is ≈ 9.2 M gas of EIP-7623 calldata floor, so 16 inline ciphertexts (≈ 0.54 M each) do not fit the 16,777,216 cap; `INLINE_MAX` per proof system (≈ 8 for PQZH) is a P6g question |
-| **D6** | Prover hedging | **Hedge both provers before vectors freeze**: PQZL masks from `SHAKE128("SCAAS-PQZ-PROVER-RND-V2" ‖ rnd32 ‖ SHAKE128(wit) ‖ hash0)` (and `…-SUB-V2`); Ligero `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" ‖ rnd32 ‖ u8(op) ‖ be32(len) ‖ stmt ‖ wit)`. Verifiers unchanged | CTR-PQZ-19 requires it; G2. Proof bytes change once, before freezing |
+| **D6** | Prover hedging | **Hedge both provers before vectors freeze**: PQZL masks from `SHAKE128("SCAAS-PQZ-PROVER-RND-V2" ‖ rnd32 ‖ SHAKE128(wit) ‖ hash0)` (and `…-SUB-V2`); Ligero `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" ‖ rnd32 ‖ u8(op) ‖ be32(len) ‖ stmt ‖ wit)`. Verifiers unchanged | CTR-PQZ-0019 requires it; G2. Proof bytes change once, before freezing |
 | **D7** | Transcript text | **Amend pq-zero-knowledge.md §5 to the implemented v2 transcript** (G3), no code change | Changing the code is a bump and a LaZer transcript rewrite |
-| **D8** | Auditor-off transfer | **Build `R_TX` without the auditor in both systems** (statement 66,560 B, witness 12,384 B, op 1 dispatched by length, R6). Rejected: a dummy auditor key with a `v_a` (16.5 KB of calldata per transfer, a fake key in the registry's group) | CTR-PQZ-24 specifies "no `v_a`, row 5 skipped" |
+| **D8** | Auditor-off transfer | **Build `R_TX` without the auditor in both systems** (statement 66,560 B, witness 12,384 B, op 1 dispatched by length, R6). Rejected: a dummy auditor key with a `v_a` (16.5 KB of calldata per transfer, a fake key in the registry's group) | CTR-PQZ-0024 specifies "no `v_a`, row 5 skipped" |
 | **D9** | Vector location | **One canonical directory `smartcontracts/vectors/pqz/`** (as `smartcontracts/vectors/ua/`), read in place by every consumer; §14's copies to `smartcontracts/evm/test/vectors/pqz/` and `clients/zether-prover/vectors/pq/` dropped. `worstcase_noise.json` stores seeds, per-credit hashes and the aggregate `T`, not 1,023 ciphertexts (≈ 34 MB of hex) | One source of truth; copies drift |
 | **D10** | `pqz-ffi` scope | **Decode + verify for both systems (C ABI `pqz_precompile` for P6f, Rust API for the node), plus a `prove` feature (statement build, `prove`, `keygen`, `enc`, `dec`) for P6h**; one process-wide `Mutex` around every libpqz call (closes `STATUS.md` Open 6 at this layer for every consumer); `catch_unwind` on every entry → 0; fixed arenas sized from measurement (verify-only, prove); native x86-64 / aarch64 and `wasm32-unknown-unknown` (prove feature, byte-equal proofs with native); no GMP / MPFR anywhere | One audited boundary for precompile, node and clients. Cost if wrong: P6h wraps the C ABI itself |
 | **D11** | PQZH backend packaging | **Ligero is the PQZH backend (owner direction, proven regime); `pqzh-ligero` depends only on `sha3` and `pqz-stmt` (R2)**; the Plonky3 STARK crate stays as backup and is never linked into `pqz-ffi`; the conjectured preset is bench-only (behind a feature) | Keeps 18 Plonky3 crates out of the node and the precompile |
-| **D12** | Fuzzing set-up | **clang 18 libFuzzer on stable Rust**: C core with ASan + UBSan, `pqz-ffi` / Ligero instrumented with `-C passes=sancov-module` (stable codegen flags), panics turned into aborts in the fuzz build; no nightly / cargo-fuzz unless that fails (then an owner step to install nightly). Corpora: only small structure-aware inputs (edit scripts ≤ 512 B) are committed, minimized, under `pqz-core/fuzz/corpus/<target>/` (≤ 4 MB per target); large seeds are rebuilt from the vectors at run time; crash inputs are committed as regression cases. Continuous = a long run per target on the owner's machine under `scripts/capped` (`pqz-core/fuzz/run.sh`), logs as text in `pqz-core/fuzz/runs/`; plus a CI job `pqz` (build, KATs, vectors `--check`, symbol scan, 60 s per fuzz target, text logs only, no artifacts uploaded) | CTR-PQZ-10 asks for "continuous ASan/UBSan fuzzing in CI". The owner's ruling of no CI workflow for now (session 4) was about the P6-PUB package; if it covers this job too, the local run alone stays |
+| **D12** | Fuzzing set-up | **clang 18 libFuzzer on stable Rust**: C core with ASan + UBSan, `pqz-ffi` / Ligero instrumented with `-C passes=sancov-module` (stable codegen flags), panics turned into aborts in the fuzz build; no nightly / cargo-fuzz unless that fails (then an owner step to install nightly). Corpora: only small structure-aware inputs (edit scripts ≤ 512 B) are committed, minimized, under `pqz-core/fuzz/corpus/<target>/` (≤ 4 MB per target); large seeds are rebuilt from the vectors at run time; crash inputs are committed as regression cases. Continuous = a long run per target on the owner's machine under `scripts/capped` (`pqz-core/fuzz/run.sh`), logs as text in `pqz-core/fuzz/runs/`; plus a CI job `pqz` (build, KATs, vectors `--check`, symbol scan, 60 s per fuzz target, text logs only, no artifacts uploaded) | CTR-PQZ-0010 asks for "continuous ASan/UBSan fuzzing in CI". The owner's ruling of no CI workflow for now (session 4) was about the P6-PUB package; if it covers this job too, the local run alone stays |
 | **D13** | Self-test content | **`OP_SELFTEST` returns `keccak256(kat_digest ‖ u8(pqzl_valid) ‖ u8(pqzl_invalid) ‖ u8(pqzh_valid) ‖ u8(pqzh_invalid))`**, `kat_digest` = `keccak256` over the `A` digest, one keygen, one enc / dec, one Ligero FFT round trip; the compiled-in vectors are one valid and one invalid `R_REG` per id. Frozen with the vectors (`selftest.json`), used by P6f | §9.1 defines it for one engine; two ids need both covered |
 | **D14** | Gate staging | **P6e-A (PQZL: Tasks 1–5, 7, 10–12 for PQZL) freezes PQZL and unblocks P6f / P6g / P6h on PQZL; P6e-B (PQZH: Tasks 6, 8, 9 and the PQZH parts of 10–12) freezes PQZH after the Ligero Solidity-verifier measurement lands** (its format wishes, e.g. element width, must come before the freeze) and after a Claude-subagent review of the modified ZK argument (`pqzh-ligero.md` §4.1) | PQZL does not wait on PQZH; the PQZH format is frozen once |
 | **D15** | Canonical encodings | **Every decoder accepts exactly one encoding**: fixed lengths, coefficients `< q` as `be8`, header scalars that relations read `< 2^64`, `auditorOn` ∈ {0, 1} by length, PQZL proof = LaZer coder grammar with the final 1-bit then zero padding and no trailing byte, PQZH elements `< q` in 6 bytes, opened columns strictly increasing, proof consumed exactly; property: for every accepted input `encode(decode(x)) = x` (fuzzed, Task 10) | No malleable proofs or statements reach state or logs |
@@ -396,10 +396,10 @@ proof_pqzh.json,negative.json,selftest.json,worstcase_noise.json}`.
 ### Task 12 (A+B): Docs and freeze — light
 
 **Files:** `docs/contracts/pq-zero-knowledge.md` (§5 transcript text (D7); new §8.1 "Serialization v1" from the section above;
-CTR-PQZ-09 versioning: both ids, the bump rule (D4), PQZH limit; §9.1 `MAX_INPUT` (D5), the auditor-off length,
+CTR-PQZ-0009 versioning: both ids, the bump rule (D4), PQZH limit; §9.1 `MAX_INPUT` (D5), the auditor-off length,
 dispatch by id, `OP_SELFTEST` (D13); §4.4 sizes (PQZH proof); §14 vector location (D9), fuzzing (D12)),
-`docs/decisions.md` (Change lines, each "status: controller proposal, owner may override": CTR-PQZ-09 — D1, D2, D3, D4,
-D6, D7, D11, D15; CTR-PQZ-10 — D5, D10, D12, D13; CTR-PQZ-24 — D8; CTR-PQZ-19 — D6 hedging text), `pqz-core/README.md`
+`docs/decisions.md` (Change lines, each "status: controller proposal, owner may override": CTR-PQZ-0009 — D1, D2, D3, D4,
+D6, D7, D11, D15; CTR-PQZ-0010 — D5, D10, D12, D13; CTR-PQZ-0024 — D8; CTR-PQZ-0019 — D6 hedging text), `pqz-core/README.md`
 and `STATUS.md` (layout rows `stmt/`, `ffi/`, `fuzz/`; new numbers), `pqz-core/pqzl/params/README.md` (R1 table),
 `docs/research/pqzh-ligero.md` (§11, Task 8), roadmap P6e row (plan link, status).
 
@@ -477,7 +477,7 @@ the number is the round; each round is one agent on its own branch, reviewed bef
 
 Left: Task 10 (fuzzing, on its own branch), Task 12 (docs, `p6e-a6`), op 7 `R_TXM` (P6-ANON, branch `p6-anon-s`,
 into the frozen set and §8.1 before the freezes), then gate A / gate B and the P6-PUB freeze. Owner
-2026-10-14: one `PQZ` precompile verifies both proof systems (CTR-PQZ-10).
+2026-10-14: one `PQZ` precompile verifies both proof systems (CTR-PQZ-0010).
 
 **One implementation per proof system (owner question 2026-10-14, answer recorded).** PQZL stays in C (the LaZer fork;
 porting LNP22's protocol logic to Rust is months of work and the class of subtle bug found in lazer#24 / #25 / #26),

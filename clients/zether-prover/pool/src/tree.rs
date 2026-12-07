@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool's append-only Merkle trees (ZAP-7, ZAP-12): depth 32, empty leaf 0, `node = hash2(NODE, left, right)`.
+//! The pool's append-only Merkle trees (ZAP-0007, ZAP-0012): depth 32, empty leaf 0, `node = hash2(NODE, left, right)`.
 //! The frontier and the incremental root are the contract's (`_insert`); the leaves kept here give the prover its
 //! paths. Promoted from the spike (`research/anonymity/src/tree.rs`). UNAUDITED.
 

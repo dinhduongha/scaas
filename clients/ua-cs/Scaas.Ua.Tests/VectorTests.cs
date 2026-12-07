@@ -378,7 +378,7 @@ public class VectorTests
         }
     }
 
-    /// <summary>CTR-UA-44: every updateMsig row: the typed digest, the message and memberDigest a derived member signs.</summary>
+    /// <summary>CTR-UA-0044: every updateMsig row: the typed digest, the message and memberDigest a derived member signs.</summary>
     [Fact]
     public void MsigUpdateRows()
     {
@@ -446,7 +446,7 @@ public class VectorTests
             n++;
         }
         Assert.Equal((p.GetProperty("registrations").GetArrayLength(), 8, 6), (n, withPqz, msigs));
-        // mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in the record tests: a registration with its KEM
+        // mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in the record tests: a registration with its KEM
         // register key, KEM records v1-v3, PQZ key records at the four sets
         foreach (var k in new[] { 0x0134, 0x0135 })
             Assert.Equal(new[] { 1, 3, 4 }, new[] { "registrations", "kemRecords", "pqzKeyRecords" }
@@ -467,10 +467,10 @@ public class VectorTests
             var m = UA.KemRecordMessage(Kind(r), ua, v, pk);
             Assert.Equal(r.GetProperty("message").GetString(), Hx(m));
             Assert.Equal(Hx(UA.UAMessage(Kind(r), UA.PurposeTag("kem"), d)), Hx(m));
-            Assert.NotEqual(0x0120, Kind(r)); // CTR-UA-32: an msig holds no KEM key
+            Assert.NotEqual(0x0120, Kind(r)); // CTR-UA-0032: an msig holds no KEM key
         }
         Assert.Equal(12, p.GetProperty("kemRecords").GetArrayLength());
-        // CTR-UA-32 (T66a): the single PQ kinds only; an msig has no KEM record message
+        // CTR-UA-0032 (T66a): the single PQ kinds only; an msig has no KEM record message
         var mq = p.GetProperty("registrations").EnumerateArray().First(r => r.GetProperty("name").GetString() == "msig-pq/n2048-kmax1024");
         Assert.Equal("UAKemHolder", Assert.Throws<UAException>(() => UA.KemRecordMessage(0x0120, B(mq.GetProperty("ua")), 1,
             B(p.GetProperty("kemRecords")[0].GetProperty("kemPk")))).Code);
@@ -661,7 +661,7 @@ public class VectorTests
             }
             else if (entry == "setKemKey" && err == "UAKemHolder")
             {
-                // msig-kem-record (CTR-UA-32): a well-formed record of an msig is refused by its kind, before any signature
+                // msig-kem-record (CTR-UA-0032): a well-formed record of an msig is refused by its kind, before any signature
                 var k = p.GetProperty("kemRecords").EnumerateArray().First(r => r.GetProperty("id").GetString() == m.GetProperty("row").GetString());
                 var t = regs.First(r => r.GetProperty("ua").GetString() == set.First(o => o.Name == "ua").Value.GetString());
                 Assert.Equal(m.GetProperty("kind").GetInt32(), (int)Kind(t));
@@ -687,7 +687,7 @@ public class VectorTests
         static byte[] Kem(int n, byte scheme = 1) { var k = new byte[n]; k[0] = scheme; return k; } // scheme byte, zeros
         Assert.Equal("UAKemKeyLength", Assert.Throws<UAException>(() => UA.HolderPopMessage(0x0130, u, [], kemPk: Kem(1600))).Code);
         Assert.Equal("UAKemScheme", Assert.Throws<UAException>(() => UA.HolderPopMessage(0x0130, u, [], kemPk: Kem(1601, 0))).Code);
-        // CTR-UA-32: a PQ-eligible msig holds a PQZ key but no KEM key, in the pop message and the registry call
+        // CTR-UA-0032: a PQ-eligible msig holds a PQZ key but no KEM key, in the pop message and the registry call
         var mq = regs.First(r => r.GetProperty("name").GetString() == "msig-pq/n2048-kmax1024");
         Assert.Equal("UAKemHolder", Assert.Throws<UAException>(() => UA.HolderPopMessage(0x0120, B(mq.GetProperty("ua")), B(mq.GetProperty("keyData")), kemPk: Kem(1601))).Code);
         Assert.Equal("UAKemHolder", Assert.Throws<UAException>(() => UA.RegistrationArgs(0x0120, B(mq.GetProperty("keyData")), kemPk: Kem(1601), kemCommit: false)).Code);
@@ -819,7 +819,7 @@ public class VectorTests
     [Fact]
     public void NestedRecords()
     {
-        // CTR-UA-32 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused by its kind
+        // CTR-UA-0032 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused by its kind
         Assert.Equal(0, N.GetProperty("kemRecords").GetArrayLength());
         var pq = N.GetProperty("registrations").EnumerateArray().First(r => r.GetProperty("name").GetString() == "msig-nested-pq");
         var kem = new byte[1601];
@@ -869,7 +869,7 @@ public class VectorTests
         }
     }
 
-    /// <summary>CTR-UA-37: the bytes of UAMemberSig give back the slot, an msig slot its list, with no new signature.</summary>
+    /// <summary>CTR-UA-0037: the bytes of UAMemberSig give back the slot, an msig slot its list, with no new signature.</summary>
     [Fact]
     public void NestedReplay()
     {
@@ -891,7 +891,7 @@ public class VectorTests
             var wide = (byte[])stored.Clone();
             wide[64 + 32 + 29] = 1; // a leaf index over uint16
             NotReplayed(key, index, wide);
-            // CTR-UA-74: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
+            // CTR-UA-0074: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
             byte[] tag = [0, 0, 0, 0, 0, 0, 0, 2];
             var tagged = UA.ReplayedMemberSig(key, index, [.. stored, .. tag]);
             Assert.Equal(Hx(tag), Hx(tagged.Sig));
@@ -992,7 +992,7 @@ public class VectorTests
             SameJson(fill!, c.GetProperty("fill"));
             commits++;
         }
-        Assert.Equal(7, commits); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-32)
+        Assert.Equal(7, commits); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-0032)
         foreach (var k in p.GetProperty("kemRecords").EnumerateArray())
             SameJson(UA.NewSetKemKeyArgs(B(k.GetProperty("ua")), k.GetProperty("version").GetUInt64(), B(k.GetProperty("kemPk")), RecordSig(k)), k.GetProperty("args"));
         foreach (var r in p.GetProperty("pqzKeyRecords").EnumerateArray())
@@ -1063,7 +1063,7 @@ public class VectorTests
             Assert.Equal((entry, size), (a.Entry, a.CalldataLength()));
             if (entry == "registerWebAuthn")
             {
-                // ZAP-54 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+                // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
                 var ms = new UA.MemberSig(2, [new UA.InnerSig(3, [0x66])], [0x77]);
                 var sig = new UA.UASig([0x33], [0x44, 0x55], [ms]);
                 var e = new UA.UAPaymentKemAttr(1, 7, new UA.KemKey(1, [0x11, 0x22], new byte[32]), sig);
@@ -1102,7 +1102,7 @@ public class VectorTests
         }
     }
 
-    // CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry.
+    // CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry.
     static readonly byte[] Gen1 = Enumerable.Repeat((byte)0x11, 20).ToArray(), Gen2 = Enumerable.Repeat((byte)0x22, 20).ToArray();
 
     [Fact]

@@ -24,8 +24,8 @@ nothing built.
 <a id="scope"></a>In scope: node sponsorship policy — matching, fee-floor waiver, budgets, rate caps, accounting,
 metrics, admin API; the node side of the payee fee (a payee co-signature carried by the job,
 [contracts/metatx.md#payee-fee](../contracts/metatx.md#payee-fee)); `SponsorshipPool`: the rule
-([NODE-SPN-04](#NODE-SPN-04)) and the constraints its design must meet. Not in scope: a fee market or any in-protocol
-mesh reward ([NODE-MESH-05](mesh.md#NODE-MESH-05) stays); fiat valuation in the node; payee fee on v1 tokens,
+([NODE-SPN-0004](#NODE-SPN-0004)) and the constraints its design must meet. Not in scope: a fee market or any in-protocol
+mesh reward ([NODE-MESH-0005](mesh.md#NODE-MESH-0005) stays); fiat valuation in the node; payee fee on v1 tokens,
 non-EVM families (no fee fields) and Zether tokens (hidden amounts).
 
 Typical use: "inbound to wallet W, value ≥ X ⇒ accept with fee 0, book gas to account Y" (an inbound-payment subsidy
@@ -33,21 +33,21 @@ by the payee) and a tenant's cost control. Sponsorship is a node policy row, nev
 
 ## 2. Policy
 
-<a id="policy"></a><a id="NODE-SPN-01"></a>**NODE-SPN-01** — **A sponsorship policy is a node store row that matches
+<a id="policy"></a><a id="NODE-SPN-0001"></a>**NODE-SPN-0001** — **A sponsorship policy is a node store row that matches
 jobs and (a) waives the fee floor of the door the job came through, (b) books its gas to a sponsor account, (c)
 enforces that account's budget and rate caps.** It never changes a signed field and never adds a fee. Matching uses
 only job data (no RPC at accept). Doors: client namespaces (no fee floor: the policy books and limits), `~gateway` and
 `~mesh` (the mesh policy `min_fee` floor, [mesh.md#acceptance](mesh.md#acceptance), is waived for matching jobs; the
-door-A defaults per profile are in [NODE-GW-01](gateway.md#NODE-GW-01)). Policies are data; nothing on chain depends
+door-A defaults per profile are in [NODE-GW-0001](gateway.md#NODE-GW-0001)). Policies are data; nothing on chain depends
 on them. One mechanism serves inbound subsidies ("to wallet W, value ≥ X ⇒ fee 0, gas to account Y") and tenant cost
 control. The gas a policy books and caps is the transaction's whole charged gas, regular **plus** EIP-8037 state gas,
 as its receipt charges it (`gas_used × effective_gas_price`, BUILT); a policy that budgets by gas units counts the same sum, so a
-state-heavy job (a 64-member `registerBlsMulti` ≈ 28 M, [CTR-UA-52](../contracts/accounts.md#CTR-UA-52)) is priced in full, never
+state-heavy job (a 64-member `registerBlsMulti` ≈ 28 M, [CTR-UA-0052](../contracts/accounts.md#CTR-UA-0052)) is priced in full, never
 by its regular part (SPECIFIED for the state part: no test yet books a job with state gas). A registration with the anonymity designs' payment KEM entries (on by default, SPECIFIED, owner 2026-12-02;
-ZAP-54 of the Zether anonymity design) costs several times a plain one and, relayed split, comes as up to two more
+ZAP-0054 of the Zether anonymity design) costs several times a plain one and, relayed split, comes as up to two more
 `setPaymentKemKey` jobs; a registration policy and the per-chain registration quota count per registration, with the
 follow-up jobs the node's own split creates from one `POST /v1/ua/register`, never per job; a `setPaymentKemKey` that
-arrives as its own job is counted and priced by its own row ([NODE-GW-03](gateway.md#NODE-GW-03)'s operator note).
+arrives as its own job is counted and priced by its own row ([NODE-GW-0003](gateway.md#NODE-GW-0003)'s operator note).
 
 **Client namespaces: `unsponsored` means "booked to the namespace".** (A review finding said the node "silently spends
 lane gas" on unmatched jobs: that is the namespace's default; what was missing was the statement and the mark.) The node pays gas for every client job and books
@@ -68,7 +68,7 @@ Store tables `sponsor_policy`, `sponsor_usage` and the job columns `sponsor_poli
 
 ## <a id="budgets"></a>3. Budgets
 
-<a id="budgets"></a><a id="NODE-SPN-02"></a>**NODE-SPN-02** — **Budget unit = the family's smallest native unit**
+<a id="budgets"></a><a id="NODE-SPN-0002"></a>**NODE-SPN-0002** — **Budget unit = the family's smallest native unit**
 (wei, tinybar, lamports, uatom-equivalent, MIST, octa, nanoton, stroops), measured from receipts (`gas_used ×
 effective price`, or the family's fee field). Budget per UTC day; rate caps per hour per policy and per payer.
 Admission reserves `max_cost_per_tx` per sponsored job and stores the reserved amount and day on the job; the
@@ -153,7 +153,7 @@ startup: cost_reserved recomputed as Σ sponsor_reserved of live jobs per sponso
 Payer (`payer_of`) for per-payer caps: `m.from` / op signer for metatx/signed_op; for `call` jobs to a registered
 tender, `m.from` decoded from `commitBid` and the `bidder` argument of `revealBid`/`withdrawDeposit`; any other `call`
 has no payer and its policy must set `max_tx_per_payer_hour = 0`. Live `call` jobs of one namespace with the same
-target and calldata are refused (`job_live_call`, per namespace, [NODE-JOB-13](job-api.md#NODE-JOB-13)), so a retried
+target and calldata are refused (`job_live_call`, per namespace, [NODE-JOB-0013](job-api.md#NODE-JOB-0013)), so a retried
 reveal or refund cannot be broadcast twice from one tenant; the `409 DUPLICATE_CALL` body carries the live job's `uid`
 (same namespace, so it leaks nothing) and the client follows that job, or cancels it before publication and re-pushes.
 Two namespaces may each hold the same tender call; the tender refuses the second (the bid is no longer `COMMITTED`, or
@@ -161,7 +161,7 @@ already `DONE`): simulation makes it `dead`, a lost race after broadcast books a
 states rather than signed ones: two queued copies in one namespace would otherwise both broadcast.
 
 Fee floor per door: client namespaces — none (jobs are accepted as today); `~gateway` and `~mesh` — the `min_fee` of
-the matching mesh policy row, compared with the effective fee ([NODE-MESH-13](mesh.md#NODE-MESH-13)). A sponsored
+the matching mesh policy row, compared with the effective fee ([NODE-MESH-0013](mesh.md#NODE-MESH-0013)). A sponsored
 job's floor is 0. A policy never makes a job acceptable that the job-API intake or mesh acceptance would refuse for any
 other reason (unregistered token, `support = none`, expiry, `allow_call`).
 
@@ -176,9 +176,9 @@ values.
 
 ## <a id="admin"></a>6. Admin
 
-<a id="admin"></a><a id="NODE-SPN-03"></a>**NODE-SPN-03** — **Sponsorship admin routes and audit**: create, patch and
+<a id="admin"></a><a id="NODE-SPN-0003"></a>**NODE-SPN-0003** — **Sponsorship admin routes and audit**: create, patch and
 delete need `admin`, state changes `operator`, reads `viewer`; every mutation is audited
-([NODE-ADM-07](admin-auth.md#NODE-ADM-07)); hot reload ≤ 2 s; metrics `scaas_sponsor_*` ([metrics](#metrics)). Routes
+([NODE-ADM-0007](admin-auth.md#NODE-ADM-0007)); hot reload ≤ 2 s; metrics `scaas_sponsor_*` ([metrics](#metrics)). Routes
 in [admin-auth.md#routes](admin-auth.md#routes): `GET /v1/admin/sponsorship/policies[/{id}]`; `POST`, `PATCH …/{id}`,
 `DELETE …/{id}` (refused while live jobs reference it ⇒ `409 POLICY_BUSY`; pause instead); `PUT …/{id}/state`
 (`active`/`paused`); `GET /v1/admin/sponsorship/usage?policy=&since=&bucket=day|hour`; `GET/POST/DELETE
@@ -187,13 +187,13 @@ in [admin-auth.md#routes](admin-auth.md#routes): `GET /v1/admin/sponsorship/poli
 Write validation: canonical addresses (`addresses.canonical`), lowercase selectors, `contract = '*'` ⇒ `min_value =
 '0'`, `job_kind = call` ⇒ `receiver IS NULL ∧ min_value = '0'` (and `max_tx_per_payer_hour = 0` unless the target is a
 registered tender), policies on `~gateway`/`~mesh` need a concrete `contract` and (`min_value > 0` or a `receiver`) —
-except the one `~gateway` `call` shape of UA registration ([NODE-GW-03](gateway.md#NODE-GW-03)): `contract =
-chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the registry writes of [NODE-GW-03](gateway.md#NODE-GW-03) (owner 2026-10-30, ruling R-node; `acceptMembership` CTR-UA-37; `updateMsig` CTR-UA-44), `max_tx_per_payer_hour = 0` (sponsored registration; budget and hourly cap
+except the one `~gateway` `call` shape of UA registration ([NODE-GW-0003](gateway.md#NODE-GW-0003)): `contract =
+chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the registry writes of [NODE-GW-0003](gateway.md#NODE-GW-0003) (owner 2026-10-30, ruling R-node; `acceptMembership` CTR-UA-0037; `updateMsig` CTR-UA-0044), `max_tx_per_payer_hour = 0` (sponsored registration; budget and hourly cap
 bound it); every uint256 field parses, `namespace` exists or is reserved/`*`, `30 ≤ min_valid_secs ≤
 chain.max_valid_for_secs`, and `on_exhausted = unsponsored` on a client namespace (or `*`) only with
 `fallback_to_namespace: true` in the request (recorded in the audit row) ⇒ else `422 POLICY_INVALID`. A `PATCH` never
 changes the reservation of live jobs (they keep `sponsor_reserved`). Bootstrap from `node.toml`
-`[[sponsorship.policies]]` follows [NODE-STO-03](store.md#NODE-STO-03) (import if absent, never overwrite).
+`[[sponsorship.policies]]` follows [NODE-STO-0003](store.md#NODE-STO-0003) (import if absent, never overwrite).
 
 ### <a id="metrics"></a>6.1 Metrics
 
@@ -210,11 +210,11 @@ payers are pseudonymous personal data).
 | Garbage-signature jobs burn rate caps or forge per-payer keys | local signature check before sponsoring on public doors; a job that dies before broadcast releases its counts |
 | Reservation starvation: one payer reserves the day budget with jobs that never reach lease | hour and payer-hour counts taken at accept with the reservation; `min_valid_secs` refuses near-expiry jobs |
 | Exhausted client-namespace policy with `unsponsored` spends gas unseen | booked to the namespace, marked `sponsor_fallback`; `unsponsored` on a client namespace needs an explicit, audited `fallback_to_namespace`; tenant caps use `reject` |
-| Another namespace's queued copy of a reveal blocks the bidder | dedupe per namespace ([NODE-JOB-13](job-api.md#NODE-JOB-13)); `DUPLICATE_CALL` names the own live `uid` |
+| Another namespace's queued copy of a reveal blocks the bidder | dedupe per namespace ([NODE-JOB-0013](job-api.md#NODE-JOB-0013)); `DUPLICATE_CALL` names the own live `uid` |
 | Duplicate `call` jobs (retried reveal/refund) both broadcast and the loser's revert is booked | `job_live_call` unique index (per namespace) |
 | Concurrent accepts lose bucket updates (MySQL REPEATABLE READ) | bucket rows locked `FOR UPDATE` in the step-8 transaction |
 | Farming an inbound subsidy ("≥ X to wallet W") | the farmer pays ≥ X to W per sponsored tx; per-payer cap |
-| Simulation-passes-then-reverts griefing | measured cost counts against the budget; the grief score ([NODE-LANE-15](submit-lanes.md#NODE-LANE-15)) applies to `~mesh` |
+| Simulation-passes-then-reverts griefing | measured cost counts against the budget; the grief score ([NODE-LANE-0015](submit-lanes.md#NODE-LANE-0015)) applies to `~mesh` |
 | Expensive calldata (huge batch, heavy ERC-1271) | maximum chargeable fee ≤ `sponsor_reserved` at lease, bumps capped |
 | Policy edit by a low role | create/patch/delete `admin` only, audited |
 | Over-reservation starving a policy | released on every terminal state from the job's own `sponsor_reserved`/`sponsor_day`; recomputed at startup |
@@ -233,14 +233,14 @@ and MySQL; feed fields per family (EVM, Hedera, one non-EVM); admin route roles 
 
 ## <a id="payee-fee"></a>8. Payee fee
 
-<a id="receiver-pays"></a>The node side of the payee fee ([CTR-MTX-05](../contracts/metatx.md#CTR-MTX-05),
-[CTR-MTX-06](../contracts/metatx.md#CTR-MTX-06)):
+<a id="receiver-pays"></a>The node side of the payee fee ([CTR-MTX-0005](../contracts/metatx.md#CTR-MTX-0005),
+[CTR-MTX-0006](../contracts/metatx.md#CTR-MTX-0006)):
 
 - **Job payload** (`kind = metatx`): optional `payee_fee: {fee, feeRecipient, validUntil, signature}`. Digest = the
   payer digest (G2 unchanged). Accept adds: the shape checks of the contract function (pay op `pay(entryRef)`, payer fee mode `NONE`,
   relayer bound, `batch = payLane(entryRef)`, `nonce = 0` — once per `(payer, entryRef)` —, `feeRecipient ≠ 0`, `feeRecipient ≠ m.to`, `0 < fee ≤ m.value`) without RPC;
   `valid_until = min(m.validUntil, payee_fee.validUntil)`; `bus.scope` forced `restricted`
-  ([NODE-MESH-17](mesh.md#NODE-MESH-17): the mesh envelope has no slot for the co-signature); never batched.
+  ([NODE-MESH-0017](mesh.md#NODE-MESH-0017): the mesh envelope has no slot for the co-signature); never batched.
   Normalization may rewrite the payer's unbound `feeRecipient`; the contract ignores it. The co-signed `feeRecipient`
   is signed and untouched. Submit calls `mtxPayWithPayeeFee`.
 - **Payee client:** the payment request carries "fee paid by payee" and the payee fee amount (base units); once
@@ -264,8 +264,8 @@ and MySQL; feed fields per family (EVM, Hedera, one non-EVM); admin route roles 
 
 ## <a id="pool"></a>9. Pool
 
-<a id="pool"></a><a id="NODE-SPN-04"></a>**NODE-SPN-04** (PLANNED) — **`SponsorshipPool` is an opt-in application
-contract, not a mesh reward**; the mesh pays only the intent's own fee ([NODE-MESH-05](mesh.md#NODE-MESH-05) is not
+<a id="pool"></a><a id="NODE-SPN-0004"></a>**NODE-SPN-0004** (PLANNED) — **`SponsorshipPool` is an opt-in application
+contract, not a mesh reward**; the mesh pays only the intent's own fee ([NODE-MESH-0005](mesh.md#NODE-MESH-0005) is not
 amended). A pool is a `call` target any relayer may use, like the tender. In v1 the mesh does not carry pool-bound
 intents (an envelope slot would be a mesh change; if that proves wrong, a later mesh revision adds a `via_pool` envelope
 field). **Pool reward = native-gas refund**, `min((gasMeasured +
@@ -286,17 +286,17 @@ registered `sponsorship_pool` contract, not carried by the mesh).
 
 ## <a id="arweave-payer"></a>10. Arweave credit payer
 
-<a id="NODE-SPN-05"></a>**NODE-SPN-05** (SPECIFIED, nothing built) — **The Arweave credit payer is a node service, off by
+<a id="NODE-SPN-0005"></a>**NODE-SPN-0005** (SPECIFIED, nothing built) — **The Arweave credit payer is a node service, off by
 default: it approves Turbo credits to one upload address for one object, only for a request behind a gateway credential and
 within per-credential and per-IP budgets; no request carries a UA or its signature** (owner 2026-11-21: the payer as a node
 service and anonymous requests, O1 (a) and O2 (a) of the
 [Avalanche, Polkadot and Arweave spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §12, recorded in
-[ARCH-POS-20](../decisions.md#ARCH-POS-20)'s Change line; the conditions below controller calls, ARCH-POS-20 C21, owner: no).
-The guarantee is the node's, so every consumer gets the same service ([CLI-SDK-21](../clients/scaas-sdk.md#CLI-SDK-21) is one).
+[ARCH-POS-0020](../decisions.md#ARCH-POS-0020)'s Change line; the conditions below controller calls, ARCH-POS-0020 C21, owner: no).
+The guarantee is the node's, so every consumer gets the same service ([CLI-SDK-0021](../clients/scaas-sdk.md#CLI-SDK-0021) is one).
 
 - **Off by default.** The route answers only when the operator enables it in configuration; disabled, a client's upload above
   the free tier stays `PayerUnavailable`.
-- **The payer key holds Turbo credits only**, never a chain key, a lane key or a contract role ([NODE-GEN-01](README.md#NODE-GEN-01)
+- **The payer key holds Turbo credits only**, never a chain key, a lane key or a contract role ([NODE-GEN-0001](README.md#NODE-GEN-0001)
   applied to credits); the configuration names the env var, file or keystore that holds it, never the key.
 - **The request** carries named fields only: the upload address, the signature type and the bucket. It carries no UA, no
   signature by a UA key, no file bytes and no id of a message or session. It is served only behind a gateway credential the

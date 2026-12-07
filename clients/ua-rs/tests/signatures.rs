@@ -154,7 +154,7 @@ fn native_uaauth() {
 }
 
 // --- msig: the registry path of §1.9, auth = abi.encode(bytes keyData, bytes abi.encode(MemberSig[])), every MemberSig
-// with an empty keyData (CTR-UA-33) ---
+// with an empty keyData (CTR-UA-0033) ---
 
 fn word(b: &[u8], o: usize) -> Option<usize> {
     let w = b.get(o..o + 32)?;
@@ -219,7 +219,7 @@ fn msig_ok(
                     sig,
                 )
         } else {
-            // CTR-UA-33: a registered member's MemberSig carries no list; the key is its record's (the derived rows)
+            // CTR-UA-0033: a registered member's MemberSig carries no list; the key is its record's (the derived rows)
             let rec = arr(&v["derived"])
                 .iter()
                 .find(|r| b32(&r["ua"]) == id && num(&r["kind"]) as u16 == kind) // by (kind, id), as `_derived`

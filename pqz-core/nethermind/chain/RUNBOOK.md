@@ -18,7 +18,7 @@ owner, or the controller session the owner has allowed to back up, reset and dep
 | [Image 2.2.0-pqz5: the R0 review fix part b ids](#image-220-pqz5-on-the-scaas-testnet-executed-2026-10-26) — reset (path B, no backup) onto the part b library (`n2304-kmax4096`, PQZL v5 / PQZH v3) with provisional rows | 2026-10-26 | `../runs/2026-10-26-pqz5-live.txt` |
 | [Node split: sealer + rpc](#node-split-sealer--rpc-owner-2026-10-31) — the single node split into a key-holding `sealer` (no port, internal network) and a key-less archive `rpc` (public RPC, sentry for external nodes); Blockscout on `rpc` | 2026-10-31 | `../runs/2026-10-31-pqz6-live.txt` § S |
 | [Zether on the SCaaS testnet](#zether-on-the-scaas-testnet-executed-2026-10-31) — the whole contract stack again with a new CREATE2 salt and `DEPLOY_ZETHER=1` beside the phase C set (no reset), the Zether e2e, Blockscout verification | 2026-10-31 | `smartcontracts/evm/runs/2026-10-31-zether-testnet-*-7622.txt` |
-| [Code size 128 KiB: reset 1](#code-size-128-kib-on-the-scaas-testnet-reset-1-executed-2026-11-04) — reset onto image `2.2.0-pqz7`: `maxCodeSize` `0x20000`, EIP-7954 left out (CTR-GOV-19), `MLDSA87` with PROVISIONAL `mldsa87Gas` (CTR-UA-39); genesis unchanged; every kind deployed, PQZ / Zether e2e, governance smoke, Blockscout reset and verified | 2026-11-04 | `../runs/2026-11-04-testnet-reset1.txt`, `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt` |
+| [Code size 128 KiB: reset 1](#code-size-128-kib-on-the-scaas-testnet-reset-1-executed-2026-11-04) — reset onto image `2.2.0-pqz7`: `maxCodeSize` `0x20000`, EIP-7954 left out (CTR-GOV-0019), `MLDSA87` with PROVISIONAL `mldsa87Gas` (CTR-UA-0039); genesis unchanged; every kind deployed, PQZ / Zether e2e, governance smoke, Blockscout reset and verified | 2026-11-04 | `../runs/2026-11-04-testnet-reset1.txt`, `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt` |
 | [Chain id 22779](#chain-id-22779-at-the-reset-before-the-pre-freeze-tag-prepared-2026-11-26) — the next reset moves the SCaaS testnet to chain id 22779 with a new genesis (`scaas-testnet/genesis.json`, hash computed); **prepared, not executed** | 2026-11-26 | `runs/2026-11-26-chain-id-22779-summary.txt` |
 
 The commands below are the ones that were executed. Steps marked *live only* ran on the SCaaS testnet itself; everything else
@@ -34,9 +34,9 @@ hash, `MAX_INPUT` and the vectors of `PQZ_SET` (default `n2304-kmax4096`, the li
 (`2.2.0-pqz3` and before: P6f D3's `0x5caa50…0f01` / `…0012` / `…0013`, the `n2048-kmax1024` library, the old-id rows)
 run the scripts of that image's commit.
 
-**Chain roles** (owner 2026-10-15): **the SCaaS testnet (chain id 22779 from the reset before the pre-freeze tag, NET-EVM-02) is the test chain**, and its data may be reset. **22777 (`scaas-mainnet`) is the future
+**Chain roles** (owner 2026-10-15): **the SCaaS testnet (chain id 22779 from the reset before the pre-freeze tag, NET-EVM-0002) is the test chain**, and its data may be reset. **22777 (`scaas-mainnet`) is the future
 mainnet** (owner only; not built). Chain 22777 gets the precompiles only after the production gates — the external
-audit and the G-LIC written licence clearance ([pq-zero-knowledge.md CTR-PQZ-01](../../../docs/contracts/pq-zero-knowledge.md),
+audit and the G-LIC written licence clearance ([pq-zero-knowledge.md CTR-PQZ-0001](../../../docs/contracts/pq-zero-knowledge.md),
 the licence inventory) — with `engine.Pqz` in its genesis from block 0 and the same addresses.
 
 **Words used here**
@@ -298,13 +298,13 @@ Success: the head hash equals the rollback head written down in step 1. Then rep
 
 - `PQZ-START` is present in the log, and there is no `PQZ-REFUSE` or `PQZ-NODE-FAULT`.
 - The head advances every 5 s.
-- `eth_chainId` = `0x58fb` (22779, NET-EVM-02).
+- `eth_chainId` = `0x58fb` (22779, NET-EVM-0002).
 - `OP_SELFTEST` (op 6) = `d6c01fbc…6f68d` (images `2.2.0-pqz5` / `2.2.0-pqz6` / `2.2.0-pqz7`, set `n2304-kmax4096`; `23d7a1db…c97c0` on `2.2.0-pqz4`, `ed910a2c…d205` before).
 
 A node fault (plan D4) stops the node with exit code 120 and the tag `PQZ-NODE-FAULT` in its log. The block in
 progress is never sealed; a restart re-processes it. Exit 134 with the line `PQZ-NODE-FAULT exit watchdog: …; FailFast` is the same
 fault ended by the exit watchdog (branch `3zh-core`; bound and codes:
-[CTR-PQZ-10](../../../docs/contracts/pq-zero-knowledge.md#CTR-PQZ-10)): treat it exactly as 120. Keep core dumps off on
+[CTR-PQZ-0010](../../../docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0010)): treat it exactly as 120. Keep core dumps off on
 the sealer (compose `ulimits: core: 0`, no `DOTNET_DbgEnableMiniDump`): a FailFast dump would hold the signer key. **Restart policy (owner ruling 2026-10-31): `restart:
 unless-stopped` on every service of the stack, the sealer included**, so Docker restarts a node after exit 120 or any
 other crash by itself (by hand: `docker compose up -d sealer` or `rpc`). A deterministic fault caused by a pooled
@@ -486,7 +486,7 @@ sh pqz-core/nethermind/runs/2026-10-22-testnet-reset-200m.sh check   # head, blo
 passed, `codesize` deploys 65,536 B at once (no ramp). After it: record block 1's hash and the image id in this section
 and in `../README.md`; the genesis hash is the new `genesisHash` of the chain's row (`smartcontracts/evm/chain-uids.json`
 `scaas-testnet`, the chain profile's `genesis_hash`), and its `chainUid` the word derived from it and the chain id
-(`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, NET-ALL-22; every contract that
+(`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, NET-ALL-0022; every contract that
 pins `chainUid` takes that word); everything deployed on the old
 chain is gone and is redeployed by its own scripts (`smartcontracts/evm/script/pqz/e2e.py` for the PQZ stack). The test
 vectors that use `0x24e43dcb…c464` as a fixed `chainUid` keep it (a test constant, not the live chain's).
@@ -570,7 +570,7 @@ option (b), the CREATE2 deployer in the genesis alloc, Blockscout on with caps, 
 5. `docker compose up -d blockchain-node` by hand (restart policy `no`). `PQZ-START sha256=dd0e7668… selftest=d6c01fbc…
    id_check_head=0 (genesis, empty database) set=n2304-kmax4096`, 26 rows at the new prices; **genesis hash
    `0xf1f491abec46eb7c1784b7fc75a0174171b41831530e510c46b7178c02d63164`** (the alloc changes the state root; new
-   `chainUid`, `smartcontracts/evm/chain-uids.json`; then the raw genesis hash, since NET-ALL-22 the derived word); `cast code 0x4e59…956C` = the proxy code.
+   `chainUid`, `smartcontracts/evm/chain-uids.json`; then the raw genesis hash, since NET-ALL-0022 the derived word); `cast code 0x4e59…956C` = the proxy code.
 6. Probe 420 ok / 0 FAIL; node e2e (`--key 0x…04 --no-ua`) 84 ok / 0 FAIL.
 7. EIP-7702 off: `cast send --auth … --gas-limit 200000` → `-32000 InvalidTxType: Transaction type in Custom is not
    supported`; a distinct raw type-4 transaction (`0x04f8…`) through `cast publish` → the same; an EIP-1559 transfer
@@ -582,7 +582,7 @@ option (b), the CREATE2 deployer in the genesis alloc, Blockscout on with caps, 
    `PRIVATE_KEY=0x…04 FOUNDRY_PROFILE=scaas-testnet CHAIN_UID=0xf1f491ab…3164 scripts/capped smartcontracts/scripts/deploy.sh
    evm http://127.0.0.1:8545`: 31 transactions, all status 1, through the genesis CREATE2 deployer (UA registry with 17
    `KindConfig`s + `msig`: no `zether-bls12381`, no `0x0142` — the run predates the branch's rebase onto `zether-ungate`;
-   OpenFactory, the relay-fee router (formerly `MtxRelayFee`) + executor, the NormalToken and SCaaSDex releases); the book `7622.json` (now `scaas-testnet.json`, NET-EVM-13)
+   OpenFactory, the relay-fee router (formerly `MtxRelayFee`) + executor, the NormalToken and SCaaSDex releases); the book `7622.json` (now `scaas-testnet.json`, NET-EVM-0013)
    (git-ignored; copy in `smartcontracts/evm/runs/2026-10-31-fs3-t13-deploy-7622.txt`). UniswapExecutor: no deploy
    script (plan decision PD7). **Superseded 2026-10-31** by the [salt-v2 set with Zether](#zether-on-the-scaas-testnet-executed-2026-10-31)
    (kept on chain, still verified on Blockscout).
@@ -590,7 +590,7 @@ option (b), the CREATE2 deployer in the genesis alloc, Blockscout on with caps, 
 Rollback (to pqz5, the old chain): stop the stack, put `backup-pqz5-20261031-0621/{genesis.json,config.json,
 docker-compose.yml}` back, replace `data/nethermind_data` with the backup's copy (alpine `cp -a`), start the node.
 
-## `MLDSA87` on the SCaaS testnet (executed 2026-11-04 with reset 1; CTR-UA-39, owner 2026-11-04)
+## `MLDSA87` on the SCaaS testnet (executed 2026-11-04 with reset 1; CTR-UA-0039, owner 2026-11-04)
 
 **Status: executed 2026-11-04** with [reset 1](#code-size-128-kib-on-the-scaas-testnet-reset-1-executed-2026-11-04): image
 `2.2.0-pqz7`, schedule 1 at `0x6aeb2cad` = schedule 0 + `mldsa87Gas` 102,000 (**PROVISIONAL**, not calibrated; the
@@ -625,7 +625,7 @@ SCaaS testnet; no reset). Logs `smartcontracts/evm/runs/2026-10-31-zether-testne
 
 **Why a second stack.** The phase C registry `0x06d03D563686E4cce533b2c392EC68fAaB119776` has 17 `KindConfig`s + `msig`
 and no `zether-bls12381` (0x0141): the phase C run predates the branch's rebase onto `zether-ungate`. A registry's kinds
-are constructor immutables (CTR-UA-15), and a generation 2 cannot add 0x0141: `_groupInPredecessor` keeps in gen 1 every
+are constructor immutables (CTR-UA-0015), and a generation 2 cannot add 0x0141: `_groupInPredecessor` keeps in gen 1 every
 single-key kind whose keyHash group gen 1 enables, and `schnorr-bls12381` (0x0105) shares the group `bls12381-g1`. Checked
 on the live chain: `eth_call --create` of the registry's init code (from the phase C broadcast) as gen 2 with predecessor
 `0x06d0…9776` and `[(0x0141, <contract>, 70000)]` reverts `UAConfig(321)`; the control `[(0x0142, …)]` constructs. A
@@ -696,9 +696,9 @@ registered are skipped; a new run makes new tokens: `E2E_SALT` defaults from the
 
 ## Code size 128 KiB on the SCaaS testnet: reset 1 (executed 2026-11-04)
 
-*Live only.* Owner 2026-11-03 ([CTR-GOV-19](../../../docs/decisions.md)): the SCaaS testnet
+*Live only.* Owner 2026-11-03 ([CTR-GOV-0019](../../../docs/decisions.md)): the SCaaS testnet
 leaves EIP-7954 out and keeps every other Amsterdam EIP, so that every token kind, `WrappedPqzToken` (72,160 B) included,
-runs at a higher `maxCodeSize` (governance plan T16; NET-EVM-06's Change, governance spec §12.10). Go: owner 2026-11-04
+runs at a higher `maxCodeSize` (governance plan T16; NET-EVM-0006's Change, governance spec §12.10). Go: owner 2026-11-04
 (run the reset: item 2, reset 1; TODO pre-freeze item 2), with [`MLDSA87`](#mldsa87-on-the-scaas-testnet-executed-2026-11-04-with-reset-1-ctr-ua-39-owner-2026-11-04)
 in the same reset. The SCaaS mainnet is the owner's and is never touched (`--testnet-reset` refuses every chain but the SCaaS testnet).
 
@@ -733,7 +733,7 @@ in the same reset. The SCaaS mainnet is the owner's and is never touched (`--tes
    `mldsa87` and `fndsa1024` registrations status 1; governance smoke (`../../../smartcontracts/evm/runs/2026-11-04-gov-smoke-7622.sh`):
    `mtxSetListedOnly` through the `GovernanceRouter` at fee 0, relayed by another key, `listedOnly` false → true.
 7. Node: `scaas-node/node.example.toml` (7622 row) `governance_routers` = `0xB64D2D5f…b8E0` (the book `7622.json`) and
-   `0xFeC9586a…6F52` (`7622-pqz.json`; both now `scaas-testnet*.json`, NET-EVM-13).
+   `0xFeC9586a…6F52` (`7622-pqz.json`; both now `scaas-testnet*.json`, NET-EVM-0013).
 8. Blockscout: DB reset (the renamed `explorer_*` dirs, fresh migrate); `verify-blockscout.sh` with the two broadcasts **and
    the new e2e log named**: 69 ok, 15 skip, 0 fail; by hand the `forge create` contracts, the node's probe and the governance
    smoke's DEX clone: **68 of 68 contracts with source verified, all full matches**, 5 clones linked; the 15 SSTORE2 data
@@ -755,7 +755,7 @@ self-check `--check`): `params.maxCodeSize` `0x20000` (131,072 B), `maxCodeSizeT
 `eip7954TransitionTimestamp` removed; the other ten Amsterdam keys of the 2026-10-21 section (EIP-2780, 7708, 7778, 7928,
 7976, 7981, 8024, 8037, 8038, 8246) stay at 1, and the script refuses any other change of `params` ("unexpected diff").
 `genesis.gasLimit` is already `0xbebc200`; `engine.Pqz` is the run's engine file. No header field moves, so the genesis hash,
-and with it `chainUid` (then the raw hash; since NET-ALL-22 the word derived from it), is expected to stay `0xf1f491ab…3164` [inference: params are not in the header; confirm on a
+and with it `chainUid` (then the raw hash; since NET-ALL-0022 the word derived from it), is expected to stay `0xf1f491ab…3164` [inference: params are not in the header; confirm on a
 throwaway copy first, as on 2026-10-22]. It is a reset all the same: the chain starts again from its genesis with a
 fresh data dir on both nodes of the [node split](#node-split-sealer--rpc-owner-2026-10-31), and everything deployed is gone.
 The 2026-10-21 section's EIP list stays as the record of that run.
@@ -776,12 +776,12 @@ PRIVATE_KEY=<registrar> scripts/capped smartcontracts/scripts/deploy.sh evm <rpc
 `test/governance/GovDeploy.t.sol`). Without `CHAIN_CODE_LIMIT` the deploy refuses a release above 65,536 B by name before
 anything is sent (GD-4). `CHAIN_UID` is the chain's `chainUid`, derived from the genesis hash and the chain id
 (`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, or `genesis-hash.py`'s `chainUid`
-line; NET-ALL-22); the raw genesis hash is refused.
+line; NET-ALL-0022); the raw genesis hash is refused.
 
 **Checks** (as the 2026-10-22 section, plus): `e2e.py codesize --rpc <rpc> --key <test key 0x…04> --sizes 65537:ok,119800:ok
 --gas 199900000` (arm C's rows: 65,537 B deploys once EIP-7954 is out); `eth_getCode` of every release of the deploy JSON
 non-empty; the node's `governance_routers` set to the deploy JSON's `governance_router` and, once `script/pqz/e2e.py` has run, the
-`governance_router` of `smartcontracts/evm/deployments/scaas-testnet-pqz.json` (NET-EVM-13) (the PQZ stack's router on its own registry, by CREATE2 as well).
+`governance_router` of `smartcontracts/evm/deployments/scaas-testnet-pqz.json` (NET-EVM-0013) (the PQZ stack's router on its own registry, by CREATE2 as well).
 
 **Rollback:** as the 2026-10-22 section: stop both nodes, put the `genesis.json` backup back, swap the data dirs back, start.
 For reset 1: `SCAAS_TESTNET_DIR=<stack> sh ../runs/2026-11-04-testnet-reset1.sh rollback` puts the four
@@ -801,7 +801,7 @@ No chain-data backup (owner 2026-10-24): data dirs renamed `*.pre-reset5-2026111
 # 1. image: the plugin from the tree, the library from the commit whose build is the reviewed pin (FFI_REV; a
 #    test-hooks-only change since moves source lines and so the library's bytes: never edit the pin to go green)
 FFI_REV=9ddc814e9 scripts/capped pqz-core/nethermind/build-image.sh pqz11
-# 2. chainspec: the live genesis (its RescueVault alloc already there, NET-EVM-14), engine.Pqz = chain/engine-pqz.json
+# 2. chainspec: the live genesis (its RescueVault alloc already there, NET-EVM-0014), engine.Pqz = chain/engine-pqz.json
 #    (the calibrated rows) from genesis, then schedule 1 with the ML-DSA prices (>= 5 minutes ahead)
 python3 -I chain/patch-chainspec.py <live genesis> chain/engine-pqz.json 0 <p0> --testnet-reset
 python3 -I chain/add-schedule.py <p0> chain/engine-pqz.json <T> <new> --mldsa
@@ -818,7 +818,7 @@ sh script/onchain/verify.sh scaas-testnet     # DEPLOY_SET=all (the default): bo
 ```
 
 **Two deploy sets** (owner 2026-11-16, option 2: one chain, two deploy sets; then two full sets as a
-test-only layout; [NET-EVM-13](../../../docs/networks/evm.md#NET-EVM-13)'s Change). The chain carries two whole deploys of the
+test-only layout; [NET-EVM-0013](../../../docs/networks/evm.md#NET-EVM-0013)'s Change). The chain carries two whole deploys of the
 same build, each with its own `DEPLOY_SALT`, `OpenFactory`, UA registry, `GovernanceRouter`, releases and tokens:
 `mldsa-on` (`MLDSA_PRECOMPILE=on`, the shipped default: the registry's ML-DSA kinds on `MldsaVerifier`s that call the chain's
 precompiles) and `mldsa-off` (the ML-DSA kinds on the registry's expanded-key cache). The one-`GovernanceRouter`-per-chain rule
@@ -836,7 +836,7 @@ Result: image `2.2.0-pqz11` (library `f397d9c1…` = the reviewed pin); genesis 
 chainspec's header, params and alloc did not move, only engine.Pqz: `chain-uids.json` unchanged; move any
 `cache/vcheck-7622-0x9ae9048b*.json` of the old chain aside before `verify.sh`); live checks 463 ok / 0 FAIL; ML-DSA
 59,006 / 100,006 / 135,006; deploys `mldsa-on` 151 transactions in 261 s, `mldsa-off` 138 in 220 s (batches of 16 without
-`--slow`, NET-EVM-11's Change), both `check5.py` all passed. The first `mldsa-on` attempt stopped before its plan at the
+`--slow`, NET-EVM-0011's Change), both `check5.py` all passed. The first `mldsa-on` attempt stopped before its plan at the
 verifiers step: the KAT check gave the transaction, not the verifier call, the `cap + cap / 63` gas, below the calldata floor
 (fixed in `script/pq_verifiers.py`). Matrix, verify and the wraplimits p5 / p6 times: the summary.
 
@@ -858,7 +858,7 @@ container needs 4 GB to compile kind 13's modules (OOM-killed at 768 MiB and at 
 
 ## Chain id 22779 at the reset before the pre-freeze tag (prepared 2026-11-26)
 
-**The decision** (owner 2026-11-26, [NET-EVM-21](../../../docs/decisions.md#NET-EVM-21)): 22777 for the mainnet, 22779 for the
+**The decision** (owner 2026-11-26, [NET-EVM-0021](../../../docs/decisions.md#NET-EVM-0021)): 22777 for the mainnet, 22779 for the
 testnet. The SCaaS testnet moves from chain id 7622 (`0x1dc6`) to **22779** (`0x58fb`) at the full reset before the
 pre-freeze tag; the SCaaS mainnet's documented id is **22777** (`0x58f9`; public chain lists give 22776 to MAP Protocol).
 Nothing here touches the live stack before that reset; the mainnet stays the owner's.
@@ -866,7 +866,7 @@ Nothing here touches the live stack before that reset; the mainnet stays the own
 **The new genesis** is [`scaas-testnet/genesis.json`](scaas-testnet/genesis.json): the reset-5 live chainspec (read, not
 changed, 2026-11-26) with exactly three edits — `params.chainId` and `params.networkID` `0x1dc6` → `0x58fb`, and the
 `extraData` vanity (its first 32 bytes, zero before) = `keccak256("scaas-testnet:22779:2026-11-26")` =
-`0xfc94b8b8…e447db`, the unique nonce of [NET-ALL-25](../../../docs/networks/README.md#NET-ALL-25) (a private chain
+`0xfc94b8b8…e447db`, the unique nonce of [NET-ALL-0025](../../../docs/networks/README.md#NET-ALL-0025) (a private chain
 re-created from the same genesis file would repeat its hash). The alloc (test keys, the CREATE2 deployer, the RescueVault
 of `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json`, now `chainId` 22779) and every other header field
 are reset 4's, but for one account: on 2026-11-29 (owner) the RescueVault of reset 4 (`0xd33d1799…B465`) was replaced by
@@ -879,7 +879,7 @@ genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduce
 the RPC reported) from the same file with the nonce zeroed and reset 4's vault account
 (`scaas-testnet/reset4-rescue-vault.json`) put back. The chain id is no header field, so
 the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` carries the new hash as `genesisHash` and
-its derived word (`0xe3faa0cd…2e19` at chain id 22779, NET-ALL-22) as `chainUid`; `scaas-node/node.example.toml` the
+its derived word (`0xe3faa0cd…2e19` at chain id 22779, NET-ALL-0022) as `chainUid`; `scaas-node/node.example.toml` the
 derived word.
 
 **At the reset** (the reset-5 procedure, with these differences):
@@ -899,7 +899,7 @@ recomputed with `genesis-hash.py`, which prints both values, and the pins move w
 
 ## SCaaS testnet node layout and access (owner 2026-10-31)
 
-Two nodes since the node split (owner 2026-10-31, [NET-EVM-10](../../../docs/networks/evm.md#NET-EVM-10)): `sealer`
+Two nodes since the node split (owner 2026-10-31, [NET-EVM-0010](../../../docs/networks/evm.md#NET-EVM-0010)): `sealer`
 (the Clique signer, container `mba_chain_sealer`) and `rpc` (the public node, container `mba_chain_rpc`), both in the
 stack's one `docker-compose.yml`, both image `scaas/nethermind-pqz:2.2.0-pqz7` (since reset 1, 2026-11-04; `2.2.0-pqz6` before). Host = `192.168.1.72` (the chain host's
 LAN address; `DinhHa`). The single node before the split (container `mba_chain_node_nethermind`, service
@@ -959,8 +959,8 @@ transaction of 2,097,263 B (request body 4,194,6xx B) → HTTP 413 `-32005 Reque
 size is 4194304 bytes.`, so the body limit refuses it before the pool sees it.
 
 **The size limit is not what bounds a
-transaction on the SCaaS testnet: the regular-gas cap is** ([CTR-PQZ-11](../../../docs/contracts/pq-zero-knowledge.md#CTR-PQZ-11);
-decisions CTR-PQZ-06 Change 2026-10-21, the Amsterdam re-plan). On Amsterdam (EIP-8037 on from timestamp 1)
+transaction on the SCaaS testnet: the regular-gas cap is** ([CTR-PQZ-0011](../../../docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0011);
+decisions CTR-PQZ-0006 Change 2026-10-21, the Amsterdam re-plan). On Amsterdam (EIP-8037 on from timestamp 1)
 Nethermind 2.2.0 caps a transaction's **regular gas** (intrinsic, the EIP-7976 calldata floor 15,000 + 64 per byte,
 execution) at 2^24 = 16,777,216; the **gasLimit** may go up to 2^32 − 1 within the block gas limit (200 M on the SCaaS testnet), and gas above 2^24 can pay only state gas
 (that is why `mtxPrepareAcc` with gasUsed 23.15 M and the 96.5 M release deploy mine). Hence at most
@@ -982,7 +982,7 @@ config files; `admin_nodeInfo` on either sidecar prints them.
 - **External nodes connect to `rpc`, never to the sealer.** `rpc` is the sentry: an external follower (or a future second
   signer's node) sets `rpc`'s enode as its static peer, `enode://daa72efa1376e41b62e43c22991b185a80e0731048b60a9ac7ea26a4f14c15ac4e9084f9df1eed3063aaecb967de472a440090745e2384dbf93f597a8d385737@192.168.1.72:30303`
   (stable: fixed key file), with the SCaaS testnet chainspec (`$L/genesis.json`; a follower needs its
-  `eip4895TransitionTimestamp` and `maximumExtraDataSize`, which the live chainspec has, [NET-EVM-02 traps](../../../docs/networks/evm.md#private-chain)),
+  `eip4895TransitionTimestamp` and `maximumExtraDataSize`, which the live chainspec has, [NET-EVM-0002 traps](../../../docs/networks/evm.md#private-chain)),
   or the operator adds it from `rpc`'s side with `admin_addPeer` through the `rpc` sidecar. Why: the sealer then has
   one peer it knows, no inbound connection from anyone else and no public RPC, so a peer or a caller that misbehaves
   (P2P flood, an `eth_call` that trips the PQZ node-fault exit, calls queueing on the PQZL lock) hits `rpc`, not block
@@ -1161,7 +1161,7 @@ included, during a verify run); the script stays gentle anyway (one address call
 times with a fixed 15 s delay, a pause between contracts, forge status polls every 10 s).
 
 - **Patched verifier (owner ruling 2026-10-31 option (a)), temporary until upstream supports Amsterdam.** Every
-  contract here is compiled with `evmVersion` `amsterdam` + `experimental` (NET-EVM-06; solc 0.8.37). Upstream v1.11.1
+  contract here is compiled with `evmVersion` `amsterdam` + `experimental` (NET-EVM-0006; solc 0.8.37). Upstream v1.11.1
   (the newest tag, also `latest` and `main`) parses the standard JSON into `foundry-compilers-artifacts` 0.19, whose
   `EvmVersion` stops at `osaka` and whose settings drop `experimental` (which solc needs for amsterdam and writes into
   the CBOR metadata): 0 of 31 verified (`Unknown evm version: amsterdam`). The live stack uses a locally patched

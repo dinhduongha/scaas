@@ -352,7 +352,7 @@ impl Op {
     /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
     /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
     /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
-    /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
+    /// the identical record or reverts (CTR-UA-0007). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
     pub async fn register_bls_multi(
         &self,
         chain: String,

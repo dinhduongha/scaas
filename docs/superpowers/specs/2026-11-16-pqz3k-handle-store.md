@@ -4,8 +4,8 @@ Status: **BUILT** (branch `pqz3k-handle`; gates `smartcontracts/evm/runs/2026-11
 `smartcontracts/evm/runs/2026-11-16-pqz3k-handle-mutants.txt`). UNAUDITED.
 
 Owner 2026-11-16, T21 O5 (b), as proposed (TODO, ua-rs-sign line "Before the freeze (O5 (b))"). Rules this note
-implements, not reopens: [CLI-SGN-51](../../clients/signers-clientkeys.md#CLI-SGN-51) (K3-7, the key handle, the marks),
-[ARCH-POS-13](../../decisions.md#ARCH-POS-13) (never a decryption oracle), spec
+implements, not reopens: [CLI-SGN-0051](../../clients/signers-clientkeys.md#CLI-SGN-0051) (K3-0007, the key handle, the marks),
+[ARCH-POS-0013](../../decisions.md#ARCH-POS-0013) (never a decryption oracle), spec
 [2026-11-13-pqz-three-keys.md](2026-11-13-pqz-three-keys.md) §6 / §14.1 / §14.18 / §14.19, signer spec §8.2 (lock revokes every
 handle), T21 L82 (read lease). Ledger rows closed: L39 (handle outside the store), L43 (empty-window bypass), L47 (`Accepted`
 names no token), L66a (ua-rs runs no `opening.json` `rejects` row).
@@ -41,9 +41,9 @@ impl Wallet { pub fn pqz_scoped_key(&self, scope: &Scope) -> Result<PqzKeyHandle
 impl PqzKeyHandle {                                      // release build
     pub fn class(&self) -> KeyClass;  pub fn scope(&self) -> [u8; 20];  pub fn version(&self) -> u64;
     pub fn pk(&self) -> Vec<u8>;           // keygen(seed32).pk, public, computed at derivation
-    pub fn open_kem_pk(&self) -> Vec<u8>;  // 0x01 ‖ ek ‖ X25519 pk (CTR-UA-32 scheme 1), public
+    pub fn open_kem_pk(&self) -> Vec<u8>;  // 0x01 ‖ ek ‖ X25519 pk (CTR-UA-0032 scheme 1), public
     pub fn seed_commitment(&self) -> Result<[u8; 32], Refused>;          // keccak256(seed32), the KAT's view
-    pub fn check(&self, c: &Credit) -> Result<Checked, Refused>;         // K3-7
+    pub fn check(&self, c: &Credit) -> Result<Checked, Refused>;         // K3-0007
     pub fn marks(skips: &[Skip]) -> Result<Vec<u64>, Refused>;           // unchanged (Fable P2-1)
     pub fn open_debit(&self, d: &Debit) -> Result<OpenedDebit, Refused>; // { t, balance }: T of the gated parts, decrypted
     pub fn prove_reg(&self, proof_system_id: &[u8; 32]) -> Result<Registration, Refused>; // { pqz_key_hash, message, stmt, proof }
@@ -67,15 +67,15 @@ the same `T`), `with_secret_keygen(f)`, `vectors_prove_reg(id, rnd32)`; the raw 
 `pqz_token_key_seed_without_opening` stay `vectors`-only (O5 (a)). A release build names none of them (`compile_fail` doctests).
 `Wallet::pqz_scoped_key` refuses in a `vectors` build until `facade::vectors_unlock` (no-decryption-oracle §4.8).
 
-`pqz_token_key_seed_without_opening` (a class-3 token **without** the opening, CTR-PQZ-37's accepted exposure) gets no store
+`pqz_token_key_seed_without_opening` (a class-3 token **without** the opening, CTR-PQZ-0037's accepted exposure) gets no store
 path in this task: the TODO text names the handle of keys with the opening only.
 
 ## 3. Where each secret lives
 
 - **Derivation**: `SecretStore::key(KeyId::PqzScoped(account, index, ua, chain_uid, token, version), derive)` under the store's
   write lock, from the arena's BIP-39 seed. `derive` returns `seed32 ‖ openKemSeed` (128 bytes, `Zeroizing`) and the public
-  data `pk ‖ kemPk`. `seed32` is K3-2 (`HKDF-SHA256(seed, "scaas.ua.pq.v1", label ‖ u32 account ‖ u32 index ‖ chainUid ‖ [token]
-  ‖ be64 v)`), `openKemSeed` K3-6b (`HKDF-SHA256(seed, "scaas.ua.kem.v1", label ‖ ua ‖ chainUid ‖ [token] ‖ be64 v, 96)`), both
+  data `pk ‖ kemPk`. `seed32` is K3-0002 (`HKDF-SHA256(seed, "scaas.ua.pq.v1", label ‖ u32 account ‖ u32 index ‖ chainUid ‖ [token]
+  ‖ be64 v)`), `openKemSeed` K3-0006b (`HKDF-SHA256(seed, "scaas.ua.kem.v1", label ‖ ua ‖ chainUid ‖ [token] ‖ be64 v, 96)`), both
   through `wallet::hkdf_sha256`. A second call with the same scope returns the same slot.
 - **The handle** holds a `Handle` (the store's `Arc`, the generation, the slot) and public data only: class, scope, ua, chain,
   version, its id, `pk`, `kemPk`, two atomic counters. The id is `keccak256("scaas.pqz3k.handle.v2" ‖ u8 class ‖ be32 account ‖
@@ -93,7 +93,7 @@ path in this task: the TODO text names the handle of keys with the opening only.
 Outside the store's coverage, as for every other key (signer spec §8.2): the copies the crates make (HKDF state, ML-KEM and
 X25519 types inside pqz-ffi, wiped by their own `zeroize` where they have one; pqzl's key types clear `s`, `e` on drop).
 
-## 4. The holder check (`check`, K3-7)
+## 4. The holder check (`check`, K3-0007)
 
 In order, each refusal before any secret is read: revoked → `KeyRevoked`; TRIVIAL slot → `Input`; the slot's `(uOff, vOff)` not
 `(16, 16 + P(u))`, the offsets the contract writes for an op 1 credit (`PqzCore._credit`), → `Input` (Fable F1: the acceptance
@@ -106,7 +106,7 @@ and `kemPk`, the auditor's keys as given: `Some(digits)` → `Checked::Accepted(
 
 ## 5. The debit (`open_debit`)
 
-A debit proves over `T = own (u_f, v_f) of the last debit + Σ pending[p_last, p) + Trivial(shieldIn)` (CTR-PQZ-33). The handle
+A debit proves over `T = own (u_f, v_f) of the last debit + Σ pending[p_last, p) + Trivial(shieldIn)` (CTR-PQZ-0033). The handle
 takes all parts in one call and refuses, in this order, before the seed is copied unless stated:
 
 1. revoked → `KeyRevoked`.
@@ -132,9 +132,9 @@ takes all parts in one call and refuses, in this order, before the seed is copie
 
 **Threat model (owner decision (a)).** In a release build no caller code sees the PQZ seed: `check` re-encrypts from the opening
 (pqz-ffi, no `s`), `open_debit` decrypts only a `T` it built itself from parts that are the holder's own (its tag verifies), an
-acceptance of this handle (K3-7 passed for this key at these offsets), a TRIVIAL amount, a mark or the public `shieldIn`, at most
+acceptance of this handle (K3-0007 passed for this key at these offsets), a TRIVIAL amount, a mark or the public `shieldIn`, at most
 `K_MAX` units, so the noise stays within the set's budget; `prove_reg` proves the handle's own record message, built from its own
-fields. ARCH-POS-13's attacker (whoever chooses a ciphertext: a node, a sender) has no entry that decrypts a ciphertext of its
+fields. ARCH-POS-0013's attacker (whoever chooses a ciphertext: a node, a sender) has no entry that decrypts a ciphertext of its
 choice. The `vectors` closures keep the old shape for tests; they get the same gates and the same `T`.
 
 **Owner decision 2026-11-16 (as proposed) on the shielded-in-only first debit.** The reviews confirmed the contract allows
@@ -164,7 +164,7 @@ auditor's keys or with an auditor key of another length (F6).
 ## 8. clientkeys (same entry shape)
 
 `pqzKeyHandle(seed, { account, index, chainUid, token, ua, version, layout })` keeps its constructor (clientkeys holds the BIP-39
-seed in its own process; its custody is CLI-SGN-02's). Its entries take the same shape, order and error names (the `Refused`
+seed in its own process; its custody is CLI-SGN-0002's). Its entries take the same shape, order and error names (the `Refused`
 names start each message):
 
 - `check(credit, verify)`: the same offsets rule; the acceptance `{ token, index, entryHash }` keeps a **copy** of its token bytes

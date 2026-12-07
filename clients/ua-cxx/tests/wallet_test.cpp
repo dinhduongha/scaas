@@ -892,7 +892,7 @@ static void zether_facade() {
     CHECK(code_of([&] { k.call("pop", R"({"key":{"seed":"0x11","coin":60,"account":0}})"); }) == "UAArgument",
           "a key field");
     CHECK(code_of([&] { k.call("verifyTransfer", "{}"); }) == "UAArgument", "verifiers are not exposed");
-    // ARCH-POS-13 (T15c2, Fable P2-5): a release build has no raw decrypt; a well-formed `decrypt` / `checkBalance` of a
+    // ARCH-POS-0013 (T15c2, Fable P2-5): a release build has no raw decrypt; a well-formed `decrypt` / `checkBalance` of a
     // ciphertext is an unknown command
     json ct = json::parse(k.call("encrypt", json{{"curve", "bls12381"}, {"Y", hx(k.y())}, {"amount", 5}}.dump()));
     CHECK(ct.contains("C") && ct.contains("D"), "encrypt (positive control)");
@@ -952,7 +952,7 @@ static bool member(const std::vector<std::string> &v, const std::string &s) {
     return std::find(v.begin(), v.end(), s) != v.end();
 }
 
-// T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
+// T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
 // r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
 // tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused by the release build.
 static void zether_words() {
@@ -991,7 +991,7 @@ static void zether_words() {
         CHECK(code_of([&] { alice.call(c, "{}"); }) == "UAArgument", c);
 }
 
-// T15g (ARCH-POS-13): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
+// T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
 // keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's psid
 // UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every `vectors`-only raw form
 // refused.
@@ -1065,7 +1065,7 @@ static void pqz_key_versions() {
     CHECK(pks.size() == 3 && pks.count(w.pqzKey(0, 0).pk()), "one key per version, version 0 the default");
 }
 
-// P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
+// P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
 // control; sealPqKey's vault carries the path's label and opens.
 static PqzKey open_leaf(const json &vault, const json &at, const json &u) {
     Secret pin = u.contains("pin") ? Secret(u["pin"].get<std::string>()) : Secret();
@@ -1121,7 +1121,7 @@ static void pqz_facade() {
     CHECK(code_of([&] { k.call("proveRegister", bad.dump()); }) == "UAArgument", "a key field");
     json e =
         json::parse(k.call("enc", json{{"pks", json::array({hx(k.pk())})}, {"values", json::array({123456})}}.dump()));
-    // ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+    // ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
     std::string ct = e["u"].get<std::string>() + e["vs"][0].get<std::string>().substr(2);
     CHECK(code_of([&] { k.call("dec", json{{"ct", ct}}.dump()); }) == "UAArgument", "no dec in a release build");
     std::string box = k.sealBalanceCache(str(R"({"v":1})"));

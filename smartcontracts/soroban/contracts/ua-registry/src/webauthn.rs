@@ -1,6 +1,6 @@
 //! `webauthn-p256` (spec §3 row 1). Key data `x ‖ y ‖ rpIdHash` (96); `sig` = `abi.encode(bytes authenticatorData,
 //! bytes clientDataJSON, bytes32 r, bytes32 s)` (the EVM encoding). The clientDataJSON grammar is EVM's
-//! `WebAuthnClientData.parse` (NET-ALL-04) plus "no `topOrigin`" (NET-SOR-13), shared with `SmartKeyAccount` in
+//! `WebAuthnClientData.parse` (NET-ALL-0004) plus "no `topOrigin`" (NET-SOR-0013), shared with `SmartKeyAccount` in
 //! `scaas_ua_common`; **no origin compare** here (accounts.md "Passkey id without origin").
 pub use scaas_ua_common::b64url32;
 use scaas_ua_common::webauthn_client_data_origin;

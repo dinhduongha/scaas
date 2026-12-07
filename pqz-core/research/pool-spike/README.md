@@ -2,7 +2,7 @@
 
 Research code, UNAUDITED, never linked by a product crate. Plan:
 [`docs/superpowers/plans/2026-11-30-pqz-anonymity-spike.md`](../../../docs/superpowers/plans/2026-11-30-pqz-anonymity-spike.md);
-direction: [ARCH-POS-31](../../../docs/decisions.md#ARCH-POS-31); results:
+direction: [ARCH-POS-0031](../../../docs/decisions.md#ARCH-POS-0031); results:
 [`docs/research/2026-11-30-pqz-pool-hash.md`](../../../docs/research/2026-11-30-pqz-pool-hash.md) (the hash) and
 [`docs/research/2026-11-28-pqz-anonymity.md`](../../../docs/research/2026-11-28-pqz-anonymity.md) (the relations).
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.solana (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Solana chain profile, against
+//! Plan T24.solana (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Solana chain profile, against
 //! a fake JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in Solana's shapes: `getGenesisHash`, `getSlot`
 //! and one batch per read set of `getBalance` and `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` at `finalized`, every
 //! answer naming its context slot. The Account's address is `ua-rs`'s `["acct", owner]` PDA under the params' program. Every
@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 
 /// the cluster's genesis hash 0x11 × 32 (base58 on the wire and in `FamilyParams::Solana`), in its `0x` form: no holder
 const RAW: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
-/// the word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family solana 11…11`)
+/// the word derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family solana 11…11`)
 const UID: &str = "0x3f0d093c9901d66a4df498e7bc8ddeb88b431d37e4c854d03405f0cf4d9d32df";
 const SLOT: u64 = 9_000;
 const TOKEN: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -466,7 +466,7 @@ async fn solana_holder_token_and_program_forms() {
     assert_eq!(code(balances(&[&u], &al).await), "Ok", "control");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn solana_two_endpoints_one_down() {
     let (x, y) = (node(), node());

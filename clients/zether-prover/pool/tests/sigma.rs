@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-38 conditions 4 and 5: the Σ links, the opening PoKs, their
+//! ZAP-0039, ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0068, ZAP-0070, ZAP-0038 conditions 4 and 5: the Σ links, the opening PoKs, their
 //! transcripts and P1's consuming entries (the deposit, the committing withdraws). Every digest a test compares is
-//! encoded here from the contract spec's type strings (ZAP-85) and the domain of §5, never through the crate's encoder
+//! encoded here from the contract spec's type strings (ZAP-0085) and the domain of §5, never through the crate's encoder
 //! (decision 6). Proofs over an INSECURE seeded test SRS (feature `test-hooks`). UNAUDITED.
 #![cfg(feature = "test-hooks")]
 
@@ -95,7 +95,7 @@ fn y_a() -> G1Affine {
     mul(g(), f(0xa0d1))
 }
 
-// ---- the test's own encoders (ZAP-70, ZAP-85, §5's domain; decision 6) ----
+// ---- the test's own encoders (ZAP-0070, ZAP-0085, §5's domain; decision 6) ----
 
 fn domain_separator(d: &Domain) -> [u8; 32] {
     let mut token = [0u8; 32];
@@ -124,7 +124,7 @@ fn link_hash(out: &WithdrawProof) -> [u8; 32] {
     })
 }
 
-/// ZAP-19 (public amount) or ZAP-61 (hidden) over the statement's fields and the call's final points.
+/// ZAP-0019 (public amount) or ZAP-0061 (hidden) over the statement's fields and the call's final points.
 fn digest_of(v: Variant, s: &WithdrawStmt, out: &WithdrawProof) -> [u8; 32] {
     let p = &out.public;
     let (root, asp, nf, cl) = (
@@ -336,7 +336,7 @@ fn replay(init: &str, absorbs: &[(&'static str, Vec<u8>)]) -> Vec<[u8; 32]> {
     out
 }
 
-/// ZAP-70's absorb order per transcript.
+/// ZAP-0070's absorb order per transcript.
 const ORDER: [(&str, &[&str]); 4] = [
     (
         "SCAAS-ZETHER-POOL-SIGMA-V1",
@@ -427,7 +427,7 @@ fn absorbed<'a>(t: &'a Trace, init: &str, label: &str) -> Vec<&'a [u8]> {
         .collect()
 }
 
-/// Every state of every transcript, replayed by this file's own implementation; the labels in ZAP-70's order; the
+/// Every state of every transcript, replayed by this file's own implementation; the labels in ZAP-0070's order; the
 /// header state pinned.
 #[test]
 fn st_after_every_absorb() {
@@ -701,7 +701,7 @@ fn cp_out_of_span() {
     );
 }
 
-// ---- the opening PoK (ZAP-67) ----
+// ---- the opening PoK (ZAP-0067) ----
 
 /// A PoK for another `cCp`, role byte, proof's bytes or entry's digest, a scalar `≥ r` and a garbage PoK: refused;
 /// the honest one accepted.
@@ -750,7 +750,7 @@ fn pok_negatives() {
 
 // ---- P1's entries ----
 
-/// ZAP-68 by role and coordinate: two fresh calls per entry with the same inputs (a withdraw's own digest from its
+/// ZAP-0068 by role and coordinate: two fresh calls per entry with the same inputs (a withdraw's own digest from its
 /// own points), the draws of both: no value twice; each PoK's `a` ≠ its link's commitment-side point.
 #[test]
 fn nonce_log_no_repeat() {
@@ -809,7 +809,7 @@ fn check_stmt_absorbs(t: &Trace, digest: &[u8; 32], inits: &[&str]) {
     }
 }
 
-/// P1's entry on a hidden withdraw with the auditor link (circuit 9), its digest `≥ r`: the ZAP-61 digest from the
+/// P1's entry on a hidden withdraw with the auditor link (circuit 9), its digest `≥ r`: the ZAP-0061 digest from the
 /// returned points equals the call's; both Σ transcripts and each opening PoK absorbed those 32 bytes; the PLONK
 /// public input `ctx` is `digest mod r`; the full reference accepts.
 #[test]
@@ -824,7 +824,7 @@ fn hidden_withdraw_linked() {
     assert_eq!(verify_withdraw(&keys(9).1, var(9), &s, &o), Ok(()));
 }
 
-/// The same on circuit 1 (a public-amount withdraw with the link), its digest ZAP-19's.
+/// The same on circuit 1 (a public-amount withdraw with the link), its digest ZAP-0019's.
 #[test]
 fn public_withdraw_linked() {
     let (s, o, t) = withdraw_digest_ge_r(1);
@@ -1079,7 +1079,7 @@ fn entries_bind_circuit_to_key() {
 }
 
 /// Review Z-21 (Fable X-1, E-2): the unlinked public-amount withdraws (0, 2, 4, 6) through P1's entry: `ctx` is the
-/// ZAP-19 digest with no credit and no link (recomputed here by the test's own encoder), the call verifies, and a
+/// ZAP-0019 digest with no credit and no link (recomputed here by the test's own encoder), the call verifies, and a
 /// relayer that re-prices or redirects the statement is refused.
 #[test]
 fn plain_withdraw_by_the_entry() {
@@ -1236,7 +1236,7 @@ fn identity_keys_refused() {
     }
 }
 
-/// `UA = keccak256(keccak256("scaas.ua.zether-bls12381.v1") ‖ Y)` (CTR-UA-22), written out here.
+/// `UA = keccak256(keccak256("scaas.ua.zether-bls12381.v1") ‖ Y)` (CTR-UA-0022), written out here.
 fn ua_of(y: &G1Affine) -> [u8; 32] {
     use sha3::{Digest, Keccak256};
     let tag = Keccak256::digest(b"scaas.ua.zether-bls12381.v1");
@@ -1248,7 +1248,7 @@ fn ua_of(y: &G1Affine) -> [u8; 32] {
 }
 
 /// Review Z-7 (Codex E-4): a hidden withdraw's `recipient` is the Zether UA of `Y_rcpt` (the contract reads the key by
-/// `keyOf(recipient)`, ZAP-62 (2)). The product prover refuses another pair before encrypting to the key; the reference
+/// `keyOf(recipient)`, ZAP-0062 (2)). The product prover refuses another pair before encrypting to the key; the reference
 /// verifier refuses a proof (made by the test path, which skips the prover's check) whose pair differs.
 #[test]
 fn recipient_is_the_keys_ua() {
@@ -1423,7 +1423,7 @@ fn deposit_opening_checked() {
     }
 }
 
-/// Review Z-22 (Fable A-9): ZAP-19's `amount` is a `uint64`; a public `w ≥ 2^64` is refused, never digested by its low
+/// Review Z-22 (Fable A-9): ZAP-0019's `amount` is a `uint64`; a public `w ≥ 2^64` is refused, never digested by its low
 /// 64 bits.
 #[test]
 fn public_w_is_a_uint64() {
@@ -1442,7 +1442,7 @@ fn public_w_is_a_uint64() {
     );
 }
 
-/// Review Z-19 (Codex C-6): every verifier input is a field of the key's pinned bytes (ZAP-9). The transcript's
+/// Review Z-19 (Codex C-6): every verifier input is a field of the key's pinned bytes (ZAP-0009). The transcript's
 /// `[τ]_2` is `beta_h`, the digest's; a key without the redundant `powers_of_h[1]` verifies the same proof, and a
 /// key whose second column names other shared bases (`B2`, `B3`, absent from the digest) is refused.
 #[test]

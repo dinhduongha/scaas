@@ -6,22 +6,22 @@
 **Status (2026-11-21):** plan, not executed; nothing is built from it. Spec:
 [`2026-11-21-avax-polkadot-arweave.md`](../specs/2026-11-21-avax-polkadot-arweave.md) (SPECIFIED, UNAUDITED; revision 2 after
 Fable's review, its §14 maps findings to fixes). Rules:
-[NET-ALL-25](../../networks/README.md#NET-ALL-25) (reworded), [NET-EVM-16](../../networks/evm.md#NET-EVM-16) to
-[NET-EVM-18](../../networks/evm.md#NET-EVM-18), [CTR-CHAT-22](../../contracts/pqchat.md#CTR-CHAT-22),
-[CLI-RPC-13](../../clients/scaas-rpc.md#CLI-RPC-13), [CLI-RPC-14](../../clients/scaas-rpc.md#CLI-RPC-14),
-[CLI-UAL-64](../../clients/ua-libraries.md#CLI-UAL-64), [CLI-UAL-65](../../clients/ua-libraries.md#CLI-UAL-65),
-[CLI-SDK-21](../../clients/scaas-sdk.md#CLI-SDK-21), [NET-EVM-19](../../networks/evm.md#NET-EVM-19),
-[NODE-SPN-05](../../node/sponsorship.md#NODE-SPN-05); owner rulings [ARCH-POS-19](../../decisions.md#ARCH-POS-19), controller calls
-[ARCH-POS-20](../../decisions.md#ARCH-POS-20).
+[NET-ALL-0025](../../networks/README.md#NET-ALL-0025) (reworded), [NET-EVM-0016](../../networks/evm.md#NET-EVM-0016) to
+[NET-EVM-0018](../../networks/evm.md#NET-EVM-0018), [CTR-CHAT-0022](../../contracts/pqchat.md#CTR-CHAT-0022),
+[CLI-RPC-0013](../../clients/scaas-rpc.md#CLI-RPC-0013), [CLI-RPC-0014](../../clients/scaas-rpc.md#CLI-RPC-0014),
+[CLI-UAL-0064](../../clients/ua-libraries.md#CLI-UAL-0064), [CLI-UAL-0065](../../clients/ua-libraries.md#CLI-UAL-0065),
+[CLI-SDK-0021](../../clients/scaas-sdk.md#CLI-SDK-0021), [NET-EVM-0019](../../networks/evm.md#NET-EVM-0019),
+[NODE-SPN-0005](../../node/sponsorship.md#NODE-SPN-0005); owner rulings [ARCH-POS-0019](../../decisions.md#ARCH-POS-0019), controller calls
+[ARCH-POS-0020](../../decisions.md#ARCH-POS-0020).
 
 **When it runs:** after Fable's review of the spec (task R0, done: revision 2) and on the owner's go, on a branch `avax-dot-arweave` from `main`,
 in its own worktree. Parts A, B, C and E need nothing beyond `main`. Part D's `ua-rs` and SDK tasks need the app root key
-(CLI-SDK-30, BUILT on `pqchat-core-build`) and the file seal calls `seal_file` / `open_file` (`pqchat-core` O9 (b), being built on
+(CLI-SDK-0030, BUILT on `pqchat-core-build`) and the file seal calls `seal_file` / `open_file` (`pqchat-core` O9 (b), being built on
 `sdk-complete`): they start once those are merged into this branch (merge commits). Merges to `main` on the owner's word only;
 `main` is PR-only.
 
 **Goal:** the Avalanche and Polkadot profiles exist as `draft` with their tests; `PqChatStore` is built, measured and deployable under
-NET-EVM-18; clients write and read the `chainstore` entry; `ua-rs` builds and signs ANS-104 items with per-file upload keys;
+NET-EVM-0018; clients write and read the `chainstore` entry; `ua-rs` builds and signs ANS-104 items with per-file upload keys;
 `scaas-rpc` reads from gateways and posts to bundlers; the SDK uploads and fetches files; `pqchat-core` T10b and PqVault's `file` items
 can start.
 
@@ -31,7 +31,7 @@ only `TODO.md`.
 
 ## Run notes
 
-- 2026-11-21, controller call ([ARCH-POS-20](../../decisions.md#ARCH-POS-20) Change): delivered in two parts. **Part 1** (to `main` first): T0–T9, T11, T12, T16, T19. **Part 2**: T17, T20, and the owner's-word tasks T10, T13, T15, T18, T21. Each part ends with its own round-end matrix and a Fable code review before its pull request (T22 and T23 per part). Part 1 is self-contained: no rule text claims BUILT for a Part 2 piece; a Part 1 piece with no caller yet keeps a status that names its later user.
+- 2026-11-21, controller call ([ARCH-POS-0020](../../decisions.md#ARCH-POS-0020) Change): delivered in two parts. **Part 1** (to `main` first): T0–T9, T11, T12, T16, T19. **Part 2**: T17, T20, and the owner's-word tasks T10, T13, T15, T18, T21. Each part ends with its own round-end matrix and a Fable code review before its pull request (T22 and T23 per part). Part 1 is self-contained: no rule text claims BUILT for a Part 2 piece; a Part 1 piece with no caller yet keeps a status that names its later user.
 - Part 1 runs on branch `chains-arweave` (commits `chains-arweave T<n>: <what>`), gate runner and logs in `runs/`.
 
 ## Global constraints (read before every task)
@@ -41,7 +41,7 @@ only `TODO.md`.
   The whole node suite needs 6 GB, alone: `CAPPED_MEM=6G`, no other capped job of this agent beside it.
 - Inputs as real directories in the worktree: `smartcontracts/evm/lib` (`scripts/evm_libs.sh install`, then `check`),
   `clients/clientkeys/node_modules`.
-- Local chains only for every code task: `anvil` (at `--hardfork amsterdam`, and at `--hardfork cancun` for NET-EVM-18's check). Never
+- Local chains only for every code task: `anvil` (at `--hardfork amsterdam`, and at `--hardfork cancun` for NET-EVM-0018's check). Never
   the live testnet stack, its containers or its RPC port. Public chains and Arweave are touched only by the tasks marked
   **[public reads]** (no spend, no write) or **[owner's word]** (a deploy, a permanent upload, or credits spent).
 - TDD in every task: the test first, run, **seen failing for the stated reason**, then the code, then green. A negative test has its
@@ -51,7 +51,7 @@ only `TODO.md`.
   defect. Unbound fields non-zero in some row.
 - Never edit a pin, a bound or a test to go green; a red stops the task and is reported with its output. Gas pins move only with
   old → new figures in the commit.
-- Every new input bounded by length and depth; no URL, body or credential in a log line or error (CLI-RPC-11); no consumer name in
+- Every new input bounded by length and depth; no URL, body or credential in a log line or error (CLI-RPC-0011); no consumer name in
   node code or docs; no machine or temp path in a committed file (`mktemp -d` at run time).
 - New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`. English in code, comments, commits and docs.
 - No gas or timing calibration without asking the owner (T8's forge gas figures are deterministic test pins, not calibration).
@@ -83,10 +83,10 @@ only `TODO.md`.
 |---|---|---|---|---|
 | R0 | Fable review of the spec (design, security, crypto); findings applied to spec and plan | all | — | done (spec revision 2) |
 | T0 | Gate runner and baseline | all | R0 | |
-| T1 | NET-ALL-25: the `(chainId, chain_uid)` pair check, the `homeChain` kinds refused on a shared genesis, the digest audit, the private-chain field | E | T0 | |
+| T1 | NET-ALL-0025: the `(chainId, chain_uid)` pair check, the `homeChain` kinds refused on a shared genesis, the digest audit, the private-chain field | E | T0 | |
 | T2 | Avalanche draft profiles and their `scaas-rpc` tests | A | T1 | |
 | T3 | Node lanes and indexer on an Avalanche-like chain | A | T2 | |
-| T4 | NET-EVM-18: the five deploy checks for a chain without Amsterdam | A | T0 | |
+| T4 | NET-EVM-0018: the five deploy checks for a chain without Amsterdam | A | T0 | |
 | T5 | `PqChatStore`: contract, tests, layout, size | B | T0 | |
 | T6 | `PqChatStore` deploy path: deterministic deployer, code-hash check, release data, the Cancun check | B | T4, T5 | |
 | T7 | The `chainstore` store-list entry: clientkeys rows first, `ua-rs` | B | T5 | |
@@ -94,17 +94,17 @@ only `TODO.md`.
 | T9 | The node's call-table row for `PqChatStore` and its code-hash check | B | T6 | |
 | T10 | Deploy `PqChatStore` on Fuji, then C-Chain; explorer verification | B | T6, T8, T9 | **[owner's word]**, testnet then mainnet |
 | T11 | Polkadot Hub and Moonbeam draft profiles, `chain-uids.json` rows from two sources | C | T1 | **[public reads]** |
-| T12 | Probes H1–H8 of NET-EVM-19 on every new profile: Avalanche, Hub, Moonbeam (runner, per-probe logs; 24 h and 7-day windows) | A, C | T2, T11 | **[public reads]** |
+| T12 | Probes H1–H8 of NET-EVM-0019 on every new profile: Avalanche, Hub, Moonbeam (runner, per-probe logs; 24 h and 7-day windows) | A, C | T2, T11 | **[public reads]** |
 | T13 | Hub weight-to-gas measurement on Paseo (`GasProbe`, `PqChatStore`) | C | T6, T12 | **[owner's word]**, Paseo deploy, PAS spent |
 | T14 | Hub `max_tx_gas` into the profile, `scaas-rpc` and the node; the per-op verdict table to the owner | C | T13 | |
 | T15 | Moonbeam: read probes, Frontier configuration, Moonbase deploy of `PqChatStore` | C | T14 | **[owner's word]**, Moonbase deploy |
 | T16 | clientkeys: ANS-104 items (both-way `arbundles` cross-check), deep hash, upload keys, frames, buckets, objects, `ar://` rows; the vectors | D | T0 | |
-| T17 | `ua-rs`: ANS-104 build, sign, parse; `seal_for_arweave` and `UploadSign`; frames, buckets, the read check and `open_file`'s check; `ar://` | D | T16; CLI-SDK-30 in the branch | |
+| T17 | `ua-rs`: ANS-104 build, sign, parse; `seal_for_arweave` and `UploadSign`; frames, buckets, the read check and `open_file`'s check; `ar://` | D | T16; CLI-SDK-0030 in the branch | |
 | T18 | Turbo probe (Q7): type 2 against type 4, the type's byte order, the tag question, the largest single request, the paid path per type | D | T17 | **[owner's word]**: permanent public uploads; credits above 2^16 B |
-| T19 | `scaas-rpc` module `arweave`: gateway reader (CLI-RPC-13), bundler uploader (CLI-RPC-14) | D | T16 | |
-| T20 | SDK `seal_for_arweave`, `upload_file`, `fetch_file`, `open_file`, settlement and re-posts (CLI-SDK-21) | D | T17, T18, T19; `seal_file` in the branch | |
+| T19 | `scaas-rpc` module `arweave`: gateway reader (CLI-RPC-0013), bundler uploader (CLI-RPC-0014) | D | T16 | |
+| T20 | SDK `seal_for_arweave`, `upload_file`, `fetch_file`, `open_file`, settlement and re-posts (CLI-SDK-0021) | D | T17, T18, T19; `seal_file` in the branch | |
 | T21 | Live round trip: one 2^16-B object through the free tier, read from two gateways | D | T20 | **[owner's word]**: a permanent public upload |
-| T24 | Node: the Arweave credit payer service (NODE-SPN-05) | D | T19 (mock first); T18's approval answer for the live call | live approvals **[owner's word]** (credits spent) |
+| T24 | Node: the Arweave credit payer service (NODE-SPN-0005) | D | T19 (mock first); T18's approval answer for the live call | live approvals **[owner's word]** (credits spent) |
 | T22 | Docs and status; the round-end matrix | all | T1–T21, T24 | |
 | T23 | Closing review (Fable; Codex only on the owner's request) | all | T22 | |
 
@@ -112,7 +112,7 @@ T2–T4, T5, T11 and T16 may run beside each other once their waits are met; T19
 **`pqchat-core` T10b (attachments) waits for part D**: T16, T17, T19, T20 and the T18 answer (its plan names "TODO 8i research + its
 `ua-rs` / `scaas-rpc` parts"); PqVault's `file` items ([spec](../specs/2026-11-21-avax-polkadot-arweave.md) §7.10) wait for the same.
 The operator payer service is task T24 (owner 2026-11-22: added to this plan): O1 and O2 are settled and its rule is
-[NODE-SPN-05](../../node/sponsorship.md#NODE-SPN-05) (off by default, a gateway credential, per-IP budgets, no UA-signed fallback). `x-paid-by` is plumbed and
+[NODE-SPN-0005](../../node/sponsorship.md#NODE-SPN-0005) (off by default, a gateway credential, per-IP budgets, no UA-signed fallback). `x-paid-by` is plumbed and
 `PayerUnavailable` stands until the service runs; until then objects above 2^16 B serve tests only. O3 gates T1 and T7; O4 gates
 nothing; O5 shapes T20's re-post. The software BLS12-381 path (Q3) belongs to the `bls12381-multi` plan.
 
@@ -146,17 +146,17 @@ flowchart LR
   T21 --> T22 --> T23
 ```
 
-**Stop conditions** (the task stops and the owner decides): a NET-EVM-18 opcode or precompile check that fails for a contract (a
-build for an older fork changes NET-EVM-06); a NET-EVM-19 probe that fails on any profile (CLI-RPC-03 or CLI-RPC-05 cannot hold
-there); a Hub or Moonbeam op that does not fit (numbers, ARCH-POS-18; nothing disabled); Turbo refusing both ed25519 types; an item
+**Stop conditions** (the task stops and the owner decides): a NET-EVM-0018 opcode or precompile check that fails for a contract (a
+build for an older fork changes NET-EVM-0006); a NET-EVM-0019 probe that fails on any profile (CLI-RPC-0003 or CLI-RPC-0005 cannot hold
+there); a Hub or Moonbeam op that does not fit (numbers, ARCH-POS-0018; nothing disabled); Turbo refusing both ed25519 types; an item
 that `arbundles` builds differently from ours or refuses (type 3's `v` included); a gap or contradiction in the spec.
 
 ## R0 — Fable review of the spec
 
-- [x] Brief Fable on the spec, the component texts named above and ARCH-POS-20 (design, security, crypto: the upload key
+- [x] Brief Fable on the spec, the component texts named above and ARCH-POS-0020 (design, security, crypto: the upload key
   derivation, the `UploadSign` usage, the read check, the metadata of §7.9, the `PqChatStore` trust path). Codex only on the
   owner's request. Done 2026-11-21: P0 0, P1 1, P2 11, P3 9, info 5.
-- [x] Apply the findings to spec and plan; record them in the spec's header and in ARCH-POS-20's Change lines. Done: spec
+- [x] Apply the findings to spec and plan; record them in the spec's header and in ARCH-POS-0020's Change lines. Done: spec
   revision 2, §14.
 
 ## T0 — Gate runner and baseline
@@ -166,7 +166,7 @@ that `arbundles` builds differently from ours or refuses (type 3's `v` included)
 - [ ] The runner with the steps above (`--only <step>`, `--list`), per-step logs, resume by commit.
 - [ ] Baseline every step at the branch point; the counts are the reference for "no behaviour change".
 
-## T1 — NET-ALL-25: the pair check
+## T1 — NET-ALL-0025: the pair check
 
 **Files:** `smartcontracts/evm/script/DeployBook.sol`, `script/deploybook.py`, their tests; the node's chain-profile check
 (`scaas-node/src/config*`), its tests.
@@ -188,7 +188,7 @@ that `arbundles` builds differently from ours or refuses (type 3's `v` included)
 `scaas-node/node.example.toml` (commented rows, `finality.mode = "tag"`); the SDK's pinned profile data; `clients/scaas-rpc/tests/`.
 
 - [x] `scaas-rpc` tests against a mock server: an endpoint answering `eth_chainId` 43113 with C-Chain's block 0 hash is dropped from a
-  43114 list and the reverse (CLI-RPC-03); a `finalized` read pins the settled block by hash (EIP-1898); a log read above
+  43114 list and the reverse (CLI-RPC-0003); a `finalized` read pins the settled block by hash (EIP-1898); a log read above
   `finalized` is labelled not final; real gas is read from receipts, never from a header's `gasUsed`.
 - [x] Profiles seeded `draft`; the SDK's profile data gains both with `chain_uid` and chain id.
 - Mutants: the identity check on chain id only; the not-final label dropped.
@@ -218,7 +218,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 | (a) a delayed receipt stays `Pending`, never `dead` | `submit.rs:1693` (`track`: no receipt ⇒ the nonce stays in flight, bumped after `stuck_after_secs`; `dead` only from a landed gap-fill or an expiry before sending) | `submit::tests::an_earlier_replaced_hash_that_mines_settles_the_nonce`, `own_rows_live_until_a_receipt` | none: BUILT |
 | (b) the indexer reads logs at or below the final block only | `indexer.rs:1151` (`safe_head` of `finality.rs:13`: under `tag` the `finalized` block, never above `latest`; no tag ⇒ waits) | `finality::tests::tag_mode_waits_without_a_finalized_block`, `ranges_are_contiguous_and_bounded` | none: BUILT |
 | (c) the lane gas limit is the estimate plus its margin | `guard.rs:1091` (`gas_limit`: estimate + 20 %, at least the ERC-1271 floor, at most the cap) | `guard::tests::gas_floor_and_settle_sizing`, `submit::tests::gas_follows_the_two_dimensional_model` | none: BUILT |
-| (d) a per-profile in-flight cap (16 where set) | none before T3 (NODE-LANE-24 PLANNED) | none | **gap, built:** `[[chains]] max_inflight` (`config.rs:375`, default 16, at least 1), `Submitter::room` (`submit.rs:1667`) gates `poll_outbox` and the gateway channel; test `submit::tests::a_lane_keeps_at_most_max_inflight_in_flight`, `config::tests::parses_with_defaults` |
+| (d) a per-profile in-flight cap (16 where set) | none before T3 (NODE-LANE-0024 PLANNED) | none | **gap, built:** `[[chains]] max_inflight` (`config.rs:375`, default 16, at least 1), `Submitter::room` (`submit.rs:1667`) gates `poll_outbox` and the gateway channel; test `submit::tests::a_lane_keeps_at_most_max_inflight_in_flight`, `config::tests::parses_with_defaults` |
 | (e) the balance alert is gas limit × worst-case price + value | the floor breaker used the operator's static `min_relayer_balance` only (`breaker.rs`) | `breaker::tests::balance_floor_per_lane` (the floor only) | **gap, built:** `Breaker::below_cost` (`breaker.rs:111`) warns when the balance is below Σ in-flight gas limit × max fee per gas (+ value: lane transactions carry none), `Submitter::inflight_cost` (`submit.rs:1659`) at each sample; an alert, the floor breaker unchanged; test `breaker::tests::balance_below_the_in_flight_cost_is_alerted` |
 | (f) the deploy gate reads the live block cap | `submit.rs:685`, `submit.rs:1506` (`guard::total_cap` of `guard.rs:773` over `Chain::block_gas`, `chain.rs:195`, read each time; regular gas also ≤ 2^24 before Amsterdam, the MD-5 rule of every chain); the contract deploy script's check (2) reads the live block (T4) | `submit::tests::gas_follows_the_two_dimensional_model` (`TX_EXCEEDS_CHAIN_LIMIT` at a 30 M block) | none: BUILT |
 
@@ -226,7 +226,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
   gas padding; the cost alert dropped.
 - Gates: `node-test`, `node-clippy`, `node-e2e` (10 threads), `docs`.
 
-## T4 — NET-EVM-18: the deploy checks
+## T4 — NET-EVM-0018: the deploy checks
 
 **Files:** `smartcontracts/evm/script/forkcheck.py` (new), its test, the deploy script's hook.
 
@@ -248,7 +248,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 **Files:** `smartcontracts/evm/src/pqchat/{IPqChatStore,PqChatStore}.sol`, `test/pqchat/PqChatStore.t.sol`,
 `test/v2/layout/` (the layout pin), `size-baseline.json` only if the gate asks (it should not: the contract is far below 24,576 B).
 
-- [ ] Tests first: CTR-CHAT-13's behaviour (append, event, `storedCount`, `storedAt`, `storedRange` clamped to 16, an offset past the end
+- [ ] Tests first: CTR-CHAT-0013's behaviour (append, event, `storedCount`, `storedAt`, `storedRange` clamped to 16, an offset past the end
   empty); `v != 1` refused; `env` 24,416 B accepted and 24,417 B refused (`PqChatShape`); selectors, event topic and error selector
   equal `IPqChat`'s; ERC-165; no constructor argument; no `msg.sender` read; runtime ≤ 24,576 B asserted; storage namespace
   `scaas.pqchatstore` pinned.
@@ -263,7 +263,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 - [ ] Through the deterministic deployer with salt 0; the release data pins the init-code hash, the runtime code hash and the
   address; a local build whose init-code hash differs refused; the pinned address already holding the pinned code taken as done; the
   deployed code hash compared, refused when it differs; the book entry under the chain's key.
-- [ ] NET-EVM-18 on `PqChatStore`: the Cancun allow-list scan passes, its T5 tests execute at Cancun on the `amsterdam` artifact's
+- [ ] NET-EVM-0018 on `PqChatStore`: the Cancun allow-list scan passes, its T5 tests execute at Cancun on the `amsterdam` artifact's
   bytes (T4's mechanism) with the `CLZ` control red, no precompile declared; the Cancun gas figures recorded, never compared with
   the Amsterdam pins.
 - [ ] The per-chain probes of spec §5.3, as a script step before a profile lists the store: the deployer's code present, an SSTORE2
@@ -298,7 +298,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 **Files:** the node's call table and policy (`scaas-node/src/`), `docs/node/job-api.md` (the row and its check, BUILT once tested).
 
 - [ ] Tests first: a `storeMessage` call job to a `PqChatStore` whose runtime code hash equals the release data's is accepted under
-  the operator's lane policy; another code hash is refused by name; unpaid unsigned writes are not relayed by default (CTR-CHAT-19).
+  the operator's lane policy; another code hash is refused by name; unpaid unsigned writes are not relayed by default (CTR-CHAT-0019).
 - Mutants: the code-hash check skipped; the default policy relaying unpaid writes.
 - Gates: `node-test`, `docs`.
 
@@ -306,7 +306,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 
 - [ ] On the owner's word for Fuji: deploy through T6 with a funded key the owner names (never committed); verify on the explorer;
   the book `deployments/avalanche-testnet.json`; T6's per-chain probes; a real round trip through `scaas-rpc`: `storeMessage` with
-  a 24,416-B `env`, then `storedCount` and `storedAt` at `finalized`, the bytes compared with what was sent (NET-EVM-18's testnet
+  a 24,416-B `env`, then `storedCount` and `storedAt` at `finalized`, the bytes compared with what was sent (NET-EVM-0018's testnet
   round trip before C-Chain).
 - [ ] On a second word for C-Chain: the same, `deployments/avalanche-mainnet.json`.
 - Evidence: the deploy transaction hashes and addresses in the summary; no key material anywhere.
@@ -316,10 +316,10 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 **Files:** `smartcontracts/evm/chain-uids.json` (rows `polkadot-hub-mainnet`, `polkadot-hub-testnet`, `polkadot-hub-westend`,
 `moonbeam-mainnet`, `moonbeam-testnet`), `src/chains/<key>/README.md`, the node's example rows, the SDK's profile data.
 
-- [ ] Each row's block 0 hash read from two independent sources and equal; `network` per NET-EVM-13; seeded `draft`.
+- [ ] Each row's block 0 hash read from two independent sources and equal; `network` per NET-EVM-0013; seeded `draft`.
 - Gates: `deploy-py`, `sdk-test`, `docs`.
 - **Done (2026-11-22, BUILT on `chains-arweave`):** the five rows, `src/chains/<key>/{profile.json,README.md}` in the T40 format,
-  the node's commented rows, the keys in both profile tests. Controller calls (ARCH-POS-20 Change of 2026-11-22): Hub's eth-rpc
+  the node's commented rows, the keys in both profile tests. Controller calls (ARCH-POS-0020 Change of 2026-11-22): Hub's eth-rpc
   answers block 0 `null` on mainnet and Paseo, so their `chainUid` is the Substrate genesis hash (`chain_getBlockHash(0)` on two
   Substrate providers, equal), as Westend Hub's eth-rpc answers block 0 with it; `moonbeam-mainnet`'s second source answered
   only over plain HTTP through a third-party metered gateway (its TLS refused this client), named in the row's note. Owner
@@ -345,7 +345,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
   Hub keys (one public eth-rpc provider each; mainnet and Paseo serve no block 0); H2 on both Moonbeam keys (a read pinned by a
   made-up block hash is answered from an empty state, not refused); Westend Hub's eth-rpc refused every `eth_call` ("Metadata
   error"), so H2, `fork`, `codesize`, `eip2537` and `caps` failed or are unread there. Avalanche passed H1, H2, H4 and H7.
-- **Owner 2026-11-22** (the five questions, as proposed; owner: yes; decisions ARCH-POS-20):
+- **Owner 2026-11-22** (the five questions, as proposed; owner: yes; decisions ARCH-POS-0020):
   (1) Hub's `chainUid` is the Substrate genesis; (2) Moonbeam's pinned reads are not trusted: `profile.json` `pinnedReads`
   false, `scaas-rpc` refuses pinned reads on such a pool (`PinnedReadsUntrusted`), plain reads work; **follow-up (T41 family,
   PLANNED):** the SDK reads `pinnedReads` from its profile and builds the pool with it; (3) Westend Hub dropped
@@ -361,7 +361,7 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 
 ## T14 — Hub `max_tx_gas`
 
-- [ ] The profile value from T13; `scaas-rpc` and the node take it as the gas cap of CLI-RPC-05 and the lanes; tests against a mock.
+- [ ] The profile value from T13; `scaas-rpc` and the node take it as the gas cap of CLI-RPC-0005 and the lanes; tests against a mock.
 - [ ] The per-op verdict (fits / does not fit) for the 60 M lines, the PQZ op, the ML-DSA-65 verify, to the owner with numbers.
 - Gates: `rpc-test`, `node-test`, `docs`.
 
@@ -373,8 +373,8 @@ code changes. The original steps (a mock chain delaying receipts, written first)
 
 ## T16 — clientkeys: Arweave vectors
 
-**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (decisions CLI-SDK-33 (60)–(63)): the rows, the vectors and the both-way
-cross-check (72 checks); type 4 signs the deep hash's hex text, as `arbundles` does (CLI-SDK-33 (60)).
+**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (decisions CLI-SDK-0033 (60)–(63)): the rows, the vectors and the both-way
+cross-check (72 checks); type 4 signs the deep hash's hex text, as `arbundles` does (CLI-SDK-0033 (60)).
 
 **Files:** `clients/clientkeys/src/arweave.js` (new), `test/arweave.test.js`, `smartcontracts/vectors/arweave/*.json` (data items,
 deep hashes, ids, upload keys, frames, buckets, objects), `smartcontracts/vectors/pqchat/` (`ar://` `file` rows); the `arbundles`
@@ -401,10 +401,10 @@ outside clientkeys' dependency tree.
 
 ## T17 — `ua-rs`: ANS-104, the sealed upload and the upload key
 
-**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (CLI-SDK-33 (61), (62)); mutants
+**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (CLI-SDK-0033 (61), (62)); mutants
 `clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t41arw1-mutants.txt`.
 
-Placement (SDK plan T42, decisions CLI-SDK-33 (35), on branch `sdk-complete`): the generic file seal (the frame inside the
+Placement (SDK plan T42, decisions CLI-SDK-0033 (35), on branch `sdk-complete`): the generic file seal (the frame inside the
 AEAD, the buckets, `open_file`'s `size` and `sha256` checks, the file-key handle) is in the app-core core; ANS-104, the deep
 hash, `UploadSign`, the upload key, `seal_for_arweave`, `ar://` and `scaas-rpc`'s `arweave` module are behind `fam-arweave`.
 Test: a build without `fam-arweave` seals and opens a file; a build with it uploads.
@@ -436,13 +436,13 @@ Keys and data are throwaway and derived from no real root; no key in any committ
   2^24 B unless the owner allows more.
 - [ ] The paid path, with the owner's credits: for each of types 2, 3 and 4, an approval (`shareCredits`) from a throwaway payer to
   the upload key's address, then an upload with `x-paid-by`; record the address form that names the recipient per type and the
-  approval item's bytes, and add both to `smartcontracts/vectors/arweave/` (NODE-SPN-05 builds that item).
-- [ ] The answers into spec §7.2 and §7.4 (the default type, the profile value for the largest single request); ARCH-POS-20 gains the
+  approval item's bytes, and add both to `smartcontracts/vectors/arweave/` (NODE-SPN-0005 builds that item).
+- [ ] The answers into spec §7.2 and §7.4 (the default type, the profile value for the largest single request); ARCH-POS-0020 gains the
   Q7 result as a Change line.
 
 ## T19 — `scaas-rpc` module `arweave`
 
-**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (decisions CLI-SDK-33 (64), (65)); the payer route's client call
+**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (decisions CLI-SDK-0033 (64), (65)); the payer route's client call
 with it (owner 2026-11-22).
 
 **Files:** `clients/scaas-rpc/src/arweave/` (new), `tests/arweave.rs` with a local mock server.
@@ -461,7 +461,7 @@ with it (owner 2026-11-22).
 
 ## T20 — SDK `seal_for_arweave`, `upload_file`, `fetch_file`, `open_file`
 
-**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (CLI-SDK-33 (66)); the three payment paths (owner 2026-11-22). The
+**Done 2026-11-22** as T41.arweave on branch `sdk-arweave` (CLI-SDK-0033 (66)); the three payment paths (owner 2026-11-22). The
 bindings are unchanged: neither `app-core` nor `arweave` is in the FRB surface's features (an open point for the owner).
 
 **Files:** `clients/scaas-sdk/src/` (the app-core surface), `tests/arweave.rs`, the bindings' regeneration.
@@ -487,7 +487,7 @@ bindings are unchanged: neither `app-core` nor `arweave` is in the FRB surface's
   the bytes read back); fetched from two gateways of the default list, the check passing on both, `open_file` passing. Evidence: the
   id, the block, the depth and timings, no key.
 
-## T24 — Node: the Arweave credit payer service (NODE-SPN-05)
+## T24 — Node: the Arweave credit payer service (NODE-SPN-0005)
 
 Owner 2026-11-22: the payer service is part of this plan, on branch `chains-arweave` (the plan's node tasks stay there). Until it is
 built, an upload above the free tier is `PayerUnavailable` (T20); T20 does not wait for it.
@@ -498,7 +498,7 @@ the node. The payer service stays an operator convenience. Self-pay links the us
 wallet: stated in the spec's threat notes, and the client warns.
 
 **Files:** `scaas-node/src/` (a gateway route, its policy and budgets, the payer key's config by env var, file or keystore name),
-`scaas-node/node.example.toml` (the route, off, commented), `scaas-node/tests/`, `docs/node/sponsorship.md` (NODE-SPN-05 to BUILT
+`scaas-node/node.example.toml` (the route, off, commented), `scaas-node/tests/`, `docs/node/sponsorship.md` (NODE-SPN-0005 to BUILT
 once tested), `docs/node/gateway.md` (the route).
 - [ ] Tests first: the route answers nothing while disabled; enabled, a request without a gateway credential refused by name, one
   over the per-credential or per-IP budget (per hour, per day) refused by name, one carrying a UA, a UA signature, file bytes or a

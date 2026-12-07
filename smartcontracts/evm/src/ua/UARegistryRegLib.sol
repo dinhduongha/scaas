@@ -27,11 +27,11 @@ library UARegistryRegLib {
     error UAConfig(uint16 kind);
 
     /// @notice Registration bound for `msig` (register step 4): gas per member beyond its cap — MemberSig decoding,
-    ///         `uaOf`, `uaMessage`, the member's key read from its record (CTR-UA-33: the key bytes only, never the
+    ///         `uaOf`, `uaMessage`, the member's key read from its record (CTR-UA-0033: the key bytes only, never the
     ///         member's `pop`, so the figure does not depend on how the member registered), the call or the gen-1
     ///         hand-off, cold accounts (measured worst, cold under `--isolate`: 28,544 for a member handed to gen 1,
     ///         21,224 for a derived member here), plus what the caller must hold for the largest cap (400 k / 63 + 5 k):
-    ///         39,893, rounded up (35,000 before CTR-UA-33: 19,987 + 11,349 = 31,336). Also added in `_membersWorst`:
+    ///         39,893, rounded up (35,000 before CTR-UA-0033: 19,987 + 11,349 = 31,336). Also added in `_membersWorst`:
     ///         `(held - 400 k) / 63` for the largest held member cap above 400 k, and for each member gen 2 hands to gen 1 the hold gen 2 keeps
     ///         around that call (the member counts `cap + cap / 63 + SigCheck.GAS_MARGIN`; gen 1 holds again
     ///         inside). `UAGas.t.sol` `test_T_GAS_msigAtBudget` authorizes msigs
@@ -39,9 +39,9 @@ library UARegistryRegLib {
     ///         (8 x `slhdsa128s`, 7,856 B each, + 1 clone, exactly at the bound 12,020,873; least frame gas 11,875,412,
     ///         145 k spare): no per-kind size term (review2 C4-2).
     uint256 internal constant MSIG_MEMBER_GAS = 45_000;
-    /// CTR-UA-37: the accepted bits' cold read, once per authorization and not per member, so a term of `_membersWorst` of its own:
+    /// CTR-UA-0037: the accepted bits' cold read, once per authorization and not per member, so a term of `_membersWorst` of its own:
     /// measured +2,236 (`requireAuthorized`, `msig` 2-of-2, 49,634 -> 51,870, `UARegistrySplit.t.sol` `test_gasHotPath`), rounded up.
-    /// Without it a member of 400 k handed to gen 1, at the bound, starves (`test_T_GAS_msigAtBudget`). CTR-UA-44 (TODO 3ze): and the
+    /// Without it a member of 400 k handed to gen 1, at the bound, starves (`test_T_GAS_msigAtBudget`). CTR-UA-0044 (TODO 3ze): and the
     /// current structure, once per `msig` level (its pointer, the enabled word): measured +783 (`UARegistryCoreLibMsig.t.sol`
     /// `test_gasHotPath`, 2-of-2, 52,185 -> 52,968); 2,500 -> 3,500 (gen 2 case 1 of `test_T_GAS_msigAtBudget` was 512 short at 2,500).
     uint256 internal constant MSIG_ACCEPTED_GAS = 3_500;
@@ -69,14 +69,14 @@ library UARegistryRegLib {
     /// `mldsa65` members on a mock (`test_gas_pqzKeyWriteRowModel`): regular 1,510,296, plus the key's calldata raised from 16 to the
     /// EIP-7976 floor of 64 gas a byte (+1,081,344): 2,591,640, rounded up (state gas 36,111,060, the block's).
     uint256 internal constant PQZ_KEY_WRITE_GAS = 2_600_000;
-    /// CTR-UA-44 row 13 (TODO 3ze): what an `updateMsig` costs beyond its authorization (`_membersWorst`), so that a target whose
+    /// CTR-UA-0044 row 13 (TODO 3ze): what an `updateMsig` costs beyond its authorization (`_membersWorst`), so that a target whose
     /// next update would not fit the registry's `txGasCap` is refused: `MSIG_UPDATE_GAS` once (intrinsic, the fixed calldata, the nested
     /// DELEGATECALLs, the typed digest, the blob's CREATE and its 45 fixed bytes of EIP-8037 state gas), `MSIG_UPDATE_SLOT_GAS` per
     /// slot of the target (its 96 calldata bytes, its 36 blob bytes of state gas, its checks and hashing; an update that appends
     /// pays its own uniqueness walk on top and fits or not by itself). Measured (`test_gas_updateRowModel`, `--isolate`, regular +
     /// EIP-8037 state, an update of the same count signed by two EOAs): 3 slots 551,292, 16 slots 1,310,222, 64 slots 4,245,434, 256
     /// slots 16,000,442: 61,209 a slot, 367,665 fixed; rounded up to 62,000 and 400,000 (first figures, 600,000 / 60,000 estimated).
-    /// CTR-UA-74 (owner 2026-11-25): the blob names the one before it, 20 more fixed bytes (65 with the 45 above). Measured again:
+    /// CTR-UA-0074 (owner 2026-11-25): the blob names the one before it, 20 more fixed bytes (65 with the 45 above). Measured again:
     /// 3 slots 551,292 -> 600,606, 16 slots 1,310,222 -> 1,369,932, 64 slots 4,245,434 -> 4,276,034, 256 slots 16,000,442 ->
     /// 16,031,042: 61,087 a slot, 417,345 fixed; 400,000 -> 450,000.
     uint256 internal constant MSIG_UPDATE_GAS = 450_000;
@@ -86,7 +86,7 @@ library UARegistryRegLib {
     /// `msig`s of 250 slots each, 2,590,626 against 1,879,236 without this term, 177,848 an inner; rounded up for 256 slots. A
     /// gen-1 inner on gen 2 (read through `msigOf` + `msigStateOf`) is not measured.
     uint256 internal constant MSIG_UPDATE_INNER_GAS = 250_000;
-    /// The bound walkers' levels (CTR-UA-44 MM-14): `INNER` a member `msig`'s own structure; `LENIENT` its own `msig` slots sign
+    /// The bound walkers' levels (CTR-UA-0044 MM-14): `INNER` a member `msig`'s own structure; `LENIENT` its own `msig` slots sign
     /// nothing and are left out (an update or a key write over a member that changed since), else they revert
     /// `UAMemberUnknown` (registration, and a slot an update appends or re-enables: `UARegistryAuxLib`'s row 10).
     uint256 internal constant INNER = 1;
@@ -226,7 +226,7 @@ library UARegistryRegLib {
         return p;
     }
 
-    /// TS-D10: `register` of an `msig` from its typed structure (the CTR-UA-09 bytes assembled here) and its typed
+    /// TS-D10: `register` of an `msig` from its typed structure (the CTR-UA-0009 bytes assembled here) and its typed
     /// member signatures (stored as `abi.encode(pop)`, "" for none).
     function registerMsig(
         IUARegistry.MsigStructure calldata structure,
@@ -259,7 +259,7 @@ library UARegistryRegLib {
         bytes memory pop = members.length != 0 ? abi.encode(members) : sig;
         // owner 2026-11-03: an `msig` keeps `keccak256(pop)`, not its bytes; each slot's bytes go in `UAMemberSig`, its hash in state
         _record(ua, kind, d, kh, attrs, members.length != 0 ? abi.encodePacked(keccak256(pop)) : pop); // 8
-        // CTR-UA-37: a slot that signed the `pop` agreed; an empty `pop` writes nothing
+        // CTR-UA-0037: a slot that signed the `pop` agreed; an empty `pop` writes nothing
         if (members.length != 0) {
             uint256 bits;
             for (uint256 i; i < members.length; ++i) {
@@ -270,26 +270,26 @@ library UARegistryRegLib {
                     d,
                     m.index,
                     UAKinds.PURPOSE_POP_V2,
-                    // CTR-UA-74: an `msig` member's list, then its version tag (nothing at version 0)
+                    // CTR-UA-0074: an `msig` member's list, then its version tag (nothing at version 0)
                     m.members.length == 0 ? m.sig : bytes.concat(abi.encode(m.members), m.sig)
                 );
             }
             s.accepted[ua] = bits;
-            s.popSlots[ua] = bits; // CTR-UA-33 Change 2026-11-08: the `pop`'s own slots, never moved by `acceptMembership`
+            s.popSlots[ua] = bits; // CTR-UA-0033 Change 2026-11-08: the `pop`'s own slots, never moved by `acceptMembership`
         }
         (uint8 q, uint8 k) = (UAStore.checked(s.pqzKey[ua][0].proven), UAStore.checked(s.kem[ua][0].length != 0));
         emit IUARegistry.UARegistered(ua, kind, d, _bare(attrs), keccak256(pop), pqzPop, UAKinds.CHECKED_CHAIN, q, k);
         _entries(kind, d, ua, attrs.paymentKems);
     }
 
-    /// `attrs` without its payment KEM entries, as `UARegistered` carries it and `registrationOf` returns it (ZAP-54,
+    /// `attrs` without its payment KEM entries, as `UARegistered` carries it and `registrationOf` returns it (ZAP-0054,
     /// controller calls 88 and 101: the entries are the payment KEM store's, each with its own `UAPaymentKemSet`).
     function _bare(IUARegistry.UAAttrs calldata a) private pure returns (IUARegistry.UAAttrs memory b) {
         (b.pqzKey, b.pqzPopHash, b.kem, b.kemPkHash) = (a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash);
     }
 
-    /// ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25c): after the record is stored (an `msig`'s `pop` slots accepted
-    /// first, CTR-UA-37), each payment KEM entry in array order through `setPaymentKemKey`'s checks and effects (`UAPayKem`;
+    /// ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25c): after the record is stored (an `msig`'s `pop` slots accepted
+    /// first, CTR-UA-0037), each payment KEM entry in array order through `setPaymentKemKey`'s checks and effects (`UAPayKem`;
     /// its signature by `portableOk` under `PURPOSE_PAYMENT_KEM`), at most one per family (`PaymentKemFamily`). Outside the
     /// PoP (controller call 86); any refusal reverts the whole registration.
     function _entries(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAPaymentKemAttr[] calldata es) private {
@@ -457,8 +457,8 @@ library UARegistryRegLib {
         return _kemHolder(kind) || (kind == UAKinds.MSIG && UARegistryCoreLib._pqEligible(d, false));
     }
 
-    /// A KEM key holder (CTR-UA-32; owner 2026-11-05, confirmed 2026-11-07; plan T66a): `mldsa44`, `mldsa65`, `fndsa512`, `mldsa87`
-    /// (CTR-UA-39 Q2), `fndsa1024` (CTR-UA-40 Q2). Never an `msig`, PQ-eligible or not: a sender seals to each accepted member's own key.
+    /// A KEM key holder (CTR-UA-0032; owner 2026-11-05, confirmed 2026-11-07; plan T66a): `mldsa44`, `mldsa65`, `fndsa512`, `mldsa87`
+    /// (CTR-UA-0039 Q2), `fndsa1024` (CTR-UA-0040 Q2). Never an `msig`, PQ-eligible or not: a sender seals to each accepted member's own key.
     function _kemHolder(uint16 kind) internal pure returns (bool) {
         return kind == UAKinds.MLDSA44 || kind == UAKinds.MLDSA65 || kind == UAKinds.FNDSA512 || kind == UAKinds.MLDSA87
             || kind == UAKinds.FNDSA1024;
@@ -484,12 +484,12 @@ library UARegistryRegLib {
                 gen1 ? _slotCap(kind, ua, FALLBACK, 0, false) : (UAStore._capOf(UARegistryCoreLib._cfgKind()), 0, false);
             return _msigDebit(w, 192 + _slotBytes(kind, 0), ua);
         }
-        // CTR-PQZ-12 (review2 C0-5, controller proposal, owner may override): an `msig` holder's worst-case
+        // CTR-PQZ-0012 (review2 C0-5, controller proposal, owner may override): an `msig` holder's worst-case
         // authorization plus the set's cheapest PQZL debit (its full relayed transaction, fee signer included) must fit
         // one transaction at the registry's `txGasCap` (owner X1), else every credit to it could be locked. Not the chain's own limit.
         // UA8-D12: the PQZ key only, not the KEM record. The authorization's own calldata counts too, 16 gas a byte and the EIP-7976 floor of
         // 64: `PQZ_DEBIT_MIN_GAS` holds one holder signature, which is counted again here, on the safe side.
-        // CTR-UA-44 MM-14: a member that grew a level since is left out, never a revert (the key write still runs)
+        // CTR-UA-0044 MM-14: a member that grew a level since is left out, never a revert (the key write still runs)
         (uint256 fb,) = _worstHeld(d, LENIENT | FALLBACK, gen1 ? UAStore.SMART_KEY_1271_GAS : _nativeCap());
         _msigDebit(fb, _authBytes(d, 192), ua);
     }
@@ -607,7 +607,7 @@ library UARegistryRegLib {
         _pqzHolder(kind, d, ua, gen1);
     }
 
-    /// `updateMsig` rows 11–13 (CTR-UA-44) on the target `t` (blob form) of `ua`, `stored` its structure before: the registration
+    /// `updateMsig` rows 11–13 (CTR-UA-0044) on the target `t` (blob form) of `ua`, `stored` its structure before: the registration
     /// bound over the enabled slots, a member that grew a level since left out (`UAKeyData(0x0120)`, MM-14); the PQZ holder rule
     /// (Q4: a PQ-eligible target passes the debit bound, else the stored one may not have been PQ-eligible; `UAPqzHolder`); the
     /// next update fits one transaction (`UAMsigSlots`): its authorization `w` plus the largest quorum's signature calldata `a` at
@@ -680,7 +680,7 @@ library UARegistryRegLib {
         if (scheme != UAKinds.KEM_SCHEME_MLKEM1024_X25519) revert IUARegistry.UAKemScheme(scheme);
     }
 
-    /// CTR-UA-23 (owner 2026-11-15): on a refused check of `ua` (`kind`, its verifier `cfg`), the named refusal where the cause is an
+    /// CTR-UA-0023 (owner 2026-11-15): on a refused check of `ua` (`kind`, its verifier `cfg`), the named refusal where the cause is an
     /// incomplete ML-DSA cache on a verifier without a precompile (there only the complete cache verifies: the FIPS-key verify of
     /// ML-DSA-65 / -87 is over EIP-7825's 2^24 and dearer than every cached cap): `UAKeyNotCached`, `cacheExpandedKey` every part
     /// first. Asked only after a false verdict, so an accepted check pays nothing for it.
@@ -696,7 +696,7 @@ library UARegistryRegLib {
     /// Step 4 for `msig`: every member ∈ MEMBER of this chain profile and native or registered under its stated kind; the
     /// worst case of a minimal authorizing set (the `c` largest caps + `c` × `MSIG_MEMBER_GAS` + `MSIG_ACCEPTED_GAS`, + the caller's
     /// hold for the largest single cap, at either level, beyond the 400 k that `MSIG_MEMBER_GAS` covers) fits `verifyBudget`;
-    /// `nativeCap` what one native slot of `d` may spend in the generation that verifies it. CTR-UA-44: the enabled slots only;
+    /// `nativeCap` what one native slot of `d` may spend in the generation that verifies it. CTR-UA-0044: the enabled slots only;
     /// `lenient` (MM-14): a member's own `msig` slots are left out, else `UAMemberUnknown`.
     function _membersWorst(bytes memory d, uint256 nativeCap, bool lenient)
         internal
@@ -775,7 +775,7 @@ library UARegistryRegLib {
         if (v) hv[1] = 1;
     }
 
-    /// Can slot `i` of `d` sign at this level (CTR-UA-44): enabled (MM-9), and not a member's own `msig` slot under `LENIENT`
+    /// Can slot `i` of `d` sign at this level (CTR-UA-0044): enabled (MM-9), and not a member's own `msig` slot under `LENIENT`
     /// (MM-14: verification gives it no list, `UAStore.lift`).
     function _signs(bytes memory d, uint256 i, uint256 mode) internal pure returns (bool) {
         return UAStore.enabledOf(d) >> i & 1 != 0
@@ -792,9 +792,9 @@ library UARegistryRegLib {
     }
 
     /// The bytes of the largest `MemberSig[]` a quorum of `d` signs (spec 2026-11-02-msig-nested §2): a signing slot `head + ⌈sig / 32⌉ × 32`,
-    /// `head` 192, 128 for a leaf of an inner list; an `msig` slot 192 and its own largest list. CTR-UA-44: the slots that can sign
+    /// `head` 192, 128 for a leaf of an inner list; an `msig` slot 192 and its own largest list. CTR-UA-0044: the slots that can sign
     /// (`_signs`; an inner list's own `msig` slots never, MM-14). Not counted (R-6 of the Fable fix check, 2026-11-26): the
-    /// signing `msig`'s own version tag in `UASig.signature` (CTR-UA-74: one 32-byte word at version >= 1; `updateMsig` and a
+    /// signing `msig`'s own version tag in `UASig.signature` (CTR-UA-0074: one 32-byte word at version >= 1; `updateMsig` and a
     /// registration's `pop` carry none), at most 32 x 64 = 2,048 gas at the EIP-7976 floor, below each margin it meets: the
     /// consumer reserve 350,000 against 310,144 measured (+39,856), the `setPqzKey` row 2,600,000 against 2,591,640 (+8,360,
     /// its signatures' bytes counted again by `_calldata`), the debit bound one holder signature counted twice (`_pqzHolder`).
@@ -821,7 +821,7 @@ library UARegistryRegLib {
     }
 
     function _slotBytes(uint16 kind, bytes32 id) internal view returns (uint256) {
-        // CTR-UA-74: 32 for an `msig` slot's version tag
+        // CTR-UA-0074: 32 for an `msig` slot's version tag
         return kind == UAKinds.MSIG
             ? 32 + _authBytes(UARegistryCoreLib._msigBytes(id), 128)
             : (_sigBytes(kind) + 31) / 32 * 32;
@@ -897,7 +897,7 @@ library UARegistryRegLib {
         return UARegistryCoreLib._cloneHash() != 0 ? UAStore.SMART_KEY_1271_GAS : SigCheck.ERC1271_GAS;
     }
 
-    /// Insertion sort, ascending (count ≤ 16: the slots that can sign, CTR-UA-44 at most 16 enabled).
+    /// Insertion sort, ascending (count ≤ 16: the slots that can sign, CTR-UA-0044 at most 16 enabled).
     function _sort(uint256[] memory a) internal pure {
         for (uint256 i = 1; i < a.length; ++i) {
             uint256 v = a[i];

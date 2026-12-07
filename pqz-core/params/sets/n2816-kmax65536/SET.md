@@ -16,13 +16,13 @@ plan 5h Task 8d part 1b; its contracts build and pass their suites since 8d part
 | Δ | ⌊q / 2^22⌋ = 2^32 − 1 = 4,294,967,295 (odd) |
 | `K_MAX` | 65,536; digit sums `M_i` 20 bits, carries 17 bits, `e_T` / `e'` + 2^30 in 31 bits |
 | norm bounds | β_s 42 (CBD(1)), β_e 189 (CBD(20)), β_2 64; B_FRESH 15,940; worst case 65,535 · B_FRESH = 1,044,627,900 < E = 2^30 (margin 1.03), mint margin 3.08 (`aprime/aprime.txt`) |
-| proof MLWE rank (`kmlwe_min`) | **42** (`e-s1.txt`: every one of the 16 specs (txs / txs0 since the three-key round, K3-4) meets MSIS β 454–480, hiding MLWE uSVP 477–483, dual_hybrid 462 / 463 at `pqz_delta` 1.00366). The research record's (`pqzl/params/aprime/`) 41 checked MSIS / uSVP only; at 41 dual_hybrid is 447 / 448 < 450 (`make.sh` e_s1 stop, 2026-10-23) |
+| proof MLWE rank (`kmlwe_min`) | **42** (`e-s1.txt`: every one of the 16 specs (txs / txs0 since the three-key round, K3-0004) meets MSIS β 454–480, hiding MLWE uSVP 477–483, dual_hybrid 462 / 463 at `pqz_delta` 1.00366). The research record's (`pqzl/params/aprime/`) 41 checked MSIS / uSVP only; at 41 dual_hybrid is 447 / 448 < 450 (`make.sh` e_s1 stop, 2026-10-23) |
 | encryption, no hints | uSVP β 520; full estimate 2^149.3 classical / 2^135.9 quantum (dual_hybrid β 511 / 512) (`aprime/aprime.txt`) |
 | encryption with hints (op 7 groups) | since the R0 review fix (R0-1, `s_aud` = 4: 128 worst-case hints with the auditor): DDGR20 β 483.09, dual_hybrid − offset 475.09 / 478.09 [estimate] (`pqzl/params/anon/hints-s.txt`); was 496.79 at 80 (`aprime/aprime.txt`) |
 | e_s0 | budget, exactness of every norm proof (16 relations) and Fiat–Shamir rounds (λ = 4 read from the headers: 216.00 bits; the final challenge from the η-filtered set the cores sample since the R0 review fix, R0-C3: P = 0.9143, 2/\|C\| = 2^-129.67): MET (`e-s0.txt`) |
 | upstream KAT | `lazer-3330e48-kat.json`: pqz-core = upstream LaZer 3330e48 (+ HEXL) at q = 2^54 − 327, 19/19 |
 | 64-bit arithmetic | log2 q = 54 is within every bound of the set-generic cores: `PQZ_LOG2Q <= 55` since the R0 review fix (`pqz_sv.c` lift and the JL fold / `pqz_modq_i64`, review R2-C1; `pqz_ntt.c` wasm32 limbs <= 56), Barrett 2L + 4 = 112 ≤ L + 63, specialised verifier 5 CRT primes, Δ · 2^(MBITS − 1) = 2^51 in int64. The C core's wasm32 limb path (`PQZ_MUL128` 0, limb width LB = 27) runs: its wasm32 build (`B=build/gate-cwasm-n2816-kmax65536 ./build.sh wasm`, `test/run_wasm.mjs 2 1 16383`) gives the native C run's `proofs_fnv` on all 14 bench relations, 0 fails (8b fix round 1: `pqz-core/runs/gate/fix1-n2816-cwasm.*`; the gate checks it as part `fnv/cwasm`) |
-| proofSystemId | PQZL `keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/v7")` = `0x5950f4e3…a23526` (the 16 headers regenerated 2026-12-02, comment lines only, owner 2026-12-02; v6 `0x7a3e7679…1da28f` of the three-key round 2026-11-13, K3-4b: T-36, retired; v5 `0xa801f5c4…8e8aa9` retired); PQZL_SPLIT_ID `keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/split-v2")` = `0xfd7f2bda…7ae4b2` (opening tokens, `R_TXS`, K3-4; `split-v1` `0xf4dcd2f6…c257fb` retired 2026-12-02) (set.toml `pqzl_id` / `pqzl_split_id`; decisions CTR-PQZ-09; the R0 review fix's v4 / v2 and earlier ids retired, gen_set.py `RETIRED`) |
+| proofSystemId | PQZL `keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/v7")` = `0x5950f4e3…a23526` (the 16 headers regenerated 2026-12-02, comment lines only, owner 2026-12-02; v6 `0x7a3e7679…1da28f` of the three-key round 2026-11-13, K3-0004b: T-36, retired; v5 `0xa801f5c4…8e8aa9` retired); PQZL_SPLIT_ID `keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/split-v2")` = `0xfd7f2bda…7ae4b2` (opening tokens, `R_TXS`, K3-0004; `split-v1` `0xf4dcd2f6…c257fb` retired 2026-12-02) (set.toml `pqzl_id` / `pqzl_split_id`; decisions CTR-PQZ-0009; the R0 review fix's v4 / v2 and earlier ids retired, gen_set.py `RETIRED`) |
 | owner approval | 2026-10-21: keep this set as a core-only set; 2026-10-24: a full PQZL set for customers (progress.md); its values are the research record's, not a frozen relation |
 | stored-blob packing width | ⌈log2 q⌉ = 54 bits (`PqzSet.sol` `PACK_BITS`; built in 8d part 2: stored `ct` 19,116 B (64-bit lanes 22,656), `acc` 598 slots; lanes hold `(ROLL_MAX + 1) · q < 2^64`, i.e. at most 1,023 terms per rollover) |
 | limits | `MAX_PROOF_PQZL` 98,304 B (every set's): largest proof 79,208 B (R_TXM M = 8 with the auditor, the vectors since the R0 fix), margin 19,096 B; `MAX_INPUT` 524,288 B (`set.toml` `max_input`, 512 KiB, every set's since the R0 review fix; `pqz_max_input()` gives it to the node): largest input at the limit 5 + 295,808 + 98,304 = 394,117 B (R_TXM M = 8 with the auditor), above `n2048-kmax1024`'s former 393,216 |
@@ -34,11 +34,11 @@ Object sizes: pk 22,528 B, ciphertext 22,656 B, R_TX statement 113,792 B (audito
 ## What a chain needs for this set
 
 **Opening tokens and scoped records (three-key round, measured 2026-11-14, `test/pqz/PqzThreeKeysGas.t.sol`;
-[CTR-PQZ-37](../../../docs/contracts/pq-zero-knowledge.md#CTR-PQZ-37)): an opening token at this set needs a chain whose block
+[CTR-PQZ-0037](../../../docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0037)): an opening token at this set needs a chain whose block
 gas limit is at least 73.32 M under EIP-8037** (one op 1 with the auditor, relayed: 8,401,816 regular + 64,917,900 state =
 73,319,716; without the auditor 70,485,628), **and every scoped key record (class 2 or 3, with the opening or not) needs at
 least 61.06 M** (`storePqzScopedPop`: 5,806,179 + 55,251,360 = 61,057,539), above a 60 M Ethereum-like block. Owner ruling 2026-11-14 (recorded in
-`docs/decisions.md`, CTR-PQZ-37): this set is only for customer chains with larger blocks; no factory refusal, no design change.
+`docs/decisions.md`, CTR-PQZ-0037): this set is only for customer chains with larger blocks; no factory refusal, no design change.
 
 Measured where marked (plan 5h Task 8d part 2b: forge 1.8.5 under Amsterdam through the real token and registry, the
 `PQZ` precompile at its provisional testnet row `pqz-core/nethermind/chain/engine-pqz-provisional-n2816.json` + 3 per
@@ -54,7 +54,7 @@ Nothing here was timed (owner rule: no timing runs).
    yet). The plugin's tests pass at this set: 51 / 51 (`run-tests.sh` with `PQZ_SET=n2816-kmax65536`,
    `pqz-core/nethermind/runs/2026-10-26-t8d2b-test-n2816-kmax65536.txt`).
 2. **Contracts built for this set**: wired to `PqzSet.sol` and tested at this set since plan 5h Task 8d part 2a; in part
-   2b `ROLL_MAX` is pinned at **32**, unchanged by the three-key round (decision 2026-11-14 on CTR-PQZ-41: the holder's signed
+   2b `ROLL_MAX` is pinned at **32**, unchanged by the three-key round (decision 2026-11-14 on CTR-PQZ-0041: the holder's signed
    rollover, worst case `n` entries + `n` skip marks, `mldsa65` / 2-of-2 `msig` through the precompile, fits 32 on both paths,
    11,698,477 on `mtxExecute` with the `msig`) (controller proposal, owner may override): the largest multiple of 16 under
    0.75 · 2^24 on both relay paths, the relayed full rollover 11,089,680 gas via `mtxExecute`, 11,248,044 via

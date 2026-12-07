@@ -17,7 +17,7 @@ chỗ đều được đánh dấu.
 
 **Câu hỏi.** Hiện nay một `msig` nắm giữ tài khoản PQZ phụ thuộc vào một **người vận hành** (operator), người giữ khóa PQZ
 (`seed32` → bí mật MLWE `s`). Người vận hành thấy số dư và là bên duy nhất có thể chứng minh một khoản chi
-([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). Ta có thể đi được bao xa tới:
+([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). Ta có thể đi được bao xa tới:
 
 - **(C) giải mã ngưỡng:** không một bên nào tự đọc được số dư; t-trên-n bên cùng giải mã `acc` và các khoản ghi có, để xem
   và để dựng statement tiếp theo;
@@ -61,8 +61,8 @@ của chúng tôi; [estimate] tính toán trên giấy của chúng tôi; [unver
 ### 2.1 Vai trò
 
 - **Người vận hành** (hiện nay): suy ra `seed32` trong key worker của mình, giữ `s`, giải mã, dựng statement và bằng chứng
-  ([CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13)). Chi tiêu còn cần chữ ký m-trên-n của `msig` trên
-  `authDigest` ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)), nên người vận hành đọc được nhưng không tự chi
+  ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)). Chi tiêu còn cần chữ ký m-trên-n của `msig` trên
+  `authDigest` ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)), nên người vận hành đọc được nhưng không tự chi
   được [repo].
 - **Các bên** (trong ghi chú này): n người giữ phần khóa của một thiết kế ngưỡng, tự nhiên là các thành viên `msig`. **Nhóm
   đủ ngưỡng** (quorum): t bên tham gia một lần giải mã hoặc một bằng chứng.
@@ -118,7 +118,7 @@ khoảng 2 cho một số dư tích lũy.
 | Tổng ghi nợ | `T = acc ± Σ window + Trivial(shieldIn)` | **không**: hợp đồng dựng từ trạng thái ([§7.4](../contracts/pq-zero-knowledge.md#transfer)) | công khai |
 | Đầu ra | `u = Aᵀr + e1`, `v_t`, `v_f = pk_fᵀr + e2_f + Δ·d′`, `v_a` | **không**: khóa công khai và ngẫu nhiên của bên chứng minh `r, e1, e2` | bên dựng statement |
 | Chữ số của số dư mới | `d′` với `Σ M_i 16^i = b′ + v + fee` (hàng 7) | chỉ qua `M` | bên chứng minh |
-| Witness PQZL / PQZH | `s_f, e_f, r, e1, e2_*, d, d′, M, c, e_T` (`R_TX`, [CTR-PQZ-26](../contracts/pq-zero-knowledge.md#CTR-PQZ-26)) | `s_f, e_f, e_T` phụ thuộc khóa; `M` phụ thuộc số dư; phần còn lại do bên chứng minh chọn | bên chứng minh |
+| Witness PQZL / PQZH | `s_f, e_f, r, e1, e2_*, d, d′, M, c, e_T` (`R_TX`, [CTR-PQZ-0026](../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) | `s_f, e_f, e_T` phụ thuộc khóa; `M` phụ thuộc số dư; phần còn lại do bên chứng minh chọn | bên chứng minh |
 
 Vậy: việc mã hóa lại số dư mới không cần khóa; khóa chỉ đi vào một khoản chi qua **việc giải mã `T`** (`M` và `e_T`) và qua
 hàng 1 và 6 của quan hệ (`pk_f = A·s_f + e_f`, `v_T − u_Tᵀs_f = Δ·M + e_T`) [repo].
@@ -139,7 +139,7 @@ hàng 1 và 6 của quan hệ (`pk_f = A·s_f + e_f`, `v_T − u_Tᵀs_f = Δ·M
 | Số hạng rác PQZL `h`, `t`, `v` | bậc hai theo `s` và `y` | tích bậc 2 cục bộ, mở kèm ngẫu nhiên hóa lại |
 | `HighBits(w)` và hint của PQZL | phi tuyến trên giá trị phụ thuộc mặt nạ | cục bộ sau khi `w` được mở trong nhóm (§5.2) |
 | Fiat–Shamir (chuỗi `SHAKE128` cho PQZL, chuỗi Keccak cho PQZH) | phi tuyến | **chỉ có đầu vào công khai**: tính dạng rõ ([transcript](../contracts/pq-zero-knowledge.md#transcript)) |
-| Ngẫu nhiên có rào chắn của bên chứng minh (`SHAKE(secret ‖ statement ‖ rnd32)`, [CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)) | phi tuyến theo witness | thay bằng ngẫu nhiên chung (§5.5) |
+| Ngẫu nhiên có rào chắn của bên chứng minh (`SHAKE(secret ‖ statement ‖ rnd32)`, [CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)) | phi tuyến theo witness | thay bằng ngẫu nhiên chung (§5.5) |
 | Mã hóa Reed–Solomon, kiểm tra tuyến tính `q`, kiểm tra lân cận `w` của PQZH | tuyến tính | cục bộ |
 | Kiểm tra bậc hai `h` của PQZH | bậc 2 | tích cục bộ, mở |
 | Lá Merkle `keccak(salt ‖ column)` của PQZH | phi tuyến trên cột bí mật | Keccak trong MPC (§5.3) |
@@ -148,7 +148,7 @@ hàng 1 và 6 của quan hệ (`pk_f = A·s_f + e_f`, `v_T − u_Tᵀs_f = Δ·M
 ### 3.3 Vì sao nhiễu không bao giờ được mở, kể cả trong nhóm
 
 Người gửi biết `r, e1, e2` của chính mình. Với một khoản ghi có vào tài khoản, nhiễu giải mã trên mỗi hệ số là
-`h_i = (eᵀr − sᵀe1)[i] + e2[i]` ([CTR-PQZ-04](../contracts/pq-zero-knowledge.md#CTR-PQZ-04)), một **phương trình tuyến tính
+`h_i = (eᵀr − sᵀe1)[i] + e2[i]` ([CTR-PQZ-0004](../contracts/pq-zero-knowledge.md#CTR-PQZ-0004)), một **phương trình tuyến tính
 nguyên chính xác** theo 2·n ẩn `(s, e)` với hệ số do người gửi chọn. Bất kỳ ai thấy `w` (hoặc một phần giải mã không được
 bảo vệ) và cũng là người tạo khoản ghi có thì có 16 phương trình như vậy mỗi khoản [inference]. Sau `⌈2n/16⌉` khoản, hệ
 phương trình vuông và phép khử Gauss thông thường trên số hữu tỉ trả lại khóa [estimate]:
@@ -161,14 +161,14 @@ phương trình vuông và phép khử Gauss thông thường trên số hữu t
 | `n2816-kmax65536` | 2,816 | 352 |
 
 Khoản ghi có không bao giờ bị từ chối và khoản ghi có số tiền 0 là hợp lệ
-([CTR-PQZ-06](../contracts/pq-zero-knowledge.md#CTR-PQZ-06)), nên việc này chỉ tốn của một người trong nhóm vài trăm giao
+([CTR-PQZ-0006](../contracts/pq-zero-knowledge.md#CTR-PQZ-0006)), nên việc này chỉ tốn của một người trong nhóm vài trăm giao
 dịch rẻ. Điều tương tự đúng với các khoản ghi nợ của chính tài khoản khi một bên biết ngẫu nhiên của chúng. Ngay cả bản có
 nhiễu (nhiễu bị làm tròn hoặc che một phần) cũng bị phá bằng bình phương tối thiểu: LWE nguyên không có rút gọn modulo là
 bài toán dễ ([Bootle et al., ePrint 2018/822](https://eprint.iacr.org/2018/822), ASIACRYPT 2018) [paper]. Hôm nay điều này
 vô hại vì người vận hành đã giữ `s`; trong mọi thiết kế ngưỡng, đây là điều đầu tiên phải làm đúng. **Hệ quả:** `w`, nhiễu và
 `e_T` ở dạng chia sẻ bí mật từ đầu đến cuối; chỉ `M` (và bằng chứng hoàn chỉnh) được mở. Đây là dạng PQZ của mối lo
 IND-CPA^D mà đặc tả đã trích ([Li–Micciancio, ePrint 2020/1533](https://eprint.iacr.org/2020/1533)) [paper], và của câu
-"nhiễu không bao giờ rời thiết bị" trong [CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14).
+"nhiễu không bao giờ rời thiết bị" trong [CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014).
 
 ```mermaid
 flowchart LR
@@ -329,10 +329,10 @@ giải mã chính bản mã đó và thừa hưởng cùng vấn đề nhiễu [
   một `msig` đây là chế độ tự nhiên khi dựng statement [inference].
 - **Không bao giờ suy ra ngẫu nhiên mã hóa của tài khoản từ một khóa mà mọi thành viên đều giữ.** Ai biết `r` của `v_f` thì
   giải mã được `v_f`. Nếu `r` đến từ một khóa mọi thành viên đều giữ (như `seed_enc` đến từ `pqzKeySeed` hiện nay,
-  [CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)), bất kỳ một thành viên nào cũng có thể suy lại `r` từ salt trong
+  [CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)), bất kỳ một thành viên nào cũng có thể suy lại `r` từ salt trong
   op blob và đọc mọi số dư sau ghi nợ mà không cần nhóm. Với một tài khoản ngưỡng, `r` phải mới cho mỗi lần ghi nợ và được
   nhóm giữ (chia sẻ, hoặc niêm phong cho nhóm) cho lần mở `SENDER_S` về sau; dòng khóa memo của
-  [CTR-PQZ-23](../contracts/pq-zero-knowledge.md#CTR-PQZ-23) có cùng vấn đề. Cả hai là quy tắc phía client: câu hỏi mở Q4
+  [CTR-PQZ-0023](../contracts/pq-zero-knowledge.md#CTR-PQZ-0023) có cùng vấn đề. Cả hai là quy tắc phía client: câu hỏi mở Q4
   (§9) [inference].
 
 ### 4.7 Tác động lên hợp đồng, thiết lập khóa và quy tắc vận hành
@@ -345,14 +345,14 @@ giải mã chính bản mã đó và thừa hưởng cùng vấn đề nhiễu [
   - **Người chia khóa** (thực tế): một bên sinh một `seed32` **ngẫu nhiên mới** (không suy ra từ hạt BIP-39 của bất kỳ thành
     viên nào: một hạt suy từ ví thì luôn suy lại được), tính `s, e, pk` và bằng chứng `R_REG`, chia các phần Shamir của
     `(s, e)` cho các bên và các phần k-trên-n của `seed32` theo (A) làm bản sao lưu khẩn cấp, rồi xóa mọi thứ. Tin cậy: việc
-    xóa của người chia khóa. Khác với quy tắc suy khóa của [CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13) cho chủ
+    xóa của người chia khóa. Khác với quy tắc suy khóa của [CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013) cho chủ
     sở hữu `msig` (Q2).
   - **DKG:** bit ngẫu nhiên chung → phần chia CBD → kiểm tra chuẩn `‖s‖ ≤ β_s` bằng so sánh bảo mật → mở `pk` → `R_REG` bằng
     một bộ chứng minh ngưỡng (§5). Tổng các phần ngắn được chọn độc lập sẽ trượt cận chuẩn của `R_REG`, nên DKG phải lấy mẫu
     đúng phân phối trong MPC [inference]. Khi đó không có `seed32`, nên (A) không có gì để sao lưu; chính các phần chia là bản
     sao lưu.
 - **Tài khoản hiện có không thể thoát khỏi người vận hành.** Khóa của người vận hành suy từ ví của họ và có thể suy lại; khóa
-  PQZ không xoay ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13), (B) bị bác). Một tài khoản ngưỡng là một UA `msig` mới với
+  PQZ không xoay ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013), (B) bị bác). Một tài khoản ngưỡng là một UA `msig` mới với
   khóa mới, được nạp tiền bằng một chuyển khoản bí mật do người vận hành cũ chứng minh [repo] [inference].
 
 ```mermaid
@@ -379,7 +379,7 @@ sequenceDiagram
 | Mở cho người nhận / auditor `R_DR` | PQZL hoặc PQZH (PQZH ở `n2304-kmax4096` và `n2560-kmax16384` chỉ dùng cho đăng ký và công bố) | có | có, nếu muốn mở |
 | Mở cho người gửi `R_DS` | cả hai | **không**: witness `r, e1, e2_t` | không: chỉ cần ngẫu nhiên đã lưu (§4.6) |
 
-Nguồn: [§7](../contracts/pq-zero-knowledge.md#71-state-per-ua-token), [CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12),
+Nguồn: [§7](../contracts/pq-zero-knowledge.md#71-state-per-ua-token), [CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012),
 `docs/decisions.md` (C0-2, 2026-10-27) [repo]. Vậy (D) chủ yếu là câu hỏi về **PQZL**.
 
 ### 5.2 PQZL (LNP22 qua bản fork LaZer)
@@ -440,7 +440,7 @@ lớn, còn của ML-DSA là phân phối đều. Cách các công trình chữ 
 trường của bằng chứng, thì đầu ra **là** một bằng chứng PQZL với phân phối của bên chứng minh trung thực: bên kiểm tra,
 precompile và `proofSystemId` hiện có chấp nhận nó không đổi và không cần vectors mới [inference]. Mọi thay đổi về σ, về `M`,
 về phân phối mặt nạ hay về các cận sẽ làm đổi dạng của bằng chứng trung thực nhưng không đổi bên kiểm tra; thay đổi cận hay
-transcript là một `proofSystemId` mới với vectors mới và full gate ([CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09))
+transcript là một `proofSystemId` mới với vectors mới và full gate ([CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009))
 [repo].
 
 ### 5.3 PQZH (Ligero)
@@ -522,18 +522,18 @@ gì]:
 vectors giữ nguyên [inference]. Một bộ chứng minh đa bên không thể tái tạo byte bằng chứng đã đóng băng, vì chúng đến từ ngẫu
 nhiên có rào chắn của một bên chứng minh đơn lẻ; phép kiểm tra của nó là "mọi đầu ra đều được `pqz_verify`, `pqz_verify_fast`
 và precompile chấp nhận" cộng các kiểm tra phân phối, không phải bằng nhau từng byte. Quy tắc tăng id của
-[CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09) liên quan đến những gì bên kiểm tra chấp nhận, nên một bộ chứng
+[CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009) liên quan đến những gì bên kiểm tra chấp nhận, nên một bộ chứng
 minh thứ hai dùng ngẫu nhiên chung không cần id mới (Q6) [inference].
 
 **Hai quy tắc của bên chứng minh mà bộ chứng minh đa bên không theo được đúng như viết** [repo]: (1) mặt nạ có rào chắn
 `SHAKE128("SCAAS-PQZ-PROVER-RND-V2" ‖ rnd32 ‖ wh ‖ hash0)` với `wh` là băm của witness
-([CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)): thay bằng đóng góp từ CSPRNG của mọi bên (đúng đắn nếu có một bên
+([CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)): thay bằng đóng góp từ CSPRNG của mọi bên (đúng đắn nếu có một bên
 trung thực); (2) `seed_enc` và dòng khóa memo suy từ `pqzKeySeed` (§4.6). Cả hai cần phán quyết của chủ dự án trước khi xây
 (Q4, Q6).
 
 **Độ trễ và cửa sổ inline.** Một khoản ghi nợ được chứng minh theo `p`; một người ngoài có thể buộc chứng minh lại bất kỳ
 khoản ghi nợ nào còn đang bay khoảng 22 khối sau khi các mục của nó được tạo (phần dư đã chấp nhận của
-[CTR-PQZ-08](../contracts/pq-zero-knowledge.md#CTR-PQZ-08), C0-6) [repo]. Bộ chứng minh đa bên phải nhanh hơn thế nhiều,
+[CTR-PQZ-0008](../contracts/pq-zero-knowledge.md#CTR-PQZ-0008), C0-6) [repo]. Bộ chứng minh đa bên phải nhanh hơn thế nhiều,
 khoảng 110 s ở khối 5 s, nếu không nó có thể bị bỏ đói bởi một đợt tràn kéo dài (chỉ ảnh hưởng tính sẵn sàng) [inference].
 
 ```mermaid
@@ -558,9 +558,9 @@ sequenceDiagram
 |---|---|---|---|---|
 | H1. Giải mã ngưỡng, một bên chứng minh vẫn giữ khóa | xem được khi người vận hành không trực tuyến | bên chứng minh giải mã được mọi thứ: **không có lợi về bảo mật** đối với bên đó | chi phí của (C) | không |
 | H2. Phần khóa được nạp vào một TEE giải mã và chứng minh | khóa và số dư trước mọi thành viên và phần mềm máy chủ | khóa chứng thực của nhà cung cấp TEE và phần cứng: TEE.Fail đã trích khóa từ SGX, TDX và SEV-SNP bằng thiết bị chen trên bus DDR5 giá dưới 1,000 USD, và cả hai nhà cung cấp coi tấn công vật lý là ngoài phạm vi ([BleepingComputer, 2025-10-28](https://bleepingcomputer.com/news/security/teefail-attack-breaks-confidential-computing-on-intel-amd-nvidia-cpus)) [vendor] | như một bên chứng minh | không |
-| H3. Khóa xem cho từng thành viên | thành viên thấy số dư mà không cần người vận hành | không có sẵn: khoản ghi có chỉ được mã hóa tới khóa tài khoản; bản sao auditor chỉ có một mỗi token và thấy mọi tài khoản ([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24)) | — | cần thay đổi giao thức |
-| H3′. Cách xem kiểm chứng được có chứng thực của người vận hành | thành viên nhận số dư kèm bằng chứng, không phải tin lời người vận hành | người vận hành vẫn thấy mọi thứ; thành viên kiểm tra bằng chứng `R_DR` ngoài chuỗi: một cho `v_f` mới nhất, một cho mỗi khoản ghi có sau đó (`verifyTransferAmount` đã có cho các leg, [CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)) | khoảng 31 KB và một lần chứng minh `R_DR` mỗi mục | không |
-| H4. Chia số dư cho n tài khoản với n người vận hành | không người vận hành nào thấy tổng | mỗi người thấy phần của mình và dòng tiền của nó; chi vượt một phần cần nhiều khoản ghi nợ; (A) cho mỗi tài khoản | gấp n lần đăng ký, giữ, rollover | không: n UA `msig` cần cấu trúc khác nhau (ví dụ trọng số khác nhau), vì id băm ngưỡng, thành viên và trọng số ([accounts.md](../contracts/accounts.md#CTR-UA-07)) |
+| H3. Khóa xem cho từng thành viên | thành viên thấy số dư mà không cần người vận hành | không có sẵn: khoản ghi có chỉ được mã hóa tới khóa tài khoản; bản sao auditor chỉ có một mỗi token và thấy mọi tài khoản ([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024)) | — | cần thay đổi giao thức |
+| H3′. Cách xem kiểm chứng được có chứng thực của người vận hành | thành viên nhận số dư kèm bằng chứng, không phải tin lời người vận hành | người vận hành vẫn thấy mọi thứ; thành viên kiểm tra bằng chứng `R_DR` ngoài chuỗi: một cho `v_f` mới nhất, một cho mỗi khoản ghi có sau đó (`verifyTransferAmount` đã có cho các leg, [CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)) | khoảng 31 KB và một lần chứng minh `R_DR` mỗi mục | không |
+| H4. Chia số dư cho n tài khoản với n người vận hành | không người vận hành nào thấy tổng | mỗi người thấy phần của mình và dòng tiền của nó; chi vượt một phần cần nhiều khoản ghi nợ; (A) cho mỗi tài khoản | gấp n lần đăng ký, giữ, rollover | không: n UA `msig` cần cấu trúc khác nhau (ví dụ trọng số khác nhau), vì id băm ngưỡng, thành viên và trọng số ([accounts.md](../contracts/accounts.md#CTR-UA-0007)) |
 | H5. (A) cộng (C) | khóa khẩn cấp và xem theo ngưỡng | k phần của (A) dựng lại `seed32`; xem thông thường cần t bên | (C) cộng (A) | không |
 
 Ghi chú [inference]:
@@ -588,12 +588,12 @@ thể giữ lại (khảo sát §6). Với (A), nhóm dựng lại khóa đó m�
 
 ### 7.1 Những gì đã dùng được mà không đổi hợp đồng: xoay bằng một UA mới
 
-[CTR-UA-13](../contracts/accounts.md#CTR-UA-13) định nghĩa xoay là "một UA mới + chuyển tiền". Với (A) việc đó làm được mà
+[CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013) định nghĩa xoay là "một UA mới + chuyển tiền". Với (A) việc đó làm được mà
 không cần người vận hành cũ [inference]:
 
 1. k thành viên dựng lại `seed32_v`; người dựng lại trở thành người vận hành mới.
 2. Người đó đăng ký một **UA `msig` mới** với khóa PQZ mới và `R_REG` của nó. Id của `msig` là `keccak256(TAG(msig) ‖ keyData)`
-   trên ngưỡng, các thành viên và trọng số của họ ([accounts.md](../contracts/accounts.md#CTR-UA-07)), nên cùng thành viên và
+   trên ngưỡng, các thành viên và trọng số của họ ([accounts.md](../contracts/accounts.md#CTR-UA-0007)), nên cùng thành viên và
    trọng số cho cùng id: cấu trúc mới phải khác, ví dụ qua trọng số khác hoặc một UA khóa đơn khác của một thành viên [repo]
    [inference].
 3. Người đó chuyển toàn bộ số dư bằng một chuyển khoản bí mật, chứng minh dưới `s_v` và được ủy quyền bởi m-trên-n của `msig`
@@ -607,7 +607,7 @@ giá trị của nó.
 ### 7.2 Con đường (A) + xoay (trước mắt)
 
 **Vì sao vẫn cần xoay sau khi dựng lại.** Sau (A), người vận hành cũ vẫn biết `s_v`. Họ không thể chi, vì mọi khoản chi cần
-m-trên-n của `msig` ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). Họ vẫn đọc được mọi thứ mã hóa dưới phiên bản
+m-trên-n của `msig` ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). Họ vẫn đọc được mọi thứ mã hóa dưới phiên bản
 v, mà nếu không xoay thì bao gồm **mọi khoản ghi có và mọi số dư trong tương lai** của tài khoản. Xoay sang v+1 chặn điều đó:
 khoản ghi có mới và số dư đã chuyển được mã hóa tới `pk_{v+1}` [inference].
 
@@ -623,7 +623,7 @@ khoản ghi có mới và số dư đã chuyển được mã hóa tới `pk_{v+
 1. **Dựng lại.** k thành viên kết hợp các phần (A) của `seed32_v`; người dựng lại là người vận hành mới.
 2. **Đăng ký phiên bản v+1.** Một `seed32_{v+1}` mới, `pk_{v+1}` và bằng chứng `R_REG` của nó; bản ghi được ký bởi m-trên-n của
    `msig`; phiên bản mới chỉ trở thành hiện hành khi đã được chứng minh, vì token chỉ nhận khóa đã chứng minh
-   ([CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13)). Các phần (A) mới của `seed32_{v+1}` đến các thành viên; các
+   ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)). Các phần (A) mới của `seed32_{v+1}` đến các thành viên; các
    phần của v được giữ lại.
 3. **Khoản ghi có mới đi tới v+1.** Token đặt khóa của phiên bản hiện hành tại thời điểm khoản ghi có thực thi vào statement
    của khoản đó; người gửi đã chứng minh theo `pk_v` ngay trước khi chuyển sẽ nhận `ProofRejected` và chứng minh lại (chỉ ảnh
@@ -653,13 +653,13 @@ sequenceDiagram
 
 Khóa KEM của UA là khuôn mẫu: bản ghi của nó là `(ua, version, kemPk)`, do UA ký, ghi một lần, theo thứ tự bất kỳ, không bao
 giờ bị ghi đè, với `kemKeyOf(ua)` là phiên bản cao nhất và `kemKeyAt(ua, version)` là bất kỳ phiên bản đã lưu nào
-([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); ua-rs suy một khóa KEM cho mỗi phiên bản (`WalletHandle::kem_key(version)`
+([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); ua-rs suy một khóa KEM cho mỗi phiên bản (`WalletHandle::kem_key(version)`
 trên nhánh `ua-rs-sign`) [repo]. Khóa PQZ khác ở hai điểm: mỗi phiên bản cần bằng chứng `R_REG` riêng, và khoản ghi có cần một
 phiên bản hiện hành không mơ hồ.
 
 **Registry** [inference]:
 
-| Mục | Hiện nay ([CTR-UA-16](../contracts/accounts.md#CTR-UA-16)) | Mô hình có phiên bản |
+| Mục | Hiện nay ([CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016)) | Mô hình có phiên bản |
 |---|---|---|
 | Lưu trữ | một con trỏ khóa PQZ mỗi bản ghi, ghi một lần (`UAPqzKeySet`) | `pqzKeyAt(ua, version)` → con trỏ và `proven`; phiên bản 0 là khóa hiện nay |
 | Hiện hành | khóa duy nhất | `pqzKeyOf(ua)` → phiên bản **đã chứng minh** cao nhất và số của nó |
@@ -690,10 +690,10 @@ phiên bản hiện hành không mơ hồ.
 nào** và `T` nào hợp đồng ghi vào đó, nên quan hệ, bố cục và transcript không đổi: **cùng `proofSystemId`, không có vectors
 pqz-core mới, không cần full gate** [inference]. Nếu thay vào đó một từ phiên bản được đưa vào header của statement hay vào
 transcript, đó là thay đổi bố cục: một `proofSystemId` mới, vectors mới ở mọi client và full gate
-([CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09)). Không khuyến nghị.
+([CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009)). Không khuyến nghị.
 
 **Auditor.** Việc chuyển là một chuyển khoản: dưới `FULL` auditor nhận một bản sao của số tiền chuyển; auditor vốn đã dựng lại
-số dư bằng sổ sách, nên không biết thêm gì ([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24)) [inference].
+số dư bằng sổ sách, nên không biết thêm gì ([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024)) [inference].
 
 ### 7.4 Con đường C/D + xoay (về sau): làm mới chủ động hay khóa mới
 
@@ -713,7 +713,7 @@ Khi khóa được chia giữa các bên (§4.7), phần lớn sự kiện **kh�
 | Mất hoặc nghi ngờ một thiết bị hay một phần (lộ ít hơn t phần) | có | không |
 | Thay một người giữ phần, thành viên `msig` không đổi | có, miễn là không bao giờ kết hợp được t phần của giai đoạn cũ (các bên khác đã xóa phần của mình) | không |
 | Lộ từ t phần trở lên của một giai đoạn, hoặc lộ cả khóa (người chia khóa đã giữ lại, TEE bị xâm nhập, một lần dựng lại bằng (A), một người vận hành cũ) | không: họ giải mã được mọi thứ dưới khóa đó, kể cả khoản ghi có tương lai | **có**, rồi chuyển số dư |
-| Thành viên `msig` (những người ủy quyền) thay đổi | — | id chứa các thành viên: dù sao cũng là một UA mới ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)) |
+| Thành viên `msig` (những người ủy quyền) thay đổi | — | id chứa các thành viên: dù sao cũng là một UA mới ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)) |
 
 Dưới C/D, một lần xoay cần một khóa mới được sinh ra mà không bên nào giữ trọn (DKG lấy mẫu CBD chính xác trong MPC và `R_REG`
 ngưỡng, hoặc người chia khóa có xóa, §4.7) và một khoản ghi nợ chuyển được chứng minh dưới v **bởi nhóm**: đó là (D). Chỉ với
@@ -739,7 +739,7 @@ ngưỡng, hoặc người chia khóa có xóa, §4.7) và một khoản ghi n�
   danh sách cho phép của node (`typed.rs`, `guard.rs`) theo từng loại và cả hai chiều; ua-rs và clientkeys thêm phiên bản vào
   bản ghi và statement; vectors của bản ghi có kiểu được sinh lại [repo] [inference].
 - **Các họ chuỗi.** Một quy tắc trên mọi chuỗi: họ nào có registry mang khóa PQZ thì mang phiên bản theo cùng cách; hiện PQZ chỉ
-  chạy nơi có precompile của nó ([CTR-PQZ-01](../contracts/pq-zero-knowledge.md#CTR-PQZ-01)) [repo].
+  chạy nơi có precompile của nó ([CTR-PQZ-0001](../contracts/pq-zero-knowledge.md#CTR-PQZ-0001)) [repo].
 
 **Khuyến nghị.** (1) **Ngay bây giờ, không đổi hợp đồng:** ghi tài liệu quy trình client "(A) dựng lại → xoay bằng một UA mới"
 (§7.1) làm đường khôi phục khi người vận hành mất, từ chối hoặc bị xâm nhập; nó chỉ cần (A). (2) **Đặc tả mô hình có phiên bản
@@ -796,12 +796,12 @@ task hay thay đổi contract nào từ ghi chú này cho tới khi chủ dự �
 1. **Q1. Kết quả giải mã cho cả nhóm hay cho một người xem được chỉ định?** Khuyến nghị: cho cả nhóm khi đang dựng một khoản chi
    (các thành viên vốn duyệt số tiền), cho người được chỉ định khi xem; dịch vụ quyết định theo từng yêu cầu với sự đồng ý của
    các thành viên.
-2. **Q2. Sinh khóa cho chủ sở hữu `msig` theo ngưỡng.** CTR-PQZ-13 suy `seed32` từ hạt BIP-39 của một ví; tài khoản ngưỡng cần
+2. **Q2. Sinh khóa cho chủ sở hữu `msig` theo ngưỡng.** CTR-PQZ-0013 suy `seed32` từ hạt BIP-39 của một ví; tài khoản ngưỡng cần
    một `seed32` **ngẫu nhiên mới**, chia một lần rồi xóa, kèm bản sao lưu của (A). Khuyến nghị: cho phép với chủ sở hữu `msig`,
    trước tiên dùng người chia khóa, DKG về sau.
 3. **Q3. Tài khoản `msig` hiện có.** Chúng không thể thoát khỏi người vận hành (người vận hành suy lại được khóa; không xoay, (B)).
    Khuyến nghị: xác nhận rằng ngưỡng chỉ áp dụng cho tài khoản mới, chuyển sang bằng một chuyển khoản bí mật.
-4. **Q4. Ngẫu nhiên mã hóa và memo cho tài khoản ngưỡng.** CTR-PQZ-19 và CTR-PQZ-23 suy `seed_enc` và dòng khóa memo từ
+4. **Q4. Ngẫu nhiên mã hóa và memo cho tài khoản ngưỡng.** CTR-PQZ-0019 và CTR-PQZ-0023 suy `seed_enc` và dòng khóa memo từ
    `pqzKeySeed`; suy chúng từ bất kỳ khóa nào một thành viên giữ sẽ cho thành viên đó đọc mọi số dư sau ghi nợ. Khuyến nghị: ngẫu
    nhiên mới cho mỗi khoản ghi nợ, được nhóm giữ cho `SENDER_S`; không dùng memo, hoặc một khóa memo giữ chung.
 5. **Q5. Mô hình tin cậy.** Khuyến nghị: đa số trung thực với n ∈ {3, 5, 7} và cả n bên trực tuyến cho các bước MPC; t = đa số.
@@ -830,7 +830,7 @@ task hay thay đổi contract nào từ ghi chú này cho tới khi chủ dự �
   `pqz-core/params/sets/*/set.toml`, `set.json` và `SET.md`; `pqz_tx_params.h` được sinh ra; bộ chứng minh PQZL bằng Rust
   (`proof/abdlop.rs`, `tbox.rs`, `quad.rs`); bộ chứng minh và hệ ràng buộc PQZH (`ligero.rs`, `cs.rs`); `pqz-core/README.md`
   §5 (thời gian chứng minh đã ghi); [decisions.md](../decisions.md) (C0-2, C0-5, giới hạn mỗi giao dịch của PQZH); bản khảo sát.
-  Cho §7: [accounts.md](../contracts/accounts.md) CTR-UA-13, CTR-UA-16, CTR-UA-32; [evm.md](../networks/evm.md) (kích thước
+  Cho §7: [accounts.md](../contracts/accounts.md) CTR-UA-0013, CTR-UA-0016, CTR-UA-0032; [evm.md](../networks/evm.md) (kích thước
   triển khai); `smartcontracts/evm/size-baseline.json`; `smartcontracts/evm/runs/2026-11-04-ua-mtx-merge-deploy-gas.txt`; kế
   hoạch `docs/superpowers/plans/2026-11-04-ua-mtx-merge.md`; trên nhánh `ua-rs-sign`, `clients/ua-rs/src/wallet/kem.rs`
   (`kem_key(version)`) và kế hoạch `2026-11-05-ua-rs-sign.md` (MD-11).
@@ -845,8 +845,8 @@ task hay thay đổi contract nào từ ghi chú này cho tới khi chủ dự �
 Danh sách nguồn giữ nguyên như bản tiếng Anh [pqz-threshold-decrypt-prove.md](pqz-threshold-decrypt-prove.md) §11; dưới đây là
 bản sao, nhãn giữ nguyên.
 
-Kho mã [repo]: [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (§4.1–4.3, §6, §7, §8, CTR-PQZ-03 tới -26);
-[accounts.md](../contracts/accounts.md) (CTR-UA-07, -13, -16, -32); [evm.md](../networks/evm.md); [decisions.md](../decisions.md)
+Kho mã [repo]: [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (§4.1–4.3, §6, §7, §8, CTR-PQZ-0003 tới -26);
+[accounts.md](../contracts/accounts.md) (CTR-UA-0007, -0013, -0016, -0032); [evm.md](../networks/evm.md); [decisions.md](../decisions.md)
 (2026-10-27 C0-2, C0-5); `pqz-core/params/sets/<set>/{set.toml, set.json, SET.md, PQZH.md, pqz_tx_params.h}`;
 `pqz-core/pqzl/rust/src/proof/`; `pqz-core/pqzh/ligero/src/`; `pqz-core/pqzl/src/pqz_sv.c`; `pqz-core/README.md`; bản khảo sát
 [pq-mpc-threshold.md](pq-mpc-threshold.md).
@@ -1153,7 +1153,7 @@ riêng (chủ dự án 2026-11-06, đang làm).
 
 ### 12.6 Oracle giải mã ảnh hưởng ai: mọi người giữ khóa, không chỉ MPC (2026-11-06)
 
-[ARCH-POS-13](../decisions.md#ARCH-POS-13) (chủ dự án): không bao giờ có oracle giải mã. Oracle là tính chất của việc
+[ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (chủ dự án): không bao giờ có oracle giải mã. Oracle là tính chất của việc
 giải mã ciphertext do người khác chọn, nên nó chạm tới mọi khóa PQZ, bất kể ai giữ:
 
 | Người nắm giữ | Ai giữ khóa | Ai có thể lợi dụng oracle | Hậu quả |
@@ -1170,7 +1170,7 @@ nhưng chỉ an toàn trước người ngoài khi thư viện không còn oracl
 cho khóa tài khoản vẫn chưa dùng.
 
 **"Không có đường giải mã nào gọi được qua mạng" (rà code 2026-11-06) chỉ có nghĩa:** trong repo không có gì mở cổng
-mạng rồi chuyển dữ liệu nhận được vào hàm giải mã. `scaas-node` không có code giải mã (NODE-GEN-01); ua-rs, ua-c và các
+mạng rồi chuyển dữ liệu nhận được vào hàm giải mã. `scaas-node` không có code giải mã (NODE-GEN-0001); ua-rs, ua-c và các
 binding là thư viện, không có server; zether-prover có một CLI đọc số dư qua RPC; `pqz-cli serve` mới SPECIFIED, chưa
 code. Đây **không** phải lời khẳng định an toàn. Thư viện có sẵn `dec`, `proveDisclose` và các lệnh chi nhận ciphertext
 của bên gọi (F1–F3), nên chỉ một dòng code trong một app ngoài repo là thành oracle qua mạng:
@@ -1199,7 +1199,7 @@ bên dưới cả hai làm lưới an toàn.
 | | **Chế độ operator** (bây giờ) | **Chế độ MPC** (sau này) |
 |---|---|---|
 | Ai giữ khóa | một operator, giữ trọn | không ai giữ trọn; mỗi thành viên một phần |
-| Xem số dư | operator giải mã theo đường (A); tầng đọc chain kiểm state (ARCH-POS-13) | cả nhóm giải mã ngưỡng, chỉ theo đường proof (token tạo với `legProof = CALLDATA`, nghiên cứu [pqz-leg-proof-option.vi.md](pqz-leg-proof-option.vi.md)) |
+| Xem số dư | operator giải mã theo đường (A); tầng đọc chain kiểm state (ARCH-POS-0013) | cả nhóm giải mã ngưỡng, chỉ theo đường proof (token tạo với `legProof = CALLDATA`, nghiên cứu [pqz-leg-proof-option.vi.md](pqz-leg-proof-option.vi.md)) |
 | Chi tiêu | operator tạo proof; lớp `msig` của UA chặn trên chain | cần prover PQZL chạy MPC (D): còn nghiên cứu (§8, §12.2) |
 | Trạng thái | **đã xây** (T16a, T16b trên `ua-rs-sign`) | nghiên cứu: leg proof đang làm, prover MPC chưa bắt đầu |
 | Bản sao lưu k-of-n `seed32` | có: khi mất hoặc thay operator | có: khi mất leg proof |

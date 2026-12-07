@@ -2,9 +2,9 @@
 
 # The PQZL verifier in software on Soroban (Protocol 30), and its wasm cost elsewhere (measurement, 2026-12-03)
 
-Owner 2026-12-03: measure whether the PQZ verifier runs on Soroban in software ([ARCH-POS-18](../decisions.md#ARCH-POS-18),
+Owner 2026-12-03: measure whether the PQZ verifier runs on Soroban in software ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018),
 maximal support) within the Protocol 30 limits; and report family-independent figures of the verifier's wasm so NEAR, ICP
-and CosmWasm can be estimated without a port. Today [NET-SOR-26](../networks/soroban.md#NET-SOR-26) says there is no PQZ
+and CosmWasm can be estimated without a port. Today [NET-SOR-0026](../networks/soroban.md#NET-SOR-0026) says there is no PQZ
 on Soroban (build state, not a ruling); this note changes no rule. Everything here is instruction counting under a
 deterministic cost model or an instrumented run, not timing. The verifier code measured is `pqz-core/pqzl/rust` at this
 branch's base (UNAUDITED as measured here: this note checks cost, not soundness).
@@ -248,10 +248,10 @@ panics, checked):
 
 (The total includes ~0.4 M of module instantiation and argument handling.) The Soroban `ua-registry` verifies `mldsa44`
 (0x0130) and `mldsa65` (0x0131) **by the host only** (`contracts/ua-registry/src/verify.rs`: `ml_dsa_44_verify`,
-`ml_dsa_65_verify`; [NET-SOR-17](../networks/soroban.md#NET-SOR-17): no pure-Rust fallback), so there is no software
+`ml_dsa_65_verify`; [NET-SOR-0017](../networks/soroban.md#NET-SOR-0017): no pure-Rust fallback), so there is no software
 path to compare. `mldsa87` (0x0134) is refused there until its round although Protocol 30 has `ml_dsa_87_verify`
 (4.5 M, 1.1 % of the limit). FN-DSA (0x0132) and SLH-DSA (0x0133) have no host function and stay relayer-checked
-([NET-SOR-27](../networks/soroban.md#NET-SOR-27)).
+([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)).
 
 ## 7. Reproduce
 

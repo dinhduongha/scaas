@@ -174,7 +174,7 @@ contract UARegistryBlsMultiTest is Test {
         reg.register(K, d, _none(), pop, ""); // positive control
     }
 
-    /// CTR-UA-31: the same call on a registry of another chain gives the same record.
+    /// CTR-UA-0031: the same call on a registry of another chain gives the same record.
     function test_copyToSecondRegistry() public {
         UARegistry second = _registry(UID2, address(verifier));
         (bytes memory d, bytes32 ua, bytes memory pop) = _group(1);
@@ -198,7 +198,7 @@ contract UARegistryBlsMultiTest is Test {
         assertEq(reg.kindOf(g2.ua), K);
     }
 
-    /// CTR-UA-07: the PoP is unique (all n members, deterministic BLS), so a second submission of the same record reverts
+    /// CTR-UA-0007: the PoP is unique (all n members, deterministic BLS), so a second submission of the same record reverts
     /// `UAAlreadyRegistered`; a PoP of another threshold over the same keys is `UAPoP`.
     function test_frontRun_identicalRecordOrRevert() public {
         BlsMultiKit.Group memory g = _kit(3, 2, 11);

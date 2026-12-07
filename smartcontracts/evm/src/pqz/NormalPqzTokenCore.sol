@@ -20,14 +20,14 @@ import {PqzCore} from "./PqzCore.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 
-/// @title Kind `NORMAL_PQZ` (CTR-TOK-21, CTR-PQZ-22): the standalone token with the PQZ layer (P6g plan D1).
+/// @title Kind `NORMAL_PQZ` (CTR-TOK-0021, CTR-PQZ-0022): the standalone token with the PQZ layer (P6g plan D1).
 /// @notice **UNAUDITED.** Any chain whose `PQZ` precompile passes the self-test (`PqzSafety`); never on Hedera.
 ///         `MINTABLE` mints public units
 ///         only; shielded value exists only through `mtxShield`, which moves public units to `SHIELD_POOL` (D19). Flags: `PAYABLE`,
 ///         `MINTABLE`, `BURNABLE`. Built by `OpenFactory.createToken` with `conf` set and `legs`, `rate` empty.
 abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer {
     /// @dev The factory's append (`OpenFactory.deployTokenImplementation`, chain-neutral spec §2.1): its address; no
-    ///      `implArgs`. The env (`deps[ENV_PQZ_VERIFIER]` the release's `PqzKeyVerifier`, CTR-ZTH-20 / CTR-PQZ-10; a
+    ///      `implArgs`. The env (`deps[ENV_PQZ_VERIFIER]` the release's `PqzKeyVerifier`, CTR-ZTH-0020 / CTR-PQZ-0010; a
     ///      registry) is checked by `validateEnv` (`PqzStateLib`).
     constructor(address factory_, bytes memory implArgs) NormalTokenCore(factory_, implArgs) {}
 
@@ -96,7 +96,7 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer {
         return PqzLayer._batchable(sel);
     }
 
-    /// @notice The allowlist (CTR-MTX-19, CTR-PQZ-21): `cancelNonce`, `burn(uint256)` `AMOUNT(0)`, the PQZ ops
+    /// @notice The allowlist (CTR-MTX-0019, CTR-PQZ-0021): `cancelNonce`, `burn(uint256)` `AMOUNT(0)`, the PQZ ops
     ///         `ABSOLUTE` (incl. the rollover and `mtxPrepareAcc`).
     function _mtxSelectorsBody()
         internal
@@ -118,7 +118,7 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer {
         (s[7], c[7]) = (IPqzToken.mtxConfidentialTransferSingleCompact.selector, FEE_CLASS_ABSOLUTE);
         (s[8], c[8]) = (IPqzToken.mtxRollOver.selector, FEE_CLASS_ABSOLUTE);
         (s[9], c[9]) = (IPqzToken.mtxPrepareAcc.selector, FEE_CLASS_ABSOLUTE);
-        (s[10], c[10]) = (IPqzToken.mtxRollOverSigned.selector, FEE_CLASS_ABSOLUTE); // CTR-PQZ-41
+        (s[10], c[10]) = (IPqzToken.mtxRollOverSigned.selector, FEE_CLASS_ABSOLUTE); // CTR-PQZ-0041
     }
 
     function _mtxRule(bytes4 sel)
@@ -132,7 +132,7 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer {
         return NormalTokenCore._mtxRule(sel);
     }
 
-    /// @notice `burn` and the PQZ ops (CTR-PQZ-15: the PQ-complete path).
+    /// @notice `burn` and the PQZ ops (CTR-PQZ-0015: the PQ-complete path).
     function _uaAllowed(bytes4 sel) internal view virtual override(NormalTokenCore, UAMetaTxBaseCore) returns (bool) {
         return _isPqzOp(sel) || NormalTokenCore._uaAllowed(sel);
     }

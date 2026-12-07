@@ -147,7 +147,7 @@ impl Wallet {
                     return Err(SdkError::Argument);
                 }
                 let (chain_profile, chain_id, pool) = evm(&sdk, &q.chain)?;
-                // review B-5: the record handed back held to the gas caps as `prepare` held it (ARCH-POS-33)
+                // review B-5: the record handed back held to the gas caps as `prepare` held it (ARCH-POS-0033)
                 let block = pool.block_gas().await.map_err(sim)?;
                 crate::op::quote::above_caps(
                     &sdk.limits,

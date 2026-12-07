@@ -33,7 +33,7 @@
 //!     let _ = key.sign_ua(&[0; 32], &[0; 32], scaas_ua::wallet::SigRole::Pop);
 //! }
 //! ```
-//! A raw digest needs the marker value (CLI-SGN-40):
+//! A raw digest needs the marker value (CLI-SGN-0040):
 //! ```no_run
 //! fn f(key: &scaas_ua::wallet::NativeKey) {
 //!     let _ = key.sign_digest(&[0; 32], scaas_ua::wallet::AllowRawDigest);
@@ -44,7 +44,7 @@
 //!     let _ = key.sign_digest(&[0; 32]);
 //! }
 //! ```
-//! So does a raw native message (CLI-UAL-44), and a UA key has no such call (CLI-SGN-29):
+//! So does a raw native message (CLI-UAL-0044), and a UA key has no such call (CLI-SGN-0029):
 //! ```no_run
 //! fn f(key: &scaas_ua::wallet::NativeKey) {
 //!     let _ = key.sign_message(&[1, 2, 3], scaas_ua::wallet::AllowRawDigest);
@@ -113,7 +113,7 @@ pub enum SignRequest {
     },
     /// `keccak256(0x1901 ‖ domain_separator ‖ struct_hash)`, the hashes of `typed_data`, the value shown to a clear-signing device:
     /// on the checked path after the policy (a non-zero unbound `relayer` / `feeRecipient` refused, never zeroed), through `Any`
-    /// as supplied, a SCaaS builder's value as built; a native key's `UAAuth` or portable record (CTR-UA-07, CTR-UA-24).
+    /// as supplied, a SCaaS builder's value as built; a native key's `UAAuth` or portable record (CTR-UA-0007, CTR-UA-0024).
     #[non_exhaustive]
     Eip712 {
         domain_separator: [u8; 32],
@@ -154,8 +154,8 @@ pub enum SignRequest {
     },
 }
 
-/// The explicit opt-in of a raw-digest or raw-message signature (CLI-SGN-40, CLI-UAL-44): for Merkle roots and family envelopes
-/// the caller built from a checked message, and a native chain's preimage only as CLI-SGN-54 (built in-process by the caller's
+/// The explicit opt-in of a raw-digest or raw-message signature (CLI-SGN-0040, CLI-UAL-0044): for Merkle roots and family envelopes
+/// the caller built from a checked message, and a native chain's preimage only as CLI-SGN-0054 (built in-process by the caller's
 /// own encoder from named fields, shown decoded); never an EVM transaction hash or an EIP-7702 authorization raw (EVM
 /// transactions: `sign_transaction`).
 #[derive(Clone, Copy, Debug)]

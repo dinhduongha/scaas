@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Following (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final block `f` (an
+//! Following (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final block `f` (an
 //! agreed read, or under failover the first endpoint when it is not `discovered`): the executed event of the operation's digest
 //! (`Landed`), its lane nonce spent without that event (`Consumed`), `validUntil` below `f`'s timestamp with the nonce unspent
 //! (`Expired`). Everything else is `InFlight` with what is known: a gateway's refusal, every node giving up, a failed or
@@ -70,7 +70,7 @@ fn executed_topic(kind: &str) -> B256 {
 type Facts = (Option<(u64, String)>, bool, u64);
 
 impl Op {
-    /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+    /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
     /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
     /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
     /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
@@ -160,7 +160,7 @@ impl Op {
                         .unwrap_or(0);
                     let (kind, from_block) = (row.kind.clone(), row.from_block.max(scanned));
                     // a router op of a derived id reads the map the router checks it on, as prepare and submit did (G1,
-                    // CTR-GOV-33; review D-1: `mtxNonce` there read another map, a spent nonce of it `consumed` while in flight)
+                    // CTR-GOV-0033; review D-1: `mtxNonce` there read another map, a spent nonce of it `consumed` while in flight)
                     let target = super::gov_target(&row.message);
                     let (lane, filter, kind) = (&lane, &filter, kind.as_str());
                     let pool = &pool;
@@ -229,7 +229,7 @@ impl Op {
                     match landed {
                         Some((block, hash)) if decisive => OpState::Landed { block, hash },
                         _ if decisive && failed(spent, ts) => {
-                            // review T26 B-11 (CLI-RPC-09, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
+                            // review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
                             // rests on the agreed read at `finalized`; a read at another depth that shows one reads it again
                             let (landed, spent, ts) = if strict && choice != BlockChoice::Finalized
                             {

@@ -2,11 +2,11 @@
 //! `admin` (spec §11; plan T18): one entry point per `GovernanceRouter` row of the typed table, `admin_<struct in snake case>`,
 //! the request's fields the struct's named fields (the subject `from` the signer's id, `chainUid` the chain profile's, the envelope
 //! [`Envelope`]), prepared on the chain profile's router (`ChainProfileMismatch` unless its `eip712Domain()` is the chain profile's router
-//! domain) and sent by `Op::quote` / `Op::submit` (spec §13; not door-A entries: self-relay, NODE-GW-03). A field whose type is a
+//! domain) and sent by `Op::quote` / `Op::submit` (spec §13; not door-A entries: self-relay, NODE-GW-0003). A field whose type is a
 //! struct or a list of structs (`GrantTerms`, `Env`, `WrapLegLimits[]`, `ChainEntries`, a creation's `TokenConfig` /
 //! `DexConfig`, the consent `UASig`) is its named-field JSON text, the node's form, parsed strictly by `scaas-ua`'s typed
 //! builders (every field named, no other); a creation's `initHash` is the keccak of the config or initializer call `scaas-ua`
-//! encodes. Also: the router's `UACancelNonce` and its keyed `UACancelNonceFor` (CTR-GOV-33: a lane in the map the router checks
+//! encodes. Also: the router's `UACancelNonce` and its keyed `UACancelNonceFor` (CTR-GOV-0033: a lane in the map the router checks
 //! for an op on `target`, read as `mtxNonceFor`), the CREATE3 preview ([`Admin::create3_address`]), the rescue vault
 //! ([`Admin::sign_rescue_vault`]) and the set-auditor consent ([`Admin::sign_auditor_consent`]). Off by default. UNAUDITED.
 use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared};
@@ -158,7 +158,7 @@ macro_rules! router_ops {
                 /// the lane, decimal
                 pub batch: String,
                 $( pub $field: ty!($k), )*
-                /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+                /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
                 pub chain_uid: Option<String>,
                 pub envelope: Envelope,
             }
@@ -255,7 +255,7 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaCancelNonceFor, admin_ua_cancel_nonce_for, "UACancelNonceFor" { target: s => "target", lane: s => "lane" }
 }
 
-/// A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+/// A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -409,7 +409,7 @@ impl Admin {
         })
     }
 
-    /// Signs a rescue-vault operation (CTR-GOV-25): the typed data `scaas-ua` builds from the named fields
+    /// Signs a rescue-vault operation (CTR-GOV-0025): the typed data `scaas-ua` builds from the named fields
     /// (`rescue_vault_typed_data`, the vault's chain-neutral domain), signed by the admin's native EVM key; the review is the
     /// operation itself. `Argument`: `seq` 0, a zero rescuer, a new admin that is not a native UA, a key that is not an EVM key.
     pub async fn sign_rescue_vault(&self, req: RescueVault) -> Result<SignedRescue, SdkError> {
@@ -467,7 +467,7 @@ impl Admin {
             return Err(SdkError::Argument);
         }
         // a native (address) auditor of a PQZ token: refused up front (controller call, owner auto-run 2026-11-19); a native id
-        // holds no PQZ key (CTR-UA-32), so the token refuses it at `_keyOf` before the consent is read
+        // holds no PQZ key (CTR-UA-0032), so the token refuses it at `_keyOf` before the consent is read
         if want == "pqz" && matches!(req.signer, KeyRef::Native { .. } | KeyRef::Imported { .. }) {
             return Err(SdkError::PqzAuditorNative);
         }

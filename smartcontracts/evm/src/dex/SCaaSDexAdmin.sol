@@ -66,7 +66,7 @@ abstract contract SCaaSDexGovernance is ReentrancyGuardTransient, GovernanceBase
 
 /// @title SCaaSDexGovernanceModule: the DEX's governance module (named D until owner ruling R7, 2026-11-10; T66b, spec §4.2,
 ///        owner 2026-11-09 ruling (a)): its 26 entries (22 governance; the four powers `setMarket`, `setExchangeTarget`,
-///        `setListedOnly`, `setFeeSplit` since round 3zb + 3zc, O8, CTR-TOK-30 Change), reached only by DELEGATECALL from the DEX's
+///        `setListedOnly`, `setFeeSplit` since round 3zb + 3zc, O8, CTR-TOK-0030 Change), reached only by DELEGATECALL from the DEX's
 ///        stubs (M2; `validBits` is `pure` and reads nothing), no guard of its own (the stub's `_forward` holds it, M3), no
 ///        state of its own (M6): it writes `scaas.dex` and `scaas.governance` at the DEX's slots. UNAUDITED.
 contract SCaaSDexGovernanceModule is SCaaSDexGovernance, SCaaSDexCore {
@@ -191,14 +191,14 @@ contract SCaaSDexGovernanceModule is SCaaSDexGovernance, SCaaSDexCore {
         _renounceAdminBody(chainUid_);
     }
 
-    // ------------------------------------------------------------------ the powers (O8, CTR-TOK-30 Change; bodies moved verbatim)
+    // ------------------------------------------------------------------ the powers (O8, CTR-TOK-0030 Change; bodies moved verbatim)
 
     /// @dev The DEX's factory: this module's immutable, equal to the DEX's (its constructor checks `factory()`).
     function _factoryAt() internal view override returns (address) {
         return _FACTORY;
     }
 
-    /// @dev A power: the holder's chain word (CTR-GOV-28 Change, `_holderOnChain`) before the use and any write.
+    /// @dev A power: the holder's chain word (CTR-GOV-0028 Change, `_holderOnChain`) before the use and any write.
     function _power(uint8 bit, bytes32 chainUid_) private returns (DexStorage storage) {
         GovernanceUse.use(bit, _holderOnChain(bit, chainUid_), 0);
         return _s();
@@ -228,13 +228,13 @@ contract SCaaSDexGovernanceModule is SCaaSDexGovernance, SCaaSDexCore {
         _setFeeSplit(_power(GovernanceBits.FEE_ROUTING, chainUid_), relayerSharePpm_, treasury_);
     }
 
-    /// @notice Lists or delists an interaction target or an executor (CTR-DEX-23).
+    /// @notice Lists or delists an interaction target or an executor (CTR-DEX-0023).
     function setExchangeTarget(address target, bool listed, bytes32 chainUid_) external onlyDelegated {
         _power(GovernanceBits.LISTING, chainUid_).exchangeTarget[target] = listed;
         emit ISCaaSDex.ExchangeTargetSet(target, listed);
     }
 
-    /// @notice DEX-wide listed-only mode for the exchange path (CTR-DEX-23); a leg's `LISTED_POOLS` asks the same.
+    /// @notice DEX-wide listed-only mode for the exchange path (CTR-DEX-0023); a leg's `LISTED_POOLS` asks the same.
     function setListedOnly(bool on, bytes32 chainUid_) external onlyDelegated {
         _power(GovernanceBits.LISTING, chainUid_).listedOnly = on;
         emit ISCaaSDex.ListedOnlySet(on);

@@ -54,7 +54,7 @@ fn group(t: u16) -> Group {
             (w, k, kk)
         })
         .collect();
-    members.sort_by_key(|(_, k, _)| k.ua().unwrap()); // CTR-UA-09: members in id order
+    members.sort_by_key(|(_, k, _)| k.ua().unwrap()); // CTR-UA-0009: members in id order
     let st = MsigStructure {
         threshold: t,
         members: members
@@ -646,7 +646,7 @@ fn clear_forms(seed32: &[u8; 32]) -> [String; 2] {
 }
 
 /// The operator's balance-cache box of `4242` opened by `k` (the same `seed32`). Not `dec`: a release build has no raw decrypt
-/// (ARCH-POS-13, T15c).
+/// (ARCH-POS-0013, T15c).
 fn decrypts(g: &Group, k: &PqzKey) -> Result<Value, Error> {
     let b = g.pqz.seal_balance_cache(b"4242").unwrap();
     Ok(serde_json::from_slice(&k.open_balance_cache(b.as_bytes())?).unwrap())

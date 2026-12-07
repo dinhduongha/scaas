@@ -14,7 +14,7 @@ marked as such.
 
 **The question.** Today an `msig` that holds a PQZ account depends on one **operator**, who holds the PQZ key
 (`seed32` → MLWE secret `s`). The operator sees the balance and is the only party that can prove a spend
-([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). How far can we get toward:
+([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). How far can we get toward:
 
 - **(C) threshold decryption:** no single party can read the balance; t-of-n parties jointly decrypt `acc` and credits,
   for viewing and for building the next statement;
@@ -58,8 +58,8 @@ reasoning; [estimate] our paper arithmetic; [unverified] could not be checked. S
 ### 2.1 Roles
 
 - **Operator** (today): derives `seed32` in its key worker, holds `s`, decrypts, builds statements and proofs
-  ([CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13)). Spending also needs the `msig` m-of-n signature over
-  `authDigest` ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)), so the operator can read but cannot spend
+  ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)). Spending also needs the `msig` m-of-n signature over
+  `authDigest` ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)), so the operator can read but cannot spend
   alone [repo].
 - **Parties** (this note): the n key holders of a threshold design, naturally the `msig` members. **Quorum**: the t
   parties that take part in one decryption or one proof.
@@ -116,7 +116,7 @@ fresh ciphertext and about 2 for an accumulated balance.
 | Debit total | `T = acc ± Σ window + Trivial(shieldIn)` | **no**: built by the contract from state ([§7.4](../contracts/pq-zero-knowledge.md#transfer)) | public |
 | Outputs | `u = Aᵀr + e1`, `v_t`, `v_f = pk_fᵀr + e2_f + Δ·d′`, `v_a` | **no**: public keys and the prover's randomness `r, e1, e2` | the statement builder |
 | New balance digits | `d′` with `Σ M_i 16^i = b′ + v + fee` (row 7) | through `M` only | the prover |
-| PQZL / PQZH witness | `s_f, e_f, r, e1, e2_*, d, d′, M, c, e_T` (`R_TX`, [CTR-PQZ-26](../contracts/pq-zero-knowledge.md#CTR-PQZ-26)) | `s_f, e_f, e_T` are key-dependent; `M` balance-dependent; the rest is the prover's choice | the prover |
+| PQZL / PQZH witness | `s_f, e_f, r, e1, e2_*, d, d′, M, c, e_T` (`R_TX`, [CTR-PQZ-0026](../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) | `s_f, e_f, e_T` are key-dependent; `M` balance-dependent; the rest is the prover's choice | the prover |
 
 So: the re-encryption of the new balance needs no key at all; the key enters a spend only through **decrypting `T`**
 (`M` and `e_T`) and through rows 1 and 6 of the relation (`pk_f = A·s_f + e_f`, `v_T − u_Tᵀs_f = Δ·M + e_T`) [repo].
@@ -137,7 +137,7 @@ So: the re-encryption of the new balance needs no key at all; the key enters a s
 | PQZL garbage terms `h`, `t`, `v` | quadratic in `s` and `y` | local degree-2 products, opened with a re-randomisation |
 | PQZL `HighBits(w)` and the hint | non-linear on mask-dependent values | local after `w` opens inside the quorum (§5.2) |
 | Fiat–Shamir (`SHAKE128` chain for PQZL, Keccak chain for PQZH) | non-linear | **public inputs only**: computed in clear ([transcript](../contracts/pq-zero-knowledge.md#transcript)) |
-| Hedged prover randomness (`SHAKE(secret ‖ statement ‖ rnd32)`, [CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)) | non-linear in the witness | replaced by joint randomness (§5.5) |
+| Hedged prover randomness (`SHAKE(secret ‖ statement ‖ rnd32)`, [CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)) | non-linear in the witness | replaced by joint randomness (§5.5) |
 | PQZH Reed–Solomon encoding, linear test `q`, proximity test `w` | linear | local |
 | PQZH quadratic test `h` | degree 2 | local products, opened |
 | PQZH Merkle leaves `keccak(salt ‖ column)` | non-linear on secret columns | Keccak inside MPC (§5.3) |
@@ -146,7 +146,7 @@ So: the re-encryption of the new balance needs no key at all; the key enters a s
 ### 3.3 Why the noise must never open, not even inside the quorum
 
 A sender knows its own `r, e1, e2`. For a credit to the account the decryption noise is, per coefficient,
-`h_i = (eᵀr − sᵀe1)[i] + e2[i]` ([CTR-PQZ-04](../contracts/pq-zero-knowledge.md#CTR-PQZ-04)), an **exact integer linear
+`h_i = (eᵀr − sᵀe1)[i] + e2[i]` ([CTR-PQZ-0004](../contracts/pq-zero-knowledge.md#CTR-PQZ-0004)), an **exact integer linear
 equation** in the 2·n unknowns `(s, e)` with coefficients the sender chose. Anyone who sees `w` (or a partial decryption
 without protection) and also crafted the credit gets 16 such equations per credit [inference]. After `⌈2n/16⌉` credits
 the system is square and plain Gaussian elimination over the rationals returns the key [estimate]:
@@ -158,14 +158,14 @@ the system is square and plain Gaussian elimination over the rationals returns t
 | `n2560-kmax16384` | 2,560 | 320 |
 | `n2816-kmax65536` | 2,816 | 352 |
 
-Credits are never refused and a zero-amount credit is legal ([CTR-PQZ-06](../contracts/pq-zero-knowledge.md#CTR-PQZ-06)),
+Credits are never refused and a zero-amount credit is legal ([CTR-PQZ-0006](../contracts/pq-zero-knowledge.md#CTR-PQZ-0006)),
 so this costs an insider a few hundred cheap transfers. The same holds for the account's own debits whenever one party
 knows their randomness. Even noisy versions (rounded or partly hidden noise) fall to least squares: integer LWE without
 modular reduction is easy ([Bootle et al., ePrint 2018/822](https://eprint.iacr.org/2018/822), ASIACRYPT 2018) [paper].
 Today this is harmless because the operator already holds `s`; in any threshold design it is the first thing to get right.
 **Consequence:** `w`, the noise and `e_T` stay secret-shared from start to end; only `M` (and the finished proof) may
 open. This is the PQZ form of the IND-CPA^D concern the spec already cites
-([Li–Micciancio, ePrint 2020/1533](https://eprint.iacr.org/2020/1533)) [paper], and of [CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)'s
+([Li–Micciancio, ePrint 2020/1533](https://eprint.iacr.org/2020/1533)) [paper], and of [CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)'s
 "noise never leaves the device".
 
 ```mermaid
@@ -330,10 +330,10 @@ a decryption of the same ciphertext and inherit the same noise problem [inferenc
   `msig` this is the natural mode for building statements [inference].
 - **Never derive the account's encryption randomness from a key every member holds.** `v_f` is decryptable by whoever
   knows its `r`. If `r` came from a key all members hold (as `seed_enc` comes from `pqzKeySeed` today,
-  [CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)), any single member could re-derive `r` from the salt in the
+  [CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)), any single member could re-derive `r` from the salt in the
   op blob and read every post-debit balance without the quorum. For a threshold account `r` must be fresh per debit and
   kept by the quorum (shared, or sealed to it) for a later `SENDER_S` opening; the memo keystream of
-  [CTR-PQZ-23](../contracts/pq-zero-knowledge.md#CTR-PQZ-23) has the same issue. Both are client rules: open question Q4
+  [CTR-PQZ-0023](../contracts/pq-zero-knowledge.md#CTR-PQZ-0023) has the same issue. Both are client rules: open question Q4
   (§9) [inference].
 
 ### 4.7 Contract impact, key setup and operating rules
@@ -347,13 +347,13 @@ a decryption of the same ciphertext and inherit the same noise problem [inferenc
     wallet-derived seed can always be derived again), computes `s, e, pk` and the `R_REG` proof, deals Shamir shares of
     `(s, e)` to the parties and (A)'s k-of-n shares of `seed32` as the break-glass backup, then deletes everything.
     Trust: the dealer's deletion. Deviates from the derivation rule of
-    [CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13) for `msig` holders (Q2).
+    [CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013) for `msig` holders (Q2).
   - **DKG:** joint random bits → CBD shares → norm check `‖s‖ ≤ β_s` by a secure comparison → `pk` opens → `R_REG` by a
     threshold prover (§5). A sum of independently chosen short shares would fail `R_REG`'s norm bound, so the DKG must
     sample the exact distribution in MPC [inference]. There is then no `seed32`, so (A) has nothing to back up; the shares
     are the backup.
 - **Existing accounts cannot become operator-free.** The operator's key is derived from its wallet and can be derived
-  again; PQZ keys do not rotate ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13), (B) rejected). A threshold account is a
+  again; PQZ keys do not rotate ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013), (B) rejected). A threshold account is a
   new `msig` UA with a fresh key, funded by a confidential transfer the old operator proves [repo] [inference].
 
 ```mermaid
@@ -380,7 +380,7 @@ sequenceDiagram
 | Receiver / auditor opening `R_DR` | PQZL or PQZH (PQZH at `n2304-kmax4096` and `n2560-kmax16384` is registration and disclosure only) | yes | yes, if openings are wanted |
 | Sender opening `R_DS` | either | **no**: witness `r, e1, e2_t` | no: needs only the stored randomness (§4.6) |
 
-Source: [§7](../contracts/pq-zero-knowledge.md#71-state-per-ua-token), [CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12),
+Source: [§7](../contracts/pq-zero-knowledge.md#71-state-per-ua-token), [CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012),
 `docs/decisions.md` (C0-2, 2026-10-27) [repo]. So (D) is mainly a **PQZL** question.
 
 ### 5.2 PQZL (LNP22 through the LaZer fork)
@@ -442,7 +442,7 @@ proof field, the output **is** a PQZL proof with the honest prover's distributio
 and `proofSystemId` accept it unchanged and no new vectors are needed [inference]. Any change to σ, to `M`, to the
 mask distribution or to the bounds would change what honest proofs look like but not the verifier; a change to the
 bounds or the transcript is a new `proofSystemId` with new vectors and the full gate
-([CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09)) [repo].
+([CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009)) [repo].
 
 ### 5.3 PQZH (Ligero)
 
@@ -525,18 +525,18 @@ nothing measured]:
 `proofSystemId` and the vectors stay as they are [inference]. A multiparty prover cannot reproduce the frozen proof bytes,
 because those come from the single prover's hedged randomness; its test is "every output verifies under `pqz_verify`,
 `pqz_verify_fast` and the precompile" plus distribution tests, not byte equality. The bump rule of
-[CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09) concerns what the verifier accepts, so a second prover with
+[CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009) concerns what the verifier accepts, so a second prover with
 joint randomness needs no new id (Q6) [inference].
 
 **Two prover rules a multiparty prover cannot follow as written** [repo]: (1) the hedged masks
 `SHAKE128("SCAAS-PQZ-PROVER-RND-V2" ‖ rnd32 ‖ wh ‖ hash0)` with `wh` a hash of the witness
-([CTR-PQZ-19](../contracts/pq-zero-knowledge.md#CTR-PQZ-19)): replaced by contributions from every party's CSPRNG (sound if
+([CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)): replaced by contributions from every party's CSPRNG (sound if
 one party is honest); (2) `seed_enc` and the memo keystream derived from `pqzKeySeed` (§4.6). Both need an owner ruling
 before a build (Q4, Q6).
 
 **Latency and the inline window.** A debit is proved against `p`; a bystander can force a re-prove of any debit still in
 flight about 22 blocks after its entries were made (the accepted residual of
-[CTR-PQZ-08](../contracts/pq-zero-knowledge.md#CTR-PQZ-08), C0-6) [repo]. A multiparty prover must stay well under that,
+[CTR-PQZ-0008](../contracts/pq-zero-knowledge.md#CTR-PQZ-0008), C0-6) [repo]. A multiparty prover must stay well under that,
 about 110 s at 5 s blocks, or it can be starved by a sustained flood (liveness only) [inference].
 
 ```mermaid
@@ -561,9 +561,9 @@ sequenceDiagram
 |---|---|---|---|---|
 | H1. Threshold decryption, one prover still holds the key | viewing without the operator online | the prover decrypts anything: **no confidentiality gain** against it | (C)'s cost | none |
 | H2. Key shares provisioned into a TEE that decrypts and proves | the key and balance from every member and from the host software | the TEE vendor's attestation keys and the hardware: TEE.Fail extracted keys from SGX, TDX and SEV-SNP with a DDR5 bus interposer under 1,000 USD, and both vendors call physical attacks out of scope ([BleepingComputer, 2025-10-28](https://bleepingcomputer.com/news/security/teefail-attack-breaks-confidential-computing-on-intel-amd-nvidia-cpus)) [vendor] | one prover's | none |
-| H3. View keys per member | members see the balance without the operator | not available as such: credits are encrypted to the account key only; the auditor copy is one per token and sees every account ([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24)) | — | would need protocol changes |
-| H3′. Operator-attested verifiable views | members get the balance with proof, without trusting the operator's word | the operator still sees everything; members verify `R_DR` proofs off chain: one for the latest fresh `v_f`, one per later credit (`verifyTransferAmount` already exists for legs, [CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)) | about 31 KB and one `R_DR` prove per item | none |
-| H4. Split the balance over n accounts with n operators | no single operator sees the total | each operator sees its part and its flows; spends above one part need several debits; (A) per account | n× registration, keeping, rollovers | none: n `msig` UAs need distinct structures (e.g. distinct weights), since the id hashes threshold, members and weights ([accounts.md](../contracts/accounts.md#CTR-UA-07)) |
+| H3. View keys per member | members see the balance without the operator | not available as such: credits are encrypted to the account key only; the auditor copy is one per token and sees every account ([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024)) | — | would need protocol changes |
+| H3′. Operator-attested verifiable views | members get the balance with proof, without trusting the operator's word | the operator still sees everything; members verify `R_DR` proofs off chain: one for the latest fresh `v_f`, one per later credit (`verifyTransferAmount` already exists for legs, [CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)) | about 31 KB and one `R_DR` prove per item | none |
+| H4. Split the balance over n accounts with n operators | no single operator sees the total | each operator sees its part and its flows; spends above one part need several debits; (A) per account | n× registration, keeping, rollovers | none: n `msig` UAs need distinct structures (e.g. distinct weights), since the id hashes threshold, members and weights ([accounts.md](../contracts/accounts.md#CTR-UA-0007)) |
 | H5. (A) plus (C) | the break-glass key and threshold viewing | (A)'s k shares rebuild `seed32`; normal viewing needs t parties | (C) plus (A) | none |
 
 Notes [inference]:
@@ -591,12 +591,12 @@ itself. **(B)'s objection is resolved by (A).** This note does not mark (B) appr
 
 ### 7.1 What already works without a contract change: rotation as a new UA
 
-[CTR-UA-13](../contracts/accounts.md#CTR-UA-13) defines rotation as "a new UA + moving the funds". With (A) that becomes
+[CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013) defines rotation as "a new UA + moving the funds". With (A) that becomes
 possible without the old operator [inference]:
 
 1. k members rebuild `seed32_v`; the reconstructor becomes the new operator.
 2. It registers a **new `msig` UA** with a fresh PQZ key and its `R_REG`. An `msig` id is `keccak256(TAG(msig) ‖ keyData)`
-   over the threshold, the members and their weights ([accounts.md](../contracts/accounts.md#CTR-UA-07)), so the same
+   over the threshold, the members and their weights ([accounts.md](../contracts/accounts.md#CTR-UA-0007)), so the same
    members and weights give the same id: the new structure must differ, for example through other weights or another
    single-key UA of one member [repo] [inference].
 3. It moves the whole balance by a confidential transfer, proved under `s_v` and authorized by the old `msig`'s m-of-n.
@@ -609,7 +609,7 @@ the new key automatically: that is its whole value.
 ### 7.2 Path (A) + rotation (near term)
 
 **Why rotate after reconstruction at all.** After (A) the old operator still knows `s_v`. It cannot spend, because every
-spend needs the `msig`'s m-of-n ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). It can still read everything
+spend needs the `msig`'s m-of-n ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). It can still read everything
 encrypted under version v, which, without rotation, includes **every future credit and every future balance** of the
 account. Rotation to v+1 stops that: new credits and the migrated balance are encrypted to `pk_{v+1}` [inference].
 
@@ -625,7 +625,7 @@ account. Rotation to v+1 stops that: new credits and the migrated balance are en
 1. **Reconstruct.** k members combine their (A) shares of `seed32_v`; the reconstructor is the new operator.
 2. **Register version v+1.** A fresh `seed32_{v+1}`, `pk_{v+1}` and its `R_REG` proof; the record is signed by the
    `msig`'s m-of-n; the new version becomes current only once it is proven, because tokens accept only proven keys
-   ([CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13)). New (A) shares of `seed32_{v+1}` go to the members; v's
+   ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)). New (A) shares of `seed32_{v+1}` go to the members; v's
    shares are kept.
 3. **New credits go to v+1.** The token puts the key of the version that is current when a credit executes into that
    credit's statement; a sender that proved against `pk_v` just before the switch gets `ProofRejected` and re-proves
@@ -655,13 +655,13 @@ sequenceDiagram
 
 The UA KEM key is the template: its records are `(ua, version, kemPk)`, signed by the UA, written once, in any order,
 never overwritten, with `kemKeyOf(ua)` the highest version and `kemKeyAt(ua, version)` any stored one
-([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); ua-rs derives one KEM key per version (`WalletHandle::kem_key(version)`
+([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); ua-rs derives one KEM key per version (`WalletHandle::kem_key(version)`
 on branch `ua-rs-sign`) [repo]. A PQZ key differs in two ways: each version needs its own `R_REG` proof, and credits need
 one unambiguous current version.
 
 **Registry** [inference]:
 
-| Item | Today ([CTR-UA-16](../contracts/accounts.md#CTR-UA-16)) | Versioned model |
+| Item | Today ([CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016)) | Versioned model |
 |---|---|---|
 | Storage | one PQZ key pointer per record, written once (`UAPqzKeySet`) | `pqzKeyAt(ua, version)` → pointer and `proven`; version 0 is today's key |
 | Current | the only key | `pqzKeyOf(ua)` → the highest **proven** version and its number |
@@ -692,10 +692,10 @@ one unambiguous current version.
 key bytes and which `T` the contract writes there, so the relation, the layout and the transcript are unchanged: **same
 `proofSystemId`, no new pqz-core vectors, no full gate** [inference]. If a version word were put into the statement header
 or the transcript instead, that would be a layout change: a new `proofSystemId`, new vectors in every client and the full
-gate ([CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09)). Not recommended.
+gate ([CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009)). Not recommended.
 
 **Auditor.** A migration is a transfer: under `FULL` the auditor gets a copy of the migrated amount; it already rebuilds
-balances by bookkeeping, so it learns nothing new ([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24)) [inference].
+balances by bookkeeping, so it learns nothing new ([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024)) [inference].
 
 ### 7.4 Path C/D + rotation (later): proactive refresh or a new key
 
@@ -714,7 +714,7 @@ With the key shared among the parties (§4.7), most events need **no new key**:
 | One device or share lost or suspected (fewer than t exposed) | yes | no |
 | A share holder replaced, `msig` membership unchanged | yes, as long as fewer than t shares of the old period can ever be combined (the others deleted theirs) | no |
 | t or more shares of one period exposed, or the whole key exposed (a dealer that kept it, a TEE breach, an (A) reconstruction, a former operator) | no: they decrypt everything under that key, future credits included | **yes**, then migration |
-| `msig` membership (the authorizers) changes | — | the id holds the members: a new UA anyway ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)) |
+| `msig` membership (the authorizers) changes | — | the id holds the members: a new UA anyway ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)) |
 
 Under C/D, a rotation needs a new key generated without a single holder (a DKG with exact CBD sampling in MPC and a
 threshold `R_REG`, or a dealer who deletes, §4.7) and a migration debit proved under v **by the quorum**: that is (D). With
@@ -740,7 +740,7 @@ threshold `R_REG`, or a dealer who deletes, §4.7) and a migration debit proved 
   change the node's allow-lists (`typed.rs`, `guard.rs`) per kind and both directions; ua-rs and clientkeys gain the
   version in records and statements; typed-record vectors are regenerated [repo] [inference].
 - **Families.** One rule on every chain: wherever a family's registry carries PQZ keys it carries versions the same way;
-  today PQZ runs only where its precompile exists ([CTR-PQZ-01](../contracts/pq-zero-knowledge.md#CTR-PQZ-01)) [repo].
+  today PQZ runs only where its precompile exists ([CTR-PQZ-0001](../contracts/pq-zero-knowledge.md#CTR-PQZ-0001)) [repo].
 
 **Recommendation.** (1) **Now, no contract change:** document the client procedure "(A) reconstruct → rotate as a new UA"
 (§7.1) as the recovery path for a lost, refusing or compromised operator; it needs only (A). (2) **Spec the versioned model
@@ -798,12 +798,12 @@ plan task or contract change follows from this note until the owner asks.
 1. **Q1. Output of a decryption: the quorum or a designated viewer?** Recommendation: quorum output when a spend is
    being built (the members approve the amounts anyway), designated output for viewing; the service decides per request
    with the members' consent.
-2. **Q2. Key generation for a threshold `msig` holder.** CTR-PQZ-13 derives `seed32` from a wallet's BIP-39 seed; a
+2. **Q2. Key generation for a threshold `msig` holder.** CTR-PQZ-0013 derives `seed32` from a wallet's BIP-39 seed; a
    threshold account needs a **fresh random** `seed32`, dealt once and deleted, with (A)'s backup. Recommendation: allow it
    for `msig` holders, dealer first, DKG later.
 3. **Q3. Existing `msig` accounts.** They cannot become operator-free (the operator can derive the key again; no rotation,
    (B)). Recommendation: confirm that threshold applies to new accounts only, with migration by a confidential transfer.
-4. **Q4. Encryption randomness and memo for threshold accounts.** CTR-PQZ-19 and CTR-PQZ-23 derive `seed_enc` and the
+4. **Q4. Encryption randomness and memo for threshold accounts.** CTR-PQZ-0019 and CTR-PQZ-0023 derive `seed_enc` and the
    memo keystream from `pqzKeySeed`; deriving them from any key one member holds lets that member read every post-debit
    balance. Recommendation: fresh randomness per debit, kept by the quorum for `SENDER_S`; no memo, or a memo key held
    jointly.
@@ -833,7 +833,7 @@ plan task or contract change follows from this note until the owner asks.
   and `SET.md`; the generated `pqz_tx_params.h`; the PQZL Rust prover (`proof/abdlop.rs`, `tbox.rs`, `quad.rs`); the PQZH
   prover and constraint system (`ligero.rs`, `cs.rs`); `pqz-core/README.md` §5 (recorded prove times);
   [decisions.md](../decisions.md) (C0-2, C0-5, PQZH per-transaction cap); the survey. For §7:
-  [accounts.md](../contracts/accounts.md) CTR-UA-13, CTR-UA-16, CTR-UA-32; [evm.md](../networks/evm.md) (deploy sizes);
+  [accounts.md](../contracts/accounts.md) CTR-UA-0013, CTR-UA-0016, CTR-UA-0032; [evm.md](../networks/evm.md) (deploy sizes);
   `smartcontracts/evm/size-baseline.json`; `smartcontracts/evm/runs/2026-11-04-ua-mtx-merge-deploy-gas.txt`; plan
   `docs/superpowers/plans/2026-11-04-ua-mtx-merge.md`; on branch `ua-rs-sign`, `clients/ua-rs/src/wallet/kem.rs`
   (`kem_key(version)`) and plan `2026-11-05-ua-rs-sign.md` (MD-11).
@@ -845,8 +845,8 @@ plan task or contract change follows from this note until the owner asks.
 
 ## 11. Sources
 
-Repository [repo]: [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (§4.1–4.3, §6, §7, §8, CTR-PQZ-03 to -26);
-[accounts.md](../contracts/accounts.md) (CTR-UA-07, -13, -16, -32); [evm.md](../networks/evm.md); [decisions.md](../decisions.md) (2026-10-27 C0-2, C0-5);
+Repository [repo]: [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (§4.1–4.3, §6, §7, §8, CTR-PQZ-0003 to -0026);
+[accounts.md](../contracts/accounts.md) (CTR-UA-0007, -0013, -0016, -0032); [evm.md](../networks/evm.md); [decisions.md](../decisions.md) (2026-10-27 C0-2, C0-5);
 `pqz-core/params/sets/<set>/{set.toml, set.json, SET.md, PQZH.md, pqz_tx_params.h}`; `pqz-core/pqzl/rust/src/proof/`;
 `pqz-core/pqzh/ligero/src/`; `pqz-core/pqzl/src/pqz_sv.c`; `pqz-core/README.md`; the survey
 [pq-mpc-threshold.md](pq-mpc-threshold.md).
@@ -1151,7 +1151,7 @@ audit (owner 2026-11-06, pending).
 
 ### 12.6 Who a decryption oracle exposes: every key holder, not only MPC (2026-11-06)
 
-[ARCH-POS-13](../decisions.md#ARCH-POS-13) (owner): never a decryption oracle. The oracle is a property of decrypting a
+[ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (owner): never a decryption oracle. The oracle is a property of decrypting a
 ciphertext someone else chose, so it reaches every PQZ key, whoever holds it:
 
 | Holder | Who holds the key | Who can use an oracle | Effect |
@@ -1168,7 +1168,7 @@ usable now but is safe against outsiders only once the library has no oracle lef
 stays open, so PQZ MPC for account keys stays unused.
 
 **"No decrypt path reachable over the network" (code audit, 2026-11-06) means only this:** nothing in the repository
-listens on a network and passes what it receives to a decrypt function. `scaas-node` has no decrypt code (NODE-GEN-01);
+listens on a network and passes what it receives to a decrypt function. `scaas-node` has no decrypt code (NODE-GEN-0001);
 ua-rs, ua-c and the bindings are libraries with no server; zether-prover has one CLI that reads a balance over RPC;
 `pqz-cli serve` is SPECIFIED, not built. It is **not** a safety claim. The libraries expose `dec`, `proveDisclose` and
 the spend commands on caller-supplied ciphertexts (F1–F3), so one line in an application outside the repository makes a
@@ -1198,7 +1198,7 @@ sits under both as the safety net.
 | | **Operator mode** (now) | **MPC mode** (later) |
 |---|---|---|
 | Who holds the key | one operator, whole | nobody whole; one share per member |
-| Viewing | the operator decrypts on path (A); the reading layer checks chain state (ARCH-POS-13) | the quorum decrypts by threshold, on the proof path only (token created with `legProof = CALLDATA`, research [pqz-leg-proof-option.md](pqz-leg-proof-option.md)) |
+| Viewing | the operator decrypts on path (A); the reading layer checks chain state (ARCH-POS-0013) | the quorum decrypts by threshold, on the proof path only (token created with `legProof = CALLDATA`, research [pqz-leg-proof-option.md](pqz-leg-proof-option.md)) |
 | Spending | the operator proves; the UA's `msig` layer gates on chain | needs the MPC PQZL prover (D): research (§8, §12.2) |
 | Status | **built** (T16a, T16b on `ua-rs-sign`) | research: leg proofs in progress, MPC prover not started |
 | k-of-n `seed32` backup | yes: when the operator is lost or replaced | yes: when leg proofs are lost |

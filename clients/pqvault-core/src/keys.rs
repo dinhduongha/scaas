@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqVault's key schedule (spec §6.2–§6.4, §6.8, §6.10; CLI-PQV-09) on the SDK's key handles: every KEM, HKDF, Argon2id and
+//! PqVault's key schedule (spec §6.2–§6.4, §6.8, §6.10; CLI-PQV-0009) on the SDK's key handles: every KEM, HKDF, Argon2id and
 //! AEAD step is one call of `scaas_sdk::app_core::AppCore`, run by `scaas-ua` in its key memory (C1). Nothing here holds a key
 //! byte: `K_e`, `P_k`, `K_v`, `kInfo`, `kPrev`, `bk` and `kFile` are `AppKey` handles of one usage each. The bytes that come
 //! out are ciphertexts, the 60-B key wraps, and the plaintexts the caller asked to open. UNAUDITED.
@@ -31,7 +31,7 @@ pub fn wrap_aad(vault: B32, epoch: B32, member: B32, key_id: u64) -> Vec<u8> {
 }
 
 /// `K_e` wrapped to `member`'s KEM key at `key_id`, read by the SDK from the registry of `chain` (a read that feeds a
-/// decryption, ARCH-POS-15).
+/// decryption, ARCH-POS-0015).
 pub async fn wrap_to(
     net: &dyn crate::Net,
     chain: &str,
@@ -276,8 +276,8 @@ pub fn encrypt_item(
 }
 
 /// The item a ciphertext holds under `kv` at `x`: its length, the tag, the padding, canonical JSON, each field typed by the
-/// table and parsed inside the plaintext's secret buffer (CLI-PQV-16 H1). Every failure is the one local `Unreadable`
-/// (ARCH-POS-13: nothing says which check failed, and nothing is sent).
+/// table and parsed inside the plaintext's secret buffer (CLI-PQV-0016 H1). Every failure is the one local `Unreadable`
+/// (ARCH-POS-0013: nothing says which check failed, and nothing is sent).
 pub fn decrypt_item(
     core: &AppCore,
     kv: &Arc<AppKey>,
@@ -295,7 +295,7 @@ pub fn decrypt_item(
     pt.with(Item::from_plaintext).map_err(|_| Error::Unreadable)
 }
 
-/// A `file` item's key (spec §6.8, C14): `seal_key` of the file key (the generic file seal's `File` handle, CLI-UAL-65: the
+/// A `file` item's key (spec §6.8, C14): `seal_key` of the file key (the generic file seal's `File` handle, CLI-UAL-0065: the
 /// key `seal_for_arweave` drew) under `kFile = HKDF(K_v, "…/file" ‖ vaultId ‖ epochId ‖ itemId ‖ be32(version))`, usage
 /// `KeyWrap`, never under `K_v` itself; the wrap's usage byte is `File` (4).
 pub fn seal_file_key(

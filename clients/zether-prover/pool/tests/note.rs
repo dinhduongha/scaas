@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-28, ZAP-33, ZAP-64, ZAP-7: the note, its leaf and owner, the nullifiers with `poolId`, `ρ′`, `wMemo`, the trees.
+//! ZAP-0028, ZAP-0033, ZAP-0064, ZAP-0007: the note, its leaf and owner, the nullifiers with `poolId`, `ρ′`, `wMemo`, the trees.
 
 use ark_bls12_381::Fr;
 use ark_ff::Zero;
@@ -55,7 +55,7 @@ fn right_pair_position() {
     let cm = leaf(v1, label1, right1);
     assert_eq!(cm, hash2(tag::LEAF, left1, right1));
     assert_ne!(cm, hash2(tag::LEAF, right1, left1));
-    // PASSED and PAIR differ for one (a, ρ) (ZAP-33)
+    // PASSED and PAIR differ for one (a, ρ) (ZAP-0033)
     assert_ne!(pair_right(true, f(1), f(2)), pair_right(false, f(1), f(2)));
     assert_eq!(pair_right(true, f(1), f(2)), hash2(tag::PASSED, f(1), f(2)));
     assert_eq!(rho_next(f(9)), hash2(tag::RHO, f(9), Fr::zero()));
@@ -63,7 +63,7 @@ fn right_pair_position() {
     assert_eq!(owner(f(9), f(4)), hash2(tag::OWNER, f(9), f(4)));
 }
 
-/// ZAP-28: one key set `(ask, nk)` and two diversifiers give two addresses, each
+/// ZAP-0028: one key set `(ask, nk)` and two diversifiers give two addresses, each
 /// `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)` (computed here from `hash2` alone); one `d` twice gives one
 /// address (the control).
 #[test]

@@ -21,7 +21,7 @@ leg, auditor copy, op 7 legs) comes with a proof that the contract verified, so 
 holder's library (`ua-rs`) or an MPC quorum member then decrypts only sums of at most `K_MAX` proven parts, fetched from
 any source, after checking each proof itself; a result still goes only to the key holder.
 
-**Inputs taken as given:** [ARCH-POS-13](../decisions.md#ARCH-POS-13) (owner: never a decryption oracle); the 8·K
+**Inputs taken as given:** [ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (owner: never a decryption oracle); the 8·K
 rounding oracle and the open in-quorum oracle of [pqz-threshold-decrypt-prove.md](pqz-threshold-decrypt-prove.md)
 §12.1, §12.5, §12.6; the no-oracle fix spec (`docs/superpowers/specs/2026-11-06-no-decryption-oracle.md` on branch
 `ua-rs-sign`), which chose option (A) "proven state, checked where the chain is read" with reading-layer duties R1 to R6
@@ -35,7 +35,7 @@ paper arithmetic.
 | Question | Answer |
 |---|---|
 | Q1 Does a valid proof per part plus `≤ K_MAX` parts remove the §12.1 oracle? | **Yes, for the key** [inference]: every proven part decrypts to the digits its prover chose, whatever `s` is, so an answer is a function of the ciphertext, never of `s`. The proof must bind the digit range `[0, 16)`; without it the relation says nothing. It does **not** make a composition authentic: a source can still omit or add parts, which is a balance-privacy matter, not a key one (§3.3). |
-| Q2 The holder's own `v_f` and a rolled `acc`? | The re-encryption check with CTR-PQZ-19's derived randomness works for op 1 / op 7 debits and leaks nothing about `s`, but **fails for burn and refresh** (fresh randomness) and needs the seed (not available to a quorum). The holder's own debit proof covers every debit, once its `T` is published (§4). `acc` is rebuilt from its proven parts, never decrypted as given. |
+| Q2 The holder's own `v_f` and a rolled `acc`? | The re-encryption check with CTR-PQZ-0019's derived randomness works for op 1 / op 7 debits and leaks nothing about `s`, but **fails for burn and refresh** (fresh randomness) and needs the seed (not available to a quorum). The holder's own debit proof covers every debit, once its `T` is published (§4). `acc` is rebuilt from its proven parts, never decrypted as given. |
 | Finding: the debit proof is already the aggregate leg proof | `R_TX` / `R_TXM` / `R_BURN` rows 2, 3, 4, 5 prove every ciphertext a debit writes (each leg, each auditor copy, `v_f`). What option (B) lacked was only the sender's `T`. If the token **logs the 640-byte header and `T`** of every debit (≈ 0.15–0.20 M gas), anyone can rebuild the statement and verify the proof from history: **no new relation, no new `proofSystemId`, no precompile change** (§5). We call it *debit-T*. |
 | Q3 The in-quorum MPC oracle of §12.5? | **Closed for the key** if each member verifies every part's proof itself and sums the parts itself before it contributes a partial [inference]. Left: which sums the quorum agrees to open (a policy and privacy matter) and the fallback when proofs are lost (§9.2, owner decision). |
 | Q4 Sizes and gas at the four sets | A standalone leg proof ≈ `R_DS` + 0.5 KB (29.5 / 31.3 / 33.5 / 36.5 KB); one per leg costs ≈ 4.2–4.5 M gas each, so op 1 with the auditor, op 7 M ≥ 2 with the auditor and op 7 M ≥ 4 without no longer fit 2^24. One aggregated proof per transaction fits every form but op 7 M = 8 (with the auditor never; without it only at the low estimate). debit-T fits every form that fits today (§6). PQZH cannot carry any extra proof (calldata cap); debit-T needs none. |
@@ -51,7 +51,7 @@ SCaaS nodes archiving debits and the sender handing `P` over are rejected as kee
 
 **Why chain state is safe today** [repo]. Every ciphertext enters PQZ state with a proof of exact norms; the noise of a sum
 of `K_MAX` units is at most `K_MAX · B_FRESH` (worst case over proven norms), below `Δ/2`, and the decryption is unique
-([pq-zero-knowledge.md §4.3](../contracts/pq-zero-knowledge.md#noise), [CTR-PQZ-03](../contracts/pq-zero-knowledge.md#CTR-PQZ-03)):
+([pq-zero-knowledge.md §4.3](../contracts/pq-zero-knowledge.md#noise), [CTR-PQZ-0003](../contracts/pq-zero-knowledge.md#CTR-PQZ-0003)):
 "an accepted state never decrypts wrongly or fails". The §12.1 oracle needs ciphertexts outside that set: `u` a unit
 polynomial and `v_i = ⌈Δ/2⌉ + off`, so that the rounding of `−s_j[16w + i] + off` near `Δ/2` reveals one coefficient
 per query; 8·K queries recover `s` (288 at `n2304-kmax4096`).
@@ -89,7 +89,7 @@ satisfies the registered norms [repo, §4.3]. So [inference]:
 3. **Formal status.** This is the classical "encrypt, then prove knowledge of the plaintext" route to chosen-ciphertext
    security (Naor–Yung 1990; Sahai 1999; Shoup–Gennaro 1998 for ElGamal with a Fiat–Shamir proof) [paper]. A full proof
    for PQZ needs simulation-sound extractability of the Fiat–Shamir proof under adaptive queries; PQZL absorbs the
-   statement digest first (strong Fiat–Shamir, CTR-PQZ-19 `hash0`) [repo], the property whose absence broke weak
+   statement digest first (strong Fiat–Shamir, CTR-PQZ-0019 `hash0`) [repo], the property whose absence broke weak
    Fiat–Shamir uses (Bernhard–Pereira–Warinschi 2012) [paper]. No such proof exists for LNP22 / LaZer in our reading:
    **an audit item, not a claim**.
 
@@ -129,7 +129,7 @@ proof covers it.
 
 | Way | Works for | Key-safe? | Notes |
 |---|---|---|---|
-| (i) **Re-encryption check**: re-derive `r, e1, e2_f` from `pqzKeySeed`, the counter and the published salt (CTR-PQZ-19); require `u_0 = Aᵀr + e1` byte-exact and `v_f − pkᵀr − e2_f ∈ Δ·[0, 16)^16`; read `d′` from it | op 1, op 7 | yes: `s` is never used; the reject depends on a PRF equality the source cannot guess and on the digits | **fails for burn and refresh**: their randomness is fresh CSPRNG output, not derived (CTR-PQZ-19, owner 2026-10-13). A source that keeps the real `u_0` and adds `Δ·k` to one `v_f` coefficient is accepted or refused depending on the holder's digit (a balance bit, not a key bit). A quorum has no seed, so it would need the HKDF inside MPC. |
+| (i) **Re-encryption check**: re-derive `r, e1, e2_f` from `pqzKeySeed`, the counter and the published salt (CTR-PQZ-0019); require `u_0 = Aᵀr + e1` byte-exact and `v_f − pkᵀr − e2_f ∈ Δ·[0, 16)^16`; read `d′` from it | op 1, op 7 | yes: `s` is never used; the reject depends on a PRF equality the source cannot guess and on the digits | **fails for burn and refresh**: their randomness is fresh CSPRNG output, not derived (CTR-PQZ-0019, owner 2026-10-13). A source that keeps the real `u_0` and adds `Δ·k` to one `v_f` coefficient is accepted or refused depending on the holder's digit (a balance bit, not a key bit). A quorum has no seed, so it would need the HKDF inside MPC. |
 | (ii) **The holder's own debit proof** (`R_TX` / `R_TXM` / `R_BURN`, rows 2 and 4) | every debit | yes; only someone with `s_f` can make a proof whose statement has `pk_f` = the holder's key (row 1) | needs that debit's `T`, as for credits: §5 |
 | (iii) A standalone proof for `v_f` on every debit | every debit | yes | one more proof per debit (≈ 4.2 M gas, §6) |
 
@@ -138,7 +138,7 @@ Hofheinz–Hövelmanns–Kiltz 2017 [paper]); it is a MAC-like check of the hold
 `SENDER_S` disclosure path of the no-oracle spec §4.6 [repo].
 
 **A rolled or materialised `acc`** is the last debit's `v_f` plus the entries rolled since, by addition mod `q`
-(CTR-PQZ-08) [repo]. The library never decrypts the materialised words as given: it rebuilds `acc` from the parts
+(CTR-PQZ-0008) [repo]. The library never decrypts the materialised words as given: it rebuilds `acc` from the parts
 (`v_f` checked as above, each credit proven, each TRIVIAL entry rebuilt) and may compare the bytes, or the `accHash`,
 with what a source supplies. For display it can decrypt each part alone (one unit each, so `K_MAX` never binds); a debit's
 `T` has `unitsOf(T) ≤ K_MAX` by the contract's own rule.
@@ -238,7 +238,7 @@ is slower. Not measured.
 
 **What a wallet really verifies.** Only the parts of the current balance: the last debit and the entries since its
 `p`. Each part may be cached by the wallet, but nothing relies on that cache (owner 2026-11-06, §14): the bulk cost above is what a
-reinstalled wallet pays (§15). The pending queue is unbounded (CTR-PQZ-06), so a decoy flood makes a fresh restore verify more proofs;
+reinstalled wallet pays (§15). The pending queue is unbounded (CTR-PQZ-0006), so a decoy flood makes a fresh restore verify more proofs;
 each decoy costs its sender a debit and pays the victim `decoyFee`, as today.
 
 **History expiry** (EIP-4444): proofs, payloads and logs are in block bodies and receipts, which expire; state does not.
@@ -365,7 +365,7 @@ debit-T applies unchanged: the wallet verifies the Ligero proof (≈ 250 KB per 
 
 ### 11.4 Zether
 
-Zether's lifted ElGamal has no key-recovery oracle (ARCH-POS-13) [repo]; its transfer proof also contains the sender's
+Zether's lifted ElGamal has no key-recovery oracle (ARCH-POS-0013) [repo]; its transfer proof also contains the sender's
 balance ciphertext (Σ row `A_bal` over `D_acc`, [zether.md §8.1](../contracts/zether.md)) [repo], so a "proof per leg"
 would have the same shape problem. The rule's privacy side is met by (A). **Not needed for Zether**; Zether ≠ PQZ, so
 nothing here applies to it.
@@ -460,7 +460,7 @@ in between, and `shieldIn_k`.
 
 **How the proof binds `T`** [repo]. `T` sits verbatim in the statement after the keys (op 1: 271, op 7: 481, burn and
 refresh: 604); the signed `PqzAuth` covers it through `bodyHash = keccak256(statement[640:])` (`authDigest`, 839–851); the
-precompile verifies the proof over the whole statement (PQZL absorbs the statement digest first, CTR-PQZ-19). No hash of
+precompile verifies the proof over the whole statement (PQZL absorbs the statement digest first, CTR-PQZ-0019). No hash of
 `T` is stored or logged today, and none is needed: a wrongly rebuilt `T` makes the verification fail, as in §5.
 
 ### 14.2 The minimal change
@@ -468,7 +468,7 @@ precompile verifies the proof over the whole statement (PQZL absorbs the stateme
 1. **Stop the two deletions** (`PqzCore.sol` 863, `PqzStateLib.sol` 106). `cleared` and `floor` keep their updates, so
    `floor` still bounds an un-roll to `INLINE_MAX` and `cleared` only marks where the contract stops reading. No existing
    slot moves.
-2. **One record per debit**, written in `_debit`, keyed by the debit's `entryRef` (the CTR-PQZ-23 id; a burn computes it in
+2. **One record per debit**, written in `_debit`, keyed by the debit's `entryRef` (the CTR-PQZ-0023 id; a burn computes it in
    `_sent` and today discards it, 555): `debitRec[entryRef] = { blob(160) ‖ p(64), shieldIn }`, the second word written
    only when `shieldIn ≠ 0`. `uOff` / `vOff` are not stored: `v_f` is at `blobLength − VP`, and `u` at 0 for a burn or
    refresh blob (length exactly `CTP`) and at 16 for a transfer blob (always longer). A one-word variant `blob ‖ Δp(32) ‖
@@ -514,9 +514,9 @@ owner's word.
 
 - **Per credit:** +32 B, kept for good. Its 97,920 state gas was paid when the credit was written, and clearing never
   gave it back. **Per debit:** +32 B, or +64 B with `shieldIn`. Today's op 1 blob with the auditor is 11,052 / 13,572 /
-  16,348 / 19,380 B (CTR-PQZ-07), so the growth per debit is under 0.6 %. Per account the growth is `32 · (credits +
+  16,348 / 19,380 B (CTR-PQZ-0007), so the growth per debit is under 0.6 %. Per account the growth is `32 · (credits +
   debits)` B: 32 MB for 10^6 credits [estimate].
-- **The unbounded queue** (CTR-PQZ-06): every decoy now leaves 32 B for good. As today, each decoy costs its sender a debit
+- **The unbounded queue** (CTR-PQZ-0006): every decoy now leaves 32 B for good. As today, each decoy costs its sender a debit
   and pays the victim `decoyFee`. This reverses the reason given in [pq-zero-knowledge.md §7.4](../contracts/pq-zero-knowledge.md#transfer)
   ("keeps state from growing by 32 B per credit forever") and in the state spec (§5.5), so it is a rule change and needs a
   decisions entry.
@@ -526,7 +526,7 @@ owner's word.
   already follows from today's units check.
 - **Code size:** two loops go; one store, the view and the optional event come in, which is a few hundred bytes in
   `PqzTransferLib` (17,697 B), `PqzBurnLib` (10,074 B) and `PqzStateLib`, plus the view's selector on the tokens. The
-  largest PQZ token row, `WrappedPqzRegulatedToken`, is 62,285 B, far under the 131,072 B ceiling (CTR-GOV-19)
+  largest PQZ token row, `WrappedPqzRegulatedToken`, is 62,285 B, far under the 131,072 B ceiling (CTR-GOV-0019)
   [estimate].
 - **A wallet without a server:** to rebuild a third party's `T` itself, a wallet fetches the `Δp` entries. Usually that is
   1 to 16 (13–213 KB at `n2304-kmax4096`). The worst case is `K_MAX − 1` entries: 11 MB / 55 MB / 264 MB / 1.25 GB, against
@@ -544,7 +544,7 @@ owner's word.
   do not change, so no relation vectors and no full gate. New vectors are needed only for the record and the rebuild.
 - **Immutability:** a new catalogue version of the PQZ kinds and libraries; nothing deployed changes. All chains are
   test-only, so no migration.
-- **One rule on every chain:** PQZ tokens exist only on EVM. Soroban has none (NET-SOR-26), and the other families' trees
+- **One rule on every chain:** PQZ tokens exist only on EVM. Soroban has none (NET-SOR-0026), and the other families' trees
   hold no PQZ token [repo]. If one is ever built, the same rule applies there (keep the entries, one record per debit),
   but holding state costs differently [inference]: Soroban's persistent entries need TTL extension (archived entries can
   be restored), NEAR locks balance per stored byte (deleting would release it), and Algorand boxes raise the minimum
@@ -587,14 +587,14 @@ them as given [inference unless tagged]:
    matters for an audit.
    - **Its own last debit:** for op 1 and op 7, `v_f` is checked by the re-encryption check of §4 (i). That needs the
      seed, the counter and the salt from the blob, all in state, and no `P`. For a **burn or refresh** it is not: their
-     randomness is fresh (CTR-PQZ-19), so today the only proof-based check is the holder's own `P`, which after a
+     randomness is fresh (CTR-PQZ-0019), so today the only proof-based check is the holder's own `P`, which after a
      reinstall exists only in history [repo, §4]. §15.3 removes that need.
    - **An MPC quorum** has no seed, so it needs `P` for its own last debit of every kind (§4).
 2. **Who could keep it, and the owner's rulings.**
    - The recipient's wallet, keeping the material on arrival: **rejected as the keeper** (owner 2026-11-06). A wallet can
      be wiped and reinstalled; a local cache is a convenience nothing relies on.
    - The sender handing `P` to the recipient over a memo-like channel: **rejected by the owner (2026-11-06)** as not done
-     and not reasonable. No such channel exists today either [repo]: the sealed memo is 41 B on chain (CTR-PQZ-23).
+     and not reasonable. No such channel exists today either [repo]: the sealed memo is 41 B on chain (CTR-PQZ-0023).
    - Nodes SCaaS runs (`scaas-node`, an archive of debit transactions): **rejected by the owner (2026-11-06)**, not related
      to the node's job.
    - The chain itself: its full nodes keep block bodies for as long as the chain's configuration says. For chains SCaaS
@@ -630,7 +630,7 @@ log**, in place of logging `header ‖ T`; the owner accepted keeping every pend
 | D2-1 | Contracts: drop the two deletions, add the record, the view and the header log. Forge tests: `T` rebuilt from state equals the statement's `T` after random runs of credits, shields (same-block merges included), rollovers, un-rolls, op 1, op 7, burn, refresh and unwrap. Pin `scaas.pqz`; size gate at four sets; gas pins old → new after measurement (the owner's word) | 3–4 (in place of §12 R2) |
 | D2-2 | Vectors: the record word and one rebuild row, at the default set and one other; the rebuild in `ua-rs` and `ua-c` | +1–2 |
 | D2-3 | ~~Node: the indexer serves `T` and archives the debit transaction~~, dropped (owner 2026-11-06: no node archive); any client or server rebuilds `T` from state | 0 |
-| D2-4 | Docs: `pq-zero-knowledge.md` §7.1, §7.4, CTR-PQZ-07; a decisions entry reversing the deletion; the Vietnamese copies | +1 |
+| D2-4 | Docs: `pq-zero-knowledge.md` §7.1, §7.4, CTR-PQZ-0007; a decisions entry reversing the deletion; the Vietnamese copies | +1 |
 | | **debit-T in this form, in all** | **≈ 13–20** (§12 without R5, R2 replaced by D2-1, plus D2-2 and D2-4); §15's own-debit tag adds 2–4 |
 
 **Owner questions**
@@ -651,7 +651,7 @@ SCaaS nodes do not archive it, and the holder cannot be asked to act periodicall
 debit material come from, or how can the need for it be avoided, without trusting the state reader of path (A)?
 
 **The trade-off** [inference]. A decrypt is key-safe when every part is a proven ciphertext (§3.1). Either the reader
-vouches that the parts are chain state, which the contract proved (path (A), [ARCH-POS-13](../decisions.md#ARCH-POS-13)),
+vouches that the parts are chain state, which the contract proved (path (A), [ARCH-POS-0013](../decisions.md#ARCH-POS-0013)),
 or the holder checks the evidence itself. Evidence the holder can check alone is of two kinds only: a proof, or a value
 keyed by the holder's own secret. Anything else (a flag, a hash or a counter in state) is again trust in whoever read the
 state. Every option below is one of the three.
@@ -695,7 +695,7 @@ endpoint or mirror of the chain can serve it: forged calldata only makes the ver
   [repo]; Ethereum mainnet has none. What matters there is what the chain's own nodes are configured to keep. Nethermind
   keeps every body and receipt unless an operator turns `History.Pruning` on, and the ancient barriers do not apply to
   such chains [web, inference].
-- **The SCaaS testnet:** the `rpc` node runs archive for state ([NET-EVM-10](../networks/evm.md#NET-EVM-10)) [repo]. The
+- **The SCaaS testnet:** the `rpc` node runs archive for state ([NET-EVM-0010](../networks/evm.md#NET-EVM-0010)) [repo]. The
   node configs of the stack (outside this repository) set no `History` section, so Nethermind's default keeps every block
   body and receipt [inference]. That is a default, not a stated rule: a config change or a reset of the testnet ends it.
   **22776** is the owner's alone. **Customer chains** choose for themselves. In all three cases, keeping block bodies is a
@@ -709,7 +709,7 @@ N1 any better than N2: a cold wallet's own last debit is just as old.
 
 **(b) as asked: derive burn and refresh randomness as op 1 does.** Burn and refresh use fresh randomness today because
 their header salt is 0, so a counter-derived seed would repeat `r` and `e2_f` across two builds at one `sendCounter`
-for different balances (CTR-PQZ-19, owner 2026-10-13) [repo]. With a fresh 16-byte salt per build in the salt word
+for different balances (CTR-PQZ-0019, owner 2026-10-13) [repo]. With a fresh 16-byte salt per build in the salt word
 (`16 zero bytes ‖ salt`, as for transfers) and in the blob, the collision argument goes away: two builds differ in the
 salt. The derivation is `seed_enc` with a label of its own for these forms (controller naming). After a reinstall the
 holder derives `r, e1, e2_f` from the seed, the counter and the salt, requires `u′ = Aᵀr + e1` byte for byte, computes
@@ -729,7 +729,7 @@ noise in `z`, since `e2_f` is known.
 - **What changes anyway:** `pqz-stmt` lists the salt word of a burn and a refresh as a zero word (`zero_words`,
   `pqz-core/stmt/src/lib.rs`) [repo]. Allowing a salt changes the set of statements the precompile accepts, so the plugin
   is rebuilt on every chain that ships it. `pqz-stmt` is on the full-gate list, so a full gate is run at four sets. The
-  burn and refresh vectors are regenerated in every client, and CTR-PQZ-19 is rewritten with a decisions entry (it
+  burn and refresh vectors are regenerated in every client, and CTR-PQZ-0019 is rewritten with a decisions entry (it
   reverses the owner's 2026-10-13 rule). `PqzAuth` already signs the salt word. A new `proofSystemId` is not forced, since
   the rule asks for one only when a transcript or relation changes. The owner may still want one, because old verifiers
   refuse the new statements; all chains are test-only.

@@ -25,11 +25,11 @@ legacy client); token-verified orders and `mtxSettle` ([trade orders](#trade-ord
 
 ## 1. Order book
 
-<a id="order-book"></a><a id="NODE-DEX-01"></a>**NODE-DEX-01** — **A durable off-chain book, price-time priority,
+<a id="order-book"></a><a id="NODE-DEX-0001"></a>**NODE-DEX-0001** — **A durable off-chain book, price-time priority,
 partial fills.** The venue keeps one book per market, with limit (GTC), IOC and FOK orders and partial fills; the book
-survives restarts ([NODE-DEX-14](#NODE-DEX-14)); settlement goes through the node's ordinary job path (claim CAS,
+survives restarts ([NODE-DEX-0014](#NODE-DEX-0014)); settlement goes through the node's ordinary job path (claim CAS,
 journal before send, replacement, gap-fill — no second send channel). The DEX contract itself is
-[CTR-DEX-01](../contracts/dex.md#CTR-DEX-01); what the venue sends it is [NODE-DEX-15](#NODE-DEX-15).
+[CTR-DEX-0001](../contracts/dex.md#CTR-DEX-0001); what the venue sends it is [NODE-DEX-0015](#NODE-DEX-0015).
 
 **Single writer**: the node (one process per chain, book under a `tokio::Mutex`). A client never edits `remaining`; it
 only mirrors order and trade states from feed items ([persistence](#persistence)).
@@ -39,7 +39,7 @@ only mirrors order and trade states from feed items ([persistence](#persistence)
 <a id="markets"></a>Markets `(base, quote)` are admin configuration (`/v1/admin/dex/markets`), cross-checked with the
 on-chain `markets(key)` at load and on every poll.
 
-<a id="NODE-DEX-08"></a>**NODE-DEX-08** — **The on-chain market is re-checked every poll** (≤ 30 s); a mismatch
+<a id="NODE-DEX-0008"></a>**NODE-DEX-0008** — **The on-chain market is re-checked every poll** (≤ 30 s); a mismatch
 (listing, fee, recipient) ⇒ the market stops being served (no matching, no intake) until it matches again. Test:
 `setMarket` raises the ppm ⇒ the market stops being served within one poll. Status: today checked only at venue start;
 the per-poll check is **SPECIFIED**. With token-verified orders the DEX holds no fee rate (the rate is each order's
@@ -60,7 +60,7 @@ stop; check `limits_ok(R, O, x, y)` **exactly** as the contract does (`y` the ma
 pushes `y` past O's limit at tiny amounts), never emit a pair the contract would refuse. Resting orders of the same
 maker are **skipped** (self-trade prevention; the contract refuses them too).
 
-<a id="NODE-DEX-05"></a>**NODE-DEX-05** — **Rounding dust: skip and remove dust makers.** Who is the dust decides the
+<a id="NODE-DEX-0005"></a>**NODE-DEX-0005** — **Rounding dust: skip and remove dust makers.** Who is the dust decides the
 next step: `x == R.rem` ⇒ the **maker** is dust ⇒ skip R (`i += 1; continue`) and keep matching deeper orders; `x <
 R.rem` ⇒ the **taker** is dust ⇒ stop, O's remainder rests. A maker with `R.rem · R.buy < R.sell` (cannot buy one unit at
 its own price) is **removed from the book** (state `filled`, note `dust`; on chain the remainder is worthless). Test: a
@@ -73,14 +73,14 @@ dust ask at the head + a deeper ask ⇒ an incoming bid matches the deeper ask; 
   (one taker, several makers) is atomic, so FOK aggregates the makers it crosses or settles nothing, and its remainder
   never rests. Partial fill is the default for every other kind. A remainder that still crosses after matching (its
   makers' minimum fills could not be met) is cancelled, never left as a locked crossed book; an order handed back that
-  may not take (signed fee under the taker rate) rests. Built (P5), [NODE-DEX-15](#NODE-DEX-15).
+  may not take (signed fee under the taker rate) rests. Built (P5), [NODE-DEX-0015](#NODE-DEX-0015).
 - Resting orders are never FOK/IOC (they do not rest).
 
-<a id="NODE-DEX-09"></a>**NODE-DEX-09** — **IOC matches a single maker on Move and Solana.** Sui, Aptos and Solana close
+<a id="NODE-DEX-0009"></a>**NODE-DEX-0009** — **IOC matches a single maker on Move and Solana.** Sui, Aptos and Solana close
 an IOC at its **first** fill, so the matcher has a per-family flag `ioc_single_maker` (on for Sui/Aptos/Solana) that
 treats IOC like FOK's single counterpart. Required before non-EVM books are served. Cargo test.
 
-<a id="NODE-DEX-07"></a>**NODE-DEX-07** — **The committed balance includes unsettled fills.** At intake, Σ
+<a id="NODE-DEX-0007"></a>**NODE-DEX-0007** — **The committed balance includes unsettled fills.** At intake, Σ
 `remaining` of every open order of the same (maker, sellToken) **plus the new
 order**, **plus fills already matched whose trade is not yet `settled`/`failed`** (funds not yet moved but `remaining`
 already reduced) must be `<= fundable`; cleared when the trade completes. Otherwise a balance of 100 could place 50
@@ -88,13 +88,13 @@ orders of 100. Test: balance 100, ask #1 100 matched and pending ⇒ ask #2 100 
 counts only resting orders.)
 
 The venue computes no DEX fee: the fee is each order's signed `fee` rate, charged by the DEX once per order per
-settlement on what it receives and rounded up ([CTR-DEX-11](../contracts/dex.md#CTR-DEX-11)), so `fundable` is the sold
-side alone; the venue applies its per-role rates at intake ([NODE-DEX-15](#NODE-DEX-15)).
+settlement on what it receives and rounded up ([CTR-DEX-0011](../contracts/dex.md#CTR-DEX-0011)), so `fundable` is the sold
+side alone; the venue applies its per-role rates at intake ([NODE-DEX-0015](#NODE-DEX-0015)).
 
 
 ## 3. Token-verified orders
 
-<a id="trade-orders"></a><a id="NODE-DEX-15"></a>**NODE-DEX-15** — **The venue settles role-free `TradeOrder`s with
+<a id="trade-orders"></a><a id="NODE-DEX-0015"></a>**NODE-DEX-0015** — **The venue settles role-free `TradeOrder`s with
 `mtxSettle`, one taker against one or more makers, and arranges the roles itself.** Status: **BUILT** (P5). The
 contract side — the struct, the token's checks, the DEX's payout and conservation — is
 [contracts/dex.md](../contracts/dex.md) and [contracts/metatx.md](../contracts/metatx.md); this rule is what the venue
@@ -105,11 +105,11 @@ does with it.
   `batch`, `nonce`, `validUntil`) signed in the **sell token's** EIP-712 domain (`salt = chain_uid`); the token verifies
   it and moves funds only into `dex`, with no allowance. When the sell token is an outside token the same struct is
   signed in the DEX's domain as a `DexOrder` (`dex` = the DEX, `ESCROW` refused) and pulled under the holder's
-  allowance to the DEX's `DexPuller` ([CTR-DEX-22](../contracts/dex.md#CTR-DEX-22)); intake reads `allowance(from, puller)`. The venue takes each token's form from the DEX's factory: SCaaS (the token-verified `TradeOrder`, shape 1) iff
+  allowance to the DEX's `DexPuller` ([CTR-DEX-0022](../contracts/dex.md#CTR-DEX-0022)); intake reads `allowance(from, puller)`. The venue takes each token's form from the DEX's factory: SCaaS (the token-verified `TradeOrder`, shape 1) iff
   `versionOf(token).version != 0` on `factory()`, else outside (shape 0); never from the order, the client, the DEX's
   `tokenKind` (0 for a pair never listed) or a release's deprecation.
-- <a id="closed-markets"></a><a id="NODE-DEX-20"></a>**NODE-DEX-20** — **Which markets are served: bit 29**
-  ([CTR-DEX-32](../decisions.md#ctr-dex-32--markets-open-by-default-bit-29-closed_markets-closes-them)). The venue
+- <a id="closed-markets"></a><a id="NODE-DEX-0020"></a>**NODE-DEX-0020** — **Which markets are served: bit 29**
+  ([CTR-DEX-0032](../decisions.md#ctr-dex-0032--markets-open-by-default-bit-29-closed_markets-closes-them)). The venue
   reads the DEX's `features()` at start: bit 29 `CLOSED_MARKETS` set, a client market is served only when the DEX lists
   the pair (`marketListed(base, quote)`), the others wait; clear, every client market is served (open markets, the
   default). An unread bit serves nothing (fail closed). A market whose own check is unread at start (a transport error on
@@ -118,7 +118,7 @@ does with it.
   creation and only ever cleared; the watcher reads it from the DEX only, never from a token) makes the venue re-read the
   bit live before its cursor moves (an unread bit fails the round, read again) and, open, serve the waiting markets. A
   market served late gets the start loads first: each token's shape by the factory, its regulated legs
-  ([NODE-DEX-11](#NODE-DEX-11): pause, list halt, eligibility alert), the client's resting rows of it and their
+  ([NODE-DEX-0011](#NODE-DEX-0011): pause, list halt, eligibility alert), the client's resting rows of it and their
   unmined fills; an unread load fails the round, read again. On a closed DEX the exchange path's tokens
   must be `tokenKnown` (the DEX's own check; the venue plans no exchange). The liquidity guard classifies inputs the same
   way (`versionOf` on the DEX's factory). Tests `market_rule_follows_bit_29_and_the_factory`,
@@ -131,13 +131,13 @@ does with it.
   order that rests may later be a maker. One settlement is atomic; one `mtxSettle` call carries one or more
   settlements, each tried on its own. The venue binds a settlement to its own lane: `relayer` of every leg is 0 or that
   lane (home-bound markets require the lane, [intake](#intake)).
-- **Minimum fill** ([CTR-DEX-14](../contracts/dex.md#CTR-DEX-14), owner 2026-10-29: no protocol floor). Every order
+- **Minimum fill** ([CTR-DEX-0014](../contracts/dex.md#CTR-DEX-0014), owner 2026-10-29: no protocol floor). Every order
   in a settlement fills at least its signed `minFill` unless the fill closes its remainder (once every earlier fill is
   mined): a maker joins only with a fill ≥ its `minFill` (or its whole remainder), else deeper makers are tried; a
   settlement needs the taker's `minFill`, else an IOC taker is cancelled and a GTC taker rests. An order fills in any
-  number of settlements; the dust rule ([NODE-DEX-05](#NODE-DEX-05)) applies to remainders. **Junk fills are venue
+  number of settlements; the dust rule ([NODE-DEX-0005](#NODE-DEX-0005)) applies to remainders. **Junk fills are venue
   policy:** no maker leg whose base-token amount is below the market's `min_base_amount` ([intake](#intake)) unless it
-  closes the order, no settlement worth less than its gas; `depth` / `ticker` keep an order whose minimum fill in base units (an ask's `minFill`, a bid's `ceil(minFill · receiveAmount / amount)`, [CLI-SGN-35](../clients/signers-clientkeys.md#CLI-SGN-35))
+  closes the order, no settlement worth less than its gas; `depth` / `ticker` keep an order whose minimum fill in base units (an ask's `minFill`, a bid's `ceil(minFill · receiveAmount / amount)`, [CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035))
   exceeds `min_base_amount` in a separate `min_fill` bucket, never in best bid / ask. Status **BUILT** (DEX round,
   2026-10-30, T11, `dex.rs`, `dex/venue.rs`): `min_fill` returns the signed `minFill`; the matcher skips a maker
   leg whose base amount is below the market's `min_base_amount` unless the leg closes the order on chain; `Book::depth`
@@ -150,51 +150,51 @@ does with it.
 - **Fees.** An order signs one `fee` (ppm, ≤ 1 %): the DEX fee rate it accepts on what it receives, whatever role it
   plays. The DEX charges `ceil(receiveFill · fee / 10⁶)` once per order per settlement and pays it out in the same call
   per its admin's split — the relayer share to the lane that submitted, the rest to the treasury
-  ([CTR-DEX-03](../contracts/dex.md#CTR-DEX-03), [CTR-DEX-11](../contracts/dex.md#CTR-DEX-11)). Maker and taker
+  ([CTR-DEX-0003](../contracts/dex.md#CTR-DEX-0003), [CTR-DEX-0011](../contracts/dex.md#CTR-DEX-0011)). Maker and taker
   pricing is venue policy: per market `maker_fee_ppm` and `taker_fee_ppm`; an order whose signed `fee` is below the
   rate of the role it would play is not matched in that role (an incoming order below the taker rate that would cross
   is refused at intake, `FEE_TOO_LOW`; a resting order below the maker rate is never selected as a maker). There is no
   separate relayer fee: the lane's income is its share. On managed markets each split recipient must be eligible for
-  the regulated legs ([NODE-DEX-11](#NODE-DEX-11)).
+  the regulated legs ([NODE-DEX-0011](#NODE-DEX-0011)).
 - **Fill state and cancels.** A `TradeOrder`'s fill state (`pulled[orderHash]`) and its cancels live on the sell
   token: `mtxCancelOrder` per order, `mtxInvalidateNonces` per order lane (`batch` of the order, which is not the
   meta-transaction lane of the same name); a `DexOrder`'s on the DEX (`mtxCancelOrders`, `mtxInvalidateNonces`).
   Cancels never expire. The venue removes a cancelled order from the book at once and submits the on-chain cancel on
   the right contract ([routes](#routes)); the watcher closes it on the mined event.
-- **Committed balance.** [NODE-DEX-07](#NODE-DEX-07) counts `amount − pulled` of every open order of the same
+- **Committed balance.** [NODE-DEX-0007](#NODE-DEX-0007) counts `amount − pulled` of every open order of the same
   `(from, sell token)` plus unsettled fills; the fee is on the received side, so it adds nothing there.
 - **Simulation and attribution.** Before the job is written the venue simulates the whole `mtxSettle` from its lane;
   token and DEX errors carry the `orderHash` (`BelowMinFill`, `PriceLimit`, `OrderClosed`, `WrongRelayer`, …), so the
-  order at fault is known ([NODE-DEX-02](#NODE-DEX-02)); a failing settlement fails alone. BUILT: named orders and
+  order at fault is known ([NODE-DEX-0002](#NODE-DEX-0002)); a failing settlement fails alone. BUILT: named orders and
   unhealthy makers (signature checked as `SigCheck` does) drop in one round, else each SCaaS leg's `mtxTrade` is probed;
   no evidence ⇒ `503` (drops written first), never the taker's `400`. A remainder closes only with no fill unmined.
 
 Why: the token verifies the signer's own limits against the fill figures, so a maker needs no allowance and an EOA
-never grants one ([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)); orders without roles let the same signed
+never grants one ([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)); orders without roles let the same signed
 order rest and later take. Cost: two transfers per leg (into the DEX, out to the destination). An order fills in any
-number of settlements, each at least its `minFill` ([CTR-DEX-14](../contracts/dex.md#CTR-DEX-14)).
+number of settlements, each at least its `minFill` ([CTR-DEX-0014](../contracts/dex.md#CTR-DEX-0014)).
 
 Built (P5, `dex.rs`, `dex/venue.rs`): `ESCROW` is refused at intake (Path B is not built by the venue); the gas of
 every `mtxSettle` job is sized by a simulation that settles each planned settlement (an empty `MatchFailed` is gas);
-the venue's own `SCaaSDexV1` line is in `legacy/p5/`. Not built: the per-poll market re-check (NODE-DEX-08).
+the venue's own `SCaaSDexV1` line is in `legacy/p5/`. Not built: the per-poll market re-check (NODE-DEX-0008).
 
-<a id="NODE-DEX-16"></a>**NODE-DEX-16** — **The venue serves only DEXes on the chain profile's DEX list.** Status:
-**BUILT** (P5) for the chain's `dex` (one per chain). An order whose `dex` is not on the chain's DEX list ([NET-ALL-24](../networks/README.md#NET-ALL-24)) is
-refused at intake (`422 DEX_NOT_LISTED`), whatever the market (a listed DEX is `isDex` and of a non-deprecated version, [CTR-DEX-24](../contracts/dex.md#CTR-DEX-24)); an order for a listed DEX that this venue does not run
+<a id="NODE-DEX-0016"></a>**NODE-DEX-0016** — **The venue serves only DEXes on the chain profile's DEX list.** Status:
+**BUILT** (P5) for the chain's `dex` (one per chain). An order whose `dex` is not on the chain's DEX list ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)) is
+refused at intake (`422 DEX_NOT_LISTED`), whatever the market (a listed DEX is `isDex` and of a non-deprecated version, [CTR-DEX-0024](../contracts/dex.md#CTR-DEX-0024)); an order for a listed DEX that this venue does not run
 is answered with that DEX's home ([gossip](#gossip)) or refused. The node never builds, simulates or submits
 `mtxSettle` for an unlisted DEX, never relays an `mtxWrap` whose wrapper is not a registered wrapper of that
 underlying, never routes or replicates a gossiped order naming an unlisted `dex` (validation V4, Ignore), and never
 lists one in depth or homes. A cancel (`mtxCancelOrder`, `mtxInvalidateNonces`) is relayed whatever the `dex`, since it
 only protects the signer. Why: the token requires only that `dex` is a contract, so a contract written to look like a
 DEX can report any fill and take the signed `amount`; the owner accepted that residual risk (2026-10-08) and placed
-the defence off chain — clients refuse to sign for an unlisted `dex` ([CLI-SGN-35](../clients/signers-clientkeys.md#CLI-SGN-35))
+the defence off chain — clients refuse to sign for an unlisted `dex` ([CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035))
 and the node never carries such an order. Cost: a new DEX needs a chain-profile entry before the venue serves it.
 
-<a id="NODE-DEX-83"></a>**NODE-DEX-83** — **A settlement job's state gas is bounded: under Amsterdam its gas limit is at most
-2^24 + `DEX_SETTLE_STATE_GAS` (2^24)** ([ARCH-POS-33](../decisions.md#ARCH-POS-33) (1), owner 2026-11-30; the allowance's
+<a id="NODE-DEX-0083"></a>**NODE-DEX-0083** — **A settlement job's state gas is bounded: under Amsterdam its gas limit is at most
+2^24 + `DEX_SETTLE_STATE_GAS` (2^24)** ([ARCH-POS-0033](../decisions.md#ARCH-POS-0033) (1), owner 2026-11-30; the allowance's
 value a controller call). `TokenCall`'s `TOKEN_GAS` caps an outside-token call's regular gas only
 ([dex.md](../contracts/dex.md)): under EIP-8037 the callee draws state gas from the transaction's reservoir, which no call
-caps, and the reservoir is the gas limit above 2^24. So `mtxSettle`'s sizing ([NODE-LANE-23](submit-lanes.md#NODE-LANE-23):
+caps, and the reservoir is the gas limit above 2^24. So `mtxSettle`'s sizing ([NODE-LANE-0023](submit-lanes.md#NODE-LANE-0023):
 the estimate + 20 %, raised x 1.5 until every settlement settles) never goes past `MAX_TX_GAS + DEX_SETTLE_STATE_GAS`,
 whatever `max_gas_per_tx` and the block allow: a hostile token draws at most that allowance from the reservoir, and the
 relayer pays at most that gas limit for the job. A settlement that settles only above it is refused with the failing
@@ -206,14 +206,14 @@ state, far above a settlement's own (about one new slot per transfer into a fres
 
 ## 4. OrderRouter
 
-<a id="order-router"></a><a id="4-tradeengine"></a><a id="trade-engine"></a><a id="NODE-DEX-17"></a>**NODE-DEX-17** — **The `OrderRouter` executes orders against AMMs through
-`mtxExchange`/`mtxExchangeVia`** ([CTR-DEX-20](../contracts/dex.md#CTR-DEX-20)); off unless the chain enables it. It
+<a id="order-router"></a><a id="4-tradeengine"></a><a id="trade-engine"></a><a id="NODE-DEX-0017"></a>**NODE-DEX-0017** — **The `OrderRouter` executes orders against AMMs through
+`mtxExchange`/`mtxExchangeVia`** ([CTR-DEX-0020](../contracts/dex.md#CTR-DEX-0020)); off unless the chain enables it. It
 routes one order to the best liquidity: the book, AMMs, or both in one hybrid call. For the book it calls the matching
 engine ([§2](#2-matching)), a separate part that is built; the Soroban relay-fee router and `RelayFeeRouter` are other
 things. Named `OrderRouter` by the owner on 2026-11-03 (before: TradeEngine). Status:
 **SPECIFIED** (the planner, quoter, routes, jobs and `GET /v1/dex/exchanges/{ref}` are built in TODO step 6, `OrderRouter`
-EVM; the contracts it drives — [CTR-DEX-27](../contracts/dex.md#CTR-DEX-27), [-28](../contracts/dex.md#CTR-DEX-28),
-[-29](../contracts/dex.md#CTR-DEX-29) — and the node's ABI and call-table rows for the three new entries are built).
+EVM; the contracts it drives — [CTR-DEX-0027](../contracts/dex.md#CTR-DEX-0027), [-28](../contracts/dex.md#CTR-DEX-0028),
+[-29](../contracts/dex.md#CTR-DEX-0029) — and the node's ABI and call-table rows for the three new entries are built).
 Off unless the chain enables it (`order_router.enabled`). Intake: an order on a listed market enters the book; one whose
 pair is no listed market, or whose `receiveToken` is its sell token (a cycle), is exchange-only — never in the book, both
 tokens known, else `TOKEN_NOT_SERVED`. Each tick (`order_router.tick`; also the CoW window):
@@ -230,31 +230,31 @@ tokens known, else `TOKEN_NOT_SERVED`. Each tick (`order_router.tick`; also the 
    outside in the same plan (mode 4). What is left takes a route (mode 2): at most `max_hops` (3) hops, splits, cycles
    for X→X; path (a) when routers suffice, (b) through the listed executor for callbacks.
 3. A listed-market order's outside remainder may be netted with exchange-only counterparts only inside one
-   `mtxExchange` plan (makers then at node-set floors ≥ their limits, [CTR-DEX-21](../contracts/dex.md#CTR-DEX-21)).
+   `mtxExchange` plan (makers then at node-set floors ≥ their limits, [CTR-DEX-0021](../contracts/dex.md#CTR-DEX-0021)).
 4. Floors never below the signed limit; the buffer costs the signer nothing (the surplus comes back). Independent plans
    of a tick go in one `mtxExchangeBatch` (a failing plan only `ExchangeFailed`); hybrids and executor plans one per
    transaction. Simulate, submit as a `call` job, watch the final events (`LegSettled`, `ExchangeLegSettled`,
-   `ExchangeFailed`), attribute failures by the `orderHash` in the revert ([NODE-DEX-02](#NODE-DEX-02)).
+   `ExchangeFailed`), attribute failures by the `orderHash` in the revert ([NODE-DEX-0002](#NODE-DEX-0002)).
 
 Fees by role: an exchange-only order and a hybrid taker pay `taker_fee_ppm`, a maker (book or hybrid) and a resting order
 filled through a route `maker_fee_ppm` (below ⇒ `FEE_TOO_LOW` / not selected). MEV: a private relay where one exists;
 floors bound any loss to surplus; netted flows never reach a pool; the SCaaS testnet has no public mempool. Config:
 `enabled`, `amm` (`{kind: univ2|univ3|univ4, factory, quoter, router}`), `max_hops`, `executor`, `tick`, `buffer`. EVM
 only. A hybrid whose route leaves part of the taker's sell unspent is refunded to the taker if its sold part still meets
-its `minFill` and limit ([CTR-DEX-27](../contracts/dex.md#CTR-DEX-27)); the planner sizes `outsideSell` so this is the
+its `minFill` and limit ([CTR-DEX-0027](../contracts/dex.md#CTR-DEX-0027)); the planner sizes `outsideSell` so this is the
 exception.
 
-<a id="NODE-DEX-18"></a>**NODE-DEX-18** — **The node keeps no surplus: its income is the relayer share of the signed fee**
+<a id="NODE-DEX-0018"></a>**NODE-DEX-0018** — **The node keeps no surplus: its income is the relayer share of the signed fee**
 (owner). Every swap the engine builds sends its output to the DEX, so the contract pays all of it to the signers;
 `GET /v1/dex/exchanges/{ref}` returns the quote at decision time beside the settled `ExchangeLegSettled` figures. With
 `relayer = 0` another submitter may exchange the order; the signed limit still holds and only output it routes outside
 the DEX depends on its honesty — clients therefore keep `relayer` = the venue node.
 
-<a id="NODE-DEX-19"></a>**NODE-DEX-19** — **Liquidity plans are built by the submitter; the node relays them as named fields**
+<a id="NODE-DEX-0019"></a>**NODE-DEX-0019** — **Liquidity plans are built by the submitter; the node relays them as named fields**
 (spec 2026-11-10-dex-liquidity.md §11). In this round a client or a namespace with `allow_call` builds the `LiquidityPlan`
-and its interactions; the node checks and relays it (`mtxLiquidity`, [CTR-DEX-30](../contracts/dex.md#CTR-DEX-30)); the
+and its interactions; the node checks and relays it (`mtxLiquidity`, [CTR-DEX-0030](../contracts/dex.md#CTR-DEX-0030)); the
 `OrderRouter`'s liquidity planner (quotes, routes, the default `relayer` binding) is PLANNED. The node keeps no surplus
-([NODE-DEX-18](#NODE-DEX-18)). A note for relayers: a signer can take proceeds as a fee-free refund by listing the proceeds
+([NODE-DEX-0018](#NODE-DEX-0018)). A note for relayers: a signer can take proceeds as a fee-free refund by listing the proceeds
 token as an input with a tiny pull (the refund of step 7 carries no fee); the fee is the signer's own rate, so nothing is
 stolen, but a relayer that lives on the DEX fee looks at the shape before relaying. A revert `NotLiquidityDex(dex)` from a
 DEX that carries the liquidity mark is gas starvation of the token's capability check: a retry with more gas, never a
@@ -278,28 +278,28 @@ refused; the order open on chain (`pulled`, `minNonce`), its signature valid; th
   still allows `relayer = 0` (open relayers); markets that opt in (`unbound = 1`) accept relayer-unbound resting GTC
   orders, whose makers accept that exposure ([gossip](#gossip)).
 - **DEX listing**: `dex` must be on the chain's DEX list and run by this venue for the market
-  ([NODE-DEX-16](#NODE-DEX-16)); a signed `fee` below the venue's rate for the order's role ⇒ `FEE_TOO_LOW`
-  ([NODE-DEX-15](#NODE-DEX-15)).
+  ([NODE-DEX-0016](#NODE-DEX-0016)); a signed `fee` below the venue's rate for the order's role ⇒ `FEE_TOO_LOW`
+  ([NODE-DEX-0015](#NODE-DEX-0015)).
 - **On-chain cancel** (costs relayer gas): only for orders in the book, at the next poll: an `mtxCancelOrder` job per
   SCaaS order on its sell token, one `mtxCancelOrders` call on the DEX per market (≤ 50); at most 20 on-chain cancels per maker per hour — beyond the cap the order is still removed from the
   book at once (this relayer is the only one that can settle it) but no gas is spent. Cancel-all only when the maker
   still has ≥ 1 open order.
 
-<a id="fault-attribution"></a><a id="NODE-DEX-02"></a>**NODE-DEX-02** — **Failed matches are attributed by evidence,
+<a id="fault-attribution"></a><a id="NODE-DEX-0002"></a>**NODE-DEX-0002** — **Failed matches are attributed by evidence,
 and never guessed.** An `mtxSettle` settlement that fails in simulation is attributed from the revert data of
 `eth_call settleOne(s, relayer)` with `from = DEX`: an `orderHash` in it (token and DEX errors carry one,
-[NODE-DEX-15](#NODE-DEX-15)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
+[NODE-DEX-0015](#NODE-DEX-0015)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
 balance or allowance to the puller, signature) and a maker that can no longer settle is the one at fault; failing
 both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ `503`.
-Built (P5). A `SigCheckGasStarved` revert of a multi-settlement simulation is split and each settlement simulated alone, never retried whole with more gas (CTR-DEX-08). Only a reason that points at the new order
+Built (P5). A `SigCheckGasStarved` revert of a multi-settlement simulation is split and each settlement simulated alone, never retried whole with more gas (CTR-DEX-0008). Only a reason that points at the new order
 answers `400`; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). Not
 built: removing a maker that fails in 2 pairs with 2 different takers; `sync_once` leaves out every leg of a re-matched
 settlement that does not simulate (planned: only the side at fault).
 
-<a id="oog-pairs"></a><a id="NODE-DEX-06"></a>**NODE-DEX-06** — **ERC-1271 orders whose check ran out of gas are never
-restored (PLANNED, Q2 open).** The contract caps an ERC-1271 check ([CTR-DEX-08](../contracts/dex.md#CTR-DEX-08)); built:
+<a id="oog-pairs"></a><a id="NODE-DEX-0006"></a>**NODE-DEX-0006** — **ERC-1271 orders whose check ran out of gas are never
+restored (PLANNED, Q2 open).** The contract caps an ERC-1271 check ([CTR-DEX-0008](../contracts/dex.md#CTR-DEX-0008)); built:
 the venue checks signatures with that cap and restores every failed leg still open and funded. (`_erc1271Gas(signer)`:
-400k for the `SmartKeyAccount` clone codehash, else 50k; exactly 32 bytes of return data; a 7702 designator signs with its own key only, its delegate is never called — `chain::is_contract`, CTR-UA-24, owner ruling D1 of 2026-10-30.)
+400k for the `SmartKeyAccount` clone codehash, else 50k; exactly 32 bytes of return data; a 7702 designator signs with its own key only, its delegate is never called — `chain::is_contract`, CTR-UA-0024, owner ruling D1 of 2026-10-30.)
 
 ## <a id="routes"></a>6. Routes
 
@@ -316,19 +316,19 @@ own `Router` merged into the gateway router, so the auth layer wraps it without 
 | `GET /v1/dex/trades?chain&market` | recent fills (ring of 200 in memory; history from the feed) |
 | `GET /v1/dex/ticker?chain&market` | last price, best bid/ask, volume in the ring |
 | `GET /v1/dex/orders?chain&maker` | open orders of one wallet |
-| `GET /v1/dex/exchanges/{ref}` | an exchange plan's quote at decision time and its settled `ExchangeLegSettled` figures ([NODE-DEX-18](#NODE-DEX-18)); SPECIFIED |
+| `GET /v1/dex/exchanges/{ref}` | an exchange plan's quote at decision time and its settled `ExchangeLegSettled` figures ([NODE-DEX-0018](#NODE-DEX-0018)); SPECIFIED |
 | `GET /v1/dex/depth?…&scope=network`, `GET /v1/dex/homes?chain&market` | network depth and DEX homes ([gossip](#gossip)) |
 
-<a id="NODE-DEX-03"></a>**NODE-DEX-03** — **No WebSocket; clients poll** `depth`/`trades`. A WebSocket server would add
+<a id="NODE-DEX-0003"></a>**NODE-DEX-0003** — **No WebSocket; clients poll** `depth`/`trades`. A WebSocket server would add
 a dependency for no need at the volumes served.
 
 ## 7. Watcher
 
-<a id="watcher"></a><a id="NODE-DEX-04"></a>**NODE-DEX-04** — **The DEX watcher has its own cursor.** One task per
+<a id="watcher"></a><a id="NODE-DEX-0004"></a>**NODE-DEX-0004** — **The DEX watcher has its own cursor.** One task per
 chain with the same finality helpers as the indexer (`finality::{safe_head, next_range, quorum_ok}`) and a **separate
-cursor** (`dex_cursor`) reads, **by emitter** (review C6-3: a log from any other address, a listed outside token included, is dropped, never acted on): leg and failure events from the DEX only, cancel and invalidation from the DEX (outside tokens' orders) or a SCaaS token (only the orders it sells), `UANoncesInvalidated(pad(addr), batch, minNonce)` (review C6-7; it drops the dead shape-0 orders of that lane from the in-memory book; the client store is not sent it) from a SCaaS token (**residual:** `UANoncesInvalidated` updates the in-memory book only; after a restart the dead orders return from the client store until a failed match heals them, bounded per order, gas only, no funds; the cheap closure, checking the nonce floor on chain when the book loads, is not built); the DEX's `LegSettled`, `MatchFailed` (an empty reason reported `out_of_gas`), `ExchangeFailed(ref, reason)` of a failing plan in an `mtxExchangeBatch` ([CTR-DEX-28](../contracts/dex.md#CTR-DEX-28)) — **SPECIFIED**: the ABI declares the event but no watcher decodes it yet; built with the `OrderRouter`, TODO step 6. **Built** (DEX round): `guard::reason_is_out_of_gas`, used by the venue's `revert_name`: an empty reason, or `InteractionFailed(_, _, "")` (a target that ran out of gas), reads as `out_of_gas`, `OrderCancelled`,
+cursor** (`dex_cursor`) reads, **by emitter** (review C6-3: a log from any other address, a listed outside token included, is dropped, never acted on): leg and failure events from the DEX only, cancel and invalidation from the DEX (outside tokens' orders) or a SCaaS token (only the orders it sells), `UANoncesInvalidated(pad(addr), batch, minNonce)` (review C6-7; it drops the dead shape-0 orders of that lane from the in-memory book; the client store is not sent it) from a SCaaS token (**residual:** `UANoncesInvalidated` updates the in-memory book only; after a restart the dead orders return from the client store until a failed match heals them, bounded per order, gas only, no funds; the cheap closure, checking the nonce floor on chain when the book loads, is not built); the DEX's `LegSettled`, `MatchFailed` (an empty reason reported `out_of_gas`), `ExchangeFailed(ref, reason)` of a failing plan in an `mtxExchangeBatch` ([CTR-DEX-0028](../contracts/dex.md#CTR-DEX-0028)) — **SPECIFIED**: the ABI declares the event but no watcher decodes it yet; built with the `OrderRouter`, TODO step 6. **Built** (DEX round): `guard::reason_is_out_of_gas`, used by the venue's `revert_name`: an empty reason, or `InteractionFailed(_, _, "")` (a target that ran out of gas), reads as `out_of_gas`, `OrderCancelled`,
 `NoncesInvalidated` and the market tokens' `OrderCancelled`, `NoncesInvalidated` (BUILT, P5; `UALegSettled`, a shape-1
-leg's `LegSettled` with ids, read the same way, BUILT with UA-5b ([CTR-DEX-26](../contracts/dex.md#CTR-DEX-26)); the
+leg's `LegSettled` with ids, read the same way, BUILT with UA-5b ([CTR-DEX-0026](../contracts/dex.md#CTR-DEX-0026)); the
 venue itself sends shape-0 legs until its UA order intake (UA F5); `ExchangeLegSettled` with P7,
 [indexer-feeds.md#event-normalization](indexer-feeds.md#event-normalization)), writes `dex_range` feed items and advances `dex_cursor`, then removes from the book every order
 closed on chain (cancelled through any relayer, too). `settled` is final: a later `MatchFailed` does not flip it. A
@@ -336,10 +336,10 @@ separate cursor means a DEX ingest fault never blocks payment booking and vice v
 
 ## <a id="persistence"></a>8. Persistence
 
-<a id="persistence"></a><a id="book-store"></a><a id="NODE-DEX-14"></a>**NODE-DEX-14** — **The DEX book lives in the
+<a id="persistence"></a><a id="book-store"></a><a id="NODE-DEX-0014"></a>**NODE-DEX-0014** — **The DEX book lives in the
 node store** (`dex_market`, `dex_order`, `dex_trade`); markets are admin config; settle/cancel/invalidate are `job`
 rows in `~dex`; client order/trade records are seq-guarded mirrors fed by `dex_*` feed items, kept for accounting
-([INT-ERP-12](../integration.md#INT-ERP-12)). The venue is the book's only writer; persisting it next to its settle jobs
+([INT-ERP-0012](../integration.md#INT-ERP-0012)). The venue is the book's only writer; persisting it next to its settle jobs
 makes "matched but no job" impossible locally. A DEX chain cuts over with its markets paused
 ([runbooks.md#cutover](runbooks.md#cutover)).
 
@@ -354,7 +354,7 @@ CREATE TABLE dex_order (order_hash BLOB PRIMARY KEY, market_id INTEGER NOT NULL,
 CREATE TABLE dex_trade (tag BLOB PRIMARY KEY, market_id INTEGER NOT NULL, maker BLOB NOT NULL, taker BLOB NOT NULL,
   maker_fill TEXT NOT NULL, taker_fill TEXT NOT NULL, job_uid BIGINT,
   state TEXT NOT NULL CHECK (state IN ('pending', 'settled', 'failed')), restored INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE dex_cursor (chain_key TEXT PRIMARY KEY, indexed_block BIGINT NOT NULL);           -- NODE-DEX-04
+CREATE TABLE dex_cursor (chain_key TEXT PRIMARY KEY, indexed_block BIGINT NOT NULL);           -- NODE-DEX-0004
 ```
 
 (`remaining`/fills are uint256 decimal text; they are never aggregated or ordered by the store.)
@@ -373,7 +373,7 @@ Lifecycle in the venue:
    order with its signature, `remaining` and `seq`) ⇒ rebuilds price-time order (`seq` is the time); the on-chain market
    cross-check stays.
 2. **Place:** door checks ([intake](#intake)) ⇒ match on a **copy** of the book ⇒ simulate `mtxSettle` ⇒ a failing
-   settlement: the order at fault ([NODE-DEX-02](#NODE-DEX-02)) is dropped (persisted `invalid`), retry (≤ 3 rounds)
+   settlement: the order at fault ([NODE-DEX-0002](#NODE-DEX-0002)) is dropped (persisted `invalid`), retry (≤ 3 rounds)
    ⇒ **one transaction** (orders upsert + trades + settle `job` INSERT in `~dex` with origin key `keccak(calldata)` +
    `feed_item(dex_order/dex_trade)` in the market's namespace) ⇒ only then replace the in-memory book. A trade tag is
    unique, so a trade is never recorded twice.
@@ -388,7 +388,7 @@ Lifecycle in the venue:
 4. **Final:** the watcher sees `LegSettled`/`MatchFailed` in a final range ⇒ trade `settled` ⇒ booked by the
    client.
 
-<a id="NODE-DEX-10"></a>**NODE-DEX-10** — **A late settled trade debits a restored order.** If a trade marked
+<a id="NODE-DEX-0010"></a>**NODE-DEX-0010** — **A late settled trade debits a restored order.** If a trade marked
 `failed` and restored later turns out `settled` (a late `LegSettled` after recovery), the venue subtracts that amount from
 the restored order's `remaining` on the next pass (a `dex_trade` item settled late ⇒ `remaining` reduced). Test: a late
 `LegSettled` after recovery ⇒ no phantom liquidity left in the book.
@@ -400,7 +400,7 @@ through the legacy `dex_book_load`, then resumes markets in the node.
 
 ## <a id="gossip"></a>9. Gossip
 
-<a id="gossip"></a><a id="NODE-DEX-12"></a>**NODE-DEX-12** — **DEX book gossip, two order modes per market.**
+<a id="gossip"></a><a id="NODE-DEX-0012"></a>**NODE-DEX-0012** — **DEX book gossip, two order modes per market.**
 **Home-bound** (default; `dex.rs` l.552–554): an order bound to relayer `r` is matched and settled **only by the home** that proved `r` in
 its announce ([gossip.md#announce](gossip.md#announce)); `TradeLib.precheck` (`relayer ∈ {0, submitter}`; `SCaaSDexV1` l.263, l.267 before P5) makes this
 **hard**, and with `pulled + fill ≤ amount` and each settlement in its own self-call (`MatchFailed`) **no fill can be
@@ -416,7 +416,7 @@ Roles:
 
 - **Home** of a home-bound order = the node that alone proved the order's `relayer` in its live announce. Only the home
   holds it in its venue (`dex_order`) and matches/settles it. Our venue accepts bound orders only for our relayer.
-- **DEX-trusted homes** ([NODE-DEX-13](#NODE-DEX-13)): admin pre-trusted (`gossip_trusted.dex = 1`) or automatically
+- **DEX-trusted homes** ([NODE-DEX-0013](#NODE-DEX-0013)): admin pre-trusted (`gossip_trusted.dex = 1`) or automatically
   trusted, and not blocked (`dex = -1`) or demoted. Untrusted homes are replicated only within their small caps (beyond
   them `UNTRUSTED_HOME`: forwarded, not stored) so their settles can be credited, and are never shown to wallets by
   default: a taker who signs an order bound to an untrusted home gives that home a free option until expiry.
@@ -472,7 +472,7 @@ Validation (dex topic):
   (`UNTRUSTED_HOME`, forwarded, not stored); unbound order in a market that is not `unbound` for us; unbound claimant
   that loses the claim (`NOT_CLAIMANT`, forwarded, not stored); `erc1271` order outside a home/claimant `book`; an
   order whose `dex` is not on our chain profile's DEX list (`DEX_NOT_LISTED`, neither stored nor forwarded,
-  [NODE-DEX-16](#NODE-DEX-16)).
+  [NODE-DEX-0016](#NODE-DEX-0016)).
 - V6: per-maker 5/s; per home ≤ 10 000 replica orders, ≤ 50 open per (home, maker) (`MAX_OPEN_PER_MAKER`); per
   claimant ≤ 1 000 unbound orders.
 - V7: market unknown to us ⇒ forward, do not store.
@@ -520,7 +520,7 @@ Relayer-unbound orders (market option `unbound = 1`; requires `gossip = 1` and a
    the relayer share of every fee in that settlement). The claim window binds only honest nodes.
 7. Fees, `maxFeePpm` (target: the signed `fee`), partial fills and price checks are the contract's, unchanged.
 
-<a id="home-trust"></a><a id="NODE-DEX-13"></a>**NODE-DEX-13** — **DEX homes become trusted automatically** after
+<a id="home-trust"></a><a id="NODE-DEX-0013"></a>**NODE-DEX-0013** — **DEX homes become trusted automatically** after
 `dex_trust_min_settles = 20` **credited settles** in a `dex_trust_window = 14 d` involving ≥
 `dex_trust_min_counterparties = 5` distinct maker/taker addresses (all three **arbitrary**); admins may pre-trust or
 block (block wins). Credit comes only from chain facts the home cannot fabricate for free. A determined farmer with 5
@@ -554,11 +554,11 @@ relayer-bound settlement, [networks/README.md](../networks/README.md)) are **PLA
 
 ## <a id="managed-markets"></a>10. Managed markets
 
-<a id="managed-markets"></a><a id="NODE-DEX-11"></a>**NODE-DEX-11** — **Managed markets are home-bound and check
+<a id="managed-markets"></a><a id="NODE-DEX-0011"></a>**NODE-DEX-0011** — **Managed markets are home-bound and check
 eligibility at intake.** A licensed operator runs its own `SCaaSDex` instance with managed pairs
-([CTR-DEX-12](../contracts/dex.md#CTR-DEX-12)). Node config per market: `dex_market.managed = 1`, `unbound = 0`
+([CTR-DEX-0012](../contracts/dex.md#CTR-DEX-0012)). Node config per market: `dex_market.managed = 1`, `unbound = 0`
 (forced), `gossip = 0` (default), `eligibility_tokens` (the regulated legs, read from `versionOf(token).kind`). Group 3s
-([CTR-AS-31](../contracts/asset-suite.md#CTR-AS-31); BUILT, UNAUDITED): the registry check runs under `KYC` (controls bit 6, both
+([CTR-AS-0031](../contracts/asset-suite.md#CTR-AS-0031); BUILT, UNAUDITED): the registry check runs under `KYC` (controls bit 6, both
 masks); under a list that is on, intake reads `listFlagsOf` of the seller, the DEX, its puller and the receiver (`NOT_ALLOWED`,
 `DENIED`). The watcher reads the lists live, once per leg and round (one `regulatedConfig`), **before** the client ingests the range
 and before the book lock; a transport error fails the round, so the same range is read again (fail closed, never skipped).
@@ -608,7 +608,7 @@ number.
 
 Gossip: managed markets are **not gossiped** by default: wallets post to the venue's gateway; `route_order` for a
 managed market is refused (`MANAGED_LOCAL`). If the operator enables gossip (`gossip = 1`): home-bound replicas only,
-listed only for homes with `gossip_trusted.dex = 1` (admin pre-trust); automatic trust ([NODE-DEX-13](#NODE-DEX-13)) is
+listed only for homes with `gossip_trusted.dex = 1` (admin pre-trust); automatic trust ([NODE-DEX-0013](#NODE-DEX-0013)) is
 not computed for managed markets (a settle history is not a licence); depth is indicative; `unbound` stays 0.
 Private-profile chains: managed markets are never on gossip ([gossip.md#private-isolation](gossip.md#private-isolation)).
 

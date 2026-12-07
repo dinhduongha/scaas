@@ -10,17 +10,17 @@ import {plainEnv, regArgs} from "../helpers/Catalogue.sol";
 
 /// @notice `smartcontracts/vectors/governance/governance_bits.json` (spec 2026-11-02-governance §1.2, §1.8, §4.3, §5.5; plan T14):
 ///         bit → name → type → disclosure sentence, rows 0-24 of the global band (bits 25-127 are free, 128-255 the application's,
-///         labelled by `bitLabel`, CTR-GOV-10's Change of 2026-11-04: no row). Written from `GovernanceBits` and the kinds' masks;
+///         labelled by `bitLabel`, CTR-GOV-0010's Change of 2026-11-04: no row). Written from `GovernanceBits` and the kinds' masks;
 ///         `WRITE_BITS=true forge test --match-path test/governance/GovBitsVector.t.sol` rewrites it, otherwise the file must equal
 ///         what this test builds. Every client reads the file (`clientkeys`, `ua-rs` and its wrappers, `ua-py`, `ua-go`, `ua-cs`,
-///         `ua-dart`). One row per line: `ua-rs` finds a row by its line. ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-17,
-///         CTR-GOV-20): the regulated rows name their kinds (`kinds`, `RegulatedBase`'s masks) and holder rule (`holder`:
+///         `ua-dart`). One row per line: `ua-rs` finds a row by its line. ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-0017,
+///         CTR-GOV-0020): the regulated rows name their kinds (`kinds`, `RegulatedBase`'s masks) and holder rule (`holder`:
 ///         `contractOrMsig`, RK-1, or `any`, bit 22); bit 21 has no entry; bit 22 `OPERATOR_TRANSFER`; the decoy-fee sentence.
 ///         Group 3h T61: bit 24 `PQZ_PROOF` (kinds 4, 5, 12, 13; any holder; PQZ proof path spec §5). Group 3l: bits 25
 ///         `WRAP_LIMIT`, 26 `WRAP_LIST`, 27 `REDEEMER` (the hybrids of 1, 3, 5, 9, 11, 13; wrap limits spec 2026-11-10 §2, §9).
-///         Round 3s: bit 28 `KYC`. CTR-DEX-32 (owner 2026-11-12): bit 29 `CLOSED_MARKETS`, the DEX's capability (no kinds row).
+///         Round 3s: bit 28 `KYC`. CTR-DEX-0032 (owner 2026-11-12): bit 29 `CLOSED_MARKETS`, the DEX's capability (no kinds row).
 ///         Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §1, §4): bit 30 `BURNER` (a power, kinds 0, 2, 4, 8, 10, 12, any
-///         holder, CTR-GOV-29), bit 31 `SUPPLY_CAP_ADJUSTABLE` (a capability, kinds 1, 3, 5, 9, 11, 13, CTR-GOV-30); bit 1's hybrid
+///         holder, CTR-GOV-0029), bit 31 `SUPPLY_CAP_ADJUSTABLE` (a capability, kinds 1, 3, 5, 9, 11, 13, CTR-GOV-0030); bit 1's hybrid
 ///         sentence gains a bracket printed while bit 31 is set; `sentences.wrapCap`, selected by `maxWrapSupply() != 0`.
 contract GovBitsVectorTest is Test {
     string constant OUT = "../vectors/governance/governance_bits.json";
@@ -29,10 +29,10 @@ contract GovBitsVectorTest is Test {
     uint256 constant ROLES = B.NORMAL_ROLES | B.WRAPPED_ROLES | B.DEX_BITS | B.REGULATED_ROLES
         | (1 << B.OPERATOR_TRANSFER) | (1 << B.TAX) | (1 << B.PQZ_PROOF) | (1 << B.ALLOWLIST) | (1 << B.DENYLIST)
         | B.AUDITOR_BITS;
-    /// The last row (CTR-GOV-20).
-    uint256 constant LAST = B.AUDITOR; // CTR-GOV-31 (was B.SUPPLY_CAP_ADJUSTABLE, CTR-GOV-30; B.CLOSED_MARKETS, CTR-DEX-32; …)
+    /// The last row (CTR-GOV-0020).
+    uint256 constant LAST = B.AUDITOR; // CTR-GOV-0031 (was B.SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; B.CLOSED_MARKETS, CTR-DEX-0032; …)
     /// `RegulatedBase`'s masks (internal there), composed from the same constants: the bits 8-13 add, without `ALLOWLIST` on
-    /// 10-13 (CTR-GOV-17); the contract-only ones (an `msig` UA counts, RK-1); bit 22 any holder. Kind 8's `validBits()` is
+    /// 10-13 (CTR-GOV-0017); the contract-only ones (an `msig` UA counts, RK-1); bit 22 any holder. Kind 8's `validBits()` is
     /// held to `REG` below, kinds 9 and 13 in `RegulatedSkeleton.test_masks`.
     uint256 constant REG = B.REGULATED | (1 << B.RECORD) | (1 << B.MODERATE) | (1 << B.OPERATOR_TRANSFER)
         | (1 << B.TAX);
@@ -52,7 +52,7 @@ contract GovBitsVectorTest is Test {
         _next = bit + 1;
         if (ROLES & (1 << bit) != 0) assertEq(ty, "power", name);
         if (B.ALWAYS_LOCKED & (1 << bit) != 0) assertEq(ty, "capability", name);
-        // CTR-GOV-31: bit 32's row says when each of its sentences prints
+        // CTR-GOV-0031: bit 32's row says when each of its sentences prints
         string memory when = bit == B.AUDITOR
             ? ', "sentencesWhen": "atOnce while max(noticePeriod(), grantDelay()) is 0; singleKey per holder whose registry kind is a single key; locked while bit 32 is locked and admin() is 0."'
             : "";
@@ -86,7 +86,7 @@ contract GovBitsVectorTest is Test {
         // round 3zb + 3zc: 30 a power of the Normal kinds, any holder; 31 a capability of every wrapped kind
         if (bit == B.BURNER) return '"kinds": [0, 2, 4, 8, 10, 12], "holder": "any", ';
         if (bit == B.SUPPLY_CAP_ADJUSTABLE) return '"kinds": [1, 3, 5, 9, 11, 13], ';
-        // the setAuditor round (CTR-GOV-31): a power of the confidential kinds, any holder
+        // the setAuditor round (CTR-GOV-0031): a power of the confidential kinds, any holder
         if (bit == B.AUDITOR) return '"kinds": [2, 3, 4, 5, 10, 11, 12, 13], "holder": "any", ';
         if (REG & m == 0) return "";
         r = REG_CONFIDENTIAL & m != 0 ? '"kinds": [8, 9, 10, 11, 12, 13], ' : '"kinds": [8, 9], ';
@@ -408,7 +408,7 @@ contract GovBitsVectorTest is Test {
                 )
             )
         );
-        // CTR-DEX-32 (owner 2026-11-12): the DEX's closed markets, a capability with no holder, off by default
+        // CTR-DEX-0032 (owner 2026-11-12): the DEX's closed markets, a capability with no holder, off by default
         j = string.concat(
             j,
             _row(
@@ -421,7 +421,7 @@ contract GovBitsVectorTest is Test {
                 )
             )
         );
-        // round 3zb (CTR-GOV-29): the burner role, exclusive with bit 2
+        // round 3zb (CTR-GOV-0029): the burner role, exclusive with bit 2
         j = string.concat(
             j,
             _row(
@@ -441,7 +441,7 @@ contract GovBitsVectorTest is Test {
                 )
             )
         );
-        // round 3zc (CTR-GOV-30): the admin's two supply caps
+        // round 3zc (CTR-GOV-0030): the admin's two supply caps
         j = string.concat(
             j,
             _row(
@@ -454,7 +454,7 @@ contract GovBitsVectorTest is Test {
                 )
             )
         );
-        // the setAuditor round (CTR-GOV-31, owner 2026-11-17): the holder replaces the auditor after the delay
+        // the setAuditor round (CTR-GOV-0031, owner 2026-11-17): the holder replaces the auditor after the delay
         j = string.concat(
             j,
             _row(

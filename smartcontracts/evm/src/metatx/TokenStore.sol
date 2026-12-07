@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title Identity and metadata of a token (ERC-7201 `scaas.token`), split from the governance fields (CTR-GOV-01).
+/// @title Identity and metadata of a token (ERC-7201 `scaas.token`), split from the governance fields (CTR-GOV-0001).
 library TokenStore {
-    // ------------------------------------------------------------------ kinds (CTR-TOK-21, fresh enum)
+    // ------------------------------------------------------------------ kinds (CTR-TOK-0021, fresh enum)
     uint8 internal constant KIND_NORMAL = 0;
     uint8 internal constant KIND_WRAPPED = 1;
     uint8 internal constant KIND_NORMAL_ZETHER = 2;
@@ -11,7 +11,7 @@ library TokenStore {
     uint8 internal constant KIND_NORMAL_PQZ = 4;
     uint8 internal constant KIND_WRAPPED_PQZ = 5;
     // 6 and 7 retired (the dropped `*_ZETHER_PQZ`); the regulated kinds, each its base kind plus the regulated hooks
-    // (CTR-GOV-16, regulated-kinds spec §2.1)
+    // (CTR-GOV-0016, regulated-kinds spec §2.1)
     uint8 internal constant KIND_NORMAL_REGULATED = 8;
     uint8 internal constant KIND_WRAPPED_REGULATED = 9;
     uint8 internal constant KIND_NORMAL_ZETHER_REGULATED = 10;

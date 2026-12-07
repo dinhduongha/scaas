@@ -3,13 +3,13 @@
 Common rules for every family: [networks/README](README.md). Status: contracts, adapter and client verifier
 **BUILT**; the items marked SPECIFIED below are normative and not yet in code.
 
-**Tier 3: not yet eligible** ([NET-EVM-20](evm.md#NET-EVM-20), owner 2026-11-26). Its gas limit is small: a transaction at most
+**Tier 3: not yet eligible** ([NET-EVM-0020](evm.md#NET-EVM-0020), owner 2026-11-26). Its gas limit is small: a transaction at most
 15 M gas, below EIP-7825's 2^24 ([§4](#4-relayer)), at least 80 % of the gas limit charged (HIP-185), runtime 24,576 B on the
 public testnet; Zether and PQZ refuse it ([§8](#wrappers)). No SCaaS contract set is deployed on a Hedera network. The code below
 exists and stays unchanged (owner 2026-11-26), so a deployment needs no new code if the chain becomes eligible. Inside Hedera's EVM
 the contracts use HIP-632 native-account signatures and HTS (precompile `0x167`), behind `IS_HEDERA`; HCS (Hedera Consensus
 Service) is outside the EVM and SCaaS has no HCS code (an HCS message store for PqChat is only SPECIFIED, and HCS anchoring is
-open, [NET-HED-01](#NET-HED-01)).
+open, [NET-HED-0001](#NET-HED-0001)).
 
 **Contents**
 
@@ -26,22 +26,22 @@ open, [NET-HED-01](#NET-HED-01)).
 
 ## 1. Overview
 
-<a id="overview"></a><a id="NET-HED-04"></a>**NET-HED-04** — **Hedera is the EVM family on the Hedera Smart Contract
+<a id="overview"></a><a id="NET-HED-0004"></a>**NET-HED-0004** — **Hedera is the EVM family on the Hedera Smart Contract
 Service: the same Solidity contracts behind a Hedera JSON-RPC relay, plus HIP-632 for ED25519 accounts; the
 payer-sponsored path is not used.** HSCS runs EVM bytecode (Besu), so the Solidity set is reused unchanged:
 the token kinds with `IS_HEDERA`, `HederaMandateWallet`, `SCaaSDex` (P5; the v1 line is in `legacy/p5/`). There is **no
 `SmartKeyAccount` and no EVM pipeline on Hedera** (as built: `DeployHedera.s.sol`, `adapters/hedera.rs:4-6`): native Hedera accounts already rotate keys, and the relayer runs
-the one-transaction-per-lane runner ([NET-HED-08](#NET-HED-08)). ED25519 accounts need a raw signer
-([NET-HED-15](#NET-HED-15)). Payer-account sponsorship (the subject sends a Hedera account transaction whose gas fee
+the one-transaction-per-lane runner ([NET-HED-0008](#NET-HED-0008)). ED25519 accounts need a raw signer
+([NET-HED-0015](#NET-HED-0015)). Payer-account sponsorship (the subject sends a Hedera account transaction whose gas fee
 someone else pays) is **not** used: it orders operations by the subject's account, exactly the lock
-[NET-ALL-02](README.md#NET-ALL-02) removes. Chain ids 295 (mainnet), 296 (testnet), 297 (previewnet), 298
+[NET-ALL-0002](README.md#NET-ALL-0002) removes. Chain ids 295 (mainnet), 296 (testnet), 297 (previewnet), 298
 (localnet); `chain_key` is always `hedera:<chainId>`.
 
 | Piece | Hedera-specific part | File |
 |---|---|---|
 | Token | every kind with `IS_HEDERA`: a Hedera account's **ED25519** signature verified through HIP-632 `isAuthorizedRaw` (`0x16a`); `WrappedToken` on HTS tokens ([wrappers](#wrappers)) | `smartcontracts/evm/src/hedera/HederaLib.sol` (v1 `HederaMetaToken` in `legacy/p5/`) |
 | Account auth | library calling `isAuthorizedRaw` with `CALL` (100 000 gas cap); a revert or garbage ⇒ `false` | `smartcontracts/evm/src/hedera/HederaAccountAuth.sol` |
-| Mandate | `HederaMandateWallet is MandateWallet` checks HIP-632 signatures on every entry ([NET-HED-03](#NET-HED-03)) | `smartcontracts/evm/src/hedera/HederaMandateWallet.sol` |
+| Mandate | `HederaMandateWallet is MandateWallet` checks HIP-632 signatures on every entry ([NET-HED-0003](#NET-HED-0003)) | `smartcontracts/evm/src/hedera/HederaMandateWallet.sol` |
 | DEX | a SCaaS leg's `UATradeOrder` is checked by the Hedera token (HIP-632 included); `DexOrder` and DEX cancels have no HIP-632 branch ([Mandate and DEX](#mandate)) | — |
 | Relayer | EVM adapter pointed at the JSON-RPC relay, run under `lane_runner`; gas fee `eth_gasPrice × 1.2`, priority 0 | `scaas-node/src/adapters/hedera.rs` |
 | Client | long-zero payer `0.0.N` ⇒ native ED25519 path ([client families](../integration.md#families)) | — |
@@ -51,7 +51,7 @@ someone else pays) is **not** used: it orders operations by the subject's accoun
 <a id="payload"></a>
 
 On Hedera the `MetaOp` v1 **is** the token's EIP-712 `UAMetaTransfer` (P5; salted domain; since the `ua*` / `mtx*` merge,
-[CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)) — there is no second format. `from` is the account's EVM address
+[CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)) — there is no second format. `from` is the account's EVM address
 zero-padded to a native id: the long-zero address for an ED25519 account, its alias for an ECDSA account:
 
 | `MetaOp` v1 | EIP-712 (`UAMetaTransfer`) |
@@ -59,17 +59,17 @@ zero-padded to a native id: the long-zero address for an ED25519 account, its al
 | `domain="scaas.metaop.v1"` | `EIP712Domain{name:"SCaaS MetaToken", version:"1"}` |
 | `network` | `chainId` = 295 / 296 / 297 / 298 |
 | `contract` | `verifyingContract` = the token clone |
-| `op` | the struct: a `UAMetaTransfer` with `entryRef` for a transfer or a payment (a pay entry with its `PayMeta`, [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)), a `UAMetaTransaction` whose `data` is an allowlisted self-call, or a named entry's own struct ([CTR-MTX-15](../contracts/metatx.md#CTR-MTX-15), [NODE-JOB-20](../node/job-api.md#NODE-JOB-20)) |
+| `op` | the struct: a `UAMetaTransfer` with `entryRef` for a transfer or a payment (a pay entry with its `PayMeta`, [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026)), a `UAMetaTransaction` whose `data` is an allowlisted self-call, or a named entry's own struct ([CTR-MTX-0015](../contracts/metatx.md#CTR-MTX-0015), [NODE-JOB-0020](../node/job-api.md#NODE-JOB-0020)) |
 | `from, to, amount` | `from, to, value` (`bytes32` ids; `from` = `pad(account address)`) |
 | `payRef(32)` | `entryRef` (for a pay: `metaPayId(meta)`) |
-| `lane(32)`, `nonce` | `batch`, `nonce`: any lane of `(from, batch)` (pay-meta-tax spec §2.2, O3); `payLane(entryRef)` with nonce 0 is a client convention ([CTR-MTX-10](../contracts/metatx.md#CTR-MTX-10)) |
+| `lane(32)`, `nonce` | `batch`, `nonce`: any lane of `(from, batch)` (pay-meta-tax spec §2.2, O3); `payLane(entryRef)` with nonce 0 is a client convention ([CTR-MTX-0010](../contracts/metatx.md#CTR-MTX-0010)) |
 | `validUntil` | `validUntil` |
 | `relayer` | `relayer` + flag `MODE_RESTRICT_RELAYER` |
 | `extra` | `data` of a `UAMetaTransaction` (hashed as `keccak256(data)` in the struct) |
 
 Target domain (SPECIFIED): `EIP712Domain{name, version, chainId, verifyingContract, salt = chain_uid}`
-([NET-ALL-22](README.md#NET-ALL-22)). On Hedera `chain_uid` is derived from the block-0 hash the JSON-RPC relay reports and the chain id
-295–298 ([NET-ALL-22](README.md#NET-ALL-22), 2026-12-02, BUILT in the node and `scaas-rpc`, plan T4); before a
+([NET-ALL-0022](README.md#NET-ALL-0022)). On Hedera `chain_uid` is derived from the block-0 hash the JSON-RPC relay reports and the chain id
+295–298 ([NET-ALL-0022](README.md#NET-ALL-0022), 2026-12-02, BUILT in the node and `scaas-rpc`, plan T4); before a
 Hedera chain profile fixes that hash, the operator confirms that the value is the same across mirror-node and relay restarts and
 across two independent relays (the relay derives blocks from mirror-node record files, so this is checked, not
 assumed); an unstable value keeps the chain profile `draft`.
@@ -92,7 +92,7 @@ long-zero address zero-padded).
 | Hedera account with a **single ED25519** key (seed key `m/44'/3030'/0'/0'/i'`) | long-zero `0x000…N` (= `0.0.N`) | **64 bytes** ed25519 over **exactly the 32-byte digest** | HIP-632 `isAuthorizedRaw(from, digest, sig)` |
 | Smart account (wallet contract) | contract address | the account's blob | ERC-1271 |
 
-<a id="NET-HED-09"></a>**NET-HED-09** — **A token with `IS_HEDERA` verifies a 64-byte signature from an account without code
+<a id="NET-HED-0009"></a>**NET-HED-0009** — **A token with `IS_HEDERA` verifies a 64-byte signature from an account without code
 through HIP-632 `isAuthorizedRaw`; a precompile revert means "not authorised"; everything else is the common check.**
 Branching in `MetaTokenBase._requireValidSignature` (as in v1 `HederaMetaToken`): `from` has code ⇒ ERC-1271; no code **and** exactly 64 bytes ⇒
 HIP-632; otherwise the parent's `ecrecover`. The length is unambiguous: OZ 5.2 `ECDSA.tryRecover(bytes)` accepts
@@ -146,7 +146,7 @@ function isAuthorized(address account, bytes memory message, bytes memory signat
   in **v0.56.7**; both active on mainnet and testnet. Local tooling: `solo` / `hiero-solo` (the `hedera-local-node`
   v2.36.0+ bundled services ≥ 0.52 and was deprecated in September 2024).
 
-<a id="NET-HED-11"></a>**NET-HED-11** — **The HIP-632 system contract is called with `CALL`, never `STATICCALL`.**
+<a id="NET-HED-0011"></a>**NET-HED-0011** — **The HIP-632 system contract is called with `CALL`, never `STATICCALL`.**
 `IsAuthorizedRawCall` does not implement `allowsStaticFrame()` (default `false`), and `AbstractNativeSystemContract` HALTs a
 system contract in a static frame. Tested on testnet (initcode through `eth_call`, 2026-10-03): same arguments, STATICCALL ⇒
 `ok = false` with no data; CALL ⇒ `ok = true` + `false`. Because `MetaTxBase._requireValidSignature` is `view`,
@@ -156,7 +156,7 @@ mock writes storage, so it too HALTs under STATICCALL (a regression test). BUILT
 the cast disappears is an open clean-up item, done only when the parent signature changes for another reason (the
 cast sits in `HederaLib.sol` (`requireValid`), marked in `HederaAccountAuth.sol:31`).
 
-<a id="NET-HED-15"></a>**NET-HED-15** — **Hedera ED25519 subjects need a raw signer.** The contracts accept raw
+<a id="NET-HED-0015"></a>**NET-HED-0015** — **Hedera ED25519 subjects need a raw signer.** The contracts accept raw
 ED25519 over the 32-byte EIP-712 digest only. HashPack/WalletConnect `hedera_signMessage` (HIP-820) signs
 `"\x19Hedera Signed Message:\n" + len(message) + message` and returns a base64 protobuf `SignatureMap`:
 
@@ -169,7 +169,7 @@ ED25519 over the 32-byte EIP-712 digest only. HashPack/WalletConnect `hedera_sig
 
 Supported signers for ED25519 subjects: the clientkeys seed (`m/44'/3030'/0'/0'/i'`) with raw signing, or an
 ECDSA-alias account. A `MandateWallet` owned by an ED25519 account pays through `mtxExecuteAsOwnerRaw`
-([NET-HED-03](#NET-HED-03)).
+([NET-HED-0003](#NET-HED-0003)).
 
 Passkeys on Hedera go through ERC-1271 smart accounts with OpenZeppelin P-256 (Solidity verifier when the `0x100`
 precompile is absent; `has_p256_precompile` is probed per chain).
@@ -178,7 +178,7 @@ precompile is absent; `has_p256_precompile` is probed per chain).
 
 <a id="relayer"></a>
 
-- **Lanes** are **ECDSA** secp256k1 accounts (`m/44'/3030'/0'/0/i`, [NODE-LANE-08](../node/submit-lanes.md#NODE-LANE-08))
+- **Lanes** are **ECDSA** secp256k1 accounts (`m/44'/3030'/0'/0/i`, [NODE-LANE-0008](../node/submit-lanes.md#NODE-LANE-0008))
   used through their EVM alias; the JSON-RPC relay accepts only ECDSA-signed Ethereum transactions. A lane account
   must **exist** on the ledger (created by sending HBAR to the alias — HIP-583 auto-create); the adapter checks the
   lane balance before every job, and a lane with balance 0 (not yet created, or out of HBAR) sends the job back to
@@ -193,7 +193,7 @@ precompile is absent; `has_p256_precompile` is probed per chain).
 - **Gas limit**: estimate + 20 %. Hedera charges **at least 80 % of the gas limit** (HIP-185), so never set a high
   limit "to be safe"; cap `max_gas_per_tx` (the network allows 15 M per transaction).
 
-<a id="NET-HED-08"></a>**NET-HED-08** — **Hedera runs `lane_runner` (one transaction in flight per lane), with no
+<a id="NET-HED-0008"></a>**NET-HED-0008** — **Hedera runs `lane_runner` (one transaction in flight per lane), with no
 pipeline, replacement or gap-fill.** Hedera has **no mempool**: the relay forwards a transaction to one consensus
 node; it reaches consensus in seconds or is refused at precheck. So there is no replacement of a stuck transaction and no
 gap-fill (a nonce never hangs in a mempool), and pipelining several nonces in one lane is dangerous: nonce N+1 can
@@ -208,23 +208,23 @@ subject on contract 2 (anti-lock test in forge and end to end). Routing: `main.r
 `chain_key()` ignores `network` for EVM-like families, so it is always `hedera:<chainId>`. The open gateway and the
 DEX matcher HTTP routes are EVM-only until the gateway goes through `ChainAdapter`. BUILT.
 
-<a id="NET-HED-05"></a>**NET-HED-05** — **Each Hedera status code maps to one outcome class; a billed failure is never
-requeued without limit** ([NODE-LANE-14](../node/submit-lanes.md#NODE-LANE-14)). SPECIFIED (built: every known code
+<a id="NET-HED-0005"></a>**NET-HED-0005** — **Each Hedera status code maps to one outcome class; a billed failure is never
+requeued without limit** ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)). SPECIFIED (built: every known code
 except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:183-195` `tx_status`, runner
 `adapter.rs:293-299` — with no attempt cap: the client only counts `attempt_count`, the store only counts,
 `store/sqlite.rs:162`):
 
 | Code | Reached consensus / billed | Class |
 |---|---|---|
-| `CONTRACT_REVERT_EXECUTED`, ABI revert data | yes | `Reverted` (final; the consumption check `op_consumed` runs first, [NODE-LANE-09](../node/submit-lanes.md#NODE-LANE-09)) |
+| `CONTRACT_REVERT_EXECUTED`, ABI revert data | yes | `Reverted` (final; the consumption check `op_consumed` runs first, [NODE-LANE-0009](../node/submit-lanes.md#NODE-LANE-0009)) |
 | `INSUFFICIENT_GAS`, `MAX_CHILD_RECORDS_EXCEEDED`, `INVALID_ACCOUNT_ID`, `INVALID_SIGNATURE`, `CONSENSUS_GAS_EXHAUSTED` | yes | `Reverted` (final) — no parameter change makes the next attempt different |
 | `WRONG_NONCE` | yes (node fee) | requeue **once** with the committed nonce re-read; the second time ⇒ `Reverted` |
 | `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every relay precheck error (`submit_outcome`) | no | requeue (free), still bounded by `chain.max_attempts` |
-| `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | requeue + lane balance breaker ([NET-HED-12](#NET-HED-12)); not counted in the subject's grief score |
+| `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | requeue + lane balance breaker ([NET-HED-0012](#NET-HED-0012)); not counted in the subject's grief score |
 
-Every "yes" row feeds the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)). A "yes" row whose
+Every "yes" row feeds the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). A "yes" row whose
 consumption read shows the subject nonce not moved
-feeds the `from` subject's grief score ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)); one reported
+feeds the `from` subject's grief score ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)); one reported
 `consumed` (the nonce moved: the op landed through
 another relayer, or the subject spent it) counts nothing there, the lane bears it. Why: a wallet contract as `from` whose
 `isValidSignature` burns ≈ 0 gas under `eth_estimateGas` but the full 50 k ERC-1271 cap (`MetaTokenBase._erc1271Gas`,
@@ -237,16 +237,16 @@ the mirror yet ⇒ `TxStatus::Unknown` (the runner waits until the payload expir
 payload ⇒ `dead` at `build`, before the lane-balance check. Only strings from the known code set are read as Hedera
 codes.
 
-<a id="NET-HED-12"></a>**NET-HED-12** — **`HederaAdapter` reports `tx_fee` (`gasUsed × price` of every receipt,
+<a id="NET-HED-0012"></a>**NET-HED-0012** — **`HederaAdapter` reports `tx_fee` (`gasUsed × price` of every receipt,
 including `status 0x0`) and `lane_balance`**, which the runner feeds to the breaker
-([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)). SPECIFIED. Why: as built the adapter implements neither (both
+([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). SPECIFIED. Why: as built the adapter implements neither (both
 default to `None`, `adapter.rs:112-118`; `hedera.rs` implements only `op_consumed/build/sign/submit/tx_status/…`), so
 neither `gas_budget` nor `min_relayer_balance` ever sees a Hedera sample; only the zero-balance check in `build`
 (`hedera.rs:163-166`) stops a drain loop. Tests: a failed receipt still adds to `spent`; a balance below
 the floor stops the lane taking work.
 
-<a id="NET-HED-13"></a>**NET-HED-13** — **Mesh and gateway verify a 64-byte Hedera ED25519 signature locally under
-`sig_kind = "hedera_ed25519"`** before any simulation ([NODE-MESH-16](../node/mesh.md#NODE-MESH-16)): the decoder checks
+<a id="NET-HED-0013"></a>**NET-HED-0013** — **Mesh and gateway verify a 64-byte Hedera ED25519 signature locally under
+`sig_kind = "hedera_ed25519"`** before any simulation ([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): the decoder checks
 length 64, `from` in long-zero form, and ed25519 over the digest with the account key read once from the mirror node
 (`/api/v1/accounts/0.0.N` → `key`, cached). Genuine `erc1271` stays subject to the per-peer simulation budget.
 SPECIFIED. Why: as built, `sig_kind` is only `eoa`/`erc1271` and `check_evm` returns `Ok` for every non-EOA intent
@@ -257,14 +257,14 @@ Residual risk, stated: a subject can change state after simulation — an ED2551
 KeyList (HIP-632 reverts, burning the 100 k cap), dissociates or removes KYC from the receiver, or spends the balance
 with its own `ContractCall`; Hedera charges ≥ 80 % of the gas limit. Each signature works at most once
 (`CONTRACT_REVERT_EXECUTED` is final), but fresh signatures are free, so the bound is per subject through the grief
-score (`subject_grief`; not yet in code) ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)). The node-wide adapter rules apply as written: signed
-fields from the payload ([NODE-LANE-16](../node/submit-lanes.md#NODE-LANE-16)), `max_value_out = 0` for meta-tx jobs
-([NODE-LANE-17](../node/submit-lanes.md#NODE-LANE-17)), no adapter journal of its own, and one custody key per family
-([NODE-LANE-20](../node/submit-lanes.md#NODE-LANE-20)); the lane-deposit and immutable-program rules do not apply
+score (`subject_grief`; not yet in code) ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)). The node-wide adapter rules apply as written: signed
+fields from the payload ([NODE-LANE-0016](../node/submit-lanes.md#NODE-LANE-0016)), `max_value_out = 0` for meta-tx jobs
+([NODE-LANE-0017](../node/submit-lanes.md#NODE-LANE-0017)), no adapter journal of its own, and one custody key per family
+([NODE-LANE-0020](../node/submit-lanes.md#NODE-LANE-0020)); the lane-deposit and immutable-program rules do not apply
 (no lane-paid rent; factory implementations are already immutable).
 
 Endpoints (BUILT, scaas-rpc T14): the relay is read through the chain's `rpc_urls` pool as on EVM. `build`'s reads (the lane
-balance, the simulation, the views) fail over ([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)); the receipt status, the
+balance, the simulation, the views) fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)); the receipt status, the
 lane nonce, `op_consumed` and the gas price are the first endpoint's only, so no failover endpoint's answer makes a job `dead`.
 
 ## 5. Finality and events
@@ -279,20 +279,20 @@ for `hedera` (= depth 0). Events are `PaymentSettled` and `MetaTransactionExecut
 exactly as on EVM (`indexer::encode_event`) (lowercase `0x`; an ED25519 account
 without alias in long-zero form; tokens and ECDSA accounts at their real EVM addresses). The relay's `eth_getLogs`
 allows 1 000 blocks per call, equal to the indexer's step cap. The token list is the node store's per-namespace set
-(no `params.tokens`; the legacy pull path read it from `node_config`); an empty list never advances the cursor ([NET-ALL-06](README.md#NET-ALL-06)).
+(no `params.tokens`; the legacy pull path read it from `node_config`); an empty list never advances the cursor ([NET-ALL-0006](README.md#NET-ALL-0006)).
 
 ## 6. Mandate and DEX
 
-<a id="mandate"></a><a id="NET-HED-03"></a>**NET-HED-03** — **`HederaMandateWallet` checks HIP-632 64-byte signatures on every entry** (controller ruling, pending the owner). Since the
+<a id="mandate"></a><a id="NET-HED-0003"></a>**NET-HED-0003** — **`HederaMandateWallet` checks HIP-632 64-byte signatures on every entry** (controller ruling, pending the owner). Since the
 merge the wallet is `MandateWallet` on `UAMetaTxBase` with `IS_HEDERA` (T3b, [mandates.md](../contracts/mandates.md#mandatewallet)): on
 the native branch of every named entry (`mtxSetMandate`, `mtxSetPayee`, `mtxRevokeMandate`, `mtxPayUnderMandate`,
 `mtxDelegateRevoke`, `mtxExecute(UAEnvelope, …)`) a 64-byte signature from an address without code (a native ED25519
 account), owner or delegate, is checked through HIP-632 `isAuthorizedRaw` over the entry's digest, on the same lanes
-([CTR-ACC-06](../contracts/mandates.md#CTR-ACC-06)); every other signature takes the EVM path, and a contract never takes
+([CTR-ACC-0006](../contracts/mandates.md#CTR-ACC-0006)); every other signature takes the EVM path, and a contract never takes
 HIP-632. The flat `mtxExecuteAsOwnerRaw` is in legacy (MD-11 (a)). `isValidSignature` (ERC-1271) stays ECDSA: it runs under
 STATICCALL, where HIP-632 halts, and the token is not special-cased. So an ED25519 owner pays by hand through its signed
 `mtxExecute(UAEnvelope, token, 0, payWithFee…, UASig)`, never with `from = wallet`. The owner's entry is relayed as a named
-job ([NODE-JOB-20](../node/job-api.md#NODE-JOB-20)) or submitted by the owner. Tests: forge with a `vm.etch` HAS mock
+job ([NODE-JOB-0020](../node/job-api.md#NODE-JOB-0020)) or submitted by the owner. Tests: forge with a `vm.etch` HAS mock
 (`test/wallet/MandateWallet.t.sol` `HederaMandateWalletTest`, `MandateWalletMerged.t.sol`
 `test_hederaEd25519OwnerSignsHip632`, `test_hip632RefusedForAContract`) — an ED25519 owner sets the mandate and pays by
 hand, an ED25519 delegate pays and revokes, a pay with a mismatched `PayMeta` is refused; a meta-tx with `from = wallet`
@@ -300,10 +300,10 @@ fails ERC-1271. BUILT.
 
 DEX (BUILT, P2b–P5; `MetaTxDex` and `SCaaSDexV1` are in `legacy/p5/`): `SCaaSDex.mtxSettle` pulls each SCaaS leg through the sell token's
 `mtxTrade`, whose signature check is the Hedera token's own (HIP-632 for a 64-byte ED25519 signature, ECDSA,
-ERC-1271), so an ED25519 subject trades with no allowance ([NODE-DEX-15](../node/dex-venue.md#NODE-DEX-15)). HIP-632
+ERC-1271), so an ED25519 subject trades with no allowance ([NODE-DEX-0015](../node/dex-venue.md#NODE-DEX-0015)). HIP-632
 signers are not contracts, so they can never call `approve` on a SCaaS token
-([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)); they wrap a SCaaS underlying by signature
-([CLI-SGN-36](../clients/signers-clientkeys.md#CLI-SGN-36)).
+([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)); they wrap a SCaaS underlying by signature
+([CLI-SGN-0036](../clients/signers-clientkeys.md#CLI-SGN-0036)).
 
 ## 7. HTS tokens
 
@@ -313,10 +313,10 @@ An HTS token (e.g. USDC on Hedera) has an ERC-20 facade at its long-zero address
 behind a **tier-2 wrapper** (an `WRAPPED` token with `IS_HEDERA`) with the HTS token as `underlying`; the
 contract must **associate** the HTS token before receiving it (`SUCCESS (22)` or `TOKEN_ALREADY_ASSOCIATED_TO_ACCOUNT (194)`;
 `HederaLib.sol` (`checkAndAssociate`), [wrappers](#wrappers)); users grant the HTS allowance **to the wrapper
-contract** (valid under [CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)). Risk, stated: protocol-level HTS
+contract** (valid under [CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)). Risk, stated: protocol-level HTS
 allowances cannot be restricted to contracts, so the system never uses an HTS allowance outside a wrapper.
 
-<a id="NET-HED-07"></a>**NET-HED-07** — **Wizards and wallets read every key of the HTS issuer and warn before a
+<a id="NET-HED-0007"></a>**NET-HED-0007** — **Wizards and wallets read every key of the HTS issuer and warn before a
 wrapper is created.** Beyond the fee-schedule key: a **wipe** key erases the wrapper's underlying balance (backing
 lost); a **freeze**/**KYC** key or **pause** blocks the wrapper and so every holder; a **supply** key does not touch
 the wrapper's balance but is a value risk. None is refused on chain (Hedera USDC carries these keys); the wizard and
@@ -327,7 +327,7 @@ warning, which also goes into the wrapper's risk disclosure. SPECIFIED.
 
 <a id="wrappers"></a>
 
-<a id="NET-HED-14"></a>**NET-HED-14** — **Hedera v2 wrappers check every underlying in `initialize`, fail-closed,
+<a id="NET-HED-0014"></a>**NET-HED-0014** — **Hedera v2 wrappers check every underlying in `initialize`, fail-closed,
 through the HTS precompile `0x167`.** There are no Hedera wrapper children (P1d): `WrappedLib` init calls
 `HederaLib.checkAndAssociate` under `IS_HEDERA`, and a native (HBAR) leg has 8 decimals, the tinybar (controller ruling, pending the owner): a native wrap's `amount` is in tinybars while the relay's transaction `value` is in weibars (18 decimals), so a client passing an 18-decimal amount gets `NativeValueMismatch` (it fails safe); the HIP-632 signature rule is the `IS_HEDERA` branch in `MetaTokenBase`
 (`HederaLib.requireValid`), as the v1 `HederaMetaToken` (`legacy/p5`) did, and kind `NORMAL` on Hedera is `NormalToken` with `IS_HEDERA`. In `initialize`, for every underlying `u`:
@@ -340,36 +340,36 @@ through the HTS precompile `0x167`.** There are no Hedera wrapper children (P1d)
    born.
 
 A fee-schedule key can still add a fee later; it is not refused on chain (major HTS stablecoins carry one) — the
-wizard and wallets read `getTokenKey(u, FEE_SCHEDULE)` and warn ([NET-HED-07](#NET-HED-07)). Domain, ABI, events and
+wizard and wallets read `getTokenKey(u, FEE_SCHEDULE)` and warn ([NET-HED-0007](#NET-HED-0007)). Domain, ABI, events and
 tests are the EVM ones. BUILT.
 
-<a id="NET-HED-06"></a>**NET-HED-06** — **The v1 HTS wrapper checks custom fees and associates in `initialize`,
+<a id="NET-HED-0006"></a>**NET-HED-0006** — **The v1 HTS wrapper checks custom fees and associates in `initialize`,
 fail-closed, and the permissionless associate function is removed.** Why: an HTS underlying with any fixed,
 fractional or royalty fee breaks a wrapper — `MetaToken.wrap` measures what actually arrived (fine for receiver-side fees)
 but `unwrap` sends exactly `amount` (`MetaToken.sol:134-139`), so a fixed fee in the same token or a fractional fee with `netOfTransfers = true` is
 taken from the wrapper again (`balanceOf(this) < totalSupply`, the last redeemer is stuck), and a fixed fee in HBAR
 makes every `unwrap` revert (the wrapper holds no HBAR), locking the reserve. v2 refuses these in `initialize`
-([NET-HED-14](#NET-HED-14)). The v1 `HederaMetaToken`, which only associated (the permissionless
+([NET-HED-0014](#NET-HED-0014)). The v1 `HederaMetaToken`, which only associated (the permissionless
 `associateUnderlying()`), was removed from the build in P5: it, `OpenFactoryV1` and their tests are in `legacy/p5`;
 `DeployHedera.s.sol` registers no `META v1`, so no v1 Hedera token can be created. BUILT (P5).
 
 Forge tests (`HederaV2.t.sol`, mock `0x167`): any custom fee ⇒ creation reverts; every HTS leg is associated; a
 failed or undecodable query ⇒ `HtsQueryFailed`.
 
-**Hedera is not a deployment target while HSCS lacks EIP-2537** (owner 2026-12-05, [NET-EVM-06](evm.md#NET-EVM-06)'s Change
+**Hedera is not a deployment target while HSCS lacks EIP-2537** (owner 2026-12-05, [NET-EVM-0006](evm.md#NET-EVM-0006)'s Change
 of that day): it is treated as every other EVM chain without the BLS12-381 precompiles. The per-kind refusals below stay
 in the code as built; they follow from that rule and are not a separate disablement.
 
 Classical Zether never runs on Hedera: HSCS has the bn254 precompiles (`0x06`–`0x08`) but not BLS12-381 (EIP-2537),
-and classical Zether is BLS12-381 only ([CTR-ZTH-32](../contracts/zether.md#CTR-ZTH-32); the bn254 line is legacy,
+and classical Zether is BLS12-381 only ([CTR-ZTH-0032](../contracts/zether.md#CTR-ZTH-0032); the bn254 line is legacy,
 `smartcontracts/evm/legacy/ua6/`). `ZetherLayer` refuses a Hedera env, `DEPLOY_ZETHER` a Hedera deploy, and the Hedera
-registry gets no `zether-bls12381` ([CTR-ZTH-52](../contracts/zether.md#CTR-ZTH-52)). `bls12381-multi` (`0x0121`) is **disabled** on Hedera for
-the same reason (owner-confirmed 2026-11-19, [ARCH-POS-18](../decisions.md#ARCH-POS-18), Q-SW1: a software BLS12-381 registration
+registry gets no `zether-bls12381` ([CTR-ZTH-0052](../contracts/zether.md#CTR-ZTH-0052)). `bls12381-multi` (`0x0121`) is **disabled** on Hedera for
+the same reason (owner-confirmed 2026-11-19, [ARCH-POS-0018](../decisions.md#ARCH-POS-0018), Q-SW1: a software BLS12-381 registration
 would cost 5 to 23 times the 15 M per-transaction limit): the deploy probe fails, the registry gets no `0x0121` verifier and the
-deploy book names the kind's path (`ua_kind_0x0121`), BUILT; [CTR-UA-54](../contracts/accounts.md#CTR-UA-54). PQZ never runs on Hedera either
+deploy book names the kind's path (`ua_kind_0x0121`), BUILT; [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054). PQZ never runs on Hedera either
 (`PqzLayer` refuses a Hedera env; HSCS has no `PQZ` precompile), in both verifier modes: the refusal is the release flag
 `env.hedera`, independent of `pqzVerifyMode`, a retained exception to the one-rule wording of the verifier mode until a later
-Hedera item ([CTR-PQZ-27](../contracts/pq-zero-knowledge.md#CTR-PQZ-27)).
+Hedera item ([CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)).
 
 ## <a id="conformance"></a>9. Conformance
 
@@ -411,32 +411,32 @@ Hedera item ([CTR-PQZ-27](../contracts/pq-zero-knowledge.md#CTR-PQZ-27)).
 
 <a id="limitations"></a>
 
-- <a id="NET-HED-10"></a>**NET-HED-10** — **HashPack `signMessage` and threshold/KeyList accounts are seams.** HIP-820
+- <a id="NET-HED-0010"></a>**NET-HED-0010** — **HashPack `signMessage` and threshold/KeyList accounts are seams.** HIP-820
   messages and compound keys could be verified with `isAuthorized(address, message, SignatureMap protobuf)` (which
   also supports threshold keys and KeyLists); that needs a `SignatureMap` decoder in Solidity and a live-network test
   — a follow-up investigation, not scheduled work.
-- <a id="NET-HED-01"></a>**NET-HED-01** — **HCS anchoring is an open owner requirement.** Consensus Service topics as
+- <a id="NET-HED-0001"></a>**NET-HED-0001** — **HCS anchoring is an open owner requirement.** Consensus Service topics as
   a tamper-evident audit log (hashes of decisions submitted with `TopicMessageSubmitTransaction`, timestamped by
   consensus) are a candidate transport for anchoring commitments ([client data protection](../integration.md#data-protection));
   not specified. Status `open` (PLANNED where the anchoring seam exists).
-- <a id="NET-HED-02"></a>**NET-HED-02** — **The Hedera Schedule Service is an open owner requirement.** Scheduled
+- <a id="NET-HED-0002"></a>**NET-HED-0002** — **The Hedera Schedule Service is an open owner requirement.** Scheduled
   transactions (`ScheduleCreateTransaction` / `ScheduleSignTransaction`, multi-signature collection over time) are a
   candidate for high-risk approvals; not specified. Status `open`.
 - The payer-account sponsorship and HTS-token relayer rewards described in early requirements are not used
-  ([NET-HED-04](#NET-HED-04)); a relayer is paid back by token fees in the meta-tx, as on every EVM chain
+  ([NET-HED-0004](#NET-HED-0004)); a relayer is paid back by token fees in the meta-tx, as on every EVM chain
   ([contracts/metatx](../contracts/metatx.md)).
 
 ## <a id="paymeta-relayfee"></a>Pay-meta and relay fee (metatx split)
 
-Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26) and [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27); decisions CTR-MTX-26 / -27 (commit per family below). Status BUILT unless a line says owed.
+Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026) and [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027); decisions CTR-MTX-0026 / -0027 (commit per family below). Status BUILT unless a line says owed.
 
 Hedera runs the same EVM contracts, so the pay entries with `PayMeta` (`mtxPay`, `mtxPayWithPayeeFee`, `payWithFee`,
-`payWithFeeToUA`; `mtxPayMeta` / `uaPayMeta` are in legacy since the merge) and `RelayFeeRouter` (CTR-MTX-26 / -27) are the EVM ones
+`payWithFeeToUA`; `mtxPayMeta` / `uaPayMeta` are in legacy since the merge) and `RelayFeeRouter` (CTR-MTX-0026 / -0027) are the EVM ones
 ([evm.md](evm.md#paymeta-relayfee)). What differs is the signature rule, which the split keeps inside `MtxPipelineLib`
 (`requireSignature`): a 64-byte signature from an address with no code goes to the HIP-632 `HederaLib.requireValid`
 (a library the pipeline library links); otherwise the ERC-1271 / ECDSA rule. The Hedera mandate wallet and
 `SmartKeyAccount` keep their own composition (they do not link the library). No Hedera-specific figure was measured; the
 EVM figures stand as an upper bound for the token paths. Gas is priced by the node's simulation as for any call. The node's
-relay-fee rules are the EVM ones ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)): the Hedera lane runs the EVM guard, so a
+relay-fee rules are the EVM ones ([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)): the Hedera lane runs the EVM guard, so a
 token's `convert = true` converts at its `rate` against the quote, and a derived payer is refused unless its token has a
 `rate` and `convert = true` (owner 2026-12-04).

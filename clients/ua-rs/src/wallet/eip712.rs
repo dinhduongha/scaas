@@ -699,7 +699,7 @@ impl TypedData {
     }
 }
 
-/// The two wallets that answer ERC-1271 through ERC-7739 (CTR-ACC-02, owner 2026-11-12: ERC-7739 only), by their domain name.
+/// The two wallets that answer ERC-1271 through ERC-7739 (CTR-ACC-0002, owner 2026-11-12: ERC-7739 only), by their domain name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Erc7739Wallet {
     /// A key of a `SmartKeyAccount` (`SCaaS SmartKeyAccount`).
@@ -805,7 +805,7 @@ pub(crate) fn request(td: &TypedData) -> Result<SignRequest> {
 }
 
 /// `UAAuth(ua, purpose, digest)` under the registry's domain `("SCaaS UARegistry", generation, chainId, registry, chainUid)`: what a
-/// native signer behind the registry signs (CTR-UA-24, CTR-MTX-14); its digest is `crate::ua_auth_digest`.
+/// native signer behind the registry signs (CTR-UA-0024, CTR-MTX-0014); its digest is `crate::ua_auth_digest`.
 pub(crate) fn ua_auth(
     d: &Domain,
     ua: &[u8; 32],
@@ -822,7 +822,7 @@ pub(crate) fn ua_auth(
     }))
 }
 
-/// `UAMembership{ua, member}` in the portable domain (CTR-UA-37): what a native member signs to accept its slot.
+/// `UAMembership{ua, member}` in the portable domain (CTR-UA-0037): what a native member signs to accept its slot.
 pub(crate) fn membership(ua: &[u8; 32], member: &[u8; 32]) -> Result<TypedData> {
     let b32 = |n: &str| serde_json::json!({"name": n, "type": "bytes32"});
     TypedData::from_value(serde_json::json!({
@@ -866,10 +866,10 @@ macro_rules! relay_fee {
 }
 
 /// Every struct a signed type nests, and the builder-only structs of the generic path (`MetaTransaction`, `UAMetaTransfer`, the
-/// orders, the nonce invalidations). ua-mtx-merge (CTR-MTX-30, R12, R39, R46): the token's address `MetaTransfer`, `TradeOrder`
+/// orders, the nonce invalidations). ua-mtx-merge (CTR-MTX-0030, R12, R39, R46): the token's address `MetaTransfer`, `TradeOrder`
 /// and `WrapOrder` left; `TradeOrder` stays nested in the DEX's `DexOrder`. Group 3g (KV-8): `keyVersion` after `fromUA`. Group 3h
 /// (proof-path spec §3.2, PP-3): `bytes32 ownTag` after `salt` (`PqzTransferArgs`, `PqzMultiArgs`) and after `beneficiaryUA`
-/// (`PqzBurnArgs`). The three-key model (CTR-PQZ-38, -40; clientkeys `STRUCTS`): `uFrom` after `vAuditor` and the two sealed
+/// (`PqzBurnArgs`). The three-key model (CTR-PQZ-0038, -0040; clientkeys `STRUCTS`): `uFrom` after `vAuditor` and the two sealed
 /// openings (`PqzOpening`) last in `PqzTransferArgs`, all three empty on a token without the opening.
 const STRUCTS: &[(&str, &str)] = &[
     ("TradeOrder", order!("address")),
@@ -896,11 +896,11 @@ const STRUCTS: &[(&str, &str)] = &[
     // the router ops of the wrap limits, the environments and the chain entries (clientkeys `STRUCTS`)
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
-    // CTR-GOV-34: the members of the router's `UAPqzPoolExclude.path`
+    // CTR-GOV-0034: the members of the router's `UAPqzPoolExclude.path`
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
-    // T21 L40: the DEX's liquidity order (`trade/LiquidityLib.sol`, CTR-DEX-30, -31; [`liquidity_order_typed_data`])
+    // T21 L40: the DEX's liquidity order (`trade/LiquidityLib.sol`, CTR-DEX-0030, -0031; [`liquidity_order_typed_data`])
     ("LiquidityToken", "address token,uint256 amount"),
     ("LiquidityOrder", "bytes32 from,LiquidityToken[] inputs,LiquidityToken[] outputs,address positionManager,address positionReader,uint256 positionIn,bytes32 positionPool,int24 tickLower,int24 tickUpper,uint128 minLiquidity,bytes32 recipient,uint256 fee,address relayer,uint8 flags,uint256 batch,uint256 nonce,uint256 validUntil"),
     // group 3f (PQZ verifier mode spec §5.1): what a PQZ verifier UA signs in the token's domain ([`pqz_verdict_typed_data`])
@@ -955,7 +955,7 @@ const fn raw(name: &'static str, fields: &'static str, on: &'static [&'static st
         amount: None,
     }
 }
-/// ua-mtx-merge (CTR-MTX-30): one signed entry per operation, `UA<Op>` the merged entry on ids; an address struct only where the op
+/// ua-mtx-merge (CTR-MTX-0030): one signed entry per operation, `UA<Op>` the merged entry on ids; an address struct only where the op
 /// has no merged entry (the five wraps, every op of `SmartKeyAccount`).
 const OPS: &[Op] = &[
     op("CancelNonce", "uint256 lane", &[ACCOUNT], None),
@@ -1009,17 +1009,17 @@ const OPS: &[Op] = &[
     raw("CancelUAWrapOrder", "UAWrapOrder order", TOKENS),
     raw("CancelDexOrder", "DexOrder order", &[DEX]),
     raw("ZetherRollOver", "bytes32 ua,uint64 accSeq,uint64 expectedPendingSeq,uint64 validUntilBlock", &[Z]),
-    // the three-key model (CTR-PQZ-38, CTR-PQZ-40): the holder-signed rollover of an opening token, its own struct (no envelope)
+    // the three-key model (CTR-PQZ-0038, CTR-PQZ-0040): the holder-signed rollover of an opening token, its own struct (no envelope)
     raw("PqzRollOver", "bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid", &[P]),
     raw("ZetherSetRollOverMode", "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock", &[Z]),
-    // CTR-GOV-33 Change (owner 2026-11-24): the keyed cancel, `lane` in the map the router checks for an op on `target`
+    // CTR-GOV-0033 Change (owner 2026-11-24): the keyed cancel, `lane` in the map the router checks for an op on `target`
     op("UACancelNonceFor", "address target,uint256 lane", &[ROUTER], None),
     op("UAGrantRole", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     op("UARevokeRole", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     op("UASetGrant", "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", &[ROUTER], None),
     op("UACancelGrant", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     op("UADisableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
-    // ua-mtx-fix2 (P3-1, CTR-GOV-27): the admin ops replace UA*Ownership; ua-mtx-fix3: every router op names `chainUid`
+    // ua-mtx-fix2 (P3-1, CTR-GOV-0027): the admin ops replace UA*Ownership; ua-mtx-fix3: every router op names `chainUid`
     op("UATransferAdmin", "address target,bytes32 newAdmin,bytes32 chainUid", &[ROUTER], None),
     op("UAAcceptAdmin", "address target", &[ROUTER], None),
     op("UARenounceAdmin", "address target,bytes32 chainUid", &[ROUTER], None),
@@ -1058,7 +1058,7 @@ const OPS: &[Op] = &[
     op("UASetVerifierFee", "address target,uint64 next,bytes32 chainUid", &[ROUTER], None),
     // group 3h (proof-path spec §5, PP-5): bit 24 `PQZ_PROOF`'s router op, the token's `proofStore` from its next debit
     op("UASetProofStore", "address target,uint8 next,bytes32 chainUid", &[ROUTER], None),
-    // set-auditor (spec §8, CTR-GOV-31): bit 32 `AUDITOR`'s two router ops (the new auditor's consent rides beside them)
+    // set-auditor (spec §8, CTR-GOV-0031): bit 32 `AUDITOR`'s two router ops (the new auditor's consent rides beside them)
     op("UASetAuditorKey", "address target,bytes newKey,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
     op("UASetAuditorUA", "address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
     op("UASetWrapLimits", "address target,WrapLegLimits[] legs,bool netUnwrap,bool wrapList,bool unwrapList,bytes32 chainUid", &[ROUTER], None),
@@ -1068,7 +1068,7 @@ const OPS: &[Op] = &[
     op("UASetAllowed", "address target,bytes32[] accounts,bool on,bytes32 chainUid", &[ROUTER], None),
     op("UASetDenied", "address target,bytes32[] accounts,bool on,bytes32 chainUid", &[ROUTER], None),
     op("UAEnableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
-    // CTR-GOV-34: bit 5's holder relays a pool exclusion, one op per entry shape
+    // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape
     op("UAPqzPoolExclude", "address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid", &[ROUTER], None),
     op("UAZetherPoolExclude", "address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid", &[ROUTER], None),
     op("UAPublishTokenEnv", "address target,uint8 kind,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),
@@ -1288,7 +1288,7 @@ pub fn liquidity_order_typed_data(
     Ok(td)
 }
 
-/// What a `RescueVault`'s admin signs (CTR-GOV-25; spec 2026-11-12-rescue-vault.md), by its named fields; `seq` is the vault's
+/// What a `RescueVault`'s admin signs (CTR-GOV-0025; spec 2026-11-12-rescue-vault.md), by its named fields; `seq` is the vault's
 /// shared order, from 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RescueVaultOp {

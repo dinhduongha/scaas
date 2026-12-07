@@ -23,17 +23,17 @@ Common rules for every family: [networks/README](README.md). Status: Move packag
 
 ## 1. Overview
 
-<a id="overview"></a><a id="NET-SUI-01"></a>**NET-SUI-01** — **Sui = a shared `Account<T>` per subject holding the
+<a id="overview"></a><a id="NET-SUI-0001"></a>**NET-SUI-0001** — **Sui = a shared `Account<T>` per subject holding the
 balance, signed through `signPersonalMessage`; DEX settlement is two signed legs.** The subject's balance sits in a
 shared object of our package (owned coins on Sui cannot be spent by anyone else, so funds a subject pays by meta-tx
 must be inside `Account<T>`); contention is limited to one subject. The subject signs the readable personal message
-of [NET-ALL-23](README.md#NET-ALL-23) (built: `signPersonalMessage(BCS(MetaOp))`); Move recomputes the digest
+of [NET-ALL-0023](README.md#NET-ALL-0023) (built: `signPersonalMessage(BCS(MetaOp))`); Move recomputes the digest
 `blake2b256([3,0,0] ‖ bcs(vector<u8>))` and
 verifies ed25519, secp256k1 (`secp256k1_verify(hash=SHA256)`), secp256r1 or a passkey; the domain is the network
 string set in the root config plus `object::id(account)`. A relayer lane sends a PTB calling
 `meta::relay_pay<T>` with its own gas coin. **Sponsored transactions** (dual signature, the sponsor owns `GasData`) are used only for transactions
 the subject sends itself (deposits, creating a mandate) — a seam, never as the gas mechanism of a meta operation. Keys
-move to a per-subject `Keys` object ([NET-SUI-02](#NET-SUI-02)).
+move to a per-subject `Keys` object ([NET-SUI-0002](#NET-SUI-0002)).
 
 ## <a id="objects"></a>2. Objects
 
@@ -42,7 +42,7 @@ move to a per-subject `Keys` object ([NET-SUI-02](#NET-SUI-02)).
 | Object | Kind | Created by | Role |
 |---|---|---|---|
 | `meta::Root` | shared, one | `init` | holds `network` (string, set **once** with `AdminCap`); parent of every `Registry<T>` |
-| `meta::AdminCap` | owned (`key`, no `store`) | `init` → publisher | `set_network` once, create `Dex`, list DEX markets; production publishes from a Sui multisig address; the `UpgradeCap` is destroyed in the deploy run ([NET-SUI-15](#NET-SUI-15)), so `AdminCap` cannot upgrade code |
+| `meta::AdminCap` | owned (`key`, no `store`) | `init` → publisher | `set_network` once, create `Dex`, list DEX markets; production publishes from a Sui multisig address; the `UpgradeCap` is destroyed in the deploy run ([NET-SUI-0015](#NET-SUI-0015)), so `AdminCap` cannot upgrade code |
 | `meta::Registry<T>` | shared, **derived** from `Root` with key `TypeName(T)` | anyone calls `new_registry<T>` (once per T) | the client's "token": a token address = the `Registry<T>` id; every event carries it as `contract` |
 | `meta::Account<T>` | shared, **derived** from `Registry<T>` with key `owner: address` | `open` / `open_passkey` | one subject's `Balance<T>`, ≤ 8 keys, ≤ 8 WebAuthn origins, guardian, lane table |
 | `mandate::Mandate<T>` | shared | the subject (native tx) | as `MandateWallet` |
@@ -60,7 +60,7 @@ flowchart TD
     DX -.->|"take / put (package only)"| AX
 ```
 
-<a id="NET-SUI-03"></a>**NET-SUI-03** — **`Account<T>` and `Registry<T>` are derived objects.** The id of
+<a id="NET-SUI-0003"></a>**NET-SUI-0003** — **`Account<T>` and `Registry<T>` are derived objects.** The id of
 `Account<T>` = `derive_address(registry_id, owner)` =
 `blake2b256(0xf0 ‖ registry ‖ u64le(32) ‖ owner ‖ bcs(TypeTag 0x2::derived_object::DerivedObjectKey<address>))`. So (1)
 the client and the relayer compute the id **without RPC** from the registry id and the payer address; (2) `claim`
@@ -74,7 +74,7 @@ expiry, relayer, lane/nonce and signature, `amount > 0` and sufficient balance; 
 `MetaTransactionExecuted { contract: registry, account, from, digest, lane, nonce }` then
 `PaymentSettled { contract: registry, from, to, amount, pay_ref }`. There is no allowance: balances change only through
 `public(package)` functions (`take`, `put`) callable only by `mandate`/`dex` of the same package — "the only spender is
-a contract" at module level ([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)).
+a contract" at module level ([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)).
 
 Funds **leave** an account always as `Coin<T>` transferred straight to the receiving address
 (`transfer::public_transfer`), usable at once by an ordinary Sui wallet. `deposit<T>(account, coin)`: anyone can fund.
@@ -84,16 +84,16 @@ Withdrawal: the owner signs `pay` with `to` = itself.
 
 <a id="payload"></a>
 
-<a id="NET-SUI-18"></a>**NET-SUI-18** — **Target: `MetaCall`/`MetaTransfer` in BCS and `mtx_` entries**
-([NET-ALL-26](README.md#NET-ALL-26)–[NET-ALL-29](README.md#NET-ALL-29); owner 2026-10-08). Status: **SPECIFIED**. Both
+<a id="NET-SUI-0018"></a>**NET-SUI-0018** — **Target: `MetaCall`/`MetaTransfer` in BCS and `mtx_` entries**
+([NET-ALL-0026](README.md#NET-ALL-0026)–[NET-ALL-0029](README.md#NET-ALL-0029); owner 2026-10-08). Status: **SPECIFIED**. Both
 kinds are BCS structs (domains `b"scaas.metacall.v1"`, `b"scaas.metatransfer.v1"`, `network` = `Root.network`) signed
-with `sui:signPersonalMessage` as the readable text of [NET-ALL-23](README.md#NET-ALL-23); `scaas::metacall::verify` is
+with `sui:signPersonalMessage` as the readable text of [NET-ALL-0023](README.md#NET-ALL-0023); `scaas::metacall::verify` is
 `public`. Entries: `relay_pay<T>` → `mtx_pay<T>` (+ `mtx_transfer<T>`, `mtx_execute_transfer<T>`; a batch is one PTB);
 `manage` + `KeyOp` → `mtx_add_key`, `mtx_remove_key`, `mtx_add_origin`, `mtx_remove_origin`, `mtx_set_guardian`,
 `mtx_cancel_recovery`; `forward_signed` + `ForwardOp` → `mtx_forward`; mandate `pay<T>` → `mtx_mandate_pay<T>`,
 `revoke_with_sig` → `mtx_revoke`; DEX `settle`, `cancel`, `invalidate_nonces` → `mtx_settle`, `mtx_cancel`,
 `mtx_invalidate_nonces` (order structs unchanged). Owner-native calls (mandate creation, `withdraw`, `set_payee`, the
-owner's `revoke`) and recovery keep their names. A fresh immutable package ([NET-SUI-15](#NET-SUI-15)). The `MetaOp`,
+owner's `revoke`) and recovery keep their names. A fresh immutable package ([NET-SUI-0015](#NET-SUI-0015)). The `MetaOp`,
 `KeyOp`, `ForwardOp` and entry text on this page is **Transitional (BUILT)**.
 
 ```move
@@ -118,7 +118,7 @@ public struct MetaOp has copy, drop {
   signature is over the **digest** `blake2b256([3,0,0] ‖ bcs(vector<u8>)(msg))` (intent PersonalMessage, V0, app Sui;
   `bcs(vector<u8>)` = ULEB128(length) ‖ bytes). Move rebuilds `bcs::to_bytes(&op)` from typed arguments (never raw
   bytes), so a relayer cannot change a field and keep the signature valid. The target form is the readable text of
-  [NET-ALL-23](README.md#NET-ALL-23) rebuilt on chain from the same fields.
+  [NET-ALL-0023](README.md#NET-ALL-0023) rebuilt on chain from the same fields.
 - The **`digest`** is the op key: emitted in `MetaTransactionExecuted.digest`, used by the client to book the signed op,
   and the passkey challenge.
 - **Domain separation:** `network` (differs between mainnet/testnet/localnet) + `contract` = an object id (never equal
@@ -172,14 +172,14 @@ decide). Connectors refuse zkLogin and multisig accounts (keys not 32/33 bytes, 
 
 <a id="passkey"></a>
 
-**Passkey** (common rule [NET-ALL-04](README.md#NET-ALL-04)): challenge = base64url(**digest**) without padding; Move
+**Passkey** (common rule [NET-ALL-0004](README.md#NET-ALL-0004)): challenge = base64url(**digest**) without padding; Move
 checks that `client_data_json` contains `"type":"webauthn.get"`, `"challenge":"<b64url(digest)>"` and a registered
 origin; `authenticator_data[0..32] == rp_id_hash` registered; flags `authenticator_data[32] & 0x05 == 0x05` (UP + UV);
 low-s; `secp256r1_verify(sig, pk, authenticator_data ‖ sha256(client_data_json), SHA256)`. Strict grammar, exact
 origin and the `crossOrigin`/`topOrigin` refusal: SPECIFIED. Merkle batching is not on Sui (one signature per op); a
 seam.
 
-<a id="NET-SUI-04"></a>**NET-SUI-04** — **`open_passkey` requires an assertion; origin and rpIdHash come from that
+<a id="NET-SUI-0004"></a>**NET-SUI-0004** — **`open_passkey` requires an assertion; origin and rpIdHash come from that
 assertion.** A plain `open` (flags 0/1/2) needs no signature — its only parameter is the pk and the address must
 equal its hash. A passkey also carries `rp_id_hash`/`origin`: if anyone could set them, an attacker could pre-open the
 account for a victim's pk with a wrong origin, and the (unique, derived) account could never sign, trapping deposits.
@@ -191,7 +191,7 @@ So `open_passkey(registry, pk33, auth)` requires an assertion over the challenge
 
 <a id="keys"></a>
 
-<a id="NET-SUI-05"></a>**NET-SUI-05** — **A Sui account has many keys, many origins and a guardian with delayed
+<a id="NET-SUI-0005"></a>**NET-SUI-0005** — **A Sui account has many keys, many origins and a guardian with delayed
 recovery.** `owner` (and the derived id) is the **first** key's address and never changes; `keys` (≤ 8) are the keys
 that can sign now; `origins` (≤ 8, including `android:apk-key-hash:…`) are the accepted WebAuthn origins.
 `manage(action…)` signs `KeyOp{domain=b"scaas.keyop.v1", network, account, action, scheme, public_key, rp_id_hash,
@@ -199,20 +199,20 @@ origin, guardian, nonce = key_nonce, valid_until}` with **one current key**: add
 set the guardian, cancel a recovery — one action per call. Never zero keys; an account with a passkey never has zero
 origins. Recovery as the EVM `SmartKeyAccount`: the guardian (native tx) calls `start_recovery(key)`, then
 `finish_recovery` after `RECOVERY_DELAY` = 172 800 s (2 days); a current key can cancel. BUILT per `Account<T>`. The
-`owner` is an **identity**, not a receiving address. Client verification is [NET-SUI-16](#key-verification).
+`owner` is an **identity**, not a receiving address. Client verification is [NET-SUI-0016](#key-verification).
 
-<a id="NET-SUI-02"></a>**NET-SUI-02** — **Sui keys belong to the subject, not to a coin type.** A shared `Keys` object
+<a id="NET-SUI-0002"></a>**NET-SUI-0002** — **Sui keys belong to the subject, not to a coin type.** A shared `Keys` object
 per subject (owner, keys, origins, guardian, recovery, `key_nonce`, policy) is created by the first `open`; every
 `Account<T>` stores its `Keys` id; `verify_by`, `manage` and recovery take `&Keys`; `dex::cancel` and
 `invalidate_nonces` take the maker's `&Keys` (`order.maker == keys.owner`; today `dex::cancel/invalidate_nonces` accept
 any account). Why: as built keys live in each
 `Account<T>` (`meta.move:93-105`), so rotating a key on one coin type leaves the old key alive on another, and
 `dex::cancel`/`invalidate_nonces` accept any `Account<X>` of the maker (`dex.move:275-294`). A struct-layout change is
-a fresh package publish, and every publish is fresh and immutable anyway ([NET-SUI-15](#NET-SUI-15)). SPECIFIED.
+a fresh package publish, and every publish is fresh and immutable anyway ([NET-SUI-0015](#NET-SUI-0015)). SPECIFIED.
 Tests: rotate a key on `Keys` ⇒ the old key fails on `Account<USDC>` and `Account<SUI>` and cannot cancel orders on any
-market. The `Keys.policy` bit `POLICY_PASSKEY_FOR_VALUE` is defined in [NET-ALL-23](README.md#NET-ALL-23).
+market. The `Keys.policy` bit `POLICY_PASSKEY_FOR_VALUE` is defined in [NET-ALL-0023](README.md#NET-ALL-0023).
 
-<a id="NET-SUI-11"></a>**NET-SUI-11** — **`forward` never returns to a removed key.** Anyone may call
+<a id="NET-SUI-0011"></a>**NET-SUI-0011** — **`forward` never returns to a removed key.** Anyone may call
 `receive<T>(account, Receiving<Coin<T>>)` to pull a coin sent straight to the account id into the balance, and
 `forward<T, O>` sends objects of other types to `owner`. Permissionless `forward<T, O>` works only while the first key
 (`owner`) is still in `keys`; otherwise it aborts `EOwnerKeyRemoved`, and `forward_signed<T, O>(account, r, to, auth)`
@@ -225,13 +225,13 @@ tests: remove the first key ⇒ `forward` aborts; `forward_signed` with a curren
 
 ## 6. Lanes
 
-<a id="lanes"></a><a id="NET-SUI-12"></a>**NET-SUI-12** — **The Sui lane table is pruned under an on-chain horizon,
+<a id="lanes"></a><a id="NET-SUI-0012"></a>**NET-SUI-0012** — **The Sui lane table is pruned under an on-chain horizon,
 and the storage rebate returns to the lane.** The lane table stores `{nonce, valid_until}` (the highest executed);
 `relay_pay` refuses `valid_until > now + LANE_HORIZON_S` (30 days) on chain; permissionless `prune(account, lanes)`
 deletes entries when `now > valid_until + LANE_HORIZON_S`, with the storage rebate to the sender of the `prune`
-transaction (the node collects it with its lanes, [NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)). Two ops
+transaction (the node collects it with its lanes, [NODE-LANE-0018](../node/submit-lanes.md#NODE-LANE-0018)). Two ops
 replacing each other on one lane/nonce signed more than `LANE_HORIZON_S` apart are the client's obligation (the client
-signs one op per lane; [NET-ALL-01](README.md#NET-ALL-01)). Why: as built there is no `prune` in
+signs one op per lane; [NET-ALL-0001](README.md#NET-ALL-0001)). Why: as built there is no `prune` in
 `smartcontracts/move/sui/sources`; every lane is one dynamic field (`meta.move:285-287`) whose storage fee the lane
 pays and never recovers. SPECIFIED. Move tests: prune before the horizon aborts; after it deletes and rebates;
 `valid_until` beyond the horizon is refused.
@@ -266,22 +266,22 @@ checked at `set_market`.
 Funds move account → account (the fee recipient receives a `Coin`); IOC closes the remainder.
 Events `OrderFilled` (each side) + `Matched`; the indexer normalises only `MetaTransactionExecuted`/`PaymentSettled`
 (`sui.rs:383-392`), so Sui DEX fills are **not** in the event feed until the non-EVM venue exists
-([CLI-APP-21](../clients/app.md#CLI-APP-21)). Cancel: `cancel(market, &Account<A>, order, auth)` signs
+([CLI-APP-0021](../clients/app.md#CLI-APP-0021)). Cancel: `cancel(market, &Account<A>, order, auth)` signs
 `Cancel{domain=b"scaas.cancel.v1", network, market, order_hash}` ⇒ `filled = sell_amount`;
 `invalidate_nonces(market, &Account<A>, min_nonce, auth)` signs `InvalidateNonces{…, market, maker, min_nonce}` — per
 (maker, market), strictly increasing, `<= 2^128` as built (u128), capped by
-[CTR-DEX-10](../contracts/dex.md#CTR-DEX-10); no expiry.
+[CTR-DEX-0010](../contracts/dex.md#CTR-DEX-0010); no expiry.
 
-<a id="NET-SUI-09"></a>**NET-SUI-09** — **One shared `Market` per pair.** Derived from `Dex` by the pair key, so there is
+<a id="NET-SUI-0009"></a>**NET-SUI-0009** — **One shared `Market` per pair.** Derived from `Dex` by the pair key, so there is
 one market per pair, and settle/cancel/`min_nonce` touch only that market (Sui's per-shared-object transaction limit
 per commit never spreads to other markets). `list_market<A,B>` is open (once); `set_market(cap, &mut Market, …)`
 edits fees and listing; `min_nonce` is per (maker, market). BUILT.
 
-<a id="NET-SUI-06"></a>**NET-SUI-06** — **Sui DEX differences from EVM**: (1) Move has no try/catch, so a batch is one PTB
+<a id="NET-SUI-0006"></a>**NET-SUI-0006** — **Sui DEX differences from EVM**: (1) Move has no try/catch, so a batch is one PTB
 of several `settle` calls, **atomic as a whole**; the relayer dry-runs and drops a failing pair before sending (no
 `MatchFailed`); (2) no relayer fee off EVM, so `Order` has no relayer-fee field; (3) four accounts per pair (two per
 side) because balances are per coin type; (4) IOC closes its remainder inside its own `settle`, so an IOC order matches
-**one** maker per transaction ([NODE-DEX-09](../node/dex-venue.md#NODE-DEX-09)); the Sui matcher groups IOC into one pair.
+**one** maker per transaction ([NODE-DEX-0009](../node/dex-venue.md#NODE-DEX-0009)); the Sui matcher groups IOC into one pair.
 BUILT.
 
 ## 9. Relayer
@@ -292,7 +292,7 @@ BUILT.
   pays with its own SUI coin (no sponsorship needed).
 - **Simulation**: `sui_dryRunTransactionBlock`; `failure` ⇒ `Revert` (job dies); network error ⇒ `Transport`. A
   `failure` after inclusion in a checkpoint is final `Reverted` (bounded by `max_attempts`,
-  [NODE-LANE-14](../node/submit-lanes.md#NODE-LANE-14)).
+  [NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)).
 - **Signing**: `blake2b256([0,0,0] ‖ tx_bytes)` (intent TransactionData) with the lane's ed25519 `Signer`; serialized
   `0x00 ‖ sig ‖ pk`. `tx_id` = the Sui digest (`blake2b256("TransactionData::" ‖ tx_bytes)`) as `0x` + hex; the RPC uses
   base58.
@@ -310,20 +310,20 @@ BUILT.
   version may be locked until the epoch ends — rare, other lanes keep running; operations: fund the lane with another
   coin or wait for the epoch.
 
-<a id="NET-SUI-07"></a>**NET-SUI-07** — **The relayer builds the PTB BCS locally and resends the same bytes.** The PTB is
+<a id="NET-SUI-0007"></a>**NET-SUI-0007** — **The relayer builds the PTB BCS locally and resends the same bytes.** The PTB is
 built in Rust (`TransactionData::V1`, two commands: `auth::new` → `meta::relay_pay<T>`), **never** with
 `unsafe_moveCall` (blind-signing bytes built by an RPC lets the RPC take the gas coin). Inputs: the account (shared,
 mutable, `initial_shared_version` read from RPC), Clock `0x6` (shared, immutable, version 1), pure arguments. Gas: the
 lane's largest SUI coin (re-read per job), `gas_price = suix_getReferenceGasPrice`, budget = dry-run × 1.2 (capped by
 `max_gas_per_tx`). BUILT.
 
-<a id="lane-journal"></a><a id="NET-SUI-10"></a>**NET-SUI-10** — **The Sui lane journal is the set of every unresolved
+<a id="lane-journal"></a><a id="NET-SUI-0010"></a>**NET-SUI-0010** — **The Sui lane journal is the set of every unresolved
 transaction per lane, kept in the node store; no second transaction is ever signed on one gas-coin version.** Each
 lane keeps **every** signed, non-final `(gas coin, version, tx bytes, signature, digest)` — final = included in a
 checkpoint, or the coin moved to another version; entries are never overwritten; coin selection skips **every** coin
 in the set (`gas_coin` selection); an entry is deleted only when its transaction is final. The set is the store's `outer_tx` rows (signed
 bytes + object ref + version), written in the `leased → signed` transaction, so it follows the owner lock on failover
-([NODE-LANE-19](../node/submit-lanes.md#NODE-LANE-19)); `pay_tx` sets `TransactionExpiration::Epoch(current epoch + 1)`,
+([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)); `pay_tx` sets `TransactionExpiration::Epoch(current epoch + 1)`,
 so a held-back transaction never surfaces after one epoch. `build()` processes the journal first: landed, or the coin
 moved on (the old transaction can never run) ⇒ delete; still pending ⇒ resend the identical bytes and build the new
 transaction on ANOTHER coin (none free ⇒ wait).
@@ -338,23 +338,23 @@ until the epoch ends; the directory (`:465-467`) does not follow the owner lock 
 (`sui.rs:317`). Tests: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
 with the same store ⇒ no equivocation; transactions carry an epoch expiration.
 
-<a id="NET-SUI-13"></a>**NET-SUI-13** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
+<a id="NET-SUI-0013"></a>**NET-SUI-0013** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
 `relay_pay` is permissionless when `relayer == @0x0`; the subject (or anyone holding the payload) can submit another op
 that drains the account, or the same op, before the lane's transaction, which then aborts (`EInsufficient` /
-`EBadNonce`) and still pays computation + storage; each new op adds one `lanes` dynamic field paid by the lane. The failed fee and lane storage feed the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)), the score
-is per `from` ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15); an abort
+`EBadNonce`) and still pays computation + storage; each new op adds one `lanes` dynamic field paid by the lane. The failed fee and lane storage feed the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)), the score
+is per `from` ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015); an abort
 `EInsufficient` counts, an abort `EBadNonce` after dry-run is a `consumed` outcome and counts nothing), lane
-storage is refunded through `prune` ([NET-SUI-12](#NET-SUI-12)). SPECIFIED (as built the breaker sees only mined fees, `adapter.rs:270-276`). Test: a lane transaction aborts `EBadNonce` after dry-run ⇒ `consumed`, 0 in `subject_grief`, its fee in the
+storage is refunded through `prune` ([NET-SUI-0012](#NET-SUI-0012)). SPECIFIED (as built the breaker sees only mined fees, `adapter.rs:270-276`). Test: a lane transaction aborts `EBadNonce` after dry-run ⇒ `consumed`, 0 in `subject_grief`, its fee in the
 breaker; one that aborts `EInsufficient` ⇒ counted in `subject_grief` and the breaker.
 
-<a id="NET-SUI-14"></a>**NET-SUI-14** — **The mesh checks a `sui_op` signature before any dry-run**
-([NODE-MESH-16](../node/mesh.md#NODE-MESH-16)): the `Account`'s keys are read once (cached, `sui_getObject` as in
+<a id="NET-SUI-0014"></a>**NET-SUI-0014** — **The mesh checks a `sui_op` signature before any dry-run**
+([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): the `Account`'s keys are read once (cached, `sui_getObject` as in
 `build`). SPECIFIED (as built `mesh/digest.rs:245-255` checks no signature). Signed fields come from the payload
 (`work()` already decodes it).
 
 Endpoints (BUILT, scaas-rpc T20): `rpc_urls` are read through the crate's family client (16 MiB, depth 64, no redirect,
 20 s a request). `build`'s reads (the Account's shared version, the gas price, the lane's coins, the dry run) fail over
-([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)): the next endpoint must answer `sui_getChainIdentifier` as the first
+([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)): the next endpoint must answer `sui_getChainIdentifier` as the first
 endpoint did (with no `params.chain_identifier` configured, none is taken before the first endpoint's was read once; with one,
 every endpoint, the first included, must answer it before its first read: scaas-rpc T24.11, owner 2026-11-18) and a latest
 checkpoint at or above the one the first endpoint last showed; an error answer from it decides nothing and a refusal read
@@ -370,10 +370,10 @@ A certified checkpoint is final (BFT): `final_head` = the newest checkpoint (quo
 are configured), hash = the checkpoint digest (base58 → `0x` hex). `tx_status`: `effects.status` success/failure; with a
 `checkpoint` ⇒ `Mined{height}`, without ⇒ `Pending`; unknown ⇒ `Unknown`.
 
-<a id="NET-SUI-08"></a>**NET-SUI-08** — **The Sui indexer filters by event type and by the registered tokens.** It scans
+<a id="NET-SUI-0008"></a>**NET-SUI-0008** — **The Sui indexer filters by event type and by the registered tokens.** It scans
 checkpoints `[from, to]` (`sui_getCheckpoints` + `sui_multiGetTransactionBlocks{showEvents}`), keeps type
 `<type_package>::meta::{MetaTransactionExecuted,PaymentSettled}` **and** `contract ∈` the `Registry<T>` ids of the
-registered tokens (node store per namespace; an empty list holds the cursor, [NET-ALL-06](README.md#NET-ALL-06)). Every
+registered tokens (node store per namespace; an empty list holds the cursor, [NET-ALL-0006](README.md#NET-ALL-0006)). Every
 transaction of the range must be present with its events, else the range is not committed. Normalised:
 `block_number` = checkpoint, `block_hash` = checkpoint digest, `tx_hash` = transaction digest, `log_index` = `eventSeq`,
 addresses `0x` + 64 hex. Every transaction of a checkpoint is scanned (`ponytail:` a ceiling — move to gRPC/GraphQL
@@ -381,15 +381,15 @@ filtered by package under load). BUILT; event-set agreement across the quorum pe
 
 ## 11. Deploy
 
-<a id="deploy"></a><a id="NET-SUI-15"></a>**NET-SUI-15** — **The Sui package is immutable from deploy.** The deploy
+<a id="deploy"></a><a id="NET-SUI-0015"></a>**NET-SUI-0015** — **The Sui package is immutable from deploy.** The deploy
 script (`smartcontracts/move/sui/scripts/`, not yet written) publishes and calls
 `0x2::package::make_immutable(upgrade_cap)` in the same run; **deploy gate**: the `UpgradeCap` must be deleted
 (`sui_getObject` ⇒ deleted) before `params.package` is recorded. The node re-checks at chain activation and at every
 start (`params.upgrade_cap`); a live cap ⇒ chain `halted`, `PROGRAM_UPGRADEABLE`
-([NODE-STO-07](../node/store.md#NODE-STO-07)). Consequences: `type_package = package`; every fix is a new package with
+([NODE-STO-0007](../node/store.md#NODE-STO-0007)). Consequences: `type_package = package`; every fix is a new package with
 new `Root`/`Registry<T>`/`Account<T>` ids, and owners move funds by signing `pay` from the old account (old code keeps
 running) to the new one; the deployment's vectors are regenerated. Owner ruling 2026-10-07; application of
-[CTR-GEN-02](../contracts/README.md#CTR-GEN-02); confirmed by owner ruling 2026-10-28. The deploy step is BUILT:
+[CTR-GEN-0002](../contracts/README.md#CTR-GEN-0002); confirmed by owner ruling 2026-10-28. The deploy step is BUILT:
 `smartcontracts/scripts/deploy.sh sui <env>` publishes and calls `make_immutable` on the created `UpgradeCap` in the same
 run (untested against a network). The node's `params.upgrade_cap` re-check stays SPECIFIED.
 
@@ -401,14 +401,14 @@ Facts: `Account<T>` id = `derive_address(registry, owner)` with `owner` = the fi
 `keys` ≤ 8; `manage(KeyOp…)` signed by any current key, one action per call; recovery `start_recovery(key)` then
 `finish_recovery` after 172 800 s; `MetaOp.from` = owner; `relay_pay` accepts any key in `keys` (vectors `a2_pay_sui` —
 an added ed25519 key — and `a3_pay_sui` — a recovered secp256k1 key — pass `sui move test`). A client verifier follows
-[NET-ALL-14](README.md#NET-ALL-14): `False` for a malformed signature or one invalid under its own key; `True` when
+[NET-ALL-0014](README.md#NET-ALL-0014): `False` for a malformed signature or one invalid under its own key; `True` when
 `blake2b256(flag ‖ pk)` = the payer address — "the payer's own key", **not** "will pass" (an owner key removed by
 KeyOp still returns `True`); `None` for a valid signature by any other key (added by `KeyOp ADD_KEY` or by
-`finish_recovery`), and the node's simulation decides ([INT-ERP-21](../integration.md#INT-ERP-21)). The passkey path
+`finish_recovery`), and the node's simulation decides ([INT-ERP-0021](../integration.md#INT-ERP-0021)). The passkey path
 also refuses `"crossOrigin":true` and `"topOrigin"`.
 
-<a id="NET-SUI-16"></a>**NET-SUI-16** — **Every signed Sui payload is encoded in every client language byte-identical to
-Move, with the domain as a parameter** — the target `MetaCall`/`MetaTransfer` ([NET-SUI-18](#NET-SUI-18)) as the built
+<a id="NET-SUI-0016"></a>**NET-SUI-0016** — **Every signed Sui payload is encoded in every client language byte-identical to
+Move, with the domain as a parameter** — the target `MetaCall`/`MetaTransfer` ([NET-SUI-0018](#NET-SUI-0018)) as the built
 `KeyOp` (`keyop_digest`), whose encoding (Transitional, BUILT) is:
 
 ```python
@@ -429,10 +429,10 @@ JS: clientkeys `fam/sui.js` exports `metaOpBytes`, `personalDigest`, `deriveAcco
 `serializeSignature`, `serializePasskey`, `keyOpBytes(…, {domain})`, `keyOpDigest` and
 `verifyKeyOp(account, op, signature, {now})`, whose check covers membership, `op.nonce == key_nonce`, `op.account`,
 `op.network`, the `valid_until` window and, for passkeys, origin ∈ `account.origins`. Clients build KeyOps from what the
-user asked for; servers issue none ([CLI-SGN-05](../clients/signers-clientkeys.md#CLI-SGN-05)). Why: one encoding, local
-check before submit ([CLI-APP-09](../clients/app.md#CLI-APP-09)).
+user asked for; servers issue none ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)). Why: one encoding, local
+check before submit ([CLI-APP-0009](../clients/app.md#CLI-APP-0009)).
 
-<a id="NET-SUI-17"></a>**NET-SUI-17** — **One generator run feeds every language's Sui vectors.** `gen_vectors.py --json`
+<a id="NET-SUI-0017"></a>**NET-SUI-0017** — **One generator run feeds every language's Sui vectors.** `gen_vectors.py --json`
 writes `smartcontracts/move/sui/vectors/sui_vectors.json` in the same run as `tests/vectors.move` (ECDSA signatures are
 random per run); the JSON carries `sha256(vectors.move)` (`vectors_move_sha256`) and every client test compares it with
 the file (a partial regeneration fails). Every `pay` and `keyop` vector is `{name, signer {flag, pk}, owner, account,
@@ -490,7 +490,7 @@ vault stores `{family, account, owner, key_index}` next to the phrase (optional)
 
 ## <a id="paymeta-relayfee"></a>Pay-meta and relay fee (metatx split)
 
-Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26) and [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27); decisions CTR-MTX-26 / -27 (commit per family below). Status BUILT unless a line says owed.
+Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026) and [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027); decisions CTR-MTX-0026 / -0027 (commit per family below). Status BUILT unless a line says owed.
 
 - **Pay-meta.** `meta::relay_pay_meta<T>(account, to, amount, salt, meta, valid_until, relayer, extra, auth, clock, ctx)`:
   `pay_ref = meta_pay_id(salt, meta)`, `lane = pay_lane(pay_ref)`, `nonce = 0` derived on chain; `PaymentMeta` between
@@ -504,12 +504,12 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Client rules.** The payer of `relay_manage` / `relay_cancel` / `relay_invalidate_nonces` is the call's own account (Move
   allows one `&mut` per object per PTB command); a sponsor needs `_from` variants (not built). `RelayFee` exists only if
   `relayfee` is in the package's first publish (no `init` runs for a module added by an upgrade).
-- **Upgrade authority.** `relayfee` shares the `scaas` package; the deploy makes the package immutable (NET-SUI-15,
+- **Upgrade authority.** `relayfee` shares the `scaas` package; the deploy makes the package immutable (NET-SUI-0015,
   owner ruling 2026-10-28: `deploy.sh sui` destroys the `UpgradeCap` in the same run), so nobody can change token or
   router after the deploy.
 - Commits: T13 `8a033b0e`, fix 1 `3c70e5ba`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-sui` round: the family must support it
-([ARCH-POS-18](../decisions.md#ARCH-POS-18), [CTR-UA-54](../contracts/accounts.md#CTR-UA-54)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions.md#ARCH-POS-0018), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

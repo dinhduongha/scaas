@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""gas-8037 T2 (ARCH-POS-33): the measurement table, every figure as regular, state and regular + state, and per chain
+"""gas-8037 T2 (ARCH-POS-0033): the measurement table, every figure as regular, state and regular + state, and per chain
 profile whether it fits (regular <= the transaction cap, regular + state <= the block). Reads the pin file
 smartcontracts/evm/test/vectors/sdk_gas/*.json, the SDK table clients/scaas-sdk/gas/reference/, the chain profiles and the
 round's forge logs (git-ignored, smartcontracts/evm/runs/2026-11-30-gas8037-*.log); writes
@@ -10,10 +10,10 @@ clients/scaas-sdk/gas/gas-8037-table.json. Nothing it reads is changed (the pins
   python3 -I clients/scaas-sdk/gas/gas8037_table.py --self-check
   python3 -I clients/scaas-sdk/gas/gas8037_table.py --check    the committed table equals what the inputs give
 
-Limits per chain profile (controller call, ARCH-POS-33): the regular cap is 2^24 (EIP-7825; every EVM target runs Amsterdam),
+Limits per chain profile (controller call, ARCH-POS-0033): the regular cap is 2^24 (EIP-7825; every EVM target runs Amsterdam),
 lowered by a chain profile's own `txGasCap` below it; the total cap is the block gas limit, lowered by a `txGasCap` above 2^24
 (Arbitrum's 32 M, Moonbeam's 52 M: a transaction's whole gas there). Polkadot Hub is left out (its gas is no Ethereum
-gas, NET-EVM-17). The SCaaS testnet's block: 200,000,000 (its config, the M20 runner's TargetBlockGasLimit).
+gas, NET-EVM-0017). The SCaaS testnet's block: 200,000,000 (its config, the M20 runner's TargetBlockGasLimit).
 """
 
 import glob
@@ -25,7 +25,7 @@ import sys
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 EVM = os.path.join(ROOT, "smartcontracts", "evm")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import generate  # the measurement and reference loaders (ARCH-POS-41)
+import generate  # the measurement and reference loaders (ARCH-POS-0041)
 
 RUNS = os.path.join(EVM, "runs")
 OUT = os.path.join(ROOT, "clients", "scaas-sdk", "gas", "gas-8037-table.json")
@@ -71,7 +71,7 @@ def misfit(r, prof):
 
 
 def sdk_rows():
-    # one file per measured contract (ARCH-POS-41), merged by the generator's loader: a key in two files refused (G-4)
+    # one file per measured contract (ARCH-POS-0041), merged by the generator's loader: a key in two files refused (G-4)
     m = generate.load_measurements(os.path.join(EVM, "test", "vectors", "sdk_gas"))
     rows = []
     for k in sorted(m):
@@ -86,7 +86,7 @@ def sdk_rows():
 
 
 def reference_rows():
-    ref = generate.load_table(os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference"))  # ARCH-POS-41
+    ref = generate.load_table(os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference"))  # ARCH-POS-0041
     rows = []
     for b in ref["base"]:
         if "regular" not in b:

@@ -284,7 +284,7 @@ fn reads(c: &Fake) -> Vec<Value> {
         .collect()
 }
 
-/// Review F2 (CTR-UA-70): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
+/// Review F2 (CTR-UA-0070): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
 /// `holderOf(bytes32)` and `kindHome(uint16)`; every confidential word stays a storage read.
 fn only_line_calls(c: &Fake) {
     for r in log(c).iter().filter(|r| r["method"] == "eth_call") {
@@ -889,7 +889,7 @@ async fn zether_transfer_single_pair() {
     );
 }
 
-/// ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order): `prepare` of a transfer, an unshield, an unshield-unwrap and a multi-transfer
+/// ZP-CZT-1 (core-l0 T5a; CLI-SDK-0010's order): `prepare` of a transfer, an unshield, an unshield-unwrap and a multi-transfer
 /// with a decoy (core-l0 Fable D-8 / cx E-15: its `read::candidates` and `pickDecoys` too) of an amount the holder has (3 of
 /// 5) and of one it has not (6) makes the same chain requests, every one before the facade proves; the second is the
 /// facade's refusal. The multi-transfer's legs are shuffled by the facade's CSPRNG, so its requests are compared as a
@@ -1003,7 +1003,7 @@ async fn zether_prepare_requests_equal_for_every_outcome() {
     }
 }
 
-/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): the Zether twin of `review_quote_requests_equal_for_every_outcome`: `prepare`
+/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-0013): the Zether twin of `review_quote_requests_equal_for_every_outcome`: `prepare`
 /// of an amount the holder has (3 of 5) and its review quotes, the holder leaving without confirming, make the same chain and
 /// gateway requests as `prepare` of one it has not (6). A transfer and an unshield on both paths (the chain profile's gas rows),
 /// an unshield-unwrap and a multi-transfer with a decoy on the gateway path; the multi-transfer's requests as a multiset.
@@ -1729,7 +1729,7 @@ fn hex_of(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Review F2 (CTR-UA-70): a holder whose `0x0141` record a predecessor holds, through the later generation the token binds, is
+/// Review F2 (CTR-UA-0070): a holder whose `0x0141` record a predecessor holds, through the later generation the token binds, is
 /// read where `holderOf` names it; control: with no answer the bound registry alone is read: `LegKeyMismatch`.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_holder_in_predecessor_read_at_holder() {
@@ -1772,7 +1772,7 @@ async fn zether_holder_in_predecessor_read_at_holder() {
     only_line_calls(&c);
 }
 
-/// The round's merge review A4 (CTR-UA-29, CTR-UA-70): the `0x0141` decoy list is read in the kind's home generation
+/// The round's merge review A4 (CTR-UA-0029, CTR-UA-0070): the `0x0141` decoy list is read in the kind's home generation
 /// (`kindHome(0x0141)` on the bound registry), not the bound registry's storage; control: a bound registry that is its own home
 /// (the fake's default) is read itself.
 #[tokio::test(flavor = "multi_thread")]
@@ -1895,7 +1895,7 @@ async fn posted_c_aud_is_o(
     })
 }
 
-/// CZT-7 + ZP-CZT-2 (core-l0 T5b; CTR-ZTH-42's SDK surface): the transfer's `auditor` field. Absent, the mode decides (FULL
+/// CZT-7 + ZP-CZT-2 (core-l0 T5b; CTR-ZTH-0042's SDK surface): the transfer's `auditor` field. Absent, the mode decides (FULL
 /// and OPTIONAL include, NONE omits); `Omit` on FULL and `Include` on NONE are `Argument` before any proof; on OPTIONAL
 /// `Omit` is followed (`C_aud = O` in the posted operation); the resolved choice is the
 /// review field `auditor`. A burn never carries the auditor key, on every mode.
@@ -1998,7 +1998,7 @@ async fn zether_auditor_choice() {
 }
 
 /// ZP-CZT-6 (core-l0 T5b): a single transfer on a COMPACT token (`mtxConfidentialTransferSingle` reverts
-/// `TransferEntryDisabled` there, CTR-ZTH-48) is refused before the proof; the multi-recipient form is the token's
+/// `TransferEntryDisabled` there, CTR-ZTH-0048) is refused before the proof; the multi-recipient form is the token's
 /// commit-reveal.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_compact_token_refuses_the_single_transfer() {

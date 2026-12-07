@@ -7,9 +7,9 @@ now**: spec → Fable review → fixes → code task by task ([plan](../plans/20
 `scaas-sdk`. No contract, node or SCaaS signed-record byte format changes; `smartcontracts/vectors/ua/*.json` stay byte for byte.
 **Revised after Fable's review** (2026-11-17, `20261117-11-fable-fable-high-spec.md`, F1–F24, kept outside the repository; every
 finding applied, mapped in §18). Rule ids introduced here (SPECIFIED, defined once in the component docs):
-[CLI-SGN-52, CLI-SGN-53, CLI-SGN-54](../../clients/signers-clientkeys.md#92-native-networks-of-an-apps-native-backend-built),
-[CLI-UAL-44 to CLI-UAL-47](../../clients/ua-libraries.md#native-networks-of-the-apps-backend-built), the records
-[CLI-UAL-62](../../decisions.md#CLI-UAL-62) (owner rulings) and [CLI-UAL-63](../../decisions.md#CLI-UAL-63) (controller calls).
+[CLI-SGN-0052, CLI-SGN-0053, CLI-SGN-0054](../../clients/signers-clientkeys.md#92-native-networks-of-an-apps-native-backend-built),
+[CLI-UAL-0044 to CLI-UAL-0047](../../clients/ua-libraries.md#native-networks-of-the-apps-backend-built), the records
+[CLI-UAL-0062](../../decisions.md#CLI-UAL-0062) (owner rulings) and [CLI-UAL-0063](../../decisions.md#CLI-UAL-0063) (controller calls).
 Rows marked **follows** apply a stated rule; rows marked **proposal** are the controller's and the owner may override them
 (collected in §15). UNAUDITED.
 
@@ -19,20 +19,20 @@ All settled, with the place each one is recorded.
 
 | # | Date | Ruling | Where |
 |---|---|---|---|
-| R1 | 2026-11-17 | The rule that `ua-rs` is the only signer counts from `scaas-sdk` down: an end-user app above `scaas-sdk` may sign other chains' native transactions with its own library | CLI-UAL-01 Scope, `decisions.md` CLI-UAL-01 Change (`d823d61f0`) |
-| R2 | 2026-11-17 | `ua-rs` lacks Bitcoin, NEAR and Polkadot, so they are added: the gaps (1)–(6) of TODO 8c | TODO 8c, [CLI-UAL-62](../../decisions.md#CLI-UAL-62) |
-| R3 | 2026-11-17 | Polkadot option (b): sr25519 with `substrate-bip39` derivation like polkadot.js, in every backend of the app | TODO 8c (3), CLI-UAL-62 |
-| R4 | 2026-11-17 | Junctions as proposed: the account is the bare mnemonic (no junction, polkadot.js default); junctions an optional per-account setting | TODO 8c (3), CLI-UAL-62 |
-| R5 | 2026-11-17 | Coded now, without waiting for P6h | CLI-UAL-62; plan header |
+| R1 | 2026-11-17 | The rule that `ua-rs` is the only signer counts from `scaas-sdk` down: an end-user app above `scaas-sdk` may sign other chains' native transactions with its own library | CLI-UAL-0001 Scope, `decisions.md` CLI-UAL-0001 Change (`d823d61f0`) |
+| R2 | 2026-11-17 | `ua-rs` lacks Bitcoin, NEAR and Polkadot, so they are added: the gaps (1)–(6) of TODO 8c | TODO 8c, [CLI-UAL-0062](../../decisions.md#CLI-UAL-0062) |
+| R3 | 2026-11-17 | Polkadot option (b): sr25519 with `substrate-bip39` derivation like polkadot.js, in every backend of the app | TODO 8c (3), CLI-UAL-0062 |
+| R4 | 2026-11-17 | Junctions as proposed: the account is the bare mnemonic (no junction, polkadot.js default); junctions an optional per-account setting | TODO 8c (3), CLI-UAL-0062 |
+| R5 | 2026-11-17 | Coded now, without waiting for P6h | CLI-UAL-0062; plan header |
 | R6 | 2026-11-12 | `ua-rs` is an audit unit of the pre-freeze audit | TODO item 7 |
 
-Standing rules this spec applies: [CLI-UAL-01](../../clients/ua-libraries.md#CLI-UAL-01) (clientkeys writes every vector row first),
-[CLI-UAL-02](../../clients/ua-libraries.md#CLI-UAL-02) (no release signature takes randomness),
-[CLI-UAL-03](../../clients/ua-libraries.md#CLI-UAL-03) (bounded input), [CLI-UAL-04](../../clients/ua-libraries.md#CLI-UAL-04) (errors
-carry no input), [CLI-UAL-09](../../clients/ua-libraries.md#CLI-UAL-09) / [CLI-UAL-10](../../clients/ua-libraries.md#CLI-UAL-10)
-(store and arena), [CLI-UAL-25](../../clients/ua-libraries.md#CLI-UAL-25) (no test feature in a production artifact),
-[CLI-SGN-29](../../clients/signers-clientkeys.md#CLI-SGN-29) (one key, one purpose; no generic sign-this-digest for UA keys; a native
-path's key is its network's alone, its Change), [CLI-SGN-40](../../clients/signers-clientkeys.md#CLI-SGN-40) (raw digest only behind
+Standing rules this spec applies: [CLI-UAL-0001](../../clients/ua-libraries.md#CLI-UAL-0001) (clientkeys writes every vector row first),
+[CLI-UAL-0002](../../clients/ua-libraries.md#CLI-UAL-0002) (no release signature takes randomness),
+[CLI-UAL-0003](../../clients/ua-libraries.md#CLI-UAL-0003) (bounded input), [CLI-UAL-0004](../../clients/ua-libraries.md#CLI-UAL-0004) (errors
+carry no input), [CLI-UAL-0009](../../clients/ua-libraries.md#CLI-UAL-0009) / [CLI-UAL-0010](../../clients/ua-libraries.md#CLI-UAL-0010)
+(store and arena), [CLI-UAL-0025](../../clients/ua-libraries.md#CLI-UAL-0025) (no test feature in a production artifact),
+[CLI-SGN-0029](../../clients/signers-clientkeys.md#CLI-SGN-0029) (one key, one purpose; no generic sign-this-digest for UA keys; a native
+path's key is its network's alone, its Change), [CLI-SGN-0040](../../clients/signers-clientkeys.md#CLI-SGN-0040) (raw digest only behind
 the opt-in).
 
 ## 2. Goal, scope, non-goals
@@ -60,7 +60,7 @@ schemes).
   (`imported_ua_key`, clientkeys `importedKind` / `importedUAKey`): refused in both libraries (§4.1).
 - No key proof on the four new networks (§4.2): they have no SCaaS family and no verifier of one.
 - No Polkadot `///password` in a path (§7.3): the passphrase is the wallet's BIP-39 passphrase, given once.
-- No new SCaaS kind, purpose or UA rule: these keys are native keys (CLI-SGN-29 Change: a native path's key stays its network's
+- No new SCaaS kind, purpose or UA rule: these keys are native keys (CLI-SGN-0029 Change: a native path's key stays its network's
   alone).
 - No Bitcoin script path, no PSBT, no Taproot script tree (BIP-86 key path only).
 - No off-chain message format (NEP-413 payload, Substrate `<Bytes>`, Solana off-chain message, Aptos `APTOS\n` message) is built in
@@ -118,7 +118,7 @@ family and no verifier of a proof; a Taproot proof would also need a choice of k
 `native_digest(req, secp256k1)` lets every secp256k1 network sign EIP-712 and EVM transactions; the Bitcoin networks are refused
 explicitly so a Bitcoin key never signs an EVM record.
 
-### 4.3 Store, arena, zeroize (**follows** CLI-UAL-09, CLI-UAL-10)
+### 4.3 Store, arena, zeroize (**follows** CLI-UAL-0009, CLI-UAL-0010)
 
 Every new secret lives in the wallet's arena and is read only through `Handle::with` under the read guard and the generation check;
 handles are neither `Clone` nor `Debug`; `lock()` wipes and revokes. Slot contents: Bitcoin and NEAR keys 32 bytes as their curves
@@ -130,7 +130,7 @@ arena beside the entropy and the seed. The two call sites (`Wallet::from_entropy
 passphrase as given; every open path (generate, mnemonic, vault, unlock, link, restore) passes through them. Cost: one more
 PBKDF2-HMAC-SHA512 of 2048 rounds per open, the same as the BIP-39 seed's. The schnorrkel types (`MiniSecretKey`, `SecretKey`,
 `Keypair`) and k256's `schnorr::SigningKey` are rebuilt per operation from the slot, as the other curves' key types (outside the
-arena coverage, as CLI-UAL-10 states for every crate's key types); plan T0 checks that schnorrkel 0.11.5 and k256 0.14 wipe them on
+arena coverage, as CLI-UAL-0010 states for every crate's key types); plan T0 checks that schnorrkel 0.11.5 and k256 0.14 wipe them on
 drop (Fable read 0.11.4: schnorrkel's do), and where one does not, `ua-rs` wipes its copies by hand (`Zeroizing`, `zeroize()`
 before drop).
 
@@ -143,16 +143,16 @@ Polkadot key stay `KeyId::Native(network, index, coin_type)`, and `polkadot_key(
 `native_key` notes `NativeEntry { network, coin_type, index }` as today for the four networks. `NativeEntry` gains `change: u32`
 (still `Copy`), serialized as `"change": 1` **only when it is 1**. A Polkadot key with junctions is noted in a new list
 `polkadotPaths: ["//polkadot", …]`, written after `natives` **only when not empty**. Both absences keep every earlier manifest,
-vault, seal and backup row's bytes (the precedent of `importedUas`, CLI-SGN-29 Change). A path is public data, not a secret
+vault, seal and backup row's bytes (the precedent of `importedUas`, CLI-SGN-0029 Change). A path is public data, not a secret
 (§7.3); restore re-derives it from the mnemonic.
 
-The manifest is outside input on restore (a vault, a backup, a link payload; CLI-UAL-03): **at most 64 entries in
+The manifest is outside input on restore (a vault, a backup, a link payload; CLI-UAL-0003): **at most 64 entries in
 `polkadotPaths`**, each re-parsed by the §7.3 parser when the manifest is read (a stored `///pw`, a non-canonical digit or an
 over-long path refuses the whole manifest, `Argument`), a duplicate refused; `change` other than absent or 1 refused, and a
 `natives` entry the wallet would never write refused too (T13 C7): `change` 1 off Bitcoin, a coin type its network refuses
 (§4.5: any on NEAR or Polkadot, above 1 on Bitcoin).
 
-### 4.5 Bounds (**follows** CLI-UAL-03)
+### 4.5 Bounds (**follows** CLI-UAL-0003)
 
 | Input | Bound | Refusal |
 |---|---|---|
@@ -164,7 +164,7 @@ over-long path refuses the whole manifest, `Argument`), a duplicate refused; `ch
 | NEAR coin type | `None` only (an override would alias it with `stellar` / `ton`, which share its path shape) | `Argument` |
 | Polkadot `index` / `coin_type` | `0` / `None` only | `Argument` |
 
-No new input is recursive. Errors name no input (CLI-UAL-04): a refused path or message reports `Argument` only.
+No new input is recursive. Errors name no input (CLI-UAL-0004): a refused path or message reports `Argument` only.
 
 ## 5. Bitcoin
 
@@ -196,7 +196,7 @@ No new input is recursive. Errors name no input (CLI-UAL-04): a refused path or 
   `[sig, pk]`. **No low-R grinding**: a backend that grinds `R` (Bitcoin Core does) yields other bytes for the same key and sighash;
   the app compares bytes only with backends that do not grind, else verifies.
 - **P2TR**: `sign_digest(sighash, AllowRawDigest)` → BIP-340 `Sign(d + t mod n, sighash, aux)` (BIP-340 negates the key itself when
-  `Q` has odd `y`), `aux` 32 bytes from `os_aux()` (`Error::Rng` on failure; CLI-UAL-02), 64 bytes. Before return the signature is
+  `Q` has odd `y`), `aux` 32 bytes from `os_aux()` (`Error::Rng` on failure; CLI-UAL-0002), 64 bytes. Before return the signature is
   verified against `x(Q)` (BIP-340 Verify; the last step the existing `Bip340` path already runs, T21 L08): a faulty signature never
   leaves. The app appends the sighash type byte when it is not `SIGHASH_DEFAULT`. The tweak is recomputed per signature from the
   public `x(P)` through `taproot_tweak`; the slot keeps `d0`. **The negated and tweaked scalars (`d`, `d + t`) are second long-term
@@ -305,7 +305,7 @@ wants a secret component uses the BIP-39 passphrase.
 42 is the generic Substrate prefix (Westend among others); plan T0 records the prefix of each testnet the app names (Paseo's from its
 chain spec) for the app's chain table.
 
-### 7.5 Signing and the one-shot RNG (**follows** R3, CLI-UAL-02)
+### 7.5 Signing and the one-shot RNG (**follows** R3, CLI-UAL-0002)
 
 `sign_message(msg, AllowRawDigest)` and `sign_digest(d, AllowRawDigest)` (the 32 bytes as the message): schnorrkel
 `Keypair::sign(attach_rng(signing_context(b"substrate").bytes(msg), OneShot(r)))`, 64 bytes (schnorrkel's marker bit set in byte 63).
@@ -342,22 +342,22 @@ pub fn sign_message_by(key: &dyn Signer, message: &[u8], allow: AllowRawDigest) 
   one with the `APTOS::RawTransaction` hash). This keeps the SCaaS payloads of the Solana and Aptos families (the only two of the
   six Ed25519 families longer than 32 bytes, §9) out of the raw path; they go through the families' own checked builders. 128 KiB:
   Aptos's 64 KiB transaction limit plus its prefix, with room; Solana's 1,232-byte and Hedera's 6 KiB limits lie below.
-- Same marker as `sign_digest` (`AllowRawDigest`, CLI-SGN-40): the call does not exist without the value (compile-fail doc test).
+- Same marker as `sign_digest` (`AllowRawDigest`, CLI-SGN-0040): the call does not exist without the value (compile-fail doc test).
 - `UaKey` has no such method (compile-fail doc test); `sign_message_by(&ua_key, …)` compiles (`UaKey` is a `Signer`) and is refused
   at run time with `Argument` (`UaKey::sign_request` takes only its own `UaMsg` / `WebAuthn` requests), tested; the C ABI refuses a UA
   key `SCAAS_UA_ERR_RAW_DIGEST_REFUSED`, as `scaas_ua_sign_digest_raw`.
 - `external_answer` (phase 2, MD-13) verifies a `RawMessage` answer of an ed25519 or sr25519 external key with this crate's
   verifier, as every other answer; a BIP-340 Taproot answer against `x(Q)`.
 - The marker's documentation changes with this round (plan T5): `AllowRawDigest` in `signer.rs` and clientkeys `signDigest`'s JSDoc
-  say "never an **EVM** transaction hash or an EIP-7702 authorization raw; a native chain's preimage only as CLI-SGN-54", in place of
+  say "never an **EVM** transaction hash or an EIP-7702 authorization raw; a native chain's preimage only as CLI-SGN-0054", in place of
   today's "never a transaction".
 
 ### 8.1 Amendment after the scaas-sdk review (raw path; controller calls, owner: no)
 
 Fable's review of `scaas-sdk` (F8, blind signing on the raw native path) and the coordinator's ruling of 2026-11-17: owner rule
-[CLI-SGN-40](../../clients/signers-clientkeys.md#CLI-SGN-40) stands and **nothing already pinned changes**; the F8 restrictions that
+[CLI-SGN-0040](../../clients/signers-clientkeys.md#CLI-SGN-0040) stands and **nothing already pinned changes**; the F8 restrictions that
 concern which keys and digests reach the raw path belong to `scaas-sdk`'s raw entry, not to `ua-rs`'s existing calls. Recorded as
-CLI-UAL-63 (11) to (15), §15.
+CLI-UAL-0063 (11) to (15), §15.
 
 1. **EVM prefixes on raw messages: withdrawn (T13 C1, coordinator 2026-11-17).** The rule was: `sign_message` / `signMessage` also
    refuse a message whose first byte is `0x05` (EIP-7702 magic) or whose first two bytes are `0x19 0x01` (EIP-712). It is removed
@@ -367,7 +367,7 @@ CLI-UAL-63 (11) to (15), §15.
    envelope refusals (§8) stay. `native.json`'s four refusal rows of the rule left the file (the coordinator's one-time exception to
    item 5's append-only rule, asserted by the generator); two signature rows took their place, a Solana message starting `0x05`
    (deterministic) and a Polkadot `Balances.transfer_allow_death` call (`0x0500…`, sr25519).
-2. **Not in `ua-rs`:** `sign_digest` on `evm` / `hedera_ecdsa` keys stays (Merkle batch roots, CLI-SGN-40); `scaas-sdk`'s raw entry
+2. **Not in `ua-rs`:** `sign_digest` on `evm` / `hedera_ecdsa` keys stays (Merkle batch roots, CLI-SGN-0040); `scaas-sdk`'s raw entry
    refuses EVM-address keys (EVM goes only through `sign_transaction`). "A bare 32-byte digest only for the Bitcoin sighash" is also
    the SDK's rule; `ua-rs`'s `sign_digest` and its rows (sr25519 and NEAR digests included) stay as they are.
 3. **Envelope calls, additive.** Four new calls on `NativeKey` (and clientkeys), each on its own network only (`Argument` on any
@@ -402,27 +402,27 @@ the old file a prefix of the new one, every other value equal).
 
 A raw digest or message hides what it authorizes. The guard has two halves.
 
-**What `ua-rs` enforces** ([CLI-UAL-44](../../clients/ua-libraries.md#CLI-UAL-44)):
+**What `ua-rs` enforces** ([CLI-UAL-0044](../../clients/ua-libraries.md#CLI-UAL-0044)):
 1. The marker: `sign_digest` and `sign_message` need the value `AllowRawDigest`; C has the calls only under their own names.
 2. The key class: only native keys sign raw bytes. A UA key signs only the `ua_msg` it builds from a known purpose and its kind
-   ([CLI-SGN-29](../../clients/signers-clientkeys.md#CLI-SGN-29): "expose no generic 'sign this digest with that key' for UA keys";
+   ([CLI-SGN-0029](../../clients/signers-clientkeys.md#CLI-SGN-0029): "expose no generic 'sign this digest with that key' for UA keys";
    signers-clientkeys §9: "no raw signature over arbitrary 32 bytes ever comes from a UA key"); an imported UA has no raw-digest call
-   either (CLI-SGN-29 Change). The new networks have no imported UA (§4.1).
+   either (CLI-SGN-0029 Change). The new networks have no imported UA (§4.1).
 3. The scheme: a message only for Ed25519 / sr25519 keys, a Bitcoin key never an EVM record, no key proof on the four new networks
    (§4.2).
 4. The length bound, the two off-chain envelope prefixes refused (§8), and no input in an error.
 5. One key per network: NEAR and Polkadot take no coin-type override, Bitcoin only 0 or 1 (§4.5).
-6. No EIP-7702 authorization and no EVM type-4 transaction can be built by `ua-rs` (CLI-SGN-40, unchanged).
+6. No EIP-7702 authorization and no EVM type-4 transaction can be built by `ua-rs` (CLI-SGN-0040, unchanged).
 
-**What the caller must do** ([CLI-SGN-54](../../clients/signers-clientkeys.md#CLI-SGN-54), a documented obligation; `ua-rs` cannot
+**What the caller must do** ([CLI-SGN-0054](../../clients/signers-clientkeys.md#CLI-SGN-0054), a documented obligation; `ua-rs` cannot
 check it):
 1. Build the digest or message **in-process** from a transaction its own encoder made from named fields; never pass bytes received
    from a page, a server, a deep link or another app.
 2. Show the user the decoded transaction (recipient, amount, fee, chain, and the chain's other value-moving fields) before signing,
    and sign only what was shown; a sighash or payload is never shown in place of the decoded fields.
 3. Never pair `AllowRawDigest` with a UA key or an SCaaS kind (they go through `scaas-sdk`, R1), and never sign an EVM transaction
-   hash or a 7702 authorization raw (CLI-SGN-40: EVM transactions go through `sign_transaction`).
-4. Keep one key per network and purpose (the network's own path, CLI-SGN-29 Change).
+   hash or a 7702 authorization raw (CLI-SGN-0040: EVM transactions go through `sign_transaction`).
+4. Keep one key per network and purpose (the network's own path, CLI-SGN-0029 Change).
 5. Sign an off-chain message (a user's "sign this text") only inside the chain's own envelope, built in-process: a NEP-413 payload
    (its tag keeps it from being a transaction), a Substrate `<Bytes>…</Bytes>` wrapping, a Solana off-chain message header, an Aptos
    `APTOS\n…` full message; never the user's raw bytes. ed25519 and sr25519 have no domain separation of their own, so raw user bytes
@@ -530,7 +530,7 @@ need nothing new: `@noble/curves` `secp256k1` / `schnorr`, `@noble/hashes` (`pbk
 
 ## 12. Vectors
 
-### 12.1 Files (**follows** CLI-UAL-01 / AGENTS.md: clientkeys writes first)
+### 12.1 Files (**follows** CLI-UAL-0001 / AGENTS.md: clientkeys writes first)
 
 - `smartcontracts/vectors/native/native.json` (new): written by `clients/clientkeys/scripts/native-vectors.mjs`, read by
   clientkeys' tests, `ua-rs`, `ua-c` (Python), `ua-cxx`, `ua-qt`, `ua-dart-frb`, `ua-py`, `ua-go`, `ua-cs`.
@@ -564,7 +564,7 @@ Rules of the rows:
   key given to both libraries as the same 64-byte secret} × {1 B, 32 B, 257 B}. If any pair differs, every sr25519 signature row is
   verify-only both ways (`native.json` and `rs_native.json`), and then **no row pins the nonce derivation byte for byte**: the
   cross-library verify and the published polkadot.js signature (built: `external.polkadotJsSignature`) still pin the context string, the marker bit and the key, not the
-  witness; that residual is accepted and stated in CLI-UAL-47. Release builds draw `r` from the OS RNG (CLI-UAL-02).
+  witness; that residual is accepted and stated in CLI-UAL-0047. Release builds draw `r` from the OS RNG (CLI-UAL-0002).
 - **Both ways.** `ua-rs` verifies every clientkeys signature; clientkeys verifies every row of `rs_native.json` (OS-random Taproot and
   sr25519, soft keys), so a bug shared by one library's signer and verifier cannot pass.
 - **Generator assertions** (each makes a branch's mutant fail): Taproot rows include internal keys of both `y` parities and output
@@ -585,7 +585,7 @@ Rules of the rows:
   `importedUAKey` of each new network → `Argument` beside `evm`.
 - **Custody.** A Polkadot, Bitcoin and NEAR handle after `lock()` → `KeyRevoked`; the slot lies in the arena
   (`vectors_secret_in_arena`); the mini-secret wiped with the arena (the chunk-release counter of T10); no input in an error string
-  (CLI-UAL-04 test extended to the path and message calls).
+  (CLI-UAL-0004 test extended to the path and message calls).
 - **Bounded input and fuzz.** A fuzz target `polkadot_path` (the junction parser) and its cap regress file in `fuzz_caps`; a manifest
   with 65 `polkadotPaths` and one with a stored `///pw` refused (64 valid accepted).
 - **Mutants** (each must turn a test red; listed per task in the plan): sign Taproot with the untweaked key; skip the odd-`y`
@@ -603,17 +603,17 @@ Defined once, status SPECIFIED until the plan's tasks land:
 
 | Id | Home | Rule | `owner` |
 |---|---|---|---|
-| CLI-SGN-52 | signers-clientkeys §9.2 | the four native networks: names, paths (receive and change), curves, addresses; no key proof, no import | yes (R2), with controller clauses named |
-| CLI-SGN-53 | signers-clientkeys §9.2 | Polkadot accounts: `substrate-bip39` from entropy and the passphrase as given, Ed25519 expansion, the bare account, junction grammar and chain codes, SS58 | yes (R3, R4), grammar a controller clause |
-| CLI-SGN-54 | signers-clientkeys §9.2 | the caller's half of the blind-signing guard | yes (TODO 8c (5)), item (5) a controller clause |
-| CLI-UAL-44 | ua-libraries | raw native signing in `ua-rs`: `sign_message`, the marker, native keys only, schemes, bound, envelope prefixes; the library's half of the guard | no |
-| CLI-UAL-45 | ua-libraries | Bitcoin: `ua-rs` signs the sighash it is given; ECDSA without grinding; the BIP-86 tweak inside `ua-rs`; `aux` from the OS RNG; witness programs | no |
-| CLI-UAL-46 | ua-libraries | the sr25519 signer: schnorrkel, context `substrate`, the one-shot RNG over `os_aux()`, self-verify, the mini-secret in the arena at open | yes (R3), with controller clauses named |
-| CLI-UAL-47 | ua-libraries | the native vectors: `native.json` first by clientkeys, `ua/` files frozen, byte-equal vs verify-only, fixed randomness test-only, both ways | no |
-| CLI-UAL-62 | `decisions.md` (record) | the owner rulings R2–R5 verbatim | yes |
-| CLI-UAL-63 | `decisions.md` (record) | the controller calls of §15 | no |
+| CLI-SGN-0052 | signers-clientkeys §9.2 | the four native networks: names, paths (receive and change), curves, addresses; no key proof, no import | yes (R2), with controller clauses named |
+| CLI-SGN-0053 | signers-clientkeys §9.2 | Polkadot accounts: `substrate-bip39` from entropy and the passphrase as given, Ed25519 expansion, the bare account, junction grammar and chain codes, SS58 | yes (R3, R4), grammar a controller clause |
+| CLI-SGN-0054 | signers-clientkeys §9.2 | the caller's half of the blind-signing guard | yes (TODO 8c (5)), item (5) a controller clause |
+| CLI-UAL-0044 | ua-libraries | raw native signing in `ua-rs`: `sign_message`, the marker, native keys only, schemes, bound, envelope prefixes; the library's half of the guard | no |
+| CLI-UAL-0045 | ua-libraries | Bitcoin: `ua-rs` signs the sighash it is given; ECDSA without grinding; the BIP-86 tweak inside `ua-rs`; `aux` from the OS RNG; witness programs | no |
+| CLI-UAL-0046 | ua-libraries | the sr25519 signer: schnorrkel, context `substrate`, the one-shot RNG over `os_aux()`, self-verify, the mini-secret in the arena at open | yes (R3), with controller clauses named |
+| CLI-UAL-0047 | ua-libraries | the native vectors: `native.json` first by clientkeys, `ua/` files frozen, byte-equal vs verify-only, fixed randomness test-only, both ways | no |
+| CLI-UAL-0062 | `decisions.md` (record) | the owner rulings R2–R5 verbatim | yes |
+| CLI-UAL-0063 | `decisions.md` (record) | the controller calls of §15 | no |
 
-## 15. Controller calls (**proposal**, the owner may override; recorded as CLI-UAL-63)
+## 15. Controller calls (**proposal**, the owner may override; recorded as CLI-UAL-0063)
 
 1. Network names `bitcoin_p2wpkh`, `bitcoin_p2tr`, `near`, `polkadot`; C constants 9–12; clientkeys `NETWORKS` kept at nine beside
    `NATIVE_NETWORKS` (§4.1).
@@ -629,7 +629,7 @@ Defined once, status SPECIFIED until the plan's tasks land:
    no other account level (§2, §5.1).
 10. No key proof and no import on the four new networks; NEAR without a coin-type override (§4.2, §4.5).
 11. ~~Raw messages starting `0x05` or `0x19 0x01` refused in `ua-rs` and clientkeys~~: withdrawn (T13 C1, §8.1 item 1).
-12. EVM-address keys keep `sign_digest` in `ua-rs` (CLI-SGN-40); refusing them, and a bare digest only for the Bitcoin sighash, is
+12. EVM-address keys keep `sign_digest` in `ua-rs` (CLI-SGN-0040); refusing them, and a bare digest only for the Bitcoin sighash, is
     `scaas-sdk`'s raw entry's rule (§8.1 item 2).
 13. The four envelope calls (NEAR, Sui, Stellar, Hedera Ed25519), additive, behind `AllowRawDigest`, own network only (§8.1 item 3).
 14. GRAM / TON on no envelope call; no cell hash in `ua-rs` (§8.1 item 4).
@@ -656,7 +656,7 @@ by it.
 | Preimage per chain | §9 item 5: digests for secp256k1, NEAR, `gram`, Sui, Stellar; messages for Solana, Aptos, Polkadot | §8 | yes; `sign_message` also refuses the Solana and Aptos off-chain envelopes, which no contract row passes |
 | Cross-check | §8: bytes for ECDSA / Ed25519, cross-verify sr25519 and BIP-340 | §12.2 | yes |
 | Vectors | §9 item 6: shared rows, the same mnemonics | §12.2 | yes; the new rows (change chain, junction lengths, refusals) are for the contract's rows too |
-| Caller's obligations | §9 item 7 | §9, CLI-SGN-54 (1)–(5) | **the contract adds item (5)** (off-chain messages only in the chain's envelope) |
+| Caller's obligations | §9 item 7 | §9, CLI-SGN-0054 (1)–(5) | **the contract adds item (5)** (off-chain messages only in the chain's envelope) |
 | Key proof on the new networks | not used | refused | yes |
 
 ## 17. Notes
@@ -676,7 +676,7 @@ by it.
 | F4 key proof unpinned | P2 | §2, §4.2: refused on the four networks; refusal rows; mutant |
 | F5 sr25519 RNG panic | P2 | §7.5 one-shot RNG over `os_aux()`; §7.3 soft step; §10.1 hook; §13 |
 | F6 Taproot known answers unreachable | P2 | §5.1 `taproot_tweak`; §5.4 entry points; §10.1; plan T7 |
-| F7 change chain | P2 | §3, §5.1, `bitcoin_key`, `KeyId::BitcoinChange`, manifest `change`; §12.2 rows; §15.9; CLI-UAL-63 |
+| F7 change chain | P2 | §3, §5.1, `bitcoin_key`, `KeyId::BitcoinChange`, manifest `change`; §12.2 rows; §15.9; CLI-UAL-0063 |
 | F8 junction boundaries, non-canonical digits | P2 | §7.3 (compact two-byte form, 31 / 32 / 63 / 64 rows, leading zero refused); §4.3 one slot per key |
 | F9 sr25519 byte equality and its fallback | P2 | §12.2 (T0 grid incl. a soft key, the stated residual, a `subkey` signature in `external`) |
 | F10 schnorrkel `alloc` pulls `serde_bytes` | P3 | §11 (`getrandom` only; lock entries recorded at T0) |
@@ -685,9 +685,9 @@ by it.
 | F13 `sign_message_by(&UaKey)` untested | P3 | §8, §13; plan T5 mutant |
 | F14 no feature bit | P3 | §10.2 bit 12; §10.3 |
 | F15 `polkadotPaths` unbounded on restore | P3 | §4.4, §4.5; §13; plan T8b |
-| F16 controller calls under `owner: yes` | P3 | §14 column `owner`; `decisions.md` CLI-UAL-44 / -45 / -47 `owner: no`, CLI-UAL-63 (`owner: no`) for every call, controller clauses named in CLI-SGN-52 / -53 / -54 and CLI-UAL-46 |
-| F17 marker's documented meaning; CLI-SGN-30 cited for the wrong rule | P3 | §8 last item, plan T5; CLI-SGN-29 cited in §1, §2, §9, CLI-SGN-54 |
-| F18 Ed25519 family payloads, off-chain messages | P3 | §8 envelope refusal; §9 residual per family; CLI-SGN-54 (5) |
+| F16 controller calls under `owner: yes` | P3 | §14 column `owner`; `decisions.md` CLI-UAL-0044 / -0045 / -0047 `owner: no`, CLI-UAL-0063 (`owner: no`) for every call, controller clauses named in CLI-SGN-0052 / -0053 / -0054 and CLI-UAL-0046 |
+| F17 marker's documented meaning; CLI-SGN-0030 cited for the wrong rule | P3 | §8 last item, plan T5; CLI-SGN-0029 cited in §1, §2, §9, CLI-SGN-0054 |
+| F18 Ed25519 family payloads, off-chain messages | P3 | §8 envelope refusal; §9 residual per family; CLI-SGN-0054 (5) |
 | F19 tweaked secret outside the arena | P3 | §5.2, §4.3; plan T7 check |
 | F20 T8 too large | P3 | plan T8a / T8b; the fuzz target in T8b |
 | F21 T0 has no stop condition for the pin | P3 | plan T0 stop rule |
@@ -701,14 +701,14 @@ Review `20261117-16-fable-fable-high-code.md` (kept outside the repository), coo
 
 | Finding | Severity | Ruling and where it landed |
 |---|---|---|
-| C1 `sign_message` refuses real Polkadot and Solana transactions | P1 | prefix rule withdrawn: §8.1 item 1, §15 item 11, CLI-UAL-63 Change; `native.json` one-time exception (four rows out, two signature rows in) |
+| C1 `sign_message` refuses real Polkadot and Solana transactions | P1 | prefix rule withdrawn: §8.1 item 1, §15 item 11, CLI-UAL-0063 Change; `native.json` one-time exception (four rows out, two signature rows in) |
 | C2 clientkeys `signDigest` signs any length | P2 | exactly 32 bytes (`Argument`); four refusal rows appended |
 | C3 Taproot signer leaves `d0` unwiped | P2 | `Zeroizing<NonZeroScalar>`; clientkeys wipes the tweaked key in a `finally`, its `BigInt` stated as a limit |
 | C4 ua-py and ua-dart-frb narrow integers | P3 | range checked before the call in both bindings, every integer argument of their wallet surfaces |
 | C5 a Polkadot account changed with the passphrase's normalization | P3 | no code: residual in §7.1; the app contract's warning |
-| C6 `sign_near_transaction` signs NEP-413 / NEP-461 payloads | P3 | first `u32` at or above 2^30 refused (NEP-461's ranges); `native.json` second exception (the NEAR size neighbour `0x00`, one exact-tag row out); §8.1 item 3; CLI-UAL-63 Change |
+| C6 `sign_near_transaction` signs NEP-413 / NEP-461 payloads | P3 | first `u32` at or above 2^30 refused (NEP-461's ranges); `native.json` second exception (the NEAR size neighbour `0x00`, one exact-tag row out); §8.1 item 3; CLI-UAL-0063 Change |
 | C7 the manifest accepts `change: 1` and refused coin types | P3 | refused on read: §4.4 |
-| C8 "one `subkey` signature" | P3 | CLI-UAL-47 text names the polkadot.js row |
+| C8 "one `subkey` signature" | P3 | CLI-UAL-0047 text names the polkadot.js row |
 | I1 `polkadot_key` at the 64-path cap (error order; check-then-add race) | info | seen, no change (no secret effect) |
 | I2 Bitcoin coin type `None` and `Some(0)` two slots | info | seen, no change |
 | I3 `ua-rs` reads the BIP rows through `addresses` | info | seen, no change |

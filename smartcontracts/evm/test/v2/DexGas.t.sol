@@ -116,7 +116,7 @@ contract DexGasTest is UADexBase {
         assertLt(batch - single, 45_000);
     }
 
-    /// Bound 1.5 x 354,530 (CTR-DEX-26, measured): alice sells 500 A for >= 1000 B, bob sells 1000 B for >= 500 A.
+    /// Bound 1.5 x 354,530 (CTR-DEX-0026, measured): alice sells 500 A for >= 1000 B, bob sells 1000 B for >= 500 A.
     function test_GAS_settle_1x1_unchanged() public {
         ISCaaSDex.DexLeg memory t = _natLeg(address(A), _order(alice, address(B), 500, 1000, 1), 500);
         ISCaaSDex.DexLeg memory m = _natLeg(address(B), _order(bob, address(A), 1000, 500, 1), 1000);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The ML-DSA expanded-key cache's part transactions (CTR-UA-23, NODE-JOB-29; owner 2026-11-15): `cacheExpandedKey(kind, pk, part)`
+// The ML-DSA expanded-key cache's part transactions (CTR-UA-0023, NODE-JOB-0029; owner 2026-11-15): `cacheExpandedKey(kind, pk, part)`
 // calldata from the named fields, the part count per kind against mldsa_cache.json's rows (generated from @noble/post-quantum
 // only), refusals by the registry's error names, and the cache-then-register order. UNAUDITED.
 import { test } from "node:test";

@@ -322,7 +322,7 @@ def cmd_write():
 
 def cmd_resolve(i):
     entries, _ = parse_register()
-    # an id written before the four-digit rule (CTR-UA-07, in a comment of legacy/ or docs/history/) resolves too
+    # an id written before the four-digit rule (CTR-UA-0007, in a comment of legacy/ or docs/history/) resolves too
     cand = [i] + ([id_pad.pad(i)] if id_pad.pad(i) != i and re.fullmatch(NEW_FAM + r"\d{1,3}[a-z]?", i) else [])
     hits = [e for e in entries if e.new in cand or any(re.sub(r"\(.*\)$", "", o) in cand for o in e.old)]
     for e in hits:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T15m (ARCH-POS-13; spec no-decryption-oracle §4.2 R1–R7, §4.12): `pqz-read`, the PQZ reference reading layer.
+//! ua-rs-sign T15m (ARCH-POS-0013; spec no-decryption-oracle §4.2 R1–R7, §4.12): `pqz-read`, the PQZ reference reading layer.
 //! Without a node: the holder's configuration is required before any request goes out. Against a local `anvil` (`ANVIL`,
 //! default `anvil` on the PATH; `--ignored`, under `scripts/capped`; the anvil is killed when the test ends): PQZ state
 //! written into storage and code with `anvil_setStorageAt` / `anvil_setCode` from three sources: the forge rows
@@ -72,7 +72,7 @@ fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
 }
 
-/// T21 L78 (CLI-UAL-03): the stdin key JSON is bounded while it is read, 8 KiB: one byte past it (whitespace) is refused before
+/// T21 L78 (CLI-UAL-0003): the stdin key JSON is bounded while it is read, 8 KiB: one byte past it (whitespace) is refused before
 /// any parse; at the cap the read passes on to the key (positive control: the next refusal is not stdin's); a nested member is
 /// refused by the depth bound.
 #[test]
@@ -298,7 +298,7 @@ fn r2_node(hash: String) -> String {
     url
 }
 
-/// Review C-3 (CLI-UAL-32 R2, NET-ALL-22), on every `cargo test` (no anvil): the raw block 0 hash as `--chain-uid` is refused
+/// Review C-3 (CLI-UAL-0032 R2, NET-ALL-0022), on every `cargo test` (no anvil): the raw block 0 hash as `--chain-uid` is refused
 /// and the refusal prints the derived word; the derived word passes R2 (the read then fails at the fake's next answer, not
 /// at R2); a block 0 hash of 31 bytes is refused by name.
 #[cfg(not(feature = "vectors"))]
@@ -768,7 +768,7 @@ fn reading_layer_against_anvil() {
         .as_str()
         .unwrap()
         .to_string();
-    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-0022), not block 0 itself
     let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
     let genesis = hx(&scaas_ua::chain_uid(&b0, chain_id));
     let forge = load(&format!("smartcontracts/vectors/pqz/{SET}/state.json"));
@@ -1170,7 +1170,7 @@ fn reading_layer_against_anvil() {
             false,
         ),
         Some(0),
-        "R2: the derived chain_uid", // the raw block 0 hash as --chain-uid (NET-ALL-22)
+        "R2: the derived chain_uid", // the raw block 0 hash as --chain-uid (NET-ALL-0022)
     );
     no(
         bal(
@@ -1458,7 +1458,7 @@ fn reading_layer_against_anvil() {
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------
-// T15n: decoys (CTR-UA-29, owner 2026-11-07)
+// T15n: decoys (CTR-UA-0029, owner 2026-11-07)
 // ------------------------------------------------------------------------------------------------------------------------------
 
 /// `--command decoys`'s own fields: only with `decoys`, `--count` named, `--decoy-filter` with `--window`, one of two filters.
@@ -1638,7 +1638,7 @@ fn decoys_against_anvil() {
         .as_str()
         .unwrap()
         .to_string();
-    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-0022), not block 0 itself
     let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
     let genesis = hx(&scaas_ua::chain_uid(&b0, chain_id));
     let root = w32(&json!(
@@ -2291,7 +2291,7 @@ fn balance_proven_against_anvil() {
         .as_str()
         .unwrap()
         .to_string();
-    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-0022), not block 0 itself
     let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
     let genesis = hx(&scaas_ua::chain_uid(&b0, chain_id));
     let forge = load(&format!("smartcontracts/vectors/pqz/{SET}/state.json"));
@@ -2645,7 +2645,7 @@ fn balance_proven_against_anvil() {
         [true, false, false, true],
         "the LOG op 1 and the op 7 audited"
     );
-    // Fable C1 (set-auditor, CTR-PQZ-43): the auditor replaced (epoch 0 to 1, a new auditor at slot 7, the outgoing one at
+    // Fable C1 (set-auditor, CTR-PQZ-0043): the auditor replaced (epoch 0 to 1, a new auditor at slot 7, the outgoing one at
     // `auditorUAs[0]`, slot 25): the epoch-0 audited credit keeps its own auditor, read at its epoch's slot, and the value holds
     let aud0 = k(&be(0), &add(&root, 25));
     c.replace_auditor([0x5A; 32]);

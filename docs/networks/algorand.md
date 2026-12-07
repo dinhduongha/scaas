@@ -38,27 +38,27 @@ So Algorand uses the contract-level path of every other family: the subject sign
 it, and a relayer lane submits the group, paying the fees and the exact minimum-balance requirement (MBR) of the boxes
 the group creates.
 
-<a id="NET-ALG-01"></a>**NET-ALG-01** — **Algorand has the full SCaaS feature set from the start.** Token with
-`mtx_pay`, the relayed pay and `mtx_pay_meta` ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)); mandate; DEX;
-smart-key and passkey UA accounts; the relay-fee router ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)); the
+<a id="NET-ALG-0001"></a>**NET-ALG-0001** — **Algorand has the full SCaaS feature set from the start.** Token with
+`mtx_pay`, the relayed pay and `mtx_pay_meta` ([CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026)); mandate; DEX;
+smart-key and passkey UA accounts; the relay-fee router ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)); the
 `scaas-node` adapter; `clientkeys`, `ua-rs` and `ua-qt` signing; a localnet devnet, tests and shared vectors (owner
 2026-10-28). Out of scope: Zether and PQZ, PQ signers, the asset suite, token wrappers and the tender
-([NET-ALL-17](README.md#NET-ALL-17)–[19](README.md#NET-ALL-19) keep them PLANNED), the mesh (job API only),
-`MetaCall` / `MetaTransfer` ([NET-ALL-26](README.md#NET-ALL-26)), public testnets and mainnet, payee fee. BUILT.
+([NET-ALL-0017](README.md#NET-ALL-0017)–[19](README.md#NET-ALL-0019) keep them PLANNED), the mesh (job API only),
+`MetaCall` / `MetaTransfer` ([NET-ALL-0026](README.md#NET-ALL-0026)), public testnets and mainnet, payee fee. BUILT.
 
-<a id="NET-ALG-02"></a>**NET-ALG-02** — **The relayer pays every MBR, exactly; users hold no ALGO.** A call that creates
+<a id="NET-ALG-0002"></a>**NET-ALG-0002** — **The relayer pays every MBR, exactly; users hold no ALGO.** A call that creates
 boxes is preceded in its group by a payment to the app address of **exactly** their MBR (the app's `AcctMinBalance`
 after minus before; 0 ⇒ no payment, a 0-amount payment is refused; a payment with `CloseRemainderTo` or `RekeyTo` is
 refused); an app that creates boxes in another app forwards that part by an inner payment just before the inner call,
 which checks its own part exactly. The relayer is reimbursed through the fee: the node's fee floor covers the group's
 fees and MBR (owner 2026-10-28; the fee rule a controller call accepted by the owner). BUILT.
 
-<a id="NET-ALG-04"></a>**NET-ALG-04** — **Balances and records are permanent; no app has local state.** No box is ever
+<a id="NET-ALG-0004"></a>**NET-ALG-0004** — **Balances and records are permanent; no app has local state.** No box is ever
 deleted and no MBR refunded (a record that shrinks keeps its MBR); lanes are kept for good, so
-[CTR-MTX-04](../contracts/metatx.md#CTR-MTX-04) and [NET-ALL-01](README.md#NET-ALL-01) hold by construction; `OptIn` is
+[CTR-MTX-0004](../contracts/metatx.md#CTR-MTX-0004) and [NET-ALL-0001](README.md#NET-ALL-0001) hold by construction; `OptIn` is
 refused everywhere; Algorand has no escrow entry to prune. BUILT.
 
-<a id="NET-ALG-05"></a>**NET-ALG-05** — **Apps are Algorand Python built with puyapy 5.10.1; the build is pinned by
+<a id="NET-ALG-0005"></a>**NET-ALG-0005** — **Apps are Algorand Python built with puyapy 5.10.1; the build is pinned by
 `artifacts.json`.** algorand-python 4.0.0, py-algorand-sdk 2.12.0 for the tests (no algokit-utils), algod 5.0.5 on the
 localnet (`ConsensusProtocol: future`, as AlgoKit's localnet: app-call args 2,048 B (4,096 accepted on future), logs
 1,024 B per transaction, budget 700 per app call, the same as mainnet today). `smartcontracts/algorand/artifacts.json`
@@ -77,7 +77,7 @@ approval and clear `sha512_256`; `test.sh algorand` fails when the committed fil
 | `dex` | nothing but the router app id | both legs in one atomic call |
 | `relayfee` (router) | one creation-time global, `salt` | the executor LogicSig is derived from it |
 
-<a id="NET-ALG-03"></a>**NET-ALG-03** — **The token is an app-held ARC-200 ledger in boxes, not an ASA.** ARC-200 methods
+<a id="NET-ALG-0003"></a>**NET-ALG-0003** — **The token is an app-held ARC-200 ledger in boxes, not an ASA.** ARC-200 methods
 through ARC-4; amounts are uint256 in ARC-200 and uint128 in `MetaOp`, supply ≤ 2^128 − 1. The token's own address is
 the UA pool: `arc200_balanceOf(app)` = the UA total, a move with a UA side is an `arc200_Transfer` to or from it plus
 `UaTransfer` (a seventh event beyond spec §4.2's list). `arc200_approve` only when the sender is an app (inner call)
@@ -87,7 +87,7 @@ transfers are allowed, the `mtx_*` entries refuse them; a zero-address receiver 
 `arc200_Transfer` / `UaTransfer`, [`PaymentSettled`]; a failed group logs nothing. A read-only `mbr_needed(op)` quotes
 the MBR. BUILT.
 
-<a id="NET-ALG-20"></a>**NET-ALG-20** — **Native UA kind `0x0018 algorand-address`.** Id = the address's 32-byte public
+<a id="NET-ALG-0020"></a>**NET-ALG-0020** — **Native UA kind `0x0018 algorand-address`.** Id = the address's 32-byte public
 key. Accepted signature: `ed25519verify_bare` by the address's **current authority** (`AcctAuthAddr` if set, else the
 address); an address rekeyed to a LogicSig or a multisig signs through an account record instead (a rekey is readable
 on chain). Not a registry: the kind names an Algorand address as a holder or msig member ([accounts.md](../contracts/accounts.md)
@@ -111,7 +111,7 @@ Approval programs (`smartcontracts/algorand/runs/2026-10-28-algorand-e2e.txt`): 
 
 <a id="keys"></a>
 
-<a id="NET-ALG-07"></a>**NET-ALG-07** — **One `account` app per deployment holds every subject's keys.** Up to 8 keys
+<a id="NET-ALG-0007"></a>**NET-ALG-0007** — **One `account` app per deployment holds every subject's keys.** Up to 8 keys
 and 8 origins (≤ 128 B), a guardian, a pending recovery, a key nonce and `policy`; a record stores key ids and origin
 hashes (the node rebuilds key sets from the key-op events). `verify(kind, id, digest, auth)` is the value-op check
 (`POLICY_PASSKEY_FOR_VALUE` applies; a refusal fails rather than returning false; a native wallet signature is outside
@@ -120,23 +120,23 @@ its first signed op (a passkey record with the assertion's origin); natives may 
 nonce). Key ops 6–12 sign `extra = sha256(ARC-4 parameter tuple)`; set_policy is op 10 with params `[6, policy]`;
 recovery: the guardian (checked before the signature; none = the zero holder) signs `mtx_start_recovery` and, after
 `RECOVERY_DELAY_S` = 172,800 s, `mtx_finish_recovery` (op 11, params `[7]`), which **adds** the key
-([CTR-ACC-03](../contracts/accounts.md#CTR-ACC-03)); start and finish refuse a key already present or a full 8-key set
+([CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003)); start and finish refuse a key already present or a full 8-key set
 (fail fast: keep a slot free). `add_origin` is idempotent; an msig refuses a repeated signing key; a LogicSig- or
 msig-rekeyed address can add keys natively but not remove them (NEAR parity). BUILT.
 
 **Kinds staged on the EVM (PLANNED here).** `key_info` accepts `ed25519`, `secp256k1`, `webauthn-p256` and `msig` only, so every
-other kind is refused by code ("key kind not accepted"): `mldsa87` (0x0134, [CTR-UA-39](../contracts/accounts.md#CTR-UA-39)) and
-`fndsa1024` (0x0135, [CTR-UA-40](../contracts/accounts.md#CTR-UA-40)) among them, until their `ua-algorand` round. The AVM opcode
+other kind is refused by code ("key kind not accepted"): `mldsa87` (0x0134, [CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039)) and
+`fndsa1024` (0x0135, [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)) among them, until their `ua-algorand` round. The AVM opcode
 `falcon_verify` is **deterministic** Falcon-1024 (a fixed salt, the header's high bit set) and cannot verify `fndsa1024`'s
 randomized round-3 signatures; a `fndsa1024-det` kind stays not proposed (owner 2026-10-29).
 
-<a id="NET-ALG-09"></a>**NET-ALG-09** — **An msig has at most 3 members.** An `msig` member is EVM only until `ua-algorand`: the member kind is refused here ([CTR-UA-38](../contracts/accounts.md#msig-staging)). `MSIG_MAX_MEMBERS` is bound by the 2,048 B of
+<a id="NET-ALG-0009"></a>**NET-ALG-0009** — **An msig has at most 3 members.** An `msig` member is EVM only until `ua-algorand`: the member kind is refused here ([CTR-UA-0038](../contracts/accounts.md#msig-staging)). `MSIG_MAX_MEMBERS` is bound by the 2,048 B of
 app-call arguments, not by budget: with a Chrome-shaped `clientDataJSON` (286 B: a 64 B origin and Chrome's extra
 member) a passkey member costs 493 B, so 3 members take 1,823 B and 4 take 2,316 B (a 134 B `clientDataJSON` would
 allow 4 at 342 B each). A passkey field is ≤ 1 KiB. BUILT (493 / 2,316 B: `smartcontracts/algorand/runs/2026-10-28-algorand-limits.txt`;
 1,823 B: `…/2026-10-28-algorand-account-fix2.txt`).
 
-<a id="NET-ALG-08"></a>**NET-ALG-08** — **Apps raise their own opcode budget with relayer-paid inner budget calls.**
+<a id="NET-ALG-0008"></a>**NET-ALG-0008** — **Apps raise their own opcode budget with relayer-paid inner budget calls.**
 Each account entry and signature check calls `ensure_budget(cost + 1,000)`: inner budget calls paid from the group's
 fee credit (fee pooling), never from an app's balance (spec §4.6 had only top-level calls; inner calls are pooled 256
 per group on algod 5.0.5, so the ceiling, about 180,000, never binds). Two paths do not raise their own budget:
@@ -153,9 +153,9 @@ Lanes as spec §2 row 6: one box per `(kind, holder, lane)`, the next nonce, nev
 next nonce, pay-meta on `payLane(pay_ref)` nonce 0. `MAX_PAY_META_BYTES` = 507 (the 1,024 B log limit: `PaymentMeta`
 plus the other events; the same on the native and the passkey-UA path; app args 902 / 1,141 of 2,048 B).
 
-<a id="NET-ALG-19"></a>**NET-ALG-19** — **A relayer lane is an ed25519 account at `m/44'/283'/0'/0'/i'` with no
+<a id="NET-ALG-0019"></a>**NET-ALG-0019** — **A relayer lane is an ed25519 account at `m/44'/283'/0'/0'/i'` with no
 head-of-line at all.** SLIP-10, every level hardened (corrects README's earlier `m/44'/283'/0'/0/i`). Head-of-line
-([NET-ALL-03](README.md#NET-ALL-03)): Algorand has no account sequence, so two groups of one lane, or of one subject on
+([NET-ALL-0003](README.md#NET-ALL-0003)): Algorand has no account sequence, so two groups of one lane, or of one subject on
 two apps, never wait for each other; `sequence` = the last round, `LastValid` = `FirstValid` + up to 1,000 rounds,
 kept within the op's `valid_until` from the measured round time (no measured round time ⇒ the job is retried). A lane
 must hold at least algod's `min-balance` (start check); "balance B below min M" naming a lane is retried, naming an
@@ -169,16 +169,16 @@ app is a refusal. The fee breaker keeps spent txids for `SPENT_KEEP` = 1 h. BUIL
 GenesisHash` at run time) ‖ contract (the token app address, 32) ‖ op (u8) ‖ `from`, `to` (holder = kind u8: 0 address,
 1 UA id ‖ 32) ‖ `relayer` (32, zero = any) ‖ amount (uint128) ‖ `pay_ref` ‖ lane ‖ nonce (uint64) ‖ `valid_until`
 (uint64) ‖ `extra`; digest = `sha256("scaas.metaop.v1" ‖ tuple)`. Op codes as NEAR ([near.md §5](near.md#5-payload)),
-except 13: unused on Algorand (the mandate's funding op is the open, NET-ALG-10). `payId` / `payLane` / `ref` with the
+except 13: unused on Algorand (the mandate's funding op is the open, NET-ALG-0010). `payId` / `payLane` / `ref` with the
 `keccak256` opcode, byte for byte the EVM derivation.
 
-<a id="NET-ALG-21"></a>**NET-ALG-21** — **The Algorand encodings fixed by the vector generator.** Every `u16` length in
+<a id="NET-ALG-0021"></a>**NET-ALG-0021** — **The Algorand encodings fixed by the vector generator.** Every `u16` length in
 a router `call` is big-endian; box value widths 32 B; `call` hashes the entry's full ARC-4 method signature; salt = the
 payment op's payer-signed `extra`, always; the generator's placeholder app ids 1001–1003 are replaced by the deployed
 ones. Vectors: `smartcontracts/algorand/vectors/algorand-vectors.json` (read by the apps' tests, the adapter, the
 clients); `vectors/algorand-tx.json` pins the node's msgpack against py-algorand-sdk. BUILT.
 
-<a id="NET-ALG-22"></a>**NET-ALG-22** — **Every time check compares with `Global.latest_timestamp`**, the previous
+<a id="NET-ALG-0022"></a>**NET-ALG-0022** — **Every time check compares with `Global.latest_timestamp`**, the previous
 block's timestamp: `valid_until`, mandate and order expiry, the recovery delay. A signer allows for one block of lag.
 BUILT.
 
@@ -186,7 +186,7 @@ BUILT.
 
 <a id="signatures"></a>
 
-<a id="NET-ALG-06"></a>**NET-ALG-06** — **Native addresses sign the wallet's sign-bytes form; UA and record keys carry a
+<a id="NET-ALG-0006"></a>**NET-ALG-0006** — **Native addresses sign the wallet's sign-bytes form; UA and record keys carry a
 tagged auth.**
 
 | Kind | Auth | Check |
@@ -194,7 +194,7 @@ tagged auth.**
 | native address | 64-byte signature, untagged | `ed25519verify_bare` (1,900) by the current authority over `"MX" ‖ "scaas.metaop.v1:" ‖ hex(digest)`; not `ed25519verify` (it signs `"ProgData" ‖ program hash ‖ data`) |
 | ed25519 | tag 1 | `ed25519verify_bare` over the same text |
 | secp256k1 | tag 2 | `ecdsa_verify Secp256k1` (1,700) over the digest; high-s refused by the opcode |
-| P-256 passkey | tag 3 | [NET-ALL-04](README.md#NET-ALL-04): `ecdsa_verify Secp256r1` (2,500) over `sha256(authData ‖ sha256(clientDataJSON))`, low-s and the bounded grammar in Puya, byte-identical with the node's parser (40 parity rows, `vectors/webauthn-origin.json`, run on the AVM: `smartcontracts/algorand/runs/2026-10-29-algorand-origin-parity-localnet.txt`); `base64_decode` is strict |
+| P-256 passkey | tag 3 | [NET-ALL-0004](README.md#NET-ALL-0004): `ecdsa_verify Secp256r1` (2,500) over `sha256(authData ‖ sha256(clientDataJSON))`, low-s and the bounded grammar in Puya, byte-identical with the node's parser (40 parity rows, `vectors/webauthn-origin.json`, run on the AVM: `smartcontracts/algorand/runs/2026-10-29-algorand-origin-parity-localnet.txt`); `base64_decode` is strict |
 | msig (kind 288) | tag 4 | members tag 1–3 or an `algorand-address` member's 64-byte signature; no nested msig |
 
 **Wallet support (checked 2026-10-29).** ARC-60 ("Algorand Wallet Arbitrary Signing API") is still Draft and defines
@@ -203,7 +203,7 @@ What wallets sign today is algosdk's `signBytes` form, `"MX"` ‖ bytes, which P
 `verifyBytes` use; SCaaS checks exactly that. ARC-47 (logic-signature templates) is not a signing API; the executor
 template here is SCaaS's own. The `"MX"` form may change to ARC-60's when wallets ship it (spec §11).
 
-<a id="NET-ALG-23"></a>**NET-ALG-23** — **Clients sign Algorand ops with the shared vectors.** `clientkeys`
+<a id="NET-ALG-0023"></a>**NET-ALG-0023** — **Clients sign Algorand ops with the shared vectors.** `clientkeys`
 `src/algorand.js`, `ua-rs` `algorand` and `ua-qt`: digest = `sha256` of the full labelled encoding; `relay_ref` target =
 the target app's address bytes; `buildRelayFee` needs the target app; `buildPayMeta` and the relay-fee builder enforce
 nonce 0; `passkeyAssertion` as NEAR's (challenge, strict UTF-8, `webauthn.get`, low-s). Key ops need no fan-out (one
@@ -232,12 +232,12 @@ views).
 
 <a id="relayer"></a>
 
-<a id="NET-ALG-16"></a>**NET-ALG-16** — **Adapter jobs, ids and states.** `[[chains]] network` = the genesis hash in
+<a id="NET-ALG-0016"></a>**NET-ALG-0016** — **Adapter jobs, ids and states.** `[[chains]] network` = the genesis hash in
 base64, chain key `algorand:<b64>`; `params.account_app` (required), `token` app ids in `tokens`, `mandate_app`,
 `dex_app`, `relayfee_app` (no `relay_fee.router`: refused with a pointer), `algod_token_env` (the env var of the API token: a name,
 endpoint 0's token only, or a list of names, one per `rpc_urls` entry, `""` for none; a later endpoint gets no token unless one
 is configured for it: scaas-rpc T24.10, owner 2026-11-18), `max_min_fee` and `max_fee_per_byte` (µALGO, defaults 10,000 and 100: algod's `min-fee` or `fee` above its cap is
-`Transport`, no verdict, whichever endpoint quoted it; CLI-RPC-05, scaas-rpc T24.4, owner 2026-11-18); the fee file's `rate` is µALGO per base unit ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)); listed targets
+`Transport`, no verdict, whichever endpoint quoted it; CLI-RPC-0005, scaas-rpc T24.4, owner 2026-11-18); the fee file's `rate` is µALGO per base unit ([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)); listed targets
 `relay_fee.targets = { "<app id>" = ["method(args)ret", …] }`, matched by ARC-4 selector (an app of the deployment, an
 empty list or `add_key_native` is a startup error). Job `payload` = hex of label ‖ ARC-4 `MetaOp`, `signature` = hex of
 the entry's `auth`, `contract` = the token app id; a relay fee adds `op.extra.call` and the target's `accounts`,
@@ -250,7 +250,7 @@ inner transaction. Startup: genesis = network; every app exists and its approval
 router's salt rebuilds an off-curve executor equal to `executor()`; every lane and the router address hold their
 minimum balance. BUILT.
 
-<a id="NET-ALG-17"></a>**NET-ALG-17** — **Simulate is the check: a discovery run, then the exact group.** Discovery
+<a id="NET-ALG-0017"></a>**NET-ALG-0017** — **Simulate is the check: a discovery run, then the exact group.** Discovery
 simulates with unnamed resources allowed, a 64-inner fee credit and `extra-opcode-budget` = 700 × (16 − the group's
 transactions) (the most its budget calls could add); its unnamed resources go onto bare budget calls on the token (≤ 4
 accounts, ≤ 8 references each). The exact group runs with unnamed resources refused and its own budget, re-simulated
@@ -259,7 +259,7 @@ by its number of empty box references: two equal calls have one txid) until the 
 The node signs only the group its exact simulate just ran, so a failing group costs nothing. Untrusted input: msgpack
 depth ≤ 64 (real blocks reach about 35), every decode returns `Result`. BUILT.
 
-<a id="NET-ALG-18"></a>**NET-ALG-18** — **Static checks before simulate.** The payment is op 0 on this network, its
+<a id="NET-ALG-0018"></a>**NET-ALG-0018** — **Static checks before simulate.** The payment is op 0 on this network, its
 `contract` a configured token; never pay an app of the deployment or the executor (the router as open-mode marker
 excepted), also for mandate `terms.payee` and a mandate pay's `to`; pay-meta commitment and cap 507; relay fee: the
 router configured, relayer = router address, `ref` from the call bytes with salt = `extra`, the target ∉ {0, router},
@@ -267,7 +267,7 @@ no `add_key_native`, the allowlist (the tokens' 6 entries, the account app's 9 k
 listed targets per method, exact argument count); target ops with relayer zero (the mandate funding op names the
 mandate), valid ≥ 120 s; payees never an app or the executor; mandate expiry ≥ 120 s; settle orders open or bound to
 this lane, both tokens configured, expiries and legs ≥ 120 s; passkey origins parsed as `account.py`; a fee that is the
-node's, on a token whose rule converts, × its `rate` ≥ fee + MBR ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)). DEX pair checks, same-token balance and unopened-subject origins are not
+node's, on a token whose rule converts, × its `rate` ≥ fee + MBR ([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)). DEX pair checks, same-token balance and unopened-subject origins are not
 replicated: the exact simulate runs the target before the router's pay in one state. BUILT.
 
 ```toml
@@ -284,7 +284,7 @@ params = { account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app 
 Endpoints (BUILT, scaas-rpc T18): `rpc_urls` are read through the crate's family client (16 MiB, no redirect, 20 s a
 request; a JSON answer deeper than 64 refused, a msgpack block bounded by the adapter's own reader; the algod token, when
 configured, sent to each endpoint). `build`'s reads (the parameters, the round times, the boxes and apps, the query and
-group simulates) fail over ([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)): the next endpoint must answer
+group simulates) fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)): the next endpoint must answer
 `/v2/transactions/params` with the configured genesis hash and a round at or above the one the first endpoint last
 showed; a status other than 2xx from it decides nothing and a refusal read while it answered requeues the job. From the
 first endpoint only a 404 (an absent box or app) or a 400 to a simulate is its verdict; any other status (a rate limit, a
@@ -309,7 +309,7 @@ has fails the range. Two algod calls per round (block and hash).
 
 <a id="mandate"></a>
 
-<a id="NET-ALG-10"></a>**NET-ALG-10** — **The Algorand mandate is its own app; the owner's funding pay is the open.**
+<a id="NET-ALG-0010"></a>**NET-ALG-0010** — **The Algorand mandate is its own app; the owner's funding pay is the open.**
 The mandate app holds the funded amount as its own token balance under its app address and moves it with inner
 `arc200_transfer` / `transfer_to_ua`. One owner signature: the funding `mtx_pay` op binds the terms (`to` = `relayer` =
 the mandate app address, `pay_ref` = the mandate id, `extra = sha256(token ‖ id ‖ terms)`), and
@@ -326,9 +326,9 @@ pay 3,804, revoke 3,450, refund 443 (`smartcontracts/algorand/runs/2026-10-29-al
 
 ## <a id="dex"></a>11. DEX
 
-<a id="NET-ALG-11"></a>**NET-ALG-11** — **The Algorand DEX is stateless and atomic: both legs in one call.**
+<a id="NET-ALG-0011"></a>**NET-ALG-0011** — **The Algorand DEX is stateless and atomic: both legs in one call.**
 `settle(order_a, op_a, auth_a, order_b, op_b, auth_b, mbr: uint64[4])`: each order's `relayer` is zero or the
-submitter ([CTR-DEX-09](../contracts/dex.md#CTR-DEX-09): `Txn.Sender`, or for a settle relayed through the router the
+submitter ([CTR-DEX-0009](../contracts/dex.md#CTR-DEX-0009): `Txn.Sender`, or for a settle relayed through the router the
 sender of the router's `relay` at `group_index + 1`, the router id fixed at creation); the pair crosses and is
 fill-or-kill (each side receives the other's whole `sell_amount`); inside the call the DEX makes the inner
 `mtx_trade(op, auth, order)` of each sell token (leg op 1, `to` = `relayer` = the DEX address, no open mode; value legs
@@ -338,7 +338,7 @@ parts (leg a, leg b, payout at a, payout at b), each checked by its token. An au
 msig leg: 2,738 B inline) is passed empty and carried by a `carry(byte[])` call after the settle; the scan starts at
 `Txn.group_index + 1`, so batched settles each consume their own carries. Orders keyed (holder, lane, nonce), ARC-4
 88 B; cancel (op 14) and invalidate (op 15) through `verify_key`; `min_nonce < 2^63`
-([CTR-DEX-10](../contracts/dex.md#CTR-DEX-10)). Events `Matched(settle_id, token_a, token_b, leg_a, leg_b)` and the
+([CTR-DEX-0010](../contracts/dex.md#CTR-DEX-0010)). Events `Matched(settle_id, token_a, token_b, leg_a, leg_b)` and the
 tokens' `OrderFilled`, `OrderCancelled`, `NoncesInvalidated`; `filled` cannot tell open from cancelled (read the `o`
 box). No DEX fee. Budgets: settle native 7,328 / 12 inner, two passkey legs 12,683 / 19, msig-3 + passkey (carried)
 23,054 / 31, two carried msig-3 legs 33,367 / 46 (pin 35,000 / 49) (`smartcontracts/algorand/runs/2026-10-29-algorand-relayfee-fix1.txt`).
@@ -348,13 +348,13 @@ BUILT.
 
 <a id="deploy"></a>
 
-<a id="NET-ALG-14"></a>**NET-ALG-14** — **No app is upgradeable.** Every approval program rejects `UpdateApplication` and
+<a id="NET-ALG-0014"></a>**NET-ALG-0014** — **No app is upgradeable.** Every approval program rejects `UpdateApplication` and
 `DeleteApplication` unconditionally (creator included; tests per app), no app issues an inner transaction with
 `RekeyTo`, `CloseRemainderTo` or `AssetCloseTo` (static proof over every approval), inner fees are 0. Deploy gate and
 node start check: each app's approval and clear hashes equal `artifacts.json`. The router's authority equals the
 token's: none. BUILT.
 
-<a id="NET-ALG-15"></a>**NET-ALG-15** — **`deploy.sh algorand <algod>` is resumable and gated.** Order: account →
+<a id="NET-ALG-0015"></a>**NET-ALG-0015** — **`deploy.sh algorand <algod>` is resumable and gated.** Order: account →
 relayfee → one token per `ALGORAND_TOKENS` entry → mandate (with the account id) → dex (with the relayfee id); each
 create with the ARC-56 schema and `extra_pages = (len(approval) + len(clear) − 1) // 2048`; every app address funded to
 algod's `min-balance` (a lease per app, so at most once). The router's salt is the lowest s < 128 whose executor is
@@ -449,13 +449,13 @@ passkey payer 22,294 / 31, msig-3 + msig-3 32,403 / 45 (pin 35,000 / 47).
 
 ## <a id="paymeta-relayfee"></a>Pay-meta and relay fee (metatx split)
 
-Rules [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26) and [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27); the Algorand
+Rules [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026) and [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027); the Algorand
 form below. Status BUILT.
 
 - **Pay-meta.** ABI `mtx_pay_meta(op, auth, salt: byte[32], meta: byte[])`, `meta` ≤ 507 B; once per `(payer, payId)`,
   for good.
 
-<a id="NET-ALG-12"></a>**NET-ALG-12** — **One atomic group, no escrow; the target is sent by a keyless executor
+<a id="NET-ALG-0012"></a>**NET-ALG-0012** — **One atomic group, no escrow; the target is sent by a keyless executor
 LogicSig, never the lane.** Group: [MBR → router]? … [MBR → target]? [target app call, sender = executor, fee 0]
 [`router.relay(token, op, auth)`] [carries…] [budget calls…]. The executor approves only an `ApplicationCall` NoOp
 followed by `relay` on its router, with `RekeyTo` / `CloseRemainderTo` / `AssetCloseTo` zero and fee 0; it holds
@@ -465,11 +465,11 @@ router address), `ref = keccak256("scaas.relayfee" ‖ network ‖ target app ad
 `call = target app id (u64) ‖ u8 n ‖ (u16 len ‖ arg)×n` and salt = `op.extra`, then makes the inner group [MBR forward
 to the token] [`token.mtx_pay(op, auth, open_payee = Txn.Sender)`]: the token pays the open payee only when `op.to ==
 op.relayer ==` the calling app, so the router never holds the payment. `RelayFeePaid` carries the target and token app
-ids. A failing target, router or pay rejects the whole group: [CTR-MTX-16](../contracts/metatx.md#CTR-MTX-16) holds with
+ids. A failing target, router or pay rejects the whole group: [CTR-MTX-0016](../contracts/metatx.md#CTR-MTX-0016) holds with
 no residual. Every target — the token's own entries, account key ops, the mandate, the DEX, listed third-party apps —
 goes through this one router; `target == relayfee` is refused. BUILT.
 
-<a id="NET-ALG-13"></a>**NET-ALG-13** — **The router takes a creation-time salt so its executor is off-curve.** The
+<a id="NET-ALG-0013"></a>**NET-ALG-0013** — **The router takes a creation-time salt so its executor is off-curve.** The
 executor program = PREFIX ‖ router app id ‖ SUFFIX ‖ `20 01 s` (an `intcblock 1 s`, dead code); the router stores `s`
 (uint8 < 128) at creation and derives `executor()` from it; the deployer picks the lowest `s` whose address is not an
 ed25519 point (go-algorand `IsEdwards25519Point`), so no private key can exist for the executor even in principle.
@@ -478,6 +478,6 @@ lowest-salt search is `exec_salt` (`smartcontracts/algorand/tests/conftest.py:36
 router is no longer fully stateless (one global). BUILT.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-algorand` round: the family must support it
-([ARCH-POS-18](../decisions.md#ARCH-POS-18), [CTR-UA-54](../contracts/accounts.md#CTR-UA-54)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions.md#ARCH-POS-0018), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

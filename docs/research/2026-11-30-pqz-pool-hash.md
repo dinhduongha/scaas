@@ -4,7 +4,7 @@
 
 Written 2026-11-30 for the PQZ anonymity research spike (plan
 [2026-11-30-pqz-anonymity-spike.md](../superpowers/plans/2026-11-30-pqz-anonymity-spike.md), tasks H1 and H2), on the
-owner's direction [ARCH-POS-31](../decisions.md#ARCH-POS-31): the pool's tree hash is "an algebraic hash over `F_q`
+owner's direction [ARCH-POS-0031](../decisions.md#ARCH-POS-0031): the pool's tree hash is "an algebraic hash over `F_q`
 (Poseidon2-type, S-box `x^3`), with its own cryptanalysis study and review before a spec", and an SIS (Ajtai) hash as a
 precompile op "is the second choice, which a chain enables or disables". **This is research, not a spec and not a rule;
 nothing is decided here.** The parameters below are a proposal for review; the code is research code and UNAUDITED.
@@ -25,7 +25,7 @@ round's unless marked as the record. Changes that move them: the Solidity permut
 the SIS path is measured in Ligero (§7). All code is research code, UNAUDITED.
 
 **Hash review fix round (2026-11-30, after the Codex review of this study, its parameters, generator and
-implementations, findings `CF-n`; and the pool spec's review):** the owner ruled (ARCH-POS-31 Change, "PQZ pool spec
+implementations, findings `CF-n`; and the pool spec's review):** the owner ruled (ARCH-POS-0031 Change, "PQZ pool spec
 review answers") that the two inputs which absorbed two sponge blocks, the precommitment `H_7(a ‖ ρ)` and the `LINEAGE`
 nullifier `H_2(nk ‖ ρ)`, use the one-permutation compression with its own domain tag (§3.2, the tagged compression);
 the generic levels per input are in §3.3 (CF-1); the identity between compression and sponge is stated (§3.2, CF-5);
@@ -50,7 +50,7 @@ rewritten (§3.3); vectors and negatives in `runs/2026-11-30-rerev.txt`.
    tree nodes by Poseidon2's compression mode `C(l, r) = first 8 of P(l ‖ r) + l`, other hashes by a sponge of rate
    8 and capacity 8 (336 bits), and 16-word inputs by the tagged compression (§3.2). The round numbers are the Poseidon2 reference inequalities' minimum at 128 bits,
    `(R_F, R_P) = (6, 25)` [computed], plus an explicit margin of 4 full rounds and 25 % partial rounds (§4).
-2. **Two external layers, a token-creation option** (owner 2026-11-30, ARCH-POS-31 Change): the default's MDS matrix
+2. **Two external layers, a token-creation option** (owner 2026-11-30, ARCH-POS-0031 Change): the default's MDS matrix
    instead of Poseidon2's `circ(2M_4, M_4, M_4, M_4)`, and that Poseidon2 matrix with full rounds added (§4.5). Round
    skipping through the non-MDS layer skips about `t / 4` full rounds at `t = 16` (Merz, Rodríguez García, ePrint
    2026/306), the reason the Ethereum Foundation's Poseidon Initiative moved its 2026 programme to Poseidon1 with an MDS
@@ -83,7 +83,7 @@ rewritten (§3.3); vectors and negatives in `runs/2026-11-30-rerev.txt`.
 | Item | Value | From |
 |---|---|---|
 | Field | the set's `F_q` (§4.4; one hash per PQZH set); the analysis of §4.1 is written at `q = 2^42 − 215` (`n2048-kmax1024`), prime, `q − 1 = 2^3 · 19 · 43 · 431 · 1,561,243` | the Ligero field, so the hash is native to the proof (note §5) |
-| S-box | `x ↦ x^3`, a permutation since `gcd(3, q − 1) = 1` (checked by the generator and `tests/hash.rs`) | ARCH-POS-31 |
+| S-box | `x ↦ x^3`, a permutation since `gcd(3, q − 1) = 1` (checked by the generator and `tests/hash.rs`) | ARCH-POS-0031 |
 | Width, rate, capacity | `t = 16`; sponge rate 8, capacity 8; digests of 8 elements (336 bits) | note §5; kept (§3.3) |
 | Rounds | `R_F = 10`, `R_P = 32` (variant: `R_F = 14`) | this study, §4 |
 | External layer | 16 × 16 Cauchy matrix, MDS by construction (variant: Poseidon2's `circ(2M_4, M_4, M_4, M_4)`, §4.5) | this study, §3.1; owner 2026-11-30 |
@@ -127,7 +127,7 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
   who knows `a`; tag 9 `C_9(ρ′, nf; π + salt)` shifts `nf` with the withdrawer's salt, and the withdrawer knows `ρ′`;
   tag 10 `C_10(ρ, nk; π + idx)` shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block); tag 11
   `C_11(p, (β, 0^7))` shifts `(β, 0^7)`, fixed by the relation up to one bit; tag 12, the auditor link's commitment
-  `C_12(ρ_l, (n, 0^7))` (added with the owner's answer on the link, spec PQP-36), shifts `(n, 0^7)`, chosen by the
+  `C_12(ρ_l, (n, 0^7))` (added with the owner's answer on the link, spec PQP-0036), shifts `(n, 0^7)`, chosen by the
   withdrawer, who knows `ρ_l`.
 - **The identity, stated** (CF-5; test `sponge_and_tagged_compression_identities`): for every one-block message `m`,
   `H_tag(m) = C(m, κ_8) − m` with `κ_8 = (tag, len, IV + dom)`, and `C_tag(x, y) = C(x, y + κ)`. So the IV does **not**
@@ -142,7 +142,7 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
   `C_10(nk, ρ)` the payer's `ρ = κ_3 − κ_10` made the nullifier `H_3(nk) + nk`, Fable re-review R-1); the shift rule
   above does. The earlier test (a one-block sponge is not `C(m, (tag, len, 0^6)) − m`) stays: it shows the IV is in the capacity, no
   more.
-- Uses, the pool spec's (`docs/superpowers/specs/2026-11-30-pqz-anonymity.md` PQP-11; the spike's relations keep
+- Uses, the pool spec's (`docs/superpowers/specs/2026-11-30-pqz-anonymity.md` PQP-0011; the spike's relations keep
   the earlier 26-word leaf and two-block nullifier, measured as such): `a = H_3(nk)` (1 permutation),
   `p = C_7(a, ρ; π)` (1), leaf `cm = H_1(v_lo, v_hi, β, label, p)` (19 words, 3), `LINEAGE` nullifier
   `C_10(ρ, nk; π + idx)` (1), `CREATOR` nullifier `H_2(ρ; π + idx)` (1), `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2),
@@ -160,8 +160,8 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
 | one block (sponge ≤ 8 words, a tree node, a tagged compression) | preimage | `2^c` | `2^(c/2)` (Grover) | 336 / 168 | 366.4 / 183.2 | 400 / 200 |
 | two or more sponge blocks | preimage (meet in the middle on the inner state) | `2^(c/2)` | `2^(c/3)` | 168 / 112 | 183.2 / 122.1 | 200 / 133.3 |
 
-Superseded in part (2026-12-02, the key chain of PQP-11 in the core spec): the address is `a = C_3(o, d_k)` with `o =
-C_14(ak, nk)` and `ak = H_13(ask)`, no longer `H_3(nk)`. As PQP-11 uses them, tags 13, 14 and 3 need preimage
+Superseded in part (2026-12-02, the key chain of PQP-0011 in the core spec): the address is `a = C_3(o, d_k)` with `o =
+C_14(ak, nk)` and `ak = H_13(ask)`, no longer `H_3(nk)`. As PQP-0011 uses them, tags 13, 14 and 3 need preimage
 resistance (the one-block row above), and tags 14 and 3 collision resistance as well, the collision level, so that an
 address has one `(ak, nk, d_k)`.
 
@@ -179,7 +179,7 @@ preimage, not the opening; they need collision resistance (binding), the collisi
 
 **The wallet's derivation bounds these levels end to end** (Codex ALL-24) [computed, generic]. The one-block preimage
 figures above describe a secret drawn uniformly from the whole 8-word domain (336–400 bits). A wallet derives `nk`,
-`ρ`, `ρ′`, `ρ_w`, `ρ_l` and the pads from `poolSeed` through HKDF-SHA256 (pool spec PQP-90): the extract key has 256
+`ρ`, `ρ′`, `ρ_w`, `ρ_l` and the pads from `poolSeed` through HKDF-SHA256 (pool spec PQP-0090): the extract key has 256
 bits and the expansion to 336–400 field bits adds no entropy, while a public address `H_3(nk)` or nullifier checks each
 candidate. Recovering a wallet's secrets is therefore a search over its seed: at most ≈ 2^256 classical and ≈ 2^128
 quantum (Grover over the 256-bit key), lower for a seed source of less entropy (a 12-word BIP-39 seed has 128 bits:
@@ -202,7 +202,7 @@ owners collide only if their `nk` differ by exactly a capacity difference, a `q^
 owner's own choice of `nk` (its own loss). `CREATOR`: `nf = H_2(ρ; π + idx)`, the index and the pool in the sponge's
 capacity, which no input word reaches: two notes at two indices or in two pools differ in the capacity, so equal
 nullifiers need a collision; the creator chooses `ρ`, but one index holds one note. In both modes the wallet also
-compares a received note's nullifier with its own notes' (spec PQP-93), as defence in depth.
+compares a received note's nullifier with its own notes' (spec PQP-0093), as defence in depth.
 
 Capacity 8 words of 42 bits is 336 bits: the generic sponge bound `2^(c/2) = 2^168` for collisions and the digest's
 `2^168` birthday bound classically; under the quantum collision bound `2^(n/3)` (Brassard, Høyer, Tapp) 2^112, and
@@ -425,7 +425,7 @@ contract must store at the lowest zero bit of the index; it also cost more than 
 
 ## 7. The SIS (Ajtai) hash, the second choice: sizing (H2)
 
-ARCH-POS-31 keeps an SIS hash as a precompile op that a chain enables or disables. Sizing only, no code; the model is
+ARCH-POS-0031 keeps an SIS hash as a precompile op that a chain enables or disables. Sizing only, no code; the model is
 `pqz-core/research/pool-spike/sis_size.py`, its output `runs/2026-11-30-h2-sis.txt`; every figure [estimate].
 
 **Construction sized.** A node `h(l, r) = A · bits(l ‖ r) mod q` over the PQZ ring `R_q = Z_q[X]/(X^64 + 1)`,
@@ -450,7 +450,7 @@ position, `42 N` positions; proof = 144.7 KB fixed + 726 B per row of 695 slots 
 
 ### 7.1 The path measured in Ligero (the review fix round)
 
-The ARCH-POS-31 Change asks a spike to measure the SIS relation in Ligero. `pool-spike/src/sis.rs` builds the path at
+The ARCH-POS-0031 Change asks a spike to measure the SIS relation in Ligero. `pool-spike/src/sis.rs` builds the path at
 `n = 1` at the default set `n2304-kmax4096` (64 coefficients of 46 bits, `A` of 92 ring elements): per level the path
 bit, the sibling's bits and the current node's bits (the previous output's decomposition) as boolean slots, one
 selection product per bit position, and the ring row `A x = y` (5 slots per bit position, as the model); the
@@ -485,14 +485,14 @@ a withdraw adds its leaf, nullifier and conservation rows.
 3. **The contract side gains little**: a vectorised precompile at ≈ 11 k gas per node would make the insert ≈ 0.35 M
    against 5.3 M for the Solidity algebraic hash (§6); a precompile for the algebraic permutation itself (≈ 3,500
    field products, a few µs, ≈ 1–2 k gas per node [estimate]) gains the same and keeps the circuit small.
-4. So the SIS row of ARCH-POS-31 does not give a pool that fits 2^24 on its own; it would need a different proof
+4. So the SIS row of ARCH-POS-0031 does not give a pool that fits 2^24 on its own; it would need a different proof
    system for membership (a lattice-native one, the note's §6 says LNP22 does not fit either) or a tree of depth ≤ 6
    (§7.1).
    This is a finding for the owner, not a decision.
 
 ## 8. Open points
 
-1. **Review (owner 2026-11-30, ARCH-POS-31 Change, "the pool hash's review").** The review before the spec is the AI
+1. **Review (owner 2026-11-30, ARCH-POS-0031 Change, "the pool hash's review").** The review before the spec is the AI
    review: Fable's review of this study (the spike review, area F) and Codex's review of the study, its parameters,
    generator and implementations (CF-1 … CF-12, fixed in the hash review fix round). An **external cryptanalysis
    review is a gate before `scaas-mainnet` only**, with the other production gates, not before the spec or a testnet

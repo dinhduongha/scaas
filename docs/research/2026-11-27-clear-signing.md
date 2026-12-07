@@ -9,12 +9,12 @@ carry a source tag [Sn] (§9, all read 2026-11-27); SCaaS facts cite the rule or
 
 ## Summary
 
-- **Today the SDK already decodes every signed field** ([CLI-SDK-08](../clients/scaas-sdk.md#CLI-SDK-08)): `Prepared::review()`
+- **Today the SDK already decodes every signed field** ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)): `Prepared::review()`
   is a flat list of `{name, value, display, source}` with `source` ∈ {Signed, Request, Derived}. The quote, the registration's
   "1 or 2 transactions" (`RegistrationGas`), the app-call review (`AppCall`) and TreeKEM's review lines (`TreeBuilt.review`, a
   `Vec<(String, String)>` on branch `treekem-pathless`) are **separate shapes**. The SDK has no severities, no warnings, no
   typed values (amounts are raw integers, UA ids raw hex) and no grouping. The blocking warnings of
-  [CLI-APP-09](../clients/app.md#CLI-APP-09) are specified for one front-end only. Six front-ends would write them six times.
+  [CLI-APP-0009](../clients/app.md#CLI-APP-0009) are specified for one front-end only. Six front-ends would write them six times.
 - **State of the art:** ERC-7730 descriptors written by the dApp author and bound to a contract or EIP-712 domain [S2]. Ledger
   devices accept them only when Ledger's metadata service has signed them [S5]. Safe signers check the same hash in three
   places [S6], because the Bybit theft of 2025-02-21 went through a tampered signing UI [S8]. MetaMask, Rabby and Blockaid run a
@@ -28,32 +28,32 @@ carry a source tag [Sn] (§9, all read 2026-11-27); SCaaS facts cite the rule or
   *generated* from the same source later.
 - **Simulation is supporting evidence, never the basis.** An `eth_call` shows "this calldata did not revert on these nodes at
   block B", nothing about later blocks or a lying node. A simulated line carries its basis: one endpoint, or the strict
-  majority of [ARCH-POS-15](../decisions.md#ARCH-POS-15). No line is computed from decrypting a ciphertext someone else chose
-  ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
+  majority of [ARCH-POS-0015](../decisions.md#ARCH-POS-0015). No line is computed from decrypting a ciphertext someone else chose
+  ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
 - **Cost (estimate):** about 4–6 weeks of one engineer for the SDK model, the descriptors for every struct, the warnings moved
-  from CLI-APP-09, bindings and vectors. Then about 3–5 days per front-end to render it. No contract change and no gate.
+  from CLI-APP-0009, bindings and vectors. Then about 3–5 days per front-end to render it. No contract change and no gate.
 
 ## 1. What SCaaS has today
 
 | Where | What it shows | Shape | Status |
 |---|---|---|---|
-| SDK `Op::prepare` (`clients/scaas-sdk/src/op/prepared.rs`) | every leaf of the signed struct by path, decoded fields a module adds (`payNo` as UUID, the plaintext amount and recipient of a confidential op as `Request`), `contract`, `target`, `fee.due`, every touched token with `listed <symbol>` or `unlisted` | `Vec<ReviewField{name, value, display, source}>` | BUILT ([CLI-SDK-08](../clients/scaas-sdk.md#CLI-SDK-08)) |
-| SDK quote (`src/op/quote.rs`) | path (gateway or self-relay), payer address, gas limit, regular bound, gas and its sources, max fee, max cost, fee to relayer, gateways, tx nonce and type | `SubmitQuote` | BUILT ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)) |
+| SDK `Op::prepare` (`clients/scaas-sdk/src/op/prepared.rs`) | every leaf of the signed struct by path, decoded fields a module adds (`payNo` as UUID, the plaintext amount and recipient of a confidential op as `Request`), `contract`, `target`, `fee.due`, every touched token with `listed <symbol>` or `unlisted` | `Vec<ReviewField{name, value, display, source}>` | BUILT ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)) |
+| SDK quote (`src/op/quote.rs`) | path (gateway or self-relay), payer address, gas limit, regular bound, gas and its sources, max fee, max cost, fee to relayer, gateways, tx nonce and type | `SubmitQuote` | BUILT ([CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)) |
 | SDK registry writes (`src/account/register.rs`) | the write's fields, plus "1 or 2 transactions", each step's gas and the total, for a PQ registration that carries its PQZ key's proof | `RegistryWrite::review()` + `RegistrationGas` | BUILT (owner 2026-11-20, the auto-split) |
 | SDK app calls (`src/app_core.rs`) | `contract`, `entry`, every named argument; app records: path, primary type, every domain and message field | `AppCall{review, quote}`, `AppPrepared{review, digest}` | BUILT |
 | `pqchat-core` TreeKEM (`src/tree.rs` on branch `treekem-pathless` at `9d9a39e9f`; not on `dev` at `86bce90ec`) | the commit's lines as signed, "leaves under review", the other price (`TreeSplit.refresh`: the same Adds as "add and refresh"), the deferred cost (`deferred_line`: "the next refresh carries about m ciphertexts, about x M asked"), `head_confirmed` | `Vec<(String, String)>` + `TreeSplit` | BUILT on the branch |
-| App spec [CLI-APP-09](../clients/app.md#CLI-APP-09), [CLI-APP-27](../clients/app.md#CLI-APP-27) | rows Network, Contract, Operation, From → To, Amount and fee, Validity, Relayer, Wallet display, Raw; eight **blocking warnings** (unknown contract, fee ≥ 1 %, recipient = the token, lookalike recipient, DEX price ≥ 5 % from the best level, an under-reserved Multi leg, a pending rate change, a UA user sending a v1/v2 token); `untrustedText` | prose, built in `clientkeys` (JS) only | SPECIFIED |
-| scaas-tui [CLI-TUI-02](../clients/scaas-tui.md#CLI-TUI-02), [CLI-TUI-08](../clients/scaas-tui.md#CLI-TUI-08) | every field of the SDK's review and the quote; a confirm that counts only after every line was drawn, a settle interval, no ellipsis in an address, id, amount or hash | renders `ReviewField` | SPECIFIED |
+| App spec [CLI-APP-0009](../clients/app.md#CLI-APP-0009), [CLI-APP-0027](../clients/app.md#CLI-APP-0027) | rows Network, Contract, Operation, From → To, Amount and fee, Validity, Relayer, Wallet display, Raw; eight **blocking warnings** (unknown contract, fee ≥ 1 %, recipient = the token, lookalike recipient, DEX price ≥ 5 % from the best level, an under-reserved Multi leg, a pending rate change, a UA user sending a v1/v2 token); `untrustedText` | prose, built in `clientkeys` (JS) only | SPECIFIED |
+| scaas-tui [CLI-TUI-0002](../clients/scaas-tui.md#CLI-TUI-0002), [CLI-TUI-0008](../clients/scaas-tui.md#CLI-TUI-0008) | every field of the SDK's review and the quote; a confirm that counts only after every line was drawn, a settle interval, no ellipsis in an address, id, amount or hash | renders `ReviewField` | SPECIFIED |
 
 **Gaps:**
 
 1. Five shapes for one idea.
 2. `display` equals `value` for most signed leaves: decimals, UA kind names and chain names are left to each front-end.
-3. No severity and no warning in the SDK: CLI-APP-09's warnings and scaas-tui's rules live in front-end specs.
+3. No severity and no warning in the SDK: CLI-APP-0009's warnings and scaas-tui's rules live in front-end specs.
 4. No address book or first-recipient check anywhere in the SDK.
 5. Nothing ties a review to the contract release it describes, beyond `listed` / `unlisted`.
 6. A simulation result reaches the review only for an imported hand-off (spec §27.5 (c), `add_review`). Today `submit`
-   simulates after signing ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09), ruling A).
+   simulates after signing ([CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009), ruling A).
 
 ## 2. State of the art
 
@@ -147,7 +147,7 @@ shows them as 64 hex digits, with no checksum, no address book and no name.
 ### 3.1 The signer's kind, its cost and the number of transactions
 
 A UA's kind is part of what is signed. The review names it from the kind table or `kindName`, with the `uint16` beside it
-([CTR-UA-35](../contracts/accounts.md#CTR-UA-35); [CLI-APP-09](../clients/app.md#CLI-APP-09) already asks this for portable
+([CTR-UA-0035](../contracts/accounts.md#CTR-UA-0035); [CLI-APP-0009](../clients/app.md#CLI-APP-0009) already asks this for portable
 records). PQ kinds change the cost by two orders of magnitude. Reference table (`clients/scaas-sdk/gas/reference.json`;
 ML-DSA rows measured on precompile stand-ins):
 
@@ -165,12 +165,12 @@ registration step to 66 % of the block (was half until 2026-12-02) (`GasAboveTxC
 steps when one does not fit (owner 2026-11-20). The review must say **before anything is signed** that this is 2
 transactions, what each costs, and that the second can resume after a restart. Today `RegistrationGas` carries the facts
 but no front-end contract says how they are shown. The same "N steps" line serves TreeKEM's split commits
-(`TreeSplit.batches`) and a BLS group above the 45 members that fit under the cap ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)).
+(`TreeSplit.batches`) and a BLS group above the 45 members that fit under the cap ([CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)).
 
 ### 3.2 `msig` and groups
 
 - **For an `msig` subject** the review shows the threshold, the members with their kinds, which slots have **accepted**
-  (listing is no consent; only accepted members count: [CTR-UA-37](../contracts/accounts.md#CTR-UA-37)), whose signature is
+  (listing is no consent; only accepted members count: [CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037)), whose signature is
   still needed, and that this device signs one slot.
 - **For a `bls12381-multi` group** it shows the threshold and n, and that the coordinator aggregates. A member on another
   device must see the same digest. The review id is the typed digest, `Prepared::id()`, so the app can show it, or a short
@@ -179,10 +179,10 @@ but no front-end contract says how they are shown. The same "N steps" line serve
 ### 3.3 Who pays: fee 0 and relayers
 
 Every state-changing `mtx*` is relayable, and a fee of 0 is accepted and never replaced
-([CLI-SDK-08](../clients/scaas-sdk.md#CLI-SDK-08)). The review keeps three things apart:
+([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)). The review keeps three things apart:
 
 1. **The relayer the signature binds:** a named address, or "any". A non-zero unbound `relayer` or `feeRecipient` is refused
-   ([CLI-UAL-13](../clients/ua-libraries.md#CLI-UAL-13)).
+   ([CLI-UAL-0013](../clients/ua-libraries.md#CLI-UAL-0013)).
 2. **The fee signed:** the token, the amount, the recipient, or "0: a gateway may refuse or delay it".
 3. **Who pays the gas:** the gateway's lane, or the holder's own native account on self-relay. A self-relay payer is
    **linked on chain to the subject**, and the review should say so: it is a privacy fact, not a cost.
@@ -192,15 +192,15 @@ Every state-changing `mtx*` is relayable, and a fee of 0 is accepted and never r
 - **What both share.** The signed struct holds ciphertexts and a proof. The plaintext amount and recipient exist only in the
   request, as `Source::Request` rows. Each row must say *what is public on chain* and *what is not*: the sender's UA, the
   token and the leg count are public; the amount is not; the proof is shown by its hash and length
-  ([CLI-APP-09](../clients/app.md#CLI-APP-09)).
-- **Zether.** The auditor mode is the token's ([CTR-ZTH-49](../contracts/zether.md#CTR-ZTH-49)).
+  ([CLI-APP-0009](../clients/app.md#CLI-APP-0009)).
+- **Zether.** The auditor mode is the token's ([CTR-ZTH-0049](../contracts/zether.md#CTR-ZTH-0049)).
 - **PQZ.** The auditor leg is per token. `FULL` adds it to every transfer. `OPTIONAL` makes `auditorOn` the sender's choice,
-  **publicly visible** ([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24)). The review names the auditor UA, says
+  **publicly visible** ([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024)). The review names the auditor UA, says
   "the auditor can read this amount" when the leg is on, and shows `auditorOn = 0` as visible to everyone. On an opening
-  token the auditor reads `v_a` from its opening, and its outcomes per credit are public (CTR-PQZ-24's three-key Change).
+  token the auditor reads `v_a` from its opening, and its outcomes per credit are public (CTR-PQZ-0024's three-key Change).
 - **The rule for any line derived from a decryption.** A balance after the operation is computed from the holder's own
   decrypted balance. It is shown to the key holder only, never sent anywhere, and no automatic action depends on it
-  ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
+  ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
 
 ### 3.5 PqChat and PqVault records
 
@@ -213,30 +213,30 @@ Every state-changing `mtx*` is relayable, and a fee of 0 is accepted and never r
   - The leaves under review for a path commit.
 
   These lines are part of the review model, not app strings. Every front-end must show the two prices side by side.
-- **PqVault share** (share box: [CLI-PQV-02](../clients/pqvault-core.md#CLI-PQV-02)). The first share creates a shared vault
+- **PqVault share** (share box: [CLI-PQV-0002](../clients/pqvault-core.md#CLI-PQV-0002)). The first share creates a shared vault
   for the recipient set, and each later share is one `createItems` copy. The review shows:
   - the recipients (UA, kind, KEM key version);
   - whether this creates a new vault or reuses one;
   - the number of items, with their titles, decrypted locally: titles live only inside ciphertexts
-    ([CLI-PQV-03](../clients/pqvault-core.md#CLI-PQV-03)), so the title rows are local-only;
-  - the honest limit ([CLI-PQV-05](../clients/pqvault-core.md#CLI-PQV-05)): "a recipient keeps what it has read; removing
+    ([CLI-PQV-0003](../clients/pqvault-core.md#CLI-PQV-0003)), so the title rows are local-only;
+  - the honest limit ([CLI-PQV-0005](../clients/pqvault-core.md#CLI-PQV-0005)): "a recipient keeps what it has read; removing
     them later does not take it back";
   - the gas and the payer.
-- **Messages.** PqChat's per-message seal has no per-signature review ([CLI-PQC-04](../clients/pqchat-core.md#CLI-PQC-04)) and
+- **Messages.** PqChat's per-message seal has no per-signature review ([CLI-PQC-0004](../clients/pqchat-core.md#CLI-PQC-0004)) and
   stays out of this model.
 
 ### 3.6 Cross-chain UA ids and chain identity
 
 A derived UA id is one 32-byte value on every chain; a native one is a padded address. The typed domain binds the chain id
-and `chain_uid` ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)).
+and `chain_uid` ([CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)).
 
 - **Header.** The review states the chain by the profile's name, with its id and `chain_uid`, and that the profile's identity
-  check passed (CLI-APP-09's Network row).
+  check passed (CLI-APP-0009's Network row).
 - **Counterparties.** A UA is shown whole, with its kind and, where the user has one, the address-book name. The same id
   being the same party on another chain is a fact the review may state ("known on 3 chains in your book") but never infers
   from a node.
 - **Digest-only families.** These show the exact string the outside wallet will display
-  ([NET-ALL-23](../networks/README.md#NET-ALL-23)).
+  ([NET-ALL-0023](../networks/README.md#NET-ALL-0023)).
 
 ## 4. Where the knowledge lives
 
@@ -245,7 +245,7 @@ and `chain_uid` ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)).
 | | A: per front-end | B: descriptors in the SDK (single source) | C: ERC-7730 files fetched at run time |
 |---|---|---|---|
 | Code | 6 renderers × 115 structs × warnings | one table + one model; front-ends render generic rows | a registry client + descriptor interpreter in the SDK |
-| Drift | certain (CLI-APP-09 exists for one front-end already) | none: one golden vector set | none in code, but per-descriptor |
+| Drift | certain (CLI-APP-0009 exists for one front-end already) | none: one golden vector set | none in code, but per-descriptor |
 | Trust added | none | none beyond the SDK build | the descriptor author, the registry, a signer of attestations [S3, S5] |
 | Fits SCaaS ids | yes | yes | no: `bytes32` is raw-only [S2] |
 | Third-party contracts | each front-end decides | refused unless the app core names an ABI (today's rule) | open |
@@ -262,22 +262,22 @@ and `chain_uid` ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)).
   that apply.
 - **Where it sits:** a source file beside the generator (for example `clients/scaas-sdk/review/descriptors.json`). It is
   checked by a test that every `typed_ops.json` row has exactly one descriptor and that every field of the struct appears in
-  it, so a new field cannot be left out. `ReviewField`'s flat list stays as the "raw" section: CLI-TUI-02's "every field"
+  it, so a new field cannot be left out. `ReviewField`'s flat list stays as the "raw" section: CLI-TUI-0002's "every field"
   test keeps holding.
 - **Versioning follows the contracts.** A deployed contract never changes, so a struct never changes. A new struct is a new
   typehash and a new descriptor. A descriptor's display can be corrected in a new SDK release, because it never changes what
   is signed. The review carries `descriptor: {typehash, revision}` so a bug report names it.
 - **Binding to the catalogue.** The contract a review names is checked in this order:
-  1. The profile's curated contracts (registry, router, DEX, reviewed tokens: [CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)'s
+  1. The profile's curated contracts (registry, router, DEX, reviewed tokens: [CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)'s
      release data).
   2. For a token, the factory: `isRegisteredToken(token)` and `versionOf(token)` give `(kind, version)`;
      `isTokenDeprecated(kind, version)` gives a Caution.
   3. A token of `version() == 0` (`createTokenUnregistered`) is "code its creator brought"
      ([contracts README](../contracts/README.md), the catalogue invariants) and raises a Block-level warning outside dev
-     builds, as CLI-APP-09's unknown contract does.
+     builds, as CLI-APP-0009's unknown contract does.
 
   These reads go through the same line reader and node list as every other SDK read
-  ([CLI-SDK-08](../clients/scaas-sdk.md#CLI-SDK-08)).
+  ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)).
 
 ### 4.3 Third-party contracts
 
@@ -329,14 +329,14 @@ at block B, with this gas and these logs.
   and the review is not reopened.
 - **Opaque or inner calls** (`mtxExecute`'s inner call, an app call) may get a pre-sign `eth_call` of the inner call from
   the executing contract. Its balance-change lines are `Simulated` rows. They carry their basis: `OneEndpoint`, or `Majority`
-  under ARCH-POS-15's agreement option, the same words as [CLI-SDK-18](../clients/scaas-sdk.md#CLI-SDK-18).
+  under ARCH-POS-0015's agreement option, the same words as [CLI-SDK-0018](../clients/scaas-sdk.md#CLI-SDK-0018).
 - **Node disagreement raises a Caution** ("nodes disagree"). A simulation never lowers a severity the descriptor set, and a
   discovered endpoint alone never clears a warning.
 - **No simulation vendor in the SDK.** A vendor would see a confidential operation's request before signing, and its score
   is not evidence. An app may add one as its own extra line, off by default, never for a confidential operation.
 - **Never a decryption oracle.** No simulation and no review line decrypts a ciphertext from a node or a peer and reports
   anything back to them. A line computed from the holder's own decryption is `LocalOnly`. It never changes what is sent, never
-  requests a simulation and never triggers an action a node can observe ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
+  requests a simulation and never triggers an action a node can observe ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
 
 ## 6. Proposal: the review model the SDK emits (`SignReview`)
 
@@ -374,7 +374,7 @@ Value = Amount{raw, decimals, symbol, listed} | Ua{id, kind, kind_name, book_nam
 
 - **Info** is shown.
 - **Caution** is shown beside its rows, and confirm stays live.
-- **Block** disables confirm. Where the rule allows it, an explicit second confirmation can override: CLI-APP-09's validity
+- **Block** disables confirm. Where the rule allows it, an explicit second confirmation can override: CLI-APP-0009's validity
   over 24 h, and nothing else outside dev builds.
 
 These three mirror the benign / warning / malicious scale of [S5], but SCaaS's are rule results, not scores.
@@ -383,7 +383,7 @@ These three mirror the benign / warning / malicious scale of [S5], but SCaaS's a
 
 Stable names, computed in the SDK.
 
-- **From CLI-APP-09:** `UNKNOWN_CONTRACT`, `FEE_HIGH`, `RECIPIENT_IS_TOKEN`, `LOOKALIKE_RECIPIENT`, `PRICE_AWAY`,
+- **From CLI-APP-0009:** `UNKNOWN_CONTRACT`, `FEE_HIGH`, `RECIPIENT_IS_TOKEN`, `LOOKALIKE_RECIPIENT`, `PRICE_AWAY`,
   `UNDER_RESERVED_LEG`, `RATE_CHANGE_PENDING`, `OLD_TOKEN_FOR_UA`, `VALIDITY_LONG`.
 - **New:**
   - recipients and contracts: `FIRST_RECIPIENT`, `UNREGISTERED_RELEASE`, `DEPRECATED_RELEASE`, `UNLISTED_TOKEN`,
@@ -402,8 +402,8 @@ The book is app data, passed to the SDK as a read-only list, so the check is one
 Each front-end:
 
 - renders every section, row and warning;
-- draws values whole (CLI-TUI-08 (8)) and passes `Text` through `untrustedText` ([CLI-APP-27](../clients/app.md#CLI-APP-27));
-- counts confirm only on a settled, fully drawn review (CLI-TUI-08);
+- draws values whole (CLI-TUI-0008 (8)) and passes `Text` through `untrustedText` ([CLI-APP-0027](../clients/app.md#CLI-APP-0027));
+- counts confirm only on a settled, fully drawn review (CLI-TUI-0008);
 - keeps the raw section reachable.
 
 A vector set (proposal: `smartcontracts/vectors/review/`, one `SignReview` JSON per descriptor and per warning) is read by every
@@ -465,14 +465,14 @@ warnings  Caution SHARE_IRREVOCABLE ("they keep what they have read; removing th
 | Descriptors for the 115 structs plus registry writes and app records; the completeness test against `typed_ops.json` | 8–12 d |
 | Typed values: token decimals and symbols from the profile, kind names, chain names, the UA book lookup | 2–3 d |
 | Catalogue provenance reads (`isRegisteredToken`, `versionOf`, `isTokenDeprecated`) on the line reader | 1–2 d |
-| Warnings: CLI-APP-09's eight moved from `clientkeys`, the new codes, tests with a positive control and one mutant each | 5–7 d |
+| Warnings: CLI-APP-0009's eight moved from `clientkeys`, the new codes, tests with a positive control and one mutant each | 5–7 d |
 | `steps`, `alternatives` and `deferred` from `RegistrationGas`, `TreeSplit` and BLS limits; `pqchat-core`'s review lines moved into the model | 2–3 d |
 | The review vector set and its generator | 2–3 d |
 | Per front-end: render the model and pass the vectors (Qt, Flutter, Dioxus, Tauri/React, TUI, extension) | 3–5 d each |
 
 The SDK side comes to about 4–6 weeks. No contract, node or vector change outside the new review vectors, no new typehash, no
-gate. The descriptors are display only and change no signed byte. Rule texts would move: CLI-APP-09's warnings to the SDK
-spec, and CLI-TUI-02 to "renders the SDK's SignReview".
+gate. The descriptors are display only and change no signed byte. Rule texts would move: CLI-APP-0009's warnings to the SDK
+spec, and CLI-TUI-0002 to "renders the SDK's SignReview".
 
 ## 8. Open questions for the owner
 

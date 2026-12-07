@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Vaults (spec §6.1, §6.5, §6.7, §6.9, §7): reading a vault's state from the contract's views alone (CTR-PQV-10), verifying
+//! Vaults (spec §6.1, §6.5, §6.7, §6.9, §7): reading a vault's state from the contract's views alone (CTR-PQV-0010), verifying
 //! its signature chain before anything is trusted (VC15), unlocking it into epoch keys (handles), and building every record
 //! a user signs. Reading never depends on what opened: a vault's state, its removals and the user's wraps are all read
-//! before any key is tried, and an item page is read whole, so nothing a node sees follows from a decryption (ARCH-POS-13).
+//! before any key is tried, and an item page is read whole, so nothing a node sees follows from a decryption (ARCH-POS-0013).
 //! One write follows an open on purpose: `resolve` merges against the latest version only when it opened, then quotes the
 //! edit (a node read), as the edit after a merge always was; the open is AEAD-authenticated, so a member learns nothing
 //! of its own ciphertext from it (review B-4). UNAUDITED.
@@ -49,7 +49,7 @@ fn batch_t() -> String {
 /// The contract's range caps (`VAULTS_RANGE_MAX`, `EPOCHS_RANGE_MAX`, `LATEST_RANGE_MAX`).
 const RANGE: u64 = 128;
 const LATEST: u64 = 16;
-/// The most epochs a leave or removal names below the head it is applied at (C9, CTR-PQV-06, Change 2026-11-24).
+/// The most epochs a leave or removal names below the head it is applied at (C9, CTR-PQV-0006, Change 2026-11-24).
 pub const EXIT_LAG_MAX: u64 = 16;
 /// The removals read per epoch at most (each a `REMOVE_MAX` list): past it the state is not trusted.
 const REMOVALS_MAX: u64 = 64;
@@ -166,7 +166,7 @@ impl EpochState {
 }
 
 /// VC17's compare of one epoch at a replica with the home's (`a` the replica's): its id, sealed info, members and admins, and its
-/// signature with the `msig` version tags stripped (A-1, CTR-UA-74: a copy carries the tag of the replica registry's current
+/// signature with the `msig` version tags stripped (A-1, CTR-UA-0074: a copy carries the tag of the replica registry's current
 /// version, every other byte the home's).
 pub fn epoch_agrees(a: &EpochState, b: &EpochState) -> bool {
     a.id == b.id
@@ -289,7 +289,7 @@ impl Unlocked {
     }
 }
 
-/// An item version read and opened (or not): `value` is the item, its fields typed by the table (CLI-PQV-16 H1), else
+/// An item version read and opened (or not): `value` is the item, its fields typed by the table (CLI-PQV-0016 H1), else
 /// `Unreadable`, shown on the device only.
 #[derive(Debug)]
 pub struct ItemVersion {
@@ -301,7 +301,7 @@ pub struct ItemVersion {
     pub value: Result<Item>,
 }
 
-/// A write built for the user's review and not signed (CLI-SDK-36): the record, the wraps of a create or a rekey (empty
+/// A write built for the user's review and not signed (CLI-SDK-0036): the record, the wraps of a create or a rekey (empty
 /// otherwise), and the SDK's quote of its call before the signature (`AppCore::quote_app_call`: the review with the
 /// signature empty, the payer's gas from the gas rows, `None` unquoted). [`PqVault::confirm`] signs it on the user's confirm;
 /// dropped, it signed nothing. It holds no key: the record's ciphertexts, its typed data and the key references only. Its
@@ -368,7 +368,7 @@ pub const MIGRATION_WARNING: &str =
     "The old ciphertexts stay on chain for ever, readable with the old seed (and the old \
      passphrase). Every secret listed must be changed at its service.";
 
-/// A record's member list (owner (M) 2026-11-23, CTR-CHAT-24): every `(ua, keyId)` the caller names, strictly ascending, a
+/// A record's member list (owner (M) 2026-11-23, CTR-CHAT-0024): every `(ua, keyId)` the caller names, strictly ascending, a
 /// repeated one once; more than [`KEYS_PER_UA_MAX`] keys of one UA is `Shape` (the contract's refusal, before any SDK call).
 fn member_keys(given: &[MemberKey]) -> Result<Vec<MemberKey>> {
     let mut m = given.to_vec();
@@ -382,7 +382,7 @@ fn member_keys(given: &[MemberKey]) -> Result<Vec<MemberKey>> {
     Ok(m)
 }
 
-/// The keys one member UA may hold in an epoch (CTR-CHAT-24, the shared base's cap).
+/// The keys one member UA may hold in an epoch (CTR-CHAT-0024, the shared base's cap).
 pub const KEYS_PER_UA_MAX: usize = 8;
 
 fn nonce_of(b: &[u8]) -> u64 {
@@ -423,7 +423,7 @@ pub struct Confirmed<R> {
 }
 
 impl<R> Confirmed<R> {
-    /// CLI-PQV-18 (owner 2026-11-27): whether the call may be sent on the confirm already given: the fresh quote's payer is
+    /// CLI-PQV-0018 (owner 2026-11-27): whether the call may be sent on the confirm already given: the fresh quote's payer is
     /// the reviewed one and its `max_cost` at most the reviewed `max_cost`. `false` when the call failed, when the review was
     /// unquoted or when a figure does not parse: the front-end then shows the fresh quote and sends only on a second
     /// confirm.
@@ -728,7 +728,7 @@ impl PqVault {
     /// the instance read is the home and chain the record names; each epoch from 1 to the newest signed by an admin of its
     /// verified parent not removed from it by a verified removal, its parent and number chained, its id recomputed; each
     /// removal signed by an admin of its epoch; the user's wraps against the signed `wrapHashes`. Every signature through the
-    /// SDK's `verify_pqvault_record_versions` (the registry's records read as a read that feeds a decryption). CTR-UA-74 step 6
+    /// SDK's `verify_pqvault_record_versions` (the registry's records read as a read that feeds a decryption). CTR-UA-0074 step 6
     /// (C-3, R-2): along the vault, oldest first, no `msig` names a version below the highest one an earlier record named (the
     /// create record, each epoch, then the removals kept under it, judged order-free against the versions after it).
     /// `ChainUnverified` else.
@@ -751,7 +751,7 @@ impl PqVault {
         {
             return Err(Error::ChainUnverified);
         }
-        // CTR-UA-74 step 6: the highest version per `msig` the records named so far
+        // CTR-UA-0074 step 6: the highest version per `msig` the records named so far
         let mut seen = BTreeMap::new();
         let up = |seen: &mut BTreeMap<String, u64>, v: Option<Vec<MsigVersion>>| match v {
             Some(v) if msig_versions_up(seen, &v) => Ok(()),
@@ -798,7 +798,7 @@ impl PqVault {
             let floor = seen.clone();
             for r in &e.removals {
                 let x = &r.record;
-                // kept under the head it was applied at, naming it or an ancestor within EXIT_LAG_MAX (C9, CTR-PQV-06)
+                // kept under the head it was applied at, naming it or an ancestor within EXIT_LAG_MAX (C9, CTR-PQV-0006)
                 let named = s
                     .epochs
                     .get(i.saturating_sub(EXIT_LAG_MAX as usize)..=i)
@@ -1064,7 +1064,7 @@ impl PqVault {
     // ------------------------------------------------------------------ vaults and epochs (spec §5.5, §6.7)
 
     /// `r` (and its `wraps`) built for the review by `signer`, paid by `payer`: its typed data in the domain `mode` names and
-    /// its call quoted before the signature (CLI-SDK-36). No signing call.
+    /// its call quoted before the signature (CLI-SDK-0036). No signing call.
     #[allow(clippy::too_many_arguments)]
     async fn prepare<R: Record>(
         &self,
@@ -1121,7 +1121,7 @@ impl PqVault {
         .await
     }
 
-    /// Signs `p` on the user's confirm of its review (CLI-SDK-36): the one signing call (`AppCore::prepare_pqvault_record`,
+    /// Signs `p` on the user's confirm of its review (CLI-SDK-0036): the one signing call (`AppCore::prepare_pqvault_record`,
     /// `AppPrepared::sign`), then the signed record's call prepared and simulated (`AppCore::prepare_app_call`) for
     /// `Wallet::submit_native_send`. `Err` only when nothing was signed; once signed, the record is returned whatever the
     /// call did (review D-5): `call` is `Err` for a refused simulation (another device's newer version, `PqVaultVersion`:
@@ -1743,7 +1743,7 @@ impl PqVault {
     }
 
     /// VC17: whether the vault read at `replica` holds the home state's records byte for byte (the create record, each epoch
-    /// it has, its signatures with their `msig` version tags stripped: A-1, CTR-UA-74, a copy carries the tag of the replica
+    /// it has, its signatures with their `msig` version tags stripped: A-1, CTR-UA-0074, a copy carries the tag of the replica
     /// registry's current version, every other byte the home's), and each item's latest version there is the home's version of the same number (an item the
     /// home lacks, or another ciphertext or author, is a divergence). Items are read at home (recovery); this flags a replica.
     pub async fn replica_agrees(&self, home: &VaultState, replica: &Instance) -> Result<bool> {
@@ -1844,7 +1844,7 @@ impl PqVault {
 
     // ------------------------------------------------------------------ recovery, acceptance, sharing, migration (spec §6.1, §7)
 
-    /// The user's vaults from state alone (spec §6.1, §5.9; CTR-PQV-10), locked: P1 first; the index vault (the per-vault UA
+    /// The user's vaults from state alone (spec §6.1, §5.9; CTR-PQV-0010), locked: P1 first; the index vault (the per-vault UA
     /// at index 0) unlocked without a passphrase and its `vaultRef` items read; the vaults listing the main UA `account`; the
     /// personal vaults the refs name; with no index vault, the scan of per-vault indexes 1.. up to [`GAP`] empty ones. A vault
     /// the user did not create and whose ref is not `accepted` (at its accepted epoch) is pending. Each vault verified.

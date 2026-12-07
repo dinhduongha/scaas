@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Classical-rooted seed sets (spec §6.6, CLI-SDK-05; feature `classical-roots`): root (c) from two equal EIP-712 signatures of
+//! Classical-rooted seed sets (spec §6.6, CLI-SDK-0005; feature `classical-roots`): root (c) from two equal EIP-712 signatures of
 //! the fixed derivation message by the app's external EVM wallet, root (d) from a secp256k1 EVM private key, both built in
 //! `scaas-ua` (`wallet::roots`). The new seed is 24 words, `class: classical-rooted` (MAC'd, inherited by its BIP-85 children),
 //! `backup: pending`; the signatures, the key and the passphrases stay in `SecretBytes`. No RPC call names the origin address.
@@ -120,7 +120,7 @@ impl Vault {
                 derivation_passphrase(&req.derivation_passphrase, false)?;
                 let (s1, s2, dp) = (req.signature1, req.signature2, req.derivation_passphrase);
                 // nested `with`s on one secret would wait on its own lock: a secret given twice is read once. Review A2-5
-                // (CLI-SDK-05: signed twice, the wallet's determinism test): one signature handle given as both is no second
+                // (CLI-SDK-0005: signed twice, the wallet's determinism test): one signature handle given as both is no second
                 // signature, refused
                 if Arc::ptr_eq(&dp, &s1) || Arc::ptr_eq(&dp, &s2) || Arc::ptr_eq(&s1, &s2) {
                     return Err(SdkError::Argument);

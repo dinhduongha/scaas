@@ -6,12 +6,12 @@ edition = "2021"
 rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
-description = "The Matrix client crate for every chat front-end: one matrix-rust-sdk client per open user profile, the store key from the profile, private defaults, Matrix and PqChat rooms apart, the PqChat transport (CLI-MTX-01..12). No SCaaS signing, no SDK. UNAUDITED."
+description = "The Matrix client crate for every chat front-end: one matrix-rust-sdk client per open user profile, the store key from the profile, private defaults, Matrix and PqChat rooms apart, the PqChat transport (CLI-MTX-0001..0012). No SCaaS signing, no SDK. UNAUDITED."
 
-# docs/clients/scaas-matrix.md (CLI-MTX-*), spec docs/superpowers/specs/2026-11-27-scaas-matrix.md. CLI-MTX-01: no scaas-sdk,
+# docs/clients/scaas-matrix.md (CLI-MTX-*), spec docs/superpowers/specs/2026-11-27-scaas-matrix.md. CLI-MTX-0001: no scaas-sdk,
 # pqchat-core, scaas-ua or scaas-rpc in the normal graph (tests/deps.rs).
 [dependencies]
-# matrix-rust-sdk 0.20.0 (2026-11-25; the round of 2026-11-29 waived the 14-day wait, ARCH-POS-30), its defaults off: no
+# matrix-rust-sdk 0.20.0 (2026-11-25; the round of 2026-11-29 waived the 14-day wait, ARCH-POS-0030), its defaults off: no
 # aws-lc-rs TLS provider, no automatic room-key forwarding; the SQLite stores compiled in (bundled) and encrypted by the
 # caller's key
 matrix-sdk = { version = "0.20.0", default-features = false, features = ["e2e-encryption", "sqlite", "bundled-sqlite"] }
@@ -46,7 +46,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 # matrix-sdk's own and pqchat-core's dev copy
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 # user-profiles plan W8: the per-profile e2e opens its profiles through the SDK's `UserProfiles` (the test KDF set by
-# `test-hooks`); the dev graph only (CLI-MTX-01's tests/deps.rs checks the normal graph)
+# `test-hooks`); the dev graph only (CLI-MTX-0001's tests/deps.rs checks the normal graph)
 scaas-sdk = { path = "../scaas-sdk", default-features = false, features = ["user-profile", "test-hooks"] }
 
 # the dependencies built at opt-level 3 (vodozemac and SQLite crawl unoptimised)

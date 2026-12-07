@@ -28,11 +28,11 @@ the repository's machine lock. "Arena" is the fixed memory area PQZL uses instea
 | Arena peak `R_TX`, native / wasm | 612 / 476 MB | 316 / 241 MB | — |
 | Proof bytes `R_TX` / `R_REG` | 42,734–42,770 / 28,070–28,107 | unchanged | same |
 
-Against the kill criteria (CTR-PQZ-09, roadmap P6d row: the limits PQZL had to meet to stay in the project):
+Against the kill criteria (CTR-PQZ-0009, roadmap P6d row: the limits PQZL had to meet to stay in the project):
 - Prove meets the 6 s limit.
 - Verify (0.72 s honest, 0.67 s worst adversarial) is still about 14× over the 50 ms limit; before this work it was about 300×.
 
-Against the browser budgets (CTR-PQZ-18):
+Against the browser budgets (CTR-PQZ-0018):
 - Wasm prove (1.59 s) is inside the 5 s desktop budget.
 - The wasm arena (230 MiB) is under the 256 MiB hard limit but 1.8× the 128 MiB budget.
 

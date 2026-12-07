@@ -112,7 +112,7 @@ public class PqzSchedule
     public required long SelftestGas { get; init; }
     public required long MlDsa44Gas { get; init; }
     public required long MlDsa65Gas { get; init; }
-    /// <summary>Optional (CTR-UA-39 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
+    /// <summary>Optional (CTR-UA-0039 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
     public long? MlDsa87Gas { get; init; }
 
     private Dictionary<(byte, uint, string, int, int), long>? _rows;

@@ -1118,7 +1118,7 @@ async fn relay_fee_job_carries_its_call() {
     );
 }
 
-/// Review B-1 (CLI-UPR-18, owner 2026-11-28 (4)): a relay fee's paid call that is an `imported` operation is `Argument`
+/// Review B-1 (CLI-UPR-0018, owner 2026-11-28 (4)): a relay fee's paid call that is an `imported` operation is `Argument`
 /// before `follow_imported` (its job would ride to the gateways inside the fee's); after the word it is prepared.
 #[tokio::test(flavor = "multi_thread")]
 async fn b1_relay_fee_refuses_an_imported_call() {

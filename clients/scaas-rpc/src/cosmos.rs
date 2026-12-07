@@ -5,11 +5,11 @@
 //! The failover of `build`'s reads runs over the REST gateways: their identity is `node_info`'s network (the chain id), their
 //! head the latest block's height. Protobuf, events and the transaction classes are the caller's to read.
 //!
-//! The chain's identity (chain-uid-derived T7b, NET-ALL-22): set with [`Cosmos::with_genesis`] (the SDK's chain profile; the
+//! The chain's identity (chain-uid-derived T7b, NET-ALL-0022): set with [`Cosmos::with_genesis`] (the SDK's chain profile; the
 //! node sets none), each list also compares the hash of the block at the chain's `initial_height` (never an assumed 1), CometBFT
 //! `block?height=` in hex and REST `blocks/<height>` in base64, as 32 bytes. An endpoint whose error answer states that the
 //! block is below its lowest height (`height <h> is not available, lowest height is <b>`, `b > h`: CometBFT's `error.data`, the
-//! gateway's `message` with `code` 2) is this chain by its chain id, the chain profile constant (CLI-RPC-03); one whose head is
+//! gateway's `message` with `code` 2) is this chain by its chain id, the chain profile constant (CLI-RPC-0003); one whose head is
 //! below `initial_height` (CometBFT `status`, the gateway's `code` 3 and its latest block) is another chain; any other answer or
 //! failure of the read leaves the identity unread (asked again).
 use crate::family::{Client, FamilyError, ANSWER_MAX};
@@ -66,7 +66,7 @@ impl Cosmos {
                 error: v.get("error").cloned().unwrap_or(v),
             });
         }
-        // review T26 B-10 (CLI-RPC-07): an answer without its `result` is the endpoint's malformed answer, never a null result
+        // review T26 B-10 (CLI-RPC-0007): an answer without its `result` is the endpoint's malformed answer, never a null result
         match v.get("result").filter(|r| !r.is_null()) {
             Some(r) => Ok(r.clone()),
             None => Err(FamilyError::Failure(EndpointFailure::new(
@@ -196,7 +196,7 @@ impl Probe for Rest {
             }
             // the block is below the gateway's lowest height (a pruned gateway): the chain id, the chain profile constant
             Ok((_, v)) if v["code"] == 2 && pruned(&v["message"], h) => Ok(true),
-            // above the gateway's head, and its head below the first block: not this chain (CLI-RPC-03)
+            // above the gateway's head, and its head below the first block: not this chain (CLI-RPC-0003)
             Ok((_, v)) if v["code"] == 3 && self.head(i, None).await.is_ok_and(|n| n < h) => {
                 Ok(false)
             }
@@ -277,7 +277,7 @@ impl Probe for Cosmos {
             }
             // the block is below the node's lowest height (a pruned node): the chain id, the chain profile constant
             Err(FamilyError::Rpc { error, .. }) if pruned(&error["data"], h) => Ok(true),
-            // the node's head is below the first block: not this chain (CLI-RPC-03)
+            // the node's head is below the first block: not this chain (CLI-RPC-0003)
             Err(FamilyError::Rpc { .. })
                 if s["sync_info"]["latest_block_height"]
                     .as_str()

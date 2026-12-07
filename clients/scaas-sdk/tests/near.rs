@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.near (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21): `wallet().balances` on a NEAR chain profile, against a
+//! Plan T24.near (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21): `wallet().balances` on a NEAR chain profile, against a
 //! fake NEAR JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in the shapes of NEAR's RPC (`status`,
 //! `block`, `query` `view_account` / `call_function`). Every refusal beside its control.
 #![allow(
@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// The network's genesis hash, 0x11 × 32, in base58 (`FamilyParams::Near`, the `genesis_hash` NEAR's `status` names), and the
-/// word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family near 11…11`).
+/// word derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family near 11…11`).
 const UID: &str = "0xbd0bd6373761e30fb7877496b50b66a0056c9f2281a78e8e0de9c4ec3a72c2ec";
 const GENESIS: &str = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
 const OTHER: &str = "3JF3sEqM796hk5WFqA6EtmEwJQ9quALszsfJyvXNQKy3";
@@ -464,7 +464,7 @@ async fn near_answer_at_another_height_is_refused() {
     assert_eq!(code(balances(&[&u], ALICE).await), "Ok", "control");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers. Endpoint 0 answers when it is up (its value, not
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers. Endpoint 0 answers when it is up (its value, not
 /// the second's).
 #[tokio::test(flavor = "multi_thread")]
 async fn near_two_endpoints_one_down() {

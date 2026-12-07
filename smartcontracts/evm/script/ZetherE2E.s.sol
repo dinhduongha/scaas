@@ -25,7 +25,7 @@ import {ZetherTypes} from "../src/zether/ZetherTypes.sol";
 import {MockERC20} from "../test/helpers/Mocks.sol";
 
 /// @title The classical Zether e2e (`scripts/e2e-zether.sh`) on a chain deployed by `deploy.sh evm` with `DEPLOY_ZETHER=1`
-///        (`deployments/<key>.json`, NET-EVM-13: an anvil needs DEPLOY_NAME): an anvil, or the SCaaS testnet. Needs
+///        (`deployments/<key>.json`, NET-EVM-0013: an anvil needs DEPLOY_NAME): an anvil, or the SCaaS testnet. Needs
 ///        `--ffi`: the proofs come from the Rust prover (`zether-cli`, env `ZETHER_CLI`, default
 ///        `clients/zether-prover/target/release/zether-cli`), the registration PoPs from clientkeys (`zetherPop`, node).
 ///        **UNAUDITED** contracts.
@@ -66,7 +66,7 @@ contract ZetherE2E is DeployBook {
     uint256 internal constant WRAPPED = 500;
 
     string internal dep;
-    bytes32 internal bookUid; // this chain's chain_uid (derived from block 0 and the chain id, NET-ALL-22): its books (NET-EVM-13)
+    bytes32 internal bookUid; // this chain's chain_uid (derived from block 0 and the chain id, NET-ALL-0022): its books (NET-EVM-0013)
     IUARegistry internal reg;
     OpenFactory internal fac;
     ITransferDisclosure internal dis;
@@ -234,7 +234,7 @@ contract ZetherE2E is DeployBook {
         );
     }
 
-    /// The UA binding of `m` (CTR-ZTH-51, R35: `SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` as `bytes32`, every field but `data`, an
+    /// The UA binding of `m` (CTR-ZTH-0051, R35: `SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` as `bytes32`, every field but `data`, an
     /// unbound relayer or fee recipient as 0), computed here as a client does and checked against the token's
     /// `envelopeBinding` view and the prover's (`zether-cli uaEnvelope`); the prover takes it as `envelopeBinding`.
     function _bindingOf(MetaTxLib.UAMetaTransaction memory m) internal returns (string memory) {
@@ -303,7 +303,7 @@ contract ZetherE2E is DeployBook {
     }
 
     function _conf() internal pure returns (IFactoryToken.ConfidentialConfig memory) {
-        // version 1 of each Zether kind is the BLS12-381 release (CTR-ZTH-20, CTR-ZTH-32): BUNDLE, no auditor, scale 1
+        // version 1 of each Zether kind is the BLS12-381 release (CTR-ZTH-0020, CTR-ZTH-0032): BUNDLE, no auditor, scale 1
         return IFactoryToken.ConfidentialConfig({
             auditorKey: "",
             shieldScale: 1,
@@ -655,7 +655,7 @@ contract ZetherE2E is DeployBook {
     }
 
     /// WRAPPED_ZETHER over a plain test ERC-20 (`MockERC20`, CREATE), 1:1: an SCaaS token refuses an EOA's `approve`
-    ///    (CTR-TOK-01), so the EOA deployer wraps an ordinary ERC-20.
+    ///    (CTR-TOK-0001), so the EOA deployer wraps an ordinary ERC-20.
     function _wrapped() internal {
         MockERC20 m = new MockERC20("E2E USD", "eUSD", 6);
         m.mint(me, 1_000_000);

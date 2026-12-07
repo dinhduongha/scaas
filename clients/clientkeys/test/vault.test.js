@@ -189,7 +189,7 @@ test("rs_vault.json: ua-rs vaults (24 and 12 words, PRF envelope, rewrapped pin)
   assert.equal(await codeOf(() => V.openSeedVault(pin.vault, { pin: pin.unlock.pin + "x" })), "VaultOpen");
 });
 
-// user-profiles spec §7.4, CLI-UPR-24: the key lock `native-import-locked:<network>:<n>`, a pin envelope only
+// user-profiles spec §7.4, CLI-UPR-0024: the key lock `native-import-locked:<network>:<n>`, a pin envelope only
 test("vault: a key-locked label takes no PRF envelope; a reader refuses one that carries it (VaultFormat)", async () => {
   const s = secret();
   const prf = { output: new Uint8Array(32).fill(7), credentialId: "Yw", salt: new Uint8Array(32).fill(9) };

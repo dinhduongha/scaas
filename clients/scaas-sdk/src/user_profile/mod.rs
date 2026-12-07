@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `user_profile` (feature `user-profile`; spec docs/superpowers/specs/2026-11-27-user-profiles.md, rules CLI-UPR-* of
 //! docs/clients/scaas-sdk.md §12): many protected local profiles. The store is the crate `scaas-profile` (owner
-//! 2026-11-27, CLI-UPR-02's Change: an app's build without the SDK holds a profile with it); this module adds what needs the
+//! 2026-11-27, CLI-UPR-0002's Change: an app's build without the SDK holds a profile with it); this module adds what needs the
 //! SDK. Built: the store's `SecureStore` face ([`PartStore`]) and the mapping of its codes (plan UP5); the profiles over the
 //! crate ([`UserProfiles`]), an open profile's `Sdk`, stores and lock ([`UserProfile`]), `Sdk::close` at lock, the events
 //! (plan UP6); the re-seal's calls and the refusal of every secret-creating call on an unprotected profile's `Sdk` (plan
@@ -232,7 +232,7 @@ pub struct ProfileSdkConfig {
     pub runtime: RuntimeChoice,
     pub clock: Option<Clock>,
     pub gas_tables: Vec<GasTable>,
-    /// this `Sdk`'s limits (ARCH-POS-33); `None` the profiles' ([`ProfilesConfig::limits`]); either way the profile's settings
+    /// this `Sdk`'s limits (ARCH-POS-0033); `None` the profiles' ([`ProfilesConfig::limits`]); either way the profile's settings
     /// only lower them
     pub limits: Option<Limits>,
 }
@@ -814,7 +814,7 @@ impl UserProfile {
     /// Accepts the item `name` of `part` as it is stored after `Event::ProfileRollback` (spec §7.2: it reads, and writes to
     /// it are refused until the user accepts, as the keystore's `accept_rollback`): its manifest entry re-anchored at its
     /// current rev. An item not rolled back: nothing. Part `pqchat`: `Argument` (review H-2: a counter re-anchored below one
-    /// used would be used twice, CTR-CHAT-12; pqchat-core's remedy is `start_device` with a new device id), as the store's.
+    /// used would be used twice, CTR-CHAT-0012; pqchat-core's remedy is `start_device` with a new device id), as the store's.
     pub async fn accept_rollback(&self, part: ProfilePart, name: String) -> Result<(), SdkError> {
         if part == ProfilePart::PqChat {
             return Err(SdkError::Argument);
@@ -823,7 +823,7 @@ impl UserProfile {
         run(move || core.accept_rollback(part, &name)).await
     }
 
-    /// The Matrix store's directory `p/<id>/matrix/` and its 32-byte key, a sealed item of part `sdk` made once (CLI-UPR-29,
+    /// The Matrix store's directory `p/<id>/matrix/` and its 32-byte key, a sealed item of part `sdk` made once (CLI-UPR-0029,
     /// spec §5, §7.2): every call gives the same key until the profile is deleted, across lock, reopen and re-seal. The one key
     /// that leaves the arena: hand it to `scaas_matrix::StoreKey::from_bytes(&mut store.key)`, which wipes this copy; one
     /// Matrix client per open profile, its `close` registered by [`UserProfile::on_lock`]. `ProfileLocked` after lock,
@@ -833,7 +833,7 @@ impl UserProfile {
         Ok(self.open.matrix_store()?)
     }
 
-    /// Registers `closer`, run once when this profile locks (plan W2; spec §10 "lock" and "switch", CLI-UPR-29, CLI-PQC-20):
+    /// Registers `closer`, run once when this profile locks (plan W2; spec §10 "lock" and "switch", CLI-UPR-0029, CLI-PQC-0020):
     /// at [`UserProfile::lock`] and [`UserProfile::delete`] the closers run in order, before the `sdk` mutex is taken,
     /// `Sdk::close` and the stores close (so the profile's Matrix client, registered here with its `close`, is closed first,
     /// while `matrix_store()` and `sdk()` still answer); each as its own task awaited at most 15 s (review D-5: one that
@@ -968,7 +968,7 @@ impl From<Error> for SdkError {
     }
 }
 
-/// A store code as the face's (CLI-UPR-22 names `StoreError`'s codes): `ProfileFormat` is `VaultFormat` at the store;
+/// A store code as the face's (CLI-UPR-0022 names `StoreError`'s codes): `ProfileFormat` is `VaultFormat` at the store;
 /// `ProfileBusy` and `ProfilePartFull` by name (owner 2026-11-28; they were `Unavailable`).
 fn store_code(e: Error) -> StoreError {
     match e {
@@ -1100,7 +1100,7 @@ impl SecureStore for PartStore {
 
 #[cfg(test)]
 mod tests {
-    /// Owner 2026-11-28 (CLI-UPR-22's Change): the store codes reach the face by name, `ProfileBusy` and `ProfilePartFull`
+    /// Owner 2026-11-28 (CLI-UPR-0022's Change): the store codes reach the face by name, `ProfileBusy` and `ProfilePartFull`
     /// among them (no longer `Unavailable`); `ProfileFormat` is the store's `VaultFormat`.
     #[test]
     fn store_codes_by_name() {

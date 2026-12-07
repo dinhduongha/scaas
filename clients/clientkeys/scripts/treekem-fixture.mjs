@@ -112,9 +112,9 @@ export function keylessOf(name) {
         [authData, cd, sig.subarray(0, 32), sig.subarray(32, 64)],
       );
     };
-    // `N` (F-1): a 2-of-2 `msig` over the seed's indexes 10 and 11, then updated on its registry (CTR-UA-44): slot 2 (index
+    // `N` (F-1): a 2-of-2 `msig` over the seed's indexes 10 and 11, then updated on its registry (CTR-UA-0044): slot 2 (index
     // 12) appended, the threshold lowered to 1, slot 0 disabled (version 1). Its id is its first structure's; it signs by slot 2
-    // alone, its tag version 1 (CTR-UA-74); `signV0` signs as it did before the update (version 0, both first slots, no tag: F-1b).
+    // alone, its tag version 1 (CTR-UA-0074); `signV0` signs as it did before the update (version 0, both first slots, no tag: F-1b).
     const nFirst = [10, 11]
       .map((i) => ({ i, ...pqKeygen(SEED, "mldsa65", 0, i) }))
       .map((k) => ({ kind: MLDSA65, id: hex(k.ua), weight: 1, k }))
@@ -211,7 +211,7 @@ export const sign = (who, struct, record) =>
   KEYLESS.includes(who)
     ? keylessOf(who).sign(sc.purpose, sc.typed(struct, record))
     : hex(pqSign(personOf(who).secretKey, sc.purpose, sc.typed(struct, record)));
-/** The registry records of every signer: `ua` → `{ kind, keyData }`, an updated `msig`'s with `versions` (`msigAt`, CTR-UA-74). */
+/** The registry records of every signer: `ua` → `{ kind, keyData }`, an updated `msig`'s with `versions` (`msigAt`, CTR-UA-0074). */
 export const uaRecords = () =>
   new Map([
     ...PEOPLE.map((n) => [personOf(n).ua, { kind: MLDSA65, keyData: personOf(n).publicKey }]),
@@ -608,7 +608,7 @@ export function lagScenario() {
   return w;
 }
 
-/** F-1: the keyless admin N, an `msig` updated on its registry (CTR-UA-44: slot 2 appended, threshold 1, slot 0 disabled),
+/** F-1: the keyless admin N, an `msig` updated on its registry (CTR-UA-0044: slot 2 appended, threshold 1, slot 0 disabled),
  *  removes D by slot 2 alone after the update (applied at 1); the non-admin B honours it (2); C commits (3). Every device
  *  follows: N is verified on its current structure and enabled slots. */
 export function msigUpdatedScenario() {
@@ -626,7 +626,7 @@ export function msigUpdatedScenario() {
   commit(w, "C"); // 3
   return w;
 }
-/** F-1b (CTR-UA-74): the keyless admin N removes C at version 0, by both first slots, before the update that disables slot 0
+/** F-1b (CTR-UA-0074): the keyless admin N removes C at version 0, by both first slots, before the update that disables slot 0
  *  (applied at 1); B honours it (2); N, at version 1, removes D by slot 2 (applied at 2); B honours it (3). Every device follows:
  *  each removal verified at the version its tag names, the first one by a slot now disabled. */
 export function msigHistoryScenario() {
@@ -645,7 +645,7 @@ export function msigHistoryScenario() {
   commit(w, "B", { removes: ["D"] }); // 3
   return w;
 }
-/** The fix check's C-4, R-1 (2026-11-26; CTR-UA-74 steps 5 and 6): the keyless admin X (an `msig` with the `msig` N as a member) removes C through N at N's
+/** The fix check's C-4, R-1 (2026-11-26; CTR-UA-0074 steps 5 and 6): the keyless admin X (an `msig` with the `msig` N as a member) removes C through N at N's
  *  version 1 (N's slot 2, applied at 1); B honours it (2); D commits (3). Every device follows; the walk keeps
  *  N's version beside X's (a signing `msig` member's tag), so a later record through N at version 0 is a lying read (the lies). */
 export function msigNestedScenario() {
@@ -792,7 +792,7 @@ export function pathlessFirstScenario() {
  *  info (C33 after C45); a bad sealedInfo with a good tag ("followed, info not taken" for the members, the author and the
  *  joiner C2); a wrong tag while F and C2 are in their first run ("Welcome may not match"); A's path commit reaching them
  *  all; B's path commit with a wrong tag ("not followed (tag)", B's own: the warning). `control`: the same commits with no
- *  fault, for the read / write trace (§13, ARCH-POS-13). */
+ *  fault, for the read / write trace (§13, ARCH-POS-0013). */
 export function pathlessFaultsScenario(control) {
   const w = createSession({
     tag: control ? "pathless-faults-control" : "pathless-faults",
@@ -1458,7 +1458,7 @@ export function lies(worlds) {
       },
       lie,
     );
-    // CTR-UA-74 step 6: a true version-0 record of N served after its version-1 one: a decrease, a lying read
+    // CTR-UA-0074 step 6: a true version-0 record of N served after its version-1 one: a decrease, a lying read
     add(
       "a removal at version 0 after one at version 1 (CTR-UA-74 step 6)",
       "msig-updated",
@@ -1471,7 +1471,7 @@ export function lies(worlds) {
     );
   }
   {
-    // CTR-UA-74 (F-1b): the tags of N's kept removals in msig-history: removalAt(1,0) at version 0 by slots 0 and 1, removalAt(2,0)
+    // CTR-UA-0074 (F-1b): the tags of N's kept removals in msig-history: removalAt(1,0) at version 0 by slots 0 and 1, removalAt(2,0)
     // at version 1 by slot 2. Any other tag than the one each was accepted under: a lying read (the tag is not signed)
     const w = W("msig-history");
     const r = (n) => tk.reader(w.home).removalAt(n, 0);
@@ -1712,7 +1712,7 @@ export function lies(worlds) {
     );
   }
   {
-    // the fix check's C-4, R-1 (2026-11-26; CTR-UA-74 step 6 with step 5): in msig-nested X signed through N at N's version 1 (applied at 1); X's removal of
+    // the fix check's C-4, R-1 (2026-11-26; CTR-UA-0074 step 6 with step 5): in msig-nested X signed through N at N's version 1 (applied at 1); X's removal of
     // B kept under the head through N's first quorum (slots 0 and 1, N's tag empty) verifies at N's version 0 alone, but N's
     // version went back along the chain (X's own tag did not move): a lying read, from the cold tree and from A's pin (which
     // holds N's version). Twin: the same removal through N at version 1 (slot 2) is accepted.
@@ -1763,7 +1763,7 @@ export function lies(worlds) {
     pl("on a head that owes an exit (§5.5)", {
       more: { [`removalCount(${n - 1})`]: 1, [`removalAt(${n - 1},0)`]: keptRemoval(w, "A", ["B"], n - 1, 7) },
     });
-    // ARCH-POS-33: a path-less record in a mode-1 session, built on its tree as if the session took path-less Adds
+    // ARCH-POS-0033: a path-less record in a mode-1 session, built on its tree as if the session took path-less Adds
     const w1 = W("small");
     const loose = tr.treeFromJson({ ...tr.treeJson(w1.home.tree), pathlessAdds: true });
     const p1 = forgedCommit(w1, "A", loose, { pathless: true, adds: [["H", 3]] });

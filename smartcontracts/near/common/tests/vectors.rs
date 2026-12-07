@@ -196,7 +196,7 @@ fn ua_of_matches_kinds_json_valid_rows() {
         }
     }
     assert!(n >= 10);
-    // every other kind of kinds.json is refused on NEAR: mldsa87 (0x0134, CTR-UA-39 Q5) and fndsa1024 (0x0135, CTR-UA-40) among
+    // every other kind of kinds.json is refused on NEAR: mldsa87 (0x0134, CTR-UA-0039 Q5) and fndsa1024 (0x0135, CTR-UA-0040) among
     // them, until their NEAR round
     let mut other = [0u32; 2];
     for r in k["valid"].as_array().unwrap() {
@@ -307,7 +307,7 @@ fn native_id_forms() {
     }
 }
 
-/// NET-ALL-04: UP and UV, the bounded clientDataJSON grammar, exact origin. Each case is validly signed, so only the
+/// NET-ALL-0004: UP and UV, the bounded clientDataJSON grammar, exact origin. Each case is validly signed, so only the
 /// rule under test can refuse it.
 #[test]
 fn webauthn_grammar_net_all_04() {

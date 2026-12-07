@@ -3,10 +3,10 @@
 # PQ Zether proof engine: the E-S1 `pqz-core` spike (P6d)
 
 Written 2026-10-13 for P6d of the P6 roadmap (`docs/superpowers/plans/2026-10-12-p6-roadmap.md`): LaZer `3330e48`
-forked into `pqz-core/` with its six arithmetic layers rewritten (CTR-PQZ-09), the arithmetic-layer KAT against
+forked into `pqz-core/` with its six arithmetic layers rewritten (CTR-PQZ-0009), the arithmetic-layer KAT against
 upstream, `R_REG` and a first `R_TX` proved and verified natively and as freestanding `wasm32`, and the result held
 against the kill criteria. Nothing here changes a rule; the relations and parameters are those of
-`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-03, CTR-PQZ-09, §7.2 step 6, §7.4). Branch `p6d-pqz-core` (commits `c91b3ab` …
+`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0003, CTR-PQZ-0009, §7.2 step 6, §7.4). Branch `p6d-pqz-core` (commits `c91b3ab` …
 `70314c8`); state and reruns: `pqz-core/STATUS.md`, `pqz-core/README.md`.
 
 **[measured]** marks a number from a run in this spike (machine and settings in §2). **[estimate]** marks a number
@@ -18,16 +18,16 @@ from the codegen or the estimator, not a run. **[inference]** marks a conclusion
 (owner).** **Update P6d-2 (§11, pure implementation changes, proofs byte-identical): `R_TX` prove 1.10 s native now
 meets the 6 s limit; verify 0.72 s is ≈ 14× over 50 ms.** The table below is the spike's state (main `fd8600f`). The upstream timing cross-check the owner ordered is done (§10): upstream LaZer runs the same `R_TX` 2.3–2.6×
 faster than the fork and still misses both time criteria (prove 6.6 s, verify 6.6 s). The proof size and the forbidden-symbol scan pass. The
-browser budgets of CTR-PQZ-18 are missed too: `R_TX` wasm prove time and wasm memory are both above the hard limits
+browser budgets of CTR-PQZ-0018 are missed too: `R_TX` wasm prove time and wasm memory are both above the hard limits
 (§7).
 
-| Kill criterion (CTR-PQZ-09, roadmap P6d row) | Limit | `R_TX` | |
+| Kill criterion (CTR-PQZ-0009, roadmap P6d row) | Limit | `R_TX` | |
 |---|---|---|---|
 | Transfer proof size | ≤ 96 KB (98,304 B, `PQZ_MAX_PROOF`) | 42,738–42,770 B [measured] | pass |
 | p99 adversarial verify | ≤ 50 ms (chain host) | 15.2 s native, 33.4 s wasm (median honest verify) [measured] | **miss, ≈ 300×** |
 | Prove | ≤ 6 s desktop (3 s until 2026-10-13, owner) | 17.0 s native, 39.3 s wasm (median) [measured] | **miss, ≈ 2.8×** |
 | GMP / MPFR / float / `abort` / `malloc` on prove or verify paths | none | none [measured] | pass |
-| Arithmetic-layer KAT equal to upstream (CTR-PQZ-09) | equal | 19/19 cases [measured] | pass |
+| Arithmetic-layer KAT equal to upstream (CTR-PQZ-0009) | equal | 19/19 cases [measured] | pass |
 
 The verify row uses the honest verify time: an adversarial proof that passes the decoder and the hash check runs the
 full verify before it is rejected, so the p99 over adversarial inputs is about the honest verify time [inference]. The
@@ -66,7 +66,7 @@ loops, and a bounded proof decoder.
 
 ## 3. Arithmetic-layer KAT
 
-CTR-PQZ-09's only cross-check against upstream is the arithmetic layer, because the samplers and the PRNG change the
+CTR-PQZ-0009's only cross-check against upstream is the arithmetic layer, because the samplers and the PRNG change the
 transcripts. `kat/lazer_dump.c` is one source with two backends: built against upstream it writes the golden file,
 built against `pqz-core` it writes the same cases, and `kat/check.py` compares them.
 
@@ -93,7 +93,7 @@ as filler: `R_REG` selects `s[0]` (coefficients in [−1, 1], `Bprime` 1), `R_TX
 `Bprime` 64), `u = 0`.
 
 LaZer's codegen sizes the ranks from a root-Hermite target. `params/e_s1_proof.sage` runs the real codegen with
-floors and raises them until lattice-estimator `53da598` (`RC.ADPS16`) gives β ≥ 450 on both instances (CTR-PQZ-03's
+floors and raises them until lattice-estimator `53da598` (`RC.ADPS16`) gives β ≥ 450 on both instances (CTR-PQZ-0003's
 target); `pqz_delta = 1.00366`. Record: `pqz-core/pqzl/params/estimator-e-s1.txt` [estimate].
 
 | | kmsis | kmlwe | m2 | MSIS β (classical / quantum) | MLWE uSVP β (best: dual hybrid β) | codegen proof size | expected attempts |
@@ -168,9 +168,9 @@ Medians [measured]; native 7 proves and 7 + 7 honest verifies, wasm 3 proves and
   instructions, and the wasm objects no `f32` / `f64` operations (llvm-objdump 18 prints the untyped `select`, opcode
   0x1b, as `f32.select`).
 
-## 7. Browser budgets (CTR-PQZ-18)
+## 7. Browser budgets (CTR-PQZ-0018)
 
-The spec's prover budgets (`docs/contracts/pq-zero-knowledge.md` §11, CTR-PQZ-18; p95 per transfer on reference devices) are
+The spec's prover budgets (`docs/contracts/pq-zero-knowledge.md` §11, CTR-PQZ-0018; p95 per transfer on reference devices) are
 not kill criteria; the spike's wasm numbers against them [measured; node, not a browser; medians, not p95]:
 
 | Budget | Desktop browser | Phone | Hard limit | Measured (wasm32) | |
@@ -180,7 +180,7 @@ not kill criteria; the spike's wasm numbers against them [measured; node, not a 
 | Module size | ≤ 1.0 MB gzip | same | — | `pqz.wasm` 337 KB uncompressed (with the bench steps) | inside |
 
 **wasm / native ratio 2.3–2.7×** [measured]: prove `R_TX` 39.3 / 17.0 s = 2.3, `R_REG` 3.27 / 1.20 s = 2.7; verify
-2.2 and 2.6. At that ratio the engine exit target of prove ≤ 6 s native (CTR-PQZ-18) maps to ≈ 14–16 s in wasm, above
+2.2 and 2.6. At that ratio the engine exit target of prove ≤ 6 s native (CTR-PQZ-0018) maps to ≈ 14–16 s in wasm, above
 the 5 s desktop-browser budget [inference]. The spike's wasm build has no `-msimd128` (the spec's build target names
 it); the phone was not measured.
 
@@ -207,7 +207,7 @@ accumulated matrices on the verifier side.
 - **Kill decision (owner).** The upstream cross-check is done (§10); the decision and any optimisation wait for the
   owner.
   What the hash-based fallback would mean (STARK, Ligero) and the other options: `pqz-proof-alternatives.md`.
-- **Browser budgets.** `R_TX` wasm prove (39.3 s) and wasm memory (476 MB) are above CTR-PQZ-18's hard limits; no
+- **Browser budgets.** `R_TX` wasm prove (39.3 s) and wasm memory (476 MB) are above CTR-PQZ-0018's hard limits; no
   browser or phone run yet (§7).
 - **Golden dump on real AVX-512.** One run of the `v4` dump binary on AVX-512 hardware, diffed against
   `kat/lazer-3330e48.json`.
@@ -323,5 +323,5 @@ LaZer bookkeeping (`intvec_set`, sparse inserts, `int_mod`), so reaching 50 ms n
 equations, typed accumulation instead of generic sparse matrices), not more kernel tuning [inference]. §10's "what is
 inherent" overstated the statement's share: most of LaZer's bookkeeping was spent on zero entries of the selection
 matrices' Gram matrices, which upstream computes as well (upstream verifies `R_TX` in 6.6 s, the fork now in 0.72 s)
-[measured / inference]. Browser budgets (CTR-PQZ-18, node): wasm `R_TX` prove 1.59 s is inside the 5 s desktop budget;
+[measured / inference]. Browser budgets (CTR-PQZ-0018, node): wasm `R_TX` prove 1.59 s is inside the 5 s desktop budget;
 the wasm arena peak 230 MiB is under the 256 MiB hard limit but 1.8× the 128 MiB budget [measured].

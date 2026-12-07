@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The reader of smartcontracts/vectors/pqchat/tree-secrets/ (ARCH-POS-41), included (`include!`) by every Rust reader:
+// The reader of smartcontracts/vectors/pqchat/tree-secrets/ (ARCH-POS-0041), included (`include!`) by every Rust reader:
 // ua-rs tests/tree.rs, pqchat-core tests/tree_scenarios.rs, scaas-node src/tree_set.rs. The layout, the slug and the
 // refusals are those of the writer's clients/clientkeys/scripts/tree-secrets-files.mjs: fixtures.json, then
 // scenarios/NN-<slug>.json and lies/NNN-<slug>.json in file-name order, merged into the table's one document; a file whose

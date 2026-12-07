@@ -835,7 +835,7 @@ pub fn auth_cell(auth: &Auth) -> Result<Arc<Cell>> {
     }
 }
 
-// ---------------------------------------------------------------------- CTR-MTX-26 (spec §6.2, §9)
+// ---------------------------------------------------------------------- CTR-MTX-0026 (spec §6.2, §9)
 
 /// The default `max_pay_meta_bytes` (spec §9, `params.max_pay_meta_bytes`): far below what a lane can carry on TON
 /// (measured, `jetton.spec.ts` › meta size limit: 38,100 B = 300 snake cells settle in @ton/sandbox 0.45.0; config
@@ -942,7 +942,7 @@ pub fn mandate_pay_body(
         .end()
 }
 
-// ---------------------------------------------------------------------- CTR-MTX-27 (spec §7.2 TON row, §9)
+// ---------------------------------------------------------------------- CTR-MTX-0027 (spec §7.2 TON row, §9)
 
 pub const OP_RELAY_CALL: u128 = 0x5b0a1d30;
 pub const OP_RELAY_REFUND: u128 = 0x5b0a1d31;
@@ -1179,19 +1179,19 @@ pub fn relay_refund_body(from: &Addr, r: &[u8; 32]) -> Result<Arc<Cell>> {
 }
 
 /// What the node accepts as a relay-fee job (controller call 2026-10-27/28, owner may override): the configured router,
-/// a registered token (jetton master), and, when the token's rule in the fee file sets `convert = true` (NODE-JOB-37), a
+/// a registered token (jetton master), and, when the token's rule in the fee file sets `convert = true` (NODE-JOB-0037), a
 /// fee worth at its `rate` (nanoton per base unit) at least the TON the relay puts at risk (spec §9).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<Addr>,
     pub tokens: Vec<Addr>,
     pub params: crate::config::RelayParams,
-    /// The fee file's token tables (NODE-JOB-37), `rate` in nanoton per base unit.
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in nanoton per base unit.
     pub fees: HashMap<Addr, crate::config::TokenFee>,
 }
 
 impl RelayFeePolicy {
-    /// `params.relay_fee = { router = "<router address>", relay_bound_payee }`, the fee file's tables (NODE-JOB-37) and
+    /// `params.relay_fee = { router = "<router address>", relay_bound_payee }`, the fee file's tables (NODE-JOB-0037) and
     /// the chain's `tokens` (jetton masters). A `router`, a token or a fee table key that is not a TON address is a
     /// startup error, never a silently disabled router.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
@@ -1454,7 +1454,7 @@ pub enum TonEvent {
         amount: u128,
         pay_ref: [u8; 32],
     },
-    /// CTR-MTX-26 (`EV_META`): no `from`; the payer is the same transaction's `Executed` (`meta_payer`).
+    /// CTR-MTX-0026 (`EV_META`): no `from`; the payer is the same transaction's `Executed` (`meta_payer`).
     Meta {
         master: Addr,
         pay_id: [u8; 32],
@@ -1616,8 +1616,8 @@ impl Api {
         self.failover(path, |i| self.net.post(i, path, &body)).await
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T22b): endpoint 0, then each next endpoint of the list (the profile constant names
-    /// the network, NET-ALL-22) not behind the masterchain seqno endpoint 0 last showed. A status other than 2xx is endpoint
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T22b): endpoint 0, then each next endpoint of the list (the profile constant names
+    /// the network, NET-ALL-0022) not behind the masterchain seqno endpoint 0 last showed. A status other than 2xx is endpoint
     /// 0's as before (`"{what}: HTTP {status}: {text}"`), a later endpoint's no verdict (the next is asked); every endpoint
     /// failing after a later endpoint's refusal is a transport error without its text; what a failover endpoint's answer
     /// refuses `build` requeues. A later endpoint gets no key but its own (none: the key is the first endpoint's).
@@ -2260,7 +2260,7 @@ impl TonAdapter {
         Ok(())
     }
 
-    /// CTR-MTX-27 (spec §7.2 TON row, §9): the router's `RelayCall`. The job's own checks (`relay_fee_job`) run before
+    /// CTR-MTX-0027 (spec §7.2 TON row, §9): the router's `RelayCall`. The job's own checks (`relay_fee_job`) run before
     /// any getter; then the payment's wallet is the payer's of the master, the payment simulates like a plain pay, the
     /// relayed call must run on its target (`check_relayed_call`, final review I1), the lane attaches what the router
     /// asks for (`get_relay_value` on this very body: every hop priced from the config), and the fee must be worth that
@@ -2601,7 +2601,7 @@ impl TonAdapter {
         let pay_meta =
             pay_params(&m, op, self.relay_fee.params.max_pay_meta_bytes).map_err(revert)?;
         if m.op == 1 && self.relay_fee.router == Some(m.to) {
-            // CTR-MTX-27: never pay the router outside a relay (a transfer without a notification would stay there).
+            // CTR-MTX-0027: never pay the router outside a relay (a transfer without a notification would stay there).
             return Err(SimError::Revert(format!(
                 "a plain pay to the relay-fee router {} is refused",
                 m.to.raw()
@@ -3099,7 +3099,7 @@ impl ChainAdapter for TonAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.api.saw(*height);
         }
@@ -4215,7 +4215,7 @@ mod tests {
         assert!(matches!(r, TxStatus::Reverted { .. }), "{r:?}");
     }
 
-    // ---------------------------------------------------------------- CTR-MTX-26 (spec §6.2, §9)
+    // ---------------------------------------------------------------- CTR-MTX-0026 (spec §6.2, §9)
 
     fn hexv(v: &Value) -> Vec<u8> {
         alloy::hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
@@ -4488,7 +4488,7 @@ mod tests {
         assert!(e.contains("plain pay carries no params"), "{e}");
     }
 
-    // ---------------------------------------------------------------- CTR-MTX-27 (spec §7.2 TON row, §9)
+    // ---------------------------------------------------------------- CTR-MTX-0027 (spec §7.2 TON row, §9)
 
     const ROUTER: Addr = Addr {
         wc: 0,
@@ -4965,7 +4965,7 @@ mod tests {
             ),
             format!("token {} is not registered on this chain", MASTER.raw())
         );
-        // NODE-JOB-37: no fee table = no conversion, accepted; `min_amount` is not enforced (PLANNED)
+        // NODE-JOB-0037: no fee table = no conversion, accepted; `min_amount` is not enforced (PLANNED)
         let no_table = RelayFeePolicy {
             fees: HashMap::new(),
             ..policy()
@@ -6010,7 +6010,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T22b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T22b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -6115,7 +6115,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 3);
     }
 
-    /// ARCH-POS-15: `build`'s getters fail over: endpoint 0 down, endpoint 1 builds (and gets no key but its own: none). A
+    /// ARCH-POS-0015: `build`'s getters fail over: endpoint 0 down, endpoint 1 builds (and gets no key but its own: none). A
     /// refusal read while a failover endpoint answered is no verdict (FAILOVER_ANSWER, requeued); the same on endpoint 0 is
     /// the job's.
     #[tokio::test]
@@ -6171,7 +6171,7 @@ mod tests {
         assert!(a.api.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at masterchain seqno 6 (or its head there), endpoint 1, at seqno 1, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn ton_a_mined_status_and_the_head_raise_the_floor() {

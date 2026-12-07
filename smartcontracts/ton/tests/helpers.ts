@@ -98,7 +98,7 @@ export function tradeParamsCell(p: {
     .endCell();
 }
 
-/// CTR-MTX-26 `meta` as snake bytes: 127 bytes per cell along the first ref (`ton.rs` `snake`, the same chunking as
+/// CTR-MTX-0026 `meta` as snake bytes: 127 bytes per cell along the first ref (`ton.rs` `snake`, the same chunking as
 /// `storeStringTail`); an empty `meta` is one empty cell.
 export function snakeCell(b: Buffer): Cell {
   const chunks: Buffer[] = [];

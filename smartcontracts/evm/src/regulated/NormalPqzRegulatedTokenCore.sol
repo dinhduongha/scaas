@@ -15,7 +15,7 @@ import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 
-/// @title Kind `NORMAL_PQZ_REGULATED` (12, CTR-GOV-16, CTR-GOV-17, regulated-kinds spec §2.1, §4.2, §4.3): `NormalPqzToken`
+/// @title Kind `NORMAL_PQZ_REGULATED` (12, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2, §4.3): `NormalPqzToken`
 ///        with the regulated layer. PQZ only (Zether ≠ PQZ).
 /// @notice **UNAUDITED.** Every refusal runs before the proof (spec §4): `PqzLayer` names the sender `fromUA` (an explicit
 ///         field) by `_regSender`, the `shieldIn` payer by `_regPayer()`, the beneficiary by `_regName`, first in `_single`,
@@ -23,7 +23,7 @@ import {RegulatedBase} from "./RegulatedBase.sol";
 ///         the shield payer by `_regPayer()`. A refresh (`amount = 0`) names no sender, so it stays open under `FREEZE` and
 ///         `PAUSE` (U1, U2); roll-over and prepare take no hook. No leg, `toUA` or entry is read (I9). `FORCE` moves the public
 ///         balance only (`_poolMove`); `acc`, pending and `totalShielded` are never touched (I8). `ALLOWLIST` (8) is outside
-///         the kind's mask (CTR-GOV-17).
+///         the kind's mask (CTR-GOV-0017).
 abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBase {
     /// @dev `implArgs = abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` (plan T29).
     constructor(address factory_, bytes memory implArgs)

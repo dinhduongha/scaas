@@ -390,7 +390,7 @@ pub fn pqz_key_record_digest(
 ) -> [u8; 32] {
     scaas_ua::ua_portable::pqz_key_record_digest(&ua, &pqz_key_hash, &pqz_pop_hash)
 }
-/// typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37): a native member this
+/// typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037): a native member this
 /// digest itself, a derived member `member_digest(ua, ua_message(MSIG, PURPOSE_MEMBERSHIP, ·))` under `member`.
 #[frb(sync)]
 pub fn membership_digest(ua: [u8; 32], member: [u8; 32]) -> [u8; 32] {
@@ -465,7 +465,7 @@ pub fn pqz_key_record_message_with(
         member_digest: r.member_digest,
     })
 }
-/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37), as the slot JSON `{index,
+/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037), as the slot JSON `{index,
 /// members: [{index, sig}], sig}` of a [`registration_args`] `pop` entry: `key_data` the `msig` `ua`'s, `stored` a signing slot's `sig` or
 /// an `msig` slot's `abi.encode(InnerSig[])`, canonical, at most 16 entries. Anything else, or an index past the members, is
 /// `UAUnauthorized`; an index outside u16 `UAArgument`.
@@ -478,7 +478,7 @@ pub fn replayed_member_sig(key_data: Vec<u8>, index: i64, stored: Vec<u8>) -> R<
     )?)
 }
 /// POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
-/// (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-54's payment KEM record and payment request) and
+/// (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-0054's payment KEM record and payment request) and
 /// under msig-update, a code-less native `msig` member signs the record's typed digest itself (`eth_signTypedData_v4`,
 /// TS-D4); every other purpose stays UAAuth. `false` alone does not mean UAAuth.
 #[frb(sync)]
@@ -538,7 +538,7 @@ pub fn set_kem_key_args(input: String) -> R<String> {
 pub fn set_pqz_key_args(input: String) -> R<String> {
     Ok(scaas_ua::json::set_pqz_key_args_json(&input)?)
 }
-/// CTR-UA-44 `updateMsig`, JSON in and out. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled,
+/// CTR-UA-0044 `updateMsig`, JSON in and out. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled,
 /// validUntilBlock, sigs}`. Out: `{digest, message, memberDigest, args}`: what a quorum of the stored structure signs on that one registry.
 #[frb(sync)]
 pub fn msig_update(input: String) -> R<String> {
@@ -557,7 +557,7 @@ pub fn pay_digest(input: String) -> R<String> {
 pub fn meta_pay_id(input: String) -> R<String> {
     Ok(scaas_ua::json::meta_pay_id_json(&input)?)
 }
-/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-48), JSON in and out, one call per step: in `{name?, token,
+/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-0048), JSON in and out, one call per step: in `{name?, token,
 /// chainId, chainUid, entry, op, from, amount, batch, nonce, validUntil}` (`op` the operation's typed data in the service's domain),
 /// then `auth` (the payer's `UASig` over `digest`) and `relayFee` `{name?, feeToken, router, executor, value, batch, nonce,
 /// validUntil, feeAuth?}`; out `{service, entryRef, typedData, digest, selector, prompt}`, with `auth` `calldata` and `job`, with

@@ -51,7 +51,7 @@ the pool, and the question where the amount comes from.
    at the precompile price assumed ([estimate] until the calibration, §6). The same
    membership in LNP22 (`pqzl`) needs ≈ 0.7 MB or more of proof [estimate, §6], over `MAX_PROOF` 98,304 B.
 3. **Direction 1 and direction 3 are one note format.** A stealth payment is a note owned by the recipient's hash
-   address `a_R = H(nk_R)`, delivered by the hybrid KEM (ML-KEM-1024 + X25519, CTR-UA-32 scheme 1) and inserted in the
+   address `a_R = H(nk_R)`, delivered by the hybrid KEM (ML-KEM-1024 + X25519, CTR-UA-0032 scheme 1) and inserted in the
    pool's tree. Spending it **without** a membership proof names the leaf and links payer to spend; with Ligero's fixed
    overhead the membership proof adds only ≈ 40 KB / ≈ 2.5 M gas [estimate], so a stealth mode without the pool saves
    little. The cheap stealth path that needs no new relation is mode 2B of the earlier note (PQZL, ≈ +0.55 M gas [cited
@@ -72,7 +72,7 @@ the pool, and the question where the amount comes from.
 5. **Hidden variable amounts keep the whole anonymity set**; public variable amounts partition it, fixed denominations
    restore it per denomination. What stays visible in every grade: the depositor UA, the withdraw recipient, timing,
    counts, and the public fee.
-6. **Rules.** ARCH-POS-13 holds if the pool sink has no secret and every decrypted ciphertext is a proven one in state;
+6. **Rules.** ARCH-POS-0013 holds if the pool sink has no secret and every decrypted ciphertext is a proven one in state;
    never-lose-ciphertext holds (sink credits and withdraw credits stay in state; the KEM-wrapped note openings should
    too, ≈ 2.66 M state gas each [estimate]); the deviations are spend authority by proof alone (no UA signature on a
    withdraw) and a sink account without `R_REG`, both reasons for a separate token property. Open questions: §15.
@@ -103,7 +103,7 @@ the pool, and the question where the amount comes from.
 | State gas (EIP-8037) | 97,920 per new slot; SSTORE2 ≈ 1,530 per byte | [measured] `pqz-pack.md` |
 | `mtxShield` | 51,774–88,219 gas (contract side) | [measured] pq-zero-knowledge.md §9.3 (5h table) |
 | Proof storage | `proofStore` NONE or LOG; LOG − NONE +0.42–0.83 M regular (PQZL, `n2304-kmax4096`) | [measured] pq-zero-knowledge.md §7.12, `test/research/PqzProofStoreGas.t.sol` |
-| Hybrid KEM | ML-KEM-1024 + X25519 (X-Wing-style combiner), `kemPk` 1,601 B, ciphertext 1,600 B, secret 32 B | accounts.md CTR-UA-32 |
+| Hybrid KEM | ML-KEM-1024 + X25519 (X-Wing-style combiner), `kemPk` 1,601 B, ciphertext 1,600 B, secret 32 B | accounts.md CTR-UA-0032 |
 
 ## 4. <a id="pool-mechanics"></a>Pool mechanics (shared with the Zether note)
 
@@ -124,7 +124,7 @@ a window of the 30 latest roots, an ASP root posted by a "postman" role, ragequi
   (§4.4) the nullifier is `H("nf" ‖ ρ)` in the same domain, so its creator, who chose `ρ`, can compute it and sees
   when the note is spent.
 - Self-deposits need no note ciphertext: `nk` and `ρ` derive from the holder's seed and a counter, as the sender memo of
-  CTR-PQZ-23 derives its key stream, so the wallet recovers them from the seed and the chain. Notes for others travel
+  CTR-PQZ-0023 derives its key stream, so the wallet recovers them from the seed and the chain. Notes for others travel
   KEM-wrapped (§7).
 
 ### 4.2 Tree and roots
@@ -153,9 +153,9 @@ Always available. The original depositor exits publicly: it names its deposit `l
 that currently carries it (after partial withdraws: the latest change note), and receives the remaining value to its
 own account. It reveals the link between the deposit and this exit, and, for a change note, the withdraws that left it
 (as 0xbow [cited]). Ragequit needs no association set. On PQZ the depositor is a UA, so ragequit is authorised by that
-UA's ML-DSA signature plus the opening proof; the UA must be a PQ signing UA (CTR-PQZ-12, owner 2026-11-30).
+UA's ML-DSA signature plus the opening proof; the UA must be a PQ signing UA (CTR-PQZ-0012, owner 2026-11-30).
 
-**Two values, a token-creation option** (owner 2026-11-30, ARCH-POS-31 Change; review E-3), built and measured in the
+**Two values, a token-creation option** (owner 2026-11-30, ARCH-POS-0031 Change; review E-3), built and measured in the
 spike (`rel::Mode`, `rel::Ragequit`; §6):
 
 - **`Lineage`, the default.** A withdraw's change note keeps the spender as its owner (no transfer of a note to another
@@ -189,7 +189,7 @@ One entry per operation, named typed fields, typed EIP-712, the proof the one `b
   bytes32 aspRoot; bytes32 nullifier; bytes32 changeLeaf; bytes32 recipient; uint64 amount; address relayer; uint64 fee;
   uint64 validUntilBlock}`; the circuit's context word is the EIP-712 digest of `w`.
 - `mtxPoolRagequit(PoolRagequit r, bytes proof, bytes authSig)`, `authSig` by the depositor UA, a PQ signing UA
-  (CTR-PQZ-12); the deposits likewise. The withdraw carries no UA signature and pays any UA or address.
+  (CTR-PQZ-0012); the deposits likewise. The withdraw carries no UA signature and pays any UA or address.
 - Digests are not `bytes32` (review E-7): a digest is 8 elements of 42–50 bits (336–400 bits), so the spec gives it a
   two-word type with one canonical packing (each element `< q`, unused bits zero, refused otherwise) and keys the
   nullifier set by that packing; the hidden withdraw has its own typed entry (its amount is not a `uint64`).
@@ -201,7 +201,7 @@ One entry per operation, named typed fields, typed EIP-712, the proof the one `b
 | Mode | Set a withdraw proves membership in | Who maintains it | Default |
 |---|---|---|---|
 | `ALL` | every deposit (no second proof; the pool tree itself) | nobody | **on, the default** |
-| `CHAIN_DERIVED` | deposits whose `label` the contract itself admitted and has not excluded | the contract, from the token's own rules: a deposit from an account frozen (CTR-AS-05) or failing `hasFlags(required, denied)` in the token's `ComplianceRegistry` (CTR-AS-07, CTR-AS-16) is not admitted; a later freeze or denial lets the issuer exclude that account's labels (one governance call, a non-zero `ref` as freezes carry) | off |
+| `CHAIN_DERIVED` | deposits whose `label` the contract itself admitted and has not excluded | the contract, from the token's own rules: a deposit from an account frozen (CTR-AS-0005) or failing `hasFlags(required, denied)` in the token's `ComplianceRegistry` (CTR-AS-0007, CTR-AS-0016) is not admitted; a later freeze or denial lets the issuer exclude that account's labels (one governance call, a non-zero `ref` as freezes carry) | off |
 | `NAMED_ASP` | a third-party root | an ASP UA the token's admin or governance names | off |
 
 `CHAIN_DERIVED` is the issuer's own policy, not an outside party. The association tree is a second tree of labels
@@ -284,7 +284,7 @@ circuits until the calibration** (review A-1, below); execution = the set's meas
 leaf is inserted (0.2 M for step B and a hidden ragequit payout, 0.1 M for a public one) [measured + estimate];
 calldata = proof + the typed fields (15 words on a withdraw; an ML-DSA-65 `authSig` on `R_NOTE_IN` and ragequit; the
 output ciphertext on step B, the merged withdraw and a hidden ragequit) [estimate]. Rows and proof bytes [measured,
-proved and verified, fixed prover seed]; gas [computed]; "fits" = within 2^24 with ≈ 1 M headroom (ARCH-POS-31). Prove
+proved and verified, fixed prover seed]; gas [computed]; "fits" = within 2^24 with ≈ 1 M headroom (ARCH-POS-0031). Prove
 and verify times not measured. `n2816-kmax65536` has no PQZH, so no pool proof runs there. The relations as built:
 the nullifier binds the leaf index and the pool's constant (no row: §5's capacity), the association leaf is
 `H(label)` (+1 permutation), the context word is bound by the transcript (no row), the encryption's `r` and `e1` are
@@ -374,7 +374,7 @@ default set; (e) has none: its floor is already within 1 M of 2^24). **The calib
 price = 3,322,000 × the p99 ratio; written and checked untimed (`--dry`), **not run**: one run on a quiet host, when the
 controller schedules it.
 
-**Layouts, measured side by side** (ARCH-POS-31 Change 2026-11-30: every layout measured, the calibration picks one).
+**Layouts, measured side by side** (ARCH-POS-0031 Change 2026-11-30: every layout measured, the calibration picks one).
 The layout of the encryption's `r` and `e1` (N values each, the only big groups of the pool's circuits) is a build
 option of the one builder (`pool-spike/src/cs.rs` `Layout`; no copy of the relations): **L0** every value, square and
 range bit in the shared sparse row groups (the spike's first layout); **L1** big groups in the crate's `beta` / `ones`
@@ -531,10 +531,10 @@ left / right selection by path bits is a quadratic relation [estimate]. LaBRADOR
 §3) might compress it, but it is not zero-knowledge in its original form and not in this repository. `pqzl` stays the
 system for relations without membership (mode 2B, §7.4).
 
-**Without the precompile** a token can run in `OFFCHAIN` mode (CTR-PQZ-27), where the verifier UA's signed verdict
+**Without the precompile** a token can run in `OFFCHAIN` mode (CTR-PQZ-0027), where the verifier UA's signed verdict
 replaces soundness by trust in that UA (threat T27); for a pool that UA could approve a forged withdraw and drain it.
 A Solidity Ligero verifier is ≈ 400–530 M gas [estimate, from the measured 530 M for `R_TX`], over 2^24 on every chain,
-so under ARCH-POS-18 that case goes to the owner with these numbers.
+so under ARCH-POS-0018 that case goes to the owner with these numbers.
 
 ## 7. Direction 1: post-quantum stealth notes
 
@@ -556,7 +556,7 @@ ways out:
    published on chain.
 2. The sender creates the note `(v, label, a_R, ρ)` and inserts its leaf in the pool tree (the deposit of §9 with the
    recipient as owner).
-3. Delivery record, stored in contract state: `kemCt` (1,600 B, to the recipient's KEM key, CTR-UA-32 scheme 1) ‖ view
+3. Delivery record, stored in contract state: `kemCt` (1,600 B, to the recipient's KEM key, CTR-UA-0032 scheme 1) ‖ view
    tag (1 B) ‖ AES-256-GCM-SIV under a key from the KEM secret of `(v, label, ρ)` (≈ 48 B + 16 B tag) ≈ 1,665–1,740 B;
    SSTORE2 ≈ 2.55–2.66 M state gas plus ≈ 0.11 M calldata floor [estimate].
 4. The recipient decapsulates each delivery record, checks the view tag, decrypts, and accepts the note only if the
@@ -617,7 +617,7 @@ The mechanics are §4. PQZ-specific choices:
 when the two values live in different proof systems. Here the step-1 credit `(u, v_t)` under `pk_pool` is itself a
 binding commitment to the digits of `x` (its `r, e1, e2` are proven short by step 1; that nobody knows a short secret for `pk_pool` keeps it hiding,
 and the binding argument is below), and Ligero proves the opening of `(u, v_t)` modulo the same `q` in which it proves the leaf hash. The
-depositor knows `(r, e1, e2)` from its seed (the CTR-PQZ-23 memo path). Step 2 marks the step-1 credit consumed
+depositor knows `(r, e1, e2)` from its seed (the CTR-PQZ-0023 memo path). Step 2 marks the step-1 credit consumed
 (`entryRef`, leg), so each credit opens one note. The alternative bridge, an Ajtai commitment mod `q` proven in both
 `pqzl` and `pqzh`, works too but adds an object and a proof [estimate]; the ciphertext is already there. **The binding argument** (review F-10: the reason above is about
 hiding, not binding): `(u, v_t)` binds the digits because `(r, e1) ↦ Aᵀr + e1` is injective on the norm ball of step
@@ -682,7 +682,7 @@ What it would cost and buy:
 
 - **Gas is not saved.** The calldata floor is per byte, so two proofs cost about the same in one transaction as in two
   (one base cost of 15,000 less, the formula's base; review A-8). The gain is atomicity, which the SDK's single operation and the seed recovery of a
-  pending step-1 credit already give ([ARCH-POS-31](../decisions.md#ARCH-POS-31)).
+  pending step-1 credit already give ([ARCH-POS-0031](../decisions.md#ARCH-POS-0031)).
 - **The two-transaction path stays everywhere.** Ethereum and most chains keep 2^24; the rules "no assumption about a
   chain" and "one rule on every chain" keep the split path on every chain. A one-transaction path would be an extra
   entry chosen by the SDK from the chain's measured cap (as the PQ registration split chooses by the block limit), with
@@ -698,7 +698,7 @@ Owner ruling 2026-11-29: the SCaaS testnet keeps 2^24. The research spike measur
 deposit, one-circuit hidden withdraw); a switchable 32 M cap on the testnet is reconsidered on those measurements.
 
 Measured 2026-11-30, per set (§6): the merged hidden withdraw was 15.79 M at the default set `n2304-kmax4096`, under 2^24
-by 0.99 M, right at the ≈ 1 M headroom ARCH-POS-31 asks for (the owner accepted it: one transaction there); after the
+by 0.99 M, right at the ≈ 1 M headroom ARCH-POS-0031 asks for (the owner accepted it: one transaction there); after the
 review fix round it is 16.00 M, 0.77 M under (the encryption's short vectors in the crate's `beta` / `ones` forms cut the
 verifier's dense work 2.4× and cost 5 rows, §6; an owner question with the calibration); in the padding-free layout L3
 of the layouts round 15.78 M, 0.996 M under (§6, "Layouts"). 14.91 M at `n2048-kmax1024`
@@ -715,31 +715,31 @@ at `n2048-kmax1024` only].
 
 | Rule | How the design meets it | Residual |
 |---|---|---|
-| ARCH-POS-13, never a decryption oracle | nobody holds a `pk_pool` secret; every PQZ ciphertext a wallet or the auditor decrypts is a proven one in state (step-1 credit, step-B credit); KEM delivery records are IND-CCA and the KEM is outside ARCH-POS-13 (its Change of 2026-11-13); a wallet drops a bad record silently and its later spend depends only on its own notes | a wallet that auto-acts on found notes reveals nothing beyond what an IND-CCA KEM allows; the hybrid's anonymity needs the check of §7.3 |
+| ARCH-POS-0013, never a decryption oracle | nobody holds a `pk_pool` secret; every PQZ ciphertext a wallet or the auditor decrypts is a proven one in state (step-1 credit, step-B credit); KEM delivery records are IND-CCA and the KEM is outside ARCH-POS-0013 (its Change of 2026-11-13); a wallet drops a bad record silently and its later spend depends only on its own notes | a wallet that auto-acts on found notes reveals nothing beyond what an IND-CCA KEM allows; the hybrid's anonymity needs the check of §7.3 |
 | Never lose ciphertext | sink credits and withdraw credits stay in state like every PQZ credit; delivery records in SSTORE2 (§7.2) | whether the rule covers the KEM-wrapped note opening is an owner question (§15); losing it loses the funds, so this note stores it |
 | Explicit parameters | §4.5: named typed entries, typed EIP-712, the proof the one `bytes` | none |
 | Every `mtx*` relayable | every entry, fee 0 allowed; the withdraw's relayer fee comes from `w` and is bound by the proof | — |
-| The subject signs every valuable write | deposits and ragequit: the UA signs, a PQ signing UA (CTR-PQZ-12, owner 2026-11-30); withdraw: authority is the proof of `nk`, any UA or address receives | **deviation**, as mode 2B's stealth spends; an owner question |
+| The subject signs every valuable write | deposits and ragequit: the UA signs, a PQ signing UA (CTR-PQZ-0012, owner 2026-11-30); withdraw: authority is the proof of `nk`, any UA or address receives | **deviation**, as mode 2B's stealth spends; an owner question |
 | EIP-7825 / EIP-8037 | every new proof ≤ ≈ 230 KB ⇒ ≤ ≈ 14.8 M regular; state gas per op: nullifier + leaves + optional delivery record ≈ 0.3–3 M | step B of the hidden withdraw is at the edge; a delivery record adds ≈ 2.66 M state gas to a block's regular + state budget |
-| Maximal support (ARCH-POS-18) | the tree hash has a software path (§5); the Ligero verify has none (§6) | precompile chains run it; elsewhere `OFFCHAIN` trust or the owner's ruling |
+| Maximal support (ARCH-POS-0018) | the tree hash has a software path (§5); the Ligero verify has none (§6) | precompile chains run it; elsewhere `OFFCHAIN` trust or the owner's ruling |
 | One rule on every chain | nothing chain-specific | — |
 | Authorisation in contracts | the contract checks proofs, nullifiers, roots, the association tree | — |
 | No EIP-7702 | nothing uses it | — |
 
 ## 11. Auditor, regulated kinds and association sets
 
-- **Auditor (CTR-PQZ-24).** Step 1 of (a) is an op 1 with `v_a`: on FULL the auditor reads depositor and amount. Step B
+- **Auditor (CTR-PQZ-0024).** Step 1 of (a) is an op 1 with `v_a`: on FULL the auditor reads depositor and amount. Step B
   of a hidden withdraw carries `v_a`: the auditor reads recipient and `w`. The link deposit ↔ withdraw stays hidden from
   the auditor only among similar amounts (§9.3, review E-9) and unless the withdraw relation also encrypts `label` (8 digits) to the auditor key, proven; the auditor
-  then decrypts a proven ciphertext in state, which is CTR-PQZ-24's ordinary flow, not an oracle. The choice "public
+  then decrypts a proven ciphertext in state, which is CTR-PQZ-0024's ordinary flow, not an oracle. The choice "public
   anonymity, auditor transparency" vs "anonymity from the auditor too" belongs in the token property, fixed at creation.
 - **Regulated kinds 12 / 13** (`NORMAL_PQZ_REGULATED`, `WRAPPED_PQZ_REGULATED`, flags 5, 6, 7, 9, 10, 21, 22). A frozen
-  account cannot send (CTR-AS-05), so it cannot deposit; credits are never refused, so a frozen recipient may still
-  receive a withdraw; receiver checks (CTR-AS-07) apply to the withdraw recipient like any credit. `CHAIN_DERIVED`
+  account cannot send (CTR-AS-0005), so it cannot deposit; credits are never refused, so a frozen recipient may still
+  receive a withdraw; receiver checks (CTR-AS-0007) apply to the withdraw recipient like any credit. `CHAIN_DERIVED`
   (§4.6) is the natural association mode for these kinds: the issuer's own freeze and compliance flags decide admission
   and exclusion. A forced transfer (flag `FORCE`) cannot reach value inside the pool except through ragequit by the
   depositor; whether that is acceptable for kinds 12 / 13 is an owner question.
-- **Three-key model (CTR-PQZ-37).** Unaffected for `PRECOMPILE` tokens; an `OFFCHAIN` token's verifier sees statements
+- **Three-key model (CTR-PQZ-0037).** Unaffected for `PRECOMPILE` tokens; an `OFFCHAIN` token's verifier sees statements
   and proofs, which are zero-knowledge, and gains soundness power over the pool (§6).
 
 ## 12. Legal context (facts only, no legal advice)
@@ -787,7 +787,7 @@ A research spike, no product code:
 ## 15. Open questions for the owner
 
 **Answered 2026-11-29:** the owner's answers to every question below are recorded in
-[ARCH-POS-31](../decisions.md#ARCH-POS-31); the questions stay as asked.
+[ARCH-POS-0031](../decisions.md#ARCH-POS-0031); the questions stay as asked.
 
 1. **Hash**: accept a new algebraic hash over `F_q` (with a cryptanalysis study and review), or an SIS hash with a
    precompile op and no software path (§5)?
@@ -799,7 +799,7 @@ A research spike, no product code:
 5. **Pool sink**: a token-held PQZ account with a seeded key and no `R_REG` (§8) — acceptable as a new state element of
    tokens with the property?
 6. **Delivery records**: does never-lose-ciphertext cover the KEM-wrapped note opening (≈ 2.66 M state gas per
-   payment, §7.2)? And do payments reuse the CTR-UA-32 KEM key, or does a UA get a separate payment KEM key version?
+   payment, §7.2)? And do payments reuse the CTR-UA-0032 KEM key, or does a UA get a separate payment KEM key version?
 7. **Auditor**: on FULL / OPTIONAL tokens, may the auditor learn the deposit ↔ withdraw link (`label` encrypted to it),
    or only amounts and endpoints (§11)?
 8. **Regulated kinds 12 / 13**: allowed to enable the property? If so, `CHAIN_DERIVED` by default for them, and how
@@ -808,7 +808,7 @@ A research spike, no product code:
    frozen depositor ragequit to itself?
 10. **Tree**: depth 32 or less, and the root window (0xbow keeps 30 roots).
 11. **Chains without the PQZ precompile**: pool tokens only in `PRECOMPILE` mode, or `OFFCHAIN` with the verifier's
-    soundness trust (§6)? (ARCH-POS-18 asks for the owner's word if a kind cannot run.)
+    soundness trust (§6)? (ARCH-POS-0018 asks for the owner's word if a kind cannot run.)
 12. **Step B at the edge of 2^24** (§9.1): accept a measurement-first stance, or plan the hidden withdraw as two
     transactions from the start?
 
@@ -836,7 +836,7 @@ A research spike, no product code:
 - Mikić, Srbakoski, Praška, *Post-Quantum Stealth Address Protocols*, ePrint 2025/112.
 - Grubbs, Maram, Paterson, *Anonymous, Robust Post-Quantum Public Key Encryption*, Eurocrypt 2022.
 - Ames, Hazay, Ishai, Venkitasubramaniam, *Ligero*, ePrint 2022/1608.
-- Repository: `docs/contracts/pq-zero-knowledge.md` (§4.4, §7.12, §9.3), `docs/contracts/accounts.md` (CTR-UA-32),
-  `docs/contracts/asset-suite.md` (CTR-AS-05, -07, -16), `docs/decisions.md` (ARCH-POS-13, ARCH-POS-18), research notes
+- Repository: `docs/contracts/pq-zero-knowledge.md` (§4.4, §7.12, §9.3), `docs/contracts/accounts.md` (CTR-UA-0032),
+  `docs/contracts/asset-suite.md` (CTR-AS-0005, -0007, -0016), `docs/decisions.md` (ARCH-POS-0013, ARCH-POS-0018), research notes
   `pqz-anonymity.md`, `pqzh-ligero.md`, `pqz-pack.md`, `pqz-proof-alternatives.md`, `pqz-general-purpose.md`,
   `pqchat-unlinkability.md`.

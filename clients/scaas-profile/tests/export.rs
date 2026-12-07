@@ -595,7 +595,7 @@ mod hooks {
         assert_eq!(code(p.open(&b.id, Some(PASS)).map(drop)), "ProfileOpen");
     }
 
-    /// Review B-10 (CLI-UPR-18): an import's `sdk.state` loses its `cursors` (a cursor of `u64::MAX` would silence a watch
+    /// Review B-10 (CLI-UPR-0018): an import's `sdk.state` loses its `cursors` (a cursor of `u64::MAX` would silence a watch
     /// for good) and each operation's `refusal` (reviews R2-E-1, R2-F-1); its operations in flight are marked `imported`, its
     /// `pops` and `rev` kept.
     #[test]

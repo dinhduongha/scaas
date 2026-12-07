@@ -27,7 +27,7 @@ Market-neutral: any Fungible Asset (FA) registered by a client works; no asset, 
 
 <a id="overview"></a>
 
-Aptos has three native mechanisms, and none of them alone satisfies [NET-ALL-02](README.md#NET-ALL-02):
+Aptos has three native mechanisms, and none of them alone satisfies [NET-ALL-0002](README.md#NET-ALL-0002):
 
 - **Sequence-number transactions** (default): a transaction runs only when its `sequence_number` equals the account's
   current sequence, so every transaction of one subject, on **every** module, queues in one line; one transaction
@@ -48,7 +48,7 @@ transaction is sent — no pre-signed queued jobs, batches, mandates or **DEX or
 subject signs the **whole transaction** (gas, expiry, function) — every rebuild needs a new signature; (c) funds sit
 in the subject's native account, so a capped mandate still needs a contract holding funds and checking a delegate.
 
-<a id="NET-APT-04"></a>**NET-APT-04** — **The main path is a contract-level meta-tx signed with `aptos:signMessage`,
+<a id="NET-APT-0004"></a>**NET-APT-0004** — **The main path is a contract-level meta-tx signed with `aptos:signMessage`,
 whose `fullMessage` envelope is parsed strictly**: exactly one `message` line equal to `scaas.metaop.v1:0x<sha3
 digest>`, only known keys, each key at most once, and `chainId` (when present) equal to the runtime chain id; fee payer
 and orderless are not the main path. Each contract (the subject's `Account`, `Mandate`, `Market`) keeps its own
@@ -64,7 +64,7 @@ What Move can verify (checked 2026-10-04; references `aptos-stdlib/sources/crypt
 | ed25519 | `aptos_std::ed25519::signature_verify_strict` | **yes** — Petra, Nightly, our seed signer |
 | MultiEd25519 | `aptos_std::multi_ed25519` | no (YAGNI) |
 | secp256k1 | `aptos_std::secp256k1::ecdsa_recover` | reserved (scheme flag 1), not built |
-| secp256r1 / WebAuthn | **no** verify function callable from Move: `aptos_std::secp256r1` has only key types (`ecdsa_raw_public_key_from_64_bytes`, `…_to_bytes`); P-256 is checked only at the **transaction authenticator** layer (AIP-66) — re-checked on framework rev `4f0d278` (`mainnet` head on 2026-10-02): still only two functions | **yes** — pure-Move `scaas::p256` ([NET-APT-14](#NET-APT-14), owner) |
+| secp256r1 / WebAuthn | **no** verify function callable from Move: `aptos_std::secp256r1` has only key types (`ecdsa_raw_public_key_from_64_bytes`, `…_to_bytes`); P-256 is checked only at the **transaction authenticator** layer (AIP-66) — re-checked on framework rev `4f0d278` (`mainnet` head on 2026-10-02): still only two functions | **yes** — pure-Move `scaas::p256` ([NET-APT-0014](#NET-APT-0014), owner) |
 | keyless (AIP-61) | not verifiable in Move | **no** (seam above) |
 
 ## 2. Objects and accounts
@@ -73,7 +73,7 @@ What Move can verify (checked 2026-10-04; references `aptos-stdlib/sources/crypt
 
 | Object | Address | Created by | Role |
 |---|---|---|---|
-| package `scaas` | object code deployment (`aptos move deploy-object`), `upgrade_policy = "immutable"` ([NET-APT-20](#NET-APT-20)) | deployer (production: a multisig holds the code object — the DEX admin role, which cannot upgrade) | one address for calls **and** event types; a fix = a new deployment at a new address |
+| package `scaas` | object code deployment (`aptos move deploy-object`), `upgrade_policy = "immutable"` ([NET-APT-0020](#NET-APT-0020)) | deployer (production: a multisig holds the code object — the DEX admin role, which cannot upgrade) | one address for calls **and** event types; a fix = a new deployment at a new address |
 | `Root` | `create_object_address(@scaas, b"scaas.root")` | `init_module` | holds the `ExtendRef` to create child objects; `admin: address`; **read-only** on the hot path |
 | `Account` | `create_object_address(root, b"acct" ‖ bcs(owner))` | lazily at the first `relay_pay`, or `open` | a subject's contract wallet: keys, guardian, lane → nonce; **balances = the primary fungible stores of this address** |
 | `Mandate` | `create_object_address(root, b"mandate" ‖ bcs(owner) ‖ bcs(seed: vector<u8>))` | `mandate::open` (signed by an Account key) | as `MandateWallet`; balances = its primary stores |
@@ -93,7 +93,7 @@ flowchart TD
 every address **without RPC**. A named object cannot be created twice, so the chain enforces one Account per subject.
 Cross vectors Move = client verifier = Rust.
 
-<a id="NET-APT-05"></a>**NET-APT-05** — **One derived `Account` object per subject holds every asset; its balance is the
+<a id="NET-APT-0005"></a>**NET-APT-0005** — **One derived `Account` object per subject holds every asset; its balance is the
 primary fungible store of the Account address — no internal ledger.** An Aptos FA (AIP-21) primary store for
 `(owner_address, metadata)` is created automatically when anyone sends to **any** address
 (`primary_fungible_store::deposit` → `ensure_primary_store_exists`); withdrawing needs the owner's `&signer`, which
@@ -105,7 +105,7 @@ from Petra to the address the portal shows.
 Unlike Sui's `Account<T>` per coin type, one key set and one rotation cover
 every asset, which travels **explicitly** in `MetaOp.asset`. No `TransferRef` or allowance is used: only module
 `scaas` derives the Account signer, through `public(package)` functions that `mandate`/`dex` of the same package call
-([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01) at module level). Funds **leave** through
+([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001) at module level). Funds **leave** through
 `primary_fungible_store::transfer(&acct_signer, asset, to, amount)` (through dispatchable FA hooks, AIP-73, when the
 asset has them) to any address, usable at once by an ordinary wallet. BUILT.
 
@@ -131,7 +131,7 @@ struct Key has copy, drop, store {    // scheme 0 = ed25519 (32 B), 2 = WebAuthn
 // Account also holds `origins: vector<vector<u8>>` (≤ 8).
 ```
 
-<a id="NET-APT-03"></a>**NET-APT-03** — **An Aptos Account holds ≤ 8 ed25519 and WebAuthn P-256 keys and ≤ 8 origins; the
+<a id="NET-APT-0003"></a>**NET-APT-0003** — **An Aptos Account holds ≤ 8 ed25519 and WebAuthn P-256 keys and ≤ 8 origins; the
 first key must match the owner's live authentication key; three administration paths.** The keys and `origins` live
 inside `Account` itself (`meta.move:103-106`), not in an extra resource. Rules:
 
@@ -160,13 +160,13 @@ inside `Account` itself (`meta.move:103-106`), not in an extra resource. Rules:
 - Duplicate keys are detected by `public_key` (not the whole `Key`): the same passkey added again with another rpIdHash
   is refused, because `verify_by` takes the first entry with that `public_key`.
 
-BUILT; per-family lifecycle summary in [NET-ALL-05](README.md#NET-ALL-05).
+BUILT; per-family lifecycle summary in [NET-ALL-0005](README.md#NET-ALL-0005).
 
 ## 4. Lanes
 
 <a id="lanes"></a>
 
-<a id="NET-APT-06"></a>**NET-APT-06** — **The lane table is a `Table` with `valid_until`, prunable by anyone after the
+<a id="NET-APT-0006"></a>**NET-APT-0006** — **The lane table is a `Table` with `valid_until`, prunable by anyone after the
 delay.** `Table`, not `SmartTable` (no length counter, so two lanes are two state keys and Block-STM sees no conflict);
 one lane = one entry; `next == nonce` then increments; `valid_until` = the maximum of the ops that used the lane.
 `prune(account, lanes: vector<vector<u8>>)` is **permissionless**: it deletes entries with `valid_until +
@@ -180,11 +180,11 @@ signed ops: only one can run while the lane exists (`next = 1`); if the lane wer
 op's expiry, a later, still-valid op would run a second time (double pay). The rule: the client issues every
 `valid_until` of one request within `LANE_HORIZON_S` (30 days) from request creation and stops issuing once it sees a
 settlement; the executed op's expiry ≥ the request creation, so the deletion time > creation + 30 days ≥ the expiry of
-every other op ([NET-ALL-01](README.md#NET-ALL-01)). Never one lane per issue (two ops could both run). Tests:
+every other op ([NET-ALL-0001](README.md#NET-ALL-0001)). Never one lane per issue (two ops could both run). Tests:
 `meta_tests::reissued_op_*`, `mandate_tests::reissued_mandate_op_cannot_pay_twice`, and the client's re-issue tests.
 BUILT.
 
-<a id="NET-APT-24"></a>**NET-APT-24** — **Every signing client honours the lane horizon.** The chain cannot see signing
+<a id="NET-APT-0024"></a>**NET-APT-0024** — **Every signing client honours the lane horizon.** The chain cannot see signing
 time: a different client (job API, app, mesh source) signing two different ops on one lane/nonce with `valid_until`
 more than 30 days apart lets the later op run after someone prunes the lane (its holder has a reason to call
 `prune`). Checking `valid_until <= now + LANE_HORIZON_S` at **execution** does not close it (a later op running at
@@ -204,17 +204,17 @@ store (a read-write conflict that Block-STM re-executes — **never aborts**, un
 
 <a id="payload"></a>
 
-<a id="NET-APT-27"></a>**NET-APT-27** — **Target: `MetaCall`/`MetaTransfer` in BCS and `mtx_` entries**
-([NET-ALL-26](README.md#NET-ALL-26)–[NET-ALL-29](README.md#NET-ALL-29); owner 2026-10-08). Status: **SPECIFIED**. Both
+<a id="NET-APT-0027"></a>**NET-APT-0027** — **Target: `MetaCall`/`MetaTransfer` in BCS and `mtx_` entries**
+([NET-ALL-0026](README.md#NET-ALL-0026)–[NET-ALL-0029](README.md#NET-ALL-0029); owner 2026-10-08). Status: **SPECIFIED**. Both
 kinds are BCS structs (domains `b"scaas.metacall.v1"`, `b"scaas.metatransfer.v1"`, `network` = `chain_id::get()`,
-digest `sha3_256(bcs)`) signed through the same `aptos:signMessage` envelope ([NET-APT-04](#NET-APT-04));
+digest `sha3_256(bcs)`) signed through the same `aptos:signMessage` envelope ([NET-APT-0004](#NET-APT-0004));
 `scaas::metacall::verify` is `public`, so other packages use it. Entries: `relay_pay` → `mtx_pay` (+ `mtx_transfer`,
 `mtx_execute_transfer`, `mtx_batch_transfer`); `manage_signed` + `KeyOp` → `mtx_add_key`, `mtx_remove_key`,
 `mtx_add_origin`, `mtx_remove_origin`, `mtx_set_guardian`, `mtx_cancel_recovery` (on the account's lanes, `key_nonce`
 retired); `mandate::open` + `MandateInit` → `mtx_mandate_open`; `mandate::pay` → `mtx_mandate_pay`; `revoke_signed` →
 `mtx_revoke`; `dex::settle`, `cancel_signed`, `invalidate_nonces_signed` → `mtx_settle`, `mtx_cancel`,
 `mtx_invalidate_nonces` (order structs unchanged). `manage_native`, `reset_keys`, the guardian's recovery entries and
-admin entries keep their names. A new immutable package ([NET-APT-20](#NET-APT-20)). The `MetaOp`, `KeyOp` and entry
+admin entries keep their names. A new immutable package ([NET-APT-0020](#NET-APT-0020)). The `MetaOp`, `KeyOp` and entry
 lists on this page are **Transitional (BUILT)**.
 
 ```move
@@ -260,7 +260,7 @@ struct MetaOp has copy, drop {
 - Move **rebuilds** `bcs::to_bytes(&op)` from the entry function's typed arguments (entry functions take no structs,
   so fields travel flat) — a relayer cannot change a field and keep the signature valid.
 
-<a id="NET-APT-07"></a>**NET-APT-07** — **The Aptos domain is the on-chain `chain_id`, the derived contract address and
+<a id="NET-APT-0007"></a>**NET-APT-0007** — **The Aptos domain is the on-chain `chain_id`, the derived contract address and
 the explicit `asset`.** `chain_id` is read **on chain** (cannot be faked, like GRAM's config 19) + `contract` (derived
 from `@scaas`, so it differs between two deployments, even two networks sharing chain id 4) + `op` + `asset`. Replay:
 lane/nonce (pay), `pay_ref` once (mandate). Expiry: `now_seconds() <= valid_until`. BUILT.
@@ -307,13 +307,13 @@ claim*, so the verifier checks `fullMessage` itself.
 |---|---|---|---|---|
 | Move | `bcs::to_bytes` | `aptos_std::aptos_hash::sha3_256` / `std::hash::sha3_256` | `auth::check_envelope` | `ed25519::signature_verify_strict` |
 | Client verifier | byte concatenation per the table above (stdlib) | `hashlib.sha3_256` | the same parse | OpenSSL Ed25519 |
-| Rust adapter | only **decodes** the job payload (proptest) + vectors | crate `sha3` (0.12 since [ARCH-POS-25](../decisions.md#ARCH-POS-25); 0.10 when added, already in `Cargo.lock`, a direct dependency — no new crate) | none — bytes passed through | none (simulation decides) |
+| Rust adapter | only **decodes** the job payload (proptest) + vectors | crate `sha3` (0.12 since [ARCH-POS-0025](../decisions.md#ARCH-POS-0025); 0.10 when added, already in `Cargo.lock`, a direct dependency — no new crate) | none — bytes passed through | none (simulation decides) |
 | JS (connector, clientkeys) | none — uses `terms.message` | — | checks the returned `fullMessage` before sending | — |
 
 Cross vectors: `smartcontracts/move/aptos/scripts/gen_vectors.py` generates `tests/vectors.move` (payload, digest,
 envelope, real signatures from fixed keys, derived addresses); the client and Rust tests pin **the same** hex.
 
-<a id="NET-APT-22"></a>**NET-APT-22** — **A lazy ed25519 open requires the `application:` line and records it as the
+<a id="NET-APT-0022"></a>**NET-APT-0022** — **A lazy ed25519 open requires the `application:` line and records it as the
 Account's first origin.** The line must be non-empty, ≤ 256 B, without `"`; `create_account` stores it as the first
 origin (`meta.move:220-240`), so every Account is origin-bound from its first payment. Why: opt-in was not enough —
 every client-opened Account starts without origins (`meta.move:345`; `check_envelope` requires `application` only
@@ -324,13 +324,13 @@ compare with, so one phished first op still runs and records the phishing origin
 origin by KeyOp. SPECIFIED. Move tests: lazy open without `application` ⇒ abort; with it ⇒ `origins == [app]`; a later op
 with another `application` ⇒ `EBAD_SIGNATURE`.
 
-<a id="NET-APT-25"></a>**NET-APT-25** — **The `chainId:` line stays optional.** The digest already binds `chain_id` (no
+<a id="NET-APT-0025"></a>**NET-APT-0025** — **The `chainId:` line stays optional.** The digest already binds `chain_id` (no
 replay), and requiring the line would refuse standard wallets that omit optional fields; the connector already asks
 `chainId: true`. No code change.
 
 <a id="passkey"></a>
 
-<a id="NET-APT-14"></a>**NET-APT-14** — **Aptos passkeys are WebAuthn P-256 verified by the pure-Move `scaas::p256`.**
+<a id="NET-APT-0014"></a>**NET-APT-0014** — **Aptos passkeys are WebAuthn P-256 verified by the pure-Move `scaas::p256`.**
 Owner decision (2026-10-04). Montgomery u256 arithmetic, interleaved wNAF (G window 7 with constant tables, Q window 5),
 low-s, on-curve key check, no inversion in the final x comparison; WebAuthn `clientDataJSON`/`authenticatorData`
 checked as on the EVM `SmartKeyAccount` (`_clientDataOk`; `crossOrigin`/`topOrigin` refused); cross vectors with Wycheproof secp256r1
@@ -340,7 +340,7 @@ keys beside ed25519, so pre-signed mandates and DEX orders work with passkeys. T
 declares a 64-byte Secp256r1 key while the TS SDK / AIP-66 use 65-byte uncompressed; we use 65 bytes
 (`0x02 ‖ 0x41 ‖ pk65 ‖ 0x02`) like the SDK, not yet compared with a real passkey account. BUILT.
 
-<a id="NET-APT-17"></a>**NET-APT-17** — **A passkey key is stored with its precomputed `p256::table`** (8 odd multiples,
+<a id="NET-APT-0017"></a>**NET-APT-0017** — **A passkey key is stored with its precomputed `p256::table`** (8 odd multiples,
 computed once at registration): each signature is ~400 gas cheaper, which lets one `dex::settle` matching two passkey
 orders fit the execution-gas limit. BUILT.
 
@@ -379,7 +379,7 @@ separate `close_signed`; it is folded into `revoke_signed` (owner or delegate) +
 
 <a id="relayer"></a>
 
-<a id="NET-APT-08"></a>**NET-APT-08** — **An Aptos relayer lane is an ed25519 account at `m/44'/637'/{i}'/0'/0'` sending
+<a id="NET-APT-0008"></a>**NET-APT-0008** — **An Aptos relayer lane is an ed25519 account at `m/44'/637'/{i}'/0'/0'` sending
 sequence-number transactions, one in flight, paying its own fee.** SLIP-10, coin 637, every level hardened, the
 account index at the third level (`m/44'/637'/account'/change'/address_index'`, default `m/44'/637'/0'/0'/0'`, as in
 aptos-core and the SDKs); lane address = the legacy Ed25519 auth key `sha3_256(pk ‖ 0x00)` (the node's `keys.rs::lane_path` arm); lanes are funded with APT
@@ -387,7 +387,7 @@ aptos-core and the SDKs); lane address = the legacy Ed25519 auth key `sha3_256(p
 fee payer, no orderless: the lane sequence matches the shared `recover_lane` contract exactly ("a used sequence slot
 with no visible transaction ⇒ requeue"), and one transaction per lane needs no parallel in-flight transactions. BUILT.
 
-<a id="NET-APT-09"></a>**NET-APT-09** — **Aptos transactions are hand-written BCS, hashed before sending, with vectors from
+<a id="NET-APT-0009"></a>**NET-APT-0009** — **Aptos transactions are hand-written BCS, hashed before sending, with vectors from
 the TS SDK.** No `aptos-sdk` crate (it pulls all of `aptos-core` — a huge dependency tree, an OOM risk on a shared
 build host, and its own tokio/rustc pins). `RawTransaction = sender(32) ‖ sequence_number u64 ‖ payload ‖ max_gas_amount
 u64 ‖ gas_unit_price u64 ‖ expiration_timestamp_secs u64 ‖ chain_id u8`; payload = `TransactionPayload::EntryFunction`
@@ -405,37 +405,37 @@ Simulation, fees, balances:
   signature (the API refuses to simulate a validly signed transaction); `success=false` from a `scaas` abort ⇒
   `SimError::Revert` (job dies); HTTP/5xx ⇒ `Transport`.
 - `gas_unit_price` = `GET /v1/estimate_gas_price` (`gas_estimate`), the simulate's own figure when higher, never above
-  `params.max_gas_unit_price` (octas, default 10,000; above it the job is `Transport`, no verdict: CLI-RPC-05, scaas-rpc
+  `params.max_gas_unit_price` (octas, default 10,000; above it the job is `Transport`, no verdict: CLI-RPC-0005, scaas-rpc
   T24.4, owner 2026-11-18); `max_gas_amount = ceil(gas_used × 1.3)`, capped by `params.max_gas_amount`. `lane_balance` = view `0x1::coin::balance<0x1::aptos_coin::AptosCoin>(lane)` (octa, including
   the paired FA after AIP-63). `tx_fee` = `gas_used × gas_unit_price` of a landed transaction.
 - `sequence(lane)` = view `0x1::account::get_sequence_number(lane)` (0 for stateless) — the **committed** value.
 - `tx_fee` is reported for **every** committed transaction, including `success=false` (storage fee included, storage
-  refund subtracted) ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13); as built the breaker fills only on `Mined`,
+  refund subtracted) ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013); as built the breaker fills only on `Mined`,
   `adapter.rs:270-276`).
 
-<a id="NET-APT-16"></a>**NET-APT-16** — **For an Account not yet opened, the relayer runs the view `meta::pay_check`
+<a id="NET-APT-0016"></a>**NET-APT-0016** — **For an Account not yet opened, the relayer runs the view `meta::pay_check`
 instead of `simulate`, with gas at the configured cap.** `pay_check` runs every check of `relay_pay` without writing.
 Why: aptos-node 9.6.0's REST `simulate` hangs on a transaction that both creates the Account object and spends from its
 pre-existing primary store (the real transaction runs normally); reported upstream if it persists. `relay_pay` runs
-every check (`pay_checked`) BEFORE opening the Account. BUILT; amended by [NET-APT-23](#NET-APT-23).
+every check (`pay_checked`) BEFORE opening the Account. BUILT; amended by [NET-APT-0023](#NET-APT-0023).
 
-<a id="NET-APT-23"></a>**NET-APT-23** — **Dispatchable assets are refused on the not-yet-opened path.** `pay_check` does
+<a id="NET-APT-0023"></a>**NET-APT-0023** — **Dispatchable assets are refused on the not-yet-opened path.** `pay_check` does
 not move funds (`meta.move:316-356` checks only balances; `aptos.rs:615-622` uses the gas cap), so a dispatchable hook
 that aborts or burns gas shows only on chain at the cap. The unsimulated path **refuses** dispatchable assets (even
-when the token enables them, [NET-APT-21](#NET-APT-21)), and an out-of-gas there is final (already at the cap).
+when the token enables them, [NET-APT-0021](#NET-APT-0021)), and an out-of-gas there is final (already at the cap).
 SPECIFIED. Rust test: a first job with a dispatchable token ⇒ `422`/`dead` before signing.
 
 Submission and status:
 
 - `POST /v1/transactions` (`Content-Type: application/x.aptos.signed_transaction+bcs`).
 - A committed out-of-gas was first mapped to `Err(Rejected)` (rollback, payer nonce intact, requeue and rebuild); that
-  is replaced by the bounded rule [NET-APT-21](#NET-APT-21).
+  is replaced by the bounded rule [NET-APT-0021](#NET-APT-0021).
 - `tx_status`: `GET /v1/transactions/by_hash/{h}`: `pending_transaction` ⇒ `Pending`; `user_transaction` + `success` ⇒
   `Mined{height}` (height = the block containing `version`, via `GET /v1/blocks/by_version/{v}`); 404 ⇒ `Unknown`. The
   shared runner asks `tx_status` **before** trusting `Rejected` (a `SEQUENCE_NUMBER_TOO_OLD` may mean our own previous
   transaction landed).
 
-<a id="NET-APT-02"></a>**NET-APT-02** — **Aptos outcome classes: validation refusals free the lane; a `scaas` abort is
+<a id="NET-APT-0002"></a>**NET-APT-0002** — **Aptos outcome classes: validation refusals free the lane; a `scaas` abort is
 `Reverted`.** HTTP 400 with `vm_error_code` ∈ {`SEQUENCE_NUMBER_TOO_OLD`, `SEQUENCE_NUMBER_TOO_NEW`,
 `INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE`, `TRANSACTION_EXPIRED`, `INVALID_SIGNATURE`, `GAS_UNIT_PRICE_BELOW_MIN_BOUND`,
 `MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS`} ⇒ `adapter::Rejected` (resending the same bytes never passes, so the job
@@ -443,8 +443,8 @@ returns to the queue at once); `mempool_is_full`, 5xx, timeout ⇒ ordinary erro
 `success=false` whose `vm_status` is a `scaas` abort (`Move abort in 0x…::meta: …`) ⇒ `Reverted` (the subject's op is
 wrong or used). BUILT.
 
-<a id="NET-APT-21"></a>**NET-APT-21** — **A committed out-of-gas is rebuilt once at the gas cap, then `reverted`; every
-committed transaction is metered.** Class table ([NODE-LANE-14](../node/submit-lanes.md#NODE-LANE-14)):
+<a id="NET-APT-0021"></a>**NET-APT-0021** — **A committed out-of-gas is rebuilt once at the gas cap, then `reverted`; every
+committed transaction is metered.** Class table ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)):
 
 | Result | Class | Action |
 |---|---|---|
@@ -455,9 +455,9 @@ committed transaction is metered.** Class table ([NODE-LANE-14](../node/submit-l
 | committed `OUT_OF_GAS` at the cap, or the second time, or on the unopened path (already at the cap) | committed, billed | `reverted` "out of gas at cap"; counts for grief |
 | other committed failure (`EXECUTION_LIMIT_REACHED`, …) | committed, billed | `reverted` |
 
-Every billed row feeds `tx_cost` to the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)); a billed row
+Every billed row feeds `tx_cost` to the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)); a billed row
 whose consumption check shows the subject nonce not moved feeds the `from` grief score
-([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)), and one the consumption check reports `consumed` counts nothing
+([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)), and one the consumption check reports `consumed` counts nothing
 there. **Dispatchable assets** (metadata with
 `0x1::fungible_asset::DispatchFunctionStore`): the node refuses the job unless the token enables `features.dispatchable`
 (an admin setting in the node store). Why: a committed out-of-gas is billed the full `max_gas_amount × gas_unit_price`,
@@ -471,7 +471,7 @@ time ⇒ `reverted`); end to end with an FA hook in `smartcontracts/move/aptos/t
 `max_gas_amount()` is below a threshold ⇒ job `reverted` after ≤ 2 billed transactions; a dispatchable token without the
 flag ⇒ `422`.
 
-<a id="NET-APT-13"></a>**NET-APT-13** — **No disk transaction journal on Aptos.** One transaction in flight per lane;
+<a id="NET-APT-0013"></a>**NET-APT-0013** — **No disk transaction journal on Aptos.** One transaction in flight per lane;
 a resend is **the same bytes**; the chain runs exactly one transaction per `(lane, sequence)`; Aptos has no
 version-based object lock like Sui, so signing two different transactions on one sequence (after a restart) locks
 nothing: at most one lands, the other gets `SEQUENCE_NUMBER_TOO_OLD`, and the contract refuses a used digest, so nothing
@@ -480,14 +480,14 @@ sequence family): after a restart without bytes, a transaction dropped by the me
 unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s`, then `dead` (the payer signs again); no
 funds lost. BUILT.
 
-<a id="NET-APT-26"></a>**NET-APT-26** — **Mesh and gateway verify Aptos signatures locally before any simulation**
-([NODE-MESH-16](../node/mesh.md#NODE-MESH-16)): ed25519 over `fullMessage` with the job's `public_key`; the key must be
+<a id="NET-APT-0026"></a>**NET-APT-0026** — **Mesh and gateway verify Aptos signatures locally before any simulation**
+([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): ed25519 over `fullMessage` with the job's `public_key`; the key must be
 the first key (derives the auth key: one cached view read) or ∈ `Account.keys` (one cached resource read); passkeys are
 checked with the existing `p256` crate. SPECIFIED (as built `aptos_op` checks no signature, `mesh/digest.rs:257-266`).
 
 Head-of-line row: Aptos — lane account (ed25519, coin 637) — sequence per lane, one transaction in flight — the subject
 sends no transaction; lanes/nonces live in our Account/Mandate/Market; Block-STM runs different subjects in parallel
-([NET-ALL-03](README.md#NET-ALL-03)).
+([NET-ALL-0003](README.md#NET-ALL-0003)).
 
 Node configuration:
 
@@ -506,7 +506,7 @@ max_gas_amount = 200000
 
 Endpoints (BUILT, scaas-rpc T19): `rpc_urls` and `indexer_url` are read through the crate's family client (16 MiB, depth 64,
 no redirect, 20 s a request; the Indexer API's key to the indexer only). `build`'s reads (the sequence and gas price of the
-simulated transaction, the Account, `pay_check`, the simulate) fail over ([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)):
+simulated transaction, the Account, `pay_check`, the simulate) fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)):
 the next endpoint must answer ledger info with the configured chain id and a block height at or above the one the first endpoint
 last showed; an answer other than 2xx from it (an abort, a refused simulate) decides nothing and a refusal read while it answered
 requeues the job. From the first endpoint only a 400 (the Move VM's answer: an abort, a refused simulate) is its verdict;
@@ -517,7 +517,7 @@ sequence, its balance, the landed fee and `op_consumed` are the first endpoint's
 
 <a id="events"></a>
 
-<a id="NET-APT-10"></a>**NET-APT-10** — **Aptos finality is commit (AptosBFT), indexed by block height; a block with
+<a id="NET-APT-0010"></a>**NET-APT-0010** — **Aptos finality is commit (AptosBFT), indexed by block height; a block with
 missing transactions fails the range.** REST returns only committed state. `final_head` = `block_height` (+
 `block_hash` through `GET /v1/blocks/by_height/{h}`) of `GET /v1`; `block_hash(h)` from the same endpoint; a block scan
 uses `GET /v1/blocks/by_height/{h}?with_transactions=true`; several `rpc_urls` ⇒ quorum as on EVM (minimum
@@ -530,7 +530,7 @@ hash, `tx_hash` = transaction hash, `log_index` = the event's index in the trans
 `sequence_number = 0`, unusable), addresses `0x` + 64 lowercase hex (AIP-40 long form), `amount` as a decimal string.
 BUILT.
 
-<a id="NET-APT-15"></a>**NET-APT-15** — **The Aptos Indexer API is a hint; content is re-read from the fullnode, and the
+<a id="NET-APT-0015"></a>**NET-APT-0015** — **The Aptos Indexer API is a hint; content is re-read from the fullnode, and the
 cursor never passes the indexer's processed version.** Owner decision (hosted Indexer API GraphQL, endpoint per chain;
 for localnet/private chains a self-hosted indexer stack with the same schema, `aptos node run-local-testnet
 --with-indexer-api`, same client). Neither the hosted Indexer API (testnet) nor the localnet stack has an `events`
@@ -547,7 +547,7 @@ hash) and the transaction (type, hash, success, events) must agree across `quoru
 (`quorum = 1` trusts the first endpoint, as on every family). `final_head` = min(REST head, the last block FULLY
 processed by `processor_status.last_success_version`), so the cursor never passes the indexer; `events` errors if the
 indexer has not reached the `last_version` of block `to`. The token list is the node store's per-namespace set that clients push
-(`PUT /v1/tokens/{chain}`; an empty list holds the cursor, [NET-ALL-06](README.md#NET-ALL-06)). The start cursor is a per-chain start block (fullnodes
+(`PUT /v1/tokens/{chain}`; an empty list holds the cursor, [NET-ALL-0006](README.md#NET-ALL-0006)). The start cursor is a per-chain start block (fullnodes
 prune history), else the newest block. BUILT. The hosted indexer is a third party for **completeness** only (owner
 accepted); content is always re-read from the fullnode.
 
@@ -568,7 +568,7 @@ expires with attention). Mitigation if needed (`ponytail:`): hint by `fungible_a
 
 <a id="mandate"></a>
 
-<a id="NET-APT-12"></a>**NET-APT-12** — **An Aptos mandate is opened by an Account key's signature, funded by an
+<a id="NET-APT-0012"></a>**NET-APT-0012** — **An Aptos mandate is opened by an Account key's signature, funded by an
 ordinary `pay`, and its `pay_ref` entries are prunable.** `entry open(owner, seed, delegate_key, max_per_payment,
 max_per_period, period_s, expiry_s, payees: vector<address>, key_nonce, valid_until, public_key, sig, full_message)`:
 the owner signs `MandateInit{domain=b"scaas.mandate.v1", chain_id, account, mandate (derived address), params…,
@@ -579,7 +579,7 @@ contract: mandate, from: owner}`; checks mandate expiry, signature expiry, payee
 (compared by subtraction), `pay_ref` once (`Table<pay_ref, valid_until>`, prunable like lanes); emits
 `PaymentSettled{contract: asset,…}` + `PaidUnderMandate`. BUILT (`mandate::open` takes no `lane` signer).
 
-<a id="NET-APT-18"></a>**NET-APT-18** — **Mandate open, revoke and refund rules.** Open needs no nonce (a named object
+<a id="NET-APT-0018"></a>**NET-APT-0018** — **Mandate open, revoke and refund rules.** Open needs no nonce (a named object
 is created only once); revocation by the delegate OR the owner's Account key (the same `MetaOp{op: revoke}`, through
 `revoke_signed`); a permissionless `refund` after revocation or expiry returns the whole balance of one asset to the
 owner's Account — funds never stick. BUILT.
@@ -588,7 +588,7 @@ owner's Account — funds never stick. BUILT.
 
 <a id="dex"></a>
 
-<a id="NET-APT-11"></a>**NET-APT-11** — **Aptos DEX: one derived `Market` per pair, `min_nonce`/`filled` per market, a
+<a id="NET-APT-0011"></a>**NET-APT-0011** — **Aptos DEX: one derived `Market` per pair, `min_nonce`/`filled` per market, a
 permissionless `sweep`, one pair per transaction.** `Order`: `domain=b"scaas.order.v1", chain_id, market, maker,
 taker (@0x0 = any), sell: address (metadata), buy: address, sell_amount: u64, buy_amount: u64, nonce: u128, expiry: u64,
 max_fee_ppm: u32, flags: u8 (bit0 FOK, bit1 IOC), relayer`; order hash = `sha3_256(bcs(Order))`; signed through the
@@ -599,7 +599,7 @@ market; `fill > 0`, `filled + fill <= sell_amount`, FOK; cross-multiplied price 
 10 000 ppm checked at `set_market`.
 
 Funds move Account → Account (store → store), the fee to `fee_recipient`; the fills
-are the relayer's choice but bounded by the signed limit price and amounts ([NET-ALL-08](README.md#NET-ALL-08)).
+are the relayer's choice but bounded by the signed limit price and amounts ([NET-ALL-0008](README.md#NET-ALL-0008)).
 Events `OrderFilled` ×2 + `Matched`. Cancel: `cancel_signed` (`Cancel{domain=b"scaas.cancel.v1", chain_id, market,
 order_hash}` ⇒ `filled = sell_amount`) and `invalidate_nonces_signed` (`min_nonce` per (maker, market), strictly
 increasing) — touching **that market** only. `entry sweep(market, asset)` is **permissionless**: a market holds nothing
@@ -608,7 +608,7 @@ Differences from EVM: entry functions take no structs, so one pair per transacti
 transactions on several lanes (parallel, atomic **per pair**; a Move script batching is a seam — the relayer would carry
 script bytecode); no relayer fee; IOC closes its remainder inside its own `settle`, as on Sui. BUILT.
 
-<a id="NET-APT-19"></a>**NET-APT-19** — **DEX orders travel as BCS bytes parsed strictly, and a market is a named object
+<a id="NET-APT-0019"></a>**NET-APT-0019** — **DEX orders travel as BCS bytes parsed strictly, and a market is a named object
 of the unordered pair.** `bcs_stream` parsing must consume every byte and re-encode to exactly the input; the market
 seed is `mkt ‖ lo ‖ hi` (sorted pair). BUILT.
 
@@ -622,17 +622,17 @@ holder).
 
 <a id="deploy"></a>
 
-<a id="NET-APT-01"></a>**NET-APT-01** — **The Aptos package is deployed as one object code deployment: one address for
+<a id="NET-APT-0001"></a>**NET-APT-0001** — **The Aptos package is deployed as one object code deployment: one address for
 calls and event types.** Admin = the code-object owner; deploy with `--included-artifacts none` (44 KB; with metadata
 it exceeds the 60 KB single-transaction limit). BUILT.
 
-<a id="NET-APT-20"></a>**NET-APT-20** — **The Aptos package is immutable from deploy.** `Move.toml` `upgrade_policy =
+<a id="NET-APT-0020"></a>**NET-APT-0020** — **The Aptos package is immutable from deploy.** `Move.toml` `upgrade_policy =
 "immutable"`; the code object is deployed with that policy. **Deploy gate:** the publish script (`devnet.sh publish` and
 the production command) reads `0x1::code::PackageRegistry` back at the code-object address and exits 1 unless the
 policy is immutable. The node refuses to activate a chain whose package is upgradeable (`halted`,
-`PROGRAM_UPGRADEABLE`, [NODE-STO-07](../node/store.md#NODE-STO-07)). Consequences: every contract fix is a new deployment
+`PROGRAM_UPGRADEABLE`, [NODE-STO-0007](../node/store.md#NODE-STO-0007)). Consequences: every contract fix is a new deployment
 at a new address with new tokens/Accounts; old Accounts remain spendable through the old package; the DEX admin role
-(code-object owner) is unchanged. Owner ruling 2026-10-07 ([CTR-GEN-02](../contracts/README.md#CTR-GEN-02)), confirmed by
+(code-object owner) is unchanged. Owner ruling 2026-10-07 ([CTR-GEN-0002](../contracts/README.md#CTR-GEN-0002)), confirmed by
 owner ruling 2026-10-28. `Move.toml` `upgrade_policy = "immutable"` is BUILT (owner ruling 2026-10-28); the publish
 script's registry read-back and the node's refusal stay SPECIFIED. Test: the publish script on localnet prints policy 2;
 a node with a `compatible` package ⇒ chain `halted`.
@@ -706,7 +706,7 @@ an ed25519 signature, but one transaction still suffices.
 - The hosted indexer is a third party for completeness (owner accepted); content is re-read from the fullnode.
 - Multi-pair atomic DEX batches: a seam (Move script).
 - A dispatchable FA hook can make `pay` abort (job `reverted`, no funds lost) or force billed out-of-gas loops (hence
-  [NET-APT-21](#NET-APT-21)); clients should register only tested assets.
+  [NET-APT-0021](#NET-APT-0021)); clients should register only tested assets.
 - An issuer with freeze rights can freeze an Account's primary store — the issuer's risk, outside the contract
   (operations note).
 - Copying a transaction from the mempool and front-running it (Aptos has no public mempool API; low risk): our
@@ -735,7 +735,7 @@ an ed25519 signature, but one transaction still suffices.
 
 ## <a id="paymeta-relayfee"></a>Pay-meta and relay fee (metatx split)
 
-Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26) and [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27); decisions CTR-MTX-26 / -27 (commit per family below). Status BUILT unless a line says owed.
+Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026) and [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027); decisions CTR-MTX-0026 / -0027 (commit per family below). Status BUILT unless a line says owed.
 
 - **Pay-meta.** `meta::relay_pay_meta` (`package entry`): `pay_ref = meta_pay_id(salt, meta)`, `lane = pay_lane(pay_ref)`,
   `nonce = 0` derived on chain, then `relay_pay`'s body; the view `pay_meta_check` is the twin of `pay_check`. Once per
@@ -754,12 +754,12 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Chain-id reuse.** `ref` and the `MetaOp` domain carry a 1-byte `chain_id`, not network bytes. A customer chain that reuses
   an Aptos chain id and publishes the package at the same address shares signatures with that chain; give a customer chain
   its own id (or its own package address) before it carries payments.
-- **Upgrade authority.** `upgrade_policy = "immutable"` (NET-APT-20, owner ruling 2026-10-28): nobody can upgrade
+- **Upgrade authority.** `upgrade_policy = "immutable"` (NET-APT-0020, owner ruling 2026-10-28): nobody can upgrade
   `relayfee` or `meta` after the deploy.
 - **Owed.** A two-passkey relay may exceed the 9,200 exec-gas ceiling (unmeasured); measure it on a localnet or testnet
   (TODO.md). Commits: T14 `78c67cff`, fix 1 `d48c51f9`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-aptos` round: the family must support it
-([ARCH-POS-18](../decisions.md#ARCH-POS-18), [CTR-UA-54](../contracts/accounts.md#CTR-UA-54)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions.md#ARCH-POS-0018), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

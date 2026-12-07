@@ -56,7 +56,7 @@ void main() {
   });
 
   test('e2e smoke: a native send prepared, signed, sent and followed to Landed through the binding', () async {
-    // chain_uid is the word block 0 and the chain id derive (NET-ALL-22): keccak256("scaas.chain-uid.v1" || block 0 hash ||
+    // chain_uid is the word block 0 and the chain id derive (NET-ALL-0022): keccak256("scaas.chain-uid.v1" || block 0 hash ||
     // uint256(31337)), by `cast keccak` (anvil's foundry)
     final genesis = ((await rpc(url, 'eth_getBlockByNumber', ['0x0', false])) as Map)['hash'] as String;
     final tag = utf8.encode('scaas.chain-uid.v1').map((b) => b.toRadixString(16).padLeft(2, '0')).join();

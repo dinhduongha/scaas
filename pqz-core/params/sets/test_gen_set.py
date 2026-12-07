@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Negative controls of the set generator and its driver (core-l0 audit: PQP-2, PQP-4, PQP-5, PQP-6, PQP-7, PQP-9,
-PQP-10, F-PQP-1, F-PQP-2, F-PQP-3, F-I-4): each control edits one input in a temporary copy of the files gen_set.py,
+"""Negative controls of the set generator and its driver (core-l0 audit: PQP-0002, PQP-0004, PQP-0005, PQP-0006, PQP-0007, PQP-0009,
+PQP-0010, F-PQP-1, F-PQP-2, F-PQP-3, F-I-4): each control edits one input in a temporary copy of the files gen_set.py,
 ks_check.py and make.sh read, and must see the named failure; the untouched copy passes. Nothing is built: make.sh's
 docker, capped and tools are stubs. Seconds; stdlib only; run by gate-controls.sh.
 
@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 import gen_set as g  # noqa: E402
 
 S, S2, S3 = "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536"
-HANG = 60  # seconds: a generator that has not exited by then is a hang (PQP-7, F-PQP-2's composite q)
+HANG = 60  # seconds: a generator that has not exited by then is a hang (PQP-0007, F-PQP-2's composite q)
 
 
 def tree(t):
@@ -227,7 +227,7 @@ def main():
         lambda t: run(t, sys.executable, "-I", "pqz-core/params/sets/ks_check.py", "--all"),
         0,
     )
-    # PQP-2: a set's vectors absent (not core_only): the write succeeds with zero pins, --check fails
+    # PQP-0002: a set's vectors absent (not core_only): the write succeeds with zero pins, --check fails
     case(
         "PQP-2: no selftest.json: write, then --check fails",
         lambda t: os.remove(os.path.join(t, os.path.relpath(g.vec_dir(S2), REPO), "selftest.json")),
@@ -235,9 +235,9 @@ def main():
         1,
         "no vectors",
     )
-    # PQP-4: an unknown flag is refused, and writes nothing
+    # PQP-0004: an unknown flag is refused, and writes nothing
     case("PQP-4: gen_set.py --chekc refused", nothing, lambda t: gen(t, "--chekc"), 1, "unknown")
-    # PQP-6 / F-I-3: the hint study's record of a set is its own section, matched by q
+    # PQP-0006 / F-I-3: the hint study's record of a set is its own section, matched by q
     case(
         "PQP-6: the set's 'largest s' line removed: s_aud not accepted from the next set's record",
         lambda t: edit(
@@ -254,7 +254,7 @@ def main():
         1,
         "s_aud",
     )
-    # PQP-7: n >= 4 k before the t search (k = n never ends today)
+    # PQP-0007: n >= 4 k before the t search (k = n never ends today)
     case(
         "PQP-7: [pqzh_preset] k = n: an assertion, no endless t search",
         lambda t: (
@@ -315,7 +315,7 @@ def main():
         1,
         "unknown",
     )
-    # PQP-10: ks_check counts per set: a set without headers fails even beside a set with them
+    # PQP-0010: ks_check counts per set: a set without headers fails even beside a set with them
     case(
         "PQP-10: ks_check, one of two sets without headers",
         lambda t: [os.remove(x) for x in glob.glob(os.path.join(t, "pqz-core/params/sets", S2, "pqz_*_params.h"))],
@@ -332,9 +332,9 @@ def main():
         1,
         "ks_check",
     )
-    # PQP-9: a failing move of the new headers fails the step
+    # PQP-0009: a failing move of the new headers fails the step
     case("PQP-9: make.sh codegen, the move of the new headers fails", nothing, codegen(mv_fails=True), 1, "moving")
-    # PQP-5: a PQZ_TOOLS checkout must be at the pinned commit; the record names it
+    # PQP-0005: a PQZ_TOOLS checkout must be at the pinned commit; the record names it
     case(
         "PQP-5: PQZ_TOOLS at the pinned commits (control): the step names the override",
         nothing,

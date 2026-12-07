@@ -8,7 +8,7 @@ decided** except the owner's corrections of 2026-12-02, marked "owner". A Vietna
 
 **Status (2026-12-04): specified.** The owner's answers below and the rulings of 2026-12-04 are written up as
 [superpowers/specs/2026-12-04-public-wraps.md](../superpowers/specs/2026-12-04-public-wraps.md) (decisions
-[CTR-TOK-32](../decisions.md#CTR-TOK-32) and [ARCH-POS-38](../decisions.md#ARCH-POS-38)). Where this note and the spec
+[CTR-TOK-0032](../decisions.md#CTR-TOK-0032) and [ARCH-POS-0038](../decisions.md#ARCH-POS-0038)). Where this note and the spec
 differ, the spec stands: the entry is `createPublicWraps(underlying, kind)` in `OpenFactory` (one call, the three
 decimals), the read `publicWraps(underlying)`, the config is built by the token release, the pool field has three
 states and is on by default, and the factory has 574 B left, not 312 B (§6 was measured before the lever of 2026-12-02).
@@ -78,11 +78,11 @@ The init paths:
 
 ### 1.3 The existing rule
 
-[CTR-TOK-16](../contracts/token-wrappers.md#CTR-TOK-16): "one wrapper per creator, looked up by `(creator,
+[CTR-TOK-0016](../contracts/token-wrappers.md#CTR-TOK-0016): "one wrapper per creator, looked up by `(creator,
 underlying)`"; there is no "official" wrapper, and a function answering "which is *the* xDAI wrapper" would lie.
-[CTR-TOK-17](../contracts/token-wrappers.md#CTR-TOK-17): provenance instead of gatekeeping. [CTR-TOK-15](../contracts/token-wrappers.md#CTR-TOK-15):
-SCaaS deploys the factory, not tokens. A public default wrap needs a **Change to CTR-TOK-16**: `publicWrapOf(U, kind, d)`
-answers "the wrap the public creator made", a fact of provenance, not an endorsement; CTR-TOK-17 and CTR-TOK-15 stand as
+[CTR-TOK-0017](../contracts/token-wrappers.md#CTR-TOK-0017): provenance instead of gatekeeping. [CTR-TOK-0015](../contracts/token-wrappers.md#CTR-TOK-0015):
+SCaaS deploys the factory, not tokens. A public default wrap needs a **Change to CTR-TOK-0016**: `publicWrapOf(U, kind, d)`
+answers "the wrap the public creator made", a fact of provenance, not an endorsement; CTR-TOK-0017 and CTR-TOK-0015 stand as
 they are (the community creates the wraps).
 
 ## 2. Kinds, feature bits, roles, admin
@@ -90,7 +90,7 @@ they are (the community creates the wraps).
 **Kinds.** The entry creates kind 3 `WRAPPED_ZETHER` and kind 5 `WRAPPED_PQZ` only; every other value of `TokenKind`
 (0, 1, 2, 4, 6, 7, 8-13) is refused (`KindNotPublic`). **Class** `CLASS_TOKEN = 1`.
 
-**Bands** ([CTR-GOV-10](../decisions.md#ctr-gov-10--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)):
+**Bands** ([CTR-GOV-0010](../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)):
 bits 0-127 are SCaaS's, one meaning everywhere (`GovernanceBits.sol`); bits 128-255 belong to each application. The
 public wrap uses **two bits, both in band 0-127: bit 0 `PAYABLE` and bit 17 `RESCUABLE`**; none of band 128-255. Valid
 masks: kind 5 `WRAPPED_BITS | PQZ_KIND_BITS | AUDITOR_BITS` = bits 0, 1, 3, 4, 17, 24, 25, 26, 27, 31, 32
@@ -142,7 +142,7 @@ the reserve, never moves; for any other asset (a stray token sent by mistake, th
 other leg's balance must be unchanged (`RescueTouchedLeg`). The destination is `rescueTo`, written once at init, no
 writer after; `rescueTo = 0` with bit 17 stores `RescueLib.SCAAS_DEV_RESCUE` (`GovernanceLib.sol:128`,
 `RescueLib.sol:20-25`), the `RescueVault` at a fixed CREATE2 address
-([CTR-GOV-25](../decisions.md#CTR-GOV-25), [CTR-GOV-06](../decisions.md#ctr-gov-06--rescue-to-an-immutable-rescueto)).
+([CTR-GOV-0025](../decisions.md#CTR-GOV-0025), [CTR-GOV-0006](../decisions.md#ctr-gov-0006--rescue-to-an-immutable-rescueto)).
 Proposed `rescueTo = 0`.
 
 **Roles** (`GovernanceLib.Roles`, `GovernanceLib.sol:38-45`), all `0`: `minter` (bit 1), `rateAdmin` (bit 3), `guardian`
@@ -157,7 +157,7 @@ admin grants. **Admin `0`**: no administration ever (`IFactoryToken.sol:138`); `
 |---|---|---|---|---|---|
 | `name` | string | display | any | `"Public PQZ wrap of " + S + " (" + d + " decimals)"`, Zether: `"Public Zether wrap of …"` | display only |
 | `symbol` | string | display | any | PQZ `"pq" + S + "." + d`, Zether `"zt" + S + "." + d` | display only |
-| `decimals` | uint8 | the wrap's decimals, display ([CTR-TOK-08](../contracts/token-wrappers.md#CTR-TOK-08)) | any | **`d`** ∈ {0, 2, 6} | owner: the variant is the decimals |
+| `decimals` | uint8 | the wrap's decimals, display ([CTR-TOK-0008](../contracts/token-wrappers.md#CTR-TOK-0008)) | any | **`d`** ∈ {0, 2, 6} | owner: the variant is the decimals |
 | `features` | uint256 | §2 | the kind's mask | `0x20001` | §2 |
 | `lockedFeatures` | uint256 | §2 | subset of `features` | `0x20001` | §2 |
 | `admin` | bytes32 | administration | any id, 0 = none | `0` | no administration |
@@ -186,7 +186,7 @@ With an underlying of `D` decimals and a variant of `d` decimals, **one wrap uni
   Zether paths assumes 1:1: wrap-shield needs the minted amount to be a multiple of `shieldScale`
   (`WrappedPqzTokenCore.sol:97-106`), unshield-unwrap pays `⌊amount · shieldScale · den / num⌋`.
 - **Decimals and `shieldScale`:** proposed wrap `decimals = d` and **`shieldScale = 1`**, so a public unit and a shielded
-  unit are the same `10^(D − d)` underlying units ([CTR-ZTH-04](../contracts/zether.md#CTR-ZTH-04): `shieldScale =
+  unit are the same `10^(D − d)` underlying units ([CTR-ZTH-0004](../contracts/zether.md#CTR-ZTH-0004): `shieldScale =
   10^(decimals − keep)` with `keep = decimals = d`). The code allows any `shieldScale ≥ 1` and any `decimals`; this choice
   leaves no public dust between the two sides and makes `d` visible as the token's own `decimals()`.
 - **Refusals:** `D < d` (`UnderlyingDecimalsBelow(D, d)`); `D − d > 28`, since `10^29 > 2^96 − 1` (the leg would revert
@@ -200,19 +200,19 @@ With an underlying of `D` decimals and a variant of `d` decimals, **one wrap uni
 |---|---|---|---|---|---|
 | `shieldScale` | uint256 | public units per shielded unit | `≥ 1`, `maxShielded · shieldScale` no overflow | `1` | §3.2 |
 | `maxShielded` | uint256 | total shielded cap | `1 … 2^62` | `2^62` | the largest; no admin to raise it |
-| `confidentialFee` | uint256 | inner fee per confidential transfer, to the beneficiary UA ([CTR-ZTH-05](../contracts/zether.md#CTR-ZTH-05)) | `< 2^64`, `< maxShielded` | `0` | a price fixed for ever with nobody to change it; relayers are paid by the envelope's fee |
+| `confidentialFee` | uint256 | inner fee per confidential transfer, to the beneficiary UA ([CTR-ZTH-0005](../contracts/zether.md#CTR-ZTH-0005)) | `< 2^64`, `< maxShielded` | `0` | a price fixed for ever with nobody to change it; relayers are paid by the envelope's fee |
 | `minDecoyFee` | uint256 | least per-leg decoy fee | `< 2^64` | `0` | the default; a sender may pay more |
 | `disclosureMode` | uint8 | 0 `BUNDLE`, 1 `COMPACT` | `≤ 1` | `0 BUNDLE` | the default |
 | `auditorMode`, `auditorKey` | uint8, bytes | auditor | `NONE` iff empty key | `0 NONE`, empty | an auditor is a party; none on a public wrap |
-| `pqzVerifyMode` | uint8 | 0 `PRECOMPILE`, 1 `OFFCHAIN` | `≤ 1` | `0 PRECOMPILE` | the registry key class ([CTR-PQZ-37](../contracts/pq-zero-knowledge.md#CTR-PQZ-37)); `OFFCHAIN` needs a verifier operator |
+| `pqzVerifyMode` | uint8 | 0 `PRECOMPILE`, 1 `OFFCHAIN` | `≤ 1` | `0 PRECOMPILE` | the registry key class ([CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)); `OFFCHAIN` needs a verifier operator |
 | `pqzVerifierUA`, `pqzVerifierFixed` | bytes32, bool | `OFFCHAIN` only | 0 / false under `PRECOMPILE` | `0`, `false` | required by the mode |
 | `verifierFee`, `verifierFeeMax` | uint64 | `OFFCHAIN` only | 0 under `PRECOMPILE` | `0`, `0` | required by the mode |
 | `pqzOwnKey`, `pqzOpening` | bool | key class | both false under `PRECOMPILE` | `false`, `false` | class `registry`, no per-token key |
-| `proofStore` | uint8 | 0 `NONE`, 1 `LOG` ([CTR-PQZ-35](../contracts/pq-zero-knowledge.md#CTR-PQZ-35)) | `≤ 1` | `0 NONE` | bit 24 clear fixes it for ever; the proof stays in the transaction's calldata; `LOG` costs every debit gas |
-| `pqzPool` (pool release) | `PqzPoolConfig` | [PQP-1](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-1) | PQP-2 | `enabled = true`, the spec's defaults: `hashMatrix 0` Cauchy MDS, `hashKind 0` algebraic, `ragequitMode 0 LINEAGE`, `associationMode 0 ALL` (`CHAIN_DERIVED` is refused on kind 5), `aspUA 0`, `auditorLink false` (no auditor), `denominations` empty (no public deposits), `maxFee 0` | no operator anywhere; on our set `n2304-kmax4096` with `PRECOMPILE` these give the one-transaction hidden withdraw (PQP-3) |
+| `proofStore` | uint8 | 0 `NONE`, 1 `LOG` ([CTR-PQZ-0035](../contracts/pq-zero-knowledge.md#CTR-PQZ-0035)) | `≤ 1` | `0 NONE` | bit 24 clear fixes it for ever; the proof stays in the transaction's calldata; `LOG` costs every debit gas |
+| `pqzPool` (pool release) | `PqzPoolConfig` | [PQP-0001](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-0001) | PQP-0002 | `enabled = true`, the spec's defaults: `hashMatrix 0` Cauchy MDS, `hashKind 0` algebraic, `ragequitMode 0 LINEAGE`, `associationMode 0 ALL` (`CHAIN_DERIVED` is refused on kind 5), `aspUA 0`, `auditorLink false` (no auditor), `denominations` empty (no public deposits), `maxFee 0` | no operator anywhere; on our set `n2304-kmax4096` with `PRECOMPILE` these give the one-transaction hidden withdraw (PQP-0003) |
 
 **Parameter set:** the release's (§1.2); the SCaaS chains run `n2304-kmax4096`. A pool token is refused at
-`n2816-kmax65536` (`PoolUnsupportedSet`, PQP-2). **Cap in whole units:** `2^62 ≈ 4.6 × 10^18` shielded units, so about
+`n2816-kmax65536` (`PoolUnsupportedSet`, PQP-0002). **Cap in whole units:** `2^62 ≈ 4.6 × 10^18` shielded units, so about
 `4.6 × 10^18` whole units at `d = 0`, `4.6 × 10^16` at `d = 2`, `4.6 × 10^12` at `d = 6`.
 
 ### 3.4 Kind 3, `WRAPPED_ZETHER` (`ConfidentialConfig`)
@@ -220,13 +220,13 @@ With an underlying of `D` decimals and a variant of `d` decimals, **one wrap uni
 | Field | Type | Meaning | Code range | Public wrap | Reason |
 |---|---|---|---|---|---|
 | `shieldScale` | uint256 | as kind 5 | `≥ 1` | `1` | §3.2 |
-| `maxShielded` | uint256 | total cap, = `maxDecryptableShielded()` ([CTR-ZTH-26](../contracts/zether.md#CTR-ZTH-26)) | `1 … 2^54` | `2^54` | the largest; every balance stays BSGS-decryptable |
+| `maxShielded` | uint256 | total cap, = `maxDecryptableShielded()` ([CTR-ZTH-0026](../contracts/zether.md#CTR-ZTH-0026)) | `1 … 2^54` | `2^54` | the largest; every balance stays BSGS-decryptable |
 | `confidentialFee` | uint256 | inner fee | `< 2^64`, `< maxShielded` | `0` | as kind 5 |
 | `minDecoyFee` | uint256 | least decoy fee, 16 legs at most | `confidentialFee + 16 · minDecoyFee < 2^64`, `< maxShielded` | `0` | as kind 5 |
 | `disclosureMode` | uint8 | `BUNDLE` / `COMPACT` | `≤ 1` | `0 BUNDLE` | the default |
 | `auditorMode`, `auditorKey` | uint8, bytes | auditor | `NONE` iff empty | `0 NONE`, empty | as kind 5 |
 | every PQZ field | — | another kind's | must be zero (`ConfigFieldForOtherKind(4)`) | zero | required |
-| `zetherPool` (pool release) | `ZetherPoolConfig` | ZAP-1 of the [Zether pool spec](../superpowers/specs/2026-11-30-zether-anonymity-pool.md) | ZAP-2 | `enabled = true`, `denominations` empty, `ragequitMode 0 LINEAGE`, `auditorLink false`, `associationMode 0 ALL`, `aspUA 0`, `depositProofSystem 0` CP-PLONK / KZG | the spec's defaults, no operator |
+| `zetherPool` (pool release) | `ZetherPoolConfig` | ZAP-0001 of the [Zether pool spec](../superpowers/specs/2026-11-30-zether-anonymity-pool.md) | ZAP-0002 | `enabled = true`, `denominations` empty, `ragequitMode 0 LINEAGE`, `auditorLink false`, `associationMode 0 ALL`, `aspUA 0`, `depositProofSystem 0` CP-PLONK / KZG | the spec's defaults, no operator |
 
 **Chain:** the release's Zether verifier must run (EIP-2537; `VerifierUnsupportedOnThisChain`). **Cap in whole units:**
 `2^54 ≈ 1.8 × 10^16`: about `1.8 × 10^16` whole units at `d = 0`, `1.8 × 10^14` at `d = 2`, `1.8 × 10^10` (18 billion) at
@@ -256,9 +256,9 @@ multiple); that remainder stays locked, as today, stated.
 | `decimals()` readable, `≤ 255` | `_addLeg` (`DecimalsUnreadable`) | as is; plus `D ≥ d`, `D − d ≤ 28` (§3.2) |
 | A registered SCaaS token with bit 6 or 21 | refused by `_addLeg` | as is |
 | A SCaaS confidential token (kinds 2, 3, 4, 5, 10, 11, 12, 13 of this factory) | accepted | **refuse** (`UnderlyingConfidential`): the creator reads `isToken(U)` and `versionOf(U)`; a public wrap of a confidential token is a second cap and a nesting with no use |
-| SCaaS plain and regulated public kinds 0, 1, 8, 9 | accepted (EOAs wrap by signature, [CTR-TOK-20](../contracts/token-wrappers.md#CTR-TOK-20)) | accept; a regulated issuer can freeze the wrap's reserve: disclosure, as for an outside stablecoin |
-| Fee on transfer, charged from the amount | supported: the wrap credits the measured delta (`WrappedLib.sol:365-368`) | supported, disclosed ([CTR-TOK-11](../contracts/token-wrappers.md#CTR-TOK-11)) |
-| Fee charged to the sender on top; rebasing | unsupported, undetectable at creation; a negative rebase stops wraps (`ReserveShortfall`) | as CTR-TOK-11; no guardian exists to disable a broken leg, so the client warns before every wrap |
+| SCaaS plain and regulated public kinds 0, 1, 8, 9 | accepted (EOAs wrap by signature, [CTR-TOK-0020](../contracts/token-wrappers.md#CTR-TOK-0020)) | accept; a regulated issuer can freeze the wrap's reserve: disclosure, as for an outside stablecoin |
+| Fee on transfer, charged from the amount | supported: the wrap credits the measured delta (`WrappedLib.sol:365-368`) | supported, disclosed ([CTR-TOK-0011](../contracts/token-wrappers.md#CTR-TOK-0011)) |
+| Fee charged to the sender on top; rebasing | unsupported, undetectable at creation; a negative rebase stops wraps (`ReserveShortfall`) | as CTR-TOK-0011; no guardian exists to disable a broken leg, so the client warns before every wrap |
 
 ## 5. The entry
 
@@ -267,7 +267,7 @@ multiple); that remainder stays locked, as today, stated.
 - **(A) An entry in `OpenFactory`**, creator id `pad(address(this))` (the factory never calls itself and holds no key,
   so no caller can reach that id). It does not fit the factory's size line (§6) without a linked library, needs a
   factory rebuild (a new factory address, so a chain reset), and must build `initArgs` for one `TokenConfig` encoding in
-  immutable code: the pool changes that encoding (PQP-1, ZAP-1), and the factory cannot know which release takes which
+  immutable code: the pool changes that encoding (PQP-0001, ZAP-0001), and the factory cannot know which release takes which
   encoding without an admin list.
 - **(B) A separate ownerless creator, `PublicWrapCreator`**, that calls the existing `createToken`. Its creator id is
   `pad(PublicWrapCreator)`; only it can produce that id (`_creatorId`, `OpenFactory.sol:1089`), so its addresses cannot be
@@ -317,11 +317,11 @@ contract PublicWrapCreator {
 ## 6. Timing, dependencies, size
 
 **Timing (owner 2026-12-02, decided):** the public wrap waits until the anonymity pool is built; this note comes first.
-The reason in the code: the pool is a `ConfidentialConfig` field read once at `initialize` and immutable (PQP-1, ZAP-1),
+The reason in the code: the pool is a `ConfidentialConfig` field read once at `initialize` and immutable (PQP-0001, ZAP-0001),
 so a wrap created before the pool release never gets a pool, and the pool release changes `TokenConfig`'s encoding.
 
 **Dependencies:** the pool releases of kinds 3 and 5 (PQZ pool spec, Zether pool spec, both SPECIFIED, not built); the
-`WrappedLib` remainder change (§3.5) in the same releases; the CTR-TOK-16 Change (§1.3); for kind 5 the PQZ precompile on
+`WrappedLib` remainder change (§3.5) in the same releases; the CTR-TOK-0016 Change (§1.3); for kind 5 the PQZ precompile on
 the chain (`PRECOMPILE`), for kind 3 EIP-2537.
 
 **Size:** `size-baseline.json` pins `OpenFactory` at **34,974 B**, form `plain`. The 131,072 B runtime ceiling
@@ -341,8 +341,8 @@ is the owner's to approve. Under (B) the factory does not change; `PublicWrapCre
 3. **A chain without the PQZ precompile:** no public PQZ wrap there (only Zether, where EIP-2537 runs), or a public PQZ
    wrap in `OFFCHAIN` mode with a verifier UA fixed for ever? Recommended none: a fixed verifier is an operator the wrap
    can never leave; anyone may still create an `OFFCHAIN` wrap of its own through `createToken`, so the kind stays
-   available on that chain ([ARCH-POS-18](../decisions.md#ARCH-POS-18)).
-4. **The CTR-TOK-16 Change:** accept a lookup that names the public creator's wrap of `(U, kind, d)`? Recommended yes,
+   available on that chain ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)).
+4. **The CTR-TOK-0016 Change:** accept a lookup that names the public creator's wrap of `(U, kind, d)`? Recommended yes,
    worded as provenance ("the wrap the public creator made"), never as "official".
 
 **Owner answers (2026-12-02).**
@@ -350,5 +350,5 @@ is the owner's to approve. Under (B) the factory does not change; `PublicWrapCre
    the size lever the entry needs is the owner's call, asked with measured sizes when the spec is written.
 2. Remainder: **pull only the multiple**; the rest stays with the sender (`WrappedLib`, every wrapped kind).
 3. A chain without the PQZ precompile: **no public PQZ wrap**; the public wraps there are Zether only.
-4. CTR-TOK-16: **accepted** as a provenance lookup ("the wrap the public creator made"), never "official". Bit 0
+4. CTR-TOK-0016: **accepted** as a provenance lookup ("the wrap the public creator made"), never "official". Bit 0
    `PAYABLE` and bit 17 `RESCUABLE` set and locked (`features = lockedFeatures = 0x20001`) confirmed.

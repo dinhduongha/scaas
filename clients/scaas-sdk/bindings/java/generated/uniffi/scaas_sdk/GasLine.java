@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+ * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
  * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
  * columns. Within one table no two verify rows share signer, registry, path, depth and write.
  */

@@ -1,5 +1,5 @@
 //! The PQZL C core (libpqz, feature `pqzl-c`; the reference and the differential oracle since the Rust backend became
-//! the default, CTR-PQZ-09), behind one process-wide lock (STATUS.md Open 6: the core keeps its arena, base mark,
+//! the default, CTR-PQZ-0009), behind one process-wide lock (STATUS.md Open 6: the core keeps its arena, base mark,
 //! sticky error and the specialised verifier's tables in globals); every libpqz call goes through `with_core`, which
 //! takes the lock and runs the call on the worker (`super::on_worker`). The arena is never re-allocated on the verify
 //! path.
@@ -34,7 +34,7 @@ pub static TEST_ARENA_BYTES: AtomicUsize = AtomicUsize::new(0);
 #[cfg(feature = "test-hooks")]
 pub static TEST_ARENA_FILL: AtomicU32 = AtomicU32::new(0);
 
-/// Verify-only arena: owner 2026-10-16 (decisions.md CTR-PQZ-10, P6-ANON L-3), 512 MiB once op 7 is in (S3); before
+/// Verify-only arena: owner 2026-10-16 (decisions.md CTR-PQZ-0010, P6-ANON L-3), 512 MiB once op 7 is in (S3); before
 /// it 144 MiB for the six forms (run `ffi1f2`: adversarial peak 95,169,680 B). `tests/verify_only.rs` measures the
 /// peak over the whole adversarial corpus with every form's and every op 7 shape's keys and SV tables kept, as in a
 /// long-running node, and asserts a margin ≥ 1.5 × (STATUS.md, run `s3a`).
@@ -374,7 +374,7 @@ pub fn enc_group_seed(seed_enc: &[u8; 32], g: usize) -> [u8; 32] {
     out
 }
 
-/// An opening token's leg seed (spec K3-4, `pqz_enc_leg_seed`), `pkt_hash` = keccak256(pk_t). Pure hashing.
+/// An opening token's leg seed (spec K3-0004, `pqz_enc_leg_seed`), `pkt_hash` = keccak256(pk_t). Pure hashing.
 pub fn enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]) -> [u8; 32] {
     let mut out = [0u8; 32];
     // SAFETY: three 32-byte inputs and a 32-byte output; no global state

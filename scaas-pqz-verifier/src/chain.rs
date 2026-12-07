@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chain behind a small trait: a list of nodes ([ARCH-POS-15](../../docs/decisions.md#ARCH-POS-15)), each read by
+//! The chain behind a small trait: a list of nodes ([ARCH-POS-0015](../../docs/decisions.md#ARCH-POS-0015)), each read by
 //! `eth_call` and `eth_getCode` at a block the caller names. The service reads one request from one node at one block and
 //! fails over in the configured order; the tests answer it with fixed views.
 
@@ -24,7 +24,7 @@ pub enum ChainError {
 }
 
 /// The block a read names: a number (the failover path, as before) or a header's hash (EIP-1898 with `requireCanonical`, every
-/// read of an agreed request, CLI-RPC-12).
+/// read of an agreed request, CLI-RPC-0012).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Block {
     Number(u64),
@@ -65,7 +65,7 @@ pub trait Chain: Send + Sync {
 pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The operator's JSON-RPC endpoints (`rpc_urls`), in order, each read under `timeout`: per-index access to
-/// `scaas_rpc::evm::EvmPool`'s providers, on the crate's bounded transport (CLI-RPC-07: an answer above 16 MiB or deeper than
+/// `scaas_rpc::evm::EvmPool`'s providers, on the crate's bounded transport (CLI-RPC-0007: an answer above 16 MiB or deeper than
 /// 64 is that node's failure; no redirect is followed). The service's own failover stays `Service::on_nodes`.
 pub struct Rpc {
     pool: EvmPool,
@@ -89,8 +89,8 @@ impl Rpc {
         Self::connect_within(urls, chain_id, RPC_TIMEOUT).await
     }
 
-    /// As [`Rpc::connect`], and every endpoint's block 0 hash, with `chain_id`, derives the pinned `chain_uid` (NET-ALL-22; T13
-    /// S11, CLI-RPC-03: the pool's identity check, run at start; an endpoint without block 0 is refused,
+    /// As [`Rpc::connect`], and every endpoint's block 0 hash, with `chain_id`, derives the pinned `chain_uid` (NET-ALL-0022; T13
+    /// S11, CLI-RPC-0003: the pool's identity check, run at start; an endpoint without block 0 is refused,
     /// `ChainIdentityUnreadable`). The service starts with this.
     pub async fn connect_pinned(
         urls: &[String],
@@ -169,7 +169,7 @@ impl Rpc {
     }
 }
 
-/// The crate's classifier (CLI-RPC-50 Q5, `scaas_rpc::evm::classify`): revert data, a "revert", or an execution error that is
+/// The crate's classifier (CLI-RPC-0050 Q5, `scaas_rpc::evm::classify`): revert data, a "revert", or an execution error that is
 /// not a node's own limit is a revert, its data kept as bytes (possibly empty); any other error answer (`header not found`, a
 /// pruned state, a rate limit, a node's own timeout) and no answer are the node's, so the request fails over.
 fn classify(e: TransportError) -> ChainError {

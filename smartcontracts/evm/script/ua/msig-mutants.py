@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""TODO 3ze (CTR-UA-44, spec section 8; anchors repaired 2026-11-26 after the registry split and CTR-UA-74): every mutant of `updateMsig` and the current-structure readers alone on a clean tree,
+"""TODO 3ze (CTR-UA-0044, spec section 8; anchors repaired 2026-11-26 after the registry split and CTR-UA-0074): every mutant of `updateMsig` and the current-structure readers alone on a clean tree,
 `forge test` of test/ua/UARegistryMsigUpdate.t.sol through `scripts/capped`, the file restored byte-equal (sha256 checked) after each.
 One line per mutant: `mutant | red tests | rc` (rc 1 = killed). Resumes: a mutant already in `<runs>/mutants.txt` is skipped. Full
 output in git-ignored `.log` files under `<runs>/mutants/`. The runner is script/wraplimit/mutants.py's.

@@ -17,7 +17,7 @@ pub struct EntryPoint {
 pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-30, PLANNED); the router's two pool exclusions (CTR-GOV-34) wait for their SDK entry points, which are
+/// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are
 /// the anonymity design's layer L4 (PLANNED).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),

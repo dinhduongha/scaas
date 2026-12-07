@@ -21,7 +21,7 @@ pub fn next_range(cursor: u64, safe: u64, max_span: u64) -> Option<(u64, u64)> {
     (safe > cursor).then(|| (cursor + 1, safe.min(cursor + max_span)))
 }
 
-/// Endpoint chính luôn được đếm; `others` là các endpoint độc lập còn lại (moved to `scaas_rpc::pool`, NODE-IDX-01).
+/// Endpoint chính luôn được đếm; `others` là các endpoint độc lập còn lại (moved to `scaas_rpc::pool`, NODE-IDX-0001).
 pub use scaas_rpc::pool::quorum_ok;
 
 #[cfg(test)]

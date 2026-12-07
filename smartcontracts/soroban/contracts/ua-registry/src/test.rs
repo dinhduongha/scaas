@@ -108,7 +108,7 @@ pub(crate) fn kem_key(env: &Env, pk: &[u8]) -> KemKey {
     }
 }
 
-/// The typed form of CTR-UA-09 key data; `None` when the bytes are no structure at all (no typed call can send them).
+/// The typed form of CTR-UA-0009 key data; `None` when the bytes are no structure at all (no typed call can send them).
 pub(crate) fn structure_of(env: &Env, kd: &[u8]) -> Option<MsigStructure> {
     if kd.len() < 4 || (kd.len() - 4) % 36 != 0 {
         return None;
@@ -276,7 +276,7 @@ pub(crate) fn ml(seed: u8) -> Sk {
         &ml_dsa::Seed::from([seed; 32]),
     )))
 }
-/// An in-test `mldsa87` key (CTR-UA-39): a member of an `msig` and a signer like `ml`.
+/// An in-test `mldsa87` key (CTR-UA-0039): a member of an `msig` and a signer like `ml`.
 pub(crate) fn ml87(seed: u8) -> Sk {
     Sk::Ml87(std::boxed::Box::new(ml_dsa::SigningKey::from_seed(
         &ml_dsa::Seed::from([seed; 32]),
@@ -407,7 +407,7 @@ pub(crate) struct Msig {
     ids: StdVec<[u8; 32]>,
 }
 
-/// CTR-UA-09 key data, members sorted by id.
+/// CTR-UA-0009 key data, members sorted by id.
 pub(crate) fn msig(env: &Env, threshold: u16, members: &[(u16, [u8; 32], u16)]) -> Msig {
     let mut m = members.to_vec();
     m.sort_by_key(|x| x.1);
@@ -463,7 +463,7 @@ impl Msig {
     ) -> BytesN<32> {
         c.register_msig(&self.s, &no_attrs(env), pop, &Bytes::new(env), &None)
     }
-    /// `typed(UAMembership{ua, member})` (CTR-UA-37).
+    /// `typed(UAMembership{ua, member})` (CTR-UA-0037).
     pub(crate) fn membership(&self, env: &Env, member: &[u8; 32]) -> BytesN<32> {
         membership_digest(env, &self.ua, &n(env, *member)).to_bytes()
     }
@@ -595,8 +595,8 @@ fn register_disabled_kind_refused() {
     let relayer = Address::generate(&env);
     let c = deploy(&env, &[relayer.clone()]);
     let (d, none) = (b(&env, &[1; 32]), Bytes::new(&env));
-    // 0x0135 fndsa1024: EVM first (CTR-UA-40), refused here until its Soroban round; 0x0136 is no kind. 0x0134 mldsa87 is
-    // enabled (owner 2026-12-03, ARCH-POS-18: `verify_sig_ml_dsa_87`), `register_mldsa87_chain`
+    // 0x0135 fndsa1024: EVM first (CTR-UA-0040), refused here until its Soroban round; 0x0136 is no kind. 0x0134 mldsa87 is
+    // enabled (owner 2026-12-03, ARCH-POS-0018: `verify_sig_ml_dsa_87`), `register_mldsa87_chain`
     for kind in [
         0x0001, 0x0011, 0x0012, 0x0109, 0x0114, 0x0135, 0x0136, 0x0140, 0x0142, 0x0143,
     ] {
@@ -618,7 +618,7 @@ fn register_disabled_kind_refused() {
     }
 }
 
-/// `mldsa87` (0x0134, CTR-UA-39) is a `Chain` kind (owner 2026-12-03, ARCH-POS-18: Protocol 30's `verify_sig_ml_dsa_87`): its
+/// `mldsa87` (0x0134, CTR-UA-0039) is a `Chain` kind (owner 2026-12-03, ARCH-POS-0018: Protocol 30's `verify_sig_ml_dsa_87`): its
 /// `portable.json` row registers, verified by the chain whatever the relayer; a PQ holder, so the KEM and PQZ attributes of
 /// `ua_portable_kem_from_vectors` / `ua_portable_set_pqz_key_from_vectors` take it.
 #[test]
@@ -653,7 +653,7 @@ fn register_mldsa87_chain() {
     assert_eq!(short.refused(&c), Error::Pop);
 }
 
-/// A PQ-eligible `msig` of one `mldsa87` member (CTR-UA-39 Q5: a member on Soroban since its round): its `pop` and a signature
+/// A PQ-eligible `msig` of one `mldsa87` member (CTR-UA-0039 Q5: a member on Soroban since its round): its `pop` and a signature
 /// are the member's ML-DSA-87 signatures, checked by the chain.
 #[test]
 fn msig_mldsa87_member() {
@@ -876,13 +876,13 @@ fn msig_member_unknown_refused() {
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
         Error::MemberUnknown
     );
-    // mldsa87 (0x0134, CTR-UA-39 Q5) is a member kind since its Soroban round: an unregistered one is unknown, not `KeyData`
+    // mldsa87 (0x0134, CTR-UA-0039 Q5) is a member kind since its Soroban round: an unregistered one is unknown, not `KeyData`
     let m = msig(&env, 1, &[(0x0134, [0x77; 32], 1)]);
     assert_eq!(
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
         Error::MemberUnknown
     );
-    // fndsa1024 (0x0135, CTR-UA-40) the same
+    // fndsa1024 (0x0135, CTR-UA-0040) the same
     let m = msig(&env, 1, &[(0x0135, [0x77; 32], 1)]);
     assert_eq!(
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
@@ -890,7 +890,7 @@ fn msig_member_unknown_refused() {
     );
 }
 
-/// `pq_eligible`'s PQ range is EVM's `0x0130`–`0x0135` (CTR-PQZ-12, `UAStore.isPq`), both ends, on the key data alone: a
+/// `pq_eligible`'s PQ range is EVM's `0x0130`–`0x0135` (CTR-PQZ-0012, `UAStore.isPq`), both ends, on the key data alone: a
 /// `fndsa1024` (0x0135) member is not a member here yet, but its round inherits the bound (review A-3).
 #[test]
 fn pq_eligible_range_is_evm_range() {
@@ -1168,7 +1168,7 @@ fn msig_soroban_native_member_host_auth() {
     let empty_slot = msig_auth(&env, &[(0, vec![], vec![])]);
     m.register(&env, &c, &SVec::new(&env));
     assert!(c.record_of(&m.ua).unwrap().signable);
-    // CTR-UA-37: the member accepts first, by the same host auth
+    // CTR-UA-0037: the member accepts first, by the same host auth
     let accept: SVec<Val> = (
         m.ua.clone(),
         n(&env, PURPOSE_MEMBERSHIP),
@@ -1468,7 +1468,7 @@ fn mldsa_costs(env: &Env, c: &UaRegistryClient) -> StdVec<(&'static str, (u64, u
         .collect()
 }
 
-/// The ML-DSA rows on the native unit host (the contract's Rust, host functions metered; NET-SOR-24).
+/// The ML-DSA rows on the native unit host (the contract's Rust, host functions metered; NET-SOR-0024).
 #[test]
 fn mldsa_register_and_authorize_cost() {
     let (env, c) = setup();
@@ -1868,7 +1868,7 @@ fn msig_require_authorized_keeps_rule() {
     );
 }
 
-/// U8S-D2, as EVM (CTR-UA-07): `ed25519` (2) + `mldsa65#1` (1), threshold 2: the classical weight reaches the threshold,
+/// U8S-D2, as EVM (CTR-UA-0007): `ed25519` (2) + `mldsa65#1` (1), threshold 2: the classical weight reaches the threshold,
 /// so an empty `pop` registers (`Chain`, signable by member weight) and a member-signed `pop` is `Pop`.
 #[test]
 fn msig_classical_dominant_empty_pop() {

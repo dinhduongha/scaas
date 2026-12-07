@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-SDK-36 (reviews A-4, D-4): the crate signs a record in one place. Every `.sign(` of `src/` is the SDK's signing call in
+//! CLI-SDK-0036 (reviews A-4, D-4): the crate signs a record in one place. Every `.sign(` of `src/` is the SDK's signing call in
 //! `net::sign_now` (a record, a tree commit, a tree exit) or the confirm's port call `self.net.sign(` in `confirm.rs`, so the
 //! tests that count the port's signing calls see every signature; a signing call anywhere else fails here. A message's
-//! seal-and-sign (`pqchat_seal_message`, CLI-PQC-04: the send is its confirm) is no `.sign(` and stays outside this gate.
+//! seal-and-sign (`pqchat_seal_message`, CLI-PQC-0004: the send is its confirm) is no `.sign(` and stays outside this gate.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 #[test]

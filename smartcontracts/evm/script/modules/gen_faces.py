@@ -35,10 +35,10 @@ S_VERDICTS = {"verifyTransferAmount"}
 SPLITS = {
     "WrappedPqzToken": {"Q"},
     "WrappedPqzRegulatedToken": {"Q"},
-    # owner 2026-11-13 (CTR-TOK-30 Change): kind 12 splits Q like kind 13, ahead of the notice line (headroom for 3zb / 3zc)
+    # owner 2026-11-13 (CTR-TOK-0030 Change): kind 12 splits Q like kind 13, ahead of the notice line (headroom for 3zb / 3zc)
     "NormalPqzRegulatedToken": {"Q"},
 }
-# Owner 2026-11-10 (CTR-TOK-30's Change, the body modules by function): W holds the wrap entries only and R the regulated
+# Owner 2026-11-10 (CTR-TOK-0030's Change, the body modules by function): W holds the wrap entries only and R the regulated
 # layer's entries only, on every kind. R's entries are the regulated layer's (`RegulatedBase` and the kind's `disableFeature`):
 # the entries.json `W` group of kind 8, whose W held nothing else. On 8, 10, 12 every W entry moves to R (W renamed R); on 9,
 # 11, 13 those entries leave W for R, and the wrap bodies the regulated kind restates (`rescue`, `underlyings`) stay in W.
@@ -189,7 +189,7 @@ W3L_ERRORS = [
 ]
 # Round 3r (spec 2026-11-10-admin-not-owner.md §5.3, Fable P1-1): what `RegulatedLib.init` raises since, on 8-13
 REG3R_ERRORS = ["    error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);"]
-# Round 3s (spec 2026-11-10-token-lists.md §7, CTR-GOV-24): the lists' events and errors on 8-13 (`RegulatedLib`, `RegulatedBase`)
+# Round 3s (spec 2026-11-10-token-lists.md §7, CTR-GOV-0024): the lists' events and errors on 8-13 (`RegulatedLib`, `RegulatedBase`)
 REG3S_EVENTS = [
     "    event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);",
     "    event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);",
@@ -206,10 +206,10 @@ REG3S_ERRORS = [
     ]
 ]
 
-# Fable recheck-2 P3-1 (owner 2026-11-12), CTR-GOV-27: the refusal of `renounceAdmin(chainUid_)` and `transferAdmin(newAdmin,
+# Fable recheck-2 P3-1 (owner 2026-11-12), CTR-GOV-0027: the refusal of `renounceAdmin(chainUid_)` and `transferAdmin(newAdmin,
 # chainUid_)` (`IAdmin`, raised by the governance module)
 GOV_P31_ERRORS = ["    error ChainUidMismatch(bytes32 expected, bytes32 got);"]
-# Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §1, §3.6; CTR-GOV-29, CTR-GOV-30): `GovernanceLib.init`'s exclusivity
+# Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §1, §3.6; CTR-GOV-0029, CTR-GOV-0030): `GovernanceLib.init`'s exclusivity
 # refusal on every kind; the supply caps' events and errors (`WrappedLib`) on the wrapped kinds
 B3ZB_ERRORS = ["    error FeatureConflict(uint8 bit, uint8 other);"]
 W3ZC_EVENTS = [

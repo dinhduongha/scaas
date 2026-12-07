@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T15i (ARCH-POS-13; spec no-decryption-oracle §4.3–§4.5): PQZ words rows for a real wallet key, so every binding
+//! ua-rs-sign T15i (ARCH-POS-0013; spec no-decryption-oracle §4.3–§4.5): PQZ words rows for a real wallet key, so every binding
 //! decrypts a PQZ `balance` through its own call path (the forge rows' keys are mocked: no wallet holds them). The rows
 //! `smartcontracts/vectors/pqz/n2304-kmax4096/wallet_state.json` are written by `write_wallet_rows` (feature `vectors`, fixed
 //! draws; `smartcontracts/vectors/pqz/gen_wallet_state.sh`) from the `pq_kat` mnemonic of `smartcontracts/vectors/ua/keys.json`
@@ -111,7 +111,7 @@ fn write_wallet_rows() {
     c.settle1(&stmt, None);
     c.shield(&B, 7);
     // A's key version 1, current at once; the migration of 700 from version 0 (stale: op 1 to itself only), its encryption
-    // seed CTR-PQZ-19's from version 0's seed (T20d9: path (B) checks the migration credit by re-encryption)
+    // seed CTR-PQZ-0019's from version 0's seed (T20d9: path (B) checks the migration credit by re-encryption)
     c.add_version(A, &ka1.pk(), true);
     let req = merge(
         merge(c.own_at(&A, 0, 16), c.debit_fields()),

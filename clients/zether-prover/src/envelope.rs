@@ -1,11 +1,11 @@
-//! Relaying a Zether op through the token's one meta-transaction base (zether.md §12, CTR-ZTH-34): the subject signs a
+//! Relaying a Zether op through the token's one meta-transaction base (zether.md §12, CTR-ZTH-0034): the subject signs a
 //! `MetaTransaction` whose `data` is the real calldata of an allowlisted Zether function, in the token's salted domain
 //! `("SCaaS ZetherToken", "1", chainId, token, chainUid)`; the proof binds the envelope through `envelopeBinding`.
 //!
 //! Relayed flow: build `m` without data → `binding = envelope_binding(m)` → prove with
 //! `Binding::Relayed(binding)` → `m.data = transfer_call(...)` → sign `digest(m)`.
 //!
-//! ua-mtx-merge (CTR-MTX-30, R35, CTR-ZTH-51): a proof relayed through a merged entry (`mtx<Op>(UAEnvelope, …, UASig)`) or the
+//! ua-mtx-merge (CTR-MTX-0030, R35, CTR-ZTH-0051): a proof relayed through a merged entry (`mtx<Op>(UAEnvelope, …, UASig)`) or the
 //! generic `mtxExecute(UAMetaTransaction, UASig)` binds [`ua_envelope_binding`] (`SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` a
 //! `bytes32` id: a padded native address or a derived UA); [`envelope_binding`] is `executeMetaTransaction`'s only.
 
@@ -19,7 +19,7 @@ pub const MODE_FEE_FIXED: u32 = 0x20;
 
 pub const METATX_TYPE: &str = "MetaTransaction(address from,bytes data,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)";
 
-/// `MetaTxLib.MetaTransaction` (CTR-MTX-15): no `to`, no `value`.
+/// `MetaTxLib.MetaTransaction` (CTR-MTX-0015): no `to`, no `value`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MetaTx {
     pub from: [u8; 20],
@@ -66,7 +66,7 @@ impl MetaTx {
     }
 }
 
-/// `MetaTxLib.UAMetaTransaction` (CTR-UA-19/26): [`MetaTx`] with `from` the subject's `bytes32` id.
+/// `MetaTxLib.UAMetaTransaction` (CTR-UA-0019/0026): [`MetaTx`] with `from` the subject's `bytes32` id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UAMetaTx {
     pub from: [u8; 32],
@@ -118,7 +118,7 @@ fn canon(mode: u32, relayer: &[u8; 20], fee_recipient: &[u8; 20]) -> ([u8; 20], 
     (r, f)
 }
 
-/// The token's salted EIP-712 domain (CTR-MTX-02, CTR-GEN-05).
+/// The token's salted EIP-712 domain (CTR-MTX-0002, CTR-GEN-0005).
 pub fn domain_separator(chain_id: u64, chain_uid: &[u8; 32], token: &[u8; 20]) -> [u8; 32] {
     keccak256(
         &[
@@ -149,7 +149,7 @@ pub fn ua_digest(chain_id: u64, chain_uid: &[u8; 32], token: &[u8; 20], m: &UAMe
     keccak256(&b)
 }
 
-/// The token's `envelopeBinding(UAMetaTransaction)` view (CTR-ZTH-51, R35): tag `SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the
+/// The token's `envelopeBinding(UAMetaTransaction)` view (CTR-ZTH-0051, R35): tag `SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the
 /// `bytes32` id, every other envelope field except `data`, plus `chainUid`. Every merged entry and `mtxExecute`.
 pub fn ua_envelope_binding(
     chain_id: u64,
@@ -177,7 +177,7 @@ pub fn ua_envelope_binding(
     )
 }
 
-/// `executeMetaTransaction`'s binding (CTR-ZTH-06, the address tag) — every envelope field except `data`, plus `chainUid`.
+/// `executeMetaTransaction`'s binding (CTR-ZTH-0006, the address tag) — every envelope field except `data`, plus `chainUid`.
 pub fn envelope_binding(
     chain_id: u64,
     chain_uid: &[u8; 32],
@@ -313,7 +313,7 @@ pub const UA_ENV_TYPE: &str = "(bytes32,uint256,uint256,uint256,uint32,address,u
 /// bytes sig)`, `InnerSig (uint16 index, bytes sig)`.
 pub const UA_SIG_TYPE: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
 
-/// An `msig` slot's inner signature (CTR-UA-33).
+/// An `msig` slot's inner signature (CTR-UA-0033).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InnerSig {
     pub index: u16,
@@ -431,7 +431,7 @@ pub fn named_transfer_multi_call(
 }
 
 /// `mtxUnshield(ZetherBurn b, uint256 amount, bytes32 recipient, bytes proof)` from the packed `payload` (`head ‖ Y_f`),
-/// `to` the recipient id: a padded address or a derived SIGNING UA (CTR-ZTH-51).
+/// `to` the recipient id: a padded address or a derived SIGNING UA (CTR-ZTH-0051).
 pub fn unshield_call(
     payload: &[u8],
     proof: &[u8],

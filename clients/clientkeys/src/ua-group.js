@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// UNAUDITED. The registry's checks for the group kinds 0x0110–0x0113 (accounts.md §1.6.1, §1.9; ARCH-POS-18: no kind goes unchecked
+// UNAUDITED. The registry's checks for the group kinds 0x0110–0x0113 (accounts.md §1.6.1, §1.9; ARCH-POS-0018: no kind goes unchecked
 // for lack of a verifier), as the EVM verifiers (`Musig2Secp256k1Verifier`, `FrostSecp256k1Verifier`, `Musig2Bn254Verifier`,
 // `FrostBn254Verifier`) and ua-rs `groups.rs` apply them, written from the spec, not from a signer. `groupOk(kind, key, msg, sig,
 // pop)`: `pop` false is `verify(vk)`, `key` the stored group key (33-byte SEC1 `Q` / `Y`, 64-byte bn254 `Q` / `Y`); `pop` true is

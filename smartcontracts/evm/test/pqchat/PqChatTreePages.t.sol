@@ -6,7 +6,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {PqChatTypes} from "../../src/pqchat/PqChatTypes.sol";
 import {PqChatTreeModel} from "./PqChatTreeModel.sol";
 
-/// ARCH-POS-33 (owner 2026-11-30, `a20fa55e8`): `addPathList` in pages. The signed `ctListHash` is `keccak256` of the page
+/// ARCH-POS-0033 (owner 2026-11-30, `a20fa55e8`): `addPathList` in pages. The signed `ctListHash` is `keccak256` of the page
 /// hashes (pages of `PATH_PAGE` entries); each page lands at its position, in order, once, checked against its own hash,
 /// so a wrong page is refused and the right one can still land; the commit takes the slot only when every page and piece
 /// has landed; a commit with a page withheld stays void while another child takes the slot. A cold commit on a tree of
@@ -153,7 +153,7 @@ contract PqChatTreePagesTest is PqChatTreeModel {
         assertEq(_head(vchat, m.sid), eid, "the slot taken");
     }
 
-    /// A page withheld (the owner's accepted case, ARCH-POS-33): the commit never takes the slot; another child of the same
+    /// A page withheld (the owner's accepted case, ARCH-POS-0033): the commit never takes the slot; another child of the same
     /// head completes and wins (its list of two pages refused inline in `commit`, then sent by pages); the withheld page then
     /// lands nowhere (`PqChatEpochTaken`).
     function test_aWithheldPageLeavesTheCommitVoid() public {

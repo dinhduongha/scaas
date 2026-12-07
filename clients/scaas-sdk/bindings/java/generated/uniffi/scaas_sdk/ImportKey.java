@@ -13,7 +13,7 @@ public class ImportKey implements AutoCloseable{
     private SecretBytes secret;
     private SecretBytes vaultPassphrase;
     /**
-     * user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
      * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
      */
     private SecretBytes keyPassphrase;

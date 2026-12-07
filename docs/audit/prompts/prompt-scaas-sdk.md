@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`. For the uniffi bindings only, if they are not 
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
@@ -42,22 +42,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -76,7 +76,7 @@ everywhere it can recur (C, Rust, wasm32, generic and specialised verifiers, Sol
 
 ## 6. Threat model
 
-`scaas-sdk` is the only API apps call (CLI-SDK-01): it signs through `ua-rs`, reads and sends through `scaas-rpc`, and is
+`scaas-sdk` is the only API apps call (CLI-SDK-0001): it signs through `ua-rs`, reads and sends through `scaas-rpc`, and is
 exposed to every language through its bindings. Attackers: a malicious, lagging or forked RPC endpoint (named, default or
 discovered), a malicious SCaaS node, gateway, bundler or Arweave gateway feeding answers to the SDK; a malicious counterparty
 handing over a signed operation or a ciphertext; a malicious app or app core calling the API or a binding out of order
@@ -90,29 +90,29 @@ field loads with a default; a payer request links a user to the content it pays 
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 / 70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
   a path a user must take.
@@ -131,7 +131,7 @@ layer, the confidential reads, the app-core surface.
   `error.rs`, `events.rs`, `frb.rs`, `lib.rs`, `line.rs`, `op/`, `platform.rs`, `pqchat_keys.rs`, `pqchat_records.rs`,
   `surface.rs`, `text.rs`, `vault/`, `wallet/`, `watch.rs`, and `binding.rs`, `binding_list.rs` once merged)
 - additions of 2026-11-28 (invariants l to n): `src/pqchat_tree.rs` and `gas/pqchat-tree.json` (the SDK's tree calls,
-  TreeKEM plan T5, the batch split; landed), `AppCore::quote_app_call` in `src/app_core.rs` (CLI-SDK-36; landed);
+  TreeKEM plan T5, the batch split; landed), `AppCore::quote_app_call` in `src/app_core.rs` (CLI-SDK-0036; landed);
   `AppCore::relay_app_call` and the `pqchat_records.rs` changes (landed from `pqchat-core-confirm`);
   **PENDING LANDING (`user-profiles`):** `src/user_profile/` (`UserProfiles`, `UserProfile`), `Sdk::close` in `src/lib.rs`, the
   `vault/` changes (`store.rs`, `unlock.rs`), the `user-profile` feature in `Cargo.toml`, the FFI rows in `ffi/`
@@ -154,20 +154,20 @@ glue small beside its generated code. Order: `scaas-rpc` `pool.rs` / `endpoint.r
 `app_core.rs` → `config.rs` → the FFI surface and the bindings → the rest.
 
 **Specifications and rules to read first:**
-- `T/docs/clients/scaas-sdk.md` (CLI-SDK-01 to -21), `T/docs/clients/scaas-rpc.md` (CLI-RPC-01 to -14), `T/docs/clients/ua-libraries.md`
-  (CLI-UAL-64, -65 for the Arweave seal), `T/docs/clients/signers-clientkeys.md`
+- `T/docs/clients/scaas-sdk.md` (CLI-SDK-0001 to -0021), `T/docs/clients/scaas-rpc.md` (CLI-RPC-0001 to -0014), `T/docs/clients/ua-libraries.md`
+  (CLI-UAL-0064, -0065 for the Arweave seal), `T/docs/clients/signers-clientkeys.md`
 - specs `T/docs/superpowers/specs/2026-11-17-scaas-sdk.md` (§27.5: self-relay, the hand-off), `2026-11-17-scaas-rpc.md`,
   `2026-11-21-avax-polkadot-arweave.md` (part D, Arweave)
-- decisions ARCH-POS-13, ARCH-POS-15, ARCH-POS-18, ARCH-POS-19, ARCH-POS-20, CLI-SDK-30 to -33 (owner rulings and controller
-  calls of the SDK, the done rule, Q-R3 and the hand-off in CLI-SDK-32 / -33's Changes of 2026-11-22), CLI-RPC-04, CLI-RPC-06;
-  `T/docs/networks/README.md` NET-ALL-25; `T/docs/node/sponsorship.md` NODE-SPN-05
+- decisions ARCH-POS-0013, ARCH-POS-0015, ARCH-POS-0018, ARCH-POS-0019, ARCH-POS-0020, CLI-SDK-0030 to -0033 (owner rulings and controller
+  calls of the SDK, the done rule, Q-R3 and the hand-off in CLI-SDK-0032 / -0033's Changes of 2026-11-22), CLI-RPC-0004, CLI-RPC-0006;
+  `T/docs/networks/README.md` NET-ALL-0025; `T/docs/node/sponsorship.md` NODE-SPN-0005
 
 **Invariants to check (beyond section 5; each a finding when it fails):**
 
-a. **Reads that feed a decryption or a balance proof** run as `Purpose::FeedsDecryption` (CLI-RPC-06): a discovered endpoint
+a. **Reads that feed a decryption or a balance proof** run as `Purpose::FeedsDecryption` (CLI-RPC-0006): a discovered endpoint
    only under the strict-majority option with at least three nodes (`AgreementNeedsThree`, `NoTrustedEndpoint`), a pinned
    `chain_uid`, agreement per node over the whole read at one block by hash, at the chain profile's final block. Failover never
-   mixes nodes inside one read (ARCH-POS-15, CLI-RPC-04): check `scaas-rpc` `pool.rs` (`usable`, `failover`, the agreement
+   mixes nodes inside one read (ARCH-POS-0015, CLI-RPC-0004): check `scaas-rpc` `pool.rs` (`usable`, `failover`, the agreement
    path, the freshness window, `agreed_floor`) and every SDK caller: `confidential/{read,pqz,pqz_debit,words,zether,verdict}.rs`
    and `app_core.rs`, where the app core chooses the purpose of a view read (`trusted`): list every read whose bytes enter a
    decryption, a balance shown as proven or a PQZ / Zether proof, and say each one is marked; a `Plain` read that feeds one is a
@@ -176,43 +176,43 @@ b. **Digests and typed data equal the contracts' and `ua-rs`'s.** Every EIP-712 
    non-EVM digest the SDK builds or hands to `ua-rs`: unbound `relayer` / `feeRecipient` zeroed as `MetaTxLib.canon` does, and
    tested with a **non-zero** unbound value (vectors already canonical cannot show a client that forgets). The SDK never signs a
    digest it did not rebuild from named fields: trace each signing call (`op/prepared.rs`, `op/submit.rs`, `account/`,
-   `admin.rs`, `dex.rs`, `app_core.rs`) from its named inputs to the `ua-rs` call. CLI-SDK-08, CLI-SDK-16.
+   `admin.rs`, `dex.rs`, `app_core.rs`) from its named inputs to the `ua-rs` call. CLI-SDK-0008, CLI-SDK-0016.
 c. **Every refusal happens before signing.** `KindDisabled` / `RegistrationKindDisabled`, `FeatureMissing`, `FeeAboveCap`
    (including the OP-stack L1 data fee in the quote, `tests/l1_fee.rs`), `GasAboveTxCap` / `GasAboveBlockShare` /
-   `Limits::max_gas` (EIP-7825, EIP-8037), the chain profile checks, the one word per chain (`chain_uid`, derived: NET-ALL-22; one word in two chain profiles
-   refused: NET-ALL-25), and
+   `Limits::max_gas` (EIP-7825, EIP-8037), the chain profile checks, the one word per chain (`chain_uid`, derived: NET-ALL-0022; one word in two chain profiles
+   refused: NET-ALL-0025), and
    simulate-before-submit on self-relay. A quote makes no signature. For each signing path, show that no signature, and no
-   write-ahead row holding one, exists when a refusal is due (CLI-SDK-09, CLI-SDK-15, CLI-SDK-18).
-d. **No decryption oracle (ARCH-POS-13).** In `src/confidential/`, the PQZ and Zether reads, the app-core handles
+   write-ahead row holding one, exists when a refusal is due (CLI-SDK-0009, CLI-SDK-0015, CLI-SDK-0018).
+d. **No decryption oracle (ARCH-POS-0013).** In `src/confidential/`, the PQZ and Zether reads, the app-core handles
    (`app_core.rs`, `pqchat_keys.rs`, `pqchat_records.rs`, `vault/`), a decryption failure never reaches a source and nothing the
-   client sends depends on it (CLI-SDK-10); the same in the Arweave `fetch_file` / `open_file` path once it lands (CLI-SDK-21:
+   client sends depends on it (CLI-SDK-0010); the same in the Arweave `fetch_file` / `open_file` path once it lands (CLI-SDK-0021:
    the read check, then the open in `ua-rs`, `FileHashMismatch` shown on the device only): no error, status, timing or later
    action distinguishes attacker-chosen ciphertexts.
-e. **Secrets never cross the FFI as raw bytes;** they cross as handles (CLI-SDK-02, CLI-SDK-12, CLI-SDK-20). Error strings
-   and logs carry no secret (CLI-SDK-13). Handle lifetime in each binding's GC or finalizer: zeroize on drop, no use after free,
+e. **Secrets never cross the FFI as raw bytes;** they cross as handles (CLI-SDK-0002, CLI-SDK-0012, CLI-SDK-0020). Error strings
+   and logs carry no secret (CLI-SDK-0013). Handle lifetime in each binding's GC or finalizer: zeroize on drop, no use after free,
    no double free, a handle from another vault refused, thread rules as documented. The uniffi surface plus the hand-written
    glue per language: C++, C#, Python, Kotlin, Java, Swift, JS / TS, Go; and the Dart (flutter_rust_bridge) surface.
 f. **Every untrusted decode is bounded by length and depth:** RPC answers (each family file of `scaas-rpc`), node answers
    (`node.rs` `NodeClient`, `OP_BODY_MAX` before sending), gateway and bundler answers, chain profiles, app-core inputs
    (`READ_DEPTH`, `type_depth`), the bindings' inputs. A panic on input is a finding.
-g. **Chain profile loading fails closed** (`config.rs`, CLI-SDK-15): a missing finality depth, an unknown kind name, an unknown
+g. **Chain profile loading fails closed** (`config.rs`, CLI-SDK-0015): a missing finality depth, an unknown kind name, an unknown
    fork and an overlay are refused as specified (`deny_unknown_fields` where it should be, no `#[serde(default)]` that turns a
    missing safety field into a value); the chain is asked, never assumed.
-h. **Hand-off / `import_signed`** (if landed by the tag; CLI-SDK-33's Change of 2026-11-22, item (23), and the owner's Q-R3
-   of the same day under CLI-SDK-32): the payee imports a `SignedOpBlob` of named fields (at most 256 KiB, depth 8, unknown
+h. **Hand-off / `import_signed`** (if landed by the tag; CLI-SDK-0033's Change of 2026-11-22, item (23), and the owner's Q-R3
+   of the same day under CLI-SDK-0032): the payee imports a `SignedOpBlob` of named fields (at most 256 KiB, depth 8, unknown
    fields refused) only for an op whose `relayer` is unbound, or bound to the importer's own payer as item (23) allows (bound
    offered first); the imported bytes are verified against the digest the SDK rebuilt; the per-kind checks run in order with
    their named refusals (`ImportKindRefused`, `ImportNotPayee`, `ImportRelayerBound`, `ImportFeeRefused`, `ImportExpired`,
    `ImportConsumed`, `ImportedOpRefused`), the importer's simulation first; a kind the family cannot check before sending is
    refused; a payment counts as received only on `Landed`.
-i. **Arweave payment paths** (if landed by the tag; CLI-SDK-21, NODE-SPN-05): the operator path sends only the upload address,
+i. **Arweave payment paths** (if landed by the tag; CLI-SDK-0021, NODE-SPN-0005): the operator path sends only the upload address,
    the signature type and the bucket, plus the gateway credential; no UA, no UA signature, no content; the client holds no
    operator credential; the bounded re-post schedule re-sends the same bytes only; self-pay's linkage is warned to the user
    before the first upload.
 
 j. **The T26 review fixes and the F2 shared line reader** (plan T26, the SDK review of 2026-11-23; added 2026-11-24).
    `T/clients/scaas-sdk/src/line.rs` is the one off-chain reader of the registry line (spec
-   `T/docs/superpowers/specs/2026-11-19-registry-verify-only-kinds.md` §11.1, §11.2, §12; CTR-UA-65, CTR-UA-70):
+   `T/docs/superpowers/specs/2026-11-19-registry-verify-only-kinds.md` §11.1, §11.2, §12; CTR-UA-0065, CTR-UA-0070):
    `holderOf(ua)` resolved once on the chain profile's bound registry, the record read at `holder`, the PQZ attachment at
    `pqzHome`, the walk at most `MAX_GENERATION` (16) generations, `read_line` / `Line` on one endpoint at one block, a
    revert or an unchecked holder or generation never a silent fallback (A-7, folded into F2), the decoy candidates
@@ -220,7 +220,7 @@ j. **The T26 review fixes and the F2 shared line reader** (plan T26, the SDK rev
    (`app_core/agreed.rs`, TODO 8b-8 (4)), `line::receiver_registered` from all four payment prepares (B2-9), the
    kept-signature check V1 (TODO 8b-8); and list the reads that still use a single forwarded view of the bound registry
    (`prepare_register`'s `isRegistered`, `expandedKeyOf`, `pqzPopOf`, `kemKeyAt`; `account/sponsor.rs`; `read_record`;
-   pqchat-core's `kemKeyOf` / `kemKeyAt` / `checkedOf` / `msigOf`), each said correct by CTR-UA-70: check that claim, read by
+   pqchat-core's `kemKeyOf` / `kemKeyAt` / `checkedOf` / `msigOf`), each said correct by CTR-UA-0070: check that claim, read by
    read. The other T26 fixes, each against its finding: A-5 / A-5 part b (`AppPrepared`, `PqChatPrepared`,
    `PqCardPrepared`: prepare returns the review and the digest, the key opened only at `sign()`), A-6
    (`Vault::accept_rollback`, in `binding_list.rs`), A-9 (the PqChat scope on every record entry), A-10 (`infoOf` at the
@@ -230,27 +230,27 @@ j. **The T26 review fixes and the F2 shared line reader** (plan T26, the SDK rev
    feature `dev-chain-profiles`), B2-15 (`TokenBalance.unknown`); and the findings left open in `STATUS.md` (A2-2, A2-3, A2-7, B2-7,
    B-19's Aptos point): say which are still open at the tag. Every fix should have a red-first test and a killed mutant
    (`T/clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py`): name a fix whose test cannot fail.
-k. **The review-fix round's rows** (added 2026-11-26; CTR-UA-74, CLI-SDK-34): `account/msig.rs` signs an `msig` with the tag
+k. **The review-fix round's rows** (added 2026-11-26; CTR-UA-0074, CLI-SDK-0034): `account/msig.rs` signs an `msig` with the tag
    of the version current at signing time and reads one `msigAt` per version a verified record names (at most 17);
    `app_core.rs`, `pqchat_records.rs`, `pqchat_keys.rs` keep the versions a verified record names and refuse a decrease along
    a chain (step 6, C-3 of the fix check: the test at `tests/app_core.rs` asserts the refusal); the exit review lines say the
    lag ("applies if it lands within 16 epochs", F-4); before signing, the target's registry generation knows every derived
-   UA named (CLI-SDK-34); the gas reference table (`gas/reference.json`) re-measured after the registry change.
-l. **The tree calls** (added 2026-11-28; CTR-CHAT-27's Changes of 2026-11-26 / -27, plan T5): `pqchat_tree.rs` builds every
+   UA named (CLI-SDK-0034); the gas reference table (`gas/reference.json`) re-measured after the registry change.
+l. **The tree calls** (added 2026-11-28; CTR-CHAT-0027's Changes of 2026-11-26 / -27, plan T5): `pqchat_tree.rs` builds every
    tree record and its whole set from named fields as the contract and the node's whole-set guard check them; the review
    lines name every leaf added or removed and the lag; a batch of Adds over the per-transaction cap is split, never refused
    (owner 2026-11-27), each part within EIP-8037 and 2^24; path-less commits as the delta spec allows them (R17-R20).
-m. **Sign after confirm** (added 2026-11-28; CLI-SDK-36): `AppCore::quote_app_call` quotes an app call before its record is
+m. **Sign after confirm** (added 2026-11-28; CLI-SDK-0036): `AppCore::quote_app_call` quotes an app call before its record is
    signed: the payer checked first, the app row counted from the arguments and not from the record's signature (review
    A-1, A-2, R-1), the review's signature field empty; nothing in the quote path signs or holds a key. `AppCore::relay_app_call`
    (landed from `pqchat-core-confirm`) sends a signed app record (a PqChat topic write) to the node's door A
-   (NODE-GW-09) with fee 0 allowed; what it sends is exactly the signed record, and a refusal is named, never retried with
+   (NODE-GW-0009) with fee 0 allowed; what it sends is exactly the signed record, and a refusal is named, never retried with
    other bytes.
-n. **PENDING LANDING (`user-profiles`): the profile layer** (CLI-UPR-02, -07, -22, -29): `UserProfiles` / `UserProfile` over
+n. **PENDING LANDING (`user-profiles`): the profile layer** (CLI-UPR-0002, -0007, -0022, -0029): `UserProfiles` / `UserProfile` over
    `scaas-profile` (unit `scaas-profile`), each open profile its own `Sdk` with its own config and stores; `Sdk::close` at
    lock drops every key handle, session and pending operation of that profile and reports what it could not close; no
    handle of one profile reachable from another; the Matrix store key handed to `scaas-matrix` as a sealed item of the
-   profile (CLI-UPR-29), never written in clear; named store errors through the FFI.
+   profile (CLI-UPR-0029), never written in clear; named store errors through the FFI.
 
 **Prior reports (do not re-report what they list as fixed; give the closure table):**
 - added 2026-11-28 (local, `STATUS.md` in each): `scratchpad/treekem-t4-t9-review-20261126-1808/`,
@@ -264,7 +264,7 @@ n. **PENDING LANDING (`user-profiles`): the profile layer** (CLI-UPR-02, -07, -2
   `20261120-fable-review-merged.md`; `scratchpad/sdk-binding-review/20261120-fable-review-t20b-h.md`
 - `scratchpad/pr-a-review/20261119-claude-review.md`; `scratchpad/avax-dot-arweave-review/20261121-fable-spec-review.md`;
   `scratchpad/sdk-keys-research-fable-review.md`
-- the review rows recorded in `T/docs/decisions.md` under CLI-SDK-31 / -33 and CLI-RPC-*
+- the review rows recorded in `T/docs/decisions.md` under CLI-SDK-0031 / -0033 and CLI-RPC-*
 - the review-fix round (2026-11-24 to -26, local; the SDK rows: F-4, D2-*, C-3, R-2): the TreeKEM and G1 code review
   `scratchpad/treekem-g1-review-20261124-1550/` (`BRIEF.md`, Fable areas A-G at `8cac68125`; its fixes, red tests and
   mutants in `T/smartcontracts/evm/runs/2026-11-24-review-fix-contract-summary.txt`), the re-review
@@ -289,15 +289,15 @@ n. **PENDING LANDING (`user-profiles`): the profile layer** (CLI-UPR-02, -07, -2
 - What the SDK docs mark SPECIFIED or PLANNED is not a finding for being unbuilt (invariants (h) and (i) apply only if landed).
   Report it when code already claims it, or when its absence breaks a section-5 rule on a built path.
 - No gas figures in SDK code: per-chain measured rows live in release data; the forge reference table is an opt-in data file.
-- The owner rulings recorded in CLI-SDK-30 and CLI-SDK-32 as ruled.
+- The owner rulings recorded in CLI-SDK-0030 and CLI-SDK-0032 as ruled.
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CLI-SDK-01 to -21 and -30 to -33, CLI-RPC-01 to -14, ARCH-POS-13, -15, -18, -19, -20, NET-ALL-25 against `clients/scaas-sdk/src/`, `scaas-rpc/src/`; the T26 decisions (103)-(161) as recorded; BUILT rows with tests; CLI-SDK-34 and CTR-UA-74 on the SDK side (invariant k). |
+| 1 | Conformance | CLI-SDK-0001 to -0021 and -0030 to -0033, CLI-RPC-0001 to -0014, ARCH-POS-0013, -0015, -0018, -0019, -0020, NET-ALL-0025 against `clients/scaas-sdk/src/`, `scaas-rpc/src/`; the T26 decisions (103)-(161) as recorded; BUILT rows with tests; CLI-SDK-0034 and CTR-UA-0074 on the SDK side (invariant k). |
 | 2 | Cryptography | The digests and typed data the SDK rebuilds (invariant b); the registry line it resolves before a key is chosen (`line.rs`, invariant j); the KEM wraps and app-core handles it hands to `ua-rs`; the Arweave seal's `ctSha256` check. |
 | 3 | Security | Leads within the unit: every refusal before signing (invariant c); a signature only over bytes rebuilt from named fields; the hand-off import (invariant h); a lying node, gateway or bundler. |
 | 4 | Rules that do not bend | No decryption oracle (invariant d); every RPC read that feeds a decryption under `FeedsDecryption` with the majority option (invariant a; B-17's `read_app` default); explicit parameters; maximal support across families; one rule on every chain. |
@@ -345,5 +345,5 @@ refusal that blocks a legitimate user, a missing check with a defence elsewhere;
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

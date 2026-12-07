@@ -7,7 +7,7 @@ import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChatTypes} from "../../src/pqchat/PqChatTypes.sol";
 import {PqChatTreeModel} from "./PqChatTreeModel.sol";
 
-/// ARCH-POS-33 (owner 2026-11-30, design A): the tree's size per session, `PqChatSession.treeLeaves`, fixed at creation in
+/// ARCH-POS-0033 (owner 2026-11-30, design A): the tree's size per session, `PqChatSession.treeLeaves`, fixed at creation in
 /// the signed record: 512 (depth 9) or 1,024 (depth 10) in modes 1 and 2, 0 in mode 0, anything else `PqChatShape`; the
 /// bound `pathRefreshBound` at most the size - 2; `TREE_CHANGES_MAX` 20 at 512 and 8 at 1,024 (the controller call of plan
 /// gas-8037 T2 step 3b); a session of 1,024 takes no ML-DSA-87 signer on its tree records (`PqChatTreeSigner`), a session

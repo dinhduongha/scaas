@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Classical Zether e2e (UA-3, CTR-ZTH-52; UA-6: BLS12-381 only, no `authRef`), script/ZetherE2E.s.sol through --ffi:
+# Classical Zether e2e (UA-3, CTR-ZTH-0052; UA-6: BLS12-381 only, no `authRef`), script/ZetherE2E.s.sol through --ffi:
 #   run()   (broadcast) six `zether-bls12381` UAs registered with clientkeys PoPs (UA-8: portable, relayed by the
 #           deployer), a NORMAL_ZETHER token: shield, roll-over, a single transfer, a multi-recipient Compact M = 4 and a
 #           BUNDLE M = 2 transfer with decoys, roll-over, unshield, the disclosure view; three relayed proofs through the
@@ -11,9 +11,9 @@
 #   then one row per transaction of the broadcast: gasUsed from its receipt, calldata bytes; and gasSplit(): each call
 #   re-run isolated on a fork just before it for the regular / EIP-8037 state split (receipts carry only the sum).
 # usage: scripts/e2e-zether.sh                         a fresh anvil (chain 31337, amsterdam, 64 KiB code, 200 M gas
-#                                                      (the WRAPPED_ZETHER release needs ~110 M, NET-EVM-06), PORT default
+#                                                      (the WRAPPED_ZETHER release needs ~110 M, NET-EVM-0006), PORT default
 #                                                      18545) and `deploy.sh evm` with DEPLOY_ZETHER=1 first
-#                                                      (DEPLOY_NAME=local-31337-testnet, NET-EVM-13)
+#                                                      (DEPLOY_NAME=local-31337-testnet, NET-EVM-0013)
 #        RPC=<url> PRIVATE_KEY=… scripts/e2e-zether.sh on a chain deployed with DEPLOY_ZETHER=1 (deployments/<key>.json;
 #                                                      the SCaaS testnet: the deployer of that json; its releases must
 #                                                      be past the factory's notice period)
@@ -37,7 +37,7 @@ if [ -z "${RPC:-}" ]; then
         sleep 0.2
     done
     export PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 # anvil's dev account 0
-    export DEPLOY_NAME=local-31337-testnet                                                # NET-EVM-13: the anvil is not in chain-uids.json; its books by this name
+    export DEPLOY_NAME=local-31337-testnet                                                # NET-EVM-0013: the anvil is not in chain-uids.json; its books by this name
     DEPLOY_ZETHER=1 "$ROOT/smartcontracts/scripts/deploy.sh" evm "$RPC" --silent >/dev/null
 fi
 : "${PRIVATE_KEY:?PRIVATE_KEY (the deployer of deployments/<key>.json)}"

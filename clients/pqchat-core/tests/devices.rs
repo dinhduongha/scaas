@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Owner (M) 2026-11-23 (CTR-CHAT-24): a member may hold several KEM keys in an epoch, `(ua, keyId)` strictly ascending, one wrap
+//! Owner (M) 2026-11-23 (CTR-CHAT-0024): a member may hold several KEM keys in an epoch, `(ua, keyId)` strictly ascending, one wrap
 //! each, at most 8 per UA. The crate's checks read members per UA (shapes, the plain-rekey rule) and its own wraps per key: a
 //! device key this account does not hold is skipped and the next own wrap opens. The default stays one key per member.
 #![allow(

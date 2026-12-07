@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `zether-pool-vectors write [dir]` / `zether-pool-vectors --check [dir]`: ZAP-79's rows of this layer (plan
+//! `zether-pool-vectors write [dir]` / `zether-pool-vectors --check [dir]`: ZAP-0079's rows of this layer (plan
 //! 2026-12-02-zether-anonymity-l0, Task 15) in `smartcontracts/vectors/zether-pool/`. Every proof, Σ and PoK row is
 //! made over an INSECURE seeded test SRS (`"srs": "test-insecure"`) by one fixed seed per call (P6), so `--check`
 //! regenerates every file byte for byte. Each file holds `"inputs"`, the sha256 of each file it read; `--check` refuses
@@ -885,7 +885,7 @@ impl Gen {
                 ],
             }), dir);
 
-        // forged fixtures (ZAP-36, ZAP-38 conditions 1, 2 and 4)
+        // forged fixtures (ZAP-0036, ZAP-0038 conditions 1, 2 and 4)
         let (rp, rw) = ragequit_case(false);
         let rc = ragequit::build(false, &rp, Some(rw)).unwrap();
         // each alias live under the reference verifier that reduces mod r, refused by the canonical check; the public

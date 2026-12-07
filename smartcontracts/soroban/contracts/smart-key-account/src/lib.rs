@@ -103,7 +103,7 @@ fn verify_webauthn(env: &Env, pk: &Passkey, payload: &BytesN<32>, sig: &WebAuthn
     } else {
         merkle_root(env, payload, &sig.proof)
     };
-    // NET-SOR-13: the registry's grammar (NET-ALL-04), then the registered origin exactly.
+    // NET-SOR-0013: the registry's grammar (NET-ALL-0004), then the registered origin exactly.
     let cd_len = sig.client_data_json.len() as usize;
     if cd_len > MAX_CLIENT_DATA {
         panic_with_error!(env, Error::BadClientData);
@@ -194,7 +194,7 @@ impl CustomAccountInterface for SmartKeyAccount {
                 _ => return Err(Error::WrongKeyKind),
             },
         }
-        // NET-SOR-11: an account in daily use stays live, not only one whose keys changed (`save`).
+        // NET-SOR-0011: an account in daily use stays live, not only one whose keys changed (`save`).
         env.storage().instance().extend_ttl(30 * DAY, 60 * DAY);
         Ok(())
     }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pqchat-core`: PqChat's client core above `scaas-sdk` (CLI-PQC-01, docs/clients/pqchat-core.md; spec
+//! `pqchat-core`: PqChat's client core above `scaas-sdk` (CLI-PQC-0001, docs/clients/pqchat-core.md; spec
 //! docs/superpowers/specs/2026-11-17-pqchat-core.md). It owns the state machine (what to build, when, from which reads, and what
 //! to show); every key operation, signature and chain read goes through the SDK, every Matrix call through the transport trait
-//! the app implements. No cryptography, no signed or encrypted byte format, no key byte (CLI-PQC-03). UNAUDITED.
+//! the app implements. No cryptography, no signed or encrypted byte format, no key byte (CLI-PQC-0003). UNAUDITED.
 #![forbid(unsafe_code)]
 #![deny(
     clippy::unwrap_used,
@@ -63,17 +63,17 @@ use scaas_sdk::Sdk;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 
-/// PqChat's label prefix (CLI-PQC-03): the one the crate declares to the SDK.
+/// PqChat's label prefix (CLI-PQC-0003): the one the crate declares to the SDK.
 pub const LABELS: &str = "scaas/pqchat/v1/";
 /// PqChat's app id (plan T10b, owner 2026-11-22): `keccak256("scaas.pqchat.v1")` (`scaas-ua` `wallet::pqchat::app_id`,
 /// clientkeys `APP_ID`), the scope's storage root, from which `seal_for_arweave` derives the upload keys; no app record is
 /// signed under it.
 pub const APP_ID: &str = "0x0ff21b7d13e785d30f93c4ff2e8dd5a767392bb818ea221b73341d92a9f6eb9b";
-/// `PqChat`'s factory class (CTR-CHAT-02).
+/// `PqChat`'s factory class (CTR-CHAT-0002).
 pub const CLASS: u16 = 3;
 
 /// The crate's SDK scope: PqChat's label prefix, class 3 and its app id [`APP_ID`] (its records are signed by the SDK's
-/// PqChat entries under `PURPOSE_PQCHAT`, CLI-PQC-04, never under the app id's purpose).
+/// PqChat entries under `PURPOSE_PQCHAT`, CLI-PQC-0004, never under the app id's purpose).
 pub fn scope(sdk: &Arc<Sdk>) -> Result<Arc<AppCore>, PqChatError> {
     Ok(AppCore::new(
         sdk.clone(),
@@ -114,12 +114,12 @@ pub struct ChainConf {
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PqChatConfig {
     pub chains: Vec<ChainConf>,
-    /// CLI-PQC-15 (owner 2026-11-23): also refuse a home that keeps no signatures (`sigStore` `none`). Off by default: an
+    /// CLI-PQC-0015 (owner 2026-11-23): also refuse a home that keeps no signatures (`sigStore` `none`). Off by default: an
     /// `sstore2` home is verified either way (no switch turns that off), a `none` home is read on the contract's check.
     #[serde(default)]
     pub require_signed_records: bool,
-    /// CLI-PQC-16 (owner 2026-11-23, option d): the control-plane reads at an instance (`IPqChat`'s trusted views) as agreed
-    /// reads (strict majority, CLI-RPC-05) whatever the chain's list policy. Off by default, never forced.
+    /// CLI-PQC-0016 (owner 2026-11-23, option d): the control-plane reads at an instance (`IPqChat`'s trusted views) as agreed
+    /// reads (strict majority, CLI-RPC-0005) whatever the chain's list policy. Off by default, never forced.
     #[serde(default)]
     pub agreed_reads: bool,
 }
@@ -134,14 +134,14 @@ pub struct PqChat {
     pub(crate) chains: Mutex<message::Chains>,
     pub(crate) unwraps: AtomicU64,
     pub(crate) events: Mutex<Events>,
-    /// complete children seen before their finality, by parent (CLI-PQC-07: sends held)
+    /// complete children seen before their finality, by parent (CLI-PQC-0007: sends held)
     pub(crate) unfinal: Mutex<std::collections::HashMap<String, String>>,
     pub(crate) in_use: Mutex<message::InUse>,
     pub(crate) timelines: Mutex<std::collections::HashMap<String, order::Timeline>>,
     pub(crate) matrix: Mutex<Option<Arc<dyn matrix::MatrixTransport>>>,
-    /// the seed is locked: Matrix events are kept, never read (CLI-PQC-10)
+    /// the seed is locked: Matrix events are kept, never read (CLI-PQC-0010)
     pub(crate) seed_locked: std::sync::atomic::AtomicBool,
-    /// the epochs opened by [`PqChat::tree_open`], by id: the info in force there, when the device holds it (CLI-PQC-17)
+    /// the epochs opened by [`PqChat::tree_open`], by id: the info in force there, when the device holds it (CLI-PQC-0017)
     pub(crate) tree_epochs:
         Mutex<std::collections::HashMap<String, Option<Arc<scaas_sdk::SecretBytes>>>>,
 }
@@ -151,13 +151,13 @@ pub struct PqChat {
 pub enum Event {
     /// `member` holds a KEM version above the highest seen: a rekey is the user's choice, never started by the crate
     KemVersionRaised { session: String, member: String },
-    /// a rekey by `author` lists a store the user has not confirmed (CLI-PQC-06); `by_admin` false flags a member's change
+    /// a rekey by `author` lists a store the user has not confirmed (CLI-PQC-0006); `by_admin` false flags a member's change
     StoresChanged {
         session: String,
         author: String,
         by_admin: bool,
     },
-    /// the session's Matrix room is not used (CLI-PQC-05's binding): the reason, shown with the session
+    /// the session's Matrix room is not used (CLI-PQC-0005's binding): the reason, shown with the session
     RoomNotUsed {
         session: String,
         reason: matrix::RoomRefusal,
@@ -171,7 +171,7 @@ pub enum Event {
     },
     /// `missed` events dropped, the queue full
     Lagged { missed: u64 },
-    /// a rolled-back item the crate rebuilds from other data was deleted unread (CLI-PQC-09): `None` the session list (the
+    /// a rolled-back item the crate rebuilds from other data was deleted unread (CLI-PQC-0009): `None` the session list (the
     /// next recovery, [`PqChat::sessions`], rebuilds it from the chain and asks again for every session), `Some` that
     /// session's choices, back to the defaults (its stores confirmed again, the chain spend and receipts asked again)
     ItemReset { session: Option<String> },
@@ -234,7 +234,7 @@ impl PqChat {
         })
     }
 
-    /// The drops of `session` per reason, on this device only (CLI-PQC-07).
+    /// The drops of `session` per reason, on this device only (CLI-PQC-0007).
     pub fn dropped(&self, session: &str) -> std::collections::BTreeMap<DropReason, u64> {
         self.drops.of(&session.to_ascii_lowercase())
     }

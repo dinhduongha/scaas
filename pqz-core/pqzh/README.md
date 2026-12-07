@@ -139,7 +139,7 @@ runs, the Solidity and StarkEx cost models (`sol/`) and the design-study counts 
   round (2026-11-13: T-35, the one-byte role tags in the Merkle tree and the transcript; T-36) to
   `keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4")` (the set's field and preset;
   `n2304-kmax4096`: `0x13c3adfc…ed70d6`; v1 to v3 retired; `pqz-core/params/sets/README.md`, "proofSystemIds per set").
-  The soundness regime, what its 128 bits count and zero knowledge: `pq-zero-knowledge.md` CTR-PQZ-44.
+  The soundness regime, what its 128 bits count and zero knowledge: `pq-zero-knowledge.md` CTR-PQZ-0044.
 - Calldata (measured, plan 5h Task 8d part 2b, `../params/sets/README.md` "One transaction's gas per relation"): a PQZH
   proof above ≈ 261,909 B does not fit one transaction under EIP-7825's 2^24 regular-gas cap with the EIP-7976 floor.
   PQZH debits fit only at `n2048-kmax1024` (not op 7 M = 4 with the auditor); at `n2304-kmax4096` and

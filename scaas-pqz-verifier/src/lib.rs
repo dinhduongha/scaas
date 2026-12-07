@@ -4,7 +4,7 @@
 //! A separately operated trust role: a token in `OFFCHAIN` mode names this verifier's UA, and the verifier signs a
 //! `PqzVerdict` (spec §5) for a proof only when pqz-ffi, byte for byte the precompile, answers `…01` on the statement the
 //! token's own view rebuilds from state, and every key that statement names passes spec §6 (3g KV-12). It verifies
-//! public bytes only and decrypts nothing (ARCH-POS-13). A refusal is a named error, never a signature.
+//! public bytes only and decrypts nothing (ARCH-POS-0013). A refusal is a named error, never a signature.
 
 pub mod abi;
 pub mod chain;
@@ -35,7 +35,7 @@ pub use pqz_ffi::{Word, INVALID, VALID};
 /// pqz-ffi's verdict on a precompile input `u8(op) ‖ be32(len) ‖ statement ‖ proof`; in production [`offchain`].
 pub type Pqz = Arc<dyn Fn(&[u8]) -> Result<Word, pqz_ffi::Error> + Send + Sync>;
 
-/// The production [`Pqz`] (three-key spec K3-4): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
+/// The production [`Pqz`] (three-key spec K3-0004): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
 /// `PQZL_SPLIT_ID` (an opening token's split transfer, which the precompile never serves), with the precompile's answers:
 /// `…01` / `…00`, a revert over `MAX_INPUT`, a fault of this node as `NodeFault`. Op 6 (self-test) is `…00` here.
 pub fn offchain(input: &[u8]) -> Result<Word, pqz_ffi::Error> {
@@ -61,7 +61,7 @@ const PQZ_MLWE: u16 = 0x0142;
 const OFFCHAIN: u8 = 1;
 const HEADER: usize = stmt::HEADER_BYTES;
 const PK: usize = stmt::PK_BYTES;
-/// `UARegistry.MAX_GENERATION` (CTR-UA-70): a registry line holds up to 16 generations.
+/// `UARegistry.MAX_GENERATION` (CTR-UA-0070): a registry line holds up to 16 generations.
 pub const MAX_GENERATION: u8 = 16;
 /// One sealed opening in an op blob, `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)` (`PqzCore.OPEN`; pqz-ffi's
 /// `opening::OPENING`, which is built with its `prove` feature only).
@@ -92,7 +92,7 @@ pub fn statement_lengths() -> Vec<usize> {
         Form::Transfer0.stmt_len(),
         Form::Burn.stmt_len(),
         Form::DiscloseSender.stmt_len(),
-        // the three-key model (K3-4): an opening token's split transfer, `u_f` appended (`PQZL_SPLIT_ID`)
+        // the three-key model (K3-0004): an opening token's split transfer, `u_f` appended (`PQZL_SPLIT_ID`)
         Form::TransferSplit.stmt_len(),
         Form::TransferSplit0.stmt_len(),
     ];
@@ -116,17 +116,17 @@ pub fn body_limit() -> usize {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub bind: SocketAddr,
-    /// the chain's JSON-RPC endpoints, one or more, asked in order (ARCH-POS-15: failover; one request's reads from one
+    /// the chain's JSON-RPC endpoints, one or more, asked in order (ARCH-POS-0015: failover; one request's reads from one
     /// node at one block)
     pub rpc_urls: Vec<String>,
     /// the chain served; every RPC endpoint must answer it at start, every request must name it
     pub chain_id: u64,
-    /// the chain's `chainUid`: the word derived from its block 0 hash and `chain_id` (NET-ALL-22), the salt of the token's and
+    /// the chain's `chainUid`: the word derived from its block 0 hash and `chain_id` (NET-ALL-0022), the salt of the token's and
     /// the registry's EIP-712 domains
     pub chain_uid: B256,
     /// the UA registry every served token names in its code
     pub registry: Address,
-    /// that registry's generation (1 to 16, CTR-UA-70): its domain's version
+    /// that registry's generation (1 to 16, CTR-UA-0070): its domain's version
     pub registry_generation: u8,
     pub keystore: PathBuf,
     /// the name of the environment variable that holds the keystore's password
@@ -137,14 +137,14 @@ pub struct Config {
     pub rate_per_minute: u32,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
-    /// CLI-RPC-12: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
+    /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
     /// trusts) or `strict_majority` (two endpoints or more: every chain read of a request agreed by ⌊n/2⌋ + 1 of them at one
     /// block, by hash, before the proof is checked)
     #[serde(default)]
     pub rpc_policy: RpcPolicy,
 }
 
-/// The chain reads' policy (CLI-RPC-12).
+/// The chain reads' policy (CLI-RPC-0012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RpcPolicy {
@@ -335,9 +335,9 @@ pub struct DisclosureArgs {
     pub key_version: u64,
 }
 
-/// One request's reads: one node at one block (ARCH-POS-15), from `chain` (the RPC, or under `strict_majority` a recorder of
+/// One request's reads: one node at one block (ARCH-POS-0015), from `chain` (the RPC, or under `strict_majority` a recorder of
 /// one node's reads, then the agreed reads replayed); `reads_only`: the first pass of an agreed request, which runs no proof
-/// and signs nothing (every read happens before the proof is checked, CLI-RPC-12).
+/// and signs nothing (every read happens before the proof is checked, CLI-RPC-0012).
 #[derive(Clone, Copy)]
 struct At<'a> {
     node: usize,
@@ -364,7 +364,7 @@ struct Read {
     result: Result<Bytes, Bytes>,
 }
 
-/// Every read of one request from one node, in order; compared whole (CLI-RPC-05).
+/// Every read of one request from one node, in order; compared whole (CLI-RPC-0005).
 #[derive(Clone, Debug)]
 struct Reads {
     registry: Address,
@@ -482,7 +482,7 @@ impl Replay {
 }
 
 /// The verifier's nodes as the crate's pool reads them: identity checked at start (`Rpc::connect_pinned`: `eth_chainId`, and the
-/// word block 0 derives against the pinned `chain_uid`, NET-ALL-22, T13 S11).
+/// word block 0 derives against the pinned `chain_uid`, NET-ALL-0022, T13 S11).
 struct Nodes<'a>(&'a dyn Chain);
 
 fn node_failure(i: usize, e: ChainError) -> scaas_rpc::EndpointFailure {
@@ -710,7 +710,7 @@ impl Plan {
     }
 }
 
-/// The key class of an `OFFCHAIN` token (CTR-PQZ-37): its keys are scoped records, scope the token with `pqzOwnKey` (class 3),
+/// The key class of an `OFFCHAIN` token (CTR-PQZ-0037): its keys are scoped records, scope the token with `pqzOwnKey` (class 3),
 /// else 0 (class 2).
 #[derive(Clone, Copy)]
 struct Scope {
@@ -790,7 +790,7 @@ pub struct Service {
     valid_secs: u64,
     work: Semaphore,
     keys: Mutex<Keys>,
-    /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-12)
+    /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
     strict: Option<scaas_rpc::pool::Pool>,
 }
 
@@ -803,7 +803,7 @@ fn chain_refusal(what: &str, e: ChainError) -> Refusal {
 
 /// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
-/// On a token with the sealed opening (`opening`, CTR-PQZ-40) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
+/// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
 /// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
 fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
@@ -1018,7 +1018,7 @@ impl Service {
         }
     }
 
-    /// CLI-RPC-12 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
+    /// CLI-RPC-0012 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
     /// `Depth(1)`, no proof, nothing signed); ⌊n/2⌋ + 1 equal complete sets of reads stand (`scaas_rpc::pool::Pool::agree`);
     /// then the request runs today's checks in today's order on the agreed values, no node asked again. No majority is
     /// `RPC_NO_MAJORITY`, nothing signed.
@@ -1091,9 +1091,9 @@ impl Service {
         }
     }
 
-    /// ARCH-POS-15: node by node in the configured order, each at its latest block, every read of one request from that one
+    /// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one request from that one
     /// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
-    // ponytail: failover only; ARCH-POS-15's strict-majority agreement option is not built (no decryption here)
+    // ponytail: failover only; ARCH-POS-0015's strict-majority agreement option is not built (no decryption here)
     async fn on_nodes<'s, T, F, Fut>(&'s self, f: F) -> Result<T, Refusal>
     where
         F: Fn(At<'s>) -> Fut,
@@ -1137,7 +1137,7 @@ impl Service {
                 format!("the token's epoch is {}", cfg.pqzVerifierEpoch),
             ));
         }
-        // the token's id (K3-4: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
+        // the token's id (K3-0004: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
         let (psid, want) = self.proof_system(at, &t, &cfg).await?;
         if st[32..64] != want {
             return Err(refuse(
@@ -1157,7 +1157,7 @@ impl Service {
             })?;
         let rebuilt = Bytes::abi_decode(&out)
             .map_err(|e| refuse("CHAIN_READ_FAILED", format!("statement view: {e}")))?;
-        // round 3t (CTR-PQZ-36, Fable P3-4: one source): the fee word the proof was built over (word 256) against the view's,
+        // round 3t (CTR-PQZ-0036, Fable P3-4: one source): the fee word the proof was built over (word 256) against the view's,
         // by name before the byte compare; the fee is the token's, not this service's policy
         if rebuilt.get(256..288) != st.get(256..288) {
             let w = |b: &[u8]| {
@@ -1250,7 +1250,7 @@ impl Service {
         .await
     }
 
-    /// The token's `proofSystemId`, required to be its class's PQZL id of this build's set (K3-4: `PQZL_SPLIT_ID` with the
+    /// The token's `proofSystemId`, required to be its class's PQZL id of this build's set (K3-0004: `PQZL_SPLIT_ID` with the
     /// opening, `PQZL_ID` without), and that id; else `PROOF_SYSTEM`. The verdict and both probes (cx B-4).
     async fn proof_system(
         &self,
@@ -1273,7 +1273,7 @@ impl Service {
         Ok((psid, want))
     }
 
-    /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-43), else its
+    /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-0043), else its
     /// registry key.
     async fn current(&self, at: At<'_>, ua: B256, scope: Option<Scope>) -> Result<u64, Refusal> {
         Ok(match scope {
@@ -1297,7 +1297,7 @@ impl Service {
     /// The keys the statement names, `(ua, version, offset)`: the sender at the args' `keyVersion`, the receiver or every
     /// leg and the auditor at their current version (`PqzCore._receiver`, `_legs`); a disclosure's key owner at its
     /// `keyVersion` (`PqzCore.disclosureBuffer`): the leg's owner, read from the entry's blob as the token's key class cuts it
-    /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-43), as `_legOf` names it.
+    /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-0043), as `_legOf` names it.
     async fn named_keys(
         &self,
         at: At<'_>,
@@ -1442,7 +1442,7 @@ impl Service {
             return Err(refuse("POP_HASH", format!("{ua} version {version}")));
         }
         let message = match scope {
-            // K3-3: what `storePqzScopedPop` checks, `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(…))`
+            // K3-0003: what `storePqzScopedPop` checks, `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(…))`
             Some(s) => {
                 let d = IUARegistry::pqzScopedKeyDigestCall {
                     ua,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T14b (ARCH-POS-13; spec no-decryption-oracle §4.3, §4.7, §5): the Zether facade on raw storage words. A
+//! ua-rs-sign T14b (ARCH-POS-0013; spec no-decryption-oracle §4.3, §4.7, §5): the Zether facade on raw storage words. A
 //! decrypting command takes a named location and the raw words a reading layer read; zether-prover's `state` checks the
 //! family and `psid`, parses the words by the pinned layout (T19c's `scaas.zether`, compared here with the pin the forge rows
 //! carry), binds the leg and the role to the handle's `Y`, rebuilds the ciphertexts as `ZetherLib` and only then is the key
@@ -109,7 +109,7 @@ fn entry(rows: &Value, k: &ZetherKey, e: &Value) -> Value {
     v
 }
 
-/// The words of an entry's auditor key (CTR-ZTH-95): `modes`, the entry's `entryAuditorEpoch` word, the key words of its
+/// The words of an entry's auditor key (CTR-ZTH-0095): `modes`, the entry's `entryAuditorEpoch` word, the key words of its
 /// epoch (the main token's only epoch, 0: the current key).
 fn aud_words(rows: &Value, e: &Value) -> Value {
     json!({"modes": rows["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": rows["auditorKeyWords"]})
@@ -595,7 +595,7 @@ fn residual_control_consistent_fabricated_words_are_decrypted() {
     assert_eq!(call(&alice, "balance", &v).unwrap()["amount"], "5");
 }
 
-/// Set-auditor A3 (CTR-ZTH-95, spec §9, T11) over the `epochs` rows (the auditor `m/12381/60/0/8` replaced by `/1/8`): each
+/// Set-auditor A3 (CTR-ZTH-0095, spec §9, T11) over the `epochs` rows (the auditor `m/12381/60/0/8` replaced by `/1/8`): each
 /// handle opens the audited legs of its own epoch, and the old auditor's handle refuses an epoch-1 entry, the new one an
 /// epoch-0 entry, with `Argument` and the key unused (feature `vectors`), before any decryption.
 #[test]

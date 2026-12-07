@@ -3,17 +3,17 @@
 **Status:** SPECIFIED (2026-11-27); BUILT the same day on branch `scaas-matrix` (plan T0 to T9), except §11 (wasm32, PLANNED)
 and §10's answer-size bound (O3, open). Revision 2 the same day applies Fable's review of `c414f6eaa` (areas A, B, D, E, F: P1 4
 after merging duplicates, P2 about 25, P3 about 30; §15). UNAUDITED. Rules:
-[`docs/clients/scaas-matrix.md`](../../clients/scaas-matrix.md) (CLI-MTX-01 to CLI-MTX-12), register entries of the same ids in
+[`docs/clients/scaas-matrix.md`](../../clients/scaas-matrix.md) (CLI-MTX-0001 to CLI-MTX-0012), register entries of the same ids in
 [decisions.md](../../decisions.md) (controller calls, `owner: no`, the owner may override any) under the owner rulings
-[CLI-PQC-19](../../decisions.md#CLI-PQC-19), [CLI-PQC-20](../../decisions.md#CLI-PQC-20) and
-[CLI-UPR-29](../../decisions.md#CLI-UPR-29). Plan: [`2026-11-27-scaas-matrix.md`](../plans/2026-11-27-scaas-matrix.md). Branch
+[CLI-PQC-0019](../../decisions.md#CLI-PQC-0019), [CLI-PQC-0020](../../decisions.md#CLI-PQC-0020) and
+[CLI-UPR-0029](../../decisions.md#CLI-UPR-0029). Plan: [`2026-11-27-scaas-matrix.md`](../plans/2026-11-27-scaas-matrix.md). Branch
 `scaas-matrix`, made from `dev` at `d0b3f7f34`.
 
 **Read with:** scaas-app's app-core contract §7 (error names) and §11 (chat) and its view-model contract §11 (chat screens), branch
 `four-frontends` of the scaas-app repository; the research notes
 [`2026-11-27-matrix-chat-ui.md`](../../research/2026-11-27-matrix-chat-ui.md) (screens, privacy defaults, gaps) and
 [`2026-11-27-matrix-homeservers.md`](../../research/2026-11-27-matrix-homeservers.md) (Synapse in Docker as the test server);
-[`clients/pqchat-core.md`](../../clients/pqchat-core.md) CLI-PQC-05 (the transport trait and its conformance).
+[`clients/pqchat-core.md`](../../clients/pqchat-core.md) CLI-PQC-0005 (the transport trait and its conformance).
 
 **Contents**
 
@@ -37,22 +37,22 @@ after merging duplicates, P2 about 25, P3 about 30; §15). UNAUDITED. Rules:
 
 | Ruling | What it fixes here |
 |---|---|
-| CLI-PQC-20 (owner) | the crate exists in this repository, runs matrix-rust-sdk, implements `pqchat-core`'s `MatrixTransport` and passes its conformance; not part of `scaas-sdk`; one client per open user profile, closed before another opens; cargo-deny, cargo audit and the licence allow-list cover its tree; CI builds it only where needed |
-| CLI-PQC-19 (owner) | two row kinds that never mix (G1); Matrix receipts private, typing off, presence off (G2); PqChat pushes only on opt-in, `event_id_only`, none for a hidden profile (G3); nothing ephemeral in a bound room (G4) |
-| CLI-UPR-29 (owner) | the store key is a sealed item of the user profile; the crate takes it from its caller and never puts it in the OS secret storage |
+| CLI-PQC-0020 (owner) | the crate exists in this repository, runs matrix-rust-sdk, implements `pqchat-core`'s `MatrixTransport` and passes its conformance; not part of `scaas-sdk`; one client per open user profile, closed before another opens; cargo-deny, cargo audit and the licence allow-list cover its tree; CI builds it only where needed |
+| CLI-PQC-0019 (owner) | two row kinds that never mix (G1); Matrix receipts private, typing off, presence off (G2); PqChat pushes only on opt-in, `event_id_only`, none for a hidden profile (G3); nothing ephemeral in a bound room (G4) |
+| CLI-UPR-0029 (owner) | the store key is a sealed item of the user profile; the crate takes it from its caller and never puts it in the OS secret storage |
 | scaas-app D32 / D34 (owner, relayed by the coordinator 2026-11-27) | scaas-app's default build links `scaas-matrix` and `scaas-profile` and no SDK: the crate depends on neither `scaas-sdk` nor `pqchat-core` |
-| CLI-PQC-01 | `pqchat-core` pulls no Matrix crate (`tests/deps.rs` stands) |
+| CLI-PQC-0001 | `pqchat-core` pulls no Matrix crate (`tests/deps.rs` stands) |
 
 ## 2. Goal and non-goals
 
 **Goal.** One toolkit-free Rust crate that every chat front-end links (scaas-app's four, `scaas-tui`) and that `pqchat-core`'s e2e
 uses: password login, session restore from the profile's store key, a sync loop, the room list with a room-kind filter, a paged
-timeline, text sends, the privacy settings with CLI-PQC-19's defaults, SAS device verification, cross-signing, recovery and key
+timeline, text sends, the privacy settings with CLI-PQC-0019's defaults, SAS device verification, cross-signing, recovery and key
 backup (off until the user turns it on), pusher registration (off by default), and the `MatrixTransport` implementation over the
 same client.
 
 **Non-goals in this version.** No SCaaS signing, no key of a seed, no SCaaS kind (Olm and Megolm keys belong to `matrix-sdk`,
-contract §11.1). Not part of `scaas-sdk`, which names no chat (CLI-SDK-14). No single sign-on yet (PLANNED: `login_sso` over
+contract §11.1). Not part of `scaas-sdk`, which names no chat (CLI-SDK-0014). No single sign-on yet (PLANNED: `login_sso` over
 matrix-sdk's `sso-login` local server, with its own dependency review). No QR verification yet (PLANNED: feature `qrcode`). No
 replies, edits, reactions, redactions, media, calls, threads or sliding sync (the research note's §10 list; each a later task). No
 UI view models: the crate gives data types and events in the view-model contract's terms; the front-ends map them.
@@ -69,7 +69,7 @@ flowchart LR
   mx --> msdk["matrix-sdk =0.19.1"]
 ```
 
-**The trait moves to a trait-only crate `clients/pqchat-transport`** (CLI-MTX-01). The coordinator's constraint (§1) rules out
+**The trait moves to a trait-only crate `clients/pqchat-transport`** (CLI-MTX-0001). The coordinator's constraint (§1) rules out
 both layouts that keep the trait in `pqchat-core`: a dependency of `scaas-matrix` on `pqchat-core` (even behind a feature) would
 put `pqchat-core` and the SDK into the default app build's lockfile and feature graph, and moving the implementation into
 `pqchat-core` would pull a Matrix crate into it. The new crate holds exactly what both sides share and nothing else: the trait
@@ -90,7 +90,7 @@ is built with `rustls-no-provider`; the crate installs ring as the process's def
 crate comes through these. `tests/deps.rs` proves from `cargo tree` that the normal graph holds no `scaas-sdk`, `pqchat-core`,
 `scaas-ua` or `scaas-rpc` (with a positive control), and the crate has its own `deny.toml` and `.cargo/audit.toml`.
 
-**Exceptions in `deny.toml`, each named**: MPL-2.0 for seven crates only (owner ruling 2026-11-27, CLI-MTX-01's Change), each a hard
+**Exceptions in `deny.toml`, each named**: MPL-2.0 for seven crates only (owner ruling 2026-11-27, CLI-MTX-0001's Change), each a hard
 dependency of matrix-sdk 0.19.1 with no feature that drops it (`as_variant`, `eyeball`, `eyeball-im`, `imbl`, `imbl-sized-chunks`,
 `readlock`, `readlock-tokio`): file-level copyleft, used unmodified, the source available as published (a modified MPL file would need its changes
 published); MPL-2.0 is not on the allow list, so a new MPL crate fails until named. Advisories: RUSTSEC-2026-0459 (the
@@ -102,14 +102,14 @@ exceptions are controller calls (accepted 2026-11-27; RUSTSEC-2026-0459 until th
 
 ## 4. Profiles, the store key and the session
 
-**One client per profile directory** (CLI-MTX-02). `MatrixClient::open(dir, key, opts)` takes the profile's Matrix directory (the
+**One client per profile directory** (CLI-MTX-0002). `MatrixClient::open(dir, key, opts)` takes the profile's Matrix directory (the
 profile layer's choice, inside the profile's data directory) and takes an exclusive OS file lock on `<dir>/lock` (`File::try_lock`,
 std); a second open of the same directory, in this process or another, is refused with `MatrixProfileBusy` while the first is open.
 `close().await` stops the sync loop, aborts the event handlers' channel, drops the client and its stores and releases the lock; when
-it returns the directory may be opened again. A profile switch is the profile layer's order (CLI-UPR-07): it closes the current
+it returns the directory may be opened again. A profile switch is the profile layer's order (CLI-UPR-0007): it closes the current
 profile's client, then opens the next; two profiles' clients in one process (the e2e's two users) are allowed by the crate.
 
-**The store key** (CLI-MTX-03, CLI-UPR-29). The caller passes `StoreKey`, 32 bytes from the profile's sealed item. The crate gives
+**The store key** (CLI-MTX-0003, CLI-UPR-0029). The caller passes `StoreKey`, 32 bytes from the profile's sealed item. The crate gives
 it to matrix-sdk's SQLite stores as their key (`SqliteStoreConfig::key`) for every store matrix-sdk opens (state, crypto, event
 cache, media): matrix-sdk-store-encryption expands it with HKDF-SHA256 into the key that wraps each database's own random store
 cipher (XChaCha20-Poly1305 for values, a keyed BLAKE3 hash for keys). Values are encrypted and keys hashed; the table layout, row
@@ -120,12 +120,12 @@ secret storage, no log, no error, no `Debug` output (`StoreKey`'s `Debug` prints
 opens nothing (`MatrixStore`). `StoreKey` absent (`None`): the client runs on matrix-sdk's memory stores and persists nothing; the
 session cannot be restored and the user logs in again at each start (contract §11.4).
 
-**The session** (CLI-MTX-04). After a password login the crate writes one record into the state store (a custom value
+**The session** (CLI-MTX-0004). After a password login the crate writes one record into the state store (a custom value
 `scaas-matrix/session/v1`: homeserver URL, user id, device id, access token). matrix-sdk-sqlite stores a custom value as given,
 so the crate seals each of its records (session, settings, marks) first with a record cipher of its own, a `StoreCipher` of
 matrix-sdk-store-encryption exported under the store key into the value `scaas-matrix/cipher/v1`; each sealed record carries its
 name, so a record moved under another name does not open (§15, F-1). Nothing of it is in the clear on disk, the homeserver's name
-included (a hidden profile, CLI-UPR-08, shows nothing). `restore(dir, key)` opens the state store with the key,
+included (a hidden profile, CLI-UPR-0008, shows nothing). `restore(dir, key)` opens the state store with the key,
 reads the record, drops that store, then builds the client on the same directory and restores the session; no record:
 `MatrixSession`. No refresh token is asked for in this version (Synapse's access tokens do not expire unless configured to); a
 server answer `M_UNKNOWN_TOKEN` ends the sync loop with the event `SessionInvalid` (`MatrixSession`). `logout()` invalidates the
@@ -143,7 +143,7 @@ Toolkit-free Rust types; names in the view-model contract's terms (§11.1 to §1
 
 | Area | Calls | Notes |
 |---|---|---|
-| open | `MatrixClient::login_password(dir, key, opts, homeserver, user, password, device_name)`, `restore(dir, key, opts)`, `close()`, `logout()` | `opts`: `hidden` (a hidden profile, CLI-UPR-08); `user_id()`, `device_id()` |
+| open | `MatrixClient::login_password(dir, key, opts, homeserver, user, password, device_name)`, `restore(dir, key, opts)`, `close()`, `logout()` | `opts`: `hidden` (a hidden profile, CLI-UPR-0008); `user_id()`, `device_id()` |
 | sync | `sync_once(timeout)`, `start_sync()`, `next_update()` | every sync with `set_presence=offline`; `start_sync` spawns the loop, `close` stops it |
 | rooms | `rooms(filter)` with `RoomFilter::{Matrix, PqChat}`, `create_direct(user)`, `accept_invite(room)`, `decline_invite(room)`, `leave(room)` | `RoomRow`: `room_id`, `name`, `membership` (`joined`, `invited`), `encrypted`, `direct`, `unread`, `kind` |
 | timeline | `messages(room, before, limit)` | a page newest last, `TimelineItem`: `event_id`, `sender`, `sender_device`, `ts`, `kind` (`Text{body}`, `Notice{body}`, `Undecryptable`, `PqChatNeedsScaasBuild`, `Other`), `verification` (`verified`, `unverified`, `changed`, `unknown`) |
@@ -160,7 +160,7 @@ Toolkit-free Rust types; names in the view-model contract's terms (§11.1 to §1
 
 ## 6. Privacy defaults and room kinds
 
-**Defaults** (CLI-MTX-05, CLI-PQC-19 G2, G4), persisted in the encrypted store per profile:
+**Defaults** (CLI-MTX-0005, CLI-PQC-0019 G2, G4), persisted in the encrypted store per profile:
 
 | Setting | Default | Opt-in | In a PqChat room |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Toolkit-free Rust types; names in the view-model contract's terms (§11.1 to §1
 | read marker `m.fully_read` | never sent by the crate | — | — |
 | invites | never answered by the crate itself | — | held invites never answered |
 
-**Room kinds** (CLI-MTX-06, G1). A room is of kind PqChat when the transport created it, joined it or holds its invite (a mark in
+**Room kinds** (CLI-MTX-0006, G1). A room is of kind PqChat when the transport created it, joined it or holds its invite (a mark in
 the encrypted store, kept when the account leaves); every other room is of kind Matrix. `rooms(RoomFilter::Matrix)` never lists a
 PqChat room, joined or invited; `rooms(RoomFilter::PqChat)` lists only those. In a PqChat room the crate refuses every Matrix action
 of the front-end (`send_text`, `mark_read`, `typing`, `accept_invite`), so the room carries only `pqchat-core`'s events. A
@@ -179,7 +179,7 @@ crate never joins a room by itself.
 
 ## 7. Encryption, verification, recovery, push
 
-- **Encryption** (CLI-MTX-07): `create_direct` makes a room encrypted from its first event (matrix-sdk's `create_dm` puts
+- **Encryption** (CLI-MTX-0007): `create_direct` makes a room encrypted from its first event (matrix-sdk's `create_dm` puts
   `m.room.encryption` in the initial state); the crate never turns encryption off; a room's `encrypted` flag is in its row. Room keys
   go only to devices their owner cross-signed (`CollectStrategy::IdentityBasedStrategy`, MSC4153's recommendation). An event that
   cannot be decrypted is the item `Undecryptable`, never dropped.
@@ -193,14 +193,14 @@ crate never joins a room by itself.
 - **Recovery and key backup**: `auto_enable_backups = false`, no backup download; `setup_recovery()` makes the secret storage and
   returns the recovery key once (the crate keeps no copy); `set_key_backup(true)` creates the server-side backup, `false` deletes it;
   `recover(key)` opens the secret storage on a new device. Off until the user turns it on (contract §11.5).
-- **Push** (CLI-MTX-08, G3): no pusher by default. `set_pusher(Some(HttpPusher{app_id, pushkey, url, ..}))` registers an HTTP pusher
+- **Push** (CLI-MTX-0008, G3): no pusher by default. `set_pusher(Some(HttpPusher{app_id, pushkey, url, ..}))` registers an HTTP pusher
   whose format is always `event_id_only`; refused for a hidden profile (`MatrixPushHidden`); `None` removes it. The default push
   rules do not match `net.scaas.pqchat.v1`; `set_pqchat_push(true)` adds one override rule for that event type (notify, no sound) and
   `false` removes it; the generic text is the push gateway's and the app's.
 
 ## 8. The `MatrixTransport` implementation
 
-(CLI-MTX-10.) `transport()` returns an implementation over the same `matrix_sdk::Client`: the same login, access token and HTTP client,
+(CLI-MTX-0010.) `transport()` returns an implementation over the same `matrix_sdk::Client`: the same login, access token and HTTP client,
 no second sync loop. Each call is one client-server request through the client (`joined_rooms`, `createRoom` with `private_chat` and
 no `m.room.encryption`, `members`, `join`, `invite`, `kick`, the power levels, `send` of one `net.scaas.pqchat.v1` event, `messages`
 filtered by that type); it does not depend on the sync loop's view, so a room `pqchat-core` names is known even before a sync.
@@ -210,7 +210,7 @@ invite by itself. No receipt, read marker, typing notice or presence is ever sen
 
 ## 9. Errors
 
-(CLI-MTX-12.) `MatrixError`, each with a stable name; its `Display` is the name only, and no variant carries a token, key, password,
+(CLI-MTX-0012.) `MatrixError`, each with a stable name; its `Display` is the name only, and no variant carries a token, key, password,
 message text, room id or Matrix id. The first six are the app-core contract's §7 names (numbers 17, 24 to 28 there);
 the rest are new, appended to that contract by scaas-app (its item).
 
@@ -231,7 +231,7 @@ the rest are new, appended to that contract by scaas-app (its item).
 
 ## 10. Bounds
 
-(CLI-MTX-09.) The crate's own decodes are bounded by length before parsing: the session record at most 8 KiB, the settings record
+(CLI-MTX-0009.) The crate's own decodes are bounded by length before parsing: the session record at most 8 KiB, the settings record
 4 KiB, the PqChat room marks at most 4,096 rooms (a mark past it refused with `Argument`). A text to send at most 60,000 bytes (a
 Matrix event is at most 65,536 bytes). A timeline or history page at most 100 events. A `net.scaas.pqchat.v1` event handed to
 `pqchat-core` whose content is above `EVENT_MAX` (65,536 B) is dropped at the transport (`pqchat-core` would drop it as `decode`).
@@ -250,7 +250,7 @@ limit in matrix-sdk's `HttpClient`, or an unsealed connector type in reqwest).
 
 ## 11. wasm32
 
-Native first. The web build (CLI-PQC-19 G5, later) runs `matrix-sdk` on wasm32 with features `js` and `indexeddb` and its
+Native first. The web build (CLI-PQC-0019 G5, later) runs `matrix-sdk` on wasm32 with features `js` and `indexeddb` and its
 IndexedDB store, opened with the profile's store key; the file lock, `bundled-sqlite` and the process-wide rustls provider are
 native only. The trait crate `pqchat-transport` already builds for wasm32 (`async_trait(?Send)` there), as `pqchat-core`'s wasm32
 check needs. PLANNED: a `cargo check --target wasm32-unknown-unknown --no-default-features --features wasm` job once the wasm feature
@@ -260,7 +260,7 @@ exists.
 
 | Adversary | What they get | What the crate does |
 |---|---|---|
-| the homeserver | every Matrix room's metadata; never Megolm plaintext; PqChat rooms' event types, sizes and timing (CLI-PQC-05) | presence off, receipts private, typing off by default; no pusher by default; room keys only to cross-signed devices |
+| the homeserver | every Matrix room's metadata; never Megolm plaintext; PqChat rooms' event types, sizes and timing (CLI-PQC-0005) | presence off, receipts private, typing off by default; no pusher by default; room keys only to cross-signed devices |
 | another user profile on the same device | nothing of this profile's Matrix: no shared login, store, key or device | one directory and one sealed store key per profile; the lock refuses a second client |
 | someone with the disk while the profile is locked | encrypted stores; the homeserver's name hidden too | the store key only in memory while open, never on disk |
 | a hostile homeserver answer | malformed JSON; **an answer of any size: memory exhaustion of the app (§10, O3, open)** | ruma's typed decode, depth limit 128; 90 s request timeout; short sync answers (20 events per room, lazy members); no own parser of server bytes beyond §10's bounds |
@@ -285,7 +285,7 @@ exists.
 
 - **O1** (scaas-app's item): append `MatrixRoom`, `MatrixRoomKind`, `MatrixProfileBusy`, `MatrixPushHidden` and `Argument` to its
   contract §7 with numbers, and replace its §11.6 room-list fields with this crate's `RoomRow`.
-- **O2**: `pqchat-core`'s own e2e moves from its test-only HTTP transport to `scaas-matrix` (CLI-PQC-20: it uses `scaas-matrix` in
+- **O2**: `pqchat-core`'s own e2e moves from its test-only HTTP transport to `scaas-matrix` (CLI-PQC-0020: it uses `scaas-matrix` in
   its e2e only) — a dev-dependency of `pqchat-core` on `scaas-matrix`, outside its normal graph; next task after this crate.
 - **O3** (open, reason in §10): a body-size bound on homeserver answers needs a hook matrix-sdk 0.19.1 and reqwest 0.13 do not
   offer; asked upstream when the crate next moves its matrix-sdk pin.
@@ -385,7 +385,7 @@ with fixes for F-1, M2, M3; the record cipher checked out.
 - **R-10 (P3):** marking a room already in the own set takes no lock and copies nothing.
 - **Recorded:** R-7 (`close` frees the lock while a call already in flight still holds a client clone; SQLite closes its
   connections on a background thread: the crate cannot cancel matrix-sdk's own tasks), R-11 (a deleted or rolled-back marks
-  record opens as no marks: the store's own integrity, CLI-UPR-28's anchor is the profile's).
+  record opens as no marks: the store's own integrity, CLI-UPR-0028's anchor is the profile's).
 
 ### 15.2 Revision 4: Fable's re-check of R-1 at `961fb6eee` (2026-11-27)
 
@@ -397,6 +397,6 @@ no hold); approve with fixes:
   fresh device preview again.
 - **J-3 (P2):** the e2e holds over the DM from a second device before its first sync (local view empty); the mutant reads the local
   view for real; a mutant takes "no answer" as "not joined".
-- **J-5 (P3):** the trait's and CLI-MTX-06's text say when a hold is refused and what releases it. **J-4 (P3):** one request per hold,
+- **J-5 (P3):** the trait's and CLI-MTX-0006's text say when a hold is refused and what releases it. **J-4 (P3):** one request per hold,
   kept.
 

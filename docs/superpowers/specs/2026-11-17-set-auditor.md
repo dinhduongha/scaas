@@ -12,14 +12,14 @@ Rules this spec defines (normative text in the component docs; entries in [`deci
 
 | Id | Where | What |
 |---|---|---|
-| [CTR-GOV-31](../../decisions.md#CTR-GOV-31) | `decisions.md` (the governance rules live there) | bit 32 `AUDITOR`: kinds, holder, delay, masks |
-| [CTR-ZTH-95](../../contracts/zether.md#CTR-ZTH-95) | `contracts/zether.md` §14.1 | the Zether auditor key: setter, consent, epochs, history, disclosure by the entry's key |
-| [CTR-PQZ-43](../../contracts/pq-zero-knowledge.md#CTR-PQZ-43) | `contracts/pq-zero-knowledge.md` §9.7 | the PQZ auditor UA: setter, consent, epochs, history, the three-key model, disclosure by the entry's auditor |
+| [CTR-GOV-0031](../../decisions.md#CTR-GOV-0031) | `decisions.md` (the governance rules live there) | bit 32 `AUDITOR`: kinds, holder, delay, masks |
+| [CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095) | `contracts/zether.md` §14.1 | the Zether auditor key: setter, consent, epochs, history, disclosure by the entry's key |
+| [CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043) | `contracts/pq-zero-knowledge.md` §9.7 | the PQZ auditor UA: setter, consent, epochs, history, the three-key model, disclosure by the entry's auditor |
 
-Changes to existing rules: CTR-ZTH-09 (no longer immutable when bit 32 is set at creation), CTR-ZTH-41 (the "no setter"
-Change is replaced; threshold re-sharing stays the way to change parties without a new key), CTR-ZTH-43 (`ZetherDisclosure`
-reads the entry's key), CTR-PQZ-24 and CTR-PQZ-14 (the auditor UA may change; the `AUDITOR` owner is the entry's auditor),
-CTR-GOV-10 (bit 32 allocated, 33–127 free). `auditorMode` (CTR-ZTH-49, CTR-PQZ-24) stays immutable.
+Changes to existing rules: CTR-ZTH-0009 (no longer immutable when bit 32 is set at creation), CTR-ZTH-0041 (the "no setter"
+Change is replaced; threshold re-sharing stays the way to change parties without a new key), CTR-ZTH-0043 (`ZetherDisclosure`
+reads the entry's key), CTR-PQZ-0024 and CTR-PQZ-0014 (the auditor UA may change; the `AUDITOR` owner is the entry's auditor),
+CTR-GOV-0010 (bit 32 allocated, 33–127 free). `auditorMode` (CTR-ZTH-0049, CTR-PQZ-0024) stays immutable.
 
 Sources read: `GovernanceBits`, `GovernanceLib` (`init`, `_check`, `_due`, `_setDue`, `_clear`, the masks), `GovernanceBase.use`,
 `RegulatedBase`, `OpenFactory.configureChain` and `noticePeriod`, `ZetherLib` (`init`, `_auditorPoint`, `_noAuditorParty`,
@@ -28,8 +28,8 @@ the record writers), `ZetherDisclosure`, `ZetherStatements`, `PqzStateLib` (`ini
 `IUARegistry.requireAuthorized`, the kinds' cores and generated faces and modules (`script/modules/entries.json`),
 `GovernanceRouter(Base)`, `test/v2/layout/namespaces.json`, `size-baseline.json`, `scripts/size_gate.py`,
 `clients/zether-prover/src/state.rs`, `clients/ua-rs/src/facade/pqz.rs`, `scaas-node/src/typed.rs`, `guard.rs`; rules
-CTR-GOV-01…30, CTR-ZTH-09, -38, -40, -41, -42, -43, -49, CTR-PQZ-14, -24, -28, -31, -34, -37, -40, CTR-UA-43, ARCH-POS-13,
-CTR-AS-19.
+CTR-GOV-0001…0030, CTR-ZTH-0009, -0038, -0040, -0041, -0042, -0043, -0049, CTR-PQZ-0014, -0024, -0028, -0031, -0034, -0037, -0040, CTR-UA-0043, ARCH-POS-0013,
+CTR-AS-0019.
 
 Figures: **[baseline]** is `size-baseline.json` at `f655cb0e` (a ratchet: each row is the most the contract may reach, not
 its measured size); **[estimate]** is arithmetic over it and over the per-stub cost the burner / wrap-caps spec measured
@@ -38,7 +38,7 @@ its measured size); **[estimate]** is arithmetic over it and over the per-stub c
 ## 1. Rulings (owner, 2026-11-17)
 
 1. First, on "no setter now; threshold re-sharing; PQZ key versions": **as proposed**. Recorded as
-   CTR-ZTH-41's Change of 2026-11-17 (no setter, CTR-ZTH-09 holds).
+   CTR-ZTH-0041's Change of 2026-11-17 (no setter, CTR-ZTH-0009 holds).
 2. Then, replacing it: since formatting forces a long re-run anyway, **build `setAuditor` now, on one bit, and bundle it with
    the formatting so the gates run once**.
 3. Then: **it is done now**.
@@ -68,18 +68,18 @@ Zether proof-of-possession vectors).
 `proofSystemId`: the transfer statement already takes `Y_a` / `pk_a` from the token at execution. One **new** transcript, the
 Zether auditor's proof of possession (§5.2); nothing in `pqz-core` changes (§10). No other family in this round: no non-EVM
 token carries governance bits for its confidential kinds today; the same bit comes in each family's next round (one rule on
-every chain, as CTR-GOV-29 / CTR-GOV-30 state for their bits). Changing the auditing parties **without** a new key stays
-possible off chain by re-sharing the threshold key (CTR-ZTH-41); the setter is for a new key.
+every chain, as CTR-GOV-0029 / CTR-GOV-0030 state for their bits). Changing the auditing parties **without** a new key stays
+possible off chain by re-sharing the threshold key (CTR-ZTH-0041); the setter is for a new key.
 
-## 3. The bit: 32 `AUDITOR` (CTR-GOV-31)
+## 3. The bit: 32 `AUDITOR` (CTR-GOV-0031)
 
-**Number.** 32 is the next free bit: `governance_bits.json` allocates 0–31 (13 and 14 never reused, CTR-GOV-14) and says
-"Bits 32-127 are free"; 32 is in SCaaS's band 0–127 (CTR-GOV-10). Tested: no constant in `GovernanceBits` holds 32.
+**Number.** 32 is the next free bit: `governance_bits.json` allocates 0–31 (13 and 14 never reused, CTR-GOV-0014) and says
+"Bits 32-127 are free"; 32 is in SCaaS's band 0–127 (CTR-GOV-0010). Tested: no constant in `GovernanceBits` holds 32.
 
 **Type.** A power (it has holders), not scalar, no scope. Set **only at creation** (not in `ENABLEABLE`), lockable at creation
 like every bit, disabled one-way at once by the admin (`disableFeature(32, chainUid_)`), which freezes the auditor at its
-current value for good, the way `disableFeature(24)` freezes `proofStore` (CTR-GOV-22); so it is never the remedy after a
-hostile apply (§5.3). A token created without bit 32 keeps CTR-ZTH-09's immutability; a wallet reads it from `features()`.
+current value for good, the way `disableFeature(24)` freezes `proofStore` (CTR-GOV-0022); so it is never the remedy after a
+hostile apply (§5.3). A token created without bit 32 keeps CTR-ZTH-0009's immutability; a wallet reads it from `features()`.
 
 **Kinds.** In `_validBits()` and `_roleBits()` of the kinds 2, 3, 4, 5, 10, 11, 12, 13 only, and nowhere else: not in
 `_contractOnlyBits()`, not in `GovernanceBits.REGULATED_ROLES` (which feeds the regulated kinds' role and contract-only masks,
@@ -93,7 +93,7 @@ token whose `auditorMode` is NONE (`BadAuditorMode(0)`: a NONE token never gains
 
 **Holder (owner ruling 4).** **Any holder**, like every governance holder: a single-key UA, an `msig` or a contract. Not in
 `ISSUER_BITS`, no `Roles` seat: the admin grants it after creation (`grantRole(32, holder, chainUid_)`, two calls under
-`grantDelay`, CTR-GOV-04), so the first holder is announced (`GrantProposed`). **No delegation:** `setGrant` refuses
+`grantDelay`, CTR-GOV-0004), so the first holder is announced (`GrantProposed`). **No delegation:** `setGrant` refuses
 `delegable` terms on bit 32 (`DelegableRefused(32)`), so no holder can add another holder at once and unannounced, and no
 leaf can outlive its parent's revoke while holding the one proposal slot. **One key can act alone**: the wallet warns of it
 (§8, the bit's sentence) and recommends an `msig`; that is a client rule, not a contract rule.
@@ -101,10 +101,10 @@ leaf can outlive its parent's revoke while holding the one proposal slot. **One 
 **Revoke.** **Never delay-relaxed**: bit 32 is not in `_delayedRelaxBits()` (the regulated mask is `ISSUER_BITS` minus 23 and
 24, which bit 32 is not in; pinned by a test). `revokeRole(32, …)`, `renounceRole(32, …)`, `disableFeature(32, …)` act at once,
 so the admin stops a compromised single key at once, and the stop kills its live proposal (§5.3). The `TAX` precedent
-(CTR-GOV-21: any holder, so the revoke must be immediate) fits exactly.
+(CTR-GOV-0021: any holder, so the revoke must be immediate) fits exactly.
 
 **Locked bit, renounced admin.** With bit 32 locked at creation and the admin later renounced (allowed once every unlocked bit
-has no live root, CTR-GOV-02), the holders are permanent and nobody can revoke them; the bit's sentence says so (§8).
+has no live root, CTR-GOV-0002), the holders are permanent and nobody can revoke them; the bit's sentence says so (§8).
 
 ## 4. The delay (owner ruling 5, O1)
 
@@ -112,8 +112,8 @@ Two delays exist today:
 
 | Delay | Set by | Range | What it delays today |
 |---|---|---|---|
-| `grantDelay` (CTR-GOV-04) | the token's creator, in `TokenConfig`, immutable | 0 to 30 days | the admin's grants and widenings, the relaxations of 5, 6, 7, 28 (CTR-GOV-09), the cap changes of bit 31 (CTR-GOV-30) |
-| the factory's `noticePeriod()` | the chain, once, at `OpenFactory.configureChain` (no writer after) | 0 to 30 days (`MAX_NOTICE_PERIOD`) | a release's use, a `TAX` rate increase (CTR-AS-19), the wrap-limit changes that wait, the PQZ verifier transfer and fee increase (CTR-PQZ-28, CTR-PQZ-36) |
+| `grantDelay` (CTR-GOV-0004) | the token's creator, in `TokenConfig`, immutable | 0 to 30 days | the admin's grants and widenings, the relaxations of 5, 6, 7, 28 (CTR-GOV-0009), the cap changes of bit 31 (CTR-GOV-0030) |
+| the factory's `noticePeriod()` | the chain, once, at `OpenFactory.configureChain` (no writer after) | 0 to 30 days (`MAX_NOTICE_PERIOD`) | a release's use, a `TAX` rate increase (CTR-AS-0019), the wrap-limit changes that wait, the PQZ verifier transfer and fee increase (CTR-PQZ-0028, CTR-PQZ-0036) |
 
 **The delay is `D = max(IOpenFactory(FACTORY).noticePeriod(), grantDelay)`** (owner). With a single-key holder allowed, the
 notice is the only guard with teeth between a stolen key and a redirected audit; the chain's notice may be 0, and the `max`
@@ -145,7 +145,7 @@ the admin generation, while this proposer is a holder.
 `setAuditorKey(newKey, epoch, pop, chainUid_)` (Zether) / `setAuditorUA(newAuditor, epoch, consent, chainUid_)` (PQZ), caller
 `c`, `e` = the current `auditorEpoch`:
 
-1. `_holderOnChain(32, chainUid_)` (CTR-GOV-28: a caller without the bit `MissingRole(32, c)` first, then the holder's word
+1. `_holderOnChain(32, chainUid_)` (CTR-GOV-0028: a caller without the bit `MissingRole(32, c)` first, then the holder's word
    `ChainUidMismatch`), then `use(32, c, 0)` (the grant's checks; **every call is one use**, so a replacement takes two, three
    with a cancel; the client checks `maxUses` before it proposes). Bit 32 off or disabled: `FeatureNotSet(32)`.
 2. `epoch == e + 1`, else `AuditorEpochMismatch(e + 1, epoch)`: the signed call names the epoch the new auditor takes, so a
@@ -189,13 +189,13 @@ the token's word. The digest `d` is checked at the proposal and again at the app
   as every opening's nonce), `R = [k]G`, `c = hashToScalar(keccak256("SCAAS-ZETHER-AUDITOR-POP-V1" ‖ d ‖ G ‖ Y_a ‖ R), r)`,
   `z = k + c·x_a mod r`. Verifier (`ZetherLib`, through the token's verifier): exact length, `R` a valid point, `z < r`, `c ≠ 0`,
   `[z]G − R − [c]Y_a == O` (one MSM). Strong Fiat–Shamir: the statement points `G`, `Y_a` and the commitment `R` are absorbed,
-  and `d` binds token, epoch and word. A threshold auditor (CTR-ZTH-41) produces one `(R, z)` by a k-of-n Schnorr off chain;
+  and `d` binds token, epoch and word. A threshold auditor (CTR-ZTH-0041) produces one `(R, z)` by a k-of-n Schnorr off chain;
   the contract sees one proof. Refusal: `AuditorConsentInvalid()`.
 
 **A consent is not withdrawn on chain** (owner ruling 2026-11-18, option (c), no `validUntil`): within one epoch it stays
 valid after a cancel or an expired window, and any holder of bit 32 may reuse it to propose the same auditor again; the auditor
 cannot revoke it. Accepted as governance: the holder is the trusted party; residual in T3, ruling in
-[decisions.md](../../decisions.md#CTR-GOV-31) (the Change of 2026-11-18 on the consent's reuse).
+[decisions.md](../../decisions.md#CTR-GOV-0031) (the Change of 2026-11-18 on the consent's reuse).
 
 What consent closes: an auditor that never signs can never be named, so a holder cannot point the auditor at another
 holder's key (the targeted freeze through `AuditorKeyAsParty` / `AuditorAsParty`) and, on Zether, cannot name a key nobody
@@ -206,14 +206,14 @@ holds (auditor blinding). It reads no account state, so nobody can veto it.
   `AuditorSame()` compares the canonical encoding (A0 reads `isValidPoint` for aliases: if two encodings of one point pass,
   the comparison is on the decoded point).
 - **PQZ:** the key checks a transfer with the auditor on makes (`PqzCore._keyPtrV`: a key of the token's class and scope,
-  CTR-PQZ-37; on an opening token also the opening KEM key in that scoped record, CTR-UA-43); unlike `init`, this runs on an
+  CTR-PQZ-0037; on an opening token also the opening KEM key in that scoped record, CTR-UA-0043); unlike `init`, this runs on an
   `offchain-token` too (the token exists). On an `OFFCHAIN` token `_usable` accepts a stored key that is not proven, so a consenting UA could carry a copy of a
   holder's public key and stop that holder's audited transfers (`KeyReused`). **The rule (controller ruling 2026-11-18, the
   same rule as `_usable`'s "proven, or nothing"):** where the registry has a `0x0142` verifier (`kindEnabled(0x0142)`), the
   setter requires the new auditor's current key record of the token's class and scope to be `proven` (the flag of
   `pqzKeyOf` / `pqzScopedKeyOf`: its `R_REG` proof checked by that verifier); on a chain without the verifier no proven check
   is made (stored proof bytes are not a check), and the T3 key-copy residual stands there, as in the three-key model's
-  accepted risk for `OFFCHAIN` keys (CTR-PQZ-37). The consent signature is required on every chain, unchanged.
+  accepted risk for `OFFCHAIN` keys (CTR-PQZ-0037). The consent signature is required on every chain, unchanged.
 
 Checking again at the apply matters: between the proposal and the apply the new auditor may have dropped its key, and a FULL
 token with an unusable auditor refuses every transfer.
@@ -284,7 +284,7 @@ slot 0 by hand take the new bytes: `clients/zether-prover/src/state.rs` (`modes`
 (`auditor()`'s `only_low(&w, 22)` refuses every byte above 21; I1 of the review: it may already refuse an `OFFCHAIN` or `LOG`
 token's slot 0, so plan A4 tests that first).
 
-**Name.** `auditorEpoch`, not "auditor key version": on PQZ "key version" is the UA's own PQZ key version (CTR-PQZ-31, the
+**Name.** `auditorEpoch`, not "auditor key version": on PQZ "key version" is the UA's own PQZ key version (CTR-PQZ-0031, the
 op blob's `kv` tail), a different counter; the epoch counts replacements of the token's auditor, like `pqzVerifierEpoch`.
 
 ## 7. Recording the epoch per operation
@@ -299,7 +299,7 @@ other than 0 (forge does not enforce the cap; plan A2, A4). Burns, unshields, re
 copy and write nothing. `entryRef` binds sender and counter, so a row is written once; Zether's HASH mode stores the record in
 the transaction that checks the proof, so the epoch cannot move between them.
 
-On PQZ the op blob tail already records the auditor's **key version** (`kv(8·n)`, CTR-PQZ-34); with the epoch the full identity
+On PQZ the op blob tail already records the auditor's **key version** (`kv(8·n)`, CTR-PQZ-0034); with the epoch the full identity
 of an old entry's auditor key is `(auditorUAOf(entryRef), kv_a)`. On Zether the record `R` carries no auditor key, so the
 epoch row is the only link. Rejected: appending the epoch to `R` or the op blob (moves the record formats and the disclosure
 parse by length, for every transfer); one row per transfer always (state gas on every token).
@@ -308,7 +308,7 @@ parse by length, for every transfer); one row per transfer always (state gas on 
 
 **Direct entries** (the holder): `setAuditorKey(bytes newKey, uint32 epoch, bytes pop, bytes32 chainUid_)` on 2, 3, 10, 11;
 `setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig consent, bytes32 chainUid_)` on 4, 5, 12, 13. Each carries
-the chain word as every holder entry does (CTR-GOV-28's Change). They are governance entries, not token meta-tx ops: the
+the chain word as every holder entry does (CTR-GOV-0028's Change). They are governance entries, not token meta-tx ops: the
 tokens' allow-lists (`mtxSelectors`, `_uaAllowed`, `_mtxRule`) are unchanged, as for `setProofStore`; the selector audit
 (`test/vectors/selector_audit/`) classifies them as `setProofStore`'s class.
 
@@ -323,7 +323,7 @@ auditor's own signature or proof over its own typed struct):
 
 `bytes newKey` is hashed into the struct as EIP-712 says. The typehashes (these two and `AuditorConsent`) are computed and
 pinned by the build (`GovRouterTypehash.t.sol`, `vectors/typed/typed_ops.json`). Two `UASig` arguments in one router op may
-hit stack-too-deep (CTR-GOV-27 met it at 13 parameters): if `mtxSetAuditorUA` does not compile, the build stops and reports.
+hit stack-too-deep (CTR-GOV-0027 met it at 13 parameters): if `mtxSetAuditorUA` does not compile, the build stops and reports.
 
 **Views.** `auditorKey()` / `auditorUA()` keep returning the current auditor. New:
 - `auditorKeyOf(bytes32 entryRef) returns (bytes)` (Zether) / `auditorUAOf(bytes32 entryRef) returns (bytes32)` (PQZ): the
@@ -365,9 +365,9 @@ becomes "Bits 33-127 are free".
 
 ## 9. Disclosure across epochs
 
-**Zether** ([CTR-ZTH-43](../../contracts/zether.md#CTR-ZTH-43)). `ZetherDisclosure.verifyTransferAmount(…, AUDITOR, …)` reads
+**Zether** ([CTR-ZTH-0043](../../contracts/zether.md#CTR-ZTH-0043)). `ZetherDisclosure.verifyTransferAmount(…, AUDITOR, …)` reads
 `auditorKeyOf(entryRef)` instead of `auditorKey()`; empty (NONE) or `C_aud_j = O` stays `false`. `K = Y_a(epoch)` is absorbed
-into the strong Fiat–Shamir challenge (`G ‖ K ‖ B ‖ M`, CTR-ZTH-40), so an opening made with one epoch's key never verifies
+into the strong Fiat–Shamir challenge (`G ‖ K ‖ B ‖ M`, CTR-ZTH-0040), so an opening made with one epoch's key never verifies
 against another's. Reading the current key instead would be a forgery path, not only a liveness one: a sender who knows `v`
 and `s`, with an old auditor who knows `x_a`, can derive a key under which a chosen false amount opens; the test and mutant
 for it stay. No transcript change for the openings. `ZetherDisclosure` is stateless and shared, so it is a new deployment
@@ -375,15 +375,15 @@ carried by each Zether release's `disclosure()` immutable; nothing deployed is u
 and the sender's `recoverTransfer` (which rebuilds `C_aud_j = [v_j]G + [t_j]Y_a` from the memo and must use the entry's `Y_a`)
 read `entryAuditorEpoch[entryRef]` and that epoch's key from state (slots 16, 17, or slot 5 for the current epoch).
 
-**PQZ** ([CTR-PQZ-14](../../contracts/pq-zero-knowledge.md#CTR-PQZ-14)). On a token without the opening (class `registry`,
+**PQZ** ([CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)). On a token without the opening (class `registry`,
 and `offchain-token` without the opening), the `AUDITOR` kind checks against the auditor of the entry's epoch: `_legOf`'s
 owner becomes `auditorUAOf(entryRef)`; `keyVersion` stays the caller's (KV-11), and the op blob's `kv` tail says which version
-that auditor used. On an opening token the only disclosure kind is `SENDER_S` (CTR-PQZ-14's Change), whose statement names no
+that auditor used. On an opening token the only disclosure kind is `SENDER_S` (CTR-PQZ-0014's Change), whose statement names no
 auditor; each auditor's opening `O_a` stays sealed to the opening KEM key of its epoch's auditor. The sender's recovery rebuilds
 `v_a` with `pk_a` of `(auditorUAOf(entryRef), kv_a)`.
 
 **The auditor's readers** (`ua-rs` `facade/pqz.rs` `auditRead` / `proveDisclose AUDITOR`, its Zether facade, clientkeys where it
-reads; ARCH-POS-13). A reader reads `auditorEpoch`, resolves each entry's auditor (`entryAuditorEpoch[entryRef]`, then
+reads; ARCH-POS-0013). A reader reads `auditorEpoch`, resolves each entry's auditor (`entryAuditorEpoch[entryRef]`, then
 `auditorUAs[epoch]` / `auditorKeys[epoch]`, or the current one; on PQZ pinned to the tail's `kv_a`), and **refuses to apply its
 secret to an entry whose auditor is not its own, before any decryption**: an entry of another epoch was encrypted to another
 key, so applying the secret to it and showing any outcome would decrypt a ciphertext someone else chose. The refusal names the
@@ -396,18 +396,18 @@ the current epoch or `auditorUAs[epoch]` at 25), from the record's `auditor` wor
 as `auditRead`'s; a record without them is read by the current auditor (correct for the current epoch, refused otherwise).
 Closing review (Fable, 2026-11-18) C1: the current auditor for every record refused each one audited before a replacement.
 
-## 10. The three-key model (CTR-PQZ-37), ARCH-POS-13 and `pqz-core`
+## 10. The three-key model (CTR-PQZ-0037), ARCH-POS-0013 and `pqz-core`
 
 - **Key class and scope.** The new auditor needs a key of the token's class and scope before the proposal and at the apply
   (§5.2): the registry key on a `PRECOMPILE` token, the shared second key on `offchain-shared`, its key of that token on
-  `offchain-token`; and on every opening token the opening KEM key in that scoped record (CTR-UA-43), so `O_a` of every later
+  `offchain-token`; and on every opening token the opening KEM key in that scoped record (CTR-UA-0043), so `O_a` of every later
   transfer is sealed to the new auditor.
 - **No retroactive reading either way.** Earlier `O_a` and `v_a` stay under the outgoing auditor's keys; the new auditor reads
-  from its epoch on. The outgoing auditor keeps what it could read (a disclosure is irrevocable, CTR-ZTH-43).
-- **`offchain-token` without the opening.** CTR-PQZ-37 states that the token's auditor "once named, has no such choice" about
+  from its epoch on. The outgoing auditor keeps what it could read (a disclosure is irrevocable, CTR-ZTH-0043).
+- **`offchain-token` without the opening.** CTR-PQZ-0037 states that the token's auditor "once named, has no such choice" about
   its key of that token being exposed to a dishonest verifier. A replacement auditor does choose: it signs its consent and has
   registered its key for the token first.
-- **ARCH-POS-13.** The setter decrypts nothing, and nothing in it reacts to a ciphertext anyone chose: it reads a key or a UA, a
+- **ARCH-POS-0013.** The setter decrypts nothing, and nothing in it reacts to a ciphertext anyone chose: it reads a key or a UA, a
   signature and a proof of possession over a typed struct. The client side is the readers' refusal of §9.
 - **`pqz-core` untouched.** No file of `pqz-core/ffi/src` (or `pqzl`, `pqzh/ligero/src`, `stmt`, set parameters) changes: the
   callers pass `pk_a` of `(auditorUAOf(entryRef), kv_a)` into the recovery, which already takes keys as input. So no
@@ -418,7 +418,7 @@ Closing review (Fable, 2026-11-18) C1: the current auditor for every record refu
 
 | # | Threat | Guard | Residual (stated, not closed) |
 |---|---|---|---|
-| T1 | **A bit holder redirects the readability of every later amount** to a key it controls; with the owner's ruling one single key can do it alone | the new auditor's consent (it can only be a party that agrees); the holder granted by the admin under `grantDelay` with `GrantProposed`, no delegation; every replacement proposed in public and applied only after `D = max(noticePeriod, grantDelay)`, by the same holder, inside a window, naming its epoch; the admin's immediate revoke and `disableFeature(32)` before the apply; a creator who wants none leaves bit 32 off; under OPTIONAL a sender may leave the auditor out per transfer (CTR-ZTH-42, publicly visible); the wallet's single-key warning | after `D` the new key reads every later audited transfer; a holder who does not leave in time accepts it. **One stolen single key does it alone**, with a consenting accomplice key. An admin that colludes with a holder needs `grantDelay + D`, nothing more. **`D = 0` (owner ruling: applies at once) gives no notice** and makes the bit a transfer stop (T4). After the apply there is no fast undo (§5.3). With bit 32 locked and the admin renounced, holders are permanent. The contract cannot tell an honest replacement from a hostile one |
+| T1 | **A bit holder redirects the readability of every later amount** to a key it controls; with the owner's ruling one single key can do it alone | the new auditor's consent (it can only be a party that agrees); the holder granted by the admin under `grantDelay` with `GrantProposed`, no delegation; every replacement proposed in public and applied only after `D = max(noticePeriod, grantDelay)`, by the same holder, inside a window, naming its epoch; the admin's immediate revoke and `disableFeature(32)` before the apply; a creator who wants none leaves bit 32 off; under OPTIONAL a sender may leave the auditor out per transfer (CTR-ZTH-0042, publicly visible); the wallet's single-key warning | after `D` the new key reads every later audited transfer; a holder who does not leave in time accepts it. **One stolen single key does it alone**, with a consenting accomplice key. An admin that colludes with a holder needs `grantDelay + D`, nothing more. **`D = 0` (owner ruling: applies at once) gives no notice** and makes the bit a transfer stop (T4). After the apply there is no fast undo (§5.3). With bit 32 locked and the admin renounced, holders are permanent. The contract cannot tell an honest replacement from a hostile one |
 | T2 | auditor blinding: a key with no known secret | Zether: the proof of possession; PQZ: the UA's signature and its registered key | the auditor itself may later discard its secret, as today |
 | T3 | a targeted freeze by naming a holder's key or UA as auditor | consent: a holder can only be named if it signs | a holder that consents stops its own confidential transfers (it keeps unshield). **A consent outlives a cancel or an expired window within its epoch:** any holder of the bit may reuse it, and the auditor cannot withdraw it on chain (owner ruling 2026-11-18, option (c): no `validUntil`; the holder is the trusted party, the dispute is off-chain governance; §5.2). On an `OFFCHAIN` token on a chain whose registry has no `0x0142` verifier, a consenting UA carrying a copy of another holder's public key stops that holder's audited transfers (`KeyReused`) until the next replacement (§5.2; with the verifier, the `proven` check closes it) |
 | T4 | transfers proven against the outgoing auditor fail after the apply; at `D = 0` a holder alternating keys stops audited transfers | the proposal event and `D`; the admin's revoke | liveness only: `dead`, prove again; at `D = 0` until the admin revokes, and the last applied key stays |
@@ -426,8 +426,8 @@ Closing review (Fable, 2026-11-18) C1: the current auditor for every record refu
 | T6 | a revoked holder's proposal survives a re-grant; a leaf holds the slot after its parent's revoke | the proposer's role epoch; no delegation on bit 32 | an expired grant's proposal holds the slot for at most `D + 7 days`, or until the admin revokes |
 | T7 | an old entry disclosed against the wrong key | `entryAuditorEpoch` and the key history; `K` in the challenge | an unknown or opt-out `entryRef` answers epoch 0's key from the view; the disclosure refuses or answers `false` |
 | T8 | a FULL token left with an unusable auditor (every transfer reverts) | §5.2 again at the apply | the auditor itself may later drop or rotate its PQZ key, as today; the setter is the first way out of that state (review I3) |
-| T9 | sibling replay of a holder's direct call or of a consent | the chain word (CTR-GOV-28); the router's domain; `chainUid` and the token in `AuditorConsent` | as CTR-GOV-28 |
-| T10 | a new auditor under FULL cannot rebuild balances by bookkeeping (CTR-PQZ-24) | none in the contract | it reads only its epochs; a hand-over of earlier records is off chain |
+| T9 | sibling replay of a holder's direct call or of a consent | the chain word (CTR-GOV-0028); the router's domain; `chainUid` and the token in `AuditorConsent` | as CTR-GOV-0028 |
+| T10 | a new auditor under FULL cannot rebuild balances by bookkeeping (CTR-PQZ-0024) | none in the contract | it reads only its epochs; a hand-over of earlier records is off chain |
 | T11 | a reader applies an auditor secret to an entry of another epoch (a decryption of a chosen ciphertext) | the readers' refusal before decryption (§9), with a test and a mutant | none known |
 
 ## 12. Sizes
@@ -560,7 +560,7 @@ Every chain is test-only: no migration; every confidential kind gets a new relea
 | A4 (P2) no fast undo; `disableFeature` after a hostile apply | §3, §5.3, T1; test "the way back"; ops note |
 | A5 (P2) delegable leaves | §3 no delegation (`DelegableRefused(32)`), T6 |
 | A6 (P2) the account check incomplete | removed with A1; the key-copy residual on `OFFCHAIN` in §5.2, T3 |
-| A7 (P2) the holder ruling | §1 ruling 4, §3, §8 row, T1, §13; CTR-GOV-31 and the Changes reworded; `REGULATED_ROLES` untouched |
+| A7 (P2) the holder ruling | §1 ruling 4, §3, §8 row, T1, §13; CTR-GOV-0031 and the Changes reworded; `REGULATED_ROLES` untouched |
 | A8 (P2) `PqzStorage.noticePeriod` is 0 on `PRECOMPILE` | §4; §13 test and mutant |
 | A9 (P2) `pqz-core/ffi` and the gate | §10: no `ffi` change; plan Closing |
 | A10 (P3) the step is not signed | `uint32 epoch` in both entries and structs (§5.1, §8) |

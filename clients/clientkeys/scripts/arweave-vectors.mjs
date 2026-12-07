@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/arweave/{items,objects,upload}.json and smartcontracts/vectors/pqchat/ar-urls.json (chains-
-// arweave plan T16; CLI-UAL-64, CLI-UAL-65) by src/arweave.js. Every key and input is fixed:
+// arweave plan T16; CLI-UAL-0064, CLI-UAL-0065) by src/arweave.js. Every key and input is fixed:
 // rnd(name, n) = the first n bytes of keccak256("scaas/arweave/vectors/<name>/0") ‖ keccak256(".../<name>/1") ‖ …
 // The app root key of the upload rows is smartcontracts/vectors/appcore/handles.json's `appRoot` row. Large objects are
 // pinned by SHA-256, their first 32 and last 16 bytes; every reader rebuilds them and compares.

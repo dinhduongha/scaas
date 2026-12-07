@@ -24,7 +24,7 @@ contract ProofHashProbe {
     }
 }
 
-/// gas-8037 T2 (owner 2026-11-30, ARCH-POS-33: `PqzAuth` gains `proofHash`): the extra keccak per PQZ debit at the proof
+/// gas-8037 T2 (owner 2026-11-30, ARCH-POS-0033: `PqzAuth` gains `proofHash`): the extra keccak per PQZ debit at the proof
 /// lengths of every set (`GAS8037_PROOF_LENS`, comma-separated, from test/vectors/pqz-gas/<set>.json via
 /// runs/2026-11-30-gas8037-table.py). The figures include the two `gasleft` reads' own cost (a few gas). Regular gas only:
 /// a hash writes no state.

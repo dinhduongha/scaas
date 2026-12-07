@@ -26,17 +26,17 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {FeePolicy, FeeMode} from "../common/FeePolicy.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 
-/// @title Common root of the v2 tiers on `ERC20MetaTx` (TW2 §3.3, §7; CTR-MTX-07). EIP-1167 clones.
-/// @notice The named functions (CTR-MTX-09) only build the `UAMetaTransfer` of their operation and run its pipeline;
-///         payee fee (CTR-MTX-05/06); one form per operation for native and derived ids (ua-mtx-merge T2: today's
+/// @title Common root of the v2 tiers on `ERC20MetaTx` (TW2 §3.3, §7; CTR-MTX-0007). EIP-1167 clones.
+/// @notice The named functions (CTR-MTX-0009) only build the `UAMetaTransfer` of their operation and run its pipeline;
+///         payee fee (CTR-MTX-0005/0006); one form per operation for native and derived ids (ua-mtx-merge T2: today's
 ///         `ua*` bodies under the `mtx*` names, the address bodies in legacy/ua-mtx-merge/). Features, admin and roles
-///         (CTR-GOV-01) live in `GovernanceBase`, init and provenance in the ERC-7201 namespace `scaas.token`. Pay
+///         (CTR-GOV-0001) live in `GovernanceBase`, init and provenance in the ERC-7201 namespace `scaas.token`. Pay
 ///         (`mtxPay`, `payWithFee`, `payWithFeeToUA`, `mtxPayWithPayeeFee`, each with `PayMeta` last) works only with `PAYABLE`; a
 ///         `UAMetaTransfer` through `mtxExecuteTransfer` (with or without `entryRef`) is never gated. Chain-neutral code
-///         (CTR-TOK-29): the chain values (`chain_uid`, the UA registry, the router, the `SmartKeyAccount` implementation,
+///         (CTR-TOK-0029): the chain values (`chain_uid`, the UA registry, the router, the `SmartKeyAccount` implementation,
 ///         Hedera, the dependencies) are the instance's `ChainEnv`, appended to its clone's code by the factory and read
 ///         from there (`ChainEnvCode`); the implementation reads an all-zero env and can sign nothing. Hedera
-///         (`IS_HEDERA()`, CTR-TOK-23): HIP-632 signatures through `MtxPipelineLib` (which calls `HederaLib`).
+///         (`IS_HEDERA()`, CTR-TOK-0023): HIP-632 signatures through `MtxPipelineLib` (which calls `HederaLib`).
 abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
     /// @dev Pay-meta-tax spec §4 (O4): the payer's own lane `(from, batch)` and `nonce`; the struct without them is in
     ///      legacy/ua-mtx-merge/3e/.
@@ -79,7 +79,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         TokenStore.$().initialized = true;
     }
 
-    /// @notice The factory calls it in the SAME call as the clone's creation (CTR-TOK-25), on a clone carrying its env
+    /// @notice The factory calls it in the SAME call as the clone's creation (CTR-TOK-0025), on a clone carrying its env
     ///         (`EnvMissing`, Fable P3-4). `creatorId` the creator's UA id; `creator()` keeps an address, 0 for a derived
     ///         creator (whose id is in the factory's record; spec §4.4, Fable P2-3). `initArgs = abi.encode(TokenConfig)`
     ///         (the kinds of this repository). The registry's `chain_uid` is the factory's check, once per env (P3-1).
@@ -94,7 +94,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         _initRaw(initArgs);
     }
 
-    // ------------------------------------------------------------------ the chain environment (CTR-TOK-29)
+    // ------------------------------------------------------------------ the chain environment (CTR-TOK-0029)
 
     /// @notice This instance's env, decoded from its code; all zero on the implementation.
     function _chainEnvBody() internal view returns (IFactoryToken.ChainEnv memory) {
@@ -274,11 +274,11 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
     function _versionBody() internal view returns (uint64) {
         return TokenStore.$().version;
     }
-    /// @notice CTR-TOK-21 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`; a constant of the
+    /// @notice CTR-TOK-0021 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`; a constant of the
     ///         implementation, so the factory can check it before any clone exists.
     function kind() public pure virtual returns (uint8);
 
-    // ------------------------------------------------------------------ features, admin, roles (CTR-TOK-22)
+    // ------------------------------------------------------------------ features, admin, roles (CTR-TOK-0022)
 
     // ------------------------------------------------------------------ the forward stubs (T66b, spec §4.1 rule 2, S1, S2)
 
@@ -329,7 +329,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         v(module);
     }
 
-    /// @dev One guard over every entry point (CTR-MTX-18), the role and admin functions too (W-Q).
+    /// @dev One guard over every entry point (CTR-MTX-0018), the role and admin functions too (W-Q).
     function _guardIn() internal override returns (bool) {
         return _enter();
     }
@@ -365,7 +365,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
     }
 
     /// @notice ERC-165; `IERC20Payment` only while `PAYABLE` is set, `IRescuable` only while `RESCUABLE` is;
-    ///         `ILiquidityPullToken` on every kind (CTR-DEX-30: the node's pre-check of a liquidity input).
+    ///         `ILiquidityPullToken` on every kind (CTR-DEX-0030: the node's pre-check of a liquidity input).
     function _supportsInterfaceBody(bytes4 id) internal view virtual returns (bool) {
         return id == type(IERC165).interfaceId || id == type(IERC20).interfaceId || id == type(IMetaTx).interfaceId
             || id == type(IERC20MetaTx).interfaceId || id == type(IGovernance).interfaceId
@@ -375,13 +375,13 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
             || (id == type(IUALedger).interfaceId && _registry() != address(0));
     }
 
-    /// @notice CTR-GOV-06 (spec §6.2): one direct entry on every kind, anyone, not allowlisted; `NORMAL*` pays the whole
+    /// @notice CTR-GOV-0006 (spec §6.2): one direct entry on every kind, anyone, not allowlisted; `NORMAL*` pays the whole
     ///         balance (`GovernanceLib.rescue`), `WRAPPED*` overrides it with `WrappedLib.rescue`.
     function _rescueBody(address asset) internal virtual {
         GovernanceLib.rescue(asset);
     }
 
-    /// @notice Immutable: set by `init` with bit 17 (0 there: `SCAAS_DEV_RESCUE`, CTR-GOV-25), no writer after; 0 without it.
+    /// @notice Immutable: set by `init` with bit 17 (0 there: `SCAAS_DEV_RESCUE`, CTR-GOV-0025), no writer after; 0 without it.
     function _rescueToBody() internal view returns (address) {
         return GovernanceLib.$().rescueTo;
     }
@@ -392,7 +392,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return uint256(keccak256(abi.encodePacked("scaas.pay.lane", payId)));
     }
 
-    // ------------------------------------------------------------------ named functions (CTR-MTX-09, CTR-UA-26)
+    // ------------------------------------------------------------------ named functions (CTR-MTX-0009, CTR-UA-0026)
 
     /// @notice `mtxExecuteTransfer(UAMetaTransfer{from, to, amount, 0, batch, nonce, validUntil, mode, relayer, 0, 0})`.
     function _mtxTransferBody(
@@ -449,7 +449,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return true;
     }
 
-    /// @notice The payment `t` with its metadata (CTR-MTX-10, CTR-MTX-26; pay-meta-tax spec §2.1): any lane, the nonce
+    /// @notice The payment `t` with its metadata (CTR-MTX-0010, CTR-MTX-0026; pay-meta-tax spec §2.1): any lane, the nonce
     ///         space of `mtxExecuteTransfer` (O3); `t.entryRef == metaPayId(meta)` (O11), `PaymentMeta` first.
     function _mtxPayBody(
         MetaTxLib.UAMetaTransfer calldata t,
@@ -463,7 +463,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return true;
     }
 
-    /// @notice CTR-MTX-26 (spec §3.1): the commitment of a `PayMeta`, under the versioned tag `scaas.pay.meta.v3`.
+    /// @notice CTR-MTX-0026 (spec §3.1): the commitment of a `PayMeta`, under the versioned tag `scaas.pay.meta.v3`.
     function _metaPayIdBody(MetaTxLib.PayMeta calldata meta) internal pure returns (bytes32) {
         return _pipeMetaPayId(meta);
     }
@@ -494,7 +494,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return _pipePaymentsOf(payNo, offset, limit);
     }
 
-    // ------------------------------------------------------------------ payee fee (CTR-MTX-05, CTR-MTX-06)
+    // ------------------------------------------------------------------ payee fee (CTR-MTX-0005, CTR-MTX-0006)
 
     function _payeeFeeDigestBody(
         MetaTxLib.UAMetaTransfer calldata t,
@@ -505,7 +505,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return _pipePayeeFeeDigest(_domainSeparatorV4(), t, fee, feeRecipient, validUntil);
     }
 
-    /// @notice CTR-MTX-05/06 on ids: the shape on `t`, then the payer's `UAMetaTransfer` through the typed pipeline,
+    /// @notice CTR-MTX-0005/0006 on ids: the shape on `t`, then the payer's `UAMetaTransfer` through the typed pipeline,
     ///         untouched; the payee `t.to` co-signs `UAPayeeFee` nesting it — a native id itself (ECDSA, ERC-1271,
     ///         HIP-632), a derived one through the registry under `payee-fee` — and pays `fee` out of what it
     ///         received. A `UA_POOL` recipient is refused before any move (a move to the pool's address would credit its
@@ -559,7 +559,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         emit IMetaTokenV2.UAPayeeFeePaid(d, t.to, feeRecipient, fee);
     }
 
-    // ------------------------------------------------------------------ relay fee (CTR-MTX-27, TS-D19)
+    // ------------------------------------------------------------------ relay fee (CTR-MTX-0027, TS-D19)
 
     /// @notice The payment a relay's router takes (never allowlisted: `relayer` is the direct caller). `from` signed
     ///         `UARelayFee` with the router as `relayer`, so only the router's own call matches the signature; `payee`
@@ -630,7 +630,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
 
     // ------------------------------------------------------------------ direct path
 
-    /// @notice The caller pays gas itself; the fee is on top, `amount` arrives whole; never to the payee (CTR-MTX-08).
+    /// @notice The caller pays gas itself; the fee is on top, `amount` arrives whole; never to the payee (CTR-MTX-0008).
     function _payWithFeeBody(
         address to,
         uint256 amount,
@@ -656,7 +656,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return true;
     }
 
-    /// @notice `payWithFee` to a derived payee (CTR-UA-28): the caller pays `amount` into `to`'s UA balance and the fee
+    /// @notice `payWithFee` to a derived payee (CTR-UA-0028): the caller pays `amount` into `to`'s UA balance and the fee
     ///         on top to `feeRecipient` (an address: never the payee; `UA_POOL` and the token are refused by `_update`).
     function _payWithFeeToUABody(
         bytes32 to,

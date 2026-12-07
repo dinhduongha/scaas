@@ -1,6 +1,6 @@
 
 ====================================================================================================
-0. Environment and CTR-PQZ-03 parameter checks
+0. Environment and CTR-PQZ-0003 parameter checks
 ====================================================================================================
 lattice-estimator commit: 53da5982597709ba0fdf94ea37a84d822310fd84
 SageMath: 10.7   Python: 3.12.5   numpy: 2.2.4

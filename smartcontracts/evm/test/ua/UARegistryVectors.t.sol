@@ -114,7 +114,7 @@ contract UARegistryVectorsTest is UARegistryBase {
     }
 
     /// A stored kind (zether-bls12381) carries an empty keyData in its auth, and so does every signature under
-    /// `member` (CTR-UA-33: the registry reads the key from the id's record).
+    /// `member` (CTR-UA-0033: the registry reads the key from the id's record).
     function _authKey(uint256 i, bytes memory k, bytes32 p) internal view returns (bytes memory) {
         return vm.keyExistsJson(sj, _d(i, "stored")) || p == UAKinds.PURPOSE_MEMBER ? bytes("") : k;
     }
@@ -131,7 +131,7 @@ contract UARegistryVectorsTest is UARegistryBase {
         if (s == 0) emit log_named_uint(string.concat("requireAuthorized ", vm.parseJsonString(sj, _d(i, "name"))), g);
     }
 
-    /// CTR-UA-33: under `member` the key data in auth is refused, even the id's own.
+    /// CTR-UA-0033: under `member` the key data in auth is refused, even the id's own.
     function _memberKeyRefused(uint256 i, string memory row, bytes memory k, bytes32 ua) internal {
         bytes memory auth = abi.encode(k, vm.parseJsonBytes(sj, _d(i, string.concat(row, "sig"))));
         bytes32 dg = vm.parseJsonBytes32(sj, _d(i, string.concat(row, "digest")));
@@ -308,7 +308,7 @@ contract UARegistryVectorsTest is UARegistryBase {
         assertEq(valid, 2);
     }
 
-    /// signatures.json's structure is portable.json's `msig-classical`: every member accepts with its row (CTR-UA-37).
+    /// signatures.json's structure is portable.json's `msig-classical`: every member accepts with its row (CTR-UA-0037).
     function _acceptVectorMsig(bytes32 ua) internal {
         vm.pauseGasMetering(); // a 2.5 MB JSON string per cheatcode call
         string memory j = vm.readFile("../vectors/ua/portable.json");
@@ -363,7 +363,7 @@ contract UARegistryVectorsTest is UARegistryBase {
     /// msig-pophash review M2: an msig whose `webauthn-p256` member (signatures.json derived[0]) is registered with its
     /// PoP through the real `WebAuthnP256Verifier.verifyPop`, then signs a fresh assertion under `member` that the real
     /// `verify` checks inside `requireAuthorized` (2-of-2 with the `p256` member, derived[1]). The same assertion off its
-    /// canonical encoding (CTR-UA-33 C), or carrying the member's key data (CTR-UA-33 B), is refused.
+    /// canonical encoding (CTR-UA-0033 C), or carrying the member's key data (CTR-UA-0033 B), is refused.
     function test_msig_webauthnMember_realVerifier() public {
         Member[] memory m = new Member[](2);
         uint256[2] memory sk;

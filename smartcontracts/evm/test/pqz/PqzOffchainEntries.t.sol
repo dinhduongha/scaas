@@ -27,7 +27,7 @@ import {nid} from "../helpers/Ids.sol";
 import {PQZ_UID} from "./helpers/PqzRegistryBase.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 
-/// Group 3f, T45 (PQZ verifier mode spec §5.3, §5.4, §4.2; CTR-PQZ-29 draft): the verdict on every proof-carrying entry of
+/// Group 3f, T45 (PQZ verifier mode spec §5.3, §5.4, §4.2; CTR-PQZ-0029 draft): the verdict on every proof-carrying entry of
 /// kinds 4 and 5 (direct and signed: transfer, compact, single, single compact, unshield, refresh, unshield-unwrap), in both
 /// modes; the signed forms' typehashes unchanged (the verdict outside the struct); a relayer's verdict swap; the disclosure
 /// with and without a verdict; the three router ops; the allow-lists. The signed forms' subject is the derived `dId`
@@ -75,7 +75,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         );
     }
 
-    /// The merged entries' statement binding (CTR-PQZ-21, R36), computed here.
+    /// The merged entries' statement binding (CTR-PQZ-0021, R36), computed here.
     function _tag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -525,7 +525,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         c.admin = nId;
         NormalPqzToken t =
             NormalPqzToken(f.createToken(IOpenFactory.TokenKind.NORMAL_PQZ, 1, abi.encode(c), "e-router"));
-        bytes32 tu = EnvKit.codeUidOf(address(t)); // the token's chain word, the ops' last field (CTR-GOV-28)
+        bytes32 tu = EnvKit.codeUidOf(address(t)); // the token's chain word, the ops' last field (CTR-GOV-0028)
         _rop(router, GovernanceRouterTypes.UA_PQZ_SET_VERIFIER, address(t), abi.encode(vB, tu));
         assertEq(t.pqzVerifyConfig().verifier, vB, "notice 0: at once");
         _rop(router, GovernanceRouterTypes.UA_PQZ_CANCEL_VERIFIER, address(t), abi.encode(tu));
@@ -560,7 +560,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         }
     }
 
-    // ------------------------------------------------------------------ the allow-lists (CTR-MTX-19)
+    // ------------------------------------------------------------------ the allow-lists (CTR-MTX-0019)
 
     function _has(address t, bytes4 sel) internal view returns (bool found) {
         (bytes4[] memory s,,) = IMetaTx(t).mtxSelectors();

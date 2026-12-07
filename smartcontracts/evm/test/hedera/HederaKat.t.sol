@@ -17,7 +17,7 @@ import {MockHederaAccountService} from "./HederaMocks.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// The Hedera vector (NET-HED-03, CTR-TOK-23; ua-mtx-merge T8, R42): `MetaOp` v1 is the token's `UAMetaTransfer`, here a
+/// The Hedera vector (NET-HED-0003, CTR-TOK-0023; ua-mtx-merge T8, R42): `MetaOp` v1 is the token's `UAMetaTransfer`, here a
 /// payment of the Hedera ED25519 account 0.0.1234567, its `from` the account's long-zero EVM address zero-padded to
 /// `bytes32`, on an `IS_HEDERA` `NormalToken` clone on chain 296, in the salted token domain; `relayer` bound, the
 /// `feeRecipient` unbound but non-zero (hashed as 0, spec §6). Forge writes every struct field, the type hash, the

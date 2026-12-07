@@ -228,7 +228,7 @@ fn settle_root(dex: &str, order: &ScVal) -> SorobanAuthorizedInvocation {
     invocation(dex, "settle", vec![order.clone()], vec![])
 }
 
-/// The op digest a UA signs (NET-SOR-16): the entry's arguments without `auth`.
+/// The op digest a UA signs (NET-SOR-0016): the entry's arguments without `auth`.
 fn digest(contract: &str, f: &str, args: &[ScVal]) -> [u8; 32] {
     op_digest(&network(), &sc(contract), &sym(f), args).unwrap()
 }
@@ -588,7 +588,7 @@ async fn ensure_registered(node: &Node, st: &Stack, id: i64, r: &Value, relayer:
     node.mined(&format!("register {}", r["name"]), 0, job).await;
 }
 
-/// CTR-UA-37: `accept_membership` as the node's job, `valid_until` named by the job: nothing signed names one.
+/// CTR-UA-0037: `accept_membership` as the node's job, `valid_until` named by the job: nothing signed names one.
 fn accept_job(
     id: i64,
     st: &Stack,
@@ -675,7 +675,7 @@ async fn e2e_soroban_ua_register_passkey_and_mldsa65() {
         assert_eq!(record["kind"].to_string(), kind);
         assert_eq!(record["signable"], json!(true), "{record}");
         assert!(view_i128(&st.registry, "ua_count", &["--kind", &kind]) >= 1);
-        // CTR-UA-07: an identical registration by another submitter is refused (AlreadyRegistered = 4), never a second record
+        // CTR-UA-0007: an identical registration by another submitter is refused (AlreadyRegistered = 4), never a second record
         let (l1, pop) = (
             secret(1),
             reg["pop"]
@@ -731,7 +731,7 @@ async fn e2e_soroban_ua_transfer_to_ua_and_ua_pay_relayed() {
     )
     .await;
     let before = view_i128(&st.token, "ua_balance", &["--ua", &hx(&pk)]);
-    // CTR-UA-28: a native holder pays into the UA ledger
+    // CTR-UA-0028: a native holder pays into the UA ledger
     send(
         "transfer_to_ua (native -> passkey UA)",
         DEPLOYER,
@@ -1302,7 +1302,7 @@ async fn e2e_soroban_native_relay_fee() {
     );
 }
 
-/// CTR-UA-37 on a real host, through the node. A listed `msig` holds funds and spends none: a good signature of an unaccepted slot is
+/// CTR-UA-0037 on a real host, through the node. A listed `msig` holds funds and spends none: a good signature of an unaccepted slot is
 /// refused at simulation, nothing sent, with no slot accepted and with one of the two needed; a member's bad acceptance is refused too;
 /// the same payment runs after the second slot accepts. A repeat is refused unsent: on chain a no-op, on the lane's fee.
 #[tokio::test]
@@ -1504,7 +1504,7 @@ async fn e2e_soroban_ua_membership_rows_and_a_g_member() {
         assert_eq!(mark.contains(&lane0), relayer_checked, "{mark}");
     }
 
-    // CTR-UA-34 rule 4: the bytes of a slot accepted on the lane's word, read back from the chain, re-checked off chain as a client does
+    // CTR-UA-0034 rule 4: the bytes of a slot accepted on the lane's word, read back from the chain, re-checked off chain as a client does
     let (kd_of, keys) = (
         |n: &str| unhex(by_name(n)["keyData"].as_str().unwrap()),
         |id: [u8; 32]| {

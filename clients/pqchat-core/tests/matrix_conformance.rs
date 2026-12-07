@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T8's conformance (CLI-PQC-05, K9): `pqchat_core::matrix::conformance` over the fake transport and its server's
+//! Plan T8's conformance (CLI-PQC-0005, K9): `pqchat_core::matrix::conformance` over the fake transport and its server's
 //! witness (the e2e's implementation runs it in T11, `scaas-matrix` in its own e2e): the fake conforms; a transport that sends a
 //! read receipt, a read marker, a typing notice or a presence update in a bound room, joins on an invite by itself, creates
 //! an encrypted room, sends another content than asked or lists no invited member fails, each by its own name, beside the

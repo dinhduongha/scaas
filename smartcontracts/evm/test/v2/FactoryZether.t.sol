@@ -108,9 +108,9 @@ contract MockWrappedZetherA is WrappedTokenA {
     }
 }
 
-/// The confidential kinds behind the factory's generic gate (plan 5g-Z2, CTR-TOK-03): off by default, registrar only;
+/// The confidential kinds behind the factory's generic gate (plan 5g-Z2, CTR-TOK-0003): off by default, registrar only;
 /// the chain and verifier gates are the implementation's (`test/zether`, `test/pqz`); the `conf` fields are the
-/// confidential kinds' only (CTR-TOK-25); the domain name hook.
+/// confidential kinds' only (CTR-TOK-0025); the domain name hook.
 contract FactoryZetherTest is Test {
     OpenFactory f;
     address registrar = address(0xF00D);
@@ -189,7 +189,7 @@ contract FactoryZetherTest is Test {
         f.createToken(NZ, 1, abi.encode(_conf()), "off again");
     }
 
-    /// The flags of kind 3 are validated for kind 3: the regulated flags are invalid there (CTR-ZTH-47), not "not built".
+    /// The flags of kind 3 are validated for kind 3: the regulated flags are invalid there (CTR-ZTH-0047), not "not built".
     function test_wrappedZether_flagsValidatedForItsKind() public {
         _enable();
         IFactoryToken.TokenConfig memory c = _wrapped();
@@ -227,7 +227,7 @@ contract FactoryZetherTest is Test {
         c.conf.auditorMode = 1;
         vm.expectRevert(abi.encodeWithSelector(IFactoryToken.ConfigFieldForOtherKind.selector, 4));
         g.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), "a");
-        // round 3t (CTR-PQZ-36): the verifier fee and its cap are the PQZ kinds' (`_requireUnused`, kinds 0, 1, 8, 9)
+        // round 3t (CTR-PQZ-0036): the verifier fee and its cap are the PQZ kinds' (`_requireUnused`, kinds 0, 1, 8, 9)
         c.conf.auditorMode = 0;
         c.conf.verifierFee = 1;
         vm.expectRevert(abi.encodeWithSelector(IFactoryToken.ConfigFieldForOtherKind.selector, 4));
@@ -236,7 +236,7 @@ contract FactoryZetherTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IFactoryToken.ConfigFieldForOtherKind.selector, 4));
         g.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), "a");
         c.conf.verifierFeeMax = 0;
-        // the three-key model (CTR-PQZ-37): the key-class flags are the PQZ kinds' too
+        // the three-key model (CTR-PQZ-0037): the key-class flags are the PQZ kinds' too
         c.conf.pqzOwnKey = true;
         vm.expectRevert(abi.encodeWithSelector(IFactoryToken.ConfigFieldForOtherKind.selector, 4));
         g.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), "a");
@@ -247,7 +247,7 @@ contract FactoryZetherTest is Test {
         assertTrue(g.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), "a") != address(0), "control: all 0");
     }
 
-    /// CTR-MTX-02: the confidential kinds sign under "SCaaS ZetherToken", the public ones under "SCaaS MetaToken".
+    /// CTR-MTX-0002: the confidential kinds sign under "SCaaS ZetherToken", the public ones under "SCaaS MetaToken".
     /// Chain-neutral releases (plan T72): on the clones (a release carries no env and builds no domain).
     function test_domainNameHook() public {
         vm.startPrank(registrar);

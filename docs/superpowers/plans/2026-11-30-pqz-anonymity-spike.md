@@ -15,7 +15,7 @@ set parameters changes (that would trigger the full gate).
 
 **Tech Stack:** Rust 1.97.1 (root toolchain), Python 3 (stdlib only), Solidity 0.8.38 / Foundry (Amsterdam, `isolate = true`).
 
-**Spec:** none yet. Direction: [decisions.md ARCH-POS-31](../../decisions.md#ARCH-POS-31) (owner, 2026-11-29: fixed, not
+**Spec:** none yet. Direction: [decisions.md ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) (owner, 2026-11-29: fixed, not
 reopened here); research: [2026-11-28-pqz-anonymity.md](../../research/2026-11-28-pqz-anonymity.md) §4–§6, §9, §14.
 
 **Status (2026-11-30):** DONE: P `789af8568`, H1 `942aeca1d` (+ `f4fceab84`, the gas evidence under the pinned Foundry
@@ -35,7 +35,7 @@ is research code and UNAUDITED. **Review fix round (2026-11-30):** the Fable rev
   inputs).
 - Gas (note §6): regular = max(15,000 + standard calldata (16 per non-zero, 4 per zero byte) + precompile + execution,
   15,000 + 64 · calldata bytes); precompile = the `R_REG` PQZH row, 3,322,000 gas
-  (`docs/contracts/pq-zero-knowledge.md` §9.3); fits = regular ≤ 2^24 − 1,000,000 (≈ 1 M headroom, ARCH-POS-31).
+  (`docs/contracts/pq-zero-knowledge.md` §9.3); fits = regular ≤ 2^24 − 1,000,000 (≈ 1 M headroom, ARCH-POS-0031).
 - Soundness kept: the crate's `Params::proven()` at `n2048-kmax1024` (n 32,756, k 817, t 121, l 695), whose total the
   crate's `ligero::soundness` formula gives; any smaller preset in R1 (f) must reach the same total for the same rows.
 - New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`; no machine or `/tmp` path committed;

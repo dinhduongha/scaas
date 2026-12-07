@@ -529,7 +529,7 @@ shared(1);
 const p1 = personalVault("personal1", personal, 1, { passKdf: 0, passphrase: "", passSalt: Z32 }, () => [
   [1, { type: "note", title: "Recovery codes", mediaType: "text/plain", body: "1111-2222\n3333-4444" }],
 ]);
-// CLI-PQV-16 H1-H3 (2026-11-27), item rows only (no record: the records above stay as they are): the card and identity
+// CLI-PQV-0016 H1-H3 (2026-11-27), item rows only (no record: the records above stay as they are): the card and identity
 // fields of the secret table, a hidden note, custom fields and a typed history; every escape the canonical writer makes in a
 // secret, a key in UTF-16 order (review C-8). Each a version 1 of the personal vault's epoch 0, by its per-vault UA.
 [
@@ -702,7 +702,7 @@ const modes = {
   ],
 };
 must(modes.sameCreatorNonce[0].vaultId !== modes.sameCreatorNonce[1].vaultId, "the mode is in vaultId");
-// CTR-PQV-18 (as PqChat's CTR-CHAT-25): shared0's create record with groupMode 1 (TreeKEM) under a nonce of its own, signed by
+// CTR-PQV-0018 (as PqChat's CTR-CHAT-0025): shared0's create record with groupMode 1 (TreeKEM) under a nonce of its own, signed by
 // its creator, refused by this release (PqVaultModeUnsupported(1)) before anything else; the struct and typehash stay
 const treeKem = (() => {
   const r = rec("shared0.create");

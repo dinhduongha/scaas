@@ -30,7 +30,7 @@ abstract class Account implements RustOpaqueInterface {
   Future<AccountInfo> addNative({required AddNative req});
 
   /// Adds the UA key `kind` of wallet `account` at `index` to seed `seed` (unlocked: `WalletLocked`), its UA the one
-  /// `scaas-ua` derives; the MAC rewritten. `Argument`: an EIP-2333 kind at an index other than 0 (CLI-UAL-15, `scaas-ua`'s
+  /// `scaas-ua` derives; the MAC rewritten. `Argument`: an EIP-2333 kind at an index other than 0 (CLI-UAL-0015, `scaas-ua`'s
   /// rule), a kind with no UA of its own, a name empty, above 64 bytes or with a control or format (`Cf`, bidi) character;
   /// `AccountExists`: the same key twice.
   Future<AccountInfo> addUa({required AddUa req});
@@ -50,19 +50,19 @@ abstract class Account implements RustOpaqueInterface {
   Future<KeyRef> createSeKey({required CreateSeKey req});
 
   /// The rows of seed `seed`, each EVM native row marked when its code on chain `chain` is an EIP-7702 designator
-  /// (`0xef0100 ‖ address`, CLI-SGN-40 rule 3): shown with the mark and warned; the SDK builds no type-4 transaction, so it
-  /// offers no clearing (CLI-SDK-31).
+  /// (`0xef0100 ‖ address`, CLI-SGN-0040 rule 3): shown with the mark and warned; the SDK builds no type-4 transaction, so it
+  /// offers no clearing (CLI-SDK-0031).
   Future<List<AccountInfo>> marks({
     required String seed,
     required String chain,
   });
 
   /// The `msig` `ua` (`0x` + 64 hex) on `chain`'s registry: its first and current structures, each slot enabled and accepted
-  /// apart, its update counter, whether it can authorize (CTR-UA-37). `Argument`: no `msig` of that id there.
+  /// apart, its update counter, whether it can authorize (CTR-UA-0037). `Argument`: no `msig` of that id there.
   Future<MsigState> msigState({required String chain, required String ua});
 
   /// The account index a new wallet of seed `seed` takes: one past the highest a UA row uses (0 for none). One index per
-  /// wallet, for every attribute it registers (CLI-SDK-07).
+  /// wallet, for every attribute it registers (CLI-SDK-0007).
   Future<int> nextAccount({required String seed});
 
   /// The PQZ decoy candidates of chain `chain`'s token registry (the chain profile's; owner P19): the `0x0142` lists of every
@@ -70,14 +70,14 @@ abstract class Account implements RustOpaqueInterface {
   /// `pickDecoys` over these.
   Future<List<String>> pqzDecoyCandidates({required String chain});
 
-  /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-37), signed over typed `UAMembership{ua, member}` by
+  /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-0037), signed over typed `UAMembership{ua, member}` by
   /// `scaas-ua` (`membership_sig_current`, the current structure: an appended slot accepts too); landed when the slot's
   /// accepted bit is set. `None`: the slot accepted already.
   Future<ArcRegistryWrite?> prepareAcceptMembership({
     required AcceptMembership req,
   });
 
-  /// `completeRecovery(new_key)` on `account` (CTR-ACC-03): anyone's call once `RECOVERY_DELAY` (two days) has passed since
+  /// `completeRecovery(new_key)` on `account` (CTR-ACC-0003): anyone's call once `RECOVERY_DELAY` (two days) has passed since
   /// the guardian's `initiateRecovery(new_key)`; a native send of `key` quoted for review (before the delay its simulation
   /// reverts and the quote fails).
   Future<NativeQuote> prepareCompleteRecovery({
@@ -87,7 +87,7 @@ abstract class Account implements RustOpaqueInterface {
     required SubjectKeyArgs newKey,
   });
 
-  /// The guardian's recovery of `account` (CTR-ACC-03): `op` names the guardian `SmartKeyAccount` and its key; its `Execute`
+  /// The guardian's recovery of `account` (CTR-ACC-0003): `op` names the guardian `SmartKeyAccount` and its key; its `Execute`
   /// of the decoded `initiateRecovery(new_key)` on `account`. `completeRecovery(new_key)` may follow after `RECOVERY_DELAY`
   /// (two days), by anyone; the account's own `CancelRecovery` stops it.
   Future<ArcPrepared> prepareInitiateRecovery({
@@ -96,7 +96,7 @@ abstract class Account implements RustOpaqueInterface {
     required SubjectKeyArgs newKey,
   });
 
-  /// The KEM repair (CTR-UA-07, `scaas-ua` `kem_repair`): after a registration in the hash-commit form, or one landed by
+  /// The KEM repair (CTR-UA-0007, `scaas-ua` `kem_repair`): after a registration in the hash-commit form, or one landed by
   /// someone else in that form, the `setKemKey(ua, 0, kem, UASig())` that stores `key`'s KEM key (version 0) when the commit
   /// is unfilled; `None` when nothing is to repair (no commit, or filled). `WalletLocked`; `Argument` as `prepare_register`.
   Future<ArcRegistryWrite?> prepareKemRepair({
@@ -130,7 +130,7 @@ abstract class Account implements RustOpaqueInterface {
     required KeyRef payer,
   });
 
-  /// `AddKey` (CTR-ACC-10): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  /// `AddKey` (CTR-ACC-0010): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSmartAddKey({
     required SmartOp op,
     required SubjectKeyArgs key,
@@ -146,7 +146,7 @@ abstract class Account implements RustOpaqueInterface {
   Future<ArcPrepared> prepareSmartCancelRecovery({required SmartOp op});
 
   /// The deploy of the `SmartKeyAccount` of `first_key` and `guardian` (the zero address: none) by `factory`'s
-  /// `deploy(firstKey, guardian)` (CTR-ACC-01), at [`smart_account_address`]'s address: a native send of `key` (an EVM key)
+  /// `deploy(firstKey, guardian)` (CTR-ACC-0001), at [`smart_account_address`]'s address: a native send of `key` (an EVM key)
   /// quoted for review; `Wallet::submit_native_send` sends it. Errors as `Wallet::prepare_native_send` (a reverting call:
   /// its simulation's error).
   Future<NativeQuote> prepareSmartDeploy({
@@ -196,7 +196,7 @@ abstract class Account implements RustOpaqueInterface {
     required KeyRef payer,
   });
 
-  /// `updateMsig` (CTR-UA-44): the stored structure, version and bits read from the registry, the update planned by
+  /// `updateMsig` (CTR-UA-0044): the stored structure, version and bits read from the registry, the update planned by
   /// `scaas-ua` (`plan_msig_update`: version = stored + 1, the target's own refusals, `Ua(KeyData)`; its warnings returned),
   /// signed by `req.slots` of the stored structure (enabled and accepted, minimal) over typed `UAMsigUpdate` for this one
   /// registry and chain; landed when the registry's version reaches it.
@@ -277,7 +277,7 @@ class AccountInfo {
   final bool verified;
 
   /// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-  /// transaction, so it cannot offer to clear it (CLI-SDK-31).
+  /// transaction, so it cannot offer to clear it (CLI-SDK-0031).
   final bool delegated;
 
   const AccountInfo({

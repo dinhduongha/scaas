@@ -2,7 +2,7 @@
 
 # Avalanche and Polkadot EVMs, and Arweave as a ciphertext store
 
-Research of 2026-11-21 for the owner (TODO 8i; decision [ARCH-POS-19](../decisions.md#ARCH-POS-19)). Nothing here is built,
+Research of 2026-11-21 for the owner (TODO 8i; decision [ARCH-POS-0019](../decisions.md#ARCH-POS-0019)). Nothing here is built,
 specified or decided beyond that entry; every design below is a proposal and **UNAUDITED**. Tags: **[F]** fact, with its source
 (a URL fetched on 2026-11-21, or a repo `file:line` at `2196f81f5`); **[I]** inference; **[E]** estimate. No chain was probed
 with a transaction for this note: live figures come from public explorers' JSON-RPC proxies and the chains' own sources.
@@ -27,7 +27,7 @@ with a transaction for this note: live figures come from public explorers' JSON-
   (largest `UARegistryAuxLib` 35,417 B, `OpenFactory` 34,999 B, `SCaaSDex` 33,497 B, `UARegistry` 33,335 B, `PqChat`
   29,111 B; `PqVault` 30,152 B on branch `pqvault-v` at `ea95b9c7b`), and every token kind has at least one body module above
   it (e.g. `NormalTokenA` 25,073 B). The cap is EIP-170 on all three chains, with no switch on the public ones. Each chain also
-  lacks the Amsterdam fork that [NET-EVM-06](../networks/evm.md#NET-EVM-06) requires before a public chain is deployed.
+  lacks the Amsterdam fork that [NET-EVM-0006](../networks/evm.md#NET-EVM-0006) requires before a public chain is deployed.
 - **Avalanche C-Chain / Fuji** [F]: the EVM is go-ethereum v1.13.14 (Cancun) under ava-labs `libevm`, plus P-256 at `0x100`
   (ACP-204). No ACP adopts Prague, Osaka or Amsterdam: no EIP-2537, EIP-7702, EIP-7825, EIP-7954 or EIP-8037. Helicon
   (mainnet 2026-09-22) brought continuous execution (ACP-194). Since then `finalized` = `safe` = the last *settled* block,
@@ -55,20 +55,20 @@ with a transaction for this note: live figures come from public explorers' JSON-
 
 ## 1. The rules this note applies
 
-- [F] NET-EVM-06: every chain that runs SCaaS contracts requires Glamsterdam; a public chain is deployed only after its own
-  fork (`docs/networks/evm.md`, NET-EVM-06). Public profiles stay `draft` until their finality gate is measured and an RPC
+- [F] NET-EVM-0006: every chain that runs SCaaS contracts requires Glamsterdam; a public chain is deployed only after its own
+  fork (`docs/networks/evm.md`, NET-EVM-0006). Public profiles stay `draft` until their finality gate is measured and an RPC
   quorum ≥ 2 is configured (`docs/networks/evm.md`, §6). Avalanche is listed among the chains "unsupported until configured"
   (`docs/networks/evm.md:61-66`).
 - [F] The deploy condition is per contract: its runtime within the chain's maximum code size, its deploy transaction within
   the chain's gas limits (owner, Hedera, 2026-11-09). The 64 KiB ceiling (EIP-7954) and 131,072 B on the reset chain are
   the SCaaS testnet's; for a public chain this note states the chain's own figures.
-- [F] ARCH-POS-18: a missing precompile means the software path with the same checks and caps; a hard limit goes to the
-  owner with numbers; disabling a kind on a chain needs the owner's confirmation (`docs/decisions.md`, ARCH-POS-18).
-- [F] ARCH-POS-15 / CLI-RPC-02..07: every RPC consumer takes a list; reads that feed a decryption never rest on a discovered
+- [F] ARCH-POS-0018: a missing precompile means the software path with the same checks and caps; a hard limit goes to the
+  owner with numbers; disabling a kind on a chain needs the owner's confirmation (`docs/decisions.md`, ARCH-POS-0018).
+- [F] ARCH-POS-0015 / CLI-RPC-0002..0007: every RPC consumer takes a list; reads that feed a decryption never rest on a discovered
   endpoint alone; every answer bounded (`docs/clients/scaas-rpc.md`).
-- [F] ARCH-POS-13: never a decryption oracle. "Never lose ciphertext" binds PQZ and Zether in contract state; Arweave would
+- [F] ARCH-POS-0013: never a decryption oracle. "Never lose ciphertext" binds PQZ and Zether in contract state; Arweave would
   hold PqChat and PqVault **file** ciphertext only, whose binding hash is signed in the message (§4.6).
-- [F] A chain is `(chainId, chain_uid)` (NET-ALL-22); Avalanche C-Chain and Fuji share the genesis hash
+- [F] A chain is `(chainId, chain_uid)` (NET-ALL-0022); Avalanche C-Chain and Fuji share the genesis hash
   `0x31ced5b9…a96b` (`smartcontracts/evm/chain-uids.json:273-298`, confirmed live by the Avalanche agent's block 0 reads).
 
 ## 2. Avalanche
@@ -93,7 +93,7 @@ with a transaction for this note: live figures come from public explorers' JSON-
 - [F] EIP-7702 is not active; ACP-209 ("EIP-7702-style", reserved balances, a new RPC) is only Proposed (ACP-209).
 - [I] Our sources use TSTORE and MCOPY (Cancun) and no CLZ (`git grep 'clz('` in `smartcontracts/evm/src` finds none). Whether
   solc's `amsterdam` codegen emits an opcode Cancun lacks was not checked (no build in this round). The blocking facts are
-  the code cap (§2.2) and NET-EVM-06, not an opcode.
+  the code cap (§2.2) and NET-EVM-0006, not an opcode.
 - [I] Under Cancun pricing the repo's gas pins do not apply: they carry EIP-8037 state gas (97,920 per new slot) and
   EIP-7976's floor. Storage on the C-Chain costs SSTORE's 20,000 (+2,100 cold) per new slot, about a fifth.
 
@@ -148,7 +148,7 @@ with a transaction for this note: live figures come from public explorers' JSON-
   AvalancheGo's `graft/subnet-evm` (the `precompile-evm` repo is archived; forks use `0x0300…` upward), every validator runs
   that binary, and since Granite a `DELEGATECALL` to a stateful precompile reverts
   (docs.avax.network custom-precompiles; github.com/ava-labs/precompile-evm).
-- [I] So SCaaS **could** ship `PQZ` / `MLDSA*` as stateful precompiles on its own Avalanche L1. Under NET-EVM-15 they would
+- [I] So SCaaS **could** ship `PQZ` / `MLDSA*` as stateful precompiles on its own Avalanche L1. Under NET-EVM-0015 they would
   sit at addresses of our choosing, probed by the verifiers. The L1 would still be Cancun-level (no EIP-7954, no EIP-8037)
   unless we fork `libevm` too. That is a second own-chain stack beside Nethermind (22776 and the SCaaS testnet).
 - [F] An L1 validator pays at least 512 nAVAX/s, about 1.33 AVAX a month (ACP-77).
@@ -343,7 +343,7 @@ sequenceDiagram
   message; `url` is "1–2,048 B, `https://` or `ipfs://`" (`docs/superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md:534-545`).
   **`ar://` is not an allowed scheme today** (Q4). PqVault's `file` replaces the key by a `keyWrap` under `kFile`
   (`docs/superpowers/specs/2026-11-17-pqvault.md:914-917`).
-- [I] ARCH-POS-13 holds: the file key is fresh and symmetric (outside the PQZ/Zether scope), and the `ctSha256` check comes
+- [I] ARCH-POS-0013 holds: the file key is fresh and symmetric (outside the PQZ/Zether scope), and the `ctSha256` check comes
   first, so no gateway can make a client decrypt bytes of its choosing.
 
 ### 4.6 The `ua-rs` proposals of TODO 8i (4), checked
@@ -381,34 +381,34 @@ sequenceDiagram
   the indexer. (1) Read logs at or below `finalized`, since `eth_getLogs` is empty for blocks not yet executed. (2) A
   receipt appears only after execution, so "accepted, no receipt yet" is `Pending`, never `dead`. (3) The gas limit
   is priced closely (ACP-194's half-limit charge) and the fee cap read from `eth_baseFee` / `baseFeePerGas` is an upper bound.
-  CLI-RPC-03 is unchanged: `eth_chainId` separates C-Chain and Fuji, which share `chain_uid`.
+  CLI-RPC-0003 is unchanged: `eth_chainId` separates C-Chain and Fuji, which share `chain_uid`.
 - [I] **Polkadot Hub**: configuration, plus probes before `enabled`. (1) Is block 0's Ethereum hash stable and the same on two
-  independent `eth-rpc` instances? CLI-RPC-03 and CLI-RPC-05 compare hashes. (2) Is an EIP-1898 `{blockHash, requireCanonical}`
+  independent `eth-rpc` instances? CLI-RPC-0003 and CLI-RPC-0005 compare hashes. (2) Is an EIP-1898 `{blockHash, requireCanonical}`
   parameter accepted on `eth_call` / `eth_getStorageAt`? `strict_majority` needs it. (3) Is `latest`, the best block, ever
-  reorganised? The finality mode is `tag finalized` either way. (4) The fee caps of CLI-RPC-05 need a Hub-specific cap,
+  reorganised? The finality mode is `tag finalized` either way. (4) The fee caps of CLI-RPC-0005 need a Hub-specific cap,
   since gas is wei ÷ base fee and `evm_block_gas_limit` is `u64::MAX`.
 - [I] **Moonbeam**: configuration (`tag finalized`), plus the same EIP-1898 probe.
 
-### 5.2 An Arweave module (proposal, under CLI-RPC-01..11)
+### 5.2 An Arweave module (proposal, under CLI-RPC-0001..0011)
 
-- **Endpoints** (CLI-RPC-02): two lists of `{url, class, label, auth}`, gateways and bundlers. `default` = the release's reviewed
+- **Endpoints** (CLI-RPC-0002): two lists of `{url, class, label, auth}`, gateways and bundlers. `default` = the release's reviewed
   list (e.g. `arweave.net` and well-staked ar.io gateways; Turbo's `upload.ardrive.io`). `named` = the operator's or the holder's.
   `discovered` = from the Gateway Address Registry; the crate discovers nothing, the caller passes them. No redirect followed.
-- **Identity** (CLI-RPC-03): a gateway answers `GET /info` with `network` `arweave.N.1`; any other network is dropped for the
+- **Identity** (CLI-RPC-0003): a gateway answers `GET /info` with `network` `arweave.N.1`; any other network is dropped for the
   process, as an EVM endpoint on another chain is.
-- **Reads** (CLI-RPC-04/05/06): `data(id, max_bytes)` = `GET /raw/{id}`. Failover by default; one gateway answers the whole
+- **Reads** (CLI-RPC-0004/0005/0006): `data(id, max_bytes)` = `GET /raw/{id}`. Failover by default; one gateway answers the whole
   read. Under `strict_majority`, ⌊n/2⌋ + 1 gateways return the same SHA-256 of the bytes. A read that feeds a decryption
   (every attachment read) is marked, so a `discovered` gateway alone never serves it. GraphQL `query(ids | tags)`: the same
   policies, with answers compared as decoded values.
-- **Bounds** (CLI-RPC-07): `max_bytes` is the bucket the signed `file.size` names (padded), never more; an announced length
+- **Bounds** (CLI-RPC-0007): `max_bytes` is the bucket the signed `file.size` names (padded), never more; an announced length
   above it is refused unread. GraphQL answers capped at 16 MiB and depth 64, like every JSON answer.
-- **Upload** (CLI-RPC-01, CLI-RPC-08): `upload(bytes)` takes a data item signed by `ua-rs`, computes its id locally
+- **Upload** (CLI-RPC-0001, CLI-RPC-0008): `upload(bytes)` takes a data item signed by `ua-rs`, computes its id locally
   (`SHA-256(signature)`) and posts the same bytes to one or more bundlers. A bundler answering another id counts as not
   accepting. The outcome is merged `Sent` / `Rejected`, with receipts kept. No key, no signing, no payment in the crate; the
   `x-paid-by` header is a caller field.
 - **Status**: "settled on Arweave" is a later read (the item visible through GraphQL, its bundle at a block). A Turbo receipt is
-  never final (CLI-RPC-09's spirit).
-- **Logs** (CLI-RPC-11): ids and sizes may be logged, never bytes, URLs or credentials.
+  never final (CLI-RPC-0009's spirit).
+- **Logs** (CLI-RPC-0011): ids and sizes may be logged, never bytes, URLs or credentials.
 
 ## 6. Feasibility per piece and chain
 
@@ -443,16 +443,16 @@ or SCaaS runs its own chain there.
 [E] The Hub deposits count EIP-8037 state gas ÷ 97,920 as new slots, at 0.00264 DOT each; SSTORE2 code bytes pay a code
 deposit instead, which was not derived. The Moonbeam storage gas is 366 × 64 B per slot.
 
-### 6.3 Precompiles and the software path (ARCH-POS-18)
+### 6.3 Precompiles and the software path (ARCH-POS-0018)
 
 | Need | Avalanche | Polkadot Hub | Moonbeam | Without it |
 |---|---|---|---|---|
 | P-256 (`webauthn` / passkeys) | `0x100` | `master` only | `0x100` | Solidity ≈ 200–330 k gas ([F] `docs/networks/evm.md`, P-256 bullet) |
 | EIP-2537 (Zether, `0x0105`, `0x0106`, `0x0121`) | none | none | `0x0b`–`0x11` | Solidity BLS12-381: `0x0121` verify ≈ 3–12 M, registration n = 2 ≈ 4–17 M, n = 64 ≈ 83–350 M ([E] `docs/superpowers/specs/2026-11-19-bls12381-multi.md` §8.5). Zether transfer: with the precompile 2.96 M verify ([F] `docs/contracts/zether.md`, §19); in software [E] tens of M (hundreds of G1 scalar multiplications at ≈ 0.5–1.4 M each by §8.5's unit costs), above 2^24 where a chain has that cap, and on Fuji's 32 M block. Not measured |
 | ML-DSA / FN-DSA verify (UA PQ kinds) | none | none | none | already Solidity: FN-DSA-512 ≈ 2.3 M, ML-DSA-65 cached ≈ 5.8 M, ML-DSA-87 cached 8.86 M ([F] `docs/contracts/pqchat.md:588-589`, `docs/contracts/accounts.md:2567`) |
-| `PQZ` (`PRECOMPILE` tokens) | none (own L1: a stateful precompile) | none (governance) | none | `OFFCHAIN` tokens (CTR-PQZ-27), ≈ 23 M per op |
+| `PQZ` (`PRECOMPILE` tokens) | none (own L1: a stateful precompile) | none (governance) | none | `OFFCHAIN` tokens (CTR-PQZ-0027), ≈ 23 M per op |
 
-[I] Zether on Avalanche and on Polkadot Hub is the one case ARCH-POS-18 sends back to the owner. A software BLS12-381 must be
+[I] Zether on Avalanche and on Polkadot Hub is the one case ARCH-POS-0018 sends back to the owner. A software BLS12-381 must be
 built and measured first. If a transfer does not fit, the numbers go to the owner (Q3); the kind is not disabled by this round.
 
 ## 7. Recommendations
@@ -460,7 +460,7 @@ built and measured first. If a transfer does not fit, the numbers go to the owne
 1. **Seed draft profiles now, deploy later.** Seed `avalanche-mainnet` / `avalanche-testnet` (rows exist),
    `polkadot-hub-mainnet` (420420419) / `polkadot-hub-testnet` (420420417; Westend keeps its name, `polkadot-hub-westend`), and later
    `moonbeam-mainnet` / `moonbeam-testnet` (1287). Each gets a `src/chains/<key>/README.md` stating the chain's facts as
-   `base-testnet`'s does, and no deploy until the chain's code cap and Amsterdam fork arrive (NET-EVM-06). Watch the ACP list and
+   `base-testnet`'s does, and no deploy until the chain's code cap and Amsterdam fork arrive (NET-EVM-0006). Watch the ACP list and
    Parity's revive releases for EIP-7954.
 2. **Polkadot: Hub first, Moonbeam second** (§3.4).
 3. **`scaas-rpc`**: profile data plus the Avalanche notes of §5.1. Run the Hub probes (block 0 hash stability, EIP-1898,
@@ -472,15 +472,15 @@ built and measured first. If a transfer does not fit, the numbers go to the owne
    `seal_file` / `open_file` with handles only (O9 (b)). Bucket padding in `ua-rs`, so every client pads alike.
 5. **Arweave**: Turbo as the first `default` bundler, at least one `named` alternative before mainnet. Its single-vendor status
    is a risk to record, not a blocker: the data, once settled, is on Arweave whoever bundled it.
-6. **NET-ALL-25 text**: it says no two chain profiles share a genesis hash, but Avalanche C-Chain and Fuji do (as ETH and
+6. **NET-ALL-0025 text**: it says no two chain profiles share a genesis hash, but Avalanche C-Chain and Fuji do (as ETH and
    ETC do), and `chain-uids.json` and the deploy gate already key on `(chainId, chain_uid)`. The rule's text should say so (Q8).
 
 ## 8. Open questions for the owner
 
-**Answered 2026-11-21** ([ARCH-POS-19](../decisions.md#ARCH-POS-19)): Q1 wait, with Avalanche also a message and text store path like HCS (owner); Q2 Hub first (owner); Q4 `ar://` (owner); Q5 operator payer plus the free tier (owner); Q3, Q6, Q7, Q8 as recommended (controller calls). The table below keeps the questions as asked.
+**Answered 2026-11-21** ([ARCH-POS-0019](../decisions.md#ARCH-POS-0019)): Q1 wait, with Avalanche also a message and text store path like HCS (owner); Q2 Hub first (owner); Q4 `ar://` (owner); Q5 operator payer plus the free tier (owner); Q3, Q6, Q7, Q8 as recommended (controller calls). The table below keeps the questions as asked.
 
 - **Q1 — Avalanche while the C-Chain stays at Cancun.** (a) Draft profile; deploy when the C-Chain adopts EIP-7954 and Amsterdam
-  (may be years [I]). (b) A second build target, `cancun`, with every contract split under 24,576 B: against NET-EVM-06 and a
+  (may be years [I]). (b) A second build target, `cancun`, with every contract split under 24,576 B: against NET-EVM-0006 and a
   module split the owner decides. (c) An own Avalanche L1 on a forked `subnet-evm` with a larger cap and PQ precompiles: a second
   own-chain stack, still Cancun unless `libevm` is forked. **Recommendation: (a)**; (c) only if a customer asks for an
   Avalanche L1.
@@ -488,7 +488,7 @@ built and measured first. If a transfer does not fit, the numbers go to the owne
   bytecode. **Recommendation: (a)**, Moonbeam second; choose (b) first if Zether on Polkadot matters more than being on
   Polkadot's own chain.
 - **Q3 — Zether without EIP-2537** (Avalanche, Polkadot Hub). (a) Build and measure the software BLS12-381 path, then bring the
-  numbers (ARCH-POS-18). (b) Ask now to disable Zether on those chains. **Recommendation: (a)**, after the code-cap question
+  numbers (ARCH-POS-0018). (b) Ask now to disable Zether on those chains. **Recommendation: (a)**, after the code-cap question
   is settled for the chain, since nothing deploys there before.
 - **Q4 — How a file names its Arweave copy.** (a) UA-7 `url` gains the scheme `ar://<43-char id>` (a UA-7 protocol change with
   vectors). (b) A `store` kind `arweave` with the id as locator; PqVault has no store list, so it would need one. **Recommendation:
@@ -502,7 +502,7 @@ built and measured first. If a transfer does not fit, the numbers go to the owne
 - **Q7 — The ed25519 signature type.** (a) Type 2 (ed25519). (b) Type 4 (Solana; the same bytes, the form Turbo documents).
   (c) Type 3 (secp256k1) only. **Recommendation: probe Turbo with a type 2 and a type 4 item of ≤ 105 KiB first, then (a) if
   accepted, else (b)**. The same probe confirms the little-endian fields.
-- **Q8 — NET-ALL-25 and shared genesis hashes.** (a) Amend its text: no two chain profiles share `(chainId, chain_uid)`; a public
+- **Q8 — NET-ALL-0025 and shared genesis hashes.** (a) Amend its text: no two chain profiles share `(chainId, chain_uid)`; a public
   chain pair with one genesis (C-Chain and Fuji) is separated by the chain id. (b) Keep it and refuse Fuji. **Recommendation:
   (a)**.
 
@@ -510,11 +510,11 @@ built and measured first. If a transfer does not fit, the numbers go to the owne
 
 Repo (at `2196f81f5` unless noted): `smartcontracts/evm/size-baseline.json`; `smartcontracts/evm/chain-uids.json:273-298`;
 `smartcontracts/evm/src/chains/base-testnet/README.md`; `clients/scaas-rpc/src/evm.rs`; `scaas-node/src/config.rs:723-725`;
-`docs/networks/evm.md`; `docs/networks/README.md` (NET-ALL-22, NET-ALL-25); `docs/clients/scaas-rpc.md`; `docs/decisions.md`
-(ARCH-POS-13, -15, -18); `docs/contracts/pqchat.md:586-612`; `docs/contracts/zether.md` §19; `docs/contracts/pq-zero-knowledge.md:2760-2772`;
+`docs/networks/evm.md`; `docs/networks/README.md` (NET-ALL-0022, NET-ALL-0025); `docs/clients/scaas-rpc.md`; `docs/decisions.md`
+(ARCH-POS-0013, -0015, -0018); `docs/contracts/pqchat.md:586-612`; `docs/contracts/zether.md` §19; `docs/contracts/pq-zero-knowledge.md:2760-2772`;
 `docs/contracts/accounts.md:348-354`, `:2567`; `docs/superpowers/specs/2026-11-19-bls12381-multi.md` §8.5;
 `docs/superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md:534-582`; `docs/superpowers/specs/2026-11-17-pqvault.md:905-920`;
-commit `ea95b9c7b` (branch `pqvault-v`, PqVault gas pins and size row); commit `82be3899d` (branch `pqchat-core-build`, CLI-PQC-02).
+commit `ea95b9c7b` (branch `pqvault-v`, PqVault gas pins and size row); commit `82be3899d` (branch `pqchat-core-build`, CLI-PQC-0002).
 
 Avalanche: https://docs.avax.network/docs/primary-network/helicon-upgrade ;
 https://github.com/ava-labs/avalanchego/releases/tag/v1.15.2 ; https://github.com/ava-labs/libevm/releases ;

@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
@@ -42,22 +42,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -86,29 +86,29 @@ must keep behaviour; say so when it does not.
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 / 70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
   a path a user must take.
@@ -130,22 +130,22 @@ The universal-account registry and the account contracts: identity, registration
 
 **Specifications and rules to read first:**
 - `T/docs/contracts/accounts.md` (CTR-UA-*, CTR-ACC-*), `T/docs/contracts/mandates.md`
-- decisions: CTR-UA-03, -07, -14, -16, -24, -31, -32, -36, -37, -38, -39, -40, -42, -44, -73, -74 (with its Changes of 2026-11-25 / -26 and `msig-reader-rule`); CTR-ACC-08, -11; CTR-PQZ-28; NODE-JOB-29 (the client side of the ML-DSA cache); the gen-1 kind rule (owner 2026-10-31 (a), Change 2026-11-15)
+- decisions: CTR-UA-0003, -0007, -0014, -0016, -0024, -0031, -0032, -0036, -0037, -0038, -0039, -0040, -0042, -0044, -0073, -0074 (with its Changes of 2026-11-25 / -26 and `msig-reader-rule`); CTR-ACC-0008, -0011; CTR-PQZ-0028; NODE-JOB-0029 (the client side of the ML-DSA cache); the gen-1 kind rule (owner 2026-10-31 (a), Change 2026-11-15)
 - `T/smartcontracts/vectors/ua/` (registration, portable records, `msig`, KEM, id display)
 
 **Invariants to check (beyond section 5):**
 1. The library split keeps behaviour: DELEGATECALL storage layout, `this`, `msg.sender`, return data and revert bubbling, reentrancy guards, `LinkClosure` release pins; `UARegistryAuxLib` holds only what the owner allowed to move.
-2. A registration is portable (CTR-UA-07, CTR-UA-31): the same bytes on every chain, every field in state, the typed digest binds every field it must (kind, key data, `pqzKeyHash`, KEM record hash, `pqzPopHash`), one accepted form; an identical record or a revert.
+2. A registration is portable (CTR-UA-0007, CTR-UA-0031): the same bytes on every chain, every field in state, the typed digest binds every field it must (kind, key data, `pqzKeyHash`, KEM record hash, `pqzPopHash`), one accepted form; an identical record or a revert.
 3. `msig` minimal form: with T the slots' total weight and N the threshold, T >= N and T - weight(i) < N for every slot; a front-runner cannot drop a slot and register the same id with other `pop` bytes.
-4. `msig` members (CTR-UA-44): the id is the first structure's for ever; disable by bitmap, append new slots, re-enable allowed; an update is signed by a threshold of the enabled slots, `version == stored + 1`, carries `chainUid`, enabled weight >= threshold after it; every path that recognised an `msig` by re-hashing caller key data (`UAKinds.uaSig`, generic `uaExecute` / `uaBatch`) reads registry state after the first change; `UAMembership` replay after disable + re-add.
-5. Member acceptance (CTR-UA-37): only accepted members count at verify; the acceptance hash in state; generations as ruled.
-6. KEM and PQZ key records: every version write-once, version 0 included; an `msig` holds no KEM key; key reuse refused; the token view names the version (CTR-UA-42).
+4. `msig` members (CTR-UA-0044): the id is the first structure's for ever; disable by bitmap, append new slots, re-enable allowed; an update is signed by a threshold of the enabled slots, `version == stored + 1`, carries `chainUid`, enabled weight >= threshold after it; every path that recognised an `msig` by re-hashing caller key data (`UAKinds.uaSig`, generic `uaExecute` / `uaBatch`) reads registry state after the first change; `UAMembership` replay after disable + re-add.
+5. Member acceptance (CTR-UA-0037): only accepted members count at verify; the acceptance hash in state; generations as ruled.
+6. KEM and PQZ key records: every version write-once, version 0 included; an `msig` holds no KEM key; key reuse refused; the token view names the version (CTR-UA-0042).
 7. ML-DSA cached keys: an uncached key on a no-precompile registry reverts `UAKeyNotCached` and cannot be made to verify a wrong key; the cache parts bind the key; every verify path stays <= 2^24 regular gas.
 8. No EIP-7702 path: classification by code at verify time; a delegated EOA's delegate never authorises; a delegated caller is refused.
-9. `SmartKeyAccount`: key add / remove / rotate, guardian and recovery, `mtxExecute` with `AccountSig`, nonce cancel; WebAuthn blob compare (CTR-ACC-08); `MandateWallet` mandates, payees, revoke; the Hedera account auth.
+9. `SmartKeyAccount`: key add / remove / rotate, guardian and recovery, `mtxExecute` with `AccountSig`, nonce cancel; WebAuthn blob compare (CTR-ACC-0008); `MandateWallet` mandates, payees, revoke; the Hedera account auth.
 10. Replay across chain id, `chainUid`, registry generation, kind and purpose (`requirePortable` purpose set closed); `0x0142` is a scheme, never an id kind.
 11. `rescue(asset)` on the registry: anyone, the whole balance, only to the constant destination, nothing else movable.
-12. **Every `msig` version readable; the version tag** (added 2026-11-26; CTR-UA-74, owner 2026-11-25, the tag's place an
+12. **Every `msig` version readable; the version tag** (added 2026-11-26; CTR-UA-0074, owner 2026-11-25, the tag's place an
    owner ruling of 2026-11-26, R-4): `msigAt(ua, version)` answers every version from 0 to `msigStateOf(ua).version` for ever
    from state alone (each `updateMsig` blob ends with `address prev`, the SSTORE2 pointer of the version before; no storage
    slot, the layout pin unmoved; `MSIG_UPDATE_GAS` 450,000); any other id or version gives the empty structure and never
@@ -173,7 +173,7 @@ The universal-account registry and the account contracts: identity, registration
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 - the tag's closing gate summary under `T/smartcontracts/evm/runs/` (every forge directory at the default set, the set-sensitive tests at the other three sets)
 - `T/smartcontracts/evm/runs/2026-11-15-3zh-core-g2.txt`, `2026-11-15-burner-wrap-caps.txt`, `2026-11-15-pqz-three-keys-round/summary.txt`, `2026-11-13-fix3-chainuid/summary.txt`, `2026-11-14-msig-members/mutants.txt`, `2026-11-15-3zh-mldsa.txt`
-- CTR-UA-74: `T/smartcontracts/evm/runs/2026-11-25-review-fix2-registry-summary.txt`, `2026-11-25-review-fix2-registry/mutants.txt`,
+- CTR-UA-0074: `T/smartcontracts/evm/runs/2026-11-25-review-fix2-registry-summary.txt`, `2026-11-25-review-fix2-registry/mutants.txt`,
   `2026-11-26-review-fix3-client-msig/mutants.txt`, the runners `T/smartcontracts/evm/script/ua/msig-history-mutants.py` and
   `msig-mutants.py`
 - the review-fix round: `T/smartcontracts/evm/runs/2026-11-24-review-fix-contract-summary.txt` (with
@@ -181,24 +181,24 @@ The universal-account registry and the account contracts: identity, registration
   matrix (`2026-11-26-round-matrix.sh` and its summary)
 - `T/smartcontracts/evm/size-baseline/` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CTR-UA-03, -07, -14, -16, -24, -31, -32, -36 to -40, -42, -44, -73, -74 and CTR-ACC-08, -11 one by one against `UARegistry.sol`, `UARegistryCoreLib.sol`, `UARegistryAuxLib.sol`, `UAKinds.sol`; the gen-1 kind rule (Change 2026-11-15); every BUILT row of `docs/contracts/accounts.md` and `mandates.md` has code and a test; code with no rule (a view or entry no CTR-UA row names). |
-| 2 | Cryptography | The registration typed digest (`UAKinds` / `uaMessage(kind, purpose, typedDigest)`): what it binds (kind, key data, `pqzKeyHash`, KEM record hash, `pqzPopHash`, generation, `chainUid`) and what it does not; the purpose tags and the closed `requirePortable` purpose set (domain separation); the `msig` id hash over its first structure; the ML-DSA cache parts binding the key (`mldsa_cache` hash); canonical key data per kind (one accepted encoding, `0x0142` a scheme, never an id kind); the KEM record (scheme 1, ML-KEM-1024 + X25519) hashed as clients hash it; PoP (`pop`, `pqzPop`) bound to the id and version; the `msig` version tag (not signed, bound by the registry's equality check at acceptance, CTR-UA-74). |
+| 1 | Conformance | CTR-UA-0003, -0007, -0014, -0016, -0024, -0031, -0032, -0036 to -0040, -0042, -0044, -0073, -0074 and CTR-ACC-0008, -0011 one by one against `UARegistry.sol`, `UARegistryCoreLib.sol`, `UARegistryAuxLib.sol`, `UAKinds.sol`; the gen-1 kind rule (Change 2026-11-15); every BUILT row of `docs/contracts/accounts.md` and `mandates.md` has code and a test; code with no rule (a view or entry no CTR-UA row names). |
+| 2 | Cryptography | The registration typed digest (`UAKinds` / `uaMessage(kind, purpose, typedDigest)`): what it binds (kind, key data, `pqzKeyHash`, KEM record hash, `pqzPopHash`, generation, `chainUid`) and what it does not; the purpose tags and the closed `requirePortable` purpose set (domain separation); the `msig` id hash over its first structure; the ML-DSA cache parts binding the key (`mldsa_cache` hash); canonical key data per kind (one accepted encoding, `0x0142` a scheme, never an id kind); the KEM record (scheme 1, ML-KEM-1024 + X25519) hashed as clients hash it; PoP (`pop`, `pqzPop`) bound to the id and version; the `msig` version tag (not signed, bound by the registry's equality check at acceptance, CTR-UA-0074). |
 | 3 | Security | Who may call each entry (`register`, `setKemKey`, PQZ key writes, `msig` update, member accept, `rescue`, `UAAdmin`); replay across chain id, `chainUid`, generation, kind and purpose; nonce lanes and `UAMembership` replay after disable + re-add; front-running a registration with other `pop` bytes; downgrade from an `msig` update to an older version; the 7702 classification at verify time (invariant 8); `SmartKeyAccount` guardian and recovery rights, `MandateWallet` payee and revoke. |
-| 4 | Rules that do not bend | Every state-changing `mtx*` / `ua*` entry relayable with fee 0; explicit parameters on every entry (no packed key bundles beyond one crypto object); no EIP-7702 path; maximal support (ARCH-POS-18): an uncached ML-DSA key on a no-precompile registry reverts by name rather than disabling the kind, `mldsa87` as CTR-UA-39 rules; one rule on every chain (no L1 / L2 split in `UAKinds`); nothing upgradable in the registry, the libs or the accounts. |
-| 5 | Secrets and privacy | Business identifiers in clear in the registry's events and state (ARCH-POS-17); what a public observer links between a UA, its KEM key, its PQZ keys and its `msig` members; `SmartKeyAccount` guardian lists and `MandateWallet` payees as public metadata. |
-| 6 | Robustness and denial of service | Unbounded `msig` slot loops, member lists, generation walks (`predecessor` chains, `MAX_GENERATION`), `uaPage` reads; storage griefing by many registrations or key versions; an input that locks a UA (a member that never accepts, CTR-UA-37 accepted); every verify path <= 2^24 regular gas; registration with the largest key data (SLH-DSA, ML-DSA-87, `msig` of 16) within EIP-8037; `msigAt`'s walk of `current - version` blobs. |
+| 4 | Rules that do not bend | Every state-changing `mtx*` / `ua*` entry relayable with fee 0; explicit parameters on every entry (no packed key bundles beyond one crypto object); no EIP-7702 path; maximal support (ARCH-POS-0018): an uncached ML-DSA key on a no-precompile registry reverts by name rather than disabling the kind, `mldsa87` as CTR-UA-0039 rules; one rule on every chain (no L1 / L2 split in `UAKinds`); nothing upgradable in the registry, the libs or the accounts. |
+| 5 | Secrets and privacy | Business identifiers in clear in the registry's events and state (ARCH-POS-0017); what a public observer links between a UA, its KEM key, its PQZ keys and its `msig` members; `SmartKeyAccount` guardian lists and `MandateWallet` payees as public metadata. |
+| 6 | Robustness and denial of service | Unbounded `msig` slot loops, member lists, generation walks (`predecessor` chains, `MAX_GENERATION`), `uaPage` reads; storage griefing by many registrations or key versions; an input that locks a UA (a member that never accepts, CTR-UA-0037 accepted); every verify path <= 2^24 regular gas; registration with the largest key data (SLH-DSA, ML-DSA-87, `msig` of 16) within EIP-8037; `msigAt`'s walk of `current - version` blobs. |
 | 7 | Failure handling | Named errors on every refusal (`UAKeyNotCached` and the rest); no partial registration after a revert in a library call (revert bubbling through `UARegistryCoreLib` / `AuxLib`); reentrancy through a verifier or an account callback; `rescue` cannot move anything else. |
 | 8 | Consistency across languages and layers | The registration bytes and digests equal `T/smartcontracts/vectors/ua/` and what clientkeys `ua.js`, `ua-rs` `ua_portable.rs` / `keydata.rs` and the SDK `account/register.rs` build; the registry views the SDK's `line.rs` reads (`holderOf`, `kindHome`, `generation`, `uaPage`, `pqzKeyOf`) answer as the SDK expects; the node's allow-lists for the registry entries (`typed.rs`, `guard.rs`, `selector_audit/`); the Soroban registry's same rule (`smartcontracts/soroban/contracts/ua-registry/`) where this unit's rule claims one rule on every chain. |
 | 9 | Contract specifics | The library split (DELEGATECALL storage, `this`, `msg.sender`, return data, `LinkClosure` release pins); the layout pins under `test/v2/layout/`; every typehash `*TypehashIsPinned`; `UARegistryAuxLib` only what the owner allowed to move; immutability (no admin upgrade path in `UAAdmin`); the size gate rows of the registry and libs; the walked-interface pin (54 -> 55 entries) and `MSIG_UPDATE_GAS` 450,000 (invariant 12). |
 | 10 | Performance and cost | Gas per registration and per verify against `docs/contracts/accounts.md`; the ML-DSA cache write cost and who pays it; storage growth per UA, per key version and per `msig` member over a long life. |
 | 11 | Interfaces and misuse | The registry view API is hard to misuse: a view that returns a default for an unknown UA instead of refusing; `requirePortable` callers that can pass a purpose outside the closed set; error codes stable across generations. |
-| 12 | Tests | Each refusal of invariants 1-11 has a positive twin and a test that can fail; the `msig` mutants (`runs/2026-11-14-msig-members/mutants.txt`) cover every check, survivors explained; the vectors under `vectors/ua/` read by the forge tests; the CTR-UA-74 mutants (`runs/2026-11-25-review-fix2-registry/mutants.txt`, `script/ua/msig-history-mutants.py`). |
+| 12 | Tests | Each refusal of invariants 1-11 has a positive twin and a test that can fail; the `msig` mutants (`runs/2026-11-14-msig-members/mutants.txt`) cover every check, survivors explained; the vectors under `vectors/ua/` read by the forge tests; the CTR-UA-0074 mutants (`runs/2026-11-25-review-fix2-registry/mutants.txt`, `script/ua/msig-history-mutants.py`). |
 | 13 | Operations and the supply chain | N/A for config and dependencies (no off-chain code in this unit); SPDX headers on every file in scope. |
 
 ## 9. Report format (Markdown, English)
@@ -235,5 +235,5 @@ refusal that blocks a legitimate user, a missing check with a defence elsewhere;
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

@@ -65,14 +65,14 @@ contract TreeHarness is PqChatCore {
     function poke(bytes32 gid, bytes32 ua, bytes32 kemHash) external {
         Tree storage t = _tree(gid);
         (t.genesisTreeHash, t.head, t.owed) = (bytes32(uint256(0x61)), bytes32(uint256(0x62)), 5);
-        (t.sincePath, t.pathBound, t.pathlessAdds) = (9, 11, true); // the path-less delta's C44, ARCH-POS-33: slot 3
+        (t.sincePath, t.pathBound, t.pathlessAdds) = (9, 11, true); // the path-less delta's C44, ARCH-POS-0033: slot 3
         t.nodeAt[3] = Node(bytes32(uint256(0x63)), 0x64);
         t.gone[ua] = Gone(2, 7);
         t.goneOwnKey[ua][kemHash] = GoneKey(3, 7, true);
         t.goneKey[kemHash] = GoneKey(4, 8, true);
     }
 
-    /// A staged commit's fields (A-9; ARCH-POS-33: `list` -> `pages` and `pageAt`): `targetsHash`, `keys | pages`,
+    /// A staged commit's fields (A-9; ARCH-POS-0033: `list` -> `pages` and `pageAt`): `targetsHash`, `keys | pages`,
     /// `ctAt[2]`, `pageAt[1]`.
     function stage(bytes32 eid) external {
         Staged storage g = _staged(eid);
@@ -81,7 +81,7 @@ contract TreeHarness is PqChatCore {
     }
 }
 
-/// CTR-CHAT-26, CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3a): a tree session (`groupMode = 1`) in the body module
+/// CTR-CHAT-0026, CTR-CHAT-0027 (plan 2026-11-23-pqchat-treekem T3a): a tree session (`groupMode = 1`) in the body module
 /// `PqChatTree`: an `sstore2` home only, the home instance only, the caps; leaf `i`, `liveKey`, `keysOf`, the hashes above it
 /// and the UA's `sessionsOf` entry written when wrap `i` lands, its key admitted; the genesis tree hash at completion.
 /// The tree hash and the admission check against `smartcontracts/vectors/pqchat/tree.json`. **UNAUDITED.**
@@ -322,7 +322,7 @@ contract PqChatTreeTest is PqChatBase {
             IPqChat.MemberKey[] memory m = _vectorMembers(tj, tj.readStringArray(string.concat(row, ".members")));
             bytes32 want = tj.readBytes32(string.concat(row, ".tree.treeHash"));
             uint256 shape = tj.readUint(string.concat(row, ".tree.used"))
-                | tj.readUint(string.concat(row, ".tree.leaves")) << 32 | 512 << 168; // ARCH-POS-33: the session's size
+                | tj.readUint(string.concat(row, ".tree.leaves")) << 32 | 512 << 168; // ARCH-POS-0033: the session's size
             for (uint64 order; order < 3; ++order) {
                 (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) =
                     _tsession(m, uint64(100 + 3 * r + order), address(chat));
@@ -521,7 +521,7 @@ contract PqChatTreeTest is PqChatBase {
         }
     }
 
-    /// C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-33, owner 2026-11-30: the size per session, 512 or 1,024): at
+    /// C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-0033, owner 2026-11-30: the size per session, 512 or 1,024): at
     /// most `treeLeaves` leaf positions: one member key more refused, `treeLeaves` accepted, its size in the tree's slot 3
     /// (no wrap sent; the registry's key answer stubbed for the made-up ids, 8 keys each).
     function test_leafCap() public {
@@ -556,7 +556,7 @@ contract PqChatTreeTest is PqChatBase {
 
     // ----- the modes -----
 
-    /// CTR-CHAT-27: `rekey` on a tree session is `PqChatModeEntry(1)`; on a flat one it lands.
+    /// CTR-CHAT-0027: `rekey` on a tree session is `PqChatModeEntry(1)`; on a flat one it lands.
     function test_rekeyOnATreeSessionRefused() public {
         (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _tsession(_first(2), 1, address(chat));
         bytes32 sid = _create(chat, s, w);
@@ -570,7 +570,7 @@ contract PqChatTreeTest is PqChatBase {
         chat.rekey(e, ew, _sig(f.creator, h.epoch(e)));
     }
 
-    /// CTR-TOK-30: the release lists its four modules; the tree module and the exits module called directly have no env.
+    /// CTR-TOK-0030: the release lists its four modules; the tree module and the exits module called directly have no env.
     function test_treeModuleListedAndNoEnvAlone() public {
         address[] memory m = chat.modules();
         assertEq(m.length, 4);
@@ -643,7 +643,7 @@ contract PqChatTreeTest is PqChatBase {
             uint256(hs), // treeId (the clone)
             0x61, // genesisTreeHash
             0x62, // head
-            // used | leaves | owed | sincePath | pathBound | pathlessAdds | size (ARCH-POS-33: the last two appended)
+            // used | leaves | owed | sincePath | pathBound | pathlessAdds | size (ARCH-POS-0033: the last two appended)
             2 | 2 << 32 | 5 << 64 | 9 << 96 | 11 << 128 | 1 << 160 | 512 << 168,
             uint256(ua), // leafAt[0].ua
             1 << 160, // leafAt[0]: keyId 0, joinEpoch 0, wrapIndex 0, live

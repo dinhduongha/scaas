@@ -1,4 +1,4 @@
-//! The PQZL backend in Rust (feature `pqzl-rust`, the default since owner 2026-10-18, CTR-PQZ-09): the crate `pqzl`
+//! The PQZL backend in Rust (feature `pqzl-rust`, the default since owner 2026-10-18, CTR-PQZ-0009): the crate `pqzl`
 //! (`pqz-core/pqzl/rust`), byte-for-byte equal to the C core (same proofs, verdicts, keys, Enc / Dec); no C, no unsafe
 //! code in the core.
 //!
@@ -217,7 +217,7 @@ pub fn enc_group_seed(seed_enc: &[u8; 32], g: usize) -> [u8; 32] {
     ::pqzl::enc_group_seed(seed_enc, g as u32)
 }
 
-/// An opening token's leg seed (spec K3-4, `pqz_enc_leg_seed`), `pkt_hash` = keccak256(pk_t). Pure hashing.
+/// An opening token's leg seed (spec K3-0004, `pqz_enc_leg_seed`), `pkt_hash` = keccak256(pk_t). Pure hashing.
 pub fn enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]) -> [u8; 32] {
     ::pqzl::enc_leg_seed(seed_enc, to_ua, pkt_hash)
 }

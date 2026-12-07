@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The configuration (spec §4, CLI-SDK-15): chain profiles pinned by the app's release, never fetched and trusted; the runtime;
-//! the limits. An endpoint's URL and credential never appear in a `Debug` output (CLI-RPC-11).
+//! The configuration (spec §4, CLI-SDK-0015): chain profiles pinned by the app's release, never fetched and trusted; the runtime;
+//! the limits. An endpoint's URL and credential never appear in a `Debug` output (CLI-RPC-0011).
 
 use crate::platform::Authenticator;
 use crate::vault::SecureStore;
@@ -22,7 +22,7 @@ pub enum Family {
     Ton,
 }
 
-/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 #[derive(Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -68,7 +68,7 @@ pub struct ChainProfile {
     pub family: Family,
     /// EVM and Hedera
     pub chain_id: Option<u64>,
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+    /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
     /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
     /// the identity `family_params` names, checked at `Sdk::open`
     pub chain_uid: String,
@@ -98,18 +98,18 @@ pub struct ChainProfile {
     /// `Limits::max_valid_secs` (default 86 400, one day) (owner 2026-11-19, T13b ruling 1)
     pub max_valid_secs: Option<u64>,
     /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-    /// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+    /// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
     /// empty: no verdict on this chain (`VerdictRefused`)
     pub verifiers: Vec<EndpointConfig>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
     pub verifier_policy: Policy,
-    /// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-    /// signed (CLI-SGN-35, `DexNotListed`)
+    /// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+    /// signed (CLI-SGN-0035, `DexNotListed`)
     pub dexes: Vec<ListedDex>,
     /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
     pub wrappers: Vec<String>,
     /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
-    /// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+    /// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
     /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
     pub family_params: Option<FamilyParams>,
     /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
@@ -117,14 +117,14 @@ pub struct ChainProfile {
     /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
     /// `Sdk::open` on another family)
     pub l1_fee: Option<L1Fee>,
-    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
     /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
     /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
     /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
     pub disabled_kinds: Vec<String>,
-    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
     /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-    /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+    /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
     /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
     #[cfg_attr(feature = "uniffi", uniffi(default = true))]
     #[cfg_attr(
@@ -155,7 +155,7 @@ pub enum L1Fee {
     Linea,
 }
 
-/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
 #[derive(Debug, Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -165,7 +165,7 @@ pub enum FamilyParams {
     /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
     /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
     /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
-    /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+    /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
     /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
     Cosmos {
         chain_id: String,
@@ -178,28 +178,28 @@ pub enum FamilyParams {
         initial_height: u64,
     },
     /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
-    /// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
-    /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+    /// its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+    /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
     /// lowercase hex (AIP-40's long form)
     Aptos { chain_id: u8, package: String },
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
     /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
-    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
     Solana { program: String, genesis: String },
     /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
-    /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
     /// entry is a `C…` holder's native XLM (never derived here)
     Soroban { passphrase: String, xlm_sac: String },
     /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
-    /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    /// `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
     Near { genesis: String },
     /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
-    /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
     Algorand { genesis: String },
     /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
     /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
     /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
-    /// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+    /// `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
     Sui {
         graphql: Vec<EndpointConfig>,
         #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
@@ -208,13 +208,13 @@ pub enum FamilyParams {
     },
     /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
     /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
-    /// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+    /// write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
     /// read must answer
     Ton {
         zero_state_root: String,
         zero_state_file: String,
     },
-    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
     /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
     /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
     /// there. The same params serve the relay chain's Substrate side
@@ -269,7 +269,7 @@ pub(crate) fn hex_32(s: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
-/// NET-ALL-22, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): the word a chain profile of `family` must carry as its
+/// NET-ALL-0022, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): the word a chain profile of `family` must carry as its
 /// `chain_uid`, derived from the identity its params name (`scaas_ua::chain_uid_family`); `Ok(None)` for EVM and Hedera
 /// (checked by their pool); `Argument` for another family without its params (the old shape: the identity read back from
 /// `chain_uid`) or with malformed ones. Needs no family feature.
@@ -423,8 +423,8 @@ impl FamilyParams {
     }
 }
 
-/// A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-/// CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+/// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+/// CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -520,13 +520,13 @@ pub struct GasVerify {
     pub margin: u64,
     /// the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
     pub per_item: Option<GasPerItem>,
-    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
     /// check on any registry (every row before the line)
     #[serde(default)]
     pub line: GasLine,
 }
 
-/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
 /// keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
 /// columns. Within one table no two verify rows share signer, registry, path, depth and write.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -971,11 +971,11 @@ pub struct ListedToken {
 pub struct Limits {
     /// decimal wei
     pub max_fee_per_gas: String,
-    /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+    /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
     /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
     #[serde(default)]
     pub max_gas: Option<u64>,
-    /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+    /// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
     /// none); a value lowers it
     #[serde(default)]
     pub max_regular_gas: Option<u64>,
@@ -1064,7 +1064,7 @@ pub struct SdkConfig {
     pub store: Arc<dyn SecureStore>,
     /// passkeys, platform secrets, secure-element keys (spec §6.10); `None`: passphrase only
     pub authenticator: Option<Arc<dyn Authenticator>>,
-    /// the deployment's passkey RP ID (CLI-APP-14: never a SCaaS constant); `None`: no passkey unlock
+    /// the deployment's passkey RP ID (CLI-APP-0014: never a SCaaS constant); `None`: no passkey unlock
     pub rp_id: Option<String>,
     pub runtime: RuntimeChoice,
     pub limits: Limits,

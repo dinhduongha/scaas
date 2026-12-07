@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-27: Poseidon (t = 3, x^5, R_F = 8, R_P = 57) over BLS12-381 `Fr`, `hash2` and its tags.
+//! ZAP-0027: Poseidon (t = 3, x^5, R_F = 8, R_P = 57) over BLS12-381 `Fr`, `hash2` and its tags.
 
 use ark_bls12_381::Fr;
 use zether_pool::poseidon::{fr_from_be32, hash2, perm, tag};

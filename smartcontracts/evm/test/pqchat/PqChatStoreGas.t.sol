@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {IPqChatStore} from "../../src/pqchat/IPqChatStore.sol";
 
-/// Plan T8 (CTR-CHAT-22; spec 2026-11-21-avax-polkadot-arweave §5.2): `PqChatStore.storeMessage`'s gas at Amsterdam,
+/// Plan T8 (CTR-CHAT-0022; spec 2026-11-21-avax-polkadot-arweave §5.2): `PqChatStore.storeMessage`'s gas at Amsterdam,
 /// `isolate = true`, so each figure is one transaction's: `vm.lastCallGas()` regular gas (intrinsic and calldata floor
 /// included) and the EIP-8037 state gas apart. Envelopes of 2,400 B (a 1,024-B bucket, FN-DSA-512), 5,100 B (ML-DSA-65) and
 /// 24,416 B (the largest `env`), each at a new hint and at a warm one. The Cancun figures come from the gate step

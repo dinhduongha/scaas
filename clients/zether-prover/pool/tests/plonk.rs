@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-35: the copied TurboPlonk (`src/plonk/`). The proving tests run over an INSECURE seeded test SRS (feature
+//! ZAP-0035: the copied TurboPlonk (`src/plonk/`). The proving tests run over an INSECURE seeded test SRS (feature
 //! `test-hooks`).
 //!
-//! Recorded (ZAP-35, "the build records"): `jf-plonk` 0.8.0 masks the quotient pieces itself
+//! Recorded (ZAP-0035, "the build records"): `jf-plonk` 0.8.0 masks the quotient pieces itself
 //! (`Prover::split_quotient_polynomial`: a fresh `b_i·X^(n+2)` on every piece but the last, `− b_i` on the constant of
 //! the next, the last included), so the copy keeps that step unchanged and equals upstream with it on.
 
@@ -129,7 +129,7 @@ mod proving {
         assert!(!verify(&vk, &bad, &[], &p));
     }
 
-    /// ZAP-35 prover-level check: the `X^m` coefficient (`m = n + 2`) of every piece `t_0 … t_{k−2}` is non-zero and
+    /// ZAP-0035 prover-level check: the `X^m` coefficient (`m = n + 2`) of every piece `t_0 … t_{k−2}` is non-zero and
     /// differs between two splits whose other draws are fixed, and the pieces recombine to `t`.
     #[test]
     fn masking_check() {
@@ -198,7 +198,7 @@ mod proving {
         }
     }
 
-    /// ZAP-70: 13 G1 (128 B each) then 10 `Fr32be`.
+    /// ZAP-0070: 13 G1 (128 B each) then 10 `Fr32be`.
     #[test]
     fn proof_length_1984() {
         let (c, _) = circuit(9);

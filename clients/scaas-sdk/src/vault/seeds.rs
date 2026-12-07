@@ -49,7 +49,7 @@ pub struct NewSeed {
     pub backup: Arc<SeedBackup>,
 }
 
-/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct SeedBackup(pub(crate) Mutex<scaas_ua::wallet::SeedBackup>);
 
@@ -335,7 +335,7 @@ pub struct ImportKey {
     pub secret: Arc<SecretBytes>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::handle"))]
     pub vault_passphrase: Arc<SecretBytes>,
-    /// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+    /// user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
     /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
     #[cfg_attr(feature = "wasm", serde(default, with = "crate::wasm::handle_opt"))]
     pub key_passphrase: Option<Arc<SecretBytes>>,
@@ -506,7 +506,7 @@ impl Vault {
     }
 
     /// Imports a classical key as a leaf of the seed's main set (spec §6.7) through `ua-rs` `import_native_key` (tagged with its
-    /// network, refused for another, CLI-SGN-11; the networks without import refuse it: `Argument`). The seed must be unlocked
+    /// network, refused for another, CLI-SGN-0011; the networks without import refuse it: `Argument`). The seed must be unlocked
     /// (`WalletLocked`); `vault_passphrase` must open the seed's own `seed` vault (`VaultOpen` otherwise: every vault of a seed
     /// opens with one passphrase). The new vault, the re-sealed manifest (same DEK, its envelopes kept), the warning
     /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
@@ -520,7 +520,7 @@ impl Vault {
         }
     }
 
-    /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault
+    /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-0024): the key sealed under `key_passphrase` (vault
     /// v1's rule, `VaultPassphraseWeak`) as `native-import-locked:<network>:<n>` with a pin envelope only, whatever unlock the
     /// seed has; it stays open in this session until [`Vault::lock_key`] or the seed's lock, and later opens only by
     /// [`Vault::unlock_key`]. Rust-only until the bindings' wave-2 regeneration (plan W7), where it becomes `ImportKey`'s
@@ -552,7 +552,7 @@ impl Vault {
                 let manifest_read = e.vaults.get("manifest").cloned();
                 let seed_vault = super::unlock::vault_of(&e, "seed")?;
                 // a seed with passkey or platform unlock: the new vault carries the PRF envelope too, one assertion; a key-locked
-                // vault never (CLI-UPR-24: a pin envelope only)
+                // vault never (CLI-UPR-0024: a pin envelope only)
                 let prf = match seed_vault.prf_params().filter(|_| key_passphrase.is_none()) {
                     None => None,
                     Some((credential, salt)) => {
@@ -651,7 +651,7 @@ impl Vault {
             .await
     }
 
-    /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-24): the seed unlocked
+    /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-0024): the seed unlocked
     /// (`WalletLocked`), its plain vault `native-import:<network>:<n>` (`Argument` without one) opened if it is not, the key
     /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
     /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a

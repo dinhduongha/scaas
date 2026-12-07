@@ -219,7 +219,7 @@ Every candidate's largest PQZL precompile input (op 7 M = 4 with the auditor) is
    DDGR20 rule by 0.5 β and fails the dual_hybrid view by 7.5: not worth an exception for 5 %. C buys the same 5 % for
    half the refresh interval; E dominates it if the interval may drop.
 3. **Not recommended:** D and F (new exceptions below today's 446 precedent, in both models), G (= today's n and
-   today's `K_MAX` 1,024: it undoes the `K_MAX` 16,384 change of CTR-PQZ-06, and passes only by DDGR20), and every q1 variant (mint margin 1.12–1.38×, §4).
+   today's `K_MAX` 1,024: it undoes the `K_MAX` 16,384 change of CTR-PQZ-0006, and passes only by DDGR20), and every q1 variant (mint margin 1.12–1.38×, §4).
 
 Switching to E would re-run what Task 7 did for 16k (specs, headers, `estimator-*.txt`, hints table 16–144, gas pins at
 580 words) inside the one `proofSystemId` bump already planned (spec §6.4); its prime q = 61,275,424,977,257 ≈ 2^45.80 keeps

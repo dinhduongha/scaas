@@ -1,4 +1,4 @@
-//! PQZL: one API over two interchangeable backends (CTR-PQZ-09), byte-for-byte equal (same proofs, same verdicts):
+//! PQZL: one API over two interchangeable backends (CTR-PQZ-0009), byte-for-byte equal (same proofs, same verdicts):
 //! - feature `pqzl-rust` (the default since owner 2026-10-18): the crate `pqzl` (`pqz-core/pqzl/rust`, safe Rust),
 //!   module [`rust`];
 //! - feature `pqzl-c`: the C core (libpqz, built by build.rs), module [`c`]; the backend when `pqzl-rust` is off.
@@ -44,7 +44,7 @@ pub static TEST_FAIL_WORKER: AtomicBool = AtomicBool::new(false);
 /// (set.toml [pqzl_c] wasm_max_legs, pqz-stmt `C_WASM_MAX_LEGS`; review R4-C1: 4 for every set before, while the C
 /// core's wasm32 peak with every relation loaded exceeds the 512 MiB arena at M = 4 at n2816-kmax65536, and the R0
 /// review fix's audited groups raise it at n2048 / n2304). Rust backend 8 = `pqzl::WASM_MAX_LEGS` (port plan Task 12,
-/// owner 2026-10-18 "if it is enough, raise it": run `d6`, the M = 8 wasm32 prove peaks at 117.4 MiB, CTR-PQZ-09).
+/// owner 2026-10-18 "if it is enough, raise it": run `d6`, the M = 8 wasm32 prove peaks at 117.4 MiB, CTR-PQZ-0009).
 pub const WASM_PQZL_MAX_LEGS: usize = if cfg!(feature = "pqzl-rust") {
     8
 } else {

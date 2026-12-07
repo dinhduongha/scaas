@@ -6,7 +6,7 @@ Research of 2026-11-27 for the owner, who asked what the chat UI should be: plai
 sessions in the `scaas` build, over the same Matrix client, in mode 0 (flat wraps) and mode 1 (TreeKEM), across
 scaas-app's four front-ends (Qt over the Status fork, Flutter, Dioxus, Tauri with a React UI including a web build and a
 browser extension) and `scaas-tui` (plan T14 part B, pending). Nothing here is built, specified or ruled: every screen,
-default and name below is a **proposal**. PqChat's cryptography is **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14));
+default and name below is a **proposal**. PqChat's cryptography is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014));
 this note changes none of it.
 
 Tags: **[F]** a fact with its source (a repo rule by id, a file of this tree, or an external page with its URL and the
@@ -35,14 +35,14 @@ scaas-app repository (`app-common/`, `scaas-qt-wallet-client/`, `scaas-app-statu
 - **One chat list, two kinds of row that never mix** [I]. A Matrix room carries a "Matrix, classical end-to-end" mark; a
   PqChat session carries a distinct "PQ" mark with its mode, epoch and members by UA. The Matrix room that carries a
   session's envelopes never appears as a Matrix room, and a held invite to it never appears as a Matrix invite
-  ([CLI-PQC-05](../clients/pqchat-core.md#CLI-PQC-05), [CLI-PQC-08](../clients/pqchat-core.md#CLI-PQC-08); scaas-app
+  ([CLI-PQC-0005](../clients/pqchat-core.md#CLI-PQC-0005), [CLI-PQC-0008](../clients/pqchat-core.md#CLI-PQC-0008); scaas-app
   contract §11.1 [F]).
 - **The trust indicator is a state, not a colour** [I]: a PqChat session has one state from a fixed set (pending,
   active, sends held, store unconfirmed, head unconfirmed, epoch not followed, compromise warning, conflicting head,
   creation incomplete, closed, left), each drawn with its own words and shape; a Matrix room has the encryption and
   verification states every surveyed client already draws, Nheko's per-message set being the clearest model (§3, §5).
 - **Privacy by default** [I]: Matrix rooms send private read receipts (`m.read.private`), no typing notice and no presence;
-  pushes are `event_id_only`; PqChat sessions send no Matrix ephemeral event at all (a rule, CLI-PQC-05), no receipt by
+  pushes are `event_id_only`; PqChat sessions send no Matrix ephemeral event at all (a rule, CLI-PQC-0005), no receipt by
   default in mode 0 and none automatic in mode 1 (R11), typing off by default (§8).
 - **Every on-chain write shows its cost before the review** [I]: create, rekey, remove, leave, the mode 1 commit with its
   Adds, `treeLeave` and `treeRemove`, and each message to a chain store (consented per session). A mode 1 session is
@@ -62,20 +62,20 @@ The rules below are in force [F]; the UI proposals of later sections are built o
 | Area | Rule | Source |
 |---|---|---|
 | Two kinds | default build: Matrix chat with Matrix's own E2EE (Olm / Megolm, classical); `scaas` build adds PqChat; never mixed; a Matrix room is never upgraded into a session in place; a Matrix conversation is never presented as post-quantum | scaas-app spec D5; contract `scaas-app:app-common/spec/app-core-contract.md` §11.1 |
-| One stack | one `matrix-rust-sdk` client, one login, one sync loop per app, in `app-matrix`; `pqchat-core` sends through it, opens no client of its own | CLI-PQC-01, CLI-PQC-05; contract §11.2 |
+| One stack | one `matrix-rust-sdk` client, one login, one sync loop per app, in `app-matrix`; `pqchat-core` sends through it, opens no client of its own | CLI-PQC-0001, CLI-PQC-0005; contract §11.2 |
 | Default build | a `net.scaas.pqchat.v1` event is shown as "needs the SCaaS build", never as a message | contract §11.2 |
-| Bound room | no Matrix read receipt, read marker, typing notice or presence in a bound room; joined only on the crate's call; no Matrix encryption in the room (so a fresh device reads history from the seed); no PqChat right from a power level | CLI-PQC-05; UA-7 P15, P20 |
-| Pending | before acceptance: preview only (creator, members, name, cost of accepting); no store read, invite answer, receipt or write; declining writes nothing | CLI-PQC-08 |
-| Stores and cost | chain-store gas only under a per-session consent with the figure per message; a store added by a rekey is used only after the user confirms it, a non-admin's change flagged; `postMessage` only by the user's choice, above 1,024 B after a cost confirmation, "public forever" | CLI-PQC-06; UA-7 P16 |
-| Reads | a record that fails is dropped silently, counted on the device per reason; nothing sent depends on an opening | CLI-PQC-07; ARCH-POS-13 |
-| Signing | every record reviewed before it is signed, except each chat message; the review shows the store list and Matrix ids | CLI-PQC-04 |
-| Recovery | sessions and latest messages from contract state and the room's history; no plaintext stored locally until the sealed history lands (PLANNED) | CLI-PQC-09 |
-| Locked seed | envelopes received while locked are kept and processed at unlock, never answered | CLI-PQC-10 |
-| Mode 1 | replay from the Welcome; "unconfirmed" head without a majority pin over at least 3 named endpoints; "not followed" epochs shown, nothing sent by itself; compromise warning; conflicting head; creation incomplete; closed session; no return (a new UA); warning before an Add of a key held by another UA; a changed session info only after a strict-majority read over at least 3 named endpoints; no automatic receipt; held sends go back to the user | CLI-PQC-17; spec `2026-11-23-pqchat-treekem.md` R9–R16, C21, C33, C35, C38 |
+| Bound room | no Matrix read receipt, read marker, typing notice or presence in a bound room; joined only on the crate's call; no Matrix encryption in the room (so a fresh device reads history from the seed); no PqChat right from a power level | CLI-PQC-0005; UA-7 P15, P20 |
+| Pending | before acceptance: preview only (creator, members, name, cost of accepting); no store read, invite answer, receipt or write; declining writes nothing | CLI-PQC-0008 |
+| Stores and cost | chain-store gas only under a per-session consent with the figure per message; a store added by a rekey is used only after the user confirms it, a non-admin's change flagged; `postMessage` only by the user's choice, above 1,024 B after a cost confirmation, "public forever" | CLI-PQC-0006; UA-7 P16 |
+| Reads | a record that fails is dropped silently, counted on the device per reason; nothing sent depends on an opening | CLI-PQC-0007; ARCH-POS-0013 |
+| Signing | every record reviewed before it is signed, except each chat message; the review shows the store list and Matrix ids | CLI-PQC-0004 |
+| Recovery | sessions and latest messages from contract state and the room's history; no plaintext stored locally until the sealed history lands (PLANNED) | CLI-PQC-0009 |
+| Locked seed | envelopes received while locked are kept and processed at unlock, never answered | CLI-PQC-0010 |
+| Mode 1 | replay from the Welcome; "unconfirmed" head without a majority pin over at least 3 named endpoints; "not followed" epochs shown, nothing sent by itself; compromise warning; conflicting head; creation incomplete; closed session; no return (a new UA); warning before an Add of a key held by another UA; a changed session info only after a strict-majority read over at least 3 named endpoints; no automatic receipt; held sends go back to the user | CLI-PQC-0017; spec `2026-11-23-pqchat-treekem.md` R9–R16, C21, C33, C35, C38 |
 | Mode 1 size | creation with all wraps in one transaction, about 16 member keys on a 60 M block, more by commits of at most `TREE_CHANGES_MAX` = 20 changes; up to 512 leaves | plan `2026-11-23-pqchat-treekem.md` T5; R8 |
 | Path-less Adds | to be built in mode 1 after PR #30, spec first; a forced path commit bound per session, default 20; admins warned after 20 path-less leaves when the bound is 0 | owner 2026-11-25, research `2026-11-25-treekem-pathless-add.md` |
-| Parties | PqChat parties are PQ UA kinds only; a classical-only UA has no KEM key | CTR-UA-32 Change of 2026-11-27 |
-| Profiles | a profile is its own data directory with its own Matrix login and store and PqChat device anchor; open in one instance at a time; switching locks; hidden profiles exist | CLI-UPR-03, CLI-UPR-06, CLI-UPR-07, CLI-UPR-08 |
+| Parties | PqChat parties are PQ UA kinds only; a classical-only UA has no KEM key | CTR-UA-0032 Change of 2026-11-27 |
+| Profiles | a profile is its own data directory with its own Matrix login and store and PqChat device anchor; open in one instance at a time; switching locks; hidden profiles exist | CLI-UPR-0003, CLI-UPR-0006, CLI-UPR-0007, CLI-UPR-0008 |
 | Matrix setup | direct rooms encrypted from the first event; cross-signing at first login; SAS or QR verification with outcomes verified, unverified, changed-since-verified; undecryptable shown, never dropped; recovery key shown once; server key backup optional and off until turned on | contract §11.5 |
 
 ## 3. Survey of Matrix clients
@@ -140,13 +140,13 @@ Read from source and docs; each cell names its file or page in §13. Element X i
    block" with a report and hidden invite avatars are its spam controls, and the room list refuses a homeserver
    without sliding sync.
 6. A UI process that does not hold keys (gomuks' split) costs two front-ends; scaas-app's single library per app avoids
-   it (CLI-SDK-12).
+   it (CLI-SDK-0012).
 
 ## 4. How PqChat fits beside Matrix
 
 ### 4.1 A session is a conversation kind of its own
 
-A PqChat session is a row in the same chat list, never a Matrix room [F, CLI-PQC-05]. Proposal [I]:
+A PqChat session is a row in the same chat list, never a Matrix room [F, CLI-PQC-0005]. Proposal [I]:
 
 - **Row kinds.** `matrix_dm`, `matrix_group`, `matrix_invite`, `pqchat_session`, `pqchat_pending`, `pqchat_topic`
   (public topics, read-only for most users). Filters above the list: All, Matrix, PqChat, Requests (Matrix invites and
@@ -159,14 +159,14 @@ A PqChat session is a row in the same chat list, never a Matrix room [F, CLI-PQC
   names the protection ("Message, PQ end-to-end" against "Message, Matrix E2EE").
 - **Names.** A session's name and topic come from its `sealedInfo` (opened for accepted sessions only); a member's name
   from the user's contacts (a signed contact card, UA-7 §14 O7) or a local alias, never from a Matrix display name alone,
-  since a Matrix id counts for a UA only when that UA asserted it (CLI-PQC-05).
+  since a Matrix id counts for a UA only when that UA asserted it (CLI-PQC-0005).
 
 ### 4.2 Matrix's own E2EE inside a PqChat room
 
-None, by rule [F, CLI-PQC-05]: the room carries `net.scaas.pqchat.v1` events without Megolm, so a device restored from
+None, by rule [F, CLI-PQC-0005]: the room carries `net.scaas.pqchat.v1` events without Megolm, so a device restored from
 the seed reads the history. The homeserver therefore sees the event type, the 8-byte epoch hint, sizes, timing and room
 membership, never content (UA-7 P15, P20). UA-7 P15 allows Megolm as an outer layer that would also hide the event type;
-CLI-PQC-05 chose recovery from the seed over it. The UI consequences [I]:
+CLI-PQC-0005 chose recovery from the seed over it. The UI consequences [I]:
 
 - the session's trust panel says what the homeserver sees ("membership, timing, sizes; not content");
 - no Matrix verification state is shown for a PqChat session: device verification belongs to Matrix rooms;
@@ -178,7 +178,7 @@ CLI-PQC-05 chose recovery from the seed over it. The UI consequences [I]:
 
 | | Matrix room | PqChat session |
 |---|---|---|
-| What restores | the Megolm keys from server-side key backup, opened by the recovery key or passphrase (secret storage) | the seed alone: sessions from `sessionsOf`, epochs, own wraps, then messages from chain stores (`storedRange`) and the room's history (CLI-PQC-09) |
+| What restores | the Megolm keys from server-side key backup, opened by the recovery key or passphrase (secret storage) | the seed alone: sessions from `sessionsOf`, epochs, own wraps, then messages from chain stores (`storedRange`) and the room's history (CLI-PQC-0009) |
 | Without it | history before the new device is lost (contract §11.5: "the app says so at setup") | nothing lost while the stores keep it; a Matrix-only session depends on the homeserver's retention |
 | Local copy | `matrix-sdk`'s encrypted store | a cache with no plaintext until the sealed history lands (PLANNED); each open decrypts again |
 | UI | recovery setup screen, recovery state (enabled, incomplete, disabled) | a recovery progress line ("instances read, sessions found", the `RecoveryProgress` event); pending sessions listed for acceptance again |
@@ -189,9 +189,9 @@ Two consequences for the UI [I]: PqChat search is not possible until the sealed 
 ### 4.4 Devices and profiles
 
 - **Matrix**: each device is a Matrix device, cross-signed and verified (contract §11.5).
-- **PqChat**: another device with the same seed is the same UA with its own device id (the store anchor, CLI-PQC-09); it
+- **PqChat**: another device with the same seed is the same UA with its own device id (the store anchor, CLI-PQC-0009); it
   reads every session from state and needs no verification step. Device linking and epoch-key export are PLANNED
-  (CLI-PQC-02). A tree session's leaf is a registry KEM key `(ua, keyId)` (C5); a new key is a new `keyId` added by a
+  (CLI-PQC-0002). A tree session's leaf is a registry KEM key `(ua, keyId)` (C5); a new key is a new `keyId` added by a
   commit, so a member's devices with one seed share one leaf.
 - **Profiles** (CLI-UPR-*): each profile has its own Matrix login and store and its own PqChat device; one instance per
   profile; switching locks the current profile and closes its Matrix client. Proposals [I]: the profile switcher sits
@@ -222,7 +222,7 @@ store's per-message figure is shown once, at the session's consent, and again wh
   first record at what one transaction holds on the home chain (the planner, about 16 keys on a 60 M block); the rest
   are queued as Add batches the creator confirms after the session completes [F plan T5, I UI].
 - **Add.** Select UAs (or keys of a UA); for each, the KEM version and the warning "this key is also held by UA …
-  (version …)" or "not found among the N UAs checked", never "held by nobody" (R16, CLI-PQC-17); at most 20 changes per
+  (version …)" or "not found among the N UAs checked", never "held by nobody" (R16, CLI-PQC-0017); at most 20 changes per
   commit; refused returns named (`PqChatTreeReturn`, `PqChatTreeOwnKeyReturn`, `PqChatTreeKeyReturn`): "this UA left or
   was removed and cannot come back; they can join with a new UA" (R14).
 - **Remove and leave.** The review says the UA cannot come back (C30). A leave or removal is owed until a commit honours
@@ -244,8 +244,8 @@ One value per session, computed by `pqchat-core` (today partly computable, §10)
 |---|---|---|---|
 | `pending` | found in state, not accepted on this device | "Invitation" with creator, members, name, cost of accepting | none; Accept, Decline |
 | `active` | accepted, latest epoch open | PQ badge, epoch number | enabled |
-| `sends_held` | a complete child seen, not final (CLI-PQC-07) | "Updating keys…" | queued; in mode 1 held sends return to the user (C35) |
-| `store_unconfirmed` | a rekey lists a store not confirmed (CLI-PQC-06) | "New store proposed by X" (flag when X is not an admin) | enabled on confirmed stores |
+| `sends_held` | a complete child seen, not final (CLI-PQC-0007) | "Updating keys…" | queued; in mode 1 held sends return to the user (C35) |
+| `store_unconfirmed` | a rekey lists a store not confirmed (CLI-PQC-0006) | "New store proposed by X" (flag when X is not an admin) | enabled on confirmed stores |
 | `chain_cost_unconfirmed` | a chain store without the spend consent | "Confirm the cost per message" | disabled until consent |
 | `read_only` | Matrix detached, or a store kind not implemented (`MatrixDetached`, `StoreUnsupported`) | "Read only: …" | disabled |
 | `head_unconfirmed` | mode 1, no verified pin and no majority read over 3 named endpoints | "Unconfirmed: cannot verify the latest keys" | disabled |
@@ -261,7 +261,7 @@ One value per session, computed by `pqchat-core` (today partly computable, §10)
 - **Member row** [I]: the UA (short form plus an identicon derived from it, never from a Matrix avatar), the contact name,
   the KEM version, admin, the Matrix binding (by card, by a signed envelope, unbound: `RoomSync.unbound`), and in mode 1
   "gone" members marked "cannot come back".
-- **Messages.** A shown PqChat message has passed every check (CLI-PQC-07), so a message needs no "verified" badge;
+- **Messages.** A shown PqChat message has passed every check (CLI-PQC-0007), so a message needs no "verified" badge;
   marks are only: unsupported content (UA-7 P49), edited, unreadable on this device (`too-far`, an own wrap that does not
   open), posted on chain ("public forever"), and the send state per store (Matrix sent, chain transaction pending,
   landed or dead as the node reports it).
@@ -283,7 +283,7 @@ One value per session, computed by `pqchat-core` (today partly computable, §10)
 | S5 | Requests: Matrix invites (accept, decline, decline and ignore, report) and pending PqChat sessions | all; pending in `scaas` | §8 |
 | S6 | Device verification (SAS, QR) and other users' identities | all | contract §11.5 |
 | S7 | Recovery and key backup | all | off until turned on |
-| S8 | Pending session preview | `scaas` | CLI-PQC-08 |
+| S8 | Pending session preview | `scaas` | CLI-PQC-0008 |
 | S9 | New PqChat session (members, mode, stores, name, cost, review) | `scaas` | §4.5, §4.6 |
 | S10 | PqChat conversation | `scaas` | §5 |
 | S11 | Session info and trust panel (state, mode, epoch, home, `sigStore`, members, stores, drops; rekey, leave) | `scaas` | |
@@ -303,7 +303,7 @@ flowchart TD
   B -- no --> L["S2 chat list: Matrix rooms"]
   B -- yes --> A["attach pqchat-core to the client"]
   A --> U{"seed unlocked?"}
-  U -- no --> K["keep PqChat events (CLI-PQC-10); list shows Matrix rooms and locked sessions"]
+  U -- no --> K["keep PqChat events (CLI-PQC-0010); list shows Matrix rooms and locked sessions"]
   U -- yes --> R["recovery: factory index, sessionsOf, epochs (RecoveryProgress)"]
   R --> L2["S2 chat list: Matrix rooms and sessions; pending ones under Requests"]
 ```
@@ -404,19 +404,19 @@ Proposed defaults [I]; the rule column is [F].
 
 | Setting | Matrix rooms | PqChat sessions | Why, rule |
 |---|---|---|---|
-| Read receipts | private (`m.read.private`); public opt-in | none to Matrix (rule); `receipt` content off by default | a public receipt tells every member when you read; CLI-PQC-05; R11 for mode 1 |
-| Read marker (`m.fully_read`) | kept (own account data) | none to Matrix (rule) | CLI-PQC-05 |
-| Typing | off; opt-in | none to Matrix (rule); `typing` content off by default, opt-in per session | typing is timing metadata to the homeserver; CLI-PQC-05, UA-7 §6.4.1 |
+| Read receipts | private (`m.read.private`); public opt-in | none to Matrix (rule); `receipt` content off by default | a public receipt tells every member when you read; CLI-PQC-0005; R11 for mode 1 |
+| Read marker (`m.fully_read`) | kept (own account data) | none to Matrix (rule) | CLI-PQC-0005 |
+| Typing | off; opt-in | none to Matrix (rule); `typing` content off by default, opt-in per session | typing is timing metadata to the homeserver; CLI-PQC-0005, UA-7 §6.4.1 |
 | Presence | off | none (rule) | presence is aggregated by the homeserver |
-| Push format | `event_id_only` | a push rule for `net.scaas.pqchat.v1` only on opt-in; text "New PqChat activity", no sender, no session name | the default push rules match room messages, not custom types [U]; the seed may be locked at push time (CLI-PQC-10) |
-| Push for a hidden profile | none | none | a notification would reveal the profile (CLI-UPR-08) |
-| Invites | from anyone, shown under Requests; "decline and ignore" one tap; invite blocking (v1.18) offered | pending sessions shown under Requests, nothing answered (rule) | CLI-PQC-08 |
+| Push format | `event_id_only` | a push rule for `net.scaas.pqchat.v1` only on opt-in; text "New PqChat activity", no sender, no session name | the default push rules match room messages, not custom types [U]; the seed may be locked at push time (CLI-PQC-0010) |
+| Push for a hidden profile | none | none | a notification would reveal the profile (CLI-UPR-0008) |
+| Invites | from anyone, shown under Requests; "decline and ignore" one tap; invite blocking (v1.18) offered | pending sessions shown under Requests, nothing answered (rule) | CLI-PQC-0008 |
 | URL previews | off in encrypted rooms | off (no fetch before the user's tap: UA-7 §6.4.1) | a preview fetch leaks the URL |
 | Media | download on tap in encrypted rooms | `file` fetched on the user's key only | UA-7 P28 |
-| Key backup | off until turned on | not applicable: recovery from state | contract §11.5; CLI-PQC-09 |
+| Key backup | off until turned on | not applicable: recovery from state | contract §11.5; CLI-PQC-0009 |
 | Room keys to non-cross-signed devices | not sent (MSC4153 SHOULD NOT) | not applicable | spec v1.18 |
 | Unknown event types | hidden; PqChat events as "needs the SCaaS build" | — | contract §11.2 |
-| Logs | no body, room id, Matrix id or token | the same, plus no hint or session name | contract §11.3; CLI-PQC-03 |
+| Logs | no body, room id, Matrix id or token | the same, plus no hint or session name | contract §11.3; CLI-PQC-0003 |
 
 ## 9. Per front-end notes
 
@@ -456,8 +456,8 @@ Proposed defaults [I]; the rule column is [F].
   checks and tests `matrix-sdk` with `js,indexeddb,e2e-encryption` on wasm32 and only checks that `matrix-sdk-ui`
   compiles (`check_only`) [F]; `ClientBuilder::indexeddb_store(name, passphrase)` encrypts the IndexedDB store under a
   passphrase [F]. What is missing in a browser [I]: the platform's non-backed-up secret storage that holds the Matrix store
-  key and the PqChat device anchor (contract §11.4, CLI-PQC-09); a non-extractable WebCrypto key in IndexedDB is the
-  nearest, and cleared site data then gives a new device id, which CLI-PQC-09 already handles.
+  key and the PqChat device anchor (contract §11.4, CLI-PQC-0009); a non-extractable WebCrypto key in IndexedDB is the
+  nearest, and cleared site data then gives a new device id, which CLI-PQC-0009 already handles.
 - **Extension (Manifest V3).** Chrome stops an idle service worker "after 30 seconds of inactivity" and when "a fetch()
   response takes more than 30 seconds to arrive"; WebSocket traffic (Chrome 116+), long-lived ports and messages from an
   offscreen document reset the timer [F]. A Matrix long poll therefore does not belong in the service worker; the sync
@@ -468,11 +468,11 @@ Proposed defaults [I]; the rule column is [F].
 
 - The plan lists the Matrix login, the session list, the pending preview, the timeline and compose, members, rekey,
   remove, leave and attachments over `pqchat-core` and `app-matrix` [F plan `2026-11-17-scaas-tui.md` T14b]. The TUI is
-  SCaaS only (CLI-TUI-01); proposal [I]: PqChat sessions only, no plain Matrix rooms, so the TUI needs no Olm/Megolm
+  SCaaS only (CLI-TUI-0001); proposal [I]: PqChat sessions only, no plain Matrix rooms, so the TUI needs no Olm/Megolm
   verification or recovery screens at all (PqChat rooms are not Megolm-encrypted). iamb's command-line recovery key
   (survey §2) is the pattern to avoid: every secret in a secret field.
 - `app-matrix` lives in the scaas-app repository, and the TUI in this one; the TUI cannot depend on it without inverting
-  the dependency direction CLI-PQC-01 keeps (§10).
+  the dependency direction CLI-PQC-0001 keeps (§10).
 
 ## 10. What `pqchat-core`, `app-matrix` and the SDK lack
 
@@ -482,14 +482,14 @@ Proposed defaults [I]; the rule column is [F].
    `StoresChanged`, `RoomNotUsed`, `RecoveryProgress`, `Lagged`). A UI needs a subscription with `timeline_changed`,
    `session_state_changed` and `send_result` (per store), for FRB streams, Tauri channels and Qt signals.
 2. **A session state.** No call returns §5.1's state; the UI would assemble it from `consent`, `pending`, held sends,
-   `RoomUse`, store confirmations and errors. Mode 1's states exist only in the spec (CLI-PQC-17, plan T6a, T6b); the
+   `RoomUse`, store confirmations and errors. Mode 1's states exist only in the spec (CLI-PQC-0017, plan T6a, T6b); the
    crate refuses `groupMode ≠ 0` today (`model.rs`).
-3. **Unread counts and read positions.** The store keeps read positions (CLI-PQC-09) but no call exposes an unread count
+3. **Unread counts and read positions.** The store keeps read positions (CLI-PQC-0009) but no call exposes an unread count
    or a "mark read" that stays local [U on intent].
 4. **Room-list filter.** `room_session()` exists; `app-matrix` also needs the held invites (`hold_invite`) to hide them.
 5. **Quote before review.** Writes are quoted inside the crate's prepare step; the UI needs the quote (fee, transactions,
    keys now and queued) as a value before it opens the review.
-6. **Search** waits for the sealed local history (CLI-PQC-09, PLANNED).
+6. **Search** waits for the sealed local history (CLI-PQC-0009, PLANNED).
 
 `app-matrix` (not built; plan M1–M7) [F contract §11, I the need]:
 
@@ -499,7 +499,7 @@ Proposed defaults [I]; the rule column is [F].
    while PqChat sends files; and the room-kind filter of §4.1.
 2. **Contradictions to settle:** `scaas-app:app-common/viewmodel/README.md` says chat is "only in the `scaas` build",
    against D5 and contract §11.1 (Matrix chat in every build); contract §11.4 keeps the Matrix store key in the OS secret
-   storage, while the user-profiles spec keeps it as a sealed item of the profile (CLI-UPR-03, spec §5).
+   storage, while the user-profiles spec keeps it as a sealed item of the profile (CLI-UPR-0003, spec §5).
 3. **Sliding sync.** `matrix-sdk-ui`'s room list runs on simplified sliding sync; the homeserver must offer MSC4186
    (Synapse does by default since 1.114.0); the contract names no homeserver requirement.
 4. **The TUI's dependency** (§9.5): the TUI needs a Matrix transport inside this repository, or `app-matrix` published
@@ -510,7 +510,7 @@ Proposed defaults [I]; the rule column is [F].
 1. The tree writes' quote and chunk planning (plan T5, pending) and a progress event per piece for S9 and S12.
 2. An indicator of whether a strict-majority read over at least 3 named endpoints is available, so S12 can disable "change
    info" before the user fills it (R13).
-3. A profile-switch event that tears down chat view models (CLI-UPR-07).
+3. A profile-switch event that tears down chat view models (CLI-UPR-0007).
 
 ## 11. Cost
 

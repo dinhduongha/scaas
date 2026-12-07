@@ -28,7 +28,7 @@ contract PqChatTreeViewsPaying is PqChatTreeViews {
     }
 }
 
-/// Owner 2026-11-24 (option A): the tree views of spec §6 in the read-only body module `PqChatTreeViews`; since CTR-CHAT-32
+/// Owner 2026-11-24 (option A): the tree views of spec §6 in the read-only body module `PqChatTreeViews`; since CTR-CHAT-0032
 /// (owner 2026-11-28: no `fallback` routing) each is declared in `PqChat`'s own ABI and forwarded to the module. The
 /// module's runtime holds no writing opcode; a view through the instance writes no slot of any account; `PqChat` has no
 /// `fallback` or `receive`: value is refused and a selector it does not declare reverts with no data, a writing module's
@@ -309,7 +309,7 @@ contract PqChatTreeViewsTest is PqChatTreeModel {
         return false;
     }
 
-    /// CTR-CHAT-32: every view selector of the module (all but `FACTORY()`, which `PqChat` answers itself) is declared by
+    /// CTR-CHAT-0032: every view selector of the module (all but `FACTORY()`, which `PqChat` answers itself) is declared by
     /// `PqChat` and by neither writing module; every selector of the two writing modules that `PqChat` lacks (`treeCreate`
     /// among them) reaches nothing through the instance: no `fallback`, so it reverts with no data, nothing written.
     function test_viewsDeclaredReachNoOtherModule() public {
@@ -347,7 +347,7 @@ contract PqChatTreeViewsTest is PqChatTreeModel {
         assertTrue(ok2, "a view reached");
     }
 
-    /// CTR-CHAT-32 (what a verified source shows, Blockscout's ABI): `PqChat`'s ABI (`forge inspect PqChat abi`, the
+    /// CTR-CHAT-0032 (what a verified source shows, Blockscout's ABI): `PqChat`'s ABI (`forge inspect PqChat abi`, the
     /// artifact's `abi`) lists the 13 tree views, each `view`, and holds no `fallback` and no `receive` entry.
     function test_abiListsTheViewsAndNoFallback() public view {
         string memory art =
@@ -432,13 +432,13 @@ contract PqChatTreeViewsTest is PqChatTreeModel {
         assertEq(at.code, bytes.concat(hex"0000", abi.encode(msg_, keccak256(abi.encode(sig)), sig)), "the flat form");
     }
 
-    /// The interface ids (pins): `IPqChat`'s unchanged by the views, which have their own; both reported. CTR-CHAT-32:
+    /// The interface ids (pins): `IPqChat`'s unchanged by the views, which have their own; both reported. CTR-CHAT-0032:
     /// `PqChat` declares both interfaces; the views' id did not move (0xec42e734), IPqChat's moved with its records.
     function test_interfaceIdsArePinned() public view {
         assertEq(type(IPqChatTreeViews).interfaceId, bytes4(0xec42e734), "IPqChatTreeViews (new)");
         // the path-less delta (C41-C43, `createSession` and `commit` take the new records): 0x7b7acc12 -> 0x8412b2f1
-        // CTR-CHAT-30 (owner 2026-11-27, G2: `entryRows` and `ENTRY_ROWS_MAX`): 0x8412b2f1 -> 0xe9e2068a; ARCH-POS-33 (the
-        // session's `uint16 treeLeaves`: `createSession`'s selector): -> 0xb069b703; ARCH-POS-33 (`addPathList` in pages):
+        // CTR-CHAT-0030 (owner 2026-11-27, G2: `entryRows` and `ENTRY_ROWS_MAX`): 0x8412b2f1 -> 0xe9e2068a; ARCH-POS-0033 (the
+        // session's `uint16 treeLeaves`: `createSession`'s selector): -> 0xb069b703; ARCH-POS-0033 (`addPathList` in pages):
         // 0xb069b703 -> 0x14633dda
         assertEq(type(IPqChat).interfaceId, bytes4(0x14633dda), "IPqChat (unchanged by the views)");
         assertTrue(chat.supportsInterface(type(IPqChatTreeViews).interfaceId));

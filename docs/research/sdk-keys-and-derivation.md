@@ -52,21 +52,21 @@ The owner's points (the analysis that follows is research for the owner to decid
 |---|---|---|
 | BIP-39 24 words, generated or imported on the device; checksum checked; NFKD | `clients/clientkeys/src/seed.js` (`entropyToWords`, `wordsToEntropy`, `seedFromWords(text, passphrase)`) | BUILT [F] |
 | BIP-32 secp256k1 (`@scure/bip32`), SLIP-10 ed25519 (hardened only), SLIP-44 native paths per family | `seed.js` `NETWORKS`, `deriveKey`, `slip10Ed25519` | BUILT [F] |
-| Show-once backup with a 3-word check (`fresh → revealed → challenged → verified → taken`) | `backup.js` `SeedBackup`; [CLI-SGN-11](../clients/signers-clientkeys.md#CLI-SGN-11) | BUILT [F] |
-| Vault: random DEK, AES-256-GCM; passphrase envelope (scrypt `N = 2^17, r = 8, p = 1`) always; PRF envelope (HKDF-SHA256 of the PRF output, info `scaas-clientkeys-vault-v1/prf`) when the passkey offers PRF | `vault.js`; [CLI-SGN-02](../clients/signers-clientkeys.md#CLI-SGN-02), [CLI-SGN-21](../clients/signers-clientkeys.md#CLI-SGN-21) | BUILT [F] |
-| Vault v2 under a non-extractable WebCrypto device key | [CLI-SGN-17](../clients/signers-clientkeys.md#CLI-SGN-17) | SPECIFIED [F] |
-| Passkeys: ES256 only, discoverable, UV required, random user handle, PRF requested at creation, strict DER → low-s | `webauthn.js`; [CLI-SGN-04](../clients/signers-clientkeys.md#CLI-SGN-04), [CLI-SGN-09](../clients/signers-clientkeys.md#CLI-SGN-09) | BUILT [F] |
-| Raw-digest signing refused without opt-in; never a 7702 authorization | `seed.js` `signDigest`; [CLI-SGN-40](../clients/signers-clientkeys.md#CLI-SGN-40) | BUILT [F] |
+| Show-once backup with a 3-word check (`fresh → revealed → challenged → verified → taken`) | `backup.js` `SeedBackup`; [CLI-SGN-0011](../clients/signers-clientkeys.md#CLI-SGN-0011) | BUILT [F] |
+| Vault: random DEK, AES-256-GCM; passphrase envelope (scrypt `N = 2^17, r = 8, p = 1`) always; PRF envelope (HKDF-SHA256 of the PRF output, info `scaas-clientkeys-vault-v1/prf`) when the passkey offers PRF | `vault.js`; [CLI-SGN-0002](../clients/signers-clientkeys.md#CLI-SGN-0002), [CLI-SGN-0021](../clients/signers-clientkeys.md#CLI-SGN-0021) | BUILT [F] |
+| Vault v2 under a non-extractable WebCrypto device key | [CLI-SGN-0017](../clients/signers-clientkeys.md#CLI-SGN-0017) | SPECIFIED [F] |
+| Passkeys: ES256 only, discoverable, UV required, random user handle, PRF requested at creation, strict DER → low-s | `webauthn.js`; [CLI-SGN-0004](../clients/signers-clientkeys.md#CLI-SGN-0004), [CLI-SGN-0009](../clients/signers-clientkeys.md#CLI-SGN-0009) | BUILT [F] |
+| Raw-digest signing refused without opt-in; never a 7702 authorization | `seed.js` `signDigest`; [CLI-SGN-0040](../clients/signers-clientkeys.md#CLI-SGN-0040) | BUILT [F] |
 | PQ keys: `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = utf8(kind tag string, e.g. "scaas.ua.mldsa65.v1") ‖ u32 account ‖ u32 index)` → FIPS 204 / Falcon / FIPS 205 keygen. The `info` takes the **UTF-8 tag string**, not `kindTag()` = keccak256 of it: a port that hashes it derives other keys | `pq.js` `pqSeed`, `pqKeygen`; vectors `smartcontracts/vectors/ua/pq_kat.json` (mnemonic, account 0, index 0) | BUILT [F] |
-| PQZ key seed: same HKDF, info `utf8("scaas.ua.pqz-mlwe.v1") ‖ u32 account ‖ u32 index [‖ be64 version]` | `pq.js` `pqzKeySeed`; [CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13); `pq_kat.json` `pqzSeeds` | BUILT [F] |
+| PQZ key seed: same HKDF, info `utf8("scaas.ua.pqz-mlwe.v1") ‖ u32 account ‖ u32 index [‖ be64 version]` | `pq.js` `pqzKeySeed`; [CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013); `pq_kat.json` `pqzSeeds` | BUILT [F] |
 | Zether key: EIP-2333 tree `m/12381/<coin>/<account>/7` (`USE_CONF`); `…/8` is `USE_DISCLOSURE` (reserved) on BLS12-381 | `zether.js` `deriveConfKey`; vectors `clients/clientkeys/test/vectors/r33_keys.json` | BUILT [F] |
-| UA tree `m/7622'/0'/<account>'/<kindNo>'/<i>'` (role keys, every derived UA kind) | [CLI-SGN-30](../clients/signers-clientkeys.md#CLI-SGN-30), [CLI-SGN-25](../clients/signers-clientkeys.md#CLI-SGN-25) | SPECIFIED; no `7622'` path in `clientkeys/src` today [F] |
-| KEM (chat) key: ML-KEM-1024 + X25519, `kemPk = 0x01 ‖ ek ‖ pkX`; `kemKey(seed64, x25519Secret)` takes both seeds as inputs; no derivation from the BIP-39 seed is fixed | `pqchat.js` `kemKey`, `combine`; [CTR-UA-32](../contracts/accounts.md#CTR-UA-32) | **gap** [F]; filled in §6.4 [I] |
-| Guardian recovery: `initiateRecovery(newKey)` by the guardian, 2-day delay, cancellable by a key, adds a key | `SmartKeyAccount.sol`; [CTR-ACC-03](../contracts/accounts.md#CTR-ACC-03) | BUILT (EVM) [F] |
+| UA tree `m/7622'/0'/<account>'/<kindNo>'/<i>'` (role keys, every derived UA kind) | [CLI-SGN-0030](../clients/signers-clientkeys.md#CLI-SGN-0030), [CLI-SGN-0025](../clients/signers-clientkeys.md#CLI-SGN-0025) | SPECIFIED; no `7622'` path in `clientkeys/src` today [F] |
+| KEM (chat) key: ML-KEM-1024 + X25519, `kemPk = 0x01 ‖ ek ‖ pkX`; `kemKey(seed64, x25519Secret)` takes both seeds as inputs; no derivation from the BIP-39 seed is fixed | `pqchat.js` `kemKey`, `combine`; [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032) | **gap** [F]; filled in §6.4 [I] |
+| Guardian recovery: `initiateRecovery(newKey)` by the guardian, 2-day delay, cancellable by a key, adds a key | `SmartKeyAccount.sol`; [CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003) | BUILT (EVM) [F] |
 
 Two facts shape everything below:
 
-- **A derived UA is "single-key, no recovery" by construction** ([CTR-ACC-09](../contracts/accounts.md#CTR-ACC-09)).
+- **A derived UA is "single-key, no recovery" by construction** ([CTR-ACC-0009](../contracts/accounts.md#CTR-ACC-0009)).
   A guardian exists only on `SmartKeyAccount` (EVM option (b)) and the non-EVM account objects; an `msig` UA gets
   "recovery" only from its quorum, without a delay. [F]
 - **`initiateRecovery` is a direct call**: `_msgSender() == guardian`, not a relayed `mtx*` entry (`SmartKeyAccount.sol`
@@ -139,7 +139,7 @@ exists, but no caller in `clients/` passes one except the BIP-39 `TREZOR` test v
 BIP-39 passphrase is API-only today [F, by search]. The Rust `zether-prover` is stricter: `seed_from_mnemonic` refuses
 any phrase that is not 24 words ("R32: mnemonic must have 24 words", `src/keys.rs:90-96`; test
 `tests/r33_keys.rs` `bip39_seed_and_24_word_rule`) [F]. R32 is today's
-[CLI-SGN-11](../clients/signers-clientkeys.md#CLI-SGN-11): generate 24 words, import 12–24 [F]. So one 12-word phrase
+[CLI-SGN-0011](../clients/signers-clientkeys.md#CLI-SGN-0011): generate 24 words, import 12–24 [F]. So one 12-word phrase
 opens in `clientkeys` and is refused by `zether-prover` (decision 15).
 
 **Owner rule (2026-11-11): generated seeds always use 24 words or more.** Read within BIP-39, which stops at 24: **every seed the SDK generates is 24 words** — master seeds, BIP-85
@@ -283,7 +283,7 @@ entering the SDK. **The seed set is classical-rooted** (§5.7).
   `KeyDerivation(string warning,address account,uint32 set)` with `warning = "This signature creates secret keys. Any
   site that obtains it, with your passphrase, controls those keys. Sign it only inside your SCaaS app."` and `set` the
   seed-set index (§7.1). It is never a `UAAuth`, `MetaTransaction` or permit shape, so it authorises nothing on chain
-  [I]. It is a new purpose for the EOA key, domain-separated by its typed domain ([CLI-SGN-29](../clients/signers-clientkeys.md#CLI-SGN-29) spirit).
+  [I]. It is a new purpose for the EOA key, domain-separated by its typed domain ([CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029) spirit).
 - **Per-wallet test matrix** (before the message is frozen): RFC 6979 deterministic yes / no; accepts the chain-free
   domain yes / no; **shows the warning text yes / no**; allows raw `eth_sign` yes / no; blind-signs EIP-712 yes / no.
 - **Recommendation: opt-in; derivation passphrase ≥ 10 characters (§5.5, owner); marked classical-rooted; words
@@ -338,7 +338,7 @@ rejected). Root (c) is the non-empty form with `ikm = r ‖ low-s s` and its own
 The salt is deterministic (a random salt would make the root unrecoverable) and per origin (no table across users). The
 Argon2id parameters — version `0x13`, `m`, `t`, `p`, the empty secret and associated data — are **part of the
 derivation** and pinned by the tag: they can never be raised later without changing every key, unlike the vault
-envelope ([CLI-SGN-21](../clients/signers-clientkeys.md#CLI-SGN-21)), which re-wraps. The same holds for the passphrase:
+envelope ([CLI-SGN-0021](../clients/signers-clientkeys.md#CLI-SGN-0021)), which re-wraps. The same holds for the passphrase:
 a weak one is in the keys for ever.
 
 **Passphrase rule (owner rulings, §1 items 9 and 10): user-chosen, at least 10 characters** — mandatory for (c),
@@ -436,13 +436,13 @@ Exactly as `clientkeys` derives today (the SDK must reproduce these bytes; `ua-r
 |---|---|---|
 | Native EVM EOA (`evm-eoa`) | `m/44'/60'/0'/0/i`, BIP-32 secp256k1 | `seed.js` `NETWORKS.evm` [F] |
 | Native ed25519 families | SLIP-10 hardened, e.g. Stellar `m/44'/148'/i'`, Sui `m/44'/784'/i'/0'/0'`, Aptos `m/44'/637'/i'/0'/0'` | `seed.js` [F] |
-| `secp256k1` 0x0108, `ed25519` 0x0102, role keys | `m/7622'/0'/<account>'/<kindNo>'/<i>'`, all hardened | [CLI-SGN-30](../clients/signers-clientkeys.md#CLI-SGN-30) SPECIFIED [F] |
+| `secp256k1` 0x0108, `ed25519` 0x0102, role keys | `m/7622'/0'/<account>'/<kindNo>'/<i>'`, all hardened | [CLI-SGN-0030](../clients/signers-clientkeys.md#CLI-SGN-0030) SPECIFIED [F] |
 | `mldsa44` 0x0130, `mldsa65` 0x0131, `mldsa87` 0x0134 | `ξ` = HKDF as §2 (`info` = UTF-8 tag string ‖ account ‖ index), 32 B → `KeyGen_internal(ξ)` | `pq.js` [F] |
 | `fndsa512` 0x0132, `fndsa1024` 0x0135 | `ξ` 48 B → Falcon keygen, pinned to `@noble/post-quantum` 0.7.1 by vectors | `pq.js` [F] |
 | `slhdsa128s` 0x0133 | `ξ` 48 B → `SK.seed ‖ SK.prf ‖ PK.seed` | `pq.js` [F] |
-| PQZ key (scheme 0x0142, an attribute) | `pqzKeySeed(seed, account, index, version)` | `pq.js`; [CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13) [F] |
+| PQZ key (scheme 0x0142, an attribute) | `pqzKeySeed(seed, account, index, version)` | `pq.js`; [CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013) [F] |
 | Zether `zether-bls12381` 0x0141 | EIP-2333 `m/12381/<coin>/<account>/7` (`USE_CONF`); `…/8` is `USE_DISCLOSURE`, reserved | `zether.js` [F] |
-| KEM (chat) key, [CTR-UA-32](../contracts/accounts.md#CTR-UA-32) | proposed in §6.4 | gap [F], proposal [I] |
+| KEM (chat) key, [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032) | proposed in §6.4 | gap [F], proposal [I] |
 | `webauthn-p256` 0x0100, `p256` 0x0101 | not seed-derived (authenticator / secure element) | §9 |
 
 The Falcon pin is a portability hazard: a Rust signer must reproduce noble 0.7.1's keygen byte for byte or the key is a
@@ -457,12 +457,12 @@ any attribute, or the shared attribute links them as surely as a shared guardian
 secret (clamped inside the function) [F, RFC 7748]. So "generate the PQ key, then the KEM key" works **as "from the same
 seed node, under another label"** — never by reusing ML-DSA key bytes, `ξ`, or any output of one algorithm as the input
 of another [I]: cross-algorithm reuse breaks the one-key-one-purpose rule
-([CLI-SGN-29](../clients/signers-clientkeys.md#CLI-SGN-29)) and makes one algorithm's leak the other's.
+([CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029)) and makes one algorithm's leak the other's.
 
 What the repo fixes [F]: the UA-8 KEM key is hybrid, **ML-KEM-1024** `ek` (1,568 B) plus an **X25519** public key
 (32 B), `kemPk = 0x01 ‖ ek ‖ pkX` (scheme byte 1; scheme 2 reserved); the shared secret is the X-Wing-style combiner
 `ss = SHA3-256(ss_M ‖ ss_X ‖ E ‖ pk_X ‖ "scaas.kem.1")` (`pqchat.js` `combine`; [pqchat-architecture.md](pqchat-architecture.md));
-KEM records are signed and versioned per UA ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); `kemKey(seed64,
+KEM records are signed and versioned per UA ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); `kemKey(seed64,
 x25519Secret)` takes both secrets as inputs. Note: X-Wing proper fixes ML-KEM-768; this repo uses ML-KEM-1024, so the
 label names 1024, not 768.
 
@@ -558,14 +558,14 @@ flowchart LR
 **Defining `g_i`** [I]. An invented "guardian purpose" would be a second scheme next to the UA tree, and a
 non-hardened choice would let one leaked extended public key link every sibling. So `g_i` is the role key of guardian
 account `i` under the existing tree: `m/7622'/0'/<a_gi>'/2'/0'` (`kindNo` 2 = a `SmartKeyAccount` SECP256K1 key,
-[CLI-SGN-30](../clients/signers-clientkeys.md#CLI-SGN-30)), all hardened, where `a_gi` is an account index in a range
+[CLI-SGN-0030](../clients/signers-clientkeys.md#CLI-SGN-0030)), all hardened, where `a_gi` is an account index in a range
 reserved for guardian accounts (e.g. `2^30 + i`). For an EOA origin the chain of derivation is origin → (c)/(d) seed
 set → that tree. Whether the range or a new `kindNo` marks the role is decision 16.
 
 Where the guardian is: `SmartKeyAccount.guardian` (EVM), the non-EVM account objects; the factory salt is
-`keccak256(abi.encode(firstKey, guardian))` ([CTR-ACC-01](../contracts/accounts.md#CTR-ACC-01)) and the guardian is in
+`keccak256(abi.encode(firstKey, guardian))` ([CTR-ACC-0001](../contracts/accounts.md#CTR-ACC-0001)) and the guardian is in
 `AccountDeployed` [F]. The guardian only adds a key, after 2 days, cancellable by any existing key
-([CTR-ACC-03](../contracts/accounts.md#CTR-ACC-03)) [F]. Until a recovery, `g_i` appears on chain only as an address
+([CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003)) [F]. Until a recovery, `g_i` appears on chain only as an address
 (a hash), not as a public key; after one recovery the SDK should set a fresh guardian `g_{i'}` [I].
 
 **A guardian matters only for keys that cannot be re-derived** [I]. If the level-2 daily keys are seed keys from the same
@@ -584,12 +584,12 @@ What still links, and the mitigation:
 | Gas of the guardian | `initiateRecovery` is a direct call, not an `mtx*` (§2): an EOA guardian needs ETH, and its funding transaction links the funder | guardian = a **counterfactual `SmartKeyAccount`** whose first key is `g_i`: predictable address, nothing deployed until recovery; at recovery a relayer deploys it and its relayed `mtxExecute` calls `initiateRecovery`. To be tested |
 | Relayer dependence at recovery | the counterfactual path needs a relayer that pays a deploy plus a call **at fee 0** for an account with no funds and no history; the wallet being recovered cannot pay (its keys are lost); a fee in token would bring the funding link back | accept a sponsoring relayer for the interim; the target is a relayed named **`mtxInitiateRecovery`** in a later `SmartKeyAccount` version, signed by `g_i`, so no deploy and no guardian funds are needed (decision 6) |
 | Funding of the level-2 wallets | wallets funded from the origin, or from one source, in one window | fund through a confidential path (Zether or PQZ, separately), a relayer fee in token, no direct origin → wallet transfer |
-| Timing and amounts | wallets created together, round equal amounts, the same relayer at the same minute | stagger creation and first use; vary amounts; spread relays across nodes (ARCH-POS-15 node list); a node sees request metadata (IP), so a privacy-minded client uses several nodes or a proxy |
+| Timing and amounts | wallets created together, round equal amounts, the same relayer at the same minute | stagger creation and first use; vary amounts; spread relays across nodes (ARCH-POS-0015 node list); a node sees request metadata (IP), so a privacy-minded client uses several nodes or a proxy |
 | Restore-time discovery | after a device loss the SDK derives every `g_i` and asks an indexer which accounts have that guardian (`AccountDeployed`), or gap-scans: one node sees the whole cluster at once | one guardian per node and spaced queries, or download the factory's `AccountDeployed` logs and filter locally |
 | Recovery re-derives level 1 from the origin | needs the origin secret and `P1`; for (c) a fresh signature, so a phisher who gets that signature and `P1` gets every `g_i` | the passphrase floor, ≥ 10 characters (§5.5); the record stays local; the recovery itself reveals `g_i`'s account and the new key, never the origin |
 | Recovery event | `RecoveryInitiated` shows which wallet is being recovered and when | accepted; it reveals nothing about the origin |
 | Template fingerprint | a wallet whose guardian is an address with no code and no history is a recognisable pattern | accepted: the anonymity set is every user of the template |
-| `msig` UA instead of `SmartKeyAccount` | member ids are in the `msig` key data ([CTR-UA-09](../contracts/accounts.md#CTR-UA-09)); a shared member links; a guardian member is a full co-signer with **no delay** | per-wallet members as above; give the guardian member a weight below the threshold |
+| `msig` UA instead of `SmartKeyAccount` | member ids are in the `msig` key data ([CTR-UA-0009](../contracts/accounts.md#CTR-UA-0009)); a shared member links; a guardian member is a full co-signer with **no delay** | per-wallet members as above; give the guardian member a weight below the threshold |
 
 Net: with one guardian account per wallet, per-wallet account indexes, counterfactual guardians and confidential
 funding, the chain shows **a class, not a link**: neither the origin nor a tie between level-2 wallets until a recovery
@@ -619,7 +619,7 @@ Proposal: `root = HKDF(PRF(credential, fixed salt), …)` (§5.5), then BIP-85 c
   domain cannot evaluate its PRF. But **any** code on the RP origin, or a native app associated with the RP domain, can
   evaluate it with any salt — so the RP domain's integrity (XSS, a hostile script, a compromised associated app) is the
   root's integrity [I]. Browsers may also let privileged apps (other browsers) act for any origin [I]. The PRF output
-  reaches app code in clear ([CLI-SGN-18](../clients/signers-clientkeys.md#CLI-SGN-18)) and passes through the app's
+  reaches app code in clear ([CLI-SGN-0018](../clients/signers-clientkeys.md#CLI-SGN-0018)) and passes through the app's
   `Authenticator` implementation (§10): a script or a hostile implementation running during one evaluation keeps the
   root — one more reason for "unlock, not root".
 - **RP ID is part of the root**: `webauthn-p256` key data includes `rpIdHash` (`d = x ‖ y ‖ rpIdHash`) [F], and the PRF
@@ -634,11 +634,11 @@ as unlock (KEK), not root; a PRF root as an opt-in origin type later** (decision
 
 | Source | UA kind / native | Signs | Notes [I unless marked] |
 |---|---|---|---|
-| Passkey (platform or security key) | `webauthn-p256` 0x0100, `d = x ‖ y ‖ rpIdHash` | assertion with `challenge = base64url(ua_msg)` | [F] kind table; origin-bound; synced or device-bound (BE/BS, [CLI-SGN-16](../clients/signers-clientkeys.md#CLI-SGN-16)); P-256 verify by EIP-7951 / RIP-7212 at `0x100` or a Solidity fallback [F] |
+| Passkey (platform or security key) | `webauthn-p256` 0x0100, `d = x ‖ y ‖ rpIdHash` | assertion with `challenge = base64url(ua_msg)` | [F] kind table; origin-bound; synced or device-bound (BE/BS, [CLI-SGN-0016](../clients/signers-clientkeys.md#CLI-SGN-0016)); P-256 verify by EIP-7951 / RIP-7212 at `0x100` or a Solidity fallback [F] |
 | Raw P-256 in a secure element (Secure Enclave, StrongBox, TPM) | `p256` 0x0101, `d = x ‖ y` | ECDSA-P256-SHA256 over `ua_msg`, low-s | [F] kind table. The element must sign `ua_msg` as a **message** (SHA-256 inside, e.g. the X9.62 SHA-256 message mode); a digest-mode call over the same 32 bytes gives a signature the verifier refuses (it fails closed). Low-s is not enforced by the elements, so the SDK normalises as `derToRS` does. Non-exportable: lost with the device, so it needs a backup member or guardian |
 | Imported classical private key | native `evm-eoa` 0x0001 (or a family's native kind), or a native `msig` member | EIP-712 / the family's envelope | §9.1 |
-| Hardware wallet | native `evm-eoa` 0x0001 member, EIP-712 `UAAuth` | typed data on its screen | not 0x0108: that kind signs a raw 32-byte `ua_msg` (no prehash), which a hardware wallet does only in blind-signing mode, against [CLI-SGN-40](../clients/signers-clientkeys.md#CLI-SGN-40). No PQ schemes on mainstream devices today. EIP-712 clear signing depends on the device |
-| External EIP-1193 / WalletConnect signer | native `evm-eoa` (or `evm-contract` via ERC-1271) | EIP-712 | WalletConnect is a seam ([CLI-SGN-06](../clients/signers-clientkeys.md#CLI-SGN-06)); a 7702 designator signs with its own key only ([CTR-UA-24](../contracts/accounts.md#CTR-UA-24)) |
+| Hardware wallet | native `evm-eoa` 0x0001 member, EIP-712 `UAAuth` | typed data on its screen | not 0x0108: that kind signs a raw 32-byte `ua_msg` (no prehash), which a hardware wallet does only in blind-signing mode, against [CLI-SGN-0040](../clients/signers-clientkeys.md#CLI-SGN-0040). No PQ schemes on mainstream devices today. EIP-712 clear signing depends on the device |
+| External EIP-1193 / WalletConnect signer | native `evm-eoa` (or `evm-contract` via ERC-1271) | EIP-712 | WalletConnect is a seam ([CLI-SGN-0006](../clients/signers-clientkeys.md#CLI-SGN-0006)); a 7702 designator signs with its own key only ([CTR-UA-0024](../contracts/accounts.md#CTR-UA-0024)) |
 | Watch-only | any UA id / address | nothing | a handle with no signer; balances, history, decoy lists |
 
 ### 9.1 Imported classical private keys (owner note 8) [I]
@@ -648,10 +648,10 @@ beside the seeds:
 
 - **No seed, no derivation**: one key, one address, a **classical signer only** — a native account (an EOA, a `G…`, a
   Solana key, …) or a native member of a UA `msig`. It is tagged with its family at import and refused in another
-  family, as the seed wallet does today ([CLI-SGN-11](../clients/signers-clientkeys.md#CLI-SGN-11)); it is not re-wrapped
-  as a 0x0108 or other derived kind (one key, one purpose, [CLI-SGN-29](../clients/signers-clientkeys.md#CLI-SGN-29)).
+  family, as the seed wallet does today ([CLI-SGN-0011](../clients/signers-clientkeys.md#CLI-SGN-0011)); it is not re-wrapped
+  as a 0x0108 or other derived kind (one key, one purpose, [CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029)).
   It signs typed data or the family envelope only, never a raw digest or a 7702 authorization
-  ([CLI-SGN-40](../clients/signers-clientkeys.md#CLI-SGN-40)).
+  ([CLI-SGN-0040](../clients/signers-clientkeys.md#CLI-SGN-0040)).
 - **Storage**: encrypted in the vault under its own DEK and label like a seed (passphrase envelope always, PRF and device
   envelopes when available); **never exported in plain form by default** (decision 17).
 - **Optional root (d)**: the same key may seed a new set, `seed' = KDF(privkey, passphrase, label, index)` (§5.4,
@@ -668,14 +668,14 @@ beside the seeds:
 ### 9.2 Mixing sources in an `msig` UA
 
 Members are typed `(kind, id, weight)`, at most 16; the id commits to the member list, so a new quorum is a new UA
-[F, CTR-UA-09 and the kind table]. The PQ point: a quorum without a PQ member is forgeable by a quantum attacker who
+[F, CTR-UA-0009 and the kind table]. The PQ point: a quorum without a PQ member is forgeable by a quantum attacker who
 breaks every classical member [I]. An example that keeps a PQ key in **every** quorum:
 
 | Member | Kind | Weight |
 |---|---|---|
 | daily passkey | `webauthn-p256` | 1 |
 | device ML-DSA key (seed S of root (a), unlocked by the same passkey's PRF or biometrics) | `mldsa65` | 2 |
-| paper ML-DSA key (BIP-85 child of S, words on paper only, [CLI-SGN-25](../clients/signers-clientkeys.md#CLI-SGN-25)) | `mldsa65` | 2 |
+| paper ML-DSA key (BIP-85 child of S, words on paper only, [CLI-SGN-0025](../clients/signers-clientkeys.md#CLI-SGN-0025)) | `mldsa65` | 2 |
 | guardian (`g_i`'s account) | `evm-contract` | 1 |
 
 Threshold 3: daily = passkey + device ML-DSA; recovery = paper ML-DSA + guardian or + passkey; no classical-only quorum
@@ -738,7 +738,7 @@ unlock KEK and is a reason against a PRF root (§8).
 domains (`webcredentials:<domain>` in `apple-app-site-association`), Android Digital Asset Links (`assetlinks.json`
 with `delegate_permission/common.get_login_creds`) [F]; WebAuthn L3 Related Origin Requests (`/.well-known/webauthn`)
 let other web origins use one RP ID [F]. The SDK is open: the RP ID is per deployment configuration, never a SCaaS
-constant baked into the SDK ([CLI-APP-14](../clients/app.md#CLI-APP-14): passkeys stay origin-bound). A passkey made in
+constant baked into the SDK ([CLI-APP-0014](../clients/app.md#CLI-APP-0014): passkeys stay origin-bound). A passkey made in
 one deployment's app does not work in another's (decision 7).
 
 ## 11. Threat model
@@ -748,23 +748,23 @@ one deployment's app does not work in another's (decision 7).
 | Quantum attacker on a classical-rooted set — **risk accepted by the owner** (2026-11-11) | an attacker who recovers the classical key (from its public key, once it has signed anything public) needs only to guess the passphrase (nothing, for a (d) set with an empty passphrase); then every PQ, PQZ and KEM key of the set falls, and PQZ / chat ciphertexts in state are readable later | user-chosen passphrase ≥ 10 characters, mandatory for (c), optional for (d) (owner); the set and its children marked classical-rooted in the record and UI; the risk stated when PQ, PQZ or KEM keys are made there; root (a) offered for full PQ strength (§5.7) |
 | Phishing of a signature-derived seed (c) | the phisher gets the signature | the passphrase floor (≥ 10 characters) + Argon2id is the only control that counts; residual: blind-signing firmware, raw `eth_sign` returning the same signature, logs keeping old signatures; warning text and a chain-free domain help where shown; per-wallet test matrix (§5.3); words exported so the user can stop using (c) |
 | Weak passphrase | offline guessing once the origin secret / signature leaks; for BIP-39 passphrases once the words leak | derivation passphrase **user-chosen, ≥ 10 characters (NFKC code points)**: mandatory for (c), optional for (d) where empty means the key alone guards every child (owner, accepted); a non-empty one shorter than 10 refused; a strength meter; strength meter for BIP-39 hidden-set passphrases |
-| KDF parameters | too low ⇒ cheap guessing; too high ⇒ low-memory phones fail (CLI-SGN-21 observed allocation failures at 128 MiB) | derivation: Argon2id version `0x13`, RFC 9106's memory-constrained option `m = 64 MiB, t = 3, p = 4` [F as RFC text], empty secret and associated data, pinned for ever; envelopes: per device, upgradable |
-| Secret in memory | dumps, swap, logs, FFI copies | Rust `zeroize` / `secrecy` types, no `Debug` on secrets, `mlock` where allowed, core dumps off; secrets stay in Rust and only handles cross UniFFI / FRB / C ABI / wasm; JS strings (wasm build) cannot be wiped — stated, as [CLI-SGN-11](../clients/signers-clientkeys.md#CLI-SGN-11) does |
+| KDF parameters | too low ⇒ cheap guessing; too high ⇒ low-memory phones fail (CLI-SGN-0021 observed allocation failures at 128 MiB) | derivation: Argon2id version `0x13`, RFC 9106's memory-constrained option `m = 64 MiB, t = 3, p = 4` [F as RFC text], empty secret and associated data, pinned for ever; envelopes: per device, upgradable |
+| Secret in memory | dumps, swap, logs, FFI copies | Rust `zeroize` / `secrecy` types, no `Debug` on secrets, `mlock` where allowed, core dumps off; secrets stay in Rust and only handles cross UniFFI / FRB / C ABI / wasm; JS strings (wasm build) cannot be wiped — stated, as [CLI-SGN-0011](../clients/signers-clientkeys.md#CLI-SGN-0011) does |
 | Platform trait implementations | an app's `Authenticator` / `SecureStore` sees PRF outputs and stored blobs | in the TCB; `SecureStore` gets only vault-sealed blobs; the SDK re-checks every platform result (§10) |
 | Clipboard and screen capture | words or a pasted key leak at reveal or import | no clipboard for words; clear the clipboard after a key paste; screen-capture protection on reveal screens (Android `FLAG_SECURE`, iOS capture detection) |
 | OS / cloud backup of the vault blob | the envelope can be guessed offline from a backup | keychain items "this device only"; exclude the vault from cloud backup; the passphrase envelope's strength is the residual |
 | CSPRNG failure at generation | predictable words | OS CSPRNG only (`getrandom`); refuse all-zero and repeated outputs; one health test at start |
 | Supply chain | a dependency or a wasm build leaks keys | pinned and audited dependencies, reproducible builds, SRI for the web build; no third-party script in a signing origin |
-| Signing UX | blind signatures, 7702 drains | every prompt shows decoded typed fields (the `CLI-SGN-42` builders); no raw digest API out of the SDK; never a 7702 authorization ([CLI-SGN-40](../clients/signers-clientkeys.md#CLI-SGN-40), [CTR-UA-24](../contracts/accounts.md#CTR-UA-24)) |
+| Signing UX | blind signatures, 7702 drains | every prompt shows decoded typed fields (the `CLI-SGN-0042` builders); no raw digest API out of the SDK; never a 7702 authorization ([CLI-SGN-0040](../clients/signers-clientkeys.md#CLI-SGN-0040), [CTR-UA-0024](../contracts/accounts.md#CTR-UA-0024)) |
 | Imported classical key | may already be exposed elsewhere; classical only | lasting "imported key" mark; prompt to migrate funds to a 24-word seed set; the key itself stays classical; never exported in plain form by default (§9.1) |
-| Backup and restore | lost device | words (shown once, 3-word check, never shown again, [CLI-SGN-20](../clients/signers-clientkeys.md#CLI-SGN-20)); restore = words + gap scan + registry; record optional |
+| Backup and restore | lost device | words (shown once, 3-word check, never shown again, [CLI-SGN-0020](../clients/signers-clientkeys.md#CLI-SGN-0020)); restore = words + gap scan + registry; record optional |
 | Restore-time discovery | gap scans and guardian lookups show one node the whole cluster | spaced queries across nodes; local filtering of factory logs (§7.2) |
 | Device linking | second device needs the seed | re-enter words (today's rule), or a device-link transfer: QR with an ephemeral hybrid KEM key (ML-KEM-1024 + X25519, as the chat KEM), short authentication string compared on both screens, the vault content sealed to it; never a plain export file (decision 9) |
 | Deniability | coercion | BIP-39 passphrase hidden sets, absent from the record and from the vault index; only plausible when the decoy set has real history; node queries in one session and UA registrations can tie hidden and decoy sets; on-chain activity itself is never deniable |
 | Compromised RP origin / associated app | PRF roots and passkey signatures | CSP, no third-party scripts, a dedicated signing origin; PRF as unlock not root by default |
 | Provider account takeover (synced passkeys) | passkey keys and PRF roots | a second member (seed key) or guardian; BE/BS warnings |
 | Guardian key leak | recovery attempt; when every daily key is lost, nothing can cancel and the attacker's key is added after 2 days | per-wallet guardians limit the blast radius; watch `RecoveryInitiated` from a second device; the passphrase floor protects (c)-derived guardians; a fresh guardian after each recovery |
-| Lane / node | none on keys | the node never holds subject keys ([NODE-GEN-01](../node/README.md#NODE-GEN-01)); the SDK sends only signed bytes, to a node list ([ARCH-POS-15](../decisions.md#arch-pos-15--every-rpc-consumer-takes-a-list-of-nodes)) |
+| Lane / node | none on keys | the node never holds subject keys ([NODE-GEN-0001](../node/README.md#NODE-GEN-0001)); the SDK sends only signed bytes, to a node list ([ARCH-POS-0015](../decisions.md#arch-pos-0015--every-rpc-consumer-takes-a-list-of-nodes)) |
 
 ## 12. Standards cited
 
@@ -772,7 +772,7 @@ one deployment's app does not work in another's (decision 7).
 |---|---|
 | BIP-32 [F] | HD keys on secp256k1, `"Bitcoin seed"`, hardened `i ≥ 2^31`, master fingerprint, seed 16–64 bytes |
 | BIP-39 [F] | words, checksum, NFKD, PBKDF2-HMAC-SHA512 2048 rounds, salt `"mnemonic" ‖ passphrase` |
-| BIP-43 / BIP-44 [F] | purpose level; `m/44'/coin'/account'/change/index`; `7622'` is the SCaaS purpose (owner, CLI-SGN-30) |
+| BIP-43 / BIP-44 [F] | purpose level; `m/44'/coin'/account'/change/index`; `7622'` is the SCaaS purpose (owner, CLI-SGN-0030) |
 | BIP-85 [F] | child entropy `HMAC-SHA512("bip-entropy-from-k", k)` at `m/83696968'/…`; BIP-39 application `39'` |
 | SLIP-10 [F] | ed25519 (`"ed25519 seed"`, hardened only) and NIST P-256 (`"Nist256p1 seed"`) HD derivation |
 | SLIP-44 [F] | coin types (60 EVM, 148 Stellar, 501 Solana, …) |
@@ -848,7 +848,7 @@ not repeated here.
 8. **Biometric invalidation.** Default: `biometryCurrentSet` / `setInvalidatedByBiometricEnrollment(true)` for seed
    unlock and value signing; recovery through the passphrase envelope or words; secure-element-only accounts warned.
 9. **Vault export between devices.** The controller's TODO item for `scaas-sdk` says "import / export";
-   [CLI-SGN-20](../clients/signers-clientkeys.md#CLI-SGN-20) says no vault export and words never shown again. Default:
+   [CLI-SGN-0020](../clients/signers-clientkeys.md#CLI-SGN-0020) says no vault export and words never shown again. Default:
    export only as an encrypted device-link transfer with a short authentication string; no plain file; words never
    re-shown.
 10. **KEM key from the seed** (owner question 7). Default: derive it as §6.4 (ML-KEM-1024 and X25519 under separate

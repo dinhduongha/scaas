@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The Matrix store (CLI-PQC-05, spec §6): the app's live Matrix client behind [`MatrixTransport`], the event of an envelope
+//! The Matrix store (CLI-PQC-0005, spec §6): the app's live Matrix client behind [`MatrixTransport`], the event of an envelope
 //! (UA-7 P15: type `net.scaas.pqchat.v1`, content `{"v": 1, "hint": <base64>, "env": <base64>}`, base64 of RFC 4648 §4 with
 //! padding, the `matrixEvent` row's form, and only that form read back), and the binding of rooms and Matrix ids (§6.2,
 //! Fable K8). A room counts for a session only if this client created it for that session or joined it through that
@@ -22,7 +22,7 @@ use scaas_sdk::app_core::AppUaSig;
 use scaas_sdk::pqchat_records::PqChatCard;
 use serde_json::{json, Value};
 
-// The transport trait, its error and value types and the conformance test live in `pqchat-transport` (CLI-MTX-01), so that
+// The transport trait, its error and value types and the conformance test live in `pqchat-transport` (CLI-MTX-0001), so that
 // `scaas-matrix` implements the trait without this crate and this crate pulls no Matrix crate; re-exported at their old paths.
 pub use pqchat_transport::{
     conformance, HistoryPage, MatrixTransport, RoomEvent, Seen, TransportError, Witness, EVENT_MAX,
@@ -104,7 +104,7 @@ pub enum RoomUse {
 pub enum MatrixIn {
     /// a room no accepted session binds: not ours, nothing counted
     Ignored,
-    /// kept while the seed is locked (CLI-PQC-10)
+    /// kept while the seed is locked (CLI-PQC-0010)
     Kept,
     /// the room's session's outcome
     Read(Incoming),
@@ -249,7 +249,7 @@ impl PqChat {
     }
 
     /// A contact card the user received out of band (UA-7 §14 O7): checked by the SDK for its own UA (V1 on `chain`'s
-    /// registry at the final block, a trusted read); its Matrix id then counts for that UA (CLI-PQC-05) beside those its
+    /// registry at the final block, a trusted read); its Matrix id then counts for that UA (CLI-PQC-0005) beside those its
     /// envelopes bound. `CardRefused` when it does not count; `false` for a card without a Matrix id (nothing bound).
     pub async fn add_card(
         &self,
@@ -407,9 +407,9 @@ impl PqChat {
         Ok(RoomUse::Bound)
     }
 
-    /// A `net.scaas.pqchat.v1` event of `room` handed in by the app's client: kept while the seed is locked (CLI-PQC-10);
+    /// A `net.scaas.pqchat.v1` event of `room` handed in by the app's client: kept while the seed is locked (CLI-PQC-0010);
     /// ignored when no accepted session binds the room; else parsed with bounds (`decode`) and read as its session's
-    /// (CLI-PQC-07). A message that passed every check binds its sender's Matrix id to the record's sender UA.
+    /// (CLI-PQC-0007). A message that passed every check binds its sender's Matrix id to the record's sender UA.
     pub async fn matrix_event(&self, room: &str, ev: RoomEvent) -> Result<MatrixIn, PqChatError> {
         if self.keep_locked(room, &ev).await? {
             return Ok(MatrixIn::Kept);
@@ -561,7 +561,7 @@ impl PqChat {
 
 impl PqChat {
     /// While the seed is locked: `ev` kept in the store, every one, up to [`LOCKED_MAX`] per room, past it the room marked
-    /// to be read again from its history (CLI-PQC-10). Nothing is read, sent or answered. `false` when the seed is open.
+    /// to be read again from its history (CLI-PQC-0010). Nothing is read, sent or answered. `false` when the seed is open.
     async fn keep_locked(&self, room: &str, ev: &RoomEvent) -> Result<bool, PqChatError> {
         if !self.is_locked() {
             return Ok(false);

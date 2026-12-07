@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.ton (spec §8.7 TON row; decisions CLI-SDK-15's Change of 2026-11-22, T24.ton): `wallet().balances` on a TON
+//! Plan T24.ton (spec §8.7 TON row; decisions CLI-SDK-0015's Change of 2026-11-22, T24.ton): `wallet().balances` on a TON
 //! chain profile, against a fake TON Center (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet TON Center on 2026-11-21 (`clients/scaas-rpc/tests/fixtures/ton-v2/`, seqno 99410094): v3's `masterchainInfo` and
 //! `blocks` (the head and a block's root hash), v2's `getAddressInformation` and `runGetMethod` with `seqno`. The recorded
 //! jetton master, its owner and that owner's wallet are the first token's; their getters answer with the recorded stacks. Every
-//! refusal beside its control. The network's identity (chain-uid-derived T7b, NET-ALL-22): v2 `getMasterchainInfo`'s `init`, the
+//! refusal beside its control. The network's identity (chain-uid-derived T7b, NET-ALL-0022): v2 `getMasterchainInfo`'s `init`, the
 //! zero state, answers as recorded from `testnet.toncenter.com` and `toncenter.com` on 2026-12-03
 //! (`clients/scaas-rpc/tests/fixtures/ton-v2/masterchain_info_*.json`); the chain profile names the testnet's and carries
 //! the word derived from it (the KAT's `ton-testnet` row).
@@ -583,7 +583,7 @@ async fn ton_oversized_answer_is_refused() {
     assert_eq!(amounts(&b), ["101"], "control");
 }
 
-/// ARCH-POS-15 failover with two TON Centers, one down: endpoint 0 down, the second has no identity reference (endpoint 0's
+/// ARCH-POS-0015 failover with two TON Centers, one down: endpoint 0 down, the second has no identity reference (endpoint 0's
 /// block) and is not read; endpoint 0 answers when it is up; endpoint 0 naming its block and then failing the set, the second
 /// answers.
 #[tokio::test(flavor = "multi_thread")]
@@ -641,7 +641,7 @@ async fn ton_endpoint_of_another_network_is_dropped() {
 
 /// T7b: a TON Center of another zero state (mainnet's recorded answer; its blocks otherwise those of this network) is another
 /// network: endpoint 0 answers nothing, a later one is dropped, nothing read from it. Controls: the testnet one behind it
-/// answers; one serving no v2 `getMasterchainInfo` is this network by the chain profile constant (endpoint 0, CLI-RPC-03).
+/// answers; one serving no v2 `getMasterchainInfo` is this network by the chain profile constant (endpoint 0, CLI-RPC-0003).
 #[tokio::test(flavor = "multi_thread")]
 async fn ton_endpoint_of_another_zero_state_is_dropped() {
     let (first, other, good, none) = (node(), node(), node(), node());

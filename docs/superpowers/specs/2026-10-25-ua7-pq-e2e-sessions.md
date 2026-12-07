@@ -9,7 +9,7 @@ many instances, owner 2026-11-07, D22, §2.1; public topics in each instance the
 owner's answers of that day) is in this file's git history. Status: the EVM contract is **BUILT on branch `ua-mtx-merge`**
 (plan 3c; normative text [`contracts/pqchat.md`](../../contracts/pqchat.md)); clients **PLANNED**. Version 2 applies the owner's thirteen
 decisions of 2026-11-04 (D1–D13) and of 2026-11-05 (D14–D17) (§15, register entry
-[CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)) and the corrections of the architecture study
+[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)) and the corrections of the architecture study
 (`docs/research/pqchat-architecture.md` §9; the two-page summary is `docs/research/pqchat-overview.md`). The build plan
 is [`2026-11-04-ua7-pqchat.md`](../plans/2026-11-04-ua7-pqchat.md). Queued after plan 5h and UA-8 (owner 2026-10-25).
 UNAUDITED: every cryptographic construction below is a design, not a reviewed protocol.
@@ -44,9 +44,9 @@ is missing, extra and needed for sessions, metadata, chat features, security, an
 
 | Version 1 | Version 2 | Why |
 |---|---|---|
-| C1 `createSession(record, sig)` etc., ids `keccak256(TAG ‖ record)`, a raw digest | typed EIP-712 structs with named fields in a portable domain; one named entry per operation (§4) | explicit parameters (CTR-MTX-28, CTR-MTX-29), typed portable records (CTR-UA-07) |
-| C3 `wrap = ct ‖ AES-GCM(...)`, one blob | `Wrap {member, keyId, mlkemCt, x25519Eph, sealedKey}` (§4.2) | one crypto object per `bytes` (CTR-MTX-29), the registry's `KemKey` shape |
-| C3 / C6b any UA may be a member; a secp256k1 signer column | only KEM holders are members: PQ kinds and a PQ-eligible `msig` (P3) | CTR-UA-32 holders |
+| C1 `createSession(record, sig)` etc., ids `keccak256(TAG ‖ record)`, a raw digest | typed EIP-712 structs with named fields in a portable domain; one named entry per operation (§4) | explicit parameters (CTR-MTX-0028, CTR-MTX-0029), typed portable records (CTR-UA-0007) |
+| C3 `wrap = ct ‖ AES-GCM(...)`, one blob | `Wrap {member, keyId, mlkemCt, x25519Eph, sealedKey}` (§4.2) | one crypto object per `bytes` (CTR-MTX-0029), the registry's `KemKey` shape |
+| C3 / C6b any UA may be a member; a secp256k1 signer column | only KEM holders are members: PQ kinds and a PQ-eligible `msig` (P3) | CTR-UA-0032 holders |
 | C4 any member rekeys; current epoch = highest number, then smallest id | `epoch = parent + 1`, one child per parent, the first complete child on the session's home chain wins; admins change membership; plain rekeys and leaving open to all (§5) | D3, D4: the v1 rule let a removed member undo its removal |
 | C5 "fits one transaction and one block on every chain we target" | wraps in chunks over several transactions; no block-limit assumption (P11) | no assumptions about a chain; EIP-8037 inclusion |
 | C6 one `k_send` per sender per epoch, random nonce | a per-sender, per-device hash ratchet; counter-derived nonces (§6.3) | D6, D9 |
@@ -96,7 +96,7 @@ flowchart LR
 ```
 
 **P1 — Four layers** (D1). **Identity**: the UA and its signing key in `UARegistry`, the same id on every chain
-(CTR-UA-03, CTR-UA-07). **Key directory**: the UA's KEM key versions (CTR-UA-32). **Control plane**: `PqChat` — sessions,
+(CTR-UA-0003, CTR-UA-0007). **Key directory**: the UA's KEM key versions (CTR-UA-0032). **Control plane**: `PqChat` — sessions,
 admins, members, epochs, wraps of the epoch key `K` — always on chain (D2). **Data plane**: messages, attachments,
 receipts, call signalling — on the **stores the session lists** (D15, P27): any of a Matrix room, an HCS topic (D14), one
 or more chains through `storeMessage` (P29) and a Waku content topic (D17, P31); attachments in a blob store or Matrix media (P28); call signalling first over
@@ -145,7 +145,7 @@ registered release (version ≠ 0).
 
 ## 3. Members, KEM keys, devices
 
-**P3 — Who can be a member.** A member is a UA that holds a KEM key in this chain's registry (CTR-UA-32 holders):
+**P3 — Who can be a member.** A member is a UA that holds a KEM key in this chain's registry (CTR-UA-0032 holders):
 `mldsa44` (0x0130), `mldsa65` (0x0131), `fndsa512` (0x0132), or a PQ-eligible `msig`, which joins by expansion (P13); on
 branch `mldsa87`, being built: `mldsa87` (0x0134) and `fndsa1024` (0x0135). Native ids and classical kinds (secp256k1,
 ed25519, passkeys …) hold no KEM key and cannot be members; `slhdsa128s` is not a holder. Signature cost on chain:
@@ -158,13 +158,13 @@ never on the FIPS 204 key (18.9 M for ML-DSA-65 is above the EIP-7825 regular ca
 1. wraps only to the **highest version it has seen on any source it reads** (any chain, the node, a contact card); a member
    whose highest version rises is a reason for a plain rekey (P10);
 2. skips a UA whose `checkedOf(ua).kem` is `NONE` (the hash-commit form not yet repaired) and says so;
-3. on a family where a relayer checked the KEM record (CTR-UA-34), re-verifies the record's signature before using it;
+3. on a family where a relayer checked the KEM record (CTR-UA-0034), re-verifies the record's signature before using it;
 4. shows a fingerprint of each member's `kemPkHash`, and warns when two UAs list the same KEM key (no proof of possession
-   of the KEM secret exists, by CTR-UA-32);
+   of the KEM secret exists, by CTR-UA-0032);
 5. checks the key before every encapsulation (P14).
 
 **P5 — KEM key rotation: the UA owner's choice** (D6 as changed by the owner 2026-11-04). The KEM key is the UA's general
-key in `UARegistry` (CTR-UA-32), used for more than chat, so PqChat sets **no rotation schedule** and requires none. A new
+key in `UARegistry` (CTR-UA-0032), used for more than chat, so PqChat sets **no rotation schedule** and requires none. A new
 version is registered (`setKemKey`) when, and only when, the UA's owner chooses. A PqChat client always wraps to each
 member's **highest stored version** (P4 item 1), rekeys when a member's highest version rises (P10), and **may suggest** a
 rotation (for example after a device loss), never require one. Whether an old secret is deleted is also the owner's choice;
@@ -188,7 +188,7 @@ never parses it; it is an input of the nonce scope, the ratchet and `messageId`.
 is public, so a v7 id makes the device's creation time (in milliseconds) public, while a v4 id hides it; on `storeMessage`
 (and every other store) it stays inside the envelope either way. **Linking** is off chain: the new device shows a fresh
 ephemeral ML-KEM-1024 + X25519 key and a short code (QR); the existing device checks the code, encapsulates to that key and
-sends the UA's secrets and the current epoch keys over a store of the session (P27) or a local channel. Per-device KEM keys (`keyId` per device, CTR-UA-32
+sends the UA's secrets and the current epoch keys over a store of the session (P27) or a local channel. Per-device KEM keys (`keyId` per device, CTR-UA-0032
 "later") come later and change no layout.
 
 ## 4. Records
@@ -198,8 +198,8 @@ sends the UA's secrets and the current epoch keys over a store of the session (P
 — no chain id, no contract address, so a record is the same on every chain (owner answer 4) — and `typed(s) =
 keccak256(0x1901 ‖ DS_C ‖ hashStruct(s))`. The author signs `uaMessage(kind, PURPOSE_PQCHAT, typed(s))` with
 `PURPOSE_PQCHAT = keccak256("scaas.ua.purpose.pqchat.v1")`, as a `UASig` (single key: `signature`; `msig`: `members`,
-minimal form, CTR-UA-07). The contract verifies it through the registry's portable check (§14 O1). No record carries a fee
-(owner answer 4); a payer pays a relayer through `RelayFeeRouter` (CTR-MTX-27) if it wants to.
+minimal form, CTR-UA-0007). The contract verifies it through the registry's portable check (§14 O1). No record carries a fee
+(owner answer 4); a payer pays a relayer through `RelayFeeRouter` (CTR-MTX-0027) if it wants to.
 
 ### 4.1 Structs
 
@@ -233,10 +233,10 @@ minimal form, CTR-UA-07). The contract verifies it through the registry's portab
   (the user ids) present only when a Matrix store is listed.
   **The store list, the room id, the HCS topic id and Matrix user ids never appear on chain in the clear** (D10, D14,
   D15).
-  Change (2026-11-21, owner ARCH-POS-19 Q1 and controller call C4 of ARCH-POS-20; SPECIFIED, the
+  Change (2026-11-21, owner ARCH-POS-0019 Q1 and controller call C4 of ARCH-POS-0020; SPECIFIED, the
   [Avalanche, Polkadot and Arweave spec](2026-11-21-avax-polkadot-arweave.md) §5.5): a store entry may also be
   `{"kind": "chainstore", "chainId": <decimal u64>, "chainUid": <chain_uid>, "contract": <PqChatStore address>}`, a message
-  store written through `storeMessage` on a standalone `PqChatStore` (CTR-CHAT-22); `chainstore` entries are distinct by
+  store written through `storeMessage` on a standalone `PqChatStore` (CTR-CHAT-0022); `chainstore` entries are distinct by
   `(chainId, chainUid, contract)`; the reader checks the chain pair and the contract's pinned runtime code hash before it
   reads. Since the same envelope goes to every listed store, a session's envelope is bounded by the smallest blob bound among
   its listed stores. Change (2026-11-21, the spec's revision 2, review F19): the clause "on a chain whose code cap no `PqChat`
@@ -376,7 +376,7 @@ by ≈ 2.6 M gas per member per epoch (§11).
 
 **P12 — Leaving and consent** (D5). A member leaves by `leave`; the next epoch drops it (a plain rekey may). Consent is
 client-side now: a client shows a session from an unknown creator only after its user accepts; a member that never accepts
-can leave. Change (Fable review 2026-11-10, P2-4; ARCH-POS-13): **before its user accepts a session, a client makes no
+can leave. Change (Fable review 2026-11-10, P2-4; ARCH-POS-0013): **before its user accepts a session, a client makes no
 network call and no write derived from the session's wraps or `sealedInfo`** (no store joined or read, no Matrix, HCS or
 Waku subscription), **and sends nothing that depends on whether a wrap or a message opened** (no receipt, no leave, no
 rekey); the P8 flow above ("join or read each store") runs only after acceptance. Anyone may wrap a chosen ciphertext to a
@@ -384,7 +384,7 @@ UA's KEM key and name its own store in `sealedInfo`; an automatic join would tel
 online and opened it. The on-chain link between a creator and the UAs it lists stays public until the unlinkable mode (§13).
 
 **P13 — `msig` members: expansion** (D8). An `msig` is a **seat**, never a KEM recipient: the author's client expands it,
-at every epoch, into its accepted members (`memberAccepted`, CTR-UA-37), two levels (CTR-UA-38), keeps the leaves that hold
+at every epoch, into its accepted members (`memberAccepted`, CTR-UA-0037), two levels (CTR-UA-0038), keeps the leaves that hold
 a KEM key (warning on the others) and lists each leaf with `via = <the seat's msig id>`. The contract does not read `via`;
 clients re-check it against the registry. Leaving the `msig` (or losing acceptance) removes the leaf at the next epoch.
 Messages and leaves are always signed by a leaf UA, never by the `msig`; an "on behalf of" field may go inside the
@@ -434,7 +434,7 @@ epochId, admin, members)` notifies.
 slot it reads already.
 
 **P14 — KEM key check before encapsulation** (FIPS 203 §7.2). Scheme 1 only (`kemPk[0] == 0x01`, 1,601 B,
-CTR-UA-32); anything else is refused. Before every `Encaps` the client runs the **type check** (`ek` is 1,568 B) and the
+CTR-UA-0032); anything else is refused. Before every `Encaps` the client runs the **type check** (`ek` is 1,568 B) and the
 **modulus check** (`ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`), and refuses an all-zero X25519 shared secret.
 A receiver runs the FIPS 203 §7.3 decapsulation-key check on its own key once, at generation, and refuses an all-zero
 X25519 shared secret at decapsulation too (Fable P2-4).
@@ -520,7 +520,7 @@ the contract, the record and the envelope do not change.
   user's action for that file, because the fetch shows the reader's network address to the host the sender chose (a
   `store` fetch shows it to that store's server, for Matrix media the homeserver, P20); `text/markdown` renders with no
   remote fetch at all (no image, no preview; a link opens only when the user follows it, marked as external).
-- **No decryption oracle** ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). A client sends nothing back that depends on
+- **No decryption oracle** ([ARCH-POS-0013](../../decisions.md#ARCH-POS-0013)). A client sends nothing back that depends on
   whether a content it did not expect opened, parsed or checked: no receipt, reaction, error, retry request or other write
   for a message that did not open, failed a check of P25, or is unsupported; a `callKey` is acted on only for a call its
   user joined or is joining, and a wrap that does not open is treated as no key, silently; a file that fails its hashes is
@@ -553,10 +553,10 @@ its ciphertext.
   kind holds files: `matrix`, its media repository, `locator` the `mxc://` URI of `ct` (P28). HCS and Waku carry messages
   within their size bounds (P25, P31), not files; a later store kind that holds objects adds its locator here.
 - `url` (optional): 1–2,048 B, `https://` or `ipfs://` (a blob store, P28), naming `ct` itself.
-  Change (2026-11-21, owner ARCH-POS-19 Q4, controller calls Q6 and C10; SPECIFIED, CLI-UAL-65, the
+  Change (2026-11-21, owner ARCH-POS-0019 Q4, controller calls Q6 and C10; SPECIFIED, CLI-UAL-0065, the
   [Avalanche, Polkadot and Arweave spec](2026-11-21-avax-polkadot-arweave.md) §7.4, §7.5): `url` may also be `ar://<id>`,
   `<id>` exactly 43 characters of canonical base64url and nothing after it. Change (2026-11-21, the spec's revision 2, review
-  F1, controller call; CLI-UAL-65): the padding is **inside** the AEAD. For a content whose `url` is `ar://`, `ct =
+  F1, controller call; CLI-UAL-0065): the padding is **inside** the AEAD. For a content whose `url` is `ar://`, `ct =
   AES-256-GCM(key, 0^96, frame)` with `frame = size (8 B, big-endian) ‖ file ‖ 0x00…` up to `bucket(size)`, the smallest power of
   two at least `max(2^16, size + 8)`; the object is exactly `bucket(size) + 16` B and `ctSha256` is SHA-256 of it (a `store`
   copy holds the same object). The reader checks the length and `ctSha256` before decryption, then the frame's `len` equal to
@@ -724,7 +724,7 @@ bad signature, a non-member or a replay is dropped silently.
 **P26 — Submission and retention.** A client submits with its own Hedera account, or `scaas-node` relays it as a new
 Hedera job with named fields (topic id, payload) and creates topics the same way; the lane key holds HBAR only, the node
 stores and gossips nothing. PLANNED: the node reaches Hedera today only through the JSON-RPC relay
-([NET-HED-04](../../networks/hedera.md#NET-HED-04)); the job's rule and its row go in the node's own spec
+([NET-HED-0004](../../networks/hedera.md#NET-HED-0004)); the job's rule and its row go in the node's own spec
 (`docs/node/job-api.md`) when it is built. HCS messages live on **mirror nodes, not in consensus state**: public for as
 long as mirrors keep them, with no guarantee beyond that. A message that must stay in state goes on chain (§7.2). The
 client says so plainly when the user picks HCS: public, kept by mirror nodes only, nothing can be removed.
@@ -732,8 +732,8 @@ client says so plainly when the user picks HCS: public, kept by mirror nodes onl
 ### 7.4 The node
 
 **P17 — Relay only** (D1). `scaas-node` relays `createSession`, `rekey`, `addWraps`, `leave`, `postMessage` and
-`storeMessage` (D15) as `call` jobs: six rows in its call table, kept equal to the contract's entries (NODE-JOB-01), named JSON fields per job
-(NODE-JOB-20 style), no fee form (owner answer 4); the call target must be a `PqChat` instance the chain's factory lists
+`storeMessage` (D15) as `call` jobs: six rows in its call table, kept equal to the contract's entries (NODE-JOB-0001), named JSON fields per job
+(NODE-JOB-0020 style), no fee form (owner answer 4); the call target must be a `PqChat` instance the chain's factory lists
 (class `PQCHAT`, version ≠ 0; P32), as a DEX target is checked by `isDex`. The rule and the rows go in the node's own spec (`docs/node/job-api.md`
 call table), for every consumer. **Unsigned writes** (owner 2026-11-05): `storeMessage` and `addWraps` carry no signature, so the node
 relays them only when paid through `RelayFeeRouter` or under the operator's lane policy, and by default never pays gas for
@@ -938,7 +938,7 @@ for 1:1 (D6): later. Per-device KEM keys (D9): later. A libp2p message store (D1
 
 Version 2 left seven items and the round name to the owner, each with a proposal.
 **Owner 2026-11-04: all as proposed**, except O6's KEM rotation, withdrawn the same day
-(recorded in a Change on [CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)):
+(recorded in a Change on [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)):
 
 1. **O1 — Portable signature check.** `requireAuthorized` verifies the chain-bound `UAAuth` digest; `PqChat` records are
    portable, and the registry verifies portable signatures (`pop`, `kem`, `pqz-key`) only internally. **Answer:** the
@@ -973,7 +973,7 @@ Version 2 left seven items and the round name to the owner, each with a proposal
 
 **Answers of 2026-10-25** (version 1 §4), and what version 2 does with them:
 
-1. Scheme ML-KEM-1024 + X25519, the only one — **kept** (scheme byte 1, CTR-UA-32).
+1. Scheme ML-KEM-1024 + X25519, the only one — **kept** (scheme byte 1, CTR-UA-0032).
 2. Anyone may create a session with any UA; clients hide sessions from unknown UAs — **kept**; consent in clients (D5).
 3. One KEM key per UA first, several later — **kept**; devices share it with a device id (D9).
 4. Every write signed, relayable by anyone, chain-independent, no fee; never locked — **kept**; now as typed records in a
@@ -985,7 +985,7 @@ Version 2 left seven items and the round name to the owner, each with a proposal
 7. Nonce: signature first, then the scoped nonce; message nonce scoped by its session — **kept**; the scope adds the epoch
    and the device (**refined by D9**).
 
-**Decisions of 2026-11-04** (owner, all as the study recommended; [CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)):
+**Decisions of 2026-11-04** (owner, all as the study recommended; [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)):
 D1 Matrix primary, chain fallback (changed by D14 and D15: a per-session store list, Matrix optional; by D16: libp2p for call signalling; by D17: Waku as a store), P2P for 1:1 calls, the node relays only; D2 control plane always on chain, messages on
 chain by choice; D3 `epoch = parent + 1`, one child per parent, first landed on the home chain wins; D4 admins change
 membership, self-leave and plain rekeys open to all; D5 consent in clients now, the public link stays until C10; D6 a
@@ -1008,7 +1008,7 @@ user id optional); family rounds named
 `pqchat-<family>`.
 
 **Decision of 2026-11-05** (owner: HCS added as transport 3 to the spec; a Change on
-[CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)): **D14** — the Hedera Consensus Service is the third transport, between
+[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D14** — the Hedera Consensus Service is the third transport, between
 Matrix and the chain (P2): one immutable topic per session (no admin key, no submit key, no custom fee, empty memo), its
 id only inside `sealedInfo`; the payload is the same signed record in the P15 envelope with the signature's full bytes;
 the receiving client checks it as on Matrix and dedupes by `messageId`; the topic's order is for display only, epochs stay
@@ -1018,7 +1018,7 @@ without running a homeserver. Cost: Hedera only, retention as long as mirror nod
 of a session's messages.
 
 **Decision of 2026-11-05** (owner: all three as recommended; a Change on
-[CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)): **D15** — (1) a session lists its stores inside `sealedInfo`, any subset,
+[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D15** — (1) a session lists its stores inside `sealedInfo`, any subset,
 at least one, of a Matrix room, an HCS topic and chains by `chain_uid` with `PqChat`; the client sends every message to
 every listed store and readers dedupe by `messageId`; the list changes at a rekey; Matrix is optional, the default when
 listed; a testnet store can be retired with its data (P27, §4.2). (2) `storeMessage(uint8 v, bytes8 hint, bytes env)`
@@ -1030,7 +1030,7 @@ replication of stores, possibly without Matrix. Cost: each listed chain pays ≈
 a chain store keeps an epoch's 8-byte hint public and linkable across chains (P20); a session without Matrix or HCS has no
 call signalling (closed by D16 when it lists libp2p); a testnet store may lose its data.
 
-**Decision of 2026-11-05** (owner: as recommended; a Change on [CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)):
+**Decision of 2026-11-05** (owner: as recommended; a Change on [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)):
 **D16** — libp2p carries call signalling (SDP, ICE candidates, call-key events, join and leave) peer to peer, one more
 transport beside Matrix (MatrixRTC) and HCS, as the P15 envelope, nothing new in the clear; no stored messages (a libp2p
 or Waku message store later, not specified). Rendezvous under a DHT key derived from the epoch key, `rdvKey`; members
@@ -1044,7 +1044,7 @@ keys, no browser client, a small ecosystem. Cost: DHT nodes, relays and peers se
 for a call (a circuit relay hides the IP); bootstrap and relay nodes must exist; on mobile, background limits and battery
 mean a call rings only while the app is active or through a push the user brings.
 
-**Decision of 2026-11-05** (owner; a Change on [CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)): **D17** — Waku is a
+**Decision of 2026-11-05** (owner; a Change on [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D17** — Waku is a
 message store kind, `{"kind": "waku", "contentTopic": …}` in the store list, the content topic built from the epoch's
 `hint` (`/scaas-pqchat/1/<hex(hint)>/abi`), the payload the HCS payload's bytes; Relay for live delivery, Store for
 history, Light Push and Filter for mobile, RLN where the network uses it; clients check as for HCS and dedupe by
@@ -1057,7 +1057,7 @@ default (P17; the job rule in the node's spec, PLANNED); the O7 contact card's M
 Matrix homeserver works, public or self-hosted, SCaaS runs none, with the costs of a public one stated in P15.
 
 **Decisions of 2026-11-07** (owner; a Change on
-[CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)): **D22** — `PqChat` is a factory kind: `OpenFactory` creates instances
+[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D22** — `PqChat` is a factory kind: `OpenFactory` creates instances
 freely from catalogued releases (EIP-1167 clones, versions in the catalogue, nothing deployed upgraded), each with its own
 owner UA, sessions and public topics; the home of a session is an instance `(homeChain, homeChatContract)`, a chain store
 names an instance (§2.1, P32). **D18–D21** — public topics in each instance: no hiding and no moderation on chain;

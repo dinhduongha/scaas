@@ -12,7 +12,7 @@
  * 5. every keys entry point before pqz_init returns PQZ_ERR_INTERNAL (1).
  * Built by build.sh native against a PQZ_TEST_HOOKS object of src/pqz_keys.c (the library's has no hooks).
  */
-#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-0042) */
 #include "lazer.h"
 
 #include "pqz.h"

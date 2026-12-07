@@ -551,7 +551,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
         );
     }
 
-    /// ARCH-POS-33 (owner 2026-11-30), `PRECOMPILE`: the holder's `PqzAuth` binds the proof the token hashes from calldata
+    /// ARCH-POS-0033 (owner 2026-11-30), `PRECOMPILE`: the holder's `PqzAuth` binds the proof the token hashes from calldata
     /// (`proofHash`): signed over `c0de`, the same statement with the proof `c0df` is `AuthRejected` before the precompile;
     /// the control: the digest over `c0df` is another one.
     function test_pqzAuthBindsTheProof() public {
@@ -1387,7 +1387,7 @@ contract PqzPartLengthsTest is PqzNamedBase {
             (x, t.vAuditor) = (t.vAuditor, new bytes(_badAud()[i]));
             _t(t, t.vAuditor.length, false);
             t.vAuditor = x;
-            // no memo on BUNDLE, 42 bytes on commit-reveal (41 refused, CTR-PQZ-23)
+            // no memo on BUNDLE, 42 bytes on commit-reveal (41 refused, CTR-PQZ-0023)
             t.sealedMemo = new bytes(_nonEmpty(57)[i]);
             _t(t, t.sealedMemo.length, false);
             if (t.sealedMemo.length != PqzCore.SEALED) _t(t, t.sealedMemo.length, true);
@@ -1398,7 +1398,7 @@ contract PqzPartLengthsTest is PqzNamedBase {
         assertEq(tok.pqzAccount(alice, 0).sendCounter, 1, "the unchanged struct passes");
     }
 
-    /// CTR-PQZ-23 (owner 2026-11-06): op 1's commit-reveal memo is op 7's encoding with M = 1, `salt ‖ sealed` with
+    /// CTR-PQZ-0023 (owner 2026-11-06): op 1's commit-reveal memo is op 7's encoding with M = 1, `salt ‖ sealed` with
     /// `sealed = flags ‖ u8(M) ‖ be8(a) ‖ toUA` XOR the keystream, 2 + 40·1 bytes; the old 41-byte form is refused.
     function test_op1MemoIsOp7EncodingWithOneLeg() public {
         IPqzToken.PqzTransferArgs memory t = _ts(_sPl(tok, alice, true, "", 70));

@@ -5,8 +5,8 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 
-/// CTR-CHAT-25, CTR-CHAT-26 (owner 2026-11-23): `PqChatSession.groupMode`, 0 flat wraps, 1 TreeKEM, fixed at creation; the
-/// CTR-CHAT-25 Change of 2026-11-30 (ARCH-POS-33): 2 = mode 1 plus path-less Adds, 3 and 4 reserved; this release accepts
+/// CTR-CHAT-0025, CTR-CHAT-0026 (owner 2026-11-23): `PqChatSession.groupMode`, 0 flat wraps, 1 TreeKEM, fixed at creation; the
+/// CTR-CHAT-0025 Change of 2026-11-30 (ARCH-POS-0033): 2 = mode 1 plus path-less Adds, 3 and 4 reserved; this release accepts
 /// 0, 1 and 2 and refuses 3-255 by name before anything else is checked. No epoch, leave or removal record names a mode, so
 /// no child can change it. The tree modes' own checks: `PqChatTree.t.sol`, `PqChatTreePathless.t.sol`.
 contract PqChatGroupModeTest is PqChatBase {
@@ -36,7 +36,7 @@ contract PqChatGroupModeTest is PqChatBase {
         chat.createSession(s, new IPqChat.Wrap[](0), sig);
     }
 
-    /// The vector row `sessionMode2` (groupMode 2, mode 1 plus path-less Adds since ARCH-POS-33, signed by its creator) is
+    /// The vector row `sessionMode2` (groupMode 2, mode 1 plus path-less Adds since ARCH-POS-0033, signed by its creator) is
     /// no longer refused by its mode: its members are not registered here, so it stops at their keys (P3) after the check.
     function test_theMode2VectorPassesTheModeCheck() public {
         string memory rec = vm.readFile("../vectors/pqchat/records.json");
@@ -47,7 +47,7 @@ contract PqChatGroupModeTest is PqChatBase {
         chat.createSession(s, new IPqChat.Wrap[](0), sig);
     }
 
-    /// Review C-5, moved by ARCH-POS-33: the vector row `sessionMode3` (groupMode 3, reserved, signed by its creator) is
+    /// Review C-5, moved by ARCH-POS-0033: the vector row `sessionMode3` (groupMode 3, reserved, signed by its creator) is
     /// refused by its mode, the row's error, before its unregistered members are read (the control: the row above).
     function test_theMode3VectorIsRefusedByItsMode() public {
         string memory rec = vm.readFile("../vectors/pqchat/records.json");
@@ -75,7 +75,7 @@ contract PqChatGroupModeTest is PqChatBase {
         s.confirmTag = 0;
         _create(chat, s, w);
         string memory rec = vm.readFile("../vectors/pqchat/records.json");
-        // ARCH-POS-33 (the tree's size): `sessionSize1024` passes, `sessionSize1024Bound1023`, `sessionSize0Mode1`,
+        // ARCH-POS-0033 (the tree's size): `sessionSize1024` passes, `sessionSize1024Bound1023`, `sessionSize0Mode1`,
         // `sessionSize256`, `sessionMode0Size512` are `PqChatShape`
         string[11] memory rows = [
             ".sessionBound0",
