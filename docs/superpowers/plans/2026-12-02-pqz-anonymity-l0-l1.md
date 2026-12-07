@@ -320,8 +320,10 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     against the rule from the circuits' actual row counts at each set and matrix; and, apart from that selection, the self-test
     pairs (`RAGEQUIT-PUB C0` under each pool id) carry their proof bytes at every set with a pool and under both
     matrices, the overview's rows that carry proof bytes (Codex V-7, controller call 161).
-13. **`pool_calib` is the existing Nethermind `Calibrate`** run with `--ops 8,9,10,11,12,13,14` (as op 7's P6-ANON S8),
-    over the pool rows added to its corpus; the spike's relative runner stays research.
+13. **`pool_calib` is the existing Nethermind `Calibrate`** run with `--ops 8,9,10,11,12,13,14,15` (as op 7's P6-ANON S8),
+    over the pool rows added to its corpus; the spike's relative runner stays research. Op 15 (amended 2026-12-08,
+    verify spec PQP-0054): Tasks 27 to 29 were built and the recorded `--dry` run made with ops 8–14 only, and the
+    built selector knows pool ops up to 14; op 15's part is the op 15 plan's, before Task 30 (Task 30's prerequisite).
 14. **Ceilings** come from `pqz-core/nethermind/pool_ceilings.py` (stdlib), by PQP-0053's per-shape rule (the verify
     spec's PQP-0053, "After the Merkle hash op and the packed wire form" and "The codec before L2 exists"): one figure
     per set, per row of `smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json` (relation, flags, matrix) and per
@@ -1074,7 +1076,18 @@ commits, mutants after the task's commit (Global Constraints).
 
 L1's exit gate (PQP-0053). L2 is not built before it passes.
 
-- [ ] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh pqz3 --ops 8,9,10,11,12,13,14,15` per set with a pool (op 15: four fixed prices per set, `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas`, PQP-0051, PQP-0054), and the prover's peak memory per relation on wasm32 (PQP-0052; the browser proves pool relations only once that figure fits its budget, review X-13).
+**Prerequisite: the op 15 plan** (amended 2026-12-08; the verify spec's PQP-0051, PQP-0054). No task of this plan
+builds op 15, and Tasks 27 to 29 were built without it. Before Step 1, the op 15 plan delivers: the op and op 13's
+digest extended by `merkle_kat`; the plugin's four schedule fields with their start-up refusals; the four library pins
+refreshed; op 15 in `Calibrate`'s selector and corpus; per pool set, a calib image rebuilt from that tree, under its
+own tag, whose untimed `--ops 8,9,10,11,12,13,14,15 --dry` run checks both `APPEND` shapes (32 and 31 set bits) and
+`PATH`, at both matrices; then the full gate once, on the final core tree, as the post-check of the global
+constraints above. Only then do Step 1's priced run, Step 2's ceiling regeneration and the schedule's installation
+follow. `calibrate.sh` derives its output label from the date and the ops alone, so same-day runs at two sets write
+the same files: that plan gives each set's run its image tag and a distinct output label or directory, so each price
+table keeps its provenance.
+
+- [ ] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh <image label of the set> --ops 8,9,10,11,12,13,14,15` per set with a pool, each into its own output label (the prerequisite above) (op 15: four fixed prices per set, `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas`, PQP-0051, PQP-0054), and the prover's peak memory per relation on wasm32 (PQP-0052; the browser proves pool relations only once that figure fits its budget, review X-13).
 - [ ] **Step 2 (controller, after the run):** regenerate `pool-ceilings.json` with the four op 15 prices (PQP-0053) and check it; then add the priced rows, `poolSelftestGas` and the four op 15 prices together as one new schedule in `chain/engine-pqz.json` (the existing rows unchanged): the plugin refuses a schedule that holds part of that set (PQP-0051); `poolSelftestGas` is the smallest `gas` among the pool proof rows written to that schedule, never an op 15 price (controller call 39), so it is set again if a row's price is changed after the run; check every price against `pool-ceilings.json` per shape (PQP-0053): each key's one scheduled price against every eligible shape of that key, under that shape's own kind, every disposition kept (on the merged withdraw's `CREATOR` key a price can cross the basic shape's `7825-margin` ceiling and stay at or under the pass shape's `floor-bound` figure: both are recorded); a key never takes one disposition. **A price above a `7825-margin` ceiling** (owner 2026-12-07, ruled in advance of the run): the ceiling is raised to the measured price, old → new figures in the commit, with a `docs/decisions.md` Change written by Fable (ARCH-POS-0036) that states the margin under 2^24 the entry keeps; the build goes on. That ruling covers `7825-margin` ceilings only, and a price more than 1,000,000 above the ceiling does not fit 2^24 at all: it is not raised and goes to the owner with its numbers (ARCH-POS-0018). **A price above a `floor-bound` figure** (the merged hidden withdraw's `CREATOR` pass shapes at `n2304-kmax4096`): the floor-binding price is a hard limit, not a ceiling to raise. Above it the entry's regular gas rises over a floor that is already inside the 1,000,000 margin. The numbers go to the owner (ARCH-POS-0018), and the set's `pool_merged_withdraw` (`PqzSet.POOL_MERGED_WITHDRAW`) keeps its value until the owner rules; no agent moves it. **A price at or under the `floor-bound` figure:** the set keeps the merged hidden withdraw (`POOL_MERGED_WITHDRAW` true). Whatever the dispositions, the controller reports each merged shape's headroom under 2^24 at the calibrated price to the owner: that margin is an open owner question (§18 Q7; owner 2026-12-07). An `over-cap` row gates nothing: the set is two-step already (PQP-0003). The schedule's activation on a chain is also what the contract layer's publish order waits for (PQP-0120, the public-wraps spec's PWR-0016: a kind 4 / 5 pool release is approved on a chain only after op 13 has answered `POOL_SELFTEST` there in a mined block): L2's and the deploy's, named here only so that this step is not read as the release.
 - [ ] **Step 3:** `run-tests.sh` at the four sets with the new schedule; commit `pqz-pool L1 T30: calibrated pool prices (owner's run <date>)` with the run file's summary.
 

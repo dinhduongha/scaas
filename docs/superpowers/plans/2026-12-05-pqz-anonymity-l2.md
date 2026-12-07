@@ -13,7 +13,17 @@
 > and the forge stand-in (Task 5's Solidity-only `PqzPoolTree.insert`; controller call 4's stand-in, which has no op
 > 15 answer); the association writes and the exclusion (Task 18's `assocInsertFrontier`, `assocWriteNode` /
 > `nodeAt`, `assocExclude`); the payout and link fixtures (Tasks 14 to 17: the `out` and link fields' widths and
-> length tests); the gas pins (Task 26: "the frontier's 64 slots" and the first-insert rows). Revise a task's
+> length tests); the gas pins (Task 26: "the frontier's 64 slots" and the first-insert rows). Also moved (review of
+> 2026-12-08, D-3): Task 9's `entries` stage records each scripted entry's op 15 calls with full input, native status,
+> returned length and bytes, and the stand-in answers op 15 from both sources of the overview's
+> [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119) (`<set>/merkle-op.json`, `entries.json`), an input in
+> neither failing the test; Tasks 14 to 17 check, at the four views that take a packed field, its errors and the
+> successful view's bytes against the independent builder (the contract spec's
+> [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061), with PQP-0027's decoder); Task 26's stand-in returns the op's answer and
+> charges the selected mode and matrix price once, with no length surcharge and no fixture-lookup overhead in a pin
+> (the verify spec's [PQP-0054](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)); Task 28 drives `APPEND` and
+> `PATH` through the real token and plugin, each root compared with one rebuilt from the leaves; the artefacts table
+> below gains op 15, its four prices and `merkle-op.json`. Revise a task's
 > acceptance criteria from those rules before executing it; where the plan and the spec differ, the spec wins.
 
 **Goal:** build layer L2 of the PQZ anonymity design on EVM: the pool property of the PQZ token kinds 4, 5, 12 and 13,
@@ -132,6 +142,9 @@ pattern); the service's own build is its own round.
 | the priced rows and `poolSelftestGas` in `chain/engine-pqz.json` (T30; PQP-0053) | the price per `(op, id, stmtLen)` | Tasks 6, 26, 28 |
 | `pqz-core/nethermind/pool_ceilings.py`, `pool-ceilings.json` (T29) | the per-relation ceilings | Tasks 0, 26 |
 | `pqz_prove` / `pqz-ffi` prove for ops 8–12, 14 (T16) | real proofs for the e2e | Task 28 |
+| op 15 `OP_POOL_MERKLE_HASH`, `APPEND` and `PATH` (the op 15 plan; PQP-0054; SPECIFIED, not built) | 128 / 64 / 2,048 bytes of nodes on success, the 32-byte zero word on a refusal | Tasks 5, 18 (stand-in), Task 28 (real) |
+| `vectors/pqz-pool/<set>/merkle-op.json` (the op 15 plan; PQP-0119's op 15 row, source 1) | op 15's fixture-independent rows per set and matrix: sequences, boundaries, synthetic tree scenarios, refusals, each with full input, status, returned length and bytes | Tasks 5, 18, 26 (the stand-in's replay, beside `entries.json`'s op 15 calls written by Task 9) |
+| the four op 15 prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` in `chain/engine-pqz.json` (T30 after the op 15 plan; PQP-0051, PQP-0054) | one fixed price per mode and `hashMatrix`, part of the complete pool schedule | Tasks 26, 28 |
 
 A row L2 needs and L0 does not hold is requested from its generator (PQP-0119: no generator recomputes a row another
 owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated library is hand-edited.

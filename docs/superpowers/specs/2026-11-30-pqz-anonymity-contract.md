@@ -243,11 +243,11 @@ floor, which binds every one of them. A `PRECOMPILE` token has no openings (its 
   association node. No merged relation with an association path exists, so it has no ABI and no proof length to
   price. The owner chose two steps for this form.
 - **What `PATH` does move: the association tree's writes** [estimate, §10.1]. The stored-node write of
-  `poolAssocStep() = 2` falls from ≈ 4.4 M to ≈ 1.5 M, so step 2 there becomes floor-bound at ≈ 13.4 M (≈ 15.2 M
-  before); the exclusion falls from ≈ 9.2 M to ≈ 0.55 M where `poolAssocStep() = 1` (Cauchy, the leaf's
+  `poolAssocStep() = 2` falls from ≈ 4.4 M to ≈ 1.5 M, so step 2 there becomes floor-bound at ≈ 13.4 M (≈ 15.4 M
+  before, the leaf's `H_6` and `H_5` counted); the exclusion falls from ≈ 9.2 M to ≈ 0.55 M where `poolAssocStep() = 1` (Cauchy, the leaf's
   `H_6` and `H_5` counted) and from ≈ 4.4 M to ≈ 1.5 M where 2. Two conditions rest on the Solidity cost of those writes and **stay as they are until measured**:
-  `poolAssocStep() = 2` requiring `hashMatrix = 1` (PQP-0002: with `PATH` a Cauchy step 2 there is ≈ 8.6 M on its
-  standard side, under its floor of ≈ 13.3 M), and `poolAssocStep()` itself (with `APPEND` a step 1 carrying the
+  `poolAssocStep() = 2` requiring `hashMatrix = 1` (PQP-0002: with `PATH` a Cauchy step 2 there is ≈ 8.90 M on its
+  standard side, the leaf's two permutations counted once each, under its floor of ≈ 13.3 M), and `poolAssocStep()` itself (with `APPEND` a step 1 carrying the
   association insert without the ML-DSA precompile is ≈ 15.51 M with ML-DSA-65, Cauchy, the leaf
   `H_5(H_6(π; n))` counted, §10.1). What decides both: the EVM side of
   the stored-node write (64 slot reads and 66 slot writes around one `PATH` call, estimated at ≈ 1.4 M and never
@@ -345,9 +345,11 @@ the rule above and leave **byte-identical storage** (every frontier slot, the ro
 Test: a differential run of both paths over an empty tree's first 1,000 inserts, a carry across `2^20` and the last
 three indices, comparing every slot after each insert, at both matrices. **The op side of every such differential**
 is the native op's answer, replayed: forge has no PQZ precompile, so the stand-in at the precompile's address matches
-a call's whole input against a row of the overview's PQP-0119 op 15 rows (`<set>/merkle-op.json`) and returns that
-row's status and bytes. It never recomputes the hash in Solidity, which would compare the library with itself; every
-input a contract test sends to op 15 is a row (PQP-0054's list holds this layer's scenarios). The real token meets the
+a call's whole input against a row of either source the overview's [PQP-0119](2026-11-30-pqz-anonymity.md#PQP-0119)
+names for op 15 (`<set>/merkle-op.json` for the fixture-independent rows, among them PQP-0054's synthetic scenarios
+of this layer; `entries.json` for the calls a scripted entry makes) and returns that row's status and bytes. It never
+recomputes the hash in Solidity, which would compare the library with itself; an input found in neither source fails
+the test, outside a negative the test configures (PQP-0119 holds the rule). The real token meets the
 real op in the deploy e2e on the local Nethermind copy, in both modes, each root compared with a tree rebuilt from
 the leaves.
 
@@ -1155,7 +1157,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Step 1, op 1 to the sink, `ALL` | op 1 with auditor 9.17 M / 21.44 M state [measured, pq-zero-knowledge.md §9.3] | ≈ 9.3 M (+ commitment, records; a delivery + 0.03 M) | ≈ 7.4 M | ≈ 22.0 M; + ≈ 2.9 M with a delivery | standard |
 | Step 1, `CHAIN_DERIVED`, `poolAssocStep() = 1` (the ML-DSA precompile) | — | ≈ 14.9 M (+ the association insert, 5,545,511 [measured, `runs/2026-11-30-hashfix.txt`]; the leaf `H_5(H_6(π; n))`, two permutations, not counted here: §10.1) | ≈ 1.9 M | ≈ 22.0 M (+ delivery) | standard |
 | Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | 13,263,768 (Poseidon2 13,400,984) | 3,513,448 | ≈ 0.4 M, plus the slots it may create wherever it lands: maximum additional state gas 293,760 ([fresh slots](#fresh-slots)), less the known-state deductions of the [admission rule](#admission); the first note-tree insert was ≈ 6.7 M before the lazy rule | floor |
-| Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.6 M | ≈ 0.9 M, plus the slots it may create wherever it lands: maximum additional state gas 6,952,320 ([fresh slots](#fresh-slots), the association path's 66 among them, Codex RR-16), less the known-state deductions of the [admission rule](#admission); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
+| Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.4 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M, the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) and the leaf `H_5(H_6(π; n))` in Solidity, 2 × 89,490: 12,350,000 − 5,545,534 + 3,988,498 + 4,400,000 + 178,980 = 15,371,944 [estimate; the spike's 12.35 M itemises neither hash, the statement's `H_6` and the write's `H_5` are each charged once; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.4 M | ≈ 0.9 M, plus the slots it may create wherever it lands: maximum additional state gas 6,952,320 ([fresh slots](#fresh-slots), the association path's 66 among them, Codex RR-16), less the known-state deductions of the [admission rule](#admission); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
 | Public deposit | — | ≈ 6.4 M (insert + 4 permutations + signature); `CHAIN_DERIVED` ≈ 12.1 M | ≥ 4.7 M | ≈ 0.6 M (+ delivery) | standard |
 | Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | 12,254,104; a `CREATOR` pass 12,372,888 | 4,523,112 | ≈ 0.4 M | floor (with op 15) |
 | Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | 13,360,024; a `CREATOR` pass 13,478,808 | 3,417,192 | ≈ 0.4 M | floor |
@@ -1421,7 +1423,7 @@ permutations at their Solidity figures, 138,147 Cauchy and 89,490 Poseidon2 [mea
 | Entry | Before (§10) | With `PATH` | Note |
 |---|---|---|---|
 | the stored-node association write alone (`poolAssocStep() = 2`) | ≈ 4.4 M (Poseidon2) | ≈ 1.5 M, either matrix | 64 slot reads, 66 slot writes, one call |
-| step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` | ≈ 15.2 M, standard | 13,400,984, floor-bound | the standard side ≈ 8.7 M: ≈ 12.35 M less the Cauchy insert, plus the note `APPEND` ≈ 0.4 M and the write ≈ 1.5 M |
+| step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` | ≈ 15.4 M, standard | 13,400,984, floor-bound | the standard side ≈ 8.89 M: ≈ 12.35 M less the Cauchy insert, plus the note `APPEND` ≈ 0.4 M, the write ≈ 1.5 M and the leaf's `H_6` and `H_5` once each: 12,350,000 − 5,545,534 + (247,148 + 130,000) + (1,399,488 + 130,000) + 2 × 89,490 = 8,890,082 (Cauchy, the hypothetical of PQP-0002, with 88,000 and 2 × 138,147: 8,903,396) |
 | the `CHAIN_DERIVED` public deposit | ≈ 12.1 M; ≈ 14.8 M | ≈ 1.68 M where `poolAssocStep() = 1` (Cauchy: 12,100,000 − 2 × 5,545,534 + 2 × (247,148 + 88,000) = 1,679,228; the 12.1 M already holds the leaf's work); ≈ 8.3 M where 2 (≈ 14.8 M before) | where 2 the chain has no ML-DSA precompile: the ML-DSA-65 signature by the Solidity verifier, ≈ 5.81 M, remains |
 | exclusion, `poolAssocStep() = 1` | ≈ 9.2 M (64 Solidity compressions) | ≈ 0.55 M Cauchy (≈ 0.54 M Poseidon2) | two calls, ≈ 0.1 M of entry and writes, and the first call's leaf `H_5(H_6(π; n))` in Solidity: 100,000 + 2 × 88,000 + 2 × 138,147 = 552,294 (Poseidon2 100,000 + 2 × 130,000 + 2 × 89,490 = 538,980) |
 | exclusion, `poolAssocStep() = 2` | ≈ 4.4 M | ≈ 1.5 M | one call, the stored nodes rewritten |

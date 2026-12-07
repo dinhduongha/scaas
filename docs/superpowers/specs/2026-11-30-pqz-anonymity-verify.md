@@ -100,7 +100,8 @@ schedule **mentions the pool** when it holds any pool proof row, `poolSelftestGa
 each positive. The start-up refusals above apply with "mentions the pool" for "holds any pool row or
 `poolSelftestGas`": a schedule that mentions the pool and is not complete; one that mentions it at a set without a pool;
 one later than a complete schedule that is not complete itself. Op 15 is reserved: no ordinary `(op, id, stmtLen)` row
-names it, and its prices are in neither `MinGas` nor op 13's price (PQP-0053). Negatives, each beside a complete
+names it, and its prices are in neither `MinGas` nor op 13's price (PQP-0053). An ordinary `(op, id, stmtLen)` row
+with `op = 15` causes `PQZ-REFUSE` at start-up, even if the schedule is otherwise complete. Negatives, each beside a complete
 schedule and a pool-free one as controls: one of the four prices alone (no proof row, no `poolSelftestGas`, no earlier
 complete schedule); each of the four missing from an otherwise complete schedule; a price of zero; a price at a set
 without a pool; a later schedule that drops one; an ordinary row naming op 15. So a token whose
@@ -291,14 +292,21 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md), with the same storage (PQP-0007).
 - **Homes and gate:** `pqz-ffi`'s precompile entry and the plugin; the optimised compression beside the reference in
   `pqzh`'s pool hash. Both are in the full gate's paths (the core spec's PQP-0111), so the op is built before the gate
-  on the final core tree. Vector rows (`<set>/merkle-op.json`, PQP-0119's op 15 row: generator, independent
-  recompute and readers), per set and matrix, each with its full input, status, returned length and bytes:
+  on the final core tree. Vector rows: the overview's
+  [PQP-0119](2026-11-30-pqz-anonymity.md#PQP-0119) op 15 row holds the rule, with two sources (its generators,
+  checks and readers): `<set>/merkle-op.json` for the fixture-independent rows listed here, and `entries.json` for
+  the op 15 calls the token's scripted entries make, whose leaves are entry-bound and exist only after the forge
+  fixture. `<set>/merkle-op.json`, per set and matrix, each row with its full input, status, returned length and bytes:
   `APPEND`'s input and output over the sequences
   the spike ran (an empty tree's first 1,000 inserts, a carry across `2^20`, the last three indices); `PATH`'s over
   the same tree's leaves, its root equal to `APPEND`'s for the same tree, with index 0, `2^32 − 1` and a mixed one;
-  the contract's scenarios, with the inputs the token sends in them (the contract layer's PQP-0007 and PQP-0037): a
+  the contract's scenarios as synthetic trees over chosen leaves and siblings, with the inputs the token's logic sends
+  in them (the contract layer's PQP-0007 and PQP-0037; no entry-bound leaf): a
   path from the replacement leaf `0^8`, two adjacent stored-node writes in either order, a frontier repair at `h` = 0, a
-  middle `h` and 31, consecutive exclusions, the exclusion at capacity; the all-`q − 1` compressions above;
+  middle `h` and 31, consecutive exclusions, the exclusion at capacity; the all-`q − 1` compressions above as two positive rows per set
+  and matrix, both at `index = 1`: `APPEND` with every lane of the leaf and of the sole frontier node (level 0) equal
+  to `q − 1`, and `PATH` with the same leaf, the level-0 sibling all `q − 1` and siblings 1 to 31 zero digests, so
+  that each first compression reaches the bound above; their complete native answers, 128 and 2,048 bytes, pinned;
   one negative per refusal and mode, each with its positive control, the `≥ q` refusal at one lane at a time of the
   leaf, the first supplied node and the last supplied node, with the values `q` and `2^64 − 1`, in both modes
   (`APPEND` at an index with several set bits as the control). Through the real plugin and library: the four
