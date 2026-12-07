@@ -18,13 +18,17 @@ passes; it turns into a real check as soon as its inputs appear.
 import collections, csv, hashlib, re, subprocess, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import id_pad  # the four-digit id rule (owner 2026-12-06): FAM-N -> FAM-000N
+
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 OLD = r"CR-[A-Z0-9]+-\d+[a-z]?|RS-NV64-\d+|RS\d+-\d+[a-z]?|R\d+-\d+[a-z]?|R\d+[a-z]?"
 DEF = re.compile(
     r"^\s*(?:\|\s*|[-*]\s+)(?:~~)?\*{0,2}(" + OLD + r")(?:\s*\((?:owner|[Ss]uperseded)[^)]*\))?(?:\*\*|\s*\||\s)"
 )
 OLD_TOK = re.compile(r"(?<![A-Za-z0-9-])(" + OLD + r")(?![A-Za-z0-9])")
-NEW = r"(?:ARCH|NODE|CTR|NET|CLI|INT)-[A-Z]{2,4}-\d{2}[a-z]?"
+NEW_FAM = r"(?:ARCH|NODE|CTR|NET|CLI|INT)-[A-Z]{2,4}-"
+NEW = NEW_FAM + r"\d{4}[a-z]?"
 NEW_TOK = re.compile(r"\b(" + NEW + r")\b")
 ANCHOR = re.compile(r'<a id="(' + NEW + r')"></a>')
 QUAL = re.compile(r"^[\w.-]+:\S+$")  # qualified alias: SCaaS:N4, UD:§23, owner:2026-10-06:families
@@ -274,7 +278,10 @@ def load_idmap():
     if not p.exists():
         return []
     with p.open(encoding="utf-8") as fh:
-        return [r for r in csv.DictReader(fh, delimiter="\t") if r.get("old")]
+        rows = [r for r in csv.DictReader(fh, delimiter="\t") if r.get("old")]
+    for r in rows:  # the reorg ledger is history and keeps the two-digit ids it was written with
+        r["new"] = id_pad.pad(r["new"] or "")
+    return rows
 
 
 def alias_rows(entries):
@@ -315,7 +322,9 @@ def cmd_write():
 
 def cmd_resolve(i):
     entries, _ = parse_register()
-    hits = [e for e in entries if e.new == i or any(re.sub(r"\(.*\)$", "", o) == i for o in e.old)]
+    # an id written before the four-digit rule (CTR-UA-07, in a comment of legacy/ or docs/history/) resolves too
+    cand = [i] + ([id_pad.pad(i)] if id_pad.pad(i) != i and re.fullmatch(NEW_FAM + r"\d{1,3}[a-z]?", i) else [])
+    hits = [e for e in entries if e.new in cand or any(re.sub(r"\(.*\)$", "", o) in cand for o in e.old)]
     for e in hits:
         print(
             f"{e.new}  [{e.status}]  old: {', '.join(e.old)}  -> docs/{e.normative or 'decisions.md#' + e.new}"
@@ -323,7 +332,7 @@ def cmd_resolve(i):
         )
     if not hits:
         for r in load_idmap():
-            if i in (r["old"], r["new"]):
+            if r["old"] in cand or r["new"] in cand:
                 print(
                     f"{r['new']}  [{r['status']}]  old: {r['old']}{r['clause']}  target: {r['target']}  (id-map, pre-register)"
                     + (f"  superseded-by: {r['superseded_by']}" if r["superseded_by"] else "")
@@ -398,6 +407,10 @@ REV_KEY = re.compile(
 
 def run_checks(area=None):
     errs, warns, notes = [], [], []
+    if (DOCS.parent / ".git").exists() and not area:  # C12: no unpadded anchored id in scope (scripts/id_pad.py)
+        ids, left, _, _, _ = id_pad.run(DOCS.parent, False, None)
+        if left:
+            errs.append(f"C12 {left} file(s) carry an unpadded anchored id of {len(ids)}; run scripts/id_pad.py")
     inv = load_inventory()
     docs = current_docs(area)
     prefixes = AREAS[area][1] if area else None
@@ -455,9 +468,11 @@ def run_checks(area=None):
             for n, s in news.items():
                 if len(s) > 1:
                     errs.append(f"C1 id-map: new id {n} mixes statuses {sorted(s)}")
-                num = int(re.search(r"(\d{2})[a-z]?$", n).group(1))
+                num = int(re.search(r"(\d{4})[a-z]?$", n).group(1))
                 if ("current" in s) != (num < 80):
-                    errs.append(f"C1 id-map: {n} numbering (01-79 current/open, 80-99 superseded/withdrawn/unused)")
+                    errs.append(
+                        f"C1 id-map: {n} numbering (0001-0079 current/open, 0080-0099 superseded/withdrawn/unused)"
+                    )
             notes.append(
                 f"C1 (id-map, pre-register): {len(olds)} old ids -> {len(news)} new ids; {len(inv)} in inventory"
             )

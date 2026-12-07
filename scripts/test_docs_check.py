@@ -7,12 +7,12 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent / "docs_check.py"
 ENTRY = """# Decisions
 
-### NODE-JOB-01 — Idempotency key
-- old: R91 · status: current · owner: no · date: 2026-10-06 · normative: node/job-api.md#NODE-JOB-01 · superseded-by: —
+### NODE-JOB-0001 — Idempotency key
+- old: R91 · status: current · owner: no · date: 2026-10-06 · normative: node/job-api.md#NODE-JOB-0001 · superseded-by: —
 
 **Why.** Retries never duplicate.
 """
-DOC = '# Job API\n\n<a id="NODE-JOB-01"></a>**NODE-JOB-01** — Every job carries an idempotency key.\n\nSee [NODE-JOB-01](job-api.md#NODE-JOB-01) and [decisions](../decisions.md#node-job-01--idempotency-key).\n'
+DOC = '# Job API\n\n<a id="NODE-JOB-0001"></a>**NODE-JOB-0001** — Every job carries an idempotency key.\n\nSee [NODE-JOB-0001](job-api.md#NODE-JOB-0001) and [decisions](../decisions.md#node-job-0001--idempotency-key).\n'
 
 
 def tree(doc=DOC):
@@ -37,7 +37,7 @@ def check(root):
 def main():
     r = check(tree())
     assert r.returncode == 0, r.stdout + r.stderr
-    r = check(tree(DOC.replace('<a id="NODE-JOB-01"></a>', "")))
+    r = check(tree(DOC.replace('<a id="NODE-JOB-0001"></a>', "")))
     assert r.returncode == 1 and "C2" in r.stdout, r.stdout
     r = check(tree(DOC + "\nThe old rule R91 said so.\n"))
     assert r.returncode == 1 and "C4" in r.stdout, r.stdout
@@ -60,7 +60,18 @@ def main():
     r = check(root)
     assert r.returncode == 1 and "C4 audit/README.md" in r.stdout and "prompts" not in r.stdout, r.stdout
     root = tree()
-    assert "NODE-JOB-01" in run(root, "resolve", "R91").stdout
+    assert "NODE-JOB-0001" in run(root, "resolve", "R91").stdout
+    assert "NODE-JOB-0001" in run(root, "resolve", "NODE-JOB-01").stdout  # an id written before the four-digit rule
+    # C12: an unpadded anchored id in a git repo's tree fails check; padded passes
+    g = Path(tempfile.mkdtemp())
+    (g / "docs").mkdir()
+    (g / "docs" / "a.md").write_text('<a id="CTR-UA-7"></a>**CTR-UA-7** x\n')
+    subprocess.run(["git", "init", "-q", str(g)], check=True)
+    subprocess.run(["git", "-C", str(g), "add", "docs/a.md"], check=True)
+    r = run(g / "docs", "check")
+    assert r.returncode == 1 and "C12" in r.stdout, r.stdout
+    (g / "docs" / "a.md").write_text('<a id="CTR-UA-0007"></a>**CTR-UA-0007** x\n')
+    assert "C12" not in run(g / "docs", "check").stdout
     # paths: the repo is the parent of --docs; only tracked files count, legacy/ is exempt
     repo = Path(tempfile.mkdtemp())
     (repo / "x" / "legacy").mkdir(parents=True)
