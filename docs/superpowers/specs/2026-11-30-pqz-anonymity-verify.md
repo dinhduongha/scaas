@@ -13,7 +13,10 @@ design's, unchanged. PQZ ≠ Zether. The verifier service is a side service besi
 a side service.
 
 - **Consumes (L0, [core](2026-11-30-pqz-anonymity-core.md)):** `pqz-ffi`'s `verify` per op 8–14 and its dispatch, the
-  pool ids, opTags and statement lengths (PQP-0051, PQP-0052, §7.7), the self-test pairs, the vectors (PQP-0119).
+  pool ids, opTags and statement lengths (PQP-0051, PQP-0052, §7.7), the self-test pairs, the vectors (PQP-0119);
+  for op 15 (PQP-0054, SPECIFIED) [PQP-0011](2026-11-30-pqz-anonymity-core.md#PQP-0011)'s reference compression and
+  PQP-0054's equivalent optimised compression in `pqzh`'s pool hash, for both matrices (a full-gate path,
+  [PQP-0111](2026-11-30-pqz-anonymity-core.md#PQP-0111)).
 - **Offers (L2, the [contract](2026-11-30-pqz-anonymity-contract.md)):** on a `PRECOMPILE` token the chain-side
   precompile (`pqz-core/nethermind` through `pqz-ffi`) with ops 8–14 (PQP-0050), the self-test op 13 and its digest
   (PQP-0051), a price per `(op, id, length)` (PQP-0053), and the Merkle hash op 15 with its four prices (PQP-0054); on an
@@ -73,7 +76,7 @@ relation edit after that first implementation (the L0/L1 plan's rework entry). A
 compare is skipped (review R2-P-3). Adding the pool constants moves `SET_DIGEST` for every PQZ token of the release (`ModuleMismatch`, a
 payment request's `setDigest`), which needs no migration while every chain is test-only; op 6's `SELFTEST` does not
 move. **`OP_POOL_SELFTEST`** (op 13; reviews A-16, P-2, X-2), in op 6's form (`pq-zero-knowledge.md` §9.1): input
-exactly `u8(13) ‖ be32(0)`, anything else `0` at the same price; computed at the first call in a process and cached
+exactly `u8(13) ‖ be4(0)` (five bytes), anything else `0` at the same price; computed at the first call in a process and cached
 for its life; output `keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖ u8(p2_valid) ‖ u8(p2_invalid))` with
 `pool_kat = keccak256(P_mds(0, 1, …, 15) ‖ P_p2(0, 1, …, 15))` (each permutation's 16 output words as `be8`), the
 four results the verify path on the `RAGEQUIT-PUB` `C0` row of the vectors under each pool id (MDS first), valid, and
@@ -89,8 +92,18 @@ check** (reviews X-1, P-3): the plugin answers op 13 only when the schedule in f
 id, stmtLen)` of `pqz-stmt`'s pool length table (PQP-0052, exported by `pqz-ffi`), else `…00`; and at start-up it refuses
 (`PQZ-REFUSE`) a schedule, current or later, that holds any pool row or `poolSelftestGas` without the complete row set, a complete set being every exported `(op, id, stmtLen)` row **and** a valid `poolSelftestGas`
 (Codex C-4; the negative: the price field alone deleted),
-and a schedule later than one that holds the pool rows that does not hold them too (review R2-X-1). With PQP-0054
-(SPECIFIED, not built) a complete set also holds the op's four prices. So a token whose
+and a schedule later than one that holds the pool rows that does not hold them too (review R2-X-1). **With PQP-0054**
+(SPECIFIED, not built) the op's four prices are the chainspec fields `poolAppendMdsGas`, `poolAppendP2Gas`,
+`poolPathMdsGas` and `poolPathP2Gas`, outside the `(op, id, stmtLen)` row table, and the check reads two terms. A
+schedule **mentions the pool** when it holds any pool proof row, `poolSelftestGas` or any one of the four prices. It is
+**complete** when it holds every exported `(op, id, stmtLen)` row, a positive `poolSelftestGas` and all four prices,
+each positive. The start-up refusals above apply with "mentions the pool" for "holds any pool row or
+`poolSelftestGas`": a schedule that mentions the pool and is not complete; one that mentions it at a set without a pool;
+one later than a complete schedule that is not complete itself. Op 15 is reserved: no ordinary `(op, id, stmtLen)` row
+names it, and its prices are in neither `MinGas` nor op 13's price (PQP-0053). Negatives, each beside a complete
+schedule and a pool-free one as controls: one of the four prices alone (no proof row, no `poolSelftestGas`, no earlier
+complete schedule); each of the four missing from an otherwise complete schedule; a price of zero; a price at a set
+without a pool; a later schedule that drops one; an ordinary row naming op 15. So a token whose
 `initialize` passes op 13 is on a chain that prices every pool proof it will need, and no node takes a later schedule
 that drops one. The plugin's start-up id check (`PqzSetIds`) learns the pool ids.
 
@@ -143,7 +156,9 @@ from what the entry does and carries:
 
 - **`execution`:** each tree write the entry makes (the contract layer's
   [§10.1](2026-11-30-pqz-anonymity-contract.md#tree-writes), the table of tree writes) costs its EVM side (an `APPEND`
-  at most 247,148 [measured, spike §3]) plus its mode's price (PQP-0054), in place of the Solidity hashing. Ops 11, 12 and
+  at most 247,148, the largest observed regular gas in the `n2304-kmax4096` spike harness, before the op price, with
+  the spike's packing and no stored leaf [measured, spike §3]; not a measurement of this layer's insert, so a release
+  ceiling takes it only under the bound rule of "The codec before L2 exists" below) plus its mode's price (PQP-0054), in place of the Solidity hashing. Ops 11, 12 and
   14 write no tree, so nothing is subtracted from their `execution` (200,000; the public ragequit 100,000). An entry
   that takes a packed ciphertext (ops 10, 11, 14 and the hidden ragequit) gains the wire codec, not measured.
 - **Calldata:** the encoded ABI of each shape a token can submit (the contract layer's §10.1, the ABI bytes) at the
@@ -195,13 +210,18 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
 - **Dispatch:** byte 0 equal to 15 selects this form, after the global cap and before any other byte is read as a
   frame ([serialization v1](../../contracts/pq-zero-knowledge.md#serialization), "Precompile input"): op 15 has no
   `be4(L)`, statement or proof.
-- **Header**, 32 bytes, both modes: `u8(15) ‖ u8(hashMatrix) ‖ u8(mode) ‖ 25 zero bytes ‖ be32(index)`, `mode` 0
-  `APPEND`, 1 `PATH`. A digest is 64 bytes, the 8 `be8` words of the contract layer's PQP-0008 (its `w0 ‖ w1`). The
+- **Header**, 32 bytes, both modes: `u8(15) ‖ u8(hashMatrix) ‖ u8(mode) ‖ 25 zero bytes ‖ be4(index)`, the index a
+  big-endian `uint32` at byte offsets 28 to 31; `hashMatrix` 0 Cauchy MDS, 1 Poseidon2 (the contract layer's
+  PQP-0002); `mode` 0 `APPEND`, 1 `PATH`. A digest is 64 bytes, the 8 `be8` words of the contract layer's PQP-0008 (its `w0 ‖ w1`). The
   spike's own mode byte (lazy or eager output) is measurement only and is not this one.
 - **`APPEND`**, the frontier append. **Input**, `96 + 64·popcount(index)` bytes, at most 2,144: the header; the
   leaf; then the frontier node of each level `i` at which bit `i` of `index` is set, in ascending `i`. **Work**,
   always 32 compressions: `cur = leaf`; for `i = 0 … 31`, `cur = C(node_i, cur)` where bit `i` is set and
-  `cur = C(cur, z_i)` otherwise, with `z_i` the empty subtree of the matrix (PQP-0007); the value of `cur` before the
+  `cur = C(cur, z_i)` otherwise, with `z_i` the empty subtree of the matrix (the contract layer's PQP-0007:
+  `z_0 = 0^8`, `z_(i+1) = C(z_i, z_i)`). The native code holds that table per set and matrix before it serves any
+  priced call, generated or computed once at start-up, never per call, so no call's price carries it; its test checks
+  each level against the recurrence computed independently and `z_32` against the hash rows' published empty root.
+  The value of `cur` before the
   step at the lowest zero bit of `index` is the node to store. **Output:** the new root, then the node at the lowest
   zero bit of `index`: 128 bytes, or 64 at `index = 2^32 − 1`, which has no zero bit. It returns no other frontier
   node (the lazy rule, PQP-0007).
@@ -232,12 +252,22 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   contract supplies each one from its own storage, or proves it against a stored root before it relies on it; the
   contract layer's PQP-0007 says which, per use.
 - **Implementation:** the external layer's 16 products are summed unreduced and reduced once per output word (each
-  product is below `2^(2·LOG2Q)`, 16 of them below `2^(2·LOG2Q + 4)`, inside 128 bits at every set). Its output
+  product is below `2^(2·LOG2Q)`, 16 of them below `2^(2·LOG2Q + 4)`, inside 128 bits at every set). The largest sum a
+  row reaches is `(q − 1)·Σ_j M[i][j]`: 88, 95 and 104 bits for Cauchy MDS and 49, 53 and 57 bits for Poseidon2 at
+  `n2048-kmax1024`, `n2304-kmax4096` and `n2560-kmax16384` [computed from the generated matrices]. Its output
   equals the reference compression of `pqzh`'s pool hash on every vector, at the three sets with a pool; the
-  differential test is part of the op's build.
-- **Price:** four fixed prices in the schedule, one per mode and `hashMatrix`, with no length term: each mode always
-  runs 32 compressions, and the input copy at 2,144 bytes (≤ 201 gas) is inside the constant. They are priced by
-  PQP-0053's rule from the calibration's p99 of one op call, in the same timing run (the owner's). `APPEND`, spike
+  differential test is part of the op's build. It includes, per set and matrix, a compression whose 16 input words
+  are all `q − 1`: the external layer applies to those words first, so every row reaches its largest sum.
+- **Price:** four fixed prices in the schedule (PQP-0051's fields), one per mode and `hashMatrix`, with no length
+  term: each mode always runs 32 compressions, and the input copy at 2,144 bytes (≤ 201 gas) is inside the constant.
+  They are priced by PQP-0053's rule from the calibration's p99 of one op call, in the same timing run (the owner's).
+  **The corpus**, per pool set and matrix: valid `APPEND` inputs at an index with 32 set bits (2,144 B in, 64 B out)
+  and at one with 31 set bits (2,080 B in, 128 B out), the `APPEND` price taking the larger of the two shapes' p99;
+  valid `PATH` inputs (2,144 B in, 2,048 B out) for the `PATH` price. The time is taken through the plugin's call:
+  native dispatch, decoding, encoding and the plugin's materialised result included; the caller's EVM memory and
+  return-data copy belong to the contract's measurement. Refused inputs are separate controls and never enter a valid
+  input's p99; leaving them untimed requires showing that the refusal path, an early rejection of a wrong length
+  included, is bounded by the priced work. `APPEND`, spike
   measurements, not prices, at 0.373 M gas per ms [measured, spike §1–§2, host under load 3.5–4.6]:
   `n2304-kmax4096` 88,000 (MDS, 0.235 ms) and 130,000 (Poseidon2, 0.346 ms); `n2048-kmax1024` 79,000 and 103,000;
   `n2560-kmax16384` 83,000 and 98,000. `PATH` [estimate, from the same times: the same 32 compressions, 33 digests
@@ -261,13 +291,22 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md), with the same storage (PQP-0007).
 - **Homes and gate:** `pqz-ffi`'s precompile entry and the plugin; the optimised compression beside the reference in
   `pqzh`'s pool hash. Both are in the full gate's paths (the core spec's PQP-0111), so the op is built before the gate
-  on the final core tree. Vector rows (PQP-0119), per set and matrix: `APPEND`'s input and output over the sequences
+  on the final core tree. Vector rows (`<set>/merkle-op.json`, PQP-0119's op 15 row: generator, independent
+  recompute and readers), per set and matrix, each with its full input, status, returned length and bytes:
+  `APPEND`'s input and output over the sequences
   the spike ran (an empty tree's first 1,000 inserts, a carry across `2^20`, the last three indices); `PATH`'s over
   the same tree's leaves, its root equal to `APPEND`'s for the same tree, with index 0, `2^32 − 1` and a mixed one;
-  one negative per refusal and mode, each with its positive control. Through the real plugin and library: the four
+  the contract's scenarios, with the inputs the token sends in them (the contract layer's PQP-0007 and PQP-0037): a
+  path from the replacement leaf `0^8`, two adjacent stored-node writes in either order, a frontier repair at `h` = 0, a
+  middle `h` and 31, consecutive exclusions, the exclusion at capacity; the all-`q − 1` compressions above;
+  one negative per refusal and mode, each with its positive control, the `≥ q` refusal at one lane at a time of the
+  leaf, the first supplied node and the last supplied node, with the values `q` and `2^64 − 1`, in both modes
+  (`APPEND` at an index with several set bits as the control). Through the real plugin and library: the four
   result lengths, a valid `PATH` among them and a refused `PATH` with a 2,048-byte buffer; the two sizes around
   `MAX_INPUT` with the call's success flag and returned length; and gas and result together for a selected price with
   a good and a bad body, a short header, an unknown matrix, an unknown mode and an incomplete schedule. The fuzz
   target: the core spec's PQP-0111. Mutants: a wrong index bit, in each mode; the
   matrix swapped; `APPEND`'s node taken at another zero bit; `PATH`'s left and right swapped at one level; a path
-  node returned at the wrong level.
+  node returned at the wrong level; the canonical check on the leaf only (killed by a node case); a 64-bit
+  accumulator in the external layer (killed by the Cauchy rows; the Poseidon2 sums fit 64 bits, so its rows do not
+  kill it).

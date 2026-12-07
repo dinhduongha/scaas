@@ -3,6 +3,19 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Superseded in part (owner 2026-12-07, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day).**
+> This plan predates the Merkle hash op 15, the lazy frontier writes and the packed wire form. The contract spec's
+> [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) (op 15's `APPEND` and `PATH`, one frontier entry
+> per insert, `PoolMerkleHashFailed()`, the replayed op answers in forge),
+> [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) (the packed output fields),
+> [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the exclusion by `PATH`, the frontier repair)
+> and the open items of its §10.1 supersede these parts, which stay stale until the plan's own fix round: the tree
+> and the forge stand-in (Task 5's Solidity-only `PqzPoolTree.insert`; controller call 4's stand-in, which has no op
+> 15 answer); the association writes and the exclusion (Task 18's `assocInsertFrontier`, `assocWriteNode` /
+> `nodeAt`, `assocExclude`); the payout and link fixtures (Tasks 14 to 17: the `out` and link fields' widths and
+> length tests); the gas pins (Task 26: "the frontier's 64 slots" and the first-insert rows). Revise a task's
+> acceptance criteria from those rules before executing it; where the plan and the spec differ, the spec wins.
+
 **Goal:** build layer L2 of the PQZ anonymity design on EVM: the pool property of the PQZ token kinds 4, 5, 12 and 13,
 its state, its entries (§6), its views, its typed structs, the router op that relays the exclusion, the payment KEM
 record space with family 2, and the release, gas rows and deploy that ship them.
@@ -820,7 +833,7 @@ e2e and `script/pqz/e2e.py --self-test` stand in for the precompile (the same ze
 `T/PqzPoolCreate.t.sol`, `T/PqzPoolExistingSuites.t.sol`.
 
 **Interfaces:**
-- Consumes: Task 3; `PqzSet.HAS_POOL`, `POOL_SELFTEST`; op 13's input `u8(13) ‖ be32(0)` (PQP-0051);
+- Consumes: Task 3; `PqzSet.HAS_POOL`, `POOL_SELFTEST`; op 13's input `u8(13) ‖ be4(0)` (PQP-0051);
   `IOpenFactory.ProbeGasLow(uint256)`.
 - Produces: `PqzPoolInitLib.resolve(PqzPoolConfig, uint8 kind, ConfidentialConfig) → bool on` (stores the config
   and the answer); views `poolOn() → bool`, `poolConfig() → PqzPoolConfig`; errors `PoolConfigInvalid(uint8)`,

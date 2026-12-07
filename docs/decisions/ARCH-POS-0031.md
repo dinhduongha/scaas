@@ -1058,8 +1058,9 @@ measurement or an estimate until the calibration and the contract build):
   the contract reads every input and writes all state. Its header carries the op byte, `hashMatrix`, a mode byte
   and a 32-bit index. Each mode always runs 32 compressions and refuses, fail closed, a word `≥ q`, a non-zero
   unused bit or pad byte, a wrong length and an unknown byte.
-  - **`APPEND`**, the frontier append: the leaf and the stored frontier nodes at the set bits of the index, read by
-    the contract from its own storage, never from calldata; it returns the new root and the node at the lowest zero
+  - **`APPEND`**, the frontier append: the canonical leaf the entry has established (step 2's is the proof-bound
+    leaf from its calldata) and the frontier nodes at the set bits of the index; the contract reads the index and
+    those nodes from its own storage, never from calldata; it returns the new root and the node at the lowest zero
     bit of the index. It serves every frontier insert, the deposits' (op 8's entry) included. The contract keeps its
     own checks: every leaf word `< q` before it is sent, `TreeFull` before the call, the call's success and its
     exact output length.
@@ -1105,7 +1106,8 @@ measurement or an estimate until the calibration and the contract build):
   stays two-step until the final ABI's bytes, the calibrated price and the wire codec's gas are measured; an
   association path, the auditor link, an `OFFCHAIN` token and `n2560-kmax16384` stay two-step. `PATH` does not move
   the association form: a withdraw writes no association node, and no merged relation with an association path exists.
-  `PATH` lowers the association tree's writes [estimate]: the exclusion from ≈ 9.2 M to ≈ 0.3 M on a frontier tree
+  `PATH` lowers the association tree's writes [estimate]: the exclusion from ≈ 9.2 M to ≈ 0.55 M on a frontier tree (Cauchy, the leaf's two
+  permutations counted; ≈ 0.93 M relayed)
   and from ≈ 4.4 M to ≈ 1.5 M on a stored-node tree, and the stored-node write from ≈ 4.4 M to ≈ 1.5 M. The rules
   that rest on the Solidity cost of those writes (`poolAssocStep()`, and its Poseidon2 requirement where it is 2)
   stay as they are until the contract build measures them.

@@ -217,7 +217,8 @@ floor, which binds every one of them. A `PRECOMPILE` token has no openings (its 
 
 - **The Cauchy merged form.** With the Solidity insert the same row at the ring spike's verify time (24.6 ms, 9.18 M
   at 0.373 M per ms) is 18,836,100, over 2^24; the op's `APPEND` mode takes ≈ 5.30 M of regular gas off its standard
-  side (5,545,534 → at most 247,148 plus the op's price), which then sits ≈ 2 M under the floor. So the form fits at
+  side (5,545,534 → at most 247,148 in the spike harness, with its packing and no stored leaf, plus the op's price),
+  which then sits ≈ 2 M under the floor. So the form fits at
   the spike's verify time. Its price check now runs per shape (PQP-0053): on the `CREATOR` `U1` key the scheduled price
   is bounded by 11,360,790 for the basic shape (`7825-margin`) and 11,445,230 for the pass delivery (`floor-bound`),
   after the proof call's length charge of 26,886 and each less the wire codec's gas, not measured [computed, at the
@@ -243,11 +244,12 @@ floor, which binds every one of them. A `PRECOMPILE` token has no openings (its 
   price. The owner chose two steps for this form.
 - **What `PATH` does move: the association tree's writes** [estimate, §10.1]. The stored-node write of
   `poolAssocStep() = 2` falls from ≈ 4.4 M to ≈ 1.5 M, so step 2 there becomes floor-bound at ≈ 13.4 M (≈ 15.2 M
-  before); the exclusion falls from ≈ 9.2 M to ≈ 0.3 M where `poolAssocStep() = 1` and from ≈ 4.4 M to ≈ 1.5 M
-  where 2. Two conditions rest on the Solidity cost of those writes and **stay as they are until measured**:
+  before); the exclusion falls from ≈ 9.2 M to ≈ 0.55 M where `poolAssocStep() = 1` (Cauchy, the leaf's
+  `H_6` and `H_5` counted) and from ≈ 4.4 M to ≈ 1.5 M where 2. Two conditions rest on the Solidity cost of those writes and **stay as they are until measured**:
   `poolAssocStep() = 2` requiring `hashMatrix = 1` (PQP-0002: with `PATH` a Cauchy step 2 there is ≈ 8.6 M on its
   standard side, under its floor of ≈ 13.3 M), and `poolAssocStep()` itself (with `APPEND` a step 1 carrying the
-  association insert without the ML-DSA precompile is ≈ 15.2 M with ML-DSA-65). What decides both: the EVM side of
+  association insert without the ML-DSA precompile is ≈ 15.51 M with ML-DSA-65, Cauchy, the leaf
+  `H_5(H_6(π; n))` counted, §10.1). What decides both: the EVM side of
   the stored-node write (64 slot reads and 66 slot writes around one `PATH` call, estimated at ≈ 1.4 M and never
   measured apart from the hash) and of step 1 with the association `APPEND`, in this layer's build, and the
   calibrated prices.
@@ -341,7 +343,13 @@ computes hashes only; the token reads every input and writes all state. Every ot
 never falls back from the op to the Solidity hash inside a call, so a sender's gas chooses nothing. Both paths follow
 the rule above and leave **byte-identical storage** (every frontier slot, the root ring, the leaf, the counters).
 Test: a differential run of both paths over an empty tree's first 1,000 inserts, a carry across `2^20` and the last
-three indices, comparing every slot after each insert, at both matrices.
+three indices, comparing every slot after each insert, at both matrices. **The op side of every such differential**
+is the native op's answer, replayed: forge has no PQZ precompile, so the stand-in at the precompile's address matches
+a call's whole input against a row of the overview's PQP-0119 op 15 rows (`<set>/merkle-op.json`) and returns that
+row's status and bytes. It never recomputes the hash in Solidity, which would compare the library with itself; every
+input a contract test sends to op 15 is a row (PQP-0054's list holds this layer's scenarios). The real token meets the
+real op in the deploy e2e on the local Nethermind copy, in both modes, each root compared with a tree rebuilt from
+the leaves.
 
 **The token's own checks on the op path**, in order: `TreeFull()` before the call (the op takes a 32-bit index);
 every lane of the leaf `< q` (`PoolNotCanonical()`, PQP-0008) before it is sent; the index and every node read from the
@@ -375,7 +383,16 @@ stored-node write into an empty subtree and into a written one, after two adjace
 order, and after an exclusion in each `poolAssocStep()`; an exclusion with one sibling changed reverts
 `PoolPathMismatch()` with nothing written; the frontier repair's tests are PQP-0037's. Mutants: the first call's root not
 compared; the second call given other siblings than the first; a sibling taken from `path` where `poolAssocStep() = 2`;
-a returned node written at the wrong level.
+a returned node written at the wrong level; the returned length not checked, one mutant per call position, the
+second exclusion call's among them.
+
+**`PoolMerkleHashFailed()`, both modes.** Negatives, each beside a successful operation as its control, with the
+stand-in configured for one call at a time: at every reachable call position, a failed call, a successful 32-byte
+zero word, and a successful result of another length, each substituted alone. The positions: an ordinary `APPEND`
+(128 bytes expected), the terminal `APPEND` at `n = 2^32 − 1` (64), the single-call `PATH`, and each call of the
+two-call exclusion while the other succeeds. Each reverts `PoolMerkleHashFailed()` with the tree, the record, the
+epoch and the role use unchanged. Each length-check mutant above, the second exclusion call's included, fails its own
+test.
 
 <a id="PQP-0008"></a>**PQP-0008 — Digests.** A digest is 8 field words. On chain it is `struct PqzPoolDigest { uint256 w0;
 uint256 w1; }`, `w0 = e0 << 192 | e1 << 128 | e2 << 64 | e3`, `w1` the same for `e4 … e7`: one canonical packing; a lane
@@ -1092,7 +1109,12 @@ review R1-24), `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes
 `ctx` from the struct, as every view; Fable re-review R-7),
 `poolWithdrawStatement(w)`, `poolWithdrawHiddenStatement(w, out)`, `poolStepAStatement(w)`,
 `poolStepBStatement(b, out)`, `poolLinkStatement(l, link)`, `poolRagequitStatement(r, out)` return the exact bytes (and serve the SDK's proving and its
-cross-check).
+cross-check). The four views that take a packed ciphertext field (`poolWithdrawHiddenStatement`, `poolStepBStatement`,
+`poolLinkStatement`, `poolRagequitStatement`; SPECIFIED, owner 2026-12-07) decode it with the entry's packed-field
+decoder of [PQP-0027](#PQP-0027): a present field of the wrong length reverts `BadPayload()`, a coefficient `≥ q` or a
+non-zero unused bit `PoolNotCanonical()`. Tests: those refusals at each view, and a successful view's bytes equal to
+the independent statement builder's (`pqz-stmt`). The parity is of argument decoding and statement construction only: a
+view does not repeat an entry's authorization, balance or state checks.
 
 ## 10. Gas (SPECIFIED; calibration open)
 
@@ -1131,7 +1153,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Entry | Spike | This spec, regular | Headroom under 2^24 | State (EIP-8037) | Binds |
 |---|---|---|---|---|---|
 | Step 1, op 1 to the sink, `ALL` | op 1 with auditor 9.17 M / 21.44 M state [measured, pq-zero-knowledge.md §9.3] | ≈ 9.3 M (+ commitment, records; a delivery + 0.03 M) | ≈ 7.4 M | ≈ 22.0 M; + ≈ 2.9 M with a delivery | standard |
-| Step 1, `CHAIN_DERIVED`, `poolAssocStep() = 1` (the ML-DSA precompile) | — | ≈ 14.9 M (+ the association insert, 5,545,511 [measured, `runs/2026-11-30-hashfix.txt`]) | ≈ 1.9 M | ≈ 22.0 M (+ delivery) | standard |
+| Step 1, `CHAIN_DERIVED`, `poolAssocStep() = 1` (the ML-DSA precompile) | — | ≈ 14.9 M (+ the association insert, 5,545,511 [measured, `runs/2026-11-30-hashfix.txt`]; the leaf `H_5(H_6(π; n))`, two permutations, not counted here: §10.1) | ≈ 1.9 M | ≈ 22.0 M (+ delivery) | standard |
 | Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | 13,263,768 (Poseidon2 13,400,984) | 3,513,448 | ≈ 0.4 M, plus the slots it may create wherever it lands: maximum additional state gas 293,760 ([fresh slots](#fresh-slots)), less the known-state deductions of the [admission rule](#admission); the first note-tree insert was ≈ 6.7 M before the lazy rule | floor |
 | Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.6 M | ≈ 0.9 M, plus the slots it may create wherever it lands: maximum additional state gas 6,952,320 ([fresh slots](#fresh-slots), the association path's 66 among them, Codex RR-16), less the known-state deductions of the [admission rule](#admission); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
 | Public deposit | — | ≈ 6.4 M (insert + 4 permutations + signature); `CHAIN_DERIVED` ≈ 12.1 M | ≥ 4.7 M | ≈ 0.6 M (+ delivery) | standard |
@@ -1383,7 +1405,8 @@ verify price.
 
 **Other entries** [estimate, not recomputed by the spike]: a row whose standard side holds a frontier insert loses
 it on the op path: the public deposit ≈ 6.4 M → ≈ 1.2 M; step 1 under `CHAIN_DERIVED` with `poolAssocStep() = 1`
-≈ 14.9 M → ≈ 9.7 M; a floor-bound row (step 2, the withdraws) keeps its floor. Step B, the hidden ragequit and the
+≈ 14.9 M → ≈ 9.91 M (Cauchy, the ML-DSA precompile: the `ALL` step 1's ≈ 9.3 M, one `APPEND` at 247,148 + 88,000,
+and the leaf `H_5(H_6(π; n))` at 2 × 138,147, each hash charged once); a floor-bound row (step 2, the withdraws) keeps its floor. Step B, the hidden ragequit and the
 link lose the packed form's bytes at their floor (≈ 0.33 M at the design set; §10's rows hold them). At
 `n2560-kmax16384` the hidden ragequit's Poseidon2 `C0` row, `over-cap` in `pool-ceilings.json` at 263,761 B, is
 260,772 B with the packed form and the counted ABI (`U1`, `PRECOMPILE`, an empty verdict), a floor of 16,704,408,
@@ -1391,16 +1414,18 @@ link lose the packed form's bytes at their floor (≈ 0.33 M at the design set; 
 
 **The association tree's writes with `PATH`** (PQP-0007) [estimate; `PATH` is not measured: its price is taken as
 `APPEND`'s spike figure at the design set, 88,000 Cauchy and 130,000 Poseidon2, and the EVM side of a stored-node
-write as the ≈ 1.4 M that §10's ≈ 4.4 M leaves after its 32 Poseidon2 compressions at 93,766]:
+write as the ≈ 1.4 M that §10's ≈ 4.4 M leaves after its 32 Poseidon2 compressions at 93,766; the token's own
+permutations at their Solidity figures, 138,147 Cauchy and 89,490 Poseidon2 [measured,
+`pqz-core/research/pool-spike/runs/2026-11-30-fix-forge.txt`]]:
 
 | Entry | Before (§10) | With `PATH` | Note |
 |---|---|---|---|
 | the stored-node association write alone (`poolAssocStep() = 2`) | ≈ 4.4 M (Poseidon2) | ≈ 1.5 M, either matrix | 64 slot reads, 66 slot writes, one call |
 | step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` | ≈ 15.2 M, standard | 13,400,984, floor-bound | the standard side ≈ 8.7 M: ≈ 12.35 M less the Cauchy insert, plus the note `APPEND` ≈ 0.4 M and the write ≈ 1.5 M |
-| the `CHAIN_DERIVED` public deposit | ≈ 12.1 M; ≈ 14.8 M | ≈ 1.5 M where `poolAssocStep() = 1` (two `APPEND`s; ≈ 12.1 M before); ≈ 8.3 M where 2 (≈ 14.8 M before) | where 2 the chain has no ML-DSA precompile: the ML-DSA-65 signature by the Solidity verifier, ≈ 5.81 M, remains |
-| exclusion, `poolAssocStep() = 1` | ≈ 9.2 M (64 Solidity compressions) | ≈ 0.3 M | two calls, ≈ 0.1 M of entry and writes |
+| the `CHAIN_DERIVED` public deposit | ≈ 12.1 M; ≈ 14.8 M | ≈ 1.68 M where `poolAssocStep() = 1` (Cauchy: 12,100,000 − 2 × 5,545,534 + 2 × (247,148 + 88,000) = 1,679,228; the 12.1 M already holds the leaf's work); ≈ 8.3 M where 2 (≈ 14.8 M before) | where 2 the chain has no ML-DSA precompile: the ML-DSA-65 signature by the Solidity verifier, ≈ 5.81 M, remains |
+| exclusion, `poolAssocStep() = 1` | ≈ 9.2 M (64 Solidity compressions) | ≈ 0.55 M Cauchy (≈ 0.54 M Poseidon2) | two calls, ≈ 0.1 M of entry and writes, and the first call's leaf `H_5(H_6(π; n))` in Solidity: 100,000 + 2 × 88,000 + 2 × 138,147 = 552,294 (Poseidon2 100,000 + 2 × 130,000 + 2 × 89,490 = 538,980) |
 | exclusion, `poolAssocStep() = 2` | ≈ 4.4 M | ≈ 1.5 M | one call, the stored nodes rewritten |
-| exclusion, relayed (CTR-GOV-0034) | ≈ 9.6 M; ≈ 10.4 M | ≈ 0.7 M where 1; ≈ 7.5 M where 2 | where 2 the chain has no ML-DSA precompile, so the holder's signature (≈ 5.81 M) is what remains |
+| exclusion, relayed (CTR-GOV-0034) | ≈ 9.6 M; ≈ 10.4 M | ≈ 0.93 M where 1 (Cauchy: 552,294 + the router 100,000 + an `mldsa65` holder on the precompile 240,000 + 2,048 B × 16 = 925,062); ≈ 7.5 M where 2 | where 2 the chain has no ML-DSA precompile, so the holder's signature (≈ 5.81 M) is what remains |
 
 An `OFFCHAIN` token has none of these `PATH` savings, and the "before" column is not its cost either: its row is
 computed from its tree writes (the table above), each by the Solidity library with the lazy insert (at most 4,893,409
@@ -1434,8 +1459,9 @@ packed widths where it carries an output ciphertext. State gas does not move wit
    the calibrated price, the codec) and at `n2048-kmax1024` (the calibrated price, the codec). A change of form is the
    owner's.
 6. **`poolAssocStep()` and its `hashMatrix = 1` requirement** (PQP-0002, PQP-0003): with `APPEND` a step 1 that carries
-   the association insert without the ML-DSA precompile is ≈ 15.2 M with ML-DSA-65 [estimate: ≈ 20.4 M less the
-   Solidity insert, plus the op path], and with `PATH` a Cauchy step 2 where `poolAssocStep() = 2` is under its
+   the association insert without the ML-DSA precompile is ≈ 15.51 M with ML-DSA-65, Cauchy [estimate: the `ALL`
+   step 1 without the ML-DSA precompile, ≈ 14.9 M (≈ 20.4 M less the Solidity insert), plus one `APPEND` at 247,148 + 88,000 and the leaf `H_5(H_6(π; n))` at 2 × 138,147, each
+   hash charged once], and with `PATH` a Cauchy step 2 where `poolAssocStep() = 2` is under its
    floor [estimate]. Both rules stay as they are until this layer's build measures the stored-node write's EVM side
    and step 1 with the association `APPEND`, and the owner rules.
 7. **`PATH` is unmeasured:** its native time, its EVM side in each of the three uses of PQP-0007, and the exclusion's

@@ -488,12 +488,18 @@ form (`R_TX0` 42,431, `R_BURN` 41,904 / 41,915, `R_REG` 28,093, `R_DS` / `R_DR` 
 packing; accepted **on the wire** (calldata, the
 statement, the precompile input, the proofs): the Solidity `Add` works on aligned 64-bit lanes, and bytes 0–1 of each
 word are zero (cheap calldata tokens: ≈ 25.2 tokens per coefficient against 32 for random bytes). Boring wins.
+**The pool's exception** (SPECIFIED, not built; owner 2026-12-07, [ARCH-POS-0031](../decisions/ARCH-POS-0031.md)): the
+output ciphertext fields `u`, `vRecipient` and `vAuditor` of the PQZ pool's ops 10 and 11, the hidden ragequit of op
+12 and op 14's link travel in calldata in the stored form below, are stored as received after validation, and the
+token expands their coefficients into the `be8` statement ([PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027)); op 14's `ctx` hashes the packed link.
+Every other calldata field, ops 1 to 7 included, keeps `be8`.
 
 <a id="stored-form"></a>**Stored form P46 (owner 2026-10-21; built in plan 5h Task 8d part 2).** What a token **stores** — the
 op blobs (SSTORE2) and a materialised `acc` — holds every coefficient in `PACK_BITS = ⌈log2 q⌉` bits: one 64-bit-lane word
 of four coefficients `c0 ‖ c1 ‖ c2 ‖ c3` becomes `PACK_BITS / 2` bytes, so the stored stream is the coefficients'
 `PACK_BITS`-bit fields concatenated big-endian, coefficient 0 first, byte-aligned, with `u` and each `v` packed apart
-(their coefficient counts are multiples of 4). The token packs `out` into the blob and expands what it reads (`T`, the
+(their coefficient counts are multiples of 4). The token packs `out` into the blob (the pool's specified output fields
+arrive packed and are stored as received: the exception above) and expands what it reads (`T`, the
 statement, the views `pqzAcc` / `pqzPendingCt`, disclosure), so the statement, `pqz-stmt`, the precompile and the
 proofs are unchanged. State gas is paid per stored byte (EIP-8037), hence the format (research note `docs/research/pqz-pack.md`, decisions [CTR-PQZ-0007](#CTR-PQZ-0007)).
 Sizes per parameter set (the contracts' set is the generated `PqzSet.sol`, [§8.1](#serialization)):
@@ -2110,7 +2116,8 @@ specialised verifiers only hash that byte ([CTR-PQZ-0038](#CTR-PQZ-0038) "The ex
 - `pk`, `u`: 16,384 B = 32 polynomials × 64 coefficients × `be8`, polynomial 0 and coefficient 0 first, each `< q`;
   `v`: 128 B = coefficients 0..15 as `be8`, each `< q`.
 - Ciphertext `ct = u ‖ v`, 16,512 B (also `acc`, the inline credits and `T = u_T ‖ v_T`); `ctHash = keccak256(ct)`.
-- **Stored form** (contract state only, [P46](#stored-form)): every coefficient in `PACK_BITS = ⌈log2 q⌉` bits,
+- **Stored form** (contract state, and the calldata of the pool's specified output fields of ops 10, 11, the hidden
+  ragequit of 12 and 14, [PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027); [P46](#stored-form)): every coefficient in `PACK_BITS = ⌈log2 q⌉` bits,
   concatenated big-endian, coefficient 0 first; a 64-bit-lane word (4 coefficients) → `PACK_BITS / 2` bytes. The op
   blob is `R ‖ v_f` with `u` / `v` so packed (`toUA` and the salt as they are); the hint is the materialised `acc`'s
   packed stream and `accHash` its keccak; `transferCiphertextHash` = `keccak256` of the packed `R`; `PqzSet.ZERO_HASH`
