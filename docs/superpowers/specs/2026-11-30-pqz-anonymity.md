@@ -216,8 +216,10 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     no key version in the view branch; (Q7) no proof-based per-note disclosure. **Our chains use `n2304-kmax4096`;**
     `n2560-kmax16384` is for customer chains, where the hidden ragequit with an opening-token EOA verdict or an
     `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24 after the chain (≈ 0.15 M before) [estimate, the note §6;
-    the contract layer's §10 rows carry the chain]: a stated limit for customer chains, not a blocker. **Under
-    `CREATOR` the incoming key sees the received lines** (owner 2026-12-02, a stated limit, no mechanism; review F-1):
+    recomputed 2026-12-07 with the packed wire form and the counted ABI: 23,656 and 25,704 under with the Cauchy matrix
+    under `LINEAGE`, the Poseidon2 matrix under `LINEAGE` open, the contract layer's §10]: a stated limit for customer
+    chains, not a blocker. **Under `CREATOR` the incoming key sees the received lines** (owner 2026-12-02, a stated
+    limit, no mechanism; review F-1):
     it carries the payment KEM seeds, so it opens each delivery and holds each received note's `ρ`, which under
     `CREATOR` gives the note's nullifier, its change secret `ρ′ = H_8(ρ)` and the change pad (PQP-33); the key so sees
     the spends, change values and hidden amounts of every line the UA received, to the line's end (the creator's view);
@@ -353,7 +355,7 @@ before a plan is written, against the 131,072 B ceiling, linked libraries first 
   2026-12-01).
 - **Liveness:** the 30-root window counts pool operations; 30 inserts expire every proof in flight; the SDK proves at the
   newest root and re-proves. A zero-amount, zero-fee withdraw is not refused and reinserts a change, so one note serves
-  for ever: 30 of them, ≈ 30 × 12.05 M ≈ 360 M regular gas [computed from §10], expire every proof in flight, and each
+  for ever: 30 of them, 30 × 12,254,104 ≈ 368 M regular gas [computed from §10], expire every proof in flight, and each
   exclusion does the same for association proofs at ≈ 9.2 M; honest load alone has the same effect above 30 inserts per
   (prove + queue + inclusion) time (review E-15, informational; a relayer orders its queued withdraws before its own newer
   inserts, PQP-94).
@@ -390,8 +392,8 @@ delivery carries gives that note's nullifier, so the holder of the payment KEM k
 sees the received lines (the creator's view of PQP-33; owner 2026-12-02, a stated limit, ruling 17); a `C1` ragequit
 proof needs only a note's opening and lands only with the depositor's `poolAuth`. `ua-rs` returns no nullifier and no `ρ` on an
 incoming handle and proves on no view handle (PQP-126): the API refuses, the exported bytes hold the KEM seeds; a lost
-view key costs privacy, never funds; the hidden ragequit at `n2560-kmax16384` keeps ≈ 0.05 M under 2^24 (customer
-chains only).
+view key costs privacy, never funds; the hidden ragequit at `n2560-kmax16384` keeps ≈ 0.02 M under 2^24 with the Cauchy
+matrix (customer chains only; the Poseidon2 matrix under `LINEAGE` open, the contract layer's §10).
 
 **View keys: known disclosures** (owner 2026-12-02, option a; recorded with controller call 118's withdrawn tables;
 unconditional upper bounds, controller call 141, which replaces call 130's path conditions): what a holder may
@@ -1950,7 +1952,8 @@ Only what the rulings do not answer:
   seeing `a` or `ρ` (C4), which adds one permutation per leaf a relation derives: the merged withdraw at the design set
   goes from 15.78 M (0.996 M under 2^24) to ≈ 15.87 M (≈ 0.90 M under) [estimate]. **Answered (owner 2026-11-30):
   accepted.** With the tagged compression (owner 2026-11-30) the precommitment costs one permutation and the `LINEAGE`
-  nullifier one fewer, so the merged withdraw is ≈ 15.86 M with the byte table (§10).
+  nullifier one fewer, so the merged withdraw is ≈ 15.86 M with the byte table (§10); 15,772,568 since 2026-12-07
+  [computed], with op 15, the packed wire form and the counted ABI.
 - **Q2 — The auditor link's cost.** **Answered (owner 2026-11-30): the separate group; with the link the hidden
   withdraw is two transactions.** The figures it was answered on left out the link ciphertext (review A-3); Q6 has the
   corrected ones.
@@ -1974,9 +1977,9 @@ Only what the rulings do not answer:
   link on, a withdraw is two transactions and its payout is released only by the link transaction, so the link cannot
   be skipped; measured first. Applied (PQP-29, PQP-36, §7.8, §10): the withdraw or step A commits to `n` by
   `C_12(ρ_l, (n, 0^7))` (≈ +0.1 M); the link transaction is `R_NOTE_OUT`'s shape with one leg, ≈ 14.3 M regular and
-  ≈ 28.5 M state at the design set (Fable's ≈ 14 M + ≈ 28 M, recomputed from §10's rows) [estimate; ≈ 20.4 M
-  since 2026-12-07: the token stores the ciphertext in its stored form, 13,340 B, and the earlier figure priced its
-  `be8` size, the contract layer's §10]; it pays a public
+  ≈ 28.5 M state at the design set (Fable's ≈ 14 M + ≈ 28 M, recomputed from §10's rows) [estimate; since
+  2026-12-07 its floor is 14,132,120 [computed] and its state ≈ 20.4 M: the token stores the ciphertext in its stored
+  form, 13,340 B, and the earlier figure priced its `be8` size, the contract layer's §10]; it pays a public
   withdraw's `amount` (and, Codex ALL-4, the withdraw's `fee`), and step B refuses until it lands. **Answered again
   (owner 2026-11-30, ARCH-POS-31 Change, after Codex's ALL-17):** a public withdraw is two transactions, a hidden withdraw
   **three** (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). Applied in §1 ruling 7 and
@@ -1984,13 +1987,15 @@ Only what the rulings do not answer:
 - **Q7 — The headroom on the real calldata** (review A-4). **Answered (owner 2026-11-30):** the merged withdraw's
   headroom (≈ 0.92 M plain, ≈ 0.71 M on an opening token, ≈ 0.50 M with an `OFFCHAIN` `mldsa65` verifier, ≈ 0.32 M in
   the worst `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets are
-  restricted there, measured first. Those cases [estimate, §10, corrected by Codex ALL-21 and ALL-22]: at the design set
-  the merged form's worst row is now ≈ 16.05 M (≈ 0.73 M under), since the Poseidon2 matrix and `OFFCHAIN` tokens, whose
-  rows reach ≈ 16.65 M and over 2^24, take the two-step form (controller call 27); at `n2560-kmax16384` the hidden-payout
-  ragequit at ≈ 16.63 M on an opening token with an EOA verdict or with an `OFFCHAIN` `mldsa65` verdict (≈ 0.15 M under;
-  the earlier ≈ 16.83 M counted the depositor signature twice) and ≈ 16.84 M on an opening token with an `mldsa65`
-  verdict (over: a public payout only there), and the link transaction at ≈ 16.05 M (≈ 0.73 M under, inside the cap but
-  below the ≈ 1 M headroom: restricted if the measurement does not fit); on a PQZH value token at `n2048-kmax1024` a step
+  restricted there, measured first. Those cases (§10, corrected by Codex ALL-21 and ALL-22; recomputed 2026-12-07 as
+  floors at `max_proof_len` with the packed wire form and the counted ABI [computed]): at the design set the merged
+  form's worst row is now 15,891,352 (885,864 under), since the Poseidon2 matrix and `OFFCHAIN` tokens, whose rows reach
+  16,444,312 and 16,778,136 (920 over), take the two-step form (controller call 27); at `n2560-kmax16384` the
+  hidden-payout ragequit (Cauchy, `LINEAGE`, with the auditor copy) at 16,753,560 on an opening token with an EOA
+  verdict and 16,751,512 with an `OFFCHAIN` `mldsa65` verdict (23,656 and 25,704 under; the Poseidon2 matrix under
+  `LINEAGE` is open) and 16,960,408 on an opening token with an `mldsa65` verdict (over: a public payout only there),
+  and the link transaction at 15,936,408 (840,808 under, inside the cap but below the ≈ 1 M headroom: restricted if the
+  measurement does not fit); on a PQZH value token at `n2048-kmax1024` a step
   1 for another owner with its delivery where the actual transaction does not fit (Codex RR-14, R2-8, from the current
   op-1 ABI: on the `ua*` call with an `mldsa65` fee UA, ≈ 46 k over without the auditor and ≈ 101 k over with it, at the
   pinned proof sizes; ≈ 0.12 M under on `mtx*` with a single-key depositor, over with a 2-of-2 `mldsa65` holder,
@@ -2421,7 +2426,7 @@ Codex review unless marked) it came from.
   | Entry | Variants with a row of their own |
   |---|---|
   | `mtxPoolDepositHidden` and its `UAEnvelope` twin | op-1 class (PQZL, split PQZL, PQZH value), auditor leg, delivery empty or populated, `poolAssocStep()` 1 under `CHAIN_DERIVED`, depositor key class |
-  | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, a fresh frontier level at any index (the first insert is one case; the contract layer's §10), verification path and verifier shape |
+  | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, the slots it may create wherever it lands (the contract layer's §10, fresh slots), verification path and verifier shape |
   | `mtxPoolDepositPublic` | `CHAIN_DERIVED`, delivery, depositor key class |
   | `mtxPoolWithdraw` | flags `A`, `C`, `L` |
   | `mtxPoolWithdrawHidden` | `C`, `U`, opening token |

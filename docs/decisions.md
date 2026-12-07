@@ -1434,7 +1434,9 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   PQP-114, PQP-116, PQP-126; both overviews' rulings 17 and 14).
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
-  after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
+  after the chain [estimate; corrected 2026-12-07 with the packed wire form and the counted ABI: 23,656 and 25,704
+  under with the Cauchy matrix under `LINEAGE`, the Poseidon2 matrix under `LINEAGE` open (the contract spec's §10)]:
+  a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
   2^14 (≈ 15.5 k gates at most [estimate]).
 
 Change (controller, 2026-12-02, the O4 review's second round, `scratchpad/anonymity-o4-review-20261202-1032/`; controller
@@ -2082,9 +2084,23 @@ measurement or an estimate until the calibration and the contract build):
   where the spec had priced its 64-bit-lane size at ≈ 28.5 M. State gas counts against the block limit only
   ([ARCH-POS-33](#ARCH-POS-33)).
 
-**Source.** The Change of 2026-12-07: owner rulings on the research spike
-`pqz-core/research/pool-insert-spike/RESULTS.md` (branch `pqz-pool-ring-spike`) and on two Codex reports on the gas
-of pool ops 9 and 10; applied in the PQZ anonymity design's verify, contract, core, SDK and overview files.
+- **Gas levers not taken** (on the gas of pool ops 9 and 10):
+  - **No further split.** No pool operation is split into more transactions to save gas. The two-step hidden
+    withdraw already specified stays, as the fallback form for the configurations whose merged form does not fit;
+    which configurations can merge is computed again once op 15's price is calibrated.
+  - **No smaller `t` with more grinding.** Grinding at 128 bits is too heavy for phones and browsers: `t = 110` needs
+    24.5 grinding bits and `t = 100` needs 33.9, against 16 today (the ring spike's table of `t`).
+  - **No 16-byte salts in the proof:** the hiding margin per opening falls.
+  - **No new permutation:** it would have no security evaluation.
+  - **The proof's field elements are not packed to `LOG2Q` bits now.** That lever returns only if the merged hidden
+    withdraw is wanted with the Poseidon2 matrix or at `n2560-kmax16384`, and it needs a new `proofSystemId`. It is
+    apart from the packed output ciphertext above, a wire form of the entries' arguments that keeps the
+    `proofSystemId`.
+
+**Source.** The Change of 2026-12-07: owner rulings on the research spikes
+`pqz-core/research/pool-insert-spike/RESULTS.md` and `pqz-core/research/pool-ring-spike/RESULTS.md` (branch
+`pqz-pool-ring-spike`, `c26a25dc7`) and on two Codex reports on the gas of pool ops 9 and 10; applied in the PQZ
+anonymity design's verify, contract, core, SDK and overview files.
 
 Change (controller, 2026-12-07, the PQZ pool's wasm32 prove entry; the owner may override; owner: no; status: the Rust
 entry BUILT, UNAUDITED, the full gate not run on this tree; no byte format, relation or contract check moves):

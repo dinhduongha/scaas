@@ -59,10 +59,12 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   refuses **before the first irreversible step** when one does not fit, with zero sends. **Step 2 before step 1**
   (R2-1): a funded step 1 is debited at once, and its `R_NOTE_IN` must reach `status = 2` before the note can be
   withdrawn or ragequit, so the SDK prices step 2 for the token's actual set, `hashMatrix`, verification path and
-  verifier, and the tree writes step 2 can make (the note insert with one fresh frontier level's two slots whatever
-  index is next, since step 1 fixes no index, and where `poolAssocStep() = 2` the full 66-slot association path: the
-  contract file's §10, "First inserts"), before it sends step 1. Pin: next index 62 and a block limit between step 2's
-  totals without and with the fresh level: refused before step 1 with zero sends. **Step B before step A:** the block
+  verifier, and the slots step 2 can create wherever it lands (the contract file's
+  [fresh slots](2026-11-30-pqz-anonymity-contract.md#fresh-slots): 3, or 71 where `poolAssocStep() = 2`), before it
+  sends step 1; step B and the link are priced by the same rule. Pins, each with a block limit between the
+  continuation's totals without and with the one slot: next index 62 (level 6's first use at 63), completion log
+  position 7 (a new slot at 8), spend log position 31 (a new slot at 32): refused before the first irreversible step
+  with zero sends. **Step B before step A:** the block
   check takes the complete payout blob of the token's layout (the contract file's
   [§10.1](2026-11-30-pqz-anonymity-contract.md#payout-blob)), not its ciphertext alone; so does a hidden ragequit, when
   it is chosen. **The proof budget** (R3-1): a Ligero proof's length varies per build with the transcript's query

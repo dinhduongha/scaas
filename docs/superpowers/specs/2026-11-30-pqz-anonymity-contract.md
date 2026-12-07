@@ -174,13 +174,16 @@ floor, which binds every one of them. A `PRECOMPILE` token has no openings (its 
 | an association mode | — | — | — | no merged relation carries an association path (below): **two-step**, not a gas question |
 | the auditor link | — | — | — | no merged relation carries the link, and its payout waits for the link transaction (PQP-36): **two-step**, not a gas question |
 | `OFFCHAIN`, Cauchy, `n2304-kmax4096` (a filled verdict; openings possible) | — | — | 16,778,136 (with both openings and a versioned flat `msig` verdict of three `mldsa65` members) | 920 over in this case, and the quorum can be raised after creation, so no bound holds: **two-step** |
-| `n2560-kmax16384` (Cauchy) | 18,049,944 … 18,213,784 | — | — | the floor alone is over 2^24: **two-step** |
+| `n2560-kmax16384` (Cauchy) | 18,049,944 … 18,213,784 | 18,144,152 … 18,307,992 | 18,262,936 … 18,426,776 | the floor alone is over 2^24: **two-step** |
 
-- **The Cauchy merged form.** With the Solidity insert the same row at the measured verify time (24.6 ms, 9.18 M at
-  0.373 M per ms) is 18,836,100, over 2^24; the op's `APPEND` mode takes ≈ 5.30 M of regular gas off its standard side
-  (5,545,534 → at most 247,148 plus the op's price), which then sits ≈ 2 M under the floor. So the form fits at
-  the measured verify time, and the verify price up to which the entry stays at its floor rises from 6,353,932 to
-  ≈ 11.4 M (with the counted ABI, at the spike's `APPEND` figure, less the wire codec's gas, not measured).
+- **The Cauchy merged form.** With the Solidity insert the same row at the ring spike's verify time (24.6 ms, 9.18 M
+  at 0.373 M per ms) is 18,836,100, over 2^24; the op's `APPEND` mode takes ≈ 5.30 M of regular gas off its standard
+  side (5,545,534 → at most 247,148 plus the op's price), which then sits ≈ 2 M under the floor. So the form fits at
+  the spike's verify time, and the verify price up to which the entry stays at its floor rises from 6,353,932 to
+  ≈ 11.4 M (with the counted ABI, at the spike's `APPEND` figure, less the wire codec's gas, not measured). The pool
+  verify-timing record (`pqz-core/nethermind/runs/2026-12-07-pool-verify-timing.txt`, `19e25e615`) has two p99 values
+  for this row, 28.27 ms and 35.55 ms, 10,544,710 and 13,260,150 at 373,000 gas per ms; the second is above
+  ≈ 11.4 M. The calibration decides (PQP-53), and `POOL_MERGED_WITHDRAW` keeps its value until then.
 - **The Poseidon2 matrix** stays a creation option (`hashMatrix = 1`), served by the Merkle hash op as the Cauchy matrix
   is. Its merged form fits 2^24 on these estimates, by 332,904 gas in the dearest case. That depends on numbers not
   measured, so the form stays two-step. What decides it: (1) the encoded bytes of this layer's built ABI at
@@ -197,11 +200,11 @@ floor, which binds every one of them. A `PRECOMPILE` token has no openings (its 
   association node. No merged relation with an association path exists, so it has no ABI and no proof length to
   price. The owner chose two steps for this form.
 - **What `PATH` does move: the association tree's writes** [estimate, §10.1]. The stored-node write of
-  `poolAssocStep() = 2` falls from ≈ 4.4 M to ≈ 1.5 M, so step 2 there becomes floor-bound at ≈ 13.2 M (≈ 15.2 M
+  `poolAssocStep() = 2` falls from ≈ 4.4 M to ≈ 1.5 M, so step 2 there becomes floor-bound at ≈ 13.4 M (≈ 15.2 M
   before); the exclusion falls from ≈ 9.2 M to ≈ 0.3 M where `poolAssocStep() = 1` and from ≈ 4.4 M to ≈ 1.5 M
   where 2. Two conditions rest on the Solidity cost of those writes and **stay as they are until measured**:
   `poolAssocStep() = 2` requiring `hashMatrix = 1` (PQP-2: with `PATH` a Cauchy step 2 there is ≈ 8.6 M on its
-  standard side, under its floor of ≈ 13.1 M), and `poolAssocStep()` itself (with `APPEND` a step 1 carrying the
+  standard side, under its floor of ≈ 13.3 M), and `poolAssocStep()` itself (with `APPEND` a step 1 carrying the
   association insert without the ML-DSA precompile is ≈ 15.2 M with ML-DSA-65). What decides both: the EVM side of
   the stored-node write (64 slot reads and 66 slot writes around one `PATH` call, estimated at ≈ 1.4 M and never
   measured apart from the hash) and of step 1 with the association `APPEND`, in this layer's build, and the
@@ -872,8 +875,8 @@ carries (PQP-61) for the call at the located position; a **local verifier fault*
 failing its self-test, an I/O error) is the tool's own fault, reported as such and never as a cryptographic
 rejection: the link stays unread, the key untouched, no misconduct report. No contract change: the proof stays calldata (≈ 200 KB, which state
 would price at ≈ 300 M of state gas). Cost [estimate, measured first]: the withdraw with the commitment ≈ +0.1 M (two permutations); the link transaction is `R_NOTE_OUT`'s shape with
-one leg (§10): ≈ 14.3 M regular and ≈ 20.4 M state (13,340 B stored) at the design set, ≈ 16.0 M and ≈ 24.6 M
-(16,100 B stored) at `n2560-kmax16384`; the earlier ≈ 28.5 M and ≈ 31.6 M priced the ciphertext's `be8` size
+one leg (§10): its floor 14,132,120 [computed] and ≈ 20.4 M state (13,340 B stored) at the design set, 15,936,408 and
+≈ 24.6 M (16,100 B stored) at `n2560-kmax16384`; the earlier ≈ 28.5 M and ≈ 31.6 M priced the ciphertext's `be8` size
 (18,560 B, 20,608 B), which the token does not store (corrected 2026-12-07, §10). Fees: both paid by the link transaction, `fee` to the withdraw's recorded fee
 recipient and `feeL` (in the withdraw's conservation, review A-6's pattern) to the link transaction's.
 
@@ -1031,8 +1034,9 @@ spike's measured proof bytes and computed gas ([measured] bytes, [computed] gas,
 `pqz-core/research/pool-spike/runs/2026-11-30-layouts.txt`, whose calldata counts the proof, the ciphertexts and its
 fields: 548 B for the withdraws, `RQ_FIELDS` = 3,633 B for the ragequits and `NOTE_IN_FIELDS` = 3,569 B for step 2, both
 with a 3,309 B depositor signature, `src/bin/pool_measure.rs`); "this spec" replaces each row's spike fields once by its
-final ABI and adds the parts of the byte table below [estimate; the bytes counted from the structs are in §10.1 and
-hold where they differ] (review A-3, A-4; Codex ALL-21: the ragequit rows
+final ABI and adds the parts of the byte table below; a floor-bound row's figure is its calldata floor at
+`max_proof_len` with the packed wire form and the counted ABI (§10.1) [computed], Cauchy, `PRECOMPILE` unless named
+(review A-3, A-4; Codex ALL-21: the ragequit rows
 counted their signature twice and step 2 kept one it no longer has). **The key chain** (PQP-11, owner 2026-12-02)
 adds two permutations to every withdraw, step A, the merged hidden withdraw and the `C0` ragequit: its row in the byte
 table, and the rows that carry it name it; step 1, step 2, step B, the link transaction and the exclusion do not move
@@ -1042,12 +1046,12 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Part this spec adds (beyond the spike's calldata) | Bytes | At the floor (64 / B) |
 |---|---|---|
 | the verdict parameter, empty on `PRECOMPILE` (CTR-PQZ-29) | 480 | +0.03 M |
-| a withdraw's named struct beyond its 548 B (offsets, salt, every named field) | ≈ 1,500 | ≈ +0.10 M |
-| a ragequit's struct, `out` and `poolAuth` against `RQ_FIELDS` (its signature already counted) | ≈ +1,330 | ≈ +0.09 M |
-| step 2's struct (`PqzPoolNoteIn`, ≈ 260 B with selector and proof offsets) against `NOTE_IN_FIELDS` (no signature) | ≈ −3,310 | ≈ −0.21 M |
-| a delivery (`kemCt` 1,600, `sealed` 133, `creatorMemo` 81, ABI) | ≈ 1,930 | ≈ +0.12 M |
-| openings `O_t ‖ O_a` (opening token, CTR-PQZ-40) | 3,296 | +0.21 M |
-| a filled verdict with an `mldsa65` verifier signature (`OFFCHAIN`) | ≈ +3,300 | ≈ +0.21 M |
+| a withdraw's named struct beyond its 548 B (offsets, salt, every named field; the verdict apart) [computed, §10.1] | 512 public, 608 step A, 992 merged (with `out`'s heads) | +32,768; +38,912; +63,488 |
+| a ragequit's struct, `out` and `poolAuth` against `RQ_FIELDS` (its signature already counted; the verdict apart) [computed] | +1,011 | +64,704 |
+| step 2's struct (`PqzPoolNoteIn`, 260 B with selector and proof offsets) against `NOTE_IN_FIELDS` (no signature) [computed] | −3,309 | −211,776 |
+| a delivery (`kemCt` 1,600, `sealed` 133, `creatorMemo` 81, ABI) beyond the empty one [computed] | 1,856 | +118,784 |
+| openings `O_t ‖ O_a` (opening token, CTR-PQZ-40), 1,632 B of ABI each [computed] | 3,264 | +208,896 |
+| a filled verdict with a single-key `mldsa65` verifier signature (`OFFCHAIN`); a versioned flat `msig` of `k` members `32 + 3,520·k` [computed] | +3,328 | +212,992 |
 | an association path (`A1`) | 15,696 of proof [measured, (b) − (a)] | +1.00 M |
 | the auditor link in the withdraw (PQP-36): `label = H_6(π; n)` and `linkCommit = C_12(…)`, two permutations, and 72 B of statement | ≈ 1,500 | ≈ +0.1 M |
 | the hash against the spike: the `LINEAGE` nullifier one permutation fewer; `CREATOR` two more (`H_8`, the pad) | ∓ ≈ 0.7 rows each | ∓ ≈ 0.05 M each |
@@ -1057,35 +1061,40 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 |---|---|---|---|---|---|
 | Step 1, op 1 to the sink, `ALL` | op 1 with auditor 9.17 M / 21.44 M state [measured, pq-zero-knowledge.md §9.3] | ≈ 9.3 M (+ commitment, records; a delivery + 0.03 M) | ≈ 7.4 M | ≈ 22.0 M; + ≈ 2.9 M with a delivery | standard |
 | Step 1, `CHAIN_DERIVED`, `poolAssocStep() = 1` (the ML-DSA precompile) | — | ≈ 14.9 M (+ the association insert, 5,545,511 [measured, `runs/2026-11-30-hashfix.txt`]) | ≈ 1.9 M | ≈ 22.0 M (+ delivery) | standard |
-| Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | ≈ 13.06 M (same 4 permutations; the spike's signature out, the verdict and struct in) | ≈ 3.7 M | ≈ 0.4 M (+ 97,920 for the completion log's new slot every eighth completion, PQP-9); + 195,840 when the insert opens a frontier level (index `2^t − 1`, PQP-7; budgeted for every step 2, "First inserts" below; the first note-tree insert was ≈ 6.7 M before the lazy rule) | floor |
-| Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor ≈ 13.2 M (the P2 proof ≈ 2 KB larger) | ≈ 1.6 M | ≈ 0.9 M; ≈ 6.8 M when the write creates every node of its path (budgeted for every such step 2, Codex RR-16), ≈ 7.5 M at the first deposit (both trees' first writes, Codex ALL-23; ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it) | standard |
+| Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | 13,263,768 (Poseidon2 13,400,984) | 3,513,448 | ≈ 0.4 M, plus the slots it may create wherever it lands, budgeted for every step 2 ([fresh slots](#fresh-slots): 293,760); the first note-tree insert was ≈ 6.7 M before the lazy rule | floor |
+| Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.6 M | ≈ 0.9 M, plus the slots it may create wherever it lands, budgeted for every such step 2 ([fresh slots](#fresh-slots): 6,952,320, the association path's 66 among them, Codex RR-16); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
 | Public deposit | — | ≈ 6.4 M (insert + 4 permutations + signature); `CHAIN_DERIVED` ≈ 12.1 M | ≥ 4.7 M | ≈ 0.6 M (+ delivery) | standard |
-| Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | ≈ 12.07–12.15 M (≈ 12.05 M before the chain) | ≈ 4.6 M | ≈ 0.4 M | standard |
-| Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | ≈ 13.12–13.16 M | ≈ 3.6 M | ≈ 0.4 M | floor |
-| Withdraw, public, + link commitment (PQP-36; with the key chain) | — | `ALL` ≈ 12.21–12.25 M; association ≈ 13.22–13.26 M | ≈ 4.5 M; ≈ 3.5 M | ≈ 0.5 M | floor |
-| The link transaction (PQP-29, op 14) | `R_NOTE_OUT`'s shape, 202,856 B, 14.21 M | ≈ 14.3 M (one leg, no openings) [estimate, measured first] | ≈ 2.5 M | ≈ 20.4 M (the ciphertext as stored, 13,340 B; ≈ 28.5 M before priced its 18,560 B `be8` size) | floor |
-| **Merged hidden withdraw** (`U1`, `LINEAGE`; `PRECOMPILE`, Cauchy only, PQP-3; with the key chain) | 227,112 B, **15.78 M** | **≈ 15.92–15.96 M** (≈ 15.86 M before the chain) | **≈ 0.82–0.86 M** (§18 Q7) | the payout blob (§10.1: 13,621 B, 20,840,130), plus what §10.1 adds to it | floor-bound (up to the floor-binding price, 6,318,604 `U0` / 6,353,932 `U1`, PQP-53) |
-| Merged hidden, `CREATOR` (with the key chain) | 225,656 B, 15.69 M | ≈ 15.98–16.02 M; a pass delivery ≈ 16.11–16.15 M | ≈ 0.76–0.80 M; **≈ 0.63–0.67 M** (§18 Q7) | as above (+ delivery) | floor |
-| Merged hidden, forms PQP-3 sends to two steps (Codex ALL-22; with the key chain) | — | Poseidon2 matrix ≈ 16.38–16.42 M (`LINEAGE`) to ≈ 16.71–16.75 M (`CREATOR` pass) [L1's +7,184 / +9,376 B]; `OFFCHAIN` with openings and an `mldsa65` verdict ≈ 16.52–16.56 M (one signature) to ≈ 16.94–16.98 M (three) | ≈ 0.36–0.40 M … over | | floor |
-| Merged hidden with an association path (with the key chain) | not measured | ≈ 17.0 M (+1.00 M) | over: the two-step form (PQP-3) | | floor |
-| Step A, association (with the key chain) | 186,808 B, 12.01 M (no `A1`) | ≈ 13.16–13.2 M; `CREATOR` pass ≈ 13.36–13.4 M; + link commitment ≈ 13.26–13.3 M (the link transaction apart) | ≈ 3.6 M; ≈ 3.5 M | ≈ 0.5 M | floor |
-| Step B, `R_NOTE_OUT` | 202,856 B, 14.21 M | ≈ 14.27 M; opening token ≈ 14.48 M; + `OFFCHAIN` `mldsa65` ≈ 14.69 M | ≥ 2.1 M | the payout blob (§10.1: 20,840,130; opening token 46,152,450, with the auditor), plus what §10.1 adds to it | floor |
-| Ragequit, public | 165,064 B, 10.81 M (`poolAuth` included) | ≈ 10.90 M; `C0` with the key chain ≈ 10.96–11.0 M | ≈ 5.8 M | ≈ 0.2 M | floor |
-| Ragequit, hidden | 205,264 B, 14.58 M (`poolAuth` included) | ≈ 14.67 M; opening token ≈ 14.88 M; + `OFFCHAIN` `mldsa65` ≈ 15.09 M; `C0` with the key chain each ≈ +0.06–0.10 M (≤ ≈ 15.19 M) | ≥ 1.6 M | as step B | floor |
+| Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | 12,254,104; a `CREATOR` pass 12,372,888 | 4,523,112 | ≈ 0.4 M | floor (with op 15) |
+| Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | 13,360,024; a `CREATOR` pass 13,478,808 | 3,417,192 | ≈ 0.4 M | floor |
+| Withdraw, public, + link commitment (PQP-36; with the key chain) | — | `ALL` 12,254,104 (`LINEAGE`), 12,393,368 (`CREATOR`); association 13,360,024, 13,499,288 | 4,383,848; 3,277,928 | ≈ 0.5 M | floor |
+| The link transaction (PQP-29, op 14) | `R_NOTE_OUT`'s shape, 202,856 B, 14.21 M | 14,132,120 (one leg, no openings); a single-key `mldsa65` verdict 14,345,112 | 2,645,096 | ≈ 20.4 M (the ciphertext as stored, 13,340 B; ≈ 28.5 M before priced its 18,560 B `be8` size) | floor |
+| **Merged hidden withdraw** (`U1`, `LINEAGE`; `PRECOMPILE`, Cauchy only, PQP-3; with the key chain) | 227,112 B, **15.78 M** | **15,772,568** | **1,004,648** (§18 Q7) | the payout blob (§10.1: 13,621 B, 20,840,130), plus what §10.1 adds to it | floor-bound (up to the floor-binding price, 6,318,604 `U0` / 6,353,932 `U1`, PQP-53) |
+| Merged hidden, `CREATOR` (with the key chain) | 225,656 B, 15.69 M | 15,772,568; a pass delivery 15,891,352 | 1,004,648; **885,864** (§18 Q7) | as above (+ delivery) | floor |
+| Merged hidden, forms PQP-3 sends to two steps (Codex ALL-22; with the key chain) | — | Poseidon2 matrix 16,325,528 (no pass) to 16,444,312 (`CREATOR` pass); `OFFCHAIN` Cauchy with both openings 16,194,456 (a single-key `mldsa65` verdict) to 16,778,136 (a `CREATOR` pass and a versioned `msig` verdict of three `mldsa65` members) | 451,688 … 920 over | | floor |
+| Merged hidden with an association path | — | no merged relation carries an association path | — : the two-step form (PQP-3) | | — |
+| Step A, association (with the key chain) | 186,808 B, 12.01 M (no `A1`) | 13,366,168 (`LINEAGE`), 13,505,432 (`CREATOR`); a `CREATOR` pass 13,624,216; + link commitment 13,505,432 (the link transaction apart) | 3,411,048 … 3,153,000 | ≈ 0.5 M | floor |
+| Step B, `R_NOTE_OUT` | 202,856 B, 14.21 M | 14,168,984 (`U1`); a single-key `mldsa65` verdict 14,381,976; an opening token (always `OFFCHAIN`) with an EOA verdict 14,384,024, with an `mldsa65` verdict 14,590,872 | ≥ 2,186,344 | the payout blob (§10.1: 20,840,130; opening token 46,152,450, with the auditor), plus what §10.1 adds to it | floor |
+| Ragequit, public | 165,064 B, 10.81 M (`poolAuth` included) | 11,101,080; Poseidon2 `C0` 11,240,344 | ≥ 5,536,872 | ≈ 0.2 M | floor |
+| Ragequit, hidden | 205,264 B, 14.58 M (`poolAuth` included) | 14,541,720 (`U1`); a single-key `mldsa65` verdict 14,754,712; an opening token with an EOA verdict 14,756,760, with an `mldsa65` verdict 14,963,608; Poseidon2 `C0` up to 15,102,872 | ≥ 1,674,344 | as step B | floor |
 | Exclusion | — | ≈ 9.2 M (64 compressions at 142,423 [measured]); where `poolAssocStep() = 2` ≈ 4.4 M (stored nodes, 32 compressions at the Poseidon2 matrix) [estimate] | ≈ 7.5 M | ≈ 0 | standard |
 | Exclusion, relayed (`mtxPqzPoolExclude`, CTR-GOV-34) | — | the row above + the router's pipeline ≈ 0.1 M + the holder's signature (an `mldsa65` holder ≈ 0.24 M on the ML-DSA precompile, ≈ 5.81 M cached without it) + the path's calldata (2,048 B, ≈ 0.03 M standard) [estimate]: ≈ 9.6 M where `poolAssocStep() = 1` (the precompile is there), ≈ 10.4 M where 2 | ≥ 6.4 M | ≈ 0.1 M (the router's nonce slot on first use) | standard |
 | ASP root (`mtxPoolPostAspRoot`) | — | ≈ 0.05 M (the struct and a ring write) + the ASP's signature (≈ 0.24 M on the precompile, ≈ 5.81 M cached without it) [estimate] | ≥ 10.9 M | ≈ 0.1 M for each of the first 30 ring slots | standard |
 
-Other sets (spike, L3, plus the byte table; the rows the key chain moves with it, each ≈ +0.06–0.10 M): `n2048-kmax1024`
-merged 214,408 B / 14.84 M → ≈ 14.98–15.02 M (≈ 1.76–1.80 M headroom; worst `PRECOMPILE` Cauchy row, a `CREATOR`
-pass, ≈ 15.2 M), step A with association ≈ 12.6 M, `R_NOTE_IN` ≈ 12.3 M, ragequit hidden ≈ 13.7 M;
-`n2560-kmax16384` step A 197,604 B / 12.70 M → ≈ 12.9 M (association ≈ 14.4 M), step B 228,604 B / 15.99 M → ≈ 16.05 M
-(0.73 M under; opening token ≈ 16.26 M, 0.52 M; with an `OFFCHAIN` `mldsa65` verdict ≈ 16.47 M, 0.31 M), `R_NOTE_IN`
-≈ 14.9 M, ragequit hidden 16.33 M → ≈ 16.48–16.52 M (≈ 0.26–0.30 M under; Codex ALL-21: ≈ 0.21 M below the earlier
-rows, which counted its signature twice), ≈ 16.69–16.73 M on an opening token with a 65-byte EOA verdict or on any
-token with an `OFFCHAIN` `mldsa65` verdict (≈ 0.05–0.09 M under: the customer-chain limit of ruling 17), **≈ 16.90–16.94 M
-on an opening token with an `mldsa65` verdict, over 2^24**
-(§18 Q7; key class and verification path are separate properties, Fable re-review R-7); the link transaction ≈ 16.05 M (step B's shape, ≈ 0.73 M under) and ≈ 24.6 M of state (16,100 B stored; 20,608 B is its `be8` size) [estimate]. The merged circuit at `n2560-kmax16384` is 18.03 M: two
+Other sets [computed: the floors at `max_proof_len` with the packed wire form and the counted ABI, Cauchy, `U1`,
+`PRECOMPILE` unless named]: `n2048-kmax1024` merged 14,893,976 (1,883,240 under; a `CREATOR` pass 15,012,760, the worst
+`PRECOMPILE` Cauchy row, 1,764,456 under), step A with association 12,682,136 (`LINEAGE`) and 12,821,400 (`CREATOR`),
+`R_NOTE_IN` 12,438,424, step B 13,044,632, the link transaction 13,007,768, ragequit hidden 13,558,680 (`LINEAGE`) and
+13,419,416 (`CREATOR`); `n2560-kmax16384` step A 13,144,984 (association 14,619,544 and 14,783,384; the dearest,
+Poseidon2 with association, the link commitment and a `CREATOR` pass, 16,268,184, 509,032 under), step B 15,975,320
+(801,896 under; a single-key `mldsa65` verdict 16,188,312, 588,904; an opening token with an EOA verdict 16,190,360,
+586,856, with an `mldsa65` verdict 16,397,208, 380,008), `R_NOTE_IN` 15,053,720 (1,723,496 under), ragequit hidden
+16,538,520 (`LINEAGE`, 238,696 under) and 16,374,680 (`CREATOR`, 402,536 under), on an opening token with a 65-byte EOA
+verdict 16,753,560 and 16,589,720 and on any token with a single-key `OFFCHAIN` `mldsa65` verdict 16,751,512 and
+16,587,672 (23,656 and 25,704 under with `LINEAGE`: the customer-chain limit of ruling 17; the Poseidon2 matrix under
+`LINEAGE` is open), **16,960,408 and 16,796,568 on an opening token with an `mldsa65` verdict, over 2^24**
+(§18 Q7; key class and verification path are separate properties, Fable re-review R-7); the link transaction
+15,936,408 (840,808 under) and ≈ 24.6 M of state (16,100 B stored; 20,608 B is its `be8` size). The merged circuit at
+`n2560-kmax16384` is 18.03 M on the spike's fields and 18,144,152 to 18,307,992 with the counted ABI: two
 transactions (PQP-28).
 
 - **The calibration** (PQP-53) sets every precompile price; at the design set the merged withdraw is `floor-bound`: the
@@ -1120,23 +1129,33 @@ transactions (PQP-28).
   an entry's total cannot take it (the SDK refuses by name, ARCH-POS-33's limits): step B's total is checked before
   step A, and the hidden ragequit's, which writes the same blob, when that payout is chosen.
 
-- **First inserts** (Codex ALL-23; the frontier part replaced 2026-12-07 by PQP-7's lazy rule): a frontier insert
-  writes one level's two slots and pays for those that were zero, at most 195,840 of state gas [computed, 2 × 97,920],
-  beyond the steady rows (which create only the leaf and, for the first 30 inserts, a root-ring entry). On the note
-  tree that happens at level `t`'s first use, index `2^t − 1`, the first insert (level 0) included. On the association
-  frontier (`poolAssocStep() = 1`) it can also happen later, since an exclusion can write `0^8` into `frontier[0]`
-  (PQP-37): insert leaf 0, exclude it at next index 1, insert leaves 1 and 2, and the insert at index 2 pays for both
-  slots again. Before the lazy rule the first insert created all 32 levels, ≈ 6.27 M [computed, 64 × 97,920]: the
-  spike measures 6,658,560 → 587,520 of state at index 0 on its harness (68 → 6 slots).
-  Where `poolAssocStep()` is 2 a write creates every node of its path not yet written, up to 33 (66 slots, ≈ 6.46 M
-  [computed, 66 × 97,920]) **at any insert, not only the first** (Codex RR-16: completions land in any order, so a step
-  2 into an untouched subtree of a non-empty tree allocates its path below the existing root). The SDK's inclusion check
-  (regular + state against the block, ARCH-POS-33) budgets that full path for every stored-node insert, and one fresh
-  frontier level for every insert whose index is not fixed when it is priced (controller call 43, as changed by the
-  lazy rule). A step 2 is always such an insert: step 1 reserves a leaf, not an index (PQP-7), so a step 2 priced at
-  index 62, which reuses level 0, lands at 63, level 6's first use, when another insert takes 62 before it. The two
-  budgets together are 6,658,560 [computed, 68 × 97,920], before the leaf, the ring, the logs and the other records.
-  Nothing is pre-initialised at creation, whose own creation must fit first.
+- <a id="fresh-slots"></a>**Fresh slots at landing** (Codex ALL-23, RR-16; controller call 43 as changed by the lazy
+  rule; 2026-12-07): an entry is priced before it lands, and other transactions can land first, so the SDK's inclusion
+  check (regular + state against the block, ARCH-POS-33) counts a slot as new unless it is non-zero in every state the
+  entry can land in. A place that only goes from unwritten to written is priced on the current state, since a later
+  landing only costs less: the counters (`nextIndex`, `rootCount`, `completionCount`, `spendCount`) and the note tree's
+  root ring while it fills (its first 29 inserts: `z_32` takes the first entry at creation, PQP-7). The slots an entry
+  creates wherever it lands are in its steady row: the leaf (2) and, where the entry writes them, `spendKey`, the
+  delivery entry, `pending[i]`, `entryPtr`, a non-zero `entryAuditorEpoch` and the per-nullifier, step-A and link
+  records. The places whose new slots depend on where the entry lands are budgeted in full for every entry that
+  writes them (PQP-7, PQP-9):
+
+  | Place | Written by | Budget | Why the current state does not bound it |
+  |---|---|---|---|
+  | the note frontier | every note insert | 2 slots | level `t`'s first use is index `2^t − 1`; step 1 reserves a leaf, not an index, so a step 2 priced at index 62, which reuses level 0, lands at 63, level 6's first use, when another insert takes 62 first |
+  | the association frontier (`poolAssocStep() = 1`) | step 1, the public deposit | 2 | as the note frontier; and an exclusion can write `0^8` into `frontier[0]` (PQP-37): insert leaf 0, exclude it at next index 1, insert leaves 1 and 2, and the insert at index 2 pays for both slots again |
+  | the stored association path (`poolAssocStep() = 2`) | step 2, the public deposit | 66 (33 nodes) | completions land in any order, so a step 2 into an untouched subtree of a non-empty tree allocates its path below the existing root |
+  | the association root ring | the entries that write the association tree | 2 | an exclusion restarts the window (PQP-37) |
+  | the completion log | step 2 | 1 | eight `uint32` to a slot: a new slot at position `8k`, or one entry later where the slot's first value is `depositNo` 0 |
+  | the spend log's `spendEvent` bytes | every withdraw and ragequit, step A, the link, step B | 1 | 32 to a slot; step A's and the link's own entries move step B's position |
+  | the recipient's queue header (`acct[ua][keyVersion]`, its `pendingCount` slot) | the merged withdraw, step B, the hidden ragequit | 1 | the first credit under a key version; the recipient can rotate its key after step A |
+  | each public balance paid | fees and public payouts | 1 per recipient, and 1 for `UA_POOL`'s ERC-20 balance when a recipient is a UA-ledger account | a balance can be emptied before the entry lands, and a deferred entry's fee recipient is named when it is sent |
+
+  The deferred entries' sums [computed, 97,920 a slot]: step 2 293,760 (3 slots), 6,952,320 where `poolAssocStep() = 2`
+  (71); step B 195,840 (2), 391,680 with `feeB > 0` (4); the link 391,680 after step A (its event, two recipients and
+  `UA_POOL`) and 489,600 after a public withdraw (three recipients). Before the lazy rule the first insert created all
+  32 frontier levels, ≈ 6.27 M [computed, 64 × 97,920]: the spike measures 6,658,560 → 587,520 of state at index 0 on
+  its harness (68 → 6 slots). Nothing is pre-initialised at creation, whose own creation must fit first.
 - **Initialisation:** the sink key is stored once per chain and set by the deploy script, ≈ 28 M of state gas
   (18,433 B) [estimate], not per token (owner 2026-12-01, review A-10); a token's creation reads its pointer from the
   release's environment, checks it against the expansion (PQP-5, under 1 M regular [estimate]) and must fit the chain's
@@ -1147,10 +1166,11 @@ Gas pins (forge, `isolate = true`) per entry and set move only with old → new 
 
 ### 10.1 After the Merkle hash op, lazy frontier writes and the packed wire form (SPECIFIED; figures [estimate] until the build measures)
 
-Owner 2026-12-07 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07). The table of §10 was computed with the Solidity insert that writes every zero-bit node and
-with `be8` ciphertexts in calldata; its regular figures stay as the record of that state until this layer's build
-measures its own. Where a figure here differs, this subsection holds. State gas counts against the block only,
-never against 2^24 (ARCH-POS-33).
+Owner 2026-12-07 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07). The standard-bound rows of
+§10's table were computed with the Solidity insert that writes every zero-bit node and stay the record of that state
+until this layer's build measures its own; its floor-bound rows and its other sets are the floors with this
+subsection's packed widths and counted ABI. Where a figure here differs, this subsection holds. State gas counts
+against the block only, never against 2^24 (ARCH-POS-33).
 
 **The insert** [measured, the insert spike §3, §5: its harness at `n2304-kmax4096`, which keeps digests in its own
 packing and stores no leaf; research code]:
@@ -1243,9 +1263,10 @@ verify price.
 **Other entries** [estimate, not recomputed by the spike]: a row whose standard side holds a frontier insert loses
 it on the op path: the public deposit ≈ 6.4 M → ≈ 1.2 M; step 1 under `CHAIN_DERIVED` with `poolAssocStep() = 1`
 ≈ 14.9 M → ≈ 9.7 M; a floor-bound row (step 2, the withdraws) keeps its floor. Step B, the hidden ragequit and the
-link lose the packed form's bytes at their floor (≈ 0.33 M at the design set). At `n2560-kmax16384` the hidden
-ragequit's Poseidon2 `C0` row, `over-cap` in `pool-ceilings.json` at 263,761 B, becomes 259,281 B on the same spike
-fields, a floor of 16,608,984, inside 2^24. The public ragequit carries no ciphertext and does not move.
+link lose the packed form's bytes at their floor (≈ 0.33 M at the design set; §10's rows hold them). At
+`n2560-kmax16384` the hidden ragequit's Poseidon2 `C0` row, `over-cap` in `pool-ceilings.json` at 263,761 B, is
+260,772 B with the packed form and the counted ABI (`U1`, `PRECOMPILE`), a floor of 16,704,408, 72,808 inside 2^24
+[computed]. The public ragequit carries no ciphertext and does not move.
 
 **The association tree's writes with `PATH`** (PQP-7) [estimate; `PATH` is not measured: its price is taken as
 `APPEND`'s spike figure at the design set, 88,000 Cauchy and 130,000 Poseidon2, and the EVM side of a stored-node
@@ -1254,7 +1275,7 @@ write as the ≈ 1.4 M that §10's ≈ 4.4 M leaves after its 32 Poseidon2 compr
 | Entry | Before (§10) | With `PATH` | Note |
 |---|---|---|---|
 | the stored-node association write alone (`poolAssocStep() = 2`) | ≈ 4.4 M (Poseidon2) | ≈ 1.5 M, either matrix | 64 slot reads, 66 slot writes, one call |
-| step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` | ≈ 15.2 M, standard | ≈ 13.2 M, floor-bound | the standard side ≈ 8.7 M: ≈ 12.35 M less the Cauchy insert, plus the note `APPEND` ≈ 0.4 M and the write ≈ 1.5 M |
+| step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` | ≈ 15.2 M, standard | 13,400,984, floor-bound | the standard side ≈ 8.7 M: ≈ 12.35 M less the Cauchy insert, plus the note `APPEND` ≈ 0.4 M and the write ≈ 1.5 M |
 | the `CHAIN_DERIVED` public deposit | ≈ 12.1 M; ≈ 14.8 M | ≈ 1.5 M where `poolAssocStep() = 1` (two `APPEND`s; ≈ 12.1 M before); ≈ 8.3 M where 2 (≈ 14.8 M before) | where 2 the chain has no ML-DSA precompile: the ML-DSA-65 signature by the Solidity verifier, ≈ 5.81 M, remains |
 | exclusion, `poolAssocStep() = 1` | ≈ 9.2 M (64 Solidity compressions) | ≈ 0.3 M | two calls, ≈ 0.1 M of entry and writes |
 | exclusion, `poolAssocStep() = 2` | ≈ 4.4 M | ≈ 1.5 M | one call, the stored nodes rewritten |
@@ -1388,7 +1409,8 @@ secret saves no decapsulation, only one AEAD that already rejects). **`creatorMe
 sealed with AES-256-GCM-SIV under the creator memo key (PQP-90; zero nonce, single-use key, AAD `chainUid ‖ token ‖
 id`, `id` as in PQP-90): 81 B, on every non-empty delivery, so the depositor of a deposit for another owner completes step 2 and, under
 `CREATOR`, ragequits after a reinstall. The record never names the recipient (the KEM's key-indistinguishability is an
-assumption, as ZAP-55); the contract checks lengths only and stores it (SSTORE2, ≈ 1,930 B). Self-deposits and kept
+assumption, as ZAP-55); the contract checks lengths only and stores it (SSTORE2, ≈ 1.8 KB: the three fields' 1,814 B and
+the scheme byte, its framing as built). Self-deposits and kept
 change notes need none.
 
 ## 23. Families other than EVM (PLANNED)
