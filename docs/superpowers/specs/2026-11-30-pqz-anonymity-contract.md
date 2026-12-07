@@ -88,9 +88,10 @@ whose precompile passes op 6 and answers op 13 with another word, e.g. `…00` b
 rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among them: it reverts `SelfTestFailed`
 whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 13 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
-activation has no pool for ever, with no error; the pool release is therefore published on a chain only after that
-chain's pool schedule is in force, and its approval is created only then
-([public-wraps spec](2026-12-04-public-wraps.md#PWR-16); PQP-120 states the order).
+activation has no pool for ever, with no error; a pool release whose env names a `PqzKeyVerifier` is therefore
+published on a chain only after that chain's pool schedule is in force, and its approval is created only then
+([public-wraps spec](2026-12-04-public-wraps.md#PWR-16), which also says what a release with the zero-dependency env
+needs: it has no silent case; PQP-120 states the order).
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-2](2026-12-04-public-wraps.md#PWR-2)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a

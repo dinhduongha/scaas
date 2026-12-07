@@ -4457,9 +4457,12 @@ each kind is UNAUDITED until an audit round covers it. **Gas:** every `PRECOMPIL
 the field alone pays one more precompile call, the pool self-test op 13 (`poolSelftestGas`, not priced yet; the
 smallest row's price, 2,012,000 on the SCaaS testnet schedule, where the schedule has no pool rows and the token then
 gets no pool); the creation gas pins move with the pool release. **The silent case:** a chain whose precompile passes
-op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; the
-pool release is approved and published on a chain only after its pool schedule is active at the head block; anyone
-with a live approval publishes, so the order is bound to the approval.
+op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; a
+pool release of kinds 4 / 5 whose env names a `PqzKeyVerifier` is approved and published on a chain only after its
+pool schedule is active at the head block; anyone with a live approval publishes, so the order is bound to the
+approval. A release with the zero-dependency env (a chain without the precompile) has no silent case: a `PRECOMPILE`
+creation reverts there and an `OFFCHAIN` token is never `DEFAULT`-eligible, so it is approved on the sink pointer
+check alone (the scope stated 2026-12-07 after the Codex spec review; the rule's reason is unchanged, PWR-16).
 **Source.** Owner ruling 2026-12-04: the pool is on by default when the token is eligible, on kinds 2 / 3 and 4 / 5,
 the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own parameters, 2 off; the two eligibility
 lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
@@ -5772,6 +5775,10 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool. Nor
   on a PQZ wrap nobody can key: a public PQZ creation whose env registry has no home for the PQZ key kind `0x0142`,
   or whose `0x0142` verifier is not of the release's set, reverts `PublicWrapNeedsKeyKind` (spec review 2026-12-04).
+  Nor on a Zether wrap nobody can shield into: a public Zether creation whose env registry has no home for the Zether
+  account kind `0x0141` reverts `PublicWrapNeedsKeyKind(0x0141)` (Codex spec review 2026-12-07, a controller ruling;
+  owner: no). The approval of a kind 5 pool release whose env names a `PqzKeyVerifier` is created only after one PQZ
+  key has been registered and proven on the env's registry line (the same review; PWR-16).
 - **Size.** The entry does not fit `OpenFactory`'s size line (measured: 36,799 B against 35,286 B). The lever is two
   moves of factory code into its linked library `OpenFactoryLib`, both taken: (a) the creation engine (`_instance`,
   `_index`, the rest of `_create`), working on the factory's index through a struct storage pointer, never a
