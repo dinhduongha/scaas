@@ -197,7 +197,9 @@ pub fn path32(
     bits: &[V; DEPTH],
     sibs: &[D8; DEPTH],
 ) -> [V; 8] {
-    let mut cur = leaf.clone();
+    // each level's input and output by its virtual slots in the circuit cache's factored build (`B::name`, owner
+    // 2026-12-07): a level's forms otherwise carry every earlier level's terms
+    let mut cur: [V; 8] = std::array::from_fn(|j| b.name(&leaf[j]));
     for (i, (bit, sib)) in bits.iter().zip(sibs).enumerate() {
         let sib = frees8(b, sib);
         let s = if i == 0 && cheat!(PathSel) {
@@ -210,7 +212,8 @@ pub fn path32(
         let p: [V; 8] = std::array::from_fn(|j| b.mul(&sel, &sib[j].sub(&cur[j])));
         let l: [V; 8] = std::array::from_fn(|j| cur[j].add(&p[j]));
         let r: [V; 8] = std::array::from_fn(|j| sib[j].sub(&p[j]));
-        cur = compress(b, m, &l, &r);
+        let out = compress(b, m, &l, &r);
+        cur = std::array::from_fn(|j| b.name(&out[j]));
     }
     cur
 }

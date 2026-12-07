@@ -200,7 +200,17 @@ pub struct B {
     /// constants, the triples and the big groups come out as a full build's, the terms come from the variant's
     /// [`CachedCircuit`]
     pub consts: bool,
+    /// the pool circuit cache's factored build (`circuit_cache::build_shape`, owner 2026-12-07): [`B::name`] gives a
+    /// form of two or more terms a virtual slot `VIRT + x` whose terms are `virt[x]`, so every constraint that uses it
+    /// carries one term instead of the whole form; the verifier's combination weighs the virtual slot once and then
+    /// scatters its weight to the terms ([`CachedCircuit::virt`]). Never in a prover's build or the reference
+    pub factor: bool,
+    pub virt: Vec<Vec<(usize, Fq)>>,
 }
+
+/// the first virtual slot of a factored build ([`B::factor`]): above every real slot (`m l` stays far below 2^48),
+/// so a form's virtual terms sort after its real ones; [`CachedCircuit::new`] moves them to `m l + x`
+pub const VIRT: usize = 1 << 48;
 
 /// review P-C: the witness rows and the ring forms' values are cleared on every exit (`lib.rs` `Wipe`)
 impl Wipe for B {
@@ -232,6 +242,8 @@ impl B {
             layout,
             honest: true,
             consts: false,
+            factor: false,
+            virt: vec![],
         }
     }
     pub fn m(&self) -> usize {
@@ -297,6 +309,19 @@ impl B {
         let (r, c) = self.col(G::Bit);
         let s = self.put(r, c, v);
         self.sv(s, v)
+    }
+    /// `v` itself, or in a factored build ([`B::factor`]) a form of one virtual slot holding `v`'s terms (its constant
+    /// and value kept): the same constraints once each virtual slot is expanded, so the same combination
+    pub fn name(&mut self, v: &V) -> V {
+        if !self.factor || v.t.len() < 2 {
+            return v.clone();
+        }
+        self.virt.push(v.t.clone());
+        V {
+            t: vec![(VIRT + self.virt.len() - 1, Fq::ONE)],
+            k: v.k,
+            v: v.v,
+        }
     }
     /// `a = b` as linear forms
     pub fn eq(&mut self, a: &V, b: &V) {
@@ -621,7 +646,9 @@ impl B {
             Ok(v)
         }
         let mut own: Vec<Option<Vec<F4>>> = filled(m, None)?;
-        let mut acc = filled(m * ell, Acc4::default())?;
+        // the real slots, then the cached circuit's virtual slots ([`CachedCircuit::virt`])
+        let nv = cache.map_or(0, |(kp, _)| kp.virt.len());
+        let mut acc = filled(m * ell + nv, Acc4::default())?;
         let mut rhs = F4::ZERO;
         let mut w = rho;
         let mut n = 1u64;
@@ -730,7 +757,22 @@ impl B {
                 n += 1;
             }
         }
-        for (s, a) in acc.iter().enumerate() {
+        // the virtual slots, last first: each one's weight to its terms (real slots and earlier virtual slots only, so
+        // a virtual slot's weight is whole before it is scattered). Field arithmetic is exact: every real slot gets the
+        // sum the expanded forms give it
+        if let Some((kp, _)) = cache {
+            for (x, f) in kp.virt.iter().enumerate().rev() {
+                let a = acc[m * ell + x];
+                if a.is_zero() {
+                    continue;
+                }
+                let g = a.get();
+                for &(s, c) in f.iter() {
+                    acc[s].add(&g, c);
+                }
+            }
+        }
+        for (s, a) in acc.iter().enumerate().take(m * ell) {
             // a slot no term reached: zero, no reduction (spike C `RecSkip`)
             if rec && a.is_zero() {
                 continue;
@@ -769,6 +811,9 @@ pub struct CachedCircuit {
     pub salt: [Vec<(usize, usize, Fq)>; 2],
     /// per ring block: its `x` forms' and `extra` forms' terms
     pub rings: Vec<(Vec<Form>, Vec<Form>)>,
+    /// the factored build's virtual slots ([`B::name`], owner 2026-12-07): slot `m l + x` stands for `virt[x]`'s terms,
+    /// which are real slots and virtual slots below `m l + x` only; any form above may carry virtual slots
+    pub virt: Vec<Form>,
 }
 
 /// one linear form's terms `(slot, coefficient)`, stored once per process for every equal form of every variant (the
@@ -806,10 +851,16 @@ impl CachedCircuit {
     /// has a salt); `None` if a unit build differs from `base` in anything but its linear terms
     pub fn new(base: &B, unit: Option<[B; 2]>) -> Option<CachedCircuit> {
         let terms = |v: &[V]| v.iter().map(|x| x.t.clone()).collect::<Vec<_>>();
-        let forms = |v: &[V]| v.iter().map(|x| intern(&x.t)).collect::<Vec<_>>();
+        // a virtual slot VIRT + x moved to m l + x (above every real slot: the terms' order is kept)
+        let top = base.m() * base.ell;
+        let re = |s: usize| if s >= VIRT { top + (s - VIRT) } else { s };
+        let form =
+            |t: &[(usize, Fq)]| intern(&t.iter().map(|&(s, c)| (re(s), c)).collect::<Vec<_>>());
+        let forms = |v: &[V]| v.iter().map(|x| form(&x.t)).collect::<Vec<_>>();
         let mut salt = [vec![], vec![]];
         for (i, u) in unit.iter().flatten().enumerate() {
             let same = u.m() == base.m()
+                && u.virt == base.virt
                 && u.triples == base.triples
                 && u.lin.len() == base.lin.len()
                 && u.rings.len() == base.rings.len()
@@ -826,19 +877,26 @@ impl CachedCircuit {
                     k: Fq::ZERO,
                     v: Fq::ZERO,
                 };
-                salt[i].extend(f(&a.0).sub(&f(&b.0)).t.into_iter().map(|(s, c)| (e, s, c)));
+                salt[i].extend(
+                    f(&a.0)
+                        .sub(&f(&b.0))
+                        .t
+                        .into_iter()
+                        .map(|(s, c)| (e, re(s), c)),
+                );
             }
         }
         Some(CachedCircuit {
             m: base.m(),
             triples: base.triples.clone(),
-            lin: base.lin.iter().map(|x| intern(&x.0)).collect(),
+            lin: base.lin.iter().map(|x| form(&x.0)).collect(),
             salt,
             rings: base
                 .rings
                 .iter()
                 .map(|r| (forms(&r.x), forms(&r.extra)))
                 .collect(),
+            virt: base.virt.iter().map(|t| form(t)).collect(),
         })
     }
 
@@ -851,6 +909,7 @@ impl CachedCircuit {
                 .iter()
                 .map(|(x, e)| x.len() + e.len())
                 .sum::<usize>())
+            + 16 * self.virt.len()
             + self.triples.len() * 24
             + self.salt.iter().map(|x| x.len() * 24).sum::<usize>()
     }
@@ -861,6 +920,7 @@ impl CachedCircuit {
         self.lin
             .iter()
             .chain(self.rings.iter().flat_map(|(x, e)| x.iter().chain(e)))
+            .chain(&self.virt)
             .filter(|f| seen.insert(std::sync::Arc::as_ptr(f) as *const u8))
             .map(|f| f.len() * std::mem::size_of::<(usize, Fq)>() + 16)
             .sum()

@@ -1052,11 +1052,24 @@ fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
 /// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat,
 /// [`prove`]); `None` also for a witness not of the statement's shape ([`fits`])
 fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
-    build_mode(s, w, ell, honest, false)
+    build_mode(s, w, ell, honest, false, false)
+}
+
+/// the zero witness's build of `s` with its large path forms on virtual slots ([`B::factor`]): the pool circuit
+/// cache's input (`circuit_cache::build_shape`), never proved and never checked
+pub(crate) fn build_factored(s: &PoolStmt, ell: usize) -> Option<B> {
+    build_mode(s, None, ell, false, false, true)
 }
 
 /// [`build_with`]; `consts`: the verifier's constants-only pass over a cached circuit ([`B::consts`])
-fn build_mode(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool, consts: bool) -> Option<B> {
+fn build_mode(
+    s: &PoolStmt,
+    w: Option<&Wit>,
+    ell: usize,
+    honest: bool,
+    consts: bool,
+    factor: bool,
+) -> Option<B> {
     #[cfg(feature = "test-hooks")]
     BUILDS.with(|c| c.set(c.get() + 1));
     let m = matrix(&s.header.psid)?;
@@ -1074,6 +1087,7 @@ fn build_mode(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool, consts: b
     let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
     b.consts = consts;
+    b.factor = factor;
     let c1 = c_flag(s);
     match (&s.body, w) {
         (Body::Withdraw(x), Wit::Withdraw(w)) => withdraw(&mut b, m, &x.into(), w),
@@ -1382,7 +1396,7 @@ pub fn comb_pair(
     let ((n, f), m) = from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid))?;
     let k = circuit_cache::shape(n, f, m, ell).ok()??;
     let full = build(&s, None, ell)?.comb_reference(rho).ok()?;
-    let b = build_mode(&s, None, ell, false, true)?;
+    let b = build_mode(&s, None, ell, false, true, false)?;
     same_shape(&b, k);
     let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
     Some((full, b.comb_with(Some((k, salt)), rho).ok()?))
@@ -1454,7 +1468,7 @@ fn verify_cached(
     drop(crate::try_vec::<u8>(BUILD_RESERVE)?);
     #[cfg(feature = "stage-clock")]
     let t0 = std::time::Instant::now();
-    let Some(b) = build_mode(s, None, p.ell, false, true) else {
+    let Some(b) = build_mode(s, None, p.ell, false, true, false) else {
         return Ok(false);
     };
     #[cfg(feature = "stage-clock")]

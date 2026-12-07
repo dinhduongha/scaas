@@ -48,7 +48,7 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
 
 /// The pool circuit cache (owner 2026-12-07): makes the pool verifier's cached circuits once per process
 /// (`pqzh_ligero::pool::circuit_cache`, its provider chosen by pqz-ffi's feature `pool-circuit-cache-{preload,on-demand,file,off}`, preload when
-/// none is named): preload builds all 62 (56 to 58 MiB resident at the sets with a pool); file loads them from the file
+/// none is named): preload builds all 62 (37 to 40 MiB resident at the sets with a pool since the path factoring); file loads them from the file
 /// named by the environment variable `PQZ_POOL_CIRCUIT_FILE` (its keccak256 pinned per set in the library); on-demand and off
 /// make nothing here. Called by op 13 ([`crate::selftest::pool_digest`], the node plugin's start-up probe), so a node
 /// holds them before any priced call. `Err(NodeFault)` if they could not be made: the pool verify then refuses every

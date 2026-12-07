@@ -179,7 +179,8 @@ fn pool_verifier_out_of_memory_is_a_fault() {
 }
 
 /// L0 review group 3 (mutant rv3-comb-acc-infallible): memory taken after the precheck's release. Unarmed, the largest
-/// request after it is the combination's accumulator (`m ell` Acc4 of four u128, 64 B), and the peak before it stays
+/// request after it is the combination's accumulator (`m ell` real and the cached circuit's virtual slots, Acc4 of
+/// four u128, 64 B), and the peak before it stays
 /// below the bytes live with it (the window: the build fits, the accumulator does not); armed with a headroom in that
 /// window, WITHDRAW-HIDDEN C1U1 P2's verify is `Err(NodeFault)`, never an abort; disarmed, `Ok(true)` again
 #[test]
@@ -208,9 +209,18 @@ fn pool_comb_after_precheck_is_a_fault() {
     );
     let p = Params::proven();
     let rows = rel::rows_of(x.op, &st, &p).expect("rows");
+    // the real slots, then the cached circuit's virtual slots (the path factoring, owner 2026-12-07; was `rows ell`)
+    let nv = pqzh_ligero::pool::circuit_cache::shape(
+        PoolName::WithdrawHidden,
+        c1u1,
+        PoolMatrix::P2,
+        p.ell,
+    )
+    .expect("the cached circuits")
+    .map_or(0, |k| k.virt.len());
     assert_eq!(
         big,
-        rows * p.ell * 64,
+        (rows * p.ell + nv) * 64,
         "the largest request after the precheck is the accumulator"
     );
     assert!(

@@ -26,7 +26,8 @@ MUTANTS = [
     ),
     (
         "rv3-comb-acc-infallible",
-        [(CSF, "let mut acc = filled(m * ell, Acc4::default())?;", "let mut acc = vec![Acc4::default(); m * ell];")],
+        # re-anchored at the path factoring (the virtual slots after the real ones)
+        [(CSF, "let mut acc = filled(m * ell + nv, Acc4::default())?;", "let mut acc = vec![Acc4::default(); m * ell + nv];")],
         T,
         "memory allocation of",
     ),

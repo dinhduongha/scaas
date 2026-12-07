@@ -5,16 +5,22 @@
 //! the allocator is armed).
 #![cfg(feature = "bench")]
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use pqzh_ligero::client::setup;
 use pqzh_ligero::{prove, try_verify, Form, Oom, Params};
 
 struct Cap;
 static LIMIT: AtomicUsize = AtomicUsize::new(usize::MAX);
+/// the largest request while RECORD is set: the verifier's peak single allocation
+static RECORD: AtomicBool = AtomicBool::new(false);
+static LARGEST: AtomicUsize = AtomicUsize::new(0);
 
 unsafe impl GlobalAlloc for Cap {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        if RECORD.load(Ordering::SeqCst) {
+            LARGEST.fetch_max(l.size(), Ordering::SeqCst);
+        }
         if l.size() >= LIMIT.load(Ordering::SeqCst) {
             return std::ptr::null_mut();
         }
@@ -49,5 +55,25 @@ fn verifier_out_of_memory_is_a_fault() {
             })
             .to_vec();
         assert_eq!(r, [Ok(true), Ok(true), Err(Oom), Err(Oom)], "{f:?}");
+        // the boundary: the verifier's largest single request (since eta_pow below 200 kB) refused is a fault, one
+        // byte more is a verdict
+        LARGEST.store(0, Ordering::SeqCst);
+        RECORD.store(true, Ordering::SeqCst);
+        assert_eq!(try_verify(f.op(), st, &pf, &p), Ok(true));
+        RECORD.store(false, Ordering::SeqCst);
+        let peak = LARGEST.load(Ordering::SeqCst);
+        eprintln!("oom {f:?}: the verifier's largest request {peak} B");
+        assert!(peak < 200_000, "{f:?}: peak {peak}");
+        let at = |limit: usize| {
+            LIMIT.store(limit, Ordering::SeqCst);
+            let r = try_verify(f.op(), st, &pf, &p);
+            LIMIT.store(usize::MAX, Ordering::SeqCst);
+            r
+        };
+        assert_eq!(
+            (at(peak + 1), at(peak)),
+            (Ok(true), Err(Oom)),
+            "{f:?} at {peak}"
+        );
     }
 }

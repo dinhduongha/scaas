@@ -19,7 +19,7 @@
 
 use super::cs::{intern, interned, CachedCircuit, Form, B};
 use super::hash::PoolMatrix;
-use super::rel::{build, salt_mut, salt_of, zero_stmt};
+use super::rel::{build_factored, salt_mut, salt_of, zero_stmt};
 use crate::fq::Fq;
 use pqz_stmt::pool::{Flags, PoolName, OP_TAGS};
 
@@ -111,11 +111,11 @@ pub fn ready(ell: usize) -> bool {
 /// with each salt word 1 ([`CachedCircuit::new`])
 pub fn build_shape(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<CachedCircuit> {
     let z = zero_stmt(n, f, m);
-    let base = build(&z, None, ell)?;
+    let base = build_factored(&z, ell)?;
     let unit = |i: usize| -> Option<B> {
         let mut s = zero_stmt(n, f, m);
         *salt_mut(&mut s)?.get_mut(i)? = 1;
-        build(&s, None, ell)
+        build_factored(&s, ell)
     };
     let unit = match salt_of(&z) {
         Some(_) => Some([unit(0)?, unit(1)?]),
@@ -140,15 +140,15 @@ pub fn build_all(ell: usize) -> Result<Vec<[Option<CachedCircuit>; 2]>, CircuitC
     Ok(all)
 }
 
-/// the shapes' reserve, checked once before all are built or loaded (as `rel::BUILD_RESERVE`): 56 to 58 MiB resident
-/// at the three sets with a pool after the exact dedup, measured 2026-12-07 (`pqz-core/research/pool-gap --shapes`),
-/// plus one variant's build ([`rel::BUILD_RESERVE`](super::rel::BUILD_RESERVE)) while they are made
+/// the shapes' reserve, checked once before all are built or loaded (as `rel::BUILD_RESERVE`): 37 to 40 MiB resident
+/// at the three sets with a pool after the exact dedup and the path factoring (56 to 58 MiB before it), measured
+/// 2026-12-07 (`pqz-core/research/pool-gap --shapes`), plus one variant's build ([`rel::BUILD_RESERVE`](super::rel::BUILD_RESERVE)) while they are made
 pub const ALL_RESERVE: usize = 96 << 20;
 
 // ---- the file format (circuit-cache-file's bytes; `src/bin/pool_circuit_file.rs` writes them per set) ----
 
-/// the format's magic, its version in the last byte (2: the forms table, the exact dedup)
-pub const MAGIC: &[u8; 8] = b"PQZKEPT\x02";
+/// the format's magic, its version in the last byte (2: the forms table, the exact dedup; 3: the virtual slots)
+pub const MAGIC: &[u8; 8] = b"PQZKEPT\x03";
 
 /// keccak256 of this set's file (`pool_circuit_file <set>`), pinned in the library: `None` = no file pinned, a
 /// circuit-cache-file build refuses ([`CircuitCacheError::FileUnpinned`]). A new file (a new shape, a format change) moves its pin
@@ -156,8 +156,8 @@ pub const FILE_DIGEST: Option<[u8; 32]> = None;
 
 /// The exact bytes of `all` at `ell` (little-endian): `MAGIC ‖ u32 ell ‖ u32 count`, the forms table `u32 forms` then per
 /// form (each distinct form once, in first use order) `u32 len` and `(u64 slot, u64 coefficient)` each, then per
-/// variant and matrix `u8 present` and, if present, `u64 m ‖ triples (u32 count, 3 x u64 each) ‖ lin (u32 count, u32
-/// form id each) ‖ salt (2 x (u32 count, (u64 constraint, u64 slot, u64 coefficient) each)) ‖ rings (u32 count, per
+/// variant and matrix `u8 present` and, if present, `u64 m ‖ triples (u32 count, 3 x u64 each) ‖ virt (u32 count, u32
+/// form id each) ‖ lin (u32 count, u32 form id each) ‖ salt (2 x (u32 count, (u64 constraint, u64 slot, u64 coefficient) each)) ‖ rings (u32 count, per
 /// ring x ids ‖ extra ids, each a u32 count and u32 form ids)`. Forms are one when they are the same [`Form`] (one
 /// [`intern`]ed form per content)
 pub fn serialise(all: &[[Option<CachedCircuit>; 2]], ell: usize) -> Vec<u8> {
@@ -170,8 +170,9 @@ pub fn serialise(all: &[[Option<CachedCircuit>; 2]], ell: usize) -> Vec<u8> {
     let mut table: Vec<&Form> = vec![];
     for k in all.iter().flatten().flatten() {
         for f in k
-            .lin
+            .virt
             .iter()
+            .chain(&k.lin)
             .chain(k.rings.iter().flat_map(|(x, e)| x.iter().chain(e)))
         {
             if let std::collections::hash_map::Entry::Vacant(e) = ids.entry(key(f)) {
@@ -206,6 +207,7 @@ pub fn serialise(all: &[[Option<CachedCircuit>; 2]], ell: usize) -> Vec<u8> {
         for &(a, b, c) in &k.triples {
             [a, b, c].iter().for_each(|&x| u64le(&mut o, x as u64));
         }
+        list(&mut o, &k.virt);
         list(&mut o, &k.lin);
         for s in &k.salt {
             u32le(&mut o, s.len());
@@ -230,7 +232,8 @@ pub fn digest(bytes: &[u8]) -> [u8; 32] {
 }
 
 /// [`serialise`]'s inverse at `ell`: every count and length checked against the bytes left, every form id in the
-/// table, every slot below its variant's rows and every coefficient below q; the variants' entries, nothing after
+/// table, every slot below its variant's rows and virtual slots (a virtual slot's own form below itself) and every
+/// coefficient below q; the variants' entries, nothing after
 /// them. The forms are [`intern`]ed (shared with any equal form of the process)
 pub fn deserialise(
     bytes: &[u8],
@@ -330,6 +333,17 @@ pub fn deserialise(
             let triples = (0..nt)
                 .map(|_| Ok((r.slot(m)?, r.slot(m)?, r.slot(m)?)))
                 .collect::<Result<Vec<_>, CircuitCacheError>>()?;
+            // the virtual slots: slot m l + x's form reaches real slots and virtual slots below it only
+            let nv = r.count(4)?;
+            let mut virt = Vec::with_capacity(nv);
+            for x in 0..nv {
+                let (f, top) = table.get(r.u32()?).ok_or(CircuitCacheError::FileFormat)?;
+                if *top > slots + x {
+                    return Err(CircuitCacheError::FileFormat);
+                }
+                virt.push(f.clone());
+            }
+            let slots = slots + nv;
             let lin = r.list(&table, slots)?;
             let mut salt = [vec![], vec![]];
             for s in &mut salt {
@@ -354,6 +368,7 @@ pub fn deserialise(
                 lin,
                 salt,
                 rings,
+                virt,
             });
         }
         all.push(pair);
