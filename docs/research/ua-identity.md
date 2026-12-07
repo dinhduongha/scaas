@@ -27,22 +27,22 @@ repository at `d3f777e6`; **[inference]** this note's reasoning; **[estimate]** 
 
 Facts, from `docs/contracts/accounts.md` §1.3–1.8 and `clients/ua-rs/src/lib.rs` [repo]:
 
-- **CTR-UA-02** — a native single-key account's id is its native address / key; every other kind is
+- **CTR-UA-0002** — a native single-key account's id is its native address / key; every other kind is
   `UA = keccak256(keccak256(kind_tag) ‖ key_data)` with `kind_tag = "scaas.ua.<name>.v<n>"` (`ua_of`).
-- **CTR-UA-03** — ids are 32 bytes. A derived id must have a non-zero top 96 bits (`UAIdInNativeSpace`, honest
+- **CTR-UA-0003** — ids are 32 bytes. A derived id must have a non-zero top 96 bits (`UAIdInNativeSpace`, honest
   probability 2^-96; `derive_ua`). 20-byte native ids (EVM, Cosmos secp256k1) are left-zero-padded (`native_id`), so on
   those families `id >> 160` separates native from derived. On families whose native ids are 32 bytes (Solana, Aptos,
   Sui, Soroban, GRAM, 32-byte Cosmos accounts) native and derived ids **share one space**; records there store an
   explicit `owner_kind` and dispatch by kind, never by shape. Canonical text form: lower-case hex, the 20-byte form for
   top-96-zero values.
-- **CTR-UA-04** — keccak256 in every family, so a key gives the same derived id on every chain.
-- **CTR-UA-06** — native ids need no registration; every derived kind registers on each chain (PoP, one key one
+- **CTR-UA-0004** — keccak256 in every family, so a key gives the same derived id on every chain.
+- **CTR-UA-0006** — native ids need no registration; every derived kind registers on each chain (PoP, one key one
   purpose, typo protection: an unregistered derived id cannot receive). Since 2026-10-17 a native key may also register
   as a derived kind; its derived id differs from its native id and the two are **separate accounts** (a Phantom
   ed25519 key: Solana native id = `pk`, registered `ed25519` id = `keccak256(TAG(0x0102) ‖ pk)`).
-- **CTR-UA-10 / -11** — `keyOwner[keccak256(GROUP(g) ‖ canonical_pk)] → ua` per curve group, so one key has one
+- **CTR-UA-0010 / -0011** — `keyOwner[keccak256(GROUP(g) ‖ canonical_pk)] → ua` per curve group, so one key has one
   derived owner across all kinds of its group (`UAKeyInUse`).
-- **CTR-UA-16, CTR-PQZ-12 / -13** — `zether-bn254` (0x0140), `zether-bls12381` (0x0141) and `pqz-mlwe` (0x0142) are UA
+- **CTR-UA-0016, CTR-PQZ-0012 / -0013** — `zether-bn254` (0x0140), `zether-bls12381` (0x0141) and `pqz-mlwe` (0x0142) are UA
   kinds whose id is the hash of the encryption key, with an immutable `authRef` (0 = self for Zether; a PQ signing UA or
   a PQ-dominant `msig` for PQZ). They form the ZETHER kind set: never a receiver of public funds, never a signer
   through `requireAuthorized`.
@@ -51,7 +51,7 @@ The owner's sketch against these rules:
 
 | Sketch | Current rule | Difference |
 |---|---|---|
-| EOA pads into a UA | identical (CTR-UA-03, `native_id`) | none |
+| EOA pads into a UA | identical (CTR-UA-0003, `native_id`) | none |
 | Stellar `G…` 32-byte key is the UA | identical for the **native** kind `stellar-account` 0x0011 (and `solana-ed25519` 0x0010) | the same key **registered** as `ed25519` 0x0102 (on EVM, or on Stellar itself) gets a hashed id |
 | Zether → hash | identical (0x0140 / 0x0141 / 0x0142 ids are hashes of `Y` / `pk`) | the owner's R2 removes these ids altogether (§4) |
 | other kinds: hash if not a 32-byte key | every derived kind is hashed, 32-byte keys included | `ed25519`, `bip340` (x-only), `slhdsa128s` and a compressed bn254 `Y` would become raw |
@@ -120,12 +120,12 @@ On three families the native account outlives its first key [source]:
 If the registered `ed25519` id were the raw key, the same id would mean "the master key" on EVM and "whatever signers
 the account has now" on Stellar. A user who disables a leaked master key on Stellar would still lose everything that
 key controls under the same id on every other chain and in the Soroban UA ledger, and indexers would show one account
-where there are two authorities [inference]. Today's rule (CTR-UA-06, 2026-10-17) avoids this: the native id follows
+where there are two authorities [inference]. Today's rule (CTR-UA-0006, 2026-10-17) avoids this: the native id follows
 the native chain's authority, the derived id follows the key, and the ids differ.
 
 ### 3.5 Recommendation
 
-[recommendation] Keep CTR-UA-02 / -03 / -04 as they are: native ids as-is (20-byte padded, 32-byte raw), every
+[recommendation] Keep CTR-UA-0002 / -0003 / -0004 as they are: native ids as-is (20-byte padded, 32-byte raw), every
 derived kind hashed with its kind tag, 32-byte keys included. Reasons: one rule instead of two; the kind is in the id,
 so no surface can confuse schemes; native and derived authorities stay separate where native accounts rotate keys;
 it is the ADR-028 / Sui / Aptos practice. The owner's sketch is already the rule for native ids, which is where raw
@@ -154,25 +154,25 @@ Aztec both separate the signing / spending authority from the viewing key, as R1
 
 - Impossible for native ids: an EOA's or a `G…` account's id is fixed by its chain, so an EOA could never hold a
   confidential balance under its own id — against R2.
-- One signing key would have one id per encryption-key set; `keyOwner` (CTR-UA-11) allows the signing key one owner,
+- One signing key would have one id per encryption-key set; `keyOwner` (CTR-UA-0011) allows the signing key one owner,
   so either the second id is refused or the one-key-one-purpose map is loosened.
-- No gain the registry does not already give: ids are immutable records already (CTR-UA-15), so "the key cannot
+- No gain the registry does not already give: ids are immutable records already (CTR-UA-0015), so "the key cannot
   change" holds in (b) too. Aztec needs (a) because its address must be usable before any contract is deployed; a
-  SCaaS UA must register anyway before it can receive (CTR-UA-06).
+  SCaaS UA must register anyway before it can receive (CTR-UA-0006).
 
 ### 4.3 Option (b): an immutable attribute record
 
-`encKey[ua][scheme] → keyPtr`, written once by `attachEncKey`, never changed (CTR-UA-15 monotonic), with:
+`encKey[ua][scheme] → keyPtr`, written once by `attachEncKey`, never changed (CTR-UA-0015 monotonic), with:
 
 - **who may attach**: the UA itself — `requireAuthorized(ua, PURPOSE_ENC_KEY, attachDigest, auth)`; a native id signs
-  the EIP-712 `UAAuth` (CTR-UA-12), an `msig` its m-of-n — so nobody attaches a key to a victim's id;
+  the EIP-712 `UAAuth` (CTR-UA-0012), an `msig` its m-of-n — so nobody attaches a key to a victim's id;
 - **proof of knowledge** of the decryption secret over the same `attachDigest` (Zether: the Schnorr by `x` under the
   Zether tag; PQZ: `R_REG`), so nobody attaches someone else's public key (which would let them read nothing, but would
   claim the key and block its owner);
 - **uniqueness** (R3): `keyOwner[keccak256(GROUP(g) ‖ encKey)] → ua`, the existing map and groups (`bn254-g1`,
   `bls12381-g1`, `pqz-mlwe`); a second attach of the same key to any UA reverts `UAKeyInUse`. No new map is needed;
 - `attachDigest = keccak256(ENC_TAG ‖ chainKeyHash ‖ chainUid ‖ registry_id ‖ ua ‖ scheme)` — binds chain, registry,
-  UA and scheme, not the caller (as CTR-UA-07), so it is relayable and a front-runner gets the identical record.
+  UA and scheme, not the caller (as CTR-UA-0007), so it is relayable and a front-runner gets the identical record.
 
 ### 4.4 Effects of (b)
 
@@ -190,13 +190,13 @@ Aztec both separate the signing / spending authority from the viewing key, as R1
 
 **Multisig.** The decryption secret is one secret: whoever proves must hold all of it, so it is not m-of-n. For an
 `msig` UA the encryption key is a **view / prove key** held by one operator (or a key oracle, `conf_custody` in
-CTR-PQZ-13), and the m-of-n signature is the **authorization** of every spend over `authDigest`. That is today's
+CTR-PQZ-0013), and the m-of-n signature is the **authorization** of every spend over `authDigest`. That is today's
 `authRef = msig` split, kept; R3 additionally stops the operator from reusing that key for a second UA [inference].
 Threshold decryption for lattice or ElGamal keys exists but would change the proof relations; not proposed.
 
-**Storage per chain** [estimate]: EVM SSTORE2 of 16,384 B ≈ 3.3 M gas (CTR-PQZ-13, unchanged — the same bytes move
+**Storage per chain** [estimate]: EVM SSTORE2 of 16,384 B ≈ 3.3 M gas (CTR-PQZ-0013, unchanged — the same bytes move
 from a kind record to an attribute record), 64 / 128 B for Zether as today. PQZ runs where its precompile passes the self-test (today the SCaaS
-testnet, CTR-PQZ-01) and Zether on EVM chains with EIP-2537 (CTR-ZTH-52), so no other family stores these records today. If a family ever does: Solana
+testnet, CTR-PQZ-0001) and Zether on EVM chains with EIP-2537 (CTR-ZTH-0052), so no other family stores these records today. If a family ever does: Solana
 rent-exempt deposit `(128 + 16,384) × 5,080` lamports ≈ 0.084 SOL for one PQZ key at the live rate
 ([near-algorand.md §5.1](near-algorand.md)); Sui and Aptos charge a per-byte storage fee into a refundable rebate /
 deposit on an object or resource, of the same order as their other records (not computed here).
@@ -224,7 +224,7 @@ Today `R_TX` row 1, `pk_f = A·s_f + e_f`, "shows the sender holds **the** key o
 
 ## 5. Classical-signing UAs carrying a PQZ key (owner's decision)
 
-CTR-PQZ-12 today requires a PQ `authRef` (`mldsa*`, `fndsa512`, `slhdsa128s`, or an `msig` whose non-PQ weight is below
+CTR-PQZ-0012 today requires a PQ `authRef` (`mldsa*`, `fndsa512`, `slhdsa128s`, or an `msig` whose non-PQ weight is below
 its threshold) [repo]. Under (b) the same rule becomes "which UA kinds may attach a `pqz-mlwe` key". The trade-off,
 stated only [inference]:
 
@@ -251,7 +251,7 @@ attach        ua native or registered SIGNING (an unregistered derived id: UANot
               encKey canonical; keyOwner[keccak256(GROUP(g) ‖ encKey)] free → set to ua      (R3, UAKeyInUse)
               PoK(scheme, encKey, attachDigest)                                                (Zether Schnorr by x; R_REG)
               requireAuthorized(ua, PURPOSE_ENC_KEY, attachDigest, auth)                      (native: EIP-712 UAAuth)
-              scheme rule: pqz-mlwe per §5; zether-bls12381 refused for a bls12381-minsig UA (CTR-UA-16's DDH rule)
+              scheme rule: pqz-mlwe per §5; zether-bls12381 refused for a bls12381-minsig UA (CTR-UA-0016's DDH rule)
               encKey[ua][scheme] empty → SSTORE2(encKey); never rewritten                     (UAEncKeySet)
 spend         proof over a statement built from encKeyOf(ua, scheme) + requireAuthorized(ua, PURPOSE_ZETHER_AUTH,
               authDigest, auth) — the same check as every other UA operation
@@ -285,16 +285,16 @@ Choices inside the design, all [recommendation]:
   "attached once, before the first confidential use". Making it a `register` argument as well would be a second path to
   the same record.
 - **Keep the scheme numbers 0x0140–0x0142** as encryption-scheme ids, so vectors and tags (`scaas.ua.zether-bn254.v1`
-  as the PoK tag, the PQZ seed `info` of CTR-PQZ-13) keep their bytes where the meaning is unchanged; the ids move
+  as the PoK tag, the PQZ seed `info` of CTR-PQZ-0013) keep their bytes where the meaning is unchanged; the ids move
   out of the UA kind table into an "encryption schemes" table. All chains are test-only, so nothing needs to stay
   compatible.
 - **Drop `self` mode.** A Zether user needs a signing UA (an EOA suffices); one ECDSA check per spend (≈ 3 k gas)
   buys a single authorization path and `survivesEncKeyLeak` for everyone.
-- **No rotation, no slots.** One key per (UA, scheme), immutable; a new key means a new signing UA, as CTR-UA-13.
+- **No rotation, no slots.** One key per (UA, scheme), immutable; a new key means a new signing UA, as CTR-UA-0013.
 
 What it removes: `authRef` and `authPop` (record field, `register` arguments, `UAAuthRef`, purpose `authref`), the
 ZETHER kind set, `requireZetherAuthorized` and its `zkCovered` flag, the three ZETHER rows of the kind table, the
-"Zether UA cannot be a receiver" rules (CTR-UA-14 / -27), and most of CTR-ZTH-51 (the confidential account and its
+"Zether UA cannot be a receiver" rules (CTR-UA-0014 / -0027), and most of CTR-ZTH-0051 (the confidential account and its
 public side are now the same UA).
 
 ## 7. Migration impact
@@ -303,7 +303,7 @@ All chains are test-only (owner; mainnet 22776 not launched): redeploy, no compa
 
 | Area | Change |
 |---|---|
-| Specs | `contracts/accounts.md`: CTR-UA-06 (native ids may hold an attribute record), -07 (no `authRef`), -10 purpose table (`enc-key` in, `authref` out), -14, -15, -16 (rewritten as the attribute rule), -17 (`keyOf` → `encKeyOf`), -27, kind table and closed sets, `IUARegistry`; `contracts/zether.md` registry section, CTR-ZTH-50 / -51, the `authRef` table; `contracts/pq-zero-knowledge.md` CTR-PQZ-12 / -13, §6, §7.2, §7.4 row 1 wording, §7.7 (ids), §7.10; `decisions.md` entries for every changed rule |
+| Specs | `contracts/accounts.md`: CTR-UA-0006 (native ids may hold an attribute record), -07 (no `authRef`), -10 purpose table (`enc-key` in, `authref` out), -14, -15, -16 (rewritten as the attribute rule), -17 (`keyOf` → `encKeyOf`), -27, kind table and closed sets, `IUARegistry`; `contracts/zether.md` registry section, CTR-ZTH-0050 / -0051, the `authRef` table; `contracts/pq-zero-knowledge.md` CTR-PQZ-0012 / -0013, §6, §7.2, §7.4 row 1 wording, §7.7 (ids), §7.10; `decisions.md` entries for every changed rule |
 | Registry | `smartcontracts/evm/src/ua/UARegistry.sol`, `IUARegistry.sol`, `UAKinds.sol` (record without `authRef`, `attachEncKey`, `encKeyOf`, scheme table; `_checkPqzAuthRef` becomes the §5 scheme rule) |
 | Verifiers | `UAPqzVerifier` (message = `attachDigest`); the Zether Schnorr verifiers (PoK digest); PQZ precompile unchanged (`R_REG` absorbs the message as opaque bytes) |
 | Tokens | `ZetherLib`, `ZetherTypes.toUA` (removed), `ZetherStatements`, `ZetherLayer` (state keyed by UA id, `Y` from the registry); `PqzLib`, `PqzLayer` (`encKeyOf` instead of `keyPtr`, `requireAuthorized`); the UA allowlist entries for Zether / PQZ ops |
@@ -321,8 +321,8 @@ All chains are test-only (owner; mainnet 22776 not launched): redeploy, no compa
 
 ## 9. Owner rulings (2026-10-20)
 
-**CTR-UA-30** — the owner's answers to §8 (decisions.md CTR-UA-30): a UA is one signature-verifying
+**CTR-UA-0030** — the owner's answers to §8 (decisions.md CTR-UA-0030): a UA is one signature-verifying
 entity; ids keep the current derivation (§8.1 as recommended); classical Zether takes **option (A)**: the Zether key is
 itself the UA and "self" mode stays (§8.3 reversed); a PQZ key is an attribute of a PQ-signing UA only (§8.2: PQ-only,
-as CTR-PQZ-12), **supplied in `register`** (§8.4: no separate attach function), immutable, one UA per key. Status:
+as CTR-PQZ-0012), **supplied in `register`** (§8.4: no separate attach function), immutable, one UA per key. Status:
 decided, not built (UA-6, before plan Task 5h).

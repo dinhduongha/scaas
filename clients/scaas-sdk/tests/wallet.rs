@@ -198,7 +198,7 @@ async fn factory_index_token_off_list_is_unlisted() {
 }
 
 /// T26 B2-14: an index entry whose metadata does not read (an unregistered implementation's `name()` that answers nothing,
-/// CTR-TOK-27's `createTokenUnregistered`) is listed as `[unreadable]`, never ending the whole list (a listed token that does
+/// CTR-TOK-0027's `createTokenUnregistered`) is listed as `[unreadable]`, never ending the whole list (a listed token that does
 /// not read still fails the call). Control: the readable entries as before.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreadable_index_token_is_marked() {

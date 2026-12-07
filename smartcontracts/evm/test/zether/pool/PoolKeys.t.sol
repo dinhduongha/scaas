@@ -8,7 +8,7 @@ import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.
 import {PoolKeysHarness} from "./harness/PoolKeysHarness.sol";
 import {PoolKeySetTwin} from "./harness/PoolVerifierTwin.sol";
 
-/// @notice zether-pool L2 Task 9 (ZAP-9): the verifier set's key views over L0's test-SRS keys, the `circuitId`
+/// @notice zether-pool L2 Task 9 (ZAP-0009): the verifier set's key views over L0's test-SRS keys, the `circuitId`
 ///         formula from the stored configuration and the token's own digest check (`sha256` of the served bytes
 ///         against the pinned digest, never the library's report). The release libraries are Step 7's. UNAUDITED.
 contract PoolKeysTest is Test {
@@ -46,7 +46,7 @@ contract PoolKeysTest is Test {
         }
     }
 
-    /// ZAP-9: a withdraw `8 hidden + 4 ragequitMode + 2 association + auditorLink` (association: `CHAIN_DERIVED` or
+    /// ZAP-0009: a withdraw `8 hidden + 4 ragequitMode + 2 association + auditorLink` (association: `CHAIN_DERIVED` or
     /// `NAMED_ASP`), a ragequit `16 + ragequitMode`, the deposit 18, on every configuration; the 16 withdraw ids all met.
     function test_circuitIdFormula() public {
         uint256 seen;

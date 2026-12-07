@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! NET-ALL-22: `chain_uid_raw` against every row of `smartcontracts/vectors/chainuid/chain_uid.json`, and the `u64` wrapper
+//! NET-ALL-0022: `chain_uid_raw` against every row of `smartcontracts/vectors/chainuid/chain_uid.json`, and the `u64` wrapper
 //! `chain_uid` against every row whose chain id fits 64 bits. A positive row's word is its `chainUid`; a negative row's word
-//! for its inputs is not the word of the named mistake. The `family` section through `chain_uid_family` (NET-ALL-22,
+//! for its inputs is not the word of the named mistake. The `family` section through `chain_uid_family` (NET-ALL-0022,
 //! non-EVM): a positive row's word for its label and identity is its `chainUid`, a negative row's is not its
 //! `wrongChainUid`. Outside every feature: run with and without default features.
 use scaas_ua::{chain_uid, chain_uid_family, chain_uid_raw, UAError};
@@ -93,14 +93,14 @@ fn chain_uid_family_kat() {
     assert_eq!(pos, f["positive"].as_u64().unwrap());
     assert_eq!(neg, f["negative"].as_u64().unwrap());
     assert_eq!((pos, neg), (29, 8));
-    // NET-ICP-04's known answer, outside the file: the 96-byte root key 00 01 … 5f under `icp`
+    // NET-ICP-0004's known answer, outside the file: the 96-byte root key 00 01 … 5f under `icp`
     assert_eq!(
         hex::encode(chain_uid_family("icp", &(0u8..96).collect::<Vec<_>>()).unwrap()),
         "43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
     );
 }
 
-/// NET-ICP-04, "the prefix is compared, not skipped": the root key in its 133-byte DER form (the 37-byte BLS12-381 G2
+/// NET-ICP-0004, "the prefix is compared, not skipped": the root key in its 133-byte DER form (the 37-byte BLS12-381 G2
 /// SubjectPublicKeyInfo prefix kept) is refused by width, and the row `icp-mainnet/der-prefix-kept` is the word that form
 /// would give. A label outside the table is refused too.
 #[test]

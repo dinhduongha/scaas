@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]
-# NET-SOR-24: the contracts' SDK release; `alloc`: the SDK's bump allocator (pqzl is no_std + alloc)
+# NET-SOR-0024: the contracts' SDK release; `alloc`: the SDK's bump allocator (pqzl is no_std + alloc)
 soroban-sdk = { version = "=30.0.0", features = ["alloc"] }
 # the production verifier's features (pqz-ffi verifies with verify_fast: feature sv); one set per build
 pqzl = { path = "../../../../pqz-core/pqzl/rust", default-features = false, features = ["sv"] }

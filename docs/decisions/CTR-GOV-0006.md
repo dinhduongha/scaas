@@ -1,0 +1,10 @@
+### CTR-GOV-0006 — Rescue to an immutable rescueTo
+- old: governance:D6 · status: current · owner: yes · date: 2026-11-02 · normative: decisions/CTR-GOV-0006.md#CTR-GOV-0006 · superseded-by: —
+
+**Rule.** Bit 17 `RESCUABLE`, a capability: `rescue(asset)` by anyone, to `rescueTo`, immutable, set at creation, on the kinds that fit. A foreign asset: every leg's balance is unchanged across the call. A leg asset: that leg's `balanceOf ≥ reserve` after. On the DEX only if CTR-DEX-0020 does not already pay strays out, else on `DexPuller` alone. `WrappedPqzToken` last.
+**Status.** BUILT on branch `governance` (plan T10 `dc9bfde0`): `RESCUABLE` and `rescueTo` on the six token kinds (`IRescuable`, `nonReentrant`, the per-asset check), `DexPuller.rescue(token)`; test `GovRescue.t.sol`. CTR-DEX-0020 was read at `main` on 2026-11-02: the sweep rule stands, so the DEX takes no `rescue` entry and `DexPuller` is the case left. Review fixes (2026-11-04, T19): a leg's rescue also requires every other leg's balance unchanged (`RescueTouchedLeg`: two legs over one ledger), and `SCaaSDex.initialize` refuses a pool, the DEX or the puller as `rescueTo` (`RescueConfigInvalid`); spec §6.2.
+**Why.** A stray on a wrapper is stuck forever today; a destination the admin can rewrite is a power with a holder again.
+**Cost if wrong.** Bytes on each kind that takes it; a kind without it keeps strays stuck, as today.
+**Source.** `research/governance/permission-model.md` §3 A15, A16, §6; `research/governance/permission-model-attack.md` A15, A16.
+Change (2026-11-12, owner, Fable review D P3-5; status: BUILT on branch `ua-mtx-fix2-contracts`): the DEX takes `rescue(token)` too, to the puller's `rescueTo`, by anyone, ERC-20 only, under its entry guard ([dex.md CTR-DEX-0020](../contracts/dex.md#CTR-DEX-0020)); "else on `DexPuller` alone" no longer holds for the DEX.
+Change (2026-11-12, owner; status: BUILT on branch `ua-mtx-fix2-contracts`): a `rescueTo` of 0 with bit 17, and a `DexConfig.rescueTo` of 0, mean the constant dev address ([CTR-GOV-0025](CTR-GOV-0025.md)); "bit 17 iff `rescueTo ≠ 0`" becomes "`rescueTo` only with bit 17", and the DEX's "0 = no rescue" is gone.

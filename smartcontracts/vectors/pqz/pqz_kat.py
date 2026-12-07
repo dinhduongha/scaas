@@ -142,13 +142,13 @@ def shake256(data, n):
     return hashlib.shake_256(data).digest(n)
 
 
-# ---------------------------------------------------------------- ids, tags (§5, CTR-PQZ-09, P6e D2 / D3)
+# ---------------------------------------------------------------- ids, tags (§5, CTR-PQZ-0009, P6e D2 / D3)
 # the set's ids (plan 5h Task 8d: one per set and proof system): keccak256 of set.json's labels (set.toml pqzl_id /
 # pqzh_id); the self-test compares them with gen_set.py's ids and refuses the retired ones
 PQZL_ID = keccak256(_S["pqzl_label"].encode())
 # a set without PQZH (set.json pqzh false, n2816-kmax65536) has no PQZH id: the zero word, refused (as pqz-stmt)
 PQZH_ID = keccak256(_S["pqzh_label"].encode()) if HAS_PQZH else bytes(32)
-# PQZL_SPLIT_ID (three-key spec K3-4): opening tokens' id, SPLIT_FORMS only (FORMS_OF)
+# PQZL_SPLIT_ID (three-key spec K3-0004): opening tokens' id, SPLIT_FORMS only (FORMS_OF)
 PQZL_SPLIT_ID = keccak256(_S["pqzl_split_label"].encode())
 KNOWN_IDS = (PQZL_ID, PQZL_SPLIT_ID, PQZH_ID) if HAS_PQZH else (PQZL_ID, PQZL_SPLIT_ID)
 # the "other id" negative rows: the other proof system's id, at a set without PQZH another set's PQZL id (n2304-kmax4096's;
@@ -161,7 +161,7 @@ RETIRED_IDS = {
     "PQZH v1": "0a47a7689250ba178a52ad5972cdd9153358c022cb694c08d2389e82de2fead4",
 }  # .../ligero-fq-r431-.../v1
 # this set's ids of plan 5h Task 8d (PQZL v4, PQZH v2), retired by the R0 review fix (2026-10-25), and of the R0 fix
-# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36), and of the three-key round (PQZL
+# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-0004b: T-35 / T-36), and of the three-key round (PQZL
 # v6, split-v1), retired by the header regeneration (owner 2026-12-02): its labels with /v7 -> /v4, /v5, /v6, /split-v1,
 # /v4 -> /v2, /v3 (pqz-vectors retired_ids)
 assert _S["pqzl_label"].endswith("/v7") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
@@ -203,12 +203,12 @@ STMT_BYTES = {
     "DISCLOSE-SENDER": 288 + 2 * PK_BYTES + V_BYTES,
     "DISCLOSE-RECEIVER": 288 + 2 * PK_BYTES + V_BYTES,
     "DISCLOSE-AUDITOR": 288 + 2 * PK_BYTES + V_BYTES,  # v3: 83,072 / 66,560 / 50,048 / 16,480 / 33,184
-    # PQZL_SPLIT_ID's op 1 (K3-4): TRANSFER / TRANSFER0 with u_f appended (v3: 99,456 / 82,944)
+    # PQZL_SPLIT_ID's op 1 (K3-0004): TRANSFER / TRANSFER0 with u_f appended (v3: 99,456 / 82,944)
     "TRANSFER-SPLIT": 640 + 6 * PK_BYTES + 4 * V_BYTES,
     "TRANSFER-SPLIT0": 640 + 5 * PK_BYTES + 3 * V_BYTES,
 }
 assert STMT_BYTES == _S["lengths"]["stmt"]
-# the forms each id serves (K3-4; pqz-stmt `forms`): PQZL_SPLIT_ID the split transfer, burn, refresh and the sender
+# the forms each id serves (K3-0004; pqz-stmt `forms`): PQZL_SPLIT_ID the split transfer, burn, refresh and the sender
 # disclosure; PQZL / PQZH every other form (op 7 too) and never the split transfer
 FORMS = (
     "TRANSFER",
@@ -264,7 +264,7 @@ AUTH_PROOF = b"pqz-vectors: the proof bytes PqzAuth.proofHash binds (not a proof
 
 def auth_digest(op, stmt, proof):
     """The typed `PqzAuth` (TS-D19): hashStruct = typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640:]),
-    proofHash = keccak256(proof) (ARCH-POS-33, owner 2026-11-30), under the token's domain: name, version 1, and the
+    proofHash = keccak256(proof) (ARCH-POS-0033, owner 2026-11-30), under the token's domain: name, version 1, and the
     statement's own chainId, token and chainUid (the salt) words."""
     domain = keccak256(
         EIP712_DOMAIN_TYPEHASH, keccak256(b"SCaaS PqzToken"), keccak256(b"1"), stmt[64:96], stmt[96:128], stmt[512:544]
@@ -507,7 +507,7 @@ def build_header(op, f):
 
 def build_debit(op, f, pk_f, T, out, pk_t=None, pk_a=None, u_f=None):
     """TRANSFER: header || pk_f || pk_t || [pk_a] || T || out (out = u || v_t || v_f || [v_a]) || [u_f] (u_f: the split
-    transfer of PQZL_SPLIT_ID, K3-4); BURN / REFRESH: header || pk_f || T || out (out = u || v_f). auditorOn follows
+    transfer of PQZL_SPLIT_ID, K3-0004); BURN / REFRESH: header || pk_f || T || out (out = u || v_f). auditorOn follows
     pk_a (R6)."""
     if op == "TRANSFER":
         f = dict(f, auditorOn=1 if pk_a is not None else 0)
@@ -551,7 +551,7 @@ def parse(op_byte, stmt, ids=KNOWN_IDS):
     """Statement -> dict (op name, words, objects), or NonCanonical / ValueError for every D15 / R6 rule: length of
     the op (op 1 by length: 83,072 auditor on, 66,560 off), opTag of the op, a known proofSystemId, coefficients < q,
     fee / amount < 2^64 (every debit form: the decoder is stricter than the relations, which read amount only for
-    BURN), the salt word = 16 zero bytes || salt (CTR-PQZ-19; pqz-core only hashes it, the decoder enforces it),
+    BURN), the salt word = 16 zero bytes || salt (CTR-PQZ-0019; pqz-core only hashes it, the decoder enforces it),
     auditorOn equal to the length's value, and the words §7.7 / §7.5 fix to 0 (ZERO_WORDS: a transfer's amount and
     recipient, a burn's toUA / auditorOn / salt, a refresh's toUA / amount / recipient / auditorOn / salt)."""
     tag = stmt[:32]
@@ -564,7 +564,7 @@ def parse(op_byte, stmt, ids=KNOWN_IDS):
         raise ValueError("unknown proofSystemId")
     n = len(stmt)
     split = psid == PQZL_SPLIT_ID
-    # op 1's form by length under the id (K3-4: the two ids' op 1 lengths never collide), then the id serves the form
+    # op 1's form by length under the id (K3-0004: the two ids' op 1 lengths never collide), then the id serves the form
     form = op
     if op == "TRANSFER":
         form = (
@@ -780,7 +780,7 @@ def hkdf_expand(prk, info, n):
 
 
 def memo_stream(key_seed, hw, salt, n):
-    """the op 7 memo keystream (P6-ANON §5.4, CTR-PQZ-23): key = HKDF-SHA256(IKM key_seed, no salt, info "PQZ/memo/v1"
+    """the op 7 memo keystream (P6-ANON §5.4, CTR-PQZ-0023): key = HKDF-SHA256(IKM key_seed, no salt, info "PQZ/memo/v1"
     || chainUid || token (20 bytes) || fromUA || sendCounter || salt) (32 B), sendCounter the 32-byte header word as it
     stands (owner 2026-12-02); ks = HKDF-Expand-SHA256(key, "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name."""
     prk = hmac.new(bytes(32), key_seed, hashlib.sha256).digest()
@@ -813,7 +813,7 @@ def memo_open(key_seed, hw, memo):
 
 
 def bundle(salt16, u, v_t, v_a, to_ua):
-    """R = salt(16) || P(u) || P(v_t) || [P(v_a)] || toUA(32), every part in the stored form (CTR-PQZ-23; P46: 13,480 B,
+    """R = salt(16) || P(u) || P(v_t) || [P(v_a)] || toUA(32), every part in the stored form (CTR-PQZ-0023; P46: 13,480 B,
     13,388 B without v_a at n2304-kmax4096): the preimage of transferCiphertextHash (early audit 2026-12-02 PQH-2)."""
     assert len(salt16) == 16
     return salt16 + pack_stored(u) + pack_stored(v_t) + (pack_stored(v_a) if v_a else b"") + word(to_ua)
@@ -827,7 +827,7 @@ def legacy_bundle(salt16, u, v_t, v_a, to_ua):
 
 
 def legacy_opening(bundle_bytes, proof):
-    """abi.encode(bytes bundle, bytes proof): the legacy opening (CTR-PQZ-14: the opening is the proof alone)."""
+    """abi.encode(bytes bundle, bytes proof): the legacy opening (CTR-PQZ-0014: the opening is the proof alone)."""
 
     def tail(b):
         return word(len(b)) + b + bytes(-len(b) % 32)
@@ -994,7 +994,7 @@ def selftest(log):
         (da, 5, 0, "AUDITOR low byte 0"),
     ):
         rejects(st[:256] + word(k) + st[288:], op_byte, what, "kind")
-    # K3-4: PQZL_SPLIT_ID serves the split transfer, burn, refresh and the sender disclosure only; the split lengths
+    # K3-0004: PQZL_SPLIT_ID serves the split transfer, burn, refresh and the sender disclosure only; the split lengths
     # never collide with op 1's under PQZL_ID / PQZH_ID
     uf = keys[1][0]
     sp = {
@@ -1156,7 +1156,7 @@ def selftest(log):
         except ValueError as x:
             ok("counter 64" in str(x), f"{what}: counter 64 error")
     # bundle / opening sizes, entryRef / ctHash / authDigest shapes
-    # the expected lengths from the set's constants (CTR-PQZ-23: 16 + PKP + 2 VP + 32), not from bundle() itself
+    # the expected lengths from the set's constants (CTR-PQZ-0023: 16 + PKP + 2 VP + 32), not from bundle() itself
     bl = (len(bundle(bytes(16), u, vs[0], vs[2], 1)), len(bundle(bytes(16), u, vs[0], None, 1)))
     ok(
         bl == (16 + PKP + 2 * VP + 32, 16 + PKP + VP + 32) == (_S["lengths"]["bundle"], _S["lengths"]["bundle0"])
@@ -1171,7 +1171,7 @@ def selftest(log):
     for what, i in (("all-zero id", bytes(32)), ("retired PQZL v5", bytes.fromhex(RETIRED_IDS["PQZL v5"]))):
         r = check_proofs({"file": "proof_pqzh.json", "proof_system_id": i.hex(), "rows": []}, VEC_DIR)
         ok(len(r) == 1 and "is not one of this set's ids" in r[0], f"check_proofs refuses the {what}")
-    # K3-4: PQZL_SPLIT_ID's proofs only in proof_pqzl_split.json (check_split; positive control: that file in --check)
+    # K3-0004: PQZL_SPLIT_ID's proofs only in proof_pqzl_split.json (check_split; positive control: that file in --check)
     r = check_proofs({"file": "proof_pqzh.json", "proof_system_id": PQZL_SPLIT_ID.hex(), "rows": []}, VEC_DIR)
     ok(len(r) == 1 and "proof_pqzl_split.json" in r[0], "check_proofs refuses PQZL_SPLIT_ID under another file name")
     return bad
@@ -1285,7 +1285,7 @@ MAX_PROOF = {
     PQZL_ID: 98304,
     PQZL_SPLIT_ID: 98304,
     PQZH_ID: _S["max_proof_pqzh"],
-}  # PQZH: 327,680 at every PQZH set (owner 2026-10-23 / 25); PQZL_SPLIT_ID: PQZL's (K3-4)
+}  # PQZH: 327,680 at every PQZH set (owner 2026-10-23 / 25); PQZL_SPLIT_ID: PQZL's (K3-0004)
 REASON = {
     "length": "Length",
     "opTag does not belong to op": "OpTag",
@@ -1350,7 +1350,7 @@ _P = _S.get("pqzh_preset") or {"n": 0, "k": 0, "t": 0, "ell": 0}
 LIGERO = {"n": _P["n"], "k": _P["k"], "ell": _P["ell"], "t": _P["t"], "pow_bits": 16, "max_proof": MAX_PROOF[PQZH_ID]}
 EB = (LOG2Q + 7) // 8
 # the PQZH verifier's exact length bound per form at the set's preset (pqzh-ligero ligero.rs `limits_exact`; decisions.md
-# CTR-PQZ-10, D5), per op 7 shape (M, auditorOn) (n2048-kmax1024: pqzh-ligero.md §15.2, H2)
+# CTR-PQZ-0010, D5), per op 7 shape (M, auditorOn) (n2048-kmax1024: pqzh-ligero.md §15.2, H2)
 _LIGERO_MAX = {
     "n2048-kmax1024": (
         (235470, 234744, 234744, 190458),
@@ -1558,7 +1558,7 @@ def check_enc(j, d):
 
 
 def check_opening(j, d):
-    """opening.json (spec three-key model K3-4): seed_leg and the split Enc rebuilt here; the KEM rows (coins, openings,
+    """opening.json (spec three-key model K3-0004): seed_leg and the split Enc rebuilt here; the KEM rows (coins, openings,
     openKemSeeds: ML-KEM-1024 + X25519 + AES-256-GCM) are pqz-vectors --check's and clientkeys' / ua-rs's."""
     bad = []
     for i, r in enumerate(j["rows"]):
@@ -1580,7 +1580,7 @@ def check_opening(j, d):
             (kec(u).hex(), vs[0].hex(), vs[1].hex() if r["auditorOn"] else None),
         )
         cmp(bad, f"row {i} u_f != u", uf != u, True)
-        # the sealed seed's aad (CTR-PQZ-40): chainUid || token || ua || be8(keyVersion) || keccak256(P(u) || P(v)), P the
+        # the sealed seed's aad (CTR-PQZ-0040): chainUid || token || ua || be8(keyVersion) || keccak256(P(u) || P(v)), P the
         # stored form of the op blob (pack_stored, the inverse of the unpack check_state checks against the contract's blobs)
         for role, ua, v in [("t", b"\x11" * 32, vs[0])] + ([("a", b"\xa0" * 32, vs[1])] if r["auditorOn"] else []):
             head = b"\xc1" * 32 + b"\x70" * 20 + ua + bytes(8)
@@ -1729,7 +1729,7 @@ def multi_build(r):
         h["recipientsHash"] = recipients_hash(uas)
         hw = {k: word(h.get(k, 0)) for k in MULTI_HEADER}
         mm = memo_seal(bytes.fromhex(r["memo"]["key_seed"]), hw, pk_a is not None, list(zip(amounts, uas)))
-        # the contract's _memoHash: keccak256(memo || ownTag) (CTR-PQZ-34; early audit 2026-12-02, Codex PQH-4)
+        # the contract's _memoHash: keccak256(memo || ownTag) (CTR-PQZ-0034; early audit 2026-12-02, Codex PQH-4)
         h["memoHash"] = keccak256(mm + bytes.fromhex(r["memo"]["own_tag"]))
         st = build_multi(
             h, pk_f, pks, T, e["us"], e["vs"], e["v_f"], pk_a=pk_a, v_as=e["v_as"] if pk_a is not None else None
@@ -1864,7 +1864,7 @@ def proof_framing(idn, form, proof, params, row_max=None, bound=None):
 
 
 def check_split(j, d):
-    """proof_pqzl_split.json (spec three-key model K3-4; UNAUDITED): the split transfer under PQZL_SPLIT_ID, rebuilt from
+    """proof_pqzl_split.json (spec three-key model K3-0004; UNAUDITED): the split transfer under PQZL_SPLIT_ID, rebuilt from
     the seeds (the base TRANSFER / TRANSFER0 statement's header, keys and T; seed_leg; the leg's and the sender's own
     Enc), the witness, the decoder's acceptance; proof validity is pqz-vectors' (both verifiers)."""
     bad = []
@@ -2233,7 +2233,7 @@ def check_negative(j, d):
 
 
 def check_split_negative(j, d, stmts, proofs, honest):
-    """negative.json split_rows (three-key spec K3-4; UNAUDITED): the split transfer of proof_pqzl_split.json (id
+    """negative.json split_rows (three-key spec K3-0004; UNAUDITED): the split transfer of proof_pqzl_split.json (id
     pqzl_split) or the PQZL TRANSFER / TRANSFER0 (id pqzl) with the edits; the precompile gives 0 (or reverts) and so
     does the off-chain entry (offchain 0); the reason is this decoder's. Required: per split form the length, op, id and
     proof edits and the u / u_f swap; TRANSFER / TRANSFER0 under PQZL_SPLIT_ID."""
@@ -2594,7 +2594,7 @@ def unpack_stored(b):
 
 def check_state(j, d):
     """The raw words of the forge state rows rebuilt here (third implementation, beside PqzCore and ua-rs): each account's
-    T = acc + Sum pending[rolled, p) + Trivial(shieldIn) at the clients' p (CTR-PQZ-06), acc from its reference blob or its
+    T = acc + Sum pending[rolled, p) + Trivial(shieldIn) at the clients' p (CTR-PQZ-0006), acc from its reference blob or its
     not() slots (checked against accHash); each entry's entryRef and leg ciphertexts from its op blob."""
     bad = []
     cmp(bad, "set", j["set"], SET)

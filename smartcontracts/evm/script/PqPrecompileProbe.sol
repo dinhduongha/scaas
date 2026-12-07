@@ -10,7 +10,7 @@ import {PqUA} from "../src/ua/PqUA.sol";
 ///         `DeployBase` asks the **chain's own** precompiles through an `eth_call` with no `to`, as `UAPrecompileProbe`:
 ///         `pqz` = the `PQZ` precompile's self-test (`PqzSafety.selfTest`, the set's `OP_SELFTEST` hash); `mldsa<x>` = an
 ///         ML-DSA precompile answers that level's KAT probe exactly (`PqUA.probe`: valid ⇒ the word 1, flipped ⇒ 0) at the
-///         chain's own `0x…5caa0012` / `…0013` / `…0014`, or, only with `draft` (CTR-UA-69: the chain's flag and the owner's
+///         chain's own `0x…5caa0012` / `…0013` / `…0014`, or, only with `draft` (CTR-UA-0069: the chain's flag and the owner's
 ///         confirmation), at EIP-8355's Draft `0x12` / `0x13` / `0x14` (`DeployBase._mldsaCandidates`). UNAUDITED.
 contract PqPrecompileProbe {
     constructor(

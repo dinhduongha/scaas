@@ -368,7 +368,7 @@ contract MtxPipelineLibTest is Test {
         assertEq(o.feeTo, bob);
         assertEq(h.nonce(UA, e.batch), 1);
 
-        // a native id on the UA path: its own signature (CTR-UA-24), id 0 refused (C5-2)
+        // a native id on the UA path: its own signature (CTR-UA-0024), id 0 refused (C5-2)
         MtxPipelineLib.Envelope memory n = _env(MetaTxLib.pad(alice));
         h.preCall(c, n, f, true, _sig(ALICE_PK, h.callDigest(DS, MetaTxLib.UAMETATX_TYPEHASH, n)));
         assertEq(h.nonce(n.from, n.batch), 1);

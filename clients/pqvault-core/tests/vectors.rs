@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `smartcontracts/vectors/pqvault/` through `pqvault-core` (plan V10; CLI-PQV-09): every record's typed digest as the SDK's
+//! `smartcontracts/vectors/pqvault/` through `pqvault-core` (plan V10; CLI-PQV-0009): every record's typed digest as the SDK's
 //! PqVault signing call computes it over `pqvault-core`'s typed JSON, in both domains; ids, scopes, wrap hashes and
 //! `sigHash`; the key schedule of `keys.rs` (the vectors' `K_e` and `P_k` imported through the SDK's test entries, every
 //! derived key compared in `scaas-ua`); `sealedInfo`, `prev`, items and their refusals. No `scaas-ua` call here.
@@ -157,7 +157,7 @@ async fn records_ids_scopes_and_digests() {
         d["purpose"]["appId"].as_str().unwrap()
     );
     let mut n = 0;
-    // every vault's records, then CTR-PQV-18's `createTreeKem` (groupMode 1 in mode 0; `verify` refuses it: tests/core.rs)
+    // every vault's records, then CTR-PQV-0018's `createTreeKem` (groupMode 1 in mode 0; `verify` refuses it: tests/core.rs)
     let tk = serde_json::json!({"mode": 0, "vaultId": d["createTreeKem"]["id"], "records": [d["createTreeKem"].clone()]});
     for v in d["vaults"].as_array().unwrap().iter().chain([&tk]) {
         let mode = v["mode"].as_u64().unwrap();
@@ -395,7 +395,7 @@ async fn key_schedule() {
     .is_none());
 }
 
-/// items.json: each version opened by `keys::decrypt_item` into its content, typed by the item layer (CLI-PQV-16 H1); the
+/// items.json: each version opened by `keys::decrypt_item` into its content, typed by the item layer (CLI-PQV-0016 H1); the
 /// generator's canonical bytes read by `Item::from_canonical` and written back by `Item::plaintext` byte for byte (the stored
 /// format unchanged by the typed layer); its AAD `item_aad`; a fresh encryption opening back; a file item's key opening under `kFile`; every refusal row
 /// the one `Unreadable`, beside the base that opens.
@@ -571,7 +571,7 @@ async fn passphrase_keys() {
     ));
 }
 
-/// C14 (CLI-PQV-20 (2)): the Arweave `file` row's item is what a writer writes; one change each outside the writer's bounds
+/// C14 (CLI-PQV-0020 (2)): the Arweave `file` row's item is what a writer writes; one change each outside the writer's bounds
 /// is `Shape` (an https url, an `ar://` id of 42 characters, with a `+` or not canonical, a hash or a wrap of another
 /// length, a size 0).
 #[test]
@@ -613,7 +613,7 @@ fn a_file_items_bounds() {
     }
 }
 
-/// The object of `file` under `key` (CLI-UAL-65): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
+/// The object of `file` under `key` (CLI-UAL-0065): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
 fn object_of(key: &[u8; 32], file: &[u8]) -> Vec<u8> {
     let b = scaas_ua::file::bucket(file.len() as u64, scaas_ua::file::CAP).unwrap() as usize;
     let mut frame = vec![0u8; b];

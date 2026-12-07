@@ -31,7 +31,7 @@ const kinds = <Kind>[
   Kind(0x0016, 'ton-wallet', true, [32], null),
   Kind(0x0017, 'near-account', true, [32], null),
   Kind(0x0018, 'algorand-address', true, [32], null),
-  // NET-ICP-05: a principal of 1 to 29 bytes
+  // NET-ICP-0005: a principal of 1 to 29 bytes
   Kind(0x0019, 'icp-principal', true, [
     1,
     2,
@@ -82,8 +82,8 @@ const kinds = <Kind>[
   Kind(0x0133, 'slhdsa128s', false, [32], 'slhdsa128s'),
   Kind(0x0141, 'zether-bls12381', false, [128], 'bls12381-g1'),
   Kind(0x0108, 'secp256k1', false, [64], 'secp256k1'), // 2026-10-17, appended as in kinds.json
-  Kind(0x0134, 'mldsa87', false, [2592], 'mldsa87'), // CTR-UA-39, 2026-11-04, appended as in kinds.json
-  Kind(0x0135, 'fndsa1024', false, [1793], 'fndsa1024'), // CTR-UA-40, 2026-11-04, appended as in kinds.json
+  Kind(0x0134, 'mldsa87', false, [2592], 'mldsa87'), // CTR-UA-0039, 2026-11-04, appended as in kinds.json
+  Kind(0x0135, 'fndsa1024', false, [1793], 'fndsa1024'), // CTR-UA-0040, 2026-11-04, appended as in kinds.json
   Kind(
     0x0121,
     'bls12381-multi',
@@ -159,13 +159,13 @@ const governanceBits = <(String, String)>[
   ('PQZ_PROOF', 'power'),
   // group 3l (wrap limits spec 2026-11-10 §2): the hybrids' wrap controls
   ('WRAP_LIMIT', 'capability'), ('WRAP_LIST', 'power'), ('REDEEMER', 'power'),
-  // round 3s (CTR-GOV-24): 8, 9 the token's lists (powers), 28 the compliance registry check
+  // round 3s (CTR-GOV-0024): 8, 9 the token's lists (powers), 28 the compliance registry check
   ('KYC', 'capability'),
-  // CTR-DEX-32 (owner 2026-11-12): the DEX's closed markets
+  // CTR-DEX-0032 (owner 2026-11-12): the DEX's closed markets
   ('CLOSED_MARKETS', 'capability'),
-  // round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): the Normal kinds' burner role, the wrapped kinds' adjustable caps
+  // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): the Normal kinds' burner role, the wrapped kinds' adjustable caps
   ('BURNER', 'power'), ('SUPPLY_CAP_ADJUSTABLE', 'capability'),
-  // the setAuditor round (CTR-GOV-31): the confidential kinds' auditor replacement
+  // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
   ('AUDITOR', 'power'),
 ];
 
@@ -185,7 +185,7 @@ bool isSigning(int kind) => kind == 0x0120 || kind == 0x0121 || kind == 0x0141 |
 /// The kinds whose signatures have a surplus form (spec 2026-11-19-bls12381-multi §5.3): bls12381-multi only.
 bool hasSurplusForm(int kind) => kind == 0x0121;
 
-/// Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-39 / -40; an msig per
+/// Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-0039 / -0040; an msig per
 /// [msigPqzEligible]).
 bool isPqzHolder(int kind) => (kind >= 0x0130 && kind <= 0x0132) || kind == 0x0134 || kind == 0x0135;
 

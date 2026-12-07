@@ -22,7 +22,7 @@ generic verifier → prover → specialised verifier), each layer checked agains
 globals: one `Ctx` value holds what the C core keeps in static storage (keys per relation, SV tables), so calls are
 re-entrant and need no lock. `pqz-ffi` gains a `pqzl-rust` feature that swaps the backend. **Owner 2026-10-18: the Rust
 crate is the production PQZL core for the precompile**: once Task 11's checks pass, `pqzl-rust` becomes `pqz-ffi`'s
-default and the C core stays as the reference / differential oracle (kept, less maintained; decisions.md CTR-PQZ-09).
+default and the C core stays as the reference / differential oracle (kept, less maintained; decisions.md CTR-PQZ-0009).
 
 **Tech Stack:** Rust 1.97.1 (`no_std` + `alloc`), RustCrypto `sha3` / `aes` (D1), `cc` (dev / test only), Python 3
 checkers already in the repository (`pqzl/kat/check.py`, `smartcontracts/vectors/pqz/pqz_kat.py`), node for wasm32.
@@ -91,7 +91,7 @@ pqz-core/pqzl/rust/
   src/params/           generated (D8): reg, tx, tx0, burn, ds, dr, txm2, txm4, txm8, txm16, txm20, txm40, txm80, txm160
   src/proof/            abdlop.rs, quad.rs (lnp-quad, lnp-quad-eval, lnp-quad-many), tbox.rs (lnp-tbox: prover +
                         verifier, the P6-SZ / P6-L2 fixes, the z21 norm check)
-  src/rel.rs            pqz_rel.c: statement parsing, relation builders, hedged masks (CTR-PQZ-19)
+  src/rel.rs            pqz_rel.c: statement parsing, relation builders, hedged masks (CTR-PQZ-0019)
   src/sv.rs             pqz_sv.c (specialised verifier)
   src/bin/kat_dump.rs   arithmetic KAT (pqzl/kat/lazer_dump.c's cases and JSON)
   src/bin/keys_kat.rs   pqzl/test/pqz_keys_kat.c's JSON lines
@@ -227,7 +227,7 @@ and, with `test-hooks`, `test_mutate` (the 14 mutation kinds of `pqz_test_mutate
 
 ### Task 8: Prover
 
-**Files:** `src/rel.rs` (prove side, hedged masks CTR-PQZ-19), `src/proof/tbox.rs` (prove), `src/bin/bench.rs`.
+**Files:** `src/rel.rs` (prove side, hedged masks CTR-PQZ-0019), `src/proof/tbox.rs` (prove), `src/bin/bench.rs`.
 
 **Interfaces:** Produces `Ctx::prove`; `bench` CLI = `pqz_bench`'s (`<np> <nv> [mask]`, JSON lines with `proofs_fnv`).
 
@@ -317,7 +317,7 @@ crate instead of the C core; the C core is not built under it), `pqz-core/fuzz/s
   the M = 8 peak ≤ 255.6 MiB (the C core's wasm32 M = 4 peak, `artifact/README.md`, the budget wasm32 already
   accepts) and native = wasm32 for the M = 8 vector proofs. If enough: set both constants to 8 for the Rust backend
   (the C backend, opt-in, keeps 4), make the wasm32 replay prove the three M = 8 rows instead of refusing them, and
-  record the change in `docs/decisions.md` CTR-PQZ-09 with the measured figures. If not: keep 4 and record the figures
+  record the change in `docs/decisions.md` CTR-PQZ-0009 with the measured figures. If not: keep 4 and record the figures
   and the reason.
 - [ ] `docs_check` 0 errors. Commit; stop at the branch (merge per the P6 mandate after review).
 

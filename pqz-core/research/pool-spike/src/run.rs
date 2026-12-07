@@ -6,7 +6,7 @@ use pqzh_ligero::Params;
 
 /// the prover seed: 32 fresh bytes from the operating system (F-5: a fixed or public seed lets anyone recompute the
 /// masks and read the witness from the opened columns); feature `fixed-seed` (reproducible measurement runs only) fixes
-/// it. A product prover takes the crate's SHAKE256 generator hedged with the witness (CTR-PQZ-19).
+/// it. A product prover takes the crate's SHAKE256 generator hedged with the witness (CTR-PQZ-0019).
 pub fn seed() -> [u8; 32] {
     let mut s = [0x5a; 32];
     if !cfg!(feature = "fixed-seed") {

@@ -341,7 +341,7 @@ fn portable_digests_match_portable_json() {
             s3 += 1;
         }
     }
-    assert_eq!(all, 27); // + fndsa1024 (CTR-UA-40): its digests, not its `ua_message` (KindDisabled here)
+    assert_eq!(all, 27); // + fndsa1024 (CTR-UA-0040): its digests, not its `ua_message` (KindDisabled here)
     assert!(s3 >= 8 + 6, "single-key S3 rows and the msig rows");
 }
 
@@ -707,7 +707,7 @@ fn webauthn_origin_not_compared() {
     c.check(&0x0100, &kd, &p, &digest, &auth);
 }
 
-/// NET-SOR-13: `"crossOrigin":true` and a `topOrigin` are refused (signatures valid over those clientDataJSONs).
+/// NET-SOR-0013: `"crossOrigin":true` and a `topOrigin` are refused (signatures valid over those clientDataJSONs).
 #[test]
 fn webauthn_cross_origin_refused() {
     let (env, c) = setup();
@@ -801,7 +801,7 @@ fn webauthn_blob_canonical_only() {
     }
 }
 
-/// `ua_message` for any kind, test-only: a derived kind (`fndsa512`) takes its TAG from `kinds.json` and the CTR-UA-12
+/// `ua_message` for any kind, test-only: a derived kind (`fndsa512`) takes its TAG from `kinds.json` and the CTR-UA-0012
 /// formula is applied here. The registry never builds that kind's message: its id takes the TAG, a relayer attests its
 /// signature off chain.
 fn msg_of(env: &Env, kind: u32, purpose: [u8; 32], d: &BytesN<32>) -> StdVec<u8> {

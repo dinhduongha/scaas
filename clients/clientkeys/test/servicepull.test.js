@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Service pull (spec 2026-11-09-service-pull §10, proposed CTR-MTX-32): `servicepull.json` is written by its Python generator
+// Service pull (spec 2026-11-09-service-pull §10, proposed CTR-MTX-0032): `servicepull.json` is written by its Python generator
 // (smartcontracts/vectors/metatx/gen_servicepull.py) and landed by forge (test/metatx/ServicePullVectors.t.sol) on the
 // reference service and a real token. The builder must reproduce every row byte for byte, and refuse what §3.1 / §10 refuse.
 import { test } from "node:test";

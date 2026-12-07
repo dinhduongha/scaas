@@ -1,0 +1,9 @@
+### CTR-CHAT-0022 — `PqChatStore`: the standalone store, state only, within 24,576 B
+- old: — · status: current · owner: no · date: 2026-11-21 · normative: contracts/pqchat.md#CTR-CHAT-0022 · superseded-by: —
+
+**Rule.** (Summary; normative [pqchat.md](../contracts/pqchat.md#CTR-CHAT-0022).) A new contract with exactly `PqChat`'s store part (selectors, topic, error, behaviour of CTR-CHAT-0013), each payload one SSTORE2 blob of at most 24,576 B (a constant), no owner, admin, constructor argument, fee or `chainUid`; deployed by the deterministic deployer with salt 0 under NET-EVM-0018, the init-code hash, runtime code hash and address pinned in release data; listed by clients as `{"kind": "chainstore", "chainId", "chainUid", "contract"}` and trusted by its pinned runtime code hash; a session's envelope bounded by its smallest listed store.
+**Status.** SPECIFIED, nothing built. UNAUDITED.
+**Why.** Owner Q1: Avalanche as a message and text store path like HCS; `PqChat` and `OpenFactory` exceed 24,576 B and no split store exists; CTR-CHAT-0005 keeps stored payloads in state (controller calls C1-C4).
+**Cost if wrong.** About 8 times the gas of an event-only store; or a store whose payloads a pruned log index loses.
+**Source.** [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) and its [plan](../superpowers/plans/2026-11-21-avax-polkadot-arweave.md); owner rulings and controller calls in [ARCH-POS-0019](ARCH-POS-0019.md) and [ARCH-POS-0020](ARCH-POS-0020.md).
+Change (2026-11-21, the spec's revision 2 after Fable's review; controller call, ARCH-POS-0020 C23; owner: no): the init-code hash and the address pinned beside the runtime code hash, an existing deployment with the pinned code taken as done, deployer and SSTORE2 probes per chain (review F18); the smallest-store bound and the relay paths without `RelayFeeRouter` stated (review F19).

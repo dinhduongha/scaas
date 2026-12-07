@@ -311,7 +311,7 @@ contract ZetherPairsTest is ZetherFixture {
         );
     }
 
-    /// CTR-ZTH-51 / R35: the merged entries' binding, `from` as `bytes32`.
+    /// CTR-ZTH-0051 / R35: the merged entries' binding, `from` as `bytes32`.
     function _uaTag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -323,7 +323,7 @@ contract ZetherPairsTest is ZetherFixture {
         );
     }
 
-    /// CTR-ZTH-06: `executeMetaTransaction`'s binding over the same fields, `from` an address.
+    /// CTR-ZTH-0006: `executeMetaTransaction`'s binding over the same fields, `from` an address.
     function _addrTag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -906,7 +906,7 @@ contract ZetherPairsTest is ZetherFixture {
     function test_zetherInterfaceIdsArePinned() public pure {
         // 0xaefc54bc before T4; group 3g T52: 0x66b526f6 -> 0xe65bc5f0 (`mtxRollOver(bytes32,uint256)` moved here from
         // `IConfidentialToken`, the same selector; the PQZ rollover takes a key version)
-        // set-auditor A2 (CTR-ZTH-95): 0xe65bc5f0 -> 0x5484dd2f (+ `setAuditorKey`, `auditorKeyOf`, `auditorState`)
+        // set-auditor A2 (CTR-ZTH-0095): 0xe65bc5f0 -> 0x5484dd2f (+ `setAuditorKey`, `auditorKeyOf`, `auditorState`)
         assertEq(type(IZetherToken).interfaceId, bytes4(0x5484dd2f), "IZetherToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(

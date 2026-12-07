@@ -309,7 +309,7 @@ contract MergedEntryTest is MergeBase {
         assertEq(ret, abi.encodeWithSelector(IMetaTx.MetaTxBadSignature.selector));
     }
 
-    /// CTR-UA-24: a designator is an EOA: its own key signs, the delegate is never asked.
+    /// CTR-UA-0024: a designator is an EOA: its own key signs, the delegate is never asked.
     function test_designatorSignsWithItsOwnKey() public {
         Mock1271Wallet delegate = new Mock1271Wallet(alice);
         vm.etch(alice, abi.encodePacked(hex"ef0100", address(delegate)));
@@ -412,7 +412,7 @@ contract MergedEntryTest is MergeBase {
         assertEq(ret, abi.encodeWithSelector(IUALedger.UALedgerOff.selector));
     }
 
-    /// CTR-GOV-11 (no new read): the merged typed transfer of a native id touches exactly the slots of the address
+    /// CTR-GOV-0011 (no new read): the merged typed transfer of a native id touches exactly the slots of the address
     /// path's `mtxExecuteTransfer` for the same transfer (one nonce map, natives padded). ua-mtx-merge T2, meaning: the
     /// address path left the token; its slots for this transfer (alice's and bob's balance, the nonce of lane
     /// `(pad(alice), 1)`), recorded on it at the base (`6cdf0758`), are the pin.

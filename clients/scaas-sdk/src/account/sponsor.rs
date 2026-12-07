@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Sponsored registration (spec §7.1, R16; plan T13b). The receiver's app makes a blob of public data (`registration_blob`:
-//! the registration's named arguments with the PoP, which binds no caller, CTR-UA-07, and the KEM key of version 0 when the
+//! the registration's named arguments with the PoP, which binds no caller, CTR-UA-0007, and the KEM key of version 0 when the
 //! arguments commit to it); the sender's app checks it before anything is sent and prepares the registry writes its payer
 //! pays for (`prepare_submit_registration`): the UA is the one the user means and the one its key data gives
 //! (`RegistrationUaMismatch`), the kind is enabled on the chain (`RegistrationKindDisabled`), the PoP verifies locally by
@@ -156,7 +156,7 @@ fn attrs_of(a: &AttrsArgs) -> Result<UAAttrs, SdkError> {
             x25519: b32(&a.kem.x25519)?,
         },
         kem_pk_hash: b32(&a.kem_pk_hash)?,
-        // the blob (v: 1) has no `paymentKems`: its attrs encode with the list empty (ZAP-54)
+        // the blob (v: 1) has no `paymentKems`: its attrs encode with the list empty (ZAP-0054)
         payment_kems: vec![],
     })
 }
@@ -173,7 +173,7 @@ impl Account {
         self.sdk
             .spawn(async move {
                 let (ua, r) = build_key(&sdk, &key, attrs).await?;
-                // the blob (v: 1) omits `paymentKems`: only an empty list drops (ZAP-54)
+                // the blob (v: 1) omits `paymentKems`: only an empty list drops (ZAP-0054)
                 let mut a = r.get("args").cloned().ok_or(SdkError::Internal)?;
                 match a
                     .get_mut("attrs")
@@ -259,7 +259,7 @@ impl Account {
                 let pop = unhex(&b.args.pop)?;
                 let pqz_pop = unhex(&b.args.pqz_pop)?;
                 let mut args = serde_json::to_value(&b.args).map_err(|_| SdkError::Internal)?;
-                // the registry's `UAAttrs`: a blob's list is empty (ZAP-54)
+                // the registry's `UAAttrs`: a blob's list is empty (ZAP-0054)
                 args.get_mut("attrs")
                     .and_then(|t| t.as_object_mut())
                     .ok_or(SdkError::Internal)?

@@ -101,7 +101,7 @@ pub(super) const ROWS: &[Def] = &[
         "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock",
         "ua mode validUntilBlock @ua",
     ),
-    // ZAP-17, ZAP-84 (anonymity contract spec §5.2): the public deposit, signed by the depositor; the call takes the delivery,
+    // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor; the call takes the delivery,
     // the token reads `chainUid` and hashes the delivery into `deliveryHash` itself
     (
         "ZetherPoolDepositPublic",

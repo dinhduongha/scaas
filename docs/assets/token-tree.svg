@@ -24,7 +24,7 @@
 
   <rect x="0.5" y="0.5" width="959" height="929" rx="16" fill="#f8fafc" stroke="#d0d7de"/>
   <text class="h" x="24" y="40">EVM token tree</text>
-  <text class="sub" x="24" y="61">One base tree for every token: the kind is code, the features are flags chosen at creation (CTR-TOK-21, CTR-TOK-24)</text>
+  <text class="sub" x="24" y="61">One base tree for every token: the kind is code, the features are flags chosen at creation (CTR-TOK-0021, CTR-TOK-0024)</text>
 
   <!-- base chain -->
   <rect class="built" x="190" y="84" width="320" height="64" rx="8"/>
@@ -203,5 +203,5 @@
   <text class="s" x="52" y="915">built</text>
   <rect class="target" x="110" y="904" width="22" height="12" rx="3"/>
   <text class="s" x="138" y="915">target, not built yet</text>
-  <text class="s" x="936" y="915" text-anchor="end">no contract above 64 KiB since the body-module split (CTR-TOK-30)</text>
+  <text class="s" x="936" y="915" text-anchor="end">no contract above 64 KiB since the body-module split (CTR-TOK-0030)</text>
 </svg>

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# cargo-deny policy of scaas-matrix (CLI-MTX-01): pqchat-core's (clients/pqchat-core/deny.toml) without its SDK-only
+# cargo-deny policy of scaas-matrix (CLI-MTX-0001): pqchat-core's (clients/pqchat-core/deny.toml) without its SDK-only
 # exceptions; every exception below names its crate and reason. Gate: `cargo deny check`.
 
 [graph]
@@ -44,7 +44,7 @@ allow = [
 ]
 confidence-threshold = 0.9
 # MPL-2.0 (file-level copyleft) only for these seven crates, each a hard dependency of matrix-sdk 0.20.0 with no feature that
-# drops it, used unmodified from crates.io (owner ruling 2026-11-27, CLI-MTX-01's Change). A modified MPL-2.0 file would need its
+# drops it, used unmodified from crates.io (owner ruling 2026-11-27, CLI-MTX-0001's Change). A modified MPL-2.0 file would need its
 # changes published under MPL-2.0. Not on the allow list: a new MPL crate fails the check until it is named here.
 exceptions = [
   { crate = "as_variant", allow = [
@@ -77,7 +77,7 @@ ignore = true
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
-# no OpenSSL-licensed TLS provider and no native TLS: rustls with ring only (CLI-MTX-01)
+# no OpenSSL-licensed TLS provider and no native TLS: rustls with ring only (CLI-MTX-0001)
 deny = [{ crate = "aws-lc-sys" }, { crate = "aws-lc-rs" }, { crate = "openssl-sys" }, { crate = "native-tls" }]
 
 [sources]

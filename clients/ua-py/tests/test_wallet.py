@@ -936,14 +936,14 @@ class Zether(Case):
             {f: r[f] for f in ("popDigest", "registrationDigest", "uaMsg")},
         )
         t = self.request("transfer_bls12381.json")
-        # ARCH-POS-13 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
+        # ARCH-POS-0013 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
         self.assertEqual(code(lambda: k.call("checkBalance", {"acc": t["acc"], "balance": t["balance"]})), "UAArgument")
         self.assertEqual(code(lambda: k.call("proveTransfer", t)), "UAArgument")
         self.assertEqual(code(lambda: k.call("pop", {"key": {"seed": "0x" + "11" * 64}})), "UAArgument")
         self.assertEqual(code(lambda: k.call("proveTransfer", dict(t, includeWitness=True))), "UAArgument")
 
     def test_words_commands_on_the_forge_rows(self):
-        """T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
+        """T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
         r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
         tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused by the release library."""
         release, raw = commands("zether")
@@ -1042,7 +1042,7 @@ class Pqz(Case):
         return self.keep(W.pqz_open_leaf(json.dumps(vault), at["account"], at["index"], at["version"], pin, prf))
 
     def test_pqz_leaf_json_rows(self):
-        """P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen and
+        """P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen and
         its control opens; seal_pq_key's vault carries the path's label."""
         f = json.loads((VEC / "pqz_leaf.json").read_text())
         w = self.new_wallet("pq_kat")
@@ -1081,14 +1081,14 @@ class Pqz(Case):
         w = self.new_wallet("pq_kat")
         k = self.keep(w.pqz_key())
         e = json.loads(k.call("enc", {"pks": [hx(k.public())], "values": [123456]}))
-        # ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+        # ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
         self.assertEqual(code(lambda: k.call("dec", {"ct": e["u"] + e["vs"][0][2:]})), "UAArgument")
         box = k.seal_balance_cache(bytearray(b'{"v":1}'))
         self.assertEqual(k.open_balance_cache(box), b'{"v":1}')
         self.assertEqual(code(lambda: self.keep(w.pqz_key(0, 1)).open_balance_cache(box)), "UAAead")
 
     def test_words_commands_on_the_forge_rows(self):
-        """T15g (ARCH-POS-13): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS;
+        """T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS;
         the forge keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's psid
         UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every `vectors`-only
         raw form refused by the release library."""
@@ -1145,7 +1145,7 @@ class Pqz(Case):
             self.assertEqual(code(lambda: W.pqz_check(dict(r["request"], keyRecord="0x" + "00" * 32))), "UAArgument")
 
     def test_no_oracle(self):
-        """T15i (ARCH-POS-13; spec no-decryption-oracle §5): ua-rs tests/no_oracle.rs's harness through the C ABI. The 8·K
+        """T15i (ARCH-POS-0013; spec no-decryption-oracle §5): ua-rs tests/no_oracle.rs's harness through the C ABI. The 8·K
         crafted queries (`u` the unit polynomial at polynomial j, every `v` coefficient ⌈Δ/2⌉ + off, off 0 and -1, four windows;
         through a raw decrypt they recover s, ua-rs's positive control) in every bare shape (a ciphertext with and without a
         window, `T` with and without `p`, a statement, `u` / `v`) to every release command and to `dec`: each refused with one

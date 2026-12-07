@@ -1389,7 +1389,7 @@ fn compute_z34(
 
 /// `lnp_tbox_prove` (after `abdlop_commit` and `abdlop_hashcomm`): the toolbox proof of `s` into `f` (tB's ty3, ty4,
 /// tbeta, tg and t; h, c, z1, z21, hint, z3, z4). `s1` = (s1_, upsilon) and `s2` the committed secrets, `m` the
-/// l + lext message polys (zero), `t_a2` the commitment's low part; `seed` the masks' seed (CTR-PQZ-19's ex[32..64))
+/// l + lext message polys (zero), `t_a2` the commitment's low part; `seed` the masks' seed (CTR-PQZ-0019's ex[32..64))
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prove(
     hash: &mut [u8; 32],

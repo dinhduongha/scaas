@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""NET-ALL-22 (plan 2026-12-02-chain-uid-derived T3): `e2e.set_ctx` gives CTX[1] = the word derived from the RPC's block 0
+"""NET-ALL-0022 (plan 2026-12-02-chain-uid-derived T3): `e2e.set_ctx` gives CTX[1] = the word derived from the RPC's block 0
 hash and the chain id (chain_uid.json's KAT), never block 0 itself; a missing or zero block 0 is refused (BLOCK0_MISSING).
 Run: python3 -I smartcontracts/evm/script/pqz/test_set_ctx.py"""
 

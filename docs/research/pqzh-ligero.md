@@ -44,7 +44,7 @@ inputs accepted, 0 verifier panics** [measured, `runs/l2-*`]. Against the FRI+ZK
 - **Ligero beats the STARK on every axis except wasm32 verify**: proven `R_TX` −63 % bytes (−73 % conjectured),
   30× faster to prove, 65× less prover memory, native verify p99 −45 %; wasm32 verify is ≈ 2× slower (the verifier's
   u128 products are emulated on wasm32); the proven `R_TX` p99 (55.9 ms) is within the 60 ms verify limit (owner
-  2026-10-14, CTR-PQZ-09: 60 ms p99 on the chain host, also bounding wasm32; it was 50 ms), with a 7 % margin;
+  2026-10-14, CTR-PQZ-0009: 60 ms p99 on the chain host, also bounding wasm32; it was 50 ms), with a 7 % margin;
   natively 10.5 ms (5.7× margin).
 - **Radix 431 lowers the proven size**: `R_TX` 305,080 → 230,392 B (−24.5 %), `R_REG` 224,360 → 186,970 B
   (−16.7 %); conjectured −19 / −21 % [measured]. It lowers the rate from 1/8 to 1/40, which brings t from 166 to 121
@@ -383,7 +383,7 @@ vectors at 120 columns, ≈ 2 M for evaluating w, q, h — u64 × u64 → u128 p
 **Ligero over F_q with the radix-431 domains is the better PQZH backend on this evidence**: at equal 128-bit (per term)
 soundness and with zero knowledge it is 2.7× smaller proven (3.7× conjectured), 30× faster and 65× leaner to prove
 (a wallet can prove in wasm32 in 1.4 s within 46 MiB), and faster to verify natively; the code is ≈ 1,700 lines of
-own Rust (library incl. unit tests) over F_q with Keccak only (no Plonky3). Its one weak axis is wasm32 verify (55.9 ms p99 proven `R_TX`, inside the 60 ms limit of CTR-PQZ-09 with 7 % to
+own Rust (library incl. unit tests) over F_q with Keccak only (no Plonky3). Its one weak axis is wasm32 verify (55.9 ms p99 proven `R_TX`, inside the 60 ms limit of CTR-PQZ-0009 with 7 % to
 spare).
 
 What it does not do: **reach 160 KB proven** — 230 KB, of which ≈ 101 KB are the three test polynomials that no rate
@@ -437,7 +437,7 @@ proofSystemId for the Ligero kind and an independent review of §4.1.
 1. Adopt Ligero over F_q as the PQZH backend in place of the FRI (or WHIR) STARK?
 2. The 160 KB line: adopt proposal (c) (256 KB / `MAX_INPUT` 262,144 B)? Remaining size reductions if wanted:
    24 grinding bits (t 121 → 112, ≈ −9.5 KB [estimate]), 16-byte salts (≈ −1.9 KB).
-3. ~~Does the 50 ms verify budget apply to wasm32?~~ **Resolved** by the owner's ruling of 2026-10-14 (CTR-PQZ-09,
+3. ~~Does the 50 ms verify budget apply to wasm32?~~ **Resolved** by the owner's ruling of 2026-10-14 (CTR-PQZ-0009,
    `docs/contracts/pq-zero-knowledge.md`, `docs/decisions.md`): the verify limit is 60 ms p99 on the chain host and also bounds
    wasm32. Ligero's proven `R_TX` (55.9 ms wasm32, 10.5 ms native) passes; no wasm-specific multiply is needed.
 4. proofSystemId for the Ligero kind (the bench statements carry the STARK's id, which the relation only hashes).
@@ -588,7 +588,7 @@ python3 pqz-core/pqzh/ligero/evm_model.py > pqz-core/pqzh/ligero/runs/e1-evm-mod
 
 Branch `p6e-b1` (from main `9e7cd20`), plan `docs/superpowers/plans/2026-10-14-p6e-relations.md` Task 8 (G6) without
 `R_TX0`, the Ligero half of D6, and the part of Task 6 that does not need `pqz-stmt`. Results, not decisions (the
-decision lines are in `docs/decisions.md`, CTR-PQZ-09 and CTR-PQZ-19). Runs `runs/l7-*` (`runs/rel5.sh l7`, one capped
+decision lines are in `docs/decisions.md`, CTR-PQZ-0009 and CTR-PQZ-0019). Runs `runs/l7-*` (`runs/rel5.sh l7`, one capped
 session) and one probe, `runs/l7-probe-wasm-tx-repeat.jsonl`; after the controller's review, `runs/l8-*` and `runs/l9-*`
 (`runs/gateb.sh`, `l8` before its native-FNV step was added: the added tests, the gate-B wasm32 measurement before and after the wasm32 multiply, §12.3).
 
@@ -772,7 +772,7 @@ scripts/capped pqz-core/pqzh/ligero/runs/gateb.sh l9  # tests, --no-default-feat
 ## 13. P6e Task 9: the PQZH id, the exact length bound, the limits
 
 Branch `p6e-b2` (from main `99ad859`), plan Task 9 (D3, D5, G7) without `pqz-stmt` (Task 6). Results, not decisions
-(the decision lines, D3 under CTR-PQZ-09 and D5 under CTR-PQZ-10, are in `docs/decisions.md`). Runs `runs/l10-*` (failed,
+(the decision lines, D3 under CTR-PQZ-0009 and D5 under CTR-PQZ-0010, are in `docs/decisions.md`). Runs `runs/l10-*` (failed,
 kept), `runs/l11-*` (`runs/limits.sh`, one capped session; xcheck and forge rerun after the `kat_stmt.py` fix below).
 
 ### 13.1 What changed
@@ -861,7 +861,7 @@ scripts/capped pqz-core/pqzh/ligero/runs/limits.sh l12   # fixtures, tests, --no
 ## 14. P6e Tasks 6 and 8: the crate on `pqz-stmt`, `R_TX0`
 
 Branch `p6e-b3` (from main `9f55013`), plan Task 6 (R2, D11) and the rest of Task 8 (`R_TX0`, G1 / D8). Results, not
-decisions (the decision lines are in `docs/decisions.md`: D11 under CTR-PQZ-09, the PQZH `R_TX0` under CTR-PQZ-24).
+decisions (the decision lines are in `docs/decisions.md`: D11 under CTR-PQZ-0009, the PQZH `R_TX0` under CTR-PQZ-0024).
 Runs `runs/l14-base-fnv*` (the base commit's seed-1 proofs, before any change), `runs/l14-*` (`runs/stmt.sh l14`,
 Task 6) and `runs/l14-tx0-*` (`runs/tx0.sh l14-tx0`, Task 8), each one capped session.
 
@@ -1000,9 +1000,9 @@ native bench, oversize native bench, wasm32, oversize wasm32, `xcheck` + `kat_mu
 - **e2 bound: per vector ≤ 64 (ℓ2) — the decided rule.** Every e2 vector (each leg, v_f, each auditor copy) is proven
   ‖e2‖ ≤ 64, exactly as the single-recipient forms (pq-zero-knowledge.md §4.3). The plan's §3 / R3 / D5 text first proposed
   one ℓ2 block per kind of leg noise with bound 64·√M; the pre-review (finding X-1) found PQZL and PQZH proving
-  different bounds, and the **owner decided on 2026-10-15: per vector ≤ 64** (decisions.md CTR-PQZ-03 Change
+  different bounds, and the **owner decided on 2026-10-15: per vector ≤ 64** (decisions.md CTR-PQZ-0003 Change
   2026-10-15, TODO.md). PQZH already implemented it, so no row changed here; PQZL (`p6-anon-l`) moves to per-vector
-  bounds. The per-vector bound implies the block bound, honest encryptions meet it (CTR-PQZ-19 resamples each e2 to
+  bounds. The per-vector bound implies the block bound, honest encryptions meet it (CTR-PQZ-0019 resamples each e2 to
   ≤ 64), and a leg credit's noise stays `R_TX`'s 2·36·164 + 64 = 11,872 per unit (K_MAX · 11,872 = 12,156,928 < 2^24,
   mint margin 4.14× as §4.3), independent of M. Negative test: one e2 vector with ‖e2‖² = 5,120 (> 64², < 64²·M for
   M ≥ 2), so only the per-vector rule rejects it (§15.5).

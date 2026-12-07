@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! NET-ALL-22: `chain_uid_raw` against every row of `smartcontracts/vectors/chainuid/chain_uid.json`, and the `u64` wrapper
+//! NET-ALL-0022: `chain_uid_raw` against every row of `smartcontracts/vectors/chainuid/chain_uid.json`, and the `u64` wrapper
 //! `chain_uid` against every row whose chain id fits 64 bits. A positive row's word is its `chainUid`; a negative row's word
 //! for its inputs is not the word of the named mistake. zether-prover's own copy of the derivation (it does not depend on ua-rs).
 use serde_json::Value;
@@ -56,7 +56,7 @@ fn chain_uid_kat() {
     assert_eq!(pos, kat["positive"].as_u64().unwrap());
     assert_eq!(neg, kat["negative"].as_u64().unwrap());
     assert_eq!((pos, neg, wrapped), (40, 13, 49));
-    // the `family` section (NET-ALL-22, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
+    // the `family` section (NET-ALL-0022, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
     let f = &kat["family"];
     assert_eq!(
         f["rows"].as_array().unwrap().len() + f["negatives"].as_array().unwrap().len(),

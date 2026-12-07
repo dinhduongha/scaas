@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Test only (feature `test-hooks`): the known-answer cases shared by the vector generator, the wasm32 smoke and the
-//! prove-cost harness (`bench`). Over the INSECURE seeded test string (ZAP-35). UNAUDITED.
+//! prove-cost harness (`bench`). Over the INSECURE seeded test string (ZAP-0035). UNAUDITED.
 
 use crate::circuit::ragequit::{self, RagequitPublic, RagequitWit};
 use crate::circuit::withdraw::{Variant, WithdrawWit};
@@ -156,7 +156,7 @@ pub fn ragequit_case(creator: bool) -> (RagequitPublic, RagequitWit) {
 }
 
 /// Review Z-26 (Fable X-4): circuit 17's key and its seeded proof made from scratch on the running target (the test
-/// string's first 1,027 powers, the generator's seed 57), verified there: the key's ZAP-9 digest and the proof's bytes,
+/// string's first 1,027 powers, the generator's seed 57), verified there: the key's ZAP-0009 digest and the proof's bytes,
 /// which on every target equal `keys.json` row 17 and `proofs.json`'s circuit 17 row.
 pub fn ragequit17() -> Result<([u8; 32], Vec<u8>), String> {
     let e = |x: &dyn core::fmt::Debug| format!("{x:?}");

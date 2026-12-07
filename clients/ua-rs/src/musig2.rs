@@ -6,7 +6,7 @@
 //! byte string, not a scalar). No tweaks (the registry has none). Feature `signers`: malformed input is an error, never a
 //! panic. Secret multiplications through [`Curve::secret_g`] (bn254: `scaas_ct::secret_mul`, spec §12); otherwise not
 //! side-channel hardened (the wallet's session keeps the secret nonce in its arena; here it and the NonceGen `rand` are
-//! `Zeroizing`). CLI-UAL-02: `nonce_gen` (caller's `rand'`), `sign` (a secnonce it does not consume) and `sign_all`
+//! `Zeroizing`). CLI-UAL-0002: `nonce_gen` (caller's `rand'`), `sign` (a secnonce it does not consume) and `sign_all`
 //! are test-only (feature `vectors`); a release build signs through the wallet's `Musig2Session` alone. UNAUDITED.
 #![cfg_attr(
     not(feature = "vectors"),
@@ -31,7 +31,7 @@ use core::ops::{Add, Mul, Neg};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-/// `pub` under the test feature `vectors`, else crate-private (the wallet's session is the one caller; CLI-UAL-02).
+/// `pub` under the test feature `vectors`, else crate-private (the wallet's session is the one caller; CLI-UAL-0002).
 macro_rules! vectors_pub {
     ($(#[$m:meta])* fn $($rest:tt)*) => {
         #[cfg(feature = "vectors")]

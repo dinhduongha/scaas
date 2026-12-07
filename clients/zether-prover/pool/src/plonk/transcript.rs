@@ -2,7 +2,7 @@
 // Copied and modified from Jellyfish `jf-plonk` 0.8.0 (tag jf-plonk-v0.8.0, commit b33995b6),
 // `plonk/src/transcript/solidity.rs` and `plonk/src/transcript/mod.rs`: Copyright (c) 2022 Espresso Systems
 // (espressosys.com), MIT (the notice in `mod.rs`).
-//! The PLONK transcript (ZAP-35): Jellyfish's `SolidityTranscript` (a byte buffer; each challenge is
+//! The PLONK transcript (ZAP-0035): Jellyfish's `SolidityTranscript` (a byte buffer; each challenge is
 //! `keccak256(state ‖ buffer)`, which becomes the state, reduced mod `r`; labels ignored) with the verifying-key header
 //! widths pinned (A-1, the spike's `PoolTranscript`): `u32` field bits, `u64` domain size, `u64` input count, 12 zero
 //! bytes. Upstream writes the two counts as `usize`, 4 bytes on wasm32, so a 32-bit prover would hash another header.
@@ -30,7 +30,7 @@ pub fn header(field_bits: u32, domain: u64, inputs: u64) -> [u8; 32] {
     h
 }
 
-/// `x + r` as 32 bytes big-endian: a second encoding of `x`'s residue (`r < 2^255`, so it fits; ZAP-36's alias
+/// `x + r` as 32 bytes big-endian: a second encoding of `x`'s residue (`r < 2^255`, so it fits; ZAP-0036's alias
 /// fixtures).
 pub fn plus_r(x: &Fr) -> [u8; 32] {
     let mut b = x.into_bigint();
@@ -83,15 +83,15 @@ impl Transcript {
     }
 
     /// Upstream's `append_vk_and_pub_input` with the pinned header; the public inputs as the 32-byte words given (a
-    /// verifier hashes the words it received, ZAP-36).
+    /// verifier hashes the words it received, ZAP-0036).
     pub(crate) fn vk_and_pub(&mut self, vk: &VerifyingKey, public: &[[u8; 32]]) {
         self.msg(&header(
             Fr::MODULUS_BIT_SIZE,
             vk.domain_size as u64,
             vk.num_inputs as u64,
         ));
-        // `[τ]_2` as the key's `beta_h`, the field ZAP-9's digest binds (never `powers_of_h[1]`, which it does not;
-        // review Z-19); arkworks' compressed form, 96 bytes (ZAP-70)
+        // `[τ]_2` as the key's `beta_h`, the field ZAP-0009's digest binds (never `powers_of_h[1]`, which it does not;
+        // review Z-19); arkworks' compressed form, 96 bytes (ZAP-0070)
         let mut g2 = Vec::new();
         vk.open_key
             .beta_h

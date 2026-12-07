@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
@@ -42,22 +42,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -85,29 +85,29 @@ uses (owner 2026-11-05).
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 / 70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
   a path a user must take.
@@ -119,13 +119,13 @@ uses (owner 2026-11-05).
 ## 8. Your unit: `vendor-falcon-rs`
 
 falcon-rs 0.3.1, the third-party round-3 Falcon port that keys, signs and verifies both Falcon kinds (`fndsa512` 0x0132,
-`fndsa1024` 0x0135) in `ua-rs` on `wasm32-unknown-unknown` (CLI-UAL-66), and the `ua-rs` glue over it. Unlike the other
+`fndsa1024` 0x0135) in `ua-rs` on `wasm32-unknown-unknown` (CLI-UAL-0066), and the `ua-rs` glue over it. Unlike the other
 libraries of this audit, **this unit audits the library's own code** (owner 2026-11-26: nobody had audited falcon-rs),
 function by function against the reference C, besides our use of it. Unit `crypto-signatures` reads the Falcon kinds
 vertically (verdict and key parity across the layers), `ua-rs-sign` the native signer; a defect in the glue's routing
 belongs here. Added 2026-11-26 (controller call; the owner may veto).
 
-**Before you read.** `vendor/` is git-ignored (ARCH-POS-24): the controller installs it in the frozen worktree with
+**Before you read.** `vendor/` is git-ignored (ARCH-POS-0024): the controller installs it in the frozen worktree with
 `scripts/vendor.sh install` and checks it with `scripts/vendor.sh check` before the run. If `T/vendor/falcon-rs-0.3.1/` is
 missing, stop and write only that. Its pinned tree id is in `T/scripts/vendor.sh` (`315fb462…` at the time of writing).
 
@@ -147,8 +147,8 @@ missing, stop and write only that. Its pinned tree id is in `T/scripts/vendor.sh
 **Specifications and rules to read first:**
 - the Falcon round-3 specification v1.2; PQClean's `falcon-padded-*`; the padded encoding as `T/docs/contracts/accounts.md`
   and `T/smartcontracts/evm/src/ua/FnDsa.sol` take it
-- `T/docs/clients/ua-libraries.md` CLI-UAL-66 (normative); decisions CLI-UAL-66, ARCH-POS-18 (why wasm32 must sign),
-  ARCH-POS-24 (the vendor rule), CTR-UA-40 (the kinds; the FIPS 206 risk accepted)
+- `T/docs/clients/ua-libraries.md` CLI-UAL-0066 (normative); decisions CLI-UAL-0066, ARCH-POS-0018 (why wasm32 must sign),
+  ARCH-POS-0024 (the vendor rule), CTR-UA-0040 (the kinds; the FIPS 206 risk accepted)
 - `T/docs/audit/audited/vendor-falcon-rs.md` (the first audit: FR-1 to FR-12 and the timing-test list)
 
 **Invariants to check (beyond section 5):**
@@ -186,20 +186,20 @@ missing, stop and write only that. Its pinned tree id is in `T/scripts/vendor.sh
   tag's own client gate summary
 
 **Also accepted for this unit (do not report):**
-- `fndsa1024` on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1)
+- `fndsa1024` on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1)
 - key generation is variable time by design (restarts); the parts the record lists as not covered, unless the glue reaches
   them
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-26). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-26). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CLI-UAL-66 and ARCH-POS-24 against the glue and the tree; `VENDORED.md` and the audit record's states against the code at the tag. |
+| 1 | Conformance | CLI-UAL-0066 and ARCH-POS-0024 against the glue and the tree; `VENDORED.md` and the audit record's states against the code at the tag. |
 | 2 | Cryptography | Leads within the unit: invariants 1-4, the port against the round-3 C function by function; the sampler, key generation, the norm bound and the padded encoding. |
 | 3 | Security | A wasm32 key or signature that differs from the native one (another UA for the same seed, or signatures the contracts refuse); a signature valid for another message; the routing choosing the wrong path. |
-| 4 | Rules that do not bend | Maximal support (ARCH-POS-18): both Falcon kinds key, sign and verify on wasm32; fail closed; no decryption oracle (none applies: say so). |
+| 4 | Rules that do not bend | Maximal support (ARCH-POS-0018): both Falcon kinds key, sign and verify on wasm32; fail closed; no decryption oracle (none applies: say so). |
 | 5 | Secrets and privacy | Invariant 5: wipes of every secret buffer, no secret in an error or `Debug`, constant time on the signing path by reading. |
 | 6 | Robustness and denial of service | Untrusted keys and signatures: lengths before parsing, no panic, no unbounded loop; key generation's give-up. |
 | 7 | Failure handling | Named errors from the glue for every failure of the library (FR-9); a failed signing leaves no partial state. |
@@ -244,5 +244,5 @@ refusal that blocks a legitimate user, a missing check with a defence elsewhere;
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

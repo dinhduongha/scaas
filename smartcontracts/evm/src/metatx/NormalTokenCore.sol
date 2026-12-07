@@ -12,11 +12,11 @@ import {IMetaTx} from "./IMetaTx.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Kind `NORMAL` (CTR-TOK-21): a standalone token, no underlying.
+/// @title Kind `NORMAL` (CTR-TOK-0021): a standalone token, no underlying.
 /// @notice Flags valid here: `PAYABLE`, `MINTABLE` (role `minter`), `BURNABLE` (holder burn) or `BURNER` (role `burner`,
-///         CTR-GOV-29). A supply cap or a mint
+///         CTR-GOV-0029). A supply cap or a mint
 ///         rate limit, if an issuer needs one, lives in its minter contract. Built by `OpenFactory.createToken`
-///         (CTR-TOK-25): `initialSupply` is minted to `initialHolder`; `legs`, `rate`, `conf` must be empty.
+///         (CTR-TOK-0025): `initialSupply` is minted to `initialHolder`; `legs`, `rate`, `conf` must be empty.
 abstract contract NormalTokenCore is MetaTokenBase {
     /// @dev `burn(uint256)`'s selector: the entry is the face's (T66b), so the core names it by its signature.
     bytes4 internal constant BURN_SELECTOR = bytes4(keccak256("burn(uint256)"));
@@ -57,19 +57,19 @@ abstract contract NormalTokenCore is MetaTokenBase {
     }
 
     /// @notice `MINTABLE` and the `minter` role; never allowlisted (a minter contract's caps run on its own call). The holder's
-    ///         chain word first (CTR-GOV-28 Change, round 3zb + 3zc).
+    ///         chain word first (CTR-GOV-0028 Change, round 3zb + 3zc).
     function _mintBody(address to, uint256 amount, bytes32 chainUid_) internal {
         GovernanceUse.use(GovernanceBits.MINTABLE, _holderOnChain(GovernanceBits.MINTABLE, chainUid_), amount);
         _mint(to, amount);
     }
 
-    /// @notice `mint` into the registered SIGNING UA `to` (CTR-UA-28): the same flag and role; never allowlisted.
+    /// @notice `mint` into the registered SIGNING UA `to` (CTR-UA-0028): the same flag and role; never allowlisted.
     function _mintToUABody(bytes32 to, uint256 amount, bytes32 chainUid_) internal {
         GovernanceUse.use(GovernanceBits.MINTABLE, _holderOnChain(GovernanceBits.MINTABLE, chainUid_), amount);
         _uaMint(to, amount);
     }
 
-    /// @notice Allowlisted `AMOUNT(0)` (CTR-MTX-19): gasless through `mtxExecute`. CTR-GOV-29 (round 3zb): with `BURNER` set
+    /// @notice Allowlisted `AMOUNT(0)` (CTR-MTX-0019): gasless through `mtxExecute`. CTR-GOV-0029 (round 3zb): with `BURNER` set
     ///         only a holder burns, its own balance (`_subject()`, the id `_burn(_msgSender(), …)` debits: never
     ///         `_govSubject()`), within its grant (scalar = `amount`); else `BURNABLE` (any holder), else `FeatureNotSet(2)`.
     ///         One check for `burn`, `mtxBurn` and the generic `mtxExecute` burn (both reach this body by the self-call).
@@ -91,7 +91,7 @@ abstract contract NormalTokenCore is MetaTokenBase {
         return _namedUA(UA_BURN_TYPEHASH, BURN_SELECTOR, e, abi.encode(amount), auth);
     }
 
-    /// @notice The allowlist (CTR-MTX-19): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`.
+    /// @notice The allowlist (CTR-MTX-0019): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`.
     function _mtxSelectorsBody()
         internal
         pure
@@ -106,7 +106,7 @@ abstract contract NormalTokenCore is MetaTokenBase {
         (s[1], c[1]) = (BURN_SELECTOR, FEE_CLASS_AMOUNT);
     }
 
-    /// @notice The UA allowlist (CTR-UA-26): `burn` (a derived signer burns its UA balance through `UA_POOL`).
+    /// @notice The UA allowlist (CTR-UA-0026): `burn` (a derived signer burns its UA balance through `UA_POOL`).
     function _uaAllowed(bytes4 sel) internal view virtual override returns (bool) {
         return sel == BURN_SELECTOR;
     }

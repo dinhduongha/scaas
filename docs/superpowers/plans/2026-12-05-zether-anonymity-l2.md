@@ -5,7 +5,7 @@
 
 **Status:** PLAN, not started (2026-12-05). The spec is SPECIFIED; nothing here is built. Every verifier, Σ link,
 library and entry this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
-([ARCH-POS-14](../../decisions.md#ARCH-POS-14)). Zether ≠ PQZ: this is the classical Zether pool on BLS12-381
+([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool on BLS12-381
 (EIP-2537); no PQZ rule, set or gate applies, and the PQZ pool's contract layer has its own plan.
 
 **Goal:** build layer L2 of the Zether anonymity design on EVM: the token property `zetherPool` on kinds 2, 3, 10 and
@@ -14,29 +14,29 @@ links, the opening proofs of knowledge), the verifying-key libraries, the shared
 dependency, the deploy, and the gas rows. It builds **none** of the three pieces shared with the PQZ design (the two
 pool fields of `ConfidentialConfig`, the router release with both exclusion ops, the payment KEM record): those are
 Part S of the PQZ pool's L2 plan, on branch `pool-shared`, and this plan consumes them
-([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-05).
+([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-05).
 
 **Architecture:** the pool state lives in the token, in the ERC-7201 namespace `scaas.zether.pool`; every entry and
-view is declared on the token's face ([ARCH-POS-29](../../decisions.md#ARCH-POS-29)) as a forwarder into the kind's
-pool body module `<Kind>O` (CTR-TOK-30's Change of 2026-12-06, controller call 10), whose `onlyDelegated` entry calls
+view is declared on the token's face ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)) as a forwarder into the kind's
+pool body module `<Kind>O` (CTR-TOK-0030's Change of 2026-12-06, controller call 10), whose `onlyDelegated` entry calls
 a linked external library `ZetherPoolLib` (the bodies, the trees, the Σ links), which calls a second linked library
 `PoseidonBls` once per tree update (the overview's §17 Q1, answered by the owner). The PLONK verifier and the linked
 key libraries form the release's **pool verifier set**, one contract the token reaches through its env's verifier
-references, as it reaches the transfer and burn verifiers (ZAP-9). L1 has no file and no build: verification is
-EIP-2537 on the chain, so the Solidity verifiers and key libraries are this layer's (ZAP-71).
+references, as it reaches the transfer and burn verifiers (ZAP-0009). L1 has no file and no build: verification is
+EIP-2537 on the chain, so the Solidity verifiers and key libraries are this layer's (ZAP-0071).
 
 **Tech stack:** Foundry 1.9.0, solc 0.8.38, Amsterdam, `isolate = true`; the face generator
 `smartcontracts/evm/script/modules/gen_faces.py`; Rust 1.100.1 for the two generator extensions in
 `clients/zether-prover/pool/`; Node 26 for the `clientkeys` vector rows; Python 3 stdlib for the mutant runner.
 
-**Spec (the authority):** [L2 contract](../specs/2026-11-30-zether-anonymity-contract.md) (ZAP-1 … ZAP-26, ZAP-44 …
-ZAP-48, ZAP-54, ZAP-55, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-72, ZAP-84, ZAP-85). Read with it: the
-[overview](../specs/2026-11-30-zether-anonymity.md) (§0 ZAP-71 build order (b), §1 rulings, §2 shared code, §14
-ZAP-79, §18 ZAP-80), the [core](../specs/2026-11-30-zether-anonymity-core.md) for what the verifiers check (ZAP-35 …
-ZAP-40, ZAP-64, ZAP-65, ZAP-67, ZAP-70, ZAP-73), the [L0 plan](2026-12-02-zether-anonymity-l0.md),
-[zether.md](../../contracts/zether.md), [ARCH-POS-38](../../decisions.md#ARCH-POS-38),
-[CTR-GOV-34](../../decisions.md#CTR-GOV-34) and the [public-wraps spec](../specs/2026-12-04-public-wraps.md) (PWR-2,
-PWR-11). The spec is not reopened here: a task cites a rule by id and does not restate it. Where the spec is silent the
+**Spec (the authority):** [L2 contract](../specs/2026-11-30-zether-anonymity-contract.md) (ZAP-0001 … ZAP-0026, ZAP-0044 …
+ZAP-0048, ZAP-0054, ZAP-0055, ZAP-0061 … ZAP-0063, ZAP-0066, ZAP-0069, ZAP-0072, ZAP-0084, ZAP-0085). Read with it: the
+[overview](../specs/2026-11-30-zether-anonymity.md) (§0 ZAP-0071 build order (b), §1 rulings, §2 shared code, §14
+ZAP-0079, §18 ZAP-0080), the [core](../specs/2026-11-30-zether-anonymity-core.md) for what the verifiers check (ZAP-0035 …
+ZAP-0040, ZAP-0064, ZAP-0065, ZAP-0067, ZAP-0070, ZAP-0073), the [L0 plan](2026-12-02-zether-anonymity-l0.md),
+[zether.md](../../contracts/zether.md), [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md),
+[CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) and the [public-wraps spec](../specs/2026-12-04-public-wraps.md) (PWR-0002,
+PWR-0011). The spec is not reopened here: a task cites a rule by id and does not restate it. Where the spec is silent the
 plan lists a question (§ Questions) and invents no design.
 
 **Branch:** `zether-pool-l2`, its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`,
@@ -53,7 +53,7 @@ Prerequisite 3.
 
 1. **Branch `core-l0-spec` is merged into `dev`.** Every pool build waits for it (owner 2026-12-02). It is not in `dev`
    on 2026-12-05.
-2. **L0 is merged into `dev` and reviewed clean** (build order (b), ZAP-71). State on 2026-12-05: L0 Tasks 1–9 are
+2. **L0 is merged into `dev` and reviewed clean** (build order (b), ZAP-0071). State on 2026-12-05: L0 Tasks 1–9 are
    built on branch `zether-anonymity-build` (head `61e736a25`), Task 10 is uncommitted in its work tree, the withdraw
    tasks are stopped for the O4 watch-only revision (the L0 plan's "Rework of the tasks built before O4"), and nothing
    is merged. This plan consumes the reworked L0 only: the key chain moves every withdraw circuit, key and proof row.
@@ -63,24 +63,24 @@ Prerequisite 3.
 
    | Part S task (PQZ plan) | What it lands | Read here by |
    |---|---|---|
-   | Task 3 | `IFactoryToken.ZetherPoolConfig` and `PqzPoolConfig` (both declared in `IFactoryToken.sol` and nowhere else), `ConfidentialConfig.pqzPool` / `.zetherPool` in every layer, ZAP-1's rules for the Zether kinds on a release that builds no pool, the node's row with `mode` required, `test/v2/PoolConfigField.t.sol` | Tasks 13, 14 |
+   | Task 3 | `IFactoryToken.ZetherPoolConfig` and `PqzPoolConfig` (both declared in `IFactoryToken.sol` and nowhere else), `ConfidentialConfig.pqzPool` / `.zetherPool` in every layer, ZAP-0001's rules for the Zether kinds on a release that builds no pool, the node's row with `mode` required, `test/v2/PoolConfigField.t.sol` | Tasks 13, 14 |
    | Task 2 | the router release with `mtxZetherPoolExclude`, its typehash, the constant of the forwarded Zether selector, the `typed_ops.json` rows, both `gov_router` node rows, the op's gas pin and rows measured over a stub target ("router and stub target") | Tasks 24, 25; Task 32 measures the op on the real token and replaces those rows, old → new (review R2-2) |
    | Task 25 | the payment KEM record for both families (`setPaymentKemKey`, `setPaymentRequest`, `paymentKems` at registration, the fourth registry library) | Tasks 28–30 (a check), 32 (the family-1 gas row is read, not measured again) |
 
    Tasks 1–12 read nothing of Part S and may start before it; Tasks 13, 14 and everything after wait for its merge.
 4. **The release keys exist** (L0 Task 17 Step 3): keys generated from the published EIP-4844 transcript, pinned by
-   `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change, no
+   `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change, no
    contribution of ours). No ceremony, operator step or contribution is waited for: the controller pins the 2^15
    sub-transcript as published and runs the key generator. What that step leaves: the key rows with `"srs":
    "release"`, `POOL_KEY_DIGESTS[0..18]` and the 19 release proof rows. Only Task 9 Step 7 (the key libraries under
    `src/`) and Tasks 31–34 read them; every other task runs on the test-SRS harness under
-   `test/`, as ZAP-9 allows.
-5. **L0 Task 16 is closed** by the owner's rulings of 2026-12-06 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s
-   Changes, the last one [`zether-deposit-lego-planned`](../../decisions.md#zether-deposit-lego-planned)): CP-PLONK
+   `test/`, as ZAP-0009 allows.
+5. **L0 Task 16 is closed** by the owner's rulings of 2026-12-06 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s
+   Changes, the last one [`zether-deposit-lego-planned`](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)): CP-PLONK
    (circuit 18) is the deposit proof system built now; LegoGroth16 (circuit 19) stays specified and PLANNED, built in
    a round of its own. A release has 19 keys (16 withdraw, 2 ragequit, 1 deposit); the pool config keeps its seven
    fields, `depositProofSystem` included, and a `CUSTOM` creation naming 1 reverts `DepositProofSystemNotBuilt()`
-   (ZAP-2; answer 3).
+   (ZAP-0002; answer 3).
 
 **Build order (b), as it binds this layer:** the contract is built after L0, and the verifying-key libraries and
 every proof-carrying test are in from its first merge. No task below merges a pool entry tested only on stubs: each
@@ -92,7 +92,7 @@ entry task names the L0 proof rows it verifies.
 - Heavy commands (`forge`, `cargo`, `anvil`, `npm`) through `scripts/capped`, foreground, never inside `timeout`; no
   background shell, no `sleep` loop.
 - **No timing and no gas calibration by an agent.** Forge gas under `isolate = true` and receipt gas only; the prover
-  figures of ZAP-48 are the owner's run.
+  figures of ZAP-0048 are the owner's run.
 - **Gas pins move only with old → new figures in the commit body.** `size-baseline/` is a ratchet; a moved row
   names its reason.
 - **Size: measure, then stop.** The split the owner approved is the overview's §17 Q1: state in the token, the bodies
@@ -101,21 +101,21 @@ entry task names the L0 proof rows it verifies.
   split or size lever is the owner's**: a task whose contract crosses its form's T-1 line (`scripts/size_gate.py`: release 35,386 B, module
   35,570 B, library 35,694 B, plain 35,286 B) stops, reports the measured sizes and the candidate lever from
   `docs/research/evm-size-levers.md`, and waits. The plan decides no split.
-- **No `fallback()` routing** (ARCH-POS-29): every pool entry and view is in `IZetherToken`'s ABI and, on each face of
+- **No `fallback()` routing** (ARCH-POS-0029): every pool entry and view is in `IZetherToken`'s ABI and, on each face of
   the kinds the spec names for it (Part E), a declared forwarder into the kind's module O, the calldata passed
   through; the bodies stay in the linked external library.
 - **Storage layout and typehashes are pinned**: `test/v2/layout/namespaces.json` for `scaas.zether.pool`; a
   `*TypehashIsPinned` test for every typed struct.
 - **EIP-8037:** a transaction fits only if regular ≤ 2^24 where EIP-7825 applies and regular + state ≤ the block
   limit. No conclusion from `gas_used`.
-- **No assumption about a chain:** the verifiers forward `gas()` (ZAP-37); no fixed bound of one chain's EIP-2537
+- **No assumption about a chain:** the verifiers forward `gas()` (ZAP-0037); no fixed bound of one chain's EIP-2537
   prices.
-- **Never lose ciphertext:** `R`, `R_w`, the auditor link and every delivery record stay in contract state (ZAP-5,
-  ZAP-11, ZAP-13); a test of each entry reads them back from state, never from an event.
-- **No decryption oracle** (ARCH-POS-13): no entry decrypts; the contract checks lengths, points and proofs only.
+- **Never lose ciphertext:** `R`, `R_w`, the auditor link and every delivery record stay in contract state (ZAP-0005,
+  ZAP-0011, ZAP-0013); a test of each entry reads them back from state, never from an event.
+- **No decryption oracle** (ARCH-POS-0013): no entry decrypts; the contract checks lengths, points and proofs only.
 - **Explicit parameters:** named, typed parameters and typed EIP-712 as §5 writes them; the only `bytes` are a proof, a
   ciphertext, a key, a signature.
-- Test keys from the insecure SRS live only under `test/`, never under `src/` (ZAP-9). Every vector row made over it
+- Test keys from the insecure SRS live only under `test/`, never under `src/` (ZAP-0009). Every vector row made over it
   says `"srs": "test-insecure"`.
 - Zether ≠ PQZ in code, tests and prose. Chain names `scaas-testnet` / "SCaaS testnet".
 - New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`; generated files say "GENERATED by
@@ -124,7 +124,7 @@ entry task names the L0 proof rows it verifies.
 - **Red first:** each test is written and run before its code and must fail with the failure the task names; each
   negative has a positive control beside it and changes one thing.
 - **Mutants:** one runner, `runs/2026-12-05-zether-pool-l2-mutants.py`, on `runs/mutants_lib.py` (so
-  `scripts/mutant_guard.py`, [ARCH-POS-23](../../decisions.md#ARCH-POS-23)), a list per task chosen by
+  `scripts/mutant_guard.py`, [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), a list per task chosen by
   `ZPL2_TASK=<n>`, record `runs/2026-12-05-zether-pool-l2-<n>-mutants.txt`. Each mutant names its killing test and that
   test's failure text; "killed elsewhere" is a survivor.
 - **Order of Steps 5 and 6 in every task** (the guard refuses a target that differs from `HEAD`): Step 6's commit (the
@@ -169,9 +169,9 @@ new in that task's commit, at each set where it moves (review B-4).
 green; reviews B-2, B-3): (a) the entry's `entries.json` rows for its kinds (Part E: all four, `poolExclude` and `poolAssocRoots` kinds 10 and
 11 only), group `O` (controller call 10), and
 the regenerated faces and modules (the face's declared forwarder and the entry of `<Kind>O`), with every size row the
-commit moves, old → new; (b) its `selector_audit/` row in ZAP-84's class, with the node rows the node's
+commit moves, old → new; (b) its `selector_audit/` row in ZAP-0084's class, with the node rows the node's
 equality tests read (the `typed.rs` row and its `guard.rs` rule, or the `NOT_ROWS` line with its reason where the test
-takes one; ZAP-84's clarification of 2026-12-06), then G-node-eq; (c) a library linked into a kind for the first time
+takes one; ZAP-0084's clarification of 2026-12-06), then G-node-eq; (c) a library linked into a kind for the first time
 joins `Catalogue.closureLibs` and `LinkClosure.t.sol`'s names in that commit. Tasks 26 and 31 keep the both-ways and
 release checks over the whole.
 
@@ -183,10 +183,10 @@ release checks over the whole.
    through the entry.
 2. **A precompile answer of the wrong length read as zeros** ("success, empty" makes every G1MSM the identity and
    passes the pairing): Task 7's `PrecompileMissing` tests on a twin whose precompile addresses are empty accounts.
-3. **A starved support probe turning the pool off for the token's life** (ZAP-2, PWR-2): Task 11's sweep over every
+3. **A starved support probe turning the pool off for the token's life** (ZAP-0002, PWR-0002): Task 11's sweep over every
    gas limit, direct and relayed, and Task 14's creation sweep.
 4. **A deposit's `(t, transferProof)` reused by a plain transfer entry, or a plain transfer credited to `H_pool`**
-   (ZAP-5's invariant): Task 2's and Task 18's copied-pair negatives, both transfer entries.
+   (ZAP-0005's invariant): Task 2's and Task 18's copied-pair negatives, both transfer entries.
 5. **A payout that breaks `balanceOf(SHIELD_POOL) == totalShielded · shieldScale`** (a relayer or recipient equal to
    `SHIELD_POOL`, `UA_POOL` or the token; a fee paid without the subtraction): Task 19's `PoolPayee` vectors and Task
    27's invariant handler over every entry and both ragequit sources.
@@ -196,7 +196,7 @@ release checks over the whole.
 | Path | Responsibility | Task |
 |---|---|---|
 | `smartcontracts/evm/src/zether/{ZetherVerifier,ZetherLib,ZetherStatements}.sol` | the pool `opTag`s, the pool statement builder, the decoy-floor exemption, the sink as receiver key (overview §2) | 2 |
-| `smartcontracts/evm/src/zether/pool/PoseidonBls.sol` | linked library: `hash2` and the per-update tree calls (ZAP-27's Solidity side) | 3 |
+| `smartcontracts/evm/src/zether/pool/PoseidonBls.sol` | linked library: `hash2` and the per-update tree calls (ZAP-0027's Solidity side) | 3 |
 | `smartcontracts/evm/src/zether/pool/ZetherPoolStore.sol` | the `scaas.zether.pool` namespace: one struct, one accessor | 4 |
 | `smartcontracts/evm/src/zether/pool/ZetherPoolTypes.sol` | constants: tags, purposes, type strings, typehashes, lengths, errors' home is the interface | 5, 16 |
 | `smartcontracts/evm/src/zether/pool/IZetherPool.sol` (inherited by `IZetherToken`) | structs, entries, views, events, errors | 5 onward |
@@ -207,13 +207,13 @@ release checks over the whole.
 | `smartcontracts/evm/src/factory/{IFactoryToken,ChainEnvCode}.sol` | `ENV_ZETHER_POOL`, `MAX_DEPS = 5`. `ZetherPoolConfig` and the two pool fields are declared in `IFactoryToken.sol` by Part S (PQZ plan Task 3) and nowhere else | 13 |
 | `smartcontracts/evm/script/modules/{entries.json,gen_faces.py}`, the generated `*ZetherToken*.sol` and `src/regulated/*Zether*` faces and modules | the declared forwarders of kinds 2, 3, 10, 11 and their pool body modules `<Kind>O` (group `O`, id 13; added by Task 14) | 13–26 |
 | `scaas-node/src/typed.rs`, `clients/ua-rs/src/factory.rs`, `clients/clientkeys/src/factory.js`, `smartcontracts/vectors/factory/create3_kat.json`, `docs/node/job-api.md` | the env cap's copies (the `TokenConfig` encoding is Part S's) | 13 |
-| `scaas-node/src/{typed,guard}.rs` | the node rows each pool `selector_audit/` row forces (ZAP-84's clarification) | 17–24, 26 |
+| `scaas-node/src/{typed,guard}.rs` | the node rows each pool `selector_audit/` row forces (ZAP-0084's clarification) | 17–24, 26 |
 | `smartcontracts/evm/test/governance/GovRouterZetherPool.t.sol` | the token pinned against Part S's router release (no router source here) | 25 |
 | `smartcontracts/evm/test/zether/pool/*.t.sol`, `test/zether/pool/harness/` | the tests; the test-SRS key libraries, the verifier-set twin, the fixture | every task |
-| `smartcontracts/vectors/zether-pool/{typed,create,entries,delivery}.json` | ZAP-79's rows this layer adds | 14, 16, 18–22 |
+| `smartcontracts/vectors/zether-pool/{typed,create,entries,delivery}.json` | ZAP-0079's rows this layer adds | 14, 16, 18–22 |
 | `smartcontracts/evm/test/v2/layout/namespaces.json`, `test/v2/LinkClosure.t.sol`, `test/vectors/selector_audit/`, `size-baseline/` | pins, each moved by the task that breaks it (controller call 11) | 4, 9, 14, 17–24, 26 |
 | `smartcontracts/evm/script/{DeployBase.sol,KindModules.sol,ZetherE2E.s.sol,verify-blockscout.sh}`, `test/helpers/Catalogue.sol` | deploy, link, the digest refusal, the fit check (`closureLibs` moves at Task 14) | 14, 31 |
-| `smartcontracts/evm/test/gas/SdkGasConfZetherPool.t.sol`, `clients/scaas-sdk/gas/{inputs.json,reference/}`, `smartcontracts/evm/test/vectors/sdk_gas/` | the gas rows of ZAP-80 | 32 |
+| `smartcontracts/evm/test/gas/SdkGasConfZetherPool.t.sol`, `clients/scaas-sdk/gas/{inputs.json,reference/}`, `smartcontracts/evm/test/vectors/sdk_gas/` | the gas rows of ZAP-0080 | 32 |
 | `docs/contracts/{zether,token-wrappers}.md`, `docs/node/job-api.md`, `docs/decisions.md` | the rules written in, status tags | 33 |
 
 ## Controller calls (the owner may override each)
@@ -222,22 +222,22 @@ release checks over the whole.
    `src/zether/pool/`, the interface `IZetherPool` inherited by `IZetherToken`. The spec names the roles, not the files.
 2. **The pool verifier set is one contract with the key libraries linked into it.** It answers
    `verify(uint8 circuitId, uint256[] calldata publicInputs, IZetherToken.G1[] calldata cCp, bytes calldata proof)`
-   (reverting `BadProof` or `PrecompileMissing`), `keyBytes(uint8 circuitId) returns (bytes memory)` (ZAP-9's digest
+   (reverting `BadProof` or `PrecompileMissing`), `keyBytes(uint8 circuitId) returns (bytes memory)` (ZAP-0009's digest
    preimage, served from the key library's own words), `POOL_KEY_DIGESTS(uint8) returns (bytes32)`,
    `POOL_TRANSCRIPT_SHA256()`, `isSupportedOnThisChain()` and `probeGas()`. The token's `initialize` computes
    `sha256(keyBytes(id))` for its four keys and compares with `POOL_KEY_DIGESTS(id)` (`PoolKeyDigest`), so the token,
-   not the library's report, is the check (ZAP-9). The spec fixes this behaviour and not the signatures (Question 4).
+   not the library's report, is the check (ZAP-0009). The spec fixes this behaviour and not the signatures (Question 4).
 3. **The fifth env dependency.** `ChainEnvCode.MAX_DEPS` is 4 and the Zether kinds use all four positions
-   (`ENV_ZETHER_TRANSFER` … `ENV_ZETHER_DISCLOSURE`). ZAP-9 says the pool body reaches its verifiers "through the
+   (`ENV_ZETHER_TRANSFER` … `ENV_ZETHER_DISCLOSURE`). ZAP-0009 says the pool body reaches its verifiers "through the
    implementation's verifier references", so Task 13 raises `MAX_DEPS` to 5 and adds `ENV_ZETHER_POOL = 4`; "the
-   release publishes its pool verifier set" (ZAP-2) is `deps.length == 5` with a non-zero fifth entry. This touches
+   release publishes its pool verifier set" (ZAP-0002) is `deps.length == 5` with a non-zero fifth entry. This touches
    the factory's env check and every clone's appended env. Confirmed by the owner 2026-12-06 (Question 1's answer).
-4. **The two pool fields are Part S's** (PQZ plan Task 3; [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of
+4. **The two pool fields are Part S's** (PQZ plan Task 3; [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of
    2026-12-05; review X-3): `ZetherPoolConfig` is declared in `src/factory/IFactoryToken.sol`, beside
    `ConfidentialConfig`, and nowhere else; no file under `src/zether/pool/` or `src/pqz/` declares it. This plan adds
    no field and moves no reader of `ConfidentialConfig`; Task 14 turns the Zether field's rules from "no pool built"
-   into ZAP-2's.
-5. **The Σ links and opening PoKs are verified in `ZetherPoolLib`** (ZAP-73's table). If the library crosses its line,
+   into ZAP-0002's.
+5. **The Σ links and opening PoKs are verified in `ZetherPoolLib`** (ZAP-0073's table). If the library crosses its line,
    the task stops for the owner (Global Constraints); the plan names no second library.
 6. **Entry-bound proof rows are generated in two steps**, as `ZetherStateVectors` does today: a forge fixture test
    writes `entries-fixture.json` (chain word, token address from a fixed CREATE3 salt, domain separator, `H_pool`,
@@ -248,9 +248,9 @@ release checks over the whole.
    by `zether-prover` under the pool `opTag` (L0 Task 4). No L0 row is replaced (the L0 plan's controller call 6).
 7. **Tests live under `test/zether/pool/`**, inside the existing forge directory `test/zether`, so the per-directory
    gates and CI pick them up without a new matrix cell.
-8. **ZAP-54 is Part S's** (PQZ plan Task 25, both families). Tasks 28–30 here are one check that the registry
+8. **ZAP-0054 is Part S's** (PQZ plan Task 25, both families). Tasks 28–30 here are one check that the registry
    release is in `dev`; no registry file is edited by this plan.
-9. **This layer builds ZAP-2 and the resolution of ZAP-1 itself** (the public-wraps plan's open point 2), so that
+9. **This layer builds ZAP-0002 and the resolution of ZAP-0001 itself** (the public-wraps plan's open point 2), so that
    plan's Task B1 shrinks, for the Zether half, to its spec's test 21 run on the real release, and takes Task 14's
    commit. **Its Task B2 waits for Part S's Task 3 commit**, not for a commit of this plan (review X-7): that commit
    is the struct's final shape and carries the node's row with `mode` required (`BAD_PAYLOAD: … mode: missing`). B2
@@ -261,11 +261,11 @@ release checks over the whole.
    measures the creation, which reads the four key digests' cost and no release key. Task 31's commit (the release
    keys) is needed only for the published release, not for B3's build.
 10. **Pool rows take group `O`, a body module of their own per kind** (owner ruling 2026-12-06, recorded as a Change
-    under [CTR-TOK-30](../../decisions.md#ctr-tok-30--body-modules-every-body-but-the-erc-20-core-runs-in-a-delegatecall-module-of-its-kind);
+    under [CTR-TOK-0030](../../decisions/CTR-TOK-0030.md);
     it replaces this call's first form, "pool rows take group `K`", of review B-5). Each pool entry and view is a row
     of `entries.json` in group `O` (`GROUP_ID` 13). The modules are `NormalZetherTokenO`, `WrappedZetherTokenO`,
     `NormalZetherRegulatedTokenO` and `WrappedZetherRegulatedTokenO`; the PQZ pool takes the same letter on its kinds.
-    The face keeps declared forwarders only (ARCH-POS-29: no `fallback()` routing): `_forward(_MO)` for an entry,
+    The face keeps declared forwarders only (ARCH-POS-0029: no `fallback()` routing): `_forward(_MO)` for an entry,
     `_forwardView(_MO)` for a view, the calldata passed through with no decode in the face. The module's entries are
     `onlyDelegated` and their bodies call the linked `ZetherPoolLib`. Not N (the owner chose O). Not K (K is "kept in
     the token"). No pool row goes into an existing body module.
@@ -287,10 +287,10 @@ release checks over the whole.
     creation is a `DEFAULT` token on a release without a pool verifier set: pool off, no probe run, no pairing at
     creation, and its pins move only with bytecode. A test that wants the pool takes `PoolFixture`'s five-dependency
     env. Task 14 lists the files and pins this (`test_sharedZetherEnvHasFourDeps_poolOff`).
-13. **One pre-check for the transfer's cheap checks** (review B-10; ZAP-15's clarification): `accSeq`, `sendCounter`
+13. **One pre-check for the transfer's cheap checks** (review B-10; ZAP-0015's clarification): `accSeq`, `sendCounter`
     and `t.validUntilBlock` are checked by one internal function of `ZetherLib` that the transfer entries and the
     hidden deposit both call; `ZetherPoolLib` holds no copy. Task 2 extracts it with no behaviour change, Task 18
-    calls it directly before ZAP-15 (6).
+    calls it directly before ZAP-0015 (6).
 
 ---
 
@@ -311,7 +311,7 @@ the owner as the measurement (answer 1 of the PQZ plan, 2026-12-06).
   `test/research/zether-anonymity/ZetherPoolSpike.t.sol`, each less its harness shell (the two libraries' functions
   are `internal`, so their own artifacts hold no body and are not the figure; Codex B-16), and record both sizes (the spec's 33 KB Poseidon figure, against the library T-2 line 33,903 and T-1 line 35,694).
 - [ ] **Step 3: the sketch** (controller call 10), in a scratch copy that is not committed: every pool entry and view
-  of §5 and ZAP-66 added to `entries.json` as a group `K` row for its kinds (Part E: `poolExclude` and `poolAssocRoots`
+  of §5 and ZAP-0066 added to `entries.json` as a group `K` row for its kinds (Part E: `poolExclude` and `poolAssocRoots`
   on kinds 10 and 11 only), each stub forwarding into an empty
   `ZetherPoolLib`; `python3 script/modules/gen_faces.py`; `forge build src --sizes`. Record each face and each module
   with the rows, old → sketch, and its distance to its line.
@@ -339,16 +339,16 @@ the owner as the measurement (answer 1 of the PQZ plan, 2026-12-06).
   path taking `struct PoolLeg { bool on; bytes sinkKey; bytes32 statementDigest; }` (name free, one parameter): with
   `on`, the one receiver key is `sinkKey` (no UA, no registry lookup), the statement's `opTag` is the pool tag of the
   token's mode, `bindingTag = keccak256("ZTX_V1_DIRECT")`, `envelopeBinding = statementDigest`, the decoy floor is not
-  applied, the memo's `toUA_1 = bytes32(0)`, and no `pending` is credited (the credit stays in `R` only, ZAP-16).
+  applied, the memo's `toUA_1 = bytes32(0)`, and no `pending` is credited (the credit stays in `R` only, ZAP-0016).
   `ZetherLib._preTransfer(t)` (name free): the one internal check of `accSeq`, `sendCounter` and
   `t.validUntilBlock`, extracted from the transfer path with no behaviour change and called by both transfer entries
-  and, in Task 18, by the hidden deposit directly before ZAP-15 (6) (controller call 13; review B-10).
+  and, in Task 18, by the hidden deposit directly before ZAP-0015 (6) (controller call 13; review B-10).
 
 - [ ] **Step 1: Write the failing tests:** `test_poolStatementEqualsVector` (the Solidity builder's bytes equal each
   `transfer_pool.json` row, HASH and BUNDLE); `test_verifierAcceptsPoolTags` (a row's proof verifies);
   `test_proofSystemIdMultiUnchanged` (the pinned id of today); `test_plainEntriesRefusePoolStatement` (the row's
   `(t, proof)` sent to `mtxConfidentialTransfer` and to `mtxConfidentialTransferCompact` reverts, both: no `pending`
-  moves; ZAP-5's negative vector, first half); `test_transferToSinkKeyRefused` (a plain transfer whose leg key is
+  moves; ZAP-0005's negative vector, first half); `test_transferToSinkKeyRefused` (a plain transfer whose leg key is
   `H_pool`: `AccountNotRegistered`); `test_decoyFloorStillAppliesToTransfers` (a token with `minDecoyFee > 0`: a plain
   transfer under the floor still `DecoyFeeOutOfRange`); `test_existingTransferPinsUnchanged` (today's `ZetherMulti`
   vectors and statement differential byte-identical).
@@ -365,11 +365,11 @@ the owner as the measurement (answer 1 of the PQZ plan, 2026-12-06).
 - [ ] **Step 6: Commit** `zether-pool L2 T2: transfer verifier and ZetherLib under the pool opTags`, the transfer gas
   pins old → new in the body.
 
-**Closes:** overview §2's shared-code list; ZAP-15 (7)'s four pool rules (the library side); ZAP-5's first guard.
+**Closes:** overview §2's shared-code list; ZAP-0015 (7)'s four pool rules (the library side); ZAP-0005's first guard.
 
 ## Part B — libraries and state
 
-### Task 3: `PoseidonBls` (ZAP-27, Solidity side)
+### Task 3: `PoseidonBls` (ZAP-0027, Solidity side)
 
 **Files:** Create `src/zether/pool/PoseidonBls.sol` (from the spike's, constants regenerated by L0's
 `gen_poseidon.py`); Test `test/zether/pool/PoseidonBls.t.sol`
@@ -380,23 +380,23 @@ the owner as the measurement (answer 1 of the PQZ plan, 2026-12-06).
   function insert(uint256 leaf, uint256 index, uint256[32] memory frontier) external pure returns (uint256 root,
   uint256[32] memory next); function rootOf(uint256 leaf, uint256 index, uint256[32] calldata siblings) external pure
   returns (uint256); }` and the tag constants (`NODE`, `LEAF`, `PAIR`, `ASSOC`, the rest by L0's numbering); the empty
-  subtrees `z_0 … z_32` as code constants (ZAP-7).
+  subtrees `z_0 … z_32` as code constants (ZAP-0007).
   **As built (T4, 7538bfa21):** `rootOf` returns `(uint256 root, uint256[32] memory nodes)`, `nodes[ℓ]` the path's node
-  at level `ℓ` (`nodes[0]` the leaf): ZAP-25's frontier rewrite (Task 4's `_assocZero`) needs them.
+  at level `ℓ` (`nodes[0]` the leaf): ZAP-0025's frontier rewrite (Task 4's `_assocZero`) needs them.
 
 - [ ] **Step 1: Write the failing tests:** `test_hash2EqualsVectors` (every `hash2.json` row, every tag);
   `test_permutationKat` (`poseidon.json`'s KAT); `test_zerosEqualVector` (`z_i` and the empty root from L0's
   `trees.json`); `test_inputAboveRRefused` (`a ≥ r`: `NotAField`); `test_gas_hash2` (a pin, the spike's 84,978 as old).
 - [ ] **Step 2: Run** the file. Expected red: file not found.
-- [ ] **Step 3: Implement.** Levers of ZAP-48 (optimized partial rounds with a KAT) only if Step 4 needs them.
+- [ ] **Step 3: Implement.** Levers of ZAP-0048 (optimized partial rounds with a KAT) only if Step 4 needs them.
 - [ ] **Step 4: Run** the file and G-size. Over the library T-1 line: stop for the owner with the size.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=3`): `pos-round-const-swap` (two round constants swapped) killed by
   `test_permutationKat`; `pos-tag-dropped` (`hash2` ignores the tag) killed by `test_hash2EqualsVectors`.
 - [ ] **Step 6: Commit** `zether-pool L2 T3: PoseidonBls linked library with its KAT`.
 
-**Closes:** ZAP-27 (Solidity side); ZAP-7's constants.
+**Closes:** ZAP-0027 (Solidity side); ZAP-0007's constants.
 
-### Task 4: The namespace and the trees (ZAP-4, ZAP-7, ZAP-12, ZAP-69)
+### Task 4: The namespace and the trees (ZAP-0004, ZAP-0007, ZAP-0012, ZAP-0069)
 
 **Files:** Create `src/zether/pool/ZetherPoolStore.sol`, `src/zether/pool/ZetherPoolLib.sol` (tree functions only,
 internal for now); Modify `test/v2/layout/namespaces.json`, `test/v2/Layout.t.sol`; Test
@@ -411,7 +411,7 @@ internal for now); Modify `test/v2/layout/namespaces.json`, `test/v2/Layout.t.so
   `poolNonce`; `deliveries`, `deliveryCount`; `assocFrontier[32]`, `assocRoots[30]`, `assocEpoch` and its window
   count; `aspRoots[30]`, `aspSeq`; `auditorLinks`; `poolCredits`. Tree functions: `_insert(bytes32 leaf) returns
   (uint32 index)` (`NotAField`, `TreeFull` at `2^32`), `_rootKnown(bytes32)`, `_assocInsert(bytes32 label)`,
-  `_assocRootKnown(bytes32)`, `_assocZero(uint32 i, bytes32 label, bytes32[32] calldata siblings)` (ZAP-25's rewrite
+  `_assocRootKnown(bytes32)`, `_assocZero(uint32 i, bytes32 label, bytes32[32] calldata siblings)` (ZAP-0025's rewrite
   rule and window restart).
 
 - [ ] **Step 1: Write the failing tests:** `test_namespaceRootIsPinned` (ERC-7201 of `scaas.zether.pool`) and the
@@ -430,9 +430,9 @@ internal for now); Modify `test/v2/layout/namespaces.json`, `test/v2/Layout.t.so
   `test_assocZeroEqualsRebuiltTree`; `assoc-window-kept` killed by `test_assocWindowRestarts`.
 - [ ] **Step 6: Commit** `zether-pool L2 T4: scaas.zether.pool namespace pinned, note and association trees`.
 
-**Closes:** ZAP-4, ZAP-7, ZAP-12 (state and known roots), ZAP-69 (the contract's `TreeFull`).
+**Closes:** ZAP-0004, ZAP-0007, ZAP-0012 (state and known roots), ZAP-0069 (the contract's `TreeFull`).
 
-### Task 5: `H_pool`, `poolId`, labels (ZAP-5, ZAP-6, ZAP-24)
+### Task 5: `H_pool`, `poolId`, labels (ZAP-0005, ZAP-0006, ZAP-0024)
 
 **Files:** Create `src/zether/pool/ZetherPoolTypes.sol`, `src/zether/pool/IZetherPool.sol`; Modify
 `ZetherPoolLib.sol`; Test `test/zether/pool/ZetherPoolDerive.t.sol`
@@ -440,7 +440,7 @@ internal for now); Modify `test/v2/layout/namespaces.json`, `test/v2/Layout.t.so
 **Interfaces:**
 - Consumes (L0 Task 4): `derive.json` (`poolId`, `H_pool`, one hidden and one public label).
 - Produces: `_sinkKey(bytes32 chainUid, address token) returns (bytes memory)` (`HashToCurve.hashToG1`, `msg =
-  chainUid ‖ token(20)`, the DST of ZAP-5); `_poolId(bytes32 chainUid, address token) returns (uint256)` (`>> 34`);
+  chainUid ‖ token(20)`, the DST of ZAP-0005); `_poolId(bytes32 chainUid, address token) returns (uint256)` (`>> 34`);
   `_label(bytes32 chainUid, address token, bytes32 depositor, uint8 source, uint64 nonce) returns (bytes32)` (`mod
   r`; `source` 1 hidden, 2 public); the constants `PURPOSE_ZETHER_POOL`, `R` (the group order).
 
@@ -454,7 +454,7 @@ internal for now); Modify `test/v2/layout/namespaces.json`, `test/v2/Layout.t.so
   killed by `test_labelBindsEachField`; `der-msg-no-token` killed by `test_deriveEqualsVector`.
 - [ ] **Step 6: Commit** `zether-pool L2 T5: H_pool, poolId and label derivations`.
 
-**Closes:** ZAP-6, ZAP-24, ZAP-5 (the derivation).
+**Closes:** ZAP-0006, ZAP-0024, ZAP-0005 (the derivation).
 
 ## Part C — verifiers and keys
 
@@ -478,9 +478,9 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
 - [ ] **Step 5: Mutants:** none (no logic); the marker test is the control.
 - [ ] **Step 6: Commit** `zether-pool L2 T6: forge-only test-SRS key harness`.
 
-**Closes:** ZAP-9's "test keys only under `test/`".
+**Closes:** ZAP-0009's "test keys only under `test/`".
 
-### Task 7: The PLONK verifier, circuits without a committed value (ZAP-35, ZAP-36, ZAP-37, ZAP-70)
+### Task 7: The PLONK verifier, circuits without a committed value (ZAP-0035, ZAP-0036, ZAP-0037, ZAP-0070)
 
 **Files:** Create `src/zether/pool/ZetherPoolVerifier.sol`, `IZetherPoolVerifier.sol` (from the spike's
 `PlonkVerifierBls.sol`); Test `test/zether/pool/PoolPlonk.t.sol`,
@@ -511,9 +511,9 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   `test_transcriptHeaderEqualsVector`.
 - [ ] **Step 6: Commit** `zether-pool L2 T7: PLONK/KZG verifier with the < r and per-element checks`.
 
-**Closes:** ZAP-36 and ZAP-37's verify rules (PLONK part); ZAP-35 and ZAP-70's contract side.
+**Closes:** ZAP-0036 and ZAP-0037's verify rules (PLONK part); ZAP-0035 and ZAP-0070's contract side.
 
-### Task 8: The commit-and-prove column in the verifier (ZAP-38, ZAP-64's order)
+### Task 8: The commit-and-prove column in the verifier (ZAP-0038, ZAP-0064's order)
 
 **Files:** Modify `ZetherPoolVerifier.sol`; Test `test/zether/pool/PoolPlonkCp.t.sol`
 
@@ -522,7 +522,7 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   Task 13's `aliasCpEval`; L0 Task 6's `forgedCpNotOpened` (condition 1's fixture, made for this verifier: a
   column the opening does not batch); Task 12's `forgedCpOnPublicRow` as a control only; Task 15's `β` preimage rows (circuit 18, one two-column
   hidden circuit) and the `cCp` point fixtures.
-- Produces: `verify` with `cCp.length ∈ {1, 2}` in ZAP-64's order (`cCpW`, then `link.cCp`); proof lengths 2,016 and
+- Produces: `verify` with `cCp.length ∈ {1, 2}` in ZAP-0064's order (`cCpW`, then `link.cCp`); proof lengths 2,016 and
   2,048 by `circuitId` (§10's table).
 
 - [ ] **Step 1: Write the failing tests:** `test_acceptsColumnRows` (all thirteen circuits);
@@ -541,9 +541,9 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   batched opening) killed by `test_refusesCpNotOpened`.
 - [ ] **Step 6: Commit** `zether-pool L2 T8: CP column in the PLONK verifier`.
 
-**Closes:** ZAP-38's verifier side; §10's proof-length table.
+**Closes:** ZAP-0038's verifier side; §10's proof-length table.
 
-### Task 9: Key libraries, digests and the `initialize` check (ZAP-9)
+### Task 9: Key libraries, digests and the `initialize` check (ZAP-0009)
 
 **Files:** Modify `clients/zether-prover/pool/src/keys.rs`, `src/bin/zether-pool-setup.rs` (`keys --solidity <dir>`,
 `keys --check` extended to the written libraries); Modify `ZetherPoolVerifier.sol`; Create (generated, Step 7 only)
@@ -556,7 +556,7 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   4; no contribution of ours).
 - Produces: controller call 2's `keyBytes`, `POOL_KEY_DIGESTS`, `POOL_TRANSCRIPT_SHA256`; per key library
   `keyDigest(uint8 circuitId)` (its own report); in `ZetherPoolLib`, `_checkKeys(uint8[4] memory ids)` reverting
-  `PoolKeyDigest(uint8 circuitId)`; `circuitId` by ZAP-9's formula as `_withdrawId(bool hidden)` and `_ragequitId()`
+  `PoolKeyDigest(uint8 circuitId)`; `circuitId` by ZAP-0009's formula as `_withdrawId(bool hidden)` and `_ragequitId()`
   from the stored config, `_depositId()` the constant 18. As built: `_checkKeys(IZetherPoolVerifier set, uint8[4]
   memory ids)`, the set a parameter (its env slot, `ENV_ZETHER_POOL`, is Task 13's); the set also answers `keyDigest`.
 
@@ -569,7 +569,7 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   `test_keyOfAnotherVariantRefused` (the key of circuit 0 served for circuit 2); `test_linkClosurePinned`.
 - [ ] **Step 2: Run** G-pool `--test setup`, then the forge file. Expected red: no `--solidity` flag.
 - [ ] **Step 3: Implement.** The grouping into libraries is measured, each under the library line, and pinned by
-  `LinkClosure` pins (ZAP-9: at least two); the grouping is ZAP-9's own, not a new split.
+  `LinkClosure` pins (ZAP-0009: at least two); the grouping is ZAP-0009's own, not a new split.
 - [ ] **Step 4: Run** both, G-size.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=9`): `key-trust-report` (`_checkKeys` compares the library's own
   `keyDigest`, no `sha256`) killed by `test_libraryReportingReleaseDigestOverOtherBytes_refused` (an honest test
@@ -586,9 +586,9 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   walker reads `out/<name>.sol/<name>.json`); every library fits its form's limits, so no `size-baseline/` row is
   needed.
 
-**Closes:** ZAP-9's keys (19: 16 withdraw, 2 ragequit, 1 deposit).
+**Closes:** ZAP-0009's keys (19: 16 withdraw, 2 ragequit, 1 deposit).
 
-### Task 10: Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70)
+### Task 10: Σ links and opening PoKs (ZAP-0039, ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0070)
 
 **Files:** Modify `ZetherPoolLib.sol`; Test `test/zether/pool/PoolSigma.t.sol`
 
@@ -619,9 +619,9 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   `test_<t>TranscriptEqualsVector`; `sig-skip-scalar-range`; `pok-no-role`; `sig-identity-anywhere`.
 - [ ] **Step 6: Commit** `zether-pool L2 T10: Σ links and opening PoKs with their transcripts`.
 
-**Closes:** the Solidity side of ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70; ZAP-36's Σ rows.
+**Closes:** the Solidity side of ZAP-0039, ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0070; ZAP-0036's Σ rows.
 
-### Task 11: The support probe, `probeGas()` and `ProbeGasLow` (ZAP-37, ZAP-2, PWR-2)
+### Task 11: The support probe, `probeGas()` and `ProbeGasLow` (ZAP-0037, ZAP-0002, PWR-0002)
 
 **Files:** Modify `ZetherPoolVerifier.sol`, `IZetherPool.sol` (`error ProbeGasLow(uint256 gasLeft)`, the factory's
 signature and selector); Test `test/zether/pool/PoolProbe.t.sol`, `harness/PoolVerifierTwin.sol` (floor 0, one
@@ -646,18 +646,18 @@ must-succeed call priceable)
   `probe-floor-as-stipend`; each killed by the test of its name above.
 - [ ] **Step 6: Commit** `zether-pool L2 T11: pool verifier set support probe, probeGas, ProbeGasLow`.
 
-**Closes:** ZAP-37's support check; ZAP-2's probe rule (the verifier-set side).
+**Closes:** ZAP-0037's support check; ZAP-0002's probe rule (the verifier-set side).
 
 ### Task 12: LegoGroth16, circuit 19 — not in this round
 
-LegoGroth16 is PLANNED (owner 2026-12-06, [`zether-deposit-lego-planned`](../../decisions.md#zether-deposit-lego-planned)),
+LegoGroth16 is PLANNED (owner 2026-12-06, [`zether-deposit-lego-planned`](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)),
 built in a round of its own; this task builds nothing. The creation refusal `DepositProofSystemNotBuilt()` on a
 release without circuit 19's key is Task 14's (`test_custom_lego_DepositProofSystemNotBuilt`, beside the same
 config at 0 accepted).
 
 ## Part D — the token property
 
-### Task 13: The env's fifth dependency, cap 4 → 5 (ZAP-9 "The slot"; CTR-TOK-29's Change)
+### Task 13: The env's fifth dependency, cap 4 → 5 (ZAP-0009 "The slot"; CTR-TOK-0029's Change)
 
 **Files:** Modify `src/factory/ChainEnvCode.sol` (`MAX_DEPS = 5`, the comment of `requirePresent`),
 `src/factory/IFactoryToken.sol` (`ENV_ZETHER_POOL = 4` only: the structs are Part S's), `src/factory/OpenFactory.sol`
@@ -671,7 +671,7 @@ five accepted from the new KAT row, six `None`; the cap's fifth copy, Codex B-13
 bound as stated there; review B-9); Test `test/zether/pool/PoolEnvCap.t.sol`
 
 **Unblocked by:** Prerequisite 3 (Part S merged). Ruled by the owner 2026-12-06
-([CTR-TOK-29](../../contracts/token-wrappers.md#CTR-TOK-29)'s Change).
+([CTR-TOK-0029](../../contracts/token-wrappers.md#CTR-TOK-0029)'s Change).
 
 **Interfaces:**
 - Consumes (L0): nothing. Consumes (Part S, PQZ plan Task 3): `IFactoryToken.ZetherPoolConfig`,
@@ -703,10 +703,10 @@ bound as stated there; review B-9); Test `test/zether/pool/PoolEnvCap.t.sol`
   `env-uars-cap-four` (`factory.rs` left at 4) killed by `chain_env_kat_rows`.
 - [ ] **Step 6: Commit** `zether-pool L2 T13: env dependency cap 4 -> 5, ENV_ZETHER_POOL`, every moved pin old → new.
 
-**Closes:** ZAP-9's slot. ZAP-1's field, order and other-design rows are closed by Part S (PQZ plan Task 3) and
+**Closes:** ZAP-0009's slot. ZAP-0001's field, order and other-design rows are closed by Part S (PQZ plan Task 3) and
 re-run here.
 
-### Task 14: Creation checks, resolution and what `initialize` fixes (ZAP-2, ZAP-3, ZAP-1's `poolOn()`)
+### Task 14: Creation checks, resolution and what `initialize` fixes (ZAP-0002, ZAP-0003, ZAP-0001's `poolOn()`)
 
 **Files:** Modify `ZetherPoolLib.sol` (`init`), `ZetherLib.sol` (the call from `init`, the probe no longer folded
 into "unsupported"), `IZetherPool.sol`, `script/modules/entries.json` and the regenerated faces (`poolOn`,
@@ -731,12 +731,12 @@ five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
   `poolId() returns (uint256)`; errors `PoolDisabled()`, `PoolKeyDigest(uint8)` (`PoolConfigInvalid(uint8)` is Part
   S's).
 
-- [ ] **Step 1: Write the failing tests**, one per creation vector of ZAP-2, each written to `create.json`:
+- [ ] **Step 1: Write the failing tests**, one per creation vector of ZAP-0002, each written to `create.json`:
   `test_default_plainKinds_eligible_on` (kinds 2 / 3 over the five-dependency env: on, the all-zero defaults stored);
   `test_default_noVerifierSet_off` (four dependencies: accepted, `poolOn()` false);
   `test_sharedZetherEnvHasFourDeps_poolOff` (controller call 12: `Catalogue`'s env, every existing fixture);
   `test_default_kinds10_11_off`; `test_off_everyZetherKind`; `test_custom_refusal_<case>`, one per `CUSTOM` refusal
-  of ZAP-2 against an accepted config, in the list's order, with a two-fault row per neighbouring pair pinning the
+  of ZAP-0002 against an accepted config, in the list's order, with a two-fault row per neighbouring pair pinning the
   order (answer 9); `test_custom_lego_DepositProofSystemNotBuilt` (`depositProofSystem = 1`, nothing
   deployed, the same config at 0 accepted; answer 3); `test_custom_noVerifierSet_ConfigFieldForOtherKind` (four dependencies: `(4)`; this replaces
   Part S's `test_ownField_custom_refusedBeforePoolRelease` for the Zether kinds, which is edited to this case in
@@ -769,7 +769,7 @@ five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
   weakened.
 - [ ] **Step 2: Run** G-zpool. Expected red: a compile error, `poolOn` is not a member of `IZetherToken`.
 - [ ] **Step 3: Implement.** The token reads `probeGas()` by an ordinary call and calls the probe only with that gas
-  present, forwarding all (PWR-2).
+  present, forwarding all (PWR-0002).
 - [ ] **Step 4: Run** G-zpool, G-kinds (the four kinds' bytecode moves: their pins in every directory G-kinds
   computes and in the set-sensitive list old → new in this commit; no existing creation turns a pool on,
   controller call 12), G-size (the four faces' rows old → new with this ruling as the reason; each `<Kind>O` under
@@ -790,7 +790,7 @@ five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
 - [ ] **Step 6: Commit** `zether-pool L2 T14: zetherPool creation checks, resolution, poolOn`, every moved pin old →
   new. **This commit fixes the interface the public-wraps plan's Task B1 (Zether half) reads.**
 
-**Closes:** ZAP-2, ZAP-3, ZAP-1 (resolution), ZAP-66 (`poolOn`, `poolConfig`, `poolSink`, `poolId`), ZAP-44's
+**Closes:** ZAP-0002, ZAP-0003, ZAP-0001 (resolution), ZAP-0066 (`poolOn`, `poolConfig`, `poolSink`, `poolId`), ZAP-0044's
 creation half.
 
 ## Part E — entries
@@ -798,12 +798,12 @@ creation half.
 Every entry task: the entry is declared in `IZetherPool` and on the faces of the kinds the spec names for it,
 through `entries.json` (group `O`, controller call 10) / `gen_faces.py`: **`poolExclude` and `poolAssocRoots` on the
 faces of kinds 10
-and 11 only** (ZAP-25: `CHAIN_DERIVED`, kinds 10 / 11; a plain kind has no bit 5, so the entry would be dead
-there), every other entry and view, `mtxPoolSetAspRoot` included (ZAP-26: `NAMED_ASP` is open to every kind), on
+and 11 only** (ZAP-0025: `CHAIN_DERIVED`, kinds 10 / 11; a plain kind has no bit 5, so the entry would be dead
+there), every other entry and view, `mtxPoolSetAspRoot` included (ZAP-0026: `NAMED_ASP` is open to every kind), on
 the four faces (Codex B-17). It is `nonReentrant`, runs the common checks first (`PoolDisabled`, `Expired`, a withdraw's
 `IAdmin.ChainUidMismatch`), has one test per check in the spec's order (each negative against the accepted call, one
 change, and a two-fault row per neighbouring pair of checks pinning the order), and reads every stored record back
-from state. **In the same commit** (controller call 11, "Gate recipes"): its `selector_audit/` row in ZAP-84's
+from state. **In the same commit** (controller call 11, "Gate recipes"): its `selector_audit/` row in ZAP-0084's
 class with the node rows the equality tests read, and every pin of an existing suite its bytecode moves, old → new.
 **Its Step 4 is always** G-zpool, G-kinds, G-size and, where it added an audit row, G-node-eq. **Its Step 2's red**,
 unless the task names another, is a compile error: the entry or view is not a member of `IZetherPool`. A face or
@@ -815,14 +815,14 @@ test file, one test of the kind of `test_p_twoCallsAfterAForwardedEntry` (`test/
 into the token in the same transaction, after the entry returned or reverted, is not refused by the guard. A killer named in a Step 5 is the Step 1 row of that content, written
 under that name.
 
-### Task 15: Delivery records and their hash (ZAP-11, ZAP-55 contract side)
+### Task 15: Delivery records and their hash (ZAP-0011, ZAP-0055 contract side)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`; Create `smartcontracts/vectors/zether-pool/delivery.json`
 (by `clientkeys`, the lengths and hashes only at this layer); Test `test/zether/pool/PoolDelivery.t.sol`
 
 **Interfaces:** Consumes (L0): nothing. Produces: `struct ZetherPoolDelivery { uint8 kemScheme; bytes kemCt; bytes
 sealedNote; bytes creatorMemo; }` (the third member is `sealedNote`: `sealed` is a Solidity reserved word,
-ARCH-POS-31's Change of 2026-12-06, in every layer); `_deliveryHash(ZetherPoolDelivery calldata) returns (bytes32)` (`bytes32(0)` for the
+ARCH-POS-0031's Change of 2026-12-06, in every layer); `_deliveryHash(ZetherPoolDelivery calldata) returns (bytes32)` (`bytes32(0)` for the
 one empty form, else `keccak256(abi.encode(delivery))`); `_checkDelivery(d, bool creator)` (`DeliveryMalformed`:
 `kemScheme == 1`, 1,600 / 93 / 49-or-0); `_storeDelivery(uint32 leafIndex, d)` (SSTORE2, `deliveries[i]`,
 `deliveryCount`); views `poolDeliveries(uint32 from, uint32 n)`, `poolDeliveryCount()`.
@@ -835,9 +835,9 @@ one empty form, else `keccak256(abi.encode(delivery))`); `_checkDelivery(d, bool
   `test_malformedForms`; `del-hash-of-empty-nonzero` killed by `test_emptyFormHashIsZero`.
 - [ ] **Step 6: Commit** `zether-pool L2 T15: delivery records and deliveryHash`.
 
-**Closes:** ZAP-11; ZAP-55's contract checks (the sealing and the request are L3's).
+**Closes:** ZAP-0011; ZAP-0055's contract checks (the sealing and the request are L3's).
 
-### Task 16: Typed structs, type strings and their pins (§5, ZAP-85)
+### Task 16: Typed structs, type strings and their pins (§5, ZAP-0085)
 
 **Files:** Modify `ZetherPoolTypes.sol`, `ZetherPoolLib.sol`; Modify `clients/clientkeys` (a generator
 `scripts/zether-pool-typed-vectors.mjs` and its test); Create `smartcontracts/vectors/zether-pool/typed.json`; Test
@@ -848,7 +848,7 @@ one empty form, else `keccak256(abi.encode(delivery))`); `_checkDelivery(d, bool
 `ZetherPoolWithdrawHiddenCtx`, `ZetherPoolRagequitStatement`, `ZetherPoolRagequit`, `ZetherPoolAspRoot`, under the
 token's `SaltedEIP712` domain; `sigmaHash`, `auditorLinkHash`, `creditHash` as §5 writes them; `ctx = digest mod r`.
 
-- [ ] **Step 1: tests:** one `test_<Struct>TypehashIsPinned` per struct (the string of §5 / ZAP-85, referenced types
+- [ ] **Step 1: tests:** one `test_<Struct>TypehashIsPinned` per struct (the string of §5 / ZAP-0085, referenced types
   sorted by name); `test_digestsEqualVector` (both digests of every entry from `typed.json`, with a non-zero relayer
   and recipient); `test_nestedTransferIsUAZetherTransferHash` (the nested `ZetherMulti` hashed as the transfer
   entries hash it); `test_auditorLinkHashZeroWhenOff`; `test_ctxIsDigestModR`; `test_noCallerSuppliedHash` (the
@@ -859,9 +859,9 @@ token's `SaltedEIP712` domain; `sigmaHash`, `auditorLinkHash`, `creditHash` as �
   struct's `chainUid` taken from an argument) killed by `test_digestsEqualVector`'s row with a foreign word.
 - [ ] **Step 6: Commit** `zether-pool L2 T16: pool typed structs and pinned typehashes`.
 
-**Closes:** ZAP-85, ZAP-19 and ZAP-61 (the digests), the statement / signed split of §5.
+**Closes:** ZAP-0085, ZAP-0019 and ZAP-0061 (the digests), the statement / signed split of §5.
 
-### Task 17: `mtxPoolDepositPublic` (ZAP-17, ZAP-18, ZAP-10)
+### Task 17: `mtxPoolDepositPublic` (ZAP-0017, ZAP-0018, ZAP-0010)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolDepositPublic.t.sol`
 
@@ -872,7 +872,7 @@ errors `PublicDepositsOff`, `DenominationUnknown`, `PoolNonce`, `LabelTaken`.
 
 - [ ] **Step 1: tests:** the accepted deposit (leaf equal to the vector, record three slots with `source = 2`, `ref`
   as `denomination ‖ salt`, `depositLabels` appended, `totalShielded` and `SHIELD_POOL` moved, nonce + 1); each check
-  of ZAP-17 in order; `test_roomExactAndOneOver` (`AmountOutOfRange(denomination, room)`, nonce, balances and tree
+  of ZAP-0017 in order; `test_roomExactAndOneOver` (`AmountOutOfRange(denomination, room)`, nonce, balances and tree
   unchanged); on kinds 10 / 11 `_regSender` then `_regReceiver` with each error and under `PAUSE`; a native id and an
   `msig` depositor; `test_leafComputedOnChain` (no leaf argument exists).
 - [ ] **Steps 2–4:** red (compile error: `mtxPoolDepositPublic` not a member), implement, green.
@@ -882,9 +882,9 @@ errors `PublicDepositsOff`, `DenominationUnknown`, `PoolNonce`, `LabelTaken`.
   `UAUnauthorized`); `dp-receiver-hook-skipped` killed by `test_regReceiverOnDepositor`.
 - [ ] **Step 6: Commit** `zether-pool L2 T17: mtxPoolDepositPublic`.
 
-**Closes:** ZAP-17, ZAP-18, ZAP-10, ZAP-12 (`depositLabels`), ZAP-45 (the public payer), part of ZAP-14.
+**Closes:** ZAP-0017, ZAP-0018, ZAP-0010, ZAP-0012 (`depositLabels`), ZAP-0045 (the public payer), part of ZAP-0014.
 
-### Task 18: `mtxPoolDepositHidden` (ZAP-15, ZAP-16, ZAP-5's invariant)
+### Task 18: `mtxPoolDepositHidden` (ZAP-0015, ZAP-0016, ZAP-0005's invariant)
 
 **Files:** Modify `ZetherPoolLib.sol`, `ZetherLayer.sol` (the forward into `ZetherLib` with Task 2's `PoolLeg`), the
 faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entries`, controller call 6); Create
@@ -900,12 +900,12 @@ faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entr
 - [ ] **Step 1: tests:** the accepted deposit on a BUNDLE and on a commit-reveal token, with and without a
   beneficiary fee, self and with a delivery (the record `R` read back from state with `Y_t1 = H_pool`, the memo's
   `toUA_1 = 0`, the transfer event's recipient word 0, `acc` debited, `sendCounter + 1`, one leaf, one record, one
-  label); each check of ZAP-15 in order, the stale `accSeq` / `sendCounter` / `t.validUntilBlock` before any verify
+  label); each check of ZAP-0015 in order, the stale `accSeq` / `sendCounter` / `t.validUntilBlock` before any verify
   (asserted by gas: no precompile call made); `test_sinkNeverCredited` (no `pending` slot of any id changes);
-  `test_copiedPairRefusedByBothTransferEntries` (ZAP-5's negative vector, second half);
+  `test_copiedPairRefusedByBothTransferEntries` (ZAP-0005's negative vector, second half);
   `test_valueMismatchRefusedBySigma` (`BadSigma` alone); `test_labelFromOwnCounter` (two depositors' concurrent
   deposits both land); `test_signedAfterProving` (a changed proof byte: the registry's `UAUnauthorized`); kinds
-  10 / 11 admission in ZAP-15 (3)'s order; under `CHAIN_DERIVED` the association leaf inserted (after Task 24).
+  10 / 11 admission in ZAP-0015 (3)'s order; under `CHAIN_DERIVED` the association leaf inserted (after Task 24).
 - [ ] **Steps 2–4:** red (compile error: `mtxPoolDepositHidden` not a member), implement, generate `entries.json`,
   green; G-pool.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=18`): `dh-skip-sigma` killed by `test_valueMismatchRefusedBySigma`;
@@ -916,14 +916,14 @@ faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entr
   `test_staleCountersCostNoVerify`; Task 2's `z2-sink-credits-pending` killed by `test_sinkNeverCredited`.
 - [ ] **Step 6: Commit** `zether-pool L2 T18: mtxPoolDepositHidden`, its gas pin (new) with §10's estimate beside it.
 
-**Closes:** ZAP-15, ZAP-16, ZAP-5 (both guards), ZAP-45 (the hidden sender), part of ZAP-14.
+**Closes:** ZAP-0015, ZAP-0016, ZAP-0005 (both guards), ZAP-0045 (the hidden sender), part of ZAP-0014.
 
-### Task 19: `mtxPoolWithdraw`, public amount (ZAP-19, ZAP-20, ZAP-21, ZAP-8, ZAP-47)
+### Task 19: `mtxPoolWithdraw`, public amount (ZAP-0019, ZAP-0020, ZAP-0021, ZAP-0008, ZAP-0047)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolWithdraw.t.sol`
 
 **Interfaces:**
-- Consumes (L0): Tasks 8, 9 (circuits 0 and 4, their public-input order, ZAP-30 / ZAP-33); entry-bound proof rows by
+- Consumes (L0): Tasks 8, 9 (circuits 0 and 4, their public-input order, ZAP-0030 / ZAP-0033); entry-bound proof rows by
   Task 18's generator; `aliasNullifier` made entry-bound.
 - Produces: the entry of §5.3 for `associationMode = ALL` and `auditorLink` off; `poolNullifier(bytes32 nf)` (named
   fields `kind`, `changeIndex`, `amount`, `fee`, and `withdrawMemos[nf]`); `spends`, `spendCount`; event
@@ -932,12 +932,12 @@ faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entr
 
 - [ ] **Step 1: tests:** both legs accepted (`PUBLIC`: units out of `SHIELD_POOL`, `totalShielded` down by `amount +
   fee`; `ZETHER`: `pending += [amount]G`, `pendingSeq + 1`, `totalShielded` down by `fee` only); the change leaf
-  inserted, a zero change too; a zero-value withdraw; each check of ZAP-20 in order, the root scan and the nullifier
+  inserted, a zero change too; a zero-value withdraw; each check of ZAP-0020 in order, the root scan and the nullifier
   read before any precompile call; `test_payeeVectors` (recipient or relayer equal to `SHIELD_POOL`, `UA_POOL`, the
   token: `PoolPayee`, `totalShielded` unchanged); `test_aliasNullifierCannotDoubleSpend`; `test_relayerDoesNotBindSender`
   (any sender); `test_noSignatureNeeded`; kinds 10 / 11: `_regReceiver` on a `PUBLIC` recipient, `_regFeeTo` on a
   paid relayer, a frozen recipient still credited, the `ZETHER` leg unchecked, `PAUSE`; under `CREATOR` a delivery
-  accepted and stored, under `LINEAGE` `DeliveryForbidden`; a root with 29 newer roots pushed is accepted; after the 30th it is `UnknownRoot` (ZAP-7's ring of 30; Codex B-23).
+  accepted and stored, under `LINEAGE` `DeliveryForbidden`; a root with 29 newer roots pushed is accepted; after the 30th it is `UnknownRoot` (ZAP-0007's ring of 30; Codex B-23).
 - [ ] **Steps 2–4:** red (compile error: `mtxPoolWithdraw` not a member), implement, green.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=19`): `wd-nullifier-not-written` and `wd-nf-range-skipped` killed by
   `test_aliasNullifierCannotDoubleSpend`; `wd-fee-not-subtracted` killed by `test_bothLegsAccepted`;
@@ -947,9 +947,9 @@ faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entr
   `test_staleRootCostsNoVerify`; `wd-regfeeto-skipped` killed by `test_frozenRelayerRefused`.
 - [ ] **Step 6: Commit** `zether-pool L2 T19: mtxPoolWithdraw (public amount)`, gas pins new.
 
-**Closes:** ZAP-19, ZAP-20 and ZAP-21 (less the auditor link and the association window), ZAP-8, ZAP-47, ZAP-69.
+**Closes:** ZAP-0019, ZAP-0020 and ZAP-0021 (less the auditor link and the association window), ZAP-0008, ZAP-0047, ZAP-0069.
 
-### Task 20: `mtxPoolRagequit` (ZAP-22, ZAP-23)
+### Task 20: `mtxPoolRagequit` (ZAP-0022, ZAP-0023)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolRagequit.t.sol`
 
@@ -958,7 +958,7 @@ amount, nullifier, poolId, ctx)`; entry-bound rows. Produces: the entry of §5.4
 `LabelUnknown`, `LeafUnknown`.
 
 - [ ] **Step 1: tests:** both sources (hidden: `pending[depositor] += [amount]G`; public: `totalShielded -= amount`,
-  units to the depositor); a change note ragequit at its spend's `changeIndex`; each check of ZAP-22 in order;
+  units to the depositor); a change note ragequit at its spend's `changeIndex`; each check of ZAP-0022 in order;
   `test_openUnderPause`; `test_frozenDepositorRagequits` (paid, still frozen); `test_noReceiverCheck` (a denied
   depositor paid); `test_excludedLabelAccepted` (after Task 24); `test_cooperativeRagequit` (the owner's proof, the
   depositor's signature, the payout to the depositor); `test_onlyRecordedDepositorSigns`;
@@ -972,9 +972,9 @@ amount, nullifier, poolId, ctx)`; entry-bound rows. Produces: the entry of §5.4
   `test_onlyRecordedDepositorSigns`.
 - [ ] **Step 6: Commit** `zether-pool L2 T20: mtxPoolRagequit`, gas pins new.
 
-**Closes:** ZAP-22, ZAP-23, ZAP-46's exit, ZAP-69 (ragequit open at a full tree).
+**Closes:** ZAP-0022, ZAP-0023, ZAP-0046's exit, ZAP-0069 (ragequit open at a full tree).
 
-### Task 21: The auditor link on the withdraws (ZAP-13 link, ZAP-20 (6) and (8))
+### Task 21: The auditor link on the withdraws (ZAP-0013 link, ZAP-0020 (6) and (8))
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolAuditorLink.t.sol`
 
@@ -998,13 +998,13 @@ SSTORE2, `keyEpoch`); `poolAuditorLink(bytes32 nf)`; errors `AuditorLinkRequired
   back).
 - [ ] **Step 6: Commit** `zether-pool L2 T21: auditor link on the withdraw`.
 
-**Closes:** ZAP-13 (the link record), the rest of ZAP-20 / ZAP-21.
+**Closes:** ZAP-0013 (the link record), the rest of ZAP-0020 / ZAP-0021.
 
-### Task 22: `mtxPoolWithdrawHidden` (ZAP-61, ZAP-62, ZAP-63, ZAP-13 credit)
+### Task 22: `mtxPoolWithdrawHidden` (ZAP-0061, ZAP-0062, ZAP-0063, ZAP-0013 credit)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolWithdrawHidden.t.sol`
 
-**Interfaces:** Consumes (L0 Tasks 10, 12): circuits 8–15 (ZAP-64's public inputs and column order), the credit Σ,
+**Interfaces:** Consumes (L0 Tasks 10, 12): circuits 8–15 (ZAP-0064's public inputs and column order), the credit Σ,
 both PoKs, `cp_value_mismatch_credit`, the `wMemo` rows (`cp_out_of_span` is circuit 1's row, refused in Tasks 10
 and 21, not used again here). Produces: the entry of §5.7;
 `poolCredits[nf]` (`R_w`, 640 B, inline under BUNDLE, by SSTORE2 under commit-reveal; `keyEpoch`);
@@ -1013,7 +1013,7 @@ and 21, not used again here). Produces: the entry of §5.7;
 
 - [ ] **Step 1: tests:** an accepted hidden withdraw per auditor mode (`FULL` with the copy, `NONE` without,
   `OPTIONAL` both ways), record `(3, changeIndex, 0, fee)`, `withdrawMemos`, `pending += (cW, dW)`, `totalShielded`
-  down by `fee` only; `R_w` read back in both disclosure modes; each check of ZAP-62 in order;
+  down by `fee` only; `R_w` read back in both disclosure modes; each check of ZAP-0062 in order;
   `test_recipientKeyFromRegistry` (a credit under another key: `BadCreditSigma`); `test_auditorCopyRules`;
   `test_dWAndCcpWNotIdentity`; with the auditor link, both columns and both PoKs; the value-mismatch row (`BadCreditSigma` alone).
 - [ ] **Steps 2–4:** red (compile error: `mtxPoolWithdrawHidden` not a member), implement, green.
@@ -1024,9 +1024,9 @@ and 21, not used again here). Produces: the entry of §5.7;
   `totalShielded` assertion.
 - [ ] **Step 6: Commit** `zether-pool L2 T22: mtxPoolWithdrawHidden`, gas pins new.
 
-**Closes:** ZAP-61, ZAP-62, ZAP-63, ZAP-13 (the credit record).
+**Closes:** ZAP-0061, ZAP-0062, ZAP-0063, ZAP-0013 (the credit record).
 
-### Task 23: `NAMED_ASP`: `mtxPoolSetAspRoot` and the ASP window (ZAP-26, ZAP-12, ZAP-44)
+### Task 23: `NAMED_ASP`: `mtxPoolSetAspRoot` and the ASP window (ZAP-0026, ZAP-0012, ZAP-0044)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolAsp.t.sol`
 
@@ -1034,7 +1034,7 @@ and 21, not used again here). Produces: the entry of §5.7;
 association rows of `trees.json`. Produces: the entry of §5.6; `poolAspRoots()` with `aspSeq`; the `aspRoot` check of
 both withdraws under `NAMED_ASP`; event `PoolAspRoot`; errors `PoolFieldForMode`, `AspSeq`, `UnknownAspRoot`.
 
-- [ ] **Step 1: tests:** a root posted by `aspUA` and read back; each check of ZAP-26 (`seq`, a zero root, `≥ r`,
+- [ ] **Step 1: tests:** a root posted by `aspUA` and read back; each check of ZAP-0026 (`seq`, a zero root, `≥ r`,
   another signer, another mode); a withdraw against a root with the label accepted, then refused once 30 newer roots
   pushed it out; a root without the label: the proof row for it refused (`BadProof`); a slot never written never
   known; under `ALL` any non-zero `aspRoot` `AspRootForbidden`.
@@ -1044,9 +1044,9 @@ both withdraws under `NAMED_ASP`; event `PoolAspRoot`; errors `PoolFieldForMode`
   `asp-unwritten-known` killed by `test_unwrittenSlotNeverKnown`.
 - [ ] **Step 6: Commit** `zether-pool L2 T23: NAMED_ASP roots and the association check`.
 
-**Closes:** ZAP-26 (the contract's part; the witness lists are the wallet's), ZAP-12 (ASP), ZAP-44 (`NAMED_ASP`).
+**Closes:** ZAP-0026 (the contract's part; the witness lists are the wallet's), ZAP-0012 (ASP), ZAP-0044 (`NAMED_ASP`).
 
-### Task 24: `CHAIN_DERIVED`: admission and `poolExclude` (ZAP-25, ZAP-12, ZAP-45, ZAP-46)
+### Task 24: `CHAIN_DERIVED`: admission and `poolExclude` (ZAP-0025, ZAP-0012, ZAP-0045, ZAP-0046)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `entries.json` (rows for kinds 10 and 11 only, group `O`:
 the faces under `src/regulated/*Zether*` and their modules `NormalZetherRegulatedTokenO` and
@@ -1057,10 +1057,10 @@ four kinds); Test `test/zether/pool/PoolExclude.t.sol`
 **Interfaces:** Consumes (L0): the association-path proof rows and Task 4's `_assocInsert` / `_assocZero`. Produces:
 `poolExclude(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_)`; `poolAssocRoots()` with
 `assocEpoch`; the association insert in both deposits; `poolDeposits(uint32 from, uint32 n)` (the ordered page of
-ZAP-12 and ZAP-66, on the four faces: `test_readerRebuildsTreeFromPages` reads it, so it lands here and not in Task
+ZAP-0012 and ZAP-0066, on the four faces: `test_readerRebuildsTreeFromPages` reads it, so it lands here and not in Task
 26; Codex B-20); event `PoolLabelExcluded`; error `LabelExcluded`.
 
-- [ ] **Step 1: tests:** CTR-GOV-34's authority set, direct, each negative beside its control (bit 5 disabled
+- [ ] **Step 1: tests:** CTR-GOV-0034's authority set, direct, each negative beside its control (bit 5 disabled
   `FeatureNotSet`; a stranger `MissingRole` whatever its word; a holder with a sibling chain's word
   `ChainUidMismatch`, nothing written, no grant debited; `GrantExpired`; a one-use grant refused on a second deposit
   `GrantExhausted`; `ref = 0` `RefRequired()`); `PoolDisabled` and `PoolFieldForMode` after `freeze`'s two checks;
@@ -1077,12 +1077,12 @@ ZAP-12 and ZAP-66, on the four faces: `test_readerRebuildsTreeFromPages` reads i
 - [ ] **Step 6: Commit** `zether-pool L2 T24: CHAIN_DERIVED admission and poolExclude`, gas pin new (§10: ≈ 4.7 M
   estimate).
 
-**Closes:** ZAP-25 (the token's entry), ZAP-12 (`CHAIN_DERIVED`), ZAP-44, ZAP-45, ZAP-46.
+**Closes:** ZAP-0025 (the token's entry), ZAP-0012 (`CHAIN_DERIVED`), ZAP-0044, ZAP-0045, ZAP-0046.
 
-### Task 25: The token against the merged router (CTR-GOV-34; tests only)
+### Task 25: The token against the merged router (CTR-GOV-0034; tests only)
 
 The router op `mtxZetherPoolExclude`, its typehash, its vectors, its size and gas rows and both `gov_router` node
-rows are Part S's (PQZ plan Task 2; CTR-GOV-34's Change of 2026-12-06). This task builds none of them (review B-1).
+rows are Part S's (PQZ plan Task 2; CTR-GOV-0034's Change of 2026-12-06). This task builds none of them (review B-1).
 
 **Files:** Test `test/governance/GovRouterZetherPool.t.sol`. No source file.
 
@@ -1109,9 +1109,9 @@ forwarded Zether selector, the `typed_ops.json` rows of the op. Consumes Task 24
   `ex-holder-check-only` (Task 24's) killed again by `test_relayedAuthoritySet`.
 - [ ] **Step 6: Commit** `zether-pool L2 T25: poolExclude pinned against the router release`.
 
-**Closes:** ZAP-25's pin (R2-X-2) and its relayed vectors on the real token.
+**Closes:** ZAP-0025's pin (R2-X-2) and its relayed vectors on the real token.
 
-### Task 26: The ordered pages, the relay table and the ABI (ZAP-66, ZAP-84)
+### Task 26: The ordered pages, the relay table and the ABI (ZAP-0066, ZAP-0084)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `entries.json` and the faces,
 `test/vectors/selector_audit/` (no new row: each entry task added its own; this task holds the table test),
@@ -1120,10 +1120,10 @@ forwarded Zether selector, the `typed_ops.json` rows of the op. Consumes Task 24
 
 **Interfaces:** Consumes (L0): nothing. Produces: `poolSpends(uint32 from,
 uint32 n)` (per position `nf`, its record, the memo, for kind 3 `R_w` and its `keyEpoch`, with the link `(cA, dA,
-cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every other view of ZAP-66 not yet declared; named fields only.
+cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every other view of ZAP-0066 not yet declared; named fields only.
 
 - [ ] **Step 1: tests:** `test_everyEntryDeclaredOnItsKinds` (the ABI of each of the four faces against a per-kind
-  table in the test: every entry and view of §5 and ZAP-66 with the kinds that carry it, both ways, so a selector on
+  table in the test: every entry and view of §5 and ZAP-0066 with the kinds that carry it, both ways, so a selector on
   a face the table does not name fails too); `test_plainFaces_haveNoPoolExclude` (kinds 2 and 3: neither
   `poolExclude` nor `poolAssocRoots` in the ABI, and a call to either selector reverts as an undeclared one);
   `test_noFallbackReachesPool` (an undeclared selector reverts on the face, and on each `<Kind>O` called directly);
@@ -1133,12 +1133,12 @@ cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every othe
   `test_pagesInOrder` after a mixed history; `test_pageBound` (`n = 100` served; `n = 101`: `PageTooLarge(101)`, answer 7);
   `test_recoveryNeedsNoKeyedRead` (a reader rebuilds every deposit, spend, memo, credit and link from the pages
   alone); `test_noPoolSelectorOnAllowLists` (`mtxSelectors()` and `_uaAllowed` unchanged from the pre-pool release,
-  R2-X-7); the `selector_audit/` rows of ZAP-84's table, each class as written.
+  R2-X-7); the `selector_audit/` rows of ZAP-0084's table, each class as written.
 - [ ] **Steps 2–4:** red (compile error: `poolSpends` not a member; then `test_everyEntryDeclaredOnItsKinds` red on
   the table), implement, green; G-zpool, G-kinds, G-size on
   all four faces and their modules, and **G-node** in full (review B-3: the node's
   `allow_lists_equal_the_selector_audit_both_directions` over every pool row, each a node row or a `NOT_ROWS` line
-  with its reason, as ZAP-84's table and its clarification say).
+  with its reason, as ZAP-0084's table and its clarification say).
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=26`): `vw-page-skips-excluded` killed by `test_pagesInOrder`;
   `vw-spends-without-credit` killed by `test_recoveryNeedsNoKeyedRead`; `vw-page-clamped` (`n = 101` served as 100)
   killed by `test_pageBound` (`PageTooLarge(101)`); `sel-pool-entry-on-mtx-list` killed by
@@ -1147,12 +1147,12 @@ cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every othe
   by `SelectorAudit.t.sol` and by the node's equality test.
 - [ ] **Step 6: Commit** `zether-pool L2 T26: pool views, ordered pages, relay classes`.
 
-**Closes:** ZAP-66, ZAP-84, ZAP-56's contract precondition (ordered pages).
+**Closes:** ZAP-0066, ZAP-0084, ZAP-0056's contract precondition (ordered pages).
 
-### Task 27: The ledger invariant and the regulated matrix (ZAP-14, ZAP-45 … ZAP-47)
+### Task 27: The ledger invariant and the regulated matrix (ZAP-0014, ZAP-0045 … ZAP-0047)
 
 **Files:** Test `test/zether/pool/PoolInvariant.t.sol`, `test/zether/pool/PoolRegulatedMatrix.t.sol`. **`test/zether/ZetherInvariant.t.sol` is not edited** (Codex B-19): its token has the pool off (controller call 12), its check is
-a sum over its three users with no per-balance bound, and the sink keeps no aggregate account (ZAP-5), so there is
+a sum over its three users with no per-balance bound, and the sink keeps no aggregate account (ZAP-0005), so there is
 nothing to except.
 
 **Interfaces:** Consumes (L0): a set of entry-bound proof rows large enough for the handler (generated by Task 18's
@@ -1164,7 +1164,7 @@ generator with a seed list). Produces: nothing.
   + Σ ragequits + Σ live note values`; `invariant_shieldPoolBacksTotal`, `balanceOf(SHIELD_POOL) == totalShielded ·
   shieldScale`; `test_payoutAboveShieldPoolReverts` (`_poolMove`); the matrix kind × `PAUSE` ×
   `FREEZE` × lists × entry with each cell's expected error or success (deposits and withdraws stop under `PAUSE`,
-  ragequit and exclusion stay open; a token without `PAUSE` or without `FREEZE` as ZAP-25 states).
+  ragequit and exclusion stay open; a token without `PAUSE` or without `FREEZE` as ZAP-0025 states).
 - [ ] **Step 2: Run** the two files. Tests only over built entries, so the red is shown by mutant: each of Step 5's
   three mutants is applied once before the commit and turns its invariant red.
 - [ ] **Step 3–4:** no source change; green; G-zpool, G-kinds (`ZetherInvariant.t.sol` green and unchanged).
@@ -1174,11 +1174,11 @@ generator with a seed list). Produces: nothing.
   on the first deposit.
 - [ ] **Step 6: Commit** `zether-pool L2 T27: pool ledger invariant and regulated matrix`.
 
-**Closes:** ZAP-14, ZAP-45, ZAP-47 (the matrix).
+**Closes:** ZAP-0014, ZAP-0045, ZAP-0047 (the matrix).
 
-## Part F — the payment KEM record (ZAP-54): a check, no build
+## Part F — the payment KEM record (ZAP-0054): a check, no build
 
-ZAP-54 is built for both families by Part S (PQZ plan Task 25; controller call 8; reviews B-1, X-2): the record,
+ZAP-0054 is built for both families by Part S (PQZ plan Task 25; controller call 8; reviews B-1, X-2): the record,
 `setPaymentRequest`, `paymentKems` at registration with the six selectors and the topic, every reader in one commit,
 and the registry's size under the owner's ruling (answer 11). Nothing of it is built or edited here.
 
@@ -1197,12 +1197,12 @@ The three numbers are kept so that later tasks and other plans keep theirs.
 - [ ] **Step 3:** red or absent: **stop and report**; this plan builds no part of the record. Green: write the
   commit and the counts into the record. No commit of source.
 
-**Closes:** nothing here; ZAP-54's contract part is closed by Part S. Its seed path, the payer by UA, the wallet
+**Closes:** nothing here; ZAP-0054's contract part is closed by Part S. Its seed path, the payer by UA, the wallet
 rule and the auto-split are L3 and L4 (Appendix).
 
 ## Part G — release
 
-### Task 31: Deploy, link and the digest refusal (ZAP-80)
+### Task 31: Deploy, link and the digest refusal (ZAP-0080)
 
 **Files:** Modify `script/DeployBase.sol`, `script/KindModules.sol`, `script/ZetherE2E.s.sol`,
 `script/verify-blockscout.sh`, `test/helpers/Catalogue.sol`, `test/v2/LinkClosure.t.sol`; Test
@@ -1235,17 +1235,17 @@ takes); the deploy's fit check
 - [ ] **Step 5: Mutants:** `dep-skip-digest-pin`; `dep-skip-fit-check`.
 - [ ] **Step 6: Commit** `zether-pool L2 T31: deploy and link the pool release`.
 
-**Closes:** ZAP-80 (catalogue release, deploy scripts), ZAP-9's deploy-side refusal.
+**Closes:** ZAP-0080 (catalogue release, deploy scripts), ZAP-0009's deploy-side refusal.
 
-### Task 32: Gas rows (ZAP-48, ZAP-80's table)
+### Task 32: Gas rows (ZAP-0048, ZAP-0080's table)
 
 **Files:** Create `test/gas/SdkGasConfZetherPool.t.sol`; Modify `test/gas/SdkGasRouter.t.sol` (the `mtxZetherPoolExclude` row re-measured on the real
 token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
 `clients/scaas-sdk/gas/reference/` and `test/vectors/sdk_gas/`; Create
 `runs/2026-12-05-zether-pool-l2-gas.txt`
 
-- [ ] **Step 1:** one measured row, regular and state apart, per entry and per variant of ZAP-80's table, and the
-  rows ZAP-48 names: the integrated maximum (a first credit, deliveries, the auditor link, BUNDLE), the token's first
+- [ ] **Step 1:** one measured row, regular and state apart, per entry and per variant of ZAP-0080's table, and the
+  rows ZAP-0048 names: the integrated maximum (a first credit, deliveries, the auditor link, BUNDLE), the token's first
   hidden deposit with a delivery, a hidden credit to a `pendC`-only and to a fully populated `pending`, a worst-case
   root scan, the token's creation with the property, `poolExclude` direct, and **the relayed `mtxZetherPoolExclude` on the real token** (review R2-2): Part S
   measured that op where no Zether token existed, over a stub target (its row is "router and stub target"), so
@@ -1257,8 +1257,8 @@ token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
   payment KEM record's row is Part S's (PQZ plan Task 25): read from the gas files, not measured again.
 - [ ] **Step 2:** each chain profile's verdict (regular ≤ 2^24 where EIP-7825 applies, regular + state ≤ the block
   limit); the pool's minimum block limit from the integrated maximum.
-- [ ] **Step 3: stop rule** (ZAP-48): a measured entry within ≈ 1 M of 2^24 stops the build and goes to the owner
-  with its numbers and ZAP-48's levers (frontier written only where needed, optimized partial rounds with a KAT, a
+- [ ] **Step 3: stop rule** (ZAP-0048): a measured entry within ≈ 1 M of 2^24 stops the build and goes to the owner
+  with its numbers and ZAP-0048's levers (frontier written only where needed, optimized partial rounds with a KAT, a
   root mapping beside the ring); the plan applies none on its own.
 - [ ] **Step 4:** regenerate the two gas files (`generate.py`, its test), pin each row with old → new (old = §10's
   estimate, tagged so) in the commit body; correct §10's two cautions (B-15) with the measured split. Then run
@@ -1268,23 +1268,23 @@ token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
   Part S's stub) killed by `test_gas_relayedZetherPoolExclude_realToken` (no record is `excluded`; the figure is
   below the direct row).
 - [ ] **Step 6:** commit `zether-pool L2 T32: measured pool gas rows`. No wall-clock figure; the prover figures of
-  ZAP-48 are the owner's.
+  ZAP-0048 are the owner's.
 
-**Closes:** ZAP-48, ZAP-80's gas rows.
+**Closes:** ZAP-0048, ZAP-0080's gas rows.
 
 ### Task 33: Component docs and status tags
 
-**Files:** `docs/contracts/zether.md` (a pool section, BUILT only where code and tests exist; CTR-ZTH-06, -20, -26,
--34, -45, -46, -47 and §7's header table as overview §2 lists), `docs/contracts/token-wrappers.md` (CTR-TOK-30's
+**Files:** `docs/contracts/zether.md` (a pool section, BUILT only where code and tests exist; CTR-ZTH-0006, -0020, -0026,
+-0034, -0045, -0046, -0047 and §7's header table as overview §2 lists), `docs/contracts/token-wrappers.md` (CTR-TOK-0030's
 group table gains the row **O**, id 13: the pool's entries and views on kinds 2, 3, 10, 11, links `ZetherPoolLib`
-and `PoseidonBls`, with the letter in the list of letters above the table; CTR-TOK-25's
-Zether rows, CTR-TOK-29's bound if Task 13 left a line), `docs/node/job-api.md` (the env bound, checked again;
+and `PoseidonBls`, with the letter in the list of letters above the table; CTR-TOK-0025's
+Zether rows, CTR-TOK-0029's bound if Task 13 left a line), `docs/node/job-api.md` (the env bound, checked again;
 review B-9), `docs/decisions.md` (an entry for each changed rule and for each controller call the owner confirmed),
-the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/accounts.md` (ZAP-54) is Part S's.
+the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/accounts.md` (ZAP-0054) is Part S's.
 
 - [ ] G-docs green; `python3 scripts/test_docs_check.py`. Commit `zether-pool L2 T33: component docs for the pool`.
 
-### Task 34: The round end (ARCH-POS-32)
+### Task 34: The round end (ARCH-POS-0032)
 
 - [ ] **Step 1:** on the final tree, `--clean` runs: `script/pqz/at-set.sh --clean others sensitive` and `…
   modules`; G-size; the whole mutant list once more (`ZPL2_TASK=all`), the summary committed.
@@ -1305,7 +1305,7 @@ the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/ac
   merge by an agent: the owner merges into `dev`. The public-wraps branch takes this
   branch at Task 14's commit (its B1, Zether half) and at Task 27's (its B3: the kind 3 release with the pool's
   `initialize` and first writes, on the test-SRS harness; controller call 9, review X-8); its B2 takes Part S's Task
-  3, not a commit of this plan. L3 (`ua-rs`) starts once this layer is merged and reviewed clean (ZAP-71).
+  3, not a commit of this plan. L3 (`ua-rs`) starts once this layer is merged and reviewed clean (ZAP-0071).
 
 ---
 
@@ -1325,56 +1325,56 @@ the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/ac
 ## Chains and families
 
 - **A chain without EIP-2537 (what the spec states).** EIP-2537 is required on every EVM target and there is no
-  software Zether verify on EVM (the overview's ruling 12; ZAP-72; ZAP-80). The Zether token itself exists only where
-  the curve's precompiles answer (CTR-ZTH-52). For the pool, the verifier set's probe adds the pairing precompile
-  `0x0f` (ZAP-37): where it answers `false`, a `CUSTOM` pool reverts `VerifierUnsupportedOnThisChain` and a `DEFAULT`
-  one resolves to off with no revert (ZAP-2, ARCH-POS-38); a starved probe is `ProbeGasLow`, never "off". No kind is
-  disabled by this: the plain token keeps whatever path it has ([ARCH-POS-18](../../decisions.md#ARCH-POS-18)
+  software Zether verify on EVM (the overview's ruling 12; ZAP-0072; ZAP-0080). The Zether token itself exists only where
+  the curve's precompiles answer (CTR-ZTH-0052). For the pool, the verifier set's probe adds the pairing precompile
+  `0x0f` (ZAP-0037): where it answers `false`, a `CUSTOM` pool reverts `VerifierUnsupportedOnThisChain` and a `DEFAULT`
+  one resolves to off with no revert (ZAP-0002, ARCH-POS-0038); a starved probe is `ProbeGasLow`, never "off". No kind is
+  disabled by this: the plain token keeps whatever path it has ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)
   concerns the plain token there, review B-16). This plan builds exactly that (Tasks 11, 14) and no software pairing.
-- **Other chain families (what the spec states).** ZAP-72: one rule on every chain, each family in its own round;
+- **Other chain families (what the spec states).** ZAP-0072: one rule on every chain, each family in its own round;
   every non-EVM family is PLANNED. Soroban comes with classical Zether's `zether-soroban` round, which then states
   this design's verifiers on Soroban's BLS12-381 host functions; Solana, NEAR, Algorand, Move, TON and Cosmos have no
-  classical Zether kind yet and are not surveyed ([ARCH-POS-40](../../decisions.md#ARCH-POS-40)). On a non-EVM family a missing host function runs in software where the family can
-  (ARCH-POS-18); a limit a family cannot fit goes to the owner with numbers. **This plan holds no non-EVM work.**
+  classical Zether kind yet and are not surveyed ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)). On a non-EVM family a missing host function runs in software where the family can
+  (ARCH-POS-0018); a limit a family cannot fit goes to the owner with numbers. **This plan holds no non-EVM work.**
 
 ## Questions (spec rows found ambiguous, silent or contradictory)
 
 **Each question is answered (2026-12-06)** in the table under the list, by its number. Kinds: **(a)** a clarification
 written into the spec at the rule named, marked "clarification 2026-12-06, from the L2 plan" (those that move a rule's
-text are listed in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-06; controller, the owner may
+text are listed in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-06; controller, the owner may
 override); **(b)** the owner's, still open, the spec unchanged; **(c)** answered by a ruling made after this plan was
 written. The spec commit is on this branch as `17ab3d405`, a cherry-pick of `137e8cff1` of branch `pqz-pool-l2-plan`
 (the same change, so the two branches merge without a conflict); the specs and `decisions.md` after the plans' review are `d684b7581`, a cherry-pick of `3119c1d26`. A task follows the spec as it now reads.
 
-1. **ZAP-9 against `ChainEnvCode.MAX_DEPS = 4`.** The pool verifiers are reached "through the implementation's
+1. **ZAP-0009 against `ChainEnvCode.MAX_DEPS = 4`.** The pool verifiers are reached "through the implementation's
    verifier references", but the Zether kinds already use all four env dependencies. Controller call 3 raises the cap
    to 5 (a change to the factory's env check and every clone's appended env). Confirm, or name another reference.
-2. **ZAP-80 against ZAP-2.** ZAP-80 still says that on a chain without EIP-2537 "the pool property is refused at
-   creation (`VerifierUnsupportedOnThisChain`)"; ZAP-2 as changed by ARCH-POS-38 refuses only `CUSTOM` and resolves
-   `DEFAULT` to off. The plan follows ZAP-2 (the later ruling); ZAP-80's sentence needs the edit.
+2. **ZAP-0080 against ZAP-0002.** ZAP-0080 still says that on a chain without EIP-2537 "the pool property is refused at
+   creation (`VerifierUnsupportedOnThisChain`)"; ZAP-0002 as changed by ARCH-POS-0038 refuses only `CUSTOM` and resolves
+   `DEFAULT` to off. The plan follows ZAP-0002 (the later ruling); ZAP-0080's sentence needs the edit.
 3. **The LegoGroth16 deposit option on a release that does not build it.** L0 Task 16 left LegoGroth16 to the owner
-   and ZAP-9 called its serializer pending, yet ZAP-2 accepted the option, with no error named for a `CUSTOM` config
+   and ZAP-0009 called its serializer pending, yet ZAP-0002 accepted the option, with no error named for a `CUSTOM` config
    that chooses it.
-4. **ZAP-9, the key interface.** The spec fixes that the token recomputes `sha256` over "the key words the library
+4. **ZAP-0009, the key interface.** The spec fixes that the token recomputes `sha256` over "the key words the library
    serves" and that the libraries are linked, but not which contract they are linked into nor the call that serves
    the words. Controller call 2 is the plan's reading.
 5. **The pieces shared with the PQZ design have no owner between the two contract-layer plans:** the two fields of
-   `ConfidentialConfig` (ZAP-1: "both present from the first release that carries either"), the router release with
-   both exclusion ops (CTR-GOV-34), and the registry's payment KEM release (ZAP-54, six registration selectors moving
+   `ConfidentialConfig` (ZAP-0001: "both present from the first release that carries either"), the router release with
+   both exclusion ops (CTR-GOV-0034), and the registry's payment KEM release (ZAP-0054, six registration selectors moving
    in every layer). Which plan builds each, and in which order do the two layers merge?
-6. **ZAP-54 against the registry's size.** ZAP-54 estimates + 1–2 KB and + 0.5–1 KB on the registry's runtime;
+6. **ZAP-0054 against the registry's size.** ZAP-0054 estimates + 1–2 KB and + 0.5–1 KB on the registry's runtime;
    `UARegistry` is 35,049 B against its 35,286 B line and `UARegistryAuxLib` 35,152 B against 35,694 B. It cannot
    fit as written; the lever is the owner's.
-7. **ZAP-66's page bound.** "`n ≤ 100`" does not say whether a larger `n` reverts (and by which error) or is
+7. **ZAP-0066's page bound.** "`n ≤ 100`" does not say whether a larger `n` reverts (and by which error) or is
    clamped.
-8. **ZAP-15, the order of the cheap transfer checks.** The lead sentence moves `accSeq`, `sendCounter` and
+8. **ZAP-0015, the order of the cheap transfer checks.** The lead sentence moves `accSeq`, `sendCounter` and
    `t.validUntilBlock` "before the signature check of (6)", but not relative to (4) and (5); since the label of (5) is
    computed from the transfer's `sendCounter`, a stale counter with a taken label can answer `LabelTaken` or the
    counter's error. Task 18 places them directly before (6) unless told otherwise.
-9. **ZAP-2, the order among `CUSTOM` refusals.** `CHAIN_DERIVED` with `LINEAGE` is "reported as field 3" but listed
+9. **ZAP-0002, the order among `CUSTOM` refusals.** `CHAIN_DERIVED` with `LINEAGE` is "reported as field 3" but listed
    after field 5's checks; the plan checks in the list's order and pins it by two-fault rows. Confirm the list order
    is the check order.
-10. **Ruling 12 and ARCH-POS-18 on EVM chains without EIP-2537.** Ruling 12 (no software Zether verify on EVM) is read
+10. **Ruling 12 and ARCH-POS-0018 on EVM chains without EIP-2537.** Ruling 12 (no software Zether verify on EVM) is read
     as the owner's standing answer for the pool property on such a chain; the plan asks for no per-chain confirmation.
 11. **The `UARegistry` size against the payment KEM record** (the PQZ plan's question 15, the same registry: 237 B
     to its line, 542 B in `UARegistryAuxLib`; the sketch measured 1,721 B over on the face with every entry
@@ -1384,61 +1384,61 @@ written. The spec commit is on this branch as `17ab3d405`, a cherry-pick of `137
 
 | # | Kind | Answer | Where | Tasks |
 |---|---|---|---|---|
-| 1 | (c) | Ruled (owner 2026-12-06): `MAX_DEPS` 4 → 5; the pool verifier set is `deps[ENV_ZETHER_POOL]`, index 4; only a Zether release with the pool carries the fifth dependency. Controller call 3 stands; Task 13's Step 3 builds it | [CTR-TOK-29](../../contracts/token-wrappers.md#CTR-TOK-29) Change of 2026-12-06; [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 13 |
-| 2 | (c) | ZAP-2 stands: `CUSTOM` reverts `VerifierUnsupportedOnThisChain`, `DEFAULT` resolves to off. ZAP-80's sentence is corrected; a chain without EIP-2537 is not a deployment target | [ARCH-POS-38](../../decisions.md#ARCH-POS-38); [NET-EVM-06](../../networks/evm.md#NET-EVM-06) Changes of 2026-11-30 and 2026-12-05; [ZAP-80](../specs/2026-11-30-zether-anonymity.md#ZAP-80) | 11, 14 |
-| 3 | (c) | Ruled (owner 2026-12-06, the last Change of the day): CP-PLONK (circuit 18) is built now; LegoGroth16 (circuit 19) stays specified and PLANNED. The pool config keeps seven fields; `depositProofSystem = 1` on a release without circuit 19's key reverts the named `DepositProofSystemNotBuilt()`, nothing deployed; `= 2` is `PoolConfigInvalid(7)`. ZAP-9 counts 19 keys (16 withdraw, 2 ragequit, 1 deposit), `POOL_KEY_DIGESTS` covers 0–18. Task 12 builds nothing; Task 14 tests the refusal | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Changes of 2026-12-06 (owner), [`zether-deposit-lego-planned`](../../decisions.md#zether-deposit-lego-planned); [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2), [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 12, 14 |
-| 4 | (a) | Controller call 2 stands: the key libraries are linked into the pool verifier set, which serves each circuit's digest preimage bytes and `POOL_KEY_DIGESTS` by declared views; the names and signatures are the build's, pinned by its ABI test | [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 14 |
-| 5 | (c) | The PQZ pool's contract layer builds all three: both pool fields of `ConfidentialConfig` (its Task 3), the router release with both exclusion ops (its Task 2), and the payment KEM record (its Task 25). They are its Part S, on branch `pool-shared`, with their own gate and merge ahead of the PQZ L0 / L1 chain; that merge is Prerequisite 3 here (review X-1). This plan builds none of them: Task 13 is the env cap, Task 25 pins this layer's token against the merged router, Tasks 28–30 are one check that the registry release is in `dev` | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-05 | 13, 25, 28–30 |
-| 6 | (c) | Ruled on the sketch's numbers (owner 2026-12-06): answer 11. The stop that remains is the PQZ L2 plan's Task 25, which builds ZAP-54 (answer 5); Task 1 here no longer measures the registry | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-06 (owner); [ZAP-54](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-54), unchanged | 1, 28 |
-| 7 | (a) | `n > 100` reverts `PageTooLarge(uint256 n)`, the factory's error; no clamp; a `from` at or past the end answers an empty page | [ZAP-66](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-66) | 26 |
-| 8 | (a) | As Task 18 places them: directly before (6), after (5); a stale counter whose label is taken answers `LabelTaken` | [ZAP-15](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-15) | 18 |
-| 9 | (a) | Confirmed: the list's order is the checks' order; the numbers are the fields' positions (1 `mode` … 6 `aspUA`), `CHAIN_DERIVED` with `LINEAGE` stays 3 | [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2) | 14 |
-| 10 | (c) | Confirmed: an EVM chain without EIP-2537 is not a deployment target, and ARCH-POS-18 is met by the requirement, so no per-chain confirmation is asked | [NET-EVM-06](../../networks/evm.md#NET-EVM-06) Changes of 2026-11-30 and 2026-12-05 | 11 |
-| 11 | (c) | Ruled (owner 2026-12-06, after the sketch on branch `registry-size-sketch`): a fourth registry library is allowed (a Change to the trio ruling); the registry code is rearranged and optimised so that `UARegistry` and its libraries fit their current lines, no line raised; `paymentKems` stays at registration, the full set, no field dropped. The views are not merged (a spec change ZAP-54 does not allow). Built by the PQZ plan's Task 25 | `decisions.md`, the Change of 2026-12-06 under the registry-trio ruling (CTR-TOK-24's entry); [ARCH-POS-31](../../decisions.md#ARCH-POS-31) | 28–30 (the check) |
+| 1 | (c) | Ruled (owner 2026-12-06): `MAX_DEPS` 4 → 5; the pool verifier set is `deps[ENV_ZETHER_POOL]`, index 4; only a Zether release with the pool carries the fifth dependency. Controller call 3 stands; Task 13's Step 3 builds it | [CTR-TOK-0029](../../contracts/token-wrappers.md#CTR-TOK-0029) Change of 2026-12-06; [ZAP-0009](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009) | 13 |
+| 2 | (c) | ZAP-0002 stands: `CUSTOM` reverts `VerifierUnsupportedOnThisChain`, `DEFAULT` resolves to off. ZAP-0080's sentence is corrected; a chain without EIP-2537 is not a deployment target | [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md); [NET-EVM-0006](../../networks/evm.md#NET-EVM-0006) Changes of 2026-11-30 and 2026-12-05; [ZAP-0080](../specs/2026-11-30-zether-anonymity.md#ZAP-0080) | 11, 14 |
+| 3 | (c) | Ruled (owner 2026-12-06, the last Change of the day): CP-PLONK (circuit 18) is built now; LegoGroth16 (circuit 19) stays specified and PLANNED. The pool config keeps seven fields; `depositProofSystem = 1` on a release without circuit 19's key reverts the named `DepositProofSystemNotBuilt()`, nothing deployed; `= 2` is `PoolConfigInvalid(7)`. ZAP-0009 counts 19 keys (16 withdraw, 2 ragequit, 1 deposit), `POOL_KEY_DIGESTS` covers 0–18. Task 12 builds nothing; Task 14 tests the refusal | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) Changes of 2026-12-06 (owner), [`zether-deposit-lego-planned`](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned); [ZAP-0002](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0002), [ZAP-0009](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009) | 9, 12, 14 |
+| 4 | (a) | Controller call 2 stands: the key libraries are linked into the pool verifier set, which serves each circuit's digest preimage bytes and `POOL_KEY_DIGESTS` by declared views; the names and signatures are the build's, pinned by its ABI test | [ZAP-0009](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009) | 9, 14 |
+| 5 | (c) | The PQZ pool's contract layer builds all three: both pool fields of `ConfidentialConfig` (its Task 3), the router release with both exclusion ops (its Task 2), and the payment KEM record (its Task 25). They are its Part S, on branch `pool-shared`, with their own gate and merge ahead of the PQZ L0 / L1 chain; that merge is Prerequisite 3 here (review X-1). This plan builds none of them: Task 13 is the env cap, Task 25 pins this layer's token against the merged router, Tasks 28–30 are one check that the registry release is in `dev` | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) Change of 2026-12-05 | 13, 25, 28–30 |
+| 6 | (c) | Ruled on the sketch's numbers (owner 2026-12-06): answer 11. The stop that remains is the PQZ L2 plan's Task 25, which builds ZAP-0054 (answer 5); Task 1 here no longer measures the registry | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) Change of 2026-12-06 (owner); [ZAP-0054](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054), unchanged | 1, 28 |
+| 7 | (a) | `n > 100` reverts `PageTooLarge(uint256 n)`, the factory's error; no clamp; a `from` at or past the end answers an empty page | [ZAP-0066](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0066) | 26 |
+| 8 | (a) | As Task 18 places them: directly before (6), after (5); a stale counter whose label is taken answers `LabelTaken` | [ZAP-0015](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0015) | 18 |
+| 9 | (a) | Confirmed: the list's order is the checks' order; the numbers are the fields' positions (1 `mode` … 6 `aspUA`), `CHAIN_DERIVED` with `LINEAGE` stays 3 | [ZAP-0002](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0002) | 14 |
+| 10 | (c) | Confirmed: an EVM chain without EIP-2537 is not a deployment target, and ARCH-POS-0018 is met by the requirement, so no per-chain confirmation is asked | [NET-EVM-0006](../../networks/evm.md#NET-EVM-0006) Changes of 2026-11-30 and 2026-12-05 | 11 |
+| 11 | (c) | Ruled (owner 2026-12-06, after the sketch on branch `registry-size-sketch`): a fourth registry library is allowed (a Change to the trio ruling); the registry code is rearranged and optimised so that `UARegistry` and its libraries fit their current lines, no line raised; `paymentKems` stays at registration, the full set, no field dropped. The views are not merged (a spec change ZAP-0054 does not allow). Built by the PQZ plan's Task 25 | `decisions.md`, the Change of 2026-12-06 under the registry-trio ruling (CTR-TOK-0024's entry); [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) | 28–30 (the check) |
 
-Also written with these answers, one rule with the PQZ design: every `ConfigFieldForOtherKind` of ZAP-1 carries 4, the
-`conf` group ([ZAP-1](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-1); Tasks 13, 14).
+Also written with these answers, one rule with the PQZ design: every `ConfigFieldForOtherKind` of ZAP-0001 carries 4, the
+`conf` group ([ZAP-0001](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0001); Tasks 13, 14).
 
 ## Appendix — ZAP row → task
 
 | Row | Covered by | Note |
 |---|---|---|
-| ZAP-1 | Part S (PQZ plan Task 3); 14 | the field, its order and the other design's field are Part S's, re-run in Task 13; resolution and `poolOn()` are Task 14's |
-| ZAP-2 | 11, 14 | the probe rule; the creation checks |
-| ZAP-3 | 14 | |
-| ZAP-4 | 4 | layout pin |
-| ZAP-5 | 2, 5, 18 | the derivation; both guards of the invariant |
-| ZAP-6 | 5 | |
-| ZAP-7 | 3, 4 | |
-| ZAP-8 | 19, 20, 22, 26 | records per kind; the spend log's pages |
-| ZAP-9 | 6, 9, 13, 14, 31 | 19 keys (circuits 0–18); the slot is Task 13 |
-| ZAP-10 | 17, 18 | |
-| ZAP-11 | 15 | |
-| ZAP-12 | 4, 17, 23, 24, 26 | |
-| ZAP-13 | 21, 22 | on-chain opening keyed by `nf`: out of scope, the spec defers it (controller call 25) |
-| ZAP-14 | 17–20, 22, 27 | |
-| ZAP-15, ZAP-16 | 2, 18 | |
-| ZAP-17, ZAP-18 | 17 | |
-| ZAP-19 | 16, 19 | |
-| ZAP-20, ZAP-21 | 19, 21, 23, 24 | |
-| ZAP-22, ZAP-23 | 20 | |
-| ZAP-24 | 5 | |
-| ZAP-25 | 24, 25 | the router op and both `gov_router` node rows: Part S (PQZ plan Task 2; CTR-GOV-34's Change of 2026-12-06); the job kinds: the node's round (ZAP-57) |
-| ZAP-26 | 23 | the ASP's witness lists and the wallet's states: out of scope, L4 (ZAP-56) |
-| ZAP-44 | 14, 23, 24 | |
-| ZAP-45 | 17, 18, 24, 27 | |
-| ZAP-46 | 20, 24 | the private submission path: out of scope, the node (ZAP-58); the wallet warnings: L4 |
-| ZAP-47 | 19, 22, 27 | |
-| ZAP-48 | 32 | prover time and memory: out of scope, the owner's run |
-| ZAP-54 | Part S (PQZ plan Task 25); 28–30 check it | the seed path, the payer by UA, the wallet rule, the auto-split, the opening import: out of scope, L3 and L4 |
-| ZAP-55 | 15 | the request, the KEM and the sealing: out of scope, L3 (ZAP-53, ZAP-76) |
-| ZAP-61, ZAP-62, ZAP-63 | 16, 22 | |
-| ZAP-66 | 14, 15, 17, 19, 21–24, 26 | |
-| ZAP-69 | 4, 19, 20 | the wallet's display at a full tree: out of scope, L4 |
-| ZAP-72 | — | out of scope: every non-EVM family is PLANNED in its own round (§ Chains and families) |
-| ZAP-84 | 17–24, 26 | each entry's audit row and the node rows the equality tests read land with the entry (the clarification of 2026-12-06); the job kinds, the relayer's checks and reads: the node's round |
-| ZAP-85 | 16 | |
-| Core rows this layer verifies (ZAP-27, ZAP-35 … ZAP-40, ZAP-64, ZAP-65, ZAP-67, ZAP-70) | 3, 7, 8, 10 | the Solidity side only; the Rust side is L0 |
-| ZAP-79 (this layer's rows) | 14, 15, 16, 18–22 | `typed`, `create`, `entries`, `delivery`; the router op's and the registry's rows: Part S; the derivation and wallet rows: L3, L4 |
-| ZAP-80 | 31, 32 | the setup: keys generated from the published EIP-4844 transcript, pinned by `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, ARCH-POS-31's Change, no contribution of ours); the generation is L0 Task 17 Step 3, the controller's |
+| ZAP-0001 | Part S (PQZ plan Task 3); 14 | the field, its order and the other design's field are Part S's, re-run in Task 13; resolution and `poolOn()` are Task 14's |
+| ZAP-0002 | 11, 14 | the probe rule; the creation checks |
+| ZAP-0003 | 14 | |
+| ZAP-0004 | 4 | layout pin |
+| ZAP-0005 | 2, 5, 18 | the derivation; both guards of the invariant |
+| ZAP-0006 | 5 | |
+| ZAP-0007 | 3, 4 | |
+| ZAP-0008 | 19, 20, 22, 26 | records per kind; the spend log's pages |
+| ZAP-0009 | 6, 9, 13, 14, 31 | 19 keys (circuits 0–18); the slot is Task 13 |
+| ZAP-0010 | 17, 18 | |
+| ZAP-0011 | 15 | |
+| ZAP-0012 | 4, 17, 23, 24, 26 | |
+| ZAP-0013 | 21, 22 | on-chain opening keyed by `nf`: out of scope, the spec defers it (controller call 25) |
+| ZAP-0014 | 17–20, 22, 27 | |
+| ZAP-0015, ZAP-0016 | 2, 18 | |
+| ZAP-0017, ZAP-0018 | 17 | |
+| ZAP-0019 | 16, 19 | |
+| ZAP-0020, ZAP-0021 | 19, 21, 23, 24 | |
+| ZAP-0022, ZAP-0023 | 20 | |
+| ZAP-0024 | 5 | |
+| ZAP-0025 | 24, 25 | the router op and both `gov_router` node rows: Part S (PQZ plan Task 2; CTR-GOV-0034's Change of 2026-12-06); the job kinds: the node's round (ZAP-0057) |
+| ZAP-0026 | 23 | the ASP's witness lists and the wallet's states: out of scope, L4 (ZAP-0056) |
+| ZAP-0044 | 14, 23, 24 | |
+| ZAP-0045 | 17, 18, 24, 27 | |
+| ZAP-0046 | 20, 24 | the private submission path: out of scope, the node (ZAP-0058); the wallet warnings: L4 |
+| ZAP-0047 | 19, 22, 27 | |
+| ZAP-0048 | 32 | prover time and memory: out of scope, the owner's run |
+| ZAP-0054 | Part S (PQZ plan Task 25); 28–30 check it | the seed path, the payer by UA, the wallet rule, the auto-split, the opening import: out of scope, L3 and L4 |
+| ZAP-0055 | 15 | the request, the KEM and the sealing: out of scope, L3 (ZAP-0053, ZAP-0076) |
+| ZAP-0061, ZAP-0062, ZAP-0063 | 16, 22 | |
+| ZAP-0066 | 14, 15, 17, 19, 21–24, 26 | |
+| ZAP-0069 | 4, 19, 20 | the wallet's display at a full tree: out of scope, L4 |
+| ZAP-0072 | — | out of scope: every non-EVM family is PLANNED in its own round (§ Chains and families) |
+| ZAP-0084 | 17–24, 26 | each entry's audit row and the node rows the equality tests read land with the entry (the clarification of 2026-12-06); the job kinds, the relayer's checks and reads: the node's round |
+| ZAP-0085 | 16 | |
+| Core rows this layer verifies (ZAP-0027, ZAP-0035 … ZAP-0040, ZAP-0064, ZAP-0065, ZAP-0067, ZAP-0070) | 3, 7, 8, 10 | the Solidity side only; the Rust side is L0 |
+| ZAP-0079 (this layer's rows) | 14, 15, 16, 18–22 | `typed`, `create`, `entries`, `delivery`; the router op's and the registry's rows: Part S; the derivation and wallet rows: L3, L4 |
+| ZAP-0080 | 31, 32 | the setup: keys generated from the published EIP-4844 transcript, pinned by `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, ARCH-POS-0031's Change, no contribution of ours); the generation is L0 Task 17 Step 3, the controller's |
 | Overview §2 shared code | 2 | |

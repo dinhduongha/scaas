@@ -2,7 +2,7 @@
 
 A **lane** is a relayer account of the node on one chain: it pays the outer transaction fee and is the
 `msg.sender` (or family equivalent) of every transaction the node sends. Lanes hold gas only, never subject funds
-([NODE-GEN-01](README.md#NODE-GEN-01)). This file covers how a job becomes an outer transaction: adapters, signer,
+([NODE-GEN-0001](README.md#NODE-GEN-0001)). This file covers how a job becomes an outer transaction: adapters, signer,
 lane keys, journal and nonce plan, simulation, breakers and cost metering, consumption checks, batching. Status: EVM
 runner, generic lane runner, simulation, breakers (in memory), consumption checks **BUILT**; store-backed journal,
 `outer_tx`, metering of failures, grief score, batching **SPECIFIED**.
@@ -26,7 +26,7 @@ runner, generic lane runner, simulation, breakers (in memory), consumption check
 
 ## 1. Adapters
 
-<a id="adapters"></a><a id="NODE-LANE-06"></a>**NODE-LANE-06** — Every family implements one `ChainAdapter` trait and
+<a id="adapters"></a><a id="NODE-LANE-0006"></a>**NODE-LANE-0006** — Every family implements one `ChainAdapter` trait and
 is driven by a per-lane runner. EVM keeps its own pipelined runner ([EVM runner](#evm-runner)); every other family
 (Hedera included) uses the generic `lane_runner`: one job in flight per lane (claim → build/simulate → sign → journal
 `signed` → submit → follow to `mined`/`reverted`/expiry), no pipelining inside a lane, parallel across lanes. An
@@ -38,7 +38,7 @@ trait in `scaas-node/src/adapter.rs` is the reference:
 pub trait ChainAdapter: Send + Sync {
     fn family(&self) -> Family;                        // the eight families of the family taxonomy
     fn chain_key(&self) -> &str;                       // "evm:22779", "sui:localnet", "cosmos:wasmd-1"…
-    // chain_key alone does not identify a chain (a chain id is not assumed unique): chain_uid does (NET-ALL-22),
+    // chain_key alone does not identify a chain (a chain id is not assumed unique): chain_uid does (NET-ALL-0022),
     // derived from the RPC's genesis hash and chain id (BUILT 2026-12-02); the adapter compares it at start.
     fn lanes(&self) -> &[Lane];                        // relayer address per lane
     async fn build(&self, job: &Job, lane: usize) -> Result<Built, SimError>;   // build + simulate
@@ -50,9 +50,9 @@ pub trait ChainAdapter: Send + Sync {
     async fn block_hash(&self, height: u64) -> Result<String>;
     async fn events(&self, from: u64, to: u64, contracts: &[String]) -> Result<Vec<Value>>; // normalized events
     async fn lane_balance(&self, lane: usize) -> Result<U256>;
-    async fn tx_cost(&self, tx_id: &str) -> Result<Option<TxCost>>; // fee + value_out + deposits (NODE-LANE-13)
+    async fn tx_cost(&self, tx_id: &str) -> Result<Option<TxCost>>; // fee + value_out + deposits (NODE-LANE-0013)
     async fn resend_journaled(&self, lane: usize) -> Result<()>;
-    async fn op_consumed(&self, job: &Job) -> Result<Option<bool>>; // NODE-LANE-09
+    async fn op_consumed(&self, job: &Job) -> Result<Option<bool>>; // NODE-LANE-0009
 }
 ```
 
@@ -61,11 +61,11 @@ earlier `tx_fee` became `tx_cost`. The legacy indexer handed each range to the c
 
 The EVM runner implements the trait over `chain.rs`; its nonce pipelining, replacement and gap-fill behaviour is
 unchanged and covered by its tests. The EVM indexer runs through `final_head`/`events`. `final_head` and `events` must
-agree across ≥ `quorum` endpoints on every family ([NODE-IDX-01](indexer-feeds.md#NODE-IDX-01)). Normalized event
+agree across ≥ `quorum` endpoints on every family ([NODE-IDX-0001](indexer-feeds.md#NODE-IDX-0001)). Normalized event
 object (every family): `{event, contract, block_number, block_hash, tx_hash, log_index, from, to, amount, fee,
 fee_recipient, entry_ref}` with addresses in the **family's canonical form**
 ([indexer-feeds.md#event-normalization](indexer-feeds.md#event-normalization)). Head-of-line rules per family (which
-account sends, why one stuck tx locks nothing else) are in [NET-ALL-03](../networks/README.md#NET-ALL-03); every
+account sends, why one stuck tx locks nothing else) are in [NET-ALL-0003](../networks/README.md#NET-ALL-0003); every
 family has an anti-lock test (a subject signs X on contract 1 and Y on contract 2; X held back; Y succeeds; then X
 succeeds).
 
@@ -78,18 +78,18 @@ Code changes when lanes run from the store (current behaviour after the job seam
 | `poll_outbox`: legacy poll → skip in-flight digest → legacy claim | `poll_store`: queued rows of the chain with `hold = 0` and `lane_hint IS NULL OR = lane`, oldest first, ≤ 10 → skip in-flight digest → CAS `queued→leased` |
 | `report(…) -> bool` to the client | `store.transition(uid, from, to, fields) -> Ok \| Moved{state, tx_hash} \| Unknown(err)` |
 | Journal `signed` over HTTP before `send_raw`; `false` ⇒ `retry` queue | see [journal](#journal) |
-| Start / `recover_lane` from the client's in-flight list + `journal_max_nonce` | `store.inflight(chain, lane)` = `leased` job rows plus `signed/broadcast` **`outer_tx` rows** ([NODE-LANE-12](#NODE-LANE-12)); `plan()` tracks/replaces per outer tx, `Inflight.job_id` becomes the outer tx key, a `Work` carries its items; state mapped `leased → "nonce_leased"` at this boundary (`nonce.rs` matches the literal); `journal_max = lane.journal_max`. Transitional: union with the legacy in-flight list; **start refuses** when the legacy journal is unreachable and the chain has ever been `pull` |
+| Start / `recover_lane` from the client's in-flight list + `journal_max_nonce` | `store.inflight(chain, lane)` = `leased` job rows plus `signed/broadcast` **`outer_tx` rows** ([NODE-LANE-0012](#NODE-LANE-0012)); `plan()` tracks/replaces per outer tx, `Inflight.job_id` becomes the outer tx key, a `Work` carries its items; state mapped `leased → "nonce_leased"` at this boundary (`nonce.rs` matches the literal); `journal_max = lane.journal_max`. Transitional: union with the legacy in-flight list; **start refuses** when the legacy journal is unreachable and the chain has ever been `pull` |
 | Gateway: unjournaled `Work`, digest `None`, in-memory `mpsc` | the gateway INSERTs a job in `~gateway` (origin key = `intent_id`, node-computed digest) and fires the chain's `Notify` ([gateway.md](gateway.md)). **Safety gain**: door A becomes journaled and G2-guarded |
 
 ## 2. Signer
 
-<a id="signer"></a><a id="NODE-LANE-03"></a>**NODE-LANE-03** — **Outer-transaction keys sit behind the `Signer`
+<a id="signer"></a><a id="NODE-LANE-0003"></a>**NODE-LANE-0003** — **Outer-transaction keys sit behind the `Signer`
 trait; custody is pluggable and chosen at deployment.** The built `LocalSigner` reads env/file/keystore keys; a custody
 broker or KMS is a separate process behind the same trait. Two process boundaries are kept: custody (signing keys) and
 a key oracle (a narrow interface that never returns a decryption key; a decrypt request needs a chain witness). Until a
 broker is used, the hot key sits in a process that parses untrusted bytes: lanes therefore hold only the minimum gas.
 
-<a id="NODE-LANE-07"></a>**NODE-LANE-07** — Local `Signer` for secp256k1 and ed25519; the KMS/remote signer is a seam
+<a id="NODE-LANE-0007"></a>**NODE-LANE-0007** — Local `Signer` for secp256k1 and ed25519; the KMS/remote signer is a seam
 (no KMS adapter in the binary yet; production gate in [runbooks.md#production-gates](runbooks.md#production-gates)).
 
 ```rust
@@ -106,7 +106,7 @@ pub trait Signer: Send + Sync {
 
 ## <a id="lane-keys"></a>3. Lane keys
 
-<a id="lane-keys"></a><a id="NODE-LANE-08"></a>**NODE-LANE-08** — **Lane keys are a raw key or a 24-word mnemonic.**
+<a id="lane-keys"></a><a id="NODE-LANE-0008"></a>**NODE-LANE-0008** — **Lane keys are a raw key or a 24-word mnemonic.**
 
 ```toml
 [keys]
@@ -130,8 +130,8 @@ lanes = [0, 1, 2, 3]                            # lanes = [account indexes] per 
 | Stellar | 148 | ed25519 SLIP-10 | `m/44'/148'/i'` | SEP-0005 |
 | Cosmos | 118 | secp256k1 BIP-32 | `m/44'/118'/0'/0/i` | |
 | GRAM | 607 | ed25519 SLIP-10 | `m/44'/607'/i'` | **not** the native GRAM mnemonic (PBKDF2 salt "TON default seed", a protocol constant kept by GRAM); a GRAM wallet imports it through its "BIP-39 /Ledger path" option |
-| NEAR | 397 | ed25519 SLIP-10 | `m/44'/397'/0'/0'/i'` | every level hardened; the lane is the implicit account (64-hex public key), registered on every token at deploy ([NET-NEAR-24](../networks/near.md#NET-NEAR-24)) |
-| Algorand | 283 | ed25519 SLIP-10 | `m/44'/283'/0'/0'/i'` | every level hardened; funded to at least algod's `min-balance` ([NET-ALG-19](../networks/algorand.md#NET-ALG-19)) |
+| NEAR | 397 | ed25519 SLIP-10 | `m/44'/397'/0'/0'/i'` | every level hardened; the lane is the implicit account (64-hex public key), registered on every token at deploy ([NET-NEAR-0024](../networks/near.md#NET-NEAR-0024)) |
+| Algorand | 283 | ed25519 SLIP-10 | `m/44'/283'/0'/0'/i'` | every level hardened; funded to at least algod's `min-balance` ([NET-ALG-0019](../networks/algorand.md#NET-ALG-0019)) |
 
 Aptos and Solana lane paths are in [networks/aptos.md](../networks/aptos.md) and
 [networks/solana.md](../networks/solana.md).
@@ -154,10 +154,10 @@ Aptos and Solana lane paths are in [networks/aptos.md](../networks/aptos.md) and
 - Test vectors: BIP-39 (Trezor, passphrase "TREZOR"), SLIP-10 ed25519 (test vector 1), SEP-0005, BIP-32/BIP-44
   secp256k1 (mnemonic "abandon…art" ⇒ the published browser-wallet address).
 - Custody of a client's own wallets (custodial or delegated wallets of an ERP) is the client's business: an env-held
-  key is **development only** there, and production needs a KMS/HSM adapter ([INT-ERP-08](../integration.md#INT-ERP-08)).
+  key is **development only** there, and production needs a KMS/HSM adapter ([INT-ERP-0008](../integration.md#INT-ERP-0008)).
   The same rule holds for lane keys on public chains: a KMS/HSM signer before production funds.
 
-<a id="custody-keys"></a><a id="NODE-LANE-20"></a>**NODE-LANE-20** — **One custody key per family for raw-digest
+<a id="custody-keys"></a><a id="NODE-LANE-0020"></a>**NODE-LANE-0020** — **One custody key per family for raw-digest
 signers.** A key the node holds (lane key, mandate delegate, custody adapter key) signs in exactly one family;
 `Config::validate` refuses the same public key in two families, and imported keys carry their family tag. Family
 connector sections state the same rule for client connectors. (Hedera ED25519 accounts, Stellar and the GRAM mandate
@@ -166,13 +166,13 @@ cross-chain oracle.)
 
 **Same lane keys in two stores** is forbidden and detected ([store.md#durability](store.md#durability)): on sequence
 families `nonce_at(latest) > journal_max + 1 + tracked`, or a journaled pool nonce won by a hash the store does not
-keep ([NODE-JOB-30](job-api.md#pool-settlement)), ⇒ the lane refuses to lease, `/readyz` reason, metric
+keep ([NODE-JOB-0030](job-api.md#pool-settlement)), ⇒ the lane refuses to lease, `/readyz` reason, metric
 `scaas_lane_foreign_nonce_total`.
 
 ## <a id="journal"></a>4. Journal
 
 <a id="journal"></a>The journal is the job row plus its `outer_tx` row. `leased → signed` is the journal write and
-happens **before** the transaction is sent (NODE-GEN-02): CAS `WHERE uid=? AND (state='leased' OR (state='signed' AND
+happens **before** the transaction is sent (NODE-GEN-0002): CAS `WHERE uid=? AND (state='leased' OR (state='signed' AND
 tx_hash=?))` + `lane.journal_max` + fencing check. Outcomes: `Ok` ⇒ send. `Moved{signed, our hash}` ⇒ send
 (idempotent retry). `Moved{other}` (cancelled, consumed…) ⇒ drop the work, release the G2 guard, **do not** consume
 the nonce (`self.next` unchanged). `Unknown` ⇒ reconnect, re-read the row, decide as above; unreadable ⇒ keep in
@@ -180,7 +180,7 @@ the nonce (`self.next` unchanged). `Unknown` ⇒ reconnect, re-read the row, dec
 with `synchronous = FULL`; PG/MySQL with a durable commit; a stale owner cannot journal (fencing) and therefore
 cannot broadcast.
 
-<a id="outer-tx"></a><a id="NODE-LANE-12"></a>**NODE-LANE-12** — **The outer transaction is a store row.**
+<a id="outer-tx"></a><a id="NODE-LANE-0012"></a>**NODE-LANE-0012** — **The outer transaction is a store row.**
 `outer_tx` (key `(chain_key, lane_label, outer_nonce)`, [store.md#schema](store.md#schema)) holds `tx_hash`, state and
 raw cost fields; it is written in the `leased → signed` transaction of **every** signed tx (one item, or a
 [batch](#batching)). `plan()` in-flight, tracking, fee replacement, receipts and cost are per outer tx; item rows
@@ -188,16 +188,16 @@ transition in the same transaction as their parent (each with its `job_event`), 
 the item's decoded result; after `signed` no item is requeued, replaced or cancelled on its own. (Per-job nonce
 tracking would invite independent requeue or replacement of 50 rows sharing a nonce after a restart.)
 
-<a id="NODE-LANE-21"></a>**NODE-LANE-21** (open; default applied) — An `outer_tx` row is written for every signed
+<a id="NODE-LANE-0021"></a>**NODE-LANE-0021** (open; default applied) — An `outer_tx` row is written for every signed
 transaction, not only for batches.
 
-<a id="adapter-journals"></a><a id="NODE-LANE-19"></a>**NODE-LANE-19** — **Adapter-local journals live in the
+<a id="adapter-journals"></a><a id="NODE-LANE-0019"></a>**NODE-LANE-0019** — **Adapter-local journals live in the
 store.** Per-lane state an adapter needs across restarts to avoid equivocation or a double send (Sui gas-coin
 `Pending`, built today as `params.lane_journal`; Solana durable-nonce value; GRAM seqno generation) is part of the
 `outer_tx` row: signed bytes, consumed object refs and versions, resolved flag; written in the `leased → signed`
 transaction, kept until the outer tx is terminal, one row per unresolved tx (never "last one only"). No
 local-directory journal: failover is "restore the store on another host", and a local journal does not move with the
-owner lock ([NET-SUI-10](../networks/sui.md#NET-SUI-10)).
+owner lock ([NET-SUI-0010](../networks/sui.md#NET-SUI-0010)).
 
 A relayed tree commit's parts (the record alone, the list, the node keys, the ciphertext and wrap runs; [the whole-set
 guard](job-api.md#tree-set-guard)) are the lane's own sends like the cache parts but outside the `call` share: they are bounded
@@ -206,7 +206,7 @@ T4-T9 review; the controller call of plan T4).
 
 Transitional (BUILT): the journal is the client's job row, written by a `signed` report over the pull protocol before
 `send_raw`; a failed report puts the work in the `retry` queue without sending. The lane's own jobs, which have no client row
-(the [NODE-JOB-29](job-api.md#NODE-JOB-29) cache parts), are journaled in the store already (T21, owner 2026-11-16, O8; BUILT on
+(the [NODE-JOB-0029](job-api.md#NODE-JOB-0029) cache parts), are journaled in the store already (T21, owner 2026-11-16, O8; BUILT on
 the EVM lane): a job row in namespace `~node`, `queued → leased → signed` with its nonce and hash before `send_raw` (no row, no
 send), then `broadcast` (a replacement's hash), `mined` / `reverted` at the receipt of any of its hashes, `dead` at the gap-fill's receipt (T21 L80: never before: the original
 may still land). At start the lane plans with `max(legacy journal, lane.journal_max)` and reads the lane's `signed` / `broadcast`
@@ -215,17 +215,17 @@ so whichever lands settles it (a failed gap-fill send is bumped like any stuck n
 is gap-filled the same way, its row live. A nonce the chain used for a transaction whose hash the lane does not hold closes it
 `consumed`.
 
-<a id="legacy-pull"></a><a id="NODE-LANE-02"></a>**NODE-LANE-02** — **Legacy pull: the `signed` report is idempotent
+<a id="legacy-pull"></a><a id="NODE-LANE-0002"></a>**NODE-LANE-0002** — **Legacy pull: the `signed` report is idempotent
 and the nonce is held.** A `signed` report repeated with the same `(tx_hash, outer_nonce, signer_address)` (per signer: `(tx_hash,
 outer_nonce)`) succeeds unchanged
 on the client; other values are an error. When the report fails (for example a timeout after the client committed),
 the work keeps its signed `(raw, hash, n)`; the retry re-reports those values before anything else; success ⇒
 consume `n`, broadcast; `n` is given to no other job while the retry is pending. Transitional (BUILT) pull path only;
-removed with the pull adapter ([NODE-JOB-10](job-api.md#NODE-JOB-10)).
+removed with the pull adapter ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)).
 
 ## <a id="nonce-plan"></a>5. Nonce plan
 
-<a id="nonce-plan"></a><a id="NODE-LANE-04"></a>**NODE-LANE-04** — **An outer nonce is never abandoned.** Fees rise to
+<a id="nonce-plan"></a><a id="NODE-LANE-0004"></a>**NODE-LANE-0004** — **An outer nonce is never abandoned.** Fees rise to
 the cap; a job that must be dropped (its meta-tx expired) is replaced by a 0-value self-send at that nonce
 (gap-filler, 21 000 gas); cold start uses `max(pending, journal + 1)` plus gap filling. One abandoned nonce blocks every
 later transaction of the lane, and a journal without gap filling leaves a permanent hole; the cost is a few minimal
@@ -236,7 +236,7 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   journaled nonce in `[pending, journal_max]` = `[getTransactionCount(pending), journal_max]` whose tx is no longer in the mempool (`eth_getTransactionByHash` of the
   job that journaled it returns null) is gap-filled and its job returns to `queued` (the subject nonce prevents double
   execution; a pool job changes state only at its nonce's settlement, every hash it journaled asked for its receipt,
-  [NODE-JOB-30](job-api.md#pool-settlement)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
+  [NODE-JOB-0030](job-api.md#pool-settlement)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
   as `leased → signed` (and on every legacy `signed` report in the transitional binary); never an aggregate over
@@ -250,9 +250,9 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   underpriced); the operator may raise the cap (hot) ([runbooks.md#emergency](runbooks.md#emergency)).
 - **Generic lanes** (non-EVM): one transaction in flight per lane, status poll 500 ms, backoff 1 s → 60 s, expiry
   grace 30 s; Sui re-sends its journaled signed bytes on start so a gas coin is never equivocated; Solana lanes use a
-  per-lane durable nonce account ([NODE-LANE-19](#NODE-LANE-19)).
+  per-lane durable nonce account ([NODE-LANE-0019](#NODE-LANE-0019)).
 - After a restore the chain may be ahead of the journal; `lane accept-nonce` adopts those nonces
-  ([NODE-RUN-03](runbooks.md#NODE-RUN-03)).
+  ([NODE-RUN-0003](runbooks.md#NODE-RUN-0003)).
 
 ### <a id="evm-runner"></a>5.1 EVM runner
 
@@ -271,7 +271,7 @@ loop every poll_ms:
           → journal 'signed' (tx_hash, nonce)       # journal first
           → eth_sendRawTransaction → 'broadcast'        # legacy: relay_report(chain_state = signed|broadcast|…)
   track in-flight: receipt present → status 0: consumption check, then 'reverted' or 'consumed'; status 1: 'mined'
-                   (a pool job: only once that receipt is final, NODE-JOB-30 settlement; until then no bump)
+                   (a pool job: only once that receipt is final, NODE-JOB-0030 settlement; until then no bump)
                    older than stuck_after_secs → consumption re-check (eth_call metaNonce), then replace at the same nonce, maxFee ×1.25,
                    repeated up to max_fee_cap; NEVER abandon a nonce: a job that must be dropped (meta-tx
                    expired) is replaced by a 0-value self-send to the lane at that nonce (gap-filler)
@@ -300,8 +300,8 @@ flowchart TD
 The gateway's and the mesh scheduler's work go through the same runner, the same nonce counter and the same simulation
 gate. `final` of a job never comes from the runner: it comes from the event feed
 ([job-api.md#states](job-api.md#states)), so a job is final also when someone else executed it.
-<a id="NODE-LANE-24"></a>**NODE-LANE-24** — **Per-lane in-flight depth is a tunable default:** `max_inflight` on the
-chain entry (`[[chains]] max_inflight` in node.toml, column `chain.max_inflight`, [store.md](store.md#NODE-STO-03)), **default 16** (owner 2026-10-07). An execution client keeps at most
+<a id="NODE-LANE-0024"></a>**NODE-LANE-0024** — **Per-lane in-flight depth is a tunable default:** `max_inflight` on the
+chain entry (`[[chains]] max_inflight` in node.toml, column `chain.max_inflight`, [store.md](store.md#NODE-STO-0003)), **default 16** (owner 2026-10-07). An execution client keeps at most
 `txpool.accountslots` (16 by default) pending transactions per sender, so the default follows that network ceiling; it
 is not a design constant — an operator raises it where the chain's nodes accept deeper per-sender pools and lowers it
 where they accept fewer. BUILT for EVM lanes (chains-arweave T3): `[[chains]]
@@ -311,25 +311,25 @@ store column `chain.max_inflight` stays PLANNED.
 
 ## <a id="simulation"></a>6. Simulation
 
-<a id="simulation"></a><a id="NODE-LANE-23"></a>**NODE-LANE-23** — **Simulation before signing is mandatory**, on the
+<a id="simulation"></a><a id="NODE-LANE-0023"></a>**NODE-LANE-0023** — **Simulation before signing is mandatory**, on the
 node's own RPC endpoints (no third-party simulation service). EVM: `eth_estimateGas` from the lane address at
 `pending` (gas limit = estimate + 20 %; a contract signer's meta-tx at least 21 000 + 400 k·64/63 + 5 000 for its
-ERC-1271 check; `mtxSettle` raised ×1.5 until an `eth_call` at that gas settles every settlement, never past 2^24 + its state-gas allowance, [NODE-DEX-83](dex-venue.md#NODE-DEX-83)); non-EVM: `ChainAdapter::build` = build + family simulation (Soroban
+ERC-1271 check; `mtxSettle` raised ×1.5 until an `eth_call` at that gas settles every settlement, never past 2^24 + its state-gas allowance, [NODE-DEX-0083](dex-venue.md#NODE-DEX-0083)); non-EVM: `ChainAdapter::build` = build + family simulation (Soroban
 `simulateTransaction`, Sui dry-run/dev-inspect (`sui_dryRun`), Cosmos `tx/simulate`, Aptos simulate, GRAM emulation, Solana
 `simulateTransaction`, NEAR the entry's `*_check` view (no write simulation; gas pinned per job), Algorand algod `simulate`
 (a discovery run, then the exact group); per-family details in [networks/](../networks/README.md)). Simulation narrows but cannot rule out
 a revert: state can change between simulation and inclusion (a race, an allowance spent, a pause switched on, a
 confidential `zetherNonce` used first, or the subject moving its own funds), so the node
-measures post-simulation reverts ([NODE-OPS-06](ops.md#NODE-OPS-06)) and handles lost races as consumption
-([NODE-LANE-09](#NODE-LANE-09)) instead of promising a zero revert rate. Failures and their decoded reasons are logged
+measures post-simulation reverts ([NODE-OPS-0006](ops.md#NODE-OPS-0006)) and handles lost races as consumption
+([NODE-LANE-0009](#NODE-LANE-0009)) instead of promising a zero revert rate. Failures and their decoded reasons are logged
 with the job and counted (`scaas_simulation_total`).
 
 | Simulation result | Job outcome |
 |---|---|
 | ok | journal + send |
-| revert with data, subject nonce consumed | `consumed` ([NODE-LANE-09](#NODE-LANE-09)) |
+| revert with data, subject nonce consumed | `consumed` ([NODE-LANE-0009](#NODE-LANE-0009)) |
 | revert with data, not consumed | `dead` with decoded error (`MetaTxBadNonce`, `MetaTxExpired`, …), except the next row |
-| <a id="payment-write-refusals"></a>any contract revert of a job whose own call is the registry's `setPaymentKemKey` or `setPaymentRequest` (by the job's selector; a router job that relays one of their errors is the row above) | `queued` under the decoded error, zero sends, simulated again each round; `dead` "expired before submit" once the job's `validUntil` ([NODE-JOB-20](job-api.md#NODE-JOB-20)) has passed. The registry's refusal is never the node's verdict on these two writes: its cause can change (a KEM version, an earlier request, a `register` or an `acceptMembership` still to land; a competing request that does not land), and the node reads no count, version or accepted slot to classify it. Before the deadline such a job is `dead` only by what the node decides without the registry's answer: its intake refusals (`BAD_PAYLOAD`, a malformed or out-of-bound field, `HEX_ARGS_REFUSED`) and the bounds that end any job (the gas rows below, the [state table](job-api.md#states)). Note for operators: a payment write that can never land stays `queued` to its deadline (BUILT, branch `pool-shared`, UNAUDITED; [decisions](../decisions.md#node-lane-23--simulation-gate-before-every-broadcast)) |
+| <a id="payment-write-refusals"></a>any contract revert of a job whose own call is the registry's `setPaymentKemKey` or `setPaymentRequest` (by the job's selector; a router job that relays one of their errors is the row above) | `queued` under the decoded error, zero sends, simulated again each round; `dead` "expired before submit" once the job's `validUntil` ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) has passed. The registry's refusal is never the node's verdict on these two writes: its cause can change (a KEM version, an earlier request, a `register` or an `acceptMembership` still to land; a competing request that does not land), and the node reads no count, version or accepted slot to classify it. Before the deadline such a job is `dead` only by what the node decides without the registry's answer: its intake refusals (`BAD_PAYLOAD`, a malformed or out-of-bound field, `HEX_ARGS_REFUSED`) and the bounds that end any job (the gas rows below, the [state table](job-api.md#states)). Note for operators: a payment write that can never land stays `queued` to its deadline (BUILT, branch `pool-shared`, UNAUDITED; [decisions](../decisions/NODE-LANE-0023.md)) |
 | transport error, timeout, unreadable nonce | `queued` (retry), never `dead` |
 | gas > `max_gas_per_tx` | `dead` |
 | gas > the chain's current block gas limit (read from `latest`, never assumed) | `dead` |
@@ -352,24 +352,24 @@ block-read error is transient (`queued`). A padded limit that reaches the block 
 log (the transaction then takes a whole block's gas reservation; controller ruling 2026-10-22, owner may override). A
 job rebuilt after a restart keeps its sent transaction's gas limit (`eth_getTransactionByHash`) for replacements (a
 pool job's replacement takes its own simulation's, run at the block whose lane count its round read,
-[NODE-JOB-30](job-api.md#pool-settlement)); only
+[NODE-JOB-0030](job-api.md#pool-settlement)); only
 when the RPC does not know it, the cap above. The fee is the chain's `eth_feeHistory` estimate (`maxFeePerGas` ≥ 1
 wei), never a zero gas price.
 
 Unwrap jobs ([unwrap jobs](#unwrap-jobs)) simulate the full outer transaction and re-simulate immediately before
 signing. A subject that crossed the grief threshold gets a re-simulation right before signing too
-([NODE-LANE-15](#NODE-LANE-15)).
+([NODE-LANE-0015](#NODE-LANE-0015)).
 
-**PQZ verdicts** (group 3f, BUILT, T47; [NODE-JOB-22](job-api.md#NODE-JOB-22)): the verdict fill runs after the guard and before the
+**PQZ verdicts** (group 3f, BUILT, T47; [NODE-JOB-0022](job-api.md#NODE-JOB-0022)): the verdict fill runs after the guard and before the
 digest and any simulation on every path (the lane, the gateway's `POST /v1/op`, the generic lane runner); a verdict the gateway
 fetched is reused by the lane. A tracked PQZ debit after a restart gets its verdict again before any replacement; without one its
-nonce is gap-filled only. **The fee pre-check** (group 3t, BUILT; [CTR-PQZ-36](../contracts/pq-zero-knowledge.md#CTR-PQZ-36)) runs first in the same
+nonce is gap-filled only. **The fee pre-check** (group 3t, BUILT; [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036)) runs first in the same
 fill, before the verdict fetch, on every path and again before every send, a stuck debit's replacement included (refused: the
 nonce is gap-filled): `args.pqz_fee` against word 256 of the token's own statement view; `PQZ_FEE_MISMATCH` keeps the job queued (a 422 at the gateway). Liftable, back in the queue: `PQZ_FEE_MISMATCH`
 (also a simulation's `AuthRejected` / `PqzVerdictMismatch(3)` after an indexed `VerifierFeeSet` of the token), and the setter's
 `VerifierFeeNotReady`, `VerifierFeePending`; final: `VerifierFeeAboveMax`, `VerifierFeeSame`.
 
-<a id="rpc-failover"></a>**Chain reads fail over** ([ARCH-POS-15](../decisions.md#ARCH-POS-15), failover; BUILT, `chain::tests::chain_reads_fail_over_on_transport_errors_never_on_a_revert`;
+<a id="rpc-failover"></a>**Chain reads fail over** ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md), failover; BUILT, `chain::tests::chain_reads_fail_over_on_transport_errors_never_on_a_revert`;
 Fable review of ua-mtx-merge E N-11; recheck 2 P3-4). These reads go through one read helper (`Chain::read`): the simulation,
 `chainUid()`, `pqzVerifyConfig` and the statement views, the service and registry reads, `eip712Domain()`, the subject nonce, code
 reads, the latest block's gas limit, the `VerifierFeeSet`, `UAPqzKeyCurrent` and executed-event logs, the DEX venue's checks (its
@@ -389,15 +389,15 @@ when its `eth_blockNumber` is at or above the highest block seen from the first 
 venue and the health probe poll), one value per `[[chains]]` table (recheck 2 P2-1, 3 R3-1); its own head never raises it (R3-2),
 nothing lowers it, a restart clears it. It is used only once its `eth_chainId` and block 0 hash are the chain's (the pinned
 `chain_uid`, else the first endpoint's block 0; BUILT 2026-12-02: block 0 derived with the configured chain id into `chain_uid`
-before the comparison, [NET-ALL-22](../networks/README.md#NET-ALL-22)), read at first use and kept; another network (another id, or a reset or forked one
+before the comparison, [NET-ALL-0022](../networks/README.md#NET-ALL-0022)), read at first use and kept; another network (another id, or a reset or forked one
 with the same id) is dropped with a log line, an unreadable id or block 0 is logged as such and asked again (recheck 2 P3-5, 3 R3-3).
 The lane's own sends, nonces, fees and receipts stay on the first endpoint; the indexers keep their quorum. The rule itself is
-[CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04), BUILT in `scaas-rpc` (plan T3, T5): `Chain` holds the crate's `EvmPool`, the
+[CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004), BUILT in `scaas-rpc` (plan T3, T5): `Chain` holds the crate's `EvmPool`, the
 lane's nonce, fee and receipt reads are its first-endpoint reads; this paragraph keeps the node's consequences. The other
 families take it in their adapters (plan T14–T22, BUILT for Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and
 TON): `build`'s reads fail over, a refusal read while the count moved is `FAILOVER_ANSWER` (requeued), and the status,
 `op_consumed`, sequence and fee reads stay on the first endpoint; each network doc's endpoints paragraph names its reads. The
-strict-majority option is the crate's ([CLI-RPC-05](../clients/scaas-rpc.md#CLI-RPC-05), EVM; the node keeps `failover`). Each request gets `rpc_timeout_ms` (30 s: a read's, each
+strict-majority option is the crate's ([CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005), EVM; the node keeps `failover`). Each request gets `rpc_timeout_ms` (30 s: a read's, each
 span of a log window, the lane's nonce, fee, send and receipt requests), each request of a simulation `rpc_simulate_timeout_ms` (120
 s: `eth_estimateGas` runs a PQZ or Zether proof check several times; unmeasured, generous), per `[[chains]]` table, 0 refused at
 start; an endpoint that accepts and never answers fails the read over (Fable recheck 3 R3-4, recheck 4 R4-3; tests
@@ -431,31 +431,31 @@ normal verdict one job per window). A refusal (a 4xx, a malformed answer) is an 
 lane's loop; a fetch budget per poll round is not built. Operators set `timeout_ms` above the verifier's normal verdict time
 with a margin ([ops.md](ops.md)).
 
-<a id="NODE-JOB-24"></a>**NODE-JOB-24** — **A PQZ debit above the lane's cap on a LOG token is held, never `dead`** (group 3h, Fable
+<a id="NODE-JOB-0024"></a>**NODE-JOB-0024** — **A PQZ debit above the lane's cap on a LOG token is held, never `dead`** (group 3h, Fable
 P2; **BUILT**, T63 `39fa296c`, `a6040f9a`, node mutants N1–N3 killed). A PQZ debit whose simulation is over the lane's cap (`gas …
 above max_gas_per_tx …`, `… above the chain's block gas limit …`, `… above the 2^24 gas limit of a transaction`) on a token whose
-`proofStore()` answers LOG ([CTR-PQZ-35](../contracts/pq-zero-knowledge.md#CTR-PQZ-35)) is requeued with
+`proofStore()` answers LOG ([CTR-PQZ-0035](../contracts/pq-zero-knowledge.md#CTR-PQZ-0035)) is requeued with
 `PROOF_STORE_OVER_LANE_CAP: <reason>` and reported `dead` only at its `validUntil`; under NONE, or on a release without
 `proofStore()` (before 3h), it is the plain refusal as before; a transport error on the probe requeues.
 
 ## 7. Breakers
 
-<a id="breaker"></a><a id="NODE-LANE-05"></a>**NODE-LANE-05** — **Circuit breakers never block indexing.** Per lane
+<a id="breaker"></a><a id="NODE-LANE-0005"></a>**NODE-LANE-0005** — **Circuit breakers never block indexing.** Per lane
 and chain, in memory (latched ones in `breaker_latch`), sampled every 15 s; an open breaker stops **new** work only —
-never indexing, tracking or replacing signed transactions, rescues or gap-fillers (NODE-GEN-09).
+never indexing, tracking or replacing signed transactions, rescues or gap-fillers (NODE-GEN-0009).
 
 | Breaker | Rule | Defaults |
 |---|---|---|
 | `base_fee_spike` (EVM) | current `baseFeePerGas` > `spike_ratio` × 1 h trailing mean, with ≥ 4 samples and fee > `spike_min_base_fee_gwei`; reopens when back below | ratio 3.0 (0 disables), min 1 gwei |
-| `gas_budget` | gas spent in the fixed hour window ≥ `gas_budget_per_hour` (smallest gas-coin unit, per lane × chain); metered per [NODE-LANE-13](#NODE-LANE-13) | warn (log + metric) at 90 %; stop new work until the window ends at 100 %; Soroban `call` jobs and a plain `signed_op` that is no token payment stop at `call_budget_pct`, default 50 %, everything else runs on ([NET-SOR-14](../networks/soroban.md#NET-SOR-14)) |
+| `gas_budget` | gas spent in the fixed hour window ≥ `gas_budget_per_hour` (smallest gas-coin unit, per lane × chain); metered per [NODE-LANE-0013](#NODE-LANE-0013) | warn (log + metric) at 90 %; stop new work until the window ends at 100 %; Soroban `call` jobs and a plain `signed_op` that is no token payment stop at `call_budget_pct`, default 50 %, everything else runs on ([NET-SOR-0014](../networks/soroban.md#NET-SOR-0014)) |
 | `balance_floor` | balance of the account that pays the lane's fee < `min_relayer_balance` ⇒ that lane takes no new job | warn below 120 % of the floor |
-| in-flight cost alert (EVM) | balance < Σ of the lane's in-flight gas limit × max fee per gas + value (lane transactions carry none): an EVM pool accepts a transaction only while the balance covers that ([NET-EVM-16](../networks/evm.md#NET-EVM-16)) | warn only, at each sample; BUILT (chains-arweave T3) |
-| structural | simulated gas (regular + state) > `max_gas_per_tx` or > the block gas limit ⇒ job `dead` ([Amsterdam gas](#amsterdam-gas)) | 3 000 000 (classical Zether chains ≥ 4 500 000, multi-recipient Zether ≥ 40 000 000; SCaaS testnet 64 000 000; [NODE-STO-10](store.md#NODE-STO-10)) |
-| `revert_streak` (chain) | ≥ 3 post-simulation reverts of class `other` in 15 min | [NODE-OPS-06](ops.md#NODE-OPS-06), latched |
+| in-flight cost alert (EVM) | balance < Σ of the lane's in-flight gas limit × max fee per gas + value (lane transactions carry none): an EVM pool accepts a transaction only while the balance covers that ([NET-EVM-0016](../networks/evm.md#NET-EVM-0016)) | warn only, at each sample; BUILT (chains-arweave T3) |
+| structural | simulated gas (regular + state) > `max_gas_per_tx` or > the block gas limit ⇒ job `dead` ([Amsterdam gas](#amsterdam-gas)) | 3 000 000 (classical Zether chains ≥ 4 500 000, multi-recipient Zether ≥ 40 000 000; SCaaS testnet 64 000 000; [NODE-STO-0010](store.md#NODE-STO-0010)) |
+| `revert_streak` (chain) | ≥ 3 post-simulation reverts of class `other` in 15 min | [NODE-OPS-0006](ops.md#NODE-OPS-0006), latched |
 
 A stopped kind never hides another: the node's own queue claims by kind, with a per-namespace `call` quota
-([NODE-JOB-21](job-api.md#NODE-JOB-21), SPECIFIED); on the built legacy pull path a backlog over 50 `call` jobs can hide a
-payment across windows, a limit of that path ([NODE-JOB-10](job-api.md#NODE-JOB-10)).
+([NODE-JOB-0021](job-api.md#NODE-JOB-0021), SPECIFIED); on the built legacy pull path a backlog over 50 `call` jobs can hide a
+payment across windows, a limit of that path ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)).
 
 Non-EVM families use budget + balance floor (no EIP-1559 base fee). A job a lane puts back to the queue, for any reason, backs
 the lane off (1 s doubling to 60 s): the queue is oldest first, so without it the lane would loop on that job at RPC speed. A
@@ -466,23 +466,23 @@ a few wei while blocks stay under their target, and Nethermind's minimum gas pri
 applies but rarely trips; the node never assumes a zero gas price there (fees from `eth_feeHistory`, ≥ 1 wei). Metric `scaas_breaker_open{chain,lane,breaker}`;
 manual reset `POST /v1/admin/chains/{key}/breaker/reset` (operator, [admin-auth.md#routes](admin-auth.md#routes)).
 
-<a id="selector-breaker"></a><a id="NODE-LANE-25"></a>**NODE-LANE-25** — **A breaker per `(from, selector)` for
-self-calls.** Status: **SPECIFIED**. A meta-transaction self-call ([NODE-JOB-20](job-api.md#NODE-JOB-20)) that passed
+<a id="selector-breaker"></a><a id="NODE-LANE-0025"></a>**NODE-LANE-0025** — **A breaker per `(from, selector)` for
+self-calls.** Status: **SPECIFIED**. A meta-transaction self-call ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) that passed
 simulation and reverted on chain (a revert reported `consumed` because the subject nonce moved does not
-count, [NODE-LANE-15](#NODE-LANE-15)) counts against the pair `(from, selector)`; ≥ 2 such reverts in 24 h ⇒ intake refuses
+count, [NODE-LANE-0015](#NODE-LANE-0015)) counts against the pair `(from, selector)`; ≥ 2 such reverts in 24 h ⇒ intake refuses
 that pair (`429 SUBJECT_THROTTLED {retry_after}`) until 24 h after the last one, on every door, in addition to the
-subject's grief score ([NODE-LANE-15](#NODE-LANE-15)). The usual causes are outside the relayer's control and specific
+subject's grief score ([NODE-LANE-0015](#NODE-LANE-0015)). The usual causes are outside the relayer's control and specific
 to one function: a rate change paused wraps, a reserve fell short, or a confidential send counter moved. Why: a self-call can fail after simulation in ways a plain transfer cannot, and a per-subject
 counter alone would also stop that subject's unrelated payments. Cost: a store row per pair with a recent revert.
 
-<a id="NODE-LANE-01"></a>**NODE-LANE-01** (open; PLANNED where a seam exists) — Gas velocity limits denominated in a
+<a id="NODE-LANE-0001"></a>**NODE-LANE-0001** (open; PLANNED where a seam exists) — Gas velocity limits denominated in a
 reporting currency (per agent and per enterprise, per hour) are an owner requirement that is not yet ruled: node
-budgets are in the family's smallest native unit ([NODE-SPN-02](sponsorship.md#NODE-SPN-02)) and the node holds no
+budgets are in the family's smallest native unit ([NODE-SPN-0002](sponsorship.md#NODE-SPN-0002)) and the node holds no
 prices. The seam is the `gas_budget` breaker plus the FinOps price file ([ops.md#finops](ops.md#finops)).
 
 ## 8. Cost metering
 
-<a id="cost-metering"></a><a id="NODE-LANE-13"></a>**NODE-LANE-13** — **The gas breaker meters what the lane pays, not
+<a id="cost-metering"></a><a id="NODE-LANE-0013"></a>**NODE-LANE-0013** — **The gas breaker meters what the lane pays, not
 what succeeds.** Every included outer tx of ours (mined, reverted, or failed and billed) feeds `Breaker::spend` with
 `fee + value_out + deposits`: `fee` = the fee the chain charged, failures included; `value_out` = native value the tx
 moved out of the lane beyond fees, net of excess observed coming back (GRAM forward and attached GRAM, EVM `value`);
@@ -499,7 +499,7 @@ paid (Solana `classify_landed`, Aptos out of gas) goes back to the queue unmeter
 **SPECIFIED**. A restart resets the window, and `recover_lane` follows a recovered transaction without the breaker, so a fee
 landed across a restart is not metered. Under attack the hourly budget trips earlier, as intended.
 
-<a id="retries"></a><a id="NODE-LANE-14"></a>**NODE-LANE-14** — **A billed failure is retried at most once; every job
+<a id="retries"></a><a id="NODE-LANE-0014"></a>**NODE-LANE-0014** — **A billed failure is retried at most once; every job
 has an attempt cap.** Adapters classify each outcome as **not included** (precheck, CheckTx or mempool reject,
 `BUSY`, dropped: nothing billed) ⇒ `queued`; included failures such as `OUT_OF_GAS` are billed; or **included and billed** ⇒ at most **one** requeue per job, and only
 when the family doc names the parameter the retry changes (gas or CU limit raised to the configured cap); otherwise,
@@ -508,22 +508,22 @@ and on the second time, `reverted` with the decoded reason (consumption still ch
 `leased`): over it ⇒ `dead`, `ATTEMPTS_EXHAUSTED`. Each family doc keeps its own code → class table (Hedera, Aptos,
 Solana, Cosmos, Soroban, Sui, GRAM). A genuinely transient billed failure costs the payer a re-sign after two tries.
 
-<a id="grief"></a><a id="NODE-LANE-15"></a>**NODE-LANE-15** — **Per-subject grief score, node-wide, every family.**
+<a id="grief"></a><a id="NODE-LANE-0015"></a>**NODE-LANE-0015** — **Per-subject grief score, node-wide, every family.**
 Store table `subject_grief (chain_key, subject, day, billed_failures, cost)` = `subject_grief(chain_key, subject, day,
 billed_failures, cost)` (the `origin_grief_score` that earlier
 designs assumed), `subject` = the payload's
-family-normalised `from` (the UA id once UA tokens are used), written in the transaction that records the outcome. It counts every billed failure of an included tx of ours ([NODE-LANE-14](#NODE-LANE-14)) whose subject nonce did
+family-normalised `from` (the UA id once UA tokens are used), written in the transaction that records the outcome. It counts every billed failure of an included tx of ours ([NODE-LANE-0014](#NODE-LANE-0014)) whose subject nonce did
 not move, minus the exemptions of unwrap jobs ([unwrap jobs](#unwrap-jobs)) and of regulated-token compliance
 refusals ([contracts/asset-suite.md](../contracts/asset-suite.md)). **An outcome in which the subject nonce moved
-past the intent's nonce counts nothing** (owner 2026-12-03; moved, by [NODE-LANE-09](#NODE-LANE-09)'s consumption
+past the intent's nonce counts nothing** (owner 2026-12-03; moved, by [NODE-LANE-0009](#NODE-LANE-0009)'s consumption
 read of the family, which reports it `consumed`), whether we sent no transaction or our included transaction failed
 and was billed: a sender may give one signed operation, with its verdict, to several nodes; nodes compete, the first
 to land wins and earns the fee, a late node loses its gas; speed and reliability are each operator's business. This
 rule adds no coordination between nodes; the mesh's `exclusive` assignment is an opt-in coordination among the nodes
 that choose it ([mesh.md](mesh.md)). The node cannot tell a lost race from a subject that spends its own nonce with
 another operation, and bears both. Its loss has no default bound: it is bounded only by the operator's own settings
-and nothing else: `[chains.breaker] gas_budget_per_hour` ([NODE-LANE-13](#NODE-LANE-13)) and `min_relayer_balance`
-([NODE-LANE-05](#NODE-LANE-05)), which no
+and nothing else: `[chains.breaker] gas_budget_per_hour` ([NODE-LANE-0013](#NODE-LANE-0013)) and `min_relayer_balance`
+([NODE-LANE-0005](#NODE-LANE-0005)), which no
 family is made to set by this rule; unset means no bound, and that is the operator's choice. A race does not open
 `revert_streak`. ≥ 3 in 24 h ⇒ the subject gets one live job per chain and
 a re-simulation right before signing; ≥ 10 in 24 h, or `cost ≥ chain.grief_cost_cap` ⇒ intake refuses `429
@@ -533,55 +533,55 @@ A namespace aggregate feeds a `scaas_grief_*` metric and alert; the
 chain-level breaker stays `revert_streak`. Fresh lanes per request (Cosmos, Sui, Solana, Aptos) make per-lane counting
 useless, and a new signature costs the subject nothing: only a counter keyed by subject bounds post-simulation flips
 (balance moved, key changed; a burnt nonce is not counted on the subject, above). Fresh subjects are cheap on some families; the namespace aggregate and
-[NODE-LANE-13](#NODE-LANE-13) cover that residual.
+[NODE-LANE-0013](#NODE-LANE-0013) cover that residual.
 
-<a id="payload-fields"></a><a id="NODE-LANE-16"></a>**NODE-LANE-16** — **Fields the signed payload carries are read
+<a id="payload-fields"></a><a id="NODE-LANE-0016"></a>**NODE-LANE-0016** — **Fields the signed payload carries are read
 from the payload.** `contract`, `valid_until`, `from`, `lane`, `nonce`, the relayer binding and any value or forward
-floor come from the decoded signed payload ([NODE-JOB-02](job-api.md#NODE-JOB-02)), never from job JSON; a JSON copy
+floor come from the decoded signed payload ([NODE-JOB-0002](job-api.md#NODE-JOB-0002)), never from job JSON; a JSON copy
 that differs ⇒ `422 BAD_PAYLOAD`. Unsigned job fields may only narrow (shorter tx bounds), never widen. (An unsigned
 field could hold a lane past the payload's death, query the wrong contract — a false `consumed` — or widen value out.)
 The mesh decoders already read the signed body.
 
-<a id="value-out"></a><a id="NODE-LANE-17"></a>**NODE-LANE-17** — **Value out per job is capped.** A job makes our lane
+<a id="value-out"></a><a id="NODE-LANE-0017"></a>**NODE-LANE-0017** — **Value out per job is capped.** A job makes our lane
 send native value beyond fees only up to `chain.max_value_out` (hot; GRAM default 0.05 GRAM above the fixed attach, i.e.
 50000000 nanoton; every other family 0). A signed floor or job field above the cap ⇒ `422 VALUE_OUT_TOO_HIGH` at intake
 and again at lease (config is hot). (One signed GRAM `pay` with a large forward floor would otherwise send the lane's
-balance to an address the signer chooses, [NET-TON-14](../networks/ton.md#NET-TON-14).) A flow that needs more forward
+balance to an address the signer chooses, [NET-TON-0014](../networks/ton.md#NET-TON-0014).) A flow that needs more forward
 value needs config.
 
-<a id="deposits"></a><a id="NODE-LANE-18"></a>**NODE-LANE-18** — **Lane-funded deposits come back to the lane, or are
+<a id="deposits"></a><a id="NODE-LANE-0018"></a>**NODE-LANE-0018** — **Lane-funded deposits come back to the lane, or are
 bounded.** A job may make the lane fund rent or storage only if (a) the contract refunds it to the lane (`rent_payer` +
-`prune`, [NET-SOL-08](../networks/solana.md#NET-SOL-08); Aptos `prune`), (b) it is for an account only a configured
-receiving wallet controls, or (c) it is ≤ `chain.max_deposit_per_job` and metered by [NODE-LANE-13](#NODE-LANE-13) and
-[NODE-LANE-15](#NODE-LANE-15). A deposit a third party can reclaim (a Solana ATA closed by its owner) is refused unless
-(b): `422 DEPOSIT_NOT_ALLOWED` at intake, re-checked before signing ([NET-SOL-21](../networks/solana.md#NET-SOL-21)).
+`prune`, [NET-SOL-0008](../networks/solana.md#NET-SOL-0008); Aptos `prune`), (b) it is for an account only a configured
+receiving wallet controls, or (c) it is ≤ `chain.max_deposit_per_job` and metered by [NODE-LANE-0013](#NODE-LANE-0013) and
+[NODE-LANE-0015](#NODE-LANE-0015). A deposit a third party can reclaim (a Solana ATA closed by its owner) is refused unless
+(b): `422 DEPOSIT_NOT_ALLOWED` at intake, re-checked before signing ([NET-SOL-0021](../networks/solana.md#NET-SOL-0021)).
 Each family doc lists its deposits and their class. First payments to a new, unconfigured recipient on Solana need an
 existing ATA.
 
 ## <a id="consumption-check"></a>9. Consumption check
 
-<a id="consumption-check"></a><a id="NODE-LANE-09"></a>**NODE-LANE-09** — **Consumption is checked before every bump
+<a id="consumption-check"></a><a id="NODE-LANE-0009"></a>**NODE-LANE-0009** — **Consumption is checked before every bump
 and every resend, and after every reverted receipt/status.** If the subject nonce moved past the intent's nonce, never
 bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on EVM free the outer nonce with a
-gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A pool job's read is its wire row's, chosen by that row before any bump
+gap-filler ([NODE-LANE-0004](#NODE-LANE-0004)). A pool job's read is its wire row's, chosen by that row before any bump
 decision whatever `meta` holds, and the job changes state only at its nonce's settlement
-([NODE-JOB-30](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
+([NODE-JOB-0030](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
 round. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
 intent. Cost: one `eth_call` per stuck tx per `stuck_after_secs` (60 s) and per reverted receipt. An unsigned pool job has no
-subject nonce: its consumption read is its own record, also while it waits ([NODE-JOB-31](job-api.md#NODE-JOB-31); SPECIFIED). After the consumption
+subject nonce: its consumption read is its own record, also while it waits ([NODE-JOB-0031](job-api.md#NODE-JOB-0031); SPECIFIED). After the consumption
 check, a simulation revert that a later block may lift on a regulated token (`Frozen`, `TokenPaused`, `NotEligible`,
 `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of a party not the job's subject) is a named refusal: `queued` with `REGULATED_REFUSED:
-<error>`, never `dead` while the payload may still land; expiry or the attempt cap ([NODE-LANE-14](#NODE-LANE-14)) ends it
+<error>`, never `dead` while the payload may still land; expiry or the attempt cap ([NODE-LANE-0014](#NODE-LANE-0014)) ends it
 (BUILT, ua-mtx-merge T35; regulated-kinds spec §7). A wrapped hybrid's wrap-limit refusal (`WrapLimitExceeded`,
 `WrapCapExceeded`, `UnwrapAboveNetWrapped`, `WrapperNotListed`, `UnwrapperNotListed`: a window ends, a member is added, a
 redeemer is granted, a later wrap raises the entitlement) is the same class: `queued` with `WRAP_LIMIT_REFUSED: <error>`,
-never `dead` (BUILT, branch `ua-mtx-wraplimit`, group 3l; wrap limits spec 2026-11-10 §9; [CTR-TOK-31](../contracts/token-wrappers.md#CTR-TOK-31));
+never `dead` (BUILT, branch `ua-mtx-wraplimit`, group 3l; wrap limits spec 2026-11-10 §9; [CTR-TOK-0031](../contracts/token-wrappers.md#CTR-TOK-0031));
 `WrapControlNeedsHybrid`, a creation refusal, is not in it. <a id="supply-cap-verdicts"></a>Build 3zb + 3zc (BUILT, branch
 `burner-wrap-caps`; the node code `guard::revert_verdict`, test
 `submit::tests::supply_cap_and_grant_window_verdicts`; spec 2026-11-13-burner-wrap-caps.md §4;
-[CTR-GOV-29](../decisions.md#CTR-GOV-29), [CTR-GOV-30](../decisions.md#CTR-GOV-30)) adds two classes, each named:
+[CTR-GOV-0029](../decisions/CTR-GOV-0029.md), [CTR-GOV-0030](../decisions/CTR-GOV-0030.md)) adds two classes, each named:
 
 | Revert | On | Verdict |
 |---|---|---|
@@ -591,7 +591,7 @@ never `dead` (BUILT, branch `ua-mtx-wraplimit`, group 3l; wrap limits spec 2026-
 | `FeatureNotSet(31)`, `MaxSupplyInvalid`, `MaxWrapSupplyInvalid` | the setters, a creation | `dead`, by name |
 | `MissingRole(30, from)`, `FeatureNotSet(2)` / `(30)`, `GrantExpired`, `GrantExhausted` fields 0, 1, 2, 5, 7 | `mtxBurn` | `dead`, by name (the job's own subject lacks the power) |
 | `GrantExhausted(3)` (the grant's window spent) | a token's `mtxBurn`; the router's `mtxMint`, `mtxMintToUA` | `queued`, `GRANT_WINDOW_REFUSED: <error>`: the next window lifts it |
-| `AuditorNotReady(eta)` | the router's `mtxSetAuditorKey`, `mtxSetAuditorUA` only (a bit-32 confirm before its proposal's `eta`; set-auditor spec §8, [CTR-GOV-31](../decisions.md#CTR-GOV-31); BUILT); on any other op `dead` by name | `queued`, `AUDITOR_NOT_READY: <error>`: the clock lifts it. Such a held confirm is sent again only while `auditorState()` reads status 2 with the job's own `pending` and `proposer`; status 1 with them stays `queued`; anything else (none, expired, void, another proposal) is `dead` `AUDITOR_PROPOSAL_GONE` with zero sends (sent, it would propose afresh, spec §5.1), `consumed` if its nonce is spent. The hold is the node's own: a row of `auditor_hold` in the node store ([store.md §4](store.md#schema)), keyed by chain and job id with the proposal it waits for (token, `pending`, `proposer`), written before the requeue (unwritten, or a lane without a store: `dead` `AUDITOR_HOLD_UNSTORED`, never queued), read before every resend, kept by the startup requeue and every later requeue, dropped only at the job's final verdict; a restarted node gives the same verdict, whatever the client's job row carries (closing review C2, C2b; BUILT, test `submit::tests::a_held_confirm_is_sent_only_while_confirmable`) |
+| `AuditorNotReady(eta)` | the router's `mtxSetAuditorKey`, `mtxSetAuditorUA` only (a bit-32 confirm before its proposal's `eta`; set-auditor spec §8, [CTR-GOV-0031](../decisions/CTR-GOV-0031.md); BUILT); on any other op `dead` by name | `queued`, `AUDITOR_NOT_READY: <error>`: the clock lifts it. Such a held confirm is sent again only while `auditorState()` reads status 2 with the job's own `pending` and `proposer`; status 1 with them stays `queued`; anything else (none, expired, void, another proposal) is `dead` `AUDITOR_PROPOSAL_GONE` with zero sends (sent, it would propose afresh, spec §5.1), `consumed` if its nonce is spent. The hold is the node's own: a row of `auditor_hold` in the node store ([store.md §4](store.md#schema)), keyed by chain and job id with the proposal it waits for (token, `pending`, `proposer`), written before the requeue (unwritten, or a lane without a store: `dead` `AUDITOR_HOLD_UNSTORED`, never queued), read before every resend, kept by the startup requeue and every later requeue, dropped only at the job's final verdict; a restarted node gives the same verdict, whatever the client's job row carries (closing review C2, C2b; BUILT, test `submit::tests::a_held_confirm_is_sent_only_while_confirmable`) |
 | `AuditorPending`, `AuditorSame`, `AuditorEpochMismatch`, `AuditorKeyInvalid`, `AuditorConsentInvalid`, `NotProposer(32, …)`, the registry's consent refusals | the same two ops | `dead`, by name |
 
 Two rows are a **rule change**: before 3zb + 3zc no supply-cap and no grant refusal had a class here, so a wrap or a mint
@@ -599,7 +599,7 @@ above `maxSupply` (`MaxSupplyExceeded`) and a mint whose window was spent went `
 attempt cap ends them). `GrantExhausted(3)`
 on any other op, and `GrantNotReady` of another bit, keep their `dead` verdict. A wrong chain word (`ChainUidMismatch`) on any op
 stays `dead` by name. Such a refusal is no billed failure, so it never counts in the grief
-score ([NODE-LANE-15](#NODE-LANE-15), not built). One classifier holds every class of this section and the PQZ ones
+score ([NODE-LANE-0015](#NODE-LANE-0015), not built). One classifier holds every class of this section and the PQZ ones
 (`guard::revert_verdict`: `consumed`, back in the queue by name, or `dead`), used by the EVM `Submitter` and by the generic lane
 runner for every EVM-contract family (Hedera), so one rule on every chain (BUILT, Fable review of ua-mtx-merge E N-1; test
 `lane_runner_requeues_a_liftable_refusal_on_hedera`). Other families keep the adapter's own replay check (`op_consumed`).
@@ -614,7 +614,7 @@ runner for every EVM-contract family (Hedera), so one rule on every chain (BUILT
 After `valid_until` the subject nonce of GRAM/Solana/Aptos/Sui lanes may be pruned (Sui: permissionless `prune`) and read as 0; consumption checks are
 only made while `now ≤ valid_until + clock_skew_secs`, and expiry decides after that.
 
-EVM view names (BUILT, P5): `mtxNonce(from, batch)` (a `GovernanceRouter` op of a derived subject: `mtxNonceFor(target, from, batch)`, the map of the registry the router checks it on, [CTR-GOV-33](../contracts/token-wrappers.md#CTR-GOV-33); BUILT on branch `router-g1`; the keyed cancel `UACancelNonceFor`, a row with `target` like every router row, reads it too, branch `router-cancel`), `mtxDigest(m)` / `mtxTransferDigest(t)`; the views stay on the contracts, but since typed-signing N1 the node reads no digest view: it relays the named entries of its own table ([NODE-JOB-20](job-api.md#NODE-JOB-20)) and computes the typed digest locally (`mtxExecuteTransfer` for a `MetaTransfer`; `executeMetaTransaction` and the generic entries stay on the contracts, [contracts/metatx.md](../contracts/metatx.md)).
+EVM view names (BUILT, P5): `mtxNonce(from, batch)` (a `GovernanceRouter` op of a derived subject: `mtxNonceFor(target, from, batch)`, the map of the registry the router checks it on, [CTR-GOV-0033](../contracts/token-wrappers.md#CTR-GOV-0033); BUILT on branch `router-g1`; the keyed cancel `UACancelNonceFor`, a row with `target` like every router row, reads it too, branch `router-cancel`), `mtxDigest(m)` / `mtxTransferDigest(t)`; the views stay on the contracts, but since typed-signing N1 the node reads no digest view: it relays the named entries of its own table ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) and computes the typed digest locally (`mtxExecuteTransfer` for a `MetaTransfer`; `executeMetaTransaction` and the generic entries stay on the contracts, [contracts/metatx.md](../contracts/metatx.md)).
 
 ### 9.1 Shared submit path
 
@@ -656,7 +656,7 @@ impl Drop for InflightGuard { fn drop(&mut self) { /* remove d */ } }
 `submit(w)`, in order:
 
 1. `valid_until ≤ now` ⇒ `expired` (not a pool link whose dependency row marks its parent journaled,
-   [NODE-JOB-32](job-api.md#NODE-JOB-32)).
+   [NODE-JOB-0032](job-api.md#NODE-JOB-0032)).
 2. Mesh origin, first attempt: `eth_call token.metaTxDigest(m)` must equal `intent_id` ⇒ else `failed`
    (`DIGEST_MISMATCH`: the envelope's `domain` lied).
 3. Simulate. On `SimError::Revert`: if `meta` is set, read `metaNonce(from, batch)`; `> nonce` ⇒ **consumed**
@@ -677,21 +677,21 @@ outer nonce `n` whose newest hash has no receipt:
 ```
 if any receipt among s.hashes:                       # an EARLIER hash of ours mined
     settle from that receipt (reverted ⇒ consumption check above); remove; continue
-    # a pool job: only once that receipt is final; settled by NODE-JOB-30's winner; a reorg resumes tracking
+    # a pool job: only once that receipt is final; settled by NODE-JOB-0030's winner; a reorg resumes tracking
 if not stuck (elapsed < stuck_after_secs): continue
 count = chain.nonce_at(lane, latest)        ; on RPC error: no bump this round, continue   (fail closed)
 if count > n:                                         # outer nonce used by a tx we no longer track
     remove; if meta: classify; continue
-    # a pool job: tracked until the block that used n is final, then settled by NODE-JOB-30's winner
+    # a pool job: tracked until the block that used n is final, then settled by NODE-JOB-0030's winner
     # (its kept hashes, else the lane's address and nonce), read under the finality quorum; a winner whose hash
     # is not kept settles nothing and the lane does not lease until lane accept-nonce adopts it (RB-04)
-if s.work is a pool job:                             # by its NODE-JOB-30 wire row, whatever meta holds
+if s.work is a pool job:                             # by its NODE-JOB-0030 wire row, whatever meta holds
     B = the block count was read at (n unused there)
     serve = its consumption read at B, bounds, verdict, n's rows of the store's restore_epoch
                                                     ; on RPC error: nothing this round (no gap-filler bump), continue
     if serve and n has no gap-filler row (pool_nonce_tx):   # the decision survives restart, reorg and the fee cap
         if count < n: continue                       # earlier nonces of the lane pending: replacement deferred
-        NODE-JOB-34's fit before a verdict request (a renewal's: zero requests when over); reserve the
+        NODE-JOB-0034's fit before a verdict request (a renewal's: zero requests when over); reserve the
         replacement's work units (short: deferred, keep tracking); if its verdict needs renewal where its class
         renews: request it (200 or 202), keep it; continue      # the next round reads afresh with it
         simulate it at B, its gas limit from this simulation; check that transaction's gas fit
@@ -727,11 +727,11 @@ Generic lane runner (non-EVM, and Hedera):
 
 ## 10. Normalization
 
-<a id="normalization"></a><a id="NODE-LANE-10"></a>**NODE-LANE-10** — **The submitter normalizes the fields the
+<a id="normalization"></a><a id="NODE-LANE-0010"></a>**NODE-LANE-0010** — **The submitter normalizes the fields the
 canonical digest zeroes, for every origin.** Before building any meta-tx — `feeRecipient := chains.fee_recipient or 0` when `mode & MODE_RESTRICT_FEE_RECIPIENT == 0`,
 `relayer := 0` when `mode & MODE_RESTRICT_RELAYER == 0` — i.e. `MODE_RESTRICT_FEE_RECIPIENT` off ⇒
 `feeRecipient := chains.fee_recipient` (our cold wallet) or `0` (the contract pays `msg.sender`);
-`MODE_RESTRICT_RELAYER` off ⇒ `relayer := 0`. Wire values of unbound fields are never submitted (NODE-GEN-07);
+`MODE_RESTRICT_RELAYER` off ⇒ `relayer := 0`. Wire values of unbound fields are never submitted (NODE-GEN-0007);
 `intent_id` is unchanged. The token pays `m.feeRecipient` whenever it is non-zero (`ERC20MetaTx.sol` l.87), but the digest zeroes it when
 unbound (`MetaTxLib.canon`, the fields `canon()` zeroes), so without this a client or forwarder would take the fee while we pay gas. `metatx.rs`
 has `Mtx::normalize(&mut self, fee_recipient: Option<Address>)`, called **once, where the `Work` is built from a
@@ -739,37 +739,37 @@ request, a job or an envelope**: BUILT in gateway `post_metatx` (`work_of`) and 
 the EVM/Hedera adapters' `build`, with `[[chains]] fee_recipient`); the mesh work builder is SPECIFIED. The outbox's
 in-flight key is the typed digest the node computes locally from the op (typed-signing N1), never the job's `digest` field; for a derived-UA or contract signer, whose claim of `contract` the calldata cannot check, it is that digest together with `keccak(to ‖ data)`, both free or neither ([job-api.md](job-api.md#named-entries)). A job-API job built by an ERP with fee 0 and
 recipient 0 is unchanged in effect. A job carrying `payee_fee` is refused (`dead`, `PAYEE_FEE_REFUSED`; the old name `receiver_fee`: `RECEIVER_FEE_REFUSED`) on every family (the other adapters refuse it before any build), never relayed without it. BUILT: the guard
-([NODE-JOB-20](job-api.md#NODE-JOB-20)) runs in `Submitter::submit` before the local digest, simulation or signing; a `MetaTransfer` and the
+([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) runs in `Submitter::submit` before the local digest, simulation or signing; a `MetaTransfer` and the
 order and wrap entries need a registered token (an entry also a listed DEX), else `TOKEN_NOT_SERVED`; the token lists refresh every
 15 s with the breaker sample. Jobs rebuilt from the tracked journal after a restart pass the guard too and keep their sent transaction's gas limit (`max_gas_per_tx` capped by the block gas limit, and by 2^24 before Amsterdam, when the RPC no longer knows it; [Amsterdam gas](#amsterdam-gas)); a refused
-one is only logged and its nonce gap-filled (the ERP gets no report). Hedera runs the same lane checks at start ([NET-HED-08](../networks/hedera.md#NET-HED-08)).
+one is only logged and its nonce gap-filled (the ERP gets no report). Hedera runs the same lane checks at start ([NET-HED-0008](../networks/hedera.md#NET-HED-0008)).
 
 ## <a id="batching"></a>11. Batching
 
-<a id="batching"></a><a id="batches"></a><a id="NODE-LANE-11"></a>**NODE-LANE-11** (PLANNED) — **A batch is several
+<a id="batching"></a><a id="batches"></a><a id="NODE-LANE-0011"></a>**NODE-LANE-0011** (PLANNED) — **A batch is several
 jobs journaled together.** `mtxBatchTransfer` groups `metatx` jobs with `struct = transfer`, and `mtxBatch` jobs with
 `struct = call`, of one `(chain_key, token)` whose relayer is bound to the submitting lane — never the two structs in
-one batch ([CTR-MTX-11](../contracts/metatx.md#CTR-MTX-11), [CTR-MTX-24](../contracts/metatx.md#CTR-MTX-24)), so no other relayer can consume an item between
+one batch ([CTR-MTX-0011](../contracts/metatx.md#CTR-MTX-0011), [CTR-MTX-0024](../contracts/metatx.md#CTR-MTX-0024)), so no other relayer can consume an item between
 simulation and inclusion; a subject's `cancelNonce` remains the only race. One `leased → signed` transaction writes
 the batch's `outer_tx` row, journals every item with the same `lane_label`, `outer_nonce`, `tx_hash` and bumps
 `lane.journal_max` once; each item keeps its own digest (G2), state and `job_event`.
 
 A failing batch is re-simulated
 and resubmitted without the failing item (`dead` with its decoded reason, or `consumed` when its subject nonce moved;
-a `dead` item counts toward [NODE-LANE-15](#NODE-LANE-15), a `consumed` one counts nothing). Measured cost is split evenly over the items (remainder to the lowest `uid`), so
+a `dead` item counts toward [NODE-LANE-0015](#NODE-LANE-0015), a `consumed` one counts nothing). Measured cost is split evenly over the items (remainder to the lowest `uid`), so
 `usage_day` sums to the fee paid. **Never batched**: unwrap ops, `payee_fee` jobs, `call` jobs, sponsored jobs
-(their cap is per tx, [NODE-SPN-02](sponsorship.md#NODE-SPN-02)), PQZ envelopes. Flush: 50 items or 3 s. One journal
+(their cap is per tx, [NODE-SPN-0002](sponsorship.md#NODE-SPN-0002)), PQZ envelopes. Flush: 50 items or 3 s. One journal
 transaction per outer tx keeps journal-before-broadcast and `plan()` unchanged; batched jobs wait ≤ 3 s.
 
 ## <a id="unwrap-jobs"></a>12. Unwrap jobs
 
-<a id="unwrap-jobs"></a><a id="NODE-LANE-22"></a>**NODE-LANE-22** — **The node simulates unwrap jobs in full and never
-batches them.** For gasless unwrap ops ([CTR-MTX-12](../contracts/metatx.md#CTR-MTX-12)):
+<a id="unwrap-jobs"></a><a id="NODE-LANE-0022"></a>**NODE-LANE-0022** — **The node simulates unwrap jobs in full and never
+batches them.** For gasless unwrap ops ([CTR-MTX-0012](../contracts/metatx.md#CTR-MTX-0012)):
 
 - Shape (contract side): a self-call through `mtxExecute` whose `data` is the token's own allowlisted `unwrap`
   calldata — single-underlying `unwrap(uint256 amount, address recipient, uint256 minOut)`, multi-underlying
   `unwrap(address underlying, uint256 amount, address recipient, uint256 minOut)`, confidential-token public
-  `unwrap(uint256, address)` — with `m.to = m.value = 0` ([NODE-JOB-20](job-api.md#NODE-JOB-20)); the contract checks
+  `unwrap(uint256, address)` — with `m.to = m.value = 0` ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)); the contract checks
   `recipient ∉ {0, address(this)}`, `0 < out ≤ reserve`, `out ≥ minOut`, burns `⌈out·q⌉`; built (P1d, P5: the
   node relays it as any self-call).
 - The simulation gate runs the full outer transaction (`eth_call`/`eth_estimateGas` at `pending`), so it executes the
@@ -778,18 +778,18 @@ batches them.** For gasless unwrap ops ([CTR-MTX-12](../contracts/metatx.md#CTR-
 - A revert after simulation is a **terminal** job error reported with the decoded reason, not a retry.
 - The signer chooses the recipient and can change its state between simulation and inclusion (Hedera dissociation or
   KYC removal, a recipient hook that reverts on block context, a blacklist the signer controls). So a revert is exempt
-  from the subject's grief score ([NODE-LANE-15](#NODE-LANE-15)) **only** when it does not depend on the recipient:
+  from the subject's grief score ([NODE-LANE-0015](#NODE-LANE-0015)) **only** when it does not depend on the recipient:
   `InsufficientReserve`, `ReserveShortfall`, `UnwrapBelowMin` after a rate change, or an underlying revert that the
   node reproduces with the recipient replaced by its own lane address (paused underlying, wrapper blacklisted). Every
-  other post-simulation revert counts as it does for transfers ([NODE-LANE-15](#NODE-LANE-15)). For underlyings known to call recipient hooks (ERC-777,
+  other post-simulation revert counts as it does for transfers ([NODE-LANE-0015](#NODE-LANE-0015)). For underlyings known to call recipient hooks (ERC-777,
   ERC-1363) the node may refuse gasless unwraps to recipients that have code.
 - Unwrap items are **never batched** (`mtxBatch`): their failure modes are outside the signer's and the relayer's
   control. The outer gas limit comes from the simulation plus the usual margin; `max_gas_per_tx` applies unchanged.
 
-<a id="relay-fee-lane"></a>**Relay-fee and pay-meta on the lane (CTR-MTX-26 / -27; BUILT, metatx-split T17).** A `RelayFeeRouter.relay`
+<a id="relay-fee-lane"></a>**Relay-fee and pay-meta on the lane (CTR-MTX-0026 / -0027; BUILT, metatx-split T17).** A `RelayFeeRouter.relay`
 job is simulated whole (the call and the payment) and sent only when the payment reaches this lane (open mode, or bound to it).
 There is no token price feed and no gas price or limit is assumed: the fee-covers-gas rule is the operator's own rate per token, in
-the fee file ([NODE-JOB-37](job-api.md#NODE-JOB-37)), applied only where the token's rule sets `convert = true` (TON: the rate
+the fee file ([NODE-JOB-0037](job-api.md#NODE-JOB-0037)), applied only where the token's rule sets `convert = true` (TON: the rate
 prices the TON the escrow ties up; Solana: it covers a first-use lane PDA's rent); the per-token floors are PLANNED. The router, the registered token, the shape of the payment (`entryRef == relayRef(...)`,
 the payer's own lane `(from, batch)` at its signed nonce since pay-meta-tax O4 (EVM; each non-EVM family keeps its
 own once-per-`ref` rule until its round), relayer = router, fee mode NONE) and the inner target's chain are checked
@@ -799,7 +799,7 @@ CALL gas of a `SmartKeyAccount`-signed `mtxExecute`, two frames below the token 
 an anvil run sends exactly that gas and it settles. EVM payers are ids since the `ua*` / `mtx*` merge (node-ua-jobs 2026-10-30; one `relay` on ids): it takes the same
 checks, and after the simulation, on a token whose rule converts, the fee × its `rate` must reach the quote (the gas limit
 × the job's fee ceiling, 2 × its first max fee per gas, + 2 × the OP-stack L1 data fee; below it the job is requeued; a derived
-payer is refused unless its token has a `rate` and `convert = true`, NODE-JOB-37 (8)). A priced job's
+payer is refused unless its token has a `rate` and `convert = true`, NODE-JOB-0037 (8)). A priced job's
 replacements never sign above its ceiling (fix 1, review I1), a restart re-checks it at its tracked max fee, and while a
 relay-fee job of a payer is in flight no other job of that payer on that token is signed, nor the reverse (`SUBJECT_HELD`,
 review I2); `ua_metatx` jobs run as `metatx` jobs on the UA ledger (`mtxNonce(bytes32 from, batch)`, the UA digests). A TON relay-fee job tracks the escrow (pending, funded, released or refunded)
@@ -809,6 +809,6 @@ NEAR (near-algorand T16–T19): a wrapper job runs the token's `relay_fee_<entry
 through the router's `pending(ref)` while in flight, and the lane sends `relay_timeout` past the deadline. `submit` and
 `relay_timeout` wait for `wait_until = INCLUDED`: a `NONE` send of a stale-nonce transaction is answered as success and
 dropped, so `Rejected` would never come. Fees come from the chain's protocol config at start, never from pins
-([NET-NEAR-22](../networks/near.md#NET-NEAR-22)). Algorand (T17–T20): one atomic group with the exact MBR payments; a lane
+([NET-NEAR-0022](../networks/near.md#NET-NEAR-0022)). Algorand (T17–T20): one atomic group with the exact MBR payments; a lane
 "balance B below min M" is retried (the lane cannot pay), naming an app it is a refusal; a pool error is `reverted`,
-never requeued ([NET-ALG-17](../networks/algorand.md#NET-ALG-17)).
+never requeued ([NET-ALG-0017](../networks/algorand.md#NET-ALG-0017)).

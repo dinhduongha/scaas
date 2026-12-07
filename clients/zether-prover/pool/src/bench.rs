@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Test only (feature `test-hooks`): the prove-cost harness's cases (ZAP-34, review Z-7), run natively by
+//! Test only (feature `test-hooks`): the prove-cost harness's cases (ZAP-0034, review Z-7), run natively by
 //! `zether-pool-bench` and on wasm32 by `smoke/bench.cjs`. A case holds one circuit's keys over the INSECURE seeded
-//! test string (the key does not depend on the string's values, only on its length; ZAP-34's figures are the
+//! test string (the key does not depend on the string's values, only on its length; ZAP-0034's figures are the
 //! prover's); each proof is made by the product entry (`prove_withdraw`, `prove_deposit`, `ragequit::build` with
-//! `plonk::prove`), its blinding from fresh randomness (ZAP-35, review E-5), and verified by the product verifier. A
+//! `plonk::prove`), its blinding from fresh randomness (ZAP-0035, review E-5), and verified by the product verifier. A
 //! proof's bytes (public inputs, `cCp`, proof) are verified again from bytes by [`check_bytes`] under a key made on
-//! another target: a wasm32 proof checked natively (ZAP-35: the transcript against the verifier's bytes). UNAUDITED.
+//! another target: a wasm32 proof checked natively (ZAP-0035: the transcript against the verifier's bytes). UNAUDITED.
 
 use crate::circuit::deposit::DepositWit;
 use crate::circuit::ragequit::{self, RagequitPublic};
@@ -64,7 +64,7 @@ impl Case {
         })
     }
 
-    /// The gate count before padding (ZAP-34).
+    /// The gate count before padding (ZAP-0034).
     pub fn gates(&self) -> usize {
         num_gates(self.id).expect("a built circuit")
     }
@@ -144,7 +144,7 @@ fn made(public: &[Fr], ccp: impl Iterator<Item = G1Affine>, proof: &Proof) -> Ma
 }
 
 /// A proof made anywhere, verified here from its bytes under `vk`: the strict byte checks, then the reference
-/// verifier, whose transcript hashes this target's verifying-key header (ZAP-35).
+/// verifier, whose transcript hashes this target's verifying-key header (ZAP-0035).
 pub fn check_bytes(vk: &VerifyingKey, m: &Made) -> Result<(), String> {
     if m.ccp.len() % 128 != 0 {
         return Err("cCp: not 128-byte points".into());

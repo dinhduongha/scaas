@@ -126,7 +126,7 @@ export function hashTypedData(td) {
   );
 }
 
-// ------------------------------------------------------------------ SmartKeyAccount (CTR-ACC-01, CTR-ACC-02)
+// ------------------------------------------------------------------ SmartKeyAccount (CTR-ACC-0001, CTR-ACC-0002)
 
 export const KEY_P256_WEBAUTHN = 1;
 export const KEY_SECP256K1 = 2;
@@ -160,12 +160,12 @@ export function predictAccount(implementation, salt, factory) {
   return checksumAddress(hex(h.subarray(12)));
 }
 
-/** `abi.encode(keyIndex, proof, sig)` — what `SmartKeyAccount.isValidSignature` decodes (CTR-ACC-02). */
+/** `abi.encode(keyIndex, proof, sig)` — what `SmartKeyAccount.isValidSignature` decodes (CTR-ACC-0002). */
 export function accountSignature(keyIndex, proof, inner) {
   return abiEncode(["uint256", "bytes32[]", "bytes"], [keyIndex, proof, inner]);
 }
 
-// ------------------------------------------------------------------ ERC-7739 (CTR-ACC-02, B P3-2)
+// ------------------------------------------------------------------ ERC-7739 (CTR-ACC-0002, B P3-2)
 
 /** ERC-7739 `TypedDataSign`: what a key of a `SmartKeyAccount`, or a `MandateWallet`'s native owner, signs for the
  *  wallet's ERC-1271 answer over the app's typed data `td`: `td`'s message nested as `contents` (its fields stay readable),
@@ -265,7 +265,7 @@ const DOMAIN_TYPE = [
   { name: "chainId", type: "uint256" },
   { name: "verifyingContract", type: "address" },
 ];
-// The salted domain of every contract on `MetaTxBase` (CTR-MTX-02, CLI-SGN-33) and its generic struct (CTR-MTX-15).
+// The salted domain of every contract on `MetaTxBase` (CTR-MTX-0002, CLI-SGN-0033) and its generic struct (CTR-MTX-0015).
 const SALTED_DOMAIN_TYPE = [...DOMAIN_TYPE, { name: "salt", type: "bytes32" }];
 const ZERO_ADDRESS = "0x" + "00".repeat(20);
 const ZERO_ID = "0x" + "00".repeat(32);
@@ -294,18 +294,18 @@ const PAYEE_FEE = "uint256 fee,address feeRecipient,uint256 validUntil";
 // Every struct a signed type nests or an entry takes (Appendix X.2). The last group is calldata only, never signed.
 const STRUCTS = Object.fromEntries(
   Object.entries({
-    // the order's sell side (CTR-DEX-13, CTR-DEX-25: ids as bytes32) and an outside token's `DexOrder` (CTR-DEX-18)
+    // the order's sell side (CTR-DEX-0013, CTR-DEX-0025: ids as bytes32) and an outside token's `DexOrder` (CTR-DEX-0018)
     // ua-mtx-merge (R12, R39, R46): the token's address `TradeOrder`, `WrapOrder` and `MetaTransfer` left; `TradeOrder` stays
     // nested in the DEX's `DexOrder` (an outside sell token)
     TradeOrder: orderOf("address"),
     UATradeOrder: orderOf("bytes32"),
     DexOrder: "address sellToken,TradeOrder order",
     UAWrapOrder: wrapOrderOf("bytes32"),
-    // the token's typed transfer and payment (CTR-MTX-23); `entryRef = 0` is a transfer, else a payment (CTR-UA-26 on ids)
+    // the token's typed transfer and payment (CTR-MTX-0023); `entryRef = 0` is a transfer, else a payment (CTR-UA-0026 on ids)
     UAMetaTransfer: transferOf("bytes32"),
     // group 3g (KV-8): `keyVersion`, the debited key version of `fromUA`, after it in the three args structs; group 3h (pqz-proof-path
     // spec §3.2, PP-3): `ownTag` after `salt` (op 1, op 7) and after `beneficiaryUA` (the burn forms), `pqzOwnTag` below
-    // the three-key model (CTR-PQZ-38, -40): `uFrom` (the sender's own `u_f`) after `vAuditor`, the two sealed openings last; all
+    // the three-key model (CTR-PQZ-0038, -0040): `uFrom` (the sender's own `u_f`) after `vAuditor`, the two sealed openings last; all
     // three empty on a token without the opening
     PqzTransferArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt," +
@@ -343,13 +343,13 @@ const STRUCTS = Object.fromEntries(
     WrapLimit: "uint24 perUser,uint64 tokenWide,uint32 period",
     WrapLegLimits:
       "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong",
-    // CTR-GOV-34: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
+    // CTR-GOV-0034: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
     PqzPoolDigest: "uint256 w0,uint256 w1",
     // round 3r (spec 2026-11-10-admin-not-owner.md §5.4): a release env, nested in the router's three publishes (EIP-712: each
     // array the keccak256 of its 32-byte words); `ReleaseApproval` the class approval entry's one static struct (calldata only:
     // the struct `UAApproveRelease` signs its words flat)
     Env: "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes",
-    // CTR-GOV-27: `setChainEntries`'s named struct, nested in the router's `UASetChainEntries`
+    // CTR-GOV-0027: `setChainEntries`'s named struct, nested in the router's `UASetChainEntries`
     ChainEntries:
       "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash",
     ReleaseApproval:
@@ -360,7 +360,7 @@ const STRUCTS = Object.fromEntries(
     PqzVerdict:
       "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil",
     PqzSignedVerdict: "PqzVerdict pqzVerdict,UASig sig",
-    // ZAP-55: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash` (0 for the empty form)
+    // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash` (0 for the empty form)
     ZetherPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
   }).map(([name, list]) => [name, fields(list)]),
 );
@@ -454,13 +454,13 @@ const pqzVerdictTail = (m, x = {}) => [["PqzSignedVerdict", pqzSignedVerdictOf(x
 // A pay entry's last parameter (pay-meta-tax spec §2.1): `x.meta`, checked by `payMeta` (never empty, O11).
 const payMetaTail = (m, x = {}) => [["PayMeta", payMeta(required(x.meta, "the payment metadata"))]];
 
-// The one table of the type strings (plan Part C, Appendix X.4). ua-mtx-merge (CTR-MTX-30): one signed entry per operation.
+// The one table of the type strings (plan Part C, Appendix X.4). ua-mtx-merge (CTR-MTX-0030): one signed entry per operation.
 // `fields`: an envelope op. `UA<Op>` is the merged entry `mtx<Op>(UAEnvelope e, <op>, UASig auth)` over `UA<Op>(bytes32 from,
 // <fields>,E)`, natives and derived ids alike (R1, R47); any other name is an address entry `mtx<Op>(Envelope e, <op>, bytes sig)`
 // over `<Op>(address from,<fields>,E)`, kept only where the op has no merged entry: the five wraps (spec §2.1) and every op of
 // `SmartKeyAccount` (`AccountSig` on its own, Appendix X row 13). `entry`: the name when it is not the struct's (TS-D16),
 // `args`: the parameters. `raw`: a struct without `E`, with the whole `entry` and `call`. `on`: the contracts that take it.
-// `amount`: the op's amount field where the fee class is AMOUNT (CTR-MTX-20). The address rows of merged ops, and the
+// `amount`: the op's amount field where the fee class is AMOUNT (CTR-MTX-0020). The address rows of merged ops, and the
 // `ua*` names, are in legacy/ua-mtx-merge/src/evm.js.
 const OPS = {
   // the account's address cancel; the ordered cancel on ids everywhere else (Q2: nonce-ordered, natives and derived ids)
@@ -495,7 +495,7 @@ const OPS = {
     on: PQZ,
   },
   UAPrepareAcc: { fields: "bytes32 ua,uint64 keyVersion,uint256 half", on: PQZ },
-  // MandateWallet (Q6, MD-11; spec §2.7): the owner's three, the delegate's two (CTR-ACC-07), the arbitrary call; ids `bytes32`
+  // MandateWallet (Q6, MD-11; spec §2.7): the owner's three, the delegate's two (CTR-ACC-0007), the arbitrary call; ids `bytes32`
   UASetMandate: {
     fields:
       "address token,bytes32 delegate,uint128 maxPerPayment,uint128 maxPerPeriod,uint64 periodSeconds,uint64 expiry",
@@ -726,7 +726,7 @@ const OPS = {
       ["UASig", uaSigOf(sig)],
     ],
   },
-  // ZAP-17, ZAP-84 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the token
+  // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the token
   // reads `chainUid` and hashes `x.delivery` into `deliveryHash` itself; the call takes neither word
   ZetherPoolDepositPublic: {
     raw:
@@ -745,7 +745,7 @@ const OPS = {
       ["UASig", uaSigOf(sig)],
     ],
   },
-  // CTR-PQZ-41: the holder's rollover with skip marks on an opening token (purpose `zether-auth`, as `PqzAuth`); `rollSeq` and
+  // CTR-PQZ-0041: the holder's rollover with skip marks on an opening token (purpose `zether-auth`, as `PqzAuth`); `rollSeq` and
   // `rolled` from `pqzAccount(ua, keyVersion)`, `entriesHash` over the entries' contents; the call takes neither
   PqzRollOver: {
     raw:
@@ -773,11 +773,11 @@ const OPS = {
       ["UASig", uaSigOf(sig)],
     ],
   },
-  // GovernanceRouter, one per chain (governance spec §3.2, CTR-GOV-15 Change; R14): the closed table, each op `mtx<Op>` over
+  // GovernanceRouter, one per chain (governance spec §3.2, CTR-GOV-0015 Change; R14): the closed table, each op `mtx<Op>` over
   // `UA<Op>`, `target` (the governed contract) the first op word, identities `bytes32`, fee mode NONE; no generic path.
-  // CTR-GOV-28 (owner 2026-11-13): every admin op names the target's chain word last (`chainUid`), signed and forwarded;
+  // CTR-GOV-0028 (owner 2026-11-13): every admin op names the target's chain word last (`chainUid`), signed and forwarded;
   // its Change in round 3zb + 3zc (O5, O6): every op of a role holder, `UASetWrapLimits` and the two cap setters too
-  // CTR-GOV-33 Change (owner 2026-11-24): the ordered cancel of `lane` in the map the router checks for an op on `target` (a
+  // CTR-GOV-0033 Change (owner 2026-11-24): the ordered cancel of `lane` in the map the router checks for an op on `target` (a
   // derived signer's keyed map on another registry; the one map otherwise, as `UACancelNonce`); no chain word, nothing is called
   UACancelNonceFor: { fields: "address target,uint256 lane", on: ROUTER },
   UAGrantRole: { fields: "address target,uint8 bit,bytes32 account,bytes32 chainUid", on: ROUTER },
@@ -835,7 +835,7 @@ const OPS = {
     ],
   },
   // The regulated kinds' controls (regulated-kinds spec §3.1, ua-mtx-merge T32 / T34): the direct entry's params after
-  // `target`; in `UAOperatorTransfer` the moved account is `account`, `from` the signer (CTR-GOV-20 Change, owner 2026-11-06).
+  // `target`; in `UAOperatorTransfer` the moved account is `account`, `from` the signer (CTR-GOV-0020 Change, owner 2026-11-06).
   UAFreeze: { fields: "address target,bytes32 account,bytes32 ref,bytes32 recordId,bytes32 chainUid", on: ROUTER },
   UAUnfreeze: { fields: "address target,bytes32 account,bytes32 ref,bytes32 chainUid", on: ROUTER },
   UAForceTransfer: { fields: "address target,bytes32 recordId,uint256 amount,bytes32 chainUid", on: ROUTER },
@@ -859,12 +859,12 @@ const OPS = {
   UAPqzSetVerifier: { fields: "address target,bytes32 next,bytes32 chainUid", on: ROUTER },
   UAPqzCancelVerifier: { fields: "address target,bytes32 chainUid", on: ROUTER },
   UAPqzRevokeVerifier: { fields: "address target,bytes32 chainUid", on: ROUTER },
-  // round 3t (CTR-PQZ-36): the admin's verifier fee of an `OFFCHAIN` PQZ token, no bit (a decrease at once, an increase after
+  // round 3t (CTR-PQZ-0036): the admin's verifier fee of an `OFFCHAIN` PQZ token, no bit (a decrease at once, an increase after
   // the notice)
   UASetVerifierFee: { fields: "address target,uint64 next,bytes32 chainUid", on: ROUTER },
   // bit 24 `PQZ_PROOF` of the PQZ kinds 4, 5, 12, 13 (group 3h, PQZ proof path spec §5): `NONE` or `LOG` from the next debit
   UASetProofStore: { fields: "address target,uint8 next,bytes32 chainUid", on: ROUTER },
-  // bit 32 `AUDITOR` of the confidential kinds (set-auditor spec §8, CTR-GOV-31): any holder replaces the auditor (two calls of
+  // bit 32 `AUDITOR` of the confidential kinds (set-auditor spec §8, CTR-GOV-0031): any holder replaces the auditor (two calls of
   // the same op around the delay); the struct signs `newKey` as EIP-712 hashes `bytes` (Zether) or the new UA (PQZ), the epoch and
   // the target's chain word; the new auditor's own consent rides beside it (`extra.pop`, `extra.consent`), unsigned by the holder
   UASetAuditorKey: {
@@ -899,16 +899,16 @@ const OPS = {
     fields: "address target,bytes32 account,bool canWrap,bool canUnwrap,bytes32 chainUid",
     on: ROUTER,
   },
-  // round 3zc (CTR-GOV-30): the admin's two supply caps of the wrapped kinds (bit 31), the propose and the apply the same op
+  // round 3zc (CTR-GOV-0030): the admin's two supply caps of the wrapped kinds (bit 31), the propose and the apply the same op
   // sent twice (two nonces); fee mode NONE
   UASetMaxSupply: { fields: "address target,uint256 maxSupply,bytes32 chainUid", on: ROUTER },
   UASetMaxWrapSupply: { fields: "address target,uint256 maxWrapSupply,bytes32 chainUid", on: ROUTER },
-  // round 3s (CTR-GOV-24, spec 2026-11-10-token-lists.md §5.3, §6.2): the lists of the regulated kinds 8-13 (bit 8's holder, bit
+  // round 3s (CTR-GOV-0024, spec 2026-11-10-token-lists.md §5.3, §6.2): the lists of the regulated kinds 8-13 (bit 8's holder, bit
   // 9's; 1-256 accounts, signed as the keccak256 of their words) and the admin's enableFeature of 8, 9 or 28
   UASetAllowed: { fields: "address target,bytes32[] accounts,bool on,bytes32 chainUid", on: ROUTER },
   UASetDenied: { fields: "address target,bytes32[] accounts,bool on,bytes32 chainUid", on: ROUTER },
   UAEnableFeature: { fields: "address target,uint8 bit,bytes32 chainUid", on: ROUTER },
-  // CTR-GOV-34: bit 5's holder relays a pool exclusion, one op per entry shape (`path` empty or 32 digests, `siblings` 32 words)
+  // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape (`path` empty or 32 digests, `siblings` 32 words)
   UAPqzPoolExclude: {
     fields: "address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid",
     on: ROUTER,
@@ -917,7 +917,7 @@ const OPS = {
     fields: "address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid",
     on: ROUTER,
   },
-  // round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its
+  // round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its
   // envs, the release approvals of §5.6, the revoke, the deprecations, the kind switches, the directory of §13.3) and of a
   // `ComplianceRegistry` (its KYC providers; the rows by the admin or a provider); `target` the factory or the registry, the
   // ids flat; the class approval's entry takes its words as one static struct (`ReleaseApproval`, the same calldata).
@@ -966,9 +966,9 @@ const OPS = {
     fields: "address target,bytes32[] accounts,uint64[] flags,uint64[] until,bytes32 chainUid",
     on: ROUTER,
   },
-  // CTR-GOV-27: the entries one named struct (`ChainEntries`, nested EIP-712), then the factory's chain word
+  // CTR-GOV-0027: the entries one named struct (`ChainEntries`, nested EIP-712), then the factory's chain word
   UASetChainEntries: { fields: "address target,ChainEntries entries,bytes32 chainUid", on: ROUTER },
-  // The statement's header words verbatim, the body's and the proof's keccak256 (`proofHash`, ARCH-POS-33: signed after
+  // The statement's header words verbatim, the body's and the proof's keccak256 (`proofHash`, ARCH-POS-0033: signed after
   // proving; purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
   // The new auditor's consent (set-auditor spec §5.2): typed under the token's own domain, signed by the new auditor (PQZ: its
   // `UASig` under `PURPOSE_AUDITOR_CONSENT`; Zether: the proof of possession of its key over the digest); no entry of its own
@@ -1118,7 +1118,7 @@ export const WRAP_LIMIT_ERRORS = errorTable([
 /// lower-case hex, a `bytes32` hex, a number a decimal string).
 export const wrapLimitError = (revertData) => decodeError(WRAP_LIMIT_ERRORS, revertData);
 
-/// Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §3.4-§3.6, §4): the supply-cap errors of the wrapped kinds, by
+/// Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.4-§3.6, §4): the supply-cap errors of the wrapped kinds, by
 /// selector. `liftable`: an unwrap, a cap change or more supply may lift it (a wrap or a mint above a cap, a setter's floor at
 /// its apply): the node keeps the job `queued` with `SUPPLY_CAP_REFUSED`; the shape refusals are not. A setter's
 /// `GrantNotReady(31, 0, eta)` is the governance layer's error, lifted at `eta`.
@@ -1221,7 +1221,7 @@ export function pqzVerdictTypedData({ contract, chainId, chainUid, message }) {
 }
 export const pqzVerdictDigest = (o) => hashTypedData(pqzVerdictTypedData(o));
 
-/** Round 3t (CTR-PQZ-36, verifier fee spec §5.1): a debit's public fee word, header word 256, `txFee + verifierFee + M·d`
+/** Round 3t (CTR-PQZ-0036, verifier fee spec §5.1): a debit's public fee word, header word 256, `txFee + verifierFee + M·d`
  *  (`txFee = confidentialFee` with a beneficiary, else 0; `legs`, `decoyFee` op 7's, 0 otherwise; `verifierFee` the token's
  *  in force on `OFFCHAIN`, 0 on `PRECOMPILE`), for display and the node / verifier parity: a wallet's witness takes word
  *  256 of the statement view, never this sum. `< 2^64` or refused, as the token refuses it. */
@@ -1234,7 +1234,7 @@ export function pqzFeeWord({ confidentialFee = 0, beneficiaryUA = ZERO_ID, verif
 
 /** `pqzVerifyConfig()`'s return data (13 static words: round 3t's four appended, then the three-key model's two): the mode, the
  *  verifier, fixed, its epoch, a live pending transfer and its `eta`, the notice period, the verifier fee, its immutable cap, a
- *  live pending increase and its `eta` (a dead one reads 0, 0), `pqzOwnKey`, `pqzOpening` (CTR-PQZ-37: the token's key class).
+ *  live pending increase and its `eta` (a dead one reads 0, 0), `pqzOwnKey`, `pqzOpening` (CTR-PQZ-0037: the token's key class).
  *  Wallets show `verifierFeeMax` as the headline price (Fable P2-2). */
 export function decodePqzVerifyConfig(data) {
   const b = asBytes(data);
@@ -1285,7 +1285,7 @@ export const TYPED_OPS = Object.freeze(
  *  too: a wallet hashes what it is shown (spec §6), so an unbound field is handed to it as 0. */
 function canonical(type, v, types) {
   if (type.endsWith("[]")) return (v ?? []).map((x) => canonical(elementType(type), x, types));
-  // CTR-GOV-34: `T[k]` (`bytes32[32] siblings`) holds exactly k items, never filled or cut
+  // CTR-GOV-0034: `T[k]` (`bytes32[32] siblings`) holds exactly k items, never filled or cut
   const sized = /^(.*)\[(\d+)\]$/.exec(type);
   if (sized) {
     if (!Array.isArray(v) || v.length !== Number(sized[2])) refuse(`a ${type} holds ${sized[2]} items`);
@@ -1470,7 +1470,7 @@ export const {
 // The generic path stays (owner 2026-10-31, TS-D14): a mixed batch, an op with no named entry.
 const MTX_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, MetaTransaction: fields(`address from,bytes data,${E}`) };
 const TRADE_ORDER = STRUCTS.TradeOrder;
-// A UA's order (dex.md CTR-DEX-25): the same fields with `from` and `destination` as 32-byte ids, in the sell token's
+// A UA's order (dex.md CTR-DEX-0025): the same fields with `from` and `destination` as 32-byte ids, in the sell token's
 // domain; a derived signer signs `ua_msg(kind, trade, digest)` through the registry, a native id the digest itself.
 const UA_TRADE_ORDER = STRUCTS.UATradeOrder;
 const UA_ORDER_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, UATradeOrder: UA_TRADE_ORDER };
@@ -1484,7 +1484,7 @@ const UA_INVALIDATE_TYPES = {
 };
 const DEX_ORDER_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, DexOrder: STRUCTS.DexOrder, TradeOrder: TRADE_ORDER };
 const sel = (sig) => hex(keccak_256(utf8ToBytes(sig)).subarray(0, 4));
-// Never inside a `MetaTransaction` (CLI-SGN-34): moving funds is a `MetaTransfer`, and EOAs never approve (CLI-SGN-36).
+// Never inside a `MetaTransaction` (CLI-SGN-0034): moving funds is a `MetaTransfer`, and EOAs never approve (CLI-SGN-0036).
 const NEVER_CALLED = new Set(
   [
     "transfer(address,uint256)",
@@ -1540,7 +1540,7 @@ export function addKeyCall(key) {
   return concatBytes(ADD_KEY_SELECTOR, abiEncode([KEY_TUPLE], [key]));
 }
 
-/** A `MetaTransaction` (CTR-MTX-15) of the SCaaS contract `contract` in its salted domain `(name, "1", chainId,
+/** A `MetaTransaction` (CTR-MTX-0015) of the SCaaS contract `contract` in its salted domain `(name, "1", chainId,
  *  contract, chainUid)`; unset fields are 0 (no relayer or fee binding, fee mode NONE). Canonical zeroing as the
  *  contract hashes it (metatx.md #digest): `relayer` is 0 unless mode bit 1, `feeRecipient` 0 unless mode bit 2.
  *  `chainId` may be a number, a decimal or hex string, or a BigInt (kept exact); `chainUid` must be 32 bytes. */
@@ -1578,8 +1578,8 @@ export function metaTxTypedData({ name, contract, chainId, chainUid, message }) 
 }
 
 /** The server's owner call must be exactly `AddKey(newKey)` signed by `account` itself on lane 0, no relayer and no fee, on
- *  `chainId` and the signer's own pinned `chainUid` (a missing or different salt is refused, CLI-SGN-33); nonce and a near
- *  deadline come from the server. Returns the digest to sign, or throws (CLI-SGN-05). */
+ *  `chainId` and the signer's own pinned `chainUid` (a missing or different salt is refused, CLI-SGN-0033); nonce and a near
+ *  deadline come from the server. Returns the digest to sign, or throws (CLI-SGN-0005). */
 export function checkOwnerCall(
   td,
   { account, chainId, chainUid, newKey, now = Math.floor(Date.now() / 1000), maxWindow = 3600 },
@@ -1621,7 +1621,7 @@ function salted({ name, contract, chainId, chainUid }) {
   return { name, version: "1", chainId: String(chainId), verifyingContract: contract, salt: salt.toLowerCase() };
 }
 
-// The UA ledger's two structs (accounts.md CTR-UA-19, CTR-UA-26): ids as bytes32 (a native address zero-padded), the
+// The UA ledger's two structs (accounts.md CTR-UA-0019, CTR-UA-0026): ids as bytes32 (a native address zero-padded), the
 // token's own salted domain; the typehash separates them from `MetaTransaction` / `MetaTransfer`.
 const UA_TX_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, UAMetaTransaction: fields(`bytes32 from,bytes data,${E}`) };
 const UA_TRANSFER_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, UAMetaTransfer: STRUCTS.UAMetaTransfer };
@@ -1699,7 +1699,7 @@ export function uaMetaTransferTypedData({ name = "SCaaS MetaToken", contract, ch
   };
 }
 
-// The UA-5a receivers (accounts.md CTR-UA-28): a native caller credits a derived UA `to` (32 bytes) in one call.
+// The UA-5a receivers (accounts.md CTR-UA-0028): a native caller credits a derived UA `to` (32 bytes) in one call.
 const abiCall = (sig, types, values) => concatBytes(fromHex(sel(sig)), abiEncode(types, values));
 /** `wrapToUA(underlying, amount, to)`: direct (payable on the native leg), or inside a `MetaTransaction` (`ABSOLUTE`). */
 export const wrapToUACall = (underlying, amount, to) =>
@@ -1723,12 +1723,12 @@ export function payWithFeeToUACalldata(to, amount, feeMode, fee, feeRecipient, e
   );
 }
 
-/** The lane of a payment request, `keccak256("scaas.pay.lane" ‖ entryRef)` with nonce 0 (CTR-MTX-03; on chain `payLane`). */
+/** The lane of a payment request, `keccak256("scaas.pay.lane" ‖ entryRef)` with nonce 0 (CTR-MTX-0003; on chain `payLane`). */
 export function payLane(entryRef) {
   return BigInt(hex(keccak_256(concatBytes(utf8ToBytes("scaas.pay.lane"), bytes32(entryRef)))));
 }
 
-/** A fee and its bindings against the user's policy (CTR-MTX-13): known flags and fee mode; NONE carries no fee; FIXED
+/** A fee and its bindings against the user's policy (CTR-MTX-0013): known flags and fee mode; NONE carries no fee; FIXED
  *  costs `fee`, PERCENT (≤ 1 %, only with an amount `basis`) ⌊basis × fee / 10^6⌋, either at most `maxFee` (base
  *  units); a bound fee recipient or relayer is the one the user named. Returns what the review screen shows. */
 function feePolicy(m, { maxFee = 0, feeRecipient, relayer }, basis) {
@@ -1753,8 +1753,8 @@ function feePolicy(m, { maxFee = 0, feeRecipient, relayer }, basis) {
 /** The server's typed data must be the payment the user was shown: a `UAMetaTransfer` (ua-mtx-merge R20, R46: the token's one
  *  payment struct, `mtxPay`) from `account` to `payee`, both 32-byte ids (`padId` of a native address), of `amount` (in the
  *  token's `decimals`) with the request's `entryRef`, on the request's lane `payLane(entryRef)` with nonce 0, in the domain of
- *  `expectedToken` (the signer's own chain profile, CLI-SGN-08) salted with its own `chainUid` (CLI-SGN-33), the fee within
- *  `maxFee` (default 0), a near deadline (CLI-SGN-05). `payee`, `entryRef`, `expectedToken` and `amount` are required; the
+ *  `expectedToken` (the signer's own chain profile, CLI-SGN-0008) salted with its own `chainUid` (CLI-SGN-0033), the fee within
+ *  `maxFee` (default 0), a near deadline (CLI-SGN-0005). `payee`, `entryRef`, `expectedToken` and `amount` are required; the
  *  server supplies only `validUntil` and the fee fields. Returns {digest, payee, token, entryRef, feeMode, fee, feeRecipient,
  *  relayer}. */
 export function checkPayment(
@@ -1806,7 +1806,7 @@ export function checkPayment(
   return { digest, payee, token: expectedToken, entryRef, ...fee };
 }
 
-/** The payee's side of payee fee (CTR-MTX-05/06): `td` is the `UAPayeeFee` (`mtxPayWithPayeeFee`; `payee` a 32-byte
+/** The payee's side of payee fee (CTR-MTX-0005/0006): `td` is the `UAPayeeFee` (`mtxPayWithPayeeFee`; `payee` a 32-byte
  *  id, `padId` for a native one; ua-mtx-merge: the address `ReceiverFee` left; owner 2026-11-12: was `UAReceiverFee`) to co-sign, nesting the payer's payment (TS-D19). The payment must be the one the payee expects, as `checkPayment` checks it for the payer: to `payee`,
  *  `amount` (× 10^`decimals`) with the request's `entryRef` on lane `payLane(entryRef)` nonce 0, the contract's shape (fee
  *  NONE, relayer bound: mode 1), in `expectedToken`'s domain salted with `chainUid`. The fee is the payee's own: non-zero, at
@@ -1870,7 +1870,7 @@ export function checkPayeeFee(
   return { digest, paymentDigest, payer: p.from, fee, feeRecipient };
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 (pay-meta-tax spec §3, plan T83): `PayMeta` v3
+// ------------------------------------------------------------------ CTR-MTX-0026 (pay-meta-tax spec §3, plan T83): `PayMeta` v3
 
 const asBytes = (v) => (v instanceof Uint8Array ? v : fromHex(v));
 const at = (b, i) => BigInt(hex(b.subarray(32 * i, 32 * i + 32)));
@@ -1995,7 +1995,7 @@ export function payMeta({ salt, payNo = ZERO32, save = false, schema = 0, body, 
 }
 
 /** `metaPayId(m) = keccak256("scaas.pay.meta.v3" ‖ salt ‖ keccak256(abi.encode(bytes32 payNo, bool save, uint16 schema,
- *  bytes body)))` (CTR-MTX-26, plan T83; on chain `metaPayId(PayMeta)`). */
+ *  bytes body)))` (CTR-MTX-0026, plan T83; on chain `metaPayId(PayMeta)`). */
 export function metaPayId(meta) {
   const m = payMeta(meta);
   return hex(
@@ -2147,7 +2147,7 @@ export function checkPayMeta(td, { meta, entryRef, ...opts }) {
   return { ...checkPayment(td, { ...opts, entryRef: p.payId }), payId: p.payId, meta: p.meta, shown: p.shown };
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27: a token fee for a fee-less call
+// ------------------------------------------------------------------ CTR-MTX-0027: a token fee for a fee-less call
 
 /** `relayRef(target, callData) = keccak256("scaas.relayfee" ‖ uint256 chainid ‖ target ‖ keccak256(callData))` on chain
  *  `chainId` (EVM, `RelayFeeRouter.relayRef`; other families use their own `ref` forms). */
@@ -2201,7 +2201,7 @@ export function mtxExecuteTransferCalldata(td, signature) {
   ]);
 }
 
-/** A relay-fee job (CTR-MTX-27, TS-D19) on `router` (`RelayFeeRouter`, executor `executor`): `inner` (optional) is the call's
+/** A relay-fee job (CTR-MTX-0027, TS-D19) on `router` (`RelayFeeRouter`, executor `executor`): `inner` (optional) is the call's
  *  own typed data on `target`, a named entry's or a `MetaTransaction`; a relayer it binds (`MODE_RESTRICT_RELAYER`) is set
  *  to the executor (left open otherwise; bound to anything else: refused). Open mode by default (`payee` unset: the payment
  *  goes to the router, which pays whoever submits); `payee` binds it (never the executor). The payer `from` and `payee` are
@@ -2307,7 +2307,7 @@ export function buildRelayFee({
   return { call, prompt, payment };
 }
 
-// ------------------------------------------------------------------ service pull (spec 2026-11-09-service-pull, proposed CTR-MTX-32)
+// ------------------------------------------------------------------ service pull (spec 2026-11-09-service-pull, proposed CTR-MTX-0032)
 // The field types of a node-relayable operation (C3): atomic, `bytes`, `string`; no array, no nested struct. `intN` is C3's
 // too but not in this reference builder (no row needs it): refused here, never mis-encoded.
 const OP_FIELD =
@@ -2401,11 +2401,11 @@ export function buildServicePull({
   };
 }
 
-/** CLI-SGN-27 on a named entry: check, then sign exactly what was checked. `td` must be struct `op` on `contract`, salted with
- *  the signer's own `chainId` and `chainUid` (CLI-SGN-33), with every field of `message`, the op's own fields as the client
+/** CLI-SGN-0027 on a named entry: check, then sign exactly what was checked. `td` must be struct `op` on `contract`, salted with
+ *  the signer's own `chainId` and `chainUid` (CLI-SGN-0033), with every field of `message`, the op's own fields as the client
  *  built them from the user's input (`from` too), every one of them present: nothing omitted reads as zero. Struct family
- *  `E`: the server supplies only what `message` leaves out, the lane, nonce and deadline (near, CLI-SGN-05) and the fee
- *  fields; the fee within `maxFee` (default 0; PERCENT only on an AMOUNT op, on the op's own amount, CTR-MTX-20), a bound fee
+ *  `E`: the server supplies only what `message` leaves out, the lane, nonce and deadline (near, CLI-SGN-0005) and the fee
+ *  fields; the fee within `maxFee` (default 0; PERCENT only on an AMOUNT op, on the op's own amount, CTR-MTX-0020), a bound fee
  *  recipient / relayer the one named, and one named in `message` must be bound. Any other struct: all of it is the
  *  client's. A wrap order is refused here: `checkWrapOrder` carries its rules. Returns {digest, op, entry, feeMode, fee,
  *  feeRecipient, relayer}. */
@@ -2458,7 +2458,7 @@ export function checkOp(
  *  "PQZ/owntag/v1", 32)`, `seed32` the PQZ key seed of the version debited (`pqzKeySeed`); `ownTag = HMAC-SHA256(K, chainUid(32) ‖
  *  token(20) ‖ fromUA(32) ‖ sendCounter(32) ‖ keccak256(P(u) ‖ P(v_f)))`, `sendCounter` the 32-byte statement word as it stands (owner
  *  2026-12-02: no width conversion, no bound below the word), `P` the stored packed form and `u` the debit's `u_0`
- *  (op 1, op 7) or `u'` (burn, refresh, unwrap), and on a token with the sealed opening op 1's `u_f` (spec K3-2: the ciphertext the
+ *  (op 1, op 7) or `u'` (burn, refresh, unwrap), and on a token with the sealed opening op 1's `u_f` (spec K3-0002: the ciphertext the
  *  holder later decrypts; `pqzKeyHandle` in src/pqzopen.js checks it before the secret is used); `ctHash` may be given for
  *  `keccak256(P(u) ‖ P(v_f))`. Authorship, not inclusion:
  *  a match says this seed wrote the bytes, never that they are the latest state. Returns `{ key, message, ownTag }`: `message`
@@ -2509,7 +2509,7 @@ export function pqzDebitRecordOf(w0, w1, counter) {
 
 /** Group 3h (spec §3.2): the tail of a PQZ op blob, read from its last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖ be64 kv[0..n) ‖ u8(n)`.
  *  `code` is the SSTORE2 pointer's code (a STOP byte, then the data); `R` is the data before `P(v_f)`. On a token with the
- *  sealed opening (`opening: true`, CTR-PQZ-40) an op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`: the `n` openings of
+ *  sealed opening (`opening: true`, CTR-PQZ-0040) an op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`: the `n` openings of
  *  1,648 B sit between `P(v_f)` and the tail (Fable P2-2). `vfEnd` is where `P(v_f)` ends in either form; `pqzOpeningBlobOf`
  *  (src/pqzopen.js) reads every field of an opening blob. */
 export function pqzBlobTailOf(code, { opening = false } = {}) {
@@ -2591,11 +2591,11 @@ export function pqzKeysDistinct(entries) {
   }
 }
 
-/** A self-call `MetaTransaction` (CTR-MTX-17), the generic path (TS-D14: a mixed batch, an op with no named entry), that is exactly the call the client built, `call = {contract, data}`:
+/** A self-call `MetaTransaction` (CTR-MTX-0017), the generic path (TS-D14: a mixed batch, an op with no named entry), that is exactly the call the client built, `call = {contract, data}`:
  *  `verifyingContract` and `data` equal; `data` decoded against the contract's published allowlist `[{selector, name,
- *  feeClass, amountArg}]` (`mtxSelectors()`, pinned per implementation version, CLI-SGN-34); an unknown selector, a
+ *  feeClass, amountArg}]` (`mtxSelectors()`, pinned per implementation version, CLI-SGN-0034); an unknown selector, a
  *  transfer/pay selector or an approval is refused; the fee within `maxFee` (default 0; PERCENT only on an AMOUNT
- *  selector, CTR-MTX-20), a bound fee recipient / relayer the one named. The server supplies only nonce, lane,
+ *  selector, CTR-MTX-0020), a bound fee recipient / relayer the one named. The server supplies only nonce, lane,
  *  `validUntil` and the fee fields. Returns {digest, selector, name, feeMode, fee, feeRecipient, relayer}. */
 export function checkCall(
   td,
@@ -2645,7 +2645,7 @@ export function checkCall(
   return { digest, selector, name: row.name, ...fee };
 }
 
-/** An outside sell token's `DexOrder` `{sellToken, order}` (a `TradeOrder` nested) in the DEX's salted domain (CTR-DEX-18).
+/** An outside sell token's `DexOrder` `{sellToken, order}` (a `TradeOrder` nested) in the DEX's salted domain (CTR-DEX-0018).
  *  A SCaaS sell token's order is a `UATradeOrder` (`uaTradeOrderTypedData`; ua-mtx-merge R12: the token's address
  *  `TradeOrder` left). */
 export function tradeOrderTypedData({ dex, sellToken, chainId, chainUid, order, name }) {
@@ -2670,7 +2670,7 @@ export function tradeOrderTypedData({ dex, sellToken, chainId, chainUid, order, 
   };
 }
 
-/** A `UATradeOrder` in its SCaaS sell token's salted domain (CTR-DEX-25); ids 32 bytes (a native address zero-padded,
+/** A `UATradeOrder` in its SCaaS sell token's salted domain (CTR-DEX-0025); ids 32 bytes (a native address zero-padded,
  *  `padId`); unset fields 0. Its cancel is `cancelUAOrderTypedData({ message: { order } })`. */
 export function uaTradeOrderTypedData({ token, chainId, chainUid, order, name = "SCaaS MetaToken" }) {
   const o = { minFill: "0", fee: "0", relayer: ZERO_ADDRESS, destination: ZERO_ID, flags: 0, batch: "0", ...order };
@@ -2693,7 +2693,7 @@ export function uaTradeOrderTypedData({ token, chainId, chainUid, order, name = 
 }
 
 /** `UAInvalidateNonces(from, batch, minNonce)` in the sell token's domain: one floor per id, shared with the address's
- *  `InvalidateNonces` (CTR-DEX-25). */
+ *  `InvalidateNonces` (CTR-DEX-0025). */
 export function uaInvalidateNoncesTypedData({
   name = "SCaaS MetaToken",
   contract,
@@ -2735,7 +2735,7 @@ const CANCELS = ["CancelUAOrder", "CancelUAWrapOrder", "CancelDexOrder"];
 /** A cancel the user chose: the nested cancel of the client's own stored `order` (TS-D19: `td.primaryType` names the struct
  *  the order was signed in, `cancelUAOrderTypedData`, `cancelUAWrapOrderTypedData`, `cancelDexOrderTypedData`), or
  *  `InvalidateNonces(account, batch, minNonce)`, in the domain that holds the order (`contract`: the sell token, or the DEX).
- *  `ua`: the account is a 32-byte id and the invalidation is `UAInvalidateNonces` (CTR-DEX-25; a SCaaS sell token's). The
+ *  `ua`: the account is a 32-byte id and the invalidation is `UAInvalidateNonces` (CTR-DEX-0025; a SCaaS sell token's). The
  *  token's address `CancelOrder` / `CancelWrapOrder` are legacy (ua-mtx-merge R12, R39). Returns the digest. */
 export function checkCancel(td, { account, chainId, chainUid, contract, order, invalidate, ua = false }) {
   const d = (td && td.domain) || {};
@@ -2754,7 +2754,7 @@ export function checkCancel(td, { account, chainId, chainUid, contract, order, i
   return checkOp(td, { op: td.primaryType, contract, chainId, chainUid, message: { order } }).digest;
 }
 
-/** The terms every order shares (CLI-SGN-35): the nonce the chain takes, fee at most 1 %, known flags (no ESCROW outside). */
+/** The terms every order shares (CLI-SGN-0035): the nonce the chain takes, fee at most 1 %, known flags (no ESCROW outside). */
 function orderTerms(o, outside) {
   if (o.nonce >= 2n ** 128n) refuse("the order nonce is at or above 2^128; the chain refuses it");
   if (uint(o.fee, "the fee") > 10000n) refuse("the fee is above 1 %");
@@ -2772,14 +2772,14 @@ function orderWarnings(o, account, none, ua) {
   return warnings;
 }
 
-/** A trade order that is exactly the one the client built from the user's input (CLI-SGN-35): `order` (receiveToken,
+/** A trade order that is exactly the one the client built from the user's input (CLI-SGN-0035): `order` (receiveToken,
  *  amount, receiveAmount, minFill, fee, relayer, dex, destination, flags, batch, optional validUntil) from `account`,
  *  selling `sellToken`: a SCaaS token's `UATradeOrder` (`ua`, ids; ua-mtx-merge R12: the token's address `TradeOrder` is
- *  legacy), or with `outside` an outside token's, signed as `DexOrder` in the DEX's domain (CTR-DEX-18). The order
+ *  legacy), or with `outside` an outside token's, signed as `DexOrder` in the DEX's domain (CTR-DEX-0018). The order
  *  itself must name a DEX on the signer's pinned list and buy another token than that DEX (`dex == receiveToken` is a wrap,
- *  which the chain takes only as a `WrapOrder`: `checkWrapOrder`, CLI-SGN-36), fee at most 1 %, known flags (no ESCROW on an
+ *  which the chain takes only as a `WrapOrder`: `checkWrapOrder`, CLI-SGN-0036), fee at most 1 %, known flags (no ESCROW on an
  *  outside token), non-zero amounts. The server supplies only the nonce and, when `order` has none, `validUntil` within the window. Returns
- *  {digest, minFill (the signed one: no protocol floor, CTR-DEX-14), warnings}. */
+ *  {digest, minFill (the signed one: no protocol floor, CTR-DEX-0014), warnings}. */
 export function checkTradeOrder(
   td,
   {
@@ -2831,7 +2831,7 @@ export function checkTradeOrder(
   return { digest, minFill, warnings: orderWarnings(o, account, none, ua) };
 }
 
-/** A wrap by signature that is exactly the one the client built (CLI-SGN-35, CLI-SGN-36, TS-D19): the `UAWrapOrder` `order`
+/** A wrap by signature that is exactly the one the client built (CLI-SGN-0035, CLI-SGN-0036, TS-D19): the `UAWrapOrder` `order`
  *  (wrappedToken, amount, minMinted, minFill, fee, relayer, destination, flags, batch, optional validUntil) from `account`
  *  (ids; ua-mtx-merge R39: the address `WrapOrder` is legacy), in the domain of the underlying `sellToken`. A wrapper can pull `amount`, so it must be on the
  *  signer's pinned `wrappers`; all or nothing (`minFill = amount`), fee at most 1 %, known flags, non-zero amounts. The server
@@ -2883,7 +2883,7 @@ export function checkWrapOrder(
 export const checkUAWrapOrder = (td, opts) => checkWrapOrder(td, opts);
 
 /** A bid's per-fill minimum in the sell token from a minimum in the base token: `ceil(minBase * amount / receiveAmount)`
- *  (CLI-SGN-35). Refused above `amount`, which the chain would refuse as `BadMinFill`. */
+ *  (CLI-SGN-0035). Refused above `amount`, which the chain would refuse as `BadMinFill`. */
 export function bidMinFill(minBase, amount, receiveAmount) {
   const r = uint(receiveAmount, "the price");
   if (r === 0n) refuse("the amounts are malformed");
@@ -2901,9 +2901,9 @@ export function bidMinBase(minFill, amount, receiveAmount) {
   return (uint(minFill, "minFill") * uint(receiveAmount, "the price") + a - 1n) / a;
 }
 
-// The governance bits 0-32 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-20; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-24; 29 CLOSED_MARKETS, CTR-DEX-32; 30 BURNER, CTR-GOV-29; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-30; 32 AUDITOR, CTR-GOV-31): name and type. The disclosure sentences are the file's,
+// The governance bits 0-32 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031): name and type. The disclosure sentences are the file's,
 // smartcontracts/vectors/governance/governance_bits.json, which the app reads; test/governance-bits.test.js holds this table to it.
-// Bits 33-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-10's Change).
+// Bits 33-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
 export const GOVERNANCE_BITS = Object.freeze(
   [
     ["PAYABLE", "capability"],
@@ -2935,14 +2935,14 @@ export const GOVERNANCE_BITS = Object.freeze(
     ["WRAP_LIMIT", "capability"],
     ["WRAP_LIST", "power"],
     ["REDEEMER", "power"],
-    // round 3s (CTR-GOV-24): the compliance registry check
+    // round 3s (CTR-GOV-0024): the compliance registry check
     ["KYC", "capability"],
-    // CTR-DEX-32 (owner 2026-11-12): the DEX's closed markets
+    // CTR-DEX-0032 (owner 2026-11-12): the DEX's closed markets
     ["CLOSED_MARKETS", "capability"],
-    // round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): the Normal kinds' burner role, the wrapped kinds' adjustable caps
+    // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): the Normal kinds' burner role, the wrapped kinds' adjustable caps
     ["BURNER", "power"],
     ["SUPPLY_CAP_ADJUSTABLE", "capability"],
-    // the setAuditor round (CTR-GOV-31): the confidential kinds' auditor replacement
+    // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ["AUDITOR", "power"],
   ].map(([name, type], bit) => Object.freeze({ bit, name, type })),
 );
@@ -3032,7 +3032,7 @@ function txBytes(name, v, len) {
 /** An EVM transaction from named fields (EIP-2718 types 0 legacy with EIP-155, 1 EIP-2930, 2 EIP-1559, 3 EIP-4844 without the
  *  sidecar): every field of the type required and no other, `chainId` explicit, non-zero and below 2^64 (EIP-2294), `to`
  *  null only for a create (not on type 3), at least one blob hash on type 3. No type 4: an EIP-7702 authorization is never
- *  built (CLI-SGN-40). Integers are decimal strings or numbers. Returns {type, fields, unsigned (the bytes hashed), sighash,
+ *  built (CLI-SGN-0040). Integers are decimal strings or numbers. Returns {type, fields, unsigned (the bytes hashed), sighash,
  *  list (the RLP items)}. */
 export function evmTransaction(tx) {
   const type = tx && tx.type;
@@ -3085,7 +3085,7 @@ export function signedTransaction(t, { yParity, r, s }) {
   return concatBytes(Uint8Array.of(t.type), rlp([...t.list, minimal(BigInt(yParity)), ...sig]));
 }
 
-// ------------------------------------------------------------------ liquidity orders (CTR-DEX-30, -31; CLI-SGN-49 proposed)
+// ------------------------------------------------------------------ liquidity orders (CTR-DEX-0030, -0031; CLI-SGN-0049 proposed)
 
 const LIQUIDITY_TOKEN = fields("address token,uint256 amount");
 const LIQUIDITY_ORDER = fields(
@@ -3154,7 +3154,7 @@ export function buildLiquidityOrder({
   return liquidityOrderTypedData({ dex, chainId, chainUid, order: { validUntil: String(now + window), ...order } });
 }
 
-/** A liquidity order that is exactly the one the client built (spec 2026-11-10-dex-liquidity.md §12; CLI-SGN-49 proposed):
+/** A liquidity order that is exactly the one the client built (spec 2026-11-10-dex-liquidity.md §12; CLI-SGN-0049 proposed):
  *  the DEX on the chain profile's DEX list and liquidity-capable (`liquidityDexes`), the reader on the chain profile's list for its manager
  *  (`readers`: `{manager: [reader, ...]}`), nonce < 2^128, at most eight inputs, outputs and extra tokens, no repeated or
  *  shared token, no outside input or position under a derived `from` (`scaasTokens`: the chain profile's SCaaS tokens with the ledger
@@ -3267,7 +3267,7 @@ export function checkLiquiditySettled(order, ev) {
   return true;
 }
 
-// ------------------------------------------------------------------ RescueVault (CTR-GOV-25; spec 2026-11-12-rescue-vault.md)
+// ------------------------------------------------------------------ RescueVault (CTR-GOV-0025; spec 2026-11-12-rescue-vault.md)
 
 const RESCUE_VAULT_DOMAIN_TYPE = [
   { name: "name", type: "string" },

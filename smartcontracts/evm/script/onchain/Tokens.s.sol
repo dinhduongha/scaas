@@ -195,7 +195,7 @@ contract Tokens is OnchainBase {
         bytes memory pop = _mlSign(IUARegistry(registry).uaMessage(ML65, UAKinds.PURPOSE_POP_V2, rd));
         IUARegistry.UAAttrs memory none;
         // no precompile: the registry verifies an ML-DSA key through its cached expanded key (two SSTORE2 parts for
-        // ML-DSA-65, CTR-UA-39's verifyCached); a FIPS-key verify does not fit the kind's verify cap
+        // ML-DSA-65, CTR-UA-0039's verifyCached); a FIPS-key verify does not fit the kind's verify cap
         // each asks a fixed 56 M (under 60 M): the fork's estimate undershoots regular + state gas (EIP-8037)
         vm.startBroadcast(k1);
         if (_mldsaCache(ML65)) {
@@ -348,7 +348,7 @@ contract Tokens is OnchainBase {
         vm.startBroadcast(k1);
         WrappedToken(payable(t)).mint(a1, 1_000, IMetaTx(t).chainUid());
         WrappedToken(payable(t)).mintToUA(uaD, 100, IMetaTx(t).chainUid());
-        // round 3zc (CTR-GOV-30), bit 31 at grantDelay 0: both caps by the admin, at once
+        // round 3zc (CTR-GOV-0030), bit 31 at grantDelay 0: both caps by the admin, at once
         WrappedToken(payable(t)).setMaxSupply(2e30, IMetaTx(t).chainUid());
         WrappedToken(payable(t)).setMaxWrapSupply(1e29, IMetaTx(t).chainUid());
         vm.stopBroadcast();
@@ -399,7 +399,7 @@ contract Tokens is OnchainBase {
         w.wrapToUA(address(m2), 100, uaD);
         w.unwrap(address(m2), 100, a1, 0);
         w.addReserve(address(m2), 100);
-        // the SCaaS leg: a contract holder wraps it (an EOA cannot approve, CTR-TOK-01), then hands units to test key 1
+        // the SCaaS leg: a contract holder wraps it (an EOA cannot approve, CTR-TOK-0001), then hands units to test key 1
         IERC20(base).transfer(address(fA), 10_000);
         fA.forwardCall(base, abi.encodeCall(IERC20.approve, (t, 10_000)));
         fA.forwardCall(t, abi.encodeWithSignature("wrap(address,uint256)", base, uint256(10_000)));
@@ -752,7 +752,7 @@ contract Tokens is OnchainBase {
         bytes32 wn = IMetaTx(address(n)).chainUid();
         vm.broadcast(k3);
         n.mint(a3, 10, wn); // the limited holder: `useLimited`
-        bytes32 nu = n.chainUid(); // the token's chain word (CTR-GOV-27)
+        bytes32 nu = n.chainUid(); // the token's chain word (CTR-GOV-0027)
         vm.broadcast(k1);
         n.transferAdmin(_pad(a2), nu);
         vm.startBroadcast(k2);
@@ -785,7 +785,7 @@ contract Tokens is OnchainBase {
         require(n.admin() == 0, "renounced");
     }
 
-    // ------------------------------------------------------------------ BURNER (round 3zb, CTR-GOV-29), kinds 0 and 8
+    // ------------------------------------------------------------------ BURNER (round 3zb, CTR-GOV-0029), kinds 0 and 8
 
     /// @dev Two tokens of `kind` with bit 30 (`BURNABLE` off), the seat test key 1's native id. B: the seat burns; the
     ///      derived UA uaD, granted bit 30, burns its UA balance by `mtxBurn` (`UABurn` signed through the registry, relayed

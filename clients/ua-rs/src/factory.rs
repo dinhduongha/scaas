@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The factory's chain-neutral creation address off chain (chain-neutral releases spec §2.1, §4, §6.4; CTR-TOK-29; clientkeys
+//! The factory's chain-neutral creation address off chain (chain-neutral releases spec §2.1, §4, §6.4; CTR-TOK-0029; clientkeys
 //! `factory.js`): the CREATE3 address of a creation depends only on the factory, the creator's UA id, the class, the kind and
 //! the salt, so a signer shows it before a `UACreateToken` / `UACreateDex` / `UACreateInstance` (ua-mtx-merge T76). Pinned by
 //! `smartcontracts/vectors/factory/create3_kat.json` (forge, `test/v2/Create3Kat.t.sol`). The address says nothing about the
@@ -151,7 +151,7 @@ pub fn clone_env(runtime: &[u8]) -> Option<([u8; 20], ChainEnv)> {
     ))
 }
 
-/// `SmartKeyAccountFactory.salt(firstKey, guardian) = keccak256(abi.encode(SubjectKey firstKey, address guardian))` (CTR-ACC-01;
+/// `SmartKeyAccountFactory.salt(firstKey, guardian) = keccak256(abi.encode(SubjectKey firstKey, address guardian))` (CTR-ACC-0001;
 /// clientkeys `accountSalt`): the first key `(kind, x, y, rpIdHash, originHash)`, five static words.
 pub fn account_salt(
     kind: u8,

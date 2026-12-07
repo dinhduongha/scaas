@@ -209,7 +209,7 @@ pub fn hkdf_pq(
     hkdf_pq_version(seed, tag, account, index, 0, len)
 }
 
-/// [`hkdf_pq`] of key version `version` (CTR-PQZ-13 with group 3g's C8; pq.js `pqzKeySeed`): version 0 is [`hkdf_pq`]'s `info`,
+/// [`hkdf_pq`] of key version `version` (CTR-PQZ-0013 with group 3g's C8; pq.js `pqzKeySeed`): version 0 is [`hkdf_pq`]'s `info`,
 /// every version v ≥ 1 appends `be64(v)` (the map stays injective, today's keys stay).
 pub fn hkdf_pq_version(
     seed: &[u8],
@@ -266,7 +266,7 @@ pub fn ua_secret(seed: &[u8], kind: u16, account: u32, index: u32) -> Result<Zer
         0x0104 | 0x0107 | 0x0112 => {
             Zeroizing::new(eip2333::<ark_bn254::Fr>(seed, &eip(254)?, BN254_SALT)?.to_vec())
         }
-        // 0x0121: a bls12381-multi member key, 0x0106-format, on its own path (CTR-UA-10 layer 1; spec 2026-11-19 §0 B10)
+        // 0x0121: a bls12381-multi member key, 0x0106-format, on its own path (CTR-UA-0010 layer 1; spec 2026-11-19 §0 B10)
         0x0105 | 0x0106 | 0x0121 => {
             Zeroizing::new(eip2333::<ark_bls12_381::Fr>(seed, &eip(12381)?, BLS_SALT)?.to_vec())
         }
@@ -320,7 +320,7 @@ pub fn ua_key_data(kind: u16, s: &[u8]) -> Result<Vec<u8>> {
         0x0104..=0x0107 | 0x0112 => super::pairing::key_data(kind, s),
         // a bls12381-multi member: its individual 0x0106-format key (spec 2026-11-19 §0 B10)
         0x0121 => super::pairing::key_data(0x0106, s),
-        // Falcon: the seeded round-3 keygen (MD-8, equal to clientkeys' per T0; falcon-rs, CLI-UAL-66)
+        // Falcon: the seeded round-3 keygen (MD-8, equal to clientkeys' per T0; falcon-rs, CLI-UAL-0066)
         0x0130..=0x0135 => Ok(super::pqsign::keypair(kind, s)?.1),
         _ => Err(Error::Argument),
     }

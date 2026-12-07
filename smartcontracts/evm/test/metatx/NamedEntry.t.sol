@@ -733,7 +733,7 @@ contract NamedMandateTest is MandateFixture {
         vm.expectRevert(abi.encodeWithSelector(IMetaTx.MetaTxBadNonce.selector, 1, 0));
         w.mtxSetMandate(e, address(t), d2, 7, 9, 1 days, expiry, sig);
 
-        // a wallet accepts fee mode NONE only (CTR-MTX-22)
+        // a wallet accepts fee mode NONE only (CTR-MTX-0022)
         e.nonce = 1;
         e.mode = MetaTxLib.MODE_FEE_FIXED;
         vm.expectRevert();

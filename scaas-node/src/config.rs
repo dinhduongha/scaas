@@ -39,20 +39,20 @@ pub struct Config {
     /// for every chain (copied into each [`ChainCfg::pqz_verifier`] at load). No secret: endpoint URLs only.
     #[serde(default)]
     pub pqz_verifier: PqzVerifierCfg,
-    /// NODE-JOB-37: the fee file (`node.fee.example.toml`), a path relative to this file's directory; it holds every
+    /// NODE-JOB-0037: the fee file (`node.fee.example.toml`), a path relative to this file's directory; it holds every
     /// chain's fee tokens (`["<chain key>".relay_fee."<token>"]`). Unset: every token has [`FeeRule::NONE`].
     #[serde(default)]
     pub fee_file: Option<String>,
     pub chains: Vec<ChainCfg>,
 }
 
-/// `[pqz_verifier]` (group 3f, NODE-JOB-22 draft): where the node asks for a `PqzVerdict` signature an `OFFCHAIN` PQZ job does not
+/// `[pqz_verifier]` (group 3f, NODE-JOB-0022 draft): where the node asks for a `PqzVerdict` signature an `OFFCHAIN` PQZ job does not
 /// carry (`POST {endpoint}/v1/pqz-verdict`, in order), the bounds of that answer, and the opt-in refusal of shields into a token
 /// nobody serves. The node holds no verifier key and signs nothing.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct PqzVerifierCfg {
     /// Base URLs of PQZ verifiers (off-chain), asked in order; empty: a job without `pqz_verdict` waits, `queued`
-    /// `PQZ_VERDICT_MISSING` with zero sends, to its deadline (NODE-JOB-22).
+    /// `PQZ_VERDICT_MISSING` with zero sends, to its deadline (NODE-JOB-0022).
     #[serde(default)]
     pub endpoints: Vec<String>,
     /// Refuse shield and wrap-shield jobs into an `OFFCHAIN` token whose verifier is revoked or that no endpoint serves
@@ -68,7 +68,7 @@ pub struct PqzVerifierCfg {
     /// A verdict whose `validUntil` is within this many seconds of now is not sent (the expected inclusion plus the margin).
     #[serde(default = "default_pqz_margin")]
     pub valid_margin_secs: u64,
-    /// `stores` (NODE-JOB-22, SPECIFIED, not built): read only to refuse it at load (Fable B-3), never ignored.
+    /// `stores` (NODE-JOB-0022, SPECIFIED, not built): read only to refuse it at load (Fable B-3), never ignored.
     #[serde(default)]
     pub stores: Option<toml::Value>,
 }
@@ -326,18 +326,18 @@ pub struct ChainCfg {
     #[serde(default)]
     pub dex: Option<Address>,
     /// `chain_uid` (`chainUid` of `smartcontracts/evm/chain-uids.json`): the word derived from the chain's block 0 hash and
-    /// its chain id (NET-ALL-22), the salt of every SCaaS domain on this chain (NODE-GW-07). Set ⇒ the word the RPC's block 0
+    /// its chain id (NET-ALL-0022), the salt of every SCaaS domain on this chain (NODE-GW-0007). Set ⇒ the word the RPC's block 0
     /// derives must equal it (an RPC that has no block 0 only by its endpoint's checkpoint); unset ⇒ the word the RPC's
     /// block 0 derives. A table row's raw `genesisHash` is refused at start (`CHAIN_UID_RAW`).
     #[serde(default)]
     pub chain_uid: Option<B256>,
-    /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-19).
+    /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-0019).
     #[serde(default)]
     pub account_factory: Option<Address>,
-    /// The token factory (`OpenFactory`): never a `call` target (NODE-JOB-01).
+    /// The token factory (`OpenFactory`): never a `call` target (NODE-JOB-0001).
     #[serde(default)]
     pub token_factory: Option<Address>,
-    /// CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): the chain's registry line, every generation of `UARegistry`
+    /// CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): the chain's registry line, every generation of `UARegistry`
     /// (generation 1 and each later one), in any order: the targets of the call-table rows `register*` / `setKemKey` /
     /// `storePqzPop` / `setPqzKey` / … (UA-8, ruling R-node; empty: refused). Checked on chain at start ([`read_ua_line`]), which
     /// puts them in generation order.
@@ -352,13 +352,13 @@ pub struct ChainCfg {
     pub ua_pqz_registries: Vec<Address>,
     #[serde(skip)]
     pub ua_tx_gas_cap: Option<u64>,
-    /// The chain's `GovernanceRouter`s (NODE-JOB-19; spec 2026-11-02-governance §12.7): the only targets of a `gov_router` row, on
+    /// The chain's `GovernanceRouter`s (NODE-JOB-0019; spec 2026-11-02-governance §12.7): the only targets of a `gov_router` row, on
     /// the direct path and as the inner target of a relay fee. A list: a second router (another child of `GovernanceRouterBase`) is a
     /// config row. Empty: every router job is refused.
     #[serde(default)]
     pub governance_routers: Vec<Address>,
     /// The chain's canonical `ComplianceRegistry` (regulated-kinds spec §5, §7; the deployments JSON's `compliance_registry`): the
-    /// registry the venue's pre-check reads for a regulated leg (NODE-DEX-11). An address, no secret. Set with
+    /// registry the venue's pre-check reads for a regulated leg (NODE-DEX-0011). An address, no secret. Set with
     /// `compliance_registry_codehash`, or neither.
     #[serde(default)]
     pub compliance_registry: Option<Address>,
@@ -366,7 +366,7 @@ pub struct ChainCfg {
     /// checked against the chain's `eth_getCode` when the venue loads; another code or none stops it (fail closed).
     #[serde(default)]
     pub compliance_registry_codehash: Option<B256>,
-    /// Proposed NODE-JOB-25 (spec 2026-11-09-service-pull §8): the chain's services, `[[chains.services]] address, entries =
+    /// Proposed NODE-JOB-0025 (spec 2026-11-09-service-pull §8): the chain's services, `[[chains.services]] address, entries =
     /// [{entry, op_type}]`, at most 32 entries each and 1,024 bytes per `op_type`; equal to the contract's
     /// `servicePullEntries()` both directions at startup; one kind per address. EVM only.
     #[serde(default)]
@@ -379,7 +379,7 @@ pub struct ChainCfg {
     pub poll_ms: u64,
     #[serde(default = "default_stuck")]
     pub stuck_after_secs: u64,
-    /// NODE-LANE-24: the transactions one lane keeps in flight at most (default 16, an execution client's per-sender pool
+    /// NODE-LANE-0024: the transactions one lane keeps in flight at most (default 16, an execution client's per-sender pool
     /// slots; Avalanche's pool keeps 16 executable per account); a job beyond it stays queued. At least 1.
     #[serde(default = "default_max_inflight")]
     pub max_inflight: usize,
@@ -471,7 +471,7 @@ pub struct BreakerCfg {
     pub min_relayer_balance: Option<u128>,
     /// Soroban: `call` jobs stop at this share (%) of `gas_budget_per_hour`, every other kind runs to 100 %, so free registry
     /// writes cannot spend the whole hour's budget and stop payments. EVM: the ML-DSA cache parts the lane sends for a `register`
-    /// (NODE-JOB-29, owner O7 2026-11-16) stop at it.
+    /// (NODE-JOB-0029, owner O7 2026-11-16) stop at it.
     #[serde(default = "default_call_pct")]
     pub call_budget_pct: u8,
 }
@@ -701,7 +701,7 @@ impl Config {
         Ok(cfg)
     }
 
-    /// NODE-JOB-37: no fee token in this file (`FEE_KEY_IN_NODE_TOML`), then the fee file's tables into each chain's
+    /// NODE-JOB-0037: no fee token in this file (`FEE_KEY_IN_NODE_TOML`), then the fee file's tables into each chain's
     /// `params.relay_fee`: a named file that cannot be read is `FEE_FILE_MISSING`, a chain key this file does not define
     /// `FEE_FILE_UNKNOWN_CHAIN`, anything but `relay_fee` tables of `default` or of a token id `FEE_FILE_CONFIG` (review
     /// N-1: never a node.toml key such as `targets`; review V-4: on a family with a static token list, only a token the
@@ -887,7 +887,7 @@ impl Config {
             if !(1..=100).contains(&c.breaker.call_budget_pct) {
                 bail!("chain {key}: breaker.call_budget_pct is a share of the budget, 1 to 100");
             }
-            // NET-SOR-14: a Soroban job is free to the client and its fee is the lane's, so the limits are the operator's to name.
+            // NET-SOR-0014: a Soroban job is free to the client and its fee is the lane's, so the limits are the operator's to name.
             let set = |v: Option<u128>| v.is_some_and(|v| v > 0);
             if c.family == "soroban"
                 && self.modules.submit
@@ -1200,7 +1200,7 @@ fn same_port(a: &str, b: &str) -> bool {
     }
 }
 
-/// CTR-MTX-26 / -27 node keys, one shape on every family (NODE-JOB-37, owner ruling 2026-12-04): `params.relay_fee = {
+/// CTR-MTX-0026 / -0027 node keys, one shape on every family (NODE-JOB-0037, owner ruling 2026-12-04): `params.relay_fee = {
 /// router, relay_bound_payee, <family keys>, "<token>" | default = { enabled, charge, convert, rate, min_amount, amount,
 /// functions } }` (the token tables from the fee file, [`Config::load_fee_file`]) and
 /// `params.max_pay_meta_bytes`. A key that is set but invalid is a startup error (`Config::validate`), never a silent
@@ -1221,12 +1221,12 @@ pub struct RelayParams {
     pub default: Option<TokenFee>,
     /// `max_pay_meta_bytes` (default 2,048, spec §9): the cap on a pay-meta `meta`.
     pub max_pay_meta_bytes: usize,
-    /// `max_service_op_bytes` (default 2,048; proposed NODE-JOB-25): the cap on one `bytes` / `string` field of a service
+    /// `max_service_op_bytes` (default 2,048; proposed NODE-JOB-0025): the cap on one `bytes` / `string` field of a service
     /// job's `<Op>`.
     pub max_service_op_bytes: usize,
 }
 
-/// The operator's rate of a fee token (NODE-JOB-37): `units` native base units (wei, yoctoNEAR, nanoton, lamports,
+/// The operator's rate of a fee token (NODE-JOB-0037): `units` native base units (wei, yoctoNEAR, nanoton, lamports,
 /// µALGO) per `per` token base units, `per` a power of ten. Never a market price.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rate {
@@ -1242,7 +1242,7 @@ impl Rate {
     }
 }
 
-/// The fee settings of a token or of one function with it (NODE-JOB-37). A missing entry (no fee file, no token table,
+/// The fee settings of a token or of one function with it (NODE-JOB-0037). A missing entry (no fee file, no token table,
 /// no function entry) is [`FeeRule::NONE`]: no fee, no conversion. Only the conversion is enforced today
 /// ([`conversion`]); `enabled`, `charge`, `min_amount`, `amount` and the per-function rules are parsed and
 /// validated, their enforcement PLANNED.
@@ -1324,7 +1324,7 @@ impl RelayParams {
     }
 }
 
-/// The rule of a job on `token` calling `function` (NODE-JOB-37): the function's entry under the token, the token's table,
+/// The rule of a job on `token` calling `function` (NODE-JOB-0037): the function's entry under the token, the token's table,
 /// the function's entry under `default`, `default`, then [`FeeRule::NONE`]. A token with a table never falls back to
 /// `default`.
 pub fn fee_rule<K: std::hash::Hash + Eq>(
@@ -1341,7 +1341,7 @@ pub fn fee_rule<K: std::hash::Hash + Eq>(
     })
 }
 
-/// The rate a relay fee on `token` must reach the gas quote at (NODE-JOB-37, the one rule enforced today): `Some` only
+/// The rate a relay fee on `token` must reach the gas quote at (NODE-JOB-0037, the one rule enforced today): `Some` only
 /// when the token's rule ([`fee_rule`], no function) sets `convert = true`.
 pub fn conversion<K: std::hash::Hash + Eq>(
     fees: &std::collections::HashMap<K, TokenFee>,
@@ -1352,7 +1352,7 @@ pub fn conversion<K: std::hash::Hash + Eq>(
     r.rate.filter(|_| r.convert)
 }
 
-/// The old global keys of `params.relay_fee` (before NODE-JOB-37), refused `RELAY_FEE_OLD_KEY`.
+/// The old global keys of `params.relay_fee` (before NODE-JOB-0037), refused `RELAY_FEE_OLD_KEY`.
 const OLD_RELAY_FEE_KEYS: [&str; 6] = [
     "min_amount",
     "min_wei_value",
@@ -1362,7 +1362,7 @@ const OLD_RELAY_FEE_KEYS: [&str; 6] = [
     "min_microalgo_value",
 ];
 
-/// The families that compute a gas quote for `convert = true` (NODE-JOB-37; Hedera runs the EVM guard, review V-3);
+/// The families that compute a gas quote for `convert = true` (NODE-JOB-0037; Hedera runs the EVM guard, review V-3);
 /// elsewhere `convert = true` is refused `RELAY_FEE_CONVERT_UNSUPPORTED`.
 const CONVERT_FAMILIES: [&str; 6] = ["evm", "hedera", "ton", "solana", "near", "algorand"];
 
@@ -1578,7 +1578,7 @@ impl ChainCfg {
         })
     }
 
-    /// A `functions` key (NODE-JOB-37): on EVM the canonical signature of a function of the node's ABI (`typed::rows`:
+    /// A `functions` key (NODE-JOB-0037): on EVM the canonical signature of a function of the node's ABI (`typed::rows`:
     /// a bare name is `FEE_FUNCTION_NOT_SIGNATURE`, a well-formed signature that is no entry's `FEE_FUNCTION_UNKNOWN`,
     /// naming its selector); on Algorand an ARC-4 signature `name(args)ret`; elsewhere a method name. Only EVM knows the
     /// ABI at load: on the other families a name that is no function is not detected (it would match no job).
@@ -1627,7 +1627,7 @@ impl ChainCfg {
         crate::addresses::canonical(&self.family, value, prefix, ton_testnet)
     }
 
-    /// Proposed NODE-JOB-25 at startup: EVM only, each service under its bounds ([`crate::service::entries_of`]), no address
+    /// Proposed NODE-JOB-0025 at startup: EVM only, each service under its bounds ([`crate::service::entries_of`]), no address
     /// twice, and one kind per address: a service is no other configured kind (the DEX, a `GovernanceRouter`, the UA registry,
     /// the account or token factory, the relay-fee router or its executor). A registered token is refused at run time (the
     /// list is the client's).
@@ -1667,7 +1667,7 @@ impl ChainCfg {
         Ok(())
     }
 
-    /// CTR-UA-65 at load: the old key refused by name; no entry twice; at most `MAX_GENERATION` entries. The rest is the chain's
+    /// CTR-UA-0065 at load: the old key refused by name; no entry twice; at most `MAX_GENERATION` entries. The rest is the chain's
     /// ([`order_ua_line`]).
     pub fn check_ua_registries(&self) -> Result<()> {
         if self.retired_ua_registry.is_some() {
@@ -1737,17 +1737,17 @@ impl ChainCfg {
     }
 }
 
-/// NET-ALL-22 / NET-ALL-25's refusals at start, by name: two EVM profiles of one `chain_uid`; a profile with the genesis of a
+/// NET-ALL-0022 / NET-ALL-0025's refusals at start, by name: two EVM profiles of one `chain_uid`; a profile with the genesis of a
 /// private chain of `chain-uids.json` (a chain SCaaS runs) under another chain id; a `chain_uid` that is a table row's raw
 /// `genesisHash` (the word is derived from it and the chain id).
 pub const CHAIN_PAIR_TAKEN: &str = "CHAIN_PAIR_TAKEN";
 pub const CHAIN_UID_PRIVATE: &str = "CHAIN_UID_PRIVATE";
 pub const CHAIN_UID_RAW: &str = "CHAIN_UID_RAW";
-/// `smartcontracts/evm/chain-uids.json`: the listed chains, the private ones marked (NET-ALL-25), the deploy gate's table too.
+/// `smartcontracts/evm/chain-uids.json`: the listed chains, the private ones marked (NET-ALL-0025), the deploy gate's table too.
 const CHAIN_UIDS: &str = include_str!("../../smartcontracts/evm/chain-uids.json");
 
-/// NET-ALL-22 / NET-ALL-25 at start, over the profiles that set `chain_uid` (an unset one is derived from the RPC's block 0,
-/// NODE-GW-07): no `chain_uid` is a table row's raw `genesisHash` (`CHAIN_UID_RAW`), no two EVM profiles share one
+/// NET-ALL-0022 / NET-ALL-0025 at start, over the profiles that set `chain_uid` (an unset one is derived from the RPC's block 0,
+/// NODE-GW-0007): no `chain_uid` is a table row's raw `genesisHash` (`CHAIN_UID_RAW`), no two EVM profiles share one
 /// `chain_uid`, and none has a private chain's genesis under another chain id.
 fn check_chain_pairs(chains: &[ChainCfg], table: &str) -> Result<()> {
     let private = private_rows(table)?;
@@ -1826,7 +1826,7 @@ static RESOLVED_PAIRS: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<B256, String>>,
 > = std::sync::LazyLock::new(Default::default);
 
-/// NET-ALL-25 at lane start (review P2-4), over the word the RPC resolved (derived from block 0 and the chain id, NODE-GW-07),
+/// NET-ALL-0025 at lane start (review P2-4), over the word the RPC resolved (derived from block 0 and the chain id, NODE-GW-0007),
 /// so a profile without `chain_uid` is checked too: a private chain's genesis under another chain id is `CHAIN_UID_PRIVATE`; a
 /// word another chain key resolved first is `CHAIN_PAIR_TAKEN`. Fail closed: the lane does not start.
 pub fn check_resolved_pair(key: &str, id: u64, uid: B256) -> Result<()> {
@@ -1847,7 +1847,7 @@ pub fn check_resolved_pair(key: &str, id: u64, uid: B256) -> Result<()> {
 
 /// `UARegistry.MAX_GENERATION`: the deepest generation of a line (spec 2026-11-19-registry-verify-only-kinds §11.1).
 pub const MAX_GENERATION: u8 = 16;
-/// CTR-UA-65's refusals of `ua_registries` at start, by name: an entry of another chain (`chainUid()`), not exactly one generation
+/// CTR-UA-0065's refusals of `ua_registries` at start, by name: an entry of another chain (`chainUid()`), not exactly one generation
 /// 1 with predecessor 0, an entry whose predecessor is no entry or whose generation is not its predecessor's + 1, two entries on
 /// one predecessor (or one entry twice), more than `MAX_GENERATION` entries or a generation outside 1 … 16.
 pub const UA_LINE_CHAIN_UID: &str = "UA_LINE_CHAIN_UID";
@@ -1868,7 +1868,7 @@ pub struct UaGen {
     pub tx_gas_cap: u64,
 }
 
-/// CTR-UA-65: `gens` (the config's entries, in any order) as one line in generation order, or the refusal by name. The order
+/// CTR-UA-0065: `gens` (the config's entries, in any order) as one line in generation order, or the refusal by name. The order
 /// comes from the links (`predecessor()`), never from the config.
 pub fn order_ua_line(chain_uid: B256, gens: &[UaGen]) -> Result<Vec<UaGen>> {
     if gens.len() > MAX_GENERATION as usize {
@@ -1934,7 +1934,7 @@ pub fn order_ua_line(chain_uid: B256, gens: &[UaGen]) -> Result<Vec<UaGen>> {
     Ok(line)
 }
 
-/// CTR-UA-65 at start: each entry's identity read on chain, then [`order_ua_line`] against the chain's `chain_uid`. A read that
+/// CTR-UA-0065 at start: each entry's identity read on chain, then [`order_ua_line`] against the chain's `chain_uid`. A read that
 /// fails stops the start (fail closed).
 pub async fn read_ua_line(chain: &crate::chain::Chain, regs: &[Address]) -> Result<Vec<UaGen>> {
     use crate::abi::IUARegistry as R;
@@ -1993,7 +1993,7 @@ signer_key_env = "K"
 finality = { mode = "depth", depth = 1, quorum = 1 }
 "#;
 
-    /// NET-ALL-22 / NET-ALL-25 at start, on derived words: no two EVM profiles share one `chain_uid` (whatever their chain
+    /// NET-ALL-0022 / NET-ALL-0025 at start, on derived words: no two EVM profiles share one `chain_uid` (whatever their chain
     /// ids), a profile with a private chain's genesis (`chain-uids.json` `private`) under another chain id is refused, the
     /// SCaaS testnet's own profile and the two Avalanche profiles (one genesis, 43114 and 43113, two words) are accepted, and a
     /// table row's raw `genesisHash` as `chain_uid` is `CHAIN_UID_RAW`, naming the derived word. Each refusal beside its twin.
@@ -2022,7 +2022,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         let err = |r: Result<Config>| r.map(|_| ()).unwrap_err().to_string();
         let (avax, fuji) = (w(AVAX, 43114), w(AVAX, 43113));
         two(("evm", 43114, &avax), ("evm", 43113, &fuji)).unwrap();
-        // one word in two profiles: within a family one chain key (held before NET-ALL-25), else CHAIN_PAIR_TAKEN, across
+        // one word in two profiles: within a family one chain key (held before NET-ALL-0025), else CHAIN_PAIR_TAKEN, across
         // families and across chain ids alike
         assert!(err(two(("evm", 43114, &avax), ("evm", 43114, &avax))).contains("configured twice"));
         let e = err(two(("evm", 296, &u), ("hedera", 296, &u)));
@@ -2076,7 +2076,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         c.validate().unwrap();
         assert!(c.modules.submit && c.modules.indexer && !c.modules.gateway);
         assert_eq!(c.chains[0].stuck_after_secs, 60);
-        // NODE-LANE-24: 16 in flight per lane unless set; 0 is refused
+        // NODE-LANE-0024: 16 in flight per lane unless set; 0 is refused
         assert_eq!(c.chains[0].max_inflight, 16);
         let mut z = c.clone();
         z.chains[0].max_inflight = 0;
@@ -2255,7 +2255,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         .relay_params()
     }
 
-    /// NODE-JOB-37: every old global key is refused by name, on every family, so an operator learns the change.
+    /// NODE-JOB-0037: every old global key is refused by name, on every family, so an operator learns the change.
     #[test]
     fn relay_fee_old_keys_are_refused_by_name() {
         for fam in [
@@ -2279,7 +2279,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         }
     }
 
-    /// NODE-JOB-37: a token table, its fields, the built-in values of unset fields, and each refusal by name.
+    /// NODE-JOB-0037: a token table, its fields, the built-in values of unset fields, and each refusal by name.
     #[test]
     fn relay_fee_token_tables_parse_or_refuse() {
         let p = fee_chain(
@@ -2380,7 +2380,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .signature()
     }
 
-    /// NODE-JOB-37: an EVM function key is a canonical signature of the node's ABI, checked at load; elsewhere a method
+    /// NODE-JOB-0037: an EVM function key is a canonical signature of the node's ABI, checked at load; elsewhere a method
     /// name (Algorand an ARC-4 signature).
     #[test]
     fn relay_fee_function_keys_are_checked() {
@@ -2425,7 +2425,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         assert!(f("sui", "0x5", "meta::manage").is_ok());
     }
 
-    /// NODE-JOB-37 resolution: the function's entry under the token, the token's table, the function's entry under
+    /// NODE-JOB-0037 resolution: the function's entry under the token, the token's table, the function's entry under
     /// `default`, `default`, then the built-in values (no fee, no conversion).
     #[test]
     fn relay_fee_rule_resolution_order() {
@@ -2481,7 +2481,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         );
     }
 
-    /// NODE-JOB-37 load path: fee tables in node.toml are refused, the named file is read relative to node.toml's directory
+    /// NODE-JOB-0037 load path: fee tables in node.toml are refused, the named file is read relative to node.toml's directory
     /// and merged, a missing file and an unknown chain key are refused by name; no fee file = no table.
     #[test]
     fn fee_file_load_and_refusals() {
@@ -2747,7 +2747,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         .is_err());
     }
 
-    /// NET-SOR-14: a Soroban lane does not start without both spend limits, a job being free to the client. One key differs per
+    /// NET-SOR-0014: a Soroban lane does not start without both spend limits, a job being free to the client. One key differs per
     /// case; an indexer-only node has no lane to limit.
     #[test]
     fn soroban_lanes_need_both_spend_limits() {
@@ -3198,7 +3198,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .collect()
     }
 
-    /// CTR-UA-65: the start check of `ua_registries`, one change at a time from a valid line of three (the positive control): an
+    /// CTR-UA-0065: the start check of `ua_registries`, one change at a time from a valid line of three (the positive control): an
     /// entry of another chain, two of generation 1, a gap (generation 2 missing; a generation skipped), a fork, a generation 1 with
     /// a predecessor, 17 entries (and a generation above 16): each refused by its name. The old one-registry key is refused by name.
     #[test]
@@ -3276,7 +3276,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         assert!(e.contains(UA_LINE_FORK), "{e}");
     }
 
-    /// CTR-UA-65: the order written in the config carries no meaning: every permutation of a line of four orders the same.
+    /// CTR-UA-0065: the order written in the config carries no meaning: every permutation of a line of four orders the same.
     #[test]
     fn config_order_free() {
         let uid = B256::repeat_byte(0x24);

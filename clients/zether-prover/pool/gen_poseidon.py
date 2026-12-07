@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Poseidon constants of the pool (ZAP-27) from the Grain LFSR, Python stdlib only.
+"""Poseidon constants of the pool (ZAP-0027) from the Grain LFSR, Python stdlib only.
 
 A port of the IAIK hadeshash script `generate_parameters_grain.sage` (code/, commit 208b5a16) run as
 `generate_parameters_grain.sage 1 0 255 3 8 57 <r>`: GF(p), S-box x^5, n = 255 bits, t = 3, R_F = 8, R_P = 57, p = r

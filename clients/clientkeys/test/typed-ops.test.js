@@ -2,7 +2,7 @@
 // typehashes and Appendix X.4's type strings are written out here on purpose, apart from the table in src/evm.js: a
 // mismatch is a stop-and-report, never a silent correction of either side. Forge pins the C0 entries against the same
 // rows (test/metatx/NamedEntry.t.sol); C2-C6 are written to the rest.
-// ua-mtx-merge T11 (CTR-MTX-30, plan MD-7): one signed entry per operation. A merged op has one row, `UA<Op>`, whose entry
+// ua-mtx-merge T11 (CTR-MTX-0030, plan MD-7): one signed entry per operation. A merged op has one row, `UA<Op>`, whose entry
 // is `mtx<Op>(UAEnvelope, …, UASig)`; the address rows of merged ops are in vectors/typed/legacy/ua-mtx-merge/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -81,11 +81,11 @@ const PLAN = {
   ZetherRollOver: "0x52e2c8f8…71768b1e",
   ZetherSetRollOverMode: "0x5f5a4ffa…4d55e09d",
   PqzAuth: "0x9994af6d…cd2896b6",
-  // the three-key model (CTR-PQZ-41): the holder's signed rollover, PqzCore.ROLL_OVER_TYPEHASH (PqzThreeKeys.t.sol's pin)
+  // the three-key model (CTR-PQZ-0041): the holder's signed rollover, PqzCore.ROLL_OVER_TYPEHASH (PqzThreeKeys.t.sol's pin)
   PqzRollOver: "0x1517899d…625c41cb",
   // set-auditor (spec §5.2): the new auditor's consent, AuditorRules.AUDITOR_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
   AuditorConsent: "0x74198684…7494ca32",
-  // ZAP-17 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
+  // ZAP-0017 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
   ZetherPoolDepositPublic: "0xa88ffedc…5752dc2f",
   UACancelNonce: "0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54",
   UASetMandate: "0x77cac4912d9b5ea899e4894cd527290f239809543c0a3604b89ef74796d88492",
@@ -100,7 +100,7 @@ const PLAN = {
 
 // Appendix X.4, the nested strings verbatim.
 const E = "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
-// the three-key model (CTR-PQZ-38, -40): `uFrom` and the two `PqzOpening`s, the nested type first (sorted)
+// the three-key model (CTR-PQZ-0038, -0040): `uFrom` and the two `PqzOpening`s, the nested type first (sorted)
 const TA =
   "PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)" +
   "PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)";
@@ -135,8 +135,8 @@ const X4 = {
 };
 
 // The named entries: one per op on `mtxSelectors()`, whose length is read from the Solidity (the Zether and wrapped PQZ kinds:
-// the table is in the library, `ZetherLib.normalSelectors` since CTR-ZTH-94, size lever 1). ua-mtx-merge T11: an address
-// row only where the op has no merged entry (the five wraps on tokens, CTR-MTX-30 §2.1; every op of `SmartKeyAccount`).
+// the table is in the library, `ZetherLib.normalSelectors` since CTR-ZTH-0094, size lever 1). ua-mtx-merge T11: an address
+// row only where the op has no merged entry (the five wraps on tokens, CTR-MTX-0030 §2.1; every op of `SmartKeyAccount`).
 // ua-mtx-merge T66b: the normal, wrapped and normal PQZ kinds' tables moved to their `<X>Core` (`_mtxSelectorsBody`).
 const SOURCES = {
   NormalToken: "metatx/NormalTokenCore",
@@ -181,7 +181,7 @@ function tupleMembers(t) {
   out.push(t.slice(start, -1));
   return out;
 }
-// `T[k]` (CTR-GOV-34's `bytes32[32]`): k items, in place when T is static
+// `T[k]` (CTR-GOV-0034's `bytes32[32]`): k items, in place when T is static
 const sized = (t) => /^(.*)\[(\d+)\]$/.exec(t);
 const dyn = (t) =>
   t === "bytes" ||
@@ -272,7 +272,7 @@ test("kept unchanged: the type strings the plan freezes", () => {
 test("the table covers every allowlisted entry of every contract, one row per op, and only them", () => {
   const count = (contract, ua) =>
     Object.values(TYPED_OPS).filter((o) => o.envelope && o.ua === ua && o.on.includes(contract)).length;
-  // the three-key model (CTR-PQZ-41): the PQZ kinds' `mtxRollOverSigned` carries the holder's own signature and is relayed on
+  // the three-key model (CTR-PQZ-0041): the PQZ kinds' `mtxRollOverSigned` carries the holder's own signature and is relayed on
   // the generic paths only; its row is the raw `PqzRollOver`, no envelope row
   const generic = (contract) => (/Pqz/.test(contract) ? 1 : 0);
   for (const [contract, addressN] of Object.entries(ADDRESS_ENTRIES)) {
@@ -295,10 +295,10 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // round 3r: + the router's fifteen admin ops of the factory and a compliance registry: 104, 94
   // round 3s: + the router's `UASetAllowed`, `UASetDenied`, `UAEnableFeature`: 107, 97; round 3t: + `UASetVerifierFee`: 108, 98;
   // the three-key model: + the raw `PqzRollOver`: 109, 98; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`: 111, 100
-  // set-auditor (CTR-GOV-31): + the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw `AuditorConsent`: 114, 102
-  // CTR-GOV-33 Change (owner 2026-11-24): + the router's keyed cancel `UACancelNonceFor`: 115, 103
-  // CTR-GOV-34: + the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`: 117, 105
-  // zether-pool L2 Task 17 (ZAP-84): + the raw `ZetherPoolDepositPublic` (its own `UASig`, no envelope): 118, 105
+  // set-auditor (CTR-GOV-0031): + the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw `AuditorConsent`: 114, 102
+  // CTR-GOV-0033 Change (owner 2026-11-24): + the router's keyed cancel `UACancelNonceFor`: 115, 103
+  // CTR-GOV-0034: + the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`: 117, 105
+  // zether-pool L2 Task 17 (ZAP-0084): + the raw `ZetherPoolDepositPublic` (its own `UASig`, no envelope): 118, 105
   assert.equal(Object.keys(TYPED_OPS).length, 118);
   assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 105);
   for (const o of Object.values(TYPED_OPS)) {
@@ -456,7 +456,7 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
   const pins = [
     ...sol.matchAll(/keccak256\(\s*((?:"[^"]*"\s*)+)\)\s*\);\s*assertEq\(\s*T\.\w+,\s*(0x[0-9a-f]{64})\s*\)/g),
   ].map(([, lits, hash]) => [[...lits.matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(""), hash]);
-  // T32: + the eight regulated controls (regulated-kinds spec §3.1, CTR-GOV-20); T34 writes their rows
+  // T32: + the eight regulated controls (regulated-kinds spec §3.1, CTR-GOV-0020); T34 writes their rows
   // pay-meta-tax T39 / T41: + `UASetTaxRate`, `UASetTaxRecipient`; ua-mtx-merge T76: + the three creations
   // T46 (group 3f): the three PQZ verifier ops are checked against GovernanceRouterBase.sol in pqz-verdict.test.js, and here
   // too once this pin file carries them
@@ -475,8 +475,8 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
   assert.ok(pqzPinned === 0 || pqzPinned === 3, `${pqzPinned} PQZ verifier pins`);
   // group 3h T61: + `UASetProofStore` (bit 24); group 3l: + `UASetWrapLimits`, `UASetWrapMember` and the two struct pins;
   // round 3s: + `UASetAllowed`, `UASetDenied`, `UAEnableFeature`; round 3t: + `UASetVerifierFee`
-  // CTR-GOV-27: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
-  // bit-32 ops; CTR-GOV-33 Change: + `UACancelNonceFor`; CTR-GOV-34: + the two pool exclusions and the `PqzPoolDigest` pin
+  // CTR-GOV-0027: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
+  // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin
   assert.equal(pins.length - pqzPinned, 67);
   assert.equal(rows.length - pqzPinned, 61);
   for (const [s, hash] of rows) {
@@ -494,7 +494,7 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     assert.equal(r.domains.gov_router.domain.name, "SCaaS GovernanceRouter", name);
     // fee mode NONE; round 3r's `UAApproveTokenRelease`, round 3s's `UASetDenied`, round 3t's `UASetVerifierFee` and round 3zc's
     // two cap setters leave the relayer unbound too (mode 0, the canonical-zero rows)
-    // CTR-GOV-34's two pool exclusions likewise
+    // CTR-GOV-0034's two pool exclusions likewise
     const open = [
       "UAApproveTokenRelease",
       "UASetDenied",
@@ -506,12 +506,12 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     ].includes(name);
     assert.deepEqual([r.message.mode, r.message.fee], [open ? 0 : 1, "0"], `${name}: fee mode NONE`);
   }
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 65); // 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-33 Change: + UACancelNonceFor; CTR-GOV-34: + 2
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 65); // 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
   assert.equal(V.ops.UACancelNonce.domains.gov_router.domain.name, "SCaaS GovernanceRouter");
   assert.equal(V.ops.CancelNonce.domains.gov_router, undefined);
 });
 
-// Round 3s (CTR-GOV-24, spec 2026-11-10-token-lists.md §6.2): the lists and `enableFeature`: the struct words after `target`,
+// Round 3s (CTR-GOV-0024, spec 2026-11-10-token-lists.md §6.2): the lists and `enableFeature`: the struct words after `target`,
 // `accounts` hashed as the keccak256 of its words (the order and the length signed); `UASetDenied` at mode 0 with a non-zero
 // relayer and fee recipient signs both as 0.
 test("round 3s: UASetAllowed, UASetDenied, UAEnableFeature", () => {
@@ -539,7 +539,7 @@ test("round 3s: UASetAllowed, UASetDenied, UAEnableFeature", () => {
   assert.equal(V.ops.UAEnableFeature.message.bit, 9);
 });
 
-// CTR-GOV-34: the two pool exclusions, one op per entry shape: each array signed as EIP-712 encodes it (`path` the members'
+// CTR-GOV-0034: the two pool exclusions, one op per entry shape: each array signed as EIP-712 encodes it (`path` the members'
 // `hashStruct`s, `siblings` the 32 words: the order and every member signed), `siblings` exactly 32 items; fee mode NONE at
 // mode 0 leaves the relayer and the fee recipient unbound (a non-zero value in both signs as 0).
 test("CTR-GOV-34: UAPqzPoolExclude, UAZetherPoolExclude", () => {
@@ -582,7 +582,7 @@ test("CTR-GOV-34: UAPqzPoolExclude, UAZetherPoolExclude", () => {
   assert.equal(pb(9007199254740991), pb("9007199254740991"), "a safe number equals its digits");
 });
 
-// CTR-GOV-28 (owner 2026-11-13): every admin op of a token, the DEX or a registry signs the target's chain word as its last op
+// CTR-GOV-0028 (owner 2026-11-13): every admin op of a token, the DEX or a registry signs the target's chain word as its last op
 // field (`bytes32 chainUid`, before the envelope); the rows carry context A's; another word is another digest.
 // Owner 2026-11-13 (renounceRole carries the chain word too): `UARenounceRole`, a holder's own, the thirteenth.
 // The Change of round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder (24), `UASetWrapLimits` and the two new
@@ -634,7 +634,7 @@ const CHAIN_WORD_OPS = [
 test("CTR-GOV-28: the forty-two ops sign the chain word last", () => {
   const ops = CHAIN_WORD_OPS;
   assert.equal(ops.length, 42); // set-auditor: + the two bit-32 ops
-  // the only router ops without the word: the two nonce cancels (the router calls no target), the admin's accept (CTR-GOV-28's
+  // the only router ops without the word: the two nonce cancels (the router calls no target), the admin's accept (CTR-GOV-0028's
   // reading) and the three creations
   const without = Object.entries(TYPED_OPS)
     .filter(([, o]) => o.on.includes("GovernanceRouter") && !o.fields.some((f) => f.name === "chainUid"))
@@ -663,10 +663,10 @@ test("CTR-GOV-28: the forty-two ops sign the chain word last", () => {
   }
 });
 
-// ua-mtx-merge T34 (regulated-kinds spec §3.1, §7; CTR-GOV-20 Change, owner 2026-11-06): the router's eight regulated controls.
+// ua-mtx-merge T34 (regulated-kinds spec §3.1, §7; CTR-GOV-0020 Change, owner 2026-11-06): the router's eight regulated controls.
 // Each digest with a non-zero relayer and fee recipient left unbound (mode 0, then the row's mode 1 with feeRecipient unbound)
 // equals the digest over the canonical 0, as `MetaTxLib.canon` hashes it, and differs from a hash of the raw message.
-// The Change of CTR-GOV-28 in round 3zb + 3zc: each signs the token's chain word last.
+// The Change of CTR-GOV-0028 in round 3zb + 3zc: each signs the token's chain word last.
 const REGULATED = {
   UAFreeze: "account,ref,recordId,chainUid",
   UAUnfreeze: "account,ref,chainUid",
@@ -728,7 +728,7 @@ test(
   },
 );
 
-// Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §3.5, §3.7): the admin's two supply caps. The struct words after
+// Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.5, §3.7): the admin's two supply caps. The struct words after
 // `target`: the new cap, the token's chain word; fee mode NONE with the relayer and the fee recipient unbound (mode 0): a non-zero
 // value in both signs as 0, as `MetaTxLib.canon` hashes it; the cap and the word are signed.
 test("round 3zc: UASetMaxSupply, UASetMaxWrapSupply; a non-zero unbound relayer or feeRecipient signs as 0", () => {
@@ -950,7 +950,7 @@ test("checkOp: the deadline, the fee policy, the contract, the chain, the operat
   assert.throws(() => checkOp(server(), { ...want, chainId: 1 }), /not the operation/);
   assert.throws(() => checkOp(server(), { ...want, chainUid: "0x" + "11".repeat(32) }), /not the operation/);
   assert.throws(() => checkOp(undefined, want), /not the operation/);
-  // PERCENT only on an AMOUNT op (CTR-MTX-20): `wrap` is ABSOLUTE
+  // PERCENT only on an AMOUNT op (CTR-MTX-0020): `wrap` is ABSOLUTE
   const addr = "0x" + "11".repeat(20);
   const wrap = evm.wrapTypedData({
     ...at,
@@ -1100,7 +1100,7 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(TYPED_OPS.UAApproveTokenRelease && V.ops.UAApproveTokenRelease.message.mode, 0);
   // round 3t: `UASetVerifierFee` too (mode 0), the row with a non-zero unbound relayer and fee recipient given above
   assert.equal(V.ops.UASetVerifierFee.message.mode, 0);
-  // round 3zc: `UASetMaxSupply`, `UASetMaxWrapSupply` too (mode 0); CTR-GOV-34: the two pool exclusions too (mode 0)
+  // round 3zc: `UASetMaxSupply`, `UASetMaxWrapSupply` too (mode 0); CTR-GOV-0034: the two pool exclusions too (mode 0)
   assert.deepEqual([V.ops.UASetMaxSupply.message.mode, V.ops.UASetMaxWrapSupply.message.mode], [0, 0]);
   assert.deepEqual([V.ops.UAPqzPoolExclude.message.mode, V.ops.UAZetherPoolExclude.message.mode], [0, 0]);
   assert.equal(
@@ -1610,7 +1610,7 @@ test("the router creations: initHash binds the extra bytes", () => {
   }
 });
 
-// Fable recheck 2 P3-7 (NODE-JOB-26): a creation's named config and its `initArgs` (smartcontracts/vectors/factory/create_config.json,
+// Fable recheck 2 P3-7 (NODE-JOB-0026): a creation's named config and its `initArgs` (smartcontracts/vectors/factory/create_config.json,
 // checked against the Solidity structs by forge `CreateConfigKat.t.sol`, read by the node too): the bytes a client sends in
 // `extra.initArgs` are the ones the node rebuilds from the named config, and they bind the signed `initHash`.
 test("the router creations: the named config vector binds initHash", () => {
@@ -1647,7 +1647,7 @@ test("the router creations: the named config vector binds initHash", () => {
   };
   assert.notEqual(creationInitArgs("dex", swapped), K.dex.initArgs, "two fields swapped: other bytes");
   assert.throws(() => creationInitArgs("token", { ...K.token.config, decimals: 256 }), /out of uint8/);
-  // round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): `maxWrapSupply` and `roles.burner` are required by name, never a silent default
+  // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): `maxWrapSupply` and `roles.burner` are required by name, never a silent default
   const { maxWrapSupply, ...noWrapCap } = K.token.config;
   assert.throws(() => creationInitArgs("token", noWrapCap), /config.maxWrapSupply: missing/);
   const { burner, ...fiveRoles } = K.token.config.roles;
@@ -1696,7 +1696,7 @@ test("the router creations: the instance row, named config and initCall", () => 
   assert.throws(() => op.call(td, d.signature, { initCall: d.extra.initCall }), /not the signed initHash/);
   assert.throws(() => instanceInitCall(7, 0, config), /class 7 kind 0: no named config/);
   assert.throws(() => instanceInitCall(3, 0, { ...config, admin: 1 }), /no field admin/);
-  // CTR-CHAT-23 (owner 2026-11-23): PqChat's `initialize(bytes32 owner, uint8 sigStore)`, sigStore absent = 2 (sstore2), 0 or 2 only
+  // CTR-CHAT-0023 (owner 2026-11-23): PqChat's `initialize(bytes32 owner, uint8 sigStore)`, sigStore absent = 2 (sstore2), 0 or 2 only
   assert.equal(config.sigStore, 2);
   const { sigStore: _, ...ownerOnly } = config;
   assert.equal(instanceInitCall(3, 0, ownerOnly), initCall, "the default is sstore2");
@@ -1704,7 +1704,7 @@ test("the router creations: the instance row, named config and initCall", () => 
   assert.equal(none, initCall.slice(0, -2) + "00", "none: the last word 0");
   for (const v of [1, 3, 255])
     assert.throws(() => instanceInitCall(3, 0, { ...config, sigStore: v }), /sigStore: 0 or 2/);
-  // PqVault plan V8 (CTR-PQV-02): class 4, kind 0 names `initialize(bytes32 owner)`, no setting; kind 1 of it has no named config
+  // PqVault plan V8 (CTR-PQV-0002): class 4, kind 0 names `initialize(bytes32 owner)`, no setting; kind 1 of it has no named config
   const v4 = hex(concatBytes(keccak_256(utf8ToBytes("initialize(bytes32)")).subarray(0, 4), fromHex(config.owner)));
   assert.equal(instanceInitCall(4, 0, ownerOnly), v4);
   assert.throws(() => instanceInitCall(4, 0, config), /no field sigStore/);

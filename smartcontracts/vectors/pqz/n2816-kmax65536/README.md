@@ -14,7 +14,7 @@ q = 2^54 − 327; a full PQZL set for customers since plan 5h Task 8d part 1b, o
   current `pqzl_id`, read from its `set.toml` by `pqz-vectors` (core-l0 cx A-9), today `…/v7` (its `…/v4` before the
   R0 fix round, m7; `…/v5` and `…/v6` after it, both retired).
 - **The set's own proofSystemIds**: `set.toml`'s `pqzl_id`, `pqzl_split_id` (keccak256 in `set.json`; decisions
-  CTR-PQZ-09), today `…/v7`, `…/split-v2` (owner 2026-12-02). Retired, from the R0 review fix (2026-10-25) to the
+  CTR-PQZ-0009), today `…/v7`, `…/split-v2` (owner 2026-12-02). Retired, from the R0 review fix (2026-10-25) to the
   three-key round (2026-11-13): PQZL
   `keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/v5")` = `0xa801f5c4…8e8aa9`; the retired ids (this set's v4
   `0x9d23a0de…bd53a3`, PQZL v2 / v3, PQZH v1) only in `negative.json`'s "retired … proofSystemId" rows (all on the

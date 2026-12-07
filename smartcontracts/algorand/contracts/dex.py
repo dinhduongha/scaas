@@ -1,9 +1,9 @@
-"""SCaaS `dex` app on Algorand (near-algorand T14; spec §4.7, §4.1; CTR-DEX-09 / -10; README §11 item 1 (EVM shape), no
+"""SCaaS `dex` app on Algorand (near-algorand T14; spec §4.7, §4.1; CTR-DEX-0009 / -0010; README §11 item 1 (EVM shape), no
 partial fill; rulings R3, T14 pre-flight (a)–(g); the NEAR DEX of Task 8 is the reference, minus its escrow: Algorand
 settles both legs in one call, so nothing is held between transactions).
 
 - `settle(order_a, op_a, auth_a, order_b, op_b, auth_b, mbr)`, any submitter: each order's `relayer` is zero or the
-  submitter (CTR-DEX-09): `Txn.Sender`, or — a settle relayed through the relay-fee router (T15, §4.8), whose sender is
+  submitter (CTR-DEX-0009): `Txn.Sender`, or — a settle relayed through the relay-fee router (T15, §4.8), whose sender is
   the shared executor LogicSig — the sender of the router's `relay` call right after it (the router app fixed at
   creation; the executor's program and the router make that call follow every executor-sent settle, and binding an
   order to the executor itself would make it open, so the executor is never the submitter); the pair crosses (each buys what the other sells) and is fill-or-kill
@@ -123,7 +123,7 @@ class Dex(arc4.ARC4Contract):
 
 @subroutine
 def bound(o: Order, by: Account) -> None:
-    """CTR-DEX-09: a relayer-bound order settles only when its relayer submits."""
+    """CTR-DEX-0009: a relayer-bound order settles only when its relayer submits."""
     assert o.relayer == zero() or o.relayer.bytes == by.bytes, "order relayer is not the submitter"
 
 

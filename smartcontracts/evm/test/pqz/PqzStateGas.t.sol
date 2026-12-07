@@ -39,7 +39,7 @@ contract GasBurner {
     }
 }
 
-/// Plan 5h Task 8d part 2b: the `PQZ` precompile at a schedule row's price, `row + 3 · ⌈len / 32⌉` (CTR-PQZ-11), less
+/// Plan 5h Task 8d part 2b: the `PQZ` precompile at a schedule row's price, `row + 3 · ⌈len / 32⌉` (CTR-PQZ-0011), less
 /// 2,900 (this stand-in is a cold account, 3,000 gas; a precompile is warm, 100): answers 1.
 contract RowBurner {
     uint256 internal immutable ROW;
@@ -1180,7 +1180,7 @@ contract PqzStatePinGasTest is PqzSlots {
         _row(sys, key, string.concat("disclosure ", kn, ", ", entry, " (verifyTransferAmount)"), address(tok), d, false);
     }
 
-    /// PQZH has no register row: the registry's `0x0142` verifier is the build's PQZL one only (CTR-UA-43, core-l0 CPZ-5).
+    /// PQZH has no register row: the registry's `0x0142` verifier is the build's PQZL one only (CTR-UA-0043, core-l0 CPZ-5).
     function _registerRows(string memory sys, bool h) internal {
         if (h) return;
         bytes memory proof = _pf(sys, "REGISTER");

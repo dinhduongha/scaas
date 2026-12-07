@@ -111,7 +111,7 @@ def main(argv):
             "TRANSFER-SPLIT",
             "TRANSFER-SPLIT0",
         ):
-            # every id that serves the form (K3-4: PQZL_SPLIT_ID the split transfer, burn, refresh, sender disclosure)
+            # every id that serves the form (K3-0004: PQZL_SPLIT_ID the split transfer, burn, refresh, sender disclosure)
             psid = rng.choice([i for i in kat.KNOWN_IDS if form in kat.FORMS_OF[i]])
             op = form.rstrip("0").replace("-SPLIT", "")
             if op == "REGISTER":
@@ -210,7 +210,7 @@ def main(argv):
         bad(op, rng.choice([kat.OP_TAG[m] for m in kat.OP_NAMES if kat.OP_BYTE[m] != op]) + st[32:], "opTag")
         bad(op % 5 + 1, st, "other op")
         bad(op, st[:32] + rng.randbytes(32) + st[64:], "id")
-        # K3-4: an id that does not serve the form
+        # K3-0004: an id that does not serve the form
         for i in kat.KNOWN_IDS:
             if form not in kat.FORMS_OF[i]:
                 bad(op, st[:32] + i + st[64:], "id does not serve the form")

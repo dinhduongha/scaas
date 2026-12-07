@@ -68,7 +68,7 @@ the registry, `acc` and pending entries from the contract); the relayed calldata
 Both choices of today's design are the cheaper store for their data: an `acc` in SSTORE2 would re-deploy ≈ 28 M of state
 gas at every rollover; a blob in slots would cost twice the state gas. The bytes stored are what P46 reduces. The blob
 is dominated by the shared `u` (2,304 coefficients); `v` is 16 coefficients (128 B) per recipient, and one `u` per
-randomness group is already shared by every leg (CTR-PQZ-04). Further options not taken: Kyber-style compression of `u`
+randomness group is already shared by every leg (CTR-PQZ-0004). Further options not taken: Kyber-style compression of `u`
 (adds noise to every homomorphic sum, `K_MAX` 4,096 of them — a parameter study), dropping the auditor copies from state
 (rejected: they are ciphertexts too), G = 1 for M = 8 (≈ 449 at 144 hints at set (a) [inference], below 450).
 

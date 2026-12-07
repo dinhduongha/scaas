@@ -74,7 +74,7 @@ import {
 } from "../../src/pqz/WrappedPqzTokenModules.sol";
 import {probeArgs, probeRelease} from "../helpers/ProbeModules.sol";
 
-/// @notice "+0" (CTR-GOV-11, spec §10.2, B-33): on every kind, `transfer`, `mtxTransfer`, `transferToUA`
+/// @notice "+0" (CTR-GOV-0011, spec §10.2, B-33): on every kind, `transfer`, `mtxTransfer`, `transferToUA`
 ///         (native → UA) and `mtxExecuteTransfer` (UA → UA, the `_uaMove` branch that skips `ERC20._update`) read and
 ///         write exactly the token slots pinned in `test/vectors/plus_zero_slots.json`, recorded at `2a864638`, before
 ///         any governance code. Not a range around a root: a mapping read lands at a hash. ua-mtx-merge T2: the rows

@@ -9,7 +9,7 @@ import {ZetherPoolLib as L} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolTypes as T} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {PoolSigmaHarness} from "./harness/PoolSigmaHarness.sol";
 
-/// @notice zether-pool L2 Task 10 (ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70): the Σ links and opening PoKs against L0's
+/// @notice zether-pool L2 Task 10 (ZAP-0039, ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0070): the Σ links and opening PoKs against L0's
 ///         `transcripts.json`, `sigma.json`, `pok.json` and `points.json`. UNAUDITED.
 contract PoolSigmaTest is Test {
     uint256 constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
@@ -109,7 +109,7 @@ contract PoolSigmaTest is Test {
     }
 
     /// `u32be(n) ‖ (u8(role) ‖ u32be(row) ‖ G1(B_1))* ‖ G1(B_2) ‖ G1(B_3)` of circuit `c`'s key row, column `col`
-    /// (`LAST`: the last column, the auditor link's `label`, ZAP-64's order).
+    /// (`LAST`: the last column, the auditor link's `label`, ZAP-0064's order).
     function _bases(uint256 c, uint256 col) internal view returns (L.Bases memory b) {
         bytes memory x = vm.parseJsonBytes(keys, string.concat(".rows[", vm.toString(c), "].bases"));
         uint256 n = uint32(bytes4(_slice(x, 0, 4)));
@@ -465,7 +465,7 @@ contract PoolSigmaTest is Test {
         }
     }
 
-    // ------------------------------------------------------------------ point fixtures (ZAP-36)
+    // ------------------------------------------------------------------ point fixtures (ZAP-0036)
 
     function _setDep(Dep memory x, uint256 at, IZetherToken.G1 memory p) internal pure {
         if (at == 0) x.s.cCp = p;
@@ -564,7 +564,7 @@ contract PoolSigmaTest is Test {
 
     // ------------------------------------------------------------------ named rules
 
-    /// ZAP-65: without the auditor copy `cWa = dWa = a3 = a4 = O` and `zT = 0` (the row of circuit 8; `Y_a` absorbed
+    /// ZAP-0065: without the auditor copy `cWa = dWa = a3 = a4 = O` and `zT = 0` (the row of circuit 8; `Y_a` absorbed
     /// as `O` whatever key the caller passes); any of them otherwise, or a half copy, refused.
     function test_creditAllowsIdentityOnlyWhereNamed() public {
         Cred memory x = _cred(".withdrawNoCopy");

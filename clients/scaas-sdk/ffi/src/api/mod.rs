@@ -104,7 +104,7 @@ pub fn endpoint_auth_bearer(token: String) -> EndpointAuth {
     EndpointAuth::Bearer(scaas_rpc::endpoint::Secret::new(token))
 }
 
-/// An endpoint credential: a gateway's HMAC secret (NODE-GW-02).
+/// An endpoint credential: a gateway's HMAC secret (NODE-GW-0002).
 #[frb(sync)]
 pub fn endpoint_auth_hmac(secret: String) -> EndpointAuth {
     EndpointAuth::Hmac(scaas_rpc::endpoint::Secret::new(secret))
@@ -459,7 +459,7 @@ pub fn registry_write_view(w: &Arc<RegistryWrite>) -> RegistryWriteView {
     }
 }
 
-/// The words of a seed made here, once, as a secret (CLI-SGN-11).
+/// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 #[frb(sync)]
 pub fn backup_reveal(b: &Arc<SeedBackup>) -> Result<Arc<SecretBytes>, SdkError> {
     b.reveal()

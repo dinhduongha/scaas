@@ -26,7 +26,7 @@ contract LigeroVerifier {
     uint256 internal constant TX0_STMT = 66_560;
     uint256 internal constant REG_STMT = 16_480;
     /// proofSystemId, statement bytes 32..63 (plan D3): n2048-kmax1024's PQZH id since the three-key round (2026-11-13,
-    /// K3-4b: T-35 role tags), keccak256("scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4") (the
+    /// K3-0004b: T-35 role tags), keccak256("scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4") (the
     /// retired v1 / v2 / v3 ids are refused)
     bytes32 internal constant PQZH_ID = 0x3cf01f8334f4a200471100233fa0d85944e60830d1dc8873577a31d4dff58439;
     /// one-byte role tags (merkle.rs, T-35): leaf, node, absorb, squeeze, PoW

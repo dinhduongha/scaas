@@ -1,8 +1,8 @@
 package uniffi.scaas_sdk;
 
 /**
- * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+ * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
  */
 public class ListedDex {
     /**

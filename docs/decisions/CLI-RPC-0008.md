@@ -1,0 +1,11 @@
+### CLI-RPC-0008 — The same signed bytes to one or more endpoints; outcomes merged, never final
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-rpc.md#CLI-RPC-0008 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-rpc.md](../clients/scaas-rpc.md#CLI-RPC-0008).) The bytes once, to the first endpoint or all; the id computed locally (a blob transaction in network form refused); per endpoint `accepted`, `refused` or `unreachable`; `Sent` when one accepted, else `Rejected` (code `BroadcastRejected`); neither final, no automatic re-send. The same for one operation posted to several scaas-node gateways.
+**Status.** BUILT for EVM (plan T7) and for scaas-node gateways (T11). UNAUDITED.
+**Why.** ARCH-POS-0015 (owner 2026-11-08): the same signed bytes to one or more nodes, never re-signed per node. A refusing endpoint may lie or may have relayed the bytes anyway. Fable F24: a blob transaction's network form is not hashed as its id.
+**Cost if wrong.** A re-signed copy lands twice; a refusal read as final makes a user sign again while the first transaction lands.
+**Source.** ARCH-POS-0015; Fable review 2026-11-17 F23, F24, F27; [spec](../superpowers/specs/2026-11-17-scaas-rpc.md) §4.7.
+Change (2026-11-21, the spec's revision 2 after Fable's review; controller call, ARCH-POS-0020 C20; owner: no; status: SPECIFIED): one exception to "no automatic re-send": the SDK re-posts the same bytes of an unsettled Arweave item (same id) at 24 h, 72 h and 7 days ([CLI-SDK-0021](../clients/scaas-sdk.md#CLI-SDK-0021)); the crate itself re-sends nothing. Why: the bytes and the id are the same, so nothing lands twice, and the sender's device holds the only copy until settlement (review F14). The owner may override.
+
+Change (owner 2026-11-21, the CLI-RPC-0008 exception agreed; owner: yes; status: SPECIFIED): one exception to CLI-RPC-0008's "no automatic re-send": an Arweave upload not yet settled ([CLI-SDK-0021](../clients/scaas-sdk.md#CLI-SDK-0021), [CLI-RPC-0013](../clients/scaas-rpc.md#CLI-RPC-0013)) is re-posted with the same signed bytes at 24 h, 72 h and 7 days, asking the payer again if a re-post is refused for payment; after that it shows as `UploadUnsettled`. No other send is re-sent automatically. Spec `superpowers/specs/2026-11-21-avax-polkadot-arweave.md` revision 2, F14.

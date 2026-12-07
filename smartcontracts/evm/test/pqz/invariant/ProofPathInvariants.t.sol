@@ -192,29 +192,29 @@ contract ProofPathInvariantsTest is PqzFixture {
     /// 139,424; round 3r T2 (the admin names in each face's dispatch) mtxTransfer_normalZether 83,689 -> 83,711,
     /// mtxTransfer_wrappedZether 83,645 -> 83,667. Fable review fixes 2026-11-11 (B P3-1: `_poolMove`'s native `UA_POOL`
     /// refusal, `transferToUA`'s `_subject()`): mtxTransfer 83,711 / 83,667 -> 83,825 / 83,781, transferToUA 69,104 / 69,104
-    /// -> 69,307 / 69,307, uaExecuteTransfer 139,434 / 139,424 -> 139,496 / 139,486; fix2 CTR-GOV-26 (the registry's dispatch: `rescue`)
-    /// uaExecuteTransfer -> 139,518 / 139,508; fix2 recheck-2 P3-1 (CTR-GOV-27, the faces' `renounceAdmin(bytes32)` in the
-    /// dispatch) uaExecuteTransfer 139,518 / 139,508 -> 139,473 / 139,530; fix2 CTR-MTX-86 (the payee-fee names: the
-    /// faces' and P modules' dispatch order) mtxTransfer 83,825 / 83,781 -> 83,781 / 83,737; fix3 CTR-GOV-28 (the faces' admin
+    /// -> 69,307 / 69,307, uaExecuteTransfer 139,434 / 139,424 -> 139,496 / 139,486; fix2 CTR-GOV-0026 (the registry's dispatch: `rescue`)
+    /// uaExecuteTransfer -> 139,518 / 139,508; fix2 recheck-2 P3-1 (CTR-GOV-0027, the faces' `renounceAdmin(bytes32)` in the
+    /// dispatch) uaExecuteTransfer 139,518 / 139,508 -> 139,473 / 139,530; fix2 CTR-MTX-0086 (the payee-fee names: the
+    /// faces' and P modules' dispatch order) mtxTransfer 83,825 / 83,781 -> 83,781 / 83,737; fix3 CTR-GOV-0028 (the faces' admin
     /// entries take `chainUid_`: the dispatch order) mtxTransfer 83,781 / 83,737 -> 83,803 / 83,759, transferToUA 69,307 /
     /// 69,307 -> 69,262 / 69,240, transfer 46,440 / 46,462 -> 46,417 / 46,418, uaExecuteTransfer 139,473 / 139,530 -> 139,517 /
     /// 139,574; fix3 owner 2026-11-13 (`renounceRole(uint8,bytes32)`: the dispatch order) mtxTransfer 83,803 / 83,759 ->
     /// 83,781 / 83,737, transferToUA 69,262 / 69,240 -> 69,240 / 69,329, transfer 46,417 / 46,418 -> 46,484 / 46,506,
-    /// uaExecuteTransfer 139,517 / 139,574 -> 139,495 / 139,552; pqz-three-keys step 3 (K3-3: the registry face dispatches
+    /// uaExecuteTransfer 139,517 / 139,574 -> 139,495 / 139,552; pqz-three-keys step 3 (K3-0003: the registry face dispatches
     /// eleven more selectors, `requireAuthorized` among them) uaExecuteTransfer 139,495 / 139,552 -> 139,537 / 139,594; round
     /// 3zb + 3zc (the wrapped Zether face's dispatch order: six supply-cap entries, the holder entries' chain word; no slot,
     /// no call moved, measured against 3fa153e4) mtxTransfer wrapped 83,737 -> 83,846, transferToUA wrapped 69,329 -> 69,239,
     /// transfer wrapped 46,506 -> 46,484, uaExecuteTransfer wrapped 139,594 -> 139,550; 3zh (owner 2026-11-15; the registry's
     /// `UAStore.expanded` part count, `requireAuthorized`'s refused-check branch) uaExecuteTransfer 139,537 / 139,550 -> 139,522 /
-    /// 139,535; pqvault R1 (CTR-UA-46: `requirePortableApp`, a selector more in the registry's dispatch, `requireAuthorized`
-    /// reached sooner) 139,522 / 139,535 -> 139,436 / 139,449; set-auditor A2 (CTR-ZTH-95: three entries more in each Zether
+    /// 139,535; pqvault R1 (CTR-UA-0046: `requirePortableApp`, a selector more in the registry's dispatch, `requireAuthorized`
+    /// reached sooner) 139,522 / 139,535 -> 139,436 / 139,449; set-auditor A2 (CTR-ZTH-0095: three entries more in each Zether
     /// face's dispatch) mtxTransfer normal 83,781 -> 83,759, transferToUA normal 69,240 -> 69,239, transfer wrapped 46,484 ->
     /// 46,506, uaExecuteTransfer wrapped 139,449 -> 139,471; multi-gen-verify (the registry's kind word flags, the holderOf walk on
     /// the signer path) transferToUA 69,273 / 69,273 -> 69,321 / 69,321, uaExecuteTransfer 139,486 / 139,521 -> 139,838 / 139,873; icp T1 (one more comparison,
     /// 0x0019, in `UAKinds.name()`'s if chain before the derived kinds, run by every derived `tag()`: +29 a registry call;
-    /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902; ZAP-54 Task 25b (the
+    /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902; ZAP-0054 Task 25b (the
     /// registry face's four payment-request selectors, -22 a registry call; CI run 47633975563) 139,867 / 139,902 -> 139,845 /
-    /// 139,880; ZAP-54 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902;
+    /// 139,880; ZAP-0054 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902;
     /// zether-pool L2 Task 17 (the public deposit and its six views in each Zether face's dispatch) mtxTransfer 83,759 /
     /// 83,824 -> 83,737 / 83,802, transfer 46,417 / 46,528 -> 46,484 / 46,506.
     /// The test keeps P7's claim as: these rows are the pins.
@@ -230,7 +230,7 @@ contract ProofPathInvariantsTest is PqzFixture {
             "uaExecuteTransfer_normalZether",
             "uaExecuteTransfer_wrappedZether"
         ];
-        uint256[8] memory at7558 = [uint256(83737), 83802, 69343, 69321, 46484, 46506, 139867, 139902]; // + B P3-1, CTR-GOV-26, -27, -28, CTR-MTX-86, K3-3, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-54 25b, 25c, zether-pool L2 T14 + T15 (module O), T17
+        uint256[8] memory at7558 = [uint256(83737), 83802, 69343, 69321, 46484, 46506, 139867, 139902]; // + B P3-1, CTR-GOV-0026, -0027, -0028, CTR-MTX-0086, K3-0003, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-0054 25b, 25c, zether-pool L2 T14 + T15 (module O), T17
         for (uint256 i; i < 8; ++i) {
             assertEq(vm.parseJsonUint(j, string.concat(".", k[i])), at7558[i], k[i]);
         }

@@ -27,7 +27,7 @@ pub const TAG_PAD: u64 = 9;
 pub const TAG_NF_LINEAGE: u64 = 10;
 /// the hidden deposit's step-1 commitment c = C_11(p, (beta, 0^7)) (tagged compression)
 pub const TAG_COMMIT: u64 = 11;
-/// the auditor link's commitment cl = C_12(rho_l, (n, 0^7)) (tagged compression; the pool spec's PQP-36)
+/// the auditor link's commitment cl = C_12(rho_l, (n, 0^7)) (tagged compression; the pool spec's PQP-0036)
 pub const TAG_LINK: u64 = 12;
 pub const DEPTH: usize = 32;
 
@@ -123,7 +123,7 @@ pub fn tcompress(tag: u64, dom: &Dom, x: &D8, y: &D8) -> D8 {
     compress(x, &std::array::from_fn(|i| y[i] + k[i]))
 }
 
-/// the LINEAGE nullifier of the note at leaf `idx`, `C_10(rho, nk; pi + idx)` (pool spec PQP-11; Fable re-review R-1,
+/// the LINEAGE nullifier of the note at leaf `idx`, `C_10(rho, nk; pi + idx)` (pool spec PQP-0011; Fable re-review R-1,
 /// R-2): the capacity, with the index, shifts the owner's `nk`, never the payer's `rho`. The rule for every tag: the
 /// shifted block is chosen only by a party that knows every input of the hash (or is fixed by the relation)
 pub fn nf_lineage(pool: &Dom, idx: u64, nk: &D8, rho: &D8) -> D8 {
@@ -177,7 +177,7 @@ impl Tree {
             leaves: vec![],
         }
     }
-    /// inserts a leaf at the next index; returns the index (panics with `TreeFull` at 2^DEPTH, PQP-7)
+    /// inserts a leaf at the next index; returns the index (panics with `TreeFull` at 2^DEPTH, PQP-0007)
     pub fn insert(&mut self, leaf: D8) -> usize {
         let idx = self.leaves.len();
         self.root =
@@ -204,7 +204,7 @@ impl Tree {
     }
 }
 
-/// a full depth-DEPTH tree (PQP-7's `TreeFull()`)
+/// a full depth-DEPTH tree (PQP-0007's `TreeFull()`)
 #[derive(Debug, PartialEq, Eq)]
 pub struct TreeFull;
 

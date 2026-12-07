@@ -1,16 +1,16 @@
 # Avalanche C-Chain (`avalanche-mainnet`)
 
 Public EVM mainnet. Row `avalanche-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **43114**, genesis hash
-`0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b`, chain_uid `0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6` (derived, NET-ALL-22), network `mainnet`. **It shares block 0 with Fuji (43113)**: their chain ids give them two chain_uid words (NET-ALL-22); NET-EVM-16.
+`0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b`, chain_uid `0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6` (derived, NET-ALL-0022), network `mainnet`. **It shares block 0 with Fuji (43113)**: their chain ids give them two chain_uid words (NET-ALL-0022); NET-EVM-0016.
 
-**EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 80 M, every kind fits; Cancun, runtime 24,576 B, until its Amsterdam fork.
+**EVM tier** ([NET-EVM-0020](../../../../../docs/networks/evm.md#NET-EVM-0020), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 80 M, every kind fits; Cancun, runtime 24,576 B, until its Amsterdam fork.
 
 Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, chains-arweave plan T2; the format of SDK plan T40), from the probes of
 2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`, chains-arweave T12; summary `2026-11-22-evm-probes-summary.txt`
-beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the operator's scheduler's, still to run):
+beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-0019 are the operator's scheduler's, still to run):
 
 - **Fork:** `cancun` by opcodes (`libevm` v1.13.14), P-256 at `0x100`; no Prague, Osaka or Amsterdam. No SCaaS contract set deploys
-  before the chain's Amsterdam fork and EIP-7954 (NET-EVM-06); a single contract may deploy earlier under NET-EVM-18
+  before the chain's Amsterdam fork and EIP-7954 (NET-EVM-0006); a single contract may deploy earlier under NET-EVM-0018
   (`PqChatStore`, its deploy waiting for the owner's word: chains-arweave T10).
 - **Caps:** runtime 24,576 B, init code 49,152 B (measured); block gas limit 80,000,000 (read 2026-11-22; the sum of the
   transactions' gas limits, ACP-194, read again by the deploy gate, never a constant); no per-transaction cap (ACP-176).
@@ -22,7 +22,7 @@ beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the
 - **Logs:** `eth_getLogs` answered spans of 10,000 blocks on one provider and 100 on the other (H6).
 - **Transaction type:** 2 (the head carries an EIP-1559 base fee; `eth_baseFee` is an upper bound, not the price paid).
 - **L1 fee:** none.
-- **EIP-2537:** absent: Zether waits for the software BLS12-381 path (ARCH-POS-18, the `bls12381-multi` plan); no kind disabled.
+- **EIP-2537:** absent: Zether waits for the software BLS12-381 path (ARCH-POS-0018, the `bls12381-multi` plan); no kind disabled.
 - **No PQZ or ML-DSA precompile:** PQZ runs OFFCHAIN or waits; ML-DSA runs on the registry's expanded-key cache.
 - **PQ fit** (the probe's `caps`: each PQ kind's largest transaction measured at Amsterdam, regular + EIP-8037 state gas, × 1.05,
   against the block limit 80,000,000; this chain is Cancun, without EIP-8037, so its own figures are measured at deploy time,
@@ -40,9 +40,9 @@ beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the
 
   Every kind fits; nothing is disabled.
 - **Deterministic deployer:** `0x4e59b44847b379578588920cA78FbF26c0B4956C` present (the research note §2).
-- **Lanes** (NET-EVM-16, node audit of chains-arweave T3): a transaction accepted but without a receipt is `Pending`, never
-  `dead`; a lane key keeps at most 16 in flight (`max_inflight`, NODE-LANE-24; the pool's executable slots per account);
+- **Lanes** (NET-EVM-0016, node audit of chains-arweave T3): a transaction accepted but without a receipt is `Pending`, never
+  `dead`; a lane key keeps at most 16 in flight (`max_inflight`, NODE-LANE-0024; the pool's executable slots per account);
   acceptance checks balance ≥ gas limit × worst-case price + value, which the lane's in-flight cost alert follows.
-- **Explorer:** Snowtrace / Routescan (Etherscan-compatible); verification (NET-EVM-12) with the API key named by
+- **Explorer:** Snowtrace / Routescan (Etherscan-compatible); verification (NET-EVM-0012) with the API key named by
   `VERIFY_API_KEY_ENV`; the key itself never enters the repo.
 - **RPC:** from the environment, passed to `smartcontracts/scripts/deploy.sh evm <rpc>`; no URL or key committed.

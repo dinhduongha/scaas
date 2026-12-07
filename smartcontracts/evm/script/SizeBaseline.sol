@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Vm} from "forge-std/Vm.sol";
 
-// The size gate's baseline (CTR-TOK-24, ARCH-POS-41): one file per source directory of `src/`,
+// The size gate's baseline (CTR-TOK-0024, ARCH-POS-0041): one file per source directory of `src/`,
 // `size-baseline/<dir>.json`, read by scripts/size_gate.py and by these helpers.
 string constant SIZE_BASELINE_DIR = "./size-baseline";
 

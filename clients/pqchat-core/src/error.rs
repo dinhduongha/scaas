@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `PqChatError` (spec §8): `code()` is the variant's name, stable and appended only. No variant carries anything of its own: no
-//! input, key, handle, ciphertext, room id or Matrix id (CLI-PQC-03). The SDK's codes pass through by their own names. An error
-//! comes back only for the user's own action; a received record that fails is a drop reason, never an error (CLI-PQC-07).
+//! input, key, handle, ciphertext, room id or Matrix id (CLI-PQC-0003). The SDK's codes pass through by their own names. An error
+//! comes back only for the user's own action; a received record that fails is a drop reason, never an error (CLI-PQC-0007).
 use scaas_sdk::SdkError;
 use std::fmt;
 
@@ -53,13 +53,13 @@ codes! {
     KemVersionLowered,
     /// fewer than 2 members, a duplicate, a non-holder kind, an `msig` seat with no KEM leaf
     MembersInvalid,
-    /// a record whose author is an `msig` (CLI-PQC-02)
+    /// a record whose author is an `msig` (CLI-PQC-0002)
     MsigAuthorPlanned,
     /// no message store, duplicates, more than one Matrix entry
     StoreListInvalid,
     /// a listed store kind this build does not implement
     StoreUnsupported,
-    /// a store changed by a rekey and not yet confirmed (CLI-PQC-06)
+    /// a store changed by a rekey and not yet confirmed (CLI-PQC-0006)
     StoreUnconfirmed,
     /// a chain store without the session's spend consent
     ChainCostUnconfirmed,
@@ -87,13 +87,13 @@ codes! {
     StoreConflict,
     /// no better name; carries nothing
     Internal,
-    /// a contact card that does not count for its UA (UA-7 §14 O7, CLI-PQC-05)
+    /// a contact card that does not count for its UA (UA-7 §14 O7, CLI-PQC-0005)
     CardRefused,
-    /// CLI-PQC-15: under `require_signed_records`, a home that keeps no signatures (`sigStore` `none`)
+    /// CLI-PQC-0015: under `require_signed_records`, a home that keeps no signatures (`sigStore` `none`)
     HomeUnsigned,
     /// a leave or removal naming an epoch more than 16 below the home's head (C9, the contract's `PqChatExitLag`; D2-4)
     ExitLag,
-    /// a tree call whose reads did not settle within its bound of read rounds (CLI-PQC-17)
+    /// a tree call whose reads did not settle within its bound of read rounds (CLI-PQC-0017)
     TreeReads,
     /// a tree creation over the chain's one-transaction cap, or a commit whose required piece does not fit (spec §13)
     TreeTooLarge,
@@ -116,10 +116,10 @@ codes! {
     /// a path commit while leaves are under review (a compromise warning or an author that did not hold the epoch names
     /// them), not acknowledged by the caller: nothing signed (the path-less delta §6.2, F-3)
     TreeLeavesUnderReview,
-    /// ARCH-POS-33 (owner 2026-11-30): a tree record of a session of 1,024 leaves by an ML-DSA-87 signer (the contract's
+    /// ARCH-POS-0033 (owner 2026-11-30): a tree record of a session of 1,024 leaves by an ML-DSA-87 signer (the contract's
     /// `PqChatTreeSigner`): nothing signed
     TreeSigner,
-    /// a relayed write on a port or chain with no gateway to relay it (CLI-PQC-18 F3: the payer's own transaction is the
+    /// a relayed write on a port or chain with no gateway to relay it (CLI-PQC-0018 F3: the payer's own transaction is the
     /// option)
     RelayUnavailable,
     /// a chain store answered behind the read's kept position (a count below it, a page shorter than its count): an endpoint

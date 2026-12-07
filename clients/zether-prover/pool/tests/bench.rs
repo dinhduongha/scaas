@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The prove-cost harness's cases (src/bench.rs; ZAP-34, ZAP-35): proofs by the product entries from fresh randomness
+//! The prove-cost harness's cases (src/bench.rs; ZAP-0034, ZAP-0035): proofs by the product entries from fresh randomness
 //! (review E-5), verified there and again from their bytes under a key made separately, as the native check of a
 //! wasm32 proof does. UNAUDITED.
 #![cfg(feature = "test-hooks")]

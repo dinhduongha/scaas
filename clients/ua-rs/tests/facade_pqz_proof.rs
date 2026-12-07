@@ -1563,7 +1563,7 @@ fn credits_from_interleaved_sender_versions() {
     );
 }
 
-/// Fable C1 (set-auditor, CTR-PQZ-43): after the auditor is replaced (epoch 0 to 1), the proof path reads each audited record by
+/// Fable C1 (set-auditor, CTR-PQZ-0043): after the auditor is replaced (epoch 0 to 1), the proof path reads each audited record by
 /// its own epoch's auditor (its `auditor` words, as `pqz-read` resolves them): an audited credit and the own audited debit made at
 /// epoch 0 are accepted by `provenOpen` / `provenAdd` / `balanceProven` and by `checkProven`; the same records read by the current
 /// auditor (no `auditor` words) are refused.

@@ -137,7 +137,7 @@ pub fn statements() -> HashMap<String, Vec<u8>> {
                 .unwrap_or_else(|| r["form"].as_str().unwrap());
             let mut st = with_id(hex(&r["stmt"]));
             if key.starts_with("TRANSFER-SPLIT") {
-                st[32..64].copy_from_slice(&pqzl::PROOF_SYSTEM_SPLIT_ID); // R_TXS / R_TXS0 (K3-4)
+                st[32..64].copy_from_slice(&pqzl::PROOF_SYSTEM_SPLIT_ID); // R_TXS / R_TXS0 (K3-0004)
             }
             m.insert(key.to_string(), st);
         }
@@ -242,7 +242,7 @@ fn bench_rows() -> Vec<Row> {
 }
 
 /// negative.json's PQZL rows as precompile inputs u8(op) || be32(len) || stmt || proof (pqz_kat.py `apply_edits`),
-/// then its split_rows (three-key spec K3-4: id pqzl_split = the row of proof_pqzl_split.json, statement and proof; id
+/// then its split_rows (three-key spec K3-0004: id pqzl_split = the row of proof_pqzl_split.json, statement and proof; id
 /// pqzl as above); empty for a set without vectors (said once on stderr: the bench's adversarial verifies cover it there)
 pub fn negative_inputs() -> Vec<(String, Vec<u8>)> {
     if vectors_dir().is_none() {

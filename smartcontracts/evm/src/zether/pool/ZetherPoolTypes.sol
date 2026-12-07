@@ -5,23 +5,23 @@ import {IZetherToken} from "../IZetherToken.sol";
 import {PoseidonBls} from "./PoseidonBls.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
 
-/// @title The Zether pool's constants and the Σ structs (anonymity contract spec ZAP-5, ZAP-6, ZAP-24, §5). UNAUDITED.
+/// @title The Zether pool's constants and the Σ structs (anonymity contract spec ZAP-0005, ZAP-0006, ZAP-0024, §5). UNAUDITED.
 library ZetherPoolTypes {
     /// The BLS12-381 group order: every pool word is a field element below it (`NotAField`).
     uint256 internal constant R = PoseidonBls.R;
     /// §5: the pool signatures' purpose in `registry.requireAuthorized`.
     bytes32 internal constant PURPOSE_ZETHER_POOL = UAKinds.PURPOSE_ZETHER_POOL;
-    /// ZAP-5: `H_pool`'s DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.
+    /// ZAP-0005: `H_pool`'s DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.
     bytes internal constant SINK_DST = "SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_";
-    bytes32 internal constant POOL_ID_TAG = keccak256("SCAAS-ZETHER-POOL-ID-V1"); // ZAP-6
-    bytes32 internal constant LABEL_TAG = keccak256("SCAAS-ZETHER-POOL-LABEL-V1"); // ZAP-24
-    /// ZAP-10: a deposit's source.
+    bytes32 internal constant POOL_ID_TAG = keccak256("SCAAS-ZETHER-POOL-ID-V1"); // ZAP-0006
+    bytes32 internal constant LABEL_TAG = keccak256("SCAAS-ZETHER-POOL-LABEL-V1"); // ZAP-0024
+    /// ZAP-0010: a deposit's source.
     uint8 internal constant SOURCE_HIDDEN = 1;
     uint8 internal constant SOURCE_PUBLIC = 2;
 
-    /// ZAP-55: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
+    /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field
-    /// empty. `sealedNote`, not `sealed` (a Solidity reserved word; ARCH-POS-31's Change of 2026-12-06).
+    /// empty. `sealedNote`, not `sealed` (a Solidity reserved word; ARCH-POS-0031's Change of 2026-12-06).
     struct ZetherPoolDelivery {
         uint8 kemScheme;
         bytes kemCt;
@@ -29,13 +29,13 @@ library ZetherPoolTypes {
         bytes creatorMemo;
     }
 
-    /// ZAP-11, ZAP-66: a delivery record as `poolDeliveries` returns it: the leaf it delivers and the delivery.
+    /// ZAP-0011, ZAP-0066: a delivery record as `poolDeliveries` returns it: the leaf it delivers and the delivery.
     struct ZetherPoolDeliveryRecord {
         uint32 leafIndex;
         ZetherPoolDelivery delivery;
     }
 
-    /// ZAP-10, ZAP-66 (review B-10): a deposit record by named fields, as `poolDeposit` returns it; `ref` read as
+    /// ZAP-0010, ZAP-0066 (review B-10): a deposit record by named fields, as `poolDeposit` returns it; `ref` read as
     /// `entryRef` on a hidden deposit (source 1), as `denomination` and `salt` on a public one (source 2).
     struct ZetherPoolDepositRecord {
         bytes32 depositor;
@@ -48,7 +48,7 @@ library ZetherPoolTypes {
         bool excluded;
     }
 
-    /// ZAP-67: the opening PoK of a commit-and-prove commitment, 224 B.
+    /// ZAP-0067: the opening PoK of a commit-and-prove commitment, 224 B.
     struct ZetherPoolOpeningPok {
         IZetherToken.G1 a;
         uint256 zV;
@@ -56,7 +56,7 @@ library ZetherPoolTypes {
         uint256 zR1;
     }
 
-    /// §5.3, ZAP-19: a withdraw's own fields (unsigned: the proof of the spend secret is the authority). `leg` 1
+    /// §5.3, ZAP-0019: a withdraw's own fields (unsigned: the proof of the spend secret is the authority). `leg` 1
     /// `PUBLIC`, 2 `ZETHER`; `relayer` the fee's payee id only.
     struct ZetherPoolWithdraw {
         bytes32 chainUid;
@@ -72,7 +72,7 @@ library ZetherPoolTypes {
         uint64 validUntilBlock;
     }
 
-    /// §5.7, ZAP-61: the hidden-amount withdraw's own fields; `recipient` a registered Zether UA, `wMemo` ZAP-64's.
+    /// §5.7, ZAP-0061: the hidden-amount withdraw's own fields; `recipient` a registered Zether UA, `wMemo` ZAP-0064's.
     struct ZetherPoolWithdrawHidden {
         bytes32 chainUid;
         bytes32 root;
@@ -86,7 +86,7 @@ library ZetherPoolTypes {
         uint64 validUntilBlock;
     }
 
-    /// ZAP-39: the deposit's Σ link with the PoK of its `cCp`.
+    /// ZAP-0039: the deposit's Σ link with the PoK of its `cCp`.
     struct ZetherPoolSigma {
         IZetherToken.G1 cCp;
         IZetherToken.G1 a1;
@@ -98,7 +98,7 @@ library ZetherPoolTypes {
         ZetherPoolOpeningPok pok;
     }
 
-    /// ZAP-40: the auditor link with the PoK of its `cCp`.
+    /// ZAP-0040: the auditor link with the PoK of its `cCp`.
     struct ZetherPoolAuditorLink {
         IZetherToken.G1 cA;
         IZetherToken.G1 dA;
@@ -113,7 +113,7 @@ library ZetherPoolTypes {
         ZetherPoolOpeningPok pok;
     }
 
-    /// ZAP-65: the hidden withdraw's credit (`cWa = dWa = O` without the auditor copy).
+    /// ZAP-0065: the hidden withdraw's credit (`cWa = dWa = O` without the auditor copy).
     struct ZetherPoolCredit {
         IZetherToken.G1 cW;
         IZetherToken.G1 dW;
@@ -122,7 +122,7 @@ library ZetherPoolTypes {
         IZetherToken.G1 cCpW;
     }
 
-    /// ZAP-65: the credit's Σ link with the PoK of `cCpW` (`a3 = a4 = O`, `zT = 0` without the copy).
+    /// ZAP-0065: the credit's Σ link with the PoK of `cCpW` (`a3 = a4 = O`, `zT = 0` without the copy).
     struct ZetherPoolCreditSigma {
         IZetherToken.G1 a1;
         IZetherToken.G1 a2;

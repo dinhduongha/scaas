@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test, Vm} from "forge-std/Test.sol";
 import {PoolTestKeys} from "./harness/PoolTestKeys.sol";
 
-/// @notice zether-pool L2 Task 6 (ZAP-9's "test keys only under `test/`"): the forge-only test-SRS key harness.
+/// @notice zether-pool L2 Task 6 (ZAP-0009's "test keys only under `test/`"): the forge-only test-SRS key harness.
 ///         UNAUDITED.
 contract PoolHarnessTest is Test {
     string keys;

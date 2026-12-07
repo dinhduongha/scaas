@@ -25,7 +25,7 @@ echo "unshield_call $(cast calldata "mtxUnshield((uint64,uint64,uint256,bytes32,
 echo "entry_ref $(cast keccak $(cast abi-encode 'f(bytes32,uint256,bytes32,address,bytes32,uint256)' $(cast keccak SCAAS-ZETHER-ENTRY-V1) 31337 $CUID $TOK 0x5555555555555555555555555555555555555555555555555555555555555555 3))"
 echo "unwrap_binding $(cast keccak $(cast abi-encode 'f(bytes32,address,uint256)' $(cast keccak SCAAS-ZETHER-UNWRAP-V1) 0x4444444444444444444444444444444444444444 1000))"
 for s in 'mtxShield(bytes32,uint256)'; do echo "sel $s $(cast sig "$s")"; done
-# ua-mtx-merge T12 (R35, CTR-ZTH-51): the UA binding and the UAMetaTransaction digest of the merged entries, `from` a padded
+# ua-mtx-merge T12 (R35, CTR-ZTH-0051): the UA binding and the UAMetaTransaction digest of the merged entries, `from` a padded
 # native id and a derived id; and one UASig with keyData and members (the last parameter of every merged entry).
 UA_TAG=$(cast keccak "SCAAS-ZETHER-UA-ENVELOPE-V1")
 UATH=$(cast keccak "UAMetaTransaction(bytes32 from,bytes data,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)")

@@ -1,11 +1,11 @@
 #!/bin/bash
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The prove-cost harness (ZAP-34, review Z-7): prove time and peak memory per circuit, native and wasm32, on the
+# The prove-cost harness (ZAP-0034, review Z-7): prove time and peak memory per circuit, native and wasm32, on the
 # test-hooks build (the INSECURE test string; product provers, fresh randomness).
 #   ./bench.sh [--dry] [--n N] [id...]     ids default 0-18, N default 20
 # Builds zether-pool-bench and the wasm32 test-hooks build (wasm-bindgen 0.2.130, nodejs), runs the native batch
 # (src/bin/zether-pool-bench.rs) and the wasm32 batch (smoke/bench.cjs), then verifies every wasm32 case's last proof
-# natively from its bytes (ZAP-35). A timed run refuses to start a batch at a 1-minute load of 6 or more. Lines go to
+# natively from its bytes (ZAP-0035). A timed run refuses to start a batch at a 1-minute load of 6 or more. Lines go to
 # $BENCH_OUT (default: a new temp dir), native.jsonl and wasm32.jsonl. A timing run only with the owner's go.
 set -euo pipefail
 cd "$(dirname "$0")"

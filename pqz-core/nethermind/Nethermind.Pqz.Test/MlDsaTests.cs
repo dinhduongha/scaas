@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Nethermind.Pqz.Test;
 
 /// <summary>P6f Task 3: ML-DSA-44 / -65 in the EIP-8355 layout through .NET 10's MLDsa (OpenSSL), D5 / R4; ML-DSA-87 since
-/// CTR-UA-39 (owner 2026-11-04).</summary>
+/// CTR-UA-0039 (owner 2026-11-04).</summary>
 public class MlDsaTests
 {
     private static JsonObject Ext => JsonNode.Parse(File.ReadAllText(Repo.Path_("smartcontracts", "vectors", "ua", "pq_external.json")))!.AsObject();
@@ -323,7 +323,7 @@ public class MlDsaTests
         Assert.That(MlDsa65Precompile.Instance.DataGasCost(new byte[MlDsa.Pk65 + MlDsa.Sig65 + 32], spec.Spec), Is.EqualTo(100_006));
     }
 
-    /// <summary>CTR-UA-39 Q4: EIP-8355's ML-DSA-87 base 13,500 + 6 per word above the split; a schedule without
+    /// <summary>CTR-UA-0039 Q4: EIP-8355's ML-DSA-87 base 13,500 + 6 per word above the split; a schedule without
     /// <c>mldsa87Gas</c> prices the address as no schedule does (it is not in that schedule's precompile set either:
     /// SpecTests), a schedule with it at its own value. The calibrated value (2026-11-15) is above the base.</summary>
     [Test]

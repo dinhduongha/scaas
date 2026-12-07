@@ -27,7 +27,7 @@ was committed at the time (the scripts and results were committed afterwards, in
 | HEXL | Intel's library of fast modular arithmetic kernels, used by upstream LaZer |
 | NTT, CRT | ways to multiply polynomials fast: the NTT (number-theoretic transform) turns a product into many small ones; CRT splits the modulus into primes |
 | tbox | LaZer's proof toolbox that PQZL's relations are built on |
-| kill criteria | the limits PQZL had to meet to stay in the project (CTR-PQZ-09) |
+| kill criteria | the limits PQZL had to meet to stay in the project (CTR-PQZ-0009) |
 | `$S` | the session scratch directory the runs used (not in the repository) |
 
 ## Setup

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Gate of the Falcon path (owner 2026-11-26, CLI-UAL-66), natively: every FN-DSA row of tests/fndsa/rows.rs (their verdicts
+//! Gate of the Falcon path (owner 2026-11-26, CLI-UAL-0066), natively: every FN-DSA row of tests/fndsa/rows.rs (their verdicts
 //! written by noble, the PQClean C's equal) through `pq::verify_raw` and through src/falcon/soft.rs (falcon-rs 0.4.0 `round3`, the
 //! re-exported 0.3.1, `fpemu`, included here as it is), after src/falcon.rs's length checks; with `vectors`, the wallet cases of
 //! tests/fndsa/sign.rs: falcon-rs's key pair of each HKDF seed and its signature with the same fixed randomness, their digest
 //! PQClean's, and the key pairs of 1,000 seeds per degree against PQClean's digest (Fable audit FR-5). Since 2026-11-29 the wallet
-//! itself runs falcon-rs on every target (ARCH-POS-30), so the pinned digests, which the PQClean C wrote, are the reference; the
+//! itself runs falcon-rs on every target (ARCH-POS-0030), so the pinned digests, which the PQClean C wrote, are the reference; the
 //! run beside the live PQClean C before it left: runs/2026-11-29-deps-crypto-summary.txt. Sign-side refusals of soft.rs, and a
 //! guard that soft.rs uses falcon-rs's round-3 API only (FR-8).
 //! falcon-rs 0.3.1's FIPS 206 API (`round3::FnDsaSignature::verify`, its `safe_api`) is counted too: it hashes `nonce ‖ 0x00 ‖ len(ctx) ‖ ctx ‖ m`, not

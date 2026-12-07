@@ -787,7 +787,7 @@ fn g10_rebuild_lists_every_visible() {
     assert!(p.drain_events().is_empty());
 }
 
-/// The Matrix store key (CLI-UPR-29): a sealed item of the profile, made once; two profiles, two keys, two directories.
+/// The Matrix store key (CLI-UPR-0029): a sealed item of the profile, made once; two profiles, two keys, two directories.
 #[cfg(feature = "test-hooks")]
 #[test]
 fn matrix_store_key_per_profile() {

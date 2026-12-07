@@ -110,7 +110,7 @@ pub fn hash_to_g1_bls(msg: &[u8], dst: &[u8]) -> G<Bls12381> {
     h.hash(msg).expect("hash_to_curve").into()
 }
 
-/// `[k]P` for a secret `k` (the key `x`, a nonce over it) and a point `P` someone else may have chosen (ARCH-POS-13,
+/// `[k]P` for a secret `k` (the key `x`, a nonce over it) and a point `P` someone else may have chosen (ARCH-POS-0013,
 /// ua-rs-sign T14b, Codex C6): `scaas_ct::secret_mul`, the blinded fixed-width ladder, never arkworks' variable-time `P * k`.
 /// `ZError::Rng` if the OS RNG fails.
 pub fn secret_mul<C: ZCurve>(p: &G<C>, k: &Fr<C>) -> Result<G<C>, ZError> {
@@ -234,7 +234,7 @@ pub fn zether_kind<C: ZCurve>() -> u16 {
     }
 }
 
-/// `UA = keccak256(TAG(kind) ‖ Y)` — `ZetherTypes.toUA` (accounts.md CTR-UA-16, CTR-UA-22).
+/// `UA = keccak256(TAG(kind) ‖ Y)` — `ZetherTypes.toUA` (accounts.md CTR-UA-0016, CTR-UA-0022).
 pub fn ua_of<C: ZCurve>(y: &G<C>) -> [u8; 32] {
     let mut b = zether_tag::<C>().to_vec();
     b.extend(encode_point::<C>(y));

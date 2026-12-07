@@ -1,0 +1,7 @@
+### NET-ICP-0018 — ICP pins and test order: Rust canisters on `ic-cdk`, PocketIC locally, the public run last and on the owner's word
+- old: — · status: current · owner: no · date: 2026-12-03 · normative: networks/icp.md#NET-ICP-0018 · superseded-by: —
+
+**Rule.** Canisters are Rust 1.100.1 for `wasm32-unknown-unknown` on `ic-cdk` 0.20.3, `candid` 0.10.41 and `ic-stable-structures` 0.7.2, with records and the log in stable memory. The local network is PocketIC server and crate 16.1.0, the server binary fetched and checked by hash and run through `scripts/capped`; no `dfx`. The vector generator alone takes `ic-agent` (0.50.0 once it is 14 days old, else 0.49.3). Order: unit tests, PocketIC (two subnets, and its HTTP gateway for the node's end-to-end run), then the public network. ICP has no public test network, so the public run is test-only canisters on a 13-node mainnet application subnet, paid in real cycles, approved by the owner 2026-12-03 (NET-ICP-0020); it is the last step and nothing waits for it. Versions read on 2026-12-03 and re-checked against ARCH-POS-0030 when the plan is written. Status: SPECIFIED.
+**Why.** Exact pins and a local network first are the rule for every family; PocketIC is deterministic and runs several subnets.
+**Cost if wrong.** A pin that moves before the plan is one rebuild.
+**Source.** `docs/superpowers/specs/2026-12-03-ua-icp-design.md` spec §0 rows I5, I18; §11.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `vault` (spec §6, CLI-SDK-03 … CLI-SDK-06): the keystore container, the store it lives in, and the writers' rules of §6.3:
+//! `vault` (spec §6, CLI-SDK-0003 … CLI-SDK-0006): the keystore container, the store it lives in, and the writers' rules of §6.3:
 //! every read-modify-write under the store's lock and at the expected `rev` (`StoreConflict` after three tries), the replaced
 //! container kept as `keystore.prev`, and the anchor `keystore.head` that detects an older container put back.
 pub mod keystore;
@@ -37,7 +37,7 @@ use std::sync::Arc;
 pub(crate) const KEYSTORE: &str = "keystore";
 pub(crate) const PREV: &str = "keystore.prev";
 pub(crate) const HEAD: &str = "keystore.head";
-/// A key-locked import's vault label prefix (user-profiles spec §7.4, CLI-UPR-24): only its own passphrase opens it, so every
+/// A key-locked import's vault label prefix (user-profiles spec §7.4, CLI-UPR-0024): only its own passphrase opens it, so every
 /// seed-wide loop skips it.
 pub(crate) const KEY_LOCKED: &str = "native-import-locked:";
 /// The anchor's size contract (spec §6.9): a keychain item.

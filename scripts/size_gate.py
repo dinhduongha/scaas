@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CTR-TOK-24 size gate over `forge build src --sizes --json`.
+"""CTR-TOK-0024 size gate over `forge build src --sizes --json`.
 
 Limits: token implementations (TOKENS) 20,480 B, every other contract 24,576 B (EIP-170), init code 49,152 B
 (EIP-3860). A contract named in the baseline may exceed its limit but never its recorded size (a ratchet: it can only
@@ -8,7 +8,7 @@ forge's report leaves out a library with no view function in its ABI, so every l
 artifact (`out/` next to the baseline), known by solc's call protection at the head of its runtime. A library named in the
 baseline keeps that entry as a ratchet even when it fits; the "remove it" note is for the contracts over their limit.
 
-CTR-GOV-19: above every limit and every baseline row sits the ceiling of the SCaaS testnet, `maxCodeSize` 0x20000 with
+CTR-GOV-0019: above every limit and every baseline row sits the ceiling of the SCaaS testnet, `maxCodeSize` 0x20000 with
 EIP-7954 left out: runtime 131,072 B, init code 262,144 B (2 x maxCodeSize, measured without EIP-7954,
 `pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`).
 T66b (spec 2026-11-09-t66b-library-organisation.md §2): the size window is closed (no contract above 65,536 B; the
@@ -18,7 +18,7 @@ bytes) is an error above it, its T-2 line (57 M) a notice: release 35,386 / 33,5
 33,903, plain 35,286 / 33,516 (the registry's fit). Every baseline row names its form in `_forms` (a pin: a row whose form
 differs from the computed one, or has none, is an error), and a row with a form stays a ratchet even when it fits.
 
-ARCH-POS-41 (owner 2026-12-06): the baseline is a directory, `size-baseline/<dir>.json` per source directory of `src/`
+ARCH-POS-0041 (owner 2026-12-06): the baseline is a directory, `size-baseline/<dir>.json` per source directory of `src/`
 (`<dir>` the directory a row's contract is declared in, its artifact's file there); each file holds its rows and their
 `_forms`, `_comment.json` the history. A row in another directory's file, or in two files, is an error.
 
@@ -251,7 +251,7 @@ if __name__ == "__main__":
         assert check({"L": s(9_000)}, {"L": 9_000}, {"L"}) == ([], [])
         assert check({"L": s(9_001)}, {"L": 9_000}, {"L"})[0]
         assert check({"L": s(9_000)}, {"L": 9_000})[1]
-        # CTR-GOV-19: the ceiling binds with a baseline row too, runtime and init
+        # CTR-GOV-0019: the ceiling binds with a baseline row too, runtime and init
         assert check({"X": s(131_072)}, {"X": 131_072}) == ([], [])
         assert check({"X": s(131_073)}, {"X": 131_073})[0]
         assert check({"A": s(1, 262_144)}, {"A.init": 262_144}) == ([], [])
@@ -297,7 +297,7 @@ if __name__ == "__main__":
                 with open(path, "w") as fh:
                     json.dump(obj, fh)
 
-            # ARCH-POS-41: the files merged; a key in two files, a row outside its source directory's file
+            # ARCH-POS-0041: the files merged; a key in two files, a row outside its source directory's file
             assert src_dirs(root) == {"L": {"a"}, "C": {"a"}}
             b = os.path.join(root, "b")
             os.makedirs(b)

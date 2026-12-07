@@ -10,7 +10,7 @@ plan 5h Task 8d), for the parameter set [`n2304-kmax4096`](../../../../pqz-core/
   1, 0, 1, 0. Limits: `MAX_PROOF_PQZH` 327,680 (262,144 before the R0 review fix; owner 2026-10-25), `MAX_INPUT` 524,288 (pqz-stmt at this set; the node reads it from the library,
   `pqz_max_input()`, since 8d part 1), so the `negative.json` "MAX_INPUT" rows sit at 524,288 / 524,289.
 - **The set's own proofSystemIds**: `set.toml`'s `pqzl_id`, `pqzl_split_id`, `pqzh_id` (keccak256 in `set.json`;
-  decisions CTR-PQZ-09), today PQZL `…/v7`, `…/split-v2`, PQZH `…/v4` (owner 2026-12-02). Retired, from the R0 review
+  decisions CTR-PQZ-0009), today PQZL `…/v7`, `…/split-v2`, PQZH `…/v4` (owner 2026-12-02). Retired, from the R0 review
   fix (2026-10-25) to the three-key round (2026-11-13): PQZL
   `keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5")` = `0xef1ffbcb…90336e`, PQZH
   `keccak256("scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3")` = `0x046859a8…944ead`; the retired

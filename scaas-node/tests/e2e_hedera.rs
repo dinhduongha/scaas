@@ -121,7 +121,7 @@ fn deploy(rpc: &str) -> Value {
         .env("FOUNDRY_PROFILE", "scaas-testnet")
         // owner X1: the registry's txGasCap, the deploy book's value; a local anvil applies EIP-7825's 2^24
         .env("TX_GAS_CAP", "16777216")
-        .env("DEPLOY_NAME", format!("local-{CHAIN_ID}-testnet")) // NET-EVM-13: the anvil is not in chain-uids.json
+        .env("DEPLOY_NAME", format!("local-{CHAIN_ID}-testnet")) // NET-EVM-0013: the anvil is not in chain-uids.json
         .status()
         .expect("forge in PATH");
     assert!(status.success(), "forge script failed");
@@ -481,7 +481,7 @@ async fn hedera_ed25519_eoa_relayed() {
         ..Default::default()
     }));
     let external_pull = external_pull_at(start_fake(state.clone()).await);
-    // as `lane_runner` starts a lane: the chain_uid check (NODE-GW-07), then recovery, which loads the registered tokens
+    // as `lane_runner` starts a lane: the chain_uid check (NODE-GW-0007), then recovery, which loads the registered tokens
     adapter.start_check().await.unwrap();
     recover_lane(adapter, &external_pull, 0, "e2e#0")
         .await

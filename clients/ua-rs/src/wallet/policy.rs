@@ -30,7 +30,7 @@ const DAY: u64 = 86_400;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AllowAnyTypedData;
 
-/// One row of a contract's published `mtxSelectors()` (CLI-SGN-34): `fee_class` 2 is AMOUNT, its amount the `amount_arg`-th word.
+/// One row of a contract's published `mtxSelectors()` (CLI-SGN-0034): `fee_class` 2 is AMOUNT, its amount the `amount_arg`-th word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AllowRow {
     pub selector: [u8; 4],
@@ -81,7 +81,7 @@ pub enum Expect {
         now: u64,
         max_window: u64,
     },
-    /// `checkPayeeFee`: the payee's co-signature of `UAPayeeFee` over the payment it expects (CTR-MTX-86, owner 2026-11-12: was
+    /// `checkPayeeFee`: the payee's co-signature of `UAPayeeFee` over the payment it expects (CTR-MTX-0086, owner 2026-11-12: was
     /// `ReceiverFee`).
     PayeeFee {
         payee: [u8; 32],
@@ -96,7 +96,7 @@ pub enum Expect {
         now: u64,
         max_window: u64,
     },
-    /// `checkPayMeta`: a payment whose `entryRef` is `metaPayId(meta)` (`PayMeta` v3, CTR-MTX-26, T83) of the metadata the
+    /// `checkPayMeta`: a payment whose `entryRef` is `metaPayId(meta)` (`PayMeta` v3, CTR-MTX-0026, T83) of the metadata the
     /// client holds.
     PayMeta {
         meta: PayMeta,
@@ -262,7 +262,7 @@ pub enum DecodedCall {
         to: [u8; 20],
         amount: String,
     },
-    /// `account.initiateRecovery(key)` on a `SmartKeyAccount` by its guardian (CTR-ACC-03; scaas-sdk T13: a guardian
+    /// `account.initiateRecovery(key)` on a `SmartKeyAccount` by its guardian (CTR-ACC-0003; scaas-sdk T13: a guardian
     /// `SmartKeyAccount`'s `Execute`), value 0
     InitiateRecovery { account: [u8; 20], key: SubjectKey },
 }
@@ -679,12 +679,12 @@ pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result
 
 /// scaas-sdk spec §13.2: the `UASig` of the typed SCaaS struct `td` for its named entry, once `expect` approves it (the same check
 /// as [`sign_typed_by`]; `PolicyRefused`, nothing signed, otherwise). A native EVM key: `{"", r ‖ s ‖ v over the digest, []}` (a
-/// native id signs the digest itself on a named entry, CTR-MTX-28); a UA key: [`super::ua_sig`] over the digest under the entry's
+/// native id signs the digest itself on a named entry, CTR-MTX-0028); a UA key: [`super::ua_sig`] over the digest under the entry's
 /// purpose, `payee-fee` for `UAPayeeFee`, `trade` for the orders and their cancels (`TradeLib`), `zether-owner` for the Zether
 /// owner statements `ZetherRollOver` and `ZetherSetRollOverMode` (`ZetherLib`, owner 2026-11-19 C3; the outer `UA*` forms carry
-/// that signature as `ownerSig`), `zether-auth` for `PqzRollOver` (`PqzStateLib`, CTR-PQZ-41) and a debit's `PqzAuth`
+/// that signature as `ownerSig`), `zether-auth` for `PqzRollOver` (`PqzStateLib`, CTR-PQZ-0041) and a debit's `PqzAuth`
 /// (`PqzCore.requireHolder`, P-T16-1), `auditor-consent` for
-/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-43), `metatx` for every other envelope. `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
+/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `metatx` for every other envelope. `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
 pub fn sign_scaas(
     key: &dyn Signer,
     td: &TypedData,
@@ -1242,7 +1242,7 @@ fn name_of(td: &TypedData) -> Option<&str> {
     td.domain().get("name").and_then(Value::as_str)
 }
 
-/// clientkeys `feePolicy` (CTR-MTX-13): known flags and fee kind, NONE carries no fee, FIXED `fee`, PERCENT (≤ 1 %, only with an
+/// clientkeys `feePolicy` (CTR-MTX-0013): known flags and fee kind, NONE carries no fee, FIXED `fee`, PERCENT (≤ 1 %, only with an
 /// amount) ⌊basis · fee / 10^6⌋, at most `max_fee`; a bound fee recipient is the one named, a bound relayer the one named if any.
 fn fee_policy(
     m: &Map<String, Value>,
@@ -1551,7 +1551,7 @@ fn check_op(
     max_window: u64,
 ) -> Result<[u8; 32]> {
     if op == "UAWrapOrder" {
-        return refuse(); // `checkWrapOrder` carries its rules (CLI-SGN-36)
+        return refuse(); // `checkWrapOrder` carries its rules (CLI-SGN-0036)
     }
     // a row of the op table (clientkeys `TYPED_OPS[op]`), never a generic-path struct
     let Some(o) = op_row(op) else { return refuse() };
@@ -1603,7 +1603,7 @@ fn check_op(
     .map_err(|_| Error::PolicyRefused)
 }
 
-/// The selectors never signed as a call (CLI-SGN-34, CLI-SGN-36): moving funds and approvals; clientkeys `NEVER_CALLED`, the
+/// The selectors never signed as a call (CLI-SGN-0034, CLI-SGN-0036): moving funds and approvals; clientkeys `NEVER_CALLED`, the
 /// pay entries in every `PayMeta` form (v2 `(bytes32,string,uint16,bytes)`, gone with T83, and v3).
 fn never_called(selector: &[u8]) -> bool {
     [
@@ -1777,7 +1777,7 @@ fn order_of(
     Ok(o)
 }
 
-/// clientkeys `orderTerms` (CLI-SGN-35): a nonce below 2^128, a fee of at most 1 %, known flags (no ESCROW outside).
+/// clientkeys `orderTerms` (CLI-SGN-0035): a nonce below 2^128, a fee of at most 1 %, known flags (no ESCROW outside).
 fn order_terms(o: &Map<String, Value>, outside: bool) -> Result<()> {
     let nonce = uint(get(o, "nonce"))?;
     if nonce.get(..16).is_some_and(|h| h.iter().any(|b| *b != 0))
@@ -2072,7 +2072,7 @@ fn wrap_order(
     build(ty, name_of(td), sell_token, chain_id, chain_uid, o)
 }
 
-// --- CTR-MTX-26: the payment id commits to its metadata (clientkeys `payMetaParts`, `decodeMetaBody`) ---
+// --- CTR-MTX-0026: the payment id commits to its metadata (clientkeys `payMetaParts`, `decodeMetaBody`) ---
 
 fn word_at(b: &[u8], i: usize) -> Result<U256> {
     b.get(32 * i..32 * i + 32)
@@ -2093,7 +2093,7 @@ fn utf8(b: &[u8]) -> Result<()> {
         .map(|_| ())
         .map_err(|_| Error::PolicyRefused)
 }
-/// clientkeys `decodeMetaBody` (CTR-MTX-26, `PayMeta` v3; the body rules unchanged since v2): the body of `schema` read
+/// clientkeys `decodeMetaBody` (CTR-MTX-0026, `PayMeta` v3; the body rules unchanged since v2): the body of `schema` read
 /// strictly: 0 none; 1 a non-empty UTF-8 note; 2 `abi.encode(string creditorRef, uint64 dueDate)` in canonical form, UTF-8; 3
 /// exactly 96 bytes (a bound call); 4 the ciphertext; any other schema is opaque data (shown as such, never as facts).
 fn decode_meta_body(schema: u16, b: &[u8]) -> Result<()> {

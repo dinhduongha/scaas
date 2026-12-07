@@ -22,7 +22,7 @@ import {ZetherRegFixture} from "../as/confidential/ZetherRegFixture.sol";
 import {Catalogue} from "../helpers/Catalogue.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 
-/// PQP-1 and ZAP-1 on the release that carries both pool fields and builds neither pool (Part S, Task 3): every kind 0-5,
+/// PQP-0001 and ZAP-0001 on the release that carries both pool fields and builds neither pool (Part S, Task 3): every kind 0-5,
 /// 8-13 created through the factory with the fields as the case sets them. A kind with no pool design (0, 1, 8, 9) refuses
 /// either field non-empty; a design's kinds (D_PQZ 4, 5, 12, 13; Zether 2, 3, 10, 11) refuse the other design's field
 /// non-empty (`OFF` there included) with `ConfigFieldForOtherKind(4)`, and read their own: `mode > 2` `PoolConfigInvalid(1)`,
@@ -401,7 +401,7 @@ contract PoolConfigZetherReg11Test is ZetherRegFixture, PoolCases {
     }
 }
 
-/// PQP-1's field order (review X-4): `pqzPool` then `zetherPool`, after `pqzOpening`. The create-config vector's `initArgs`
+/// PQP-0001's field order (review X-4): `pqzPool` then `zetherPool`, after `pqzOpening`. The create-config vector's `initArgs`
 /// (written from `IFactoryToken.TokenConfig` by `CreateConfigKat.t.sol`, every pool field set) decodes, field by field, to
 /// the vector's named `conf.pqzPool` and `conf.zetherPool`, as the node, `ua-rs`, `clientkeys` and the SDK encode them.
 contract PoolConfigFieldOrderTest is Test {

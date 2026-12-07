@@ -32,7 +32,7 @@ contract CoinReenterer {
 }
 
 /// W-Q: from `receive` (inside a guarded unwrap) calls every role, owner, rate and pay entry of the token and records
-/// whether each reverted `Reentrancy` (CTR-MTX-18: one guard over every entry point).
+/// whether each reverted `Reentrancy` (CTR-MTX-0018: one guard over every entry point).
 contract CoinReentersEveryEntry {
     WrappedToken public t;
     uint256 public refused;
@@ -79,7 +79,7 @@ contract CoinReentersEveryEntry {
     }
 }
 
-/// The native-coin leg (CTR-TOK-26): `address(0)`, payable wrap with `msg.value == amount`, CEI payout with all gas,
+/// The native-coin leg (CTR-TOK-0026): `address(0)`, payable wrap with `msg.value == amount`, CEI payout with all gas,
 /// balance mechanics on `address(this).balance`, forced coin is not reserve, no gasless native wrap.
 contract NativeLegTest is V2Fixture {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -151,7 +151,7 @@ contract NativeLegTest is V2Fixture {
         vm.stopPrank();
     }
 
-    /// Fable C-4 (CTR-TOK-04 Change, T2d): the native leg takes `msg.value == used`, never `amount`. At 1e18 wei per unit a
+    /// Fable C-4 (CTR-TOK-0004 Change, T2d): the native leg takes `msg.value == used`, never `amount`. At 1e18 wei per unit a
     /// wrap of 1.5e18 uses 1e18: `msg.value = amount` is `NativeValueMismatch(1.5e18, 1e18)`; `msg.value = used` mints 1,
     /// the reserve 1e18, and the remainder never leaves the sender.
     function test_native_valueIsTheUsedMultiple() public {

@@ -1,6 +1,6 @@
 # PQZ proof path, contract side (group 3h) — design
 
-**Status:** **approved by the owner 2026-11-07; build after 3f (T50) and the registry block T66a (owner 2026-11-08) per the work order (3e → 3g → 3f → T66a → 3h; owner 2026-11-07: 3g before 3f), before 3c.** **BUILT on branch `ua-mtx-merge`** (T19, 2026-11-10): T58 `201d4c95`, `e35d1d16`; T59 `2a1f9d5e`, `0cc72669`, `90d857af`; T60 `6dbb5d3d`, `c9e9575c`; T61 `6fb7a845`, `d4ae676d`; T62 `77e9ddf4`; T63 `39fa296c`, `a6040f9a`; T64 `f2bd37ba`; T65 `7d653925`; UNAUDITED. Rule ids CTR-PQZ-33, -34, -35, CTR-GOV-22, NODE-JOB-24. Written 2026-11-06; revised 2026-11-07 after two independent reviews (Codex: 1 P1, 6 P2,
+**Status:** **approved by the owner 2026-11-07; build after 3f (T50) and the registry block T66a (owner 2026-11-08) per the work order (3e → 3g → 3f → T66a → 3h; owner 2026-11-07: 3g before 3f), before 3c.** **BUILT on branch `ua-mtx-merge`** (T19, 2026-11-10): T58 `201d4c95`, `e35d1d16`; T59 `2a1f9d5e`, `0cc72669`, `90d857af`; T60 `6dbb5d3d`, `c9e9575c`; T61 `6fb7a845`, `d4ae676d`; T62 `77e9ddf4`; T63 `39fa296c`, `a6040f9a`; T64 `f2bd37ba`; T65 `7d653925`; UNAUDITED. Rule ids CTR-PQZ-0033, -0034, -0035, CTR-GOV-0022, NODE-JOB-0024. Written 2026-11-06; revised 2026-11-07 after two independent reviews (Codex: 1 P1, 6 P2,
 1 P3; Fable: 1 P1, 4 P2, several P3; no P0), every item accepted (§15); **revised again 2026-11-07 for the owner's decisions O9–O12:
 `proofStore` has only `NONE` and `LOG`; SSTORE2 proof storage is dropped and its design kept in Appendix A**, and O13 (Q3). No
 owner question is open (§14). Work-order group **3h** of branch `ua-mtx-merge`: plan tasks **T58–T66** in
@@ -21,12 +21,12 @@ identity of `T`, the owner decisions on pending slots and keepers), §15 ((b′)
 narrowed by the owner on 2026-11-07 (O9). The research note calls the earlier form "debit-T"; that name and `legProof` are
 historical only (no per-leg proof exists here).
 
-**Rules this spec applies, not reopens:** [ARCH-POS-13](../../decisions.md#ARCH-POS-13) (never a decryption oracle);
-[CTR-PQZ-06](../../contracts/pq-zero-knowledge.md#CTR-PQZ-06), [CTR-PQZ-07](../../contracts/pq-zero-knowledge.md#CTR-PQZ-07),
-[CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12), [CTR-PQZ-19](../../contracts/pq-zero-knowledge.md#CTR-PQZ-19),
-[CTR-PQZ-23](../../contracts/pq-zero-knowledge.md#CTR-PQZ-23) and the never-lose-ciphertext rule;
-[CTR-MTX-29](../../decisions.md#ctr-mtx-29--every-parameter-is-explicit) (explicit parameters);
-[CTR-GOV-10](../../decisions.md#ctr-gov-10--bit-bands-0-127-one-meaning-128-255-per-application-none-refused) (bit bands); the 3e
+**Rules this spec applies, not reopens:** [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md) (never a decryption oracle);
+[CTR-PQZ-0006](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0006), [CTR-PQZ-0007](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0007),
+[CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012), [CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019),
+[CTR-PQZ-0023](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0023) and the never-lose-ciphertext rule;
+[CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit parameters);
+[CTR-GOV-0010](../../decisions/CTR-GOV-0010.md) (bit bands); the 3e
 spec [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) (bit 23 `TAX`, the router-op pattern, O18's 64,512 B stop line);
 the 3f spec [2026-11-06-attested-verify.md](2026-11-06-attested-verify.md) (`pqzVerifyMode` in `ConfidentialConfig` and slot 0 byte
 22); the 3g spec [2026-11-06-pqz-key-versions.md](2026-11-06-pqz-key-versions.md) (`acct[ua][version]`, `sendCounter[ua]`,
@@ -71,12 +71,12 @@ Written as given; not reopened.
 | C1 | The record is keyed by `(ua, sendCounter)` (the counter before the increment, the one in `entryRef`), not by `entryRef`. Word 0 always carries a set bit, so a written record is never the zero word. | §2.2 |
 | C2 | "Previous blob pointer" is the account's `accBlob` just before `_debit` overwrites it: the blob of the previous debit **of the same `(ua, keyVersion)` account** (a rollover never changes `accBlob`), 0 for its first debit. With `Δp` in word 0, the window of `T` needs no other record (Fable). | §2.2 |
 | C3 | One `memoHash` formula for every debit: `keccak256(memo ‖ ownTag)`, `memo` = `salt ‖ sealedMemo` on a commit-reveal (HASH) transfer, empty otherwise. | §3.3 |
-| C4 | **`ownTag` label `"PQZ/owntag/v1"`**, the HKDF `info` as for the memo key (CTR-PQZ-23's owner-approved `"PQZ/memo/v1"`, the closest analogue: a client-side key from `pqzKeySeed`), the label the no-oracle spec already reserved; `HKDF-SHA256` then `HMAC-SHA256`, pinned by one shared KAT row in `smartcontracts/vectors/ua/pq_kat.json` (Codex C8). | §3.1 |
+| C4 | **`ownTag` label `"PQZ/owntag/v1"`**, the HKDF `info` as for the memo key (CTR-PQZ-0023's owner-approved `"PQZ/memo/v1"`, the closest analogue: a client-side key from `pqzKeySeed`), the label the no-oracle spec already reserved; `HKDF-SHA256` then `HMAC-SHA256`, pinned by one shared KAT row in `smartcontracts/vectors/ua/pq_kat.json` (Codex C8). | §3.1 |
 | C5 | The op blob tail is self-describing from its last byte (`… ‖ P(v_f) ‖ ownTag ‖ kv ‖ u8(n)`); one internal function `rOf` is the single place that reads or writes it. | §3.2 |
 | C7 | The header is the statement's first 640 bytes **as verified**, copied from the verified buffer; P is the calldata proof. In OFFCHAIN mode (3f) P is logged the same way; the verdict is not. | §4.2 |
 | C8 | `proofStore` is a field of `ConfidentialConfig` beside 3f's `pqzVerifyMode`, stored in `PqzStorage` slot 0 byte 23. A non-PQZ kind refuses a non-zero value where T44 refuses a set `pqzVerifyMode` (one shared config check; no Zether body changes). | §4.1 |
 | C9 | **Release discriminator:** a client tells a 3h release by probing `proofStore()` (absent before 3h); vector rows of moved formats carry `"release": "3h"`. No new field. | §9.3 |
-| C10 | Rule ids, next-free at writing: CTR-PQZ-33 (debit record), CTR-PQZ-34 (`ownTag` and the key-version tail), CTR-PQZ-35 (`proofStore`), CTR-GOV-22 (`PQZ_PROOF`), NODE-JOB-24 (the lane's cap); `docs_check.py` confirms at T66. | §12 |
+| C10 | Rule ids, next-free at writing: CTR-PQZ-0033 (debit record), CTR-PQZ-0034 (`ownTag` and the key-version tail), CTR-PQZ-0035 (`proofStore`), CTR-GOV-0022 (`PQZ_PROOF`), NODE-JOB-0024 (the lane's cap); `docs_check.py` confirms at T66. | §12 |
 | C11 | The node does **not** index `PqzDebitProof`'s data (that would be an archive, O5). | §10 |
 
 (C6, the SSTORE2 chunk writer, is in Appendix A; the number is not reused.)
@@ -100,7 +100,7 @@ Written as given; not reopened.
 **Non-goals.** No proof in contract state (O9). No change to `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`), to a relation, a
 statement layout, a transcript or a `proofSystemId`: `memoHash` is a header word the relations do not constrain and `pqz-stmt` does
 not require to be zero on any form (research §15 (b′)), so **no full gate**. No precompile or chainspec change. No Zether change.
-No keeper of P (O5). No client commands (O7). No non-EVM contract (PQZ tokens exist only on EVM, NET-SOR-26). No migration: every
+No keeper of P (O5). No client commands (O7). No non-EVM contract (PQZ tokens exist only on EVM, NET-SOR-0026). No migration: every
 chain is test-only.
 
 ```mermaid
@@ -122,7 +122,7 @@ flowchart LR
 `rollOver`'s for `[cleared, rolled − INLINE_MAX)`. `cleared` and `floor` keep every update they have today (a rollover raises
 `floor` only when `end > floor`), so `floor` still bounds an un-roll to `INLINE_MAX` and `cleared` only marks where the contract
 stops reading; `cleared ≤ floor ≤ rolled ≤ pendingCount` holds. No slot moves. `pqzPending` and `pqzPendingCt` return the entry
-for every `i < pendingCount`. Every other rule of CTR-PQZ-06 is unchanged; in particular a TRIVIAL merge touches only the tail at
+for every `i < pendingCount`. Every other rule of CTR-PQZ-0006 is unchanged; in particular a TRIVIAL merge touches only the tail at
 an index `≥ max(floor, rolled)`, so **a consumed entry never changes** (invariant P1′).
 
 ### 2.2 One record per debit (PP-2)
@@ -181,7 +181,7 @@ ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ sendCounte
 - **`K` is counter-free on purpose:** one key per seed version; the counter, the location and the ciphertext hash are in the MAC's
   message. `K` is independent of `s`, so a check uses no secret key bit (research §15.3).
 - **Counter width:** the full 32-byte statement word `H_SEND_COUNTER` (big-endian `uint256`) as it stands, no width
-  conversion and no bound, as CTR-PQZ-19's `info` (owner 2026-12-02, final: [CTR-PQZ-34's Change](../../decisions.md#ctr-pqz-34--owntag-and-the-key-version-tail-on-every-own-debit-bound-by-memohash); this spec
+  conversion and no bound, as CTR-PQZ-0019's `info` (owner 2026-12-02, final: [CTR-PQZ-0034's Change](../../decisions/CTR-PQZ-0034.md); this spec
   first said `be32` of a counter below 2^32); the message also covers the ciphertext hash, so two tags never share an input.
 - **What it proves:** authorship, not inclusion. A tag match says the holder's seed wrote these bytes, not that they are the
   current state of the account. A client never treats a tag match as the latest state, and a migration's credit (a credit, not an
@@ -201,7 +201,7 @@ ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ sendCounte
   8n`; `v_f` at `len − 33 − 8n − VP`; `R` = the bytes before `v_f`. **`rOf`** (an internal function of `PqzCore`) is the one place
   that computes these: the three `_debit` call sites (`vOff` of the `acc` reference), `transferEntry`, `transferCiphertextHash`
   and the views. The offsets of `u`, every leg and the auditor copies are unchanged, so disclosure (op 4, op 5) is unchanged;
-  `transferEntry(ref) = R` and `transferCiphertextHash(ref) = keccak256(R)` keep their values (CTR-PQZ-23's sender recovery
+  `transferEntry(ref) = R` and `transferCiphertextHash(ref) = keccak256(R)` keep their values (CTR-PQZ-0023's sender recovery
   unchanged).
 
 ### 3.3 Binding (C3)
@@ -266,7 +266,7 @@ no scope. **Valid on kinds 4, 5, 12, 13 only;** every other kind, Zether's inclu
   bit takes no debit away for PQZL tokens (T60 confirms with measured rows) and for any token in `NONE`; a PQZH token frozen in
   `LOG` could lose its largest forms if T60's matrix puts them over 2^24. O13 covers it: the wizard refuses PQZH + `LOG` on a chain
   where the matrix shows a form over a limit, so such a token is never created in that mode. A holder of bit 24 can still switch
-  an existing token to `LOG`; the wizard and the node's lane check (NODE-JOB-24) name the refusal, and the holder can switch back
+  an existing token to `LOG`; the wizard and the node's lane check (NODE-JOB-0024) name the refusal, and the holder can switch back
   while the bit is enabled.
 - **Relayed** through the `GovernanceRouter` (no `mtx` twin on the token, 3e G19): `mtxSetProofStore(UAEnvelope e, address target,
   uint8 next, UASig auth)` over `UASetProofStore(uint8 next)` (typehash pinned); fee mode `NONE`, relayable at fee 0.
@@ -327,7 +327,7 @@ the SCaaS testnet's 200 M block and its node's 64 M `max_gas_per_tx`. The table 
 `pq-zero-knowledge.md` (T66); the creation wizard refuses them for the target chain (O13). On paper: PQZL with `LOG` stays under 2^24 at every set (today
 ≤ 12.89 M plus ≤ 0.69 M); PQZH with `LOG` adds ≈ 2 M to debits near 2^24 under the floor (open until measured).
 
-**`PQZ_DEBIT_MIN_GAS` (O11).** [CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12)'s relay guarantee pins the full
+**`PQZ_DEBIT_MIN_GAS` (O11).** [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)'s relay guarantee pins the full
 relayed transaction of the cheapest PQZL debit (`set.toml` `debit_min_gas` → `PqzSet.PQZ_DEBIT_MIN_GAS`). The pin now includes
 the `LOG` cost of that form (≈ 0.34–0.44 M more on paper), so a job at the pinned minimum succeeds in either mode. T60 measures it
 at the four sets; the pin moves old → new in T60's commit (owner's word, 2026-11-07), regenerated by `gen_set.py`.
@@ -347,7 +347,7 @@ after 3e, 3f, 3g is thin). Stop line **64,512 B** (3e O18): at or above it, in o
 record and event writer as one library function, not inlined twice; (3) the unused levers of 3e, 3f, 3g in their order. Each
 library lever passes the split checklist (DELEGATECALL storage in `scaas.pqz`, `address(this)` the token, `msg.sender`, fixed
 return data, the one `nonReentrant` guard, `LinkClosure` pins). `_above64KiB` is not a fallback. Ceiling 131,072 B runtime,
-262,144 B init on the reset chain (CTR-GOV-19).
+262,144 B init on the reset chain (CTR-GOV-0019).
 
 ## 9. Interface for clients — SPECIFIED
 
@@ -414,7 +414,7 @@ Only what the node already does, plus one refusal and one alert (Fable P2):
 - `typed.rs` rows and the job builder take `own_tag` as a named field of the PQZ debit jobs (old shapes refused by name,
   `HEX_ARGS_REFUSED` unchanged); the router's `UASetProofStore` row and `mtxSetProofStore` selector in the allow-lists, both
   directions, equal to the contract's; the `TokenConfig` encoder of `tests/e2e.rs`.
-- **NODE-JOB-24 (proposed):** at submit the lane reads the token's `proofStore()`, estimates regular + state for the job's form
+- **NODE-JOB-0024 (proposed):** at submit the lane reads the token's `proofStore()`, estimates regular + state for the job's form
   under it, and refuses a job above the lane's per-transaction cap with the named status `PROOF_STORE_OVER_LANE_CAP`, before
   sending; such a job is never reported `dead` while it may still land.
 - The indexer derives `ProofStoreSet` with the governance events and raises it as an alert (as 3e's `TaxRecipientSet`). No archive,
@@ -484,24 +484,24 @@ of another debit, a mode read from the wrong record. Logged per step; summary co
 
 | File | Change |
 |---|---|
-| `docs/contracts/pq-zero-knowledge.md` | §7.1 (the table: pending kept, `debitRec`, `lastDebit`, `proofStore`; the flow); §7.4 (the deletion line and "keeps state from growing by 32 B per credit forever" replaced; the blob tail; `memoHash`); §7.5, §7.6 (no deletion); §7.7 (`memoHash`); §7.8 (views, events); CTR-PQZ-07, -12 (the min-gas pin with `LOG`, O11), -23 text; a "PQZ proof path" section with CTR-PQZ-33, -34, -35, the MPC quorum's dependence on history (§9.6) and **the published table of unsupported combinations** from T60; BUILT only with code and tests |
+| `docs/contracts/pq-zero-knowledge.md` | §7.1 (the table: pending kept, `debitRec`, `lastDebit`, `proofStore`; the flow); §7.4 (the deletion line and "keeps state from growing by 32 B per credit forever" replaced; the blob tail; `memoHash`); §7.5, §7.6 (no deletion); §7.7 (`memoHash`); §7.8 (views, events); CTR-PQZ-0007, -0012 (the min-gas pin with `LOG`, O11), -23 text; a "PQZ proof path" section with CTR-PQZ-0033, -0034, -0035, the MPC quorum's dependence on history (§9.6) and **the published table of unsupported combinations** from T60; BUILT only with code and tests |
 | `docs/contracts/token-wrappers.md` | the bit table: 24 `PQZ_PROOF` |
-| `docs/node/indexer-feeds.md`, `job-api.md`, `submit-lanes.md` | `ProofStoreSet` alert; `own_tag`; NODE-JOB-24 and `PROOF_STORE_OVER_LANE_CAP`; the release note |
+| `docs/node/indexer-feeds.md`, `job-api.md`, `submit-lanes.md` | `ProofStoreSet` alert; `own_tag`; NODE-JOB-0024 and `PROOF_STORE_OVER_LANE_CAP`; the release note |
 | `docs/research/pqz-leg-proof-option.md` | a dated status line: the contract side specified here (SSTORE2 dropped by the owner 2026-11-07), the client side in the no-oracle spec |
 | `smartcontracts/vectors/governance/governance_bits.json` | bit 24 (T61) |
 
 **`decisions.md` entries** (each in full, with status and commits at build):
 
-1. **CTR-PQZ-33 — Debit record: every pending slot kept, one record per debit** (owner O1, R1), with `Δp`, `lastDebit`,
-   `prevCounter`. Change lines on the plan 5h entries that state the deletion (D4's `_debit`, D8's rollover), on CTR-PQZ-07, and a
+1. **CTR-PQZ-0033 — Debit record: every pending slot kept, one record per debit** (owner O1, R1), with `Δp`, `lastDebit`,
+   `prevCounter`. Change lines on the plan 5h entries that state the deletion (D4's `_debit`, D8's rollover), on CTR-PQZ-0007, and a
    note on state spec §5.5.
-2. **CTR-PQZ-34 — `ownTag` and the key-version tail on every own debit, bound by `memoHash`** (owner O2, R2), with C3–C5; a
-   Change line on CTR-PQZ-23: the blob tail, `transferEntry` through `rOf`, and the HASH `memoHash` preimage `salt ‖ sealedMemo ‖
+2. **CTR-PQZ-0034 — `ownTag` and the key-version tail on every own debit, bound by `memoHash`** (owner O2, R2), with C3–C5; a
+   Change line on CTR-PQZ-0023: the blob tail, `transferEntry` through `rOf`, and the HASH `memoHash` preimage `salt ‖ sealedMemo ‖
    ownTag` (was `salt ‖ sealedMemo`; BUNDLE, burn and refresh were 0).
-3. **CTR-PQZ-35 — `proofStore`: `NONE` or `LOG`** (owner O3, O9), with C7, C8; SSTORE2 dropped and why (Appendix A); the
-   unsupported-combination table; a Change line on CTR-PQZ-12 for O11's pin.
-4. **CTR-GOV-22 — `PQZ_PROOF`: bit 24, PQZ kinds, any holder, next-debit effect, disable freezes the value** (owner O4, O10).
-5. **NODE-JOB-24 — the lane refuses a PQZ debit above its cap under the token's `proofStore`** (Fable P2).
+3. **CTR-PQZ-0035 — `proofStore`: `NONE` or `LOG`** (owner O3, O9), with C7, C8; SSTORE2 dropped and why (Appendix A); the
+   unsupported-combination table; a Change line on CTR-PQZ-0012 for O11's pin.
+4. **CTR-GOV-0022 — `PQZ_PROOF`: bit 24, PQZ kinds, any holder, next-debit effect, disable freezes the value** (owner O4, O10).
+5. **NODE-JOB-0024 — the lane refuses a PQZ debit above its cap under the token's `proofStore`** (Fable P2).
 
 For the client side: the no-oracle spec's §4.10 decision (a BUNDLE op 7 has `memoHash = 0`) holds for releases before 3h; a 3h
 release (C9) uses C3's formula; that spec carries its own Change line, and its reserved `ownTag` label is C4's.
@@ -520,7 +520,7 @@ that task (Codex C5); T62 finishes what is left.
 | T60 | `proofStore` `NONE` / `LOG`: config, slot 0 byte 23, the `LOG` event, the record's mode; the `TokenConfig` rows and their readers; **the measurement matrix** (§7), the unsupported-combination table, the `PQZ_DEBIT_MIN_GAS` pin with `LOG` (O11) | T59 | 2.5 |
 | T61 | Bit 24: masks, holders, `setProofStore` (next debit, both directions), the disable freeze, the router op and its typed row and readers, `selector_audit/`, `governance_bits.json` | T60 | 1.5 |
 | T62 | The rest of the vectors: record-word, blob-tail and logged-P rows tagged `"release": "3h"`; any reader not yet moved | T61 | 1 |
-| T63 | Node: `own_tag`, the router row, allow-lists both directions, NODE-JOB-24's lane check, the `ProofStoreSet` alert, the e2e encoder | T62 | 1.5 |
+| T63 | Node: `own_tag`, the router row, allow-lists both directions, NODE-JOB-0024's lane check, the `ProofStoreSet` alert, the e2e encoder | T62 | 1.5 |
 | T64 | Invariants P1–P7 with P1′; mutants M1–M22 (without M12, M19) | T61; beside T62–T63 | 2 |
 | T65 | Integration gate (§11.4): real proofs rebuilt from the interface and verified, every form and negative | T61; beside T62–T64 | 2.5 |
 | T66 | Docs share (lands in T19): §12's files and the five entries | T58–T65 for BUILT | 1 |
@@ -573,12 +573,12 @@ All items accepted. Items about SSTORE2 went with it (O9) and are recorded in Ap
 | Codex C8 (P3) one label, 1,530, no "debit rows fall" | C4 `PQZ/owntag/v1` (the memo key's owner-approved form, already reserved by the no-oracle spec); one KAT in `pq_kat.json`; §7 at 1,530; T58 wording. Its chunk-writer note: Appendix A |
 | Fable P1 SSTORE2 freeze power | Appendix A. With `NONE` / `LOG` only, disabling the bit freezes a value; §5 re-checks that both fit |
 | Fable P2 `PQZ_DEBIT_MIN_GAS` | O11 (owner, 2026-11-07) |
-| Fable P2 node lane cap, alert | §10, NODE-JOB-24, T63 |
+| Fable P2 node lane cap, alert | §10, NODE-JOB-0024, T63 |
 | Fable P2 notice away from SSTORE2 | Appendix A; with `NONE` / `LOG`, both directions at the next debit (O10) |
 | Fable P2 P1′, M16–M20 | §11.2, §11.3 (M19, chunk order, in Appendix A) |
 | Fable P3 `Δp` | in `w0` (16 bits suffice at every set) |
 | Fable P3 CREATE2 chunks keyed by `(blob, i)` | Appendix A |
-| Fable P3 `rOf`, release discriminator, authorship, gas w1 ≈ 0.25 M, kind 13 lever in T58, HKDF and `be32` notes, CTR-PQZ-23 Change line | §3.2, C9, §3.1, §7, §8, §12 |
+| Fable P3 `rOf`, release discriminator, authorship, gas w1 ≈ 0.25 M, kind 13 lever in T58, HKDF and `be32` notes, CTR-PQZ-0023 Change line | §3.2, C9, §3.1, §7, §8, §12 |
 
 ## Appendix A. Superseded: SSTORE2 proof storage (owner 2026-11-07)
 

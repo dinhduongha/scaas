@@ -6,7 +6,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {PoolVerifierTwin} from "./harness/PoolVerifierTwin.sol";
 
-/// @notice zether-pool L2 Task 8 (ZAP-38, ZAP-64's order, §10's proof lengths): the commit-and-prove column in the
+/// @notice zether-pool L2 Task 8 (ZAP-0038, ZAP-0064's order, §10's proof lengths): the commit-and-prove column in the
 ///         PLONK verifier, over L0's test-SRS proofs. UNAUDITED.
 contract PoolPlonkCpTest is Test {
     uint256 constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
@@ -44,7 +44,7 @@ contract PoolPlonkCpTest is Test {
         }
     }
 
-    /// A row's public inputs and columns in ZAP-64's order: `cCpW` (8-15), then `link.cCp` (odd withdraws); the
+    /// A row's public inputs and columns in ZAP-0064's order: `cCpW` (8-15), then `link.cCp` (odd withdraws); the
     /// deposit's `cCp`, its public `leaf, label, D mod r`.
     function _at(string memory j, string memory k, uint8 c)
         internal
@@ -133,7 +133,7 @@ contract PoolPlonkCpTest is Test {
         v.verify(18, pub, cols, proof);
     }
 
-    /// ZAP-38 condition 1 (Codex B-11): a column the opening does not batch.
+    /// ZAP-0038 condition 1 (Codex B-11): a column the opening does not batch.
     function test_refusesCpNotOpened() public {
         (uint256[] memory pub, IZetherToken.G1[] memory cols, bytes memory proof) = _forged("forgedCpNotOpened", 18);
         vm.expectRevert(IZetherPoolVerifier.BadProof.selector);

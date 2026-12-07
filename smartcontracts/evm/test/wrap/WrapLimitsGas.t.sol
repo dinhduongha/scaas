@@ -50,18 +50,18 @@ contract WrapLimitsGasTest is WrapLimitsBase {
         emit log_named_uint("tracked: unwrap later", c4);
         assertEq(b2, a2, "+0: a later wrap with the bits unconfigured");
         assertEq(b4, a4, "+0: a later unwrap with the bits unconfigured");
-        // the pins (group 3l, new): regular gas of the transaction (EIP-8037 state gas apart); fix3 CTR-GOV-28 (the admin
+        // the pins (group 3l, new): regular gas of the transaction (EIP-8037 state gas apart); fix3 CTR-GOV-0028 (the admin
         // entries' selectors move the dispatch tree, nothing in the wrap path): wrap 114,814 -> 114,836, unwrap 113,481 ->
         // 113,436, tracked 135,718 -> 135,740, 135,855 -> 135,877, 140,032 -> 139,987, 140,446 -> 140,401; fix3 owner
         // 2026-11-13 (`renounceRole(uint8,bytes32)`: the dispatch tree again): wrap 114,836 -> 114,814, unwrap 113,436 ->
-        // 113,414, tracked 135,740 -> 135,718, 135,877 -> 135,855, 139,987 -> 139,965, 140,401 -> 140,379; round 3zc (CTR-GOV-30,
+        // 113,414, tracked 135,740 -> 135,718, 135,877 -> 135,855, 139,987 -> 139,965, 140,401 -> 140,379; round 3zc (CTR-GOV-0030,
         // the counter `totalWrapped` and the cap `maxWrapSupply`, two new slots of `scaas.underlying`): a wrap +14,531 to
         // +14,547 (a cold read-modify-write of `totalWrapped` and a cold read of `maxWrapSupply`), an unwrap +12,497 to
         // +12,513 (the read-modify-write of `totalWrapped`; the unwrap reads no cap): wrap 114,814 -> 129,361, unwrap
         // 113,414 -> 125,927, tracked 135,718 -> 150,249, 135,855 -> 150,386, 139,965 -> 152,462, 140,379 -> 152,876;
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0 codegen): wrap 129,361 -> 129,185, unwrap
         // 125,927 -> 125,758, tracked 150,249 -> 150,072, 150,386 -> 150,209, 152,462 -> 152,292, 152,876 -> 152,706;
-        // core-l0 T2d (CTR-TOK-04 Change, owner 2026-12-04: a wrap pulls only the multiple, `WrappedLib._used`): a wrap
+        // core-l0 T2d (CTR-TOK-0004 Change, owner 2026-12-04: a wrap pulls only the multiple, `WrappedLib._used`): a wrap
         // +1,113, the unwrap unchanged: wrap 129,185 -> 130,298, tracked 150,072 -> 151,185, 150,209 -> 151,322
         assertEq(a1, 130_298, "off wrap");
         assertEq(a3, 125_758, "off unwrap");

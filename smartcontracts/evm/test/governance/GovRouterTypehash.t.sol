@@ -71,7 +71,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_DISABLE_FEATURE, 0xdc8093c9b1dce6c2a8fc9ded2a0e2aa5b7f44c8753597044c35eaa37f532716f);
     }
 
-    /// Round 3r R3 (spec 2026-11-10-admin-not-owner.md §4.3, CTR-GOV-23): the three admin ops, `newAdmin` the transfer's word.
+    /// Round 3r R3 (spec 2026-11-10-admin-not-owner.md §4.3, CTR-GOV-0023): the three admin ops, `newAdmin` the transfer's word.
     function test_uaTransferAdminTypehashIsPinned() public pure {
         assertEq(
             T.UA_TRANSFER_ADMIN,
@@ -133,7 +133,7 @@ contract GovRouterTypehashTest is Test {
         );
     }
 
-    /// CTR-GOV-28 (owner 2026-11-13, renounceRole carries the chain word too): the target's chain word signed (was
+    /// CTR-GOV-0028 (owner 2026-11-13, renounceRole carries the chain word too): the target's chain word signed (was
     /// 0x1a32125783655840c2b0717e59159708af35ca4638bf313676e325dd5029c3e1, without `bytes32 chainUid`; its legacy pin below).
     function test_uaRenounceRoleTypehashIsPinned() public pure {
         assertEq(
@@ -283,7 +283,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_CREATE_INSTANCE, 0xbe31ccf5dc917e095cb52e23ebce86c15150159b8b9f145eef2a2c94573b8ba1);
     }
 
-    // ---- plan T32 (regulated-kinds spec §3.1; owner 2026-11-05, CTR-GOV-20): the eight controls of the regulated kinds
+    // ---- plan T32 (regulated-kinds spec §3.1; owner 2026-11-05, CTR-GOV-0020): the eight controls of the regulated kinds
 
     function test_uaFreezeTypehashIsPinned() public pure {
         assertEq(
@@ -368,7 +368,7 @@ contract GovRouterTypehashTest is Test {
     }
 
     /// Group 3h T61 (PQZ proof path spec §5): bit 24 `PQZ_PROOF`'s router op.
-    /// Set-auditor A6 (CTR-GOV-31, spec §8): the router's two bit-32 ops and the new auditor's `AuditorConsent` (the token's
+    /// Set-auditor A6 (CTR-GOV-0031, spec §8): the router's two bit-32 ops and the new auditor's `AuditorConsent` (the token's
     /// domain; `AuditorRules`), each by its type string and its value.
     function test_UASetAuditorTypehashesArePinned() public pure {
         assertEq(
@@ -404,7 +404,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_PROOF_STORE, 0xb52c6ed89b7762888703b3fff1806dba3720c5bc8d527c6ee3015f6e82074771);
     }
 
-    /// Round 3t (CTR-PQZ-36, verifier fee spec §7.2, §8): the admin's verifier fee router op.
+    /// Round 3t (CTR-PQZ-0036, verifier fee spec §7.2, §8): the admin's verifier fee router op.
     function test_uaSetVerifierFeeTypehashIsPinned() public pure {
         assertEq(
             T.UA_SET_VERIFIER_FEE,
@@ -620,7 +620,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_WRAP_MEMBER, 0xbe5bae53702fa711734463078650d651b1b0eb1a62f84a79570d0dcc1af05e3e);
     }
 
-    /// Round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.4; owner naming 2026-11-11): the fifteen admin ops of
+    /// Round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.4; owner naming 2026-11-11): the fifteen admin ops of
     /// `OpenFactory` and `ComplianceRegistry`, `Env` the three publishes' referenced struct (each array the `keccak256` of its
     /// words), a `reason` as `keccak256(bytes(reason))`; `cast keccak` of each string.
     function test_envTypehashIsPinned() public pure {
@@ -776,7 +776,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_COMPLIANCE, 0x5232b6b3723b8837763887a60d51e887dadddf419b869589e816f9c663488ae1);
     }
 
-    /// CTR-GOV-34: the pool exclusions, one op per entry shape, and the PQZ path's member struct.
+    /// CTR-GOV-0034: the pool exclusions, one op per entry shape, and the PQZ path's member struct.
     function test_pqzPoolDigestTypehashIsPinned() public pure {
         assertEq(T.PQZ_POOL_DIGEST_TYPEHASH, keccak256("PqzPoolDigest(uint256 w0,uint256 w1)"));
         assertEq(T.PQZ_POOL_DIGEST_TYPEHASH, 0xf11d57fe809751fb53f9d3e4bc11fe6b890f4420ad8dcb883982b92eb4e4f72b);
@@ -845,7 +845,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_CHAIN_ENTRIES, 0x67b3d46a304b73e23b2d0c0bb6eb5b8016ee67748316c1fcd58d3532af4462b0);
     }
 
-    /// CTR-GOV-27: `setChainEntries`'s named struct, nested in `UASetChainEntries`.
+    /// CTR-GOV-0027: `setChainEntries`'s named struct, nested in `UASetChainEntries`.
     function test_chainEntriesTypehashIsPinned() public pure {
         assertEq(
             T.CHAIN_ENTRIES,
@@ -867,7 +867,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(MetaTxLib.UA_CANCEL_NONCE_TYPEHASH, 0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54);
     }
 
-    /// The keyed cancel (CTR-GOV-33 Change, owner 2026-11-24): `UACancelNonce`'s words with `target` after `from`, no chain word.
+    /// The keyed cancel (CTR-GOV-0033 Change, owner 2026-11-24): `UACancelNonce`'s words with `target` after `from`, no chain word.
     function test_uaCancelNonceForTypehashIsPinned() public pure {
         assertEq(
             T.UA_CANCEL_NONCE_FOR,
@@ -878,7 +878,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_CANCEL_NONCE_FOR, 0xf95871f9b540540086a6c02b3913b94db8c1b97f96855346e198e85ff41f0c4e);
     }
 
-    /// Round 3zc (spec 2026-11-13-burner-wrap-caps.md §3.7, CTR-GOV-30): the admin's two supply-cap ops, the word last.
+    /// Round 3zc (spec 2026-11-13-burner-wrap-caps.md §3.7, CTR-GOV-0030): the admin's two supply-cap ops, the word last.
     function test_uaSetMaxSupplyTypehashIsPinned() public pure {
         assertEq(
             T.UA_SET_MAX_SUPPLY,
@@ -899,7 +899,7 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_MAX_WRAP_SUPPLY, 0x70d8a5c0eb38fe1d35cfcd4a86e0418d74b60bd54341104a655ddfddaecb6dc3);
     }
 
-    /// Round 3zb + 3zc (CTR-GOV-28 Change, owner 2026-11-13, option (2), merged into round 3zb + 3zc; O5 for `UASetWrapLimits`): the 25
+    /// Round 3zb + 3zc (CTR-GOV-0028 Change, owner 2026-11-13, option (2), merged into round 3zb + 3zc; O5 for `UASetWrapLimits`): the 25
     /// structs before `bytes32 chainUid` joined them, legacy pins of retired forms (old → new in the commit): a client or a node
     /// row still signing one signs for no entry.
     function test_holderOpsWithoutTheWordAreLegacyPins() public pure {

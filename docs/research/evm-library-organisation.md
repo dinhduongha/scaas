@@ -380,7 +380,7 @@ Short rules to copy into those task blocks, so their code does not have to move 
 | 4.2 | Source: each entry split into a token stub and an internal body (rule 4); the nine whole-kept entries split (G2); `MtxPipelineLib` / `TradeLib` code as internal for the modules; the module contracts, 3–5 per kind | 6–7 |
 | 4.3 | Deploy: `DeployBase`, `deploy.sh`, `e2e.py`: modules first, their code-hash pins in the release, one public gate per transaction; the factory's release checks extended to modules | 2–3 |
 | 4.4 | Tests: the differential test per entry against today's bodies (return, revert data, logs, slots, calls), layout pins per module, `LinkClosure` rows, mutants (a guard left in a module, `this` or `msg.sender` read wrongly, a stub to the wrong module, `onlyDelegated` dropped, a module storage slot moved) | 4–5 |
-| 4.5 | Gas pins old → new, the four PQZ sets, size gate and baseline, the stop line and CTR-GOV-19's entry, the deploy-gas table of every contract against 60 M | 1.5–2 |
+| 4.5 | Gas pins old → new, the four PQZ sets, size gate and baseline, the stop line and CTR-GOV-0019's entry, the deploy-gas table of every contract against 60 M | 1.5–2 |
 | 4.6 | Docs: `decisions.md` entry, contracts docs, this note's status line | 1 |
 | | **Part 4 in all** | **17–20.5** |
 
@@ -389,7 +389,7 @@ Parts 1–3 keep the plan's estimates (2.5 + 2). Part 3's rebalance should take 
 ## 11. Owner questions
 
 **Owner 2026-11-07: all four answered as recommended** (lever L in its forward form allowed; per-kind modules and their
-release cost accepted; the registry pair rebalanced first; the PQZ calldata cost accepted). Recorded on CTR-GOV-19.
+release cost accepted; the registry pair rebalanced first; the PQZ calldata cost accepted). Recorded on CTR-GOV-0019.
 
 1. **Reuse lever L in its forward form?** T9's levers L and D were deprecated on 2026-11-05; the measured way to 60 M for 11 of the
    12 kinds is L's large form: every body but the ERC-20 core in DELEGATECALL body modules, behind typed stubs (variant A

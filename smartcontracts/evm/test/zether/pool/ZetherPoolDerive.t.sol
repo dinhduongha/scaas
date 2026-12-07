@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 
-/// @notice zether-pool L2 Task 5 (ZAP-5, ZAP-6, ZAP-24): `H_pool`, `poolId` and the label against L0's `derive.json`.
+/// @notice zether-pool L2 Task 5 (ZAP-0005, ZAP-0006, ZAP-0024): `H_pool`, `poolId` and the label against L0's `derive.json`.
 ///         UNAUDITED.
 contract ZetherPoolDeriveTest is Test {
     string derive;
@@ -38,7 +38,7 @@ contract ZetherPoolDeriveTest is Test {
         }
     }
 
-    /// ZAP-6: 222 bits, so `index + 2^32·poolId < r` for every index below `2^32`.
+    /// ZAP-0006: 222 bits, so `index + 2^32·poolId < r` for every index below `2^32`.
     function test_poolIdBelow222Bits() public pure {
         for (uint256 i; i < 64; ++i) {
             uint256 p =
@@ -48,7 +48,7 @@ contract ZetherPoolDeriveTest is Test {
         }
     }
 
-    /// ZAP-24: each field changed alone gives another label, and every label is below `r`.
+    /// ZAP-0024: each field changed alone gives another label, and every label is below `r`.
     function test_labelBindsEachField() public pure {
         (bytes32 c, address t, bytes32 d) = (bytes32(uint256(1)), address(2), bytes32(uint256(3)));
         bytes32 base = ZetherPoolLib._label(c, t, d, ZetherPoolTypes.SOURCE_HIDDEN, 4);

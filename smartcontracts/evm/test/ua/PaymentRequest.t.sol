@@ -11,7 +11,7 @@ import {UARegistryBase} from "./UARegistryBase.sol";
 import {UACall} from "./UACall.sol";
 import {PayAcceptAll} from "./PaymentKem.t.sol";
 
-/// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25b): published payment requests, `setPaymentRequest` and its
+/// ZAP-0054 / PQP-0080 (plan 2026-12-05-pqz-anonymity-l2 Task 25b): published payment requests, `setPaymentRequest` and its
 /// views, families 1 and 2; the typed record against `smartcontracts/vectors/ua/payment_request.json` (clientkeys' rows).
 /// A secp256k1 (0x0108) holder on its real verifier, its key `keccak256(label) mod n` (the vector's).
 contract PaymentRequestTest is UARegistryBase {
@@ -130,7 +130,7 @@ contract PaymentRequestTest is UARegistryBase {
 
     // ----- the write entry -----
 
-    /// ZAP-54's checks in order, each against a request that fails every later one too.
+    /// ZAP-0054's checks in order, each against a request that fails every later one too.
     function test_requestChecks_inOrder() public {
         _kem(1, 1);
         _publish(_req(1, 0));
@@ -281,7 +281,7 @@ contract PaymentRequestTest is UARegistryBase {
         m = UACall.register(big, UAKinds.MSIG, d, _none(), abi.encode(s.members), "");
     }
 
-    /// The pinned layout a payer reads as words (CLI-SDK-10): `UAStore.Layout` slot 30, keyed `(ua, family, token)`, an
+    /// The pinned layout a payer reads as words (CLI-SDK-0010): `UAStore.Layout` slot 30, keyed `(ua, family, token)`, an
     /// array of `{uint64 kemVersion, uint32 k, address sig}` (one word) and `aK` in two words (family 1 the first only).
     function test_layoutRows() public {
         _kem(1, 1);

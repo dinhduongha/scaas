@@ -71,7 +71,7 @@ def member_sigs(items):
 
 
 def members():
-    """16 ML-DSA-65 members sorted by their CTR-UA-04 id: (id, sk, pk, pop for the seeded record)."""
+    """16 ML-DSA-65 members sorted by their CTR-UA-0004 id: (id, sk, pk, pop for the seeded record)."""
     out = []
     for i in range(16):
         sk = mldsa.MLDSA65PrivateKey.from_seed_bytes(k256(b"scaas.t0.member" + bytes([i])))
@@ -84,7 +84,7 @@ MSIG_MSG = k256(b"scaas.t0.msig-pop")  # stands for the msig's uaMessage(MSIG, P
 
 
 def msig(ms, with_keys=False):
-    """(key_data, pop) of an msig over registered members `ms`, threshold = count, weight 1 each (CTR-UA-09, spec §3):
+    """(key_data, pop) of an msig over registered members `ms`, threshold = count, weight 1 each (CTR-UA-0009, spec §3):
     every MemberSig keyData empty (owner ruling 2026-10-30); `with_keys` builds the refused pre-ruling form."""
     n = len(ms)
     kd = (

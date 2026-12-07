@@ -11,7 +11,7 @@ import {Catalogue, instanceEnv} from "../../helpers/Catalogue.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {ZetherFixture, ZUID} from "../helpers/ZetherFixture.sol";
 
-/// @notice zether-pool L2 Task 13 (ZAP-9 "The slot", CTR-TOK-29's Change, owner 2026-12-06): the env takes a fifth
+/// @notice zether-pool L2 Task 13 (ZAP-0009 "The slot", CTR-TOK-0029's Change, owner 2026-12-06): the env takes a fifth
 ///         dependency, `deps[ENV_ZETHER_POOL]` (index 4, the Zether pool's verifier set), and no sixth; a Zether release
 ///         validates four (no pool verifier set published) or five with code at the fifth. UNAUDITED.
 contract PoolEnvCapTest is ZetherFixture {

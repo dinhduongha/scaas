@@ -1,4 +1,4 @@
-# The node's fee file (NODE-JOB-37, docs/node/job-api.md#NODE-JOB-37). node.toml names it once:
+# The node's fee file (NODE-JOB-0037, docs/node/job-api.md#NODE-JOB-0037). node.toml names it once:
 #   fee_file = "node.fee.toml"          # relative to node.toml's directory
 # No secrets here: only the operator's fee policy. A relay fee is never tied to a market price: every rate is the
 # operator's own.

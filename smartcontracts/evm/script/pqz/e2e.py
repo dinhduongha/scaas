@@ -94,7 +94,7 @@ PROOF_STORE = (
     0  # --proof-store log: the PQZ tokens created with proofStore LOG (group 3h T60, pqz-proof-path spec §4.1)
 )
 VERDICT_LIFE = 600  # a verdict's `validUntil`: now + this many seconds (the verifier's own short life, spec §5.1)
-# DeployBase's deterministic CREATE2 deployer (forge-std CREATE2_FACTORY, NET-EVM-05) and salt (`DEPLOY_SALT` env, default
+# DeployBase's deterministic CREATE2 deployer (forge-std CREATE2_FACTORY, NET-EVM-0005) and salt (`DEPLOY_SALT` env, default
 # keccak256("scaas.deploy.v1")): the GovernanceRouter goes the same way (governance spec §3.1)
 CREATE2_DEPLOYER = "0x4e59b44847b379578588920ca78fbf26c0b4956c"
 DEPLOY_SALT = (
@@ -137,7 +137,7 @@ def pqz_key(ua):
     return k
 
 
-# The three-key model's class 3 (CTR-PQZ-37, `offchain-token`): a holder's own key of one token, (ua, token) -> (pk, s, e);
+# The three-key model's class 3 (CTR-PQZ-0037, `offchain-token`): a holder's own key of one token, (ua, token) -> (pk, s, e);
 # filled by whoever registers the record (pq.py's `records`). A token with no entry reads the registry key (class 1).
 SCOPED = {}
 
@@ -191,7 +191,7 @@ UASIG_S, UASIG_T = f"(bytes,bytes,{MEMBER_S}[])", ("t", ["b", "b", ("a", MEMBER_
 PAYKEM_S, PAYKEM_T = (
     f"(uint8,uint64,{KEM_S},{UASIG_S})",
     ("t", ["w", "w", KEM_T, UASIG_T]),
-)  # UAPaymentKemAttr{family, version, kem, sig} (ZAP-54)
+)  # UAPaymentKemAttr{family, version, kem, sig} (ZAP-0054)
 ATTRS_S, ATTRS_T = (
     f"(bytes,bytes32,{KEM_S},bytes32,{PAYKEM_S}[])",
     ("t", ["b", "w", KEM_T, "w", ("a", PAYKEM_T)]),
@@ -350,7 +350,7 @@ def full_register_fits(to, data):
 # ABI (`abi_check`); the signed forms are `NAMED`.
 # group 3g T52: `uint64 keyVersion` after `fromUA` in the three args structs; group 3h T59: `bytes32 ownTag` after `salt` (op 1,
 # op 7) and after `beneficiaryUA` (the burn forms)
-# three-key model (CTR-PQZ-38, -40): `bytes uFrom` after `vAuditor`, then `sealedMemo`, then the two `PqzOpening`s
+# three-key model (CTR-PQZ-0038, -0040): `bytes uFrom` after `vAuditor`, then `sealedMemo`, then the two `PqzOpening`s
 # (mlkemCt, x25519Eph, sealedSeed); all empty on a token without the opening (this script's tokens)
 TRANSFER_S = "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes))"  # IPqzToken.PqzTransferArgs
 OPENING_T = ("t", ["b", "w", "b"])
@@ -655,12 +655,12 @@ def dec_bytes(h, i=0):
 MTX = ("t", ["w", "b", "w", "w", "w", "w", "w", "w", "w"])
 UMTX_S = "(bytes32,bytes,uint256,uint256,uint256,uint32,address,uint256,address)"
 # IFactoryToken.TokenConfig: name, symbol, decimals, features, lockedFeatures, owner, roles, initialSupply, initialHolder, legs,
-# rate, conf, grantDelay, rescueTo, maxSupply, maxWrapSupply (CTR-GOV-30), reg (T25: complianceRegistry, requiredFlags, deniedFlags, termsHash; pay-meta-tax
+# rate, conf, grantDelay, rescueTo, maxSupply, maxWrapSupply (CTR-GOV-0030), reg (T25: complianceRegistry, requiredFlags, deniedFlags, termsHash; pay-meta-tax
 # T39: taxRecipient; empty on
-# the PQZ kinds 4, 5); `owner` and the six `roles` (`burner` last, CTR-GOV-29) are UA ids (bytes32, a native account's address padded: the same word as
-# the address it was, CTR-GOV-01 Change)
+# the PQZ kinds 4, 5); `owner` and the six `roles` (`burner` last, CTR-GOV-0029) are UA ids (bytes32, a native account's address padded: the same word as
+# the address it was, CTR-GOV-0001 Change)
 # (group 3f: `conf` ends pqzVerifyMode, pqzVerifierUA, pqzVerifierFixed; group 3h T60: then proofStore; round 3t: then
-# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening; PQP-1, ZAP-1: then pqzPool, zetherPool)
+# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening; PQP-0001, ZAP-0001: then pqzPool, zetherPool)
 POOL_PQZ = ("t", ["w"] * 7 + [("a", "w"), "w"])  # mode .. auditorLink, denominations, maxFee
 POOL_ZETHER = ("t", ["w", ("a", "w")] + ["w"] * 5)  # mode, denominations, ragequitMode .. depositProofSystem
 NO_POOLS = [[0] * 7 + [[], 0], [0, []] + [0] * 5]  # both pools off on this release (every field zero)
@@ -693,7 +693,7 @@ ENV_S = "(address,address,bool,address[],bytes32[],address[],bytes32[])"
 
 
 def ua_binding(tok, at, m):
-    """CTR-PQZ-21, R36: the binding a relayed proof folds on the merged entries and `mtxExecute`, for every subject: tag
+    """CTR-PQZ-0021, R36: the binding a relayed proof folds on the merged entries and `mtxExecute`, for every subject: tag
     `SCAAS-PQZ-UA-ENVELOPE-V1`, `at` = (chainId, chainUid), the token, then the `UAMetaTransaction` `m` but `data`, `from` a
     `bytes32` id (an EOA's address zero-padded), an unbound `relayer` / `feeRecipient` as 0 (`PqzLayer._uaEnvelopeBinding`)."""
     who, _, batch, nonce, until, mode, rel, fee, frec = m
@@ -718,11 +718,11 @@ def ua_binding(tok, at, m):
     )
 
 
-# ------------------------------------------------------------------ release deploy gate (C5-1, NET-EVM-06)
+# ------------------------------------------------------------------ release deploy gate (C5-1, NET-EVM-0006)
 
 
 def release_runtime(name, base):
-    """`name`'s runtime size in the size baseline `base` (one file a source directory, ARCH-POS-41), read by the size
+    """`name`'s runtime size in the size baseline `base` (one file a source directory, ARCH-POS-0041), read by the size
     gate's loader: a row in two files or a directory inside refuses (review X-4); no row, the EIP-170 size."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import size_gate
@@ -737,7 +737,7 @@ def require_release_gas(name):
     """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline/;
     a contract under the EIP-170 limit is priced at 24,576 B), on top of the regular gas that EIP-7825 caps at 2^24.
     Refuses before sending when the chain's actual block gas limit cannot hold it (as DeployBase._requireReleaseGas): the
-    SCaaS testnet's gate (Q4 of CTR-MTX-30, R40). A public chain's gate (`RELEASE_GAS_GATE=public`) takes the release
+    SCaaS testnet's gate (Q4 of CTR-MTX-0030, R40). A public chain's gate (`RELEASE_GAS_GATE=public`) takes the release
     transaction's regular and EIP-8037 state gas apart, which `eth_estimateGas` does not give: it is DeployBase's (a forge
     script on the chain's fork), and this script refuses it by name."""
     gate = os.environ.get("RELEASE_GAS_GATE", "testnet")
@@ -998,8 +998,8 @@ def ua_msg(kind, purpose, digest):
 
 
 def ml_sig(pq, signer, purpose, digest):
-    """`UASig{keyData: "", signature, members: []}` (a stored kind, CTR-UA-17), the ML-DSA signature over `pq_msg =
-    keccak256(TAG ‖ ua_msg)` (CTR-UA-23): the registry's `requireAuthorized` form (typed-signing R1)."""
+    """`UASig{keyData: "", signature, members: []}` (a stored kind, CTR-UA-0017), the ML-DSA signature over `pq_msg =
+    keccak256(TAG ‖ ua_msg)` (CTR-UA-0023): the registry's `requireAuthorized` form (typed-signing R1)."""
     m = ua_msg(signer.kind, purpose, digest)
     return [b"", pq.ml_sign(44 if signer.kind == MLDSA44 else 65, signer.seed, kc(TAG[signer.kind], m)), []]
 
@@ -1603,7 +1603,7 @@ def self_test():
 
 
 def size_baseline_rows():
-    """Review X-4 (ARCH-POS-41): the release gate's size row comes through the size gate's own loader, so a row in two
+    """Review X-4 (ARCH-POS-0041): the release gate's size row comes through the size gate's own loader, so a row in two
     files of size-baseline/ refuses the run instead of taking the later file's (the control: one file, its row)."""
     import tempfile
 
@@ -1697,7 +1697,7 @@ def run(kd, kr, ke):
     check(chain == 22779, "chain id 22779")
     book = deploybook.resolve(
         chain, g["hash"]
-    )  # NET-EVM-13: the book's key before anything is sent (a copy: DEPLOY_NAME)
+    )  # NET-EVM-0013: the book's key before anything is sent (a copy: DEPLOY_NAME)
     sd, sr, se = Sender(kd), Sender(kr), Sender(ke)
     VERIFIER[0] = sd
     kn = lambda k: f"key {k}" if k < 1 << 16 else "a key from E2E_KEYS"  # a genesis test key number, never a real key
@@ -1772,11 +1772,11 @@ def run(kd, kr, ke):
         label="UARegistry gen 1",
     )
     REG[0] = reg
-    # plan T11 (CTR-GOV-15 Change): a GovernanceRouter (chain_uid, registry, SmartKeyAccount implementation 0, Hedera false)
+    # plan T11 (CTR-GOV-0015 Change): a GovernanceRouter (chain_uid, registry, SmartKeyAccount implementation 0, Hedera false)
     # before every release, each env naming it as govRouter. By CREATE2 as DeployBase (governance spec §3.1); on this run's
     # own registry (it carries the pqz-mlwe kind, the deploy JSON's has none), so it is not the deploy JSON's router: the
     # node lists both in `governance_routers` (RUNBOOK); JSON key `governance_router` of deployments/<key>-pqz.json
-    # G1 / G-3 (CTR-GOV-33): the factory first, the router naming it (its fifth argument), then configureChain, which
+    # G1 / G-3 (CTR-GOV-0033): the factory first, the router naming it (its fifth argument), then configureChain, which
     # refuses a router whose factory() is not this factory
     fac = D.deploy("OpenFactory", encs(["w"], [sd.addr]))
     router = D.deploy2(
@@ -1785,7 +1785,7 @@ def run(kd, kr, ke):
     # plan 5g-Z2: the factory (notice period 0 here) deploys every release itself: env version 1 of each kind
     # (factory, chain_uid, registry, SmartKeyAccount implementation 0, Hedera false, deps, the linked libraries with
     # their code hashes, the GovernanceRouter above (the PQZ kinds link the four PqzStateLib / PqzTransferLib / PqzBurnLib / PqzViewLib, plan 5h D14,
-    # each deployed once by D.lib; the PQZ kinds' one dependency is this run's PqzKeyVerifier, CTR-ZTH-20), then the release
+    # each deployed once by D.lib; the PQZ kinds' one dependency is this run's PqzKeyVerifier, CTR-ZTH-0020), then the release
     # from the init code without arguments on env 1, named explicitly (owner 2026-10-20; the factory appends
     # envVersion, env, implArgs)
     # chain-neutral releases (plan T71): the registrar the only constructor argument, then this chain's values once
@@ -1950,7 +1950,7 @@ def run(kd, kr, ke):
 
     def msig_ua(name, seed):
         """A PQZ holder that is an msig (UA-8, TS-D10): 2-of-2 over two new ML-DSA-65 UAs, sorted by id, `registerMsig` with their
-        PoP signatures; both sign its `UASig`s. No KEM key (CTR-UA-32, plan T66a: an msig holds none; a sender seals to each
+        PoP signatures; both sign its `UASig`s. No KEM key (CTR-UA-0032, plan T66a: an msig holds none; a sender seals to each
         member's own key): the registry refuses one, `UAKemHolder`, checked here before the registration."""
         ms = sorted((ml_ua(f"{name}-m{i}", MLDSA65, sk(f"ml-{name}{i}")) for i in range(2)), key=lambda u: u.ua)
         keyData = hb(_ck("msig", threshold=2, members=[dict(kind=MLDSA65, id=js(m.ua), weight=1) for m in ms]))
@@ -2039,7 +2039,7 @@ def run(kd, kr, ke):
     # op 7 decoys (P6g op 7): five more PQZ holders
     DEC = [pqz_ua(f"decoy{i}", sk(f"pqz-decoy{i}"), sk(f"ml-decoy{i}")) for i in range(5)]
 
-    # secp256k1 (ECDSA, 0x0108; CTR-UA-06, owner 2026-10-17): a secp256k1 key registers a derived id, separate from
+    # secp256k1 (ECDSA, 0x0108; CTR-UA-0006, owner 2026-10-17): a secp256k1 key registers a derived id, separate from
     # its EOA address and the same on every chain
     seck = int.from_bytes(sk("secp256k1"), "big") % 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
     x, y = _mul(seck)
@@ -2070,7 +2070,7 @@ def run(kd, kr, ke):
     except RuntimeError:
         check(True, "secp256k1 signature over another digest is refused (UAUnauthorized)")
 
-    # the per-kind list (CTR-UA-29, owner 2026-10-17): every UA of a kind in registration order; dave (registered after
+    # the per-kind list (CTR-UA-0029, owner 2026-10-17): every UA of a kind in registration order; dave (registered after
     # carol, before the decoys) joins the 0x0131 list at his ML-DSA-65 register and the 0x0142 list when storePqzPop
     # proves his key (setPqzKey alone lists nothing, UA8-D8; first real-node run 2026-10-31: fs3 Task 13)
     for kind, uas in (
@@ -2130,7 +2130,7 @@ def run(kd, kr, ke):
             0,
             0,
         ]  # round 3t: verifierFee, verifierFeeMax (no fee: the e2e's OFFCHAIN verifier is its own deployer)
-        # three-key model (CTR-PQZ-37): pqzOwnKey, pqzOpening; OFFCHAIN without the opening is class offchain-token, whose
+        # three-key model (CTR-PQZ-0037): pqzOwnKey, pqzOpening; OFFCHAIN without the opening is class offchain-token, whose
         # holders need records of the token (ponytail: --zero-dep registers none yet; step 7c's matrix covers the classes)
         mode += [1, 0] if ZERO_DEP else [0, 0]
         c = [
@@ -2166,7 +2166,7 @@ def run(kd, kr, ke):
         D.addr[sym] = t
         return t
 
-    # the leg: a plain ERC-20 (SCaaS tokens give no allowance to an EOA, CTR-TOK-01); test/helpers/Mocks.sol
+    # the leg: a plain ERC-20 (SCaaS tokens give no allowance to an EOA, CTR-TOK-0001); test/helpers/Mocks.sol
     tusd = D.deploy("MockERC20", encs(["b", "b", "w"], ["Test USD", "tUSD", 6]), src="Mocks", label="tUSD (MockERC20)")
     sd.send(tusd, cd("mint(address,uint256)", ["w", "w"], sd.addr, 10**12), "tUSD mint")
     t1 = create(
@@ -2569,7 +2569,7 @@ def rotation(pq, s, reg, C, dave, payer, sk):
     `UAPqzKeyVersion`)`); a credit after the rotation lands in (dave, 1); the migration (op 1 from (dave, 0) to dave, proved with
     s_0) moves the version-0 balance; the receiver disclosure of the migration checks version 1's key (`keyVersion` 1). Real
     proofs on the local chain; never the live testnet stack. `C` is pqUSD (auditor FULL): each transfer carries the auditor
-    leg (CTR-PQZ-24 / CTR-ZTH-49: on FULL an opt-out reverts `AuditorRequired`)."""
+    leg (CTR-PQZ-0024 / CTR-ZTH-0049: on FULL an opt-out reverts `AuditorRequired`)."""
     log("\n## 6c. a PQZ key rotation (group 3g): version 1, a credit to it, the migration, the disclosure by version")
     transfer(pq, s, C, payer, dave, ZERO32, 3, True, f"{payer.name}→dave 3 before the rotation (version 0)")
     pk1, s1, e1, _ = K.keygen(sk("pqz-dave-v1"))
@@ -2636,8 +2636,8 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     salt = os.urandom(16)
     sealed = (
         os.urandom(2 + 40 * 1) if compact else b""
-    )  # op 7's encoding, M = 1 (CTR-PQZ-23); ponytail: body random (stored unread);
-    # the CTR-ZTH-50 HKDF memo is the client's (P6h)
+    )  # op 7's encoding, M = 1 (CTR-PQZ-0023); ponytail: body random (stored unread);
+    # the CTR-ZTH-0050 HKDF memo is the client's (P6h)
     tx = FEE if ben != b"\0" * 32 else 0
     ben_ua = ben.ua if isinstance(ben, UA) else ben
     blen = K.CT_BYTES + K.V_BYTES * (2 if aud_on else 1)
@@ -2737,7 +2737,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
 
 
 def fee_word(stmt):
-    """Round 3t (CTR-PQZ-36, spec §12): a debit's fee from the statement the token's view built, header word 256 (`txFee + vf
+    """Round 3t (CTR-PQZ-0036, spec §12): a debit's fee from the statement the token's view built, header word 256 (`txFee + vf
     (+ M·d)`), never this script's own sum."""
     return int.from_bytes(stmt[256:288], "big")
 
@@ -2783,7 +2783,7 @@ def multi_args(p, frm, ben, decoy, salt, uas, g, aud_on, out, sealed, kv=0):
 
 
 def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None, send=True):
-    """An op 7 transfer (CTR-PQZ-26) at `p = pendingCount`, legs [(UA, amount)] (decoys: amount 0), proved over the
+    """An op 7 transfer (CTR-PQZ-0026) at `p = pendingCount`, legs [(UA, amount)] (decoys: amount 0), proved over the
     token's own statement; header fee word `txFee + vf + M · decoyFee` (round 3t: the view's word 256; the proof binds the
     decoyFee); returns (receipt, entryRef, bundle, enc). `signed` as in `transfer`. `send=False`: nothing sent, returns
     (None, (args, proof, auth, hint, verdict), None, enc) to re-encode (round 3t: the split case, Fable P1-1)."""
@@ -3072,7 +3072,7 @@ def header_of(tok, ua, k, r, txh, form, aud, m):
     d = calldata(txh)
     x = arg(CALL_T[form], d, 0)
     fee = u_(words(call(tok, cd("confidentialFee()", [])))[0])
-    # round 3t (CTR-PQZ-36): an OFFCHAIN token's verifier fee is in the word (`txFee + vf (+ M·d)`) and, direct, in the
+    # round 3t (CTR-PQZ-0036): an OFFCHAIN token's verifier fee is in the word (`txFee + vf (+ M·d)`) and, direct, in the
     # transfer's binding (TAG_DIRECT_MODE_VF, Fable P1-1); the fee read now is the fee of the debit (e2e never changes it)
     vc = words(call(tok, cd("pqzVerifyConfig()", [])))
     off, vf = u_(vc[0]) == 1, u_(vc[7])
@@ -3447,7 +3447,7 @@ CTX = [None, None]  # chainId, chainUid of this run (set by set_ctx only)
 
 def set_ctx(chain, block0):
     """This run's chain: CTX = [chain id, chain_uid], the word derived from the RPC's block 0 hash and the chain id
-    (NET-ALL-22, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word."""
+    (NET-ALL-0022, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word."""
     if not block0 or int(block0, 16) == 0:
         raise SystemExit(f"BLOCK0_MISSING: the RPC gave no block 0 hash for chain {chain} ({block0!r})")
     CTX[:] = [chain, bytes.fromhex(deploybook.chain_uid(block0, chain)[2:])]

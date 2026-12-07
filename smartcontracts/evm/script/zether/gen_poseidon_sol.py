@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""`src/zether/pool/PoseidonBls.sol` (ZAP-27's Solidity side, Zether pool L2 plan Task 3) from L0's Grain constants.
+"""`src/zether/pool/PoseidonBls.sol` (ZAP-0027's Solidity side, Zether pool L2 plan Task 3) from L0's Grain constants.
 
 The constants are `clients/zether-prover/pool/gen_poseidon.py`'s `grain()` (the Grain LFSR, equal to the reference
 `poseidonperm_x5_255_3.sage`); this script only renders them as unrolled Yul and computes the empty subtrees

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Sign after confirm (CLI-SDK-36, owner 2026-11-27): every write but a message is built for the user's review and returned
+//! Sign after confirm (CLI-SDK-0036, owner 2026-11-27): every write but a message is built for the user's review and returned
 //! as a [`Prepared`], unsigned: the record's fields as the SDK will sign them and, for the payer's own transaction, the SDK's
 //! quote of its call before the signature (`quote_app_call`). [`PqChat::confirm`] makes the one signing call, on the user's
-//! confirm only; a `Prepared` dropped signed nothing. A message keeps CLI-PQC-04's form: the send is its confirm. After the
+//! confirm only; a `Prepared` dropped signed nothing. A message keeps CLI-PQC-0004's form: the send is its confirm. After the
 //! confirm, a paid call is sent on that confirm only when its fresh quote is within the reviewed one
-//! ([`Confirmed::within_review`], the rule of CLI-PQV-18); otherwise the front-end shows the fresh quote and asks again.
-//! A relayed topic write (CLI-PQC-18 F3) costs its author nothing: nothing to compare. UNAUDITED.
+//! ([`Confirmed::within_review`], the rule of CLI-PQV-0018); otherwise the front-end shows the fresh quote and asks again.
+//! A relayed topic write (CLI-PQC-0018 F3) costs its author nothing: nothing to compare. UNAUDITED.
 use crate::net::{Signature, Unsigned};
 use crate::topics::At;
 use crate::{PqChat, PqChatError};
@@ -14,7 +14,7 @@ use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay};
 use scaas_sdk::op::{KeyRef, ReviewField};
 use serde_json::{json, Value};
 
-/// A write built for the user's review and not signed (CLI-SDK-36). It holds no key: the record's fields, its ciphertexts
+/// A write built for the user's review and not signed (CLI-SDK-0036). It holds no key: the record's fields, its ciphertexts
 /// and key handles only. Read-only: what [`PqChat::confirm`] signs is what the review showed.
 pub struct Prepared<W> {
     pub(crate) unsigned: Unsigned,
@@ -47,7 +47,7 @@ pub struct Confirmed<O> {
 }
 
 impl<O> Confirmed<O> {
-    /// CLI-PQV-18's rule for `fresh`, the one call this confirm covers (`Built.call`, `TreeCreated.call`, or the
+    /// CLI-PQV-0018's rule for `fresh`, the one call this confirm covers (`Built.call`, `TreeCreated.call`, or the
     /// `Sent::Call` of [`PqChat::dispatch`] of this write): it may be sent on the confirm already given only when its payer
     /// is the reviewed one and its `max_cost` at most the reviewed `max_cost`. `false` without a reviewed quote (relayed, a
     /// tree commit, unquoted) or when a figure does not parse: the front-end then shows `fresh` and sends only on a second
@@ -80,7 +80,7 @@ pub trait Then: Send + Sync {
 }
 
 impl PqChat {
-    /// Signs `p` on the user's confirm of its review (CLI-SDK-36): the write's checks before the signature, the one signing
+    /// Signs `p` on the user's confirm of its review (CLI-SDK-0036): the write's checks before the signature, the one signing
     /// call ([`crate::net::Net::sign`]), then the write's output. Nothing is signed before this call.
     pub async fn confirm<W: Then>(&self, p: Prepared<W>) -> Result<Confirmed<W::Out>, PqChatError> {
         p.then.before(self).await?;
@@ -158,7 +158,7 @@ impl PqChat {
     }
 }
 
-/// How a write reaches the chain: relayed by the chain's gateways, fee 0 (the default of a topic write, CLI-PQC-18 F3), or
+/// How a write reaches the chain: relayed by the chain's gateways, fee 0 (the default of a topic write, CLI-PQC-0018 F3), or
 /// the payer's own transaction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Path {

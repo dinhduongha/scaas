@@ -320,7 +320,7 @@ impl World {
         }
     }
 
-    /// `call` landed (nothing whose regular gas is quoted above 2^24 is sent: EIP-7825 under EIP-8037, ARCH-POS-33).
+    /// `call` landed (nothing whose regular gas is quoted above 2^24 is sent: EIP-7825 under EIP-8037, ARCH-POS-0033).
     pub async fn land(&self, call: AppCall) {
         let regular = call.quote.quote.regular_gas;
         assert!(

@@ -352,8 +352,8 @@ pub fn relay_pay_ix(p: &Pay) -> Ix {
     pay_ix(p, &Entry::Pay)
 }
 
-/// Lối vào của job (cùng `MetaOp` `pay`, cùng 14 account): `relay_pay`, `relay_pay_meta` (CTR-MTX-26) hoặc `relay_fee`
-/// (CTR-MTX-27: target program + account của nó sau 14 account, `recipient` = lane ở open mode).
+/// Lối vào của job (cùng `MetaOp` `pay`, cùng 14 account): `relay_pay`, `relay_pay_meta` (CTR-MTX-0026) hoặc `relay_fee`
+/// (CTR-MTX-0027: target program + account của nó sau 14 account, `recipient` = lane ở open mode).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     Pay,
@@ -481,13 +481,13 @@ pub fn pay_ix(p: &Pay, e: &Entry) -> Ix {
     }
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 / -27 (spec §6.2, §7.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
 fn keccak(parts: &[&[u8]]) -> Key {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the program's `meta_pay_id`.
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the program's `meta_pay_id`.
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> Key {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
@@ -497,7 +497,7 @@ pub fn pay_lane(p: &Key) -> Key {
     keccak(&[b"scaas.pay.lane", p])
 }
 
-/// CTR-MTX-27 call bytes: `target ‖ u8 n ‖ (pubkey ‖ is_signer ‖ is_writable)×n ‖ data`.
+/// CTR-MTX-0027 call bytes: `target ‖ u8 n ‖ (pubkey ‖ is_signer ‖ is_writable)×n ‖ data`.
 pub fn relay_call(target: &Key, accounts: &[Meta], data: &[u8]) -> Vec<u8> {
     let mut c = target.to_vec();
     c.push(accounts.len() as u8);
@@ -528,7 +528,7 @@ pub struct RelayFeePolicy {
     pub router: Option<Key>,
     pub tokens: Vec<Key>,
     pub params: crate::config::RelayParams,
-    /// The fee file's token tables (NODE-JOB-37), `rate` in lamports per base unit: a fee that must also pay a
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in lamports per base unit: a fee that must also pay a
     /// first-use lane PDA's rent is converted at it ([`rent_covered`]).
     pub fees: HashMap<Key, crate::config::TokenFee>,
 }
@@ -539,7 +539,7 @@ pub const LANE_PDA_SPACE: u64 = 8 + 8 + 8 + 32;
 /// T17 (fee covers cost, controller ruling 2026-10-28): a relay-fee payment always runs on a fresh pay lane
 /// (`payLane(ref)`), so its `LanePda` is usually created by this transaction and the lane (fee payer) pays its rent.
 /// When the PDA does not exist yet (`rent` = its rent-exempt minimum) and the fee is the node's (open mode or bound
-/// to the lane) and its token's rule sets `convert = true` (NODE-JOB-37), the fee at its `rate` must cover that rent;
+/// to the lane) and its token's rule sets `convert = true` (NODE-JOB-0037), the fee at its `rate` must cover that rent;
 /// no conversion, no check. A sponsored job (bound elsewhere, `relay_bound_payee`) is the node's own choice.
 /// ponytail: the lane PDA only (the program refunds it to `rent_payer` on prune); a first-use recipient ATA or a
 /// lazily opened Account is not priced, add them here when they matter.
@@ -628,7 +628,7 @@ pub fn entry(
     let kind = crate::adapter::op_kind(o, &crate::adapter::PAY_KINDS)?;
     let marker = relay_fee_marker(program);
     if kind != Some("relay_fee") && (op.to == marker || op.to == *program) {
-        // CTR-MTX-27: nobody signs for the marker PDA or the program id, so coins paid there are stranded
+        // CTR-MTX-0027: nobody signs for the marker PDA or the program id, so coins paid there are stranded
         bail!(
             "a plain pay to the relay-fee router / marker {} is refused",
             b58(&op.to)
@@ -1082,7 +1082,7 @@ pub fn normalize(
         out["amount"] = json!(u64::from_le_bytes(body[96..104].try_into().ok()?).to_string());
         out["entry_ref"] = json!(hx(&k32(104)?));
     } else if disc == discriminator("event", "PaymentMeta") && body.len() >= 68 {
-        // CTR-MTX-26 / -27: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
+        // CTR-MTX-0026 / -0027: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
         let n = u32::from_le_bytes(body[64..68].try_into().ok()?) as usize;
         if body.len() != 68 + n {
             return None;
@@ -1401,7 +1401,7 @@ impl SolanaAdapter {
         })
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T16b): `build`'s reads, failed over: endpoint 0, then each next endpoint of this
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T16b): `build`'s reads, failed over: endpoint 0, then each next endpoint of this
     /// cluster (`getGenesisHash`) not behind the slot endpoint 0 last showed. Any error answer is the endpoint's failure, as
     /// endpoint 0's was in `build`; what a failover endpoint's simulation refuses `build` requeues.
     async fn read(&self, method: &str, params: Value) -> Result<Value> {
@@ -1801,7 +1801,7 @@ impl ChainAdapter for SolanaAdapter {
             classify_landed(&st["err"], st["slot"].as_u64().unwrap_or(0))
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -2778,7 +2778,7 @@ mod tests {
         );
     }
 
-    // CTR-MTX-26 / -27 vectors: `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json` and `programs/scaas/tests/vectors.rs`
+    // CTR-MTX-0026 / -0027 vectors: `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json` and `programs/scaas/tests/vectors.rs`
     // (`gen_vectors.py` `relay_fee_vectors`); the marker and the two instruction-data hashes are pinned in the program's
     // `tests/relay_fee.rs` too.
     const MARKER: &str = "9wtnhXbQazahGQXbNLD5ZAERPfzmvFvC2mYwCRjPvT5t";
@@ -3480,7 +3480,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T16b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T16b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -3603,7 +3603,7 @@ mod tests {
         );
     }
 
-    /// ARCH-POS-15: `build`'s reads fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1 of another
+    /// ARCH-POS-0015: `build`'s reads fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1 of another
     /// cluster is never asked anything but its genesis. A refusal endpoint 1's simulation answers is no verdict: transport
     /// (`FAILOVER_ANSWER`); the same refusal from endpoint 0 is the job's (`Revert`).
     #[tokio::test]
@@ -3643,7 +3643,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at confirmed slot 200 (or its head there), endpoint 1, at slot 100, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn solana_a_mined_status_and_the_head_raise_the_floor() {
@@ -3683,7 +3683,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn solana_endpoint_0_of_another_network_answers_no_read() {

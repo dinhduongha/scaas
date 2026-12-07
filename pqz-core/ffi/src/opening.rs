@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Opening tokens (spec "three-key model" K3-4, K3-6, K3-6b, K3-7; feature `prove`): split randomness, the sealed
+//! Opening tokens (spec "three-key model" K3-0004, K3-0006, K3-0006b, K3-0007; feature `prove`): split randomness, the sealed
 //! opening and the holder check. UNAUDITED.
 //!
 //! ```text
@@ -20,7 +20,7 @@
 //! The holder check ([`check_recipient`], [`check_auditor`]) takes public bytes and the opening KEM seed only: the PQZ
 //! secret `s` is never an input, and every failure is the one outcome (`None` / [`AuditorOutcome::Unreadable`]): no
 //! error detail leaves. A check that did not run (a fault of this process: the PQZL worker or memory) is
-//! `Err(NodeFault)`, which is no outcome at all, never a skip a wallet may mark (early audit 2026-12-02, PQH-1). There is no entry that decrypts an opening token's credit with `s`. The KEM is CTR-UA-32's
+//! `Err(NodeFault)`, which is no outcome at all, never a skip a wallet may mark (early audit 2026-12-02, PQH-1). There is no entry that decrypts an opening token's credit with `s`. The KEM is CTR-UA-0032's
 //! scheme 1 with fixed randomness (`encaps` as ua-rs `wallet/kem.rs`); ML-KEM's implicit rejection and a small-order
 //! X25519 point both end in the same outcome. Timing: the check stops at the first failing step (local work only; the
 //! wallet reports nothing but the outcome).
@@ -43,7 +43,7 @@ use shake::{ExtendableOutput, Shake256, Update, XofReader};
 type Dk = ml_kem::DecapsulationKey<MlKem1024>;
 type Ek = ml_kem::EncapsulationKey<MlKem1024>;
 
-/// `kemPk` (CTR-UA-32 scheme 1): `0x01 ‖ ek ‖ pk_X`.
+/// `kemPk` (CTR-UA-0032 scheme 1): `0x01 ‖ ek ‖ pk_X`.
 pub const KEM_PK: usize = 1601;
 pub const MLKEM_CT: usize = 1568;
 pub const SEALED: usize = 48;
@@ -70,12 +70,12 @@ fn shake(parts: &[&[u8]], out: &mut [u8]) {
     h.finalize_xof().read(out);
 }
 
-/// The leg seed (K3-4).
+/// The leg seed (K3-0004).
 pub fn leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pk_t: &[u8; PK_BYTES]) -> [u8; 32] {
     pl::enc_leg_seed(seed_enc, to_ua, &keccak(&[&pk_t[..]]))
 }
 
-/// An op 1 encryption with split randomness (K3-4): `own` = `(u_f, [v_f])` under `seed_enc`, `leg` = `(u, [v_t,
+/// An op 1 encryption with split randomness (K3-0004): `own` = `(u_f, [v_f])` under `seed_enc`, `leg` = `(u, [v_t,
 /// (v_a)])` under `seed_leg`. `seed_leg` is cleared on drop (each `Enc` clears its own short vectors).
 pub struct Split {
     pub own: pl::Enc,
@@ -117,7 +117,7 @@ pub fn enc_split(
     (s.own.u != s.leg.u).then_some(s)
 }
 
-/// The opening's encapsulation coins (K3-6): `m ‖ e`.
+/// The opening's encapsulation coins (K3-0006): `m ‖ e`.
 pub fn coins(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> [u8; 64] {
     let mut c = [0u8; 64];
     shake(
@@ -132,7 +132,7 @@ pub fn coins(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> [u8; 64] {
     c
 }
 
-/// The opening KEM seed (K3-6b): `token` `None` for offchain-shared, `Some` for offchain-token with the opening on.
+/// The opening KEM seed (K3-0006b): `token` `None` for offchain-shared, `Some` for offchain-token with the opening on.
 pub fn open_kem_seed(
     bip39_seed: &[u8; 64],
     ua: &[u8; 32],
@@ -240,7 +240,7 @@ pub fn pack(lanes: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The sealed seed's `aad` (CTR-PQZ-40): `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`, `P` the
+/// The sealed seed's `aad` (CTR-PQZ-0040): `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`, `P` the
 /// stored form ([`pack`]) the reader finds in the op blob, with the reader's `ua`, `keyVersion` and `v`.
 pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
     let h = keccak(&[&pack(&c.u[..]), &pack(&p.v[..])]);
@@ -254,7 +254,7 @@ pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
     .concat()
 }
 
-/// The opening of `seed_leg` to `p` (K3-6), deterministic: `None` for a `kemPk` that is not scheme 1, not 1,601 bytes,
+/// The opening of `seed_leg` to `p` (K3-0006), deterministic: `None` for a `kemPk` that is not scheme 1, not 1,601 bytes,
 /// has an `ek` coefficient >= q, or a small-order `pk_X`.
 pub fn seal(role: Role, c: &Credit, p: &Party, seed_leg: &[u8; 32]) -> Option<Vec<u8>> {
     let kem_pk = p.kem_pk;
@@ -302,7 +302,7 @@ pub enum SealError {
     /// the table holds [`SEALER_CAP`] seeds: it refuses, it never evicts
     Full,
     /// [`seal`]'s own refusal (`kemPk` not scheme 1, wrong length, ek >= q, small-order `pk_X`), no auditor copy for
-    /// [`Role::Auditor`], or a `seed_enc` whose leg expansion does not give the credit's `u` (K3-7 step 6's check: the
+    /// [`Role::Auditor`], or a `seed_enc` whose leg expansion does not give the credit's `u` (K3-0007 step 6's check: the
     /// recipient would skip that credit; 3zh Fable F-8)
     Refused,
 }
@@ -310,15 +310,15 @@ pub enum SealError {
 /// The most `seed_enc` values one [`Sealer`] remembers. **Caller rule** (3zh Fable F-8): one `Sealer` per wallet
 /// process, kept for the process's life and used for every opening it builds; `Full` after 4,096 distinct seeds is
 /// permanent for that `Sealer` (the wallet then ends the process; a new `Sealer` inside the same process would forget
-/// every seed); across processes CTR-PQZ-19's fresh salt per build is the guarantee.
+/// every seed); across processes CTR-PQZ-0019's fresh salt per build is the guarantee.
 pub const SEALER_CAP: usize = 4096;
 
 /// The sender's sealer with the `seed_enc` repeat guard: one `seed_enc` seals one credit only (its recipient's and
-/// its auditor's openings, as often as asked), never a second one, whose GCM key and nonce (K3-6's coins) and PQZ
-/// randomness (CTR-PQZ-19) would repeat. Caller-owned and in memory: it catches a repeat within one process only (a
-/// restart forgets; CTR-PQZ-19's fresh salt stays the guarantee across processes). It keeps `SHA3-256(label ‖
+/// its auditor's openings, as often as asked), never a second one, whose GCM key and nonce (K3-0006's coins) and PQZ
+/// randomness (CTR-PQZ-0019) would repeat. Caller-owned and in memory: it catches a repeat within one process only (a
+/// restart forgets; CTR-PQZ-0019's fresh salt stays the guarantee across processes). It keeps `SHA3-256(label ‖
 /// seed_enc)` and the credit's fingerprint, never `seed_enc`. The openings are byte-identical to [`seal`]'s, which the
-/// holder check keeps using (K3-7 step 8 re-seals on purpose).
+/// holder check keeps using (K3-0007 step 8 re-seals on purpose).
 #[derive(Default)]
 pub struct Sealer {
     seen: std::collections::HashMap<[u8; 32], [u8; 32]>,
@@ -330,7 +330,7 @@ impl Sealer {
     }
 
     /// The opening of the leg of `c` for `role` (its recipient `c.to`, or its auditor), with `seed_leg` derived here
-    /// from `seed_enc` (K3-4), so it cannot drift from the credit's recipient and key; `own_u`, `own_v` are the sender's
+    /// from `seed_enc` (K3-0004), so it cannot drift from the credit's recipient and key; `own_u`, `own_v` are the sender's
     /// own `u_f`, `v_f` of the same build (from `seed_enc` too). Fail closed: no opening on any error.
     pub fn seal_leg(
         &mut self,
@@ -355,7 +355,7 @@ impl Sealer {
             _ => {}
         }
         let mut seed_leg = leg_seed(seed_enc, c.to.ua, c.to.pk);
-        // F-8: the seed must give the credit's u (K3-7 step 6), else the recipient skips the credit
+        // F-8: the seed must give the credit's u (K3-0007 step 6), else the recipient skips the credit
         let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
             .chain(c.auditor.map(|a| a.pk))
             .collect();
@@ -404,7 +404,7 @@ fn credit_fingerprint(c: &Credit, own_u: &[u8; PK_BYTES], own_v: &[u8; 128]) -> 
     ])
 }
 
-/// K3-7 steps 3–4: decapsulate `p.opening` with the opening KEM seed and open the sealed seed.
+/// K3-0007 steps 3–4: decapsulate `p.opening` with the opening KEM seed and open the sealed seed.
 fn open(seed: &[u8; 96], c: &Credit, p: &Party) -> Option<[u8; 32]> {
     if p.opening.len() != OPENING || p.kem_pk.len() != KEM_PK {
         return None;
@@ -440,7 +440,7 @@ fn open(seed: &[u8; 96], c: &Credit, p: &Party) -> Option<[u8; 32]> {
     out
 }
 
-/// K3-7 step 7: `w_i = v_i − v0_i (mod q)` must be exactly `Δ·d_i`, `d_i < 16`, with `v` canonical (every be8 < q),
+/// K3-0007 step 7: `w_i = v_i − v0_i (mod q)` must be exactly `Δ·d_i`, `d_i < 16`, with `v` canonical (every be8 < q),
 /// `v0` the zero-message encryption under the leg's randomness.
 fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
     let (q, delta) = (crate::stmt::Q, crate::stmt::DELTA as u64);
@@ -495,7 +495,7 @@ fn verify_leg(c: &Credit, seed_leg: &[u8; 32]) -> Result<Option<Leg>, NodeFault>
     Ok(r)
 }
 
-/// K3-7 for the recipient, with its opening KEM seed of the key version the leg is encrypted to: the 16 digits of an
+/// K3-0007 for the recipient, with its opening KEM seed of the key version the leg is encrypted to: the 16 digits of an
 /// accepted credit (amount `Σ d_i·16^i`), `Ok(None)` = skip; `Err(NodeFault)` = the check did not run (a fault of
 /// this process), which is no outcome: never a skip, never a mark (PQH-1).
 pub fn check_recipient(
@@ -515,7 +515,7 @@ pub fn check_recipient(
     Ok(d.filter(|&d| c.auditor.is_none() || (d_a == Some(d) && o_a)))
 }
 
-/// The auditor tool's outcome per credit (K3-7; spec review C-4). `unreadable, taken` is read from state: [`taken`].
+/// The auditor tool's outcome per credit (K3-0007; spec review C-4). `unreadable, taken` is read from state: [`taken`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuditorOutcome {
     /// both openings good: the amount's digits
@@ -526,7 +526,7 @@ pub enum AuditorOutcome {
     Unreadable,
 }
 
-/// K3-7 with the roles swapped, with the auditor's opening KEM seed: never applies `s`. `Err(NodeFault)` = the
+/// K3-0007 with the roles swapped, with the auditor's opening KEM seed: never applies `s`. `Err(NodeFault)` = the
 /// check did not run (PQH-1), no outcome.
 pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> Result<AuditorOutcome, NodeFault> {
     let Some(a) = c.auditor else {
@@ -546,7 +546,7 @@ pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> Result<AuditorOutc
     })
 }
 
-/// `unreadable, taken` (K3-7): an entry the auditor found unreadable or recipient-unreadable that is not skip-marked
+/// `unreadable, taken` (K3-0007): an entry the auditor found unreadable or recipient-unreadable that is not skip-marked
 /// and that the recipient's own rollover or debit has taken (index below the account's `rolled` or `floor`).
 pub fn taken(index: u64, rolled: u64, floor: u64, marked: bool) -> bool {
     !marked && (index < rolled || index < floor)

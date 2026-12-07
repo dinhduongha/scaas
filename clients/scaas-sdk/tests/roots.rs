@@ -242,7 +242,7 @@ async fn one_secret_for_two_parameters_does_not_hang() {
     let e = &v["eoaSig"];
     let sig = sec(&unhex(&e["rows"][0]["signature"]));
     let mut req = by_sig(e, "C", vec![], vec![], e["passphrase"].as_str().unwrap());
-    // review A2-5: one signature object for both is no second request (CLI-SDK-05: signed twice), refused at once, never a hang;
+    // review A2-5: one signature object for both is no second request (CLI-SDK-0005: signed twice), refused at once, never a hang;
     // control: the same bytes in two objects (two requests that agree) make the seed
     (req.signature1, req.signature2) = (sig.clone(), sig);
     let r = tokio::time::timeout(within, s.vault().derive_from_signature(req))

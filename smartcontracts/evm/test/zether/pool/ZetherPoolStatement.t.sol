@@ -63,7 +63,7 @@ contract PoolStmtAllRegistered {
     }
 }
 
-/// @notice zether-pool L2 Task 2 (overview §2, ZAP-15 (7), ZAP-5): the multi-transfer statement under the pool `opTag`s,
+/// @notice zether-pool L2 Task 2 (overview §2, ZAP-0015 (7), ZAP-0005): the multi-transfer statement under the pool `opTag`s,
 ///         against L0's `transfer_pool.json`. UNAUDITED.
 contract ZetherPoolStatementTest is Test {
     uint256 constant HEADER = 512;
@@ -185,7 +185,7 @@ contract ZetherPoolStatementTest is Test {
         assertEq(ver.proofSystemIdMulti(), PSID_MULTI);
     }
 
-    /// ZAP-5's negative vector, first half: the row's `(t, proof)` through each plain entry's statement (HASH:
+    /// ZAP-0005's negative vector, first half: the row's `(t, proof)` through each plain entry's statement (HASH:
     /// `mtxConfidentialTransferCompact`, and `mtxConfidentialTransfer` on a `COMPACT` token; BUNDLE:
     /// `mtxConfidentialTransfer` on a `BUNDLE` token) does not verify, with the sink taken as registered.
     function test_plainEntriesRefusePoolStatement() public {
@@ -203,7 +203,7 @@ contract ZetherPoolStatementTest is Test {
         }
     }
 
-    /// A plain transfer whose leg key is `H_pool`: the sink is no registered UA (ZAP-5).
+    /// A plain transfer whose leg key is `H_pool`: the sink is no registered UA (ZAP-0005).
     function test_transferToSinkKeyRefused() public {
         Row memory r = _row(1);
         vm.etch(reg, address(new PoolStmtOnlyKey(ZetherTypes.toUA(abi.encode(r.t.yFrom)))).code);
@@ -245,7 +245,7 @@ contract ZetherPoolStatementTest is Test {
         }
     }
 
-    /// The pool leg's own checks: one leg, its key the sink (ZAP-15 (2)'s guard repeated in the library).
+    /// The pool leg's own checks: one leg, its key the sink (ZAP-0015 (2)'s guard repeated in the library).
     function test_poolLegRefusesOtherKey() public {
         Row memory r = _row(1);
         bytes memory other = abi.encode(r.t.yFrom);

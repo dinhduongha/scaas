@@ -3,7 +3,7 @@
 # PQZ licence inventory: third-party code, GMP / MPFR / HEXL absence, open questions (G-LIC step 1)
 
 Written 2026-10-14 (owner, 2026-10-13: G-LIC step 1, the technical part). Gate G-LIC is defined in
-`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-01, "The licence gate **G-LIC**") and in the P6 roadmap
+`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0001, "The licence gate **G-LIC**") and in the P6 roadmap
 (`docs/superpowers/plans/2026-10-12-p6-roadmap.md`). This note lists what PQZ would ship, where each piece of
 third-party code comes from and under which licence, proves from the built artifacts that GMP, MPFR and HEXL are
 absent, and lists the gaps and the questions a lawyer must decide. **It draws no legal conclusion and records no
@@ -299,7 +299,7 @@ Preparation for the lawyer, not an answer and not a legal conclusion. Tags: **[s
 **Where PQZ's encryption comes from.** LWE (Regev 2005) → Ring-LWE and the LPR encryption (Lyubashevsky, Peikert,
 Regev 2010) → Module-LWE (Langlois, Stehlé 2012 / 2015; the general form GLWE of Brakerski, Gentry, Vaikuntanathan
 2012), the base of ML-KEM (FIPS 203) and ML-DSA (FIPS 204) [memory]. PQZ's balances are a Regev / LPR-style MLWE
-encryption with a BFV-style encoding (Brakerski 2012; Fan, Vercauteren 2012), additive only (CTR-PQZ-02); the proofs
+encryption with a BFV-style encoding (Brakerski 2012; Fan, Vercauteren 2012), additive only (CTR-PQZ-0002); the proofs
 are PQZL (the LaZer fork, LNP22 family, IBM Research) and PQZH (Ligero) [inference from the spec].
 
 **Third-party patents to check.**
@@ -328,7 +328,7 @@ ABDLOP; the markets that matter (Vietnam, the EU, the US).
 **Defensive publication does not clear third-party patents.** The Software Heritage archive, the Zenodo DOI and
 P6-PUB (`scratchpad/pub/venues.md`) stop others from patenting what SCaaS has disclosed; they do not remove a patent
 someone else already holds [inference]. Research and testnet use are unaffected. Before production or mainnet 22776
-with value, gate G-LIC must answer question 6 (CTR-PQZ-01).
+with value, gate G-LIC must answer question 6 (CTR-PQZ-0001).
 
 ## 9. Files
 

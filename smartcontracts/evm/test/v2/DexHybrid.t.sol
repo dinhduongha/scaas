@@ -528,7 +528,7 @@ contract DexHybridTest is UADexBase {
         dex.mtxHybrid{gas: 1_500_000}(p, xs);
     }
 
-    /// D3 (CTR-UA-24, DX18): the submitter and the order `relayer` binding are open roles — an EIP-7702 designator
+    /// D3 (CTR-UA-0024, DX18): the submitter and the order `relayer` binding are open roles — an EIP-7702 designator
     /// submits and is the bound relayer of both orders; it gets the relayer shares.
     function test_hybrid_designatorSubmitterAndRelayer_open() public {
         address d = address(0xD7702);
@@ -875,7 +875,7 @@ contract DexHybridTest is UADexBase {
         r.pullThenRestore(ITradeToken(address(A)), o, sig, 500, 900, 1);
     }
 
-    /// Fable B P2-1 (CTR-DEX-19, -27 Change): a hostile `o.dex` that loops pull, restore, pull takes at most the signed
+    /// Fable B P2-1 (CTR-DEX-0019, -0027 Change): a hostile `o.dex` that loops pull, restore, pull takes at most the signed
     /// `amount`: each restore hands the tokens back with the capacity. Positive control: the loop runs (5 restores).
     function test_restorePulled_hostileLoopBounded() public {
         (PullRestorer r, ITradeToken.TradeOrder memory o, bytes memory sig) = _restorer();

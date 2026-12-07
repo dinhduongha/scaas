@@ -48,7 +48,7 @@ PQZ `msig` holders use option (A), the operator. Details: [pqz-threshold-decrypt
 | Threshold Falcon | MPC Gaussian sampling, CCS 2026 | [to appear] | maybe `0x0132`/`0x0135` [unverified] | watch |
 | HAWK / Kettle | Threshold HAWK, ePrint 2026/2288 | [preprint] | no: no HAWK kind | watch |
 | SLH-DSA by generic MPC | Millions of gates per signature; impossibility for malicious majority | [preprint] [NIST preview] | output fits `0x0133`, cost does not | no |
-| Zether threshold decryption | Threshold ElGamal, mature; owner rule CTR-ZTH-41 | [paper] [repo] | yes, off chain, no contract change | build with CTR-ZTH-29 when scheduled |
+| Zether threshold decryption | Threshold ElGamal, mature; owner rule CTR-ZTH-0041 | [paper] [repo] | yes, off chain, no contract change | build with CTR-ZTH-0029 when scheduled |
 | Zether threshold spending | Distributed Σ-Bullets prover | [paper] [inference] | research | no |
 | PQZ threshold decryption, smudging | Needs `q` ≥ 2^78 … 2^138 at `n2304-kmax4096` | [estimate] | **no** (§4.2) | no parameter change |
 | PQZ threshold decryption, MPC rounding | Noise removed by MPC rounding (CCS 2025) | [paper] | yes in principle, off chain | the only viable route; research |
@@ -85,7 +85,7 @@ Source: [accounts.md kind table](../contracts/accounts.md) [repo]. In ua-rs, bra
 `FrostSession` (round 1 / round 2 over the caller's `KeyPackage`, nonces used once); `frost.rs` runs the RFC 9591 DKG of ZF
 `frost-core` (`dkg`, `Dkg::sign`, every participant simulated in one process for the fixtures); `musig2.rs` is checked
 against the official BIP-327 vectors [repo]. These are classical: they are not PQZ holders and count as non-PQ weight
-inside an `msig` ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)).
+inside an `msig` ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)).
 
 ### 3.2 MPC-ECDSA
 
@@ -123,14 +123,14 @@ the size of Lagrange coefficients, which break the norm bounds the verifier chec
 
 **What verifies with no contract change.** A FIPS 204-compatible threshold ML-DSA key is an ordinary ML-DSA key: it
 registers as `mldsa44` / `mldsa65` / `mldsa87`, signs `pq_msg` with an empty context, verifies through `UAMldsaVerifier`,
-and can even be a PQZ holder as a single-key UA [inference from [CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)].
+and can even be a PQZ holder as a single-key UA [inference from [CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)].
 Threshold Falcon may verify as `fndsa512` / `fndsa1024` if its output is byte-compatible [unverified]. SLH-DSA would
 verify as `slhdsa128s`. Everything else (Ringtail, Raccoon, Tanuki, HAWK / Kettle) needs a new kind, a new verifier and a
-registry generation that enables it ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13): records are immutable, kinds are
+registry generation that enables it ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013): records are immutable, kinds are
 added by deploy).
 
 **Today's alternative** is the on-chain `msig` `0x0120`: a t-of-n of ML-DSA members already works and is PQ-eligible
-([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)); it costs m signature checks and shows the quorum, which a
+([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)); it costs m signature checks and shows the quorum, which a
 threshold key would hide.
 
 ## 4. Encryption and decryption of balances
@@ -147,8 +147,8 @@ ElGamal on decaf377, a FROST-style DKG run by validators per epoch) but did not 
 
 SCaaS already has the rule: **the Zether auditor key should be a k-of-n threshold key** split off chain by a DKG, no
 contract change, the prover / CLI protocol following with the disclosure CLI
-([CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41), [CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29), PLANNED) [repo].
-[CLI-SGN-32](../clients/signers-clientkeys.md#CLI-SGN-32) names a 3-of-5 threshold ElGamal `y_audit` and a Shamir 2-of-3
+([CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041), [CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029), PLANNED) [repo].
+[CLI-SGN-0032](../clients/signers-clientkeys.md#CLI-SGN-0032) names a 3-of-5 threshold ElGamal `y_audit` and a Shamir 2-of-3
 `x` for B2B Zether, PLANNED [repo]. An `AUDITOR` opening is a Σ-proof in `x_a`; making it threshold is a threshold Schnorr
 pattern (shared nonces, one response per party) [inference].
 
@@ -156,7 +156,7 @@ pattern (shared nonces, one response per party) [inference].
 proof: Ozdemir and Boneh lift Groth16, Plonk, Marlin and Fractal to N provers at about single-prover cost for a malicious
 minority ([USENIX Security 2022](https://www.usenix.org/conference/usenixsecurity22/presentation/ozdemir),
 [ePrint 2021/1530](https://eprint.iacr.org/2021/1530)) [paper]; none covers Bulletproofs. The key-oracle interface of
-[CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) already narrows what touches `x` to `zk_mul_by_x`,
+[CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) already narrows what touches `x` to `zk_mul_by_x`,
 `zk_nonce_commit` and `zk_response`; a threshold version of those three calls is a narrower problem than a general
 collaborative prover [inference, not built]. Research either way. **Classical security only**: a quantum adversary
 reading stored ciphertexts later breaks it whatever the sharing.
@@ -164,7 +164,7 @@ reading stored ciphertexts later breaks it whatever the sharing.
 ### 4.2 PQZ (MLWE): threshold decryption and the noise budget
 
 **How it would work.** A PQZ ciphertext decrypts as `v − uᵀs = Δ·M + e` on 16 coefficients, then `M_i = round(w_i / Δ)`
-([decryption](../contracts/pq-zero-knowledge.md#CTR-PQZ-16)) [repo]. Decryption is linear in `s`: with `s` shared
+([decryption](../contracts/pq-zero-knowledge.md#CTR-PQZ-0016)) [repo]. Decryption is linear in `s`: with `s` shared
 (`s = Σ λ_i s_i`), party i returns `d_i = λ_i·uᵀs_i (+ smudging noise E_i)` and the combiner rounds `v − Σ d_i`. Without
 `E_i` the combiner learns the exact noise `e`, and an attacker who built the ciphertext (and so knows `r`, `e1`, `e2`)
 learns linear equations in `s` — the IND-CPA^D failure mode the PQZ doc already cites
@@ -229,7 +229,7 @@ not propose one.**
 
 A viewing service can keep `B = B_FRESH` by decrypting entries one by one (credits, auditor copies, the fresh `v_f` after
 each debit) instead of the accumulated `acc` [inference]; the ciphertexts stay in contract state, so they are always
-available ([CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)) [repo].
+available ([CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)) [repo].
 
 **Decryption is off chain**: if the MPC-rounding route is used, no contract and no parameter change follows. Two
 conditions:
@@ -239,7 +239,7 @@ conditions:
   a dealer: the auditor generates and registers its key, splits `s` (or its `seed32`), and deletes it [inference].
 - **Decrypt only on-chain state.** The service must refuse caller-supplied ciphertexts: a crafted `(u, v)` with noise
   outside the proven range turns rounding into a key-recovery oracle. This is the PQZ twin of the `ChainWitness` rule of
-  [CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) [inference].
+  [CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) [inference].
 
 A threshold `AUDITOR` or `RECEIVER_X` **opening** is an LNP22 proof with `s` as witness, so it needs a distributed prover
 (§4.3), not just threshold decryption [repo].
@@ -256,7 +256,7 @@ flowchart LR
 ### 4.3 PQZ threshold spending
 
 Every debit carries an LNP22 proof (PQZL) or a Ligero proof (PQZH) whose witness includes `s_f`
-([R_TX rows](../contracts/pq-zero-knowledge.md#CTR-PQZ-26)) [repo]. Spending from a shared key means producing that proof
+([R_TX rows](../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) [repo]. Spending from a shared key means producing that proof
 over a shared witness: rejection sampling and norm proofs inside MPC, which is the same obstacle threshold ML-DSA faces,
 on a proof 30–80 KB large instead of a 3 KB signature. We found no published distributed prover for LNP22 or for Ligero
 [unverified]; Ozdemir–Boneh-style collaborative proving covers pairing and IOP SNARKs, not these. **Research, far off.**
@@ -264,7 +264,7 @@ on a proof 30–80 KB large instead of a 3 KB signature. We found no published d
 ### 4.4 The UA KEM key (ML-KEM-1024 + X25519)
 
 The UA KEM key seals and backs up (X-Wing-style combiner, `kemPk = 0x01 ‖ ek ‖ pk`, 1,601 B,
-[CTR-UA-32](../contracts/accounts.md#CTR-UA-32)) [repo].
+[CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)) [repo].
 
 - **Threshold ML-KEM.** Ta, Liu, Chau and Wang (CSIRO) run ML-KEM decapsulation in MPC; Scheme A keeps ML-KEM's keys,
   encapsulation and ciphertexts and needs 145 / 218 / 290 rounds at ML-KEM-512 / -768 / -1024; Scheme B (35 rounds) is not
@@ -277,26 +277,26 @@ The UA KEM key seals and backs up (X-Wing-style combiner, `kemPk = 0x01 ‖ ek �
   a seal [inference].
 
 SCaaS does not need it: an `msig` has no KEM key and seals go to each accepted member's own key (MD-11 on `ua-rs-sign`;
-CTR-UA-32 change in round 3c) [repo].
+CTR-UA-0032 change in round 3c) [repo].
 
 ## 5. What SCaaS has instead today
 
 **Zether.** Per token, `auditorMode ∈ {NONE, FULL, OPTIONAL}`, immutable
-([CTR-ZTH-49](../contracts/zether.md#CTR-ZTH-49)); audited legs carry `C_aud_j = [v_j]G + [t_j]Y_a` with per-leg
-randomness; four opening kinds `SENDER_S`, `RECEIVER_X`, `AUDITOR`, `SENDER_CP` ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40))
-in the stateless `ZetherDisclosure` ([CTR-ZTH-43](../contracts/zether.md#CTR-ZTH-43)); the auditor key should be k-of-n
-([CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41)). Clients derive a Zether confidential key `…/7` and a viewing key path
-`…/8` ([signers-clientkeys.md](../clients/signers-clientkeys.md#CLI-SGN-10)) [repo].
+([CTR-ZTH-0049](../contracts/zether.md#CTR-ZTH-0049)); audited legs carry `C_aud_j = [v_j]G + [t_j]Y_a` with per-leg
+randomness; four opening kinds `SENDER_S`, `RECEIVER_X`, `AUDITOR`, `SENDER_CP` ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040))
+in the stateless `ZetherDisclosure` ([CTR-ZTH-0043](../contracts/zether.md#CTR-ZTH-0043)); the auditor key should be k-of-n
+([CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041)). Clients derive a Zether confidential key `…/7` and a viewing key path
+`…/8` ([signers-clientkeys.md](../clients/signers-clientkeys.md#CLI-SGN-0010)) [repo].
 
 **PQZ.** `auditorMode` as classical with an `auditorUA` whose PQZ key decrypts auditor copies, each leg at its own
-coefficient window ([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24),
-[CTR-PQZ-26](../contracts/pq-zero-knowledge.md#CTR-PQZ-26)); disclosure only by zero-knowledge proof, never by revealing
-randomness or noise: `SENDER_S`, `RECEIVER_X`, `AUDITOR` ([CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)). There
+coefficient window ([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024),
+[CTR-PQZ-0026](../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)); disclosure only by zero-knowledge proof, never by revealing
+randomness or noise: `SENDER_S`, `RECEIVER_X`, `AUDITOR` ([CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)). There
 is no separate PQZ viewing key: the PQZ key both decrypts and proves [repo].
 
 **msig authorization over a confidential account.** A PQ-dominant `msig` may hold a PQZ key; "the PQZ key decrypts and
 proves, the signer's key authorizes", and for an `msig` holder the PQZ key is "one view / prove key held by an operator,
-every spend needs the m-of-n" ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)) [repo]. So the quorum controls
+every spend needs the m-of-n" ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)) [repo]. So the quorum controls
 spending; the key holder can see the balance and must build every proof. Viewing is the single point left — and, as §6
 shows, so is liveness. A Zether key is a SIGNING UA (`zether-bls12381`) and not an `msig` member
 ([zether.md](../contracts/zether.md)) [repo].
@@ -305,10 +305,10 @@ shows, so is liveness. A Zether key is a SIGNING UA (`zether-bls12381`) and not 
 
 The owner raised this on 2026-11-06.
 
-**Current design** [repo]. [CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12): for an `msig` holder the PQZ key
+**Current design** [repo]. [CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012): for an `msig` holder the PQZ key
 is "one view / prove key held by an operator, every spend needs the m-of-n". The operator's `seed32` is derived in its
 key worker from its own BIP-39 seed and sealed as a 32-byte PQZ leaf
-([CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13), `signers-clientkeys.md` on `ua-rs-sign`).
+([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013), `signers-clientkeys.md` on `ua-rs-sign`).
 
 **Risks.**
 
@@ -318,12 +318,12 @@ key worker from its own BIP-39 seed and sealed as a 32-byte PQZ leaf
    `pk_f = A·s_f + e_f` and decrypts `T` with `s_f` (R_TX rows 1 and 6), so no spend exists without the key. The registry
    keeps "at most one PQZ key per UA per chain, written once": a second `setPqzKey` reverts `UAPqzKeySet`, and the only
    exception (ruling R-cross-set) replaces an **unproven** key whose length is not this chain's set — never a proven key of
-   this set ([CTR-UA-16](../contracts/accounts.md#CTR-UA-16)) [repo]. A UA has no key rotation
-   ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)). **What is possible today:** nothing on chain; the funds are
+   this set ([CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016)) [repo]. A UA has no key rotation
+   ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)). **What is possible today:** nothing on chain; the funds are
    recoverable only if the operator's `seed32` (or the BIP-39 seed it derives from) survives somewhere, such as the
    operator's own vault backup.
 3. **Changing the operator needs the old operator.** Rotation is "a new UA + moving the funds"
-   ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)); the move is a confidential transfer or a burn, each proved with the
+   ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)); the move is a confidential transfer or a burn, each proved with the
    old `s_f`. An operator who refuses, or simply stops, freezes the balance: the m-of-n can authorize but nobody can prove.
 
 **Mitigations.**
@@ -348,7 +348,7 @@ have a k-of-n seed backup.** Recommended shape:
   can do the same; the backup does not reduce risk 1, it removes risks 2 and 3.
 - Suggested defaults [inference]: k = the `msig` threshold, n = its accepted members; the client builds the backup before it
   signs `register` / `setPqzKey` for an `msig` holder. A membership change is a new UA anyway
-  ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)), so shares never need re-dealing for the same key.
+  ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so shares never need re-dealing for the same key.
 
 **(B) — owner ruling 2026-11-06: rejected.** A rotation still needs the old operator's key to migrate the balance: a
 refresh or self-transfer under the old key proves with the old `s_f`, and no on-chain path can move a PQZ balance without a
@@ -389,8 +389,8 @@ and of lattice threshold schemes. (6) Any distributed prover for LNP22 or Ligero
 
 | # | Option | Cost | Where | Recommendation |
 |---|---|---|---|---|
-| 1 | Off-chain threshold viewing service for PQZ (auditor keys) | statistical smudging does not fit (§4.2); MPC rounding: a 3-party honest-majority MPC, dealer key setup, an on-chain-state-only rule; weeks of client / service work plus review; no contract change | a separate service, never the node ([CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) rule) | not now; MPC-rounding route if a customer needs it |
-| 2 | Threshold Zether viewing (auditor) | small: threshold ElGamal + DLEQ; already an owner rule ([CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41)) | prover / CLI ([CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29)) | build with CTR-ZTH-29 when it is scheduled |
+| 1 | Off-chain threshold viewing service for PQZ (auditor keys) | statistical smudging does not fit (§4.2); MPC rounding: a 3-party honest-majority MPC, dealer key setup, an on-chain-state-only rule; weeks of client / service work plus review; no contract change | a separate service, never the node ([CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) rule) | not now; MPC-rounding route if a customer needs it |
+| 2 | Threshold Zether viewing (auditor) | small: threshold ElGamal + DLEQ; already an owner rule ([CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041)) | prover / CLI ([CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029)) | build with CTR-ZTH-0029 when it is scheduled |
 | 3 | MPC-ECDSA through the T16 external-key interface | none in SCaaS beyond T16; vendor risk sits with the wallet | client (`Signer` implementations) | allow; document "use a CGGMP21-family implementation with the 2023–2025 fixes" |
 | 4 | FIPS-compatible threshold ML-DSA through T16 | none on chain (verifies as `0x0130`/`0x0131`/`0x0134`); a vendor or open-source MPC signer | client | once a reviewed implementation exists (watch 2027 packages) |
 | 5 | New kinds for Ringtail, threshold Raccoon, Tanuki, Kettle | a verifier per kind, gas and size work, a registry generation, every family | contracts | only after NIST or the market chooses |
@@ -405,7 +405,7 @@ and of lattice threshold schemes. (6) Any distributed prover for LNP22 or Ligero
    customer asks, use MPC rounding (no parameter change) after the NIST packages of 2027, never statistical smudging.
 2. **Parameter change for smudging.** Statistical smudging would need `q` ≈ 2^78–2^138 and a new set. *Recommendation:* no;
    keep `n2304-kmax4096`. (Any parameter change is the owner's.)
-3. **Zether threshold auditor (CTR-ZTH-41).** When does the prover / CLI protocol land? *Recommendation:* with CTR-ZTH-29 in
+3. **Zether threshold auditor (CTR-ZTH-0041).** When does the prover / CLI protocol land? *Recommendation:* with CTR-ZTH-0029 in
    the client rounds after the freeze; no contract change.
 4. **Threshold ML-DSA via T16.** Accept a FIPS 204-compatible MPC signer as a phase-2 external key once one is published
    and reviewed? *Recommendation:* yes; no SCaaS code beyond T16.
@@ -426,10 +426,10 @@ and of lattice threshold schemes. (6) Any distributed prover for LNP22 or Ligero
 
 ## 10. Sources
 
-Repository [repo]: [accounts.md](../contracts/accounts.md) (kind table, CTR-UA-13, CTR-UA-16, CTR-UA-32),
-[pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (CTR-PQZ-12/13/14/16/24/26, §4.3 noise),
-[zether.md](../contracts/zether.md) (CTR-ZTH-29/40/41/43/49), [signers-clientkeys.md](../clients/signers-clientkeys.md)
-(CLI-SGN-31/32), `smartcontracts/evm/src/pqz/PqzSet.sol`, `pqz-core/params/sets/n2304-kmax4096/{set.toml,SET.md}`, branch
+Repository [repo]: [accounts.md](../contracts/accounts.md) (kind table, CTR-UA-0013, CTR-UA-0016, CTR-UA-0032),
+[pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (CTR-PQZ-0012/0013/0014/0016/0024/0026, §4.3 noise),
+[zether.md](../contracts/zether.md) (CTR-ZTH-0029/0040/0041/0043/0049), [signers-clientkeys.md](../clients/signers-clientkeys.md)
+(CLI-SGN-0031/0032), `smartcontracts/evm/src/pqz/PqzSet.sol`, `pqz-core/params/sets/n2304-kmax4096/{set.toml,SET.md}`, branch
 `ua-rs-sign` (`clients/ua-rs/src/{musig2,frost}.rs`, commit `b149726b`, plan `docs/superpowers/plans/2026-11-05-ua-rs-sign.md`
 MD-11, MD-13, T8, T9, T16), [pq-fhe.md](pq-fhe.md).
 

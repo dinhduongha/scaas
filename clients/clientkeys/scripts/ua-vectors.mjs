@@ -173,7 +173,7 @@ const row = (kind, keyData, hederaNative = false) => {
   };
 };
 const valid = [...[...key].map(([k, d]) => row(k, d)), row(0x0120, msigKey), row(0x0120, msigHedera, true)];
-// the same key under two kinds of one group: two ids, one keyHash (the registry's UAKeyInUse, CTR-UA-11)
+// the same key under two kinds of one group: two ids, one keyHash (the registry's UAKeyInUse, CTR-UA-0011)
 valid.push(
   row(0x0141, key.get(0x0105)),
   row(0x0100, concatBytes(key.get(0x0101), sha256(utf8ToBytes("scaas.example")))),
@@ -679,10 +679,10 @@ assert(
   "registrationDigest must separate ua, kind and every attribute hash",
 );
 // R_REG's message: uaMessage(0x0142, pop v2, portableRecordDigest(ua, kind, keyHash(0x0142, pqzKey), kemRecordHash)), per holder kind
-// mldsa87 (0x0134, CTR-UA-39, 2026-11-04): not in `key` (its rows are appended after every earlier row, so earlier positions are unchanged)
+// mldsa87 (0x0134, CTR-UA-0039, 2026-11-04): not in `key` (its rows are appended after every earlier row, so earlier positions are unchanged)
 const ml87 = pq("mldsa87");
 const id87 = ua.deriveUA(0x0134, ml87);
-// fndsa1024 (0x0135, CTR-UA-40, 2026-11-04): appended the same way
+// fndsa1024 (0x0135, CTR-UA-0040, 2026-11-04): appended the same way
 const fn1024 = pq("fndsa1024");
 const id1024 = ua.deriveUA(0x0135, fn1024);
 const late = { [0x0134]: id87, [0x0135]: id1024 };
@@ -709,7 +709,7 @@ assert(
   new Set(pqzReg.map((p) => p.pqzRegMessage)).size === pqzReg.length,
   "pqz_reg_message must separate holder and KEM record",
 );
-// msig_pqz_eligible: the weight of members outside 0x0130-0x0135 must be below the threshold (CTR-PQZ-12)
+// msig_pqz_eligible: the weight of members outside 0x0130-0x0135 must be below the threshold (CTR-PQZ-0012)
 const pqzMsig = [
   ["classical members outweigh the threshold", msigKey, false],
   [

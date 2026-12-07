@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """`test/zether/pool/harness/PoolTestKeys.sol` (Zether pool L2 plan Task 6) from L0's `keys.json` rows with
-`"srs": "test-insecure"`: the forge-only test-SRS key libraries, never under `src/` (ZAP-9). Three part libraries keep
+`"srs": "test-insecure"`: the forge-only test-SRS key libraries, never under `src/` (ZAP-0009). Three part libraries keep
 each under EIP-170; `PoolTestKeys` dispatches by `circuitId`. Usage: gen_test_keys.py [--check]. UNAUDITED."""
 
 import json

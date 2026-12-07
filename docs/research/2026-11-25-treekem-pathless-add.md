@@ -7,13 +7,13 @@ recorded at the end of `docs/research/2026-11-25-treekem-beyond-256.md` (on bran
 yet; cited "the 256 note"). The question: should a tree session (`groupMode = 1`) accept a commit of Adds only that
 carries **no update path**, where the members derive the new epoch key from the previous one by a one-way step and
 each joiner gets one Welcome wrap? Nothing here is built, specified or ruled. Every design below is a proposal and
-**UNAUDITED** cryptographic design ([ARCH-POS-14](../decisions.md#ARCH-POS-14)). The rules this note works from are the
+**UNAUDITED** cryptographic design ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). The rules this note works from are the
 spec [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md) ("spec §n", rulings R1–R16,
-calls C1–C40) and [`contracts/pqchat.md`](../contracts/pqchat.md) (CTR-CHAT-26, -27). R8 is taken at 512 leaves
+calls C1–C40) and [`contracts/pqchat.md`](../contracts/pqchat.md) (CTR-CHAT-0026, -0027). R8 is taken at 512 leaves
 (depth 9), the owner's last answer of 2026-11-25; the code and the spec at this tree still say 256.
 
 Tags: **[F]** a fact with its source: the spec, the code at this tree, a measured row of plan T3d
-([CTR-CHAT-27](../contracts/pqchat.md#CTR-CHAT-27), "Measured"), or RFC 9420 as fetched from rfc-editor.org for this
+([CTR-CHAT-0027](../contracts/pqchat.md#CTR-CHAT-0027), "Measured"), or RFC 9420 as fetched from rfc-editor.org for this
 note. **[E]** an estimate made here: paper arithmetic on the spec's §13 rows and the measured rows; **no gas was run or
 calibrated for this note**, and no row at depth 9 has been measured. **[I]** an inference. **[U]** a claim not verified
 here; check it before relying on it.
@@ -356,7 +356,7 @@ variant A.
   The author's client then builds a path commit, with the Adds in it.
 - **Bound by time: the client's hint, not the contract's.** No tree rule reads the clock today (the exit lag counts
   epochs). A contract rule on `block.timestamp` would be the first; the client can show "n days since the last
-  refresh" and offer one, never send it itself (C22, CLI-PQC-07).
+  refresh" and offer one, never send it itself (C22, CLI-PQC-0007).
 - **"A path is required when the author's own leaf is old":** not proposed. The secret at risk is the group's chain
   secret on any member's device, not the author's; a rule on the author's last path commit does not bound it, and it
   adds a per-UA epoch to state and to the walk.
@@ -388,7 +388,7 @@ variant A.
 - **A wrong tag on purpose.** Members keep the chain's key and see "the author did not hold the epoch" (§5 item 4).
   It costs the author a record and stops nobody.
 - **An admin adds a party it should not.** An admin's right, as today; the review, the freshness rule of R13 before an
-  Add and the warning of R16 (CLI-PQC-17) are unchanged.
+  Add and the warning of R16 (CLI-PQC-0017) are unchanged.
 - **A stolen UA signing key.** §5 item 3: weaker than today for the path-less form.
 
 ### 6.4 Front-running and races
@@ -401,7 +401,7 @@ variant A.
   (R16's pair set refuses a key it took out). C9's argument rests on the ratio between 17 epochs and one re-signed
   exit, which stays above 17 records to one. A tighter option: also cap the path-less **commits** of a run below
   `EXIT_LAG_MAX`. Left to the owner (§11).
-- **A copied record or piece:** anyone may already send a signed record or a wrap (CTR-CHAT-19); nothing new.
+- **A copied record or piece:** anyone may already send a signed record or a wrap (CTR-CHAT-0019); nothing new.
 
 ### 6.5 Denial of service by cheap Adds
 
@@ -425,10 +425,10 @@ one check fewer on the client side: a path-less commit has no node key to compar
 | Rule | Where it holds |
 |---|---|
 | Never lose ciphertext | A path-less commit has one kind of ciphertext, the Welcome wrap, kept in state under `wrapAt` as today; the record with its signature is kept whole. Nothing that is in state today leaves it |
-| No decryption oracle ([ARCH-POS-13](../decisions.md#ARCH-POS-13)) | An old member decrypts nothing for a path-less epoch: a KDF over its own secret and public data. The joiner opens one Welcome wrap under scheme 1 and reacts with no write (C22). A failed tag or `sealedInfo` is shown and nothing is sent. Fewer openings than today, none added |
-| State-only recovery (CTR-CHAT-14) | §4.3: the records the forward walk reads anyway, the device's own Welcome wrap or path ciphertext, its keys |
+| No decryption oracle ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)) | An old member decrypts nothing for a path-less epoch: a KDF over its own secret and public data. The joiner opens one Welcome wrap under scheme 1 and reacts with no write (C22). A failed tag or `sealedInfo` is shown and nothing is sent. Fewer openings than today, none added |
+| State-only recovery (CTR-CHAT-0014) | §4.3: the records the forward walk reads anyway, the device's own Welcome wrap or path ciphertext, its keys |
 | Explicit typed records | One typed field more (`confirmTag`) under T1; the path's absence is the signed, named, empty `nodeKeyHashes` with `ctCount` 0, or a named flag if the owner prefers (§8.1) |
-| Every state-changing write relayable, fee 0 too | The same `commit` and `addWraps` entries, sent by anyone (CTR-CHAT-19) |
+| Every state-changing write relayable, fee 0 too | The same `commit` and `addWraps` entries, sent by anyone (CTR-CHAT-0019) |
 | One rule on every chain | The bound is a count of leaves; no clock, no block size, no chain kind |
 | Authorization in contracts; fail closed | Rights, the counter, `owed`, the admin list and the no-return sets are the contract's; a refusal is a named error |
 | The node is open | The whole-set guard and the piece order are the node's, for every consumer |
@@ -572,7 +572,7 @@ by hand on the tree rules, not run against clientkeys.
 - Spec [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md): R1, R7, R9, R10, R12, R14,
   R16; C5, C6, C7, C9, C10, C12, C17, C20, C21, C22, C23, C24, C25, C26, C29, C33, C37, C38, C39, C40; §3 (deviations),
   §4, §5 (the schedule), §6, §8 (acceptance, pieces, completion), §9, §10, §13 (the rows used in §3), §14.
-- [`contracts/pqchat.md`](../contracts/pqchat.md): CTR-CHAT-26, CTR-CHAT-27 with the rows measured in plan T3d, §17.
+- [`contracts/pqchat.md`](../contracts/pqchat.md): CTR-CHAT-0026, CTR-CHAT-0027 with the rows measured in plan T3d, §17.
 - `docs/research/2026-11-25-treekem-beyond-256.md` (branch `review-fix-contract`, not committed): "The membership log
   and path-less Adds", "The risks of path-less Adds", the owner's answers of 2026-11-25.
 - Code at this tree: `smartcontracts/evm/src/pqgroup/PqGroupTree.sol` (`_treeCheck`, `_walkAdds`, `_walkJudge`,

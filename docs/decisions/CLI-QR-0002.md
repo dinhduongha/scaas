@@ -1,0 +1,62 @@
+<a id="CLI-QR-0002"></a>
+### CLI-QR-0002 — Four payload kinds in one typed, versioned, chain-bound format: canonical bytes `SQ ‖ 0x01 ‖` a deterministic CBOR map, and the `scaas:` URI of the same bytes
+- old: — · status: current · owner: no · date: 2026-11-28 · normative: decisions/CLI-QR-0002.md#CLI-QR-0002 · superseded-by: —
+
+**Rule.** The kinds are `receive` (a receiver's UA id or native address, chain uid, token, optional amount, `pay_no` and relayer;
+a payment from it is matched by `payNo` alone), `pay-request` (the payee's named fields of CTR-MTX-0003 and CTR-MTX-0026 with an
+optional payer (anyone may pay; whether a request is paid is the payee's reconciliation from the chain's events, owner 2026-11-28); the scanner computes `entryRef` with its family's own `metaPayId`; `PayMeta.schema` 0, 1 or 2 only; an optional
+payee signature under the off-chain purpose `scaas.ua.purpose.pay-request.v1` in a domain with no `verifyingContract`, by `to`
+only), `signed-op` (the hand-off object `SignedOpBlob` under the key `op`, both directions, each signature in its own slot with
+its own digest: `auth` and each signature of `extra`) and `link` (a `LinkSession`'s public offer, 1,601-byte `kemPk`, no chain
+uid). A part's canonical bytes are `SQ`, the version byte `0x01` (the only format version) and one map in the deterministic
+CBOR subset: text keys sorted by their encoded bytes, shortest unsigned integers, byte strings, printable-ASCII text, arrays,
+`true` / `false`; nothing else; a decode re-encodes and refuses any difference (`QrNotCanonical`). Envelope fields are typed per
+kind (`bytes32`, `bytes`, `uint`, `u256` as decimal digits up to 2^256 − 1, `address` up to 128 bytes, `text` up to 64 bytes,
+`bool`); `op` maps the blob's JSON by shape (a lowercase `0x`-hex string is a byte string, every other string text) and its
+field types are `ua-rs`'s, at the digest rebuild. One crypto object per byte string; a frame's data is a transport slice,
+never a parameter. The URI form is `scaas:` and the strict unpadded base64url of the canonical bytes, accepted only if it
+re-encodes to itself; a symbol carries the canonical bytes as one byte-mode segment. Every info part but a `link` carries the
+chain pair `(chain_id, chain_uid)` of NET-ALL-0025 (`chain_id` where the family's chain profile names one); no payload carries a secret.
+**Status.** SPECIFIED, nothing built. UNAUDITED.
+**Why.** Explicit parameters (AGENTS.md) in a form a QR holds densely: CBOR byte strings carry an ML-DSA-65 signature with its key
+in two QR parts where hex needs four; one canonical form gives every language the same bytes; printable ASCII keeps Unicode
+tables out of the core and control characters out of every review.
+**Cost if wrong.** Two encoders that disagree on one payload; a format with a field a secret could travel in; a payee signature a
+contract could accept.
+**Source.** Controller design in the [QR spec](../superpowers/specs/2026-11-28-qr-payloads.md) §3, §4, after the Fable review of
+2026-11-28 (findings A-2, A-3, A-6 to A-8, A-13, A-14, B-4, B-9, B-10, F-4, F-6), owner may override; the four kinds from the
+owner's ruling of 2026-11-28 (receive request, payment request optionally signed by the payee, a signed intent someone else
+submits and pays the gas for, the user's signed intent shown for a partner to relay; one versioned typed format with a URI form
+and a canonical byte form, chain-bound).
+
+Change (owner 2026-11-28, owner: yes): the QR spec's open question Q3 ruled: the payee's signature on a `pay-request` stays optional (its own off-chain purpose; the review names the signer and whether it is a known contact, an unsigned request under a Caution); verifying the payment details before paying is the payer's responsibility.
+
+Change (owner 2026-11-28, owner: yes): a `pay-request`'s `relayer` is a hint — the relayer the payee suggests (one it hired to pay the gas, or itself for a hand-back). By default the payer signs with `relayer` unbound; the review offers binding to the suggested relayer as the payer's option, naming it.
+
+Change (owner 2026-11-28, owner: yes): a readable URI form `scaas:<chain>/<token>/<kind>?<params>` for a `receive` and an unsigned `pay-request` only (chain key, not a bare chain id; named parameters in one fixed order; one canonical CBOR payload per text, re-encoding checked; never the `ethereum:` scheme; signatures never over URI text); the base64url `scaas:` form stays for every payload.
+
+Change (controller 2026-11-28; owner: no, owner may override; status: SPECIFIED; after the Fable post-review of 2026-11-28,
+A-1, A-2, A-12, D-1, D-2, D-4, E-1 to E-3, E-8, E-11, F-1 to F-3, F-6): the means of the rulings above. (a) **The chain pair.**
+Every info part but a `link` carries the NET-ALL-0025 pair: `chain_uid` and `chain_id` (`uint`, present exactly when the family's
+chain profile names a chain id: the EVM, Hedera); `ChainProfileMismatch` compares the pair, so a Fuji request is refused on C-Chain and the
+reverse. (b) **The readable URI** exists only for a `receive` or an unsigned `pay-request` whose texts are all in the URI
+unreserved set `A–Z a–z 0–9 - . _ ~` (no escapes, never the word `native` as a token), each family's canonical text kept as it is
+(NET-ALL-0016), with one parameter → CBOR field table per kind; otherwise `QrNoReadableForm`, never a stripped or escaped text; a
+`/` after `scaas:` marks it; `<chain>` maps to the pair through the chain-key table `ChainKeys { version, rows }`, an input of
+the format core built from the release's chain profiles, one to one both ways in a version, pinned by the vectors; a readable
+import carries the unsigned Caution. (c) **`relayer`**, in a `pay-request` and in a `receive` alike, is a hint: unbound =
+`MODE_RESTRICT_RELAYER` and `MODE_RESTRICT_FEE_RECIPIENT` clear, `relayer` and `feeRecipient` zero (`MetaTxLib.canon`), the hint
+never copied; bound = `MODE_RESTRICT_RELAYER` set and `relayer` the hint; the review's row comes from the mode bits; a silent bound
+relayer's fallback re-signs the same `PayMeta`, lane and nonce unbound, never a new payment before `validUntil`. (d) **The payee
+signature** has one type string (spec §3.2); an absent `payer` or `relayer` is hashed as the zero value of its type, and a
+present zero one is `QrNotCanonical`; the domain's `chainId` is the pair's (0 where the family has none). "A known contact" is an
+exact-id match under the active pair, the full id shown, apart from the "signed by" row. (e) A `receive` with `amount`, and any
+`pay-request`, on a confidential token is `QrConfidentialAmount`, judged by the SDK from the chain profile's token kind. (f) The
+fallback after a silent bound relayer and the hint read from an unsigned text (spec §3.2) are accepted as controller calls
+(post-review E-7 (b)–(d)).
+
+Change (owner 2026-11-28, owner: yes; status: SPECIFIED; the QR spec's §12 Q8, post-review D-3 / E-7 (a)): a QR `pay-request`
+does not offer the payee-fee mode. The QR formats carry no payee-fee settlement (`mtxPayWithPayeeFee`, CTR-MTX-0005): export
+refuses a `pay-request` with payee-fee terms and a `signed-op` of the payee-fee entry or holding the payee's `UAPayeeFee`
+authorization, and import refuses either, with `QrPayeeFeeRefused`. Payee-fee settlement stays available outside QR (metatx §13,
+integration.md's inbound payments).

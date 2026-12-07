@@ -24,16 +24,16 @@ was made for this note.
 - **FAEST as a UA kind does not fit the EVM today.** The verifier re-expands a GGM tree of 2,304 leaves (128f): about
   **34,300 AES-128 blocks, 6,900 AES key schedules and 660 Keccak-f permutations** per verify [estimate, from spec v3.0's
   algorithms]. In Solidity that is **≈ 105–200 M gas [estimate]**, 6–12× EIP-7825's 2^24 and 12–22× the 9.0 M per-kind
-  cap of [CTR-UA-23](../contracts/accounts.md#CTR-UA-23); the SHAKE part alone, priced at the repository's measured
+  cap of [CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023); the SHAKE part alone, priced at the repository's measured
   ~70 k gas per Keccak permutation, is ≈ 46 M. There is no expanded-key cache to move the cost (the work is per
-  signature), and multi-transaction verification is rejected ([CTR-UA-40](../contracts/accounts.md#CTR-UA-40)'s closing
+  signature), and multi-transaction verification is rejected ([CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)'s closing
   paragraph). A precompile would work on chains that ship one, but under
-  [ARCH-POS-18](../decisions.md#ARCH-POS-18) a kind whose software path cannot fit the hard limit goes to the owner with
+  [ARCH-POS-0018](../decisions/ARCH-POS-0018.md) a kind whose software path cannot fit the hard limit goes to the owner with
   numbers and is disabled elsewhere only on the owner's explicit confirmation. `slhdsa128s` already gives SCaaS a
   symmetric-assumption backup at 0.79–1.32 M gas.
 - **For the anonymity designs**, NAEST's stealth mode is the same shape as our payment request + family-2 KEM delivery
-  (controller call 64, [ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54),
-  [PQP-81](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-81)): a reusable address, a KEM ciphertext per
+  (controller call 64, [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054),
+  [PQP-0081](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0081)): a reusable address, a KEM ciphertext per
   output, the recipient's trial decapsulation. Three lessons carry over without FAEST: (1) a **watch-only split** — our
   pool has none: a device that can see spends must hold `nk`, and `nk` is withdraw authority; (2) **cover
   ciphertexts** — a self-deposit carries no delivery record today, so its absence marks it; (3) **public keys commit to
@@ -99,7 +99,7 @@ name its version.
 - **NIST:** one of nine round-3 candidates of the additional digital signatures process, announced 2026-05-14 (NIST
   IR 8610); the round is expected to take about two years. No FIPS draft exists.
 - **Implementations:** the team's reference and AVX2 code (faest.info), Bouncy Castle (Java), a Rust crate `faest`
-  (v2). None is audited for SCaaS; any SCaaS use would be **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14)).
+  (v2). None is audited for SCaaS; any SCaaS use would be **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
 ## 2. NAEST
 
@@ -154,9 +154,9 @@ constant-time reference implementation as future work.
 
 | Kind | Assumption | pk (B) | Signature (B) | EVM verify (no precompile) | Source |
 |---|---|---|---|---|---|
-| `mldsa44` / `mldsa65` / `mldsa87` | MLWE / MSIS | 1,312 / 1,952 / 2,592 | 2,420 / 3,309 / 4,627 | caps 4.25 / 5.95 / 8.85 M on the expanded-key cache | [CTR-UA-23](../contracts/accounts.md#CTR-UA-23), [CTR-UA-39](../contracts/accounts.md#CTR-UA-39) |
-| `fndsa512` / `fndsa1024` | NTRU | 897 / 1,793 | 666 / 1,280 | 2.3 M / 4.73 M measured | CTR-UA-23, [CTR-UA-40](../contracts/accounts.md#CTR-UA-40) |
-| `slhdsa128s` | hash (SHA-256) | 32 | 7,856 | 0.79 M valid, 1.32 M worst | CTR-UA-23 |
+| `mldsa44` / `mldsa65` / `mldsa87` | MLWE / MSIS | 1,312 / 1,952 / 2,592 | 2,420 / 3,309 / 4,627 | caps 4.25 / 5.95 / 8.85 M on the expanded-key cache | [CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023), [CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039) |
+| `fndsa512` / `fndsa1024` | NTRU | 897 / 1,793 | 666 / 1,280 | 2.3 M / 4.73 M measured | CTR-UA-0023, [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040) |
+| `slhdsa128s` | hash (SHA-256) | 32 | 7,856 | 0.79 M valid, 1.32 M worst | CTR-UA-0023 |
 | FAEST-128f (not a kind) | AES + SHAKE (ROM / QROM) | 32 | 5,170 | ≈ 105–200 M **[estimate, §3.2]** | spec v3.0 |
 | FAEST-128s (not a kind) | same | 32 | 4,066 | ≈ 1 G **[estimate]** | spec v3.0 |
 | NAEST, 3 AES (not a kind) | same, no proof | 32 | ≈ 8,570 | ≈ 1.5–2 × FAEST-128f **[estimate]** | Delving post |
@@ -206,35 +206,35 @@ execution is small, e.g. behind a precompile): FAEST-128f 83–331 k, FAEST-128s
 
 ### 3.3 Against the caps
 
-- [CTR-UA-23](../contracts/accounts.md#CTR-UA-23): `UA_VERIFY_BUDGET = min(12,000,000, ⌊0.7 × cap⌋)` and an enabled PQ
+- [CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023): `UA_VERIFY_BUDGET = min(12,000,000, ⌊0.7 × cap⌋)` and an enabled PQ
   kind's measured cap ≤ 75 % of it, i.e. 9.0 M on EIP-7825 chains and 7,875,000 on Hedera. FAEST-128f is 12–22× over
   9.0 M and 6–12× over 2^24 = 16,777,216 [estimate], so no Solidity verifier fits one transaction.
 - The ML-DSA route around a large verify — a derived, write-once cache per key (MD-3, MD-4) — does not apply: FAEST's
   cost is per signature (the tree and VOLE depend on the signature's `iv` and seeds), not per key.
-- Splitting a verify across transactions is rejected (CTR-UA-40's closing paragraph: resumable state is a replay and
+- Splitting a verify across transactions is rejected (CTR-UA-0040's closing paragraph: resumable state is a replay and
   griefing surface).
 
-### 3.4 A precompile, under ARCH-POS-18
+### 3.4 A precompile, under ARCH-POS-0018
 
 The SCaaS testnet runs ML-DSA precompiles from its own node image (59,000 / 100,000 gas, calibrated 2026-11-15,
-CTR-UA-23); a FAEST precompile could be added the same way. Its price would follow native time (0.239 ms for 128f on
+CTR-UA-0023); a FAEST precompile could be added the same way. Its price would follow native time (0.239 ms for 128f on
 AVX2), likely of the order of 10^4–10^5 gas [estimate, to be calibrated on the node as the ML-DSA ones were], with
-calldata (83–331 k) then dominating. But [ARCH-POS-18](../decisions.md#ARCH-POS-18) makes the software path the
+calldata (83–331 k) then dominating. But [ARCH-POS-0018](../decisions/ARCH-POS-0018.md) makes the software path the
 baseline: a missing precompile never disables a kind, and where the software path cannot fit a hard limit (here
 EIP-7825's 2^24) the round brings the numbers to the owner, and disabling the kind on a chain needs the owner's explicit
 confirmation per kind and chain. With a FAEST precompile only on SCaaS's own chains, every other EVM chain (and
 Hedera) would need such a confirmation, and "one rule on every chain" would read as "FAEST on two chains". No EIP for a
 FAEST or AES precompile was found in this research (not searched exhaustively). Other families (Soroban, Solana, NEAR,
 Algorand, Move, TON, Cosmos) were not estimated: each would need its own count against its compute limit, as
-[CTR-UA-54](../contracts/accounts.md#CTR-UA-54) asks of every kind.
+[CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054) asks of every kind.
 
 ### 3.5 The signer side
 
 `ua-rs` is the one signer ([ua-libraries.md](../clients/ua-libraries.md)); FAEST signing is cheap (0.35 ms on a
 notebook, 1.2 ms on a phone) and stateless, so the signer side would be easy. The byte format would change everywhere
-at once (contracts, `ua-rs`, `clientkeys`, every `ua-*`, vectors). The message form would be CTR-UA-23's `pq_msg` (a
+at once (contracts, `ua-rs`, `clientkeys`, every `ua-*`, vectors). The message form would be CTR-UA-0023's `pq_msg` (a
 32-byte digest), which FAEST signs as any message. A Rust dependency would fall under the dependency rule
-([ARCH-POS-30](../decisions.md#ARCH-POS-30)), and the available crate targets v2.
+([ARCH-POS-0030](../decisions/ARCH-POS-0030.md)), and the available crate targets v2.
 
 ## 4. The anonymity designs: what NAEST's derivations teach
 
@@ -242,11 +242,11 @@ at once (contracts, `ua-rs`, `clientkeys`, every `ua-*`, vectors). The message f
 
 | | NAEST variant 2 (stealth mode) | PQZ / Zether pools |
 |---|---|---|
-| Long-term receiving value | `y0 = AES(sk, x0)` | `a_k = H_3(nk_k)` ([PQZ pool hash](../superpowers/specs/2026-11-30-pqz-anonymity-core.md), tag 3), `nk_k` from `poolSeed` ([PQP-90](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-90), [ZAP-53](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-53)) |
-| Reusable address handed to payers | `(y0, ek)` | the payment request: recipient UA, family, version, `kemPkHash`, `kemPk` (1,601 B), `chainUid`, token, `k`, `a_k` (PQP-92, call 64) |
+| Long-term receiving value | `y0 = AES(sk, x0)` | `a_k = H_3(nk_k)` ([PQZ pool hash](../superpowers/specs/2026-11-30-pqz-anonymity-core.md), tag 3), `nk_k` from `poolSeed` ([PQP-0090](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090), [ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)) |
+| Reusable address handed to payers | `(y0, ek)` | the payment request: recipient UA, family, version, `kemPkHash`, `kemPk` (1,601 B), `chainUid`, token, `k`, `a_k` (PQP-0092, call 64) |
 | Per-output randomness | `K` from the KEM secret | `ρ` (and the amount, `depositNo`, `k`) sealed in the delivery |
-| On-chain per output | `pk = (AES(K, y0), AES(K, y0 ⊕ Δ))` + KEM ciphertext | leaf `cm = H_1(v, β, label, p)`, `p = C_7(a, ρ)` + delivery record (`kemCt` 1,600 B, `sealedNote` 133 B, `creatorMemo` 81 B; PQP-81) kept in state |
-| Scanning | decapsulate every candidate `c` | one hybrid decapsulation per record and version, no view tag (PQP-81, PQP-92) |
+| On-chain per output | `pk = (AES(K, y0), AES(K, y0 ⊕ Δ))` + KEM ciphertext | leaf `cm = H_1(v, β, label, p)`, `p = C_7(a, ρ)` + delivery record (`kemCt` 1,600 B, `sealedNote` 133 B, `creatorMemo` 81 B; PQP-0081) kept in state |
+| Scanning | decapsulate every candidate `c` | one hybrid decapsulation per record and version, no view tag (PQP-0081, PQP-0092) |
 | Spending | FAEST proof of `(sk, K, y0)`, `y0` and `K` hidden; the spent output is public | proof of `nk` alone, the leaf hidden in the tree, a nullifier `nf = C_10(ρ, nk)` (`LINEAGE`) |
 | Watch-only | `(y0, s)` or `(y0, dk)` scan and derive without `sk` | none: see §4.2 |
 | Proof status | none yet | UNAUDITED designs, SPECIFIED |
@@ -263,7 +263,7 @@ note is spent. Nothing in NAEST's stealth derivation is stronger than what the p
 NAEST's point is a three-way split: the root secret spends, a viewing value derives fresh receiving keys and
 recognises outputs, and the viewing value stays hidden in every spend. Our pools have no such split:
 
-- A device holding only the family-2 payment KEM `dk` (its own seed path, ZAP-54) can open deliveries and see incoming
+- A device holding only the family-2 payment KEM `dk` (its own seed path, ZAP-0054) can open deliveries and see incoming
   notes, but it cannot **issue a new request** (`a_k = H_3(nk_k)` needs `nk_k`, derived from `poolSeed`) and cannot
   **see spends**: under `LINEAGE` the nullifier `C_10(ρ, nk)` needs `nk`, and withdraw authority is the proof of `nk`
   alone (both pool designs: the PQZ anonymity spec's overview and the Zether design's ruling 5). So its balance view
@@ -276,22 +276,22 @@ viewing value `vk = H(ask)` (hidden in every proof, like `y0`), addresses `a_k =
 and nullifiers keyed by `vk`; the watch-only set `(vk, s, dk)` then issues requests, opens deliveries and sees spends,
 while a withdraw proves knowledge of `ask` with `vk = H(ask)`, one or two more pool-hash permutations inside the
 withdraw relation. That is a new relation: a new `proofSystemId`, new vectors in every client, the full gate, and
-changes to PQP-90 / ZAP-53 and both pools' hash tags. It needs no FAEST, and a viewing key that sees spends is also a
+changes to PQP-0090 / ZAP-0053 and both pools' hash tags. It needs no FAEST, and a viewing key that sees spends is also a
 privacy-sensitive object (it links every note of the UA), which is a product choice for the owner.
 
 ### 4.3 Lesson 2: cover ciphertexts
 
 NAEST lets plain payments carry a throwaway ciphertext so stealth outputs do not stand out. In the PQZ pool,
-"Self-deposits and kept change notes need none" (PQP-81): a deposit with a delivery record is a deposit for another
+"Self-deposits and kept change notes need none" (PQP-0081): a deposit with a delivery record is a deposit for another
 owner, one without is a self-deposit, and the depositor UA is public in the deposit record. A cover record (random
 `kemCt`, `sealedNote`, `creatorMemo` of the fixed lengths) on every self-deposit would hide that bit at the price of the
-delivery record's own state (≈ 1,930 B by SSTORE2 per deposit, PQP-81). Whether that bit matters, and whether the
+delivery record's own state (≈ 1,930 B by SSTORE2 per deposit, PQP-0081). Whether that bit matters, and whether the
 same holds for withdraw passes and the Zether pool, is an open question (§6).
 
 ### 4.4 Lesson 3: a key commits to its relation
 
 The forum reply's relation-confusion point (a holder of `y0` signing as plain FAEST for a child key) is the reason
-SCaaS ids are kind-tagged ([CTR-UA-03](../contracts/accounts.md#CTR-UA-03), [CTR-UA-05](../contracts/accounts.md#CTR-UA-05))
+SCaaS ids are kind-tagged ([CTR-UA-0003](../contracts/accounts.md#CTR-UA-0003), [CTR-UA-0005](../contracts/accounts.md#CTR-UA-0005))
 and every pool hash use carries its own tag and domain. A FAEST and a NAEST kind would need distinct kind numbers per
 relation and nesting depth, never one kind accepting several relations.
 
@@ -304,7 +304,7 @@ multi-target search over every published `a_k` stays far above 128 bits [estimat
 ### 4.6 What not to take
 
 - **One-time stealth UAs** (a payer derives a fresh UA id the recipient alone can spend): a derived kind must be
-  registered with its holder's proof of possession before it can receive ([CTR-UA-06](../contracts/accounts.md#CTR-UA-06)),
+  registered with its holder's proof of possession before it can receive ([CTR-UA-0006](../contracts/accounts.md#CTR-UA-0006)),
   which a payer cannot produce, and each spend would pay a FAEST verify (§3). The pools already give recipient privacy.
 - **FAEST inside the pool proofs**: the pool relations are over `F_q` hashes in `pqzh` / `pqzl`; AES circuits are
   expensive there, and VOLE-in-the-head proofs grow linearly with the circuit
@@ -316,8 +316,8 @@ No FAEST or NAEST kind, and no change to the anonymity specs from this note. Bef
 all of the following would have to hold:
 
 1. **A standard.** FAEST selected at the end of NIST round 3 (expected about 2028) and a FIPS draft; a final standard
-   that differs from v3.0 would be a new kind version, as CTR-UA-40 says for FN-DSA.
-2. **A fitting software path** on every chain, or an owner ruling under ARCH-POS-18: a measured Solidity verifier
+   that differs from v3.0 would be a new kind version, as CTR-UA-0040 says for FN-DSA.
+2. **A fitting software path** on every chain, or an owner ruling under ARCH-POS-0018: a measured Solidity verifier
    under 75 % of `UA_VERIFY_BUDGET` (9.0 M), which §3.2's estimate says is out of reach by an order of magnitude; or a
    widely deployed AES or FAEST precompile (an EIP) so the probe finds it; or the owner's explicit per-chain
    disablement with the numbers in hand.
@@ -328,7 +328,7 @@ all of the following would have to hold:
    the multi-user loss; test vectors and a constant-time implementation.
 
 Separately, and without FAEST: if the owner wants watch-only pool wallets, §4.2's viewing/spending split is the one
-item worth its own research note (cost inside the withdraw relation, effect on PQP-90 / ZAP-53, recovery, `msig`
+item worth its own research note (cost inside the withdraw relation, effect on PQP-0090 / ZAP-0053, recovery, `msig`
 custody, what a viewing key leaks). §4.3's cover records are a smaller question for the pool specs' next review.
 
 ## 6. Open questions
@@ -361,7 +361,7 @@ custody, what a viewing key leaks). §4.3's cover records are a smaller question
 - Bouncy Castle `FaestParameters` (v2 sizes): https://downloads.bouncycastle.org/java/docs/bcprov-jdk18on-javadoc/org/bouncycastle/pqc/crypto/faest/FaestParameters.html;
   Rust crate `faest` (v2): https://docs.rs/faest
 - Press coverage used only to date the post: PANews, Crowdfund Insider, Cryptonews (2026-11-30 / 12-01).
-- In this repository: [CTR-UA-23](../contracts/accounts.md#CTR-UA-23), CTR-UA-39, CTR-UA-40, CTR-UA-54,
-  [ARCH-POS-18](../decisions.md#ARCH-POS-18), the PQZ and Zether anonymity specs (PQP-81, PQP-90, PQP-92, PQP-115,
-  ZAP-53, ZAP-54, controller call 64), [fndsa1024-evm-gas.md](fndsa1024-evm-gas.md) (Keccak permutation cost),
+- In this repository: [CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023), CTR-UA-0039, CTR-UA-0040, CTR-UA-0054,
+  [ARCH-POS-0018](../decisions/ARCH-POS-0018.md), the PQZ and Zether anonymity specs (PQP-0081, PQP-0090, PQP-0092, PQP-0115,
+  ZAP-0053, ZAP-0054, controller call 64), [fndsa1024-evm-gas.md](fndsa1024-evm-gas.md) (Keccak permutation cost),
   [pq-eips-vs-scaas.md](pq-eips-vs-scaas.md) (calldata convention), [pqz-proof-alternatives.md](pqz-proof-alternatives.md).

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""NET-ALL-22 KAT: writes chain_uid.json beside this file (spec 2026-12-02-chain-uid-derived §3).
+"""NET-ALL-0022 KAT: writes chain_uid.json beside this file (spec 2026-12-02-chain-uid-derived §3).
   python3 -I smartcontracts/vectors/chainuid/gen_chain_uid.py                  a second run leaves `git diff` empty
   python3 -I smartcontracts/vectors/chainuid/gen_chain_uid.py --check [FILE]   writes nothing: regenerates in memory and
                                                                                compares with chain_uid.json (or FILE), rc 1
@@ -88,14 +88,14 @@ ON = {
 }
 
 
-# NET-ALL-22, non-EVM (spec §9 "Known answer"): identity 00 01 … 1f under solana and near, computed outside the helper
+# NET-ALL-0022, non-EVM (spec §9 "Known answer"): identity 00 01 … 1f under solana and near, computed outside the helper
 FAMILY_KAT = bytes(range(32))
 FAMILY_LITERALS = {
     "solana": "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71",
     "near": "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae",
 }
 ROOT = os.path.join(HERE, "../..")
-# NET-ICP-04 known answers (docs/networks/icp.md §3), computed outside the helper: identity 00 01 … 5f (96 bytes) under icp
+# NET-ICP-0004 known answers (docs/networks/icp.md §3), computed outside the helper: identity 00 01 … 5f (96 bytes) under icp
 ICP_KAT = bytes(range(96))
 ICP_KAT_GENESIS = "12e8297657f3cb6e07762c144fa6caecf3ca7140cfb4986f24a891e55f825eab"
 ICP_KAT_UID = "0x43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
@@ -105,7 +105,7 @@ ICP_MAINNET_UID = "0xf91d7be57eda22e9e8f729808222c6e76b637f5fec586b29a8d28979157
 def family_identities():
     """The `family` section's positive inputs (plan T7a): the two known answers; Soroban's network id from the standalone
     passphrase of families/soroban.json; NEAR's and Algorand's test genesis words from their family vector files; one
-    test identity for each of Sui, Cosmos, Aptos (1 byte), GRAM (64 bytes) and ICP (96 bytes, NET-ICP-04's known answer);
+    test identity for each of Sui, Cosmos, Aptos (1 byte), GRAM (64 bytes) and ICP (96 bytes, NET-ICP-0004's known answer);
     then NETWORKS, the public networks."""
     sor = json.load(open(os.path.join(ROOT, "vectors/families/soroban.json")))
     pp = {v["passphrase"] for v in _walk(sor) if isinstance(v, dict) and "passphrase" in v}
@@ -167,7 +167,7 @@ def passphrase(s):  # Soroban's network id
 SUI_MAINNET = b58("4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S", "35834a8a")
 SUI_TESTNET = b58("69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD", "4c78adac")
 # ICP mainnet's root key in its 133-byte DER form, as the `ic-agent` source carries it (IC_ROOT_KEY, read 2026-12-03); the
-# fixed 37-byte prefix (SubjectPublicKeyInfo of a BLS12-381 G2 key) is compared, then removed (NET-ICP-04)
+# fixed 37-byte prefix (SubjectPublicKeyInfo of a BLS12-381 G2 key) is compared, then removed (NET-ICP-0004)
 ICP_DER_PREFIX = bytes.fromhex("308182301d060d2b0601040182dc7c0503010201060c2b0601040182dc7c05030201036100")
 ICP_MAINNET_DER = bytes.fromhex(
     "308182301d060d2b0601040182dc7c0503010201060c2b0601040182dc7c05030201036100814c0e6ec71fab583b08bd81373c255c3c371b2e"
@@ -224,7 +224,7 @@ NETWORKS = [
     # No row for the Hub's public testnet (chain id provider, initial_height 1): no public endpoint tried serves its first
     # block, and nothing is guessed
     ("cosmos-mainnet", "cosmos", bytes.fromhex("1455a0c15ac49bb506992ec85a3cd4d32367e53a087689815e01a524231c3adf")),
-    # ICP: the mainnet root key above (no public test network, NET-ICP-04)
+    # ICP: the mainnet root key above (no public test network, NET-ICP-0004)
     ("icp-mainnet", "icp", ICP_MAINNET),
 ]
 
@@ -266,7 +266,7 @@ def family_section():
     # plan T7b: Aptos's one-byte chain id read as a 32-byte word (zero-padded on the left, as a uint256), over aptos-kat
     aptos = b"\x04"
     mistakes.append(("aptos-kat/aptos-as-32-bytes", "aptos-as-32-bytes", "aptos", k(TAG, h(b"aptos\0", u256(4)), z)))
-    # NET-ICP-04: the root key hashed in its DER form (the 37-byte prefix kept), over icp-mainnet
+    # NET-ICP-0004: the root key hashed in its DER form (the 37-byte prefix kept), over icp-mainnet
     mistakes.append(("icp-mainnet/der-prefix-kept", "der-prefix-kept", "icp", k(TAG, h(b"icp\0", ICP_MAINNET_DER), z)))
     idents = {"aptos": aptos, "icp": ICP_MAINNET}
     negs = []

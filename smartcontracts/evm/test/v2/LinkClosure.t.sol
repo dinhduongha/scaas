@@ -294,13 +294,13 @@ contract LinkClosureTest is Test {
     /// the auxiliary library links the core (its shared helpers, by a nested DELEGATECALL), the core links nothing. Owner
     /// 2026-11-19 (the split, candidate (2)): + `UARegistryRegLib` (2 -> 3), which links the core (the step-6 PoP); the
     /// auxiliary library links both (1 -> 2). Owner 2026-12-06 (plan 2026-12-05-pqz-anonymity-l2 Task 25-0): + `UARegistryPayLib`
-    /// (3 -> 4), which links nothing (its one CoreLib helper is `internal`); Task 25a (ZAP-54): it links the core (0 -> 1),
+    /// (3 -> 4), which links nothing (its one CoreLib helper is `internal`); Task 25a (ZAP-0054): it links the core (0 -> 1),
     /// `setPaymentKemKey`'s signature check by `UARegistryCoreLib.portableOk`, one nested DELEGATECALL as the registration
     /// library's (the registry's closure unchanged: the core is in it). The deployed registry
     /// (through `DeployBase`, CREATE2) holds exactly two DELEGATECALLs, `_lib`'s (to either library, by the entry) and (T66b R-1)
     /// `_libRaw`'s (1 -> 2), and both targets are in its code.
-    /// zether-pool L2 Task 9 (ZAP-9, controller call 2): the pool verifier set links the release key libraries, the
-    /// dispatcher and its three parts (ZAP-9: at least two), and nothing else; each part links nothing.
+    /// zether-pool L2 Task 9 (ZAP-0009, controller call 2): the pool verifier set links the release key libraries, the
+    /// dispatcher and its three parts (ZAP-0009: at least two), and nothing else; each part links nothing.
     function test_poolVerifierClosure() public view {
         string[] memory c = _closure("ZetherPoolVerifier", new string[](0));
         assertEq(c.length, 4, "the pool verifier set's closure");
@@ -500,7 +500,7 @@ contract LinkClosureTest is Test {
             "no CBOR metadata trailer"
         );
         end -= 2 + mlen;
-        // a key library's data (zether-pool L2 Task 9): its keys' preimages, each from ZAP-9's tag, follow the code; their
+        // a key library's data (zether-pool L2 Task 9): its keys' preimages, each from ZAP-0009's tag, follow the code; their
         // bytes hold 0xfe / 0xff, so the code ends before the first tag
         end = _before(c, end, "SCAAS-ZETHER-POOL-KEY-PLONK-V1");
         // `ZetherPoolLib`'s data (Task 14): `H_pool`'s hash-to-curve DST, the store slot and the BLS12-381 modulus `p`

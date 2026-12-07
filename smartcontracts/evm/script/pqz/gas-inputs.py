@@ -7,7 +7,7 @@ to `test/vectors/pqz-gas/<set>.json` (forge cannot read the multi-MB vector file
   `honest`), `input` = the precompile input 5 + statement + proof, and `row` = the testnet price of that
   (op, id, stmtLen[, legs, auditorOn]): the calibrated `pqz-core/nethermind/chain/engine-pqz.json` for the set it was
   calibrated at (n2304-kmax4096, 3zh-core 2026-11-15; reset 5 runs it; owner, TODO 3zh group 2), else the provisional
-  `chain/engine-pqz-provisional-<n>.json` (the precompile charges row + 3 * ceil(input / 32), CTR-PQZ-11).
+  `chain/engine-pqz-provisional-<n>.json` (the precompile charges row + 3 * ceil(input / 32), CTR-PQZ-0011).
 
   python3 -I smartcontracts/evm/script/pqz/gas-inputs.py [--check]
 """

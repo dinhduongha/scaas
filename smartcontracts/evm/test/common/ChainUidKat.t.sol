@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {ChainUid} from "../../src/common/ChainUid.sol";
 
-/// NET-ALL-22: `ChainUid.derive` against every row of `smartcontracts/vectors/chainuid/chain_uid.json` (its generator:
+/// NET-ALL-0022: `ChainUid.derive` against every row of `smartcontracts/vectors/chainuid/chain_uid.json` (its generator:
 /// `gen_chain_uid.py`). A positive row's word is the row's `chainUid`; a negative row's word for its inputs is not the word
 /// of the named mistake. The counts checked equal the file's and the literals here; the non-EVM `family` section is counted
 /// only.
@@ -35,7 +35,7 @@ contract ChainUidKatTest is Test {
         assertEq(neg, vm.parseJsonUint(j, ".negative"), "negative count");
         assertEq(pos, 40, "positive literal");
         assertEq(neg, 13, "negative literal");
-        // the `family` section (NET-ALL-22, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
+        // the `family` section (NET-ALL-0022, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
         uint256 other;
         for (; vm.keyExistsJson(j, _at("family.rows", other)); ++other) {}
         for (uint256 i; vm.keyExistsJson(j, _at("family.negatives", i)); ++i) {

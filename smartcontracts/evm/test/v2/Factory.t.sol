@@ -126,7 +126,7 @@ contract BadConstructor {
     }
 }
 
-/// `OpenFactory` (CTR-TOK-03, CTR-TOK-25): catalogue checks, `createToken`/`createTokenUnregistered` with
+/// `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025): catalogue checks, `createToken`/`createTokenUnregistered` with
 /// `TokenConfig`, one `TokenCreated`, provenance, salt scoped by the creator; the token validates flags and fields.
 contract FactoryTest is Test {
     OpenFactory f;
@@ -488,7 +488,7 @@ contract FactoryTest is Test {
         }
     }
 
-    /// CTR-GOV-27: `transferAdmin`, the three env publishes and `revokeApproval` carry the factory's word the same way: with a
+    /// CTR-GOV-0027: `transferAdmin`, the three env publishes and `revokeApproval` carry the factory's word the same way: with a
     /// sibling's word each is refused by name before anything (no pending admin, no env); a stranger meets `NotAdmin` first;
     /// the controls with this factory's word pass the check (the pending admin set, the envs published, the revoke reaches
     /// `ApprovalNotRevocable`); before `configureChain` all five `ChainNotConfigured`.
@@ -565,7 +565,7 @@ contract FactoryTest is Test {
         assertEq(ret.length, 0, "ABI decoding panics with no data");
     }
 
-    // ------------------------------------------------------------------ the enum (CTR-GOV-16, spec §4.1, B-03)
+    // ------------------------------------------------------------------ the enum (CTR-GOV-0016, spec §4.1, B-03)
 
     /// Every id 0-13 decodes on every entry that takes a kind; 14 does not.
     function test_everyKindIdDecodes() public {
@@ -845,7 +845,7 @@ contract FactoryTest is Test {
     function test_sizes() public view {
         // owner: size later (Glamsterdam); budget 20,480 (P2a ruling); +8.7 KB for the UA ledger (UA-4); +1.2 / +2.5 KB
         // for the UA-5a receivers; +2.3 / +3.4 KB for UA-5b (UATradeOrder, uaWrap); +1.6 KB for the guard on every entry
-        // (review W-Q, CTR-MTX-18) (size-baseline/ holds the exact ratchet)
+        // (review W-Q, CTR-MTX-0018) (size-baseline/ holds the exact ratchet)
         // +13 B: metatx split T2; +964 B: typed-signing R1's `UAKinds.uaSig` (`uaCancelNonce`'s `bytes auth` as the
         // registry's `UASig`, removed when C2 types the parameter); typed-signing C0: +56 B (the base's named path), +1,118 B
         // on the wrapped kind (`mtxUnwrap`, `_named`)

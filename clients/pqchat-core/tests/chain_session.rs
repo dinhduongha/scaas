@@ -270,7 +270,7 @@ async fn chain_sessions_epochs_removal_leave() {
 }
 
 /// A 20-member session: the wraps in as many writes as the SDK's quote shows fit, complete only at the last wrap. At this
-/// anvil's block gas limit (200 M) all 20 fit one write: EIP-7825 under EIP-8037 caps the regular gas only (ARCH-POS-33),
+/// anvil's block gas limit (200 M) all 20 fit one write: EIP-7825 under EIP-8037 caps the regular gas only (ARCH-POS-0033),
 /// and the write's regular bound is under 2^24 (until the anvil 1.9.0 gate, 2^24 held the whole: 19 wraps, then 1). At
 /// lower block limits, chosen from the first write's figure (the client assumes none), the first write carries fewer; the
 /// review of a write with every wrap that does not fit carries no quote, the confirm sends the chunks.

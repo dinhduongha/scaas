@@ -8,7 +8,7 @@ import {UAKinds} from "../ua/UAKinds.sol";
 /// @title The typed records of `PqVault` (spec §5.2, §5.3): the two domains, the typehashes, `hashStruct`, the ids and the
 ///        nonce scopes. Pinned against `smartcontracts/vectors/pqvault/` (`*TypehashIsPinned`). **UNAUDITED.**
 library PqVaultTypes {
-    /// @notice `keccak256("scaas.pqvault.v1")`: PqVault's id in the registry's open app namespace (CTR-UA-46).
+    /// @notice `keccak256("scaas.pqvault.v1")`: PqVault's id in the registry's open app namespace (CTR-UA-0046).
     bytes32 internal constant APP_ID = keccak256("scaas.pqvault.v1");
     /// @notice `P_V = appPurpose(APP_ID)`, what every PqVault record is signed under.
     bytes32 internal constant P_V = keccak256(abi.encode(UAKinds.APP_PURPOSE_NS, APP_ID));

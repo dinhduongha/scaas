@@ -92,8 +92,8 @@ abstract contract PqChatBase is UARegistryBase {
     UARegistry internal p;
     OpenFactory internal f;
     PqChatHasher internal h;
-    PqChatTopics internal topics; // the body module (CTR-TOK-30), pinned in the class env
-    PqChatTree internal treeModule; // the TreeKEM body module (CTR-CHAT-26), pinned in the class env
+    PqChatTopics internal topics; // the body module (CTR-TOK-0030), pinned in the class env
+    PqChatTree internal treeModule; // the TreeKEM body module (CTR-CHAT-0026), pinned in the class env
     PqChatTreeViews internal viewsModule; // the read-only tree views module (owner 2026-11-24), pinned in `libs` too
     PqChatTreeMembers internal membersModule; // the tree exits module (owner 2026-11-24), pinned in `libs` too
     address internal impl;
@@ -103,7 +103,7 @@ abstract contract PqChatBase is UARegistryBase {
     /// The registered members, sorted by id.
     bytes32[] internal ids;
     mapping(bytes32 => bytes) internal keyOf_;
-    /// A member's kind when it is not `ML` (ARCH-POS-33's ML-DSA-87 signers).
+    /// A member's kind when it is not `ML` (ARCH-POS-0033's ML-DSA-87 signers).
     mapping(bytes32 => uint16) internal kindOf_;
 
     function setUp() public virtual override {
@@ -146,7 +146,7 @@ abstract contract PqChatBase is UARegistryBase {
     }
 
     /// The class env: the registry, the code-size limit `params[0]`, in `libs` the linked library `PqChatLib`
-    /// (CTR-CHAT-32) and then the body modules (3C-D2), as the deploy pins them.
+    /// (CTR-CHAT-0032) and then the body modules (3C-D2), as the deploy pins them.
     function _classEnv(address registry, uint256 limit) internal view returns (IFactoryToken.Env memory e) {
         e.registry = registry;
         e.params = new bytes32[](1);
@@ -171,7 +171,7 @@ abstract contract PqChatBase is UARegistryBase {
         c = _instanceWith(salt, ownerUA, 2);
     }
 
-    /// `_instance` with the signature-storage setting `sigStore` (CTR-CHAT-23: 0 `none`, 2 `sstore2`, the default).
+    /// `_instance` with the signature-storage setting `sigStore` (CTR-CHAT-0023: 0 `none`, 2 `sstore2`, the default).
     function _instanceWith(bytes32 salt, bytes32 ownerUA, uint8 sigStore) internal returns (PqChat c) {
         bool derived = ownerUA >> 160 != 0;
         if (derived) vm.mockCall(address(f), abi.encodeCall(IOpenFactory.creating, ()), abi.encode(ownerUA));

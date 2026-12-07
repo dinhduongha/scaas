@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+ * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
 public class AcceptMembership {
     private java.lang.String chain;

@@ -36,7 +36,7 @@ contract Create3KatTest is Test {
             0x8888888888888888888888888888888888888888,
             0x9999999999999999999999999999999999999999
         );
-        // zether-pool L2 Task 13 (ZAP-9, CTR-TOK-29's Change): a Zether release with the pool, its verifier set fifth
+        // zether-pool L2 Task 13 (ZAP-0009, CTR-TOK-0029's Change): a Zether release with the pool, its verifier set fifth
         es[3].deps = new address[](5);
         for (uint256 i; i < 4; ++i) {
             es[3].deps[i] = es[2].deps[i];

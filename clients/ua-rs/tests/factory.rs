@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! T20b second sync: the factory's chain-neutral creation address (chain-neutral releases spec §2.1, §4, §6.4; CTR-TOK-29), the
+//! T20b second sync: the factory's chain-neutral creation address (chain-neutral releases spec §2.1, §4, §6.4; CTR-TOK-0029), the
 //! CREATE3 predictor a signer shows before a `UACreateToken` / `UACreateDex` / `UACreateInstance`, against
 //! `smartcontracts/vectors/factory/create3_kat.json` (written by forge, `test/v2/Create3Kat.t.sol`; clientkeys `factory.js` reads
 //! the same rows). UNAUDITED.

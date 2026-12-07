@@ -12,7 +12,7 @@ use super::rng::Rng;
 use crate::arith::int::{Int, IntVec};
 use crate::Error;
 
-/// `PQZ_REJ_MAX` (pqz_rt.h, CTR-PQZ-10): rounds of a rejection loop; the cap is `Error::Reject`
+/// `PQZ_REJ_MAX` (pqz_rt.h, CTR-PQZ-0010): rounds of a rejection loop; the cap is `Error::Reject`
 pub(crate) const REJ_MAX: u32 = 1000;
 
 /// `_int2i128`: |a| < 2^126, at most 2 limbs used

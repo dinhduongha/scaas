@@ -8,21 +8,21 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title The confidential layer of the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` (CTR-ZTH-44, CTR-ZTH-45): ElGamal
+/// @title The confidential layer of the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` (CTR-ZTH-0044, CTR-ZTH-0045): ElGamal
 ///        `acc`/`pending` balances over the token's public ERC-20 balance.
 /// @notice **UNAUDITED.** Byte-exact contract with the prover: `docs/contracts/zether.md`.
 ///         The token is also an `IERC20MetaTx` on the one meta-transaction base: every proof-carrying entry point is a
 ///         direct call (statement `ZTX_V1_DIRECT`, binding 0) or an allowlisted self-call of `mtxExecute`,
 ///         `executeMetaTransaction` or its signed overload (`ZetherLayer`, TS-D14), whose envelope binding the statement
-///         carries (`ZTX_V1_RELAYED`, CTR-ZTH-34, CTR-ZTH-51, R35). The proof alone authorises (UA-6): no `auth`, no `accHint`. The shared entry points
+///         carries (`ZTX_V1_RELAYED`, CTR-ZTH-0034, CTR-ZTH-0051, R35). The proof alone authorises (UA-6): no `auth`, no `accHint`. The shared entry points
 ///         and events are `IConfidentialToken`'s; `mtxWrapShield` and `mtxUnshieldUnwrap` are on `WRAPPED_ZETHER` only
-///         (`IZetherWrappedToken`); the prover views are in `ZetherStatements` (CTR-ZTH-46).
+///         (`IZetherWrappedToken`); the prover views are in `ZetherStatements` (CTR-ZTH-0046).
 interface IZetherToken is IConfidentialToken {
     /// @notice Pending into `acc`: Zether's one aggregated pending for any `n ≥ 1` (`IConfidentialToken`'s until group 3g,
     ///         when the PQZ rollover took a key version; the selector is unchanged).
     function mtxRollOver(bytes32 ua, uint256 n) external;
 
-    /// @notice A curve point, EIP-2537 encoded: `abi.encode(G1)` is its 128 bytes (BLS12-381 is the only curve, CTR-ZTH-32).
+    /// @notice A curve point, EIP-2537 encoded: `abi.encode(G1)` is its 128 bytes (BLS12-381 is the only curve, CTR-ZTH-0032).
     struct G1 {
         bytes32 x0;
         bytes32 x1;
@@ -54,7 +54,7 @@ interface IZetherToken is IConfidentialToken {
     }
 
     /// @notice A multi-recipient transfer; `M` is `legs.length`. On commit-reveal `sealedMemo` is the memo after its clear
-    ///         salt (`1 + 40·M` bytes; the memo is `salt ‖ sealedMemo`, CTR-ZTH-50), else empty.
+    ///         salt (`1 + 40·M` bytes; the memo is `salt ‖ sealedMemo`, CTR-ZTH-0050), else empty.
     struct ZetherMulti {
         uint64 accSeq;
         uint64 sendCounter;
@@ -95,7 +95,7 @@ interface IZetherToken is IConfidentialToken {
     ///         for off-chain indexers, who see `keccak256(R)` as the commitment).
     event TransferBundles(bytes32 indexed entryRef, bytes bundles);
     event RollOverModeChanged(ZetherTypes.UA indexed account, ZetherTypes.RollOverMode mode);
-    /// @notice A holder of bit 32 proposed `newKey` as the auditor of `epoch` (CTR-ZTH-95); it applies at `eta` on the same
+    /// @notice A holder of bit 32 proposed `newKey` as the auditor of `epoch` (CTR-ZTH-0095); it applies at `eta` on the same
     ///         holder's confirm, within 7 days (at once when the delay is 0).
     event AuditorKeyProposed(uint32 epoch, bytes newKey, bytes32 proposer, uint64 eta);
     /// @notice The auditor key from `epoch` on; `previousKey` stays the key of every earlier entry since its epoch.
@@ -111,7 +111,7 @@ interface IZetherToken is IConfidentialToken {
     error SelfTransfer();
     error BadRecipientCount(uint256 count);
     error DuplicateRecipient(ZetherTypes.UA recipient);
-    /// @notice A pool deposit's transfer (ZAP-15 (2)): not exactly one leg; its leg's key not the sink `H_pool`.
+    /// @notice A pool deposit's transfer (ZAP-0015 (2)): not exactly one leg; its leg's key not the sink `H_pool`.
     error PoolDepositLegs();
     error PoolSinkKey();
     /// @notice A `sealedMemo` of the wrong length for the stored form (`length`, its length).
@@ -120,7 +120,7 @@ interface IZetherToken is IConfidentialToken {
     error RollOverExpired(uint256 validUntilBlock);
     error PendingSeqMismatch(uint256 expected, uint256 got);
     error ZeroRecipient();
-    /// @notice `OPTIONAL` auditor: every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-42).
+    /// @notice `OPTIONAL` auditor: every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-0042).
     error AuditorLegsMixed();
     /// @notice `FULL` auditor: a transfer left the auditor out (some `C_aud_j = O`).
     error AuditorRequired();
@@ -133,20 +133,20 @@ interface IZetherToken is IConfidentialToken {
     /// @notice A transfer or unshield statement past its `validUntilBlock` (`block.number > validUntilBlock`; header word
     ///         15), the rule of the PQZ header (review C0-9).
     error TransferExpired(uint256 validUntilBlock);
-    /// @notice A `COMPACT` token refuses `mtxConfidentialTransferSingle` (CTR-ZTH-48).
+    /// @notice A `COMPACT` token refuses `mtxConfidentialTransferSingle` (CTR-ZTH-0048).
     error TransferEntryDisabled(uint8 disclosureMode);
-    /// @notice `ConfidentialConfig.disclosureMode` is neither BUNDLE nor COMPACT (CTR-ZTH-48).
+    /// @notice `ConfidentialConfig.disclosureMode` is neither BUNDLE nor COMPACT (CTR-ZTH-0048).
     error BadDisclosureMode(uint8 mode);
-    /// @notice `ConfidentialConfig.auditorMode` unknown, FULL or OPTIONAL without a key, or NONE with one (CTR-ZTH-49).
+    /// @notice `ConfidentialConfig.auditorMode` unknown, FULL or OPTIONAL without a key, or NONE with one (CTR-ZTH-0049).
     error BadAuditorMode(uint8 mode);
     /// @notice The release's verifier does not run on this chain (`isSupportedOnThisChain()` false or unanswered: a
     ///         BLS12-381 verifier without EIP-2537); `curve` its `curveName()` (plan 5g-Z2, from the factory's gate).
     error VerifierUnsupportedOnThisChain(address verifier, string curve);
-    /// @notice A `ConfidentialConfig` the token refuses (CTR-ZTH-04, CTR-ZTH-26).
+    /// @notice A `ConfidentialConfig` the token refuses (CTR-ZTH-0004, CTR-ZTH-0026).
     error BadInit();
-    /// @notice `setAuditorKey`: the new key is not one valid point of the curve's encoding, or is `O` (CTR-ZTH-95).
+    /// @notice `setAuditorKey`: the new key is not one valid point of the curve's encoding, or is `O` (CTR-ZTH-0095).
     error AuditorKeyInvalid();
-    /// @notice `setAuditorKey`: the proof of possession of the new key over its `AuditorConsent` digest fails (CTR-ZTH-95).
+    /// @notice `setAuditorKey`: the proof of possession of the new key over its `AuditorConsent` digest fails (CTR-ZTH-0095).
     error AuditorConsentInvalid();
     /// @notice `mtxWrapShield`: the public-equivalent of the deposit is not a whole number of shielded units.
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
@@ -158,20 +158,20 @@ interface IZetherToken is IConfidentialToken {
 
     // ------------------------------------------------------------------ per-token parameters (immutable)
 
-    /// @notice The total cap in shielded units, `≤ 2^54` (CTR-ZTH-26).
+    /// @notice The total cap in shielded units, `≤ 2^54` (CTR-ZTH-0026).
     function maxDecryptableShielded() external view returns (uint256);
-    /// @notice Public units per shielded unit (CTR-ZTH-04).
+    /// @notice Public units per shielded unit (CTR-ZTH-0004).
     function shieldScale() external view returns (uint256);
-    /// @notice The inner fee, `< 2^64` and `< maxDecryptableShielded`; never a function of `v` (CTR-ZTH-07).
+    /// @notice The inner fee, `< 2^64` and `< maxDecryptableShielded`; never a function of `v` (CTR-ZTH-0007).
     function confidentialFee() external view returns (uint256);
     /// @notice The least per-leg `decoyFee` of a multi-recipient transfer (owner 2026-10-20); `confidentialFee + 16 ·
     ///         minDecoyFee` is `< 2^64` and `< maxDecryptableShielded`. 0 allowed.
     function minDecoyFee() external view returns (uint256);
-    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty exactly when `auditorMode()` is `NONE` (CTR-ZTH-09).
+    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty exactly when `auditorMode()` is `NONE` (CTR-ZTH-0009).
     function auditorKey() external view returns (bytes memory);
     /// @notice `NONE`, `FULL` (every transfer includes the auditor) or `OPTIONAL` (the sender's choice per transfer).
     function auditorMode() external view returns (ZetherTypes.AuditorMode);
-    /// @notice The auditor key of `entryRef`'s epoch (CTR-ZTH-95): the current key for an entry of the current epoch, the
+    /// @notice The auditor key of `entryRef`'s epoch (CTR-ZTH-0095): the current key for an entry of the current epoch, the
     ///         history's otherwise. An unknown or opt-out `entryRef` answers epoch 0's; the caller checks the entry.
     function auditorKeyOf(bytes32 entryRef) external view returns (bytes memory);
     /// @notice The current `auditorEpoch` and the stored proposal (set-auditor spec §8): `pending` the proposed key's
@@ -185,17 +185,17 @@ interface IZetherToken is IConfidentialToken {
     /// @notice `BUNDLE` (`mtxConfidentialTransfer` stores the record inline; `…Compact` stores it by SSTORE2) or `COMPACT`
     ///         (`mtxConfidentialTransfer` and `…Compact` are commit-reveal; single refused). Both keep `R` in state.
     function disclosureMode() external view returns (ZetherTypes.DisclosureMode);
-    /// @notice The canonical `ZetherDisclosure` (stateless, shared), an implementation immutable (CTR-ZTH-43).
+    /// @notice The canonical `ZetherDisclosure` (stateless, shared), an implementation immutable (CTR-ZTH-0043).
     function disclosure() external view returns (ITransferDisclosure);
     /// @notice The curve's transfer verifier (transfers, the group operations), an implementation immutable that
-    ///         `OpenFactory` checks against its canonical set at registration (CTR-ZTH-20).
+    ///         `OpenFactory` checks against its canonical set at registration (CTR-ZTH-0020).
     function verifier() external view returns (IZetherVerifier);
-    /// @notice The curve's burn verifier (unshield, unshield-unwrap), likewise (CTR-ZTH-20).
+    /// @notice The curve's burn verifier (unshield, unshield-unwrap), likewise (CTR-ZTH-0020).
     function burnVerifier() external view returns (IZetherBurnVerifier);
     /// @notice The release's curve, `"bls12-381"` (the transfer verifier's `curveName()`): an attribute of
     ///         the implementation version; version numbers carry no curve meaning.
     function curve() external view returns (string memory);
-    // `registry()` (the account registry, an implementation immutable, CTR-ZTH-44) is `UAMetaTxBase`'s, as in `IUALedger`.
+    // `registry()` (the account registry, an implementation immutable, CTR-ZTH-0044) is `UAMetaTxBase`'s, as in `IUALedger`.
 
     // ------------------------------------------------------------------ state
 
@@ -204,19 +204,19 @@ interface IZetherToken is IConfidentialToken {
     ///         `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j ‖ D_aud_j` (review C0-1); the single format `B = Y_t ‖ C_out ‖ D_out ‖
     ///         C_aud` (`16 + 4P` bytes).
     function transferEntry(bytes32 entryRef) external view returns (bytes memory R);
-    /// @notice The sender memo of a commit-reveal entry (`17 + 40·M` bytes, CTR-ZTH-50), empty otherwise.
+    /// @notice The sender memo of a commit-reveal entry (`17 + 40·M` bytes, CTR-ZTH-0050), empty otherwise.
     function transferMemo(bytes32 entryRef) external view returns (bytes memory);
     /// @notice Σ of every `acc` and `pending` exponent (shielded units); `totalSupply()` counts public units only.
     function totalShielded() external view returns (uint256);
     function registered(ZetherTypes.UA account) external view returns (bool);
     function accountState(ZetherTypes.UA account) external view returns (AccountState memory);
     function sendCounter(ZetherTypes.UA account) external view returns (uint256);
-    /// @notice The binding a relayed proof carries on the merged entries and `mtxExecute` (CTR-ZTH-51, R35): tag
+    /// @notice The binding a relayed proof carries on the merged entries and `mtxExecute` (CTR-ZTH-0051, R35): tag
     ///         `SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` as `bytes32`, every envelope field except `data`, plus `chainUid`.
-    ///         `executeMetaTransaction`'s address binding (CTR-ZTH-06) has no view (legacy/ua-mtx-merge/).
+    ///         `executeMetaTransaction`'s address binding (CTR-ZTH-0006) has no view (legacy/ua-mtx-merge/).
     function envelopeBinding(MetaTxLib.UAMetaTransaction calldata m) external view returns (bytes32);
 
-    // ------------------------------------------------------------------ Zether-only entry points (CTR-ZTH-45)
+    // ------------------------------------------------------------------ Zether-only entry points (CTR-ZTH-0045)
 
     /// @notice Multi-recipient, in the token's default storage mode.
     function mtxConfidentialTransfer(ZetherMulti calldata t, bytes calldata proof) external returns (bytes32 entryRef);
@@ -242,7 +242,7 @@ interface IZetherToken is IConfidentialToken {
         uint64 validUntilBlock,
         IUARegistry.UASig calldata ownerSig
     ) external;
-    /// @notice Bit 32 `AUDITOR` (CTR-ZTH-95, CTR-GOV-31): a holder proposes `newKey` as the auditor of `epoch`
+    /// @notice Bit 32 `AUDITOR` (CTR-ZTH-0095, CTR-GOV-0031): a holder proposes `newKey` as the auditor of `epoch`
     ///         (`auditorEpoch + 1`), then confirms it with the same call after `max(factory noticePeriod, grantDelay)` and
     ///         within 7 days; the current key as `newKey` cancels the holder's own proposal. `pop` is the Schnorr proof of
     ///         possession of the new key, `R ‖ be32(z)`, over the typed `AuditorConsent(address token,bytes32 auditor,uint32

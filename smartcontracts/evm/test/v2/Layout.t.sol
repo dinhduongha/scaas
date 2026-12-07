@@ -49,7 +49,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (t.creator, t.version, t.kind, t.decimals, t.initialized) = (A, 0x71, 0x72, 0x73, true);
         (t.name, t.symbol) = ("N", "S");
         GovernanceLib.GovernanceStorage storage g = GovernanceLib.$();
-        // every governance identity a UA id (CTR-GOV-01 Change): the owner words and the mapping keys are `bytes32`
+        // every governance identity a UA id (CTR-GOV-0001 Change): the owner words and the mapping keys are `bytes32`
         (g.features, g.lockedFeatures, g.admin) = (0x81, 0x82, U);
         (g.grantDelay, g.adminGeneration) = (0x83, 0x84);
         (g.pendingAdmin, g.lastProposedAt, g.rescueTo) = (V, 0x85, B);
@@ -66,7 +66,7 @@ contract NamespaceProbe is UAMetaTxBase {
         w.pending = WrappedLib.PendingRate(0x96, 0x97, 0x98, 0x99);
         (w.legCount, w.rateDelay, w.maxRateStepBps, w.maxSupply) = (0x9a, 0x9b, 0x9c, 0x9d);
         l.ctl = 0x9e; // group 3l (wrap limits spec §5): byte 24 of slot a
-        // round 3zc (CTR-GOV-30): the wrap cap, the counter and the two pending caps, appended
+        // round 3zc (CTR-GOV-0030): the wrap cap, the counter and the two pending caps, appended
         (w.maxWrapSupply, w.totalWrapped) = (0x9f, 0xa0);
         w.pendingMaxSupply = WrappedLib.CapChange(0xa4, 0xa5, 0xa6);
         w.pendingMaxWrapSupply = WrappedLib.CapChange(0xa7, 0xa8, 0xa9);
@@ -108,10 +108,10 @@ contract NamespaceProbe is UAMetaTxBase {
         (qa.lastDebit, q.debitRec[U][7]) = (0xdd, PqzCore.DebitRecord(0xde, 0xdf));
         q.proofStore = 1; // group 3h T60: byte 23 of slot 0
         (q.pqzOwnKey, q.pqzOpening, qa.rollSeq) = (true, true, 0xb7); // the three-key model: bytes 24, 25 of slot 0; beside lastDebit
-        // round 3t (CTR-PQZ-36, verifier fee spec §4): slots 20-22 appended
+        // round 3t (CTR-PQZ-0036, verifier fee spec §4): slots 20-22 appended
         (q.verifierFee, q.verifierFeeMax, q.verifierFeePending, q.verifierFeeEta) = (0xb1, 0xb2, 0xb3, 0xb4);
         (q.verifierFeeProposer, q.verifierFeeProposerGeneration) = (bytes32(uint256(0xb5)), 0xb6);
-        // set-auditor A4 (spec §6, CTR-PQZ-43): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
+        // set-auditor A4 (spec §6, CTR-PQZ-0043): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
         (q.auditorEpoch, q.auditorEta, q.auditorProposerRoleEpoch) = (0xa1a1, 0xa1a2, 0xa1a3);
         (q.auditorProposer, q.pendingAuditorUA) = (bytes32(uint256(0xa1a4)), bytes32(uint256(0xa1a5)));
         (q.auditorUAs[7], q.entryAuditorEpoch[V]) = (bytes32(uint256(0xa1a6)), 0xa1a7);
@@ -130,13 +130,13 @@ contract NamespaceProbe is UAMetaTxBase {
         z.entries[V] = NamespaceProbeIds.blob(200);
         z.entryPtrs[V] = B;
         (z.memos[V], z.memos[U]) = (NamespaceProbeIds.blob(33), NamespaceProbeIds.blob(20));
-        // set-auditor A2 (spec §6, CTR-ZTH-95): the epoch at byte 22 of slot 0, the proposal and the history appended
+        // set-auditor A2 (spec §6, CTR-ZTH-0095): the epoch at byte 22 of slot 0, the proposal and the history appended
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
         (z.auditorProposer, z.pendingAuditorKeyHash) = (bytes32(uint256(0xf9a4)), bytes32(uint256(0xf9a5)));
         (z.auditorKeys[7], z.entryAuditorEpoch[V]) = (NamespaceProbeIds.blob(129), 0xf9a6);
     }
 
-    /// zether-pool L2 Task 4 (ZAP-4): every field of `scaas.zether.pool`, a mapping at the probe's keys.
+    /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.
     function _pokeZetherPool() internal {
         ZetherPoolStore.Layout storage z = ZetherPoolStore.$();
         (z.poolOn, z.ragequitMode, z.auditorLink, z.associationMode, z.depositProofSystem) =
@@ -300,7 +300,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("legs[1].capped", 1, 0, 1, 1)); // governance T9 (spec §5.2): appended, `reserve` unmoved
         f = _more(f, F("maxSupply", 0, 0, 0x9d, 32));
         f = _more(f, F("legs[1].ctl", 1, 0, 0x9e, 1)); // group 3l: appended, slots b and c unmoved
-        // round 3zc (CTR-GOV-30): appended after `maxSupply`, nothing before them moved
+        // round 3zc (CTR-GOV-0030): appended after `maxSupply`, nothing before them moved
         f = _more(f, F("maxWrapSupply", 0, 0, 0x9f, 32));
         f = _more(f, F("totalWrapped", 0, 0, 0xa0, 32));
         f = _more(f, F("pendingMaxSupply.value", 0, 0, 0xa4, 32));
@@ -439,7 +439,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("auditorKeys[E]", 7, 0, 129, 32));
         f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xf9a6, 4));
         _ns(address(p), "zether", "scaas.zether", f);
-        // zether-pool L2 Task 4 (ZAP-4): `scaas.zether.pool`, every field
+        // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
         f = new F[](45);
         f[0] = F("poolOn", 0, 0, 1, 1);
         f[1] = F("ragequitMode", 0, 0, 0x11, 1);
@@ -685,7 +685,7 @@ contract LayoutTest is V2Fixture {
         t.wrap(1_000);
         bytes32 NS = 0x38d6f7edefffa65376a58a6aced8a2c86698d3a0b5d15a785f69ed89d0cd1000;
         bytes32 leg0 = keccak256(abi.encode(uint256(0), NS));
-        // the reserve holds `used` = ceil(floor(1000*3/7)*7/3) = 999 (CTR-TOK-04 Change, owner 2026-12-04)
+        // the reserve holds `used` = ceil(floor(1000*3/7)*7/3) = 999 (CTR-TOK-0004 Change, owner 2026-12-04)
         assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 999);
         uint256 b = uint256(vm.load(address(t), bytes32(uint256(leg0) + 1)));
         assertEq(b & type(uint96).max, 3);

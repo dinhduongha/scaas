@@ -6,17 +6,17 @@ import {IZetherPool} from "./IZetherPool.sol";
 import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 import {ZetherPoolKeys} from "./keys/ZetherPoolKeys.sol";
 
-/// @title The pool verifier set (controller call 2): the pool's PLONK verifier (anonymity core spec ZAP-35, ZAP-36,
-///        ZAP-37, ZAP-70) with the release key libraries `ZetherPoolKeys` linked into it: Jellyfish TurboPlonk / KZG over
-///        BLS12-381 on the EIP-2537 precompiles, for any key served by `_keyBytes` as ZAP-9's digest preimage (the key
+/// @title The pool verifier set (controller call 2): the pool's PLONK verifier (anonymity core spec ZAP-0035, ZAP-0036,
+///        ZAP-0037, ZAP-0070) with the release key libraries `ZetherPoolKeys` linked into it: Jellyfish TurboPlonk / KZG over
+///        BLS12-381 on the EIP-2537 precompiles, for any key served by `_keyBytes` as ZAP-0009's digest preimage (the key
 ///        words the token hashes are the ones verified with). UNAUDITED.
 /// @notice Written from L0's reference verifier (`clients/zether-prover/pool/src/plonk/verifier.rs`, itself from
 ///         `jf-plonk` 0.8.0, MIT) and the spike's `PlonkVerifierBls`. Proof (1,984 B): wires[5], prodPerm, quot[5], open,
 ///         shiftedOpen (13 x 128 B, EIP-2537 G1), then the evaluations w[5], sigma[4], permNext (10 x 32 B, each `< r`).
 ///         Every public input and evaluation `< r`; no proof point the identity; every point an input of the G1MSM or
 ///         the pairing (`open`, the G1ADD operand, is in the G1MSM of `B`); every precompile answer's length checked;
-///         all gas forwarded (no per-chain bound). The commit-and-prove column (ZAP-38): as many `cCp_k` as the key's
-///         commitment list (0, 1 or 2, ZAP-64's order), each absorbed after the wires and before `β`, its evaluation
+///         all gas forwarded (no per-chain bound). The commit-and-prove column (ZAP-0038): as many `cCp_k` as the key's
+///         commitment list (0, 1 or 2, ZAP-0064's order), each absorbed after the wires and before `β`, its evaluation
 ///         `π_k(ζ)` (32 B after permNext, `< r`) absorbed before `v` and added to `PI(ζ)`, `cCp_k` batched into the
 ///         opening at `ζ` under `v^{10+k}`; the proof 1,984 B plus 32 per column.
 contract ZetherPoolVerifier is IZetherPoolVerifier {
@@ -35,7 +35,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
     uint256 private constant P_SHIFT = 1536;
     uint256 private constant P_EVALS = 1664;
 
-    /// ZAP-9's PLONK preimage: the tag, `u8 circuitId`, `u64be` domain size, `u64be` input count, the sigma, selector
+    /// ZAP-0009's PLONK preimage: the tag, `u8 circuitId`, `u64be` domain size, `u64be` input count, the sigma, selector
     /// and `k` lists (each after its `u32be` length), `G1(g)`, `G2(h)`, `G2(β·h)`, the commitment list's length.
     bytes30 private constant KEY_TAG = "SCAAS-ZETHER-POOL-KEY-PLONK-V1";
     uint256 private constant K_ID = 30;
@@ -54,7 +54,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
     uint256 private constant KEY_CP_TAIL = 256;
     uint256 private constant MAX_CP = 2;
 
-    // ------------------------------------------------------------------ the support probe (ZAP-37, PWR-2)
+    // ------------------------------------------------------------------ the support probe (ZAP-0037, PWR-0002)
 
     /// The least gas limit with which `isSupportedOnThisChain()` answers `true` where the precompiles are, bisected on a
     /// twin whose floor is 0 (`test_probeGasIsBisectedFloor`); `probeGas()` is it plus 10 %.
@@ -100,18 +100,18 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
         uint256 alpha2;
     }
 
-    /// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each key's digest under the release string, the EIP-4844 2^15 sub-transcript
+    /// ZAP-0009's `POOL_KEY_DIGESTS[0..18]`: each key's digest under the release string, the EIP-4844 2^15 sub-transcript
     /// (its extraction, `POOL_TRANSCRIPT_SHA256`), as L0's `keys-release.json` and `keys::POOL_KEY_DIGESTS` hold them; 32
     /// bytes a circuit, in `circuitId` order (`PoolRelease.t.sol` pins both).
     bytes internal constant RELEASE_KEY_DIGESTS =
         hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
-    /// ZAP-9 / ZAP-41: the sha256 of the release's final transcript, the committed extraction
+    /// ZAP-0009 / ZAP-0041: the sha256 of the release's final transcript, the committed extraction
     /// `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json` of the EIP-4844 2^15 sub-transcript (L0's
     /// `setup::POOL_TRANSCRIPT_SHA256`; the published `transcript.json`'s own hash is the extract tool's provenance only).
     bytes32 internal constant RELEASE_TRANSCRIPT_SHA256 =
         0xfcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706;
 
-    /// The digest preimage of `circuitId`'s key (ZAP-9), served by the key libraries linked into the set.
+    /// The digest preimage of `circuitId`'s key (ZAP-0009), served by the key libraries linked into the set.
     function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory) {
         return ZetherPoolKeys.keyBytes(circuitId);
     }
@@ -144,7 +144,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
     /// @dev The must-succeed calls (G1ADD, the two valid G1MSM, the two pairing answers) forward all their gas and
     ///      revert `ProbeGasLow` when they fail; an answer of another length (an empty account) or value is `false`.
     ///      Each refusal call (two G1MSM, two pairing) has its cap; taken, it is `false`; starved, it counts as a
-    ///      refusal (a faulty precompile is outside the threat model, ARCH-POS-38).
+    ///      refusal (a faulty precompile is outside the threat model, ARCH-POS-0038).
     function isSupportedOnThisChain() external view returns (bool) {
         if (gasleft() < _probeFloor()) revert IZetherPool.ProbeGasLow(gasleft());
         bytes memory g = G1_GEN;
@@ -250,7 +250,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
         _pairing(key, _msmA(c, proof), negB);
     }
 
-    /// The transcript's verifying-key header (ZAP-35, A-1): `u32` field bits (255), `u64` domain size, `u64` input
+    /// The transcript's verifying-key header (ZAP-0035, A-1): `u32` field bits (255), `u64` domain size, `u64` input
     /// count, 12 zero bytes, big-endian.
     function _header(uint64 domain, uint64 inputs) internal pure returns (bytes32) {
         return bytes32((uint256(255) << 224) | (uint256(domain) << 160) | (uint256(inputs) << 96));
@@ -258,7 +258,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
 
     // ------------------------------------------------------------------ the key
 
-    /// The key's shape, the column count equal to the key's commitment list (at most two, ZAP-64), the domain a power
+    /// The key's shape, the column count equal to the key's commitment list (at most two, ZAP-0064), the domain a power
     /// of two up to `2^32` and its generator.
     function _readKey(bytes memory key, uint8 circuitId, uint256 inputs, uint256 cols, St memory st) private pure {
         if (key.length < KEY_BYTES || bytes30(_word(key, 0)) != KEY_TAG) revert BadProof();
@@ -302,7 +302,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
     // ------------------------------------------------------------------ transcript (Jellyfish SolidityTranscript)
 
     /// The bytes hashed into `β`: state 0 ‖ header ‖ G2(β·h) compressed ‖ k[5] ‖ selectors[13] ‖ sigmas[5] ‖ public ‖
-    /// wires[5] ‖ cCp[k] (ZAP-38, in ZAP-64's order).
+    /// wires[5] ‖ cCp[k] (ZAP-0038, in ZAP-0064's order).
     function _betaPreimage(
         bytes memory key,
         uint256[] calldata pi,
@@ -571,7 +571,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
         }
     }
 
-    /// A precompile call that must succeed with exactly `outLen` bytes, all gas forwarded (ZAP-37): a failure is a
+    /// A precompile call that must succeed with exactly `outLen` bytes, all gas forwarded (ZAP-0037): a failure is a
     /// refused input (`BadProof`), another length a missing precompile (`PrecompileMissing`).
     function _call(address at, bytes memory input, uint256 outLen) private view returns (bytes memory out) {
         bool ok;
@@ -626,7 +626,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
         }
     }
 
-    /// The columns after `[g]`: `cCp_k` under `v^{10+k}` (ZAP-38's batched opening).
+    /// The columns after `[g]`: `cCp_k` under `v^{10+k}` (ZAP-0038's batched opening).
     function _cols(bytes memory m, IZetherToken.G1[] calldata cCp, uint256 v) private pure {
         uint256[12] memory vp = _vPowers(v);
         for (uint256 k; k < cCp.length; ++k) {

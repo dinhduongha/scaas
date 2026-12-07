@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-MTX-02 to CLI-MTX-04 without a server: one client per profile directory (a second open refused, the directory free
+//! CLI-MTX-0002 to CLI-MTX-0004 without a server: one client per profile directory (a second open refused, the directory free
 //! again after `close`, a transport handle dead after it), the store key and the sealed records on no file of the directory,
 //! a wrong key and a missing session refused by name, a login over an existing store refused and `wipe` under the lock, and
 //! the homeserver URL rule at the entry point, and what `close` waits for (calls in flight, matrix-sdk's setup task, the
@@ -354,7 +354,7 @@ async fn login_refuses_plain_http_off_loopback() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// CLI-UPR-29, CLI-PQC-20 (plan W2): two user profiles, two directories and two store keys (each profile's `matrix_store()`):
+/// CLI-UPR-0029, CLI-PQC-0020 (plan W2): two user profiles, two directories and two store keys (each profile's `matrix_store()`):
 /// both clients open at once, each with its own session and device; neither key opens the other's store; every file they
 /// made is in one of the two directories (D-7: a file beside both, a shared store, is seen).
 #[tokio::test(flavor = "multi_thread")]
@@ -405,7 +405,7 @@ async fn two_profiles_two_stores_no_shared_file() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-/// D-1 (CLI-MTX-02): when `close` returns no file of the store is open in this process: the next client, or `wipe`, meets
+/// D-1 (CLI-MTX-0002): when `close` returns no file of the store is open in this process: the next client, or `wipe`, meets
 /// a closed store. The homeserver answers late, so
 /// matrix-sdk's setup task still runs at `close`.
 #[cfg(target_os = "linux")]
@@ -433,7 +433,7 @@ async fn close_leaves_no_store_file_in_use() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// D-1, A-8 (CLI-MTX-02): `close` waits for the store's files, not only for `pause`: a file of the store held open past
+/// D-1, A-8 (CLI-MTX-0002): `close` waits for the store's files, not only for `pause`: a file of the store held open past
 /// `pause` (`testing::hold_store_file`, let go after 300 ms) is let go before `close` returns, whatever the close timing of
 /// matrix-sdk-sqlite.
 #[cfg(target_os = "linux")]
@@ -453,7 +453,7 @@ async fn close_waits_for_a_store_file_held_past_pause() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// D-1 (CLI-MTX-02): `close` waits for a call in flight (a transport request the homeserver holds unanswered) before it
+/// D-1 (CLI-MTX-0002): `close` waits for a call in flight (a transport request the homeserver holds unanswered) before it
 /// closes the stores and frees the lock: the directory stays busy until the call ends, then `close` returns.
 #[tokio::test(flavor = "multi_thread")]
 async fn close_waits_for_a_call_in_flight() {
@@ -483,7 +483,7 @@ async fn close_waits_for_a_call_in_flight() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// D-3 (CLI-MTX-03): when `close` returns matrix-sdk's client is gone, with its stores' ciphers and the Olm account,
+/// D-3 (CLI-MTX-0003): when `close` returns matrix-sdk's client is gone, with its stores' ciphers and the Olm account,
 /// though its setup task was still waiting for the homeserver (each answer 200 ms late); while `close` waits for it the
 /// directory stays locked (D-1).
 #[tokio::test(flavor = "multi_thread")]
@@ -509,7 +509,7 @@ async fn close_drops_the_client() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// D-2 (CLI-MTX-02, CLI-MTX-04): `logout` straight after `restore` closes the client, then deletes the stores: every round
+/// D-2 (CLI-MTX-0002, CLI-MTX-0004): `logout` straight after `restore` closes the client, then deletes the stores: every round
 /// `Ok(false)` (nothing listens at the homeserver) and no store left.
 #[tokio::test(flavor = "multi_thread")]
 async fn logout_right_after_restore_deletes_the_store() {
@@ -526,7 +526,7 @@ async fn logout_right_after_restore_deletes_the_store() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// D-2 (CLI-MTX-04): a failed login whose cleanup cannot delete the store says so (`MatrixStore`) in place of the login's
+/// D-2 (CLI-MTX-0004): a failed login whose cleanup cannot delete the store says so (`MatrixStore`) in place of the login's
 /// own error; the control: the same login with the deletion allowed fails `MatrixLogin` and leaves no store.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_login_reports_a_store_it_could_not_delete() {
@@ -554,7 +554,7 @@ async fn a_failed_login_reports_a_store_it_could_not_delete() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// D-1, D-3 (CLI-MTX-02, CLI-MTX-03): matrix-sdk's setup task still waiting for the homeserver past `close`'s bound (5 s)
+/// D-1, D-3 (CLI-MTX-0002, CLI-MTX-0003): matrix-sdk's setup task still waiting for the homeserver past `close`'s bound (5 s)
 /// goes on alone, but the stores are closed under it: when `close` returns no file of the store is open.
 #[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]

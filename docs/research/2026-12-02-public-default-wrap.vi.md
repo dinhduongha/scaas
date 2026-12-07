@@ -8,7 +8,7 @@ Viết ngày 2026-12-02 theo ý tưởng của owner cùng ngày. **Đây là ng
 
 **Trạng thái (2026-12-04): đã có spec.** Các câu trả lời của owner ở cuối và các quyết định ngày 2026-12-04 được viết
 thành [superpowers/specs/2026-12-04-public-wraps.md](../superpowers/specs/2026-12-04-public-wraps.md) (decisions
-[CTR-TOK-32](../decisions.md#CTR-TOK-32) và [ARCH-POS-38](../decisions.md#ARCH-POS-38)). Chỗ nào ghi chú này khác spec
+[CTR-TOK-0032](../decisions/CTR-TOK-0032.md) và [ARCH-POS-0038](../decisions/ARCH-POS-0038.md)). Chỗ nào ghi chú này khác spec
 thì theo spec: entry là `createPublicWraps(underlying, kind)` trong `OpenFactory` (một lần gọi, ba số decimal), hàm đọc
 là `publicWraps(underlying)`, config do release của token dựng, trường pool có ba trạng thái và mặc định bật, và factory
 còn 574 B chứ không phải 312 B (§6 đo trước lever ngày 2026-12-02).
@@ -78,19 +78,19 @@ Các đường init:
 
 ### 1.3 Quy tắc hiện có
 
-[CTR-TOK-16](../contracts/token-wrappers.md#CTR-TOK-16): "mỗi creator một wrapper, tra theo `(creator, underlying)`";
+[CTR-TOK-0016](../contracts/token-wrappers.md#CTR-TOK-0016): "mỗi creator một wrapper, tra theo `(creator, underlying)`";
 không có wrapper "chính thức", và một hàm trả lời "đâu là *cái* wrapper xDAI" sẽ nói dối.
-[CTR-TOK-17](../contracts/token-wrappers.md#CTR-TOK-17): nguồn gốc thay cho gác cổng.
-[CTR-TOK-15](../contracts/token-wrappers.md#CTR-TOK-15): SCaaS deploy factory, không deploy token. Wrap công khai mặc định
-cần một **Change cho CTR-TOK-16**: `publicWrapOf(U, kind, d)` trả lời "bản wrap mà creator công khai đã tạo", một dữ kiện
-nguồn gốc, không phải sự bảo chứng; CTR-TOK-17 và CTR-TOK-15 giữ nguyên (cộng đồng tạo wrap).
+[CTR-TOK-0017](../contracts/token-wrappers.md#CTR-TOK-0017): nguồn gốc thay cho gác cổng.
+[CTR-TOK-0015](../contracts/token-wrappers.md#CTR-TOK-0015): SCaaS deploy factory, không deploy token. Wrap công khai mặc định
+cần một **Change cho CTR-TOK-0016**: `publicWrapOf(U, kind, d)` trả lời "bản wrap mà creator công khai đã tạo", một dữ kiện
+nguồn gốc, không phải sự bảo chứng; CTR-TOK-0017 và CTR-TOK-0015 giữ nguyên (cộng đồng tạo wrap).
 
 ## 2. Kind, bit tính năng, role, admin
 
 **Kind.** Entry chỉ tạo kind 3 `WRAPPED_ZETHER` và kind 5 `WRAPPED_PQZ`; mọi giá trị khác của `TokenKind` (0, 1, 2, 4, 6,
 7, 8 đến 13) bị từ chối (`KindNotPublic`). **Class** `CLASS_TOKEN = 1`.
 
-**Dải bit** ([CTR-GOV-10](../decisions.md#ctr-gov-10--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)):
+**Dải bit** ([CTR-GOV-0010](../decisions/CTR-GOV-0010.md)):
 bit 0 đến 127 là của SCaaS, một nghĩa ở mọi nơi (`GovernanceBits.sol`); bit 128 đến 255 thuộc từng ứng dụng. Wrap công
 khai dùng **hai bit, cả hai trong dải 0 đến 127: bit 0 `PAYABLE` và bit 17 `RESCUABLE`**; không dùng bit nào của dải 128
 đến 255. Mask hợp lệ: kind 5 là `WRAPPED_BITS | PQZ_KIND_BITS | AUDITOR_BITS` = bit 0, 1, 3, 4, 17, 24, 25, 26, 27, 31, 32
@@ -141,8 +141,8 @@ leg chỉ trả `balance − reserve` (token gửi nhầm, rebase dương, quà 
 bảo chứng, tức reserve, không bao giờ di chuyển; với tài sản khác (token lạ gửi nhầm, coin native) trả toàn bộ số dư; số
 dư của mọi leg khác phải không đổi (`RescueTouchedLeg`). Đích là `rescueTo`, ghi một lần lúc init, sau đó không ai ghi;
 `rescueTo = 0` kèm bit 17 lưu `RescueLib.SCAAS_DEV_RESCUE` (`GovernanceLib.sol:128`, `RescueLib.sol:20-25`), tức
-`RescueVault` ở một địa chỉ CREATE2 cố định ([CTR-GOV-25](../decisions.md#CTR-GOV-25),
-[CTR-GOV-06](../decisions.md#ctr-gov-06--rescue-to-an-immutable-rescueto)). Đề xuất `rescueTo = 0`.
+`RescueVault` ở một địa chỉ CREATE2 cố định ([CTR-GOV-0025](../decisions/CTR-GOV-0025.md),
+[CTR-GOV-0006](../decisions/CTR-GOV-0006.md)). Đề xuất `rescueTo = 0`.
 
 **Role** (`GovernanceLib.Roles`, `GovernanceLib.sol:38-45`), tất cả bằng `0`: `minter` (bit 1), `rateAdmin` (bit 3),
 `guardian` (bit 4), `issuer` (bit 5 đến 9, 23, 24), `compliance` (bit 10), `burner` (bit 30). Không thể thêm holder về
@@ -156,7 +156,7 @@ sau: chỉ admin mới cấp. **Admin `0`**: không bao giờ có quản trị (
 |---|---|---|---|---|---|
 | `name` | string | hiển thị | bất kỳ | `"Public PQZ wrap of " + S + " (" + d + " decimals)"`, Zether: `"Public Zether wrap of …"` | chỉ để hiển thị |
 | `symbol` | string | hiển thị | bất kỳ | PQZ `"pq" + S + "." + d`, Zether `"zt" + S + "." + d` | chỉ để hiển thị |
-| `decimals` | uint8 | số decimal của wrap, chỉ hiển thị ([CTR-TOK-08](../contracts/token-wrappers.md#CTR-TOK-08)) | bất kỳ | **`d`** ∈ {0, 2, 6} | owner: biến thể chính là số decimal |
+| `decimals` | uint8 | số decimal của wrap, chỉ hiển thị ([CTR-TOK-0008](../contracts/token-wrappers.md#CTR-TOK-0008)) | bất kỳ | **`d`** ∈ {0, 2, 6} | owner: biến thể chính là số decimal |
 | `features` | uint256 | §2 | mask của kind | `0x20001` | §2 |
 | `lockedFeatures` | uint256 | §2 | tập con của `features` | `0x20001` | §2 |
 | `admin` | bytes32 | quản trị | id bất kỳ, 0 = không có | `0` | không quản trị |
@@ -185,7 +185,7 @@ Với underlying có `D` decimal và biến thể có `d` decimal, **một đơn
   Không đường PQZ hay Zether nào giả định 1:1: wrap-shield cần lượng mint là bội của `shieldScale`
   (`WrappedPqzTokenCore.sol:97-106`), unshield-unwrap trả phần nguyên của `amount · shieldScale · den / num`.
 - **Số decimal và `shieldScale`:** đề xuất `decimals = d` cho wrap và **`shieldScale = 1`**, để một đơn vị công khai và một
-  đơn vị shield cùng bằng 10 mũ (D − d) đơn vị underlying ([CTR-ZTH-04](../contracts/zether.md#CTR-ZTH-04): `shieldScale`
+  đơn vị shield cùng bằng 10 mũ (D − d) đơn vị underlying ([CTR-ZTH-0004](../contracts/zether.md#CTR-ZTH-0004): `shieldScale`
   bằng 10 mũ (decimals − keep), với `keep = decimals = d`). Code cho phép mọi `shieldScale` từ 1 trở lên và mọi `decimals`;
   lựa chọn này không để bụi công khai giữa hai phía và cho thấy `d` ngay trong `decimals()` của token.
 - **Từ chối:** `D < d` (`UnderlyingDecimalsBelow(D, d)`); `D − d > 28`, vì 10 mũ 29 lớn hơn 2 mũ 96 trừ 1 (leg sẽ revert
@@ -199,19 +199,19 @@ Với underlying có `D` decimal và biến thể có `d` decimal, **một đơn
 |---|---|---|---|---|---|
 | `shieldScale` | uint256 | số đơn vị công khai cho một đơn vị shield | từ 1, `maxShielded · shieldScale` không tràn | `1` | §3.2 |
 | `maxShielded` | uint256 | trần tổng shield | từ 1 đến 2 mũ 62 | 2 mũ 62 | lớn nhất; không có admin để nâng |
-| `confidentialFee` | uint256 | phí bên trong mỗi chuyển khoản bảo mật, trả cho beneficiary UA ([CTR-ZTH-05](../contracts/zether.md#CTR-ZTH-05)) | nhỏ hơn 2 mũ 64 và nhỏ hơn `maxShielded` | `0` | một giá cố định mãi mà không ai đổi được; relayer nhận phí qua envelope |
+| `confidentialFee` | uint256 | phí bên trong mỗi chuyển khoản bảo mật, trả cho beneficiary UA ([CTR-ZTH-0005](../contracts/zether.md#CTR-ZTH-0005)) | nhỏ hơn 2 mũ 64 và nhỏ hơn `maxShielded` | `0` | một giá cố định mãi mà không ai đổi được; relayer nhận phí qua envelope |
 | `minDecoyFee` | uint256 | phí decoy tối thiểu mỗi leg | nhỏ hơn 2 mũ 64 | `0` | mặc định; người gửi có thể trả hơn |
 | `disclosureMode` | uint8 | 0 `BUNDLE`, 1 `COMPACT` | không quá 1 | `0 BUNDLE` | mặc định |
 | `auditorMode`, `auditorKey` | uint8, bytes | auditor | `NONE` khi và chỉ khi khoá rỗng | `0 NONE`, rỗng | auditor là một bên; wrap công khai không có |
-| `pqzVerifyMode` | uint8 | 0 `PRECOMPILE`, 1 `OFFCHAIN` | không quá 1 | `0 PRECOMPILE` | lớp khoá registry ([CTR-PQZ-37](../contracts/pq-zero-knowledge.md#CTR-PQZ-37)); `OFFCHAIN` cần một người vận hành verifier |
+| `pqzVerifyMode` | uint8 | 0 `PRECOMPILE`, 1 `OFFCHAIN` | không quá 1 | `0 PRECOMPILE` | lớp khoá registry ([CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)); `OFFCHAIN` cần một người vận hành verifier |
 | `pqzVerifierUA`, `pqzVerifierFixed` | bytes32, bool | chỉ `OFFCHAIN` | 0 / false ở `PRECOMPILE` | `0`, `false` | mode bắt buộc |
 | `verifierFee`, `verifierFeeMax` | uint64 | chỉ `OFFCHAIN` | 0 ở `PRECOMPILE` | `0`, `0` | mode bắt buộc |
 | `pqzOwnKey`, `pqzOpening` | bool | lớp khoá | cả hai false ở `PRECOMPILE` | `false`, `false` | lớp `registry`, không khoá riêng của token |
-| `proofStore` | uint8 | 0 `NONE`, 1 `LOG` ([CTR-PQZ-35](../contracts/pq-zero-knowledge.md#CTR-PQZ-35)) | không quá 1 | `0 NONE` | bit 24 clear nên cố định mãi; proof vẫn nằm trong calldata của giao dịch; `LOG` tốn gas mỗi lần debit |
-| `pqzPool` (release có pool) | `PqzPoolConfig` | [PQP-1](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-1) | PQP-2 | `enabled = true`, mặc định của spec: `hashMatrix 0` Cauchy MDS, `hashKind 0` algebraic, `ragequitMode 0 LINEAGE`, `associationMode 0 ALL` (`CHAIN_DERIVED` bị từ chối trên kind 5), `aspUA 0`, `auditorLink false` (không auditor), `denominations` rỗng (không nạp công khai), `maxFee 0` | không có người vận hành nào; với bộ `n2304-kmax4096` và `PRECOMPILE`, các giá trị này cho hidden withdraw một giao dịch (PQP-3) |
+| `proofStore` | uint8 | 0 `NONE`, 1 `LOG` ([CTR-PQZ-0035](../contracts/pq-zero-knowledge.md#CTR-PQZ-0035)) | không quá 1 | `0 NONE` | bit 24 clear nên cố định mãi; proof vẫn nằm trong calldata của giao dịch; `LOG` tốn gas mỗi lần debit |
+| `pqzPool` (release có pool) | `PqzPoolConfig` | [PQP-0001](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-0001) | PQP-0002 | `enabled = true`, mặc định của spec: `hashMatrix 0` Cauchy MDS, `hashKind 0` algebraic, `ragequitMode 0 LINEAGE`, `associationMode 0 ALL` (`CHAIN_DERIVED` bị từ chối trên kind 5), `aspUA 0`, `auditorLink false` (không auditor), `denominations` rỗng (không nạp công khai), `maxFee 0` | không có người vận hành nào; với bộ `n2304-kmax4096` và `PRECOMPILE`, các giá trị này cho hidden withdraw một giao dịch (PQP-0003) |
 
 **Bộ tham số:** của release (§1.2); các chain SCaaS chạy `n2304-kmax4096`. Token có pool bị từ chối ở `n2816-kmax65536`
-(`PoolUnsupportedSet`, PQP-2). **Trần theo đơn vị nguyên:** 2 mũ 62 xấp xỉ 4,6 tỷ tỷ đơn vị shield, tức khoảng 4,6 tỷ tỷ
+(`PoolUnsupportedSet`, PQP-0002). **Trần theo đơn vị nguyên:** 2 mũ 62 xấp xỉ 4,6 tỷ tỷ đơn vị shield, tức khoảng 4,6 tỷ tỷ
 đơn vị nguyên khi `d = 0`, khoảng 46 triệu tỷ khi `d = 2`, khoảng 4,6 nghìn tỷ khi `d = 6`.
 
 ### 3.4 Kind 3, `WRAPPED_ZETHER` (`ConfidentialConfig`)
@@ -219,13 +219,13 @@ Với underlying có `D` decimal và biến thể có `d` decimal, **một đơn
 | Trường | Kiểu | Nghĩa | Miền trong code | Wrap công khai | Lý do |
 |---|---|---|---|---|---|
 | `shieldScale` | uint256 | như kind 5 | từ 1 | `1` | §3.2 |
-| `maxShielded` | uint256 | trần tổng, bằng `maxDecryptableShielded()` ([CTR-ZTH-26](../contracts/zether.md#CTR-ZTH-26)) | từ 1 đến 2 mũ 54 | 2 mũ 54 | lớn nhất; mọi số dư vẫn giải mã được bằng BSGS |
+| `maxShielded` | uint256 | trần tổng, bằng `maxDecryptableShielded()` ([CTR-ZTH-0026](../contracts/zether.md#CTR-ZTH-0026)) | từ 1 đến 2 mũ 54 | 2 mũ 54 | lớn nhất; mọi số dư vẫn giải mã được bằng BSGS |
 | `confidentialFee` | uint256 | phí bên trong | nhỏ hơn 2 mũ 64 và nhỏ hơn `maxShielded` | `0` | như kind 5 |
 | `minDecoyFee` | uint256 | phí decoy tối thiểu, tối đa 16 leg | `confidentialFee + 16 · minDecoyFee` nhỏ hơn 2 mũ 64 và nhỏ hơn `maxShielded` | `0` | như kind 5 |
 | `disclosureMode` | uint8 | `BUNDLE` / `COMPACT` | không quá 1 | `0 BUNDLE` | mặc định |
 | `auditorMode`, `auditorKey` | uint8, bytes | auditor | `NONE` khi và chỉ khi rỗng | `0 NONE`, rỗng | như kind 5 |
 | mọi trường PQZ | — | của kind khác | phải bằng 0 (`ConfigFieldForOtherKind(4)`) | 0 | bắt buộc |
-| `zetherPool` (release có pool) | `ZetherPoolConfig` | ZAP-1 của [spec pool Zether](../superpowers/specs/2026-11-30-zether-anonymity-pool.md) | ZAP-2 | `enabled = true`, `denominations` rỗng, `ragequitMode 0 LINEAGE`, `auditorLink false`, `associationMode 0 ALL`, `aspUA 0`, `depositProofSystem 0` CP-PLONK / KZG | mặc định của spec, không người vận hành |
+| `zetherPool` (release có pool) | `ZetherPoolConfig` | ZAP-0001 của [spec pool Zether](../superpowers/specs/2026-11-30-zether-anonymity-pool.md) | ZAP-0002 | `enabled = true`, `denominations` rỗng, `ragequitMode 0 LINEAGE`, `auditorLink false`, `associationMode 0 ALL`, `aspUA 0`, `depositProofSystem 0` CP-PLONK / KZG | mặc định của spec, không người vận hành |
 
 **Chain:** verifier Zether của release phải chạy được (EIP-2537; `VerifierUnsupportedOnThisChain`). **Trần theo đơn vị
 nguyên:** 2 mũ 54 xấp xỉ 18 triệu tỷ: khoảng 18 triệu tỷ đơn vị nguyên khi `d = 0`, khoảng 180 nghìn tỷ khi `d = 2`,
@@ -255,9 +255,9 @@ hôm nay, có ghi rõ.
 | `decimals()` đọc được, không quá 255 | `_addLeg` (`DecimalsUnreadable`) | giữ nguyên; thêm `D ≥ d`, `D − d` không quá 28 (§3.2) |
 | Token SCaaS đã đăng ký có bit 6 hoặc 21 | `_addLeg` từ chối | giữ nguyên |
 | Token bảo mật SCaaS (kind 2, 3, 4, 5, 10, 11, 12, 13 của factory này) | được chấp nhận | **từ chối** (`UnderlyingConfidential`): creator đọc `isToken(U)` và `versionOf(U)`; wrap công khai của một token bảo mật là trần thứ hai và lồng nhau vô ích |
-| Kind công khai SCaaS thường và regulated 0, 1, 8, 9 | được chấp nhận (EOA wrap bằng chữ ký, [CTR-TOK-20](../contracts/token-wrappers.md#CTR-TOK-20)) | chấp nhận; issuer regulated có thể freeze reserve của wrap: công bố rõ, như với stablecoin bên ngoài |
-| Phí khi chuyển, trừ vào lượng chuyển | hỗ trợ: wrap ghi nhận delta đo được (`WrappedLib.sol:365-368`) | hỗ trợ, công bố ([CTR-TOK-11](../contracts/token-wrappers.md#CTR-TOK-11)) |
-| Phí tính thêm cho người gửi; rebase | không hỗ trợ, không phát hiện được lúc tạo; rebase âm làm dừng wrap (`ReserveShortfall`) | như CTR-TOK-11; không có guardian để tắt một leg hỏng, nên client cảnh báo trước mỗi lần wrap |
+| Kind công khai SCaaS thường và regulated 0, 1, 8, 9 | được chấp nhận (EOA wrap bằng chữ ký, [CTR-TOK-0020](../contracts/token-wrappers.md#CTR-TOK-0020)) | chấp nhận; issuer regulated có thể freeze reserve của wrap: công bố rõ, như với stablecoin bên ngoài |
+| Phí khi chuyển, trừ vào lượng chuyển | hỗ trợ: wrap ghi nhận delta đo được (`WrappedLib.sol:365-368`) | hỗ trợ, công bố ([CTR-TOK-0011](../contracts/token-wrappers.md#CTR-TOK-0011)) |
+| Phí tính thêm cho người gửi; rebase | không hỗ trợ, không phát hiện được lúc tạo; rebase âm làm dừng wrap (`ReserveShortfall`) | như CTR-TOK-0011; không có guardian để tắt một leg hỏng, nên client cảnh báo trước mỗi lần wrap |
 
 ## 5. Entry
 
@@ -266,7 +266,7 @@ hôm nay, có ghi rõ.
 - **(A) Một entry trong `OpenFactory`**, creator id là `pad(address(this))` (factory không bao giờ tự gọi mình và không có
   khoá, nên không caller nào chạm tới id đó). Nó không vừa ngưỡng kích thước của factory (§6) nếu không có linked library,
   cần build lại factory (địa chỉ factory mới, tức reset chain), và phải dựng `initArgs` cho một encoding `TokenConfig` duy
-  nhất trong code bất biến: pool đổi encoding đó (PQP-1, ZAP-1), và factory không biết release nào nhận encoding nào nếu
+  nhất trong code bất biến: pool đổi encoding đó (PQP-0001, ZAP-0001), và factory không biết release nào nhận encoding nào nếu
   không có một danh sách do admin giữ.
 - **(B) Một creator riêng không chủ, `PublicWrapCreator`**, gọi `createToken` có sẵn. Creator id của nó là
   `pad(PublicWrapCreator)`; chỉ nó tạo ra được id đó (`_creatorId`, `OpenFactory.sol:1089`), nên không ai chiếm trước địa
@@ -315,11 +315,11 @@ contract PublicWrapCreator {
 ## 6. Thời điểm, phụ thuộc, kích thước
 
 **Thời điểm (owner 2026-12-02, đã quyết):** wrap công khai chờ tới khi anonymity pool được build; ghi chú này đi trước. Lý
-do nằm trong code: pool là một trường của `ConfidentialConfig`, đọc một lần lúc `initialize` và bất biến (PQP-1, ZAP-1), nên
+do nằm trong code: pool là một trường của `ConfidentialConfig`, đọc một lần lúc `initialize` và bất biến (PQP-0001, ZAP-0001), nên
 wrap tạo trước release có pool sẽ không bao giờ có pool, và release có pool đổi encoding của `TokenConfig`.
 
 **Phụ thuộc:** các release có pool của kind 3 và 5 (spec pool PQZ, spec pool Zether, đều SPECIFIED, chưa build); thay đổi
-phần dư trong `WrappedLib` (§3.5) trong cùng các release đó; Change của CTR-TOK-16 (§1.3); với kind 5 cần precompile PQZ
+phần dư trong `WrappedLib` (§3.5) trong cùng các release đó; Change của CTR-TOK-0016 (§1.3); với kind 5 cần precompile PQZ
 trên chain (`PRECOMPILE`), với kind 3 cần EIP-2537.
 
 **Kích thước:** `size-baseline.json` ghim `OpenFactory` ở **34.974 B**, dạng `plain`. Trần runtime 131.072 B
@@ -339,8 +339,8 @@ Một entry đọc underlying, dựng và encode một `TokenConfig` lồng nhau
 3. **Chain không có precompile PQZ:** không có wrap PQZ công khai ở đó (chỉ Zether, nơi EIP-2537 chạy), hay một wrap PQZ công
    khai ở mode `OFFCHAIN` với verifier UA cố định mãi? Khuyến nghị không có: verifier cố định là một người vận hành mà wrap
    không bao giờ rời được; ai cũng vẫn tạo được wrap `OFFCHAIN` của riêng mình qua `createToken`, nên kind vẫn có trên chain
-   đó ([ARCH-POS-18](../decisions.md#ARCH-POS-18)).
-4. **Change của CTR-TOK-16:** chấp nhận một phép tra cứu chỉ ra wrap của creator công khai cho `(U, kind, d)`? Khuyến nghị
+   đó ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+4. **Change của CTR-TOK-0016:** chấp nhận một phép tra cứu chỉ ra wrap của creator công khai cho `(U, kind, d)`? Khuyến nghị
    có, diễn đạt như nguồn gốc ("bản wrap mà creator công khai đã tạo"), không bao giờ là "chính thức".
 
 **Trả lời của chủ sở hữu (2026-12-02).**
@@ -348,5 +348,5 @@ Một entry đọc underlying, dựng và encode một `TokenConfig` lồng nhau
    size lever cho entry này do chủ sở hữu quyết, hỏi kèm số đo khi viết spec.
 2. Phần dư: **chỉ kéo phần bội**; phần còn lại ở lại với người gửi (`WrappedLib`, mọi kind wrapped).
 3. Chain không có precompile PQZ: **không có wrap PQZ public**; ở đó wrap public chỉ là Zether.
-4. CTR-TOK-16: **đồng ý** tra cứu theo nguồn gốc ("wrap do public creator tạo"), không bao giờ gọi là "official". Bit 0
+4. CTR-TOK-0016: **đồng ý** tra cứu theo nguồn gốc ("wrap do public creator tạo"), không bao giờ gọi là "official". Bit 0
    `PAYABLE` và bit 17 `RESCUABLE` bật và khóa (`features = lockedFeatures = 0x20001`).

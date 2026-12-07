@@ -5,7 +5,7 @@
 Reads an input list (default clients/scaas-sdk/gas/inputs.json: the forge runs, the base rows' entries per domain kind,
 the per-byte inputs, the verify signer kinds, the assumptions) and the forge measurement file it names, and writes the
 whole table (default clients/scaas-sdk/gas/reference/: `table.json` the header, one file per measured contract,
-ARCH-POS-41). A module with its own input list and measurement runs the same
+ARCH-POS-0041). A module with its own input list and measurement runs the same
 script with --inputs and --out.
 
   generate.py [--inputs F] [--out F]            regenerate the table from the measurement file (F a .json file: one
@@ -260,7 +260,7 @@ INPUTS = "clients/scaas-sdk/gas/inputs.json"
 
 
 def line_rows(inputs, m, src):
-    """The registry line's verify rows (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65), from the input list's
+    """The registry line's verify rows (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065), from the input list's
     `verify_line` (figures of its forge test's run log, typed into the input list): per signer kind and depth d (1..), a
     `precompile` and a `fallback` row, the kind's verify delta plus the line's figure at d less the holder's own check; per
     depth a `write` row (W1), the delta plus d times the dearest step between two depths of the write path's figures. Each
@@ -483,7 +483,7 @@ def contract_of(key, rules):
 
 
 def split_table(t, map_path=MAP):
-    """The table as its files (ARCH-POS-41): `table.json` the header, `<Contract>.json` its base rows (key
+    """The table as its files (ARCH-POS-0041): `table.json` the header, `<Contract>.json` its base rows (key
     `<kind>_<entry>`) and verify rows (key `verify_0x<signer>`), each in the table's order."""
     with open(map_path) as f:
         m = json.load(f)
@@ -513,7 +513,7 @@ def load_table(path):
 
 def outputs(t, out):
     """`--out`'s files, path to text: a `.json` path takes the one v2 document, unsplit (a module's own table,
-    CLI-SDK-09; review X-6), any other path the reference directory split by measured contract (ARCH-POS-41)."""
+    CLI-SDK-0009; review X-6), any other path the reference directory split by measured contract (ARCH-POS-0041)."""
     if out.endswith(".json"):
         return {out: json.dumps(t, indent=2) + "\n"}
     return {os.path.join(out, n): text for n, text in split_table(t).items()}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-36's fixtures (test only, feature `test-hooks`; promoted from the spike's `forged.rs`): a cheating prover whose
+//! ZAP-0036's fixtures (test only, feature `test-hooks`; promoted from the spike's `forged.rs`): a cheating prover whose
 //! transcript absorbs one scalar as its value plus `r` (a second 32-byte encoding of the same residue) while the proof
 //! is otherwise honest, so a verifier that hashes the raw bytes and computes with the reduced value accepts it unless it
 //! refuses every scalar `≥ r`:

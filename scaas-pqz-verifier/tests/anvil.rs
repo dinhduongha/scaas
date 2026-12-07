@@ -54,8 +54,8 @@ mod t {
         struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee;
             uint8 disclosureMode; uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA;
             bool pqzVerifierFixed; uint8 proofStore; uint64 verifierFee; uint64 verifierFeeMax;
-            bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-37)
-            PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-1, ZAP-1: both pools off (all zero)
+            bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037)
+            PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off (all zero)
         #[derive(Default)]
         struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
             bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
@@ -99,7 +99,7 @@ mod t {
         struct InnerSig { uint16 index; bytes sig; }
         struct MemberSig { uint16 index; InnerSig[] members; bytes sig; }
         struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
-        // K3-3 (CTR-UA-43): a scoped key record and its stored proof
+        // K3-0003 (CTR-UA-0043): a scoped key record and its stored proof
         function setPqzScopedKey(bytes32 ua, address scope, uint64 version, bytes pqzKey, bytes32 pqzPopHash, KemKeyT openKem,
             uint64 validUntilBlock, UASig sig) external;
         function storePqzScopedPop(bytes32 ua, address scope, uint64 version, bytes pqzPop) external;
@@ -133,7 +133,7 @@ fn read_json(p: &str) -> Value {
         .unwrap()
 }
 
-/// The service's verdict key from the test's alloy signer (the same secret bytes, CTR-PQZ-28 Change).
+/// The service's verdict key from the test's alloy signer (the same secret bytes, CTR-PQZ-0028 Change).
 fn verdict_key(s: &PrivateKeySigner) -> scaas_pqz_verifier::VerdictKey {
     scaas_pqz_verifier::VerdictKey::from_secret(zeroize::Zeroizing::new(s.to_bytes().to_vec()))
         .unwrap()
@@ -434,7 +434,7 @@ impl Holder {
         me
     }
 
-    /// K3-3: its scoped version 0 of `token` (class 3, the opening off: no KEM key), signed under `PURPOSE_PQZ_SCOPED_KEY`,
+    /// K3-0003: its scoped version 0 of `token` (class 3, the opening off: no KEM key), signed under `PURPOSE_PQZ_SCOPED_KEY`,
     /// then the proof bytes stored (unchecked here).
     async fn register_scoped(
         &self,
@@ -659,7 +659,7 @@ async fn verdict_lands_on_anvil() {
     .await;
     (env.deps, env.libs, env.libCodeHashes) = (vec![Address::ZERO], libs, hashes);
     let ev = view(&rpc, factory, t::latestTokenEnvVersionCall { kind: 4 }).await + 1;
-    // the factory's chainUid: the chain's word (NET-ALL-22), the deploy's, which the registry holds too
+    // the factory's chainUid: the chain's word (NET-ALL-0022), the deploy's, which the registry holds too
     let uid0 = view(&rpc, registry, IUARegistry::chainUidCall {}).await;
     send(
         &rpc,
@@ -702,7 +702,7 @@ async fn verdict_lands_on_anvil() {
 
     // the service: its own key, the chain pinned (an operator reads chainUid and the registry's generation once)
     let signer = PrivateKeySigner::random();
-    let uid = view(&rpc, registry, IUARegistry::chainUidCall {}).await; // the derived word (NET-ALL-22)
+    let uid = view(&rpc, registry, IUARegistry::chainUidCall {}).await; // the derived word (NET-ALL-0022)
     let generation = view(&rpc, registry, t::generationCall {}).await;
     let release = view(
         &rpc,
@@ -905,7 +905,7 @@ rate_per_minute = 1000
             "openingAuditor": {"mlkemCt": "0x", "x25519Eph": B256::ZERO, "sealedSeed": "0x"}}}});
     let (status, signed) = post(&app, "/v1/pqz-verdict", req.to_string()).await;
     assert_eq!(status, 200, "verdict: {signed}");
-    // plan T9 (CLI-RPC-12): the same request under rpc_policy = "strict_majority" over three anvils of this one state
+    // plan T9 (CLI-RPC-0012): the same request under rpc_policy = "strict_majority" over three anvils of this one state
     strict_majority_on_three_anvils(&rpc, &cfg, &signer, registry, token, to.ua, &req).await;
     let pv = &signed["pqzVerdict"];
     let verdict = t::PqzSignedVerdict {
@@ -1066,7 +1066,7 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
     (Anvil(child), rpc)
 }
 
-/// CLI-RPC-12 on real chains: A's state loaded into B and C (the positive control: the three heads' hashes are equal). The reads
+/// CLI-RPC-0012 on real chains: A's state loaded into B and C (the positive control: the three heads' hashes are equal). The reads
 /// of an agreed request are at `Depth(1)`, so each step mines two blocks on every node at the same timestamps (equal states give
 /// equal block hashes). One node's key record altered (the receiver's scoped key pointer's code; its blocks then differ) is
 /// outvoted and the verdict signed; two altered differently is `RPC_NO_MAJORITY`, nothing signed.

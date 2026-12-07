@@ -103,7 +103,7 @@ static void table_groups_purposes_constants() {
     CHECK(!groupTag("nope") && !groupTagString("nope"), "unknown group");
     CHECK(
         k["purposes"].size() == 19,
-        "purposes size"); // 18 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-44; auditor-consent: CTR-PQZ-43; zether-pool: §5), `pop` has v1 and v2
+        "purposes size"); // 18 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043; zether-pool: §5), `pop` has v1 and v2
     for (auto &r : k["purposes"]) {
         CHECK(hx(purposeTag(r["purpose"], r["version"].get<uint32_t>())) == r["purposeTag"].get<std::string>(),
               r["purpose"].get<std::string>());
@@ -342,7 +342,7 @@ static void portable() {
         ++n;
     }
     CHECK(n == int(p["registrations"].size()) && withPqz && msigs, "registration counts");
-    // mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in kem_record / pqz_key_record: a registration with its KEM
+    // mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in kem_record / pqz_key_record: a registration with its KEM
     // register key, KEM records v1-v3, PQZ key records at the four sets
     for (int k : {0x0134, 0x0135}) {
         std::vector<int> got;
@@ -373,7 +373,7 @@ static void kem_record() {
         k[0] = scheme;
         return k;
     }; // scheme byte, zeros
-    // CTR-UA-32 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+    // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     Bytes mq = bytes(byName(p["registrations"], "name", "msig-pq/n2048-kmax1024")["ua"]);
     CHECK(code_of([&] { kemRecordMessage(0x0120, mq, 1, kem(kKemPkLength)); }) == "UAKemHolder", "msig KEM record");
     CHECK(kemRecordMessage(0x0131, mq, 1, kem(kKemPkLength)).size() == 32, "the control");
@@ -441,7 +441,7 @@ static void membership_rows() {
     }
 }
 
-// CTR-UA-44: every updateMsig row: digest, message, memberDigest and the named arguments
+// CTR-UA-0044: every updateMsig row: digest, message, memberDigest and the named arguments
 static void msig_update_rows() {
     json p = load("portable.json");
     CHECK(p["msigUpdates"].size() == 4, "msigUpdates");
@@ -513,7 +513,7 @@ static void holder_refusals() {
                   name);
             ++run;
         } else if (entry == "setKemKey" && err == "UAKemHolder") {
-            // CTR-UA-32 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
+            // CTR-UA-0032 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
             const json &k = byName(p["kemRecords"], "id", m["row"].get<std::string>());
             const json &t = byName(regs, "ua", set["ua"].get<std::string>());
             CHECK(t["kind"] == m["kind"], name);
@@ -576,7 +576,7 @@ static void holder_refusals() {
           }) == "UAKemHolder",
           "kem holder");
     Bytes mq = bytes(
-        byName(regs, "name", "msig-pq/n2048-kmax1024")["keyData"]); // a PQ-eligible msig holds no KEM key (CTR-UA-32)
+        byName(regs, "name", "msig-pq/n2048-kmax1024")["keyData"]); // a PQ-eligible msig holds no KEM key (CTR-UA-0032)
     CHECK(code_of([&] {
               holderPopMessage(0x0120, u, mq, std::nullopt, std::nullopt, std::nullopt, Bytes(kKemPkLength, 1));
           }) == "UAKemHolder",
@@ -656,7 +656,7 @@ static void nested_rows() {
     }
     CHECK(rows == 17, "registration rows");
     CHECK(n["kemRecords"].empty() && n["pqzKeyRecords"].size() == 4,
-          "record rows"); // CTR-UA-32: an msig has no KEM record
+          "record rows"); // CTR-UA-0032: an msig has no KEM record
     {
         const json &pq = byName(n["registrations"], "name", "msig-nested-pq");
         Bytes kem(kKemPkLength);
@@ -712,7 +712,7 @@ static void nested_rows() {
         CHECK(hx(memberDigest(bytes(a["ua"]), uaMessage(0x0120, bytes(a["purposeTag"]), bytes(a["digest"])))) ==
                   str(a["memberDigest"]),
               name);
-        auto &k = n["pqzKeyRecords"][0]; // (was kemRecords[0]: CTR-UA-32, an msig has no KEM record)
+        auto &k = n["pqzKeyRecords"][0]; // (was kemRecords[0]: CTR-UA-0032, an msig has no KEM record)
         json i = {{"ua", k["ua"]}, {"pqzKey", k["pqzKey"]}, {"pqzPopHash", k["pqzPopHash"]}, {"sig", a["uaSig"]}};
         CHECK(json::parse(setPqzKeyArgs(i.dump()))["sig"] == a["uaSig"], name);
     }
@@ -752,7 +752,7 @@ static void nested_rows() {
     }
 }
 
-// The With forms with inner ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-32), every eligibility row and
+// The With forms with inner ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-0032), every eligibility row and
 // every nested PQZ key record reproduce; without inner they stay UAMemberUnknown, so does a third level. Every memberships row's stored
 // bytes turn back into its slot through replayedMemberSig.
 static void nested_inner() {
@@ -773,7 +773,7 @@ static void nested_inner() {
         }
     }
     CHECK(holders == 0,
-          "no nested holder row"); // CTR-UA-32 (T66a): msig-nested-pq registers without a KEM key (was the one row)
+          "no nested holder row"); // CTR-UA-0032 (T66a): msig-nested-pq registers without a KEM key (was the one row)
     {
         const json &r = byName(n["registrations"], "name", "msig-nested-pq");
         std::string name = r["name"];
@@ -933,8 +933,8 @@ static void registration_args() {
         ++commits;
     }
     CHECK(commits == withCommit && commits == 7,
-          "kemCommit rows"); // CTR-UA-32: msig-pq/<set> registers without a KEM key
-    {                        // CTR-UA-32 (T66a): a PQ-eligible msig holds no KEM key, in either form
+          "kemCommit rows"); // CTR-UA-0032: msig-pq/<set> registers without a KEM key
+    {                        // CTR-UA-0032 (T66a): a PQ-eligible msig holds no KEM key, in either form
         json i = regInput(byName(p["registrations"], "name", "msig-pq/n2048-kmax1024"));
         i["kemPk"] = p["kemRecords"][0]["kemPk"];
         for (const json &c : {json(true), json(false), json()}) {
@@ -1025,7 +1025,7 @@ static void bls_multi() {
 
 static void set_key_args() {
     json p = load("portable.json");
-    CHECK(p["kemRecords"].size() == 12, "kemRecords"); // + v1-v3 of mldsa87, fndsa1024; no msig (CTR-UA-32)
+    CHECK(p["kemRecords"].size() == 12, "kemRecords"); // + v1-v3 of mldsa87, fndsa1024; no msig (CTR-UA-0032)
     for (auto &k : p["kemRecords"]) {
         json i = {{"ua", k["ua"]}, {"version", k["version"]}, {"kemPk", k["kemPk"]}, {"sig", recordSig(k)}};
         CHECK(json::parse(setKemKeyArgs(i.dump())) == k["args"], k["id"].get<std::string>());
@@ -1059,7 +1059,7 @@ static void governance_bits_rows() {
     json v = json::parse(f);
     CHECK(
         v["bits"].size() == 33,
-        "rows 0-32"); // round 3s: bit 28 KYC; CTR-DEX-32: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-31: bit 32 AUDITOR
+        "rows 0-32"); // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
     for (auto &r : v["bits"])
         CHECK(json::parse(governanceBit(r["bit"].get<uint8_t>())) == r, std::to_string(r["bit"].get<int>()));
     for (int bit : {33, 127, 128, 255})
@@ -1106,7 +1106,7 @@ static void pay_rows() {
         CHECK(got["digest"] == r["digest"], "UAPayWithTax digest");
         CHECK(got["structHash"] == r["structHash"], "UAPayWithTax struct hash");
     }
-    // T80 (CLI-SGN-48): servicepull.json's Note row through servicePull: entryRef, digest, calldata, job, the relay-fee wrap
+    // T80 (CLI-SGN-0048): servicepull.json's Note row through servicePull: entryRef, digest, calldata, job, the relay-fee wrap
     for (auto &r : read("servicepull.json")["rows"]) {
         if (r["name"] != "note_native")
             continue;

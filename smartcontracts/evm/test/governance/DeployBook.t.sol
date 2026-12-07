@@ -52,7 +52,7 @@ contract BookHarness is DeployBook {
     }
 }
 
-/// NET-EVM-13: a book's key from `chain-uids.json` by the chain's `chain_uid` (NET-ALL-22: derived from block 0 and the
+/// NET-EVM-0013: a book's key from `chain-uids.json` by the chain's `chain_uid` (NET-ALL-0022: derived from block 0 and the
 /// chain id), else `DEPLOY_NAME`, else a named fail; the header first, then the rest in forge's pretty form; a reader
 /// checks `network` against the key's suffix. `script/test_deploybook.py` is the Python twin.
 contract DeployBookTest is Test {
@@ -124,7 +124,7 @@ contract DeployBookTest is Test {
         h.setName("");
         (k, n, net) = h.key(_w(HOODI_G, 560048));
         _eq3(k, n, net, "ethereum-hoodi", "Ethereum Hoodi", "testnet");
-        vm.chainId(22779); // the raw block 0 is no chain's word (NET-ALL-22): not in the table
+        vm.chainId(22779); // the raw block 0 is no chain's word (NET-ALL-0022): not in the table
         vm.expectRevert(
             bytes(
                 "DEPLOY_NAME_REQUIRED: chain 22779 is not in chain-uids.json; set DEPLOY_NAME=<name>-testnet or <name>-mainnet (NET-EVM-13)"
@@ -210,7 +210,7 @@ contract DeployBookTest is Test {
         h.check('{"chain_uid":"0x01","token_factory":"0x0000000000000000000000000000000000000001"}');
     }
 
-    /// NET-ALL-22: `_chainUid` is the derived word of block 0 and the chain id; `CHAIN_UID`, when set, must be that word (the
+    /// NET-ALL-0022: `_chainUid` is the derived word of block 0 and the chain id; `CHAIN_UID`, when set, must be that word (the
     /// raw block 0 refused); a zero block 0 is refused before anything is derived.
     function test_chainUidDerived() public {
         vm.chainId(22779);
@@ -243,7 +243,7 @@ contract DeployBookTest is Test {
         h.chainUidNow();
     }
 
-    /// NET-ALL-22: the two Avalanche rows (one genesis, chain ids 43114 and 43113) have two words, each its own row; the
+    /// NET-ALL-0022: the two Avalanche rows (one genesis, chain ids 43114 and 43113) have two words, each its own row; the
     /// other chain's word is not this chain's.
     function test_avalancheRowsResolve() public {
         vm.chainId(43114);
@@ -255,7 +255,7 @@ contract DeployBookTest is Test {
         assertTrue(_w(AVAX_G, 43114) != _w(AVAX_G, 43113));
     }
 
-    /// NET-ALL-22: Ethereum (1) and ETC (61) share a genesis; in a table that lists both, each resolves to its own key.
+    /// NET-ALL-0022: Ethereum (1) and ETC (61) share a genesis; in a table that lists both, each resolves to its own key.
     function test_sharedGenesisRowsResolve() public {
         string memory p = string.concat(FIXTURES, "/deploybook-shared-test.json");
         vm.createDir(FIXTURES, true);
@@ -279,7 +279,7 @@ contract DeployBookTest is Test {
         vm.removeFile(p);
     }
 
-    /// NET-ALL-25: a second row of one chainUid (the same genesis under the same chain id) is refused by name; the same
+    /// NET-ALL-0025: a second row of one chainUid (the same genesis under the same chain id) is refused by name; the same
     /// genesis under its own chain id (public chains sharing one) resolves.
     function test_pairTakenRefused() public {
         string memory p = string.concat(FIXTURES, "/deploybook-table-test.json");
@@ -302,7 +302,7 @@ contract DeployBookTest is Test {
         vm.removeFile(p);
     }
 
-    /// NET-ALL-22, NET-ALL-25 (review P3-2): the whole table is checked on every read, as `deploybook.py table()`: a private
+    /// NET-ALL-0022, NET-ALL-0025 (review P3-2): the whole table is checked on every read, as `deploybook.py table()`: a private
     /// genesis in a second row (another chain id), a row without `private`, a chainUid held twice, a chainUid that is the
     /// raw genesis and a zero genesisHash are refused even when this chain's row is there.
     function test_tableCheckedWhole() public {
@@ -344,7 +344,7 @@ contract DeployBookTest is Test {
         vm.removeFile(p);
     }
 
-    /// NET-ALL-25: a chain with no row whose block 0 is a private chain's genesis (another chain id) is refused,
+    /// NET-ALL-0025: a chain with no row whose block 0 is a private chain's genesis (another chain id) is refused,
     /// DEPLOY_NAME or not; its own genesis, a public chain's genesis under a new chain id and the private chain itself are not.
     function test_privateGenesisRefused() public {
         vm.chainId(7623);

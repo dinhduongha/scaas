@@ -24,15 +24,15 @@ Names below are Odoo-specific. Every service entry point is a public model metho
 `bamboo_dms` and `dms_portal` depend on none of these; the bridge installs itself when both sides are present
 (`auto_install: True` = `set(depends)`).
 
-<a id="INT-ODOO-05"></a>**INT-ODOO-05** — **`dms_blockchain_payment` depends on `account_payment`** (formerly `payment`):
+<a id="INT-ODOO-0005"></a>**INT-ODOO-0005** — **`dms_blockchain_payment` depends on `account_payment`** (formerly `payment`):
 auto-pay reads invoices and hands reconciliation to `account_payment`; provider `chain` is not installable on a database
 without accounting.
 
-<a id="INT-ODOO-06"></a>**INT-ODOO-06** — **No `bamboo_idempotency` dependency; dedup by UNIQUE natural keys.** An
+<a id="INT-ODOO-0006"></a>**INT-ODOO-0006** — **No `bamboo_idempotency` dependency; dedup by UNIQUE natural keys.** An
 optional addon must install independently, and `bamboo_idempotency` adds a column to **every** table; it can be added
 later as a dependency if needed.
 
-<a id="INT-ODOO-07"></a>**INT-ODOO-07** — **The blockchain addons never depend on the DMS core; no accounting addon of
+<a id="INT-ODOO-0007"></a>**INT-ODOO-0007** — **The blockchain addons never depend on the DMS core; no accounting addon of
 their own.** Three addons (`dms_blockchain`, `dms_blockchain_payment`, `dms_blockchain_bridge` for the portal), no
 `dms_blockchain_account` and no `dms.payment.collection` (`depends ['dms_blockchain','dms']` was rejected); the bridge is
 `depends ['dms_blockchain_payment','dms_portal']`; `account_payment` already creates `account.payment` when a transaction
@@ -63,7 +63,7 @@ Odoo 19).
   `mesh_published_datetime`; `state` moves only through the transition table, by `create`/`write` under `sudo` from the
   service (`blockchain_subject_account.py:493`). Push model adds: `node_id`, `node_job_uid`, `push_state ∈ {local, sent,
   cancel_requested, attention}`, `push_attempted`, `push_generation`, `node_event_seq`. Immutable after create and
-  operator read-only ([INT-ERP-05](integration.md#INT-ERP-05)): `company_id`, `chain_id`, `job_kind`, `metatx_id`, `signed_op_id`,
+  operator read-only ([INT-ERP-0005](integration.md#INT-ERP-0005)): `company_id`, `chain_id`, `job_kind`, `metatx_id`, `signed_op_id`,
   `target_address`, `calldata_hex`, `call_valid_until_ts`, `payment_request_id`, `subject_account_id`,
   `origin_producer`, `origin_key`; `prerequisite_job_id` set once from empty while `queued`. Group
   `group_blockchain_operator` gets ACL `1,0,0,0`; `action_requeue` checks
@@ -96,7 +96,7 @@ Odoo 19).
   `group_blockchain_indexer` (`chain_event_ingest`, `node_config`) exist for the pull model and are deleted when pull is
   removed.
 - `relay_report(job, 'signed', tx_hash, n)` repeated with the same `(tx_hash, outer_nonce, signer_address)` succeeds
-  unchanged ([NODE-LANE-02](node/submit-lanes.md#NODE-LANE-02)).
+  unchanged ([NODE-LANE-0002](node/submit-lanes.md#NODE-LANE-0002)).
 
 Pull-model transition table (legacy; `relay_report` unless noted):
 
@@ -113,14 +113,14 @@ Pull-model transition table (legacy; `relay_report` unless noted):
 | `queued`, `nonce_leased`, `consumed` | `dead` | expiry cron (`valid_until` + 10 min, not final) |
 
 Chain family selection `evm|hedera|sui|soroban|cosmos|ton` (Aptos and Solana added later); `evm_chain_number` only for
-`evm|hedera`. No FX: a rate-quote model `blockchain.payment.quote` was rejected ([INT-ERP-07](integration.md#INT-ERP-07)).
+`evm|hedera`. No FX: a rate-quote model `blockchain.payment.quote` was rejected ([INT-ERP-0007](integration.md#INT-ERP-0007)).
 
 **Payment provider.** `payment.provider`: `code` adds `chain`; fields `chain_token_id`, `chain_receiving_address`,
 `chain_relayer_address`, `chain_validity_seconds` (default 300), state `disabled` by default, `payment.method` `chain`;
 the provider needs `journal_id` (required by `account_payment` to create `account.payment`); when the transaction is
 `done`, `sale` confirms the order and `account_payment` creates and reconciles the payment. `payment.transaction.chain_request_id`;
 private `_chain_create_request()` converts `amount × 10^decimals` with `Decimal` and requires
-`token.currency_id == tx.currency_id` ([INT-ERP-07](integration.md#INT-ERP-07)); `_chain_typed_data(from_address)`.
+`token.currency_id == tx.currency_id` ([INT-ERP-0007](integration.md#INT-ERP-0007)); `_chain_typed_data(from_address)`.
 `blockchain.payment.request._on_paid()` override: finds the transaction; `done` already ⇒ nothing; `tx._set_done()` only
 from `pending` (a `cancel`/`error` transaction gets a note for an operator, no automatic refund). Expiry cron: (a) jobs
 `queued`/`nonce_leased` with `valid_until` + 10 minutes < now ⇒ `dead`, metatx ⇒ `expired`; (b) requests
@@ -182,19 +182,19 @@ The pull-model sequence uses `relay_poll`, `relay_claim`, `eth_call`, `signTyped
 `validUntil ≤ first issue + H` (`LANE_HORIZON_S`, 30 d); a different `from` is a different
 `(from, batch)` lane, so `start` from another wallet creates a new request.
 
-<a id="INT-ODOO-09"></a>**INT-ODOO-09** — **The portal pay button is plain JS calling the model facade**; no standard
+<a id="INT-ODOO-0009"></a>**INT-ODOO-0009** — **The portal pay button is plain JS calling the model facade**; no standard
 payment-form integration (that needs its own JS payment form; website checkout does not use provider `chain` yet).
 
-<a id="INT-ODOO-10"></a>**INT-ODOO-10** — **The portal pays confirmed orders only** (`state == 'sale'`): `sale._post_process`
+<a id="INT-ODOO-0010"></a>**INT-ODOO-0010** — **The portal pays confirmed orders only** (`state == 'sale'`): `sale._post_process`
 would otherwise `action_confirm` a `draft/sent` quotation when the transaction is `done`, bypassing order approval and
 `dms_check_credit`.
 
-<a id="example-odoo-verify"></a><a id="INT-ODOO-08"></a>**INT-ODOO-08** — **Odoo verifies ECDSA signatures itself**
+<a id="example-odoo-verify"></a><a id="INT-ODOO-0008"></a>**INT-ODOO-0008** — **Odoo verifies ECDSA signatures itself**
 (keccak-256 + secp256k1 ecrecover in pure Python, 256-bit, no `pycryptodome`): immediate feedback and a third digest
 implementation next to the contract and the node; narrowed by `wallet_kind` — a `contract` wallet's 65-byte or longer
-signature is stored `signature_verified = False` and judged by simulation ([INT-ERP-03](integration.md#INT-ERP-03)).
+signature is stored `signature_verified = False` and judged by simulation ([INT-ERP-0003](integration.md#INT-ERP-0003)).
 
-<a id="example-odoo-platform-company"></a><a id="INT-ODOO-11"></a>**INT-ODOO-11** — **One receiving-company seam and one
+<a id="example-odoo-platform-company"></a><a id="INT-ODOO-0011"></a>**INT-ODOO-0011** — **One receiving-company seam and one
 "platform company".** The receiving company is `dms.portal.api._dms_chain_receiving_company(order)` (= `order.company_id`;
 in a multi-company deployment `res.company._dms_document_company()`); every lookup of provider, receiving wallet and staff note
 goes through it (`_dms_chain_offered`, `_dms_chain_start`, `sale_order`, `payment_transaction`). One wallet-admin seam:
@@ -263,7 +263,7 @@ Mandate payments through the connector
 (`test_options_carry_family_and_network`). The multi-family `chain_pay.js` flow: `options` (now with `family` and
 `network`) → the signer (EVM and Hedera ECDSA: the EVM wallet chooser; other families: a family wallet or the seed-vault
 family path) → `start(order, signer.from, wallet_id)` (owner key only) → the family encoder's `checkTerms(start, shown)`
-([CLI-SGN-27](clients/signers-clientkeys.md#CLI-SGN-27); `shown` = the amount, currency and payee text the portal
+([CLI-SGN-0027](clients/signers-clientkeys.md#CLI-SGN-0027); `shown` = the amount, currency and payee text the portal
 displayed) → `{signature, publicKey} = sign(checked)` → `submit(reference, validUntil, signature, kind, publicKey)` with
 `validUntil` from `typed_data.message.validUntil` or `valid_until`; a `checkTerms` refusal stops before `sign`. The
 WalletConnect project id is `dms_blockchain.walletconnect_project_id` in
@@ -283,30 +283,30 @@ paying **to** a subject account applies the same check. `subject_signers.js` wit
 
 <a id="example-odoo-subject-account"></a>**Subject accounts.**
 
-<a id="INT-ODOO-01"></a>**INT-ODOO-01** — **The deploy job precedes payment through a prerequisite.** The `call` job that
+<a id="INT-ODOO-0001"></a>**INT-ODOO-0001** — **The deploy job precedes payment through a prerequisite.** The `call` job that
 deploys the account and the payment/owner-call job both sit in the outbox; the later job carries `prerequisite_job_id`,
 and neither `relay_poll` nor the push batch hands it out until the earlier job is `mined/final`; when the earlier job
 ends `dead/reverted`, the dependant goes `dead` too.
 
-<a id="INT-ODOO-02"></a>**INT-ODOO-02** — **The owner-call nonce (`executeAsOwner`, target `mtxExecuteAsOwner`) is the
+<a id="INT-ODOO-0002"></a>**INT-ODOO-0002** — **The owner-call nonce (`executeAsOwner`, target `mtxExecuteAsOwner`) is the
 count of the account's `mined/final` owner-call jobs** on that chain; only one owner call is live at a time; `reverted`
 consumes no nonce (a failed receipt is not `mined`). The account address is predicted per chain, since the account
-factory's constructor takes `chain_uid` ([NET-ALL-22](networks/README.md#NET-ALL-22)).
+factory's constructor takes `chain_uid` ([NET-ALL-0022](networks/README.md#NET-ALL-0022)).
 
-<a id="INT-ODOO-03"></a>**INT-ODOO-03** — **The first key registers in two steps with an HMAC challenge.**
+<a id="INT-ODOO-0003"></a>**INT-ODOO-0003** — **The first key registers in two steps with an HMAC challenge.**
 `..._register_start` returns a challenge HMAC(`database.secret`; user, partner, chain, expiry) — nothing stored, TTL
 600 s; the new key signs the [first-key proof](integration.md#first-key-proof); the server checks the passkey with
 `_clientDataOk` (origin and rpId from `dms_blockchain_bridge.passkey_origin`, else `web.base.url` — not the request host)
 or a seed key with `ecrecover`; the caller must be a user entitled to act for that partner.
 
-<a id="INT-ODOO-04"></a>**INT-ODOO-04** — **A deploy job is created only for the account of the paying partner itself**
+<a id="INT-ODOO-0004"></a>**INT-ODOO-0004** — **A deploy job is created only for the account of the paying partner itself**
 (`res_model/res_id` of the request).
 
-<a id="odoo-key-registration"></a><a id="INT-ODOO-14"></a>**INT-ODOO-14** — **Key registration is not the addon's job.**
+<a id="odoo-key-registration"></a><a id="INT-ODOO-0014"></a>**INT-ODOO-0014** — **Key registration is not the addon's job.**
 The blockchain addon keeps generic subject accounts linked to partners; it knows nothing of the host application's business objects. Mapping
 those to keys lives in a bridge, and the operator decides how keys are issued.
 
-<a id="example-odoo-ua"></a><a id="INT-ODOO-13"></a>**INT-ODOO-13** — **Odoo stores UAs as addresses of a new kind and
+<a id="example-odoo-ua"></a><a id="INT-ODOO-0013"></a>**INT-ODOO-0013** — **Odoo stores UAs as addresses of a new kind and
 never derives policy off chain.** Model `blockchain.ua`; partner links only in the client store.
 
 | Where | Change |
@@ -319,7 +319,7 @@ never derives policy off chain.** Model `blockchain.ua`; partner links only in t
 | `dms_portal_subject_account.py` | `register_start/register` gain the UA path (passkey ⇒ `webauthn-p256` UA) next to `SmartKeyAccount` |
 | `lib/fam_*.py` `verify(...)` | `fam_evm.verify_ua(record, digest, auth)` using the shared Python kind library (same vectors) |
 | `blockchain.subject.account.key` | `evm_address` keys created from now on come from the role path; existing dev keys get a migration note |
-| Credentials (optional, relying-party side only) | `blockchain.ua.credential`: issuer, schema, `validUntil`, status URL, received VP / evidence as `ir.attachment` encrypted under the per-subject DEK ([INT-ERP-24](integration.md#INT-ERP-24)); `bundleHash` |
+| Credentials (optional, relying-party side only) | `blockchain.ua.credential`: issuer, schema, `validUntil`, status URL, received VP / evidence as `ir.attachment` encrypted under the per-subject DEK ([INT-ERP-0024](integration.md#INT-ERP-0024)); `bundleHash` |
 | Partner link | partner ↔ UA only in the client store (erasable) |
 
 <a id="example-odoo-dex"></a>**DEX addon.** `blockchain.chain` (inherit): `dex_address`, `dex_indexed_block` (written by
@@ -331,27 +331,27 @@ as `filled` on chain), `nonce`, `expiry_ts`, `flags`, `max_fee_ppm`, `signature_
 `order_state`. `blockchain.dex.trade`: `trade_ref` (unique), `market_id`, `maker_order_id`, `taker_order_id`,
 `maker_fill_base`, `taker_fill_base`, expected/actual fees, `relay_job_id`, `trade_state`, `restored`, `tx_hash`,
 `block_number`, `move_ids`. Fee postings use `income_account_id` and, for payers that are an approved
-`blockchain.paying.wallet`, `relayer_expense_account_id` ([INT-ERP-12](integration.md#INT-ERP-12)).
+`blockchain.paying.wallet`, `relayer_expense_account_id` ([INT-ERP-0012](integration.md#INT-ERP-0012)).
 
 **Encoders and selectors (target, SPECIFIED).** The connector's `lib/eip712.py` and the portal encoders follow the
-renamed contracts: `blockchain.chain` gains `chain_uid` ([NET-ALL-22](networks/README.md#NET-ALL-22): derived from the genesis hash and the
+renamed contracts: `blockchain.chain` gains `chain_uid` ([NET-ALL-0022](networks/README.md#NET-ALL-0022): derived from the genesis hash and the
 chain id, seeded with the chain and compared at activation with the word derived from the RPC's block 0 and with `/v1/gateway`), and every domain the connector builds — token
 (`domain_name`, `domain_version`), mandate wallet, subject account — adds `salt = chain_uid`; the digest KATs are
 regenerated with it. Call-job calldata uses `mtxPayUnderMandate`, `mtxRevoke` and `mtxExecuteAsOwner`; the payment
 envelope becomes a `MetaTransfer` with `entryRef` (new typehash and KAT, `metatransfer_kat.json`) through `mtxPay` or
 `mtxExecuteTransfer` (as built: `pay(bytes32)` through `executeMetaTransaction`); mandate and subject-account calls are
-`MetaTransaction`s in those contracts' domains ([CTR-MTX-22](contracts/metatx.md#CTR-MTX-22)); the subject-side
+`MetaTransaction`s in those contracts' domains ([CTR-MTX-0022](contracts/metatx.md#CTR-MTX-0022)); the subject-side
 cancel is `cancelNonce(batch)`.
 
 The connector never builds an `approve` on a SCaaS token. DEX mirrors: an order row
 stores the `TradeOrder` fields (`from`, `receiveToken`, `amount`, `receiveAmount`, `minFill`, `fee`, `relayer`, `dex`,
 `destination`, `flags`, order lane `batch`, `nonce`, `validUntil`); `maker_fee_ppm`/`taker_fee_ppm` become the venue's
 intake rates and `fee_recipient_address` the DEX treasury; trades are booked from `LegSettled`
-([INT-ERP-12](integration.md#INT-ERP-12)).
+([INT-ERP-0012](integration.md#INT-ERP-0012)).
 
-<a id="INT-ODOO-12"></a>**INT-ODOO-12** — **A late `Matched` after a restore debits the Odoo-held book.** When
+<a id="INT-ODOO-0012"></a>**INT-ODOO-0012** — **A late `Matched` after a restore debits the Odoo-held book.** When
 `dex_fill_ingest` flips a `failed` + `restored` trade to `settled` (`dex_trade.py:195-198`), the node subtracts that
-amount from the book at the next sync; with the store-backed book ([NODE-DEX-14](node/dex-venue.md#NODE-DEX-14)) a late
+amount from the book at the next sync; with the store-backed book ([NODE-DEX-0014](node/dex-venue.md#NODE-DEX-0014)) a late
 `dex_trade` item in state settled subtracts it from `remaining`. Transitional: the Odoo-held book is BUILT.
 
 **Tender.** Model `blockchain.tender` (config, state, `tender_id`, `chain_id`, links to RFQ/PO) and
@@ -375,7 +375,7 @@ res.partner id)`, `wrapped_dek`, `state`) and `blockchain.shred.record` (`model`
 `bound_base_url`, `jobs_cursor`, `jobs_last`, `events_cursor`, `store_id`, `incarnation`, `restore_epoch`,
 `tokens_hash`, `watch_hash`, `last_sync_datetime`, `last_error`, `needs_attention`; `NODE_SERVER_ONLY`) and
 `blockchain.node.route` (`company_id`, `chain_id`, `node_id`; `UNIQUE(company_id, chain_id)`,
-[INT-ERP-16](integration.md#INT-ERP-16)). `url` must be `https` (`http` only with `dms_blockchain.allow_plain_node_url = '1'`).
+[INT-ERP-0016](integration.md#INT-ERP-0016)). `url` must be `https` (`http` only with `dms_blockchain.allow_plain_node_url = '1'`).
 `BigInteger` moves from `blockchain_relay_job.py:34-36` to `dms_blockchain/lib/fields.py`. `blockchain.chain` gains
 `node_transport` (`pull` default | `push`, deleted with pull) and `event_node_id`; `action_reset_event_cursor(block)`
 re-reads events; `action_acknowledge_store_change()` resets cursors after a store change (`store_id`, `restore_epoch`),
@@ -462,7 +462,7 @@ receiving/paying wallet** on the chain has a route; `event_node_id` set; secrets
 subset pushed (`tokens_hash` set); (3) **journal continuity**: for each lane the node reports, `journal_max ≥` Odoo's
 `max(outer_nonce)` for that signer — the transitional node bumps `lane.journal_max` on every successful legacy `signed`
 report (and imports it from each legacy `node_config`), so this holds exactly, not "as of the last read"; (4) DEX chain: every market paused, no `pending` trade;
-(5) GRAM chains: the forward cap is deployed on the node ([NET-TON-14](networks/ton.md#NET-TON-14)); the node's
+(5) GRAM chains: the forward cap is deployed on the node ([NET-TON-0014](networks/ton.md#NET-TON-0014)); the node's
 payload-sourced fields, cost metering, value-out and deposit caps are live before the first push cutover.
 
 Effects:

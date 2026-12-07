@@ -20,7 +20,7 @@
 //!   handle's (`LegKeyMismatch` otherwise).
 //! - **R7** the word set is fixed by the token, the UA, the key version and the operation's form (op 7 or not): the account's
 //!   four slots, `sendCounter[ua]`, `pqzKey[ua][v]`, `pqzVersions[ua]`, `accWords` when the account is materialised, the
-//!   pending window `[rolled, p)` with `p` the facade's (CTR-PQZ-06), and the code of each pointer used (the key, `accBlob`,
+//!   pending window `[rolled, p)` with `p` the facade's (CTR-PQZ-0006), and the code of each pointer used (the key, `accBlob`,
 //!   each pending credit's blob). The window and the pointers come from public counters and pointers, never from a decryption.
 //!   Every check and the decryption run after the pool returned: a failure never makes the pool ask another endpoint, and a
 //!   failed decryption goes back to the holder only.
@@ -46,11 +46,11 @@ const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
 /// held to `test/ua/UAStoreLayout.t.sol` by `pqz-read`.
 const REG_PQZ_KEY_SLOT: u64 = 2;
 const REG_PQZ_VERSIONS_SLOT: u64 = 17;
-/// The registry's scoped keys (CTR-PQZ-37; `UAStore.Layout` 20, 24): `scopedKey[ua][scope][v]`, `scopedVersions[ua][scope]`,
+/// The registry's scoped keys (CTR-PQZ-0037; `UAStore.Layout` 20, 24): `scopedKey[ua][scope][v]`, `scopedVersions[ua][scope]`,
 /// the records an `OFFCHAIN` token reads (`PqzCore._keyOf`).
 const REG_SCOPED_KEY_SLOT: u64 = 20;
 const REG_SCOPED_VERSIONS_SLOT: u64 = 24;
-/// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's window (CTR-PQZ-06).
+/// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's window (CTR-PQZ-0006).
 const INLINE_MAX: u64 = 16;
 const INLINE_MAX_PQZH: u64 = 10;
 /// The account's `flags` bit: `acc` materialised in `accWords`.
@@ -105,7 +105,7 @@ fn acct_base(ua: &W, v: u64) -> W {
     map_slot(&be(v), &map_slot(ua, &ns("acct[U][7].pendingCount")))
 }
 
-/// The facade's window end `p` (CTR-PQZ-06): `min(pendingCount, rolled + min(inline, K_MAX − 1 − accUnits))` (saturating:
+/// The facade's window end `p` (CTR-PQZ-0006): `min(pendingCount, rolled + min(inline, K_MAX − 1 − accUnits))` (saturating:
 /// the facade refuses an account past `K_MAX` itself).
 fn window_end(s0: &W, s1: &W, op7_pqzh: bool) -> (u64, u64) {
     let (count, rolled) = (
@@ -238,7 +238,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let reg = Address::from(env.registry);
     let slot0 = tok(ns("disclosureMode")).await?;
     let (keys_of, versions_of) = key_maps(&slot0, &p.token, &p.ua);
-    // CTR-UA-70 (review F2): the key records at the UA's PQZ home on the bound registry's line, never the bound registry alone
+    // CTR-UA-0070 (review F2): the key records at the UA's PQZ home on the bound registry's line, never the bound registry alone
     let (_, home) = held_at(pool, at, reg, &p.ua).await?;
     let key_record = word(pool, at, home, &map_slot(&be(p.version), &keys_of)).await?;
     let key_versions = word(pool, at, home, &versions_of).await?;
@@ -356,7 +356,7 @@ fn check(
     }
     let x = r.rest.ok_or(SdkError::Internal)?;
     // XPQZ2-2 (core-l0): an `OFFCHAIN` token of the shared scope, or one with the opening, is the handles' too, whatever its
-    // id says (CTR-PQZ-37: the shared key goes with the opening)
+    // id says (CTR-PQZ-0037: the shared key goes with the opening)
     if (field(&x.slot0, "pqzVerifyMode") == 1 && field(&x.slot0, "pqzOwnKey") == 0)
         || field(&x.slot0, "pqzOpening") == 1
     {

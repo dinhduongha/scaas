@@ -167,7 +167,7 @@ contract Hostile {
     }
 }
 
-/// The exchange path (CTR-DEX-20, -21, -23, -03): `TradeOrder`s executed against AMM routes at a floor, the surplus to
+/// The exchange path (CTR-DEX-0020, -0021, -0023, -0003): `TradeOrder`s executed against AMM routes at a floor, the surplus to
 /// the signers, conservation over every token; what an interaction may call; listed targets; allowances reset.
 contract DexExchangeTest is Test {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -597,7 +597,7 @@ contract DexExchangeTest is Test {
         assertEq(a.allowance(address(dex), address(spy)), 0);
     }
 
-    // ------------------------------------------------------------------ what an interaction may call (CTR-DEX-23)
+    // ------------------------------------------------------------------ what an interaction may call (CTR-DEX-0023)
 
     function test_exchange_forbiddenTargets_theDexAndThePuller() public {
         DexLegs.ExchangePlan memory p = _plan(_alice());
@@ -979,7 +979,7 @@ contract DexExchangeTest is Test {
         }
     }
 
-    // ------------------------------------------------------------------ admin (CTR-DEX-03)
+    // ------------------------------------------------------------------ admin (CTR-DEX-0003)
 
     function test_setExchangeTarget_setListedOnly_onlyAdmin() public {
         vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, uint8(11), address(this)));

@@ -227,7 +227,7 @@ impl ChainAdapter for HederaAdapter {
             .lane_addrs
             .get(lane)
             .ok_or_else(|| SimError::Transport(format!("no lane {lane}")))?;
-        // scaas-rpc T14b (ARCH-POS-15): the balance fails over like the build's other reads; a balance 0 is transport either way
+        // scaas-rpc T14b (ARCH-POS-0015): the balance fails over like the build's other reads; a balance 0 is transport either way
         let chain = self
             .inner
             .lane(lane)
@@ -289,7 +289,7 @@ impl ChainAdapter for HederaAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             if let Ok(c) = self.inner.lane(0) {
                 c.saw_block(*height);
@@ -452,7 +452,7 @@ mod tests {
         B256::repeat_byte(0x48)
     }
 
-    /// The fake chain's word: derived from [`genesis`] and chain id 296 (NET-ALL-22).
+    /// The fake chain's word: derived from [`genesis`] and chain id 296 (NET-ALL-0022).
     fn uid() -> B256 {
         B256::from(scaas_ua::chain_uid(&genesis().0, 296))
     }
@@ -480,7 +480,7 @@ mod tests {
                 match n.block0_err.clone() {
                     Some(e) => json!({"jsonrpc": "2.0", "id": id, "error": e}),
                     // scaas-rpc T13 S16: unset, block 0 derives the pinned word (a fixture correction: a node that serves no
-                    // block 0 is refused now, never trusted on the pin alone; NET-ALL-22)
+                    // block 0 is refused now, never trusted on the pin alone; NET-ALL-0022)
                     None if n.block0.is_null() => {
                         let mut b = serde_json::from_str::<Value>(include_str!(
                             "../../tests/vectors/hedera_testnet.json"
@@ -520,7 +520,7 @@ mod tests {
                         json!(
                         {"jsonrpc": "2.0", "id": id, "error": {"code": 3, "message": "execution reverted", "data": format!("0x{}", alloy::hex::encode(d))}})
                     }
-                    // `chainUid()` answers the chain's word (NET-ALL-22)
+                    // `chainUid()` answers the chain's word (NET-ALL-0022)
                     _ if input.starts_with(&format!(
                         "0x{}",
                         alloy::hex::encode(
@@ -623,7 +623,7 @@ mod tests {
             .map(|u| u.to_string())
             .chain([url.clone()])
             .collect();
-        // the fake's `chainUid()` answers the word derived from its block 0 (NET-ALL-22), the pinned chain_uid
+        // the fake's `chainUid()` answers the word derived from its block 0 (NET-ALL-0022), the pinned chain_uid
         cfg.chain_uid = Some(uid());
         let signer = LocalSigner::new(crate::signer::Curve::Secp256k1, &[7u8; 32]).unwrap();
         let a = HederaAdapter::from_cfg(&cfg, &[signer]).unwrap();
@@ -775,7 +775,7 @@ mod tests {
         assert_eq!(states, ["queued"]);
     }
 
-    /// Review round 3 fix check R3-1 / R3-2 (NODE-LANE-23's payment writes, one rule on every runner): on the Hedera lane
+    /// Review round 3 fix check R3-1 / R3-2 (NODE-LANE-0023's payment writes, one rule on every runner): on the Hedera lane
     /// a refusal the node writes itself keeps its verdict. Each payment write past its deadline is `dead` "expired before
     /// inclusion"; one the guard refuses (no `ua_registries` here: `CALL_TARGET_REFUSED`) is `dead`; nothing is sent.
     #[tokio::test]
@@ -1132,7 +1132,7 @@ mod tests {
         }
     }
 
-    // ---- scaas-rpc T14b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T14b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -1216,7 +1216,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 7, "control");
     }
 
-    /// ARCH-POS-15: `build`'s reads (the lane balance, the simulation and views) fail over: endpoint 0 down, the Relay behind it
+    /// ARCH-POS-0015: `build`'s reads (the lane balance, the simulation and views) fail over: endpoint 0 down, the Relay behind it
     /// answers and the job is built. Control: a lane of balance 0 there is still refused as unfunded (transport, requeued).
     #[tokio::test]
     async fn hedera_build_reads_fail_over_when_the_first_endpoint_is_down() {
@@ -1244,7 +1244,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at block 0x20 (or its head there), endpoint 1, at block 0x10, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn hedera_a_mined_status_raises_the_floor() {
@@ -1258,7 +1258,7 @@ mod tests {
                     ))
                     .unwrap()["block"]
                         .clone();
-                    b["hash"] = json!(format!("{:#x}", genesis())); // the chain's block 0 (NET-ALL-22)
+                    b["hash"] = json!(format!("{:#x}", genesis())); // the chain's block 0 (NET-ALL-0022)
                     Some(b)
                 }
                 "eth_getTransactionReceipt" => Some(

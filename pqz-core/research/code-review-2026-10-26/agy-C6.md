@@ -104,7 +104,7 @@
    [`TradeLib.record`](smartcontracts/evm/src/trade/TradeLib.sol#L102) lines 107–113 assert `p < o.amount` and `move <= o.amount - p`, strictly enforcing effective minimum fill `max(minFill, ceil(amount/2))` on every partial fill unless closing the exact remaining balance.
 
 3. **Cancel and nonce invalidation effectiveness and non-griefability:**  
-   [`TradeLib.cancel`](smartcontracts/evm/src/trade/TradeLib.sol#L146) permanently closes orders by setting `pulled[h] = amount` (idempotent, unexpirable per CTR-DEX-02), and [`TradeLib.invalidate`](smartcontracts/evm/src/trade/TradeLib.sol#L155) lines 158–160 enforces strictly increasing nonces capped at `MAX_MIN_NONCE = 2**128` to prevent lane denial-of-service.
+   [`TradeLib.cancel`](smartcontracts/evm/src/trade/TradeLib.sol#L146) permanently closes orders by setting `pulled[h] = amount` (idempotent, unexpirable per CTR-DEX-0002), and [`TradeLib.invalidate`](smartcontracts/evm/src/trade/TradeLib.sol#L155) lines 158–160 enforces strictly increasing nonces capped at `MAX_MIN_NONCE = 2**128` to prevent lane denial-of-service.
 
 4. **Settlement atomicity and value conservation:**  
    Each settlement in [`SCaaSDex.mtxSettle`](smartcontracts/evm/src/dex/SCaaSDex.sol#L275) executes via an isolated self-call to [`settleOne`](smartcontracts/evm/src/dex/SCaaSDex.sol#L305) that verifies `_bal(tokenA) == balA` and `_bal(tokenB) == balB` (reverting [`ConservationBroken`](smartcontracts/evm/src/dex/ISCaaSDex.sol#L149) on fee-on-transfer, rebasing, or rounding mismatch), while [`_exchangeOut`](smartcontracts/evm/src/dex/SCaaSDex.sol#L554) enforces exact balance restoration to snapshot across every plan token.

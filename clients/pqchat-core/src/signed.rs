@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Signed control-plane records (CLI-PQC-15, owner 2026-11-23 on the spec's O11; CTR-CHAT-23): an instance's signature-storage
+//! Signed control-plane records (CLI-PQC-0015, owner 2026-11-23 on the spec's O11; CTR-CHAT-0023): an instance's signature-storage
 //! setting, read under trusted reads and pinned per instance on the device; on an `sstore2` instance every control-plane record
 //! the crate uses (session, epoch, the parent's leaves and removals, a posted message) counts only when its author's `UASig`,
 //! read from state, verifies over the typed digest the SDK rebuilds from the record's named fields (V1); on a `none` instance
@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 pub const SIG_NONE: u64 = 0;
 /// `sstore2` keeps each control-plane record's and posted message's signature in state (the default of every new instance).
 pub const SIG_SSTORE2: u64 = 2;
-/// The most epochs a leave or removal names below the head it is applied at (C9, CTR-CHAT-20, Change 2026-11-24).
+/// The most epochs a leave or removal names below the head it is applied at (C9, CTR-CHAT-0020, Change 2026-11-24).
 pub const EXIT_LAG_MAX: u64 = 16;
 /// `PqChat.REMOVE_MAX` (P48): the UAs one removal names at most.
 pub const REMOVE_MAX: usize = 16;
@@ -52,7 +52,7 @@ pub fn ua_sig(v: &Value) -> Result<AppUaSig, DropReason> {
     })
 }
 
-/// A record's kept signature as read, verified, and every `(msig, version)` it names (CTR-UA-74 step 6: what the walk holds a
+/// A record's kept signature as read, verified, and every `(msig, version)` it names (CTR-UA-0074 step 6: what the walk holds a
 /// session's order by).
 #[derive(Debug, Clone)]
 pub(crate) struct Kept {
@@ -224,7 +224,7 @@ impl PqChat {
 
     /// `p`'s id and those of its ancestors at most [`EXIT_LAG_MAX`] above it, each by [`Self::signed_record_at`] (its id
     /// recomputed, its signature verified) and the next one's parent of `p`'s session, its number one below (D2-1, B2-4): what an
-    /// exit kept under `p` may name (CTR-CHAT-20, CTR-CHAT-10: at home a leave or removal names the head or such an ancestor
+    /// exit kept under `p` may name (CTR-CHAT-0020, CTR-CHAT-0010: at home a leave or removal names the head or such an ancestor
     /// and is kept under the head it is applied at; C9, Change 2026-11-24). By number below `p`: `out[k]` is `p.epoch - k`.
     pub async fn ancestors(
         &self,
@@ -250,7 +250,7 @@ impl PqChat {
 
     /// The members of `p` that left it and those a removal took out of it, on an `sstore2` instance from the `leave` and
     /// `remove` records kept under `p`, each counted only when its signer's signature verifies and it is one the contract
-    /// could have accepted at `p` (CLI-PQC-15, E-4): of `p`'s session, naming `p` or an ancestor of it within
+    /// could have accepted at `p` (CLI-PQC-0015, E-4): of `p`'s session, naming `p` or an ancestor of it within
     /// [`EXIT_LAG_MAX`] ([`Self::ancestors`]), a leave by a member of `p`; a removal by an admin of `p` of 1 to 16 UAs strictly
     /// sorted, each a member or an admin of `p`, `nextEpoch` the named number plus one. A record that is not one is not
     /// counted; on a `none` instance from the flags (`leftIn`, `removedIn`) as the contract set them.
@@ -265,7 +265,7 @@ impl PqChat {
     }
 
     /// [`Self::left_and_removed`] with `p`'s [`Self::ancestors`] when the caller holds them (the walk, `reads.rs`), and per exit
-    /// counted the `(msig, version)`s its signature names (CTR-UA-74 step 6; none on a `none` instance).
+    /// counted the `(msig, version)`s its signature names (CTR-UA-0074 step 6; none on a `none` instance).
     pub(crate) async fn exits_of(
         &self,
         chain: &str,

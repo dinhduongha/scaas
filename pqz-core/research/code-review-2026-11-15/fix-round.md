@@ -83,28 +83,28 @@ check removed: red. 4 / 4.
 
 ## 5. seed_enc — seal-side repeat guard (BUILT; owner 2026-11-15, items 5 and 7 approved)
 
-Why: K3-6's coins are `SHAKE256(label ‖ seed_leg ‖ role ‖ keccak256(kemPk))`, so the same `seed_enc` to the same
+Why: K3-0006's coins are `SHAKE256(label ‖ seed_leg ‖ role ‖ keccak256(kemPk))`, so the same `seed_enc` to the same
 recipient gives the same ML-KEM coins, KEK and GCM nonce; a second seal of that `seed_leg` under another `aad` reuses a
 GCM key and nonce (Codex U2 point 2). The same repeat also reuses the PQZ randomness of `u`, `u_f`, `v_f`
-(CTR-PQZ-19), so the guard keys on `seed_enc`, not only on `seed_leg`.
+(CTR-PQZ-0019), so the guard keys on `seed_enc`, not only on `seed_leg`.
 
 **Change** (`ffi/src/opening.rs`, as designed):
-- **Repeat:** one `seed_enc` presented for a second, different credit (fingerprint: CTR-PQZ-40; widened by the Fable
+- **Repeat:** one `seed_enc` presented for a second, different credit (fingerprint: CTR-PQZ-0040; widened by the Fable
   review F-2, below). Not a repeat: the recipient's and the auditor's opening of the same credit, or the same opening
   again.
 - **Scope:** `Sealer`, caller-owned, in memory; no global state, nothing persisted; at most `SEALER_CAP` = 4,096 seeds,
   then it refuses (never evicts).
 - **Where:** `Sealer::seal_leg(seed_enc, role, credit)` takes the party from the credit (`to`, or its auditor), derives
-  `seed_leg` itself (K3-4) and checks the table before sealing; it stores `SHA3-256("SCAAS-PQZ-SEAL-GUARD-SEED-V1" ‖
+  `seed_leg` itself (K3-0004) and checks the table before sealing; it stores `SHA3-256("SCAAS-PQZ-SEAL-GUARD-SEED-V1" ‖
   seed_enc)` and the fingerprint, never `seed_enc`. The opening is byte-identical to `seal`'s; plain `seal` stays for the
-  holder check (K3-7 step 8 re-seals on purpose) and the vector generator.
+  holder check (K3-0007 step 8 re-seals on purpose) and the vector generator.
 - **Errors, all fail closed (no opening):** `SealError::SeedReused`, `SealError::Full`, `SealError::Refused` (`seal`'s
   own refusals, or no auditor copy for the auditor role). A refusal leaves the table unchanged.
 - **No format or vector change.** Wiring the wallet builders (`clientkeys` / `pqz-wallet-wasm`, ua-rs) to `Sealer` is the
   clients' round.
 
 **Stated limit (owner 2026-11-15):** it catches a repeat within one process only; a restart forgets. Across processes
-the guarantee stays CTR-PQZ-19's fresh salt with CTR-PQZ-38 (release builds take no caller salt). Rationale (owner 2026-11-15): a deterministic per-credit `seed_enc` will not be done. `seed_enc` is already per credit and randomized (CTR-PQZ-19: `HKDF-SHA256(ikm = pqzKeySeed, info = chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖ salt)`, a fresh 16-byte random salt per build, published in the payload and the statement header); dropping the salt would reuse `r` on a re-proof at the same counter with another amount (leaking `Δ·(m − m′)`), which is why the salt exists; the amount in `info` instead would make the sender remember amounts, against the design. A repeat needs the same counter and the same 16 random bytes (about 2^-128 with a working RNG); the `Sealer` covers the residual within one process.
+the guarantee stays CTR-PQZ-0019's fresh salt with CTR-PQZ-0038 (release builds take no caller salt). Rationale (owner 2026-11-15): a deterministic per-credit `seed_enc` will not be done. `seed_enc` is already per credit and randomized (CTR-PQZ-0019: `HKDF-SHA256(ikm = pqzKeySeed, info = chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖ salt)`, a fresh 16-byte random salt per build, published in the payload and the statement header); dropping the salt would reuse `r` on a re-proof at the same counter with another amount (leaking `Δ·(m − m′)`), which is why the salt exists; the amount in `info` instead would make the sender remember amounts, against the design. A repeat needs the same counter and the same 16 random bytes (about 2^-128 with a working RNG); the `Sealer` covers the residual within one process.
 
 **Test.** `sealer_refuses_a_repeated_seed_enc`: control (O_t, O_a equal to `seal`'s), the same opening again;
 `SeedReused` for another amount, another recipient UA, another token; the first credit still seals after the refusals;
@@ -171,10 +171,10 @@ handler that sleeps forever: ended after 10,253 ms (bound 30 s), `WatchdogLine` 
 `Message` throws (Run's catch, then the fallback line): each exit 120, beside the earlier
 `Node_fault_exits_120_with_the_tag` control. Full suite (`run-tests.sh`, n2304-kmax4096): 66 / 66.
 
-**Docs** (owner 2026-11-15): decisions.md Changes under CTR-PQZ-10 (the fault boundary, watchdog, exit code) and
-CTR-PQZ-40 (the `Sealer`); the exit-code note (120 normally, the runtime's abort status 134 when the watchdog fires) in
-pq-zero-knowledge.md §9.1 (CTR-PQZ-10's status mapping), `docs/node/ops.md` and `chain/RUNBOOK.md`; the `Sealer` in
-CTR-PQZ-40's normative text. `docs_check.py check`: 0 errors.
+**Docs** (owner 2026-11-15): decisions.md Changes under CTR-PQZ-0010 (the fault boundary, watchdog, exit code) and
+CTR-PQZ-0040 (the `Sealer`); the exit-code note (120 normally, the runtime's abort status 134 when the watchdog fires) in
+pq-zero-knowledge.md §9.1 (CTR-PQZ-0010's status mapping), `docs/node/ops.md` and `chain/RUNBOOK.md`; the `Sealer` in
+CTR-PQZ-0040's normative text. `docs_check.py check`: 0 errors.
 
 **Mutants** (`plugin_mutants.py`): see the gate table. The output allocation before the `try` has no injection point; it
 is closed by structure.
@@ -187,15 +187,15 @@ Report kept outside the repository (Fable 5.2 high, `ebd6eb4a9..1d523b890`). Eac
 |---|---|---|
 | F-1 (P2) a diagnostic that blocks never reaches the watchdog | `Fault` calls `StartWatchdog()` first, then the `try` (diagnostic), then `ExitNow()` from the `finally` | children `blocking-stderr`, `blocking-logger` (a writer / logger that sleep forever): ended by the watchdog after ≥ 3,000 ms (bound via `PQZ_EXIT_WATCHDOG_MS`), the watchdog line, never a word; mutant F1b (watchdog started in the `finally`, after the diagnostic): red, both children killed by their own bound |
 | F-2 (P2) the `Sealer` fingerprint missed inputs | fingerprint = `chainUid ‖ token ‖ P(u) ‖ party(to) ‖ [party(auditor)] ‖ P(u_f) ‖ P(v_f)`, `party = ua ‖ be8(keyVersion) ‖ keccak(pk) ‖ keccak(kemPk) ‖ P(v)` (each reader's AAD inputs; both roles of one credit share it); `seal_leg` takes `own_u`, `own_v` | new `SeedReused` cases, both roles each: another new balance (`v_f` only; the leg unchanged, asserted), recipient key version, auditor key version, auditor UA; mutants Se4 (own part removed), Se5 (key versions removed), Se6 (auditor UA replaced): red |
-| F-3 (P2) docs: the `Sealer` read as active; decisions entry structure | CTR-PQZ-40 normative text and decisions entry: "library API only: no wallet builder uses it yet (clientkeys `sealOpening`, ua-rs: the clients' round)"; decisions CTR-PQZ-40: Status corrected (contract side SPECIFIED, `pqz-ffi`'s opening code BUILT), the Change moved after Source | docs_check 0 errors |
+| F-3 (P2) docs: the `Sealer` read as active; decisions entry structure | CTR-PQZ-0040 normative text and decisions entry: "library API only: no wallet builder uses it yet (clientkeys `sealOpening`, ua-rs: the clients' round)"; decisions CTR-PQZ-0040: Status corrected (contract side SPECIFIED, `pqz-ffi`'s opening code BUILT), the Change moved after Source | docs_check 0 errors |
 | F-4 (P3) stack residues (C, Rust) | C: `rej_standard` / `rej_bimodal` / `rej_onetime` clear `t1` / `t2`; `lnp_tbox_prove` clears `tmp`. Rust: the same dots cleared in `rand/rejection.rs`; `t` (tbox) and `g1` (quad) in `Wiped`. `abdlop_prove` has no caller: not touched | no proof byte change: kat, tbox, sv, fnv (C = Rust = wasm32), rust (gate rows below) |
 | F-5 (P3) AES / GHASH key schedule, X25519, hash states | `aes-gcm` `zeroize`, plus `aes` / `ghash` / `polyval` with `zeroize` (the versions aes-gcm resolves, direct deps under `prove`), `curve25519-dalek` `zeroize`; the hash states (`combine`, `coins`, `kek`, the `Sealer` key) named in the module doc as not reached | lockfiles of pqz-ffi, offchain, wallet-wasm, wasm, fresh-proofs, the EVM wallet script: only `zeroize` dependency edges and pqz-ffi's three new direct deps, no new package or version; opening.json byte-identical (vectors row) |
 | F-6 (P3) the PQZ input-panic warning unguarded | `WarnPanic` swallows a logger failure as `WarnCrypto` does: the word stays `…00`; Run's catch is now reached through a call seam (`Run(input, s, CallFn)`, as `MlDsa.VerifyFn`) | child `panic-logger` (the panic hook + a throwing logger): word `…00`, exit 0; the PQZ `message` child through the seam: exit 120 with the fallback line; mutant F6 (warning unguarded): red |
 | F-7 (P3) watchdog in a real node; bound; core dumps | the bound is `PQZ_EXIT_WATCHDOG_MS` (1 .. 600,000, default 10,000; local, consensus-irrelevant); ops.md and RUNBOOK: keep core dumps off on sealers; `watchdog_drill.sh` | drill on a local copy (2026-11-15T09:27Z): the signer, producing block 15, logged `PQZ-NODE-FAULT ML-DSA-65 InvalidOperationException: drill` and **exited 120 after 146 ms**; the watchdog did not fire; the follower kept running (the block was never sealed). So in a node the usual outcome is 120; 134 only when a shutdown handler or a diagnostic blocks (the Harness children) |
-| F-8 (P3) `Full` is permanent; the seed is not checked against the credit | the caller rule next to `SEALER_CAP` (one `Sealer` per process for its life; `Full` is permanent; across processes the fresh salt); `seal_leg` refuses (`Refused`) a `seed_enc` whose leg expansion does not give `c.u` (one extra `Enc`, K3-7 step 6; its masks cleared) | case "seed_enc not the credit's": `Refused`, and the refusal takes no slot; the `Full` case now builds a real credit per seed; mutant Se7 (the check removed): red |
+| F-8 (P3) `Full` is permanent; the seed is not checked against the credit | the caller rule next to `SEALER_CAP` (one `Sealer` per process for its life; `Full` is permanent; across processes the fresh salt); `seal_leg` refuses (`Refused`) a `seed_enc` whose leg expansion does not give `c.u` (one extra `Enc`, K3-0007 step 6; its masks cleared) | case "seed_enc not the credit's": `Refused`, and the refusal takes no slot; the `Full` case now builds a real credit per seed; mutant Se7 (the check removed): red |
 | F-9 (P3) `engine-pqz.json` and the hand-run check | `matrix.sh`'s `COPY_ENGINE` default (that line only), RUNBOOK's `E=` and the spec's cite → `engine-pqz-provisional-n2304.json` until the next calibration (owner's go); `SpecTests.Engine_pqz_json_passes_the_id_check_or_is_refused_by_name`; `chain/check-provisional-ids.py` as a step of the `pqz` CI job | test green (refused by name today); the script: 4 files ok, `engine-pqz.json` reported refused (`046859a8`, `ef1ffbcb`); control: the pre-fix n2048 file → FAIL, rc 1 |
 | F-10 (P3) wipe control reach | `name_buf` (a no-op without `test-hooks`) names every `Wiped` heap buffer of the prover: s3 / s4, y3 / y4, s3c / s4c, z3v / rs3 / z4v / rs4, the `intvec` / `coeffvec` copies, sv, quad's y1 .. w0, s1 / m / s2 / tA2, the digits; `wipe.rs` also on an R_TXS split row (fixture moved to `tests/common/split_fx.rs`, shared with `split.rs`) | R_REG 41–97, R_TXS 64–140 named buffers per prove, 0 dirty; mutants W-a, W-b (z3v, z4v in place), W-c, W-d (the IntVec and PolyVec wipes emptied): 4 / 4 red |
-| F-11 (P3) one place per rule | exit-code values only in CTR-PQZ-10 (pq-zero-knowledge.md); ops.md and RUNBOOK say "134 with the watchdog line: treat as 120" and link; the fingerprint text only in CTR-PQZ-40, decisions links it | docs_check 0 errors |
+| F-11 (P3) one place per rule | exit-code values only in CTR-PQZ-0010 (pq-zero-knowledge.md); ops.md and RUNBOOK say "134 with the watchdog line: treat as 120" and link; the fingerprint text only in CTR-PQZ-0040, decisions links it | docs_check 0 errors |
 
 ## Gate
 

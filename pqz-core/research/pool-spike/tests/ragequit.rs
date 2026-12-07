@@ -104,7 +104,7 @@ fn a_note_is_paid_out_once() {
     }
 }
 
-/// CTR-PQZ-12 (owner 2026-11-30): the depositor UA (the signer, a PQ signing UA) is a public input: a proof made for
+/// CTR-PQZ-0012 (owner 2026-11-30): the depositor UA (the signer, a PQ signing UA) is a public input: a proof made for
 /// one depositor does not verify for another
 #[test]
 fn depositor_is_bound() {

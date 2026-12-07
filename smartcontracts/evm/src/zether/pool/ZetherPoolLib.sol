@@ -19,30 +19,30 @@ import {ZetherPoolStore} from "./ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "./ZetherPoolTypes.sol";
 
 /// @title The Zether pool's body (anonymity contract spec §4, §5). So far: the note tree and the association tree
-///        (ZAP-7, ZAP-12, ZAP-25's rewrite rule; one `PoseidonBls` call per tree update) and the derivations (ZAP-5,
-///        ZAP-6, ZAP-24), the key check (ZAP-9), the Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70),
-///        internal; the creation checks and the resolution (ZAP-1, ZAP-2, ZAP-3), `init`, public (linked, reached by
+///        (ZAP-0007, ZAP-0012, ZAP-0025's rewrite rule; one `PoseidonBls` call per tree update) and the derivations (ZAP-0005,
+///        ZAP-0006, ZAP-0024), the key check (ZAP-0009), the Σ links and opening PoKs (ZAP-0039, ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0070),
+///        internal; the creation checks and the resolution (ZAP-0001, ZAP-0002, ZAP-0003), `init`, public (linked, reached by
 ///        `ZetherLib.init` under the token's DELEGATECALL). UNAUDITED.
 library ZetherPoolLib {
     uint256 internal constant DEPTH = 32;
-    uint256 internal constant WINDOW = 30; // the last roots kept per tree (ZAP-7, ZAP-12)
+    uint256 internal constant WINDOW = 30; // the last roots kept per tree (ZAP-0007, ZAP-0012)
     uint256 private constant R = ZetherPoolTypes.R;
 
-    /// The chain words every Σ and PoK transcript absorbs first (ZAP-70): `chainUid`, `chainid`, the token.
+    /// The chain words every Σ and PoK transcript absorbs first (ZAP-0070): `chainUid`, `chainid`, the token.
     struct Dom {
         bytes32 chainUid;
         uint256 chainId;
         address token;
     }
 
-    /// A commitment's bases from its key (ZAP-9's preimage): `B_1` of its row, the shared `B_2`, `B_3`.
+    /// A commitment's bases from its key (ZAP-0009's preimage): `B_1` of its row, the shared `B_2`, `B_3`.
     struct Bases {
         IZetherToken.G1 b1;
         IZetherToken.G1 b2;
         IZetherToken.G1 b3;
     }
 
-    /// The deposit's points and words the Σ link binds (ZAP-39), all the entry's.
+    /// The deposit's points and words the Σ link binds (ZAP-0039), all the entry's.
     struct DepositLinkStmt {
         IZetherToken.G1 hPool;
         IZetherToken.G1 cOut;
@@ -60,7 +60,7 @@ library ZetherPoolLib {
         bytes32 chainUid;
     }
 
-    /// The hidden withdraw's recipient key and UA, the auditor key and its epoch (ZAP-65).
+    /// The hidden withdraw's recipient key and UA, the auditor key and its epoch (ZAP-0065).
     struct CreditLinkStmt {
         IZetherToken.G1 yRcpt;
         bytes32 recipient;
@@ -68,20 +68,20 @@ library ZetherPoolLib {
         uint64 keyEpoch;
     }
 
-    uint8 internal constant MODE_CUSTOM = 1; // ZAP-1: 0 DEFAULT, 1 CUSTOM, 2 OFF
+    uint8 internal constant MODE_CUSTOM = 1; // ZAP-0001: 0 DEFAULT, 1 CUSTOM, 2 OFF
     uint8 internal constant MODE_OFF = 2;
-    uint8 internal constant CHAIN_DERIVED = 1; // ZAP-44: 0 ALL, 1 CHAIN_DERIVED, 2 NAMED_ASP
+    uint8 internal constant CHAIN_DERIVED = 1; // ZAP-0044: 0 ALL, 1 CHAIN_DERIVED, 2 NAMED_ASP
     uint8 internal constant NAMED_ASP = 2;
-    uint8 internal constant RAGEQUIT_CREATOR = 1; // ZAP-55: 0 LINEAGE, 1 CREATOR
-    uint256 internal constant MAX_DENOMINATIONS = 8; // ZAP-2
-    // ZAP-55: a populated delivery's scheme and lengths
+    uint8 internal constant RAGEQUIT_CREATOR = 1; // ZAP-0055: 0 LINEAGE, 1 CREATOR
+    uint256 internal constant MAX_DENOMINATIONS = 8; // ZAP-0002
+    // ZAP-0055: a populated delivery's scheme and lengths
     uint8 internal constant KEM_SCHEME_MLKEM = 1;
     uint256 internal constant KEM_CT_LEN = 1600;
     uint256 internal constant SEALED_NOTE_LEN = 93;
     uint256 internal constant CREATOR_MEMO_LEN = 49;
-    uint256 internal constant MAX_PAGE = 100; // ZAP-66, `OpenFactory.MAX_PAGE`
+    uint256 internal constant MAX_PAGE = 100; // ZAP-0066, `OpenFactory.MAX_PAGE`
 
-    /// §5, ZAP-85: the typed structs' typehashes, each its type string with the referenced types sorted by name. The
+    /// §5, ZAP-0085: the typed structs' typehashes, each its type string with the referenced types sorted by name. The
     /// statement structs give `ctx`; the signed ones nest their statement and add the proofs' and Σ links' hashes.
     bytes32 internal constant TH_DEPOSIT_HIDDEN_STATEMENT = keccak256(
         "ZetherPoolDepositHiddenStatement(bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock)"
@@ -121,11 +121,11 @@ library ZetherPoolLib {
     bytes32 internal constant TH_ASP_ROOT =
         keccak256("ZetherPoolAspRoot(bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock)");
 
-    /// ZAP-1, ZAP-2, ZAP-3: the pool field of `c` checked, resolved once and stored; `kind` the token's. The other design's
+    /// ZAP-0001, ZAP-0002, ZAP-0003: the pool field of `c` checked, resolved once and stored; `kind` the token's. The other design's
     /// field must be empty (`ConfigFieldForOtherKind(4)`), `mode > 2` is `PoolConfigInvalid(1)`. `OFF`, and `DEFAULT` with
     /// every other field zero (else `PoolConfigInvalid` at the first set one), off unless `DEFAULT` on an eligible token:
     /// kind 2 or 3, the env's pool verifier set (`deps[ENV_ZETHER_POOL]`) published and its probe true here. `CUSTOM`
-    /// needs the set (`ConfigFieldForOtherKind(4)` without it), passes the field checks in ZAP-2's order, then
+    /// needs the set (`ConfigFieldForOtherKind(4)` without it), passes the field checks in ZAP-0002's order, then
     /// `DepositProofSystemNotBuilt` for LegoGroth16 (this code builds no circuit 19), then the probe
     /// (`VerifierUnsupportedOnThisChain` on false). A pool that is on has its key digests checked (`PoolKeyDigest`,
     /// `DEFAULT` too), its sink key, pool constant and empty roots fixed.
@@ -159,9 +159,9 @@ library ZetherPoolLib {
         _initTrees(z.associationMode == CHAIN_DERIVED);
     }
 
-    // ------------------------------------------------------------------ views (ZAP-66), read by module O
+    // ------------------------------------------------------------------ views (ZAP-0066), read by module O
 
-    /// ZAP-1: the resolved state, fixed at `init`; false on a token without a pool.
+    /// ZAP-0001: the resolved state, fixed at `init`; false on a token without a pool.
     function poolOn() public view returns (bool) {
         return ZetherPoolStore.$().poolOn;
     }
@@ -183,18 +183,18 @@ library ZetherPoolLib {
         if (zetherPoolFirstSet(c) != 0) c.mode = MODE_CUSTOM;
     }
 
-    /// ZAP-5: `H_pool`, `O` (all zero) when the pool is off.
+    /// ZAP-0005: `H_pool`, `O` (all zero) when the pool is off.
     function poolSink() public view returns (IZetherToken.G1 memory p) {
         bytes memory k = ZetherPoolStore.$().sinkKey;
         if (k.length == 128) p = abi.decode(k, (IZetherToken.G1));
     }
 
-    /// ZAP-6: the pool constant, 0 when the pool is off.
+    /// ZAP-0006: the pool constant, 0 when the pool is off.
     function poolId() public view returns (uint256) {
         return ZetherPoolStore.$().poolId;
     }
 
-    /// ZAP-11: the delivery records `from` .. `from + n` with their leaves, each decoded from its SSTORE2 data
+    /// ZAP-0011: the delivery records `from` .. `from + n` with their leaves, each decoded from its SSTORE2 data
     /// (`kemScheme ‖ kemCt ‖ sealedNote ‖ creatorMemo`, the memo the rest); a page past the end is short or empty.
     function poolDeliveries(uint32 from, uint32 n)
         public
@@ -219,12 +219,12 @@ library ZetherPoolLib {
         }
     }
 
-    /// ZAP-66: the number of delivery records.
+    /// ZAP-0066: the number of delivery records.
     function poolDeliveryCount() public view returns (uint64) {
         return ZetherPoolStore.$().deliveryCount;
     }
 
-    /// ZAP-10, ZAP-66: the record of `label` by named fields (all zero when none).
+    /// ZAP-0010, ZAP-0066: the record of `label` by named fields (all zero when none).
     function poolDeposit(bytes32 label) public view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory r) {
         ZetherPoolStore.Deposit storage d = ZetherPoolStore.$().deposits[label];
         (r.depositor, r.leafIndex, r.depositIndex, r.source, r.excluded) =
@@ -236,12 +236,12 @@ library ZetherPoolLib {
         }
     }
 
-    /// ZAP-17: the next public-deposit nonce of `ua`.
+    /// ZAP-0017: the next public-deposit nonce of `ua`.
     function poolNonce(bytes32 ua) public view returns (uint64) {
         return ZetherPoolStore.$().poolNonce[ua];
     }
 
-    /// ZAP-7, ZAP-66: the note leaves `from` .. `from + n` (n ≤ 100, else `PageTooLarge`); a page past the end is short
+    /// ZAP-0007, ZAP-0066: the note leaves `from` .. `from + n` (n ≤ 100, else `PageTooLarge`); a page past the end is short
     /// or empty.
     function poolLeaves(uint32 from, uint32 n) public view returns (bytes32[] memory r) {
         if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);
@@ -254,25 +254,25 @@ library ZetherPoolLib {
         }
     }
 
-    /// ZAP-7: the note tree's next index.
+    /// ZAP-0007: the note tree's next index.
     function poolNextIndex() public view returns (uint64) {
         return ZetherPoolStore.$().nextIndex;
     }
 
-    /// ZAP-7: the ring of the last 30 note roots and the number pushed.
+    /// ZAP-0007: the ring of the last 30 note roots and the number pushed.
     function poolRoots() public view returns (bytes32[30] memory roots, uint64 rootCount) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         return (l.roots, l.rootCount);
     }
 
-    /// ZAP-12: the number of deposits.
+    /// ZAP-0012: the number of deposits.
     function poolDepositCount() public view returns (uint64) {
         return uint64(ZetherPoolStore.$().depositLabels.length);
     }
 
-    // ------------------------------------------------------------------ the public deposit (ZAP-17, ZAP-18), module O
+    // ------------------------------------------------------------------ the public deposit (ZAP-0017, ZAP-0018), module O
 
-    /// ZAP-17's first checks: the pool on (`PoolDisabled`), the entry's expiry (`Expired`), denominations listed
+    /// ZAP-0017's first checks: the pool on (`PoolDisabled`), the entry's expiry (`Expired`), denominations listed
     /// (`PublicDepositsOff`). The token's `PAUSE` follows.
     function depositPublicOpen(uint64 validUntilBlock) public view {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
@@ -281,9 +281,9 @@ library ZetherPoolLib {
         if (l.denominations.length == 0) revert IZetherPool.PublicDepositsOff();
     }
 
-    /// ZAP-17's checks after `PAUSE`, in order: `denomination` listed (`DenominationUnknown`); within the room the
+    /// ZAP-0017's checks after `PAUSE`, in order: `denomination` listed (`DenominationUnknown`); within the room the
     /// cap leaves (`AmountOutOfRange(denomination, room)`, as `ZetherLib.shield`); `rightPair < r` (`NotAField`);
-    /// `nonce == poolNonce[depositor]` (`PoolNonce`); the delivery (ZAP-55); the label (ZAP-24, `source` public, the
+    /// `nonce == poolNonce[depositor]` (`PoolNonce`); the delivery (ZAP-0055); the label (ZAP-0024, `source` public, the
     /// nonce) computed and absent (`LabelTaken`). Returns the label.
     function depositPublicCheck(
         bytes32 depositor,
@@ -307,7 +307,7 @@ library ZetherPoolLib {
         if (l.deposits[label].source != 0) revert IZetherPool.LabelTaken();
     }
 
-    /// ZAP-18 (the units moved by the token first, `_poolMove`): `poolNonce[depositor]++`, `totalShielded +=
+    /// ZAP-0018 (the units moved by the token first, `_poolMove`): `poolNonce[depositor]++`, `totalShielded +=
     /// denomination`, the leaf `hash2(LEAF, hash2(PAIR, denomination, label), rightPair)` computed here and inserted,
     /// the record (source public, `ref = denomination ‖ salt`), `depositLabels` appended, the association leaf under
     /// `CHAIN_DERIVED`, the delivery record, `PoolDeposited`.
@@ -338,18 +338,18 @@ library ZetherPoolLib {
         emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_PUBLIC, bytes32(0));
     }
 
-    /// ZAP-55: the one empty form, `kemScheme` 0 with every field empty.
+    /// ZAP-0055: the one empty form, `kemScheme` 0 with every field empty.
     function _deliveryEmpty(ZetherPoolTypes.ZetherPoolDelivery calldata d) internal pure returns (bool) {
         return d.kemScheme == 0 && d.kemCt.length == 0 && d.sealedNote.length == 0 && d.creatorMemo.length == 0;
     }
 
-    /// ZAP-55: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(d))`.
+    /// ZAP-0055: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(d))`.
     function _deliveryHash(ZetherPoolTypes.ZetherPoolDelivery calldata d) internal pure returns (bytes32) {
         if (_deliveryEmpty(d)) return bytes32(0);
         return keccak256(abi.encode(d));
     }
 
-    /// ZAP-55: the empty form, or `kemScheme` 1 with `kemCt` 1,600 B, `sealedNote` 93 B and `creatorMemo` 49 B under
+    /// ZAP-0055: the empty form, or `kemScheme` 1 with `kemCt` 1,600 B, `sealedNote` 93 B and `creatorMemo` 49 B under
     /// `CREATOR` (`creator`), none under `LINEAGE`; anything else `DeliveryMalformed`. Lengths only: the contract never
     /// opens a delivery, and no field names the recipient.
     function _checkDelivery(ZetherPoolTypes.ZetherPoolDelivery calldata d, bool creator) internal pure {
@@ -360,8 +360,8 @@ library ZetherPoolLib {
         ) revert IZetherPool.DeliveryMalformed();
     }
 
-    /// ZAP-11: a checked delivery for leaf `leafIndex` stored by SSTORE2 under the next index; the empty form stores no
-    /// record (self-deposits and own change notes need none, ZAP-53).
+    /// ZAP-0011: a checked delivery for leaf `leafIndex` stored by SSTORE2 under the next index; the empty form stores no
+    /// record (self-deposits and own change notes need none, ZAP-0053).
     function _storeDelivery(uint32 leafIndex, ZetherPoolTypes.ZetherPoolDelivery calldata d) internal {
         if (_deliveryEmpty(d)) return;
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
@@ -369,15 +369,15 @@ library ZetherPoolLib {
         l.deliveries[l.deliveryCount++] = ZetherPoolStore.Delivery(leafIndex, ptr);
     }
 
-    // ------------------------------------------------------------------ typed structs (§5, ZAP-19, ZAP-61, ZAP-85)
+    // ------------------------------------------------------------------ typed structs (§5, ZAP-0019, ZAP-0061, ZAP-0085)
     // Every builder takes the entry's bytes and nested objects and hashes them itself: no caller-supplied hash.
 
-    /// ZAP-19, ZAP-61: the context word of a statement digest.
+    /// ZAP-0019, ZAP-0061: the context word of a statement digest.
     function _ctx(bytes32 statementDigest) internal pure returns (uint256) {
         return uint256(statementDigest) % R;
     }
 
-    /// ZAP-19: `keccak256(abi.encode(link.cA, link.dA, link.cCp))` when the token's link is on, else 0; the Σ
+    /// ZAP-0019: `keccak256(abi.encode(link.cA, link.dA, link.cCp))` when the token's link is on, else 0; the Σ
     /// commitments, responses and PoK are outside it.
     function _auditorLinkHash(ZetherPoolTypes.ZetherPoolAuditorLink calldata link, bool on)
         internal
@@ -452,7 +452,7 @@ library ZetherPoolLib {
         );
     }
 
-    /// ZAP-19: the withdraw's statement digest (unsigned; `w.chainUid` checked equal to the token's before).
+    /// ZAP-0019: the withdraw's statement digest (unsigned; `w.chainUid` checked equal to the token's before).
     function _withdrawCtxDigest(
         bytes32 separator,
         ZetherPoolTypes.ZetherPoolWithdraw calldata w,
@@ -473,7 +473,7 @@ library ZetherPoolLib {
         );
     }
 
-    /// ZAP-61: the hidden-amount withdraw's statement digest; `creditHash = keccak256(abi.encode(credit))`.
+    /// ZAP-0061: the hidden-amount withdraw's statement digest; `creditHash = keccak256(abi.encode(credit))`.
     function _withdrawHiddenCtxDigest(
         bytes32 separator,
         ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
@@ -522,7 +522,7 @@ library ZetherPoolLib {
         );
     }
 
-    /// ZAP-26: the ASP's signed digest of a root.
+    /// ZAP-0026: the ASP's signed digest of a root.
     function _aspRootDigest(Typed memory d, bytes32 root, uint64 seq, uint64 validUntilBlock)
         internal
         pure
@@ -533,7 +533,7 @@ library ZetherPoolLib {
         );
     }
 
-    /// ZAP-2's `CUSTOM` refusals, in its order, each `PoolConfigInvalid(<field>)`.
+    /// ZAP-0002's `CUSTOM` refusals, in its order, each `PoolConfigInvalid(<field>)`.
     function _checkCustom(IFactoryToken.ZetherPoolConfig memory z, uint8 kind, uint256 maxShielded, uint8 auditorMode)
         private
         view
@@ -561,7 +561,7 @@ library ZetherPoolLib {
         if (z.depositProofSystem > 1) revert IFactoryToken.PoolConfigInvalid(7);
     }
 
-    /// ZAP-2, PWR-2: the set's probe, called only with `probeGas()` present (read by an ordinary call; its failure
+    /// ZAP-0002, PWR-0002: the set's probe, called only with `probeGas()` present (read by an ordinary call; its failure
     /// reverts) and forwarding all gas; a failed call or an answer other than one word is `ProbeGasLow`, never false.
     function _supported(IZetherPoolVerifier set) private view returns (bool) {
         uint256 need = set.probeGas();
@@ -571,7 +571,7 @@ library ZetherPoolLib {
         return abi.decode(r, (uint256)) == 1;
     }
 
-    /// ZAP-3, ZAP-7, ZAP-12: the empty note root in the window from creation; under `CHAIN_DERIVED` the empty
+    /// ZAP-0003, ZAP-0007, ZAP-0012: the empty note root in the window from creation; under `CHAIN_DERIVED` the empty
     /// association root too.
     function _initTrees(bool association) internal {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
@@ -580,7 +580,7 @@ library ZetherPoolLib {
         if (association) (l.assocRoots[0], l.assocWindow) = (empty, 1);
     }
 
-    /// ZAP-7: appends `leaf` (`< r`, `NotAField`) at `nextIndex` (`TreeFull` at `2^32`, ZAP-69), keeps it in
+    /// ZAP-0007: appends `leaf` (`< r`, `NotAField`) at `nextIndex` (`TreeFull` at `2^32`, ZAP-0069), keeps it in
     /// `leaves`, and pushes the new root.
     function _insert(bytes32 leaf) internal returns (uint32 index) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
@@ -592,13 +592,13 @@ library ZetherPoolLib {
         return uint32(i);
     }
 
-    /// ZAP-7: one of the last `min(rootCount, 30)` note roots pushed; a slot never written is never known.
+    /// ZAP-0007: one of the last `min(rootCount, 30)` note roots pushed; a slot never written is never known.
     function _rootKnown(bytes32 root) internal view returns (bool) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         return _inWindow(l.roots, l.rootCount, root);
     }
 
-    /// ZAP-12: the association leaf `hash2(ASSOC, label, 0)` at the label's position, the last of `depositLabels`
+    /// ZAP-0012: the association leaf `hash2(ASSOC, label, 0)` at the label's position, the last of `depositLabels`
     /// (the caller has pushed it), and its root pushed into the association window.
     function _assocInsert(bytes32 label) internal {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
@@ -608,13 +608,13 @@ library ZetherPoolLib {
         (l.assocRoots[w % WINDOW], l.assocWindow) = (root, w + 1);
     }
 
-    /// ZAP-12: one of the association roots pushed since the last restart (at most 30).
+    /// ZAP-0012: one of the association roots pushed since the last restart (at most 30).
     function _assocRootKnown(bytes32 root) internal view returns (bool) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         return _inWindow(l.assocRoots, l.assocWindow, root);
     }
 
-    /// ZAP-25: sets the association leaf of `label` at position `i` to 0. `siblings` lead from that leaf to the
+    /// ZAP-0025: sets the association leaf of `label` at position `i` to 0. `siblings` lead from that leaf to the
     /// current association root (`AssociationPathStale`, nothing written); the frontier entry at level `ℓ` is rewritten
     /// with the new path's node exactly when it holds that node, `(i >> ℓ) == (((assocNext − 1) >> ℓ) & ~1)`; the
     /// window restarts with the new root alone (`assocEpoch + 1`).
@@ -638,17 +638,17 @@ library ZetherPoolLib {
         ++l.assocEpoch;
     }
 
-    /// ZAP-5: `H_pool = hash_to_curve(chainUid ‖ token(20), DST)`, a 128-byte EIP-2537 G1 nobody knows the log of.
+    /// ZAP-0005: `H_pool = hash_to_curve(chainUid ‖ token(20), DST)`, a 128-byte EIP-2537 G1 nobody knows the log of.
     function _sinkKey(bytes32 chainUid, address token) internal view returns (bytes memory) {
         return HashToCurve.hashToG1(abi.encodePacked(chainUid, token), ZetherPoolTypes.SINK_DST);
     }
 
-    /// ZAP-6: `keccak256(abi.encode(POOL_ID_TAG, chainUid, token)) >> 34`, 222 bits (`index + 2^32·poolId < r`).
+    /// ZAP-0006: `keccak256(abi.encode(POOL_ID_TAG, chainUid, token)) >> 34`, 222 bits (`index + 2^32·poolId < r`).
     function _poolId(bytes32 chainUid, address token) internal pure returns (uint256) {
         return uint256(keccak256(abi.encode(ZetherPoolTypes.POOL_ID_TAG, chainUid, token))) >> 34;
     }
 
-    /// ZAP-24: the contract's label, `keccak256(abi.encode(LABEL_TAG, chainUid, token, depositor, source, nonce)) mod
+    /// ZAP-0024: the contract's label, `keccak256(abi.encode(LABEL_TAG, chainUid, token, depositor, source, nonce)) mod
     /// r`; `source` 1 hidden, 2 public; `nonce` the transfer's `sendCounter` (hidden) or `poolNonce` (public).
     function _label(bytes32 chainUid, address token, bytes32 depositor, uint8 source, uint64 nonce)
         internal
@@ -661,7 +661,7 @@ library ZetherPoolLib {
         );
     }
 
-    // ------------------------------------------------------------------ keys (ZAP-9)
+    // ------------------------------------------------------------------ keys (ZAP-0009)
 
     /// A withdraw's `circuitId`: `8 hidden + 4 ragequitMode + 2 association + auditorLink`, association 1 under
     /// `CHAIN_DERIVED` or `NAMED_ASP`.
@@ -690,7 +690,7 @@ library ZetherPoolLib {
 
     // ------------------------------------------------------------------ Σ links and opening PoKs
 
-    /// ZAP-39: `zV·G + zS·H_pool == a1 + e·C_out`, `zV·B_1 + zR0·B_2 + zR1·B_3 == a2 + e·cCp`; `cCp`, `a1`, `a2` not
+    /// ZAP-0039: `zV·G + zS·H_pool == a1 + e·C_out`, `zV·B_1 + zR0·B_2 + zR1·B_3 == a2 + e·cCp`; `cCp`, `a1`, `a2` not
     /// `O`; every scalar `< r`; `e ≠ 0` (`BadSigma`). The statement's points are the entry's to check.
     function _verifyDepositSigma(
         Dom memory d,
@@ -706,7 +706,7 @@ library ZetherPoolLib {
         if (!_eqB(b, s.zV, s.zR0, s.zR1, s.a2, e, s.cCp)) revert IZetherPool.BadSigma();
     }
 
-    /// ZAP-40: `zL·G + zT·Y_a == a2 + e·cA`, `zT·G == a1 + e·dA`, `zL·B_1 + zR0·B_2 + zR1·B_3 == a3 + e·cCp`; no point
+    /// ZAP-0040: `zL·G + zT·Y_a == a2 + e·cA`, `zT·G == a1 + e·dA`, `zL·B_1 + zR0·B_2 + zR1·B_3 == a3 + e·cCp`; no point
     /// `O`; every scalar `< r`; `e ≠ 0` (`BadAuditorLink`).
     function _verifyAuditorLink(
         Dom memory d,
@@ -726,7 +726,7 @@ library ZetherPoolLib {
         if (!_eqB(b, l.zL, l.zR0, l.zR1, l.a3, e, l.cCp)) revert IZetherPool.BadAuditorLink();
     }
 
-    /// ZAP-65: `zW·G + zS·Y_rcpt == a2 + e·cW`, `zS·G == a1 + e·dW`, with the auditor copy `zW·G + zT·Y_a == a4 + e·cWa`
+    /// ZAP-0065: `zW·G + zS·Y_rcpt == a2 + e·cW`, `zS·G == a1 + e·dW`, with the auditor copy `zW·G + zT·Y_a == a4 + e·cWa`
     /// and `zT·G == a3 + e·dWa`, `zW·B_1 + zR0·B_2 + zR1·B_3 == a5 + e·cCpW`. The copy is there when `cWa` or `dWa` is
     /// not `O`, and then all four of `cWa`, `dWa`, `a3`, `a4` are not `O`; without it `cWa = dWa = a3 = a4 = O`,
     /// `zT = 0` and `Y_a` is absorbed as `O`; no other point `O`; every scalar `< r`; `e ≠ 0` (`BadCreditSigma`).
@@ -748,7 +748,7 @@ library ZetherPoolLib {
         if (!_eqB(b, s.zW, s.zR0, s.zR1, s.a5, e, c.cCpW)) revert IZetherPool.BadCreditSigma();
     }
 
-    /// ZAP-67: `zV·B_1 + zR0·B_2 + zR1·B_3 == a + e·cCp`, `cCp` and `a` not `O`, every scalar `< r`, `e ≠ 0`
+    /// ZAP-0067: `zV·B_1 + zR0·B_2 + zR1·B_3 == a + e·cCp`, `cCp` and `a` not `O`, every scalar `< r`, `e ≠ 0`
     /// (`BadOpeningPok`); `role` 1 the deposit's `v`, 2 the withdraw's `w`, 3 its `label`; `proofHash` the `keccak256`
     /// of the proof bytes that use `cCp`.
     function _verifyOpeningPok(
@@ -781,7 +781,7 @@ library ZetherPoolLib {
         if (!shape) revert IZetherPool.BadCreditSigma();
     }
 
-    // ---- the transcripts (ZAP-70): zether.md §5's absorb / challenge, `init` = keccak256 of the init string
+    // ---- the transcripts (ZAP-0070): zether.md §5's absorb / challenge, `init` = keccak256 of the init string
 
     function _depositState(
         Dom memory d,
@@ -872,7 +872,7 @@ library ZetherPoolLib {
         st = _pt(st, "a", pok.a);
     }
 
-    /// `e ≠ 0`, else `err` (ZAP-70: the challenge refused at 0).
+    /// `e ≠ 0`, else `err` (ZAP-0070: the challenge refused at 0).
     function _nonZero(uint256 e, bytes4 err) internal pure returns (uint256) {
         if (e == 0) {
             assembly ("memory-safe") {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T6 (UA-7 §6.3, §6.4.1, §6.5, P19, P49; CLI-PQC-07, CLI-PQC-14): own chain counters taken before the seal, chain positions
+//! Plan T6 (UA-7 §6.3, §6.4.1, §6.5, P19, P49; CLI-PQC-0007, CLI-PQC-0014): own chain counters taken before the seal, chain positions
 //! (no skipped key kept, one walk of at most 2^20 steps after the signature and membership checks, a bounded LRU, derived
 //! lazily after a lock), the content types and their bounds, the 1,024-B bucket, the envelope's inner bytes as `postMessage`'s
 //! arguments, display order, at most 8 sorted parents, the unknown-epoch buffer, edits and redactions by their sender only,
@@ -61,7 +61,7 @@ fn txt(s: &str) -> Content {
     }
 }
 
-/// CLI-PQC-14's bound, as the rule states it.
+/// CLI-PQC-0014's bound, as the rule states it.
 const BOUND: u64 = 1 << 20;
 
 fn dev(n: u32) -> String {
@@ -289,7 +289,7 @@ async fn counter_exhausted() {
     assert_eq!(w.pq.timeline(&o.e.session_id).len(), 1);
 }
 
-/// CLI-PQC-14 on a fresh store: a chain at counter 5,000, only its last 10 messages: all 10 shown, one position held; a
+/// CLI-PQC-0014 on a fresh store: a chain at counter 5,000, only its last 10 messages: all 10 shown, one position held; a
 /// message 2^20 steps from `ck_0` read, one 2^20 + 1 steps `too-far`.
 #[tokio::test(flavor = "multi_thread")]
 async fn long_chain_fresh_store() {
@@ -959,7 +959,7 @@ async fn flood(w: &World, o: &Opened, e: &Epoch, d: u32, counter: u64) -> Vec<u8
         .env
 }
 
-/// Review C-1 = F-1 (CLI-PQC-07, CLI-PQC-09; user-profiles spec §7.2): a member who sends from a fresh device per message, in
+/// Review C-1 = F-1 (CLI-PQC-0007, CLI-PQC-0009; user-profiles spec §7.2): a member who sends from a fresh device per message, in
 /// epoch after epoch, keeps the reader's store bounded. Per (epoch, sender) 16 devices are read and the 17th is dropped
 /// (`devices`), nothing written; an epoch `EPOCHS_KEPT` (4) below the newest one in use is pruned: its items are gone and a
 /// late message of it is dropped (`pruned`). Controls: the 16th device reads; a late message of a kept epoch reads.
@@ -1032,7 +1032,7 @@ async fn a_device_and_epoch_flood_stays_bounded() {
     assert_eq!(drops, BTreeMap::from([("devices", 12), ("pruned", 2)]));
 }
 
-/// Review C-3 = F-2 (d) (CLI-PQC-07: drop what fails, not what could not be checked; CLI-PQC-10): a store fault while the
+/// Review C-3 = F-2 (d) (CLI-PQC-0007: drop what fails, not what could not be checked; CLI-PQC-0010): a store fault while the
 /// envelopes kept for an epoch are read (the user profile locked part-way: its `seen/` items refused) is the read's failure by
 /// name: `receive` and `use_epoch` fail `ProfileLocked`, every kept envelope stays kept, nothing is counted as a drop.
 /// Control: the same `use_epoch` once the store answers shows both.

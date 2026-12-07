@@ -154,7 +154,7 @@ contract BurnKind is GenericKindBase {
     }
 }
 
-/// `OpenFactory`'s UA admin (round 3r, CTR-GOV-23; spec §5.1, §5.2, §8) and its release deploys (§5.6): a native first
+/// `OpenFactory`'s UA admin (round 3r, CTR-GOV-0023; spec §5.1, §5.2, §8) and its release deploys (§5.6): a native first
 /// admin from the constructor, every admin op `onlyAdmin` (direct as the native id, or the configured router's `subject()`),
 /// `configureChain` direct only, the two-step transfer and the renounce under `configured`; one release approved by hash and
 /// deployed by anyone, each approval used once, dead at `until` or at an admin change; the native admin's own deploy is its

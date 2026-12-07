@@ -5,7 +5,7 @@ edition = "2021"
 license-file = "../../../LICENSE"
 publish = false
 
-# The off-chain verifier's entry (three-key spec K3-4; UNAUDITED): pqz-ffi's verify_input plus PQZL_SPLIT_ID, the split
+# The off-chain verifier's entry (three-key spec K3-0004; UNAUDITED): pqz-ffi's verify_input plus PQZL_SPLIT_ID, the split
 # transfer of opening tokens (R_TXS / R_TXS0), which the precompile never serves. Its own crate, not a function in
 # pqz-ffi: the Nethermind plugin's library (pqz-ffi built with --no-default-features --features pqzl-rust,set-<set>)
 # carries the checksums of pqz-ffi's sources in its debug info, so any edit there, a comment too, moves the reviewed

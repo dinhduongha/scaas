@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! B2-3 (fable re-review 2026-11-25; CTR-PQV-06, C9): a removal kept under the head counts when it names the head or an
+//! B2-3 (fable re-review 2026-11-25; CTR-PQV-0006, C9): a removal kept under the head counts when it names the head or an
 //! ancestor at most `EXIT_LAG_MAX` = 16 above it, with `nextEpoch` the named number plus one; 17 above, or another
 //! `nextEpoch`, is `ChainUnverified`. A verified chain of 18 epochs built here; the seam's signature check accepts every
 //! signature, so only the window and the number decide. Each negative beside its positive control, one change at a time.
@@ -44,7 +44,7 @@ impl Net for Accepting {
         _: String,
         sig: UaSig,
     ) -> Result<Option<Vec<MsigVersion>>, SdkError> {
-        // an `msig` signer here: one with slots, its version the tag `signature` names (CTR-UA-74 step 2)
+        // an `msig` signer here: one with slots, its version the tag `signature` names (CTR-UA-0074 step 2)
         if sig.members.is_empty() {
             return Ok(Some(vec![]));
         }
@@ -245,7 +245,7 @@ fn scaas_ua_tag(version: u64) -> Vec<u8> {
     }
 }
 
-/// C-3, R-2 (CTR-UA-74 step 6 along a vault): ME, an `msig` here, signs epoch 5 at version 1; epoch 9 under an empty tag (the
+/// C-3, R-2 (CTR-UA-0074 step 6 along a vault): ME, an `msig` here, signs epoch 5 at version 1; epoch 9 under an empty tag (the
 /// old quorum, version 0) is refused, as is the create record at version 1 followed by epoch 1 at 0, and a removal kept under
 /// the head at version 0; each twin, at version 1, verifies.
 #[tokio::test(flavor = "multi_thread")]
@@ -285,7 +285,7 @@ async fn an_msig_version_never_goes_back_along_the_vault() {
     assert!(ok(s).await.unwrap(), "twin: the removal at 1");
 }
 
-/// A-1 (CTR-UA-74, CTR-PQV): an epoch an `msig` signed before an `updateMsig` (no tag), copied to a replica with its registry's
+/// A-1 (CTR-UA-0074, CTR-PQV): an epoch an `msig` signed before an `updateMsig` (no tag), copied to a replica with its registry's
 /// current tag, agrees with the home's, as does one whose inner `msig` slot carries another tag; a copy that differs in anything
 /// but the tags (a single-key slot's signature, an inner leaf's) does not.
 #[test]

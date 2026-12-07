@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The Zether pool's release transcript (ZAP-41, ZAP-42; review R5-4), on demand only: download the EIP-4844 ceremony's
+# The Zether pool's release transcript (ZAP-0041, ZAP-0042; review R5-4), on demand only: download the EIP-4844 ceremony's
 # published transcript.json (253,714,449 bytes, its sha256 checked by the script and by the tool), extract its 2^15
 # sub-transcript again with zether-pool-setup and compare it byte for byte with the committed
 # smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json (the file POOL_TRANSCRIPT_SHA256 names); the same command

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// zether-pool L2 Task 15 (ZAP-11, ZAP-55): smartcontracts/vectors/zether-pool/delivery.json is what
+// zether-pool L2 Task 15 (ZAP-0011, ZAP-0055): smartcontracts/vectors/zether-pool/delivery.json is what
 // scripts/zether-pool-delivery-vectors.mjs gives today; the empty form hashes to 0 and a populated record to the keccak of
 // its ABI encoding, which moves with any byte.
 import { test } from "node:test";

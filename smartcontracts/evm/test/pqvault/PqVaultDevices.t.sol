@@ -7,7 +7,7 @@ import {IPqVault} from "../../src/pqvault/IPqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// Owner ruling (M) of 2026-11-23 in the shared `PqGroupBase` (CTR-PQV-12, one rule for both apps): a vault member may hold
+/// Owner ruling (M) of 2026-11-23 in the shared `PqGroupBase` (CTR-PQV-0012, one rule for both apps): a vault member may hold
 /// several KEM keys in an epoch, `(ua, keyId)` strictly ascending, one wrap each, at most 8 per UA; `vaultsOf` stays per UA.
 contract PqVaultDevicesTest is PqVaultBase {
     function _mk(bytes32 ua, uint64 keyId) internal pure returns (IPqChat.MemberKey memory) {

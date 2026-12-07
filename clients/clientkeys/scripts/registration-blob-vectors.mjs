@@ -26,7 +26,7 @@ export function blobRows() {
       pop: r.args.pop,
     };
     const full = registrationBlob({ ...input, kemCommit: false });
-    // ZAP-54 (Task 25c): the blob omits the row's (empty) `paymentKems`; the rest is the row's
+    // ZAP-0054 (Task 25c): the blob omits the row's (empty) `paymentKems`; the rest is the row's
     const { paymentKems, ...attrs } = r.args.attrs;
     if (paymentKems.length !== 0) throw new Error(`${r.name}: a blob row carries no payment KEM entries`);
     if (JSON.stringify(full.args) !== JSON.stringify({ ...r.args, attrs }) || full.ua !== r.ua)

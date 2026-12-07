@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Service pull (spec `2026-11-09-service-pull.md` §3, §10; CLI-SGN-48; ua-rs-sign T20e2), clientkeys `buildServicePull`: the
+//! Service pull (spec `2026-11-09-service-pull.md` §3, §10; CLI-SGN-0048; ua-rs-sign T20e2), clientkeys `buildServicePull`: the
 //! payer signs one `UAMetaTransfer` in the pulled token's domain, `to` = `relayer` = the service, `MODE_RESTRICT_RELAYER`, fee
 //! `NONE`, fee 0, no fee recipient, and `entryRef` = the EIP-712 digest of the service's operation `op` (its typed data in the
 //! service's own domain; shown, never signed itself, §3.1). The builder refuses an operation outside C3 (more than 16 fields, an

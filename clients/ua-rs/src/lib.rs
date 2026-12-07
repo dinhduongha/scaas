@@ -56,7 +56,7 @@ pub use scaas_ct;
 pub mod build {
     pub const WALLET: bool = cfg!(feature = "wallet");
     pub const PQ: bool = cfg!(feature = "pq");
-    /// `0x0132`, `0x0135` sign and verify: falcon-rs, every target with `pq` (CLI-UAL-66).
+    /// `0x0132`, `0x0135` sign and verify: falcon-rs, every target with `pq` (CLI-UAL-0066).
     pub const FALCON: bool = cfg!(feature = "pq");
     pub const ZETHER: bool = cfg!(feature = "zether");
     pub const PQZ: bool = cfg!(feature = "pqz");
@@ -93,7 +93,7 @@ pub enum UAError {
     KemHolder(u16),
     KemVersion,
     KemKeyLength,
-    /// First byte of a `kemPk` is not an enabled KEM scheme id (CTR-UA-32).
+    /// First byte of a `kemPk` is not an enabled KEM scheme id (CTR-UA-0032).
     KemScheme,
     PqzPopHash,
     /// `setPqzKey` on a registration that already has a PQZ key (write-once).
@@ -199,7 +199,7 @@ pub const KINDS: &[Kind] = &[
     native(0x0016, "ton-wallet", &[32]),
     native(0x0017, "near-account", &[32]),
     native(0x0018, "algorand-address", &[32]),
-    // NET-ICP-05: a principal of 1 to 29 bytes
+    // NET-ICP-0005: a principal of 1 to 29 bytes
     native(
         0x0019,
         "icp-principal",
@@ -227,9 +227,9 @@ pub const KINDS: &[Kind] = &[
     derived(0x0133, "slhdsa128s", &[32], Some("slhdsa128s")),
     derived(0x0141, "zether-bls12381", &[128], Some("bls12381-g1")),
     derived(0x0108, "secp256k1", &[64], Some("secp256k1")), // 2026-10-17, appended as in kinds.json
-    derived(0x0134, "mldsa87", &[2592], Some("mldsa87")), // CTR-UA-39, 2026-11-04, appended as in kinds.json
-    derived(0x0135, "fndsa1024", &[1793], Some("fndsa1024")), // CTR-UA-40, 2026-11-04, appended as in kinds.json
-    derived(0x0121, "bls12381-multi", &[], None), // CTR-UA-47, 2026-11-19, appended as in kinds.json
+    derived(0x0134, "mldsa87", &[2592], Some("mldsa87")), // CTR-UA-0039, 2026-11-04, appended as in kinds.json
+    derived(0x0135, "fndsa1024", &[1793], Some("fndsa1024")), // CTR-UA-0040, 2026-11-04, appended as in kinds.json
+    derived(0x0121, "bls12381-multi", &[], None), // CTR-UA-0047, 2026-11-19, appended as in kinds.json
 ];
 
 /// Schemes are not kinds (UA-6 U14): 0x0142 is the PQZ key attribute of a PQ holder; it keeps its tag and keyHash group.
@@ -300,7 +300,7 @@ pub fn keccak256(data: &[u8]) -> [u8; 32] {
     keccak(&[data])
 }
 
-/// NET-ALL-22: the chain's one word, `keccak256("scaas.chain-uid.v1" ‖ genesis ‖ chain_id_be)`, the chain id as its
+/// NET-ALL-0022: the chain's one word, `keccak256("scaas.chain-uid.v1" ‖ genesis ‖ chain_id_be)`, the chain id as its
 /// 32-byte unsigned big-endian word. Total (a zero genesis included). KAT: `smartcontracts/vectors/chainuid/chain_uid.json`.
 pub fn chain_uid_raw(genesis: &[u8; 32], chain_id_be: &[u8; 32]) -> [u8; 32] {
     keccak(&[b"scaas.chain-uid.v1", genesis, chain_id_be])
@@ -313,10 +313,10 @@ pub fn chain_uid(genesis: &[u8; 32], chain_id: u64) -> [u8; 32] {
     chain_uid_raw(genesis, &id)
 }
 
-/// NET-ALL-22, the non-EVM rule: a non-EVM chain's word, [`chain_uid_raw`] of `sha256(label ‖ 0x00 ‖ identity)` and chain id 0;
+/// NET-ALL-0022, the non-EVM rule: a non-EVM chain's word, [`chain_uid_raw`] of `sha256(label ‖ 0x00 ‖ identity)` and chain id 0;
 /// `label` the family id as the node's configuration spells it (`soroban`, `solana`, `near`, `algorand`, `sui`, `cosmos`,
 /// `aptos`, `ton`, `icp`), `identity` the family's identity as raw bytes (32; Aptos 1; GRAM 64, root hash then file hash; ICP
-/// 96, the root key without its DER prefix, NET-ICP-04). A label outside that list: `UAKeyData` "chain_uid family"; an
+/// 96, the root key without its DER prefix, NET-ICP-0004). A label outside that list: `UAKeyData` "chain_uid family"; an
 /// identity of another width than its family's (the 133-byte DER form of an ICP root key among them): `UAKeyData`
 /// "chain_uid identity width", as `deploybook.py chain-uid-family` refuses them. KAT: the `family` section of
 /// `smartcontracts/vectors/chainuid/chain_uid.json`.
@@ -350,22 +350,22 @@ pub fn chain_uid_family(label: &str, identity: &[u8]) -> Result<[u8; 32]> {
 }
 
 /// SHA-256 of `data` (FIPS 180-4): for a byte format a client fixes outside a signature, such as the scaas-sdk keystore anchor
-/// (scaas-sdk spec §6.3), so no client hashes on its own (CLI-SDK-01).
+/// (scaas-sdk spec §6.3), so no client hashes on its own (CLI-SDK-0001).
 pub fn sha256(data: &[u8]) -> [u8; 32] {
     use sha2::Digest as _;
     sha2::Sha256::digest(data).into()
 }
 
-/// CTR-MTX-26: the payment id that commits to its metadata, `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`
+/// CTR-MTX-0026: the payment id that commits to its metadata, `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`
 /// (`meta = abi.encode(uint16 schema, bytes body)`; on chain `metaPayId`).
 pub fn meta_pay_id(salt: &[u8; 32], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak256(meta)])
 }
-/// CTR-MTX-03: a payment's lane, `keccak256("scaas.pay.lane" ‖ p)` (the 32 bytes of the on-chain `uint256 payLane(p)`).
+/// CTR-MTX-0003: a payment's lane, `keccak256("scaas.pay.lane" ‖ p)` (the 32 bytes of the on-chain `uint256 payLane(p)`).
 pub fn pay_lane(p: &[u8; 32]) -> [u8; 32] {
     keccak(&[b"scaas.pay.lane", p])
 }
-/// CTR-MTX-27 (EVM `RelayFeeRouter.relayRef`): `keccak256("scaas.relayfee" ‖ uint256 chain_id ‖ target ‖ keccak256(call_data))`.
+/// CTR-MTX-0027 (EVM `RelayFeeRouter.relayRef`): `keccak256("scaas.relayfee" ‖ uint256 chain_id ‖ target ‖ keccak256(call_data))`.
 /// Other families use their own `ref` forms (salted, family address bytes); this is the EVM one only.
 pub fn relay_ref(chain_id: u64, target: &[u8; 20], call_data: &[u8]) -> [u8; 32] {
     keccak(&[
@@ -435,18 +435,18 @@ pub fn is_signing(kind: u16) -> bool {
 pub fn has_surplus_form(kind: u16) -> bool {
     kind == 0x0121
 }
-/// Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-39 / -40; an `msig` per
+/// Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-0039 / -0040; an `msig` per
 /// [`msig_pqz_eligible`]).
 pub fn is_pqz_holder(kind: u16) -> bool {
     matches!(kind, 0x0130..=0x0132 | 0x0134 | 0x0135)
 }
-/// An `msig` whose classical members weigh less than its threshold (CTR-PQZ-12). The key data alone does not show an `msig` member,
+/// An `msig` whose classical members weigh less than its threshold (CTR-PQZ-0012). The key data alone does not show an `msig` member,
 /// so one is `MemberUnknown` here: [`msig_pqz_eligible_with`] reads its record.
 pub fn msig_pqz_eligible(key_data: &[u8]) -> Result<bool> {
     msig_pqz_eligible_with(key_data, &|_| None)
 }
 /// `msig_pqz_eligible` with `inner`, an `msig` member's key data by its id: a member is PQ if its kind is in 0x0130-0x0135, or it is an
-/// `msig` that is PQ-eligible itself; none is `MemberUnknown`. CTR-UA-44 MM-14: at that member's own level its `msig` slots are classical
+/// `msig` that is PQ-eligible itself; none is `MemberUnknown`. CTR-UA-0044 MM-14: at that member's own level its `msig` slots are classical
 /// weight, never followed (a member that grew a level since it was listed).
 pub fn msig_pqz_eligible_with(
     key_data: &[u8],
@@ -496,7 +496,7 @@ pub fn is_member(kind: u16, hedera_native: bool) -> bool {
         || (hedera_native && kind == 0x0003)
 }
 
-/// Why a registration of `kind` does not belong on a registry ([`registration_target_ok`]; CTR-UA-65).
+/// Why a registration of `kind` does not belong on a registry ([`registration_target_ok`]; CTR-UA-0065).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetError {
     /// `UAVerifyOnly`: this registry carries `kind` verify-only; the registration belongs at `kind_home`, the registry of the line
@@ -529,7 +529,7 @@ impl core::fmt::Display for TargetError {
 
 impl std::error::Error for TargetError {}
 
-/// CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of `kind` is sent to
+/// CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of `kind` is sent to
 /// `registry` only where `kind_home == registry`, `kind_home` the `kindHome(kind)` the caller read from `registry` on chain (no RPC
 /// here, owner C6). A different non-zero home is [`TargetError::VerifyOnly`], a zero home [`TargetError::KindNotOnLine`].
 pub fn registration_target_ok(
@@ -599,7 +599,7 @@ pub fn ua_of(kind: u16, key_data: &[u8]) -> Result<[u8; 32]> {
 pub fn in_native_space(id: &[u8; 32]) -> bool {
     id[..12].iter().all(|b| *b == 0)
 }
-/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03).
+/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003).
 pub fn derive_ua(kind: u16, key_data: &[u8], hedera_native: bool) -> Result<[u8; 32]> {
     validate_key_data(kind, key_data, hedera_native)?;
     let ua = ua_of(kind, key_data)?;
@@ -608,7 +608,7 @@ pub fn derive_ua(kind: u16, key_data: &[u8], hedera_native: bool) -> Result<[u8;
     }
     Ok(ua)
 }
-/// A native id left-padded to 32 bytes; `icp-principal` (NET-ICP-05) `u8 n ‖ 0x00 × (31 − n) ‖ principal`, the empty
+/// A native id left-padded to 32 bytes; `icp-principal` (NET-ICP-0005) `u8 n ‖ 0x00 × (31 − n) ‖ principal`, the empty
 /// principal (by its length) and the anonymous one (`0x04`) refused.
 pub fn native_id(kind: u16, raw: &[u8]) -> Result<[u8; 32]> {
     let k = kind_info(kind)?;
@@ -663,7 +663,7 @@ fn address_word(a: &[u8; 20]) -> [u8; 32] {
     w[12..].copy_from_slice(a);
     w
 }
-/// LEGACY (pre-UA-8, chain-bound; the registry accepts only the typed [`ua_portable::registration_digest`]). `pop_digest_v1` (CTR-UA-07): `pqz_key_hash` is the keyHash of the UA's PQZ key, 0 without one (the bytes of the former `authRef = 0`).
+/// LEGACY (pre-UA-8, chain-bound; the registry accepts only the typed [`ua_portable::registration_digest`]). `pop_digest_v1` (CTR-UA-0007): `pqz_key_hash` is the keyHash of the UA's PQZ key, 0 without one (the bytes of the former `authRef = 0`).
 pub fn pop_digest_v1(
     chain_id: u64,
     chain_uid: &[u8; 32],
@@ -752,7 +752,7 @@ pub fn member_digest(structure_ua: &[u8; 32], ua_msg: &[u8; 32]) -> [u8; 32] {
     keccak(&[structure_ua, ua_msg])
 }
 
-/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03).
+/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003).
 pub fn canonical_id(text: &str) -> Result<String> {
     let h = text.strip_prefix("0x").ok_or(UAError::IdFormat)?;
     if !(h.len() == 40 || h.len() == 64) || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
@@ -771,9 +771,9 @@ pub fn canonical_id(text: &str) -> Result<String> {
 /// How a client shows a `bytes32` id before the user signs (ua-mtx-merge spec §6, MD-9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IdDisplay {
-    /// The top 96 bits are zero (CTR-UA-03): the EIP-55 address the contract reads.
+    /// The top 96 bits are zero (CTR-UA-0003): the EIP-55 address the contract reads.
     Native { address: String },
-    /// Any other id: `urn:scaas:ua:v1:<kind name>:<hex32>` (NET-ALL-21), never an address.
+    /// Any other id: `urn:scaas:ua:v1:<kind name>:<hex32>` (NET-ALL-0021), never an address.
     Derived { urn: String },
 }
 impl IdDisplay {
@@ -833,16 +833,16 @@ pub fn encode_msig(threshold: u16, members: &[(u16, [u8; 32], u16)]) -> Vec<u8> 
     out
 }
 
-/// Round 3r: the router's 18 admin ops and the factory's release approval keys (CTR-GOV-23).
+/// Round 3r: the router's 18 admin ops and the factory's release approval keys (CTR-GOV-0023).
 pub mod admin;
 /// T20b (ua-mtx-merge T71, T74): the factory's chain-neutral CREATE3 address of a creation (chain-neutral releases spec §4).
 pub mod factory;
-/// NODE-JOB-29 (CTR-UA-23): an ML-DSA key's `cacheExpandedKey` part transactions and the cache-then-register order.
+/// NODE-JOB-0029 (CTR-UA-0023): an ML-DSA key's `cacheExpandedKey` part transactions and the cache-then-register order.
 pub mod mldsa_cache;
 pub mod pay;
-/// The PQZ three-key model: the scoped seeds, the opening KEM seed, the leg seed, `memoHash`, `PqzRollOver` (CTR-PQZ-37 .. -41).
+/// The PQZ three-key model: the scoped seeds, the opening KEM seed, the leg seed, `memoHash`, `PqzRollOver` (CTR-PQZ-0037 .. -0041).
 pub mod pqz3k;
-/// Round 3t: the router's `UASetVerifierFee` and a PQZ debit's fee word (CTR-PQZ-36).
+/// Round 3t: the router's `UASetVerifierFee` and a PQZ debit's fee word (CTR-PQZ-0036).
 pub mod pqzfee;
 /// ua-mtx-merge T34: the regulated kinds' router ops, `recordId`, the relaxation `commit`, `R` (regulated-kinds spec §3, §5).
 pub mod regulated;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// ua-rs-native (spec 2026-11-17-ua-rs-native): the four native networks of an app's native backend (CLI-SGN-52), beside the nine
+// ua-rs-native (spec 2026-11-17-ua-rs-native): the four native networks of an app's native backend (CLI-SGN-0052), beside the nine
 // of NETWORKS. Known answers are the published ones re-read at plan T0 (clients/ua-rs/runs/2026-11-17-ua-rs-native-t0.md):
 // BIP-84 / BIP-86 (`abandon ×11 about`), BIP-143 native P2WPKH, BIP-341 wallet-test-vectors.json (scriptPubKey[0] and
 // keyPathSpending input 0, the rows with a null scriptTree / merkleRoot), bitcoin/bips c1a652c7.

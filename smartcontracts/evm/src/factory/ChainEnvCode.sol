@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "./IFactoryToken.sol";
 
-/// @title An instance's chain environment in its own code (CTR-TOK-29, chain-neutral spec §2.1, option I): the one format
+/// @title An instance's chain environment in its own code (CTR-TOK-0029, chain-neutral spec §2.1, option I): the one format
 ///        and the one decoder.
 /// @notice The runtime code of every factory-made instance is the 45-byte EIP-1167 proxy followed by its `ChainEnv` (the
 ///         "ERC-1167 with immutable arguments" layout of Solady's `LibClone`; no dependency):
@@ -21,7 +21,7 @@ import {IFactoryToken} from "./IFactoryToken.sol";
 library ChainEnvCode {
     uint256 internal constant PROXY = 45;
     uint256 internal constant HEAD = 93;
-    uint256 internal constant MAX_DEPS = 5; // zether-pool L2 Task 13 (ZAP-9, CTR-TOK-29's Change; was 4)
+    uint256 internal constant MAX_DEPS = 5; // zether-pool L2 Task 13 (ZAP-0009, CTR-TOK-0029's Change; was 4)
     uint256 internal constant MAX_PARAMS = 2;
     /// @dev Code offsets of the head's fields and of the deps count.
     uint256 internal constant OFF_CHAIN_UID = 45;

@@ -20,7 +20,7 @@
  *       checks' early returns included (pqz.h: "on an error exit the outputs are zeroed").
  *   pqz_ub_test [parts]     parts: any of a .. f (default abcdef); the arena binary: g, h
  */
-#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-0042) */
 #include "lazer.h"
 
 #include "pqz.h"

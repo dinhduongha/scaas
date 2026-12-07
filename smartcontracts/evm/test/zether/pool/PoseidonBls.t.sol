@@ -12,7 +12,7 @@ contract PoseidonGasHarness {
     }
 }
 
-/// @notice zether-pool L2 Task 3 (ZAP-27, ZAP-7's constants): `PoseidonBls` against L0's vectors. UNAUDITED.
+/// @notice zether-pool L2 Task 3 (ZAP-0027, ZAP-0007's constants): `PoseidonBls` against L0's vectors. UNAUDITED.
 contract PoseidonBlsTest is Test {
     /// Measured 88,643 (old: the spike's 84,978, test/research/zether-anonymity; this library adds the `NotAField`
     /// checks on `a` and `b`).

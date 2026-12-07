@@ -1,0 +1,7 @@
+### NET-SOL-0001 — Solana network = build-time genesis hash
+- old: CR-R3-4 · status: current · owner: no · date: 2026-10-07 · normative: networks/solana.md#NET-SOL-0001 · superseded-by: —
+
+**Why.** Today `initialize(network, admin)` stores any 32 bytes (`account.rs:28-34`), so a Config initialised with another cluster's hash makes that cluster's signatures valid here for the same PDA, for any relayer; our node is protected by the cross-check, third-party relayers are not.
+**Cost if wrong.** one build per cluster (already one per program id). SPECIFIED. **Operator invariant until it lands:** never reuse a Solana program id across clusters, and keep the node's genesis cross-check on. Chains are keyed `solana:<genesis hash>`.
+**Source.** [history/specs/2026-10-03-blockchain-round3-design.md](../history/specs/2026-10-03-blockchain-round3-design.md) line 663.
+Change (2026-12-02, through NET-ALL-0022's second Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` in the SDK's chain profile, the genesis hash in `FamilyParams::Solana` (plan T7a, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): the Solana chain profile's `chain_uid` is NET-ALL-0022's non-EVM word over the genesis hash (label `solana`); old, the genesis hash itself. The program's `network` and the node's cross-check (RPC genesis == the chain profile's network == `Config.network`) are unchanged.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """A defect of uniffi-bindgen-go v0.7.1+v0.31.0's output, fixed after each generation by runs/2026-11-17-scaas-sdk-gen.sh
-(plan T20h; decisions CLI-SDK-30, T20h change): the external-type helpers of a custom type over `bool` (the SDK's
+(plan T20h; decisions CLI-SDK-0030, T20h change): the external-type helpers of a custom type over `bool` (the SDK's
 `AllowOpaqueCall`) convert a Go `bool` to `C.int8_t` and back, which Go refuses; they convert by value instead.
 
 Usage: python3 -I fix_generated.py <generated dir>. Prints the files it changed.

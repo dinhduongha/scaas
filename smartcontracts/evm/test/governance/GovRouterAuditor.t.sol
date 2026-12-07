@@ -27,7 +27,7 @@ import {ZetherVerifierBase} from "../../src/zether/ZetherVerifier.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// The router's typed ops of bit 32 (set-auditor spec §8, plan A6, CTR-GOV-31): a native holder signs `UASetAuditorKey` /
+/// The router's typed ops of bit 32 (set-auditor spec §8, plan A6, CTR-GOV-0031): a native holder signs `UASetAuditorKey` /
 /// `UASetAuditorUA` (fee mode `NONE`, relayer and fee recipient unbound), any relayer submits; the struct binds the target, the
 /// new auditor (`keccak256(newKey)` on Zether), the epoch and the target's chain word; the new auditor's consent rides beside
 /// it and is forwarded as given. A sibling word, another epoch and a struct over another key are refused. UNAUDITED.

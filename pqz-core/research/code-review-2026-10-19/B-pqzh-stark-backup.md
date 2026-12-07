@@ -61,7 +61,7 @@ the STARK backup as if it were switched on as a consensus verifier.
     `p.whir_ext(…, rnd32)`.
   - `src/config.rs:252-258`: `StdRng::from_seed(rnd)` seeds both the `HidingFriPcs` masks and the Merkle salts.
   - `src/whirpcs.rs:78-80`: `StdRng::from_seed(rnd)` for the trace / quotient masks and the HVZK-WHIR randomness.
-- **Defect:** CTR-PQZ-19 requires the masking randomness inside the proof to be hedged as
+- **Defect:** CTR-PQZ-0019 requires the masking randomness inside the proof to be hedged as
   `H(secret ‖ statement ‖ 32 B CSPRNG)`. PQZH-Ligero does this with
   `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" ‖ rnd32 ‖ op ‖ len ‖ stmt ‖ wit)`. The backup does not, and neither the
   witness nor the statement reaches the RNG.

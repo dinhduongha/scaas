@@ -35,7 +35,7 @@ contract DeliveryHarness {
     }
 }
 
-/// @notice zether-pool L2 Task 15 (ZAP-11, ZAP-55's contract checks): the one empty form and its zero hash, the populated
+/// @notice zether-pool L2 Task 15 (ZAP-0011, ZAP-0055's contract checks): the one empty form and its zero hash, the populated
 ///         hash against `smartcontracts/vectors/zether-pool/delivery.json` (written by clientkeys), the length checks
 ///         (`DeliveryMalformed`) under `CREATOR` and `LINEAGE`, and the records stored by SSTORE2 and read back from state
 ///         (`poolDeliveries`, `poolDeliveryCount`, on a token's face too). UNAUDITED.

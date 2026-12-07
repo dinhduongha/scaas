@@ -197,7 +197,7 @@ test("every UA-ledger write: Schnorr by x over uaMessage(0x0141, purpose, digest
     assert.throws(() => zetherSign("bls12381", fromHex(k.x), p, digest), /does not sign/, p);
 });
 
-// CTR-ZTH-25 (core-l0 ZP-CZT-5): the public export takes no caller nonce; its nonce is hedged inside (two signatures of one
+// CTR-ZTH-0025 (core-l0 ZP-CZT-5): the public export takes no caller nonce; its nonce is hedged inside (two signatures of one
 // message by one key never share `R`), and the vector tests' fixed nonce is `schnorrSignVectorNonce` only.
 test("schnorrSign takes no nonce; two signatures never share R", async () => {
   // Fable F-6: the fixed-nonce form is no export of the shipped module (scripts/zether-vector-nonce.mjs only)

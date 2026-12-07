@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.cosmos (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Cosmos chain profile, against
+//! Plan T24.cosmos (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Cosmos chain profile, against
 //! a fake REST gateway (`tests/common/fake_http.rs`, local only) answering in the Cosmos SDK gateway's shapes (`node_info`, the
 //! latest block, `bank/v1beta1/balances/{a}/by_denom`, a CW20 smart query), each balance read at the height its
 //! `x-cosmos-block-height` header names. Every refusal beside its control.
@@ -26,7 +26,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// The chain's first block hash, 0x11 × 32 (`FamilyParams::Cosmos`'s `genesis`, CometBFT's hex), at height `INITIAL`, and the
-/// word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family cosmos 11…11`; the word is over the hash, not
+/// word derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family cosmos 11…11`; the word is over the hash, not
 /// the height). The fake serves that block at `INITIAL` only (REST `blocks/<INITIAL>`, base64), so a probe of another height
 /// leaves the identity unread (review T1-1: the SDK hands the chain profile's `initial_height`, never 1).
 const UID: &str = "0x95ce1d2398f5f7f04592059ef0145abe21db8c8f1250cca57e61064e1d6820b6";
@@ -414,7 +414,7 @@ async fn cosmos_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two gateways, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two gateways, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_two_endpoints_one_down() {
     let (a, b) = (node(), node());
@@ -449,7 +449,7 @@ async fn cosmos_endpoint_of_another_chain_id_is_dropped() {
     assert_eq!(r.native.as_deref(), Some("2500000"));
 }
 
-/// T7b (NET-ALL-22): the params' first block is the identity too: a gateway with the chain id and another block at the initial
+/// T7b (NET-ALL-0022): the params' first block is the identity too: a gateway with the chain id and another block at the initial
 /// height is dropped, nothing read from it. Control: one serving the chain profile's first block behind it answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_endpoint_of_another_first_block_is_dropped() {

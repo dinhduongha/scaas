@@ -105,7 +105,7 @@ contract ModulesTest is Test {
             if (k == 4 || k == 5 || k == 12 || k == 13) {
                 // every module answers this set; one of another set is refused
                 for (uint256 i; i < n; ++i) {
-                    assertEq(ITokenModule(ms[i]).pqzSet(), PqzSet.SET_DIGEST); // CTR-PQZ-42 (T-26)
+                    assertEq(ITokenModule(ms[i]).pqzSet(), PqzSet.SET_DIGEST); // CTR-PQZ-0042 (T-26)
                 }
                 for (uint256 i; i < n; ++i) {
                     c = _copy(ms);
@@ -151,12 +151,12 @@ contract ModulesTest is Test {
         }
         // owner 2026-11-10 (group 3p): 55 -> 58, kinds 9, 11, 13 split W into W (wrap) and R (regulated)
         // owner 2026-11-13 (three-key round): 58 -> 59, kind 12 splits Q into Q and S like kind 13
-        // zether-pool L2 Task 14 (CTR-TOK-30's Change of 2026-12-06): 59 -> 63, module O on kinds 2, 3, 10, 11
+        // zether-pool L2 Task 14 (CTR-TOK-0030's Change of 2026-12-06): 59 -> 63, module O on kinds 2, 3, 10, 11
         assertEq(rows, 63, "every module of the twelve kinds");
     }
 
     /// @dev `m`'s runtime with its set identity changed, at a new address: a module answering another PQZ set and nothing
-    ///      else different (P2-A's case, a module built at another set). CTR-PQZ-42 (T-26, owner 2026-11-13, decisions.md): the
+    ///      else different (P2-A's case, a module built at another set). CTR-PQZ-0042 (T-26, owner 2026-11-13, decisions.md): the
     ///      identity is `SET_DIGEST`, the keccak of the whole generated constant block, so a
     ///      module of a set that differs in any constant (not only the self-test hash) is refused; with `SELFTEST` as the
     ///      identity this patch would leave `pqzSet()` unchanged and the module accepted.

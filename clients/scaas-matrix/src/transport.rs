@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `MatrixTransport` over the profile's one client (CLI-MTX-10): each call one client-server request through the same
+//! `MatrixTransport` over the profile's one client (CLI-MTX-0010): each call one client-server request through the same
 //! `matrix_sdk::Client` (its login and token), independent of the sync loop's view; it fails once the client is closed.
-//! The rooms it creates, joins, holds, or uses for a bound session are marked PqChat (CLI-MTX-06). It sends nothing
+//! The rooms it creates, joins, holds, or uses for a bound session are marked PqChat (CLI-MTX-0006). It sends nothing
 //! ephemeral and answers no invite by itself.
 use crate::Inner;
 use async_trait::async_trait;
@@ -92,7 +92,7 @@ impl MatrixTransport for Transport {
         let id = send!(self, r)?.room_id;
         self.mark(id.as_str()).await?;
         // a homeserver that encrypts new rooms by itself gives a room a fresh device cannot read from the seed: refused
-        // (CLI-PQC-05)
+        // (CLI-PQC-0005)
         let enc = self
             .0
             .client()

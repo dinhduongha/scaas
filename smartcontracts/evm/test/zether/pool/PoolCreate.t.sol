@@ -13,8 +13,8 @@ import {zetherEnv} from "../../helpers/Catalogue.sol";
 import {ZUID} from "../helpers/ZetherFixture.sol";
 import {PoolFixture} from "./harness/PoolFixture.sol";
 
-/// @notice zether-pool L2 Task 14 (ZAP-1's resolution, ZAP-2, ZAP-3, ZAP-66's first views): the creation checks of the
-///         Zether pool field, in ZAP-2's order, on the four Zether kinds over the five-dependency env (and the shared
+/// @notice zether-pool L2 Task 14 (ZAP-0001's resolution, ZAP-0002, ZAP-0003, ZAP-0066's first views): the creation checks of the
+///         Zether pool field, in ZAP-0002's order, on the four Zether kinds over the five-dependency env (and the shared
 ///         four-dependency one). One table of cases, each a named test; `test_createVectors` runs them all and checks
 ///         `smartcontracts/vectors/zether-pool/create.json` (`POOL_VECTORS=1` writes it). UNAUDITED.
 contract PoolCreateTest is PoolFixture {
@@ -61,7 +61,7 @@ contract PoolCreateTest is PoolFixture {
         }
     }
 
-    /// Case `i` of the table: ZAP-2's creation vectors, then its `CUSTOM` refusals in the list's order (each with its
+    /// Case `i` of the table: ZAP-0002's creation vectors, then its `CUSTOM` refusals in the list's order (each with its
     /// accepted control), then a two-fault row per neighbouring pair of checks.
     function _case(uint256 i) internal returns (Case memory c) {
         c.kind = 2;
@@ -112,7 +112,7 @@ contract PoolCreateTest is PoolFixture {
             c.err = abi.encodeWithSelector(IZetherPool.PoolKeyDigest.selector, uint8(18));
         }
         if (i == 27) (c.name, c.auditor) = ("default_auditorFull_on", true);
-        // CUSTOM refusals, ZAP-2's order, each against an accepted config (its control the row after it where one is
+        // CUSTOM refusals, ZAP-0002's order, each against an accepted config (its control the row after it where one is
         // needed)
         if (i >= 28) z.mode = CUSTOM;
         if (i == 28) {
@@ -196,7 +196,7 @@ contract PoolCreateTest is PoolFixture {
         }
     }
 
-    // ------------------------------------------------------------------ ZAP-2's creation vectors
+    // ------------------------------------------------------------------ ZAP-0002's creation vectors
 
     /// Kinds 2 / 3 over the five-dependency env: on, the all-zero defaults stored (`poolConfig` all zero).
     function test_default_plainKinds_eligible_on() public {
@@ -309,7 +309,7 @@ contract PoolCreateTest is PoolFixture {
         assertEq(abi.encode(z), abi.encode(_case(44).z), "the creator's fields");
     }
 
-    /// ZAP-3: `H_pool`, `poolId`, the empty root in the window; under `CHAIN_DERIVED` the empty association root.
+    /// ZAP-0003: `H_pool`, `poolId`, the empty root in the window; under `CHAIN_DERIVED` the empty association root.
     function test_initFixes() public {
         address t = _check(0);
         bytes memory h = ZetherPoolLib._sinkKey(ZUID, t);

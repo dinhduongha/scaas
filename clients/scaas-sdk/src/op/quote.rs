@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Submission paths and the quote (spec §13.3, CLI-SDK-09): the user reviews the payer, gas limit, maximum fee per gas and
+//! Submission paths and the quote (spec §13.3, CLI-SDK-0009): the user reviews the payer, gas limit, maximum fee per gas and
 //! maximum cost beside the operation's own fee; above the chain profile's caps (from the SDK's configuration, never the answering
 //! endpoint) `FeeAboveCap`, the cost of the whole gas limit (regular + state); a regular gas above the regular cap or a gas limit
-//! above the total cap ([`above_caps`], ARCH-POS-33) `GasAboveTxCap`; a payer that is an EIP-7702 designator `PayerDelegated`.
+//! above the total cap ([`above_caps`], ARCH-POS-0033) `GasAboveTxCap`; a payer that is an EIP-7702 designator `PayerDelegated`.
 //! The total cap's default is the block gas limit as the answering endpoint reports it (wave-2 review E-3): `strict_majority`
 //! or a `Limits::max_gas` pins it; the money caps are the configuration's.
 use super::gas::{Figure, GasFrom, GasSources};
@@ -50,7 +50,7 @@ pub struct SubmitQuote {
     pub payer: Option<String>,
     /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
     pub gas_limit: u64,
-    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
     /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
     /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
     /// as the base; 0 on the gateway path
@@ -74,8 +74,8 @@ pub struct SubmitQuote {
     pub tx_type: u8,
 }
 
-/// A gateway takes it (NODE-GW-03 door A: a registered token's `mtx*` entries on `POST /v1/op`; a PQZ debit fits the job
-/// submission's body cap, NODE-GW-08, P-T16-8).
+/// A gateway takes it (NODE-GW-0003 door A: a registered token's `mtx*` entries on `POST /v1/op`; a PQZ debit fits the job
+/// submission's body cap, NODE-GW-0008, P-T16-8).
 pub(crate) fn door_a(p: &Prepared) -> bool {
     matches!(p.t.kind, "token" | "zether" | "pqz")
 }
@@ -246,7 +246,7 @@ pub(crate) fn delegated(code: &[u8]) -> bool {
 }
 
 /// The native EVM payer's address: an `evm` key, or Hedera's `hedera_ecdsa` (its EVM side, the JSON-RPC Relay: T41.evm,
-/// controller call CLI-SDK-33 (49)); `Argument` for any other key (`hedera_ed25519` included: HAPI is T41.hedera's).
+/// controller call CLI-SDK-0033 (49)); `Argument` for any other key (`hedera_ed25519` included: HAPI is T41.hedera's).
 pub(crate) fn payer_address(sdk: &Sdk, payer: &KeyRef) -> Result<Address, SdkError> {
     let KeyRef::Native { network, .. } = payer else {
         return Err(SdkError::Argument);
@@ -375,7 +375,7 @@ pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result
         .max(floor(sdk, chain, from)))
 }
 
-/// The public inputs of a decrypting operation's review quote (core-l0 G-1, cx G-1 / cx D-1; ARCH-POS-13): read by `prepare`
+/// The public inputs of a decrypting operation's review quote (core-l0 G-1, cx G-1 / cx D-1; ARCH-POS-0013): read by `prepare`
 /// before the facade decrypts, so they are the same requests whatever the decryption gives; the quote of such an operation
 /// makes no request. They are the block's gas limit and fee model, the fees, the signer's ML-DSA cache line, and on an
 /// `OpStack` or `InEstimate` chain profile the L1 figure of two public probes ([`QuoteInputs::l1_of`]). `submit`, after the
@@ -502,7 +502,7 @@ fn with_l1_local(
     Ok(())
 }
 
-/// EIP-8037 under EIP-7825 (ARCH-POS-33): a transaction's regular gas `regular` above the regular cap ([`regular_cap`]), or its
+/// EIP-8037 under EIP-7825 (ARCH-POS-0033): a transaction's regular gas `regular` above the regular cap ([`regular_cap`]), or its
 /// gas limit `gas` (regular + state) above the chain's block gas limit `block`, is `GasAboveTxCap`; [`check_cost`] holds it to
 /// `Limits::max_gas` on every path. Nothing else is held to the per-transaction cap. A `regular` of 0 is the gas limit, whole
 /// (review R2-E-2: a record handed back with its regular gas unfilled, as `signed_quote` reads it, M17).
@@ -520,13 +520,13 @@ pub(crate) fn above_caps(
     Ok(())
 }
 
-/// The block share a registration step is held to (owner 2026-12-02, was half; ARCH-POS-33): 66 % of the block gas limit
+/// The block share a registration step is held to (owner 2026-12-02, was half; ARCH-POS-0033): 66 % of the block gas limit
 /// `limit`, rounded down, in integers that cannot overflow.
 pub(crate) fn block_share(limit: u64) -> u64 {
     limit / 100 * 66 + limit % 100 * 66 / 100
 }
 
-/// The regular cap (ARCH-POS-33): the lower of `Limits::max_regular_gas` and the chain profile's `tx_gas_cap`; `None` where
+/// The regular cap (ARCH-POS-0033): the lower of `Limits::max_regular_gas` and the chain profile's `tx_gas_cap`; `None` where
 /// neither names one.
 pub(crate) fn regular_cap(
     limits: &crate::Limits,
@@ -605,7 +605,7 @@ pub(crate) fn figure(
         attached: super::gas::attached_kind(extra, message),
         // PR A review, finding 4: a third party's derived holder debited
         holder: super::gas::holder_derived(key.0, message),
-        // CTR-UA-65: the verify rows of the registry the operation's contract binds (the chain profile's)
+        // CTR-UA-0065: the verify rows of the registry the operation's contract binds (the chain profile's)
         registry: chain_profile.registry.as_deref(),
         // review X-1: an ML-DSA check on the registry's cached path reads the `cache` rows
         cached,
@@ -717,7 +717,7 @@ impl Op {
     /// `SubmitPathNone`, `PayerDelegated`, `GasUnquoted` (a self-relay with no gas figure for the operation's key; a gateway
     /// quote reports `gas: None` instead), `GasCountUnknown` (a row of the operation's key grows with a count the SDK cannot
     /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`. A decrypting operation's quote
-    /// (a confidential debit, core-l0 G-1, ARCH-POS-13) makes no request: its inputs were read by `prepare` before the
+    /// (a confidential debit, core-l0 G-1, ARCH-POS-0013) makes no request: its inputs were read by `prepare` before the
     /// decryption, its gateways are the chain profile's, its payer's nonce this session's floor; `submit` checks its
     /// freshness, the gateways and the payer (`PayerDelegated`, the nonce) after the holder confirms.
     pub async fn quote(

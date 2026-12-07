@@ -8,8 +8,8 @@ per task; the controller merges after the owner approves. Rulings R5b-1…R5b-n 
 exact; the implementer's own choices where the design leaves room are C5b-1…C5b-n (recorded, not blocking).
 
 **Goal:** the UA-5b row of the UA-5 stream (`TODO.md`; owner 2026-10-13): the trade axis of UA parity
-([accounts.md](../../contracts/accounts.md) CTR-UA-27, [dex.md](../../contracts/dex.md) CTR-DEX-25, CTR-DEX-26,
-[token-wrappers.md](../../contracts/token-wrappers.md) CTR-TOK-20 `uaWrap`). A UA (any SIGNING kind, PQ included; a
+([accounts.md](../../contracts/accounts.md) CTR-UA-0027, [dex.md](../../contracts/dex.md) CTR-DEX-0025, CTR-DEX-0026,
+[token-wrappers.md](../../contracts/token-wrappers.md) CTR-TOK-0020 `uaWrap`). A UA (any SIGNING kind, PQ included; a
 native id zero-padded too) signs a `UATradeOrder` in the sell token's domain under the new purpose `trade`; the token
 verifies it (`uaTrade`, only `o.dex` calls) and moves the fill by `_uaMove`; `SCaaSDex` takes tagged legs (shape 0
 `TradeOrder`, shape 1 `UATradeOrder`) in one book, pays derived parties by `transferToUA`, re-raises `UAVerifyGas`;
@@ -53,9 +53,9 @@ sequenceDiagram
 **Tech stack:** Solidity 0.8.37, Foundry (osaka), OpenZeppelin 5.2; Node 22 (clientkeys, `@noble/post-quantum` 0.7.1);
 Rust (scaas-node, `ua-rs`), Python, Go, .NET, Dart for the six UA libraries.
 
-**Spec:** `docs/contracts/dex.md` CTR-DEX-13, -15 (step 4, `minNonce` by id), -16, -23, CTR-DEX-25, CTR-DEX-26;
-`docs/contracts/accounts.md` §1.6 purposes (`trade`), CTR-UA-14, -19, -26, -27; `docs/contracts/token-wrappers.md`
-CTR-TOK-20 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-18 (the `msg.sender` set); design record
+**Spec:** `docs/contracts/dex.md` CTR-DEX-0013, -0015 (step 4, `minNonce` by id), -16, -23, CTR-DEX-0025, CTR-DEX-0026;
+`docs/contracts/accounts.md` §1.6 purposes (`trade`), CTR-UA-0014, -0019, -0026, -0027; `docs/contracts/token-wrappers.md`
+CTR-TOK-0020 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-0018 (the `msg.sender` set); design record
 `docs/history/specs/2026-10-13-ua-parity-design.md` §4.3, §4.6, §4.7, §4.15–§4.18, §7 row UA-5b.
 
 **Base (main `279b5d8`):** forge default 97 suites, 1157 passed (TODO UA-5a, merge `04bad29`; later commits docs only);
@@ -89,14 +89,14 @@ CTR-TOK-20 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-18 (the `msg.sender` s
 
 ## Rulings restated from the accepted design (R5b)
 
-- **R5b-1 Struct and typehashes** exactly as CTR-DEX-25: `UATradeOrder(bytes32 from,address receiveToken,uint256
+- **R5b-1 Struct and typehashes** exactly as CTR-DEX-0025: `UATradeOrder(bytes32 from,address receiveToken,uint256
   amount,uint256 receiveAmount,uint256 minFill,uint256 fee,address relayer,address dex,bytes32 destination,uint8
   flags,uint256 batch,uint256 nonce,uint256 validUntil)`, `UAInvalidateNonces(bytes32 from,uint256 batch,uint256
   minNonce)`; cancel = the existing `CancelOrder(bytes32 orderHash)` over the UA order hash.
 - **R5b-2 Purpose `trade`** = `keccak256("scaas.ua.purpose.trade.v1")` in `UAKinds` and the six UA libraries
   (`ua-rs`, `ua-py`, `ua-go`, `ua-cs`, clientkeys `ua.js`, `ua-dart`; the bindings `ua-c`, `ua-cxx`, `ua-qt`,
   `ua-dart-frb` take it from `ua-rs`), `kinds.json` regenerated (appended).
-- **R5b-3 `uaTrade`** = CTR-DEX-15 steps 1–8 with `o.from ≠ pad(this)` (`SelfOrder`), step 4 by `_uaAuthorize` under
+- **R5b-3 `uaTrade`** = CTR-DEX-0015 steps 1–8 with `o.from ≠ pad(this)` (`SelfOrder`), step 4 by `_uaAuthorize` under
   `trade`, the move by `_uaMove`; `uaCancelOrder` never expires; `uaInvalidateNonces` strictly up, `2^128` cap; views
   `uaTradeOrderDigest`, `uaInvalidateNoncesDigest`, `uaMinNonce`; events `UATradeFilled`, `UAOrderCancelled`,
   `UANoncesInvalidated`.
@@ -105,7 +105,7 @@ CTR-TOK-20 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-18 (the `msg.sender` s
   `uaTrade`; underlying a SCaaS ledger token (`UALegNotLedger(u)`); `minted − wrapFee` to `o.destination` (0 ⇒
   `o.from`): derived ⇒ `_uaMint`, native ⇒ `_mint`; `wrapFee` to `msg.sender`; event `UAWrapped(bytes32 indexed from,
   address indexed u, uint256 received, uint256 minted)`. Not allowlisted.
-- **R5b-6 DEX** exactly CTR-DEX-26: `Leg {sellToken, shape, order, sig, fill}`, `ExchangeLeg {sellToken, shape, order,
+- **R5b-6 DEX** exactly CTR-DEX-0026: `Leg {sellToken, shape, order, sig, fill}`, `ExchangeLeg {sellToken, shape, order,
   sig, sellFill, receiveFill}`; shape-1 leg kind (`UALegNotLedger`), pull by `uaTrade`, self-trade over ids, payouts and
   Path B refunds to derived ids by `transferToUA` (`UAReceiveNotLedger`), fee shares to addresses, events
   `UALegSettled` / `UAExchangeLegSettled`, `UAVerifyGas` re-raised, `uaTrade` refused in interactions.
@@ -153,7 +153,7 @@ CTR-TOK-20 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-18 (the `msg.sender` s
 | `clients/{ua-rs,ua-py,ua-go,ua-cs,ua-dart}`, `clients/clientkeys/src/ua.js`, `smartcontracts/vectors/ua/kinds.json` | purpose `trade` | 1 |
 | `smartcontracts/evm/src/trade/ITradeToken.sol`, `TradeLib.sol` | `UATradeOrder`, ua functions/events; the id core | 2 |
 | `smartcontracts/evm/src/metatx/ERC20MetaTx.sol` | `uaTrade`, `uaCancelOrder`, `uaInvalidateNonces`, views; UP-12 | 2 |
-| `smartcontracts/evm/test/ua/UATrade.t.sol` (new) | CTR-DEX-15 matrix on the UA shape, floors, UP-12 | 2 |
+| `smartcontracts/evm/test/ua/UATrade.t.sol` (new) | CTR-DEX-0015 matrix on the UA shape, floors, UP-12 | 2 |
 | `smartcontracts/evm/src/metatx/WrappedLib.sol`, `IWrappedToken.sol`, `WrappedToken.sol` | `uaWrap` | 3 |
 | `smartcontracts/evm/test/ua/UAWrap.t.sol` (new) | `uaWrap` | 3 |
 | `smartcontracts/evm/src/dex/ISCaaSDex.sol`, `SCaaSDex.sol` | tagged legs, UA payouts, `UAVerifyGas`, interactions | 4 |
@@ -176,7 +176,7 @@ CTR-TOK-20 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-18 (the `msg.sender` s
 
 ### Task 2: `TradeLib` on ids; `uaTrade`, `uaCancelOrder`, `uaInvalidateNonces`; UP-12
 
-- [ ] Tests first (`test/ua/UATrade.t.sol`): every CTR-DEX-15 error on the UA shape (`NotDex`, `DexNotContract`,
+- [ ] Tests first (`test/ua/UATrade.t.sol`): every CTR-DEX-0015 error on the UA shape (`NotDex`, `DexNotContract`,
   `SelfOrder` (from = pad(token), dex = token), `WrongRelayer`, `OrderExpired`, `NonceInvalidated`, `BadFlags`,
   `ZeroAmount`, `BadMinFill`, `FeeAboveCap`, `OrderClosed`, `ZeroFill`, `Overfill`, `BelowMinFill`, `PriceLimit`,
   `FeeAboveSigned`, `EscrowFillShape`); derived (`p256`, `bip340`) and padded-native signers; wrong purpose refused;
@@ -229,8 +229,8 @@ CTR-TOK-20 (`uaWrap`); `docs/contracts/metatx.md` CTR-MTX-18 (the `msg.sender` s
 
 ### Task 8: docs
 
-- [ ] dex.md CTR-DEX-25/26 (+ -15 step 4, `minNonce`, -16, -23) BUILT with numbers; accounts.md purpose `trade`,
-  CTR-UA-14 / -19 / -26 / -27 status, §1.7 rows; token-wrappers.md CTR-TOK-20 `uaWrap` BUILT; metatx.md CTR-MTX-18
+- [ ] dex.md CTR-DEX-0025/0026 (+ -15 step 4, `minNonce`, -16, -23) BUILT with numbers; accounts.md purpose `trade`,
+  CTR-UA-0014 / -0019 / -0026 / -0027 status, §1.7 rows; token-wrappers.md CTR-TOK-0020 `uaWrap` BUILT; metatx.md CTR-MTX-0018
   set; decisions.md dated records (built as ruled; C5b rulings that touch a rule); TODO UA-5b ticked with the merge
   placeholder. `docs_check.py check` and `facts check` 0 errors.
 - [ ] Commit `docs(ua5b): UA trade and DEX BUILT; TODO`.

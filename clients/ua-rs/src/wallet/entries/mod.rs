@@ -44,7 +44,7 @@ const ENV: [&str; 7] = [
     "feeRecipient",
 ];
 const E_FIELDS: &str = "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
-/// Bounds of an untrusted list: an `msig` level holds at most 16 slots (CTR-UA-09), anything else at most 256.
+/// Bounds of an untrusted list: an `msig` level holds at most 16 slots (CTR-UA-0009), anything else at most 256.
 const MSIG_MAX_SLOTS: usize = 16;
 const MAX_LIST: usize = 256;
 /// A `bytes` / `string` value, and a `PayMeta` body, at most this long.
@@ -95,11 +95,11 @@ const NESTED: &[(&str, &str)] = &[
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),
     ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"),
-    // PQP-1, ZAP-1: the two anonymity designs' pool fields, after `pqzOpening`, `pqzPool` then `zetherPool`; every field named
+    // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, after `pqzOpening`, `pqzPool` then `zetherPool`; every field named
     // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
     ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
     ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
-    // ZAP-55: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash`
+    // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash`
     ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
@@ -321,7 +321,7 @@ enum Val {
     List(Vec<Val>),
 }
 
-/// `T[k]`: the item type and k (CTR-GOV-34's `bytes32[32] siblings`); `T[]` or any other type `None`.
+/// `T[k]`: the item type and k (CTR-GOV-0034's `bytes32[32] siblings`); `T[]` or any other type `None`.
 fn sized(ty: &str) -> Option<(&str, usize)> {
     let (el, k) = ty.strip_suffix(']')?.rsplit_once('[')?;
     Some((el, k.parse().ok()?))
@@ -1065,7 +1065,7 @@ fn pay_meta_json(v: &Value) -> Result<Value> {
     Ok(out)
 }
 
-// --- the relay fee (CTR-MTX-27; pay-meta-tax spec §4) ---
+// --- the relay fee (CTR-MTX-0027; pay-meta-tax spec §4) ---
 
 /// `RelayFeeRouter.relayRef(target, callData) = keccak256("scaas.relayfee" ‖ uint256 chainId ‖ target ‖ keccak256(callData))`.
 pub fn relay_ref(chain_id: u64, target: &[u8; 20], call_data: &[u8]) -> [u8; 32] {

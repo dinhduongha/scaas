@@ -49,7 +49,7 @@ pub struct Envelope {
     pub fee_recipient: Option<String>,
 }
 
-/// A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+/// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -157,7 +157,7 @@ pub struct PayerAuth {
     pub signature: String,
 }
 
-/// `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+/// `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -190,7 +190,7 @@ pub struct PayUnderMandate {
     pub envelope: Envelope,
 }
 
-/// `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+/// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
 /// gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -953,7 +953,7 @@ impl Wallet {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
                 let kind = kind_of(&sdk, &req.chain, "UARelayFee", token).await?;
                 let paid = crate::op::state::row(&sdk, &req.call).await?;
-                // review B-1: an `imported` operation is neither read nor sent before `follow_imported` (CLI-UPR-18)
+                // review B-1: an `imported` operation is neither read nor sent before `follow_imported` (CLI-UPR-0018)
                 if paid.chain != req.chain
                     || paid.op_json.is_null()
                     || paid.kind == "native"

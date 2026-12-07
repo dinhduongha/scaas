@@ -124,7 +124,7 @@ fn typed_ops_wrap_limit_rows() {
             b32(&d["digest"]),
             "{op}: an unbound feeRecipient hashes as 0"
         );
-        // the Change of CTR-GOV-28 in round 3zb + 3zc: the token's chain word, context A's, signed
+        // the Change of CTR-GOV-0028 in round 3zb + 3zc: the token's chain word, context A's, signed
         assert_eq!(word, b32(&dom["salt"]), "{op}: context A's word");
         assert_ne!(
             sh_at(&e, &[0; 32]),
@@ -134,7 +134,7 @@ fn typed_ops_wrap_limit_rows() {
     }
 }
 
-/// Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §3.7): the admin's two cap setters, struct hash and digest of each
+/// Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.7): the admin's two cap setters, struct hash and digest of each
 /// `typed_ops.json` row; the rows leave the relayer and the fee recipient unbound (mode 0): a non-zero value in both hashes as 0.
 #[test]
 fn typed_ops_cap_rows() {

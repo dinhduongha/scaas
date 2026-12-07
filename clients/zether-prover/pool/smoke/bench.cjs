@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The prove-cost harness on wasm32 (ZAP-34, review Z-7), run by ../bench.sh on the test-hooks build:
+// The prove-cost harness on wasm32 (ZAP-0034, review Z-7), run by ../bench.sh on the test-hooks build:
 //   node bench.cjs <zether_pool.js> [--dry] [--n N] [id...]
 // Each circuitId (default 0-18) in its own Node process, so a fresh wasm instance per case; one JSON line each: gates,
 // domain, p50 / p99 over N proofs (default 20, nearest rank), the wasm memory after the keys were made and at the end

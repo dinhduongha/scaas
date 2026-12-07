@@ -9,7 +9,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "./UACall.sol";
 import {UARegistryPortableTest} from "./UARegistryPortable.t.sol";
 
-/// CTR-UA-45 / CTR-UA-46 (owner 2026-11-17, N1; pqvault spec §4.1): `requirePortableApp(ua, appId, typedDigest, UASig)`, the open
+/// CTR-UA-0045 / CTR-UA-0046 (owner 2026-11-17, N1; pqvault spec §4.1): `requirePortableApp(ua, appId, typedDigest, UASig)`, the open
 /// portable app namespace: `requirePortable`'s checks under `appPurpose(appId)`, the purpose computed by the registry. The fixtures
 /// are `UARegistryPortableTest`'s (its own tests run here too, unchanged). Every refusal next to its positive control, one change
 /// at a time.
@@ -187,7 +187,7 @@ contract UARegistryPortableAppTest is UARegistryPortableTest {
     function test_requirePortableApp_gen2PreChangeGen1() public {
         UARegistry g1 = _preApp(_cfgs(address(mock)));
         bytes memory key = _key(0x0101);
-        // its own `register` (the four-field `UAAttrs`; this tree's selector carries `paymentKems`, ZAP-54)
+        // its own `register` (the four-field `UAAttrs`; this tree's selector carries `paymentKems`, ZAP-0054)
         IUARegistryPreApp.UAAttrs memory none;
         bytes32 ua = UARegistryPreApp(address(g1)).register(0x0101, key, none, _pop(g1, 0x0101, key), "");
         IUARegistry.UASig memory chat = _single(0x0101, key, UAKinds.PURPOSE_PQCHAT);

@@ -24,7 +24,7 @@ reproducers; Part B: Rust `soroban-sdk` at the Protocol 30 release (Task B0), `s
 
 **Spec:** `docs/superpowers/specs/2026-10-25-ua8-portable-registrations.md` (P1–P11, §3 work items 1–7, the family
 order and "steps 1–2 only"). Background: `docs/research/pq-signatures-per-family.md` (CAP-0087
-`verify_sig_ml_dsa_{44,65,87}`, Protocol 30); `docs/contracts/accounts.md` §1.4 (CTR-UA-06/-07), §1.8 (registry),
+`verify_sig_ml_dsa_{44,65,87}`, Protocol 30); `docs/contracts/accounts.md` §1.4 (CTR-UA-0006/-0007), §1.8 (registry),
 §1.15, §1.16; TODO.md "Now (order)" (owner 2026-10-29) steps 2 and 4 and "Details of the registration items".
 
 ## Global Constraints
@@ -110,7 +110,7 @@ Owner rulings that bind every task:
   `uaMessage(kind, PURPOSE_KEM, kemRecordDigest(ua, version, kemPk))`, verified against the stored key data. The same
   bytes on every family (P10); a family that decodes `msig` signatures parses this ABI layout.
 - **UA8-D6 Native `msig` members stay chain-bound.** A native member signs the registry's EIP-712 `uaAuthDigest`
-  (CTR-UA-24 unchanged: an EOA never signs a raw digest), so a `pop` or KEM signature whose signing set has a native
+  (CTR-UA-0024 unchanged: an EOA never signs a raw digest), so a `pop` or KEM signature whose signing set has a native
   member is valid only on its own registry; copying it needs fresh native signatures. Derived members are portable.
 - **UA8-D7 Every field in state, chunked.** `register` stores `abi.encode(keyData, pop)`, `pqzPop` and each KEM
   version's `pk ‖ sig` as SSTORE2 chunks of at most `BLOB_CHUNK = 32,768` B (the largest `msig` PoP the gas bound admits
@@ -131,7 +131,7 @@ Owner rulings that bind every task:
 - **UA8-D11 Generations.** Gen 2 forwards the new views (`registrationOf`, `popOf`, `pqzPopOf`, `pqzKeyOf`, `checkedOf`,
   `kemKeyOf`, `kemKeyAt`) to gen 1 for records it does not hold; `setKemKey` / `storePqzPop` for such a UA revert
   `UAUnauthorized(ua)` (they go to the generation that holds the record).
-- **UA8-D12 KEM holder set.** The U3 kinds plus a PQ-eligible `msig`; the `msig` PQZ debit gas bound (CTR-PQZ-12,
+- **UA8-D12 KEM holder set.** The U3 kinds plus a PQ-eligible `msig`; the `msig` PQZ debit gas bound (CTR-PQZ-0012,
   `TX_GAS_CAP`) applies to the PQZ key only. Other kinds revert `UAKemHolder(ua)`.
 - **UA8-D13 Legacy.** The pre-UA-8 `UARegistry.sol`, `UAKinds.sol`, `IUARegistry.sol` are copied to
   `smartcontracts/evm/legacy/ua8/` (not built), with the tests that only exercise the chain-bound PoP; clientkeys'
@@ -524,23 +524,23 @@ function kemKeyAt(bytes32 ua, uint64 version) external view returns (bytes memor
 ### Task A12: docs, decisions, TODO (work item 5)
 
 **Files:**
-- Modify: `docs/contracts/accounts.md` — CTR-UA-07 rewritten (the portable PoP, UA8-D1/D2, the registration flow
+- Modify: `docs/contracts/accounts.md` — CTR-UA-0007 rewritten (the portable PoP, UA8-D1/D2, the registration flow
   diagram with the copy to a second chain), §1.8 registry (the new `register` steps, `storePqzPop`, `setKemKey`, the
-  views, events, errors, generations UA8-D11), new **CTR-UA-31** (a registration is portable: same record bytes on every
-  chain, anyone copies it, every field in state, `checked`, UA8-D6/D7/D10) and **CTR-UA-32** (KEM key records: scheme,
-  1,600 B, holders, write-once any order, no revocation, no one-owner check, UA8-D3–D5/D12/D15), CTR-UA-16 (PQZ key
+  views, events, errors, generations UA8-D11), new **CTR-UA-0031** (a registration is portable: same record bytes on every
+  chain, anyone copies it, every field in state, `checked`, UA8-D6/D7/D10) and **CTR-UA-0032** (KEM key records: scheme,
+  1,600 B, holders, write-once any order, no revocation, no one-owner check, UA8-D3–D5/D12/D15), CTR-UA-0016 (PQZ key
   optional proof, `proven`, UA8-D8/D9), §1.12 touchpoints (zether-prover row), §1.15 gas (the A8 figures, no
   `[estimate]` for a measured one), §1.16 vectors (`portable.json`); `docs/contracts/pq-zero-knowledge.md` (`R_REG`
   message pre-image, `proven`), `docs/contracts/zether.md` (Zether PoP), `docs/architecture.md`, `docs/integration.md`,
-  `docs/networks/README.md`, `docs/node/gateway.md` (every `popDigest` mention); `docs/decisions.md` (**CTR-UA-31**,
-  **CTR-UA-32** with the owner rulings of the design P1–P9 by date, and UA8-D1–D17 each in full, "controller call,
+  `docs/networks/README.md`, `docs/node/gateway.md` (every `popDigest` mention); `docs/decisions.md` (**CTR-UA-0031**,
+  **CTR-UA-0032** with the owner rulings of the design P1–P9 by date, and UA8-D1–D17 each in full, "controller call,
   owner may override", status, commit); the spec's status line ("step 1 built on `ua8` …"); `TODO.md` (UA-8 step 1
   done on the branch, the 7622 registry redeploy in fs3 Task 13, the `pqz-core/stmt` comment for the next core change
   UA8-D14, UA-7 can use `kemKeyOf`)
 
 - [ ] **Step 1:** Write every change.
 - [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 -I scripts/docs_check.py check` — 0 errors.
-- [ ] **Step 3: Commit** `ua8 A12: docs (accounts CTR-UA-07/-16/-31/-32, PQZ, Zether, decisions, TODO)`.
+- [ ] **Step 3: Commit** `ua8 A12: docs (accounts CTR-UA-0007/-0016/-0031/-0032, PQZ, Zether, decisions, TODO)`.
 
 ### Task A13: gate steps in a UA-8 runner + CI
 
@@ -583,7 +583,7 @@ wins and the tests here are renamed, not re-scoped (controller call).
   lane is the transaction source, so its auth is implicit); parts the chain verifies are always verified on chain,
   `checked = Chain`, and stay open to anyone (P11.2).
 - **UA8-D19 The relayer list.** Given to the factory's constructor (the node's lane addresses at deploy, from the node's
-  key derivation), immutable, no admin (the CTR-UA-15 pattern); "the operator delists such a relayer" (P11.6) means a
+  key derivation), immutable, no admin (the CTR-UA-0015 pattern); "the operator delists such a relayer" (P11.6) means a
   new factory deployment — records of the old one stay readable.
 - **UA8-D20 Who checks what on Soroban.** Signature parts (`pop`, KEM `sig`): `Chain` for the classical kinds the UA-Soroban
   base verifies and for `mldsa44` / `mldsa65` (CAP-0087 host functions, empty context, `M = ua_msg`); `Relayer(id)` for
@@ -804,14 +804,14 @@ fn checked_of(env: Env, ua: BytesN<32>) -> (Checked, Checked);
 **Files:**
 - Modify: `docs/networks/soroban.md` (new NET-SOR rule: the registry entries, `register` / `set_kem_key` /
   `store_pqz_pop`, the per-part `checked` table UA8-D20, the relayer list UA8-D19, TTL UA8-D22, the B0 limits and
-  figures with the run log), `docs/contracts/accounts.md` (CTR-UA-31 family table: Soroban built; "Where the records
-  live" row), `docs/node/job-api.md` (Soroban `op.kind = "call"`), `docs/decisions.md` (**CTR-UA-33** relayer-checked
+  figures with the run log), `docs/contracts/accounts.md` (CTR-UA-0031 family table: Soroban built; "Where the records
+  live" row), `docs/node/job-api.md` (Soroban `op.kind = "call"`), `docs/decisions.md` (**CTR-UA-0033** relayer-checked
   mode on Soroban with the owner rulings of P10 / P11 of 2026-10-29, and UA8-D18–D24 in full), the spec's status line,
   `TODO.md` (UA-8 step 2 done; next UA-8 plan = NEAR)
 
 - [ ] **Step 1:** Write every change (no `[estimate]` for a measured figure).
 - [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 -I scripts/docs_check.py check` — 0 errors.
-- [ ] **Step 3: Commit** `ua8 B8: docs (soroban NET-SOR, accounts CTR-UA-31, decisions CTR-UA-33, TODO)`.
+- [ ] **Step 3: Commit** `ua8 B8: docs (soroban NET-SOR, accounts CTR-UA-0031, decisions CTR-UA-0033, TODO)`.
 
 ### Task B9: gate steps (local)
 

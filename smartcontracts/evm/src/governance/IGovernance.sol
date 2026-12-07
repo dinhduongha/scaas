@@ -3,8 +3,8 @@ pragma solidity ^0.8.24;
 
 import {IAdmin} from "./IAdmin.sol";
 
-/// @title The governance surface of every SCaaS contract (CTR-GOV-01, CTR-TOK-22); events and errors raised by
-///        `GovernanceLib`. The admin's views, entries, events and errors are `IAdmin`'s (CTR-GOV-23); this adds `renounceAdmin(chainUid_)`.
+/// @title The governance surface of every SCaaS contract (CTR-GOV-0001, CTR-TOK-0022); events and errors raised by
+///        `GovernanceLib`. The admin's views, entries, events and errors are `IAdmin`'s (CTR-GOV-0023); this adds `renounceAdmin(chainUid_)`.
 interface IGovernance is IAdmin {
     /// @notice A capability has no holder and binds or serves everyone; a power has holders. The type is `_roleBits()`.
     enum BitType {
@@ -12,7 +12,7 @@ interface IGovernance is IAdmin {
         POWER
     }
 
-    /// @notice What a grantor chooses (CTR-GOV-02). 0 = no bound, except `max`: `type(uint128).max` = no bound. `delegable`
+    /// @notice What a grantor chooses (CTR-GOV-0002). 0 = no bound, except `max`: `type(uint128).max` = no bound. `delegable`
     ///         only from the admin: a leaf cannot delegate. `scope` is opaque to the base; the contract reads it.
     struct GrantTerms {
         uint128 min;
@@ -28,7 +28,7 @@ interface IGovernance is IAdmin {
 
     /// @notice A limited holder's record: the terms plus what has been spent, which an edit carries (six slots).
     ///         Every identity this interface names is a UA id (`bytes32`): a native account's is its padded address, a
-    ///         derived UA's its registered id (CTR-GOV-01 Change, owner 2026-11-04).
+    ///         derived UA's its registered id (CTR-GOV-0001 Change, owner 2026-11-04).
     struct Grant {
         uint128 min;
         uint128 max;
@@ -46,14 +46,14 @@ interface IGovernance is IAdmin {
         /// @dev Set by the admin's revoke: only the admin re-admits the account (B-05, spec §1.5).
         bool barred;
         bytes32 scope;
-        /// @dev The UA that granted a leaf; 0 on a root (CTR-GOV-01 Change: every identity is a UA id).
+        /// @dev The UA that granted a leaf; 0 on a root (CTR-GOV-0001 Change: every identity is a UA id).
         bytes32 grantor;
     }
 
     event RoleGranted(uint8 indexed bit, bytes32 indexed account, bytes32 indexed sender);
     event RoleRevoked(uint8 indexed bit, bytes32 indexed account, bytes32 indexed sender);
     event FeatureDisabled(uint8 indexed bit, bytes32 indexed by);
-    /// @notice Round 3s (CTR-GOV-24): `enableFeature` of 8, 9 or 28 on a regulated kind, at once.
+    /// @notice Round 3s (CTR-GOV-0024): `enableFeature` of 8, 9 or 28 on a regulated kind, at once.
     event FeatureEnabled(uint8 indexed bit, bytes32 indexed by);
     event GrantSet(uint8 indexed bit, bytes32 indexed holder, bytes32 indexed grantor);
     event GrantUsed(uint8 indexed bit, bytes32 indexed holder, uint256 scalar);
@@ -77,13 +77,13 @@ interface IGovernance is IAdmin {
     error NoSuchRole(uint8 bit);
     error FeatureLocked(uint8 bit);
     error FeatureNotSet(uint8 bit);
-    /// @notice Round 3s (CTR-GOV-24): `enableFeature` of a bit outside 8, 9, 28; `disableFeature` of 8 or 9 (once on, never
+    /// @notice Round 3s (CTR-GOV-0024): `enableFeature` of a bit outside 8, 9, 28; `disableFeature` of 8 or 9 (once on, never
     ///         off); `enableFeature` of a bit already set.
     error FeatureNotEnableable(uint8 bit);
     error FeatureNotDisableable(uint8 bit);
     error FeatureAlreadySet(uint8 bit);
     error MissingRole(uint8 bit, bytes32 account);
-    /// @notice No band is refused since CTR-GOV-10's Change (owner 2026-11-04): bits 0-127 are SCaaS's, 128-255 each
+    /// @notice No band is refused since CTR-GOV-0010's Change (owner 2026-11-04): bits 0-127 are SCaaS's, 128-255 each
     ///         application's, and a `uint8` bit and the `uint256` word hold no other. No path raises it; the declaration stays.
     error FeatureReserved(uint8 bit);
     /// @notice `UA_POOL` and `SHIELD_POOL` hold no power.
@@ -107,7 +107,7 @@ interface IGovernance is IAdmin {
     error GrantBarred(uint8 bit, bytes32 account);
     /// @notice A change of `window` while the spent period still runs on the new grid (B-12, spec §1.5).
     error GrantWindowInUse(uint8 bit, bytes32 holder);
-    /// @notice `renounceAdmin` while a bit that is not locked has holders (CTR-GOV-02).
+    /// @notice `renounceAdmin` while a bit that is not locked has holders (CTR-GOV-0002).
     error AdminHasHolders(uint8 bit);
     /// @notice A `grantDelay` above 30 days at creation (B-27).
     error GrantDelayTooLong(uint64 delay);
@@ -118,13 +118,13 @@ interface IGovernance is IAdmin {
     error GrantTermsMismatch(uint8 bit, bytes32 account);
     /// @notice The confirm of a live pending by another id than the one that proposed it (spec §3.6, RK-2).
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
-    /// @notice One id would hold both `FORCE` (6) and `RECORD` (10) (CTR-AS-03): `bit` is the one being granted.
+    /// @notice One id would hold both `FORCE` (6) and `RECORD` (10) (CTR-AS-0003): `bit` is the one being granted.
     error RoleConflict(uint8 bit, bytes32 account);
-    /// @notice Two exclusive flags set at creation (CTR-GOV-29: `BURNER` 30 with `BURNABLE` 2).
+    /// @notice Two exclusive flags set at creation (CTR-GOV-0029: `BURNER` 30 with `BURNABLE` 2).
     error FeatureConflict(uint8 bit, uint8 other);
-    /// @notice CTR-GOV-31: a bit whose holders only the admin can seat (bit 32) set on a token whose admin is 0.
+    /// @notice CTR-GOV-0031: a bit whose holders only the admin can seat (bit 32) set on a token whose admin is 0.
     error FeatureNeedsAdmin(uint8 bit);
-    /// @notice CTR-GOV-31: `delegable` terms on a bit that refuses delegation (bit 32).
+    /// @notice CTR-GOV-0031: `delegable` terms on a bit that refuses delegation (bit 32).
     error DelegableRefused(uint8 bit);
 
     function features() external view returns (uint256);
@@ -143,20 +143,20 @@ interface IGovernance is IAdmin {
         view
         returns (uint64 eta, bytes32 proposer, bytes32 commit, bool live);
     /// @notice The admin, or the pending's proposer, deletes a pending of any action. `chainUid_` this contract's chain word
-    ///         (`ChainUidMismatch`, CTR-GOV-28), as on `setGrant` and `revokeRole`: a stranger is `NotAdmin` first; the
+    ///         (`ChainUidMismatch`, CTR-GOV-0028), as on `setGrant` and `revokeRole`: a stranger is `NotAdmin` first; the
     ///         admin's word is checked before any write, another caller's after its own checks (the call reverting whole).
     function cancelGrant(uint8 bit, bytes32 account, bytes32 chainUid_) external;
     function grantOf(uint8 bit, bytes32 holder) external view returns (Grant memory);
     function setGrant(uint8 bit, bytes32 holder, GrantTerms calldata terms, bytes32 chainUid_) external;
     /// @notice The label of an application bit (128-255): its type, the entry it gates, a name for a wallet.
     function bitLabel(uint8 bit) external view returns (BitType, bytes4, string memory);
-    /// @notice The admin's; `NotAdmin`, then `chainUid_` not this contract's chain word (`ChainUidMismatch`, CTR-GOV-28), as
+    /// @notice The admin's; `NotAdmin`, then `chainUid_` not this contract's chain word (`ChainUidMismatch`, CTR-GOV-0028), as
     ///         on `disableFeature`.
     function grantRole(uint8 bit, bytes32 account, bytes32 chainUid_) external;
-    /// @notice The admin, or a leaf's grantor; the caller, then the word (`ChainUidMismatch`, CTR-GOV-28).
+    /// @notice The admin, or a leaf's grantor; the caller, then the word (`ChainUidMismatch`, CTR-GOV-0028).
     function revokeRole(uint8 bit, bytes32 account, bytes32 chainUid_) external;
     /// @notice A holder's own. `MissingRole` for a caller without the bit, then `chainUid_` not this contract's chain word
-    ///         (`ChainUidMismatch`, CTR-GOV-28, owner 2026-11-13), before any write.
+    ///         (`ChainUidMismatch`, CTR-GOV-0028, owner 2026-11-13), before any write.
     function renounceRole(uint8 bit, bytes32 chainUid_) external;
     function disableFeature(uint8 bit, bytes32 chainUid_) external;
     /// @notice The admin becomes 0 for good. Refused in order: `NotAdmin`, then `chainUid_` not this contract's chain word

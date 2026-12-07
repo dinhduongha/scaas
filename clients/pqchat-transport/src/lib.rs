@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqChat's Matrix transport (CLI-PQC-05, CLI-MTX-01): the trait `pqchat-core` sends and reads its `net.scaas.pqchat.v1`
+//! PqChat's Matrix transport (CLI-PQC-0005, CLI-MTX-0001): the trait `pqchat-core` sends and reads its `net.scaas.pqchat.v1`
 //! events through, and the conformance test every implementation passes. It is a crate of its own so that `scaas-matrix`
 //! implements the trait without depending on `pqchat-core` (and so on the SDK), and `pqchat-core` uses it without a Matrix
 //! crate. `pqchat-core` re-exports every item at `pqchat_core::matrix`; the event's codec stays there.
@@ -63,7 +63,7 @@ pub struct HistoryPage {
 pub trait MatrixTransport: Send + Sync {
     /// The account's own Matrix id.
     fn user_id(&self) -> String;
-    /// A new private room **without Matrix encryption** (CLI-PQC-05); its id.
+    /// A new private room **without Matrix encryption** (CLI-PQC-0005); its id.
     async fn create_room(&self) -> Result<String, TransportError>;
     /// Whether the account is joined to `room` now.
     async fn joined(&self, room: &str) -> Result<bool, TransportError>;
@@ -83,13 +83,13 @@ pub trait MatrixTransport: Send + Sync {
         room: &str,
         before: Option<String>,
     ) -> Result<HistoryPage, TransportError>;
-    /// An invite to `room` held unanswered (`hold`), or no longer held: a pending session's room (CLI-PQC-08). An
+    /// An invite to `room` held unanswered (`hold`), or no longer held: a pending session's room (CLI-PQC-0008). An
     /// implementation may refuse to hold a room the account already uses for something else (`scaas-matrix`: a room the
     /// homeserver says the account is joined to, or no answer from it); the caller then treats the room as not usable.
     /// `pqchat-core` holds only a room the account is not joined to. `scaas-matrix` releases a hold on `hold == false` and
     /// when the account joins the room from elsewhere.
     async fn hold_invite(&self, room: &str, hold: bool) -> Result<(), TransportError>;
-    /// `room` serves a session the crate has bound (CLI-PQC-05): from now on the implementation treats it as such (no Matrix
+    /// `room` serves a session the crate has bound (CLI-PQC-0005): from now on the implementation treats it as such (no Matrix
     /// receipt, read marker, typing notice or presence; its events go to the crate). Called on every use of a bound room, so a
     /// fresh device or a new Matrix login learns the binding the crate's store holds. Nothing to do by default.
     async fn bound(&self, _room: &str) -> Result<(), TransportError> {
@@ -126,7 +126,7 @@ pub trait Witness: Send + Sync {
     async fn post(&self, room: &str, content: Value) -> Result<(), TransportError>;
 }
 
-/// The conformance test of a [`MatrixTransport`] (CLI-PQC-05, K9), run against `pqchat-core`'s fake, its e2e's client and
+/// The conformance test of a [`MatrixTransport`] (CLI-PQC-0005, K9), run against `pqchat-core`'s fake, its e2e's client and
 /// `scaas-matrix`: a room it creates is not encrypted, is joined, and holds the event sent as sent; an invite to it shows in
 /// its members; an invite held is not answered until [`MatrixTransport::join`], after which its members hold both accounts;
 /// after sending, reading history and receiving in both rooms, the server holds no read receipt, read marker, typing notice

@@ -1,5 +1,5 @@
 /*
- * pqz-core ring arithmetic for R_q = Z_q[X]/(X^64 + 1), q of the parameter set (pqz_set.h; CTR-PQZ-03, -06),
+ * pqz-core ring arithmetic for R_q = Z_q[X]/(X^64 + 1), q of the parameter set (pqz_set.h; CTR-PQZ-0003, -0006),
  * replacing LaZer's CRT-over-50-bit-primes representation (Intel HEXL NTTs, __int128 '%' and a float rounding step).
  *
  * q = 9 mod 16, so X^64 + 1 = prod_{j<4} (X^16 - rho_j) with rho_j the primitive 8th roots of unity

@@ -46,7 +46,7 @@ public static partial class UA
         new(0x0016, "ton-wallet", true, [32], null),
         new(0x0017, "near-account", true, [32], null),
         new(0x0018, "algorand-address", true, [32], null),
-        new(0x0019, "icp-principal", true, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], null), // NET-ICP-05: 1 to 29 bytes
+        new(0x0019, "icp-principal", true, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], null), // NET-ICP-0005: 1 to 29 bytes
         new(0x0100, "webauthn-p256", false, [96], "p256"),
         new(0x0101, "p256", false, [64], "p256"),
         new(0x0102, "ed25519", false, [32], "ed25519"),
@@ -66,8 +66,8 @@ public static partial class UA
         new(0x0133, "slhdsa128s", false, [32], "slhdsa128s"),
         new(0x0141, "zether-bls12381", false, [128], "bls12381-g1"),
         new(0x0108, "secp256k1", false, [64], "secp256k1"), // 2026-10-17, appended as in kinds.json
-        new(0x0134, "mldsa87", false, [2592], "mldsa87"), // CTR-UA-39, 2026-11-04, appended as in kinds.json
-        new(0x0135, "fndsa1024", false, [1793], "fndsa1024"), // CTR-UA-40, 2026-11-04, appended as in kinds.json
+        new(0x0134, "mldsa87", false, [2592], "mldsa87"), // CTR-UA-0039, 2026-11-04, appended as in kinds.json
+        new(0x0135, "fndsa1024", false, [1793], "fndsa1024"), // CTR-UA-0040, 2026-11-04, appended as in kinds.json
         new(0x0121, "bls12381-multi", false, [], null), // spec 2026-11-19-bls12381-multi, appended as in kinds.json; no keyHash
     ];
 
@@ -112,13 +112,13 @@ public static partial class UA
         ("ENABLE_KIND", "power"), ("MODERATE", "power"), ("OPERATOR_TRANSFER", "power"), ("TAX", "power"), ("PQZ_PROOF", "power"),
         // group 3l (wrap limits spec 2026-11-10 §2): the hybrids' wrap controls
         ("WRAP_LIMIT", "capability"), ("WRAP_LIST", "power"), ("REDEEMER", "power"),
-        // round 3s (CTR-GOV-24): 8, 9 the token's lists (powers), 28 the compliance registry check
+        // round 3s (CTR-GOV-0024): 8, 9 the token's lists (powers), 28 the compliance registry check
         ("KYC", "capability"),
-        // CTR-DEX-32 (owner 2026-11-12): the DEX's closed markets
+        // CTR-DEX-0032 (owner 2026-11-12): the DEX's closed markets
         ("CLOSED_MARKETS", "capability"),
-        // round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): the Normal kinds' burner role, the wrapped kinds' adjustable caps
+        // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): the Normal kinds' burner role, the wrapped kinds' adjustable caps
         ("BURNER", "power"), ("SUPPLY_CAP_ADJUSTABLE", "capability"),
-        // the setAuditor round (CTR-GOV-31): the confidential kinds' auditor replacement
+        // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
         ("AUDITOR", "power"),
     ];
 
@@ -143,14 +143,14 @@ public static partial class UA
     /// <summary>The kinds whose signatures have a surplus form (spec 2026-11-19-bls12381-multi §5.3): bls12381-multi only.</summary>
     public static bool HasSurplusForm(ushort kind) => kind == 0x0121;
 
-    /// <summary>Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-39 / -40; an msig per
+    /// <summary>Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-0039 / -0040; an msig per
     /// <see cref="MsigPqzEligible"/>).</summary>
     public static bool IsPqzHolder(ushort kind) => kind is (>= 0x0130 and <= 0x0132) or 0x0134 or 0x0135;
     /// <summary>An msig too, one level down: a record that holds one is refused as a member by the registry.</summary>
     public static bool IsMember(ushort kind, bool hederaNative = false) =>
         SingleSigning(kind) || kind is 0x0120 or 0x0121 or 0x0001 or 0x0002 || (hederaNative && kind == 0x0003);
 
-    /// <summary>CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of <paramref name="kind"/>
+    /// <summary>CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of <paramref name="kind"/>
     /// is sent to <paramref name="registry"/> only where <paramref name="kindHome"/> (the registry's <c>kindHome(kind)</c>, read by the
     /// caller: no RPC here) equals it. Both 20 bytes. Throws <see cref="TargetException"/>.</summary>
     public static void RegistrationTargetOk(ushort kind, byte[] registry, byte[] kindHome)
@@ -180,7 +180,7 @@ public static partial class UA
 
     public static bool InNativeSpace(byte[] id) => Sized(id, 32, "id").AsSpan(0, 12).IndexOfAnyExcept((byte)0) < 0;
 
-    /// <summary>Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03).</summary>
+    /// <summary>Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003).</summary>
     public static byte[] DeriveUA(ushort kind, byte[] keyData, bool hederaNative = false)
     {
         ValidateKeyData(kind, keyData, hederaNative);
@@ -196,7 +196,7 @@ public static partial class UA
         if (Array.IndexOf(k.Lengths, raw.Length) < 0) throw new UAException("UAKeyData", "length");
         var id = new byte[32];
         raw.CopyTo(id, 32 - raw.Length);
-        if (kind == 0x0019) // icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal
+        if (kind == 0x0019) // icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal
         {
             if (raw.Length == 1 && raw[0] == 0x04) throw new UAException("UAKeyData", "anonymous principal");
             id[0] = (byte)raw.Length;
@@ -240,11 +240,11 @@ public static partial class UA
     }
 
     public static readonly byte[] PopV2Tag = PurposeTag("pop", 2);
-    /// <summary>The 1,601-byte <c>0x01</c> ‖ ML-KEM-1024 ek ‖ X25519 pk the registry stores (UA-8 P7, CTR-UA-32); <c>kemPk[0]</c> is the scheme id.</summary>
+    /// <summary>The 1,601-byte <c>0x01</c> ‖ ML-KEM-1024 ek ‖ X25519 pk the registry stores (UA-8 P7, CTR-UA-0032); <c>kemPk[0]</c> is the scheme id.</summary>
     public const byte KemSchemeMlkem1024X25519 = 1;
     public const int KemPkLength = 1601;
 
-    /// <summary>The portable EIP-712 domain (TS-D1): name and version only, no chainId / verifyingContract / salt (CTR-UA-07).</summary>
+    /// <summary>The portable EIP-712 domain (TS-D1): name and version only, no chainId / verifyingContract / salt (CTR-UA-0007).</summary>
     public const string PortableDomainType = "EIP712Domain(string name,string version)";
     public const string PortableDomainName = "SCaaS UA Portable";
     public const string PortableDomainVersion = "1";
@@ -268,7 +268,7 @@ public static partial class UA
         ["UAPqzKeyVersion"] = PqzKeyVersionType,
         ["UAPqzKeyVersionRecord"] = "UAPqzKeyVersionRecord(UAPqzKeyVersion key,bytes32 pqzPopHash)" + PqzKeyVersionType,
         ["UAMembership"] = "UAMembership(bytes32 ua,bytes32 member)",
-        // CTR-UA-44 (TODO 3ze): an msig's structure update on one registry
+        // CTR-UA-0044 (TODO 3ze): an msig's structure update on one registry
         ["UAMsigUpdate"] = "UAMsigUpdate(bytes32 ua,bytes32 chainUid,address registry,uint64 version,uint16 threshold,UAMsigMember[] members,"
             + "uint256 enabled,uint64 validUntilBlock)" + MsigMemberType,
         ["UAMsigMember"] = MsigMemberType,
@@ -276,7 +276,7 @@ public static partial class UA
 
     const string MsigMemberType = "UAMsigMember(uint16 kind,bytes32 id,uint16 weight)";
 
-    /// <summary>CTR-UA-44: the typed <c>UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}</c>,
+    /// <summary>CTR-UA-0044: the typed <c>UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}</c>,
     /// <c>members</c> an EIP-712 array of <c>UAMsigMember</c>, <c>enabled</c> the uint256 bitmap as 32 big-endian bytes (bit i = slot i): what a
     /// quorum of the stored structure signs for <c>updateMsig</c> on that one registry, under <c>UAMessage(MSIG, PURPOSE_MSIG_UPDATE, ·)</c>.</summary>
     public static byte[] MsigUpdateDigest(byte[] ua, byte[] chainUid, byte[] registry, ulong version, ushort threshold,
@@ -330,7 +330,7 @@ public static partial class UA
         IsKemHolder(kind) ? UAMessage(kind, PurposeTag("kem"), KemRecordDigest(ua, version, kemPk))
             : throw new UAException("UAKemHolder", $"0x{kind:x4} may not hold a KEM key");
 
-    /// <summary>A KEM key holder (CTR-UA-32, T66a): a single PQ kind only; an <c>msig</c> holds no KEM key (UAKemHolder, as the registry).</summary>
+    /// <summary>A KEM key holder (CTR-UA-0032, T66a): a single PQ kind only; an <c>msig</c> holds no KEM key (UAKemHolder, as the registry).</summary>
     public static bool IsKemHolder(ushort kind) => IsPqzHolder(kind);
 
     static bool Holds(ushort kind, byte[] keyData, Func<byte[], byte[]?>? inner) => IsPqzHolder(kind) || (kind == 0x0120 && keyData.Length > 0 && MsigPqzEligible(keyData, inner));
@@ -387,7 +387,7 @@ public static partial class UA
     public static byte[] PqzKeyRecordDigest(byte[] ua, byte[] pqzKeyHash, byte[] pqzPopHash) =>
         Typed(HashStruct("UAPqzKeyRecord", HashStruct("UAPqzKey", ua, pqzKeyHash), pqzPopHash));
 
-    /// <summary>The typed <c>UAMembership{ua, member}</c>: what <c>member</c> signs to accept its slot in the msig <c>ua</c> (CTR-UA-37):
+    /// <summary>The typed <c>UAMembership{ua, member}</c>: what <c>member</c> signs to accept its slot in the msig <c>ua</c> (CTR-UA-0037):
     /// a native member this digest itself, a derived member <c>MemberDigest(ua, UAMessage(MSIG, PURPOSE_MEMBERSHIP, ·))</c> under
     /// <c>member</c>.</summary>
     public static byte[] MembershipDigest(byte[] ua, byte[] member) => Typed(HashStruct("UAMembership", ua, member));
@@ -454,7 +454,7 @@ public static partial class UA
         return UAMessage(0x0142, PopV2Tag, PortableRecordDigest(ua, kind, PqzKeyHashOf(pqzKey), kemHash));
     }
 
-    /// <summary>True when the classical members of an msig weigh less than its threshold (CTR-PQZ-12): a member is PQ if its kind is in
+    /// <summary>True when the classical members of an msig weigh less than its threshold (CTR-PQZ-0012): a member is PQ if its kind is in
     /// 0x0130-0x0135, or it is an msig that is PQ-eligible itself. <paramref name="inner"/>: an msig member's key data by its id, the record's;
     /// none, or an inner that holds an msig (two levels only), is UAMemberUnknown: the key data alone does not show it.</summary>
     public static bool MsigPqzEligible(byte[] keyData, Func<byte[], byte[]?>? inner = null)
@@ -483,7 +483,7 @@ public static partial class UA
 
     /// <summary>POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not
     /// list (ua-rs <c>portable_record_purposes</c>, clientkeys <c>PORTABLE_RECORD_TAGS</c>: pqz-scoped-key and payment-kem,
-    /// ZAP-54's payment KEM record and payment request) and under msig-update, a code-less native msig member signs the
+    /// ZAP-0054's payment KEM record and payment request) and under msig-update, a code-less native msig member signs the
     /// record's typed digest itself (<c>eth_signTypedData_v4</c>, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over
     /// it; TS-D4). <c>false</c> here alone does not mean UAAuth.</summary>
     public static bool IsPortablePurpose(byte[] tag) =>
@@ -492,7 +492,7 @@ public static partial class UA
     /// <summary>EIP-712 digest of <c>UAAuth(ua, purpose, digest)</c>: what native signers behind the registry sign, except that
     /// under the portable purposes (<see cref="IsPortablePurpose"/>, and the portable record purposes it does not list:
     /// pqz-scoped-key, payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead
-    /// (CTR-MTX-14, TS-D4).</summary>
+    /// (CTR-MTX-0014, TS-D4).</summary>
     public static byte[] UAAuthDigest(Domain d, byte[] ua, byte[] purpose, byte[] digest) =>
         Keccak256(new byte[] { 0x19, 0x01 }, UAAuthDomainSeparator(d),
             Keccak256(Keccak256(Utf8(UAAuthType)), Sized(ua, 32, "ua"), Sized(purpose, 32, "purposeTag"), Sized(digest, 32, "digest")));
@@ -507,7 +507,7 @@ public static partial class UA
     [GeneratedRegex(@"\A0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})\z")]
     private static partial Regex IdPattern();
 
-    /// <summary>Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03).</summary>
+    /// <summary>Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003).</summary>
     public static string CanonicalId(string text)
     {
         var m = IdPattern().Match(text);
@@ -520,8 +520,8 @@ public static partial class UA
     private static partial Regex Id32Pattern();
 
     /// <summary>How a client shows a bytes32 id before the user signs (ua-mtx-merge spec §6, MD-9): the EIP-55 address of an id in
-    /// the native space (top 96 bits zero, CTR-UA-03), else the URN <c>urn:scaas:ua:v1:&lt;kind name&gt;:&lt;hex32&gt;</c>
-    /// (NET-ALL-21) under <paramref name="kind"/>, the id's registry kind (0 = none known: refused, never an address).
+    /// the native space (top 96 bits zero, CTR-UA-0003), else the URN <c>urn:scaas:ua:v1:&lt;kind name&gt;:&lt;hex32&gt;</c>
+    /// (NET-ALL-0021) under <paramref name="kind"/>, the id's registry kind (0 = none known: refused, never an address).
     /// <paramref name="id"/> is <c>0x</c> + 64 hex digits.</summary>
     public static string IdDisplay(string id, ushort kind)
     {

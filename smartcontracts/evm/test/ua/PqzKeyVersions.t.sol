@@ -10,7 +10,7 @@ import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {UARegistryBase} from "./UARegistryBase.sol";
 import {UACall} from "./UACall.sol";
 
-/// Group 3g, T51 (spec 2026-11-06-pqz-key-versions §2, §14 registry rows; CTR-UA-41 draft): versioned PQZ key records.
+/// Group 3g, T51 (spec 2026-11-06-pqz-key-versions §2, §14 registry rows; CTR-UA-0041 draft): versioned PQZ key records.
 /// Version 0 is today's key, write-once (R2); a version v ≥ 1 needs version 0 and `v == latest + 1`, the UA's own `UASig`
 /// (the `msig`'s minimal m-of-n) over typed `UAPqzKeyVersionRecord`, distinct key bytes per UA (`pqzKeyUsed`), its own
 /// `R_REG` over typed `UAPqzKeyVersion`, `proven`, `keyOwner`; `current` = the highest eligible version, moving only where
@@ -247,7 +247,7 @@ contract PqzKeyVersionsTest is UARegistryBase {
         assertEq(pv.pqzKeySigOf(ua, 1), abi.encode(s.members));
     }
 
-    /// ml3 did not sign the `pop`: it accepts its slot (CTR-UA-37) so the m-of-n may use it.
+    /// ml3 did not sign the `pop`: it accepts its slot (CTR-UA-0037) so the m-of-n may use it.
     function _acceptMl3(bytes memory d, bytes32 ua) internal {
         pv.acceptMembership(ua, _acceptKeySig(d, ML, ml3));
     }

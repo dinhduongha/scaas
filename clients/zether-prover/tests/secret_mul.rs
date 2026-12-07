@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T14b (ARCH-POS-13, Codex C6; spec no-decryption-oracle §4.7): every multiplication by `x` of a point the words
+//! ua-rs-sign T14b (ARCH-POS-0013, Codex C6; spec no-decryption-oracle §4.7): every multiplication by `x` of a point the words
 //! supplied, and of the nonce over `x` in a proof, runs through `scaas_ct::secret_mul` (the blinded fixed-width ladder):
 //! decrypt, check, the transfer, multi-recipient and burn proofs, the receiver's and the auditor's openings. The ladder's
 //! test-only record (`scaas-ct` feature `vectors`, a dev-dependency) gives each call's blinded integer `k' = k + ρ·r`, so

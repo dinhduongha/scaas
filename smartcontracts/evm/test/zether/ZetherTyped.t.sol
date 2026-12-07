@@ -264,7 +264,7 @@ abstract contract ZetherNamedBase is ZetherFixture {
         u.fee = fee;
     }
 
-    /// The address binding of `e` (`executeMetaTransaction`'s, CTR-ZTH-06), as a client computes it.
+    /// The address binding of `e` (`executeMetaTransaction`'s, CTR-ZTH-0006), as a client computes it.
     function _bindingOf(NormalZetherToken t, MetaTxLib.Envelope memory e) internal view returns (bytes32) {
         return _addrBinding(
             t,

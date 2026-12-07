@@ -53,13 +53,13 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
-/// The fake chain's word: derived from its block 0 hash `[7; 32]` on chain 31337 (NET-ALL-22), the `ChainConf`'s and the
+/// The fake chain's word: derived from its block 0 hash `[7; 32]` on chain 31337 (NET-ALL-0022), the `ChainConf`'s and the
 /// store entries' `chainUid`.
 pub fn uid() -> String {
     fake_chain::uid_of(&hex(&[7; 32]))
 }
 
-/// The word of block 0 `genesis` under `chain_id` (NET-ALL-22).
+/// The word of block 0 `genesis` under `chain_id` (NET-ALL-0022).
 pub fn uid_on(genesis: &str, chain_id: u64) -> String {
     let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))
         .unwrap()
@@ -130,7 +130,7 @@ pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, Str
     let mut testnet = chain_profile(rpc.clone(), genesis.clone());
     testnet.key = TESTNET.into();
     testnet.chain_id = Some(TESTNET_ID);
-    // its own word: the same block 0 under chain id 43113 (NET-ALL-22; one word names one chain)
+    // its own word: the same block 0 under chain id 43113 (NET-ALL-0022; one word names one chain)
     testnet.chain_uid = uid_on(&genesis, TESTNET_ID);
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile(rpc, genesis), testnet],
@@ -329,7 +329,7 @@ pub fn conf() -> PqChatConfig {
 
 pub async fn world() -> World {
     let chain = fake();
-    // block 0's hash derives the tests' `chain_uid` (the `ChainConf` and the store entries name [`uid`]; review R-8, NET-ALL-22)
+    // block 0's hash derives the tests' `chain_uid` (the `ChainConf` and the store entries name [`uid`]; review R-8, NET-ALL-0022)
     chain.lock().unwrap().genesis = hex(&[7; 32]);
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
@@ -441,7 +441,7 @@ fn members_json(e: &Epoch) -> Vec<Value> {
 }
 
 /// `e` stored at `contract` as `sessionOf` / `epochOf` answer it (the SDK's named JSON); the instance keeps no signatures
-/// (`sigStore` `none`, CTR-CHAT-23: these records carry stand-in hashes; `tests/signed.rs` serves signed rows).
+/// (`sigStore` `none`, CTR-CHAT-0023: these records carry stand-in hashes; `tests/signed.rs` serves signed rows).
 pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     if e.epoch == 0 {
@@ -483,7 +483,7 @@ pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
 }
 
 /// `contract` in the factory's listing as class `class`, version `version`; it keeps no signatures (`sigStore` `none`,
-/// CTR-CHAT-23) unless a test serves another setting after this.
+/// CTR-CHAT-0023) unless a test serves another setting after this.
 pub fn list(net: &FakeNet, contract: &str, class: u16, version: u64) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     let i = json!({"addr": contract, "creatorId": hex(&[0; 32]), "contractClass": class.to_string(), "kind": "0",

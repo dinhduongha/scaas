@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Controls of retired_ids_check.py (core-l0 PQP-1): a retired id planted in a tracked file is found as hex (either
+"""Controls of retired_ids_check.py (core-l0 PQP-0001): a retired id planted in a tracked file is found as hex (either
 case) and as raw bytes, an allow-listed path is not, an untracked file is not, a live id is not; the tree itself passes.
 
     python3 -I scripts/test_retired_ids_check.py

@@ -22,9 +22,9 @@ import {nid} from "../../helpers/Ids.sol";
 import {Holder} from "../../as/helpers/RegFixture.sol";
 import {PoolFixture} from "./harness/PoolFixture.sol";
 
-/// @notice zether-pool L2 Task 17 (anonymity contract spec §5.2, ZAP-17, ZAP-18, ZAP-10, ZAP-12, ZAP-45): the public
+/// @notice zether-pool L2 Task 17 (anonymity contract spec §5.2, ZAP-0017, ZAP-0018, ZAP-0010, ZAP-0012, ZAP-0045): the public
 ///         deposit on kinds 2, 3, 10, 11. The accepted deposit (the leaf computed on chain by the vector's formula, the
-///         record, `depositLabels`, `totalShielded` and `SHIELD_POOL` moved, the nonce); each check of ZAP-17 in its
+///         record, `depositLabels`, `totalShielded` and `SHIELD_POOL` moved, the nonce); each check of ZAP-0017 in its
 ///         order, two faults per row (the earlier check's error wins); the room exactly and one over with nothing moved;
 ///         on kinds 10 / 11 `PAUSE` in its place, `_regSender` (`Frozen`, `Denied`) and `_regReceiver`
 ///         (`NotEligible`) on the depositor, both before the signature; a native id and an `msig` depositor. UNAUDITED.
@@ -278,7 +278,7 @@ contract PoolDepositPublicTest is PoolFixture {
         assertEq(IZetherPool(t).poolDeposit(label).depositor, dep);
     }
 
-    /// ZAP-84: typed_ops.json's `ZetherPoolDepositPublic` row (the node's and the clients' row) is this entry's: its type string
+    /// ZAP-0084: typed_ops.json's `ZetherPoolDepositPublic` row (the node's and the clients' row) is this entry's: its type string
     /// and typehash the signed struct's, its struct hash the message's words, its `deliveryHash` the hash of the delivery the
     /// call takes (`extra.delivery`), its calldata `mtxPoolDepositPublic` over the message and that delivery.
     function test_typedOpsRow() public view {
@@ -327,7 +327,7 @@ contract PoolDepositPublicTest is PoolFixture {
         );
     }
 
-    // ------------------------------------------------------------------ ZAP-17's order, two faults per row
+    // ------------------------------------------------------------------ ZAP-0017's order, two faults per row
 
     function test_check_poolDisabled_beforeExpiry() public {
         address t = _token(2, 2, uint256(1) << 40, 0);
@@ -424,7 +424,7 @@ contract PoolDepositPublicTest is PoolFixture {
         assertEq(sp, 6000 * SCALE);
     }
 
-    // ------------------------------------------------------------------ the depositors (CTR-ZTH-51)
+    // ------------------------------------------------------------------ the depositors (CTR-ZTH-0051)
 
     /// An `msig` depositor (a derived UA): its UA-ledger balance pays; the registry is asked for it under
     /// `PURPOSE_ZETHER_POOL` over the digest (its msig path is the registry's, not under test here).
@@ -457,7 +457,7 @@ contract PoolDepositPublicTest is PoolFixture {
         assertEq(NormalZetherToken(t).balanceOf(MetaTxLib.SHIELD_POOL), D1 * SCALE);
     }
 
-    // ------------------------------------------------------------------ kinds 10 / 11 (ZAP-45)
+    // ------------------------------------------------------------------ kinds 10 / 11 (ZAP-0045)
 
     function _reg(uint8 k, uint256 extra) internal returns (address t) {
         t = _token(k, 1, uint256(1) << 40, extra);

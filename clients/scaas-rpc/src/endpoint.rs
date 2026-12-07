@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The endpoint list (CLI-RPC-02, spec §4.1): `{url, class, label, auth}` in the order given, the list's read policy and its
-//! timeouts. A URL and a credential never appear in a `Debug` or `Display` output, an error or a log line (CLI-RPC-11): an
+//! The endpoint list (CLI-RPC-0002, spec §4.1): `{url, class, label, auth}` in the order given, the list's read policy and its
+//! timeouts. A URL and a credential never appear in a `Debug` or `Display` output, an error or a log line (CLI-RPC-0011): an
 //! endpoint is named by its index and label.
 
 use crate::error::RpcError;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
-/// Where an endpoint comes from (ARCH-POS-15): the operator's or holder's (`named`), the release's reviewed list (`default`), or
+/// Where an endpoint comes from (ARCH-POS-0015): the operator's or holder's (`named`), the release's reviewed list (`default`), or
 /// found at run time by the caller (`discovered`; the crate discovers nothing).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -37,7 +37,7 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-/// An endpoint's own credential, sent to that endpoint only (F8): `Authorization: Bearer`, a gateway's HMAC secret (NODE-GW-02),
+/// An endpoint's own credential, sent to that endpoint only (F8): `Authorization: Bearer`, a gateway's HMAC secret (NODE-GW-0002),
 /// or a provider's API key header.
 #[derive(Clone, Debug)]
 pub enum EndpointAuth {
@@ -169,7 +169,7 @@ impl Endpoint {
     }
 }
 
-/// The list's read policy (CLI-RPC-04, CLI-RPC-05).
+/// The list's read policy (CLI-RPC-0004, CLI-RPC-0005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Policy {
@@ -178,14 +178,14 @@ pub enum Policy {
     StrictMajority,
 }
 
-/// What a read is for: a read whose bytes enter a decryption is marked by its caller (CLI-RPC-06).
+/// What a read is for: a read whose bytes enter a decryption is marked by its caller (CLI-RPC-0006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
     Plain,
     FeedsDecryption,
 }
 
-/// The endpoints a send goes to (CLI-RPC-08): the first, or every one.
+/// The endpoints a send goes to (CLI-RPC-0008): the first, or every one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fanout {
     First,
@@ -203,7 +203,7 @@ pub const READ_TIMEOUT_MS: u64 = 60_000;
 /// fast-block chain may set its own (`NodeList::with_max_lag`).
 pub const MAX_LAG: u64 = 4;
 
-/// An ordered endpoint list with its policy and timeouts (CLI-RPC-02).
+/// An ordered endpoint list with its policy and timeouts (CLI-RPC-0002).
 #[derive(Clone, Debug)]
 pub struct NodeList {
     endpoints: Vec<Endpoint>,
@@ -342,7 +342,7 @@ pub struct ListConfig {
 }
 
 impl std::fmt::Debug for EntryConfig {
-    /// CLI-RPC-11 (T13 S5): no URL, no credential's variable or file path in a `Debug` output.
+    /// CLI-RPC-0011 (T13 S5): no URL, no credential's variable or file path in a `Debug` output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EntryConfig")
             .field("class", &self.class)
@@ -358,7 +358,7 @@ impl std::fmt::Debug for EntryConfig {
 }
 
 impl std::fmt::Debug for ListConfig {
-    /// CLI-RPC-11 (T13 S5): the entries' classes and labels and the counts, never a URL.
+    /// CLI-RPC-0011 (T13 S5): the entries' classes and labels and the counts, never a URL.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ListConfig")
             .field("rpc_urls", &self.rpc_urls.as_ref().map(Vec::len))

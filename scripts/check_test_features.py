@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""No test feature in a production artifact (ARCH-POS-13; spec no-decryption-oracle §4.8, Codex C1 and C7; ua-rs-sign T15c2).
+"""No test feature in a production artifact (ARCH-POS-0013; spec no-decryption-oracle §4.8, Codex C1 and C7; ua-rs-sign T15c2).
 
 Cargo unifies features: any crate that turns on `vectors` or `hazmat` of `scaas-ua`, `zether-prover` or `pqz-ffi` hands every
 build beside it the raw decrypt commands; `scaas-ct`'s `vectors` records every ladder's secret scalar (T15l, Fable P3-4). Two checks, each with its positive control (a check that cannot fail proves
@@ -35,12 +35,12 @@ def is_test(f):
 
 
 # test-only crates, each named with its reason: the fuzz harness of ua-rs (its targets reach the facades through `vectors`);
-# the wasm32 Falcon gate's runner (CLI-UAL-66, tests/fndsa/wasm/run.sh: publish = false, its own workspace and lockfile, a
+# the wasm32 Falcon gate's runner (CLI-UAL-0066, tests/fndsa/wasm/run.sh: publish = false, its own workspace and lockfile, a
 # cdylib loaded only by run.cjs; tests/fndsa/sign.rs signs through the `vectors` hooks `vectors_with_secret` and
 # `vectors_sign_ua_msg`, so the feature is what it tests, never a build beside a shipped artifact); the Nethermind plugin's
 # fault library (P6f Task 2: pqz-ffi's `test-hooks` for the fault child process only, publish = false, its own workspace,
 # never in the image, which build-image.sh scans)
-# the one production enabler of a guarded test feature, by owner ruling: CLI-UAL-42 (owner 2026-11-06) gates pqz-core's raw
+# the one production enabler of a guarded test feature, by owner ruling: CLI-UAL-0042 (owner 2026-11-06) gates pqz-core's raw
 # decryption (`pqzl` `decrypt_raw*`, `dec`, `dec_win`; pqz-ffi's `dec`, `dec_win`) behind `hazmat`, which `scaas-ua`'s
 # private decrypt path enables, so it is in every ua-rs + pqz binary (the command set is the boundary). (manifest, enabler
 # package, guarded package, feature)
@@ -83,7 +83,7 @@ ARTIFACTS = [
     ("clients/pqvault-core", "shipped"),
     # the profile store (owner 2026-11-27): every feature it ships, its own test feature `test-hooks` excepted
     ("clients/scaas-profile", "shipped"),
-    # the Matrix client crate and its trait crate (CLI-MTX-01): no guarded crate in their graphs at all
+    # the Matrix client crate and its trait crate (CLI-MTX-0001): no guarded crate in their graphs at all
     ("clients/scaas-matrix", []),
     ("clients/pqchat-transport", []),
 ]
@@ -259,7 +259,7 @@ def main():
     bad += [] if ok else ["positive control (graph) failed"]
     # T15l (Fable P3-4): the new rows are seen too: scaas-ct's `vectors` forced into zether-prover's graph (its dev-dependency
     # enables it for the tests only) is found; the node's graph holds scaas-ua and the wasm library's pqz-ffi, so neither row is
-    # vacuous, and both are rows of ARTIFACTS (forcing scaas-ua/vectors in the node does not resolve: its serde_json pin; pqz-ffi's `hazmat` is CLI-UAL-42's)
+    # vacuous, and both are rows of ARTIFACTS (forcing scaas-ua/vectors in the node does not resolve: its serde_json pin; pqz-ffi's `hazmat` is CLI-UAL-0042's)
     ct = check_graph("clients/zether-prover", ["--features", "scaas-ct/vectors"])
     rows = [r[0] for r in ARTIFACTS]
     node = "scaas-node" in rows and tree("scaas-node", "scaas-ua", []) is not None
@@ -312,7 +312,7 @@ def main():
     ok = "clients/ua-rs" in rows and any('scaas-ua feature "vectors"' in x for x in forced)
     print(f"positive control (graph): clients/ua-rs with vectors forced: {len(forced)} findings, scaas-ua found: {ok}")
     bad += [] if ok else ["positive control (graph, ua-rs row) failed"]
-    # CLI-UAL-42 (M7, core L0 review 2026-12-02): the exception is that one enabler only; pqz-ffi's `hazmat` in another
+    # CLI-UAL-0042 (M7, core L0 review 2026-12-02): the exception is that one enabler only; pqz-ffi's `hazmat` in another
     # manifest, or under another package name in ua-rs's, is found, and so is pqz-ffi's `hazmat` forced into the wasm library
     hz = '[dependencies]\npqz-ffi = { path = "x", features = ["hazmat"] }\n'
     ua = '[package]\nname = "scaas-ua"\n' + hz

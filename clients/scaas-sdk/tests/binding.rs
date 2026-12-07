@@ -41,7 +41,7 @@ fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
                 || name.ends_with("tests.rs")
                 || name.ends_with("binding.rs")
                 || name.contains("/wasm")
-                // decisions CLI-SDK-33 (100): the bindings expose the SDK's default features; the `soroban_*` wallet calls
+                // decisions CLI-SDK-0033 (100): the bindings expose the SDK's default features; the `soroban_*` wallet calls
                 // are feature `soroban`'s, outside them (the reference library builds without it)
                 || name.ends_with("soroban_ops.rs")
             {

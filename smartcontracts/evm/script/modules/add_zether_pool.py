@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""zether-pool L2 (anonymity contract spec ZAP-66; CTR-TOK-30's Change of 2026-12-06, controller call 10): the Zether pool's
+"""zether-pool L2 (anonymity contract spec ZAP-0066; CTR-TOK-0030's Change of 2026-12-06, controller call 10): the Zether pool's
 entries and views on the four Zether kinds in `entries.json`, group `O` (module `<Kind>O`), and the pool's errors in each
 face's ABI-only interface (`face_abi.json`), sorted as the generator writes them. Each entry task adds its rows here.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_zether_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -28,13 +28,13 @@ def row(sel, name, mut, guard, params, ret):
     }
 
 
-# Task 14: the four views of the resolution (ZAP-66)
+# Task 14: the four views of the resolution (ZAP-0066)
 ROWS = [
     row("363add85", "poolOn", "view", "", [], "bool _p0"),
     row("9695e195", "poolConfig", "view", "", [], "IFactoryToken.ZetherPoolConfig memory _p0"),
     row("728ab1b4", "poolSink", "view", "", [], "IZetherToken.G1 memory _p0"),
     row("3e0dc34e", "poolId", "view", "", [], "uint256 _p0"),
-    # Task 15: the delivery records (ZAP-11)
+    # Task 15: the delivery records (ZAP-0011)
     row(
         "d1ffd425",
         "poolDeliveries",
@@ -44,7 +44,7 @@ ROWS = [
         "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
     ),
     row("7f98440f", "poolDeliveryCount", "view", "", [], "uint64 _p0"),
-    # Task 17: the public deposit (ZAP-17, ZAP-18) and the deposit and tree views (ZAP-66)
+    # Task 17: the public deposit (ZAP-0017, ZAP-0018) and the deposit and tree views (ZAP-0066)
     row(
         "fb4a3796",
         "mtxPoolDepositPublic",
@@ -69,7 +69,7 @@ ROWS = [
     row("f92b660e", "poolRoots", "view", "", [], "bytes32[30] memory _p0, uint64 _p1"),
     row("50ff3426", "poolDepositCount", "view", "", [], "uint64 _p0"),
 ]
-# The kinds 10 / 11 only rows (ZAP-25: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
+# The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
 
 U8 = lambda n: {"internalType": "uint8", "name": n, "type": "uint8"}  # noqa: E731
@@ -105,7 +105,7 @@ def arg(t, n, indexed):
     return {"indexed": indexed, "internalType": t, "name": n, "type": t}
 
 
-# the pool's events (Task 17: ZAP-16, ZAP-18)
+# the pool's events (Task 17: ZAP-0016, ZAP-0018)
 EVENTS = [
     ev(
         "PoolDeposited",

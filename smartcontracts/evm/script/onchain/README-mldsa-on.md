@@ -106,7 +106,7 @@ ua-rs `pqz3k::PqzKeyHandle`) is driven as forge drives it, by its JSON on stdin.
   e2e's `K.auth_digest` / clientkeys (`_ck`), as e2e.py's rows.
 - **The set by name:** `--set mldsa-on` (or `mldsa-off`, for the local test) is required. The book is
   `deployments/<chain key>.json` (deploybook.py: the key from `chain-uids.json` by the `chain_uid` derived from block 0 and
-  the chain id (NET-ALL-22), or `DEPLOY_NAME`),
+  the chain id (NET-ALL-0022), or `DEPLOY_NAME`),
   its set the entry `sets.<label>` (reset 5's `deploybook.set_book`); an unknown label `DEPLOY_SET_UNKNOWN`, a book without the
   set `DEPLOY_SET_MISSING`, a set whose `mldsa_precompile` is not the label's `DEPLOY_SET_MISMATCH`; a flat book (no `sets`, a
   single deploy: local anvil) is that one set only if its `mldsa_precompile` is the label's. Nothing is sent before these checks.

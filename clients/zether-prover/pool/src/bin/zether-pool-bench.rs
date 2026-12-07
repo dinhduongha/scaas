@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The prove-cost harness, native (ZAP-34, review Z-7; test-hooks: the INSECURE test string, product provers):
+//! The prove-cost harness, native (ZAP-0034, review Z-7; test-hooks: the INSECURE test string, product provers):
 //!
 //! - `zether-pool-bench [--dry] [--n N] [id...]`: each `circuitId` (default 0–18) in its own process, one JSON line
 //!   each on stdout: gates, domain, p50 / p99 over `N` proofs (default 20; nearest rank, so p99 of 20 is the
@@ -8,9 +8,9 @@
 //!   verified, also from its bytes, no clock and no memory figure.
 //! - `zether-pool-bench --case <id> [--dry] [--n N]`: one case in this process.
 //! - `zether-pool-bench --check <file>`: the wasm32 runner's lines (`smoke/bench.cjs`); each case's last proof
-//!   verified here from its bytes under a key made here (ZAP-35: the wasm32 transcript against the verifier's bytes).
+//!   verified here from its bytes under a key made here (ZAP-0035: the wasm32 transcript against the verifier's bytes).
 //!
-//! A timing run only with the owner's go (ZAP-34); `bench.sh` checks the load first. UNAUDITED.
+//! A timing run only with the owner's go (ZAP-0034); `bench.sh` checks the load first. UNAUDITED.
 
 use serde_json::{json, Value};
 use std::process::{exit, Command, Stdio};

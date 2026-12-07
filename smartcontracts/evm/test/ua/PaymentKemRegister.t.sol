@@ -11,7 +11,7 @@ import {UACall} from "./UACall.sol";
 import {BlsMultiKit} from "./BlsMultiKit.sol";
 import {PayAcceptAll} from "./PaymentKem.t.sol";
 
-/// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25c): the payment KEM entries at registration, `attrs.paymentKems`,
+/// ZAP-0054 / PQP-0080 (plan 2026-12-05-pqz-anonymity-l2 Task 25c): the payment KEM entries at registration, `attrs.paymentKems`,
 /// each checked and stored as `setPaymentKemKey` (one internal path), outside the PoP, at most one per family, any refusal
 /// reverting the whole registration; `registrationOf` and `UARegistered` carry the list empty. UNAUDITED.
 contract PaymentKemRegisterTest is UARegistryBase {
@@ -305,7 +305,7 @@ contract PaymentKemRegisterTest is UARegistryBase {
         assertEq(UACall.register(r, UAKinds.MSIG, d, _none(), "", ""), ua, "without the entry it registers");
     }
 
-    /// A PQ-eligible `msig`'s `pop` slots are accepted in the registration itself (CTR-UA-37), before the entries are
+    /// A PQ-eligible `msig`'s `pop` slots are accepted in the registration itself (CTR-UA-0037), before the entries are
     /// checked, so an entry those slots sign lands with it.
     function test_msig_pqEligible_accepted() public {
         UARegistry.KindConfig[] memory c = _cfgs(address(mock));

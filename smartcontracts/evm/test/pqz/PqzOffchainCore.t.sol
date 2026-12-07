@@ -24,7 +24,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {PQZ_UID} from "./helpers/PqzRegistryBase.sol";
 
-/// Group 3f, T44 (PQZ verifier mode spec §3, §5, §6; CTR-PQZ-27, -29, -30 drafts): the `OFFCHAIN` core. Positive control
+/// Group 3f, T44 (PQZ verifier mode spec §3, §5, §6; CTR-PQZ-0027, -0029, -0030 drafts): the `OFFCHAIN` core. Positive control
 /// first, then one change at a time: the verdict's binding (token, chain, `proofSystemId`, statement, proof, epoch,
 /// `validUntil`, the domain, the signer, starvation), revocation and shape, the mode at init, the zero-dep release, the
 /// key rule of each mode (KV-12) and the 3g items moved here (owner 2026-11-07: 3g before 3f). UNAUDITED.
@@ -225,7 +225,7 @@ contract PqzOffchainCoreTest is PqzOffchainBase {
     }
 
     function _create(uint8 mode, bytes32 v, bool fixed_) internal returns (address) {
-        (vMode, vUA, vFixed, vOwnKey) = (mode, v, fixed_, mode == 1); // OFFCHAIN: class offchain-token (CTR-PQZ-37)
+        (vMode, vUA, vFixed, vOwnKey) = (mode, v, fixed_, mode == 1); // OFFCHAIN: class offchain-token (CTR-PQZ-0037)
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
         (vMode, vUA, vFixed, vOwnKey) = (0, bytes32(0), false, false);
         return factory.createToken(
@@ -340,7 +340,7 @@ contract PqzOffchainCoreTest is PqzOffchainBase {
         assertFalse(proven, "unproven");
     }
 
-    /// CTR-UA-43: an `offchain-token` record of the token stored without its proof.
+    /// CTR-UA-0043: an `offchain-token` record of the token stored without its proof.
     function _unprovenScoped(NormalPqzToken t, bytes memory pk, uint8 seed) internal returns (bytes32 ua) {
         ua = _mldsaUA(seed);
         _scopedOn(reg, ua, address(t), pk, false, false);
@@ -381,7 +381,7 @@ contract PqzOffchainCoreTest is PqzOffchainBase {
         tok.mtxShield(dan, 5);
     }
 
-    /// An unproven auditor at init: OFFCHAIN (`offchain-token`: its key is not read at init, CTR-UA-43) passes,
+    /// An unproven auditor at init: OFFCHAIN (`offchain-token`: its key is not read at init, CTR-UA-0043) passes,
     /// PRECOMPILE refused.
     function test_auditor_unproven_offchain() public {
         aud = _unprovenUA(_pk(43), 43);
@@ -398,7 +398,7 @@ contract PqzOffchainCoreTest is PqzOffchainBase {
     // ------------------------------------------------------------------ I4: the ciphertexts in both modes
 
     /// The same op 1 on a PRECOMPILE and an OFFCHAIN token from the same state: the op blob, the entry, the credit and the
-    /// account are identical (never lose ciphertext, CTR-PQZ-07).
+    /// account are identical (never lose ciphertext, CTR-PQZ-0007).
     function test_ciphertexts_sameInBothModes() public {
         (IPqzToken.PqzTransferArgs memory a, bytes memory st) = _op();
         (IPqzToken.PqzTransferArgs memory a2,) = _op1Of(tok, alice, bob, 5, true);
@@ -439,7 +439,7 @@ contract PqzOffchainCoreTest is PqzOffchainBase {
         uint256 snap = vm.snapshotState();
         off.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", sv);
         vm.revertToState(snap);
-        _scoped(bob, address(off), _spk(0x7001), false); // the token's scope rotates (CTR-UA-43)
+        _scoped(bob, address(off), _spk(0x7001), false); // the token's scope rotates (CTR-UA-0043)
         vm.expectRevert(_mismatch(3));
         off.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", sv);
     }

@@ -85,7 +85,7 @@ fn table_groups_purposes_constants() {
         assert_eq!(group_tag_string(g).unwrap(), r["tag"]);
         assert_eq!(hx(&group_tag(g).unwrap()), r["GROUP"]);
     }
-    // 16 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-44); `pop` has two versions (v1 legacy, v2 portable), every other purpose is v1
+    // 16 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044); `pop` has two versions (v1 legacy, v2 portable), every other purpose is v1
     assert_eq!(arr(&k, "purposes").len(), PURPOSES.len() + 1);
     for r in arr(&k, "purposes") {
         let (p, v) = (
@@ -299,8 +299,8 @@ fn structures() {
     }
 }
 
-/// governance T14: `governance_bit` against the file on disk, every row (a stale compiled-in copy fails here), and none past bit 32 (CTR-GOV-31: bit 32 `AUDITOR`; round 3s: bit 28 `KYC`; CTR-DEX-32: bit 29 `CLOSED_MARKETS`; round 3zb + 3zc: bits 30 `BURNER`, 31 `SUPPLY_CAP_ADJUSTABLE`)
-/// (ua-mtx-merge T34: bit 22 `OPERATOR_TRANSFER`, CTR-GOV-20; T39 / T41: bit 23 `TAX`; 3h T61: bit 24 `PQZ_PROOF`; 3l: bits 25-27,
+/// governance T14: `governance_bit` against the file on disk, every row (a stale compiled-in copy fails here), and none past bit 32 (CTR-GOV-0031: bit 32 `AUDITOR`; round 3s: bit 28 `KYC`; CTR-DEX-0032: bit 29 `CLOSED_MARKETS`; round 3zb + 3zc: bits 30 `BURNER`, 31 `SUPPLY_CAP_ADJUSTABLE`)
+/// (ua-mtx-merge T34: bit 22 `OPERATOR_TRANSFER`, CTR-GOV-0020; T39 / T41: bit 23 `TAX`; 3h T61: bit 24 `PQZ_PROOF`; 3l: bits 25-27,
 /// the hybrids' wrap controls).
 #[test]
 fn governance_bits_rows() {
@@ -310,7 +310,7 @@ fn governance_bits_rows() {
     );
     let v: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let rows = v["bits"].as_array().unwrap();
-    assert_eq!(rows.len(), 33); // 3l: 24 -> 28 (bit 24 was already in the file; 25, 26, 27); round 3s: -> 29 (bit 28 KYC); CTR-DEX-32: -> 30 (bit 29 CLOSED_MARKETS); 3zb + 3zc: -> 32 (30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE); CTR-GOV-31: -> 33 (32 AUDITOR)
+    assert_eq!(rows.len(), 33); // 3l: 24 -> 28 (bit 24 was already in the file; 25, 26, 27); round 3s: -> 29 (bit 28 KYC); CTR-DEX-0032: -> 30 (bit 29 CLOSED_MARKETS); 3zb + 3zc: -> 32 (30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE); CTR-GOV-0031: -> 33 (32 AUDITOR)
     for bit in 0..=255u8 {
         match (rows.get(bit as usize), governance_bit(bit)) {
             (Some(row), Some(ours)) => assert_eq!(

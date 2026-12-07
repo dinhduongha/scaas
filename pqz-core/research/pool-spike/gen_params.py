@@ -46,10 +46,10 @@ Q = BITS = LABEL = SET = TAG = VARIANT = None
 M4 = [[5, 7, 1, 3], [4, 6, 1, 1], [1, 3, 5, 7], [1, 1, 4, 6]]
 # the full rounds ePrint 2026/306 skips through Poseidon2's external layer at t = 16 (about t / 4)
 P2_SKIP = 4
-# the pool spec's tags (PQP-11): sponge 1-6, 8 (1, 2 also in the spike's earlier forms); tagged compressions 7, 9-12
+# the pool spec's tags (PQP-0011): sponge 1-6, 8 (1, 2 also in the spike's earlier forms); tagged compressions 7, 9-12
 SPONGE_TAGS = {1, 2, 3, 4, 5, 6, 8}
 TCOMPRESS_TAGS = [7, 9, 10, 11, 12]
-# Codex RR-18: the sponge cases as (tag, input length): PQP-11's uses (leaf 19, CREATOR nullifier 8, address 8, amount
+# Codex RR-18: the sponge cases as (tag, input length): PQP-0011's uses (leaf 19, CREATOR nullifier 8, address 8, amount
 # commitment 10, association leaf 8, label 1, H_8 8) and the spike's earlier leaf (26) and LINEAGE nullifier (16)
 SPONGE_CASES = sorted([(1, 19), (2, 8), (3, 8), (4, 10), (5, 8), (6, 1), (8, 8), (1, 26), (2, 16)])
 # the tree rows: the empty root and the roots after 1..5 inserts
@@ -535,7 +535,7 @@ def kat_check(hp):
         o = perm(r["x"] + [(r["y"][i] + cap[i]) % Q for i in range(8)])
         if r["capacity"] != cap or [(o[i] + r["x"][i]) % Q for i in range(8)] != r["output"]:
             bad.append(f"{path}: tcompress row {k}")
-    # Codex ALL-25: the exact tag set of the pool spec (PQP-11), so a dropped row is refused, not skipped
+    # Codex ALL-25: the exact tag set of the pool spec (PQP-0011), so a dropped row is refused, not skipped
     if {r["tag"] for r in kat["sponge"]} != SPONGE_TAGS:
         bad.append(f"{path}: sponge tags {sorted({r['tag'] for r in kat['sponge']})}, want {sorted(SPONGE_TAGS)}")
     if sorted(r["tag"] for r in kat.get("tcompress", [])) != TCOMPRESS_TAGS:

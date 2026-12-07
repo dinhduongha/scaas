@@ -3,8 +3,8 @@ pragma solidity ^0.8.24;
 
 import {PqzPoolDigest} from "../../src/pqz/pool/PqzPoolTypes.sol";
 
-/// The two forwarded entries exactly as CTR-GOV-34 names them: a test stub standing in for both pool tokens (the router-only
-/// release, CTR-GOV-34's Change of 2026-12-02 (c)); it records the arguments it decoded, and nothing else.
+/// The two forwarded entries exactly as CTR-GOV-0034 names them: a test stub standing in for both pool tokens (the router-only
+/// release, CTR-GOV-0034's Change of 2026-12-02 (c)); it records the arguments it decoded, and nothing else.
 contract PoolExcludeStub {
     uint256 public calls;
     uint64 public depositNo;

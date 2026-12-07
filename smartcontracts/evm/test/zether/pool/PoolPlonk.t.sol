@@ -6,7 +6,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {PoolVerifierTwin, CostlyPrecompile} from "./harness/PoolVerifierTwin.sol";
 
-/// @notice zether-pool L2 Task 7 (ZAP-35, ZAP-36, ZAP-37, ZAP-70): the PLONK verifier on the circuits without a
+/// @notice zether-pool L2 Task 7 (ZAP-0035, ZAP-0036, ZAP-0037, ZAP-0070): the PLONK verifier on the circuits without a
 ///         committed value, over L0's test-SRS proofs. UNAUDITED.
 contract PoolPlonkTest is Test {
     /// Measured (old: the spike's 487,432, its own key of domain 2^13 and six inputs; this verify reads circuit 0's key
@@ -93,7 +93,7 @@ contract PoolPlonkTest is Test {
         }
     }
 
-    /// ZAP-36: `nf + r` hashed raw while the arithmetic reduces it; live without the check (L0's reference).
+    /// ZAP-0036: `nf + r` hashed raw while the arithmetic reduces it; live without the check (L0's reference).
     function test_refusesAliasNullifier() public {
         uint8[2] memory ids = [16, 0];
         for (uint256 i; i < 2; ++i) {
@@ -124,7 +124,7 @@ contract PoolPlonkTest is Test {
         }
     }
 
-    /// ZAP-36's identity, which EIP-2537 accepts as a valid input: refused before any precompile call, so at each point
+    /// ZAP-0036's identity, which EIP-2537 accepts as a valid input: refused before any precompile call, so at each point
     /// position the refusal costs less than one G1MSM of `B` (32 points, about 200,000 gas) would.
     function test_identityRefusedBeforePrecompiles() public {
         (uint256[] memory pub, bytes memory proof) = _row(0);

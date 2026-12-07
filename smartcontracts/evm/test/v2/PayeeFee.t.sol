@@ -23,7 +23,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Payee fee (CTR-MTX-05, CTR-MTX-06): the payer's `UAMetaTransfer` runs untouched, the payee's co-signed
+/// Payee fee (CTR-MTX-0005, CTR-MTX-0006): the payer's `UAMetaTransfer` runs untouched, the payee's co-signed
 /// `UAPayeeFee` moves `fee` from the payee in the same transaction. ua-mtx-merge T2: the one `mtxPayWithPayeeFee`
 /// (today's `uaPayReceiverFee`), here with native payer and payee (EOAs signing with their own keys, ids padded); the
 /// address `MetaTransfer` / `ReceiverFee` form and this file as it stood are in legacy/ua-mtx-merge/.
@@ -342,7 +342,7 @@ contract PayeeFeeTest is Test {
 
     /// The `UAPayeeFee` typehash and domain are pinned independently of the contract. ua-mtx-merge T2, meaning: the
     /// token's payee-fee struct is `UAPayeeFee` (R21); the address `ReceiverFee` pin stays
-    /// (legacy, no entry), and so does `UAReceiverFee`'s, the name before the payee-fee rename (CTR-MTX-86).
+    /// (legacy, no entry), and so does `UAReceiverFee`'s, the name before the payee-fee rename (CTR-MTX-0086).
     function test_payeeFeeDigestIsPinned() public view {
         assertEq(
             keccak256(
@@ -360,7 +360,7 @@ contract PayeeFeeTest is Test {
             ),
             0xb12d2a080dcf6d9edea1a63b0fd3a59ebffa656c929d21f676d1f1507c75021a
         );
-        // owner 2026-11-12 (CTR-MTX-86): the struct is `UAPayeeFee`, the same members
+        // owner 2026-11-12 (CTR-MTX-0086): the struct is `UAPayeeFee`, the same members
         assertEq(
             keccak256(
                 "UAPayeeFee(UAMetaTransfer payment,uint256 fee,address feeRecipient,uint256 validUntil)"
@@ -400,7 +400,7 @@ contract PayeeFeeTest is Test {
         assertEq(t.payeeFeeDigest(x, 3e6, feeTo, 1_800_000_060), expected);
     }
 
-    /// Owner 2026-11-12 (CTR-MTX-86): the names before the payee-fee rename have no entry. The same calldata under the old
+    /// Owner 2026-11-12 (CTR-MTX-0086): the names before the payee-fee rename have no entry. The same calldata under the old
     /// selectors finds no function (`mtxPayReceiverFee` 0x0de1ca2d, `receiverFeeDigest` 0x7c4fa261); under the new ones
     /// it runs (positive control); a payee signature under the old struct name is refused.
     function test_oldReceiverFeeNamesHaveNoEntry() public {

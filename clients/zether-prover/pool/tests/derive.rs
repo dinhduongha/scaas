@@ -55,7 +55,7 @@ fn derive_rows_decode_here() {
 }
 
 /// Review R2-4 (Fable): the pool crate's `zether_ua` equals `zether-prover`'s `ua_of` on the keys `derive.json` pins
-/// (CTR-UA-22); a drift would refuse every honest hidden withdraw.
+/// (CTR-UA-0022); a drift would refuse every honest hidden withdraw.
 #[test]
 fn zether_ua_equals_the_provers() {
     let path = concat!(

@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
@@ -42,22 +42,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -86,29 +86,29 @@ must keep behaviour; say so when it does not.
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 / 70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
   a path a user must take.
@@ -126,11 +126,11 @@ The meta-transaction pipeline every token uses (typed entries, envelopes, nonce 
 - `smartcontracts/evm/src/common/{MetaTxLib,FeePolicy,SaltedEIP712,SSTORE2,ERC7739Lib}.sol`
 - `smartcontracts/evm/src/factory/` (with `OpenFactoryLib.sol`, added 2026-11-25: `checkRouter`, an external `view` library
   the factory links, split out when G-3 took `OpenFactory` over its size line, under the owner's pre-approval recorded in
-  CTR-GOV-33's Change), `src/trade/ITradeToken.sol` (interface only)
+  CTR-GOV-0033's Change), `src/trade/ITradeToken.sol` (interface only)
 
 **Specifications and rules to read first:**
 - `T/docs/contracts/metatx.md`, `T/docs/contracts/token-wrappers.md`, `T/docs/contracts/asset-suite.md`
-- decisions: CTR-MTX-18, -25, -26, -28, -29, -30 and the merge rulings (spec 2026-11-04 Q1-Q7, MD-1 to MD-11); CTR-TOK-01, -05, -29, -31; CTR-GOV-28 (`chainUid` on direct entries), -30 (wrap caps); NET-ALL-22, NET-ALL-85 (service pull), NET-EVM-11
+- decisions: CTR-MTX-0018, -0025, -0026, -0028, -0029, -0030 and the merge rulings (spec 2026-11-04 Q1-Q7, MD-1 to MD-11); CTR-TOK-0001, -0005, -0029, -0031; CTR-GOV-0028 (`chainUid` on direct entries), -30 (wrap caps); NET-ALL-0022, NET-ALL-0085 (service pull), NET-EVM-0011
 - `T/smartcontracts/vectors/typed/typed_ops.json`, the typehash pins (`*TypehashIsPinned` tests), `T/smartcontracts/evm/test/vectors/erc7739_kat.json`
 
 **Invariants to check (beyond section 5):**
@@ -139,11 +139,11 @@ The meta-transaction pipeline every token uses (typed entries, envelopes, nonce 
 3. ERC-7739 nested typed data and the refusal of raw-hash ERC-1271.
 4. The module split (A admin, P pipeline / pay, T trade, W wrap, R regulated, Z Zether, Q PQZ, S PQZ state): DELEGATECALL storage, `msg.sender` read as the real sender, reentrancy across modules, return data, selector routing complete and unique.
 5. Fees: fee 0 valid everywhere; `FeePolicy`; the relay-fee router and its executor (target with code, `RelayTargetNoCode`); no fee path lets a relayer take more than signed.
-6. CTR-TOK-01: only contracts call `approve`, are spenders or call `transferFrom`; an EOA never holds or grants an allowance.
-7. Wrap and unwrap on every path move `totalWrapped`; `maxWrapSupply <= maxSupply` when both non-zero; cap changes delayed by `grantDelay`, carry `chainUid`, floor `>= totalWrapped()` / `>= totalSupply()`; wrap / unwrap limit windows (CTR-TOK-31); `reserveValue()`.
-8. Factory: chain-neutral releases (CTR-TOK-29: one address per release on every chain, chain values in each clone's code), the catalogue, CREATE3, `initialize` cannot be front-run or re-run, the EIP-1167 clone with appended data, `ChainEnvCode`.
+6. CTR-TOK-0001: only contracts call `approve`, are spenders or call `transferFrom`; an EOA never holds or grants an allowance.
+7. Wrap and unwrap on every path move `totalWrapped`; `maxWrapSupply <= maxSupply` when both non-zero; cap changes delayed by `grantDelay`, carry `chainUid`, floor `>= totalWrapped()` / `>= totalSupply()`; wrap / unwrap limit windows (CTR-TOK-0031); `reserveValue()`.
+8. Factory: chain-neutral releases (CTR-TOK-0029: one address per release on every chain, chain values in each clone's code), the catalogue, CREATE3, `initialize` cannot be front-run or re-run, the EIP-1167 clone with appended data, `ChainEnvCode`.
 9. Pay records: `payNo` as `bytes32`, `PayMeta.save`, the service pull.
-10. **The factory's G-1 and G-3** (added 2026-11-26; Changes of 2026-11-24 under CTR-GOV-33; G-9, G-10 of the re-review):
+10. **The factory's G-1 and G-3** (added 2026-11-26; Changes of 2026-11-24 under CTR-GOV-0033; G-9, G-10 of the re-review):
    every creation path (`_create`, `createDex`, `createInstance`) indexes the instance before its initializer runs, so
    `registryFor(target)` names one registry for the whole creation transaction (a revert unwinds both); `configureChain`
    checks the router through `OpenFactoryLib.checkRouter` (its code hash the admin's, not 0 or the empty hash; `chainUid()`
@@ -172,18 +172,18 @@ The meta-transaction pipeline every token uses (typed entries, envelopes, nonce 
   matrix (`2026-11-26-round-matrix.sh` and its summary)
 - `T/smartcontracts/evm/size-baseline/` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CTR-MTX-18, -25, -26, -28 to -30, the merge rulings Q1-Q7 and MD-1 to MD-11, CTR-TOK-01, -05, -29, -31, CTR-GOV-28, -30, NET-ALL-22, -85, NET-EVM-11 one by one in `src/metatx/`, `src/common/{MetaTxLib,FeePolicy,SaltedEIP712,SSTORE2,ERC7739Lib}.sol` and `src/factory/`; `docs/contracts/metatx.md`, `token-wrappers.md`, `asset-suite.md` BUILT rows with tests; CTR-GOV-33's factory Changes (G-1, G-3; invariant 10). |
+| 1 | Conformance | CTR-MTX-0018, -0025, -0026, -0028 to -0030, the merge rulings Q1-Q7 and MD-1 to MD-11, CTR-TOK-0001, -0005, -0029, -0031, CTR-GOV-0028, -0030, NET-ALL-0022, -0085, NET-EVM-0011 one by one in `src/metatx/`, `src/common/{MetaTxLib,FeePolicy,SaltedEIP712,SSTORE2,ERC7739Lib}.sol` and `src/factory/`; `docs/contracts/metatx.md`, `token-wrappers.md`, `asset-suite.md` BUILT rows with tests; CTR-GOV-0033's factory Changes (G-1, G-3; invariant 10). |
 | 2 | Cryptography | EIP-712 domain separation per contract (`SaltedEIP712`: name, version, chainId, verifyingContract, salt = `chainUid`); typehash strings and nested struct encoding (`CancelOrder(TradeOrder)`, `ReceiverFee(MetaTransfer)`, `RelayFee`, `WrapOrder`); `MetaTxLib.canon` zeroing the unbound `relayer` / `feeRecipient`; ERC-7739 nested typed data and the raw-hash ERC-1271 refusal (`ERC7739Lib.sol`); the CREATE3 / clone salt and the appended chain data (`ChainEnvCode`) as a binding to the chain. |
-| 3 | Security | One intent runs once (typed entries vs the generic execute, two entries, two modules); nonce lanes and `cancelNonce`; a relayer altering a fee or recipient; front-running `initialize` on a clone; role checks on cap changes with `grantDelay` and `chainUid`; CTR-TOK-01 (no EOA allowance). |
-| 4 | Rules that do not bend | Every `mtx*` relayable with fee 0 (`FeePolicy`); explicit parameters on every typed entry; no EIP-7702 path in the meta-tx signer checks; nothing upgradable (the factory catalogue only adds releases); one address per release on every chain (CTR-TOK-29); no chain assumption in `FeePolicy` or the relay-fee router. |
-| 5 | Secrets and privacy | Pay records (`payNo`, `PayMeta.save`): business identifiers in clear (ARCH-POS-17); what a public observer learns from `RelayFeeRouter` events. |
-| 6 | Robustness and denial of service | Batch sizes, module loops, the relay-fee router's executor call (`RelayTargetNoCode`), griefing of a nonce lane, wrap / unwrap limit windows that one user can exhaust for others (CTR-TOK-31, R10 accepted), the largest typed op within 2^24 and EIP-8037. |
+| 3 | Security | One intent runs once (typed entries vs the generic execute, two entries, two modules); nonce lanes and `cancelNonce`; a relayer altering a fee or recipient; front-running `initialize` on a clone; role checks on cap changes with `grantDelay` and `chainUid`; CTR-TOK-0001 (no EOA allowance). |
+| 4 | Rules that do not bend | Every `mtx*` relayable with fee 0 (`FeePolicy`); explicit parameters on every typed entry; no EIP-7702 path in the meta-tx signer checks; nothing upgradable (the factory catalogue only adds releases); one address per release on every chain (CTR-TOK-0029); no chain assumption in `FeePolicy` or the relay-fee router. |
+| 5 | Secrets and privacy | Pay records (`payNo`, `PayMeta.save`): business identifiers in clear (ARCH-POS-0017); what a public observer learns from `RelayFeeRouter` events. |
+| 6 | Robustness and denial of service | Batch sizes, module loops, the relay-fee router's executor call (`RelayTargetNoCode`), griefing of a nonce lane, wrap / unwrap limit windows that one user can exhaust for others (CTR-TOK-0031, R10 accepted), the largest typed op within 2^24 and EIP-8037. |
 | 7 | Failure handling | Named errors; no partial state after a failed module call; reentrancy across modules and through the relay executor; return-data bubbling; a failed fee transfer after the operation ran. |
 | 8 | Consistency across languages and layers | Every typehash and digest equal to `T/smartcontracts/vectors/typed/typed_ops.json`, `test/vectors/erc7739_kat.json`, `metatx_kat.json`, and to what clientkeys `evm.js` / `metaop.js`, `ua-rs` `wallet/eip712.rs` and the SDK `op/` build; `mtxSelectors()` equal the node's `typed.rs` / `guard.rs` rows and `selector_audit/` in both directions. |
 | 9 | Contract specifics | The module split (A, P, T, W, R, Z, Q, S): DELEGATECALL storage, `msg.sender`, selector routing complete and unique; layout pins `test/v2/layout/NormalToken.json`, `WrappedToken.json`, `namespaces.json`; typehash pins; the size gate (`WrappedPqzToken` in `_above64KiB`); gas pins with old -> new figures; the factory catalogue and EIP-1167 clones; the `OpenFactoryLib` link (invariant 10). |
@@ -226,5 +226,5 @@ refusal that blocks a legitimate user, a missing check with a defence elsewhere;
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

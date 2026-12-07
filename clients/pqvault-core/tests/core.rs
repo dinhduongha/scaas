@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `pqvault-core` without a chain (plan V10): P1 before any other work (no SDK call recorded by a test seam), a pending or an
-//! unverified vault never unlocked, the dependency rule (C1, CLI-PQV-01), and no key byte in the crate's public surface.
+//! unverified vault never unlocked, the dependency rule (C1, CLI-PQV-0001), and no key byte in the crate's public surface.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -167,7 +167,7 @@ fn info() -> VaultInfo {
     }
 }
 
-/// P1 (CLI-PQV-06): a 12-word set, a native key and a classical kind are refused before any SDK call; the positive control (a
+/// P1 (CLI-PQV-0006): a 12-word set, a native key and a classical kind are refused before any SDK call; the positive control (a
 /// PQ kind of the 24-word set) passes P1 and reaches the seam.
 #[tokio::test(flavor = "multi_thread")]
 async fn p1_refusals_before_any_call() {
@@ -308,7 +308,7 @@ async fn pending_and_unverified_never_unlock() {
     assert!(rec.0.lock().unwrap().is_empty());
 }
 
-/// CLI-PQV-01: `scaas-sdk` is the only SCaaS crate the library depends on (`cargo tree -e normal --depth 1`).
+/// CLI-PQV-0001: `scaas-sdk` is the only SCaaS crate the library depends on (`cargo tree -e normal --depth 1`).
 #[test]
 fn depends_on_the_sdk_only() {
     let out = std::process::Command::new(env!("CARGO"))
@@ -342,7 +342,7 @@ fn depends_on_the_sdk_only() {
     }
 }
 
-/// C1 (CLI-PQV-12): the library never calls the SDK's test entries that take or give key bytes, and no public item of it
+/// C1 (CLI-PQV-0012): the library never calls the SDK's test entries that take or give key bytes, and no public item of it
 /// carries a key: every key is an `AppKey` handle in a private field (a scan of `src/`).
 #[test]
 fn no_key_bytes_in_the_surface() {
@@ -400,7 +400,7 @@ fn migration_plan_and_warning() {
     assert!(p.warning.contains("stay on chain") && p.warning.contains("changed at its service"));
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (2)): `generate_passphrase` gives 6 BIP-39 English words, drawn below the SDK, with no
+/// Owner 2026-11-22 (CLI-PQV-0015 (2)): `generate_passphrase` gives 6 BIP-39 English words, drawn below the SDK, with no
 /// network call.
 #[tokio::test(flavor = "multi_thread")]
 async fn generated_passphrase_is_six_bip39_words() {
@@ -423,7 +423,7 @@ async fn generated_passphrase_is_six_bip39_words() {
     assert!(rec.0.lock().unwrap().is_empty());
 }
 
-/// CTR-PQV-18: the vector row `createTreeKem` (shared0's create record with groupMode 1, signed by its creator) is
+/// CTR-PQV-0018: the vector row `createTreeKem` (shared0's create record with groupMode 1, signed by its creator) is
 /// `ChainUnverified` at verify before any SDK call; the control, the same record with groupMode 0, reaches the seam's
 /// signature check.
 #[tokio::test(flavor = "multi_thread")]

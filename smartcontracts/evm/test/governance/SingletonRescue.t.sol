@@ -12,7 +12,7 @@ import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {HookLeg} from "../zether/ZetherWrapped.t.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
-/// CTR-GOV-26 (owner 2026-11-12): `rescue(asset)` on the chain singletons `UARegistry`, `OpenFactory`, `GovernanceRouter`,
+/// CTR-GOV-0026 (owner 2026-11-12): `rescue(asset)` on the chain singletons `UARegistry`, `OpenFactory`, `GovernanceRouter`,
 /// `RelayFeeRouter`, `PqChat` and `PqVault` (PqVault plan V3), each holding nothing by design. Anyone; the whole balance of an ERC-20 or (`address(0)`)
 /// the native coin to `RescueLib.SCAAS_DEV_RESCUE`, `IRescuable.Rescued`; the native coin refused to a designator there.
 contract SingletonRescueTest is PqChatBase {

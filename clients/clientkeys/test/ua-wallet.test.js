@@ -323,7 +323,7 @@ test("nonce map is the 512-bit map", () => {
 });
 
 test("unbound relayer / feeRecipient hashed as zero in every mode struct", () => {
-  // ua-mtx-merge (CTR-MTX-30, R46): the token's address `MetaTransfer` and `ReceiverFee` left; `UABurn` is the op struct
+  // ua-mtx-merge (CTR-MTX-0030, R46): the token's address `MetaTransfer` and `ReceiverFee` left; `UABurn` is the op struct
   const want = new Set(["MetaTransaction", "UAMetaTransaction", "UAMetaTransfer", "UABurn", "UAPayeeFee"]);
   const have = new Set();
   for (const r of S.typed.canon) {
@@ -586,7 +586,7 @@ test("msig rows: minimal sets signed at both levels, non-minimal and unsorted se
     if (m.refused) assert.throws(call, (e) => e.code === m.refused, m.case);
     else assert.equal(hex(call()), m.memberSigs, m.case);
   }
-  // CTR-UA-74: an msig member slot's sig is that member's version tag (versionOf); every other byte as without it
+  // CTR-UA-0074: an msig member slot's sig is that member's version tag (versionOf); every other byte as without it
   const m = S.msig.find((x) => !x.refused && x.slots.some((s) => s.members));
   const out = U.msigMemberSigs({
     ua: B(m.ua),
@@ -796,7 +796,7 @@ test("rs_signatures.json: ua-rs signatures (Falcon, hedged ML-DSA, randomized SL
   assert.ok(RS.rows.every((r) => !own.has(r.signature)));
 });
 
-// CTR-UA-46 (pqvault plan R2): the open portable app namespace. Each app's purpose from its id, the typed digest of its record, the
+// CTR-UA-0046 (pqvault plan R2): the open portable app namespace. Each app's purpose from its id, the typed digest of its record, the
 // single keys' uaMsg, an msig's member digest and its derived members' signatures, a native member's ECDSA over the typed digest
 // itself; appId 0 refused; ua-rs's signatures of the randomized kinds (rs_signatures.json appRows) verify here, role pop.
 test("portableApp: app purposes, records, member digests, native members, ua-rs app signatures", () => {
@@ -870,7 +870,7 @@ test("portable record purposes follow the contract", async () => {
   const kinds = sol("UAKinds.sol");
   const body = core.slice(core.indexOf("function _portablePurpose")).split("revert")[0];
   const names = [...body.matchAll(/UAKinds\.(PURPOSE_[A-Z0-9_]+)/g)].map((m) => m[1]);
-  // ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 5 -> 6, PURPOSE_PAYMENT_KEM
+  // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 5 -> 6, PURPOSE_PAYMENT_KEM
   assert.equal(names.length, 6, names.join());
   const tag = (n) =>
     hex(keccak_256(new TextEncoder().encode(kinds.match(new RegExp(`constant ${n} = keccak256\\("([^"]+)"\\)`))[1])));
@@ -882,7 +882,7 @@ test("portable record purposes follow the contract", async () => {
   for (const t of ua.PORTABLE_RECORD_TAGS) assert.equal(U.sigRole(t), "pop");
 });
 
-// T21 L01 (CTR-UA-44): an updated msig signs only with enabled slots. The sign.json msig rows with every slot enabled give the
+// T21 L01 (CTR-UA-0044): an updated msig signs only with enabled slots. The sign.json msig rows with every slot enabled give the
 // same bytes (positive control); a used slot disabled, at either level, is Argument before anything is signed.
 test("msigMemberSigs refuses a disabled slot at either level", () => {
   let outer = 0,

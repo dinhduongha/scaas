@@ -19,7 +19,7 @@ contract PoolTreeHarness {
         return ZetherPoolLib._rootKnown(root);
     }
 
-    /// The deposit side of ZAP-12: the label pushed, then its association leaf.
+    /// The deposit side of ZAP-0012: the label pushed, then its association leaf.
     function pushLabel(bytes32 label) external {
         ZetherPoolStore.$().depositLabels.push(label);
         ZetherPoolLib._assocInsert(label);

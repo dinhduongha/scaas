@@ -8,7 +8,7 @@ pragma solidity ^0.8.24;
 ///         an ordinary failure (empty return data). 500 k: a transfer into a fresh account is ~130 k, a hook token
 ///         needs room above that; the bound, not the exact figure, is what keeps a verify funded. `SafeERC20.trySafeTransfer*` semantics otherwise: success means
 ///         the call succeeded and returned nothing from an account with code, or returned exactly `true`.
-///         Under EIP-8037 (ARCH-POS-33, owner 2026-11-30) `TOKEN_GAS` caps the call's REGULAR gas only: the callee's
+///         Under EIP-8037 (ARCH-POS-0033, owner 2026-11-30) `TOKEN_GAS` caps the call's REGULAR gas only: the callee's
 ///         state gas comes from the transaction's reservoir first, which no call can cap (measured: a hostile token
 ///         under the cap drew 3,035,520 state gas at `tx.gas` 30 M, runs/2026-11-30-gas8037-sites-summary.txt). The total
 ///         stays bounded by the gas limit the sender sets; the node bounds it per settlement job (docs/node/dex-venue.md).

@@ -5,7 +5,7 @@ libs = ["lib"]
 auto_detect_remappings = false # only the remappings below: an installed lib's own lib/ (OZ erc4626-tests, halmos) would enter the metadata and move every CREATE2 address (KATs)
 test = "test"
 solc_version = "0.8.38"
-# Amsterdam (Glamsterdam) for every profile (owner 2026-10-21, NET-EVM-06): every chain that runs these contracts must
+# Amsterdam (Glamsterdam) for every profile (owner 2026-10-21, NET-EVM-0006): every chain that runs these contracts must
 # have it, and the SCaaS testnet has it from block 1 (Nethermind 2.2.0). A public chain is deployed only after its fork.
 # solc 0.8.38 (through Foundry 1.9.0) needs `experimental` for it. No `block.slotnum` (EIP-7843): Clique has no slot.
 evm_version = "amsterdam"
@@ -51,7 +51,7 @@ fs_permissions = [
   { access = "read-write", path = "../vectors/zether" },       # test/zether/ZetherStateVectors.t.sol (STATE_VECTORS=1)
   { access = "read-write", path = "../vectors/zether-pool" },  # test/zether/pool/PoolCreate.t.sol (POOL_VECTORS=1)
   { access = "read-write", path = "../vectors/factory" },      # test/v2/Create3Kat.t.sol (WRITE_CREATE3_KAT=true)
-  { access = "read", path = "./size-baseline" },               # script/SizeBaseline.sol (ARCH-POS-41: one file per src dir)
+  { access = "read", path = "./size-baseline" },               # script/SizeBaseline.sol (ARCH-POS-0041: one file per src dir)
   { access = "read", path = "./release-data" },                # test/pqchat/PqChatStore.t.sol (the pinned build)
   { access = "read", path = "./broadcast" },                   # script/ZetherE2E.s.sol gasSplit (the e2e broadcast)
   { access = "read", path = "./test" },                        # test/ExpectRevertLint.t.sol scans the tests

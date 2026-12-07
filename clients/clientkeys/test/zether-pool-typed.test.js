@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// zether-pool L2 Task 16 (anonymity contract spec §5, ZAP-19, ZAP-61, ZAP-85): smartcontracts/vectors/zether-pool/typed.json
+// zether-pool L2 Task 16 (anonymity contract spec §5, ZAP-0019, ZAP-0061, ZAP-0085): smartcontracts/vectors/zether-pool/typed.json
 // is what scripts/zether-pool-typed-vectors.mjs gives today; the type strings are the spec's; the nested transfer is
 // the `UAZetherTransfer` entries' `ZetherMulti`; `ctx = digest mod r`.
 import { test } from "node:test";

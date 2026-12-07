@@ -1,24 +1,24 @@
 # Internet Computer (ICP): the UA base and the token family (`ua-icp`): design
 
 **Status:** ruled by the owner 2026-12-03 (all eleven recommendations of §15 accepted; decisions
-[NET-ICP-20](../../decisions.md#net-icp-20--icp-the-owners-rulings-of-2026-12-03-on-the-ua-icp-design)), after two
-reviews and their verifications ([ARCH-POS-37](../../decisions.md#ARCH-POS-37)): four P1 and fifteen P2 rows fixed by
+[NET-ICP-0020](../../decisions/NET-ICP-0020.md)), after two
+reviews and their verifications ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)): four P1 and fifteen P2 rows fixed by
 narrowing or removing. Not committed, nothing built. Written by the spec
-writer ([ARCH-POS-36](../../decisions.md#ARCH-POS-36)) on the owner's word of 2026-12-03: write the ICP spec in
+writer ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)) on the owner's word of 2026-12-03: write the ICP spec in
 parallel; scope = the UA base and the token family, as the first round of every other family; classical Zether and PQZ on
 ICP are later rounds, as on Soroban. Every choice below marked **spec writer** stands inside the owner's rulings of §15; a
 choice an owner ruling decides cites the ruling. The normative text is
-[networks/icp.md](../../networks/icp.md) (rules NET-ICP-01 to NET-ICP-20, all SPECIFIED or PLANNED); this file holds the
+[networks/icp.md](../../networks/icp.md) (rules NET-ICP-0001 to NET-ICP-0020, all SPECIFIED or PLANNED); this file holds the
 options weighed, the reasons, the tasks, the tests, the owner's rulings and the sources. A review of this spec follows the
 skill `scaas-review` and [review.md](../../review.md); the plan follows, the owner having answered §15.
 
-**What the round is.** `ua-icp` is ICP's UA family round ([NET-ALL-84](../../networks/README.md#NET-ALL-84)). ICP has no
+**What the round is.** `ua-icp` is ICP's UA family round ([NET-ALL-0084](../../networks/README.md#NET-ALL-0084)). ICP has no
 SCaaS code yet, so the round also brings the family's first token, as NEAR's and Algorand's first round did. Later
-rounds, by the names of NET-ALL-84: `ua-portable-icp`, `zether-icp`, and a PQZ round `pqz-icp`.
+rounds, by the names of NET-ALL-0084: `ua-portable-icp`, `zether-icp`, and a PQZ round `pqz-icp`.
 
 **Inputs.** [AGENTS.md](../../../AGENTS.md) (the rules that do not bend); [networks/README](../../networks/README.md)
-(NET-ALL-01 to -04, -20 to -29, -84); [accounts.md](../../contracts/accounts.md) (CTR-UA-02, -07, -11, -12, -15, -23, -29,
--33, -35, -36); [metatx.md](../../contracts/metatx.md) (CTR-MTX-03, -04, -26, -27, -29); the node docs
+(NET-ALL-0001 to -0004, -0020 to -0029, -0084); [accounts.md](../../contracts/accounts.md) (CTR-UA-0002, -0007, -0011, -0012, -0015, -0023, -0029,
+-0033, -0035, -0036); [metatx.md](../../contracts/metatx.md) (CTR-MTX-0003, -0004, -0026, -0027, -0029); the node docs
 ([job-api](../../node/job-api.md), [submit-lanes](../../node/submit-lanes.md), [gateway](../../node/gateway.md),
 [store](../../node/store.md)) and the adapter trait `ChainAdapter` (`scaas-node/src/adapter.rs`); the `chain_uid` spec
 [2026-12-02-chain-uid-derived.md](2026-12-02-chain-uid-derived.md) §9; [key-schemes.md](../../networks/key-schemes.md);
@@ -29,35 +29,35 @@ durability). ICP facts were read on the web on 2026-12-03 (§16); a figure that 
 
 ## 0. Decisions
 
-Rows I1 to I21 answer the checklist of NET-ALL-84 in its order; I22 to I30 are ICP's own. Each row: the options weighed,
+Rows I1 to I21 answer the checklist of NET-ALL-0084 in its order; I22 to I30 are ICP's own. Each row: the options weighed,
 the choice and why, the cost if it is wrong, who decided.
 
 | # | Decision | Options | Choice and why | Cost if wrong | Who |
 |---|---|---|---|---|---|
 | I1 | Where the records live | (a) a stand-alone registry canister; (b) key records per token (NEAR: reading another contract is asynchronous there, and it is on ICP too); (c) no registry, a lazy open (a derived id commits to its key data, so a token could verify without one) | **(a)** `ua_registry`, one per network deployment. The shared answer asks for one registry per chain with chain-wide `keyHash` uniqueness; (b) repeats PQ keys of up to 2.6 KB (and 16.8 KB `bls12381-multi` records) in every token at ICP's per-second storage price; (c) cannot hold the UA-8 records or the "can spend here" rule. The price of (a) is one asynchronous call per signed entry (I23) | a slower hot path (one more round, more across subnets); (b) would be a token redesign | spec writer |
-| I2 | Registration form | — | the portable `register(kind, key_data, attrs, pop, pqz_pop, relayer)` on the CTR-UA-07 digests, named arguments (CTR-UA-36), `kind_name` (CTR-UA-35), from the first build; `ua-icp` accepts only empty `attrs`, the record type has the full layout (as Soroban's S2) | none found | owner (UA-8 P1, P2); split spec writer |
-| I3 | Kinds of the first generation | (a) classical first, PQ later (Soroban's S3); (b) every kind `scaas-ua` verifies, at once | **(b)**: `0x0100`–`0x0108`, `0x0110`–`0x0113`, `0x0120`, `0x0121`, `0x0130`–`0x0135`. ARCH-POS-18 (owner 2026-11-19, after Soroban's S3) forbids a round from disabling a kind, and ICP's limits are far above Soroban's: 40 billion instructions for `register` (an update entry), 5 billion for `authorize` (a query entry, which a calling canister runs under the query limit [S14]). `0x0141` only with a Zether token (row 13 of the checklist). T0 measures every kind against both; a kind whose `authorize` fits 40 billion and not 5 makes `authorize` an update entry; one over 40 billion goes to the owner with numbers | a kind found over the limit at T0 waits for the owner | owner (ARCH-POS-18); list spec writer |
+| I2 | Registration form | — | the portable `register(kind, key_data, attrs, pop, pqz_pop, relayer)` on the CTR-UA-0007 digests, named arguments (CTR-UA-0036), `kind_name` (CTR-UA-0035), from the first build; `ua-icp` accepts only empty `attrs`, the record type has the full layout (as Soroban's S2) | none found | owner (UA-8 P1, P2); split spec writer |
+| I3 | Kinds of the first generation | (a) classical first, PQ later (Soroban's S3); (b) every kind `scaas-ua` verifies, at once | **(b)**: `0x0100`–`0x0108`, `0x0110`–`0x0113`, `0x0120`, `0x0121`, `0x0130`–`0x0135`. ARCH-POS-0018 (owner 2026-11-19, after Soroban's S3) forbids a round from disabling a kind, and ICP's limits are far above Soroban's: 40 billion instructions for `register` (an update entry), 5 billion for `authorize` (a query entry, which a calling canister runs under the query limit [S14]). `0x0141` only with a Zether token (row 13 of the checklist). T0 measures every kind against both; a kind whose `authorize` fits 40 billion and not 5 makes `authorize` an update entry; one over 40 billion goes to the owner with numbers | a kind found over the limit at T0 waits for the owner | owner (ARCH-POS-0018); list spec writer |
 | I4 | PQ verifier | host function (none on ICP); pure Rust in wasm | **pure Rust in wasm, the `scaas-ua` verifiers** (`ml-dsa` 0.1.2, `slh-dsa`, `falcon-rs` round 3 with `fpemu`, no float instructions needed). Instruction cost: not known for ICP; the research note assumed about 10 million for a classical check; a third-party figure for ML-DSA-65 on Soroban's wasm is 77.5 million; T0 measures all | a kind over 5 billion makes `authorize` an update entry (one more state-changing message per operation) | spec writer |
-| I5 | SDK, toolchain, network pins | — | Rust 1.100.1, `wasm32-unknown-unknown`; `ic-cdk` 0.20.3 (2026-09-15); `candid` 0.10.41 (2026-11-19); `ic-stable-structures` 0.7.2 (2025-09-22); PocketIC server and crate 16.1.0 (2026-10-08). `ic-agent` 0.50.0 (2026-11-20) is 13 days old today: the plan takes it once it is 14 days old (ARCH-POS-30), else 0.49.3 | a pin moves before the plan | spec writer |
-| I6 | UA ledger in tokens | (a) a separate `ua → balance` map with `ua_*` views (EVM, Soroban); (b) a `Holder` enum in every entry (NEAR); (c) the ICRC-1 account `(token canister, subaccount = UA id)` | **(c)**. ICRC-1 accounts already are `(principal, 32-byte subaccount)`; a canister principal cannot send ingress, so no key signs for those accounts; standard tooling reads the balance and the log; the supply needs no pool correction; a native transfer to the account credits the UA instead of burning (NET-ALL-12). Display stays the URN (NET-ALL-21) | none found; (a) is the fallback | spec writer |
-| I7 | Replay protection | (a) lanes never pruned; (b) lanes pruned after the horizon | **(a)** `(ua, lane) → next nonce`, kept for good, their storage prepaid by the writer (I25); a payment on any lane of its payer, the rule every family takes in its round; the lane nonce is the only replay guard and a payment id may be paid many times (CTR-MTX-31; an earlier draft's pay-once `(payer, pay_ref)` rule contradicted it and is gone). NET-ALL-01 holds by construction | storage grows with lanes; (b) is a later optimisation | spec writer |
+| I5 | SDK, toolchain, network pins | — | Rust 1.100.1, `wasm32-unknown-unknown`; `ic-cdk` 0.20.3 (2026-09-15); `candid` 0.10.41 (2026-11-19); `ic-stable-structures` 0.7.2 (2025-09-22); PocketIC server and crate 16.1.0 (2026-10-08). `ic-agent` 0.50.0 (2026-11-20) is 13 days old today: the plan takes it once it is 14 days old (ARCH-POS-0030), else 0.49.3 | a pin moves before the plan | spec writer |
+| I6 | UA ledger in tokens | (a) a separate `ua → balance` map with `ua_*` views (EVM, Soroban); (b) a `Holder` enum in every entry (NEAR); (c) the ICRC-1 account `(token canister, subaccount = UA id)` | **(c)**. ICRC-1 accounts already are `(principal, 32-byte subaccount)`; a canister principal cannot send ingress, so no key signs for those accounts; standard tooling reads the balance and the log; the supply needs no pool correction; a native transfer to the account credits the UA instead of burning (NET-ALL-0012). Display stays the URN (NET-ALL-0021) | none found; (a) is the fallback | spec writer |
+| I7 | Replay protection | (a) lanes never pruned; (b) lanes pruned after the horizon | **(a)** `(ua, lane) → next nonce`, kept for good, their storage prepaid by the writer (I25); a payment on any lane of its payer, the rule every family takes in its round; the lane nonce is the only replay guard and a payment id may be paid many times (CTR-MTX-0031; an earlier draft's pay-once `(payer, pay_ref)` rule contradicted it and is gone). NET-ALL-0001 holds by construction | storage grows with lanes; (b) is a later optimisation | spec writer |
 | I8 | Relayer binding | — | `relayer` empty = any caller; else it equals the caller the IC authenticated (the ingress sender or a calling canister). The fee in the token may be 0 on every entry | none found | shared answer (owner) |
 | I9 | Who may receive | — | only a UA the registry says can spend on this network (`receivable`: registered, kind enabled, `pop` checked, an `msig` with enough verifiable weight); a transfer to a UA account asks the registry first (I23) | — | shared answer (owner) |
-| I10 | `msig` members | derived kinds only; plus the native `icp-principal` | **the enabled derived kinds, plus `icp-principal`**, which authorises by being the caller of the entry (NEAR's predecessor rule); the stored-signature rule (minimal, `T ≥ N`) as CTR-UA-07 | a native member must submit the call itself | spec writer |
+| I10 | `msig` members | derived kinds only; plus the native `icp-principal` | **the enabled derived kinds, plus `icp-principal`**, which authorises by being the caller of the entry (NEAR's predecessor rule); the stored-signature rule (minimal, `T ≥ N`) as CTR-UA-0007 | a native member must submit the call itself | spec writer |
 | I11 | Storage, expiry, archival | wasm heap (4 GiB, persists while nothing upgrades) / stable memory (500 GiB) | **stable memory** for records, balances, lanes and the log (`ic-stable-structures`); the heap for caches. Nothing expires and nothing is archived; a `bls12381-multi` record (about 12.6 KB of key data) is far below every limit. ICP's "rent" is the cycles rule, I25 | — | spec writer |
 | I12 | Who pays fees and storage | (a) the canister, funded by its operator, with an ICRC-1 token fee to the operator; (b) the caller, from prepaid cycles credit in the canister | **(b)**, §6. It is the shared answer (the relayer pays; users and UAs need no native coin) made to hold on a reverse-gas chain: honest use and stored bytes pay for themselves, the registry's part included. Neither option stops someone from burning a canister's liquid cycles, and one path is free under both (§6) | (a) is simpler | owner 2026-12-03 (Q2); mechanism spec writer |
 | I13 | Classical Zether | — | its own later round, `zether-icp`; PLANNED; kind `0x0141` disabled until then | — | owner 2026-12-03 |
 | I14 | PQZ | — | its own later round, `pqz-icp`; PLANNED with the measured fit (§12); until `ua-portable-icp` no PQZ attribute is stored at all, and no PQZ ciphertext exists on ICP, so the never-lose rule is met vacuously in this round | — | owner 2026-12-03 |
-| I15 | Code authority | — | a key account signs with its own key. ICP's ways to hand authority to code: a controller (removed, I22), an ingress delegation chain (the IC checks it and shows the canister only the delegating principal; a native holder's own choice, as a session key anywhere), a canister signature (a principal that *is* code: it is a canister-held account, never a key account's delegate). A UA is a key, never code. NET-ALL-83 gains no ICP analogue | — | owner (D1–D5, 2026-10-30) |
+| I15 | Code authority | — | a key account signs with its own key. ICP's ways to hand authority to code: a controller (removed, I22), an ingress delegation chain (the IC checks it and shows the canister only the delegating principal; a native holder's own choice, as a session key anywhere), a canister signature (a principal that *is* code: it is a canister-held account, never a key account's delegate). A UA is a key, never code. NET-ALL-0083 gains no ICP analogue | — | owner (D1–D5, 2026-10-30) |
 | I16 | Node job kinds | — | `ua_metatx` for the `mtx_` entries, `call` for registry writes | — | shared answer |
-| I17 | Upgrade and admin | (a) no controller; (b) a "blackhole" canister as controller (publishes the status); (c) a controller canister with one fixed rule (for example, only raising the freezing threshold) | **(a)**, with `status_visibility = public` so (b)'s only benefit is had without it, the upgrade trap and the three-row history check (§3). (c) is code that must itself be immutable and reviewed; nothing in this round needs it | a setting can never change; see Q4 | spec writer; CTR-GEN-02, CTR-UA-15 (owner) |
+| I17 | Upgrade and admin | (a) no controller; (b) a "blackhole" canister as controller (publishes the status); (c) a controller canister with one fixed rule (for example, only raising the freezing threshold) | **(a)**, with `status_visibility = public` so (b)'s only benefit is had without it, the upgrade trap and the three-row history check (§3). (c) is code that must itself be immutable and reviewed; nothing in this round needs it | a setting can never change; see Q4 | spec writer; CTR-GEN-0002, CTR-UA-0015 (owner) |
 | I18 | Test order | — | unit tests, PocketIC, then the public network, which on ICP is mainnet (no public test network exists); last step, blocks nothing | — | owner 2026-10-29 pattern; Q5 |
 | I19 | Order inside the round | — | §13: one branch `ua-icp` from `dev`; T0 (measurements) gates the rest | — | spec writer |
 | I20 | Explicit parameters | — | Candid records with named, typed fields per entry; one entry per operation; a key, a signature, a proof or `meta` each its own `blob`; node JSON the same names; no packed bytes | — | owner 2026-10-31 |
-| I21 | Signed entries per operation | — | a direct entry (the caller is the native holder) and one `mtx_` entry (derived ids); natives never sign an `mtx_` entry: a native call costs the caller no ICP, so a native holder needs no relayer, and a key that wants one uses its derived id | — | NET-ALL-28 (owner) |
+| I21 | Signed entries per operation | — | a direct entry (the caller is the native holder) and one `mtx_` entry (derived ids); natives never sign an `mtx_` entry: a native call costs the caller no ICP, so a native holder needs no relayer, and a key that wants one uses its derived id | — | NET-ALL-0028 (owner) |
 | I22 | Canister model and immutability | — | two canisters, `ua_registry` and `token`; no controller; a module that traps on upgrade; a history of exactly creation, one install, controllers emptied; a deploy gate on certified state plus that history; a release is a module hash; no factory (§3) | a deploy mistake is permanent: the gate dry-runs on PocketIC first | spec writer |
 | I23 | The asynchronous registry call | (a) verify in the token from key data sent with the call, no call; (b) one call to the registry before any state change | **(b)**, §5: check the caller's credit, debit, decode, debit the signature part, call `authorize` with the registry's share of the charge attached, then every check and every effect in the reply's one message. (a) cannot enforce registration or `msig` membership | a registry on another subnet adds seconds; a stalled registry stalls derived-UA entries (fail closed) | spec writer |
-| I24 | The signed bytes | Candid bytes / a fixed layout | **a fixed layout hashed with SHA-256**, `MetaCall` and `MetaTransfer` of NET-ALL-26 from the first build (no `MetaOp` v1: that form is transitional and ICP has nothing built on it). Candid's binary form is not unique per value, and signing needs no Candid library this way | none found | owner (NET-ALL-26); encoding spec writer |
+| I24 | The signed bytes | Candid bytes / a fixed layout | **a fixed layout hashed with SHA-256**, `MetaCall` and `MetaTransfer` of NET-ALL-0026 from the first build (no `MetaOp` v1: that form is transitional and ICP has nothing built on it). Candid's binary form is not unique per value, and signing needs no Candid library this way | none found | owner (NET-ALL-0026); encoding spec writer |
 | I25 | Durability | §7 | prepaid state (20 years), a freezing threshold of 2 years, public top-up, public status, a node watch | a threshold found too low cannot be raised | owner 2026-12-03 (Q1) |
 | I26 | `chain_uid` | identity = the root key / the NNS subnet id / a network label | **the raw 96-byte root key**, label `icp`; the canister derives the word in `init` and binds it in every payload (§4) | none found | owner (2026-12-02 formula); identity spec writer |
 | I27 | Events and index | request status only / a certified log per canister | **an ICRC-3 log per canister, tip certified**; the adapter's height is certified time in seconds (§9) | the height mapping is new: the node task confirms it against the indexer's rules first | spec writer |
@@ -72,7 +72,7 @@ the choice and why, the cost if it is wrong, who decided.
 `clientkeys` and `ua-rs` `fam-icp`; the SDK chain profile and balance reads; vectors; PocketIC tests and the node's
 end-to-end run; deploy and gate scripts; docs.
 
-**Not in scope** (PLANNED, [NET-ICP-19](../../networks/icp.md#NET-ICP-19)): KEM and PQZ attribute records
+**Not in scope** (PLANNED, [NET-ICP-0019](../../networks/icp.md#NET-ICP-0019)): KEM and PQZ attribute records
 (`ua-portable-icp`); relay fee, mandate, DEX, ICRC-2, service pull; classical Zether (`zether-icp`); PQZ (`pqz-icp`); a
 factory; the mesh; the asset suite, wrappers, the tender; SDK writes, self-relay and the native ICP coin (the family's SDK
 slice); a public deployment (the owner's word).
@@ -106,10 +106,10 @@ slice); a public deployment (the owner's word).
    [S6]. An ingress message expires at most 5 minutes after it is made [S1, S7].
 10. **No public test network.** The docs list none [S8]; tests run on PocketIC, a deterministic local IC [S9].
 
-## 3. Canister model, immutability, releases (NET-ICP-02, NET-ICP-03)
+## 3. Canister model, immutability, releases (NET-ICP-0002, NET-ICP-0003)
 
 **Canisters.** `ua_registry` and `token`; `common` is a library crate (the `MetaCall` / `MetaTransfer` layout and
-verification glue of NET-ALL-27, the credit ledger, the log). A token binds its registry's principal at `init`; none =
+verification glue of NET-ALL-0027, the credit ledger, the log). A token binds its registry's principal at `init`; none =
 the UA ledger is off, as EVM's registry 0.
 
 **Deploy run** (one script, `smartcontracts/scripts/deploy.sh icp`, PocketIC first):
@@ -152,11 +152,11 @@ flowchart LR
   in chunks (it is above the 2 MiB ingress limit) and not gzipped, so `module_hash` is the SHA-256 of the built wasm;
   `releases.json` rows
   `{name, version, module_hash, candid_hash, pins}`; the module carries its name and version in a public custom section
-  (`icp:public scaas:release`), served certified as canister metadata. No built wasm on GitHub (ARCH-POS-27): the hash
+  (`icp:public scaas:release`), served certified as canister metadata. No built wasm on GitHub (ARCH-POS-0027): the hash
   and the build script are published.
-- **No factory** (reasons in NET-ICP-03). Cost: a token is deployed by an operator's script, not by a user's call.
+- **No factory** (reasons in NET-ICP-0003). Cost: a token is deployed by an operator's script, not by a user's call.
 
-## 4. Network identity (NET-ICP-04)
+## 4. Network identity (NET-ICP-0004)
 
 `identity` = the raw root key, 96 bytes; label `icp`; width 96 in `FAMILY_WIDTH` (`deploybook.py`) and in
 `scaas_ua::chain_uid_family`. The canister reads the DER key once in `init` (the call traps outside replicated
@@ -182,10 +182,10 @@ identity's first 32 bytes under `solana` against the `icp` word), `no-label`, `l
 `FamilyParams::Icp { root_key }` (hex of the raw key; `fits`: exactly 96 bytes). The SDK's check at `Sdk::open`: fetch a
 `read_state` certificate of `/time` and verify it under `root_key` (through the subnet delegation); on `icp-local` also
 `status.root_key` = the profile's. The node derives no non-EVM word today; with ICP it must at least compare each
-canister's `chain_uid()` with the chain row (start check, with NET-ICP-02's); T8 adds that, and T12 writes it into
+canister's `chain_uid()` with the chain row (start check, with NET-ICP-0002's); T8 adds that, and T12 writes it into
 `store.md` and `gateway.md`. If a network's root key were ever replaced, that is a new chain and a new chain profile.
 
-## 5. Holders, payload, replay, the registry call (NET-ICP-05 to NET-ICP-09)
+## 5. Holders, payload, replay, the registry call (NET-ICP-0005 to NET-ICP-0009)
 
 - **Accounts.** Native: `(principal, subaccount)`. UA: `(token, ua)`; `icrc1_transfer` with `to.owner == token`: a zero
   or absent subaccount is refused, else one `receivable` call to the registry before the credit. Burn and mint are the
@@ -196,14 +196,14 @@ canister's `chain_uid()` with the chain row (start check, with NET-ICP-02's); T8
   tests at the other three). Needed for an `msig` member reference and for the URN of a native holder; Q7. The empty
   principal (its id would be the zero word, and `P(relayer)` of length 0 means "no relayer") and the anonymous
   principal are refused everywhere.
-- **Layouts.** [NET-ICP-07](../../networks/icp.md#NET-ICP-07). The purpose tag is the one EVM's `UAMetaTransfer` path uses
-  ([CTR-UA-12](../../contracts/accounts.md#CTR-UA-12)), unchanged. Both entries of this round sign a `MetaTransfer`, and
-  `entry_ref` separates them (0 for `mtx_transfer`; `metaPayId(meta)` for `mtx_pay`, `meta: PayMeta` last, CTR-MTX-26):
+- **Layouts.** [NET-ICP-0007](../../networks/icp.md#NET-ICP-0007). The purpose tag is the one EVM's `UAMetaTransfer` path uses
+  ([CTR-UA-0012](../../contracts/accounts.md#CTR-UA-0012)), unchanged. Both entries of this round sign a `MetaTransfer`, and
+  `entry_ref` separates them (0 for `mtx_transfer`; `metaPayId(meta)` for `mtx_pay`, `meta: PayMeta` last, CTR-MTX-0026):
   without that a relayer could settle a payment and drop the metadata its payer signed for. `metaPayId` is the EVM's
   v3 form byte for byte (`scaas.pay.meta.v3`, keccak256, `PayMeta` a named Candid record, the shared `paymeta.json`
   v3 rows): `ua-icp` is ICP's own round and I24 takes no transitional form, so the v1 two-argument form an earlier
   draft wrote was wrong. The pay records and the views `payment_count` / `payments_of` come with it; a record's third
-  field is the log block's index. No `mtx_pay_meta` and no `mtx_execute_transfer`: the first is CTR-MTX-26's one
+  field is the log block's index. No `mtx_pay_meta` and no `mtx_execute_transfer`: the first is CTR-MTX-0026's one
   entry; the second is not needed (`mtx_transfer` and `mtx_pay` cover a transfer and a payment, token fee 0) and
   leaving it out means no signature made for `mtx_pay` can land without its metadata; it arrives with the service
   pull. `MetaCall`'s `args_hash` layouts are fixed with the entries that
@@ -232,13 +232,13 @@ canister's `chain_uid()` with the chain row (start check, with NET-ICP-02's); T8
 - **Reentrancy.** Nothing but the charge is written before the call, so no partial state exists while the call is out;
   two interleaved entries of one UA are ordered by which reply runs first; the loser is refused on its nonce.
 - **Bounded decode.** Per-entry argument caps; Candid decoding quotas on every entry; `meta` capped by the node's
-  `max_pay_meta_bytes` and a canister constant; `msig` depth two (CTR-UA-38).
+  `max_pay_meta_bytes` and a canister constant; `msig` depth two (CTR-UA-0038).
 
-## 6. Cycles: who pays (NET-ICP-10)
+## 6. Cycles: who pays (NET-ICP-0010)
 
 **The problem.** With the platform's default (the operator funds the canister), three holes open on a canister nobody
 can administer: anyone can send signed-looking garbage and make the canister pay for the checks; anyone can register
-valid UAs for free and make the registry pay their storage for ever (CTR-UA-25 has no registration gate, and on ICP no
+valid UAs for free and make the registry pay their storage for ever (CTR-UA-0025 has no registration gate, and on ICP no
 node sponsorship limit stands in the way of a direct call); and a holder can grow the log with dust transfers.
 
 **The choice.** Caller pays, from cycles attached by a calling canister or from a prepaid credit kept per principal in
@@ -293,13 +293,13 @@ it; so credit is stranded at every migration to a new release.
 converts it and tops up. It keeps ICRC-1 wallets working and needs no credit ledger; it leaves the registry (which has no
 token) unpaid, makes the burn free (one garbage `mtx_pay` costs the canisters 28 to 38 M and its sender nothing: about
 200,000 messages freeze a fresh token), makes storage spam free (100,000 ML-DSA-87 registrations add about 7 T ≈ US$9.6
-a year of rent for ever), and adds a token-fee field that NET-ALL-26 keeps off the non-EVM payloads.
+a year of rent for ever), and adds a token-fee field that NET-ALL-0026 keeps off the non-EVM payloads.
 
-## 7. Durability (NET-ICP-11)
+## 7. Durability (NET-ICP-0011)
 
 The collision: an unfunded canister freezes, then is deleted with its state; "never lose ciphertext" and every balance
 depend on funding for as long as the data must live. The proposal has five parts (prepaid state, a two-year freezing
-threshold, public top-up, public status, a node watch), stated in NET-ICP-11. Numbers behind it:
+threshold, public top-up, public status, a node watch), stated in NET-ICP-0011. Numbers behind it:
 
 | Quantity | 13-node subnet | 34-node subnet |
 |---|---|---|
@@ -324,7 +324,7 @@ price of a long threshold is that more of the balance is locked and the canister
 A frozen canister answers neither updates nor queries [S13]; `canister_status` by query or from a canister, and the
 certified `read_state` paths, still answer; `canister_status` by ingress does not (the frozen canister cannot pay for
 it [S18]). So the funding watch reads `canister_status` by the management canister's query form, a plain query under
-ARCH-POS-15, never by an update call (charged to the watched canister, refused when frozen) and never a canister's
+ARCH-POS-0015, never by an update call (charged to the watched canister, refused when frozen) and never a canister's
 own view. Why 20 years of
 prepayment: at these prices it is cents per record, and a longer promise would rest on prices nobody controls.
 
@@ -333,7 +333,7 @@ abuse; against someone who burns the liquid balance (§6) the guarantee is the t
 public top-up, and a frozen canister is unreadable until topped up. The owner accepted this for balances and records (2026-12-03);
 `pqz-icp` and `zether-icp` are ruled at their own rounds.
 
-## 8. Log and token interface (NET-ICP-12, NET-ICP-13)
+## 8. Log and token interface (NET-ICP-0012, NET-ICP-0013)
 
 The ICRC-3 block log is ICP's own answer to "no events" [S12]: blocks are generic values hashed by a
 representation-independent hash, chained by `phash`, and the tip is certified. SCaaS adds block types for its events and
@@ -345,18 +345,18 @@ uses the same log for `registered`. Archives are left out: an archive is a canis
 control. At about 250 B a block, 500 GiB of stable memory holds some 2 billion blocks; a token that outgrows one canister
 is a later design.
 
-## 9. Node adapter (NET-ICP-14 to NET-ICP-16)
+## 9. Node adapter (NET-ICP-0014 to NET-ICP-0016)
 
 Mapping of `ChainAdapter`:
 
 | Method | ICP |
 |---|---|
-| `build` | named fields → Candid arguments and the digest; two queries with the lane as caller, the token's `*_check` and the registry's `authorize`; whose refusal counts is ARCH-POS-15's rule as it stands (first endpoint final, failover never, stale = transport); a nonce ahead is retried until the earlier of `valid_until` and the job's lifetime |
+| `build` | named fields → Candid arguments and the digest; two queries with the lane as caller, the token's `*_check` and the registry's `authorize`; whose refusal counts is ARCH-POS-0015's rule as it stands (first endpoint final, failover never, stale = transport); a nonce ahead is retried until the earlier of `valid_until` and the job's lifetime |
 | `sign` | the lane's ed25519 key signs the envelope (`"\x0Aic-request"` ‖ request id); `ingress_expiry` = now + 4 minutes |
 | `submit` | the update call; the same bytes to every listed endpoint that takes them |
 | `tx_status` | certified `request_status`, then the log; `dead` only when a certificate whose own `/time` is past `ingress_expiry` shows no status **and** the blocks from the tip held at submission to a tip certified at or after that time hold no block for the digest |
 | `sequence` | none (a constant); nothing orders two calls of a lane, so a nonce-ahead refusal of a subject lane is retryable, not final |
-| `final_head`, `block_hash`, `events` | NET-ICP-16: certified time in seconds; log blocks by timestamp |
+| `final_head`, `block_hash`, `events` | NET-ICP-0016: certified time in seconds; log blocks by timestamp |
 | `lane_balance`, `tx_fee` | the lane's lowest `credit_of`; the charge debited |
 | `op_consumed` | from the log blocks: a block for the digest, or one that spent the same `(ua, lane, nonce)`; the view `lane_nonce` is uncertified and decides nothing |
 | `digest`, `ops_digest` | the digest the node rebuilds from the named fields, never the client's |
@@ -368,18 +368,18 @@ prints each lane's principal with the note that it is funded by `fund`, not by a
 **Freshness.** A certificate proves content, not freshness: a lagging node serves an older, valid one. So a negative
 conclusion uses only the `/time` inside the certificate that carries the evidence, absence is read from the blocks
 (never from `op_block`), and a failover endpoint whose certified time is behind the newest the first endpoint served
-is a transport error for that read, which is ARCH-POS-15's 2026-11-12 rule stated for ICP (scoped to failover
+is a transport error for that read, which is ARCH-POS-0015's 2026-11-12 rule stated for ICP (scoped to failover
 endpoints: honest nodes of one subnet differ by a round, and the first three rules carry the safety). A nonce-ahead
 job is retried by the free check queries until the earlier of `valid_until` and the job's lifetime. A call refused after its status was pruned is reported `dead` (a
 refusal writes no block); its charge shows in the credit meter.
 
-Start checks per canister: no controller, a catalogue module hash and the three-row history (NET-ICP-02), `chain_uid()` = the chain row,
+Start checks per canister: no controller, a catalogue module hash and the three-row history (NET-ICP-0002), `chain_uid()` = the chain row,
 a token's `registry()` = the configured registry, every lane's credit above the floor.
 
-Ops: the runway metric and the two alerts of NET-ICP-11; a runbook row "top up a canister" (who may, how, from which
+Ops: the runway metric and the two alerts of NET-ICP-0011; a runbook row "top up a canister" (who may, how, from which
 budget); the job-shape note for operators (a new family, new named fields).
 
-## 10. Clients, SDK, vectors (NET-ICP-17)
+## 10. Clients, SDK, vectors (NET-ICP-0017)
 
 - **`clientkeys`** (the byte reference) and **`ua-rs` `fam-icp`**: the `MetaTransfer` layout, `metaPayId`, digests;
   principal text form (base32 with CRC-32), the self-authenticating principal of a key and the `icp-principal` id.
@@ -390,7 +390,7 @@ budget); the job-shape note for operators (a new family, new named fields).
 - **Other `ua-*` bindings** (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`): they bind
   `ua-rs`; each reads the ICP vector rows in its own test. PLANNED in the family's SDK slice with the other families'.
 - **`scaas-rpc`**: an `icp` family client (HTTPS, CBOR, certificate verification), Candid decoding of replies. Certificate
-  verification is UNAUDITED cryptographic code with the property list of NET-ICP-15: hash-tree reconstruction; two
+  verification is UNAUDITED cryptographic code with the property list of NET-ICP-0015: hash-tree reconstruction; two
   BLS12-381 signature checks when a subnet delegation is present; the canister id inside the delegation's ranges; the
   two domain separators; a pruned node is "unknown", never "absent"; `/time` under the freshness rule; bounds. One
   positive vector per shape, one negative per property. Libraries: Q6.
@@ -404,7 +404,7 @@ budget); the job-shape note for operators (a new family, new named fields).
   `to` subaccount, each `H(to)` tag, the refused principals, each positive row refused by the other entry. Editing one reproducer alone
   is a defect: the generator writes, every language reads.
 
-## 11. Tests and the local network (NET-ICP-18)
+## 11. Tests and the local network (NET-ICP-0018)
 
 - **T0 measurements** (PocketIC, `ic0.performance_counter`): instructions of `register` and `authorize` per kind, of
   each token entry, and of `inspect_message`; module sizes against 100 MiB and the 12 MiB code section; bytes per
@@ -433,7 +433,7 @@ budget); the job-shape note for operators (a new family, new named fields).
   nothing attached; an ed25519 payment needs no more credit than its own kind's rate; two partial payments under one
   `entry_ref` both land and `payments_of` lists them; the pay-lane convention still works (a payment signed on
   `keccak256("scaas.pay.lane" ‖ entry_ref)` at nonce 0 lands once), its lane bytes pinned by a vector row; `fund` from an operator's canister.
-- **Anti-lock** (NET-ALL-03): op X on token 1 held back, op Y on token 2 lands, then X lands.
+- **Anti-lock** (NET-ALL-0003): op X on token 1 held back, op Y on token 2 lands, then X lands.
 - **Mutants** through `scripts/mutant_guard.py`: the checks of the reply path (nonce, expiry, relayer, the metadata commitment,
   balance), the charge, the principal class checks.
 - **Node end to end** on PocketIC's HTTP gateway: a `call` job (register), `ua_metatx` jobs per entry, a job whose
@@ -444,7 +444,7 @@ budget); the job-shape note for operators (a new family, new named fields).
 - **Cross-subnet**: the registry on one PocketIC subnet, a token on another.
 - **Public run**: Q5; recorded in `smartcontracts/icp/runs/`, summary only.
 
-## 12. Later rounds: what is known (NET-ICP-19)
+## 12. Later rounds: what is known (NET-ICP-0019)
 
 - **PQZ (`pqz-icp`).** From the research note §5 (ESTIMATE, raw wasm operator counts; no ICP runtime ran it): a TRANSFER
   verify at `n2304-kmax4096` is 5.53 billion instructions cold and 1.06 billion warm, 0.138 and 0.026 of an update
@@ -454,12 +454,12 @@ budget); the job-shape note for operators (a new family, new named fields).
   not compute but durability (Q1), since ciphertexts must stay in state. No design here.
 - **Classical Zether (`zether-icp`).** BLS12-381 in wasm (arkworks, already in `scaas-ua`'s graph); not measured. No
   design here.
-- **Relay fee, mandate, DEX.** Reasons in NET-ICP-19; each is a design of its own.
+- **Relay fee, mandate, DEX.** Reasons in NET-ICP-0019; each is a design of its own.
 
 ## 13. Tasks outline
 
-For the plan to refine (a plan states required properties and tests, not signatures; ARCH-POS-36). One branch `ua-icp`
-from `dev`; each task runs its own suites and mutants; the round's matrix runs once at the end (ARCH-POS-32).
+For the plan to refine (a plan states required properties and tests, not signatures; ARCH-POS-0036). One branch `ua-icp`
+from `dev`; each task runs its own suites and mutants; the round's matrix runs once at the end (ARCH-POS-0032).
 
 | Task | What | Gate |
 |---|---|---|
@@ -470,37 +470,37 @@ from `dev`; each task runs its own suites and mutants; the round's matrix runs o
 | T4 | `token`: ICRC-1, the UA accounts, `pay`, the two `mtx_` entries, `PayMeta` and the pay records with their two views, `*_check` | §11's token tests, mutants |
 | T5 | `inspect_message`, raw-argument entries (debit before decode), argument caps, decode quotas | a decode bomb is charged to its sender; the canister's cost per burn path of §6 is measured and recorded |
 | T6 | deploy script (chunked install), releases, the gate with the history check and its negative tests | PocketIC dry run |
-| T7 | `scaas-rpc` `icp` client: envelope, certificates (the specification's current text read first), bounded decode | one negative vector per property of NET-ICP-15; forged, stale and oversized answers refused |
+| T7 | `scaas-rpc` `icp` client: envelope, certificates (the specification's current text read first), bounded decode | one negative vector per property of NET-ICP-0015; forged, stale and oversized answers refused |
 | T8 | node adapter, config row, allow-lists against the `.did` files, start checks, the funding watch | adapter tests |
 | T9 | `clientkeys` and `ua-rs` `fam-icp` | the shared vectors, a non-zero unbound `relayer` row |
 | T10 | SDK chain profile, `FamilyParams::Icp`, balance reads; bindings regenerate | profile tests |
 | T11 | node end to end and cross-subnet on PocketIC; anti-lock | §11 |
-| T12 | docs: `icp.md` statuses, `chain-support.md`, `job-api.md`, `submit-lanes.md`, `store.md` (NODE-STO-07's ICP row), `gateway.md`, `ops.md` (NODE-OPS-08's ICP row), `runbooks.md`, the shared tables of `networks/README.md`, decisions | `docs_check` |
+| T12 | docs: `icp.md` statuses, `chain-support.md`, `job-api.md`, `submit-lanes.md`, `store.md` (NODE-STO-0007's ICP row), `gateway.md`, `ops.md` (NODE-OPS-0008's ICP row), `runbooks.md`, the shared tables of `networks/README.md`, decisions | `docs_check` |
 | T13 | review loop until no P0, P1 or P2; the round's matrix on CI | — |
 | T14 | the public run (Q5), on the owner's word; blocks nothing | — |
 
-## 14. Layer coverage (ARCH-POS-22)
+## 14. Layer coverage (ARCH-POS-0022)
 
 | Layer | Status in this spec | What, or why not |
 |---|---|---|
 | Core math | PLANNED | no proof system in this round; PQZ and Zether mathematics arrive with their rounds. The signature schemes are existing ones, unchanged |
-| Verification | SPECIFIED | no precompile and no verifier service: the `scaas-ua` verifiers in wasm (NET-ICP-06); interface below: `verify`, `validate_key_data`, the `ua_portable` digests |
-| Contract | SPECIFIED | `ua_registry`, `token`, `common` (NET-ICP-02 to -13); interface below: the verification layer; EVM and the other families are unchanged but for the `icp-principal` kind row |
-| `ua-rs` and the other signers | SPECIFIED | `fam-icp` and `clientkeys` (NET-ICP-17); interface below: the layouts and the Candid entries of the contract layer, through the vectors |
+| Verification | SPECIFIED | no precompile and no verifier service: the `scaas-ua` verifiers in wasm (NET-ICP-0006); interface below: `verify`, `validate_key_data`, the `ua_portable` digests |
+| Contract | SPECIFIED | `ua_registry`, `token`, `common` (NET-ICP-0002 to -0013); interface below: the verification layer; EVM and the other families are unchanged but for the `icp-principal` kind row |
+| `ua-rs` and the other signers | SPECIFIED | `fam-icp` and `clientkeys` (NET-ICP-0017); interface below: the layouts and the Candid entries of the contract layer, through the vectors |
 | SDK | SPECIFIED for the chain profile, its check and balance reads; PLANNED for writes, self-relay and the native coin | the family's SDK slice, as the other non-EVM families ([chain-support.md](../../networks/chain-support.md)) |
 | App cores (`pqvault-core`, `pqchat-core`) | PLANNED | they reach chains through the SDK's writes, which ICP does not have in this round; no PqChat or PqVault contract on ICP |
-| Node (side service) | SPECIFIED | adapter, `scaas-rpc` client, start checks, funding watch (NET-ICP-14 to -16) |
+| Node (side service) | SPECIFIED | adapter, `scaas-rpc` client, start checks, funding watch (NET-ICP-0014 to -0016) |
 | CLI, bindings, clients | PLANNED | bindings regenerate for the new `FamilyParams` variant (T10); CLI and app screens for ICP come with the SDK slice |
 | Vectors | SPECIFIED | §10; `clientkeys` is the byte reference |
 | Operations | SPECIFIED | deploy script and gate, releases, the charge schedule as the family's "gas row", the funding watch and runbook |
 
 ## 15. The owner's rulings, and what stays open
 
-The owner accepted all eleven recommendations on 2026-12-03; the register entry is NET-ICP-20, with the ICP Change of
-ARCH-POS-15 for Q11. Nothing is open for the owner. One decision waits for a measurement: Q6. Figures are for a
+The owner accepted all eleven recommendations on 2026-12-03; the register entry is NET-ICP-0020, with the ICP Change of
+ARCH-POS-0015 for Q11. Nothing is open for the owner. One decision waits for a measurement: Q6. Figures are for a
 13-node subnet at the rates of 2026-05-22 (1 T cycles = 1 XDR = US$1.366); multiply by 2.6 for a 34-node subnet.
 
-1. **Q1, durability: accepted.** NET-ICP-11 as worded: state is prepaid for 20 years absent abuse; under abuse the
+1. **Q1, durability: accepted.** NET-ICP-0011 as worded: state is prepaid for 20 years absent abuse; under abuse the
    guarantee is the two-year reserve, a public alarm and public top-up; a frozen canister is unreadable until topped
    up; the threshold stays two years; `pqz-icp` and `zether-icp` are ruled at their own rounds. The table the owner
    saw, with two rows corrected by the second review's verification (figures only; the ruling stands, since the
@@ -523,7 +523,7 @@ ARCH-POS-15 for Q11. Nothing is open for the owner. One decision waits for a mea
    | Honest use | paid by the lane, the registry included: about 60 M ≈ US$0.00008 per `mtx_pay` | the operator pays; the registry has no income and freezes after 262,000 to 437,000 ed25519 operations (26 to 44 days at 10,000 a day), about 80,000 for ML-DSA-65 |
    | Cheapest freeze of a fresh canister | nothing: about 3.5 to 4.4 million status messages; or under US$0.10 with one charge of credit; or US$9.5 to 18.5 from a canister | nothing: about 200,000 garbage messages, no credit, no race |
    | Storage spam | prepaid by the writer | free: 100,000 ML-DSA-87 registrations add about 7 T (US$9.6) a year of rent for ever |
-   | Extra parts | a credit ledger; every funder needs a canister | a token-fee field NET-ALL-26 keeps off non-EVM payloads |
+   | Extra parts | a credit ledger; every funder needs a canister | a token-fee field NET-ALL-0026 keeps off non-EVM payloads |
 3. **Q3, ICRC-1 wallets: accepted.** A key principal cannot fund its own credit; a canister funds it (0.5 T ≈ US$0.68
    to create one, about US$0.43 a year to keep); a standard wallet's `icrc1_transfer` fails until then.
 4. **Q4, controllers: none**, with the three-row `canister_info` history check in the gate and the node's start
@@ -537,9 +537,9 @@ ARCH-POS-15 for Q11. Nothing is open for the owner. One decision waits for a mea
 8. **Q8, scope: the token first**; relay fee, mandate and DEX later.
 9. **Q9, the verifier's source: the canisters link `scaas-ua`**, verify-only.
 10. **Q10: the register keeps section 36a.**
-11. **Q11, ARCH-POS-15 on ICP: both accepted.** A read verified under the root key whose certificate is fresh counts as
+11. **Q11, ARCH-POS-0015 on ICP: both accepted.** A read verified under the root key whose certificate is fresh counts as
     the agreement option, and a discovered endpoint may serve a read that feeds a decryption under it. Fresh: the
-    certificate's own `/time` no more than 5 minutes behind the reader's clock, and the failover rule of NET-ICP-15.
+    certificate's own `/time` no more than 5 minutes behind the reader's clock, and the failover rule of NET-ICP-0015.
     The agreement option for plain queries is a strict majority returning the same reply bytes (ICP
     gives a read no block hash). The owner confirmed both definitions on 2026-12-03. The funding watch's status read
     is an alarm read under the default failover and does not use the option.

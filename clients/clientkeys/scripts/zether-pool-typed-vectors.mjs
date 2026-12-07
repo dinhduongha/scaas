@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Generates smartcontracts/vectors/zether-pool/typed.json (zether-pool L2 Task 16; anonymity contract spec §5, ZAP-19,
-// ZAP-61, ZAP-85): the pool's typed structs, their type strings and typehashes, and per entry the statement digest, its
+// Generates smartcontracts/vectors/zether-pool/typed.json (zether-pool L2 Task 16; anonymity contract spec §5, ZAP-0019,
+// ZAP-0061, ZAP-0085): the pool's typed structs, their type strings and typehashes, and per entry the statement digest, its
 // `ctx = digest mod r` and the signed digest under the token's SaltedEIP712 domain. The nested transfer is the
 // `ZetherMulti` of the `UAZetherTransfer` entries (TYPED_OPS), so a wallet shows and hashes it as it does a transfer.
 // Every relayer and recipient is non-zero; no argument word equals the domain's `chainUid`. The words are a fixed
@@ -23,7 +23,7 @@ const fields = (s) =>
     return { name, type };
   });
 const Z = TYPED_OPS.UAZetherTransfer.types;
-/** §5, ZAP-85: every pool struct, with the transfer's `G1`, `ZetherLeg`, `ZetherMulti` as the transfer entries define them. */
+/** §5, ZAP-0085: every pool struct, with the transfer's `G1`, `ZetherLeg`, `ZetherMulti` as the transfer entries define them. */
 export const TYPES = {
   EIP712Domain: Z.EIP712Domain,
   G1: Z.G1,
@@ -102,7 +102,7 @@ const abiW = (x, names) => names.map((n) => x[n]);
 const W_NAMES = TYPES.ZetherPoolWithdraw.map((f) => f.name);
 const WH_NAMES = TYPES.ZetherPoolWithdrawHidden.map((f) => f.name);
 
-/** §5: `sigmaHash = keccak256(abi.encode(sigma))`, `creditHash = keccak256(abi.encode(credit))`; ZAP-19:
+/** §5: `sigmaHash = keccak256(abi.encode(sigma))`, `creditHash = keccak256(abi.encode(credit))`; ZAP-0019:
  *  `auditorLinkHash = keccak256(abi.encode(link.cA, link.dA, link.cCp))`, zero when the token's link is off. */
 export const sigmaHash = (s) => hex(keccak_256(abiEncode([SIGMA], [abiSigma(s)])));
 export const creditHash = (c) => hex(keccak_256(abiEncode([CREDIT], [abiCredit(c)])));
@@ -166,7 +166,7 @@ const link = (on) =>
         pok: { a: O, zV: "0", zR0: "0", zR1: "0" },
       };
 
-/** ZAP-55's `deliveryHash` of a hex-form delivery. */
+/** ZAP-0055's `deliveryHash` of a hex-form delivery. */
 const dhOf = (d) =>
   deliveryHash({
     ...d,

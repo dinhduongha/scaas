@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Passkey and platform unlock (spec §6.10, CLI-SDK-06): vault v1's PRF envelope on every vault of a seed, one credential and
+//! Passkey and platform unlock (spec §6.10, CLI-SDK-0006): vault v1's PRF envelope on every vault of a seed, one credential and
 //! one per-seed salt, so one assertion (or one platform secret) opens them all. The output is written by the app's
 //! `Authenticator` into a `SecretBytes` the SDK passes in, and only reaches `scaas-ua`. An answer without a PRF output, or an
-//! output the app never wrote (still the 32 zero bytes lent), is `AuthenticatorRefused`; the passphrase still opens. Changes keep the data key (CLI-UAL-19): a passphrase change re-wraps the
+//! output the app never wrote (still the 32 zero bytes lent), is `AuthenticatorRefused`; the passphrase still opens. Changes keep the data key (CLI-UAL-0019): a passphrase change re-wraps the
 //! pin envelope, removing the PRF unlock drops the envelope; neither revokes an earlier copy.
 
 use super::keystore::SeedEntry;
@@ -46,7 +46,7 @@ fn random32() -> Result<Vec<u8>, SdkError> {
     Ok(b)
 }
 
-/// Every vault of `e` rewritten by `f`, a key-locked one kept as it is (CLI-UPR-24: the re-wrap and the PRF enable and disable
+/// Every vault of `e` rewritten by `f`, a key-locked one kept as it is (CLI-UPR-0024: the re-wrap and the PRF enable and disable
 /// skip it; only its own passphrase opens it).
 fn rewritten(
     e: &SeedEntry,
@@ -311,7 +311,7 @@ impl Vault {
             .await
     }
 
-    /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-19), so the PRF
+    /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-0019), so the PRF
     /// envelope still opens. `VaultOpen` for a wrong old one, `VaultPassphraseWeak` for a new one under vault v1's rule.
     pub async fn change_passphrase(
         &self,

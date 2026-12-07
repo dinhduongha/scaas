@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! chains-arweave plan T19 (feature `arweave`): the gateway reader (CLI-RPC-13) and the bundler uploader (CLI-RPC-14) against
-//! in-process fakes on 127.0.0.1:0, and NODE-SPN-05's payer route by its shape. Each refusal has its control beside it.
+//! chains-arweave plan T19 (feature `arweave`): the gateway reader (CLI-RPC-0013) and the bundler uploader (CLI-RPC-0014) against
+//! in-process fakes on 127.0.0.1:0, and NODE-SPN-0005's payer route by its shape. Each refusal has its control beside it.
 #![cfg(all(feature = "arweave", feature = "node-client"))]
 use axum::http::HeaderMap;
 use scaas_rpc::arweave::{BundlerOutcome, Bundlers, Gateways, Upload, READ_MAX};

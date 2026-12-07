@@ -6,7 +6,7 @@ import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {CostlyPrecompile, LaxPairing, PoolProbeTwin, PoolVerifierTwin} from "./harness/PoolVerifierTwin.sol";
 
-/// @notice zether-pool L2 Task 11 (ZAP-37, ZAP-2, PWR-2): the pool verifier set's support probe, its floor
+/// @notice zether-pool L2 Task 11 (ZAP-0037, ZAP-0002, PWR-0002): the pool verifier set's support probe, its floor
 ///         `probeGas()` and `ProbeGasLow`. The floor is a forge bisection over gas limits on a twin whose floor is 0
 ///         (no timing). UNAUDITED.
 contract PoolProbeTest is Test {
@@ -103,7 +103,7 @@ contract PoolProbeTest is Test {
         assertTrue(t.isSupportedOnThisChain());
     }
 
-    /// One error, the factory's signature and selector (PWR-2).
+    /// One error, the factory's signature and selector (PWR-0002).
     function test_probeGasLowIsTheFactorys() public pure {
         assertEq(IZetherPool.ProbeGasLow.selector, IOpenFactory.ProbeGasLow.selector);
     }

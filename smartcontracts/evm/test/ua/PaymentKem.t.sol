@@ -20,7 +20,7 @@ contract PayAcceptAll {
     }
 }
 
-/// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): the payment KEM record, `setPaymentKemKey` and its views,
+/// ZAP-0054 / PQP-0080 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): the payment KEM record, `setPaymentKemKey` and its views,
 /// families 1 (zether-pool) and 2 (pqz-pool). The stand-in verifier for the classical and ML-DSA-65 kinds, the real Zether
 /// Schnorr verifier for 0x0141.
 contract PaymentKemTest is UARegistryBase {
@@ -145,7 +145,7 @@ contract PaymentKemTest is UARegistryBase {
 
     // ----- the write entry -----
 
-    /// ZAP-54's checks in order, each against a record that fails every later one too.
+    /// ZAP-0054's checks in order, each against a record that fails every later one too.
     function test_writeChecks_inOrder() public {
         bytes memory pk = _kemPk(1);
         bytes32 other = UAKinds.uaOf(ML, _ml(2)); // registered nowhere
@@ -320,7 +320,7 @@ contract PaymentKemTest is UARegistryBase {
         assertEq(stored, abi.encode(ms), "abi.encode(members), an empty tag (version 0)");
     }
 
-    /// Review F-2 (ZAP-54, CTR-UA-75): once its members accepted their slots, a classical-dominant `msig` publishes a payment
+    /// Review F-2 (ZAP-0054, CTR-UA-0075): once its members accepted their slots, a classical-dominant `msig` publishes a payment
     /// KEM key and then a request by the quorum of its current structure (`msigOk`, as `updateMsig`), whatever its PQ weight.
     /// The member's signature is message-sensitive (ECDSA over the record's digest): over another version, or its
     /// acceptance signature reused, `UAUnauthorized`.
@@ -485,7 +485,7 @@ contract PaymentKemTest is UARegistryBase {
         assertEq(r.paymentKemCount(pq, 1) + r.paymentKemCount(pq, 2), 2);
     }
 
-    /// The chat KEM record space (CTR-UA-32) is another one: a payment record leaves it empty, its own write still takes
+    /// The chat KEM record space (CTR-UA-0032) is another one: a payment record leaves it empty, its own write still takes
     /// version 1, and neither record's signature passes as the other's.
     function test_chatKemSpace_untouched() public {
         bytes memory pk = _kemPk(1);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The ARCH-POS-30 check: every direct dependency on the newest stable release that is at least 14 days old.
+"""The ARCH-POS-0030 check: every direct dependency on the newest stable release that is at least 14 days old.
 
   python3 scripts/deps_current.py [--cache DIR] [--today YYYY-MM-DD] [-v]
 

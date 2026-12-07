@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The pool's chain-bound constants, on this crate's curve and keccak code (plan 2026-12-02-zether-anonymity-l0,
-//! controller call 5): the sink key `H_pool` (ZAP-5), `poolId` (ZAP-6) and the label (ZAP-24). The pool prover
+//! controller call 5): the sink key `H_pool` (ZAP-0005), `poolId` (ZAP-0006) and the label (ZAP-0024). The pool prover
 //! (`pool/`, arkworks 0.5) takes them as bytes: `H_pool` as a 128-byte EIP-2537 G1, the others as 32-byte words.
 //! UNAUDITED.
 
 use crate::curve::{encode_point, hash_to_g1_bls, keccak256, Bls12381, Fr, G};
 use ark_ff::PrimeField;
 
-/// ZAP-5's DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.
+/// ZAP-0005's DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.
 pub const H_POOL_DST: &[u8] = b"SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_";
 
 /// `H_pool = hash_to_curve(chainUid ‖ token, DST)`; nobody knows its discrete log.
@@ -44,7 +44,7 @@ pub fn pool_id(chain_uid: &[u8; 32], token: &[u8; 20]) -> [u8; 32] {
     shr(&h, 34)
 }
 
-/// ZAP-10's `DepositSource`: how a deposit entered the pool, ABI-encoded as its `uint8` word (Codex V-6, controller
+/// ZAP-0010's `DepositSource`: how a deposit entered the pool, ABI-encoded as its `uint8` word (Codex V-6, controller
 /// call 160).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DepositSource {
@@ -53,7 +53,7 @@ pub enum DepositSource {
 }
 
 /// `label = uint256(keccak256(abi.encode(keccak256("SCAAS-ZETHER-POOL-LABEL-V1"), chainUid, token, depositor, source,
-/// nonce))) mod r` (ZAP-24), `source` the `uint8` word of [`DepositSource`].
+/// nonce))) mod r` (ZAP-0024), `source` the `uint8` word of [`DepositSource`].
 pub fn label(
     chain_uid: &[u8; 32],
     token: &[u8; 20],
@@ -116,7 +116,7 @@ mod tests {
         v
     }
 
-    /// ZAP-6: `poolId < 2^222`, so `index + 2^32·poolId < 2^254 < r` for every 32-bit index.
+    /// ZAP-0006: `poolId < 2^222`, so `index + 2^32·poolId < 2^254 < r` for every 32-bit index.
     #[test]
     fn pool_id_222_bits() {
         for (uid, token) in cases() {
@@ -127,7 +127,7 @@ mod tests {
         }
     }
 
-    /// ZAP-5: `H_pool` is hash_to_curve under the pinned DST; another DST gives another point.
+    /// ZAP-0005: `H_pool` is hash_to_curve under the pinned DST; another DST gives another point.
     #[test]
     fn h_pool_dst_pinned() {
         for (uid, token) in cases() {
@@ -155,7 +155,7 @@ mod tests {
         }
     }
 
-    /// ZAP-24: the label is `keccak256(abi.encode(...)) mod r`: below `r`, reduced when the hash is not.
+    /// ZAP-0024: the label is `keccak256(abi.encode(...)) mod r`: below `r`, reduced when the hash is not.
     #[test]
     fn label_below_r() {
         let (uid, token) = cases()[0];
@@ -183,7 +183,7 @@ mod tests {
         }
     }
 
-    /// ZAP-24's `abi.encode` preimage, built here word by word, `source` as its `uint8` word (ZAP-10).
+    /// ZAP-0024's `abi.encode` preimage, built here word by word, `source` as its `uint8` word (ZAP-0010).
     fn label_expected(
         uid: &[u8; 32],
         token: &[u8; 20],
@@ -205,7 +205,7 @@ mod tests {
         ))
     }
 
-    /// ZAP-24 with ZAP-10's `DepositSource`: one hidden (word 1) and one public (word 2) label, each equal to the value
+    /// ZAP-0024 with ZAP-0010's `DepositSource`: one hidden (word 1) and one public (word 2) label, each equal to the value
     /// computed here from the `abi.encode` preimage (the rows the Solidity label reproduces at L2); the two differ.
     #[test]
     fn label_rows_pinned() {

@@ -63,7 +63,7 @@ const ENVS = {
       "0x9999999999999999999999999999999999999999",
     ],
   },
-  // zether-pool L2 Task 13 (ZAP-9): a Zether release with the pool, its verifier set fifth
+  // zether-pool L2 Task 13 (ZAP-0009): a Zether release with the pool, its verifier set fifth
   "zether-pool": {
     deps: [
       "0x6666666666666666666666666666666666666666",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Generates smartcontracts/vectors/zether-pool/delivery.json (zether-pool L2 Task 15; anonymity contract spec ZAP-11,
-// ZAP-55): the one empty form (hash 0), populated records under CREATOR (`creatorMemo` 49 B) and LINEAGE (none), and the
+// Generates smartcontracts/vectors/zether-pool/delivery.json (zether-pool L2 Task 15; anonymity contract spec ZAP-0011,
+// ZAP-0055): the one empty form (hash 0), populated records under CREATOR (`creatorMemo` 49 B) and LINEAGE (none), and the
 // malformed forms the contract refuses (`DeliveryMalformed`). The lengths and hashes only: the bytes are a fixed stream,
 // not a sealed note (the sealing is L3's). `deliveryHash = keccak256(abi.encode(delivery))`, 0 for the empty form.
 //   node scripts/zether-pool-delivery-vectors.mjs [outDir]
@@ -21,14 +21,14 @@ function stream(tag, n) {
   return concatBytes(...parts).slice(0, n);
 }
 
-/** ZAP-55: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(delivery))`. */
+/** ZAP-0055: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(delivery))`. */
 export function deliveryHash({ kemScheme, kemCt, sealedNote, creatorMemo }) {
   if (kemScheme === 0 && kemCt.length === 0 && sealedNote.length === 0 && creatorMemo.length === 0)
     return `0x${"00".repeat(32)}`;
   return hex(keccak_256(abiEncode(["(uint8,bytes,bytes,bytes)"], [[kemScheme, kemCt, sealedNote, creatorMemo]])));
 }
 
-/** ZAP-55's length rule: true for the empty form and a well-formed record (`creatorMemo` 49 B exactly under CREATOR). */
+/** ZAP-0055's length rule: true for the empty form and a well-formed record (`creatorMemo` 49 B exactly under CREATOR). */
 export function deliveryWellFormed({ kemScheme, kemCt, sealedNote, creatorMemo }, creator) {
   if (kemScheme === 0 && kemCt.length === 0 && sealedNote.length === 0 && creatorMemo.length === 0) return true;
   return (

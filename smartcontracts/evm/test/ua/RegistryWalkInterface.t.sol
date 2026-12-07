@@ -8,7 +8,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {SigCheck} from "../../src/common/SigCheck.sol";
 import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
 
-/// The frozen walk interface (spec 2026-11-19-registry-verify-only-kinds §11.3, CTR-UA-72; owner W4, P13, M8; plan Task 11): what a
+/// The frozen walk interface (spec 2026-11-19-registry-verify-only-kinds §11.3, CTR-UA-0072; owner W4, P13, M8; plan Task 11): what a
 /// later generation, the node and the SDK call on a predecessor. Pinned as the typehash pins are: each full signature with its
 /// return types (and the list's hash), each selector, the error selectors, the `UASig` / `MemberSig` encoding (in the check
 /// entries' selectors), the verifier getters, the hold constants, and each view's Solidity type (a typed function pointer per
@@ -72,7 +72,7 @@ contract RegistryWalkInterfaceIsPinned is Test {
         "lineReaches(address)(bool)"
     ];
 
-    bytes32 internal constant LIST_HASH = 0x1ca0d7736cbac19d6e0bdc71b23d95f436fb9842f2528347ff30967d3b786085; // Task 21 P3-5 (lineReaches): 0x9b671c72… -> 0x3b34c54d…; CTR-UA-74 (msigAt, owner 2026-11-25): 0x3b34c54d… -> 0xaee91dbf…; CTR-UA-75 (registrationOf's attrs gain paymentKems, owner 2026-12-02, ZAP-54 controller call 88): 0xaee91dbf… -> 0x1ca0d773…
+    bytes32 internal constant LIST_HASH = 0x1ca0d7736cbac19d6e0bdc71b23d95f436fb9842f2528347ff30967d3b786085; // Task 21 P3-5 (lineReaches): 0x9b671c72… -> 0x3b34c54d…; CTR-UA-0074 (msigAt, owner 2026-11-25): 0x3b34c54d… -> 0xaee91dbf…; CTR-UA-0075 (registrationOf's attrs gain paymentKems, owner 2026-12-02, ZAP-0054 controller call 88): 0xaee91dbf… -> 0x1ca0d773…
 
     function test_walkInterface_signaturesSelectorsAndHash() public view {
         bytes4[55] memory sel = [
@@ -104,7 +104,7 @@ contract RegistryWalkInterfaceIsPinned is Test {
             IUARegistry.checkedOf.selector,
             IUARegistry.msigOf.selector,
             IUARegistry.msigStateOf.selector,
-            IUARegistry.msigAt.selector, // CTR-UA-74 (owner 2026-11-25)
+            IUARegistry.msigAt.selector, // CTR-UA-0074 (owner 2026-11-25)
             IUARegistry.memberAccepted.selector,
             IUARegistry.memberSigHashOf.selector,
             IUARegistry.kemKeyOf.selector,

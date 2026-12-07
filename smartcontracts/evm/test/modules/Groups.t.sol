@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {kindModuleNames, deployKindModules, kindImplArgs} from "../../script/KindModules.sol";
 import {regArgs} from "../helpers/Catalogue.sol";
 
-/// Owner 2026-11-10 (CTR-TOK-30's Change, the body modules by function): W holds the wrap entries only, R the regulated
+/// Owner 2026-11-10 (CTR-TOK-0030's Change, the body modules by function): W holds the wrap entries only, R the regulated
 /// layer's entries only (8-13), S the PQZ state, setters and views (5, 12, 13; was Q2; 12 since owner 2026-11-13). Pins which module holds which entry, and
 /// that every stub of every face forwards to the module that declares its entry (each module's code replaced, after the
 /// face's constructor checked it, by one that answers its own index).
@@ -54,8 +54,8 @@ contract GroupsTest is Test {
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
     /// entries at the end (`unshieldUnwrapStatement`, `unwrapBinding`, `underlyings`).
     // round 3t: + setVerifierFee (gen_faces.py S_SETTERS)
-    // the three-key model (CTR-PQZ-41): + `pqzSkipped`
-    // set-auditor A4 (CTR-PQZ-43): + `setAuditorUA`, `auditorUAOf`, `auditorState`, before the wrapped kinds' three
+    // the three-key model (CTR-PQZ-0041): + `pqzSkipped`
+    // set-auditor A4 (CTR-PQZ-0043): + `setAuditorUA`, `auditorUAOf`, `auditorState`, before the wrapped kinds' three
     string[38] internal sNames = [
         "auditorMode",
         "auditorUA",
@@ -97,7 +97,7 @@ contract GroupsTest is Test {
         "underlyings"
     ];
 
-    /// O on 2, 3, 10, 11 (CTR-TOK-30's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
+    /// O on 2, 3, 10, 11 (CTR-TOK-0030's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
     /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
     /// six views.

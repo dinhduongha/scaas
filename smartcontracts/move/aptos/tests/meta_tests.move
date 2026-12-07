@@ -663,7 +663,7 @@ module scaas::meta_tests {
         meta::start_recovery(&g, v::alice(), 0, v::mallory_pk(), vector[], vector[]);
     }
 
-    // ------------------------------------------------------------------ CTR-MTX-26 pay-meta (spec §6.2)
+    // ------------------------------------------------------------------ CTR-MTX-0026 pay-meta (spec §6.2)
 
     const LANE_1A: address = @0x1a;
 

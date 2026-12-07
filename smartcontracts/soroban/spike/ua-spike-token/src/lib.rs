@@ -1,4 +1,4 @@
-//! T0 spike (plan UA-Soroban T0, spec §5.1): the token side of `ua_pay`. The token computes the NET-SOR-16 op digest,
+//! T0 spike (plan UA-Soroban T0, spec §5.1): the token side of `ua_pay`. The token computes the NET-SOR-0016 op digest,
 //! calls the registry's `require_authorized` cross-contract (the registry does the record read, the WebAuthn checks
 //! and `secp256r1_verify`), checks the receiver is `receivable` (a second registry call, reading `to`'s record), then
 //! does the pay-lane write, the two balance writes and the three events. Never deployed outside the spike.
@@ -47,7 +47,7 @@ fn put<V: IntoVal<Env, Val>>(env: &Env, k: &DataKey, v: &V) {
     env.storage().persistent().extend_ttl(k, 30 * DAY, 60 * DAY);
 }
 
-/// NET-SOR-16 op digest: sha256(xdr(Vec[Symbol("scaas_metaop_v1"), network_id, contract, Symbol(fn), Vec(args)])),
+/// NET-SOR-0016 op digest: sha256(xdr(Vec[Symbol("scaas_metaop_v1"), network_id, contract, Symbol(fn), Vec(args)])),
 /// the entry's arguments without `auth`.
 fn op_digest(env: &Env, func: &str, args: Vec<Val>) -> BytesN<32> {
     let v: Vec<Val> = vec![

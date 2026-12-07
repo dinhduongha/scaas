@@ -4,7 +4,7 @@
 # scaas-node store restored --config node.toml # MANDATORY after restoring the store from a backup (node stopped)
 # Secrets are NEVER in this file: only where to read them (env var, 0600 file, or encrypted keystore).
 
-# Relay-fee settings per token (NODE-JOB-37) live in a separate fee file, never in this one: see node.fee.example.toml.
+# Relay-fee settings per token (NODE-JOB-0037) live in a separate fee file, never in this one: see node.fee.example.toml.
 # The path is relative to this file's directory; a named file that cannot be read stops the node (FEE_FILE_MISSING).
 # Unset: no fee table, every relay fee is accepted with no conversion (the built-in rule).
 fee_file = "node.fee.toml"
@@ -86,7 +86,7 @@ mnemonic = { keystore = "/etc/scaas/mnemonic.json", passphrase_env = "SCAAS_KEYS
 # bip39_passphrase_env = "SCAAS_BIP39_PASSPHRASE"
 # Create the keystore:  scaas-node keystore new --kind mnemonic --out /etc/scaas --name mnemonic.json < words.txt
 
-# PQZ verifier mode (group 3f, NODE-JOB-22 draft). An OFFCHAIN PQZ token accepts a proof when its verifier UA signs a
+# PQZ verifier mode (group 3f, NODE-JOB-0022 draft). An OFFCHAIN PQZ token accepts a proof when its verifier UA signs a
 # PqzVerdict; the node holds no verifier key and signs nothing. It relays the job's `pqz_verdict`, or asks these endpoints in
 # order (POST <endpoint>/v1/pqz-verdict) when a job carries none; with none configured such a job waits, queued, to its
 # deadline. A PQZ verifier (off-chain) is a separately operated trust role
@@ -108,12 +108,12 @@ lanes = [0, 1, 2, 3]                  # 4 relayer accounts: hold gas only, never
 finality = { mode = "depth", depth = 1, quorum = 1 }
 # dex = "0x..."                                  # SCaaSDex ("scaas_dex" in smartcontracts/evm/deployments/scaas-testnet.json)
 chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19" # derived (evm/chain-uids.json
-# chainUid, NET-ALL-22): a lane whose RPC block 0 does not derive it never starts (NODE-GW-07)
+# chainUid, NET-ALL-0022): a lane whose RPC block 0 does not derive it never starts (NODE-GW-0007)
 # account_factory = "0x..."                      # SmartKeyAccountFactory: the only `deploy` call target (unset: refused)
 # token_factory = "0x..."                        # the token factory (OpenFactory): never a call target; its infoOf
 # lists the PqChat instances (class 3, version != 0) that pqchat jobs
 # run on (unset: every pqchat job refused, CALL_TARGET_REFUSED)
-# ua_registries = ["0x...", "0x..."]             # the UARegistry line (CTR-UA-65): every generation, any order; replaces the
+# ua_registries = ["0x...", "0x..."]             # the UARegistry line (CTR-UA-0065): every generation, any order; replaces the
 # one-address key ua_registry (refused by name). The only targets of register* / setKemKey / storePqzPop / setPqzKey / ...
 # call jobs (empty: refused). Checked on chain at start: each chainUid() is this chain's, exactly one generation 1 with
 # predecessor 0, the others one line (each predecessor an entry, generations consecutive, at most 16); else the node does
@@ -123,12 +123,12 @@ chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 # is refused UA_REGISTER_SPLIT
 # governance_routers = ["0x..."]                # GovernanceRouter ("governance_router" in deployments/<key>.json): the only
 # targets of gov_router jobs, direct or relayed (empty: refused). Every entry is a router of the current release (with
-# `mtxNonceFor`, CTR-GOV-33; NODE-JOB-19): a router deployed before it, such as reset 2's on the SCaaS testnet, has no such view, so
+# `mtxNonceFor`, CTR-GOV-0033; NODE-JOB-0019): a router deployed before it, such as reset 2's on the SCaaS testnet, has no such view, so
 # a derived subject's job on it is requeued without end. Set it from the deploy JSON of the chain's current release;
 # a PQZ e2e run adds its own book's router here
 # compliance_registry = "0x..."                  # ComplianceRegistry ("compliance_registry" in deployments/<key>.json,
 # DEPLOY_REGULATED=1): the canonical registry the regulated kinds 8-13
-# pin; the DEX venue's pre-check reads it (NODE-DEX-11). An address, no
+# pin; the DEX venue's pre-check reads it (NODE-DEX-0011). An address, no
 # secret (regulated-kinds spec §6.1, §7). Set with the next key, or neither.
 # compliance_registry_codehash = "0x..."         # its runtime code hash ("compliance_registry_codehash" in the same JSON):
 # checked against eth_getCode when the venue loads; another code or none
@@ -148,7 +148,7 @@ chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 #                                                # lane policy); default false: only as a relay fee's call, else
 #                                                # UNSIGNED_WRITE_NOT_PAID (UA-7 P17)
 #                                                # relay_unsigned_pqvault = true likewise for PqVault's
-#                                                # unsigned addVaultWraps (CTR-PQV-11); default false
+#                                                # unsigned addVaultWraps (CTR-PQV-0011); default false
 # profile = "private"                            # public | private (MESH R76); a private chain never gossips
 # gossip = false                                 # open-mesh gossip for this chain (public only)
 # exclusive_ms = 7000
@@ -156,7 +156,7 @@ chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 # rpc_simulate_timeout_ms = 120000               # each request of a simulation (eth_call, eth_estimateGas; a PQZ or Zether proof check); > 0
 poll_ms = 1000
 stuck_after_secs = 60
-# max_inflight = 16       # NODE-LANE-24: transactions one lane keeps in flight at most (an execution client's per-sender
+# max_inflight = 16       # NODE-LANE-0024: transactions one lane keeps in flight at most (an execution client's per-sender
 #                         # pool slots; Avalanche's pool keeps 16 executable per account); a job beyond it stays queued
 max_gas_per_tx = 64000000 # regular + state gas (Amsterdam): PQZ op 1 ≈ 43 M (owner 2026-10-22);
 # regular stays ≤ 2^24, and the block gas limit is read from the chain
@@ -167,10 +167,10 @@ max_fee_cap_gwei = 500
 max_index_lag = 100    # /readyz fails when final head - indexed > this
 # Gas circuit breakers (R55), per lane; they pause NEW work only, signed txs are still tracked/replaced.
 # Amounts in the gas coin's smallest unit (wei); strings for values above 2^63.
-# call_budget_pct (default 50): the ML-DSA cache parts the lane sends before a register (NODE-JOB-29) stop at this share of the
+# call_budget_pct (default 50): the ML-DSA cache parts the lane sends before a register (NODE-JOB-0029) stop at this share of the
 # hour's budget; every other job runs to all of it, so registry writes cannot stop a payment.
 breaker = { spike_ratio = 3.0, gas_budget_per_hour = "50000000000000000", min_relayer_balance = "100000000000000000", call_budget_pct = 50 }
-# Services (proposed NODE-JOB-25, the contract kind `service`; spec docs/superpowers/specs/2026-11-09-service-pull.md §8):
+# Services (proposed NODE-JOB-0025, the contract kind `service`; spec docs/superpowers/specs/2026-11-09-service-pull.md §8):
 # a contract that takes a payer's signed pull (its job: {entry, contract = "service", token = <the service>, args = {op,
 # pullToken, t, auth}}). Its entries must equal the contract's servicePullEntries(), both directions, and its eip712Domain()
 # must be on this chain, at startup (else SERVICE_ENTRIES_MISMATCH stops the lane); at most 32 entries, op_type at most
@@ -184,8 +184,8 @@ breaker = { spike_ratio = 3.0, gas_budget_per_hour = "50000000000000000", min_re
 
 # ---- Public EVM chain profiles, `draft` (SDK plan T40; smartcontracts/evm/src/chains/<key>/): uncomment one [[chains]] table
 # per chain, with the keys of the scaas-testnet table above (lanes, keys, contracts, breaker). rpc_urls from the environment's
-# providers (two independent ones at least, NET-EVM-19); finality is each chain profile's: `tag` (the `finalized` block) where the chain serves it.
-# Ethereum Classic is dropped (owner 2026-11-22, decisions CLI-SDK-32: no finalized block): no rows. On OP, Arbitrum, Base mainnet and Celo the owner
+# providers (two independent ones at least, NET-EVM-0019); finality is each chain profile's: `tag` (the `finalized` block) where the chain serves it.
+# Ethereum Classic is dropped (owner 2026-11-22, decisions CLI-SDK-0032: no finalized block): no rows. On OP, Arbitrum, Base mainnet and Celo the owner
 # disabled mldsa44, mldsa65, mldsa87 and PQZ (their largest transactions are above the chain's limit; each chain profile's README).
 # [[chains]] # ethereum-mainnet: family = "evm", evm_chain_number = 1, chain_uid = "0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053",
 #   finality = { mode = "tag", quorum = 2 }
@@ -205,10 +205,10 @@ breaker = { spike_ratio = 3.0, gas_budget_per_hour = "50000000000000000", min_re
 #   finality = { mode = "tag", quorum = 2 }
 
 # ---- chains-arweave plan T2 and T11 chain profiles, `draft` (smartcontracts/evm/src/chains/<key>/): no SCaaS set deploys there
-# before NET-EVM-06 holds (Avalanche is Cancun; Hub and Moonbeam cap runtime code at 24,576 B). Avalanche shares one block 0
-# between C-Chain and Fuji (the chain id gives each its own chain_uid, NET-ALL-22). Hub's eth-rpc serves no block 0: each rpc endpoint needs a
-# checkpoint (CLI-RPC-03), and Hub gas is no Ethereum gas (max_gas_per_tx waits for the Paseo measurement, chains-arweave T13).
-# Westend Hub is dropped (owner 2026-11-22, decisions ARCH-POS-20). Fuji disables mldsa44, mldsa65, mldsa87 and PQZ (its 32 M
+# before NET-EVM-0006 holds (Avalanche is Cancun; Hub and Moonbeam cap runtime code at 24,576 B). Avalanche shares one block 0
+# between C-Chain and Fuji (the chain id gives each its own chain_uid, NET-ALL-0022). Hub's eth-rpc serves no block 0: each rpc endpoint needs a
+# checkpoint (CLI-RPC-0003), and Hub gas is no Ethereum gas (max_gas_per_tx waits for the Paseo measurement, chains-arweave T13).
+# Westend Hub is dropped (owner 2026-11-22, decisions ARCH-POS-0020). Fuji disables mldsa44, mldsa65, mldsa87 and PQZ (its 32 M
 # block); Moonbeam's pinned reads are not trusted (chain-profile.json pinnedReads false).
 # [[chains]] # avalanche-mainnet: family = "evm", evm_chain_number = 43114, chain_uid = "0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6",
 #   finality = { mode = "tag", quorum = 2 }
@@ -236,7 +236,7 @@ lanes = [0, 1]                               # ECDSA accounts (HIP-583 alias): f
 finality = { mode = "instant", quorum = 1 }  # aBFT: a record file is final
 max_gas_per_tx = 3000000
 max_fee_cap_gwei = 2000                      # fixed fee schedule: testnet eth_gasPrice ~870 gwei-equivalent
-# chain_uid = "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb"  # chainUid (chain-uids.json, NET-ALL-22):
+# chain_uid = "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb"  # chainUid (chain-uids.json, NET-ALL-0022):
 # confirm on the relay first; an RPC error on block 0 keeps the lane stopped
 
 [[chains]] # Cosmos SDK + CosmWasm
@@ -246,7 +246,7 @@ rpc_urls = ["http://cosmos:26657"]          # CometBFT RPC
 lanes = [0, 1]
 finality = { mode = "instant", quorum = 1 } # CometBFT: a committed block is final
 max_gas_per_tx = 3000000
-# rest = the REST gateways (LCD), a list like rpc_urls (ARCH-POS-15); prefix = bech32 prefix; gas_price in denom per gas
+# rest = the REST gateways (LCD), a list like rpc_urls (ARCH-POS-0015); prefix = bech32 prefix; gas_price in denom per gas
 # unit (> 0, or zero_fee = true on a zero-fee devnet only).
 params = { rest = ["http://cosmos:1317"], prefix = "wasm", denom = "ustake", gas_price = "0.025", zero_fee = false }
 
@@ -334,7 +334,7 @@ finality = { mode = "instant", quorum = 1 }              # AptosBFT: a committed
 # package: the scaas package (object code deployment). indexer_url: Aptos Indexer API (GraphQL) — events are
 # hinted there and re-read from the full node; the cursor never passes what its user_transaction_processor has
 # processed. indexer_api_key_env names the env var holding an API key (optional). tx_ttl_s caps a lane tx's life.
-# max_gas_unit_price (octas, default 10000) caps the gas unit price any endpoint quotes (CLI-RPC-05): above it a job waits.
+# max_gas_unit_price (octas, default 10000) caps the gas unit price any endpoint quotes (CLI-RPC-0005): above it a job waits.
 params = { package = "0x<package address>", indexer_url = "https://api.testnet.aptoslabs.com/v1/graphql", tx_ttl_s = 600, max_gas_amount = 200000, max_gas_unit_price = 10000 }
 
 [[chains]] # NEAR (near-sandbox / localnet; no public network yet)
@@ -352,7 +352,7 @@ finality = { mode = "instant", quorum = 1 }              # the adapter reads `fi
 # the operator vouches for (only those methods). Every job's payment, a target / wrapped op, a mandate's expiry and DEX
 # orders must stay valid >= 120 s. target_gas / target_deposit of a token or DEX target are set by the node.
 # A view stopped by the RPC's max_gas_burnt_view is retried, never fatal. max_deposit_per_job (yoctoNEAR, a decimal string,
-# default 1 NEAR) caps what one job attaches, whichever endpoint's check reported it (CLI-RPC-05): above it a job waits.
+# default 1 NEAR) caps what one job attaches, whichever endpoint's check reported it (CLI-RPC-0005): above it a job waits.
 tokens = [{ address = "token.test.near", decimals = 6 }]
 params = { max_deposit_per_job = "1000000000000000000000000", dex = "dex.test.near", relay_fee = { router = "relayfee.test.near", executor = "relayexec.test.near" } }
 
@@ -374,6 +374,6 @@ finality = { mode = "instant", quorum = 1 } # one-round finality: a block is fin
 # { "<app id>" = ["method(args)ret", …] }` the operator vouches for (only those methods). Every job's payment, a target
 # op, a mandate's expiry and DEX orders must stay valid >= 120 s. A pay-meta `meta` is at most 507 B (the log limit).
 # max_min_fee (µALGO, default 10000) and max_fee_per_byte (µALGO, default 100) cap algod's min-fee and fee, whichever
-# endpoint quoted them (CLI-RPC-05): above either a job waits.
+# endpoint quoted them (CLI-RPC-0005): above either a job waits.
 tokens = [{ address = "1001", decimals = 6 }]
 params = { max_min_fee = 10000, max_fee_per_byte = 100, account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002 }

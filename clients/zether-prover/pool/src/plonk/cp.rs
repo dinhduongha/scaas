@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-38: the commit-and-prove column (CP-PLONK; not in Jellyfish, ZAP-38 condition 6). For a committed value `v` on
+//! ZAP-0038: the commit-and-prove column (CP-PLONK; not in Jellyfish, ZAP-0038 condition 6). For a committed value `v` on
 //! row `j`: `π(X) = v·L_j(X) + (r_0 + r_1·X)·Z_H(X)`, `cCp = [π(τ)]_1 = v·B_1 + r_0·B_2 + r_1·B_3` with `B_1 =
 //! [L_j(τ)]_1`, `B_2 = [Z_H(τ)]_1`, `B_3 = [τ·Z_H(τ)]_1` (two blinders: `π` is opened once, condition 5). The prover
 //! adds `π` to the gate identity as the public-input polynomial is added, absorbs `cCp` after the wire commitments and
@@ -9,7 +9,7 @@
 //! row (condition 2). UNAUDITED.
 //!
 //! The opening (`CpOpening`, the blinders) and `commit` are the crate's own: no public item of a build without
-//! `test-hooks` takes or returns `r_0`, `r_1` or an opening (ZAP-38 condition 5, P1, P3). `cp_opening_not_public`:
+//! `test-hooks` takes or returns `r_0`, `r_1` or an opening (ZAP-0038 condition 5, P1, P3). `cp_opening_not_public`:
 //! without `test-hooks` these lines do not compile; with it they do (the control: the paths are right, so the first
 //! fails for visibility alone).
 //!
@@ -30,7 +30,7 @@ use jf_relation::gates::Gate;
 use jf_relation::{Circuit, CircuitError, PlonkCircuit, Variable};
 
 /// One committed value of a circuit: its value, its row `j_k` (fixed by the circuit, pinned with the key) and its
-/// role (`1` v, `2` w, `3` label; ZAP-67's opening PoK).
+/// role (`1` v, `2` w, `3` label; ZAP-0067's opening PoK).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Committed {
     pub value: Fr,
@@ -43,7 +43,7 @@ mod opening {
     use ark_bls12_381::{Fr, G1Affine};
     use ark_ec::CurveGroup;
 
-    /// The commitment and its blinders, which the Σ link and the opening PoK of the same call take (ZAP-39, ZAP-67).
+    /// The commitment and its blinders, which the Σ link and the opening PoK of the same call take (ZAP-0039, ZAP-0067).
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct CpOpening {
         pub ccp: G1Affine,

@@ -3,7 +3,7 @@
 //! `openKemSeeds`, leg seeds and `rejects` (pqz-ffi), typed_ops.json's `PqzRollOver` row (clientkeys; the contract pins its
 //! typehash), pqz3k_kat.json (clientkeys). The key handle (T21 O5 (b), feature `pqz`): made by `Wallet::pqz_scoped_key` in the
 //! wallet's store (the release path, both cells), revoked by `lock()`, its leased entries waited for by `lock()` (`vectors`
-//! pause hook), the debit entry's gates one change at a time, K3-7 on real pqz-ffi credits. The raw derivations and the test
+//! pause hook), the debit entry's gates one change at a time, K3-0007 on real pqz-ffi credits. The raw derivations and the test
 //! constructors are `vectors` only (T21 O5).
 #![cfg_attr(not(feature = "vectors"), allow(dead_code, unused_imports))]
 use scaas_ua::{keccak256, pqz3k};
@@ -1101,7 +1101,7 @@ mod handle {
                 matches!(h.prove_reg(&[0x77; 32]), Err(Refused::Input(_))),
                 "another build's proof system"
             );
-            // CTR-UA-43 (core-l0 CPZ-5): PQZL only; the PQZH id, this build's too, is `Input`
+            // CTR-UA-0043 (core-l0 CPZ-5): PQZL only; the PQZH id, this build's too, is `Input`
             assert!(
                 matches!(h.prove_reg(&pqz_ffi::PQZH_ID), Err(Refused::Input(_))),
                 "the PQZH id"

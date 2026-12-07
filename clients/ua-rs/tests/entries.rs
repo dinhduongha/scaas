@@ -19,7 +19,7 @@ fn root(p: &str) -> String {
 fn load(p: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(root(p)).unwrap()).unwrap()
 }
-/// forge's selector audit: `selector_audit/<Contract>.json` merged (ARCH-POS-41, a key in one file only).
+/// forge's selector audit: `selector_audit/<Contract>.json` merged (ARCH-POS-0041, a key in one file only).
 fn selector_audit() -> Value {
     let dir = root("smartcontracts/evm/test/vectors/selector_audit");
     let mut names: Vec<_> = std::fs::read_dir(dir)
@@ -672,7 +672,7 @@ fn entries_zether() {
     table_both_ways("zether");
     assert_eq!(
         vector_pairs("zether"),
-        // zether-pool L2 Task 17 (ZAP-84): 28 -> 29, `ZetherPoolDepositPublic`
+        // zether-pool L2 Task 17 (ZAP-0084): 28 -> 29, `ZetherPoolDepositPublic`
         29,
         "every zether pair of typed_ops.json"
     );
@@ -787,7 +787,7 @@ fn entries_account() {
     refusals("account", "CancelNonce");
 }
 
-/// T8e (CTR-ACC-01): the counterfactual `SmartKeyAccount`, the EIP-1167 clone by CREATE2 under
+/// T8e (CTR-ACC-0001): the counterfactual `SmartKeyAccount`, the EIP-1167 clone by CREATE2 under
 /// `keccak256(abi.encode(firstKey, guardian))`, against the forge-pinned row (`SmartKeyAccount.t.sol`
 /// `test_pinned_create2_vector`; clientkeys `predictAccount` reads the same file); one change at a time moves it.
 #[test]
@@ -893,8 +893,8 @@ fn entries_router() {
     table_both_ways("gov_router");
     assert_eq!(
         vector_pairs("gov_router"),
-        // set-auditor (CTR-GOV-31): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-33 Change: 62 -> 63, `UACancelNonceFor`;
-        // CTR-GOV-34: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`
+        // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
+        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`
         65,
         "every GovernanceRouter pair of typed_ops.json"
     );
@@ -1299,7 +1299,7 @@ fn registry_calls_of_portable_rows() {
     assert!(registry_call("register", a).is_ok(), "the control");
 }
 
-/// ZAP-54: a `paymentKems` entry (clients build none yet) encodes as the registry's `UAPaymentKemAttr[]`, and
+/// ZAP-0054: a `paymentKems` entry (clients build none yet) encodes as the registry's `UAPaymentKemAttr[]`, and
 /// `RegisterArgs::calldata_len` counts it (an msig member signature with an inner one included).
 #[test]
 fn registry_call_counts_payment_kems() {

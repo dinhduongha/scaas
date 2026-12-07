@@ -22,37 +22,37 @@ code of Tasks 2, 3, 8 and 9 and of the WIP is still on the relation **before** t
 0)`, nine tags).
 
 **The specs since this plan's last revision** (`af3dc0a9a`, the O4 final, to `a83ad7095`). The plan's task text was
-revised with the specs through `af3dc0a9a`, so every O4 row (ZAP-27's tags `AK`, `IVK`; ZAP-28's key chain and G1–G6;
-ZAP-30, ZAP-31, ZAP-33, ZAP-64 with the chain; ZAP-34's counts; ZAP-38 condition 5; ZAP-73's negatives; controller
+revised with the specs through `af3dc0a9a`, so every O4 row (ZAP-0027's tags `AK`, `IVK`; ZAP-0028's key chain and G1–G6;
+ZAP-0030, ZAP-0031, ZAP-0033, ZAP-0064 with the chain; ZAP-0034's counts; ZAP-0038 condition 5; ZAP-0073's negatives; controller
 calls 109–291) is already in the tasks below. Three later changes touch these specs and none changes an L0 task:
 
 | Spec rows changed after `af3dc0a9a` | What changed | Effect on this plan |
 |---|---|---|
-| ZAP-1, ZAP-2, ZAP-9, ZAP-66 (contract; [ARCH-POS-38](../../decisions.md#ARCH-POS-38), owner 2026-12-04) | `ZetherPoolConfig.enabled` became `mode` (`DEFAULT`, `CUSTOM`, `OFF`), the pool on by default where eligible; view `poolOn()` | none: L2's (the token, its creation vectors) |
-| ZAP-37's support check (core; the same ruling) | the probe never answers `false` for gas, `ProbeGasLow`, `probeGas()`, the caps of the refusal calls | none: ZAP-37's handling and tests are L2's (controller call 19) |
-| ZAP-72 and the overview's layer table ([ARCH-POS-40](../../decisions.md#ARCH-POS-40), owner 2026-12-05) | the other families aim at classical Zether and this pool | none: this layer is the Rust core, family ports are their rounds |
+| ZAP-0001, ZAP-0002, ZAP-0009, ZAP-0066 (contract; [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md), owner 2026-12-04) | `ZetherPoolConfig.enabled` became `mode` (`DEFAULT`, `CUSTOM`, `OFF`), the pool on by default where eligible; view `poolOn()` | none: L2's (the token, its creation vectors) |
+| ZAP-0037's support check (core; the same ruling) | the probe never answers `false` for gas, `ProbeGasLow`, `probeGas()`, the caps of the refusal calls | none: ZAP-0037's handling and tests are L2's (controller call 19) |
+| ZAP-0072 and the overview's layer table ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md), owner 2026-12-05) | the other families aim at classical Zether and this pool | none: this layer is the Rust core, family ports are their rounds |
 
 **Verdict per task.** "Valid" = the task's text below meets the current spec. No task is obsolete.
 
 | Task | Built | Verdict | Spec rows behind the change | What happens |
 |---|---|---|---|---|
 | 1 crate, wasm32 | yes | valid | — | nothing |
-| 2 Poseidon | yes, nine tags | valid, the build behind it | ZAP-27 (`AK 10`, `IVK 11`) | Task 2R |
-| 3 note, trees | yes, `owner(nk)` | valid, the build behind it | ZAP-28 (the key chain, `d` in `OWNER`) | Task 3R |
-| 4 `H_pool`, `poolId`, labels, pool `opTag`s | yes, `label` takes a raw 32-byte `source` | valid, the build behind it | ZAP-24 with ZAP-10's `source` (calls 160, 173; Codex V-6, W-1) | Task 4R; the merge's three changes above are done |
-| 5 PLONK copy | yes | valid; the build meets it but for P4 | ZAP-38 condition 5 (call 193) | `copy_equals_upstream` already runs with masking on in both and `verify` already takes the external `cCp` (controller calls 15, 17); P4's plain prover is Task 6R's |
-| 6 CP column | yes, `cp::commit(value, r0, r1)`, `CpOpening` and a `prove` returning openings are public | valid, the build behind it | ZAP-38 condition 5, ZAP-68 (P1, P3; calls 193, 209; Codex W-7, X-1) | Task 6R |
-| 7 gadgets, deposit | yes | valid, the build behind it | ZAP-73's negatives (the deposit's leaf `label`, Fable FZ-4); ZAP-70 (the external `cCp` bound before `β`; Codex W-8, X-3); review A-12 (Fable FZ-9) | Task 7R |
-| 8 withdraw `LINEAGE` | yes, no key chain; 8 of the 17 mutants | valid, the build behind it | ZAP-30 (the chain), ZAP-28 G1, G4; ZAP-73's negatives (Fable FZ-4, Codex L0 C-7) | Task 8R; pins 8,186 and 14,720 move |
-| 9 `CREATOR` | yes, no key chain; `o2`; single-drop mutant names | valid, the build behind it | ZAP-33 (the chain under `CREATOR`; `a2`, Fable FZ-10); ZAP-73 (paired flag drops, Codex W-2, V-10; the tag select `T(passed2)`, Codex W-13) | Task 9R; pins 8,392 and 14,926 move |
-| 10 hidden amount, 16 variants | part, as the WIP `db02c1c39` | valid, text changed (the WIP is a commit now) | ZAP-64, ZAP-34, ZAP-73 | finished after 8R and 9R; "The WIP" below |
-| 11 ragequit | no | valid | ZAP-31, ZAP-33 (already with the chain) | built as written |
-| 12 Σ links, PoKs | no | valid | ZAP-39, -40, -65, -67, -68, -70 | built as written, on Task 6R's internals |
-| 13 verifier fixtures, strict entry | no | valid | ZAP-36, ZAP-73 | built as written |
-| 14 setup, keys | no | valid | ZAP-41, ZAP-42, ZAP-9 | built as written |
-| 15 vectors, CI | no | valid | ZAP-79 | built as written |
-| 16 LegoGroth16 finding | no | closed | ZAP-43 | finding written (research note §11.6); the owner's ruling of 2026-12-06: circuit 19 stays specified (PLANNED) and is out of this round |
-| 17 owner and operator steps | — | valid | ZAP-34, ZAP-41, ZAP-42 | the owner's |
+| 2 Poseidon | yes, nine tags | valid, the build behind it | ZAP-0027 (`AK 10`, `IVK 11`) | Task 2R |
+| 3 note, trees | yes, `owner(nk)` | valid, the build behind it | ZAP-0028 (the key chain, `d` in `OWNER`) | Task 3R |
+| 4 `H_pool`, `poolId`, labels, pool `opTag`s | yes, `label` takes a raw 32-byte `source` | valid, the build behind it | ZAP-0024 with ZAP-0010's `source` (calls 160, 173; Codex V-6, W-1) | Task 4R; the merge's three changes above are done |
+| 5 PLONK copy | yes | valid; the build meets it but for P4 | ZAP-0038 condition 5 (call 193) | `copy_equals_upstream` already runs with masking on in both and `verify` already takes the external `cCp` (controller calls 15, 17); P4's plain prover is Task 6R's |
+| 6 CP column | yes, `cp::commit(value, r0, r1)`, `CpOpening` and a `prove` returning openings are public | valid, the build behind it | ZAP-0038 condition 5, ZAP-0068 (P1, P3; calls 193, 209; Codex W-7, X-1) | Task 6R |
+| 7 gadgets, deposit | yes | valid, the build behind it | ZAP-0073's negatives (the deposit's leaf `label`, Fable FZ-4); ZAP-0070 (the external `cCp` bound before `β`; Codex W-8, X-3); review A-12 (Fable FZ-9) | Task 7R |
+| 8 withdraw `LINEAGE` | yes, no key chain; 8 of the 17 mutants | valid, the build behind it | ZAP-0030 (the chain), ZAP-0028 G1, G4; ZAP-0073's negatives (Fable FZ-4, Codex L0 C-7) | Task 8R; pins 8,186 and 14,720 move |
+| 9 `CREATOR` | yes, no key chain; `o2`; single-drop mutant names | valid, the build behind it | ZAP-0033 (the chain under `CREATOR`; `a2`, Fable FZ-10); ZAP-0073 (paired flag drops, Codex W-2, V-10; the tag select `T(passed2)`, Codex W-13) | Task 9R; pins 8,392 and 14,926 move |
+| 10 hidden amount, 16 variants | part, as the WIP `db02c1c39` | valid, text changed (the WIP is a commit now) | ZAP-0064, ZAP-0034, ZAP-0073 | finished after 8R and 9R; "The WIP" below |
+| 11 ragequit | no | valid | ZAP-0031, ZAP-0033 (already with the chain) | built as written |
+| 12 Σ links, PoKs | no | valid | ZAP-0039, -0040, -0065, -0067, -0068, -0070 | built as written, on Task 6R's internals |
+| 13 verifier fixtures, strict entry | no | valid | ZAP-0036, ZAP-0073 | built as written |
+| 14 setup, keys | no | valid | ZAP-0041, ZAP-0042, ZAP-0009 | built as written |
+| 15 vectors, CI | no | valid | ZAP-0079 | built as written |
+| 16 LegoGroth16 finding | no | closed | ZAP-0043 | finding written (research note §11.6); the owner's ruling of 2026-12-06: circuit 19 stays specified (PLANNED) and is out of this round |
+| 17 owner and operator steps | — | valid | ZAP-0034, ZAP-0041, ZAP-0042 | the owner's |
 
 **The rework is seven tasks**, 2R, 3R, 4R, 6R, 7R, 8R, 9R, in [Rework tasks](#rework-tasks),
 each in the form of every other task (a failing test first, mutants through the runner on `scripts/mutant_guard.py`,
@@ -61,8 +61,8 @@ or review reference to "Task n's" test or mutant reads Task n or Task nR.
 
 **The WIP** (`db02c1c39`, "T9-T12" in its title; it holds Task 10 only, nothing of Tasks 11 or 12 exists). It is
 **kept as Task 10's starting point, not dropped and not merged as it is**: `withdraw.rs`'s hidden-amount and
-auditor-link code (the `wMemo` constraint, the two committing gates in ZAP-64's order) and `tests/variants.rs` (a
-positive per `circuitId`, five cheats, `gate_counts_pinned`) follow ZAP-64 on the relation before the key chain and
+auditor-link code (the `wMemo` constraint, the two committing gates in ZAP-0064's order) and `tests/variants.rs` (a
+positive per `circuitId`, five cheats, `gate_counts_pinned`) follow ZAP-0064 on the relation before the key chain and
 pass today. It has no mutant list, most of Task 10's cheats are missing (`cheat_wmemo_w`, the key chain's, the
 `LINEAGE` `nk` ones, Task 8's and 9's parameterized over the 16), and its 16 pinned counts are the pre-chain ones.
 Tasks 8R and 9R edit the same file under it; Task 10 then completes it (its Step 1 names what is there).
@@ -70,21 +70,21 @@ Tasks 8R and 9R edit the same file under it; Task 10 then completes it (its Step
 **Questions** (spec rows read two ways), **each answered 2026-12-06 by controller calls 19–23** below, which the
 owner may override:
 
-1. **ZAP-73's table row "verifier rules (ZAP-36, ZAP-37)"** gives the Rust side "the fixtures (forged `+ r`,
-   per-element points)", which are ZAP-36's; ZAP-37, as changed on 2026-12-04 (the probe, `probeGas()`,
-   `ProbeGasLow`), names forge-side tests only. Task 13 builds ZAP-36's fixtures and none for ZAP-37. Does L0 owe a
-   ZAP-37 fixture, or is every ZAP-37 test L2's?
-2. **ZAP-70 and controller call 16** (the point bytes in the PLONK transcript). The plan held this open for the
-   owner; ZAP-70 now states `SolidityTranscript`'s form (`x ‖ y`, 48 bytes each) by controller call 48, which is what
+1. **ZAP-0073's table row "verifier rules (ZAP-0036, ZAP-0037)"** gives the Rust side "the fixtures (forged `+ r`,
+   per-element points)", which are ZAP-0036's; ZAP-0037, as changed on 2026-12-04 (the probe, `probeGas()`,
+   `ProbeGasLow`), names forge-side tests only. Task 13 builds ZAP-0036's fixtures and none for ZAP-0037. Does L0 owe a
+   ZAP-0037 fixture, or is every ZAP-0037 test L2's?
+2. **ZAP-0070 and controller call 16** (the point bytes in the PLONK transcript). The plan held this open for the
+   owner; ZAP-0070 now states `SolidityTranscript`'s form (`x ‖ y`, 48 bytes each) by controller call 48, which is what
    the build does. Read as closed unless the owner overrides call 48; call 16 below says so.
-3. **ZAP-33 / ZAP-73, the tag select.** ZAP-73 lists "the tag select `T(passed2)`" (the change leaf's) among the
-   constraints that need a cheat and a mutant; ZAP-33 makes `T(·)` a select for the spent note's `T(passed)` too. The
+3. **ZAP-0033 / ZAP-0073, the tag select.** ZAP-0073 lists "the tag select `T(passed2)`" (the change leaf's) among the
+   constraints that need a cheat and a mutant; ZAP-0033 makes `T(·)` a select for the spent note's `T(passed)` too. The
    build tests the spent note's (`cheat_tag_select`, mutant `cr-tag-arith`), Task 9 names only the change leaf's.
-   Task 9R keeps the first and adds the second. Is a negative for the spent note's tag flag required by ZAP-73, or
+   Task 9R keeps the first and adds the second. Is a negative for the spent note's tag flag required by ZAP-0073, or
    only kept?
-4. **ZAP-28's `d`.** The circuits take the diversifier `d` as a free field witness; ZAP-28 gives no range and no
+4. **ZAP-0028's `d`.** The circuits take the diversifier `d` as a free field witness; ZAP-0028 gives no range and no
    refusal of `d = 0` (the value under which the new `OWNER` hash equals the old one's shape). Read: none is wanted
-   in the circuit, `d` is ZAP-53's to derive. Confirm.
+   in the circuit, `d` is ZAP-0053's to derive. Confirm.
 
 5. **Task 7's `cp_point_bound` and `plonk-skip-cp-absorb`** (a plan row, from Codex W-8, X-3 and controller call
    204). With condition 1's batch term in place the verifier refuses a changed `cCp` whether or not it absorbed it,
@@ -94,13 +94,13 @@ owner may override:
    the same opening at `ζ`, which only a prover that sees `ζ` first can make)?
 
 **Not done by this reconciliation:** no code changed beyond the merge; no mutant ran; no timing; the round's full
-matrix on CI ([ARCH-POS-32](../../decisions.md#ARCH-POS-32)) is for the round's end.
+matrix on CI ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)) is for the round's end.
 
 ---
 
 **Goal:** build L0 of the Zether anonymity design in `clients/zether-prover`: Poseidon and the note, the deposit,
 withdraw (16 variants) and ragequit circuits on PLONK / KZG over BLS12-381 with the commit-and-prove column, the Σ
-links and opening proofs of knowledge with their transcripts, the setup and key tools, and the vectors of ZAP-79 that
+links and opening proofs of knowledge with their transcripts, the setup and key tools, and the vectors of ZAP-0079 that
 this layer generates.
 
 **Architecture:** the pool prover is a crate of its own inside `clients/zether-prover/pool/` (controller call 1: `jf-plonk` 0.8.0 is on arkworks 0.5,
@@ -110,9 +110,9 @@ and verifier carrying the CP column and the quotient masking. The parts that nee
 (`H_pool` by hash to curve, `poolId`, labels, the transfer statement under the pool `opTag`) stay in `zether-prover`;
 the two crates exchange bytes only (EIP-2537 128-byte G1, `Fr32be`).
 
-**Where verification sits (L1):** ZAP-71's table gives L1 **no file and no build**: verification is EIP-2537 on the
+**Where verification sits (L1):** ZAP-0071's table gives L1 **no file and no build**: verification is EIP-2537 on the
 chain, no precompile of ours and no verifier service. The Solidity PLONK verifier, the key libraries, the Σ / PoK
-verifiers, ZAP-36's per-element checks, ZAP-37's precompile handling and `isSupportedOnThisChain` (with `0x0f`) are the
+verifiers, ZAP-0036's per-element checks, ZAP-0037's precompile handling and `isSupportedOnThisChain` (with `0x0f`) are the
 **contract layer's (L2)**, built in the L2 plan over this layer's keys and fixtures. This plan builds the Rust reference
 verifier only as far as the fixtures need it (a fixture is shown live by a reference that accepts it once its check is
 dropped).
@@ -121,10 +121,10 @@ dropped).
 pool crate; arkworks 0.6 in `zether-prover`; Python 3 stdlib (Poseidon constants); wasm32 (`wasm-bindgen` 0.2.130, Node
 26 smoke).
 
-**Spec:** [L0 core](../specs/2026-11-30-zether-anonymity-core.md) (ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68,
-ZAP-70, ZAP-73), the [overview](../specs/2026-11-30-zether-anonymity.md) (§0 ZAP-71, §2 shared code, §14 vectors,
-ZAP-79), and the contract-layer rules this layer computes for its vectors (ZAP-5 `H_pool`, ZAP-6 `poolId`, ZAP-7 tree,
-ZAP-9 circuit ids and key digests, ZAP-24 labels) in the [contract spec](../specs/2026-11-30-zether-anonymity-contract.md).
+**Spec:** [L0 core](../specs/2026-11-30-zether-anonymity-core.md) (ZAP-0027 … ZAP-0043, ZAP-0064, ZAP-0065, ZAP-0067, ZAP-0068,
+ZAP-0070, ZAP-0073), the [overview](../specs/2026-11-30-zether-anonymity.md) (§0 ZAP-0071, §2 shared code, §14 vectors,
+ZAP-0079), and the contract-layer rules this layer computes for its vectors (ZAP-0005 `H_pool`, ZAP-0006 `poolId`, ZAP-0007 tree,
+ZAP-0009 circuit ids and key digests, ZAP-0024 labels) in the [contract spec](../specs/2026-11-30-zether-anonymity-contract.md).
 Spike: `clients/zether-prover/research/anonymity/` (plan [2026-11-30-zether-anonymity-spike.md](2026-11-30-zether-anonymity-spike.md)),
 research code, BUILT and measured, UNAUDITED.
 
@@ -133,7 +133,7 @@ owner's watch-only ruling (O4, the overview's ruling 14). Tasks 1–9 are built 
 part of Task 10 is its commit `db02c1c39` (a WIP, not gated), on the relation before the key chain; they are reworked
 by Tasks 2R – 9R. Jellyfish, the CP column, every circuit, Σ link and PoK this
 plan builds are **UNAUDITED**; the circuits, the CP column, the links and the verifiers are each an audit unit
-(ARCH-POS-14) before the release. Zether ≠ PQZ: the PQZ plan is
+(ARCH-POS-0014) before the release. Zether ≠ PQZ: the PQZ plan is
 [2026-12-02-pqz-anonymity-l0-l1.md](2026-12-02-pqz-anonymity-l0-l1.md); nothing here touches `pqz-core`.
 
 **Branch:** `zether-anonymity-build`, its own worktree (the build started there; this plan once named
@@ -146,16 +146,16 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
 
 ## Global Constraints
 
-- No PQZ gate applies (ZAP-73). What runs per change: the crate's tests at every target (wasm32 included), the Poseidon
+- No PQZ gate applies (ZAP-0073). What runs per change: the crate's tests at every target (wasm32 included), the Poseidon
   KAT, the transcript KATs, the key generator's `--check`, the nonce log and its mutants, the quotient-masking check and
-  its mutant, the CP conditions' tests, the gate counts per variant, mutants per ARCH-POS-23.
+  its mutant, the CP conditions' tests, the gate counts per variant, mutants per ARCH-POS-0023.
 - Heavy commands through `scripts/capped`, foreground, `CAPPED_MEM=3G`, `CARGO_INCREMENTAL=0`, `-j2`; never inside
   `timeout`; no background shell, no `sleep` loop. `cargo update/metadata/tree/fetch/deny` in `systemd-run --user
   --scope -p MemoryMax=1G`.
 - **No timing by an agent**: gate counts, domain sizes, proof bytes and key sizes are deterministic and reported;
-  prove time and peak memory per variant and target are the owner's run (Task 17; ZAP-34: "a timing run only with the
+  prove time and peak memory per variant and target are the owner's run (Task 17; ZAP-0034: "a timing run only with the
   owner's go").
-- **A variant above 2^14 gates stops the build** and goes to the owner with its count (ZAP-34); crossing 2^13 is a
+- **A variant above 2^14 gates stops the build** and goes to the owner with its count (ZAP-0034); crossing 2^13 is a
   recorded cost, not a stop.
 - Every proof in a test or vector is made over an **insecure seeded test SRS**, named so in the row
   (`"srs": "test-insecure"`), except rows the release generates from the pinned transcript (Task 17).
@@ -166,23 +166,23 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
     derive (the witness, the amounts and fee, `poolId`, chain and token, the recipient's and the auditor's keys, and for
     the deposit the transfer's own opening of `C_out` and the statement digest `D` of P2), each value once, so the
     circuit, the commitments and the Σ links use the same value; it draws every other secret itself (the CP blinders, a
-    credit's `s` and `t_w`, the auditor link's `t`, the PLONK blinding, every Σ / PoK nonce; ZAP-68); it builds the
+    credit's `s` and `t_w`, the auditor link's `t`, the PLONK blinding, every Σ / PoK nonce; ZAP-0068); it builds the
     public points, then a withdraw's statement digest over them, then the PLONK proof and each Σ link and PoK, and
-    drops the openings. No caller supplies or receives a CP opening (ZAP-38 condition 5; the deposit's transfer opening
+    drops the openings. No caller supplies or receives a CP opening (ZAP-0038 condition 5; the deposit's transfer opening
     of `C_out` is an input and no CP opening; Codex Z-4); a retry is a new call. No API takes a nonce.
-  - **P2, the digest per statement.** A public-amount withdraw (the linked circuit 1 included) uses ZAP-19's
-    `ZetherPoolWithdrawCtx`, a hidden one ZAP-61's `ZetherPoolWithdrawHiddenCtx`, computed by the P1 call for a
+  - **P2, the digest per statement.** A public-amount withdraw (the linked circuit 1 included) uses ZAP-0019's
+    `ZetherPoolWithdrawCtx`, a hidden one ZAP-0061's `ZetherPoolWithdrawHiddenCtx`, computed by the P1 call for a
     committing withdraw; P4's plain prover takes `ctx` from its caller (Fable F10-1). The deposit uses `D`, the
     EIP-712 digest of `ZetherPoolDepositHiddenStatement` (the contract spec's §5.1): it holds no point the call draws
-    and the transfer proof binds it (ZAP-15 (7)), so it exists before the call, which takes its 32 bytes. Every Σ and
+    and the transfer proof binds it (ZAP-0015 (7)), so it exists before the call, which takes its 32 bytes. Every Σ and
     PoK transcript, the deposit's included, absorbs the digest's unreduced 32 bytes; PLONK takes `ctx = digest mod r`
-    (ZAP-29, ZAP-70; Codex Z-1).
+    (ZAP-0029, ZAP-0070; Codex Z-1).
   - **P3, one opening per commitment.** Each commitment, the auditor label's included, is opened by exactly one proof
-    (ZAP-38 condition 5).
+    (ZAP-0038 condition 5).
   - **P4, the plain prover** proves a circuit without a committed value (the ragequits, the unlinked public-amount
     withdraws) and refuses one with a CP column.
-  - **P5, the verifier** takes the public inputs and, in ZAP-64's order, the external CP points, absorbed before `β`
-    (ZAP-70).
+  - **P5, the verifier** takes the public inputs and, in ZAP-0064's order, the external CP points, absorbed before `β`
+    (ZAP-0070).
   - **P6, one seed per call under `test-hooks`.** One fixed seed drives every draw of a call (P1's list and the PLONK
     blinding), so two calls with one seed give byte-identical complete outputs (points, digest, proof, Σ, PoK) and
     every vector row regenerates; no product build enables `test-hooks` (`ua-rs` depends without it).
@@ -192,13 +192,13 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
   A rework task nR adds its mutants to task n's list and runs the **whole** list of task n again at its own commit
   (the built mutants' anchors move with the code and are re-pointed in the same commit); the record of task n is
   replaced, its header's commit old → new in the commit body.
-- **Order of Steps 5 and 6 in every task** (ARCH-POS-23: `scripts/mutant_guard.py` refuses a target that differs from
+- **Order of Steps 5 and 6 in every task** (ARCH-POS-0023: `scripts/mutant_guard.py` refuses a target that differs from
   `HEAD`, exit 2): Step 6's commit, the implementation with its passing tests and the task's mutant list in the
   runner, is made locally first; Step 5's mutants then run against that SHA, which the record names. A survivor's fix
   (a test, code or a list entry) is committed first, then the mutants run again; the last local commit, `<Step 6's
   title>: mutants`, holds the mutant record only. No task runs its mutants on an uncommitted tree (Codex AA-4, AB-2,
   Fable F11-3).
-- New dependencies: newest stable major + minor (ARCH-POS-30) unless an exception is written in
+- New dependencies: newest stable major + minor (ARCH-POS-0030) unless an exception is written in
   `scripts/deps_exceptions.toml` (ruling or upstream, end, review date); `cargo deny check` on the crate's own
   `deny.toml`.
 - New source files: `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`; generated files "Generated by …, do not
@@ -237,29 +237,29 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
 | Path | Responsibility | Task |
 |---|---|---|
 | `clients/zether-prover/pool/{Cargo.toml,Cargo.lock,deny.toml,wasm-smoke.sh}` | the pool crate `zether-pool` (arkworks 0.5) | 1 |
-| `clients/zether-prover/pool/gen_poseidon.py`, `src/poseidon.rs`, `src/poseidon_consts.rs` (generated) | ZAP-27 | 2 |
+| `clients/zether-prover/pool/gen_poseidon.py`, `src/poseidon.rs`, `src/poseidon_consts.rs` (generated) | ZAP-0027 | 2 |
 | `clients/zether-prover/pool/src/note.rs`, `src/tree.rs` | owner, leaf, nullifiers, `ρ′`, `wMemo`, trees | 3 |
 | `clients/zether-prover/src/pool.rs`, `src/zether.rs`, `src/vectors.rs` | `H_pool`, `poolId`, labels; the transfer statement under the pool `opTag`s | 4 |
 | `clients/zether-prover/pool/src/plonk/{mod,prover,verifier,transcript}.rs` | the copied TurboPlonk with the pinned header widths, the masking and the CP column | 5, 6 |
 | `clients/zether-prover/pool/src/circuit/{mod,gadgets,deposit,withdraw,ragequit}.rs` | circuits per `circuitId`, cheat witnesses | 7–11 |
 | `clients/zether-prover/pool/src/sigma.rs` | Σ links, opening PoKs, their transcripts, the nonce log | 12 |
-| `clients/zether-prover/pool/src/forged.rs`, `src/strict.rs` | ZAP-36 fixtures; the strict verify entry (ZAP-73) | 13 |
+| `clients/zether-prover/pool/src/forged.rs`, `src/strict.rs` | ZAP-0036 fixtures; the strict verify entry (ZAP-0073) | 13 |
 | `clients/zether-prover/pool/src/{setup,keys}.rs`, `src/bin/zether-pool-setup.rs`, `scripts/fetch-eip4844-transcript.sh` | update checks, contribution, key generator, digests | 14 |
-| `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs`, `smartcontracts/vectors/zether-pool/` | ZAP-79's rows of this layer, `--check` | 15 |
+| `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs`, `smartcontracts/vectors/zether-pool/` | ZAP-0079's rows of this layer, `--check` | 15 |
 | `scripts/deps_exceptions.toml`, `.github/workflows/ci.yml`, `.github/ci_changes.py` | the exception's path, the CI steps | 1, 15 |
 
 ## Controller calls (the owner may override each)
 
 1. **The pool crate is `clients/zether-prover/pool/`** (package `zether-pool`, its own `Cargo.lock`, not a workspace
-   member of `zether-prover`), "beside the Zether transfer prover" as ZAP-73 places it; arkworks 0.5 there under the
-   ARCH-POS-30 exception the spike holds for `ark-*` 0.5, its `path` extended to this crate (reason: upstream
+   member of `zether-prover`), "beside the Zether transfer prover" as ZAP-0073 places it; arkworks 0.5 there under the
+   ARCH-POS-0030 exception the spike holds for `ark-*` 0.5, its `path` extended to this crate (reason: upstream
    `jf-plonk` 0.8.0 on arkworks 0.5; ends: a Jellyfish release on 0.6; review 2027-02-28). `zether-prover` keeps
    arkworks 0.6; the crates exchange bytes only. The spike stays under `research/anonymity/` unchanged.
 2. **The PLONK prover and verifier are a copy** of `jf-plonk` 0.8.0's TurboPlonk (`proof_system`, MIT, tag
    `jf-plonk-v0.8.0`, commit `b33995b6`) under `src/plonk/`, its header naming the source files and every difference
    (the CP column, the quotient masking, the `u64` header widths, the test seed); `jf-relation` and `jf-pcs` stay
    dependencies. Not `vendor/` (vendored packages are never edited) and not a fork repository: the copy is the CP
-   change's audit unit (ZAP-38 condition 6), as pqzh's Ligero copy was the PQZ spike's.
+   change's audit unit (ZAP-0038 condition 6), as pqzh's Ligero copy was the PQZ spike's.
 3. **Feature `test-hooks`** gates the fixed prover seed, the nonce log, the cheat witnesses and the forged-fixture
    builders, as PQZ's `test-hooks`; never in a product build.
 4. **Poseidon constants by a Python stdlib port of the Grain LFSR** (`generate_parameters_grain.sage 1 0 255 3 8 57 <r>`'s
@@ -268,7 +268,7 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
    to ours); CI regenerates from Grain only, offline. The sage script's MDS security algorithms are not re-implemented:
    equality with the reference, whose authors ran them, stands in for them.
 5. **`H_pool`, `poolId` and the label derivation live in `zether-prover`** (`src/pool.rs`), on its existing
-   `HashToCurve` (ZAP-5: zether.md §4's method) and keccak code; the pool crate takes `H_pool` as a 128-byte G1 input.
+   `HashToCurve` (ZAP-0005: zether.md §4's method) and keccak code; the pool crate takes `H_pool` as a 128-byte G1 input.
 6. **Which digest an L0 row carries, by the prover that made it** (Codex Z-2). A row of P4's plain prover (the
    ragequits, the unlinked public-amount withdraws) and an isolated transcript or circuit fixture (a transcript's `st`
    row, a per-equation negative, a circuit test's proof) take `ctx` as a fixed test word
@@ -287,24 +287,24 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
    A complete-call deposit row carries
    `D` as the call's input, a fixed test word at L0 (P2; `"ctxSource": "test-word"`). L2 adds, by the same generator,
    the deposit rows, the deposit's value-mismatch fixture included, whose `D` is the typed statement's, and `clientkeys` recomputes each `"call"` row's digest from
-   its fields to the same bytes; no L0 row is replaced. ZAP-79's `clientkeys` rows (typed data, ZAP-53 / ZAP-54
+   its fields to the same bytes; no L0 row is replaced. ZAP-0079's `clientkeys` rows (typed data, ZAP-0053 / ZAP-0054
    derivations, delivery records, payment requests) land with L2 – L4.
 7. **The key generator writes key vectors only** (keys, CP bases, key-digest preimages, digests per `circuitId`); the
    Solidity key-library writer joins the same generator in L2, extending its `--check`.
 8. **Setup in L0 = the tools, tested on an insecure seeded SRS**; the EIP-4844 2^15 sub-transcript is fetched by a
    pinned script for a reproducibility check against a real transcript (two `keys` runs byte-identical, nothing
    committed; Task 14); `keys --check` against committed key rows runs at Task 17 on the pinned release transcript
-   (Codex W-11, controller call 200 of the PQZ anonymity spec's §17); the ZAP-42 (1)
+   (Codex W-11, controller call 200 of the PQZ anonymity spec's §17); the ZAP-0042 (1)
    verification of the whole EIP-4844 chain and the release keys from `POOL_TRANSCRIPT_SHA256` are owner / operator
-   steps (Task 17); no contribution of ours (owner 2026-12-06, ARCH-POS-31's Change; review Z-32, Codex X-14).
+   steps (Task 17); no contribution of ours (owner 2026-12-06, ARCH-POS-0031's Change; review Z-32, Codex X-14).
 9. **Circuit 19 (LegoGroth16) is out of this round; this plan builds the CP-PLONK deposit (circuit 18)** (owner
-   2026-12-06, [ARCH-POS-31](../../decisions.md#zether-deposit-lego-planned)'s later Change of that day; ZAP-43). The option is
+   2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)'s later Change of that day; ZAP-0043). The option is
    not dropped: it is specified, status PLANNED, and gets a build round of its own, because its phase 2 over `δ` and
    `η` has no existing tool and its crate and serializer are not pinned yet. This round therefore produces 19 keys
    (`circuitId` 0–18), the prover refuses circuit 19, and the pool config keeps `depositProofSystem`, a creation with
-   value 1 failing closed at L2 (`DepositProofSystemNotBuilt`, ZAP-2).
+   value 1 failing closed at L2 (`DepositProofSystemNotBuilt`, ZAP-0002).
 10. **The committed-value rows `j_k`** are the rows of the committing gates the builder places last in each circuit,
-    fixed by the circuit, never by the transcript, and pinned with the key (ZAP-38).
+    fixed by the circuit, never by the transcript, and pinned with the key (ZAP-0038).
 11. (T1, at build) **The pool's `ark-*` exception is a second row** of `scripts/deps_exceptions.toml` (`path` is one prefix
     in `deps_current.py`); CI's `ua-deps` job also runs `cargo deny` on the pool's own `deny.toml`; `wasm-bindgen` is
     pinned `=0.2.130`, the CLI version of CI.
@@ -318,26 +318,26 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
     (the same header words: `ZTX_V1_DIRECT`, `envelopeBinding = statementDigest`) and `validate` refuses a pool statement
     with another binding or more than one leg. Its rows (`derive.json`, `transfer_pool.json`) are written into
     `smartcontracts/vectors/zether-pool/` by `zether-cli pool-vectors`; `tests/vectors.rs` checks them current.
-15. (T5, at build) **`jf-plonk` 0.8.0 masks the quotient itself** (`split_quotient_polynomial`; ZAP-35's record), so the
+15. (T5, at build) **`jf-plonk` 0.8.0 masks the quotient itself** (`split_quotient_polynomial`; ZAP-0035's record), so the
     copy keeps that step and Task 5's equality test runs with masking on (`copy_equals_upstream`: keys, commitments
     and evaluations equal upstream's from one seed); `prove` takes no committed values until Task 6. The copy is
     TurboPlonk, one proof, BLS12-381 only, under `MIT AND LicenseRef-Vegan-Community-1.0` with Jellyfish's notice.
-16. (T5, at build; **closed** 2026-12-06, controller call 20: it follows controller call 48; ZAP-70 now states
+16. (T5, at build; **closed** 2026-12-06, controller call 20: it follows controller call 48; ZAP-0070 now states
     `SolidityTranscript`'s `x ‖ y`, 48 bytes each, which is the build's form; Question 2 of the Reconciliation)
-    **Point bytes in the PLONK transcript.** ZAP-35 / ZAP-70 keep
+    **Point bytes in the PLONK transcript.** ZAP-0035 / ZAP-0070 keep
     `SolidityTranscript` (a point absorbed as `x ‖ y`, 48 bytes each: upstream's form, the spike verifier's `_g96`),
-    while spec commit `8470eda5d` (Codex C-6) says the `β` preimage's points are "in ZAP-36's G1 encoding" (128 B). The
+    while spec commit `8470eda5d` (Codex C-6) says the `β` preimage's points are "in ZAP-0036's G1 encoding" (128 B). The
     build applies C-6's order (public inputs ‖ wires 0–4 ‖ `cCp_k`) and absorbs every point in `SolidityTranscript`'s
     form (`plonk/transcript.rs` `g1`, one function); the 128-byte reading is a one-line change there and in L2's
     verifier.
 17. (T6, at build) **`preprocess(srs, c, cp_rows)`** takes the committed rows and pins them and their bases in the
     verifying key (`cp_rows`, `cp_bases`); it and the prover refuse a public-input row, a row outside the domain or a
     repeated row (condition 2). **`prove` returns `(Proof, Vec<CpOpening>)`**: `cCp_k` is not part of the proof bytes
-    (ZAP-70) and its blinders `r_0`, `r_1` are drawn inside the prover (ZAP-68) and handed to the Σ link and the opening
-    PoK; **`verify(vk, public, ccp, proof)`** takes the commitments in ZAP-64's order. The committing gate is
+    (ZAP-0070) and its blinders `r_0`, `r_1` are drawn inside the prover (ZAP-0068) and handed to the Σ link and the opening
+    PoK; **`verify(vk, public, ccp, proof)`** takes the commitments in ZAP-0064's order. The committing gate is
     `q_o = 1` alone on the value's wire (`cp::committing_gate`, placed after every public input).
     **Amended 2026-12-06 (Task 6R):** the returned openings and `cp::commit` are the crate's own from Task 6R on
-    (public only under `test-hooks`); the public prover is P4's and returns a proof alone (ZAP-38 condition 5, P1,
+    (public only under `test-hooks`); the public prover is P4's and returns a proof alone (ZAP-0038 condition 5, P1,
     P3).
 18. (T9, at build) **`CREATOR`'s flag constraints are redundant by one**: with `passed2 = passed + x`, any three of
     {`passed`, `x`, `passed2` boolean; `x·passed = 0`} imply the fourth, so each single drop is an equivalent mutant. The
@@ -350,17 +350,17 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
     `Poseidon::hash2_select`. **Amended 2026-12-06 (Task 9R):** the four flag mutants take the names of the pairs
     they drop, and `cr-tag-arith` stays as the spent note's tag flag `T(passed)`; the change leaf's `T(passed2)` gets
     `cr-tag-detached` (Codex W-13).
-19. (2026-12-06, Question 1) **L0 owes no ZAP-37 fixture.** ZAP-37's tests (precompile answers, the support probe,
-    `probeGas()`, `ProbeGasLow`) are forge-side and belong to the L2 plan. ZAP-73's table row "verifier rules
-    (ZAP-36, ZAP-37)" is read in this plan as: the Rust side's fixtures are ZAP-36's (Task 13: the forged `+ r`
+19. (2026-12-06, Question 1) **L0 owes no ZAP-0037 fixture.** ZAP-0037's tests (precompile answers, the support probe,
+    `probeGas()`, `ProbeGasLow`) are forge-side and belong to the L2 plan. ZAP-0073's table row "verifier rules
+    (ZAP-0036, ZAP-0037)" is read in this plan as: the Rust side's fixtures are ZAP-0036's (Task 13: the forged `+ r`
     proofs and the per-element points); the spec's text is not changed.
 20. (2026-12-06, Question 2) **Controller call 16 is closed**: the PLONK transcript absorbs each point as
-    `SolidityTranscript` does (`x ‖ y`, 48 bytes each), following controller call 48 and ZAP-70.
-21. (2026-12-06, Question 3) **The spent note's `T(passed)` negative is required**, beside ZAP-73's `T(passed2)`:
+    `SolidityTranscript` does (`x ‖ y`, 48 bytes each), following controller call 48 and ZAP-0070.
+21. (2026-12-06, Question 3) **The spent note's `T(passed)` negative is required**, beside ZAP-0073's `T(passed2)`:
     `cheat_tag_select` with its mutant `cr-tag-arith` stays in Task 9's list as a required extra (cheap, and it
     strengthens the gate); Task 9R adds `cheat_tag_flag_detached` with `cr-tag-detached`.
 22. (2026-12-06, Question 4) **No range on `d`**: the circuits take the diversifier as a free field witness, with no
-    range check and no refusal of `d = 0`, as ZAP-28 states none; `d` is ZAP-53's to derive.
+    range check and no refusal of `d = 0`, as ZAP-0028 states none; `d` is ZAP-0053's to derive.
 23. (2026-12-06, Question 5) **`plonk-skip-cp-absorb` is a verifier-side mutant, and that is its intended kill**: the
     reference verifier alone stops absorbing the external `cCp` before `β`, its challenges leave the prover's, and
     `cp_point_bound` fails on its accepting half (the honest proof refused). The test's refusing half does not
@@ -388,14 +388,14 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
 - [ ] **Step 5: Mutants:** none (a manifest). Gate: as Step 4.
 - [ ] **Step 6: Commit** `zether-pool L0 T1: the pool crate beside zether-prover, wasm32 build`.
 
-### Task 2: Poseidon and `hash2` (ZAP-27)
+### Task 2: Poseidon and `hash2` (ZAP-0027)
 
 **Built** (`fbd8b4b40`, mutants `61e7979eb`) with nine tags; the text below is the current spec's; brought to it by Task 2R.
 
 **Files:** Create `clients/zether-prover/pool/gen_poseidon.py`, `src/poseidon.rs`, `src/poseidon_consts.rs` (generated); Test `tests/poseidon.rs`, `test_gen_poseidon.py`
 
 **Interfaces:**
-- Produces: `pub const T: usize = 3; R_F = 8; R_P = 57`; `pub fn perm(s: [Fr; 3]) -> [Fr; 3]`; `pub fn hash2(tag: u64, x: Fr, y: Fr) -> Fr` (`perm([tag, x, y])[1]`); tags `OWNER 1, PAIR 2, LEAF 3, NF 4, NODE 5, PASSED 6, RHO 7, ASSOC 8, WMEMO 9, AK 10, IVK 11` (ZAP-27); every input `< r`.
+- Produces: `pub const T: usize = 3; R_F = 8; R_P = 57`; `pub fn perm(s: [Fr; 3]) -> [Fr; 3]`; `pub fn hash2(tag: u64, x: Fr, y: Fr) -> Fr` (`perm([tag, x, y])[1]`); tags `OWNER 1, PAIR 2, LEAF 3, NF 4, NODE 5, PASSED 6, RHO 7, ASSOC 8, WMEMO 9, AK 10, IVK 11` (ZAP-0027); every input `< r`.
 
 - [ ] **Step 1: Write the failing tests**: `test_gen_poseidon.py`: `grain_regenerates_committed` (`--check`: the Grain port's constants equal `poseidon_consts.rs`), `reference_digest_row` (the recorded reference-constants digest equals ours). `tests/poseidon.rs`: `kat_reference` (the spike's KAT input / output), `hash2_tags_distinct` (one `(x, y)`, eleven tags, eleven outputs), `refuses_non_canonical_input` (an `Fr` built from `r` bytes is refused by the decoding entry `fr_from_be32`).
 - [ ] **Step 2: Run** `python3 -I clients/zether-prover/pool/test_gen_poseidon.py`. Expected red: `FileNotFoundError: gen_poseidon.py`.
@@ -411,7 +411,7 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
 **Files:** Create `src/note.rs`, `src/tree.rs` (from the spike); Test `tests/note.rs`
 
 **Interfaces:**
-- Produces: the key chain of ZAP-28 (owner 2026-12-02): `ak(ask) -> Fr` (`hash2(AK, ask, 0)`), `ivk(ak, nk) -> Fr` (`hash2(IVK, ak, nk)`), `owner(o, d) -> Fr` (`hash2(OWNER, o, d)`); `pair_right(passed: bool, a, rho) -> Fr` (tag `PAIR` / `PASSED`); `leaf(v, label, p) -> Fr` (`hash2(LEAF, hash2(PAIR, v, label), p)`); `nf_lineage(nk, index: u32, pool_id: Fr) -> Fr` and `nf_creator(rho, index, pool_id)` (`hash2(NF, ·, index + 2^32·poolId)`); `rho_next(rho) -> Fr` (`hash2(RHO, ρ, 0)`); `assoc_leaf(label)`; `wmemo(w: u64, nsec, change_leaf) -> Fr` and `wmemo_recover(wmemo, nsec, change_leaf) -> Option<u64>`; `Tree` with `zeros()` (`z_0 = 0`, `z_{i+1} = hash2(NODE, z_i, z_i)`), `insert -> Result<u32, TreeFull>`, `path(i)`, `root()`, `frontier()`.
+- Produces: the key chain of ZAP-0028 (owner 2026-12-02): `ak(ask) -> Fr` (`hash2(AK, ask, 0)`), `ivk(ak, nk) -> Fr` (`hash2(IVK, ak, nk)`), `owner(o, d) -> Fr` (`hash2(OWNER, o, d)`); `pair_right(passed: bool, a, rho) -> Fr` (tag `PAIR` / `PASSED`); `leaf(v, label, p) -> Fr` (`hash2(LEAF, hash2(PAIR, v, label), p)`); `nf_lineage(nk, index: u32, pool_id: Fr) -> Fr` and `nf_creator(rho, index, pool_id)` (`hash2(NF, ·, index + 2^32·poolId)`); `rho_next(rho) -> Fr` (`hash2(RHO, ρ, 0)`); `assoc_leaf(label)`; `wmemo(w: u64, nsec, change_leaf) -> Fr` and `wmemo_recover(wmemo, nsec, change_leaf) -> Option<u64>`; `Tree` with `zeros()` (`z_0 = 0`, `z_{i+1} = hash2(NODE, z_i, z_i)`), `insert -> Result<u32, TreeFull>`, `path(i)`, `root()`, `frontier()`.
 
 - [ ] **Step 1: Write the failing tests**: `key_chain_two_addresses` (one `(ask, nk)`, two `d`: two addresses, each `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`); `two_leaves_two_nullifiers` (one opening at two indices, F-2); `pool_id_separates` (one `(nk, index)` in two pools); `right_pair_position` (Z-5: a right pair equal to some `hash2(PAIR, v′, label′)` makes a note whose owner is `v′`, not a collision of the leaf); `wmemo_roundtrip` and `wmemo_equal_change_differs_by_fee` (R-1: two attempts with equal `change` differ by exactly the fee difference); `tree_full_at_2_pow_32`; `frontier_crossing_roots` (the spike's insert sequence).
 - [ ] **Step 2: Run** R-pool `--test note`. Expected red: `unresolved import zether_pool::note`.
@@ -428,11 +428,11 @@ Task 4R. After the merge of `dev` its transfer rows were regenerated (`transfer_
 **Files:** Create `clients/zether-prover/src/pool.rs`; Modify `clients/zether-prover/src/zether.rs` (op tags, builder), `src/vectors.rs`, `src/lib.rs`; Test `clients/zether-prover/src/pool.rs` tests, `src/zether.rs` tests
 
 **Interfaces:**
-- Produces: `pool::h_pool(chain_uid: &[u8; 32], token: &[u8; 20]) -> G1` (`hash_to_curve`, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`, `msg = chainUid ‖ token`, `DST = "SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_"`), `h_pool_bytes(..) -> [u8; 128]`; `pool_id(chain_uid, token) -> [u8; 32]` (`uint256(keccak256(abi.encode(keccak256("SCAAS-ZETHER-POOL-ID-V1"), chainUid, token))) >> 34`); `label(chain_uid, token, depositor: [u8; 32], source: DepositSource, nonce: u64) -> [u8; 32]` (ZAP-24, `mod r`; `enum DepositSource { Hidden = 1, Public = 2 }`, ZAP-10's `source`, ABI-encoded internally as its `uint8` word; Codex V-6, controller call 160); `zether::op_tag_pool_deposit(bundle: bool) -> [u8; 32]` (`keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH")`, `…/BUNDLE`); the multi-transfer builder accepting the pool tags with `H_pool` as the one receiver key (no UA), `envelopeBinding = statementDigest`, `bindingTag = ZTX_V1_DIRECT`, the memo's `toUA_1 = 0` (overview §2).
+- Produces: `pool::h_pool(chain_uid: &[u8; 32], token: &[u8; 20]) -> G1` (`hash_to_curve`, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`, `msg = chainUid ‖ token`, `DST = "SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_"`), `h_pool_bytes(..) -> [u8; 128]`; `pool_id(chain_uid, token) -> [u8; 32]` (`uint256(keccak256(abi.encode(keccak256("SCAAS-ZETHER-POOL-ID-V1"), chainUid, token))) >> 34`); `label(chain_uid, token, depositor: [u8; 32], source: DepositSource, nonce: u64) -> [u8; 32]` (ZAP-0024, `mod r`; `enum DepositSource { Hidden = 1, Public = 2 }`, ZAP-0010's `source`, ABI-encoded internally as its `uint8` word; Codex V-6, controller call 160); `zether::op_tag_pool_deposit(bundle: bool) -> [u8; 32]` (`keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH")`, `…/BUNDLE`); the multi-transfer builder accepting the pool tags with `H_pool` as the one receiver key (no UA), `envelopeBinding = statementDigest`, `bindingTag = ZTX_V1_DIRECT`, the memo's `toUA_1 = 0` (overview §2).
 
-- [ ] **Step 1: Write the failing tests**: `pool_id_222_bits` (`< 2^222`, so `index + 2^32·poolId < r`); `h_pool_dst_pinned` (another DST gives another point); `label_below_r`; `label_rows_pinned` (one hidden and one public label, each equal to the expected value computed independently from ZAP-24's `abi.encode` with `source` the word 1 or 2, the rows the Solidity label reproduces at L2); `pool_tags_roundtrip` (the builder encodes and decodes under both pool tags; the plain multi-transfer tags refuse a pool statement: `BadStatement("opTag")`); `existing_rows_byte_identical` (every existing transfer vector row regenerates unchanged).
+- [ ] **Step 1: Write the failing tests**: `pool_id_222_bits` (`< 2^222`, so `index + 2^32·poolId < r`); `h_pool_dst_pinned` (another DST gives another point); `label_below_r`; `label_rows_pinned` (one hidden and one public label, each equal to the expected value computed independently from ZAP-0024's `abi.encode` with `source` the word 1 or 2, the rows the Solidity label reproduces at L2); `pool_tags_roundtrip` (the builder encodes and decodes under both pool tags; the plain multi-transfer tags refuse a pool statement: `BadStatement("opTag")`); `existing_rows_byte_identical` (every existing transfer vector row regenerates unchanged).
 - [ ] **Step 2: Run** `cd clients/zether-prover && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 pool`. Expected red: `unresolved import crate::pool`.
-- [ ] **Step 3: Implement**; `vectors.rs` writes the transfer rows under both pool `opTag`s (ZAP-79's fourth row) and the `poolId`, `H_pool`, label rows into `smartcontracts/vectors/zether-pool/derive.json`.
+- [ ] **Step 3: Implement**; `vectors.rs` writes the transfer rows under both pool `opTag`s (ZAP-0079's fourth row) and the `poolId`, `H_pool`, label rows into `smartcontracts/vectors/zether-pool/derive.json`.
 - [ ] **Step 4: Run** R-zp. Expected: PASS; the statement differential's existing rows unchanged.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=4`): `zp-shift-32` (`>> 32`) killed by `pool_id_222_bits`; `zp-label-source-swapped` (hidden encoded as 2) killed by `label_rows_pinned`; `zp-binding-zero` (envelope binding 0 under the pool tag) killed by `pool_tags_roundtrip`'s binding assertion. Gate: R-zp.
 - [ ] **Step 6: Commit** `zether-pool L0 T4: H_pool, poolId, labels; transfer statement under the pool opTags`.
@@ -446,16 +446,16 @@ refuses a key with a CP column) is Task 6R's.
 
 **Interfaces:**
 - Consumes: `jf-relation`'s `PlonkCircuit<Fr>`, `jf-pcs`'s KZG.
-- Produces: the copy's key preprocessing; P4's plain prover (blinding from `OsRng`, P6's seed under `test-hooks`); P5's verifier; ZAP-70's proof bytes (13 G1, 10 `Fr32be`, one `Fr32be` per committed value: 1,984 / 2,016 / 2,048 B); the transcript header `u32 ‖ u64 ‖ u64 ‖ 12 zero bytes`, its widths fixed, never `usize`. Masking (ZAP-35): split degree `m = n + 2`, for `i = 1 … k − 1` a fresh `b_i` added as `b_i·X^m` to piece `i − 1` and subtracted as `b_i` from piece `i`.
+- Produces: the copy's key preprocessing; P4's plain prover (blinding from `OsRng`, P6's seed under `test-hooks`); P5's verifier; ZAP-0070's proof bytes (13 G1, 10 `Fr32be`, one `Fr32be` per committed value: 1,984 / 2,016 / 2,048 B); the transcript header `u32 ‖ u64 ‖ u64 ‖ 12 zero bytes`, its widths fixed, never `usize`. Masking (ZAP-0035): split degree `m = n + 2`, for `i = 1 … k − 1` a fresh `b_i` added as `b_i·X^m` to piece `i − 1` and subtracted as `b_i` from piece `i`.
 
-- [ ] **Step 1: Write the failing tests**: `copy_equals_upstream` (masking on in both, as the pinned `jf-plonk` masks its quotient pieces: with identical draws, the blinding and mask scalars taken from one seed in upstream's order under `test-hooks`, the copy's proof equals `jf-plonk`'s for the spike's withdraw circuit; the verifier accepts both; the masking-off case is `masking_check`'s mutant only; Codex V-13); `header_widths_kat` (the header bytes of the spike's KAT); `masking_check` (under `test-hooks`: the `X^m` coefficient of every piece `t_0 … t_{k−2}` non-zero, different between two proofs with the other draws fixed, and the pieces recombine to `t`); `two_fresh_proofs_differ` (every commitment and evaluation); `proof_length_1984`. Step 1 also records, as a test comment and the commit body, whether `jf-plonk` 0.8.0 masks the quotient (ZAP-35: "the build records").
+- [ ] **Step 1: Write the failing tests**: `copy_equals_upstream` (masking on in both, as the pinned `jf-plonk` masks its quotient pieces: with identical draws, the blinding and mask scalars taken from one seed in upstream's order under `test-hooks`, the copy's proof equals `jf-plonk`'s for the spike's withdraw circuit; the verifier accepts both; the masking-off case is `masking_check`'s mutant only; Codex V-13); `header_widths_kat` (the header bytes of the spike's KAT); `masking_check` (under `test-hooks`: the `X^m` coefficient of every piece `t_0 … t_{k−2}` non-zero, different between two proofs with the other draws fixed, and the pieces recombine to `t`); `two_fresh_proofs_differ` (every commitment and evaluation); `proof_length_1984`. Step 1 also records, as a test comment and the commit body, whether `jf-plonk` 0.8.0 masks the quotient (ZAP-0035: "the build records").
 - [ ] **Step 2: Run** R-pool `--test plonk`. Expected red: `unresolved import zether_pool::plonk`.
 - [ ] **Step 3: Implement** the copy, with the header comment listing source files and differences.
 - [ ] **Step 4: Run** R-pool `--test plonk`; R-pool-wasm with the header KAT in Node. Expected: PASS on native and wasm32.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=5`): `plonk-drop-masking` killed by `masking_check`; `plonk-usize-header` (`usize` widths) killed by the wasm32 `header_widths_kat`. Gate: R-pool, R-pool-lint, R-pool-wasm, R-deny.
 - [ ] **Step 6: Commit** `zether-pool L0 T5: TurboPlonk copy with pinned header widths and quotient masking`.
 
-### Task 6: The commit-and-prove column (ZAP-38)
+### Task 6: The commit-and-prove column (ZAP-0038)
 
 **Built** (`0e50a2531`, mutants `ab6f8d20f`) with a public `cp::commit(value, r0, r1, bases)` and a public `prove`
 that returns the openings; brought to the text below by Task 6R.
@@ -463,16 +463,16 @@ that returns the openings; brought to the text below by Task 6R.
 **Files:** Modify `src/plonk/*`; Create `src/plonk/cp.rs`; Test `tests/cp.rs`
 
 **Interfaces:**
-- Produces: the CP column of ZAP-38: per committed value its row `j_k` and role (1 `v`, 2 `w`, 3 `label`), the bases `B_1 = [L_j(τ)]_1`, `B_2 = [Z_H(τ)]_1`, `B_3 = [τ·Z_H(τ)]_1`, the commitment `v·B_1 + r_0·B_2 + r_1·B_3` with `r_0`, `r_1` drawn inside and never public (P1, P3); the prover's opening `π_k(ζ)` after the ten evaluations, absorbed with them before `v`; each `cCp_k` absorbed after the public inputs and before `β`, in ZAP-64's order; the verifier adds `Σ_k π_k(ζ)` to `PI(ζ)` and batches each `cCp_k` into the opening at `ζ` under `v^10`, `v^11`.
+- Produces: the CP column of ZAP-0038: per committed value its row `j_k` and role (1 `v`, 2 `w`, 3 `label`), the bases `B_1 = [L_j(τ)]_1`, `B_2 = [Z_H(τ)]_1`, `B_3 = [τ·Z_H(τ)]_1`, the commitment `v·B_1 + r_0·B_2 + r_1·B_3` with `r_0`, `r_1` drawn inside and never public (P1, P3); the prover's opening `π_k(ζ)` after the ten evaluations, absorbed with them before `v`; each `cCp_k` absorbed after the public inputs and before `β`, in ZAP-0064's order; the verifier adds `Σ_k π_k(ζ)` to `PI(ζ)` and batches each `cCp_k` into the opening at `ζ` under `v^10`, `v^11`.
 
-- [ ] **Step 1: Write the failing tests**, each a ZAP-38 condition: (1) `cp_eval_must_open_commitment` (a forged proof whose `π_k(ζ)` is not `cCp_k`'s opening: refused; accepted by the reference with the `v^10` batch term dropped, the fixture `forgedCpNotOpened` for L2); (2) `public_row_not_committable` (a committed value placed on a public-input row: the honest key generator and prover both refuse; the forged proof and its fixture are Task 12's `cp_out_of_span`, Fable FZ-3); (3) `cp_absorbed_before_beta` (transcript KAT of `st` after each absorb; a reference absorbing after `β` disagrees); (5) `b3_coefficient_fresh_nonzero` (two commitments to one value differ once the `B_1` part is removed); `two_columns_order` (a two-column circuit: the first column's point then the second's, rows `j_w`, `j_l`; the hidden withdraw's own `β`-preimage row is Task 15's, Fable FZ-11); `proof_lengths` (2,016 with one, 2,048 with two committed values).
+- [ ] **Step 1: Write the failing tests**, each a ZAP-0038 condition: (1) `cp_eval_must_open_commitment` (a forged proof whose `π_k(ζ)` is not `cCp_k`'s opening: refused; accepted by the reference with the `v^10` batch term dropped, the fixture `forgedCpNotOpened` for L2); (2) `public_row_not_committable` (a committed value placed on a public-input row: the honest key generator and prover both refuse; the forged proof and its fixture are Task 12's `cp_out_of_span`, Fable FZ-3); (3) `cp_absorbed_before_beta` (transcript KAT of `st` after each absorb; a reference absorbing after `β` disagrees); (5) `b3_coefficient_fresh_nonzero` (two commitments to one value differ once the `B_1` part is removed); `two_columns_order` (a two-column circuit: the first column's point then the second's, rows `j_w`, `j_l`; the hidden withdraw's own `β`-preimage row is Task 15's, Fable FZ-11); `proof_lengths` (2,016 with one, 2,048 with two committed values).
 - [ ] **Step 2: Run** R-pool `--test cp`. Expected red: `unresolved import zether_pool::plonk::cp`.
 - [ ] **Step 3: Implement** (`[L_j(τ)]_1` by one MSM of the SRS powers with `L_j`'s monomial coefficients from an inverse FFT; `B_2 = [τ^n] − [1]`, `B_3 = [τ^{n+1}] − [τ]`).
 - [ ] **Step 4: Run** R-pool `--test cp`. Expected: PASS.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=6`): `cp-no-batch-term` killed by `cp_eval_must_open_commitment`; `cp-absorb-after-beta` killed by `cp_absorbed_before_beta`; `cp-one-blinder` (`r_1 = 0`) killed by `b3_coefficient_fresh_nonzero`. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T6: commit-and-prove column (CP-PLONK), conditions 1, 2, 3, 5`.
 
-### Task 7: Circuit gadgets and the deposit circuit (ZAP-29, circuit 18)
+### Task 7: Circuit gadgets and the deposit circuit (ZAP-0029, circuit 18)
 
 **Built** (`472941981`, mutants `3a154f5bc`) without `cheat_dep_label`, `cp_point_bound`,
 `committed_circuit_refused` and their mutants; `selector_commitments_live` is the build's `every_selector_live`.
@@ -481,7 +481,7 @@ Brought to the text below by Tasks 6R and 7R.
 **Files:** Create `src/circuit/{mod,gadgets,deposit}.rs` (gadgets from the spike's `circuit.rs`); Test `tests/deposit.rs`
 
 **Interfaces:**
-- Produces: `pub enum CircuitId` (`u8`: withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink`, ragequit `16 + ragequitMode`, deposit `18`); gadgets `hash2_gadget`, `bit` (its own boolean gate, never the library's witness check), `select`, `range64`, `path32`, `pack_index`, `selector_exercise` (one gate on zero wires, A-12); the deposit circuit (ZAP-29: public `leaf, label, ctx`, witness `p`, `v` committed with role 1); under `test-hooks` `Cheat` with one variant per constraint.
+- Produces: `pub enum CircuitId` (`u8`: withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink`, ragequit `16 + ragequitMode`, deposit `18`); gadgets `hash2_gadget`, `bit` (its own boolean gate, never the library's witness check), `select`, `range64`, `path32`, `pack_index`, `selector_exercise` (one gate on zero wires, A-12); the deposit circuit (ZAP-0029: public `leaf, label, ctx`, witness `p`, `v` committed with role 1); under `test-hooks` `Cheat` with one variant per constraint.
 
 - [ ] **Step 1: Write the failing tests**: `deposit_roundtrip` (proof with `v` committed; length 2,016); `cheat_leaf` (leaf of another `p`), `cheat_committed_v_wire` (the committed wire not copy-constrained to the `v` the leaf uses), `cheat_dep_label` (the leaf's `label` not the public `label`; Fable FZ-4); `selector_commitments_live` (every selector commitment of the key ≠ identity; Fable FZ-9); `public_input_order` (`leaf, label, ctx`); `gate_count_deposit` (pinned; ≈ 390 [estimate], domain 2^9 expected); `cp_point_bound` (an honest deposit proof accepted by Task 5's `verify` with its own `cCp`, refused when only the supplied `cCp` is changed to another valid point; moved here from Task 5, where no CP circuit exists yet; Task 6's pre-`β` transcript KAT stays; Codex W-8, X-3, controller call 204); `committed_circuit_refused` (the deposit circuit given to P4's plain prover: refused; Codex X-3, R9).
 - [ ] **Step 2: Run** R-pool `--test deposit`. Expected red: `unresolved import zether_pool::circuit`.
@@ -490,7 +490,7 @@ Brought to the text below by Tasks 6R and 7R.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=7`): `dep-drop-leaf`, `dep-drop-cp-copy`, `dep-free-label` (killed by `cheat_dep_label`), `dep-drop-selector-gate` (killed by `selector_commitments_live`), each with its named test; `plonk-skip-cp-absorb` (the external `cCp` not absorbed before `β`) killed by `cp_point_bound`. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T7: gadgets and the CP-PLONK deposit circuit`.
 
-### Task 8: Withdraw, `LINEAGE`, public amount, with and without association (ZAP-30)
+### Task 8: Withdraw, `LINEAGE`, public amount, with and without association (ZAP-0030)
 
 **Built** (`ae5dd3b19`, mutants `dcefa5f64`) on the relation before the key chain, with 9 of the 17 cheats and 8 of
 the 17 mutants below; brought to the text below by Task 8R.
@@ -498,25 +498,25 @@ the 17 mutants below; brought to the text below by Task 8R.
 **Files:** Create `src/circuit/withdraw.rs`; Test `tests/withdraw.rs`
 
 **Interfaces:**
-- Produces: the withdraw circuit builder over the variant bits (hidden, `ragequitMode`, association, link; ZAP-9); public order `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` (association); with the link one committed `label` (role 3); the witness ZAP-30's (`ask, nk, d, v, label, ρ, ρ′`, the path and its bits).
+- Produces: the withdraw circuit builder over the variant bits (hidden, `ragequitMode`, association, link; ZAP-0009); public order `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` (association); with the link one committed `label` (role 3); the witness ZAP-0030's (`ask, nk, d, v, label, ρ, ρ′`, the path and its bits).
 
-- [ ] **Step 1: Write the failing tests**: positives for circuits 0 and 2 (`LINEAGE`, ± association); cheats refused: `cheat_ak` (`ak ≠ hash2(AK, ask, 0)`: a complete witness with a wrong `ask` and the correct `ak` supplied on its own, refused by the intact circuit and accepted by the single-edge mutant; Codex L0 C-7), `cheat_ivk` (`o ≠ hash2(IVK, ak, nk)`), `cheat_owner` (`a ≠ hash2(OWNER, o, d)`), `cheat_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_root`, `cheat_path_bit_two`, `cheat_index_free` (nf's index not from the bits), `cheat_nf_no_pool_id`, `cheat_change_range` (`change ≥ 2^64`), `cheat_fee_not_in_change`, `cheat_change_owner` (change leaf with another `a`), `cheat_assoc_label` (the association path's label ≠ the note's), `cheat_assoc_root` (the second path's root ≠ the public `aspRoot`), `cheat_change_value` (the change leaf's value a free wire, not the range-checked `change`), `cheat_change_label` (the change leaf's `label` ≠ the note's), `cheat_note_v` (the equation's `v` ≠ the leaf's `v`), `cheat_fee_range` (`fee` a field element outside `[0, 2^64)` with `change` in range), each meeting every other constraint (Fable FZ-4); `gate_count_c0` measured with the key chain (8,186 before it: spike 8,185 + `poolId`; ≈ 8,576 [estimate], domain 2^14, ZAP-34).
+- [ ] **Step 1: Write the failing tests**: positives for circuits 0 and 2 (`LINEAGE`, ± association); cheats refused: `cheat_ak` (`ak ≠ hash2(AK, ask, 0)`: a complete witness with a wrong `ask` and the correct `ak` supplied on its own, refused by the intact circuit and accepted by the single-edge mutant; Codex L0 C-7), `cheat_ivk` (`o ≠ hash2(IVK, ak, nk)`), `cheat_owner` (`a ≠ hash2(OWNER, o, d)`), `cheat_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_root`, `cheat_path_bit_two`, `cheat_index_free` (nf's index not from the bits), `cheat_nf_no_pool_id`, `cheat_change_range` (`change ≥ 2^64`), `cheat_fee_not_in_change`, `cheat_change_owner` (change leaf with another `a`), `cheat_assoc_label` (the association path's label ≠ the note's), `cheat_assoc_root` (the second path's root ≠ the public `aspRoot`), `cheat_change_value` (the change leaf's value a free wire, not the range-checked `change`), `cheat_change_label` (the change leaf's `label` ≠ the note's), `cheat_note_v` (the equation's `v` ≠ the leaf's `v`), `cheat_fee_range` (`fee` a field element outside `[0, 2^64)` with `change` in range), each meeting every other constraint (Fable FZ-4); `gate_count_c0` measured with the key chain (8,186 before it: spike 8,185 + `poolId`; ≈ 8,576 [estimate], domain 2^14, ZAP-0034).
 - [ ] **Step 2: Run** R-pool `--test withdraw`. Expected red: `cannot find function build in module withdraw`.
 - [ ] **Step 3: Implement** from the spike's relation plus `poolId` and association.
 - [ ] **Step 4: Run** R-pool `--test withdraw`. Expected: PASS.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=8`): `w-drop-ak`, `w-drop-ivk`, `w-drop-owner`, `w-drop-nf-nk`, `w-drop-bitcheck`, `w-drop-index-pack`, `w-drop-poolid`, `w-drop-range-change`, `w-drop-fee`, `w-drop-change-owner`, `w-drop-assoc-label`, `w-drop-root` (the Merkle membership; by `cheat_root`), `w-drop-assoc-root`, `w-free-change-value`, `w-free-change-label`, `w-free-note-v`, `w-drop-range-fee` (Fable FZ-4), each killed by its cheat. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T8: LINEAGE withdraw with poolId and association`.
 
-### Task 9: `CREATOR` (ZAP-33)
+### Task 9: `CREATOR` (ZAP-0033)
 
 **Built** (`0a21a4fc5`, mutants `61e736a25`) on the relation before the key chain, the payee's address named `o2`;
 brought to the text below by Task 9R.
 
 **Files:** Modify `src/circuit/withdraw.rs`; Test `tests/creator.rs`
 
-**Interfaces:** the witness gains `passed`, `x`, `a2` (the payee's address, ZAP-33), `ρ′_free`; `nf = hash2(NF, ρ, index + 2^32·poolId)`; `owner2 = x ? a2 : a`; `passed2 = passed + x`; `ρ′ = passed ? hash2(RHO, ρ, 0) : ρ′_free`; `changeLeaf` with `T(passed2)` a select between `PAIR` and `PASSED`.
+**Interfaces:** the witness gains `passed`, `x`, `a2` (the payee's address, ZAP-0033), `ρ′_free`; `nf = hash2(NF, ρ, index + 2^32·poolId)`; `owner2 = x ? a2 : a`; `passed2 = passed + x`; `ρ′ = passed ? hash2(RHO, ρ, 0) : ρ′_free`; `changeLeaf` with `T(passed2)` a select between `PAIR` and `PASSED`.
 
-- [ ] **Step 1: Write the failing tests**: positives circuits 4 and 6 (kept, passed, a `passed = 1` note's change); cheats refused (Z-3, F-4): `cheat_x_times_passed` (`x = passed = 1`), `cheat_rho_next` (passed note with a free `ρ′`), `cheat_owner2_at_x0`, `cheat_tag_flag_detached` (the change leaf's tag taken from a flag other than `passed2`: a passed change, `passed2 = 1`, whose leaf carries `PAIR`; Codex W-13), `cheat_nf_from_nk`, `cheat_passed_two` (`passed = 2`, `x = 0`, its leaf in the test tree), `cheat_x_two` (`x = 2`, `passed = 0`); the four constraints `passed`, `x` and `passed2` boolean and `x·passed = 0`, with `passed2 = passed + x`, are such that any three imply the fourth, so each cheat breaks two of them and `passed2 = 2` is `cheat_x_times_passed`'s assignment (Codex V-10); the key chain (ZAP-33: spend authority `a` through ZAP-28's chain): `cheat_c_ak`, `cheat_c_ivk` (an `a` from a witness `o`), `cheat_c_owner`.
+- [ ] **Step 1: Write the failing tests**: positives circuits 4 and 6 (kept, passed, a `passed = 1` note's change); cheats refused (Z-3, F-4): `cheat_x_times_passed` (`x = passed = 1`), `cheat_rho_next` (passed note with a free `ρ′`), `cheat_owner2_at_x0`, `cheat_tag_flag_detached` (the change leaf's tag taken from a flag other than `passed2`: a passed change, `passed2 = 1`, whose leaf carries `PAIR`; Codex W-13), `cheat_nf_from_nk`, `cheat_passed_two` (`passed = 2`, `x = 0`, its leaf in the test tree), `cheat_x_two` (`x = 2`, `passed = 0`); the four constraints `passed`, `x` and `passed2` boolean and `x·passed = 0`, with `passed2 = passed + x`, are such that any three imply the fourth, so each cheat breaks two of them and `passed2 = 2` is `cheat_x_times_passed`'s assignment (Codex V-10); the key chain (ZAP-0033: spend authority `a` through ZAP-0028's chain): `cheat_c_ak`, `cheat_c_ivk` (an `a` from a witness `o`), `cheat_c_owner`.
 - [ ] **Step 2: Run** R-pool `--test creator`. Expected red: the witness has no `passed` (a compile error).
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test creator`. Expected: PASS; gate counts with the key chain ≈ 8,780 / ≈ 15,320 [estimate] recorded (8,392 / 14,926 measured before it).
@@ -528,7 +528,7 @@ Reconciliation). Each brings one built task to its text above; the built task's 
 not run again. Order: 2R → 3R → 8R → 9R (one relation, one file under Task 10's WIP); 4R any time; 6R → 7R. Task 10
 starts after 8R and 9R, Task 12 after 6R and 7R.
 
-### Task 2R: the tags `AK` and `IVK` (ZAP-27)
+### Task 2R: the tags `AK` and `IVK` (ZAP-0027)
 
 **Files:** Modify `clients/zether-prover/pool/src/poseidon.rs`; Test `tests/poseidon.rs`
 
@@ -541,7 +541,7 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=2`, the whole list): new `pos-tag-ivk-eq-ak` (`IVK = 10`) killed by `hash2_tags_distinct`; the built `pos-rc-skip-one`, `pos-out-index-0` again. Gate: R-pool, R-pool-lint, R-pool-wasm.
 - [ ] **Step 6: Commit** `zether-pool L0 T2R: hash2 tags AK and IVK`.
 
-### Task 3R: the key chain in the note (ZAP-28)
+### Task 3R: the key chain in the note (ZAP-0028)
 
 **Files:** Modify `src/note.rs`, the callers of `owner` in `tests/{note,withdraw,creator,variants}.rs`; Test `tests/note.rs`
 
@@ -554,20 +554,20 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=3`, the whole list): new `note-owner-no-d` (`OWNER`'s third input 0) killed by `key_chain_two_addresses`; the built `note-nf-no-poolid`, `note-wmemo-from-nf` again. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T3R: the key chain ak, ivk, owner(o, d)`.
 
-### Task 4R: the label by `DepositSource` (ZAP-24, ZAP-10)
+### Task 4R: the label by `DepositSource` (ZAP-0024, ZAP-0010)
 
 **Files:** Modify `clients/zether-prover/src/pool.rs`, `src/vectors.rs` (the label rows' caller); regenerated `smartcontracts/vectors/zether-pool/derive.json`; Test `src/pool.rs` tests
 
 **Interfaces:** `enum DepositSource { Hidden = 1, Public = 2 }`; `label(chain_uid, token, depositor, source: DepositSource, nonce)`, the source ABI-encoded inside as its `uint8` word. No caller passes a raw 32-byte source.
 
-- [ ] **Step 1: Write the failing tests**: `label_rows_pinned` (one hidden and one public label, each equal to the value the test computes itself from ZAP-24's `abi.encode` with `source` the word 1 or 2); `label_below_r` over both sources.
+- [ ] **Step 1: Write the failing tests**: `label_rows_pinned` (one hidden and one public label, each equal to the value the test computes itself from ZAP-0024's `abi.encode` with `source` the word 1 or 2); `label_below_r` over both sources.
 - [ ] **Step 2: Run** `cd clients/zether-prover && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 pool`. Expected red: `cannot find type DepositSource in this scope`.
 - [ ] **Step 3: Implement**; `zether-cli pool-vectors` regenerates `derive.json` (the build's label rows carry a 32-byte test word as `source`: they move, old → new in the commit body, `source` written as 1 or 2); `transfer_pool.json` byte-identical.
 - [ ] **Step 4: Run** R-zp. Expected: PASS; `committed_pool_vectors_are_current_and_verify` on the regenerated rows; every other vector file unchanged (`existing_rows_byte_identical`).
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=4`, the whole list): new `zp-label-source-swapped` (hidden encoded as 2) killed by `label_rows_pinned`; the built `zp-shift-32`, `zp-binding-zero` again. Gate: R-zp.
 - [ ] **Step 6: Commit** `zether-pool L0 T4R: labels by DepositSource, derive rows regenerated`.
 
-### Task 6R: no public CP opening; the plain prover (ZAP-38 condition 5, ZAP-68; P1, P3, P4)
+### Task 6R: no public CP opening; the plain prover (ZAP-0038 condition 5, ZAP-0068; P1, P3, P4)
 
 **Files:** Modify `src/plonk/{mod,cp,prover}.rs`, the callers in `tests/{plonk,cp,deposit,withdraw,creator,variants}.rs`; Test `tests/deposit.rs`, the doc tests of `src/plonk/cp.rs`
 
@@ -580,7 +580,7 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=6`, the whole list): new `cp-commit-public` (`cp::commit` public again) killed by the `compile_fail` doc test in the run without the feature; new `plonk-plain-accepts-cp` (the plain prover's refusal dropped) killed by `committed_circuit_refused`; the built `cp-no-batch-term`, `cp-absorb-after-beta`, `cp-one-blinder` again. Gate: R-pool, the run without `test-hooks`, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T6R: plain public prover, CP openings kept inside the crate`.
 
-### Task 7R: the deposit's missing negatives (ZAP-29, ZAP-70, ZAP-73)
+### Task 7R: the deposit's missing negatives (ZAP-0029, ZAP-0070, ZAP-0073)
 
 **Files:** Modify `src/circuit/deposit.rs` (one more `Cheat`); Test `tests/deposit.rs`
 
@@ -593,7 +593,7 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=7`, the whole list): new `dep-free-label` (the leaf's label a free wire) killed by `cheat_dep_label`; new `plonk-skip-cp-absorb` (the reference verifier alone does not absorb the external `cCp` before `β`) killed by `cp_point_bound` on its accepting half, the honest proof then refused; the mutant's note in the runner states that this verifier-side kill is the intended one (controller call 23); the built `dep-drop-leaf`, `dep-drop-cp-copy`, `dep-drop-selector-gate` (now by `selector_commitments_live`) again. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T7R: deposit label cheat, external cCp bound, selector test renamed`.
 
-### Task 8R: the key chain and the missing negatives in the `LINEAGE` withdraw (ZAP-30, ZAP-28, ZAP-73)
+### Task 8R: the key chain and the missing negatives in the `LINEAGE` withdraw (ZAP-0030, ZAP-0028, ZAP-0073)
 
 **Files:** Modify `src/circuit/withdraw.rs` (the relation, `WithdrawWit`, `Cheat`); Test `tests/withdraw.rs`; the helpers of `tests/{creator,variants}.rs` that build a witness (they follow the new `WithdrawWit`)
 
@@ -602,24 +602,24 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 - [ ] **Step 1: Write the failing tests**, at circuits 0 and 2: `cheat_ak` (a complete witness with a wrong `ask` and the correct `ak` supplied on its own: refused by the intact circuit; Codex L0 C-7), `cheat_ivk` (`o` a witness, not `hash2(IVK, ak, nk)`), `cheat_owner` (the built test, now `a ≠ hash2(OWNER, o, d)`), `cheat_nf_nk` (the nullifier's `nk` another than the chain's); and the negatives the build lacks: `cheat_assoc_root`, `cheat_change_value`, `cheat_change_label`, `cheat_note_v`, `cheat_fee_range`, each meeting every other constraint (Fable FZ-4). The positives and the nine built cheats on witnesses with the chain. `gate_count_c0` and the count of circuit 2 with their new pins.
 - [ ] **Step 2: Run** R-pool `--test withdraw`. Expected red: `struct WithdrawWit has no field named ask`.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** R-pool (every test file; `tests/creator.rs` and `tests/variants.rs` pass on chain witnesses, their pins moved in this commit too, since one builder makes all 16). Expected: PASS; every pin old → new in the commit body: circuit 0 8,186 → measured (≈ 8,576 [estimate], its domain 2^13 → 2^14, a recorded cost, ZAP-34), circuit 2 14,720 → measured (≈ 15,110 [estimate]), circuits 4 and 6 8,392 and 14,926 → measured (≈ 8,780, ≈ 15,320 [estimate]), the WIP's 16 counts each → measured. A count above 2^14: stop, owner (ZAP-34).
-- [ ] **Step 5: Mutants** (`ZPOOL_TASK=8`, the whole list of Task 8, 17 mutants): new `w-drop-ak`, `w-drop-ivk`, `w-drop-nf-nk`, `w-drop-root` (by the built `cheat_root`), `w-drop-assoc-root`, `w-free-change-value`, `w-free-change-label`, `w-free-note-v`, `w-drop-range-fee`; the built `w-drop-owner` (now the `OWNER` edge of the chain), `w-drop-bitcheck`, `w-drop-index-pack`, `w-drop-poolid`, `w-drop-range-change`, `w-drop-fee`, `w-drop-change-owner`, `w-drop-assoc-label` again; each killed by its cheat. `w-drop-ak` is the single-edge mutant that **accepts** `cheat_ak`'s witness (ZAP-28's G1). Gate: R-pool, R-pool-lint.
+- [ ] **Step 4: Run** R-pool (every test file; `tests/creator.rs` and `tests/variants.rs` pass on chain witnesses, their pins moved in this commit too, since one builder makes all 16). Expected: PASS; every pin old → new in the commit body: circuit 0 8,186 → measured (≈ 8,576 [estimate], its domain 2^13 → 2^14, a recorded cost, ZAP-0034), circuit 2 14,720 → measured (≈ 15,110 [estimate]), circuits 4 and 6 8,392 and 14,926 → measured (≈ 8,780, ≈ 15,320 [estimate]), the WIP's 16 counts each → measured. A count above 2^14: stop, owner (ZAP-0034).
+- [ ] **Step 5: Mutants** (`ZPOOL_TASK=8`, the whole list of Task 8, 17 mutants): new `w-drop-ak`, `w-drop-ivk`, `w-drop-nf-nk`, `w-drop-root` (by the built `cheat_root`), `w-drop-assoc-root`, `w-free-change-value`, `w-free-change-label`, `w-free-note-v`, `w-drop-range-fee`; the built `w-drop-owner` (now the `OWNER` edge of the chain), `w-drop-bitcheck`, `w-drop-index-pack`, `w-drop-poolid`, `w-drop-range-change`, `w-drop-fee`, `w-drop-change-owner`, `w-drop-assoc-label` again; each killed by its cheat. `w-drop-ak` is the single-edge mutant that **accepts** `cheat_ak`'s witness (ZAP-0028's G1). Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T8R: key chain in the withdraw relation, FZ-4 negatives, counts re-pinned`.
 
-### Task 9R: `CREATOR` on the key chain, `a2`, the change leaf's tag flag (ZAP-33, ZAP-73)
+### Task 9R: `CREATOR` on the key chain, `a2`, the change leaf's tag flag (ZAP-0033, ZAP-0073)
 
 **Files:** Modify `src/circuit/withdraw.rs`; Test `tests/creator.rs`
 
 **Interfaces:** the witness's payee field is `a2` (the payee's address `a_k`; the build's `o2`, renamed: never an incoming key `o`, Fable FZ-10); `Cheat` gains the flag the change leaf's tag is taken from. The relation is Task 8R's; no gate count moves here.
 
-- [ ] **Step 1: Write the failing tests**, at circuits 4 and 6: the key chain under `CREATOR` (ZAP-33: spend authority `a` through the chain): `cheat_c_ak`, `cheat_c_ivk` (an `a` from a witness `o`), `cheat_c_owner`; `cheat_tag_flag_detached` (the change leaf's tag from a flag other than `passed2`: a passed change, `passed2 = 1`, whose leaf carries `PAIR`; Codex W-13). Kept as built: `cheat_x_times_passed` (both its assignments), `cheat_rho_next`, `cheat_owner2_at_x0`, `cheat_nf_from_nk`, `cheat_passed_two`, `cheat_x_two`, `cheat_passed2_two`, and `cheat_tag_select` (the spent note's tag flag `T(passed)`, a required extra: controller call 21).
+- [ ] **Step 1: Write the failing tests**, at circuits 4 and 6: the key chain under `CREATOR` (ZAP-0033: spend authority `a` through the chain): `cheat_c_ak`, `cheat_c_ivk` (an `a` from a witness `o`), `cheat_c_owner`; `cheat_tag_flag_detached` (the change leaf's tag from a flag other than `passed2`: a passed change, `passed2 = 1`, whose leaf carries `PAIR`; Codex W-13). Kept as built: `cheat_x_times_passed` (both its assignments), `cheat_rho_next`, `cheat_owner2_at_x0`, `cheat_nf_from_nk`, `cheat_passed_two`, `cheat_x_two`, `cheat_passed2_two`, and `cheat_tag_select` (the spent note's tag flag `T(passed)`, a required extra: controller call 21).
 - [ ] **Step 2: Run** R-pool `--test creator`. Expected red: `struct WithdrawWit has no field named a2`.
 - [ ] **Step 3: Implement** the rename and the cheats.
 - [ ] **Step 4: Run** R-pool `--test creator`, `--test variants`. Expected: PASS; `gate_count_creator` equal to Task 8R's pins.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=9`, the whole list): new `cr-drop-ak`, `cr-drop-ivk`, `cr-drop-owner` (each killed at circuit 4 by its `cheat_c_*`), `cr-tag-detached` (the change leaf's select on a free wire, not `passed2`) by `cheat_tag_flag_detached`; the four flag mutants of the build under the names of the pairs they drop: `cr-drop-x-passed+bool-passed2` (the build's `cr-drop-bool-passed2`) by `cheat_x_times_passed`, `cr-drop-bool-passed+bool-passed2` (`cr-drop-bool-passed`) by `cheat_passed_two`, `cr-drop-bool-x+bool-passed2` (`cr-drop-bool-x`) by `cheat_x_two`, and the build's fourth pair kept, `cr-drop-x-passed+bool-x` (`cr-drop-x-passed`), by `cheat_x_times_passed`'s `x = −1` assignment; `cr-drop-rho-next`, `cr-drop-owner2`, `cr-nf-nk` and `cr-tag-arith` (required, controller call 21) again. The mutant record states the single flag drops and the arithmetic tag form on the constrained boolean as equivalent, not killed (Codex V-10, W-13). Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T9R: CREATOR key-chain negatives, a2, change-leaf tag flag, paired flag mutants`.
 
-### Task 10: Hidden amount and the auditor link's commitment; all 16 variants and their counts (ZAP-64, ZAP-34)
+### Task 10: Hidden amount and the auditor link's commitment; all 16 variants and their counts (ZAP-0064, ZAP-0034)
 
 **Part built, as the WIP** `db02c1c39` (not gated, no mutants, the relation before the key chain): `withdraw.rs`'s
 hidden-amount and link code and `tests/variants.rs` with `positive_every_variant`, `hidden_public_order_and_wmemo`,
@@ -633,18 +633,18 @@ Step 4 moves the 16 pins old → new; Step 5's list is new in the runner (`ZPOOL
 
 **Interfaces:** hidden public order `root, nf, changeLeaf, wMemo, fee, ctx, poolId`, then `aspRoot`; committed `w` (`cCpW`, row `j_w`, role 2), then with the link `label` (`link.cCp`, row `j_l`, role 3); `wMemo = w + hash2(WMEMO, nsec, changeLeaf)`, `nsec` = `nk` (`LINEAGE`) or `ρ` (`CREATOR`); `w ∈ [0, 2^64)` stays in the circuit.
 
-- [ ] **Step 1: Write the failing tests**: one positive per `circuitId` 0–15; cheats refused, each test parameterized over `circuitId` and run at the circuits it applies to (`circuitId = 8·hidden + 4·ragequitMode + 2·association + auditorLink`, ZAP-9; Codex S-15, controller call 129 of the PQZ anonymity spec's §17): **at the hidden circuits 8–15**: `cheat_committed_w_wire`, `cheat_wmemo_nsec` (`nsec` ≠ the nullifier's secret), `cheat_wmemo_change_leaf` (not the public one), `cheat_wmemo_w` (`wMemo`'s `w` ≠ the relation's `w`, the committed wire kept; Fable FZ-4); **at all 16 (0–15)**, on the raw circuit inputs (at 0–7 `w` a public input given as a field element, not the contract's `uint64`; Codex T-10, Fable F9-9): `cheat_w_range` (`w ≥ 2^64` with a wrapped `change`); **at the linked circuits (odd `circuitId`)**: `cheat_committed_label_wire`; **at all 16 (0–15)**, the key chain (ZAP-73; Codex L0 R-8, controller call 124): `cheat_h_ak` (a complete witness with a wrong `ask` and the correct `ak`, as Task 8's `cheat_ak`), `cheat_h_ivk`, `cheat_h_owner`; **at the `LINEAGE` circuits 0–3, 8–11**: `cheat_h_nf_nk`; **at the hidden `LINEAGE` circuits 8–11**: `cheat_wmemo_nk` (`wMemo`'s `nsec` ≠ the chain's `nk`); **Task 8's and Task 9's cheats, parameterized likewise** (Fable FZ-6): `cheat_root`, `cheat_path_bit_two`, `cheat_index_free`, `cheat_nf_no_pool_id`, `cheat_change_range`, `cheat_fee_not_in_change`, `cheat_change_value`, `cheat_change_label`, `cheat_note_v`, `cheat_fee_range` at all 16; `cheat_change_owner` at the `LINEAGE` circuits; `cheat_assoc_label`, `cheat_assoc_root` at the association circuits; Task 9's `CREATOR` cheats at 4–7 and 12–15; `gate_counts_pinned` (a table of the 16 counts and domains; **fails with "variant <id> over 2^14: stop, owner" if any domain exceeds 16,384**: Jellyfish needs `n + 3` G1 powers for a domain of `n`, so 2^14 is the largest under the 32,768-power transcript).
+- [ ] **Step 1: Write the failing tests**: one positive per `circuitId` 0–15; cheats refused, each test parameterized over `circuitId` and run at the circuits it applies to (`circuitId = 8·hidden + 4·ragequitMode + 2·association + auditorLink`, ZAP-0009; Codex S-15, controller call 129 of the PQZ anonymity spec's §17): **at the hidden circuits 8–15**: `cheat_committed_w_wire`, `cheat_wmemo_nsec` (`nsec` ≠ the nullifier's secret), `cheat_wmemo_change_leaf` (not the public one), `cheat_wmemo_w` (`wMemo`'s `w` ≠ the relation's `w`, the committed wire kept; Fable FZ-4); **at all 16 (0–15)**, on the raw circuit inputs (at 0–7 `w` a public input given as a field element, not the contract's `uint64`; Codex T-10, Fable F9-9): `cheat_w_range` (`w ≥ 2^64` with a wrapped `change`); **at the linked circuits (odd `circuitId`)**: `cheat_committed_label_wire`; **at all 16 (0–15)**, the key chain (ZAP-0073; Codex L0 R-8, controller call 124): `cheat_h_ak` (a complete witness with a wrong `ask` and the correct `ak`, as Task 8's `cheat_ak`), `cheat_h_ivk`, `cheat_h_owner`; **at the `LINEAGE` circuits 0–3, 8–11**: `cheat_h_nf_nk`; **at the hidden `LINEAGE` circuits 8–11**: `cheat_wmemo_nk` (`wMemo`'s `nsec` ≠ the chain's `nk`); **Task 8's and Task 9's cheats, parameterized likewise** (Fable FZ-6): `cheat_root`, `cheat_path_bit_two`, `cheat_index_free`, `cheat_nf_no_pool_id`, `cheat_change_range`, `cheat_fee_not_in_change`, `cheat_change_value`, `cheat_change_label`, `cheat_note_v`, `cheat_fee_range` at all 16; `cheat_change_owner` at the `LINEAGE` circuits; `cheat_assoc_label`, `cheat_assoc_root` at the association circuits; Task 9's `CREATOR` cheats at 4–7 and 12–15; `gate_counts_pinned` (a table of the 16 counts and domains; **fails with "variant <id> over 2^14: stop, owner" if any domain exceeds 16,384**: Jellyfish needs `n + 3` G1 powers for a domain of `n`, so 2^14 is the largest under the 32,768-power transcript).
 - [ ] **Step 2: Run** R-pool `--test variants`. Expected red: the first hidden variant's `build` returns `Unsupported`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test variants`. Expected: PASS with every count ≤ 2^14 (largest ≈ 15,516 with the key chain [estimate]; 15,126 measured before it, the WIP's pin); the 16 pins of the WIP move to the measured counts, each old → new in the commit body; if one exceeds 2^14, stop here and report the counts to the owner.
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=10`), grouped by the circuits each runs at (controller calls 124, 129): **8–15**: `h-drop-w-copy`, `h-wmemo-free-nsec`, `h-wmemo-free-leaf`, `h-wmemo-free-w` (by `cheat_wmemo_w`); **0–15**: `h-drop-w-range`; **odd `circuitId`s**: `h-drop-label-copy`; **0–15**: `h-drop-ak`, `h-drop-ivk`, `h-drop-owner`; **0–3, 8–11**: `h-drop-nf-nk`; **8–11**: `h-wmemo-nsec-free-nk`; Task 8's and Task 9's mutants at the circuits their cheats now run at (Task 9's flag mutants as its pairs; Fable FZ-6); each killed by its cheat at every `circuitId` it runs at. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T10: hidden-amount and linked withdraws; 16 variants, gate counts pinned`.
 
-### Task 11: Ragequit (ZAP-31, ZAP-33; circuits 16, 17)
+### Task 11: Ragequit (ZAP-0031, ZAP-0033; circuits 16, 17)
 
 **Files:** Create `src/circuit/ragequit.rs`; Test `tests/ragequit.rs`
 
-**Interfaces:** public `leaf, index, label, v, nf, poolId, ctx`; `LINEAGE` witness `ask, nk, d, ρ` (ZAP-31's key chain); `CREATOR` witness `a, ρ, passed` (no key).
+**Interfaces:** public `leaf, index, label, v, nf, poolId, ctx`; `LINEAGE` witness `ask, nk, d, ρ` (ZAP-0031's key chain); `CREATOR` witness `a, ρ, passed` (no key).
 
 - [ ] **Step 1: Write the failing tests**: positives 16 and 17; `same_nf_as_withdraw` (the ragequit's `nf` equals the note's withdraw `nf`); cheats refused: `cheat_rq_leaf`, `cheat_rq_v`, `cheat_rq_index`, the key chain at 16: `cheat_rq_ak` (a complete witness with a wrong `ask` and the correct `ak`, controller call 124), `cheat_rq_ivk`, `cheat_rq_owner`, `cheat_rq_nf_nk`; at 16 and 17 `cheat_rq_label` (the leaf's `label` ≠ the public `label`), `cheat_rq_pool_id` (`nf` without `poolId`, at a `poolId ≠ 0`); at 17, the one ragequit circuit with the `passed` witness, `cheat_rq_passed_two` (`passed = 2`; Codex AC-10) and `cheat_rq_nf_rho` (the `nf`'s secret ≠ the leaf's `ρ`); each meeting every other constraint (Fable FZ-4).
 - [ ] **Step 2: Run** R-pool `--test ragequit`. Expected red: `unresolved import zether_pool::circuit::ragequit`.
@@ -653,27 +653,27 @@ Step 4 moves the 16 pins old → new; Step 5's list is new in the runner (`ZPOOL
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=11`): `rq-drop-leaf`, `rq-drop-v`, `rq-drop-index`, `rq-drop-ak`, `rq-drop-ivk`, `rq-drop-owner`, `rq-drop-nf-nk`, `rq-drop-bool` (at 17), `rq-free-label`, `rq-drop-poolid`, `rq-free-nf-rho` (Fable FZ-4), each killed by its cheat. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T11: ragequit circuits for both modes`.
 
-### Task 12: Σ links, opening PoKs and their transcripts (ZAP-39, -40, -65, -67, -68, -70)
+### Task 12: Σ links, opening PoKs and their transcripts (ZAP-0039, -0040, -0065, -0067, -0068, -0070)
 
 **Files:** Create `src/sigma.rs`; Test `tests/sigma.rs`
 
 **Interfaces:**
-- Produces: transcripts with zether.md §5's `absorb(label, data)` / `challenge("e")` and `init` = `keccak256(<init string>)`, absorbs in ZAP-70's table order and encodings (`SCAAS-ZETHER-POOL-SIGMA-V1`, `…-AUDIT-V1`, `…-CREDIT-V1`, `…-OPENING-V1`), a zero challenge refused; P1's consuming entries for the deposit and every committing withdraw, with ZAP-39's, ZAP-40's and ZAP-65's Σ links and ZAP-67's opening PoK (224 B; `a3 = a4 = O`, `zT = 0` without the auditor copy) over P2's digest; the matching reference verifiers; the ragequits use P4's plain prover (Codex X-1, W-7, Y-1, Y-3; controller calls 193, 209); under `test-hooks` a `NonceLog` recording `(proof, link, role, coordinate, value)`.
+- Produces: transcripts with zether.md §5's `absorb(label, data)` / `challenge("e")` and `init` = `keccak256(<init string>)`, absorbs in ZAP-0070's table order and encodings (`SCAAS-ZETHER-POOL-SIGMA-V1`, `…-AUDIT-V1`, `…-CREDIT-V1`, `…-OPENING-V1`), a zero challenge refused; P1's consuming entries for the deposit and every committing withdraw, with ZAP-0039's, ZAP-0040's and ZAP-0065's Σ links and ZAP-0067's opening PoK (224 B; `a3 = a4 = O`, `zT = 0` without the auditor copy) over P2's digest; the matching reference verifiers; the ragequits use P4's plain prover (Codex X-1, W-7, Y-1, Y-3; controller calls 193, 209); under `test-hooks` a `NonceLog` recording `(proof, link, role, coordinate, value)`.
 
-- [ ] **Step 1: Write the failing tests**: `st_after_every_absorb` (each transcript's states and challenge pinned as vector rows); per equation one negative (`deposit_wrong_v` with `C_out` of `v′`: `BadSigma`; `credit_wrong_w`: `BadCreditSigma`; `audit_wrong_label`: `BadAuditorLink`), and for the equations those three do not single out `credit_wrong_s` (the `dW` equation), `credit_copy_wrong_w` (`cWa`), `credit_copy_wrong_t` (`dWa`), `audit_wrong_t` (`dA`), each valid in every other equation of its link and accepted by the reference with that one equation dropped (the `cCp` equations are `cp_value_mismatch_<link>`'s; Fable FZ-5); the ten equations by the point each checks, with the negative that only it refuses and its mutant `sig-drop-eq-<link>-<n>`: deposit 1 `C_out` `deposit_wrong_v`, 2 `cCp` `cp_value_mismatch_deposit`; auditor 1 `cA` `audit_wrong_label`, 2 `dA` `audit_wrong_t`, 3 `cCp` `cp_value_mismatch_auditor`; credit 1 `cW` `credit_wrong_w`, 2 `dW` `credit_wrong_s`, 3 `cWa` `credit_copy_wrong_w`, 4 `dWa` `credit_copy_wrong_t`, 5 `cCpW` `cp_value_mismatch_credit` (Fable F13-5); ZAP-38 condition 4, per link (deposit, credit, auditor link): `cp_value_mismatch_<link>`, an honest-prover fixture with an in-span `cCp`, a valid proof and a valid opening PoK that commit another value than the linked one (`v′ ≠ v`, `w′ ≠ w`, `label′`), made under the digest decision 6 gives it (its own final fields and points, recomputed in the test from the final row for the credit and the auditor link before the verdicts, Codex AB-1; the deposit's `D`), its Σ made over the linked value with its own blinders, so every other equation of the link holds and only the `cCp` equation refuses (Fable F13-5), refused by the full reference and accepted by the reference with the Σ call dropped (the fixture L2's Σ-drop mutant needs; Codex AA-1); ZAP-38 conditions 2 and 4, the span restriction: `cp_out_of_span` (on circuit 1, under `test-hooks` a forged proof whose committed column is non-zero on a public-input row too, the public `nf` shifted: accepted by the PLONK reference alone and by the full reference with the PoK and Σ calls both dropped, refused by the full reference; entry-bound, its `ctx` the typed digest of its own final row (the shifted `nf` and the link points), recomputed in the test before the three verdicts, as decision 6's condition-4 fixtures; stored as `forgedCpOnPublicRow`; review R2-3, Fable FZ-3, Codex AC-7); PoK negatives: another `cCp`, another role byte, another proof's bytes, another entry's digest, a scalar `≥ r`, a garbage PoK; `nonce_log_no_repeat` (two fresh calls per entry with the same inputs, a withdraw's the same note and intended payout, each call computing its digest from its own points, so not one statement on a hidden withdraw (ZAP-35), the deposit's the same inputs and `D`; and each link with its PoK, the deposit's included: the logged draws compared by role and coordinate, no value appears twice, `pok.a` ≠ the link's point; Codex AA-5, Fable F11-4); `hidden_withdraw_linked` (P1's entry on a hidden withdraw with the auditor link, its digest `≥ r` (the test's statement chosen so): the ZAP-61 digest recomputed from the returned points equals the call's; both Σ transcripts and each opening PoK (roles 2, 3) absorbed those unreduced 32 bytes and the PLONK public input `ctx` is `digest mod r`, each compared to its own form under `test-hooks`; the full reference verify accepts; Codex W-7, X-2, controller call 194); `public_withdraw_linked` (the same on circuit 1, its digest ZAP-19's `ZetherPoolWithdrawCtx`; Codex Y-2); `deposit_linked` (P1's deposit entry with the transfer's own `C_out` opening and one fixed `D ≥ r`: the Σ link verifies against that `C_out`; the Σ link and its PoK absorbed `D`'s unreduced 32 bytes and the PLONK public input `ctx` is `D mod r`, each compared to its own form under `test-hooks`; Codex Y-3, Z-1); `calls_fresh_per_role` (two calls with one input: every returned CP point differs by role, the deposit's `cCp`, a hidden withdraw's `cCpW` and a linked withdraw's label `cCp`, and so do the credit's and the auditor link's points; Codex Y-9); `retarget_refused` (A6's exercise, not its proof: an honest proof of each spend kind, the linked public-amount withdraw of `public_withdraw_linked` (circuit 1), a hidden withdraw, a ragequit and the deposit; for the two withdraws, decision 6's `"call"` rows, the test first encodes the digest itself from the original final fields and points and asserts it equal to the call's (the ragequit's `ctx` and the deposit's `D` are test words at L0 and have no call digest; Fable F14-5); each then checked by the full reference under its own statement, accepted, and under that statement with one field changed, refused each time: a withdraw's recipient, then fee, then relayer, the digest re-encoded in the test (the fee is a PLONK public input as well; the recipient and the relayer reach the proof through `ctx` alone; Codex AC-6); the ragequit's `ctx`; the deposit's `D`; Fable F13-1); `seeded_call_reproducible` (under `test-hooks`, two calls with one seed give byte-identical complete outputs, another seed differs; P6, Codex Y-4); `zero_challenge_refused` (under `test-hooks`, the shared challenge check fed a derived scalar of 0 refuses, a nonzero control passes; the transcript KATs stay on the production derivation; Codex W-14). No public signature takes a nonce (the interface above; a reviewer checks it). ZAP-53's `ρ′_free` derivation is L3's.
+- [ ] **Step 1: Write the failing tests**: `st_after_every_absorb` (each transcript's states and challenge pinned as vector rows); per equation one negative (`deposit_wrong_v` with `C_out` of `v′`: `BadSigma`; `credit_wrong_w`: `BadCreditSigma`; `audit_wrong_label`: `BadAuditorLink`), and for the equations those three do not single out `credit_wrong_s` (the `dW` equation), `credit_copy_wrong_w` (`cWa`), `credit_copy_wrong_t` (`dWa`), `audit_wrong_t` (`dA`), each valid in every other equation of its link and accepted by the reference with that one equation dropped (the `cCp` equations are `cp_value_mismatch_<link>`'s; Fable FZ-5); the ten equations by the point each checks, with the negative that only it refuses and its mutant `sig-drop-eq-<link>-<n>`: deposit 1 `C_out` `deposit_wrong_v`, 2 `cCp` `cp_value_mismatch_deposit`; auditor 1 `cA` `audit_wrong_label`, 2 `dA` `audit_wrong_t`, 3 `cCp` `cp_value_mismatch_auditor`; credit 1 `cW` `credit_wrong_w`, 2 `dW` `credit_wrong_s`, 3 `cWa` `credit_copy_wrong_w`, 4 `dWa` `credit_copy_wrong_t`, 5 `cCpW` `cp_value_mismatch_credit` (Fable F13-5); ZAP-0038 condition 4, per link (deposit, credit, auditor link): `cp_value_mismatch_<link>`, an honest-prover fixture with an in-span `cCp`, a valid proof and a valid opening PoK that commit another value than the linked one (`v′ ≠ v`, `w′ ≠ w`, `label′`), made under the digest decision 6 gives it (its own final fields and points, recomputed in the test from the final row for the credit and the auditor link before the verdicts, Codex AB-1; the deposit's `D`), its Σ made over the linked value with its own blinders, so every other equation of the link holds and only the `cCp` equation refuses (Fable F13-5), refused by the full reference and accepted by the reference with the Σ call dropped (the fixture L2's Σ-drop mutant needs; Codex AA-1); ZAP-0038 conditions 2 and 4, the span restriction: `cp_out_of_span` (on circuit 1, under `test-hooks` a forged proof whose committed column is non-zero on a public-input row too, the public `nf` shifted: accepted by the PLONK reference alone and by the full reference with the PoK and Σ calls both dropped, refused by the full reference; entry-bound, its `ctx` the typed digest of its own final row (the shifted `nf` and the link points), recomputed in the test before the three verdicts, as decision 6's condition-4 fixtures; stored as `forgedCpOnPublicRow`; review R2-3, Fable FZ-3, Codex AC-7); PoK negatives: another `cCp`, another role byte, another proof's bytes, another entry's digest, a scalar `≥ r`, a garbage PoK; `nonce_log_no_repeat` (two fresh calls per entry with the same inputs, a withdraw's the same note and intended payout, each call computing its digest from its own points, so not one statement on a hidden withdraw (ZAP-0035), the deposit's the same inputs and `D`; and each link with its PoK, the deposit's included: the logged draws compared by role and coordinate, no value appears twice, `pok.a` ≠ the link's point; Codex AA-5, Fable F11-4); `hidden_withdraw_linked` (P1's entry on a hidden withdraw with the auditor link, its digest `≥ r` (the test's statement chosen so): the ZAP-0061 digest recomputed from the returned points equals the call's; both Σ transcripts and each opening PoK (roles 2, 3) absorbed those unreduced 32 bytes and the PLONK public input `ctx` is `digest mod r`, each compared to its own form under `test-hooks`; the full reference verify accepts; Codex W-7, X-2, controller call 194); `public_withdraw_linked` (the same on circuit 1, its digest ZAP-0019's `ZetherPoolWithdrawCtx`; Codex Y-2); `deposit_linked` (P1's deposit entry with the transfer's own `C_out` opening and one fixed `D ≥ r`: the Σ link verifies against that `C_out`; the Σ link and its PoK absorbed `D`'s unreduced 32 bytes and the PLONK public input `ctx` is `D mod r`, each compared to its own form under `test-hooks`; Codex Y-3, Z-1); `calls_fresh_per_role` (two calls with one input: every returned CP point differs by role, the deposit's `cCp`, a hidden withdraw's `cCpW` and a linked withdraw's label `cCp`, and so do the credit's and the auditor link's points; Codex Y-9); `retarget_refused` (A6's exercise, not its proof: an honest proof of each spend kind, the linked public-amount withdraw of `public_withdraw_linked` (circuit 1), a hidden withdraw, a ragequit and the deposit; for the two withdraws, decision 6's `"call"` rows, the test first encodes the digest itself from the original final fields and points and asserts it equal to the call's (the ragequit's `ctx` and the deposit's `D` are test words at L0 and have no call digest; Fable F14-5); each then checked by the full reference under its own statement, accepted, and under that statement with one field changed, refused each time: a withdraw's recipient, then fee, then relayer, the digest re-encoded in the test (the fee is a PLONK public input as well; the recipient and the relayer reach the proof through `ctx` alone; Codex AC-6); the ragequit's `ctx`; the deposit's `D`; Fable F13-1); `seeded_call_reproducible` (under `test-hooks`, two calls with one seed give byte-identical complete outputs, another seed differs; P6, Codex Y-4); `zero_challenge_refused` (under `test-hooks`, the shared challenge check fed a derived scalar of 0 refuses, a nonzero control passes; the transcript KATs stay on the production derivation; Codex W-14). No public signature takes a nonce (the interface above; a reviewer checks it). ZAP-0053's `ρ′_free` derivation is L3's.
 - [ ] **Step 2: Run** R-pool `--test sigma`. Expected red: `unresolved import zether_pool::sigma`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test sigma`; R-pool-wasm (transcript states on wasm32). Expected: PASS.
-- [ ] **Step 5: Mutants** (`ZPOOL_TASK=12`): `sig-reuse-ku-kv` (the PoK's `k_u` = the link's `k_v`, all else fresh), one per pair (deposit, credit, auditor link), each killed by `nonce_log_no_repeat`; `sig-skip-entry-digest` (the transcript omits `stmt`) killed by the PoK "another entry's digest" negative; `sig-zero-challenge-ok` killed by `zero_challenge_refused` (Codex W-14, controller call 186); `sig-digest-reduced` (a transcript absorbs `digest mod r`), one per transcript: the credit's and the auditor link's Σ killed by `hidden_withdraw_linked`, the deposit's Σ and the PoK at the deposit's call site by `deposit_linked`, the PoK at the withdraw's call site by `hidden_withdraw_linked` (Codex Z-1, Fable FZ-7); `sig-drop-eq-<link>-<n>` (the reference verifier without one equation of a link), one per equation of ZAP-39, ZAP-40 and ZAP-65, each killed by its negative (Fable FZ-5); `sig-skip-pok+sigma` (the reference without the PoK and the Σ calls) killed by `cp_out_of_span` (Fable FZ-3); `c-free-ctx` (a circuit whose `ctx` is not a public input) and `pr-digest-skip-<field>` (the call's digest leaves out the recipient, the fee or the relayer; one each) killed by `retarget_refused`, the former on the changed `ctx`, the latter three, each applied to both encoders (ZAP-19's on circuit 1, ZAP-61's on the hidden withdraw), on the digest-equality assertion of its withdraw (Fable F13-1, F14-5, Codex AC-6); `pr-reuse-cp-v`, `pr-reuse-cp-w`, `pr-reuse-cp-label` (the entry reuses its previous call's preparation for that one role only) each killed by `calls_fresh_per_role`; `pr-seed-plonk-only` (the seed reaches the PLONK blinding but not the CP or Σ draws) killed by `seeded_call_reproducible`. The per-equation and condition-4 negatives build their forgeries through the `test-hooks` internals. Gate: R-pool, R-pool-lint, R-pool-wasm.
+- [ ] **Step 5: Mutants** (`ZPOOL_TASK=12`): `sig-reuse-ku-kv` (the PoK's `k_u` = the link's `k_v`, all else fresh), one per pair (deposit, credit, auditor link), each killed by `nonce_log_no_repeat`; `sig-skip-entry-digest` (the transcript omits `stmt`) killed by the PoK "another entry's digest" negative; `sig-zero-challenge-ok` killed by `zero_challenge_refused` (Codex W-14, controller call 186); `sig-digest-reduced` (a transcript absorbs `digest mod r`), one per transcript: the credit's and the auditor link's Σ killed by `hidden_withdraw_linked`, the deposit's Σ and the PoK at the deposit's call site by `deposit_linked`, the PoK at the withdraw's call site by `hidden_withdraw_linked` (Codex Z-1, Fable FZ-7); `sig-drop-eq-<link>-<n>` (the reference verifier without one equation of a link), one per equation of ZAP-0039, ZAP-0040 and ZAP-0065, each killed by its negative (Fable FZ-5); `sig-skip-pok+sigma` (the reference without the PoK and the Σ calls) killed by `cp_out_of_span` (Fable FZ-3); `c-free-ctx` (a circuit whose `ctx` is not a public input) and `pr-digest-skip-<field>` (the call's digest leaves out the recipient, the fee or the relayer; one each) killed by `retarget_refused`, the former on the changed `ctx`, the latter three, each applied to both encoders (ZAP-0019's on circuit 1, ZAP-0061's on the hidden withdraw), on the digest-equality assertion of its withdraw (Fable F13-1, F14-5, Codex AC-6); `pr-reuse-cp-v`, `pr-reuse-cp-w`, `pr-reuse-cp-label` (the entry reuses its previous call's preparation for that one role only) each killed by `calls_fresh_per_role`; `pr-seed-plonk-only` (the seed reaches the PLONK blinding but not the CP or Σ draws) killed by `seeded_call_reproducible`. The per-equation and condition-4 negatives build their forgeries through the `test-hooks` internals. Gate: R-pool, R-pool-lint, R-pool-wasm.
 - [ ] **Step 6: Commit** `zether-pool L0 T12: Sigma links, opening PoKs, transcripts, nonce log`.
 
-### Task 13: Verifier-rule fixtures (ZAP-36)
+### Task 13: Verifier-rule fixtures (ZAP-0036)
 
-ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controller call 19).
+ZAP-0036's fixtures only: ZAP-0037 has no Rust fixture, its tests are L2's (controller call 19).
 
 **Files:** Create `src/forged.rs` (from the spike's), `src/strict.rs`; Test `tests/forged.rs`
 
-**Interfaces:** fixtures (JSON rows for L2's verifiers) `aliasNullifier` (a public input `nf + r`), `aliasPermNext`, `aliasCpEval` (`π_k(ζ) + r`), and per ZAP-36 row (G1: PLONK commitments, opening proofs, `cCp`, Σ / PoK points; scalars) a valid element and, apart, one off the curve, one on the curve off the subgroup, one with a coordinate `≥ p`, the identity; a wrong-length proof per circuit (`BadProof`). Produces (not under `test-hooks`): `verify_strict(circuit_id, stmt: &[u8], proof: &[u8]) -> Result<(), VerifyError>`, ZAP-73's strict entry for the ragequit circuits 16 and 17 only, its one consumer (any other `circuit_id`: `VerifyError::UnsupportedCircuit`; a ragequit carries no external `cCp`): the length, every scalar `< r`, every point's encoding, curve, subgroup, identity, each failure returned at that byte check as `VerifyError::BadProof(check)` with the check named (`Length`, `Scalar`, `Encoding`, `Curve`, `Subgroup`, `Identity`); then the reference verifier, its refusal `VerifyError::BadProof(Verify)`; which `ua-rs`'s `poolVerifyRagequit` calls (ZAP-74; Fable F11-6, controller calls 154, 158, 159). The `cCp` and Σ / PoK point fixtures and `aliasCpEval` are rows for the verifiers that consume those fields (L2's link verifiers and the CP withdraw verifiers), not for `verify_strict` (Codex V-4).
+**Interfaces:** fixtures (JSON rows for L2's verifiers) `aliasNullifier` (a public input `nf + r`), `aliasPermNext`, `aliasCpEval` (`π_k(ζ) + r`), and per ZAP-0036 row (G1: PLONK commitments, opening proofs, `cCp`, Σ / PoK points; scalars) a valid element and, apart, one off the curve, one on the curve off the subgroup, one with a coordinate `≥ p`, the identity; a wrong-length proof per circuit (`BadProof`). Produces (not under `test-hooks`): `verify_strict(circuit_id, stmt: &[u8], proof: &[u8]) -> Result<(), VerifyError>`, ZAP-0073's strict entry for the ragequit circuits 16 and 17 only, its one consumer (any other `circuit_id`: `VerifyError::UnsupportedCircuit`; a ragequit carries no external `cCp`): the length, every scalar `< r`, every point's encoding, curve, subgroup, identity, each failure returned at that byte check as `VerifyError::BadProof(check)` with the check named (`Length`, `Scalar`, `Encoding`, `Curve`, `Subgroup`, `Identity`); then the reference verifier, its refusal `VerifyError::BadProof(Verify)`; which `ua-rs`'s `poolVerifyRagequit` calls (ZAP-0074; Fable F11-6, controller calls 154, 158, 159). The `cCp` and Σ / PoK point fixtures and `aliasCpEval` are rows for the verifiers that consume those fields (L2's link verifiers and the CP withdraw verifiers), not for `verify_strict` (Codex V-4).
 
 - [ ] **Step 1: Write the failing tests**: `alias_fixtures_live` (each alias proof is accepted by the Rust reference verifier, which reduces mod `r`, and refused once the canonical check is on: so L2's check is tested against a forgery that works without it); `point_fixtures_shapes` (each fixture decodes to the stated defect: off-curve, off-subgroup, `≥ p`, identity); `lengths` (1,984 / 2,016 / 2,048 per circuit; another length refused); `strict_refuses_fixtures` (on circuits 16 and 17: a ragequit proof of another length refused as `BadProof(Length)` and a point with a coordinate `≥ p` as `BadProof(Encoding)`, Fable F13-6; each PLONK commitment and opening-proof point fixture placed in a ragequit proof is refused by `verify_strict` with its own named check, the off-subgroup one as `BadProof(Subgroup)` and never `BadProof(Verify)`; `aliasNullifier` (`nf + r`) and `aliasPermNext` built on circuit 16 refused as `BadProof(Scalar)`; another `circuit_id` refused as `UnsupportedCircuit`; the valid element in the same position and an honest ragequit of each circuit accepted through the whole entry as the controls; Codex V-4, V-5).
 - [ ] **Step 2: Run** R-pool `--test forged`. Expected red: `unresolved import zether_pool::forged`.
@@ -682,14 +682,14 @@ ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controll
 - [ ] **Step 5: Mutants** (`ZPOOL_TASK=13`): `fx-alias-not-shifted` (the fixture writer forgets `+ r`) killed by `alias_fixtures_live`; `st-skip-subgroup` (`verify_strict` without the subgroup check) killed by `strict_refuses_fixtures`'s `BadProof(Subgroup)` assertion at the byte-check boundary (the mutant returns another check or `BadProof(Verify)`, so a downstream rejection does not hide it; Codex V-5); likewise `st-skip-scalar` (killed by the `BadProof(Scalar)` assertion on `aliasNullifier` / `aliasPermNext`), `st-skip-curve`, `st-skip-identity`, `st-skip-encoding`, `st-skip-length`, each killed by its own named check in `strict_refuses_fixtures` (Fable FZ-8, F13-6). Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T13: forged + r and per-element point fixtures, strict verify entry`.
 
-### Task 14: Setup tools, key generator, key digests (ZAP-41, ZAP-42, ZAP-9)
+### Task 14: Setup tools, key generator, key digests (ZAP-0041, ZAP-0042, ZAP-0009)
 
 **Files:** Create `src/setup.rs`, `src/keys.rs`, `src/bin/zether-pool-setup.rs` (`contribute`, `verify-update`, `keys`, `keys --check`), `clients/zether-prover/pool/scripts/fetch-eip4844-transcript.sh` (sha256-pinned download into a `mktemp -d` dir; never committed); Test `tests/setup.rs`
 
 **Interfaces:**
-- Produces: `contribute(t: &Transcript, s: Fr) -> Update` (every G1 power `i` times `s^i`, every G2 power `j` times `s^j`, `[s]_2`; `s = 0` refused); `verify_update(prev, next, s2: G2) -> Result<(), SetupError>` (first-power pairing `e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)`, the random-linear-combination check of consecutive powers in G1 and G2; identity points refused); `keys(t: &Transcript) -> Vec<KeyRow { circuit_id: u8, vk_bytes, bases, preimage, digest }>`; `preimage_plonk(id, vk, committed) -> Vec<u8>` per ZAP-9 (`"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain) ‖ u64be(inputs) ‖` sigma, selector and `k` lists (each `u32be(len)` first, `jf-plonk`'s `VerifyingKey` order) `‖ G1(g) ‖ G2(h) ‖ G2(β·h) ‖ u32be(n) ‖ (u8(role) ‖ u32be(j) ‖ G1(B_1))* ‖ G1(B_2) ‖ G1(B_3)`, the last two absent when nothing is committed), `digest = sha256(preimage)`.
+- Produces: `contribute(t: &Transcript, s: Fr) -> Update` (every G1 power `i` times `s^i`, every G2 power `j` times `s^j`, `[s]_2`; `s = 0` refused); `verify_update(prev, next, s2: G2) -> Result<(), SetupError>` (first-power pairing `e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)`, the random-linear-combination check of consecutive powers in G1 and G2; identity points refused); `keys(t: &Transcript) -> Vec<KeyRow { circuit_id: u8, vk_bytes, bases, preimage, digest }>`; `preimage_plonk(id, vk, committed) -> Vec<u8>` per ZAP-0009 (`"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain) ‖ u64be(inputs) ‖` sigma, selector and `k` lists (each `u32be(len)` first, `jf-plonk`'s `VerifyingKey` order) `‖ G1(g) ‖ G2(h) ‖ G2(β·h) ‖ u32be(n) ‖ (u8(role) ‖ u32be(j) ‖ G1(B_1))* ‖ G1(B_2) ‖ G1(B_3)`, the last two absent when nothing is committed), `digest = sha256(preimage)`.
 
-- [ ] **Step 1: Write the failing tests**: `update_checks` (a valid update accepted; a skipped power, a wrong `[s]_2`, `s = 0`, an identity point each refused); `keys_deterministic` (two runs over one test SRS: byte-identical key rows); `digest_moves_with_circuit` (circuits 0 and 1 differ); `digest_moves_with_role` (one `circuitId`, key, row `j` and bases held fixed, only one committed value's `role` varied: the preimage differs in exactly that `u8(role)` byte, at the offset ZAP-9's layout gives, and the digest differs; Codex V-16); `other_variant_key_refused` (a key row's digest checked against another `circuitId`: mismatch); `test_srs_marked` (rows from the test SRS carry `"srs": "test-insecure"`); `selector_commitments_live` (Task 7's) over every built key 0–18 (ZAP-30, review A-12; Fable FZ-9).
+- [ ] **Step 1: Write the failing tests**: `update_checks` (a valid update accepted; a skipped power, a wrong `[s]_2`, `s = 0`, an identity point each refused); `keys_deterministic` (two runs over one test SRS: byte-identical key rows); `digest_moves_with_circuit` (circuits 0 and 1 differ); `digest_moves_with_role` (one `circuitId`, key, row `j` and bases held fixed, only one committed value's `role` varied: the preimage differs in exactly that `u8(role)` byte, at the offset ZAP-0009's layout gives, and the digest differs; Codex V-16); `other_variant_key_refused` (a key row's digest checked against another `circuitId`: mismatch); `test_srs_marked` (rows from the test SRS carry `"srs": "test-insecure"`); `selector_commitments_live` (Task 7's) over every built key 0–18 (ZAP-0030, review A-12; Fable FZ-9).
 - [ ] **Step 2: Run** R-pool `--test setup`. Expected red: `unresolved import zether_pool::setup`.
 - [ ] **Step 3: Implement**; `keys --check <transcript> <sha256>` regenerates and compares the committed key vectors.
 - [ ] **Step 4: Run** R-pool `--test setup`; once by hand, `fetch-eip4844-transcript.sh`, then `zether-pool-setup keys` twice over its 2^15 sub-transcript, the two outputs byte-identical (a reproducibility check; no keys committed from it: controller call 8). The comparison with committed release rows is Task 17's, against its pinned transcript (Codex W-11, controller call 183). Expected: PASS.
@@ -700,7 +700,7 @@ ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controll
 
 **Files:** Create `src/bin/zether-pool-vectors.rs` (`write`, `--check`); Create (generated) `smartcontracts/vectors/zether-pool/{poseidon,hash2,notes,trees,transcripts,sigma,pok,proofs,forged,points,keys,gates}.json`; Modify `.github/workflows/ci.yml` (`--check` steps), `smartcontracts/vectors/README.md` (the directory's row)
 
-**Interfaces:** ZAP-79's rows this layer owns: Poseidon (Grain, the reference equality, the KAT), `hash2` per tag (`AK`, `IVK` included), the key chain `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d` (two addresses of one key set; ZAP-53's seed → chain rows are L3's and reuse these, review X-5), owner, leaf (both right-pair tags), nullifier (both modes, `poolId`; under `LINEAGE` only `nk` varied and under `CREATOR` only `ρ` varied, pool and index fixed, each beside the row recomputed with the original secret as the equality control, ZAP-28's G4, G5, Fable F10-7, Codex U-9), `ρ′`, `wMemo` (two hidden withdraws of one note with different `w`: masks differ; equal `change`: differ by the fee difference), trees and roots (inserts with a frontier crossing, the empty root), the transcripts' `st` after every absorb (Σ, PoK, the PLONK header at 32- and 64-bit widths, and the PLONK `β` preimage of circuit 18 and of one two-column hidden circuit, ZAP-70; Fable FZ-11), Σ links and PoKs per role with a negative per equation, the condition-4 value-mismatch fixture per link (decision 6), one fixed seed each (Fable F11-2), proofs per `circuitId` 0–18 under the test SRS (the generator takes the SRS it proves over as an input; Task 17 runs it over the release transcript for the release proof rows, Codex AB-4), the forged and point fixtures (`forgedCpOnPublicRow` from Task 12's `cp_out_of_span`), gate counts, keys / bases / preimages / digests. Each file records `"inputs"` sha256 of what it read, as the PQZ plan's stages.
+**Interfaces:** ZAP-0079's rows this layer owns: Poseidon (Grain, the reference equality, the KAT), `hash2` per tag (`AK`, `IVK` included), the key chain `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d` (two addresses of one key set; ZAP-0053's seed → chain rows are L3's and reuse these, review X-5), owner, leaf (both right-pair tags), nullifier (both modes, `poolId`; under `LINEAGE` only `nk` varied and under `CREATOR` only `ρ` varied, pool and index fixed, each beside the row recomputed with the original secret as the equality control, ZAP-0028's G4, G5, Fable F10-7, Codex U-9), `ρ′`, `wMemo` (two hidden withdraws of one note with different `w`: masks differ; equal `change`: differ by the fee difference), trees and roots (inserts with a frontier crossing, the empty root), the transcripts' `st` after every absorb (Σ, PoK, the PLONK header at 32- and 64-bit widths, and the PLONK `β` preimage of circuit 18 and of one two-column hidden circuit, ZAP-0070; Fable FZ-11), Σ links and PoKs per role with a negative per equation, the condition-4 value-mismatch fixture per link (decision 6), one fixed seed each (Fable F11-2), proofs per `circuitId` 0–18 under the test SRS (the generator takes the SRS it proves over as an input; Task 17 runs it over the release transcript for the release proof rows, Codex AB-4), the forged and point fixtures (`forgedCpOnPublicRow` from Task 12's `cp_out_of_span`), gate counts, keys / bases / preimages / digests. Each file records `"inputs"` sha256 of what it read, as the PQZ plan's stages.
 
 - [ ] **Step 1: Write the failing test** `tests/vectors.rs`: `check_regenerates` (`--check` on the committed files: every row byte-identical, each complete-call row with its points, digest, Σ and PoK by one fixed seed per call under `test-hooks`, P6, its digest by decision 6, and each condition-4 fixture by its seed); `check_refuses_stale_input` (a temp `poseidon.json` with one changed row: `STALE_INPUT poseidon.json`).
 - [ ] **Step 2: Run** R-pool `--test vectors`. Expected red: `no bin target named zether-pool-vectors`.
@@ -714,19 +714,19 @@ ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controll
 **Files:** Modify `docs/research/2026-11-28-zether-anonymity.md` (one new section, research banner kept)
 
 - [x] **Step 1:** the finding written as the research note's §11.6.
-- [x] **Step 2:** closed by the owner's ruling of 2026-12-06 ([ARCH-POS-31](../../decisions.md#zether-deposit-lego-planned)'s later
-  Change of that day; ZAP-43): circuit 19 stays specified, PLANNED, and is built in a round of its own, not in this plan.
+- [x] **Step 2:** closed by the owner's ruling of 2026-12-06 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)'s later
+  Change of that day; ZAP-0043): circuit 19 stays specified, PLANNED, and is built in a round of its own, not in this plan.
 
 ### Task 17: Owner and operator steps — **no agent runs timing or the ceremony**
 
-- [ ] **Step 1 (owner):** prove time and peak memory per variant (all 19 built circuits) and target (native, wasm32), on a quiet host (ZAP-34, review Z-7). The harness (owner 2026-12-07, its own task):
+- [ ] **Step 1 (owner):** prove time and peak memory per variant (all 19 built circuits) and target (native, wasm32), on a quiet host (ZAP-0034, review Z-7). The harness (owner 2026-12-07, its own task):
   `clients/zether-prover/pool/bench.sh [--dry] [--n N] [id...]` builds `zether-pool-bench` and the wasm32 test-hooks
   build, runs every circuit in its own process (native; `VmHWM` after the keys and over the proofs alone) and in a fresh
   Node instance (wasm32; the wasm memory and the process's peak RSS), p50 / p99 over `N` proofs by the product entries
-  (fresh randomness), each verified, and checks every wasm32 proof natively from its bytes (ZAP-35); `--dry`: one
+  (fresh randomness), each verified, and checks every wasm32 proof natively from its bytes (ZAP-0035); `--dry`: one
   proof each, verified, no clock; a timed batch refuses to start at a load of 6 or more.
-- [x] **Step 2 (controller; owner 2026-12-06, ARCH-POS-31's Change: no contribution of ours):** take the EIP-4844 2^15 sub-transcript as published (`ethereum/kzg-ceremony` `transcript.json`), check its sha256 against the published one, and run ZAP-42 (1): `kzg-ceremony-verifier` over the whole EIP-4844 chain, its result published with the release. No offline operators and no `contribute` step for this string.
-- [x] **Step 3 (controller, after Step 2):** extract the release's final transcript from the published `transcript.json` (`zether-pool-setup extract`, the published sha256 checked) into `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json` and pin `POOL_TRANSCRIPT_SHA256` as that file's sha256 (review R5-1; the published file's sha256 stays the tool's provenance constant), generate the release keys with `zether-pool-setup keys` from it, commit the key rows (`"srs": "release"`) and their digests (`POOL_KEY_DIGESTS[0..18]`), and run `keys --check` in CI against the committed file (no network; the extraction is checked again by a manual job, review R5-4). Then run Task 15's generator over the pinned transcript for ZAP-79's product-transcript proof rows: one proof row per built circuit id 0–18 under the release keys (`"srs": "release"`, test witnesses and a fixed seed as the test-SRS rows, decision 6's digests), each accepted by the reference verifier under its release key, committed, and regenerated by `zether-pool-vectors release --check` in CI against the committed file; the check counts 19 release proof rows and fails on a missing circuit id (Codex AB-4). L2's key libraries read the key rows, its verifier tests the release proof rows.
+- [x] **Step 2 (controller; owner 2026-12-06, ARCH-POS-0031's Change: no contribution of ours):** take the EIP-4844 2^15 sub-transcript as published (`ethereum/kzg-ceremony` `transcript.json`), check its sha256 against the published one, and run ZAP-0042 (1): `kzg-ceremony-verifier` over the whole EIP-4844 chain, its result published with the release. No offline operators and no `contribute` step for this string.
+- [x] **Step 3 (controller, after Step 2):** extract the release's final transcript from the published `transcript.json` (`zether-pool-setup extract`, the published sha256 checked) into `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json` and pin `POOL_TRANSCRIPT_SHA256` as that file's sha256 (review R5-1; the published file's sha256 stays the tool's provenance constant), generate the release keys with `zether-pool-setup keys` from it, commit the key rows (`"srs": "release"`) and their digests (`POOL_KEY_DIGESTS[0..18]`), and run `keys --check` in CI against the committed file (no network; the extraction is checked again by a manual job, review R5-4). Then run Task 15's generator over the pinned transcript for ZAP-0079's product-transcript proof rows: one proof row per built circuit id 0–18 under the release keys (`"srs": "release"`, test witnesses and a fixed seed as the test-SRS rows, decision 6's digests), each accepted by the reference verifier under its release key, committed, and regenerated by `zether-pool-vectors release --check` in CI against the committed file; the check counts 19 release proof rows and fails on a missing circuit id (Codex AB-4). L2's key libraries read the key rows, its verifier tests the release proof rows.
 
 ---
 
@@ -738,6 +738,6 @@ ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controll
 - From 2026-12-06 (Tasks 1–9 built): 2R → 3R → 8R → 9R → 10 → 11; 4R any time; 6R → 7R; 12 after 10, 11, 6R and 7R;
   then 13, 14, 15 as above. Task 15's last step runs every task's whole mutant list once more, the rework's included.
 - Review: a `scaas-review` round on the finished L0 (one area for the layer, a cross-layer, a cryptography and an
-  adversarial area, ARCH-POS-22), looped until no P0 – P2 is open; then the audit units of ZAP-73 in the release's
-  AI audit round (ARCH-POS-14). Until then everything here is **UNAUDITED**.
+  adversarial area, ARCH-POS-0022), looped until no P0 – P2 is open; then the audit units of ZAP-0073 in the release's
+  AI audit round (ARCH-POS-0014). Until then everything here is **UNAUDITED**.
 - Next: the L2 plan (contract), with the Solidity verifiers, key libraries and every forge reader of these rows.

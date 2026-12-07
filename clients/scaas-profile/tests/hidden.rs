@@ -389,7 +389,7 @@ impl ProfileKeychain for NoDelete {
     }
 }
 
-/// Review A-2 (spec §7.6, §8, CLI-UPR-13): a `hide()` whose keychain delete fails returns that error after its envelope
+/// Review A-2 (spec §7.6, §8, CLI-UPR-0013): a `hide()` whose keychain delete fails returns that error after its envelope
 /// write, and the open profile says hidden: `rename` then takes the hidden arm (no row, no hint) and `enable_platform` is
 /// `Argument`. Twin: before the hide it is visible and listed.
 #[test]

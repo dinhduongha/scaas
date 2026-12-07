@@ -248,7 +248,7 @@ contract UARegistryVerifyOnlyWritesTest is UARegistryBase {
         assertEq(v2, v + 1);
     }
 
-    /// `setKemKey` (an `msig` holds no KEM key, CTR-UA-32): a gen-1 single key's KEM write on gen 2, the accept-all carrier of
+    /// `setKemKey` (an `msig` holds no KEM key, CTR-UA-0032): a gen-1 single key's KEM write on gen 2, the accept-all carrier of
     /// its kind, is `UAUnauthorized` whatever its signature (the record is held elsewhere); its holder takes it.
     function test_writes_acceptAll_setKemKey_heldElsewhere() public {
         bytes memory pk = UAKinds.kemPk(_kem());

@@ -640,7 +640,7 @@ async fn import_key_failed_write_leaves_no_ghost_import() {
     );
 }
 
-/// Review T26 A-4 (CLI-SDK-06): `unlock` of a seed already open keeps its one session: no second wallet replaces the first,
+/// Review T26 A-4 (CLI-SDK-0006): `unlock` of a seed already open keeps its one session: no second wallet replaces the first,
 /// so `lock` locks the wallet every call in flight holds. The twin: a locked seed unlocks into a new session.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unlock_of_an_open_seed_keeps_its_session() {
@@ -701,7 +701,7 @@ fn store_codes_map_by_name() {
         ),
         (StoreError::ProfileRollback, "ProfileRollback"),
         (StoreError::ProfileDamaged, "ProfileDamaged"),
-        // owner 2026-11-28 (CLI-UPR-22): a writer that waited on a re-seal, a part's manifest full
+        // owner 2026-11-28 (CLI-UPR-0022): a writer that waited on a re-seal, a part's manifest full
         (StoreError::ProfileBusy, "ProfileBusy"),
         (StoreError::ProfilePartFull, "ProfilePartFull"),
         (StoreError::Conflict, "StoreConflict"),
@@ -713,7 +713,7 @@ fn store_codes_map_by_name() {
     }
 }
 
-/// Review R4 (CLI-UPR-24, controller call 2026-11-28): the seed-wide loops skip a `native-import-locked:` vault, which only its
+/// Review R4 (CLI-UPR-0024, controller call 2026-11-28): the seed-wide loops skip a `native-import-locked:` vault, which only its
 /// own passphrase opens: keystore.json's "a seed with a key-locked import vault" unlocks by the seed's passphrase (the locked
 /// key stays unopened), changes its passphrase and turns platform unlock on, the key-locked vault's text untouched each time.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -798,7 +798,7 @@ async fn key_locked_vault_skipped_by_seed_wide_loops() {
     assert_eq!(stored().await, locked, "the PRF disable skips it");
 }
 
-// ---- plan W3: the key lock's SDK calls (user-profiles spec §7.4, §17 "key lock"; CLI-UPR-24) ----
+// ---- plan W3: the key lock's SDK calls (user-profiles spec §7.4, §17 "key lock"; CLI-UPR-0024) ----
 
 const KEY_PASS: &[u8] = "own key-lock 9 ünï".as_bytes();
 const LOCKED_EVM0: &str = "native-import-locked:evm:0";
@@ -1235,7 +1235,7 @@ async fn kl_lock_key_separately_drops_the_held_key() {
     assert_eq!(sign_code(&s, &id, 1).await, "Ok");
 }
 
-/// keystore.json `keyLocked` (CLI-UPR-24, the reader's refusal): the container's key-locked vault replaced by the row's with
+/// keystore.json `keyLocked` (CLI-UPR-0024, the reader's refusal): the container's key-locked vault replaced by the row's with
 /// a `prf` envelope is `VaultFormat` at `unlock_key`; the pin-only row opens with its passphrase (the positive twin).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn kl_container_locked_with_prf_is_vault_format() {

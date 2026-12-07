@@ -26,7 +26,7 @@ contract PqChatTypesTest is Test {
         return vm.parseJsonBytes32(j, string.concat(".typehashes.", name, ".hash"));
     }
 
-    /// CTR-CHAT-26: the tree hash's typehashes (`PqGroupTree` under PqChat's hooks) against `tree.json`.
+    /// CTR-CHAT-0026: the tree hash's typehashes (`PqGroupTree` under PqChat's hooks) against `tree.json`.
     function test_treeTypehashIsPinned() public view {
         string memory tj = vm.readFile("../vectors/pqchat/tree.json");
         assertEq(PqChatTypes.TREE_LEAF_TYPEHASH, 0xb04b5949d0f8184b625a26d5a4d20904b18d81ca1ecb3318ad8446e028e057c9);
@@ -38,9 +38,9 @@ contract PqChatTypesTest is Test {
     function test_pqchatTypehashIsPinned() public view {
         assertEq(PqChatTypes.MEMBER_KEY_TYPEHASH, 0x6d7e57dfbfdfbc352504f1e82bc1658aeeb466b69ba168e7a3d69b0c1d448113);
         assertEq(PqChatTypes.WRAP_TYPEHASH, 0xf7d817cc55f4324caed15db75da261c4bd468454b80ac0cc8d30cd5a0d331e87);
-        // CTR-CHAT-25 (owner 2026-11-23, `uint8 groupMode` the last field): 0xe2c3b4c1…ad1e4d -> 0x7e832d4c…62d911; the
+        // CTR-CHAT-0025 (owner 2026-11-23, `uint8 groupMode` the last field): 0xe2c3b4c1…ad1e4d -> 0x7e832d4c…62d911; the
         // path-less delta (C41, C43: `uint32 pathRefreshBound`, `bytes32 confirmTag` after it): -> 0xb7d1fba0…298dfa;
-        // ARCH-POS-33 (owner 2026-11-30, the tree's size per session: `uint16 treeLeaves` last): -> 0x1b94b054…3d5651
+        // ARCH-POS-0033 (owner 2026-11-30, the tree's size per session: `uint16 treeLeaves` last): -> 0x1b94b054…3d5651
         assertEq(PqChatTypes.SESSION_TYPEHASH, 0x1b94b05479bea9f4f136288bde1b7da8db85ed5c03beebad36ea62c03a3d5651);
         assertEq(PqChatTypes.EPOCH_TYPEHASH, 0x00b07f15a60f8d4960c9262ffd3a307a3f2f2e790bcbc65911b4630ad0d2888c);
         assertEq(PqChatTypes.LEAVE_TYPEHASH, 0xe68d65ceec0d13ce4006e86e03cca815b44ff94ced5a2aa4b7244abf7502eea1);
@@ -63,7 +63,7 @@ contract PqChatTypesTest is Test {
         assertEq(PqChatTypes.SCOPE_MESSAGE, vm.parseJsonBytes32(rec, ".tags['scaas/pqchat/v1/scope/message']"));
     }
 
-    /// Round 3r R3 (spec 2026-11-10-admin-not-owner.md §4.3, CTR-GOV-23): the topic's first word is `admin`; the type of
+    /// Round 3r R3 (spec 2026-11-10-admin-not-owner.md §4.3, CTR-GOV-0023): the topic's first word is `admin`; the type of
     /// before (`bytes32 owner`) stays as a legacy pin.
     function test_pqtopicAdminTypehashIsPinned() public pure {
         bytes32 h = keccak256(
@@ -154,7 +154,7 @@ contract PqChatTypesTest is Test {
         assertTrue(h.session(s) != t);
     }
 
-    /// CTR-CHAT-23: row `r`'s signature, its `sigHash`, the `none` blob `abi.encode(record, sigHash)` and the `sstore2` blob
+    /// CTR-CHAT-0023: row `r`'s signature, its `sigHash`, the `none` blob `abi.encode(record, sigHash)` and the `sstore2` blob
     /// `abi.encode(record, sigHash, UASig)`, from `rec1 = abi.encode(record)` of a dynamic record (`0x20` and its tail; a static
     /// record passes its words with `dyn` false).
     function _keptAs(string memory r, bytes memory rec1, bool dyn) internal view {
@@ -184,7 +184,7 @@ contract PqChatTypesTest is Test {
         assertEq(kept, vm.parseJsonBytes(rec, string.concat(r, ".blobSigned")), string.concat(r, " blobSigned"));
     }
 
-    /// CTR-CHAT-25, CTR-CHAT-26: the vector's `sessionTreeKem` (groupMode 1) hashes as the type string says (the struct and
+    /// CTR-CHAT-0025, CTR-CHAT-0026: the vector's `sessionTreeKem` (groupMode 1) hashes as the type string says (the struct and
     /// typehash of the tree mode); `PqChatGroupMode.t.sol` takes it past the mode check at an instance.
     function test_sessionTreeKemVector() public view {
         string memory p = ".sessionTreeKem.record";
@@ -207,7 +207,7 @@ contract PqChatTypesTest is Test {
         assertEq(keccak256(abi.encode(_uaSig(rec, ".sessionTreeKem.uaSig"))), _b32(rec, ".sessionTreeKem.sigHash"));
     }
 
-    /// ARCH-POS-33: the vector's `sessionMode2` (groupMode 2, path-less Adds) hashes as any session and is accepted; review
+    /// ARCH-POS-0033: the vector's `sessionMode2` (groupMode 2, path-less Adds) hashes as any session and is accepted; review
     /// C-5 moved: `sessionMode3` (reserved) likewise, its row naming the refusal.
     function test_sessionMode2And3Vectors() public view {
         string[2] memory rows = [".sessionMode2", ".sessionMode3"];

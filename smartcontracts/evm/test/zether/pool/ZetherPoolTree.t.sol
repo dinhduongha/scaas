@@ -7,7 +7,7 @@ import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {PoolTreeHarness} from "./harness/PoolTreeHarness.sol";
 
-/// @notice zether-pool L2 Task 4 (ZAP-4, ZAP-7, ZAP-12, ZAP-25's rewrite rule, ZAP-69): the note tree and the
+/// @notice zether-pool L2 Task 4 (ZAP-0004, ZAP-0007, ZAP-0012, ZAP-0025's rewrite rule, ZAP-0069): the note tree and the
 ///         association tree against L0's `trees.json`. UNAUDITED.
 contract ZetherPoolTreeTest is Test {
     PoolTreeHarness h;
@@ -99,7 +99,7 @@ contract ZetherPoolTreeTest is Test {
         h.insert(bytes32(PoseidonBls.R - 1));
     }
 
-    /// ZAP-25 against `trees.json`: three labels, the one at 1 set to 0 (index 1 sits under frontier entry 1), then
+    /// ZAP-0025 against `trees.json`: three labels, the one at 1 set to 0 (index 1 sits under frontier entry 1), then
     /// two more deposits: every root equals the tree rebuilt from scratch with the leaf at 0.
     function test_assocZeroEqualsRebuiltTree() public {
         for (uint256 i; i < 3; ++i) {

@@ -6,7 +6,7 @@
  * pqz_encrypt, pqz_decrypt_raw), so pqz_init must have run (else PQZ_ERR_INTERNAL). No malloc, no stdio; the arena
  * only through pqz_rel.c.
  */
-#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-0042) */
 #include "lazer.h"
 
 #include "pqz.h"
@@ -204,7 +204,7 @@ void pqz_enc_group_seed(const uint8_t seed_enc[32], unsigned g, uint8_t out[32])
     stream_clear(&b);
 }
 
-/* leg seed of an opening token (spec K3-4): SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) || to_ua ||
+/* leg seed of an opening token (spec K3-0004): SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) || to_ua ||
    pkt_hash)[0..32), pkt_hash = keccak256(pk_t) (the caller's) */
 void pqz_enc_leg_seed(const uint8_t seed_enc[32], const uint8_t to_ua[32], const uint8_t pkt_hash[32],
                       uint8_t out[32]) {

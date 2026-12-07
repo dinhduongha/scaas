@@ -113,7 +113,7 @@ contract TypedHarness {
     }
 }
 
-/// @notice zether-pool L2 Task 16 (anonymity contract spec §5, ZAP-19, ZAP-61, ZAP-85): every pool typehash pinned to
+/// @notice zether-pool L2 Task 16 (anonymity contract spec §5, ZAP-0019, ZAP-0061, ZAP-0085): every pool typehash pinned to
 ///         its type string as the spec writes it; the statement and signed digests of every entry against
 ///         `smartcontracts/vectors/zether-pool/typed.json` (written by clientkeys; non-zero relayers and recipients, no
 ///         argument word equal to `chainUid`); the nested transfer hashed as the transfer entries hash it; the auditor
@@ -158,7 +158,7 @@ contract PoolTypedTest is Test {
         );
     }
 
-    // ------------------------------------------------------------------ the pins (§5, ZAP-85: referenced types sorted)
+    // ------------------------------------------------------------------ the pins (§5, ZAP-0085: referenced types sorted)
 
     function test_ZetherPoolDepositHiddenStatementTypehashIsPinned() public pure {
         assertEq(ZetherPoolLib.TH_DEPOSIT_HIDDEN_STATEMENT, keccak256(abi.encodePacked(DEP_STMT, G1S, LEGS, MULTIS)));
@@ -483,7 +483,7 @@ contract PoolTypedTest is Test {
 
     function _emptyDelivery() internal pure returns (ZetherPoolTypes.ZetherPoolDelivery memory d) {}
 
-    /// ZAP-19: zero when the token's link is off, whatever the calldata holds; when on, the hash of `cA, dA, cCp` only.
+    /// ZAP-0019: zero when the token's link is off, whatever the calldata holds; when on, the hash of `cA, dA, cCp` only.
     function test_auditorLinkHashZeroWhenOff() public view {
         ZetherPoolTypes.ZetherPoolAuditorLink memory l = _linkOf(3);
         assertEq(h.auditorLinkHash(l, false), bytes32(0));
@@ -509,7 +509,7 @@ contract PoolTypedTest is Test {
         );
     }
 
-    /// ZAP-19, ZAP-61: `ctx = uint256(statementDigest) mod r`, against the vector, rows with a digest above r included.
+    /// ZAP-0019, ZAP-0061: `ctx = uint256(statementDigest) mod r`, against the vector, rows with a digest above r included.
     function test_ctxIsDigestModR() public view {
         uint256 above;
         for (uint256 i; i < _n(); ++i) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-9, ZAP-42 (3): the deterministic key generator. From one string, per `circuitId` 0–18 (19 keys built: 16
-//! withdraw, 2 ragequit, 1 CP-PLONK deposit; circuit 19, LegoGroth16, is PLANNED, ZAP-43), the witness-free circuit's
-//! verifying key, its commitment bases and ZAP-9's digest preimage:
+//! ZAP-0009, ZAP-0042 (3): the deterministic key generator. From one string, per `circuitId` 0–18 (19 keys built: 16
+//! withdraw, 2 ragequit, 1 CP-PLONK deposit; circuit 19, LegoGroth16, is PLANNED, ZAP-0043), the witness-free circuit's
+//! verifying key, its commitment bases and ZAP-0009's digest preimage:
 //! `"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain size) ‖ u64be(public input count) ‖` the sigma
 //! commitments, the selector commitments and the coset constants `k` (each list `u32be(len)` first, `jf-plonk` 0.8.0's
 //! `VerifyingKey` order) `‖ G1(g) ‖ G2(h) ‖ G2(β·h) ‖ u32be(n) ‖ (u8(role) ‖ u32be(j) ‖ G1(B_1))* ‖ G1(B_2) ‖
@@ -25,7 +25,7 @@ pub const KEY_TAG_PLONK: &[u8] = b"SCAAS-ZETHER-POOL-KEY-PLONK-V1";
 /// The circuits the generator builds: the 16 withdraws, the two ragequits, the CP-PLONK deposit.
 pub const BUILT: core::ops::RangeInclusive<u8> = 0..=18;
 
-/// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each built circuit's key digest under the release string (the release's final
+/// ZAP-0009's `POOL_KEY_DIGESTS[0..18]`: each built circuit's key digest under the release string (the release's final
 /// transcript `srs/eip4844-2p15.json`, the EIP-4844 2^15 sub-transcript extracted, whose sha256 is
 /// `setup::POOL_TRANSCRIPT_SHA256`), as `keys-release.json` holds them (Task 17 Step 3; review R6-5).
 pub const POOL_KEY_DIGESTS: [[u8; 32]; 19] = [
@@ -91,7 +91,7 @@ const fn nib(c: u8) -> u8 {
 }
 
 /// One key: its bytes (`u64be(domain) ‖ u64be(inputs) ‖` the three lists `‖ G1(g) ‖ G2(h) ‖ G2(β·h)`), its
-/// commitment list (`u32be(n) ‖ …`, the bases), ZAP-9's preimage and its sha256.
+/// commitment list (`u32be(n) ‖ …`, the bases), ZAP-0009's preimage and its sha256.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyRow {
     pub circuit_id: u8,
@@ -157,7 +157,7 @@ fn bases_bytes(vk: &VerifyingKey, committed: &[Committed]) -> Vec<u8> {
     b
 }
 
-/// ZAP-9's PLONK preimage of `circuitId` `id`'s key with its committed values (role and row, ZAP-64's order).
+/// ZAP-0009's PLONK preimage of `circuitId` `id`'s key with its committed values (role and row, ZAP-0064's order).
 pub fn preimage_plonk(id: u8, vk: &VerifyingKey, committed: &[Committed]) -> Vec<u8> {
     let mut p = KEY_TAG_PLONK.to_vec();
     p.push(id);
@@ -186,7 +186,7 @@ fn circuit(id: u8) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), SetupError> {
 }
 
 /// The proving and verifying keys of `circuitId` `id` from its witness-free circuit, with its committed values; both
-/// keys carry `id` and ZAP-9's digest ([`VerifyingKey::circuit_id`], [`VerifyingKey::digest`]).
+/// keys carry `id` and ZAP-0009's digest ([`VerifyingKey::circuit_id`], [`VerifyingKey::digest`]).
 pub fn preprocess_id(
     srs: &Srs,
     id: u8,
@@ -200,7 +200,7 @@ pub fn preprocess_id(
     Ok((pk, vk, cm))
 }
 
-/// The gate count of `circuitId` `id` before padding (ZAP-34).
+/// The gate count of `circuitId` `id` before padding (ZAP-0034).
 pub fn num_gates(id: u8) -> Result<usize, SetupError> {
     match id {
         0..=15 => withdraw::num_gates(Variant {
@@ -264,11 +264,11 @@ pub fn rows_json(rows: &[KeyRow], t: &Powers) -> String {
     serde_json::to_string_pretty(&v).expect("JSON")
 }
 
-/// The key libraries' grouping (ZAP-9: at least two, each under the library line): `circuitId`s `[lo, hi)` per part
+/// The key libraries' grouping (ZAP-0009: at least two, each under the library line): `circuitId`s `[lo, hi)` per part
 /// library, as the test-SRS libraries (`test/zether/pool/harness/gen_test_keys.py`); the build measures and pins it.
 pub const KEY_PARTS: [(u8, u8); 3] = [(0, 7), (7, 13), (13, 19)];
 
-/// L2 Task 9 (ZAP-9): the key libraries of `rows` (every built circuit, in order), one file each, as `(file name,
+/// L2 Task 9 (ZAP-0009): the key libraries of `rows` (every built circuit, in order), one file each, as `(file name,
 /// text)`: the dispatcher `ZetherPoolKeys.sol` (`srs()` answers `label`, `keyBytes` and `keyDigest` by `circuitId`) and
 /// `ZetherPoolKeysPart<n>.sol` per [`KEY_PARTS`] entry, each key served as its digest preimage and its digest. One
 /// library a file, named as its library (the link-closure walker reads `out/<name>.sol/<name>.json`). In `forge fmt`'s
@@ -297,7 +297,7 @@ pragma solidity ^0.8.24;
     let mut d = head(imports)
         + &format!(
             "
-/// @title The Zether pool's key libraries (ZAP-9): circuits 0-18, each key served as its digest preimage (ZAP-9's
+/// @title The Zether pool's key libraries (ZAP-0009): circuits 0-18, each key served as its digest preimage (ZAP-0009's
 ///        bytes) and the digest its row reports; the token checks the bytes' sha256 against `POOL_KEY_DIGESTS`.
 library ZetherPoolKeys {{
     error NoKey(uint8 circuitId);
