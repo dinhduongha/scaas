@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The PQZ three-key model on the client (spec 2026-11-13 pqz-three-keys; CLI-SGN-50, CLI-SGN-51, CTR-PQZ-38, CTR-PQZ-40):
-// the key seeds of the classes `offchain-shared` and `offchain-token` (K3-2), the opening KEM key (K3-6b), the leg seed
-// (K3-4), the opening coins and the sealed opening (K3-6), the `memoHash` that covers the openings. The holder check of K3-7
+// The PQZ three-key model on the client (spec 2026-11-13 pqz-three-keys; CLI-SGN-0050, CLI-SGN-0051, CTR-PQZ-0038, CTR-PQZ-0040):
+// the key seeds of the classes `offchain-shared` and `offchain-token` (K3-0002), the opening KEM key (K3-0006b), the leg seed
+// (K3-0004), the opening coins and the sealed opening (K3-0006), the `memoHash` that covers the openings. The holder check of K3-0007
 // re-encrypts from the leg seed with PQZ arithmetic this file does not carry: pqz-ffi runs it, natively or in the wallet
 // module (src/pqzopenWasm.js, TODO 3zf); here the opening is sealed and opened, every failure the one outcome `null`. UNAUDITED.
 import { hkdf } from "@noble/hashes/hkdf.js";
@@ -45,11 +45,11 @@ const be64 = (v) => {
   return b;
 };
 
-/** K3-2: the PQZ key seed of class `offchain-shared` (`token` omitted) or `offchain-token` (`token` the token's address), 32 B:
+/** K3-0002: the PQZ key seed of class `offchain-shared` (`token` omitted) or `offchain-token` (`token` the token's address), 32 B:
  *  `HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info)`, `info` = `"scaas.ua.pqz-mlwe.offchain-shared.v1" ‖ u32 account ‖
  *  u32 index ‖ chainUid ‖ be64 v` or `"scaas.ua.pqz-mlwe.offchain-token.v1" ‖ … ‖ chainUid ‖ token ‖ be64 v` (the version always).
  *  Class `registry` stays `pqzKeySeed` (src/pq.js), byte for byte. An `msig` operator draws each class and version fresh. Module
- *  private (Fable P1-1 on CLI-SGN-51): a seed of a scope with the opening lives in a `pqzKeyHandle` only. */
+ *  private (Fable P1-1 on CLI-SGN-0051): a seed of a scope with the opening lives in a `pqzKeyHandle` only. */
 function scopedKeySeed(seed, { account, index, chainUid, token, version }) {
   asBytes(seed, 64, "seed");
   const label = token === undefined ? "scaas.ua.pqz-mlwe.offchain-shared.v1" : "scaas.ua.pqz-mlwe.offchain-token.v1";
@@ -64,14 +64,14 @@ function scopedKeySeed(seed, { account, index, chainUid, token, version }) {
   return hkdf(sha256, seed, utf8ToBytes("scaas.ua.pq.v1"), info, 32);
 }
 
-/** K3-2, class `offchain-token` of a token WITHOUT the opening only: the accepted exposure of CTR-PQZ-37 (owner 2026-11-13: the
+/** K3-0002, class `offchain-token` of a token WITHOUT the opening only: the accepted exposure of CTR-PQZ-0037 (owner 2026-11-13: the
  *  wallet decrypts that token's credits as on `PRECOMPILE`). A token with the opening, and every `offchain-shared` key, go
  *  through `pqzKeyHandle`. */
 export function pqzTokenKeySeedWithoutOpening(seed, { account, index, chainUid, token, version }) {
   return scopedKeySeed(seed, { account, index, chainUid, token: asBytes(token, 20, "token"), version });
 }
 
-/** K3-6b: the opening KEM seed of a scoped record, 96 B: `HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.kem.v1", info, L = 96)`,
+/** K3-0006b: the opening KEM seed of a scoped record, 96 B: `HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.kem.v1", info, L = 96)`,
  *  `info` = `"scaas.kem.pqz-opening.1" ‖ ua ‖ chainUid ‖ be64 v` (offchain-shared) or `"scaas.kem.pqz-opening-token.1" ‖ ua ‖
  *  chainUid ‖ token ‖ be64 v` (offchain-token with the opening). Never given to chat code. */
 export function openKemSeed(seed, { ua, chainUid, token, version }) {
@@ -95,7 +95,7 @@ export function openKemKey(okSeed) {
   return { kemPk: k.kemPk, dk: k.dk, x25519Secret: s.slice(64) };
 }
 
-/** K3-4: `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)`. */
+/** K3-0004: `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)`. */
 export function legSeed(seedEnc, toUA, pkT) {
   return legSeedOfKeyHash(seedEnc, toUA, keccak_256(asBytes(pkT, undefined, "pk_t")));
 }
@@ -114,7 +114,7 @@ export function legSeedOfKeyHash(seedEnc, toUA, pkTHash) {
   );
 }
 
-/** K3-6: `coins = SHAKE256("SCAAS-PQZ-OPEN-COINS-V1" ‖ seed_leg ‖ u8(role) ‖ keccak256(kemPk))[0..64)`, role 0 the recipient, 1
+/** K3-0006: `coins = SHAKE256("SCAAS-PQZ-OPEN-COINS-V1" ‖ seed_leg ‖ u8(role) ‖ keccak256(kemPk))[0..64)`, role 0 the recipient, 1
  *  the auditor. */
 export function openingCoins(seedLeg, role, kemPk) {
   if (role !== 0 && role !== 1) throw new Error("role: 0 recipient, 1 auditor");
@@ -132,9 +132,9 @@ export function openingCoins(seedLeg, role, kemPk) {
 const kek = (ss) => hkdf(sha256, ss, new Uint8Array(0), utf8ToBytes("PQZ/opening/kek/v1"), 32);
 const NONCE = new Uint8Array(12);
 
-/** K3-6: the sealed opening of `seed_leg` to a reader's `kemPk`, deterministic: `(mlkemCt, E, ss) = encaps(kemPk, m = coins[0..32),
+/** K3-0006: the sealed opening of `seed_leg` to a reader's `kemPk`, deterministic: `(mlkemCt, E, ss) = encaps(kemPk, m = coins[0..32),
  *  e = coins[32..64))`, `sealedSeed = AES-256-GCM(HKDF(ss, ∅, "PQZ/opening/kek/v1"), 0^96, seed_leg, aad)`. `aad` is the caller's:
- *  `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(…)` of the reader's leg as CTR-PQZ-40 states it. Returns the
+ *  `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(…)` of the reader's leg as CTR-PQZ-0040 states it. Returns the
  *  `PqzOpening` fields and its stored form `mlkemCt ‖ x25519Eph ‖ sealedSeed` (1,648 B). */
 export function sealOpening({ seedLeg, role, kemPk, aad }) {
   const c = openingCoins(seedLeg, role, kemPk);
@@ -144,7 +144,7 @@ export function sealOpening({ seedLeg, role, kemPk, aad }) {
 }
 
 /** The reader's side: decapsulates with its opening KEM secret and opens `seed_leg`; `null` for every failure (a wrong length,
- *  a low-order X25519 point, a tag that fails), one outcome, no detail (CLI-SGN-51). ML-KEM's implicit rejection gives a wrong
+ *  a low-order X25519 point, a tag that fails), one outcome, no detail (CLI-SGN-0051). ML-KEM's implicit rejection gives a wrong
  *  `ss`, hence the same `null`. */
 export function openOpening({ opening, kemPk, dk, x25519Secret, aad }) {
   try {
@@ -160,7 +160,7 @@ export function openOpening({ opening, kemPk, dk, x25519Secret, aad }) {
   }
 }
 
-/** CTR-PQZ-40 / CTR-PQZ-34's Change: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`,
+/** CTR-PQZ-0040 / CTR-PQZ-0034's Change: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`,
  *  `O` the stored form of each opening (recipient first). */
 export function pqzOpeningMemoHash(memo, ownTag, openings) {
   const os = concatBytes(...openings.map((o) => asBytes(o, 1648, "opening")));
@@ -171,7 +171,7 @@ export function pqzOpeningMemoHash(memo, ownTag, openings) {
 
 // ------------------------------------------------------------------ entries, the opening blob, scoped records (Fable P2-1, P2-2)
 
-/** CTR-PQZ-41: the skip mark, bit 63 of a pending slot's `block` field. */
+/** CTR-PQZ-0041: the skip mark, bit 63 of a pending slot's `block` field. */
 export const SKIP = 1n << 63n;
 /** One stored opening `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)`. */
 export const OPENING = 1648;
@@ -194,7 +194,7 @@ export const pqzSlotMarked = (slot) => (slotOf(slot) & SKIP) !== 0n;
 /** … is a TRIVIAL entry (length 0, no blob). */
 export const pqzSlotTrivial = (slot) => ((slotOf(slot) >> 64n) & 0xffffn) === 0n;
 
-/** CTR-PQZ-41 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
+/** CTR-PQZ-0041 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
  *  blob's code (`STOP ‖ data`) as the wallet read and checked it: the wallet hashes the bytes itself, never a node's code-hash
  *  answer (Fable P2-1). */
 export function pqzEntryHash(index, slot, code) {
@@ -209,7 +209,7 @@ export const pqzEntriesHash = (hs) => keccak_256(concatBytes(...hs.map((h) => as
 export const pqzLayout = (n, packBits, kMax) =>
   Object.freeze({ pkp: (n * packBits) / 8, vp: (16 * packBits) / 8, ...(kMax === undefined ? {} : { kMax }) });
 
-/** CTR-PQZ-40: an opening token's op 1 blob `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
+/** CTR-PQZ-0040: an opening token's op 1 blob `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
  *  be64 kv[0..n) ‖ u8(n)` from its code (`STOP ‖ data`); `n` 1 or 2, `kv[0]` the recipient's key version, `kv[1]` the auditor's.
  *  Fields are subarrays; `at` their offsets in the data. Anything else is refused. */
 export function pqzOpeningBlobOf(code, { pkp, vp }) {
@@ -238,7 +238,7 @@ export function pqzOpeningBlobOf(code, { pkp, vp }) {
   return { ...f, n, at };
 }
 
-/** CTR-PQZ-40: the sealed seed's `aad = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`. */
+/** CTR-PQZ-0040: the sealed seed's `aad = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`. */
 export function pqzOpeningAad({ chainUid, token, ua, keyVersion, pu, pv }) {
   return concatBytes(
     asBytes(chainUid, 32, "chainUid"),
@@ -249,7 +249,7 @@ export function pqzOpeningAad({ chainUid, token, ua, keyVersion, pu, pv }) {
   );
 }
 
-/** K3-3 (CTR-UA-43): `keccak256("scaas.ua.purpose.pqz-scoped-key.v1")`. */
+/** K3-0003 (CTR-UA-0043): `keccak256("scaas.ua.purpose.pqz-scoped-key.v1")`. */
 export const PURPOSE_PQZ_SCOPED_KEY = PQZ_SCOPED_KEY_TAG;
 const SCOPED_KEY_TYPE =
   "UAPqzScopedKey(bytes32 ua,uint8 keyClass,bytes32 chainUid,address token,uint64 version,bytes32 pqzKeyHash)";
@@ -328,19 +328,19 @@ const ZERO20 = new Uint8Array(20);
 const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const ACCEPTED = new WeakMap(); // acceptance object -> { handle, token, index, content }: only a handle's check makes one
 
-/** Owner ruling 2026-11-14 (CLI-SGN-51's Change: "no bare class-2 decrypt", enforced in the clients; spec §6, §14.1, §14.18;
+/** Owner ruling 2026-11-14 (CLI-SGN-0051's Change: "no bare class-2 decrypt", enforced in the clients; spec §6, §14.1, §14.18;
  *  Fable P1-1): the wallet's handle of one PQZ key with the opening, `offchain-shared` (`token` omitted) or `offchain-token` of
  *  a token with the opening, at one key version. It derives and holds that key's PQZ seed and its opening KEM secret; no member
  *  returns either. The PQZ seed reaches a function only through two gated entries, each counted (T21 O5 (b), owner 2026-11-16
  *  "ok, as proposed": the entry shape of ua-rs `with_secret_debit`): `withSecretDebit(debit, f)`, the debit's own part and its
  *  window together (below), and `withSecretKeygen(f)` (the public key and the `R_REG` proof of registration), counted apart.
- *  `check(credit, verify)` runs K3-7 steps 2-4, 8 and the auditor's opening of step 9 here (the blob read, `aad`s built from the
+ *  `check(credit, verify)` runs K3-0007 steps 2-4, 8 and the auditor's opening of step 9 here (the blob read, `aad`s built from the
  *  blob's own bytes, open `O_t`, `O_t` and `O_a` recomputed from `seed_leg`), then hands `seed_leg` to the binding's `verify`
  *  for the PQZ arithmetic of steps 5-7 and `v_a` (pqz-ffi `check_recipient`); `{ accepted, value }` (`accepted = { token, index, entryHash }`, the token named:
  *  T21 L47) or `{ skip }`, one outcome.
  *  `verify` may be a wallet of `loadPqzWallet` (src/pqzopenWasm.js; TODO 3zf): the handle then hands its opening KEM seed and
  *  the credit read from the blob (`u`, `v` unpacked, the holder's PQZ key of this version) to the module's `check_recipient`,
- *  which runs K3-7 steps 3-9 again; `value` = `{ digits, amount }`. The holder's key is the module's `publicKey` of this handle's
+ *  which runs K3-0007 steps 3-9 again; `value` = `{ digits, amount }`. The holder's key is the module's `publicKey` of this handle's
  *  own PQZ seed, once per wallet (owner ruling 2026-12-03, core-l0 F-CPZ-1: never the caller's). The seeds go to no other
  *  `verify`. A `verify` that throws (the wallet's check did not run, PQH-1) makes `check` throw: no outcome, never a skip.
  *  On an audited leg the auditor's `kemPk` must be 1,601 bytes with scheme byte 1, else a read error (`Input`), never a skip
@@ -525,7 +525,7 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
     },
     /** `keccak256(seed32)`: the KAT's view of the derivation, never the seed. */
     seedCommitment: () => hexOf(keccak_256(live())),
-    /** T21 O5 (b): the PQZ seed for one debit (CTR-PQZ-33: `T = own (u_f, v_f) + Σ pending[p_last, p) + Trivial(shieldIn)`),
+    /** T21 O5 (b): the PQZ seed for one debit (CTR-PQZ-0033: `T = own (u_f, v_f) + Σ pending[p_last, p) + Trivial(shieldIn)`),
      *  `{ token, lastDebit, own: { pu, pvf, ownTag } | undefined, window: [{ token, index, slot, code, accepted }], shieldIn }`,
      *  every field named and required but `own`. Refused, in this order (ua-rs `PqzKeyHandle::gate`; the error names are its
      *  `Refused` names): wiped (KeyRevoked); another token than the handle's (NotThisHandle); `lastDebit > 0` without `own`
@@ -614,7 +614,7 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
 }
 
 /** Fable P2-1: the skip marks a wallet may sign: every skip reproduced with reads at a finalized block from the node list in
- *  strict-majority mode (ARCH-POS-15), ascending and distinct; else refused, no mark. */
+ *  strict-majority mode (ARCH-POS-0015), ascending and distinct; else refused, no mark. */
 export function pqzMarks(skips) {
   if (skips.some((s) => !(s.reads?.finalized && s.reads?.strictMajority))) {
     refuse("a skip read at one node or an unfinalized block is not a reason to mark");

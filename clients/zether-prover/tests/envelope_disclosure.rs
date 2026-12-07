@@ -13,7 +13,7 @@ use zether_prover::elgamal::encrypt;
 use zether_prover::envelope::*;
 use zether_prover::keys::ZetherKey;
 use zether_prover::schnorr::{entry_ref, verify_opening, Entry, OpeningKind};
-// ARCH-POS-13 (T15c2, Codex C3): the opening helpers are `pub` only under `hazmat`
+// ARCH-POS-0013 (T15c2, Codex C3): the opening helpers are `pub` only under `hazmat`
 #[cfg(feature = "hazmat")]
 use zether_prover::schnorr::{open_chaum_pedersen, open_sender, open_sender_cp};
 use zether_prover::zether::{prove_transfer, verify_transfer, Binding, Header, TransferStatement};
@@ -259,7 +259,7 @@ fn relayed_and_disclosure<C: ZCurve>() {
         assert!(verify_opening(&eo, 1234, OpeningKind::Auditor, &a_open).is_err());
         verify_opening(&eo, 1234, OpeningKind::ReceiverX, &r_open).unwrap();
         verify_opening(&eo, 1234, OpeningKind::SenderCp, &cp).unwrap();
-        // Opening bound to chainUid (CTR-ZTH-36).
+        // Opening bound to chainUid (CTR-ZTH-0036).
         let eu = Entry {
             chain_uid: [0x24; 32],
             ..e
@@ -342,10 +342,10 @@ fn entry_point_selectors_match_the_spec() {
     );
 }
 
-/// Final review m3 (CTR-ZTH-51): an unshield to a derived UA. `proveBurn` takes a 32-byte recipient id as well as a
+/// Final review m3 (CTR-ZTH-0051): an unshield to a derived UA. `proveBurn` takes a 32-byte recipient id as well as a
 /// 20-byte address (its padded id); the statement's word 12 and the calldata's `recipient` word are that id, and the
 /// statement decodes back to it (no "dirty high bytes" refusal).
-#[cfg(feature = "hazmat")] // ARCH-POS-13: the raw commands (api::HAZMAT) exist only under `hazmat`
+#[cfg(feature = "hazmat")] // ARCH-POS-0013: the raw commands (api::HAZMAT) exist only under `hazmat`
 #[test]
 fn burn_recipient_address_or_ua() {
     use serde_json::{json, Value};
@@ -393,7 +393,7 @@ fn burn_recipient_address_or_ua() {
     assert!(err.contains("20-byte address or a 32-byte UA id"), "{err}");
 }
 
-/// ua-mtx-merge T12 (R35, CTR-ZTH-51): the merged entries' binding `SCAAS-ZETHER-UA-ENVELOPE-V1` and the `UAMetaTransaction`
+/// ua-mtx-merge T12 (R35, CTR-ZTH-0051): the merged entries' binding `SCAAS-ZETHER-UA-ENVELOPE-V1` and the `UAMetaTransaction`
 /// digest (`mtxDigest(UAMetaTransaction)`), `from` a `bytes32` id, through the JSON API (`uaEnvelope`), against `cast`
 /// (tools/env_ref.sh) for a padded native id and a derived id. The address binding of `executeMetaTransaction` is
 /// `envelope_matches_cast`'s, unchanged.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan W1 (user-profiles spec §7.2 "One store core, two faces", §17 "re-seal writes", G1, G11; CLI-PQC-09, CLI-PQC-18 F5,
-//! CLI-UPR-22, CLI-UPR-25): the crate's store over a user profile's sealed part `pqchat` (`ProfileStore` over
+//! Plan W1 (user-profiles spec §7.2 "One store core, two faces", §17 "re-seal writes", G1, G11; CLI-PQC-0009, CLI-PQC-0018 F5,
+//! CLI-UPR-0022, CLI-UPR-0025): the crate's store over a user profile's sealed part `pqchat` (`ProfileStore` over
 //! `UserProfile::pqchat_part()`), its calls on blocking threads; concurrent writers of one counter; a writer through
 //! `change_passphrase`; the store's codes after a profile lock; drafts. Each profile is made unprotected and sealed at the
 //! test KDF set (feature `test-hooks`).
@@ -154,7 +154,7 @@ async fn profile_store_round_trip() {
     );
 }
 
-/// §17 "re-seal writes", CLI-UPR-22: 16 tasks take the own chain's counter at once through the profile face (a task whose
+/// §17 "re-seal writes", CLI-UPR-0022: 16 tasks take the own chain's counter at once through the profile face (a task whose
 /// three tries all met another writer is `StoreConflict` and takes again, counted): 16 distinct counters 0..16, so no chain
 /// key position is used twice; the stored next counter is 16.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -189,7 +189,7 @@ async fn concurrent_take_counter_never_reuses_a_position() {
     assert_eq!(pq.next_counter(&ep(), DEVICE).await.unwrap(), 16);
 }
 
-/// §17 "re-seal writes" (the pqchat-core writer, CLI-UPR-25): a counter taken while `change_passphrase` holds the store write
+/// §17 "re-seal writes" (the pqchat-core writer, CLI-UPR-0025): a counter taken while `change_passphrase` holds the store write
 /// lock waits (no `StoreConflict`, no `ProfileBusy`), lands after the commit under the new keys, and the counter never goes
 /// backwards; the new passphrase opens it. Positive control: the take before the re-seal.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -263,7 +263,7 @@ async fn store_fault_carries_profile_locked() {
     assert_eq!(e.code(), "ProfileLocked");
 }
 
-/// CLI-PQC-18 F5: a draft per (topic, parent) round-trips in the sealed store and is cleared by `None`; a post's and a reply's
+/// CLI-PQC-0018 F5: a draft per (topic, parent) round-trips in the sealed store and is cleared by `None`; a post's and a reply's
 /// are apart. On a store that is not sealed (the memory store) both calls are `Argument`.
 #[tokio::test(flavor = "multi_thread")]
 async fn draft_sealed_round_trip_and_refused_on_memory_store() {
@@ -392,7 +392,7 @@ fn fill(up: &UserProfile) {
     .unwrap();
 }
 
-/// Review C-1 = F-1 (user-profiles spec §7.2, CLI-PQC-09; C-2's code for this case): a full part `pqchat` reaches the
+/// Review C-1 = F-1 (user-profiles spec §7.2, CLI-PQC-0009; C-2's code for this case): a full part `pqchat` reaches the
 /// caller as `ProfilePartFull` by name (never `StoreIo`), nothing written. Twin: an item the part already lists is written.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_full_part_is_profile_part_full() {
@@ -423,7 +423,7 @@ async fn a_full_part_is_profile_part_full() {
     );
 }
 
-/// Review C-5 (b) (CLI-PQC-18 F5, with C-1): a cleared draft is removed, not kept as an empty item: its name leaves part
+/// Review C-5 (b) (CLI-PQC-0018 F5, with C-1): a cleared draft is removed, not kept as an empty item: its name leaves part
 /// `pqchat`'s manifest. Twin: the other draft stays listed.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cleared_draft_leaves_the_manifest() {
@@ -456,7 +456,7 @@ fn item_path(up: &UserProfile, name: &str) -> PathBuf {
         .expect("the item's generation")
 }
 
-/// Review C-2 = F-2 (a–c) (O21, CLI-UPR-22, CLI-UPR-25, user-profiles spec §7.3 step 1): the store's codes reach a pqchat-core
+/// Review C-2 = F-2 (a–c) (O21, CLI-UPR-0022, CLI-UPR-0025, user-profiles spec §7.3 step 1): the store's codes reach a pqchat-core
 /// caller by name, never `StoreIo`: a writer held past its wait is `ProfileBusy` and writes nothing, a value above 16 MiB is
 /// `Argument`, an unprotected profile's part is `ProfilePassphraseRequired`. Twins: the same writer once the lock is free,
 /// a value at the bound's side, the sealed profile's part.
@@ -495,7 +495,7 @@ async fn store_codes_pass_by_name() {
     assert_eq!(it.get::<u64>("busy").await.unwrap(), Some(1));
 }
 
-/// Review C-6 and F-3 (user-profiles spec §7.2, §14 root-writer row, CLI-PQC-09): the profile store's damage codes reach
+/// Review C-6 and F-3 (user-profiles spec §7.2, §14 root-writer row, CLI-PQC-0009): the profile store's damage codes reach
 /// pqchat-core by name: an item file that does not open is `VaultFormat`, a listed item removed is `ProfileDamaged`, an older
 /// item file put back is `ProfileRollback` on read and on write through `Items` (the crate's own reads of `sessions` delete it
 /// unread instead: `a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused`). Twin each time: an untouched item reads.
@@ -539,7 +539,7 @@ async fn store_damage_codes_pass_by_name() {
     assert_eq!(it.get::<u64>("twin").await.unwrap(), Some(1));
 }
 
-/// Controller 2026-11-29 call 5 (CLI-PQC-09, user-profiles spec §7.2): a rolled-back item the crate rebuilds from other data
+/// Controller 2026-11-29 call 5 (CLI-PQC-0009, user-profiles spec §7.2): a rolled-back item the crate rebuilds from other data
 /// is deleted unread and moves the store forward. `prefs/<session>`: the next write (`set_receipts`) resets it to the
 /// defaults and says so (`ItemReset` with the session), the rolled-back choice (`chain_spend`) gone; the old bytes put back
 /// are refused (`ProfileRollback`), and the crate's next read resets again. `sessions`: `known` reads it as absent (the app
@@ -647,7 +647,7 @@ async fn a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused() {
     }
 }
 
-/// Review H-2 = F-4 (CLI-PQC-09: a counter is never used twice; CLI-UPR-25): an older own-chain counter item put back is
+/// Review H-2 = F-4 (CLI-PQC-0009: a counter is never used twice; CLI-UPR-0025): an older own-chain counter item put back is
 /// `ProfileRollback` on read and on take, `accept_rollback` of part `pqchat` is refused (`Argument`), and no counter is
 /// handed out after it: never one below the next it used. Control: the takes before.
 #[tokio::test(flavor = "multi_thread")]
@@ -680,7 +680,7 @@ async fn a_rolled_back_counter_is_never_taken_again() {
     );
 }
 
-/// Review C-5 (a), (c) (CLI-PQC-18 F5, explicit parameters): a draft's topic id and parent are `0x` and 64 hex digits and its
+/// Review C-5 (a), (c) (CLI-PQC-0018 F5, explicit parameters): a draft's topic id and parent are `0x` and 64 hex digits and its
 /// body at most `BODY_MAX` bytes, else `Argument` with nothing written (part `pqchat`'s manifest unchanged); a draft read with
 /// such an id is `Argument` too. Twins: an id in upper case, a body of `BODY_MAX` bytes.
 #[tokio::test(flavor = "multi_thread")]

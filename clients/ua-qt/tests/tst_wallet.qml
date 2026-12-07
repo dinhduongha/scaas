@@ -46,7 +46,7 @@ TestCase {
         compare(fixture.mnemonicWipedAfterOpen(), true)
     }
 
-    // ARCH-POS-13 (Fable P2-5, T15c2): UaWallet wraps neither facade (no `zetherKey`, `pqzKey`, `call` below), so ua-qt has no
+    // ARCH-POS-0013 (Fable P2-5, T15c2): UaWallet wraps neither facade (no `zetherKey`, `pqzKey`, `call` below), so ua-qt has no
     // Zether or PQZ call path and no "raw command refused" assertion of its own; ua-cxx's tests hold them.
     function test_no_decaps_no_raw_export_no_handle() {
         for (const n of ["decaps", "open", "openContainer", "kemKey", "exportPqzLeafRaw", "signDigestRaw", "signTypedAny",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Sessions and epochs (spec §4 rows Session, Epoch, Remove / leave, Wraps / KEM, `msig`; CTR-CHAT-06 to CTR-CHAT-10,
-//! CTR-CHAT-20): what to build and from which reads. The creator is in `members` and `admins`, both strictly sorted; a fresh
+//! Sessions and epochs (spec §4 rows Session, Epoch, Remove / leave, Wraps / KEM, `msig`; CTR-CHAT-0006 to CTR-CHAT-0010,
+//! CTR-CHAT-0020): what to build and from which reads. The creator is in `members` and `admins`, both strictly sorted; a fresh
 //! `K` per epoch (drawn, never the parent's); `msig` seats expanded into their accepted leaves (two levels, `via` the seat);
 //! each member wrapped at the highest KEM version seen (trusted reads), a member without a usable key skipped and named; the
 //! `sealedInfo` sealed and the record signed by the SDK's PqChat entries from named fields; the wraps sent in as many chunks as
@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// The registry's `msig` kind (CTR-UA-37).
+/// The registry's `msig` kind (CTR-UA-0037).
 pub const MSIG: u64 = 0x0120;
 
 /// An account as the crate acts for it: the SDK key and its UA (the app's account list gives both).
@@ -106,7 +106,7 @@ impl StoreEntry {
     pub fn holds_messages(&self) -> bool {
         !matches!(self, StoreEntry::Libp2p)
     }
-    /// A store this build reads and writes (CLI-PQC-02: Matrix, `PqChat` chain stores and `PqChatStore`s).
+    /// A store this build reads and writes (CLI-PQC-0002: Matrix, `PqChat` chain stores and `PqChatStore`s).
     pub fn implemented(&self) -> bool {
         matches!(
             self,
@@ -165,7 +165,7 @@ pub fn check_stores(i: &Info) -> Result<(), PqChatError> {
     Ok(())
 }
 
-/// A session to create (CTR-CHAT-06): the home, the members and admins (the creator added to both), the store list.
+/// A session to create (CTR-CHAT-0006): the home, the members and admins (the creator added to both), the store list.
 #[derive(Debug, Clone)]
 pub struct CreateSession {
     pub me: Me,
@@ -179,7 +179,7 @@ pub struct CreateSession {
     pub payer: KeyRef,
 }
 
-/// A new epoch after an open parent (CTR-CHAT-08, CTR-CHAT-09): members (UAs or seats) and admins; those who left the parent
+/// A new epoch after an open parent (CTR-CHAT-0008, CTR-CHAT-0009): members (UAs or seats) and admins; those who left the parent
 /// or were removed from it are dropped.
 #[derive(Debug, Clone)]
 pub struct Rekey {
@@ -199,7 +199,7 @@ pub struct Skipped {
     pub code: &'static str,
 }
 
-/// A session or epoch built for the review, unsigned (CLI-SDK-36): [`PqChat::confirm`] signs it into a [`Built`].
+/// A session or epoch built for the review, unsigned (CLI-SDK-0036): [`PqChat::confirm`] signs it into a [`Built`].
 pub type SessionWrite = Prepared<EpochWrite>;
 /// A flat leave or removal built for the review, unsigned: [`PqChat::confirm`] signs it, [`PqChat::dispatch`] calls it.
 pub type ExitWrite = Prepared<RecordWrite>;
@@ -219,7 +219,7 @@ pub struct EpochWrite {
     pub(crate) item: &'static str,
     pub(crate) name: &'static str,
     pub(crate) record: Value,
-    /// a creation: its room bound after the signature, the session accepted once its first write is prepared (CLI-PQC-05)
+    /// a creation: its room bound after the signature, the session accepted once its first write is prepared (CLI-PQC-0005)
     pub(crate) create: Option<(SessionRef, Option<String>)>,
     /// a rekey: the session and the parent whose slot must still be free at the confirm
     pub(crate) rekey_of: Option<(SessionRef, String)>,
@@ -246,7 +246,7 @@ impl Then for EpochWrite {
         };
         let sig = sig_json(&signed.sig);
         // a creation: only a room this client created for the session, bound to it once its record is signed and before
-        // anything leaves the device (CLI-PQC-05); released when the first write cannot be prepared (review A-1)
+        // anything leaves the device (CLI-PQC-0005); released when the first write cannot be prepared (review A-1)
         let room = match &self.create {
             Some((s, Some(room))) => {
                 chat.bind_created(room, &s.session_id).await?;
@@ -368,7 +368,7 @@ fn as_members(m: &[PqMemberKey]) -> Vec<Member> {
         .collect()
 }
 
-/// The seed of a single UA key; an `msig` author is out of this round (CLI-PQC-02).
+/// The seed of a single UA key; an `msig` author is out of this round (CLI-PQC-0002).
 pub(crate) fn seed_of(k: &KeyRef) -> Result<&str, PqChatError> {
     match k {
         KeyRef::Ua { seed, .. } => Ok(seed),
@@ -420,7 +420,7 @@ impl PqChat {
         Ok(Some(out))
     }
 
-    /// The leaves of `uas` (P13, CTR-UA-38): a UA as itself (`via` zero); an `msig` seat as its accepted slots, an accepted
+    /// The leaves of `uas` (P13, CTR-UA-0038): a UA as itself (`via` zero); an `msig` seat as its accepted slots, an accepted
     /// `msig` slot as its own accepted leaves (two levels), each with `via` = the seat; a deeper level is no leaf. A leaf named
     /// twice keeps its first `via` (direct members first). `MembersInvalid` for a seat with no leaf.
     pub(crate) async fn expand(
@@ -533,7 +533,7 @@ impl PqChat {
         Ok(w)
     }
 
-    /// Builds a session (S1) for the review, unsigned (CLI-SDK-36): its `K`, the wraps, `sealedInfo` sealed and the record
+    /// Builds a session (S1) for the review, unsigned (CLI-SDK-0036): its `K`, the wraps, `sealedInfo` sealed and the record
     /// prepared, the quote of `createSession` with every wrap; on the confirm the room is bound and the session accepted on
     /// this device, the record signed and `createSession` prepared with as many wraps as the quote accepts.
     pub async fn create(&self, r: CreateSession) -> Result<SessionWrite, PqChatError> {
@@ -918,7 +918,7 @@ impl PqChat {
     }
 
     /// The home's head for an exit naming `e` (D2-4): the contract checks and applies a leave or removal at the head (C9,
-    /// CTR-CHAT-10, CTR-CHAT-20), so the builder judges it there: `latestEpoch` (a trusted read) and its record, `e` the head
+    /// CTR-CHAT-0010, CTR-CHAT-0020), so the builder judges it there: `latestEpoch` (a trusted read) and its record, `e` the head
     /// or an ancestor at most [`crate::signed::EXIT_LAG_MAX`] below it (`ExitLag`, the contract's `PqChatExitLag`).
     async fn exit_head(&self, s: &SessionRef, e: &Epoch) -> Result<Epoch, PqChatError> {
         let id = self.latest_epoch(s).await?;
@@ -1047,7 +1047,7 @@ impl PqChat {
         })
     }
 
-    /// The account's `leave` naming `e` (CTR-CHAT-10, S3): signed, prepared, checked and applied at the head (C9, D2-4,
+    /// The account's `leave` naming `e` (CTR-CHAT-0010, S3): signed, prepared, checked and applied at the head (C9, D2-4,
     /// [`Self::exit_head`]): a member of the head that neither left nor was removed there (`NotMember`, A-4), and of `e` too
     /// when `e` is not the head (E-2, C-5: `NotMember`).
     pub async fn leave(
@@ -1102,7 +1102,7 @@ impl PqChat {
     }
 
     /// A complete child of `parent` seen before its finality (its first sight: an own rekey landed, a record under it read
-    /// from a store): sends under `parent` are held from now until the home's final block shows it (CLI-PQC-07).
+    /// from a store): sends under `parent` are held from now until the home's final block shows it (CLI-PQC-0007).
     pub fn saw_child(&self, parent: &str, child: &str) {
         self.unfinal
             .lock()

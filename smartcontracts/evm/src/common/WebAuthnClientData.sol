@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 
-/// @title The strict clientDataJSON grammar shared by `SmartKeyAccount` (CTR-ACC-08) and the UA `webauthn-p256`
+/// @title The strict clientDataJSON grammar shared by `SmartKeyAccount` (CTR-ACC-0008) and the UA `webauthn-p256`
 ///        verifier (accounts.md §1.9).
 library WebAuthnClientData {
     /// @dev The bounded WebAuthn L3 §5.8.1.2 check: the fixed prefix with type and challenge, the origin up to the

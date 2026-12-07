@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Generates smartcontracts/vectors/ua/payment_request.json (ZAP-54 / PQP-80, plan 2026-12-05-pqz-anonymity-l2 Task 25b):
+// Generates smartcontracts/vectors/ua/payment_request.json (ZAP-0054 / PQP-0080, plan 2026-12-05-pqz-anonymity-l2 Task 25b):
 // `UAPaymentRequestRecord`'s type string and typehash, and per family 1 and 2 a record with every field non-zero, its
 // `hashStruct`, its digest under the registry's portable domain, the `uaMessage` a secp256k1 (0x0108) UA signs and that
 // signature. The test key is `keccak256(SIGNER_LABEL) mod n`, a public label (forge derives the same key); the chain word is

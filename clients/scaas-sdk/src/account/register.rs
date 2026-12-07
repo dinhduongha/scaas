@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Registration (spec §7 "Registration"; plan T13): a UA key's registry write built by `scaas-ua` (`registration_args`, the
-//! PoP by `sign_ua` under `pop` v2, role Pop, CLI-UAL-17; the calldata by `entries::registry_call`), self-relayed by the
+//! PoP by `sign_ua` under `pop` v2, role Pop, CLI-UAL-0017; the calldata by `entries::registry_call`), self-relayed by the
 //! user's payer while the gateway's `POST /v1/ua/register` is not served (§13.3). Owner 2026-11-20: a registration carrying a
 //! `pqzPop` is quoted in one transaction first; when its whole gas is above 66 % of the chain's block gas limit (read from
 //! the node; owner 2026-12-02, was half), its regular gas above the regular cap, its whole above `Limits::max_gas`, or its
 //! estimate fails, it goes in two steps, the registration without `pqzPop`, then `storePqzPop` (F22's restart-safe flow); each step held to the same
-//! (`GasAboveTxCap`, `GasAboveBlockShare`; ARCH-POS-33), nothing kept or sent otherwise, and [`RegistryWrite::registration_gas`]
+//! (`GasAboveTxCap`, `GasAboveBlockShare`; ARCH-POS-0033), nothing kept or sent otherwise, and [`RegistryWrite::registration_gas`]
 //! states the transactions, each step's gas and the total. A KEM key in its hash-commit form is filled by `setKemKey(ua, 0, kem, UASig())`.
 //! An ML-DSA key on a registry that caches expanded keys (`cacheExpandedKey(kind, pk, 0)` simulates; with the precompile the
-//! registry refuses it) first gets each part `expandedKeyOf(ua)` shows missing (CTR-UA-23 MD-3; owner 2026-11-19, T1).
+//! registry refuses it) first gets each part `expandedKeyOf(ua)` shows missing (CTR-UA-0023 MD-3; owner 2026-11-19, T1).
 //! A registry write is an opaque [`RegistryWrite`] kept in the SDK's table, quoted and submitted like a native send (sign →
 //! write ahead → simulate → send). Its gas (controller call, owner auto-run 2026-11-19): where the gas table has its form's rows
 //! ([`GasShape`]: `register` by the UA's kind, plus a KEM key's and a PQZ key's (with or without its proof) additions,
@@ -17,7 +17,7 @@
 //! the table's plus the estimate's excess over it (wave-2 review B-1: gas the rows do not describe is of unknown kind); without them the estimate, whole, held to the cap (a successful estimate is never read as proof that the
 //! regular gas fits: anvil and a node that does not enforce the cap pass anything); it lands **by its record** (`isRegistered`, `pqzPopOf(…)` non-empty:
 //! the proof stored, proven or not, as on a chain with no PoP verifier (owner 2026-11-19, S2), `kemKeyAt(…)`), whoever sent
-//! it: a registration is portable, its PoP binds no caller (CTR-UA-07). UNAUDITED.
+//! it: a registration is portable, its PoP binds no caller (CTR-UA-0007). UNAUDITED.
 use super::Account;
 use crate::op::gas::{Figure, GasFrom, GasSources};
 use crate::op::quote::{check_caps, payer_address, self_relay};
@@ -65,13 +65,13 @@ pub(crate) enum Landed {
     PqzPop(u64),
     /// `kemKeyAt(ua, v).kem.scheme != 0`
     Kem(u64),
-    /// `msigStateOf(ua).accepted` has bit `i`: the slot accepted (CTR-UA-37; enabled or not)
+    /// `msigStateOf(ua).accepted` has bit `i`: the slot accepted (CTR-UA-0037; enabled or not)
     Accepted(u16),
     /// `msigStateOf(ua).version >= v` and `keccak256(msigOf(ua))` the update's structure hash: the `msig` at or past update `v`
-    /// on this registry with this update's structure (CTR-UA-44; whoever sent it, as a registration; M3, owner 2026-11-19: a
+    /// on this registry with this update's structure (CTR-UA-0044; whoever sent it, as a registration; M3, owner 2026-11-19: a
     /// competing update of the same version by another quorum is not this one)
     MsigUpdate(u64, [u8; 32]),
-    /// `expandedKeyOf(ua)[p] != 0`: part `p` of an ML-DSA key's expanded-key cache stored (CTR-UA-23 MD-3, MD-4)
+    /// `expandedKeyOf(ua)[p] != 0`: part `p` of an ML-DSA key's expanded-key cache stored (CTR-UA-0023 MD-3, MD-4)
     Cached(u64),
 }
 
@@ -513,7 +513,7 @@ async fn table_figure(
     )
 }
 
-/// What a registration step is held to (owner 2026-11-20, ARCH-POS-33): its regular gas to the regular cap (`Limits::max_regular_gas`,
+/// What a registration step is held to (owner 2026-11-20, ARCH-POS-0033): its regular gas to the regular cap (`Limits::max_regular_gas`,
 /// else the chain profile's per-transaction cap), its whole to 66 % of the block gas limit (`op::quote::block_share`; the
 /// node's latest block, the read the quote does: `GasAboveBlockShare`) and to `Limits::max_gas` (`GasAboveTxCap`).
 struct Caps {
@@ -722,7 +722,7 @@ pub(crate) async fn writes(
     let registered = read_record(&pool, registry, Landed::Registered, &ua).await?;
     if !registered {
         // an ML-DSA key on a registry that caches its expanded key (no precompile: `cacheExpandedKey` of part 0 simulates;
-        // with a precompile it reverts `UAKeyCache`): each part not stored yet, before the registration (CTR-UA-23 MD-3)
+        // with a precompile it reverts `UAKeyCache`): each part not stored yet, before the registration (CTR-UA-0023 MD-3)
         let mut cache_pending = false;
         let kind = args
             .get("kind")
@@ -1221,7 +1221,7 @@ impl Account {
                     return Err(SdkError::Argument);
                 }
                 let (chain_profile, chain_id, pool) = evm(&sdk, &write.chain)?;
-                // review B-5: the quote handed back held to the gas caps as its quote held it (ARCH-POS-33)
+                // review B-5: the quote handed back held to the gas caps as its quote held it (ARCH-POS-0033)
                 let block = pool.block_gas().await.map_err(sim)?;
                 crate::op::quote::above_caps(
                     &sdk.limits,
@@ -1323,7 +1323,7 @@ impl Account {
         self.sdk
             .spawn(async move {
                 let ua: [u8; 32] = unhex(&ua)?.try_into().map_err(|_| SdkError::Argument)?;
-                // F2 (A2-2): one read of the line; the record at its holder, the PQZ attachment at its home (CTR-UA-71)
+                // F2 (A2-2): one read of the line; the record at its holder, the PQZ attachment at its home (CTR-UA-0071)
                 let (r, _) = crate::line::read_line(
                     &sdk,
                     &chain,
@@ -1390,7 +1390,7 @@ impl Account {
             .await
     }
 
-    /// The KEM repair (CTR-UA-07, `scaas-ua` `kem_repair`): after a registration in the hash-commit form, or one landed by
+    /// The KEM repair (CTR-UA-0007, `scaas-ua` `kem_repair`): after a registration in the hash-commit form, or one landed by
     /// someone else in that form, the `setKemKey(ua, 0, kem, UASig())` that stores `key`'s KEM key (version 0) when the commit
     /// is unfilled; `None` when nothing is to repair (no commit, or filled). `WalletLocked`; `Argument` as `prepare_register`.
     pub async fn prepare_kem_repair(
@@ -1427,7 +1427,7 @@ impl Account {
                 else {
                     return Ok(None);
                 };
-                // the fill carries no signature: the PoP signed the same `UAKemRecord` (CTR-UA-07)
+                // the fill carries no signature: the PoP signed the same `UAKemRecord` (CTR-UA-0007)
                 let args = json!({
                     "ua": hex(&fix.ua), "version": fix.version,
                     "kem": {"scheme": fix.kem.scheme, "mlkemEk": hex(&fix.kem.mlkem_ek), "x25519": hex(&fix.kem.x25519)},

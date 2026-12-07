@@ -8,7 +8,7 @@ before a release. For the terms used here (relation, form, op, SV, `proofSystemI
 
 **Refreshed 2026-10-30 (fs3 Task 6) at the set `n2304-kmax4096`.** The package was made at the retired 2026-10-17 freeze
 (`n2048-kmax1024`, PQZL v2 `0x2e07e6ed…`, PQZH v1 `0x0a47a768…`, `runs/freeze-2026-10-17/`; both ids are refused today, the
-v2 transcript is the forgeable one fixed by the PQZL v3 Fiat–Shamir fix, decisions CTR-PQZ-09). `reproduce.sh` now exports
+v2 transcript is the forgeable one fixed by the PQZL v3 Fiat–Shamir fix, decisions CTR-PQZ-0009). `reproduce.sh` now exports
 `PQZ_SET=n2304-kmax4096` (its KAT check reads that set's own `lazer-3330e48-kat.json`; `--upstream` compares the fork
 and upstream LaZer at one set, `n2048-kmax1024`: both sides are built and KAT-checked there), and `expected-results.json` carries the figures of the Docker quick run
 `runs/fs3-t6-docker-quick-fail-0448/` (`changes` entry "v3 transcript + D-2/D-3"): `relations.*.fnv` n = 1 / 2 / 3 from
@@ -118,7 +118,7 @@ flowchart LR
 | wasm32 bench | `run_wasm.mjs` under node: the same, linear memory ≤ 256 MiB, FNV hash of seed 1 (must equal native) | 2 proofs, 20 verifies, 12 × 1 | 2, 1,000, 12 × 4 (the gate-B method) |
 
 **pqz-ffi** (`../ffi/`, the one precompile over both systems; its PQZL backend is the default one, the Rust core
-`pqzl`, CTR-PQZ-09). This is `ffi/run.sh` without `/usr/bin/time`:
+`pqzl`, CTR-PQZ-0009). This is `ffi/run.sh` without `/usr/bin/time`:
 
 - `cargo test --features prove,test-hooks`: the self-test hash, every decoder rejection, the PQZL differential test,
   node faults, the verify-only process, fill determinism, and the native digest lines;
@@ -150,7 +150,7 @@ without the auditor; decoy and boundary cases):
 - the multi-recipient rows of `negative.json` (PQZL 177, PQZH 165) must give `…00` or a revert.
 
 **Rust = C** (port plan Task 12; the Rust core `../pqzl/rust/`, the production PQZL core since 2026-10-19). `pqz-ffi`'s
-default PQZL backend is the Rust core (feature `pqzl-rust`, CTR-PQZ-09), so the pqz-ffi and vectors stages above
+default PQZL backend is the Rust core (feature `pqzl-rust`, CTR-PQZ-0009), so the pqz-ffi and vectors stages above
 already check it against the values the C core fixed: the self-test hash, the digest lines, `pqz-vectors --check`
 (every vector file byte-equal) and the wasm32 replay. The stage adds only what they do not cover, without repeating
 any of them (owner 2026-10-16). In quick and `--full`:
@@ -574,7 +574,7 @@ complete: 2,710 cases, 0 mismatches. Neither is the freeze.
 
 **Freeze postponed (controller 2026-10-14).** A first `--full` run was stopped after the KAT, the fix checks and part
 of the differential test (`runs/freeze-2026-10-14-interrupted-console.txt`), because P6e found that the PQZL
-prover's masks were not hedged as CTR-PQZ-19 requires (P6e plan gap G2, Task 1). The fix changes every honest proof
+prover's masks were not hedged as CTR-PQZ-0019 requires (P6e plan gap G2, Task 1). The fix changes every honest proof
 (`proofs_fnv`), so the freeze had to wait until after P6e gate A (PQZL vectors and `proofSystemId` frozen), with a new
 date in its paths.
 

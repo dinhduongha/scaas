@@ -5,7 +5,7 @@ description: Use when preparing, running or fixing a review of a SCaaS spec, pla
 
 # SCaaS review
 
-The rule is [ARCH-POS-22](../../../docs/review.md): every review covers the 13 dimensions of `docs/review.md` §1, divided into
+The rule is [ARCH-POS-0022](../../../docs/review.md): every review covers the 13 dimensions of `docs/review.md` §1, divided into
 areas. This skill is the procedure; `docs/review.md` is the authority. If the current checkout lacks it, read it from the
 integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev` once that branch is renamed.
 
@@ -37,14 +37,14 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
    - Each row gets a lead area and the change-specific things to hunt.
    - A row may say `N/A: <reason>`; it is never deleted.
    - Rows 2 (cryptography) and 3 (security) are never N/A for contract code.
-6. **List rulings.** Add the owner rulings not to reopen and the accepted risks, from `docs/decisions.md` (`owner: yes`) and the
+6. **List rulings.** Add the owner rulings not to reopen and the accepted risks, from `docs/decisions/` (indexed in `docs/decisions.md`; `owner: yes`) and the
    spec.
 7. **Dispatch.** One reviewer per area, in parallel. The prompt is one line: "Read `<dir>/BRIEF.md`. Your area is `<X>`. Write
    `<dir>/<reviewer>-<X>.md`." Here `<reviewer>` is the tool in lower case (`fable`, `codex`, `agy`) and `<X>` is the area's
    letter, e.g. `fable-A.md`. Codex runs only when the owner asks, with the model and effort from its config.
 8. **Collect and verify.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. Before any fix, a fresh
    Fable agent (neither the writer nor the reporter) challenges each P0–P2 against the tree and rules it **confirmed**,
-   **wording** or **rejected** with evidence (ARCH-POS-37, `docs/review.md` §3). Then rule on each row: fix (confirmed
+   **wording** or **rejected** with evidence (ARCH-POS-0037, `docs/review.md` §3). Then rule on each row: fix (confirmed
    or wording; a wording row is fixed in the text only), reject (with the verifier's reason), or ask the owner.
 9. **Fix**, task by task, on a work branch.
    - Each new check gets its test **red first**, with the red line pasted in the commit, then a mutant.

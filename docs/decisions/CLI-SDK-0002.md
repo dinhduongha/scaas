@@ -1,0 +1,8 @@
+### CLI-SDK-0002 — Secrets never leave the SDK; apps hold references
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-sdk.md#CLI-SDK-0002 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-sdk.md](../clients/scaas-sdk.md#CLI-SDK-0002).) Keys named by plain records with string ids, a hidden set by its own session id; secrets in only as explicit `SecretBytes` inputs (passphrases, words, an imported key, root (c)'s signatures, a PRF output or platform secret), out only as a new seed's one reveal; one `SecretBytes` in `ua-rs`, reached by an id and copy calls, never a generator's codec or a pointer; sealed backup and device link the only other exits; no raw key export; nothing secret, no formatted vault and no hidden-set address in errors, events, logs or `Debug`.
+**Status.** BUILT (plan T2a, T4, T9, T20; commits 9726da43c, 1e705925e, e99b7be81, 1233ed00d). UNAUDITED.
+**Why.** Owner 2026-11-11 (secrets never leave the SDK, apps get handles) and 2026-11-17 (the `scaas` build opens the vault through the SDK, secrets never leave it). Plain records rather than handle objects is the controller's call: every generator carries them and no handle lifetime crosses a binding. `SecretBytes` follows the `ua-dart-frb` rule (owner 2026-11-06); copy calls instead of a pointer and one implementation in `ua-rs` answer Fable F20, F21.
+**Cost if wrong.** A generator's buffer or a log keeps a passphrase or the words after the call; a finalizer frees memory a pointer still names.
+**Source.** TODO 8b; CLI-UAL-0005; [spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §5.

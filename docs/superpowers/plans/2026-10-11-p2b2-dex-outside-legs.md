@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Settle legs in tokens SCaaS does not control on the P2b-1 `SCaaSDex` (CTR-DEX-18, -22, -08, -02): the same
+**Goal:** Settle legs in tokens SCaaS does not control on the P2b-1 `SCaaSDex` (CTR-DEX-0018, -0022, -0008, -0002): the same
 `TradeOrder`, signed in the DEX's domain as `DexOrder`, checked by the DEX with the token's own rules on the DEX's own
 fill state, pulled through a `DexPuller` the DEX deploys at `initialize`; DEX-side `mtxCancelOrders` and
 `mtxInvalidateNonces`; the ERC-1271 call capped by codehash (400 k for this chain's `SmartKeyAccount` clones, else 50 k).
@@ -19,7 +19,7 @@ Every payout is a `SafeERC20` transfer. The exchange path stays P2c.
 **Tech Stack:** Solidity 0.8.37 (`osaka`), Foundry (forge 1.3.5), OpenZeppelin 5.2.0 (`SafeERC20`, `Clones` in tests),
 forge-std 1.16.2 (`expectPartialRevert`); `scaas-node` e2e (anvil) as the deploy check.
 
-**Spec:** `docs/contracts/dex.md` CTR-DEX-18, -22, -08, -02 (§3.1 cancels), -16 (`MatchFailed`, conservation), -14, §10
+**Spec:** `docs/contracts/dex.md` CTR-DEX-0018, -0022, -0008, -0002 (§3.1 cancels), -16 (`MatchFailed`, conservation), -14, §10
 invariants and intake reads, §13, §14; `docs/contracts/settlement.md` §3.5 and the DEX row; TODO.md P2b-2 line and the m8
 note.
 
@@ -84,7 +84,7 @@ to a scratch worktree from `main` and run green (full suite 910, Dex 36, DexOuts
   signature failure is `BadSignature(digest)`. `ESCROW` on an outside leg ⇒ `BadFlags(h)` (checked in `_calc`, before any
   pull). No `DexOrder` KAT file: `dex_kat.json` stays `SCaaSDexV1`'s (§14 ruling of P2b-1); the digest is pinned by an
   independent EIP-712 recomputation in the test.
-- **H2 — `DexPuller` is deployed by `initialize`** (CTR-DEX-24, owner) — CTR-DEX-22 says "the DEX's constructor", which a
+- **H2 — `DexPuller` is deployed by `initialize`** (CTR-DEX-0024, owner) — CTR-DEX-0022 says "the DEX's constructor", which a
   clone does not run; the doc is aligned. `pull(token, from, amount)` = `safeTransferFrom(from, dex, amount)`, only the
   DEX (`NotDex(caller)`); `puller()` view. Every payout of the DEX is `SafeERC20.safeTransfer` (USDT-style tokens).
 - **H3 — The cap by codehash.** The constructor takes the `SmartKeyAccount` implementation (`DeployBase` passes the same
@@ -94,19 +94,19 @@ to a scratch worktree from `main` and run green (full suite 910, Dex 36, DexOuts
 - **H4 — Bounded `MatchFailed`.** `mtxSettle` self-calls `settleOne` with a low-level `call` and copies at most
   `MAX_REASON = 256` bytes of revert data (enough for every DEX/token error and an `Error(string)` of ~160 bytes), so a
   token that reverts with megabytes costs only its own settlement.
-- **H5 — m8: `SigCheckGasStarved` reverts the whole `mtxSettle`** (CTR-DEX-08: "the whole transaction reverts"). It is the
+- **H5 — m8: `SigCheckGasStarved` reverts the whole `mtxSettle`** (CTR-DEX-0008: "the whole transaction reverts"). It is the
   only "starved" error in the code (`SigCheck`), raised by the DEX for outside legs and by a token for SCaaS legs; the DEX
   re-raises it by selector. `mtxCancelOrders`/`mtxInvalidateNonces` have no `try`, so it reverts them as is.
 - **H6 — DEX-side cancels.** `mtxCancelOrders(DexOrder[] orders, bytes[] sigs)`: `LengthMismatch` if the arrays differ;
   per item `CancelOrder(dexOrderDigest)` in the DEX domain, a bad signature or an already-closed order is skipped (no
   revert, no event). `mtxInvalidateNonces(from, batch, newMin, sig)`: `BadSignature(digest)`, then `TradeLib`'s
-  `MinNonceNotIncreasing`/`MinNonceAboveCap`. Never expire (CTR-DEX-02); `nonReentrant`.
+  `MinNonceNotIncreasing`/`MinNonceAboveCap`. Never expire (CTR-DEX-0002); `nonReentrant`.
 - **H7 — `checkOrder` is not built.** TODO/HANDOFF listed it for P2b-2, but the spec gives the new DEX no `checkOrder`:
   dex.md §10 names the intake reads (for an outside leg the DEX's `pulled`/`minNonce`, the party's balance and allowance
   to `puller()`), all built here. A combined view waits for the node's intake of the new DEX (P7) to say what it returns
   (controller ruling, pending the owner).
 - **H8 — Inexact outside tokens** are not refused on chain: listing exact-transfer tokens is the admin's job (dex.md
-  CTR-DEX-16), and conservation is the backstop. A fee-on-transfer token fails the payment (or, with a donated DEX
+  CTR-DEX-0016), and conservation is the backstop. A fee-on-transfer token fails the payment (or, with a donated DEX
   balance, `ConservationBroken`); a token crediting more fails `ConservationBroken`.
 - **H9 — Tests.** `test/v2/Dex.t.sol` keeps 36 tests: its two `OutsideLegNotBuilt` tests become
   `test_deprecatedTokenListedAsOutside_isADexOrderPulledByThePuller` and `test_takerSellsAnOutsideToken_settles`;
@@ -182,8 +182,8 @@ pragma solidity ^0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-/// @title `DexPuller` (CTR-DEX-22): the only holder of user allowances for outside tokens. Deployed by its DEX's
-///        `initialize` (a clone has no constructor, CTR-DEX-24); only that DEX may call `pull`, which moves exactly
+/// @title `DexPuller` (CTR-DEX-0022): the only holder of user allowances for outside tokens. Deployed by its DEX's
+///        `initialize` (a clone has no constructor, CTR-DEX-0024); only that DEX may call `pull`, which moves exactly
 ///        `amount` from `from` to the DEX.
 /// @notice Holders of an outside token approve the puller, never the DEX: an exchange-path interaction runs as the DEX,
 ///         so an allowance held by the DEX could be spent by a crafted `transferFrom`.
@@ -213,12 +213,12 @@ pragma solidity ^0.8.24;
 
 import {ITradeToken} from "../trade/ITradeToken.sol";
 
-/// @title The DEX side of `TradeOrder` (CTR-DEX-16, -17, -11, -03, -24, -18, -22, -08): one taker against many makers
+/// @title The DEX side of `TradeOrder` (CTR-DEX-0016, -0017, -0011, -0003, -0024, -0018, -0022, -0008): one taker against many makers
 ///        per settlement, every leg pulled into the DEX (a SCaaS token through its `mtxTrade`, an outside token through
 ///        the `DexPuller` against a `DexOrder`), every party, fee share and refund paid in the same call, and the DEX's
 ///        balance of every token unchanged at the end.
 interface ISCaaSDex {
-    /// @notice Written once by `initialize` (CTR-DEX-24). `relayerSharePpm` of every fee goes to the submitter, the
+    /// @notice Written once by `initialize` (CTR-DEX-0024). `relayerSharePpm` of every fee goes to the submitter, the
     ///         rest to `treasury`. `listedOnly` belongs to the exchange path (P2c).
     struct DexConfig {
         address admin;
@@ -235,7 +235,7 @@ interface ISCaaSDex {
         uint256 fill;
     }
 
-    /// @notice An outside-token order (CTR-DEX-18): the same `TradeOrder`, signed in the DEX's domain as
+    /// @notice An outside-token order (CTR-DEX-0018): the same `TradeOrder`, signed in the DEX's domain as
     ///         `DexOrder(address sellToken,TradeOrder order)`, `order.dex` = this DEX.
     struct DexOrder {
         address sellToken;
@@ -296,7 +296,7 @@ interface ISCaaSDex {
     error EscrowFillShape(bytes32 orderHash);
     error MinNonceNotIncreasing(uint256 current, uint256 requested);
     error MinNonceAboveCap(uint256 requested);
-    /// @notice `SigCheck`'s: the submitter left too little gas for a capped ERC-1271 call (CTR-DEX-08); it reverts the
+    /// @notice `SigCheck`'s: the submitter left too little gas for a capped ERC-1271 call (CTR-DEX-0008); it reverts the
     ///         whole `mtxSettle`, never only one settlement.
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
     error FillMismatch(uint256 expected, uint256 got);
@@ -310,7 +310,7 @@ interface ISCaaSDex {
     function setMarket(address base, address quote, bool listed) external;
     function setFeeSplit(uint32 relayerSharePpm, address treasury) external;
     function mtxSettle(Settlement[] calldata s) external returns (bool[] memory ok);
-    /// @notice Outside-token orders (CTR-DEX-18, CTR-DEX-02): closed or bad-signature items are skipped.
+    /// @notice Outside-token orders (CTR-DEX-0018, CTR-DEX-0002): closed or bad-signature items are skipped.
     function mtxCancelOrders(DexOrder[] calldata orders, bytes[] calldata sigs) external;
     function mtxInvalidateNonces(address from, uint256 batch, uint256 newMin, bytes calldata sig) external;
 
@@ -320,7 +320,7 @@ interface ISCaaSDex {
     /// @notice Fill state of outside-token orders, kept by the DEX (`h` = the `DexOrder` digest).
     function pulled(bytes32 orderHash) external view returns (uint256);
     function minNonce(address from, uint256 batch) external view returns (uint256);
-    /// @notice The `DexPuller` holders of outside tokens approve (CTR-DEX-22), deployed by `initialize`.
+    /// @notice The `DexPuller` holders of outside tokens approve (CTR-DEX-0022), deployed by `initialize`.
     function puller() external view returns (address);
 
     function admin() external view returns (address);
@@ -357,7 +357,7 @@ import {SigCheck} from "../common/SigCheck.sol";
 import {TradeLib} from "../trade/TradeLib.sol";
 import {DexPuller} from "./DexPuller.sol";
 
-/// @title `SCaaSDex` (CTR-DEX-16, -17, -11, -03, -24, -18, -22, -08): an EIP-1167 clone made by `OpenFactory.createDex`.
+/// @title `SCaaSDex` (CTR-DEX-0016, -0017, -0011, -0003, -0024, -0018, -0022, -0008): an EIP-1167 clone made by `OpenFactory.createDex`.
 /// @notice One settlement = one taker against 1..n makers at each maker's signed price (rounded in the maker's favour).
 ///         Every leg is pulled into the DEX through its sell token's `mtxTrade` (Path A: the exact fill, the token
 ///         checks every signed bound; Path B, `ESCROW`: the whole amount, the DEX checks the matched part and refunds
@@ -366,9 +366,9 @@ import {DexPuller} from "./DexPuller.sol";
 ///         tokens is unchanged at the end (`ConservationBroken`). Each settlement is atomic; one that fails emits
 ///         `MatchFailed` (its first 256 bytes of revert data) and the others still run; a starved ERC-1271 check
 ///         (`SigCheckGasStarved`) reverts the whole call. The admin lists markets and sets the fee split, never an amount.
-///         An outside-token leg (CTR-DEX-18) is the same `TradeOrder` signed in this DEX's domain as `DexOrder`: the DEX
+///         An outside-token leg (CTR-DEX-0018) is the same `TradeOrder` signed in this DEX's domain as `DexOrder`: the DEX
 ///         runs the token's checks (`TradeLib`, its own `scaas.trade` state), the signature (`SigCheck`, ERC-1271
-///         capped by codehash, CTR-DEX-08) and pulls the fill through its `DexPuller` (CTR-DEX-22); `ESCROW` is refused.
+///         capped by codehash, CTR-DEX-0008) and pulls the fill through its `DexPuller` (CTR-DEX-0022); `ESCROW` is refused.
 ///         Exchange path: P2c.
 contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -380,7 +380,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
     /// @dev Bytes of a failed settlement's revert data kept for `MatchFailed`: the copy costs this frame at most this
     ///      much, so a returnbomb (an outside token reverting with megabytes) cannot take the other settlements down.
     uint256 internal constant MAX_REASON = 256;
-    /// @dev ERC-1271 gas cap for this chain's `SmartKeyAccount` clones (CTR-ACC-05); other contracts get
+    /// @dev ERC-1271 gas cap for this chain's `SmartKeyAccount` clones (CTR-ACC-0005); other contracts get
     ///      `SigCheck.ERC1271_GAS` (50 000).
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;
 
@@ -433,7 +433,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
         assembly ("memory-safe") { s.slot := _STORAGE }
     }
 
-    // ------------------------------------------------------------------ init and admin (CTR-DEX-24, CTR-DEX-03)
+    // ------------------------------------------------------------------ init and admin (CTR-DEX-0024, CTR-DEX-0003)
 
     function initialize(address, uint64, DexConfig calldata cfg) external {
         if (msg.sender != FACTORY) revert NotFactory();
@@ -511,10 +511,10 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
         return _hashTypedDataV4(keccak256(abi.encode(TradeLib.INVALIDATE_NONCES_TYPEHASH, from, batch, newMin)));
     }
 
-    // ------------------------------------------------------------------ outside-token cancels (CTR-DEX-18, -02)
+    // ------------------------------------------------------------------ outside-token cancels (CTR-DEX-0018, -0002)
 
     /// @notice Never expire; a closed order or a bad signature skips that item (the batch does not revert); a starved
-    ///         ERC-1271 check reverts the call (CTR-DEX-08).
+    ///         ERC-1271 check reverts the call (CTR-DEX-0008).
     function mtxCancelOrders(DexOrder[] calldata orders, bytes[] calldata sigs) external nonReentrant {
         if (orders.length != sigs.length) revert LengthMismatch();
         for (uint256 i; i < orders.length; ++i) {
@@ -530,17 +530,17 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
         TradeLib.invalidate(from, batch, newMin);
     }
 
-    /// @dev CTR-DEX-08: 400 k for a `SmartKeyAccount` clone, else 50 k.
+    /// @dev CTR-DEX-0008: 400 k for a `SmartKeyAccount` clone, else 50 k.
     function _cap(address signer) private view returns (uint256) {
         bytes32 h = _SMART_KEY_CLONE_CODEHASH;
         return h != bytes32(0) && signer.codehash == h ? SMART_KEY_1271_GAS : SigCheck.ERC1271_GAS;
     }
 
-    // ------------------------------------------------------------------ settle (CTR-DEX-16)
+    // ------------------------------------------------------------------ settle (CTR-DEX-0016)
 
     /// @notice Each settlement atomic; at least one must succeed, else the call reverts (the relayer's simulation
     ///         catches it). A failed settlement emits `MatchFailed` with at most `MAX_REASON` bytes of its revert data;
-    ///         `SigCheckGasStarved` reverts the whole call (CTR-DEX-08: the submitter's gas, not the signature, failed).
+    ///         `SigCheckGasStarved` reverts the whole call (CTR-DEX-0008: the submitter's gas, not the signature, failed).
     function mtxSettle(Settlement[] calldata ss) external nonReentrant returns (bool[] memory ok) {
         ok = new bool[](ss.length);
         bool any;
@@ -677,7 +677,7 @@ index 0ee989c..fd630c3 100644
 @@ -55,7 +55,7 @@ abstract contract DeployBase is Script {
          vm.serializeAddress("deploy", "token_factory", address(f));
          vm.serializeAddress("deploy", "implementation_normal", address(none));
-         // The DEX implementation (CTR-DEX-24): clones come from `createDex`; registered as DEX version 1.
+         // The DEX implementation (CTR-DEX-0024): clones come from `createDex`; registered as DEX version 1.
 -        SCaaSDex dexImpl = new SCaaSDex{salt: salt}(address(f), uid);
 +        SCaaSDex dexImpl = new SCaaSDex{salt: salt}(address(f), uid, smartKeyAccountImpl);
          if (register) f.registerDexImplementation(1, address(dexImpl));
@@ -689,7 +689,7 @@ index a49c42d..42010b9 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,6 +1,6 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
 -  "NormalToken": 22951,
 -  "WrappedToken": 29974,
 +  "NormalToken": 22960,
@@ -734,7 +734,7 @@ index 2599cda..441d1a7 100644
 -        MockERC20 usdc = new MockERC20("USD Coin", "USDC", 6);
 +    /// The kind is the DEX's listing, never the leg's: once the version is deprecated and the market listed again, `a`
 +    /// and `b` are outside, a leg signed on the token is checked against its `DexOrder` digest, and the fill is pulled
-+    /// through the puller (EOAs cannot approve a SCaaS token, CTR-TOK-01, so it fails on the allowance).
++    /// through the puller (EOAs cannot approve a SCaaS token, CTR-TOK-0001, so it fails on the allowance).
 +    function test_deprecatedTokenListedAsOutside_isADexOrderPulledByThePuller() public {
 +        vm.prank(registrar);
 +        f.deprecate(IOpenFactory.TokenKind.NORMAL, 1, "x");
@@ -889,7 +889,7 @@ contract FallbackOnly {
     fallback() external {}
 }
 
-/// Outside-token legs (CTR-DEX-18, -22, -08, -02): the same `TradeOrder` signed in the DEX's domain as `DexOrder`, the
+/// Outside-token legs (CTR-DEX-0018, -0022, -0008, -0002): the same `TradeOrder` signed in the DEX's domain as `DexOrder`, the
 /// token's checks run by the DEX on its own state, the fill pulled through the `DexPuller` under the party's allowance
 /// to the puller, `ESCROW` refused, cancels per DEX, the ERC-1271 cap by codehash, a bounded `MatchFailed` reason, a
 /// starved signature check reverting the whole call, conservation catching inexact tokens.
@@ -1198,7 +1198,7 @@ contract DexOutsideTest is Test {
         assertEq(reason.length, 256);
     }
 
-    // ------------------------------------------------------------------ ERC-1271 (CTR-DEX-08)
+    // ------------------------------------------------------------------ ERC-1271 (CTR-DEX-0008)
 
     function test_erc1271OutsideSigner_settles() public {
         Mock1271Wallet w = new Mock1271Wallet(dave);
@@ -1244,7 +1244,7 @@ contract DexOutsideTest is Test {
         dex.mtxInvalidateNonces(work, 1, 5, hex"00");
     }
 
-    /// m8 (CTR-DEX-08): a submitter that leaves too little gas for a capped ERC-1271 check reverts the whole call, even
+    /// m8 (CTR-DEX-0008): a submitter that leaves too little gas for a capped ERC-1271 check reverts the whole call, even
     /// when another settlement in it succeeded; with enough gas the same call settles both.
     function test_starvedSigCheck_revertsTheWholeCall() public {
         address clone = Clones.clone(work);
@@ -1274,7 +1274,7 @@ contract DexOutsideTest is Test {
     function test_gasBurning1271OutsideMaker_othersStillSettle() public { _hostileMaker(address(new Burner1271())); }
     function test_returndataBomb1271OutsideMaker_othersStillSettle() public { _hostileMaker(address(new Bomb1271())); }
 
-    // ------------------------------------------------------------------ cancels (CTR-DEX-02, CTR-DEX-18)
+    // ------------------------------------------------------------------ cancels (CTR-DEX-0002, CTR-DEX-0018)
 
     function test_cancelOrders_skipsBadItems_andInvalidateNonces() public {
         ITradeToken.TradeOrder memory good = _order(dave, address(a), 2000, 1000, 1);
@@ -1408,10 +1408,10 @@ for name,f,a,b in muts:
 **Model:** Sonnet, effort medium. Component docs say "controller ruling, pending the owner", never an H-id. `dex.md` net
 ≤ 0 lines (validated: −1); `settlement.md` net 0.
 
-- [ ] **Step 1: `docs/contracts/dex.md`** — the header status (built except the exchange path); the CTR-DEX-16 note
-  (P2b-1 + P2b-2, `OutsideLegNotBuilt` gone, bounded `MatchFailed`, `SigCheckGasStarved`); CTR-DEX-18 gets a
+- [ ] **Step 1: `docs/contracts/dex.md`** — the header status (built except the exchange path); the CTR-DEX-0016 note
+  (P2b-1 + P2b-2, `OutsideLegNotBuilt` gone, bounded `MatchFailed`, `SigCheckGasStarved`); CTR-DEX-0018 gets a
   "Transitional (BUILT, P2b-2)" table row (built names, `TradeLib` on the DEX's state, `BadSignature(digest)`,
-  `LengthMismatch`, `SafeERC20`, no `checkOrder` — H7); CTR-DEX-22 "deployed by the DEX's `initialize`" (H2); CTR-DEX-08
+  `LengthMismatch`, `SafeERC20`, no `checkOrder` — H7); CTR-DEX-0022 "deployed by the DEX's `initialize`" (H2); CTR-DEX-0008
   status **BUILT** (P2b-2); §13's closing paragraph; §14's forge row names `DexOutside.t.sol`. Apply:
 
 ```diff
@@ -1441,7 +1441,7 @@ index 277947f..d214776 100644
 -amount)`. Before it: `SCaaSDexV1` ([§13](#transitional-built)).
 +**Transitional (BUILT, P2b-1, P2b-2).** `SCaaSDex` (`src/dex/SCaaSDex.sol`; a clone, namespace `scaas.dex`, salted domain
 +`("SCaaS Dex","1",chainId,clone,chain_uid)`) builds this, each settlement in a self-call (`settleOne`), outside legs per
-+[CTR-DEX-18](#CTR-DEX-18). Path A bounds are the token's; on Path B the DEX checks `Overfill`, `BelowMinFill`, `PriceLimit`
++[CTR-DEX-0018](#CTR-DEX-0018). Path A bounds are the token's; on Path B the DEX checks `Overfill`, `BelowMinFill`, `PriceLimit`
 +on the matched part. Also `SelfTrade`, `DuplicateOrder`, `NoMakers`, `FillMismatch`, `NothingSettled`; a maker receives
 +`ceil(fill · receiveAmount / amount)`; `MatchFailed` keeps the first 256 bytes of the revert data, `SigCheckGasStarved`
 +reverts the whole call (controller ruling, pending the owner). Before it: `SCaaSDexV1` ([§13](#transitional-built)).
@@ -1449,17 +1449,17 @@ index 277947f..d214776 100644
  | Leg | Pulled into the DEX | Bounds checked by |
  |---|---|---|
 @@ -336,6 +335,7 @@ by the DEX** (a contract SCaaS does not control cannot verify it):
- | Pull | `DexPuller.pull(token, from, sellFill)` = `safeTransferFrom(from, DEX, sellFill)` under the party's allowance to the **puller**, never to the DEX ([CTR-DEX-22](#CTR-DEX-22)); an EOA may approve a contract on a token SCaaS does not control |
+ | Pull | `DexPuller.pull(token, from, sellFill)` = `safeTransferFrom(from, DEX, sellFill)` under the party's allowance to the **puller**, never to the DEX ([CTR-DEX-0022](#CTR-DEX-0022)); an EOA may approve a contract on a token SCaaS does not control |
  | Cancel | `mtxCancelOrders(DexOrder[] orders, bytes[] sigs)` (`CancelOrder(bytes32 orderHash)` in the DEX domain; closed or bad-signature items skipped, no revert of the batch) and `mtxInvalidateNonces(from, batch, newMin, sig)` (`InvalidateNonces(address from,uint256 batch,uint256 minNonce)` in the DEX domain) |
- | Backstop | conservation ([CTR-DEX-16](#CTR-DEX-16)) |
+ | Backstop | conservation ([CTR-DEX-0016](#CTR-DEX-0016)) |
 +| Transitional (BUILT, P2b-2) | on the DEX: `dexOrderDigest(sellToken, o)`, `cancelOrderDigest`, `invalidateNoncesDigest`, `pulled`, `minNonce`, `puller()`; `TradeLib`'s checks on the DEX's own `scaas.trade` state, the leg's token as the sell token (`SelfOrder` if `from` is it); `BadSignature(digest)`, `LengthMismatch`; payouts by `SafeERC20`; no `checkOrder`: the [section 10](#10-intake-reads-and-invariants) reads are the intake (controller ruling, pending the owner) |
  
  ## 7. Exchange settlement
  
-@@ -381,7 +381,7 @@ policy ([NODE-DEX-18](../node/dex-venue.md#NODE-DEX-18)), measurable through `Ex
+@@ -381,7 +381,7 @@ policy ([NODE-DEX-0018](../node/dex-venue.md#NODE-DEX-0018)), measurable through `Ex
  
  <a id="puller"></a>
- <a id="CTR-DEX-22"></a>**CTR-DEX-22** — **`DexPuller`: the DEX holds no user allowance.** An immutable contract deployed
+ <a id="CTR-DEX-0022"></a>**CTR-DEX-0022** — **`DexPuller`: the DEX holds no user allowance.** An immutable contract deployed
 -by the DEX's constructor, `pull(token, from, amount)` callable only by the DEX (`safeTransferFrom(from, dex, amount)`).
 +by the DEX's `initialize`, `pull(token, from, amount)` callable only by the DEX (`safeTransferFrom(from, dex, amount)`).
  Holders of an **outside** token approve the puller, never the DEX; the DEX calls `pull` only after its own checks of the
@@ -1480,9 +1480,9 @@ index 277947f..d214776 100644
  
 -The rebuild deletes `MetaTxDex` and the trade and approve ops, renames `settle`/`cancel`/`invalidateNonces` to `mtxSettle`/`mtxCancelOrders`/`mtxInvalidateNonces`, keeps the
 -DEX-domain `Order` only as `DexOrder` (P2b-2), keeps allowances only for outside tokens (the `DexPuller`) and turns the relayer fee into the relayer's share of the signed DEX
--fee (built in `SCaaSDex`, P2b-1); the exchange path ([CTR-DEX-20](#CTR-DEX-20)…[CTR-DEX-23](#CTR-DEX-23)) is not built.
+-fee (built in `SCaaSDex`, P2b-1); the exchange path ([CTR-DEX-0020](#CTR-DEX-0020)…[CTR-DEX-0023](#CTR-DEX-0023)) is not built.
 +The rebuild (`SCaaSDex`, P2b-1, P2b-2) deletes `MetaTxDex` and the trade and approve ops, renames `settle`/`cancel`/`invalidateNonces` to `mtxSettle`/`mtxCancelOrders`/
-+`mtxInvalidateNonces`, keeps the DEX-domain `Order` only as `DexOrder`, allowances only to the `DexPuller`, the relayer fee only as its share of the signed DEX fee; P2c: [CTR-DEX-20](#CTR-DEX-20)…[-23](#CTR-DEX-23).
++`mtxInvalidateNonces`, keeps the DEX-domain `Order` only as `DexOrder`, allowances only to the `DexPuller`, the relayer fee only as its share of the signed DEX fee; P2c: [CTR-DEX-0020](#CTR-DEX-0020)…[-23](#CTR-DEX-0023).
  
  ## 14. Conformance
  
@@ -1503,18 +1503,18 @@ index 8938adf..8fe827b 100644
 --- a/docs/contracts/settlement.md
 +++ b/docs/contracts/settlement.md
 @@ -52,7 +52,7 @@ intent is a booked fact. Every kind below shares these properties:
- | Receiver pays | `mtxPayReceiverFee` | payer signs `MetaTransfer`, payee co-signs `ReceiverFee`; the bound relayer | token | absolute fee from the payee's balance | tx | **BUILT** (EVM, Hedera) | [CTR-MTX-05](metatx.md#CTR-MTX-05), [-06](metatx.md#CTR-MTX-06) |
- | Generic gasless call | `mtxExecute`, `mtxBatch`, `executeMetaTransaction` | subject signs `MetaTransaction`; any relayer | the contract's selector allowlist | per fee class, after the call | tx | **BUILT** | [CTR-MTX-12](metatx.md#CTR-MTX-12), [-19](metatx.md#CTR-MTX-19), [-20](metatx.md#CTR-MTX-20) |
- | Signature wrap | `mtxWrap` | holder signs a `TradeOrder` in the underlying's domain; any relayer | underlying and wrapper | order `fee` to the relayer, out of the minted units | tx | **BUILT** (P2a, `WrappedToken`) | [CTR-TOK-20](token-wrappers.md#CTR-TOK-20) |
--| DEX order book | `SCaaSDex.mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces`; token side `mtxTrade` | each party signs a `TradeOrder`; the venue lane | token (Path A) or DEX (Path B, outside legs); DEX conservation | one signed rate, split relayer / treasury by the DEX | tx, then the DEX watcher | token side **BUILT** (P2a); `SCaaSDex` clone in progress (P2b-1), outside legs in progress (P2b-2); pair `settle` **BUILT** | [CTR-DEX-13](dex.md#CTR-DEX-13) to [-19](dex.md#CTR-DEX-19), [-22](dex.md#CTR-DEX-22), [-24](dex.md#CTR-DEX-24) |
-+| DEX order book | `SCaaSDex.mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces`; token side `mtxTrade` | each party signs a `TradeOrder`; the venue lane | token (Path A) or DEX (Path B, outside legs); DEX conservation | one signed rate, split relayer / treasury by the DEX | tx, then the DEX watcher | token side **BUILT** (P2a); `SCaaSDex` **BUILT** (P2b-1 SCaaS legs, P2b-2 outside legs); `SCaaSDexV1` pair `settle` **BUILT** | [CTR-DEX-13](dex.md#CTR-DEX-13) to [-19](dex.md#CTR-DEX-19), [-22](dex.md#CTR-DEX-22), [-24](dex.md#CTR-DEX-24) |
- | Exchange against AMMs | `mtxExchange`, `mtxExchangeVia` | the same signed orders; the venue lane | token or DEX, DEX conservation | signed rate on the floor; surplus to the signers | tx, then the DEX watcher | **SPECIFIED** (P2c) | [CTR-DEX-20](dex.md#CTR-DEX-20) to [-23](dex.md#CTR-DEX-23) |
+ | Receiver pays | `mtxPayReceiverFee` | payer signs `MetaTransfer`, payee co-signs `ReceiverFee`; the bound relayer | token | absolute fee from the payee's balance | tx | **BUILT** (EVM, Hedera) | [CTR-MTX-0005](metatx.md#CTR-MTX-0005), [-06](metatx.md#CTR-MTX-0006) |
+ | Generic gasless call | `mtxExecute`, `mtxBatch`, `executeMetaTransaction` | subject signs `MetaTransaction`; any relayer | the contract's selector allowlist | per fee class, after the call | tx | **BUILT** | [CTR-MTX-0012](metatx.md#CTR-MTX-0012), [-19](metatx.md#CTR-MTX-0019), [-20](metatx.md#CTR-MTX-0020) |
+ | Signature wrap | `mtxWrap` | holder signs a `TradeOrder` in the underlying's domain; any relayer | underlying and wrapper | order `fee` to the relayer, out of the minted units | tx | **BUILT** (P2a, `WrappedToken`) | [CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020) |
+-| DEX order book | `SCaaSDex.mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces`; token side `mtxTrade` | each party signs a `TradeOrder`; the venue lane | token (Path A) or DEX (Path B, outside legs); DEX conservation | one signed rate, split relayer / treasury by the DEX | tx, then the DEX watcher | token side **BUILT** (P2a); `SCaaSDex` clone in progress (P2b-1), outside legs in progress (P2b-2); pair `settle` **BUILT** | [CTR-DEX-0013](dex.md#CTR-DEX-0013) to [-19](dex.md#CTR-DEX-0019), [-22](dex.md#CTR-DEX-0022), [-24](dex.md#CTR-DEX-0024) |
++| DEX order book | `SCaaSDex.mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces`; token side `mtxTrade` | each party signs a `TradeOrder`; the venue lane | token (Path A) or DEX (Path B, outside legs); DEX conservation | one signed rate, split relayer / treasury by the DEX | tx, then the DEX watcher | token side **BUILT** (P2a); `SCaaSDex` **BUILT** (P2b-1 SCaaS legs, P2b-2 outside legs); `SCaaSDexV1` pair `settle` **BUILT** | [CTR-DEX-0013](dex.md#CTR-DEX-0013) to [-19](dex.md#CTR-DEX-0019), [-22](dex.md#CTR-DEX-0022), [-24](dex.md#CTR-DEX-0024) |
+ | Exchange against AMMs | `mtxExchange`, `mtxExchangeVia` | the same signed orders; the venue lane | token or DEX, DEX conservation | signed rate on the floor; surplus to the signers | tx, then the DEX watcher | **SPECIFIED** (P2c) | [CTR-DEX-0020](dex.md#CTR-DEX-0020) to [-23](dex.md#CTR-DEX-0023) |
  | Confidential (Zether) | target `zetherTransfer*`, `zetherShield`, `zetherUnshield`, roll-over; built `transferConfidential*`, `fund`, `burn` | owner signs the call, the proof binds the envelope; any relayer | token verifier | outer NONE / FIXED (never PERCENT), inner `confidentialFee` | tx (dev chains) | **BUILT, UNAUDITED** (dev chains only); target kinds P3 **SPECIFIED**; PQZ **SPECIFIED** | [zether.md](zether.md), [pq-zero-knowledge.md](pq-zero-knowledge.md) |
- | Mandate | `payUnderMandate` (named `mtxPayUnderMandate`), `revoke` | delegate signs; any relayer | `MandateWallet` | NONE; relayer pays gas | tx | **BUILT**; epoch and `mtx` names **SPECIFIED** | [CTR-ACC-06](mandates.md#CTR-ACC-06), [-07](mandates.md#CTR-ACC-07) |
+ | Mandate | `payUnderMandate` (named `mtxPayUnderMandate`), `revoke` | delegate signs; any relayer | `MandateWallet` | NONE; relayer pays gas | tx | **BUILT**; epoch and `mtx` names **SPECIFIED** | [CTR-ACC-0006](mandates.md#CTR-ACC-0006), [-07](mandates.md#CTR-ACC-0007) |
 @@ -212,13 +212,13 @@ sequenceDiagram
-   cursor ([NODE-DEX-15](../node/dex-venue.md#NODE-DEX-15), [NODE-DEX-04](../node/dex-venue.md#NODE-DEX-04),
-   [NODE-DEX-16](../node/dex-venue.md#NODE-DEX-16)); `settled` is final, a late settled trade debits a restored order
-   ([NODE-DEX-10](../node/dex-venue.md#NODE-DEX-10)).
+   cursor ([NODE-DEX-0015](../node/dex-venue.md#NODE-DEX-0015), [NODE-DEX-0004](../node/dex-venue.md#NODE-DEX-0004),
+   [NODE-DEX-0016](../node/dex-venue.md#NODE-DEX-0016)); `settled` is final, a late settled trade debits a restored order
+   ([NODE-DEX-0010](../node/dex-venue.md#NODE-DEX-0010)).
 -- **Status and Transitional (BUILT):** the token side (`mtxTrade`, cancels, `TradeLib`) is built in P2a. The
 -  `SCaaSDex` clone with SCaaS legs is in progress (P2b-1, on branch `p2b-dex`, not merged when this page was
 -  written), outside-token legs and `DexPuller` are in progress (P2b-2). What the node uses until P5 is the built pair

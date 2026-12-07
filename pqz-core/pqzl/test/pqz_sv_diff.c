@@ -1,7 +1,7 @@
 /*
  * P6-SV differential test: the generic verifier (pqz_verify, the reference) against the specialised one
  * (pqz_verify_fast) on honest and mutated proofs of R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0, every R_TXM shape (op
- * 7, P6-ANON L2) and R_TXS / R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-4). Every case must get the same
+ * 7, P6-ANON L2) and R_TXS / R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-0004). Every case must get the same
  * accept / reject from both. Deterministic: everything derives from the seed argument.
  *
  *   pqz_sv_diff [n_reg] [n_tx] [muts] [seed] [fuzz] [n_burn] [n_ds] [n_dr] [n_tx0] [n_txm] [n_txs]
@@ -740,7 +740,7 @@ int main(int argc, char **argv) {
                 fails++;
                 continue;
             }
-            if (i == 0) /* the prove used exactly the hedged seeds of CTR-PQZ-19 (P6e D6) */
+            if (i == 0) /* the prove used exactly the hedged seeds of CTR-PQZ-0019 (P6e D6) */
             {
                 uint8_t h[32], ex[64];
                 pqz_stmt_hash(h, op, st, stlen);

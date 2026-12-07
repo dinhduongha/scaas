@@ -157,8 +157,8 @@ fn typed_ops_json_rows() {
     }
     // the seventh sync (ua-mtx-merge 44cd27d2e): + 27 ops (the three-key `PqzRollOver`, the admin ops for UA*Ownership, the
     // verifier fee, wrap limits, supply caps, lists, catalogue and chain entries ops of the router); 3h T61: + UASetProofStore;
-    // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-33's Change:
-    // (114, 149) -> (115, 150), the router's UACancelNonceFor; CTR-GOV-34: -> (117, 152), the router's two pool exclusions
+    // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-0033's Change:
+    // (114, 149) -> (115, 150), the router's UACancelNonceFor; CTR-GOV-0034: -> (117, 152), the router's two pool exclusions
     assert_eq!((ops, rows), (117, 152));
 }
 
@@ -195,7 +195,7 @@ fn portable_json_typed_rows() {
         assert_eq!(digest(&r["td"]).unwrap(), b32(&r["digest"]));
         n += 1;
     }
-    // portable 61, nested 25 (T66a, CTR-UA-32: no msig KEM record, so 12 portable KEM records and none nested), chainSeparation 1
+    // portable 61, nested 25 (T66a, CTR-UA-0032: no msig KEM record, so 12 portable KEM records and none nested), chainSeparation 1
     assert_eq!(n, 27 + 12 + 16 + 6 + 16 + 1 + 4 + 4 + 1);
 }
 
@@ -615,7 +615,7 @@ fn sign_json_policy_rows() {
     assert_eq!((signed, refused), (10, 14));
 }
 
-/// CLI-SGN-34 / CLI-SGN-36 (clientkeys `NEVER_CALLED`, T83): moving funds is never a call, even with the selector on the
+/// CLI-SGN-0034 / CLI-SGN-0036 (clientkeys `NEVER_CALLED`, T83): moving funds is never a call, even with the selector on the
 /// contract's allowlist: every pay entry in each `PayMeta` form, v2 and v3. Positive control: the row's own allowlisted call.
 #[test]
 fn never_called_pay_entries() {
@@ -820,7 +820,7 @@ fn chain_separation_typed_digests() {
     assert_ne!(ds[0], ds[1]);
 }
 
-/// A payment on its request lane, nonce 0, with a near deadline (`now < validUntil ≤ now + maxWindow`, CLI-SGN-05); another lane,
+/// A payment on its request lane, nonce 0, with a near deadline (`now < validUntil ≤ now + maxWindow`, CLI-SGN-0005); another lane,
 /// another nonce, a past or a far deadline is refused (the row as generated passes: positive control).
 #[test]
 fn payment_lane_nonce_and_deadline() {
@@ -1023,7 +1023,7 @@ fn trade_order_takes_the_ua_struct() {
     );
 }
 
-/// `PayMeta` v3 (CTR-MTX-26, T83; clientkeys `payMeta`, `decodeMetaBody`): the server's payment carries `metaPayId(meta)` on its
+/// `PayMeta` v3 (CTR-MTX-0026, T83; clientkeys `payMeta`, `decodeMetaBody`): the server's payment carries `metaPayId(meta)` on its
 /// lane, and each schema's body is read strictly before anything is signed: 1 a UTF-8 note, 2 `abi.encode(string, uint64)` in
 /// canonical form, 3 exactly 96 bytes, an unknown schema opaque; the salt, `schema == 0` iff no body and `save` only with a
 /// `payNo` are `metaPayId`'s; `payNo` is 32 bytes, never text. Each case changes one thing of the row's metadata and re-points the
@@ -1474,7 +1474,7 @@ fn proof_path_rows_canon() {
     ];
     for name in debits.iter().chain(&["UASetProofStore"]) {
         let r = &t["ops"][*name];
-        // the three-key round (CTR-PQZ-38) moved `PqzTransferArgs` (`uFrom`, the openings): op 1's two rows carry its tag
+        // the three-key round (CTR-PQZ-0038) moved `PqzTransferArgs` (`uFrom`, the openings): op 1's two rows carry its tag
         if *name != "UASetProofStore" {
             let release = if name.starts_with("UAPqzTransferSingle") {
                 "three-keys"

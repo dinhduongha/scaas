@@ -21,7 +21,7 @@ alloy::sol! {
         bytes vTo;
         bytes vFrom;
         bytes vAuditor;
-        // the three-key model (CTR-PQZ-38, -40): the sender's `u_f` and the sealed openings (all empty without the opening)
+        // the three-key model (CTR-PQZ-0038, -0040): the sender's `u_f` and the sealed openings (all empty without the opening)
         bytes uFrom;
         bytes sealedMemo;
         PqzOpening openingTo;
@@ -115,12 +115,12 @@ alloy::sol! {
         bytes32 pending;
         uint64 eta;
         uint64 noticePeriod;
-        // round 3t (CTR-PQZ-36): the verifier fee, its cap, a live pending increase and its `eta`
+        // round 3t (CTR-PQZ-0036): the verifier fee, its cap, a live pending increase and its `eta`
         uint64 verifierFee;
         uint64 verifierFeeMax;
         uint64 verifierFeePending;
         uint64 verifierFeeEta;
-        // the three-key model (CTR-PQZ-37): the key class
+        // the three-key model (CTR-PQZ-0037): the key class
         bool pqzOwnKey;
         bool pqzOpening;
     }
@@ -152,7 +152,7 @@ alloy::sol! {
         MemberSig[] members;
     }
 
-    /// ZAP-54: a payment KEM entry of `UAAttrs` (`registrationOf` returns the list empty in every case)
+    /// ZAP-0054: a payment KEM entry of `UAAttrs` (`registrationOf` returns the list empty in every case)
     #[derive(Debug)]
     struct UAPaymentKemAttr {
         uint8 family;
@@ -179,7 +179,7 @@ alloy::sol! {
             external view returns (bytes);
         function proofSystemId() external view returns (bytes32);
         function auditorUA() external view returns (bytes32);
-        // CTR-PQZ-43: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
+        // CTR-PQZ-0043: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
         function pqzVerifyConfig() external view returns (PqzVerifyConfig);
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
@@ -202,7 +202,7 @@ alloy::sol! {
         function uaMessage(uint16 kind, bytes32 purposeTag, bytes32 digest) external pure returns (bytes32);
         function generation() external view returns (uint8);
         function chainUid() external view returns (bytes32);
-        // K3-3 (CTR-UA-43): the scoped records an OFFCHAIN token reads (scope 0 class 2, the token class 3)
+        // K3-0003 (CTR-UA-0043): the scoped records an OFFCHAIN token reads (scope 0 class 2, the token class 3)
         function pqzScopedKeyOf(bytes32 ua, address scope) external view
             returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzScopedKeyAt(bytes32 ua, address scope, uint64 version) external view

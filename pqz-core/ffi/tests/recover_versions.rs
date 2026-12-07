@@ -15,7 +15,7 @@ fn keys(tag: u8, n: u8) -> Vec<Key> {
         .collect()
 }
 
-/// CTR-PQZ-19: `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2", info = chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
+/// CTR-PQZ-0019: `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2", info = chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
 /// salt)`, `sendCounter` the 32-byte statement word (owner 2026-12-02).
 fn seed_enc(key_seed: &[u8; 32], salt: &[u8; 16]) -> [u8; 32] {
     let mut info = vec![0x77; 32 + 20 + 32];
@@ -226,7 +226,7 @@ fn recovery_is_additive_over_the_versions() {
     }
 }
 
-/// Owner 2026-12-02 (CTR-PQZ-23, final): the memo key's `info` takes `sendCounter` as the statement word itself (32 bytes,
+/// Owner 2026-12-02 (CTR-PQZ-0023, final): the memo key's `info` takes `sendCounter` as the statement word itself (32 bytes,
 /// big-endian, `H_SEND_COUNTER`), with no width conversion and no bound: counters below and at or above 2^32 seal, the memo
 /// equals the one built here from the 32-byte word, and it opens.
 #[test]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The chain-profile rename's gate (spec 2026-11-27-user-profiles §15, CLI-UPR-01, Q-UP8): over the paths §15 lists, no
+"""The chain-profile rename's gate (spec 2026-11-27-user-profiles §15, CLI-UPR-0001, Q-UP8): over the paths §15 lists, no
 old name (`dev-profiles`, `ProfileMismatch`, `--profiles`, `evm_profiles`, `profile.json`, …), no file of an old name,
 and no word "profile" that is not "chain profile", except where the exemption list says the word means something else
 (a Cargo or Foundry `[profile.*]`, a user profile, the node's own `profile` field, …). Each exemption is a path glob and a
@@ -52,6 +52,7 @@ SCAN = [
     "docs/clients/",
     "docs/integration.md",
     "docs/decisions.md",
+    "docs/decisions/",
     "docs/networks/",
     "docs/audit/prompts/",
     "docs/superpowers/specs/2026-11-17-scaas-sdk.md",
@@ -141,7 +142,7 @@ EXEMPT = [
     ("*", r"(?i)\b(gateway|deployment|indexer) profile|`pqz` profile"),
     ("docs/audit/prompts/prompt-scaas-node.md", ""),
     ("docs/architecture.md", r"`profile = (public|private)`"),
-    # Foundry profiles named in prose (foundry.toml's `[profile.*]`): the deploy's, the build's, NET-EVM-06's
+    # Foundry profiles named in prose (foundry.toml's `[profile.*]`): the deploy's, the build's, NET-EVM-0006's
     ("*", r"`scaas-testnet` profile|profile `scaas-testnet`|Every profile compiles for Amsterdam|Amsterdam profiles"),
     ("*", r"deploy'?s? profile|Build profiles `"),
     # other profiles: MyLocalTon's, a threat profile, a Foundry (forge) profile, the Aptos CLI's
@@ -190,6 +191,10 @@ EXEMPT = [
     ("docs/audit/prompts/prompt-scaas-tui.md", ""),
     ("docs/audit/prompts/prompt-scaas-profile.md", ""),
     ("docs/clients/scaas-matrix.md", ""),
+    # the register's entries of the user-profile families and of section 42 (one file per entry since the split)
+    ("docs/decisions/CLI-UPR-*.md", ""),
+    ("docs/decisions/CLI-MTX-*.md", ""),
+    ("docs/decisions/CLI-TUI-*.md", ""),
     ("docs/audit/prompts/prompt-scaas-matrix.md", ""),
     # a vector row's reason text (vectors/ua kinds), compared by the test: not one of §15's vectors
     ("smartcontracts/evm/test/ua/UARegistry.t.sol", r"hedera-native outside a Hedera profile"),

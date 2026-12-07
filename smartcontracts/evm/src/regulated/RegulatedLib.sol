@@ -16,7 +16,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {IComplianceRegistry} from "./IComplianceRegistry.sol";
 
-/// @title The bodies of the regulated controls (CTR-AS-02's shape, regulated-kinds spec §3.1, §3.3, §3.4), reached by
+/// @title The bodies of the regulated controls (CTR-AS-0002's shape, regulated-kinds spec §3.1, §3.3, §3.4), reached by
 ///        `DELEGATECALL` from the thin stubs of `RegulatedBase`: storage is the token's `scaas.regulated` namespace,
 ///        `address(this)` the token, `msg.sender` the direct caller (the router or the holder, never the subject): the token
 ///        passes `_govSubject()` and every immutable it needs as arguments. The checks `F` and `P` and the namespace accessor
@@ -38,7 +38,7 @@ library RegulatedLib {
     uint8 internal constant DENIED = 2;
     /// @dev The longest `setAllowed` / `setDenied` batch (spec §6.1): 3r's row bound, the node's decode bound.
     uint256 internal constant MAX_LIST_BATCH = 256;
-    /// @dev CTR-AS-05, CTR-AS-06 (spec §3.5).
+    /// @dev CTR-AS-0005, CTR-AS-0006 (spec §3.5).
     uint64 internal constant FREEZE_SPAN = 30 days;
     uint64 internal constant EPISODE_SPAN = 60 days;
     uint64 internal constant FREEZE_COOLDOWN = 30 days;
@@ -405,7 +405,7 @@ library RegulatedLib {
         if (s.recordId == recordId && _counts(s, r.controls)) _end(s, o.subject, reasonRef);
     }
 
-    // ------------------------------------------------------------------ PAUSE (spec §3.4, CTR-AS-06)
+    // ------------------------------------------------------------------ PAUSE (spec §3.4, CTR-AS-0006)
 
     function pause(bytes32 ref, uint64 until, bytes32 subject) public {
         GovernanceUse.use(GovernanceBits.PAUSE, subject, 0);
@@ -428,13 +428,13 @@ library RegulatedLib {
         emit IRegulatedToken.Unpaused(ref);
     }
 
-    // ------------------------------------------------------------------ OPERATOR_TRANSFER (spec §3.4, CTR-GOV-20)
+    // ------------------------------------------------------------------ OPERATOR_TRANSFER (spec §3.4, CTR-GOV-0020)
 
-    /// @notice Bit 22 by `use` with the amount (any holder; `LIMITED` debits its window), then the refusals of CTR-GOV-08:
+    /// @notice Bit 22 by `use` with the amount (any holder; `LIMITED` debits its window), then the refusals of CTR-GOV-0008:
     ///         `amount` 0, `ref` 0, `from == to`, 0, either pool or the token on either side, a native `from` with code
-    ///         (`SigCheck.isContract`: an EIP-7702 designator account is an EOA, CTR-UA-24; Fable A-2), an
+    ///         (`SigCheck.isContract`: an EIP-7702 designator account is an EOA, CTR-UA-0024; Fable A-2), an
     ///         unregistered or non-SIGNING derived `to` (`_checkTo`). The token then moves on `_uaMove` (hooked: `P`,
-    ///         `F(from)`, `R(to)`): public balances only (CTR-GOV-13), never a confidential slot.
+    ///         `F(from)`, `R(to)`): public balances only (CTR-GOV-0013), never a confidential slot.
     function operatorTransfer(
         bytes32 from,
         bytes32 to,

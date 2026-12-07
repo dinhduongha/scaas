@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-native: the native networks of an app's native backend and raw native signing (spec 2026-11-17-ua-rs-native; CLI-UAL-44
-//! to CLI-UAL-47) against smartcontracts/vectors/native/native.json (written by clientkeys scripts/native-vectors.mjs first).
+//! ua-rs-native: the native networks of an app's native backend and raw native signing (spec 2026-11-17-ua-rs-native; CLI-UAL-0044
+//! to CLI-UAL-0047) against smartcontracts/vectors/native/native.json (written by clientkeys scripts/native-vectors.mjs first).
 //! Every negative row has its accepted neighbour beside it. UNAUDITED.
 use scaas_ua::wallet::{sign_message_by, AllowRawDigest, Error, Network, Wallet, MAX_RAW_MESSAGE};
 use serde_json::Value;
@@ -360,7 +360,7 @@ fn near_scheme_and_no_scheme_kind() {
 
 // ------------------------------------------------------------------ T6b: spec §8.1 (after the scaas-sdk review)
 
-/// T13 C1 (CLI-UAL-63 (11) withdrawn): no first-byte rule on a native message. `0x05` and `0x19 0x01` sign on an Ed25519 and an
+/// T13 C1 (CLI-UAL-0063 (11) withdrawn): no first-byte rule on a native message. `0x05` and `0x19 0x01` sign on an Ed25519 and an
 /// sr25519 key; native.json's Polkadot `Balances` row (pallet 5) signs through the release path and verifies.
 #[test]
 fn sign_message_has_no_evm_prefix_rule() {
@@ -1101,7 +1101,7 @@ fn network_list_is_native_json_networks() {
 
 // ------------------------------------------------------------------ T9: rs_native.json (both ways)
 
-/// The OS-random rows ua-rs writes for clientkeys to verify (spec §12.1, CLI-UAL-47): release Taproot signatures (receive 0 and 1,
+/// The OS-random rows ua-rs writes for clientkeys to verify (spec §12.1, CLI-UAL-0047): release Taproot signatures (receive 0 and 1,
 /// change 0) and release sr25519 signatures on the bare, `//Alice` and soft keys. A row that still verifies is kept as it is,
 /// so the file moves only when a key or message does.
 #[cfg(feature = "vectors")]
@@ -1302,7 +1302,7 @@ fn manifest_refuses_change_off_bitcoin_and_refused_coin_types() {
     }
 }
 
-/// Plan T32's read part (CLI-SDK-32's Change of 2026-11-22): every SS58 form of every Polkadot row decodes to its key at its own
+/// Plan T32's read part (CLI-SDK-0032's Change of 2026-11-22): every SS58 form of every Polkadot row decodes to its key at its own
 /// prefix (the positive control), and each change alone is refused: another prefix, one character changed (the checksum), one
 /// byte short or long, a character outside base58, a prefix `ss58` refuses.
 #[test]

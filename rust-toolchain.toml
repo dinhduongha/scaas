@@ -1,4 +1,4 @@
-# The one Rust toolchain of the repository (ARCH-POS-12, owner 2026-11-05). rustup takes the nearest rust-toolchain.toml,
+# The one Rust toolchain of the repository (ARCH-POS-0012, owner 2026-11-05). rustup takes the nearest rust-toolchain.toml,
 # so every crate builds with this one; no crate has its own file. Override for a local run with RUSTUP_TOOLCHAIN
 # (CI: the workflow's RUST_TOOLCHAIN). An exact patch, never a floating channel (owner 2026-11-29). Why 1.100.1:
 # - the newest stable (owner 2026-11-29). NEAR: cargo-near 0.23 (cargo-near-build 0.11.5) sets no rustc ceiling when

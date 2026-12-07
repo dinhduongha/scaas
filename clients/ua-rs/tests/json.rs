@@ -141,7 +141,7 @@ fn inner_json_bounded_and_replay_rows() {
         if m["members"].as_array().unwrap().is_empty() {
             continue;
         }
-        // CTR-UA-74: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
+        // CTR-UA-0074: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
         let tag = [0, 0, 0, 0, 0, 0, 0, 2];
         let got = out(replayed_member_sig_json(
             &d,
@@ -187,8 +187,8 @@ fn registration_args_rows() {
             commits += 1;
         }
     }
-    assert_eq!(commits, 7); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-32)
-                            // CTR-UA-32 (T66a): a PQ-eligible msig holds no KEM key
+    assert_eq!(commits, 7); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-0032)
+                            // CTR-UA-0032 (T66a): a PQ-eligible msig holds no KEM key
     let mq = p["registrations"]
         .as_array()
         .unwrap()
@@ -207,7 +207,7 @@ fn registration_args_rows() {
 fn set_key_args_rows() {
     let p = portable();
     let kem = p["kemRecords"].as_array().unwrap();
-    assert_eq!(kem.len(), 12); // CTR-UA-32: no msig KEM record
+    assert_eq!(kem.len(), 12); // CTR-UA-0032: no msig KEM record
     for k in kem {
         let i = json!({ "ua": k["ua"], "version": k["version"], "kemPk": k["kemPk"], "sig": record_sig(k) });
         assert_eq!(
@@ -377,7 +377,7 @@ fn small_uints_as_strings_are_digits_only() {
     }
 }
 
-/// scaas-rpc F20 (CLI-RPC-50): `depth_within` is `bounded`'s flat scan on its own. `Deep` where `bounded` refuses for depth (the
+/// scaas-rpc F20 (CLI-RPC-0050): `depth_within` is `bounded`'s flat scan on its own. `Deep` where `bounded` refuses for depth (the
 /// "deep" case above, seen through `inner_json`), `Unbalanced` for a close with nothing open, `Ok` for the controls (a text at the
 /// cap, brackets inside strings and after an escaped quote, an open never closed: the parser's to refuse).
 #[test]

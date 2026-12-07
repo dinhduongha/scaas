@@ -5,7 +5,7 @@
 //! of these records. UNAUDITED.
 use crate::*;
 
-/// KEM scheme ids, `kem_pk[0]` (CTR-UA-32): 1 = ML-KEM-1024 + X25519; 2 = ML-KEM-1024 + HQC + X25519, reserved (after
+/// KEM scheme ids, `kem_pk[0]` (CTR-UA-0032): 1 = ML-KEM-1024 + X25519; 2 = ML-KEM-1024 + HQC + X25519, reserved (after
 /// FIPS 207) and refused today.
 pub const KEM_SCHEME_MLKEM1024_X25519: u8 = 1;
 pub const KEM_SCHEME_MLKEM1024_HQC_X25519: u8 = 2;
@@ -37,7 +37,7 @@ pub fn pop_v2_tag() -> [u8; 32] {
 }
 
 /// The portable EIP-712 domain (TS-D1): name and version only, no chainId / verifyingContract / salt (the records register
-/// a UA on every chain, CTR-UA-07).
+/// a UA on every chain, CTR-UA-0007).
 pub const PORTABLE_DOMAIN_TYPE: &str = "EIP712Domain(string name,string version)";
 pub const PORTABLE_DOMAIN_NAME: &str = "SCaaS UA Portable";
 pub const PORTABLE_DOMAIN_VERSION: &str = "1";
@@ -57,7 +57,7 @@ pub const PORTABLE_TYPES: [(&str, &str); 10] = [
     ("UAPqzKeyVersion", "UAPqzKeyVersion(bytes32 ua,uint64 version,bytes32 pqzKeyHash)"),
     ("UAPqzKeyVersionRecord", "UAPqzKeyVersionRecord(UAPqzKeyVersion key,bytes32 pqzPopHash)UAPqzKeyVersion(bytes32 ua,uint64 version,bytes32 pqzKeyHash)"),
     ("UAMembership", "UAMembership(bytes32 ua,bytes32 member)"),
-    // CTR-UA-44 (TODO 3ze): an `msig`'s structure update on one registry
+    // CTR-UA-0044 (TODO 3ze): an `msig`'s structure update on one registry
     ("UAMsigUpdate", "UAMsigUpdate(bytes32 ua,bytes32 chainUid,address registry,uint64 version,uint16 threshold,UAMsigMember[] members,uint256 enabled,uint64 validUntilBlock)UAMsigMember(uint16 kind,bytes32 id,uint16 weight)"),
     ("UAMsigMember", "UAMsigMember(uint16 kind,bytes32 id,uint16 weight)"),
 ];
@@ -125,7 +125,7 @@ pub fn kem_record_message(
     )
 }
 
-/// ZAP-54 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign.
+/// ZAP-0054 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign.
 pub const PAYMENT_KEM_RECORD_TYPE: &str =
     "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)";
 /// `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})`
@@ -246,14 +246,14 @@ pub fn pqz_key_record_digest(
         pqz_pop_hash,
     ]))
 }
-/// The typed `UAMembership{ua, member}` digest: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37,
+/// The typed `UAMembership{ua, member}` digest: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037,
 /// `acceptMembership`): a native member this digest itself (or ERC-1271 over it), a derived member
 /// `member_digest(ua, ua_message(MSIG, PURPOSE_MEMBERSHIP, ·))` under `member`.
 pub fn membership_digest(ua: &[u8; 32], member: &[u8; 32]) -> [u8; 32] {
     typed(&keccak(&[&portable_typehash("UAMembership"), ua, member]))
 }
 
-// --- `updateMsig` (CTR-UA-44, TODO 3ze, owner 2026-11-14: old members disabled, new members may be added, the UA id
+// --- `updateMsig` (CTR-UA-0044, TODO 3ze, owner 2026-11-14: old members disabled, new members may be added, the UA id
 // fixed once at registration; the version follows the chain, so the next one is version + 1, no jump) ---
 
 /// One `msig` structure update on one registry (`chain_uid`, `registry`): `structure` every slot of the target (stored slots keep
@@ -302,7 +302,7 @@ pub fn msig_update_message(u: &MsigUpdate) -> Result<([u8; 32], [u8; 32], [u8; 3
 }
 
 /// `UARegistryCoreLib.MSIG_UPDATE_GAS` / `MSIG_UPDATE_SLOT_GAS` (row 13): the projected cost of an update beyond its authorization
-/// (CTR-UA-74: 400,000 -> 450,000, the blob's `prev`).
+/// (CTR-UA-0074: 400,000 -> 450,000, the blob's `prev`).
 pub const MSIG_UPDATE_GAS: u64 = 450_000;
 pub const MSIG_UPDATE_SLOT_GAS: u64 = 62_000;
 
@@ -487,7 +487,7 @@ fn holds(kind: u16, key_data: &[u8], inner: &Inner) -> Result<bool> {
     }
     Ok(false)
 }
-/// A KEM key holder (CTR-UA-32; owner 2026-11-05, MD-11 (c), T66a): the single PQ kinds only, as the registry's `UAKemHolder`. An `msig`
+/// A KEM key holder (CTR-UA-0032; owner 2026-11-05, MD-11 (c), T66a): the single PQ kinds only, as the registry's `UAKemHolder`. An `msig`
 /// holds no KEM key: a sender seals to each accepted member's own key.
 pub fn is_kem_holder(kind: u16) -> bool {
     is_pqz_holder(kind)
@@ -537,7 +537,7 @@ pub struct HolderPop {
 /// The portable PoP message of a registration. Attributes: `pqz_key` with its proof `pqz_pop` (or only its hash
 /// `pqz_pop_hash`; a relayer may hold only that) and the initial KEM key `kem_pk` (its record is always version 0, owner
 /// 2026-10-31: no version input); `None` / empty = absent. Only holders may carry them (`PqzHolder`: an `msig` needs `key_data` to show it
-/// is PQ-eligible; `KemHolder`: a single PQ kind only, CTR-UA-32, never an `msig`); a PQZ key always comes with its proof hash and only
+/// is PQ-eligible; `KemHolder`: a single PQ kind only, CTR-UA-0032, never an `msig`); a PQZ key always comes with its proof hash and only
 /// with it (`PqzPopHash`).
 pub fn holder_pop_message(
     kind: u16,
@@ -844,7 +844,7 @@ pub fn inner_digest(inner: &[u8; 32], md: &[u8; 32]) -> Result<[u8; 32]> {
 }
 
 /// The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
-/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-43, `setPqzScopedKey`), `payment-kem` (ZAP-54); `pqchat` joins with its round
+/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-0043, `setPqzScopedKey`), `payment-kem` (ZAP-0054); `pqchat` joins with its round
 /// (PLANNED). One list (T21 L03):
 /// the signer's role (`Pop`, the BLS PoP domain), the purpose check and a `UASig`'s empty `keyData` read it.
 pub fn portable_record_purposes() -> [[u8; 32]; 5] {
@@ -857,19 +857,19 @@ pub fn portable_record_purposes() -> [[u8; 32]; 5] {
     ]
 }
 
-/// ZAP-54 / PQP-80: a payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`), its purpose
+/// ZAP-0054 / PQP-0080: a payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`), its purpose
 /// `keccak256("scaas.ua.purpose.payment-kem.v1")` (`UAKinds.PURPOSE_PAYMENT_KEM`); a portable record purpose only.
 pub fn purpose_payment_kem() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.payment-kem.v1")
 }
 
-/// CTR-UA-46: the namespace word of an app's portable purpose, `keccak256("scaas.ua.purpose.app.v1")` (`UAKinds.APP_PURPOSE_NS`);
+/// CTR-UA-0046: the namespace word of an app's portable purpose, `keccak256("scaas.ua.purpose.app.v1")` (`UAKinds.APP_PURPOSE_NS`);
 /// never a purpose itself.
 pub fn app_purpose_ns() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.app.v1")
 }
 
-/// CTR-UA-46: app `app_id`'s portable purpose `keccak256(abi.encode(APP_PURPOSE_NS, app_id))` (`UAKinds.appPurpose`), the purpose the
+/// CTR-UA-0046: app `app_id`'s portable purpose `keccak256(abi.encode(APP_PURPOSE_NS, app_id))` (`UAKinds.appPurpose`), the purpose the
 /// registry's `requirePortableApp` derives; `app_id` 0 is `Unauthorized` there and here.
 pub fn app_purpose(app_id: &[u8; 32]) -> Result<[u8; 32]> {
     if *app_id == [0u8; 32] {
@@ -879,10 +879,10 @@ pub fn app_purpose(app_id: &[u8; 32]) -> Result<[u8; 32]> {
 }
 
 /// The first four portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP). Under these, and under every tag of
-/// [`portable_record_purposes`] (`pqz-scoped-key` and `payment-kem` among them: ZAP-54's payment KEM record and payment
+/// [`portable_record_purposes`] (`pqz-scoped-key` and `payment-kem` among them: ZAP-0054's payment KEM record and payment
 /// request) and under `msig-update`, a code-less or EIP-7702-designator native msig member signs the record's typed digest
 /// itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
-/// `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-14). `false` here alone does
+/// `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014). `false` here alone does
 /// not mean UAAuth: ask both lists, as the wallet does.
 pub fn is_portable_purpose(tag: &[u8; 32]) -> bool {
     [
@@ -926,14 +926,14 @@ impl KemKey {
         [&[self.scheme][..], &self.mlkem_ek, &self.x25519].concat()
     }
 }
-/// An `msig` member (CTR-UA-09, TS-D10).
+/// An `msig` member (CTR-UA-0009, TS-D10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MsigMember {
     pub kind: u16,
     pub id: [u8; 32],
     pub weight: u16,
 }
-/// An `msig` structure (TS-D10); the registry assembles its CTR-UA-09 key data, so the id is the packed bytes'.
+/// An `msig` structure (TS-D10); the registry assembles its CTR-UA-0009 key data, so the id is the packed bytes'.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MsigStructure {
     pub threshold: u16,
@@ -1142,7 +1142,7 @@ pub struct InnerSig {
     pub index: u16,
     pub sig: Vec<u8>,
 }
-/// One `msig` slot's signature (CTR-UA-33): a signing member `sig`, `members` empty; an `msig` member `members`, `sig` empty.
+/// One `msig` slot's signature (CTR-UA-0033): a signing member `sig`, `members` empty; an `msig` member `members`, `sig` empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MemberSig {
     pub index: u16,
@@ -1165,11 +1165,11 @@ pub struct UAAttrs {
     pub pqz_pop_hash: [u8; 32],
     pub kem: KemKey,
     pub kem_pk_hash: [u8; 32],
-    /// ZAP-54: payment KEM records stored with the registration; clients build it empty (a later plan builds entries), the
+    /// ZAP-0054: payment KEM records stored with the registration; clients build it empty (a later plan builds entries), the
     /// event and `registrationOf` always carry it empty.
     pub payment_kems: Vec<UAPaymentKemAttr>,
 }
-/// One `UAAttrs.paymentKems` entry (ZAP-54): `UAPaymentKemAttr{family, version, kem, sig}`, the `setPaymentKemKey` record.
+/// One `UAAttrs.paymentKems` entry (ZAP-0054): `UAPaymentKemAttr{family, version, kem, sig}`, the `setPaymentKemKey` record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UAPaymentKemAttr {
     pub family: u8,
@@ -1379,7 +1379,7 @@ impl SetKemKeyArgs {
         4 + 128 + kem_key_len(&self.kem) + uasig_len(&self.sig)
     }
 }
-/// The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-07): both forms of a KEM key sign the
+/// The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-0007): both forms of a KEM key sign the
 /// same record, so anyone can land the commit form of a full `register`. After `register`, or on `UAAlreadyRegistered`, the
 /// client reads `registrationOf(ua).attrs.kemPkHash` and `kemKeyAt(ua, 0).kem` (`stored`) and sends what this returns:
 /// `setKemKey(ua, 0, kem, UASig())` when the commit is unfilled, equal to the `kem_fill` of a `kem_commit` registration.
@@ -1563,7 +1563,7 @@ fn inner_sig(s: &InnerSig) -> Vec<u8> {
     abi_bytes(&mut o, &s.sig);
     o
 }
-/// `abi.encode(MemberSig[])`, the stored form of an `msig` signature (CTR-UA-33); empty for no slots, as the registries. `members` sits where
+/// `abi.encode(MemberSig[])`, the stored form of an `msig` signature (CTR-UA-0033); empty for no slots, as the registries. `members` sits where
 /// the always-empty `keyData` sat, so a flat slot's bytes did not change.
 pub fn encode_member_sigs(sigs: &[MemberSig]) -> Vec<u8> {
     if sigs.is_empty() {
@@ -1586,8 +1586,8 @@ pub fn encode_inner_sigs(members: &[InnerSig]) -> Vec<u8> {
     ]
     .concat()
 }
-/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37, owner 2026-11-03): an `msig` slot's
-/// stored bytes are `abi.encode(InnerSig[])`, canonical, at most 16, followed by that member's version tag (CTR-UA-74: 8 bytes when the
+/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037, owner 2026-11-03): an `msig` slot's
+/// stored bytes are `abi.encode(InnerSig[])`, canonical, at most 16, followed by that member's version tag (CTR-UA-0074: 8 bytes when the
 /// length is ≡ 8 mod 32, ≥ 1), which comes back as `sig`; a copy to a registry where the member is at another version sets `sig` to
 /// that version's tag ([`version_tag`]). A signing slot's its `sig`. `Unauthorized` otherwise.
 pub fn replayed_member_sig(key_data: &[u8], index: u16, stored: &[u8]) -> Result<MemberSig> {
@@ -1664,7 +1664,7 @@ pub fn decode_member_sigs(blob: &[u8]) -> Option<Vec<MemberSig>> {
 }
 
 /// EVM `_memberOk` before the signature: each derived member's key by its id, in member order (native members: empty), an `msig` member's
-/// its first structure, which holds no `msig` (two levels only, as the registry refused it). CTR-UA-74: the structure an `msig` member
+/// its first structure, which holds no `msig` (two levels only, as the registry refused it). CTR-UA-0074: the structure an `msig` member
 /// signs by is the version its slot's tag names ([`Cx::tagged`]), read where the slot is judged.
 fn member_keys(d: &[u8], members: &Members) -> Result<Vec<Vec<u8>>> {
     let key = |m: &MsigMember| {
@@ -1710,8 +1710,8 @@ pub(crate) fn member_keys_current(
         })
         .collect())
 }
-/// `(id, index)` → has slot `index` of `id` agreed on the target registry (CTR-UA-37): `msigStateOf(id).accepted` bit `index`, an
-/// acceptance being per slot and permanent; each check masks it by the `enabled` word of the version it reads (CTR-UA-74 step 4),
+/// `(id, index)` → has slot `index` of `id` agreed on the target registry (CTR-UA-0037): `msigStateOf(id).accepted` bit `index`, an
+/// acceptance being per slot and permanent; each check masks it by the `enabled` word of the version it reads (CTR-UA-0074 step 4),
 /// so `memberAccepted` (enabled now) serves only a check of the current version.
 pub type Accepted<'a> = dyn Fn([u8; 32], u16) -> bool + 'a;
 /// The accepted bits a verdict reads. `slot`: a bit the registry always reads (an inner `msig`'s, a `pop` exempting only its own record's;
@@ -1750,15 +1750,15 @@ impl<'a> Bits<'a> {
     }
 }
 /// What the record checks read: `members` the first structures and keys by id (identities), `at` an `msig`'s structure by version
-/// (CTR-UA-74, [`MsigAt`]).
+/// (CTR-UA-0074, [`MsigAt`]).
 pub(crate) struct Cx<'a> {
     members: &'a Members<'a>,
     at: &'a MsigAt<'a>,
 }
-/// Every slot enabled: version 0, the registration's structure (CTR-UA-74).
+/// Every slot enabled: version 0, the registration's structure (CTR-UA-0074).
 const ALL_ENABLED: [u8; 32] = [0xff; 32];
 impl Cx<'_> {
-    /// `(structure, enabled, version)` of the `msig` `id` whose first structure is `first` (CTR-UA-74 reader rule, step 3): version
+    /// `(structure, enabled, version)` of the `msig` `id` whose first structure is `first` (CTR-UA-0074 reader rule, step 3): version
     /// `v`, or the current one for `None`. Version 0 is `first` with every slot, whatever is answered for it: the id commits to it
     /// (`uaOf(0x0120, s) == ua` by construction), so no answer for version 0 is read. No answer for a version ≥ 1, an answer of
     /// another version, or threshold 0: `Unauthorized`.
@@ -1785,11 +1785,11 @@ impl Cx<'_> {
         self.at(id, first, Some(v)).map(|(s, en, _)| (s, en))
     }
 }
-/// Bit `index` of an `msigStateOf` `enabled` word (big-endian uint256, bit i = slot i; CTR-UA-44): slot `index` signs.
+/// Bit `index` of an `msigStateOf` `enabled` word (big-endian uint256, bit i = slot i; CTR-UA-0044): slot `index` signs.
 pub fn slot_enabled(enabled: &[u8; 32], index: u16) -> bool {
     index < 256 && enabled[31 - index as usize / 8] >> (index % 8) & 1 == 1
 }
-/// The enabled slots of the CTR-UA-09 bytes `d` only (`enabled` bit i = slot i): what eligibility counts (a disabled slot signs nothing).
+/// The enabled slots of the CTR-UA-0009 bytes `d` only (`enabled` bit i = slot i): what eligibility counts (a disabled slot signs nothing).
 pub fn enabled_only(d: &[u8], enabled: &[u8; 32]) -> Result<Vec<u8>> {
     let s = MsigStructure::from_key_data(d)?;
     let on = |i: usize| i < 256 && enabled[31 - i / 8] >> (i % 8) & 1 == 1;
@@ -1803,7 +1803,7 @@ pub fn enabled_only(d: &[u8], enabled: &[u8; 32]) -> Result<Vec<u8>> {
     Ok(encode_msig(s.threshold, &members))
 }
 /// `(structure, eligible, enabled)` of the `msig` `ua` whose first structure is `first` at the version its stored signature's tag
-/// names (CTR-UA-74): the structure (every slot: the indexes signatures name), its enabled slots only, its `enabled` word.
+/// names (CTR-UA-0074): the structure (every slot: the indexes signatures name), its enabled slots only, its `enabled` word.
 fn tagged_of(
     cx: &Cx,
     ua: &[u8; 32],
@@ -1907,7 +1907,7 @@ fn msig_record_ok(
 
 /// One member's slot: a derived member under `member` over `md`, an `evm-eoa` member over `digest` itself, no list on either; another
 /// native member is a part nothing here can check. An `msig` member (`key` its first structure) by its own list over its structure at
-/// the version its `sig` names (CTR-UA-74, step 5), minimal, each leaf one level down an accepted and enabled slot of it
+/// the version its `sig` names (CTR-UA-0074, step 5), minimal, each leaf one level down an accepted and enabled slot of it
 /// ([`Bits::slot`]) over [`inner_digest`], `digest` the same.
 fn slot_ok(
     m: &MsigMember,
@@ -2046,7 +2046,7 @@ pub fn check_registration(
 ) -> Result<()> {
     check_registration_with(kind, key_data, attrs, pop, pqz_pop, members, None)
 }
-/// [`check_registration`] on the target registry's accepted bits (CTR-UA-37): the `pop` accepts its own record's slots, never an inner
+/// [`check_registration`] on the target registry's accepted bits (CTR-UA-0037): the `pop` accepts its own record's slots, never an inner
 /// `msig`'s, so with no `accepted` a `pop` with an inner list is `NotVerifiable`. The same `accepted` in every `check_*_with`.
 pub fn check_registration_with(
     kind: u16,
@@ -2069,7 +2069,7 @@ pub fn check_registration_with(
     )
 }
 /// [`check_registration_with`] on the target registry's structures of the record's `msig` members ([`MsigAt`]): each signing `msig`
-/// member's slot by the version its tag names (CTR-UA-74), eligibility by the current ones. The record itself registers its first
+/// member's slot by the version its tag names (CTR-UA-0074), eligibility by the current ones. The record itself registers its first
 /// structure (version 0, no tag).
 #[allow(clippy::too_many_arguments)]
 pub fn check_registration_current(
@@ -2134,7 +2134,7 @@ pub fn check_kem_record_with(
     if !is_kem_holder(kind) {
         return Err(UAError::KemHolder(kind));
     }
-    // CTR-UA-44, CTR-UA-74: no structure version to read here: an `msig` holds no KEM key (refused just above), so its
+    // CTR-UA-0044, CTR-UA-0074: no structure version to read here: an `msig` holds no KEM key (refused just above), so its
     // signature never carries a tag
     let digest = kem_record_digest(ua, version, kem_pk)?;
     let bits = Bits::new(accepted);
@@ -2159,11 +2159,11 @@ pub fn check_kem_record_with(
     )
 }
 
-/// A payment KEM record as `setPaymentKemKey` and a registration's entry check its signature (ZAP-54, review Codex F-1): `ua`
+/// A payment KEM record as `setPaymentKemKey` and a registration's entry check its signature (ZAP-0054, review Codex F-1): `ua`
 /// the id of `key_data`, the key as [`payment_kem_record_hash`] checks it, `sig` in the `pop` format over
 /// [`payment_kem_record_message`]. Any registered kind signs (no holder rule). The family's listing and the version's use are
 /// the registry's state, not checked here. An `msig` (0x0120, classical and PQ-eligible alike) is `NotVerifiable` (review R2
-/// E-5): its record is signed by its current structure version's accepted, enabled, minimal quorum (CTR-UA-75), chain state
+/// E-5): its record is signed by its current structure version's accepted, enabled, minimal quorum (CTR-UA-0075), chain state
 /// this check does not have; a payer checks an msig's record against the registry.
 #[allow(clippy::too_many_arguments)]
 pub fn check_payment_kem_record(
@@ -2205,7 +2205,7 @@ pub fn check_payment_kem_record(
     )
 }
 
-/// A registry record's stored signature `stored` of `(kind, key_data)` split for [`signature_ok`] (CTR-UA-74): an `msig`'s
+/// A registry record's stored signature `stored` of `(kind, key_data)` split for [`signature_ok`] (CTR-UA-0074): an `msig`'s
 /// `(structure, eligible, enabled)` at the version its trailing tag names and its `MemberSig[]`; a single key's bytes whole, its
 /// key data every slot.
 #[allow(clippy::type_complexity)]
@@ -2270,7 +2270,7 @@ pub fn check_pqz_key_record_with(
         accepted,
     )
 }
-/// [`check_pqz_key_record_with`] on the target registry's structures by version ([`MsigAt`], CTR-UA-74): `key_data` the first structure
+/// [`check_pqz_key_record_with`] on the target registry's structures by version ([`MsigAt`], CTR-UA-0074): `key_data` the first structure
 /// (the id); `sig` as `pqzKeySigOf` keeps it, an `msig`'s `MemberSig[]` followed by its tag ([`split_stored_tag`]), the record and its
 /// signing `msig` members judged by the versions their tags name; `accepted` that registry's `msigStateOf(id).accepted` ([`Accepted`]).
 #[allow(clippy::too_many_arguments)]
@@ -2396,7 +2396,7 @@ pub fn check_pqz_key_version_record_current(
     )
 }
 
-/// The fields of a scoped PQZ key record (K3-3, CTR-UA-43), as `setPqzScopedKey` takes them: `scope` the token (zero: class 2
+/// The fields of a scoped PQZ key record (K3-0003, CTR-UA-0043), as `setPqzScopedKey` takes them: `scope` the token (zero: class 2
 /// `offchain-shared`, else class 3), `open_kem` the opening KEM key's `kemPk` bytes (empty: none).
 pub struct ScopedKeyRecord<'a> {
     pub scope: [u8; 20],
@@ -2410,7 +2410,7 @@ pub struct ScopedKeyRecord<'a> {
 /// A scoped PQZ key record as `setPqzScopedKey` checks it, without its state (the expiry against the block, the sequence,
 /// `pqzKeyUsed`, the scope's `pqzOpening` and the opening key's form are the chain's): `ua` the id of `key_data`, a holder, no `msig`
 /// at scope 0 (ruling 9), the proof hash, `sig` over [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
-/// is judged by the structure version its stored signature's tag names (CTR-UA-74, [`MsigAt`]), as [`check_pqz_key_record_current`].
+/// is judged by the structure version its stored signature's tag names (CTR-UA-0074, [`MsigAt`]), as [`check_pqz_key_record_current`].
 #[allow(clippy::too_many_arguments)]
 pub fn check_pqz_scoped_key_record_current(
     kind: u16,
@@ -2470,7 +2470,7 @@ pub fn check_pqz_scoped_key_record_current(
 }
 
 /// An acceptance as `accept_membership` / `acceptMembership` checks it, without its state (a slot already accepted is the chain's
-/// no-op), CTR-UA-37: `ua` the id of the `msig` `key_data`, `slot.index` one of its members, the member's signature over
+/// no-op), CTR-UA-0037: `ua` the id of the `msig` `key_data`, `slot.index` one of its members, the member's signature over
 /// typed(`UAMembership{ua, member}`). One slot, no threshold. `Err` as `check_registration` for a part it cannot check.
 pub fn check_membership(
     key_data: &[u8],
@@ -2491,8 +2491,8 @@ pub fn check_membership_with(
     check_membership_current(key_data, ua, slot, members, &|_, _| None, accepted)
 }
 /// [`check_membership_with`] on the target registry's structures ([`MsigAt`]): `slot.index` a slot of the current structure, enabled
-/// or not (an appended slot accepts here; a stored slot never changes, CTR-UA-44), an `msig` member's list over its structure at the
-/// version its `slot.sig` names (CTR-UA-74; [`replayed_member_sig`] gives it from the stored bytes).
+/// or not (an appended slot accepts here; a stored slot never changes, CTR-UA-0044), an `msig` member's list over its structure at the
+/// version its `slot.sig` names (CTR-UA-0074; [`replayed_member_sig`] gives it from the stored bytes).
 pub fn check_membership_current(
     key_data: &[u8],
     ua: &[u8; 32],
@@ -2526,7 +2526,7 @@ pub fn check_membership_current(
 /// clientkeys `verifyAuthorization`): at both levels strictly increasing accepted slots that stop at the threshold, no minimal rule, no
 /// eligibility; an `msig` slot by its list one level down over [`inner_digest`], its `sig` that member's tag; a derived leaf under
 /// `member` over its level's member digest, an `evm-eoa` leaf over `UAAuth(id, member, that digest)` in `domain`. Every bit is read: no
-/// `accepted` is `NotVerifiable`. `tag` the `msig`'s version tag (CTR-UA-74; empty: version 0).
+/// `accepted` is `NotVerifiable`. `tag` the `msig`'s version tag (CTR-UA-0074; empty: version 0).
 #[allow(clippy::too_many_arguments)]
 pub fn check_authorization(
     key_data: &[u8],
@@ -2552,19 +2552,19 @@ pub fn check_authorization(
         accepted,
     )
 }
-/// `id` → the CTR-UA-09 bytes of `msigOf(id)` on the target registry (every slot, disabled ones included) and its `msigStateOf` `enabled`
-/// word (big-endian, bit i = slot i), `None` for an `msig` never updated there (CTR-UA-44). What the sealed container's `msig` sender is
+/// `id` → the CTR-UA-0009 bytes of `msigOf(id)` on the target registry (every slot, disabled ones included) and its `msigStateOf` `enabled`
+/// word (big-endian, bit i = slot i), `None` for an `msig` never updated there (CTR-UA-0044). What the sealed container's `msig` sender is
 /// judged on (`wallet::seal`, no version tag); every record check reads [`MsigAt`].
 pub type Current<'a> = dyn Fn([u8; 32]) -> Option<(Vec<u8>, [u8; 32])> + 'a;
-/// CTR-UA-74 (`msigAt`, CTR-UA-44 `msigOf` + `msigStateOf`): `(id, Some(v))` → `(structure, enabled, v)` of version `v` of the `msig`
-/// `id` on the target registry (the CTR-UA-09 bytes, every slot, and its `enabled` word, big-endian, bit i = slot i); `(id, None)` →
+/// CTR-UA-0074 (`msigAt`, CTR-UA-0044 `msigOf` + `msigStateOf`): `(id, Some(v))` → `(structure, enabled, v)` of version `v` of the `msig`
+/// `id` on the target registry (the CTR-UA-0009 bytes, every slot, and its `enabled` word, big-endian, bit i = slot i); `(id, None)` →
 /// the current one and its version. `None`: no answer (the registry's empty structure, or a version the reader does not hold).
 /// Version 0 is always the first structure, every slot (the id commits to it; an answer for it is never read); a version ≥ 1 with
 /// no answer is refused. A reader holding only the
 /// current state answers `None` for every other version; `&|_, _| None` reads an `msig` never updated. A kept record is judged by the
 /// version its tag names and no other (the reader rule, `docs/contracts/accounts.md#msig-reader-rule`); a signer reads `None`.
 pub type MsigAt<'a> = dyn Fn([u8; 32], Option<u64>) -> Option<(Vec<u8>, [u8; 32], u64)> + 'a;
-/// CTR-UA-74 step 2: the version a tag names: empty → 0, exactly 8 bytes → that big-endian `uint64`, which must be ≥ 1; any other length
+/// CTR-UA-0074 step 2: the version a tag names: empty → 0, exactly 8 bytes → that big-endian `uint64`, which must be ≥ 1; any other length
 /// or 8 zero bytes: `None` (a lying read, refused).
 pub fn tag_version(tag: &[u8]) -> Option<u64> {
     if tag.is_empty() {
@@ -2575,7 +2575,7 @@ pub fn tag_version(tag: &[u8]) -> Option<u64> {
         .map(u64::from_be_bytes)
         .filter(|v| *v != 0)
 }
-/// The tag a new signature carries for an `msig` at `version` (CTR-UA-74): empty at 0, else 8 bytes big-endian.
+/// The tag a new signature carries for an `msig` at `version` (CTR-UA-0074): empty at 0, else 8 bytes big-endian.
 pub fn version_tag(version: u64) -> Vec<u8> {
     if version == 0 {
         vec![]
@@ -2584,7 +2584,7 @@ pub fn version_tag(version: u64) -> Vec<u8> {
     }
 }
 /// A stored portable `msig` signature (`pqzKeySigOf`, the scoped key's, `kemKeyAt`'s, an event's `sig`; an `msig` member's slot object)
-/// as `(body, tag)` (CTR-UA-74): the tag the trailing 8 bytes when the length is ≡ 8 mod 32, else empty (version 0).
+/// as `(body, tag)` (CTR-UA-0074): the tag the trailing 8 bytes when the length is ≡ 8 mod 32, else empty (version 0).
 pub fn split_stored_tag(stored: &[u8]) -> (&[u8], &[u8]) {
     if stored.len() % 32 == 8 {
         stored.split_at(stored.len() - 8)
@@ -2594,7 +2594,7 @@ pub fn split_stored_tag(stored: &[u8]) -> (&[u8], &[u8]) {
 }
 /// [`check_authorization`] on the target registry's structures by version ([`MsigAt`]): `key_data` the first structure
 /// (`registrationOf`: the id, `pop`, `popSlotsOf`; [`is_record_of`] applies to it only), the record and its `msig` members judged by the
-/// versions their tags name (CTR-UA-74); `accepted` that registry's `msigStateOf(id).accepted` ([`Accepted`]).
+/// versions their tags name (CTR-UA-0074); `accepted` that registry's `msigStateOf(id).accepted` ([`Accepted`]).
 #[allow(clippy::too_many_arguments)]
 pub fn check_authorization_current(
     key_data: &[u8],
@@ -2623,7 +2623,7 @@ pub fn check_authorization_current(
 /// `requirePortable(ua, purpose, digest, sig)` / `requirePortableApp` of the record `(kind, key_data)` (UARegistryCoreLib
 /// `_portable`; scaas-sdk spec §12.2, review r2 R7), on the target registry's state: never the registration's `pop`; a single key
 /// `signature` only (its kind's check, a surplus-form kind's minimal form); an `msig` `members` over its structure at the version its
-/// `signature` (the tag) names (CTR-UA-74, the reader rule), the canonical minimal set at both levels whatever its PQ weight, each slot
+/// `signature` (the tag) names (CTR-UA-0074, the reader rule), the canonical minimal set at both levels whatever its PQ weight, each slot
 /// accepted and enabled there, an `evm-eoa` member over `digest` itself. `key_data` the first structure (the id). An `msig` with no
 /// `accepted`: `NotVerifiable`, as [`check_authorization`].
 #[allow(clippy::too_many_arguments)]
@@ -2681,7 +2681,7 @@ pub fn check_portable_current(
     bits.verdict(ok, UAError::Unauthorized)
 }
 
-/// CTR-UA-74 step 6 (the reader rule): every `(msig, version)` the signature `sig` of `ua` (kind `kind`, first structure
+/// CTR-UA-0074 step 6 (the reader rule): every `(msig, version)` the signature `sig` of `ua` (kind `kind`, first structure
 /// `key_data`) names: the signer's own tag (`signature`) and each signing `msig` member slot's (`MemberSig.sig`, the slot read in the
 /// signer's structure at that version). Empty for a single key. `None` when a tag does not decode or names a structure `at` does not
 /// give (a record a check refuses). What a reader holds along a chain of records: no version below one seen before.
@@ -2748,7 +2748,7 @@ fn auth_ok(
                     sig: x.sig.clone(),
                 })
                 .collect();
-            // CTR-UA-74: `sig` the member's tag, its structure that version's
+            // CTR-UA-0074: `sig` the member's tag, its structure that version's
             let Ok((sd, sen)) = cx.tagged(&m.id, &keys[i], &s.sig) else {
                 return Ok(false);
             };

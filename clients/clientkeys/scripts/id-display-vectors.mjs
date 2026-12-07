@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/ua/id_display.json (ua-mtx-merge spec §6, MD-9): how a client shows a bytes32 id before the
-// user signs, by src/ua.js idDisplay. A native-space id is its EIP-55 address, a derived id its URN (NET-ALL-21), anything else
+// user signs, by src/ua.js idDisplay. A native-space id is its EIP-55 address, a derived id its URN (NET-ALL-0021), anything else
 // refused with its error. Derived ids are the first valid id of each derived kind in kinds.json; the EIP-55 rows are the
 // EIP's own examples. Every row is checked against idDisplay before it is written.
 //   node scripts/id-display-vectors.mjs [outDir]

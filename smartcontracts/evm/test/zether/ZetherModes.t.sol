@@ -23,13 +23,13 @@ import {MockERC20} from "../helpers/Mocks.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {Catalogue} from "../helpers/Catalogue.sol";
 
-/// @notice The two modes fixed at `initialize` (CTR-ZTH-48, CTR-ZTH-49), every pair on a kind: `disclosureMode`
+/// @notice The two modes fixed at `initialize` (CTR-ZTH-0048, CTR-ZTH-0049), every pair on a kind: `disclosureMode`
 ///         `BUNDLE` (`mtxConfidentialTransfer` stores `R = salt ‖ B_1 ‖ … ‖ B_M`, `mtxConfidentialTransferCompact` commits, `…NoBundle`
 ///         stores nothing, single stores `R`) or `COMPACT` (`mtxConfidentialTransfer` and `…Compact` commit with the sender memo,
 ///         no-bundle and single refused); `auditorMode` `NONE` (every `C_aud = O`), `FULL` (every `C_aud ≠ O`) or
 ///         `OPTIONAL` (the sender's choice, all or nothing). Every stored form opens with the four openings; a
 ///         commit-reveal transfer opens with `R` from its event and with the `R` the sender rebuilds from `s` and the
-///         values (CTR-ZTH-38, CTR-ZTH-42, CTR-ZTH-50).
+///         values (CTR-ZTH-0038, CTR-ZTH-0042, CTR-ZTH-0050).
 abstract contract ZetherModesSuite is ZetherFixture {
     uint8 constant BUNDLE = 0;
     uint8 constant COMPACT = 1;
@@ -175,7 +175,7 @@ abstract contract ZetherModesSuite is ZetherFixture {
 
     /// The memo's hash (header word 14) and the salt (word 13) are in the statement: a relayer that changes either after
     /// proving is refused; `sealedMemo` has exactly `1 + 40·M` bytes on commit-reveal and none elsewhere; the memo is
-    /// `salt ‖ sealedMemo` (CTR-ZTH-50), so its clear salt cannot differ.
+    /// `salt ‖ sealedMemo` (CTR-ZTH-0050), so its clear salt cannot differ.
     function test_memoAndSaltBoundByTheProof() public {
         tok = _newToken(true, "memo", 0);
         _fund(tok, alice, 100);

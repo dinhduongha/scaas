@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The PQZ three-key model (spec 2026-11-13 pqz-three-keys; CLI-SGN-50, CTR-PQZ-38, CTR-PQZ-40, CTR-PQZ-41), the parts a signer
-//! reproduces without PQZ arithmetic: the scoped key seeds of `offchain-shared` / `offchain-token` (K3-2; with the opening only
-//! inside [`PqzKeyHandle`]), the opening KEM seed (K3-6b), the leg seed (K3-4), an opening token's `memoHash` and `ownTag`, the
+//! The PQZ three-key model (spec 2026-11-13 pqz-three-keys; CLI-SGN-0050, CTR-PQZ-0038, CTR-PQZ-0040, CTR-PQZ-0041), the parts a signer
+//! reproduces without PQZ arithmetic: the scoped key seeds of `offchain-shared` / `offchain-token` (K3-0002; with the opening only
+//! inside [`PqzKeyHandle`]), the opening KEM seed (K3-0006b), the leg seed (K3-0004), an opening token's `memoHash` and `ownTag`, the
 //! opening blob's fields, `h(i)` / `entriesHash` and the holder's `PqzRollOver` digest, the scoped key record digests. The key
 //! handle itself (feature `pqz`, `handle.rs`; T21 O5 (b), owner 2026-11-16) lives in the wallet's store and
-//! runs the holder check (K3-7) through pqz-ffi `opening::check_recipient`. UNAUDITED.
+//! runs the holder check (K3-0007) through pqz-ffi `opening::check_recipient`. UNAUDITED.
 use crate::keccak;
 
 /// T21 O5 (owner 2026-11-16): the entry points that take or return a raw BIP-39-derived seed (the two raw
@@ -34,9 +34,9 @@ fn hkdf<const L: usize>(salt: &[u8], ikm: &[u8], info: &[u8]) -> Zeroizing<[u8; 
     o
 }
 
-/// K3-2: the PQZ key seed of class `offchain-shared` (`token` `None`) or `offchain-token`, 32 bytes:
+/// K3-0002: the PQZ key seed of class `offchain-shared` (`token` `None`) or `offchain-token`, 32 bytes:
 /// `HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = label ‖ u32 account ‖ u32 index ‖ chainUid ‖ [token] ‖ be64 v)`.
-/// Private (Fable P1-1 on CLI-SGN-51): a seed of a scope with the opening lives in a [`PqzKeyHandle`] only.
+/// Private (Fable P1-1 on CLI-SGN-0051): a seed of a scope with the opening lives in a [`PqzKeyHandle`] only.
 #[cfg(feature = "wallet")]
 fn scoped_key_seed(
     seed: &[u8; 64],
@@ -65,7 +65,7 @@ fn scoped_key_seed(
 
 #[cfg(feature = "wallet")]
 vectors_pub! {
-/// K3-2, class `offchain-token` of a token WITHOUT the opening only: the accepted exposure of CTR-PQZ-37 (owner 2026-11-13; the
+/// K3-0002, class `offchain-token` of a token WITHOUT the opening only: the accepted exposure of CTR-PQZ-0037 (owner 2026-11-13; the
 /// wallet decrypts that token's credits as on `PRECOMPILE`). A token with the opening, and every `offchain-shared` key, go
 /// through a [`PqzKeyHandle`]. `pub` under `vectors` only (T21 O5).
 fn pqz_token_key_seed_without_opening(seed: &[u8; 64], account: u32, index: u32, chain_uid: &[u8; 32], token: &[u8; 20], v: u64)
@@ -77,7 +77,7 @@ fn pqz_token_key_seed_without_opening(seed: &[u8; 64], account: u32, index: u32,
 
 #[cfg(feature = "wallet")]
 vectors_pub! {
-/// K3-6b: the opening KEM seed of a scoped record, 96 bytes (ML-KEM `d ‖ z`, then the X25519 secret). `pub` under `vectors`
+/// K3-0006b: the opening KEM seed of a scoped record, 96 bytes (ML-KEM `d ‖ z`, then the X25519 secret). `pub` under `vectors`
 /// only (T21 O5).
 fn open_kem_seed(seed: &[u8; 64], ua: &[u8; 32], chain_uid: &[u8; 32], token: Option<&[u8; 20]>, v: u64) -> Zeroizing<[u8; 96]> {
     let label: &[u8] = if token.is_some() { b"scaas.kem.pqz-opening-token.1" } else { b"scaas.kem.pqz-opening.1" };
@@ -86,7 +86,7 @@ fn open_kem_seed(seed: &[u8; 64], ua: &[u8; 32], chain_uid: &[u8; 32], token: Op
 }
 }
 
-/// K3-4: `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)`, `keccak256(pk_t)` given.
+/// K3-0004: `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)`, `keccak256(pk_t)` given.
 pub fn leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pk_t_hash: &[u8; 32]) -> [u8; 32] {
     let mut x = Shake256::default();
     for p in [
@@ -103,12 +103,12 @@ pub fn leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pk_t_hash: &[u8; 32]) -> 
     o
 }
 
-/// CTR-PQZ-40: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`.
+/// CTR-PQZ-0040: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`.
 pub fn opening_memo_hash(memo: &[u8], own_tag: &[u8; 32], openings: &[&[u8]]) -> [u8; 32] {
     keccak(&[memo, own_tag, &keccak(openings)])
 }
 
-/// CTR-PQZ-41: `PqzRollOver(bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,
+/// CTR-PQZ-0041: `PqzRollOver(bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,
 /// uint64 validUntilBlock,bytes32 chainUid)`, signed by the holder under `zether-auth` in the token's domain.
 pub const ROLL_OVER_TYPE: &str =
     "PqzRollOver(bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,\
@@ -151,7 +151,7 @@ pub fn roll_over_struct_hash(
 
 // ------------------------------------------------------------------ entries and the opening blob (Fable P2-1, P2-2)
 
-/// The skip mark (CTR-PQZ-41): bit 63 of a pending slot's `block` field.
+/// The skip mark (CTR-PQZ-0041): bit 63 of a pending slot's `block` field.
 pub const SKIP: u64 = 1 << 63;
 /// One stored opening `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)`.
 pub const OPENING: usize = 1648;
@@ -175,7 +175,7 @@ fn slot_unmarked(slot: &[u8; 32]) -> [u8; 32] {
     s
 }
 
-/// CTR-PQZ-41 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
+/// CTR-PQZ-0041 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
 /// blob's code (`STOP ‖ data`) as the wallet read and checked it: the wallet hashes the bytes itself and never takes a node's
 /// code-hash answer (Fable P2-1).
 pub fn entry_hash(index: u64, slot: &[u8; 32], code: Option<&[u8]>) -> [u8; 32] {
@@ -207,7 +207,7 @@ impl Layout {
     }
 }
 
-/// An opening token's op 1 blob (CTR-PQZ-40): `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
+/// An opening token's op 1 blob (CTR-PQZ-0040): `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
 /// be64 kv[0..n) ‖ u8(n)`, `n` 1 (no auditor) or 2; `kv[0]` the recipient's key version, `kv[1]` the auditor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpeningBlob<'a> {
@@ -262,7 +262,7 @@ pub fn opening_blob(data: &[u8], l: Layout) -> Option<OpeningBlob<'_>> {
     })
 }
 
-/// CTR-PQZ-40: the sealed seed's `aad = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`.
+/// CTR-PQZ-0040: the sealed seed's `aad = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`.
 pub fn opening_aad(
     chain_uid: &[u8; 32],
     token: &[u8; 20],
@@ -281,7 +281,7 @@ pub fn opening_aad(
     .concat()
 }
 
-/// CTR-PQZ-34 / K3-2 (with the opening: over `u_f`): `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
+/// CTR-PQZ-0034 / K3-0002 (with the opening: over `u_f`): `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
 /// keccak256(P(u) ‖ P(v_f)))`, `K = HKDF-SHA256(ikm = seed32, salt = ∅, info = "PQZ/owntag/v1")`, `sendCounter` the 32-byte
 /// statement word (owner 2026-12-02: no width conversion, no bound).
 #[cfg(feature = "pqz")]
@@ -306,7 +306,7 @@ fn own_tag(
     crate::wallet::hmac_sha256(&k[..], &msg)
 }
 
-// ------------------------------------------------------------------ scoped key records (K3-3, CTR-UA-43; Fable P2-2)
+// ------------------------------------------------------------------ scoped key records (K3-0003, CTR-UA-0043; Fable P2-2)
 
 pub const SCOPED_KEY_TYPE: &str = "UAPqzScopedKey(bytes32 ua,uint8 keyClass,bytes32 chainUid,address token,uint64 version,bytes32 pqzKeyHash)";
 pub const SCOPED_KEY_RECORD_TYPE: &str =

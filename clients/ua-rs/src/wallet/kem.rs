@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The UA KEM key, scheme 1 (CTR-UA-32: `kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32)`, 1,601 B), its encapsulation and
+//! The UA KEM key, scheme 1 (CTR-UA-0032: `kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32)`, 1,601 B), its encapsulation and
 //! decapsulation with the checks, and the combiner (spec §6.1, §6.2; clientkeys `kem.js`; T7):
 //!
 //! ```text
@@ -39,7 +39,7 @@ const SALT: &[u8] = b"scaas.ua.kem.v1";
 /// `(mlkem_ct, x25519_eph, ss)`.
 pub type Encapsulated = (Vec<u8>, [u8; 32], Zeroizing<[u8; 32]>);
 
-/// A KEM holder's kind (CTR-UA-32); an `msig` is never one here (MD-11).
+/// A KEM holder's kind (CTR-UA-0032); an `msig` is never one here (MD-11).
 pub fn is_kem_holder(kind: u16) -> bool {
     crate::is_pqz_holder(kind)
 }

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pqvault-core`: PqVault's app core above `scaas-sdk` (CLI-PQV-01; spec docs/superpowers/specs/2026-11-17-pqvault.md §7).
+//! `pqvault-core`: PqVault's app core above `scaas-sdk` (CLI-PQV-0001; spec docs/superpowers/specs/2026-11-17-pqvault.md §7).
 //! It builds, encrypts, verifies, opens and merges vault records; every signature, verification, KEM, HKDF, Argon2id, AEAD
-//! and random key runs in `scaas-ua` through the SDK's app-core surface on key handles (C1, CLI-PQV-12), every record is
-//! signed by the SDK's PqVault calls `prepare_pqvault_record` and `AppPrepared::sign` (C2, CLI-PQV-13) only on the user's
-//! confirm of its review (CLI-SDK-36: every write is a [`vault::Prepared`], its call quoted from the gas rows before the
+//! and random key runs in `scaas-ua` through the SDK's app-core surface on key handles (C1, CLI-PQV-0012), every record is
+//! signed by the SDK's PqVault calls `prepare_pqvault_record` and `AppPrepared::sign` (C2, CLI-PQV-0013) only on the user's
+//! confirm of its review (CLI-SDK-0036: every write is a [`vault::Prepared`], its call quoted from the gas rows before the
 //! signature by `AppCore::quote_app_call`, signed by [`PqVault::confirm`]), every chain read is the SDK's `read_app` as a read
-//! that feeds a decryption (ARCH-POS-15), and every signed write is a call of the contract the SDK prepares and simulates
+//! that feeds a decryption (ARCH-POS-0015), and every signed write is a call of the contract the SDK prepares and simulates
 //! (`AppCore::prepare_app_call`, sent by `Wallet::submit_native_send`). Items come out typed by one secret table
-//! ([`item`], CLI-PQV-16 H1). It opens no connection and holds no key byte. **UNAUDITED: test data only (CLI-PQV-08).**
+//! ([`item`], CLI-PQV-0016 H1). It opens no connection and holds no key byte. **UNAUDITED: test data only (CLI-PQV-0008).**
 #![forbid(unsafe_code)]
 #![deny(
     clippy::unwrap_used,
@@ -36,14 +36,14 @@ use scaas_sdk::{Sdk, SdkError};
 use serde_json::Value;
 use std::sync::Arc;
 
-/// PqVault's id in the registry's open app namespace: `keccak256("scaas.pqvault.v1")` (CTR-UA-46).
+/// PqVault's id in the registry's open app namespace: `keccak256("scaas.pqvault.v1")` (CTR-UA-0046).
 pub const APP_ID_STRING: &str = "scaas.pqvault.v1";
 pub const DOMAIN_NAME: &str = "SCaaS PqVault";
 /// The wallet index of the per-vault UAs (spec §6.1, V8; pinned by `records.json` `pqvAccount`).
 pub const PQV_ACCOUNT: u32 = 0x7071_7600;
 /// FN-DSA-512, the per-vault UA's kind by default.
 pub const FNDSA512: u16 = 0x0132;
-/// The factory class of PqVault's contracts (CTR-PQV-13).
+/// The factory class of PqVault's contracts (CTR-PQV-0013).
 pub const CLASS: u16 = 4;
 
 pub fn app_id() -> [u8; 32] {
@@ -51,10 +51,10 @@ pub fn app_id() -> [u8; 32] {
 }
 
 /// `pqvault-core`'s errors (spec §7). None carries a key, a plaintext or a passphrase; `PassphraseWrong`, `EpochUnopenable`
-/// and `Unreadable` are local values, never sent (ARCH-POS-13).
+/// and `Unreadable` are local values, never sent (ARCH-POS-0013).
 #[derive(Debug)]
 pub enum Error {
-    /// CLI-PQV-06 (P1): the account is not a UA of a verified, full-class, 24-word seed set; before any other work.
+    /// CLI-PQV-0006 (P1): the account is not a UA of a verified, full-class, 24-word seed set; before any other work.
     SeedNotPqRooted,
     /// The user's own vault UA is not of a PQ kind (spec §6.1).
     UaKindNotPq,
@@ -65,7 +65,7 @@ pub enum Error {
     PassphraseTooShort,
     /// A shared vault's passphrase equal to an unlocked personal vault's (spec §6.5).
     PassphraseReused,
-    /// Empty or a control character after RFC 8265's OpaqueString (CLI-PQV-07).
+    /// Empty or a control character after RFC 8265's OpaqueString (CLI-PQV-0007).
     PassphraseInvalid,
     PassKdfUnknown,
     /// "epoch N by <author> cannot be opened" (spec §6.5): older items stay readable.
@@ -78,7 +78,7 @@ pub enum Error {
     ChainUnverified,
     /// A vault the user did not create and has not accepted (VC18).
     Pending,
-    /// A version or a wrap that does not open (one class for every open failure, ARCH-POS-13).
+    /// A version or a wrap that does not open (one class for every open failure, ARCH-POS-0013).
     Unreadable,
     /// A node answered fewer versions or epochs than seen before (spec §7 "Recovery").
     Rollback,
@@ -124,7 +124,7 @@ pub trait Net: Send + Sync {
         path: AppPath,
         typed: String,
     ) -> Result<AppSigned, SdkError>;
-    /// `AppCore::verify_pqvault_record_versions`: on a pass every `(msig, version)` the signature names (CTR-UA-74 step 6), `None`
+    /// `AppCore::verify_pqvault_record_versions`: on a pass every `(msig, version)` the signature names (CTR-UA-0074 step 6), `None`
     /// on a refusal.
     async fn verify(
         &self,
@@ -156,7 +156,7 @@ pub trait Net: Send + Sync {
         signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError>;
     /// `AppCore::quote_app_call`: the entry `sig` with `args` (the record's signature empty), paid by `payer`, quoted from the
-    /// gas rows before `signer` signs the record (CLI-SDK-36); never a signing call.
+    /// gas rows before `signer` signs the record (CLI-SDK-0036); never a signing call.
     async fn quote(
         &self,
         chain: &str,
@@ -415,7 +415,7 @@ impl PqVault {
         }
     }
 
-    /// P1 (CLI-PQV-06): `account` a UA key of a PQ kind whose seed set the SDK's authenticated index lists as verified,
+    /// P1 (CLI-PQV-0006): `account` a UA key of a PQ kind whose seed set the SDK's authenticated index lists as verified,
     /// `full` class, 24 words and without the `below-24-words` warning; else `SeedNotPqRooted` (`UaKindNotPq` for a classical
     /// kind), before any other work, any network call or any signature.
     pub async fn p1(&self, account: &KeyRef) -> Result<String> {

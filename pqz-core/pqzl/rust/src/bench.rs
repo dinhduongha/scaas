@@ -35,7 +35,7 @@ const TXB: &[(usize, usize)] = &[
 ];
 
 /// bench relations: R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0, then the R_TXM shapes, then R_TXS, R_TXS0 (op 1 under
-/// PQZL_SPLIT_ID, three-key spec K3-4)
+/// PQZL_SPLIT_ID, three-key spec K3-0004)
 pub const NREL: usize = 8 + TXB.len();
 /// R_TXS's bench index (R_TXS0 the next)
 pub const TXS_REL: usize = 6 + TXB.len();
@@ -408,7 +408,7 @@ impl Bench {
             stmt.push(st);
             wit.push(wt);
         }
-        // setup_txs (K3-4): R_TX's / R_TX0's statement under PQZL_SPLIT_ID with the sender's own v_f and u_f under fresh
+        // setup_txs (K3-0004): R_TX's / R_TX0's statement under PQZL_SPLIT_ID with the sender's own v_f and u_f under fresh
         // (r_f, e1_f, e2_f) from the test RNG reseeded here (state saved and restored); the leg is R_TX's
         let xs0 = xs.0;
         xs.0 = 0x7E57AB1E5B117001;

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="docs/README.md#status-tags"><img alt="Status: core built on test chains only; mainnet not launched" src="https://img.shields.io/badge/status-core%20built%20%C2%B7%20test%20chains%20only-0969da"></a>
-  <a href="docs/decisions.md#ARCH-POS-14"><img alt="Audit: none yet; all cryptographic code is unaudited" src="https://img.shields.io/badge/audit-none%20yet-d1242f"></a>
+  <a href="docs/decisions/ARCH-POS-0014.md"><img alt="Audit: none yet; all cryptographic code is unaudited" src="https://img.shields.io/badge/audit-none%20yet-d1242f"></a>
   <a href="#13-chains-and-families"><img alt="Eight chain families" src="https://img.shields.io/badge/chain%20families-8-8250df"></a>
   <a href="#7-universal-accounts-one-identifier-for-every-kind-of-key"><img alt="Signatures: post-quantum (ML-DSA, Falcon, SLH-DSA)" src="https://img.shields.io/badge/signatures-post--quantum-1a7f37"></a>
 </p>
@@ -273,8 +273,8 @@ flowchart TB
 ```
 
 Every EVM token comes from one base tree: the **kind** is code, the **features** are flags chosen at creation, and
-heavy logic sits in external libraries ([CTR-TOK-21](docs/contracts/token-wrappers.md#CTR-TOK-21),
-[CTR-TOK-24](docs/contracts/token-wrappers.md#CTR-TOK-24)).
+heavy logic sits in external libraries ([CTR-TOK-0021](docs/contracts/token-wrappers.md#CTR-TOK-0021),
+[CTR-TOK-0024](docs/contracts/token-wrappers.md#CTR-TOK-0024)).
 
 <p align="center">
   <img src="docs/assets/token-tree.svg" width="900" alt="EVM token tree: MetaTxBase, then ERC20MetaTx, then MetaTokenBase, then six kinds by code. NORMAL (NormalToken) and WRAPPED (WrappedToken, 1 to 8 legs, the native coin allowed) are built; NORMAL_ZETHER and WRAPPED_ZETHER are built (unaudited); NORMAL_PQZ and WRAPPED_PQZ, the post-quantum confidential kinds, are built (unaudited, SCaaS testnet). Each of the six has a regulated form, kinds 8 to 13, on RegulatedBase with RegulatedLib and ComplianceRegistry, built on EVM (unaudited). External libraries: GovernanceLib, WrappedLib, HederaLib, TradeLib, ZetherLib and the four PQZ libraries (split into four when the PQZ state was redesigned), all built. Features are flags chosen at creation; the combined kinds 6 and 7 (both confidential layers in one token) were dropped and their ids are not reused.">
@@ -285,23 +285,23 @@ heavy logic sits in external libraries ([CTR-TOK-21](docs/contracts/token-wrappe
 
 | Area | Contracts | Built on | Status | Read |
 |---|---|---|---|---|
-| Factory | `OpenFactory` (one factory) | EIP-1167 clones at CREATE3 addresses, each with its chain environment appended to its code ([CTR-TOK-29](docs/contracts/token-wrappers.md#CTR-TOK-29)): shared code, separate data ([section 5](#shared-code)); the version catalogue | BUILT as `OpenFactory` (`createToken`; kinds `NORMAL`, `WRAPPED`, `NORMAL_ZETHER`, `WRAPPED_ZETHER` and `NORMAL_PQZ`, `WRAPPED_PQZ` once enabled (`setKindEnabled`), gated by `PqzSafety`; the six regulated kinds 8–13 off until a release is published and the kind enabled; releases deployed by the factory on versioned envs ([release env](docs/contracts/token-wrappers.md#release-env))); the v1 line `OpenFactoryV1` is in `legacy/p5/`, moved there when the node and clients changed to the new ABI | [token-wrappers](docs/contracts/token-wrappers.md) |
-| Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22), [CTR-MTX-23](docs/contracts/metatx.md#CTR-MTX-23)) | BUILT in the base token tree round: `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the v1 line is in `legacy/` | [metatx](docs/contracts/metatx.md) |
+| Factory | `OpenFactory` (one factory) | EIP-1167 clones at CREATE3 addresses, each with its chain environment appended to its code ([CTR-TOK-0029](docs/contracts/token-wrappers.md#CTR-TOK-0029)): shared code, separate data ([section 5](#shared-code)); the version catalogue | BUILT as `OpenFactory` (`createToken`; kinds `NORMAL`, `WRAPPED`, `NORMAL_ZETHER`, `WRAPPED_ZETHER` and `NORMAL_PQZ`, `WRAPPED_PQZ` once enabled (`setKindEnabled`), gated by `PqzSafety`; the six regulated kinds 8–13 off until a release is published and the kind enabled; releases deployed by the factory on versioned envs ([release env](docs/contracts/token-wrappers.md#release-env))); the v1 line `OpenFactoryV1` is in `legacy/p5/`, moved there when the node and clients changed to the new ABI | [token-wrappers](docs/contracts/token-wrappers.md) |
+| Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022), [CTR-MTX-0023](docs/contracts/metatx.md#CTR-MTX-0023)) | BUILT in the base token tree round: `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the v1 line is in `legacy/` | [metatx](docs/contracts/metatx.md) |
 | Payments | a signed `MetaTransfer` with an `entryRef` (`mtxPay`), or `IERC20Payment.payWithFee`; both emit `PaymentSettled` | `IERC20MetaTx` | BUILT: `MetaTransfer` and `mtxPay` on `MetaTokenBase` | [metatx](docs/contracts/metatx.md) |
-| Token kinds | six kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds), `NormalPqzToken`, `WrappedPqzToken` (the two `*_PQZ` kinds); the combined `*_ZETHER_PQZ` ids 6 and 7 are retired, never reused; each of the six has a regulated form, kinds 8–13 (asset suite row below). Features by flags fixed at creation: payable, mint (on a wrapped kind the hybrid mint under `maxSupply`), burn, adjustable rate, wrap-disable, rescue; freeze, force, pause, allowlist, denylist and moderate on the regulated kinds only ([CTR-TOK-21](docs/contracts/token-wrappers.md#CTR-TOK-21)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT in the base token tree round, with `GovernanceLib` (was `AdminLib`), `WrappedLib`, `HederaLib`; `*_ZETHER` kinds with `ZetherLib` BUILT, unaudited; `*_PQZ` kinds with the four PQZ libraries (`PqzStateLib`, `PqzTransferLib`, `PqzBurnLib`, `PqzViewLib`) BUILT, unaudited, deployed on the SCaaS testnet; since the body-module split ([CTR-TOK-30](docs/contracts/token-wrappers.md#CTR-TOK-30)) no contract is above 65,536 B and each fits one 60 M deploy transaction (about 35 KB; [CTR-GOV-19](docs/decisions.md#ctr-gov-19--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)) | [token-wrappers](docs/contracts/token-wrappers.md) |
+| Token kinds | six kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds), `NormalPqzToken`, `WrappedPqzToken` (the two `*_PQZ` kinds); the combined `*_ZETHER_PQZ` ids 6 and 7 are retired, never reused; each of the six has a regulated form, kinds 8–13 (asset suite row below). Features by flags fixed at creation: payable, mint (on a wrapped kind the hybrid mint under `maxSupply`), burn, adjustable rate, wrap-disable, rescue; freeze, force, pause, allowlist, denylist and moderate on the regulated kinds only ([CTR-TOK-0021](docs/contracts/token-wrappers.md#CTR-TOK-0021)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT in the base token tree round, with `GovernanceLib` (was `AdminLib`), `WrappedLib`, `HederaLib`; `*_ZETHER` kinds with `ZetherLib` BUILT, unaudited; `*_PQZ` kinds with the four PQZ libraries (`PqzStateLib`, `PqzTransferLib`, `PqzBurnLib`, `PqzViewLib`) BUILT, unaudited, deployed on the SCaaS testnet; since the body-module split ([CTR-TOK-0030](docs/contracts/token-wrappers.md#CTR-TOK-0030)) no contract is above 65,536 B and each fits one 60 M deploy transaction (about 35 KB; [CTR-GOV-0019](docs/decisions/CTR-GOV-0019.md)) | [token-wrappers](docs/contracts/token-wrappers.md) |
 | Tradable tokens | `mtxTrade`: the token pulls a signed `TradeOrder` into the DEX named in it | `IERC20MetaTx` | BUILT (`TradeLib`, in the tradable-token and DEX round; the `trade` op and the legacy `MetaTxDex` are in `legacy/p5/`) | [metatx](docs/contracts/metatx.md), [legacy DEX](docs/contracts/dex.md#legacy-metatxdex) |
-| DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2 and v3 by interactions, v3 and v4 through the reference executor), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-20](docs/contracts/dex.md#CTR-DEX-20)) | BUILT (the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
+| DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2 and v3 by interactions, v3 and v4 through the reference executor), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-0020](docs/contracts/dex.md#CTR-DEX-0020)) | BUILT (the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
 | Mandates | `MandateWallet` | `MetaTxBase` + `IERC1271` | BUILT (on `MetaTxBase`, in the mandates and smart-account round) | [mandates](docs/contracts/mandates.md) |
-| Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-10](docs/contracts/accounts.md#CTR-ACC-10)) | BUILT (on `MetaTxBase`, in the mandates and smart-account round) | [accounts](docs/contracts/accounts.md#subjectaccount) |
+| Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-0010](docs/contracts/accounts.md#CTR-ACC-0010)) | BUILT (on `MetaTxBase`, in the mandates and smart-account round) | [accounts](docs/contracts/accounts.md#subjectaccount) |
 | Universal Accounts | the UA registry with one verifier per kind (`smartcontracts/evm/src/ua/UARegistry.sol`; the Zether kind since the Zether keys moved into the registry; the old Zether-only registry is backed up in `smartcontracts/evm/legacy/ua3/`, not built), and the UA ledger in the token base | the signature, multisig, BLS and hash-to-curve libraries | UA registry BUILT and deployed on the SCaaS testnet, the post-quantum signing kinds included; the UA ledger in the token base BUILT, UA receivers and one-step wrap, UA trade orders and DEX legs BUILT; UA-owned mandates and the rest of the UA-paid Zether calls SPECIFIED | [accounts](docs/contracts/accounts.md#universal-account) |
 | Zether | the `*_ZETHER` kinds (`ZetherLayer` + `ZetherLib`), `ZetherStatements`, the transfer, burn and inner-product verifiers, BLS12-381 only (`ZetherTransferVerifier*`, `ZetherBurnVerifier*`, `ZetherInnerProductVerifier*`), `ITransferDisclosure` | `MetaTokenBase`; EIP-196/197 and EIP-2537 precompiles | BUILT, unaudited | [zether](docs/contracts/zether.md) |
-| PQZ (post-quantum Zether) | the `*_PQZ` kinds (`PqzLayer` + the four libraries + `PqzCore`), `PqzCt`, `PqzSafety` (precompile self-test; no chain allowlist), `PqzKeyVerifier` (the `pqz-mlwe` scheme, a PQZ key carried by a post-quantum signing UA) | `MetaTokenBase`, relayed like Zether ([CTR-PQZ-21](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-21)); per token at creation, the `PQZ` precompile (PQZL lattice / PQZH hash-based proofs, [pqz-core](pqz-core/README.md)), live on the SCaaS testnet — public chains once they offer one — or `OFFCHAIN` mode, a verdict signed by the token's verifier UA, which trusts that verifier instead of the proof's soundness ([CTR-PQZ-27](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-27); reference verifier `scaas-pqz-verifier/`) | BUILT, unaudited, deployed on the SCaaS testnet with real PQZL proofs end to end; the multi-recipient transfer (op 7) live in the precompile on the SCaaS testnet since 2026-10-17; `OFFCHAIN` mode BUILT, unaudited | [pq-zero-knowledge](docs/contracts/pq-zero-knowledge.md) |
-| Asset suite | the six regulated kinds 8–13 (`NormalRegulatedToken` … `WrappedPqzRegulatedToken`), `ComplianceRegistry`, `VestingGrant`, `Distribution`, `ExchangeOffer` | one regulated implementation per kind, its base kind plus the regulated bits 5–10, 21 and 22, bit 8 on kinds 8 and 9 only ([CTR-GOV-03](docs/decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature), [CTR-AS-17](docs/contracts/asset-suite.md#CTR-AS-17)); ERC-7201 namespaced storage | the regulated kinds and `ComplianceRegistry` BUILT on EVM, unaudited; `VestingGrant`, `Distribution`, `ExchangeOffer` SPECIFIED | [asset-suite](docs/contracts/asset-suite.md) |
-| PqChat | `PqChat`, `PqChatTopics` | post-quantum chat sessions, epochs, messages, public topics | BUILT on EVM, unaudited; the TreeKEM mode (`groupMode = 1`) SPECIFIED ([CTR-CHAT-26](docs/contracts/pqchat.md#CTR-CHAT-26)) | [pqchat](docs/contracts/pqchat.md) |
+| PQZ (post-quantum Zether) | the `*_PQZ` kinds (`PqzLayer` + the four libraries + `PqzCore`), `PqzCt`, `PqzSafety` (precompile self-test; no chain allowlist), `PqzKeyVerifier` (the `pqz-mlwe` scheme, a PQZ key carried by a post-quantum signing UA) | `MetaTokenBase`, relayed like Zether ([CTR-PQZ-0021](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0021)); per token at creation, the `PQZ` precompile (PQZL lattice / PQZH hash-based proofs, [pqz-core](pqz-core/README.md)), live on the SCaaS testnet — public chains once they offer one — or `OFFCHAIN` mode, a verdict signed by the token's verifier UA, which trusts that verifier instead of the proof's soundness ([CTR-PQZ-0027](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0027); reference verifier `scaas-pqz-verifier/`) | BUILT, unaudited, deployed on the SCaaS testnet with real PQZL proofs end to end; the multi-recipient transfer (op 7) live in the precompile on the SCaaS testnet since 2026-10-17; `OFFCHAIN` mode BUILT, unaudited | [pq-zero-knowledge](docs/contracts/pq-zero-knowledge.md) |
+| Asset suite | the six regulated kinds 8–13 (`NormalRegulatedToken` … `WrappedPqzRegulatedToken`), `ComplianceRegistry`, `VestingGrant`, `Distribution`, `ExchangeOffer` | one regulated implementation per kind, its base kind plus the regulated bits 5–10, 21 and 22, bit 8 on kinds 8 and 9 only ([CTR-GOV-0003](docs/decisions/CTR-GOV-0003.md), [CTR-AS-0017](docs/contracts/asset-suite.md#CTR-AS-0017)); ERC-7201 namespaced storage | the regulated kinds and `ComplianceRegistry` BUILT on EVM, unaudited; `VestingGrant`, `Distribution`, `ExchangeOffer` SPECIFIED | [asset-suite](docs/contracts/asset-suite.md) |
+| PqChat | `PqChat`, `PqChatTopics` | post-quantum chat sessions, epochs, messages, public topics | BUILT on EVM, unaudited; the TreeKEM mode (`groupMode = 1`) SPECIFIED ([CTR-CHAT-0026](docs/contracts/pqchat.md#CTR-CHAT-0026)) | [pqchat](docs/contracts/pqchat.md) |
 | PqVault | `PqVault` | post-quantum encrypted notes and passwords in contract state, on PqChat's epochs and KEM wraps | BUILT on EVM, unaudited | [pqvault](docs/contracts/pqvault.md) |
 | Tender | `SealedBidTender` | commit and reveal with deposits | SPECIFIED | [tender](docs/contracts/tender.md) |
 | Sponsorship | `SponsorshipPool` | opt-in gas sponsorship contract | PLANNED | [sponsorship](docs/node/sponsorship.md) |
-| *Hedera* (tier 3, not eligible) | the EVM contracts with `IS_HEDERA` set, plus `HederaMandateWallet`; the Zether and PQZ kinds refuse a Hedera release | HIP-632 and HTS (precompile `0x167`) behind `IS_HEDERA` | code BUILT and kept unchanged (CTR-TOK-23; owner 2026-11-26); nothing deployed on Hedera | [hedera](docs/networks/hedera.md) |
+| *Hedera* (tier 3, not eligible) | the EVM contracts with `IS_HEDERA` set, plus `HederaMandateWallet`; the Zether and PQZ kinds refuse a Hedera release | HIP-632 and HTS (precompile `0x167`) behind `IS_HEDERA` | code BUILT and kept unchanged (CTR-TOK-0023; owner 2026-11-26); nothing deployed on Hedera | [hedera](docs/networks/hedera.md) |
 
 **Tradable tokens: where they came from.** The first SCaaS code had an `ERC1776Tradeable` token: a trade order signed
 against the token itself (`MtxTradeOrder`: amount, receive token, receive amount, relayer, fee) that only a DEX could
@@ -375,8 +375,8 @@ exist on EVM alone. Aptos, Sui and Solana have no token of their own: they run o
 | [Algorand](docs/networks/algorand.md) | Algorand | Algorand Python | `token` (ARC-200 in boxes, not an ASA) | `mandate`, `dex` (atomic) | `relayfee` + a LogicSig executor | one shared `account` app: ed25519, secp256k1, passkey, `msig` | a UA ledger with lazy records, **no registry**; its UA rounds are open |
 
 Off the EVM the built signed form is `MetaOp` v1: `Relay` on Cosmos, `relay_pay` on Move, `SignedOp` on GRAM, `mtx_*` entries on NEAR and Algorand, host authorization on Soroban. One `MetaCall` and one typed
-`MetaTransfer` with `mtx` names on every family is SPECIFIED ([NET-ALL-26](docs/networks/README.md#NET-ALL-26),
-[NET-ALL-27](docs/networks/README.md#NET-ALL-27), [NET-ALL-28](docs/networks/README.md#NET-ALL-28)).
+`MetaTransfer` with `mtx` names on every family is SPECIFIED ([NET-ALL-0026](docs/networks/README.md#NET-ALL-0026),
+[NET-ALL-0027](docs/networks/README.md#NET-ALL-0027), [NET-ALL-0028](docs/networks/README.md#NET-ALL-0028)).
 
 ---
 
@@ -386,8 +386,8 @@ A SCaaS contract never lets anyone move a user's funds at will. But a token issu
 section says who holds them and how they change hands.
 
 > [!IMPORTANT]
-> **BUILT, EVM only, `UNAUDITED`** (owner rulings [CTR-GOV-01](docs/decisions.md#ctr-gov-01--governancebase-on-every-token-kind-and-the-dex) to
-> [CTR-GOV-32](docs/contracts/token-wrappers.md#CTR-GOV-32)). The regulated implementations are BUILT too, unaudited ([asset suite](docs/contracts/asset-suite.md#2-regulated-controls)); the other families PLANNED.
+> **BUILT, EVM only, `UNAUDITED`** (owner rulings [CTR-GOV-0001](docs/decisions/CTR-GOV-0001.md) to
+> [CTR-GOV-0032](docs/contracts/token-wrappers.md#CTR-GOV-0032)). The regulated implementations are BUILT too, unaudited ([asset suite](docs/contracts/asset-suite.md#2-regulated-controls)); the other families PLANNED.
 > The rules in one place: [docs/contracts/README.md, Governance](docs/contracts/README.md#governance).
 
 ### The model (BUILT)
@@ -405,7 +405,7 @@ and by any third-party contract.
 
 The DEX's owner hands listing (bit 11) and the fee split (bit 12) to holders like any other power; it can transfer or renounce ownership. A wrapped token may also be a
 **hybrid**: its issuer mints unbacked units under a cap fixed at creation, and redemption runs while the reserve lasts, first come
-([CTR-GOV-12](docs/decisions.md#ctr-gov-12--hybrid-underlying-wrap-and-issuer-mint-on-one-token-the-reserve-can-run-out)). A wrapped token refuses a SCaaS leg whose issuer can move balances. A plain
+([CTR-GOV-0012](docs/decisions/CTR-GOV-0012.md)). A wrapped token refuses a SCaaS leg whose issuer can move balances. A plain
 transfer reads no governance slot, pinned on every kind. The complete list of powers is in [docs/contracts/README.md](docs/contracts/README.md#admin-powers-complete-list).
 
 **Every owner and holder is a Universal Account id.** A plain account is its own address as a UA id and calls the contract directly. A derived UA, a post-quantum key or an
@@ -413,7 +413,7 @@ transfer reads no governance slot, pinned on every kind. The complete list of po
 the token or the DEX, which asks the router whom it authenticated. The router has no owner and holds nothing. That is how a threshold of post-quantum keys becomes an owner,
 within the verification budget of [section 7](#7-universal-accounts-one-identifier-for-every-kind-of-key). Router versions
 from the factory's catalogue, picked per release, and creator-supplied routers in a marked opt-in class are SPECIFIED
-([CTR-GOV-32](docs/contracts/token-wrappers.md#CTR-GOV-32)).
+([CTR-GOV-0032](docs/contracts/token-wrappers.md#CTR-GOV-0032)).
 
 ```mermaid
 flowchart LR
@@ -429,12 +429,12 @@ its own gas.
 
 **Regulated tokens (BUILT on EVM, unaudited).** Freeze, forced transfer against a recorded order, pause, a receiver allowlist and a receiver denylist are bits 5–9 of
 the six regulated kinds 8–13 (the allowlist, bit 8, on kinds 8 and 9 only); the plain kinds refuse them at creation ([asset suite](docs/contracts/asset-suite.md#2-regulated-controls)). A plain transfer gains no gas: a regulated token is a separate implementation, one per kind,
-never one per feature ([CTR-GOV-03](docs/decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)). The regulated confidential
+never one per feature ([CTR-GOV-0003](docs/decisions/CTR-GOV-0003.md)). The regulated confidential
 kinds 10–13 follow their own rules: a confidential balance can be frozen but never seized
-([CTR-GOV-17](docs/decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules)). A regulated kind is off on a chain until a release is published and the kind enabled.
+([CTR-GOV-0017](docs/decisions/CTR-GOV-0017.md)). A regulated kind is off on a chain until a release is published and the kind enabled.
 
 **Code size.** The whole record is built on every kind; since the body-module split no contract is above 65,536 B, and each fits one 60 M deploy transaction
-([CTR-GOV-19](docs/decisions.md#ctr-gov-19--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)).
+([CTR-GOV-0019](docs/decisions/CTR-GOV-0019.md)).
 
 Background: the research [docs/research/governance/permission-model.md](docs/research/governance/permission-model.md), its open gaps and the full matrix of what is fixed, set at creation or changeable
 [permission-model-gaps.md](docs/research/governance/permission-model-gaps.md), and how it compares with other systems, weaknesses included [model-comparison.md](docs/research/governance/model-comparison.md).
@@ -476,16 +476,16 @@ never to upgrade it.
 ### Shared code: what it brings
 
 Every SCaaS token is an EIP-1167 clone: a 45-byte proxy with a fixed pointer to its implementation, followed by its chain
-environment as data (about 140 bytes of code in all, [CTR-TOK-29](docs/contracts/token-wrappers.md#CTR-TOK-29)); the clone
-holds only its own balances and settings ([token-wrappers](docs/contracts/token-wrappers.md#CTR-TOK-18)). Subject
+environment as data (about 140 bytes of code in all, [CTR-TOK-0029](docs/contracts/token-wrappers.md#CTR-TOK-0029)); the clone
+holds only its own balances and settings ([token-wrappers](docs/contracts/token-wrappers.md#CTR-TOK-0018)). Subject
 accounts, vesting grants, distributions and the other action contracts are clones too, and large shared logic (the
 regulated module) sits in a library linked once per chain.
 
 | Benefit | Why |
 |---|---|
-| **Cheap to create** | A clone stores about 140 bytes of code instead of tens of kilobytes. Creating a token, its first state and the factory's index record included, measured about 2.2 M gas under Amsterdam's state pricing ([CTR-GOV-23](docs/decisions.md#ctr-gov-23--one-admin-per-contract-a-ua-named-admin-on-every-contract)) |
+| **Cheap to create** | A clone stores about 140 bytes of code instead of tens of kilobytes. Creating a token, its first state and the factory's index record included, measured about 2.2 M gas under Amsterdam's state pricing ([CTR-GOV-0023](docs/decisions/CTR-GOV-0023.md)) |
 | **Light on the chain's nodes** | The implementation's code is stored once per chain — clients keep code by its hash — and each new clone adds about 140 bytes plus its own storage. The one implementation, called by every clone, stays hot in the clients' code caches, and state grows more slowly |
-| **One code base to audit** | Auditing and verifying one implementation covers every clone. A release has one implementation address on every chain; each clone's code is the proxy to it plus that chain's environment, so all clones of a release on one chain share one code hash, which differs from chain to chain ([CTR-TOK-29](docs/contracts/token-wrappers.md#CTR-TOK-29)); anyone can check which code a token runs |
+| **One code base to audit** | Auditing and verifying one implementation covers every clone. A release has one implementation address on every chain; each clone's code is the proxy to it plus that chain's environment, so all clones of a release on one chain share one code hash, which differs from chain to chain ([CTR-TOK-0029](docs/contracts/token-wrappers.md#CTR-TOK-0029)); anyone can check which code a token runs |
 | **Versions without upgrades** | A new version is a new implementation added to the factory's catalogue; it applies only to contracts created after it, and existing clones keep their pointer and their rules |
 
 The cost is one extra `DELEGATECALL` per call (a cold address access the first time in a transaction). The original
@@ -498,7 +498,7 @@ Whether a program can be changed later is **not a property of the chain; it is d
 deployed**. Every platform offers a way to keep an upgrade key: proxies on EVM, an `UpgradeCap` on Sui, a package
 upgrade policy on Aptos, an upgrade authority on Solana, a contract admin on CosmWasm. SCaaS decides:
 
-- **Every program that holds user value is deployed immutable** ([CTR-GEN-02](docs/contracts/README.md#CTR-GEN-02)).
+- **Every program that holds user value is deployed immutable** ([CTR-GEN-0002](docs/contracts/README.md#CTR-GEN-0002)).
   Users verify once what a contract does and can rely on it for good.
 - **New behaviour is a new version, not a patch** (above). A bug fix is a new deployment plus a voluntary migration.
 - **The deploy gate enforces it, in part.** SPECIFIED on every family ([docs/networks/README.md](docs/networks/README.md#deploy-gate)). Built today: the NEAR and Algorand deploy runs fail unless the program is frozen,
@@ -575,7 +575,7 @@ to co-sign at submit time, or it runs through an external forwarder that can swa
 for it.
 
 SCaaS: the subject signs an **intent** — "this operation, on this contract, valid until this time" — and **anyone**
-may execute it later, from their own account ([NET-ALL-02](docs/networks/README.md#NET-ALL-02)). Each contract keeps
+may execute it later, from their own account ([NET-ALL-0002](docs/networks/README.md#NET-ALL-0002)). Each contract keeps
 its own two-dimensional nonce space (a lane and a sequence inside it), so independent operations never wait for each
 other ([section 8](#8-meta-transactions-and-eip-1776)).
 
@@ -635,7 +635,7 @@ and confidential (Zether) keys.
 for, every write to a smart contract, tokens included.** Its signature may come from a native account, a single key
 of any kind, a BLS key, a group or threshold key, or an m-of-n multisig; it is named by a 32-byte id derived from that
 key data or policy: an EOA address generalized to every signature scheme
-([docs/contracts/accounts.md](docs/contracts/accounts.md), CTR-UA-30 in [decisions](docs/decisions.md)).
+([docs/contracts/accounts.md](docs/contracts/accounts.md), CTR-UA-0030 in [decisions](docs/decisions.md)).
 A UA holds its public and its confidential balances under the same id. Reading needs no UA; whatever cannot sign a
 write is not a UA but an attribute of one: a classical Zether key is itself a UA (it signs by Schnorr, and its proof
 authorizes a spend), while a post-quantum PQZ key, which cannot sign, is an attribute of a post-quantum signing UA.
@@ -652,19 +652,19 @@ What makes it work:
 
 - **It is an identifier, not a contract.** Nothing is deployed per user: creating a UA is free and deterministic, and
   the same key data gives the same id on every family with UA ids (EVM, Soroban, NEAR, Algorand)
-  ([CTR-UA-02](docs/contracts/accounts.md#CTR-UA-02)).
+  ([CTR-UA-0002](docs/contracts/accounts.md#CTR-UA-0002)).
 - **Native accounts are used as they are.** An EVM address, a contract account (Safe, `SmartKeyAccount`) or a native
   account of another family is already a UA and never registers. Every other kind registers once per chain, with a
   proof that the registrant holds the key; the registry has no admin and never forgets. NEAR and Algorand have no registry yet: a UA opens there on its first signed operation.
 - **Ids never collide.** Every derived id carries a versioned kind tag and is 32 bytes, so a passkey UA can never equal
   an EVM address or a UA of another kind over the same key
-  ([CTR-UA-03](docs/contracts/accounts.md#CTR-UA-03)).
+  ([CTR-UA-0003](docs/contracts/accounts.md#CTR-UA-0003)).
 - **One key, one purpose.** The same key is never used for two kinds — wallets derive a separate key per kind, and the
   registry refuses a key already registered under another kind
-  ([CTR-UA-10](docs/contracts/accounts.md#CTR-UA-10)).
+  ([CTR-UA-0010](docs/contracts/accounts.md#CTR-UA-0010)).
 - **Each function accepts the kinds it needs.** A payment accepts any signing kind; a classical confidential transfer
   accepts only Zether kinds, a PQ confidential transfer only a post-quantum signer that carries a PQZ key
-  ([CTR-UA-14](docs/contracts/accounts.md#CTR-UA-14)).
+  ([CTR-UA-0014](docs/contracts/accounts.md#CTR-UA-0014)).
 - **An encryption key belongs to one UA.** A Zether key or a PQZ key is registered under one UA only, multisig
   included; a second registration of the same key is refused.
 
@@ -695,11 +695,11 @@ attach verifiable credentials (eKYC) to any account, native or derived — never
 **Rotation and recovery.** A UA is its key data, so a new key is a new UA and funds move to it. Users who need a stable
 address across key changes, guardian recovery, or compatibility with contracts that only understand addresses use the
 optional smart account `SmartKeyAccount` — itself a native contract UA
-([CTR-ACC-09](docs/contracts/accounts.md#CTR-ACC-09)).
+([CTR-ACC-0009](docs/contracts/accounts.md#CTR-ACC-0009)).
 
 **Status, per family.** EVM: the UA registry is BUILT and deployed on the SCaaS testnet (signing, BLS, group, threshold, multisig,
 post-quantum and Zether kinds), with the UA ledger in the token base, UA receivers and wrap and UA
-trade orders. The identity rule above (owner, 2026-10-20, CTR-UA-30) is built: a PQZ key is carried by the PQ signer, the Zether `authRef` is gone and the bn254 Zether line is in `legacy/`
+trade orders. The identity rule above (owner, 2026-10-20, CTR-UA-0030) is built: a PQZ key is carried by the PQ signer, the Zether `authRef` is gone and the bn254 Zether line is in `legacy/`
 ([function → kinds](docs/contracts/accounts.md#function-kinds)). Soroban: registry and ledger BUILT on a local network. NEAR and Algorand: a UA ledger and lazily opened records BUILT, no registry, their UA rounds open, each on its own. Cosmos, Aptos, Sui, GRAM and Solana: base contracts only, no UA yet.
 
 ---
@@ -710,7 +710,7 @@ A **meta-transaction** separates *who authorizes* an operation from *who submits
 **inside the contract itself**, following the design of [EIP-1776](https://github.com/ethereum/EIPs/issues/1776)
 (native meta-transactions with a token fee paid to whoever submits). EIP-1776 never became a final standard;
 SCaaS uses its design deliberately, instead of ERC-2771 forwarders or ERC-4337 bundlers
-([NET-ALL-02](docs/networks/README.md#NET-ALL-02)).
+([NET-ALL-0002](docs/networks/README.md#NET-ALL-0002)).
 
 Why it matters:
 
@@ -729,8 +729,8 @@ Why it matters:
 - **Readable signatures.** EIP-712 typed data: the wallet shows every field instead of 32 opaque bytes.
 
 The signed structures on EVM ([docs/contracts/metatx.md](docs/contracts/metatx.md)): `MetaTransaction` for every
-contract and, on tokens only, the typed `MetaTransfer` ([CTR-MTX-23](docs/contracts/metatx.md#CTR-MTX-23)). Both share
-the lanes, so one signature spends one lane slot whichever struct carries it. Beside them every operation has a **named entry point with its own typed struct and explicit parameters** (`mtxUnwrap`, `mtxCancelOrder`, `mtxConfidentialTransfer*`, …; [CTR-MTX-28](docs/contracts/metatx.md#CTR-MTX-28), [CTR-MTX-29](docs/contracts/metatx.md#CTR-MTX-29)): the wallet shows the operation's own fields. The generic `mtxExecute` / `mtxBatch` / `uaExecute` / `uaBatch` stay for a mixed batch or an operation with no named entry, and the node's job API takes the named entries as explicit JSON ([job-api.md](docs/node/job-api.md#named-entries)).
+contract and, on tokens only, the typed `MetaTransfer` ([CTR-MTX-0023](docs/contracts/metatx.md#CTR-MTX-0023)). Both share
+the lanes, so one signature spends one lane slot whichever struct carries it. Beside them every operation has a **named entry point with its own typed struct and explicit parameters** (`mtxUnwrap`, `mtxCancelOrder`, `mtxConfidentialTransfer*`, …; [CTR-MTX-0028](docs/contracts/metatx.md#CTR-MTX-0028), [CTR-MTX-0029](docs/contracts/metatx.md#CTR-MTX-0029)): the wallet shows the operation's own fields. The generic `mtxExecute` / `mtxBatch` / `uaExecute` / `uaBatch` stay for a mixed batch or an operation with no named entry, and the node's job API takes the named entries as explicit JSON ([job-api.md](docs/node/job-api.md#named-entries)).
 
 | Field | Purpose |
 |---|---|
@@ -752,7 +752,7 @@ relayer paying the gas fee. `MODE_RESTRICT_FEE_RECIPIENT` fixes who receives the
 The signing domain carries `chainId`, the contract and `salt = chain_uid`, so a signature is valid on exactly one chain.
 
 **One model, not yet one form.** On every family a subject signs and a relayer submits from its own account, with the family's own signature formats and replay protection. The forms still differ: `MetaOp` v1 off the EVM,
-one `MetaCall` and `MetaTransfer` SPECIFIED ([NET-ALL-26](docs/networks/README.md#NET-ALL-26), [section 3](#3-contracts-what-is-built-on-what)).
+one `MetaCall` and `MetaTransfer` SPECIFIED ([NET-ALL-0026](docs/networks/README.md#NET-ALL-0026), [section 3](#3-contracts-what-is-built-on-what)).
 
 ---
 
@@ -767,14 +767,14 @@ one `MetaCall` and `MetaTransfer` SPECIFIED ([NET-ALL-26](docs/networks/README.m
   self-relays. It is not in the signed intent and no SCaaS contract sets it or receives it.
 - **Token fee**: a fee the subject **signs inside its intent** (`mode`, `fee`, `feeRecipient`), paid **in the token** to the
   relayer or the bound fee recipient, after the call, in the same transaction
-  ([CTR-MTX-13](docs/contracts/metatx.md#CTR-MTX-13)). Fee modes `NONE`, `PERCENT`, `FIXED`; a fee on an amount is capped
+  ([CTR-MTX-0013](docs/contracts/metatx.md#CTR-MTX-0013)). Fee modes `NONE`, `PERCENT`, `FIXED`; a fee on an amount is capped
   at 1 % of it; a call that moves no amount of the token, or a confidential one, takes an absolute `FIXED` token fee or none
-  ([CTR-MTX-20](docs/contracts/metatx.md#CTR-MTX-20)). Only tokens charge one; every other contract accepts `NONE`
-  ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22)), and the relay fee pays a token fee for such a call through
-  `RelayFeeRouter` ([CTR-MTX-27](docs/contracts/metatx.md#CTR-MTX-27)).
+  ([CTR-MTX-0020](docs/contracts/metatx.md#CTR-MTX-0020)). Only tokens charge one; every other contract accepts `NONE`
+  ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022)), and the relay fee pays a token fee for such a call through
+  `RelayFeeRouter` ([CTR-MTX-0027](docs/contracts/metatx.md#CTR-MTX-0027)).
 
 A relayer pays the gas fee and may earn a token fee: the token fee is how it is paid back, never part of the chain's gas
-fee. A DEX order's trading fee rate is a third, separate thing ([CTR-DEX-17](docs/contracts/dex.md#CTR-DEX-17)).
+fee. A DEX order's trading fee rate is a third, separate thing ([CTR-DEX-0017](docs/contracts/dex.md#CTR-DEX-0017)).
 
 Because authorization and payment are separate, SCaaS can offer every reasonable answer to "who pays?". All of them
 use the same signed intent; only the submitter (who pays the gas fee) and the token-fee fields differ.
@@ -794,8 +794,8 @@ use the same signed intent; only the submitter (who pays the gas fee) and the to
 | **Direct settlement (payee self-relay)** | The payer signs offline and hands the signature to the payee — QR, NFC, message, file. The payee submits it. The signature works like an expiring electronic cheque | Payee | none | BUILT on EVM ([inbound](docs/integration.md#inbound)) |
 | **Payee fee** | The payer signs a payment of `N`; the payee co-signs a token fee from its own balance; one transaction delivers `N` and pays the relayer | Relayer | Payee | BUILT on EVM (`mtxPayWithPayeeFee`, [payee fee](docs/contracts/metatx.md#payee-fee)) |
 | **Gas sponsorship policy** | A node rule such as "inbound to wallet W, value ≥ X ⇒ accept at token fee 0, book the gas fee to account Y" | The sponsor (booked by the relayer) | none | SPECIFIED ([docs/node/sponsorship.md](docs/node/sponsorship.md)); an on-chain sponsorship pool is PLANNED |
-| **Sponsored call of a non-token contract** | A service company relays the user's signed call of, say, a family-tree contract; the contract takes no token fee (`NONE`), the company bills off chain | The service company | none | SPECIFIED ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22)) |
-| **Relay fee** | The payer signs a token payment bound to one call that has no token fee of its own, on any contract; the relayer receives the token ([CTR-MTX-27](docs/contracts/metatx.md#CTR-MTX-27)) | Relayer | The payer, in a token | BUILT on every family |
+| **Sponsored call of a non-token contract** | A service company relays the user's signed call of, say, a family-tree contract; the contract takes no token fee (`NONE`), the company bills off chain | The service company | none | SPECIFIED ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022)) |
+| **Relay fee** | The payer signs a token payment bound to one call that has no token fee of its own, on any contract; the relayer receives the token ([CTR-MTX-0027](docs/contracts/metatx.md#CTR-MTX-0027)) | Relayer | The payer, in a token | BUILT on every family |
 | **Enterprise inbound gateway** | Partners post signed intents to the company's gateway; the company relays them with its own lanes | Company | as the partner's intent signs it (usually none) | BUILT on EVM ([docs/node/gateway.md](docs/node/gateway.md)) |
 
 </details>
@@ -835,7 +835,7 @@ flowchart LR
 | Small transactions are not worth a user's own gas fee | Sponsored (token fee 0) and token-fee models make micro-payments, loyalty points and B2B line items economic |
 | Submission depends on one operator | Any relayer may submit; relayers share intents over the mesh and gossip, so more submitters carry more flow |
 | Trading needs native gas for every order and cancel | Orders and cancels are signatures in an off-chain book; only matches go on chain, several pairs per transaction on EVM, per family elsewhere ([docs/contracts/dex.md](docs/contracts/dex.md)) |
-| A new venue starts with an empty book | On EVM the same signed order also fills against existing AMMs (Uniswap v2, v3 and v4), through several pools or in a cycle, and any surplus above the signed price goes to the signer ([CTR-DEX-20](docs/contracts/dex.md#CTR-DEX-20), [CTR-DEX-21](docs/contracts/dex.md#CTR-DEX-21)) |
+| A new venue starts with an empty book | On EVM the same signed order also fills against existing AMMs (Uniswap v2, v3 and v4), through several pools or in a cycle, and any surplus above the signed price goes to the signer ([CTR-DEX-0020](docs/contracts/dex.md#CTR-DEX-0020), [CTR-DEX-0021](docs/contracts/dex.md#CTR-DEX-0021)) |
 | Existing tokens were not built for gasless use | A wrapper makes any existing token gasless ([docs/contracts/token-wrappers.md](docs/contracts/token-wrappers.md)), so its holders join the flow too |
 
 The result is more participants, more operations per participant and more parties able to submit them — all under
@@ -859,7 +859,7 @@ the same contract rules and the same subject signatures.
   ([docs/node/mesh.md](docs/node/mesh.md), [docs/node/gossip.md](docs/node/gossip.md)). Private chains never leave
   the admitted set.
 - **The only reward is the intent's own token fee.** There is no relayer token, no stake and no protocol subsidy
-  ([NODE-MESH-05](docs/node/mesh.md#NODE-MESH-05)). A sponsor that wants to pay others' gas fees does it by policy or
+  ([NODE-MESH-0005](docs/node/mesh.md#NODE-MESH-0005)). A sponsor that wants to pay others' gas fees does it by policy or
   by an opt-in sponsorship contract.
 
 <p align="center">
@@ -912,14 +912,14 @@ named auditor opens any single transfer.
 > [!WARNING]
 > Zether and PQ Zether are BUILT on EVM and **unaudited**. Zether is open on every chain with EIP-2537 once the kind is enabled (owner ruling 2026-10-31).
 > A PQ Zether token in `PRECOMPILE` mode needs the `PQZ` precompile, on the SCaaS testnet today; in `OFFCHAIN` mode it trusts its named verifier instead and runs on any EVM chain (Hedera refuses both)
-> ([CTR-PQZ-27](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-27)). No other family has either.
+> ([CTR-PQZ-0027](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). No other family has either.
 
 | | Zether (classical) | PQ Zether |
 |---|---|---|
 | Protects | Amounts and balances, against today's attackers | The same, **also against a future quantum computer** — both reading balances later ("harvest now, decrypt later") and forging proofs to mint |
 | Encryption | ElGamal on BLS12-381 | Module-lattice (LWE) encryption |
 | Proofs | Σ-protocol + two Bulletproofs range proofs | One lattice proof (LNP22) per operation, verified by a native precompile (`PRECOMPILE` mode) or attested by the token's verifier UA (`OFFCHAIN` mode) |
-| Authorization | The Zether key UA itself (Schnorr by `x`, the proof authorizes a spend) | The post-quantum signing UA that carries the PQZ key: ML-DSA-65 by default, or a multisig whose non-PQ weight is below the threshold (CTR-UA-30) |
+| Authorization | The Zether key UA itself (Schnorr by `x`, the proof authorizes a spend) | The post-quantum signing UA that carries the PQZ key: ML-DSA-65 by default, or a multisig whose non-PQ weight is below the threshold (CTR-UA-0030) |
 | Gas per transfer | ≈ 3.6–4.0 M (measured on BLS12-381, one recipient) | ≈ 2.8 M (estimate; calldata-bound, ≈ 77 KB per transfer) |
 | Gasless | Yes — `IERC20MetaTx` envelope, public token fee | Yes — the same envelope, plus a post-quantum payer |
 | Where | Every EVM chain with EIP-2537 (BLS12-381), kind enabled per chain (owner ruling 2026-10-31) | `PRECOMPILE` mode: any chain whose `PQZ` precompile passes the self-test (today the SCaaS testnet; no chain-id lock, owner ruling 2026-10-31); `OFFCHAIN` mode: any EVM chain |
@@ -945,7 +945,7 @@ SCaaS groups chains into **eight families** (the owner's taxonomy, [docs/network
 | [NEAR](docs/networks/near.md) | NEAR | WASM (Rust, near-sdk) | `MetaOp` v1 in Borsh, checked by the NEP-141 token against SCaaS key records |
 | [Algorand](docs/networks/algorand.md) | Algorand | AVM (Algorand Python) | `MetaOp` v1 in ARC-4, ARC-200 in boxes, one shared `account` app |
 
-**EVM chains come in three tiers** ([NET-EVM-20](docs/networks/evm.md#NET-EVM-20), owner 2026-11-26; tier 1 in bold, tier 3 in
+**EVM chains come in three tiers** ([NET-EVM-0020](docs/networks/evm.md#NET-EVM-0020), owner 2026-11-26; tier 1 in bold, tier 3 in
 italics):
 
 1. **Tier 1, supports Glamsterdam: the SCaaS testnet and Sepolia.** The contract set deploys today.
@@ -962,7 +962,7 @@ nothing is deployed on Hedera. HCS (Hedera Consensus Service) is outside the EVM
 
 Other EVM chains can be added as chain profiles. Finality, signing domains, passkeys and the availability of each feature
 per family: [docs/networks/README.md](docs/networks/README.md). Every contract an EVM deploy leaves on a remote chain is
-source-verified on that chain's explorer (Blockscout, Etherscan v2 or Sourcify; [NET-EVM-12](docs/networks/evm.md#NET-EVM-12)).
+source-verified on that chain's explorer (Blockscout, Etherscan v2 or Sourcify; [NET-EVM-0012](docs/networks/evm.md#NET-EVM-0012)).
 
 **Deployment shapes:** public chains (your relayer, partners' and open relayers serve the same contracts); a private
 or permissioned chain (your nodes and admitted peers only); a consortium (each member runs a node)
@@ -1027,7 +1027,7 @@ flowchart LR
 | Wrappers | No underlying, one underlying at a numerator/denominator rate, several underlyings with a rate each | — | The same shapes as two kinds (`NormalToken`, `WrappedToken` with 1–8 legs) with fixed or adjustable rates; basket legs fixed at creation; optional confidential variants (`*_ZETHER`, `*_PQZ`) |
 | Factory | A factory with `new`, one wrapper per underlying | — | An open factory of immutable EIP-1167 clones and a version catalogue |
 | Code reuse | Every wrapper deployed with its full code | — | The requirements note asked to "share code through delegation, keep separate data, support several versions": clones `DELEGATECALL` one fixed implementation per version ([section 5](#shared-code)) |
-| `approve` | Only contracts may call `approve` (code-size check) | The same rule, also on the NFT | Only a contract may call `approve`, decided by explicit rules instead of a code-size guess ([CTR-TOK-01](docs/contracts/token-wrappers.md#CTR-TOK-01)) |
+| `approve` | Only contracts may call `approve` (code-size check) | The same rule, also on the NFT | Only a contract may call `approve`, decided by explicit rules instead of a code-size guess ([CTR-TOK-0001](docs/contracts/token-wrappers.md#CTR-TOK-0001)) |
 | Trading | — | `ERC1776Tradeable` + `Dex`: one taker against several makers, partial fills, refunds of the unmatched part, at least 50 % of the wanted amount, a fee per side | `TradeOrder` (the old `MtxTradeOrder` fields) pulled only into the named DEX; one taker against many makers per call, resting orders filled in parts or immediate orders refunded; a 50 % minimum fill; the same orders fill against AMMs through `mtxExchange` ([section 3](#3-contracts-what-is-built-on-what)) |
 | A contract receiving tokens | — | `ERC1776Holder` pulls a signed transfer into itself | Any contract can be the recipient of a signed `pay` or transfer |
 | NFTs | — | `ERC1776Nft721`: `safeTransferFrom` by meta-transaction | PLANNED with the asset suite ([asset-suite](docs/contracts/asset-suite.md)) |
@@ -1045,14 +1045,14 @@ flowchart LR
 - **A meta-transaction shaped like a token transfer is too narrow.** `to` and `value` meant nothing for a call such
   as "add a person to a family tree", and a contract without a balance could not even take the fee. The signed call is
   now generic (`MetaTransaction`, any SCaaS contract), and a transfer is its typed special case (`MetaTransfer`)
-  ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22)).
+  ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022)).
 - **One nonce per account is a queue.** A single stuck signature blocks every later one. Two-dimensional nonces came
   in with the second prototype and are now the rule on every family
-  ([NET-ALL-02](docs/networks/README.md#NET-ALL-02)).
+  ([NET-ALL-0002](docs/networks/README.md#NET-ALL-0002)).
 - **Guessing "is this an ordinary account?" from code size fails**: a contract under construction has no code yet,
   and an account delegated with EIP-7702 has a few bytes of code but is still a key holder. The contract-only spender
   rule now names each case and its treatment; since the 2026-10-30 rulings a 7702 account signs by its own key only and
-  cannot call SCaaS directly while delegated ([CTR-UA-24](docs/contracts/accounts.md#CTR-UA-24)).
+  cannot call SCaaS directly while delegated ([CTR-UA-0024](docs/contracts/accounts.md#CTR-UA-0024)).
 - **A signed-message prefix shows 32 opaque bytes to the user.** EIP-712 shows every field.
 - **An owner on every token is an admin key over balances.** Prototype owners, admin moves and rescue functions are
   gone. A wrapper owned by its factory could not even be configured. A token's owner is optional and bounded, and flags can only be cleared ([section 4](#4-governance-who-holds-which-power)).
@@ -1073,11 +1073,11 @@ flowchart LR
 | `smartcontracts/` | On-chain code by family: `evm/` (Foundry; the SCaaS testnet and the public chain profiles; the Hedera code behind `IS_HEDERA`), `move/{aptos,sui}`, `soroban/`, `cosmos/`, `ton/` (GRAM, formerly TON), `solana/`, `near/`, `algorand/`, `vectors/`; `scripts/{build,test,deploy,devnet}.sh <family>`. See [`smartcontracts/README.md`](smartcontracts/README.md), [`smartcontracts/evm/README.md`](smartcontracts/evm/README.md) and [docs/contracts/](docs/contracts/README.md) |
 | `scaas-node/` | Rust relayer node: gateway, submit lanes, indexer, admin, mesh. See [`scaas-node/README.md`](scaas-node/README.md) and [docs/node/](docs/node/README.md) |
 | `clients/` | Everything that runs on the user's side: `clientkeys/` (browser signers: passkey, seed vault, Zether keys; [signers-clientkeys.md](docs/clients/signers-clientkeys.md)), `zether-prover/` (Rust/WASM prover for Zether proofs, balance reading and disclosure; [zether.md](docs/contracts/zether.md)), and the Universal Account identity libraries `ua-rs/` (Rust), `ua-c/` (C), `ua-cxx/` (C++), `ua-qt/` (QML), `ua-dart-frb/` (Dart over Rust), `ua-py/`, `ua-go/`, `ua-cs/` (C#) and `ua-dart/` (pure Dart) ([ua-libraries.md](docs/clients/ua-libraries.md)); `scaas-sdk/` (the one API apps call, with generated bindings for Dart, C++, C#, Python, Kotlin, Swift, JS / TS, Java and Go; [scaas-sdk.md](docs/clients/scaas-sdk.md)), `scaas-rpc/` (endpoint lists, failover and majority reads; [scaas-rpc.md](docs/clients/scaas-rpc.md)), `scaas-cli/` (the command line `scaas`), `scaas-ct/` (a constant-time scalar ladder), `scaas-profile/` (the user-profile store below the SDK; [scaas-sdk.md](docs/clients/scaas-sdk.md) §12), and the app cores `pqchat-core/` ([pqchat-core.md](docs/clients/pqchat-core.md)) and `pqvault-core/`. The console and dApp `app/` (React + Vite) is SPECIFIED ([app.md](docs/clients/app.md)) |
-| `scaas-pqz-verifier/` | The reference PQZ verifier (off-chain) for `OFFCHAIN`-mode tokens ([CTR-PQZ-27](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-27)). See [`scaas-pqz-verifier/README.md`](scaas-pqz-verifier/README.md) |
+| `scaas-pqz-verifier/` | The reference PQZ verifier (off-chain) for `OFFCHAIN`-mode tokens ([CTR-PQZ-0027](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). See [`scaas-pqz-verifier/README.md`](scaas-pqz-verifier/README.md) |
 | `pqz-core/` | The post-quantum proof engine: `pqzl`, `pqzh`, the statements, the FFI and the node plugin. See [`pqz-core/README.md`](pqz-core/README.md) |
 | `docs/` | Product docs — start at [`docs/README.md`](docs/README.md). Check: `python3 scripts/docs_check.py check` |
 | `vendor/` | Third-party sources, unedited and not in git: `falcon-rs-0.4.0` with the `falcon-rs-0.3.1` its feature `round3` re-exports (`ua-rs`'s one Falcon, native and wasm32), fetched at their pins and checked by `scripts/vendor.sh install` / `check`. See [`vendor/README.md`](vendor/README.md) |
-| `scripts/` | [`capped`](scripts/capped): run a heavy build in a 4 GB systemd scope, at most three at a time machine-wide (`CAPPED_SLOTS`); [`docs_check.py`](scripts/docs_check.py): the docs checker; [`size_gate.py`](scripts/size_gate.py): the contract size gate; [`mutant_guard.py`](scripts/mutant_guard.py): the mutant runners' guard ([ARCH-POS-23](docs/decisions.md#ARCH-POS-23)) |
+| `scripts/` | [`capped`](scripts/capped): run a heavy build in a 4 GB systemd scope, at most three at a time machine-wide (`CAPPED_SLOTS`); [`docs_check.py`](scripts/docs_check.py): the docs checker; [`size_gate.py`](scripts/size_gate.py): the contract size gate; [`mutant_guard.py`](scripts/mutant_guard.py): the mutant runners' guard ([ARCH-POS-0023](docs/decisions/ARCH-POS-0023.md)) |
 
 </details>
 
@@ -1097,15 +1097,15 @@ the **gas fee** (the submitter) and, where there is one, who pays a **token fee*
 take a token fee in the token itself; contracts outside the token set (`MandateWallet`, `SmartKeyAccount`, a registry on
 `MetaTxBase`) take no token fee on chain, so whoever relays their calls pays the gas fee and bills off chain, if at all, or
 the payer adds a relay fee
-([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22), [CTR-MTX-27](docs/contracts/metatx.md#CTR-MTX-27)).
+([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022), [CTR-MTX-0027](docs/contracts/metatx.md#CTR-MTX-0027)).
 
 **Templates.** Every use case, commercial contracts included (escrow with an arbiter, milestone service contracts,
 sale with delivery, leases, installment loans, subscriptions, revenue sharing), is meant to ship as a template: an
 implementation deployed once per chain, from which anyone creates an instance with their own parameters as an
 EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-transaction — the pattern of today's
 `OpenFactory.createToken` and `createDex` ([factory](docs/contracts/token-wrappers.md#factory),
-[CTR-DEX-24](docs/contracts/dex.md#CTR-DEX-24)). Off-chain presets are only parameter sets for those factories
-([CTR-AS-14](docs/contracts/asset-suite.md#CTR-AS-14)). A template library beyond tokens and the DEX is PLANNED
+[CTR-DEX-0024](docs/contracts/dex.md#CTR-DEX-0024)). Off-chain presets are only parameter sets for those factories
+([CTR-AS-0014](docs/contracts/asset-suite.md#CTR-AS-0014)). A template library beyond tokens and the DEX is PLANNED
 (owner, 2026-10-12).
 
 **Further reading.**
@@ -1133,7 +1133,7 @@ EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-tran
 
 | Use case | How SCaaS maps it | Who can pay the fee | Status |
 |---|---|---|---|
-| **Loyalty and cashback for supermarkets and store chains** | The chain issues points as a `NORMAL` token with its own minter ([loyalty template](docs/contracts/asset-suite.md#templates)). Members receive and spend points without holding any native coin; the store's relayer pays the gas at token fee 0, and one atomic `mtxBatchTransfer` carries many signed credits ([CTR-MTX-24](docs/contracts/metatx.md#CTR-MTX-24)). Campaign payouts as a `Distribution` are specified | The store's relayer at token fee 0; or the member, as a token fee in points | BUILT; `Distribution` SPECIFIED |
+| **Loyalty and cashback for supermarkets and store chains** | The chain issues points as a `NORMAL` token with its own minter ([loyalty template](docs/contracts/asset-suite.md#templates)). Members receive and spend points without holding any native coin; the store's relayer pays the gas at token fee 0, and one atomic `mtxBatchTransfer` carries many signed credits ([CTR-MTX-0024](docs/contracts/metatx.md#CTR-MTX-0024)). Campaign payouts as a `Distribution` are specified | The store's relayer at token fee 0; or the member, as a token fee in points | BUILT; `Distribution` SPECIFIED |
 | **Prepaid points (PPP, like gift-card points) used for payment** | A wrapper of a stablecoin at a fixed rate (say 1 USDC → 100 points) is a prepaid point backed by its own reserve ([rates](docs/contracts/token-wrappers.md#rates)). Customers pay merchants with a signed `mtxPay` that carries the payment reference ([section 8](#8-meta-transactions-and-eip-1776)). The voucher template, where expiry is the end of a closable redemption offer, is specified ([templates](docs/contracts/asset-suite.md#templates)) | The merchant (payee fee, or it submits the customer's signed payment itself); the issuer's relayer at token fee 0; or the customer, in points | BUILT; voucher redemption SPECIFIED |
 | **Virtual points in games** | In-game points are a `NORMAL` token minted by the game's own contract or treasury; players sign gasless and the game's relayer pays the gas. In-game items as NFTs (ERC-721/1155 with meta-transactions) are planned ([asset suite](docs/contracts/asset-suite.md#templates); the multi-token kind under study: [NFT research](docs/research/2026-11-24-nft-multi-token.md)) | The game's relayer at token fee 0; or the player, in points | BUILT (points); NFTs PLANNED |
 | **Item and credit economies: conversion recipes that burn some tokens and mint others (games, stamps, bundles; no NFTs needed)** | Every kind of item or credit is its own `decimals 0` `NORMAL` token, and one unit is one item: a holder's inventory is simply its balances. A **recipe** burns given amounts of some tokens and mints given amounts of others — in general m·X + n·Y + … → k·Z (+ l·W …), any number of inputs and outputs — and recipes compose into a **multi-level graph**: an output of one recipe is an input of the next, so tiers chain (in a game: 3 stone axes → 1 iron axe, then iron axe + 2 iron ingots → steel axe; or wood + ore → tool → better tool). The same shape covers merging (many low-value units into one of higher value), splitting (a bundle into single units, a large voucher into small ones), plain exchanges between kinds, and uses outside games (10 stamps → 1 reward, a season pass → its single visits). Optional conditions fit it too: a catalyst that must be held but is not burned, a random output, cooldowns, per-holder limits, an expiry. Because any token in the graph can be both produced and consumed, every token of the set is created with both `MINTABLE` and `BURNABLE`, and the recipe contract the operator deploys holds the minter role on all of them (the role is a set: the game server or shop can hold it too); a conversion takes the holder's signed transfers of the inputs, burns them and mints the outputs in one transaction — whole or not at all, several recipe steps in a row included — and the recipe table it enforces is public. The table must be checked for loops that create value from nothing (X → Y → X ending with more X than it started with); the contract can refuse such tables by requiring the recipe graph to be acyclic or value-weighted. Holders trade or swap items on a `SCaaSDex` market or by direct signed transfers, without native coin. Units of one kind are interchangeable; an item that needs its own identity or stats (a numbered or worn sword) needs an NFT, which is PLANNED. The recipe contract and its recipe format are not specified; a step-by-step guide for game builders is [docs/guides/item-economies.md](docs/guides/item-economies.md) | The operator's relayer at token fee 0; or the holder, as a token fee in one of the tokens; DEX trades: the trader's signed order fee | Tokens with mint and burn BUILT; DEX BUILT on EVM; recipe contract NOT SPECIFIED; NFTs PLANNED |
@@ -1148,11 +1148,11 @@ EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-tran
 
 | Use case | How SCaaS maps it | Who can pay the fee | Status |
 |---|---|---|---|
-| **Payroll and commissions in batches** | The employer signs one payment per payee, each with its own `entryRef`, and a relayer lands the run in one atomic `mtxBatchTransfer` ([CTR-MTX-24](docs/contracts/metatx.md#CTR-MTX-24)). Every item carries its own signature; a `SmartKeyAccount` payer covers the whole run with one signature over a Merkle root of the digests ([CTR-ACC-02](docs/contracts/accounts.md#CTR-ACC-02)) | The employer: its relayer at token fee 0, or self-paid | BUILT |
+| **Payroll and commissions in batches** | The employer signs one payment per payee, each with its own `entryRef`, and a relayer lands the run in one atomic `mtxBatchTransfer` ([CTR-MTX-0024](docs/contracts/metatx.md#CTR-MTX-0024)). Every item carries its own signature; a `SmartKeyAccount` payer covers the whole run with one signature over a Merkle root of the digests ([CTR-ACC-0002](docs/contracts/accounts.md#CTR-ACC-0002)) | The employer: its relayer at token fee 0, or self-paid | BUILT |
 | **Recurring collection and direct debit (utilities, tuition, subscriptions)** | The payer deposits into its `MandateWallet` and makes the biller the delegate, with the biller's account as payee, per-payment and per-period caps and an expiry; the biller signs each `payUnderMandate` with its own `entryRef`, and the payer can revoke at any time ([mandates](docs/contracts/mandates.md)) | The biller's relayer (the wallet takes no token fee on chain); or the payer, self-paid | BUILT |
-| **Deposit, then withdraw a fixed amount per period (allowance, pension-like payout, savings plan, vesting, subscription budget)** | Two parts fit. A `VestingGrant` is one funded contract per grant whose linear schedule with a step `interval` (or up to 16 tranches) releases a fixed amount per interval; anyone may call `release()`, which pays only the beneficiary, and the grantor can take back the unvested part only if the grant was made revocable ([CTR-AS-10](docs/contracts/asset-suite.md#CTR-AS-10)). A `MandateWallet` is the revocable variant: the owner deposits, and a delegate (who may pay to its own address if the owner approves it as payee) pays up to `maxPerPeriod` per period until an expiry; unused budget does not carry over, and the owner can revoke or pay out by hand at any time ([mandates](docs/contracts/mandates.md)). An open-ended plan topped up over time is not specified | Grant: whoever calls `release()` — the grantor's relayer, any relayer or the beneficiary. Mandate: the delegate's or payee's relayer, or the owner, self-paid | `MandateWallet` BUILT; `VestingGrant` SPECIFIED; open-ended plan NOT SPECIFIED |
+| **Deposit, then withdraw a fixed amount per period (allowance, pension-like payout, savings plan, vesting, subscription budget)** | Two parts fit. A `VestingGrant` is one funded contract per grant whose linear schedule with a step `interval` (or up to 16 tranches) releases a fixed amount per interval; anyone may call `release()`, which pays only the beneficiary, and the grantor can take back the unvested part only if the grant was made revocable ([CTR-AS-0010](docs/contracts/asset-suite.md#CTR-AS-0010)). A `MandateWallet` is the revocable variant: the owner deposits, and a delegate (who may pay to its own address if the owner approves it as payee) pays up to `maxPerPeriod` per period until an expiry; unused budget does not carry over, and the owner can revoke or pay out by hand at any time ([mandates](docs/contracts/mandates.md)). An open-ended plan topped up over time is not specified | Grant: whoever calls `release()` — the grantor's relayer, any relayer or the beneficiary. Mandate: the delegate's or payee's relayer, or the owner, self-paid | `MandateWallet` BUILT; `VestingGrant` SPECIFIED; open-ended plan NOT SPECIFIED |
 | **Pocket money and household spending** | A parent funds a `MandateWallet` per child and makes the child's key its delegate, with a weekly cap, a per-payment cap and payees limited to approved shops; the parent can revoke at any time ([mandates](docs/contracts/mandates.md)) | The shop, submitting the child's signed payment; or the parent's relayer | BUILT |
-| **Multi-party split settlement (marketplace, food delivery, tax remittance to the state)** | The buyer signs one payment per party — seller, rider, platform, tax authority — each with its own `entryRef`, and a relayer lands them in one atomic `mtxBatchTransfer`, so all parts settle or none ([CTR-MTX-24](docs/contracts/metatx.md#CTR-MTX-24)). Computing the shares or the tax, enforcing the split and reconciling with the authority are not specified | The platform's relayer at token fee 0; or the buyer, as a token fee | Batch BUILT; split and tax rules NOT SPECIFIED |
+| **Multi-party split settlement (marketplace, food delivery, tax remittance to the state)** | The buyer signs one payment per party — seller, rider, platform, tax authority — each with its own `entryRef`, and a relayer lands them in one atomic `mtxBatchTransfer`, so all parts settle or none ([CTR-MTX-0024](docs/contracts/metatx.md#CTR-MTX-0024)). Computing the shares or the tax, enforcing the split and reconciling with the authority are not specified | The platform's relayer at token fee 0; or the buyer, as a token fee | Batch BUILT; split and tax rules NOT SPECIFIED |
 | **Sales: the seller pays the fee to receive a CBDC or stablecoin** | Payee fee: the buyer signs a payment of `N`, the seller co-signs a fee from its own balance, and one transaction delivers `N` and pays the relayer ([payee fee](docs/contracts/metatx.md#payee-fee)). Or the seller submits the buyer's signed payment itself and pays the gas. A stablecoin takes part through a SCaaS wrapper; a CBDC token needs a regulated kind | The seller: payee fee, or payee self-relay | BUILT on EVM; regulated kinds BUILT, unaudited |
 | **Cross-border buying, selling and payment through licensed deposit and withdrawal gateways** | The parts: 1:1 stablecoin wrappers that holders wrap and unwrap against the reserve ([token-wrappers](docs/contracts/token-wrappers.md)), gasless payments with references, and an enterprise inbound gateway a licensed company can run ([gateway](docs/node/gateway.md)). The bank side — deposits, withdrawals, licensing and customer checks — is not specified | The licensed company (gateway, token fee 0); or the customer, as a token fee in the wrapper token | NOT SPECIFIED (parts BUILT) |
 | **Micro-insurance payouts and social benefits** | An insurer or agency pays claims or benefits in a `mtxBatchTransfer` to people who hold only a passkey: a `SmartKeyAccount` with P-256 passkeys and guardian recovery, or a `webauthn-p256` UA on the UA ledger ([accounts](docs/contracts/accounts.md#subjectaccount)). Recipients spend without native coin. Claim, eligibility and payout rules are not specified | The insurer or agency, at token fee 0; when recipients spend: the merchant, or a token fee | Batch, `SmartKeyAccount` and passkey UA BUILT on EVM; claim rules NOT SPECIFIED |
@@ -1164,7 +1164,7 @@ EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-tran
 
 | Use case | How SCaaS maps it | Who can pay the fee | Status |
 |---|---|---|---|
-| **Escrow and deposits (rent, car rental, bookings)** | Holding a deposit and releasing it to either side, by both parties or an arbiter, needs an escrow contract; none is specified, and the asset suite leaves escrow with an arbiter out of its scope ([scope](docs/contracts/asset-suite.md#scope)). The parts: the deposit is a signed payment with a reference, and the contract would be a `MetaTxBase` contract like the mandate wallet ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22)) | The landlord or rental company's relayer; or the depositor, as a token fee | NOT SPECIFIED (parts BUILT) |
+| **Escrow and deposits (rent, car rental, bookings)** | Holding a deposit and releasing it to either side, by both parties or an arbiter, needs an escrow contract; none is specified, and the asset suite leaves escrow with an arbiter out of its scope ([scope](docs/contracts/asset-suite.md#scope)). The parts: the deposit is a signed payment with a reference, and the contract would be a `MetaTxBase` contract like the mandate wallet ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022)) | The landlord or rental company's relayer; or the depositor, as a token fee | NOT SPECIFIED (parts BUILT) |
 | **Milestone service contracts, sale with delivery, leases, installment loans, revenue sharing** | Parts exist: tranches released by an `approver` (a milestone `VestingGrant`), installments and subscriptions by mandate, revenue shares as a `Distribution` to holders of a share token ([asset suite](docs/contracts/asset-suite.md)). No contract or template for any of them is specified | The party that relays — usually the seller, lessor or lender, at token fee 0; payers may add a token fee | Mandates BUILT; `VestingGrant`, `Distribution` SPECIFIED; the contracts NOT SPECIFIED |
 
 </details>
@@ -1174,7 +1174,7 @@ EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-tran
 
 | Use case | How SCaaS maps it | Who can pay the fee | Status |
 |---|---|---|---|
-| **Passwordless accounts that survive a lost device** | A `SmartKeyAccount` holds WebAuthn P-256 passkeys beside secp256k1 keys; when a device is lost, the guardian adds a new key after a 2-day delay that any existing key can cancel ([CTR-ACC-03](docs/contracts/accounts.md#CTR-ACC-03)). A passkey can also be a UA on its own (`webauthn-p256`), but a single-key UA has no recovery: a new key is a new UA; an `msig` UA over several passkeys, with a threshold below their total weight, survives the loss of one ([section 7](#7-universal-accounts-one-identifier-for-every-kind-of-key)) | The service's relayer (account calls take no token fee on chain); for payments: the user in the token, or the payee | `SmartKeyAccount`, passkey and `msig` UAs BUILT on EVM |
+| **Passwordless accounts that survive a lost device** | A `SmartKeyAccount` holds WebAuthn P-256 passkeys beside secp256k1 keys; when a device is lost, the guardian adds a new key after a 2-day delay that any existing key can cancel ([CTR-ACC-0003](docs/contracts/accounts.md#CTR-ACC-0003)). A passkey can also be a UA on its own (`webauthn-p256`), but a single-key UA has no recovery: a new key is a new UA; an `msig` UA over several passkeys, with a threshold below their total weight, survives the loss of one ([section 7](#7-universal-accounts-one-identifier-for-every-kind-of-key)) | The service's relayer (account calls take no token fee on chain); for payments: the user in the token, or the payee | `SmartKeyAccount`, passkey and `msig` UAs BUILT on EVM |
 | **Multi-signature spending approval for a company** | Large payments need a quorum: an `msig` UA (a weighted threshold over up to 16 members of any signing kind) or a FROST t-of-n / MuSig2 n-of-n group key whose one signature the chain checks once; a Safe already signs through ERC-1271. Small everyday spends go through a `MandateWallet` delegate within its caps ([mandates](docs/contracts/mandates.md)) | The company's relayer at token fee 0; or self-paid | Safe, mandates, `msig`, FROST and MuSig2 UAs BUILT on EVM |
 | **AI agents spending on a user's behalf** | The agent holds the delegate key of the user's `MandateWallet`: it pays only approved payees, within per-payment and per-period caps, until the expiry, and the user revokes at once. Several delegates per token, per-payee caps, a co-sign threshold and an MCP adapter are a research direction only ([node-ai-agents](docs/research/node-ai-agents.md)) | The merchant or the agent platform's relayer; or the owner, self-paid | `MandateWallet` BUILT; agent features NOT SPECIFIED (research) |
 
@@ -1222,9 +1222,9 @@ EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-tran
 
 | Use case | How SCaaS maps it | Who can pay the fee | Status |
 |---|---|---|---|
-| **Family tree (permanently stored data)** | A family-tree registry built on `MetaTxBase` stores every record in full on chain — people, names, dates, relations and their changes — so the tree outlives any company or server. Members sign calls such as `addPerson` without holding a native coin; a service company relays them, pays the gas and bills off chain ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22)). This use case deliberately departs from the platform's default of no personal data on chain ([data protection](docs/architecture.md#data-protection)): what is written can never be erased, and on a public chain anyone can read it, so a deployment needs the consent of the living people it records; a private chain limits who can read the tree | The service company (sponsored call, SPECIFIED); or a member, self-paid | `MetaTxBase` BUILT; sponsored call SPECIFIED; the registry itself NOT SPECIFIED |
-| **Provenance and traceability on a public chain (farm to table, medicines, luxury goods, certificates of origin)** | A provenance registry built on `MetaTxBase` records signed events per batch — harvested, processed, tested, shipped, sold — so a buyer can check a product's history without trusting the brand's server. Producers and inspectors sign gaslessly; the brand or a service company relays and pays ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22)). Product data (batch, origin, test results, certificates) is not personal data and can be stored in full or as hashes of off-chain documents; names of people stay off chain by default ([data protection](docs/architecture.md#data-protection)) | The brand or a service company (sponsored call, SPECIFIED); or a producer, self-paid | `MetaTxBase` BUILT; sponsored call SPECIFIED; the registry itself NOT SPECIFIED |
-| **Long-lived, quantum-resistant records** | Records that must stay valid for decades (titles, diplomas, contracts, minutes) are signed with post-quantum UA kinds — ML-DSA, or the hash-based SLH-DSA as a backup if lattice assumptions fall — so a future quantum computer cannot forge them ([CTR-UA-23](docs/contracts/accounts.md#CTR-UA-23)). The verifiers are built but unaudited (labelled so; an audit is not a deploy gate on the test chains, owner 2026-10-31; the AI audit of [ARCH-POS-14](docs/decisions.md#ARCH-POS-14) comes before SCaaS mainnet 22777) and costly in Solidity (ML-DSA-44 ≈ 4.1 M gas on the registry's cached expanded key, 11.4 M on the plain FIPS 204 key, measured); the record contract is not specified | The record keeper (sponsored call, SPECIFIED); or the signer, self-paid | PQ verifiers and kinds BUILT on EVM, unaudited; record contract NOT SPECIFIED |
+| **Family tree (permanently stored data)** | A family-tree registry built on `MetaTxBase` stores every record in full on chain — people, names, dates, relations and their changes — so the tree outlives any company or server. Members sign calls such as `addPerson` without holding a native coin; a service company relays them, pays the gas and bills off chain ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022)). This use case deliberately departs from the platform's default of no personal data on chain ([data protection](docs/architecture.md#data-protection)): what is written can never be erased, and on a public chain anyone can read it, so a deployment needs the consent of the living people it records; a private chain limits who can read the tree | The service company (sponsored call, SPECIFIED); or a member, self-paid | `MetaTxBase` BUILT; sponsored call SPECIFIED; the registry itself NOT SPECIFIED |
+| **Provenance and traceability on a public chain (farm to table, medicines, luxury goods, certificates of origin)** | A provenance registry built on `MetaTxBase` records signed events per batch — harvested, processed, tested, shipped, sold — so a buyer can check a product's history without trusting the brand's server. Producers and inspectors sign gaslessly; the brand or a service company relays and pays ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022)). Product data (batch, origin, test results, certificates) is not personal data and can be stored in full or as hashes of off-chain documents; names of people stay off chain by default ([data protection](docs/architecture.md#data-protection)) | The brand or a service company (sponsored call, SPECIFIED); or a producer, self-paid | `MetaTxBase` BUILT; sponsored call SPECIFIED; the registry itself NOT SPECIFIED |
+| **Long-lived, quantum-resistant records** | Records that must stay valid for decades (titles, diplomas, contracts, minutes) are signed with post-quantum UA kinds — ML-DSA, or the hash-based SLH-DSA as a backup if lattice assumptions fall — so a future quantum computer cannot forge them ([CTR-UA-0023](docs/contracts/accounts.md#CTR-UA-0023)). The verifiers are built but unaudited (labelled so; an audit is not a deploy gate on the test chains, owner 2026-10-31; the AI audit of [ARCH-POS-0014](docs/decisions/ARCH-POS-0014.md) comes before SCaaS mainnet 22777) and costly in Solidity (ML-DSA-44 ≈ 4.1 M gas on the registry's cached expanded key, 11.4 M on the plain FIPS 204 key, measured); the record contract is not specified | The record keeper (sponsored call, SPECIFIED); or the signer, self-paid | PQ verifiers and kinds BUILT on EVM, unaudited; record contract NOT SPECIFIED |
 
 </details>
 

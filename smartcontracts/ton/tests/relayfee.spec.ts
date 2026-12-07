@@ -1,4 +1,4 @@
-// CTR-MTX-27 on TON (metatx-split T16, fix 1): the relay-fee escrow router (spec §7.2 TON row). Release only on a
+// CTR-MTX-0027 on TON (metatx-split T16, fix 1): the relay-fee escrow router (spec §7.2 TON row). Release only on a
 // positive acknowledgment from a known SCaaS target.
 import { Address, beginCell, Cell, Dictionary, toNano } from "@ton/core";
 import { internal } from "@ton/sandbox";

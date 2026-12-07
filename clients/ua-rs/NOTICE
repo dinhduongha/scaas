@@ -33,8 +33,8 @@ their MIT or Apache-2.0 terms; their notices are carried by the crates themselve
   - const-crc32-nostd 1.3.1: Copyright (c) 2022 Jonathan Strong.
   - enum-ordinalize 4.4.2 (MIT; its derive crate, derive-getters and educe are build-time proc macros, not compiled in).
   - falcon-rs 0.4.0 and the falcon-rs 0.3.1 its feature `round3` re-exports (vendored in vendor/falcon-rs-0.4.0 and
-    vendor/falcon-rs-0.3.1 at the repository root; feature `pq`, every target, CLI-UAL-66; it replaced the PQClean C on
-    2026-11-29, ARCH-POS-30): Copyright (c) 2017-2019 Falcon Project (Thomas Pornin); Copyright (c) 2026 Rust port
+    vendor/falcon-rs-0.3.1 at the repository root; feature `pq`, every target, CLI-UAL-0066; it replaced the PQClean C on
+    2026-11-29, ARCH-POS-0030): Copyright (c) 2017-2019 Falcon Project (Thomas Pornin); Copyright (c) 2026 Rust port
     contributors.
   - libm 0.2.16 (falcon-rs 0.3.1's fixed dependency, unused under its `fpemu`): Copyright (c) 2018 Jorge Aparicio; the musl / FreeBSD notices of its
     LICENSE.txt (Sun Microsystems, David Schultz, Steven G. Kargl, Bruce D. Evans and others) are carried with it.

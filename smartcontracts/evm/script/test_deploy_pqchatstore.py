@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Offline checks of deploy_pqchatstore.py (CTR-CHAT-22's deploy path, spec 2026-11-21-avax-polkadot-arweave §5.3, C23) on a
+"""Offline checks of deploy_pqchatstore.py (CTR-CHAT-0022's deploy path, spec 2026-11-21-avax-polkadot-arweave §5.3, C23) on a
 fake chain and synthetic artifacts (no anvil; the anvil run is the gate step `chatstore-cancun`). Books go to a temp dir,
 never the real deployments/. `cast keccak` hashes.
   python3 -I script/test_deploy_pqchatstore.py [<test name>…]      (from smartcontracts/evm)
@@ -22,7 +22,7 @@ import deploy_pqchatstore as d  # noqa: E402
 import forkcheck as f  # noqa: E402
 from test_forkcheck import STOP, art, write  # noqa: E402
 
-ENV = {"DEPLOY_NAME": "local-testnet"}  # a chain outside chain-uids.json names itself (NET-EVM-13)
+ENV = {"DEPLOY_NAME": "local-testnet"}  # a chain outside chain-uids.json names itself (NET-EVM-0013)
 UID = "0x" + "ab" * 32
 CANCUN = {"evmFork": "cancun", "codeSizeLimit": 24576, "initCodeSizeLimit": 49152}
 SEL = {"storeMessage(uint8,bytes8,bytes)": "95660a78", "storedAt(bytes8,uint256)": "905a8035"}
@@ -178,7 +178,7 @@ def salt_is_zero():
         run(ch, o)
         assert [x["to"].lower() for x in ch.sent] == [d.DEPLOYER]
         assert ch.sent[0]["data"] == "0x" + "00" * 32 + a["bytecode"]["object"][2:]
-        assert ch.sent[0]["gas"] == 500_000  # the chain's estimate, checked by NET-EVM-18 (2)
+        assert ch.sent[0]["gas"] == 500_000  # the chain's estimate, checked by NET-EVM-0018 (2)
 
 
 # ---- the local build against the release data
@@ -269,7 +269,7 @@ FUJI = (
 
 def fuji_dry_run_needs_a_profile():
     """A Fuji deploy (its key from chain-uids.json) with no chain profile is refused by name before any send; with the committed
-    chain profile (cancun) the five checks run, each its line, before the send (ARCH-POS-20, review P1-1)."""
+    chain profile (cancun) the five checks run, each its line, before the send (ARCH-POS-0020, review P1-1)."""
     a = artifact()
     with tempfile.TemporaryDirectory() as t:
         o = setup(t, a)
@@ -430,7 +430,7 @@ def book_entry_under_the_chain_key():
         ch = Chain(rel["address"], a["deployedBytecode"]["object"])
         e = run(ch, o)
         b = json.load(open(os.path.join(t, "deployments/local-testnet.json")))
-        # the header's chainUid is the derived word of the chain's block 0 and chain id (NET-ALL-22), not block 0
+        # the header's chainUid is the derived word of the chain's block 0 and chain id (NET-ALL-0022), not block 0
         want = ["local-testnet", 31337, d.deploybook.chain_uid(UID, 31337), "testnet"]
         assert [b[k] for k in ("key", "chainId", "chainUid", "network")] == want, b
         assert b["PqChatStore"] == e and e["address"] == rel["address"].lower() and e["salt"] == "0x" + "00" * 32

@@ -132,7 +132,7 @@ async fn the_rest_reads_the_quorum_read_and_the_indexer() {
         n.graphql("bad", json!({})).await,
         Err(FamilyError::Graphql { .. })
     ));
-    // review T26 B-9 (CLI-RPC-07): an answer without its data is the indexer's malformed answer, not an empty list
+    // review T26 B-9 (CLI-RPC-0007): an answer without its data is the indexer's malformed answer, not an empty list
     match n.graphql("empty", json!({})).await {
         Err(FamilyError::Failure(f)) => assert_eq!(f.kind, scaas_rpc::FailureKind::AnswerMalformed),
         r => panic!("{r:?}"),
@@ -205,7 +205,7 @@ async fn the_failover_drops_another_network_and_skips_an_endpoint_behind() {
     assert_eq!(n.client.pool().identity_of(1), Some(false));
 }
 
-/// Review T26 B-9 (CLI-RPC-03): the indexer names its network before its first query: another network's indexer answers no
+/// Review T26 B-9 (CLI-RPC-0003): the indexer names its network before its first query: another network's indexer answers no
 /// query (`WrongChain`); the twin, this network's, answers (`the_rest_reads_the_quorum_read_and_the_indexer`).
 #[tokio::test]
 async fn an_indexer_of_another_network_answers_nothing() {

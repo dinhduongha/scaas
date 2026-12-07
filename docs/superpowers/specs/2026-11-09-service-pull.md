@@ -1,36 +1,36 @@
 # Service pull: the signed, contract-bound pull that replaces `approve` — design
 
-**Status:** **Built (T19, 2026-11-10):** T77 `b9b130bb` (the reference service, test only), T78 `9fe6253d` (vectors, `clientkeys`), T79 `711f4f35` (node kind `service`) on branch `ua-mtx-merge`; T80 (`ua-rs`) on `ua-rs-sign`; rules CTR-MTX-32, NODE-JOB-25, NET-ALL-85. SPECIFIED, nothing built, **UNAUDITED**. Written 2026-11-09 at the owner's request. Revised the same day after the
+**Status:** **Built (T19, 2026-11-10):** T77 `b9b130bb` (the reference service, test only), T78 `9fe6253d` (vectors, `clientkeys`), T79 `711f4f35` (node kind `service`) on branch `ua-mtx-merge`; T80 (`ua-rs`) on `ua-rs-sign`; rules CTR-MTX-0032, NODE-JOB-0025, NET-ALL-0085. SPECIFIED, nothing built, **UNAUDITED**. Written 2026-11-09 at the owner's request. Revised the same day after the
 Fable review (approve with fixes; no P0 or P1; every P2 and P3 applied). **Approved by the owner 2026-11-09: Q1–Q5 as
 recommended** (§13): the generic node kind `service`, one signature, the relay-fee router as the only fee path, a seen
 `entryRef` refused, the regulated custody rule accepted. The EVM token needs **no change**. This was verified against the code of every EVM kind (0–13) and Hedera (§2, §6); no
 gas or size figure was measured. Work-order group **3i** of branch `ua-mtx-merge`: plan tasks T77–T81 (§14), after 3h, beside
 T66b, before 3c.
 
-**The owner's request (2026-11-09).** `approve` is gone: under [CTR-TOK-01](../../contracts/token-wrappers.md#CTR-TOK-01) an EOA
+**The owner's request (2026-11-09).** `approve` is gone: under [CTR-TOK-0001](../../contracts/token-wrappers.md#CTR-TOK-0001) an EOA
 or UA never holds or grants an allowance on a SCaaS token. A service contract that must take a payer's tokens into its custody
 and then run its own logic needs another standard path. That logic must run atomically and relayed. Examples: an auction bond,
 escrow, staking, bonds, subscriptions. The path may differ from `RelayFeeRouter`, whose purpose is close.
 
 **Rules this spec applies, not reopens:**
-- [CTR-TOK-01](../../contracts/token-wrappers.md#CTR-TOK-01) and [CTR-UA-27](../../contracts/accounts.md#CTR-UA-27): no allowance
+- [CTR-TOK-0001](../../contracts/token-wrappers.md#CTR-TOK-0001) and [CTR-UA-0027](../../contracts/accounts.md#CTR-UA-0027): no allowance
   for EOAs or UAs.
-- [CTR-MTX-01](../../contracts/metatx.md#CTR-MTX-01): a `UAMetaTransfer` with `entryRef ≠ 0` is a payment.
-- [CTR-MTX-13](../../contracts/metatx.md#CTR-MTX-13): fee modes, and nobody pays for an operation that did not happen.
-- [CTR-MTX-16](../../contracts/metatx.md#CTR-MTX-16): no forwarder.
-- [CTR-MTX-19](../../contracts/metatx.md#CTR-MTX-19): every write is relayable, even at fee 0.
-- [CTR-MTX-23](../../contracts/metatx.md#CTR-MTX-23): the typed path.
-- [CTR-MTX-27](../../contracts/metatx.md#CTR-MTX-27): `RelayFeeRouter`. Its doc text lags the code; the code follows pay-meta-tax
+- [CTR-MTX-0001](../../contracts/metatx.md#CTR-MTX-0001): a `UAMetaTransfer` with `entryRef ≠ 0` is a payment.
+- [CTR-MTX-0013](../../contracts/metatx.md#CTR-MTX-0013): fee modes, and nobody pays for an operation that did not happen.
+- [CTR-MTX-0016](../../contracts/metatx.md#CTR-MTX-0016): no forwarder.
+- [CTR-MTX-0019](../../contracts/metatx.md#CTR-MTX-0019): every write is relayable, even at fee 0.
+- [CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023): the typed path.
+- [CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027): `RelayFeeRouter`. Its doc text lags the code; the code follows pay-meta-tax
   §4 O4: one `relay` on ids with `batch` / `nonce`.
-- [CTR-MTX-29](../../decisions.md#ctr-mtx-29--every-parameter-is-explicit): explicit parameters.
-- [CTR-MTX-30](../../contracts/metatx.md#CTR-MTX-30): the merge, one form on ids with `UASig`.
+- [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md): explicit parameters.
+- [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030): the merge, one form on ids with `UASig`.
 - The 3e spec's O12 ([2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) §2.3): `mtxExecuteTransfer` takes any `entryRef`
   and is never gated.
-- [CTR-TND-01](../../contracts/tender.md#CTR-TND-01): the tender's deposit, the first instance of this pattern.
-- [ARCH-POS-13](../../decisions.md#ARCH-POS-13): never a decryption oracle.
+- [CTR-TND-0001](../../contracts/tender.md#CTR-TND-0001): the tender's deposit, the first instance of this pattern.
+- [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md): never a decryption oracle.
 - No EIP-7702.
-- [CTR-AS-16](../../contracts/asset-suite.md#CTR-AS-16): eligible contracts.
-- The lessons of [CTR-DEX-19](../../contracts/dex.md#CTR-DEX-19) and [CTR-DEX-22](../../contracts/dex.md#CTR-DEX-22).
+- [CTR-AS-0016](../../contracts/asset-suite.md#CTR-AS-0016): eligible contracts.
+- The lessons of [CTR-DEX-0019](../../contracts/dex.md#CTR-DEX-0019) and [CTR-DEX-0022](../../contracts/dex.md#CTR-DEX-0022).
 
 **Controller calls (the owner may override):**
 - **C1.** `entryRef` is the EIP-712 digest of the operation in the service's own domain (§3.2).
@@ -39,10 +39,10 @@ escrow, staking, bonds, subscriptions. The path may differ from `RelayFeeRouter`
 - **C4.** The gateway is unchanged (§8).
 - **C5.** The balance-delta check is always on (§3.3).
 - **C6.** Rule ids, next free per `docs_check.py resolve`:
-  - CTR-MTX-32 (CTR-MTX-31 is reserved by pay-meta-tax PT-1).
-  - NODE-JOB-25 (22–24 are reserved by the 3f, 3g and 3h specs).
-  - NET-ALL-85.
-  - CLI-SGN-48: the client ids live on `ua-rs-sign`, whose live `CLI-SGN` rules end at 47 (CLI-SGN-44 there is the seal rule;
+  - CTR-MTX-0032 (CTR-MTX-0031 is reserved by pay-meta-tax PT-1).
+  - NODE-JOB-0025 (22–24 are reserved by the 3f, 3g and 3h specs).
+  - NET-ALL-0085.
+  - CLI-SGN-0048: the client ids live on `ua-rs-sign`, whose live `CLI-SGN` rules end at 47 (CLI-SGN-0044 there is the seal rule;
     47 took 3g's client id). 80–87 are reorg-era relics, and 48–79 are free. Re-check at the build, when T80 lands on that
     branch.
 - **C7.** The names `ServicePullShape`, `ServicePullNotReceived`, `ServicePullReplayed`, `ServicePullFrozen` and
@@ -50,7 +50,7 @@ escrow, staking, bonds, subscriptions. The path may differ from `RelayFeeRouter`
 
 ## 1. Problem and scope — SPECIFIED
 
-An allowance lets a contract pull later, at its own choice. Since CTR-TOK-01, no subject grants one. The service pull keeps what
+An allowance lets a contract pull later, at its own choice. Since CTR-TOK-0001, no subject grants one. The service pull keeps what
 the service needs, "take X from the payer and run my logic in the same transaction", and drops what an allowance adds: standing
 authority, an amount left open and any time window.
 
@@ -74,13 +74,13 @@ one transaction. There is no new token entry, no allowance and no service-side s
 
 **Not in scope:**
 - **Confidential balances (PQZ, Zether).** A pull into a service's confidential balance needs a key that can open what arrives. A
-  contract holds no key. A keeper that decrypts for it on demand is a decryption-oracle shape that ARCH-POS-13 forbids absolutely.
+  contract holds no key. A keeper that decrypts for it on demand is a decryption-oracle shape that ARCH-POS-0013 forbids absolutely.
   Nor can the service check an encrypted amount: that needs a new statement, which means a new `proofSystemId` and a full gate. A
   payer who holds only shielded value unshields first and then pulls publicly.
 - **Standing authority.** A subscription is either one signed pull per charge (pre-signed, each with its own lane nonce and
-  `validUntil`) or a `MandateWallet` whose delegate is the service ([CTR-ACC-06](../../contracts/mandates.md#CTR-ACC-06)).
+  `validUntil`) or a `MandateWallet` whose delegate is the service ([CTR-ACC-0006](../../contracts/mandates.md#CTR-ACC-0006)).
 - **An operation that moves nothing into custody** (an unstake request, a cancel). Payouts to a destination fixed at pull time
-  need no signature: they are permissionless, as in [CTR-TND-03](../../contracts/tender.md#CTR-TND-03). A payer's free choice
+  need no signature: they are permissionless, as in [CTR-TND-0003](../../contracts/tender.md#CTR-TND-0003). A payer's free choice
   without a pull is the service's own signed entry, not specified here.
 - **Several payers or tokens in one entry** (C2): v1 has one pull per entry.
 
@@ -130,7 +130,7 @@ None of these is a defect of the token. Each is closed by a rule in §3 or §10.
    ⇒ The fee mode is `NONE` on every pull (§5). The tender reached the same rule (tender.md §8).
 2. **An unbound transfer to a service** can be landed by anyone through `mtxExecuteTransfer`. The funds then sit in the service
    with no operation (tender I6). ⇒ The builder always binds, and the service refuses an unbound one.
-3. **A token the service did not choose** can fake `mtxExecuteTransfer`. ⇒ The service fixes its token (CTR-TND-07), and the
+3. **A token the service did not choose** can fake `mtxExecuteTransfer`. ⇒ The service fixes its token (CTR-TND-0007), and the
    delta check backs that up.
 4. **`value = 0` is accepted** by the token. ⇒ The service checks the amount.
 
@@ -138,7 +138,7 @@ None of these is a defect of the token. Each is closed by a rule in §3 or §10.
 
 ### 2.4 Flows
 
-The plain relay-fee flow (fee only) is drawn under [CTR-MTX-27](../../contracts/metatx.md#CTR-MTX-27).
+The plain relay-fee flow (fee only) is drawn under [CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027).
 
 **(a) A service pull without a token fee.** The relayer pays gas and is paid by nobody, or off chain. Fee 0 stays relayable.
 
@@ -202,7 +202,7 @@ balance only, and one revert for any failure. Both are bound to the chain twice:
 and the reference (`ref` hashes `block.chainid`; `entryRef` is a digest in the service's own domain, which holds `chainId` and
 the service's address, §3.2). They differ in three things (owner 2026-11-09):
 
-| | The relay fee ([CTR-MTX-27](../../contracts/metatx.md#CTR-MTX-27)) | A service pull |
+| | The relay fee ([CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027)) | A service pull |
 |---|---|---|
 | **Who pulls** (the signed `relayer`) | the relay-fee router (`relay` → `token.mtxRelayFee`) | the service contract (`token.mtxExecuteTransfer`) |
 | **What the signature binds** | `ref` = chain + `target` + the exact call bytes | `entryRef` = the service operation's EIP-712 digest: chain + service (its domain) + the operation (its typehash) + every parameter + the payer |
@@ -214,7 +214,7 @@ operation (§3.3). The router always runs the target before the fee; a service o
 relay fee's payer signs `UARelayFee` (the token builds the transfer); a service pull's payer signs the `UAMetaTransfer`
 itself. The two compose in one transaction: `relay(target = service)` lands the pull and pays the relayer (§2.4 (b)).
 
-## 3. Rules for a service contract (proposed CTR-MTX-32) — SPECIFIED
+## 3. Rules for a service contract (proposed CTR-MTX-0032) — SPECIFIED
 
 ### 3.1 Entry shape
 
@@ -222,7 +222,7 @@ itself. The two compose in one transaction: `relay(target = service)` lands the 
   `function <op>(<Op> calldata op, MetaTxLib.UAMetaTransfer calldata t, IUARegistry.UASig calldata auth)`. `<Op>` is a struct of
   named fields whose first field is `bytes32 payer`. Its EIP-712 type is exactly that struct: same names, order and types. Every
   value the service reads for the operation is a field of `<Op>` or the service's own state, never a field of `t` alone. No
-  packed `bytes` holds several fields (CTR-MTX-29). A single crypto object may be `bytes` (a commitment, a proof).
+  packed `bytes` holds several fields (CTR-MTX-0029). A single crypto object may be `bytes` (a commitment, a proof).
 - **Node-relayable entries** (C3) have `<Op>` fields of EIP-712 atomic types (`address`, `bool`, `bytesN`, `uintN`, `intN`) plus
   `bytes` and `string`, at most 16 fields, no arrays and no nested structs. Under these limits the node's decode is bounded by
   type (§8).
@@ -243,7 +243,7 @@ itself. The two compose in one transaction: `relay(target = service)` lands the 
 
 ```text
 entryRef = keccak256(0x1901 ‖ domainSeparator(S) ‖ hashStruct(<Op>, op))
-domain(S) = (name, version, chainId = block.chainid, verifyingContract = S)     # SCaaS-built: salt = chain_uid (CTR-GEN-05)
+domain(S) = (name, version, chainId = block.chainid, verifyingContract = S)     # SCaaS-built: salt = chain_uid (CTR-GEN-0005)
 ```
 
 **Why a full digest (C1).**
@@ -257,9 +257,9 @@ domain(S) = (name, version, chainId = block.chainid, verifyingContract = S)     
 - **No nonce field.** The lane nonce makes one *signature* run once. One *operation* runs once because S refuses an `entryRef`
   it has seen (§3.3 step 6, pending Q4). That keeps the reconciliation key `(token, payer, S, entryRef)` unique. A payer who
   wants the same operation twice signs two `<Op>`s that differ in a salt field (the reference service has one).
-- **No random reference.** CTR-MTX-03's random `entryRef` is for payment requests. Here the reference is the operation, whose
+- **No random reference.** CTR-MTX-0003's random `entryRef` is for payment requests. Here the reference is the operation, whose
   fields are in calldata anyway. A value that must stay hidden until later (a sealed price) sits in `<Op>` only as a commitment,
-  as in CTR-TND-02.
+  as in CTR-TND-0002.
 
 ### 3.3 The checks, in order
 
@@ -287,13 +287,13 @@ clean.
 (`RegulatedBase.sol:240-244`). It could not pay them out. So S refuses new pulls while it is frozen.
 
 **The token S calls** is S's own: immutable configuration, or a field of `op` checked against S's list or the factory's
-provenance (a registered, non-deprecated implementation, CTR-TND-07). Never a token named only by the caller.
+provenance (a registered, non-deprecated implementation, CTR-TND-0007). Never a token named only by the caller.
 
 ### 3.4 Custody, payouts, refunds
 
 - **Custody is S's own ledger,** credited only after step 8. The invariant is `token.balanceOf(S) ≥ Σ owed`, as tender I2. Tokens
   sent outside a pull entry (plain transfers, an unbound transfer landed directly) belong to no one in S's books. S's rescue
-  policy is its own: a SCaaS-built S follows the immutable `rescueTo` pattern of CTR-GOV-06, or states the tokens unrecoverable.
+  policy is its own: a SCaaS-built S follows the immutable `rescueTo` pattern of CTR-GOV-0006, or states the tokens unrecoverable.
 - **Every payout destination is fixed by the rules at pull time:** the payer `t.from`, or a party named in `op` or in S's
   configuration. Payouts are permissionless where the rules allow, so a refund needs no second payer signature. They run per
   payer (pull-based), so one payee that cannot receive never blocks another.
@@ -320,13 +320,13 @@ provenance (a registered, non-deprecated implementation, CTR-TND-07). Never a to
 ### 3.5 Reverts and reentrancy
 
 - **One transaction.** If S's logic reverts after the pull, the token's move and nonce revert with it: nobody pays for an
-  operation that did not happen (CTR-MTX-13). On the EVM this is automatic. On the asynchronous families it is an explicit
+  operation that did not happen (CTR-MTX-0013). On the EVM this is automatic. On the asynchronous families it is an explicit
   refund (§9).
 - **No `try` / `catch` and no unchecked low-level call** around the token. A caught failure would let a relayer starve the inner
   call (63/64) and S continue without the funds. The delta check would still catch the money, but the rule stands on its own.
 - **Reentrancy.** The token calls nothing back (§2.2), so a reentry into S can come only from S's own outgoing calls. S uses
   checks, effects, interactions and a transient reentrancy guard (EIP-1153, as the tokens: `MetaTxBase.sol:51-55`, `:286-294`).
-  A call to code S does not trust runs only after S's state is final, and never with an allowance S holds (CTR-DEX-22's lesson).
+  A call to code S does not trust runs only after S's state is final, and never with an allowance S holds (CTR-DEX-0022's lesson).
 
 ## 4. Wallet display — SPECIFIED
 
@@ -337,7 +337,7 @@ provenance (a registered, non-deprecated implementation, CTR-TND-07). Never a to
 | C. A nested token struct `UAServicePull(UAMetaTransfer payment, bytes32 opHash)` | One signature | A token change, and the operation stays opaque, because the token cannot know `<Op>`'s type | none |
 
 **Recommendation: A, if the owner accepts the blind-commitment residual**, as for `PayMeta`
-([CTR-MTX-26](../../contracts/metatx.md#CTR-MTX-26)): there too, the signature over `entryRef` binds a preimage the contract only
+([CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026)): there too, the signature over `entryRef` binds a preimage the contract only
 compares, and the client shows the preimage. `ua-rs`, the only SCaaS signer, recomputes the digest from the typed data, refuses
 on a mismatch and shows both (§10). Every other signer is blind (§7).
 
@@ -348,13 +348,13 @@ on a mismatch and shows both (§10). Every other signer is blind (§7).
 | **A. Compose with `RelayFeeRouter`; the pull at fee `NONE`** (recommended) | One extra signature when a fee is wanted |
 | B. The transfer's own fee mode | The open recipient is `msg.sender`, which is S, not the relayer (`MtxPipelineLib.sol:258`). An unbound recipient is written by whoever calls S, unsigned. A bound one pays a single relayer. It is capped at 1 % of `value` (`FeePolicy.sol:47-50`) and paid in the pulled token only. It is a second fee rule for contracts other than the token. |
 
-**Recommendation: A**, by "one rule". CTR-MTX-27 already pays a relayer for every fee-less call:
+**Recommendation: A**, by "one rule". CTR-MTX-0027 already pays a relayer for every fee-less call:
 - in any SCaaS token, for any amount the payer signs;
 - only after the exact call ran (pay-meta-tax J8);
 - with open mode unchanged (O14).
 
 The rule: every service pull has fee mode `NONE` (§3.3 step 2). The relayer is paid by `RelayFeeRouter` or not at all, and fee 0 is
-still relayable. This is CTR-TND-01's "fee `NONE`", made general.
+still relayable. This is CTR-TND-0001's "fee `NONE`", made general.
 
 ## 6. Token kinds — SPECIFIED (verified on the code)
 
@@ -364,12 +364,12 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
 | Wrapped | The public wrapped units, as plain. No kind overrides `mtxExecuteTransfer`, `_uaExecuteTransfer`, `_update`, `transfer` or `transferToUA`; only `ERC20MetaTx` defines them. | as plain | The underlying is never touched. Unwrapping is the payee's own business. |
 | Zether, PQZ | The **public** ERC-20 balance only, in the kind's own domain name (§2.2). `SHIELD_POOL` is never a side (`MtxPipelineLib.sol:279`, `:368`, `ERC20MetaTx.sol:300-302`). | as plain | Shielded value is out of scope (§1) |
 | Regulated 8–13 | `_regPre(t.from, 0, mode)`: on 8 and 9, P and F(payer), because selector 0 is not in the pause-open set (`RegulatedBase.sol:228-232`). On 10–13 only when the envelope carries a fee (`NormalPqzRegulatedToken.sol:65-66`, `NormalZetherRegulatedToken.sol:83-84`, the wrapped twins at `:66-67` and `:83-84`), and a pull never does. On every kind the move runs `_regMove(payer, pad(S))`: P, F(payer), **R(S)** (`RegulatedBase.sol:240-244`, `:281-290`). | `_regMove(pad(S), to)`: P, F(S), R(to) | See below |
-| Hedera | As EVM, the same bytecode. `IS_HEDERA` changes only a native payer's check: a 64-byte HIP-632 signature from an account without code (`MtxPipelineLib.sol:369`). | as EVM | S is an HSCS contract. EIP-7702 on Hedera is unverified (NET-ALL-83), so `requireNotDelegated` applies as on EVM. HSCS charges ≥ 80 % of the gas limit. |
+| Hedera | As EVM, the same bytecode. `IS_HEDERA` changes only a native payer's check: a 64-byte HIP-632 signature from an account without code (`MtxPipelineLib.sol:369`). | as EVM | S is an HSCS contract. EIP-7702 on Hedera is unverified (NET-ALL-0083), so `requireNotDelegated` applies as on EVM. HSCS charges ≥ 80 % of the gas limit. |
 | UA ledger off | A native payer runs. A derived payer gets `UALedgerOff` (`MtxPipelineLib.sol:355`). | `transferToUA` needs the ledger on (`UAMetaTxBase.sol:209-211`) | — |
 
 **Regulated kinds (8–13) in detail:**
 - **Eligibility of S.** With a list on, S must be eligible: either the `ELIGIBLE_CONTRACT` flag, which the registry admin sets
-  only on a pass-through contract (CTR-AS-16, `RegulatedBase.sol:41`), or ordinary flags.
+  only on a pass-through contract (CTR-AS-0016, `RegulatedBase.sol:41`), or ordinary flags.
 - **The caller.** S as `msg.sender` is not checked on this path.
 - **Freeze.** A frozen payer cannot pull, but can still be paid out (no F on `to`). A frozen S still receives pulls, so it
   refuses them itself (§3.3 step 6). It pays nothing out until it is unfrozen, or until a recorded order runs `forceTransfer`
@@ -387,7 +387,7 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
 
 | Threat | Defence |
 |---|---|
-| Front-running: someone else submits `S.op(op, t, auth)` first | The operation is fixed by `entryRef`, so an earlier submitter runs the payer's own operation. Where order matters (tie-breaks, auctions), submitters and block producers decide it, as CTR-TND-05 states. |
+| Front-running: someone else submits `S.op(op, t, auth)` first | The operation is fixed by `entryRef`, so an earlier submitter runs the payer's own operation. Where order matters (tie-breaks, auctions), submitters and block producers decide it, as CTR-TND-0005 states. |
 | The relayer substitutes parameters | Check 3, and every field S reads is in `<Op>` (§3.1) |
 | **A blind commitment (residual).** A hostile front end binds an `op` the payer never saw, and a signer other than `ua-rs` shows only "pay `value` to S". | `ua-rs` recomputes the digest and refuses on a mismatch (§10). Every other signer is blind, the `PayMeta` class weighed in Q2. No `<Op>` is ever a signed type (§3.1). |
 | The same operation pulled twice (two signatures over one `op`) | S refuses a seen `entryRef` (§3.3 step 6, pending Q4) |
@@ -398,7 +398,7 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
 | Signature reuse | The lane nonce. A payer cancels by `mtxCancelNonce`. |
 | Griefing by withholding or late landing | A short `validUntil`, the operation's own deadline field, and an independent path: any relayer, or the payer's own transaction (tender §6.2 step 0) |
 | Gas starvation of the inner pull | No `try` / `catch` (§3.5). ERC-1271 and registry calls refuse a starved call (`SigCheck.sol:75`, `RegulatedBase.sol:298`). |
-| A malicious or buggy S | S can take at most `value`, once, to itself, for the operation signed. Custody then depends on S's code: a contract is not proof of honesty (CTR-DEX-19). Clients warn for an S off the chain profile's service list: the `chain_contract` rows of kind `service`, advisory, as the kind `dex` rows are the DEX list (NET-ALL-24, §8). |
+| A malicious or buggy S | S can take at most `value`, once, to itself, for the operation signed. Custody then depends on S's code: a contract is not proof of honesty (CTR-DEX-0019). Clients warn for an S off the chain profile's service list: the `chain_contract` rows of kind `service`, advisory, as the kind `dex` rows are the DEX list (NET-ALL-0024, §8). |
 | S reads `entryRef` or another field wrongly | The reference negatives and mutants (§11). Every service's own suite includes them. |
 | A fake token | S fixes its token, and the delta check backs that up (§3.3) |
 | EIP-7702 | A designator cannot be the bound executor (`MtxPipelineLib.sol:182`). S is a contract. A delegated payer signs only with its own key (`SigCheck.sol:58-63`). 7702 is off on the SCaaS testnet and mainnet 22776. |
@@ -414,9 +414,9 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
 - The contract kinds are `Token`, `AccountFactory`, `SelfAuth`, `Dex`, `UaRegistry` and `GovRouter` (`scaas-node/src/guard.rs:43-58`).
 - `chain_contract.kind` is one of `tender`, `sponsorship_pool`, `account_factory`, `dex` or `role_holder`
   (`docs/node/store.md:197-198`).
-- [NODE-JOB-20](../../node/job-api.md#NODE-JOB-20) makes the table fixed: a node release per operation.
+- [NODE-JOB-0020](../../node/job-api.md#NODE-JOB-0020) makes the table fixed: a node release per operation.
 
-**Proposal: Q1 option B, proposed NODE-JOB-25.**
+**Proposal: Q1 option B, proposed NODE-JOB-0025.**
 
 - **The contract kind `service`** (`Rule::Service`).
   - The operator registers the target as `chain_contract.kind = 'service'`.
@@ -428,9 +428,9 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
   - **One kind per address, both ways.** A service is never a registered token, the factory, a `GovernanceRouter`, the UA
     registry, a DEX, a `SmartKeyAccount` or `MandateWallet` (`Rule::SelfAuth`), the `RelayFeeRouter` or its executor, or a
     `chain_contract` of another kind. The reverse also holds: a `service` address is refused as the target of every other
-    kind's row, as NODE-JOB-19 does for `gov_router`.
-  - These rows are also **the chain profile's service list**, beside the DEX list (NET-ALL-24). Clients read it as advisory,
-    as `isDex` is ([CTR-DEX-19](../../contracts/dex.md#CTR-DEX-19)).
+    kind's row, as NODE-JOB-0019 does for `gov_router`.
+  - These rows are also **the chain profile's service list**, beside the DEX list (NET-ALL-0024). Clients read it as advisory,
+    as `isDex` is ([CTR-DEX-0019](../../contracts/dex.md#CTR-DEX-0019)).
 - **The job.** It is a `ua_metatx` named entry (its signature is a `UASig`) with no envelope; the transfer's fields are the
   envelope. Every value is a named field; hex is refused (`HEX_DATA_REFUSED`).
 
@@ -460,7 +460,7 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
   - The payer is held as for relay-fee jobs ([pay-meta and relay-fee jobs](../../node/job-api.md#paymeta-relayfee-jobs)): a
     service job is a job of the payer on `pullToken`.
 - **With a fee.** The `call` of a `uaRelayFee` job may be a service entry. The service rule then runs on the inner target too,
-  in both directions, as for `gov_router` ([NODE-JOB-19](../../node/job-api.md#NODE-JOB-19)).
+  in both directions, as for `gov_router` ([NODE-JOB-0019](../../node/job-api.md#NODE-JOB-0019)).
   - When the fee token is the pull token, the node holds both nonces.
   - On one lane it requires `nonce_fee == nonce_pull + 1` before simulating (`SERVICE_PULL_SHAPE: fee nonce`). Otherwise the
     simulation would fail with `MetaTxBadNonce` once the pull has run.
@@ -469,7 +469,7 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
   number, as `uint32` may be ([named entries](../../node/job-api.md#named-entries)). `auth` with an empty `keyData` and
   `members: []` is a native payer's shape.
 - **The gateway (C4).** Unchanged. `POST /v1/op` stays limited to a registered token's `mtx*` entries
-  ([NODE-GW-03](../../node/gateway.md#NODE-GW-03)), so a service pull is a namespace job with the grant.
+  ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)), so a service pull is a namespace job with the grant.
 - **The indexer.**
   - The pull is the token's `UAPaymentSettled` row (payer → S, `entry_ref` = the operation digest) plus its
     `UAMetaTransactionExecuted`.
@@ -482,7 +482,7 @@ still relayable. This is CTR-TND-01's "fee `NONE`", made general.
 
 **The rule on every chain:** the payer signs once; the authorization is bound to the service as executor and to one operation,
 runs once, and expires; the service takes exactly the signed amount; and the payer never pays for an operation that did not happen.
-On the asynchronous families, that last part is an explicit refund. Proposed NET-ALL-85 records this table.
+On the asynchronous families, that last part is an explicit refund. Proposed NET-ALL-0085 records this table.
 
 | Family | Native form (the executor binding, file:line) | Today | Status |
 |---|---|---|---|
@@ -492,7 +492,7 @@ On the asynchronous families, that last part is an explicit refund. Proposed NET
 | NEAR | `mtx_execute_transfer(op, auth)` with `op.relayer = S`, `relayer == predecessor` (`near/token/src/account.rs:199-200`). The transfer is a separate receipt (`near.md:32`): S runs its logic in its callback and refunds if the logic fails; S attaches the storage deposit. The router's targets are a per-method config list (`near.md:263-265`). | possible, asynchronous; no UA round (`near.md:130`) | SPECIFIED; PLANNED with `ua-near` |
 | Algorand | An inner app call `mtx_execute_transfer(op, auth)` with `relayer == Txn.sender`, S's app address (`algorand/contracts/common.py:159`). Inner calls are synchronous; the MBR payment goes before the call. Use `mtx_execute_transfer`, never `mtx_pay`: with `to == relayer ==` the calling app, `mtx_pay` switches to open mode (`token.py:163-167`). | possible, atomic; never tested from a third-party app; no UA round (`algorand.md:129`) | SPECIFIED; PLANNED with `ua-algorand` |
 | Solana | A CPI to `relay_pay(owner, args, auth)` with S's PDA as the `lane` signer (`invoke_signed`), `relayer == lane` (`programs/scaas/src/account.rs:128`, `:158`). Through the relay-fee router it is not possible: the target would CPI back into `scaas`. That is an inference from Solana's reentrancy rule, unstated in the repo. | possible by direct CPI | PLANNED (its round decides the fee path) |
-| TON | A `SignedOp` to the payer's jetton wallet with `relayer == sender`, S (`ton/contracts/jetton.tact:206`, `common.tact:259-260`). Asynchronous with bounce. `forwardTon > 0` for the notification. The operation digest goes in `pay_ref`, because the forward payload is fixed to `payTag(payRef)` (`jetton.tact:249`). | possible, asynchronous; node paths blocked (NET-TON-14) | PLANNED |
+| TON | A `SignedOp` to the payer's jetton wallet with `relayer == sender`, S (`ton/contracts/jetton.tact:206`, `common.tact:259-260`). Asynchronous with bounce. `forwardTon > 0` for the notification. The operation digest goes in `pay_ref`, because the forward payload is fixed to `payTag(payRef)` (`jetton.tact:249`). | possible, asynchronous; node paths blocked (NET-TON-0014) | PLANNED |
 | Cosmos | `ExecuteMsg::Relay{payload, auth}` with op `pay`, `relayer == info.sender`, S (`cosmos/token/src/lib.rs:212-213`), by submessage | possible, atomic; no UA round | PLANNED |
 | Sui | **Not possible with today's package.** The relayer is bound to `ctx.sender()`, the transaction signer, never a module (`move/sui/sources/meta.move:411`), and the coin leaves by `public_transfer`. | no | PLANNED; needs a token change in its round |
 | Aptos | **Not possible with today's package.** `relay_pay` is a `package entry fun` (`move/aptos/sources/meta.move:270`), so no third-party module can call it. | no | PLANNED; needs a token change in its round |
@@ -504,7 +504,7 @@ On the asynchronous families, that last part is an explicit refund. Proposed NET
 
 ## 10. Clients and vectors — SPECIFIED
 
-**`ua-rs`** is the only signer. Its service-pull builder, proposed CLI-SGN-48, takes `<Op>`'s typed data, the pull token, the
+**`ua-rs`** is the only signer. Its service-pull builder, proposed CLI-SGN-0048, takes `<Op>`'s typed data, the pull token, the
 payer, the amount, the lane, the nonce and `validUntil`. It refuses unless all of these hold:
 - the typed data hashes under its own EIP-712 encoder, within the field limits of §3.1;
 - `op.payer == from`;
@@ -516,7 +516,7 @@ It then sets `entryRef` to the digest and signs `t` in the token's domain. With 
 `UARelayFee` after `t`, assigning the nonces as in §2.4.
 
 **Display.** The signer shows S's domain name and address, every `<Op>` field, the amount and token, and `validUntil`. It warns
-for an S not on the chain profile's service list (§8), as CTR-DEX-19 does for a DEX. It never signs an `<Op>` itself (§3.1). The bindings (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`,
+for an S not on the chain profile's service list (§8), as CTR-DEX-0019 does for a DEX. It never signs an `<Op>` itself (§3.1). The bindings (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`,
 `ua-py`, `ua-go`, `ua-dart`) call `ua-rs`. `zether-prover` gets nothing (public balances only).
 
 **`clientkeys`** keeps the JS reference builder in `evm.js` and a test that reads the vectors.
@@ -613,15 +613,15 @@ One rule, one place. Each lands in the docs share (T81, in T19), tagged SPECIFIE
 
 | Id | Where | Content |
 |---|---|---|
-| **CTR-MTX-32** (new) | `docs/contracts/metatx.md`, beside CTR-MTX-23 | §3 and §5's fee `NONE`: the service pull |
-| CTR-MTX-32 | `docs/decisions.md` | The entry, with the owner's answers to Q1–Q5 (`owner: yes` once approved) |
-| CTR-TOK-01 Change | `decisions.md` and `token-wrappers.md` §5 | "A contract that must take a payer's SCaaS tokens into its custody uses a service pull (CTR-MTX-32), never an allowance." |
-| CTR-MTX-01 Change | `metatx.md` | "Tender's deposit and every service pull (CTR-MTX-32) are this shape." |
-| CTR-TND-01 Change | `tender.md` | An instance of CTR-MTX-32: `UAMetaTransfer` + `UASig` (merge R46), and `depositRef` becomes the EIP-712 digest of the tender's `Deposit` operation in its domain. Nothing moves: the tender is not built. The §11 corrections of §9. |
-| **NODE-JOB-25** (new) | `docs/node/job-api.md`, call table | The `service` kind and its rows (§8), with a Change on NODE-JOB-01 / -20 if Q1 = B; `store.md` adds `'service'` to the `chain_contract.kind` CHECK; the operators' note |
-| **NET-ALL-85** (new) | `docs/networks/README.md` | §9's table |
-| NET-ALL-24 Change | `docs/networks/README.md` | A chain profile also lists its services: the `chain_contract` rows of kind `service`, advisory (§8) |
-| **CLI-SGN-48** (new) | `docs/clients/signers-clientkeys.md` on `ua-rs-sign` | §10's signer checks and display |
+| **CTR-MTX-0032** (new) | `docs/contracts/metatx.md`, beside CTR-MTX-0023 | §3 and §5's fee `NONE`: the service pull |
+| CTR-MTX-0032 | `docs/decisions.md` | The entry, with the owner's answers to Q1–Q5 (`owner: yes` once approved) |
+| CTR-TOK-0001 Change | `decisions.md` and `token-wrappers.md` §5 | "A contract that must take a payer's SCaaS tokens into its custody uses a service pull (CTR-MTX-0032), never an allowance." |
+| CTR-MTX-0001 Change | `metatx.md` | "Tender's deposit and every service pull (CTR-MTX-0032) are this shape." |
+| CTR-TND-0001 Change | `tender.md` | An instance of CTR-MTX-0032: `UAMetaTransfer` + `UASig` (merge R46), and `depositRef` becomes the EIP-712 digest of the tender's `Deposit` operation in its domain. Nothing moves: the tender is not built. The §11 corrections of §9. |
+| **NODE-JOB-0025** (new) | `docs/node/job-api.md`, call table | The `service` kind and its rows (§8), with a Change on NODE-JOB-0001 / -0020 if Q1 = B; `store.md` adds `'service'` to the `chain_contract.kind` CHECK; the operators' note |
+| **NET-ALL-0085** (new) | `docs/networks/README.md` | §9's table |
+| NET-ALL-0024 Change | `docs/networks/README.md` | A chain profile also lists its services: the `chain_contract` rows of kind `service`, advisory (§8) |
+| **CLI-SGN-0048** (new) | `docs/clients/signers-clientkeys.md` on `ua-rs-sign` | §10's signer checks and display |
 
 ## 13. Owner questions
 
@@ -629,13 +629,13 @@ One rule, one place. Each lands in the docs share (T81, in T19), tagged SPECIFIE
 `PayMeta`, Q3 A, Q4 refuse, Q5 accept). Status: decided (owner); built in group 3i (§14).
 
 **Q1. How does a third-party service become relayable by the node?**
-- (A) As stated by NODE-JOB-20: a node release per service kind, a row per operation. This works only for services SCaaS defines,
+- (A) As stated by NODE-JOB-0020: a node release per service kind, a row per operation. This works only for services SCaaS defines,
   such as the tender. A third party's service waits for our release, and its names enter node code.
 - (B) One generic kind, `service`, whose rows come from operator registration and are checked against the contract's
   `servicePullEntries()` in both directions. The node builds the calldata from named fields by the declared EIP-712 type, under
   the bounds of §3.1 and §8, and reads the pull token from the contract. No hex is accepted, no service is named in code, and
   an address has one kind, both ways.
-- **Recommendation: B.** The node is open, and third-party services are the point of the request. B keeps NODE-JOB-20's
+- **Recommendation: B.** The node is open, and third-party services are the point of the request. B keeps NODE-JOB-0020's
   guarantees: named fields, no client hex, a bounded decode, and allow-lists equal in both directions.
 
 **Q2. Wallet display: one signature (§4 A) or two (§4 B)?**
@@ -645,7 +645,7 @@ One rule, one place. Each lands in the docs share (T81, in T19), tagged SPECIFIE
   and refuses on a mismatch.
 
 **Q3. Relayer fee: only `RelayFeeRouter`, with every pull at fee `NONE` (§5 A), or also the transfer's own fee mode (§5 B)?**
-**Recommendation: A**: one fee rule for every fee-less call, as CTR-TND-01 already requires.
+**Recommendation: A**: one fee rule for every fee-less call, as CTR-TND-0001 already requires.
 
 **Q4. A repeated operation: may one `op` be pulled twice, by two signatures, or does S refuse an `entryRef` it has seen?**
 **Recommendation: refuse** (`ServicePullReplayed`, §3.3 step 6, N17).

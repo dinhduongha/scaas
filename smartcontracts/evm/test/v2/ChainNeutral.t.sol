@@ -23,7 +23,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// Chain-neutral releases spec §8 (plan T74), the two-chain tests in one EVM: each chain a state snapshot with its own
 /// chain id and genesis hash (BLOCKHASH(0) and EIP-2935). Chain A id 31901, chain B id 31902 (another genesis), chain C id
-/// 31901 with a third genesis (NET-ALL-22: one chain id, two chains). On each the deploy steps of `DeployBase` (the
+/// 31901 with a third genesis (NET-ALL-0022: one chain id, two chains). On each the deploy steps of `DeployBase` (the
 /// libraries, the factory, `configureChain`, the registry and router, the envs, the `NORMAL` and DEX releases) and one
 /// instance per path (`createToken`, `createTokenUnregistered`, `createDex`). The script test on two `anvil`s is T68's dry
 /// run. **UNAUDITED.**
@@ -170,7 +170,7 @@ contract ChainNeutralTest is Test {
         assertEq(IERC20(a.token).balanceOf(address(0xCAFE)), 1);
     }
 
-    /// chain-uid-derived T2 (NET-ALL-22): the full deploy (`DeployBase`) on a chain that proves its genesis, by
+    /// chain-uid-derived T2 (NET-ALL-0022): the full deploy (`DeployBase`) on a chain that proves its genesis, by
     /// `BLOCKHASH(0)` and by EIP-2935: `configureChain` on the derived comparison takes `ChainUid.derive(genesis, chain id)`.
     function test_fullDeploy_provableGenesis_derivedWord() public {
         vm.chainId(A_ID);
@@ -192,7 +192,7 @@ contract ChainNeutralTest is Test {
         // chain A: block 999's hash is A's own
         vm.chainId(A_ID);
         vm.setBlockhash(999, keccak256("A 999"));
-        vm.store(HISTORY, bytes32(0), UID_A); // A proves its genesis UID_A: its word is the derived one (NET-ALL-22)
+        vm.store(HISTORY, bytes32(0), UID_A); // A proves its genesis UID_A: its word is the derived one (NET-ALL-0022)
         bytes32 wordA = ChainUid.derive(UID_A, A_ID);
         OpenFactory f = new OpenFactory{salt: salt_}(nid(registrar));
         bytes memory withRef =

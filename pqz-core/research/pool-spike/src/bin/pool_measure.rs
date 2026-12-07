@@ -7,7 +7,7 @@
 //! how far the precompile price may rise before the standard side binds) and the precompile price up to which the
 //! row fits with the headroom. The precompile price is the R_REG row, an [estimate] for the pool's circuits until
 //! the calibration (`pool_calib`).
-//! Layouts (ARCH-POS-31 Change 2026-11-30, `cs::Layout`): the relations are measured in every layout, one table each,
+//! Layouts (ARCH-POS-0031 Change 2026-11-30, `cs::Layout`): the relations are measured in every layout, one table each,
 //! with the calldata floor, the standard side at the R_REG price [estimate] and the side that binds; `--sis` and
 //! `--search` run in the build's layout (`POOL_LAYOUT`, default L1).
 use pool_spike::cs::{self, Layout, B};

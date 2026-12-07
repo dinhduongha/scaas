@@ -220,7 +220,7 @@ fn expired_signature_ledger_is_refused() {
     assert!(!t.pay(&t.t1, 10, 1, e));
 }
 
-/// NET-SOR-11: `__check_auth` extends the account instance, so an account in daily use is not archived ~60 days after
+/// NET-SOR-0011: `__check_auth` extends the account instance, so an account in daily use is not archived ~60 days after
 /// its last key change.
 #[test]
 fn check_auth_extends_the_instance_ttl() {
@@ -390,7 +390,7 @@ fn passkey_pays_and_bad_assertions_are_refused() {
     assert_eq!(t.t1.balance(&t.payee), 5);
 }
 
-/// NET-SOR-13: the common grammar (NET-ALL-04). `"crossOrigin":true` and any `topOrigin` are `BadClientData`, as are a
+/// NET-SOR-0013: the common grammar (NET-ALL-0004). `"crossOrigin":true` and any `topOrigin` are `BadClientData`, as are a
 /// member before `crossOrigin`, whitespace and an origin that only starts with the registered one; the two good tails pass.
 #[test]
 fn passkey_refuses_cross_origin_and_top_origin() {
@@ -572,7 +572,7 @@ fn ed_entry(
 }
 
 /// `require_auth_for_args((order,))` khớp auth entry thật của cả hai maker; một auth entry = một lần settle. The relayer
-/// both orders name (NET-SOR-10) signs each `settle` call too.
+/// both orders name (NET-SOR-0010) signs each `settle` call too.
 #[test]
 fn dex_settles_on_real_signatures_once_per_signature() {
     use scaas_dex::{Dex, DexClient, Holder, Market, Order};

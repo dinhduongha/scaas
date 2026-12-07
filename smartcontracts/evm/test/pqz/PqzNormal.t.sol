@@ -337,7 +337,7 @@ contract PqzNormalTest is PqzFixture {
         assertEq(tok.pqzAccount(alice, 0).rolled, 16);
     }
 
-    // ------------------------------------------------------------------ modes (CTR-PQZ-23 / -24)
+    // ------------------------------------------------------------------ modes (CTR-PQZ-0023 / -0024)
 
     function test_auditorModes() public {
         aMode = uint8(ZetherTypes.AuditorMode.FULL);
@@ -635,7 +635,7 @@ contract PqzNormalTest is PqzFixture {
         assertEq(tok.balanceOf(v), 10 * SCALE);
     }
 
-    /// no7702 review m1: the submitter of a UA-authorised PQZ op is an open role (CTR-UA-24, D3); only a `shieldIn` pull
+    /// no7702 review m1: the submitter of a UA-authorised PQZ op is an open role (CTR-UA-0024, D3); only a `shieldIn` pull
     /// makes it authority (its own public units move). A relayer with an EIP-7702 designator submits a transfer with
     /// `shieldIn = 0`; with a pull it is refused `CallerDelegated`.
     function test_transfer_delegatedSubmitterOnlyRefusedOnAPull() public {
@@ -694,7 +694,7 @@ contract PqzNormalTest is PqzFixture {
         assertTrue(tok.transferCiphertextHash(ref) != 0, "the bundle stored");
     }
 
-    /// W-B / CTR-ZTH-20: the verifier is the release env's (plan 5g-Z2); even an env whose registrar listed a fake
+    /// W-B / CTR-ZTH-0020: the verifier is the release env's (plan 5g-Z2); even an env whose registrar listed a fake
     /// verifier gets tokens whose verdicts come from `PqzSafety.PQZ` only, for PQZL or PQZH only, after the self-test
     /// (the init check is the second line).
     function test_initPinsThePrecompile() public {

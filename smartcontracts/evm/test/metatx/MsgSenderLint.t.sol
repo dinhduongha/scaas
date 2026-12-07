@@ -29,7 +29,7 @@ import {GovernanceBaseCore} from "../../src/governance/GovernanceBase.sol";
 
 import {Test} from "forge-std/Test.sol";
 
-/// CTR-MTX-18: authority and balance owners are read through `_msgSender()`; the reads that stay `msg.sender`
+/// CTR-MTX-0018: authority and balance owners are read through `_msgSender()`; the reads that stay `msg.sender`
 /// are exactly: the reentrancy guard, `_msgSender()` and `_ticketSubject()` themselves (with `_msgSender()`'s EIP-7702
 /// designator refusal), the relayer binding (with its designator refusal), the
 /// default fee recipient and the event `relayer` (every pipeline, the UA ledger's two included), and the factory check
@@ -160,7 +160,7 @@ contract MsgSenderLintTest is Test {
         // ua-mtx-merge T6 (R12): 6 -> 4, the address `mtxTrade(TradeOrder, …)` and `restorePulled(TradeOrder, …)` left
         // for legacy/ua-mtx-merge/ (the merged `mtxTrade` and the one `restorePulled` keep their direct caller reads)
         // ua-mtx-liquidity L2 (b99da37b; pinned at the merge, merge3k): 4 -> 5, `_mtxLiquidityPullBody` reads its caller as
-        // the DEX (CTR-DEX-30: the digest under `verifyingContract = msg.sender`, T1 and T7), a direct read, never allowlisted
+        // the DEX (CTR-DEX-0030: the digest under `verifyingContract = msg.sender`, T1 and T7), a direct read, never allowlisted
         assertEq(
             _count("src/metatx/ERC20MetaTx.sol", "msg.sender", false),
             5,
@@ -222,7 +222,7 @@ contract MsgSenderLintTest is Test {
         assertEq(_count("src/zether/ZetherLib.sol", "msg.sender", false), 0, "ZetherLib");
         assertEq(_count("src/zether/NormalZetherTokenCore.sol", "msg.sender", false), 0, "NormalZetherToken");
         assertEq(_count("src/zether/WrappedZetherTokenCore.sol", "msg.sender", false), 0, "WrappedZetherToken");
-        // governance T10b / T11 (CTR-GOV-01 and CTR-GOV-15 Changes): the subject of a governance check is the caller's native
+        // governance T10b / T11 (CTR-GOV-0001 and CTR-GOV-0015 Changes): the subject of a governance check is the caller's native
         // id, or, from the release's GOV_ROUTER, the UA the router names; the router names it only to its live target
         assertEq(
             _count("src/governance/GovernanceBase.sol", "msg.sender", false),
@@ -235,7 +235,7 @@ contract MsgSenderLintTest is Test {
             "GovernanceRouterBase: subject()'s target compare, the event relayer (ua-mtx-merge T7: 3 -> 2, _mtxCall to legacy); G1 (CTR-GOV-33) 2 -> 6: _preAt's relayer binding (compare, error, designator refusal) and default fee recipient; the keyed cancel 6 -> 7: its event relayer"
         );
         assertEq(_count("src/governance/GovernanceRouter.sol", "msg.sender", false), 0, "GovernanceRouter");
-        // ua-mtx-merge T3b (Q6): every authority check reads `_subject()` (CTR-ACC-12), none `msg.sender`
+        // ua-mtx-merge T3b (Q6): every authority check reads `_subject()` (CTR-ACC-0012), none `msg.sender`
         assertEq(_count("src/wallet/MandateWallet.sol", "msg.sender", false), 0, "MandateWallet");
         assertEq(_count("src/hedera/HederaMandateWallet.sol", "msg.sender", false), 0, "HederaMandateWallet");
         // ua-mtx-merge T27: the subject is `_govSubject()`, passed to `RegulatedLib` as a word (F-05)
@@ -251,7 +251,7 @@ contract MsgSenderLintTest is Test {
         );
     }
 
-    /// CTR-MTX-18: an external self-call (`this.f(…)`) inside an allowlisted body would let a guarded callee consume
+    /// CTR-MTX-0018: an external self-call (`this.f(…)`) inside an allowlisted body would let a guarded callee consume
     /// the ticket for an unguarded body and defeat `_selfCall`'s fail-closed check. The only `this.` uses are
     /// `this.<fn>.selector` reads; T66b 4.1 wrote them `I<X>.<fn>.selector` (the cores inherit no interface), so the
     /// non-vacuity count reads the `.selector` reads of either form (0 `this.` reads in FILES since 4.1).

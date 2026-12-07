@@ -56,7 +56,7 @@ def set_entries(book, label):
 
 
 def load_book(label, book_path=None):
-    """The set's entries, the book found by the chain's key (NET-EVM-13) unless `book_path` names it."""
+    """The set's entries, the book found by the chain's key (NET-EVM-0013) unless `book_path` names it."""
     chain = int(E.rpc("eth_chainId"), 16)
     g = E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"]
     path = book_path or os.path.join(EVM, "deployments", E.deploybook.resolve(chain, g)[0] + ".json")
@@ -196,7 +196,7 @@ def u(h, i=0):
 
 def ml_ua(pq, sd, name, kind, seed):
     """An ML-DSA UA of `seed`, registered with its portable PoP (e2e.py's `ml_ua`); on a cache path its expanded-key
-    parts first (`cacheExpandedKey`, CTR-UA-39), on a precompile path none (the verifier refuses the cache)."""
+    parts first (`cacheExpandedKey`, CTR-UA-0039), on a precompile path none (the verifier refuses the cache)."""
     lvl = {E.MLDSA44: 44, E.MLDSA65: 65, 0x0134: 87}[kind]
     pk = pq.ml_pk(lvl, seed)
     reg = E.REG[0]

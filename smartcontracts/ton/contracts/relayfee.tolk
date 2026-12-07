@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// CTR-MTX-27 on TON (spec §7.2 TON row): the relay-fee escrow router. TON has no cross-contract atomicity, so the
+// CTR-MTX-0027 on TON (spec §7.2 TON row): the relay-fee escrow router. TON has no cross-contract atomicity, so the
 // payer's router-bound payment moves into escrow first (keyed by (payer, ref)), a one-shot executor then sends the
 // call, and the escrow settles on a positive acknowledgment (T16 fix 1, controller call 2026-10-28):
 // - targets are SCaaS contracts of a fixed code set only (the jetton wallet, the Mandate): the RelayCall carries the
@@ -326,7 +326,7 @@ fun onInternalMessage(in: InMessage) {
             r.save();
             // Keep this escrow's rent; everything else of the relay's TON goes on with the payment.
             reserveToncoinsOnBalance(contract.getOriginalBalance() - in.valueCoins + storageKeep(t.call), RESERVE_MODE_EXACT_AMOUNT);
-            // CTR-MTX-26: params = null (a non-null params on OP_PAY is a pay-meta).
+            // CTR-MTX-0026: params = null (a non-null params on OP_PAY is a pay-meta).
             createMessage({
                 bounce: BounceMode.Only256BitsOfBody,
                 value: 0,

@@ -6,7 +6,7 @@ import {IAdmin} from "../governance/IAdmin.sol";
 import {ChainUid} from "../common/ChainUid.sol";
 
 /// @title `OpenFactoryLib`: `OpenFactory`'s router checks at `configureChain`, out of its runtime (the owner's split,
-///        pre-approved 2026-11-24 and recorded 2026-11-25 in `decisions.md`'s CTR-GOV-33 Change, used when the code review's
+///        pre-approved 2026-11-24 and recorded 2026-11-25 in `decisions.md`'s CTR-GOV-0033 Change, used when the code review's
 ///        G-3 took the factory over its size line; size lever 1,
 ///        `docs/research/evm-size-levers.md` §4), and its genesis and reference-block checks (`checkChain`, moved by the
 ///        owner's lever of 2026-12-02 when the derived `chain_uid` took the factory over its ratchet).
@@ -25,7 +25,7 @@ library OpenFactoryLib {
 
     /// @notice The router's code is the admin's hash `codeHash` (not 0, not `keccak256("")`), its `chainUid()` this
     ///         chain's, its `registry()` an account with code (0 included in "no code"), its `smartKeyCloneHash()` its
-    ///         registry's, its `factory()` the factory `self` (CTR-GOV-33, G-3: else G1 is off); a call that answers no
+    ///         registry's, its `factory()` the factory `self` (CTR-GOV-0033, G-3: else G1 is off); a call that answers no
     ///         word fails closed.
     function checkRouter(address r, bytes32 codeHash, bytes32 chainUid_, address self) external view {
         if (codeHash == bytes32(0) || codeHash == keccak256("") || r.codehash != codeHash) {
@@ -45,7 +45,7 @@ library OpenFactoryLib {
 
     /// @notice `configureChain`'s chain checks, in its order. The genesis: whenever the EVM proves it (`BLOCKHASH(0)`
     ///         within 256 blocks, else EIP-2935; no answer is nothing to compare), `chainUid_` must be its derived word for
-    ///         `block.chainid` (`ChainUid.derive`, NET-ALL-22), else `ChainUidNotGenesis(chainUid_, expected)`. A reference
+    ///         `block.chainid` (`ChainUid.derive`, NET-ALL-0022), else `ChainUidNotGenesis(chainUid_, expected)`. A reference
     ///         block `refBlock ≠ 0` must have the hash `refHash` on this chain (no answer is a mismatch), which ties the
     ///         transaction to this chain against a sibling with the same chain id (Fable P1-1): `RefBlockMismatch`.
     function checkChain(bytes32 chainUid_, uint256 refBlock, bytes32 refHash) external view {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-31, ZAP-33: the ragequit circuits, 16 (`LINEAGE`) and 17 (`CREATOR`). Public, in this order: `leaf, index,
-//! label, v, nf, poolId, ctx`. `LINEAGE` witness `ask, nk, d, ρ`: ZAP-28's key chain `ak = hash2(AK, ask, 0)`, `o =
+//! ZAP-0031, ZAP-0033: the ragequit circuits, 16 (`LINEAGE`) and 17 (`CREATOR`). Public, in this order: `leaf, index,
+//! label, v, nf, poolId, ctx`. `LINEAGE` witness `ask, nk, d, ρ`: ZAP-0028's key chain `ak = hash2(AK, ask, 0)`, `o =
 //! hash2(IVK, ak, nk)`, `a = hash2(OWNER, o, d)`; `leaf = hash2(LEAF, hash2(PAIR, v, label), hash2(PAIR, a, ρ))`; `nf
 //! = hash2(NF, nk, index + 2^32·poolId)`. `CREATOR` witness `a, ρ, passed` (no key): `passed` boolean by its own gate,
 //! `leaf = hash2(LEAF, hash2(PAIR, v, label), hash2(T(passed), a, ρ))` with `T(·)` the select of `PAIR` and `PASSED`
@@ -25,7 +25,7 @@ pub struct RagequitPublic {
 }
 
 impl RagequitPublic {
-    /// The public inputs in circuit order (ZAP-31).
+    /// The public inputs in circuit order (ZAP-0031).
     pub fn inputs(&self) -> Vec<Fr> {
         vec![
             self.leaf,
@@ -145,7 +145,7 @@ pub fn satisfied_cheat(
     c.check_circuit_satisfiability(&pub_.inputs()).is_ok()
 }
 
-/// The relation's gate count before padding (ZAP-34, pinned by the tests).
+/// The relation's gate count before padding (ZAP-0034, pinned by the tests).
 pub fn num_gates(creator: bool) -> usize {
     constrain(
         creator,

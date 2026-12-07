@@ -15,7 +15,7 @@ Tags: **[M]** measured by `forge build src --sizes --json` or a forge test, **[R
 - **It works, and it is the largest lever measured.** Merging every pair frees 11,266 B on `WrappedPqzToken` and 11,510 B on `WrappedZetherToken` [M], where the earlier note read "~8-10 KB" without a deletion. Room to the stop line: 10,246 B and 11,726 B. That covers the 1.7 to 1.9 KB still to fit [P] and leaves the cliff far away. The hybrid is not measured.
 - **The EOA path needs no registry.** The UA path already takes a native id, and `_authorize` sends it to the signature check with no registry call [M: 0 calls]. Only the `UALedgerOff` guards at the head of each entry stopped a `registry() == 0` token. Moving the guard to the derived branch costs +7 B (C). So the merge does **not** need a registry on every chain.
 - **The cost to an EOA is calldata, not a read.** `mtxTransfer` +875 to +992 gas (1.0 to 1.1 %) [M], the same three slots read and written as the base [M]. The direct `transfer` moves by the dispatcher only, −45 to +55 [M].
-- **The price is everything outside the bytes.** 86 test files with 1,383 tests stop compiling. It changes the ABI, every typed struct and every event an EOA path emits. It contradicts `CTR-MTX-09` ("nothing merged"), `CTR-UA-26`, `CTR-MTX-23`, `CTR-MTX-28`, and it takes the `address` out of what an EOA signs (§8). Those are the owner's to weigh.
+- **The price is everything outside the bytes.** 86 test files with 1,383 tests stop compiling. It changes the ABI, every typed struct and every event an EOA path emits. It contradicts `CTR-MTX-0009` ("nothing merged"), `CTR-UA-0026`, `CTR-MTX-0023`, `CTR-MTX-0028`, and it takes the `address` out of what an EOA signs (§8). Those are the owner's to weigh.
 
 ## 2. The table
 
@@ -92,7 +92,7 @@ Positive tests, `test/merge/MergedEntry.t.sol`, 26 green [M]: EOA to EOA, EOA to
 | `requireAuthorized` on a native id | Not reached: `_authorize` branches first. The one direct call was `uaCancelNonce`, which also refused native ids | B |
 | The UA allowlist | **Real obstacle.** `_close` refused any selector off `_uaAllowed`, so a native id lost `wrap`, `addReserve`, `wrapToUA`, `cancelNonce` on the one `mtxExecute`. Fix: the list reads for a derived id only; a native id keeps the `_mtxRule` list | B |
 | ERC-1271 holders | `_authorizeNative` is the same `SigCheck.isValid` with the same cap by code hash [M] | none |
-| EIP-7702 designators | `CTR-UA-24` holds: its own key signs, the delegate is not asked [M] | none |
+| EIP-7702 designators | `CTR-UA-0024` holds: its own key signs, the delegate is not asked [M] | none |
 | `_msgSender`, `UA_POOL` | A native subject reads as its address inside the self-call, `UA_POOL` only for a derived one; unchanged [M: `cancelNonce` run through the generic entry] | none |
 | Self-calls | `_uaSettle` carries a native subject as `_settle` did. The envelope binding becomes the UA one, tag `TAG_UA_ENVELOPE`, for every relayed proof: a client change, not a contract one [R] | none |
 | The DEX | **Real obstacle.** Shape 0 on a SCaaS token called `mtxTrade(TradeOrder, bytes, …)`, which is gone. A SCaaS leg is now shape 1 only, `UATradeOrder`, its `sig` carried in `auth`. `TradeOrder` stays for outside legs: `DexOrder` nests it. `LegSettled` is left to outside legs, a SCaaS leg emits `UALegSettled`. Compiled, **not run**: the DEX tests do not compile | edited in A |
@@ -124,7 +124,7 @@ Base figures reproduced at `6e09e008` by the same test. `NormalToken` and `Wrapp
 
 ## 5. Spike C: plain tokens with no registry
 
-Commit `5d068cce`. `NORMAL` and `WRAPPED` take `env.registry == 0`; the Zether and PQZ kinds refuse it in their constructors. `accounts.md`, at `CTR-UA-19`: "0 = the ledger is off: every `ua*` reverts `UALedgerOff`".
+Commit `5d068cce`. `NORMAL` and `WRAPPED` take `env.registry == 0`; the Zether and PQZ kinds refuse it in their constructors. `accounts.md`, at `CTR-UA-0019`: "0 = the ledger is off: every `ua*` reverts `UALedgerOff`".
 
 **What breaks without C** [M]: `MergedNoRegistry` red at commit B: `test_eoaToEoa` `UALedgerOff`, and every gas row in `setUp`. On a chain without a registry the merged token has no relayed path at all: an EOA keeps only direct `transfer` and, in A, the address generic `executeMetaTransaction`, which cannot carry a transfer (no such selector on `_mtxRule`). Without a guard a derived `to` would call `address(0)` and revert with empty data, not a named error.
 
@@ -187,19 +187,19 @@ Quoted, not decided.
 
 | Rule | Text | Effect of the merge |
 |---|---|---|
-| `CTR-MTX-09` | "keep their signatures (owner: kept separate, nothing merged)"; `decisions.md`, 2026-10-08: "nothing is merged (owner)" | Opposite of the merge |
-| `CTR-MTX-15` | "Two structs, one nonce space"; "`MetaTxLib.MetaTransfer` exists on tokens only and is the typed transfer or payment that outside wallets display field by field ("send `value` to `to`")" | The token's `MetaTransfer` entries go; the nonce space stays one |
-| `CTR-MTX-17` | "`executeMetaTransaction` stays in `MetaTxBase` and `IMetaTx` beside `mtxExecute`, on every contract as before …: it signs `address from`, so it is not part of `UAMetaTxBase`" | Kept in A, B, C. A2 would reverse it |
-| `CTR-MTX-23`, `-24` | "The typed path: `mtxExecuteTransfer(MetaTransfer t, bytes sig)`"; "`mtxBatchTransfer(MetaTransfer[] ts, bytes[] sigs)`" | Signatures and structs change; steps stay |
-| `CTR-MTX-28`, TS-D14 | "`mtx<Op>(MetaTxLib.Envelope e, <explicit op parameters>, bytes sig)` and, where it was UA-allowed, `ua<Op>(MetaTxLib.UAEnvelope e, <parameters>, UASig auth)`"; why: "so a wallet shows the operation's own fields" | One form, the second; the fields stay named, `from` is `bytes32` |
-| `CTR-MTX-14` | "EIP-712 typed data is what wallets display"; cost if wrong: "Users would sign blind hashes" | Still typed data, no blind hash. The `address` type in it goes |
-| `CTR-UA-26` | "The UA path splits like the address path"; "The `ua*` functions keep their signatures and build the struct of their kind"; `uaExecuteTransfer` "mirror" of `mtxExecuteTransfer` | Nothing left to mirror; the `ua*` names go |
-| `CTR-UA-27` | "every function a native calls or signs has a signed UA form"; "**Own struct, any id.** … it takes a native id too (zero-padded, **U**): a native signs the digest itself (ECDSA, ERC-1271 by CTR-UA-24, HIP-632 on Hedera)" | **Holds, by construction**: this text is the merged path. Parity stops being two forms |
-| `CTR-UA-19` | "The UA-ledger meta-transactions have their own structs and typehashes" | The structs become the only ones; `MetaTransaction` stays on the wallets |
-| `CTR-UA-18` | "EVM balances of derived UAs live in a separate `bytes32` ledger" | Holds; no balance moved |
-| `CTR-UA-24` | "it signs by its own key only" | Holds [M] |
-| `CTR-DEX-25` | "`TradeOrder` and its vectors do not change. A native id may sign it too" | The first part breaks on SCaaS tokens; outside legs keep `TradeOrder` |
-| `CTR-GOV-11` | "a plain `transfer` and `mtxTransfer` add no storage read, on every kind" | Holds on the one kind probed [M]; the pin reads a new ABI |
+| `CTR-MTX-0009` | "keep their signatures (owner: kept separate, nothing merged)"; `decisions.md`, 2026-10-08: "nothing is merged (owner)" | Opposite of the merge |
+| `CTR-MTX-0015` | "Two structs, one nonce space"; "`MetaTxLib.MetaTransfer` exists on tokens only and is the typed transfer or payment that outside wallets display field by field ("send `value` to `to`")" | The token's `MetaTransfer` entries go; the nonce space stays one |
+| `CTR-MTX-0017` | "`executeMetaTransaction` stays in `MetaTxBase` and `IMetaTx` beside `mtxExecute`, on every contract as before …: it signs `address from`, so it is not part of `UAMetaTxBase`" | Kept in A, B, C. A2 would reverse it |
+| `CTR-MTX-0023`, `-24` | "The typed path: `mtxExecuteTransfer(MetaTransfer t, bytes sig)`"; "`mtxBatchTransfer(MetaTransfer[] ts, bytes[] sigs)`" | Signatures and structs change; steps stay |
+| `CTR-MTX-0028`, TS-D14 | "`mtx<Op>(MetaTxLib.Envelope e, <explicit op parameters>, bytes sig)` and, where it was UA-allowed, `ua<Op>(MetaTxLib.UAEnvelope e, <parameters>, UASig auth)`"; why: "so a wallet shows the operation's own fields" | One form, the second; the fields stay named, `from` is `bytes32` |
+| `CTR-MTX-0014` | "EIP-712 typed data is what wallets display"; cost if wrong: "Users would sign blind hashes" | Still typed data, no blind hash. The `address` type in it goes |
+| `CTR-UA-0026` | "The UA path splits like the address path"; "The `ua*` functions keep their signatures and build the struct of their kind"; `uaExecuteTransfer` "mirror" of `mtxExecuteTransfer` | Nothing left to mirror; the `ua*` names go |
+| `CTR-UA-0027` | "every function a native calls or signs has a signed UA form"; "**Own struct, any id.** … it takes a native id too (zero-padded, **U**): a native signs the digest itself (ECDSA, ERC-1271 by CTR-UA-0024, HIP-632 on Hedera)" | **Holds, by construction**: this text is the merged path. Parity stops being two forms |
+| `CTR-UA-0019` | "The UA-ledger meta-transactions have their own structs and typehashes" | The structs become the only ones; `MetaTransaction` stays on the wallets |
+| `CTR-UA-0018` | "EVM balances of derived UAs live in a separate `bytes32` ledger" | Holds; no balance moved |
+| `CTR-UA-0024` | "it signs by its own key only" | Holds [M] |
+| `CTR-DEX-0025` | "`TradeOrder` and its vectors do not change. A native id may sign it too" | The first part breaks on SCaaS tokens; outside legs keep `TradeOrder` |
+| `CTR-GOV-0011` | "a plain `transfer` and `mtxTransfer` add no storage read, on every kind" | Holds on the one kind probed [M]; the pin reads a new ABI |
 | `AGENTS.md` | "Backup, do not delete. Superseded code moves to `legacy/`"; "One rule on every chain" | A build moves the bodies to `legacy/`. The EVM family would name one entry where others may keep two |
 
 **Typed-signing readability, "an EOA reads what it signs".** Today an EOA's wallet gets `MetaTransfer(address from,address to,…)`. After the merge, `UAMetaTransfer(bytes32 from,bytes32 to,…)`. The operation, amounts, lanes and names stay on screen; `from` and `to` become 32-byte words with 12 leading zero bytes. A wallet handles an `address` field as an address (checksum, address book, a scam list) and a `bytes32` as hex. That last sentence is an expectation: no wallet was tested. Every EIP-712 field stays named, no opaque blob returns. This is the loss, and it is the one thing the bytes cannot pay back.

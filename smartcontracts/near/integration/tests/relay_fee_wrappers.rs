@@ -1,4 +1,4 @@
-//! Task 9 (spec §3.8 wrappers, §2 rows 8–14; CTR-MTX-27; rulings R1, R2, R6, T9 pre-flight a–f): `relay_fee_<entry>` runs
+//! Task 9 (spec §3.8 wrappers, §2 rows 8–14; CTR-MTX-0027; rulings R1, R2, R6, T9 pre-flight a–f): `relay_fee_<entry>` runs
 //! a fee-less signed entry, then the payer's routed pay (`pay_ref = ref`, `lane = payLane(ref)`, nonce 0, `relayer` =
 //! the token id) in one receipt; `ref = keccak256("scaas.relayfee" ‖ network ‖ u8 len ‖ token id ‖ keccak256(u8 len ‖
 //! mtx_<entry> ‖ Borsh(entry arguments)) ‖ pay_op.extra)`. Open mode (`to` = the token) pays the submitting relayer, a
@@ -125,7 +125,7 @@ impl T {
         (c, out)
     }
 
-    /// Check and call both refused with `err`; nothing is paid and no fee event exists (spec §3.8, NET-NEAR-07).
+    /// Check and call both refused with `err`; nothing is paid and no fee event exists (spec §3.8, NET-NEAR-0007).
     async fn fee_refused(&self, who: &Account, e: &Entry<'_>, pay: &MetaOp, pa: &Auth, err: &str) {
         let before = self.balance(&pay.from).await;
         let (c, out) = self.fee_exec(who, e, pay, pa).await;
@@ -576,7 +576,7 @@ fn invalidate<'a>(t: &T, s: &Signer, min_nonce: u64) -> Entry<'a> {
     )
 }
 
-/// CTR-MTX-27 step 5 / spec §2 row 9: any relayer may submit; open mode (`to` = the token, the marker) pays the
+/// CTR-MTX-0027 step 5 / spec §2 row 9: any relayer may submit; open mode (`to` = the token, the marker) pays the
 /// predecessor that submitted, never the token.
 #[tokio::test]
 async fn wrapper_open_mode_pays_predecessor() {
@@ -803,7 +803,7 @@ async fn pay_op_shape_enforced() {
     assert_eq!(t.balance(&payer).await, 100 - FEE, "paid once");
 }
 
-/// R8 / NET-ALL-23 item 3: the payer's `POLICY_PASSKEY_FOR_VALUE` binds the routed payment as `mtx_pay`.
+/// R8 / NET-ALL-0023 item 3: the payer's `POLICY_PASSKEY_FOR_VALUE` binds the routed payment as `mtx_pay`.
 #[tokio::test]
 async fn wrapper_payment_policy_passkey_for_value() {
     let t = setup().await;

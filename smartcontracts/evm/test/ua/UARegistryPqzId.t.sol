@@ -35,7 +35,7 @@ contract HugeReplyStandIn {
     }
 }
 
-/// CTR-UA-43 (core-l0 CPZ-5, owner 2026-12-03): a registry with a `0x0142` row is constructed only if that verifier answers
+/// CTR-UA-0043 (core-l0 CPZ-5, owner 2026-12-03): a registry with a `0x0142` row is constructed only if that verifier answers
 /// `PROOF_SYSTEM_ID()` with the build's PQZL id (`PqzSet.PQZL_ID`); a failing call, another length or another id is
 /// `UAConfig(0x0142)`; a registry without the row is unchanged. UNAUDITED.
 contract UARegistryPqzIdTest is PqzRegistryBase {

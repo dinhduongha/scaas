@@ -19,8 +19,8 @@ import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 
-/// Round 3t (CTR-PQZ-36, verifier fee spec §6.4, §15 (7); Fable P2-1, owner 2026-11-11: the current approach kept): on the regulated
-/// PQZ kinds 12 (op 1) and 13 (the unshield-unwrap) the verifier fee is a fee leg (CTR-AS-25): `_regName(verifierPayee())`
+/// Round 3t (CTR-PQZ-0036, verifier fee spec §6.4, §15 (7); Fable P2-1, owner 2026-11-11: the current approach kept): on the regulated
+/// PQZ kinds 12 (op 1) and 13 (the unshield-unwrap) the verifier fee is a fee leg (CTR-AS-0025): `_regName(verifierPayee())`
 /// refuses a frozen verifier `FeeRecipientFrozen` and a denied one `NotEligible` (the `DENYLIST` `R` check), only while
 /// `vf ≠ 0` (positive control: the same token at fee 0 passes), before `_pullShieldIn` and before the library (M17, M22);
 /// the relief: the admin sets the fee to 0 at once. 3s's list check (`Denied`) runs on this hook too (the deny-list test).
@@ -39,7 +39,7 @@ abstract contract PqzVerifierFeeKinds is PqzRegFixture {
         IFactoryToken.TokenConfig memory c = _regCfg();
         (vMode, vUA, vFixed, vFee, vFeeMax) = (0, bytes32(0), false, 0, 0);
         tok = NormalPqzToken(factory.createToken(_kind(), 1, abi.encode(c), "pr-fee"));
-        _holders(address(tok)); // the OFFCHAIN token's class `offchain-token`: its holders' records (CTR-UA-43)
+        _holders(address(tok)); // the OFFCHAIN token's class `offchain-token`: its holders' records (CTR-UA-0043)
         w = WrappedPqzToken(payable(address(tok)));
         _shieldTo(alice, BAL);
     }
@@ -156,10 +156,10 @@ abstract contract PqzVerifierFeeKinds is PqzRegFixture {
         assertEq(bytes4(r3), IPqzToken.AmountOutOfRange.selector, "control: fee 0, the pull's own refusal");
     }
 
-    /// Round 3s x 3t (spec §6.4, T31; CTR-AS-25 on 3s's lists): the token's own deny list, enabled after creation by the admin
+    /// Round 3s x 3t (spec §6.4, T31; CTR-AS-0025 on 3s's lists): the token's own deny list, enabled after creation by the admin
     /// (`enableFeature(9)`, at once), halts every debit once the verifier is on it (`Denied(v)`, the fee leg's `L`) while
     /// `vf != 0`; shields still land; `setVerifierFee(0)` restores the debit at once (no notice for a decrease). `ALLOWLIST` (8)
-    /// is outside the confidential kinds' mask (CTR-GOV-17): `enableFeature(8)` refuses `FeatureInvalidForKind(8)`, so no allow
+    /// is outside the confidential kinds' mask (CTR-GOV-0017): `enableFeature(8)` refuses `FeatureInvalidForKind(8)`, so no allow
     /// list can leave the verifier unlisted on 12 or 13.
     function test_deniedListVerifier_haltsDebits_shieldsLand_feeZeroRestores() public {
         vm.prank(ownerA);

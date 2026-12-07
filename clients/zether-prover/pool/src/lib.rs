@@ -2,7 +2,7 @@
 //! The Zether pool prover, L0 (docs/superpowers/specs/2026-11-30-zether-anonymity-core.md). UNAUDITED.
 //!
 //! **Secrets in memory** (reviews Z-4, CX3 C-1, CX4 C-1, R4-2; as `zether-prover`'s early audit CZT-3). Best effort
-//! (the core spec's ZAP-68 stated limit): only the named secret buffers this crate holds are wiped. Wiped: the
+//! (the core spec's ZAP-0068 stated limit): only the named secret buffers this crate holds are wiped. Wiped: the
 //! witnesses (`WithdrawWit`, `RagequitWit`, `DepositWit`: not `Copy`, zeroized on drop, Debug redacted); a proved
 //! circuit's assignment and its committed values (`plonk::wipe`, called by the consuming entries; a caller of
 //! `plonk::prove` calls it on its own circuit); the commit-and-prove column storage (its coefficients hold the value
@@ -15,7 +15,7 @@
 //! buffers) and in dependencies (arkworks' and jellyfish's polynomials, MSM and FFT scratch, library-internal clones),
 //! the ChaCha20 generators' state (rand_chacha 0.3 has no wipe), stack copies the compiler makes (nonces, blinders,
 //! `s`, `t`, the amounts), and whatever a caller keeps.
-//! Arithmetic on secrets is variable-time (the core spec's ZAP-68 stated limit).
+//! Arithmetic on secrets is variable-time (the core spec's ZAP-0068 stated limit).
 
 pub mod circuit;
 #[cfg(feature = "test-hooks")]
@@ -56,13 +56,13 @@ mod wasm {
         super::version().into()
     }
 
-    /// ZAP-35's transcript header (the wasm32 header KAT: `u64` widths on a 32-bit target).
+    /// ZAP-0035's transcript header (the wasm32 header KAT: `u64` widths on a 32-bit target).
     #[wasm_bindgen(js_name = plonkHeader)]
     pub fn plonk_header_js(field_bits: u32, domain: u64, inputs: u64) -> String {
         hex::encode(crate::plonk::transcript::header(field_bits, domain, inputs))
     }
 
-    /// ZAP-70's Σ / PoK transcripts on wasm32: the state after the four header absorbs per init string (`SIGMA`,
+    /// ZAP-0070's Σ / PoK transcripts on wasm32: the state after the four header absorbs per init string (`SIGMA`,
     /// `AUDIT`, `CREDIT`, `OPENING`; tests/sigma.rs `st_after_every_absorb`), over hex words.
     #[wasm_bindgen(js_name = sigmaHeaderStates)]
     pub fn sigma_header_states_js(

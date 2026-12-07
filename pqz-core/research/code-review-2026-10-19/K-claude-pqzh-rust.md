@@ -309,7 +309,7 @@ The only backup change since round 1 is the PQZL id constant (`rel.rs:30-33`). I
 - Opened witness evaluations are uniform. The map from the 122 random tail values to |J| ≤ t evaluations off H_k is,
   up to row and column scalings, a Cauchy submatrix, so it has full rank.
 - w, q and h are masked in exactly their spaces (design note §4.1 matches the code).
-- The hedge in `Rng::new` (ligero.rs:169-178) equals CTR-PQZ-19's PQZH text byte for byte
+- The hedge in `Rng::new` (ligero.rs:169-178) equals CTR-PQZ-0019's PQZH text byte for byte
   (pq-zero-knowledge.md:810).
 
 **Constraint system (`cs.rs`)**

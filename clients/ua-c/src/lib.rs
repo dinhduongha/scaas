@@ -22,7 +22,7 @@ use ua::wallet as uw;
 
 /// Bumped on any breaking signature or layout change; compare with `scaas_ua_abi_version()`. 5 -> 6: ua-rs-sign T12. 6 -> 7:
 /// T26 A2-1, `current_json` after `accepted_json` in the container openers. 7 -> 8: ICP T1, `ScaasUaKind.lengths` holds
-/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-05: 1 to 29 bytes), not two.
+/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two.
 pub const SCAAS_UA_ABI_VERSION: u32 = 8;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
@@ -57,7 +57,7 @@ pub const SCAAS_UA_ERR_INTERNAL: ScaasUaStatus = 10;
 /// "UAPqzHolder": a PQZ key given for a kind that may not hold one (only 0x0130-0x0132, 0x0134, 0x0135 and a PQ-eligible msig may).
 pub const SCAAS_UA_ERR_PQZ_HOLDER: ScaasUaStatus = 11;
 /// "UAKemHolder": a KEM key or record given for a kind that may not hold one. The KEM holders are the single PQ kinds 0x0130-0x0132,
-/// 0x0134 and 0x0135; an msig never holds a KEM key, PQ-eligible or not (CTR-UA-32): a sender seals to each accepted member's key.
+/// 0x0134 and 0x0135; an msig never holds a KEM key, PQ-eligible or not (CTR-UA-0032): a sender seals to each accepted member's key.
 pub const SCAAS_UA_ERR_KEM_HOLDER: ScaasUaStatus = 12;
 /// "UAKemVersion": a `setKemKey` record of version 0 (version 0 is the `register` key's) or past 2^64 − 1.
 pub const SCAAS_UA_ERR_KEM_VERSION: ScaasUaStatus = 13;
@@ -477,7 +477,7 @@ pub extern "C" fn scaas_ua_is_member(kind: u16, hedera_native: bool) -> bool {
 }
 
 /// Whether `kind` may hold a PQZ key attribute (mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024); these single kinds are also the
-/// only KEM holders. A PQ-eligible msig may hold a PQZ key (`scaas_ua_msig_pqz_eligible`), never a KEM key (CTR-UA-32).
+/// only KEM holders. A PQ-eligible msig may hold a PQZ key (`scaas_ua_msig_pqz_eligible`), never a KEM key (CTR-UA-0032).
 #[no_mangle]
 pub extern "C" fn scaas_ua_is_pqz_holder(kind: u16) -> bool {
     safe(false, || ua::is_pqz_holder(kind))
@@ -836,7 +836,7 @@ pub extern "C" fn scaas_ua_kem_record_digest(
 }
 
 /// What the UA signs for a KEM record: `ua_message(kind, PURPOSE_KEM, kem_record_digest)`; a kind that holds no KEM key (an msig
-/// among them, CTR-UA-32) is `SCAAS_UA_ERR_KEM_HOLDER`.
+/// among them, CTR-UA-0032) is `SCAAS_UA_ERR_KEM_HOLDER`.
 #[no_mangle]
 pub extern "C" fn scaas_ua_kem_record_message(
     kind: u16,
@@ -892,7 +892,7 @@ fn opt_bytes<'a>(p: *const u8, len: usize) -> R<Option<&'a [u8]>> {
 /// PQ-eligible), `pqz_key` with its proof `pqz_pop` (or only the 32-byte `pqz_pop_hash`; NULL / length 0 = absent) and the
 /// initial KEM key `kem_pk` (its record is always version 0, owner 2026-10-31; NULL / length 0 = absent). Only holders carry
 /// a key or a record: a PQZ key a single PQ kind or an msig whose `key_data` shows it PQ-eligible (`SCAAS_UA_ERR_PQZ_HOLDER`), a
-/// KEM key a single PQ kind only, never an msig (`SCAAS_UA_ERR_KEM_HOLDER`, CTR-UA-32); a PQZ key always comes with its proof
+/// KEM key a single PQ kind only, never an msig (`SCAAS_UA_ERR_KEM_HOLDER`, CTR-UA-0032); a PQZ key always comes with its proof
 /// hash and only with it (`SCAAS_UA_ERR_PQZ_POP_HASH`).
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
@@ -1038,7 +1038,7 @@ pub extern "C" fn scaas_ua_pqz_key_record_digest(
     })
 }
 
-/// The typed `UAMembership{ua, member}` digest: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37): a native
+/// The typed `UAMembership{ua, member}` digest: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037): a native
 /// member this digest itself, a derived member `member_digest(ua, ua_message(MSIG, PURPOSE_MEMBERSHIP, ·))` under `member`.
 #[no_mangle]
 pub extern "C" fn scaas_ua_membership_digest(
@@ -1151,7 +1151,7 @@ pub extern "C" fn scaas_ua_pqz_key_record_message_with(
     })
 }
 
-/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37), as one slot JSON
+/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037), as one slot JSON
 /// `{index, members: [{index, sig}], sig}` (the shape of a `pop` entry of `scaas_ua_registration_args`; NUL-terminated, `*out_len` counts
 /// the NUL). `key_data` is the `msig` `ua`'s; `stored` the bytes `UAMemberSig` carried: a signing slot's `sig`, an `msig` slot's
 /// `abi.encode(InnerSig[])`, canonical, at most 16 entries. Anything else, or an index past the members, is `SCAAS_UA_ERR_UNAUTHORIZED`;
@@ -1177,7 +1177,7 @@ pub extern "C" fn scaas_ua_replayed_member_sig(
 }
 
 /// `*out = true` iff the 32-byte purpose tag is POP_V2, KEM, PQZ_KEY or MEMBERSHIP. Under these, and under the portable record
-/// purposes this predicate does not list (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-54's payment
+/// purposes this predicate does not list (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-0054's payment
 /// KEM record and payment request) and under msig-update, a code-less or EIP-7702-designator native `msig` member signs the
 /// record's typed digest itself (`eth_signTypedData_v4`, TS-D4); every other purpose stays UAAuth. `false` alone does not mean
 /// UAAuth.
@@ -1302,7 +1302,7 @@ fn json_call(
 /// only when the full call is over 261,909 B). Out: `{args, kemFill, calldataLength, kemFillCalldataLength}`, `args.entry` =
 /// `register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2` or `registerFrost`, `kemFill` the `setKemKey(ua, 0, ...)`
 /// that stores a hash-committed key (null otherwise). `SCAAS_UA_ERR_ARGUMENT` when the input is not this JSON; a `kemPk` for a kind
-/// that holds no KEM key, an msig among them (CTR-UA-32), `SCAAS_UA_ERR_KEM_HOLDER`.
+/// that holds no KEM key, an msig among them (CTR-UA-0032), `SCAAS_UA_ERR_KEM_HOLDER`.
 #[no_mangle]
 pub extern "C" fn scaas_ua_registration_args(
     input: *const c_char,
@@ -1335,7 +1335,7 @@ pub extern "C" fn scaas_ua_set_pqz_key_args(
     json_call(ua::json::set_pqz_key_args_json, input, out, out_len)
 }
 
-/// CTR-UA-44 `updateMsig`, JSON in and out as `scaas_ua_registration_args`. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled, validUntilBlock, sigs}` (`enabled` a
+/// CTR-UA-0044 `updateMsig`, JSON in and out as `scaas_ua_registration_args`. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled, validUntilBlock, sigs}` (`enabled` a
 /// decimal string or number, `sigs` the stored structure's member signatures). Out: `{digest, message, memberDigest, args}`: what a quorum of
 /// the stored structure signs on that one registry, and the named arguments.
 #[no_mangle]
@@ -1370,7 +1370,7 @@ pub extern "C" fn scaas_ua_meta_pay_id(
     json_call(ua::json::meta_pay_id_json, input, out, out_len)
 }
 
-/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-48), JSON in and out, one call per step: in `{name?, token,
+/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-0048), JSON in and out, one call per step: in `{name?, token,
 /// chainId, chainUid, entry, op, from, amount, batch, nonce, validUntil}` (`op` the operation's typed data in the service's domain),
 /// then `auth` (the payer's `UASig` over `digest`) and `relayFee` `{name?, feeToken, router, executor, value, batch, nonce,
 /// validUntil, feeAuth?}`; out `{service, entryRef, typedData, digest, selector, prompt}`, with `auth` `calldata` and `job`, with
@@ -1991,7 +1991,7 @@ pub extern "C" fn scaas_ua_wallet_import_native_key(
     })
 }
 
-/// Imported key `n` of `network` (`native-import:<network>:<n>`), only for the network it was imported for (CLI-SGN-11): else
+/// Imported key `n` of `network` (`native-import:<network>:<n>`), only for the network it was imported for (CLI-SGN-0011): else
 /// SCAAS_UA_ERR_ARGUMENT, as for a key the manifest lists but the wallet does not hold (after unlock: open its label vault first,
 /// `scaas_ua_wallet_open_label_vault`). SCAAS_UA_ERR_WALLET_LOCKED while locked.
 #[no_mangle]
@@ -2215,8 +2215,8 @@ fn restore(
 /// 64 UAs, NULL = none) and
 /// `accepted_json` (`{"<msig id>": [accepted member indices]}`, the caller's `memberAccepted` reads; NULL for a single-key sender,
 /// SCAAS_UA_ERR_CONTAINER_SENDER for an `msig` one) and `current_json` (`{"<msig id>": {msig, enabled}}`, an updated `msig`'s
-/// `msigOf` bytes (CTR-UA-09, hex) and `msigStateOf` bitmap (a decimal string), at most 512 KiB and 64 ids; NULL or an id not
-/// named = never updated): an `msig` sender is judged on its current structure (CTR-UA-44). Over `current` (NULL = none), a
+/// `msigOf` bytes (CTR-UA-0009, hex) and `msigStateOf` bitmap (a decimal string), at most 512 KiB and 64 ids; NULL or an id not
+/// named = never updated): an `msig` sender is judged on its current structure (CTR-UA-0044). Over `current` (NULL = none), a
 /// wallet holding the sender's UA: an older generation is SCAAS_UA_ERR_BACKUP_ROLLBACK, an equal one installs nothing:
 /// `*installed = false`, `*out = NULL`, SCAAS_UA_OK. Otherwise `*installed = true` and the new wallet in `*out`.
 #[no_mangle]
@@ -2773,8 +2773,8 @@ pub extern "C" fn scaas_ua_key_witness_program(
 /// The `UASig` builder as one JSON call: `request_json` (64 KiB, depth 6) names its signing keys by position in `keys[0..n_keys]`:
 /// `{purpose, digest, domain?, key}` (one key) or `{purpose, digest, domain?, msig: {keyData, inner?, current?, slots: [{index, key} |
 /// {index, members: [{index, key}]}]}}`, `domain` `{generation, chainId, registry, chainUid}` (bytes "0x..." hex). An updated
-/// `msig` (CTR-UA-44): `keyData` its first structure (the id), `current` `[{ua, keyData, enabled, version}]` the structures that
-/// authorize now (`msigOf`, `msigStateOf`) for it and its `msig` members, whose versions the signature's tags name (CTR-UA-74); a
+/// `msig` (CTR-UA-0044): `keyData` its first structure (the id), `current` `[{ua, keyData, enabled, version}]` the structures that
+/// authorize now (`msigOf`, `msigStateOf`) for it and its `msig` members, whose versions the signature's tags name (CTR-UA-0074); a
 /// disabled slot: SCAAS_UA_ERR_ARGUMENT, nothing signed. Out: the
 /// `UASig` `{keyData, signature, members: [{index, members: [{index, sig}], sig}]}`, the `sig` of the `_args` calls. An `msig` set
 /// not minimal at both levels: SCAAS_UA_ERR_POP, nothing signed.
@@ -3311,7 +3311,7 @@ pub extern "C" fn scaas_ua_zether_public(
 /// answer into `out_json`. Every field is checked against the command's allow-list: a `key` object, `revealSecret`,
 /// `includeWitness`, an unknown field or another curve is SCAAS_UA_ERR_ARGUMENT, and so is a refusal of the prover (no
 /// detail: it could name a request value). A size query runs the command again (a proof is made again, with new randomness).
-/// ARCH-POS-13 (ua-rs-sign T15c, T14b): a command that decrypts takes a named location and the raw storage words a reading
+/// ARCH-POS-0013 (ua-rs-sign T15c, T14b): a command that decrypts takes a named location and the raw storage words a reading
 /// layer read (account slots, `bytes` data slots, entry, pointer, SSTORE2 code and memo words, the token's words), never a
 /// ciphertext, entry, memo or parsed state field; the words are parsed, checked, bound to the handle's key and rebuilt
 /// before the key is used. A debit's optional `balance` hint is the holder's own plaintext from its sealed balance-cache box,
@@ -3490,7 +3490,7 @@ pub extern "C" fn scaas_ua_pqz_public(
 /// the command's allow-list: a `key`, `seed32` or any other field not on it is SCAAS_UA_ERR_ARGUMENT, a `proofSystemId` or `psid`
 /// of another set SCAAS_UA_ERR_PQZ_SET_MISMATCH, a prover refusal SCAAS_UA_ERR_ARGUMENT (no detail). Pass `out_json` of
 /// SCAAS_UA_PQZ_OUT_MAX bytes: a size query runs the command again (a new proof, with new randomness and, for a transfer, a new
-/// salt) and the next proof's length can differ (SCAAS_UA_ERR_BUFFER). ARCH-POS-13 (ua-rs-sign T15c, T15e): no command takes a
+/// salt) and the next proof's length can differ (SCAAS_UA_ERR_BUFFER). ARCH-POS-0013 (ua-rs-sign T15c, T15e): no command takes a
 /// ciphertext, statement or `T`; a decrypting command takes a named location and the raw storage words the reading layer read
 /// (scaas-ua `facade::pqz::COMMANDS`, `STATE_LAYOUT`), rebuilds every ciphertext itself and refuses words that do not parse,
 /// check or bind to the handle's registered key with SCAAS_UA_ERR_ARGUMENT before the key is used.
@@ -3679,7 +3679,7 @@ pub extern "C" fn scaas_ua_export_pqz_leaf_raw_version(
 
 /// The PQZ leaf seed32 of `account` / `index` / `version` (scaas_ua_wallet_pqz_key_version's) sealed in the wallet as a vault v2
 /// JSON of label `pqz:registry:<account>:<index>:<version>` under `vault_passphrase` (the new-passphrase policy:
-/// SCAAS_UA_ERR_ARGUMENT) and the wallet's vault id (CLI-SGN-55, clientkeys `sealPqKey`); a PRF envelope is added by
+/// SCAAS_UA_ERR_ARGUMENT) and the wallet's vault id (CLI-SGN-0055, clientkeys `sealPqKey`); a PRF envelope is added by
 /// `scaas_ua_vault_enable_prf`. Each call makes a new vault (a size query too). SCAAS_UA_ERR_WALLET_LOCKED while locked.
 #[no_mangle]
 pub extern "C" fn scaas_ua_wallet_seal_pq_key(
@@ -3719,9 +3719,9 @@ pub extern "C" fn scaas_ua_wallet_seal_pq_key(
 
 /// The PQZ key of a leaf vault of `scaas_ua_wallet_seal_pq_key` (or clientkeys `sealPqKey`) into `*out`, with no wallet: the
 /// vault's label must be exactly that of `account` / `index` / `version` and its payload 32 bytes; the leaf goes into a store
-/// of its own, freed by scaas_ua_pqz_key_free (CLI-SGN-55, clientkeys `openPqKey`). Exactly one of `vault_passphrase` and
+/// of its own, freed by scaas_ua_pqz_key_free (CLI-SGN-0055, clientkeys `openPqKey`). Exactly one of `vault_passphrase` and
 /// `prf32` as `scaas_ua_wallet_unlock`. Every refusal of the vault is SCAAS_UA_ERR_VAULT_OPEN (a wrong unlock, another leaf,
-/// an altered or truncated JSON, another vault version or parameters; ARCH-POS-13).
+/// an altered or truncated JSON, another vault version or parameters; ARCH-POS-0013).
 #[no_mangle]
 pub extern "C" fn scaas_ua_pqz_open_leaf(
     vault_json: *const c_char,
@@ -3786,7 +3786,7 @@ fn json_list<T>(
 }
 
 /// The k-of-n backup of the PQZ key `k`'s seed32 as the PQZ key of record `version` of the `msig` `msig_key_data` (its
-/// CTR-UA-09 key data): share i + 1 sealed to `recipients[i]` (`n` of them, each a direct member's own single-key UA KEM key,
+/// CTR-UA-0009 key data): share i + 1 sealed to `recipients[i]` (`n` of them, each a direct member's own single-key UA KEM key,
 /// distinct; an ephemeral key or the `msig` itself is refused), signed by `sender` (a UA key of a kind that signs containers).
 /// `threshold` 0 takes the `msig`'s threshold; 1 <= k <= n. The record `{v, msigUa, version, pqzKeyHash, k, n, shares:
 /// [container JSON]}` into `out_json`: public data (each share is sealed to its member); the caller keeps it, and the records

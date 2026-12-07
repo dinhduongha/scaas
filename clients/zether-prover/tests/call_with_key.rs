@@ -2,7 +2,7 @@
 //! `api::call_with_key` (ua-rs-sign T14, spec §10.1): a custodian (ua-rs's Zether facade) hands the key itself, never a `key`
 //! object; the request then takes no `key`, `revealSecret` or `includeWitness`. The same request gives the same bytes as the
 //! JSON-key path at the same randomness, and `openDisclosure` gives the receiver's and the auditor's openings
-//! (CTR-ZTH-43) that verify. No transcript is touched. UNAUDITED.
+//! (CTR-ZTH-0043) that verify. No transcript is touched. UNAUDITED.
 #![cfg_attr(not(feature = "hazmat"), allow(dead_code, unused_imports))]
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
@@ -38,7 +38,7 @@ fn request() -> Value {
     r
 }
 
-#[cfg(feature = "hazmat")] // ARCH-POS-13: the raw commands (api::HAZMAT) exist only under `hazmat`
+#[cfg(feature = "hazmat")] // ARCH-POS-0013: the raw commands (api::HAZMAT) exist only under `hazmat`
 #[test]
 fn a_given_key_proves_the_same_bytes_as_the_json_key() {
     let gens = Gens::<Bls12381>::new();
@@ -69,7 +69,7 @@ fn a_given_key_proves_the_same_bytes_as_the_json_key() {
     assert!(given.get("witness").is_none());
 }
 
-/// ARCH-POS-13 (ua-rs-sign T15c): without feature `hazmat` every command of `api::HAZMAT` is refused by `call` and
+/// ARCH-POS-0013 (ua-rs-sign T15c): without feature `hazmat` every command of `api::HAZMAT` is refused by `call` and
 /// `call_with_key`, naming the rule; with it they run (a well-formed `proveTransfer` proves). The other commands run in both.
 #[test]
 fn release_has_no_raw_decrypt() {
@@ -299,7 +299,7 @@ fn entry(c: &Value) -> Entry<Bls12381> {
     }
 }
 
-#[cfg(feature = "hazmat")] // ARCH-POS-13: the raw commands (api::HAZMAT) exist only under `hazmat`
+#[cfg(feature = "hazmat")] // ARCH-POS-0013: the raw commands (api::HAZMAT) exist only under `hazmat`
 #[test]
 fn open_disclosure_gives_the_receiver_and_auditor_openings() {
     let aud = ZetherKey::<Bls12381>::conf(

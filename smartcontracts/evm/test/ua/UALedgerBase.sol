@@ -19,12 +19,12 @@ import {UACall} from "./UACall.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// The UA ledger fixture (accounts.md CTR-UA-18/19/26): a registry at `REG_L` on context A (chain 31337, `chainUidA`)
+/// The UA ledger fixture (accounts.md CTR-UA-0018/0019/0026): a registry at `REG_L` on context A (chain 31337, `chainUidA`)
 /// with the stand-in verifier for the eight classical kinds and the real `zether-bls12381` verifier; a `NORMAL` clone and a
 /// one-leg 1:1 `WRAPPED` clone bound to it; two registered SIGNING UAs (`p256`, `bip340`) and a registered Zether UA
 /// (a SIGNING UA since UA-6, U8: it receives and signs with a Schnorr by `x`). UA-5a
-/// (CTR-UA-28): `wrpL`, a one-leg 1:1 wrapper of the ledger token `tok` (its reserve wrapped by this fixture, a contract
-/// that may approve, CTR-TOK-01), and `wrpN`, a one-leg 1:1 wrapper of the native coin.
+/// (CTR-UA-0028): `wrpL`, a one-leg 1:1 wrapper of the ledger token `tok` (its reserve wrapped by this fixture, a contract
+/// that may approve, CTR-TOK-0001), and `wrpN`, a one-leg 1:1 wrapper of the native coin.
 abstract contract UALedgerBase is UARegistryBase {
     using MetaTxLib for MetaTxLib.UAMetaTransfer;
     using MetaTxLib for MetaTxLib.UAMetaTransaction;
@@ -41,7 +41,7 @@ abstract contract UALedgerBase is UARegistryBase {
     uint32 internal constant FIX = MetaTxLib.MODE_FEE_FIXED;
     address internal constant POOL = MetaTxLib.UA_POOL;
 
-    /// The test plays the factory: it registered no token, so the leg check (CTR-GOV-05, spec §6.1) reads every leg as an
+    /// The test plays the factory: it registered no token, so the leg check (CTR-GOV-0005, spec §6.1) reads every leg as an
     /// outside leg and asks it nothing.
     function isRegisteredToken(address) external pure returns (bool) {
         return false;

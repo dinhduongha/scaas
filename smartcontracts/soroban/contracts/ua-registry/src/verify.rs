@@ -59,7 +59,7 @@ pub fn check(env: &Env, kind: u32, key_data: &Bytes, msg: &Hash<32>, sig: &Bytes
             env.crypto()
                 .ml_dsa_65_verify(&pk, &pq_message(env, kind, msg), &s, &Bytes::new(env));
         }
-        // CTR-UA-39 on Soroban (owner 2026-12-03, ARCH-POS-18): Protocol 30's `verify_sig_ml_dsa_87`, ≈ 4.53 M instructions
+        // CTR-UA-0039 on Soroban (owner 2026-12-03, ARCH-POS-0018): Protocol 30's `verify_sig_ml_dsa_87`, ≈ 4.53 M instructions
         MLDSA87 => {
             let pk: BytesN<2592> = key_data
                 .clone()

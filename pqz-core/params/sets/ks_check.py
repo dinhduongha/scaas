@@ -10,7 +10,7 @@
 
 Reads q, Bz3sqr, nbin, Z, nex and l2Bsq_i of every pqz_<rel>_params.h of each set named (`--all`: every set); prints
 each relation's smallest margin q / rhs and the overall smallest. Exit 1 if any condition fails or a set has no header
-(counted per set, core-l0 PQP-10). A directory path instead of a set: its headers (make.sh codegen checks its new
+(counted per set, core-l0 PQP-0010). A directory path instead of a set: its headers (make.sh codegen checks its new
 headers before they replace the committed ones, core-l0 F-PQP-1). Stdlib only:
   python3 -B -I pqz-core/params/sets/ks_check.py --all | <set> ... | <directory>
 """

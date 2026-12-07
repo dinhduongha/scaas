@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! T8g: the `GovernanceRouter` rows (`gov_router`; spec 2026-11-02-governance §3.2): its closed table, every op naming its target
-//! and (CTR-GOV-28) the target's chain word; the creations take a named config (`init!`) or the initializer call (`initcall!`),
+//! and (CTR-GOV-0028) the target's chain word; the creations take a named config (`init!`) or the initializer call (`initcall!`),
 //! whose keccak is the signed `initHash`. The ordered cancel `UACancelNonce` is in `token.rs`; the keyed one `UACancelNonceFor` here. A copy of
 //! `scaas-node/src/typed.rs` `TYPED`, held equal by `tests/entries.rs`.
 use super::Def;
@@ -8,7 +8,7 @@ use super::Def;
 const GR: &[&str] = &["gov_router"];
 
 pub(super) const ROWS: &[Def] = &[
-    // CTR-GOV-33 Change (owner 2026-11-24): the keyed cancel (`lane` in the map the router checks for an op on `target`)
+    // CTR-GOV-0033 Change (owner 2026-11-24): the keyed cancel (`lane` in the map the router checks for an op on `target`)
     ("UACancelNonceFor", "mtxCancelNonceFor", GR, "bytes32 from,address target,uint256 lane,E", ""),
     ("UAGrantRole", "mtxGrantRole", GR, "bytes32 from,address target,uint8 bit,bytes32 account,bytes32 chainUid,E", ""),
     ("UARevokeRole", "mtxRevokeRole", GR, "bytes32 from,address target,uint8 bit,bytes32 account,bytes32 chainUid,E", ""),
@@ -43,7 +43,7 @@ pub(super) const ROWS: &[Def] = &[
     ("UAPqzCancelVerifier", "mtxPqzCancelVerifier", GR, "bytes32 from,address target,bytes32 chainUid,E", ""),
     ("UAPqzRevokeVerifier", "mtxPqzRevokeVerifier", GR, "bytes32 from,address target,bytes32 chainUid,E", ""),
     ("UASetProofStore", "mtxSetProofStore", GR, "bytes32 from,address target,uint8 next,bytes32 chainUid,E", ""),
-    // set-auditor (CTR-GOV-31): the new auditor's consent rides unsigned beside the struct (`pop` bytes on Zether, `consent`
+    // set-auditor (CTR-GOV-0031): the new auditor's consent rides unsigned beside the struct (`pop` bytes on Zether, `consent`
     // a `UASig` on PQZ)
     ("UASetAuditorKey", "mtxSetAuditorKey", GR, "bytes32 from,address target,bytes newKey,uint32 epoch,bytes32 chainUid,E",
         "E target newKey epoch pop:bytes chainUid @"),
@@ -57,7 +57,7 @@ pub(super) const ROWS: &[Def] = &[
     ("UASetAllowed", "mtxSetAllowed", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UASetDenied", "mtxSetDenied", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UAEnableFeature", "mtxEnableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
-    // CTR-GOV-34: bit 5's holder relays a pool exclusion, one op per entry shape
+    // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape
     ("UAPqzPoolExclude", "mtxPqzPoolExclude", GR, "bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,E", ""),
     ("UAZetherPoolExclude", "mtxZetherPoolExclude", GR, "bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,E", ""),
     ("UAPublishTokenEnv", "mtxPublishTokenEnv", GR, "bytes32 from,address target,uint8 kind,uint16 envVersion,bytes32 chainUid,Env env,E", ""),

@@ -31,7 +31,7 @@ blake2 = "0.11"
 bs58 = "0.5"
 # 0.17 (k256 0.14, out of RUSTSEC-2026-0387) for the mnemonic's BIP-32 derivation (keys.rs); alloy-signer-local 2.6 keeps its own 0.14
 coins-bip32 = "0.17.2"
-# held at 2 (3.0.0 out): ARCH-POS-25, schnorrkel 0.11.5 (its newest) on curve25519-dalek ^4 and one curve25519-dalek in
+# held at 2 (3.0.0 out): ARCH-POS-0025, schnorrkel 0.11.5 (its newest) on curve25519-dalek ^4 and one curve25519-dalek in
 # the lock (deny.toml); ends with a schnorrkel release on curve25519-dalek 5; review by 2027-02-28
 ed25519-dalek = "2"
 eth-keystore = "0.5"
@@ -48,7 +48,7 @@ sha2 = "0.11"
 sha3 = "0.12"
 # UA8-D23: `ua_portable::check_*`, the only check of what Soroban stores on a relayer's word; without `pq` a PQ signature is `Pop`
 scaas-ua = { path = "../clients/ua-rs", default-features = false, features = ["pq"] }
-# the network crate (CLI-RPC-01): the EVM reads, failover, the bounded transport; each family task adds its feature
+# the network crate (CLI-RPC-0001): the EVM reads, failover, the bounded transport; each family task adds its feature
 scaas-rpc = { path = "../clients/scaas-rpc", features = [
   "evm",
   "node-internal",
@@ -83,7 +83,7 @@ proptest = "1"
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 # adapters::soroban tests: a fresh `fndsa512` signer for an msig slot of a kind the chain cannot verify (no vector row has one).
 # Kept on PQClean (not falcon-rs) as an independent cross-check: a second implementation signs fresh keys that the node's
-# falcon-rs pre-check (scaas-ua) and the contracts' Falcon verifiers check; its advisories are unmaintained-only, dev-only
+# falcon-rs pre-check (scaas-ua) and the contracts' Falcon verifiers check; its advisories are dev-only
 # (deny.toml); review by 2027-02-28
 pqcrypto-falcon = { version = "=0.4.1", default-features = false }
 pqcrypto-traits = { version = "=0.3.5", default-features = false }

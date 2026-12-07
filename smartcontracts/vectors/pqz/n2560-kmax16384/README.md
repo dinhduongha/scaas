@@ -12,7 +12,7 @@ Differences:
   524,288 (pqz-stmt at this set; the node reads it from the library, `pqz_max_input()`, since 8d part 1), so the `negative.json` "MAX_PROOF(id)" and "MAX_INPUT"
   rows sit at those values.
 - **The set's own proofSystemIds**: `set.toml`'s `pqzl_id`, `pqzl_split_id`, `pqzh_id` (keccak256 in `set.json`;
-  decisions CTR-PQZ-09), today PQZL `…/v7`, `…/split-v2`, PQZH `…/v4` (owner 2026-12-02). Retired, from the R0 review
+  decisions CTR-PQZ-0009), today PQZL `…/v7`, `…/split-v2`, PQZH `…/v4` (owner 2026-12-02). Retired, from the R0 review
   fix (2026-10-25) to the three-key round (2026-11-13): PQZL
   `keccak256("scaas/pqz/lnp22/mlwe-d64k40-q50l4/v5")` = `0xeacf34a3…276882`, PQZH
   `keccak256("scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v3")` = `0xc93f3bdd…3f3662`; the retired

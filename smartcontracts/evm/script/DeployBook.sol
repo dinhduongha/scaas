@@ -5,11 +5,11 @@ import {Script} from "forge-std/Script.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 import {ChainUid} from "../src/common/ChainUid.sol";
 
-/// @notice NET-EVM-13 (owner 2026-11-10): a chain's deployment books are named by its key: `deployments/<key>.json` its
+/// @notice NET-EVM-0013 (owner 2026-11-10): a chain's deployment books are named by its key: `deployments/<key>.json` its
 ///         book (a Hedera chain's from `DeployHedera.s.sol`, its only deploy), `<key>-<what>.json` a companion (the
 ///         release list `-releases`, `-t66b-releases`, the e2e books `-zether-e2e`, `-pqz`, …). The key
 ///         comes from `chain-uids.json` by the chain's `chain_uid`, the word derived from block 0 and the chain id
-///         (NET-ALL-22); a chain not in the table needs `DEPLOY_NAME`
+///         (NET-ALL-0022); a chain not in the table needs `DEPLOY_NAME`
 ///         (`<name>-mainnet` | `<name>-testnet`), else `DEPLOY_NAME_REQUIRED`, never a chain-id fallback. Every book
 ///         starts with `key`, `name`, `chainId`, `chainUid`, `network`; a reader checks `network` against the key's suffix
 ///         (a key without one, e.g. `ethereum-hoodi`: its table row's network), else `BOOK_NETWORK_MISMATCH`. An old book
@@ -18,7 +18,7 @@ import {ChainUid} from "../src/common/ChainUid.sol";
 abstract contract DeployBook is Script {
     string private constant TABLE = "./chain-uids.json";
 
-    /// @notice This chain's `chain_uid` (NET-ALL-22, CTR-GEN-05): `ChainUid.derive` of block 0's hash as the RPC reports
+    /// @notice This chain's `chain_uid` (NET-ALL-0022, CTR-GEN-0005): `ChainUid.derive` of block 0's hash as the RPC reports
     ///         it and `block.chainid`; `CHAIN_UID` env (chain-uids.json's `chainUid`), when set, must equal it. BLOCKHASH
     ///         only sees the 256 blocks before the current one, and a script runs at the head, so roll to block 1: the
     ///         fork database then fetches block 0 from the RPC at any head.
@@ -66,7 +66,7 @@ abstract contract DeployBook is Script {
     }
 
     /// @notice This chain's key, name and network: the `chain-uids.json` row whose `chainUid` is `uid` (the derived word
-    ///         of `_chainUid`, NET-ALL-22), else `DEPLOY_NAME`. NET-ALL-25: a chain with no row whose block 0 is a private
+    ///         of `_chainUid`, NET-ALL-0022), else `DEPLOY_NAME`. NET-ALL-0025: a chain with no row whose block 0 is a private
     ///         row's `genesisHash` (a chain SCaaS runs, `private`) is `CHAIN_UID_PRIVATE` (a fork of ours is a new chain
     ///         with its own genesis): `uid` is `ChainUid.derive(genesisHash, block.chainid)` exactly then, so the word
     ///         stands for block 0 here. `script/deploybook.py` checks the whole table on every read.
@@ -148,7 +148,7 @@ abstract contract DeployBook is Script {
         return DeployBook(address(this)).bookRows(_bookTable());
     }
 
-    /// @notice NET-ALL-22, NET-ALL-25, the table at `path` as read, whole (review P3-2; `deploybook.py table()` is the
+    /// @notice NET-ALL-0022, NET-ALL-0025, the table at `path` as read, whole (review P3-2; `deploybook.py table()` is the
     ///         twin): every row says `private` (`CHAIN_ROW_PRIVATE`), its `chainUid` is `ChainUid.derive` of its non-zero
     ///         `genesisHash` and `chainId` (`CHAIN_UID_DERIVATION`), no two rows share a `chainUid` (`CHAIN_PAIR_TAKEN`),
     ///         and a private chain's `genesisHash` is in no other row, whatever its chain id (`CHAIN_UID_PRIVATE`);

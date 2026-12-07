@@ -63,7 +63,7 @@ pub enum Event {
     ProfileKeychainStale,
 }
 
-/// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+/// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 /// block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -81,7 +81,7 @@ pub enum OpState {
     InFlight { detail: InFlight },
 }
 
-/// What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+/// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
 /// read at the `finalized` block, or endpoint 0's alone under `failover`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -150,7 +150,7 @@ pub enum InFlight {
     /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
     /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
     SimRefused,
-    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
     /// until the user's word, `Op::follow_imported`
     Imported,
     /// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's

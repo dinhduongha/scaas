@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Soroban's operations and its Native column (plan 2026-11-17-scaas-sdk T41.soroban, with T29.soroban and T30.soroban; spec
-//! §27.3 (d), §27.5; docs/networks/soroban.md NET-SOR-01, NET-SOR-02, NET-SOR-09, NET-SOR-12, NET-SOR-15). A `G…` subject's
+//! §27.3 (d), §27.5; docs/networks/soroban.md NET-SOR-0001, NET-SOR-0002, NET-SOR-0009, NET-SOR-0012, NET-SOR-0015). A `G…` subject's
 //! host authorization of a token entry (`transfer`, `pay`, `burn`) is prepared from named fields, reviewed, signed once by
 //! `scaas-ua`'s own builder (`families::soroban::check_terms`), written ahead, and sent either through the gateways' `/v1/ops`
 //! or as a self-relay: the payer's own `G…` sends the native transaction (`wallet::soroban_tx`), simulated first (the record
@@ -8,7 +8,7 @@
 //! signed op to its payee, who imports it with every check in its order and self-relays it. The Native column: a `Payment` of
 //! XLM on the same builder. Following is by chain facts: the payer's transaction by its local id, the op by its host nonce
 //! (and a pay's `pay_ref`) entries. Every read goes through the chain profile's list (failover; `strict_majority` compares the
-//! others). The SDK builds ledger keys (an encoding) and hashes nothing (CLI-SDK-01). UNAUDITED.
+//! others). The SDK builds ledger keys (an encoding) and hashes nothing (CLI-SDK-0001). UNAUDITED.
 use super::soroban::{account_key, failed, holder, Holder, ACCOUNT_MAX};
 use super::{read_set, read_set_from};
 use crate::op::state::{self, Row};
@@ -32,7 +32,7 @@ const MARGIN_PCT: u64 = 15;
 /// The node's 120 s: an imported op must stay valid at least this long (spec §27.5 (c)); on Soroban a ledger closes at most
 /// once a second, so as many ledgers bound the auth entry's expiry.
 const IMPORT_MARGIN_SECS: u64 = 120;
-/// A native transaction's time bound at most this far ahead (NET-SOR-15's hour): a lost one holds its source's sequence.
+/// A native transaction's time bound at most this far ahead (NET-SOR-0015's hour): a lost one holds its source's sequence.
 const TX_WINDOW_SECS: u64 = 3_600;
 
 /// A Soroban op's entry and its own fields (amounts: canonical decimals of the token's units).
@@ -43,7 +43,7 @@ pub enum SorobanOpKind {
         to: String,
         amount: String,
     },
-    /// `pay_ref`: `0x` + 64 hex, once per `(from, pay_ref)` (NET-SOR-09)
+    /// `pay_ref`: `0x` + 64 hex, once per `(from, pay_ref)` (NET-SOR-0009)
     Pay {
         to: String,
         amount: String,
@@ -239,7 +239,7 @@ async fn latest(sor: &Soroban) -> Result<u64, SdkError> {
 }
 
 /// `keys`' entries at one ledger (read by [`read_set`]): the ledger and each entry's XDR, `None` where absent. An archived entry
-/// (`liveUntilLedgerSeq` below the ledger) is the endpoint's failure (NET-SOR-22).
+/// (`liveUntilLedgerSeq` below the ledger) is the endpoint's failure (NET-SOR-0022).
 async fn entries(sor: &Soroban, keys: &[Vec<u8>]) -> Result<(u64, Vec<Option<Vec<u8>>>), SdkError> {
     let at = |i: usize, floor: u64| async move {
         let (l, e) = sor.entries_at(i, keys).await.map_err(|e| failed(i, e))?;
@@ -316,7 +316,7 @@ async fn simulate(sor: &Soroban, envelope: &[u8]) -> Result<Simulation, SdkError
     Ok(s)
 }
 
-/// The host nonce key of the op (NET-SOR-12) and, for a pay, its `PayRef(from, pay_ref)` key (NET-SOR-09): `LedgerKey`s.
+/// The host nonce key of the op (NET-SOR-0012) and, for a pay, its `PayRef(from, pay_ref)` key (NET-SOR-0009): `LedgerKey`s.
 pub(crate) fn spent_keys(c: &Checked) -> Vec<Vec<u8>> {
     let from = Holder::Account(account_holder(&c.from()));
     let mut nonce = vec![0, 0, 0, 6];
@@ -656,7 +656,7 @@ fn listed(c: &Chain, contract: &str) -> Result<(), SdkError> {
     }
 }
 
-/// Review T26 B-4 (CLI-SDK-08, CLI-SDK-09): `prepare`'s checks again before the subject authorizes an op the caller handed back
+/// Review T26 B-4 (CLI-SDK-0008, CLI-SDK-0009): `prepare`'s checks again before the subject authorizes an op the caller handed back
 /// (a `SorobanPrepared` is a plain record a binding can build): the token listed (`ChainProfileMismatch`), `from` the subject's
 /// own `G…` (`Argument`), `valid_until` ahead within the window (`ValidUntilRefused`), the expiry ledger within the window
 /// of the latest ledger (`Argument`).
@@ -835,7 +835,7 @@ fn priced(
 impl Wallet {
     /// Prepares a `G…` subject's op (T29.soroban): the token listed (`ChainProfileMismatch`), `valid_until` within the chain's window
     /// (`ValidUntilRefused`), the subject a `stellar` key; the expiry ledger read now (`latest + (valid_until − now)`: a ledger
-    /// closes at most once a second, so it never expires first); the nonce NET-SOR-02's for a pay, else from the OS. The fields
+    /// closes at most once a second, so it never expires first); the nonce NET-SOR-0002's for a pay, else from the OS. The fields
     /// pass `scaas-ua`'s `check_terms` before anything is returned.
     pub async fn soroban_prepare(
         &self,
@@ -1325,7 +1325,7 @@ impl Wallet {
     /// transaction (or its gateway, or for a handed-off op whoever holds it) landed the op; `consumed` when the op is spent and
     /// this row's own transaction did not land it; `expired` past its bound and unspent; a native send's billed failure
     /// `reverted`. A self-relay whose transaction failed or expired stays `sent` (`detail` names why): the op may still land.
-    /// Review T26 B-1 to B-3 (CLI-SDK-18, CLI-RPC-09): one endpoint answers every fact of a step, its op's spent entries read
+    /// Review T26 B-1 to B-3 (CLI-SDK-0018, CLI-RPC-0009): one endpoint answers every fact of a step, its op's spent entries read
     /// before its transaction's status (at a ledger at or above theirs); a row ends only on a decisive read (agreed under
     /// `strict_majority`; under `failover` endpoint 0's when it is not `discovered`); a bound is the chain's: a transfer's or
     /// burn's its expiry ledger, a pay's `valid_until` also against the read ledger's close time, a native transaction's

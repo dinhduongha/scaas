@@ -90,7 +90,7 @@ contract FactorylessRouter {
     }
 }
 
-/// `OpenFactory` as the chain's directory (round 3r, CTR-GOV-23; spec §13, owner 2026-11-10, option (a), no constants): the
+/// `OpenFactory` as the chain's directory (round 3r, CTR-GOV-0023; spec §13, owner 2026-11-10, option (a), no constants): the
 /// router's code hash, registry and `SmartKeyAccount` clone hash at `configureChain`; the four write-once entries of
 /// `setChainEntries` (the relay pair, the compliance registry, the account factory, `ZetherStatements`), each by its code
 /// hash and its own cross-check, every view call failing closed; the views and `directory()`; the env publishes bound to
@@ -165,7 +165,7 @@ contract FactoryDirectoryTest is Test {
         _call(deployer, address(f), _ccd(r, _h(r)));
     }
 
-    /// The fixture's router form naming factory `f_` (CTR-GOV-33 G-3).
+    /// The fixture's router form naming factory `f_` (CTR-GOV-0033 G-3).
     function _routerFor(address f_) internal returns (GovernanceRouter) {
         return new GovernanceRouter(UID, address(ureg), impl, false, f_);
     }
@@ -197,7 +197,7 @@ contract FactoryDirectoryTest is Test {
         return _cd(e, UID);
     }
 
-    /// The entries `e` as the named struct (CTR-GOV-27), with the chain word `uid`.
+    /// The entries `e` as the named struct (CTR-GOV-0027), with the chain word `uid`.
     function _cd(E memory e, bytes32 uid) internal pure returns (bytes memory) {
         return abi.encodeCall(
             IFactoryDirectory.setChainEntries,
@@ -326,7 +326,7 @@ contract FactoryDirectoryTest is Test {
         _call(deployer, address(u), _ccd(address(router), _h(address(router)))); // positive control
     }
 
-    /// G-3 (CTR-GOV-33): the router's `factory()` must be this factory: a router naming factory 0 or another factory is
+    /// G-3 (CTR-GOV-0033): the router's `factory()` must be this factory: a router naming factory 0 or another factory is
     /// `RouterFactoryMismatch(named)`, one that answers no `factory()` fails closed; the router naming it is configured.
     function test_configureChain_routerNamesThisFactory() public {
         OpenFactory u = new OpenFactory(nid(deployer));
@@ -414,7 +414,7 @@ contract FactoryDirectoryTest is Test {
         _call(deployer, address(f), _cd(_all())); // positive control
     }
 
-    /// CTR-GOV-27: the admin's call made for a sibling factory (the same address, another chain word) is refused by name
+    /// CTR-GOV-0027: the admin's call made for a sibling factory (the same address, another chain word) is refused by name
     /// before any write, after `NotAdmin` for a stranger; the same entries with the factory's own word are the control.
     function test_setChainEntries_siblingWordRefused() public {
         OpenFactory f = _factory(address(router));
@@ -694,7 +694,7 @@ contract FactoryDirectoryTest is Test {
         _bound(2);
     }
 
-    // ------------------------------------------------------------------ a release binds a later generation (CTR-UA-67)
+    // ------------------------------------------------------------------ a release binds a later generation (CTR-UA-0067)
 
     /// Generation `g` + 1 over `pred` (0: generation 1) with the `SmartKeyAccount` implementation `ska`, chain `uid`.
     function _gen(bytes32 uid, address pred, address ska) internal returns (UARegistry) {

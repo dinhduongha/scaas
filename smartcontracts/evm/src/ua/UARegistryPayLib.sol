@@ -11,12 +11,12 @@ import {UAPayKem} from "./UAPayKem.sol";
 
 /// @title `UARegistry`'s fourth library (plan 2026-12-05-pqz-anonymity-l2 Task 25-0, owner 2026-12-06: a fourth registry
 ///        library; every registry contract at its current size line): the cold typed key reads moved off the face to make
-///        room for the payment KEM entries (ZAP-54, PQP-80) — `keyOf`, `kemKeyOf`, `muSig2KeyOf`, `frostKeyOf`. No contract
+///        room for the payment KEM entries (ZAP-0054, PQP-0080) — `keyOf`, `kemKeyOf`, `muSig2KeyOf`, `frostKeyOf`. No contract
 ///        reads them on chain (`msigOf` and `kemKeyAt`, which `PqzCore` and `PqGroup*` read, stay on the face). Run by
 ///        DELEGATECALL inside the registry's view (`_libView`, the four appended words unread), so `address(this)` is the
 ///        registry and the storage its `UAStore.Layout`; same bodies, same return bytes as on the face
 ///        (`test/ua/UARegistryRoom.t.sol`). A record held by an earlier generation is read there (`UARegistryCoreLib._holder`,
-///        the face's `_away`). Task 25a: the payment KEM record space of ZAP-54 / PQP-80, `setPaymentKemKey` (its signature
+///        the face's `_away`). Task 25a: the payment KEM record space of ZAP-0054 / PQP-0080, `setPaymentKemKey` (its signature
 ///        checked by `UARegistryCoreLib.portableOk`, one nested DELEGATECALL with the registry's four appended words, as
 ///        `UARegistryAuxLib`'s) and its views. Called directly every entry reverts (solc's library call protection; none
 ///        is `view`). UNAUDITED.
@@ -36,10 +36,10 @@ library UARegistryPayLib {
         }
     }
 
-    // ----- ZAP-54 / PQP-80: the payment KEM record (Task 25a) -----
+    // ----- ZAP-0054 / PQP-0080: the payment KEM record (Task 25a) -----
 
     /// An id this generation holds (`UAUnauthorized`): its kind and the key data its signature verifies under (an `msig`:
-    /// its current structure, CTR-UA-44).
+    /// its current structure, CTR-UA-0044).
     function _holder(bytes32 ua) private view returns (uint16 kind, bytes memory d) {
         IUARegistry.Record memory r = UAStore.layout().records[ua];
         kind = r.kind;
@@ -50,7 +50,7 @@ library UARegistryPayLib {
 
     /// `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, rd)` (`UAUnauthorized`): a single key by `UARegistryCoreLib.portableOk`;
     /// an `msig` by the quorum of its current structure, `UARegistryCoreLib.msigOk` (enabled and accepted slots, minimal,
-    /// `signature` its version tag, whatever its PQ weight: ZAP-54, review F-2), `members` non-empty, no `keyData`.
+    /// `signature` its version tag, whatever its PQ weight: ZAP-0054, review F-2), `members` non-empty, no `keyData`.
     function _payOk(uint16 kind, bytes memory d, bytes32 ua, bytes32 rd, IUARegistry.UASig calldata sig) private {
         bytes memory ok;
         if (kind == UAKinds.MSIG) {
@@ -82,7 +82,7 @@ library UARegistryPayLib {
         UAPayKem.store(ua, family, version, kemPk, UAPayKem.sigBytes(sig));
     }
 
-    /// Task 25b: a published payment request (ZAP-54).
+    /// Task 25b: a published payment request (ZAP-0054).
     function setPaymentRequest(
         bytes32 ua,
         uint8 family,
@@ -208,7 +208,7 @@ library UARegistryPayLib {
         address h = UARegistryCoreLib._holder(ua);
         if (h != address(0)) return IUARegistry(h).keyOf(ua);
         IUARegistry.Record memory r = UAStore.layout().records[ua];
-        if (r.kind == UAKinds.MSIG) return ""; // CTR-UA-44 MM-10: its `keyPtr` is a structure, never a key
+        if (r.kind == UAKinds.MSIG) return ""; // CTR-UA-0044 MM-10: its `keyPtr` is a structure, never a key
         // `bls12381-multi` (N2): `apk` in EIP-2537 form, one point of the stored `ua ‖ c(apk) ‖ …`, never the pointer's bytes
         if (r.kind == UAKinds.BLS12381_MULTI) return BlsMultiKeyData.point(SSTORE2.read(r.keyPtr, 0, 224), 0);
         return SSTORE2.read(r.keyPtr);

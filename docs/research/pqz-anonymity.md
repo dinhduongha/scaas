@@ -15,7 +15,7 @@ be hidden**; and, as the final scope, **build only mode 2A′, the
 receiver-only ring, for both proof systems (PQZL and PQZH), prepared to show it works, with concrete measurements,
 ready for others; SCaaS itself does not use it** — stealth (2B), sender ring (1) and both sides (3) are not built and
 stay here as described alternatives. The controller then recorded that mode 2A′ **is the multi-recipient transfer the
-owner decided for classical Zether on 2026-10-08** (Z1–Z13, CTR-ZTH-37 … 43), so it is planned as the PQZ
+owner decided for classical Zether on 2026-10-08** (Z1–Z13, CTR-ZTH-0037 … 0043), so it is planned as the PQZ
 multi-recipient transfer `R_TXM`; the owner accepted that design (sender visible, one proof per transfer, verified by
 the one PQZ precompile for PQZL and PQZH, live on the SCaaS testnet with P6f) and corrected the earlier "prepared, unused":
 **the multi-recipient transfer is used by SCaaS as the normal PQZ transfer**; decoys are a client choice. This version keeps the original §1–§4 (the §2 table marked as the 2026-10-13
@@ -59,11 +59,11 @@ as Lether's "event-oriented linkable tag"), so two proofs against the same balan
 frozen inside an epoch and pending credits roll over at the next one.
 
 **What is cheap and what is not.**
-- Cheap: the shared randomness of CTR-PQZ-04 (`out = u ‖ v_t ‖ v_f ‖ v_a`) extends to N recipients, so each extra
+- Cheap: the shared randomness of CTR-PQZ-0004 (`out = u ‖ v_t ‖ v_f ‖ v_a`) extends to N recipients, so each extra
   member costs one `v` part (≈ 128 B) in the transfer output [inference from the 16,512 B ciphertext = 16,384 B `u` +
   128 B `v`].
 - Expensive: the statement needs all N current balances `acc` (16,512 B each) and all N public keys (16,384 B each),
-  because the proof may not reveal which one is the sender's. The balances come in calldata (CTR-PQZ-07) and both go
+  because the proof may not reveal which one is the sender's. The balances come in calldata (CTR-PQZ-0007) and both go
   into the precompile input.
 
 **Estimate for an anonymous `R_TX`** (2026-10-13, sender + receiver ring) [estimate; the proof growth is anchored on
@@ -134,7 +134,7 @@ by verifiable decryption of its own account, and authorises with an epoch-scoped
 building blocks (§1.3, §3):
 
 - **Ref-AH mmPKE** (§2, Construction 3.2, Algorithm 1): mmCipher-style multi-recipient MLWE encryption, one shared
-  `c = A r + e_u` and per-recipient `c_i = ⟨b_i, r⟩ + y_i + ⌊q/(2T+2)⌉·m̂_i` — the same shape as PQZ's CTR-PQZ-04
+  `c = A r + e_u` and per-recipient `c_i = ⟨b_i, r⟩ + y_i + ⌊q/(2T+2)⌉·m̂_i` — the same shape as PQZ's CTR-PQZ-0004
   (shared `u`, per-recipient `v`). Amounts are 32-bit (k = 32, §1.3; 64-bit "by composing two"), encoded as a binary
   polynomial; coefficients may grow to `{−T … T+1}`, so a fresh account takes T = 60 homomorphic additions, then its
   owner runs a **verifiable refresh** (decrypt, re-encrypt fresh, prove both; Construction 3.9) — PQZ's `REFRESH` with
@@ -186,11 +186,11 @@ which upstream LaZer's tbox front end does not offer. [inference, not checked] T
 three tbox / verifier findings of 2026-10-13 (lazer#24–#26), so it likely carries them; nothing from it can be reused
 without our fixes.
 
-**What carries over to PQZ** [inference]. The multi-recipient shape is already PQZ's (CTR-PQZ-04). With the sender
+**What carries over to PQZ** [inference]. The multi-recipient shape is already PQZ's (CTR-PQZ-0004). With the sender
 public, the one-of-N machinery is not needed at all: a receiver-only ring is a transfer with M legs of which all but
 the real one carry 0 (§8) — no indicator vectors, no quadratic relation. Tags and epochs exist only to hide the
 **sender**; with the owner's scope they are not needed: the public `sendCounter` already prevents double spends and the
-existing pending / `p` mechanism (CTR-PQZ-08) already removes front-running. Lether's measured growth of the proof
+existing pending / `p` mechanism (CTR-PQZ-0008) already removes front-running. Lether's measured growth of the proof
 with N (≈ 3 KB from 2 to 8) is the only number that transfers, as a plausibility check for §8.3.
 
 ## 6. What changed since the 2026-10-13 estimate
@@ -198,17 +198,17 @@ with N (≈ 3 KB from 2 to 8) is the only number that transfers, as a plausibili
 - **Scope** (owner 2026-10-14): receiver privacy only; sender public, authorised by its ML-DSA `authRef` and debited
   as today. No sender ring, no tags, no epochs. Final: build only mode 2A′, for both proof systems, as the normal PQZ
   transfer (used by SCaaS).
-- **Reframing**: mode 2A′ = the multi-recipient transfer of classical Zether (Z1–Z13, CTR-ZTH-37 … 43); §8.
+- **Reframing**: mode 2A′ = the multi-recipient transfer of classical Zether (Z1–Z13, CTR-ZTH-0037 … 0043); §8.
 - **Limits**: `MAX_INPUT` 262,144 → **393,216 B** (P6e D5), per-id `MAX_PROOF` PQZL 98,304 / PQZH 262,144 B; verify
-  kill 50 → **60 ms** p99 (CTR-PQZ-09, also bounding wasm32); tx cap 16,777,216 (EIP-7825) and the EIP-7623 floor
+  kill 50 → **60 ms** p99 (CTR-PQZ-0009, also bounding wasm32); tx cap 16,777,216 (EIP-7825) and the EIP-7623 floor
   unchanged.
 - **PQZH (Ligero)** exists as the second `proofSystemId`: `R_TX` 230,392 B, verify p99 10.5 ms native, 18.7 ms wasm32
   after P6e B1 (`pqzh-ligero.md`).
 - **Corrections to §2.** Lether's 51 KB is at N = 16 and its 68 KB excludes the N keys and accounts (they are state in
-  Lether, calldata here). The public keys do not come from calldata: they are read from SSTORE2 (CTR-PQZ-07,
+  Lether, calldata here). The public keys do not come from calldata: they are read from SSTORE2 (CTR-PQZ-0007,
   ≈ 5 k gas each), so only the balances and the transfer output are calldata. §2's verify growth (≈ 50–80 ms at
   N = 16) was too pessimistic for a specialised verifier (§8.3).
-- **New finding (§8.2)**: sharing one `(r, e1)` among M recipients multiplies the malicious-key hints of CTR-PQZ-04
+- **New finding (§8.2)**: sharing one `(r, e1)` among M recipients multiplies the malicious-key hints of CTR-PQZ-0004
   by M; that, not the input size, limits one shared randomness to 4 legs.
 
 ## 7. How balances change in each mode
@@ -216,12 +216,12 @@ with N (≈ 3 KB from 2 to 8) is the only number that transfers, as a plausibili
 Notation as pq-zero-knowledge.md: an account has `acc` (one ciphertext, its hash in storage, its bytes in calldata when used),
 a pending list of proven credits (hashes), a public `plainPending`, `sendCounter`; anyone rolls pending credits into
 `acc` by homomorphic addition (`pqzRollOver`, ≈ 0.55 M gas per credit); a debit proves over
-`T = acc + Σ inline + plain` and **replaces** `acc` by a fresh encryption of the new balance (CTR-PQZ-05). `Enc(x)`
+`T = acc + Σ inline + plain` and **replaces** `acc` by a fresh encryption of the new balance (CTR-PQZ-0005). `Enc(x)`
 below is a credit under the shared randomness of the transfer.
 
 - **Baseline (today).** Sender: `acc_f ← Enc(b′)` fresh (no homomorphic subtraction), `sendCounter++`. Receiver:
   pending `+= Enc(+x)`, rolled later (`acc += Enc(x)`, noise and digits grow until a refresh; `K_MAX` units).
-  Race-free because the receiver's list only grows and the sender's `T` is rebuilt from `p` (CTR-PQZ-08).
+  Race-free because the receiver's list only grows and the sender's `T` is rebuilt from `p` (CTR-PQZ-0008).
 - **Mode 1, sender ring** (Lether / Anonymous Zether; §2, §5). The sender hides among N accounts, so no account may be
   replaced by a fresh ciphertext (that would show which one spent): every member gets a homomorphic update — the
   sender `Enc(−x − fee)`, the receiver `Enc(+x)`, decoys `Enc(0)` — and the sender proves, without saying which, that
@@ -254,9 +254,9 @@ below is a credit under the shared randomness of the transfer.
 
 **Reframing (controller, 2026-10-14).** A receiver-only ring is not a new design: it is the multi-recipient transfer
 the owner already decided for classical Zether on 2026-10-08 (`docs/history/specs/2026-10-08-zether-multi-recipient-design.md`,
-Z1–Z13, folded into zether.md CTR-ZTH-37 … 43, measured on the merged spike): one transfer, `M ≥ 1` recipients, one
+Z1–Z13, folded into zether.md CTR-ZTH-0037 … 0043, measured on the merged spike): one transfer, `M ≥ 1` recipients, one
 proof, decoys receive an encryption of 0 (Z1), no sender ring (Z2). pq-zero-knowledge.md left multi-recipient transfers
-unruled for PQZ (CTR-PQZ-22 *Open*). So mode 2A′ is planned as **the PQZ multi-recipient transfer `R_TXM`**, following
+unruled for PQZ (CTR-PQZ-0022 *Open*). So mode 2A′ is planned as **the PQZ multi-recipient transfer `R_TXM`**, following
 the Z-decisions where they carry over; §8.6 lists where PQZ differs. The owner's scope (2026-10-14): build only this
 mode, for PQZL and PQZH, measured, verified by the precompile on the SCaaS testnet, and used by SCaaS as the normal transfer; **both
 paths stay**, as classical Z7 + Z8: one proof for M ≥ 1 recipients (`R_TXM`, op 7), and the single-recipient
@@ -279,7 +279,7 @@ per-group `(r_g, e1_g)`):
 | norms | `R_TX`'s; `d_{j,i} ∈ [0, 16)` (64 bits per leg); one exact-ℓ2 block over all `e2_j` with bound `64·√M`, one over all `e2_{a,j}` | binary part 917 − 64 + 64·M bits |
 
 A decoy is simply a leg with `a_j = 0`; the relation does not know which legs are decoys — there is no selector at all
-(simpler than a one-hot candidate selector, which an earlier draft of this note used). Soundness as classical CTR-ZTH-18 / pq-zero-knowledge.md §7.4:
+(simpler than a one-hot candidate selector, which an earlier draft of this note used). Soundness as classical CTR-ZTH-0018 / pq-zero-knowledge.md §7.4:
 every term of row 7 is `< 2^15`, so the identity holds over the integers and `b′ ≥ 0` (a digit property) gives
 `Σ a_j + fee ≤ balance`. Per-credit noise: `≤ 2·36·164 + 64·√M ≤ 12,064` for M ≤ 16, `K_MAX · 12,064 = 12.35 M < 2^24`
 (§4.3 holds with `K_MAX` unchanged; mint margin 4.07× instead of 4.14×).
@@ -291,7 +291,7 @@ SSTORE2; calldata carries `acc` (+ inline), the `u_g`, the `v`s, the proof, `aut
 
 ### 8.2 Hint budget: at most 4 legs per shared randomness
 
-CTR-PQZ-04 assumes MLWE on `(r, e1)` stays hard given ≤ 32 adversarial perfect hints (receiver + auditor, 16 each).
+CTR-PQZ-0004 assumes MLWE on `(r, e1)` stays hard given ≤ 32 adversarial perfect hints (receiver + auditor, 16 each).
 In an M-leg transfer every recipient key yields 16 hints on the same `(r, e1)`, and a sender cannot know which
 registered keys were crafted (§4.5's examples pass `R_REG`): up to `16·M + 16` hints as first counted (the M auditor
 copies under one key were taken to repeat the same 16 linear forms). **Corrected by the R0 review (2026-10-25,
@@ -311,7 +311,7 @@ leg. Same approximation as §4.5 (one dimension per hint, ADPS16 primal uSVP; `p
 
 So **one randomness serves at most 4 legs** (with the auditor) at the β ≥ 450 target: larger transfers split the legs
 into groups of 4, each with its own `(r_g, e1_g, u_g)` (+16,384 B of statement and calldata, +2 big witness vectors),
-with `v_f` in group 0 — CTR-PQZ-04's own split-randomness fallback, extended per group. DDGR's leaky-LWE estimator must
+with `v_f` in group 0 — CTR-PQZ-0004's own split-randomness fallback, extended per group. DDGR's leaky-LWE estimator must
 confirm 80 hints before any freeze. (Classical Z3 accepted that one shared `s` opens every leg *when handed over*;
 here nothing is handed over, but malicious keys can extract — a lattice-specific limit with no classical analogue.)
 
@@ -331,7 +331,7 @@ update for a general perfect hint matches the tool's full-covariance `DBDD_predi
 
 The approximation matched the unit-hint case, but a malicious key chooses mixed forms (`e^T r − s^T e1`, `‖e‖ ≤ 164`,
 `‖s‖ ≤ 36`): at 80 hints (4 legs + the auditor copy) the worst case is **446.0**, below the self-imposed 450 margin
-and above Kyber-512's 406. The **owner accepted β 446 for `R_TXM` on 2026-10-15** (pq-zero-knowledge.md CTR-PQZ-03, the one
+and above Kyber-512's 406. The **owner accepted β 446 for `R_TXM` on 2026-10-15** (pq-zero-knowledge.md CTR-PQZ-0003, the one
 exception), so groups stay at **4 legs per `(r_g, e1_g)` with or without the auditor** (`G = ⌈M/4⌉`, plan D4); an
 interim proposal of 3 legs with the auditor (64 hints, β 451.9) is withdrawn. *Superseded 2026-10-25 (R0 review fix):*
 with the windows above the count is `32·s`, and the owner's `s_aud` 2 / 3 / 4 / 4 keeps DDGR20 ≥ 450 at every set and
@@ -352,14 +352,14 @@ conservative [measured].
 |---|---|---|---|
 | 406 | Kyber-512 (NIST level 1, the floor) | 2^118.6 | 2^107.6 |
 | 446 | `R_TXM`: one `(r_g, e1_g)` with 80 adversarial hints (owner-accepted) | 2^130.2 | 2^118.2 |
-| 450 | PQZ's self-imposed margin (CTR-PQZ-03) | 2^131.4 | 2^119.3 |
+| 450 | PQZ's self-imposed margin (CTR-PQZ-0003) | 2^131.4 | 2^119.3 |
 | 476 | PQZ encryption without hints | 2^139.0 | 2^126.1 |
 
-- **Why 450.** CTR-PQZ-03's floor is "every attack costs at least Kyber-512's" (β 406); 450 is the margin PQZ set on
+- **Why 450.** CTR-PQZ-0003's floor is "every attack costs at least Kyber-512's" (β 406); 450 is the margin PQZ set on
   top of it in block-size terms. 446 keeps the floor with ≈ 40 block sizes to spare instead of ≈ 44 — the reason the
   owner accepted it for this one case (2026-10-15); every other instance keeps β ≥ 450.
 - **Hints.** Each recipient's key turns its ciphertext into 16 integer linear equations on the shared randomness
-  `(r, e1)` (`h_i = (e^T r − s^T e1)[i] + e2[i]`, CTR-PQZ-04); a malicious key picks their directions. Every equation
+  `(r, e1)` (`h_i = (e^T r − s^T e1)[i] + e2[i]`, CTR-PQZ-0004); a malicious key picks their directions. Every equation
   removes about one dimension from the attack lattice and, in the worst direction, adds volume, so β falls with the
   number of hints on one `(r, e1)`: 16 per leg plus 16 for the auditor's copies.
 - **Both systems.** PQZL and PQZH share the encryption (keys, `u`, `v`), so the grouping and β 446 apply to both. PQZL
@@ -440,7 +440,7 @@ is indistinguishable inside it. Shared randomness is the price: ≤ 4 legs per `
 receive multi-recipient credits — rejected once multi became the normal transfer) are in the plan, §5.1–§5.2.*
 
 - **Noise.** Every leg, decoy or not, is a proven encryption with the norms of §8.1: it adds at most one unit of
-  ≤ 12,064 noise to the recipient. The credit cap (CTR-PQZ-06) counts **units**, not amounts: a credit beyond
+  ≤ 12,064 noise to the recipient. The credit cap (CTR-PQZ-0006) counts **units**, not amounts: a credit beyond
   `accUnits + (pendingCount − rolled) + 2 > K_MAX` reverts `RefreshRequired`. So no sequence of decoy credits can push
   an account past the noise budget — the cap stops credits first, and `K_MAX · 12,064 < 2^24` keeps decryption and the
   mint argument intact.
@@ -465,21 +465,21 @@ and the contract / node specification in its §6–§7.*
 - **No switch**: every PQZ token offers M ∈ {1} ∪ the built sizes; whether a payment carries decoys is the
   client's choice (plan §7).
 - **Contract** (P6g, spec only): `pqzTransfer(payload, acc, inline, recipients[M], out, proof, authSig)` (+ the
-  CTR-PQZ-23 variants `…Compact`, `…NoBundle`; today's single signature kept as `pqzTransferSingle`, Z7 / Z8); the sender's checks and effects exactly as `pqzTransfer`; recipients
+  CTR-PQZ-0023 variants `…Compact`, `…NoBundle`; today's single signature kept as `pqzTransferSingle`, Z7 / Z8); the sender's checks and effects exactly as `pqzTransfer`; recipients
   pairwise distinct, none equal to the sender, all registered and under their cap (`DuplicateRecipient`,
   `SelfTransfer`, `NotRegistered`, `RefreshRequired`, as classical Z1); `pending[recipient_j] ← (u_{g(j)}, v_j)`; one
   `PqzTransfer` with the recipient list and `PqzCredit(ua indexed, index, entryRef)` per leg; one `entryRef`, leg `j`
   addressed as `(entryRef, j)` (classical); one fee to the beneficiary.
 - **Receiver.** No scanning: it filters `PqzCredit` by its own UA (as today), decrypts its leg; a zero is a decoy
   credit it still rolls.
-- **CTR-PQZ-23** (bundle, memo): the bundle becomes `salt ‖ u_0 … u_{G−1} ‖ (toUA_j ‖ v_j ‖ v_{a,j})_j`; COMPACT stores
+- **CTR-PQZ-0023** (bundle, memo): the bundle becomes `salt ‖ u_0 … u_{G−1} ‖ (toUA_j ‖ v_j ‖ v_{a,j})_j`; COMPACT stores
   its hash (classical Z4 measured hash-only as the cheapest at large M), BUNDLE stores it with SSTORE2 (≈ 3.4 M + 0.06 M
   per leg); the sender memo becomes `salt ‖ ((flags ‖ (be8(a_j) ‖ toUA_j)_j) XOR ks)`, so the sender recovers every leg
   from storage alone.
-- **CTR-PQZ-24** (auditor): FULL — one auditor copy per leg (classical `C_aud_j`): the auditor reads every leg's amount,
+- **CTR-PQZ-0024** (auditor): FULL — one auditor copy per leg (classical `C_aud_j`): the auditor reads every leg's amount,
   so it sees which legs are decoys and who the real recipients are; OPTIONAL — the sender may leave the auditor out of
   a transfer (no `v_{a,j}`, publicly visible, as Z12); NONE — no copies.
-- **CTR-PQZ-14** (disclosure): unchanged relations, per leg: `SENDER_S` (the sender's zero-knowledge `R_DS` over
+- **CTR-PQZ-0014** (disclosure): unchanged relations, per leg: `SENDER_S` (the sender's zero-knowledge `R_DS` over
   `(pk_j, u_{g(j)}, v_j)`), `RECEIVER_X` (`R_DR` by recipient j), `AUDITOR` (over `v_{a,j}`); the opening names `j`; a
   disclosure reveals the leg's recipient and amount to its verifier, by consent.
 
@@ -489,13 +489,13 @@ and the contract / node specification in its §6–§7.*
 |---|---|
 | Z1 one transfer, M ≥ 1, one proof, decoys `Enc(0)` | same; `MAX_RECIPIENTS` = the largest M that fits per proof system (§8.3) instead of 16 |
 | Z2 no sender ring | same (owner 2026-10-14 again) |
-| Z3 one shared `s` opens every leg when handed over | PQZ never reveals `r` (CTR-PQZ-14); instead malicious keys extract hints, so ≤ 4 legs per randomness group (§8.2) |
-| Z4 three storage modes (hash default) | CTR-PQZ-23's BUNDLE / COMPACT and `…NoBundle`, per leg |
+| Z3 one shared `s` opens every leg when handed over | PQZ never reveals `r` (CTR-PQZ-0014); instead malicious keys extract hints, so ≤ 4 legs per randomness group (§8.2) |
+| Z4 three storage modes (hash default) | CTR-PQZ-0023's BUNDLE / COMPACT and `…NoBundle`, per leg |
 | Z7 / Z8 multi is the default `zetherTransfer`, single kept as `…Single` | **carries over**: `pqzTransfer` takes M ≥ 1 recipients (always op 7), today's single-recipient transfer stays unchanged as `pqzTransferSingle` (op 1) |
-| Z9 no attestation | already PQZ (CTR-PQZ-14) |
+| Z9 no attestation | already PQZ (CTR-PQZ-0014) |
 | Z10 `SENDER_CP` per-leg sender opening | not needed: PQZ's `SENDER_S` is already a per-leg zero-knowledge proof |
 | Z11 threshold auditor key (off chain) | not carried: an MLWE auditor key could be shared for threshold decryption, but not planned |
-| Z12 per-transfer auditor opt-out | CTR-PQZ-24 OPTIONAL |
+| Z12 per-transfer auditor opt-out | CTR-PQZ-0024 OPTIONAL |
 | Z13 stateless disclosure contract | a P6g layout question for PQZ, not part of this mode |
 | own proof system id for the multi format | PQZ: same `proofSystemId`s; a new op and `opTag` name the relation (P6e D4: an added statement form) |
 | range proof per `v_j` (Bulletproof) | 16 digits of 4 bits per leg in the same proof |
@@ -509,7 +509,7 @@ planned.*
 
 - **Meta key.** A stealth-capable receiver has a registered `pqz-mlwe` UA `UA_R` with key `pk_R = A s + e` (ordinary
   `R_REG`, ordinary `authRef`) and an ML-KEM-768 (FIPS 203) key pair `(ek_R, dk_R)` (1,184 / 2,400 B), both derived in
-  the key worker from the BIP-39 seed (CTR-PQZ-13 rule, own `info` tags). The meta-address `(UA_R, ek_R)` is handed
+  the key worker from the BIP-39 seed (CTR-PQZ-0013 rule, own `info` tags). The meta-address `(UA_R, ek_R)` is handed
   out off chain (payment request / invoice); an on-chain directory is not needed for the feature.
 - **Sender.** `(c_kem, K) = ML-KEM.Encaps(ek_R)` (1,088 B ciphertext, 32-byte K); `seed = HKDF-SHA256(K,
   "SCAAS-PQZ-STEALTH-V1", chainUid ‖ token ‖ keccak256(c_kem))`; from `SHAKE256(seed)`: `δ_s` sparse ternary of weight
@@ -524,7 +524,7 @@ planned.*
   `sid = keccak256("SCAAS-PQZ-STEALTH-ID-V1" ‖ pk′)` with `keyHash` and the usual per-account slots (§7.1 of
   pq-zero-knowledge.md); `pk′` is carried in calldata whenever it enters a statement (≈ 0.52 M, against ≈ 3.3 M for SSTORE2).
   It spends with ordinary `R_TX` / `R_BURN`; **its spend authority is the proof alone** (no `authRef` exists — a
-  deviation from CTR-PQZ-12 for these accounts).
+  deviation from CTR-PQZ-0012 for these accounts).
 
 ### 9.2 Noise, key uniqueness, mint
 
@@ -548,7 +548,7 @@ planned.*
   account. Every credit to `pk′` came with a sender proof of `r, e1, e2` norms, so the noise under the unique short key
   is ≤ B_FRESH per unit, and §4.3's uniqueness of the decryption holds. A `pk′` with no short preimage (a sender who
   did not follow the derivation) only makes the credit unspendable: the sender burned its own money.
-- **Hints (CTR-PQZ-04).** The receiver of a stealth credit knows `(s′, e′)` within the standard norms: 16 hints, as
+- **Hints (CTR-PQZ-0004).** The receiver of a stealth credit knows `(s′, e′)` within the standard norms: 16 hints, as
   today. The sender knows `r` anyway.
 - **Squatting.** Anyone who sees `pk′` (from the mempool) can credit it first; credits only add. Filling its cap is
   threat T7 at the same price.

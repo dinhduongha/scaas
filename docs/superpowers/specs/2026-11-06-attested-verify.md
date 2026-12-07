@@ -33,23 +33,23 @@ Every new name above is owner-approved (2026-11-07), the derived ones included (
 `pqzVerifyConfig()` / `PqzVerifyConfig`, `PQZ_VERDICT_*`, `pqz_verdict`, `[pqz_verifier]`, `scaas-pqz-verifier`,
 `/v1/pqz-verdict`); kept as they are: `PURPOSE_PQZ_VERDICT`, `vectors/pqz/verdict.json`, `OFFCHAIN`, the `*_offchain` test names.
 
-**Status:** **approved by the owner 2026-11-06; build after T57 (3g; owner 2026-11-07: 3g before 3f).** **BUILT on branch `ua-mtx-merge`** (T19, 2026-11-10): contracts T44 + T45 `2cce490d`; vectors and `clientkeys` T46 `134560c1`, `e452b88f`, `8563eb78`; node T47 `75ddccc4`, `fd2dfb2f`, `e50251b4`, `b3b31560`, `062133b6` (the token view SPECIFIED); the PQZ verifier (off-chain) T48 `06e11d23`, `5d4a2780`; invariants T49 `9d7c2576`; UNAUDITED. The normative text is `contracts/pq-zero-knowledge.md` §9.5 and `node/job-api.md` NODE-JOB-22. Revised after the Codex and Fable
+**Status:** **approved by the owner 2026-11-06; build after T57 (3g; owner 2026-11-07: 3g before 3f).** **BUILT on branch `ua-mtx-merge`** (T19, 2026-11-10): contracts T44 + T45 `2cce490d`; vectors and `clientkeys` T46 `134560c1`, `e452b88f`, `8563eb78`; node T47 `75ddccc4`, `fd2dfb2f`, `e50251b4`, `b3b31560`, `062133b6` (the token view SPECIFIED); the PQZ verifier (off-chain) T48 `06e11d23`, `5d4a2780`; invariants T49 `9d7c2576`; UNAUDITED. The normative text is `contracts/pq-zero-knowledge.md` §9.5 and `node/job-api.md` NODE-JOB-0022. Revised after the Codex and Fable
 reviews of the first draft ([Codex](../../research/attest-codex-review.md): 2 high, 6 medium, 3 low;
 [Fable](../../research/attest-fable-review.md): 0 P0, 4 P1, 8 P2, 4 P3, its answers (a) and (b)) and the owner's rulings R1–R4 of
 2026-11-06; every finding's outcome is in §17. Work-order group **3f** of branch `ua-mtx-merge`: tasks **T44–T50** after 3e
 (T37–T43) and 3g (T51–T57, owner 2026-11-07), before 3h and 3c (`PqChat` and the registry generation), so the round's docs (T19), gates (T21), review (T22) and PR (T23)
 cover it and the EVM freeze and audit include it (O5). **PQZ only** (R1). **Everything here is UNAUDITED.**
 
-**Rules this spec applies, not reopens:** [CTR-PQZ-09](../../contracts/pq-zero-knowledge.md#CTR-PQZ-09) (proof systems and
-their ids), [CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12) (only a PQ signer holds a PQZ key; it authorizes every
-spend), [CTR-PQZ-14](../../contracts/pq-zero-knowledge.md#CTR-PQZ-14) (disclosure is a view, nothing recorded),
-[CTR-PQZ-15](../../contracts/pq-zero-knowledge.md#CTR-PQZ-15) (PQZ ops are named entries, no new job kind),
-[CTR-PQZ-23](../../contracts/pq-zero-knowledge.md#CTR-PQZ-23) and the never-lose-ciphertext rule,
-[CTR-UA-07](../../contracts/accounts.md#CTR-UA-07) (portable PoP), [CTR-UA-23](../../contracts/accounts.md#CTR-UA-23) (verify caps,
-the 66 % rule), [CTR-UA-39](../../contracts/accounts.md#CTR-UA-39) (`mldsa87` only with a precompile),
-[CTR-MTX-30](../../contracts/metatx.md#CTR-MTX-30) (one signed entry per operation),
-[CTR-MTX-29](../../decisions.md#ctr-mtx-29--every-parameter-is-explicit) (explicit parameters),
-[CTR-GOV-10](../../decisions.md#ctr-gov-10--bit-bands-0-127-one-meaning-128-255-per-application-none-refused) (bit bands); the
+**Rules this spec applies, not reopens:** [CTR-PQZ-0009](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0009) (proof systems and
+their ids), [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) (only a PQ signer holds a PQZ key; it authorizes every
+spend), [CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014) (disclosure is a view, nothing recorded),
+[CTR-PQZ-0015](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0015) (PQZ ops are named entries, no new job kind),
+[CTR-PQZ-0023](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0023) and the never-lose-ciphertext rule,
+[CTR-UA-0007](../../contracts/accounts.md#CTR-UA-0007) (portable PoP), [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023) (verify caps,
+the 66 % rule), [CTR-UA-0039](../../contracts/accounts.md#CTR-UA-0039) (`mldsa87` only with a precompile),
+[CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030) (one signed entry per operation),
+[CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit parameters),
+[CTR-GOV-0010](../../decisions/CTR-GOV-0010.md) (bit bands); the
 regulated-kinds spec [2026-11-05-regulated-kinds.md](2026-11-05-regulated-kinds.md) (FREEZE / PAUSE, RK-2's pending, §6.2's size
 method); the 3e spec [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) (Q9: the factory's `noticePeriod()`; O18: the
 64,512 B stop line, reduce, never `_above64KiB`).
@@ -69,7 +69,7 @@ Written as given; not reopened. R1–R4 replace O3 and O4 and the first draft's 
 | O5 | **Group 3f** goes in `ua-mtx-merge`, before the EVM freeze, after 3e. | §16 |
 | R1 | **Zether is removed from 3f entirely.** Zether runs on chain where EIP-2537 exists; an off-chain verifier for it was only a gas saving and too complex. O4 is withdrawn; `ZetherAttestBook`, `ZetherProofAttest` (superseded draft names), the pure-Solidity curve and the first draft's T47, T48 are removed. **3f is PQZ only.** | §1 |
 | R2 | **No verdict book.** Every PQZ entry that carries a proof takes the verdict **inline as its last parameters**: the entries routed through `PqzCore._check` (transfer op 1 single, BUNDLE and COMPACT; op 7 multi; burn / unshield, unshield-unwrap included; refresh). The parameters are `PqzVerdict pqzVerdict, UASig pqzVerdictSig` (Fable (a)), outside the subject's typed struct, so no typehash moves. The verdict is empty or ignored in PRECOMPILE mode and required in OFFCHAIN mode. One `requireAuthorized` check in `PqzCore._check`, with the existing `UAVerifyGas` `try`/`catch` shape. The signed struct binds `pqzVerifierEpoch` (Codex #1). `verifyTransferAmount` takes an optional verdict; without one, in OFFCHAIN mode, it answers "cannot verify". Codex #3, #7 and Fable P1-4 close. | §5, AV-5 |
-| R3 | **An OFFCHAIN token accepts unproven PQZ keys.** The verifier checks off chain the `R_REG` proof of every key in the operation and its single ownership, with a cache keyed by `(ua, pqzKeyHash)`. Requirements: the `pqzPop` bytes are stored in the registry (hash matching); in OFFCHAIN mode `PqzStateLib.init`'s auditor check accepts an unproven auditor key. The first draft's §6.3, T46, CTR-UA-41, the 3c registry coupling and Q6 are dropped. | §6, AV-6 |
+| R3 | **An OFFCHAIN token accepts unproven PQZ keys.** The verifier checks off chain the `R_REG` proof of every key in the operation and its single ownership, with a cache keyed by `(ua, pqzKeyHash)`. Requirements: the `pqzPop` bytes are stored in the registry (hash matching); in OFFCHAIN mode `PqzStateLib.init`'s auditor check accepts an unproven auditor key. The first draft's §6.3, T46, CTR-UA-0041, the 3c registry coupling and Q6 are dropped. | §6, AV-6 |
 | R4 | **An owner `pqzRevokeVerifier()`**: immediate, freeze only. After it every proof-carrying op refuses until a new verifier is in place through the notice-period transfer. A revocation is not a transfer, so it stays inside O2. The trust model states the maximum loss `min(totalShielded, maxShielded) · shieldScale` (Fable P1-2). | §2, §4.3 |
 
 ### 0.2 Controller calls (2026-11-06, the owner may override)
@@ -84,7 +84,7 @@ Written as given; not reopened. R1–R4 replace O3 and O4 and the first draft's 
 | C6 | The verifier-0 gate lives in `PqzLayer`'s constructor and `_init`, `PqzStateLib.init` and `script/pqz/e2e.py`, not in `OpenFactory` / `DeployBase` (Fable P1-1, Codex #9) | §3 |
 | C7 | The node stays keyless: it carries or fetches verdicts; signing is a **separate PQZ verifier (off-chain)**, its own process and custody (Codex #8) | §11.1 |
 | C8 | A node health signal and an opt-in shield refusal while a token's verifier is unreachable or revoked (Fable P2-7) | §11.1 |
-| C9 | Rule ids next-free: CTR-PQZ-27…30, NODE-JOB-22 (Fable P3-13) | §13 |
+| C9 | Rule ids next-free: CTR-PQZ-0027…0030, NODE-JOB-0022 (Fable P3-13) | §13 |
 
 ## 1. Scope and non-goals — SPECIFIED
 
@@ -99,7 +99,7 @@ Written as given; not reopened. R1–R4 replace O3 and O4 and the first draft's 
 | Vectors, `clientkeys`, `ua-rs` and wrappers, node rows and health signal, the separate PQZ verifier (off-chain) | §11 |
 
 **Non-goals.** **Zether** (R1): every Zether rule, contract and gate stays as it is, EIP-2537 required
-([CTR-ZTH-52](../../contracts/zether.md#CTR-ZTH-52)). **Hedera:** `PqzLayer` keeps refusing a Hedera env (§10 row 9). No change to
+([CTR-ZTH-0052](../../contracts/zether.md#CTR-ZTH-0052)). **Hedera:** `PqzLayer` keeps refusing a Hedera env (§10 row 9). No change to
 any statement, transcript, relation, `proofSystemId`, set parameter or prover. No change to the registry (R3). No new contract, no
 book, no stored verdict (R2). No on-chain slashing. No chain detection. No non-EVM contract change (§12). No migration: every
 chain is test-only.
@@ -113,15 +113,15 @@ chain is test-only.
   `totalShielded`, and on the wrapped kinds 5 and 13 take the underlying in escrow. **Maximum loss: `min(totalShielded,
   maxShielded) · shieldScale` public units** (the whole shielded pool, and on 5 / 13 that much underlying) (R4, Fable P1-2).
 - **Authorization is unchanged.** Every debit still needs the subject's signature over `PqzAuth`, checked on chain
-  ([CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). A dishonest verifier cannot spend a victim's balance: it can
+  ([CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). A dishonest verifier cannot spend a victim's balance: it can
   fabricate a balance under a signing UA it controls and drain the pool through it.
 - **Confidentiality** depends on the token's key class (Change of 2026-11-13, spec
-  [2026-11-13-pqz-three-keys.md](2026-11-13-pqz-three-keys.md) K3-1; [CTR-PQZ-37](../../contracts/pq-zero-knowledge.md#CTR-PQZ-37)).
-  Shared-key token: a holder's keys are not exposed, provided its wallet follows the holder check (K3-7); incoming amounts are
+  [2026-11-13-pqz-three-keys.md](2026-11-13-pqz-three-keys.md) K3-0001; [CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)).
+  Shared-key token: a holder's keys are not exposed, provided its wallet follows the holder check (K3-0007); incoming amounts are
   as private as the holder's opening KEM key of that chain. Own-key token with the sealed opening: as a shared-key token, with
   the key and the opening KEM key of that token only. Own-key token without it: whoever controls the token's verifier can
   recover a key of that token from its holder's public reactions, and every observer learns it; the loss is stated in
-  ARCH-POS-13's Change; no other key is touched. (Before: "unchanged under the existing assumptions: the verifier sees only
+  ARCH-POS-0013's Change; no other key is touched. (Before: "unchanged under the existing assumptions: the verifier sees only
   public bytes (the statement and the proof), no secret leaves the client"; that missed the key recovery by planted credits.) It does not guarantee that outputs of a dishonest verdict are valid
   encryptions, correct auditor copies or recoverable balances. With an auditor on, the verifier learns which ops are audited
   (public on chain anyway; Fable P2-10).
@@ -174,7 +174,7 @@ decodes it in `_init`, so the encoding moves for every kind (the regulated spec 
   zero `releaseProofVerifier` with `SelfTestFailed(address(0))` **before any call**, then run today's reads and self-test
   unchanged; in OFFCHAIN mode they read nothing from it. The PQZ releases are deployed by `script/pqz/e2e.py` (not `DeployBase`,
   whose comment names it), which gains the zero-dep form for a chain where `PqzKeyVerifier` cannot be deployed. `OpenFactory` is
-  unchanged: it has no canonical-verifier list ([CTR-ZTH-20](../../contracts/zether.md#CTR-ZTH-20)'s 5g-Z2 note). The mode is never
+  unchanged: it has no canonical-verifier list ([CTR-ZTH-0020](../../contracts/zether.md#CTR-ZTH-0020)'s 5g-Z2 note). The mode is never
   inferred from a missing dependency.
 - **`proofSystemId` in OFFCHAIN mode:** `PqzSet.PQZL_ID` of the release's build (Q2 answered: PQZL only). The set is implicit in the
   release; the PQZ verifier (off-chain) is configured per release address → set and refuses a statement whose length is not that set's
@@ -197,7 +197,7 @@ decodes it in `_init`, so the encoding moves for every kind (the regulated spec 
 
 - A derived verifier (every row but the native EOA) must be **registered on this chain** before the token is created or the
   transfer proposed: `kindOf = 0` reverts `PqzVerifierUnregistered(bytes32)` (Fable P2-12), any other kind outside the table
-  `PqzVerifierKind(uint16)`: `mldsa87` ([CTR-UA-39](../../contracts/accounts.md#CTR-UA-39)), the EIP-2537 kinds, the bn254 kinds
+  `PqzVerifierKind(uint16)`: `mldsa87` ([CTR-UA-0039](../../contracts/accounts.md#CTR-UA-0039)), the EIP-2537 kinds, the bn254 kinds
   (no Solidity path), `zether-bls12381`, `pqz-mlwe`, a native id with code (ERC-1271), a nested `msig`.
 - The reason is O1's: the mode exists for chains without the precompiles, so its check must not need one; and the verifier UA should
   be registrable on every chain the issuer uses. A listed kind is not a liveness guarantee for any quorum: the registry's aggregate
@@ -335,7 +335,7 @@ _check(o, buf, proof, authSig, pqzVerdict, pqzVerdictSig):
 - A seven-argument PQZ form `verifyTransferAmount(entryRef, leg, amount, kind, proof, PqzVerdict pqzVerdict, UASig pqzVerdictSig)`: PRECOMPILE
   ignores the verdict (the precompile's verdict); OFFCHAIN checks the verdict as §5.3 against `disclosureStatement(…)` and the
   proof, returns `true` when every check passes, `false` on a mismatch, a refused signature, a revoked or changed verifier; a starved
-  call `UAVerifyGas`. Nothing is recorded ([CTR-PQZ-14](../../contracts/pq-zero-knowledge.md#CTR-PQZ-14)).
+  call `UAVerifyGas`. Nothing is recorded ([CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)).
 - **The stronger path stays off chain:** anyone runs `pqz-ffi`'s verifier on `disclosureStatement(…)` and the proof and gets the
   verdict without trusting the verifier (`docs/integration.md` gets the recipe).
 
@@ -354,7 +354,7 @@ _check(o, buf, proof, authSig, pqzVerdict, pqzVerdictSig):
   path is never evidence for the other); **single ownership:** the same `pqzKeyHash` under another UA is refused; results cached by
   `(ua, pqzKeyHash)`, never by `ua` alone. An op naming a key that fails any of these gets no verdict.
 - **What is given up** (Fable (b)): `keyOwner` uniqueness for these keys becomes the verifier's check; the `0x0142` list and
-  `proven` are not chain-readable for OFFCHAIN holders (wallets ask the verifier before a send; liveness only). CTR-PQZ-12's holder
+  `proven` are not chain-readable for OFFCHAIN holders (wallets ask the verifier before a send; liveness only). CTR-PQZ-0012's holder
   rule is enforced by the registry at store time for unproven keys too, unchanged. S32 holds: listing someone else's key gains
   nothing.
 - A shield into a UA whose key the verifier refuses lands (shields carry no proof) and stays undebitable until the key passes; the
@@ -435,7 +435,7 @@ one `nonReentrant` around the entry, `LinkClosure` pins and codehashes old → n
 | 5 | 3e's levers not yet used (its §6.4 rows), then 3g's (its §6.3), in their order | per 3e, 3g | as 3e, 3g |
 
 **Not levers without the owner's word:** a views-behind-`fallback` module, `optimizer_runs`, `via_ir`, dropping an entry or a ruling,
-or putting the verdict inside the `proof` bytes (CTR-MTX-29).
+or putting the verdict inside the `proof` bytes (CTR-MTX-0029).
 
 **Measured in T45, rulings (owner 2026-11-08).** The verdict travels as the stack fallback `PqzSignedVerdict { PqzVerdict pqzVerdict;
 UASig sig; }`, one parameter `pqzVerdict` last on every proof-carrying entry (the pair ran the legacy code generator out of stack on the
@@ -455,22 +455,22 @@ form `PqzSignedVerdict[]` was considered and withdrawn the same day) and rules o
 
 | # | Source | Rule and what it says today | Change needed |
 |---|---|---|---|
-| 1 | O1, O2 | [CTR-PQZ-01](../../contracts/pq-zero-knowledge.md#CTR-PQZ-01): "every constructor/`initialize` runs the precompile self-test … a chain without the precompile … fails it"; "**Public chains** … the route there is a lattice-verification precompile on that chain, which SCaaS waits for — no Solidity verifier split over transactions, no STARK-wrapped proof and no SCaaS appchain is planned"; "The self-test is what keeps PQZ off chains whose client is not ours" | the self-test is the PRECOMPILE mode's gate; an OFFCHAIN token runs without it on any chain; the public-chain route gains "or OFFCHAIN, with AV-1". The release gates (G-LIC, audit) are unchanged: OFFCHAIN does not discharge them |
-| 2 | O1 | [CTR-PQZ-10](../../contracts/pq-zero-knowledge.md#CTR-PQZ-10) and its §9 table: the off-chain co-processor "(quorum of verifiers signs ML-DSA attestations; contract checks t-of-n) … The later path for customer-run private chains (owner); **rejected on the SCaaS testnet**" | this group is that path, open on every chain, the SCaaS testnet included; the quorum is one verifier UA (usually an `msig`) of §4.1's kinds, classical or post-quantum, disclosed as such |
-| 3 | O2 | W-B, the rule PQZ's release `verifier` follows (as [CTR-ZTH-20](../../contracts/zether.md#CTR-ZTH-20)): "the creator never names a verifier", because a fake one drains the escrow | code stays canonical; the creator now names a verifier **UA** that can approve a false proof — the same drain, by a named party, disclosed with AV-1's maximum loss |
-| 4 | R3 | [CTR-UA-16](../../contracts/accounts.md#CTR-UA-16): "**PQZ tokens accept only proven keys**"; `accounts.md` §1.13: a key on a chain without the verifier is "a directory entry that PQZ tokens do not accept" | PRECOMPILE tokens unchanged; OFFCHAIN tokens accept unproven keys of the set length, checked off chain by their verifier (§6) |
-| 5 | R2 | [CTR-PQZ-14](../../contracts/pq-zero-knowledge.md#CTR-PQZ-14): `verifyTransferAmount` "takes the proof alone as the opening"; a failed precompile call reverts `UAVerifyGas`, "only the statement's shape errors read `false`" | the five-argument form answers `PqzVerdictRequired()` in OFFCHAIN mode; a seven-argument form takes the pqzVerdict. Nothing is recorded, so "no on-chain verdict" (CTR-PQZ-14, CTR-ZTH-39) still holds |
-| 6 | R2 | [CTR-PQZ-15](../../contracts/pq-zero-knowledge.md#CTR-PQZ-15) "no new kind" (`job-api.md`) | **applied, not changed**: the verdict is a named sub-object of the existing named entries; no `pqz_verdict_*` job kind (Fable P2-9 (i) closes with R2) |
+| 1 | O1, O2 | [CTR-PQZ-0001](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0001): "every constructor/`initialize` runs the precompile self-test … a chain without the precompile … fails it"; "**Public chains** … the route there is a lattice-verification precompile on that chain, which SCaaS waits for — no Solidity verifier split over transactions, no STARK-wrapped proof and no SCaaS appchain is planned"; "The self-test is what keeps PQZ off chains whose client is not ours" | the self-test is the PRECOMPILE mode's gate; an OFFCHAIN token runs without it on any chain; the public-chain route gains "or OFFCHAIN, with AV-1". The release gates (G-LIC, audit) are unchanged: OFFCHAIN does not discharge them |
+| 2 | O1 | [CTR-PQZ-0010](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0010) and its §9 table: the off-chain co-processor "(quorum of verifiers signs ML-DSA attestations; contract checks t-of-n) … The later path for customer-run private chains (owner); **rejected on the SCaaS testnet**" | this group is that path, open on every chain, the SCaaS testnet included; the quorum is one verifier UA (usually an `msig`) of §4.1's kinds, classical or post-quantum, disclosed as such |
+| 3 | O2 | W-B, the rule PQZ's release `verifier` follows (as [CTR-ZTH-0020](../../contracts/zether.md#CTR-ZTH-0020)): "the creator never names a verifier", because a fake one drains the escrow | code stays canonical; the creator now names a verifier **UA** that can approve a false proof — the same drain, by a named party, disclosed with AV-1's maximum loss |
+| 4 | R3 | [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016): "**PQZ tokens accept only proven keys**"; `accounts.md` §1.13: a key on a chain without the verifier is "a directory entry that PQZ tokens do not accept" | PRECOMPILE tokens unchanged; OFFCHAIN tokens accept unproven keys of the set length, checked off chain by their verifier (§6) |
+| 5 | R2 | [CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014): `verifyTransferAmount` "takes the proof alone as the opening"; a failed precompile call reverts `UAVerifyGas`, "only the statement's shape errors read `false`" | the five-argument form answers `PqzVerdictRequired()` in OFFCHAIN mode; a seven-argument form takes the pqzVerdict. Nothing is recorded, so "no on-chain verdict" (CTR-PQZ-0014, CTR-ZTH-0039) still holds |
+| 6 | R2 | [CTR-PQZ-0015](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0015) "no new kind" (`job-api.md`) | **applied, not changed**: the verdict is a named sub-object of the existing named entries; no `pqz_verdict_*` job kind (Fable P2-9 (i) closes with R2) |
 | 7 | AV-1 | `pq-zero-knowledge.md` §12 threats: soundness rests on the on-chain verifier | a threat row "dishonest, censoring or compromised verifier UA" (drain up to the maximum loss, selective delay, freeze), with AV-1's containment table |
-| 8 | R2 | [CTR-PQZ-11](../../contracts/pq-zero-knowledge.md#CTR-PQZ-11)'s measured gas tables, `PqzSet.PQZ_DEBIT_MIN_GAS` and the gas pins of every PQZ entry | the twelve entries' calldata grows in both modes: the pins move old → new in T45's commit, with their comments naming the mode they measure; OFFCHAIN rows added; the `UAPqzHolder` bound keeps the precompile-inclusive figure (Fable P2-9 (ii)) |
+| 8 | R2 | [CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011)'s measured gas tables, `PqzSet.PQZ_DEBIT_MIN_GAS` and the gas pins of every PQZ entry | the twelve entries' calldata grows in both modes: the pins move old → new in T45's commit, with their comments naming the mode they measure; OFFCHAIN rows added; the `UAPqzHolder` bound keeps the precompile-inclusive figure (Fable P2-9 (ii)) |
 | 9 | O1 | `docs/networks/hedera.md`: "PQZ never runs on Hedera either (`PqzLayer` refuses a Hedera env)"; O1: "the same rule applies on every chain" | a **retained scope exception**: the refusal is the release flag `env.hedera`, independent of the mode, and stays; it is a real exception to O1's literal wording, to be reconciled by a later Hedera item (Codex row 14) |
 | 10 | C7 | AGENTS: "the node never holds subject … keys"; "a lane key holds gas only and never a contract role" | **applied**: the node holds no verifier key; signing is a separately operated service (§11.2) (Codex #8) |
 | 11 | AV-4 | 3e Q9: the factory's `noticePeriod()` "may be 0 on a test chain" | applied as is: on a factory with period 0 a transfer is immediate; wallets show the actual period |
-| 12 | AV-3 | [CTR-UA-23](../../contracts/accounts.md#CTR-UA-23): ML-DSA without a precompile verifies on the cached expanded key within its cap | applied: an `mldsa*` verifier needs `expandKey` first |
+| 12 | AV-3 | [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023): ML-DSA without a precompile verifies on the cached expanded key within its cap | applied: an `mldsa*` verifier needs `expandKey` first |
 | 13 | §3 | `docs/networks/evm.md`: "Post-quantum Zether: the only PQZ chain" (the SCaaS testnet) | PQZ OFFCHAIN releases (verifier 0) deploy on any EVM chain through `script/pqz/e2e.py`; the rows are rewritten in T19 |
 | 14 | §16 | the merge plan's order and totals (3e → 3c) | 3f between 3e and 3c, 10 agent-days (§16) |
 
-The first draft's rows on CTR-ZTH-52, CTR-ZTH-20 for Zether, the book and the registry verifier-signed key are gone with R1–R3.
+The first draft's rows on CTR-ZTH-0052, CTR-ZTH-0020 for Zether, the book and the registry verifier-signed key are gone with R1–R3.
 
 ## 11. Node, PQZ verifier (off-chain), clients, vectors — SPECIFIED
 
@@ -488,7 +488,7 @@ verdicts it is given or fetches, it never signs one. The guarantees below are th
 | `typed.rs`, `guard.rs` | the twelve entries' rows with the two parameters, the seven-argument view, the three stubs per kind, three router rows; equality both directions with `mtxSelectors()` and `selector_audit/` |
 | Errors | named decode of `PqzVerdictMismatch(field)`, `PqzVerdictRejected`, `PqzVerifierRevoked`, `PqzVerifierChanged`, `PqzVerifierFixed`, `PqzVerifierNotReady`, `PqzVerifierPending`, `PqzVerifierSame`, `PqzVerifierUnregistered`, `PqzVerifierKind`, `PqzVerdictRequired`, `PqzVerifyModeInvalid`, `PqzVerifyConfigInvalid`: refusals, never `dead` while a transaction may land; an epoch change makes the node re-fetch once |
 | Indexer, feeds | `PqzVerified` joined to the op's `ConfidentialTransfer*` / `Unshielded` by transaction, with the transaction position (for the audit replay, Codex #10); `PqzVerifierProposed` an **alert** with `eta`; `…Set`, `…Cancelled`, `…Revoked` (an alert) |
-| Mesh | unchanged: PQZ ops are never on the mesh (CTR-PQZ-15) |
+| Mesh | unchanged: PQZ ops are never on the mesh (CTR-PQZ-0015) |
 
 ### 11.2 The PQZ verifier (off-chain; separate, optional)
 
@@ -532,11 +532,11 @@ Each lands in `docs/decisions.md` in T19 (T19 confirms the ids are still next-fr
 
 | Label | Proposed id | Rule (one line) | Section |
 |---|---|---|---|
-| AV-1, AV-2 | CTR-PQZ-27 | `pqzVerifyMode` per PQZ token at creation, immutable, no chain detection; OFFCHAIN trades soundness for trust in a named verifier UA (maximum loss `min(totalShielded, maxShielded) · shieldScale`), authorization, ciphertexts and confidentiality of honest data unchanged | §2, §3 |
-| AV-3, AV-4 | CTR-PQZ-28 | The verifier UA: allowed kinds, registered, shape frozen at assignment; fixed or transferable; transfer by the owner with the factory's notice, confirmed by its proposer in the same owner generation; immediate revocation (freeze only); no bit | §4 |
-| AV-5 | CTR-PQZ-29 | `PqzVerdict` inline as the last parameters of every proof-carrying entry, checked in `_check` against the rebuilt statement, the proof, the epoch and the verifier; ignored in PRECOMPILE; disclosure "cannot verify" without it | §5 |
-| AV-6 | CTR-PQZ-30 | OFFCHAIN tokens accept unproven keys of the set length; the verifier checks `R_REG`, stored `pqzPop` bytes and single ownership off chain, cached by `(ua, pqzKeyHash)` | §6 |
-| — | NODE-JOB-22 | The named `pqz_verdict` sub-object of PQZ entries; fetching from configured endpoints; the node never signs; the health signal and the opt-in `PQZ_VERIFIER_UNREACHABLE` shield refusal | §11.1 |
+| AV-1, AV-2 | CTR-PQZ-0027 | `pqzVerifyMode` per PQZ token at creation, immutable, no chain detection; OFFCHAIN trades soundness for trust in a named verifier UA (maximum loss `min(totalShielded, maxShielded) · shieldScale`), authorization, ciphertexts and confidentiality of honest data unchanged | §2, §3 |
+| AV-3, AV-4 | CTR-PQZ-0028 | The verifier UA: allowed kinds, registered, shape frozen at assignment; fixed or transferable; transfer by the owner with the factory's notice, confirmed by its proposer in the same owner generation; immediate revocation (freeze only); no bit | §4 |
+| AV-5 | CTR-PQZ-0029 | `PqzVerdict` inline as the last parameters of every proof-carrying entry, checked in `_check` against the rebuilt statement, the proof, the epoch and the verifier; ignored in PRECOMPILE; disclosure "cannot verify" without it | §5 |
+| AV-6 | CTR-PQZ-0030 | OFFCHAIN tokens accept unproven keys of the set length; the verifier checks `R_REG`, stored `pqzPop` bytes and single ownership off chain, cached by `(ua, pqzKeyHash)` | §6 |
+| — | NODE-JOB-0022 | The named `pqz_verdict` sub-object of PQZ entries; fetching from configured endpoints; the node never signs; the health signal and the opt-in `PQZ_VERIFIER_UNREACHABLE` shield refusal | §11.1 |
 
 ## 14. Invariants — SPECIFIED
 
@@ -613,7 +613,7 @@ a body is replaced. Heavy runs through `scripts/capped`, foreground.
 | T47 | Node: the `pqz_verdict` sub-object, rebuilding `PqzVerdict`, fetching with bounds, pre-checks, rows, errors, indexer joins and alerts, the health signal and the opt-in shield refusal, operator-note draft; `CAPPED_MEM=6G` whole suite alone, clippy, e2e on anvil in both modes | T46 | 1.5 |
 | T48 | `scaas-pqz-verifier`: the reference PQZ verifier (off-chain) (separate crate and binary, its own keystore config, bounded request, `pqz-ffi` verdict, statement rebuild from state, §6's key checks and cache, set binding, probe); tests with tampered statements, keys without stored proofs, oversized and deep bodies | T45; beside T46–T47 | 1 |
 | T49 | Invariants I1–I6 and the mutant harness of §15 | T45; beside T46–T48 | 1 |
-| T50 | T19's share: §10's Change lines, §13's entries, `pq-zero-knowledge.md` §1, §9, §12 and §14, `accounts.md` CTR-UA-16, `docs/networks/evm.md`, `integration.md` (the off-chain disclosure and audit-replay recipes), `job-api.md`, `ops.md` (the PQZ verifier (off-chain) as a separate trust role), `indexer-feeds.md`; BUILT only with code and tests | T44–T49 | 1 |
+| T50 | T19's share: §10's Change lines, §13's entries, `pq-zero-knowledge.md` §1, §9, §12 and §14, `accounts.md` CTR-UA-0016, `docs/networks/evm.md`, `integration.md` (the off-chain disclosure and audit-replay recipes), `job-api.md`, `ops.md` (the PQZ verifier (off-chain) as a separate trust role), `indexer-feeds.md`; BUILT only with code and tests | T44–T49 | 1 |
 
 **Total: 10 agent-days.** Fable's 7.5–8.5 counted no reference service and no shape freeze or revocation: T48 adds 1, the
 shape freeze and revocation about 0.5 across T44 and T45.
@@ -648,11 +648,11 @@ Every item of the two reviews ([Codex](../../research/attest-codex-review.md), [
 | Fable P2-6 censorship and delay | P2 | adopted (AV-1) |
 | Fable P2-7 shields flow into an unserved pool | P2 | adopted: the health signal and the opt-in `PQZ_VERIFIER_UNREACHABLE` refusal (C8, §11.1) |
 | Fable P2-8 the registry verifier-signed key's gaps | P2 | closed by R3 |
-| Fable P2-9 missing rows: CTR-PQZ-15, gas pins | P2 | adopted: §10 rows 6 and 8 |
+| Fable P2-9 missing rows: CTR-PQZ-0015, gas pins | P2 | adopted: §10 rows 6 and 8 |
 | Fable P2-10 the verifier learns which ops are audited | P2 | adopted (AV-1) |
 | Fable P2-11 the set is implicit | P2 | adopted: the service binds release → set and checks the length (§3, §11.2) |
 | Fable P2-12 a verifier must be registered first; its own error | P2 | adopted: `PqzVerifierUnregistered` (§4.1) |
-| Fable P3-13 ids not next-free | P3 | adopted: CTR-PQZ-27…30, NODE-JOB-22 (§13) |
+| Fable P3-13 ids not next-free | P3 | adopted: CTR-PQZ-0027…0030, NODE-JOB-0022 (§13) |
 | Fable P3-14 statement size 93,312 B at `n2304-kmax4096` | P3 | adopted (§7) |
 | Fable P3-15 a typo in `next` freezes balances for another notice | P3 | adopted: the off-chain probe verdict before a proposal (§4.2, §11.2); still no on-chain acceptance |
 | Fable P3-16 estimates ≈ 7.5–8.5 | P3 | adopted with the additions named in §16: 10 |

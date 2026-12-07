@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The vectors' fixed-nonce Zether Schnorr (CTR-ZTH-25, Fable F-6): `sig = R ‖ be32(k + e·x mod r)` with a caller's `k`, for
+// The vectors' fixed-nonce Zether Schnorr (CTR-ZTH-0025, Fable F-6): `sig = R ‖ be32(k + e·x mod r)` with a caller's `k`, for
 // known-answer rows only (test/zether.test.js, scripts/ua-signers.mjs). Never for a signature anyone else sees: a chosen or
 // repeated `k` gives the key away. The shipped src/zether.js exports only the hedged `schnorrSign`. UNAUDITED.
 import { bls12_381 } from "@noble/curves/bls12-381.js";

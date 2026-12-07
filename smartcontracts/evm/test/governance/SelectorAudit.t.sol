@@ -36,7 +36,7 @@ import {RelayFeeRouter} from "../../src/metatx/RelayFeeRouter.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {SubjectKey, KeyKind} from "../../src/account/SmartKeyAccount.sol";
 
-/// governance T13, the selector audit (spec §10.1; CTR-GOV-11; GD-6). Every external that writes state on the six kinds,
+/// governance T13, the selector audit (spec §10.1; CTR-GOV-0011; GD-6). Every external that writes state on the six kinds,
 /// `SCaaSDex`, `DexPuller` and `GovernanceRouter`, read from its ABI in `FOUNDRY_OUT` (else `./out`), is a row of
 /// `test/vectors/selector_audit/<Contract>.json` with one class: `BIT(n)`, `ADMIN`, `HOLDER_OWN`, `OWN_BALANCE`, `SIGNED`, `FACTORY`,
 /// `PERMISSIONLESS(reason)`, `APPROVED(reason)` (round 3r: `OpenFactory`'s release deploys). An unclassified or moved selector fails. The sentence it pins: no entry point moves, freezes or
@@ -47,7 +47,7 @@ import {SubjectKey, KeyKind} from "../../src/account/SmartKeyAccount.sol";
 /// another class goes red, and so does a gate removed. No governance selector is on a governed contract's allow-lists
 /// (`mtxSelectors()`, and `_uaAllowed` by a signed generic call); the router publishes no allow-list at all.
 abstract contract SelectorAuditRows is Test {
-    /// One file per contract (ARCH-POS-41): `<PIN>/<name>.json` holds `name`'s rows.
+    /// One file per contract (ARCH-POS-0041): `<PIN>/<name>.json` holds `name`'s rows.
     string internal constant PIN = "test/vectors/selector_audit";
     address internal constant STRANGER = address(0x5742A9E5);
     bytes32 internal constant OWNER_ID = bytes32(uint256(0x0A11));
@@ -450,8 +450,8 @@ contract SelectorAuditPlainTest is SelectorAuditRows, UALedgerBase {
 
     function test_everySelectorIsClassified() public {
         // Fable review of ua-mtx-merge E N-10: + UARegistry and SmartKeyAccountFactory (the node's `registry` and `factory` kinds);
-        // owner 2026-11-12: + SmartKeyAccount (`account`, class GUARDIAN); fix2 CTR-GOV-26: + `RelayFeeRouter`, `PqChat` (their
-        // `rescue`, and every other entry with them); PqVault plan V7 (CTR-PQV-13): + `PqVault`
+        // owner 2026-11-12: + SmartKeyAccount (`account`, class GUARDIAN); fix2 CTR-GOV-0026: + `RelayFeeRouter`, `PqChat` (their
+        // `rescue`, and every other entry with them); PqVault plan V7 (CTR-PQV-0013): + `PqVault`
         string[22] memory all = [
             "NormalToken",
             "WrappedToken",
@@ -481,7 +481,7 @@ contract SelectorAuditPlainTest is SelectorAuditRows, UALedgerBase {
             bad += _classified(all[i]);
         }
         assertEq(bad, 0, "every non-view external of the twenty-two has exactly one pinned row");
-        // ARCH-POS-41: the pin is one file per contract, each holding its own name only, and every file one of the
+        // ARCH-POS-0041: the pin is one file per contract, each holding its own name only, and every file one of the
         // twenty-two (or `_note.json`, the note): no contract in two files, none no test reads
         Vm.DirEntry[] memory es = vm.readDir(PIN);
         uint256 files;
@@ -522,7 +522,7 @@ contract SelectorAuditPlainTest is SelectorAuditRows, UALedgerBase {
         _stranger("NormalRegulatedToken", address(nr));
         _stranger("WrappedRegulatedToken", address(wr));
         _stranger("OpenFactory", address(fac));
-        _stranger("RelayFeeRouter", address(new RelayFeeRouter())); // fix2 CTR-GOV-26
+        _stranger("RelayFeeRouter", address(new RelayFeeRouter())); // fix2 CTR-GOV-0026
         // owner 2026-11-12: a live account with a guardian that is not the stranger (GUARDIAN: `NotGuardian()`, FACTORY: `NotFactory()`)
         SmartKeyAccountFactory kf = new SmartKeyAccountFactory(chainUidA);
         _stranger(
@@ -556,7 +556,7 @@ contract SelectorAuditZetherTest is SelectorAuditRows, ZetherFixture {
 
     function setUp() public {
         _stack();
-        // set-auditor A2 (CTR-ZTH-95): an auditor and bit 32 on, no holder: the stranger's refusal of `setAuditorKey` is the role's
+        // set-auditor A2 (CTR-ZTH-0095): an auditor and bit 32 on, no holder: the stranger's refusal of `setAuditorKey` is the role's
         IFactoryToken.TokenConfig memory c = _cfg(true, uint256(1) << 40);
         _govern(c, address(0));
         c.features |= uint256(1) << GovernanceBits.AUDITOR;

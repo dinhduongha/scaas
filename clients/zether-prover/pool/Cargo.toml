@@ -15,7 +15,7 @@ license = "LicenseRef-Vegan-Community-1.0"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Jellyfish (Espresso Systems, MIT) is published from git only, on arkworks 0.5. ARCH-POS-30 exception (scripts/
+# Jellyfish (Espresso Systems, MIT) is published from git only, on arkworks 0.5. ARCH-POS-0030 exception (scripts/
 # deps_exceptions.toml `ark-*`, path clients/zether-prover/pool/): arkworks 0.5, not 0.6, held by jf-plonk 0.8.0 (its
 # newest tag); ends with a Jellyfish release on 0.6; review by 2027-02-28. Pinned by tag here and by commit in Cargo.lock
 # (builds run `--locked`): jf-plonk / jf-relation b33995b6, jf-pcs / jf-utils f1538793, jf-rescue e6cc2704. Not `rev =`:
@@ -32,9 +32,9 @@ ark-poly = "0.5"
 ark-serialize = "0.5"
 ark-std = "0.5"
 hex = "0.4"
-# ARCH-POS-30 exception: the rand_core 0.6 generation, held by ark-std 0.5 (rand 0.8), as zether-prover
+# ARCH-POS-0030 exception: the rand_core 0.6 generation, held by ark-std 0.5 (rand 0.8), as zether-prover
 rand_chacha = "0.3"
-# the prover's blinding seed (src/plonk/mod.rs `prove`); the rand_core 0.6 generation's getrandom (ARCH-POS-30 exception
+# the prover's blinding seed (src/plonk/mod.rs `prove`); the rand_core 0.6 generation's getrandom (ARCH-POS-0030 exception
 # `getrandom`), its wasm32 `js` backend below
 getrandom = "0.2"
 # the PLONK transcript's keccak256 (src/plonk/transcript.rs)
@@ -42,7 +42,7 @@ sha3 = "0.12"
 # secrets wiped on drop (review Z-4: the witnesses, the circuit's assignment, the contribution's powers); the version
 # zether-prover holds
 zeroize = { version = "1.9", features = ["derive"] }
-# ZAP-9's key digests (src/keys.rs), the transcript file's check (src/bin/zether-pool-setup.rs)
+# ZAP-0009's key digests (src/keys.rs), the transcript file's check (src/bin/zether-pool-setup.rs)
 sha2 = "0.11"
 # the setup's transcript files and the key rows (src/setup.rs, src/keys.rs)
 serde_json = "1"
@@ -52,14 +52,14 @@ serde = { version = "1", features = ["derive"] }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # the wasm32 smoke's binding (wasm-smoke.sh); exact: the wasm-bindgen CLI of CI (0.2.130) must equal it
 wasm-bindgen = "=0.2.130"
-# ARCH-POS-30 exception (the rand_core 0.6 generation, as zether-prover): getrandom 0.2's `js` backend on
+# ARCH-POS-0030 exception (the rand_core 0.6 generation, as zether-prover): getrandom 0.2's `js` backend on
 # wasm32-unknown-unknown (spike STATUS A-1); ark-std 0.5 draws through it
 getrandom = { version = "0.2", features = ["js"] }
 
 [[bin]]
 name = "zether-pool-setup"
 
-# ZAP-79's rows of this layer (smartcontracts/vectors/zether-pool/): seeded calls, so test-hooks only
+# ZAP-0079's rows of this layer (smartcontracts/vectors/zether-pool/): seeded calls, so test-hooks only
 [[bin]]
 name = "zether-pool-vectors"
 required-features = ["test-hooks"]

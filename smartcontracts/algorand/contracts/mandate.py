@@ -1,8 +1,8 @@
-"""SCaaS `mandate` app on Algorand (near-algorand T13; spec §4.7 → §3.6, README §3 item 2, CTR-ACC-06 / CTR-ACC-07;
+"""SCaaS `mandate` app on Algorand (near-algorand T13; spec §4.7 → §3.6, README §3 item 2, CTR-ACC-0006 / CTR-ACC-0007;
 rulings R4, R9, R11, T13 pre-flight (a)–(f); the NEAR mandate of Task 7 is the reference).
 
 A delegate pays from funds the owner moved in, within limits checked here — per payment, per period (fixed windows on
-a grid, CTR-ACC-07), one payee, an expiry, revocation, each `pay_ref` once. No pay-meta entry (metatx-split §6.2).
+a grid, CTR-ACC-0007), one payee, an expiry, revocation, each `pay_ref` once. No pay-meta entry (metatx-split §6.2).
 One-shot: a revoked (or refunded) mandate stays closed; a new one is a new open. One app per deployment serves every
 token: the funds sit in each token's ledger under this app's address (R4) and move by inner token calls (sender = this
 app); what each mandate holds is its own `remaining`, here.
@@ -71,7 +71,7 @@ MBR_LANE_BOX = 2500 + 400 * (33 + 8)
 
 
 class MandateTerms(arc4.Struct, frozen=True):
-    """As NEAR's (Task 7), ARC-4: `delegate` signs every pay (a UA may delegate, CTR-ACC-12)."""
+    """As NEAR's (Task 7), ARC-4: `delegate` signs every pay (a UA may delegate, CTR-ACC-0012)."""
 
     delegate: Holder
     payee: Holder
@@ -162,7 +162,7 @@ class MandateApp(arc4.ARC4Contract, name="Mandate"):
         amount = op_.amount.as_biguint()
         assert amount > 0, "The amount should be a positive number"
         assert amount <= m.terms.per_payment.as_biguint(), "over the per-payment cap"
-        # CTR-ACC-07: fixed windows on the grid from the open, never restarted at `now`
+        # CTR-ACC-0007: fixed windows on the grid from the open, never restarted at `now`
         p = m.terms.period_s.as_uint64()
         start = m.period_start.as_uint64()
         spent = m.spent.as_biguint()

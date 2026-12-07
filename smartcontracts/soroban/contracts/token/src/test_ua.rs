@@ -28,7 +28,7 @@ const PORTABLE: &str = include_str!("../../../../vectors/ua/portable.json");
 const NOW: u64 = 1_800_000_000;
 const DAY: u32 = 17_280;
 const ED25519: u32 = 0x0102;
-/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-12, `kinds.json`).
+/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-0012, `kinds.json`).
 const MSG_TAG: [u8; 32] = h32("30a5cfd6b1d0889ef4a90d8488fa5e6e615322735899e23243d69087b6b66349");
 const ED_TAG: [u8; 32] = h32("65ca73d2d290503a4785188712dd0b971b5fbf3113c1dc87185a46021b5131bc");
 
@@ -127,7 +127,7 @@ fn keccak(env: &Env, parts: &[&[u8]]) -> [u8; 32] {
     env.crypto().keccak256(&b).to_array()
 }
 
-/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-07).
+/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-0007).
 struct Ua {
     sk: ed25519_dalek::SigningKey,
     id: BytesN<32>,
@@ -1455,7 +1455,7 @@ fn arg_vals(env: &Env, p: &Value) -> SVec<Val> {
     v
 }
 
-/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-37): until then it authorizes nothing.
+/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-0037): until then it authorizes nothing.
 fn register_row(env: &Env, reg: &RegClient, r: &Value) -> BytesN<32> {
     let ua = register_listed(env, reg, r);
     accept_row(env, reg, r);
@@ -1584,7 +1584,7 @@ fn ua_ops_vectors_token_rows() {
     assert_eq!((digests, calls), (8 * 7, 6 * 7)); // `ua_pay_lane` added a row, with `relayer = Some(lane)`
 }
 
-/// CTR-UA-37: every token row of the `msig` is refused while its slots only are listed, with no state moved, and the same call runs once
+/// CTR-UA-0037: every token row of the `msig` is refused while its slots only are listed, with no state moved, and the same call runs once
 /// they accepted: the five UA entries through `check`, one good `auth` each.
 #[test]
 fn ua_ops_msig_authorizes_nothing_until_accepted() {
@@ -1645,7 +1645,7 @@ fn ua_ops_msig_authorizes_nothing_until_accepted() {
 
 // ---------- S10 owner ruling 2026-10-31: no `soroban-contract` (C…) msig member ----------
 
-/// `TAG(msig)` and purpose `member` (CTR-UA-12 / -23).
+/// `TAG(msig)` and purpose `member` (CTR-UA-0012 / -0023).
 const MSIG_TAG: [u8; 32] = h32("0c74d89236d93351f72ba09e86363f0ce977ca1f492ea24ebf6314231157fdd4");
 const PURPOSE_MEMBER_R: [u8; 32] =
     h32("fbd8600564b68d09f75fe5d3e6acb8fe3c5a3a4cb20da6988723433beff5212a");

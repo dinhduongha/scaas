@@ -107,7 +107,7 @@ contract PqChatOnchain is OnchainBase {
     ///      60 M), as Tokens.s.sol: the estimate undershoots regular + state gas (EIP-8037).
     uint256 internal constant REGISTER_GAS = 56_000_000;
     /// @dev The release transaction (`deployImplementation`) and each body module's CREATE2, when this run makes them: an
-    ///      explicit limit of at most 60 M asked (NET-EVM-11), above every one's need (`PqChatGas.t.sol`: the release
+    ///      explicit limit of at most 60 M asked (NET-EVM-0011), above every one's need (`PqChatGas.t.sol`: the release
     ///      55.9 M asked, the largest module, `PqChatTree`, in `test_gas_deployModule`).
     uint256 internal constant RELEASE_GAS = 59_000_000;
 
@@ -190,7 +190,7 @@ contract PqChatOnchain is OnchainBase {
                 e.registry = address(reg);
                 e.params = new bytes32[](1);
                 e.params[0] = bytes32(vm.envOr("CHAIN_CODE_LIMIT", uint256(131_072)));
-                // CTR-CHAT-32: the release's linked library first (forge deploys and links it), then the modules
+                // CTR-CHAT-0032: the release's linked library first (forge deploys and links it), then the modules
                 address lib = address(PqChatLib);
                 (e.libs, e.libCodeHashes) = (new address[](5), new bytes32[](5));
                 (e.libs[0], e.libCodeHashes[0]) = (lib, lib.codehash);
@@ -220,7 +220,7 @@ contract PqChatOnchain is OnchainBase {
         _book(PqChatFace(impl).modules()[1], "PqChatTree");
         _book(PqChatFace(impl).modules()[2], "PqChatTreeViews");
         _book(PqChatFace(impl).modules()[3], "PqChatTreeMembers");
-        // CTR-CHAT-32 (Fable D-3): the library the release runs, `libs[0]` of its class env, held in the release's code
+        // CTR-CHAT-0032 (Fable D-3): the library the release runs, `libs[0]` of its class env, held in the release's code
         IFactoryToken.Env memory ce = f.classEnvOf(3, 0, f.classReleaseOf(IOpenFactory.ReleaseId(3, 0, 1)).envVersion);
         require(_holds(impl.code, abi.encodePacked(ce.libs[0])), "PqChat: libs[0] is not the release's linked library");
         _book(ce.libs[0], "PqChatLib");
@@ -318,7 +318,7 @@ contract PqChatOnchain is OnchainBase {
         s.signature = _mlRaw(seeds[i], reg.uaMessage(ML65, UAKinds.PURPOSE_PQCHAT, d));
     }
 
-    /// @dev CTR-GOV-26: a stray 10 of `tok` on the instance, swept by anyone's `rescue` to `RescueLib.SCAAS_DEV_RESCUE`.
+    /// @dev CTR-GOV-0026: a stray 10 of `tok` on the instance, swept by anyone's `rescue` to `RescueLib.SCAAS_DEV_RESCUE`.
     function _rescue() internal {
         vm.broadcast(k1);
         IERC20(tok).transfer(address(chat), 10);

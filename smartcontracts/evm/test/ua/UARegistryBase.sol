@@ -154,10 +154,10 @@ contract MockPredecessor {
     /// Gen 2's constructor probes it too: the `InnerSig` ABI.
     function memberSigHashOf(bytes32, uint256) external pure returns (bytes32) {}
 
-    /// And CTR-UA-44's current-structure words.
+    /// And CTR-UA-0044's current-structure words.
     function msigStateOf(bytes32) external pure returns (uint64, uint256, uint256) {}
 
-    /// And CTR-UA-74's structure by version.
+    /// And CTR-UA-0074's structure by version.
     function msigAt(bytes32, uint64) external pure returns (IUARegistry.MsigStructure memory s, uint256) {}
 }
 
@@ -248,7 +248,7 @@ abstract contract UARegistryBase is Test {
         reg = _deploy(REG_A, chainUidA, address(0), false, BUDGET, address(0), true, _cfgs(address(mock)));
     }
 
-    /// CTR-UA-43 (core-l0 CPZ-5): a `0x0142` stand-in answers `PROOF_SYSTEM_ID()` with the build's PQZL id, as the registry's
+    /// CTR-UA-0043 (core-l0 CPZ-5): a `0x0142` stand-in answers `PROOF_SYSTEM_ID()` with the build's PQZL id, as the registry's
     /// constructor requires (a mocked call: the stand-in's code, and so its gas, is unchanged). Read through `PqzSafety`: the
     /// answer equals the id the registry compares at every set, so a test is not made set-sensitive by this alone.
     function _pqzIdOf(address v) internal returns (address) {
@@ -442,7 +442,7 @@ abstract contract UARegistryBase is Test {
         return abi.encode(d, abi.encode(sigs));
     }
 
-    // ----- acceptance (CTR-UA-37) -----
+    // ----- acceptance (CTR-UA-0037) -----
 
     /// Every slot of `d` accepted with `sig`, for members that answer anything (accept-all and burn-all verifiers and wallets).
     function _acceptWith(UARegistry r, bytes memory d, bytes memory sig) internal {

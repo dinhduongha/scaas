@@ -1,10 +1,10 @@
-//! DEX venue: the I/O around `Book` (NODE-DEX-01, -15, -16). One venue per chain and DEX, the book's ONLY writer.
+//! DEX venue: the I/O around `Book` (NODE-DEX-0001, -0015, -0016). One venue per chain and DEX, the book's ONLY writer.
 //!
 //! - Persisted in the client over `/json/2` (RS5-2): every book change is ONE `dex_book_commit` (orders + trades +
 //!   jobs); only success replaces the book in memory; a failure reloads the book from the client (review D20).
 //! - Settlements go through the client outbox like every job: `mtxSettle` and the DEX-side cancels as `call` jobs to
-//!   the DEX, the token-side cancel and invalidation as `ua_metatx` jobs naming their `entry` (job-api.md, CTR-MTX-30).
-//! - Intake reads the order's state where it lives (NODE-DEX-15, dex.md §10): a SCaaS sell token keeps a
+//!   the DEX, the token-side cancel and invalidation as `ua_metatx` jobs naming their `entry` (job-api.md, CTR-MTX-0030).
+//! - Intake reads the order's state where it lives (NODE-DEX-0015, dex.md §10): a SCaaS sell token keeps a
 //!   `UATradeOrder`'s fill state and cancels (`tradeOrderDigest`, `pulled`, `minNonce` by id, `balanceOf` or a derived
 //!   id's `balanceOfUA`), the DEX keeps an outside token's `DexOrder` (`dexOrderDigest`, `pulled`, `minNonce`, and
 //!   `allowance(from, puller)`).
@@ -41,7 +41,7 @@ use crate::finality::{next_range, quorum_ok, safe_head, Mode};
 use crate::metatx::native;
 use crate::submit::now;
 
-/// Rounds of "drop the maker at fault and match again" before giving up (NODE-DEX-02).
+/// Rounds of "drop the maker at fault and match again" before giving up (NODE-DEX-0002).
 const MAX_ROUNDS: usize = 3;
 const RECENT_TRADES: usize = 200;
 /// On-chain cancels cost relayer gas: at most this many per signer per hour (review D14).
@@ -50,7 +50,7 @@ const CANCEL_BATCH: usize = 50;
 const MAX_LOG_SPAN: u64 = 1000;
 /// Cancels and invalidations never expire on chain; the job carrying one is given a day.
 const CANCEL_JOB_SECS: u64 = 86_400;
-/// `SigCheck.ERC1271_GAS` and `SCaaSDex.SMART_KEY_1271_GAS` (CTR-DEX-08, CTR-ACC-05).
+/// `SigCheck.ERC1271_GAS` and `SCaaSDex.SMART_KEY_1271_GAS` (CTR-DEX-0008, CTR-ACC-0005).
 const ERC1271_GAS: u64 = 50_000;
 const SMART_KEY_1271_GAS: u64 = 400_000;
 const MAGIC_1271: [u8; 4] = [0x16, 0x26, 0xba, 0x7e];
@@ -207,24 +207,24 @@ pub struct Venue {
     indexer: Option<ExternalPull>,
     pub dex: Address,
     puller: Address,
-    /// The leg shape per token of a served market, from the DEX's factory (`versionOf`, CTR-DEX-32; never from the order, the
+    /// The leg shape per token of a served market, from the DEX's factory (`versionOf`, CTR-DEX-0032; never from the order, the
     /// client, the DEX's `tokenKind` or a deprecation). Grows when a closed DEX opens.
     kinds: std::sync::RwLock<HashMap<Address, u8>>,
     /// The DEX's factory, the source of [`kind_by_factory`].
     factory: Address,
-    /// CTR-DEX-32: the client's markets a closed DEX does not list, not served; served from the `FeatureDisabled(29)` that
+    /// CTR-DEX-0032: the client's markets a closed DEX does not list, not served; served from the `FeatureDisabled(29)` that
     /// opens the DEX on (the bit is never enabled later).
     waiting: std::sync::Mutex<Vec<MarketCfg>>,
     /// The client's markets whose check at start was unread (a transport error): not served, read again each watcher round.
     unread: std::sync::Mutex<Vec<MarketCfg>>,
     /// EIP-1167 runtime codehash of this chain's `SmartKeyAccount` clones (the DEX's `SMART_KEY_ACCOUNT_IMPL`): the one
-    /// ERC-1271 signer given 400 k gas (CTR-DEX-08). `None` = no implementation on this chain.
+    /// ERC-1271 signer given 400 k gas (CTR-DEX-0008). `None` = no implementation on this chain.
     clone_codehash: Option<B256>,
     book: Mutex<Book>,
     trades: std::sync::Mutex<VecDeque<TradeView>>,
     cancels: std::sync::Mutex<CancelQueue>,
     /// The regulated legs (kinds 8-13: ERC-165 at start) and the `pausedUntil` last seen of each (regulated-kinds spec §7,
-    /// NODE-DEX-11): a market with a regulated leg halts while it is in the future.
+    /// NODE-DEX-0011): a market with a regulated leg halts while it is in the future.
     regulated: std::sync::Mutex<HashMap<Address, u64>>,
     /// Round 3s (spec 2026-11-10-token-lists.md §9, Fable R-7, P2-1): the regulated legs whose live list refuses the DEX or its
     /// puller ([`venue_halts`], computed at start and on each list event naming one or `FeatureEnabled(8 | 9)`): their markets halt.
@@ -235,7 +235,7 @@ pub struct Venue {
 }
 
 impl Venue {
-    /// Load the markets and the book from the client; serve the markets the DEX takes ([NODE-DEX-20]: every one when bit 29
+    /// Load the markets and the book from the client; serve the markets the DEX takes ([NODE-DEX-0020]: every one when bit 29
     /// is clear, the listed ones when set), each token's shape by the factory. A closed DEX's other markets wait for its
     /// `FeatureDisabled(29)`; a market whose check is unread is read again each watcher round; neither is served meanwhile.
     pub async fn start(
@@ -268,7 +268,7 @@ impl Venue {
         let factory = view(&chain, dex, ISCaaSDex::factoryCall {})
             .await
             .context("factory()")?;
-        // CTR-DEX-32: fail closed, an unread bit 29 serves nothing
+        // CTR-DEX-0032: fail closed, an unread bit 29 serves nothing
         let closed = dex_closed(&chain, dex)
             .await
             .map_err(|e| anyhow!("{e}"))
@@ -402,7 +402,7 @@ impl Venue {
             .unwrap_or_default()
     }
 
-    /// [NODE-DEX-20]: the markets served from this round, before the cursor moves and before the book lock (an unread value fails
+    /// [NODE-DEX-0020]: the markets served from this round, before the cursor moves and before the book lock (an unread value fails
     /// the round, read again). A `FeatureDisabled(29)` of the DEX in `events` re-reads the bit live; open, the waiting markets.
     /// Each round, the markets unread at start (a closed DEX's unlisted one moves to the waiting). Then the start loads of each
     /// ([`Venue::start`]): the factory's shapes, the regulated legs, the client's rows and their unmined fills, as a book of
@@ -507,7 +507,7 @@ impl Venue {
         book.add_markets(opened);
     }
 
-    // ------------------------------------------------------------------------------ regulated legs (NODE-DEX-11)
+    // ------------------------------------------------------------------------------ regulated legs (NODE-DEX-0011)
 
     /// The SCaaS legs that answer `type(IRegulatedToken).interfaceId` (M-10), each with its `pausedUntil`; for each, the venue's
     /// own eligibility, alerted by name, never assumed: the registry admin attests the DEX and its puller `ELIGIBLE_CONTRACT`
@@ -685,7 +685,7 @@ impl Venue {
         Ok((ok, reason, a.validUntil))
     }
 
-    /// NODE-DEX-11's intake pre-check of an order on each regulated leg, read live (the token is the arbiter regardless):
+    /// NODE-DEX-0011's intake pre-check of an order on each regulated leg, read live (the token is the arbiter regardless):
     /// `PAUSED` (and the market halts), the seller `FROZEN` on the token it sells, the venue `VENUE_NOT_ELIGIBLE`, the receiver
     /// `NOT_ELIGIBLE` on the token it buys, an order outliving its receiver's attestation `ATTESTATION_SHORTER`.
     async fn precheck(
@@ -873,7 +873,7 @@ impl Venue {
     }
 
     /// The signer of `from` authorized `digest` as the contract that holds the order checks it: a shape-0 signature on the DEX
-    /// (`SigCheck`, CTR-UA-24); a shape-1 `UASig` as the token's `authorize` under the purpose `trade` — a native id by its own key
+    /// (`SigCheck`, CTR-UA-0024); a shape-1 `UASig` as the token's `authorize` under the purpose `trade` — a native id by its own key
     /// with `keyData` and `members` empty (R17), a derived one by the token's registry (`requireAuthorized`; none = refused,
     /// `UALedgerOff`). `Err` = the RPC, never a verdict.
     async fn authorized(
@@ -935,7 +935,7 @@ impl Venue {
     }
 
     /// Simulate `mtxSettle` from the lane: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒ all `false`. A
-    /// whole-call `SigCheckGasStarved` (CTR-DEX-08) is split and each settlement simulated alone, never retried whole
+    /// whole-call `SigCheckGasStarved` (CTR-DEX-0008) is split and each settlement simulated alone, never retried whole
     /// with more gas: a party's hook-token destination can forge that selector (P2b-2 H5).
     async fn simulate(&self, ps: &[PlannedSettlement]) -> std::result::Result<Vec<bool>, SimError> {
         let s: Vec<_> = ps.iter().map(PlannedSettlement::to_settlement).collect();
@@ -971,7 +971,7 @@ impl Venue {
     }
 
     /// Every order a failed settlement names: the order hashes in the revert data of `settleOne(s, lane)` called as
-    /// the DEX (token and DEX errors carry one, NODE-DEX-15); empty when it names none of them.
+    /// the DEX (token and DEX errors carry one, NODE-DEX-0015); empty when it names none of them.
     async fn fault(&self, p: &PlannedSettlement) -> Vec<B256> {
         let data = ISCaaSDex::settleOneCall {
             s: p.to_settlement(),
@@ -1117,7 +1117,7 @@ impl Venue {
         Ok(out)
     }
 
-    /// `SigCheck.isValid` exactly as `verifier` (the order's token, or the DEX) runs it (CTR-MTX-25, review T3 C1; CTR-UA-24
+    /// `SigCheck.isValid` exactly as `verifier` (the order's token, or the DEX) runs it (CTR-MTX-0025, review T3 C1; CTR-UA-0024
     /// on every path, owner ruling 2026-10-30, D1): no code or an EIP-7702 designator (an EOA) ⇒ ECDSA by its own key
     /// only, the delegate is never asked; a contract ⇒ ERC-1271 called from `verifier` with the cap by codehash as the
     /// callee's gas, accepted only as exactly 32 bytes equal to the magic word. `Err` = the RPC, never a verdict.
@@ -1187,7 +1187,7 @@ impl Venue {
 
     // ------------------------------------------------------------------------------ intake
 
-    /// `POST /v1/dex/orders {chain, sellToken, order, auth | signature}`, by the DEX's listing (CTR-DEX-26): a SCaaS sell
+    /// `POST /v1/dex/orders {chain, sellToken, order, auth | signature}`, by the DEX's listing (CTR-DEX-0026): a SCaaS sell
     /// token's order is a `UATradeOrder` (`from`, `destination` ids) with `auth` (a `UASig`), an outside token's a `TradeOrder`
     /// (signed as a `DexOrder`) with `signature`; the other form is refused by name.
     ///
@@ -1258,7 +1258,7 @@ impl Venue {
                 if ok.first() == Some(&true) {
                     break Ok((trial, placed));
                 }
-                // NODE-DEX-02, N8: blame by evidence only. Every order hash the revert names, and every maker of the
+                // NODE-DEX-0002, N8: blame by evidence only. Every order hash the revert names, and every maker of the
                 // settlement whose state or signature can no longer settle; failing both, each leg's own pull.
                 let mut at_fault = self.fault(&s).await;
                 if at_fault.contains(&h) {
@@ -1276,7 +1276,7 @@ impl Venue {
                     }
                 }
                 if at_fault.is_empty() {
-                    // no evidence against anyone: never the taker's 400 (NODE-DEX-02)
+                    // no evidence against anyone: never the taker's 400 (NODE-DEX-0002)
                     return Err(down(
                         "settlement simulation failed with no evidence against an order; retry",
                     ));
@@ -1894,7 +1894,7 @@ impl Venue {
                         }
                     }
                 }
-                // regulated-kinds spec §7, NODE-DEX-11: the market halts while a leg is paused and reopens on `Unpaused` or at
+                // regulated-kinds spec §7, NODE-DEX-0011: the market halts while a leg is paused and reopens on `Unpaused` or at
                 // `pausedUntil`; a frozen account cannot send, so its orders selling that token leave the book
                 Some("Paused") => self.set_paused(
                     addr_of("contract").unwrap_or_default(),
@@ -1942,7 +1942,7 @@ impl Venue {
         frozen_out
     }
 
-    /// Round 3s (spec §9; NODE-DEX-11; Fable P2-1, P2-2, P3-1, P3-2): what the lists' events of one round do, read live BEFORE the
+    /// Round 3s (spec §9; NODE-DEX-0011; Fable P2-1, P2-2, P3-1, P3-2): what the lists' events of one round do, read live BEFORE the
     /// cursor moves and before the book lock: one `regulatedConfig` per leg; a leg whose event names the DEX or its puller, or
     /// `FeatureEnabled(8 | 9)`, gets its halt recomputed ([`Venue::venue_halted`]); an account a list event refuses, and on
     /// `FeatureEnabled(8 | 9)` every maker and receiver of the leg's orders, is dropped only if its live flag refuses it;
@@ -2250,7 +2250,7 @@ fn restorable(fill: U256, on_chain: U256, in_book: U256, pending: U256) -> U256 
     fill.min(on_chain.saturating_sub(in_book.saturating_add(pending)))
 }
 
-/// The ERC-1271 cap (CTR-DEX-08): 400 k for this chain's `SmartKeyAccount` clone, by codehash; 50 k for any other.
+/// The ERC-1271 cap (CTR-DEX-0008): 400 k for this chain's `SmartKeyAccount` clone, by codehash; 50 k for any other.
 fn sig_cap(code: &[u8], clone_codehash: Option<B256>) -> u64 {
     if clone_codehash == Some(keccak256(code)) {
         SMART_KEY_1271_GAS
@@ -2303,7 +2303,7 @@ async fn view<C: SolCall>(chain: &Chain, to: Address, call: C) -> Result<C::Retu
     chain.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
 }
 
-/// The market as the DEX takes it (CTR-DEX-32): on a closed DEX only a listed pair (`marketListed`), on an open one any pair;
+/// The market as the DEX takes it (CTR-DEX-0032): on a closed DEX only a listed pair (`marketListed`), on an open one any pair;
 /// `Some((shape of base, shape of quote))`, each by the factory ([`kind_by_factory`]), `None` when a closed DEX does not list it.
 async fn onchain_market(
     chain: &Chain,
@@ -2475,7 +2475,7 @@ pub fn encode_event(log: &Log) -> Option<Value> {
         v["relayer_share"] = json!(e.relayerShare.to_string());
         v["treasury_share"] = json!(e.treasuryShare.to_string());
     } else if topic0 == ISCaaSDex::UALegSettled::SIGNATURE_HASH {
-        // a shape-1 leg (CTR-DEX-26): `from` / `destination` are ids (32-byte hex)
+        // a shape-1 leg (CTR-DEX-0026): `from` / `destination` are ids (32-byte hex)
         let e = log.log_decode::<ISCaaSDex::UALegSettled>().ok()?.inner.data;
         v["event"] = json!("UALegSettled");
         v["tag"] = json!(format!("{:#x}", e.r#ref));
@@ -2580,7 +2580,7 @@ pub fn encode_event(log: &Log) -> Option<Value> {
             .data;
         (v["event"], v["bit"]) = (json!("FeatureEnabled"), json!(e.bit));
     } else if topic0 == crate::abi::IGovernance::FeatureDisabled::SIGNATURE_HASH {
-        // the DEX's only ([`Venue::accepted`]): `FeatureDisabled(29)` opens its markets (NODE-DEX-20)
+        // the DEX's only ([`Venue::accepted`]): `FeatureDisabled(29)` opens its markets (NODE-DEX-0020)
         let e = log
             .log_decode::<crate::abi::IGovernance::FeatureDisabled>()
             .ok()?
@@ -2593,7 +2593,7 @@ pub fn encode_event(log: &Log) -> Option<Value> {
     Some(v)
 }
 
-/// The regulated legs' events the venue reads (NODE-DEX-11), from a regulated token only; round 3s (spec §9, Fable P2-1): the
+/// The regulated legs' events the venue reads (NODE-DEX-0011), from a regulated token only; round 3s (spec §9, Fable P2-1): the
 /// lists' edits and `FeatureEnabled`.
 const REGULATED_TOPICS: [B256; 6] = [
     IRegulatedToken::Paused::SIGNATURE_HASH,
@@ -2841,7 +2841,7 @@ mod tests {
         assert_eq!(v["from"], format!("{:#x}", Address::repeat_byte(3)));
     }
 
-    /// CTR-DEX-26: a shape-1 leg's event carries ids; the client reads the same keys as `LegSettled`.
+    /// CTR-DEX-0026: a shape-1 leg's event carries ids; the client reads the same keys as `LegSettled`.
     #[test]
     fn ua_leg_settled_is_encoded_with_ids() {
         let ev = ISCaaSDex::UALegSettled {
@@ -3164,7 +3164,7 @@ mod tests {
         lists_down: bool,
         /// Fable recheck 6 R6-3: `mtxInvalidateNonces` answers a transport error.
         invalidate_down: bool,
-        /// CTR-DEX-32: the DEX's `features()` (`None`: the call reverts); its listed pairs; the tokens `FACTORY`'s `versionOf`
+        /// CTR-DEX-0032: the DEX's `features()` (`None`: the call reverts); its listed pairs; the tokens `FACTORY`'s `versionOf`
         /// answers a non-zero version for.
         features: Option<U256>,
         listed: HashSet<(Address, Address)>,
@@ -3216,7 +3216,7 @@ mod tests {
                     ))
                     .unwrap()["block"]
                         .clone();
-                    // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: block 0's hash derives the venue's pinned chain_uid (NET-ALL-22)
+                    // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: block 0's hash derives the venue's pinned chain_uid (NET-ALL-0022)
                     if p[0] == "0x0" {
                         b["hash"] = json!(format!("{:#x}", B256::repeat_byte(0x24)));
                     }
@@ -3489,7 +3489,7 @@ mod tests {
     async fn on_failover(v: Venue, w: World) -> (Venue, W) {
         let (url, world) = fake_chain(w).await;
         // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: the word derived from the fake's block 0
-        // hash (NET-ALL-22), as in `venue`
+        // hash (NET-ALL-0022), as in `venue`
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 31337,
             chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
@@ -3744,7 +3744,7 @@ mod tests {
         );
     }
 
-    /// NODE-DEX-11's intake pre-check on a regulated leg, each refusal by name, nothing matched: the seller frozen on the token it
+    /// NODE-DEX-0011's intake pre-check on a regulated leg, each refusal by name, nothing matched: the seller frozen on the token it
     /// sells; the receiver not eligible on the token it buys (`canReceive`'s reason); an order outliving its receiver's
     /// attestation; the venue itself not attested (never assumed: an operator step of the registry admin, owner 2026-11-06);
     /// a list on with no `compliance_registry` configured. An eligible pair trades.
@@ -4613,7 +4613,7 @@ mod tests {
         );
     }
 
-    /// Review T3 I1 at the watcher, a SCaaS leg (CTR-DEX-26, R18): its mined `UALegSettled` (never `LegSettled`, an outside
+    /// Review T3 I1 at the watcher, a SCaaS leg (CTR-DEX-0026, R18): its mined `UALegSettled` (never `LegSettled`, an outside
     /// leg's) releases the order's pending fill, so its remainder (below the minimum fill) closes at once, with no restart or
     /// reload; the watcher asks the chain for it.
     #[tokio::test]
@@ -4733,7 +4733,7 @@ mod tests {
         );
     }
 
-    /// CTR-UA-24 on the venue too (owner ruling 2026-10-30, D1, superseding 2026-10-28): an EIP-7702 maker signs with
+    /// CTR-UA-0024 on the venue too (owner ruling 2026-10-30, D1, superseding 2026-10-28): an EIP-7702 maker signs with
     /// its base key only; its delegate's ERC-1271 is never called, so a yes from it is invalid.
     #[tokio::test]
     async fn a_7702_maker_signs_with_its_key_only() {
@@ -5246,7 +5246,7 @@ mod tests {
         assert_eq!(restorable(u(60), u(50), u(40), u(20)), u(0));
     }
 
-    /// CTR-DEX-32: the market rule follows bit 29 and the shape the factory. Open (bit 29 off): a pair the DEX never listed is
+    /// CTR-DEX-0032: the market rule follows bit 29 and the shape the factory. Open (bit 29 off): a pair the DEX never listed is
     /// served, each token's shape by `versionOf` (a made token SCaaS, another outside: never the DEX's `tokenKind`, 0 for an
     /// unlisted pair); closed: the unlisted pair is refused (not served) and a listed one served; an unread bit fails closed.
     #[tokio::test]
@@ -5325,7 +5325,7 @@ mod tests {
         v.book.lock().await.market_of(base, quote).is_some()
     }
 
-    /// NODE-DEX-20 (CTR-DEX-32; Fable N-1, N-2): a closed DEX's unlisted market waits; the DEX's own `FeatureDisabled(29)` log,
+    /// NODE-DEX-0020 (CTR-DEX-0032; Fable N-1, N-2): a closed DEX's unlisted market waits; the DEX's own `FeatureDisabled(29)` log,
     /// through the watcher (its filter, `accepted`, `encode_event`), re-reads the bit live and, open, serves the market as at
     /// start: the factory's shapes, its regulated leg loaded, the client's resting row back in the book with its unmined fill.
     /// The same log from a token, another bit, or the bit read still set opens nothing.
@@ -5413,7 +5413,7 @@ mod tests {
         assert!(v.waiting.lock().unwrap().is_empty());
     }
 
-    /// NODE-DEX-20 (Fable N-3): a market whose check is unread at start (`versionOf` down) is not served, kept and read again
+    /// NODE-DEX-0020 (Fable N-3): a market whose check is unread at start (`versionOf` down) is not served, kept and read again
     /// each watcher round with no event: served once read on an open DEX; on a closed DEX that no longer lists it, waiting.
     #[tokio::test]
     async fn a_market_unread_at_start_is_read_again_each_round() {

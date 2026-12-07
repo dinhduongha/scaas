@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Errors (docs/clients/scaas-rpc.md §8; spec §8): named, stable codes; `code()` is the variant's name, the same names the app's
-//! endpoint lists use. An error never carries a URL, a body, a key or a ciphertext (CLI-RPC-11): every text an endpoint sent back
+//! endpoint lists use. An error never carries a URL, a body, a key or a ciphertext (CLI-RPC-0011): every text an endpoint sent back
 //! goes through [`endpoint_text`] (URLs redacted, control characters removed, at most 256 bytes).
 
 use crate::endpoint::redact_urls;
 
-/// The most bytes of an endpoint's own text an error or a log line keeps (CLI-RPC-11, F21).
+/// The most bytes of an endpoint's own text an error or a log line keeps (CLI-RPC-0011, F21).
 pub const TEXT_MAX: usize = 256;
 
 /// Whether an endpoint's character may be shown: no control character (Cc), no format character (Cf: they reorder, hide or
@@ -70,9 +70,9 @@ pub enum FailureKind {
     ChainIdentityUnreadable,
     BehindHead,
     BlockChanged,
-    /// a revert from an endpoint after the first used: no verdict (CLI-RPC-04); its data is kept
+    /// a revert from an endpoint after the first used: no verdict (CLI-RPC-0004); its data is kept
     FailoverRevert,
-    /// the answer failed the caller's check (an Arweave object whose SHA-256 is not `ctSha256`, CLI-RPC-13:
+    /// the answer failed the caller's check (an Arweave object whose SHA-256 is not `ctSha256`, CLI-RPC-0013:
     /// `EndpointAnswerRefused`): that endpoint's failure, so failover moves on
     AnswerRefused,
 }
@@ -149,7 +149,7 @@ pub enum RpcError {
         data: Vec<u8>,
         reason: String,
     },
-    /// a scaas-node's error contract (NODE-GW-06)
+    /// a scaas-node's error contract (NODE-GW-0006)
     NodeRefused {
         status: u16,
         code: String,

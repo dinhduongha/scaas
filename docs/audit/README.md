@@ -1,11 +1,11 @@
 # Pre-freeze AI audit: plan
 
-The AI audit of [ARCH-POS-14](../decisions.md#ARCH-POS-14) at the pre-freeze tag. This directory holds the plan (this file),
+The AI audit of [ARCH-POS-0014](../decisions/ARCH-POS-0014.md) at the pre-freeze tag. This directory holds the plan (this file),
 the [unit index](INDEX.md) and the 35 self-contained [prompts](prompts/); that is all the repository holds of the audit, except the records of separate audit streams the owner asked to keep in
 [`audited/`](audited/) (owner 2026-11-26: `vendor-falcon-rs` only). The
 results, the run ledger and the closure tables are local and git-ignored, under `scratchpad/ai-audit/` (owner 2026-11-24). The
 repository is public: anyone can rerun the audit on the same tag with the same prompts
-(owner 2026-11-24). Every review here covers the 13 dimensions of [review.md](../review.md#ARCH-POS-22) (ARCH-POS-22).
+(owner 2026-11-24). Every review here covers the 13 dimensions of [review.md](../review.md#ARCH-POS-0022) (ARCH-POS-0022).
 Everything under audit stays `UNAUDITED` until a round covers it at its commit; the reviewers are AI models, each named in its report
 and in the ledger, never called independent or external. Each tool's model and effort are read from its config at run time
 and the owner may change any reviewer's model (owner 2026-11-24; Codex today: GPT-6.2-astra, effort high); a round's
@@ -84,9 +84,9 @@ id, `chainUid`, generation, token, release, kind, op, nonce lane) and the librar
 five parts of the T21 review (parts 1 and 2 are `ua-rs-sign`). `pqz-core` follows the units of its 2026-11-13 review (u1
 `pqzl`, u2 + u3 `pqzh-stmt-ffi`, u5 `params-vectors`; u4, the plugin, is `nethermind-precompiles`).
 
-**Falcon-1024:** `fndsa1024` (0x0135) verifies in pure Solidity on every EVM chain (CTR-UA-40), so it is audited in
+**Falcon-1024:** `fndsa1024` (0x0135) verifies in pure Solidity on every EVM chain (CTR-UA-0040), so it is audited in
 `evm-ua-verifiers`. The Nethermind plugin has no Falcon precompile; `nethermind-precompiles` confirms that nothing wires one. On wasm32 `ua-rs`
-keys, signs and verifies both Falcon kinds through the vendored falcon-rs 0.3.1 (CLI-UAL-66); that third-party code is
+keys, signs and verifies both Falcon kinds through the vendored falcon-rs 0.3.1 (CLI-UAL-0066); that third-party code is
 audited as code, against PQClean's round-3 C, in its own unit `vendor-falcon-rs` (it had no audit before the owner's
 stream of 2026-11-26, whose record is its prior review); `crypto-signatures` reads the two paths' parity, `ua-rs-sign` the
 glue's use.
@@ -143,7 +143,7 @@ fix commit) stay local and git-ignored under `scratchpad/ai-audit/`; none of the
 Each report lists findings P0-P3 / info with file:line, the dimension number, the failure scenario, the fix, the evidence and
 the confidence; a closure table for the earlier findings in its unit; what it checked and found sound; what it did not cover
 (prompt section 9). Then: owner rulings on the findings, a fix round on `main`, the re-audit below, gates at the four sets,
-the [audit-rounds table](../decisions.md#audit-rounds) updated (target and status), and the `AI-AUDITED` relabel of what the round covered.
+the [audit-rounds table](../decisions/ARCH-POS-0015.md#audit-rounds) updated (target and status), and the `AI-AUDITED` relabel of what the round covered.
 
 ## Pending landing
 

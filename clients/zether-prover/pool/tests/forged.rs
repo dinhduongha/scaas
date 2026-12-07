@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-36's fixtures and ZAP-73's strict entry: the `+ r` aliases (`aliasNullifier`, `aliasPermNext`,
+//! ZAP-0036's fixtures and ZAP-0073's strict entry: the `+ r` aliases (`aliasNullifier`, `aliasPermNext`,
 //! `aliasCpEval`), each shown live (the reference that reduces mod `r` accepts it, the canonical check refuses it); the
 //! per-element G1 fixtures; the proof lengths; `verify_strict` on the ragequit circuits, each refusal at its own named
 //! check. Proofs over an INSECURE seeded test SRS (feature `test-hooks`). UNAUDITED.
@@ -159,7 +159,7 @@ fn point_fixtures_shapes() {
     assert_eq!(g1_from_bytes(&p.identity), Err(PointCheck::Identity));
 }
 
-/// ZAP-70's lengths per circuit (1,984 + 32 per committed value) and a ragequit proof's own; another length refused.
+/// ZAP-0070's lengths per circuit (1,984 + 32 per committed value) and a ragequit proof's own; another length refused.
 #[test]
 fn lengths() {
     let var = |id: u8| Variant {

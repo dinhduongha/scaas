@@ -100,7 +100,7 @@ test("derived kinds: every negative fails", () => {
   }
 });
 
-// CTR-UA-33 C (owner 2026-10-30): the abi-* rows are refused by the canonical-encoding rule itself — webauthnFields, the
+// CTR-UA-0033 C (owner 2026-10-30): the abi-* rows are refused by the canonical-encoding rule itself — webauthnFields, the
 // verifier's first check, refuses each — and all but the two length words decode, leniently, to the positive's own fields.
 test("webauthn-p256: the abi-* negatives are refused by the canonical rule alone", () => {
   const r = V.derived.find((x) => x.kind === 0x0100);
@@ -144,10 +144,10 @@ test("native EOA: UAAuth signatures verify, negatives fail", () => {
   assert.equal(hex(keccak_256(secp256k1.Point.fromBytes(pub).toBytes(false).subarray(1)).subarray(12)), N.address);
 });
 
-/** The registered derived keys (id → keyData): the records the registry reads a member's key from (CTR-UA-33). */
+/** The registered derived keys (id → keyData): the records the registry reads a member's key from (CTR-UA-0033). */
 const registered = new Map(V.derived.map((r) => [`${r.kind}:${r.ua}`, r.keyData])); // by (kind, id), as `_derived`
 /** The registry's msig path (§1.9): auth = abi.encode(bytes keyData, bytes abi.encode(MemberSig[])); every MemberSig
- *  carries an empty keyData (native: R12; registered: CTR-UA-33, the key comes from the member's record). */
+ *  carries an empty keyData (native: R12; registered: CTR-UA-0033, the key comes from the member's record). */
 function msigOk(structureUa, purposeTag, digest, auth) {
   return attempt(() => {
     const keyData = bytesAt(auth, 0, 0);
@@ -182,7 +182,7 @@ function msigOk(structureUa, purposeTag, digest, auth) {
           )
         : list === 0 &&
           registered.has(`${kind}:${hex(id)}`) &&
-          verify(kind, registered.get(`${kind}:${hex(id)}`), hex(ua.uaMessage(kind, tag("member"), md)), hex(sig)); // CTR-UA-33
+          verify(kind, registered.get(`${kind}:${hex(id)}`), hex(ua.uaMessage(kind, tag("member"), md)), hex(sig)); // CTR-UA-0033
       if (!ok) return false;
       sum += weight;
     }

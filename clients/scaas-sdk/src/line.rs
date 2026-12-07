@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The registry line (spec 2026-11-19-registry-verify-only-kinds §11.1, §11.2, §12 CTR-UA-65): where a registration, a key
+//! The registry line (spec 2026-11-19-registry-verify-only-kinds §11.1, §11.2, §12 CTR-UA-0065): where a registration, a key
 //! write and a PQZ write go, where a UA's record is read, and the PQZ decoy candidates over the line. The rule for every
 //! off-chain reader: resolve `holderOf(ua)` once on the bound registry (the chain profile's `registry`), read the record at
 //! `holder` and the PQZ attachment at `pqzHome`; never assume the bound registry holds the record. Every read goes through
-//! the chain's pool (the chain profile's RPC list under its policy, ARCH-POS-15); only the SDK reads the line (owner C6: no RPC in
+//! the chain's pool (the chain profile's RPC list under its policy, ARCH-POS-0015); only the SDK reads the line (owner C6: no RPC in
 //! the `ua-*` libraries). UNAUDITED.
 use crate::op::sim;
 use crate::{Sdk, SdkError};
@@ -33,9 +33,9 @@ mod abi {
 }
 use abi::*;
 
-/// The PQZ key kind, whose per-generation list is the decoy set (CTR-UA-29, §11.2).
+/// The PQZ key kind, whose per-generation list is the decoy set (CTR-UA-0029, §11.2).
 pub(crate) const PQZ_MLWE: u16 = 0x0142;
-/// `MAX_GENERATION` (CTR-UA-70): the longest walk.
+/// `MAX_GENERATION` (CTR-UA-0070): the longest walk.
 const MAX_GENERATION: usize = 16;
 /// A `uaPage` read's length.
 const PAGE: u64 = 256;
@@ -99,7 +99,7 @@ async fn view<C: SolCall>(
     C::abi_decode_returns(&out).map_err(|_| SdkError::AbiMismatch)
 }
 
-/// Whether the chain profile's `registry` checks an ML-DSA signature on its cached path (wave-2 review X-1; ARCH-POS-18: a chain
+/// Whether the chain profile's `registry` checks an ML-DSA signature on its cached path (wave-2 review X-1; ARCH-POS-0018: a chain
 /// without the kind's precompile checks it in software, as `cacheExpandedKey`'s path): each distinct ML-DSA kind of `kinds`
 /// read at its own verifier (`verifierOf(kind)`, then its `PRECOMPILE()`), cached when any one names none (review R2-X-3: the
 /// precompile is per verifier). `false` without an ML-DSA kind in `kinds`; `true` without a registry to read (review R2-B-2)
@@ -149,7 +149,7 @@ pub(crate) async fn register_target(
     }
 }
 
-/// Where a registry write goes on the bound `registry`'s line (§12, CTR-UA-65; the round's merge review A3): a registration
+/// Where a registry write goes on the bound `registry`'s line (§12, CTR-UA-0065; the round's merge review A3): a registration
 /// (and a cache part) of a kind to `kindHome(kind)` ([`register_target`]: refused where that is another generation),
 /// `registerMsig` to the bound registry (every generation registers an `msig`), a key write (`setKemKey`,
 /// `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write (`storePqzPop`, `setPqzKey`, the scoped ones) to its PQZ
@@ -211,7 +211,7 @@ pub(crate) async fn ua_line(
     })
 }
 
-/// A read's block (the pinned read of CLI-RPC-05).
+/// A read's block (the pinned read of CLI-RPC-0005).
 pub(crate) type At = ReadAt<alloy::primitives::B256>;
 
 /// An answer endpoint `at` gave that no honest registry gives: that endpoint's failure (the read fails over, never guesses).
@@ -247,7 +247,7 @@ async fn view_at<C: SolCall>(
     C::abi_decode_returns(&out).map_err(|_| malformed(at, "a registry view that does not decode"))
 }
 
-/// F2 (owner 2026-11-23; CTR-UA-70, CTR-UA-72; folds in review A-7): the bound registry's line as one endpoint answers it at
+/// F2 (owner 2026-11-23; CTR-UA-0070, CTR-UA-0072; folds in review A-7): the bound registry's line as one endpoint answers it at
 /// one block, oldest generation first (`gens[g - 1]` is generation `g`, the last the bound registry). Every SDK registry read
 /// goes through it ([`read_line`]): a record is read at its holder, a native key signs `UAAuth` in the holder's domain at the
 /// holder's generation, a key write goes to the holder; a holder off the line, a line that is not consecutive and a revert are
@@ -334,7 +334,7 @@ impl Line {
         Ok(self.holder_of(pool, at, ua).await?.map(|(h, _, _)| h))
     }
 
-    /// The `UAAuth` domain a native key signs in for a record `holder` holds (CTR-UA-60: the bound registry hands the check
+    /// The `UAAuth` domain a native key signs in for a record `holder` holds (CTR-UA-0060: the bound registry hands the check
     /// to the holder): the holder's own at its generation; `None` (a native signer, a native id, an unregistered one) the
     /// bound registry's.
     pub(crate) fn domain(
@@ -356,7 +356,7 @@ impl Line {
 }
 
 /// F2's reader: `f` over chain `chain`'s line (the chain profile's registry), every call of it by one endpoint at one block
-/// (`choice`; ARCH-POS-15: a logical read never mixes nodes or blocks, review A2-2), under `purpose`. `f` gets the pool, the
+/// (`choice`; ARCH-POS-0015: a logical read never mixes nodes or blocks, review A2-2), under `purpose`. `f` gets the pool, the
 /// block and the [`Line`] read at it; the answer is `f`'s with that line. `Argument` without a registry. On a chain whose RPC
 /// is not trusted on a pinned read (the chain profile's `pinnedReads` false) a read at the latest block is the sticky read
 /// ([`read_one`]); a read feeding a decryption or at another block is `PinnedReadsUntrusted` there.
@@ -382,7 +382,7 @@ where
     .await?)
 }
 
-/// One logical read on `pool` (ARCH-POS-15; owner 2026-11-23, sticky endpoint): pinned to one block by one endpoint
+/// One logical read on `pool` (ARCH-POS-0015; owner 2026-11-23, sticky endpoint): pinned to one block by one endpoint
 /// ([`EvmPool::read_at_block`]) where the chain's pinned reads are trusted; else, at the latest block, the sticky read
 /// ([`EvmPool::read_sticky`]: one endpoint whose head did not move, a read feeding a decryption refused); another block
 /// choice there is `PinnedReadsUntrusted`.

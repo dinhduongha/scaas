@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.sui (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui chain profile,
+//! Plan T24.sui (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui chain profile,
 //! against a fake Sui GraphQL service (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet service on 2026-11-21: `chainIdentifier`, the latest checkpoint, and one query holding the set at one checkpoint
 //! (`address(atCheckpoint) { balance(SUI) { totalBalance } }`, `object(atCheckpoint) { asMoveObject { contents { json } } }`
@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// Sui testnet: the word derived from its genesis checkpoint digest (`chain_uid`, NET-ALL-22: the KAT's `sui-testnet` row, the
+/// Sui testnet: the word derived from its genesis checkpoint digest (`chain_uid`, NET-ALL-0022: the KAT's `sui-testnet` row, the
 /// digest 0x4c78adac…77b0), and that digest in base58 (`FamilyParams::Sui`'s `genesis_checkpoint`), as `chainIdentifier` and
 /// `checkpoint(sequenceNumber: 0) { digest }` name it on `graphql.testnet.sui.io` (recorded 2026-11-21, again 2026-12-03).
 const UID: &str = "0x3c0895a8d9fcd67b924843600cd67baa924849a533db21629df4092bbddaa6e8";
@@ -453,7 +453,7 @@ async fn sui_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two services, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two services, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_two_endpoints_one_down() {
     let (a, b) = (node(), node());

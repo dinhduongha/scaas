@@ -165,7 +165,7 @@ contract PqzSharedTest is PqzFixture {
     }
 
     /// `NORMAL_PQZ`: exactly `cancelNonce`, `burn`, the six shared PQZ ops, the rollover / `mtxPrepareAcc` (owner
-    /// 2026-10-20: every mtx* write is relayable) and the holder's `mtxRollOverSigned` (CTR-PQZ-41), `ABSOLUTE`.
+    /// 2026-10-20: every mtx* write is relayable) and the holder's `mtxRollOverSigned` (CTR-PQZ-0041), `ABSOLUTE`.
     function test_allowlists_normalKind() public {
         (bytes4[] memory s, uint8[] memory c,) = NormalPqzToken(address(tok)).mtxSelectors();
         bytes4[11] memory want = [

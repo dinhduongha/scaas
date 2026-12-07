@@ -11,7 +11,7 @@ import {IERC20MetaTx} from "../../../src/metatx/IERC20MetaTx.sol";
 import {IUALedger} from "../../../src/metatx/IUALedger.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 
-/// @title The reference service of a service pull (spec 2026-11-09-service-pull §3, §11; proposed CTR-MTX-32).
+/// @title The reference service of a service pull (spec 2026-11-09-service-pull §3, §11; proposed CTR-MTX-0032).
 /// @notice **TEST ONLY, never deployed, not a product contract. UNAUDITED.** An escrow on one fixed SCaaS token: the payer
 ///         signs one `UAMetaTransfer` in the token's domain (`to` = `relayer` = this contract, `MODE_RESTRICT_RELAYER`, fee
 ///         `NONE`, `entryRef` = the EIP-712 digest of the operation in this contract's domain); anyone submits the

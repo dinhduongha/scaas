@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Circuit gadgets in Jellyfish's TurboPlonk, promoted from the spike (`research/anonymity/src/circuit.rs`): `hash2`
-//! (ZAP-27), the leaf, booleans by their own gate, the select gadget for any bit, the 64-bit range, the depth-32 path,
+//! (ZAP-0027), the leaf, booleans by their own gate, the select gadget for any bit, the 64-bit range, the depth-32 path,
 //! the index packing and the selector-exercise gate (A-12). UNAUDITED.
 
 use crate::poseidon::{is_full, params, tag, R_F, R_P, T};
@@ -92,7 +92,7 @@ impl Poseidon {
     }
 
     /// `hash2(T(b), x, y)` with `T(b)` the select of the tags `t0` (`b = 0`) and `t1` (`b = 1`) on the wire `b`, whose
-    /// booleanity is the caller's gate (ZAP-33: a select, never a tag computed from a value).
+    /// booleanity is the caller's gate (ZAP-0033: a select, never a tag computed from a value).
     pub fn hash2_select(
         &mut self,
         c: &mut PlonkCircuit<Fr>,
@@ -181,7 +181,7 @@ fn hash2_rounds(c: &mut PlonkCircuit<Fr>, mut s: [Variable; T]) -> Result<Variab
     Ok(s[1])
 }
 
-/// `hash2(LEAF, hash2(PAIR, v, label), p)` (ZAP-28).
+/// `hash2(LEAF, hash2(PAIR, v, label), p)` (ZAP-0028).
 pub fn leaf(
     c: &mut PlonkCircuit<Fr>,
     h: &mut Poseidon,

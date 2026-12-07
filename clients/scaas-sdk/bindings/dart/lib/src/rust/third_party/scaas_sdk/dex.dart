@@ -42,7 +42,7 @@ abstract class Dex implements RustOpaqueInterface {
   Future<String> place({required ArcPreparedOrder order});
 
   /// Prepares the cancel of one order (an operation of spec §13): a 32-byte `from` is a SCaaS sell token's `UATradeOrder`,
-  /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-16); an
+  /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-0016); an
   /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the chain profile's list.
   /// The signer must be the order's `from` (`Argument`).
   Future<ArcPrepared> prepareCancelOrder({required CancelOrder req});
@@ -55,7 +55,7 @@ abstract class Dex implements RustOpaqueInterface {
   /// `Expect::LiquidityOrder` when signed (`sign_order`). Its `mtxLiquidity` job is the planner's (not placed here).
   Future<ArcPreparedOrder> prepareLiquidityOrder({required LiquidityOrder req});
 
-  /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
+  /// Prepares a trade order (CLI-SGN-0035): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
   /// form from the DEX's factory (a SCaaS token: a `UATradeOrder` in its domain, `from` the signer's id; an outside token: a
   /// `DexOrder` in the DEX's, `from` an EVM key's address); the review lists every signed field, `minFill` as signed.
   Future<ArcPreparedOrder> prepareTradeOrder({required TradeOrder req});
@@ -179,7 +179,7 @@ class CancelWrapOrder {
           order == other.order;
 }
 
-/// A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+/// A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 class LiquidityOrder {
   final KeyRef signer;
   final String chain;
@@ -405,14 +405,14 @@ class SignedOrder {
           signature == other.signature;
 }
 
-/// A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+/// A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
 /// `receive_token`, each settlement at least `min_fill` unless it closes the order.
 class TradeOrder {
   final KeyRef signer;
   final String chain;
   final String sellToken;
 
-  /// a DEX of the chain profile's list (CLI-SGN-35)
+  /// a DEX of the chain profile's list (CLI-SGN-0035)
   final String dex;
   final String receiveToken;
   final String amount;

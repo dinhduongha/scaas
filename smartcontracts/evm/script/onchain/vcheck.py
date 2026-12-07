@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""T66b Step 5b, NET-EVM-09 (owner 2026-11-10): every contract on a chain verified on its Blockscout.
+"""T66b Step 5b, NET-EVM-0009 (owner 2026-11-10): every contract on a chain verified on its Blockscout.
 
 Discovery over the whole chain, to a fixed point: every top-level creation (a CREATE transaction, a CREATE2 through the
 deterministic deployer), every transaction's `to`, every log's emitter and the address-shaped words of its topics and
 data (a block scan, cached in cache/vcheck-<chain>-<genesis>.json), the deployment books (deployments/<key>.json and its
-releases json by the chain's key, NET-EVM-13, their headers checked; onchain-<net>-*.json), every broadcast of the chain (broadcast/*/<chain>/*.json), then the getters that
+releases json by the chain's key, NET-EVM-0013, their headers checked; onchain-<net>-*.json), every broadcast of the chain (broadcast/*/<chain>/*.json), then the getters that
 name a child: puller(), EXECUTOR(), modules(), an EIP-1167 clone's implementation, and per factory its releases, its
 envs' registry / account implementation / dependencies / libraries and contractsPage per class.
 
@@ -26,7 +26,7 @@ a memory scope with no slot (VERIFY_MEM, default 1G), bounded by VERIFY_TIMEOUT 
 artifact's creation bytecode; a child created inside a call has no creation code on Blockscout, which then matches the
 deployed code. Any forge output that compiles aborts the run (exit 2): the snapshot build is stale.
   python3 -I script/onchain/vcheck.py <net> [--config] [--root <snapshot> ...] [--fix] [--only a,b]
-The explorer (NET-EVM-12) from the environment: VERIFY_EXPLORER blockscout | etherscan (the v2 API, the chain by
+The explorer (NET-EVM-0012) from the environment: VERIFY_EXPLORER blockscout | etherscan (the v2 API, the chain by
 `chainid`) | sourcify, VERIFY_URL its API, VERIFY_RPC the chain's RPC, VERIFY_API_KEY_ENV the NAME of the env var that
 holds the API key (required for etherscan; forge gets it in its environment, never as an argument), VERIFY_SCAN=1 the
 whole-chain scan (a chain of ours only). scaas-testnet defaults: its Blockscout and RPC on loopback (BLOCKSCOUT_API,
@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
 
 CLONE_HEAD, CLONE_TAIL = "363d3d373d3d3d363d73", "5af43d82803e903d91602b57fd5bf3"
-DEPLOYER = "0x4e59b44847b379578588920ca78fbf26c0b4956c"  # the deterministic CREATE2 deployer (NET-EVM-05)
+DEPLOYER = "0x4e59b44847b379578588920ca78fbf26c0b4956c"  # the deterministic CREATE2 deployer (NET-EVM-0005)
 CREATE3_PROXY = "0x363d3d37363d34f0"  # src/factory/Create3.sol: the proxy that CREATEs its calldata
 GENESIS_OURS = "genesis alloc (ours, NET-EVM-14)"
 STATES = (
@@ -70,7 +70,7 @@ STATES = (
 
 
 def ours_at_genesis(chain):
-    """NET-EVM-14: the genesis accounts that are ours, {address: expected runtime code}: the RescueVault of a test network's
+    """NET-EVM-0014: the genesis accounts that are ours, {address: expected runtime code}: the RescueVault of a test network's
     alloc (vectors/governance/rescue_vault_testnet_alloc.json, whose code test_testnetGenesisAlloc proves equal to the
     CREATE2 deploy of the committed init code), on the chain the vector names; nothing elsewhere."""
     v = json.load(open(os.path.join(EVM, "../vectors/governance/rescue_vault_testnet_alloc.json")))
@@ -152,7 +152,7 @@ def classify(code, sc, impl_verified=False, genesis=False, harness=False, ours=N
     implementation is verified, and whether it is a harness contract (harness()). `ours`: for a genesis account that is
     ours (ours_at_genesis), its expected runtime code: it passes only verified on the explorer or equal byte for byte.
     `shown`: the linked libraries' addresses the explorer must list among the contract's external libraries
-    (ARCH-POS-29, CTR-CHAT-32; `linked_shown()`)."""
+    (ARCH-POS-0029, CTR-CHAT-0032; `linked_shown()`)."""
     c = (code or "0x").lower()
     if c in ("0x", "0x0", ""):
         return "no code", ""
@@ -244,7 +244,7 @@ def page_addrs(hexdata):
         return []
 
 
-# ---------------------------------------------------------------- explorer kinds (NET-EVM-12)
+# ---------------------------------------------------------------- explorer kinds (NET-EVM-0012)
 
 KINDS = ("blockscout", "etherscan", "sourcify")
 
@@ -265,7 +265,7 @@ def config(net, env):
         "key_env": env.get("VERIFY_API_KEY_ENV", ""),
         "scan": env.get("VERIFY_SCAN", "0") == "1",
     }
-    if net == "scaas-testnet":  # its own Blockscout and RPC, loopback (NET-EVM-09)
+    if net == "scaas-testnet":  # its own Blockscout and RPC, loopback (NET-EVM-0009)
         c["kind"] = c["kind"] or "blockscout"
         c["url"] = c["url"] or env.get("BLOCKSCOUT_API", "http://127.0.0.1:8548/api")
         c["rpc"] = c["rpc"] or env.get("RPC_SCAAS_TESTNET", "http://127.0.0.1:8545")
@@ -616,7 +616,7 @@ def tx_init(st, a):
 
 
 def linked_libraries(hit, deployed):
-    """ARCH-POS-29, CTR-CHAT-32 (owner 2026-11-28: the library shown on the verified contract): for an artifact named in
+    """ARCH-POS-0029, CTR-CHAT-0032 (owner 2026-11-28: the library shown on the verified contract): for an artifact named in
     VERIFY_LIBRARIES (default PqChat), each library it links as (source, name, address), the address read from the
     deployed code at the artifact's first link offset; empty for any other contract (its placeholders are matched as
     library transformations)."""
@@ -729,7 +729,7 @@ def main():
         if bs(f"blocks/{n}").get("hash", "").lower() != h.lower():
             say(f"FAIL the explorer's block {n} is not the RPC's ({h[:18]}…): another chain, or a copy of this one")
             sys.exit(1)
-    try:  # NET-EVM-13: the chain's books by its key (an unknown chain needs DEPLOY_NAME), headers checked, before the scan
+    try:  # NET-EVM-0013: the chain's books by its key (an unknown chain needs DEPLOY_NAME), headers checked, before the scan
         rel = os.environ.get("RELEASES_JSON") or deploybook.find(
             chain, genesis, "-t66b-releases.json" if NET == "scaas-testnet" else "-releases.json"
         )
@@ -742,7 +742,7 @@ def main():
         sys.exit(1)
     st = scan(chain, genesis, head) if CFG["scan"] else {"creates": {}, "seen": {}}
     code, listed, inits, hint, first = discover(chain, books, NET, head, st)
-    for a in ours_at_genesis(chain):  # NET-EVM-14: ours at block 0 is listed even before any transaction touches it
+    for a in ours_at_genesis(chain):  # NET-EVM-0014: ours at block 0 is listed even before any transaction touches it
         code.setdefault(a, rpc("eth_getCode", [a, "latest"]))
         listed.add(a)
         hint.setdefault(a, "RescueVault (genesis alloc)")

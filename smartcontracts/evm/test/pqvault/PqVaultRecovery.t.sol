@@ -9,7 +9,7 @@ import {PqVault} from "../../src/pqvault/PqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// PqVault plan V5 (spec §5.9, CTR-PQV-10): recovery from state alone. Every view, its entries, paging, the end and the clamps
+/// PqVault plan V5 (spec §5.9, CTR-PQV-0010): recovery from state alone. Every view, its entries, paging, the end and the clamps
 /// (128 ids, 16 latest versions; an offset past the end is empty, never a revert); home against replica (a replica's divergent
 /// version is detectable against the home); the shared vault of the V1 vectors written here and read back from views only, byte
 /// for byte what clientkeys' keys open (vectors/pqvault/keys.json, items.json).

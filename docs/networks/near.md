@@ -34,33 +34,33 @@ contract at a time; SCaaS users hold no NEAR, many no NEAR account. So NEAR uses
 signs a `MetaOp` v1 (§5), the token verifies it against the subject's SCaaS key record, a relayer lane pays gas and
 storage.
 
-<a id="NET-NEAR-08"></a>**NET-NEAR-08** — **NEAR has the full SCaaS feature set from the start.** Token with `mtx_pay`,
-the relayed pay and `mtx_pay_meta` ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)); mandate; DEX; smart-key and
-passkey UA accounts; the relay-fee router ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)); the `scaas-node` adapter;
+<a id="NET-NEAR-0008"></a>**NET-NEAR-0008** — **NEAR has the full SCaaS feature set from the start.** Token with `mtx_pay`,
+the relayed pay and `mtx_pay_meta` ([CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026)); mandate; DEX; smart-key and
+passkey UA accounts; the relay-fee router ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)); the `scaas-node` adapter;
 `clientkeys`, `ua-rs` and `ua-qt` signing; a near-sandbox devnet, tests and shared vectors (owner 2026-10-28). Out of
 scope: Zether and PQZ (EVM precompile families only), PQ signers, the asset suite, token wrappers and the tender
-([NET-ALL-17](README.md#NET-ALL-17)–[19](README.md#NET-ALL-19) keep them PLANNED), the mesh (job API only),
-`MetaCall` / `MetaTransfer` ([NET-ALL-26](README.md#NET-ALL-26): NEAR signs the built `MetaOp` v1 and migrates with
+([NET-ALL-0017](README.md#NET-ALL-0017)–[19](README.md#NET-ALL-0019) keep them PLANNED), the mesh (job API only),
+`MetaCall` / `MetaTransfer` ([NET-ALL-0026](README.md#NET-ALL-0026): NEAR signs the built `MetaOp` v1 and migrates with
 the other families), public testnets and mainnet, payee fee (EVM only). BUILT.
 
-<a id="NET-NEAR-09"></a>**NET-NEAR-09** — **The relayer pays every storage stake; users hold no NEAR.** Every call that
+<a id="NET-NEAR-0009"></a>**NET-NEAR-0009** — **The relayer pays every storage stake; users hold no NEAR.** Every call that
 creates a record (a registration, a UA balance, a lane, a subject record, a mandate, an order, an escrow entry) takes
 its storage from the attached deposit, `Δstorage_usage × env::storage_byte_cost()` (10^19 yocto per byte on
 near-sandbox), the excess refunded to the predecessor in the same receipt (spec §2 row 15). The relayer is reimbursed
 through the fee: the node's fee floor covers first-use storage, as the Solana lane-PDA rent (owner 2026-10-28; the
 fee rule a controller call accepted by the owner). BUILT.
 
-<a id="NET-NEAR-11"></a>**NET-NEAR-11** — **Balances and records are permanent; lanes never prune; only escrow entries
-do.** No record is deleted or refunded (no TTL); lanes are kept for good, so [CTR-MTX-04](../contracts/metatx.md#CTR-MTX-04)
-and [NET-ALL-01](README.md#NET-ALL-01) hold by construction. Working state that is pruned: the router's pending entries
+<a id="NET-NEAR-0011"></a>**NET-NEAR-0011** — **Balances and records are permanent; lanes never prune; only escrow entries
+do.** No record is deleted or refunded (no TTL); lanes are kept for good, so [CTR-MTX-0004](../contracts/metatx.md#CTR-MTX-0004)
+and [NET-ALL-0001](README.md#NET-ALL-0001) hold by construction. Working state that is pruned: the router's pending entries
 and the DEX's settle entries, each with its deposit returned to whoever staked it. BUILT.
 
-<a id="NET-NEAR-12"></a>**NET-NEAR-12** — **Contracts are Rust on near-sdk 5.30.2, built with `opt-level = 3`.**
+<a id="NET-NEAR-0012"></a>**NET-NEAR-0012** — **Contracts are Rust on near-sdk 5.30.2, built with `opt-level = 3`.**
 cargo-near 0.23.0 (`target/near/<crate>/<crate>.wasm`), near-workspaces 0.24.0 for the sandbox tests, RustCrypto `p256`
 0.14.0 for passkeys. `opt-level = 3` instead of `"z"`: a P-256 verify costs 20.005 Tgas instead of 29.0 (31 % less)
 for about 11 KB more wasm (`smartcontracts/near/runs/2026-10-28-p256-spike.txt`, on `p256` 0.13.2; on 0.14.0 a verify
 costs about 8.2 Tgas less; the figures sized by 20.005 (`MSIG_MAX_MEMBERS` = 12, the 25 Tgas passkey pin) stay as
-upper bounds, with no re-run: owner 2026-11-29, NET-NEAR-12's Change in [decisions.md](../decisions.md)). BUILT.
+upper bounds, with no re-run: owner 2026-11-29, NET-NEAR-0012's Change in [decisions.md](../decisions.md)). BUILT.
 
 ## 2. Contracts and accounts
 
@@ -72,28 +72,28 @@ upper bounds, with no re-run: owner 2026-11-29, NET-NEAR-12's Change in [decisio
 
 A holder is `Holder::Near(AccountId)` (Borsh 0) or `Holder::Ua([u8; 32])` (Borsh 1); in JSON views a `[u8; 32]` is a
 number array. Subjects keep their keys per token contract: a key operation is one signed op per token the subject uses
-(clients fan it out, the relayer submits one transaction per token; NET-NEAR-03).
+(clients fan it out, the relayer submits one transaction per token; NET-NEAR-0003).
 
-<a id="NET-NEAR-01"></a>**NET-NEAR-01** — **UA balances are pooled in the token's own NEP-141 account.**
+<a id="NET-NEAR-0001"></a>**NET-NEAR-0001** — **UA balances are pooled in the token's own NEP-141 account.**
 `ft_balance_of(token)` = the UA total (EVM's `UA_POOL`), so `ft_total_supply` stays the sum over native accounts; a
 move with a UA side emits NEP-141 `ft_transfer` from or to the token plus `"scaas"` `ua_transfer`, a UA → UA move only
 `ua_transfer`. The token refuses to be a payee or a native debit source. BUILT.
 
-<a id="NET-NEAR-02"></a>**NET-NEAR-02** — **A transfer that creates the receiver's record takes its storage from the
+<a id="NET-NEAR-0002"></a>**NET-NEAR-0002** — **A transfer that creates the receiver's record takes its storage from the
 attached deposit.** `ft_transfer`, `ft_transfer_call`, `transfer_to_ua` and `mint`: exactly 1 yoctoNEAR when the
 receiver's record exists, else at least the new record (registration 125 B, UA record 89 B), the excess refunded.
 BUILT.
 
-<a id="NET-NEAR-10"></a>**NET-NEAR-10** — **Full NEP-141 / NEP-145 / NEP-148 interface, with stated deviations.** An
+<a id="NET-NEAR-0010"></a>**NET-NEAR-0010** — **Full NEP-141 / NEP-145 / NEP-148 interface, with stated deviations.** An
 unregistered receiver of `ft_transfer` / `ft_transfer_call` is registered from the attached deposit (≥
 `storage_balance_bounds().min`, excess refunded; less panics); `storage_balance_bounds` has `min == max`;
 `storage_withdraw` has `available` 0 and panics on any amount; `storage_unregister` returns `false` when unregistered
 and panics when registered, `force` included (records are permanent and the stake was usually the relayer's); a
 transfer to the token itself is refused everywhere; a UA receiver uses `transfer_to_ua` (an id in the 64-hex form
-would be a keyless NEAR account, [NET-ALL-21](README.md#NET-ALL-21)). Events: NEP-297 `nep141` for native moves,
+would be a keyless NEAR account, [NET-ALL-0021](README.md#NET-ALL-0021)). Events: NEP-297 `nep141` for native moves,
 standard `"scaas"` for SCaaS events. BUILT.
 
-<a id="NET-NEAR-18"></a>**NET-NEAR-18** — **Native UA kind `0x0017 near-account`.** Id = the raw 32 bytes of an implicit
+<a id="NET-NEAR-0018"></a>**NET-NEAR-0018** — **Native UA kind `0x0017 near-account`.** Id = the raw 32 bytes of an implicit
 account (64 lower-case hex), else `sha256(account_id bytes)` (named and ETH-implicit accounts); the two forms are told
 apart by the account-id string, which travels with the member, and cannot collide (a 64-hex id is always implicit; a
 named id meets one only through a sha256 preimage); upper-case ids are refused. Accepted signature: the member is the
@@ -120,24 +120,24 @@ stake at deploy), dex 148,797 B (3.488 NEAR), relayfee 109,206 B (3.092 NEAR), r
 
 ## 3. Keys
 
-<a id="NET-NEAR-03"></a>**NET-NEAR-03** — **Each token keeps SCaaS key records per holder; key ops are signed with the
+<a id="NET-NEAR-0003"></a>**NET-NEAR-0003** — **Each token keeps SCaaS key records per holder; key ops are signed with the
 key nonce.** Up to 8 keys (ed25519, secp256k1, webauthn-p256, msig) and 8 origins (≤ 128 B), a guardian, a pending
 recovery, `key_nonce` and `policy`; signatures are checked against these records only, never a NEAR access key. A `Ua`
 id opens lazily on its first signed op by the key it derives from; a `Near` holder adds keys by `add_key_native(key,
 origin)` (predecessor) or a signed op. Key ops (codes 6–12) carry the signer's key nonce; recovery is signed by the
 guardian at start and at finish (after `RECOVERY_DELAY_S` = 172,800 s), **adds** the recovery key and removes none
-([CTR-ACC-03](../contracts/accounts.md#CTR-ACC-03)); any current key cancels during the delay. BUILT.
+([CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003)); any current key cancels during the delay. BUILT.
 
-<a id="NET-NEAR-04"></a>**NET-NEAR-04** — **An msig has at most 12 members; a `near-account` member counts only as the
-predecessor.** `MSIG_MAX_MEMBERS` = floor(250 Tgas / 20.005 Tgas per P-256 verify) = 12; no nested msig: an `msig` member is EVM only until `ua-near` ([CTR-UA-38](../contracts/accounts.md#msig-staging)); a signature
+<a id="NET-NEAR-0004"></a>**NET-NEAR-0004** — **An msig has at most 12 members; a `near-account` member counts only as the
+predecessor.** `MSIG_MAX_MEMBERS` = floor(250 Tgas / 20.005 Tgas per P-256 verify) = 12; no nested msig: an `msig` member is EVM only until `ua-near` ([CTR-UA-0038](../contracts/accounts.md#msig-staging)); a signature
 offered for a `near-account` member is refused. BUILT.
 
-<a id="NET-NEAR-05"></a>**NET-NEAR-05** — **`POLICY_PASSKEY_FOR_VALUE` is set by the key-op action `set_policy`.** Entry
+<a id="NET-NEAR-0005"></a>**NET-NEAR-0005** — **`POLICY_PASSKEY_FOR_VALUE` is set by the key-op action `set_policy`.** Entry
 `mtx_set_policy(op, auth, policy)`, op code 10 with signed parameters `[6, policy]`; with the bit set a value op
-(pay, trade, mandate setup) needs a passkey or an all-passkey msig ([NET-ALL-23](README.md#NET-ALL-23) item 3); key ops
+(pay, trade, mandate setup) needs a passkey or an all-passkey msig ([NET-ALL-0023](README.md#NET-ALL-0023) item 3); key ops
 stay open to wallet keys. BUILT.
 
-<a id="NET-NEAR-06"></a>**NET-NEAR-06** — **Key data is checked for length only.** No small-order or on-curve check: a
+<a id="NET-NEAR-0006"></a>**NET-NEAR-0006** — **Key data is checked for length only.** No small-order or on-curve check: a
 bad key never verifies and only the subject's own authorised key op (or its guardian) can add one. A `Near` holder whose
 implicit-account access key is also a SCaaS key keeps that SCaaS key after a native rotation (by design: the record,
 not the access key, is the authority). BUILT.
@@ -157,7 +157,7 @@ leg or relay it would count as signed.
 
 ## 4. Lanes
 
-<a id="NET-NEAR-07"></a>**NET-NEAR-07** — **Value entries use lanes per payer; `mtx_pay` takes any lane at its next
+<a id="NET-NEAR-0007"></a>**NET-NEAR-0007** — **Value entries use lanes per payer; `mtx_pay` takes any lane at its next
 nonce.** `LookupMap<(Holder, lane), u64>` (the next nonce), one per payer and lane, never removed. `mtx_pay` (op 0),
 `mtx_pay_meta` (`pay_ref == metaPayId(salt, meta)`, `lane == payLane(pay_ref)`, nonce 0), `mtx_transfer` (op 4) and
 `mtx_execute_transfer` (op 5), each with a `*_check(caller, …)` view; storage charged once per call; events
@@ -167,10 +167,10 @@ on `meta`: the largest that settles is 7,530 B with a 64-character (implicit) re
 above it NEAR's 16,384 B log limit fails the call whole; the node's `max_pay_meta_bytes` (2,048 B) is the operative
 cap. BUILT.
 
-<a id="NET-NEAR-24"></a>**NET-NEAR-24** — **A relayer lane is an implicit ed25519 account at `m/44'/397'/0'/0'/i'`, one
+<a id="NET-NEAR-0024"></a>**NET-NEAR-0024** — **A relayer lane is an implicit ed25519 account at `m/44'/397'/0'/0'/i'`, one
 access key, one transaction in flight, registered on every token.** SLIP-10, every level hardened (ed25519 SLIP-10 has
 no non-hardened derivation); lane id = the 64-hex public key. Every lane is `storage_deposit`ed on every token at
-deploy. Head-of-line ([NET-ALL-03](README.md#NET-ALL-03)): each lane has its own access-key nonce and receipts are
+deploy. Head-of-line ([NET-ALL-0003](README.md#NET-ALL-0003)): each lane has its own access-key nonce and receipts are
 asynchronous, so a stuck lane blocks only itself; the subject sends no transaction and its lanes live in the token. The
 anti-lock test `near_lanes_do_not_block_each_other` holds op X on lane 0 while op Y on lane 1 mines, then X mines.
 `submit` waits for `wait_until = INCLUDED`: near-sandbox answers a stale-nonce `send_tx` sent with `NONE` as success and
@@ -181,7 +181,7 @@ drops it silently, so only `INCLUDED` returns the `InvalidNonce` refusal (one bl
 `MetaOp` v1, Borsh: `"scaas.metaop.v1"` ‖ network (32) ‖ contract (`AccountId`) ‖ op (u8) ‖ `from`, `to` (`Holder`) ‖
 `relayer` (`Option<AccountId>`) ‖ amount (u128) ‖ `pay_ref` (32) ‖ lane (32) ‖ nonce (u64) ‖ `valid_until` (u64
 seconds) ‖ `extra` (32); digest = `sha256` of that whole labelled encoding. Network = the genesis hash (RPC `status`),
-passed at `new` and immutable; the node checks it at start ([NET-ALL-22](README.md#NET-ALL-22)). `payId` / `payLane` /
+passed at `new` and immutable; the node checks it at start ([NET-ALL-0022](README.md#NET-ALL-0022)). `payId` / `payLane` /
 `ref` use `env::keccak256`, byte for byte the EVM derivation.
 
 | Op | Entry | Op | Entry |
@@ -193,7 +193,7 @@ passed at `new` and immutable; the node checks it at start ([NET-ALL-22](README.
 | 4 / 5 | `mtx_transfer` / `mtx_execute_transfer` | 13 | `mtx_mandate_open` |
 | 6 / 7 | `mtx_add_key` / `mtx_remove_key` | 14 / 15 | `mtx_cancel` / `mtx_invalidate_nonces` |
 
-<a id="NET-NEAR-28"></a>**NET-NEAR-28** — **The NEAR encodings fixed by the vector generator.** Op codes 0–3 as Solana;
+<a id="NET-NEAR-0028"></a>**NET-NEAR-0028** — **The NEAR encodings fixed by the vector generator.** Op codes 0–3 as Solana;
 `extra` of a key op = `sha256(Borsh(entry parameters))`, of a trade leg = `sha256(Borsh(Order))`, of a mandate pay or
 revoke = `sha256([])`; a relay fee's `call` hashes the entry's full method name with its `mtx_` prefix, as Sui / Aptos;
 salt = the payment op's payer-signed `extra`, always; the router's `ref` target is `u8 len ‖ account id` (the wrapper
@@ -202,13 +202,13 @@ the adapter and the clients; the passkey vector is RFC 6979 A.2.5, low-s normali
 
 ## 6. Signatures
 
-<a id="NET-NEAR-13"></a>**NET-NEAR-13** — **ed25519 through NEP-413, secp256k1 through `ecrecover`, P-256 in wasm.**
+<a id="NET-NEAR-0013"></a>**NET-NEAR-0013** — **ed25519 through NEP-413, secp256k1 through `ecrecover`, P-256 in wasm.**
 
 | Kind | Check |
 |---|---|
 | ed25519 | `env::ed25519_verify` over `sha256(u32 LE 2^31+413 ‖ Borsh{message = "scaas.metaop.v1:" ‖ hex(digest), nonce = digest, recipient = token, callback_url = None})` |
 | secp256k1 | `env::ecrecover` over the digest, malleability flag set, `v` ∈ {0, 1} (a wallet's 27 / 28 minus 27) |
-| P-256 passkey | [NET-ALL-04](README.md#NET-ALL-04) in wasm (`p256` 0.13.2): UP and UV, the bounded `clientDataJSON` grammar (closing `}` included), challenge = b64url(digest), exact origin, low-s; NEP-635 `p256_verify` is not used (draft, chain-specific) |
+| P-256 passkey | [NET-ALL-0004](README.md#NET-ALL-0004) in wasm (`p256` 0.13.2): UP and UV, the bounded `clientDataJSON` grammar (closing `}` included), challenge = b64url(digest), exact origin, low-s; NEP-635 `p256_verify` is not used (draft, chain-specific) |
 
 The passkey gate (the plan's first task, a hard gate): a two-passkey `relay_fee_<entry>` modelled at 42.271 Tgas of
 300; 19.991 / 20.005 Tgas per verify (`smartcontracts/near/runs/2026-10-28-p256-spike.txt`, neard 2.14.0). BUILT.
@@ -218,10 +218,10 @@ nonce})` through NEAR Wallet Selector (MyNearWallet is the standard's own exampl
 **full-access key** and returns an error without one; the Ledger NEAR app signed only transactions when the standard was
 written. SCaaS never trusts the access key itself: the wallet's ed25519 key must be a SCaaS key of the subject (a native
 holder adds it with `add_key_native`; a UA id derived from it opens lazily), so a later rotation of the access key does
-not move authority. The signed text is the first build of [NET-ALL-23](README.md#NET-ALL-23) (`label:hex(digest)`) and
+not move authority. The signed text is the first build of [NET-ALL-0023](README.md#NET-ALL-0023) (`label:hex(digest)`) and
 moves to the readable form with Solana and Sui.
 
-<a id="NET-NEAR-29"></a>**NET-NEAR-29** — **Clients sign NEAR ops with the shared vectors.** `clientkeys` `src/near.js`,
+<a id="NET-NEAR-0029"></a>**NET-NEAR-0029** — **Clients sign NEAR ops with the shared vectors.** `clientkeys` `src/near.js`,
 `ua-rs` `near` and `ua-qt` invokables: digest = `sha256` of the full labelled encoding (Rust and QML take the encoded
 op); `relay_ref` target = `u8 len ‖ account id`; `keyOpFanOut(keyOp, tokens, nonces)` builds one key op (codes 6–12)
 per token with that token's key nonce (a missing nonce is refused); `buildPayMeta` and both relay-fee builders enforce
@@ -252,7 +252,7 @@ predecessor, so each takes the caller explicitly.
 
 <a id="relayer"></a>
 
-<a id="NET-NEAR-25"></a>**NET-NEAR-25** — **Adapter jobs, ids and states.** `[[chains]] network` = the genesis hash in
+<a id="NET-NEAR-0025"></a>**NET-NEAR-0025** — **Adapter jobs, ids and states.** `[[chains]] network` = the genesis hash in
 base58, chain key `near:<b58>`; job `payload` = hex of label ‖ Borsh `MetaOp`, `signature` = hex Borsh(`Auth`),
 `contract` = the token; a relay fee adds `extra.call` (hex), `extra.route` (`wrapper` | `router`) and, for the router,
 `target_gas` / `target_deposit` (decimal strings, set by the node from the target's view); tx ids `0x` + 64 hex
@@ -263,16 +263,16 @@ job is mined when `on_settle` returns `true`; else the router's `pending(ref)` d
 present → pending, and past the deadline the relaying lane sends `relay_timeout(ref)` (also while the relay is still in
 flight, `INCLUDED_FINAL` with status `Started`; `wait_until = INCLUDED`; retried every 120 s); 3,600 s past the
 deadline the job is reported reverted to free the lane. The fee file's `rate` is yoctoNEAR per base unit
-([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)); router targets: configured tokens, `params.dex`, and `params.relay_fee.targets = { "<id>" =
+([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)); router targets: configured tokens, `params.dex`, and `params.relay_fee.targets = { "<id>" =
 ["method", …] }` (strict, per method). What a job attaches, as its check reports it (`relay_check` + `relay_hold_check`,
 an entry's `*_check`), is capped by `params.max_deposit_per_job` (yoctoNEAR, a decimal string, default 1 NEAR): above it
-`Transport`, no verdict, whichever endpoint answered (CLI-RPC-05, scaas-rpc T24.4, owner 2026-11-18). The adapter logs a
+`Transport`, no verdict, whichever endpoint answered (CLI-RPC-0005, scaas-rpc T24.4, owner 2026-11-18). The adapter logs a
 subject's key set per token for account key-op jobs. BUILT.
 
-<a id="NET-NEAR-26"></a>**NET-NEAR-26** — **Relay-fee jobs are checked against every known relayer-loss path before
+<a id="NET-NEAR-0026"></a>**NET-NEAR-0026** — **Relay-fee jobs are checked against every known relayer-loss path before
 the call.** Fee shape (ref from the call bytes, lane, nonce 0, relayer = the marker, payee ≠ executor); router target ∈
 the allowlist above, token targets through `<method>_check` with the executor as caller; deposit floor = entry storage
-+ 2 yocto + 2 × max(the larger leg, the DEX's 2,200 B worst-case leg pin, [NET-NEAR-30](#NET-NEAR-30)), a token
++ 2 yocto + 2 × max(the larger leg, the DEX's 2,200 B worst-case leg pin, [NET-NEAR-0030](#NET-NEAR-0030)), a token
 target's deposit == its `storage_needed`; a same-token value target needs
 balance ≥ amount + fee; DEX targets: the node rebuilds the DEX's pair check and refuses when `pending(settle_id)` or
 `leg_settle(digest)` already holds a leg; `RELAY_EXPIRY_MARGIN_S` = 120 on the payment, the wrapped op, the target op,
@@ -283,9 +283,9 @@ parse. `op_consumed` is never asked for a router job (the escrow decides the out
 payment lane, so the payer re-signs with a new salt). Never-pay rule (final review node I1, as Algorand): a configured
 token, the router, its executor and the DEX are never the payee of anything the job carries — its payment outside that
 payment's own open mode, a router target op's `to` (value entries, mandate pay), a wrapped or routed mandate's
-`terms.payee` ([NET-NEAR-32](#NET-NEAR-32)). BUILT.
+`terms.payee` ([NET-NEAR-0032](#NET-NEAR-0032)). BUILT.
 
-<a id="NET-NEAR-27"></a>**NET-NEAR-27** — **Gas is pinned per job, from the contracts' measured figures.** Node
+<a id="NET-NEAR-0027"></a>**NET-NEAR-0027** — **Gas is pinned per job, from the contracts' measured figures.** Node
 constants (Tgas): `GAS_JOB_BASE` 21 (10 + one `IMPLICIT_TRANSFER_GAS`), + 21 per passkey signature (20.005 × 1.05),
 + 1 per ed25519 / secp256k1 key; wrapper jobs carry at most 13 passkey signatures (`MAX_WRAPPER_PASSKEYS`, 294 Tgas);
 `ROUTER_FIXED_GAS` 102 (the router's `relay_gas` = 102 + signature gas + `target_gas`), a router job's `target_gas` ≤
@@ -295,7 +295,7 @@ constants (Tgas): `GAS_JOB_BASE` 21 (10 + one `IMPLICIT_TRANSFER_GAS`), + 21 per
 never starves the callbacks. The relayer's RPC must allow `max_gas_burnt_view` ≥ 300 Tgas (a 13-passkey `_check` view
 burns about 265 Tgas); the RPC cannot report it, so it is a stated requirement (devnet.sh sets it). BUILT.
 
-<a id="NET-NEAR-21"></a>**NET-NEAR-21** — **Every transfer to an account the contract does not control is budgeted as a
+<a id="NET-NEAR-0021"></a>**NET-NEAR-0021** — **Every transfer to an account the contract does not control is budgeted as a
 transfer to an implicit account.** On nearcore 2.14 a transfer to a 64-hex account, new or existing, is charged as an
 account creation: 8.35 Tgas (0.825 at send + 7.525 in the receiving receipt: create_account 7.2, add_key 0.102,
 transfer 0.115, receipt 0.108; `smartcontracts/near/runs/2026-10-29-near-sandbox-probes.txt`), against 0.22 Tgas to a
@@ -306,7 +306,7 @@ deliberate exception: it makes the router read the target's own receipt). The ro
 `implicit_transfer_gas()`; the node refuses to start when a chain's send + exec cost of that transfer (from its
 protocol config, 8,349,895,375,000 gas on protocol 88) exceeds the pin or a contract reports another pin. BUILT.
 
-<a id="NET-NEAR-22"></a>**NET-NEAR-22** — **Action fees are read from the chain, never assumed.** The node reads
+<a id="NET-NEAR-0022"></a>**NET-NEAR-0022** — **Action fees are read from the chain, never assumed.** The node reads
 `runtime_config.transaction_costs` from `EXPERIMENTAL_protocol_config` at start (receipt creation, function call, per
 byte; each priced at max(send, exec), charged at send and at execution), re-reads them every 3,600 s and refuses to
 start without them; a fee job with unknown fees is retried, never priced on assumed figures. The old pinned constants
@@ -315,7 +315,7 @@ function call 200,000,000,000 send / 780,000,000,000 exec; per byte 47,683,715 s
 lane call at 1.809 / 3.341 / 8.028 Tgas of action fees against the sandbox's 1.213 / 2.015 / 4.469 for 321 B / 16 KiB /
 64 KiB of args (`smartcontracts/near/runs/2026-10-28-near-e2e.txt`). BUILT.
 
-<a id="NET-NEAR-23"></a>**NET-NEAR-23** — **The quote is the prepaid gas at the node's price plus the attached
+<a id="NET-NEAR-0023"></a>**NET-NEAR-0023** — **The quote is the prepaid gas at the node's price plus the attached
 deposits** (+ one `relay_timeout` resend for a router job, priced at 75.780 Tgas). The prepaid gas already contains one
 `IMPLICIT_TRANSFER_GAS` per transfer the job makes to the lane; the refund receipts NEAR lands at an implicit lane are
 paid from that gas or cost the lane nothing, so they are not counted again. The e2e asserts quote ≥ the lane's NEAR
@@ -326,7 +326,7 @@ executor, targets}`; the fee tables in `node.fee.example.toml`).
 
 Endpoints (BUILT, scaas-rpc T17): `rpc_urls` are read through the crate's family client (16 MiB, depth 64, no redirect,
 20 s a request). `build`'s views (the entry's `*_check`, `relay_check`, `relay_hold_check`, the subject, the target's
-code and checks, balances) and the gas price fail over ([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)): the next
+code and checks, balances) and the gas price fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)): the next
 endpoint must answer `status` with the configured genesis hash and a final height at or above the one the first endpoint
 last showed; an error answer from it decides nothing and a refusal read while it answered requeues the job. From the
 first endpoint only `CONTRACT_EXECUTION_ERROR` and `UNKNOWN_ACCOUNT` are its verdict; any other error (a rate limit, an
@@ -349,7 +349,7 @@ transaction stalls the chain's feed ([limitations](#limitations), accepted risk 
 
 ## 10. Mandate
 
-<a id="NET-NEAR-17"></a>**NET-NEAR-17** — **A NEAR mandate lives in its token: one-shot, funded by the owner's open,
+<a id="NET-NEAR-0017"></a>**NET-NEAR-0017** — **A NEAR mandate lives in its token: one-shot, funded by the owner's open,
 spent by a delegate `Holder`.** `MandateTerms` starts with `delegate: Holder`; `mtx_mandate_open` (op 13, the owner's
 signature, the owner's passkey policy) moves the funded amount (`op.amount`, which `terms.funding` must equal) into the
 ledger under `Holder::Ua(mandate id)`, id = `sha256` of the terms incl. the id, inside `op.extra` (anyone may top the id
@@ -362,10 +362,10 @@ pay-meta entry; pay and revoke sign `extra = sha256([])`. Measured: open 3.918, 
 
 ## <a id="dex"></a>11. DEX
 
-<a id="NET-NEAR-16"></a>**NET-NEAR-16** — **The NEAR DEX is an escrow, relayer-bound and fill-or-kill.** The relayer lane
+<a id="NET-NEAR-0016"></a>**NET-NEAR-0016** — **The NEAR DEX is an escrow, relayer-bound and fill-or-kill.** The relayer lane
 calls `dex.settle(order_a, auth_a, order_b, auth_b)`; each order's `relayer` is None, the predecessor, or — through
 the router's executor (fixed in `Dex::new(executor)`) — the transaction signer, i.e. the bound lane's own relay
-([CTR-DEX-09](../contracts/dex.md#CTR-DEX-09), [NET-NEAR-31](#NET-NEAR-31)); the DEX calls `token_a.mtx_trade` and `token_b.mtx_trade` (leg op 1,
+([CTR-DEX-0009](../contracts/dex.md#CTR-DEX-0009), [NET-NEAR-0031](#NET-NEAR-0031)); the DEX calls `token_a.mtx_trade` and `token_b.mtx_trade` (leg op 1,
 `relayer = to = dex`, `extra = sha256(Borsh(Order))`, a fourth argument `receiver: Holder` registers the payout receiver
 and cannot redirect it); each leg moves into the escrow, the join callback pays both out when both arrived, else refunds
 the one that did; `refund_expired` (permissionless, after expiry) covers a lost callback. Orders are keyed (holder,
@@ -375,25 +375,25 @@ to a relayer by default (`Order.relayer = Some(lane)`): only that lane settles t
 its own relay transaction. `settle` refuses a leg deposit share below `LEG_STORAGE_MAX_BYTES` (2,200 B; the worst
 case, a lazily opened 12-member msig with 8 origins of 128 B, measures 1,988 B) and a submit within `SETTLE_MARGIN_S`
 (60 s) of the earliest order expiry or leg op `valid_until`, so no submitter can make a settle a no-op whose router fee
-is released ([NET-NEAR-30](#NET-NEAR-30)). The DEX derives each leg's static gas from its auth (`leg_gas` = 17
+is released ([NET-NEAR-0030](#NET-NEAR-0030)). The DEX derives each leg's static gas from its auth (`leg_gas` = 17
 Tgas + 25 per passkey signature + 1 per ed25519 / secp256k1) and refuses `settle` unless prepaid ≥ 9 + 18 +
 `leg_gas(a)` + `leg_gas(b)`; a passkey field above 1 KiB is refused on a leg. Events carry the leg digests
 (`matched`, `match_failed`, `refunded`; token `order_filled`, `order_cancelled`, `nonces_invalidated`). No DEX fee, no
 partial fill. Measured at Task 8: a settle of two passkey legs 59.965 Tgas (`smartcontracts/near/runs/2026-10-28-near-dex.txt`),
 an ed25519 settle 19.896 (`…/2026-10-28-near-dex-fix2.txt`). BUILT.
 
-<a id="NET-NEAR-30"></a>**NET-NEAR-30** — **A router-paid settle never releases the fee for a no-op.** `settle`
+<a id="NET-NEAR-0030"></a>**NET-NEAR-0030** — **A router-paid settle never releases the fee for a no-op.** `settle`
 refuses (panics, so the router refunds) a leg deposit share below `LEG_STORAGE_MAX_BYTES` × the byte cost (2,200 B:
 worst case 1,988 B measured, `smartcontracts/near/runs/2026-10-29-near-final-fix.txt`) and a submit within
 `SETTLE_MARGIN_S` = 60 s of `min(order expiries, leg op valid_until)`; each token returns its leg's excess to the
 signer, and the node attaches entry + 2 + 2 × max(the larger leg, the pin). BUILT.
 
-<a id="NET-NEAR-31"></a>**NET-NEAR-31** — **CTR-DEX-09 holds on the paid path.** `Dex::new(executor)` fixes the
+<a id="NET-NEAR-0031"></a>**NET-NEAR-0031** — **CTR-DEX-0009 holds on the paid path.** `Dex::new(executor)` fixes the
 router's executor; an order bound to lane R passes when the predecessor is R, or when the predecessor is that executor
 and the transaction signer is R (the lane whose `relay` carries the settle). The node relays orders that are open, bound
 to its own lane or bound to the executor, and refuses to start when the DEX's `executor()` is not the router's. BUILT.
 
-<a id="NET-NEAR-32"></a>**NET-NEAR-32** — **Never pay a keyless SCaaS account.** The node refuses a job when any payee
+<a id="NET-NEAR-0032"></a>**NET-NEAR-0032** — **Never pay a keyless SCaaS account.** The node refuses a job when any payee
 it carries is a configured token, the router, its executor or the DEX: the payment (outside its own open mode), a
 router target op's `to` on `mtx_pay` / `mtx_pay_meta` / `mtx_transfer` / `mtx_execute_transfer` / `mtx_mandate_pay`, and
 a wrapped or routed `mtx_mandate_open`'s `terms.payee`; a router job never targets `token.mtx_trade` (through the
@@ -402,16 +402,16 @@ router or executor ids (spec row 12), so the rule is node-side. BUILT.
 
 ## 12. Deploy
 
-<a id="NET-NEAR-19"></a>**NET-NEAR-19** — **Every SCaaS NEAR account is keyless and not upgradeable.** Token, DEX, router
+<a id="NET-NEAR-0019"></a>**NET-NEAR-0019** — **Every SCaaS NEAR account is keyless and not upgradeable.** Token, DEX, router
 and executor are deployed, initialised (`#[private] new`), lanes registered, then **every access key is deleted** in
 the same run; no contract code issues `DeployContract`, `AddKey`, `DeleteKey`, `DeleteAccount` or a whole-balance
 transfer (source scan `check_no_authority.sh`, covering every near-sdk 5.30.0 authority API including
 `promise_batch_action_add_key`; the list is explicit so `mtx_add_key` is not flagged); no NEP-591 global contract.
 Deploy gate: `view_access_key_list` empty for every account, else the run fails; the node re-checks at start and holds
-the chain `halted` ([NODE-STO-07](../node/store.md#NODE-STO-07)). The router's upgrade authority equals the token's:
+the chain `halted` ([NODE-STO-0007](../node/store.md#NODE-STO-0007)). The router's upgrade authority equals the token's:
 none. BUILT.
 
-<a id="NET-NEAR-20"></a>**NET-NEAR-20** — **`deploy.sh near <rpc>` is resumable and refuses to adopt foreign
+<a id="NET-NEAR-0020"></a>**NET-NEAR-0020** — **`deploy.sh near <rpc>` is resumable and refuses to adopt foreign
 accounts.** Accounts are sub-accounts of the funding account F: `<symbol>.F` per `NEAR_TOKENS` entry, `dex.F`,
 `relayfee.F`, `relayexec.F`; each is created, funded (code storage + `NEAR_FUND`, default 2 NEAR), given a temporary
 full-access key and its code in one transaction; it signs its own `new`; F registers every `NEAR_LANES` lane on every
@@ -479,7 +479,7 @@ Contract-test figures (sandbox): `transfer_to_ua` 2.40 Tgas to an existing UA, 3
   it, so the next job's first sequence read may be stale: at worst one `Rejected` requeue.
 - **Executor balances are public:** any relay can forward `ft_transfer` with the executor as predecessor, so never send
   tokens to the executor (a wrapper's open-mode fee routed via the executor included; the node refuses every payee
-  that is the executor, [NET-NEAR-32](#NET-NEAR-32)). Relayer-bound token ops through the router need `relayer = None`
+  that is the executor, [NET-NEAR-0032](#NET-NEAR-0032)). Relayer-bound token ops through the router need `relayer = None`
   (the executor is the predecessor); a DEX order bound to a lane settles through the router in that lane's own relay
   (the DEX checks the signer, which means "inside a transaction the lane signed": an operator-listed third-party
   target, or anything it calls, running inside the lane's transaction could relay a settle of an order bound to that
@@ -510,13 +510,13 @@ Selector `signMessage` (github.com/near/wallet-selector).
 
 ## <a id="paymeta-relayfee"></a>Pay-meta and relay fee (metatx split)
 
-Rules [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26) and [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27); the NEAR
+Rules [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026) and [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027); the NEAR
 form below. Status BUILT.
 
-**Pay-meta:** `mtx_pay_meta` (NET-NEAR-07), once per `(payer, payId)` for good; plain `mtx_pay` settles the same op
+**Pay-meta:** `mtx_pay_meta` (NET-NEAR-0007), once per `(payer, payId)` for good; plain `mtx_pay` settles the same op
 without `payment_meta`.
 
-<a id="NET-NEAR-14"></a>**NET-NEAR-14** — **The token's own fee-less signed entries are fee-paid by static wrappers
+<a id="NET-NEAR-0014"></a>**NET-NEAR-0014** — **The token's own fee-less signed entries are fee-paid by static wrappers
 `relay_fee_<entry>`, one receipt, atomic.** Thirteen wrappers: the key ops (`add_key`, `remove_key`, `add_origin`,
 `remove_origin`, `set_guardian`, `set_policy`, `start_recovery`, `finish_recovery`, `cancel_recovery`),
 `mandate_open`, `revoke`, `cancel`, `invalidate_nonces`, each with a `relay_fee_<entry>_check` view. A wrapper runs the
@@ -528,7 +528,7 @@ cancel recovery without one, an unknown key, a non-increasing invalidate) panics
 expired mandate and setting the same policy are state changes and are charged. `relay_fee_paid {ref, target, token,
 payer, payee, amount}` is emitted last. `ft_transfer_call` and `mtx_trade` are not wrapped. BUILT.
 
-<a id="NET-NEAR-15"></a>**NET-NEAR-15** — **Cross-contract targets go through an escrow router with a callback; refund
+<a id="NET-NEAR-0015"></a>**NET-NEAR-0015** — **Cross-contract targets go through an escrow router with a callback; refund
 wins whenever success is not provable.** `relay(target, method, args, target_gas, target_deposit, token, op,
 auth)`: shape (`pay_ref == ref`, `lane == payLane(ref)`, nonce 0, `relayer` = router, `op.to ≠ executor`), `target ∉
 {router, executor}`, args ≤ 16,384 B, attached deposit ≥ entry storage + payee registration + 2 yocto +
@@ -543,6 +543,6 @@ router and executor have no admin and no access key; `relay_check(…)` quotes d
 BUILT.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-near` round: the family must support it
-([ARCH-POS-18](../decisions.md#ARCH-POS-18), [CTR-UA-54](../contracts/accounts.md#CTR-UA-54)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

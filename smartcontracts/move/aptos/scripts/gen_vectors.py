@@ -46,7 +46,7 @@ RP_ID_HASH = hashlib.sha256(b"pay.scaas.test").digest()
 APP = "https://pay.scaas.test"
 ZERO32 = bytes(32)
 N = F.P256_N
-# CTR-MTX-27 router marker: `object::create_object_address(&@scaas, b"scaas.relayfee")` (no one can sign for it).
+# CTR-MTX-0027 router marker: `object::create_object_address(&@scaas, b"scaas.relayfee")` (no one can sign for it).
 MARKER = F.object_address(SCAAS, b"scaas.relayfee")
 out = []
 # vector name ⇒ (Move argument text, BCS of the same arguments): the relay-fee wrappers' `call` (spec §7.2 Aptos)
@@ -526,7 +526,7 @@ cancel("cancel_o_alice_sell_eur", alice, o_a)
 invalidate("alice_min_nonce_2", alice, 2)
 
 
-# ---------------------------------------------------------------- CTR-MTX-26 pay-meta (spec §6.2)
+# ---------------------------------------------------------------- CTR-MTX-0026 pay-meta (spec §6.2)
 def keccak(b):
     return _keccak.new(digest_bits=256, data=b).digest()
 
@@ -606,7 +606,7 @@ pay("pm_b_note", bob, EUR, 1, PM_ID, pay_lane(PM_ID), 0)
 pay_meta("pm_a_marker", alice, EUR, 100, PM_SALT, PM_META, relayer=MARKER)
 
 
-# ---------------------------------------------------------------- CTR-MTX-27 relayfee (spec §7.2 Aptos)
+# ---------------------------------------------------------------- CTR-MTX-0027 relayfee (spec §7.2 Aptos)
 def relay_ref(call, salt):
     """`keccak256("scaas.relayfee" ‖ chain_id (1 byte) ‖ @scaas (32) ‖ keccak256(call) ‖ salt (32))`."""
     return keccak(b"scaas.relayfee" + bytes([CHAIN]) + F.addr(SCAAS) + keccak(call) + salt)

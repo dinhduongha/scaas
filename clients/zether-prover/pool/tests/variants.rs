@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-64, ZAP-40, ZAP-34, ZAP-73: the 16 withdraw variants. One positive per `circuitId` 0–15 (prove + verify, the
+//! ZAP-0064, ZAP-0040, ZAP-0034, ZAP-0073: the 16 withdraw variants. One positive per `circuitId` 0–15 (prove + verify, the
 //! proof's length by its committed values); every cheat parameterized over the `circuitId`s it applies to
-//! (`circuitId = 8·hidden + 4·ragequitMode + 2·association + auditorLink`, ZAP-9; Codex S-15, Fable FZ-6), each
+//! (`circuitId = 8·hidden + 4·ragequitMode + 2·association + auditorLink`, ZAP-0009; Codex S-15, Fable FZ-6), each
 //! meeting every other constraint and refused at every one of its circuits (a failure names the circuits that
-//! accepted it); the 16 gate counts pinned with ZAP-34's stop above 2^14. The committed-wire cheats prove under the
+//! accepted it); the 16 gate counts pinned with ZAP-0034's stop above 2^14. The committed-wire cheats prove under the
 //! honest key and verify; the others are refused by the circuit's satisfiability. Proofs over an INSECURE seeded test
 //! SRS (feature `test-hooks`).
 #![cfg(feature = "test-hooks")]
@@ -73,7 +73,7 @@ fn leaf_f(v: Fr, label: Fr, p: Fr) -> Fr {
     hash2(tag::LEAF, hash2(tag::PAIR, v, label), p)
 }
 
-/// ZAP-28's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
+/// ZAP-0028's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
 fn addr(ask: Fr, nk: Fr, d: Fr) -> Fr {
     owner(ivk(ak(ask), nk), d)
 }
@@ -92,7 +92,7 @@ struct Case {
 
 /// A note of 1,000 at index 2 of a 5-leaf tree, owned through the key chain `(ask, nk, d)`, withdraw 600, fee 15
 /// (change 385), its label's association leaf at index 1. Under `CREATOR` the flags `passed`, `x` (field words: a
-/// cheat sets a non-bit) and the tag flag of the note's leaf, every public value as ZAP-33 computes it: `owner2 = x ?
+/// cheat sets a non-bit) and the tag flag of the note's leaf, every public value as ZAP-0033 computes it: `owner2 = x ?
 /// a2 : a`, `passed2 = passed + x`, `ρ′ = passed ? hash2(RHO, ρ, 0) : ρ′_free`; under `LINEAGE` the flags are
 /// ignored. `wMemo` keyed by the nullifier's secret and the change leaf.
 fn case_flags(id: u8, passed: Fr, x: Fr, leaf_passed: Fr) -> Case {
@@ -304,7 +304,7 @@ fn proves(c: &Case) -> Option<usize> {
 }
 
 /// Every `circuitId` 0–15 proves and verifies; its committed values are `w` (role 2) when hidden, then `label` (role
-/// 3) with the link, so the proof is 1,984 B + 32 B per committed value (ZAP-70).
+/// 3) with the link, so the proof is 1,984 B + 32 B per committed value (ZAP-0070).
 #[test]
 fn positive_every_variant() {
     for id in 0..16u8 {
@@ -327,7 +327,7 @@ fn positive_every_variant() {
     }
 }
 
-/// ZAP-64's public order: `root, nf, changeLeaf, wMemo, fee, ctx, poolId`, then `aspRoot`; `wMemo` gives back `w` to
+/// ZAP-0064's public order: `root, nf, changeLeaf, wMemo, fee, ctx, poolId`, then `aspRoot`; `wMemo` gives back `w` to
 /// the nullifier's secret and the public change leaf.
 #[test]
 fn hidden_public_order_and_wmemo() {
@@ -436,7 +436,7 @@ fn cheat_w_range() {
     });
 }
 
-/// ZAP-28 G1 (Codex L0 C-7, R-8): a complete witness with a wrong `ask` and the correct `ak` supplied on its own.
+/// ZAP-0028 G1 (Codex L0 C-7, R-8): a complete witness with a wrong `ask` and the correct `ak` supplied on its own.
 #[test]
 fn cheat_h_ak() {
     sat_refused("cheat_h_ak", ALL, |id| {
@@ -680,7 +680,7 @@ fn cheat_assoc_root() {
     });
 }
 
-// ---- the `CREATOR` circuits 4–7, 12–15 (ZAP-33) ----
+// ---- the `CREATOR` circuits 4–7, 12–15 (ZAP-0033) ----
 
 /// Z-3: a passed-on note passed again (`x = passed = 1`, `passed2 = 2`).
 #[test]
@@ -784,8 +784,8 @@ fn cheat_passed2_two() {
     });
 }
 
-/// ZAP-34: the 16 withdraw counts and domains, pinned; a domain over 2^14 stops the build for the owner. Measured: the
-/// base (0) 8,578 with ZAP-28's key chain (+392 over the 8,186 before it); the auditor link's committing gate +1;
+/// ZAP-0034: the 16 withdraw counts and domains, pinned; a domain over 2^14 stops the build for the owner. Measured: the
+/// base (0) 8,578 with ZAP-0028's key chain (+392 over the 8,186 before it); the auditor link's committing gate +1;
 /// association +6,534 (a second depth-32 path); `CREATOR` +206 (a `hash2` and the flags); hidden +199 (the mask's
 /// `hash2`, the sum and the committing gate). Largest (15) 15,518 (estimate ≈ 15.5 k), 866 under 2^14; every circuit
 /// on 2^14.

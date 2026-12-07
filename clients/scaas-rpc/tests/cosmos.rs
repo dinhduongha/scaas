@@ -54,7 +54,7 @@ async fn the_cometbft_and_rest_reads() {
         FamilyError::Rpc { error, .. } => assert_eq!(error["code"], -32603),
         e => panic!("{e:?}"),
     }
-    // review T26 B-10 (CLI-RPC-07): an answer without its `result` is the endpoint's malformed answer, never a null result
+    // review T26 B-10 (CLI-RPC-0007): an answer without its `result` is the endpoint's malformed answer, never a null result
     for path in ["block_results?height=7", "validators"] {
         match n.rpc_at(0, path).await.unwrap_err() {
             FamilyError::Failure(f) => {
@@ -176,7 +176,7 @@ async fn a_rest_read_at_a_height_sends_the_height_header() {
     );
 }
 
-// ------------------------------------------------------------ the first block's hash (chain-uid-derived T7b, NET-ALL-22)
+// ------------------------------------------------------------ the first block's hash (chain-uid-derived T7b, NET-ALL-0022)
 //
 // Recorded 2026-12-03 from Cosmos Hub (`cosmoshub-4`, genesis `initial_height` 5200791, CometBFT 0.38), read-only GETs, trimmed
 // to the fields read, under `tests/fixtures/cosmos/`:
@@ -352,7 +352,7 @@ fn the_recorded_first_block_is_one_hash_on_both_lists() {
 
 /// A chain whose first block is at its `initial_height` (5 200 791 here; the node serves no block 1) is identified by that
 /// block on both lists; a pruned node (its answer states the block is below its lowest height) is this chain by its chain id,
-/// the chain profile constant (CLI-RPC-03).
+/// the chain profile constant (CLI-RPC-0003).
 #[tokio::test]
 async fn the_first_block_at_the_initial_height_identifies_both_lists() {
     let (good, pruned) = (hub(Some(HUB_FIRST)).await, hub(None).await);

@@ -1,0 +1,10 @@
+### NODE-JOB-0034 — Pool verdicts: built with the entry's proof-system id, renewed by request class, held back while over the cap, fitted before every broadcast
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-0034 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](../node/job-api.md#NODE-JOB-0034).) `poolPsid()` for ops 8–14, the token's value `proofSystemId()` for step 1; `pqz_fee` for step 1 only; renewal of an expired or old-epoch verdict over the same proof by class (step 1 and ragequit by their own auth, `poolNoteOut` by the bound lane key, step 2 never on a node key: `POOL_REQUEST_AUTH`); `POOL_QUORUM_UNFIT` while over the cap; each part against its member's bound and the final bytes against 2^24 and the block before every broadcast.
+**Status.** SPECIFIED.
+**Why.** A verdict is not part of the proof: renewing it needs only the class's authorization, and the node holds no subject key.
+**Cost if wrong.** Pool verdicts mismatch field 2 and never land, or the node signs for a depositor.
+**Source.** Controller call, 2026-11-30: pool spec PQP-0095 row D-N9 (Codex R9-3), PQP-0061, PQP-0063, PQP-0094 (Codex R2-10, R3-8, R4-7, R5-3), §17 items 41 and 48.
+Change (2026-11-30, controller call; Codex ALL review of branch `node-pool-deps`, rows ALL-20, ALL-21; status: SPECIFIED): pool verdicts use `POST /v1/pqz-verify` with its pending and part outcomes, the legacy `/v1/pqz-verdict` serving only NODE-JOB-0022's twelve debits; descriptor URLs dialed through the SSRF guard; the cap is a gas fit from the chain profile's `txGasCap` (2^24 on the SCaaS testnet, none where null), the lane's `max_gas_per_tx` and the block ([job-api.md](../node/job-api.md#NODE-JOB-0034)).
+Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps`, rows R-17; status: SPECIFIED): the operator's `[pqz_verifier] endpoints` are dialed as configured (loopback included); only an `msig` member's descriptor URL goes through the SSRF guard ([job-api.md](../node/job-api.md#NODE-JOB-0034)).

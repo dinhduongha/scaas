@@ -95,7 +95,7 @@ contract Tier2Test is V2Fixture {
     }
 
     /// 1 USDC → 100 điểm (`D = 0`): 1:10⁴. 15 000 raw mint 1 điểm; the wrap pulls only the 10 000 it stands for,
-    /// the 5 000 remainder stays with the sender (CTR-TOK-04 Change, owner 2026-12-04; was: in the reserve, review L2).
+    /// the 5 000 remainder stays with the sender (CTR-TOK-0004 Change, owner 2026-12-04; was: in the reserve, review L2).
     function test_previewWrapUsedAndRemainderStaysWithSender() public {
         WrappedToken t = _single(address(usdc), 0, 1, 1e4, _fixedRate());
         (uint256 minted, uint256 used) = t.previewWrap(address(usdc), 15_000);

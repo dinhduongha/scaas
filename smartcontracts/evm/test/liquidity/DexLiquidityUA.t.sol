@@ -11,7 +11,7 @@ import {UACall} from "../ua/UACall.sol";
 import {UADexBase} from "../ua/UADex.t.sol";
 import {MockV2Factory, MockV2LiquidityPair} from "./LiquidityMocks.sol";
 
-/// A derived signer (`p256`) gives SCaaS inputs from its UA ledger, a native recipient receives the LP (CTR-UA-27,
+/// A derived signer (`p256`) gives SCaaS inputs from its UA ledger, a native recipient receives the LP (CTR-UA-0027,
 /// spec 2026-11-10-dex-liquidity.md §6 step 1, L14, L15); each input token verifies `h` through the registry.
 contract DexLiquidityUATest is UADexBase {
     address internal constant RECV = address(0xC0FFEE);
@@ -66,7 +66,7 @@ contract DexLiquidityUATest is UADexBase {
         assertGt(pair.balanceOf(RECV), 48_000);
     }
 
-    /// fix2-dex (CTR-DEX-32): on a DEX that never listed `A` / `B` the kind is the factory's at use, so a derived signer's
+    /// fix2-dex (CTR-DEX-0032): on a DEX that never listed `A` / `B` the kind is the factory's at use, so a derived signer's
     /// SCaaS inputs are verified by the tokens (the DEX cannot verify a derived signer itself).
     function test_derivedSigner_unlistedScaasInputs() public {
         dex = SCaaSDex(

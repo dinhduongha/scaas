@@ -29,7 +29,7 @@ use crate::zether::{
 pub const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 const CHAIN: u64 = 31337;
-/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-36).
+/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-0036).
 const CHAIN_UID: &str = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464";
 const TOKEN: &str = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
 /// > 2^44 and a transfer > 2^32 (limits D1/D5): the Solidity side checks both through these files.
@@ -411,7 +411,7 @@ pub fn generate() -> Vec<(String, Value)> {
     files
 }
 
-/// A relayed `mtxConfidentialTransfer` envelope (CTR-ZTH-34): its binding and digest through the JSON API, for the forge KAT.
+/// A relayed `mtxConfidentialTransfer` envelope (CTR-ZTH-0034): its binding and digest through the JSON API, for the forge KAT.
 fn envelope_vector() -> Value {
     let mut req = json!({
         "chainId": CHAIN, "chainUid": CHAIN_UID, "token": TOKEN,
@@ -427,7 +427,7 @@ fn envelope_vector() -> Value {
     req
 }
 
-/// Set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's proof of possession, `smartcontracts/vectors/zether/auditor_pop.json`
+/// Set-auditor A3 (CTR-ZTH-0095, spec §5.2): the auditor's proof of possession, `smartcontracts/vectors/zether/auditor_pop.json`
 /// (`zether-cli auditor-pop <path>`; never by hand). Each row: the key `x` (zether-prover `r33_keys.json`'s `m/12381/60/0/8`
 /// and `m/12381/60/1/8`), its `Y`, a digest `d`, the nonce `k` (explicit, vectors only), `R`, `c`, `z` and `pop = R ‖ be32(z)`;
 /// `refused`: the same rows' proofs broken one way each (`z + r`, `R` off the curve, another `d`, a byte too many), every one
@@ -487,8 +487,8 @@ pub fn auditor_pop() -> Value {
         "curve": "bls12381", "rows": rows, "refused": refused})
 }
 
-/// ZAP-79's rows of this crate under `smartcontracts/vectors/zether-pool/` (`zether-cli pool-vectors <dir>`):
-/// `derive.json` (`poolId`, `H_pool`, labels; ZAP-5, ZAP-6, ZAP-24) and `transfer_pool.json` (the transfer under both
+/// ZAP-0079's rows of this crate under `smartcontracts/vectors/zether-pool/` (`zether-cli pool-vectors <dir>`):
+/// `derive.json` (`poolId`, `H_pool`, labels; ZAP-0005, ZAP-0006, ZAP-0024) and `transfer_pool.json` (the transfer under both
 /// pool opTags with `envelopeBinding = statementDigest`, overview §2). The statement digest is a fixed test word until
 /// the entries exist (plan 2026-12-02-zether-anonymity-l0, controller call 6). UNAUDITED.
 pub fn pool() -> Vec<(String, Value)> {
@@ -511,7 +511,7 @@ pub fn pool() -> Vec<(String, Value)> {
             "label": hx(&label(&uid, &token, &from.ua(), s, n)),
         }))
         .collect();
-    // review R2-4: the UA of a Zether key (CTR-UA-22), which the pool crate reproduces for a hidden withdraw
+    // review R2-4: the UA of a Zether key (CTR-UA-0022), which the pool crate reproduces for a hidden withdraw
     let zether_uas: Vec<Value> = [0u32, 1, 2]
         .iter()
         .map(|&a| {

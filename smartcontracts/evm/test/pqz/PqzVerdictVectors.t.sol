@@ -17,7 +17,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 contract PqzVerdictVectorsTest is Test {
     using stdJson for string;
 
-    /// T-05 (owner 2026-11-13, CTR-PQZ-37's Change): the file of the build's set in that set's own directory,
+    /// T-05 (owner 2026-11-13, CTR-PQZ-0037's Change): the file of the build's set in that set's own directory,
     /// `pqz/verdict.json` at `n2048-kmax1024`, `pqz/<set>/verdict.json` at every other set (as `state.json`).
     function _rel() internal pure returns (string memory) {
         return keccak256(bytes(PqzSet.NAME)) == keccak256("n2048-kmax1024")

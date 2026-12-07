@@ -267,7 +267,7 @@ test("an EVM chain profile opens: the bindings build the SDK's `evm` (decisions 
   // the merge's fields reach the SDK: the OP Stack L1 fee and a disabled kind open; an unknown kind is refused by name
   assert.equal(await failure(open(chainProfile({ l1_fee: "OpStack", disabled_kinds: ["pqz"] }))), "Ok");
   assert.equal(await failure(open(chainProfile({ disabled_kinds: ["no-such-kind"] }))), "Argument");
-  // Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the chain profile opens; absent, the field is true
+  // Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-0020 (2)): the chain profile opens; absent, the field is true
   assert.equal(await failure(open(chainProfile({ pinned_reads: false }))), "Ok");
   // review T26 C-3: a key the record does not have is refused, never dropped (a misspelt field would take its default)
   assert.equal(await failure(open(chainProfile({ pinnedReads: false }))), "Argument", "a key in another spelling");

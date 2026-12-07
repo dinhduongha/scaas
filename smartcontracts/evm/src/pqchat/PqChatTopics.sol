@@ -8,7 +8,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title `PqChatTopics`: the body module of `PqChat` (CTR-TOK-30; plan 3c 3C-D2: the release passed the 33,594 B line at
+/// @title `PqChatTopics`: the body module of `PqChat` (CTR-TOK-0030; plan 3c 3C-D2: the release passed the 33,594 B line at
 ///        34,223 B): the public topics and votes (topics spec, D18-D22), each entry with `IPqChat`'s signature. `PqChat`
 ///        forwards these entries' calldata to it by `DELEGATECALL`, so it runs in the clone's state and env; called directly
 ///        it has no env (`PqChatEnv`) and an empty state. One module per release, pinned in the class env's `libs` (its
@@ -20,7 +20,7 @@ contract PqChatTopics is PqChatCore {
     /// @notice The largest topic `name`, in bytes, of `createTopic` and `updateTopic` (owner 2026-11-10: 128 -> 512).
     uint256 internal constant NAME_MAX = 512;
 
-    /// @notice CTR-CHAT-30: the largest `entryRows` batch, as `PqChat.ENTRY_ROWS_MAX`.
+    /// @notice CTR-CHAT-0030: the largest `entryRows` batch, as `PqChat.ENTRY_ROWS_MAX`.
     uint256 internal constant ENTRY_ROWS_MAX = 64;
 
     constructor(address factory_) {
@@ -199,7 +199,7 @@ contract PqChatTopics is PqChatCore {
         return (d.mediaType, d.body, dh, d.nonce, postedAt, ver.editedAt);
     }
 
-    /// @notice CTR-CHAT-30: the rows of `entryIds` for `viewer`, each read from the head blob's fixed words and the slots,
+    /// @notice CTR-CHAT-0030: the rows of `entryIds` for `viewer`, each read from the head blob's fixed words and the slots,
     ///         never the body: at most `ENTRY_ROWS_MAX` ids (`PqTopicRows`), an unknown id `PqTopicUnknown`.
     function entryRows(bytes32[] calldata entryIds, bytes32 viewer)
         external

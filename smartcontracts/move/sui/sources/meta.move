@@ -20,7 +20,7 @@ const DOMAIN: vector<u8> = b"scaas.metaop.v1";
 const OPEN_DOMAIN: vector<u8> = b"scaas.open.v1";
 const KEYOP_DOMAIN: vector<u8> = b"scaas.keyop.v1";
 const OP_PAY: u8 = 0;
-/// CTR-MTX-26 (spec §6.2): `payId = keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`,
+/// CTR-MTX-0026 (spec §6.2): `payId = keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`,
 /// `payLane(p) = keccak256("scaas.pay.lane" ‖ p)` — byte for byte the EVM derivation.
 const PAY_META_DOMAIN: vector<u8> = b"scaas.pay.meta";
 const PAY_LANE_DOMAIN: vector<u8> = b"scaas.pay.lane";
@@ -162,7 +162,7 @@ public struct MetaTransactionExecuted has copy, drop {
     nonce: u64,
 }
 
-/// CTR-MTX-26: emitted by `relay_pay_meta` right before its `PaymentSettled`. The contract never parses `meta`.
+/// CTR-MTX-0026: emitted by `relay_pay_meta` right before its `PaymentSettled`. The contract never parses `meta`.
 public struct PaymentMeta has copy, drop {
     contract: ID,
     pay_id: vector<u8>,
@@ -295,7 +295,7 @@ public fun relay_pay<T>(
     settle(account, &op, digest, &a, to, option::none(), ctx);
 }
 
-/// CTR-MTX-26 (spec §6.2): `relay_pay` with `pay_ref = metaPayId(salt, meta)`, `lane = payLane(pay_ref)`,
+/// CTR-MTX-0026 (spec §6.2): `relay_pay` with `pay_ref = metaPayId(salt, meta)`, `lane = payLane(pay_ref)`,
 /// `nonce = 0` derived on chain ⇒ the same signed `MetaOp` as a plain pay of that `pay_ref`, and a
 /// `(payer, payId)` pays at most once (the payer's own lane table). `PaymentMeta` before `PaymentSettled`.
 public fun relay_pay_meta<T>(
@@ -320,7 +320,7 @@ public fun relay_pay_meta<T>(
     settle(account, &op, digest, &a, to, option::some(meta), ctx);
 }
 
-/// CTR-MTX-27 (spec §7.2): the router's payment, called only by `scaas::relayfee` right after the wrapped
+/// CTR-MTX-0027 (spec §7.2): the router's payment, called only by `scaas::relayfee` right after the wrapped
 /// entry. `pay_ref` is the ref the router computed from the call; lane `payLane(pay_ref)`, nonce 0 and
 /// relayer = `marker` (the shared `RelayFee` object) are fixed here, so the payer's signature verifies only for
 /// a payment signed for exactly this call through the router. Open mode (`to == marker`) pays the submitter;
@@ -370,7 +370,7 @@ fun settle<T>(
     emit_settled(account.registry, account.owner, payee, amt, op.pay_ref);
 }
 
-/// CTR-MTX-26 `metaPayId(salt, meta)`; `salt` is 32 bytes.
+/// CTR-MTX-0026 `metaPayId(salt, meta)`; `salt` is 32 bytes.
 public fun meta_pay_id(salt: vector<u8>, meta: vector<u8>): vector<u8> {
     assert!(salt.length() == 32, EBadField);
     let mut b = PAY_META_DOMAIN;

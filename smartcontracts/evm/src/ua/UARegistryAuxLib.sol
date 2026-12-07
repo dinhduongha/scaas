@@ -92,7 +92,7 @@ library UARegistryAuxLib {
         return UAKinds.pqzKeyRecordDigest(ua, pqzKeyHash, pqzPopHash);
     }
 
-    /// CTR-UA-74 (2026-11-25): the two KEM record views, moved here as the five above were (the registry's bytes for `msigAt`).
+    /// CTR-UA-0074 (2026-11-25): the two KEM record views, moved here as the five above were (the registry's bytes for `msigAt`).
     function kemRecordHash(bytes32 ua, uint64 version, IUARegistry.KemKey calldata kem)
         external
         pure
@@ -126,7 +126,7 @@ library UARegistryAuxLib {
     /// allows universal forgery). Anyone may call it, before or after `register`; a part already stored is left as it
     /// is (a front-runner stored the same bytes). Each part is one transaction under EIP-7825's 2^24 regular gas (ML-DSA-44
     /// one part, ML-DSA-65 two, ML-DSA-87 three: `PqUA.mldsaParts`; `UARegistryPq.t.sol` pins each). Without a precompile `register` needs every part
-    /// first (`UAKeyNotCached`, CTR-UA-23).
+    /// first (`UAKeyNotCached`, CTR-UA-0023).
     /// Reverts `UAKeyCache(kind)` for a kind other than ML-DSA, a disabled kind, a part past the last, or a verifier
     /// that uses a precompile; `UAKeyData` for a key of the wrong length.
     function cacheExpandedKey(uint16 kind, bytes calldata pk, uint256 part) external returns (bytes32 ua) {
@@ -262,7 +262,7 @@ library UARegistryAuxLib {
     }
 
     /// The record `setPqzKey` / `setPqzScopedKey` sign for (`_host`'s rule): its kind and key data, here or in gen 1 on a host. An
-    /// `msig`: its **current** structure (CTR-UA-44), gen 1's `msigOf` + `msigStateOf` on a host, never `registrationOf` (a raised
+    /// `msig`: its **current** structure (CTR-UA-0044), gen 1's `msigOf` + `msigStateOf` on a host, never `registrationOf` (a raised
     /// threshold would be read as the first one).
     function _holderOf(bytes32 ua) private view returns (uint16 kind, bytes memory d, address host) {
         host = _host(ua);
@@ -273,7 +273,7 @@ library UARegistryAuxLib {
         else (d,) = UAStore.registration(ua, r);
     }
 
-    // ----- `msig` member changes (CTR-UA-44, TODO 3ze, owner 2026-11-14) -----
+    // ----- `msig` member changes (CTR-UA-0044, TODO 3ze, owner 2026-11-14) -----
 
     /// The calldata-free part of an `updateMsig` (stack): the id, the chain word, the stored structure, the target (typed and as
     /// its blob), the slots this update appends or re-enables.
@@ -286,7 +286,7 @@ library UARegistryAuxLib {
         uint256 fresh;
     }
 
-    /// `IUARegistry.updateMsig` (CTR-UA-44), its check order (spec rows 1–13), then the blob (MM-6) behind the record's `keyPtr`
+    /// `IUARegistry.updateMsig` (CTR-UA-0044), its check order (spec rows 1–13), then the blob (MM-6) behind the record's `keyPtr`
     /// (MM-7). Nothing reads an event; the id, `registrationOf`, `popOf`, `popSlotsOf` keep the first structure (MM-1).
     function updateMsig(
         bytes32 ua,
@@ -304,7 +304,7 @@ library UARegistryAuxLib {
         u.stored = _stored(ua, version); // 3, 4
         u.st = structure;
         _target(u, enabled); // 5–8
-        u.t = UAStore.blob(u.st, enabled, version, UAStore.layout().records[ua].keyPtr); // CTR-UA-74: the version before, kept
+        u.t = UAStore.blob(u.st, enabled, version, UAStore.layout().records[ua].keyPtr); // CTR-UA-0074: the version before, kept
         _quorumSigned(
             u, UAKinds.msigUpdateDigest(ua, u.chainUid, address(this), version, u.st, enabled, validUntilBlock), sigs
         );
@@ -406,7 +406,7 @@ library UARegistryAuxLib {
         return false;
     }
 
-    /// `IUARegistry.msigAt` (CTR-UA-74): the structure and enabled word of version `version`, 0 the registration's, a later one its
+    /// `IUARegistry.msigAt` (CTR-UA-0074): the structure and enabled word of version `version`, 0 the registration's, a later one its
     /// `updateMsig` blob, found from the current blob by each blob's `prev`; empty for any other id and a version never stored.
     /// Run by `_libView`.
     function msigAt(bytes32 ua, uint64 version) external returns (IUARegistry.MsigStructure memory s, uint256 enabled) {
@@ -440,7 +440,7 @@ library UARegistryAuxLib {
         }
     }
 
-    /// `IUARegistry.msigStateOf` (CTR-UA-44): run by `_libView`.
+    /// `IUARegistry.msigStateOf` (CTR-UA-0044): run by `_libView`.
     function msigStateOf(bytes32 ua) external returns (uint64 version, uint256 enabled, uint256 accepted) {
         address h = UARegistryCoreLib._holder(ua);
         if (h != address(0)) return IUARegistry(h).msigStateOf(ua);
@@ -451,10 +451,10 @@ library UARegistryAuxLib {
         else enabled = UAStore.enabledOf(UAStore.keyRest(ua));
     }
 
-    // ----- the PQZ three-key model: scoped PQZ key records (spec 2026-11-13-pqz-three-keys K3-3) -----
+    // ----- the PQZ three-key model: scoped PQZ key records (spec 2026-11-13-pqz-three-keys K3-0003) -----
 
     /// `IPqzToken.pqzVerifyConfig()` and the word of its static `PqzVerifyConfig` tuple that holds `pqzOpening`: the
-    /// thirteenth (index 12), after `pqzOwnKey` (index 11) appended behind `verifierFeeEta` (K3-1).
+    /// thirteenth (index 12), after `pqzOwnKey` (index 11) appended behind `verifierFeeEta` (K3-0001).
     bytes4 private constant PQZ_VERIFY_CONFIG = bytes4(keccak256("pqzVerifyConfig()"));
     uint256 private constant OPENING_WORD = 12 * 32;
 
@@ -467,7 +467,7 @@ library UARegistryAuxLib {
         bytes kemPk;
     }
 
-    /// `IUARegistry.setPqzScopedKey` (K3-3), its check order.
+    /// `IUARegistry.setPqzScopedKey` (K3-0003), its check order.
     function setPqzScopedKey(
         bytes32 ua,
         address scope,
@@ -517,7 +517,7 @@ library UARegistryAuxLib {
         );
     }
 
-    /// K3-3's sequence and key checks: `version == latest + 1`, the first 0 (`UAPqzKeyVersion`); a set's length and version 0's
+    /// K3-0003's sequence and key checks: `version == latest + 1`, the first 0 (`UAPqzKeyVersion`); a set's length and version 0's
     /// length (`UAKeyData(0x0142)`, review S-5: a holder's set is fixed per scope); key bytes in no record space of the UA
     /// (`pqzKeyUsed`, a host's gen 1 too; `UAKeyInUse(h, ua)`). Returns the key hash.
     function _scopedNext(bytes32 ua, address scope, uint64 version, bytes calldata pqzKey, address host)
@@ -568,7 +568,7 @@ library UARegistryAuxLib {
         return IUARegistry(address(this)).chainUid();
     }
 
-    /// `IUARegistry.storePqzScopedPop` (K3-3): `storePqzPop`'s rule on the scoped record space.
+    /// `IUARegistry.storePqzScopedPop` (K3-0003): `storePqzPop`'s rule on the scoped record space.
     function storePqzScopedPop(bytes32 ua, address scope, uint64 version, bytes calldata pqzPop) external {
         UAStore.Layout storage s = UAStore.layout();
         if (pqzPop.length == 0 || keccak256(pqzPop) != s.scopedPopHash[ua][scope][version]) {
@@ -579,16 +579,16 @@ library UARegistryAuxLib {
         s.scopedPop[ua][scope][version] = SSTORE2.writeChunks(pqzPop);
         bool proven = _scopedProve(ua, scope, version, key, pqzPop);
         emit IUARegistry.UAPqzScopedPopStored(ua, scope, version, UAStore.checked(proven), pqzPop);
-        // a token's scope (class 3): its versions share version 0's length, the token's set (K3-3 "Sets", Fable P3-2), so a key
+        // a token's scope (class 3): its versions share version 0's length, the token's set (K3-0003 "Sets", Fable P3-2), so a key
         // of another set than this registry's build becomes current too; scope 0 keeps the class-1 rule
         if (proven || scope != address(0) || key.length == PqzSet.PK) _scopedCurrent(ua, scope, version);
     }
 
     /// Where slot 0x0142 has a verifier: `R_REG` over the scoped message (`UAPoP`), then one owner per proven key across every
-    /// record space (K3-3 "never the registry key"; `UAKeyInUse`), `keyOwner`, `proven`. False without the verifier, and
-    /// (owner 2026-11-15, Codex U4h-1, CTR-PQZ-30's Change) for a key of another set than this build's (`PqzSet.PK`): the
+    /// record space (K3-0003 "never the registry key"; `UAKeyInUse`), `keyOwner`, `proven`. False without the verifier, and
+    /// (owner 2026-11-15, Codex U4h-1, CTR-PQZ-0030's Change) for a key of another set than this build's (`PqzSet.PK`): the
     /// verifier checks its own set only, so such a proof is stored unproven, `proven` false and `UAPqzScopedPopStored` with
-    /// `CHECKED_NONE`, for the off-chain check of CTR-PQZ-30; no on-chain path takes it as checked.
+    /// `CHECKED_NONE`, for the off-chain check of CTR-PQZ-0030; no on-chain path takes it as checked.
     function _scopedProve(bytes32 ua, address scope, uint64 version, bytes memory key, bytes calldata pqzPop)
         private
         returns (bool)
@@ -674,7 +674,7 @@ library UARegistryAuxLib {
     }
 
     /// The stored bytes of a portable `UASig`: `signature`, or an msig's `abi.encode(members)` (the pre-R1 form) followed by its
-    /// version tag (CTR-UA-74: nothing at version 0, else 8 bytes, so a length ≡ 8 mod 32 says a tag is there).
+    /// version tag (CTR-UA-0074: nothing at version 0, else 8 bytes, so a length ≡ 8 mod 32 says a tag is there).
     function _portableBytes(IUARegistry.UASig calldata sig) private pure returns (bytes memory) {
         return sig.members.length != 0 ? bytes.concat(abi.encode(sig.members), sig.signature) : sig.signature;
     }
@@ -688,7 +688,7 @@ library UARegistryAuxLib {
         IUARegistry.Record memory r = s.records[ua];
         // UA8-D11 before `_sigOk`: its gen-1 fallback would verify a gen-1 holder's record here (A6 re-review)
         if (r.kind == 0) revert IUARegistry.UAUnauthorized(ua);
-        if (!UARegistryRegLib._kemHolder(r.kind)) revert IUARegistry.UAKemHolder(ua); // CTR-UA-32: an `msig` holds no KEM key
+        if (!UARegistryRegLib._kemHolder(r.kind)) revert IUARegistry.UAKemHolder(ua); // CTR-UA-0032: an `msig` holds no KEM key
         (bytes memory d,) = UAStore.registration(ua, r);
         // owner 2026-10-31: never overwrite (every version write-once); version 0 only to fill the `register` commit
         if (s.kem[ua][version].length != 0) revert IUARegistry.UAKemVersion(ua, version);
@@ -796,7 +796,7 @@ library UARegistryAuxLib {
     // `_libView` -----
 
     /// Task 25c: `attrs` in `IUARegistrationRead`'s shape, the same return bytes as `IUARegistry`'s (`paymentKems` empty
-    /// in every case, ZAP-54); another generation's answer is read in it too.
+    /// in every case, ZAP-0054); another generation's answer is read in it too.
     function registrationOf(bytes32 ua)
         external
         returns (

@@ -49,7 +49,7 @@ import {MockV2Factory, MockV2LiquidityPair} from "../../test/liquidity/Liquidity
 /// @notice Group `pqzkeys` (spec 2026-11-13-pqz-three-keys §15.2, step 7c): the PQZ kinds 4, 5, 12, 13 on the local chain in
 ///         the `OFFCHAIN` verify mode (no PQZ precompile on anvil: the releases on deps `[0]`, a verifier EOA signs each
 ///         `PqzVerdict`), released by this group's own factory (notice 0). Holders are ML-DSA-65 UAs (keys and signatures
-///         by script/pqz/mldsa.mjs through `vm.ffi`: run with `--ffi`), each with scoped PQZ key records (K3-3). Two runs
+///         by script/pqz/mldsa.mjs through `vm.ffi`: run with `--ffi`), each with scoped PQZ key records (K3-0003). Two runs
 ///         (`pqzkeys.sh`): `PqzKeysSetup.setup()` the factory, the holders and their records, the public layer of every
 ///         PQZ kind (`Tokens`' sweep, the 212 entries the pq groups left uncalled), the confidential layer per class
 ///         (class 2 `offchain-shared`, class 3 with and without the sealed opening) and their negatives; then, after the
@@ -121,7 +121,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
     }
 
     /// The msig's `UASig`: slot `_bobSlot()` (bob, an accepted member) under `member` over `memberDigest(mu, uaMessage(msig,
-    /// purpose, digest))` (CTR-UA-37).
+    /// purpose, digest))` (CTR-UA-0037).
     function _msigSig(bytes32 purpose, bytes32 digest) internal returns (IUARegistry.UASig memory s) {
         bytes32 md = UAKinds.memberDigest(mu, UAKinds.uaMessage(UAKinds.MSIG, purpose, digest));
         s.members = new IUARegistry.MemberSig[](1);
@@ -448,7 +448,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         gr.mtxPqzRevokeVerifier(e, t, uid, s);
     }
 
-    // ------------------------------------------------------------------ the signed rollover (CTR-PQZ-41)
+    // ------------------------------------------------------------------ the signed rollover (CTR-PQZ-0041)
 
     bytes32 internal constant ROLL_TH = keccak256(
         "PqzRollOver(bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid)"
@@ -604,7 +604,7 @@ contract PqzKeysSetup is PqzKeysKit {
     }
 
     /// A PQ-eligible msig (two ML-DSA-65 members, bob and carol, ids ascending, threshold 1, no classical weight): its PoP
-    /// bob's member signature over the registration digest (CTR-UA-37), then bob's membership accepted (the slot it signs with).
+    /// bob's member signature over the registration digest (CTR-UA-0037), then bob's membership accepted (the slot it signs with).
     function _msig() internal {
         (bytes32 m0, bytes32 m1) = uint256(bob) < uint256(carol) ? (bob, carol) : (carol, bob);
         IUARegistry.MsigStructure memory st;
@@ -824,7 +824,7 @@ contract PqzKeysSetup is PqzKeysKit {
     function _c2(bytes memory init, string memory what) internal returns (address a) {
         bytes32 sl = _salt(what);
         a = vm.computeCreate2Address(sl, keccak256(init), CREATE2_FACTORY);
-        // reset 5: the SCaaS testnet's release gas rule (NET-EVM-06: code x 1,530 + 2^24, the init code bounding the
+        // reset 5: the SCaaS testnet's release gas rule (NET-EVM-0006: code x 1,530 + 2^24, the init code bounding the
         // runtime) within the block; a fixed 30 M fell short of SCaaSDexLiquidityModule's code-deposit state gas (EIP-8037:
         // 29.85 M at the deploy), which forge's EVM and anvil do not price
         uint256 gl = init.length * 1_530 + (1 << 24);
@@ -1006,7 +1006,7 @@ contract PqzKeysSetup is PqzKeysKit {
         }
     }
 
-    /// K3-3: `ua`'s scoped record of `scope` at version `v` (fresh key bytes; `kem`: the opening KEM key), signed by its
+    /// K3-0003: `ua`'s scoped record of `scope` at version `v` (fresh key bytes; `kem`: the opening KEM key), signed by its
     /// ML-DSA key, then its proof bytes stored (unchecked: no 0x0142 verifier on anvil).
     function _scoped(bytes32 ua, address scope, uint64 v, bool kem) internal {
         (bytes memory key, IUARegistry.KemKey memory k, bytes memory pop) = _record(ua, scope, v, kem);
@@ -1160,7 +1160,7 @@ contract PqzKeysSetup is PqzKeysKit {
         vm.stopBroadcast();
     }
 
-    // ------------------------------------------------------------------ AUDITOR (set-auditor: CTR-GOV-31, CTR-PQZ-43)
+    // ------------------------------------------------------------------ AUDITOR (set-auditor: CTR-GOV-0031, CTR-PQZ-0043)
 
     /// Bit 32 on a kind-4 token of class 2 with the opening (the scope-0 records of `_confidential`; anvil's registry has no
     /// 0x0142 verifier, so no proven check, spec §5.2), OPTIONAL auditor carol, admin test key 1's native id, grantDelay 0 and
@@ -1247,7 +1247,7 @@ contract PqzKeysSetup is PqzKeysKit {
         gr.mtxSetAuditorUA(e, t, next, epoch, consent, uid, s);
     }
 
-    /// Round 3zb (CTR-GOV-29, O1): a Normal PQZ token of `kind` with bit 30 (`BURNABLE` off), the seat test key 1's native
+    /// Round 3zb (CTR-GOV-0029, O1): a Normal PQZ token of `kind` with bit 30 (`BURNABLE` off), the seat test key 1's native
     /// id, class 2 with the opening (bob's scope-0 record from `_confidential`). bob (no role) is shielded 50 and unshields 5
     /// to test key 3, sent by test key 2 (no role either): not gated, `totalSupply()` unchanged; the seat's `burn(10)` lowers
     /// it by 10; test key 2's `burn` (a balance, no role) is the negative `MissingRole(30, id)`.

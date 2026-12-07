@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! SDK plan T32's read part (decisions CLI-SDK-32's Change of 2026-11-22): `scaas_rpc::substrate`, one code path for Polkadot
+//! SDK plan T32's read part (decisions CLI-SDK-0032's Change of 2026-11-22): `scaas_rpc::substrate`, one code path for Polkadot
 //! Hub's Substrate side and the relay chain. The fixtures under `tests/fixtures/substrate/` are answers recorded on 2026-11-22
 //! from the public Westend Asset Hub (`hub_*`, finalized block 0x12ca1c6) and Westend relay chain (`relay_*`, finalized block
 //! 0x2047865) RPC endpoints (read-only): `chain_getBlockHash(0)`, `chain_getFinalizedHead`, `chain_getHeader` of that head and
@@ -157,7 +157,7 @@ async fn the_hub_and_the_relay_chain_read_at_the_finalized_head() {
     );
 }
 
-/// CLI-RPC-03: endpoint 0 of another genesis (the relay chain's on a Hub client) is refused before its read. Control: the Hub's.
+/// CLI-RPC-0003: endpoint 0 of another genesis (the relay chain's on a Hub client) is refused before its read. Control: the Hub's.
 #[tokio::test]
 async fn endpoint_0_of_another_genesis_is_refused() {
     let seen: Seen = Default::default();
@@ -202,7 +202,7 @@ async fn malformed_and_oversized_storage_is_refused() {
     assert_eq!(AccountInfo::decode(&[0; 81]), None);
 }
 
-/// A storage answer above 16 MiB is the endpoint's failure before it is parsed (CLI-RPC-07). Control: the recorded one.
+/// A storage answer above 16 MiB is the endpoint's failure before it is parsed (CLI-RPC-0007). Control: the recorded one.
 #[tokio::test]
 async fn a_storage_answer_above_16_mib_is_refused() {
     async fn big(len: usize) -> String {
@@ -300,7 +300,7 @@ async fn a_malformed_finalized_head_or_number_is_refused() {
     );
 }
 
-/// ARCH-POS-15's failover: one endpoint down and one of another genesis are passed over, the Hub's answers; the identity of
+/// ARCH-POS-0015's failover: one endpoint down and one of another genesis are passed over, the Hub's answers; the identity of
 /// each endpoint read by `chain_getBlockHash(0)`.
 #[tokio::test]
 async fn the_failover_passes_one_down_and_another_genesis() {

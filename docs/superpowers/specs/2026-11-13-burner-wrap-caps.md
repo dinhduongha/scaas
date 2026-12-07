@@ -1,7 +1,7 @@
 # Role `BURNER` (3zb) and wrapped supply caps (3zc) — design
 
 **Status:** BUILT on branch `burner-wrap-caps` (2026-11-15; EVM, node, clients; the other families follow in their rounds), **UNAUDITED**. Was: SPECIFIED, nothing built. The section tags and the O-table below keep their SPECIFIED wording as written at design time; every section is built
-as specified except where `docs/decisions.md` (CTR-GOV-29, CTR-GOV-30 and their Changes) says otherwise; the matrix additions of §8
+as specified except where `docs/decisions.md` (CTR-GOV-0029, CTR-GOV-0030 and their Changes) says otherwise; the matrix additions of §8
 step 12 ran on a local anvil in this round (all groups green) and run again on the SCaaS testnet at reset 4. Written 2026-11-13 from TODO items 3zb and 3zc (owner rulings of
 2026-11-13, quoted there verbatim, applied here and not reopened). Read against `ua-mtx-merge` at `cf6f785a`. Order (owner):
 this round runs **after the PQZ three-key round (3za) and before reset 4**, on a branch cut from the merged three-key
@@ -15,7 +15,7 @@ the code; §10 maps them).
 Sources read: `GovernanceBits`, `GovernanceLib`, `GovernanceBase`, `IGovernance`, `GovernanceRouter(Base)`,
 `NormalTokenCore`, `WrappedTokenCore`, `WrappedLib`, `IWrappedToken`, `PqzLayer`, `NormalPqzTokenCore`,
 `WrappedPqzTokenCore`, `WrappedZetherTokenCore`, `ZetherLayer`, the regulated cores, `IFactoryToken.TokenConfig`,
-`governance_bits.json`, `scripts/size_gate.py`, `decisions.md` (CTR-GOV-10, -12, -27, -28), the wrap-limits spec
+`governance_bits.json`, `scripts/size_gate.py`, `decisions.md` (CTR-GOV-0010, -0012, -0027, -0028), the wrap-limits spec
 `2026-11-10-wrap-limits.md`, the node's `typed.rs` / `guard.rs` / `abi.rs`.
 
 ## 0. Rulings applied (summary; the TODO text is the authority)
@@ -45,7 +45,7 @@ Sources read: `GovernanceBits`, `GovernanceLib`, `GovernanceBase`, `IGovernance`
 | O3 | keep `chainUid_` | The direct setters stay `setMaxSupply(uint256, bytes32 chainUid_)` and `setMaxWrapSupply(uint256, bytes32 chainUid_)`; the router ops carry the word as a signed field. | SPECIFIED, §3.5, §3.7; nothing built |
 | O4 | as proposed (OQ1, review S-1) | No: a pending lower cap does **not** bind new wraps or mints before its apply. The blocking behaviour stays as documented, with the listed remedies. | SPECIFIED, §3.5; nothing built |
 | O5 | as proposed (OQ2, review S-12) | Yes: `setWrapLimits` and `mtxSetWrapLimits` gain the chain word in this round (direct entry: trailing `chainUid_`, `NotAdmin` then `ChainUidMismatch` before any write; router op: a signed field). `setWrapMember` stays without. | SPECIFIED, §3.8; nothing built |
-| O6 | option (2), in round 3zb + 3zc | CTR-GOV-28 widens from admin entries to **every direct entry a role holder calls**, in this round: `setWrapMember` (this replaces O5's "stays without") and every power entry of the 12 token kinds and the DEX. Pattern: trailing `bytes32 chainUid_`, one shared helper, the caller's check first, then the word, before any write; the router ops sign the word. | SPECIFIED, §3.9; nothing built |
+| O6 | option (2), in round 3zb + 3zc | CTR-GOV-0028 widens from admin entries to **every direct entry a role holder calls**, in this round: `setWrapMember` (this replaces O5's "stays without") and every power entry of the 12 token kinds and the DEX. Pattern: trailing `bytes32 chainUid_`, one shared helper, the caller's check first, then the word, before any write; the router ops sign the word. | SPECIFIED, §3.9; nothing built |
 | O7 | as proposed (OQ3) | `burn(amount)` in `BURNER` mode and the unwrap entries that draw on `REDEEMER` stay **without** the chain word: they are every user's own-balance entries. The ERC-20 `burn(uint256)` selector, the `UABurn` / `UAUnwrap*` typehashes and the tokens' allow-lists are unchanged. | SPECIFIED, §3.9; nothing built |
 | O8 | move to a module in round 3zb + 3zc | `SCaaSDex`'s four power entries (`setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, with `_power` and their chain word) move from the main contract into `SCaaSDexGovernanceModule` in this round, deliberately, not waiting for the T-1 line. | SPECIFIED, §3.10; nothing built |
 
@@ -217,7 +217,7 @@ function setMaxWrapSupply(uint256 newMaxWrapSupply, bytes32 chainUid_) external;
 ```
 
 Both `governed`, in the wrap module beside `mint` and `setWrapLimits`; the core body is
-`WrappedLib.setMax…(value, _adminOnChain(chainUid_), totalSupply())`, so the order is CTR-GOV-28's: `NotAdmin`, then
+`WrappedLib.setMax…(value, _adminOnChain(chainUid_), totalSupply())`, so the order is CTR-GOV-0028's: `NotAdmin`, then
 `ChainUidMismatch`, before any write. Why the direct setters carry `chainUid_` (O3): a native admin's transaction
 signature binds only the chain id and the contract sees only calldata, so on a sibling chain with the same chain id, an
 aligned nonce and the same token address the transaction would replay unless the token's own chain word is a parameter it
@@ -295,7 +295,7 @@ shape: a client tells them apart by the entry it called. `reserveValue()` is the
 kind (`Σ⌊reserve_i·num_i/den_i⌋`, saturating): it calls the same library function; `collateralValue()` stays (no API is
 dropped). Compare `reserveValue()` with `totalSupply()`; on a hybrid it may be lower by design.
 
-### 3.7 Router ops and typed data (CTR-GOV-28)
+### 3.7 Router ops and typed data (CTR-GOV-0028)
 
 Two rows in `GovernanceRouter`, fee mode `NONE`, relayable at fee 0, the word last among the op's fields and forwarded as
 the entry's trailing argument:
@@ -362,7 +362,7 @@ warm, and 32 bytes of calldata.
 
 **Inventory** (found by grepping `GovernanceUse.use`, `hasRole`, `MissingRole`, `NotGuardian`, `NotRateAdmin`,
 `_onlyRateAdmin`, `_power`, `NotAdmin`, `onlyAdmin`, `NotKycProvider` over `src/` at `cf6f785a`; step 0 repeats the grep
-on the new base). "Before" is the tree at `cf6f785a` with CTR-GOV-28 as built.
+on the new base). "Before" is the tree at `cf6f785a` with CTR-GOV-0028 as built.
 
 Entries that gain the word by O6 (24), each with its router op (24), the word last among the op's fields:
 
@@ -401,7 +401,7 @@ Already with the word, unchanged: `grantRole`, `setGrant` (the admin, or a deleg
 (admin or proposer), `revokeRole` (admin or a leaf's grantor), `renounceRole` (a holder), `disableFeature`,
 `enableFeature` (8-13), `transferAdmin`, `renounceAdmin`, `pqzSetVerifier` / `setVerifierFee` (proposer or admin),
 `pqzCancelVerifier`, `pqzRevokeVerifier`, `ComplianceRegistry.setKycProvider` (admin) and `setCompliance` (a KYC
-provider), the `OpenFactory` admin entries as CTR-GOV-27 / -28 list them (not re-audited here). `acceptAdmin()` stays without (CTR-GOV-28's reading: only a pending admin
+provider), the `OpenFactory` admin entries as CTR-GOV-0027 / -0028 list them (not re-audited here). `acceptAdmin()` stays without (CTR-GOV-0028's reading: only a pending admin
 written by a word-checked transfer).
 
 Not role-holder entries of the governance layer, unchanged (step 0 confirms each): bit 21 `MODERATE` has no entry;
@@ -534,9 +534,9 @@ Sentences (final wording at build, in the generator):
 
 - `decisions.md`: two new entries, the next free CTR-GOV ids (29, 30 at `cf6f785a`; the three-key round may take some):
   **BURNER** (rule B1-B5, Source = the 3zb quotes) and **Wrapped supply caps** (C1-C7, Source = the 3zc quotes, each
-  ruling written out in full with status and commit). Changes on CTR-GOV-10 (bits 30, 31 allocated), CTR-GOV-12
-  (`maxSupply` changeable under bit 31; `maxWrapSupply`), CTR-GOV-28 (two more admin entries and two router ops carry
-  the word, by O5 `setWrapLimits` / `mtxSetWrapLimits`, and by O6 every role holder's entry). **The CTR-GOV-28
+  ruling written out in full with status and commit). Changes on CTR-GOV-0010 (bits 30, 31 allocated), CTR-GOV-0012
+  (`maxSupply` changeable under bit 31; `maxWrapSupply`), CTR-GOV-0028 (two more admin entries and two router ops carry
+  the word, by O5 `setWrapLimits` / `mtxSetWrapLimits`, and by O6 every role holder's entry). **The CTR-GOV-0028
   Change text:**
 
   > Change (owner 2026-11-13, option (2), in round 3zb + 3zc; status: SPECIFIED, round 3zb + 3zc). The rule widens
@@ -553,19 +553,19 @@ Sentences (final wording at build, in the generator):
   > holder's call names the word (a script or a holder contract reads `chainUid()` first); 24 selectors per kind, 24
   > typehashes, the interface ids. `acceptAdmin()` stays without.
 
-  A Change on CTR-DEX's module rule (the entry that records the governance module, CTR-TOK-30's DEX part; the id is
+  A Change on CTR-DEX's module rule (the entry that records the governance module, CTR-TOK-0030's DEX part; the id is
   fixed in step 1) records O8 in full: the four power entries of
   `SCaaSDex` run in `SCaaSDexGovernanceModule` from this round, by the owner's word and not by the size gate (the
   "ask before a module split" rule is met by this ruling); sizes old → new; what did not move (the views,
   `initialize`, `rescue`); status SPECIFIED, then BUILT with the commit. `docs/contracts/dex.md` gets the entry list of
   the module.
 
-  CTR-TOK-31 (wrap limits), CTR-GOV-20, -21, -22, -24 (operator transfer, tax, proof store, the lists) and the
+  CTR-TOK-0031 (wrap limits), CTR-GOV-0020, -0021, -0022, -0024 (operator transfer, tax, proof store, the lists) and the
   component docs that print these signatures (`token-wrappers.md`, `asset-suite.md`, `dex.md`,
   `pq-zero-knowledge.md`, `metatx.md`, `docs/node/job-api.md`, `docs/integration.md`) get the new signatures. Both entries
   record that the other families' tokens have no burn mode or supply cap today and follow in each family's next round,
   so the rule is not read as EVM-only.
-- `docs/contracts/token-wrappers.md`: CTR-TOK-22's flag table (rows 30, 31), the `NORMAL` burn rows, CTR-TOK-05 (the
+- `docs/contracts/token-wrappers.md`: CTR-TOK-0022's flag table (rows 30, 31), the `NORMAL` burn rows, CTR-TOK-0005 (the
   reserve view; its invariant row gains `totalWrapped ≤ totalSupply`, `totalWrapped ≤ maxWrapSupply` when non-zero
   at every wrap, `==` on a pure wrap), the wrapped section (caps, counter, setters, the `2^256 - 1` convention), the tests table;
   `zether.md` / `pq-zero-knowledge.md`: the flags-valid sentences and §2.3's statement that unshield is not a burn;
@@ -786,9 +786,9 @@ this spec's own logic, not a code fact.
 | S-9 node verdicts | §4 verdict table | review, step 0 |
 | S-10 seat with `admin == 0` | §1, §6 | code |
 | S-11 vacuous tests, missing mutants | §6 | code |
-| S-12 `setWrapLimits` and CTR-GOV-28 | §3.8, §4, §5, §6; ruled O5 | code |
+| S-12 `setWrapLimits` and CTR-GOV-0028 | §3.8, §4, §5, §6; ruled O5 | code |
 | S-13 three-key stacking | header, §8 opening and step 0, step 10 | review, step 0 |
 | S-14 `others modules` outside `capped` | §8 opening and step 8 | code |
-| S-15 docs | §5 (more files, CTR-TOK-05 row, the spec's place, the other families) | code |
+| S-15 docs | §5 (more files, CTR-TOK-0005 row, the spec's place, the other families) | code |
 | S-16 gas prices, hard-coded op list | §7, §4 | code |
 | S-17 error after disable | §2.1, §5 | review, step 0 |

@@ -59,13 +59,13 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     bool internal vFixed;
     // group 3h (pqz-proof-path spec §4.1): the next token's `proofStore` (0 `NONE` by default, 1 `LOG`)
     uint8 internal pStore;
-    // round 3t (CTR-PQZ-36): the next token's `verifierFee` and `verifierFeeMax` (`OFFCHAIN` only; 0 by default)
+    // round 3t (CTR-PQZ-0036): the next token's `verifierFee` and `verifierFeeMax` (`OFFCHAIN` only; 0 by default)
     uint64 internal vFee;
     uint64 internal vFeeMax;
-    // the three-key model (CTR-PQZ-37): the next token's `pqzOwnKey` and `pqzOpening` (`OFFCHAIN` only)
+    // the three-key model (CTR-PQZ-0037): the next token's `pqzOwnKey` and `pqzOpening` (`OFFCHAIN` only)
     bool internal vOwnKey;
     bool internal vOpening;
-    /// @dev The factory's `noticePeriod()` of the next `_stack()` (0 unless a test sets it: the auditor's delay, CTR-PQZ-43).
+    /// @dev The factory's `noticePeriod()` of the next `_stack()` (0 unless a test sets it: the auditor's delay, CTR-PQZ-0043).
     uint64 internal notice;
 
     /// the client's view of each account: `acc` and every entry ever appended (TRIVIAL amounts in `triv`)
@@ -89,7 +89,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         _registryStack();
         ct = new PqzCtHarness();
         factory = EnvKit.factory(registrar, PQZ_UID, notice);
-        // plan 5g-Z2: the PQZL release, its verifier the env's (CTR-ZTH-20)
+        // plan 5g-Z2: the PQZL release, its verifier the env's (CTR-ZTH-0020)
         normalImpl = NormalPqzToken(
             Catalogue.release(factory, IOpenFactory.TokenKind.NORMAL_PQZ, 1, _penv(), type(NormalPqzToken).creationCode)
         );
@@ -138,7 +138,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     }
 
     /// A `NORMAL_PQZ` token of the fixture's factory with the next token's settings. `OFFCHAIN` without either flag set:
-    /// class `offchain-token` without the opening (CTR-PQZ-37: the registry-key form cannot be created), and the four
+    /// class `offchain-token` without the opening (CTR-PQZ-0037: the registry-key form cannot be created), and the four
     /// holders' records of its scope registered (scope 0 once for `offchain-shared`).
     function _newToken(bytes32 s) internal returns (NormalPqzToken t) {
         if (vMode == PqzCore.OFFCHAIN && !vOwnKey && vOpening) _shared(); // the auditor's record is read at init
@@ -386,7 +386,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         return keccak256(abi.encode(envelope, uint8(m)));
     }
 
-    /// @dev `executeMetaTransaction`'s binding (CTR-PQZ-21: `SCAAS-PQZ-ENVELOPE-V1` over the address `MetaTransaction`), as
+    /// @dev `executeMetaTransaction`'s binding (CTR-PQZ-0021: `SCAAS-PQZ-ENVELOPE-V1` over the address `MetaTransaction`), as
     ///      a client computes it: the token has no view of it since ua-mtx-merge T5 (R36; its `envelopeBinding` is the UA
     ///      one of the merged entries).
     function _addrBinding(NormalPqzToken t, MetaTxLib.MetaTransaction memory m) internal view returns (bytes32) {
@@ -401,7 +401,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         );
     }
 
-    // ------------------------------------------------------------------ the three-key model (CTR-PQZ-37, CTR-UA-43)
+    // ------------------------------------------------------------------ the three-key model (CTR-PQZ-0037, CTR-UA-0043)
 
     /// the next scoped version of `(ua, scope)` the fixture registers
     mapping(bytes32 => mapping(address => uint64)) internal scopedNext;

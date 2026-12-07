@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Sui (plan 2026-11-17-scaas-sdk T24.sui): the id of an owner's `Account<T>`, derived from the token's `Registry<T>` by
-// `sui::derived_object::derive_address(registry, owner)` (NET-SUI-03), as scaas-node/src/adapters/sui.rs `derive_account`.
+// `sui::derived_object::derive_address(registry, owner)` (NET-SUI-0003), as scaas-node/src/adapters/sui.rs `derive_account`.
 // Rows: smartcontracts/vectors/families/sui.json (scripts/families-vectors.mjs). UNAUDITED.
 import { blake2b } from "@noble/hashes/blake2.js";
 import { concatBytes, utf8ToBytes } from "../bytes.js";

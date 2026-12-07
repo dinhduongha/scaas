@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The generic surface for app cores above the SDK (spec §12; CLI-SDK-19, CLI-SDK-20; feature `app-core`, bit 26). An app core
+//! The generic surface for app cores above the SDK (spec §12; CLI-SDK-0019, CLI-SDK-0020; feature `app-core`, bit 26). An app core
 //! gets an [`AppCore`] scope: key handles ([`AppKey`], held by `scaas-ua` in the seed's arena, one usage each, never bytes),
 //! labels under the prefixes it declared (two live cores never declare prefixes where one starts the other:
 //! `AppLabelRefused`), and app record signing on two paths with the refusals of §12.4 (`scaas-ua`'s lists; here the chain profile's:
@@ -24,7 +24,7 @@ use scaas_ua::wallet::{
 use std::collections::{BTreeMap, HashMap};
 
 /// The secret buffer an app core hands the SDK (a passphrase) and gets back (a plaintext [`AppCore::open`] gives): `scaas-ua`'s,
-/// so an app core above the SDK names it without depending on `scaas-ua` (CLI-PQV-01).
+/// so an app core above the SDK names it without depending on `scaas-ua` (CLI-PQV-0001).
 pub use scaas_ua::wallet::SecretBytes;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -78,7 +78,7 @@ pub enum AppKeyUsage {
     Derive,
     Data,
     KeyWrap,
-    /// a file key (CLI-UAL-65): `open_file` only; `seal_file` draws its own
+    /// a file key (CLI-UAL-0065): `open_file` only; `seal_file` draws its own
     File,
 }
 
@@ -112,7 +112,7 @@ pub struct AppWrap {
     pub sealed_key: Vec<u8>,
 }
 
-/// A sealed file (CLI-UAL-65): the file key's handle and the public parts.
+/// A sealed file (CLI-UAL-0065): the file key's handle and the public parts.
 pub struct AppSealedFile {
     pub key: Arc<AppKey>,
     /// exactly bucket + 16 B
@@ -122,7 +122,7 @@ pub struct AppSealedFile {
     pub size: u64,
 }
 
-/// `seal_for_arweave`'s answer (CLI-SDK-21): the `file` content's fields, the file key's handle, the signed item to keep and
+/// `seal_for_arweave`'s answer (CLI-SDK-0021): the `file` content's fields, the file key's handle, the signed item to keep and
 /// post; the object is the item's data.
 #[cfg(feature = "arweave")]
 pub struct AppArweaveFile {
@@ -277,7 +277,7 @@ impl AppPrepared {
                         .await?;
                         Ok(AppSigned {
                             key_data: vec![],
-                            // CTR-UA-74: the `msig`'s version tag
+                            // CTR-UA-0074: the `msig`'s version tag
                             signature: sig.signature.clone(),
                             members: sig.members.iter().map(AppMemberSig::from).collect(),
                             digest,
@@ -317,7 +317,7 @@ pub struct AppInnerSig {
     pub sig: Vec<u8>,
 }
 
-/// CTR-UA-74 step 6: an `msig` (lower-case hex) and the structure version a verified record's signature names for it: the signer's
+/// CTR-UA-0074 step 6: an `msig` (lower-case hex) and the structure version a verified record's signature names for it: the signer's
 /// tag, or a signing `msig` member slot's ([`AppCore::verify_pqvault_record_versions`], `verify_pqchat_record_versions`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MsigVersion {
@@ -325,7 +325,7 @@ pub struct MsigVersion {
     pub version: u64,
 }
 
-/// CTR-UA-74 step 6 along one chain of records read in order (a session's epochs, a vault's epochs): `named`, a record's
+/// CTR-UA-0074 step 6 along one chain of records read in order (a session's epochs, a vault's epochs): `named`, a record's
 /// [`MsigVersion`]s, against `seen`, the highest version per `msig` the chain named before it. One lower: `false` (the record is
 /// refused, `seen` unchanged); else each raised into `seen`.
 pub fn msig_versions_up(seen: &mut BTreeMap<String, u64>, named: &[MsigVersion]) -> bool {
@@ -343,7 +343,7 @@ pub fn msig_versions_up(seen: &mut BTreeMap<String, u64>, named: &[MsigVersion])
 }
 
 impl AppUaSig {
-    /// A-1 (CTR-UA-74): this kept signature with its `msig` version tags emptied, the signer's `signature` when it signs by
+    /// A-1 (CTR-UA-0074): this kept signature with its `msig` version tags emptied, the signer's `signature` when it signs by
     /// `members` (an `msig`) and each slot's `sig` that signs by its own leaves (an `msig` member): what a replica's copy of a
     /// record is compared by with the home's, since a copy carries the tag of the replica registry's current version and
     /// everything else the home kept. For a signature verified first: a verified one's shape gives its kinds (a single key signs
@@ -470,7 +470,7 @@ fn arg_count(o: &serde_json::Map<String, serde_json::Value>, item: &str) -> Opti
     }
 }
 
-/// A call of an app's own contract quoted before its record is signed ([`AppCore::quote_app_call`], CLI-SDK-36): the review
+/// A call of an app's own contract quoted before its record is signed ([`AppCore::quote_app_call`], CLI-SDK-0036): the review
 /// of `prepare_app_call` with the signature empty, and the payer's quote from the gas rows (`None`: unquoted). It is no
 /// `NativeQuote`, so `Wallet::submit_native_send` does not take it; the signed record's call is `prepare_app_call`'s. The
 /// L1 data fee of an OP Stack chain, where it applies, is over the unsigned calldata (the signature's share not in it).
@@ -535,8 +535,8 @@ impl AppRelay {
 
 /// One registry record as [`AppCore::verify_app_record`] reads it: `(kind, keyData)` of `registrationOf`, an `msig`'s current
 /// structure with its `enabled` word (`None`: never updated) and `version`, the structures of the versions the record's tags
-/// name (`msigAt`, CTR-UA-74: [`tagged_versions`]) and its accepted bits (`msigStateOf.accepted`: acceptance is per slot and
-/// permanent, CTR-UA-37; each check masks them by the `enabled` word of the version it reads, the reader rule's step 4).
+/// name (`msigAt`, CTR-UA-0074: [`tagged_versions`]) and its accepted bits (`msigStateOf.accepted`: acceptance is per slot and
+/// permanent, CTR-UA-0037; each check masks them by the `enabled` word of the version it reads, the reader rule's step 4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Rec {
     kind: u16,
@@ -662,7 +662,7 @@ async fn records(
             } else {
                 rec.key_data.clone()
             };
-            // CTR-UA-74 step 4: the accepted bits as they are; the version a record names gives its `enabled` word
+            // CTR-UA-0074 step 4: the accepted bits as they are; the version a record names gives its `enabled` word
             rec.active = accepted;
             if depth < 2 {
                 if let Ok(m) = scaas_ua::ua_portable::MsigStructure::from_key_data(&structure) {
@@ -675,7 +675,7 @@ async fn records(
     Ok(out)
 }
 
-/// CTR-UA-74 (the reader rule): `msigAt` of each version the tags of `sig` name, the signer `id`'s (`signature`) and each signing
+/// CTR-UA-0074 (the reader rule): `msigAt` of each version the tags of `sig` name, the signer `id`'s (`signature`) and each signing
 /// `msig` member slot's (`MemberSig.sig`, at most 16), into `recs`: a kept record is judged at the version it names, never the
 /// current one. A tag that does not decode or names version 0 reads nothing (version 0 is the registration's structure); an
 /// answer that does not decode is unread (the verdict false).
@@ -703,7 +703,7 @@ async fn tagged_versions(
             }
         }
     }
-    // a quorum names at most 16 slots (CTR-UA-09): one read for each version named, at most 17
+    // a quorum names at most 16 slots (CTR-UA-0009): one read for each version named, at most 17
     want.sort_unstable();
     want.dedup();
     for (x, v) in want.into_iter().take(17) {
@@ -727,7 +727,7 @@ async fn tagged_versions(
     Ok(())
 }
 
-/// CTR-UA-74 step 6: the `(msig, version)`s `sig` of `id` names on `state` ([`scaas_ua::ua_portable::named_versions`]); none for
+/// CTR-UA-0074 step 6: the `(msig, version)`s `sig` of `id` names on `state` ([`scaas_ua::ua_portable::named_versions`]); none for
 /// a native id (no record); `None` when one does not decode.
 pub(crate) fn named_versions(
     id: &[u8; 32],
@@ -1024,7 +1024,7 @@ impl AppCore {
             .first()
             .map(|k| k.seed.clone())
             .ok_or(SdkError::Argument)?;
-        // one handle twice would wait on its own lock (controller call 2026-11-22, CLI-SDK-33): refused before any lock
+        // one handle twice would wait on its own lock (controller call 2026-11-22, CLI-SDK-0033): refused before any lock
         if ks
             .iter()
             .enumerate()
@@ -1161,7 +1161,7 @@ impl AppCore {
         aad: Vec<u8>,
         pt: Vec<u8>,
     ) -> Result<Vec<u8>, SdkError> {
-        // the plaintext the app core gave is wiped when it is dropped here (CLI-PQV-16 H1: an item's canonical JSON)
+        // the plaintext the app core gave is wiped when it is dropped here (CLI-PQV-0016 H1: an item's canonical JSON)
         let pt = zeroize::Zeroizing::new(pt);
         match &nonce {
             AppNonce::FromHandle(n) => self.with(&[&key, n], |s, hs| {
@@ -1354,7 +1354,7 @@ impl AppCore {
         Ok(self.wrap(&seed, h))
     }
 
-    /// The generic file seal (CLI-UAL-65, in every store): `file` framed to its power-of-two bucket and sealed under a fresh
+    /// The generic file seal (CLI-UAL-0065, in every store): `file` framed to its power-of-two bucket and sealed under a fresh
     /// file key (a `File` handle); the object is exactly bucket + 16 B. Above the platform's cap, or above what
     /// [`Self::open_file`] can hand back (`SecretBytes`, 16 MiB): `FileTooLarge`. The file is wiped when sealed.
     pub fn seal_file(&self, seed: &str, file: Vec<u8>) -> Result<AppSealedFile, SdkError> {
@@ -1389,7 +1389,7 @@ impl AppCore {
         SecretBytes::from_zeroizing(pt).map_err(ua)
     }
 
-    /// `file` sealed for Arweave in one `scaas-ua` call (CLI-SDK-21): a fresh file key, the object, its `ctSha256`, the upload
+    /// `file` sealed for Arweave in one `scaas-ua` call (CLI-SDK-0021): a fresh file key, the object, its `ctSha256`, the upload
     /// key from `account`'s app root key and the file key, the item of `signature_type` (2, 3 or 4) built, signed and verified;
     /// `url` = `ar://<id>` is known before any upload. `max_object`: the bundler profile's largest single request
     /// (`FileTooLarge` above its bucket, or above the platform's cap, or above what [`Self::open_file`] can hand back:
@@ -1481,7 +1481,7 @@ impl AppCore {
     }
 
     /// Prepares the PqVault record `typed_json` (EIP-712 JSON, never a digest) on `path` for `account`, PqVault's dedicated path
-    /// (owner 2026-11-22, CLI-PQV-12; `scaas-ua` `wallet::pqvault`), signed by [`AppPrepared::sign`] after its review (A-5): a
+    /// (owner 2026-11-22, CLI-PQV-0012; `scaas-ua` `wallet::pqvault`), signed by [`AppPrepared::sign`] after its review (A-5): a
     /// scope of PqVault's `app_id`, a primary type and `encodeType` of PqVault's records (`Argument`), the domain `DS_V` on the
     /// portable path or `DS_B` on the chain-bound one under `P_V` (`purpose` none or `P_V`; `AppDomainRefused`), the chain profile's
     /// checks of a chain-bound domain as [`Self::prepare_app_record`]'s. The generic call refuses every PqVault record.
@@ -1700,7 +1700,7 @@ impl AppCore {
 
     /// `key` wrapped to `recipient`'s KEM key at `kem_version` (spec §12.2, review K5): `kemKeyAt(recipient, kem_version)` read
     /// from the chain profile's registry at the chain profile's final block as a read that feeds a decryption (`Purpose::FeedsDecryption`,
-    /// ARCH-POS-15: a discovered node only under the majority option with at least three nodes), bounded; scheme 1 only
+    /// ARCH-POS-0015: a discovered node only under the majority option with at least three nodes), bounded; scheme 1 only
     /// (`KemCheck`); the KDF info's scheme byte and `keccak256(kemPk)` built below the SDK from that key, never the caller's.
     pub async fn kem_wrap(
         self: &Arc<Self>,
@@ -1805,7 +1805,7 @@ impl AppCore {
             .map(|v| v.is_some())
     }
 
-    /// [`Self::verify_pqvault_record`] with what CTR-UA-74 step 6 holds along a vault's chain: on a pass every `(msig, version)`
+    /// [`Self::verify_pqvault_record`] with what CTR-UA-0074 step 6 holds along a vault's chain: on a pass every `(msig, version)`
     /// the signature names ([`MsigVersion`]: an `msig` signer's tag and each signing `msig` member slot's; none for a single key
     /// or a native id); `None` on a refusal.
     pub async fn verify_pqvault_record_versions(
@@ -1872,7 +1872,7 @@ impl AppCore {
     /// `f` over the registry state of `id` on `chain` (its records, its members' and theirs, two levels), read at the
     /// chain profile's final block as a read that feeds a decryption; with `chain_bound`, the registry's domain too when `id` is a
     /// native id or an `msig` (a native member signs `UAAuth` in it); the `msig` structures of the versions `sig`'s tags name
-    /// (CTR-UA-74).
+    /// (CTR-UA-0074).
     pub(crate) async fn with_records<R>(
         &self,
         chain: &str,
@@ -1904,7 +1904,7 @@ impl AppCore {
             })
             .transpose()?;
         let members = |x: [u8; 32]| recs.get(&x).map(|r| (r.kind, r.key_data.clone()));
-        // CTR-UA-74: `msigAt` of the versions read (`None`: the current one; version 0 the first structure, every slot)
+        // CTR-UA-0074: `msigAt` of the versions read (`None`: the current one; version 0 the first structure, every slot)
         let msig_at = |x: [u8; 32], v: Option<u64>| {
             let r = recs.get(&x)?;
             match v {
@@ -1931,7 +1931,7 @@ impl AppCore {
     /// where the gas rows have the call's figure ([`Self::quote_app_call`]'s rows), the gas limit is the larger of the
     /// estimate and the rows' figure and the regular bound the rows' plus the estimate's excess over their figure (wave-2
     /// review B-1); without them (a contract of no class the factory records, a count above the rows' measured ones), or
-    /// without `signer` (a record another key signed), the estimate, whole (ARCH-POS-33's safe side).
+    /// without `signer` (a record another key signed), the estimate, whole (ARCH-POS-0033's safe side).
     pub async fn prepare_app_call(
         self: &Arc<Self>,
         chain: String,
@@ -1950,7 +1950,7 @@ impl AppCore {
     /// and its pieces, `PqTreeGas`; owner 2026-12-01, the tree-creation ruling). The gas limit is the larger of the estimate
     /// and (regular + state) × 1.05 (`PqGas::asked`, as the tree planner sizes it), the regular bound `regular` plus the
     /// estimate's excess over that figure (wave-2 review B-1: gas the figure does not describe is of unknown kind), held to
-    /// the caps as every quote (ARCH-POS-33 with a measured row); the figure's source `App`.
+    /// the caps as every quote (ARCH-POS-0033 with a measured row); the figure's source `App`.
     #[allow(clippy::too_many_arguments)]
     pub async fn prepare_app_call_measured(
         self: &Arc<Self>,
@@ -2010,7 +2010,7 @@ impl AppCore {
     }
 
     /// The gas rows' figure of a call of `entry` with the arguments `o` and calldata `data` to a contract of the factory class
-    /// `class`, its record signed by `signer` (CLI-SDK-36): the base row `(entry, "app_<class>", not fresh)` (wave-2 review
+    /// `class`, its record signed by `signer` (CLI-SDK-0036): the base row `(entry, "app_<class>", not fresh)` (wave-2 review
     /// B-3: rows keyed by the contract's class as the factory records it, never by the entry's name alone) and the signer's
     /// verify row on the chain's verify path (review X-1), the transaction row, in the lookup order chain → module →
     /// reference, with the margin; `None` without the rows, for a contract of no recorded class, for a count above the rows'
@@ -2060,13 +2060,13 @@ impl AppCore {
             len,
             &op,
         ) {
-            // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-33's estimate, whole
+            // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-0033's estimate, whole
             Err(SdkError::GasCountUnknown) => Ok(None),
             r => r,
         }
     }
 
-    /// The quote of a call of the app's own contract before its record is signed (CLI-SDK-36): `entry`, `args` and `payer` as
+    /// The quote of a call of the app's own contract before its record is signed (CLI-SDK-0036): `entry`, `args` and `payer` as
     /// [`Self::prepare_app_call`]'s (the payer checked first, `Argument` for one that is no native EVM key), the record's
     /// `UASig` in `args` empty (`keyData`, `signature` `0x`, no members), `signer` the key that will sign the record. Its gas
     /// from the gas tables alone, never a simulation (the simulation follows the signature, in `prepare_app_call`): the base
@@ -2141,11 +2141,11 @@ impl AppCore {
         })
     }
 
-    /// A signed record's call of the app's own contract relayed by the chain profile's gateways (CLI-PQC-18 F3, owner 2026-11-27: the
+    /// A signed record's call of the app's own contract relayed by the chain profile's gateways (CLI-PQC-0018 F3, owner 2026-11-27: the
     /// default path of a topic write, fee 0 allowed): `POST /v1/op {chain, op: {entry, contract: kind, token: contract, args,
     /// validUntil}}`, the same bytes to every gateway that announces the chain profile's chain (`kept_gateways`). `entry` and `args`
     /// as [`Self::prepare_app_call`]'s, checked the same way (`Argument`, `AppDomainRefused`); `kind` the node's contract kind,
-    /// `pqchat` only (the one app kind door A takes, NODE-GW-09; another: `Argument`); every `int8` sent as a JSON number (the
+    /// `pqchat` only (the one app kind door A takes, NODE-GW-0009; another: `Argument`); every `int8` sent as a JSON number (the
     /// job API's form, a `PqChat` vote), every other value as given; `validUntil` now plus the chain profile's validity window, a job
     /// field the record does not sign. Nothing is simulated here: the gateway simulates before it queues. [`AppRelay`]: whether
     /// a gateway queued it, each refusal by its code and detail, and how many gateways were unreachable (the same bytes may go
@@ -2158,7 +2158,7 @@ impl AppCore {
         entry: String,
         args: String,
     ) -> Result<AppRelay, SdkError> {
-        // NODE-GW-09: the one app kind a gateway's door takes
+        // NODE-GW-0009: the one app kind a gateway's door takes
         if kind != "pqchat" {
             return Err(SdkError::Argument);
         }
@@ -2214,7 +2214,7 @@ impl AppCore {
     }
 }
 
-/// A PqVault exit's review line (CTR-PQV-06, spec §9: applied at the head whenever it lands within 16 epochs of the epoch it
+/// A PqVault exit's review line (CTR-PQV-0006, spec §9: applied at the head whenever it lands within 16 epochs of the epoch it
 /// names; it cannot be withdrawn): a `PqVaultRemove` names epoch `nextEpoch - 1`, a `PqVaultLeave` its `epochId`. Other records:
 /// none. The typed JSON is parsed again by the call; a shape it refuses gives no line here.
 fn vault_exit_line(typed_json: &str) -> Option<ReviewField> {
@@ -2277,7 +2277,7 @@ impl AppCore {
     /// function's JSON ABI item (`view` or `pure`, its parameters named; `Argument` otherwise), `args` a JSON object of exactly
     /// its parameter names (as [`AppCore::prepare_app_call`]), read at the chain profile's final block. Bounded: the entry 64 KiB,
     /// the arguments 128 KiB, the answer 1 MiB, an output type nesting at most 16 levels (`Argument`). Always a read that
-    /// feeds a decryption (`Purpose::FeedsDecryption`, ARCH-POS-15: a discovered node only under the majority option with at
+    /// feeds a decryption (`Purpose::FeedsDecryption`, ARCH-POS-0015: a discovered node only under the majority option with at
     /// least three nodes; T26 B-17: the fail-closed default, never a caller's flag); [`Self::read_app_plain`] for a read
     /// that never feeds one. The answer: a JSON object of the outputs by name (an unnamed one by its index), tuples by their
     /// components' names, integers as decimal strings, bytes, addresses and fixed bytes as `0x` hex.

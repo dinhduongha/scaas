@@ -4,10 +4,10 @@
 //! the `proofSystemId` word says which verifier runs), the `pk` / ciphertext objects, the disclosure bundle and
 //! opening, and the precompile input. Every decoder accepts exactly one encoding (D15): fixed lengths, coefficients
 //! `< q` as `be8`, `fee` and `amount` `< 2^64` on every debit form (stricter than the relations, which read `amount`
-//! only for BURN), the `salt` word = 16 zero bytes ‖ salt (CTR-PQZ-19; pqz-core only hashes it, so this decoder is
+//! only for BURN), the `salt` word = 16 zero bytes ‖ salt (CTR-PQZ-0019; pqz-core only hashes it, so this decoder is
 //! where it is enforced), `auditorOn` equal to what the length says (op 1: 83,072 B auditor on = 1, 66,560 B off =
 //! 0; R6), the header words §7.7 / §7.5 fix to 0 for the form (`zero_words`), the opTag of the op, a known
-//! `proofSystemId` that serves the form (three-key spec K3-4: `PQZL_SPLIT_ID` serves only the split transfer, burn,
+//! `proofSystemId` that serves the form (three-key spec K3-0004: `PQZL_SPLIT_ID` serves only the split transfer, burn,
 //! refresh and the sender disclosure; `PQZL_ID` / `PQZH_ID` every other form and never the split transfer), and the
 //! disclosure `kind` word's low byte equal to the form's `OpeningKind` (T-36).
 //! For every accepted input `encode(parse(x)) == x`.
@@ -35,7 +35,7 @@ include!("sets.rs");
 
 /// the parameter set's name (`pqz-core/params/sets/<SET>`)
 pub const SET: &str = set::SET_NAME;
-/// q (CTR-PQZ-03; v3: 2^42 − 215)
+/// q (CTR-PQZ-0003; v3: 2^42 − 215)
 pub const Q: u64 = set::Q;
 /// ⌈log2(q − 1)⌉: `2^LOG2Q` is the smallest power of two ≥ q
 pub const LOG2Q: u32 = set::LOG2Q;
@@ -78,7 +78,7 @@ pub const H_SEND_COUNTER: usize = 11;
 pub const H_P: usize = 12;
 pub const H_VALID_UNTIL: usize = 13;
 pub const H_AUDITOR_ON: usize = 14;
-/// `shieldIn` (CTR-PQZ-12; `plainUsed` before 5h)
+/// `shieldIn` (CTR-PQZ-0012; `plainUsed` before 5h)
 pub const H_SHIELD_IN: usize = 15;
 /// the old name of [`H_SHIELD_IN`] (core L0 review O-14), kept for callers outside this tree
 pub const H_PLAIN_USED: usize = H_SHIELD_IN;
@@ -122,8 +122,8 @@ const fn nib(c: u8) -> u8 {
     }
 }
 
-/// PQZL's id at this set: keccak256 of set.toml's `pqzl_id` (gen_set.py, rust/set.rs; one id per set, CTR-PQZ-09 / D23;
-/// `.../mlwe-d64k<k>-q<log2q>l4/v7` since 2026-12-02; v6 was the three-key round's, 2026-11-13, K3-4b). The retired ids
+/// PQZL's id at this set: keccak256 of set.toml's `pqzl_id` (gen_set.py, rust/set.rs; one id per set, CTR-PQZ-0009 / D23;
+/// `.../mlwe-d64k<k>-q<log2q>l4/v7` since 2026-12-02; v6 was the three-key round's, 2026-11-13, K3-0004b). The retired ids
 /// (gen_set.py RETIRED: PQZL v2 `0x2e07e6ed…798c2f`, forgeable, F9 path B; v3 `0x8079d65b…16baef`; the per-set v4 of plan
 /// 5h Task 8d, v5 of the R0 review fix, v6 and split-v1 retired 2026-12-02; PQZH v1 `0x0a47a768…2fead4`, the per-set v2
 /// and v3, the STARK backup's) and every other set's
@@ -131,7 +131,7 @@ const fn nib(c: u8) -> u8 {
 pub const PQZL_ID: Word = set::PQZL_ID;
 /// the string `PQZL_ID` hashes (a test of pqzh-ligero recomputes the keccak256)
 pub const PQZL_LABEL: &str = set::PQZL_LABEL;
-/// PQZL's id of opening tokens at this set (three-key spec K3-4, `pqzOpening = true`; set.toml `pqzl_split_id`,
+/// PQZL's id of opening tokens at this set (three-key spec K3-0004, `pqzOpening = true`; set.toml `pqzl_split_id`,
 /// `.../split-v2`): the split transfer (`R_TXS`, [`SPLIT_FORMS`]), burn, refresh and the sender disclosure only; the
 /// same PQZL library and `MAX_PROOF`. Never the precompile's (OFFCHAIN tokens only); no op 7 under it.
 pub const PQZL_SPLIT_ID: Word = set::PQZL_SPLIT_ID;
@@ -147,7 +147,7 @@ pub const PQZH_ID: Word = set::PQZH_ID;
 /// the string `PQZH_ID` hashes
 pub const PQZH_LABEL: &str = set::PQZH_LABEL;
 pub const MAX_PROOF_PQZL: usize = 98_304;
-/// the set's (set.toml [pqzh_preset] max_proof): 262,144; `n2560-kmax16384` 327,680 (owner 2026-10-23, CTR-PQZ-10); 0 at a
+/// the set's (set.toml [pqzh_preset] max_proof): 262,144; `n2560-kmax16384` 327,680 (owner 2026-10-23, CTR-PQZ-0010); 0 at a
 /// set without PQZH
 pub const MAX_PROOF_PQZH: usize = set::MAX_PROOF_PQZH;
 /// the set's (set.toml max_input): `n2048-kmax1024` 393,216 (D5: 5 + 83,072 + 262,144 = 345,221 ≤ 393,216); every
@@ -169,7 +169,7 @@ fn known(id: &[u8]) -> bool {
     id == PQZL_ID || id == PQZL_SPLIT_ID || is_pqzh(id)
 }
 
-/// The forms `id` serves (K3-4): [`SPLIT_FORMS`] for `PQZL_SPLIT_ID`, [`FORMS`] for `PQZL_ID` and this set's PQZH id
+/// The forms `id` serves (K3-0004): [`SPLIT_FORMS`] for `PQZL_SPLIT_ID`, [`FORMS`] for `PQZL_ID` and this set's PQZH id
 /// (op 7 too: `built_legs`), none for another id.
 pub fn forms(id: &Word) -> &'static [Form] {
     if *id == PQZL_SPLIT_ID {
@@ -196,9 +196,9 @@ pub fn max_proof(id: &Word) -> Option<usize> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Form {
     Transfer,
-    /// transfer without the auditor (CTR-PQZ-24, D8)
+    /// transfer without the auditor (CTR-PQZ-0024, D8)
     Transfer0,
-    /// the split transfer of an opening token (`R_TXS`, three-key spec K3-4; `PQZL_SPLIT_ID` only): `Transfer`'s
+    /// the split transfer of an opening token (`R_TXS`, three-key spec K3-0004; `PQZL_SPLIT_ID` only): `Transfer`'s
     /// statement with `u_f` appended (the sender's `v_f` under its own randomness `(r_f, e1_f)`)
     TransferSplit,
     /// the split transfer without the auditor
@@ -223,7 +223,7 @@ pub const FORMS: [Form; 8] = [
     Form::DiscloseAuditor,
 ];
 
-/// the forms of `PQZL_SPLIT_ID` (K3-4: `R_TXS`, `R_BURN` / refresh, `R_DS`; no register, no receiver or auditor
+/// the forms of `PQZL_SPLIT_ID` (K3-0004: `R_TXS`, `R_BURN` / refresh, `R_DS`; no register, no receiver or auditor
 /// disclosure, no op 7)
 pub const SPLIT_FORMS: [Form; 5] = [
     Form::TransferSplit,
@@ -283,7 +283,7 @@ impl Form {
             }
         }
     }
-    /// PQZL witness bytes of the prover API (pqz.h; R3: not consensus). The split forms (R_TXS / R_TXS0, K3-4) add the
+    /// PQZL witness bytes of the prover API (pqz.h; R3: not consensus). The split forms (R_TXS / R_TXS0, K3-0004) add the
     /// sender's own `r_f` (int8) and `e1_f` (int16) after the leg's `r`, `e1`: pqz.h `PQZ_TXS_WIT_BYTES`
     pub const fn wit_len(self) -> usize {
         match self {
@@ -473,7 +473,7 @@ pub fn check_ct(b: &[u8]) -> Result<(), Reject> {
 }
 
 /// `R_REG`: `opTag ‖ proofSystemId ‖ message ‖ pk`. The 32-byte `message` is opaque to the relation and to this
-/// codec; on chain it binds the registration to chain, registry and the signing UA (UA-6, CTR-UA-30 (3), U13):
+/// codec; on chain it binds the registration to chain, registry and the signing UA (UA-6, CTR-UA-0030 (3), U13):
 /// `message = uaMessage(0x0142, POP, popDigest(ua, keyHash(0x0142, pk)))`, computed by the caller (`UARegistry`,
 /// `scaas-ua` `pqz_reg_message`); the self-test / probe vector keeps its fixed `keccak256("SCAAS-PQZ-SELFTEST-V1")`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -484,7 +484,7 @@ pub struct Register<'a> {
 }
 
 /// `R_TX` / `R_TX0` / `R_TXS` / `R_BURN` (BURN, REFRESH): §7.7 header ‖ `pk_f ‖ [pk_t] ‖ [pk_a] ‖ T ‖ u ‖ [v_t] ‖ v_f ‖
-/// [v_a] ‖ [u_f]` (`u_f` exactly on the split forms, K3-4: appended, earlier offsets unchanged).
+/// [v_a] ‖ [u_f]` (`u_f` exactly on the split forms, K3-0004: appended, earlier offsets unchanged).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Debit<'a> {
     pub form: Form,
@@ -666,14 +666,14 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
         return Err(Reject::ProofSystemId);
     }
     let split = id == PQZL_SPLIT_ID;
-    // op 1: the form by length (R6), each id its own pair (K3-4: the lengths never collide, pinned in the tests)
+    // op 1: the form by length (R6), each id its own pair (K3-0004: the lengths never collide, pinned in the tests)
     let form = match form {
         Form::Transfer if split && n == Form::TransferSplit0.stmt_len() => Form::TransferSplit0,
         Form::Transfer if split => Form::TransferSplit,
         Form::Transfer if n == Form::Transfer0.stmt_len() => Form::Transfer0,
         f => f,
     };
-    // K3-4: PQZL_SPLIT_ID serves SPLIT_FORMS only, the other ids FORMS only
+    // K3-0004: PQZL_SPLIT_ID serves SPLIT_FORMS only, the other ids FORMS only
     let id: &Word = id.try_into().map_err(|_| Reject::ProofSystemId)?;
     if !forms(id).contains(&form) {
         return Err(Reject::ProofSystemId);
@@ -1022,7 +1022,7 @@ pub fn parse_multi(stmt: &[u8]) -> Result<Multi<'_>, Reject> {
 
 /// Legacy (early audit 2026-12-02 PQH-2): the unpacked bundle `salt(16) ‖ u ‖ v_t ‖ [v_a] ‖ toUA(32)` of before P46, 16,688 B
 /// / 16,560 B without `v_a` at n2048-kmax1024. Not the contract's `R`, which holds every part in the stored form
-/// (CTR-PQZ-23; `pqz_ffi::opening::pack`); kept for the legacy opening rows of `negative.json` and the fuzz targets.
+/// (CTR-PQZ-0023; `pqz_ffi::opening::pack`); kept for the legacy opening rows of `negative.json` and the fuzz targets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LegacyBundle<'a> {
     pub salt: [u8; 16],
@@ -1091,7 +1091,7 @@ fn abi_tail(out: &mut Vec<u8>, b: &[u8]) {
     out.resize(out.len() + (32 - b.len() % 32) % 32, 0);
 }
 
-/// Legacy `opening = abi.encode(bytes bundle, bytes proof)` (§7.9 of before CTR-PQZ-14: the opening is now the proof alone).
+/// Legacy `opening = abi.encode(bytes bundle, bytes proof)` (§7.9 of before CTR-PQZ-0014: the opening is now the proof alone).
 pub fn legacy_opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
     let pad1 = bundle.len().div_ceil(32) * 32;
     let mut out = Vec::with_capacity(4 * 32 + pad1 + proof.len().div_ceil(32) * 32);

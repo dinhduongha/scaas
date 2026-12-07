@@ -2,17 +2,17 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """genesis-hash.py <chainspec.json> | --check: the genesis block hash (chain-uids.json's genesisHash) that Nethermind gives a
 Clique chainspec of the SCaaS testnet's shape, without a node, and the chain's chain_uid for the chainspec's chain id
-(chainUid, NET-ALL-22: keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), the word CHAIN_UID takes) (owner 2026-11-26: the move to chain id
+(chainUid, NET-ALL-0022: keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), the word CHAIN_UID takes) (owner 2026-11-26: the move to chain id
 22779 records the new genesis hash before the reset). Python stdlib and eth.py (Keccak-256, RLP); run with python3 -I.
 
 stateRoot: the Merkle Patricia trie over keccak256(address) -> RLP[nonce, balance, storageRoot, keccak256(code)], each
 storageRoot the trie over keccak256(slot) -> RLP(value) of the non-zero slots. Header: the fifteen pre-London fields with
 gasUsed 0 and the empty transaction / receipt tries, then baseFeePerGas (EIP-1559 from block 0), a zero hash in the
 withdrawalsRoot slot (EIP-4844 active at genesis and EIP-4895 not: what Nethermind writes, docs/networks/evm.md
-NET-EVM-02 traps), blobGasUsed 0 and excessBlobGas 0. Only that shape is validated (--check: reset 4's live genesis hash
+NET-EVM-0002 traps), blobGasUsed 0 and excessBlobGas 0. Only that shape is validated (--check: reset 4's live genesis hash
 reproduced); a chainspec with another set of header forks at its genesis timestamp (EIP-4895, EIP-4788, EIP-7685,
 EIP-7928 active, EIP-1559 or EIP-4844 not) is refused with GENESIS_SHAPE_NOT_VALIDATED. The chain id is no header field:
-only the header and the alloc move the hash (NET-ALL-25: a private chain's new genesis carries a unique extraData nonce);
+only the header and the alloc move the hash (NET-ALL-0025: a private chain's new genesis carries a unique extraData nonce);
 the chain id moves the derived chainUid.
 
 --check: the committed scaas-testnet/genesis.json (chain id 22779) gives its pinned hash; with the extraData nonce
@@ -42,7 +42,7 @@ EMPTY = keccak256(rlp(b""))
 
 
 def chain_uid(genesis, chain_id):
-    """NET-ALL-22: keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), as deploybook.chain_uid."""
+    """NET-ALL-0022: keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), as deploybook.chain_uid."""
     return "0x" + keccak256(b"scaas.chain-uid.v1" + _bytes(genesis) + int(chain_id).to_bytes(32, "big")).hex()
 
 

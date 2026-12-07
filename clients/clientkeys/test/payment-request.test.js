@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25b): the published payment request's typed record against
+// ZAP-0054 / PQP-0080 (plan 2026-12-05-pqz-anonymity-l2 Task 25b): the published payment request's typed record against
 // smartcontracts/vectors/ua/payment_request.json (forge reproduces the same rows, test/ua/PaymentRequest.t.sol).
 import { test } from "node:test";
 import assert from "node:assert/strict";

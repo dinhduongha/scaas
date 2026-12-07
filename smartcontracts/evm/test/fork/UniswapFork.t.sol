@@ -142,7 +142,7 @@ contract UniswapForkTest is Test {
         vm.makePersistent(ITokenModulesLike(tokImpl).modules());
         vm.createSelectFork(url, FORK_BLOCK);
         // The fork takes the block's own rules (Prague) over foundry.toml; the stack is built for Amsterdam
-        // (Glamsterdam, NET-EVM-06: a public chain gets it only after its fork), so the fork runs there.
+        // (Glamsterdam, NET-EVM-0006: a public chain gets it only after its fork), so the fork runs there.
         vm.setEvmVersion("amsterdam");
         assertEq(block.chainid, 1);
         ex = new UniswapExecutor(address(dex), V3_FACTORY, V3_POOL_INIT_CODE_HASH, POOL_MANAGER);
@@ -476,7 +476,7 @@ contract UniswapForkTest is Test {
     // ------------------------------------------------------------------ (4) a SCaaS token into its real v2 pair
 
     /// A real v2 TOK / WETH pair created on the fork (100 000 TOK, 50 WETH); alice sells 1000 TOK for WETH through
-    /// Router02. The DEX approves the router (both contracts, CTR-TOK-01); the allowance is 0 again after the route.
+    /// Router02. The DEX approves the router (both contracts, CTR-TOK-0001); the allowance is 0 again after the route.
     function test_fork_scaasTokenIntoRealV2Pair() public {
         address pair = IV2Factory(V2_FACTORY).createPair(address(tok), WETH);
         vm.prank(alice);

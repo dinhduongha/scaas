@@ -3,7 +3,7 @@
 //! fields, S5, V1, V2; its §13 O3 (b); feature `pqchat-records`). Each is a thin call of `scaas-ua`'s `pqchat_keys` on this
 //! scope's handles, in a scope that declared PqChat's prefix `scaas/pqchat/v1/` (`AppLabelRefused` otherwise). The SDK reads
 //! the member's KEM key (K2) and the signer's registry records (V1) at the chain profile's final block as reads that feed a
-//! decryption (CLI-PQC-13), and takes the sender, creator or author from the signing account, never from the caller. No entry
+//! decryption (CLI-PQC-0013), and takes the sender, creator or author from the signing account, never from the caller. No entry
 //! that signs takes a digest, typed data or a ciphertext of the caller's: the content and the info are sealed inside. A `file`
 //! content's key enters it inside `scaas-ua` and a received file opens there (T10b).
 //! Plaintexts leave as `SecretBytes` only. UNAUDITED.
@@ -176,7 +176,7 @@ fn secret(pt: zeroize::Zeroizing<Vec<u8>>) -> Result<SecretBytes, SdkError> {
     SecretBytes::from_zeroizing(pt).map_err(SdkError::Ua)
 }
 
-/// The `sealedInfo`'s fields listed in the review as request fields (CLI-PQC-04: the store list and the Matrix ids shown).
+/// The `sealedInfo`'s fields listed in the review as request fields (CLI-PQC-0004: the store list and the Matrix ids shown).
 fn info_review(info_json: &str, s: &mut PqChatPrepared) -> Result<(), SdkError> {
     let v = scaas_ua::wallet::bounded::json(info_json.as_bytes(), pk::PT_MAX, pk::JSON_DEPTH)?;
     crate::app_core::flatten_as("sealedInfo", &v, Source::Request, &mut s.review);
@@ -347,7 +347,7 @@ impl AppCore {
 
     /// S5: `content_json` canonicalised, padded and sealed at `pos` (the account's own chain at `header.counter`), then
     /// `PqChatMessage` signed by `account` (a single UA key: a native key or an `msig` `Argument`; the sender its UA), no
-    /// per-message review (CLI-PQC-04), the envelope under `k` with a random nonce, the payload.
+    /// per-message review (CLI-PQC-0004), the envelope under `k` with a random nonce, the payload.
     pub async fn pqchat_seal_message(
         self: &Arc<Self>,
         account: KeyRef,
@@ -382,7 +382,7 @@ impl AppCore {
     /// [`AppCore::pqchat_open_message`] gave): inside `scaas-ua` the content's `file` form checked (`PqChatContent`), then
     /// before any decryption the object's exact length (`FileLength`) and SHA-256 against its `ctSha256`
     /// (`FileHashMismatch`), then the tag, the frame and `sha256`; the key never leaves `scaas-ua`. Run on the user's action
-    /// for that file only; a failure is shown on the device only (ARCH-POS-13).
+    /// for that file only; a failure is shown on the device only (ARCH-POS-0013).
     pub fn pqchat_open_file(
         &self,
         content: Arc<SecretBytes>,
@@ -529,7 +529,7 @@ impl AppCore {
             .map(|v| v.is_some())
     }
 
-    /// [`Self::verify_pqchat_record`] with what CTR-UA-74 step 6 holds along a session's epochs: on a pass every `(msig, version)`
+    /// [`Self::verify_pqchat_record`] with what CTR-UA-0074 step 6 holds along a session's epochs: on a pass every `(msig, version)`
     /// the signature names ([`crate::app_core::MsigVersion`]: an `msig` signer's tag and each signing `msig` member slot's; none for
     /// a single key); `None` on a refusal.
     pub async fn verify_pqchat_record_versions(

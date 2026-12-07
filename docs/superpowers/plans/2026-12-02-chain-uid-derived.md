@@ -3,8 +3,8 @@
 **Status:** BUILT on branch `chain-uid-derived`: T1–T6, T7a, T7b, T9 (UNAUDITED; T7b on branch `chain-uid-t7b` under the
 owner's ruling of 2026-12-03, option (b): its first step's reads confirmed on public networks' answers recorded as test
 fixtures, the GRAM localnet end-to-end run later); T10, T11 and T12 (the owner's reset) open. Spec: [`2026-12-02-chain-uid-derived.md`](../specs/2026-12-02-chain-uid-derived.md) (revision 2). Rule:
-[NET-ALL-22](../../networks/README.md#NET-ALL-22), [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05),
-[NET-ALL-25](../../networks/README.md#NET-ALL-25); decision entries of 2026-12-02 (owner: yes). Branch `chain-uid-derived`, one
+[NET-ALL-0022](../../networks/README.md#NET-ALL-0022), [CTR-GEN-0005](../../contracts/README.md#CTR-GEN-0005),
+[NET-ALL-0025](../../networks/README.md#NET-ALL-0025); decision entries of 2026-12-02 (owner: yes). Branch `chain-uid-derived`, one
 worktree. Lands before the SCaaS mainnet (22777); every chain is test-only, no migration. UNAUDITED.
 
 ```text
@@ -23,7 +23,7 @@ non-EVM: genesisHash = sha256(label ‖ 0x00 ‖ identity), chainId = 0 (spec §
   `pqz-core/nethermind/chain/` are not such paths: T3 edits `genesis-hash.py`, `patch-chainspec.py` and `RUNBOOK.md`, and T1's
   `deploybook.py` imports `eth.py` from there.
 - Every task: its red test first (shown failing on the tree before the task, for its named reason), the change, the test green,
-  its mutants through `scripts/mutant_guard.py` (ARCH-POS-23; each mutant must be killed; one change at a time; the positive
+  its mutants through `scripts/mutant_guard.py` (ARCH-POS-0023; each mutant must be killed; one change at a time; the positive
   control green first), every pin it moves with old → new figures in the commit, `scripts/format.sh --check` over every language
   touched.
 - An inventory site the spec's §2 misses is added to the task that owns its file. The fixture tasks (T4, T6) begin with a grep
@@ -144,7 +144,7 @@ form `plain`), 312 B under that form's error line of 35,286 B (notice line 33,51
 runtime is above the ratchet or the line, the task applies the one lever the owner allowed (owner 2026-12-02), as a named step
 of its own commit with its size figures old → new for `OpenFactory` and for each library: the genesis comparison (or other
 `configureChain` code) moves into the linked external library `OpenFactoryLib`, which exists, or `OpenFactoryLib` is split into
-a further linked external library. [ARCH-POS-29](../../decisions.md#ARCH-POS-29) holds: every entry stays declared in the
+a further linked external library. [ARCH-POS-0029](../../decisions/ARCH-POS-0029.md) holds: every entry stays declared in the
 ABI, no `fallback()` routing, no body module. The step checks what a library move can change: `DELEGATECALL` storage (the
 library writes the factory's slots only through the factory's layout, the layout pins do not move), `msg.sender` and `this`
 inside the moved code, `BLOCKHASH` and `block.chainid` read in the factory's context, return data and the revert's bubbling
@@ -236,7 +236,7 @@ the derived word. The node e2e is not a T3 gate: the node still compares the raw
 
 - `clients/scaas-rpc/src/evm.rs`: `EvmPool::uid` derives `scaas_ua::chain_uid(block0, chain_id)` with the pool's configured chain
   id and compares it with the pin; the refusal reads "RPC block 0 {g} with chain id {id} derives {w}, not chain_uid {p}" and, when
-  `p == g`, adds "the pin is the raw block 0 hash; chain_uid is the derived word (NET-ALL-22)"; no pin: the derived word is the
+  `p == g`, adds "the pin is the raw block 0 hash; chain_uid is the derived word (NET-ALL-0022)"; no pin: the derived word is the
   chain's. `same_chain` derives the endpoint's block 0 before comparing it with the pin or with the word `uid` kept; with
   neither, its third source stays raw against raw (the endpoint's block 0 and endpoint 0's), all after its existing
   `eth_chainId` comparison: the chain id is the configured one, which the endpoint's `eth_chainId` must equal first (spec §6).
@@ -281,7 +281,7 @@ Gates: `scaas-rpc` `capped cargo test` (all features as CI runs them) and `cargo
 `scaas-node` `capped cargo test` alone (6 GB) and clippy; `cargo test --test e2e -- --ignored` locally on anvil, against a T3
 deploy; `scaas-pqz-verifier` `capped cargo test`.
 
-## T5 — reference readers (CLI-UAL-32 R2)
+## T5 — reference readers (CLI-UAL-0032 R2)
 
 `clients/ua-rs/src/bin/pqz-read.rs` `configured()` and `clients/zether-prover/src/bin/zether-read-balance.rs` `configured()`:
 `eth_chainId` = `--chain-id` and `chain_uid(block 0, chain id)` = `--chain-uid`, else "R2: the derived chain_uid of block 0 and
@@ -317,7 +317,7 @@ signature). Known sites: `scaas-sdk` (`tests/common/fake_chain.rs` and its users
 `tests/cli.rs`). Red first: each suite fails after T4 (the pool now refuses a raw pin), green after. Gates: `python3 scripts/check_test_features.py`; each crate's
 `capped cargo test` with CI's features and clippy (the SDK's vector-pinned suites must run, not be skipped: their test
 counts before → after in the commit; the test counts of the three no-`evm` steps, "vault and file store only", "without
-evm" and "Arweave without evm", unchanged, before → after); the Dart binding test; the anvil-backed tests (opt-in, ARCH-POS-32) locally.
+evm" and "Arweave without evm", unchanged, before → after); the Dart binding test; the anvil-backed tests (opt-in, ARCH-POS-0032) locally.
 
 ## T7a — SDK non-EVM profiles: Soroban, Solana, NEAR, Algorand
 
@@ -340,7 +340,7 @@ evm" and "Arweave without evm", unchanged, before → after); the Dart binding t
   `family_params: None` is refused (`Argument`); the check is compiled whatever family features are on; two profiles with one
   `chain_uid` are refused (`Argument`).
 - Doc comments (`lib.rs` 274–293, 551, 572, `config.rs` 72, 163–165, `wallet/families/solana.rs` 3);
-  `docs/clients/scaas-sdk.md` (CLI-SDK-15, with a Change entry in `decisions.md` for the `FamilyParams` shape) and the SDK
+  `docs/clients/scaas-sdk.md` (CLI-SDK-0015, with a Change entry in `decisions.md` for the `FamilyParams` shape) and the SDK
   spec's chain-profile rule and Solana cross-check sentence (specified, not built: the SDK has no Solana import or self-relay,
   so there is no such code to change).
 
@@ -353,7 +353,7 @@ are refused (31 and 33 bytes, hex in a base58 field, base58 in Algorand's base64
 without its separator; chain id 1 instead of 0; Soroban compared without the derivation; the exact-32 check loosened; the
 duplicate-word check removed. Gates: `capped cargo test --test chain_uid` in `ua-rs`, the KAT readers of T1 and T5 again (the
 file moved); SDK `capped cargo test` per family feature as CI, clippy, the binding builds CI runs, the family localnet e2e for
-these four (machine only, ARCH-POS-32).
+these four (machine only, ARCH-POS-0032).
 
 ## T7b — SDK non-EVM profiles: Sui, Cosmos, Aptos, GRAM
 
@@ -382,7 +382,7 @@ the GRAM localnet end-to-end run (MyLocalTon or a v2 shim) comes later and is no
 - `scaas-rpc` probes: Cosmos compares the block hash at the profile's `initial_height` (never an assumed 1) on both lists,
   `impl Probe for Cosmos` (CometBFT, hex) and `impl Probe for Rest` (REST, base64), as 32 decoded bytes, and GRAM the
   zero-state id (v2 `getMasterchainInfo` → `init`) with the configured identity, where the endpoint serves them (an endpoint that does not: the profile
-  constant, CLI-RPC-03's rule; the existing `node_info.network` and Sui `chainIdentifier` probes stay). The identity is an
+  constant, CLI-RPC-0003's rule; the existing `node_info.network` and Sui `chainIdentifier` probes stay). The identity is an
   optional setter on the family client: the node's adapters (`adapters/cosmos.rs` 704, `adapters/ton.rs` 1600) set none and do
   not change. Doc comments (`lib.rs` 595, `config.rs` 179–185, `wallet/families/sui.rs` 3).
 
@@ -403,23 +403,23 @@ runs for a docs-only change.
 
 ## T9 — docs
 
-As each task lands: its sentences marked SPECIFIED become BUILT with the commit — NET-ALL-22 (the EVM rule with T1–T4; each
-non-EVM row with T7a or T7b, a row not yet built stays SPECIFIED), NET-ALL-25, CTR-GEN-05, CTR-TOK-29, NET-EVM-05, NET-EVM-13,
-NODE-GW-07, `store.md`, `submit-lanes.md`, `ops.md` (the PQZ profile check and the operator note), CLI-UAL-32, CLI-APP-22,
-`scaas-rpc.md` (the EVM line, and the Cosmos and GRAM probes with T7b), `ton.md` (NET-TON-11, with T7b), `scaas-sdk.md`
-(CLI-SDK-15 names which families are built), `accounts.md`, `settlement.md`,
-`pq-zero-knowledge.md`, `zether.md`, `hedera.md`, `solana.md` (NET-SOL-01), `pqchat-core.md`, `architecture.md`,
+As each task lands: its sentences marked SPECIFIED become BUILT with the commit — NET-ALL-0022 (the EVM rule with T1–T4; each
+non-EVM row with T7a or T7b, a row not yet built stays SPECIFIED), NET-ALL-0025, CTR-GEN-0005, CTR-TOK-0029, NET-EVM-0005, NET-EVM-0013,
+NODE-GW-0007, `store.md`, `submit-lanes.md`, `ops.md` (the PQZ profile check and the operator note), CLI-UAL-0032, CLI-APP-0022,
+`scaas-rpc.md` (the EVM line, and the Cosmos and GRAM probes with T7b), `ton.md` (NET-TON-0011, with T7b), `scaas-sdk.md`
+(CLI-SDK-0015 names which families are built), `accounts.md`, `settlement.md`,
+`pq-zero-knowledge.md`, `zether.md`, `hedera.md`, `solana.md` (NET-SOL-0001), `pqchat-core.md`, `architecture.md`,
 `integration-odoo-example.md`, the SDK spec's note; the decision entries' status (the three Changes of 2026-12-02 and the pointer
 lines under the entries they name) becomes BUILT with the commits; `smartcontracts/vectors/README.md`; `COMPLETED.md`.
 `python3 scripts/docs_check.py check` and `paths` 0 errors, `python3 scripts/test_docs_check.py`.
 
 ## T10 — review
 
-The `scaas-review` skill, every dimension of `docs/review.md` §5 (ARCH-POS-22): one area per layer touched (contracts, deploy
+The `scaas-review` skill, every dimension of `docs/review.md` §5 (ARCH-POS-0022): one area per layer touched (contracts, deploy
 scripts, node and `scaas-rpc`, SDK, reference readers), a cross-layer area (every producer and checker agrees on the word, the
 KAT read everywhere), a cryptography area (the encoding, domain separation of the tag, the family label's collision argument), an
 adversarial area (a sibling chain with one genesis and another chain id, a pruned RPC, a forged `CHAIN_UID`, a configured factory
-on a chain without a provable genesis, a raw pin). Reviewers per ARCH-POS-36: a fresh Fable agent, never the writer; Codex only
+on a chain without a provable genesis, a raw pin). Reviewers per ARCH-POS-0036: a fresh Fable agent, never the writer; Codex only
 when the owner asks. Re-review after every fix round until no P0, P1 or P2 is open.
 
 ## T11 — round-end matrix

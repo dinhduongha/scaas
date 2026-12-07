@@ -1,16 +1,16 @@
 # QR payloads in SCaaS clients: design
 
 **Status:** SPECIFIED or PLANNED per section; nothing built. A frame written now, built after the pre-freeze tag and before
-the freeze (owner 2026-11-28). Its rules are [CLI-QR-01](../../decisions.md#CLI-QR-01) to
-[CLI-QR-08](../../decisions.md#CLI-QR-08) in decisions.md; this spec carries the design, the figures, the reasons and the
-owner's questions and rulings (§12). Sources: the payment references and PayMeta ([metatx §6](../../contracts/metatx.md#CTR-MTX-03),
-[CTR-MTX-26](../../contracts/metatx.md#CTR-MTX-26)), the payee self-relay row ([metatx §12](../../contracts/metatx.md#payers)),
-the hand-off object ([SDK spec §27.5](2026-11-17-scaas-sdk.md), [CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09), as built in
+the freeze (owner 2026-11-28). Its rules are [CLI-QR-0001](../../decisions/CLI-QR-0001.md) to
+[CLI-QR-0008](../../decisions/CLI-QR-0008.md) in decisions.md; this spec carries the design, the figures, the reasons and the
+owner's questions and rulings (§12). Sources: the payment references and PayMeta ([metatx §6](../../contracts/metatx.md#CTR-MTX-0003),
+[CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026)), the payee self-relay row ([metatx §12](../../contracts/metatx.md#payers)),
+the hand-off object ([SDK spec §27.5](2026-11-17-scaas-sdk.md), [CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009), as built in
 `clients/scaas-sdk/src/wallet/handoff.rs`), the CLI's hand-off blob ([scaas-cli.md §2](../../clients/scaas-cli.md)), the review
-and sign-after-confirm rules ([CLI-SDK-35](../../decisions.md#CLI-SDK-35), [CLI-SDK-36](../../decisions.md#CLI-SDK-36),
-[CLI-PQV-18](../../clients/pqvault-core.md#CLI-PQV-18)), the hidden receive QR
-([CLI-SGN-14](../../clients/signers-clientkeys.md#CLI-SGN-14)), the link channel
-([CLI-UAL-12](../../clients/ua-libraries.md#CLI-UAL-12)), the typed structs (`smartcontracts/vectors/typed/typed_ops.json`) and
+and sign-after-confirm rules ([CLI-SDK-0035](../../decisions/CLI-SDK-0035.md), [CLI-SDK-0036](../../decisions/CLI-SDK-0036.md),
+[CLI-PQV-0018](../../clients/pqvault-core.md#CLI-PQV-0018)), the hidden receive QR
+([CLI-SGN-0014](../../clients/signers-clientkeys.md#CLI-SGN-0014)), the link channel
+([CLI-UAL-0012](../../clients/ua-libraries.md#CLI-UAL-0012)), the typed structs (`smartcontracts/vectors/typed/typed_ops.json`) and
 the PQZ and Zether sizes ([pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md), the Zether prover's vectors). No
 contract or contract byte format changes. Reviewed by Fable on 2026-11-28 (four areas: format, cross-layer clients, security, cryptography); every P1 and P2 is fixed
 in this revision or put to the owner (§12; Q1 to Q7 ruled 2026-11-28); P3s left open: the taxed-token request (§3.2), a component doc
@@ -38,7 +38,7 @@ to the owner ruled the same day (§12 Q8). UNAUDITED.
 
 **SPECIFIED.** A QR code in SCaaS is a transport for data the SDK already has a typed form of: a receive request, a payment
 request, a signed operation handed to the party that submits it, and the public half of a device link. One versioned, typed
-format, in one crate, is shared by scaas-app, `scaas-tui` and the CLI ([CLI-QR-01](../../decisions.md#CLI-QR-01)). A QR adds
+format, in one crate, is shared by scaas-app, `scaas-tui` and the CLI ([CLI-QR-0001](../../decisions/CLI-QR-0001.md)). A QR adds
 no new authority: whatever a scanned payload asks for is reviewed, quoted and confirmed exactly as the same operation typed by
 hand, and a signed operation in a QR is judged by the hand-off import's checks.
 
@@ -50,18 +50,18 @@ Changes to earlier frames, by the owner's ruling of 2026-11-28:
 - The TUI spec's non-goal "No QR codes" ([TUI spec §1](2026-11-17-scaas-tui.md)) is lifted for the payloads here (§8.5).
 - The CLI's "no other offline format" (owner 2026-11-27, CLI spec Q3) reads "no offline format but the hand-off blob, in its
   JSON form or in the QR forms of this spec" ([scaas-cli.md §2](../../clients/scaas-cli.md), the CLI spec, the Change under
-  CLI-SDK-17 in decisions.md).
+  CLI-SDK-0017 in decisions.md).
 - The payee self-relay rows' "QR (EIP-681-style) tooling" ([metatx §12](../../contracts/metatx.md#payers),
   [integration.md](../../integration.md)) is this spec, not EIP-681.
 - The SDK spec's registration blob "passed out of band (a QR code, a message)" (§7) has no QR form (§3.5).
 
 Changed by the owner's ruling on §12 Q7 (2026-11-28): the SDK's refusal to import a confidential operation (SDK spec §27.5 (g) 9,
-CLI-SDK-33 (49) (c), `ImportKindRefused`) is lifted for scan and submit only, and the hand-off blob's JSON cap rises from
-256 KiB to 1 MiB, when built (§6; recorded under CLI-SDK-32 as a pointer).
+CLI-SDK-0033 (49) (c), `ImportKindRefused`) is lifted for scan and submit only, and the hand-off blob's JSON cap rises from
+256 KiB to 1 MiB, when built (§6; recorded under CLI-SDK-0032 as a pointer).
 
 ## 2. The crate `scaas-qr`
 
-**SPECIFIED** (owner 2026-11-28, [CLI-QR-01](../../decisions.md#CLI-QR-01)). A crate of its own, `clients/scaas-qr`, in two
+**SPECIFIED** (owner 2026-11-28, [CLI-QR-0001](../../decisions/CLI-QR-0001.md)). A crate of its own, `clients/scaas-qr`, in two
 layers:
 
 | Layer | Holds | Depends on | Built for |
@@ -82,8 +82,8 @@ core alone runs in CI (§11).
 
 **What the crate does not do.** It signs, verifies, encrypts and decrypts nothing. Its hashes (`keccak256` for the part
 binding and the bulk pins, SHA-256 and CRC-32 inside the fountain coder) are integrity checks of the transport over public
-bytes: an exception to the letter of [CLI-SDK-01](../../clients/scaas-sdk.md#CLI-SDK-01) ("every hash a byte format fixes stays
-in `ua-rs`") recorded in CLI-QR-01. They are never the guard: the guard is `ua-rs`'s rebuild of every signed digest from the
+bytes: an exception to the letter of [CLI-SDK-0001](../../clients/scaas-sdk.md#CLI-SDK-0001) ("every hash a byte format fixes stays
+in `ua-rs`") recorded in CLI-QR-0001. They are never the guard: the guard is `ua-rs`'s rebuild of every signed digest from the
 assembled payload and the check of every signature (§5.2 (3)), which always runs.
 
 **Candidate crates** (PLANNED; each pinned exactly at its newest release at least 14 days old when the crate is built, and
@@ -105,7 +105,7 @@ their manifests declare them, checked again by `cargo deny` against the SDK's al
 
 ## 3. Payload kinds
 
-**SPECIFIED** ([CLI-QR-02](../../decisions.md#CLI-QR-02)) for `receive`, `pay-request` (its payer optional), `signed-op`
+**SPECIFIED** ([CLI-QR-0002](../../decisions/CLI-QR-0002.md)) for `receive`, `pay-request` (its payer optional), `signed-op`
 (confidential operations included, §6) and `link`; PLANNED only where marked. A payload is one **info part**, followed by the
 **signature parts** and **bulk parts** the info part declares (§5, §6):
 
@@ -131,7 +131,7 @@ is the payer's, so the receiver matches it by `payNo` alone, through the `Paymen
 `UAPaymentSettled` of the same `payId` (a path [integration.md](../../integration.md) gains when built), never by the
 `(token, payer, payee, entryRef)` key of a payment request. The receive payload stays hidden in every form (the symbol, both URI
 forms of §4.1, the EIP-681 export of §8.1) for an account without a backup while the backup switch is on
-([CLI-SGN-14](../../clients/signers-clientkeys.md#CLI-SGN-14)).
+([CLI-SGN-0014](../../clients/signers-clientkeys.md#CLI-SGN-0014)).
 
 **scaas-app's default build** (no SDK, no SCaaS signing) shows a `receive` with `to_address` for a native account it holds,
 and scans only such a `receive`, in the symbol or either URI form: it maps the chain pair to a chain by the chain-key table of its
@@ -140,8 +140,8 @@ review before its own confirm. Every rule of §9 holds there except the SDK's re
 
 ### 3.2 `pay-request`
 
-A payee's request, in the named fields of [CTR-MTX-03](../../contracts/metatx.md#CTR-MTX-03) and
-[CTR-MTX-26](../../contracts/metatx.md#CTR-MTX-26): the chain pair (§4.3), `token`, `to` (the payee id, `bytes32`), `amount`,
+A payee's request, in the named fields of [CTR-MTX-0003](../../contracts/metatx.md#CTR-MTX-0003) and
+[CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026): the chain pair (§4.3), `token`, `to` (the payee id, `bytes32`), `amount`,
 `meta` (`salt`, `pay_no`, `save`, `schema`, `body`), `valid_until` (the request's `issued_valid_until`), optionally `payer` (the
 payer's subject id, `bytes32`, the payer the request is for; without it anyone may pay it, owner 2026-11-28), and optionally
 `relayer`, a **hint** (owner 2026-11-28): the relayer the payee suggests, e.g. one it hired to pay the gas, or
@@ -162,11 +162,11 @@ necessarily the payee's: bound to a relayer a man in the middle chose, a payment
 redirected, since every other field is signed.
 
 **Without `payer`** the request is the payee's to reconcile (owner 2026-11-28, Q2): it is matched on `(token, payee, entryRef)`
-over every payer ([CTR-MTX-03](../../contracts/metatx.md#CTR-MTX-03)'s payer-less case), and a stranger's payment then counts.
+over every payer ([CTR-MTX-0003](../../contracts/metatx.md#CTR-MTX-0003)'s payer-less case), and a stranger's payment then counts.
 A `pay-request` on a confidential token is `QrConfidentialAmount` (its `amount` is required), as §3.1 judges it.
 
 **No payee-fee settlement** (owner 2026-11-28, §12 Q8). The QR formats carry no payee-fee settlement
-([CTR-MTX-05](../../contracts/metatx.md#CTR-MTX-05), `mtxPayWithPayeeFee`): a `pay-request` has no fee-mode field, and
+([CTR-MTX-0005](../../contracts/metatx.md#CTR-MTX-0005), `mtxPayWithPayeeFee`): a `pay-request` has no fee-mode field, and
 `Qr::pay_request` and `Qr::sign_pay_request` refuse a request whose terms say the payee pays the token fee (the integration's
 `fee_paid_by_payee`, `payee_fee_amount`) with `QrPayeeFeeRefused`; on import, a `pay-request` envelope holding such terms
 (`fee_paid_by_payee`, `payee_fee_amount` or `payee_fee`) is `QrPayeeFeeRefused`, named before the unknown-field check. The
@@ -190,7 +190,7 @@ request with and without `payer` gives two digests. A present `payer` or `relaye
 family's zero address) is `QrNotCanonical`, so absent and zero stay one to one. The signature covers the relayer hint: a hint
 swapped on a signed request fails the signature. It is signed by the payee's UA through `ua-rs` under a new off-chain purpose
 `scaas.ua.purpose.pay-request.v1` (outside every contract's purpose list, as the seal purpose is,
-[CLI-SGN-44](../../clients/signers-clientkeys.md)), in a fixed domain (name `SCaaS payment request`, version `1`, `chainId` the
+[CLI-SGN-0044](../../clients/signers-clientkeys.md)), in a fixed domain (name `SCaaS payment request`, version `1`, `chainId` the
 pair's chain id, 0 on a family whose profile has none, where the struct's `chainUid` names the chain alone; no
 `verifyingContract`), so no contract computes this digest under any purpose it accepts. The signer must be `to`; a signature by another id is `QrSignatureInvalid`. It is verified as §5.2 (3)
 states for every signer class; a payee whose signature cannot be checked here (a contract account, a key only the registry
@@ -244,9 +244,9 @@ key: a page that says "scan to sign in" could show an attacker's offer. A `link`
 new device" flow the user started on the existing device: in any other scanner mode, and from a file, a picked image, a paste
 or a URI, it is `QrSourceRefused`; "camera" means live frames only, and the source is an input of the SDK's call that the
 front-end's flow sets, never inferred by the format core. A scanned `link` ends in a confirm of its own, which says that the
-scanned device will receive the whole wallet, before `link_seal` runs; an offer whose start time lies outside CLI-UAL-12's link
+scanned device will receive the whole wallet, before `link_seal` runs; an offer whose start time lies outside CLI-UAL-0012's link
 window on the scanner's clock is `QrExpired`. A camera-less client (the TUI, the CLI) takes no `link` by QR. This keeps
-[CLI-UAL-12](../../clients/ua-libraries.md#CLI-UAL-12): the authentication is the user's act of scanning their own device's
+[CLI-UAL-0012](../../clients/ua-libraries.md#CLI-UAL-0012): the authentication is the user's act of scanning their own device's
 screen in that flow.
 
 ### 3.5 Not payloads
@@ -259,7 +259,7 @@ rebuild by `ua-rs` refuses any field the struct does not have, so a secret has n
 
 ## 4. The canonical form
 
-**SPECIFIED** ([CLI-QR-02](../../decisions.md#CLI-QR-02)).
+**SPECIFIED** ([CLI-QR-0002](../../decisions/CLI-QR-0002.md)).
 
 ### 4.1 Bytes and URI
 
@@ -281,7 +281,7 @@ slot, no bulk; never a `signed-op` or a `link`), its token is not confidential (
 value) consists of URI unreserved characters only, `A–Z a–z 0–9 - . _ ~`, and is not the word `native`. Otherwise it has no
 readable form: an export asking for one is `QrNoReadableForm`, never a stripped or an escaped text (a signed request; a Cosmos
 `ibc/…` denom, a Move type `0x2::sui::SUI`, a Stellar `CODE:ISSUER`, a TON address in its user-friendly form with `/` or `+`).
-A text keeps the family's canonical form as it is ([NET-ALL-16](../../networks/README.md#NET-ALL-16): base58, strkeys and bech32
+A text keeps the family's canonical form as it is ([NET-ALL-0016](../../networks/README.md#NET-ALL-0016): base58, strkeys and bech32
 are never case-folded; EVM hex is lower case as §4.3 states). The form has no percent-escape: a `%`, a `+` or any other byte
 outside the set is `QrNotCanonical`.
 
@@ -291,7 +291,7 @@ outside the set is `QrNotCanonical`.
   `&`, each at most once, in the order of the table below, only those present; an empty value (`body=`) never appears.
 - **Chain keys.** The format core's readable calls take the chain-key table as an input, `ChainKeys { version, rows }`, each row
   `(key, family, chain_id, chain_uid)`, `chain_id` absent on a family whose profile has none (§4.3). The SDK passes its
-  release's table, built from its pinned chain profiles ([CLI-SDK-15](../../clients/scaas-sdk.md#CLI-SDK-15); on the EVM the
+  release's table, built from its pinned chain profiles ([CLI-SDK-0015](../../clients/scaas-sdk.md#CLI-SDK-0015); on the EVM the
   rows equal `key`, `chainId` and `chainUid` of `smartcontracts/evm/chain-uids.json`); the vectors pin one version (§10) and the
   JS reference reads the same file. In one version a key names exactly one pair and a pair exactly one key (a table with a
   duplicate either way is refused when loaded), so decoding maps `<chain>` to the pair and re-encoding maps the pair back to the
@@ -364,7 +364,7 @@ and pinned by the vectors (§10), with these types:
 | `text` | text string | short names (`kind`, `slot`, a pin path); at most 64 bytes |
 | `bool` | `true` / `false` | `save` |
 
-Every info part carries `kind` and, except `link`, the **chain pair** of [NET-ALL-25](../../networks/README.md#NET-ALL-25):
+Every info part carries `kind` and, except `link`, the **chain pair** of [NET-ALL-0025](../../networks/README.md#NET-ALL-0025):
 `chain_uid` (`bytes32`) and `chain_id` (`uint`), the latter present exactly when the family's chain profile names a chain id
 (`ChainProfile.chain_id`: the EVM, Hedera) and absent elsewhere, where `chain_uid` is the chain's whole identity. A payload is
 bound to one chain: a pair that is not the active profile's (either half differing, `chain_id` missing where the profile has one
@@ -387,7 +387,7 @@ as a parameter.
 
 ## 5. Size: the split by meaning
 
-**SPECIFIED** (owner 2026-11-28, [CLI-QR-04](../../decisions.md#CLI-QR-04)).
+**SPECIFIED** (owner 2026-11-28, [CLI-QR-0004](../../decisions/CLI-QR-0004.md)).
 
 ### 5.1 What one QR holds
 
@@ -430,7 +430,7 @@ When a payload does not fit one QR, it is split by meaning first, never cut blin
    ends with a declared part missing is `QrIncomplete`, naming what is missing. The binding hash is consistency, not
    authentication: anyone who rewrites the info part rewrites it too. What cannot be changed unnoticed is what the
    signatures cover; every review row outside them (`signer`, `signer_kind`, `ids`, the part counts, `bulk_at`) carries the
-   source "request" ([CLI-SDK-35](../../decisions.md#CLI-SDK-35)).
+   source "request" ([CLI-SDK-0035](../../decisions/CLI-SDK-0035.md)).
 3. **The scanner never trusts a digest field.** For each slot, the SDK has `ua-rs` rebuild the digest from the info part's
    fields with the signer's own builder and refuses a different `digest` (`QrDigestMismatch`); it then checks the assembled
    signature against what that signer's key really signs, before it offers to submit (`QrSignatureInvalid`):
@@ -439,7 +439,7 @@ When a payload does not fit one QR, it is split by meaning first, never cut blin
      verifies over `ua-rs`'s UA message for (the kind, the entry's purpose, `PURPOSE_METATX` or `PURPOSE_METATX_CANCEL`, the
      profile's registry domain, `signer`, the digest);
    - a UA whose key or kind the registry holds, an `msig` (derived or registered), an ERC-1271 contract account: the kind and
-     key are read from the registry through the profile's RPC list ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)), never from
+     key are read from the registry through the profile's RPC list ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), never from
      the payload, then verified as above where `ua-rs` can; where it cannot, the chain's simulation from the payer is the
      check, as the hand-off import states, and the review says which check ran.
    This adds local checks before the import's simulation; it removes none.
@@ -453,7 +453,7 @@ When a payload does not fit one QR, it is split by meaning first, never cut blin
 
 ### 5.3 Signature parts per signer kind
 
-At level L, with the key data a derived UA carries in its UASig ([CTR-UA-36](../../contracts/accounts.md#CTR-UA-36)); a UA
+At level L, with the key data a derived UA carries in its UASig ([CTR-UA-0036](../../contracts/accounts.md#CTR-UA-0036)); a UA
 whose key the registry holds sends no key data and needs fewer parts. Key and signature sizes from
 [key-schemes.md](../../networks/key-schemes.md) and FIPS 204 / 205; the counts hold with headroom for the 128-byte header.
 
@@ -496,7 +496,7 @@ The LT code's own patents were filed in 1998 to 2002; no live claim is known to 
 ## 6. Proofs and ciphertexts
 
 **SPECIFIED** (owner ruling 2026-11-28, §12 Q7), built with the crate; the rule below
-([CLI-QR-05](../../decisions.md#CLI-QR-05)). A `signed-op` whose operation carries a zero-knowledge proof or ciphertexts (a PQZ
+([CLI-QR-0005](../../decisions/CLI-QR-0005.md)). A `signed-op` whose operation carries a zero-knowledge proof or ciphertexts (a PQZ
 or a Zether operation) is the funds' owner's: **the owner's client makes the proof and signs**, holding the keys; the partner
 who scans it only relays and pays the gas. The partner computes nothing secret, holds no key of the owner's and decrypts
 nothing (§9).
@@ -598,7 +598,7 @@ For class (c), the QR forms carry the info part and the signature parts only; th
 (`.scaasbulk`, §8.1; the CLI's `--bulk <file>`), or as an attachment in a PqChat or Matrix conversation. Integrity is the pins
 alone, whatever the channel: a bulk that does not match is refused, and the operation stays reviewable (and refusable) from the
 info part while its bulk is missing. The Arweave store is PLANNED as a channel: it needs an unsealed public upload and a read
-checked by the pins in the SDK (today's calls seal an app core's file and check SHA-256, [CLI-SDK-21](../../clients/scaas-sdk.md)),
+checked by the pins in the SDK (today's calls seal an app core's file and check SHA-256, [CLI-SDK-0021](../../clients/scaas-sdk.md)),
 the operator payer for objects above 64 KiB, and a fetch only on the user's action, bounded by the pinned lengths while it
 streams; until then the info part names no locator, never an `http` URL. A bulk put on a public store is public before the
 operation lands, and with an unbound relayer the info part plus that bulk lets anyone land it. The relayer stays the signer's
@@ -608,7 +608,7 @@ secret, because no payload holds one (§3.5).
 
 ## 7. Decode bounds
 
-**SPECIFIED** ([CLI-QR-03](../../decisions.md#CLI-QR-03)). Every decode is bounded by length and by depth before it allocates,
+**SPECIFIED** ([CLI-QR-0003](../../decisions/CLI-QR-0003.md)). Every decode is bounded by length and by depth before it allocates,
 and every refusal is named (§13):
 
 | Input | Bound |
@@ -630,7 +630,7 @@ blob's JSON, which keeps its own bounds. The format core has one fuzz target ove
 
 ## 8. Export and import
 
-**SPECIFIED** for the forms; the camera PLANNED with scaas-app ([CLI-QR-06](../../decisions.md#CLI-QR-06)).
+**SPECIFIED** for the forms; the camera PLANNED with scaas-app ([CLI-QR-0006](../../decisions/CLI-QR-0006.md)).
 
 ### 8.1 Export forms
 
@@ -701,7 +701,7 @@ handles `receive` as §3.1 states; the `scaas` build adds the other kinds.
 ### 8.5 TUI
 
 **PLANNED** for the TUI's next round, its screens and timer added to the TUI spec then
-([CLI-TUI-01](../../clients/scaas-tui.md#CLI-TUI-01): the TUI stays a thin front-end). The TUI draws a symbol with Unicode half
+([CLI-TUI-0001](../../clients/scaas-tui.md#CLI-TUI-0001): the TUI stays a thin front-end). The TUI draws a symbol with Unicode half
 blocks (`▀`, `▄`, `█` and space: two module rows a character row, one module a column), dark on light, in colour mode only; a
 version v symbol needs 25 + 4v columns and ⌈(25 + 4v) / 2⌉ rows with its quiet zone. At 80 × 24 that is version 5 at most (106
 bytes), at 120 × 40 about version 12 (367 bytes, a few rows left for the screen's own lines): a `receive` fits the larger size; a `signed-op` needs a terminal of about 85
@@ -709,11 +709,11 @@ bytes), at 120 × 40 about version 12 (367 bytes, a few rows left for the screen
 cannot set the background, so it offers the export instead of drawing (`QrTerminalTooSmall` names both causes). Several parts
 animate in the order and timing of §8.1, on a timer of their own beside the TUI's one-second tick. Import is by paste (one or
 more `scaas:` lines) or by a file path; export as §8.1. Every scanned text is drawn under the TUI's outside-text rule
-(CLI-TUI-05).
+(CLI-TUI-0005).
 
 ### 8.6 CLI
 
-**SPECIFIED** ([CLI-SDK-17](../../clients/scaas-cli.md#CLI-SDK-17): one command per SDK call, named flags, `--json`, the confirm
+**SPECIFIED** ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017): one command per SDK call, named flags, `--json`, the confirm
 classes). A scanned payload never reaches a signature or a submit inside a `qr` command, so `--yes` can never pay or submit what
 a file states:
 
@@ -733,36 +733,36 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
 
 ## 9. Safety on scan
 
-**SPECIFIED** ([CLI-QR-07](../../decisions.md#CLI-QR-07)). A scanned payload is untrusted data from whoever made it.
+**SPECIFIED** ([CLI-QR-0007](../../decisions/CLI-QR-0007.md)). A scanned payload is untrusted data from whoever made it.
 
 - **Bounded decode** (§7) before anything else; no part is acted on alone, and a review once open is frozen: its confirm is
   bound to its info hash, and a new info part from any source (a second QR in view, a deep link) is refused or starts a
   separate import only after the user leaves the review.
-- **Never sign on scan.** A scan ends in the SDK's review (`SignReview`, [CLI-SDK-35](../../decisions.md#CLI-SDK-35)) and the
+- **Never sign on scan.** A scan ends in the SDK's review (`SignReview`, [CLI-SDK-0035](../../decisions/CLI-SDK-0035.md)) and the
   quote: the chain, the contract (listed or not), the entry, the amounts, the payee, the payer that pays the gas, the relayer
   binding, `valid_until` (with the time left), the fee, the signer and what was checked of it, for a hand-off that it was
   handed off and to whom it is bound, and for a payment `pay_no`, `save` (with its storage cost), `schema` and `body`. Any
   signature (the payer's `UAMetaTransfer`, the scanner's native transaction for a self-relay) is made only on the user's
-  confirm of the assembled payload's review ([CLI-SDK-36](../../decisions.md#CLI-SDK-36)), and a fresh quote above the reviewed
-  one asks again ([CLI-PQV-18](../../clients/pqvault-core.md#CLI-PQV-18)).
+  confirm of the assembled payload's review ([CLI-SDK-0036](../../decisions/CLI-SDK-0036.md)), and a fresh quote above the reviewed
+  one asks again ([CLI-PQV-0018](../../clients/pqvault-core.md#CLI-PQV-0018)).
 - **Mismatches.** A chain pair that is not the active profile's (§4.3): refused (`ProfileMismatch`). A `signed-op` contract that is not
   a listed token of the profile: refused (the import's `ProfileMismatch`). A `receive` or `pay-request` token that is not
   listed: a Caution with the address, and the user decides. A `pay-request` that names a `payer` other than the scanning account:
-  `QrPayerMismatch` (the payee's reconciliation would not count the payment, [CTR-MTX-03](../../contracts/metatx.md#CTR-MTX-03)).
+  `QrPayerMismatch` (the payee's reconciliation would not count the payment, [CTR-MTX-0003](../../contracts/metatx.md#CTR-MTX-0003)).
 - **Expiry.** `valid_until` shown; a `pay-request` less than 120 s ahead of now is `QrExpired`, a `signed-op` the import's
   `ImportExpired`. The payer's own signature lives no longer than its client allows: its `validUntil` is the smaller of the
   request's and now + the client's cap for a QR payment (10 minutes by default), and a request beyond the cap carries a
   Caution, not a copied expiry. A `signed-op` whose `valid_until` exceeds the lane horizon on a family that prunes lane state
-  is refused as clientkeys refuses it ([CTR-MTX-04](../../contracts/metatx.md#CTR-MTX-04)).
+  is refused as clientkeys refuses it ([CTR-MTX-0004](../../contracts/metatx.md#CTR-MTX-0004)).
 - **Replay.** The contracts' rules hold: a signature runs at most once (its lane nonce), and a scanned `signed-op` already
   consumed is `ImportConsumed`. A `pay-request` is paid on `payLane(entryRef)` at nonce 0 by default
-  ([CTR-MTX-10](../../contracts/metatx.md#CTR-MTX-10)): for the same payer account, the same `PayMeta` and a family that keeps
+  ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)): for the same payer account, the same `PayMeta` and a family that keeps
   its lane state, a second scan finds the lane spent (or the first payment still pending) and the review says "you paid this
   request on <date>" (or "pending"); paying again is offered only under a Caution, at the lane's next nonce, and the review never
   calls the request itself paid, which is the payee's to decide (Q2); a request
   re-shown with another `salt`, or a `receive` with `pay_no`, is a new payment, and the client's own history of a payment to
   the same payee with the same `pay_no` raises a Caution. A `receive` carries no signature and replays nothing.
-- **No decryption oracle** ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). Nothing in a scanned payload, or in a bulk its
+- **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). Nothing in a scanned payload, or in a bulk its
   pins admitted, is ever decrypted, trial-decrypted or opened by the scanner: not a PQZ or Zether ciphertext, not a sealed
   opening, not an encrypted `PayMeta` body (which a QR cannot carry, §3.2). The review of a confidential operation shows the
   fixed line "amount hidden: you pay <quote>, and this client cannot tell whether you receive anything" (owner Q7), followed by
@@ -775,14 +775,14 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
   never from a QR. A QR never carries an opening, a blinding, a secret key, a seed or
   the sender randomness (§3.5).
 - **Outside text.** Every text of a scanned payload is printable ASCII (§4.2) and is drawn under the front-end's outside-text
-  rule (the TUI's CLI-TUI-05, the CLI's escaping).
+  rule (the TUI's CLI-TUI-0005, the CLI's escaping).
 - **Deep links and relays.** A `scaas:` URI opened by the platform only starts an import, the same as a paste. No payload holds
   a secret, so no relay, deep link or message can leak one; `link` is refused from every source but its own flow's camera
   (§3.4).
 
 ## 10. Vectors
 
-**PLANNED** ([CLI-QR-08](../../decisions.md#CLI-QR-08)). The byte format changes everywhere at once: clientkeys holds the JS
+**PLANNED** ([CLI-QR-0008](../../decisions/CLI-QR-0008.md)). The byte format changes everywhere at once: clientkeys holds the JS
 reference of the format core and generates `smartcontracts/vectors/qr/`; `scaas-qr`'s tests and the SDK's QR and import tests
 read the same rows, and `--check` regenerates and compares. Every negative row stands beside its positive control and changes
 one thing.
@@ -824,7 +824,7 @@ not know), reported, not a gate.
 |---|---|---|
 | An unbound confidential `signed-op` landed first by the partner or anyone holding it (§6) | the scanner's relay reverts at the nonce: the gas of a failed transaction of that size (a PQZL transfer about 77 KB of calldata, PQZH about 264 KB), under its cap each time | the scanner, by asking the signer to bind the operation to its payer address, or by declining an unbound one |
 | The same race with a `pqzVerdict` of the racer's choice (it is outside every signature, §3.3) | UNSURE: a revert with nothing consumed costs as the row above; settled by the PQZ entry's verdict branch when the import is built | as above |
-| A readable text made before a release moved its chain key's pair (§4.1) | the text names the chain after the move; its base64url twin is refused | the chain's operator, by a new key for a new chain (NET-ALL-25) |
+| A readable text made before a release moved its chain key's pair (§4.1) | the text names the chain after the move; its base64url twin is refused | the chain's operator, by a new key for a new chain (NET-ALL-0025) |
 
 ## 12. Owner questions
 
@@ -833,7 +833,7 @@ Q1 to Q8 are ruled (2026-11-28); each rule lives in the section named, the text 
 - **Q1. The class (b) bound.** Ruled (owner 2026-11-28): as recommended. Recommendation: k ≤ 72 (≈ 82 KB, about 15 to 20 s at 5 frames a second), so a PQZL transfer at
   `n2048-kmax1024` goes by animated QR, fixed after the simulation and measurement of §11; the alternative is k ≤ 24 (≈ 27 KB,
   about 5 to 6 s), Zether only, PQZ always by the bulk file.
-- **Q2. Payment requests without a payer.** Ruled (owner 2026-11-28): a `pay-request` only carries what the payer needs to pay; `payer` is optional and anyone may pay it. Whether a request counts as paid (one or several payments by `entryRef`, partial payments, refunds, CTR-MTX-03 / CTR-MTX-31) is the payee's reconciliation from the chain's events, never the QR's or the payer's client's: the scanner pays and shows only its own history of payments to the same payee and `pay_no` as a Caution.
+- **Q2. Payment requests without a payer.** Ruled (owner 2026-11-28): a `pay-request` only carries what the payer needs to pay; `payer` is optional and anyone may pay it. Whether a request counts as paid (one or several payments by `entryRef`, partial payments, refunds, CTR-MTX-0003 / CTR-MTX-0031) is the payee's reconciliation from the chain's events, never the QR's or the payer's client's: the scanner pays and shows only its own history of payments to the same payee and `pay_no` as a Caution.
 - **Q3. The payee's signature on a payment request.** Ruled (owner 2026-11-28): as recommended, the signature stays optional; checking the payment details before paying is the payer's own responsibility (the review shows what the payer needs, the signer and whether it is a known contact). Recommendation: keep it optional, under its own off-chain purpose (§3.2);
   the review shows "signed by <UA>, a known contact" or "not a known contact", and an unsigned request carries a Caution that
   anyone can show it.
@@ -848,19 +848,19 @@ Q1 to Q8 are ruled (2026-11-28); each rule lives in the section named, the text 
   "amount hidden: you pay <quote>, and this client cannot tell whether you receive anything". **No amount travels in the QR for
   a confidential transfer** — no claimed, declared or signed amount field in the info QR or anywhere else in the payload: a
   number shown beside a hidden amount invites fraud (the amount paid on chain differs from the one in the QR), and a scanner
-  never decrypts the payload's ciphertexts to find it (ARCH-POS-13). A recipient learns what it received only from its own
+  never decrypts the payload's ciphertexts to find it (ARCH-POS-0013). A recipient learns what it received only from its own
   balance in chain state after the operation lands. The SDK's JSON cap rises to 1 MiB, the figure recorded against the largest
   PQZH transfer of the vectors, when this is built. The rule as specified: §6 (the import's checks, the cost cap, the public
   signed fields), §9 (the fixed line).
 - **Q8. A payee-fee request and the unbound default.** Ruled (owner 2026-11-28): a QR `pay-request` does not offer the payee-fee
   mode. The payee-fee settlement needs the payer's payment bound to the relayer (`PayeeFeeShape`, `MODE_RESTRICT_RELAYER`
-  required, [CTR-MTX-06](../../contracts/metatx.md#CTR-MTX-06)), against the unbound default; the QR formats carry none, and it
+  required, [CTR-MTX-0006](../../contracts/metatx.md#CTR-MTX-0006)), against the unbound default; the QR formats carry none, and it
   stays available outside them. The rule: §3.2, §3.3.
 
 ## 13. Appendix: refusals
 
 Named refusals of the format core and the SDK's QR calls (the CLI maps each to its code and exit code,
-[CLI-CMD-01](../../clients/scaas-cli.md#CLI-CMD-01)): `QrMalformed` (not the subset, a wrong type, a missing field),
+[CLI-CMD-0001](../../clients/scaas-cli.md#CLI-CMD-0001)): `QrMalformed` (not the subset, a wrong type, a missing field),
 `QrNotCanonical` (the CBOR or the URI form), `QrFieldUnknown`, `QrFieldDuplicate`, `QrVersion`, `QrKindUnknown`, `QrDepth`,
 `QrTooLarge` (a part, a line, a file, a count above its bound), `QrInfoTooLarge`, `QrInfoConflict`, `QrPartForeign`,
 `QrPartConflict`, `QrPartIndex`, `QrPartCount`, `QrIncomplete`, `QrDigestMismatch`, `QrSignatureInvalid`, `QrPinRefused`,

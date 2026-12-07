@@ -16,7 +16,7 @@ public class UaSetGrant {
     private java.lang.String holder;
     private java.lang.String terms;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     private java.lang.String chainUid;
     private Envelope envelope;

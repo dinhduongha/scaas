@@ -10,8 +10,8 @@ salt-less `executeMetaTransaction`, `SCaaSDexV1`, the v1 KATs `metatx_v1_kat.jso
 domain (`salt = chain_uid`), the jobs naming their struct, the mesh EVM body, the Hedera KAT; the DEX venue on the
 `SCaaSDex` clone (`TradeOrder` / `DexOrder`, `mtxSettle` settlements of one taker and its makers, outside legs through
 the `DexPuller`, cancels where the order lives, `SigCheckGasStarved` and the empty `MatchFailed`); a money-safety guard
-before every simulation and signature (call table PAY-FIX2 / NODE-JOB-19 with the P4 rows, selector tables from
-`mtxSelectors()` NODE-JOB-20, `chainUid()` binding NODE-GW-07, `mtxSettle` gas sized by simulation, the ERC-1271 gas
+before every simulation and signature (call table PAY-FIX2 / NODE-JOB-0019 with the P4 rows, selector tables from
+`mtxSelectors()` NODE-JOB-0020, `chainUid()` binding NODE-GW-0007, `mtxSettle` gas sized by simulation, the ERC-1271 gas
 floor 400 k·64/63 + 5 k of P1b note (c), `MinNonceNotIncreasing` = done); clientkeys' payment check off v1 (L15) onto
 `MetaTransfer` with `chainUid`, trade-order and cancel typed data, the self-call check by allowlist; the forge KATs carry
 the relayed calldata so both sides are byte-identical; the v1 contracts, tests, vectors and deploy path to
@@ -38,13 +38,13 @@ on the DEX and the market tokens. The v1 line leaves the build last (Task 6), af
 (forge 1.3.5), OpenZeppelin 5.2.0, forge-std 1.16.2; `clients/clientkeys` (`node --test`, `@noble`); Python 3
 (`cryptography`, the Hedera ED25519 KAT generator); `scripts/docs_check.py`.
 
-**Spec:** `docs/node/job-api.md` (NODE-JOB-01, -19, -20, §11 call table, the `metatx` struct), `docs/node/gateway.md`
-(NODE-GW-07), `docs/node/submit-lanes.md` (NODE-LANE-09, -10, -11, -25), `docs/node/dex-venue.md` (NODE-DEX-02, -08,
--12, -15, -16, -17, -18), `docs/node/mesh.md` (the EVM body, UNKNOWN_CHAIN), `docs/node/store.md`,
-`docs/contracts/metatx.md` (CTR-MTX-15, -19, -21, -23, -25, §15 KATs, §16 transitional), `docs/contracts/dex.md`
-(CTR-DEX-08, -13, -15, -16, -18, -24, §13 transitional), `docs/contracts/token-wrappers.md` (CTR-TOK-24, -25),
+**Spec:** `docs/node/job-api.md` (NODE-JOB-0001, -0019, -0020, §11 call table, the `metatx` struct), `docs/node/gateway.md`
+(NODE-GW-0007), `docs/node/submit-lanes.md` (NODE-LANE-0009, -0010, -0011, -0025), `docs/node/dex-venue.md` (NODE-DEX-0002, -0008,
+-0012, -0015, -0016, -0017, -0018), `docs/node/mesh.md` (the EVM body, UNKNOWN_CHAIN), `docs/node/store.md`,
+`docs/contracts/metatx.md` (CTR-MTX-0015, -0019, -0021, -0023, -0025, §15 KATs, §16 transitional), `docs/contracts/dex.md`
+(CTR-DEX-0008, -0013, -0015, -0016, -0018, -0024, §13 transitional), `docs/contracts/token-wrappers.md` (CTR-TOK-0024, -0025),
 `docs/contracts/accounts.md` / `mandates.md` (P4 rows of the call table, `StaleEpoch`), `docs/clients/signers-clientkeys.md`
-(CLI-SGN-05, -08, -27, -33…36), `docs/networks/evm.md` (NET-EVM-05 deploy JSON), `docs/networks/hedera.md` (NET-HED-*);
+(CLI-SGN-0005, -0008, -0027, -0033…0036), `docs/networks/evm.md` (NET-EVM-0005 deploy JSON), `docs/networks/hedera.md` (NET-HED-*);
 TODO.md §00 P5 row, **P5 — MT-8, MT-9**, P1b note (c), MT-1, MT-3, the P2b-1/P3 notes; HANDOFF.md P4 "Not done / next".
 
 **Base:** `main` at `e468d8c` (P4 merged `ebacaac`; 1001 forge tests; P3b in flight on `p3b-zether`). Every code block
@@ -95,21 +95,21 @@ mutation probe **39/39** killed.
 - **The wire never guesses (N1).** `deny_unknown_fields` on both wire structs; `struct` absent = `transfer`; a `call`
   body with transfer fields (or the reverse) is refused; `normalize` zeroes an unbound `relayer`/`feeRecipient` and the
   digest is unchanged (`wire_rejects_garbage_and_the_other_struct`, `normalize_zeroes_unbound_fields_and_keeps_the_digest`).
-- **A lane spends nothing it was not asked to (PAY-FIX2, NODE-JOB-19).** A `call` job: selector in the call table, target
+- **A lane spends nothing it was not asked to (PAY-FIX2, NODE-JOB-0019).** A `call` job: selector in the call table, target
   bound to this chain, never a registered token or the token factory; `deploy` only on the account factory, DEX rows only
   on the chain's DEX (`each_rule_needs_its_target`, `an_entry_job_is_only_an_entry`,
   `the_guard_runs_before_simulation_and_signing`; e2e: a `call` job `transfer` on a token → `CALL_TARGET_REFUSED`).
-- **Self-calls by the contract's own allowlist (NODE-JOB-20).** `mtxSelectors()` and `supportedModes()` read from the
+- **Self-calls by the contract's own allowlist (NODE-JOB-0020).** `mtxSelectors()` and `supportedModes()` read from the
   target, cached: unlisted selector, `PERCENT` on an `ABSOLUTE` selector, a short `AMOUNT` basis, an unknown fee class or
   an unsupported mode bit ⇒ `SELECTOR_NOT_ALLOWED` before simulation (`self_calls_follow_the_published_allowlist`; e2e: a
   `call`-struct `transfer` → `SELECTOR_NOT_ALLOWED`, then `cancelNonce(99)` mined and lane 99 at 1).
-- **Chain binding (NODE-GW-07).** `Chain::uid()` = block 0 hash or the configured `chain_uid`; a wrong pin refuses the
+- **Chain binding (NODE-GW-0007).** `Chain::uid()` = block 0 hash or the configured `chain_uid`; a wrong pin refuses the
   lane's start (`chain_uid_is_block_zero_and_a_wrong_pin_is_refused`); every meta-tx and entry target must answer the
   same `chainUid()` (e2e: a metatx to a foreign contract → `CHAIN_UID_MISMATCH`, nonce unchanged).
-- **Gas (P1b note c, P2b-2, CTR-DEX-08).** A contract signer gets ≥ 432,349; `mtxSettle` is sized ×1.5 until every
+- **Gas (P1b note c, P2b-2, CTR-DEX-0008).** A contract signer gets ≥ 432,349; `mtxSettle` is sized ×1.5 until every
   `ok[i]` is true and never past `max_gas_per_tx`; a whole-call revert is final (`gas_floor_and_settle_sizing`); the venue
   splits a `SigCheckGasStarved` multi-settlement and simulates each alone; an empty `MatchFailed` reason is `out_of_gas`.
-- **The settlement mirror (CTR-DEX-15/16).** 50 % effective minimum fill, maker receive = `ceil(x·R/A)` and nothing
+- **The settlement mirror (CTR-DEX-0015/0016).** 50 % effective minimum fill, maker receive = `ceil(x·R/A)` and nothing
   else, fee per role at intake, self-trade and dust makers skipped, a crossing remainder dropped, IOC never rests or is
   restored, makers restored first (`the_minimum_fill_binds_makers_and_takers`, `limits_and_the_settlement_mirror_the_contract_including_rounding`,
   `fee_rates_by_role_at_intake`, `restoring_both_sides_rematches_instead_of_leaving_a_crossed_book`, `admit_enforces_the_intake_rules`).
@@ -170,12 +170,12 @@ mutation probe **39/39** killed.
   `MetaTxGasV2.t` compares v2 with the v1 numbers frozen from `main` `e468d8c`. The node's v1 `abi.rs`, `metatx.rs`,
   `dex.rs`, `dex/venue.rs`, `e2e.rs` and clientkeys' v1 `evm.js` are copied to their `legacy/p5/` (not built).
 - **N15 — clientkeys.** `checkPayment` checks a `MetaTransfer` (token, `chainUid`, `entryRef`, amount, payee, fee,
-  validity; `expectedToken`, CLI-SGN-08); `checkCall` checks a self-call against the contract's allowlist;
+  validity; `expectedToken`, CLI-SGN-0008); `checkCall` checks a self-call against the contract's allowlist;
   `tradeOrderTypedData` (token or DEX domain), `orderCancelTypedData` (`CancelOrder` or `InvalidateNonces`),
   `checkTradeOrder` refuses an unlisted `dex`, a non-wrapper `receiveToken` for a wrap, an EOA `approve`.
 - **N16 — Deferred, stated in the docs.** TradeEngine and `/v1/dex/exchanges` (P7); batching `mtxBatch`/`mtxBatchTransfer`
-  and the per-selector breaker (NODE-LANE-11, NODE-LANE-25); NODE-IDX-06 `repeat_of`; `ua_metatx`; client Zether
-  encoders (after P3b); non-EVM families (NM-*); the per-poll market re-check (NODE-DEX-08).
+  and the per-selector breaker (NODE-LANE-0011, NODE-LANE-0025); NODE-IDX-0006 `repeat_of`; `ua_metatx`; client Zether
+  encoders (after P3b); non-EVM families (NM-*); the per-poll market re-check (NODE-DEX-0008).
 - **N17 — bamboo-dms follows.** The other repo's changes are listed in [bamboo-dms handoff](#bamboo-dms-handoff-out-of-scope)
   and in TODO under P5; nothing here edits it.
 - **N18 — Docs.** BUILT/SPECIFIED statuses move with the code; the v1 restatements in `contracts/metatx.md` and
@@ -183,9 +183,9 @@ mutation probe **39/39** killed.
 
 ## Open questions (not blocking)
 
-- **Q1** Per-poll market re-check (NODE-DEX-08): the venue checks `marketListed` at intake and in simulation only; a
+- **Q1** Per-poll market re-check (NODE-DEX-0008): the venue checks `marketListed` at intake and in simulation only; a
   delisted market's resting orders fail at the next settlement. A poll-time sweep is left open.
-- **Q2** dex.md CTR-DEX-08 says the node does not restore an ERC-1271 order whose settlement failed out of gas. The venue
+- **Q2** dex.md CTR-DEX-0008 says the node does not restore an ERC-1271 order whose settlement failed out of gas. The venue
   restores every failed leg still open and funded on chain (the `dex_sync` failed-trade feed carries no reason) and the
   re-match simulation leaves it out if it fails again. Applying the rule needs the reason in `dex_sync` (bamboo-dms).
 - **Q3** `already_invalidated` is reported as `consumed`; bamboo-dms may want a distinct state for the UI.
@@ -337,7 +337,7 @@ index ea480f7..1240449 100644
 +++ b/smartcontracts/evm/test/metatx/TradeKat.t.sol
 @@ -10,8 +10,9 @@ import {normalInit} from "../v2/helpers/V2Fixture.sol";
  
- /// KATs of the token-side DEX structs (CTR-DEX-13, CTR-DEX-02) on a real token: `trade_kat.json` holds a
+ /// KATs of the token-side DEX structs (CTR-DEX-0013, CTR-DEX-0002) on a real token: `trade_kat.json` holds a
  /// `TradeOrder`, its `CancelOrder` and an `InvalidateNonces`, in the token domain "SCaaS MetaToken" of a
 -/// `NormalToken` clone on chain 7622 with its real `chain_uid`. (`dex_kat.json` stays the built `SCaaSDexV1`
 -/// `Order` vector the node reads.) `WRITE_KAT=true forge test --match-contract TradeKatTest` rewrites the file.
@@ -407,7 +407,7 @@ index 0000000..7c3b05e
 +import {MockERC20} from "../helpers/Mocks.sol";
 +import {UID_, normalInit} from "./helpers/V2Fixture.sol";
 +
-+/// KAT of the DEX side (CTR-DEX-16, -18, -02) on a real `SCaaSDex` clone on chain 7622 with its real `chain_uid`:
++/// KAT of the DEX side (CTR-DEX-0016, -0018, -0002) on a real `SCaaSDex` clone on chain 7622 with its real `chain_uid`:
 +/// `dex_order_kat.json` holds an outside-token maker order as a `DexOrder` in the DEX domain "SCaaS Dex", a SCaaS taker
 +/// order in its token's domain, the `mtxSettle` calldata of one settlement between them, and the DEX-side
 +/// `mtxCancelOrders` / `mtxInvalidateNonces` digests and calldata. Every calldata is executed here, so the node
@@ -682,7 +682,7 @@ index ba02280..d31682a 100644
  use alloy::sol_types::SolInterface;
  
  sol! {
-+    /// `MetaTxLib.MetaTransaction` (CTR-MTX-15): the signed call of one of the contract's own allowlisted functions.
++    /// `MetaTxLib.MetaTransaction` (CTR-MTX-0015): the signed call of one of the contract's own allowlisted functions.
      #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
      struct MetaTransaction {
 -        address from; address to; uint256 value; bytes data;
@@ -691,14 +691,14 @@ index ba02280..d31682a 100644
          address relayer; uint256 fee; address feeRecipient;
      }
  
-+    /// `MetaTxLib.MetaTransfer` (CTR-MTX-23): a token transfer (`entryRef = 0`) or payment.
++    /// `MetaTxLib.MetaTransfer` (CTR-MTX-0023): a token transfer (`entryRef = 0`) or payment.
 +    #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 +    struct MetaTransfer {
 +        address from; address to; uint256 value; bytes32 entryRef; uint256 batch; uint256 nonce; uint256 validUntil;
 +        uint32 mode; address relayer; uint256 fee; address feeRecipient;
 +    }
 +
-+    /// `ITradeToken.TradeOrder` (CTR-DEX-13): signed in the sell token's domain (a `DexOrder` for an outside token).
++    /// `ITradeToken.TradeOrder` (CTR-DEX-0013): signed in the sell token's domain (a `DexOrder` for an outside token).
 +    #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 +    struct TradeOrder {
 +        address from; address receiveToken; uint256 amount; uint256 receiveAmount; uint256 minFill; uint256 fee;
@@ -774,7 +774,7 @@ index ba02280..d31682a 100644
 +        error MinNonceAboveCap(uint256 requested);
      }
  
-+    /// `MandateWallet` errors (CTR-ACC-06/07): a `call` job's revert reason names them, so the client re-reads
++    /// `MandateWallet` errors (CTR-ACC-0006/0007): a `call` job's revert reason names them, so the client re-reads
 +    /// `epoch(token)` and re-signs on `StaleEpoch`.
      #[derive(Debug)]
 -    struct Leg { address token; MetaTransaction m; bytes sig; }
@@ -1015,7 +1015,7 @@ index ea08f03..33912e7 100644
 -    /// `metaNonce(from, batch)` của token: nonce chủ thể kế tiếp (R80).
 -    pub async fn meta_nonce(&self, token: Address, from: Address, batch: U256) -> Result<U256> {
 -        self.view(token, IMetaToken::metaNonceCall { from, batch }).await
-+    /// `mtxNonce(from, batch)`: the subject's next nonce on that lane, shared by both structs (R80, CTR-MTX-15).
++    /// `mtxNonce(from, batch)`: the subject's next nonce on that lane, shared by both structs (R80, CTR-MTX-0015).
 +    pub async fn mtx_nonce(&self, token: Address, from: Address, batch: U256) -> Result<U256> {
 +        self.view(token, IToken::mtxNonceCall { from, batch }).await
      }
@@ -1368,7 +1368,7 @@ index 0874831..e26f6d6 100644
      pub lanes: Vec<String>,
      /// `[[chains]] fee_recipient` (EVM/Hedera).
      pub fee_recipient: Option<String>,
-+    /// EVM/Hedera: this chain's `chain_uid`, the salt of every SCaaS domain (NODE-GW-07); `None` ⇒ `UNKNOWN_CHAIN`.
++    /// EVM/Hedera: this chain's `chain_uid`, the salt of every SCaaS domain (NODE-GW-0007); `None` ⇒ `UNKNOWN_CHAIN`.
 +    pub chain_uid: Option<alloy::primitives::B256>,
      /// Aptos: package; Solana: program id — để kiểm dẫn xuất account (§4.4).
      pub program: Option<String>,
@@ -1470,7 +1470,7 @@ index 850b32f..36065a5 100644
 -    match (m.mode & MODE_FEE_MASK) >> 4 {
 -        1 => m.value.saturating_mul(m.fee) / U256::from(1_000_000u64),
 -        2 => m.fee,
-+/// A PERCENT `MetaTransaction`'s basis is an argument of its selector (`mtxSelectors()`, NODE-JOB-20), which this pure
++/// A PERCENT `MetaTransaction`'s basis is an argument of its selector (`mtxSelectors()`, NODE-JOB-0020), which this pure
 +/// layer does not read: it counts 0, so a `min_fee` floor never over-admits it.
 +pub fn fee_effective(m: &Mtx) -> U256 {
 +    match ((m.mode() & MODE_FEE_MASK) >> 4, m) {
@@ -1497,7 +1497,7 @@ index 850b32f..36065a5 100644
      let b: EvmBody = serde_json::from_value(env.body().clone()).map_err(|_| BAD)?;
 -    let m = b.meta_tx.to_sol().map_err(|_| BAD)?; // MODE_KNOWN_MASK, nibble phí ≤ 2
 +    let m = Mtx::from_wire(b.struct_.as_deref(), &b.meta_tx).map_err(|_| BAD)?; // MODE_KNOWN_MASK, nibble phí ≤ 2
-+    // The salt is the receiver's own `chain_uid`, never a value from the envelope (NODE-MESH-08).
++    // The salt is the receiver's own `chain_uid`, never a value from the envelope (NODE-MESH-0008).
 +    let salt = chain.chain_uid.ok_or(Code::UnknownChain)?;
      let contract: Address = env.contract.parse().map_err(|_| BAD)?;
      if format!("{contract:#x}") != env.contract {
@@ -1589,7 +1589,7 @@ index e206373..ecf25bc 100644
 -//! Định dạng dây (chuỗi, như Odoo và gateway gửi) ↔ struct Solidity, và digest canonical.
 -//! Quy tắc canonical-zeroing phải giống `MetaTxLib.canon` từng bit (spec §6).
 +//! Wire format (strings, as clients and the gateway send them) ↔ the two signed structs, and their canonical digests
-+//! (CTR-MTX-15): `MetaTransaction` (`struct = "call"`, an allowlisted self-call) and `MetaTransfer`
++//! (CTR-MTX-0015): `MetaTransaction` (`struct = "call"`, an allowlisted self-call) and `MetaTransfer`
 +//! (`struct = "transfer"`, a token transfer or payment), one lane space, in the salted domain
 +//! `(name, version, chainId, contract, salt = chain_uid)`. Canonical zeroing is `MetaTxLib.canon` bit for bit.
  use std::str::FromStr;
@@ -1642,7 +1642,7 @@ index e206373..ecf25bc 100644
      pub fee_recipient: String,
  }
  
-+/// EIP-712 domain of a SCaaS contract; `salt` is the chain's `chain_uid` (NET-ALL-22), never optional.
++/// EIP-712 domain of a SCaaS contract; `salt` is the chain's `chain_uid` (NET-ALL-0022), never optional.
  #[derive(Debug, Clone)]
  pub struct Domain {
      pub name: String,
@@ -2141,7 +2141,7 @@ index 10c8d40..2941997 100644
  
 -/// Một job outbox. `kind = "metatx"`: `token`/`signature`/`metatx` có mặt. `kind = "call"`:
 +/// Một job outbox. `kind = "metatx"`: `token`/`signature`/`metatx` có mặt, `struct` names the signed struct
-+/// (`call` = `MetaTransaction`, `transfer` = `MetaTransfer`; absent = `transfer`, CTR-MTX-15). `kind = "call"`:
++/// (`call` = `MetaTransaction`, `transfer` = `MetaTransfer`; absent = `transfer`, CTR-MTX-0015). `kind = "call"`:
  /// chỉ `call` — calldata Odoo đã dựng (MandateWallet, R25), node chỉ gửi.
  #[derive(Debug, Clone, Deserialize)]
  pub struct Job {
@@ -2475,7 +2475,7 @@ index f8fe9b4..ed9681d 100644
 +    })
 +}
 +
-+/// An outbox job as the client stores it: `struct` names the signed struct (CTR-MTX-15).
++/// An outbox job as the client stores it: `struct` names the signed struct (CTR-MTX-0015).
 +fn job(id: i64, token: Address, m: &Mtx, digest: &str, signature: String) -> Value {
 +    let (kind, wire) = m.to_wire();
 +    json!({"id": id, "token": format!("{token:#x}"), "digest": digest, "signature": signature, "struct": kind, "metatx": wire})
@@ -3202,7 +3202,7 @@ index f7ed54c..a716858 100644
 +        return f.createToken(IOpenFactory.TokenKind.NORMAL, 1, c, tokenSalt);
 +    }
 +
-     /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the RPC's genesis hash.
+     /// @notice The deploy gate (CTR-GEN-0005): `chainUid()` of the deployed contract equals the RPC's genesis hash.
      function _gate(address c) internal view {
          (bool ok, bytes memory ret) = c.staticcall(abi.encodeWithSignature("chainUid()"));
 diff --git a/smartcontracts/evm/script/hedera/DeployHedera.s.sol b/smartcontracts/evm/script/hedera/DeployHedera.s.sol
@@ -3280,7 +3280,7 @@ index c1e8d1a..180f914 100644
 -///         (`cryptography`) và Rust (`ed25519-dalek`) kiểm; precompile HIP-632 trên Hedera kiểm đúng phép đó.
 -contract HederaKatTest is HederaFixture {
 -    using stdJson for string;
-+/// The Hedera vector (NET-HED-03, CTR-TOK-23): a payment `MetaTransfer` of the Hedera account 0.0.1234567 (long-zero
++/// The Hedera vector (NET-HED-0003, CTR-TOK-0023): a payment `MetaTransfer` of the Hedera account 0.0.1234567 (long-zero
 +/// `from`) on an `IS_HEDERA` `NormalToken` clone on chain 296, in the salted token domain. Forge writes the
 +/// struct, digest and relayed calldata (`WRITE_KAT=true forge test --match-contract HederaKatTest`), then
 +/// `python3 test/hedera/gen_hedera_kat.py` adds the RFC 8032 ed25519 signature over the digest (the bytes HIP-632's
@@ -3356,7 +3356,7 @@ index a322b5b..b213170 100644
 @@ -1,57 +1,29 @@
  #!/usr/bin/env python3
 -"""Sinh `test/vectors/hedera_kat.json` — vector chung Hedera (R63).
-+"""Add the ed25519 fields to `test/vectors/hedera_kat.json` (the Hedera vector, NET-HED-03).
++"""Add the ed25519 fields to `test/vectors/hedera_kat.json` (the Hedera vector, NET-HED-0003).
  
 -python3 test/hedera/gen_hedera_kat.py   (từ thư mục smartcontracts/evm/)
 +    WRITE_KAT=true forge test --match-contract HederaKatTest   # writes the struct, digest (salted MetaTransfer)
@@ -3472,7 +3472,7 @@ index 1fa4d20..660dce6 100644
 
 ### Task 3: The DEX venue on `SCaaSDex` (`TradeOrder` / `DexOrder`, `mtxSettle` settlements, cancels where the order lives), order entry jobs
 
-The venue speaks to the `SCaaSDex` clone (NODE-DEX-15/16, N7–N9). `abi.rs` gains `Leg`, `DexOrder`, `Settlement`,
+The venue speaks to the `SCaaSDex` clone (NODE-DEX-0015/0016, N7–N9). `abi.rs` gains `Leg`, `DexOrder`, `Settlement`,
 `CancelOrder`, `InvalidateNonces` and `ISCaaSDex` (settle, `settleOne`, cancels, digests, `pulled`, `minNonce`,
 `puller`, `marketListed`, `tokenKind`, events `LegSettled`/`MatchFailed`/`TradeFilled`/`OrderCancelled`/`NoncesInvalidated`,
 errors). `dex.rs` is the settlement mirror and the book: `WireOrder` (the `TradeOrder` wire form), `MarketCfg`,
@@ -3523,11 +3523,11 @@ index d31682a..5439188 100644
 +    #[derive(Debug, PartialEq, Eq)]
 +    struct Leg { address sellToken; TradeOrder o; bytes sig; uint256 fill; }
 +
-+    /// An outside-token order (CTR-DEX-18): the `TradeOrder` signed in the DEX's domain with its sell token.
++    /// An outside-token order (CTR-DEX-0018): the `TradeOrder` signed in the DEX's domain with its sell token.
 +    #[derive(Debug, PartialEq, Eq)]
 +    struct DexOrder { address sellToken; TradeOrder order; }
 +
-+    /// One taker against one or more makers (CTR-DEX-16); `ref` is the submitter's (the venue's trade tag).
++    /// One taker against one or more makers (CTR-DEX-0016); `ref` is the submitter's (the venue's trade tag).
 +    #[derive(Debug, PartialEq, Eq)]
 +    struct Settlement { bytes32 ref; Leg taker; Leg[] makers; }
 +
@@ -3602,7 +3602,7 @@ index 1263642..1a1a539 100644
 -//! DEX sổ lệnh (R35, `2026-10-03-dex-design.md` §3): kiểu lệnh EIP-712 của `SCaaSDexV1`, sổ theo
 -//! thị trường với ưu tiên giá-thời gian, khớp một phần / IOC / FOK, chặn spam. Phần này THUẦN (không
 -//! I/O, test được từng bit); RPC, Odoo, gateway nằm ở `dex::venue`.
-+//! DEX order book (NODE-DEX-01, NODE-DEX-15): role-free `TradeOrder`s settled by `SCaaSDex.mtxSettle`
++//! DEX order book (NODE-DEX-0001, NODE-DEX-0015): role-free `TradeOrder`s settled by `SCaaSDex.mtxSettle`
 +//! (contracts/dex.md), one book per market, price-time priority, partial fills, IOC, fill-or-kill (`minFill = amount`).
 +//! An incoming order that crosses is the taker of ONE settlement against the resting orders it crosses (its makers);
 +//! every order fills at least `max(minFill, ceil(amount / 2))` per settlement unless the fill closes it, exactly as the
@@ -3690,7 +3690,7 @@ index 1263642..1a1a539 100644
 +pub const FLAG_IOC: u8 = 1;
 +/// Path B (escrow + refund): not built by this venue, refused at intake.
 +pub const FLAG_ESCROW: u8 = 2;
-+/// Read only on the exchange path (CTR-DEX-23); a book order may carry it.
++/// Read only on the exchange path (CTR-DEX-0023); a book order may carry it.
 +pub const FLAG_LISTED_POOLS: u8 = 4;
 +/// `tokenKind`: 1 = SCaaS (the token checks the order), 2 = outside (a `DexOrder`, pulled through the `DexPuller`).
 +pub const KIND_SCAAS: u8 = 1;
@@ -3853,7 +3853,7 @@ index 1263642..1a1a539 100644
  
 -/// Thị trường do Odoo cấu hình (`dex_markets`); node đối chiếu với `markets(key)` on-chain.
 +/// A market as the client configures it (`dex_markets`): venue policy only. The DEX itself holds the listing
-+/// (`marketListed`) and each token's kind; the fee is each order's signed rate (NODE-DEX-15).
++/// (`marketListed`) and each token's kind; the fee is each order's signed rate (NODE-DEX-0015).
  #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
  pub struct MarketCfg {
      pub id: i64,
@@ -3981,7 +3981,7 @@ index 1263642..1a1a539 100644
 +    /// minimum fill, so it would sit there locked).
      pub dropped: U256,
 -    /// `seq` (ưu tiên thời gian) cấp cho lệnh này, nghỉ hay không.
-+    /// Makers taken off the book as dust (NODE-DEX-05): they cannot receive one unit for their remainder.
++    /// Makers taken off the book as dust (NODE-DEX-0005): they cannot receive one unit for their remainder.
 +    pub dust: Vec<Resting>,
 +    /// Time priority given to this order, rested or not.
      pub seq: u64,
@@ -4184,7 +4184,7 @@ index 1263642..1a1a539 100644
 -            }
 -            c
 -        })
-+    /// Σ of `sell` the open orders of `from` can still pull (NODE-DEX-07; the fee is on the received side).
++    /// Σ of `sell` the open orders of `from` can still pull (NODE-DEX-0007; the fee is on the received side).
 +    pub fn committed(&self, from: Address, sell: Address) -> U256 {
 +        self.all().filter(|r| r.order.from == from && r.sell == sell).map(|r| r.remaining).sum()
      }
@@ -4261,7 +4261,7 @@ index 1263642..1a1a539 100644
  
 -    /// Kiểm cửa thuần (§3.4). `remaining` = phần còn lại on-chain; `fundable`/`fee_fundable` từ
 -    /// `checkOrder`. Không đổi sổ.
-+    /// Pure intake checks (NODE-DEX-15, intake section). `remaining` = `amount − pulled` on chain, `fundable` = the
++    /// Pure intake checks (NODE-DEX-0015, intake section). `remaining` = `amount − pulled` on chain, `fundable` = the
 +    /// balance (outside token: `min(balance, allowance to the puller)`). The book is unchanged.
      #[allow(clippy::too_many_arguments)]
      pub fn admit(
@@ -4295,7 +4295,7 @@ index 1263642..1a1a539 100644
 +        if o.minFill > o.amount {
 +            bail!("minFill above amount");
 +        }
-+        // NODE-DEX-16: only the DEX this venue runs; home-bound (RS5-9): only this relayer settles a book order.
++        // NODE-DEX-0016: only the DEX this venue runs; home-bound (RS5-9): only this relayer settles a book order.
 +        if o.dex != dex {
 +            bail!("DEX_NOT_LISTED: order.dex must be {dex:#x}");
          }
@@ -4322,7 +4322,7 @@ index 1263642..1a1a539 100644
 -        let Some(m) = self.market(o) else { bail!("no market for this pair") };
 -        if m.fee_on && o.maxFeePpm < m.maker_fee_ppm.max(m.taker_fee_ppm) {
 -            bail!("maxFeePpm below the market fee");
-+        // A fee below a role's rate is never selected in that role (NODE-DEX-15): an IOC order only takes; a GTC order
++        // A fee below a role's rate is never selected in that role (NODE-DEX-0015): an IOC order only takes; a GTC order
 +        // rests and makes, and takes when it crosses on arrival.
 +        let rests = o.flags & FLAG_IOC == 0;
 +        let (maker_ok, taker_ok) = (o.fee >= U256::from(m.maker_fee_ppm), o.fee >= U256::from(m.taker_fee_ppm));
@@ -4360,7 +4360,7 @@ index 1263642..1a1a539 100644
 -        }
 -        if ft != o.sellToken && !fee.is_zero() && self.committed(o.maker, ft) + fee > fee_fundable {
 -            bail!("relayer-fee token balance/allowance too low");
-+        // Committed balance (NODE-DEX-07): every open order of the signer pulls from the same balance.
++        // Committed balance (NODE-DEX-0007): every open order of the signer pulls from the same balance.
 +        let need = self.committed(o.from, sell) + remaining;
 +        if need > fundable {
 +            bail!("balance {fundable} below what open orders commit ({need})");
@@ -4439,7 +4439,7 @@ index 1263642..1a1a539 100644
 +                    continue;
 +                }
 +                if maker_receives(&r.order, r.remaining).is_zero() || mul(r.remaining, r.order.receiveAmount) < U512::from(r.order.amount) {
-+                    out.dust.push(r.clone()); // NODE-DEX-05: cannot receive one unit for its whole remainder
++                    out.dust.push(r.clone()); // NODE-DEX-0005: cannot receive one unit for its whole remainder
                      continue;
                  }
 -                break; // phần lẻ do làm tròn: nghỉ lại, không phát cặp contract sẽ từ chối
@@ -4784,7 +4784,7 @@ index 1263642..1a1a539 100644
          assert!(p.rested.is_none());
      }
  
-+    /// NODE-DEX-15: every order fills at least `max(minFill, ceil(amount / 2))` per settlement unless it closes.
++    /// NODE-DEX-0015: every order fills at least `max(minFill, ceil(amount / 2))` per settlement unless it closes.
 +    #[test]
 +    fn the_minimum_fill_binds_makers_and_takers() {
 +        let mut b = Book::new(vec![market()]);
@@ -5042,7 +5042,7 @@ index 1263642..1a1a539 100644
 +            ok(&b, &x, 1_000).is_err()
 +        };
 +        assert!(bad(&|x| x.relayer = Address::ZERO), "RS5-9: home-bound");
-+        assert!(bad(&|x| x.dex = Address::repeat_byte(0xd1)), "NODE-DEX-16");
++        assert!(bad(&|x| x.dex = Address::repeat_byte(0xd1)), "NODE-DEX-0016");
 +        assert!(bad(&|x| x.validUntil = U256::from(NOW + 2)), "too short");
 +        assert!(bad(&|x| x.validUntil = U256::from(NOW + MAX_TTL_SECS + 1)), "too long");
 +        assert!(bad(&|x| x.amount = U256::from(1u8) << 128), "2^128");
@@ -5197,7 +5197,7 @@ index cdb2c61..6b5e8a0 100644
 +++ b/scaas-node/src/dex/venue.rs
 @@ -1,9 +1,13 @@
 -//! DEX venue: phần I/O quanh `Book` (design §2–§3). Một venue mỗi chain, người ghi DUY NHẤT của sổ.
-+//! DEX venue: the I/O around `Book` (NODE-DEX-01, -15, -16). One venue per chain and DEX, the book's ONLY writer.
++//! DEX venue: the I/O around `Book` (NODE-DEX-0001, -0015, -0016). One venue per chain and DEX, the book's ONLY writer.
  //!
 -//! - Lưu bền ở Odoo qua `/json/2` (RS5-2): mỗi thay đổi sổ là MỘT `dex_book_commit` (lệnh + trade +
 -//!   relay job `call`), thành công mới thay sổ trong bộ nhớ; lỗi ⇒ nạp lại sổ từ Odoo (review D20).
@@ -5207,7 +5207,7 @@ index cdb2c61..6b5e8a0 100644
 +//!   jobs); only success replaces the book in memory; a failure reloads the book from the client (review D20).
 +//! - Settlements go through the client outbox like every job: `mtxSettle` and the DEX-side cancels as `call` jobs to
 +//!   the DEX, the token-side cancels as `metatx` jobs naming their `entry` (job-api.md, order and wrap entries).
-+//! - Intake reads the order's state where it lives (NODE-DEX-15, dex.md §10): a SCaaS sell token keeps a
++//! - Intake reads the order's state where it lives (NODE-DEX-0015, dex.md §10): a SCaaS sell token keeps a
 +//!   `TradeOrder`'s fill state and cancels (`tradeOrderDigest`, `pulled`, `minNonce`, `balanceOf`), the DEX keeps an
 +//!   outside token's `DexOrder` (`dexOrderDigest`, `pulled`, `minNonce`, and `allowance(from, puller)`).
 +//! - The final-event watcher has its own cursor (RS5-8): a DEX failure never blocks payment finality.
@@ -5239,7 +5239,7 @@ index cdb2c61..6b5e8a0 100644
  use crate::submit::now;
  
 -/// Lần thử lại khi simulate loại lệnh nghỉ hỏng (design §2 bước 2).
-+/// Rounds of "drop the maker at fault and match again" before giving up (NODE-DEX-02).
++/// Rounds of "drop the maker at fault and match again" before giving up (NODE-DEX-0002).
  const MAX_ROUNDS: usize = 3;
  const RECENT_TRADES: usize = 200;
 -/// Huỷ on-chain tốn gas relayer: mỗi maker tối đa chừng này mỗi giờ (review D14).
@@ -5485,7 +5485,7 @@ index cdb2c61..6b5e8a0 100644
 +    }
 +
 +    /// Simulate `mtxSettle` from the lane: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒ all `false`. A
-+    /// whole-call `SigCheckGasStarved` (CTR-DEX-08) is split and each settlement simulated alone, never retried whole
++    /// whole-call `SigCheckGasStarved` (CTR-DEX-0008) is split and each settlement simulated alone, never retried whole
 +    /// with more gas: a party's hook-token destination can forge that selector (P2b-2 H5).
 +    async fn simulate(&self, ps: &[PlannedSettlement]) -> std::result::Result<Vec<bool>, SimError> {
 +        let s: Vec<_> = ps.iter().map(PlannedSettlement::to_settlement).collect();
@@ -5508,7 +5508,7 @@ index cdb2c61..6b5e8a0 100644
  
 -    /// Chữ ký EOA (khôi phục cục bộ) hoặc ERC-1271 (gọi `isValidSignature` của ví hợp đồng).
 +    /// The order a failed settlement blames: its revert data from `settleOne(s, lane)` called as the DEX names an
-+    /// order hash (token and DEX errors carry it, NODE-DEX-15); `None` when it names none of them.
++    /// order hash (token and DEX errors carry it, NODE-DEX-0015); `None` when it names none of them.
 +    async fn fault(&self, p: &PlannedSettlement) -> Option<B256> {
 +        let data = ISCaaSDex::settleOneCall { s: p.to_settlement(), submitter: self.relayer() }.abi_encode();
 +        let tx = TransactionRequest::default().from(self.dex).to(self.dex).input(data.into());
@@ -5595,7 +5595,7 @@ index cdb2c61..6b5e8a0 100644
 -                if healthy {
 -                    // Lệnh nghỉ còn tốt mà cặp vẫn fail ⇒ lỗi nằm ở lệnh mới.
 -                    return Err(bad("settlement simulation refused this order"));
-+            // NODE-DEX-02: blame by evidence. An order hash in the revert names the order at fault; otherwise each
++            // NODE-DEX-0002: blame by evidence. An order hash in the revert names the order at fault; otherwise each
 +            // maker's state is read, and a maker that can no longer settle is the one dropped.
 +            let at_fault = match self.fault(s).await {
 +                Some(f) if f == h => return Err(bad("settlement simulation refused this order")),
@@ -6497,7 +6497,7 @@ index 9322441..99ac88f 100644
  }
  
 +/// `POST /v1/dex/orders`: the `TradeOrder` and its sell token (the token's domain signs a SCaaS order, the DEX's an
-+/// outside one, NODE-DEX-15).
++/// outside one, NODE-DEX-0015).
  #[derive(Deserialize)]
  pub struct OrderReq {
      pub chain: u64,
@@ -6686,7 +6686,7 @@ index ed9681d..8d5f717 100644
 -//! 2. DEX (R35): approve meta-tx qua gateway → lệnh ký EIP-712 qua gateway → khớp một phần →
 -//!    job `settle` qua outbox (giả Odoo) → số dư + phí; khởi động lại venue ⇒ sổ còn nguyên; huỷ ⇒
 -//!    đóng on-chain; watcher đưa event final về Odoo. Người ký không có một wei gas nào.
-+//! 2. DEX (R35, NODE-DEX-15) on a `SCaaSDex` clone: `TradeOrder`s signed in the sell token's domain (a `DexOrder` in
++//! 2. DEX (R35, NODE-DEX-0015) on a `SCaaSDex` clone: `TradeOrder`s signed in the sell token's domain (a `DexOrder` in
 +//!    the DEX's domain for an outside token) through the gateway → one settlement per taker → `mtxSettle` job through
 +//!    the outbox (fake Odoo) → balances, fees, relayer share; restart ⇒ same book; cancels on the token (entry job)
 +//!    and on the DEX; the watcher brings final events back. No signer holds a wei of gas.
@@ -6917,7 +6917,7 @@ index ed9681d..8d5f717 100644
 -    let place = |o: Order, signer: &PrivateKeySigner| {
 -        let sig = sign_hash(signer, order_hash(&d, &o));
 -        post("/v1/dex/orders", json!({"chain": chain_id, "order": WireOrder::from_sol(&o), "signature": sig}))
-+    // SCaaS orders are signed in their sell token's salted domain: no allowance anywhere (CTR-TOK-01).
++    // SCaaS orders are signed in their sell token's salted domain: no allowance anywhere (CTR-TOK-0001).
 +    let hash = |sell: Address, o: &TradeOrder| trade_order_hash(&domain("SCaaS MetaToken", chain_id, sell, uid), o);
 +    let place = |sell: Address, o: TradeOrder, signer: &PrivateKeySigner| {
 +        let sig = sign_hash(signer, hash(sell, &o));
@@ -6926,7 +6926,7 @@ index ed9681d..8d5f717 100644
  
 -    // 2. Order without the relayer restriction is refused (RS5-9).
 -    let (st, _) = place(order(&alice, token_a, 100_000_000, token_b, 200_000_000, 1, Address::ZERO), &alice).await;
-+    // 2. Not home-bound (RS5-9) or another DEX (NODE-DEX-16) ⇒ refused at the door.
++    // 2. Not home-bound (RS5-9) or another DEX (NODE-DEX-0016) ⇒ refused at the door.
 +    let (st, _) = place(token_a, order(&alice, token_b, 100_000_000, 200_000_000, 1_000, 1, Address::ZERO, dex), &alice).await;
 +    assert_eq!(st, 400);
 +    let (st, _) = place(token_a, order(&alice, token_b, 100_000_000, 200_000_000, 1_000, 1, lane, token_b), &alice).await;
@@ -6936,7 +6936,7 @@ index ed9681d..8d5f717 100644
 -    let ask = order(&alice, token_a, 100_000_000, token_b, 200_000_000, 2, relayer.address());
 -    let ask_hash = order_hash(&d, &ask);
 -    let (st, body) = place(ask.clone(), &alice).await;
-+    // 3. The ask rests; a bid of more than half of it is the taker of one settlement (NODE-DEX-15).
++    // 3. The ask rests; a bid of more than half of it is the taker of one settlement (NODE-DEX-0015).
 +    let ask = order(&alice, token_b, 100_000_000, 200_000_000, 1_000, 2, lane, dex);
 +    let ask_hash = hash(token_a, &ask);
 +    let (st, body) = place(token_a, ask.clone(), &alice).await;
@@ -7116,7 +7116,7 @@ index ed9681d..8d5f717 100644
 +    let out = p.call(TransactionRequest::default().to(token_a).input(min.into())).await.unwrap();
 +    assert_eq!(U256::abi_decode(&out).unwrap(), U256::from(21));
 +
-+    // 11. An outside token (CTR-DEX-18, -22): dave's USDC order is a `DexOrder` in the DEX's domain, pulled through
++    // 11. An outside token (CTR-DEX-0018, -0022): dave's USDC order is a `DexOrder` in the DEX's domain, pulled through
 +    //     the `DexPuller` he approved (never the DEX); alice's A order takes it.
 +    let pull = {
 +        let out = p.call(TransactionRequest::default().to(dex).input(pullerCall {}.abi_encode().into())).await.unwrap();
@@ -7148,7 +7148,7 @@ index e3cbccf..34c7743 100644
      }
  
 -    /// Lệnh DEX (R35) từ body gateway / sổ Odoo: chuỗi bất kỳ ⇒ `Err`, không panic.
-+    /// A DEX order (NODE-DEX-15) from a gateway body or the client's book: any strings ⇒ `Err`, never a panic.
++    /// A DEX order (NODE-DEX-0015) from a gateway body or the client's book: any strings ⇒ `Err`, never a panic.
      #[test]
 -    fn dex_wire_order_never_panics(f in prop::collection::vec(prop_oneof!["0x[0-9a-fA-F]{0,70}", "[0-9]{0,90}", ".{0,20}"], 11),
 -                                   ppm in any::<u32>(), flags in any::<u8>(), mode in any::<u8>()) {
@@ -7200,7 +7200,7 @@ refusals on a real chain (a `call` job `transfer` on the token, a meta-tx to an 
   ENV = dict(os.environ, CARGO_TARGET_DIR='<repo>/scaas-node/target')
 
   M = [
-      # guard.rs: call table and target rules (PAY-FIX2, NODE-JOB-01/-19, NODE-GW-07)
+      # guard.rs: call table and target rules (PAY-FIX2, NODE-JOB-0001/-0019, NODE-GW-0007)
       ('src/guard.rs', '    f.bound\n        && !f.token\n', '    true\n        && !f.token\n', 'a call target need not be bound to this chain'),
       ('src/guard.rs', '        && !f.token\n        && !f.token_factory\n', '        && !f.token_factory\n', 'a registered token may be a call target'),
       ('src/guard.rs', '        && !f.token_factory\n        && match', '        && match', 'the token factory may be a call target'),
@@ -7212,7 +7212,7 @@ refusals on a real chain (a `call` job `transfer` on the token, a meta-tx to an 
       ('src/guard.rs', '            self.require_bound(chain, w.to).await?;\n            if let Some', '            if let Some', 'a meta-tx target need not be bound'),
       ('src/guard.rs', '            return self.require_bound(chain, w.to).await;', '            return Ok(());', 'an entry target need not be bound'),
       ('src/guard.rs', '                self_call_ok(&t, &m.data, m.mode).map_err(Refusal::Policy)?;', '                let _ = self_call_ok(&t, &m.data, m.mode);', 'the selector table is not enforced'),
-      # guard.rs: self-call intake (NODE-JOB-20)
+      # guard.rs: self-call intake (NODE-JOB-0020)
       ('src/guard.rs', '''        return Err(format!("SELECTOR_NOT_ALLOWED: 0x{} is not on the contract's allowlist", alloy::hex::encode(sel)));''', '        return Ok(());', 'an unlisted selector passes'),
       ('src/guard.rs', '(mode & MODE_FEE_MASK) >> 4 == 1', '(mode & MODE_FEE_MASK) >> 4 == 2', 'PERCENT allowed on ABSOLUTE'),
       ('src/guard.rs', '    if mode & !t.supported != 0 {', '    if false {', 'supportedModes ignored'),
@@ -7229,15 +7229,15 @@ refusals on a real chain (a `call` job `transfer` on the token, a meta-tx to an 
       # submit.rs: the wiring
       ('src/submit.rs', '        match self.guard.check(&self.chain, &w).await {', '        match Ok::<(), Refusal>(()) {', 'the submitter skips the guard'),
       ('src/submit.rs', '        if guard::already_invalidated(&w.data, &reason) {', '        if false {', 'an invalidation in force is dead'),
-      # chain.rs: NODE-GW-07 at start
+      # chain.rs: NODE-GW-0007 at start
       ('src/chain.rs', '(Some(p), Some(g)) if p != g => Err', '(Some(p), Some(g)) if p != g && false => Err', 'a wrong chain_uid pin accepted'),
-      # dex.rs: the settlement mirror and intake (NODE-DEX-15, -16)
+      # dex.rs: the settlement mirror and intake (NODE-DEX-0015, -0016)
       ('src/dex.rs', '    o.minFill.max(o.amount - o.amount / U256::from(2u8))', '    o.minFill', 'no 50 % floor'),
       ('src/dex.rs', '                if x < r.remaining && x < min_fill(&r.order) {', '                if false {', 'a maker filled below its minimum'),
       ('src/dex.rs', '        let settles = !makers.is_empty() && (taken >= min_fill(&t.order) || taken == t.remaining);', '        let settles = !makers.is_empty();', 'a taker filled below its minimum'),
       ('src/dex.rs', '        && y == maker_receives(m, x)\n', '', 'the maker receive is not the ceiling'),
       ('src/dex.rs', '        if o.relayer != relayer {', '        if false {', 'not home-bound'),
-      ('src/dex.rs', '        if o.dex != dex {', '        if false {', 'an unlisted DEX (NODE-DEX-16)'),
+      ('src/dex.rs', '        if o.dex != dex {', '        if false {', 'an unlisted DEX (NODE-DEX-0016)'),
       ('src/dex.rs', '        if need > fundable {', '        if false {', 'committed balance ignored'),
       ('src/dex.rs', '        if o.flags & !(FLAG_IOC | FLAG_LISTED_POOLS) != 0 {', '        if o.flags & !(FLAG_IOC | FLAG_LISTED_POOLS | FLAG_ESCROW) != 0 {', 'ESCROW accepted'),
       ('src/dex.rs', '        if t.order.flags & FLAG_IOC != 0 || crossed {', '        if t.order.flags & FLAG_IOC != 0 {', 'a remainder rests crossed'),
@@ -7293,7 +7293,7 @@ index 2342e9d..5b21388 100644
      max_gas: u64,
      /// Token đã đăng ký (làm mới từ `node_config`); event của contract lạ không bao giờ gửi Odoo.
      pub tokens: Arc<RwLock<Vec<Address>>>,
-+    /// PAY-FIX2, NODE-GW-07, NODE-JOB-20: checked before every simulation.
++    /// PAY-FIX2, NODE-GW-0007, NODE-JOB-0020: checked before every simulation.
 +    guard: Guard,
  }
  
@@ -7355,7 +7355,7 @@ index 33912e7..402d94c 100644
      providers: Vec<DynProvider>,
      wallet: EthereumWallet,
      address: Address,
-+    /// `chain_uid` from the config, checked against the RPC's block 0 (NODE-GW-07).
++    /// `chain_uid` from the config, checked against the RPC's block 0 (NODE-GW-0007).
 +    pinned_uid: Option<B256>,
 +    uid: tokio::sync::OnceCell<B256>,
  }
@@ -7446,7 +7446,7 @@ index 33912e7..402d94c 100644
 +        Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap()
 +    }
 +
-+    /// NODE-GW-07: the chain's `chain_uid` is its block 0 hash; a configured one that differs refuses the chain.
++    /// NODE-GW-0007: the chain's `chain_uid` is its block 0 hash; a configured one that differs refuses the chain.
 +    #[tokio::test]
 +    async fn chain_uid_is_block_zero_and_a_wrong_pin_is_refused() {
 +        let (url, genesis) = rpc().await;
@@ -7477,14 +7477,14 @@ index 5b99d6a..2e2fdf7 100644
      #[serde(default)]
      pub dex: Option<Address>,
 +    /// `chain_uid` (genesis hash, `smartcontracts/evm/chain-uids.json`): the salt of every SCaaS domain on this chain
-+    /// (NODE-GW-07). Set ⇒ the RPC's block 0 hash must equal it (a pruned RPC that has no block 0 trusts it); unset ⇒
++    /// (NODE-GW-0007). Set ⇒ the RPC's block 0 hash must equal it (a pruned RPC that has no block 0 trusts it); unset ⇒
 +    /// the RPC's block 0 hash.
 +    #[serde(default)]
 +    pub chain_uid: Option<B256>,
-+    /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-19).
++    /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-0019).
 +    #[serde(default)]
 +    pub account_factory: Option<Address>,
-+    /// The token factory (`OpenFactory`): never a `call` target (NODE-JOB-01).
++    /// The token factory (`OpenFactory`): never a `call` target (NODE-JOB-0001).
 +    #[serde(default)]
 +    pub token_factory: Option<Address>,
      /// Ví lạnh nhận phí của meta-tx không ràng buộc `feeRecipient` (R84, EVM/Hedera); không phải khoá lane.
@@ -7535,7 +7535,7 @@ index 0000000..8fe6314
 --- /dev/null
 +++ b/scaas-node/src/guard.rs
 @@ -0,0 +1,415 @@
-+//! Money safety before every simulation and signature (PAY-FIX2, NODE-JOB-01, -19, -20, NODE-GW-07). A lane is
++//! Money safety before every simulation and signature (PAY-FIX2, NODE-JOB-0001, -0019, -0020, NODE-GW-0007). A lane is
 +//! `msg.sender` of everything it signs, and it holds fee income in tokens, so:
 +//!
 +//! - a `call` job runs only when its selector is a row of the call table and its target meets the row's rule —
@@ -7615,7 +7615,7 @@ index 0000000..8fe6314
 +    pub token_factory: bool,
 +    pub account_factory: bool,
 +    pub dex: bool,
-+    /// `chainUid()` equals this chain's (NODE-GW-07).
++    /// `chainUid()` equals this chain's (NODE-GW-0007).
 +    pub bound: bool,
 +}
 +
@@ -7637,7 +7637,7 @@ index 0000000..8fe6314
 +    pub supported: u32,
 +}
 +
-+/// NODE-JOB-20 intake of a self-call, as `MetaTxBase._checkCall` decides it, before any simulation: the selector is
++/// NODE-JOB-0020 intake of a self-call, as `MetaTxBase._checkCall` decides it, before any simulation: the selector is
 +/// allowlisted, an `AMOUNT` selector carries its basis argument, an `ABSOLUTE` selector takes no `PERCENT` fee, and
 +/// the mode has no bit the contract does not support. (The static ABI length is the contract's own check.)
 +pub fn self_call_ok(t: &Table, data: &[u8], mode: u32) -> Result<(), String> {
@@ -7761,7 +7761,7 @@ index 0000000..8fe6314
 +        if self.bound(chain, to).await? {
 +            Ok(())
 +        } else {
-+            Err(Refusal::Policy(format!("CHAIN_UID_MISMATCH: {to:#x} is not bound to this chain (NODE-GW-07)")))
++            Err(Refusal::Policy(format!("CHAIN_UID_MISMATCH: {to:#x} is not bound to this chain (NODE-GW-0007)")))
 +        }
 +    }
 +
@@ -7821,7 +7821,7 @@ index 0000000..8fe6314
 +    Ok(gas_limit(est, contract_signer))
 +}
 +
-+/// Size `mtxSettle` gas by simulation (P2b-2, NODE-DEX-15): from the estimate +20 %, raise ×1.5 until every planned
++/// Size `mtxSettle` gas by simulation (P2b-2, NODE-DEX-0015): from the estimate +20 %, raise ×1.5 until every planned
 +/// settlement settles, never past `max`. A whole-call revert is the job's answer as it is (never retried with more gas:
 +/// `SigCheckGasStarved` is forgeable by a hook-token destination).
 +pub async fn settle_gas(chain: &Chain, to: Address, data: &Bytes, estimate: u64, max: u64) -> Result<u64, SimError> {
@@ -7894,7 +7894,7 @@ index 0000000..8fe6314
 +    fn each_rule_needs_its_target() {
 +        let bound = Facts { bound: true, ..Default::default() };
 +        assert!(allowed(Rule::SelfAuth, &bound));
-+        assert!(!allowed(Rule::SelfAuth, &Facts { bound: false, ..bound }), "NODE-GW-07");
++        assert!(!allowed(Rule::SelfAuth, &Facts { bound: false, ..bound }), "NODE-GW-0007");
 +        assert!(!allowed(Rule::SelfAuth, &Facts { token: true, ..bound }), "never a registered token");
 +        assert!(!allowed(Rule::SelfAuth, &Facts { token_factory: true, ..bound }), "never the token factory");
 +        assert!(!allowed(Rule::Dex, &bound), "only a listed DEX");
@@ -8014,7 +8014,7 @@ index 2abb758..07d1a24 100644
      breaker: Arc<Mutex<Breaker>>,
      sampled: Option<Instant>,
      tripped: Option<&'static str>,
-+    /// PAY-FIX2, NODE-GW-07, NODE-JOB-20: checked before every simulation.
++    /// PAY-FIX2, NODE-GW-0007, NODE-JOB-0020: checked before every simulation.
 +    guard: Guard,
  }
  
@@ -8023,7 +8023,7 @@ index 2abb758..07d1a24 100644
          let nc = odoo
              .node_config_ref(serde_json::json!(cfg.evm_chain_number), Some(format!("{:#x}", chain.address())), Some(node_id.clone()))
              .await?;
-+        // NODE-GW-07: a lane of a chain whose block 0 is not the configured chain_uid never starts.
++        // NODE-GW-0007: a lane of a chain whose block 0 is not the configured chain_uid never starts.
 +        let uid = chain.uid().await?;
          let pending = chain.pending_nonce().await?;
          let jobs: Vec<Inflight> = nc
@@ -8185,7 +8185,7 @@ index 2abb758..07d1a24 100644
          }
      }
  
-+    /// PAY-FIX2 / NODE-GW-07 / MT-8, wired into the submitter: refusals come before any simulation or signature.
++    /// PAY-FIX2 / NODE-GW-0007 / MT-8, wired into the submitter: refusals come before any simulation or signature.
 +    #[tokio::test]
 +    async fn the_guard_runs_before_simulation_and_signing() {
 +        let run = |e: Evm, jobs: Vec<Value>, dex: Option<Address>| async move {
@@ -8219,7 +8219,7 @@ index 2abb758..07d1a24 100644
 +        let (st, err, sent, _) = run(Evm { uid: Some(0x25), ..Default::default() }, vec![inv_on(TOKEN)], None).await;
 +        assert_eq!((st.as_str(), sent), ("dead", 0));
 +        assert!(err.starts_with("CHAIN_UID_MISMATCH"), "{err}");
-+        // a self-call outside the token's published allowlist (NODE-JOB-20); on it, it goes
++        // a self-call outside the token's published allowlist (NODE-JOB-0020); on it, it goes
 +        let self_call = |data: &str| {
 +            let m = Mtx::Call(crate::abi::MetaTransaction { from: Address::repeat_byte(0xab), data: alloy::hex::decode(data).unwrap().into(),
 +                batch: U256::from(7), nonce: U256::ZERO, validUntil: U256::from(now() + 600), mode: 0, relayer: Address::ZERO,
@@ -8274,7 +8274,7 @@ index 8d5f717..e26de58 100644
      assert_eq!((last["job_id"].as_i64(), last["chain_state"].as_str(), last["error"].as_str()), (Some(2), Some("consumed"), Some("landed")), "{last}");
 +
 +    // PAY-FIX2 on a real chain: the lane holds fee income in the token, and a `call` job that would move it is refused
-+    // before simulation; a meta-transaction to a contract not bound to this chain (here: no contract) too (NODE-GW-07).
++    // before simulation; a meta-transaction to a contract not bound to this chain (here: no contract) too (NODE-GW-0007).
 +    let steal = IToken::transferCall { to: Address::repeat_byte(0x7e), value: U256::from(1u64) }.abi_encode();
 +    let mut jobs = vec![json!({"id": 3, "kind": "call", "call": {"target": format!("{token:#x}"),
 +        "calldata": format!("0x{}", alloy::hex::encode(steal)), "validUntil": (now() + 300).to_string()}})];
@@ -8292,7 +8292,7 @@ index 8d5f717..e26de58 100644
 +    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
 +    assert_eq!(p.get_transaction_count(relayer.address()).await.unwrap(), nonce, "nothing signed or sent");
 +
-+    // NODE-JOB-20 against the real token: a `call` struct runs only a selector of its published allowlist. A self-call
++    // NODE-JOB-0020 against the real token: a `call` struct runs only a selector of its published allowlist. A self-call
 +    // of `transfer` is refused before simulation; `cancelNonce(99)` lands and moves the payer's lane 99.
 +    let call = |data: Vec<u8>, batch: u64| Mtx::Call(scaas_node::abi::MetaTransaction { from: payer.address(), data: data.into(),
 +        batch: U256::from(batch), nonce: U256::ZERO, validUntil: U256::from(now() + 300), mode: 0, relayer: Address::ZERO,
@@ -8325,11 +8325,11 @@ index 8d5f717..e26de58 100644
 ### Task 5: clientkeys on `MetaTransfer` payments, the self-call allowlist, trade orders and cancels
 
 `checkPayment` leaves the v1 `MetaTransaction{to, value, data = pay(...)}` (L15) for the salted `MetaTransfer`: the
-token, `chainUid`, `entryRef`, amount, payee, fee bounds, validity, `expectedToken` (CLI-SGN-08). `checkCall` checks a
+token, `chainUid`, `entryRef`, amount, payee, fee bounds, validity, `expectedToken` (CLI-SGN-0008). `checkCall` checks a
 self-call against the contract's allowlist (no `transfer`/`approve`/`mtx…` through `call`). `tradeOrderTypedData`
 builds a `TradeOrder` in the sell token's domain or a `DexOrder` in the DEX's; `orderCancelTypedData` a `CancelOrder`
 or `InvalidateNonces`; `checkTradeOrder` refuses an unlisted `dex`, a `receiveToken` that is not a listed wrapper for a
-wrap, and the EOA `approve` path (CLI-SGN-05, -33…-36). The EIP-712 encoder handles nested structs (`DexOrder`). The
+wrap, and the EOA `approve` path (CLI-SGN-0005, -0033…-0036). The EIP-712 encoder handles nested structs (`DexOrder`). The
 KAT tests read `metatransfer_kat.json`, `trade_kat.json`, `dex_order_kat.json`.
 
 **Files:** modify `clients/clientkeys/src/{evm,passkey-signer,seed-signer}.js`, `clients/clientkeys/test/evm.test.js`.
@@ -8385,11 +8385,11 @@ index f9c5654..2cee325 100644
 -  'data:bytes', 'batch:uint256', 'nonce:uint256', 'validUntil:uint256', 'mode:uint32', 'relayer:address', 'fee:uint256',
 -  'feeRecipient:address'].map((s) => ({ name: s.split(':')[0], type: s.split(':')[1] })) };
 +const fields = (list) => list.map((s) => ({ name: s.split(':')[0], type: s.split(':')[1] }));
-+// The token's typed transfer and payment (CTR-MTX-23); `entryRef = 0` is a transfer, else a payment.
++// The token's typed transfer and payment (CTR-MTX-0023); `entryRef = 0` is a transfer, else a payment.
 +const TRANSFER_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, MetaTransfer: fields(['from:address', 'to:address',
 +  'value:uint256', 'entryRef:bytes32', 'batch:uint256', 'nonce:uint256', 'validUntil:uint256', 'mode:uint32',
 +  'relayer:address', 'fee:uint256', 'feeRecipient:address']) };
-+// The role-free order (CTR-DEX-13), signed in the sell token's domain; an outside token's in the DEX's as `DexOrder`.
++// The role-free order (CTR-DEX-0013), signed in the sell token's domain; an outside token's in the DEX's as `DexOrder`.
 +const TRADE_ORDER = fields(['from:address', 'receiveToken:address', 'amount:uint256', 'receiveAmount:uint256',
 +  'minFill:uint256', 'fee:uint256', 'relayer:address', 'dex:address', 'destination:address', 'flags:uint8',
 +  'batch:uint256', 'nonce:uint256', 'validUntil:uint256']);
@@ -8397,7 +8397,7 @@ index f9c5654..2cee325 100644
 +const DEX_ORDER_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, DexOrder: fields(['sellToken:address', 'order:TradeOrder']),
 +  TradeOrder: TRADE_ORDER };
 +const sel = (sig) => hex(keccak_256(utf8ToBytes(sig)).subarray(0, 4));
-+// Never inside a `MetaTransaction` (CLI-SGN-34): moving funds is a `MetaTransfer`, and EOAs never approve (CLI-SGN-36).
++// Never inside a `MetaTransaction` (CLI-SGN-0034): moving funds is a `MetaTransfer`, and EOAs never approve (CLI-SGN-0036).
 +const NEVER_CALLED = new Set(['transfer(address,uint256)', 'transferFrom(address,address,uint256)',
 +  'approve(address,uint256)', 'payWithFee(address,uint256,uint8,uint256,address,bytes32)', 'pay(bytes32)'].map(sel));
  export const ADD_KEY_SELECTOR = keccak_256(utf8ToBytes(`addKey(${KEY_TUPLE})`)).subarray(0, 4);
@@ -8419,7 +8419,7 @@ index f9c5654..2cee325 100644
 +  return { name, version: '1', chainId: String(chainId), verifyingContract: contract, salt: salt.toLowerCase() };
 +}
 +
-+/** A token's `MetaTransfer` (CTR-MTX-23) in its salted domain; unset fields 0; canonical zeroing as the contract hashes
++/** A token's `MetaTransfer` (CTR-MTX-0023) in its salted domain; unset fields 0; canonical zeroing as the contract hashes
 + *  it (`relayer` 0 unless mode bit 1, `feeRecipient` 0 unless mode bit 2). */
 +export function metaTransferTypedData({ name = 'SCaaS MetaToken', contract, chainId, chainUid, message }) {
 +  const m = { from: ZERO_ADDRESS, to: ZERO_ADDRESS, value: '0', entryRef: '0x' + '00'.repeat(32), batch: '0', nonce: '0',
@@ -8433,9 +8433,9 @@ index f9c5654..2cee325 100644
 +}
 +
 +/** The server's typed data must be a token payment `MetaTransfer` of exactly the shown `amount` (in the token's
-+ *  `decimals`) from `account`, in the token's domain salted with the signer's own `chainUid` (CLI-SGN-33), on the
-+ *  signer's pinned `expectedToken` when given (CLI-SGN-08), with a non-zero reference (the request's, when `entryRef` is
-+ *  given), no fee, a near deadline (CLI-SGN-05). Returns {digest, payee, token, entryRef}. */
++ *  `decimals`) from `account`, in the token's domain salted with the signer's own `chainUid` (CLI-SGN-0033), on the
++ *  signer's pinned `expectedToken` when given (CLI-SGN-0008), with a non-zero reference (the request's, when `entryRef` is
++ *  given), no fee, a near deadline (CLI-SGN-0005). Returns {digest, payee, token, entryRef}. */
 +export function checkPayment(td, { account, chainId, chainUid, amount, decimals, entryRef, expectedToken,
 +  now = Math.floor(Date.now() / 1000), maxWindow = 86400 }) {
 +  if (!td || td.primaryType !== 'MetaTransfer') refuse('this is not a payment');
@@ -8443,7 +8443,7 @@ index f9c5654..2cee325 100644
    const d = td.domain || {};
    if (uint(d.chainId, 'the chain') !== BigInt(chainId)) refuse('wrong network');
    if (!/^0x[0-9a-fA-F]{40}$/.test(String(d.verifyingContract)) || same(d.verifyingContract, account)) refuse('wrong token');
-+  // CLI-SGN-08: the token from the signer's own profile, never from the server
++  // CLI-SGN-0008: the token from the signer's own profile, never from the server
 +  if (expectedToken !== undefined && !same(d.verifyingContract, expectedToken)) refuse('wrong token');
    if (!same(m.from, account)) refuse('the payment is not from your account');
    if (uint(m.value, 'the amount') !== toBase(amount, decimals)) refuse('the amount differs from what you were shown');
@@ -8464,8 +8464,8 @@ index f9c5654..2cee325 100644
 +  return { digest, payee: m.to, token: d.verifyingContract, entryRef: m.entryRef };
 +}
 +
-+/** A self-call `MetaTransaction` (CTR-MTX-17) the user asked for: `data` decoded against the contract's published
-+ *  allowlist `[{selector, name, feeClass}]` (`mtxSelectors()`, pinned per implementation version, CLI-SGN-34); an
++/** A self-call `MetaTransaction` (CTR-MTX-0017) the user asked for: `data` decoded against the contract's published
++ *  allowlist `[{selector, name, feeClass}]` (`mtxSelectors()`, pinned per implementation version, CLI-SGN-0034); an
 + *  unknown selector, a transfer/pay selector or an approval is refused; a PERCENT fee on an ABSOLUTE selector too.
 + *  Returns {digest, selector, name} for the review screen. */
 +export function checkCall(td, { account, chainId, chainUid, allowlist, now = Math.floor(Date.now() / 1000), maxWindow = 3600 }) {
@@ -8489,8 +8489,8 @@ index f9c5654..2cee325 100644
 +  return { digest, selector, name: row.name };
 +}
 +
-+/** A `TradeOrder` in its SCaaS sell token's salted domain (CTR-DEX-13), or for an outside sell token the `DexOrder`
-+ *  `{sellToken, order}` in the DEX's (CTR-DEX-18): pass `dex` instead of `token`. */
++/** A `TradeOrder` in its SCaaS sell token's salted domain (CTR-DEX-0013), or for an outside sell token the `DexOrder`
++ *  `{sellToken, order}` in the DEX's (CTR-DEX-0018): pass `dex` instead of `token`. */
 +export function tradeOrderTypedData({ token, dex, sellToken, chainId, chainUid, order, name }) {
 +  const o = { minFill: '0', fee: '0', relayer: ZERO_ADDRESS, destination: ZERO_ADDRESS, flags: 0, batch: '0', ...order };
 +  const message = Object.fromEntries(TRADE_ORDER.map((f) => [f.name, f.type === 'address' || f.type === 'uint8' ? o[f.name] : String(o[f.name])]));
@@ -8515,8 +8515,8 @@ index f9c5654..2cee325 100644
 +    domain, message: { orderHash } };
 +}
 +
-+/** A trade order the user asked for (CLI-SGN-35): `dex` on the signer's pinned list of listed DEXes (or, for a wrap by
-+ *  signature, CLI-SGN-36: `dex` = `receiveToken` = a pinned wrapper of that underlying and `minFill = amount`), `from`
++/** A trade order the user asked for (CLI-SGN-0035): `dex` on the signer's pinned list of listed DEXes (or, for a wrap by
++ *  signature, CLI-SGN-0036: `dex` = `receiveToken` = a pinned wrapper of that underlying and `minFill = amount`), `from`
 + *  the account, fee at most 1 %, known flags, a near deadline, the salt of the signer's chain. Returns {digest,
 + *  minFill (the effective one per settlement), warnings}. */
 +export function checkTradeOrder(td, { account, chainId, chainUid, dexes = [], wrappers = [], now = Math.floor(Date.now() / 1000),
@@ -8709,7 +8709,7 @@ index 075c331..84ba5da 100644
 +  checkPayment(serverPayment({ value: '125000000000' }), { ...intent, amount: 125000 });
 +  checkPayment(serverPayment({ mode: 0, relayer: '0x' + '00'.repeat(20) }), intent);
 +  checkPayment(td, { ...intent, entryRef: REF, expectedToken: TOKEN });
-+  assert.throws(() => checkPayment(td, { ...intent, expectedToken: '0x' + 'ce'.repeat(20) }), /wrong token/, 'CLI-SGN-08');
++  assert.throws(() => checkPayment(td, { ...intent, expectedToken: '0x' + 'ce'.repeat(20) }), /wrong token/, 'CLI-SGN-0008');
 +  const unsalted = serverPayment();
 +  unsalted.types = { ...unsalted.types, EIP712Domain: unsalted.types.EIP712Domain.slice(0, 4) };
 +  delete unsalted.domain.salt;
@@ -8732,7 +8732,7 @@ index 075c331..84ba5da 100644
 +    serverPayment({ validUntil: String(NOW + 8 * 86400) }),
 +    serverPayment({}, { chainId: '1' }),
 +    serverPayment({}, { verifyingContract: ACCOUNT }),
-+    serverPayment({}, { salt: '0x' + '11'.repeat(32) }),             // another chain_uid (CLI-SGN-33)
++    serverPayment({}, { salt: '0x' + '11'.repeat(32) }),             // another chain_uid (CLI-SGN-0033)
 +    unsalted,
 +    v1,                                                              // the v1 struct
    ];
@@ -8773,7 +8773,7 @@ index 075c331..84ba5da 100644
 +  assert.throws(() => checkCall(call({ from: ACCOUNT }), want), /not from your account/);
 +});
 +
-+test('trade order: only a DEX on the pinned list, a wrap only into a pinned wrapper (CLI-SGN-35, CLI-SGN-36)', () => {
++test('trade order: only a DEX on the pinned list, a wrap only into a pinned wrapper (CLI-SGN-0035, CLI-SGN-0036)', () => {
 +  const DEX = '0x' + 'de'.repeat(20);
 +  const WRAPPER = '0x' + 'aa'.repeat(20);
 +  const order = { from: ACCOUNT, receiveToken: '0x' + 'bb'.repeat(20), amount: '1000', receiveAmount: '2000', minFill: '0',
@@ -8927,7 +8927,7 @@ index ab9681c..09cae2b 100644
 +++ b/smartcontracts/evm/legacy/README.md
 @@ -11,11 +11,11 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
  - The authoritative copy is the tag: `git show ref/pre-token-tree:smartcontracts/evm/src/<path>`.
- - Why it exists: owner decision of 2026-10-08 (CTR-MTX-07; TODO.md §00, P1 start checklist).
+ - Why it exists: owner decision of 2026-10-08 (CTR-MTX-0007; TODO.md §00, P1 start checklist).
  - `p1e/`: `OpenFactoryV2`, `IOpenFactoryV2`, `IFactoryTokenV2` as they stood on `main` before P1e (the factory v2 that
 -  P1e rewrote into `OpenFactory`); not built. (The v1 line follows into `legacy/` when node/clientkeys stop using it, P5, E1.)
 +  P1e rewrote into `OpenFactory`); not built. (The v1 line followed in P5: `p5/`.)
@@ -8938,7 +8938,7 @@ index ab9681c..09cae2b 100644
 +  the e2e read them. `OpenFactoryV1` kept its `ZETHER` kind (mock-tested) until the v1 line moved (P5).
  - `p4/`: the built `SubjectAccount` and `SubjectAccountFactory` (typed `OwnerCall`, own nonce, domain `SCaaS SubjectAccount`
    without salt) and their test `SubjectAccount.t.sol`, as they stood on `main` before P4 put `SmartKeyAccount` on
-   `MetaTxBase` (CTR-ACC-10, CTR-ACC-11); and the built `MandateWallet` / `HederaMandateWallet` (typed `PayUnderMandate`,
+   `MetaTxBase` (CTR-ACC-0010, CTR-ACC-0011); and the built `MandateWallet` / `HederaMandateWallet` (typed `PayUnderMandate`,
 @@ -24,3 +24,13 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
    deployed from them keep working with their own code.
    The backed-up `SubjectAccount.t.sol` reads `test/vectors/subject_account_create2.json`, which is now
@@ -9073,7 +9073,7 @@ index c8bc5bb..2d01bba 100644
 -/// Ghi `deployments/<chainid>.json` để seed Odoo (`blockchain.token`) và config node (`dex`).
 +/// Ghi `deployments/<chainid>.json` (token factory, implementations, the DEX implementation, the SmartKeyAccount
 +/// factory, `chain_uid`, the demo tokens) để seed client (`blockchain.token`) và config node; a DEX is a clone from
-+/// `OpenFactory.createDex` (CTR-DEX-24). The v1 line (`OpenFactoryV1`, `MetaToken`, `MetaTxDex`, `SCaaSDexV1`) is in
++/// `OpenFactory.createDex` (CTR-DEX-0024). The v1 line (`OpenFactoryV1`, `MetaToken`, `MetaTxDex`, `SCaaSDexV1`) is in
 +/// `legacy/p5/` (P5).
  contract Deploy is DeployBase {
      function run() external {
@@ -9122,7 +9122,7 @@ index 34168df..448f9a1 100644
 +import {DeployBase} from "../DeployBase.sol";
  
 -/// Như `script/Deploy.s.sol` nhưng implementation META là `HederaMetaToken` (R63).
-+/// Như `script/Deploy.s.sol` trên Hedera (R63): every implementation with `IS_HEDERA` (HIP-632 signatures, CTR-TOK-23),
++/// Như `script/Deploy.s.sol` trên Hedera (R63): every implementation with `IS_HEDERA` (HIP-632 signatures, CTR-TOK-0023),
 +/// no `SmartKeyAccount` implementation (Hedera accounts are native), two demo tokens.
  /// Hedera JSON-RPC Relay: `forge script script/hedera/DeployHedera.s.sol --rpc-url $RELAY --broadcast --slow --sender <địa chỉ deployer>`
  /// (relay không có mempool: `--slow` gửi tuần tự, mỗi tx chờ receipt). Deployer = tài khoản ECDSA có alias EVM.
@@ -9317,7 +9317,7 @@ index 571f4f2..6f20774 100644
 -        assertEq(t1.balanceOf(shop), 800);
 -    }
 -
-     // ------------------------------------------------------------------ key management (CTR-ACC-10)
+     // ------------------------------------------------------------------ key management (CTR-ACC-0010)
  
      function test_never_zero_keys() public {
 diff --git a/smartcontracts/evm/test/helpers/Mocks.sol b/smartcontracts/evm/test/helpers/Mocks.sol
@@ -9705,8 +9705,8 @@ index 6542ed6..6a25d78 100644
 +
 +**Not done / next:** bamboo-dms follows before the P5 node reaches a chain Odoo uses (TODO P5: jobs with `struct` and
 +salted digests, KAT repoints, DEX book shapes, events, `already_invalidated`, mesh vectors, deploy keys, the portal
-+bundle); deferred (TODO MT-8): batching and the per-selector breaker (NODE-LANE-11, -25), TradeEngine (P7),
-+NODE-IDX-06 `repeat_of`, `ua_metatx`, client Zether encoders after P3b, the per-poll market re-check; open questions in
++bundle); deferred (TODO MT-8): batching and the per-selector breaker (NODE-LANE-0011, -0025), TradeEngine (P7),
++NODE-IDX-0006 `repeat_of`, `ua_metatx`, client Zether encoders after P3b, the per-poll market re-check; open questions in
 +the plan.
 +
  ## Session 2026-10-11 (P4)
@@ -9716,20 +9716,20 @@ diff --git a/README.md b/README.md
 index d59211b..9e54d75 100644
 --- a/README.md
 +++ b/README.md
-@@ -272,11 +272,11 @@ heavy logic sits in external libraries ([CTR-TOK-21](docs/contracts/token-wrappe
+@@ -272,11 +272,11 @@ heavy logic sits in external libraries ([CTR-TOK-0021](docs/contracts/token-wrappe
  
  | Area | Contracts | Built on | Status | Read |
  |---|---|---|---|---|
 -| Factory | `OpenFactory` (one factory) | EIP-1167 clones at CREATE2 addresses: shared code, separate data ([section 4](#shared-code)); the version catalogue | BUILT as `OpenFactory` (`createToken`; kinds `NORMAL`, `WRAPPED`, and `NORMAL_ZETHER`, `WRAPPED_ZETHER` on dev chains, P3) and the v1 line `OpenFactoryV1` | [token-wrappers](docs/contracts/token-wrappers.md) |
 +| Factory | `OpenFactory` (one factory) | EIP-1167 clones at CREATE2 addresses: shared code, separate data ([section 4](#shared-code)); the version catalogue | BUILT as `OpenFactory` (`createToken`; kinds `NORMAL`, `WRAPPED`, and `NORMAL_ZETHER`, `WRAPPED_ZETHER` on dev chains, P3); the v1 line `OpenFactoryV1` is in `legacy/p5/` (P5) | [token-wrappers](docs/contracts/token-wrappers.md) |
- | Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22), [CTR-MTX-23](docs/contracts/metatx.md#CTR-MTX-23)) | BUILT (P1a–P1c): `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the older v1 line remains until the node and clientkeys move (P5) | [metatx](docs/contracts/metatx.md) |
+ | Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022), [CTR-MTX-0023](docs/contracts/metatx.md#CTR-MTX-0023)) | BUILT (P1a–P1c): `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the older v1 line remains until the node and clientkeys move (P5) | [metatx](docs/contracts/metatx.md) |
  | Payments | a signed `MetaTransfer` with an `entryRef` (`mtxPay`), or `IERC20Payment.payWithFee`; both emit `PaymentSettled` | `IERC20MetaTx` | BUILT: `MetaTransfer` and `mtxPay` on `MetaTokenBase`; the v1 line keeps a `pay(bytes32)` data shape | [metatx](docs/contracts/metatx.md) |
- | Token kinds | four kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds); `*_PQZ` reserved. Features by flags fixed at creation: payable, mint, burn, adjustable rate, wrap-disable, freeze, force, pause, allowlist ([CTR-TOK-21](docs/contracts/token-wrappers.md#CTR-TOK-21)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT (P1c–P1d) with `AdminLib`, `WrappedLib`, `HederaLib` (`WrappedToken` still over EIP-170); `*_ZETHER` kinds with `ZetherLib` BUILT, unaudited (P3; over EIP-170 too) | [token-wrappers](docs/contracts/token-wrappers.md) |
+ | Token kinds | four kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds); `*_PQZ` reserved. Features by flags fixed at creation: payable, mint, burn, adjustable rate, wrap-disable, freeze, force, pause, allowlist ([CTR-TOK-0021](docs/contracts/token-wrappers.md#CTR-TOK-0021)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT (P1c–P1d) with `AdminLib`, `WrappedLib`, `HederaLib` (`WrappedToken` still over EIP-170); `*_ZETHER` kinds with `ZetherLib` BUILT, unaudited (P3; over EIP-170 too) | [token-wrappers](docs/contracts/token-wrappers.md) |
 -| Tradable tokens | `mtxTrade`: the token pulls a signed `TradeOrder` into the DEX named in it | `IERC20MetaTx` | SPECIFIED (`TradeLib`, P2; today: the `trade` op and the legacy `MetaTxDex`, both to be removed) | [metatx](docs/contracts/metatx.md), [legacy DEX](docs/contracts/dex.md#legacy-metatxdex) |
 +| Tradable tokens | `mtxTrade`: the token pulls a signed `TradeOrder` into the DEX named in it | `IERC20MetaTx` | BUILT (`TradeLib`, P2; the `trade` op and the legacy `MetaTxDex` are in `legacy/p5/`, P5) | [metatx](docs/contracts/metatx.md), [legacy DEX](docs/contracts/dex.md#legacy-metatxdex) |
- | DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2/v3), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-20](docs/contracts/dex.md#CTR-DEX-20)) | BUILT (P2c: the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
+ | DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2/v3), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-0020](docs/contracts/dex.md#CTR-DEX-0020)) | BUILT (P2c: the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
  | Mandates | `MandateWallet` | `MetaTxBase` + `IERC1271` | BUILT (on `MetaTxBase`, P4) | [mandates](docs/contracts/mandates.md) |
- | Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-10](docs/contracts/accounts.md#CTR-ACC-10)) | BUILT (on `MetaTxBase`, P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
+ | Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-0010](docs/contracts/accounts.md#CTR-ACC-0010)) | BUILT (on `MetaTxBase`, P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
 diff --git a/TODO.md b/TODO.md
 index c77dfc5..efd232d 100644
 --- a/TODO.md
@@ -9740,7 +9740,7 @@ index c77dfc5..efd232d 100644
  | P4 | `MandateWallet`, `SmartKeyAccount` (rename: EVM, Solana, Soroban) on `MetaTxBase`; the typed-struct line to `legacy/p4/` (done, merged `ebacaac`) | MT-7 (+ rename in NM-*) |
 -| P5 | Node, clientkeys, encoders for the new ABI | MT-8, MT-9 |
 +| P5 | Node, clientkeys, encoders for the new ABI; the v1 line to `legacy/p5/` (done; plan `docs/superpowers/plans/2026-10-11-p5-node-clients-new-abi.md`) | MT-8, MT-9 |
- | P6 | PQ Zether after P5 (owner 2026-10-11): the E-S0…E-S8 stream ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) on the finished token tree (`PqzToken` with CTR-PQZ-23/24 modes); PQ signatures as compatible as possible with the Ethereum drafts, both directions: ML-DSA ([EIP-8051](https://eips.ethereum.org/EIPS/eip-8051), [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context with domain separation in the message, the EIP key and message encodings incl. the expanded key) and Falcon/FN-DSA ([EIP-8052](https://eips.ethereum.org/EIPS/eip-8052): its hash variant and encoding); precompiles found by probe at the EIP addresses, the 7622 addresses moved out of the EIP-1352 range; see [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q3, Q6; owner 2026-10-11 ([CTR-UA-23](docs/contracts/accounts.md#CTR-UA-23)): ML-DSA with the empty context and the kind tag in the message (`pq_msg = keccak256(TAG(kind) ‖ ua_msg)`), vectors regenerated; new kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s, FIPS 205) with a gas-measurement gate before any public chain enables it | UA PQ kinds, E-S* |
+ | P6 | PQ Zether after P5 (owner 2026-10-11): the E-S0…E-S8 stream ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) on the finished token tree (`PqzToken` with CTR-PQZ-0023/0024 modes); PQ signatures as compatible as possible with the Ethereum drafts, both directions: ML-DSA ([EIP-8051](https://eips.ethereum.org/EIPS/eip-8051), [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context with domain separation in the message, the EIP key and message encodings incl. the expanded key) and Falcon/FN-DSA ([EIP-8052](https://eips.ethereum.org/EIPS/eip-8052): its hash variant and encoding); precompiles found by probe at the EIP addresses, the 7622 addresses moved out of the EIP-1352 range; see [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q3, Q6; owner 2026-10-11 ([CTR-UA-0023](docs/contracts/accounts.md#CTR-UA-0023)): ML-DSA with the empty context and the kind tag in the message (`pq_msg = keccak256(TAG(kind) ‖ ua_msg)`), vectors regenerated; new kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s, FIPS 205) with a gas-measurement gate before any public chain enables it | UA PQ kinds, E-S* |
  
  **P1 start checklist (owner decisions 2026-10-08):**
 @@ -30,13 +30,13 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
@@ -9755,15 +9755,15 @@ index c77dfc5..efd232d 100644
  - P1c notes (from the P1b reviews, 2026-10-10): (a) the typed path's "cannot fail after step 3" and `mtxPayReceiverFee` step 5 hold only while `_update` refuses nothing beyond `to == this`: any P1c pause/freeze/feature refusal added to `_update` must be mirrored in `_checkTransfer` (and checked before the receiver-fee transfer); (b) `_chargeFee` re-derives the fee class from `_mtxRule`, so rules must stay constant per selector (hardened in P1b: an ABSOLUTE+FIXED fee is taken as is); (c) Multi `_mtxRule` falls back to `MetaTxBase._mtxRule`, so rules P1c adds in `ERC20MetaTx`/`MetaTokenBase` are dropped on Multi (moot after P1d; otherwise switch it to `MetaTokenBase._mtxRule`); (d) `HederaAccountAuth.sol:29` `asView` safety comment names `executeMetaTransaction` as the sole call site: there are now many non-view call sites (all `nonReentrant`, non-static frames), still safe; repoint the comment in P1c (HederaLib); (e) deferred test gaps still open: Task 3 — `FeePolicy.validateRecipient` is unreachable on both paths (the resolved recipient is never 0; delete or pin), no success-path test of a relayer-filled third-party `feeRecipient` on the typed path (only the `== to` refusal, `test/v2/Base.t.sol`); Task 4 — unwrap: no raw `ERC20InsufficientBalance`-from-`_burn` case when the reserve suffices, no dirty-address-word case; Task 5 — no SmartKeyAccount-clone (400k) payee test, no single-field tamper tests (`fee`/`feeRecipient`/`rfValidUntil`), no invalid-fee-nibble shape case, no RP4 assertions after a failed co-signature. Task 6's gaps were closed in the P1b final fix wave.
  - P1c notes dispositions (2026-10-10): (a) no `_update` refusal was added in P1c (flags 5–8 are refused at init, C2): carry to the asset-suite stream; (b) unchanged; (c) done in P1d (`WrappedToken._mtxRule` falls back to `super._mtxRule`); (d) done (`HederaLib`, `asView` comment repointed); (e) open test gaps stay as listed.
  - Asset-suite stream, from the P1c final review (C2): issuer and compliance must be contract-only when flags 5–8 are built; roles are keyed by flag bit and `_grant` requires the role's own bit, which cannot express FORCE = issuer + compliance or one issuer shared by FREEZE/FORCE/PAUSE, so the stream must key roles by role id (issuer, compliance) or map bits; and any `_update` refusal (freeze/pause/allowlist) must be mirrored in `_checkTransfer` and before the receiver-fee transfer.
--- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line is kept as `…V1` until P5 (the node's e2e deploys it), see the backup item under P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-22) and
-+- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line moved to `smartcontracts/evm/legacy/p5/` in P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-22) and
+-- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line is kept as `…V1` until P5 (the node's e2e deploys it), see the backup item under P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-0022) and
++- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line moved to `smartcontracts/evm/legacy/p5/` in P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-0022) and
        the token base `ERC20MetaTx is MetaTxBase` (absorbs `MetaTxCore`) with `MetaTokenBase` on top; kinds `NORMAL` and
-       `WRAPPED` (the native-coin leg, CTR-TOK-26) with `AdminLib`, `WrappedLib`, `HederaLib`, `SigCheck` (CTR-TOK-21…24); factory
-       `createToken` (CTR-TOK-25). Delete what token-tree spec §8 deletes: `ERC20MetaTx`(v1), `MetaToken`, `HederaMetaToken`,
+       `WRAPPED` (the native-coin leg, CTR-TOK-0026) with `AdminLib`, `WrappedLib`, `HederaLib`, `SigCheck` (CTR-TOK-0021…0024); factory
+       `createToken` (CTR-TOK-0025). Delete what token-tree spec §8 deletes: `ERC20MetaTx`(v1), `MetaToken`, `HederaMetaToken`,
 @@ -49,7 +49,7 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
        all-or-nothing; `_msgSender()` everywhere per the `msg.sender` inventory; lint/test that no token reads
        `msg.sender` directly except the allowed spots; UA path split into `UAMetaTransaction`/`UAMetaTransfer` +
-       `uaExecuteTransfer`/`uaBatchTransfer` (CTR-UA-26); KATs `metatx_kat.json`, `metatransfer_kat.json`, v3 pair.
+       `uaExecuteTransfer`/`uaBatchTransfer` (CTR-UA-0026); KATs `metatx_kat.json`, `metatransfer_kat.json`, v3 pair.
 -- [ ] **MT-3** `approve` only by contracts (caller and spender) — built in P1b on the v2 line; open: v1 line (P5, E1); `mtxWrap` for a SCaaS underlying done in P2a (WrappedToken), inherited by `WrappedZetherToken` (P3); the approve rule holds on both Zether kinds (tested in P3).
 +- [x] **MT-3** `approve` only by contracts (caller and spender) — built in P1b on the v2 line; the v1 line left the build in P5 (`legacy/p5/`); `mtxWrap` for a SCaaS underlying done in P2a (WrappedToken), inherited by `WrappedZetherToken` (P3); the approve rule holds on both Zether kinds (tested in P3).
  - [~] **MT-4** (built in P1e for tokens and the token factory: both deploy scripts on CREATE2, gate on `chainUid()`; open for the UA registry, UA F1; Zether digests done in P3, SmartKeyAccount and MandateWallet in P4) `salt = chain_uid` in every domain (implementation immutables; SmartKeyAccount, MandateWallet, SCaaSDex,
@@ -9776,35 +9776,35 @@ index c77dfc5..efd232d 100644
 -- P2b-1 (done, merged `0510c7d`): `SCaaSDex` clone (`scaas.dex`, salted domain `SCaaS Dex`; MT-4 domain done for the new DEX), `OpenFactory` DEX catalogue and `createDex`/`isDex`/`dexVersionOf`, deploy key `dex_implementation`, built DEX kept as `SCaaSDexV1`; 891 tests. Plan `docs/superpowers/plans/2026-10-11-p2b1-scaasdex-clone.md`. P2b-2 built them except `checkOrder` (see P2b-2). P2c built `mtxExchange`/`mtxExchangeVia`, `setExchangeTarget`, `setListedOnly`. `SCaaSDexV1` moves to `legacy/` at P5 (owner: backup, not delete).
 +- P2b-1 (done, merged `0510c7d`): `SCaaSDex` clone (`scaas.dex`, salted domain `SCaaS Dex`; MT-4 domain done for the new DEX), `OpenFactory` DEX catalogue and `createDex`/`isDex`/`dexVersionOf`, deploy key `dex_implementation`, built DEX kept as `SCaaSDexV1`; 891 tests. Plan `docs/superpowers/plans/2026-10-11-p2b1-scaasdex-clone.md`. P2b-2 built them except `checkOrder` (see P2b-2). P2c built `mtxExchange`/`mtxExchangeVia`, `setExchangeTarget`, `setListedOnly`. `SCaaSDexV1` moved to `legacy/p5/` in P5 (owner: backup, not delete).
  - P2b-2 (done, merged `7049c78`): outside legs (`DexOrder` in the DEX domain, `TradeLib` on the DEX's own `scaas.trade` state, `ESCROW` refused), `DexPuller` deployed by `initialize`, `mtxCancelOrders` / `mtxInvalidateNonces`, ERC-1271 cap by codehash (constructor takes the `SmartKeyAccount` implementation), `MatchFailed` reason capped at 256 bytes, `SigCheckGasStarved` reverts the whole `mtxSettle` (m8 closed), payouts by `SafeERC20`; 913 tests. Plan `docs/superpowers/plans/2026-10-11-p2b2-dex-outside-legs.md`. Open: `checkOrder` for the new DEX (not specified: dex.md §10 reads are the intake; with the node's P7 intake), the DEX invariant suite (§14). Size baseline raised by 9 B per token (`precheck` argument). Node P7: a batch reverting with `SigCheckGasStarved` is split and simulated per settlement, never retried whole with more gas (a party's `destination` that is a hook-token recipient can forge the selector; hook tokens are never listed). `mtxSettle` success is not monotonic in gas (a settlement can fail with an empty `MatchFailed` reason at a gas above a starved-revert window), so the node never trusts plain `eth_estimateGas`: it sizes gas from a simulation that requires every planned `ok[i]` true and reads an empty `MatchFailed` reason as out of gas (retry with more gas, never mark the order invalid). Limitation: no HIP-632 branch on DEX signatures, so a Hedera ED25519 account cannot sign a `DexOrder` or a DEX-side cancel (follow-up: `IS_HEDERA` in `SCaaSDex`).
- - P2c (done, merged `d85fc8b`): the exchange path on `SCaaSDex` — `mtxExchange` (interactions: never the DEX or the puller, never `mtxTrade`, data of at least 4 bytes), `mtxExchangeVia` (`IExchangeExecutor.exchangeCallback`), `setExchangeTarget` / `setListedOnly` and the `LISTED_POOLS` condition, `tokenKnown` (counted per listed market), the surplus to the signers by floor with the remainder to the last leg, `InsufficientOutput`, conservation over every snapshotted token, a pull check that refuses an inexact sell token, every `approve` interaction reset to 0, `increaseAllowance` and Permit2 `approve` refused (`ForbiddenSelector`, controller ruling, pending the owner); `ExchangeLegSettled`; 949 tests. Plan `docs/superpowers/plans/2026-10-11-p2c-dex-exchange-path.md`. Open: the fork test with real Uniswap bytecode (dex.md section 14), the DEX invariant suite, the node's TradeEngine (NODE-DEX-17/18, P7).
- - P2 notes (from P1c, P1d): (2) Named `mtxTransfer` is +9 execution gas over `mtxExecuteTransfer` (33,681 vs 33,672): the row is logged, not asserted; `mtxPay` on a fresh lane is +2.6 k (the `PAYABLE` gate's cold SLOAD, C3). (3) The asset suite's inline per-transfer admin check (CTR-TOK-24) also needs NORMAL bytes: it competes with the size debt in F4.
+ - P2c (done, merged `d85fc8b`): the exchange path on `SCaaSDex` — `mtxExchange` (interactions: never the DEX or the puller, never `mtxTrade`, data of at least 4 bytes), `mtxExchangeVia` (`IExchangeExecutor.exchangeCallback`), `setExchangeTarget` / `setListedOnly` and the `LISTED_POOLS` condition, `tokenKnown` (counted per listed market), the surplus to the signers by floor with the remainder to the last leg, `InsufficientOutput`, conservation over every snapshotted token, a pull check that refuses an inexact sell token, every `approve` interaction reset to 0, `increaseAllowance` and Permit2 `approve` refused (`ForbiddenSelector`, controller ruling, pending the owner); `ExchangeLegSettled`; 949 tests. Plan `docs/superpowers/plans/2026-10-11-p2c-dex-exchange-path.md`. Open: the fork test with real Uniswap bytecode (dex.md section 14), the DEX invariant suite, the node's TradeEngine (NODE-DEX-0017/0018, P7).
+ - P2 notes (from P1c, P1d): (2) Named `mtxTransfer` is +9 execution gas over `mtxExecuteTransfer` (33,681 vs 33,672): the row is logged, not asserted; `mtxPay` on a fresh lane is +2.6 k (the `PAYABLE` gate's cold SLOAD, C3). (3) The asset suite's inline per-transfer admin check (CTR-TOK-0024) also needs NORMAL bytes: it competes with the size debt in F4.
 @@ -73,8 +73,8 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
-       `setListedOnly` (CTR-DEX-03); tokens accept `receiveToken == this` and flag 4 (CTR-DEX-15).
+       `setListedOnly` (CTR-DEX-0003); tokens accept `receiveToken == this` and flag 4 (CTR-DEX-0015).
  
  **P3 — MT-6**
--- P3 (done, merged `dc9d219`; P3b modes pending): `NormalZetherToken` / `WrappedZetherToken` (`ZetherLayer is MetaTokenBase`, logic in the external `ZetherLib`, `scaas.zether`), `ZetherStatements`, `zetherShield` from the public balance, `zetherWrapShield` / `zetherUnshieldUnwrap` on `WRAPPED_ZETHER` (nothing minted), relaying through `mtxExecute` with the envelope binding in the transient ticket (`MetaTxBase._envelopeBinding`), `chainUid` in every token-side digest and the 416-byte header, the Zether gate on `OpenFactory`, `DeployBase` registers kinds 2–3 on dev chains with `DEPLOY_ZETHER=1` (opt-in), the prover on the new header and ABI; the built `ZetherToken`, `ZetherMetaTx`, old `IZetherToken` and their tests in `smartcontracts/evm/legacy/p3/`; 977 tests. Plan `docs/superpowers/plans/2026-10-11-p3-zether-kinds.md`. Open: a real-passkey envelope test (CTR-ZTH-21), gas of `zetherWrapShield` / `zetherUnshieldUnwrap` (the zether.md gas tables are re-measured on the new kinds), the registry's `chainUid` (UA F1), client ABI (P5); disclosure questions for the disclosure review (plan header).
+-- P3 (done, merged `dc9d219`; P3b modes pending): `NormalZetherToken` / `WrappedZetherToken` (`ZetherLayer is MetaTokenBase`, logic in the external `ZetherLib`, `scaas.zether`), `ZetherStatements`, `zetherShield` from the public balance, `zetherWrapShield` / `zetherUnshieldUnwrap` on `WRAPPED_ZETHER` (nothing minted), relaying through `mtxExecute` with the envelope binding in the transient ticket (`MetaTxBase._envelopeBinding`), `chainUid` in every token-side digest and the 416-byte header, the Zether gate on `OpenFactory`, `DeployBase` registers kinds 2–3 on dev chains with `DEPLOY_ZETHER=1` (opt-in), the prover on the new header and ABI; the built `ZetherToken`, `ZetherMetaTx`, old `IZetherToken` and their tests in `smartcontracts/evm/legacy/p3/`; 977 tests. Plan `docs/superpowers/plans/2026-10-11-p3-zether-kinds.md`. Open: a real-passkey envelope test (CTR-ZTH-0021), gas of `zetherWrapShield` / `zetherUnshieldUnwrap` (the zether.md gas tables are re-measured on the new kinds), the registry's `chainUid` (UA F1), client ABI (P5); disclosure questions for the disclosure review (plan header).
 -- [ ] v1 line to backup (P5): `OpenFactoryV1`, `IOpenFactoryV1`, `IFactoryTokenV1` (and `MetaToken`/`HederaMetaToken`/`MetaTxDex`) wait for the node and clientkeys (the e2e deploys them); the Zether part moved in P3 (E1; owner: backup, not delete).
-+- P3 (done, merged `dc9d219`; P3b modes pending): `NormalZetherToken` / `WrappedZetherToken` (`ZetherLayer is MetaTokenBase`, logic in the external `ZetherLib`, `scaas.zether`), `ZetherStatements`, `zetherShield` from the public balance, `zetherWrapShield` / `zetherUnshieldUnwrap` on `WRAPPED_ZETHER` (nothing minted), relaying through `mtxExecute` with the envelope binding in the transient ticket (`MetaTxBase._envelopeBinding`), `chainUid` in every token-side digest and the 416-byte header, the Zether gate on `OpenFactory`, `DeployBase` registers kinds 2–3 on dev chains with `DEPLOY_ZETHER=1` (opt-in), the prover on the new header and ABI; the built `ZetherToken`, `ZetherMetaTx`, old `IZetherToken` and their tests in `smartcontracts/evm/legacy/p3/`; 977 tests. Plan `docs/superpowers/plans/2026-10-11-p3-zether-kinds.md`. Open: a real-passkey envelope test (CTR-ZTH-21), gas of `zetherWrapShield` / `zetherUnshieldUnwrap` (the zether.md gas tables are re-measured on the new kinds), the registry's `chainUid` (UA F1), client Zether encoders (after P3b; the node relays Zether calls opaquely, P5); disclosure questions for the disclosure review (plan header).
++- P3 (done, merged `dc9d219`; P3b modes pending): `NormalZetherToken` / `WrappedZetherToken` (`ZetherLayer is MetaTokenBase`, logic in the external `ZetherLib`, `scaas.zether`), `ZetherStatements`, `zetherShield` from the public balance, `zetherWrapShield` / `zetherUnshieldUnwrap` on `WRAPPED_ZETHER` (nothing minted), relaying through `mtxExecute` with the envelope binding in the transient ticket (`MetaTxBase._envelopeBinding`), `chainUid` in every token-side digest and the 416-byte header, the Zether gate on `OpenFactory`, `DeployBase` registers kinds 2–3 on dev chains with `DEPLOY_ZETHER=1` (opt-in), the prover on the new header and ABI; the built `ZetherToken`, `ZetherMetaTx`, old `IZetherToken` and their tests in `smartcontracts/evm/legacy/p3/`; 977 tests. Plan `docs/superpowers/plans/2026-10-11-p3-zether-kinds.md`. Open: a real-passkey envelope test (CTR-ZTH-0021), gas of `zetherWrapShield` / `zetherUnshieldUnwrap` (the zether.md gas tables are re-measured on the new kinds), the registry's `chainUid` (UA F1), client Zether encoders (after P3b; the node relays Zether calls opaquely, P5); disclosure questions for the disclosure review (plan header).
 +- [x] v1 line to backup (P5): `OpenFactoryV1`, `IOpenFactoryV1`, `IFactoryTokenV1`, `MetaToken`, `HederaMetaToken`, `MetaTxDex`, `SCaaSDexV1` and their tests in `smartcontracts/evm/legacy/p5/`; the Zether part moved in P3 (E1; owner: backup, not delete).
- - [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-21): with `PqzToken` (no PQZ selector exists yet; P3 left the room: the binding hook takes a PQZ tag).
- - [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-21, with the PQZ stream).
- - [ ] **P3b** Zether storage and auditor modes (owner 2026-10-11; spec: zether.md CTR-ZTH-30/38/42/48/49/50, pq-zero-knowledge.md CTR-PQZ-19/23/24, already written): `ConfidentialConfig.disclosureMode`/`auditorMode` + factory and `initialize` validation (`BadDisclosureMode`, `BadAuditorMode`); entry renames (`zetherTransfer` = mode default, `zetherTransferCompact`, `zetherTransferNoBundle` BUNDLE-only, `zetherTransferBundle` to legacy) and guards (`TransferEntryDisabled`, `AuditorRequired`); auditor modes NONE/FULL/OPTIONAL; `s` v2 with the 16-byte salt in payload and the 480-byte header (new `proofSystemId`); sender memo + `memoHash` and a recovery helper in the prover (seed + storage → openings); relay allowlist and selectors; vectors/KATs regenerated; gas re-measured (§19). PQZ: spec only.
+ - [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-0021): with `PqzToken` (no PQZ selector exists yet; P3 left the room: the binding hook takes a PQZ tag).
+ - [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-0021, with the PQZ stream).
+ - [ ] **P3b** Zether storage and auditor modes (owner 2026-10-11; spec: zether.md CTR-ZTH-0030/0038/0042/0048/0049/0050, pq-zero-knowledge.md CTR-PQZ-0019/0023/0024, already written): `ConfidentialConfig.disclosureMode`/`auditorMode` + factory and `initialize` validation (`BadDisclosureMode`, `BadAuditorMode`); entry renames (`zetherTransfer` = mode default, `zetherTransferCompact`, `zetherTransferNoBundle` BUNDLE-only, `zetherTransferBundle` to legacy) and guards (`TransferEntryDisabled`, `AuditorRequired`); auditor modes NONE/FULL/OPTIONAL; `s` v2 with the 16-byte salt in payload and the 480-byte header (new `proofSystemId`); sender memo + `memoHash` and a recovery helper in the prover (seed + storage → openings); relay allowlist and selectors; vectors/KATs regenerated; gas re-measured (§19). PQZ: spec only.
 @@ -86,15 +86,10 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
  - [ ] Agent mandates (research `docs/research/node-ai-agents.md` row c, not accepted): several delegates per token, per-payee caps, a co-sign threshold, a gateway route for mandate payments — owner decision.
  
  **P5 — MT-8, MT-9**
 -- [ ] v1 line to backup: once the node (`src/abi.rs` v1 struct, `executeMetaTransaction`, salt-less domain; e2e v1 `MetaToken` demo tokens) and clientkeys (`metatx_v1_kat.json`) are on the new ABI, move the v1 contracts and the v1 deploy path to `smartcontracts/evm/legacy/` (E1).
 -- [ ] **MT-8** Node: `mtxInvalidateNonces` replay reverts `MinNonceNotIncreasing` (strictly increasing): the cancel job treats that revert as success; two `sol!` structs, `metatx`/`ua_metatx` jobs name their struct (`call` | `transfer`), selector tables for
--      every contract on `MetaTxBase` (NODE-JOB-20), call table names, breaker per `(from, selector)` (`MetaTransfer` =
--      `transfer`/`pay`), batching via `mtxBatchTransfer`/`mtxBatch` never mixed (NODE-LANE-11), `chainUid()` check
--      (NODE-GW-07), DEX venue `mtxSettle` (NODE-DEX-15/16), intake `allowance(from, puller)`, TradeEngine with
--      `trade_engine.*` config and `/v1/dex/exchanges/{ref}` (NODE-DEX-17/18), NODE-IDX-06 `repeat_of`.
+-      every contract on `MetaTxBase` (NODE-JOB-0020), call table names, breaker per `(from, selector)` (`MetaTransfer` =
+-      `transfer`/`pay`), batching via `mtxBatchTransfer`/`mtxBatch` never mixed (NODE-LANE-0011), `chainUid()` check
+-      (NODE-GW-0007), DEX venue `mtxSettle` (NODE-DEX-0015/0016), intake `allowance(from, puller)`, TradeEngine with
+-      `trade_engine.*` config and `/v1/dex/exchanges/{ref}` (NODE-DEX-0017/0018), NODE-IDX-0006 `repeat_of`.
 -- [ ] **MT-9** clientkeys/app and the reference ERP's `lib/eip712.py`: both structs (`MetaTransfer` typed in wallets,
 -      `MetaTransaction` decoded via `mtxSelectors()`), `domain.salt`, refuse an unlisted `dex`, no EOA approve, wrap by
--      signature (CLI-SGN-05, CLI-SGN-33…36); `SmartKeyAccount`/mandate digests as `MetaTransaction`s; vectors/KATs regenerated.
+-      signature (CLI-SGN-0005, CLI-SGN-0033…0036); `SmartKeyAccount`/mandate digests as `MetaTransaction`s; vectors/KATs regenerated.
 +- [x] v1 line to backup: the node and clientkeys are on the new ABI; the v1 contracts, tests, KATs and deploy path are in `smartcontracts/evm/legacy/p5/`, the node's and clientkeys' v1 encoders in `scaas-node/legacy/p5/` and `clients/clientkeys/legacy/p5/` (E1).
-+- [~] **MT-8** Node (P5 built): two `sol!` structs, `metatx` jobs name their struct (`call` | `transfer`, absent = `transfer`), the call table and the selector tables from `mtxSelectors()` (NODE-JOB-19/20), `chainUid()` check (NODE-GW-07), `MinNonceNotIncreasing` on an invalidation = consumed `already_invalidated`, ERC-1271 gas floor (P1b (c)), DEX venue on the clone `mtxSettle` with outside legs and DEX-side cancels (NODE-DEX-15/16), intake `allowance(from, puller)`. Open: breaker per `(from, selector)` and batching via `mtxBatchTransfer`/`mtxBatch` (NODE-LANE-11, NODE-LANE-25), TradeEngine with `trade_engine.*` and `/v1/dex/exchanges/{ref}` (NODE-DEX-17/18, P7), NODE-IDX-06 `repeat_of`, `ua_metatx` (UA F1), the per-poll venue check (NODE-DEX-08).
-+- [~] **MT-9** clientkeys (P5 built): `MetaTransfer` typed with `domain.salt` and `chainUid` (`checkPayment`, CLI-SGN-08), self-call check by allowlist, `TradeOrder`/`DexOrder`/cancel typed data, refuse an unlisted `dex`, no EOA approve, wrap by signature (CLI-SGN-05, CLI-SGN-33…36); KATs with relayed calldata (`dex_order_kat.json`). Open: the app bundle rebuild and the reference ERP's `lib/eip712.py` (bamboo-dms item below).
++- [~] **MT-8** Node (P5 built): two `sol!` structs, `metatx` jobs name their struct (`call` | `transfer`, absent = `transfer`), the call table and the selector tables from `mtxSelectors()` (NODE-JOB-0019/0020), `chainUid()` check (NODE-GW-0007), `MinNonceNotIncreasing` on an invalidation = consumed `already_invalidated`, ERC-1271 gas floor (P1b (c)), DEX venue on the clone `mtxSettle` with outside legs and DEX-side cancels (NODE-DEX-0015/0016), intake `allowance(from, puller)`. Open: breaker per `(from, selector)` and batching via `mtxBatchTransfer`/`mtxBatch` (NODE-LANE-0011, NODE-LANE-0025), TradeEngine with `trade_engine.*` and `/v1/dex/exchanges/{ref}` (NODE-DEX-0017/0018, P7), NODE-IDX-0006 `repeat_of`, `ua_metatx` (UA F1), the per-poll venue check (NODE-DEX-0008).
++- [~] **MT-9** clientkeys (P5 built): `MetaTransfer` typed with `domain.salt` and `chainUid` (`checkPayment`, CLI-SGN-0008), self-call check by allowlist, `TradeOrder`/`DexOrder`/cancel typed data, refuse an unlisted `dex`, no EOA approve, wrap by signature (CLI-SGN-0005, CLI-SGN-0033…0036); KATs with relayed calldata (`dex_order_kat.json`). Open: the app bundle rebuild and the reference ERP's `lib/eip712.py` (bamboo-dms item below).
 +- [ ] bamboo-dms (other repo, P5 follow-up; before the P5 node reaches a chain Odoo uses): jobs carry `struct` and the v3 `metatx`/salted digests (`lib/eip712.py` on `metatransfer_kat.json` / `metatx_kat.json`); `metatx_v1_kat.json` moved to `legacy/p5/`, `hedera_kat.json` is v3, the KATs gained `calldata`; the DEX book rows carry `sell_token`, trades list their makers, a failed trade is `{taker: {row, fill}, makers}`, DEX cancels and invalidations come as relay jobs (`mtxCancelOrder`, `mtxInvalidateNonces`, `mtxCancelOrders`), the events are `LegSettled`, `MatchFailed` (`out_of_gas` when empty), `OrderCancelled`, `NoncesInvalidated`; `dex_markets` lose `fee_on`/`fee_recipient`; a consumed `already_invalidated` is success; the mesh vectors are regenerated; deploy JSON keys (`demo_token`, `demo_token_2`; v1 keys gone); the portal's clientkeys bundle is rebuilt.
  
  **Non-EVM families (NM-*)**
@@ -9813,25 +9813,25 @@ index c77dfc5..efd232d 100644
        lock per `(from, pay_ref)` (R8-9), DEX needs relayer binding (R8-10); §7.2 `associateUnderlying()` superseded
        (R6-8, TW2 R144); §7.5 add lane-horizon client obligation (RS7-11, RS11-24, RS12-24) + Aptos multisig-wrap risk;
        §1.2/§1.3 immutability now true by ruling; admin-exception list; outbox rules into integration.md.
--- [x] **NODE-IDX-06** rules in the docs (`node/indexer-feeds.md`, `integration.md`); the code is stream MT-8 (node) and the
-+- [x] **NODE-IDX-06** rules in the docs (`node/indexer-feeds.md`, `integration.md`); the code is stream MT-8 (node, open after P5) and the
+-- [x] **NODE-IDX-0006** rules in the docs (`node/indexer-feeds.md`, `integration.md`); the code is stream MT-8 (node) and the
++- [x] **NODE-IDX-0006** rules in the docs (`node/indexer-feeds.md`, `integration.md`); the code is stream MT-8 (node, open after P5) and the
        client refund check.
  - [x] Cross-spec nits, closed by the reorg and the meta-tx fold (checked 2026-10-08): Soroban has no open form
-       (`networks/README.md`, [NET-SOR-10]); PAY-FIX6 = the 1271 cap [CTR-DEX-08]; PAY-FIX7 = fee round-up [CTR-DEX-11];
+       (`networks/README.md`, [NET-SOR-0010]); PAY-FIX6 = the 1271 cap [CTR-DEX-0008]; PAY-FIX7 = fee round-up [CTR-DEX-0011];
 diff --git a/docs/architecture.md b/docs/architecture.md
 index 14f0dd5..174f74e 100644
 --- a/docs/architecture.md
 +++ b/docs/architecture.md
 @@ -97,8 +97,7 @@ forced transfer against a recorded order. Among them:
-   disables a flag that was not locked, renounces; [CTR-TOK-22](contracts/token-wrappers.md#CTR-TOK-22)), and the role
+   disables a flag that was not locked, renounces; [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)), and the role
    holders of those flags, such as the `rateAdmin` (step-capped, timelocked rate changes) and the `guardian` (only
-   `disableWrap`) ([CTR-TOK-10](contracts/token-wrappers.md#CTR-TOK-10));
+   `disableWrap`) ([CTR-TOK-0010](contracts/token-wrappers.md#CTR-TOK-0010));
 -- the `SCaaSDexV1` `admin` (as built `setMarket` with a market fee of at most 1 %, bounded by each order's signed
 -  `maxFeePpm`; specified: four powers — listing, the split of each order's signed fee between relayer and treasury,
 +- the `SCaaSDex` `admin` (four powers — listing, the split of each order's signed fee between relayer and treasury,
-   exchange targets, listed-only mode — never the amount, [CTR-DEX-03](contracts/dex.md#CTR-DEX-03));
+   exchange targets, listed-only mode — never the amount, [CTR-DEX-0003](contracts/dex.md#CTR-DEX-0003));
  - the admin `mint` of the standalone non-EVM tokens on Soroban, TON and CosmWasm (a supply power, not a balance power);
- - the TON DEX admin `WithdrawFees` (fees only; bounced payouts are claimed by their owners, [NET-TON-03](networks/ton.md#NET-TON-03));
+ - the TON DEX admin `WithdrawFees` (fees only; bounced payouts are claimed by their owners, [NET-TON-0003](networks/ton.md#NET-TON-0003));
 @@ -220,8 +219,8 @@ uses Zether; hiding the relationship itself is out of scope by design ("not a mi
  
  When every leg is on chain, use one-transaction settlement. When a leg is off chain, anchor the on-chain leg **after**
@@ -9847,10 +9847,10 @@ index 14f0dd5..174f74e 100644
  
  | Component | Path | Role | Status |
  |---|---|---|---|
--| EVM contracts | `smartcontracts/evm/` (Foundry; `src/{common,metatx,factory,dex,wallet,account,registry,zether,hedera,chains}`) | Target: the token tree `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase` → kinds `NORMAL`, `WRAPPED`, `NORMAL_ZETHER`, `WRAPPED_ZETHER` ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21)); the libraries `TradeLib`, `AdminLib`, `WrappedLib`, `ZetherLib`, `HederaLib`, with pay inline behind the `PAYABLE` flag in `MetaTokenBase` (no `PayLib`; [CTR-TOK-24](contracts/token-wrappers.md#CTR-TOK-24)); `OpenFactory` for tokens and DEX clones ([CTR-TOK-25](contracts/token-wrappers.md#CTR-TOK-25)); `SCaaSDex`; `MandateWallet`; `SmartKeyAccount`; `UniversalAccountRegistry`; the Zether verifiers (bn254, BLS12-381), `ZetherDisclosure`, `ZetherStatements`. Build profiles `private7622` (the private chain 7622), `zether`, `gnosis`, `celo` | BUILT (P1a–P1e): `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase`, kind `NORMAL` = `NormalToken`, kind `WRAPPED` = `WrappedToken` (1–8 legs, native-coin leg) + `WrappedLib`, `AdminLib`, `HederaLib`, and `OpenFactory` with `createToken`/`TokenConfig`; still built: the older v1 line (`OpenFactoryV1`) and `ZetherToken`. SPECIFIED: `TradeLib` (P2), the `*_ZETHER` kinds and `ZetherLib` (P3), P4–P5; `PqzToken` |
--| Hedera contracts | the EVM implementations | No separate contracts: the EVM implementations deployed with `IS_HEDERA` (HIP-632 signatures, fail-closed HTS checks; [CTR-TOK-23](contracts/token-wrappers.md#CTR-TOK-23)) | BUILT (P1c–P1d): `IS_HEDERA` is an immutable of every implementation; `HederaLib` (`smartcontracts/evm/src/hedera/`) holds the HIP-632 path, and the HTS association is called from `WrappedLib` init; the Hedera wrapper children are deleted (the v1 `HederaMetaToken` goes with the v1 line) |
-+| EVM contracts | `smartcontracts/evm/` (Foundry; `src/{common,metatx,factory,dex,wallet,account,registry,zether,hedera,chains}`) | Target: the token tree `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase` → kinds `NORMAL`, `WRAPPED`, `NORMAL_ZETHER`, `WRAPPED_ZETHER` ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21)); the libraries `TradeLib`, `AdminLib`, `WrappedLib`, `ZetherLib`, `HederaLib`, with pay inline behind the `PAYABLE` flag in `MetaTokenBase` (no `PayLib`; [CTR-TOK-24](contracts/token-wrappers.md#CTR-TOK-24)); `OpenFactory` for tokens and DEX clones ([CTR-TOK-25](contracts/token-wrappers.md#CTR-TOK-25)); `SCaaSDex`; `MandateWallet`; `SmartKeyAccount`; `UniversalAccountRegistry`; the Zether verifiers (bn254, BLS12-381), `ZetherDisclosure`, `ZetherStatements`. Build profiles `private7622` (the private chain 7622), `zether`, `gnosis`, `celo` | BUILT (P1a–P1e): `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase`, kind `NORMAL` = `NormalToken`, kind `WRAPPED` = `WrappedToken` (1–8 legs, native-coin leg) + `WrappedLib`, `AdminLib`, `HederaLib`, and `OpenFactory` with `createToken`/`TokenConfig`; `TradeLib` and the `SCaaSDex` clone (P2), the `*_ZETHER` kinds and `ZetherLib` (P3), `MandateWallet` and `SmartKeyAccount` (P4); the v1 line, the old `ZetherToken` and the typed structs in `legacy/` (P3–P5). SPECIFIED: `PqzToken` |
-+| Hedera contracts | the EVM implementations | No separate contracts: the EVM implementations deployed with `IS_HEDERA` (HIP-632 signatures, fail-closed HTS checks; [CTR-TOK-23](contracts/token-wrappers.md#CTR-TOK-23)) | BUILT (P1c–P1d): `IS_HEDERA` is an immutable of every implementation; `HederaLib` (`smartcontracts/evm/src/hedera/`) holds the HIP-632 path, and the HTS association is called from `WrappedLib` init; the Hedera wrapper children are deleted (the v1 `HederaMetaToken` is in `legacy/p5/`) |
+-| EVM contracts | `smartcontracts/evm/` (Foundry; `src/{common,metatx,factory,dex,wallet,account,registry,zether,hedera,chains}`) | Target: the token tree `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase` → kinds `NORMAL`, `WRAPPED`, `NORMAL_ZETHER`, `WRAPPED_ZETHER` ([CTR-TOK-0021](contracts/token-wrappers.md#CTR-TOK-0021)); the libraries `TradeLib`, `AdminLib`, `WrappedLib`, `ZetherLib`, `HederaLib`, with pay inline behind the `PAYABLE` flag in `MetaTokenBase` (no `PayLib`; [CTR-TOK-0024](contracts/token-wrappers.md#CTR-TOK-0024)); `OpenFactory` for tokens and DEX clones ([CTR-TOK-0025](contracts/token-wrappers.md#CTR-TOK-0025)); `SCaaSDex`; `MandateWallet`; `SmartKeyAccount`; `UniversalAccountRegistry`; the Zether verifiers (bn254, BLS12-381), `ZetherDisclosure`, `ZetherStatements`. Build profiles `private7622` (the private chain 7622), `zether`, `gnosis`, `celo` | BUILT (P1a–P1e): `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase`, kind `NORMAL` = `NormalToken`, kind `WRAPPED` = `WrappedToken` (1–8 legs, native-coin leg) + `WrappedLib`, `AdminLib`, `HederaLib`, and `OpenFactory` with `createToken`/`TokenConfig`; still built: the older v1 line (`OpenFactoryV1`) and `ZetherToken`. SPECIFIED: `TradeLib` (P2), the `*_ZETHER` kinds and `ZetherLib` (P3), P4–P5; `PqzToken` |
+-| Hedera contracts | the EVM implementations | No separate contracts: the EVM implementations deployed with `IS_HEDERA` (HIP-632 signatures, fail-closed HTS checks; [CTR-TOK-0023](contracts/token-wrappers.md#CTR-TOK-0023)) | BUILT (P1c–P1d): `IS_HEDERA` is an immutable of every implementation; `HederaLib` (`smartcontracts/evm/src/hedera/`) holds the HIP-632 path, and the HTS association is called from `WrappedLib` init; the Hedera wrapper children are deleted (the v1 `HederaMetaToken` goes with the v1 line) |
++| EVM contracts | `smartcontracts/evm/` (Foundry; `src/{common,metatx,factory,dex,wallet,account,registry,zether,hedera,chains}`) | Target: the token tree `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase` → kinds `NORMAL`, `WRAPPED`, `NORMAL_ZETHER`, `WRAPPED_ZETHER` ([CTR-TOK-0021](contracts/token-wrappers.md#CTR-TOK-0021)); the libraries `TradeLib`, `AdminLib`, `WrappedLib`, `ZetherLib`, `HederaLib`, with pay inline behind the `PAYABLE` flag in `MetaTokenBase` (no `PayLib`; [CTR-TOK-0024](contracts/token-wrappers.md#CTR-TOK-0024)); `OpenFactory` for tokens and DEX clones ([CTR-TOK-0025](contracts/token-wrappers.md#CTR-TOK-0025)); `SCaaSDex`; `MandateWallet`; `SmartKeyAccount`; `UniversalAccountRegistry`; the Zether verifiers (bn254, BLS12-381), `ZetherDisclosure`, `ZetherStatements`. Build profiles `private7622` (the private chain 7622), `zether`, `gnosis`, `celo` | BUILT (P1a–P1e): `MetaTxBase` → `ERC20MetaTx` → `MetaTokenBase`, kind `NORMAL` = `NormalToken`, kind `WRAPPED` = `WrappedToken` (1–8 legs, native-coin leg) + `WrappedLib`, `AdminLib`, `HederaLib`, and `OpenFactory` with `createToken`/`TokenConfig`; `TradeLib` and the `SCaaSDex` clone (P2), the `*_ZETHER` kinds and `ZetherLib` (P3), `MandateWallet` and `SmartKeyAccount` (P4); the v1 line, the old `ZetherToken` and the typed structs in `legacy/` (P3–P5). SPECIFIED: `PqzToken` |
++| Hedera contracts | the EVM implementations | No separate contracts: the EVM implementations deployed with `IS_HEDERA` (HIP-632 signatures, fail-closed HTS checks; [CTR-TOK-0023](contracts/token-wrappers.md#CTR-TOK-0023)) | BUILT (P1c–P1d): `IS_HEDERA` is an immutable of every implementation; `HederaLib` (`smartcontracts/evm/src/hedera/`) holds the HIP-632 path, and the HTS association is called from `WrappedLib` init; the Hedera wrapper children are deleted (the v1 `HederaMetaToken` is in `legacy/p5/`) |
  | Cosmos contracts | `smartcontracts/cosmos/` (CosmWasm workspace) | `scaas-token` (CW20 + meta-op), `scaas-mandate`, `scaas-dex`, shared `scaas-metaop` | BUILT |
  | Soroban contracts | `smartcontracts/soroban/` | SEP-41 token + `pay`, mandate, DEX; native auth as the meta-tx (Stellar and Pi Network) | BUILT |
  | Move contracts | `smartcontracts/move/{aptos,sui}/` | Package `scaas`: `meta` (per-subject account + lanes), mandate, DEX | BUILT |
@@ -9872,9 +9872,9 @@ index 14f0dd5..174f74e 100644
 @@ -622,7 +621,7 @@ the target; the caption says what is built.
  
  The subject signs on its device, the client's outbox pushes the intent to its own node, and the client books the
- payment only from the finalized feed ([INT-ERP-18](integration.md#INT-ERP-18),
--[NODE-GEN-08](node/README.md#NODE-GEN-08)); built: `mtxPay` on `MetaTokenBase` and the `pay` op of the v1 line.
-+[NODE-GEN-08](node/README.md#NODE-GEN-08)); built: the payment `MetaTransfer` and `mtxPay` on `MetaTokenBase` (P1b–P5).
+ payment only from the finalized feed ([INT-ERP-0018](integration.md#INT-ERP-0018),
+-[NODE-GEN-0008](node/README.md#NODE-GEN-0008)); built: `mtxPay` on `MetaTokenBase` and the `pay` op of the v1 line.
++[NODE-GEN-0008](node/README.md#NODE-GEN-0008)); built: the payment `MetaTransfer` and `mtxPay` on `MetaTokenBase` (P1b–P5).
  
  ```mermaid
  sequenceDiagram
@@ -9882,9 +9882,9 @@ index 14f0dd5..174f74e 100644
  ### 6.3 DEX order to settlement (target, P2)
  
  Role-free `TradeOrder`s rest in the node's book and settle in one call that pays every party
--([CTR-DEX-15](contracts/dex.md#CTR-DEX-15), [node/dex-venue.md](node/dex-venue.md)); built: DEX-signed orders over
+-([CTR-DEX-0015](contracts/dex.md#CTR-DEX-0015), [node/dex-venue.md](node/dex-venue.md)); built: DEX-signed orders over
 -allowances, `SCaaSDexV1.settle`, `OrderFilled` / `Matched`.
-+([CTR-DEX-15](contracts/dex.md#CTR-DEX-15), [node/dex-venue.md](node/dex-venue.md)); built (P2b–P5): `mtxSettle`,
++([CTR-DEX-0015](contracts/dex.md#CTR-DEX-0015), [node/dex-venue.md](node/dex-venue.md)); built (P2b–P5): `mtxSettle`,
 +`LegSettled` / `MatchFailed`.
  
  ```mermaid
@@ -9896,10 +9896,10 @@ index 85f27df..f44e606 100644
 @@ -175,7 +175,7 @@ Fake wallets are not duplicated: end-to-end tests inject clientkeys `test/wallet
        "explorer": "https://gnosisscan.io", "native": { "symbol": "xDAI", "decimals": 18 },
        "dev": false, "private": false, "gatewayNode": "main",
-       "chainUid": "0x…",                                     // genesis hash = every domain salt (NET-ALL-24)
+       "chainUid": "0x…",                                     // genesis hash = every domain salt (NET-ALL-0024)
 -      "contracts": { "factoryV1": "0x…", "factoryV2": "0x…", "dex": "0x…",           // dex = SCaaSDexV1
 +      "contracts": { "factory": "0x…", "dex": "0x…",               // dex = the venue's SCaaSDex clone
-                      "dexes": ["0x…"],                         // the DEX list (NET-ALL-24, SPECIFIED)
+                      "dexes": ["0x…"],                         // the DEX list (NET-ALL-0024, SPECIFIED)
                       "smartKeyAccountFactory": "0x…", "uaRegistry": null },
        "tokens": [ { "address": "0x…", "symbol": "EUR-M", "decimals": 6, "label": "Euro meta" } ],  // pinned
 @@ -199,9 +199,9 @@ Fake wallets are not duplicated: end-to-end tests inject clientkeys `test/wallet
@@ -9912,7 +9912,7 @@ index 85f27df..f44e606 100644
 +`smartcontracts/evm/deployments/<chainid>.json` and maps `token_factory` → `contracts.factory`, `smart_key_account_factory`
 +→ `contracts.smartKeyAccountFactory`; a DEX is a `createDex` clone named by the operator (the v1 keys `factory`, `dex`,
 +`scaas_dex` are gone, P5); other families are written by hand.
- Target (SPECIFIED): the deployment file also carries `chain_uid` and the DEX list ([NET-EVM-05](../networks/evm.md#NET-EVM-05)),
+ Target (SPECIFIED): the deployment file also carries `chain_uid` and the DEX list ([NET-EVM-0005](../networks/evm.md#NET-EVM-0005)),
  mapped to `chainUid` and `contracts.dexes` (with `contracts.dex` = the venue's DEX, which must be on the list); the
  validator refuses an EVM or Hedera chain without `chainUid`, and at start the app compares it with the RPC's block-0
 @@ -268,7 +268,7 @@ the terms. Every adapter receives transports wired to the guarded `fetch` ([CLI-
@@ -9927,7 +9927,7 @@ index 85f27df..f44e606 100644
 @@ -410,7 +410,7 @@ the non-EVM families: `/v1/ops`, Hedera on `/v1/metatx`). Why: with gateway subm
  family. Cost: until those routes exist, Hedera and non-EVM are self-paid only.
  
- <a id="intent-status"></a><a id="CLI-APP-08"></a>**CLI-APP-08** — **Intent status is chain truth.** A `202` means "accepted by
+ <a id="intent-status"></a><a id="CLI-APP-0008"></a>**CLI-APP-0008** — **Intent status is chain truth.** A `202` means "accepted by
 -relayer". *Done* = the nonce is consumed (`mtxNonce` (v1 line: `metaNonce`) / `uaNonce` / the family lane read), plus `PaymentSettled` /
 +relayer". *Done* = the nonce is consumed (`mtxNonce` / `uaNonce` / the family lane read), plus `PaymentSettled` /
  `MetaTransactionExecuted` / `UAMetaTransactionExecuted` when present. *Expired* = `validUntil` passed with the nonce
@@ -9953,15 +9953,15 @@ index 254c3c2..8c5ad77 100644
 -Test: server data with a different token but the expected symbol ⇒ refused.
 +Test: server data with a different token but the expected symbol ⇒ refused. BUILT in clientkeys (P5, `expectedToken`).
  
- <a id="CLI-SGN-27"></a>**CLI-SGN-27** — **Check, then sign exactly what was checked.** `fam.checkTerms(start, shown)`
+ <a id="CLI-SGN-0027"></a>**CLI-SGN-0027** — **Check, then sign exactly what was checked.** `fam.checkTerms(start, shown)`
  rebuilds the payload with `fam/<family>.js` and returns a frozen `checked` object `{ payload, walletInput, signingBytes
 @@ -215,18 +215,18 @@ from a malicious issuer; in the app, `shown` is the user's own input. Why: it cl
  ### 5.1 Meta-transaction calls and trade orders
  
- <a id="CLI-SGN-33"></a>**CLI-SGN-33** — **Every SCaaS EIP-712 domain is built with `salt = chain_uid` from the
+ <a id="CLI-SGN-0033"></a>**CLI-SGN-0033** — **Every SCaaS EIP-712 domain is built with `salt = chain_uid` from the
 -signer's own chain profile, and a different salt is refused.** Status: **SPECIFIED**. The app, the portal signer and
 +signer's own chain profile, and a different salt is refused.** Status: clientkeys **BUILT** (P5), the app **SPECIFIED**. The app, the portal signer and
- clientkeys fill `domain.salt` with the chain profile's `chain_uid` ([NET-ALL-24](../networks/README.md#NET-ALL-24)),
+ clientkeys fill `domain.salt` with the chain profile's `chain_uid` ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)),
  which works offline, or from the contract's `eip712Domain()` read once and cached; clientkeys refuses typed data whose
  `salt` differs from its pinned profile, or a domain without one for a SCaaS contract. This covers tokens (transfers,
  payments, self-calls, trade orders), mandate wallets, subject accounts, the DEX and the registry. What protects the
@@ -9972,7 +9972,7 @@ index 254c3c2..8c5ad77 100644
 +asked. Built (P5): clientkeys builds and checks `salt` for the Universal Account (PoP flow,
 +[integration.md](../integration.md)), the owner call, payments, self-calls and trade orders; no unsalted check is left.
  
- <a id="CLI-SGN-34"></a>**CLI-SGN-34** — **A meta-transaction's `data` is decoded and shown before the user signs;
+ <a id="CLI-SGN-0034"></a>**CLI-SGN-0034** — **A meta-transaction's `data` is decoded and shown before the user signs;
 -a selector outside the token's allowlist is refused.** Status: **SPECIFIED**. clientkeys and the app encode
 +a selector outside the token's allowlist is refused.** Status: clientkeys `checkCall` **BUILT** (P5, the allowlist pinned by the caller). clientkeys and the app encode
  `mtxExecute` calldata themselves, and before any signature decode `data` against the implementation's published
@@ -9981,7 +9981,7 @@ index 254c3c2..8c5ad77 100644
 @@ -240,7 +240,7 @@ with no override. The same applies to `MandateWallet`, `SmartKeyAccount` and any
  the meta-transaction) and an order lane (`batch` of a trade order) are labelled differently wherever both appear.
  
- <a id="CLI-SGN-35"></a>**CLI-SGN-35** — **A trade order names a DEX on the chain profile's list, or the client refuses
+ <a id="CLI-SGN-0035"></a>**CLI-SGN-0035** — **A trade order names a DEX on the chain profile's list, or the client refuses
 -to build and sign it.** Status: **SPECIFIED**. Before signing a `TradeOrder` (in the app, clientkeys or a portal)
 +to build and sign it.** Status: clientkeys `checkTradeOrder` **BUILT** (P5). Before signing a `TradeOrder` (in the app, clientkeys or a portal)
  the review shows `dex`, `relayer`, `destination`, the price limit both ways, the signed `fee` rate and the effective
@@ -9990,10 +9990,10 @@ index 254c3c2..8c5ad77 100644
 @@ -254,7 +254,7 @@ the signer is the last place a phishing `dex` can be stopped. Cost: a new DEX ne
  trade on it.
  
- <a id="CLI-SGN-36"></a>**CLI-SGN-36** — **A client never asks an EOA to approve a SCaaS token; wrapping a SCaaS
+ <a id="CLI-SGN-0036"></a>**CLI-SGN-0036** — **A client never asks an EOA to approve a SCaaS token; wrapping a SCaaS
 -underlying is signed, not approved.** Status: **SPECIFIED**. On a SCaaS token only a contract may call `approve`
 +underlying is signed, not approved.** Status: **BUILT** in clientkeys (P5: no approve builder; `checkTradeOrder` with `wrappers`). On a SCaaS token only a contract may call `approve`
- ([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)), and `approve` is on no token allowlist, so no client offers
+ ([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)), and `approve` is on no token allowlist, so no client offers
  an approve screen, typed data or permit for one. A wrap whose underlying is a SCaaS token is a `TradeOrder` signed in
  the **underlying's** domain with `dex` = `receiveToken` = the wrapper, `receiveAmount` = the minimum to mint,
 @@ -703,7 +703,7 @@ Built entry points (BUILT; load only what the chosen signer needs):
@@ -10021,7 +10021,7 @@ index 48072d8..84212e7 100644
  
  **Contents**
  
-@@ -419,7 +418,7 @@ does, [CTR-ACC-05](accounts.md#CTR-ACC-05)), else 50 k; at most 32 bytes of retu
+@@ -419,7 +418,7 @@ does, [CTR-ACC-0005](accounts.md#CTR-ACC-0005)), else 50 k; at most 32 bytes of retu
  requires `gasleft() ≥ cap · 64/63 + margin`, otherwise the whole transaction reverts (EIP-150: a relayer must not
  starve the call to turn a valid signature into an invalid one). `mtxCancelOrders` needs no `try`: a capped check
  only returns `false` ⇒ the item is skipped. The node does not restore an ERC-1271 order whose settlement failed out of
@@ -10075,7 +10075,7 @@ index 48072d8..84212e7 100644
 -  to `a.m.from` with `SafeERC20.safeTransfer` and `emit TradeSettled(a.m.from, b.m.from, a.token, b.token, a.m.value, b.m.value)`. Fill-or-kill; the surplus
 -  `b.m.value > minCounterValue` belongs to the seller of leg A.
 -
--`MetaTxDex` stays (built and deployed) until its planned removal (P5, to `legacy/`). The rebuild (`SCaaSDex`, P2b-1, P2b-2, P2c) drops its trade and approve ops, renames `settle`/`cancel`/`invalidateNonces` to `mtxSettle`/`mtxCancelOrders`/`mtxInvalidateNonces`, keeps the DEX-domain `Order` only as `DexOrder`, allowances only to the `DexPuller`, the relayer fee only as its share of the signed DEX fee, and adds the exchange path ([CTR-DEX-20](#CTR-DEX-20)…[-23](#CTR-DEX-23)).
+-`MetaTxDex` stays (built and deployed) until its planned removal (P5, to `legacy/`). The rebuild (`SCaaSDex`, P2b-1, P2b-2, P2c) drops its trade and approve ops, renames `settle`/`cancel`/`invalidateNonces` to `mtxSettle`/`mtxCancelOrders`/`mtxInvalidateNonces`, keeps the DEX-domain `Order` only as `DexOrder`, allowances only to the `DexPuller`, the relayer fee only as its share of the signed DEX fee, and adds the exchange path ([CTR-DEX-0020](#CTR-DEX-0020)…[-23](#CTR-DEX-0023)).
 +`SCaaSDexV1` (DEX-signed `Order(address maker,address taker,address sellToken,address buyToken,uint256 sellAmount,uint256 buyAmount,uint256 nonce,uint256 expiry,uint32 maxFeePpm,uint8 flags,address relayer,uint8 feeMode,uint256 fee,address feeToken,address feeRecipient)` over allowances to the DEX, `settle(Match[])` pair by pair, a market fee per side
 +rounded down plus a separate relayer fee in `feeToken`, `checkOrder`, `cancel`, `invalidateNonces`, an uncapped ERC-1271
 +check) and the legacy `MetaTxDex` (two `MetaTransaction` legs with the token's `trade` op; the 68-byte `approve` op) left the build in P5 with the
@@ -10083,7 +10083,7 @@ index 48072d8..84212e7 100644
 +delete); the node's venue moved to `SCaaSDex` in the same release. The rebuild (`SCaaSDex`, P2b-1, P2b-2, P2c) dropped
 +the trade and approve ops, renamed `settle`/`cancel`/`invalidateNonces` to `mtxSettle`/`mtxCancelOrders`/`mtxInvalidateNonces`,
 +keeps the DEX-domain `Order` only as `DexOrder`, allowances only to the `DexPuller`, the relayer fee only as its share
-+of the signed DEX fee, and adds the exchange path ([CTR-DEX-20](#CTR-DEX-20)…[-23](#CTR-DEX-23)).
++of the signed DEX fee, and adds the exchange path ([CTR-DEX-0020](#CTR-DEX-0020)…[-23](#CTR-DEX-0023)).
  
  ## 14. Conformance
  
@@ -10134,21 +10134,21 @@ index 55a1f80..eebc7c9 100644
 -The v1 line still runs on the legacy base with a hand-written op dispatch, as Zether did until P3 (each item is removed by the rule
 -named in brackets). The v2 tiers run on the new tree (last bullet).
 -
--- **Bases** ([CTR-MTX-07](#CTR-MTX-07)). v1: the `ERC20MetaTxV1` mixin + `MetaToken` (kind `META`, tiers 1 and 2 in one
+-- **Bases** ([CTR-MTX-0007](#CTR-MTX-0007)). v1: the `ERC20MetaTxV1` mixin + `MetaToken` (kind `META`, tiers 1 and 2 in one
 -  implementation; tier 2 reads `IERC20Metadata(underlying).decimals()` at init, mints only through `wrap` and keeps
 -  `underlying.balanceOf(this) >= totalSupply`; `unwrap(amount, recipient)`; `initialSupply == 0 && minter == 0` else
 -  `WrapperHasNoMint`; errors `NotMinter`, `NotAWrapper`) and `HederaMetaToken`; the Zether kinds are on `MetaTokenBase` (P3; the old `ZetherMetaTx` is in `legacy/p3/`). Invariants as
 -  built: `Σ balance == totalSupply`; wrapper `reserve >= totalSupply`, fuzzed as `reserve >= supply`.
--- **Signature checks** ([CTR-MTX-25](#CTR-MTX-25)). Built (P1a): `SigCheck` serves `MetaTxBase` and the built bases
+-- **Signature checks** ([CTR-MTX-0025](#CTR-MTX-0025)). Built (P1a): `SigCheck` serves `MetaTxBase` and the built bases
 -  `ERC20MetaTxV1`, `ERC20MetaTx` (and the Zether kinds through `MetaTokenBase`, P3), `MandateWallet` and `SmartKeyAccount`
 -  (on `MetaTxBase`, P4; the account checks its own keys); `SigLib` is deleted. The v1 `SCaaSDexV1` keeps its own check.
--- **Structs** ([CTR-MTX-15](#CTR-MTX-15), [CTR-MTX-23](#CTR-MTX-23)). v1 (and the pre-P3 Zether line, `legacy/p3/`): one 11-field
+-- **Structs** ([CTR-MTX-0015](#CTR-MTX-0015), [CTR-MTX-0023](#CTR-MTX-0023)). v1 (and the pre-P3 Zether line, `legacy/p3/`): one 11-field
 -  `MetaTransaction{from, to, value, data, batch, nonce, validUntil, mode, relayer, fee, feeRecipient}` (typehash
 -  `MetaTransaction(address from,address to,uint256 value,bytes data,…)`) carries transfers (`data` empty), payments
 -  (`data = pay(bytes32)`) and the ops below, named `MetaTxLib.LegacyMetaTransaction` (typehash unchanged, vector
 -  `metatx_v1_kat.json`). Before P4, `MandateWallet` and `SmartKeyAccount` verified their own typed structs (`legacy/p4/`).
--- **Domains** ([CTR-MTX-02](#CTR-MTX-02)). v1 `("SCaaS MetaToken", "1", chainId, clone)`; no salt.
--- **Dispatch** ([CTR-MTX-17](#CTR-MTX-17), [CTR-MTX-19](#CTR-MTX-19)). v1 `executeMetaTransaction(m, signature)` runs
+-- **Domains** ([CTR-MTX-0002](#CTR-MTX-0002)). v1 `("SCaaS MetaToken", "1", chainId, clone)`; no salt.
+-- **Dispatch** ([CTR-MTX-0017](#CTR-MTX-0017), [CTR-MTX-0019](#CTR-MTX-0019)). v1 `executeMetaTransaction(m, signature)` runs
 -  the legacy steps: relayer, expiry, mode, `m.nonce == metaNonce(from, batch)`, signature, then the fee and `_checkOp`,
 -  the fee transfer, `_executeOp`, and the event with the nonce increment. Ops, by `data`:
 -
@@ -10160,11 +10160,11 @@ index 55a1f80..eebc7c9 100644
 -  | `approve(address spender, uint256 amount)` | 68 | `value == 0`, `to == spender`, spender a contract (`ApproveCarriesValue`, `ApproveSpenderMismatch`, `SpenderNotContract`) | set allowance |
 -  | other | — | `MetaTxUnknownOp(bytes4)` | — |
 -
--- **Guard** ([CTR-MTX-18](#CTR-MTX-18)). Transient slot `keccak256("scaas.metatx.reentrancy.v1")`; no ticket, so a
+-- **Guard** ([CTR-MTX-0018](#CTR-MTX-0018)). Transient slot `keccak256("scaas.metatx.reentrancy.v1")`; no ticket, so a
 -  guarded function cannot run as a self-call.
--- **Names** ([CTR-MTX-21](#CTR-MTX-21)). v1: `cancelMetaNonce` (direct only; it increments `metaNonce[msg.sender][batch]`;
+-- **Names** ([CTR-MTX-0021](#CTR-MTX-0021)). v1: `cancelMetaNonce` (direct only; it increments `metaNonce[msg.sender][batch]`;
 -  no event), `metaNonce`, `metaTxDigest`.
--- **Fees** ([CTR-MTX-20](#CTR-MTX-20), [CTR-MTX-08](#CTR-MTX-08)). v1: `FIXED` is capped at 1 % of `value` on every
+-- **Fees** ([CTR-MTX-0020](#CTR-MTX-0020), [CTR-MTX-0008](#CTR-MTX-0008)). v1: `FIXED` is capped at 1 % of `value` on every
 -  public op; no `FeeRecipientIsPayee`.
 -- **Clone safety** (unchanged in the target, now on every kind, [token-wrappers.md](token-wrappers.md#permissionless-vs-controlled)).
 -  The implementation's `constructor(address factory_)` sets `FACTORY` and `_SELF` and locks the implementation;
@@ -10183,7 +10183,7 @@ index 55a1f80..eebc7c9 100644
 +
  - **Removed with the legacy v2 pipeline (P1b).** `executeMetaTransactionWithFee`, `mtxUnwrap` and `mtxUnwrapWithFee`
    (gasless unwrap is `mtxExecute(unwrap…)`); the v2 domain `name = "SCaaS MetaToken"` with `eip712Domain().version == "2"`
-   (now version 1 plus the salt); its note "At most once through `mtxPay` holds per path" ([CTR-MTX-10](#CTR-MTX-10)
+   (now version 1 plus the salt); its note "At most once through `mtxPay` holds per path" ([CTR-MTX-0010](#CTR-MTX-0010)
 diff --git a/docs/contracts/token-wrappers.md b/docs/contracts/token-wrappers.md
 index f103101..a3a33dc 100644
 --- a/docs/contracts/token-wrappers.md
@@ -10201,25 +10201,25 @@ index f103101..a3a33dc 100644
 @@ -612,7 +611,7 @@ empty output — with no symptom until someone has deposited funds.
    in the constructor.
  - **Zether gate**: `zetherEnabled` default `false`; enabling and creating Zether tokens revert outside chain ids
-   31337/1337 (`ZetherSafety`, [CTR-ZTH-02](zether.md#CTR-ZTH-02)). Built on `OpenFactory` (P3), with the verifier check;
+   31337/1337 (`ZetherSafety`, [CTR-ZTH-0002](zether.md#CTR-ZTH-0002)). Built on `OpenFactory` (P3), with the verifier check;
 -  `OpenFactoryV1` keeps its own until the v1 line moves (P5).
 +  `OpenFactoryV1` (with its own) is in `legacy/p5/` (P5).
  - **Registrar** is an EOA by default (deployer); it must become a multisig before mainnet. Its only powers are
    `registerImplementation`, `deprecate`, and `setZetherEnabled`.
  - **Same rule on every family**: a fix to an Aptos package, Sui package, Solana program, Cosmos contract, TON or
 @@ -681,8 +680,7 @@ struct DexConfig { address admin; uint32 relayerSharePpm; address treasury; bool
-   ([CTR-DEX-24](dex.md#CTR-DEX-24)).
+   ([CTR-DEX-0024](dex.md#CTR-DEX-0024)).
  - **Registry views:** `isToken`, `versionOf`; for a DEX `isDex`, `dexVersionOf` (advisory, tokens never consult them,
-   [CTR-DEX-24](dex.md#CTR-DEX-24)); catalogue `registerDexImplementation`, `dexImplementationOf`, `latestDexVersion`.
+   [CTR-DEX-0024](dex.md#CTR-DEX-0024)); catalogue `registerDexImplementation`, `dexImplementationOf`, `latestDexVersion`.
 -- One `IOpenFactory` and one `IFactoryToken` (the v2 interfaces are gone; the v1 ones are `IOpenFactoryV1` and
 -  `IFactoryTokenV1`).
 +- One `IOpenFactory` and one `IFactoryToken` (the v1 and v2 interfaces are in `legacy/`).
  
- Flag validation is the token's ([CTR-TOK-22](#CTR-TOK-22)): the factory only forwards `features`, `lockedFeatures`
+ Flag validation is the token's ([CTR-TOK-0022](#CTR-TOK-0022)): the factory only forwards `features`, `lockedFeatures`
  and `roles`.
 @@ -695,8 +693,8 @@ and `roles`.
- built as [CTR-TOK-03](#CTR-TOK-03) and [CTR-TOK-25](#CTR-TOK-25) specify, the Zether gate and kinds 2–3 included (P3);
- `createDex` and the DEX catalogue are built (P2b-1, [CTR-DEX-24](dex.md#CTR-DEX-24)). Every kind implements
+ built as [CTR-TOK-0003](#CTR-TOK-0003) and [CTR-TOK-0025](#CTR-TOK-0025) specify, the Zether gate and kinds 2–3 included (P3);
+ `createDex` and the DEX catalogue are built (P2b-1, [CTR-DEX-0024](dex.md#CTR-DEX-0024)). Every kind implements
  `initialize(creator, version, TokenConfig)` and a constant `kind()`. The v1 line (`ERC20MetaTxV1`, `MetaToken`,
 -`HederaMetaToken`, `MetaTxDex`) stays as `OpenFactoryV1`, `IOpenFactoryV1`, `IFactoryTokenV1` (`createMetaToken`) until the node and
 -clientkeys move (P5); it then goes to `smartcontracts/evm/legacy/`, not deleted (controller ruling, pending the owner).
@@ -10241,8 +10241,8 @@ index f103101..a3a33dc 100644
  
  | Area | Tests |
  |---|---|
--| Base | both typehashes pinned (`test_metaTxTypehashIsPinned`, `test_metaTransferTypehashIsPinned`, [CTR-MTX-15](metatx.md#CTR-MTX-15)); salted-domain KATs `test/vectors/metatx_kat.json` (v3 `MetaTransaction`, `MetaTxBase`; the built v1 struct is `metatx_v1_kat.json`, read by scaas-node and clientkeys until P5) and `metatransfer_kat.json` plus an `mtxpay` vector with `batch = payLane(payId)`, `nonce = 0` and `mtxExecute` calldata vectors per allowlisted selector, all checked by Solidity, node and the client library (its lane derivation already equals `payLane`); `MetaNonceCancelled`; the allowance rule on every kind (EOA caller and EOA spender of `approve` refused); ERC-1271 400 k only for `SmartKeyAccount` clones; `chainUid()` equals the implementation's; the factory refuses an implementation with another `chainUid()` |
-+| Base | both typehashes pinned (`test_metaTxTypehashIsPinned`, `test_metaTransferTypehashIsPinned`, [CTR-MTX-15](metatx.md#CTR-MTX-15)); salted-domain KATs `test/vectors/metatx_kat.json` (v3 `MetaTransaction`, `MetaTxBase`; with the relayed calldata, P5; the v1 vector is in `legacy/p5/`) and `metatransfer_kat.json` plus an `mtxpay` vector with `batch = payLane(payId)`, `nonce = 0` and `mtxExecute` calldata vectors per allowlisted selector, all checked by Solidity, node and the client library (its lane derivation already equals `payLane`); `MetaNonceCancelled`; the allowance rule on every kind (EOA caller and EOA spender of `approve` refused); ERC-1271 400 k only for `SmartKeyAccount` clones; `chainUid()` equals the implementation's; the factory refuses an implementation with another `chainUid()` |
+-| Base | both typehashes pinned (`test_metaTxTypehashIsPinned`, `test_metaTransferTypehashIsPinned`, [CTR-MTX-0015](metatx.md#CTR-MTX-0015)); salted-domain KATs `test/vectors/metatx_kat.json` (v3 `MetaTransaction`, `MetaTxBase`; the built v1 struct is `metatx_v1_kat.json`, read by scaas-node and clientkeys until P5) and `metatransfer_kat.json` plus an `mtxpay` vector with `batch = payLane(payId)`, `nonce = 0` and `mtxExecute` calldata vectors per allowlisted selector, all checked by Solidity, node and the client library (its lane derivation already equals `payLane`); `MetaNonceCancelled`; the allowance rule on every kind (EOA caller and EOA spender of `approve` refused); ERC-1271 400 k only for `SmartKeyAccount` clones; `chainUid()` equals the implementation's; the factory refuses an implementation with another `chainUid()` |
++| Base | both typehashes pinned (`test_metaTxTypehashIsPinned`, `test_metaTransferTypehashIsPinned`, [CTR-MTX-0015](metatx.md#CTR-MTX-0015)); salted-domain KATs `test/vectors/metatx_kat.json` (v3 `MetaTransaction`, `MetaTxBase`; with the relayed calldata, P5; the v1 vector is in `legacy/p5/`) and `metatransfer_kat.json` plus an `mtxpay` vector with `batch = payLane(payId)`, `nonce = 0` and `mtxExecute` calldata vectors per allowlisted selector, all checked by Solidity, node and the client library (its lane derivation already equals `payLane`); `MetaNonceCancelled`; the allowance rule on every kind (EOA caller and EOA spender of `approve` refused); ERC-1271 400 k only for `SmartKeyAccount` clones; `chainUid()` equals the implementation's; the factory refuses an implementation with another `chainUid()` |
  | Fees | percent on the basis, fee on top, 1 % cap on transfer, payment and `AMOUNT` selectors; `ABSOLUTE` selectors uncapped and `PERCENT` refused; `FeeRecipientIsPayee` for transfer, `pay`, `payWithFee`, bound and relayer-default |
  | Gasless unwrap and wrap | `mtxExecute(unwrap(…))`: fee in wrapped units after the call; `UnwrapRecipientInvalid` for 0 and `address(this)`; `UnwrapBelowMin`; underlying revert (blacklist mock) reverts fee and nonce; sender-pays fee-on-transfer ⇒ `UnderlyingTransferMismatch`; ERC-777 mock whose hook re-enters (`cancelNonce`, `transfer`) mid-unwrap ⇒ `Reentrancy`; not allowlisted on tier 1; works on a disabled leg and during a pending rate change. `mtxExecute(wrap(…))` pays its fee from minted units. `mtxWrap` on `WrappedToken` (built, P2a; `WRAPPED_ZETHER` P3): price, minimum, fee to the relayer, `WrapReceivedMismatch`, unknown underlying refused |
  | Named | `testFuzz_namedDigestEqualsGeneric` over random struct fields for every named function; a signature consumed by a named call fails on the generic path and vice versa; every `MtxModeShape` case; a no-fee struct signed with a leftover `fee ≠ 0` fails through `mtxTransfer`; `mtxPay` lane equals `payLane`; second `mtxPay` of a `payId` reverts `MetaTxBadNonce`; `payWithFee` with the same `entryRef` still emits `PaymentSettled` (documents the per-path limit); `mtxBatch` atomic (one bad item reverts all), length mismatch, empty |
@@ -10251,9 +10251,9 @@ index 83bc164..3562e75 100644
 --- a/docs/history/dropped-artifacts.tsv
 +++ b/docs/history/dropped-artifacts.tsv
 @@ -838,3 +838,158 @@ scaas-account.__check_auth	renamed	`SmartKeyAccount.__check_auth`, networks/soro
- ownerNonce	removed	the owner call is a MetaTransaction lane 0 (P4), networks/hedera.md#NET-HED-03
+ ownerNonce	removed	the owner call is a MetaTransaction lane 0 (P4), networks/hedera.md#NET-HED-0003
  subjectAccountFactory	renamed	`smartKeyAccountFactory` (P4), clients/app.md
- bundle = u ‖ v_t ‖ v_a ‖ toUA	renamed	the PQZ bundle gains the build salt: `R = salt ‖ u ‖ v_t ‖ v_a ‖ toUA`, contracts/pq-zero-knowledge.md#CTR-PQZ-23
+ bundle = u ‖ v_t ‖ v_a ‖ toUA	renamed	the PQZ bundle gains the build salt: `R = salt ‖ u ‖ v_t ‖ v_a ‖ toUA`, contracts/pq-zero-knowledge.md#CTR-PQZ-0023
 +HederaMetaToken.sol:22-24	internal-path	v1 file or line of the superseded v1 line; the v1 sources and tests are in smartcontracts/evm/legacy/p5 and scaas-node/legacy/p5 (P5)
 +IERC20Metadata(underlying).decimals()	obsolete	v1 MetaToken / MetaTxDex / OpenFactoryV1 line, moved to smartcontracts/evm/legacy/p5 (P5); current contracts/token-wrappers.md, contracts/dex.md, contracts/metatx.md
 +unwrap(amount, recipient)	obsolete	v1 MetaToken / MetaTxDex / OpenFactoryV1 line, moved to smartcontracts/evm/legacy/p5 (P5); current contracts/token-wrappers.md, contracts/dex.md, contracts/metatx.md
@@ -10387,10 +10387,10 @@ index 83bc164..3562e75 100644
 +dex/venue.rs:1	internal-path	v1 file or line of the superseded v1 line; the v1 sources and tests are in smartcontracts/evm/legacy/p5 and scaas-node/legacy/p5 (P5)
 +dex/venue.rs:179-199	internal-path	v1 file or line of the superseded v1 line; the v1 sources and tests are in smartcontracts/evm/legacy/p5 and scaas-node/legacy/p5 (P5)
 +dex/venue.rs:403-421	internal-path	v1 file or line of the superseded v1 line; the v1 sources and tests are in smartcontracts/evm/legacy/p5 and scaas-node/legacy/p5 (P5)
-+contracts.factoryV1	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-05
-+factory_v2	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-05
-+contracts.factoryV2	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-05
-+subject_account_factory	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-05
++contracts.factoryV1	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-0005
++factory_v2	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-0005
++contracts.factoryV2	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-0005
++subject_account_factory	obsolete	v1/v2 factory deploy keys left the deploy in P5; the deploy JSON keys are networks/evm.md#NET-EVM-0005
 + (100 bytes, 	obsolete	v2 MetaTransaction(to, value) superseded by the v3 MetaTransaction/MetaTransfer (P5 removed the v1/v2 restatement), contracts/metatx.md
 +m.to == recipient	obsolete	v2 MetaTransaction(to, value) superseded by the v3 MetaTransaction/MetaTransfer (P5 removed the v1/v2 restatement), contracts/metatx.md
 +keccak256("scaas.metatx.reentrancy.v1")	obsolete	v2 MetaTransaction(to, value) superseded by the v3 MetaTransaction/MetaTransfer (P5 removed the v1/v2 restatement), contracts/metatx.md
@@ -10437,15 +10437,15 @@ index ed5d65e..04857f9 100644
 --- a/docs/networks/hedera.md
 +++ b/docs/networks/hedera.md
 @@ -21,8 +21,8 @@ Common rules for every family: [networks/README](README.md). Status: contracts,
- <a id="overview"></a><a id="NET-HED-04"></a>**NET-HED-04** — **Hedera is the EVM family on the Hedera Smart Contract
+ <a id="overview"></a><a id="NET-HED-0004"></a>**NET-HED-0004** — **Hedera is the EVM family on the Hedera Smart Contract
  Service: the same Solidity contracts behind a Hedera JSON-RPC relay, plus HIP-632 for ED25519 accounts; the
  payer-sponsored path is not used.** HSCS runs EVM bytecode (Besu), so the Solidity set is reused unchanged:
 -`MetaToken` (contract-level EIP-712 meta-tx), `MandateWallet`, `MetaTxDex`/`SCaaSDexV1`. There is **no
 -`SmartKeyAccount` and no EVM pipeline on Hedera** (as built: `HederaMetaToken.sol:22-24`, `adapters/hedera.rs:4-6`): native Hedera accounts already rotate keys, and the relayer runs
 +the token kinds with `IS_HEDERA`, `HederaMandateWallet`, `SCaaSDex` (P5; the v1 line is in `legacy/p5/`). There is **no
 +`SmartKeyAccount` and no EVM pipeline on Hedera** (as built: `DeployHedera.s.sol`, `adapters/hedera.rs:4-6`): native Hedera accounts already rotate keys, and the relayer runs
- the one-transaction-per-lane runner ([NET-HED-08](#NET-HED-08)). ED25519 accounts need a raw signer
- ([NET-HED-15](#NET-HED-15)). Payer-account sponsorship (the subject sends a Hedera account transaction whose fee
+ the one-transaction-per-lane runner ([NET-HED-0008](#NET-HED-0008)). ED25519 accounts need a raw signer
+ ([NET-HED-0015](#NET-HED-0015)). Payer-account sponsorship (the subject sends a Hedera account transaction whose fee
  someone else pays) is **not** used: it orders operations by the subject's account, exactly the lock
 @@ -31,10 +31,10 @@ someone else pays) is **not** used: it orders operations by the subject's accoun
  
@@ -10454,7 +10454,7 @@ index ed5d65e..04857f9 100644
 -| Token | `HederaMetaToken is MetaToken`: a Hedera account's **ED25519** signature verified through HIP-632 `isAuthorizedRaw` (`0x16a`); `WrappedToken` on HTS tokens ([wrappers](#wrappers)) | `smartcontracts/evm/src/hedera/HederaMetaToken.sol` (v1), `HederaLib.sol` (v2) |
 +| Token | every kind with `IS_HEDERA`: a Hedera account's **ED25519** signature verified through HIP-632 `isAuthorizedRaw` (`0x16a`); `WrappedToken` on HTS tokens ([wrappers](#wrappers)) | `smartcontracts/evm/src/hedera/HederaLib.sol` (v1 `HederaMetaToken` in `legacy/p5/`) |
  | Account auth | library calling `isAuthorizedRaw` with `CALL` (100 000 gas cap); a revert or garbage ⇒ `false` | `smartcontracts/evm/src/hedera/HederaAccountAuth.sol` |
- | Mandate | `HederaMandateWallet is MandateWallet` checks HIP-632 signatures on every entry ([NET-HED-03](#NET-HED-03)) | `smartcontracts/evm/src/hedera/HederaMandateWallet.sol` |
+ | Mandate | `HederaMandateWallet is MandateWallet` checks HIP-632 signatures on every entry ([NET-HED-0003](#NET-HED-0003)) | `smartcontracts/evm/src/hedera/HederaMandateWallet.sol` |
 -| DEX | unchanged — every leg is a meta-tx on the token, so an ED25519 leg goes through `HederaMetaToken` (target: a `TradeOrder` verified by the Hedera token's signature check, [Mandate and DEX](#mandate)) | — |
 +| DEX | a SCaaS leg's `TradeOrder` is checked by the Hedera token (HIP-632 included); `DexOrder` and DEX cancels have no HIP-632 branch ([Mandate and DEX](#mandate)) | — |
  | Relayer | EVM adapter pointed at the JSON-RPC relay, run under `lane_runner`; fee `eth_gasPrice × 1.2`, priority 0 | `scaas-node/src/adapters/hedera.rs` |
@@ -10485,10 +10485,10 @@ index ed5d65e..04857f9 100644
  | Hedera account with a **single ED25519** key (seed key `m/44'/3030'/0'/0'/i'`) | long-zero `0x000…N` (= `0.0.N`) | **64 bytes** ed25519 over **exactly the 32-byte digest** | HIP-632 `isAuthorizedRaw(from, digest, sig)` |
  | Smart account (wallet contract) | contract address | the account's blob | ERC-1271 |
  
--<a id="NET-HED-09"></a>**NET-HED-09** — **`HederaMetaToken` verifies a 64-byte signature from an account without code
+-<a id="NET-HED-0009"></a>**NET-HED-0009** — **`HederaMetaToken` verifies a 64-byte signature from an account without code
 -through HIP-632 `isAuthorizedRaw`; a precompile revert means "not authorised"; everything else is `MetaToken`.**
 -Branching in `HederaMetaToken._requireValidSignature`: `from` has code ⇒ ERC-1271 (unchanged); no code **and** exactly 64 bytes ⇒
-+<a id="NET-HED-09"></a>**NET-HED-09** — **A token with `IS_HEDERA` verifies a 64-byte signature from an account without code
++<a id="NET-HED-0009"></a>**NET-HED-0009** — **A token with `IS_HEDERA` verifies a 64-byte signature from an account without code
 +through HIP-632 `isAuthorizedRaw`; a precompile revert means "not authorised"; everything else is the common check.**
 +Branching in `MetaTokenBase._requireValidSignature` (as in v1 `HederaMetaToken`): `from` has code ⇒ ERC-1271; no code **and** exactly 64 bytes ⇒
  HIP-632; otherwise the parent's `ecrecover`. The length is unambiguous: OZ 5.2 `ECDSA.tryRecover(bytes)` accepts
@@ -10503,7 +10503,7 @@ index ed5d65e..04857f9 100644
 -Target (SPECIFIED): `MetaTxDex` is deleted; `SCaaSDex.mtxSettle` pulls each SCaaS leg through the sell token's
 +DEX (BUILT, P2b–P5; `MetaTxDex` and `SCaaSDexV1` are in `legacy/p5/`): `SCaaSDex.mtxSettle` pulls each SCaaS leg through the sell token's
  `mtxTrade`, whose signature check is the Hedera token's own (HIP-632 for a 64-byte ED25519 signature, ECDSA,
- ERC-1271), so an ED25519 subject trades with no allowance ([NODE-DEX-15](../node/dex-venue.md#NODE-DEX-15)). HIP-632
+ ERC-1271), so an ED25519 subject trades with no allowance ([NODE-DEX-0015](../node/dex-venue.md#NODE-DEX-0015)). HIP-632
  signers are not contracts, so they can never call `approve` on a SCaaS token
 @@ -366,8 +364,8 @@ the proof is independent of the signing key.
  - **Results (2026-10-03):** forge 24 Hedera tests (157 overall) green; client verifier suite 118 tests green (4 Hedera); Rust
@@ -10567,20 +10567,20 @@ index 49bca08..7c13053 100644
 -  whole order is cancelled. No aggregation of several counterparts for FOK: "all or nothing" across several pairs of a
 -  pair-atomic batch is not provable on chain. Partial fill is the default for every other kind. Target: a FOK order is
 -  a `TradeOrder` with `minFill = amount`, and one settlement (one taker, several makers) is atomic, so FOK **may**
--  aggregate several makers inside that settlement ([NODE-DEX-15](#NODE-DEX-15)).
+-  aggregate several makers inside that settlement ([NODE-DEX-0015](#NODE-DEX-0015)).
 +  token's pull (`pulled = amount`), whatever the makers; a short `validUntil` (≤ 60 s) is the second layer.
 +- **FOK:** a `TradeOrder` with `minFill = amount`, checked **on chain** by the effective minimum fill: one settlement
 +  (one taker, several makers) is atomic, so FOK aggregates the makers it crosses or settles nothing, and its remainder
 +  never rests. Partial fill is the default for every other kind. A remainder that still crosses after matching (its
 +  makers' minimum fills could not be met) is cancelled, never left as a locked crossed book; an order handed back that
-+  may not take (signed fee under the taker rate) rests. Built (P5), [NODE-DEX-15](#NODE-DEX-15).
++  may not take (signed fee under the taker rate) rests. Built (P5), [NODE-DEX-0015](#NODE-DEX-0015).
  - Resting orders are never FOK/IOC (they do not rest).
  
- <a id="NODE-DEX-09"></a>**NODE-DEX-09** — **IOC matches a single maker on Move and Solana.** Sui, Aptos and Solana close
+ <a id="NODE-DEX-0009"></a>**NODE-DEX-0009** — **IOC matches a single maker on Move and Solana.** Sui, Aptos and Solana close
 @@ -82,22 +81,21 @@ an IOC at its **first** fill, so the matcher has a per-family flag `ioc_single_m
  treats IOC like FOK's single counterpart. Required before non-EVM books are served. Cargo test.
  
- <a id="NODE-DEX-07"></a>**NODE-DEX-07** — **The committed balance includes unsettled fills.** At intake, Σ
+ <a id="NODE-DEX-0007"></a>**NODE-DEX-0007** — **The committed balance includes unsettled fills.** At intake, Σ
 -`remaining` (+ the relayer fee in `sellToken`) of every open order of the same (maker, sellToken) **plus the new
 +`remaining` of every open order of the same (maker, sellToken) **plus the new
  order**, **plus fills already matched whose trade is not yet `settled`/`failed`** (funds not yet moved but `remaining`
@@ -10590,24 +10590,24 @@ index 49bca08..7c13053 100644
 +counts only resting orders.)
 +
 +The venue computes no DEX fee: the fee is each order's signed `fee` rate, charged by the DEX once per order per
-+settlement on what it receives and rounded up ([CTR-DEX-11](../contracts/dex.md#CTR-DEX-11)), so `fundable` is the sold
-+side alone; the venue applies its per-role rates at intake ([NODE-DEX-15](#NODE-DEX-15)).
++settlement on what it receives and rounded up ([CTR-DEX-0011](../contracts/dex.md#CTR-DEX-0011)), so `fundable` is the sold
++side alone; the venue applies its per-role rates at intake ([NODE-DEX-0015](#NODE-DEX-0015)).
  
 -The venue computes no DEX fee: the matcher only compares the signed `maxFeePpm` with the market fee; the DEX fee is
 -taken from the transferred amount (so `fundable` is unchanged) and rounds up per fill on chain
--([CTR-DEX-11](../contracts/dex.md#CTR-DEX-11)). This is the built behaviour; with token-verified orders the fee is the
+-([CTR-DEX-0011](../contracts/dex.md#CTR-DEX-0011)). This is the built behaviour; with token-verified orders the fee is the
 -order's signed `fee` rate, charged once per order per settlement on what it receives, and the venue applies its
--per-role rates at intake ([NODE-DEX-15](#NODE-DEX-15)).
+-per-role rates at intake ([NODE-DEX-0015](#NODE-DEX-0015)).
  
  ## 3. Token-verified orders
  
- <a id="trade-orders"></a><a id="NODE-DEX-15"></a>**NODE-DEX-15** — **The venue settles role-free `TradeOrder`s with
+ <a id="trade-orders"></a><a id="NODE-DEX-0015"></a>**NODE-DEX-0015** — **The venue settles role-free `TradeOrder`s with
 -`mtxSettle`, one taker against one or more makers, and arranges the roles itself.** Status: **SPECIFIED**. The
 +`mtxSettle`, one taker against one or more makers, and arranges the roles itself.** Status: **BUILT** (P5). The
  contract side — the struct, the token's checks, the DEX's payout and conservation — is
  [contracts/dex.md](../contracts/dex.md) and [contracts/metatx.md](../contracts/metatx.md); this rule is what the venue
  does with it.
-@@ -149,12 +147,12 @@ never grants one ([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)); orde
+@@ -149,12 +147,12 @@ never grants one ([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)); orde
  order rest and later take. Cost: two transfers per leg (into the DEX, out to the destination), and partial fills
  below half an order are impossible.
  
@@ -10616,12 +10616,12 @@ index 49bca08..7c13053 100644
 -with `settle(Match[])`; the legacy `MetaTxDex` is not served. Both go when the token-verified DEX is deployed.
 +Built (P5, `dex.rs`, `dex/venue.rs`): `ESCROW` is refused at intake (Path B is not built by the venue); the gas of
 +every `mtxSettle` job is sized by a simulation that settles each planned settlement (an empty `MatchFailed` is gas);
-+the venue's own `SCaaSDexV1` line is in `legacy/p5/`. Not built: the per-poll market re-check (NODE-DEX-08).
++the venue's own `SCaaSDexV1` line is in `legacy/p5/`. Not built: the per-poll market re-check (NODE-DEX-0008).
  
- <a id="NODE-DEX-16"></a>**NODE-DEX-16** — **The venue serves only DEXes on the chain profile's DEX list.** Status:
--**SPECIFIED**. An order whose `dex` is not on the chain's DEX list ([NET-ALL-24](../networks/README.md#NET-ALL-24)) is
-+**BUILT** (P5) for the chain's `dex` (one per chain). An order whose `dex` is not on the chain's DEX list ([NET-ALL-24](../networks/README.md#NET-ALL-24)) is
- refused at intake (`422 DEX_NOT_LISTED`), whatever the market (a listed DEX is `isDex` and of a non-deprecated version, [CTR-DEX-24](../contracts/dex.md#CTR-DEX-24)); an order for a listed DEX that this venue does not run
+ <a id="NODE-DEX-0016"></a>**NODE-DEX-0016** — **The venue serves only DEXes on the chain profile's DEX list.** Status:
+-**SPECIFIED**. An order whose `dex` is not on the chain's DEX list ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)) is
++**BUILT** (P5) for the chain's `dex` (one per chain). An order whose `dex` is not on the chain's DEX list ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)) is
+ refused at intake (`422 DEX_NOT_LISTED`), whatever the market (a listed DEX is `isDex` and of a non-deprecated version, [CTR-DEX-0024](../contracts/dex.md#CTR-DEX-0024)); an order for a listed DEX that this venue does not run
  is answered with that DEX's home ([gossip](#gossip)) or refused. The node never builds, simulates or submits
  `mtxSettle` for an unlisted DEX, never relays an `mtxWrap` whose wrapper is not a registered wrapper of that
 @@ -192,10 +190,10 @@ the DEX depends on its honesty — clients therefore keep `relayer` = the venue
@@ -10640,8 +10640,8 @@ index 49bca08..7c13053 100644
    at the door — an open order anyone can settle lets a mempool watcher insert its own pair at the worst price within
 @@ -205,21 +203,18 @@ refused; `checkOrder` must answer `OK`; the committed-balance rule above.
  - **DEX listing**: `dex` must be on the chain's DEX list and run by this venue for the market
-   ([NODE-DEX-16](#NODE-DEX-16)); a signed `fee` below the venue's rate for the order's role ⇒ `FEE_TOO_LOW`
-   ([NODE-DEX-15](#NODE-DEX-15)).
+   ([NODE-DEX-0016](#NODE-DEX-0016)); a signed `fee` below the venue's rate for the order's role ⇒ `FEE_TOO_LOW`
+   ([NODE-DEX-0015](#NODE-DEX-0015)).
 -- **On-chain cancel** (costs relayer gas): only for orders in the book; batched into **one** `cancel(...)` per poll
 -  (≤ 50 orders; target: one `mtxCancelOrders` call on the DEX, or a job per sell token for `mtxCancelOrder`); at most 20 on-chain cancels per maker per hour — beyond the cap the order is still removed from the
 +- **On-chain cancel** (costs relayer gas): only for orders in the book, at the next poll: an `mtxCancelOrder` job per
@@ -10649,9 +10649,9 @@ index 49bca08..7c13053 100644
    book at once (this relayer is the only one that can settle it) but no gas is spent. Cancel-all only when the maker
    still has ≥ 1 open order.
  
- <a id="fault-attribution"></a><a id="NODE-DEX-02"></a>**NODE-DEX-02** — **Failed matches are attributed by evidence,
+ <a id="fault-attribution"></a><a id="NODE-DEX-0002"></a>**NODE-DEX-0002** — **Failed matches are attributed by evidence,
 -and (as built) the relayer fee token is limited.** Target: an `mtxSettle` that fails in simulation is attributed from
--the `orderHash` in the token's or the DEX's error ([NODE-DEX-15](#NODE-DEX-15)); an outside token's
+-the `orderHash` in the token's or the DEX's error ([NODE-DEX-0015](#NODE-DEX-0015)); an outside token's
 -`SafeERC20FailedOperation(token)` is attributed to the order that sells that token; the restore and removal rules below
 -are unchanged; with no separate relayer fee there is no fee token to limit. Transitional (BUILT): intake requires `feeToken ∈ {0, sellToken, buyToken}` (the two tokens of the
 -listed market); otherwise refused at the door (a fake fee token with `balanceOf`/`allowance` = 2^255 whose
@@ -10661,10 +10661,10 @@ index 49bca08..7c13053 100644
 -that token in the pair (M pays X, T pays Y, each pays its own fee token). Only a reason that points at the new order
 +and never guessed.** An `mtxSettle` settlement that fails in simulation is attributed from the revert data of
 +`eth_call settleOne(s, relayer)` with `from = DEX`: an `orderHash` in it (token and DEX errors carry one,
-+[NODE-DEX-15](#NODE-DEX-15)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
++[NODE-DEX-0015](#NODE-DEX-0015)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
 +balance or allowance to the puller, signature) and a maker that can no longer settle is the one at fault; with no
 +separate relayer fee there is no fee token to limit (`SCaaSDexV1` limited it against a fake fee token answering 2^255). Built (P5). A `SigCheckGasStarved` revert of a multi-settlement
-+simulation is split and each settlement simulated alone, never retried whole with more gas (CTR-DEX-08). Only a reason that points at the new order
++simulation is split and each settlement simulated alone, never retried whole with more gas (CTR-DEX-0008). Only a reason that points at the new order
  answers `400`; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). A
  maker that fails in 2 pairs with 2 different takers is removed. Recovery after a failed settle (`sync_once`) uses the same
  attribution: only the side at fault is not restored.
@@ -10683,7 +10683,7 @@ index 49bca08..7c13053 100644
  | `GET /v1/dex/trades?chain&market` | recent fills (ring of 200 in memory; history from the feed) |
 @@ -255,9 +250,9 @@ a dependency for no need at the volumes served.
  
- <a id="watcher"></a><a id="NODE-DEX-04"></a>**NODE-DEX-04** — **The DEX watcher has its own cursor.** One task per
+ <a id="watcher"></a><a id="NODE-DEX-0004"></a>**NODE-DEX-0004** — **The DEX watcher has its own cursor.** One task per
  chain with the same finality helpers as the indexer (`finality::{safe_head, next_range, quorum_ok}`) and a **separate
 -cursor** (`dex_cursor`) reads the DEX contract's logs (`OrderFilled`, `Matched`, `MatchFailed`, `OrderCancelled`,
 -`NoncesInvalidated`; target: the DEX's `LegSettled`, `ExchangeLegSettled` and the listed tokens' `TradeFilled`, `OrderCancelled`,
@@ -10714,7 +10714,7 @@ index 49bca08..7c13053 100644
 -2. **Place:** door checks ([intake](#intake)) ⇒ match on a **copy** of the book ⇒ simulate `settle` ⇒ a pair that
 -   fails in simulation: `checkOrder` both sides, the faulty order is dropped (persisted `invalid`), retry (≤ 3 rounds)
 +2. **Place:** door checks ([intake](#intake)) ⇒ match on a **copy** of the book ⇒ simulate `mtxSettle` ⇒ a failing
-+   settlement: the order at fault ([NODE-DEX-02](#NODE-DEX-02)) is dropped (persisted `invalid`), retry (≤ 3 rounds)
++   settlement: the order at fault ([NODE-DEX-0002](#NODE-DEX-0002)) is dropped (persisted `invalid`), retry (≤ 3 rounds)
     ⇒ **one transaction** (orders upsert + trades + settle `job` INSERT in `~dex` with origin key `keccak(calldata)` +
     `feed_item(dex_order/dex_trade)` in the market's namespace) ⇒ only then replace the in-memory book. A trade tag is
     unique, so a trade is never recorded twice.
@@ -10732,7 +10732,7 @@ index 49bca08..7c13053 100644
 +4. **Final:** the watcher sees `LegSettled`/`MatchFailed` in a final range ⇒ trade `settled` ⇒ booked by the
     client.
  
- <a id="NODE-DEX-10"></a>**NODE-DEX-10** — **A late settled trade debits a restored order.** If a trade marked
+ <a id="NODE-DEX-0010"></a>**NODE-DEX-0010** — **A late settled trade debits a restored order.** If a trade marked
 -`failed` and restored later turns out `settled` (a late `Matched` after recovery), the venue subtracts that amount from
 +`failed` and restored later turns out `settled` (a late `LegSettled` after recovery), the venue subtracts that amount from
  the restored order's `remaining` on the next pass (a `dex_trade` item settled late ⇒ `remaining` reduced). Test: a late
@@ -10743,7 +10743,7 @@ index 49bca08..7c13053 100644
  `dex_book_load`, `dex_book_commit` with a full reload on commit failure or timeout, `dex_sync` for failed trades,
 @@ -329,8 +324,8 @@ through the legacy `dex_book_load`, then resumes markets in the node.
  
- <a id="gossip"></a><a id="NODE-DEX-12"></a>**NODE-DEX-12** — **DEX book gossip, two order modes per market.**
+ <a id="gossip"></a><a id="NODE-DEX-0012"></a>**NODE-DEX-0012** — **DEX book gossip, two order modes per market.**
  **Home-bound** (default; `dex.rs` l.552–554): an order bound to relayer `r` is matched and settled **only by the home** that proved `r` in
 -its announce ([gossip.md#announce](gossip.md#announce)); `SCaaSDexV1._accept` (`relayer ∈ {0, sender}`, l.263) makes this
 -**hard**, and with `filled + fill ≤ sellAmount` (l.267) and each pair in `try settleOne` (`MatchFailed`) **no fill can be
@@ -10778,11 +10778,11 @@ index 508a7a0..cd83fac 100644
  | Route | Body / answer | Accept checks, in order |
  |---|---|---|
  | `GET /v1/gateway` | above | — |
--| `POST /v1/metatx {chain, token, struct?, m, signature}` (`struct` = `call` \| `transfer`, default `transfer`; [CTR-MTX-15](../contracts/metatx.md#CTR-MTX-15)) | `202 {"status":"queued"}` today; the target adds `"intent_id"` (+ `exclusive` when published on the mesh) | token registered and active (`TOKEN_NOT_SERVED`); strict parse; normalization ([NODE-LANE-10](submit-lanes.md#NODE-LANE-10)) before simulation; `data` shape and selector ([NODE-JOB-20](job-api.md#NODE-JOB-20)); `metaTxDigest` (target `mtxDigest`) + simulation; [door A rules](#door-a-intake). On Hedera chains (295–298) `sig_bytes` may be **64** bytes (HIP-632 ED25519); 65–2048 bytes elsewhere |
-+| `POST /v1/metatx {chain, token, struct?, m, signature}` (`struct` = `call` \| `transfer`, default `transfer`; [CTR-MTX-15](../contracts/metatx.md#CTR-MTX-15)) | `202 {"status":"queued"}` today; the target adds `"intent_id"` (+ `exclusive` when published on the mesh) | token registered and active (`TOKEN_NOT_SERVED`); strict parse; normalization ([NODE-LANE-10](submit-lanes.md#NODE-LANE-10)) before simulation; `data` shape and selector ([NODE-JOB-20](job-api.md#NODE-JOB-20)); simulation, then `mtxDigest` / `mtxTransferDigest`; [door A rules](#door-a-intake). On Hedera chains (295–298) `sig_bytes` may be **64** bytes (HIP-632 ED25519); 65–2048 bytes elsewhere |
+-| `POST /v1/metatx {chain, token, struct?, m, signature}` (`struct` = `call` \| `transfer`, default `transfer`; [CTR-MTX-0015](../contracts/metatx.md#CTR-MTX-0015)) | `202 {"status":"queued"}` today; the target adds `"intent_id"` (+ `exclusive` when published on the mesh) | token registered and active (`TOKEN_NOT_SERVED`); strict parse; normalization ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)) before simulation; `data` shape and selector ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)); `metaTxDigest` (target `mtxDigest`) + simulation; [door A rules](#door-a-intake). On Hedera chains (295–298) `sig_bytes` may be **64** bytes (HIP-632 ED25519); 65–2048 bytes elsewhere |
++| `POST /v1/metatx {chain, token, struct?, m, signature}` (`struct` = `call` \| `transfer`, default `transfer`; [CTR-MTX-0015](../contracts/metatx.md#CTR-MTX-0015)) | `202 {"status":"queued"}` today; the target adds `"intent_id"` (+ `exclusive` when published on the mesh) | token registered and active (`TOKEN_NOT_SERVED`); strict parse; normalization ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)) before simulation; `data` shape and selector ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)); simulation, then `mtxDigest` / `mtxTransferDigest`; [door A rules](#door-a-intake). On Hedera chains (295–298) `sig_bytes` may be **64** bytes (HIP-632 ED25519); 65–2048 bytes elsewhere |
  | `POST /v1/ops {chain, op}` | `op` = the job API `signed_op` payload; `202 {"status": "queued", "intent_id": "<digest hex>"}` | below |
- | `POST /v1/ua-metatx {chain, token, struct?, m: WireUAMetaTransaction \| WireUAMetaTransfer, auth}` | `ua_metatx` job | token `features ∋ ua` (v3: `registry() ≠ 0`); `from >> 160 ≠ 0` ⇒ registry record ([UA record cache](#ua-cache), `UA_NOT_REGISTERED`); cheap kinds verified locally ([NODE-GSP-15](gossip.md#NODE-GSP-15)); node computes `uaDigest` |
- | `POST /v1/ua/register {chain, kind, keyData, pop, authRef}` (`{chain, kind, keyData: 0x…, pop: 0x…, authRef: 0x…32}`) | `call` job to `chain.ua_registry` ([NODE-GW-03](#NODE-GW-03)) | id recomputed, `>> 160 ≠ 0`; not registered (`UA_ALREADY_REGISTERED`, `UA_KEY_IN_USE`); PoP verified for cheap kinds over `pop_digest` with `chain.chain_uid`; per-chain registration quota |
+ | `POST /v1/ua-metatx {chain, token, struct?, m: WireUAMetaTransaction \| WireUAMetaTransfer, auth}` | `ua_metatx` job | token `features ∋ ua` (v3: `registry() ≠ 0`); `from >> 160 ≠ 0` ⇒ registry record ([UA record cache](#ua-cache), `UA_NOT_REGISTERED`); cheap kinds verified locally ([NODE-GSP-0015](gossip.md#NODE-GSP-0015)); node computes `uaDigest` |
+ | `POST /v1/ua/register {chain, kind, keyData, pop, authRef}` (`{chain, kind, keyData: 0x…, pop: 0x…, authRef: 0x…32}`) | `call` job to `chain.ua_registry` ([NODE-GW-0003](#NODE-GW-0003)) | id recomputed, `>> 160 ≠ 0`; not registered (`UA_ALREADY_REGISTERED`, `UA_KEY_IN_USE`); PoP verified for cheap kinds over `pop_digest` with `chain.chain_uid`; per-chain registration quota |
 @@ -192,9 +192,9 @@ signatures fail, and is unsafe only if it equals another chain's `chain_uid`, wh
  genesis hash excludes. Cost: one `chainUid()` read per contract at start, and one per user-deployed wallet or
  account.
@@ -10803,13 +10803,13 @@ index 86b86b0..f8edda3 100644
 @@ -152,7 +152,7 @@ unchanged. A W3C `traceparent` header applies to every item of the batch ([NODE-
  ### 5.2 Meta-transaction data
  
- <a id="selector-table"></a><a id="NODE-JOB-20"></a>**NODE-JOB-20** — **The node reads a meta-transaction's `data`
+ <a id="selector-table"></a><a id="NODE-JOB-0020"></a>**NODE-JOB-0020** — **The node reads a meta-transaction's `data`
 -through the implementation's published selector allowlist.** Status: **SPECIFIED**. On EVM and Hedera every SCaaS
 +through the implementation's published selector allowlist.** Status: intake **BUILT** (P5). On EVM and Hedera every SCaaS
  contract's `mtxExecute` (alias `executeMetaTransaction`) runs a **self-call** of one of the contract's own functions
- whose selector is on that implementation's fixed allowlist ([CTR-MTX-17](../contracts/metatx.md#CTR-MTX-17)); a
- token's transfers and payments are `MetaTransfer`s with no `data` to read ([CTR-MTX-23](../contracts/metatx.md#CTR-MTX-23)). The node keeps, per registered implementation, the table
-@@ -181,12 +181,12 @@ token's gateway: it acts through its own contract ([NODE-JOB-19](#NODE-JOB-19)).
+ whose selector is on that implementation's fixed allowlist ([CTR-MTX-0017](../contracts/metatx.md#CTR-MTX-0017)); a
+ token's transfers and payments are `MetaTransfer`s with no `data` to read ([CTR-MTX-0023](../contracts/metatx.md#CTR-MTX-0023)). The node keeps, per registered implementation, the table
+@@ -181,12 +181,12 @@ token's gateway: it acts through its own contract ([NODE-JOB-0019](#NODE-JOB-0019)).
  operation (wrap, burn, reserve top-up, confidential funding) impossible to relay; a published per-implementation table
  keeps the node's view exact without a node release per operation. Cost: one table read per registered implementation.
  
@@ -10827,7 +10827,7 @@ index 86b86b0..f8edda3 100644
  
  | `entry` | Target | Payload | Node digest (idempotency) |
  |---|---|---|---|
-@@ -391,10 +391,10 @@ equals `chain.chain_uid` ([NODE-GW-07](gateway.md#NODE-GW-07)); a mismatch ⇒ `
+@@ -391,10 +391,10 @@ equals `chain.chain_uid` ([NODE-GW-0007](gateway.md#NODE-GW-0007)); a mismatch ⇒ `
  
  `pqz_call` jobs are not `call` jobs: their own selector list is in the kinds table above.
  
@@ -10850,8 +10850,8 @@ index cdf7d4f..a63b8ce 100644
  
  | Family | `intent_id` = | Routing fields decoded from | Implementations that must agree |
  |---|---|---|---|
--| `evm`, `hedera` | `keccak256(0x1901 ‖ domainSeparator(name, version, chainId, contract, salt) ‖ hashStruct(canonical(m)))`; `chainId` = number in `chain_key`; `salt` = the receiver's own `chain.chain_uid`, never a value from the envelope (target; deployed tokens have no salt yet, [NODE-GW-07](gateway.md#NODE-GW-07)); a self-call `data` must be canonical before hashing ([NODE-JOB-20](job-api.md#NODE-JOB-20)) | `meta_tx` (all signed) | `MetaTxLib.hashStruct` (`smartcontracts/src/common/MetaTxLib.sol`), `metatx.rs` `digest()`, client libraries |
-+| `evm`, `hedera` | `keccak256(0x1901 ‖ domainSeparator(name, version, chainId, contract, salt) ‖ hashStruct(canonical(m)))`; `chainId` = number in `chain_key`; `salt` = the receiver's own `chain.chain_uid`, never a value from the envelope ([NODE-GW-07](gateway.md#NODE-GW-07); a chain known only from the policy table has none ⇒ `UNKNOWN_CHAIN`); a self-call `data` must be canonical before hashing ([NODE-JOB-20](job-api.md#NODE-JOB-20)) | `meta_tx` (all signed) | `MetaTxLib.hashStruct` (`smartcontracts/src/common/MetaTxLib.sol`), `metatx.rs` `digest()`, client libraries |
+-| `evm`, `hedera` | `keccak256(0x1901 ‖ domainSeparator(name, version, chainId, contract, salt) ‖ hashStruct(canonical(m)))`; `chainId` = number in `chain_key`; `salt` = the receiver's own `chain.chain_uid`, never a value from the envelope (target; deployed tokens have no salt yet, [NODE-GW-0007](gateway.md#NODE-GW-0007)); a self-call `data` must be canonical before hashing ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) | `meta_tx` (all signed) | `MetaTxLib.hashStruct` (`smartcontracts/src/common/MetaTxLib.sol`), `metatx.rs` `digest()`, client libraries |
++| `evm`, `hedera` | `keccak256(0x1901 ‖ domainSeparator(name, version, chainId, contract, salt) ‖ hashStruct(canonical(m)))`; `chainId` = number in `chain_key`; `salt` = the receiver's own `chain.chain_uid`, never a value from the envelope ([NODE-GW-0007](gateway.md#NODE-GW-0007); a chain known only from the policy table has none ⇒ `UNKNOWN_CHAIN`); a self-call `data` must be canonical before hashing ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) | `meta_tx` (all signed) | `MetaTxLib.hashStruct` (`smartcontracts/src/common/MetaTxLib.sol`), `metatx.rs` `digest()`, client libraries |
  | `cosmos` | `sha256(payload)` | payload JSON (`MetaOp`) | contract `metaop` (`metaop/src/lib.rs` = `chains/cosmos/metaop/src/lib.rs`), client libraries |
  | `sui` | `blake2b256([3,0,0] ‖ bcs(vector<u8>(payload)))` | `adapters/sui.rs` `MetaOp::decode` (l.136) | `meta.move` `op_digest`, `adapters/sui.rs` `personal_digest`, client libraries |
  | `aptos` | `sha3_256(payload)` | `adapters/aptos.rs` `MetaOp::decode` (l.149) | `meta.move`, client libraries |
@@ -10874,19 +10874,19 @@ index bad2b2d..e4a7ac2 100644
  finality = { mode = "depth", depth = 1, quorum = 1 }    # 'depth' | 'tag' | 'instant'
 -dex = "0x…"                                     # SCaaSDexV1 (the node reads `settle`), optional
 +dex = "0x…"                                     # a SCaaSDex clone (the venue's DEX, the call table's DEX rows), optional
-+chain_uid = "0x…"                               # NODE-GW-07; also account_factory, token_factory (call table), optional
++chain_uid = "0x…"                               # NODE-GW-0007; also account_factory, token_factory (call table), optional
  poll_ms = 1000
  stuck_after_secs = 60                           # replace at the same nonce, fee ×1.25
  max_gas_per_tx = 3000000                        # structural breaker
  max_fee_cap_gwei = 500                          # fee ceiling for replacements
- max_inflight = 16                               # per-lane in-flight depth, tunable default (NODE-LANE-24)
- profile = "public"                              # chain_profile; default "private" (NODE-MESH-06)
+ max_inflight = 16                               # per-lane in-flight depth, tunable default (NODE-LANE-0024)
+ profile = "public"                              # chain_profile; default "private" (NODE-MESH-0006)
 -fee_recipient = "0x…"                           # optional, EVM/Hedera. Cold wallet: normalization target, published
 -                                                # in /v1/mesh/policy, used by fee_recipient_allow = "self_or_zero".
 -                                                # Never a lane key. Unset ⇒ normalization writes 0 (fee to the lane).
 +fee_recipient = "0x…"                           # optional, EVM/Hedera cold wallet (never a lane key): normalization
 +                                                # target, in /v1/mesh/policy; unset ⇒ 0 (fee to the lane).
- tokens = ["0x…"]                                # bootstrap token rows (NODE-MESH-13)
+ tokens = ["0x…"]                                # bootstrap token rows (NODE-MESH-0013)
  lanes = [0, 1]                                  # account indexes (submit-lanes.md#lane-keys)
  
 diff --git a/docs/node/submit-lanes.md b/docs/node/submit-lanes.md
@@ -10895,7 +10895,7 @@ index 6c403ef..0dab926 100644
 +++ b/docs/node/submit-lanes.md
 @@ -291,7 +291,8 @@ where they accept fewer. As built the runner does not cap it (PLANNED).
  
- <a id="simulation"></a><a id="NODE-LANE-23"></a>**NODE-LANE-23** — **Simulation before signing is mandatory**, on the
+ <a id="simulation"></a><a id="NODE-LANE-0023"></a>**NODE-LANE-0023** — **Simulation before signing is mandatory**, on the
  node's own RPC endpoints (no third-party simulation service). EVM: `eth_estimateGas` from the lane address at
 -`pending` (gas limit = estimate + 20 %); non-EVM: `ChainAdapter::build` = build + family simulation (Soroban
 +`pending` (gas limit = estimate + 20 %; a contract signer's meta-tx at least 21 000 + 400 k·64/63 + 5 000 for its
@@ -10916,10 +10916,10 @@ index 6c403ef..0dab926 100644
  
  ### 9.1 Shared submit path
  
-@@ -562,10 +561,8 @@ batches them.** For gasless unwrap ops ([CTR-MTX-12](../contracts/metatx.md#CTR-
+@@ -562,10 +561,8 @@ batches them.** For gasless unwrap ops ([CTR-MTX-0012](../contracts/metatx.md#CTR-
    calldata — single-underlying `unwrap(uint256 amount, address recipient, uint256 minOut)`, multi-underlying
    `unwrap(address underlying, uint256 amount, address recipient, uint256 minOut)`, confidential-token public
-   `unwrap(uint256, address)` — with `m.to = m.value = 0` ([NODE-JOB-20](job-api.md#NODE-JOB-20)); the contract checks
+   `unwrap(uint256, address)` — with `m.to = m.value = 0` ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)); the contract checks
 -  `recipient ∉ {0, address(this)}`, `0 < out ≤ reserve`, `out ≥ minOut`, burns `⌈out·q⌉`. Transitional (BUILT): the
 -  deployed tokens use the `unwrap(address underlying, address recipient, uint256 minOut)` pseudo-op (100 bytes, amount =
 -  `m.value`, `m.to == recipient`) with the entry points `mtxUnwrap` and `mtxUnwrapWithFee`, which the allowlist tokens
@@ -10948,7 +10948,7 @@ index 26c7b80..ee0b40b 100644
 @@ -18,7 +18,7 @@ Interface đã chốt cộng các implementation đã có (2026-10-03,
  Zether is built (P3: the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` in `src/zether/` as `NormalZetherToken`, `WrappedZetherToken`, `ZetherLayer`, `ZetherLib`, `ZetherStatements`, `ZetherVerifierBn254`, `ZetherVerifierBls12381`;
  `src/registry/UniversalAccountRegistry.sol`; the old `ZetherToken` line is in `legacy/p3/`, not built), unaudited and gated to dev chains 31337/1337 (`ZetherSafety`,
- RS2-1); see `docs/contracts/zether.md` (CTR-ZTH-02) and `docs/contracts/README.md`. `test/vectors/metatx_kat.json` là vector v3 `MetaTransaction` (MetaTxBase);
+ RS2-1); see `docs/contracts/zether.md` (CTR-ZTH-0002) and `docs/contracts/README.md`. `test/vectors/metatx_kat.json` là vector v3 `MetaTransaction` (MetaTxBase);
 -`test/vectors/metatx_v1_kat.json` là struct v1 đã build, dùng chung với Odoo (`dms_blockchain/lib/eip712.py`) và relayer (`scaas-node`) đến P5.
 +The v1 line (`MetaToken`, `HederaMetaToken`, `OpenFactoryV1`, `MetaTxDex`, `SCaaSDexV1`, `metatx_v1_kat.json`, `dex_kat.json`) is in `legacy/p5/`, not built (P5).
  

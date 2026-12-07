@@ -5,7 +5,7 @@ import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {SmartKeyAccount, SubjectKey} from "./SmartKeyAccount.sol";
 
-/// @title Permissionless, predictable `SmartKeyAccount` deploys (CTR-ACC-01, CTR-ACC-05).
+/// @title Permissionless, predictable `SmartKeyAccount` deploys (CTR-ACC-0001, CTR-ACC-0005).
 /// @notice EIP-1167 clones by CREATE2, salt = `keccak256(abi.encode(firstKey, guardian))`: whoever deploys gets the
 ///         same account for the same key and guardian, and a repeated `deploy` returns that address instead of
 ///         reverting. The guardian is in the salt, or the first deployer would choose it. The factory takes the
@@ -20,7 +20,7 @@ contract SmartKeyAccountFactory {
         IMPLEMENTATION = address(new SmartKeyAccount(chainUid_));
     }
 
-    /// @notice The `chain_uid` of the accounts (the deploy gate reads it, CTR-GEN-05).
+    /// @notice The `chain_uid` of the accounts (the deploy gate reads it, CTR-GEN-0005).
     function chainUid() external view returns (bytes32) {
         return SmartKeyAccount(payable(IMPLEMENTATION)).chainUid();
     }

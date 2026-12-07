@@ -20,7 +20,7 @@ use soroban_sdk::{Bytes, IntoVal, String, Symbol, TryFromVal, Val, Vec as SVec};
 const OPS: &str = include_str!("../../../vectors/ua-ops.json");
 const NOW: u64 = 1_800_000_000;
 const ED25519: u32 = 0x0102;
-/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-12, `kinds.json`).
+/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-0012, `kinds.json`).
 const MSG_TAG: [u8; 32] = h32("30a5cfd6b1d0889ef4a90d8488fa5e6e615322735899e23243d69087b6b66349");
 const ED_TAG: [u8; 32] = h32("65ca73d2d290503a4785188712dd0b971b5fbf3113c1dc87185a46021b5131bc");
 
@@ -84,7 +84,7 @@ fn keccak(env: &Env, parts: &[&[u8]]) -> [u8; 32] {
     env.crypto().keccak256(&b).to_array()
 }
 
-/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-07).
+/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-0007).
 struct Ua {
     sk: ed25519_dalek::SigningKey,
     id: BytesN<32>,
@@ -916,7 +916,7 @@ fn mandate_instance_ttl_on_every_entry() {
     assert_eq!(ttl(), TTL_BUMP);
 }
 
-/// NET-SOR-11: a payment under the mandate extends the payee entry it reads, so a payee in daily use is not archived 60
+/// NET-SOR-0011: a payment under the mandate extends the payee entry it reads, so a payee in daily use is not archived 60
 /// days after it was allowed.
 #[test]
 fn mandate_pay_extends_the_payee_ttl() {
@@ -968,7 +968,7 @@ fn mandate_ua_owner_needs_registry() {
     );
 }
 
-// ---------- epoch (CTR-ACC-07, owner 2026-10-30) ----------
+// ---------- epoch (CTR-ACC-0007, owner 2026-10-30) ----------
 
 /// `epoch(token)`: 0 before any mandate, +1 on every `mtx_set_mandate` and every revoke (owner or delegate); the
 /// owner's revoke is not bound to it.
@@ -1178,7 +1178,7 @@ fn mandate_pay_stale_epoch_refused() {
 
 // ---------- ua-ops.json ----------
 
-/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-37): until then it authorizes nothing.
+/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-0037): until then it authorizes nothing.
 fn register_row(env: &Env, reg: &RegClient, r: &Value) -> BytesN<32> {
     let ua = register_listed(env, reg, r);
     accept_row(env, reg, r);
@@ -1365,7 +1365,7 @@ fn ua_ops_vectors_mandate_rows() {
     assert_eq!((digests, calls), (5 * 7, 5 * 7));
 }
 
-/// CTR-UA-37: a mandate owned by a listed `msig` moves nothing: its `mtx_set_mandate` is refused, the same call runs once its slots accepted.
+/// CTR-UA-0037: a mandate owned by a listed `msig` moves nothing: its `mtx_set_mandate` is refused, the same call runs once its slots accepted.
 #[test]
 fn ua_ops_msig_mandate_owner_refused_until_accepted() {
     let o = ops();

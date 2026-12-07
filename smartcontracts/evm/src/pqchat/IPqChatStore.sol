@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title The store part of `IPqChat` alone (CTR-CHAT-22): the same selectors, event and error (CTR-CHAT-13), so a client
+/// @title The store part of `IPqChat` alone (CTR-CHAT-0022): the same selectors, event and error (CTR-CHAT-0013), so a client
 ///        reads a `PqChatStore` with the code it reads a `PqChat` store with.
 interface IPqChatStore {
     /// @notice The same event as `IPqChat.PqChatStored`.

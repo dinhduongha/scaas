@@ -344,7 +344,7 @@ async fn setup_class(
     }
     let bodies: Bodies = Arc::default();
     let b2 = bodies.clone();
-    // the gateway announces the ruled word (NET-ALL-22), never the network id
+    // the gateway announces the ruled word (NET-ALL-0022), never the network id
     let uid = format!(
         "0x{}",
         hex(
@@ -882,7 +882,7 @@ async fn a_native_xlm_send() {
     );
 }
 
-/// ARCH-POS-15 under `strict_majority`: a second endpoint whose fee statistics differ leaves no majority; the same answers pass.
+/// ARCH-POS-0015 under `strict_majority`: a second endpoint whose fee statistics differ leaves no majority; the same answers pass.
 #[tokio::test(flavor = "multi_thread")]
 async fn strict_majority_compares_the_quotes_reads() {
     for (p90, want) in [("100", "Ok"), ("999", "EndpointNoMajority")] {
@@ -1049,7 +1049,7 @@ async fn a_native_send_expires_on_the_chains_time_within_its_history() {
     assert_eq!(t.w.soroban_follow(id).await.unwrap(), "expired");
 }
 
-/// Review T26 B-2 (CLI-RPC-09): under failover only endpoint 0 decides, and only when it is not `discovered`: a landed send read
+/// Review T26 B-2 (CLI-RPC-0009): under failover only endpoint 0 decides, and only when it is not `discovered`: a landed send read
 /// from a discovered endpoint 0 stays `sent`; the twin (a named one) is `a_native_xlm_send`'s `landed`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_discovered_endpoint_decides_nothing() {
@@ -1097,7 +1097,7 @@ async fn an_own_landing_between_the_reads_is_never_consumed() {
     assert_eq!(t.w.soroban_follow(id).await.unwrap(), "landed");
 }
 
-/// Review T26 B-4 (CLI-SDK-08, CLI-SDK-09): a `SorobanPrepared` is a plain record a caller can build, so `soroban_submit` and
+/// Review T26 B-4 (CLI-SDK-0008, CLI-SDK-0009): a `SorobanPrepared` is a plain record a caller can build, so `soroban_submit` and
 /// `soroban_hand_off` run `prepare`'s checks again before the subject signs: an unlisted token (`ChainProfileMismatch`), another
 /// `from` (`Argument`), an expiry ledger beyond the window (`Argument`), a `valid_until` past or beyond the window
 /// (`ValidUntilRefused`); nothing is signed or sent. The twins: the prepared op as `prepare` gave it submits and hands off.
@@ -1220,7 +1220,7 @@ async fn mark_imported(t: &T, op: &str) {
         .unwrap();
 }
 
-/// User-profiles plan W4 (spec §10.1, §14; CLI-UPR-18): a Soroban op marked `imported` is not followed or wrapped again without
+/// User-profiles plan W4 (spec §10.1, §14; CLI-UPR-0018): a Soroban op marked `imported` is not followed or wrapped again without
 /// the user's word: `soroban_follow` answers `imported` with no request and `soroban_resend` is `Argument`; after
 /// `Op::follow_imported` it is followed as a sent row. The controls first: the row `sent` reads, and its resend is built.
 #[cfg(feature = "evm")]

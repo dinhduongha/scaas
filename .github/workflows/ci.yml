@@ -23,7 +23,7 @@
 #   contract-ton:      test.sh ton (npm ci; npm test = Tolk build (@ton/tolk-js 1.5.0) + the shim compiled (tsc --noEmit) + jest; Node 26.13.1)
 #   After the cargo deny / cargo audit of scaas-rpc, scaas-pqz-verifier, scaas-node, scaas-sdk and pqchat-core: cargo tree --locked
 #                  --target all -e all -i aws-lc-rs prints nothing (TLS is scaas-rpc's src/tls.rs: rustls, ring, webpki-roots).
-#   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
+#   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-0030
 #                  exception: cargo-deny 0.22.2 (2026-11-27) is held by install-action v2.90.11, whose manifests end at 0.22.1, and a
 #                  version outside them falls back to cargo-binstall without the sha256 pin; ends with the next install-action
 #                  release; review by 2026-12-13), after
@@ -48,13 +48,13 @@
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora)
-#   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the four sets,
+#   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
 #   docs:          python3 scripts/test_docs_check.py; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
-#                  python3 scripts/test_deps_current.py (ARCH-POS-30's check, offline; the check itself runs in deps-weekly.yml);
+#                  python3 scripts/test_deps_current.py (ARCH-POS-0030's check, offline; the check itself runs in deps-weekly.yml);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
@@ -66,7 +66,7 @@
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -75,7 +75,7 @@
 #                          signers (--test groups_verify; tests/groups.rs, the generator, runs in the vectors cell), json (--test json), pq (--test pq --test ua_portable), wallet-mlock (wallet,mlock), zether-only (wallet,zether,mlock: --lib --test facade_zether),
 #                          pqz-n2048 (wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock: --lib --bin pqz-read --test pqz_read facade_pqz_state facade_pqz pqz_backup no_oracle) and the same + vectors
 #                          (facade_pqz_state facade_pqz pqz_backup no_oracle), pqvault (--test pqvault_pass: the Argon2id reproducer of vectors/pqvault/pass.json),
-#                          user-profile (--no-default-features --features user-profile, CLI-UPR-32: the profile arena with no signing code; also
+#                          user-profile (--no-default-features --features user-profile, CLI-UPR-0032: the profile arena with no signing code; also
 #                          CAP= python3 runs/2026-11-27-key-handles-nm.py: no signing symbol in its rlib, the wallet build's as control),
 #                          user-profile-vectors (--features test-hooks,vectors --test profile: the profile rows of clientkeys' generator, byte for byte,
 #                          user-profiles review E-2); the vectors cell also: cargo test --features vectors --test pqz_wallet_rows -- --ignored --exact write_wallet_rows; git diff --exit-code (wallet_state.json stays what its generator writes)
@@ -83,7 +83,7 @@
 #                          fam-<row> alone and all on (wallet always), each probe's size printed
 #   ua-rs-targets:         compile only, no run (MD-5, plan T0 / T18), wasm32-unknown-unknown, aarch64-linux-android (NDK r30 LTS clang, API 24), aarch64-apple-ios (macOS): cargo build --locked --lib --target <t> <cell> in ua-rs
 #                          for the default, --no-default-features, signers, json, pq, wallet, zether, pqz at n2048-kmax1024; then cargo build --locked --lib --target <t> in ua-c
-#   ua-rs-fndsa-wasm:      CLI-UAL-66 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
+#   ua-rs-fndsa-wasm:      CLI-UAL-0066 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
 #                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree against PQClean's digest, falcon-rs natively);
 #                          wasm-bindgen-cli 0.2.130, Node 26.13.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
 #                          --target wasm32-unknown-unknown -- -D warnings; ./run.sh (ua-rs for wasm32, falcon-rs: every FN-DSA row, the wallet's Falcon
@@ -105,7 +105,7 @@
 #                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); dart test
 #   clients/ua-dart:       dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
-#                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-41);
+#                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
@@ -122,7 +122,7 @@
 #                          (user-profiles review C-2): cargo test --locked --features user-profile,test-hooks --test user_profile and --lib
 #                          user_profile; cargo clippy --locked --all-targets --features user-profile,test-hooks -- -D warnings
 #   scaas-sdk-wasm:        in clients/scaas-sdk: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm
-#   scaas-sdk-bindings     one matrix cell per language of clients/scaas-sdk/bindings/langs (decisions CLI-SDK-33 (102)):
+#   scaas-sdk-bindings     one matrix cell per language of clients/scaas-sdk/bindings/langs (decisions CLI-SDK-0033 (102)):
 #   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.128: the
 #                          generated FRB Dart surface of the whole SDK equals the committed one); in clients/scaas-sdk/ffi: cargo clippy --locked --all-targets
 #                          -- -D warnings; cargo build --locked; in clients/scaas-sdk/bindings/dart: dart pub get --enforce-lockfile; dart test (the load check,
@@ -180,19 +180,19 @@
 #   scaas-profile:         in clients/scaas-profile (the profile store, owner 2026-11-27): cargo test --locked; cargo test --locked
 #                          --features test-hooks; cargo clippy --locked --all-targets -- -D warnings, default and --features test-hooks;
 #                          cargo deny --locked check (its deny.toml) and cargo audit (user-profiles review E-12)
-#   scaas-matrix:          in clients/scaas-matrix (CLI-MTX-01), after scripts/vendor.sh install (its dev graph has scaas-sdk
+#   scaas-matrix:          in clients/scaas-matrix (CLI-MTX-0001), after scripts/vendor.sh install (its dev graph has scaas-sdk
 #                          over ua-rs): cargo test --locked --features testing (tests/deps.rs: no SDK or pqchat-core
 #                          in its graph; the policy, record, profile and store-key tests); cargo clippy --locked --all-targets --features testing -- -D warnings; cargo deny --locked check
 #                          and cargo audit (its deny.toml, .cargo/audit.toml); in clients/pqchat-transport cargo clippy --locked; the e2e
 #                          against Synapse in Docker (cargo test --test e2e -- --ignored) stays local
 #   keystore-vectors:      smartcontracts/vectors/keystore/ read by both sides: in clients/clientkeys npm ci --ignore-scripts;
 #                          node --test test/keystore.test.js test/keystore-index.test.js test/vault.test.js; in clients/scaas-sdk cargo test --locked --test keystore_vectors
-#   test-features:         python3 scripts/check_test_features.py (ARCH-POS-13: no `vectors` / `hazmat` of scaas-ua, zether-prover, pqz-ffi
+#   test-features:         python3 scripts/check_test_features.py (ARCH-POS-0013: no `vectors` / `hazmat` of scaas-ua, zether-prover, pqz-ffi
 #                          in a production manifest or in the cargo tree -e features graph of ua-c, ua-cxx, ua-qt, ua-dart-frb, zether-prover)
 #   UA-8 portable registrations: smartcontracts/vectors/ua/portable.json is read by ua-rs, ua-py, ua-go, ua-cs, ua-c, ua-cxx, ua-qt, ua-dart, ua-dart-frb,
 #                  clientkeys and forge (UARegistryUaPortable.t.sol); the jobs above already run them, so no new job. The old chain-bound vectors are in
 #                  smartcontracts/vectors/ua/legacy/. The local closing gate: smartcontracts/evm/runs/2026-10-30-ua8-gates.sh (its logs are runs/2026-10-30-ua8-*.txt)
-# Rust: one toolchain for every job (ARCH-POS-12): env RUST_TOOLCHAIN (default 1.100.1 = the root rust-toolchain.toml; a manual
+# Rust: one toolchain for every job (ARCH-POS-0012): env RUST_TOOLCHAIN (default 1.100.1 = the root rust-toolchain.toml; a manual
 #   run may set input rust_toolchain), installed by every dtolnay/rust-toolchain step and exported as RUSTUP_TOOLCHAIN.
 # Force a group on whatever the paths: (1) a pull-request label ci-full-contracts | ci-full-node | ci-full-clients | ci-full-pqz | ci-full;
 #   (2) Actions tab > scaas-ci > Run workflow, or `gh workflow run ci.yml -f full=ci-full-node --ref <branch>` (runs that group and docs only).
@@ -285,11 +285,11 @@ on:
         type: string
         default: origin/dev
       rust_toolchain:
-        description: the Rust toolchain of every job (ARCH-POS-12)
+        description: the Rust toolchain of every job (ARCH-POS-0012)
         type: string
         default: "1.100.1"
 
-# One Rust toolchain for every job (ARCH-POS-12): 1.100.1 = the root rust-toolchain.toml unless a manual run names another.
+# One Rust toolchain for every job (ARCH-POS-0012): 1.100.1 = the root rust-toolchain.toml unless a manual run names another.
 # RUSTUP_TOOLCHAIN makes every cargo / rustc call use it (workflow env cannot read env, hence the expression twice).
 env:
   RUST_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.100.1' }}
@@ -332,7 +332,7 @@ jobs:
       ua_dart: ${{ steps.f.outputs.ua_dart }}
       scaas_sdk: ${{ steps.f.outputs.scaas_sdk }}
       scaas_sdk_wasm: ${{ steps.f.outputs.scaas_sdk_wasm }}
-      # the bindings' matrix cells: a JSON list of the enabled languages a change needs (decisions CLI-SDK-33 (102))
+      # the bindings' matrix cells: a JSON list of the enabled languages a change needs (decisions CLI-SDK-0033 (102))
       scaas_sdk_bind_langs: ${{ steps.f.outputs.scaas_sdk_bind_langs }}
       scaas_cli: ${{ steps.f.outputs.scaas_cli }}
       pqvault_core: ${{ steps.f.outputs.pqvault_core }}
@@ -376,7 +376,7 @@ jobs:
         with:
           version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       # lib/ is not committed: vendor.sh installs the pinned commits under vendor/ and links lib/<name> to them
-      # (CTR-GEN-01, ARCH-POS-24), then checks their commit, sha256 and tree.
+      # (CTR-GEN-0001, ARCH-POS-0024), then checks their commit, sha256 and tree.
       - name: Libraries at pinned commits
         run: |
           ../../scripts/vendor.sh install
@@ -403,7 +403,7 @@ jobs:
       - name: forge test --isolate (UAGas, UARegistryGroups)
         if: matrix.set == 'n2304-kmax4096'
         run: forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol'
-      - name: size gate (CTR-TOK-24, ratchet)
+      - name: size gate (CTR-TOK-0024, ratchet)
         if: matrix.set == 'n2304-kmax4096'
         run: |
           python3 ../../scripts/size_gate.py --self-test
@@ -434,13 +434,13 @@ jobs:
       - name: forge build (scaas-testnet profile)
         if: matrix.set == 'n2304-kmax4096'
         run: FOUNDRY_PROFILE=scaas-testnet forge build
-      # the deploy tooling's own tests (script/test_*.py, offline) and NET-EVM-18's anvil runs: the fixtures at cancun with
+      # the deploy tooling's own tests (script/test_*.py, offline) and NET-EVM-0018's anvil runs: the fixtures at cancun with
       # the CLZ control red, the control green at osaka and void there, PqChatStore's deploy path at cancun (review P3-7)
-      - name: script tests and the NET-EVM-18 anvil runs
+      - name: script tests and the NET-EVM-0018 anvil runs
         if: matrix.set == 'n2304-kmax4096'
         run: |
           for t in script/test_*.py; do echo "## $t"; python3 "$t" || exit 1; done
-          # NET-ALL-22's other copies of the derivation, by name (the glob above is one level deep and stays so):
+          # NET-ALL-0022's other copies of the derivation, by name (the glob above is one level deep and stays so):
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py
           python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
@@ -618,7 +618,7 @@ jobs:
       - name: test.sh ton
         run: smartcontracts/scripts/test.sh ton
 
-  # the network crate (CLI-RPC-01): endpoint lists, failover and strict majority, the bounded transport, the scaas-node client
+  # the network crate (CLI-RPC-0001): endpoint lists, failover and strict majority, the bounded transport, the scaas-node client
   scaas-rpc:
     needs: changes
     if: needs.changes.outputs.scaas_rpc == 'true'
@@ -628,7 +628,7 @@ jobs:
         working-directory: clients/scaas-rpc
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -684,7 +684,7 @@ jobs:
         working-directory: scaas-pqz-verifier
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -714,7 +714,7 @@ jobs:
           elif ! grep -q 'did not match any packages' <<<"$out"; then
             echo "$out"; echo "::error::cargo tree failed"; exit 1
           fi
-      # the RUSTSEC-2026-0387 accept rests on it (CTR-PQZ-28 Change, review VK-11): alloy's PrivateKeySigner is a dev-dependency
+      # the RUSTSEC-2026-0387 accept rests on it (CTR-PQZ-0028 Change, review VK-11): alloy's PrivateKeySigner is a dev-dependency
       - name: alloy-signer-local stays out of the normal graph
         run: |
           out=$(cargo tree --locked -e normal -i alloy-signer-local 2>/dev/null)
@@ -740,7 +740,7 @@ jobs:
         working-directory: scaas-node
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -797,7 +797,7 @@ jobs:
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
       # and through zether-cli (relayed_zether_proof_under_the_ua_tag; ZETHER_CLI's default path); the test's proveBurn is a raw
-      # command, built only with `hazmat` (ARCH-POS-13): a test binary of this job, never shipped
+      # command, built only with `hazmat` (ARCH-POS-0013): a test binary of this job, never shipped
       - name: zether-cli for the e2e
         working-directory: clients/zether-prover
         run: cargo build --release --bin zether-cli --features hazmat
@@ -829,12 +829,12 @@ jobs:
         run: python3 scripts/docs_check.py paths
       - name: no consumer name in the node's code and the TON contracts (scaas-node/{src,tests}, smartcontracts/ton/{contracts,tests})
         run: python3 scripts/docs_check.py consumer
-      # spec 2026-11-27-user-profiles §15 (CLI-UPR-01): no old chain-profile name or bare "profile" for a chain profile
+      # spec 2026-11-27-user-profiles §15 (CLI-UPR-0001): no old chain-profile name or bare "profile" for a chain profile
       - name: the chain-profile rename (its self-test, then the tree)
         run: |
           python3 scripts/test_chain_profile_rename_check.py
           python3 scripts/chain_profile_rename_check.py
-      # ARCH-POS-30's check runs weekly against the registries (deps-weekly.yml); here only its offline tests
+      # ARCH-POS-0030's check runs weekly against the registries (deps-weekly.yml); here only its offline tests
       - name: the dependency check's self-test (scripts/deps_current.py, offline)
         run: python3 scripts/test_deps_current.py
       # AGENTS.md Security: no temp path in a committed file ([t]: the step does not match itself)
@@ -927,7 +927,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -972,7 +972,7 @@ jobs:
   # P6e Task 10 / gate A / gate B, at one parameter set (PQZ_SET below) — KAT, the tbox / SV fix checks, the vectors byte for byte
   # (Rust generator and the independent Python checker), the crates' tests, a fuzz smoke on the committed corpora.
   # The full gate (every step of pqz-core/gate.sh at the four sets) is the workflow pqz-gate.yml, on demand, a post-check
-  # (ARCH-POS-26): this job does not wait for it; locally pqz-core/gate.sh stays the fallback.
+  # (ARCH-POS-0026): this job does not wait for it; locally pqz-core/gate.sh stays the fallback.
   pqz:
     needs: changes
     if: needs.changes.outputs.pqz == 'true'
@@ -1004,7 +1004,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 lld-18 libclang-rt-18-dev
           echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
           /usr/lib/llvm-18/bin/clang --version | grep -q 'clang version 18\.'
-      # the upstream LaZer of the KAT scripts and the lattice estimators of the parameter scripts (ARCH-POS-24): fetched
+      # the upstream LaZer of the KAT scripts and the lattice estimators of the parameter scripts (ARCH-POS-0024): fetched
       # and checked only, nothing here builds or runs them
       - name: vendor/ groups kat and research at their pins
         working-directory: .
@@ -1038,7 +1038,7 @@ jobs:
           (cd stmt && cargo test --release --features "set-$PQZ_SET")
           (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET")
           (cd ffi && cargo test --release --features prove,test-hooks -- --test-threads 2)
-          # CLI-UAL-42: the raw decryption is not nameable without hazmat (compile_fail doctests)
+          # CLI-UAL-0042: the raw decryption is not nameable without hazmat (compile_fail doctests)
           (cd ffi && cargo test --release --doc)
           (cd pqzl/rust && cargo test --release --doc)
       - name: fuzz smoke (60 s per target, committed corpora)
@@ -1101,7 +1101,7 @@ jobs:
           cargo clippy --locked --all-targets --features hazmat -- -D warnings
       - name: unit tests and vectors
         run: cargo test
-      - name: unit tests and vectors with the raw commands (hazmat, ARCH-POS-13)
+      - name: unit tests and vectors with the raw commands (hazmat, ARCH-POS-0013)
         run: cargo test --features hazmat
       - name: wasm build and node smoke
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
@@ -1113,7 +1113,7 @@ jobs:
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo clippy --locked --all-targets --features test-hooks -- -D warnings
-      - name: pool Poseidon constants (ZAP-27, the Grain port, offline)
+      - name: pool Poseidon constants (ZAP-0027, the Grain port, offline)
         working-directory: clients/zether-prover/pool
         run: |
           python3 -I gen_poseidon.py --check
@@ -1123,13 +1123,13 @@ jobs:
         run: |
           cargo test --locked --release
           cargo test --locked --release --features test-hooks
-      - name: pool vectors (ZAP-79, smartcontracts/vectors/zether-pool/, regenerated byte for byte)
+      - name: pool vectors (ZAP-0079, smartcontracts/vectors/zether-pool/, regenerated byte for byte)
         working-directory: clients/zether-prover/pool
         run: cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- --check
       - name: pool wasm build and node smoke
         working-directory: clients/zether-prover/pool
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
-      # Task 17 Step 3 (ZAP-9, ZAP-42 (3); reviews Z-13, Z-14, R5-1, R5-4): the release rows are checked against the
+      # Task 17 Step 3 (ZAP-0009, ZAP-0042 (3); reviews Z-13, Z-14, R5-1, R5-4): the release rows are checked against the
       # committed final transcript (srs/eip4844-2p15.json, no network) by pool/tests/release.rs in the test-hooks run above
       # (zether-pool-setup keys --check, zether-pool-vectors release --check, each also refusing an edited row); the
       # extraction from the published EIP-4844 transcript.json is the manual workflow pool-transcript.yml
@@ -1180,7 +1180,7 @@ jobs:
           - cell: core
             features: --no-default-features --features wallet
             tests: --lib --test core_only --test wallet_pairing --test bls_multi --test wallet_webauthn --test bip85 --test wallet_pq
-          # T41.arweave (chains-arweave T17): the core's generic file seal without fam-arweave (decisions CLI-SDK-33 (35)), and the
+          # T41.arweave (chains-arweave T17): the core's generic file seal without fam-arweave (decisions CLI-SDK-0033 (35)), and the
           # core with fam-arweave alone: the ANS-104 rows, the parser's refusals, buckets, ar://
           - cell: file-core
             features: --no-default-features --features app-core
@@ -1206,7 +1206,7 @@ jobs:
           - cell: pqvault
             features: --no-default-features --features pqvault
             tests: --test pqvault_pass
-          # owner 2026-11-27 (user-profiles O15, CLI-UPR-32): the profile arena alone (`key-handles`), no signing code compiled in
+          # owner 2026-11-27 (user-profiles O15, CLI-UPR-0032): the profile arena alone (`key-handles`), no signing code compiled in
           - cell: user-profile
             features: --no-default-features --features user-profile
           # user-profiles review E-2: the profile rows (smartcontracts/vectors/profile) reproduced byte for byte; fixed nonces
@@ -1219,7 +1219,7 @@ jobs:
         working-directory: clients/ua-rs
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1244,7 +1244,7 @@ jobs:
         run: |
           cargo test --locked --features vectors --test pqz_wallet_rows -- --ignored --exact write_wallet_rows
           git diff --exit-code -- ../../smartcontracts/vectors/pqz/n2304-kmax4096/wallet_state.json
-      # CLI-UPR-32: the user-profile rlib defines no signing symbol, a wallet build does (the control), scaas-profile's graph
+      # CLI-UPR-0032: the user-profile rlib defines no signing symbol, a wallet build does (the control), scaas-profile's graph
       # enables no signing feature
       - name: no signing code in the user-profile build
         if: matrix.cell == 'user-profile'
@@ -1258,7 +1258,7 @@ jobs:
         if: matrix.cell == 'default'
         run: cargo test --locked --test pqz_read --bin pqz-read -- --include-ignored
 
-  # Plan T42 (CLI-SDK-33 (31)): ua-rs with no family, each fam-<row> alone and all on, built in release, the size of each
+  # Plan T42 (CLI-SDK-0033 (31)): ua-rs with no family, each fam-<row> alone and all on, built in release, the size of each
   # build's size probe printed (clients/ua-rs/runs/fam-sizes.sh; the record is clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t42-sizes.txt)
   ua-rs-features:
     needs: changes
@@ -1269,7 +1269,7 @@ jobs:
         working-directory: clients/ua-rs
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1307,7 +1307,7 @@ jobs:
             os: macos-latest
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1354,7 +1354,7 @@ jobs:
         working-directory: clients/ua-c
         run: cargo build --locked --lib --target ${{ matrix.target }}
 
-  # CLI-UAL-66 (Fable audit FR-4): the Falcon gate in wasm32, the code that ships (falcon-rs under wasm32 code generation):
+  # CLI-UAL-0066 (Fable audit FR-4): the Falcon gate in wasm32, the code that ships (falcon-rs under wasm32 code generation):
   # tests/fndsa/wasm/run.sh, with the wasm-bindgen CLI and Node of the SDK's [js] cell
   ua-rs-fndsa-wasm:
     needs: changes
@@ -1365,7 +1365,7 @@ jobs:
         working-directory: clients/ua-rs/tests/fndsa/wasm
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh)
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1404,7 +1404,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1448,7 +1448,7 @@ jobs:
         working-directory: clients/ua-cxx
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1480,7 +1480,7 @@ jobs:
         working-directory: clients/ua-c
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1516,7 +1516,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1552,7 +1552,7 @@ jobs:
         working-directory: clients/ua-py
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1586,7 +1586,7 @@ jobs:
         working-directory: clients/ua-go
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1625,7 +1625,7 @@ jobs:
         working-directory: clients/ua-cs/Scaas.Ua.Tests
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1657,7 +1657,7 @@ jobs:
         working-directory: clients/ua-dart-frb
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1680,7 +1680,7 @@ jobs:
       # optional drift guard: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
       #   && flutter_rust_bridge_codegen generate && git diff --exit-code
 
-  # the SDK apps call (CLI-SDK-01, plan T20): its tests at the full feature set and the minimal one, the raw entry, clippy, each
+  # the SDK apps call (CLI-SDK-0001, plan T20): its tests at the full feature set and the minimal one, the raw entry, clippy, each
   # PQZ set's build and its set-sensitive tests, one PQZ set in the feature tree, the user profiles
   scaas-sdk:
     needs: changes
@@ -1691,7 +1691,7 @@ jobs:
         working-directory: clients/scaas-sdk
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1723,7 +1723,7 @@ jobs:
           elif ! grep -q 'did not match any packages' <<<"$out"; then
             echo "$out"; echo "::error::cargo tree failed"; exit 1
           fi
-      # ARCH-POS-41 (review V-1 / X-3): the reference table's files equal what the measurement gives, each row in its
+      # ARCH-POS-0041 (review V-1 / X-3): the reference table's files equal what the measurement gives, each row in its
       # measured contract's file; the generator's own tests
       - name: the reference table (generate.py --check, test_generate.py)
         run: |
@@ -1791,7 +1791,7 @@ jobs:
         working-directory: clients/scaas-sdk
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1808,7 +1808,7 @@ jobs:
       - name: compiles for wasm32 (not run)
         run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm
 
-  # the CLI `scaas` (plan T22, CLI-SDK-17): one command per SDK call, both builds (release chain profiles; dev-chain-profiles)
+  # the CLI `scaas` (plan T22, CLI-SDK-0017): one command per SDK call, both builds (release chain profiles; dev-chain-profiles)
   scaas-cli:
     needs: changes
     if: needs.changes.outputs.scaas_cli == 'true'
@@ -1818,7 +1818,7 @@ jobs:
         working-directory: clients/scaas-cli
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1839,7 +1839,7 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings
 
-  # PqVault's app core above the SDK (plan V10, CLI-PQV-01): its tests and the vectors through it
+  # PqVault's app core above the SDK (plan V10, CLI-PQV-0001): its tests and the vectors through it
   pqvault-core:
     needs: changes
     if: needs.changes.outputs.pqvault_core == 'true'
@@ -1849,7 +1849,7 @@ jobs:
         working-directory: clients/pqvault-core
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1872,7 +1872,7 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo clippy --locked --all-targets --features vectors -- -D warnings
 
-  # PqChat's app core above the SDK (pqchat-core plan T2-T12, CLI-PQC-01): its tests, the vectors through it, its wasm build,
+  # PqChat's app core above the SDK (pqchat-core plan T2-T12, CLI-PQC-0001): its tests, the vectors through it, its wasm build,
   # its read list, its dependency check
   pqchat-core:
     needs: changes
@@ -1883,7 +1883,7 @@ jobs:
         working-directory: clients/pqchat-core
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -1936,7 +1936,7 @@ jobs:
             echo "$out"; echo "::error::cargo tree failed"; exit 1
           fi
 
-  # the Matrix client crate (CLI-MTX-01, CLI-PQC-20): its tests, its dependency rule, deny and audit; only when it, the trait
+  # the Matrix client crate (CLI-MTX-0001, CLI-PQC-0020): its tests, its dependency rule, deny and audit; only when it, the trait
   # crate or pqchat-core changes. No vendor/: nothing over ua-rs. The Synapse e2e stays local.
   scaas-matrix:
     needs: changes
@@ -1947,7 +1947,7 @@ jobs:
         working-directory: clients/scaas-matrix
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); the dev graph
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); the dev graph
       # holds scaas-sdk (user-profiles plan W8's per-profile e2e), so ua-rs's vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3`
       # re-exports (cargo fetch resolves every target)
       - name: vendor/ at its pins
@@ -1979,7 +1979,7 @@ jobs:
           cargo deny --locked check -D index-failure
           cargo audit
 
-  # the profile store (owner 2026-11-27, decisions CLI-UPR-02's Change): its own crate over ua-rs, below the SDK; its tests with
+  # the profile store (owner 2026-11-27, decisions CLI-UPR-0002's Change): its own crate over ua-rs, below the SDK; its tests with
   # and without the test hooks, its dependency and advisory checks
   scaas-profile:
     needs: changes
@@ -1990,7 +1990,7 @@ jobs:
         working-directory: clients/scaas-profile
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
@@ -2021,7 +2021,7 @@ jobs:
           cargo audit
 
   # the bindings (plan T20, T20b-T20h; spec §16.1, §16.4), one matrix cell per language enabled in
-  # clients/scaas-sdk/bindings/langs (owner 2026-11-22, decisions CLI-SDK-33 (102)); the changes job lists the cells a change
+  # clients/scaas-sdk/bindings/langs (owner 2026-11-22, decisions CLI-SDK-0033 (102)); the changes job lists the cells a change
   # needs: a change under bindings/<lang>/ runs that cell only, a change to the SDK, ffi, lib.sh, the generator or the shared
   # rows runs every enabled cell. Each cell: its generator at its pin, the drift check of its part (SCAAS_GEN=<lang>; JS has no
   # generated part), its smoke test.
@@ -2035,7 +2035,7 @@ jobs:
         lang: ${{ fromJSON(needs.changes.outputs.scaas_sdk_bind_langs) }}
     steps:
       - uses: actions/checkout@v7
-      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-0024, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .

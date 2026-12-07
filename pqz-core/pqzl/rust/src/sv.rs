@@ -948,7 +948,7 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
             let (m, a) = (r.legs, r.aud);
             s.burn = r.code == crate::OP_BURN;
             s.txm = r.op == crate::OP_TRANSFER_MULTI;
-            s.split = r.op == crate::OP_TRANSFER && r.code & rel::CODE_SPLIT != 0; // K3-4: the leg's group 0, the sender's group 1
+            s.split = r.op == crate::OP_TRANSFER && r.code & rel::CODE_SPLIT != 0; // K3-0004: the leg's group 0, the sender's group 1
             let lpg = rel::lpg(a); // legs per group (R0-1)
             let g = if s.burn {
                 1

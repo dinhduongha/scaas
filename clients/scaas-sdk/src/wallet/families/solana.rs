@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Solana's balances (spec §8.7, Solana row; docs/networks/solana.md): through the chain profile's JSON-RPC endpoints, each named by
-//! the cluster's genesis hash (`FamilyParams::Solana`'s `genesis`, base58; `chain_uid` is derived from it, NET-ALL-22). A read set is one JSON-RPC batch (`scaas-rpc`
+//! the cluster's genesis hash (`FamilyParams::Solana`'s `genesis`, base58; `chain_uid` is derived from it, NET-ALL-0022). A read set is one JSON-RPC batch (`scaas-rpc`
 //! `Solana::batch`: its calls answered together) at `finalized`: the holder's `getBalance` (lamports, a u64 integer) and, per
 //! listed mint, `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` on the owner's SCaaS Account, the `["acct", owner]` program
 //! address under the params' program (`ua-rs` derives it: no hash here, rule 6), every account's `tokenAmount.amount` summed
 //! (the program spends any token account the PDA owns, solana.md). Each answer names its context slot; a set naming two slots
 //! is read again once with `minContextSlot` = the later one, then refused (rule 3). Solana reads no past slot, so under
 //! `strict_majority` another endpoint reads the set with `minContextSlot` = the answering endpoint's slot and the sets are
-//! compared (decisions CLI-SDK-15's Change of 2026-11-21, T24.solana). Holder and mints are base58 of 32 bytes; Solana has no UA
+//! compared (decisions CLI-SDK-0015's Change of 2026-11-21, T24.solana). Holder and mints are base58 of 32 bytes; Solana has no UA
 //! ledger, so a `0x` id is `Argument`.
 use super::{amount, malformed, read_set, u256_dec};
 use crate::wallet::{Balances, TokenBalance};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT AND LicenseRef-Vegan-Community-1.0
-//! TurboPlonk with KZG over BLS12-381 (ZAP-35): a copy of Jellyfish's prover and verifier (plan
-//! 2026-12-02-zether-anonymity-l0, controller call 2), the audit unit of the pool's PLONK changes (ZAP-38 condition 6).
+//! TurboPlonk with KZG over BLS12-381 (ZAP-0035): a copy of Jellyfish's prover and verifier (plan
+//! 2026-12-02-zether-anonymity-l0, controller call 2), the audit unit of the pool's PLONK changes (ZAP-0038 condition 6).
 //! UNAUDITED.
 //!
 //! **Origin.** Jellyfish `jf-plonk` 0.8.0, tag `jf-plonk-v0.8.0`, commit `b33995b6`, files `plonk/src/proof_system/
@@ -15,17 +15,17 @@
 //! - The prover's blinding comes from fresh operating-system randomness ([`prove`]); a fixed seed only under the
 //!   test-only feature `test-hooks` ([`prove_seeded`]).
 //! - The quotient masking is upstream's, unchanged: `jf-plonk` 0.8.0 masks every piece (`prover::split_quotient`;
-//!   recorded by the build, ZAP-35).
-//! - The proof's byte form is ZAP-70's ([`Proof::to_bytes`]).
+//!   recorded by the build, ZAP-0035).
+//! - The proof's byte form is ZAP-0070's ([`Proof::to_bytes`]).
 //! - A challenge `ζ` in the evaluation domain (`ζ^n = 1`, probability `n / r`) is refused by the prover (no proof; the
 //!   caller retries with fresh randomness) and the verifier (`false`), one check ([`zeta_in_domain`]); upstream's
 //!   Lagrange routines take that case apart instead (review Z-32, Codex A-19).
-//! - The commit-and-prove column (`cp.rs`, ZAP-38; ours, not upstream's): the committed rows and their bases in the
+//! - The commit-and-prove column (`cp.rs`, ZAP-0038; ours, not upstream's): the committed rows and their bases in the
 //!   keys, the columns in the gate identity, `cCp_k` before `β`, `π_k(ζ)` after the ten evaluations, the opening batch
 //!   under `v^10`, `v^11`.
 //!
 //! **Circuit separation** (review Z-24). The transcript absorbs the key's selector and sigma commitments, not a
-//! `circuitId` or ZAP-9's digest (upstream's header, unchanged): a proof is bound to the key it was made with, and no
+//! `circuitId` or ZAP-0009's digest (upstream's header, unchanged): a proof is bound to the key it was made with, and no
 //! two of the 19 built keys share those commitments (a committing gate sets `q_o` on its row; `selector_commitments_live`).
 //! Which key a statement is checked under is the caller's choice; the pool's entries bind it: a key from
 //! [`crate::keys::preprocess_id`] carries its `circuitId` and digest, and the strict, deposit and withdraw entries
@@ -33,7 +33,7 @@
 //! crossed key (the transcript absorbs the key it is given).
 //!
 //! **No bare verifier in a product build** (review Z-2). The PLONK verifier alone checks neither a commit-and-prove
-//! column's Σ link and opening PoK (ZAP-38 condition 4, ZAP-67) nor the strict byte checks (ZAP-36): a product build
+//! column's Σ link and opening PoK (ZAP-0038 condition 4, ZAP-0067) nor the strict byte checks (ZAP-0036): a product build
 //! verifies only through the entries that do (`sigma::verify_deposit`, `sigma::verify_withdraw`,
 //! `strict::verify_strict`); `verify` is public under `test-hooks` only. `plonk_verify_not_public`: without
 //! `test-hooks` these lines do not compile; with it they do (the control).
@@ -111,11 +111,11 @@ pub struct VerifyingKey {
     /// The coset representatives of the wire subsets.
     pub(crate) k: Vec<Fr>,
     pub(crate) open_key: UnivariateVerifierParam<Bls12_381>,
-    /// The committed rows `j_k`, in ZAP-64's order (ZAP-38: fixed by the circuit, pinned with the key).
+    /// The committed rows `j_k`, in ZAP-0064's order (ZAP-0038: fixed by the circuit, pinned with the key).
     pub(crate) cp_rows: Vec<u32>,
     /// `(B_1, B_2, B_3)` of each committed row.
     pub(crate) cp_bases: Vec<cp::Bases>,
-    /// ZAP-9's `circuitId`, key digest and the committed values' roles, set by [`crate::keys::preprocess_id`] only
+    /// ZAP-0009's `circuitId`, key digest and the committed values' roles, set by [`crate::keys::preprocess_id`] only
     /// (`None` for a key of any other circuit): the entries that verify a pool statement refuse a key of another
     /// `circuitId` (review Z-1).
     pub(crate) id: Option<(u8, [u8; 32], Vec<u8>)>,
@@ -186,13 +186,13 @@ impl VerifyingKey {
         self.pinned().map(|(i, _)| i)
     }
 
-    /// ZAP-9's digest of this key, to compare with a release's `POOL_KEY_DIGESTS[circuitId]`, while its fields still
+    /// ZAP-0009's digest of this key, to compare with a release's `POOL_KEY_DIGESTS[circuitId]`, while its fields still
     /// hash to it.
     pub fn digest(&self) -> Option<[u8; 32]> {
         self.pinned().map(|(_, d)| d)
     }
 
-    /// The id and digest made at generation, only if ZAP-9's preimage of the key's fields as they are now hashes to
+    /// The id and digest made at generation, only if ZAP-0009's preimage of the key's fields as they are now hashes to
     /// that digest: the fields are public, and a key changed after generation is no key of any circuit (review R2-3).
     fn pinned(&self) -> Option<(u8, [u8; 32])> {
         use sha2::{Digest, Sha256};
@@ -200,7 +200,7 @@ impl VerifyingKey {
         if roles.len() != self.cp_rows.len() || self.cp_bases.len() != self.cp_rows.len() {
             return None;
         }
-        // ZAP-9 encodes the shared `B_2`, `B_3` once: every column's must be the first's (review CX3 C-3)
+        // ZAP-0009 encodes the shared `B_2`, `B_3` once: every column's must be the first's (review CX3 C-3)
         if let Some(b) = self.cp_bases.first() {
             if self.cp_bases.iter().any(|c| c.1 != b.1 || c.2 != b.2) {
                 return None;
@@ -238,9 +238,9 @@ pub enum CpCheat {
     NotOpened(Fr),
     /// The first column also carries `delta` on public input `input`'s row and the transcript and the public-input
     /// polynomial take that input shifted by `−delta`: an out-of-span `cCp` the PLONK verifier accepts alone
-    /// (`forgedCpOnPublicRow`, ZAP-38 conditions 2 and 4).
+    /// (`forgedCpOnPublicRow`, ZAP-0038 conditions 2 and 4).
     OnPublicRow { input: usize, delta: Fr },
-    /// The transcript absorbs one scalar as its value plus `r` (ZAP-36's alias fixtures, `forged.rs`).
+    /// The transcript absorbs one scalar as its value plus `r` (ZAP-0036's alias fixtures, `forged.rs`).
     Alias(Alias),
 }
 
@@ -265,7 +265,7 @@ pub struct Proof {
     pub evals: Evals,
 }
 
-/// ZAP-36's G1 encoding: `pad16 ‖ x ‖ pad16 ‖ y` (48-byte coordinates), `O` as 128 zero bytes.
+/// ZAP-0036's G1 encoding: `pad16 ‖ x ‖ pad16 ‖ y` (48-byte coordinates), `O` as 128 zero bytes.
 pub fn g1_bytes(p: &G1Affine) -> [u8; 128] {
     let mut out = [0u8; 128];
     if let Some((x, y)) = p.xy() {
@@ -275,7 +275,7 @@ pub fn g1_bytes(p: &G1Affine) -> [u8; 128] {
     out
 }
 
-/// The byte check of ZAP-36's G1 encoding that refused a point.
+/// The byte check of ZAP-0036's G1 encoding that refused a point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointCheck {
     /// Non-zero padding, or a coordinate `≥ p`.
@@ -288,7 +288,7 @@ pub enum PointCheck {
     Identity,
 }
 
-/// ZAP-36's G1 decoding: the padding zero, `x, y < p`, on the curve, in the subgroup, not `O`; the first failed check
+/// ZAP-0036's G1 decoding: the padding zero, `x, y < p`, on the curve, in the subgroup, not `O`; the first failed check
 /// named.
 pub fn g1_from_bytes(b: &[u8; 128]) -> Result<G1Affine, PointCheck> {
     use ark_bls12_381::Fq;
@@ -320,7 +320,7 @@ pub fn fr_bytes(f: &Fr) -> [u8; 32] {
 }
 
 impl Proof {
-    /// ZAP-70: `wires[5], prodPerm, quot[5], open, shiftedOpen` (13 G1), then `w0 … w4, sigma0 … sigma3, permNext`,
+    /// ZAP-0070: `wires[5], prodPerm, quot[5], open, shiftedOpen` (13 G1), then `w0 … w4, sigma0 … sigma3, permNext`,
     /// then `π_k(ζ)` per committed value: 1,984 + 32 bytes per committed value.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut b = Vec::with_capacity(1_984);
@@ -347,7 +347,7 @@ impl Proof {
     }
 }
 
-/// The proving and verifying keys of a finalized circuit whose committing gates sit on `cp_rows` (ZAP-64's order).
+/// The proving and verifying keys of a finalized circuit whose committing gates sit on `cp_rows` (ZAP-0064's order).
 pub fn preprocess(
     srs: &Srs,
     c: &PlonkCircuit<Fr>,
@@ -358,8 +358,8 @@ pub fn preprocess(
 
 /// P4's plain prover: a circuit without a committed value (the ragequits, the unlinked public-amount withdraws). A
 /// key with a commit-and-prove column is refused: a committed value is proved by P1's consuming entry, which keeps
-/// its opening (ZAP-38 condition 5, P1, P3). Every blinder from 32 fresh bytes of the operating system's generator
-/// (ZAP-68: no API takes one).
+/// its opening (ZAP-0038 condition 5, P1, P3). Every blinder from 32 fresh bytes of the operating system's generator
+/// (ZAP-0068: no API takes one).
 pub fn prove(pk: &ProvingKey, c: &PlonkCircuit<Fr>) -> Result<Proof, PlonkError> {
     if !pk.vk.cp_rows.is_empty() {
         return Err(PlonkError::InvalidParameters(
@@ -388,7 +388,7 @@ pub fn wipe(c: &mut PlonkCircuit<Fr>, committed: &mut [Committed]) {
 }
 
 /// The committing prover: a proof and the commit-and-prove commitments with their blinders, which stay inside the
-/// crate (Task 12's consuming entries hand them to the Σ link and the opening PoK; ZAP-68); every blinder from 32
+/// crate (Task 12's consuming entries hand them to the Σ link and the opening PoK; ZAP-0068); every blinder from 32
 /// fresh bytes of the operating system's generator.
 pub(crate) fn prove_committed_os(
     pk: &ProvingKey,
@@ -486,7 +486,7 @@ pub fn prove_cheat(
 }
 
 /// The reference PLONK verifier alone: `true` iff the proof verifies for these public inputs and commitments `cCp_k`
-/// (ZAP-64's order). The crate's entries call it inside their full checks (review Z-2).
+/// (ZAP-0064's order). The crate's entries call it inside their full checks (review Z-2).
 pub(crate) fn verify_any(
     vk: &VerifyingKey,
     public: &[Fr],
@@ -504,7 +504,7 @@ pub fn verify(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof)
 
 /// The reference verifier over the words received: the transcript hashes `public` and `evals` (the proof's ten
 /// evaluations, then `π_k(ζ)`) as given, the arithmetic reduces them mod `r` (`proof`'s evaluations are those words
-/// reduced). The strict entry checks `< r` first (ZAP-36; `strict.rs`).
+/// reduced). The strict entry checks `< r` first (ZAP-0036; `strict.rs`).
 pub(crate) fn verify_words(
     vk: &VerifyingKey,
     public: &[[u8; 32]],
@@ -541,7 +541,7 @@ pub fn verifier_challenges(
     verifier::challenges_for_test(vk, &verifier::Words::of(public, proof), ccp, proof)
 }
 
-/// Test only: the bytes `β` is the keccak256 of: the zero state, then everything absorbed before it (ZAP-70's `β`
+/// Test only: the bytes `β` is the keccak256 of: the zero state, then everything absorbed before it (ZAP-0070's `β`
 /// preimage).
 #[cfg(feature = "test-hooks")]
 pub fn beta_preimage(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof) -> Vec<u8> {

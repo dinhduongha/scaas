@@ -37,7 +37,7 @@ export const lane32 = (ref) => "0x" + payLane(ref).toString(16).padStart(64, "0"
 /** The text the key signs: `scaas.metaop.v1:` ‖ lower hex digest (both families; NEP-413 message / `MX` payload). */
 export const signText = (d) => `scaas.metaop.v1:${hex(u(d)).slice(2)}`;
 
-/** `keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)` (CTR-MTX-27; target bytes are family forms). */
+/** `keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)` (CTR-MTX-0027; target bytes are family forms). */
 export function relayRef(network, target, call, salt) {
   return keccak_256(
     concatBytes(
@@ -55,7 +55,7 @@ export function needNonce0(op) {
   if (Number(op.nonce) !== 0) throw new Error("nonce must be 0 for this payment (the lane is payLane(pay_ref))");
 }
 
-/** CTR-MTX-26: the op's pay_ref must be metaPayId(salt, meta) and its lane payLane(pay_ref). */
+/** CTR-MTX-0026: the op's pay_ref must be metaPayId(salt, meta) and its lane payLane(pay_ref). */
 export function checkPayMeta(op, salt, meta) {
   needNonce0(op);
   const id = metaPayId(salt, meta);

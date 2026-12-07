@@ -3,7 +3,7 @@
 // `plonk/src/proof_system/verifier.rs` and `plonk/src/lagrange.rs`: Copyright (c) 2022 Espresso Systems
 // (espressosys.com), MIT (the notice in `mod.rs`).
 //! The reference TurboPlonk verifier for one proof over BLS12-381 (the differences from upstream: `mod.rs`); the
-//! chain's verifier is the contract layer's (L2). The commit-and-prove column (ZAP-38, ours): each `cCp_k` absorbed
+//! chain's verifier is the contract layer's (L2). The commit-and-prove column (ZAP-0038, ours): each `cCp_k` absorbed
 //! after the wires and before `β`, `π_k(ζ)` after `permNext` and before `v`, `Σ_k π_k(ζ)` added to `PI(ζ)`, `cCp_k`
 //! batched into the opening at `ζ` under `v^10`, `v^11`. UNAUDITED.
 

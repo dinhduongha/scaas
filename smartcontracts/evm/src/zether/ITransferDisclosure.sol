@@ -25,7 +25,7 @@ pragma solidity ^0.8.20;
 /// nên mở nó là chứng minh số tiền, và nó ràng buộc TUYỆT ĐỐI vào đúng giao dịch đó.
 /// Chi phí lúc chuyển: token lưu bản ghi để mở on-chain — `R = salt ‖ B_1 ‖ … ‖ B_M` đầy đủ (định dạng một người nhận:
 /// 4 điểm; mode BUNDLE: 5 điểm mỗi leg, `D_aud_j` từ review C0-1), hoặc `R` bằng SSTORE2 cộng memo người gửi (commit-reveal,
-/// CTR-ZTH-50). Mọi mode đều giữ `R` trong state (review C0-3; mode NONE đã bị bỏ), CTR-ZTH-14/38.
+/// CTR-ZTH-0050). Mọi mode đều giữ `R` trong state (review C0-3; mode NONE đã bị bỏ), CTR-ZTH-0014/0038.
 interface ITransferDisclosure {
     /// Ba đường mở, ba chủ thể khác nhau. Giữ cả ba — mỗi cái giải một tình huống
     /// tranh chấp mà hai cái kia không giải được.

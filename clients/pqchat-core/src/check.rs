@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The checks of every record read (CLI-PQC-07): a record that fails is dropped silently, counted on the device per reason,
+//! The checks of every record read (CLI-PQC-0007): a record that fails is dropped silently, counted on the device per reason,
 //! and nothing sent depends on it. The control-plane checks here are pure functions of what the trusted reads gave; the
-//! message checks run in [`crate::message`] in the order of CLI-PQC-07, each before the next can be reached.
+//! message checks run in [`crate::message`] in the order of CLI-PQC-0007, each before the next can be reached.
 pub use crate::drops::DropReason;
 use crate::model::Epoch;
 
@@ -11,10 +11,10 @@ pub fn strictly_sorted<'a>(v: impl IntoIterator<Item = &'a str>) -> bool {
     v.windows(2).all(|w| matches!(w, [a, b] if a < b))
 }
 
-/// `PqGroupBase.KEYS_PER_UA_MAX` (owner (M) 2026-11-23, CTR-CHAT-24): the KEM keys one UA may hold in one epoch.
+/// `PqGroupBase.KEYS_PER_UA_MAX` (owner (M) 2026-11-23, CTR-CHAT-0024): the KEM keys one UA may hold in one epoch.
 pub const KEYS_PER_UA_MAX: usize = 8;
 
-/// Members strictly sorted by `(ua, keyId)`, at most [`KEYS_PER_UA_MAX`] keys per UA (CTR-CHAT-24).
+/// Members strictly sorted by `(ua, keyId)`, at most [`KEYS_PER_UA_MAX`] keys per UA (CTR-CHAT-0024).
 pub fn members_sorted(e: &Epoch) -> bool {
     let ordered = e
         .members
@@ -26,7 +26,7 @@ pub fn members_sorted(e: &Epoch) -> bool {
             .all(|u| e.members.iter().filter(|m| &m.ua == *u).count() <= KEYS_PER_UA_MAX)
 }
 
-/// The distinct UAs of `e`'s members, in order: every rule but the wraps reads members per UA (CTR-CHAT-24).
+/// The distinct UAs of `e`'s members, in order: every rule but the wraps reads members per UA (CTR-CHAT-0024).
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub fn distinct(e: &Epoch) -> Vec<&String> {
     let mut v: Vec<&String> = e.members.iter().map(|m| &m.ua).collect();
@@ -34,7 +34,7 @@ pub fn distinct(e: &Epoch) -> Vec<&String> {
     v
 }
 
-/// The list shapes of a session or an epoch record (CTR-CHAT-06, UA-7 §4.2; CTR-CHAT-24): members strictly sorted by
+/// The list shapes of a session or an epoch record (CTR-CHAT-0006, UA-7 §4.2; CTR-CHAT-0024): members strictly sorted by
 /// `(ua, keyId)`, admins strictly sorted, one wrap hash per entry; a session's creator (epoch 0's author) in both.
 pub fn shapes(e: &Epoch) -> Result<(), DropReason> {
     if e.members.is_empty()
@@ -69,7 +69,7 @@ pub fn keeps<'a>(
     j == child.len()
 }
 
-/// A rekey of `parent` with the distinct UAs `uas` and the admins `admins` is plain (E-1, CTR-CHAT-09, CTR-CHAT-20): both lists
+/// A rekey of `parent` with the distinct UAs `uas` and the admins `admins` is plain (E-1, CTR-CHAT-0009, CTR-CHAT-0020): both lists
 /// the parent's less some UAs that left it or were removed from it, as the contract's `_keeps` judges them.
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub fn plain(
@@ -84,7 +84,7 @@ pub fn plain(
     keeps(distinct(parent), uas, flagged) && keeps(&parent.admins, &admins, flagged)
 }
 
-/// A child against its verified parent (CTR-CHAT-08, CTR-CHAT-09, CTR-CHAT-20, the contract's `_rights` and `_noneRemoved`):
+/// A child against its verified parent (CTR-CHAT-0008, CTR-CHAT-0009, CTR-CHAT-0020, the contract's `_rights` and `_noneRemoved`):
 /// its number the parent's plus one; a plain rekey ([`plain`]) by a member of the parent who did not leave it; anything else by
 /// a live admin of the parent (in its admins, neither left nor removed); its author not removed and no removed UA kept.
 pub fn child(
@@ -115,7 +115,7 @@ pub fn child(
     Ok(())
 }
 
-/// A wrap read from state against the signed record's hash, before it enters a decapsulation (CLI-PQC-07).
+/// A wrap read from state against the signed record's hash, before it enters a decapsulation (CLI-PQC-0007).
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub fn wrap_hash(read: &str, signed: &str) -> Result<(), DropReason> {
     if read.eq_ignore_ascii_case(signed) {

@@ -80,18 +80,18 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     uint256 internal constant SLACK = 2_000;
     /// C10 32 -> 20 (owner 2026-11-25): 20 Adds, leaves 32-51. Old -> new: regular 8,110,908 -> 5,285,585, state
     /// 25,032,330 -> 17,002,890, new slots 227 -> 145.
-    /// ARCH-POS-33 (the tree's size per session and path-less Adds per mode: slot 3 read for the size and the mode, the
+    /// ARCH-POS-0033 (the tree's size per session and path-less Adds per mode: slot 3 read for the size and the mode, the
     /// path array of 10): regular 5,285,585 -> 5,288,916, state and slots unchanged.
-    /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 5,288,916 -> 5,293,799.
+    /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 5,288,916 -> 5,293,799.
     uint256 internal constant FIXTURE_REGULAR = 5_293_799;
     uint256 internal constant FIXTURE_STATE = 17_002_890;
     uint256 internal constant FIXTURE_SLOTS = 145;
     /// The bound on a tree of 512 (R8) at 20 changes (C10, owner 2026-11-25), 20 Adds spread over 20 subtrees of 16 and 16
     /// of 32. Old -> new: at 256 and 32 changes regular 10,657,386, state 37,272,330, 352 slots; at 512 and 32 changes
     /// 11,623,478, 40,405,770, 384; at 512 and 20 changes 7,960,311, 28,655,370 (asked x 1.05 38.4 M), 264 slots.
-    /// ARCH-POS-33 (as above): regular 7,960,311 -> 7,964,701, state and slots unchanged.
-    /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 7,964,701 -> 7,972,832.
-    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// ARCH-POS-0033 (as above): regular 7,960,311 -> 7,964,701, state and slots unchanged.
+    /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 7,964,701 -> 7,972,832.
+    /// ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
     /// IUARegistrationRead's shape, each member key read cheaper): regular 7,972,832 -> 7,970,016.
     uint256 internal constant BOUND_REGULAR = 7_970_016;
     uint256 internal constant BOUND_STATE = 28_655_370;
@@ -103,12 +103,12 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// 29,513,700; at 512 and 20 changes ML-DSA-87 15,782,531 (994,685 under 2^24) / 27,408,420, ML-DSA-65 12,829,777 /
     /// 25,401,060; the path-less delta P4 (C24, C41-C44): regular ML-DSA-87 15,782,531 -> 15,775,319 (1,001,897 under
     /// 2^24), ML-DSA-65 12,829,777 -> 12,822,542, states unchanged.
-    /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 15,775,319 -> 15,790,472 (986,744 under 2^24).
-    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 15,775,319 -> 15,790,472 (986,744 under 2^24).
+    /// ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
     /// IUARegistrationRead's shape, each member key read cheaper): regular 15,790,472 -> 15,784,862 (992,354 under 2^24).
     uint256 internal constant LAST87_REGULAR = 15_784_862;
-    /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 12,822,542 -> 12,837,693.
-    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 12,822,542 -> 12,837,693.
+    /// ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
     /// IUARegistrationRead's shape, each member key read cheaper): regular 12,837,693 -> 12,832,083.
     uint256 internal constant LAST65_REGULAR = 12_832_083;
     uint256 internal constant LAST87_STATE = 27_408_420;
@@ -119,12 +119,12 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// keyless admin, 512 positions scanned) 10,518,373 / 8,656,740.
     /// The path-less delta P4 (C24, C41-C44): the worst head's regular ML-DSA-87 16,158,289 -> 16,151,068 (626,148 under
     /// 2^24), ML-DSA-65 13,205,502 -> 13,198,258, states unchanged; the closing `treeRemove` within its slack.
-    /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 16,151,068 -> 16,166,221 (610,995 under 2^24).
-    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 16,151,068 -> 16,166,221 (610,995 under 2^24).
+    /// ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
     /// IUARegistrationRead's shape, each member key read cheaper): regular 16,166,221 -> 16,160,611 (616,605 under 2^24).
     uint256 internal constant WORST87_REGULAR = 16_160_611;
-    /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 13,198,258 -> 13,213,409.
-    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 13,198,258 -> 13,213,409.
+    /// ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
     /// IUARegistrationRead's shape, each member key read cheaper): regular 13,213,409 -> 13,207,799.
     uint256 internal constant WORST65_REGULAR = 13_207_799;
     uint256 internal constant WORST87_STATE = 24_372_900;
@@ -469,7 +469,7 @@ contract PqChatTreeGasTest is PqChatTreeModel {
         _record(st, SIG65);
         _fits("commit record, plain, the tree check on a cold tree of 512", VERIFY65);
         assertEq(st.ctTargets.length, 511, "511 targets");
-        // ARCH-POS-33: the list in pages of 128 (128, 128, 128, 127), each its own transaction; the first page the row
+        // ARCH-POS-0033: the list in pages of 128 (128, 128, 128, 127), each its own transaction; the first page the row
         bytes32[] memory pg = _pages(st.ctTargets, st.ctHashes);
         for (uint256 k; k < pg.length; ++k) {
             (uint32[] memory t, bytes32[] memory h) = _page(st.ctTargets, st.ctHashes, k);
@@ -929,7 +929,7 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// completion (C37's held piece of a commit with no ciphertext). Rows only: no pin until the local Nethermind copy with
     /// 2^24 enforced measures them (the delta §15.1 item 9).
     function test_pathlessAddRows() public {
-        treeMode = 2; // ARCH-POS-33: path-less Adds are mode 2's
+        treeMode = 2; // ARCH-POS-0033: path-less Adds are mode 2's
         bytes32[] memory p = _people(16, 4);
         uint256[3] memory ns = [uint256(1), 10, 20];
         for (uint256 k; k < 3; ++k) {
@@ -1009,7 +1009,7 @@ contract PqChatTreeGasReplicaTest is Test {
         vm.skip(!vm.envOr("TREE_REPLICA", false));
         TreeGasBurner b = new TreeGasBurner();
         // at 512 and 20 changes (C10, owner 2026-11-25); the rows at 32 changes were run on 2026-11-25 too (summary file)
-        _row(b, "completion at its bounds", 7_964_701, 28_655_370, 1e6); // ARCH-POS-33: 7,960,311 -> 7,964,701
+        _row(b, "completion at its bounds", 7_964_701, 28_655_370, 1e6); // ARCH-POS-0033: 7,960,311 -> 7,964,701
         _row(b, "last live leaf A-8 ML-DSA-87", 15_782_531, 27_408_420, 5e6);
         _row(b, "last live leaf A-8 ML-DSA-65", 12_829_777, 25_401_060, 6e6);
         // A-17 (the re-review of 2026-11-25): the worst head and the closing removal
@@ -1018,7 +1018,7 @@ contract PqChatTreeGasReplicaTest is Test {
         _row(b, "closing treeRemove A-17 ML-DSA-87", 10_518_373, 8_656_740, 11e6);
         // plan T8 (2026-11-26): the points of the SDK's tree gas rows (clients/scaas-sdk/gas/pqchat_tree_rows.py)
         _row(b, "sdk: the list at the bound, 20 targets", 140_618, 1_482_570, 20e6);
-        // ARCH-POS-33 (gas-8037 T4): the list in pages of 128; was "the list of a cold commit, 511 targets" 2,118,552 / 28,526,850
+        // ARCH-POS-0033 (gas-8037 T4): the list in pages of 128; was "the list of a cold commit, 511 targets" 2,118,552 / 28,526,850
         _row(b, "sdk: a page of a cold commit's list, 128 targets", 564_120, 7_431_210, 21e6);
         _row(b, "sdk: the node keys at the bound, six", 942_589, 14_980_230, 22e6);
         _row(b, "sdk: the node keys, depth 9", 1_346_222, 22_328_820, 23e6);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Delete and the index rebuilt on demand (spec §6, §10; CLI-UPR-15): [`Profiles::delete`] (an open profile),
+//! Delete and the index rebuilt on demand (spec §6, §10; CLI-UPR-0015): [`Profiles::delete`] (an open profile),
 //! [`Profiles::delete_locked`] (a visible profile whose passphrase is lost), [`Profiles::rebuild_index`].
 //!
 //! - **Delete by tombstone**: the name typed again (`name_key`, else `ConfirmationMissing`); under the root lock `p/<id>/` renamed

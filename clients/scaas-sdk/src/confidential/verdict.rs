@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PQZ verdicts (spec §9.3, CTR-PQZ-29; plan T16): a verifier-mode token's debit carries the `PqzSignedVerdict` of the
+//! PQZ verdicts (spec §9.3, CTR-PQZ-0029; plan T16): a verifier-mode token's debit carries the `PqzSignedVerdict` of the
 //! verifier the token names. The SDK asks the chain profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
 //! 2026-11-19, T16-a) through `scaas-rpc`'s `VerifierClient` and checks the answer before it is attached: every field of the
 //! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
@@ -13,7 +13,7 @@
 //! checked here) and the low-s ECDSA signature must recover the verifier's address under the token's registry's domain
 //! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: it is read by `generation()` at the
 //! same block (a public view), and the signature is accepted under that generation's domain only, the one the token binds
-//! (core-l0 cx E-8, CTR-UA-70; a registry that does not answer it: `VerdictRefused`). An `msig` verifier stays
+//! (core-l0 cx E-8, CTR-UA-0070; a registry that does not answer it: `VerdictRefused`). An `msig` verifier stays
 //! `VerdictRefused` (fail closed). UNAUDITED.
 use super::words::{add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, W};
 use crate::op::{addr20, evm, final_block, hex, unhex};
@@ -82,7 +82,7 @@ async fn fetch(
         if native(&verifier) {
             generation = generation_of(pool, at, Address::from(env.registry)).await?;
         }
-        // CTR-UA-70 (review F2): the verifier's record where it is held on the bound registry's line
+        // CTR-UA-0070 (review F2): the verifier's record where it is held on the bound registry's line
         let (held, _) = held_at(pool, at, Address::from(env.registry), &verifier).await?;
         record = word(pool, at, held, &map_slot(&verifier, &be(REG_RECORDS_SLOT))).await?;
         let ptr = Address::from_slice(&record[5..25]);
@@ -165,7 +165,7 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     let (stmt, proof) = (unhex(&r.statement)?, unhex(&r.proof)?);
     let pool = &pool;
     // core-l0 cx D-7: public state (the token's verifier words, the verifier's record), not a read that feeds a decryption
-    // (CLI-SDK-10): plain, discovered nodes too
+    // (CLI-SDK-0010): plain, discovered nodes too
     let a = pool
         .read_at_block(final_block(&chain_profile), Purpose::Plain, |at| {
             fetch(pool, at, factory, Address::from(t))

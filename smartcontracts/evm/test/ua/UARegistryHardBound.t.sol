@@ -126,7 +126,7 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
     uint16 internal constant ML44 = UAKinds.MLDSA44;
     uint16 internal constant ML65 = UAKinds.MLDSA65;
     uint16 internal constant ML87 = UAKinds.MLDSA87;
-    uint16 internal constant K1 = UAKinds.BIP340; // a classical kind: no PQZ holder rule (CTR-UA-44 row 12)
+    uint16 internal constant K1 = UAKinds.BIP340; // a classical kind: no PQZ holder rule (CTR-UA-0044 row 12)
     // the gen-1 caps of spec §13 (software path on the cache) and a verify-only cap
     uint64 internal constant HC44 = 4_250_000;
     uint64 internal constant HC65 = 5_950_000;
@@ -268,7 +268,7 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
     // ----- P9 -----
 
     /// §4's treasury `{mldsa65 ×3} t=2` on gen 2 fits 2^24 at registration; each mode alone fits, their sum does not
-    /// (`test_bound_isMaxNotSum` pins the boundary). Its `updateMsig` passes the hard bound and meets CTR-UA-44 row 12 (a
+    /// (`test_bound_isMaxNotSum` pins the boundary). Its `updateMsig` passes the hard bound and meets CTR-UA-0044 row 12 (a
     /// PQ-eligible target passes the PQZ debit bound) at the fallback worst: `UAPqzHolder` (owner M2, spec §3: "refused at
     /// registration and at `setPqzKey` / `updateMsig`"). The same structure of a classical kind (`secp256k1`, the same caps)
     /// registers and updates.

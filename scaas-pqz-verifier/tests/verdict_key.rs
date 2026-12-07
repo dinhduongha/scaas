@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The verdict key on k256 0.14 (owner 2026-11-28, CTR-PQZ-28 Change): byte-identical to the signature of the alloy path
+//! The verdict key on k256 0.14 (owner 2026-11-28, CTR-PQZ-0028 Change): byte-identical to the signature of the alloy path
 //! it replaces (`PrivateKeySigner`, k256 0.13) for every prehash below n, so for every keccak256 digest: the contracts'
 //! verdict vectors and 2,000 derived keys. A prehash >= n (unreachable for a digest) differs: k256 0.13 fed it unreduced
 //! to RFC 6979; the new path's signature there is still valid, low s and recoverable (review VK-4).

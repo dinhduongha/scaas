@@ -24,7 +24,7 @@ fn endpoint(url: &str) -> EndpointConfig {
 
 /// An EVM chain profile; a NEAR one in a build without `evm`, which refuses every EVM chain profile (`tests/evm_feature.rs`): these checks
 /// are the family's own in neither. One chain per key: the NEAR genesis is `sha256(key)`, and `chain_uid` the word derived from it
-/// (NET-ALL-22, the non-EVM rule), so two keys never share a word.
+/// (NET-ALL-0022, the non-EVM rule), so two keys never share a word.
 fn chain_profile(key: &str) -> ChainProfile {
     let evm = cfg!(feature = "evm");
     let id = scaas_ua::sha256(key.as_bytes());

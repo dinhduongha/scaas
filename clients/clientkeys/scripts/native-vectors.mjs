@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// ua-rs-native T4 (spec 2026-11-17-ua-rs-native §12, CLI-UAL-47): smartcontracts/vectors/native/native.json, written by
-// clientkeys first (CLI-UAL-01) and read by clientkeys' tests, ua-rs, ua-c and every binding. The published known answers come
+// ua-rs-native T4 (spec 2026-11-17-ua-rs-native §12, CLI-UAL-0047): smartcontracts/vectors/native/native.json, written by
+// clientkeys first (CLI-UAL-0001) and read by clientkeys' tests, ua-rs, ua-c and every binding. The published known answers come
 // from the pinned downloads in NATIVE_DOWNLOADS (each read only when its sha256 is the pinned one; the list and the commits:
 // clients/ua-rs/runs/2026-11-17-ua-rs-native-t0.md). Deterministic: two runs write the same bytes. UNAUDITED.
 //   NATIVE_DOWNLOADS=<dir> node scripts/native-vectors.mjs
@@ -320,7 +320,7 @@ for (const path of ["/soft", "//Alice/0"]) {
     aux: H(sha256(utf8ToBytes(`scaas ua-rs-native soft ${path}`))),
   });
 }
-// T13 C1 (the prefix rule withdrawn, CLI-UAL-63 (11)): messages starting 0x05 sign on an Ed25519 and an sr25519 key. A legacy
+// T13 C1 (the prefix rule withdrawn, CLI-UAL-0063 (11)): messages starting 0x05 sign on an Ed25519 and an sr25519 key. A legacy
 // Solana message with five signers (header 05 00 01), and a Polkadot Balances.transfer_allow_death call (pallet 5, call 0) to //Bob
 signatures.push({
   id: "ed25519-solana-five-signers",
@@ -895,7 +895,7 @@ const out = {
   external,
   envelopes,
 };
-// append-only (spec §8.1, CLI-UAL-63 (15)): every value of the committed file is kept; a list may only grow at its end, a new
+// append-only (spec §8.1, CLI-UAL-0063 (15)): every value of the committed file is kept; a list may only grow at its end, a new
 // section only after the old ones. Two exceptions, each granted once by the coordinator, both rows of this round (never merged
 // or consumed): (T13 C1) the four refusal rows of the withdrawn EVM-prefix rule leave `refusals`; (T13 C6, the NEP-461 range
 // rule) the accepted 131,072-byte neighbour of `sign_near_transaction 131,073 bytes` is filled with 0x00, not 0xa5, and the

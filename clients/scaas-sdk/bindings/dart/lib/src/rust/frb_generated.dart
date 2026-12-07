@@ -40193,7 +40193,7 @@ class AccountImpl extends RustOpaque implements Account {
       .scaasSdkAccountAccountAddNative(that: this, req: req);
 
   /// Adds the UA key `kind` of wallet `account` at `index` to seed `seed` (unlocked: `WalletLocked`), its UA the one
-  /// `scaas-ua` derives; the MAC rewritten. `Argument`: an EIP-2333 kind at an index other than 0 (CLI-UAL-15, `scaas-ua`'s
+  /// `scaas-ua` derives; the MAC rewritten. `Argument`: an EIP-2333 kind at an index other than 0 (CLI-UAL-0015, `scaas-ua`'s
   /// rule), a kind with no UA of its own, a name empty, above 64 bytes or with a control or format (`Cf`, bidi) character;
   /// `AccountExists`: the same key twice.
   Future<AccountInfo> addUa({required AddUa req}) =>
@@ -40221,8 +40221,8 @@ class AccountImpl extends RustOpaque implements Account {
       .scaasSdkAccountAccountCreateSeKey(that: this, req: req);
 
   /// The rows of seed `seed`, each EVM native row marked when its code on chain `chain` is an EIP-7702 designator
-  /// (`0xef0100 ‖ address`, CLI-SGN-40 rule 3): shown with the mark and warned; the SDK builds no type-4 transaction, so it
-  /// offers no clearing (CLI-SDK-31).
+  /// (`0xef0100 ‖ address`, CLI-SGN-0040 rule 3): shown with the mark and warned; the SDK builds no type-4 transaction, so it
+  /// offers no clearing (CLI-SDK-0031).
   Future<List<AccountInfo>> marks({
     required String seed,
     required String chain,
@@ -40233,7 +40233,7 @@ class AccountImpl extends RustOpaque implements Account {
   );
 
   /// The `msig` `ua` (`0x` + 64 hex) on `chain`'s registry: its first and current structures, each slot enabled and accepted
-  /// apart, its update counter, whether it can authorize (CTR-UA-37). `Argument`: no `msig` of that id there.
+  /// apart, its update counter, whether it can authorize (CTR-UA-0037). `Argument`: no `msig` of that id there.
   Future<MsigState> msigState({required String chain, required String ua}) =>
       ScaasSdk.instance.api.scaasSdkAccountAccountMsigState(
         that: this,
@@ -40242,7 +40242,7 @@ class AccountImpl extends RustOpaque implements Account {
       );
 
   /// The account index a new wallet of seed `seed` takes: one past the highest a UA row uses (0 for none). One index per
-  /// wallet, for every attribute it registers (CLI-SDK-07).
+  /// wallet, for every attribute it registers (CLI-SDK-0007).
   Future<int> nextAccount({required String seed}) => ScaasSdk.instance.api
       .scaasSdkAccountAccountNextAccount(that: this, seed: seed);
 
@@ -40254,7 +40254,7 @@ class AccountImpl extends RustOpaque implements Account {
       .api
       .scaasSdkAccountAccountPqzDecoyCandidates(that: this, chain: chain);
 
-  /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-37), signed over typed `UAMembership{ua, member}` by
+  /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-0037), signed over typed `UAMembership{ua, member}` by
   /// `scaas-ua` (`membership_sig_current`, the current structure: an appended slot accepts too); landed when the slot's
   /// accepted bit is set. `None`: the slot accepted already.
   Future<ArcRegistryWrite?> prepareAcceptMembership({
@@ -40264,7 +40264,7 @@ class AccountImpl extends RustOpaque implements Account {
     req: req,
   );
 
-  /// `completeRecovery(new_key)` on `account` (CTR-ACC-03): anyone's call once `RECOVERY_DELAY` (two days) has passed since
+  /// `completeRecovery(new_key)` on `account` (CTR-ACC-0003): anyone's call once `RECOVERY_DELAY` (two days) has passed since
   /// the guardian's `initiateRecovery(new_key)`; a native send of `key` quoted for review (before the delay its simulation
   /// reverts and the quote fails).
   Future<NativeQuote> prepareCompleteRecovery({
@@ -40280,7 +40280,7 @@ class AccountImpl extends RustOpaque implements Account {
     newKey: newKey,
   );
 
-  /// The guardian's recovery of `account` (CTR-ACC-03): `op` names the guardian `SmartKeyAccount` and its key; its `Execute`
+  /// The guardian's recovery of `account` (CTR-ACC-0003): `op` names the guardian `SmartKeyAccount` and its key; its `Execute`
   /// of the decoded `initiateRecovery(new_key)` on `account`. `completeRecovery(new_key)` may follow after `RECOVERY_DELAY`
   /// (two days), by anyone; the account's own `CancelRecovery` stops it.
   Future<ArcPrepared> prepareInitiateRecovery({
@@ -40294,7 +40294,7 @@ class AccountImpl extends RustOpaque implements Account {
     newKey: newKey,
   );
 
-  /// The KEM repair (CTR-UA-07, `scaas-ua` `kem_repair`): after a registration in the hash-commit form, or one landed by
+  /// The KEM repair (CTR-UA-0007, `scaas-ua` `kem_repair`): after a registration in the hash-commit form, or one landed by
   /// someone else in that form, the `setKemKey(ua, 0, kem, UASig())` that stores `key`'s KEM key (version 0) when the commit
   /// is unfilled; `None` when nothing is to repair (no commit, or filled). `WalletLocked`; `Argument` as `prepare_register`.
   Future<ArcRegistryWrite?> prepareKemRepair({
@@ -40346,7 +40346,7 @@ class AccountImpl extends RustOpaque implements Account {
     payer: payer,
   );
 
-  /// `AddKey` (CTR-ACC-10): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  /// `AddKey` (CTR-ACC-0010): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSmartAddKey({
     required SmartOp op,
     required SubjectKeyArgs key,
@@ -40374,7 +40374,7 @@ class AccountImpl extends RustOpaque implements Account {
       );
 
   /// The deploy of the `SmartKeyAccount` of `first_key` and `guardian` (the zero address: none) by `factory`'s
-  /// `deploy(firstKey, guardian)` (CTR-ACC-01), at [`smart_account_address`]'s address: a native send of `key` (an EVM key)
+  /// `deploy(firstKey, guardian)` (CTR-ACC-0001), at [`smart_account_address`]'s address: a native send of `key` (an EVM key)
   /// quoted for review; `Wallet::submit_native_send` sends it. Errors as `Wallet::prepare_native_send` (a reverting call:
   /// its simulation's error).
   Future<NativeQuote> prepareSmartDeploy({
@@ -40454,7 +40454,7 @@ class AccountImpl extends RustOpaque implements Account {
     payer: payer,
   );
 
-  /// `updateMsig` (CTR-UA-44): the stored structure, version and bits read from the registry, the update planned by
+  /// `updateMsig` (CTR-UA-0044): the stored structure, version and bits read from the registry, the update planned by
   /// `scaas-ua` (`plan_msig_update`: version = stored + 1, the target's own refusals, `Ua(KeyData)`; its warnings returned),
   /// signed by `req.slots` of the stored structure (enabled and accepted, minimal) over typed `UAMsigUpdate` for this one
   /// registry and chain; landed when the registry's version reaches it.
@@ -41044,7 +41044,7 @@ class AdminImpl extends RustOpaque implements Admin {
         req: req,
       );
 
-  /// Signs a rescue-vault operation (CTR-GOV-25): the typed data `scaas-ua` builds from the named fields
+  /// Signs a rescue-vault operation (CTR-GOV-0025): the typed data `scaas-ua` builds from the named fields
   /// (`rescue_vault_typed_data`, the vault's chain-neutral domain), signed by the admin's native EVM key; the review is the
   /// operation itself. `Argument`: `seq` 0, a zero rescuer, a new admin that is not a native UA, a key that is not an EVM key.
   Future<SignedRescue> signRescueVault({required RescueVault req}) => ScaasSdk
@@ -41722,7 +41722,7 @@ class DexImpl extends RustOpaque implements Dex {
       ScaasSdk.instance.api.scaasSdkDexDexPlace(that: this, order: order);
 
   /// Prepares the cancel of one order (an operation of spec §13): a 32-byte `from` is a SCaaS sell token's `UATradeOrder`,
-  /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-16); an
+  /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-0016); an
   /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the chain profile's list.
   /// The signer must be the order's `from` (`Argument`).
   Future<ArcPrepared> prepareCancelOrder({required CancelOrder req}) => ScaasSdk
@@ -41747,7 +41747,7 @@ class DexImpl extends RustOpaque implements Dex {
     req: req,
   );
 
-  /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
+  /// Prepares a trade order (CLI-SGN-0035): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
   /// form from the DEX's factory (a SCaaS token: a `UATradeOrder` in its domain, `from` the signer's id; an outside token: a
   /// `DexOrder` in the DEX's, `from` an EVM key's address); the review lists every signed field, `minFill` as signed.
   Future<ArcPreparedOrder> prepareTradeOrder({required TradeOrder req}) =>
@@ -41870,14 +41870,14 @@ class OpImpl extends RustOpaque implements Op {
     part_: part_,
   );
 
-  /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-10: an at-send row never sent ends as any unsent
+  /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
   /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
   /// it).
   Future<void> dropUnsent({required String op}) =>
       ScaasSdk.instance.api.scaasSdkOpOpDropUnsent(that: this, op: op);
 
-  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
   /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
   /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
@@ -41924,7 +41924,7 @@ class OpImpl extends RustOpaque implements Op {
   /// `SubmitPathNone`, `PayerDelegated`, `GasUnquoted` (a self-relay with no gas figure for the operation's key; a gateway
   /// quote reports `gas: None` instead), `GasCountUnknown` (a row of the operation's key grows with a count the SDK cannot
   /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`. A decrypting operation's quote
-  /// (a confidential debit, core-l0 G-1, ARCH-POS-13) makes no request: its inputs were read by `prepare` before the
+  /// (a confidential debit, core-l0 G-1, ARCH-POS-0013) makes no request: its inputs were read by `prepare` before the
   /// decryption, its gateways are the chain profile's, its payer's nonce this session's floor; `submit` checks its
   /// freshness, the gateways and the payer (`PayerDelegated`, the nonce) after the holder confirms.
   Future<SubmitQuote> quote({
@@ -41987,7 +41987,7 @@ class OpImpl extends RustOpaque implements Op {
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
   /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
-  /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
+  /// the identical record or reverts (CTR-UA-0007). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
     required String chain,
     required String keyData,
@@ -42701,7 +42701,7 @@ class VaultImpl extends RustOpaque implements Vault {
   Future<void> acceptRollback() =>
       ScaasSdk.instance.api.scaasSdkVaultSeedsVaultAcceptRollback(that: this);
 
-  /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-19), so the PRF
+  /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-0019), so the PRF
   /// envelope still opens. `VaultOpen` for a wrong old one, `VaultPassphraseWeak` for a new one under vault v1's rule.
   Future<void> changePassphrase({
     required String seed,
@@ -42781,7 +42781,7 @@ class VaultImpl extends RustOpaque implements Vault {
       .scaasSdkVaultSeedsVaultGenerate(that: this, req: req);
 
   /// Imports a classical key as a leaf of the seed's main set (spec §6.7) through `ua-rs` `import_native_key` (tagged with its
-  /// network, refused for another, CLI-SGN-11; the networks without import refuse it: `Argument`). The seed must be unlocked
+  /// network, refused for another, CLI-SGN-0011; the networks without import refuse it: `Argument`). The seed must be unlocked
   /// (`WalletLocked`); `vault_passphrase` must open the seed's own `seed` vault (`VaultOpen` otherwise: every vault of a seed
   /// opens with one passphrase). The new vault, the re-sealed manifest (same DEK, its envelopes kept), the warning
   /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
@@ -42793,7 +42793,7 @@ class VaultImpl extends RustOpaque implements Vault {
       .api
       .scaasSdkVaultSeedsVaultImportKey(that: this, req: req);
 
-  /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault
+  /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-0024): the key sealed under `key_passphrase` (vault
   /// v1's rule, `VaultPassphraseWeak`) as `native-import-locked:<network>:<n>` with a pin envelope only, whatever unlock the
   /// seed has; it stays open in this session until [`Vault::lock_key`] or the seed's lock, and later opens only by
   /// [`Vault::unlock_key`]. Rust-only until the bindings' wave-2 regeneration (plan W7), where it becomes `ImportKey`'s
@@ -42850,7 +42850,7 @@ class VaultImpl extends RustOpaque implements Vault {
         key: key,
       );
 
-  /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-24): the seed unlocked
+  /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-0024): the seed unlocked
   /// (`WalletLocked`), its plain vault `native-import:<network>:<n>` (`Argument` without one) opened if it is not, the key
   /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
   /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a
@@ -42929,7 +42929,7 @@ class VaultImpl extends RustOpaque implements Vault {
         unlock: unlock,
       );
 
-  /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-24): its vault
+  /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-0024): its vault
   /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
   /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
   /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with

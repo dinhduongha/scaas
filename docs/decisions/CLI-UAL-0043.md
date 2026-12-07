@@ -1,0 +1,7 @@
+### CLI-UAL-0043 — A size ratchet per target and feature cell; timing only on an idle machine or on real devices
+- old: — · status: current · owner: yes · date: 2026-11-05 · normative: clients/ua-libraries.md#CLI-UAL-0043 · superseded-by: —
+
+**Why.** MD-12; the facades grow mobile builds (`pqzh` in every set but `n2816-kmax65536`). Sizes are not timing, so they need no ask. Controller (T17): a 1 % tolerance, because another host's C compiler and checkout path move the bytes with no change of code; growth inside it is printed and the baseline moves only by hand, so it cannot accumulate. Owner 2026-11-07: a reference timing on this machine may run, alone, once it is idle; device timing waits, the owner has no devices yet.
+**Cost if wrong.** CTR-PQZ-0018's budget (≤ 15 s, ≤ 128 MiB) is unmeasured on a device, and wasm32 scrypt at `N = 2^17` is unmeasured on a phone browser. The tolerance could hide a growth below 1 % per change; the printed growth and the manual baseline are the guard.
+**Status.** Sizes BUILT: T17 `45af3d84` (34 cells: x86-64, aarch64-android, wasm32; `selftest` 11 cases, 8 of 8 mutants killed); aarch64-ios not measured (no Xcode). The bench `ua_bench` BUILT (`12fac582`). Reference timing pending an idle machine; device timing pending, no devices. No timing figure is recorded.
+**Source.** [plan](../superpowers/plans/2026-11-05-ua-rs-sign.md) MD-12, T17; run record `clients/ua-rs/runs/2026-11-07-ua-rs-sign-t17.md`.

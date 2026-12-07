@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! chains-arweave plan T20 (feature `arweave`, with or without the EVM part): `upload_file`, `keep_up` and `fetch_file` against
-//! in-process fakes of gateways, bundlers and the node's payer route (NODE-SPN-05's shape), with a test clock. The items are
+//! in-process fakes of gateways, bundlers and the node's payer route (NODE-SPN-0005's shape), with a test clock. The items are
 //! clientkeys' rows (smartcontracts/vectors/arweave/upload.json's `sealForArweave`, their objects rebuilt here), so the set
 //! without `app-core` needs no key. With `app-core`, `seal_for_arweave` and `open_file` through an app core, and (with
 //! `vectors`) the counting signer spy. Each refusal has its control beside it.

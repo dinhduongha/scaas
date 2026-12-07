@@ -67,8 +67,8 @@ const TTL_BUMP: u32 = 60 * DAY;
 /// `KemMax(ua)` = the highest `set_kem_key` version: the bytes stay in state, `Ua(ua)` holds neither key (U8S-D3). A
 /// `set_pqz_key` key's hash is only in `PqzK`: `Ua(ua).attrs` keeps the `register` arguments, and is not rewritten.
 /// `Accepted(ua)` = an `msig`'s one `AcceptedEntry`, written at registration: read once by a verify, never parsing `pop`.
-/// `AcceptSig(ua, index)` = the signature of a slot accepted on a relayer's word, stored for a client's re-check (CTR-UA-34 rule 4), never
-/// read by a verify. `PopSlots(ua)` = an `msig`'s bitmap of the slots that signed its `pop` (CTR-UA-33 Change 2026-11-08), written once
+/// `AcceptSig(ua, index)` = the signature of a slot accepted on a relayer's word, stored for a client's re-check (CTR-UA-0034 rule 4), never
+/// read by a verify. `PopSlots(ua)` = an `msig`'s bitmap of the slots that signed its `pop` (CTR-UA-0033 Change 2026-11-08), written once
 /// at registration when the `pop` has a slot, never by `accept_membership`: state alone tells the `pop`'s signers from the slots that
 /// accepted later (`pop_slots_of`).
 #[contracttype]
@@ -147,7 +147,7 @@ pub struct UaKemKeySet {
     pub checked: Checked,
 }
 
-/// CTR-UA-37: slot `index` of the `msig` `ua`, member `member`, accepted by `accept_membership`; `checked` says whose word it is,
+/// CTR-UA-0037: slot `index` of the `msig` `ua`, member `member`, accepted by `accept_membership`; `checked` says whose word it is,
 /// `sig_hash` = `keccak256` of the slot's `sig` (U8S-D4; empty for a `G…` member; the bytes of an attested slot: `membership_sig_of`).
 /// Slots that signed the `pop` are accepted at registration, without this event: `UaRegistered` and `pop_of` carry them.
 #[contractevent(topics = ["UaMembershipAccepted"], data_format = "vec")]
@@ -193,7 +193,7 @@ const SECP256K1_P: [u8; 32] =
 /// `keccak256("")`: refused as a `pqz_pop_hash`, the hash of no proof (EVM `EMPTY_PROOF_HASH`).
 const EMPTY_HASH: [u8; 32] =
     h32("c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470");
-/// CTR-UA-32: scheme 1 = ML-KEM-1024 + X25519, `scheme ‖ ek ‖ x25519` (2 is reserved).
+/// CTR-UA-0032: scheme 1 = ML-KEM-1024 + X25519, `scheme ‖ ek ‖ x25519` (2 is reserved).
 const KEM_SCHEME: u32 = 1;
 const KEM_PK_LENGTH: u32 = 1_601;
 
@@ -225,7 +225,7 @@ fn fail(env: &Env, e: Error) -> ! {
     panic_with_error!(env, e)
 }
 
-/// CTR-UA-03: a derived id whose top 96 bits are zero is refused (one rule on every family).
+/// CTR-UA-0003: a derived id whose top 96 bits are zero is refused (one rule on every family).
 pub(crate) fn in_native_space(id: &[u8; 32]) -> bool {
     id[..12] == [0u8; 12]
 }
@@ -261,7 +261,7 @@ fn record(env: &Env, ua: &BytesN<32>) -> Registration {
     get(env, &Key::Ua(ua.clone())).unwrap_or_else(|| fail(env, Error::NotRegistered))
 }
 
-/// `msig` member `i` of validated key data (CTR-UA-09: `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖
+/// `msig` member `i` of validated key data (CTR-UA-0009: `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖
 /// u16 weight)`).
 fn member(d: &Bytes, i: u32) -> (u32, [u8; 32], u32) {
     let o = 4 + 36 * i;
@@ -300,8 +300,8 @@ fn msig_layout_ok(d: &Bytes) -> bool {
     threshold != 0 && threshold <= total
 }
 
-/// EVM `_pqEligible` (CTR-PQZ-12): the members outside 0x0130–0x0135 weigh less than the threshold, so a PQ member must
-/// sign. Only such an `msig` has a `pop` of its own (U8S-D2, CTR-UA-07).
+/// EVM `_pqEligible` (CTR-PQZ-0012): the members outside 0x0130–0x0135 weigh less than the threshold, so a PQ member must
+/// sign. Only such an `msig` has a `pop` of its own (U8S-D2, CTR-UA-0007).
 fn pq_eligible(d: &Bytes) -> bool {
     let (threshold, count) = (u16_at(d, 0), u16_at(d, 2));
     let mut classical = 0;
@@ -366,7 +366,7 @@ fn check_key_data(env: &Env, kind: u32, d: &Bytes) {
     }
 }
 
-/// CTR-UA-11: `keccak256(GROUP(g) ‖ canonical pubkey)` (x alone for the ECDSA kinds and a compressed secp256k1 group key,
+/// CTR-UA-0011: `keccak256(GROUP(g) ‖ canonical pubkey)` (x alone for the ECDSA kinds and a compressed secp256k1 group key,
 /// the group key alone of a MuSig2 / FROST record), `None` for `msig`.
 pub(crate) fn key_hash(env: &Env, kind: u32, d: &Bytes) -> Option<BytesN<32>> {
     let (group, key) = match kind {
@@ -529,7 +529,7 @@ fn check_slot(
 }
 
 /// An `msig` signature over `(ua, purpose, digest)`: `sigs` with strictly increasing indexes below `count`, each an accepted slot
-/// (CTR-UA-37: one read of `Accepted(ua)`, the `pop` exempt, being what accepts its signers), members by `check_slot` under purpose
+/// (CTR-UA-0037: one read of `Accepted(ua)`, the `pop` exempt, being what accepts its signers), members by `check_slot` under purpose
 /// `member` over `member_digest(ua, ua_message(MSIG, purpose, digest))` until the threshold (a slot after it fails). A slot past the
 /// threshold, an unaccepted slot or an unmet threshold is `short`. `portable` is a stored signature, so it is minimal too (owner
 /// 2026-10-31, U8S-D1, every slot's weight counts, native ones included): with T the slots' total weight and N the threshold,
@@ -583,7 +583,7 @@ fn check_msig(
     checked
 }
 
-/// CTR-UA-33.A on Soroban (owner 2026-11-01): the largest `key_data` `UaRegistered` carries. `register_frost`, the only entry that
+/// CTR-UA-0033.A on Soroban (owner 2026-11-01): the largest `key_data` `UaRegistered` carries. `register_frost`, the only entry that
 /// comes near, emits that one event, 892 B around `key_data`, return value included: 16,252 B of the 16,384 B events limit here.
 pub(crate) const EVENT_KEY_DATA_MAX: u32 = 15_360;
 
@@ -606,7 +606,7 @@ fn holder(kind: u32, d: &Bytes) -> bool {
     kem_holder(kind) || (kind == MSIG && pq_eligible(d))
 }
 
-/// A KEM holder (EVM `_kemHolder`; CTR-UA-32, owner 2026-11-05, confirmed 2026-11-07): the single PQ kinds this registry has,
+/// A KEM holder (EVM `_kemHolder`; CTR-UA-0032, owner 2026-11-05, confirmed 2026-11-07): the single PQ kinds this registry has,
 /// `mldsa44`, `mldsa65`, `fndsa512`, `mldsa87`. Never an `msig`, PQ-eligible or not: a sender seals to each accepted member's own key.
 fn kem_holder(kind: u32) -> bool {
     matches!(kind, MLDSA44 | MLDSA65 | FNDSA512 | MLDSA87)
@@ -758,7 +758,7 @@ fn check_attrs(
     (pk, h, rec)
 }
 
-/// The CTR-UA-09 key data of a typed structure (EVM `registerMsig`); `KeyData` for a value its `u16` cannot hold, so no
+/// The CTR-UA-0009 key data of a typed structure (EVM `registerMsig`); `KeyData` for a value its `u16` cannot hold, so no
 /// truncated id; the layout itself is `check_key_data`'s.
 fn msig_key_data(env: &Env, s: &MsigStructure) -> Bytes {
     if s.threshold > 0xFFFF || s.members.len() > 16 {
@@ -843,7 +843,7 @@ fn webauthn_key_data(env: &Env, key: &WebAuthnKey) -> Bytes {
 
 /// The portable form (UA-8 P1; spec §3 order, EVM `_register`): kind enabled → key data → id → not registered → keyHash
 /// free → `msig` members → attributes → `pop` (`sig`, or an `msig`'s `members`) → store, list, events. Nothing is read
-/// from the submitter (CTR-UA-07). The PQZ key and proof and the KEM key stay in state (`PqzK`, `PqzP`, `Kem(ua, 0)`),
+/// from the submitter (CTR-UA-0007). The PQZ key and proof and the KEM key stay in state (`PqzK`, `PqzP`, `Kem(ua, 0)`),
 /// unproven (U8S-D3, U8S-D6: no verifier, no `Key` entry); the events carry hashes (U8S-D4). The `pop` of a relayer-checked
 /// kind, and an `msig` slot the chain cannot verify, is `attest`ed instead; the `pop`'s `Checked` marks the attributes it
 /// signed too; such a kind is never `signable` and keeps its key in `KeyR` (U8S-D8, P11.5).
@@ -1126,7 +1126,7 @@ impl UaRegistry {
         register_record(&env, WEBAUTHN_P256, d, attrs, pop, members, pqz_pop, &by)
     }
 
-    /// An `msig` from its typed structure and member signatures (EVM `registerMsig`, TS-D10): the CTR-UA-09 key data is
+    /// An `msig` from its typed structure and member signatures (EVM `registerMsig`, TS-D10): the CTR-UA-0009 key data is
     /// assembled here, `pop` is stored as `abi.encode(MemberSig[])`, empty for no slots, as EVM.
     pub fn register_msig(
         env: Env,
@@ -1203,9 +1203,9 @@ impl UaRegistry {
         register_record(&env, kind, d, attrs, pop, members, pqz_pop, &by)
     }
 
-    /// CTR-UA-17's Soroban form: `NotRegistered`, then `Unauthorized` unless `signable` and `purpose` is not a portable
+    /// CTR-UA-0017's Soroban form: `NotRegistered`, then `Unauthorized` unless `signable` and `purpose` is not a portable
     /// one (`pop` v2, `kem`, `pqz-key`, `membership`), then the kind's check over `ua_message(kind, purpose, digest)`; `msig` members
-    /// under purpose `member` until the threshold, accepted slots only (CTR-UA-37). `auth` (TS-D12): a single key only `signature`, an `msig` only
+    /// under purpose `member` until the threshold, accepted slots only (CTR-UA-0037). `auth` (TS-D12): a single key only `signature`, an `msig` only
     /// `members`, any other field set is `Unauthorized`. Extends `Ua(ua)`.
     pub fn require_authorized(
         env: Env,
@@ -1292,7 +1292,7 @@ impl UaRegistry {
         get(&env, &Key::PqzP(ua)).unwrap_or(Bytes::new(&env))
     }
 
-    /// `(pop, pqz_pop, kem)` (EVM CTR-UA-31 `checkedOf`): `kem` is the highest stored record's, `None` without one (a
+    /// `(pop, pqz_pop, kem)` (EVM CTR-UA-0031 `checkedOf`): `kem` is the highest stored record's, `None` without one (a
     /// hash-committed key not filled yet); all `None` for an unregistered id.
     pub fn checked_of(env: Env, ua: BytesN<32>) -> (Checked, Checked, Checked) {
         let Some(r) = get::<Registration>(&env, &Key::Ua(ua.clone())) else {
@@ -1303,12 +1303,12 @@ impl UaRegistry {
         (r.pop_checked, r.pqz_pop_checked, kem)
     }
 
-    /// EVM `setKemKey`, anyone (P4, CTR-UA-32), every version write-once in any order, no owner check. Version ≥ 1: `sig`
+    /// EVM `setKemKey`, anyone (P4, CTR-UA-0032), every version write-once in any order, no owner check. Version ≥ 1: `sig`
     /// over `ua_message(kind, PURPOSE_KEM, kem_record_digest(ua, version, pk))`. Version 0 only fills the key `register`
     /// committed by hash, with no `sig` (the `pop` signed it): a key given in whole is not refillable (TS-D9). Check order:
     /// `NotRegistered` → `KemHolder` → `KemVersion` → the key (`KemScheme`, `KemKeyLength`) → signature (`Unauthorized`) /
     /// the commit (`KemKeyHash`). `relayer` as in `register`; a filled commit keeps `pop_checked`: the chain compares the
-    /// hash, the `pop` signed it. `KemHolder` for any `msig` (CTR-UA-32: a sender seals to each accepted member's own key).
+    /// hash, the `pop` signed it. `KemHolder` for any `msig` (CTR-UA-0032: a sender seals to each accepted member's own key).
     pub fn set_kem_key(
         env: Env,
         ua: BytesN<32>,
@@ -1482,14 +1482,14 @@ impl UaRegistry {
         get::<PqzEntry>(&env, &Key::PqzK(ua)).map_or(Bytes::new(&env), |e| e.1)
     }
 
-    /// CTR-UA-37, EVM `acceptMembership`: slot `member_sig.index` of the `msig` `ua` accepts its place. Anyone submits; `key_data` empty.
+    /// CTR-UA-0037, EVM `acceptMembership`: slot `member_sig.index` of the `msig` `ua` accepts its place. Anyone submits; `key_data` empty.
     /// `Unauthorized` for an id that is no `msig` here, an index past the members or a bad signature (a host verify's failure is a host
     /// error, plan finding F1). A slot already accepted is a no-op, no second event, whatever the call carries. The member signs
     /// typed(`UAMembership{ua, member}`), so one signature serves every registry; `check_slot` by kind: an `evm-eoa` member that digest,
     /// a registered member `member_digest` under `member`, a `G…` member an auth entry over `(ua, PURPOSE_MEMBERSHIP, typed)`, `sig`
     /// empty. No threshold, no minimal form: one slot speaks for itself. A slot the chain cannot verify takes `relayer` (`attest`, the
     /// digest of these three arguments), keeps its mark in `Accepted(ua)` and its signature in `AcceptSig(ua, index)`, for a client to
-    /// re-check (CTR-UA-34 rule 4). No revoke, no decline: the id derives from the structure.
+    /// re-check (CTR-UA-0034 rule 4). No revoke, no decline: the id derives from the structure.
     pub fn accept_membership(
         env: Env,
         ua: BytesN<32>,
@@ -1555,7 +1555,7 @@ impl UaRegistry {
         .publish(&env);
     }
 
-    /// Has slot `index` of `ua` agreed (CTR-UA-37: it signed the `pop` here, or `accept_membership`)? False for a slot that is only
+    /// Has slot `index` of `ua` agreed (CTR-UA-0037: it signed the `pop` here, or `accept_membership`)? False for a slot that is only
     /// listed, past the members and for any other id. Only accepted slots count at verify.
     pub fn member_accepted(env: Env, ua: BytesN<32>, index: u32) -> bool {
         accepted(&env, &ua)
@@ -1564,7 +1564,7 @@ impl UaRegistry {
             .is_some_and(|b| b & 1 != 0)
     }
 
-    /// EVM `popSlotsOf` (CTR-UA-33 Change 2026-11-08): the slots that signed the `pop` of the `msig` `ua`, in index order, each with
+    /// EVM `popSlotsOf` (CTR-UA-0033 Change 2026-11-08): the slots that signed the `pop` of the `msig` `ua`, in index order, each with
     /// `keccak256` of its `sig` read from the stored `pop` (`abi.encode(MemberSig[])`, its k-th entry the k-th set bit); empty for
     /// an empty `pop` and any other id. A slot accepted later is not among them (`member_accepted` tells those).
     pub fn pop_slots_of(env: Env, ua: BytesN<32>) -> (Vec<u32>, Vec<BytesN<32>>) {
@@ -1735,7 +1735,7 @@ impl UaRegistry {
         get(&env, &Key::Count(kind)).unwrap_or(0)
     }
 
-    /// The `i`-th UA of `kind` (CTR-UA-29); `NotRegistered` past the end.
+    /// The `i`-th UA of `kind` (CTR-UA-0029); `NotRegistered` past the end.
     pub fn ua_at(env: Env, kind: u32, i: u32) -> BytesN<32> {
         get(&env, &Key::List(kind, i)).unwrap_or_else(|| fail(&env, Error::NotRegistered))
     }

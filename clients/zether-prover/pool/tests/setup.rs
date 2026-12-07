@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-41, ZAP-42, ZAP-9: the update checks of a contribution, the deterministic key generator and the key digests'
+//! ZAP-0041, ZAP-0042, ZAP-0009: the update checks of a contribution, the deterministic key generator and the key digests'
 //! preimages, over an INSECURE seeded test SRS (feature `test-hooks`; every row it gives is marked `test-insecure`).
 //! UNAUDITED.
 #![cfg(feature = "test-hooks")]
@@ -112,7 +112,7 @@ fn digest_moves_with_circuit() {
 }
 
 /// One `circuitId`, key, row and bases held fixed, one committed value's role varied: the preimage differs in that
-/// `u8(role)` byte only, at ZAP-9's offset, and the digest differs.
+/// `u8(role)` byte only, at ZAP-0009's offset, and the digest differs.
 #[test]
 fn digest_moves_with_role() {
     let v = Variant {

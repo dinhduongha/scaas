@@ -794,7 +794,7 @@ func (w *Wallet) ExportPqzLeafRawVersion(account, index uint32, version uint64) 
 	return leaf, nil
 }
 
-// SealPqKey is P6h (3), CLI-SGN-55 (clientkeys sealPqKey): the PQZ leaf of account / index / version sealed as a vault v2
+// SealPqKey is P6h (3), CLI-SGN-0055 (clientkeys sealPqKey): the PQZ leaf of account / index / version sealed as a vault v2
 // JSON of label pqz:registry:<account>:<index>:<version>; open it with PqzOpenLeaf.
 func (w *Wallet) SealPqKey(account, index uint32, version uint64, passphrase []byte) (string, error) {
 	var a args
@@ -804,7 +804,7 @@ func (w *Wallet) SealPqKey(account, index uint32, version uint64, passphrase []b
 	})
 }
 
-// PqzOpenLeaf is P6h (3), CLI-SGN-55 (clientkeys openPqKey): the PQZ key of a leaf vault of SealPqKey, with no wallet; every
+// PqzOpenLeaf is P6h (3), CLI-SGN-0055 (clientkeys openPqKey): the PQZ key of a leaf vault of SealPqKey, with no wallet; every
 // refusal of the vault is UAVaultOpen.
 func PqzOpenLeaf(vaultJSON string, passphrase, prf32 []byte, account, index uint32, version uint64) (*PqzKey, error) {
 	if err := Load(); err != nil {
@@ -861,7 +861,7 @@ func restore(rollback bool, kk *KemKey, container, expect, members, accepted, ms
 
 // RestoreBackup is the wallet a backup container carries, or nil when current holds that generation already (an older one is
 // UABackupRollback). members, accepted and msigCurrent ({"<msig id>": {msig, enabled}}, an updated msig's current structure,
-// CTR-UA-44) "" are none.
+// CTR-UA-0044) "" are none.
 func RestoreBackup(kk *KemKey, container, expect, members, accepted, msigCurrent string, current *Wallet, bip39Passphrase []byte) (*Wallet, error) {
 	return restore(false, kk, container, expect, members, accepted, msigCurrent, current, bip39Passphrase)
 }

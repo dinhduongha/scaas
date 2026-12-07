@@ -77,7 +77,7 @@ Documentation reorganisation reviews (*local:* `docs/reviews/reorg/`) are not se
 |---|---|---|---|
 | C review (`h`) | **P0** | `h` was not absorbed into the Fiat-Shamir transcript before `mu`: any PQZL statement forged by a linear solve, in all four implementations, inherited from LaZer | fixed, `proofSystemId` v3, merge `361a86b9`; [lazer#28](https://github.com/lazer-crypto/lazer/issues/28) filed |
 | D review (`z3`, `z4`) | **P0** | `z3`, `z4` never absorbed before their Schwartz-Zippel challenges, same reach | fixed in the same bump |
-| B-1 = A-1 | **P0** | V3 / V4 drawn before the commitment `tg` to `g`: the v3 fix did not fully close the class; a cheating prover was accepted on all 14 codes | fixed in the regeneration, CTR-PQZ-09; re-checked by unit R1 at `008e196c` |
+| B-1 = A-1 | **P0** | V3 / V4 drawn before the commitment `tg` to `g`: the v3 fix did not fully close the class; a cheating prover was accepted on all 14 codes | fixed in the regeneration, CTR-PQZ-0009; re-checked by unit R1 at `008e196c` |
 | A-2 | P3 | β4 and υ shared a challenge | fixed in the same bump |
 | B-F (backup) | P1 | the STARK backup's only preset is not zero knowledge and proves 71.9 bits | backup only, not live; P-I is a gate before it is ever promoted |
 | G-1 | P1 | prover control flow on secret values | fix E, both cores; ctgrind check, limits in [E-constant-time](../../pqz-core/research/code-review-2026-10-19/E-constant-time.md) |
@@ -151,7 +151,7 @@ negative controls: [fix-round.md](../../pqz-core/research/code-review-2026-11-13
 
 | Id | Severity | Finding | Status |
 |---|---|---|---|
-| u2-2 | **P1** | `OFFCHAIN` mode: a dishonest verifier can plant crafted credits whose debit is a decryption-failure signal (ARCH-POS-13) | owner ruling: a separate design (three-key model), not in this round |
+| u2-2 | **P1** | `OFFCHAIN` mode: a dishonest verifier can plant crafted credits whose debit is a decryption-failure signal (ARCH-POS-0013) | owner ruling: a separate design (three-key model), not in this round |
 | u3-1 | P2 | the gate's `ffi` and `fuzz` steps could not fail | fixed: real statuses, `gate-controls.sh` |
 | u2-1 | P2 | four Ligero verifier checks had no test that could fail | fixed: cheating prover, `verify_reason` |
 | u1-1 | P2 | `ct.sh` / `ub_test.sh` in no gate | fixed: gate steps `ct`, `ub`, per set |

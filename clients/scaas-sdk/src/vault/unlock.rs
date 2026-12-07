@@ -85,7 +85,7 @@ fn open_entry(e: &SeedEntry, key: &Key, bip39: Option<&SecretBytes>) -> Result<W
             }
             // a PRF unlock opens the manifest and keeps the PRF key; the other vaults open on first use (owner 2026-11-18 (b))
             let prf = matches!(unlock, scaas_ua::wallet::Unlock::Prf(_));
-            // a key-locked vault opens by its own passphrase only (CLI-UPR-24): never by the seed's unlock
+            // a key-locked vault opens by its own passphrase only (CLI-UPR-0024): never by the seed's unlock
             for label in e
                 .vaults
                 .keys()
@@ -115,7 +115,7 @@ impl Vault {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                // review T26 A-4 (CLI-SDK-06): an open seed keeps its one session, so `lock` locks the wallet every call holds
+                // review T26 A-4 (CLI-SDK-0006): an open seed keeps its one session, so `lock` locks the wallet every call holds
                 if sdk.open_seed(&seed).is_ok() {
                     return Ok(());
                 }
@@ -213,7 +213,7 @@ impl Vault {
             .unwrap_or_default()
     }
 
-    /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-24): its vault
+    /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-0024): its vault
     /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
     /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
     /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with

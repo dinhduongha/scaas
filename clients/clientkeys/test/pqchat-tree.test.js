@@ -511,7 +511,7 @@ test("every type string is spec §6's; its typehash is keccak256 of it; encodeTy
   assert.deepEqual(Object.keys(tr.TREE_TYPE_STRINGS).sort(), Object.keys(SPEC).sort());
 });
 
-/** A tree session: PqChatSession with `groupMode` 1 (CTR-CHAT-25). */
+/** A tree session: PqChatSession with `groupMode` 1 (CTR-CHAT-0025). */
 const session = {
   creator: id("ua/A"),
   nonce: 3,
@@ -728,7 +728,7 @@ test("tree.json treeHash rows: cold trees, commits from their before tree, refus
   const keys = Object.fromEntries(V.keys.map((k) => [k.name, k]));
   const trees = {};
   for (const row of V.treeHash.cold) {
-    // ARCH-POS-33: the rows' cold trees take path-less Adds but "cold 3, mode 1"; "cold 3 of 1,024" is a session of 1,024
+    // ARCH-POS-0033: the rows' cold trees take path-less Adds but "cold 3, mode 1"; "cold 3 of 1,024" is a session of 1,024
     const t = tr.coldTree(
       row.members.map((n) => ({ ua: keys[n].ua, keyId: keys[n].keyId, kemHash: keys[n].kemHash })),
       0,
@@ -874,7 +874,7 @@ test("D-5: at most TREE_CHANGES_MAX changes and KEYS_PER_UA_MAX keys of one UA a
   const others = (n) => Array.from({ length: n }, (_, i) => ({ leaf: 2 + i, ...key(`U${i}`) }));
   assert.ok(tr.filteredPathAfter(t, 0, c(others(20)))); // TREE_CHANGES_MAX 20 (owner 2026-11-25)
   refused("PqChatShape", () => tr.filteredPathAfter(t, 0, c(others(21))));
-  // ARCH-POS-33: 8 in a session of 1,024
+  // ARCH-POS-0033: 8 in a session of 1,024
   const t1 = tr.coldTree([a, key("B")], 0, false, 1024);
   assert.ok(tr.filteredPathAfter(t1, 0, c(others(8))));
   refused("PqChatShape", () => tr.filteredPathAfter(t1, 0, c(others(9))));

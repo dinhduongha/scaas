@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Hidden profiles (spec §8, §6, §10; CLI-UPR-13, CLI-UPR-14): [`Profiles::create_hidden`], [`Profiles::open_hidden`] (the
+//! Hidden profiles (spec §8, §6, §10; CLI-UPR-0013, CLI-UPR-0014): [`Profiles::create_hidden`], [`Profiles::open_hidden`] (the
 //! counted search), [`Profiles::hide`], [`Profiles::show`], [`Profiles::rename`].
 //!
 //! - **The search** reads `p/` without any instance lock and without the root lock: the candidates are the UUID-named

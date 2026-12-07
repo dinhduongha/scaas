@@ -11948,7 +11948,7 @@ func (_ FfiDestroyerSecretBytes) Destroy(value *SecretBytes) {
 	value.Destroy()
 }
 
-// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 type SeedBackupInterface interface {
 	// Three positions to ask (1-based).
 	Challenge() ([]uint32, error)
@@ -11958,7 +11958,7 @@ type SeedBackupInterface interface {
 	Verify(answers *SecretBytes) (bool, error)
 }
 
-// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 type SeedBackup struct {
 	ffiObject FfiObject
 }
@@ -15182,7 +15182,7 @@ func (_ FfiDestroyerWallet) Destroy(value *Wallet) {
 	value.Destroy()
 }
 
-// `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+// `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 type AcceptMembership struct {
 	Chain string
 	Ua    string
@@ -15252,7 +15252,7 @@ type AccountInfo struct {
 	// The seed is unlocked and its index MAC verified at unlock (spec §6.2); a locked seed's rows are unverified.
 	Verified bool
 	// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-	// transaction, so it cannot offer to clear it (CLI-SDK-31).
+	// transaction, so it cannot offer to clear it (CLI-SDK-0031).
 	Delegated bool
 }
 
@@ -16274,7 +16274,7 @@ type ChainProfile struct {
 	Family Family
 	// EVM and Hedera
 	ChainId *uint64
-	// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+	// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
 	// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
 	// the identity `family_params` names, checked at `Sdk::open`
 	ChainUid  string
@@ -16303,17 +16303,17 @@ type ChainProfile struct {
 	// `Limits::max_valid_secs` (default 86 400, one day) (owner 2026-11-19, T13b ruling 1)
 	MaxValidSecs *uint64
 	// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-	// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+	// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
 	// empty: no verdict on this chain (`VerdictRefused`)
 	Verifiers      []EndpointConfig
 	VerifierPolicy Policy
-	// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-	// signed (CLI-SGN-35, `DexNotListed`)
+	// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+	// signed (CLI-SGN-0035, `DexNotListed`)
 	Dexes []ListedDex
 	// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
 	Wrappers []string
 	// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
-	// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+	// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
 	// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
 	FamilyParams *FamilyParams
 	// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
@@ -16321,14 +16321,14 @@ type ChainProfile struct {
 	// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
 	// `Sdk::open` on another family)
 	L1Fee *L1Fee
-	// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+	// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
 	// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
 	// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
 	// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
 	DisabledKinds []string
-	// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+	// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
 	// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-	// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+	// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
 	// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
 	PinnedReads bool
 }
@@ -17314,7 +17314,7 @@ func (_ FfiDestroyerEndpoint) Destroy(value Endpoint) {
 	value.Destroy()
 }
 
-// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
 // only and is built by the app from its own secret source.
 type EndpointConfig struct {
 	Url   string
@@ -17584,7 +17584,7 @@ func (_ FfiDestroyerGasBase) Destroy(value GasBase) {
 	value.Destroy()
 }
 
-// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
 // keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
 // columns. Within one table no two verify rows share signer, registry, path, depth and write.
 type GasLine struct {
@@ -17913,7 +17913,7 @@ type GasVerify struct {
 	Margin uint64
 	// the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
 	PerItem *GasPerItem
-	// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+	// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
 	// check on any registry (every row before the line)
 	Line GasLine
 }
@@ -18280,7 +18280,7 @@ type ImportKey struct {
 	Network         string
 	Secret          *SecretBytes
 	VaultPassphrase *SecretBytes
-	// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+	// user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
 	// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
 	KeyPassphrase **SecretBytes
 }
@@ -18616,10 +18616,10 @@ func (_ FfiDestroyerKeyPolicy) Destroy(value KeyPolicy) {
 type Limits struct {
 	// decimal wei
 	MaxFeePerGas string
-	// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+	// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
 	// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
 	MaxGas *uint64
-	// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+	// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
 	// none); a value lowers it
 	MaxRegularGas *uint64
 	// decimal wei
@@ -18708,7 +18708,7 @@ func (_ FfiDestroyerLimits) Destroy(value Limits) {
 	value.Destroy()
 }
 
-// A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+// A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 type LiquidityOrder struct {
 	Signer KeyRef
 	Chain  string
@@ -18880,8 +18880,8 @@ func (_ FfiDestroyerLiquidityToken) Destroy(value LiquidityToken) {
 	value.Destroy()
 }
 
-// A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-// CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+// CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 type ListedDex struct {
 	// `0x` + 40 hex
 	Address         string
@@ -19124,7 +19124,7 @@ func (_ FfiDestroyerMsigLeafValue) Destroy(value MsigLeafValue) {
 	value.Destroy()
 }
 
-// One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+// One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
 type MsigMemberArgs struct {
 	Kind   uint16
 	Id     string
@@ -19174,7 +19174,7 @@ func (_ FfiDestroyerMsigMemberArgs) Destroy(value MsigMemberArgs) {
 }
 
 // `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
-// minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+// minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
 type MsigRegister struct {
 	Chain     string
 	Structure MsigStructureArgs
@@ -19233,7 +19233,7 @@ type MsigSlotState struct {
 	Id      string
 	Weight  uint16
 	Enabled bool
-	// accepted (CTR-UA-37; never cleared, whether enabled or not)
+	// accepted (CTR-UA-0037; never cleared, whether enabled or not)
 	Accepted bool
 	// `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
 	SigHash string
@@ -19303,7 +19303,7 @@ type MsigState struct {
 	Version uint64
 	// the weight of the slots enabled and accepted
 	ActiveWeight uint32
-	// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+	// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
 	Active bool
 }
 
@@ -20112,7 +20112,7 @@ func (_ FfiDestroyerPay) Destroy(value Pay) {
 	value.Destroy()
 }
 
-// A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
 type PayMeta struct {
 	// `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
 	// the same pay lane, however its ids and amounts are spelt)
@@ -20319,7 +20319,7 @@ func (_ FfiDestroyerPayWithTax) Destroy(value PayWithTax) {
 	value.Destroy()
 }
 
-// `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+// `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
 type PayeeFee struct {
 	Signer       KeyRef
 	Chain        string
@@ -20957,7 +20957,7 @@ func (_ FfiDestroyerPqzTransfer) Destroy(value PqzTransfer) {
 }
 
 // `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 // `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 type PqzTransferMulti struct {
 	Signer          KeyRef
@@ -21835,7 +21835,7 @@ func (_ FfiDestroyerRegistrationState) Destroy(value RegistrationState) {
 	value.Destroy()
 }
 
-// `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
 // gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 type RelayFee struct {
 	Signer KeyRef
@@ -23017,7 +23017,7 @@ type SubmitQuote struct {
 	Payer *string
 	// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
 	GasLimit uint64
-	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
 	// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
 	// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
 	// as the base; 0 on the gateway path
@@ -23237,13 +23237,13 @@ func (_ FfiDestroyerTokenInfo) Destroy(value TokenInfo) {
 	value.Destroy()
 }
 
-// A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+// A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
 // `receive_token`, each settlement at least `min_fill` unless it closes the order.
 type TradeOrder struct {
 	Signer    KeyRef
 	Chain     string
 	SellToken string
-	// a DEX of the chain profile's list (CLI-SGN-35)
+	// a DEX of the chain profile's list (CLI-SGN-0035)
 	Dex           string
 	ReceiveToken  string
 	Amount        string
@@ -23419,7 +23419,7 @@ type UaAcceptAdmin struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23490,7 +23490,7 @@ type UaApproveDexRelease struct {
 	Factory         string
 	AdminGeneration string
 	Until           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23586,7 +23586,7 @@ type UaApproveRelease struct {
 	Factory         string
 	AdminGeneration string
 	Until           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23691,7 +23691,7 @@ type UaApproveTokenRelease struct {
 	Factory         string
 	AdminGeneration string
 	Until           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23781,7 +23781,7 @@ type UaCancelGrant struct {
 	Target  string
 	Bit     string
 	Account string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23851,7 +23851,7 @@ type UaCancelNonce struct {
 	// the lane, decimal
 	Batch string
 	Lane  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23916,7 +23916,7 @@ type UaCancelNonceFor struct {
 	Batch  string
 	Target string
 	Lane   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23983,7 +23983,7 @@ type UaCancelRate struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24050,7 +24050,7 @@ type UaCreateDex struct {
 	Version string
 	Salt    string
 	Config  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24128,7 +24128,7 @@ type UaCreateInstance struct {
 	Version       string
 	Salt          string
 	InitCall      string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24211,7 +24211,7 @@ type UaCreateToken struct {
 	Version string
 	Salt    string
 	Config  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24289,7 +24289,7 @@ type UaDeprecateDex struct {
 	Target  string
 	Version string
 	Reason  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24363,7 +24363,7 @@ type UaDeprecateRelease struct {
 	Kind          string
 	Version       string
 	Reason        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24442,7 +24442,7 @@ type UaDeprecateToken struct {
 	Kind    string
 	Version string
 	Reason  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24516,7 +24516,7 @@ type UaDisableFeature struct {
 	Batch  string
 	Target string
 	Bit    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24585,7 +24585,7 @@ type UaDisableWrap struct {
 	Target string
 	Leg    string
 	Reason string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24656,7 +24656,7 @@ type UaEnableFeature struct {
 	Batch  string
 	Target string
 	Bit    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24723,7 +24723,7 @@ type UaExecuteRate struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24789,7 +24789,7 @@ type UaForceTransfer struct {
 	Target   string
 	RecordId string
 	Amount   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24862,7 +24862,7 @@ type UaFreeze struct {
 	Account  string
 	RefId    string
 	RecordId string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24937,7 +24937,7 @@ type UaGrantRole struct {
 	Target  string
 	Bit     string
 	Account string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25060,7 +25060,7 @@ type UaMint struct {
 	Target string
 	To     string
 	Amount string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25132,7 +25132,7 @@ type UaMintToUa struct {
 	Target string
 	To     string
 	Amount string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25206,7 +25206,7 @@ type UaOperatorTransfer struct {
 	To      string
 	Amount  string
 	RefId   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25284,7 +25284,7 @@ type UaPause struct {
 	Target string
 	RefId  string
 	Until  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25354,7 +25354,7 @@ type UaPqzCancelVerifier struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25418,7 +25418,7 @@ type UaPqzRevokeVerifier struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25483,7 +25483,7 @@ type UaPqzSetVerifier struct {
 	Batch  string
 	Target string
 	Next   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25553,7 +25553,7 @@ type UaProposeRate struct {
 	Leg    string
 	Num    string
 	Den    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25630,7 +25630,7 @@ type UaPublishClassEnv struct {
 	Kind          string
 	EnvVersion    string
 	Env           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25708,7 +25708,7 @@ type UaPublishDexEnv struct {
 	Target     string
 	EnvVersion string
 	Env        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25781,7 +25781,7 @@ type UaPublishTokenEnv struct {
 	Kind       string
 	EnvVersion string
 	Env        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25860,7 +25860,7 @@ type UaRecordOrder struct {
 	Beneficiary  string
 	MaxAmount    string
 	FreezeUntil  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25942,7 +25942,7 @@ type UaRenounceAdmin struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26007,7 +26007,7 @@ type UaRenounceRole struct {
 	Batch  string
 	Target string
 	Bit    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26075,7 +26075,7 @@ type UaRevokeApproval struct {
 	Batch  string
 	Target string
 	Key    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26144,7 +26144,7 @@ type UaRevokeOrder struct {
 	Target    string
 	RecordId  string
 	ReasonRef string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26216,7 +26216,7 @@ type UaRevokeRole struct {
 	Target  string
 	Bit     string
 	Account string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26288,7 +26288,7 @@ type UaSetAllowed struct {
 	Target   string
 	Accounts []string
 	On       bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26361,7 +26361,7 @@ type UaSetAuditorKey struct {
 	NewKey string
 	Epoch  string
 	Pop    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26437,7 +26437,7 @@ type UaSetAuditorUa struct {
 	NewAuditor string
 	Epoch      string
 	Consent    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26511,7 +26511,7 @@ type UaSetChainEntries struct {
 	Batch   string
 	Target  string
 	Entries string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26581,7 +26581,7 @@ type UaSetClassKindEnabled struct {
 	ContractClass string
 	Kind          string
 	On            bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26657,7 +26657,7 @@ type UaSetCompliance struct {
 	Accounts []string
 	Flags    []string
 	Until    []string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26732,7 +26732,7 @@ type UaSetDenied struct {
 	Target   string
 	Accounts []string
 	On       bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26804,7 +26804,7 @@ type UaSetExchangeTarget struct {
 	Target         string
 	ExchangeTarget string
 	Listed         bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26876,7 +26876,7 @@ type UaSetFeeSplit struct {
 	Target          string
 	RelayerSharePpm string
 	Treasury        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -26949,7 +26949,7 @@ type UaSetGrant struct {
 	Bit    string
 	Holder string
 	Terms  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27024,7 +27024,7 @@ type UaSetKycProvider struct {
 	Target   string
 	Provider string
 	Enabled  bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27095,7 +27095,7 @@ type UaSetListedOnly struct {
 	Batch  string
 	Target string
 	On     bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27165,7 +27165,7 @@ type UaSetMarket struct {
 	Base   string
 	Quote  string
 	Listed bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27239,7 +27239,7 @@ type UaSetMaxSupply struct {
 	Batch     string
 	Target    string
 	MaxSupply string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27307,7 +27307,7 @@ type UaSetMaxWrapSupply struct {
 	Batch         string
 	Target        string
 	MaxWrapSupply string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27375,7 +27375,7 @@ type UaSetProofStore struct {
 	Batch  string
 	Target string
 	Next   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27443,7 +27443,7 @@ type UaSetTaxRate struct {
 	Batch   string
 	Target  string
 	RatePpm string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27511,7 +27511,7 @@ type UaSetTaxRecipient struct {
 	Batch        string
 	Target       string
 	TaxRecipient string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27580,7 +27580,7 @@ type UaSetTokenKindEnabled struct {
 	Target string
 	Kind   string
 	On     bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27651,7 +27651,7 @@ type UaSetVerifierFee struct {
 	Batch  string
 	Target string
 	Next   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27722,7 +27722,7 @@ type UaSetWrapLimits struct {
 	NetUnwrap  bool
 	WrapList   bool
 	UnwrapList bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27801,7 +27801,7 @@ type UaSetWrapMember struct {
 	Account   string
 	CanWrap   bool
 	CanUnwrap bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27875,7 +27875,7 @@ type UaTransferAdmin struct {
 	Batch    string
 	Target   string
 	NewAdmin string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -27944,7 +27944,7 @@ type UaUnfreeze struct {
 	Target  string
 	Account string
 	RefId   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -28015,7 +28015,7 @@ type UaUnpause struct {
 	Batch  string
 	Target string
 	RefId  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -28292,7 +28292,7 @@ func (_ FfiDestroyerUnwrapToUa) Destroy(value UnwrapToUa) {
 	value.Destroy()
 }
 
-// `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+// `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
 // new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
 // **stored** structure, sent by `payer`.
 type UpdateMsig struct {
@@ -29462,7 +29462,7 @@ func (_ FfiDestroyerZetherTransfer) Destroy(value ZetherTransfer) {
 }
 
 // `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 // token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 // verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 // row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -30155,7 +30155,7 @@ func (_ FfiDestroyerAuthError) Destroy(value *AuthError) {
 	}
 }
 
-// What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
 // read at the `finalized` block, or endpoint 0's alone under `failover`.
 type Basis uint
 
@@ -31009,7 +31009,7 @@ type FfiDestroyerFamily struct{}
 func (_ FfiDestroyerFamily) Destroy(value Family) {
 }
 
-// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
 type FamilyParams interface {
 	Destroy()
 }
@@ -31017,7 +31017,7 @@ type FamilyParams interface {
 // Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
 // are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
 // hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
-// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
 // `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
 type FamilyParamsCosmos struct {
 	ChainId       string
@@ -31040,8 +31040,8 @@ func (e FamilyParamsCosmos) Destroy() {
 }
 
 // Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
-// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
-// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+// its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
 // lowercase hex (AIP-40's long form)
 type FamilyParamsAptos struct {
 	ChainId uint8
@@ -31055,7 +31055,7 @@ func (e FamilyParamsAptos) Destroy() {
 
 // Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
 // program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
-// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+// 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
 type FamilyParamsSolana struct {
 	Program string
 	Genesis string
@@ -31067,7 +31067,7 @@ func (e FamilyParamsSolana) Destroy() {
 }
 
 // Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
-// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+// `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
 // entry is a `C…` holder's native XLM (never derived here)
 type FamilyParamsSoroban struct {
 	Passphrase string
@@ -31080,7 +31080,7 @@ func (e FamilyParamsSoroban) Destroy() {
 }
 
 // NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
-// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+// `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
 type FamilyParamsNear struct {
 	Genesis string
 }
@@ -31090,7 +31090,7 @@ func (e FamilyParamsNear) Destroy() {
 }
 
 // Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
-// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+// endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
 type FamilyParamsAlgorand struct {
 	Genesis string
 }
@@ -31102,7 +31102,7 @@ func (e FamilyParamsAlgorand) Destroy() {
 // Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
 // §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
 // (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
-// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+// `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
 type FamilyParamsSui struct {
 	Graphql           []EndpointConfig
 	GraphqlPolicy     Policy
@@ -31117,7 +31117,7 @@ func (e FamilyParamsSui) Destroy() {
 
 // GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
 // `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
-// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+// write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
 // read must answer
 type FamilyParamsTon struct {
 	ZeroStateRoot string
@@ -31129,7 +31129,7 @@ func (e FamilyParamsTon) Destroy() {
 	FfiDestroyerString{}.Destroy(e.ZeroStateFile)
 }
 
-// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
 // Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
 // SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
 // there. The same params serve the relay chain's Substrate side
@@ -31582,7 +31582,7 @@ const (
 	// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
 	// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
 	InFlightSimRefused InFlight = 9
-	// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+	// imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
 	// until the user's word, `Op::follow_imported`
 	InFlightImported InFlight = 10
 	// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
@@ -31676,9 +31676,9 @@ func (e KeyRefKey) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Id)
 }
 
-// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
 type KeyRefMsig struct {
 	Ua    string
 	Slots []MsigSlot
@@ -31971,7 +31971,7 @@ func (_ FfiDestroyerMsigSlotValue) Destroy(value MsigSlotValue) {
 	value.Destroy()
 }
 
-// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 // block.
 type OpState interface {
 	Destroy()
@@ -32402,7 +32402,7 @@ func (_ FfiDestroyerProfileUnlock) Destroy(value ProfileUnlock) {
 	value.Destroy()
 }
 
-// A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+// A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
 type RescueOp interface {
 	Destroy()
 }
@@ -33634,13 +33634,13 @@ func (self SdkErrorSignerNotAccountKey) Is(target error) bool {
 	return target == ErrSdkErrorSignerNotAccountKey
 }
 
-// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
 // handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
 type SdkErrorPqzOpeningUnsupported struct {
 	message string
 }
 
-// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
 // handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
 func NewSdkErrorPqzOpeningUnsupported() *SdkError {
 	return &SdkError{err: &SdkErrorPqzOpeningUnsupported{}}
@@ -33832,13 +33832,13 @@ func (self SdkErrorGasFieldUnknown) Is(target error) bool {
 }
 
 // A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
 type SdkErrorRegistrationVerifyOnly struct {
 	message string
 }
 
 // A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
 func NewSdkErrorRegistrationVerifyOnly() *SdkError {
 	return &SdkError{err: &SdkErrorRegistrationVerifyOnly{}}
 }
@@ -33897,13 +33897,13 @@ func (self SdkErrorPqzHomeNone) Is(target error) bool {
 }
 
 // An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-// wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+// wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
 type SdkErrorDexNotListed struct {
 	message string
 }
 
 // An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-// wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+// wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
 func NewSdkErrorDexNotListed() *SdkError {
 	return &SdkError{err: &SdkErrorDexNotListed{}}
 }
@@ -33920,13 +33920,13 @@ func (self SdkErrorDexNotListed) Is(target error) bool {
 }
 
 // A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-// holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
 type SdkErrorPqzAuditorNative struct {
 	message string
 }
 
 // A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-// holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
 func NewSdkErrorPqzAuditorNative() *SdkError {
 	return &SdkError{err: &SdkErrorPqzAuditorNative{}}
 }
@@ -34121,13 +34121,13 @@ func (self SdkErrorImportedOpRefused) Is(target error) bool {
 }
 
 // An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-// off (NODE-SPN-05; CLI-SDK-21).
+// off (NODE-SPN-0005; CLI-SDK-0021).
 type SdkErrorPayerUnavailable struct {
 	message string
 }
 
 // An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-// off (NODE-SPN-05; CLI-SDK-21).
+// off (NODE-SPN-0005; CLI-SDK-0021).
 func NewSdkErrorPayerUnavailable() *SdkError {
 	return &SdkError{err: &SdkErrorPayerUnavailable{}}
 }
@@ -34207,13 +34207,13 @@ func (self SdkErrorUploadUnsettled) Is(target error) bool {
 }
 
 // A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-// tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+// tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
 type SdkErrorArweaveItem struct {
 	message string
 }
 
 // A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-// tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+// tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
 func NewSdkErrorArweaveItem() *SdkError {
 	return &SdkError{err: &SdkErrorArweaveItem{}}
 }
@@ -34229,12 +34229,12 @@ func (self SdkErrorArweaveItem) Is(target error) bool {
 	return target == ErrSdkErrorArweaveItem
 }
 
-// A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+// A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
 type SdkErrorFileTooLarge struct {
 	message string
 }
 
-// A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+// A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
 func NewSdkErrorFileTooLarge() *SdkError {
 	return &SdkError{err: &SdkErrorFileTooLarge{}}
 }
@@ -34250,12 +34250,12 @@ func (self SdkErrorFileTooLarge) Is(target error) bool {
 	return target == ErrSdkErrorFileTooLarge
 }
 
-// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
 type SdkErrorFileHashMismatch struct {
 	message string
 }
 
-// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
 func NewSdkErrorFileHashMismatch() *SdkError {
 	return &SdkError{err: &SdkErrorFileHashMismatch{}}
 }
@@ -34821,12 +34821,12 @@ func (self SdkErrorUa) Is(target error) bool {
 	return target == ErrSdkErrorUa
 }
 
-// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
 type SdkErrorRpc struct {
 	message string
 }
 
-// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
 func NewSdkErrorRpc() *SdkError {
 	return &SdkError{err: &SdkErrorRpc{}}
 }
@@ -35922,7 +35922,7 @@ func (e SmartCallTransfer) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Amount)
 }
 
-// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
 type SmartCallInitiateRecovery struct {
 	Account string
 	Key     SubjectKeyArgs
@@ -36264,11 +36264,11 @@ func (self StoreErrorProfileDamaged) Is(target error) bool {
 	return target == ErrStoreErrorProfileDamaged
 }
 
-// owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+// owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
 type StoreErrorProfileBusy struct {
 }
 
-// owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+// owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
 func NewStoreErrorProfileBusy() *StoreError {
 	return &StoreError{err: &StoreErrorProfileBusy{}}
 }
@@ -36573,7 +36573,7 @@ func (_ FfiDestroyerUnlock) Destroy(value Unlock) {
 	value.Destroy()
 }
 
-// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
 // or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
 // field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
 // NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.

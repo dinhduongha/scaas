@@ -54,7 +54,7 @@ KINDS = (
     (0x0016, "ton-wallet", True, (32,), None),
     (0x0017, "near-account", True, (32,), None),
     (0x0018, "algorand-address", True, (32,), None),
-    (0x0019, "icp-principal", True, tuple(range(1, 30)), None),  # NET-ICP-05: a principal of 1 to 29 bytes
+    (0x0019, "icp-principal", True, tuple(range(1, 30)), None),  # NET-ICP-0005: a principal of 1 to 29 bytes
     (0x0100, "webauthn-p256", False, (96,), "p256"),
     (0x0101, "p256", False, (64,), "p256"),
     (0x0102, "ed25519", False, (32,), "ed25519"),
@@ -74,8 +74,8 @@ KINDS = (
     (0x0133, "slhdsa128s", False, (32,), "slhdsa128s"),
     (0x0141, "zether-bls12381", False, (128,), "bls12381-g1"),
     (0x0108, "secp256k1", False, (64,), "secp256k1"),  # 2026-10-17, appended as in kinds.json
-    (0x0134, "mldsa87", False, (2592,), "mldsa87"),  # CTR-UA-39, 2026-11-04, appended as in kinds.json
-    (0x0135, "fndsa1024", False, (1793,), "fndsa1024"),  # CTR-UA-40, 2026-11-04, appended as in kinds.json
+    (0x0134, "mldsa87", False, (2592,), "mldsa87"),  # CTR-UA-0039, 2026-11-04, appended as in kinds.json
+    (0x0135, "fndsa1024", False, (1793,), "fndsa1024"),  # CTR-UA-0040, 2026-11-04, appended as in kinds.json
     (
         0x0121,
         "bls12381-multi",
@@ -158,14 +158,14 @@ GOVERNANCE_BITS = (
     ("WRAP_LIMIT", "capability"),
     ("WRAP_LIST", "power"),
     ("REDEEMER", "power"),
-    # round 3s (CTR-GOV-24): 8, 9 the token's lists (powers), 28 the compliance registry check
+    # round 3s (CTR-GOV-0024): 8, 9 the token's lists (powers), 28 the compliance registry check
     ("KYC", "capability"),
-    # CTR-DEX-32 (owner 2026-11-12): the DEX's closed markets
+    # CTR-DEX-0032 (owner 2026-11-12): the DEX's closed markets
     ("CLOSED_MARKETS", "capability"),
-    # round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): the Normal kinds' burner role, the wrapped kinds' adjustable caps
+    # round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): the Normal kinds' burner role, the wrapped kinds' adjustable caps
     ("BURNER", "power"),
     ("SUPPLY_CAP_ADJUSTABLE", "capability"),
-    # the setAuditor round (CTR-GOV-31): the confidential kinds' auditor replacement
+    # the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ("AUDITOR", "power"),
 )
 
@@ -216,7 +216,7 @@ def has_surplus_form(kind):
 
 
 def is_pqz_holder(kind):
-    """Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-39 / -40; an msig per
+    """Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-0039 / -0040; an msig per
     msig_pqz_eligible)."""
     return 0x0130 <= kind <= 0x0132 or kind in (0x0134, 0x0135)
 
@@ -237,7 +237,7 @@ class TargetError(UAError):
 
 
 def registration_target_ok(kind, registry, kind_home):
-    """CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of ``kind`` is sent to
+    """CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of ``kind`` is sent to
     ``registry`` only where ``kind_home`` (the registry's ``kindHome(kind)``, read by the caller: no RPC here) equals it. Both 20
     bytes. Returns None; raises ``TargetError``."""
     registry, kind_home = _sized(registry, 20, "registry"), _sized(kind_home, 20, "kindHome")
@@ -277,7 +277,7 @@ def purpose_tag(purpose, version=1):
 
 POP_TAG = purpose_tag("pop")  # v1, a registry constant (kinds.json); the portable PoP is POP_V2_TAG
 POP_V2_TAG = purpose_tag("pop", 2)
-KEM_SCHEME_MLKEM1024_X25519 = 1  # kemPk[0] (CTR-UA-32); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
+KEM_SCHEME_MLKEM1024_X25519 = 1  # kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
 KEM_PK_LENGTH = 1601  # 0x01 ‖ ML-KEM-1024 ek ‖ X25519 pk (X-Wing order)
 DOMAIN_TYPEHASH = keccak256(
     b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
@@ -304,7 +304,7 @@ def in_native_space(ua_id):
 
 
 def derive_ua(kind, key_data, hedera_native=False):
-    """Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03)."""
+    """Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003)."""
     validate_key_data(kind, key_data, hedera_native)
     ua = ua_of(kind, key_data)
     if in_native_space(ua):
@@ -318,7 +318,7 @@ def native_id(kind, raw):
         raise UAError("UAKindNotNative", k[1])
     raw = _bytes(raw)
     _need(len(raw) in k[3], "length")
-    # icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
+    # icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
     if kind == 0x0019:
         _need(raw != b"\x04", "anonymous principal")
         return bytes([len(raw)]) + bytes(31 - len(raw)) + raw
@@ -356,7 +356,7 @@ def _word(n):
     return int(n).to_bytes(32, "big")
 
 
-# The portable EIP-712 domain (TS-D1): name and version only, no chainId / verifyingContract / salt (CTR-UA-07).
+# The portable EIP-712 domain (TS-D1): name and version only, no chainId / verifyingContract / salt (CTR-UA-0007).
 PORTABLE_DOMAIN_TYPE = "EIP712Domain(string name,string version)"
 PORTABLE_DOMAIN_NAME = "SCaaS UA Portable"
 PORTABLE_DOMAIN_VERSION = "1"
@@ -379,7 +379,7 @@ PORTABLE_TYPES = {
     "UAPqzKeyVersion": _PQZ_KEY_VERSION_TYPE,
     "UAPqzKeyVersionRecord": "UAPqzKeyVersionRecord(UAPqzKeyVersion key,bytes32 pqzPopHash)" + _PQZ_KEY_VERSION_TYPE,
     "UAMembership": "UAMembership(bytes32 ua,bytes32 member)",
-    # CTR-UA-44 (TODO 3ze): an msig's structure update on one registry
+    # CTR-UA-0044 (TODO 3ze): an msig's structure update on one registry
     "UAMsigUpdate": "UAMsigUpdate(bytes32 ua,bytes32 chainUid,address registry,uint64 version,uint16 threshold,UAMsigMember[] members,"
     "uint256 enabled,uint64 validUntilBlock)UAMsigMember(uint16 kind,bytes32 id,uint16 weight)",
     "UAMsigMember": "UAMsigMember(uint16 kind,bytes32 id,uint16 weight)",
@@ -456,7 +456,7 @@ def _holds(kind, key_data, inner=None):
 
 
 def is_kem_holder(kind):
-    """A KEM key holder (CTR-UA-32, T66a): the single PQ kinds only; an msig holds no KEM key (UAKemHolder, as the registry)."""
+    """A KEM key holder (CTR-UA-0032, T66a): the single PQ kinds only; an msig holds no KEM key (UAKemHolder, as the registry)."""
     return is_pqz_holder(kind)
 
 
@@ -542,13 +542,13 @@ def pqz_key_record_digest(ua, pqz_key_hash, pqz_pop_hash):
 
 
 def membership_digest(ua, member):
-    """The typed ``UAMembership{ua, member}``: what ``member`` signs to accept its slot in the ``msig`` ``ua`` (CTR-UA-37): a native
+    """The typed ``UAMembership{ua, member}``: what ``member`` signs to accept its slot in the ``msig`` ``ua`` (CTR-UA-0037): a native
     member this digest itself, a derived member ``member_digest(ua, ua_message(MSIG, PURPOSE_MEMBERSHIP, ·))`` under ``member``."""
     return _typed(hash_struct("UAMembership", ua, member))
 
 
 def msig_update_digest(ua, chain_uid, registry, version, threshold, members, enabled, valid_until_block):
-    """CTR-UA-44: the typed ``UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}``, ``members``
+    """CTR-UA-0044: the typed ``UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}``, ``members``
     ``(kind, id, weight)`` tuples hashed as an EIP-712 array of ``UAMsigMember``, ``enabled`` the uint256 bitmap (bit i = slot i): what a
     quorum of the stored structure signs for ``updateMsig`` on that one registry, under ``ua_message(MSIG, PURPOSE_MSIG_UPDATE, ·)``."""
     hs = b"".join(hash_struct("UAMsigMember", _word(k), i, _word(w)) for k, i, w in members)
@@ -646,7 +646,7 @@ def pqz_key_version_record_message(
 
 def is_portable_purpose(purpose_tag_bytes):
     """POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
-    (ua-rs ``portable_record_purposes``, clientkeys ``PORTABLE_RECORD_TAGS``: ``pqz-scoped-key`` and ``payment-kem``, ZAP-54's
+    (ua-rs ``portable_record_purposes``, clientkeys ``PORTABLE_RECORD_TAGS``: ``pqz-scoped-key`` and ``payment-kem``, ZAP-0054's
     payment KEM record and payment request) and under ``msig-update``, a code-less native msig member signs the record's
     typed digest itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4).
     ``False`` here alone does not mean UAAuth."""
@@ -677,7 +677,7 @@ def ua_auth_digest(generation, chain_id, registry, chain_uid, ua, purpose, diges
     """EIP-712 digest of ``UAAuth(ua, purpose, digest)`` under the registry's domain: what native signers sign,
     except that under the portable purposes (``is_portable_purpose``, and the portable record purposes it does not list:
     ``pqz-scoped-key``, ``payment-kem``, and ``msig-update``) a code-less native msig member signs the record's typed
-    digest instead (CTR-MTX-14, TS-D4)."""
+    digest instead (CTR-MTX-0014, TS-D4)."""
     s = keccak256(
         UAAUTH_TYPEHASH, _sized(ua, 32, "ua"), _sized(purpose, 32, "purposeTag"), _sized(digest, 32, "digest")
     )
@@ -692,7 +692,7 @@ _ID = re.compile(r"0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
 
 
 def canonical_id(text):
-    """Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03)."""
+    """Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003)."""
     m = _ID.fullmatch(text) if isinstance(text, str) else None
     if not m:
         raise UAError("UAIdFormat", repr(text))
@@ -705,7 +705,7 @@ _ID32 = re.compile(r"0x([0-9a-fA-F]{64})")
 
 def id_display(id, kind=0):
     """How a client shows a bytes32 id before the user signs (ua-mtx-merge spec §6, MD-9): the EIP-55 address of an id in the
-    native space (top 96 bits zero, CTR-UA-03), else the URN ``urn:scaas:ua:v1:<kind name>:<hex32>`` (NET-ALL-21) under ``kind``,
+    native space (top 96 bits zero, CTR-UA-0003), else the URN ``urn:scaas:ua:v1:<kind name>:<hex32>`` (NET-ALL-0021) under ``kind``,
     the id's registry kind (0 = none known: refused, never an address). ``id`` is ``0x`` + 64 hex digits."""
     m = _ID32.fullmatch(id) if isinstance(id, str) else None
     if not m:
@@ -722,7 +722,7 @@ def id_display(id, kind=0):
 
 
 def msig_pqz_eligible(key_data, inner=None):
-    """True when the classical members of an msig weigh less than its threshold (CTR-PQZ-12): a member is PQ if its kind is in
+    """True when the classical members of an msig weigh less than its threshold (CTR-PQZ-0012): a member is PQ if its kind is in
     0x0130-0x0135, or it is an msig that is PQ-eligible itself. ``inner``: an msig member's key data by its 0x-hex id, the record's; none,
     or an inner that holds an msig (two levels only), is UAMemberUnknown: the key data alone does not show it."""
     d = _bytes(key_data)
@@ -1050,7 +1050,7 @@ def kem_key_of(kem_pk):
 
 
 def msig_structure(key_data):
-    """CTR-UA-09 key data as ``MsigStructure{threshold, members: MsigMember{kind, id, weight}[]}`` (TS-D10)."""
+    """CTR-UA-0009 key data as ``MsigStructure{threshold, members: MsigMember{kind, id, weight}[]}`` (TS-D10)."""
     d = _bytes(key_data)
     _need(len(d) >= 4 and len(d) == 4 + 36 * _u16(d, 2), "length")
     return {
@@ -1126,8 +1126,8 @@ def encode_inner_sigs(members):
 
 
 def replayed_member_sig(key_data, index, stored):
-    """The (index, inner, sig) slot a copy sends to ``acceptMembership`` from the bytes of its ``UAMemberSig`` alone, which hash to ``memberSigHashOf(ua, index)`` (CTR-UA-37): an msig slot's
-    stored bytes are ``abi.encode(InnerSig[])``, canonical, at most 16, followed by that member's version tag (CTR-UA-74: 8 bytes
+    """The (index, inner, sig) slot a copy sends to ``acceptMembership`` from the bytes of its ``UAMemberSig`` alone, which hash to ``memberSigHashOf(ua, index)`` (CTR-UA-0037): an msig slot's
+    stored bytes are ``abi.encode(InnerSig[])``, canonical, at most 16, followed by that member's version tag (CTR-UA-0074: 8 bytes
     big-endian, >= 1, when the length is 8 mod 32), which comes back as sig; a signing slot's its sig. UAUnauthorized otherwise."""
     members, b = msig_structure(key_data)["members"], bytes(stored)
     refused = UAError("UAUnauthorized", f"slot {index}")
@@ -1201,7 +1201,7 @@ def _ua_sig_len(s):
 
 
 def _payment_kems_len(es):
-    # ZAP-54 (Task 25c): a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem, sig) heads,
+    # ZAP-0054 (Task 25c): a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem, sig) heads,
     # both tails
     return 32 + sum(32 + 128 + _kem_len(e["kem"]) + _ua_sig_len(e["sig"]) for e in es or ())
 
@@ -1275,7 +1275,7 @@ def registration_args(
     if has(kem_pk) and not is_kem_holder(kind):
         raise UAError("UAKemHolder", f"0x{kind:04x} may not hold a KEM key")
     pop_hash = _proof_hash_of(pqz_pop, pqz_pop_hash) if has(pqz_key) or has(pqz_pop_hash) else bytes(32)
-    # ZAP-54 (Task 25c): `paymentKems`, the payment KEM entries at registration; none built here (their path is L3)
+    # ZAP-0054 (Task 25c): `paymentKems`, the payment KEM entries at registration; none built here (their path is L3)
     attrs = {
         "pqzKey": _hx(pqz_key or b""),
         "pqzPopHash": _hx(pop_hash),

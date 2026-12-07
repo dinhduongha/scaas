@@ -14,7 +14,7 @@ part 'events.freezed.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `next`
 
-/// What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+/// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
 /// read at the `finalized` block, or endpoint 0's alone under `failover`.
 enum Basis { majority, oneEndpoint }
 
@@ -99,7 +99,7 @@ enum InFlight {
   /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
   simRefused,
 
-  /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+  /// imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
   /// until the user's word, `Op::follow_imported`
   imported,
 

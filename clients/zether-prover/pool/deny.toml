@@ -7,7 +7,7 @@ version = 2
 yanked = "deny"
 unsound = "all"
 unmaintained = "all"
-# All three reach the graph through arkworks 0.5, held by Jellyfish (research note §11.1; ARCH-POS-30 exception `ark-*`).
+# All three reach the graph through arkworks 0.5, held by Jellyfish (research note §11.1; ARCH-POS-0030 exception `ark-*`).
 ignore = [
   { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of ark-ff 0.5, build-time only, not in the runtime" },
   { id = "RUSTSEC-2024-0388", reason = "derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only" },

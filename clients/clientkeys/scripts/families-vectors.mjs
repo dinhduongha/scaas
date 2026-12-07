@@ -223,7 +223,7 @@ const refusedStrkeys = [
   { why: "55 characters", text: holders.account.slice(0, 55) },
   { why: "a seed's version (S…)", text: strkey(18 << 3, rnd("sor/s")) },
 ];
-// T27.soroban: a G… subject's op envelope per kind, seed-signed, and a refused row per must-check (CLI-SGN-27)
+// T27.soroban: a G… subject's op envelope per kind, seed-signed, and a refused row per must-check (CLI-SGN-0027)
 const OP_SEED = seedFromWords(OP_MNEMONIC);
 const subject = deriveKey(OP_SEED, "stellar", 0);
 const payee = deriveKey(OP_SEED, "stellar", 1).address;

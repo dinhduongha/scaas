@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give every SCaaS token the sell side of a role-free signed `TradeOrder` (CTR-DEX-13/14/15, cancel CTR-DEX-02)
+**Goal:** Give every SCaaS token the sell side of a role-free signed `TradeOrder` (CTR-DEX-0013/0014/0015, cancel CTR-DEX-0002)
 through an external library `TradeLib` (ERC-7201 `scaas.trade`), and give `WrappedToken` the signature wrap of a SCaaS
-underlying `mtxWrap` (CTR-TOK-20) that uses it. The DEX side (`SCaaSDex` clone, `createDex`, `mtxSettle`) is P2b; the
+underlying `mtxWrap` (CTR-TOK-0020) that uses it. The DEX side (`SCaaSDex` clone, `createDex`, `mtxSettle`) is P2b; the
 exchange path is P2c.
 
 **Architecture:** `TradeLib` holds `pulled[orderHash]` and `minNonce[from][batch]` and runs the checks in the spec's
@@ -17,8 +17,8 @@ underlying's `mtxTrade`, measures the delta and mints.
 
 **Tech Stack:** Solidity 0.8.37 (`evm_version = "osaka"`), Foundry (forge 1.3.5), OpenZeppelin 5.2.0, forge-std 1.16.2.
 
-**Spec:** `docs/contracts/dex.md` CTR-DEX-13, -14, -15, -04, -05, -02, §14 forge row (token side); `docs/contracts/token-wrappers.md`
-CTR-TOK-20, CTR-TOK-24 (`TradeLib`, `scaas.trade`); `docs/contracts/metatx.md` CTR-MTX-18 (direct `msg.sender` reads);
+**Spec:** `docs/contracts/dex.md` CTR-DEX-0013, -0014, -0015, -0004, -0005, -0002, §14 forge row (token side); `docs/contracts/token-wrappers.md`
+CTR-TOK-0020, CTR-TOK-0024 (`TradeLib`, `scaas.trade`); `docs/contracts/metatx.md` CTR-MTX-0018 (direct `msg.sender` reads);
 TODO.md §00 P2 notes (D1: `mtxWrap` and `NativeNotGasless` come with P2).
 
 ## Global Constraints
@@ -29,7 +29,7 @@ TODO.md §00 P2 notes (D1: `mtxWrap` and `NativeNotGasless` come with P2).
   && forge …'`). `/usr/bin/grep`, `rtk proxy git diff`. `forge build --sizes` exits non-zero by design (EIP-170 over-size
   contracts in the baseline); measure with `forge build src --sizes --json … || true`.
 - Namespace `scaas.trade` = `0x2c9c6bfc4d8563261a812845f5cbef41fd06d0e8f173455fd0e077ab420e2f00` (`cast index-erc7201 scaas.trade`).
-- `TradeOrder` typehash `0xffe350903bdef674d7c33448fa7ce9b1cd306aa838f3ce1bbdd82aca46773f5d` (the string in CTR-DEX-13);
+- `TradeOrder` typehash `0xffe350903bdef674d7c33448fa7ce9b1cd306aa838f3ce1bbdd82aca46773f5d` (the string in CTR-DEX-0013);
   `CancelOrder(bytes32 orderHash)`; `InvalidateNonces(address from,uint256 batch,uint256 minNonce)`. Domain: the sell
   token's `("SCaaS MetaToken","1",chainId,token,chain_uid)`. `orderHash` = the order's EIP-712 digest.
 - Constants: `IOC = 1`, `ESCROW = 2` (requires `IOC`), `LISTED_POOLS = 4` (not read by the token), `MIN_FILL_PPM =
@@ -102,7 +102,7 @@ TODO.md §00 P2 notes (D1: `mtxWrap` and `NativeNotGasless` come with P2).
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.24;
 
-/// @title The token's side of the DEX (CTR-DEX-13, CTR-DEX-15, CTR-DEX-02): a role-free signed `TradeOrder`, checked by
+/// @title The token's side of the DEX (CTR-DEX-0013, CTR-DEX-0015, CTR-DEX-0002): a role-free signed `TradeOrder`, checked by
 ///        the sell token against the fill figures its `dex` passes; funds move only into `dex`, never by allowance.
 /// @notice Events and errors raised by `TradeLib` (an external library) are declared here so that they are in the
 ///         token ABI. Every error carries the order hash where it has one.
@@ -183,7 +183,7 @@ pragma solidity ^0.8.24;
 import {ITradeToken} from "./ITradeToken.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 
-/// @title The token side of `TradeOrder` (CTR-DEX-15, CTR-DEX-02, CTR-TOK-24), in the ERC-7201 namespace `scaas.trade`.
+/// @title The token side of `TradeOrder` (CTR-DEX-0015, CTR-DEX-0002, CTR-TOK-0024), in the ERC-7201 namespace `scaas.trade`.
 /// @notice External library: order checks and the per-order state (`pulled`, `minNonce`); the token computes the
 ///         digest (its domain), checks the signature (its `_requireValidSignature`, Hedera branch included) and moves
 ///         the funds (ERC-20 stays inline). Order of the checks is the spec's: caller and identities, relayer, shape,
@@ -309,14 +309,14 @@ index 5d82265..6538fe6 100644
 +import {ITradeToken} from "../trade/ITradeToken.sol";
 +import {TradeLib} from "../trade/TradeLib.sol";
  
- /// @title The token base of every SCaaS token (CTR-MTX-07): ERC-20 on `MetaTxBase`.
- /// @notice Adds to the generic base: the fee in this token (`_chargeFee` by fee class, CTR-MTX-20), the typed
- ///         `MetaTransfer` path (`mtxExecuteTransfer`, `mtxBatchTransfer`, CTR-MTX-23/24) on the same lanes, the
- ///         allowance rule (CTR-TOK-01) and "no tokens at the token's own address" (CTR-MTX-18). Domain
--///         `("SCaaS MetaToken", "1", chainId, clone, chain_uid)` for every kind (CTR-MTX-02).
+ /// @title The token base of every SCaaS token (CTR-MTX-0007): ERC-20 on `MetaTxBase`.
+ /// @notice Adds to the generic base: the fee in this token (`_chargeFee` by fee class, CTR-MTX-0020), the typed
+ ///         `MetaTransfer` path (`mtxExecuteTransfer`, `mtxBatchTransfer`, CTR-MTX-0023/0024) on the same lanes, the
+ ///         allowance rule (CTR-TOK-0001) and "no tokens at the token's own address" (CTR-MTX-0018). Domain
+-///         `("SCaaS MetaToken", "1", chainId, clone, chain_uid)` for every kind (CTR-MTX-0002).
 -abstract contract ERC20MetaTx is ERC20, MetaTxBase, IERC20Payment {
-+///         `("SCaaS MetaToken", "1", chainId, clone, chain_uid)` for every kind (CTR-MTX-02). The sell side of a
-+///         `TradeOrder` (CTR-DEX-15) through `TradeLib`.
++///         `("SCaaS MetaToken", "1", chainId, clone, chain_uid)` for every kind (CTR-MTX-0002). The sell side of a
++///         `TradeOrder` (CTR-DEX-0015) through `TradeLib`.
 +abstract contract ERC20MetaTx is ERC20, MetaTxBase, IERC20Payment, ITradeToken {
      using MetaTxLib for MetaTxLib.MetaTransfer;
  
@@ -325,7 +325,7 @@ index 5d82265..6538fe6 100644
          return _hashTypedDataV4(t.hashStruct());
      }
  
-+    // ------------------------------------------------------------------ trade orders (CTR-DEX-15, CTR-DEX-02)
++    // ------------------------------------------------------------------ trade orders (CTR-DEX-0015, CTR-DEX-0002)
 +
 +    function tradeOrderDigest(TradeOrder calldata o) public view returns (bytes32) {
 +        return _hashTypedDataV4(TradeLib.hashStruct(o));
@@ -347,7 +347,7 @@ index 5d82265..6538fe6 100644
 +        return TradeLib.$().minNonce[from][batch];
 +    }
 +
-+    /// @notice Only `o.dex` calls (a direct read of the caller, CTR-MTX-18); never allowlisted. Moves the fill from
++    /// @notice Only `o.dex` calls (a direct read of the caller, CTR-MTX-0018); never allowlisted. Moves the fill from
 +    ///         `o.from` to `o.dex` and nowhere else.
 +    function mtxTrade(TradeOrder calldata o, bytes calldata sig, TradeFill calldata f) external nonReentrant {
 +        bytes32 h = tradeOrderDigest(o);
@@ -356,7 +356,7 @@ index 5d82265..6538fe6 100644
 +        _transfer(o.from, o.dex, TradeLib.record(o, f, h));
 +    }
 +
-+    /// @notice Cancel signatures never expire (CTR-DEX-02); anyone may submit one.
++    /// @notice Cancel signatures never expire (CTR-DEX-0002); anyone may submit one.
 +    function mtxCancelOrder(TradeOrder calldata o, bytes calldata sig) external nonReentrant {
 +        bytes32 h = tradeOrderDigest(o);
 +        _requireValidSignature(o.from, cancelOrderDigest(h), sig);
@@ -368,7 +368,7 @@ index 5d82265..6538fe6 100644
 +        TradeLib.invalidate(from, batch, newMin);
 +    }
 +
-     // ------------------------------------------------------------------ typed path (CTR-MTX-23, CTR-MTX-24)
+     // ------------------------------------------------------------------ typed path (CTR-MTX-0023, CTR-MTX-0024)
  
      function mtxExecuteTransfer(MetaTxLib.MetaTransfer calldata t, bytes calldata signature)
 ```
@@ -385,7 +385,7 @@ import {NormalToken} from "../../src/metatx/NormalToken.sol";
 import {ITradeToken} from "../../src/trade/ITradeToken.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 
-/// The sell token's side of a `TradeOrder` (CTR-DEX-15, -14, -04, -05, -02). This test contract plays the DEX: it is
+/// The sell token's side of a `TradeOrder` (CTR-DEX-0015, -0014, -0004, -0005, -0002). This test contract plays the DEX: it is
 /// a contract and it is `o.dex`.
 contract TradeTest is V2Fixture {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -550,7 +550,7 @@ contract TradeTest is V2Fixture {
         assertEq(t.balanceOf(address(this)), 600);
     }
 
-    // ------------------------------------------------------------------ cancel (CTR-DEX-02)
+    // ------------------------------------------------------------------ cancel (CTR-DEX-0002)
 
     function test_cancel_closesForever_replayIsANoOp() public {
         ITradeToken.TradeOrder memory o = _order(1000, 2000);
@@ -624,7 +624,7 @@ import {ITradeToken} from "../../src/trade/ITradeToken.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {normalInit} from "../v2/helpers/V2Fixture.sol";
 
-/// KATs of the token-side DEX structs (CTR-DEX-13, CTR-DEX-02) on a real token: `trade_kat.json` holds a
+/// KATs of the token-side DEX structs (CTR-DEX-0013, CTR-DEX-0002) on a real token: `trade_kat.json` holds a
 /// `TradeOrder`, its `CancelOrder` and an `InvalidateNonces`, in the token domain "SCaaS MetaToken" of a
 /// `NormalToken` clone on chain 7622 with its real `chain_uid`. (`dex_kat.json` stays the built `SCaaSDex`
 /// `Order` vector the node reads.) `WRITE_KAT=true forge test --match-contract TradeKatTest` rewrites the file.
@@ -704,7 +704,7 @@ contract TradeKatTest is Test {
 }
 ```
 
-- [ ] **Step 6: `mtxWrap` (CTR-TOK-20)** — apply:
+- [ ] **Step 6: `mtxWrap` (CTR-TOK-0020)** — apply:
 
 ```diff
 diff --git a/smartcontracts/evm/src/metatx/IWrappedToken.sol b/smartcontracts/evm/src/metatx/IWrappedToken.sol
@@ -717,14 +717,14 @@ index 2b50b01..eb6277c 100644
  
 +import {ITradeToken} from "../trade/ITradeToken.sol";
 +
- /// @title Kind `WRAPPED` (CTR-TOK-21): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-26).
+ /// @title Kind `WRAPPED` (CTR-TOK-0021): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-0026).
  /// @notice Events and errors raised by `WrappedLib` (an external library) are declared here so that they are in the
  ///         token ABI. The creation config is `IFactoryToken.TokenConfig` (`legs`, `rate`).
 @@ -43,6 +45,11 @@ interface IWrappedToken {
      error WrapPausedForRateChange(address u);
-     /// @notice `msg.value` must equal `amount` on the native leg and be 0 on any other leg (CTR-TOK-26).
+     /// @notice `msg.value` must equal `amount` on the native leg and be 0 on any other leg (CTR-TOK-0026).
      error NativeValueMismatch(uint256 value, uint256 expected);
-+    /// @notice `mtxWrap` (CTR-TOK-20): a signature cannot carry coin; the order must buy this token; the underlying
++    /// @notice `mtxWrap` (CTR-TOK-0020): a signature cannot carry coin; the order must buy this token; the underlying
 +    ///         must deliver exactly `o.amount`.
 +    error NativeNotGasless();
 +    error WrapOrderInvalid(address receiveToken);
@@ -762,7 +762,7 @@ index b6238c6..e546376 100644
          L.reserve = reserve + received;
      }
  
-+    /// @notice `mtxWrap` (CTR-TOK-20): the leg must accept a wrap (enabled, no pending change, no shortfall); the
++    /// @notice `mtxWrap` (CTR-TOK-0020): the leg must accept a wrap (enabled, no pending change, no shortfall); the
 +    ///         underlying's `mtxTrade` checks the holder's signature, that this token is `o.dex`, the price
 +    ///         (`receiveAmount <= minted`), the relayer (`submitter`) and the fee bound, and moves `o.amount` here.
 +    /// @return received the measured delta (must be `o.amount`)
@@ -815,7 +815,7 @@ index 6e712e1..e661556 100644
          emit ReserveAdded(from, u, WrappedLib.addReserve(WrappedLib.indexOf(u), amount, from, msg.value));
      }
  
-+    /// @notice Signature wrap of a SCaaS underlying (CTR-TOK-20): mints `minted − fee` to `o.destination` (or
++    /// @notice Signature wrap of a SCaaS underlying (CTR-TOK-0020): mints `minted − fee` to `o.destination` (or
 +    ///         `o.from`) and `fee` to the submitter. Not allowlisted: a direct read of the caller (the submitter).
 +    function mtxWrap(address u, TradeOrder calldata o, bytes calldata sig)
 +        external nonReentrant returns (uint256 minted)
@@ -848,7 +848,7 @@ import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
 import {ITradeToken} from "../../src/trade/ITradeToken.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 
-/// Signature wrap of a SCaaS underlying (CTR-TOK-20): the holder signs a `TradeOrder` in the underlying's domain with
+/// Signature wrap of a SCaaS underlying (CTR-TOK-0020): the holder signs a `TradeOrder` in the underlying's domain with
 /// `dex` = `receiveToken` = the wrapper; no allowance anywhere.
 contract MtxWrapTest is V2Fixture {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -1006,11 +1006,11 @@ index 2a9ef43..6dc812c 100644
      function test_msgSenderReadsArePinned() public view {
          assertEq(_count("src/metatx/MetaTxBase.sol", "msg.sender", false), 7, "MetaTxBase: guard, event, relayer binding x2, _msgSender x2, fee default");
 -        assertEq(_count("src/metatx/ERC20MetaTx.sol", "msg.sender", false), 2, "ERC20MetaTx: event relayer, fee default");
-+        assertEq(_count("src/metatx/ERC20MetaTx.sol", "msg.sender", false), 3, "ERC20MetaTx: event relayer, fee default, mtxTrade caller (CTR-DEX-15)");
++        assertEq(_count("src/metatx/ERC20MetaTx.sol", "msg.sender", false), 3, "ERC20MetaTx: event relayer, fee default, mtxTrade caller (CTR-DEX-0015)");
          assertEq(_count("src/metatx/MetaTokenBase.sol", "msg.sender", false), 1, "MetaTokenBase: factory check in initialize");
          assertEq(_count("src/metatx/NormalToken.sol", "msg.sender", false), 0, "NormalToken");
 -        assertEq(_count("src/metatx/WrappedToken.sol", "msg.sender", false), 0, "WrappedToken");
-+        assertEq(_count("src/metatx/WrappedToken.sol", "msg.sender", false), 2, "WrappedToken: mtxWrap submitter x2 (CTR-TOK-20)");
++        assertEq(_count("src/metatx/WrappedToken.sol", "msg.sender", false), 2, "WrappedToken: mtxWrap submitter x2 (CTR-TOK-0020)");
          assertEq(_count("src/metatx/WrappedLib.sol", "msg.sender", false), 0, "WrappedLib");
 +        assertEq(_count("src/trade/TradeLib.sol", "msg.sender", false), 0, "TradeLib: the caller is a parameter");
          assertEq(_count("src/metatx/AdminLib.sol", "msg.sender", false), 0, "AdminLib");
@@ -1027,7 +1027,7 @@ index a56c796..e1ba4a5 100644
      }
  
      function test_sizes() public view {
--        assertLe(address(normalImpl).code.length, 20_480); // CTR-TOK-24
+-        assertLe(address(normalImpl).code.length, 20_480); // CTR-TOK-0024
 +        assertLe(address(normalImpl).code.length, 23_552); // owner: size later; budget 20,480 (P2a ruling)
          assertLe(address(f).code.length, 24_576);
          // Transitional (P1d D2): over EIP-170 until the size work
@@ -1046,7 +1046,7 @@ index e9ccdf0..3eab985 100644
      }
  
      function test_implementationSizes() public view {
--        assertLe(f.implementationOf(IOpenFactory.TokenKind.NORMAL, 1).code.length, 20_480); // CTR-TOK-24
+-        assertLe(f.implementationOf(IOpenFactory.TokenKind.NORMAL, 1).code.length, 20_480); // CTR-TOK-0024
 +        assertLe(f.implementationOf(IOpenFactory.TokenKind.NORMAL, 1).code.length, 23_552); // owner: size later; budget 20,480 (P2a ruling)
          // Transitional (P1d D2): over EIP-170 until the size work
 -        assertLe(f.implementationOf(IOpenFactory.TokenKind.WRAPPED, 1).code.length, 27_648);
@@ -1063,7 +1063,7 @@ index 55e4507..a49c42d 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,5 +1,6 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
 -  "WrappedToken": 26449,
 +  "NormalToken": 22951,
 +  "WrappedToken": 29974,
@@ -1083,12 +1083,12 @@ index 55e4507..a49c42d 100644
 
 **Model:** Sonnet, effort medium.
 
-- `docs/contracts/dex.md` CTR-DEX-15 and §13: "Transitional (BUILT, P2a)": the token side is built on every token
+- `docs/contracts/dex.md` CTR-DEX-0015 and §13: "Transitional (BUILT, P2a)": the token side is built on every token
   (`TradeLib`, `scaas.trade`, error names F2); the DEX side is still the built `SCaaSDex` until P2b.
-- `docs/contracts/token-wrappers.md` CTR-TOK-20 (built, errors F3; the relayer binding is the underlying's), CTR-TOK-24
+- `docs/contracts/token-wrappers.md` CTR-TOK-0020 (built, errors F3; the relayer binding is the underlying's), CTR-TOK-0024
   (`TradeLib` row as built with its size; sizes and the baseline, "controller ruling, pending the owner"), §7 Interfaces
   (`mtxWrap` and its errors). Net ≤ 0 lines.
-- `docs/contracts/metatx.md` CTR-MTX-18 inventory: `mtxTrade` and `mtxWrap` read the caller directly.
+- `docs/contracts/metatx.md` CTR-MTX-0018 inventory: `mtxTrade` and `mtxWrap` read the caller directly.
 - `TODO.md`: P2 split into P2a (done), P2b (`SCaaSDex` clone, `createDex`, `mtxSettle`, `DexPuller`; old `SCaaSDex`
   kept as `SCaaSDexV1` for the node until P5), P2c (exchange path); MT-3 `mtxWrap` done; D1 note closed.
   `HANDOFF.md`: new top section (state, built, F1–F6 with F4 flagged, sizes, next = P2b plan).

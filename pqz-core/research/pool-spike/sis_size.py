@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Sizing of the SIS (Ajtai) tree hash, the pool's second choice (ARCH-POS-31; docs/research/2026-11-30-pqz-pool-hash.md
+"""Sizing of the SIS (Ajtai) tree hash, the pool's second choice (ARCH-POS-0031; docs/research/2026-11-30-pqz-pool-hash.md
 section 7). Every figure is an [estimate] from the stated model; nothing here is measured.
 
 Node: h(l, r) = A . bits(l || r) mod q over R_q = Z_q[X]/(X^64 + 1), q = 2^42 - 215; a digest is n ring elements

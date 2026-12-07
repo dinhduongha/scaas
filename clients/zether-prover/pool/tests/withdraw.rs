@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-30: the `LINEAGE` public-amount withdraw (circuits 0 and 2), the positive control first, then one cheat per
+//! ZAP-0030: the `LINEAGE` public-amount withdraw (circuits 0 and 2), the positive control first, then one cheat per
 //! binding, each refused (and each freed by a mutant). Proofs over an INSECURE seeded test SRS (feature `test-hooks`).
 #![cfg(feature = "test-hooks")]
 
@@ -33,7 +33,7 @@ fn leaf_f(v: Fr, label: Fr, p: Fr) -> Fr {
     hash2(tag::LEAF, hash2(tag::PAIR, v, label), p)
 }
 
-/// ZAP-28's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
+/// ZAP-0028's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
 fn addr(ask: Fr, nk: Fr, d: Fr) -> Fr {
     owner(ivk(ak(ask), nk), d)
 }
@@ -142,7 +142,7 @@ fn positive_c2_association() {
     prove_verify(C2);
 }
 
-/// ZAP-30's public order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association.
+/// ZAP-0030's public order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association.
 #[test]
 fn public_input_order() {
     let (pub_, wit) = example();
@@ -193,7 +193,7 @@ fn cheat_owner() {
     ));
 }
 
-/// ZAP-28 G1, Codex L0 C-7: a complete witness with a wrong `ask` and the correct `ak` supplied on its own. The intact
+/// ZAP-0028 G1, Codex L0 C-7: a complete witness with a wrong `ask` and the correct `ak` supplied on its own. The intact
 /// circuit computes `ak` from `ask` and refuses; the single-edge mutant (`ak` a witness) accepts.
 #[test]
 fn cheat_ak() {
@@ -447,12 +447,12 @@ fn cheat_fee_range() {
     assert!(refused_both(&pub_, wit, Cheat::default()));
 }
 
-/// ZAP-34 / ZAP-9: the base variant's gate count, pinned (the spike's 8,185 with `poolId`, 8,186, plus ZAP-28's key
+/// ZAP-0034 / ZAP-0009: the base variant's gate count, pinned (the spike's 8,185 with `poolId`, 8,186, plus ZAP-0028's key
 /// chain, two more `hash2`: +392); it crosses 2^13, so its domain is 2^14 (a recorded cost, not a stop).
 #[test]
 fn gate_count_c0() {
     assert_eq!(withdraw::num_gates(C0).unwrap(), 8_578);
-    // with association (≈ 15.1 k [estimate]): 15,112 measured, domain 2^14 (ZAP-34 stops above it)
+    // with association (≈ 15.1 k [estimate]): 15,112 measured, domain 2^14 (ZAP-0034 stops above it)
     assert_eq!(withdraw::num_gates(C2).unwrap(), 15_112);
     let (pub_, _) = example();
     assert_eq!(

@@ -394,7 +394,7 @@ fn local(url: String) -> ChainProfile {
         key: "local".into(),
         family: scaas_sdk::Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: fake_chain::uid(), // the derived word (NET-ALL-22)
+        chain_uid: fake_chain::uid(), // the derived word (NET-ALL-0022)
         rpc: vec![endpoint],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -1744,7 +1744,7 @@ async fn w1_pqchat_part_after_lock_profile_locked() {
     assert_eq!(got, (Err("ProfileLocked"), Err("ProfileLocked")));
 }
 
-/// Plan W2 (spec §10 "lock", CLI-UPR-29, CLI-PQC-20): a closer registered by `on_lock` runs exactly once at `lock`, before
+/// Plan W2 (spec §10 "lock", CLI-UPR-0029, CLI-PQC-0020): a closer registered by `on_lock` runs exactly once at `lock`, before
 /// `Sdk::close` (the order seen through the `close` hook) and while the stores still answer (`matrix_store()` and a vault call
 /// inside the closer); a second `lock` and the drop run it again never; after lock `on_lock` and `matrix_store()` are
 /// `ProfileLocked`. The twin: a profile without a closer locks as before.
@@ -1963,7 +1963,7 @@ async fn two_protected() -> (Arc<UserProfiles>, String, String, PathBuf) {
     (ups, a, b, root)
 }
 
-/// Plan W2 (spec §10 "switch", CLI-PQC-20): a switch is `lock` then `open` of the other; profile A's closer is done before
+/// Plan W2 (spec §10 "switch", CLI-PQC-0020): a switch is `lock` then `open` of the other; profile A's closer is done before
 /// B's open returns (the closer's Matrix client is closed first), and B is opened with nothing of A's registered.
 #[tokio::test(flavor = "multi_thread")]
 async fn w2_switch_closes_before_the_next_open() {
@@ -1984,7 +1984,7 @@ async fn w2_switch_closes_before_the_next_open() {
     ub.lock().await;
 }
 
-/// Plan W2 (CLI-UPR-29's wave-1 part, spec §5, §7.2): two profiles have two Matrix store keys and two `matrix/` directories,
+/// Plan W2 (CLI-UPR-0029's wave-1 part, spec §5, §7.2): two profiles have two Matrix store keys and two `matrix/` directories,
 /// each under its own profile; a second `matrix_store()` gives the same key (a sealed item made once); the key holds across
 /// lock and reopen and across a re-seal (`change_passphrase`: an item of part `sdk`, re-sealed with the rest).
 #[tokio::test(flavor = "multi_thread")]
@@ -2540,7 +2540,7 @@ async fn kl_not_opened_by_profile_platform_unlock() {
     .unwrap();
 }
 
-// ---- W4: following an operation marked `imported` (spec §10.1, §14; CLI-UPR-18, CLI-UPR-27; owner 2026-11-28 (4)) ----
+// ---- W4: following an operation marked `imported` (spec §10.1, §14; CLI-UPR-0018, CLI-UPR-0027; owner 2026-11-28 (4)) ----
 
 /// An attacker's `sdk.state`: four operations it signed on the chain "local", each whole as the SDK writes it: a gateway one
 /// and a self-relayed one (its signed transaction beside it), each `signed` and `sent`.
@@ -2707,7 +2707,7 @@ async fn e7_settings_applied_at_sdk() {
     );
 }
 
-/// Review H-1 (P1; spec §14 root-writer row, CLI-UPR-26): an unprotected profile's settings are a plain file anyone who
+/// Review H-1 (P1; spec §14 root-writer row, CLI-UPR-0026): an unprotected profile's settings are a plain file anyone who
 /// writes the root can plant, so `sdk()` applies only what strengthens (lowered caps, `strict_majority`); settings that add
 /// an endpoint (a `first` one among them) or name a credential are `ProfilePassphraseRequired` (they apply once the profile
 /// is protected): the planted endpoint sees no request, the user's token goes nowhere. The twin: a lowered cap and
@@ -2803,7 +2803,7 @@ async fn h1_unprotected_settings_apply_only_what_strengthens() {
     );
 }
 
-/// ARCH-POS-33: `ProfileSdkConfig::limits` replaces the profiles' limits for that `Sdk`, and the profile's settings still only
+/// ARCH-POS-0033: `ProfileSdkConfig::limits` replaces the profiles' limits for that `Sdk`, and the profile's settings still only
 /// lower them: a total cap of 500 under settings of 1000 stays 500 (the regular cap 7 kept); reopened with 5000, the
 /// settings' 1000. Control: `None` opens at the profiles' limits, lowered by the settings.
 #[cfg(feature = "evm")]

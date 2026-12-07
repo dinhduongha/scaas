@@ -34,7 +34,7 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 
 bytes32 constant ZUID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
 
-/// @notice The real stack (BLS12-381, the only classical Zether curve since UA-6, CTR-ZTH-32): `OpenFactory` with the
+/// @notice The real stack (BLS12-381, the only classical Zether curve since UA-6, CTR-ZTH-0032): `OpenFactory` with the
 ///         Zether gate on, the UA registry (`zether-bls12381` and `schnorr-bn254` for a SIGNING UA, on their real
 ///         verifiers), the verifiers, `ZetherDisclosure`,
 ///         `ZetherStatements` and `NormalZetherToken` clones. The test wallet keeps `x` and the plaintext balances
@@ -58,15 +58,15 @@ abstract contract ZetherFixture is Test {
     ZetherStatements internal stm;
     ZetherProver internal prover;
     bool internal constant bls = true;
-    /// @dev CTR-ZTH-42: the sender leaves the auditor out (every `C_aud = O`) on a token with an auditor.
+    /// @dev CTR-ZTH-0042: the sender leaves the auditor out (every `C_aud = O`) on a token with an auditor.
     bool internal audOut;
     /// @dev The sender puts the auditor key in (every `C_aud ≠ O`) even on a token without one.
     bool internal audForce;
     /// @dev The modes of the next token (`ZetherTypes`): disclosure `BUNDLE` (the default); with a key, auditor
     ///      `OPTIONAL` (the opt-out tests), set to `FULL` where a test needs it.
     uint8 internal dMode;
-    /// @dev The sender's salt (CTR-ZTH-30) of every transfer the fixture builds; the memo of a commit-reveal transfer
-    ///      starts with it, the rest is filler here (the token never reads it, CTR-ZTH-50).
+    /// @dev The sender's salt (CTR-ZTH-0030) of every transfer the fixture builds; the memo of a commit-reveal transfer
+    ///      starts with it, the rest is filler here (the token never reads it, CTR-ZTH-0050).
     bytes16 internal salt = bytes16(uint128(0x5A17));
     /// @dev The per-leg `decoyFee` every multi-recipient payload the fixture builds carries (owner 2026-10-20), and the
     ///      `minDecoyFee` of the tokens it creates.
@@ -75,14 +75,14 @@ abstract contract ZetherFixture is Test {
     /// @dev The `validUntilBlock` every payload the fixture builds carries (review C0-9, `TransferExpired`).
     uint256 internal vub = type(uint64).max;
     uint8 internal aMode = uint8(ZetherTypes.AuditorMode.OPTIONAL);
-    /// @dev The factory's `noticePeriod()` of the next `_stack()` (0 unless a test sets it: the auditor's delay, CTR-ZTH-95).
+    /// @dev The factory's `noticePeriod()` of the next `_stack()` (0 unless a test sets it: the auditor's delay, CTR-ZTH-0095).
     uint64 internal notice;
     /// @dev Public units the fixture created per token (`mint` or wrap): `totalSupply + totalShielded·SCALE` stays equal.
     mapping(address => uint256) internal minted;
 
     address internal registrar = address(0xF00D);
     address internal relayer = address(0xBEEF);
-    uint256 internal constant SCALE = 10_000; // a 6-decimal unit kept to 2 decimals (CTR-ZTH-04)
+    uint256 internal constant SCALE = 10_000; // a 6-decimal unit kept to 2 decimals (CTR-ZTH-0004)
     uint256 internal constant FEE = 2;
     /// @dev Independent of `MetaTxLib.SHIELD_POOL` on purpose (D19).
     address internal constant SHIELD_POOL_ = address(uint160(uint256(keccak256("scaas.shield.pool.v1"))));
@@ -99,7 +99,7 @@ abstract contract ZetherFixture is Test {
     }
 
     function _stack() internal {
-        // the curve's verifiers and disclosure, then the factory's env of the Zether kinds (plan 5g-Z2, CTR-ZTH-20)
+        // the curve's verifiers and disclosure, then the factory's env of the Zether kinds (plan 5g-Z2, CTR-ZTH-0020)
         (ver, burnVer) = ZetherVerifiers.deploy();
         dis = new ZetherDisclosure();
         factory = EnvKit.factory(registrar, ZUID, notice);
@@ -191,7 +191,7 @@ abstract contract ZetherFixture is Test {
     }
 
     /// Registers `Y = [x]G` as `zether-bls12381` (the Zether key is the UA: no `authRef` since UA-6), relayed by
-    /// `evm` (the record does not depend on the caller, CTR-UA-07).
+    /// `evm` (the record does not depend on the caller, CTR-UA-0007).
     function _user(uint256 x, address evm) internal returns (User memory u) {
         u.x = x;
         u.y = ZetherKeys.pub(x, bls);
@@ -205,7 +205,7 @@ abstract contract ZetherFixture is Test {
         return UAKinds.ZETHER_BLS12381;
     }
 
-    /// the portable `uaMessage(kind, POP_V2, registrationDigest(UA(Y), kind, 0, zero KEM record, 0))` (UA-8, typed-signing TS-D3), what the Zether key signs to register (CTR-UA-07).
+    /// the portable `uaMessage(kind, POP_V2, registrationDigest(UA(Y), kind, 0, zero KEM record, 0))` (UA-8, typed-signing TS-D3), what the Zether key signs to register (CTR-UA-0007).
     function _popMsg(bytes memory y) internal view returns (bytes32) {
         bytes32 ua = ZetherTypes.UA.unwrap(ZetherTypes.toUA(y));
         return reg.uaMessage(
@@ -263,7 +263,7 @@ abstract contract ZetherFixture is Test {
         );
     }
 
-    /// @dev Bit 32 (CTR-ZTH-95): the Schnorr proof of possession `R ‖ be32(z)` of `x` over `t`'s typed `AuditorConsent` of
+    /// @dev Bit 32 (CTR-ZTH-0095): the Schnorr proof of possession `R ‖ be32(z)` of `x` over `t`'s typed `AuditorConsent` of
     ///      `[x]G`'s UA for `epoch` and `t`'s word (set-auditor spec §5.2; the test nonce is deterministic).
     function _auditorPop(NormalZetherToken t, uint256 x, uint32 epoch) internal view returns (bytes memory) {
         bytes memory y = ZetherKeys.pub(x, bls);
@@ -318,7 +318,7 @@ abstract contract ZetherFixture is Test {
         minted[address(t)] += units;
     }
 
-    /// @dev `amount` shielded units into `u`'s pending, paid from the fixture's public balance (CTR-ZTH-35).
+    /// @dev `amount` shielded units into `u`'s pending, paid from the fixture's public balance (CTR-ZTH-0035).
     function _fund(NormalZetherToken t, User memory u, uint256 amount) internal {
         _public(t, address(this), amount * SCALE);
         t.mtxShield(ZetherTypes.UA.unwrap(u.ua), amount);
@@ -396,7 +396,7 @@ abstract contract ZetherFixture is Test {
         return bytes.concat(cOut, dOut, cDeb, cAud);
     }
 
-    /// @dev A memo of `m` legs (CTR-ZTH-50): the salt, then `1 + 40·m` filler bytes.
+    /// @dev A memo of `m` legs (CTR-ZTH-0050): the salt, then `1 + 40·m` filler bytes.
     function _memo(uint256 m) internal view returns (bytes memory memo) {
         memo = bytes.concat(salt, new bytes(1 + 40 * m));
         for (uint256 i = 16; i < memo.length; ++i) {
@@ -505,7 +505,7 @@ abstract contract ZetherFixture is Test {
         return _proveUnshieldTo(t, from, amount, b, bytes32(uint256(uint160(recipient))), ben, binding);
     }
 
-    /// @dev As `_proveUnshield`, to a recipient id: a padded address or a derived UA (CTR-ZTH-51, the same word).
+    /// @dev As `_proveUnshield`, to a recipient id: a padded address or a derived UA (CTR-ZTH-0051, the same word).
     function _proveUnshieldTo(
         NormalZetherToken t,
         User memory from,
@@ -574,7 +574,7 @@ abstract contract ZetherFixture is Test {
         return _multiCall(sel, mode, bal, b);
     }
 
-    /// @dev The stored form of `mtxConfidentialTransfer` on `t` (CTR-ZTH-38): BUNDLE, or HASH on a `COMMIT` token.
+    /// @dev The stored form of `mtxConfidentialTransfer` on `t` (CTR-ZTH-0038): BUNDLE, or HASH on a `COMMIT` token.
     function _defaultForm(NormalZetherToken t) internal view returns (ZetherTypes.TransferMode) {
         return t.disclosureMode() == ZetherTypes.DisclosureMode.COMPACT
             ? ZetherTypes.TransferMode.HASH
@@ -675,7 +675,7 @@ abstract contract ZetherFixture is Test {
 
     /// @dev Chaum-Pedersen `log_G(K) == log_B(M − [amount]G)` with key `x` on base `base` (`D_out` for RECEIVER_X and
     ///      the single format's AUDITOR, `D_aud_j` for a multi leg's AUDITOR, `Y_tj` for SENDER_CP), leg `j` of `ref`; the
-    ///      challenge carries `chainUid` (CTR-ZTH-36).
+    ///      challenge carries `chainUid` (CTR-ZTH-0036).
     function _cpOpening(
         NormalZetherToken t,
         uint256 x,
@@ -717,7 +717,7 @@ abstract contract ZetherFixture is Test {
         return ZetherTranscript.hashToScalar(keccak256(bytes.concat(pre, a1, a2)), ver.groupOrder());
     }
 
-    /// @dev `executeMetaTransaction`'s binding (CTR-ZTH-06: `SCAAS-ZETHER-ENVELOPE-V1` over the address `MetaTransaction`),
+    /// @dev `executeMetaTransaction`'s binding (CTR-ZTH-0006: `SCAAS-ZETHER-ENVELOPE-V1` over the address `MetaTransaction`),
     ///      as a client computes it: the token has no view of it since ua-mtx-merge T4 (R35; its `envelopeBinding` is
     ///      the UA one of the merged entries).
     function _addrBinding(NormalZetherToken t, MetaTxLib.MetaTransaction memory m) internal view returns (bytes32) {
@@ -736,7 +736,7 @@ abstract contract ZetherFixture is Test {
         return ZetherTypes.UA.wrap(bytes32(0));
     }
 
-    /// @dev `entryRef` (CTR-ZTH-36) of `from`'s debit number `counter`.
+    /// @dev `entryRef` (CTR-ZTH-0036) of `from`'s debit number `counter`.
     function _ref(NormalZetherToken t, User memory from, uint256 counter) internal view returns (bytes32) {
         return keccak256(
             abi.encode(keccak256("SCAAS-ZETHER-ENTRY-V1"), block.chainid, t.chainUid(), address(t), from.ua, counter)

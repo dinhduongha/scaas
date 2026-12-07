@@ -1,5 +1,5 @@
 // UNAUDITED. Soroban encodings for UA operations (UA-Soroban spec §2, §10): typed ScVal values with their XDR, the
-// NET-SOR-16 op digest a UA signs, and the display rule of derived ids (NET-ALL-21: `urn:scaas:ua:v1:<kind>:<hex32>`,
+// NET-SOR-0016 op digest a UA signs, and the display rule of derived ids (NET-ALL-0021: `urn:scaas:ua:v1:<kind>:<hex32>`,
 // never a `G…` / `C…` strkey). The same encodings live in the contracts (`ua-common::op_digest`) and the node adapter;
 // smartcontracts/soroban/vectors/ua-ops.json (scripts/soroban-ua-ops-vectors.mjs) pins all three.
 import { base32 } from "@scure/base";
@@ -102,7 +102,7 @@ export function holderUa(id) {
 }
 /** A `UaSig` (TS-D12): a single key `{ signature }`, an `msig` `{ members: [{ index, keyData, sig }] }`; `key_data` stays
  *  empty on Soroban (the key is read from the record). A nested list has no form here: the Soroban registry refuses an `msig`
- *  member until its round (NET-SOR-18). */
+ *  member until its round (NET-SOR-0018). */
 export function uaSig({ signature = new Uint8Array(0), members = [] }) {
   const none = bytes(new Uint8Array(0));
   if (members.some((m) => m.members?.length))
@@ -208,7 +208,7 @@ export const signedAuth = ({ networkId: n, nonce, expiry, invocation, from, sign
 
 export const networkId = (passphrase) => sha256(utf8ToBytes(passphrase));
 
-/** `accept_membership` as a node `ua_metatx` op (CTR-UA-37, docs/node/job-api.md): anyone submits, so the member needs no XLM. `sig`: an
+/** `accept_membership` as a node `ua_metatx` op (CTR-UA-0037, docs/node/job-api.md): anyone submits, so the member needs no XLM. `sig`: an
  *  `evm-eoa` member over `membershipMessage(...).digest`, a registered member under `member` over its `memberDigest`, a `G…` member
  *  empty, its signature being `auth` (`signedAuth` over `membershipInvocation`). `relayer`: the lane that attests a slot the chain cannot
  *  read, else `null`. `validUntil`: unix seconds, within the node's hour; nothing signed names it. */
@@ -241,15 +241,15 @@ export function membershipInvocation({ registry, ua: id, member }) {
   };
 }
 
-/** NET-SOR-16 (spec §2): `sha256(xdr(Vec[Symbol("scaas_metaop_v1"), Bytes(network_id), Address(contract), Symbol(fn),
+/** NET-SOR-0016 (spec §2): `sha256(xdr(Vec[Symbol("scaas_metaop_v1"), Bytes(network_id), Address(contract), Symbol(fn),
  *  Vec(args)]))`, the entry's arguments without `auth`. */
 export const opDigest = ({ networkId: n, contract, fn, args }) =>
   sha256(vec([sym("scaas_metaop_v1"), bytesN(n), addr(contract), sym(fn), vec(args)]).xdr);
 
-/** What the UA signs for an op digest: CTR-UA-12's `ua_msg(kind, purposeTag, digest)` (the registry recomputes it). */
+/** What the UA signs for an op digest: CTR-UA-0012's `ua_msg(kind, purposeTag, digest)` (the registry recomputes it). */
 export const uaOpMessage = uaMessage;
 
-// --- display (NET-ALL-21): a derived id is never a strkey ---
+// --- display (NET-ALL-0021): a derived id is never a strkey ---
 const URN = /^urn:scaas:ua:v1:([a-z0-9-]+):([0-9a-f]{64})$/;
 const BY_NAME = new Map(KINDS.map((k) => [k.name, k]));
 
@@ -290,7 +290,7 @@ export function assertNativeRecipient(text) {
   return r.addr;
 }
 
-/** A Soroban `msig`'s key data (CTR-UA-09, `ua.encodeMsig`): a `soroban-contract` (`C…`, 0x0012) member is
+/** A Soroban `msig`'s key data (CTR-UA-0009, `ua.encodeMsig`): a `soroban-contract` (`C…`, 0x0012) member is
  *  `MemberUnknown`, as in the registry (spec S10, owner ruling 2026-10-31: a contract that calls the registry would
  *  meet its own slot by Soroban invoker auth). Members: `G…` accounts (0x0011) and registered derived UAs. */
 export function encodeMsig(threshold, members) {

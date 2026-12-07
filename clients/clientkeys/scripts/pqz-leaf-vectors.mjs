@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Generates smartcontracts/vectors/ua/pqz_leaf.json (P6h (3), CLI-SGN-55): the registry-class PQZ leaf seed32 that src/pq.js
+// Generates smartcontracts/vectors/ua/pqz_leaf.json (P6h (3), CLI-SGN-0055): the registry-class PQZ leaf seed32 that src/pq.js
 // sealPqKey seals in vault v2 (label pqz:registry:<account>:<index>:<version>) and openPqKey opens, and openPqKey's refusals
 // (one class, VaultOpen), each with its positive control. Randomness: the platform RNG replaced by a fixed SHAKE256 stream per
 // vault while it is sealed, so the file does not move between runs. Pin envelopes at N = 2^15 (rewrapped) keep the readers fast.

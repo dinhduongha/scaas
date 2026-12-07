@@ -40,7 +40,7 @@ pub fn cast(args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
-/// The chain's `chain_uid` at `rpc` (NET-ALL-22): the word its block 0 hash and chain id derive (`scaas_ua::chain_uid`).
+/// The chain's `chain_uid` at `rpc` (NET-ALL-0022): the word its block 0 hash and chain id derive (`scaas_ua::chain_uid`).
 pub fn chain_uid_at(rpc: &str) -> String {
     let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
     let id: u64 = cast(&["chain-id", "--rpc-url", rpc]).parse().unwrap();

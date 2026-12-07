@@ -20,14 +20,14 @@ import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 
-/// @title Kind `NORMAL_ZETHER_REGULATED` (10, CTR-GOV-16, CTR-GOV-17, regulated-kinds spec §2.1, §4.1, §4.3):
+/// @title Kind `NORMAL_ZETHER_REGULATED` (10, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.1, §4.3):
 ///        `NormalZetherToken` with the regulated layer. Zether only (Zether ≠ PQZ).
 /// @notice **UNAUDITED.** Every refusal runs before the proof (spec §4): the Zether sender `uaOf(yFrom)` is computed here
 ///         from the raw `G1` (F-10, RK-10) at each direct transfer and unshield entry (`ZetherLayer` calls the hook before
 ///         `_multi` or the library), the beneficiary by `_regName`, an unshield's recipient by `_regReceiver` when the amount
 ///         is not 0, the shield payer by `_regPayer()`. No ring member, leg, `yTo` or shield `toUA` is read (I9); roll-over
 ///         takes no hook (U1, U2). `FORCE` moves the public balance only (`_poolMove`); `ZetherLib` state is never touched
-///         (I8). `ALLOWLIST` (8) is outside the kind's mask (CTR-GOV-17).
+///         (I8). `ALLOWLIST` (8) is outside the kind's mask (CTR-GOV-0017).
 abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, RegulatedBase {
     /// @dev `implArgs = abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` (plan T29).
     constructor(address factory_, bytes memory implArgs)

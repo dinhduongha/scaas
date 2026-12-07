@@ -21,7 +21,7 @@ assert (
 assert v.classify(CODE, {"is_verified": True, "is_partially_verified": True})[0] == "unverified"  # partial match
 assert v.classify(CODE, {"is_verified": True, "is_fully_verified": False})[0] == "unverified"
 assert v.classify(CODE, {})[0] == "unverified"
-# ARCH-POS-29: a contract whose linked library must be shown passes only when the explorer lists it (control, then one change)
+# ARCH-POS-0029: a contract whose linked library must be shown passes only when the explorer lists it (control, then one change)
 LIB = "0x" + "cd" * 20
 assert (
     v.classify(
@@ -37,7 +37,7 @@ assert (
 assert v.classify(CODE, VER0, shown=[LIB])[0] == "unverified"  # the library not listed
 assert v.classify(CODE, VER0)[0] == "verified"  # nothing to show
 assert v.classify(CODE, {"is_verified": True}, genesis=True)[0] == "genesis"
-# NET-EVM-14: a genesis account of ours passes only verified or with its expected runtime byte for byte
+# NET-EVM-0014: a genesis account of ours passes only verified or with its expected runtime byte for byte
 VER = {"is_verified": True, "is_partially_verified": False, "is_fully_verified": True}
 assert v.classify(CODE, {}, genesis=True, ours=CODE)[0] == v.GENESIS_OURS  # control: the expected code
 assert v.classify(CODE, VER, genesis=True, ours=CODE)[0] == v.GENESIS_OURS
@@ -124,7 +124,7 @@ assert v.COMPILES.search("Compiling 3 files with Solc 0.8.38") and not v.COMPILE
 )
 
 
-# explorer config (NET-EVM-12): a remote target names its explorer, else VERIFY_NOT_CONFIGURED
+# explorer config (NET-EVM-0012): a remote target names its explorer, else VERIFY_NOT_CONFIGURED
 def nc(net, env):
     try:
         v.config(net, env)

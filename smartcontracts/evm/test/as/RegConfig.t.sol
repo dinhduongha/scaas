@@ -208,7 +208,7 @@ contract RegConfigPlainTest is RegRows {
         _refusesReg(f, IOpenFactory.TokenKind.WRAPPED, c);
     }
 
-    /// The regulated ids are the factory's enum members 8-13 (CTR-GOV-16).
+    /// The regulated ids are the factory's enum members 8-13 (CTR-GOV-0016).
     function test_regulatedKindIds() public pure {
         assertEq(TokenStore.KIND_NORMAL_REGULATED, uint8(IOpenFactory.TokenKind.NORMAL_REGULATED));
         assertEq(TokenStore.KIND_WRAPPED_REGULATED, uint8(IOpenFactory.TokenKind.WRAPPED_REGULATED));

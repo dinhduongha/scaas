@@ -1,0 +1,8 @@
+### CLI-SGN-0050 — One PQZ seed per key class, version and token, and an opening KEM key per scoped record, all from the wallet seed and domain-separated
+- old: — · status: current · owner: yes · date: 2026-11-13 · normative: clients/signers-clientkeys.md#CLI-SGN-0050 · superseded-by: —
+
+**Rule.** (Summary; normative [signers-clientkeys.md](../clients/signers-clientkeys.md#CLI-SGN-0050).) `offchain-shared` seeds bind `chainUid` and always the version; `offchain-token` seeds bind `chainUid` and the token; the `registry` seed is unchanged; the opening KEM key is `HKDF(seed, "scaas.ua.kem.v1", "scaas.kem.pqz-opening[-token].1" ‖ ua ‖ chainUid [‖ token] ‖ be64(v), 96)` into ML-KEM-1024 and X25519; key handles carry their class.
+**Status.** SPECIFIED for `clientkeys`, `ua-rs` and every `ua-*`. UNAUDITED.
+**Why.** A mnemonic restores every class's key and opening KEM key; distinct derivations keep one class's exposure from reaching another.
+**Cost if wrong.** A seed shared across classes or tokens would carry an own-key token's accepted exposure to the shared or the registry key.
+**Source.** Owner rulings of 2026-11-13 (listed on CTR-PQZ-0037's Source line), here (9) questions 1-4 as proposed (the shared key bound to chainUid, one per holder per chain) and (10) Q8, Q9 agreed as proposed (the opening KEM key of the scoped record); spec `superpowers/specs/2026-11-13-pqz-three-keys.md` K3-0002, K3-0006b; reviews Fable `20261113-09-fable-fable5.2-high-spec-three-keys.md` (S-1 … S-19) and Codex `20261113-13-codex-gpt-6.1-sol-medium-spec-three-keys.md` (C-1 … C-6), kept outside the repository.

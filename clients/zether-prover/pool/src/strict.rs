@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-73's strict local verify for the ragequit circuits 16 and 17 (ZAP-36, ZAP-77; its one consumer `ua-rs`'s
-//! `poolVerifyRagequit`, ZAP-74): bytes in; the length, every scalar `< r` (the public inputs and the evaluations), every
+//! ZAP-0073's strict local verify for the ragequit circuits 16 and 17 (ZAP-0036, ZAP-0077; its one consumer `ua-rs`'s
+//! `poolVerifyRagequit`, ZAP-0074): bytes in; the length, every scalar `< r` (the public inputs and the evaluations), every
 //! point's encoding, curve, subgroup and identity, each failure returned at that check as `BadProof(check)`; then the
 //! reference verifier, which hashes the raw words and computes with the reduced values (`BadProof(Verify)`). Another
 //! `circuitId` is `UnsupportedCircuit`: a ragequit carries no external `cCp`, and the `cCp` and Σ / PoK point fixtures
@@ -42,7 +42,7 @@ pub enum VerifyError {
     BadProof(Check),
 }
 
-/// ZAP-70: 1,984 bytes plus 32 per committed value.
+/// ZAP-0070: 1,984 bytes plus 32 per committed value.
 pub fn proof_len(committed: usize) -> usize {
     1_984 + 32 * committed
 }
@@ -101,7 +101,7 @@ fn check_bytes(
         .ok_or(Check::Verify)
 }
 
-/// ZAP-73's strict entry: circuits 16 and 17 only, under the ragequit key `vk` of that `circuitId` (a key made by
+/// ZAP-0073's strict entry: circuits 16 and 17 only, under the ragequit key `vk` of that `circuitId` (a key made by
 /// `keys::preprocess_id` for it; any other key is `KeyMismatch`).
 pub fn verify_strict(
     vk: &VerifyingKey,

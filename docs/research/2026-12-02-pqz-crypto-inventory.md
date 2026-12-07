@@ -5,23 +5,23 @@
 An overview of every cryptographic primitive the PQZ token, the PQZ anonymity pool (watch-only O4) and, beside them, the
 classical Zether pool use, with the assumption each rests on. The normative definitions are in the documents linked per
 row; on any difference they win. Everything listed is `UNAUDITED` unless an AI audit round covers it at its current
-commit (ARCH-POS-14).
+commit (ARCH-POS-0014).
 
 ## 1. PQZ token (confidential balances)
 
 | Role | Primitive | Assumption | Source |
 |---|---|---|---|
-| Balance, credit and auditor-copy encryption | **MLWE-BFV-add**: additive-only module-LWE encryption with BFV-style encoding, implemented in `pqz-core` (no FHE library) | MLWE; IND-CPA only | [CTR-PQZ-02](../contracts/pq-zero-knowledge.md#CTR-PQZ-02) |
+| Balance, credit and auditor-copy encryption | **MLWE-BFV-add**: additive-only module-LWE encryption with BFV-style encoding, implemented in `pqz-core` (no FHE library) | MLWE; IND-CPA only | [CTR-PQZ-0002](../contracts/pq-zero-knowledge.md#CTR-PQZ-0002) |
 | Proofs over the ciphertexts (well-formed, range, conservation, key) | **PQZL**: lattice zero-knowledge proofs, LNP22 as built in LaZer, ABDLOP commitment | MSIS (knowledge soundness, binding), MLWE (hiding, zero knowledge) | [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) |
 | Second proof system | **PQZH**: Ligero over `F_q`, Merkle commitments | the hash as a random oracle | [PQZH transcript](../contracts/pq-zero-knowledge.md#pqzh-transcript) |
 | Fiat–Shamir transcripts, ids, digests | Keccak-256 (e.g. `SCAAS-PQZH-LIGERO-V1`, `proofSystemId`), SHAKE128 (the public matrix `A`), SHAKE256 (constants, prover randomness) | random oracle / collision resistance | same |
 | Amount memo | HKDF-SHA256 keystream (`PQZ/memo/v1`, the 32-byte `sendCounter` word, owner 2026-12-02) | PRF | `pqz-core/ffi/src/memo.rs` |
-| Key model | registry key `PRECOMPILE`; shared `OFFCHAIN` key with a sealed opening and holder-signed rollover; optional per-token `OFFCHAIN` key | the owner's three-key ruling | CTR-PQZ-41 and the three-key spec |
+| Key model | registry key `PRECOMPILE`; shared `OFFCHAIN` key with a sealed opening and holder-signed rollover; optional per-token `OFFCHAIN` key | the owner's three-key ruling | CTR-PQZ-0041 and the three-key spec |
 
 **The homomorphism.** MLWE-BFV-add is additively homomorphic only: `Enc(a) + Enc(b) = Enc(a + b)`. A transfer adds a
 credit to the receiver's ciphertext and subtracts from the sender's without decrypting; the PQZL proof shows the new
 ciphertexts are well formed and that the amounts balance. No ciphertext multiplication, so no relinearisation keys and
-no bootstrapping; CKKS (approximate, decryption leaks noise) and TFHE were rejected (CTR-PQZ-02). The plaintext is a
+no bootstrapping; CKKS (approximate, decryption leaks noise) and TFHE were rejected (CTR-PQZ-0002). The plaintext is a
 64-bit value as 16 base-16 digits in the low coefficients; `K_MAX` bounds how many credits an account takes between
 refreshes so the accumulated noise always decrypts (the noise budget).
 
@@ -33,7 +33,7 @@ least Kyber-512's (core-SVP block size β ≥ 450); the encryption without hints
 (`n2048-kmax1024`, `n2560-kmax16384`, `n2816-kmax65536`) are for customer chains.
 
 **Why the no-oracle rule.** IND-CPA lattice encryption gives no protection against chosen ciphertexts: about 288 crafted
-decryption queries recover the key. Hence ARCH-POS-13: nothing decrypts a ciphertext someone else chose and lets them
+decryption queries recover the key. Hence ARCH-POS-0013: nothing decrypts a ciphertext someone else chose and lets them
 learn anything about the result.
 
 **MSIS and MLWE in one line each.** MSIS: given a random public matrix `A` over the ring, find a short `z ≠ 0` with
@@ -45,14 +45,14 @@ block size the best known attack needs; the 2026-12-02 rerun (early audit PQL-1/
 
 | Role | Primitive | Assumption | Source |
 |---|---|---|---|
-| In-circuit hash: note tree, nullifiers, key chain `ask → ak → o → a`, memo pads | **Poseidon2 over `F_q`** in two instances: a Cauchy MDS matrix (`hashMatrix = 0`) and the Poseidon2 matrix (`= 1`); constants from SHAKE256 by label | one-way, PRF on a secret input, collision resistance | [pool hash note](2026-11-30-pqz-pool-hash.md), PQP-10 |
+| In-circuit hash: note tree, nullifiers, key chain `ask → ak → o → a`, memo pads | **Poseidon2 over `F_q`** in two instances: a Cauchy MDS matrix (`hashMatrix = 0`) and the Poseidon2 matrix (`= 1`); constants from SHAKE256 by label | one-way, PRF on a secret input, collision resistance | [pool hash note](2026-11-30-pqz-pool-hash.md), PQP-0010 |
 | Pool proofs (withdraw, ragequit, in-pool transfer, link) | PQZH (Ligero) over the pool relations, 31 opTags per set | as PQZH | `2026-11-30-pqz-anonymity-core.md`, `-verify.md` |
-| Payment KEM (private receiving) | **ML-KEM-1024 + X25519** hybrid, clients only | IND-CCA of the combination (broken only if both parts are) | PQP-80, ZAP-54 |
-| Delivery and creator-memo sealing | **AES-256-GCM-SIV**, zero nonce, single-use key, AAD with `chainUid` and the token | AEAD (nonce-misuse resistant) | PQP-81 |
-| Key tree: `poolSeed`, `fvkSeed`, `ivkSeed`, `ivkSeed_v`, the payment KEM root | labelled derivations (HKDF) from the BIP-39 seed | seed entropy; one-way and mutually separated outputs (assumptions A1–A5) | PQP-11, PQP-90 |
-| Signatures on payment requests and KEM records | the UA's own kind (section 4) | EUF-CMA | PQP-80 |
+| Payment KEM (private receiving) | **ML-KEM-1024 + X25519** hybrid, clients only | IND-CCA of the combination (broken only if both parts are) | PQP-0080, ZAP-0054 |
+| Delivery and creator-memo sealing | **AES-256-GCM-SIV**, zero nonce, single-use key, AAD with `chainUid` and the token | AEAD (nonce-misuse resistant) | PQP-0081 |
+| Key tree: `poolSeed`, `fvkSeed`, `ivkSeed`, `ivkSeed_v`, the payment KEM root | labelled derivations (HKDF) from the BIP-39 seed | seed entropy; one-way and mutually separated outputs (assumptions A1–A5) | PQP-0011, PQP-0090 |
+| Signatures on payment requests and KEM records | the UA's own kind (section 4) | EUF-CMA | PQP-0080 |
 
-What each view tier can and cannot compute is stated as guarantees G1–G6 under those assumptions (PQP-11), with a
+What each view tier can and cannot compute is stated as guarantees G1–G6 under those assumptions (PQP-0011), with a
 non-exhaustive list of known disclosures in the overview.
 
 **The point to watch:** Poseidon2 over our own field `F_q` is a parameter choice of ours. Its analysis is the pool hash
@@ -65,8 +65,8 @@ note above and the specs' review rounds; no outside cryptanalysis of these insta
 | Account balances | ElGamal on BLS12-381 | DDH in the BLS12-381 groups | [zether.md](../contracts/zether.md) |
 | Transfer proofs | Bulletproofs (range) and Σ-protocols, one merged MSM over EIP-2537 | discrete log | CTR-ZTH-* |
 | Pool proofs | PLONK (BLS12-381) and LegoGroth16 for the commitment link | pairing assumptions, trusted setup where stated | `2026-11-30-zether-anonymity-core.md` |
-| In-circuit hash | `hash2` with domain tags (`OWNER`, `NF`, `RHO`, `LEAF`, …) | as section 2 | ZAP-28 |
-| Payment KEM, sealing | the same ML-KEM-1024 + X25519 and AES-256-GCM-SIV, family 1 | as section 2 | ZAP-54, ZAP-55 |
+| In-circuit hash | `hash2` with domain tags (`OWNER`, `NF`, `RHO`, `LEAF`, …) | as section 2 | ZAP-0028 |
+| Payment KEM, sealing | the same ML-KEM-1024 + X25519 and AES-256-GCM-SIV, family 1 | as section 2 | ZAP-0054, ZAP-0055 |
 | Keys | EIP-2333 derivation | discrete log | [zether.md](../contracts/zether.md) |
 
 A quantum computer breaks Zether's confidentiality (and the pool's discrete-log parts) retroactively; PQZ exists for
@@ -120,14 +120,14 @@ empty context).
 
 Amounts are counted in **shielded units**. **Decimals** below are the shielded side's decimals,
 chosen per token and at most the underlying token's; `shieldScale = 10^(underlying decimals − decimals)` raw units make
-one shielded unit (CTR-ZTH-04, which PQZ takes as is). Example: an 18-decimal token with 6 decimals shielded has
+one shielded unit (CTR-ZTH-0004, which PQZ takes as is). Example: an 18-decimal token with 6 decimals shielded has
 `shieldScale = 10^12`.
 
 **Two figures per design.**
 
 | | PQZ | Zether |
 |---|---|---|
-| Total shielded supply of one token (the cap) | `maxShielded ≤ 2^62` ≈ 4.61·10^18 units (CTR-PQZ-17) | `maxDecryptableShielded ≤ 2^54` ≈ 1.80·10^16 units (CTR-ZTH-26) |
+| Total shielded supply of one token (the cap) | `maxShielded ≤ 2^62` ≈ 4.61·10^18 units (CTR-PQZ-0017) | `maxDecryptableShielded ≤ 2^54` ≈ 1.80·10^16 units (CTR-ZTH-0026) |
 | One transfer, at most | the sender's balance, so at most the cap: 2^62 units | the sender's balance, so at most the cap: 2^54 units |
 
 **In whole tokens, by decimals:**

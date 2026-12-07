@@ -5,14 +5,14 @@
 **Goal:** The owner decisions of 2026-10-11 on classical Zether, as merged into the spec on `main` (`5b9c423`, the
 `zetherTransferCompact` / `COMPACT` rename `de31eb1`, the per-entry storage table `e65ef59`): every `*_ZETHER` token
 fixes at `initialize`, through `OpenFactory` and `ConfidentialConfig`, a **disclosure mode** `BUNDLE | COMPACT`
-(CTR-ZTH-48) and an **auditor mode** `NONE | FULL | OPTIONAL` (CTR-ZTH-49); the transfer entries follow the mode
-(CTR-ZTH-38: `zetherTransfer` = the mode's default, `zetherTransferCompact` = commit-reveal everywhere,
+(CTR-ZTH-0048) and an **auditor mode** `NONE | FULL | OPTIONAL` (CTR-ZTH-0049); the transfer entries follow the mode
+(CTR-ZTH-0038: `zetherTransfer` = the mode's default, `zetherTransferCompact` = commit-reveal everywhere,
 `zetherTransferNoBundle` and `zetherTransferSingle` BUNDLE-only, `zetherTransferBundle` removed); the per-transfer
-auditor opt-out exists only under `OPTIONAL` (CTR-ZTH-42); the sender randomness `s` is derived from the seed and a
-fresh 16-byte **salt** published with the transfer (CTR-ZTH-30, closes G1/R7); commit-reveal stores a **sender memo**
-next to the commitment, so the sender opens its own transfer from its seed and contract storage alone (CTR-ZTH-50).
+auditor opt-out exists only under `OPTIONAL` (CTR-ZTH-0042); the sender randomness `s` is derived from the seed and a
+fresh 16-byte **salt** published with the transfer (CTR-ZTH-0030, closes G1/R7); commit-reveal stores a **sender memo**
+next to the commitment, so the sender opens its own transfer from its seed and contract storage alone (CTR-ZTH-0050).
 Both kinds (`NORMAL_ZETHER`, `WRAPPED_ZETHER`); relaying and the envelope binding unchanged except the entry
-selectors. PQ Zether (CTR-PQZ-19/23/24) stays spec only.
+selectors. PQ Zether (CTR-PQZ-0019/0023/0024) stays spec only.
 
 Owner decision (2026-10-11): on Zether and PQ Zether, (1) both disclosure modes are accepted, commit-reveal and
 bundle; (2) a token with an auditor and a token without one (full or none) are both accepted, configured when the
@@ -20,7 +20,7 @@ contract is created, which needs more implementation. The coordinator's later me
 spec; this plan implements the spec as merged (the readings in between — HASH-only COMMIT tokens, a dropped no-bundle
 entry, a two-value auditor mode, a `40·M` memo of `Y` points — are superseded and not built).
 
-**Architecture:** One implementation per kind serves every mode pair (CTR-ZTH-48: COMPACT is a subset of BUNDLE).
+**Architecture:** One implementation per kind serves every mode pair (CTR-ZTH-0048: COMPACT is a subset of BUNDLE).
 `ZetherStorage` gains `disclosureMode` and `auditorMode` in the verifier's slot (no field offset moves) and a `memos`
 mapping at its end; `ZetherLib.init` validates them (`BadDisclosureMode`, `BadAuditorMode`). The transfer payloads
 carry `salt(16)` right after `be32(provedSendCounter)`, and a commit-reveal payload ends with the memo
@@ -41,11 +41,11 @@ from calldata, to `s`, amounts, `R`, `SENDER_S` and every `SENDER_CP` opening.
 `clients/zether-prover` (arkworks 0.5, `hkdf` 0.12, `cargo test`, `wasm-smoke.sh`); `scaas-node` e2e (anvil) as the
 deploy check.
 
-**Spec (normative, on `main`):** `docs/contracts/zether.md` CTR-ZTH-30, -38, -42, -48, -49, -50, §7 (480-byte header),
-§9/§11 payloads, §14 "who can open what", §19 gas, §21 interface; `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-19, -23, -24
-(spec only, no code); `docs/contracts/token-wrappers.md` CTR-TOK-25 (`ConfidentialConfig`);
+**Spec (normative, on `main`):** `docs/contracts/zether.md` CTR-ZTH-0030, -0038, -0042, -0048, -0049, -0050, §7 (480-byte header),
+§9/§11 payloads, §14 "who can open what", §19 gas, §21 interface; `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-0019, -0023, -0024
+(spec only, no code); `docs/contracts/token-wrappers.md` CTR-TOK-0025 (`ConfidentialConfig`);
 `docs/research/zether-disclosure.md` (status block: R3 by FULL, G1/R7 by the salt, §7 by the memo, R6 open);
-`docs/decisions.md` (CTR-ZTH-48/49/50 entries); TODO.md P3b row; HANDOFF.md.
+`docs/decisions.md` (CTR-ZTH-0048/0049/0050 entries); TODO.md P3b row; HANDOFF.md.
 
 **Base:** `main` at `a21a17c` (P3 merged `dc9d219`, P4 merged `ebacaac`, spec merge `5b9c423`, renames `de31eb1`,
 `e65ef59`; 1001 forge tests, 53 prover tests). P4 is merged, so there is nothing to rebase onto: the executor branches
@@ -90,12 +90,12 @@ Every block below was applied to a scratch worktree from `main` and run green: f
 - **The salt and the memo are signed.** Header words 13/14 carry them; a salt or memo changed after proving, a memo of
   the wrong length, or a memo on a non-commit form is refused (`test_memoAndSaltBoundByTheProof`,
   `test_statementHeaderCarriesChainUid`, S3 `_checkMemo`); Rust and Solidity build the same 480 bytes (S3 vectors).
-- **Storage per form** (CTR-ZTH-38): `R` (salt first) for `zetherTransfer` on BUNDLE and for the single format;
+- **Storage per form** (CTR-ZTH-0038): `R` (salt first) for `zetherTransfer` on BUNDLE and for the single format;
   `keccak256(R)` + memo for commit-reveal (one slot + the memo, `TransferBundles(R)`); nothing for no-bundle
   (`_bundleForms`, `_compactForms`, `_hashForm`, `test_disclosureHashMode` reads slots 9/10/11).
 - **Disclosure on every stored form**, all four openings, both kinds; commit-reveal opens with the event's `R` and with
   the `R` the sender rebuilds (`_openAll`, `_hashForm`, `test_s3Disclosure*`).
-- **Sender recovery from storage alone** (CTR-ZTH-50): `recover_from_storage_alone` (both curves, M = 3, a tampered
+- **Sender recovery from storage alone** (CTR-ZTH-0050): `recover_from_storage_alone` (both curves, M = 3, a tampered
   memo, another chain, a missing key), `recover_an_opt_out` (the flag), `recover_a_record_and_calldata` (BSGS),
   `two_builds_at_one_counter_differ`, `s_inputs` (chainUid, salt, token, counter, sender, key; nothing else).
 - **Nothing else moves:** the envelope binding, the allowlist shape (same slots, `zetherTransferCompact` in place of
@@ -118,7 +118,7 @@ Every block below was applied to a scratch worktree from `main` and run green: f
   slots 9/10 of `scaas.zether` (the HASH test reads them); `memos` is slot 11. `transferEntry` returns `R`, or
   `keccak256(R) ‖ memo`, or nothing (spec §14); there is no separate memo view.
 - **M4 — The record carries the salt.** `R = salt ‖ B_1 ‖ … ‖ B_M` is stored (BUNDLE, single), hashed (commit-reveal)
-  and emitted (`TransferBundles`), as CTR-ZTH-38's definition and CTR-ZTH-30 ("the stored record `R`, the commitment")
+  and emitted (`TransferBundles`), as CTR-ZTH-0038's definition and CTR-ZTH-0030 ("the stored record `R`, the commitment")
   say; the `e65ef59` table cell "`keccak256(B_1 ‖ … ‖ B_M)`" is read as shorthand for `keccak256(R)` (open question).
   Without the salt in `R`, a full record would not let the sender rebuild `s` from storage (§14 table).
 - **M5 — Entries and forms.** The stored form stays the statement's `opTag` (`…/HASH`, `…/BUNDLE`, `…/NONE` strings
@@ -142,11 +142,11 @@ Every block below was applied to a scratch worktree from `main` and run green: f
 - **M10 — `ZetherDisclosure`.** The caller passes `R` (salt first); a token record whose length is not `16 + 4P·M` is a
   commitment (`49 + 40·M` is odd, `16 + 4P·M` even) checked against `keccak256(R)`; leg `j` is read at `16 + 4P·j`.
 - **M11 — The registry keeps the key.** `UniversalAccountRegistry` stores `encodedY` and exposes `keyOf(ua)`: the
-  CTR-ZTH-50 recovery takes `Y_tj` "from the registry", and the built registry kept only `keyLength` (`UA =
+  CTR-ZTH-0050 recovery takes `Y_tj` "from the registry", and the built registry kept only `keyLength` (`UA =
   keccak256(Y)` cannot be inverted). Cost at registration: +67 k (bn254, 3 slots) / +112 k (BLS12-381, 5 slots), `test_registerGas`.
-- **M12 — The prover.** `seed_zether` (the IKM of CTR-ZTH-30/50) is the account's confidential key `x` (an `{x}` key has
+- **M12 — The prover.** `seed_zether` (the IKM of CTR-ZTH-0030/0050) is the account's confidential key `x` (an `{x}` key has
   no wallet seed; `x` is a function of it); `s = HKDF-SHA256(x, "ZTX/s/v2" ‖ chainUid ‖ token ‖ fromUA ‖
-  be32(sendCounter) ‖ salt, L = 64) mod r`, the salt re-drawn on `s = 0`; memo key / keystream / flags as CTR-ZTH-50.
+  be32(sendCounter) ‖ salt, L = 64) mod r`, the salt re-drawn on `s = 0`; memo key / keystream / flags as CTR-ZTH-0050.
   Requests take `disclosureMode` (`bundle` default | `compact`) and `auditorMode` (`none` | `full` | `optional`,
   checked against `yAud` when given); `proveTransferMulti` defaults to the token's default form and always emits
   `zetherTransfer` for it (`zetherTransferCompact` only for commit-reveal asked on a BUNDLE token); `proveTransfer`
@@ -258,7 +258,7 @@ index 70450ea..5fe1efa 100644
  /// `zetherTransferSingle` — a direct call has no outer fee; relayed, the same bytes are the envelope's `data`.
  const TRANSFER_SINGLE: &str = "zetherTransferSingle(bytes,bytes,bytes,bytes32)";
  
--/// `zetherTransfer` (HASH), `zetherTransferBundle`, `zetherTransferNoBundle` (CTR-ZTH-38).
+-/// `zetherTransfer` (HASH), `zetherTransferBundle`, `zetherTransferNoBundle` (CTR-ZTH-0038).
 -fn transfer_multi_sig(mode: TransferMode) -> &'static str {
 +fn opt_str<'a>(v: &'a Value, k: &str) -> R<Option<&'a str>> {
 +    match v.get(k).filter(|x| !x.is_null()) {
@@ -267,7 +267,7 @@ index 70450ea..5fe1efa 100644
 +    }
 +}
 +
-+/// The token's `disclosureMode()` (CTR-ZTH-48): `"bundle"` (the default) or `"compact"` (commit-reveal only).
++/// The token's `disclosureMode()` (CTR-ZTH-0048): `"bundle"` (the default) or `"compact"` (commit-reveal only).
 +fn compact_token(v: &Value) -> R<bool> {
 +    match opt_str(v, "disclosureMode")? {
 +        None | Some("bundle") => Ok(false),
@@ -277,7 +277,7 @@ index 70450ea..5fe1efa 100644
 +}
 +
 +/// `yAud` (absent or null: the auditor left out, every `C_aud = O`), checked against the token's `auditorMode()`
-+/// when the request names it (CTR-ZTH-42): `"full"` needs it, `"none"` refuses it, `"optional"` takes either; the
++/// when the request names it (CTR-ZTH-0042): `"full"` needs it, `"none"` refuses it, `"optional"` takes either; the
 +/// token would revert `AuditorRequired` / `AuditorForbidden` after the proving work.
 +fn y_aud<C: ZCurve>(v: &Value) -> R<G<C>> {
 +    let y = if v.get("yAud").is_some_and(|x| !x.is_null()) { point::<C>(v, "yAud")? } else { G::<C>::zero() };
@@ -289,7 +289,7 @@ index 70450ea..5fe1efa 100644
 +    }
 +}
 +
-+/// The entry of a stored form (CTR-ZTH-38): `zetherTransfer` is the token's default (BUNDLE, or commit-reveal on a
++/// The entry of a stored form (CTR-ZTH-0038): `zetherTransfer` is the token's default (BUNDLE, or commit-reveal on a
 +/// COMPACT token), `zetherTransferCompact` commit-reveal on every token, `zetherTransferNoBundle` NONE.
 +fn transfer_multi_sig(mode: TransferMode, compact: bool) -> &'static str {
      match mode {
@@ -329,12 +329,12 @@ index 70450ea..5fe1efa 100644
 -/// `recipients`: `[{"yTo", "amount"}, …]` (decoys with amount 0), `mode`: `hash` (default) | `bundle` | `none`.
 -/// `yAud` absent or null leaves the auditor out (statement `Y_a = O`, every `C_aud = O`): required on a token
 -/// without auditor, the sender's choice on one with it (Z12); the same holds for `proveTransfer`.
--/// Relayed like the single format (`envelopeBinding`, CTR-ZTH-34).
+-/// Relayed like the single format (`envelopeBinding`, CTR-ZTH-0034).
 +/// `recipients`: `[{"yTo", "amount"}, …]` (decoys with amount 0); `mode`, the stored form: `bundle` | `compact` |
 +/// `none`, by default the token's (`disclosureMode` `"bundle"`, the default: `bundle`; `"compact"`: `compact`, the only
 +/// form it takes), so the calldata calls `zetherTransfer` unless a gas-saving form is asked for. `yAud` absent or null leaves the auditor out (statement `Y_a = O`, every `C_aud = O`): required on a token
 +/// without auditor, refused on a `FULL` one, the sender's choice on an `OPTIONAL` one (`auditorMode`, checked when
-+/// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-34).
++/// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-0034).
  pub fn prove_transfer_multi_json<C: ZCurve, Rn: RngCore + CryptoRng>(gens: &Gens<C>, v: &Value, rng: &mut Rn) -> R<Value> {
      let k = key::<C>(v)?;
      let h = header(v, 0, [0; 20], false)?;
@@ -381,7 +381,7 @@ index 70450ea..5fe1efa 100644
      Ok(out)
  }
  
-+/// Recovery of one of the sender's transfers from its key and chain data only (CTR-ZTH-30, CTR-ZTH-50; disclosure
++/// Recovery of one of the sender's transfers from its key and chain data only (CTR-ZTH-0030, CTR-ZTH-0050; disclosure
 +/// review G1/R7): no amount, recipient or log remembered. The source is either
 +/// - `entry` = `transferEntry(entryRef)` with `sendCounter` (the sender walks `0 … sendCounter(fromUA) − 1`): the record
 +///   `R` (BUNDLE, single) or `keccak256(R) ‖ memo` (commit-reveal). A memo gives the amounts and the recipient UAs;
@@ -650,9 +650,9 @@ index 903f389..fc5b906 100644
      Unwrap([u8; 32]),
  }
  
--/// The 416-byte statement header (zether.md §7): `chainUid` is word 3 (CTR-ZTH-36).
-+/// The 480-byte statement header (zether.md §7): `chainUid` is word 3 (CTR-ZTH-36), the build salt word 13
-+/// (`16 zero bytes ‖ salt`, CTR-ZTH-30), `memoHash` word 14 (`keccak256(memo)` on commit-reveal, CTR-ZTH-50; else 0).
+-/// The 416-byte statement header (zether.md §7): `chainUid` is word 3 (CTR-ZTH-0036).
++/// The 480-byte statement header (zether.md §7): `chainUid` is word 3 (CTR-ZTH-0036), the build salt word 13
++/// (`16 zero bytes ‖ salt`, CTR-ZTH-0030), `memoHash` word 14 (`keccak256(memo)` on commit-reveal, CTR-ZTH-0050; else 0).
  #[derive(Clone, Debug, PartialEq, Eq)]
  pub struct Header {
      pub chain_id: u64,
@@ -724,7 +724,7 @@ index 903f389..fc5b906 100644
          b
      }
  
-+    /// The record the token stores, `R = salt ‖ Y_t ‖ C_out ‖ D_out ‖ C_aud` (CTR-ZTH-38).
++    /// The record the token stores, `R = salt ‖ Y_t ‖ C_out ‖ D_out ‖ C_aud` (CTR-ZTH-0038).
 +    pub fn record(&self) -> Vec<u8> {
 +        let mut b = self.header.salt.to_vec();
 +        b.extend(cat::<C>(&[&self.y_t, &self.c_out, &self.d_out, &self.c_aud]));
@@ -752,7 +752,7 @@ index 903f389..fc5b906 100644
 -    d.update(encode_point::<C>(y_to));
 -    d.update(v.to_be_bytes());
 -    Fr::<C>::from_be_bytes_mod_order(&d.finalize())
-+/// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-30, CTR-ZTH-50).
++/// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-0030, CTR-ZTH-0050).
 +fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
 +    [tag, &h.chain_uid, &h.token, from_ua, &be32_u64(h.send_counter), salt].concat()
 +}
@@ -765,7 +765,7 @@ index 903f389..fc5b906 100644
 +    ikm.zeroize();
 +}
 +
-+/// The transfer randomness `s` (CTR-ZTH-30): `OKM mod r`, `OKM = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token
++/// The transfer randomness `s` (CTR-ZTH-0030): `OKM mod r`, `OKM = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token
 +/// ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`. The salt (16 fresh random bytes per build, re-drawn on `s = 0`) and
 +/// `sendCounter` are on chain, so the sender rebuilds `s` from its key and chain data alone, remembers no amount, and two
 +/// builds at one counter (a retry after a failed transaction) never share `s` (which would leak `v1 − v2` through
@@ -778,7 +778,7 @@ index 903f389..fc5b906 100644
 +    s
 +}
 +
-+/// A fresh salt whose `s` is not 0 (CTR-ZTH-30: re-drawn on 0), and that `s`.
++/// A fresh salt whose `s` is not 0 (CTR-ZTH-0030: re-drawn on 0), and that `s`.
 +fn draw_salt<C: ZCurve, R: RngCore>(x: &Fr<C>, h: &Header, from_ua: &[u8; 32], rng: &mut R) -> ([u8; 16], Fr<C>) {
 +    loop {
 +        let mut salt = [0u8; 16];
@@ -790,7 +790,7 @@ index 903f389..fc5b906 100644
 +    }
 +}
 +
-+/// Length of the sender memo of `m` legs: `17 + 40·m` (CTR-ZTH-50).
++/// Length of the sender memo of `m` legs: `17 + 40·m` (CTR-ZTH-0050).
 +pub fn memo_len(m: usize) -> usize {
 +    17 + 40 * m
 +}
@@ -806,7 +806,7 @@ index 903f389..fc5b906 100644
 +    ks
 +}
 +
-+/// The sender memo (CTR-ZTH-50): `salt ‖ ((flags ‖ (be8(v_j) ‖ toUA_j)_j) XOR ks)`, `flags` bit0 = the auditor included.
++/// The sender memo (CTR-ZTH-0050): `salt ‖ ((flags ‖ (be8(v_j) ‖ toUA_j)_j) XOR ks)`, `flags` bit0 = the auditor included.
 +/// The token stores it next to the commitment; with it, the key and `sendCounter` the sender rebuilds every bundle from
 +/// storage alone (the recipients' keys from the registry). No MAC: a wrong key or a tampered memo rebuilds a record that
 +/// misses the commitment.
@@ -1026,9 +1026,9 @@ index f737e67..eda3fe2 100644
  
  #[test]
  fn entry_point_selectors_match_the_spec() {
--    // CTR-ZTH-45: the zether-prefixed names; the multi-recipient HASH transfer is `zetherTransfer`, the single format
+-    // CTR-ZTH-0045: the zether-prefixed names; the multi-recipient HASH transfer is `zetherTransfer`, the single format
 -    // `zetherTransferSingle` (same four arguments, no outer fee on a direct call).
-+    // CTR-ZTH-45: the zether-prefixed names; the multi-recipient default is `zetherTransfer`, commit-reveal
++    // CTR-ZTH-0045: the zether-prefixed names; the multi-recipient default is `zetherTransfer`, commit-reveal
 +    // `zetherTransferCommit`, the single format `zetherTransferSingle` (same four arguments, no outer fee on a direct call).
      assert_eq!(hex::encode(selector("zetherTransfer(bytes,bytes,bytes,bytes32)")), "d228e5c0");
      assert_eq!(hex::encode(selector("zetherTransferSingle(bytes,bytes,bytes,bytes32)")), "4d2e578f");
@@ -1113,7 +1113,7 @@ index 51d2d61..e1b7881 100644
  }
  
 -/// K1: `s` is chain-specific — the same transfer on a re-created chain (same chainId, other chainUid) never reuses it.
-+/// CTR-ZTH-30: `s` depends on the chain (K1: a re-created chain keeps chainId and the CREATE2 token address), the
++/// CTR-ZTH-0030: `s` depends on the chain (K1: a re-created chain keeps chainId and the CREATE2 token address), the
 +/// salt (a retry at the same counter), the token, the sender, the counter and the key — and on nothing else: not on
 +/// the amounts, the recipients, the fee or the binding (so the sender rebuilds it from its key and chain data alone).
  #[test]
@@ -1143,7 +1143,7 @@ index 51d2d61..e1b7881 100644
 +    assert_eq!(derive_s::<Bn254>(&x, &h, &ua, &salt), base, "chainId, accSeq, fee, beneficiary, binding, the header fields are not inputs (the salt argument is)");
 +}
 +
-+/// CTR-ZTH-50: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
++/// CTR-ZTH-0050: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
 +#[test]
 +fn memo_roundtrip() {
 +    let (x, ua, salt) = (Fr::<Bn254>::from(7u64), [0x77u8; 32], [0x5a; 16]);
@@ -1193,9 +1193,9 @@ index a530897..dba04fa 100644
 - [ ] **Step 2: `tests/recover.rs`** (new):
 
 ```rust
-//! CTR-ZTH-30 / CTR-ZTH-50: `s`, the amounts and every bundle of a transfer from the sender's key and chain data alone
+//! CTR-ZTH-0030 / CTR-ZTH-0050: `s`, the amounts and every bundle of a transfer from the sender's key and chain data alone
 //! (`recoverTransfer`): from storage (no logs; the commitment and its memo, or the stored record) or from calldata; a
-//! fresh salt per build; the token's modes in a request (`disclosureMode`, `auditorMode`, CTR-ZTH-38/48/49).
+//! fresh salt per build; the token's modes in a request (`disclosureMode`, `auditorMode`, CTR-ZTH-0038/0048/0049).
 
 use serde_json::{json, Value};
 use zether_prover::api::call;
@@ -1419,7 +1419,7 @@ index c6230f9..57f24f4 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,7 +1,7 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
 -  "NormalToken": 22986,
 -  "WrappedToken": 30044,
 -  "NormalZetherToken": 30667,
@@ -1436,8 +1436,8 @@ index 5ccd681..31f5bd1 100644
 @@ -23,12 +23,18 @@ interface IFactoryToken {
  
      /// @notice `*_ZETHER` kinds only; every other kind requires it empty. `maxShielded` (the total cap, `≤ 2^54`) and
-     ///         `confidentialFee` (the inner fee, `< 2^64` and `< maxShielded`) are per token (CTR-ZTH-04, CTR-ZTH-05).
-+    ///         The two modes are fixed for the token's life (CTR-ZTH-38, CTR-ZTH-42): `disclosureMode` 0 `BUNDLE` (the
+     ///         `confidentialFee` (the inner fee, `< 2^64` and `< maxShielded`) are per token (CTR-ZTH-0004, CTR-ZTH-0005).
++    ///         The two modes are fixed for the token's life (CTR-ZTH-0038, CTR-ZTH-0042): `disclosureMode` 0 `BUNDLE` (the
 +    ///         default: every transfer entry, the bundle one by default) or 1 `COMMIT` (the hash entry only);
 +    ///         `auditorMode` 0 `NONE` (no key, every `C_aud = O`), 1 `FULL` (key, every transfer includes the auditor)
 +    ///         or 2 `OPTIONAL` (key, the sender may leave the auditor out per transfer). `ZetherTypes` names the values.
@@ -1451,7 +1451,7 @@ index 5ccd681..31f5bd1 100644
 +        uint8 auditorMode;
      }
  
-     /// @notice CTR-TOK-25. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
+     /// @notice CTR-TOK-0025. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
 diff --git a/smartcontracts/evm/src/metatx/MetaTokenBase.sol b/smartcontracts/evm/src/metatx/MetaTokenBase.sol
 index f4296d0..697d3b2 100644
 --- a/smartcontracts/evm/src/metatx/MetaTokenBase.sol
@@ -1474,7 +1474,7 @@ index 6f84a1b..c9f066d 100644
      function keyLengthOf(ZetherTypes.UA ua) external view returns (uint256);
  
 +    /// @notice `encodedY` of a registered UA (empty otherwise): the recipient keys of a sender's storage-only recovery
-+    ///         (zether.md CTR-ZTH-50).
++    ///         (zether.md CTR-ZTH-0050).
 +    function keyOf(ZetherTypes.UA ua) external view returns (bytes memory);
 +
      /// @notice Thông điệp PoP mà `account` phải ký cho `encodedY`.
@@ -1488,7 +1488,7 @@ index 583be9f..666c84e 100644
          uint16 keyLength;
          address linked;
          bytes authData;
-+        /// @dev `encodedY`: a sender rebuilds its commit-reveal record from the memo's recipient UAs (zether.md CTR-ZTH-50).
++        /// @dev `encodedY`: a sender rebuilds its commit-reveal record from the memo's recipient UAs (zether.md CTR-ZTH-0050).
 +        bytes key;
      }
  
@@ -1523,10 +1523,10 @@ index 4293ce8..1d78b4f 100644
  ///
  /// nên mở nó là chứng minh số tiền, và nó ràng buộc TUYỆT ĐỐI vào đúng giao dịch đó.
 -/// Chi phí lúc chuyển: token lưu bản ghi để mở on-chain — bundle đầy đủ (định dạng một người nhận, mode BUNDLE,
--/// 4 điểm mỗi leg), một slot hash (mode HASH), hoặc không gì (mode NONE: chỉ off-chain), CTR-ZTH-14/38.
+-/// 4 điểm mỗi leg), một slot hash (mode HASH), hoặc không gì (mode NONE: chỉ off-chain), CTR-ZTH-0014/0038.
 +/// Chi phí lúc chuyển: token lưu bản ghi để mở on-chain — `R = salt ‖ B_1 ‖ … ‖ B_M` đầy đủ (định dạng một người nhận,
-+/// mode BUNDLE, 4 điểm mỗi leg), một slot hash cộng memo người gửi (commit-reveal, CTR-ZTH-50), hoặc không gì (mode
-+/// NONE: chỉ off-chain), CTR-ZTH-14/38.
++/// mode BUNDLE, 4 điểm mỗi leg), một slot hash cộng memo người gửi (commit-reveal, CTR-ZTH-0050), hoặc không gì (mode
++/// NONE: chỉ off-chain), CTR-ZTH-0014/0038.
  interface ITransferDisclosure {
      /// Ba đường mở, ba chủ thể khác nhau. Giữ cả ba — mỗi cái giải một tình huống
      /// tranh chấp mà hai cái kia không giải được.
@@ -1557,35 +1557,35 @@ index 331271e..fd221d5 100644
      error RollOverExpired(uint256 validUntilBlock);
      error PendingSeqMismatch(uint256 expected, uint256 got);
      error ZeroRecipient();
--    /// @notice With the token's auditor on, every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-42).
-+    /// @notice `OPTIONAL` auditor: every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-42).
+-    /// @notice With the token's auditor on, every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-0042).
++    /// @notice `OPTIONAL` auditor: every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-0042).
      error AuditorLegsMixed();
 +    /// @notice `FULL` auditor: a transfer left the auditor out (some `C_aud_j = O`).
 +    error AuditorRequired();
 +    /// @notice `NONE` auditor: a transfer carries an auditor leg (some `C_aud_j ≠ O`).
 +    error AuditorForbidden();
-+    /// @notice A `COMPACT` token refuses `zetherTransferNoBundle` and `zetherTransferSingle` (CTR-ZTH-48).
++    /// @notice A `COMPACT` token refuses `zetherTransferNoBundle` and `zetherTransferSingle` (CTR-ZTH-0048).
 +    error TransferEntryDisabled(uint8 disclosureMode);
-+    /// @notice `ConfidentialConfig.disclosureMode` is neither BUNDLE nor COMPACT (CTR-ZTH-48).
++    /// @notice `ConfidentialConfig.disclosureMode` is neither BUNDLE nor COMPACT (CTR-ZTH-0048).
 +    error BadDisclosureMode(uint8 mode);
-+    /// @notice `ConfidentialConfig.auditorMode` unknown, FULL or OPTIONAL without a key, or NONE with one (CTR-ZTH-49).
++    /// @notice `ConfidentialConfig.auditorMode` unknown, FULL or OPTIONAL without a key, or NONE with one (CTR-ZTH-0049).
 +    error BadAuditorMode(uint8 mode);
-     /// @notice A `ConfidentialConfig` the token refuses (CTR-ZTH-04, CTR-ZTH-26).
+     /// @notice A `ConfidentialConfig` the token refuses (CTR-ZTH-0004, CTR-ZTH-0026).
      error BadInit();
      /// @notice `zetherWrapShield`: the public-equivalent of the deposit is not a whole number of shielded units.
 @@ -83,8 +93,13 @@ interface IZetherToken {
      function shieldScale() external view returns (uint256);
-     /// @notice The inner fee, `< 2^64` and `< maxDecryptableShielded`; never a function of `v` (CTR-ZTH-07).
+     /// @notice The inner fee, `< 2^64` and `< maxDecryptableShielded`; never a function of `v` (CTR-ZTH-0007).
      function confidentialFee() external view returns (uint256);
--    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty when off (CTR-ZTH-09).
-+    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty exactly when `auditorMode()` is `NONE` (CTR-ZTH-09).
+-    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty when off (CTR-ZTH-0009).
++    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty exactly when `auditorMode()` is `NONE` (CTR-ZTH-0009).
      function auditorKey() external view returns (bytes memory);
 +    /// @notice `NONE`, `FULL` (every transfer includes the auditor) or `OPTIONAL` (the sender's choice per transfer).
 +    function auditorMode() external view returns (ZetherTypes.AuditorMode);
 +    /// @notice `BUNDLE` (`zetherTransfer` stores the record; `zetherTransferCompact`, `zetherTransferNoBundle` save gas)
 +    ///         or `COMPACT` (`zetherTransfer` and `zetherTransferCompact` are commit-reveal; no-bundle and single refused).
 +    function disclosureMode() external view returns (ZetherTypes.DisclosureMode);
-     /// @notice The canonical `ZetherDisclosure` (stateless, shared), an implementation immutable (CTR-ZTH-43).
+     /// @notice The canonical `ZetherDisclosure` (stateless, shared), an implementation immutable (CTR-ZTH-0043).
      function disclosure() external view returns (ITransferDisclosure);
      function verifier() external view returns (IZetherVerifier);
 @@ -93,8 +108,8 @@ interface IZetherToken {
@@ -1595,16 +1595,16 @@ index 331271e..fd221d5 100644
 -    /// @notice Raw record of `entryRef` for `disclosure()`: `B_1 ‖ … ‖ B_M` (single format, BUNDLE), the 32-byte hash
 -    ///         (HASH), empty (NONE, unknown). `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j`.
 +    /// @notice Raw record of `entryRef` for `disclosure()`: `R = salt ‖ B_1 ‖ … ‖ B_M` (BUNDLE, the single format),
-+    ///         `keccak256(R) ‖ memo` (commit-reveal, CTR-ZTH-50), empty (NONE, unknown). `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j`.
++    ///         `keccak256(R) ‖ memo` (commit-reveal, CTR-ZTH-0050), empty (NONE, unknown). `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j`.
      function transferEntry(bytes32 entryRef) external view returns (bytes memory);
      /// @notice Σ of every `acc` and `pending` exponent (shielded units); `totalSupply()` counts public units only.
      function totalShielded() external view returns (uint256);
 @@ -123,14 +138,18 @@ interface IZetherToken {
  
-     /// @notice Burns `amount · shieldScale` public units of the caller; `pending[ua] += [amount]G` (CTR-ZTH-35).
+     /// @notice Burns `amount · shieldScale` public units of the caller; `pending[ua] += [amount]G` (CTR-ZTH-0035).
      function zetherShield(bytes calldata encodedY, uint256 amount) external;
--    /// @notice `M` recipients, one proof; stores the hash of the bundles (HASH, the default, CTR-ZTH-38).
-+    /// @notice `M` recipients, one proof, the token's default (CTR-ZTH-38): the record stored (BUNDLE) on a `BUNDLE`
+-    /// @notice `M` recipients, one proof; stores the hash of the bundles (HASH, the default, CTR-ZTH-0038).
++    /// @notice `M` recipients, one proof, the token's default (CTR-ZTH-0038): the record stored (BUNDLE) on a `BUNDLE`
 +    ///         token, commit-reveal (HASH: the commitment and the sender memo stored, the record in `TransferBundles`) on
 +    ///         a `COMPACT` token.
      function zetherTransfer(bytes calldata payload, bytes calldata proof, bytes calldata authSig, ZetherTypes.UA beneficiary)
@@ -1686,7 +1686,7 @@ index ee4adf9..d25cfe9 100644
 --- a/smartcontracts/evm/src/zether/ZetherLayer.sol
 +++ b/smartcontracts/evm/src/zether/ZetherLayer.sol
 @@ -16,7 +16,8 @@ import {ZetherLib} from "./ZetherLib.sol";
- /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only (`ZetherSafety`, CTR-ZTH-02). A layer over the
+ /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only (`ZetherSafety`, CTR-ZTH-0002). A layer over the
  ///         public ERC-20 balance: `zetherShield` burns public units, `zetherUnshield` mints them; the confidential layer
  ///         keeps no underlying of its own. The registry and the disclosure contract are implementation immutables; the
 -///         verifier (the curve) and the auditor key are chosen at creation. Every entry point is `nonReentrant`.
@@ -1714,7 +1714,7 @@ index ee4adf9..d25cfe9 100644
  
 @@ -81,16 +84,17 @@ abstract contract ZetherLayer is MetaTokenBase, IZetherToken {
  
-     // ------------------------------------------------------------------ transfer (CTR-ZTH-37, CTR-ZTH-38)
+     // ------------------------------------------------------------------ transfer (CTR-ZTH-0037, CTR-ZTH-0038)
  
 +    /// @notice The token's default: the record stored (`BUNDLE` token) or commit-reveal (`COMPACT` token).
      function zetherTransfer(bytes calldata payload, bytes calldata proof, bytes calldata authSig, ZetherTypes.UA beneficiary)
@@ -1763,10 +1763,10 @@ index a73db32..ae7e54e 100644
 -        /// @dev `B_1 ‖ … ‖ B_M` (single format, BUNDLE); NONE writes nothing.
 +        /// @dev The record `R = salt ‖ B_1 ‖ … ‖ B_M` (BUNDLE, the single format); NONE writes nothing.
          mapping(bytes32 => bytes) entries;
--        /// @dev HASH: `keccak256(B_1 ‖ … ‖ B_M)` in one slot (CTR-ZTH-38).
-+        /// @dev Commit-reveal (HASH): `keccak256(R)` in one slot (CTR-ZTH-38).
+-        /// @dev HASH: `keccak256(B_1 ‖ … ‖ B_M)` in one slot (CTR-ZTH-0038).
++        /// @dev Commit-reveal (HASH): `keccak256(R)` in one slot (CTR-ZTH-0038).
          mapping(bytes32 => bytes32) entryHashes;
-+        /// @dev Next to every commitment: the sender memo (CTR-ZTH-50), as given.
++        /// @dev Next to every commitment: the sender memo (CTR-ZTH-0050), as given.
 +        mapping(bytes32 => bytes) memos;
      }
  
@@ -1784,7 +1784,7 @@ index a73db32..ae7e54e 100644
          bytes statement;
          uint256 fee;
          uint64 sendCounter;
-+        /// @dev The payload's salt (CTR-ZTH-30, header word 13) and, on commit-reveal, `keccak256(memo)` (CTR-ZTH-50,
++        /// @dev The payload's salt (CTR-ZTH-0030, header word 13) and, on commit-reveal, `keccak256(memo)` (CTR-ZTH-0050,
 +        ///      header word 14); both 0 for an unshield.
 +        bytes16 salt;
 +        bytes32 memoHash;
@@ -1800,16 +1800,16 @@ index a73db32..ae7e54e 100644
 +    uint256 private constant S_PTS = 80;
 +    uint256 private constant M_PTS = 112;
      uint256 private constant MAX_TOTAL_SHIELDED = 1 << 54;
-     /// @dev `2^n_v` (n_v = 64, CTR-ZTH-18): the bound of `confidentialFee`.
+     /// @dev `2^n_v` (n_v = 64, CTR-ZTH-0018): the bound of `confidentialFee`.
      uint256 private constant VALUE_BOUND = 1 << 64;
 @@ -120,7 +135,9 @@ library ZetherLib {
      // ------------------------------------------------------------------ init
  
-     /// @notice The kind's `_init` (dev chains only, CTR-ZTH-02): verifier, scale, cap `≤ 2^54`, inner fee `< 2^64` and
+     /// @notice The kind's `_init` (dev chains only, CTR-ZTH-0002): verifier, scale, cap `≤ 2^54`, inner fee `< 2^64` and
 -    ///         `< cap`, auditor key empty or a valid point `≠ O` of the verifier's curve; `cap · scale` must not overflow.
 +    ///         `< cap`, auditor key empty or a valid point `≠ O` of the verifier's curve; `cap · scale` must not overflow;
-+    ///         `disclosureMode` BUNDLE or COMPACT (CTR-ZTH-48), `auditorMode` NONE without a key, FULL or OPTIONAL with
-+    ///         one (CTR-ZTH-49).
++    ///         `disclosureMode` BUNDLE or COMPACT (CTR-ZTH-0048), `auditorMode` NONE without a key, FULL or OPTIONAL with
++    ///         one (CTR-ZTH-0049).
      function init(IFactoryToken.ConfidentialConfig calldata c) public {
          ZetherSafety.requireDevChain();
          IZetherVerifier v = IZetherVerifier(c.verifier);
@@ -1858,10 +1858,10 @@ index a73db32..ae7e54e 100644
          emit IZetherToken.ZetherTransfer(pp.from, to, pp.beneficiary, pp.fee, pp.sendCounter, entryRef);
      }
  
-     /// @notice `M` recipients, one proof (CTR-ZTH-37/38): `acc_f −= (C_deb + [fee]G, D_out)`, every
+     /// @notice `M` recipients, one proof (CTR-ZTH-0037/0038): `acc_f −= (C_deb + [fee]G, D_out)`, every
 -    ///         `pend_tj += (C_out_j, D_out)`, `pend_ben += [fee]G`, `sendCounter_f++` once; the bundles by `mode`.
 +    ///         `pend_tj += (C_out_j, D_out)`, `pend_ben += [fee]G`, `sendCounter_f++` once; the record by `mode` (the stored
-+    ///         form, CTR-ZTH-38), which a `COMPACT` token allows only as HASH.
++    ///         form, CTR-ZTH-0038), which a `COMPACT` token allows only as HASH.
      function transferMulti(
          bytes calldata payload,
          bytes calldata proof,
@@ -1927,7 +1927,7 @@ index a73db32..ae7e54e 100644
  
 -    /// @notice `be32(accSeq) ‖ be32(sendCounter) ‖ be32(M) ‖ Y_f ‖ D_out ‖ C_deb ‖ (Y_tj ‖ C_out_j ‖ C_aud_j)_j`.
 +    /// @notice `be32(accSeq) ‖ be32(sendCounter) ‖ salt(16) ‖ be32(M) ‖ Y_f ‖ D_out ‖ C_deb ‖ (Y_tj ‖ C_out_j ‖ C_aud_j)_j`,
-+    ///         then the sender memo (`17 + 40·M` bytes, CTR-ZTH-50) on commit-reveal only (checked by the form,
++    ///         then the sender memo (`17 + 40·M` bytes, CTR-ZTH-0050) on commit-reveal only (checked by the form,
 +    ///         `prepareMulti`).
      function multiFrom(bytes calldata payload, uint256 p) internal pure returns (ZetherTypes.UA) {
 -        if (payload.length < 96 + 3 * p) revert IZetherToken.BadPayload(payload.length);
@@ -2031,7 +2031,7 @@ index a73db32..ae7e54e 100644
 -        address recipient
 -    ) private view returns (bytes memory) {
 +    /// @dev The 480-byte header (zether.md §7): `chainUid` at word 3, the salt at word 13 (16 zero bytes ‖ salt,
-+    ///      CTR-ZTH-30), `memoHash` at word 14 (CTR-ZTH-50): both are in what the sender proves and signs, so a relayer
++    ///      CTR-ZTH-0030), `memoHash` at word 14 (CTR-ZTH-0050): both are in what the sender proves and signs, so a relayer
 +    ///      can neither alter nor drop them.
 +    function _header(Ctx memory c, bytes32 op, bytes32 psid, Acct memory a, Prepared memory pp, uint256 amount, address recipient)
 +        private view returns (bytes memory)
@@ -2084,7 +2084,7 @@ index a73db32..ae7e54e 100644
  
 -    function _storeBundles(
 +    /// @dev BUNDLE: the record `R` stored; HASH (commit-reveal): `keccak256(R)` in one slot, the sender memo next to it,
-+    ///      `R` in `TransferBundles` (CTR-ZTH-38, CTR-ZTH-50).
++    ///      `R` in `TransferBundles` (CTR-ZTH-0038, CTR-ZTH-0050).
 +    function _storeRecord(
          ZetherStorage storage s,
          uint256 p,
@@ -2121,9 +2121,9 @@ index a73db32..ae7e54e 100644
          }
      }
  
--    /// @dev `Y_a` of the statement (CTR-ZTH-42): the key when every `C_aud_j ≠ O`, `O` when every one is `O` or the
+-    /// @dev `Y_a` of the statement (CTR-ZTH-0042): the key when every `C_aud_j ≠ O`, `O` when every one is `O` or the
 -    ///      token has no auditor (the verifier then requires every `C_aud_j = O`); a mix reverts.
-+    /// @dev `Y_a` of the statement (CTR-ZTH-42) by the token's auditor mode: `NONE` takes every `C_aud_j = O` (`Y_a = O`);
++    /// @dev `Y_a` of the statement (CTR-ZTH-0042) by the token's auditor mode: `NONE` takes every `C_aud_j = O` (`Y_a = O`);
 +    ///      `FULL` every `C_aud_j ≠ O` (the key); `OPTIONAL` either, all or nothing across the legs (a mix reverts).
      function _auditorPoint(Ctx memory c, uint256 nOff, uint256 m) private pure returns (bytes memory) {
 -        if (c.auditorKey.length == 0 || nOff == m) return new bytes(c.p);
@@ -2153,7 +2153,7 @@ index 283e8e1..f104e50 100644
 --- a/smartcontracts/evm/src/zether/ZetherStatements.sol
 +++ b/smartcontracts/evm/src/zether/ZetherStatements.sol
 @@ -9,12 +9,15 @@ import {ZetherLib} from "./ZetherLib.sol";
- /// @title The prover views of every Zether token (CTR-ZTH-46): the statement a token will build at this block.
+ /// @title The prover views of every Zether token (CTR-ZTH-0046): the statement a token will build at this block.
  /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Stateless, no admin, no upgrade, one instance for every token on
  ///         every curve (as `ZetherDisclosure`). It reads the token's views (`verifier`, `registry`, `chainUid`,
 -///         `confidentialFee`, `maxDecryptableShielded`, `auditorKey`, `accountState`) and runs the token's own
@@ -2198,13 +2198,13 @@ index f885616..4ca73f5 100644
 +        NONE    // `zetherTransferNoBundle`: không lưu, tiết lộ off-chain từ calldata
 +    }
 +
-+    /// Cách lưu bundle của token, cố định từ `initialize` (CTR-ZTH-38).
++    /// Cách lưu bundle của token, cố định từ `initialize` (CTR-ZTH-0038).
 +    enum DisclosureMode {
 +        BUNDLE, // mặc định: `zetherTransfer` lưu R, `…Compact` / `…NoBundle` tiết kiệm gas; single lưu R
 +        COMPACT // mọi transfer là commit-reveal (`zetherTransfer` = `…Compact`); `…NoBundle` và single bị từ chối
 +    }
 +
-+    /// Auditor của token, cố định từ `initialize` (CTR-ZTH-09, CTR-ZTH-42).
++    /// Auditor của token, cố định từ `initialize` (CTR-ZTH-0009, CTR-ZTH-0042).
 +    enum AuditorMode {
 +        NONE,    // không khoá auditor: mọi C_aud = O
 +        FULL,    // có khoá: mọi transfer phải có auditor (mọi C_aud ≠ O)
@@ -2220,10 +2220,10 @@ index 40d58c5..5b0b81a 100644
      uint256 internal constant MAX_RECIPIENTS = 16;
      uint256 internal constant NV = 64; // limits D1 (RS-NV64-1)
      uint256 internal constant NB = 64;
--    /// @dev Statement header (zether.md §7): 13 words, `chainUid` the 4th (CTR-ZTH-36); `fee` and `amount` are read here.
+-    /// @dev Statement header (zether.md §7): 13 words, `chainUid` the 4th (CTR-ZTH-0036); `fee` and `amount` are read here.
 -    uint256 internal constant HEADER = 416;
-+    /// @dev Statement header (zether.md §7): 15 words, `chainUid` the 4th (CTR-ZTH-36), the salt the 14th (CTR-ZTH-30),
-+    ///      `memoHash` the 15th (CTR-ZTH-50); `fee` and `amount` are read here.
++    /// @dev Statement header (zether.md §7): 15 words, `chainUid` the 4th (CTR-ZTH-0036), the salt the 14th (CTR-ZTH-0030),
++    ///      `memoHash` the 15th (CTR-ZTH-0050); `fee` and `amount` are read here.
 +    uint256 internal constant HEADER = 480;
      uint256 internal constant FEE_AT = 288;
      uint256 internal constant AMOUNT_AT = 352;
@@ -2289,7 +2289,7 @@ index 8f77447..a545cd7 100644
 +        g.createToken(IOpenFactory.TokenKind.NORMAL, 1, c, "a");
      }
  
-     /// CTR-MTX-02: the confidential kinds sign under "SCaaS ZetherToken", the public ones under "SCaaS MetaToken".
+     /// CTR-MTX-0002: the confidential kinds sign under "SCaaS ZetherToken", the public ones under "SCaaS MetaToken".
 diff --git a/smartcontracts/evm/test/vectors/zether/generators_bls12381.json b/smartcontracts/evm/test/vectors/zether/generators_bls12381.json
 index d58257b..609acab 100644
 --- a/smartcontracts/evm/test/vectors/zether/generators_bls12381.json
@@ -2337,7 +2337,7 @@ index 8e253ea..905d6a3 100644
          assertTrue(reg.isRegistered(a) && reg.isRegistered(b));
          assertEq(reg.keyLengthOf(a), 64);
          assertEq(reg.keyLengthOf(b), 128);
-+        // the key itself, for a sender's storage-only recovery of a commit-reveal transfer (zether.md CTR-ZTH-50)
++        // the key itself, for a sender's storage-only recovery of a commit-reveal transfer (zether.md CTR-ZTH-0050)
 +        assertEq(keccak256(reg.keyOf(a)), ZetherTypes.UA.unwrap(a));
 +        assertEq(keccak256(reg.keyOf(b)), ZetherTypes.UA.unwrap(b));
 +        assertEq(reg.keyOf(ZetherTypes.UA.wrap(bytes32(uint256(1)))).length, 0, "unregistered: empty");
@@ -2422,7 +2422,7 @@ index b511629..2318822 100644
 +        vm.expectEmit(true, true, false, true, address(tok));
 +        emit IZetherToken.ZetherTransferMulti(alice.ua, carol.ua, FEE, 0, expected, uas, ZetherTypes.TransferMode.HASH);
          bytes32 ref = _send(tok, ZetherTypes.TransferMode.HASH, t, carol.ua);
-         assertEq(ref, _ref(tok, alice, 0), "entryRef carries chainUid (CTR-ZTH-36)");
+         assertEq(ref, _ref(tok, alice, 0), "entryRef carries chainUid (CTR-ZTH-0036)");
          assertTrue(_holds(tok, alice, 1000 - 350 - FEE, true), "sender debited sum + fee");
 @@ -178,47 +184,51 @@ abstract contract ZetherMultiSuite is ZetherFixture {
          uint256 p = ver.g1EncodedBytes();
@@ -2583,11 +2583,11 @@ index fde89c2..6800029 100644
  
      // ------------------------------------------------------------------ the statement (zether.md §7)
  
--    /// The token's statement carries the 13-word header with `chainUid` at word 3 (CTR-ZTH-36), the token, the
+-    /// The token's statement carries the 13-word header with `chainUid` at word 3 (CTR-ZTH-0036), the token, the
 -    /// binding tag; the view and the token build the very same bytes (a proof of the view's statement passes).
-+    /// The token's statement carries the 15-word header with `chainUid` at word 3 (CTR-ZTH-36), the token, the
-+    /// binding tag, the salt at word 13 (CTR-ZTH-30) and `memoHash` at word 14 (0 off commit-reveal and on an unshield,
-+    /// CTR-ZTH-50); the view and the token build the very same bytes (a proof of the view's statement passes); a salt
++    /// The token's statement carries the 15-word header with `chainUid` at word 3 (CTR-ZTH-0036), the token, the
++    /// binding tag, the salt at word 13 (CTR-ZTH-0030) and `memoHash` at word 14 (0 off commit-reveal and on an unshield,
++    /// CTR-ZTH-0050); the view and the token build the very same bytes (a proof of the view's statement passes); a salt
 +    /// changed after proving is refused.
      function test_statementHeaderCarriesChainUid() public {
          _fund(tok, alice, 500);
@@ -2770,7 +2770,7 @@ index 5f8b570..d266d22 100644
          assertEq(ben, j.readBytes32(".request.beneficiary"));
 +        _checkMemo(j, st);
 +        _checkMemo(vm.readFile(string.concat(DIR, "transfer_multi_bls12381.json")), "");
-         // entryRef (CTR-ZTH-36) = keccak(tag, chainId, chainUid, token, keccak(Y_f), sendCounter)
+         // entryRef (CTR-ZTH-0036) = keccak(tag, chainId, chainUid, token, keccak(Y_f), sendCounter)
          bytes memory yf = new bytes(64);
 -        for (uint256 i; i < 64; ++i) yf[i] = st[416 + i];
 +        for (uint256 i; i < 64; ++i) yf[i] = st[480 + i];
@@ -2781,9 +2781,9 @@ index 5f8b570..d266d22 100644
          );
      }
  
-+    /// Header word 13 is the salt (16 zero bytes ‖ salt), the payload's bytes 64..80 too (CTR-ZTH-30); word 14 is
++    /// Header word 13 is the salt (16 zero bytes ‖ salt), the payload's bytes 64..80 too (CTR-ZTH-0030); word 14 is
 +    /// `keccak256(memo)` on commit-reveal, the payload then ending with the memo of `17 + 40·M` bytes, else 0
-+    /// (CTR-ZTH-50).
++    /// (CTR-ZTH-0050).
 +    function _checkMemo(string memory j, bytes memory st) internal view {
 +        if (st.length == 0) st = j.readBytes(".statement");
 +        bytes memory pl = j.readBytes(".payload");
@@ -2936,15 +2936,15 @@ index 3f6b3cd..5c45e81 100644
 +++ b/smartcontracts/evm/test/zether/helpers/ZetherFixture.sol
 @@ -46,6 +46,15 @@ abstract contract ZetherFixture is Test {
      bool internal bls;
-     /// @dev CTR-ZTH-42: the sender leaves the auditor out (every `C_aud = O`) on a token with an auditor.
+     /// @dev CTR-ZTH-0042: the sender leaves the auditor out (every `C_aud = O`) on a token with an auditor.
      bool internal audOut;
 +    /// @dev The sender puts the auditor key in (every `C_aud ≠ O`) even on a token without one.
 +    bool internal audForce;
 +    /// @dev The modes of the next token (`ZetherTypes`): disclosure `BUNDLE` (the default); with a key, auditor
 +    ///      `OPTIONAL` (the opt-out tests), set to `FULL` where a test needs it.
 +    uint8 internal dMode;
-+    /// @dev The sender's salt (CTR-ZTH-30) of every transfer the fixture builds; the memo of a commit-reveal transfer
-+    ///      starts with it, the rest is filler here (the token never reads it, CTR-ZTH-50).
++    /// @dev The sender's salt (CTR-ZTH-0030) of every transfer the fixture builds; the memo of a commit-reveal transfer
++    ///      starts with it, the rest is filler here (the token never reads it, CTR-ZTH-0050).
 +    bytes16 internal salt = bytes16(uint128(0x5A17));
 +    uint8 internal aMode = uint8(ZetherTypes.AuditorMode.OPTIONAL);
      /// @dev Public units the fixture created per token (`mint` or wrap): `totalSupply + totalShielded·SCALE` stays equal.
@@ -2978,7 +2978,7 @@ index 3f6b3cd..5c45e81 100644
          return bytes.concat(cOut, dOut, cDeb, cAud);
      }
  
-+    /// @dev A memo of `m` legs (CTR-ZTH-50): the salt, then `1 + 40·m` filler bytes.
++    /// @dev A memo of `m` legs (CTR-ZTH-0050): the salt, then `1 + 40·m` filler bytes.
 +    function _memo(uint256 m) internal view returns (bytes memory memo) {
 +        memo = bytes.concat(salt, new bytes(1 + 40 * m));
 +        for (uint256 i = 16; i < memo.length; ++i) memo[i] = bytes1(uint8(i));
@@ -3041,7 +3041,7 @@ index 3f6b3cd..5c45e81 100644
          return _multiCall(sel, mode, bal, b);
      }
  
-+    /// @dev The stored form of `zetherTransfer` on `t` (CTR-ZTH-38): BUNDLE, or HASH on a `COMMIT` token.
++    /// @dev The stored form of `zetherTransfer` on `t` (CTR-ZTH-0038): BUNDLE, or HASH on a `COMMIT` token.
 +    function _defaultForm(ZetherLayer t) internal view returns (ZetherTypes.TransferMode) {
 +        return t.disclosureMode() == ZetherTypes.DisclosureMode.COMPACT ? ZetherTypes.TransferMode.HASH
 +            : ZetherTypes.TransferMode.BUNDLE;
@@ -3087,13 +3087,13 @@ import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {ZUID} from "./helpers/ZetherFixture.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 
-/// @notice The two modes fixed at `initialize` (CTR-ZTH-48, CTR-ZTH-49), every pair on a kind: `disclosureMode`
+/// @notice The two modes fixed at `initialize` (CTR-ZTH-0048, CTR-ZTH-0049), every pair on a kind: `disclosureMode`
 ///         `BUNDLE` (`zetherTransfer` stores `R = salt ‖ B_1 ‖ … ‖ B_M`, `zetherTransferCompact` commits, `…NoBundle`
 ///         stores nothing, single stores `R`) or `COMPACT` (`zetherTransfer` and `…Compact` commit with the sender memo,
 ///         no-bundle and single refused); `auditorMode` `NONE` (every `C_aud = O`), `FULL` (every `C_aud ≠ O`) or
 ///         `OPTIONAL` (the sender's choice, all or nothing). Every stored form opens with the four openings; a
 ///         commit-reveal transfer opens with `R` from its event and with the `R` the sender rebuilds from `s` and the
-///         values (CTR-ZTH-38, CTR-ZTH-42, CTR-ZTH-50).
+///         values (CTR-ZTH-0038, CTR-ZTH-0042, CTR-ZTH-0050).
 abstract contract ZetherModesSuite is ZetherFixture {
     uint8 constant BUNDLE = 0;
     uint8 constant COMPACT = 1;
@@ -3230,7 +3230,7 @@ abstract contract ZetherModesSuite is ZetherFixture {
     // ------------------------------------------------------------------ the memo and the salt are signed
 
     /// The memo's hash (header word 14) and the salt (word 13) are in the statement: a relayer that changes either after
-    /// proving is refused; the memo has exactly `17 + 40·M` bytes on commit-reveal and none elsewhere (CTR-ZTH-50).
+    /// proving is refused; the memo has exactly `17 + 40·M` bytes on commit-reveal and none elsewhere (CTR-ZTH-0050).
     function test_memoAndSaltBoundByTheProof() public {
         tok = _newToken(true, "memo", 0);
         _fund(tok, alice, 100);
@@ -3584,9 +3584,9 @@ index 6542ed6..2024b88 100644
 +## Session 2026-10-11 (P3b)
 +
 +**State:** P3b (Zether storage and auditor modes, owner 2026-10-11) built from the plan `docs/superpowers/plans/2026-10-11-p3b-zether-modes.md`;
-+the spec rules CTR-ZTH-30/38/42/48/49/50 flipped to built, §19 re-measured, PQZ (CTR-PQZ-19/23/24) spec only.
++the spec rules CTR-ZTH-0030/0038/0042/0048/0049/0050 flipped to built, §19 re-measured, PQZ (CTR-PQZ-0019/0023/0024) spec only.
 +
-+**Rulings to confirm (controller, pending the owner):** the record `R = salt ‖ B…` also for the commitment (CTR-ZTH-38's table says `keccak256(B_1 ‖ … ‖ B_M)`), the `…/v2` proof system id label, `seed_zether` = the R33 conf key `x`, `AuditorForbidden` for NONE, the registry's `keyOf`, the `uint8` config fields with typed errors.
++**Rulings to confirm (controller, pending the owner):** the record `R = salt ‖ B…` also for the commitment (CTR-ZTH-0038's table says `keccak256(B_1 ‖ … ‖ B_M)`), the `…/v2` proof system id label, `seed_zether` = the R33 conf key `x`, `AuditorForbidden` for NONE, the registry's `keyOf`, the `uint8` config fields with typed errors.
 +
 +**Not done / next:** R6 (archive of `TransferBundles` for receiver and auditor), the BLS12-381 M = 8 commit-reveal with the auditor now over the EIP-7825 cap, the client ABI (P5).
 +
@@ -3605,39 +3605,39 @@ index c77dfc5..40f2795 100644
 +| P3 | `*_ZETHER` kinds: `ZetherLayer`, `ZetherLib`, `ZetherStatements`, shield / unshield paths; `ZetherToken` to `legacy/p3/` (owner: backup, not delete) (done, merged `dc9d219`; P3b modes done) | MT-6 |
  | P4 | `MandateWallet`, `SmartKeyAccount` (rename: EVM, Solana, Soroban) on `MetaTxBase`; the typed-struct line to `legacy/p4/` (done, merged `ebacaac`) | MT-7 (+ rename in NM-*) |
  | P5 | Node, clientkeys, encoders for the new ABI | MT-8, MT-9 |
- | P6 | PQ Zether after P5 (owner 2026-10-11): the E-S0…E-S8 stream ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) on the finished token tree (`PqzToken` with CTR-PQZ-23/24 modes); PQ signatures as compatible as possible with the Ethereum drafts, both directions: ML-DSA ([EIP-8051](https://eips.ethereum.org/EIPS/eip-8051), [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context with domain separation in the message, the EIP key and message encodings incl. the expanded key) and Falcon/FN-DSA ([EIP-8052](https://eips.ethereum.org/EIPS/eip-8052): its hash variant and encoding); precompiles found by probe at the EIP addresses, the 7622 addresses moved out of the EIP-1352 range; see [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q3, Q6; owner 2026-10-11 ([CTR-UA-23](docs/contracts/accounts.md#CTR-UA-23)): ML-DSA with the empty context and the kind tag in the message (`pq_msg = keccak256(TAG(kind) ‖ ua_msg)`), vectors regenerated; new kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s, FIPS 205) with a gas-measurement gate before any public chain enables it | UA PQ kinds, E-S* |
+ | P6 | PQ Zether after P5 (owner 2026-10-11): the E-S0…E-S8 stream ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) on the finished token tree (`PqzToken` with CTR-PQZ-0023/0024 modes); PQ signatures as compatible as possible with the Ethereum drafts, both directions: ML-DSA ([EIP-8051](https://eips.ethereum.org/EIPS/eip-8051), [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context with domain separation in the message, the EIP key and message encodings incl. the expanded key) and Falcon/FN-DSA ([EIP-8052](https://eips.ethereum.org/EIPS/eip-8052): its hash variant and encoding); precompiles found by probe at the EIP addresses, the 7622 addresses moved out of the EIP-1352 range; see [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q3, Q6; owner 2026-10-11 ([CTR-UA-0023](docs/contracts/accounts.md#CTR-UA-0023)): ML-DSA with the empty context and the kind tag in the message (`pq_msg = keccak256(TAG(kind) ‖ ua_msg)`), vectors regenerated; new kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s, FIPS 205) with a gas-measurement gate before any public chain enables it | UA PQ kinds, E-S* |
 @@ -77,7 +77,7 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
  - [ ] v1 line to backup (P5): `OpenFactoryV1`, `IOpenFactoryV1`, `IFactoryTokenV1` (and `MetaToken`/`HederaMetaToken`/`MetaTxDex`) wait for the node and clientkeys (the e2e deploys them); the Zether part moved in P3 (E1; owner: backup, not delete).
- - [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-21): with `PqzToken` (no PQZ selector exists yet; P3 left the room: the binding hook takes a PQZ tag).
- - [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-21, with the PQZ stream).
--- [ ] **P3b** Zether storage and auditor modes (owner 2026-10-11; spec: zether.md CTR-ZTH-30/38/42/48/49/50, pq-zero-knowledge.md CTR-PQZ-19/23/24, already written): `ConfidentialConfig.disclosureMode`/`auditorMode` + factory and `initialize` validation (`BadDisclosureMode`, `BadAuditorMode`); entry renames (`zetherTransfer` = mode default, `zetherTransferCompact`, `zetherTransferNoBundle` BUNDLE-only, `zetherTransferBundle` to legacy) and guards (`TransferEntryDisabled`, `AuditorRequired`); auditor modes NONE/FULL/OPTIONAL; `s` v2 with the 16-byte salt in payload and the 480-byte header (new `proofSystemId`); sender memo + `memoHash` and a recovery helper in the prover (seed + storage → openings); relay allowlist and selectors; vectors/KATs regenerated; gas re-measured (§19). PQZ: spec only.
+ - [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-0021): with `PqzToken` (no PQZ selector exists yet; P3 left the room: the binding hook takes a PQZ tag).
+ - [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-0021, with the PQZ stream).
+-- [ ] **P3b** Zether storage and auditor modes (owner 2026-10-11; spec: zether.md CTR-ZTH-0030/0038/0042/0048/0049/0050, pq-zero-knowledge.md CTR-PQZ-0019/0023/0024, already written): `ConfidentialConfig.disclosureMode`/`auditorMode` + factory and `initialize` validation (`BadDisclosureMode`, `BadAuditorMode`); entry renames (`zetherTransfer` = mode default, `zetherTransferCompact`, `zetherTransferNoBundle` BUNDLE-only, `zetherTransferBundle` to legacy) and guards (`TransferEntryDisabled`, `AuditorRequired`); auditor modes NONE/FULL/OPTIONAL; `s` v2 with the 16-byte salt in payload and the 480-byte header (new `proofSystemId`); sender memo + `memoHash` and a recovery helper in the prover (seed + storage → openings); relay allowlist and selectors; vectors/KATs regenerated; gas re-measured (§19). PQZ: spec only.
 +- P3b (done): `ConfidentialConfig.disclosureMode` (BUNDLE / COMPACT) and `auditorMode` (NONE / FULL / OPTIONAL) fixed at `initialize` (`BadDisclosureMode`, `BadAuditorMode`); `zetherTransfer` = the mode's default, `zetherTransferCompact` (commit-reveal), `zetherTransferNoBundle` and `zetherTransferSingle` BUNDLE-only (`TransferEntryDisabled`), `zetherTransferBundle` removed; `AuditorRequired` / `AuditorForbidden`; `s` v2 with the 16-byte salt, the 480-byte header (`…/v2` proof system id), the record `R = salt ‖ B_1 ‖ … ‖ B_M`, the sender memo next to the commitment (`transferEntry` = `keccak256(R) ‖ memo`), the registry's `keyOf`; prover `recoverTransfer` (seed + storage or calldata → `s`, amounts, `R`, `SENDER_S` / `SENDER_CP`), `disclosureMode` / `auditorMode` in requests; vectors regenerated; §19 re-measured. PQZ: spec only. Plan `docs/superpowers/plans/2026-10-11-p3b-zether-modes.md`.
  
  **P4 — MT-7**
- - P4 (done, merged `ebacaac`): `SmartKeyAccount` / `SmartKeyAccountFactory(chainUid)` and `MandateWallet(owner, chainUid)` / `HederaMandateWallet` on `MetaTxBase` (domains `SCaaS SmartKeyAccount`, `SCaaS MandateWallet`, `salt = chain_uid`), the account signs its own key management (`_selfSender` hook), `mtxExecuteAsOwner`, `mtxPayUnderMandate`, `mtxRevoke` with derived lanes, `revoke(token, epoch)` and `payUnderMandate(token, payee, amount, entryRef, epoch)` (selector `0x781fc8a8`; a revoke or any `setMandate` voids queued delegate pays; `setMandate` keeps the running period when delegate and period are unchanged; controller rulings, pending the owner; CTR-ACC-07), `mtxExecuteAsOwnerRaw`; Solana `state::SmartKeyAccount`; clientkeys `checkOwnerCall` on the salted `MetaTransaction`; KATs `smart_key_account_kat.json`, `mandate_pay_kat.json`, `mandate_revoke_kat.json`, `smart_key_account_create2.json`; deploy JSON `smart_key_account_factory` / `_implementation`; the typed-struct `SubjectAccount`, `MandateWallet`, `HederaMandateWallet` and their tests in `smartcontracts/evm/legacy/p4/`. Plan `docs/superpowers/plans/2026-10-11-p4-accounts-mandates.md`.
+ - P4 (done, merged `ebacaac`): `SmartKeyAccount` / `SmartKeyAccountFactory(chainUid)` and `MandateWallet(owner, chainUid)` / `HederaMandateWallet` on `MetaTxBase` (domains `SCaaS SmartKeyAccount`, `SCaaS MandateWallet`, `salt = chain_uid`), the account signs its own key management (`_selfSender` hook), `mtxExecuteAsOwner`, `mtxPayUnderMandate`, `mtxRevoke` with derived lanes, `revoke(token, epoch)` and `payUnderMandate(token, payee, amount, entryRef, epoch)` (selector `0x781fc8a8`; a revoke or any `setMandate` voids queued delegate pays; `setMandate` keeps the running period when delegate and period are unchanged; controller rulings, pending the owner; CTR-ACC-0007), `mtxExecuteAsOwnerRaw`; Solana `state::SmartKeyAccount`; clientkeys `checkOwnerCall` on the salted `MetaTransaction`; KATs `smart_key_account_kat.json`, `mandate_pay_kat.json`, `mandate_revoke_kat.json`, `smart_key_account_create2.json`; deploy JSON `smart_key_account_factory` / `_implementation`; the typed-struct `SubjectAccount`, `MandateWallet`, `HederaMandateWallet` and their tests in `smartcontracts/evm/legacy/p4/`. Plan `docs/superpowers/plans/2026-10-11-p4-accounts-mandates.md`.
 diff --git a/docs/contracts/settlement.md b/docs/contracts/settlement.md
 index 8cc2236..dfd235a 100644
 --- a/docs/contracts/settlement.md
 +++ b/docs/contracts/settlement.md
 @@ -241,7 +241,7 @@ Confidential tokens are meta-tx tokens: the target is a `ZetherLayer` on `MetaTo
- point an allowlisted self-call of `mtxExecute` with `ABSOLUTE` fee class ([CTR-ZTH-08](zether.md#CTR-ZTH-08),
- [CTR-ZTH-34](zether.md#CTR-ZTH-34)). Kinds of settlement: **shield** from the public balance (`zetherShield`,
- [CTR-ZTH-35](zether.md#CTR-ZTH-35)), **transfer** to one or several recipients with decoys and one proof
--(`zetherTransfer`, `...Single`, `...Commit` (built: `...Bundle`), `...NoBundle`, [CTR-ZTH-37](zether.md#CTR-ZTH-37),
-+(`zetherTransfer`, `...Single`, `...Compact`, `...NoBundle`, [CTR-ZTH-37](zether.md#CTR-ZTH-37),
- [CTR-ZTH-38](zether.md#CTR-ZTH-38)), **unshield** (`zetherUnshield`) and **roll-over** of pending credits
- ([CTR-ZTH-45](zether.md#CTR-ZTH-45)). The proof carries an envelope binding, so a proof lifted out of its envelope
- fails ([CTR-ZTH-06](zether.md#CTR-ZTH-06)). PQZ mirrors the names with `pqz` and relays the same way
+ point an allowlisted self-call of `mtxExecute` with `ABSOLUTE` fee class ([CTR-ZTH-0008](zether.md#CTR-ZTH-0008),
+ [CTR-ZTH-0034](zether.md#CTR-ZTH-0034)). Kinds of settlement: **shield** from the public balance (`zetherShield`,
+ [CTR-ZTH-0035](zether.md#CTR-ZTH-0035)), **transfer** to one or several recipients with decoys and one proof
+-(`zetherTransfer`, `...Single`, `...Commit` (built: `...Bundle`), `...NoBundle`, [CTR-ZTH-0037](zether.md#CTR-ZTH-0037),
++(`zetherTransfer`, `...Single`, `...Compact`, `...NoBundle`, [CTR-ZTH-0037](zether.md#CTR-ZTH-0037),
+ [CTR-ZTH-0038](zether.md#CTR-ZTH-0038)), **unshield** (`zetherUnshield`) and **roll-over** of pending credits
+ ([CTR-ZTH-0045](zether.md#CTR-ZTH-0045)). The proof carries an envelope binding, so a proof lifted out of its envelope
+ fails ([CTR-ZTH-0006](zether.md#CTR-ZTH-0006)). PQZ mirrors the names with `pqz` and relays the same way
 diff --git a/docs/contracts/token-wrappers.md b/docs/contracts/token-wrappers.md
 index f103101..d993356 100644
 --- a/docs/contracts/token-wrappers.md
 +++ b/docs/contracts/token-wrappers.md
 @@ -664,7 +664,7 @@ struct TokenConfig {
      uint256 initialSupply; address initialHolder;   // NORMAL* only; initialHolder is ignored when initialSupply == 0
-     Leg[] legs;                                // underlying (address(0) = native coin, CTR-TOK-26), num, den — WRAPPED* only, 1..8
+     Leg[] legs;                                // underlying (address(0) = native coin, CTR-TOK-0026), num, den — WRAPPED* only, 1..8
      RateConfig rate;                           // with RATE_ADJUSTABLE
--    ConfidentialConfig conf;                   // verifier, auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL} — *_ZETHER only (modes: CTR-ZTH-48/49, specified for P3b; the factory refuses a key that does not match auditorMode)
-+    ConfidentialConfig conf;                   // verifier, auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL} — *_ZETHER only (modes: CTR-ZTH-48/49, built in P3b; the factory refuses a key that does not match auditorMode)
+-    ConfidentialConfig conf;                   // verifier, auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL} — *_ZETHER only (modes: CTR-ZTH-0048/0049, specified for P3b; the factory refuses a key that does not match auditorMode)
++    ConfidentialConfig conf;                   // verifier, auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL} — *_ZETHER only (modes: CTR-ZTH-0048/0049, built in P3b; the factory refuses a key that does not match auditorMode)
  }
  struct DexConfig { address admin; uint32 relayerSharePpm; address treasury; bool listedOnly; }
  ```
@@ -3649,8 +3649,8 @@ index 81abf7a..7556a22 100644
  deploy or initialize outside chain ids 31337/1337, and `OpenFactory.zetherEnabled` defaults to `false` ([safety
  gate](#safety-gate)). Post-quantum confidential balances are a separate class ([pq-zero-knowledge.md](pq-zero-knowledge.md)). Relaying is
  the generic self-call ([relaying](#envelope)), `chainUid` is in every chain-bound digest; the built `ZetherToken` with its
--`ZetherMetaTx` envelope is backed up, not built, in `smartcontracts/evm/legacy/p3/`. **SPECIFIED, not built (P3b):** the storage and auditor modes, the salted `s` and the sender memo ([CTR-ZTH-38](#CTR-ZTH-38), [CTR-ZTH-48](#CTR-ZTH-48)–[CTR-ZTH-50](#CTR-ZTH-50), [CTR-ZTH-30](#CTR-ZTH-30)).
-+`ZetherMetaTx` envelope is backed up, not built, in `smartcontracts/evm/legacy/p3/`. **Built (P3b):** the storage and auditor modes, the salted `s` and the sender memo ([CTR-ZTH-38](#CTR-ZTH-38), [CTR-ZTH-48](#CTR-ZTH-48)–[CTR-ZTH-50](#CTR-ZTH-50), [CTR-ZTH-30](#CTR-ZTH-30)).
+-`ZetherMetaTx` envelope is backed up, not built, in `smartcontracts/evm/legacy/p3/`. **SPECIFIED, not built (P3b):** the storage and auditor modes, the salted `s` and the sender memo ([CTR-ZTH-0038](#CTR-ZTH-0038), [CTR-ZTH-0048](#CTR-ZTH-0048)–[CTR-ZTH-0050](#CTR-ZTH-0050), [CTR-ZTH-0030](#CTR-ZTH-0030)).
++`ZetherMetaTx` envelope is backed up, not built, in `smartcontracts/evm/legacy/p3/`. **Built (P3b):** the storage and auditor modes, the salted `s` and the sender memo ([CTR-ZTH-0038](#CTR-ZTH-0038), [CTR-ZTH-0048](#CTR-ZTH-0048)–[CTR-ZTH-0050](#CTR-ZTH-0050), [CTR-ZTH-0030](#CTR-ZTH-0030)).
  
  This file is the contract between the prover and the Solidity verifier: **every byte** of the statement, the
  transcript and the proof must be exactly as written here. An ambiguity is a bug of this document — report it, do not
@@ -3667,22 +3667,22 @@ index 81abf7a..7556a22 100644
  ## <a id="statement-byte-layout"></a>7. Statement (byte layout)
  
  The token **builds** the statement from storage + payload; the prover builds exactly the same. `P` = the bytes of one
--point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-36](#CTR-ZTH-36); the verifier reads `fee` at 288 and `amount` at 352). **Built (P3): 416 bytes**, offsets 0–384; **SPECIFIED (P3b): 480 bytes** with `salt` and `memoHash` (a new `proofSystemId`; both transfer payloads carry `salt(16)` right after `be32(provedSendCounter)`, and a commit-reveal payload appends `memo` after the legs):
-+point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-36](#CTR-ZTH-36); the verifier reads `fee` at 288 and `amount` at 352). **480 bytes** (built in P3b; P3: 416) with `salt` and `memoHash`, under the `…/v2` `proofSystemId`; both transfer payloads carry `salt(16)` right after `be32(provedSendCounter)`, and a commit-reveal payload appends `memo` after the legs:
+-point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-ZTH-0036); the verifier reads `fee` at 288 and `amount` at 352). **Built (P3): 416 bytes**, offsets 0–384; **SPECIFIED (P3b): 480 bytes** with `salt` and `memoHash` (a new `proofSystemId`; both transfer payloads carry `salt(16)` right after `be32(provedSendCounter)`, and a commit-reveal payload appends `memo` after the legs):
++point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-ZTH-0036); the verifier reads `fee` at 288 and `amount` at 352). **480 bytes** (built in P3b; P3: 416) with `salt` and `memoHash`, under the `…/v2` `proofSystemId`; both transfer payloads carry `salt(16)` right after `be32(provedSendCounter)`, and a commit-reveal payload appends `memo` after the legs:
  
  | Offset | Len | Field |
  |---|---|---|
-@@ -348,8 +348,8 @@ point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-36](#CTR-ZT
+@@ -348,8 +348,8 @@ point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-ZT
  | 320 | 32 | `beneficiary` (UA receiving the fee; 0 if none) |
  | 352 | 32 | `amount` (burn; transfer = 0) |
  | 384 | 32 | `recipient` (burn: 12 zero bytes ‖ address; transfer = 0) |
--| 416 | 32 | `salt` — 16 zero bytes ‖ the build salt of [CTR-ZTH-30](#CTR-ZTH-30) (burn = 0); SPECIFIED (P3b; offsets 416/448: controller ruling, pending the owner) |
--| 448 | 32 | `memoHash` — `keccak256(memo)` on commit-reveal ([CTR-ZTH-50](#CTR-ZTH-50)), else 0; SPECIFIED (P3b) |
-+| 416 | 32 | `salt` — 16 zero bytes ‖ the build salt of [CTR-ZTH-30](#CTR-ZTH-30) (burn = 0; offsets 416/448: controller ruling, pending the owner) |
-+| 448 | 32 | `memoHash` — `keccak256(memo)` on commit-reveal ([CTR-ZTH-50](#CTR-ZTH-50)), else 0 |
+-| 416 | 32 | `salt` — 16 zero bytes ‖ the build salt of [CTR-ZTH-0030](#CTR-ZTH-0030) (burn = 0); SPECIFIED (P3b; offsets 416/448: controller ruling, pending the owner) |
+-| 448 | 32 | `memoHash` — `keccak256(memo)` on commit-reveal ([CTR-ZTH-0050](#CTR-ZTH-0050)), else 0; SPECIFIED (P3b) |
++| 416 | 32 | `salt` — 16 zero bytes ‖ the build salt of [CTR-ZTH-0030](#CTR-ZTH-0030) (burn = 0; offsets 416/448: controller ruling, pending the owner) |
++| 448 | 32 | `memoHash` — `keccak256(memo)` on commit-reveal ([CTR-ZTH-0050](#CTR-ZTH-0050)), else 0 |
  
- <a id="CTR-ZTH-36"></a>**CTR-ZTH-36** — **Every chain-bound Zether digest carries `chainUid` beside `chainid`** (owner):
- the statement header (above), the envelope binding ([CTR-ZTH-06](#CTR-ZTH-06)), the disclosure challenge
+ <a id="CTR-ZTH-0036"></a>**CTR-ZTH-0036** — **Every chain-bound Zether digest carries `chainUid` beside `chainid`** (owner):
+ the statement header (above), the envelope binding ([CTR-ZTH-0006](#CTR-ZTH-0006)), the disclosure challenge
 @@ -501,7 +501,7 @@ burn     = V_b ‖ A_y ‖ A_bal ‖ A_Vb ‖ z_x ‖ z_b ‖ z_gb ‖ BP(64)
  Payload (calldata for the token, from which the statement takes its points):
  
@@ -3692,7 +3692,7 @@ index 81abf7a..7556a22 100644
  burn payload     = be32(provedAccSeq) ‖ be32(provedSendCounter) ‖ Y_f                                       (64 + P)
  ```
  
-@@ -547,7 +547,7 @@ aggregation). Soundness as [CTR-ZTH-18](#CTR-ZTH-18): the only sum of proven val
+@@ -547,7 +547,7 @@ aggregation). Soundness as [CTR-ZTH-0018](#CTR-ZTH-0018): the only sum of proven val
  **Encoding.**
  
  ```text
@@ -3705,42 +3705,42 @@ index 81abf7a..7556a22 100644
  once. `entryRef` as in the single format (one per transfer); recipient `j` is addressed as `(entryRef, j)`.
  
  <a id="storage-modes"></a>
--<a id="CTR-ZTH-38"></a>**CTR-ZTH-38** — **Three transfer entries; the plain name is the mode's default** (owner 2026-10-08, 2026-10-11; SPECIFIED, P3b). `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, all `(bytes payload, bytes proof, bytes authSig, UA beneficiary) returns (bytes32 entryRef)`; the salt ([CTR-ZTH-30](#CTR-ZTH-30)) and the sender memo ([CTR-ZTH-50](#CTR-ZTH-50)) travel inside `payload`, so they are signed and the ABI shape is the same for every entry. The bundle of leg `j` is `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j` (bn254 256 B, BLS12-381 512 B per leg); the record is `R = salt ‖ B_1 ‖ … ‖ B_M`. Commit-reveal stores `keccak256(R)` (one slot) ‖ `memo` and emits `TransferBundles(entryRef, R)`; on-chain disclosure then takes `R` from the caller and `ZetherDisclosure` checks the hash. Every entry emits `ZetherTransferMulti(from, beneficiary, fee, sendCounter, entryRef, recipients, mode)`; `mode` in the event and the `opTag` names what is stored:
-+<a id="CTR-ZTH-38"></a>**CTR-ZTH-38** — **Three transfer entries; the plain name is the mode's default** (owner 2026-10-08, 2026-10-11; built in P3b). `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, all `(bytes payload, bytes proof, bytes authSig, UA beneficiary) returns (bytes32 entryRef)`; the salt ([CTR-ZTH-30](#CTR-ZTH-30)) and the sender memo ([CTR-ZTH-50](#CTR-ZTH-50)) travel inside `payload`, so they are signed and the ABI shape is the same for every entry. The bundle of leg `j` is `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j` (bn254 256 B, BLS12-381 512 B per leg); the record is `R = salt ‖ B_1 ‖ … ‖ B_M`. Commit-reveal stores `keccak256(R)` (one slot) ‖ `memo` and emits `TransferBundles(entryRef, R)`; on-chain disclosure then takes `R` from the caller and `ZetherDisclosure` checks the hash. Every entry emits `ZetherTransferMulti(from, beneficiary, fee, sendCounter, entryRef, recipients, mode)`; `mode` in the event and the `opTag` names what is stored:
+-<a id="CTR-ZTH-0038"></a>**CTR-ZTH-0038** — **Three transfer entries; the plain name is the mode's default** (owner 2026-10-08, 2026-10-11; SPECIFIED, P3b). `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, all `(bytes payload, bytes proof, bytes authSig, UA beneficiary) returns (bytes32 entryRef)`; the salt ([CTR-ZTH-0030](#CTR-ZTH-0030)) and the sender memo ([CTR-ZTH-0050](#CTR-ZTH-0050)) travel inside `payload`, so they are signed and the ABI shape is the same for every entry. The bundle of leg `j` is `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j` (bn254 256 B, BLS12-381 512 B per leg); the record is `R = salt ‖ B_1 ‖ … ‖ B_M`. Commit-reveal stores `keccak256(R)` (one slot) ‖ `memo` and emits `TransferBundles(entryRef, R)`; on-chain disclosure then takes `R` from the caller and `ZetherDisclosure` checks the hash. Every entry emits `ZetherTransferMulti(from, beneficiary, fee, sendCounter, entryRef, recipients, mode)`; `mode` in the event and the `opTag` names what is stored:
++<a id="CTR-ZTH-0038"></a>**CTR-ZTH-0038** — **Three transfer entries; the plain name is the mode's default** (owner 2026-10-08, 2026-10-11; built in P3b). `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, all `(bytes payload, bytes proof, bytes authSig, UA beneficiary) returns (bytes32 entryRef)`; the salt ([CTR-ZTH-0030](#CTR-ZTH-0030)) and the sender memo ([CTR-ZTH-0050](#CTR-ZTH-0050)) travel inside `payload`, so they are signed and the ABI shape is the same for every entry. The bundle of leg `j` is `B_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j` (bn254 256 B, BLS12-381 512 B per leg); the record is `R = salt ‖ B_1 ‖ … ‖ B_M`. Commit-reveal stores `keccak256(R)` (one slot) ‖ `memo` and emits `TransferBundles(entryRef, R)`; on-chain disclosure then takes `R` from the caller and `ZetherDisclosure` checks the hash. Every entry emits `ZetherTransferMulti(from, beneficiary, fee, sendCounter, entryRef, recipients, mode)`; `mode` in the event and the `opTag` names what is stored:
  
- | Entry | BUNDLE token ([CTR-ZTH-48](#CTR-ZTH-48)): stored per transfer | COMPACT token: stored per transfer |
+ | Entry | BUNDLE token ([CTR-ZTH-0048](#CTR-ZTH-0048)): stored per transfer | COMPACT token: stored per transfer |
  |---|---|---|
 @@ -573,13 +573,13 @@ once. `entryRef` as in the single format (one per transfer); recipient `j` is ad
  | `zetherTransferNoBundle` | nothing (cheapest; disclosure off chain from calldata) | reverts `TransferEntryDisabled` (owner, 2026-10-11: every transfer stays openable) |
  | `zetherTransferSingle` | stores `R` with its one leg (`j = 0`), event `ZetherTransfer` | reverts `TransferEntryDisabled` (controller ruling, pending the owner) |
  
--Every entry also updates `acc_f`, `pending_tj` and `sendCounter`; the commitment entries put the full bundles in `TransferBundles(entryRef, bundles)` and calldata. The prover and client default to `zetherTransfer`; a caller on a BUNDLE token may pick commit-reveal or no-bundle to save gas. `s` of one transfer opens only that transfer ([CTR-ZTH-30](#CTR-ZTH-30)). Off-chain checking needs no storage. Who can open what under each storage: [who can open what](#who-opens); costs: [gas](#gas). **Transitional (BUILT, P3):** `zetherTransfer` = HASH (the documented default), `zetherTransferBundle` = BUNDLE, `zetherTransferNoBundle` = NONE, open on every token; no salt in the record, HASH stores a 32-byte `bytes` (two slots) and no memo. P3b renames as above (`zetherTransferBundle` goes; selectors, the relay allowlist, the prover API and the vectors change).
-+Every entry also updates `acc_f`, `pending_tj` and `sendCounter`; the commitment entries put the full bundles in `TransferBundles(entryRef, bundles)` and calldata. The prover and client default to `zetherTransfer`; a caller on a BUNDLE token may pick commit-reveal or no-bundle to save gas. `s` of one transfer opens only that transfer ([CTR-ZTH-30](#CTR-ZTH-30)). Off-chain checking needs no storage. Who can open what under each storage: [who can open what](#who-opens); costs: [gas](#gas). The P3 entry `zetherTransferBundle` is gone (`zetherTransfer` was HASH there).
+-Every entry also updates `acc_f`, `pending_tj` and `sendCounter`; the commitment entries put the full bundles in `TransferBundles(entryRef, bundles)` and calldata. The prover and client default to `zetherTransfer`; a caller on a BUNDLE token may pick commit-reveal or no-bundle to save gas. `s` of one transfer opens only that transfer ([CTR-ZTH-0030](#CTR-ZTH-0030)). Off-chain checking needs no storage. Who can open what under each storage: [who can open what](#who-opens); costs: [gas](#gas). **Transitional (BUILT, P3):** `zetherTransfer` = HASH (the documented default), `zetherTransferBundle` = BUNDLE, `zetherTransferNoBundle` = NONE, open on every token; no salt in the record, HASH stores a 32-byte `bytes` (two slots) and no memo. P3b renames as above (`zetherTransferBundle` goes; selectors, the relay allowlist, the prover API and the vectors change).
++Every entry also updates `acc_f`, `pending_tj` and `sendCounter`; the commitment entries put the full bundles in `TransferBundles(entryRef, bundles)` and calldata. The prover and client default to `zetherTransfer`; a caller on a BUNDLE token may pick commit-reveal or no-bundle to save gas. `s` of one transfer opens only that transfer ([CTR-ZTH-0030](#CTR-ZTH-0030)). Off-chain checking needs no storage. Who can open what under each storage: [who can open what](#who-opens); costs: [gas](#gas). The P3 entry `zetherTransferBundle` is gone (`zetherTransfer` was HASH there).
  
  <a id="disclosure-mode"></a>
--<a id="CTR-ZTH-48"></a>**CTR-ZTH-48** — **`disclosureMode ∈ {BUNDLE, COMPACT}` is chosen at `initialize` and immutable** (owner, 2026-10-11; SPECIFIED, P3b). It is `ConfidentialConfig.disclosureMode` through `OpenFactory` ([CTR-TOK-25](token-wrappers.md#CTR-TOK-25)), readable as `disclosureMode()`; an unknown value reverts `BadDisclosureMode`. BUNDLE: every entry of [CTR-ZTH-38](#CTR-ZTH-38) is open and `zetherTransfer` stores the full record. COMPACT: commit-reveal only (`zetherTransfer` = `zetherTransferCompact`); `zetherTransferNoBundle` and `zetherTransferSingle` revert `TransferEntryDisabled(disclosureMode)`. One implementation per kind serves both modes: COMPACT is a subset of BUNDLE, the modes are config flags and the kinds stay `NORMAL_ZETHER` / `WRAPPED_ZETHER` ([CTR-TOK-21](token-wrappers.md#CTR-TOK-21)); separate implementations were rejected and are revisited only if EIP-170 forces smaller bytecode. **Transitional (BUILT, P3):** no field; every token offers all entries, with HASH as the default.
-+<a id="CTR-ZTH-48"></a>**CTR-ZTH-48** — **`disclosureMode ∈ {BUNDLE, COMPACT}` is chosen at `initialize` and immutable** (owner, 2026-10-11; built in P3b). It is `ConfidentialConfig.disclosureMode` through `OpenFactory` ([CTR-TOK-25](token-wrappers.md#CTR-TOK-25)), readable as `disclosureMode()`; an unknown value reverts `BadDisclosureMode`. BUNDLE: every entry of [CTR-ZTH-38](#CTR-ZTH-38) is open and `zetherTransfer` stores the full record. COMPACT: commit-reveal only (`zetherTransfer` = `zetherTransferCompact`); `zetherTransferNoBundle` and `zetherTransferSingle` revert `TransferEntryDisabled(disclosureMode)`. One implementation per kind serves both modes: COMPACT is a subset of BUNDLE, the modes are config flags and the kinds stay `NORMAL_ZETHER` / `WRAPPED_ZETHER` ([CTR-TOK-21](token-wrappers.md#CTR-TOK-21)); separate implementations were rejected and are revisited only if EIP-170 forces smaller bytecode.
+-<a id="CTR-ZTH-0048"></a>**CTR-ZTH-0048** — **`disclosureMode ∈ {BUNDLE, COMPACT}` is chosen at `initialize` and immutable** (owner, 2026-10-11; SPECIFIED, P3b). It is `ConfidentialConfig.disclosureMode` through `OpenFactory` ([CTR-TOK-0025](token-wrappers.md#CTR-TOK-0025)), readable as `disclosureMode()`; an unknown value reverts `BadDisclosureMode`. BUNDLE: every entry of [CTR-ZTH-0038](#CTR-ZTH-0038) is open and `zetherTransfer` stores the full record. COMPACT: commit-reveal only (`zetherTransfer` = `zetherTransferCompact`); `zetherTransferNoBundle` and `zetherTransferSingle` revert `TransferEntryDisabled(disclosureMode)`. One implementation per kind serves both modes: COMPACT is a subset of BUNDLE, the modes are config flags and the kinds stay `NORMAL_ZETHER` / `WRAPPED_ZETHER` ([CTR-TOK-0021](token-wrappers.md#CTR-TOK-0021)); separate implementations were rejected and are revisited only if EIP-170 forces smaller bytecode. **Transitional (BUILT, P3):** no field; every token offers all entries, with HASH as the default.
++<a id="CTR-ZTH-0048"></a>**CTR-ZTH-0048** — **`disclosureMode ∈ {BUNDLE, COMPACT}` is chosen at `initialize` and immutable** (owner, 2026-10-11; built in P3b). It is `ConfidentialConfig.disclosureMode` through `OpenFactory` ([CTR-TOK-0025](token-wrappers.md#CTR-TOK-0025)), readable as `disclosureMode()`; an unknown value reverts `BadDisclosureMode`. BUNDLE: every entry of [CTR-ZTH-0038](#CTR-ZTH-0038) is open and `zetherTransfer` stores the full record. COMPACT: commit-reveal only (`zetherTransfer` = `zetherTransferCompact`); `zetherTransferNoBundle` and `zetherTransferSingle` revert `TransferEntryDisabled(disclosureMode)`. One implementation per kind serves both modes: COMPACT is a subset of BUNDLE, the modes are config flags and the kinds stay `NORMAL_ZETHER` / `WRAPPED_ZETHER` ([CTR-TOK-0021](token-wrappers.md#CTR-TOK-0021)); separate implementations were rejected and are revisited only if EIP-170 forces smaller bytecode.
  
  <a id="auditor-mode"></a>
--<a id="CTR-ZTH-49"></a>**CTR-ZTH-49** — **`auditorMode ∈ {NONE, FULL, OPTIONAL}` is chosen at `initialize` and immutable** (owner, 2026-10-11; SPECIFIED, P3b), `ConfidentialConfig.auditorMode` beside `auditorKey` ([CTR-ZTH-09](#CTR-ZTH-09)), readable as `auditorMode()`. The rule binds every transfer, single and multi-recipient:
-+<a id="CTR-ZTH-49"></a>**CTR-ZTH-49** — **`auditorMode ∈ {NONE, FULL, OPTIONAL}` is chosen at `initialize` and immutable** (owner, 2026-10-11; built in P3b), `ConfidentialConfig.auditorMode` beside `auditorKey` ([CTR-ZTH-09](#CTR-ZTH-09)), readable as `auditorMode()`. The rule binds every transfer, single and multi-recipient:
+-<a id="CTR-ZTH-0049"></a>**CTR-ZTH-0049** — **`auditorMode ∈ {NONE, FULL, OPTIONAL}` is chosen at `initialize` and immutable** (owner, 2026-10-11; SPECIFIED, P3b), `ConfidentialConfig.auditorMode` beside `auditorKey` ([CTR-ZTH-0009](#CTR-ZTH-0009)), readable as `auditorMode()`. The rule binds every transfer, single and multi-recipient:
++<a id="CTR-ZTH-0049"></a>**CTR-ZTH-0049** — **`auditorMode ∈ {NONE, FULL, OPTIONAL}` is chosen at `initialize` and immutable** (owner, 2026-10-11; built in P3b), `ConfidentialConfig.auditorMode` beside `auditorKey` ([CTR-ZTH-0009](#CTR-ZTH-0009)), readable as `auditorMode()`. The rule binds every transfer, single and multi-recipient:
  
  | Mode | `auditorKey` | Each transfer | The auditor reads |
  |---|---|---|---|
 @@ -587,13 +587,13 @@ Every entry also updates `acc_f`, `pending_tj` and `sendCounter`; the commitment
  | FULL | set | every `C_aud_j ≠ O`, `Y_a` = the key; an opt-out reverts `AuditorRequired` | every transfer from token creation; exact balances by bookkeeping (balances start at 0, shield and unshield are public) |
- | OPTIONAL | set | all legs in or all out, the sender's choice ([CTR-ZTH-42](#CTR-ZTH-42)) | every transfer except the publicly visible opt-outs; balance reconstruction breaks after an opt-out |
+ | OPTIONAL | set | all legs in or all out, the sender's choice ([CTR-ZTH-0042](#CTR-ZTH-0042)) | every transfer except the publicly visible opt-outs; balance reconstruction breaks after an opt-out |
  
 -The factory and `initialize` refuse FULL or OPTIONAL without a key, NONE with a key and an unknown value (`BadAuditorMode`; the error names `BadAuditorMode`, `AuditorRequired`, `BadDisclosureMode`, `TransferEntryDisabled` are a controller ruling, pending the owner). Reading still needs the leg data: the stored record, or `TransferBundles` / calldata ([who can open what](#who-opens)). One implementation serves the three modes: the token-side difference is a few checks, the E6 check lives in the shared verifier, and an immutable public config gives the same assurance as a separate kind. **Transitional (BUILT, P3):** no field; a token with a key behaves as OPTIONAL, one without as NONE.
 +The factory and `initialize` refuse FULL or OPTIONAL without a key, NONE with a key and an unknown value (`BadAuditorMode`; the error names `BadAuditorMode`, `AuditorRequired`, `BadDisclosureMode`, `TransferEntryDisabled` are a controller ruling, pending the owner). Reading still needs the leg data: the stored record, or `TransferBundles` / calldata ([who can open what](#who-opens)). One implementation serves the three modes: the token-side difference is a few checks, the E6 check lives in the shared verifier, and an immutable public config gives the same assurance as a separate kind. Built: the NONE refusal of an auditor leg is `AuditorForbidden` (controller ruling, pending the owner).
  
  <a id="auditor-per-transfer"></a>
--<a id="CTR-ZTH-42"></a>**CTR-ZTH-42** — **Under `auditorMode = OPTIONAL` the sender may leave the auditor out of a transfer**, in both formats (owner; mode: [CTR-ZTH-49](#CTR-ZTH-49), SPECIFIED). Either every `C_aud_j ≠ O` (statement `Y_a` = the token key) or every `C_aud_j = O` (statement `Y_a = O`, E6 skipped); a mix reverts (`AuditorLegsMixed`). `Y_a` is in the statement and the transcript, so a proof made for one choice never verifies under the other. The single format follows the same rule with its one `C_aud`. Owner-accepted consequence: on such a transfer the auditor reads nothing, and the opt-out is publicly visible (`C_aud = O`). NONE forces every `C_aud_j = O`, FULL every `C_aud_j ≠ O`. **Transitional (BUILT, P3):** the opt-out is open on every token with an auditor key.
-+<a id="CTR-ZTH-42"></a>**CTR-ZTH-42** — **Under `auditorMode = OPTIONAL` the sender may leave the auditor out of a transfer**, in both formats (owner; mode: [CTR-ZTH-49](#CTR-ZTH-49), SPECIFIED). Either every `C_aud_j ≠ O` (statement `Y_a` = the token key) or every `C_aud_j = O` (statement `Y_a = O`, E6 skipped); a mix reverts (`AuditorLegsMixed`). `Y_a` is in the statement and the transcript, so a proof made for one choice never verifies under the other. The single format follows the same rule with its one `C_aud`. Owner-accepted consequence: on such a transfer the auditor reads nothing, and the opt-out is publicly visible (`C_aud = O`). NONE forces every `C_aud_j = O`, FULL every `C_aud_j ≠ O`.
+-<a id="CTR-ZTH-0042"></a>**CTR-ZTH-0042** — **Under `auditorMode = OPTIONAL` the sender may leave the auditor out of a transfer**, in both formats (owner; mode: [CTR-ZTH-0049](#CTR-ZTH-0049), SPECIFIED). Either every `C_aud_j ≠ O` (statement `Y_a` = the token key) or every `C_aud_j = O` (statement `Y_a = O`, E6 skipped); a mix reverts (`AuditorLegsMixed`). `Y_a` is in the statement and the transcript, so a proof made for one choice never verifies under the other. The single format follows the same rule with its one `C_aud`. Owner-accepted consequence: on such a transfer the auditor reads nothing, and the opt-out is publicly visible (`C_aud = O`). NONE forces every `C_aud_j = O`, FULL every `C_aud_j ≠ O`. **Transitional (BUILT, P3):** the opt-out is open on every token with an auditor key.
++<a id="CTR-ZTH-0042"></a>**CTR-ZTH-0042** — **Under `auditorMode = OPTIONAL` the sender may leave the auditor out of a transfer**, in both formats (owner; mode: [CTR-ZTH-0049](#CTR-ZTH-0049), SPECIFIED). Either every `C_aud_j ≠ O` (statement `Y_a` = the token key) or every `C_aud_j = O` (statement `Y_a = O`, E6 skipped); a mix reverts (`AuditorLegsMixed`). `Y_a` is in the statement and the transcript, so a proof made for one choice never verifies under the other. The single format follows the same rule with its one `C_aud`. Owner-accepted consequence: on such a transfer the auditor reads nothing, and the opt-out is publicly visible (`C_aud = O`). NONE forces every `C_aud_j = O`, FULL every `C_aud_j ≠ O`.
  
  <a id="sender-memo"></a>
--<a id="CTR-ZTH-50"></a>**CTR-ZTH-50** — **Commit-reveal stores a sender memo, so the sender opens its transfer from its seed and contract storage alone** (owner, 2026-10-11; SPECIFIED, P3b; both disclosure modes; no logs, nothing remembered). Next to the 32-byte commitment:
-+<a id="CTR-ZTH-50"></a>**CTR-ZTH-50** — **Commit-reveal stores a sender memo, so the sender opens its transfer from its seed and contract storage alone** (owner, 2026-10-11; built in P3b; both disclosure modes; no logs, nothing remembered). Next to the 32-byte commitment:
+-<a id="CTR-ZTH-0050"></a>**CTR-ZTH-0050** — **Commit-reveal stores a sender memo, so the sender opens its transfer from its seed and contract storage alone** (owner, 2026-10-11; SPECIFIED, P3b; both disclosure modes; no logs, nothing remembered). Next to the 32-byte commitment:
++<a id="CTR-ZTH-0050"></a>**CTR-ZTH-0050** — **Commit-reveal stores a sender memo, so the sender opens its transfer from its seed and contract storage alone** (owner, 2026-10-11; built in P3b; both disclosure modes; no logs, nothing remembered). Next to the 32-byte commitment:
  
  ```text
  key  = HKDF-SHA256(seed_zether, info = "ZTX/memo/v1" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt)   (32 B)
@@ -3759,33 +3759,33 @@ index 81abf7a..7556a22 100644
  
 -**Transitional (BUILT, P3):** no memo; HASH stores only the hash, so the sender needs calldata or logs.
 -
- **PQZ.** The PQZ encryption is already multi-recipient with shared randomness ([CTR-PQZ-04](pq-zero-knowledge.md#CTR-PQZ-04)); an extra recipient there costs a full `u ‖ v_j` credit at rollover ([CTR-PQZ-11](pq-zero-knowledge.md#CTR-PQZ-11)), and no PQZ multi-recipient proof exists yet. The storage and auditor modes, the salt and the sender memo carry over ([CTR-PQZ-23](pq-zero-knowledge.md#CTR-PQZ-23), [CTR-PQZ-24](pq-zero-knowledge.md#CTR-PQZ-24)).
+ **PQZ.** The PQZ encryption is already multi-recipient with shared randomness ([CTR-PQZ-0004](pq-zero-knowledge.md#CTR-PQZ-0004)); an extra recipient there costs a full `u ‖ v_j` credit at rollover ([CTR-PQZ-0011](pq-zero-knowledge.md#CTR-PQZ-0011)), and no PQZ multi-recipient proof exists yet. The storage and auditor modes, the salt and the sender memo carry over ([CTR-PQZ-0023](pq-zero-knowledge.md#CTR-PQZ-0023), [CTR-PQZ-0024](pq-zero-knowledge.md#CTR-PQZ-0024)).
  
  ## 12. Meta-transaction envelope and replay protection
 @@ -875,7 +873,7 @@ e = hashToScalar(keccak256("SCAAS-ZETHER-DISCLOSE-V1" ‖ be32(chainid) ‖ chai
  
- Additional checks: `amount < 2^n_v = 2^64` (otherwise `amount + r` would also "pass", because `[amount]G` depends only on `amount mod r`; `2^64 < r`, so each `[amount]G` has exactly one valid `amount`), `z < r`, `e ≠ 0`; `A1`, `A2` go into the same MSM (subgroup check on BLS12-381). The auditor reads exactly the per-transfer `C_aud_j` and never anyone's `acc`/`pending` (encrypted under the owners' keys). Disclosure is irrevocable once an opening is handed over (the sender's `s` opens only this transfer, [CTR-ZTH-30](#CTR-ZTH-30)).
+ Additional checks: `amount < 2^n_v = 2^64` (otherwise `amount + r` would also "pass", because `[amount]G` depends only on `amount mod r`; `2^64 < r`, so each `[amount]G` has exactly one valid `amount`), `z < r`, `e ≠ 0`; `A1`, `A2` go into the same MSM (subgroup check on BLS12-381). The auditor reads exactly the per-transfer `C_aud_j` and never anyone's `acc`/`pending` (encrypted under the owners' keys). Disclosure is irrevocable once an opening is handed over (the sender's `s` opens only this transfer, [CTR-ZTH-0030](#CTR-ZTH-0030)).
  
--<a id="who-opens"></a>**Who can open what, per storage** (SPECIFIED, P3b; [CTR-ZTH-38](#CTR-ZTH-38), [CTR-ZTH-49](#CTR-ZTH-49), [CTR-ZTH-50](#CTR-ZTH-50)). The auditor column assumes FULL, or OPTIONAL and a transfer that included it; under NONE, or after an opt-out, the auditor opens nothing.
-+<a id="who-opens"></a>**Who can open what, per storage** (built in P3b; [CTR-ZTH-38](#CTR-ZTH-38), [CTR-ZTH-49](#CTR-ZTH-49), [CTR-ZTH-50](#CTR-ZTH-50)). The auditor column assumes FULL, or OPTIONAL and a transfer that included it; under NONE, or after an opt-out, the auditor opens nothing.
+-<a id="who-opens"></a>**Who can open what, per storage** (SPECIFIED, P3b; [CTR-ZTH-0038](#CTR-ZTH-0038), [CTR-ZTH-0049](#CTR-ZTH-0049), [CTR-ZTH-0050](#CTR-ZTH-0050)). The auditor column assumes FULL, or OPTIONAL and a transfer that included it; under NONE, or after an opt-out, the auditor opens nothing.
++<a id="who-opens"></a>**Who can open what, per storage** (built in P3b; [CTR-ZTH-0038](#CTR-ZTH-0038), [CTR-ZTH-0049](#CTR-ZTH-0049), [CTR-ZTH-0050](#CTR-ZTH-0050)). The auditor column assumes FULL, or OPTIONAL and a transfer that included it; under NONE, or after an opt-out, the auditor opens nothing.
  
  | Storage | Sender (`s`, every leg; or `SENDER_CP`, one leg) | Receiver `j` (`RECEIVER_X`, its leg) | Auditor (`AUDITOR`, every leg) |
  |---|---|---|---|
 @@ -893,7 +891,7 @@ Additional checks: `amount < 2^n_v = 2^64` (otherwise `amount + r` would also "p
- <a id="CTR-ZTH-41"></a>**CTR-ZTH-41** — **The auditor key should be a k-of-n threshold key** (owner), e.g. company, audit firm and regulator: `Y_a` stays one public key and `x_a` is split off chain by a DKG, so decrypting or an `AUDITOR` opening needs k parties (FULL and OPTIONAL tokens). No contract change; the prover/CLI protocol follows with [CTR-ZTH-29](#CTR-ZTH-29).
+ <a id="CTR-ZTH-0041"></a>**CTR-ZTH-0041** — **The auditor key should be a k-of-n threshold key** (owner), e.g. company, audit firm and regulator: `Y_a` stays one public key and `x_a` is split off chain by a DKG, so decrypting or an `AUDITOR` opening needs k parties (FULL and OPTIONAL tokens). No contract change; the prover/CLI protocol follows with [CTR-ZTH-0029](#CTR-ZTH-0029).
  
  <a id="sender-randomness"></a>
--<a id="CTR-ZTH-30"></a>**CTR-ZTH-30** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, SPECIFIED, P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 fresh random bytes per build, published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract; the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-50](#CTR-ZTH-50)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) **Transitional (BUILT, P3):** the prover derives `s` as `SHA-512("SCAAS-ZETHER-S-V1" ‖ x ‖ chainId ‖ chainUid ‖ token ‖ sendCounter ‖ Y_to ‖ v)` (every `(Y_j, v_j)` for a multi-recipient transfer; `clients/zether-prover/src/zether.rs`, `derive_s`), with no salt.
-+<a id="CTR-ZTH-30"></a>**CTR-ZTH-30** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, built in P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 fresh random bytes per build, published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract; the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-50](#CTR-ZTH-50)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) `seed_zether` is the account's confidential key `x` (the IKM; controller ruling, pending the owner); `clients/zether-prover/src/zether.rs` `derive_s`.
+-<a id="CTR-ZTH-0030"></a>**CTR-ZTH-0030** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, SPECIFIED, P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 fresh random bytes per build, published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract; the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-0050](#CTR-ZTH-0050)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) **Transitional (BUILT, P3):** the prover derives `s` as `SHA-512("SCAAS-ZETHER-S-V1" ‖ x ‖ chainId ‖ chainUid ‖ token ‖ sendCounter ‖ Y_to ‖ v)` (every `(Y_j, v_j)` for a multi-recipient transfer; `clients/zether-prover/src/zether.rs`, `derive_s`), with no salt.
++<a id="CTR-ZTH-0030"></a>**CTR-ZTH-0030** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, built in P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 fresh random bytes per build, published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract; the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-0050](#CTR-ZTH-0050)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) `seed_zether` is the account's confidential key `x` (the IKM; controller ruling, pending the owner); `clients/zether-prover/src/zether.rs` `derive_s`.
  
  <a id="independent-verifier"></a>
- <a id="CTR-ZTH-29"></a>**CTR-ZTH-29** — **An independent, open-source disclosure verifier CLI** (owner, PLANNED): any third party (an auditor, a dispute resolver) verifies an opening against chain data without trusting SCaaS. The chain of evidence holds in both directions: the sender cannot open falsely (the ciphertext binds `v` and `s`), and the receiver cannot deny the amount (its own key opens it). The CLI takes `(entryRef, v, s)`, reads an archive node or a signed chain export, and prints PASS/FAIL with every intermediate value, deterministically (two examiners get the same result); the client exports a standalone evidence file `(entryRef, v, s, chainId, tokenAddress)` that the CLI checks without the app.
-@@ -935,7 +933,7 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-26](token-
+ <a id="CTR-ZTH-0029"></a>**CTR-ZTH-0029** — **An independent, open-source disclosure verifier CLI** (owner, PLANNED): any third party (an auditor, a dispute resolver) verifies an opening against chain data without trusting SCaaS. The chain of evidence holds in both directions: the sender cannot open falsely (the ciphertext binds `v` and `s`), and the receiver cannot deny the amount (its own key opens it). The CLI takes `(entryRef, v, s)`, reads an archive node or a signed chain export, and prints PASS/FAIL with every intermediate value, deterministically (two examiners get the same result); the client exports a standalone evidence file `(entryRef, v, s, chainId, tokenAddress)` that the CLI checks without the app.
+@@ -935,7 +933,7 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-0026](token-
  |---|---|
  | `zetherShield(ua, amount)` | `_burn(sender, amount·shieldScale)` from the public balance; `pending[ua] += [amount]G` |
  | `zetherWrapShield(u, amountIn, ua)` | `WrappedLib` pulls `amountIn` of leg `u` and computes the public-equivalent `minted` at the leg's rate **without minting**; `minted % shieldScale ≠ 0` ⇒ `AmountNotScaled` (the client sends an exact amount); `pending[ua] += [minted / shieldScale]G` |
--| `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, `zetherTransferSingle` (built: `zetherTransfer` = HASH, `zetherTransferBundle`) | the multi-recipient transfers of [CTR-ZTH-37](#CTR-ZTH-37)/[CTR-ZTH-38](#CTR-ZTH-38) |
-+| `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, `zetherTransferSingle` | the multi-recipient transfers of [CTR-ZTH-37](#CTR-ZTH-37)/[CTR-ZTH-38](#CTR-ZTH-38) |
+-| `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, `zetherTransferSingle` (built: `zetherTransfer` = HASH, `zetherTransferBundle`) | the multi-recipient transfers of [CTR-ZTH-0037](#CTR-ZTH-0037)/[CTR-ZTH-0038](#CTR-ZTH-0038) |
++| `zetherTransfer`, `zetherTransferCompact`, `zetherTransferNoBundle`, `zetherTransferSingle` | the multi-recipient transfers of [CTR-ZTH-0037](#CTR-ZTH-0037)/[CTR-ZTH-0038](#CTR-ZTH-0038) |
  | `zetherUnshield(payload, proof, authSig, beneficiary, to, amount)` | the proof of the unshield statement ([Burn](#burn)); `_mint(to, amount·shieldScale)` |
  | `zetherUnshieldUnwrap(payload, proof, authSig, beneficiary, u, recipient, amount, minOut)` | the same proof; burns `amount·shieldScale` public-equivalent units from `totalShielded` and `WrappedLib` pays leg `u` that value **rounded down**, bounded by `minOut`, nothing minted; the holder loses less than one raw underlying unit to the rounding (a public `unwrap` burns only `⌈out·q⌉`), so a client picks `amount` with `previewUnwrap(u, amount·shieldScale).burned == amount·shieldScale` |
  | `zetherRollOver`, `zetherRollOverBatch`, `zetherSetRollOverMode`, `zetherRollOverSigned` | the roll-over functions of [ElGamal state and lifecycle](#rollover) |
@@ -3807,7 +3807,7 @@ index 81abf7a..7556a22 100644
 -| `zetherRollOverSigned` (Schnorr; `test_ownerOnlyRollOver`) | **135,724** | **199,706** | ~31 k | ×4 |
 -| `register` SELF_SCHNORR (`UniversalAccountRegistry.t` `test_registerGas`) | **102,659** | **83,440** | ~105,750; BLS ~160 k | matches; BLS cheaper |
 +| `zetherRollOverSigned` (Schnorr; `test_ownerOnlyRollOver`) | **135,768** | **199,750** | ~31 k | ×4 |
-+| `register` SELF_SCHNORR (`UniversalAccountRegistry.t` `test_registerGas`) | **169,802** | **194,966** | ~105,750; BLS ~160 k | +67 k / +112 k in P3b: the key kept for `keyOf` (CTR-ZTH-50) |
++| `register` SELF_SCHNORR (`UniversalAccountRegistry.t` `test_registerGas`) | **169,802** | **194,966** | ~105,750; BLS ~160 k | +67 k / +112 k in P3b: the key kept for `keyOf` (CTR-ZTH-0050) |
  
  `n_v` 32 → 64 (measured 2026-10-05) adds exactly one inner-product round and 64 pairs `G_i`/`H_i` to the BP-2 MSM of Bulletproof #1:
  ≈ +538 k (bn254) / +519 k (BLS) execution gas, ≈ +20 %/+15 % on a single-recipient transfer. The relayed form adds ≈ +85 k (bn254, `ZetherRelay.t` `test_relayedTransferSingle_outerFeeFromPublicBalance_innerFeeToBeneficiary`) to a direct transfer. Burn is unchanged (BP#2 only).
@@ -3822,7 +3822,7 @@ index 81abf7a..7556a22 100644
  without the 21,000 intrinsic and calldata, each cell from a fresh state (every recipient and the beneficiary get their
  first credit), inner fee to a beneficiary, one real recipient and `M − 1` decoys at 0, real proofs (test prover
  `ZetherProver.sol`). **on** = auditor on; **out** = the same auditor-on token, the sender leaves the auditor out
- ([CTR-ZTH-42](#CTR-ZTH-42): every `C_aud = O`, statement `Y_a = O`). Calldata = the ABI-encoded call in bytes (same for
+ ([CTR-ZTH-0042](#CTR-ZTH-0042): every `C_aud = O`, statement `Y_a = O`). Calldata = the ABI-encoded call in bytes (same for
 -on and out).
 +on and out). Compact = `zetherTransferCompact` (and `zetherTransfer` on a COMPACT token), BUNDLE = `zetherTransfer` on a
 +BUNDLE token, NONE = `zetherTransferNoBundle`.
@@ -3869,7 +3869,7 @@ index 81abf7a..7556a22 100644
 +  BLS12-381 Compact ≈ 1.84 M, BUNDLE ≈ 2.16 M, NONE ≈ 1.80 M — against ≈ 3.35 M / 3.97 M for another separate transfer.
 +- **What P3b added** (against P3): the commit-reveal memo +72 k at M = 1, +274 k at M = 8 (either curve: storage); the
 +  salt in a stored `R` +26 k (one slot); the 480-byte header and the salt in calldata ≈ +3 k (NONE).
- - **The auditor scan:** the multi cells carry ≈ 1 k per leg for the `C_aud` scan that picks `Y_a` ([CTR-ZTH-42](#CTR-ZTH-42)).
+ - **The auditor scan:** the multi cells carry ≈ 1 k per leg for the `C_aud` scan that picks `Y_a` ([CTR-ZTH-0042](#CTR-ZTH-0042)).
 -- **Leaving the auditor out** saves E6 per leg (bn254 ≈ 27–28 k, BLS12-381 ≈ 41–45 k) and, where the bundle is stored, the
 -  zero `C_aud` words: single −68 k / −122 k, BUNDLE M = 8 −545 k / −1.0 M (bn254 / BLS12-381).
 +- **Leaving the auditor out** (OPTIONAL only) saves E6 per leg (bn254 ≈ 27–28 k, BLS12-381 ≈ 41–45 k) and, where the
@@ -3884,7 +3884,7 @@ index 81abf7a..7556a22 100644
    Ryzen 5 7235HS): bn254 single 74 ms, M = 1/2/4/8 = 75 / 114 / 181 / 322 ms; BLS12-381 single 162 ms, M = 1/2/4/8 =
    159 / 231 / 361 / 660 ms.
  
--**P3b (to be measured):** commit-reveal with its memo (32 B + 17 + 40·M B, ≈ 3 slots at `M = 1`), the 16-byte salt in every record and commitment, the 480-byte header, and the mode checks of [CTR-ZTH-48](#CTR-ZTH-48)/[CTR-ZTH-49](#CTR-ZTH-49). The cells above are the P3 build (no salt, no memo).
+-**P3b (to be measured):** commit-reveal with its memo (32 B + 17 + 40·M B, ≈ 3 slots at `M = 1`), the 16-byte salt in every record and commitment, the 480-byte header, and the mode checks of [CTR-ZTH-0048](#CTR-ZTH-0048)/[CTR-ZTH-0049](#CTR-ZTH-0049). The cells above are the P3 build (no salt, no memo).
 -
  **(b) Disclosure** (`ZetherDisclosure.verifyTransferAmount`, `test_gasDisclose*`): an on-chain call from a contract
  (`Escrow3P.measure`: `token.disclosure()`, then `gasleft()` around the call), every opening true, on the real leg
@@ -3940,21 +3940,21 @@ index 81abf7a..7556a22 100644
 -relayed transfer was not re-measured: ≈ 3.96 M + the envelope delta (bn254 +85 k) + 21 k + ≈ 99 k calldata ≈ 4.2 M). The node's configuration check warns when a
 +**Node gas cap:** the default `max_gas_per_tx = 3,000,000` (`scaas-node/src/config.rs:415-416`) is below a classical transfer (3.35 M direct / 3.44 M relayed, bn254), so the node refuses to relay Zether with the default; a chain with Zether sets `max_gas_per_tx` ≥ 4.2 M (BLS direct 3.99 M, `test_lifecycleShieldTransferRollOverUnshield`; a BLS
 +relayed transfer was not re-measured: ≈ 3.99 M + the envelope delta (bn254 +85 k) + 21 k + ≈ 99 k calldata ≈ 4.2 M). The node's configuration check warns when a
- Zether token is registered on a chain whose cap is below that ([NODE-STO-01](../node/store.md#NODE-STO-01)).
+ Zether token is registered on a chain whose cap is below that ([NODE-STO-0001](../node/store.md#NODE-STO-0001)).
  
  The 2.5 M per-transfer kill criterion of the original plan is exceeded by the bn254 transfer (3.33 M direct after
 @@ -1327,7 +1327,7 @@ interface IZetherToken is IERC20MetaTx {  // target; built (P3): standalone, the
      function shieldScale() external view returns (uint256);
      function confidentialFee() external view returns (uint256);
      function auditorKey() external view returns (bytes memory);
--    function disclosureMode() external view returns (uint8); function auditorMode() external view returns (uint8);   // CTR-ZTH-48/49, SPECIFIED (P3b)
-+    function disclosureMode() external view returns (uint8); function auditorMode() external view returns (uint8);   // CTR-ZTH-48/49 (enums, ABI uint8)
-     function disclosure() external view returns (ITransferDisclosure);   // implementation immutable (CTR-ZTH-43)
+-    function disclosureMode() external view returns (uint8); function auditorMode() external view returns (uint8);   // CTR-ZTH-0048/0049, SPECIFIED (P3b)
++    function disclosureMode() external view returns (uint8); function auditorMode() external view returns (uint8);   // CTR-ZTH-0048/0049 (enums, ABI uint8)
+     function disclosure() external view returns (ITransferDisclosure);   // implementation immutable (CTR-ZTH-0043)
      function transferEntry(bytes32 entryRef) external view returns (bytes memory);   // raw record: R | keccak256(R) ‖ memo | empty
      function totalShielded() external view returns (uint256);
 @@ -1343,9 +1343,9 @@ interface IZetherToken is IERC20MetaTx {  // target; built (P3): standalone, the
-     function zetherShield(bytes calldata ua, uint256 amount) external;   // burns amount·shieldScale public units (CTR-ZTH-35)
-     // multi-recipient (CTR-ZTH-37/38); enum TransferMode { HASH, BUNDLE, NONE }
+     function zetherShield(bytes calldata ua, uint256 amount) external;   // burns amount·shieldScale public units (CTR-ZTH-0035)
+     // multi-recipient (CTR-ZTH-0037/0038); enum TransferMode { HASH, BUNDLE, NONE }
      function zetherTransfer(bytes calldata payload, bytes calldata proof, bytes calldata authSig,
 -                                  ZetherTypes.UA beneficiary) external returns (bytes32 entryRef);          // BUNDLE token: R; COMPACT: commit-reveal (built: HASH)
 +                                  ZetherTypes.UA beneficiary) external returns (bytes32 entryRef);          // BUNDLE token: R; COMPACT: commit-reveal
@@ -3969,21 +3969,21 @@ index b101afe..72bb1f5 100644
 --- a/docs/decisions.md
 +++ b/docs/decisions.md
 @@ -2650,7 +2650,7 @@ Change (2026-10-08): `MetaTransaction` has no `to`/`value`, so the binding drops
- ### CTR-ZTH-30 — Derive s from seed via PRF
- - old: UD:§13.2 · status: current · owner: yes · date: 2026-08-30 · normative: contracts/zether.md#CTR-ZTH-30 · superseded-by: —
+ ### CTR-ZTH-0030 — Derive s from seed via PRF
+ - old: UD:§13.2 · status: current · owner: yes · date: 2026-08-30 · normative: contracts/zether.md#CTR-ZTH-0030 · superseded-by: —
  
 -Change (2026-10-11): owner — `s = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ salt)` with 16 fresh random bytes per build, published with the transfer and not checked by the contract (SPECIFIED, P3b). The counter-only form reused `s` on a retry (`C_aud₁ − C_aud₂ = [v₁ − v₂]G`, failed-transaction calldata is public); the built amount-mixing form made the sender remember amounts. Source add: owner, 2026-10-11.
 +Change (2026-10-11): owner — `s = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ salt)` with 16 fresh random bytes per build, published with the transfer and not checked by the contract (built in P3b). The counter-only form reused `s` on a retry (`C_aud₁ − C_aud₂ = [v₁ − v₂]G`, failed-transaction calldata is public); the built amount-mixing form made the sender remember amounts. Source add: owner, 2026-10-11.
  
  **Why.** The sender randomness `s` is derived from the seed by a PRF, so nothing per transfer needs storing. The research sketch was s = HKDF-SHA256(seed_zether, info = "ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter) with the `sendCounter` read from the chain, so a wallet restored from its seed alone can still prove every past transfer.
  **Cost if wrong.** Stored randomness is one more secret to lose or leak.
-@@ -2785,7 +2785,7 @@ Change (2026-10-11): owner — only under `auditorMode = OPTIONAL` (CTR-ZTH-49);
- ### CTR-ZTH-48 — disclosureMode BUNDLE or COMPACT, chosen at initialize
- - old: — · status: current · owner: yes · date: 2026-10-11 · normative: contracts/zether.md#CTR-ZTH-48 · superseded-by: —
+@@ -2785,7 +2785,7 @@ Change (2026-10-11): owner — only under `auditorMode = OPTIONAL` (CTR-ZTH-0049);
+ ### CTR-ZTH-0048 — disclosureMode BUNDLE or COMPACT, chosen at initialize
+ - old: — · status: current · owner: yes · date: 2026-10-11 · normative: contracts/zether.md#CTR-ZTH-0048 · superseded-by: —
  
--**Rule.** Owner decisions of 2026-10-11, in one place: (1) `disclosureMode ∈ {BUNDLE, COMPACT}` at `initialize`, immutable: on BUNDLE `zetherTransfer` stores the full bundle (default) and a caller may save gas with `zetherTransferCompact` or `zetherTransferNoBundle`; on COMPACT only commit-reveal, the no-bundle entry reverts typed (CTR-ZTH-38). (2) `auditorMode ∈ {NONE, FULL, OPTIONAL}` at `initialize`, immutable; FULL refuses opt-outs, OPTIONAL keeps CTR-ZTH-42 (CTR-ZTH-49). (3) `s` from the seed with a fresh published 16-byte salt per build (CTR-ZTH-30). (4) Commit-reveal stores a sender memo (salt ‖ amounts and recipients XOR an HKDF keystream) so the sender opens from seed + storage alone (CTR-ZTH-50). (5) A who-can-open table per storage (zether.md §14). (6) PQ Zether follows the same rules (CTR-PQZ-19, CTR-PQZ-23, CTR-PQZ-24). All SPECIFIED; code in P3b.
-+**Rule.** Owner decisions of 2026-10-11, in one place: (1) `disclosureMode ∈ {BUNDLE, COMPACT}` at `initialize`, immutable: on BUNDLE `zetherTransfer` stores the full bundle (default) and a caller may save gas with `zetherTransferCompact` or `zetherTransferNoBundle`; on COMPACT only commit-reveal, the no-bundle entry reverts typed (CTR-ZTH-38). (2) `auditorMode ∈ {NONE, FULL, OPTIONAL}` at `initialize`, immutable; FULL refuses opt-outs, OPTIONAL keeps CTR-ZTH-42 (CTR-ZTH-49). (3) `s` from the seed with a fresh published 16-byte salt per build (CTR-ZTH-30). (4) Commit-reveal stores a sender memo (salt ‖ amounts and recipients XOR an HKDF keystream) so the sender opens from seed + storage alone (CTR-ZTH-50). (5) A who-can-open table per storage (zether.md §14). (6) PQ Zether follows the same rules (CTR-PQZ-19, CTR-PQZ-23, CTR-PQZ-24). Built in P3b (PQZ: spec only).
- **Why.** The creator, not each sender, decides whether a token keeps its disclosure data on chain. COMPACT is a subset of BUNDLE, so one implementation per kind serves both and the kinds stay `NORMAL_ZETHER` / `WRAPPED_ZETHER` (CTR-TOK-21); separate implementations per mode were rejected, to be revisited only if EIP-170 forces smaller bytecode.
+-**Rule.** Owner decisions of 2026-10-11, in one place: (1) `disclosureMode ∈ {BUNDLE, COMPACT}` at `initialize`, immutable: on BUNDLE `zetherTransfer` stores the full bundle (default) and a caller may save gas with `zetherTransferCompact` or `zetherTransferNoBundle`; on COMPACT only commit-reveal, the no-bundle entry reverts typed (CTR-ZTH-0038). (2) `auditorMode ∈ {NONE, FULL, OPTIONAL}` at `initialize`, immutable; FULL refuses opt-outs, OPTIONAL keeps CTR-ZTH-0042 (CTR-ZTH-0049). (3) `s` from the seed with a fresh published 16-byte salt per build (CTR-ZTH-0030). (4) Commit-reveal stores a sender memo (salt ‖ amounts and recipients XOR an HKDF keystream) so the sender opens from seed + storage alone (CTR-ZTH-0050). (5) A who-can-open table per storage (zether.md §14). (6) PQ Zether follows the same rules (CTR-PQZ-0019, CTR-PQZ-0023, CTR-PQZ-0024). All SPECIFIED; code in P3b.
++**Rule.** Owner decisions of 2026-10-11, in one place: (1) `disclosureMode ∈ {BUNDLE, COMPACT}` at `initialize`, immutable: on BUNDLE `zetherTransfer` stores the full bundle (default) and a caller may save gas with `zetherTransferCompact` or `zetherTransferNoBundle`; on COMPACT only commit-reveal, the no-bundle entry reverts typed (CTR-ZTH-0038). (2) `auditorMode ∈ {NONE, FULL, OPTIONAL}` at `initialize`, immutable; FULL refuses opt-outs, OPTIONAL keeps CTR-ZTH-0042 (CTR-ZTH-0049). (3) `s` from the seed with a fresh published 16-byte salt per build (CTR-ZTH-0030). (4) Commit-reveal stores a sender memo (salt ‖ amounts and recipients XOR an HKDF keystream) so the sender opens from seed + storage alone (CTR-ZTH-0050). (5) A who-can-open table per storage (zether.md §14). (6) PQ Zether follows the same rules (CTR-PQZ-0019, CTR-PQZ-0023, CTR-PQZ-0024). Built in P3b (PQZ: spec only).
+ **Why.** The creator, not each sender, decides whether a token keeps its disclosure data on chain. COMPACT is a subset of BUNDLE, so one implementation per kind serves both and the kinds stay `NORMAL_ZETHER` / `WRAPPED_ZETHER` (CTR-TOK-0021); separate implementations per mode were rejected, to be revisited only if EIP-170 forces smaller bytecode.
  **Cost if wrong.** A per-sender choice leaves no on-chain guarantee of where disclosure data lives; a separate implementation per mode doubles the audit surface.
  **Source.** owner, 2026-10-11; background `research/zether-disclosure.md` §4, §6, §7, §9.
 diff --git a/docs/history/dropped-artifacts.tsv b/docs/history/dropped-artifacts.tsv
@@ -3991,9 +3991,9 @@ index 83bc164..b142ed7 100644
 --- a/docs/history/dropped-artifacts.tsv
 +++ b/docs/history/dropped-artifacts.tsv
 @@ -838,3 +838,5 @@ scaas-account.__check_auth	renamed	`SmartKeyAccount.__check_auth`, networks/soro
- ownerNonce	removed	the owner call is a MetaTransaction lane 0 (P4), networks/hedera.md#NET-HED-03
+ ownerNonce	removed	the owner call is a MetaTransaction lane 0 (P4), networks/hedera.md#NET-HED-0003
  subjectAccountFactory	renamed	`smartKeyAccountFactory` (P4), clients/app.md
- bundle = u ‖ v_t ‖ v_a ‖ toUA	renamed	the PQZ bundle gains the build salt: `R = salt ‖ u ‖ v_t ‖ v_a ‖ toUA`, contracts/pq-zero-knowledge.md#CTR-PQZ-23
+ bundle = u ‖ v_t ‖ v_a ‖ toUA	renamed	the PQZ bundle gains the build salt: `R = salt ‖ u ‖ v_t ‖ v_a ‖ toUA`, contracts/pq-zero-knowledge.md#CTR-PQZ-0023
 +keccak256("scaas/zether/sigma-bullets/bn254/n64-n64/v1")	renamed	the `…/n64-n64/v2` proof system id with the 480-byte header (P3b), contracts/zether.md#statement-byte-layout
 +keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v1")	renamed	the `…/n64-n64/v2` proof system id with the 480-byte header (P3b), contracts/zether.md#statement-byte-layout
 diff --git a/docs/research/zether-disclosure.md b/docs/research/zether-disclosure.md
@@ -4004,8 +4004,8 @@ index 7769826..6964039 100644
  
  # Zether disclosure — who can reveal what, under which conditions (2026-10-11)
  
--**Status (owner decisions, 2026-10-11; SPECIFIED for P3b, see [contracts/zether.md](../contracts/zether.md) CTR-ZTH-30, -38, -42, -48 to -50, and CTR-PQZ-19, -23, -24):**
-+**Status (owner decisions, 2026-10-11; built in P3b, see [contracts/zether.md](../contracts/zether.md) CTR-ZTH-30, -38, -42, -48 to -50, and CTR-PQZ-19, -23, -24):**
+-**Status (owner decisions, 2026-10-11; SPECIFIED for P3b, see [contracts/zether.md](../contracts/zether.md) CTR-ZTH-0030, -0038, -0042, -0048 to -0050, and CTR-PQZ-0019, -0023, -0024):**
++**Status (owner decisions, 2026-10-11; built in P3b, see [contracts/zether.md](../contracts/zether.md) CTR-ZTH-0030, -0038, -0042, -0048 to -0050, and CTR-PQZ-0019, -0023, -0024):**
  - **R3** (opt-out undermines compliance, Q1) is addressed by `auditorMode = FULL` (no opt-out); the opt-out is kept by choice under `OPTIONAL`.
  - **G1 / R7** (`s` derivation) are closed by the salt rule: `s = HKDF(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ salt)` with a fresh published 16-byte salt per build.
  - **§7** (alternatives to storing the bundle) is superseded by the sender-memo rule: commit-reveal stores the commitment plus a 17 + 40·M byte memo (a flags byte records the auditor choice), and the sender recovers from seed + storage alone; tokens choose `disclosureMode ∈ {BUNDLE, COMPACT}` at creation.

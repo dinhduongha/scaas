@@ -3,7 +3,7 @@
 > **Stale (2026-12-02, core L0 review M15).** This note describes the specialised verifier at `proofSystemId` v2 for five
 > relations, on a branch since merged. It now covers nine relation shapes (`R_REG`, `R_TX`, `R_TX0`, `R_TXS`, `R_TXS0`,
 > `R_BURN`, `R_DS`, `R_DR`, `R_TXM`) at the current ids, and the rule is that it accepts exactly what the generic
-> verifier accepts ([CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09) "Relations", the differential tests named
+> verifier accepts ([CTR-PQZ-0009](../contracts/pq-zero-knowledge.md#CTR-PQZ-0009) "Relations", the differential tests named
 > there); the code headers (`pqz-core/pqzl/rust/src/sv.rs`, `pqz-core/pqzl/src/pqz_sv.c`) are current, this note's
 > figures and status are history.
 
@@ -12,7 +12,7 @@
 Written 2026-10-13 for the owner's P6-SV spike (TODO P6-SV), after the verifier-floor analysis
 (`pqz-verifier-floor.md`). Question: can a verifier written for our fixed statements accept exactly the proofs
 LaZer's generic `tbox` verifier accepts, and how close does it get to the floor and to the 50 ms p99 verify limit
-(CTR-PQZ-09)? Code on branch `pqz-sv-relfix` (not merged yet; history `pqz-sv` → `pqz-sv-rel3` → `pqz-sv-relfix`):
+(CTR-PQZ-0009)? Code on branch `pqz-sv-relfix` (not merged yet; history `pqz-sv` → `pqz-sv-rel3` → `pqz-sv-relfix`):
 `pqz-core/pqzl/src/pqz_sv.c`, tests `pqz-core/pqzl/test/pqz_sv_diff.c`, `pqz-core/pqzl/test/pqz_sv_fuzz.c`,
 `pqz-core/pqzl/sv/check_sv_fixes.sh`, runs `pqz-core/pqzl/sv/runs/`. **No decision is recorded here.**
 
@@ -91,7 +91,7 @@ native [measured]: `R_REG` 4.10 MB (includes A, shared, 1 MB), `R_TX` 5.22 MB, `
 
 The prove sets the peak in all three; with the lazy tables a build with the specialised verifier costs a prover
 nothing until it calls `pqz_verify_fast`, and then that op's tables (≤ 5.2 MB) plus 1.7 MB of working set, below
-the prove's peak. `R_TX` prover: 221.1 MiB, 13.6 % under the 256 MiB hard limit (CTR-PQZ-18), as on main; the v1
+the prove's peak. `R_TX` prover: 221.1 MiB, 13.6 % under the 256 MiB hard limit (CTR-PQZ-0018), as on main; the v1
 branch with eager tables reached 284 MB. A wallet that fast-verifies first and proves afterwards carries the tables
 under the prove: ≈ 221 + 5 = 226 MiB for `R_TX` [estimate]. Native `R_TX` alone 304 MB, as main.
 
@@ -309,7 +309,7 @@ and 273 MB). The tables add 9.1 MB at `pqz_init` (A 1 MB, `R_REG` keys 3.0 MB, `
 
 With all five relations the tables are 20.8 MB native (arena base 54.5 → 75.3 MB) and 20.9 MB wasm (43.3 → 64.2 MB);
 one verify of `R_BURN` / `R_DS` / `R_DR` needs 1.64 / 1.08 / 1.12 MB above the base [measured]. On wasm this pushes
-the generic `R_TX` prove to an arena peak of 284 MB, above the 256 MiB hard limit of CTR-PQZ-18 (263 MB without the
+the generic `R_TX` prove to an arena peak of 284 MB, above the 256 MiB hard limit of CTR-PQZ-0018 (263 MB without the
 tables): a browser prover build would leave out the specialised verifier's tables or build them lazily [inference].
 Arena peaks of a long mixed run also depend on the history (the arena recycles freed blocks of at most 32 distinct
 sizes): `R_BURN`'s prove peak was 443 MB after the other four relations had run and 348 MB alone [measured], so
@@ -357,7 +357,7 @@ Generating the evaluation code from the same relation spec (as LaZer's codegen d
 hand copy; with five fixed relations, hand-written code plus the differential test is enough [inference].
 
 **Integration.** The verifier runs inside the node's precompile (`libpqz`, C), not in Solidity: the precompile would
-call `pqz_verify_fast` instead of `pqz_verify`, and the op prices follow the measured time (CTR-PQZ-11). Contracts and
+call `pqz_verify_fast` instead of `pqz_verify`, and the op prices follow the measured time (CTR-PQZ-0011). Contracts and
 ABI do not change. Clients generate nothing new: the prover and the proof bytes are unchanged, and the specialised
 verifier accepts the same proofs; a wallet (wasm) can check its own proof before sending in ≈ 12 ms instead of
 ≈ 0.8 s.
@@ -371,13 +371,13 @@ verifier accepts the same proofs; a wallet (wasm) can check its own proof before
   step); an earlier draft of this note said such proofs could not be built, which no longer holds. The review of the
   checks against `lnp_quad_verify` / `_lnp_tbox_check_z34` done so far covered the C code only, before the Rust port
   and the four sets; the line-by-line norm review at the four sets, C and Rust, is the AI audit's unit `pqz-core-pqzl`,
-  invariant 6 ([ARCH-POS-14](../decisions.md#ARCH-POS-14)). Until a round covers the current code it is `UNAUDITED`.
+  invariant 6 ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). Until a round covers the current code it is `UNAUDITED`.
 - **The statement is hard-wired.** The selection blocks, the `R_TX` evaluation equations and the input rows are
   re-stated from `pqz_rel.c` (`build_reg`, `build_debit`, `build_ds`, `build_dr`). A change to a relation must change both files; the
   differential test catches a mismatch on the first honest proof.
 - **LaZer's transcript is mirrored as our fork runs it** (domains, PRG, encodings), since v2 with the two `tbox`
   fixes (§0). Any change to the protocol or its transcript has to be made in both verifiers and bumps
-  `proofSystemId` (CTR-PQZ-09); `sv/check_sv_fixes.sh` shows the differential test catches a verifier left on the
+  `proofSystemId` (CTR-PQZ-0009); `sv/check_sv_fixes.sh` shows the differential test catches a verifier left on the
   old transcript.
 - Not done: hand-written AVX2 for the NTT and the products (the x86-64-v3 build relies on auto-vectorisation),
   wasm SIMD tuning, a run on the chain host or a phone.

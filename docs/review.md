@@ -3,7 +3,7 @@
 Status: **BUILT** as a process rule: every review brief since the TreeKEM code review uses it. A checker for the brief
 is **PLANNED**.
 
-<a id="ARCH-POS-22"></a>**ARCH-POS-22**: **a review covers every dimension below, divided into areas.**
+<a id="ARCH-POS-0022"></a>**ARCH-POS-0022**: **a review covers every dimension below, divided into areas.**
 
 - **Who decides.** The owner, 2026-11-24.
 - **Briefs.** Every review brief names, for each dimension, the area that covers it, or says why the dimension does not
@@ -11,7 +11,7 @@ is **PLANNED**.
 - **What it applies to.** This holds for:
   - a spec review and a code review;
   - a review by Fable, Codex or agy;
-  - the AI audit rounds of [ARCH-POS-14](decisions.md#ARCH-POS-14).
+  - the AI audit rounds of [ARCH-POS-0014](decisions/ARCH-POS-0014.md).
 - **Reviewers.** Fable reviews every crypto spec and its code. Codex runs only when the owner asks.
 - **Layer coverage** (owner 2026-12-01). A spec that adds or changes an entry point covers every layer it reaches,
   bottom-up: core math (`pqz-core`: relations and circuits, the statement builder, transcripts, hash constants;
@@ -68,14 +68,14 @@ dimension 4, and no review skips them.
    - Input validation at every trust boundary.
 4. **Rules that do not bend.**
    - Never lose ciphertext.
-   - No decryption oracle ([ARCH-POS-13](decisions.md#ARCH-POS-13)).
+   - No decryption oracle ([ARCH-POS-0013](decisions/ARCH-POS-0013.md)).
    - Explicit parameters.
    - Every `mtx*` call is relayable.
    - No EIP-7702.
    - No assumption about a chain.
-   - Maximal support ([ARCH-POS-18](decisions.md#ARCH-POS-18)).
+   - Maximal support ([ARCH-POS-0018](decisions/ARCH-POS-0018.md)).
    - One rule on every chain.
-   - Every RPC consumer takes a list of nodes ([ARCH-POS-15](decisions.md#ARCH-POS-15)).
+   - Every RPC consumer takes a list of nodes ([ARCH-POS-0015](decisions/ARCH-POS-0015.md)).
    - The node is open.
    - Nothing deployed is upgraded.
 5. **Secrets and privacy.**
@@ -83,7 +83,7 @@ dimension 4, and no review skips them.
      a binding, a log, `Debug` output or an error text.
    - Zeroizing.
    - Metadata a public observer learns from state, events, calldata, sizes or timing.
-   - Business identifiers in clear ([ARCH-POS-17](decisions.md#ARCH-POS-17)).
+   - Business identifiers in clear ([ARCH-POS-0017](decisions/ARCH-POS-0017.md)).
 6. **Robustness and denial of service.**
    - Every untrusted decode is bounded by length and by depth.
    - Gas and storage griefing.
@@ -136,7 +136,7 @@ dimension 4, and no review skips them.
     - Logs and the metrics are useful and leak nothing.
     - New dependencies: their licence, `cargo deny` / `npm audit`, the size they add, the pins.
     - SPDX headers.
-    - No machine path ([ARCH-POS-16](decisions.md#ARCH-POS-16)).
+    - No machine path ([ARCH-POS-0016](decisions/ARCH-POS-0016.md)).
     - Nothing a secret scan of the push would hit.
 
 ## 2. Areas
@@ -147,7 +147,7 @@ A review is divided into areas, one reviewer each. Every area applies all thirte
 
 - **One area per layer touched.** The layers are the contracts, `ua-rs` and the other signers, the SDK and its
   bindings, `clientkeys` with its generators and vectors, the node, and `pqz-core`. A big layer can be split.
-- **Layer coverage first.** Before the areas, the brief lists the layers the change reaches (see ARCH-POS-22's layer
+- **Layer coverage first.** Before the areas, the brief lists the layers the change reaches (see ARCH-POS-0022's layer
   coverage) with, for each, the spec section that covers it or PLANNED and why.
 - **One cross-layer area**, always when more than one layer is touched. It covers dimension 8 end to end: spec ↔
   contract ↔ clients ↔ node. It looks for places where two layers read the same rule differently.
@@ -195,7 +195,7 @@ Each report ends with:
 - what was read and what was not;
 - a verdict: approve, approve with fixes, or rework.
 
-**Verification before a fix** ([ARCH-POS-37](decisions.md#ARCH-POS-37)). No finding is fixed on the reporter's word.
+**Verification before a fix** ([ARCH-POS-0037](decisions/ARCH-POS-0037.md)). No finding is fixed on the reporter's word.
 A fresh Fable agent, neither the writer of the work nor the reporter, challenges every P0–P2 (and every P3 that would
 add a mechanism, a test or a byte) against the tree: it reproduces the failure scenario from the text and gives one
 verdict per row: **confirmed** (a real defect, severity set by the verifier), **wording** (the design is right and only
@@ -214,7 +214,7 @@ Status: **BUILT**.
   adversarial area if it touches cryptography, value or access control.
 - **A round across several layers**: one area per layer, plus the cross-layer area, plus the cryptography area when
   cryptography is touched, plus the adversarial area.
-- **The pre-freeze audit**: the same areas over the whole scope of [ARCH-POS-14](decisions.md#ARCH-POS-14).
+- **The pre-freeze audit**: the same areas over the whole scope of [ARCH-POS-0014](decisions/ARCH-POS-0014.md).
   Its application of this rule (units, prompts with their dimension tables, running order, ledger) is in [audit/](audit/README.md).
 
 ## 5. Brief template
@@ -237,7 +237,7 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 <one paragraph: what changed, its spec / plan / decisions by path and id, its size>
 
 ## Rules, by precedence
-1. `docs/decisions.md` entries with `owner: yes`.
+1. `docs/decisions/` entries (indexed in `docs/decisions.md`) with `owner: yes`.
 2. The component docs: <paths>.
 3. The spec and plan: <paths>.
 4. `AGENTS.md`, above all "Rules that do not bend".

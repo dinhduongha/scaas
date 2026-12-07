@@ -6,7 +6,7 @@ import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {IPqChatTreeViews} from "../../src/pqchat/IPqChatTreeViews.sol";
 import {PqChatTreeModel} from "./PqChatTreeModel.sol";
 
-/// The path-less Adds of TreeKEM, mode 2 since ARCH-POS-33 (the CTR-CHAT-25 Change of 2026-11-30: mode 2 = mode 1 plus
+/// The path-less Adds of TreeKEM, mode 2 since ARCH-POS-0033 (the CTR-CHAT-0025 Change of 2026-11-30: mode 2 = mode 1 plus
 /// path-less Adds) (docs/superpowers/specs/2026-11-25-treekem-pathless-add.md §5, §13 rows 1-22; owner
 /// R17-R20, controller calls C41-C47): the shape exactly when `pathless` is true, R19's conditions, the bound of R18, the
 /// counter `sincePath` (moved at completion only, reset by every completed path commit), no path walk (each Add blanks its
@@ -26,7 +26,7 @@ contract PqChatTreePathlessTest is PqChatTreeModel {
         treeMode = 2;
     }
 
-    // ----- the mode (ARCH-POS-33, owner 2026-11-30) -----
+    // ----- the mode (ARCH-POS-0033, owner 2026-11-30) -----
 
     /// Mode 1 carries a path on every commit: a path-less Add to a mode-1 session is refused by name
     /// (`PqChatTreePathRequired`) and the same Add with its path lands; the same path-less Add on a mode-2 session lands

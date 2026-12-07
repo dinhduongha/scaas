@@ -776,7 +776,7 @@ async fn an_aborted_execution_is_transport() {
     );
 }
 
-/// NET-ALL-22: the chain's `chain_uid` is the word derived from block 0's hash and the pool's chain id (296 here); no pin: that
+/// NET-ALL-0022: the chain's `chain_uid` is the word derived from block 0's hash and the pool's chain id (296 here); no pin: that
 /// word is the chain's; a pin that is another word, the raw block 0 among them, is refused (the raw pin named as such).
 #[tokio::test]
 async fn chain_uid_is_derived_from_block_zero_and_a_raw_pin_is_refused() {
@@ -852,7 +852,7 @@ async fn chain_uid_is_derived_from_block_zero_and_a_raw_pin_is_refused() {
     );
 }
 
-/// NET-ALL-22, `same_chain` without a pin: a second endpoint that serves endpoint 0's block 0 is kept, before `uid` ran (its
+/// NET-ALL-0022, `same_chain` without a pin: a second endpoint that serves endpoint 0's block 0 is kept, before `uid` ran (its
 /// block 0 against endpoint 0's, raw against raw) and after (the word `uid` kept, derived from it); one of another block 0 is
 /// dropped. Endpoint 0 answers block 0 and fails every other read, so each call reaches endpoint 1.
 #[tokio::test]
@@ -997,7 +997,7 @@ fn lying_rpc(r: &Value) -> Value {
     }
 }
 
-/// CTR-CHAT-23 option d (owner 2026-11-23): `read_at_block_agreed` is the agreed read on a failover list. Under failover the
+/// CTR-CHAT-0023 option d (owner 2026-11-23): `read_at_block_agreed` is the agreed read on a failover list. Under failover the
 /// first endpoint's lie is the answer (the control); asked agreed, the two honest endpoints outvote it; one endpoint is
 /// `Argument`, as a strict-majority list of one.
 #[tokio::test]
@@ -1797,7 +1797,7 @@ async fn an_endpoint_without_block_0_is_refused_unless_it_names_a_checkpoint() {
     );
 }
 
-/// T13 S4 (CLI-RPC-11): a revert's text, the endpoint's message or a contract's decoded `Error(string)`, is cut to 256 bytes
+/// T13 S4 (CLI-RPC-0011): a revert's text, the endpoint's message or a contract's decoded `Error(string)`, is cut to 256 bytes
 /// with control characters removed, as every other text an endpoint sends. Control: a short reason is kept as sent.
 #[tokio::test]
 async fn a_revert_text_is_capped_and_cleaned() {

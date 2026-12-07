@@ -171,7 +171,7 @@ contract UARegistryPqzBoundTest is UARegistryBase {
         return w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_DEBIT_MIN_GAS + 16 * auth;
     }
 
-    /// CTR-UA-39 (owner Q2 / Q3): 2-of-2 `mldsa87` is PQ-eligible and its bound counts each signature at 4,627 B (padded 4,640):
+    /// CTR-UA-0039 (owner Q2 / Q3): 2-of-2 `mldsa87` is PQ-eligible and its bound counts each signature at 4,627 B (padded 4,640):
     /// the largest cap that fits registers with a PQZ key, one more gas does not.
     function test_register_msigHolderBoundary_mldsa87() public {
         uint256 auth = 2 * (192 + 4_640);
@@ -192,7 +192,7 @@ contract UARegistryPqzBoundTest is UARegistryBase {
         UACall.register(r2, UAKinds.MSIG, d, _pqzOnly(_pk(0x0142, 903)), hex"01", hex"01");
     }
 
-    /// CTR-UA-40 (owner Q2 / Q3): 2-of-2 `fndsa1024` is PQ-eligible and its bound counts each signature at 1,280 B (a whole number
+    /// CTR-UA-0040 (owner Q2 / Q3): 2-of-2 `fndsa1024` is PQ-eligible and its bound counts each signature at 1,280 B (a whole number
     /// of words): the largest cap that fits registers with a PQZ key, one more gas does not.
     function test_register_msigHolderBoundary_fndsa1024() public {
         uint256 auth = 2 * (192 + 1_280);
@@ -305,7 +305,7 @@ contract UARegistryPqzBoundTest is UARegistryBase {
 
     /// MD-13 at `DeployBase`'s cached `mldsa87` cap 8,850,000: a PQZ holder only where the bound fits this set (arithmetic,
     /// 2026-11-15: n2048-kmax1024 and n2304-kmax4096 fit, n2560-kmax16384 and n2816-kmax65536 do not: there the cached `mldsa87` is
-    /// a signing kind but not a PQZ holder, CTR-UA-16 / CTR-PQZ-12); the 65 / 44 cached caps fit every set. Same rule for a KEM
+    /// a signing kind but not a PQZ holder, CTR-UA-0016 / CTR-PQZ-0012); the 65 / 44 cached caps fit every set. Same rule for a KEM
     /// record (a KEM key alone needs no debit: registers either way).
     function test_register_cachedHolders_thisSet() public {
         uint64[3] memory caps = [uint64(4_250_000), 5_950_000, 8_850_000];

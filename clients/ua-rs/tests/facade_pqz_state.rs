@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T15e (ARCH-POS-13; spec no-decryption-oracle §4.3–§4.6, §5): the PQZ facade on raw storage words. A decrypting
+//! ua-rs-sign T15e (ARCH-POS-0013; spec no-decryption-oracle §4.3–§4.6, §5): the PQZ facade on raw storage words. A decrypting
 //! command takes a named location and the raw words a reading layer read; the facade checks `psid` first, parses the words by
 //! the pinned layout, checks them, binds the selected leg and the role to the handle's registered key, rebuilds `T`, `p`, the
 //! entries and the op 5 statement as `PqzCore` does, and only then uses the key. Here: the stored form against the contract's
@@ -583,7 +583,7 @@ fn disclosures_audit_reads_and_memo_over_rebuilt_words() {
     assert_eq!(wd.balance(&Y), 40);
 }
 
-/// A words command chooses `p` inside (CTR-PQZ-06) and takes no `T`, ciphertext, statement, `p` or parsed field: each such
+/// A words command chooses `p` inside (CTR-PQZ-0006) and takes no `T`, ciphertext, statement, `p` or parsed field: each such
 /// field is refused on every words command, before the key.
 #[test]
 fn requests_carry_words_only() {
@@ -2250,7 +2250,7 @@ fn sender_at(c: &Chain, er: &Word, av: u64, bv: &[u64]) -> Value {
     )
 }
 
-/// Set-auditor A4 (CTR-PQZ-43, spec §9, T11): each entry's auditor is its epoch's. After `AUD` is replaced by `X` (epoch 1),
+/// Set-auditor A4 (CTR-PQZ-0043, spec §9, T11): each entry's auditor is its epoch's. After `AUD` is replaced by `X` (epoch 1),
 /// `AUD`'s handle reads the epoch-0 entry and refuses the epoch-1 one, `X`'s the reverse, each refusal before the key is used,
 /// on `auditRead` and `proveDisclose AUDITOR`; the current auditor's slot named for an epoch-0 entry, an entry epoch past the
 /// token's and a `keyVersion` other than the tail's are refused. First (review I1): at epoch 0 an auditor read of a token whose

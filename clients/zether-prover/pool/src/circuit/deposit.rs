@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-29, circuit 18: the CP-PLONK deposit. Public, in this order: `leaf, label, ctx`; committed: `v` (row `j`, role
+//! ZAP-0029, circuit 18: the CP-PLONK deposit. Public, in this order: `leaf, label, ctx`; committed: `v` (row `j`, role
 //! 1); witness: `p`. Constraint: `leaf = hash2(LEAF, hash2(PAIR, v, label), p)`; no range check (the transfer's range
 //! proof and the Σ link bound `v`). UNAUDITED.
 
@@ -89,7 +89,7 @@ pub fn build_cheat(
     Ok((c, cm))
 }
 
-/// The relation's gate count before padding (ZAP-34, pinned by the tests).
+/// The relation's gate count before padding (ZAP-0034, pinned by the tests).
 pub fn num_gates() -> usize {
     constrain(&DepositPublic::default(), DepositWit::default(), None)
         .map(|(c, _)| c.num_gates())

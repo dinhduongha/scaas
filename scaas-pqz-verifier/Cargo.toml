@@ -9,7 +9,7 @@ description = "The reference PQZ verifier (off-chain): verifies public PQZ proof
 
 # Its own crate and binary (3f spec §11.2, C7): never linked into scaas-node, never depending on it. pqz-ffi and pqz-offchain
 # without their defaults (core-l0 CPZ-7): the Rust PQZL backend at the set of this crate's `set-<set>` feature (below);
-# `pqz_ffi::precompile` is byte for byte the precompile's verdict; pqz-offchain adds the split id of opening tokens (K3-4) over
+# `pqz_ffi::precompile` is byte for byte the precompile's verdict; pqz-offchain adds the split id of opening tokens (K3-0004) over
 # the same verifiers (`offchain`).
 [dependencies]
 alloy = { version = "~2.6", default-features = false, features = [
@@ -22,7 +22,7 @@ alloy = { version = "~2.6", default-features = false, features = [
   "json-rpc",
 ] }
 anyhow = "1"
-# the verdict key (owner 2026-11-28, CTR-PQZ-28 Change): k256 0.14 (crypto-bigint 0.7, RUSTSEC-2026-0387 fixed) signs
+# the verdict key (owner 2026-11-28, CTR-PQZ-0028 Change): k256 0.14 (crypto-bigint 0.7, RUSTSEC-2026-0387 fixed) signs
 # every PqzVerdict, its secret read raw from the keystore by eth-keystore (alloy's own keystore reader) and held in
 # Zeroizing; alloy's PrivateKeySigner (k256 0.13) signs nothing here. All three were already in Cargo.lock.
 eth-keystore = "=0.5.0"
@@ -31,7 +31,7 @@ zeroize = "1"
 async-trait = "0.1"
 axum = "0.8"
 pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust"] }
-# the network crate (CLI-RPC-12): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
+# the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
 scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
 pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
 serde = { version = "1", features = ["derive"] }

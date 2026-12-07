@@ -181,7 +181,7 @@ branch `pqz-readme`.
 
 | # | Old README item | Now |
 |---|---|---|
-| 1 | Title; "The PQ Zether proof engine", link pq-zero-knowledge.md §8, CTR-PQZ-09 | kept, new README intro |
+| 1 | Title; "The PQ Zether proof engine", link pq-zero-knowledge.md §8, CTR-PQZ-0009 | kept, new README intro |
 | 2 | Fork of LaZer at `3330e48` (MIT, IBM), link to the LaZer repo, six layers rewritten | kept, "Two proof systems, one precompile" (table + paragraph) |
 | 3 | Prover and verifier run without GMP, MPFR, HEXL, floating point, `malloc`, `abort`, stdio | kept, same section |
 | 4 | E-S1 spike (P6d): `R_REG` and a first `R_TX`, native and freestanding wasm32 | kept, "Status and what's next" (History) |
@@ -192,7 +192,7 @@ branch `pqz-readme`.
 | 9 | `lazer/`: subset, pristine copy commit `c91b3ab`, changes in place marked `PQZ:`, licence `lazer/LICENSE` | kept, directory map `lazer/` |
 | 10 | `src/`: rewritten layers and C ABI `pqz.h` | kept, map `src/` |
 | 11 | `pqz_mpn.h` integers without GMP; incomplete NTT mod q = 2^42 − 215, l = 4 (`pqz_ntt.c`); fixed-point exp (`pqz_fixexp.h`); arena (`pqz_arena.c`); sticky errors (`pqz_rt.h`); bitsliced AES-256-CTR (`pqz_aes_gen.h` from `gen_aes.py`) | kept, "Two proof systems" paragraph + map `src/` |
-| 12 | Relations `R_REG`, `R_TX`, `R_TX0` (transfer without auditor, CTR-PQZ-24, op 1 by length), `R_BURN`, `R_DS`, `R_DR` in `pqz_rel.c`; hedged prover masks CTR-PQZ-19 | kept, map `src/`, forms table, "Two proof systems" |
+| 12 | Relations `R_REG`, `R_TX`, `R_TX0` (transfer without auditor, CTR-PQZ-0024, op 1 by length), `R_BURN`, `R_DS`, `R_DR` in `pqz_rel.c`; hedged prover masks CTR-PQZ-0019 | kept, map `src/`, forms table, "Two proof systems" |
 | 13 | KeyGen / Enc / Dec from seeds (`pqz_keys.c`, §4.2); SHAKE256 added to `lazer/shake128.c`; wasm runtime `pqz_wasm_rt.c` | kept, "What PQZ is" + map `src/`, `lazer/` |
 | 14 | `params/`: codegen, six specs, headers `pqz_*_params.h`, `regen.sh` (D1), E-S0 / E-S1 sizing (`e_s0.py`, `e_s1_proof.sage`, `estimator*.txt`), `params/README.md` | kept, map `params/` |
 | 15 | `kat/`: `lazer_dump.c` (one source, upstream or pqz-core backend), golden `lazer-3330e48.json`, `check.py`, `build-lazer-dump.sh` | kept, map `kat/` |
@@ -232,7 +232,7 @@ Approved with one change: the measurement / spike directory is `research/` inste
 
 Owner 2026-10-15: the name `rel3/` ("relations, round 3") is meaningless; in the move it becomes **`research/pqzl-measure/`** (the PQZL measurement round: `relfix.sh`, `bench.sh`, runs). Controller's name choice; owner may override. Every reference to `rel3/` (artifact `reproduce.sh`, README, STATUS, research notes) is updated in the same move.
 
-Owner 2026-10-15: in the same move, rename `docs/contracts/pq-zero-knowledge.md` → `docs/contracts/pq-zero-knowledge.md` (`git mv`; rewrite every link and every `normative: contracts/pq-zero-knowledge.md#…` line by script, except `docs/history/`; `docs_check` 0 errors). PQZ now stands for Post-Quantum Zero-knowledge (decisions.md CTR-PQZ-01).
+Owner 2026-10-15: in the same move, rename `docs/contracts/pq-zero-knowledge.md` → `docs/contracts/pq-zero-knowledge.md` (`git mv`; rewrite every link and every `normative: contracts/pq-zero-knowledge.md#…` line by script, except `docs/history/`; `docs_check` 0 errors). PQZ now stands for Post-Quantum Zero-knowledge (decisions.md CTR-PQZ-0001).
 
 ## Applied (2026-10-17, branch `pqz-layout`)
 

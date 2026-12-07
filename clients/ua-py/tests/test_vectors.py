@@ -223,7 +223,7 @@ class Vectors(unittest.TestCase):
         )
 
     def test_membership_rows(self):
-        """CTR-UA-37: every acceptance row: the typed digest, the message and memberDigest a derived member signs."""
+        """CTR-UA-0037: every acceptance row: the typed digest, the message and memberDigest a derived member signs."""
         self.assertEqual(len(P["memberships"]), 6)
         for r in P["memberships"]:
             u = b(r["ua"])
@@ -234,7 +234,7 @@ class Vectors(unittest.TestCase):
             self.assertEqual(hx(ua.member_digest(u, m)), r["memberDigest"], r["name"])
 
     def test_msig_update_rows(self):
-        """CTR-UA-44: every updateMsig row: the typed digest, the message and memberDigest a derived member signs."""
+        """CTR-UA-0044: every updateMsig row: the typed digest, the message and memberDigest a derived member signs."""
         self.assertEqual(len(P["msigUpdates"]), 4)
         for r in P["msigUpdates"]:
             u = b(r["ua"])
@@ -441,7 +441,7 @@ class Vectors(unittest.TestCase):
             msigs += r["kind"] == 0x0120
             n += 1
         self.assertEqual((n, with_pqz, msigs), (len(P["registrations"]), 8, 6))
-        # mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, each read here and in the record tests: a registration with its KEM
+        # mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, each read here and in the record tests: a registration with its KEM
         # register key, KEM records v1-v3, PQZ key records at the four sets
         for k in (0x0134, 0x0135):
             self.assertEqual(
@@ -459,7 +459,7 @@ class Vectors(unittest.TestCase):
             m = ua.kem_record_message(r["kind"], u, int(r["version"]), pk)
             self.assertEqual(hx(m), r["message"])
             self.assertEqual(m, ua.ua_message(r["kind"], ua.purpose_tag("kem"), d))
-        # CTR-UA-32 (T66a): the single PQ kinds only; an msig holds no KEM key, so it has no KEM record message
+        # CTR-UA-0032 (T66a): the single PQ kinds only; an msig holds no KEM key, so it has no KEM record message
         self.assertEqual(len(P["kemRecords"]), 12)
         self.assertNotIn(0x0120, {r["kind"] for r in P["kemRecords"]})
         mq = next(x for x in P["registrations"] if x["name"] == "msig-pq/n2048-kmax1024")
@@ -610,7 +610,7 @@ class Vectors(unittest.TestCase):
                 self.assertNotEqual(k["message"], hx(msg))
                 run += 1
             elif n["entry"] == "setKemKey" and err == "UAKemHolder":
-                # msig-kem-record (CTR-UA-32): a well-formed record of an msig is refused by its kind, before any signature
+                # msig-kem-record (CTR-UA-0032): a well-formed record of an msig is refused by its kind, before any signature
                 t = next(x for x in regs if x["ua"] == s["ua"])
                 self.assertEqual(t["kind"], m["kind"], n["name"])
                 k = next(x for x in P["kemRecords"] if x["id"] == m["row"])
@@ -640,7 +640,7 @@ class Vectors(unittest.TestCase):
             ((0x0130, u, b"", None, None, None, bytes([1]) + bytes(1599)), "UAKemKeyLength"),
             ((0x0130, u, b"", None, None, None, bytes(1601)), "UAKemScheme"),
             ((0x0101, u, b"", None, None, None, bytes([1]) + bytes(1600)), "UAKemHolder"),
-            # CTR-UA-32: a PQ-eligible msig holds a PQZ key but no KEM key
+            # CTR-UA-0032: a PQ-eligible msig holds a PQZ key but no KEM key
             ((0x0120, b(mq["ua"]), b(mq["keyData"]), None, None, None, bytes([1]) + bytes(1600)), "UAKemHolder"),
             ((0x0130, u, b"", key, b"", None), "UAPqzPopHash"),
         ):
@@ -769,7 +769,7 @@ class NestedRows(unittest.TestCase):
                 self.assertEqual(hx(ua.inner_digest(b(x["inner"]), b(r["memberDigest"]))), x["memberDigest"], name)
 
     def test_nested_records(self):
-        # CTR-UA-32 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused by its kind
+        # CTR-UA-0032 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused by its kind
         self.assertEqual((len(self.N["kemRecords"]), len(self.N["pqzKeyRecords"])), (0, 4))
         pq = next(x for x in self.N["registrations"] if x["name"] == "msig-nested-pq")
         for f in (
@@ -833,7 +833,7 @@ class NestedRows(unittest.TestCase):
             )
 
     def test_nested_replay(self):
-        """CTR-UA-37: the bytes of ``UAMemberSig``, which hash to ``memberSigHashOf`` (``storedHash``), give back the slot, an
+        """CTR-UA-0037: the bytes of ``UAMemberSig``, which hash to ``memberSigHashOf`` (``storedHash``), give back the slot, an
         msig slot its list, with no new signature."""
         replays = 0
         for m in self.N["memberships"]:
@@ -854,7 +854,7 @@ class NestedRows(unittest.TestCase):
                 wide = bytearray(stored)
                 wide[64 + 32 + 29] = 1  # a leaf index over uint16
                 self.refused("UAUnauthorized", ua.replayed_member_sig, key, m["index"], bytes(wide))
-                # CTR-UA-74: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
+                # CTR-UA-0074: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
                 tag = bytes(7) + b"\x02"
                 self.assertEqual(ua.replayed_member_sig(key, m["index"], stored + tag)[1:], (slot[1], tag), m["name"])
                 self.refused("UAUnauthorized", ua.replayed_member_sig, key, m["index"], stored + bytes(8))
@@ -898,7 +898,7 @@ class TypedRegistryArgs(unittest.TestCase):
             self.assertEqual(args, row["kemCommit"]["register"], row["name"])
             self.assertEqual(fill, row["kemCommit"]["fill"], row["name"])
             commits += 1
-        self.assertEqual(commits, 7)  # + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-32)
+        self.assertEqual(commits, 7)  # + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-0032)
         for k in P["kemRecords"]:
             self.assertEqual(
                 ua.set_kem_key_args(b(k["ua"]), k["version"], b(k["kemPk"]), record_sig(k)), k["args"], k["id"]
@@ -950,7 +950,7 @@ class TypedRegistryArgs(unittest.TestCase):
         self.assertIsNone(ua.registration_args(**inp("n2304-kmax4096", 18432))[1], "under the limit: the full key")
 
     def test_payment_kems_length(self):
-        """ZAP-54 (Task 25c): a non-empty ``paymentKems`` counts in the calldata length (1604 B, as cast calldata)."""
+        """ZAP-0054 (Task 25c): a non-empty ``paymentKems`` counts in the calldata length (1604 B, as cast calldata)."""
         z = "0x" + "00" * 32
         sig = {
             "keyData": "0x33",
@@ -1068,7 +1068,7 @@ class GovernanceBits(unittest.TestCase):
 
 
 class RegistrationTarget(unittest.TestCase):
-    """CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry."""
+    """CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry."""
 
     GEN1, GEN2, ZERO = bytes([0x11] * 20), bytes([0x22] * 20), bytes(20)
 

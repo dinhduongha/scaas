@@ -12,7 +12,7 @@ import {UALedgerBase} from "../ua/UALedgerBase.sol";
 import {TYPED_OPS, msgField, domainField, checkRow, rowKey} from "../metatx/NamedEntry.t.sol";
 import {PoolExcludeStub} from "./PoolExcludeStub.sol";
 
-/// CTR-GOV-34 on the router (PQP-110's router half; ZAP-25's): `mtxPqzPoolExclude` and `mtxZetherPoolExclude` run the rows of
+/// CTR-GOV-0034 on the router (PQP-0110's router half; ZAP-0025's): `mtxPqzPoolExclude` and `mtxZetherPoolExclude` run the rows of
 /// `typed_ops.json` (clientkeys' own EIP-712 encoder) verbatim on a real router at the row's `verifyingContract`, against
 /// the stub at the row's `target`: the row's native signature is accepted only where the router hashes what clientkeys
 /// hashed, and the stub sees every named argument. Fee mode `NONE`, relayable at fee 0. **UNAUDITED.**

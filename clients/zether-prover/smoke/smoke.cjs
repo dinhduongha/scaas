@@ -8,7 +8,7 @@ const { execFileSync } = require("node:child_process");
 const { zetherCall } = require("../pkg/zether_prover.js");
 
 const call = (cmd, req) => JSON.parse(zetherCall(cmd, JSON.stringify(req)));
-// ARCH-POS-13 (ua-rs-sign T15c): the shipped wasm (no feature `hazmat`) refuses every command that decrypts or opens a
+// ARCH-POS-0013 (ua-rs-sign T15c): the shipped wasm (no feature `hazmat`) refuses every command that decrypts or opens a
 // caller's ciphertext; ZETHER_HAZMAT=1 ../wasm-smoke.sh builds the test-only `hazmat` wasm and runs the prover checks.
 const hazmat = process.env.ZETHER_HAZMAT === "1";
 const HAZMAT = [
@@ -117,7 +117,7 @@ for (const curve of ["bls12381"]) {
   assert.equal(call("verifyTransfer", { curve, statement: vec.statement, proof: vec.proof }).ok, true);
   n++;
 
-  // Storage-only recovery of a commit-reveal transfer (CTR-ZTH-50, review C0-3): entry = transferEntry (R, in state by
+  // Storage-only recovery of a commit-reveal transfer (CTR-ZTH-0050, review C0-3): entry = transferEntry (R, in state by
   // SSTORE2), memo = transferMemo; openMemo names the recipients, recoverTransfer rebuilds R and compares it.
   const chain = { curve, key: k0, chainId: 31337, chainUid: "0x" + "24".repeat(32), token, sendCounter: 0 };
   const mt = call("proveTransferMulti", {
@@ -138,7 +138,7 @@ for (const curve of ["bls12381"]) {
   assert.throws(() => zetherCall("recoverTransfer", JSON.stringify({ ...stored, entry: bad })));
   n++;
 
-  // the UA registry's PoP (CTR-UA-07) equals the vector's (UA-8 P1, portable: same key, no chain context)
+  // the UA registry's PoP (CTR-UA-0007) equals the vector's (UA-8 P1, portable: same key, no chain context)
   const v = r33[curve].keys[0].pop;
   const pop = call("pop", { curve, key: k0 });
   assert.deepEqual(

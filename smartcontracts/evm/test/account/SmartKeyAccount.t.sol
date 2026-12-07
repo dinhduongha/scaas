@@ -105,7 +105,7 @@ contract ReenterAccount {
     }
 }
 
-/// CTR-ACC-01…05, CTR-ACC-08…11 on `MetaTxBase` (CTR-MTX-22): WebAuthn and batch checks (ported from the built
+/// CTR-ACC-0001…0005, CTR-ACC-0008…0011 on `MetaTxBase` (CTR-MTX-0022): WebAuthn and batch checks (ported from the built
 /// `SubjectAccount` tests, `legacy/p4/`), payments through a token of the new tree, key management as a
 /// `MetaTransaction` signed by the account itself, recovery, the factory, the allowlist and the pipeline.
 contract SmartKeyAccountTest is WebAuthnSoft {
@@ -143,7 +143,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
     }
 
     /// The account's verifier over a raw message (WebAuthn, batch, key checks): `isValidOwnDigest`, the account's own
-    /// self-call. ERC-1271 answers over the ERC-7739 message (CTR-ACC-02, B P3-2): `test_erc7739IsBoundToTheAccount`.
+    /// self-call. ERC-1271 answers over the ERC-7739 message (CTR-ACC-0002, B P3-2): `test_erc7739IsBoundToTheAccount`.
     function _valid(SmartKeyAccount a, bytes32 digest, bytes memory sig) internal returns (bool) {
         vm.prank(address(a));
         return a.isValidOwnDigest(digest, sig);
@@ -335,7 +335,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         assertFalse(_valid(acct, D, _withAuth(0x05, ORIGIN, ',"crossOrigin":false,')));
     }
 
-    /// CTR-UA-33 C (owner 2026-10-30, webauthn-clients): the inner blob is accepted only as
+    /// CTR-UA-0033 C (owner 2026-10-30, webauthn-clients): the inner blob is accepted only as
     /// `abi.encode(authenticatorData, clientDataJSON, r, s)` byte for byte, as `WebAuthnP256Verifier._fields`. Rows 0–4
     /// and 7 decode, leniently, to the canonical blob's own fields: only the rule refuses them. The two length words are
     /// refused too (a revert of `abi.decode` counts as a refusal: `_ownerCall` / tokens read ERC-1271 by staticcall).
@@ -451,7 +451,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
 
     // ------------------------------------------------------------------ token payments (new tree)
 
-    /// `d`: what the account's key signs, the token's `UAMetaTransfer` nested in ERC-7739 `TypedDataSign` (CTR-ACC-02).
+    /// `d`: what the account's key signs, the token's `UAMetaTransfer` nested in ERC-7739 `TypedDataSign` (CTR-ACC-0002).
     function _payment(address from, bytes32 ref) internal view returns (MetaTxLib.UAMetaTransfer memory x, bytes32 d) {
         x = _tr(from, shop, 400, ref, uint256(ref), RR);
         bytes32 app = Erc7739Kit.separator(address(t));
@@ -525,7 +525,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         t.mtxExecuteTransfer(x, _nativeSig(sig));
     }
 
-    /// CTR-ACC-05: the token computes the 400k cap codehash from `SMART_KEY_ACCOUNT_IMPL` (pinned on the token side by
+    /// CTR-ACC-0005: the token computes the 400k cap codehash from `SMART_KEY_ACCOUNT_IMPL` (pinned on the token side by
     /// `test_erc1271Gets400kOnlyAsSmartKeyAccountClone`); it must be the factory's implementation, whose EIP-1167
     /// clones the accounts are. With the native P256VERIFY a passkey check is about 37k; the Solidity verifier
     /// (chains without the precompile) needs the 400k.
@@ -560,7 +560,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         assertEq(acct.keyCount(), 2);
     }
 
-    // ------------------------------------------------------------------ key management (CTR-ACC-10)
+    // ------------------------------------------------------------------ key management (CTR-ACC-0010)
 
     function test_never_zero_keys() public {
         _ownerCallFails(
@@ -723,7 +723,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
             )
         );
         assertEq(acct.keyCount(), 1);
-        // W-Q: the guardian's entries are under the same guard (CTR-MTX-18)
+        // W-Q: the guardian's entries are under the same guard (CTR-MTX-0018)
         bytes[2] memory rec = [
             abi.encodeCall(SmartKeyAccount.initiateRecovery, (_seedKey(SEED))),
             abi.encodeCall(SmartKeyAccount.completeRecovery, (_seedKey(SEED)))
@@ -772,7 +772,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         acct.mtxExecute(m, sig);
     }
 
-    // ------------------------------------------------------------------ allowlist, fee, domain (CTR-MTX-19/22)
+    // ------------------------------------------------------------------ allowlist, fee, domain (CTR-MTX-0019/0022)
 
     function test_allowlistPinned() public view {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = acct.mtxSelectors();
@@ -859,7 +859,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         acct.mtxExecute(m, sig);
     }
 
-    /// CTR-ACC-02 (B P3-2, owner 2026-11-12: ERC-7739 only): ERC-1271 answers over the `TypedDataSign` (implicit and
+    /// CTR-ACC-0002 (B P3-2, owner 2026-11-12: ERC-7739 only): ERC-1271 answers over the `TypedDataSign` (implicit and
     /// explicit `contentsDescription`) or the `PersonalSign` message, both naming the account and its chain, never the raw
     /// hash; a key shared by two accounts answers for the one it signed for; `isValidSignature(0x7739…7739, "")` is
     /// `0x77390001`; the raw verifier is the account's own self-call only.
@@ -955,12 +955,12 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         return ok && ret.length == 32 ? bytes4(ret) : _INV;
     }
 
-    /// CTR-ACC-02: ERC-7739's `PersonalSign` struct, verbatim (`cast keccak "PersonalSign(bytes prefixed)"`).
+    /// CTR-ACC-0002: ERC-7739's `PersonalSign` struct, verbatim (`cast keccak "PersonalSign(bytes prefixed)"`).
     function test_erc7739PersonalSignTypehashIsPinned() public pure {
         assertEq(ERC7739Lib.PERSONAL_SIGN_TYPEHASH, 0x983e65e5148e570cd828ead231ee759a8d7958721a768f93bc4483ba005c32de);
     }
 
-    /// CTR-ACC-11, MT-4: `("SCaaS SmartKeyAccount", "1", chainId, account, chain_uid)`, on every clone.
+    /// CTR-ACC-0011, MT-4: `("SCaaS SmartKeyAccount", "1", chainId, account, chain_uid)`, on every clone.
     function test_domainIsSaltedSmartKeyAccount() public view {
         (bytes1 f, string memory name, string memory version, uint256 chainId, address vc, bytes32 salt_,) =
             acct.eip712Domain();
@@ -988,7 +988,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         assertEq(acct.mtxDigest(m), keccak256(abi.encodePacked(hex"1901", ds, MtxHash.hashStruct(m))));
     }
 
-    // ------------------------------------------------------------------ recovery (CTR-ACC-03)
+    // ------------------------------------------------------------------ recovery (CTR-ACC-0003)
 
     function test_guardian_recovery_after_delay() public {
         SubjectKey memory k = _seedKey(SEED);
@@ -1065,7 +1065,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         a.initiateRecovery(k);
     }
 
-    // ------------------------------------------------------------------ factory (CTR-ACC-01)
+    // ------------------------------------------------------------------ factory (CTR-ACC-0001)
 
     function test_factory_predictable_permissionless_idempotent() public {
         SubjectKey memory k = _passkey(PASSKEY2);
