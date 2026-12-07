@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T3: failover (CLI-RPC-04), agreement (CLI-RPC-05) and the decryption rule (CLI-RPC-06) over fake endpoints given by
+//! Plan T3: failover (CLI-RPC-0004), agreement (CLI-RPC-0005) and the decryption rule (CLI-RPC-0006) over fake endpoints given by
 //! index: no network. Time is real and short (a pool deadline is `web-time`'s clock, which a paused tokio clock does not move).
 //! Each refusal has its positive control beside it.
 use scaas_rpc::pool::{Agreed, BlockChoice, Pool, Probe, ReadAt, ReadError};

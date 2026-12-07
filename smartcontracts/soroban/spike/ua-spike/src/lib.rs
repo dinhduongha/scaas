@@ -84,7 +84,7 @@ fn hs(env: &Env, s: &str) -> BytesN<32> {
     h(env, &Bytes::from_slice(env, s.as_bytes()))
 }
 
-/// keccak256(s) of a purpose name: the purposeTag of CTR-UA-12.
+/// keccak256(s) of a purpose name: the purposeTag of CTR-UA-0012.
 pub fn purpose(env: &Env, name: &str) -> BytesN<32> {
     hs(env, name)
 }
@@ -99,14 +99,14 @@ fn tag_name(kind: u32) -> &'static str {
     }
 }
 
-/// keccak256(TAG(kind) ‖ x): the CTR-UA-04 id when x is the key data, pq_msg when x is ua_msg (CTR-UA-23).
+/// keccak256(TAG(kind) ‖ x): the CTR-UA-0004 id when x is the key data, pq_msg when x is ua_msg (CTR-UA-0023).
 pub fn tagged(env: &Env, kind: u32, x: &Bytes) -> BytesN<32> {
     let mut m = Bytes::from_array(env, &hs(env, tag_name(kind)).to_array());
     m.append(x);
     h(env, &m)
 }
 
-/// ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest) (CTR-UA-12).
+/// ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest) (CTR-UA-0012).
 pub fn ua_msg(env: &Env, kind: u32, purpose: &BytesN<32>, digest: &BytesN<32>) -> BytesN<32> {
     let mut m = Bytes::from_array(env, &hs(env, "scaas.ua.msg.v1").to_array());
     m.append(&Bytes::from_array(env, &hs(env, tag_name(kind)).to_array()));
@@ -492,7 +492,7 @@ impl UaSpike {
         mldsa_verify(&env, kind, &pk, &pq, &sig);
     }
 
-    /// Spike set-up only: writes the record `register` would have written for the CTR-UA-04 id of `key_data`;
+    /// Spike set-up only: writes the record `register` would have written for the CTR-UA-0004 id of `key_data`;
     /// `pop` None ⇒ empty (the CLI takes no empty `Bytes` argument).
     pub fn seed(env: Env, kind: u32, key_data: Bytes, pop: Option<Bytes>) -> BytesN<32> {
         let id = tagged(&env, kind, &key_data);
@@ -528,7 +528,7 @@ impl UaSpike {
         id
     }
 
-    /// `register` of an `msig` (spec §3): `key_data` = CTR-UA-09 `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖
+    /// `register` of an `msig` (spec §3): `key_data` = CTR-UA-0009 `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖
     /// bytes32 id ‖ u16 weight)`, ids strictly increasing; `pop` = `abi.encode(MemberSig[])`, canonical, each
     /// registered member's `keyData` empty (owner ruling 2026-10-30). Each member's record is read, its key taken
     /// from the record, and its signature verified over

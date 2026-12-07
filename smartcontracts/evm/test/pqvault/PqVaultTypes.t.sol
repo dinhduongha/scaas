@@ -36,7 +36,7 @@ contract PqVaultTypesTest is Test {
 
     function test_pqvaultTypehashIsPinned() public view {
         assertEq(PqVaultTypes.MEMBER_KEY_TYPEHASH, 0x6d7e57dfbfdfbc352504f1e82bc1658aeeb466b69ba168e7a3d69b0c1d448113);
-        // CTR-PQV-18 (2026-11-23, `uint8 groupMode` the last field): 0xb5e6f032…84d587 -> 0xa81afc5c…ef53f9
+        // CTR-PQV-0018 (2026-11-23, `uint8 groupMode` the last field): 0xb5e6f032…84d587 -> 0xa81afc5c…ef53f9
         assertEq(PqVaultTypes.CREATE_TYPEHASH, 0xa81afc5c34e93b0250095251a73b625a97fb14fa58780806d5a1916a32ef53f9);
         assertEq(PqVaultTypes.EPOCH_TYPEHASH, 0x71c0c9183ebe0b2c720191922d877237665a2f0a48c930022307d2ee46ca2adb);
         assertEq(PqVaultTypes.LEAVE_TYPEHASH, 0xfda6d43fa3b8346bb820f8a1d246a2216bb02589076a611063d5781fd5e52e5e);
@@ -335,7 +335,7 @@ contract PqVaultTypesTest is Test {
         }
     }
 
-    /// CTR-PQV-18: the vector's `createTreeKem` (groupMode 1, mode 0) hashes as the type string says, its id and blob as any
+    /// CTR-PQV-0018: the vector's `createTreeKem` (groupMode 1, mode 0) hashes as the type string says, its id and blob as any
     /// create record's; the record is refused by name (`test/pqvault/PqVaultGroupMode.t.sol`).
     function test_createTreeKemVector() public view {
         string memory p = ".createTreeKem";

@@ -27,7 +27,7 @@ const PASS: &str = "river-otter-7 ünï";
 const PPASS: &str = "a profile passphrase, typed 7";
 
 /// `scaas <args>` with the profile passphrase on descriptor 3 and the seed's vault passphrase on descriptor 4 (one descriptor
-/// per secret, CLI-UPR-16), from files beside the root.
+/// per secret, CLI-UPR-0016), from files beside the root.
 fn run(args: &[String], stdin: &str) -> Output {
     let dir = std::env::temp_dir().join(format!("scaas-cli-e2e-{}", std::process::id()));
     let mut p = Command::new("sh")
@@ -83,7 +83,7 @@ async fn cli_pay_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = chain_uid_at(rpc); // the derived word (NET-ALL-22)
+    let uid = chain_uid_at(rpc); // the derived word (NET-ALL-0022)
                                  // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), the measured mtxPay row (no native-key row in
                                  // the table yet)
                                  // and the chain's transaction row (its per-byte calldata gas), which every quote reads since T26 B2-1 (the SDK e2e's

@@ -1,6 +1,6 @@
 # Versioned PQZ keys (group 3g) — design
 
-**Status:** **approved by the owner 2026-11-06; build after T43, before 3f (owner 2026-11-07: 3g before 3f), with T66b's registry generation (owner 2026-11-07: `requirePortable`, the `msig` KEM refusal and the rebalance moved from 3c to plan task T66b).** **BUILT on branch `ua-mtx-merge`** (T19, 2026-11-10): EVM registry and tokens T51–T54, node T55, invariants T56 `e1336e60`; `ua-rs-sign`'s share SPECIFIED; UNAUDITED. Rule ids as landed: CTR-UA-42 (this spec's CTR-UA-41: that id went to the verifier-naming rule of 2026-11-10), CTR-PQZ-31, CTR-PQZ-32, NODE-JOB-23, CLI-SGN-49 (this spec's CLI-SGN-43: taken on `ua-rs-sign`).
+**Status:** **approved by the owner 2026-11-06; build after T43, before 3f (owner 2026-11-07: 3g before 3f), with T66b's registry generation (owner 2026-11-07: `requirePortable`, the `msig` KEM refusal and the rebalance moved from 3c to plan task T66b).** **BUILT on branch `ua-mtx-merge`** (T19, 2026-11-10): EVM registry and tokens T51–T54, node T55, invariants T56 `e1336e60`; `ua-rs-sign`'s share SPECIFIED; UNAUDITED. Rule ids as landed: CTR-UA-0042 (this spec's CTR-UA-0041: that id went to the verifier-naming rule of 2026-11-10), CTR-PQZ-0031, CTR-PQZ-0032, NODE-JOB-0023, CLI-SGN-0049 (this spec's CLI-SGN-0043: taken on `ua-rs-sign`).
 Revised after the Codex and Fable reviews of the first draft ([Codex](../../research/pqzver-codex-review.md): 2 high, 2 medium;
 [Fable](../../research/pqzver-fable-review.md): 0 P0, 0 P1, 5 P2, 10 P3, verdicts on Q1–Q4, a missing-items list) and the
 owner's rulings R1–R5 of 2026-11-06; every finding's outcome is in §17. Work-order group **3g** of branch `ua-mtx-merge`: tasks
@@ -9,14 +9,14 @@ rebalance comes after every PQZ contract change) and 3c (`PqChat`), so the round
 and the EVM freeze and audit include it. **PQZ only:** no Zether contract, statement or vector changes. **Everything here is
 UNAUDITED.**
 
-**Rules this spec applies, not reopens:** [CTR-UA-32](../../contracts/accounts.md#CTR-UA-32) (the KEM key versions: the pattern
-mirrored), [CTR-UA-16](../../contracts/accounts.md#CTR-UA-16) (the PQZ key attribute, `proven`, `keyOwner`; its R-cross-set
-replacement is retired by R2), [CTR-UA-07](../../contracts/accounts.md#CTR-UA-07) (portable typed records),
-[CTR-UA-36](../../contracts/accounts.md#CTR-UA-36) (`UASig`, the `msig` minimal form),
-[CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12) (holders; an `msig`'s PQZ key is one view / prove key held by an
-operator), [CTR-PQZ-13](../../contracts/pq-zero-knowledge.md#CTR-PQZ-13), [CTR-PQZ-09](../../contracts/pq-zero-knowledge.md#CTR-PQZ-09)
-(proof systems, ids, the full-gate trigger), [CTR-PQZ-07](../../contracts/pq-zero-knowledge.md#CTR-PQZ-07) and the
-never-lose-ciphertext rule, [CTR-MTX-29](../../decisions.md#ctr-mtx-29--every-parameter-is-explicit) (explicit parameters); the 3e
+**Rules this spec applies, not reopens:** [CTR-UA-0032](../../contracts/accounts.md#CTR-UA-0032) (the KEM key versions: the pattern
+mirrored), [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016) (the PQZ key attribute, `proven`, `keyOwner`; its R-cross-set
+replacement is retired by R2), [CTR-UA-0007](../../contracts/accounts.md#CTR-UA-0007) (portable typed records),
+[CTR-UA-0036](../../contracts/accounts.md#CTR-UA-0036) (`UASig`, the `msig` minimal form),
+[CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) (holders; an `msig`'s PQZ key is one view / prove key held by an
+operator), [CTR-PQZ-0013](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0013), [CTR-PQZ-0009](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0009)
+(proof systems, ids, the full-gate trigger), [CTR-PQZ-0007](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0007) and the
+never-lose-ciphertext rule, [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit parameters); the 3e
 spec [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) (O18: the 64,512 B stop line, reduce, never `_above64KiB`); the 3f
 spec [2026-11-06-attested-verify.md](2026-11-06-attested-verify.md) (R3 / AV-6: OFFCHAIN tokens accept unproven keys). Background:
 [pqz-threshold-decrypt-prove.md](../../research/pqz-threshold-decrypt-prove.md) §7 (research only). Where this design changes an
@@ -30,8 +30,8 @@ Written as given; not reopened.
 
 | # | Ruling | Where |
 |---|---|---|
-| O1 | (2026-11-06) **Build PQZ key versions now, before the EVM freeze, following the existing UA KEM key version pattern** ([CTR-UA-32](../../contracts/accounts.md#CTR-UA-32)). | all |
-| O2 | (2026-11-06, the context) For an `msig` PQZ holder the PQZ key is **one view / prove key held by an operator** ([CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). | §1 |
+| O1 | (2026-11-06) **Build PQZ key versions now, before the EVM freeze, following the existing UA KEM key version pattern** ([CTR-UA-0032](../../contracts/accounts.md#CTR-UA-0032)). | all |
+| O2 | (2026-11-06, the context) For an `msig` PQZ holder the PQZ key is **one view / prove key held by an operator** ([CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). | §1 |
 | O3 | (2026-11-06) **k-of-n seed backup (A) is accepted**: `ua-rs-sign` T16a, a client warning, not a refusal. | §7.2 |
 | O4 | (2026-11-06) **Rotation alone (B) was rejected** because the old operator could refuse the migration proof. **(A) removes that objection:** the members rebuild the old seed, register version v+1 under the `msig`'s m-of-n, and migrate the balance with a proof under v. | §1, §3.4 |
 | O5 | (2026-11-06) **Old versions are kept readable and are never deleted.** | KV-4 |
@@ -39,7 +39,7 @@ Written as given; not reopened.
 | O7 | (2026-11-06, the placement; wording per Fable F-13) Versions ship in **this release's registry generation on every chain**, with or without the `0x0142` verifier; where a chain enables `0x0142`, only one generation may, and it is this one. After reset 2 that is the next generation, with round 3c. Nothing deployed is upgraded: a new registry generation and new token releases. | §6.1 |
 | R1 | (2026-11-06, Q1) **No `keyVersion` in `PqzAuth`.** Reason (Fable's caveat): with distinct keys per version, enforced in every mode (KV-1, KV-9), `bodyHash` names the version, and the version changes **neither amount nor recipient**: a debit under any version of one UA spends that UA's own funds to the recipient it signed, and a stale version can only migrate to itself (KV-8). The relayed forms sign `keyVersion` in their args. | §3.3, §4.2 |
 | R2 | (2026-11-06, Q2) **R-cross-set's version-0 replacement is retired; every PQZ record becomes write-once.** A key of another set's length stays at its version; this chain's set gets a new version. This changes the owner ruling R-cross-set of 2026-10-30 (Change line, §10 row 3) and closes Codex #2. | KV-1, §2.3 |
-| R3 | (2026-11-06, Q3) **Debits do not name the receiver's or the auditor's versions.** Fable F-2's two mitigations, with no contract change: the wallet's decoy filter excludes a UA whose latest version is pending, and the node refuses such a job by name at intake. **Activation is permissionless:** once a version's record and proof are public, anyone may replay them on any chain (CTR-UA-07), so an `msig`'s wallets register and prove v+1 on every chain the UA uses in one sitting. | §3.2, §7.2, §7.3 |
+| R3 | (2026-11-06, Q3) **Debits do not name the receiver's or the auditor's versions.** Fable F-2's two mitigations, with no contract change: the wallet's decoy filter excludes a UA whose latest version is pending, and the node refuses such a job by name at intake. **Activation is permissionless:** once a version's record and proof are public, anyone may replay them on any chain (CTR-UA-0007), so an `msig`'s wallets register and prove v+1 on every chain the UA uses in one sitting. | §3.2, §7.2, §7.3 |
 | R4 | (2026-11-06, Q4) **If both registry contracts still miss 57 M after T66b's rebalance, 60 M is accepted**, pinned with T10's public-gate formula (`asked = (regular + state) × 1.05 ≤ 60 M` and `regular × 1.05 < 2^24`). Recorded (Fable): 60 M is already the `storePqzPop` ceiling at `n2816-kmax65536`, so a 60 M chain is in practice an `n2304-kmax4096` chain. | §6.2 |
 | R5 | (2026-11-06) **Every remaining finding of both reviews is adopted** (§17), among them: distinct keys per UA enforced at storage in every mode and pairwise in every statement (Codex #1); the structural, not cryptographic, account-safety argument and the related-key assumption (Codex #3); additive sender recovery (Codex #4); eligibility needs the proof bytes (F-1); the host-mode rules (F-3); the per-rotation `R_REG` gas (F-4); member departure as a rotation trigger and k against m (F-5); a stale version only migrates (F-6); the realistic estimates (F-12, F-15). | §2–§7 |
 | R6 | (2026-11-06) **Confirmed by the owner:** the stale-version rule as written (a stale version may only migrate or refresh; no unshield, not even to the UA itself, before migrating; `StaleKeyVersion`); the k-of-n backup default k = m (research Q12); §6.2's note that the 57 M target sits in the main checkout's `TODO.md`. | §3.3 (KV-8), §12, §6.2 |
@@ -48,7 +48,7 @@ Written as given; not reopened.
 
 | # | Call | Where |
 |---|---|---|
-| C1 | **Every PQZ holder gets versions, single-key UAs too.** One rule, no kind branch. A single-key holder whose exported PQZ leaf leaked (CTR-PQZ-13: `pqz-cli`, a key oracle) rotates the PQZ key without a new UA; a leaked BIP-39 seed still means a new UA (the signing key is gone too). | KV-5 |
+| C1 | **Every PQZ holder gets versions, single-key UAs too.** One rule, no kind branch. A single-key holder whose exported PQZ leaf leaked (CTR-PQZ-0013: `pqz-cli`, a key oracle) rotates the PQZ key without a new UA; a leaked BIP-39 seed still means a new UA (the signing key is gone too). | KV-5 |
 | C2 | **Eligibility on a registry without the `0x0142` verifier** (the chains of 3f's OFFCHAIN tokens): stored with this build's set length **and its proof bytes stored** (F-1). Length is not proof validity, unique ownership or recoverability; the PQZ verifier (off-chain) checks those (3f AV-6). With the verifier, eligibility is exactly O6's "proven". | KV-3, §5 |
 | C3 | **The views mirror `kemKeyOf` / `kemKeyAt`:** `pqzKeyOf(ua)` returns the current version first; `pqzKeyAt(ua, version)`; `pqzKeyLatest(ua)`; `pqzKeyUsed(ua, pqzKeyHash)`. | KV-3 |
 | C4 | **The entries mirror `setKemKey(ua, version, …)`:** `setPqzKey(ua, version, …)` and `storePqzPop(ua, version, pqzPop)`; version 0 keeps today's records, digests and `R_REG` messages byte for byte; versions ≥ 1 use two new typed structs. | KV-1, KV-2 |
@@ -56,7 +56,7 @@ Written as given; not reopened.
 | C6 | **No per-entry version storage.** Receivers find a credit's version by its queue or by trial decryption, senders by additive matching against the stored blob, the auditor by its own keys; on-chain disclosure names the version as a parameter. | KV-11 |
 | C7 | The registry emits `UAPqzKeyCurrent` when current moves; `register` keeps emitting only `UARegistered` for version 0 (F-10); PQZ's own events carry `keyVersion`; the shared `Shielded` stays as it is. | KV-3, KV-10 |
 | C8 | Client key material per version: single-key holders derive version v ≥ 1 with `be64(version)` appended to the HKDF `info` (version 0 unchanged); an `msig` operator generates each version's `seed32` fresh; vault entries and backups are keyed `(ua, version, pqzKeyHash)` (F-14). | §7.2 |
-| C9 | Rule ids next-free: CTR-UA-41 (unused: 3f dropped its draft of it), CTR-PQZ-31, CTR-PQZ-32, NODE-JOB-23, CLI-SGN-48 (CLI-SGN-43 to CLI-SGN-47 are `ua-rs-sign`'s, controller 2026-11-08 at its sync T20b). | §12 |
+| C9 | Rule ids next-free: CTR-UA-0041 (unused: 3f dropped its draft of it), CTR-PQZ-0031, CTR-PQZ-0032, NODE-JOB-0023, CLI-SGN-0048 (CLI-SGN-0043 to CLI-SGN-0047 are `ua-rs-sign`'s, controller 2026-11-08 at its sync T20b). | §12 |
 
 ## 1. Scope and non-goals — SPECIFIED
 
@@ -72,18 +72,18 @@ Written as given; not reopened.
 | Vectors, `clientkeys`, every `ua-*`, node rows, jobs, indexer, operator note; the coordination with `ua-rs-sign` | §7 |
 
 **Why versions, in one paragraph (O2, O4).** After (A), the members of an `msig` can rebuild `seed32_v` without the operator, but
-the old operator still knows it and reads every future credit and balance of the UA. A new UA (CTR-UA-13's rotation) moves the
+the old operator still knows it and reads every future credit and balance of the UA. A new UA (CTR-UA-0013's rotation) moves the
 identity: counterparties, the public UA-ledger balance, governance roles and mandates that name the old UA must move, and senders
 who still use it keep crediting a key the old operator reads. A new **version** keeps the UA id; every new credit goes to the new
 key from the block it becomes current; the balance under v moves to v+1 by one proof under v, which the members can now make.
 
 **Rotation triggers** (F-5): an operator change, a lost or suspected operator, a single-key leaf exposed, and **any holder of
-(A) shares leaving or suspected**. CTR-UA-13 keeps members in the id, so a departing member keeps its signing weight; a rotation
+(A) shares leaving or suspected**. CTR-UA-0013 keeps members in the id, so a departing member keeps its signing weight; a rotation
 stops it **reading** what comes after (its shares of v stay valid for v), it does not remove it from the m-of-n.
 
 **Non-goals.** No change to `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`), to any relation, statement layout, transcript, binding tag or
 `proofSystemId`; no change to `PqzKeyVerifier` (it proves any 32-byte message); no Zether change (Zether ≠ PQZ: the Zether key is
-the UA, CTR-UA-16). No change to the signing key, the members or the threshold of a UA (still CTR-UA-13: those are in the id). No
+the UA, CTR-UA-0016). No change to the signing key, the members or the threshold of a UA (still CTR-UA-0013: those are in the id). No
 threshold decryption or proving (research C/D). No migration of deployed state: every chain is test-only; reset 2 loads the new
 release.
 
@@ -107,7 +107,7 @@ release.
   host generation the check also reads the predecessor (`pqzKeyUsed(ua, h)` there). The marker is per UA, so nobody can squat
   another UA's key with it; the global `keyOwner` stays the proof-time check across UAs (KV-2). So no two versions of one UA ever
   hold the same key, on any registry kind, before any proof or verdict exists.
-- **Consent.** The UA's own `UASig` ([CTR-UA-36](../../contracts/accounts.md#CTR-UA-36)): the signer for a single-key holder, the
+- **Consent.** The UA's own `UASig` ([CTR-UA-0036](../../contracts/accounts.md#CTR-UA-0036)): the signer for a single-key holder, the
   m-of-n in minimal form for an `msig` (`_portableOk`, as `setKemKey` ≥ 1 and `setPqzKey` today), never `keyData`, over
   `uaMessage(kind, PURPOSE_PQZ_KEY, typed(UAPqzKeyVersionRecord))`. An operator who is not a quorum cannot add a version; a refusing
   operator cannot stop one (O4). Anyone submits; no fee; relayable as a node `call` job. **Activation is permissionless (R3):** once
@@ -121,13 +121,13 @@ UAPqzKeyVersionRecord(UAPqzKeyVersion key,bytes32 pqzPopHash)UAPqzKeyVersion(byt
 
 consent (v ≥ 1)  = the UA's UASig over uaMessage(kind, PURPOSE_PQZ_KEY, typed(UAPqzKeyVersionRecord{UAPqzKeyVersion{ua, v, h}, pqzPopHash}))
 R_REG   (v ≥ 1)  = over uaMessage(0x0142, PURPOSE_PQZ_KEY, typed(UAPqzKeyVersion{ua, v, h}))
-typed(s)         = keccak256(0x1901 ‖ DS_P ‖ hashStruct(s))    (the portable domain of CTR-UA-07)
+typed(s)         = keccak256(0x1901 ‖ DS_P ‖ hashStruct(s))    (the portable domain of CTR-UA-0007)
 ```
 
 Both typehashes are pinned (`UAPqzKeyVersionTypehashIsPinned`, `UAPqzKeyVersionRecordTypehashIsPinned`); they differ from
 `UAPqzKey` / `UAPqzKeyRecord`, so a version-0 signature or proof never serves a version ≥ 1. The version is inside the signed
 record, so version v names the same key on every chain **if the client signs one key per version** (the client rule of
-CTR-UA-32, held by construction for single-key holders and by the runbook for an `msig`, C8). New pure views
+CTR-UA-0032, held by construction for single-key holders and by the runbook for an `msig`, C8). New pure views
 `pqzKeyVersionDigest(ua, version, pqzKeyHash)` and `pqzKeyVersionRecordDigest(ua, version, pqzKeyHash, pqzPopHash)` beside today's
 `pqzKeyDigest` / `pqzKeyRecordDigest`.
 
@@ -140,7 +140,7 @@ CTR-UA-32, held by construction for single-key holders and by the runbook for an
 - **`keyOwner` per version.** When a version becomes proven, `keyOwner[pqzKeyHash] = ua`; a hash already owned by **any** UA,
   this one included, reverts `UAKeyInUse`. With KV-1's marker the same-UA case is already refused at storage; `keyOwner` keeps the
   cross-UA rule where the verifier runs.
-- **The `0x0142` list** ([CTR-UA-29](../../contracts/accounts.md#CTR-UA-29)) gets the UA once, when its first version becomes
+- **The `0x0142` list** ([CTR-UA-0029](../../contracts/accounts.md#CTR-UA-0029)) gets the UA once, when its first version becomes
   proven: decoys are drawn per UA, never per version. On a registry without the verifier the list stays empty for unproven holders,
   as today; 3f's service-assisted discovery stays the source there.
 - **Gas per rotation (F-4).** Each version costs its UA one signed record and one `storePqzPop`. At `n2816-kmax65536` that call is
@@ -186,7 +186,7 @@ CTR-UA-32, held by construction for single-key holders and by the runbook for an
 
 **KV-4. Nothing is deleted.** Every version's key, proof hash, proof bytes and signature stay readable through the views above;
 there is no revoke, replace or delete path (R2 removed the last one). A leaked old key stays a read-only breach of what was
-encrypted to it ([CTR-UA-32](../../contracts/accounts.md#CTR-UA-32)'s "no revocation" reasoning).
+encrypted to it ([CTR-UA-0032](../../contracts/accounts.md#CTR-UA-0032)'s "no revocation" reasoning).
 
 **KV-5. Every PQZ holder** (single-key `mldsa44` / `mldsa65` / `mldsa87` / `fndsa512` / `fndsa1024` and the PQ-dominant `msig`) may
 add versions (C1). Nothing iterates over versions on chain, so no cap is needed: each version costs its UA one signed record and
@@ -202,7 +202,7 @@ stay as unused placeholders so that 15 and 16 keep their numbers; slot 17 is new
 `legacy/msig-nested/test/ua/` and is not an executed gate (Codex); T51 adds an active `test/ua/UAStoreLayout.t.sol` that pins every
 slot number.
 
-**Generations: the host rules (F-3, Codex).** As version 0 today ([CTR-UA-16](../../contracts/accounts.md#CTR-UA-16), A6-I1), a gen
+**Generations: the host rules (F-3, Codex).** As version 0 today ([CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016), A6-I1), a gen
 2 that enables `0x0142` in front of a gen 1 that does not holds the PQZ attachment of gen-1 records. With versions:
 
 1. **Sequence.** The host's `latest` and its sequence check read `max(latest_host, latest_gen1)`; a version already stored in
@@ -248,7 +248,7 @@ could still land.
 set's length and is not yet eligible (its proof bytes are missing): the on-chain sign of an imminent rotation. (A latest version
 of another set's length is not pending: it never becomes current here.)
 
-- **Decoy filter** (an addition to CTR-UA-29's selection rule, in every wallet and `clientkeys`): never draw a UA with a pending
+- **Decoy filter** (an addition to CTR-UA-0029's selection rule, in every wallet and `clientkeys`): never draw a UA with a pending
   version as a decoy; prefer UAs without a `UAPqzKeyCurrent` in the look-back window.
 - **Node intake:** a PQZ job naming a receiver, a leg or the auditor with a pending version is refused by name,
   `PQZ_KEY_ROTATION_PENDING` (§7.3), before the sender pays for a transaction that would fail.
@@ -340,11 +340,11 @@ key → balance = Σ over versions.
 
 **Change (2026-12-02, core L0 review M20; this section is the 3g design).** Two statements below are superseded: since 3h
 no pending slot is deleted (consumed credits keep their slots) and every own debit carries `ownTag` and the key-version tail
-([CTR-PQZ-33](../../contracts/pq-zero-knowledge.md#CTR-PQZ-33), [CTR-PQZ-34](../../contracts/pq-zero-knowledge.md#CTR-PQZ-34)),
+([CTR-PQZ-0033](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0033), [CTR-PQZ-0034](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0034)),
 so a restore reads those records first and the trial search below is the fallback for what they do not name; on an opening
 token (three-key model) the holder checks a credit by re-encryption from the opening KEM seed and public data
-([CLI-SGN-51](../../clients/signers-clientkeys.md#CLI-SGN-51)), never by trial decryption. The current rule is
-[CTR-PQZ-31](../../contracts/pq-zero-knowledge.md#CTR-PQZ-31).
+([CLI-SGN-0051](../../clients/signers-clientkeys.md#CLI-SGN-0051)), never by trial decryption. The current rule is
+[CTR-PQZ-0031](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0031).
 
 **KV-11. Disclosure names the key it checks; recovery matches each leg on its own.**
 
@@ -358,10 +358,10 @@ token (three-key model) the holder checks a credit by re-encryption from the ope
   `KeyVersionUnknown(ua, keyVersion)`. The five-argument PQZ forms go to legacy; Zether's `ITransferDisclosure` form is untouched.
 - **Sender recovery, additive (Codex #4).** From `sendCounter` → `entryRef` → the op blob `R ‖ v_f` and the memo, in this order:
   1. **The sender's version:** for each of its own stored versions w, derive `seed_enc` from `seed_w` and the stored salt
-     (CTR-PQZ-19), recompute `u_0 = A^T r_0 + e1_0` and compare it with the stored packed `u_0`. `u` does not depend on any
-     receiver key, so the match is exact and names w; the memo then opens with `seed_w`'s memo key (CTR-PQZ-23), giving each leg's
+     (CTR-PQZ-0019), recompute `u_0 = A^T r_0 + e1_0` and compare it with the stored packed `u_0`. `u` does not depend on any
+     receiver key, so the match is exact and names w; the memo then opens with `seed_w`'s memo key (CTR-PQZ-0023), giving each leg's
      amount and UA.
-  2. **The randomness:** op 7's group seeds `seed_enc_g` and CTR-PQZ-19's draw order (`r_g`, `e1_g`, the legs' `e2`, `e2_f`, the
+  2. **The randomness:** op 7's group seeds `seed_enc_g` and CTR-PQZ-0019's draw order (`r_g`, `e1_g`, the legs' `e2`, `e2_f`, the
      auditor copies), none of which depends on a key.
   3. **Each leg on its own:** for each stored version x of the leg's UA, encrypt the leg's amount under `pk_x` with that leg's
      `r_{g(j)}` and `e2_j`, pack it and compare with the leg's stored bytes; the match is the leg's version. **The auditor copy on its
@@ -387,7 +387,7 @@ four sets' parameters are untouched. The version decides only **which** key byte
 existing slots and which account it updates. So: the **same `proofSystemId`**; **no new pqz-core vectors**: the
 `smartcontracts/vectors/pqz/<set>/` statement bytes, proofs and `auth_digest` fields stay byte-equal (a UA that never rotates
 builds exactly today's statements, J8; `auth_digest` would move only if `PqzAuth` changed, which R1 rules out); **no full gate**
-(CTR-PQZ-09's trigger, a change to `pqzl`, `pqzh/ligero/src`, `stmt`, `ffi/src` or set parameters, is not met). `R_REG` of a
+(CTR-PQZ-0009's trigger, a change to `pqzl`, `pqzh/ligero/src`, `stmt`, `ffi/src` or set parameters, is not met). `R_REG` of a
 version ≥ 1 changes only the 32-byte message's pre-image, the precedent of UA-8 and typed-signing
 ([§7.2](../../contracts/pq-zero-knowledge.md#72-register-the-ua-registry) step 7).
 
@@ -404,7 +404,7 @@ bug (Codex #3):
 | 3 | **The debit settles the account it was built from** | A structural rule, J1 plus the capture-once rule of KV-8: the token selects `(from, keyVersion)` and its key once, builds `T` only from that account and settles only that account; every entry of the account was written with `pk_{keyVersion}` in its statement (credits under KV-7 in the same call, `acc` from a debit whose `v_f` row 4 proves under `pk_f`, TRIVIAL entries key-free). **No cryptographic fail-closed is claimed** for a selection bug: two accounts can have identical `T` (both empty, or equal TRIVIAL shields), and keys with one short secret can decrypt each other's ciphertexts. Mutant M-T5 runs with equal TRIVIAL balances and asserts **which account changed**, not only a revert. |
 | 4 | **Masks under two keys of one UA** | A migration encrypts `v_t` under `pk_{v+1}` and `v_f` under `pk_v` with one `r`: `v_t − v_f = (pk_{v+1} − pk_v)^T r + Δ·(amount − balance′) + noise`. Equal keys would cancel the mask (the F-4 class); KV-9 refuses equal keys on chain. Distinct bytes are not enough for related keys: with `pk_{v+1} = A·s + e_1` and `pk_v = A·s + e_0` the difference `(e_1 − e_0)^T r` is short and the amount difference leaks. **Migration confidentiality assumes honestly generated, independent keys** (C8's derivation for a single key, a fresh seed per version for an `msig`), the same assumption and caveat as [§4.5](../../contracts/pq-zero-knowledge.md#45-shared-randomness-against-malicious-recipients)'s related keys: only the UA can register such a pair (each `R_REG` needs `s`), and what leaks is its own amounts. |
 | 5 | **Authorization** | `PqzAuth` signs `bodyHash = keccak256(statement[640:])`, which covers `pk_f` and `T`; with row 1's distinct keys it names the version. R1: the version changes neither amount nor recipient, and a stale version can only migrate (KV-8), so nothing of value turns on a signer not seeing the number; the relayed forms sign `keyVersion` anyway. |
-| 6 | **Encryption randomness and memo** | `seed_enc` and the memo key come from the **debited** version's `pqzKeySeed` ([CTR-PQZ-19](../../contracts/pq-zero-knowledge.md#CTR-PQZ-19), CTR-PQZ-23; formula unchanged); the per-UA counter and the fresh salt keep `info` unique across versions. A holder of `seed_v` can re-derive the migration's `r` and so learns the migrated amount, which it learns anyway by decrypting `T_v`; KV-8 keeps any other debit off v, and it learns nothing of debits under v+1. |
+| 6 | **Encryption randomness and memo** | `seed_enc` and the memo key come from the **debited** version's `pqzKeySeed` ([CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019), CTR-PQZ-0023; formula unchanged); the per-UA counter and the fresh salt keep `info` unique across versions. A holder of `seed_v` can re-derive the migration's `r` and so learns the migrated amount, which it learns anyway by decrypting `T_v`; KV-8 keeps any other debit off v, and it learns nothing of debits under v+1. |
 | 7 | **`R_REG`** | The version is inside the `UAPqzKeyVersion` message, so a version's proof is not reusable for another version or UA; the relation and statement (`opTag ‖ proofSystemId ‖ message ‖ pk`) are as today. |
 
 **Verdict.** The version can stay out of the statement and the transcript: distinct keys per UA (enforced at storage in every mode)
@@ -448,7 +448,7 @@ M-T5). Migration confidentiality additionally assumes honest independent keys (r
 **KV-14.** Versions ship in **this release's registry generation on every chain** (O7 as worded by F-13), with or without the
 `0x0142` verifier; on a chain that enables `0x0142`, this is the one generation that does. After reset 2 that is the generation of
 this branch, with 3c's `requirePortable` and "an `msig` has no KEM key" (which does not touch PQZ: an `msig` keeps its PQZ key,
-CTR-PQZ-12); mainnet 22776 (the owner's) gets this release or a later one, never an earlier one. New PQZ token releases (kinds 4,
+CTR-PQZ-0012); mainnet 22776 (the owner's) gets this release or a later one, never an earlier one. New PQZ token releases (kinds 4,
 5, 12, 13) with their factory catalogue rows (`OpenFactory` / `DeployBase` entries, release codehashes); nothing deployed is
 upgraded. Order in the branch (owner 2026-11-07: 3g before 3f): **3e (T37–T43) → 3g (T51–T57) → 3f (T44–T50) → 3h (T58–T66) → 3c** (its
 registry items, then the `UARegistryLib` ↔ `UARegistry` rebalance last, measured with 3g in) → T19–T23. Both 3g and 3f change
@@ -552,7 +552,7 @@ Every language reads the same rows: `clientkeys`, `ua-rs` and the wrappers that 
 
 | Area | Change |
 |---|---|
-| Jobs (NODE-JOB-23) | PQZ debit jobs carry the named field `key_version` (u64, as `p`); rollover and prepare jobs too; `call` rows for `setPqzKey(ua, version, …)` and `storePqzPop(ua, version, …)`; the node builds every byte from the named fields and refuses old forms (`HEX_ARGS_REFUSED`). `PqzTransferArgs` in `typed.rs` gains `keyVersion` after `fromUA` |
+| Jobs (NODE-JOB-0023) | PQZ debit jobs carry the named field `key_version` (u64, as `p`); rollover and prepare jobs too; `call` rows for `setPqzKey(ua, version, …)` and `storePqzPop(ua, version, …)`; the node builds every byte from the named fields and refuses old forms (`HEX_ARGS_REFUSED`). `PqzTransferArgs` in `typed.rs` gains `keyVersion` after `fromUA` |
 | Allow-lists | `typed.rs` `TYPED` / `PLAIN` rows and `guard.rs`'s per-kind rules equal to the new `mtxSelectors`, `_uaAllowed`, the static calldata lengths (100 bytes for rollover and prepare) and `selector_audit/`, both directions, for kinds 4, 5, 12, 13; the rollover row today shared by Zether and PQZ becomes separate per-kind rows (Zether keeps its form) |
 | Refusals by name | `PQZ_KEY_VERSION_UNKNOWN`; `PQZ_KEY_STALE` (a stale debit other than migration or refresh); `PQZ_KEY_REUSED`; at intake `PQZ_KEY_ROTATION_PENDING` (KV-7: a receiver, leg or auditor with a pending version); after the fact `PQZ_KEY_ROTATED`: a queued job whose re-simulation fails `ProofRejected` / `PqzVerdictMismatch` after a `UAPqzKeyCurrent` of one of its parties since intake, the refusal carrying the actual simulation error (the event is evidence of the cause, not proof); never `dead` while it may land. The node does not refuse a self-transfer; the token does (`SelfTransfer` unless a stale-version migration) |
 | Indexer | `UAPqzKeyAdded`, `UAPqzPopStored` and `UAPqzKeyCurrent` with `version`; `Credited`, `Debited`, `PqzRolledOver` with `keyVersion`; feed rows "current version of a UA" and "pending version" |
@@ -565,12 +565,12 @@ The rule is family-neutral: a PQZ key record per `(ua, version)`, written once, 
 key bytes per UA; each version proven by its own `R_REG`, owned once; `current` = the highest eligible version, moving only when
 proof bytes are stored; nothing deleted; PQZ state per `(ua, version)` with the counter per UA; debits name the version and a stale
 version only migrates; credits go to current; the statement unchanged. PQZ runs only where its precompile exists or a 3f OFFCHAIN
-token runs ([CTR-PQZ-01](../../contracts/pq-zero-knowledge.md#CTR-PQZ-01)).
+token runs ([CTR-PQZ-0001](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0001)).
 
 | Family | Registry today | What its round adds |
 |---|---|---|
 | EVM, Hedera | this group | — |
-| Soroban | `set_pqz_key`, `store_pqz_pop`, `pqz_key_of` built (a directory: no PQZ verifier, relayer-checked mode, [CTR-UA-34](../../contracts/accounts.md#CTR-UA-34)) | `set_pqz_key(ua, version, …)`, `store_pqz_pop(ua, version, …)`, `pqz_key_of → version`, `pqz_key_at`, `pqz_key_latest`, the per-UA key marker; `checked` per version; eligibility as C2; R2's write-once version 0 |
+| Soroban | `set_pqz_key`, `store_pqz_pop`, `pqz_key_of` built (a directory: no PQZ verifier, relayer-checked mode, [CTR-UA-0034](../../contracts/accounts.md#CTR-UA-0034)) | `set_pqz_key(ua, version, …)`, `store_pqz_pop(ua, version, …)`, `pqz_key_of → version`, `pqz_key_at`, `pqz_key_latest`, the per-UA key marker; `checked` per version; eligibility as C2; R2's write-once version 0 |
 | NEAR | no UA registry yet | versions from the start in its UA round (per-UA records, NEAR's own storage); no PQZ token there today |
 | Algorand | no UA registry yet | versions from the start in its UA round (the shared account app's boxes); no PQZ token there today |
 | Cosmos, Sui, Aptos, Solana | no UA registry yet | versions from the start in each UA round |
@@ -582,8 +582,8 @@ NEAR ≠ Algorand: separate rounds, separate storage. A family that later runs a
 
 | Doc | Change |
 |---|---|
-| `docs/contracts/accounts.md` | CTR-UA-13 (PQZ key versions are not a rotation of the UA), CTR-UA-15 (versions added, each once), CTR-UA-16 (versions, `current`, eligibility, `pqzKeyOf`'s shape, the per-UA marker, generations; R-cross-set's replacement retired, R2), CTR-UA-07's record table (the two structs), the `IUARegistry` block, CTR-UA-29 (one list entry per UA; the wallet's pending filter) |
-| `docs/contracts/pq-zero-knowledge.md` | CTR-PQZ-13 ("immutable" → versioned; the derivation suffix), §7.1 state per `(UA, version, token)`, §7.2's last two lines ("No rotation"), §7.4 (`keyVersion`, the stale rule, `SelfTransfer`, `KeyReused`), §7.6, §7.8 (events and views, restore from state), §7.9 (disclosure with `keyVersion`, what it does not prove), CTR-PQZ-19 / -23 (the debited version's seed; additive sender recovery), §4.5 (the related-key caveat covers migration), §14 (tests) |
+| `docs/contracts/accounts.md` | CTR-UA-0013 (PQZ key versions are not a rotation of the UA), CTR-UA-0015 (versions added, each once), CTR-UA-0016 (versions, `current`, eligibility, `pqzKeyOf`'s shape, the per-UA marker, generations; R-cross-set's replacement retired, R2), CTR-UA-0007's record table (the two structs), the `IUARegistry` block, CTR-UA-0029 (one list entry per UA; the wallet's pending filter) |
+| `docs/contracts/pq-zero-knowledge.md` | CTR-PQZ-0013 ("immutable" → versioned; the derivation suffix), §7.1 state per `(UA, version, token)`, §7.2's last two lines ("No rotation"), §7.4 (`keyVersion`, the stale rule, `SelfTransfer`, `KeyReused`), §7.6, §7.8 (events and views, restore from state), §7.9 (disclosure with `keyVersion`, what it does not prove), CTR-PQZ-0019 / -0023 (the debited version's seed; additive sender recovery), §4.5 (the related-key caveat covers migration), §14 (tests) |
 | `docs/decisions.md` | the entries of §12 and the Change lines of §10, R2's on R-cross-set included |
 | `docs/node/job-api.md`, `indexer-feeds.md`, `ops.md` | §7.3's rows and the runbook |
 | `docs/clients/signers-clientkeys.md`, `ua-libraries.md`, `app.md` | C8's derivation, vault keys and backup per version, k against m, the builders, the wallet rules |
@@ -595,24 +595,24 @@ NEAR ≠ Algorand: separate rounds, separate storage. A family that later runs a
 
 | # | Source | Rule and what it says today | Change needed |
 |---|---|---|---|
-| 1 | O1, O4 | [CTR-UA-13](../../contracts/accounts.md#CTR-UA-13): "No key rotation inside a UA … Rotation = a new UA + moving the funds" | the signing key, members and threshold still never change; the **PQZ key attribute** gains versions under the same UA; the new-UA path stays for everything else |
-| 2 | O1 | [CTR-UA-15](../../contracts/accounts.md#CTR-UA-15): later writes add "a PQZ key to a record without one (`setPqzKey`, once)" | "PQZ key versions (`setPqzKey`, each once, strictly sequential)"; still monotonic, admin-free, nothing removed |
-| 3 | O1, R2, C3, C4 | [CTR-UA-16](../../contracts/accounts.md#CTR-UA-16): "at most one PQZ key per UA per chain, written once"; "it never changes once set"; **R-cross-set (owner 2026-10-30): an unproven other-set key may be replaced**; `pqzKeyOf(ua) → (ptr, pqzPopHash, proven)`; `setPqzKey(ua, pqzKey, pqzPopHash, sig)`, `storePqzPop(ua, pqzPop)` | one key per `(ua, version)`, distinct per UA; `current`; the new shapes; **Change line on the owner ruling R-cross-set: the replacement is retired by R2 (owner 2026-11-06), every record write-once, another set's key gets a new version** |
-| 4 | O1 | [CTR-PQZ-13](../../contracts/pq-zero-knowledge.md#CTR-PQZ-13): the key "is immutable and belongs to one UA only"; [§7.2](../../contracts/pq-zero-knowledge.md#72-register-the-ua-registry): "No rotation … a new key is a new UA plus a confidential transfer to it" | each version immutable and owned once; a new key is a new version plus a migration (§3.4) |
+| 1 | O1, O4 | [CTR-UA-0013](../../contracts/accounts.md#CTR-UA-0013): "No key rotation inside a UA … Rotation = a new UA + moving the funds" | the signing key, members and threshold still never change; the **PQZ key attribute** gains versions under the same UA; the new-UA path stays for everything else |
+| 2 | O1 | [CTR-UA-0015](../../contracts/accounts.md#CTR-UA-0015): later writes add "a PQZ key to a record without one (`setPqzKey`, once)" | "PQZ key versions (`setPqzKey`, each once, strictly sequential)"; still monotonic, admin-free, nothing removed |
+| 3 | O1, R2, C3, C4 | [CTR-UA-0016](../../contracts/accounts.md#CTR-UA-0016): "at most one PQZ key per UA per chain, written once"; "it never changes once set"; **R-cross-set (owner 2026-10-30): an unproven other-set key may be replaced**; `pqzKeyOf(ua) → (ptr, pqzPopHash, proven)`; `setPqzKey(ua, pqzKey, pqzPopHash, sig)`, `storePqzPop(ua, pqzPop)` | one key per `(ua, version)`, distinct per UA; `current`; the new shapes; **Change line on the owner ruling R-cross-set: the replacement is retired by R2 (owner 2026-11-06), every record write-once, another set's key gets a new version** |
+| 4 | O1 | [CTR-PQZ-0013](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0013): the key "is immutable and belongs to one UA only"; [§7.2](../../contracts/pq-zero-knowledge.md#72-register-the-ua-registry): "No rotation … a new key is a new UA plus a confidential transfer to it" | each version immutable and owned once; a new key is a new version plus a migration (§3.4) |
 | 5 | KV-6 | [§7.1](../../contracts/pq-zero-knowledge.md#71-state-per-ua-token): "State (per `(UA, token)`)", `sendCounter` a field of the account | per `(UA, version, token)`; `sendCounter` per UA |
 | 6 | KV-8, KV-9 | [§7.4](../../contracts/pq-zero-knowledge.md#transfer): `from ≠ to` (`SelfTransfer`); any debit of the account | op 1 self-transfer allowed from a stale version; a stale version only migrates or refreshes; `KeyReused` pairwise |
-| 7 | KV-10 | [CTR-ZTH-45](../../contracts/zether.md#CTR-ZTH-45) and §7.8: the confidential entries and events share names and shapes with Zether (`mtxRollOver(bytes32, uint256)`, `RolledOver`) | PQZ's rollover and prepare take a version and emit `PqzRolledOver`; Zether keeps the shared forms (Zether ≠ PQZ) |
-| 8 | KV-11 | [CTR-PQZ-14](../../contracts/pq-zero-knowledge.md#CTR-PQZ-14) / `ITransferDisclosure`: the five-argument `verifyTransferAmount`, four-argument `disclosureStatement` | PQZ's forms take `keyVersion` and do not attest historical use; Zether unchanged |
+| 7 | KV-10 | [CTR-ZTH-0045](../../contracts/zether.md#CTR-ZTH-0045) and §7.8: the confidential entries and events share names and shapes with Zether (`mtxRollOver(bytes32, uint256)`, `RolledOver`) | PQZ's rollover and prepare take a version and emit `PqzRolledOver`; Zether keeps the shared forms (Zether ≠ PQZ) |
+| 8 | KV-11 | [CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014) / `ITransferDisclosure`: the five-argument `verifyTransferAmount`, four-argument `disclosureStatement` | PQZ's forms take `keyVersion` and do not attest historical use; Zether unchanged |
 | 9 | KV-6 | `PqzCore` storage layout pin (`test/v2/layout/`); `UAStore`'s pin named as `UARegistrySplit.t.sol`, a legacy file | both move old → new in T51 / T52; T51 adds an active `UAStoreLayout.t.sol` |
 | 10 | KV-8 | PQZ `UA*` typehash pins, `mtxSelectors()`, `selector_audit/` | move old → new; `PqzAuth` unchanged (R1) |
 | 11 | KV-12 | 3f [AV-6](2026-11-06-attested-verify.md#6-keys-in-offchain-mode-r3--specified): "cached by `(ua, pqzKeyHash)`"; `_keyPtr` reads `pqzKeyOf` | cache by `(ua, version, pqzKeyHash)`; debits read `pqzKeyOf` and, if stale, `pqzKeyAt(from, keyVersion)`; C2's eligibility on a registry without the verifier |
 | 12 | KV-3 | O6 / research Q13: "current = the highest proven version" | on a registry without the `0x0142` verifier, "proven" reads "this set's length and the proof bytes stored" (C2, F-1) |
 | 13 | §7.2 | `ua-rs-sign` T16a's "Why": "key rotation for an `msig` holder is **rejected**"; its share header `(msig ua, pqzKeyHash, k, n, index)` | rotation after (A) is built (O4); the header binds the version; shares only to current members |
 | 14 | §6.2 | TODO item 3c: the rebalance's "target ≤ 57 M each" | may be missed by about 0.4–1.8 KB plus 3c's own additions; the 60 M line holds and is accepted (R4) |
-| 15 | KV-1 | [CTR-UA-32](../../contracts/accounts.md#CTR-UA-32)'s pattern: versions "in any order" | PQZ versions are strictly sequential (O6); KEM unchanged |
-| 16 | C8 | [CTR-PQZ-13](../../contracts/pq-zero-knowledge.md#CTR-PQZ-13)'s derivation `info = tag ‖ u32 account ‖ u32 i` | `‖ be64 version` for v ≥ 1; version 0 unchanged |
-| 17 | KV-11 | [CTR-PQZ-19](../../contracts/pq-zero-knowledge.md#CTR-PQZ-19), CTR-PQZ-23: `seed_enc` and the memo key from `pqzKeySeed`; the sender recovers by a whole-`R` hash check | the **debited version's** `pqzKeySeed`; recovery matches the sender's version by `u_0`, then each leg and auditor copy on its own, then the whole hash |
-| 18 | KV-2, KV-7 | [CTR-UA-29](../../contracts/accounts.md#CTR-UA-29): the `0x0142` list and the decoy selection rule | the list holds a UA once, at its first proven version; decoys skip a UA with a pending version |
+| 15 | KV-1 | [CTR-UA-0032](../../contracts/accounts.md#CTR-UA-0032)'s pattern: versions "in any order" | PQZ versions are strictly sequential (O6); KEM unchanged |
+| 16 | C8 | [CTR-PQZ-0013](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)'s derivation `info = tag ‖ u32 account ‖ u32 i` | `‖ be64 version` for v ≥ 1; version 0 unchanged |
+| 17 | KV-11 | [CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019), CTR-PQZ-0023: `seed_enc` and the memo key from `pqzKeySeed`; the sender recovers by a whole-`R` hash check | the **debited version's** `pqzKeySeed`; recovery matches the sender's version by `u_0`, then each leg and auditor copy on its own, then the whole hash |
+| 18 | KV-2, KV-7 | [CTR-UA-0029](../../contracts/accounts.md#CTR-UA-0029): the `0x0142` list and the decoy selection rule | the list holds a UA once, at its first proven version; decoys skip a UA with a pending version |
 | 19 | R1 | research [§7.3](../../research/pqz-threshold-decrypt-prove.md#73-the-minimal-versioned-model): "an explicit `keyVersion` field in `PqzAuth` follows the explicit-parameter rule" | not adopted (R1) |
 | 20 | O7 | O7's first wording "versions ship in the generation that first enables `0x0142`" | this release's generation on every chain, verifier or not (F-13) |
 | 21 | KV-10 | `IConfidentialToken`, the node's `PLAIN` rows: PQZ answers `mtxRollOver(bytes32,uint256)` / `mtxPrepareAcc(bytes32,uint256)` at 68 bytes | PQZ no longer answers them; the versioned forms at 100 bytes; Zether keeps its forms; interface ids and `selector_audit/` move |
@@ -644,12 +644,12 @@ Each lands in `docs/decisions.md` in T19 with its commit; the local labels KV-n 
 
 | Label | Proposed id | Rule (one line) | Section |
 |---|---|---|---|
-| KV-1 … KV-5 | CTR-UA-41 | PQZ key records per `(ua, version)`: version 0 as today and write-once (R2), v ≥ 1 strictly sequential, signed by the UA (m-of-n for an `msig`), distinct key bytes per UA at storage, each with its own `R_REG` (version in the message), `proven`, `keyOwner`; `current` = highest eligible (proven; without a verifier, this set's length with the proof bytes stored), moving only when proof bytes are stored, non-decreasing, `UAPqzKeyCurrent`; one list entry per UA; nothing deleted; every PQZ holder; the host rules | §2 |
-| KV-6 … KV-11 | CTR-PQZ-31 | PQZ account state per `(ua, version)`, `sendCounter` per UA, `entryRef` unchanged; credits to current in one read; debits name `keyVersion`, captured once, a stale version only migrates or refreshes; migration = op 1 self-transfer from a stale version; the keys of a statement pairwise distinct; rollovers, prepares and disclosures name `keyVersion`; additive sender recovery | §3 |
-| KV-12, KV-13 | CTR-PQZ-32 | No version word in the statement or transcript: same `proofSystemId`, no pqz-core vector, no full gate, by distinct keys per UA, the per-UA counter and the capture-once rule; migration confidentiality assumes honest independent keys; OFFCHAIN reads the same `current` and attests per version | §4, §5 |
-| KV-14 | (in CTR-UA-41) | Versions ship in this release's generation on every chain; new releases only | §6.1 |
-| §7.3 | NODE-JOB-23 | `key_version` named on PQZ jobs; `PQZ_KEY_VERSION_UNKNOWN`, `PQZ_KEY_STALE`, `PQZ_KEY_REUSED`, `PQZ_KEY_ROTATION_PENDING` at intake, `PQZ_KEY_ROTATED` only after a `UAPqzKeyCurrent` since intake with the simulation error; keepers roll every version | §7.3 |
-| KV-15 | CLI-SGN-48 | Key material per version: single-key HKDF with `be64 version` for v ≥ 1, version 0 unchanged; `msig` fresh per version; vault and backups keyed `(ua, version, pqzKeyHash)`; k-of-n shares per version to current members, k = m by default or a stated read threshold; the decoy pending filter; the runbook's cross-chain first step | §7.2 |
+| KV-1 … KV-5 | CTR-UA-0041 | PQZ key records per `(ua, version)`: version 0 as today and write-once (R2), v ≥ 1 strictly sequential, signed by the UA (m-of-n for an `msig`), distinct key bytes per UA at storage, each with its own `R_REG` (version in the message), `proven`, `keyOwner`; `current` = highest eligible (proven; without a verifier, this set's length with the proof bytes stored), moving only when proof bytes are stored, non-decreasing, `UAPqzKeyCurrent`; one list entry per UA; nothing deleted; every PQZ holder; the host rules | §2 |
+| KV-6 … KV-11 | CTR-PQZ-0031 | PQZ account state per `(ua, version)`, `sendCounter` per UA, `entryRef` unchanged; credits to current in one read; debits name `keyVersion`, captured once, a stale version only migrates or refreshes; migration = op 1 self-transfer from a stale version; the keys of a statement pairwise distinct; rollovers, prepares and disclosures name `keyVersion`; additive sender recovery | §3 |
+| KV-12, KV-13 | CTR-PQZ-0032 | No version word in the statement or transcript: same `proofSystemId`, no pqz-core vector, no full gate, by distinct keys per UA, the per-UA counter and the capture-once rule; migration confidentiality assumes honest independent keys; OFFCHAIN reads the same `current` and attests per version | §4, §5 |
+| KV-14 | (in CTR-UA-0041) | Versions ship in this release's generation on every chain; new releases only | §6.1 |
+| §7.3 | NODE-JOB-0023 | `key_version` named on PQZ jobs; `PQZ_KEY_VERSION_UNKNOWN`, `PQZ_KEY_STALE`, `PQZ_KEY_REUSED`, `PQZ_KEY_ROTATION_PENDING` at intake, `PQZ_KEY_ROTATED` only after a `UAPqzKeyCurrent` since intake with the simulation error; keepers roll every version | §7.3 |
+| KV-15 | CLI-SGN-0048 | Key material per version: single-key HKDF with `be64 version` for v ≥ 1, version 0 unchanged; `msig` fresh per version; vault and backups keyed `(ua, version, pqzKeyHash)`; k-of-n shares per version to current members, k = m by default or a stated read threshold; the decoy pending filter; the runbook's cross-chain first step | §7.2 |
 
 ## 13. Invariants — SPECIFIED
 

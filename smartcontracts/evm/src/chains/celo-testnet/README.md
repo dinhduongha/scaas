@@ -1,15 +1,15 @@
 # Celo Sepolia (`celo-testnet`)
 
 Public EVM testnet. Row `celo-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11142220**, genesis hash
-`0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2`, chain_uid `0x227b44d32b0f946e5a3e92ed8e9df952224ab934be2a2213ec8fdb5460a23dad` (derived, NET-ALL-22), network `testnet`.
+`0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2`, chain_uid `0x227b44d32b0f946e5a3e92ed8e9df952224ab934be2a2213ec8fdb5460a23dad` (derived, NET-ALL-0022), network `testnet`.
 
-**EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
+**EVM tier** ([NET-EVM-0020](../../../../../docs/networks/evm.md#NET-EVM-0020), owner 2026-11-26): *Tier 3: not yet eligible.* Block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 
 Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, SDK plan T40), from the probes of 2026-11-22
 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`; summary `2026-11-22-evm-probes-summary.txt` beside it; one sample each, the
-24-h and 7-day windows of NET-EVM-19 still to run):
+24-h and 7-day windows of NET-EVM-0019 still to run):
 
-- **Fork:** `prague` by the head's `requestsHash`; no CLZ. A SCaaS set deploys after the chain's Amsterdam fork (NET-EVM-06).
+- **Fork:** `prague` by the head's `requestsHash`; no CLZ. A SCaaS set deploys after the chain's Amsterdam fork (NET-EVM-0006).
 - **Caps:** runtime 65,536 B, init code 131,072 B; block gas limit 30,000,000 (read 2026-11-22);
   per-transaction cap none detected.
 - **Finality:** `tag finalized`: H7 served it and never moved back in the first sample.
@@ -19,11 +19,11 @@ Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, SDK plan T40)
 - **Note:** no CLZ (fork prague by requestsHash); runtime 65,536 B and init 131,072 B measured; txGasCap none detected.
 - **No PQZ or ML-DSA precompile** on this chain: PQZ runs OFFCHAIN (the proof checked by the contract verifier) or the PQZ
   kinds stay off; ML-DSA runs on the registry's expanded-key cache; nothing here assumes a precompile.
-- **Explorer:** Celoscan (Etherscan v2), `sepolia.celoscan.io`; verification (NET-EVM-12) with the API key named by `VERIFY_API_KEY_ENV`; the key
+- **Explorer:** Celoscan (Etherscan v2), `sepolia.celoscan.io`; verification (NET-EVM-0012) with the API key named by `VERIFY_API_KEY_ENV`; the key
   itself never enters the repo.
 - **RPC:** from the environment, passed to `smartcontracts/scripts/deploy.sh evm <rpc>`; no URL or key committed.
-- **Disabled kinds** (owner 2026-11-22: the kinds that do not fit on Base and Celo disabled, ARCH-POS-18 confirmed,
-  decisions CLI-SDK-32 (2)): each PQ kind's largest transaction, regular and regular + EIP-8037 state gas (Amsterdam,
+- **Disabled kinds** (owner 2026-11-22: the kinds that do not fit on Base and Celo disabled, ARCH-POS-0018 confirmed,
+  decisions CLI-SDK-0032 (2)): each PQ kind's largest transaction, regular and regular + EIP-8037 state gas (Amsterdam,
   measured), against this chain's block gas limit 30,000,000 by accounts.md's MD-5 rule (regular × 1.05 < 2^24, total × 1.05
   within the limit); `chain-profile.json` `disabledKinds`; the SDK refuses a disabled kind `KindDisabled` before anything is signed:
 

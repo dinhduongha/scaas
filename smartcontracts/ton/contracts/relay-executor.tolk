@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// One-shot relay executor (CTR-MTX-27, TON): deployed per (router, payer, salt) when the escrow is funded. It holds
+// One-shot relay executor (CTR-MTX-0027, TON): deployed per (router, payer, salt) when the escrow is funded. It holds
 // nothing and only its router may start it; the target sees it as the sender, never the router (R18).
 // Ported 1:1 from legacy/tact/contracts/relayfee.tact (`RelayExecutor`).
 tolk 1.5

@@ -9,12 +9,12 @@ real chain BEFORE Deploy.s.sol, with script/pqz/e2e.py's builders and probes (P6
   - with `MLDSA_PRECOMPILE=on` (the default; owner 2026-11-15, MD-6 / MD-7): `MldsaVerifier(kind, candidate, probe valid, probe
     invalid)` for `mldsa44` 0x0130, `mldsa65` 0x0131 and `mldsa87` 0x0134, each on the first candidate (the chain's own
     0x...5caa0012 / 13 / 14; EIP-8355's Draft 0x12 / 0x13 / 0x14 after them only under the chain's probe_draft_precompiles flag
-    with the owner's confirmation in the book, then with the fuller probe: CTR-UA-69, DeployBase._mldsaCandidates) that answers that level's pq_kat.json
+    with the owner's confirmation in the book, then with the fuller probe: CTR-UA-0069, DeployBase._mldsaCandidates) that answers that level's pq_kat.json
     EIP-8355 probe exactly (valid => the word 1, flipped => 0); after the deploy `PRECOMPILE()` must be that candidate, and
     `verify` of the level's pq_kat.json row with gas cap + cap / 63 (DeployBase's precompile-path cap, the registry's hold)
     must answer true, its flipped message false (F-6); `MLDSA_PRECOMPILE=off`: none of them (DeployBase builds the cache path).
 Each by CREATE2 through the deterministic deployer with DEPLOY_SALT (e2e.py's Deployer.deploy2 = DeployBase's `new X{salt}`,
-NET-EVM-05): the address follows from the init code and the salt; code already there is reused. A precompile that does not
+NET-EVM-0005): the address follows from the init code and the salt; code already there is reused. A precompile that does not
 answer: that verifier is skipped by name (a chain without it: anvil), and DeployBase's gate requires nothing of it.
   PRIVATE_KEY=<deployer> [DEPLOY_SALT=…] [FOUNDRY_OUT=out] python3 -I script/pq_verifiers.py <rpc>
 stdout: `PQZ_KEY_VERIFIER=<address>` / `MLDSA44_VERIFIER=<address>` / `MLDSA65_VERIFIER=` / `MLDSA87_VERIFIER=` lines for deploy.sh, and `[deploy] pq-verifiers …` progress
@@ -35,7 +35,7 @@ MLDSA = ((0x0130, "mldsa44", 200_000), (0x0131, "mldsa65", 200_000), (0x0134, "m
 
 
 def candidates(i, draft=False):
-    """CTR-UA-69 (owner R9): the chain's own address first (the Final EIP addresses with it: none for ML-DSA today); EIP-8355's
+    """CTR-UA-0069 (owner R9): the chain's own address first (the Final EIP addresses with it: none for ML-DSA today); EIP-8355's
     Draft 0x12 / 0x13 / 0x14 after it, only when `draft_allowed`."""
     own = "0x" + f"{0x5CAA0012 + i:040x}"
     return (own, "0x" + f"{0x12 + i:040x}") if draft else (own,)
@@ -56,7 +56,7 @@ def draft_allowed(row, book):
 
 def chain_draft(chain, block0):
     """draft_allowed for the chain's chain-uids.json row, found as resolve finds it (deploybook.row: the chain id and the
-    word derived from block 0, NET-ALL-22), and its book."""
+    word derived from block 0, NET-ALL-0022), and its book."""
     sys.path.insert(0, HERE)
     import deploybook
 
@@ -66,7 +66,7 @@ def chain_draft(chain, block0):
 
 
 def edge_rows(k, name):
-    """The fuller probe's extra rows (CTR-UA-69): each pq_kat.json mutation of level `name` as its EIP-8355 input
+    """The fuller probe's extra rows (CTR-UA-0069): each pq_kat.json mutation of level `name` as its EIP-8355 input
     `pk ‖ sig ‖ pq_msg` (pq_msg = keccak256(TAG(kind) ‖ ua_msg), PqUA.pqMessage), each to be answered with the word 0."""
     t = E.keccak256(f"scaas.ua.{name}.v1".encode())
     b = lambda h: bytes.fromhex(h.removeprefix("0x"))  # noqa: E731
@@ -81,7 +81,7 @@ E_STATE_GAS_PER_BYTE = 1530  # EIP-8037 code deposit, DeployBase.STATE_GAS_PER_B
 
 
 def gate(D, name, args, src=None):
-    """The release gas gate of `name` before its CREATE2 (NET-EVM-06), by the declared `RELEASE_GAS_GATE` as DeployBase's
+    """The release gas gate of `name` before its CREATE2 (NET-EVM-0006), by the declared `RELEASE_GAS_GATE` as DeployBase's
     `_requireReleaseGas(name, to, data)`: `testnet`, e2e.py's formula; `public`, the declared code limit (`CHAIN_CODE_LIMIT`,
     default 65,536), then the transaction measured: `eth_estimateGas` (regular + state) x 1.05 within the block gas limit,
     and regular x 1.05 < 2^24, regular bounded above by the estimate less the code deposit (runtime x 1,530, EIP-8037),
@@ -192,7 +192,7 @@ def main(rpc):
         valid, bad = bytes.fromhex(k["eip8355_probe_valid"][2:]), bytes.fromhex(k["eip8355_probe_invalid"][2:])
 
         def answers(at):
-            # a Draft address: the fuller probe, every mutation row too (CTR-UA-69)
+            # a Draft address: the fuller probe, every mutation row too (CTR-UA-0069)
             neg = [bad] + (edge_rows(k, name) if int(at, 16) < 0x100 else [])
             try:
                 return E.call(at, valid) == "0x" + "00" * 31 + "01" and all(
@@ -245,7 +245,7 @@ def main(rpc):
 
 # The deploy's differential probe of a later generation (spec 2026-11-19-registry-verify-only-kinds §9, F4, R5; plan Task 13): per
 # row, the holder's entry on the kind's home verifier and the verify-only verifier's `verify`, each by `eth_call` through the node
-# list under strict majority (ARCH-POS-15). The holder on a precompile: `verify(pk, ua_msg, sig)`; on the cache: each
+# list under strict majority (ARCH-POS-0015). The holder on a precompile: `verify(pk, ua_msg, sig)`; on the cache: each
 # `expandedKeyPart(pk, p)`, concatenated, then `verifyExpanded(ek, ua_msg, sig)` (never `verify` on the FIPS key: over 2^24 for
 # ML-DSA-65 / -87). Any verdict that differs from the other or from the row's `valid` stops before broadcast, with the rows.
 #   python3 -I script/pq_verifiers.py differential <rpc>[,<rpc>…] <kind> <home verifier> <verify-only verifier> <parts>

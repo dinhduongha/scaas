@@ -58,7 +58,7 @@ decoys that receive an encryption of 0. It has its own decoder, `parse_multi`, a
 - Legs are encrypted in groups that share one random value: `G = ⌈M / s⌉` groups (`groups(M, auditorOn)`), with
   s = 4 without the auditor and s = `S_AUD` with it (set.toml `s_aud`: 2 / 3 / 4 / 4 at `n2048-kmax1024` /
   `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`; owner 2026-10-25, R0-1). Leg j is in group ⌊j / s⌋, its
-  auditor copy at window j mod s. The hint budget behind `S_AUD` and the one recorded exception to CTR-PQZ-03
+  auditor copy at window j mod s. The hint budget behind `S_AUD` and the one recorded exception to CTR-PQZ-0003
   (`n2048-kmax1024`, not recommended): `../params/sets/README.md`.
 - The body is `pk_f ‖ pk_0…pk_{M−1} ‖ [pk_a] ‖ T ‖ u_0…u_{G−1} ‖ v_0…v_{M−1} ‖ v_f ‖ [v_{a,0}…v_{a,M−1}]`; the parts in
   brackets are present only with the auditor. At M = 1 the body is byte for byte the body of op 1.

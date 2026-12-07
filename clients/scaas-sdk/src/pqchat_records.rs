@@ -176,7 +176,7 @@ pub struct PqTopicVote {
     pub seq: u64,
 }
 
-/// The signed contact card (UA-7 §14 O7, CLI-PQC-05): `PqChatCard(bytes32 ua, uint64 kemVersion, string matrixId)` in `DS_C`
+/// The signed contact card (UA-7 §14 O7, CLI-PQC-0005): `PqChatCard(bytes32 ua, uint64 kemVersion, string matrixId)` in `DS_C`
 /// under `PURPOSE_PQCHAT`; `matrix_id` empty when the UA has none. Signed off chain and exchanged out of band; no contract
 /// stores it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -212,7 +212,7 @@ pub struct PqChatSigned {
 
 /// A PqChat record prepared for its signature (T26 A-5 part b, decision (135)): the review to show and the typed digest, built
 /// after every refusal; [`Self::sign`] signs exactly that typed data, once (it consumes the value). S5 (`pqchat_seal_message`)
-/// alone signs without a per-signature review (CLI-PQC-04).
+/// alone signs without a per-signature review (CLI-PQC-0004).
 pub struct PqChatPrepared {
     pub record: String,
     pub id: Option<String>,
@@ -422,7 +422,7 @@ impl AppCore {
         self.prepare_pq(account, "PqChatSession", m, id, wh).await
     }
 
-    /// A tree session's record (`groupMode` 1, or 2 with path-less Adds: ARCH-POS-33) as `scaas-ua`'s creation built it
+    /// A tree session's record (`groupMode` 1, or 2 with path-less Adds: ARCH-POS-0033) as `scaas-ua`'s creation built it
     /// (`AppCore::pqchat_tree_genesis`: its `wrapHashes` and `sealedInfo`), prepared for the creator's signature; any other
     /// `groupMode`: `Argument`.
     pub async fn prepare_pqchat_tree_session(
@@ -527,7 +527,7 @@ impl AppCore {
     }
 
     /// V2: `hashStruct(Wrap)` of a wrap read from state, for pqchat-core's check against the signed record's `wrapHashes[i]`
-    /// before the wrap enters a decapsulation (CLI-PQC-07). No key; a wrap that does not build: `Argument`.
+    /// before the wrap enters a decapsulation (CLI-PQC-0007). No key; a wrap that does not build: `Argument`.
     pub fn pqchat_wrap_hash(&self, wrap: PqWrap) -> Result<String, SdkError> {
         wrap_hashes(std::slice::from_ref(&wrap))?
             .pop()
@@ -622,7 +622,7 @@ impl AppCore {
             .await
     }
 
-    /// G5 (CTR-CHAT-31): the `contentHash` a topic `ref` may pin for version 1 of an entry, the typed digest of its
+    /// G5 (CTR-CHAT-0031): the `contentHash` a topic `ref` may pin for version 1 of an entry, the typed digest of its
     /// `PqTopicEntry` rebuilt from state (the place, the version's nonce, media type and body), for a reader to compare. No key;
     /// a record that does not build: `Argument`.
     pub fn pqchat_entry_hash(&self, r: PqTopicEntry) -> Result<String, SdkError> {
@@ -686,7 +686,7 @@ impl AppCore {
         })
     }
 
-    /// Whether `card` counts for `ua` (CLI-PQC-05): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
+    /// Whether `card` counts for `ua` (CLI-PQC-0005): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
     /// signature of it as V1 judges a record, on the registry's records read at the chain profile's final block as a read that
     /// feeds a decryption. A card whose `ua` is not 32 bytes: `Argument`; any other refusal: `false`, no detail.
     pub async fn verify_pqchat_card(

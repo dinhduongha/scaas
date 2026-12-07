@@ -44,10 +44,10 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     uint256 internal constant MODEL_NODES = 2 * MODEL_LEAVES - 1;
 
     uint64 internal nonceN = 1000;
-    /// The `groupMode` `_open` / `_openB` create (CTR-CHAT-25 Change 2026-11-30: 1 commits with their path, 2 also path-less
+    /// The `groupMode` `_open` / `_openB` create (CTR-CHAT-0025 Change 2026-11-30: 1 commits with their path, 2 also path-less
     /// Adds).
     uint8 internal treeMode = 1;
-    /// The `treeLeaves` `_open` / `_openB` sign (ARCH-POS-33: 512 or 1,024).
+    /// The `treeLeaves` `_open` / `_openB` sign (ARCH-POS-0033: 512 or 1,024).
     uint16 internal treeSize = 512;
     bytes internal nodeKey; // an admitted key, every path node's
     /// The vectors' values the model reads, kept in storage: a test that runs at the bounds does not hold the whole
@@ -212,7 +212,7 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
         return _buildX(m, leaf, adds, admins, true);
     }
 
-    bytes32 internal constant EMPTY_LIST = keccak256(""); // ARCH-POS-33: no page
+    bytes32 internal constant EMPTY_LIST = keccak256(""); // ARCH-POS-0033: no page
 
     function _buildX(M memory m, uint32 leaf, Ch[] memory changes, bytes32[] memory admins, bool pathless)
         internal
@@ -302,7 +302,7 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     function _land(Step memory st, M memory n, M memory m) internal returns (M memory) {
         ++nonceN;
         if (st.ctTargets.length > PqChatTypes.PATH_PAGE) {
-            // ARCH-POS-33: `commit` carries one page inline at most; the list by pages, then the ciphertexts
+            // ARCH-POS-0033: `commit` carries one page inline at most; the list by pages, then the ciphertexts
             vchat.commit(
                 st.c, new uint32[](0), new bytes32[](0), st.nodeKeys, new IPqChat.PathCt[](0), st.wraps, _signC(st.c)
             );

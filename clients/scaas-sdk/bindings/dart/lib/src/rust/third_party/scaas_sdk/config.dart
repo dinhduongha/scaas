@@ -24,7 +24,7 @@ class ChainProfile {
   /// EVM and Hedera
   final BigInt? chainId;
 
-  /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+  /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
   /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
   /// the identity `family_params` names, checked at `Sdk::open`
   final String chainUid;
@@ -60,20 +60,20 @@ class ChainProfile {
   final BigInt? maxValidSecs;
 
   /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-  /// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+  /// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
   /// empty: no verdict on this chain (`VerdictRefused`)
   final List<EndpointConfig> verifiers;
   final Policy verifierPolicy;
 
-  /// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-  /// signed (CLI-SGN-35, `DexNotListed`)
+  /// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+  /// signed (CLI-SGN-0035, `DexNotListed`)
   final List<ListedDex> dexes;
 
   /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
   final List<String> wrappers;
 
   /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
-  /// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+  /// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
   /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
   final FamilyParams? familyParams;
 
@@ -83,15 +83,15 @@ class ChainProfile {
   /// `Sdk::open` on another family)
   final L1Fee? l1Fee;
 
-  /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+  /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
   /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
   /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
   /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
   final List<String> disabledKinds;
 
-  /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+  /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
   /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-  /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+  /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
   /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
   final bool pinnedReads;
 
@@ -180,7 +180,7 @@ class ChainProfile {
           pinnedReads == other.pinnedReads;
 }
 
-/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 class EndpointConfig {
   final String url;
@@ -220,7 +220,7 @@ sealed class FamilyParams with _$FamilyParams {
   /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
   /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
   /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
-  /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+  /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
   /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
   const factory FamilyParams.cosmos({
     required String chainId,
@@ -233,8 +233,8 @@ sealed class FamilyParams with _$FamilyParams {
   }) = FamilyParams_Cosmos;
 
   /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
-  /// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
-  /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+  /// its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+  /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
   /// lowercase hex (AIP-40's long form)
   const factory FamilyParams.aptos({
     required int chainId,
@@ -243,14 +243,14 @@ sealed class FamilyParams with _$FamilyParams {
 
   /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
   /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
-  /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+  /// 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
   const factory FamilyParams.solana({
     required String program,
     required String genesis,
   }) = FamilyParams_Solana;
 
   /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
-  /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+  /// `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
   /// entry is a `C…` holder's native XLM (never derived here)
   const factory FamilyParams.soroban({
     required String passphrase,
@@ -258,19 +258,19 @@ sealed class FamilyParams with _$FamilyParams {
   }) = FamilyParams_Soroban;
 
   /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
-  /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+  /// `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
   const factory FamilyParams.near({required String genesis}) =
       FamilyParams_Near;
 
   /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
-  /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+  /// endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
   const factory FamilyParams.algorand({required String genesis}) =
       FamilyParams_Algorand;
 
   /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
   /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
   /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
-  /// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+  /// `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
   const factory FamilyParams.sui({
     required List<EndpointConfig> graphql,
     required Policy graphqlPolicy,
@@ -279,14 +279,14 @@ sealed class FamilyParams with _$FamilyParams {
 
   /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
   /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
-  /// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+  /// write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
   /// read must answer
   const factory FamilyParams.ton({
     required String zeroStateRoot,
     required String zeroStateFile,
   }) = FamilyParams_Ton;
 
-  /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+  /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
   /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
   /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
   /// there. The same params serve the relay chain's Substrate side
@@ -386,7 +386,7 @@ class GasBase {
           regular == other.regular;
 }
 
-/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
 /// keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
 /// columns. Within one table no two verify rows share signer, registry, path, depth and write.
 class GasLine {
@@ -581,7 +581,7 @@ class GasVerify {
   /// the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
   final GasPerItem? perItem;
 
-  /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+  /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
   /// check on any registry (every row before the line)
   final GasLine line;
 
@@ -636,11 +636,11 @@ class Limits {
   /// decimal wei
   final String maxFeePerGas;
 
-  /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+  /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
   /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
   final BigInt? maxGas;
 
-  /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+  /// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
   /// none); a value lowers it
   final BigInt? maxRegularGas;
 
@@ -717,8 +717,8 @@ class Limits {
           maxNativeCost == other.maxNativeCost;
 }
 
-/// A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-/// CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+/// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+/// CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 class ListedDex {
   /// `0x` + 40 hex
   final String address;

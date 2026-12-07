@@ -58,7 +58,7 @@ const people = ["alice", "bob", "carol"].map((name, index) => {
   };
 });
 const [alice, bob, carol] = people;
-// Owner (M) 2026-11-23 (CTR-CHAT-24): bob's device key, random per device (not seed-derived), registered as his KEM version 4
+// Owner (M) 2026-11-23 (CTR-CHAT-0024): bob's device key, random per device (not seed-derived), registered as his KEM version 4
 const BOB_DEVICE_KEY_ID = 4;
 const bobDevice = {
   name: "bob-device",
@@ -81,7 +81,7 @@ const homeChatContract = hex(rnd("home-contract", 20));
 const seat = hex(rnd("msig-seat"));
 
 /** A signed record's row; `sig` adds the signature, its hash and the stored blob (3C-D3); `kept` the blob an `sstore2` instance
- *  keeps (CTR-CHAT-23). */
+ *  keeps (CTR-CHAT-0023). */
 function recordRow(struct, s, who, { id, scope, sig, kept } = {}) {
   const r = { signer: who.name, record: s, hashStruct: pc.structHash(struct, s), typed: pc.typed(struct, s) };
   if (id) r.id = id;
@@ -161,11 +161,11 @@ const session = {
   nonce: 7,
   homeChain,
   homeChatContract,
-  groupMode: 0, // owner 2026-11-23 (CTR-CHAT-25): flat wraps, the only mode this release accepts
+  groupMode: 0, // owner 2026-11-23 (CTR-CHAT-0025): flat wraps, the only mode this release accepts
   // the path-less delta §3.1 (R18, C41, C43): mode 1's option and epoch 0's tag, both 0 in mode 0
   pathRefreshBound: 0,
   confirmTag: Z32,
-  treeLeaves: 0, // ARCH-POS-33: the tree's size, 0 in mode 0
+  treeLeaves: 0, // ARCH-POS-0033: the tree's size, 0 in mode 0
   admins: sorted([alice.ua, bob.ua]),
   members: members0,
   wrapHashes: wraps("session", K0, sid, sid, members0),
@@ -183,7 +183,7 @@ const session = {
   }),
 };
 
-// CTR-CHAT-25, CTR-CHAT-26: the same session record with groupMode 1 (TreeKEM), the same struct and typehash; the release
+// CTR-CHAT-0025, CTR-CHAT-0026: the same session record with groupMode 1 (TreeKEM), the same struct and typehash; the release
 // with the tree module accepts the mode (2-255 are PqChatModeUnsupported)
 const treeTag = (n) => hex(rnd(`session/tree-confirm-tag/${n}`));
 const sessionTreeKem = {
@@ -211,14 +211,14 @@ const boundRows = [
   ["sessionBound511", sessionBound(17, 1, 511, treeTag(17)), "PqChatShape"],
   ["sessionMode0Bound1", sessionBound(18, 0, 1, Z32), "PqChatShape"],
   ["sessionMode0Tag", sessionBound(19, 0, 0, treeTag(19)), "PqChatShape"],
-  // ARCH-POS-33 (owner 2026-11-30): the tree's size, 512 or 1,024 in modes 1 and 2 (the bound up to the size - 2), 0 in mode 0
+  // ARCH-POS-0033 (owner 2026-11-30): the tree's size, 512 or 1,024 in modes 1 and 2 (the bound up to the size - 2), 0 in mode 0
   ["sessionSize1024", sessionBound(22, 2, 1022, treeTag(22), 1024), null],
   ["sessionSize1024Bound1023", sessionBound(23, 1, 1023, treeTag(23), 1024), "PqChatShape"],
   ["sessionSize0Mode1", sessionBound(24, 1, 0, treeTag(24), 0), "PqChatShape"],
   ["sessionSize256", sessionBound(25, 1, 0, treeTag(25), 256), "PqChatShape"],
   ["sessionMode0Size512", sessionBound(26, 0, 0, Z32, 512), "PqChatShape"],
 ];
-// ARCH-POS-33 (the CTR-CHAT-25 Change of 2026-11-30): groupMode 2 is mode 1 plus path-less Adds, accepted; review C-5
+// ARCH-POS-0033 (the CTR-CHAT-0025 Change of 2026-11-30): groupMode 2 is mode 1 plus path-less Adds, accepted; review C-5
 // moved: a mode of the reserved range (3 and 4 are reserved values for a possible off-chain deployment, nothing decided),
 // signed, refused by name before anything else
 const sessionMode2 = sessionBound(13, 2, 20, treeTag(13));
@@ -526,7 +526,7 @@ const chainRow = (who, device) => {
   return { K: K1, sessionId: sid, epochId: eid, sender: who.ua, device, ck0: c.ck0, steps: c.steps };
 };
 const padContent = (n) => Uint8Array.from({ length: n }, (_, i) => i % 251);
-/** CLI-PQC-14: the step at `counter` of one chain, walked from ck_0. */
+/** CLI-PQC-0014: the step at `counter` of one chain, walked from ck_0. */
 const chainFar = (who, device, counter) => {
   const c = pc.chainKeys(K1, sid, eid, who.ua, device, counter + 1);
   const s = c.steps[counter];
@@ -947,7 +947,7 @@ const named = (ns) => {
 };
 const treeRow = (t) => ({ ...tr.treeJson(t), nodeHashes: t.hash, treeHash: t.hash[tr.root(t.leaves)] });
 const trees = {};
-// the cold trees of these rows take path-less Adds (groupMode 2, ARCH-POS-33); "cold 3, mode 1" does not, "cold 3 of 1,024" is
+// the cold trees of these rows take path-less Adds (groupMode 2, ARCH-POS-0033); "cold 3, mode 1" does not, "cold 3 of 1,024" is
 // a session of 1,024 (its 8 changes a commit)
 const cold = (name, ns, pathless = true, size = 512) => (trees[name] = tr.coldTree(named(ns), 0, pathless, size));
 const coldRows = [
@@ -993,7 +993,7 @@ const commitRows = [
   commitRow("A adds F", "cold 5", "A", 0, [], [asAdd("F", 5)]),
   commitRow("growth 2 to 4", "cold 2", "B", 1, [], [asAdd("C", 2)]),
   commitRow("growth 8 to 16", "cold 8", "A", 0, [], [asAdd("I", 8)]),
-  // ARCH-POS-33: a session of 1,024 takes 8 changes (its twin of 9 is a refusal row)
+  // ARCH-POS-0033: a session of 1,024 takes 8 changes (its twin of 9 is a refusal row)
   commitRow(
     "eight changes in a session of 1,024",
     "cold 3 of 1,024",
@@ -1104,7 +1104,7 @@ const treeRefusals = [
     "PqChatTreeTargets",
   ],
   ["path-less with no Add", "cold 3", { ...by("A", 0), pathless: true }, "PqChatShape"],
-  // ARCH-POS-33: a path-less Add in a session without path-less Adds (groupMode 1); 9 changes in a session of 1,024
+  // ARCH-POS-0033: a path-less Add in a session without path-less Adds (groupMode 1); 9 changes in a session of 1,024
   [
     "path-less in mode 1",
     "cold 3, mode 1",
@@ -1626,7 +1626,7 @@ write("tree.json", {
     removesHash: hex(tr.arrayHash("TreeRemove", tCommit.removes)),
     addsHash: hex(tr.arrayHash("TreeAdd", tCommit.adds)),
     emptyPathList: hex(tr.pathListHash([], [])),
-    // ARCH-POS-33: a list of 300 entries in pages of 128 (128, 128, 44); `ctListHash` = keccak256 of `pageHashes`
+    // ARCH-POS-0033: a list of 300 entries in pages of 128 (128, 128, 44); `ctListHash` = keccak256 of `pageHashes`
     pagedList: (() => {
       const ctTargets = Array.from({ length: 300 }, (_, i) => 2 * i + 1);
       const ctHashes = ctTargets.map((_, i) => hex(rnd(`tree/paged-list/${i}`)));
@@ -1903,7 +1903,7 @@ write("tree.json", {
   };
   if (new Set([pathless.twins.a.K, pathless.twins.b.K, pathless.twins.twin.K]).size !== 3) throw new Error("twins");
   if (pathless.twins.a.epochId !== pathless.twins.twin.epochId) throw new Error("twin id");
-  // ARCH-POS-41: the table as fixtures.json and one file per scenario and lie (scripts/tree-secrets-files.mjs); a file
+  // ARCH-POS-0041: the table as fixtures.json and one file per scenario and lie (scripts/tree-secrets-files.mjs); a file
   // left from an earlier run goes first
   const table = {
     description:

@@ -150,7 +150,7 @@ def build(g):
     creation_admin = rest(pt(g, "creation in one transaction, 4 member keys, 32 admins"), pt(g, C4), 31)
     W15 = pt(g, "15 genesis wraps in one transaction")
     assert count(g, "reachability: a chunk of ciphertexts") == 16, "the chunk row holds 16 ciphertexts"
-    # ARCH-POS-33: the list lands in pages of 128 (one addPathList each); its line through 20 targets and a full page
+    # ARCH-POS-0033: the list lands in pages of 128 (one addPathList each); its line through 20 targets and a full page
     L20, L128 = pt(g, "the list at the bound, 20 targets"), pt(g, "a page of a cold commit's list, 128 targets")
     K6, K9 = pt(g, "the node keys at the bound, six"), pt(g, "the node keys, depth 9")
     return {
@@ -230,7 +230,7 @@ def checks(j, g):
         ge(row, no(20, k), pt(g, row))
     if no(20, "mldsa87")[0] + KINDS["mldsa87"][0] >= CAP:
         fails.append("the no-piece commit at 20 Removes, ML-DSA-87: at or over 2^24")
-    # ARCH-POS-33: the last page also reads every earlier page (the targets' check): priced by the list row at its entries
+    # ARCH-POS-0033: the last page also reads every earlier page (the targets' check): priced by the list row at its entries
     ge(
         "the last page of a cold commit's list, 127 targets",
         at(j["list"], 127),

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-41, ZAP-42 (2): the powers of `τ` (G1 and G2), a contribution and its update checks, as `kzg-ceremony-specs`:
+//! ZAP-0041, ZAP-0042 (2): the powers of `τ` (G1 and G2), a contribution and its update checks, as `kzg-ceremony-specs`:
 //! a contribution multiplies power `i` by `s^i` in G1 and in G2 and publishes `[s]_2`; the checks are the first power's
 //! pairing `e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)` and a random linear combination of consecutive powers in G1 and in G2;
 //! `s = 0` and identity points refused. The release uses the EIP-4844 2^15 sub-transcript as published, with no
-//! contribution of ours (ARCH-POS-31's Change, owner 2026-12-06); `contribute` is kept for a later release that adds
+//! contribution of ours (ARCH-POS-0031's Change, owner 2026-12-06); `contribute` is kept for a later release that adds
 //! one. Transcript files: the EIP-4844 `transcript.json` layout (`numG1Powers`, `numG2Powers`, `powersOfTau.G1Powers`,
 //! `G2Powers`, compressed points as `0x` hex), and ours for a contribution (one such object, with `"s2"`). UNAUDITED.
 
@@ -16,7 +16,7 @@ use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 
-/// ZAP-9's `POOL_TRANSCRIPT_SHA256`: the sha256 of the release's final transcript, the file
+/// ZAP-0009's `POOL_TRANSCRIPT_SHA256`: the sha256 of the release's final transcript, the file
 /// `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json` (32,768 G1 and 65 G2 points in this crate's form,
 /// [`powers_json`]), which [`extract`] makes from the EIP-4844 ceremony's `transcript.json`. The one pin: clients fetch
 /// exactly this file, and only a file with this hash is labelled `"release"` (reviews Z-13, R5-1).
@@ -25,7 +25,7 @@ pub const POOL_TRANSCRIPT_SHA256: [u8; 32] = [
     0x21, 0x8f, 0x7c, 0x27, 0x53, 0xaa, 0x7f, 0x36, 0xae, 0x1a, 0x7d, 0xfa, 0x3c, 0xb5, 0x77, 0x06,
 ];
 
-/// The provenance of the release string, not a release pin (ZAP-42; review R5-1): the sha256 of the EIP-4844 ceremony's
+/// The provenance of the release string, not a release pin (ZAP-0042; review R5-1): the sha256 of the EIP-4844 ceremony's
 /// final `transcript.json` as published (`ethereum/kzg-ceremony` at 38185acb, its Git LFS oid; 253,714,449 bytes), the
 /// only input [`extract`] accepts.
 pub const EIP4844_TRANSCRIPT_SHA256: [u8; 32] = [
@@ -155,7 +155,7 @@ fn shape_ok(t: &Powers) -> Result<(), SetupError> {
 }
 
 /// A contribution with the secret `s` (drawn by the caller on its offline machine; `s = 0` refused). The powers of `s`
-/// and this copy of `s` are wiped before it returns (review Z-4; ZAP-41 "`s` destroyed"); the caller wipes its own.
+/// and this copy of `s` are wiped before it returns (review Z-4; ZAP-0041 "`s` destroyed"); the caller wipes its own.
 /// The update is labelled `contribution`, never its input's label: a changed string is not the release (review CX56 C-1).
 pub fn contribute(t: &Powers, s: Fr) -> Result<Update, SetupError> {
     use zeroize::{Zeroize, Zeroizing};
@@ -209,7 +209,7 @@ fn chains_ok(next: &Powers) -> Result<(), SetupError> {
     Ok(())
 }
 
-/// ZAP-41's update checks of `next` over `prev` with the contribution's `[s]_2`.
+/// ZAP-0041's update checks of `next` over `prev` with the contribution's `[s]_2`.
 pub fn verify_update(prev: &Powers, next: &Powers, s2: &G2Affine) -> Result<(), SetupError> {
     if next.g1.len() != prev.g1.len()
         || next.g2.len() != prev.g2.len()

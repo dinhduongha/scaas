@@ -77,7 +77,7 @@ pub fn stmt_digest(op: u8, stmt: &[u8]) -> [u8; 32] {
     h.finalize().into()
 }
 
-/// The prover's mask seed (review P-G, CTR-PQZ-19 as Ligero's `Rng::new`): SHAKE256("SCAAS-PQZH-STARK-RNG-V1" ||
+/// The prover's mask seed (review P-G, CTR-PQZ-0019 as Ligero's `Rng::new`): SHAKE256("SCAAS-PQZH-STARK-RNG-V1" ||
 /// rnd32 || u8(op) || be32(len(stmt)) || stmt || wit), 32 bytes; a repeated rnd32 with another witness gives
 /// unrelated masks and salts.
 pub fn mask_seed(rnd32: &[u8; 32], op: u8, stmt: &[u8], wit: &[u8]) -> [u8; 32] {
@@ -532,7 +532,7 @@ pub fn build_tx(
 }
 
 /// One error for every prover failure that depends on the decryption of T (review 3w u2-3, as pqzh-ligero's
-/// `cs::NOT_DECRYPTABLE`; ARCH-POS-13: the result goes to the key holder only).
+/// `cs::NOT_DECRYPTABLE`; ARCH-POS-0013: the result goes to the key holder only).
 pub const NOT_DECRYPTABLE: &str = "the ciphertext does not decrypt to the statement under this key";
 
 pub fn build(

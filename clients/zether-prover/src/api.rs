@@ -7,7 +7,7 @@
 //! or `{"seed": hex, "coin": n, "account": n}` (R33, `<use> = 7`). A custodian that holds the key itself (ua-rs's Zether
 //! facade, ua-rs-sign T14) calls [`call_with_key`] instead: the key is handed over, never a `key` object.
 //!
-//! ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T15c): the [`HAZMAT`] commands decrypt or open a
+//! ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T15c): the [`HAZMAT`] commands decrypt or open a
 //! ciphertext the caller hands over (`acc`, `ct`, `pending`, an entry, a memo); [`call`] and [`call_with_key`] refuse them
 //! unless the crate is built with feature `hazmat` (off by default and in every wasm build; tests, the vector tools and
 //! ua-rs's `vectors` turn it on) until they take proven state (ua-rs-sign T14b).
@@ -43,7 +43,7 @@ use crate::zether::{
 
 type R<T> = Result<T, String>;
 
-/// The commands that decrypt or open a caller's ciphertext: feature `hazmat` only (ARCH-POS-13).
+/// The commands that decrypt or open a caller's ciphertext: feature `hazmat` only (ARCH-POS-0013).
 #[cfg_attr(
     not(feature = "hazmat"),
     doc = "Without `hazmat` neither are the helpers that would bypass the dispatcher (T15c2, Codex C3; `hazmat_pub!`):",
@@ -315,7 +315,7 @@ fn opt_str<'a>(v: &'a Value, k: &str) -> R<Option<&'a str>> {
     }
 }
 
-/// The token's `disclosureMode()` (CTR-ZTH-48): `"bundle"` (the default) or `"compact"` (commit-reveal only).
+/// The token's `disclosureMode()` (CTR-ZTH-0048): `"bundle"` (the default) or `"compact"` (commit-reveal only).
 fn compact_token(v: &Value) -> R<bool> {
     match opt_str(v, "disclosureMode")? {
         None | Some("bundle") => Ok(false),
@@ -325,7 +325,7 @@ fn compact_token(v: &Value) -> R<bool> {
 }
 
 /// `yAud` (absent or null: the auditor left out, every `C_aud = O`), checked against the token's `auditorMode()`
-/// when the request names it (CTR-ZTH-42): `"full"` needs it, `"none"` refuses it, `"optional"` takes either; the
+/// when the request names it (CTR-ZTH-0042): `"full"` needs it, `"none"` refuses it, `"optional"` takes either; the
 /// token would revert `AuditorRequired` / `AuditorForbidden` after the proving work.
 fn y_aud<C: ZCurve>(v: &Value) -> R<G<C>> {
     let y = if v.get("yAud").is_some_and(|x| !x.is_null()) {
@@ -343,7 +343,7 @@ fn y_aud<C: ZCurve>(v: &Value) -> R<G<C>> {
     }
 }
 
-/// The entry of a stored form (CTR-ZTH-38): `mtxConfidentialTransfer` is the token's default (BUNDLE, or commit-reveal
+/// The entry of a stored form (CTR-ZTH-0038): `mtxConfidentialTransfer` is the token's default (BUNDLE, or commit-reveal
 /// on a COMPACT token), `mtxConfidentialTransferCompact` commit-reveal on every token, (NONE and `…NoBundle` retired, review C0-3).
 fn transfer_multi_name(mode: TransferMode, compact: bool) -> &'static str {
     match mode {
@@ -407,7 +407,7 @@ hazmat_pub! {
 /// when given): the statement's fee is `fee + M · decoyFee` (owner 2026-10-20); `mode`, the stored form: `bundle` | `compact`, by default the token's (`disclosureMode` `"bundle"`, the default: `bundle`; `"compact"`: `compact`, the only
 /// form it takes), so the calldata calls `mtxConfidentialTransfer` unless a gas-saving form is asked for. `yAud` absent or null leaves the auditor out (statement `Y_a = O`, every `C_aud = O`): required on a token
 /// without auditor, refused on a `FULL` one, the sender's choice on an `OPTIONAL` one (`auditorMode`, checked when
-/// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-34); a relayed build requires `uaSigner` (`"ecdsa"` | `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"mldsa87"` | `"fndsa1024"` | `"ed25519"` | `"p256"` | `"webauthn-p256"`, caps from accounts.md; or a numeric `uaSignerGas` for any other kind such as an msig; review2 C3-2) so the gas check counts `_uaAuthorize`.
+/// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-0034); a relayed build requires `uaSigner` (`"ecdsa"` | `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"mldsa87"` | `"fndsa1024"` | `"ed25519"` | `"p256"` | `"webauthn-p256"`, caps from accounts.md; or a numeric `uaSignerGas` for any other kind such as an msig; review2 C3-2) so the gas check counts `_uaAuthorize`.
 fn prove_transfer_multi_json<C: ZCurve, Rn: RngCore + CryptoRng>(gens: &Gens<C>, v: &Value, rng: &mut Rn) -> R<Value> {
     prove_transfer_multi_with::<C, Rn>(gens, None, v, rng)
 }
@@ -495,7 +495,7 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     Ok(out)
 }
 
-/// `recipient`: a 20-byte address (its padded id) or a 32-byte id, a derived SIGNING UA (CTR-ZTH-51; the statement's
+/// `recipient`: a 20-byte address (its padded id) or a 32-byte id, a derived SIGNING UA (CTR-ZTH-0051; the statement's
 /// word 12 either way).
 fn recipient_id(v: &Value) -> R<[u8; 32]> {
     let b = bytes(v, "recipient")?;
@@ -624,7 +624,7 @@ fn recovery_header(v: &Value, send_counter: u64) -> R<Header> {
 }
 
 hazmat_pub! {
-/// Step 1 of a storage-only recovery (CTR-ZTH-50): open the memo of a commit-reveal entry (`entry` =
+/// Step 1 of a storage-only recovery (CTR-ZTH-0050): open the memo of a commit-reveal entry (`entry` =
 /// `transferEntry(entryRef)`, `memo` = `transferMemo(entryRef)`, `sendCounter`, `chainId`, `chainUid`, `token`). Returns the `salt`, `auditorIncluded`
 /// (the flag) and the legs (`toUA`, `amount`). `recoverTransfer` takes no keys (the entry blob holds `R`). Unverified: a wrong key or a tampered memo gives
 /// garbage here, which `recoverTransfer` then refuses against the stored record.
@@ -650,7 +650,7 @@ pub(crate) fn open_memo_with<C: ZCurve>(given: Option<&ZetherKey<C>>, v: &Value)
 }
 
 hazmat_pub! {
-/// Recovery of one of the sender's transfers from its key and chain data only (CTR-ZTH-30, CTR-ZTH-50; disclosure
+/// Recovery of one of the sender's transfers from its key and chain data only (CTR-ZTH-0030, CTR-ZTH-0050; disclosure
 /// review G1/R7): no amount, recipient or log remembered. The source is either
 /// - `entry` = `transferEntry(entryRef)` with `sendCounter` (the sender walks `0 … sendCounter(fromUA) − 1`): the record
 ///   `R`, in state for every form (review C0-3), and, on a commit-reveal entry, `memo` = `transferMemo(entryRef)`: the
@@ -895,7 +895,7 @@ fn ua_meta(v: &Value, ua: bool) -> R<UAMetaTx> {
     })
 }
 
-/// `RECEIVER_X` / `AUDITOR` (CTR-ZTH-43): the recipient's or the auditor's Chaum-Pedersen opening of leg `index` of a stored
+/// `RECEIVER_X` / `AUDITOR` (CTR-ZTH-0043): the recipient's or the auditor's Chaum-Pedersen opening of leg `index` of a stored
 /// entry with its own key (`kind` `"receiver"` | `"auditor"`; the sender's `SENDER_S` / `SENDER_CP` come from
 /// `recoverTransfer`). The fields are those of `ITransferDisclosure` (`entryRef`, `index`, `amount`, the leg's `Yt`, `Cout`,
 /// `Dout`, `Ya`, `Caud`, `Daud`) with `chainId`, `chainUid`, `token`.
@@ -1005,7 +1005,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "pop": hx(&schnorr::zether_pop(&k, rng).map_err(e)?),
             }))
         }
-        // Set-auditor (CTR-ZTH-95, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
+        // Set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
         // `AuditorConsent` of this key's own UA, the epoch it takes and the token's chain word: named fields only, the digest
         // built here (never a caller's digest); `pop = R ‖ be32(z)`.
         "auditorPop" => {
@@ -1058,7 +1058,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng).map_err(e)?)}))
         }
         "shieldCalldata" => {
-            // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-30)
+            // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-0030)
             let mut d = envelope::selector("mtxShield(bytes32,uint256)").to_vec();
             d.extend(abi::encode(&[
                 Tok::Word(ua_of::<C>(&key_point::<C>(v)?)),
@@ -1127,7 +1127,7 @@ pub fn call_with_key<Rn: RngCore + CryptoRng>(
 /// The commands that take no key and no curve.
 fn keyless(cmd: &str, v: &Value) -> R<Value> {
     Ok(match cmd {
-        // `executeMetaTransaction`'s `MetaTransaction` (`from` an address): the address binding (CTR-ZTH-06) and its digest
+        // `executeMetaTransaction`'s `MetaTransaction` (`from` an address): the address binding (CTR-ZTH-0006) and its digest
         "envelope" => {
             let (chain, uid, token) = (
                 num(v, "chainId")?,
@@ -1138,7 +1138,7 @@ fn keyless(cmd: &str, v: &Value) -> R<Value> {
             json!({"binding": hx(&envelope::envelope_binding(chain, &uid, &token, &m)),
                    "digest": hx(&envelope::digest(chain, &uid, &token, &m))})
         }
-        // ua-mtx-merge (R35, CTR-ZTH-51): a `UAMetaTransaction` (`from` the 32-byte id, native padded or derived): the binding
+        // ua-mtx-merge (R35, CTR-ZTH-0051): a `UAMetaTransaction` (`from` the 32-byte id, native padded or derived): the binding
         // of every merged entry and `mtxExecute` (the token's `envelopeBinding` view) and `mtxDigest(UAMetaTransaction)`
         "uaEnvelope" => {
             let (chain, uid, token) = (

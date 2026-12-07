@@ -73,7 +73,7 @@ constant for both sizes.
 ## What it means against the budget
 
 - `UA_VERIFY_BUDGET` 12,000,000 (EIP-7825 chains) / 10,500,000 (Hedera); a PQ kind is enabled on a chain only if its measured
-  cap is **≤ 66 %** of the budget: 7,920,000 / 6,930,000 (CTR-UA-23).
+  cap is **≤ 66 %** of the budget: 7,920,000 / 6,930,000 (CTR-UA-0023).
 - **Round-3 key:** 4.73 M on the UA row, 4.93 M at the largest KAT: **passes on both budgets without a precompile**, with
   2.99 M / 2.00 M of headroom to the bound. A cap of 5,250,000 (the KAT maximum + 6.4 %, the margin `fndsa512`'s 2.5 M cap
   has over its 2.35 M) would be 43.75 % / 50 % of the budget; T-GAS at build measures the worst case and sets it.

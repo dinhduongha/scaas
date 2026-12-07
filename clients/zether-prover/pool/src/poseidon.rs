@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-27: Poseidon (Grassi et al., USENIX Security 2021) over BLS12-381 `Fr`: t = 3, x^5, R_F = 8, R_P = 57, the
+//! ZAP-0027: Poseidon (Grassi et al., USENIX Security 2021) over BLS12-381 `Fr`: t = 3, x^5, R_F = 8, R_P = 57, the
 //! constants regenerated from the Grain LFSR (`gen_poseidon.py`, equal to the reference `poseidonperm_x5_255_3.sage`).
 //! Promoted from the spike (`research/anonymity/src/poseidon.rs`). UNAUDITED.
 
@@ -12,7 +12,7 @@ pub const T: usize = 3;
 pub const R_F: usize = 8;
 pub const R_P: usize = 57;
 
-/// Domain tags of `hash2`, carried in the capacity word (ZAP-27).
+/// Domain tags of `hash2`, carried in the capacity word (ZAP-0027).
 pub mod tag {
     pub const OWNER: u64 = 1;
     pub const PAIR: u64 = 2;
@@ -56,7 +56,7 @@ pub fn fr_from_be32(b: &[u8; 32]) -> Option<Fr> {
 }
 
 /// `sha256(RC[0..195] ‖ MDS row-major)`, each word 32 bytes big-endian: the digest `poseidon-reference.json` records
-/// for the reference constants (ZAP-27; `gen_poseidon.py`'s `digest`).
+/// for the reference constants (ZAP-0027; `gen_poseidon.py`'s `digest`).
 pub fn constants_digest() -> [u8; 32] {
     use sha2::{Digest, Sha256};
     let p = params();

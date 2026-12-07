@@ -19,7 +19,7 @@ import {SdkGasMeter} from "./SdkGasMeter.sol";
 
 /// The registry writes' base rows (scaas-sdk spec §13.3; controller call, owner auto-run 2026-11-19: every registry write form
 /// the SDK builds has a row): real calls on the registry as a deploy configures it (G4, `SdkGasDeploy`), plus ML-DSA-87 on its
-/// precompile stand-in (CTR-UA-39: enabled only where its precompile answers) and `pqz-mlwe` (0x0142) on a `PqzKeyVerifier`.
+/// precompile stand-in (CTR-UA-0039: enabled only where its precompile answers) and `pqz-mlwe` (0x0142) on a `PqzKeyVerifier`.
 /// Stand-ins for what forge cannot execute (`stand_in` in the input list): the ML-DSA-87 precompile a `GasBurner` at the
 /// calibrated 135,000 + 6 a message word, the `PQZ` precompile a `GasBurner` at the set's calibrated `REGISTER` row
 /// (`test/vectors/pqz-gas/<set>.json`: row + 3 a word of its input), each less 2,900 (a cold stand-in against a warm
@@ -299,7 +299,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         vm.revertToState(s);
     }
 
-    // ------------------------------------------------------------------ payment KEM (ZAP-54, Task 25a)
+    // ------------------------------------------------------------------ payment KEM (ZAP-0054, Task 25a)
 
     /// `payment-kem-family<f>` `setPaymentKemKey`, per holder key class: `mldsa87` (PQ: its precompile stand-in, a 4,627-byte
     /// signature stored with the key) and `zether-bls12381` (classical: its real Schnorr verifier, 64 B); `fresh` the first
@@ -353,7 +353,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         assertEq(reg.paymentKemCount(ua, f), 2, "two versions");
     }
 
-    /// Review A-3: `payment-kem-one` / `payment-kem-two` `register` (ZAP-54's one-transaction form), what one entry (family
+    /// Review A-3: `payment-kem-one` / `payment-kem-two` `register` (ZAP-0054's one-transaction form), what one entry (family
     /// 1) and two (families 1 and 2) add to the ML-DSA-87 registration, regular and state apart (`_added`); the entries
     /// signed as `_payKemPq`'s (the stand-in answers any 4,627-byte signature), version 1.
     function test_gas_register_paymentKems() public {
@@ -391,7 +391,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         _payKemRows(2);
     }
 
-    // ------------------------------------------------------------------ payment requests (ZAP-54, Task 25b)
+    // ------------------------------------------------------------------ payment requests (ZAP-0054, Task 25b)
 
     /// `payment-request-family<f>` `setPaymentRequest`, per holder key class as `_payKemRows` (`mldsa87`: its 4,627-byte
     /// signature stored, `zether-bls12381`: 64 B); `fresh` the first request of `(ua, family, token)` (the list new), `used`

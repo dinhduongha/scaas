@@ -1,4 +1,4 @@
-//! The op 7 sender memo (P6-ANON plan §5.4, D11; CTR-PQZ-23 / CTR-ZTH-50 with M legs), feature `prove`:
+//! The op 7 sender memo (P6-ANON plan §5.4, D11; CTR-PQZ-0023 / CTR-ZTH-0050 with M legs), feature `prove`:
 //!
 //! ```text
 //! key  = HKDF-SHA256(IKM = pqzKeySeed, salt = ∅, info = "PQZ/memo/v1" ‖ chainUid ‖ token(20) ‖ fromUA ‖ sendCounter ‖ salt)  (32 B)

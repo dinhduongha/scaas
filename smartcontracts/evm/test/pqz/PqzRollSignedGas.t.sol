@@ -22,7 +22,7 @@ import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// @notice Step 8 (spec 2026-11-13-pqz-three-keys §7, K3-8; owner 2026-11-14): `ROLL_MAX` for the holder's signed
+/// @notice Step 8 (spec 2026-11-13-pqz-three-keys §7, K3-0008; owner 2026-11-14): `ROLL_MAX` for the holder's signed
 ///         rollover. The rule: per set, the largest multiple of 16 whose relayed `mtxRollOverSigned` keeps the full transaction's
 ///         REGULAR gas within `0.75 · 2^24` on both relay paths (`mtxExecute`, an ECDSA envelope; `uaExecute`, a PQ fee UA). Worst
 ///         case per §7: `n` entries rolled plus `n` skip marks on further credits (each a cold slot and its own cold blob, every
@@ -212,7 +212,7 @@ abstract contract PqzRollSignedGasBase is PqzSlots {
     }
 
     /// The ML-DSA precompile cases: `ROLL_MAX` fits the signed rollover's worst case on this path (the set's `roll_max` is sized
-    /// by them, decision 2026-11-14 on CTR-PQZ-41).
+    /// by them, decision 2026-11-14 on CTR-PQZ-0041).
     function _pinned(string memory name, bool msig_, bool ua, uint256 feeSig) internal {
         assertEq(
             _points(name, msig_, ua, feeSig, 16, RM), RM, "ROLL_MAX: the signed rollover's worst case fits on this path"
@@ -300,7 +300,7 @@ contract PqzRollSignedGasSolTest is PqzRollSignedGasBase {
         vm.etch(fnSol, address(new SlhStandIn(2_300_000)).code);
     }
 
-    /// Every `n` from 1 to 16 (the client rule of CTR-PQZ-41: without the precompile the holder's client signs the largest `n`
+    /// Every `n` from 1 to 16 (the client rule of CTR-PQZ-0041: without the precompile the holder's client signs the largest `n`
     /// that fits; reported, not pinned: it depends on the chain's verifier).
     function test_rollSignedSol_mldsa65_mtxExecute() public {
         _points("mldsa65 (Solidity, cached 5.81 M)", false, false, FN_SIG, 1, 16);
@@ -316,7 +316,7 @@ contract PqzRollSignedGasSolTest is PqzRollSignedGasBase {
 ///         (`PqGas.t.sol`) under its cap 8,850,000; the `uaExecute` fee UA a cached `mldsa65` at its worst, 5,910,464 (cap 5,950,000).
 ///         Where the debit bound refuses the holder (n2560-kmax16384, n2816-kmax65536) its scoped record is `UAPqzHolder`: no
 ///         credit can reach a key that could not be spent. Where it is admitted, every `n` from 1 to 16 is measured and reported
-///         (the client rule of CTR-PQZ-41: the holder signs the largest `n` that fits); `ROLL_MAX` itself does not fit there (it
+///         (the client rule of CTR-PQZ-0041: the holder signs the largest `n` that fits); `ROLL_MAX` itself does not fit there (it
 ///         is sized with precompile-priced signers). A cached ML-DSA fee signer does not fit with a cached `mldsa87` holder at all
 ///         (8.77 M + 5.91 M + the rollover > 12.6 M): reported, the `mtxExecute` (ECDSA) path is the holder's.
 contract PqzRollSignedGasSol87Test is PqzRollSignedGasBase {

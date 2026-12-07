@@ -277,7 +277,7 @@ contract LinkClosureTest is Test {
     /// the auxiliary library links the core (its shared helpers, by a nested DELEGATECALL), the core links nothing. Owner
     /// 2026-11-19 (the split, candidate (2)): + `UARegistryRegLib` (2 -> 3), which links the core (the step-6 PoP); the
     /// auxiliary library links both (1 -> 2). Owner 2026-12-06 (plan 2026-12-05-pqz-anonymity-l2 Task 25-0): + `UARegistryPayLib`
-    /// (3 -> 4), which links nothing (its one CoreLib helper is `internal`); Task 25a (ZAP-54): it links the core (0 -> 1),
+    /// (3 -> 4), which links nothing (its one CoreLib helper is `internal`); Task 25a (ZAP-0054): it links the core (0 -> 1),
     /// `setPaymentKemKey`'s signature check by `UARegistryCoreLib.portableOk`, one nested DELEGATECALL as the registration
     /// library's (the registry's closure unchanged: the core is in it). The deployed registry
     /// (through `DeployBase`, CREATE2) holds exactly two DELEGATECALLs, `_lib`'s (to either library, by the entry) and (T66b R-1)
@@ -375,7 +375,7 @@ contract LinkClosureTest is Test {
         }
     }
 
-    /// PWR-18 obligation 2: `OpenFactoryLib` (the factory's own library, in no release's closure) creates, writes the
+    /// PWR-0018 obligation 2: `OpenFactoryLib` (the factory's own library, in no release's closure) creates, writes the
     /// factory's index and emits since the creation engine moved into it, and still holds no SELFDESTRUCT, no CALLCODE
     /// and no DELEGATECALL of its own (the same scan as above, on its deployed code).
     function test_openFactoryLibOpcodes() public view {

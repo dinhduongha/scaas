@@ -1,7 +1,7 @@
 # PQZ E-S1 (P6d): size the ABDLOP ranks of LaZer's tbox codegen with the pinned lattice-estimator.
 #
 # LaZer's codegen picks the MSIS rank (kmsis) and the MLWE hiding rank (kmlwe) from a root-Hermite target
-# (delta <= 1.0044) and the old lwe-estimator. CTR-PQZ-03 asks every proof instance to reach the Kyber-512
+# (delta <= 1.0044) and the old lwe-estimator. CTR-PQZ-0003 asks every proof instance to reach the Kyber-512
 # margin in block-size terms (beta >= 450) under lattice-estimator 53da598, RC.ADPS16. This script runs the
 # real codegen (pqz-core/pqzl/params/codegen, LaZer's formulas: B = 4 eta sqrt(B1^2 + B2^2), bimodal s2, the t_A /
 # w compression terms) with floors kmsis_min / kmlwe_min, reads back its instances, and raises the floors until

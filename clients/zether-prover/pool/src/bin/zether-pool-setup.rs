@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `zether-pool-setup` (ZAP-41, ZAP-42, ZAP-9; plan 2026-12-02-zether-anonymity-l0, Task 14):
+//! `zether-pool-setup` (ZAP-0041, ZAP-0042, ZAP-0009; plan 2026-12-02-zether-anonymity-l0, Task 14):
 //! - `contribute <in> <out>`: a contribution to a string in our file form (`setup::powers_json`), its secret from the
 //!   operating system's generator, wiped after use (review Z-4); writes the update with `[s]_2`. Kept for a later release that adds one:
-//!   the release uses the EIP-4844 string as published (ARCH-POS-31's Change).
-//! - `verify-update <prev> <next>`: ZAP-41's update checks.
+//!   the release uses the EIP-4844 string as published (ARCH-POS-0031's Change).
+//! - `verify-update <prev> <next>`: ZAP-0041's update checks.
 //! - `extract <transcript.json> <out>`: the release's final transcript (`setup::extract`) from the EIP-4844
 //!   `transcript.json`, refused unless its sha256 is `setup::EIP4844_TRANSCRIPT_SHA256` (review R5-1).
 //! - `extract --check <transcript.json> <committed>`: makes it again and compares with the committed file.

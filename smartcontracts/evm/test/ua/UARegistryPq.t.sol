@@ -18,8 +18,8 @@ import {BurnAll, GasProbe} from "./UAGas.t.sol";
 import {UACall} from "./UACall.sol";
 import {DeployGas} from "../../script/DeployGas.sol";
 
-/// P6c: the PQ kinds in registry generation 1 (accounts.md CTR-UA-17, CTR-UA-23, §1.8, §1.9; pq-zero-knowledge.md CTR-PQZ-12,
-/// CTR-PQZ-13). Mock verifiers for the slots, the stored keys and the cache refusals; the
+/// P6c: the PQ kinds in registry generation 1 (accounts.md CTR-UA-0017, CTR-UA-0023, §1.8, §1.9; pq-zero-knowledge.md CTR-PQZ-0012,
+/// CTR-PQZ-0013). Mock verifiers for the slots, the stored keys and the cache refusals; the
 /// real verifiers on smartcontracts/vectors/ua/pq_signatures.json (context A) for T-REG-1/2, T-AUTH-1, the expanded-key
 /// cache and T-GAS. Gas is logged (`-vv`).
 contract UARegistryPqTest is UARegistryBase {
@@ -37,7 +37,7 @@ contract UARegistryPqTest is UARegistryBase {
 
     // ----- configuration -----
 
-    /// The `mldsa87` precompile of these tests (CTR-UA-39: no verifier without one): it answers 1 to the inputs a test allows,
+    /// The `mldsa87` precompile of these tests (CTR-UA-0039: no verifier without one): it answers 1 to the inputs a test allows,
     /// each a real signature of the vectors (noble's verdict; the Solidity verdict on the same rows is `MlDsa.t`'s emulator).
     Eip8355Allowed internal ml87;
 
@@ -65,7 +65,7 @@ contract UARegistryPqTest is UARegistryBase {
         bytes memory valid = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_valid");
         ml87.allow(keccak256(valid));
         c = new UARegistry.KindConfig[](7);
-        c[6] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0); // CTR-UA-40, provisional cap
+        c[6] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0); // CTR-UA-0040, provisional cap
         c[5] = UARegistry.KindConfig(
             0x0134,
             address(
@@ -137,7 +137,7 @@ contract UARegistryPqTest is UARegistryBase {
         }
     }
 
-    /// CTR-UA-17: PQ keys are stored (`keyPtr` = SSTORE2(pk), `keyOf`); `auth` carries the signature only.
+    /// CTR-UA-0017: PQ keys are stored (`keyPtr` = SSTORE2(pk), `keyOf`); `auth` carries the signature only.
     function test_pqStored() public {
         UARegistry r =
             _deploy(REG_A, chainUidA, address(0), false, BUDGET, address(0), true, _mockPq(address(mock), 1_000_000));
@@ -158,7 +158,7 @@ contract UARegistryPqTest is UARegistryBase {
         }
     }
 
-    /// CTR-UA-39 (owner Q3): `mldsa87` has config slot 12 of its own, apart from `isPq`'s range; its cap and the PQZ key
+    /// CTR-UA-0039 (owner Q3): `mldsa87` has config slot 12 of its own, apart from `isPq`'s range; its cap and the PQZ key
     /// verifier's (0x0142, slot 18, where `kind − 0x0130 + 14` would have put it) are two values, each once.
     function test_mldsa87Slot12() public {
         UARegistry.KindConfig[] memory c = _mockPq(address(mock), 1_000_000);
@@ -175,7 +175,7 @@ contract UARegistryPqTest is UARegistryBase {
         );
         vm.expectRevert(abi.encodeWithSelector(UARegistry.UAConfig.selector, uint16(0x0134)));
         new UARegistry(chainUidA, address(0), false, BUDGET, 1 << 24, address(0), true, two);
-        // a registry configured without it (e.g. a budget it does not fit, CTR-UA-23): not registrable
+        // a registry configured without it (e.g. a budget it does not fit, CTR-UA-0023): not registrable
         UARegistry off =
             _deploy(address(0x5ca5), chainUidA, address(0), false, BUDGET, address(0), true, _cfgs(address(mock)));
         assertFalse(off.kindEnabled(0x0134));
@@ -183,7 +183,7 @@ contract UARegistryPqTest is UARegistryBase {
         _registerReverts(off, 0x0134, pk, abi.encodeWithSelector(IUARegistry.UAKindDisabled.selector, uint16(0x0134)));
     }
 
-    /// CTR-UA-40 (owner Q3): `fndsa1024` has config slot 20 of its own, mapped before `isPq`: `kind − 0x0130 + 14` would have
+    /// CTR-UA-0040 (owner Q3): `fndsa1024` has config slot 20 of its own, mapped before `isPq`: `kind − 0x0130 + 14` would have
     /// put it in slot 19, `secp256k1`'s. Its cap and `secp256k1`'s are two values, each once; a second `0x0135` is refused.
     function test_fndsa1024Slot20() public {
         UARegistry.KindConfig[] memory m = _mockPq(address(mock), 1_000_000);
@@ -220,7 +220,7 @@ contract UARegistryPqTest is UARegistryBase {
         UARegistry.KindConfig[] memory c = _realPq();
         UARegistry r = _deploy(REG_A, chainUidA, address(0), false, BUDGET, address(0), true, c);
         bytes memory pk44 = _pk(0x0130, 1);
-        // 0x0134 here is on a precompile (`_realPq`), 0x0135 has no cache (CTR-UA-40 Q4)
+        // 0x0134 here is on a precompile (`_realPq`), 0x0135 has no cache (CTR-UA-0040 Q4)
         uint16[5] memory others = [uint16(0x0132), 0x0133, 0x0134, 0x0135, 0x0101];
         for (uint256 i; i < 5; ++i) {
             vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKeyCache.selector, others[i]));
@@ -304,7 +304,7 @@ contract UARegistryPqTest is UARegistryBase {
             negs += _pqNegatives(r, pj, i, ua);
             ++rows;
         }
-        assertEq(rows, 6, "PQ kinds"); // + fndsa1024 (CTR-UA-40)
+        assertEq(rows, 6, "PQ kinds"); // + fndsa1024 (CTR-UA-0040)
         assertEq(sigs, 12, "PQ sigs");
         assertEq(negs, 50, "PQ negatives");
     }
@@ -321,7 +321,7 @@ contract UARegistryPqTest is UARegistryBase {
         );
         bytes memory pop = vm.parseJsonBytes(pj, _row(i, "pop.sig"));
         if (kind == 0x0130 || kind == 0x0131) {
-            _notCached(r, kind, pk, pop, ua); // no cache yet: refused by name (CTR-UA-23, owner 2026-11-15)
+            _notCached(r, kind, pk, pop, ua); // no cache yet: refused by name (CTR-UA-0023, owner 2026-11-15)
             _cache(r, kind, pk, name);
         }
         assertEq(vm.parseJsonBytes(pj, _row(i, "popOther.sig")), pop, "UA-8: the PoP is the same in every context");
@@ -375,7 +375,7 @@ contract UARegistryPqTest is UARegistryBase {
             vm.revertToState(snap);
             ++n;
         }
-        assertEq(n, 5, "holder kinds"); // mldsa87, fndsa1024 since CTR-UA-39 / -40 Q2
+        assertEq(n, 5, "holder kinds"); // mldsa87, fndsa1024 since CTR-UA-0039 / -0040 Q2
     }
 
     function _pqzPopRow(UARegistry r, string memory pj, uint256 i) internal {
@@ -465,13 +465,13 @@ contract UARegistryPqTest is UARegistryBase {
         UACall.register(r, kind, pk, _none(), sig, "");
     }
 
-    /// CTR-UA-23 (owner 2026-11-15): an ML-DSA `register` without a precompile before every part is cached.
+    /// CTR-UA-0023 (owner 2026-11-15): an ML-DSA `register` without a precompile before every part is cached.
     function _notCached(UARegistry r, uint16 kind, bytes memory pk, bytes memory sig, bytes32 ua) internal {
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKeyNotCached.selector, ua));
         UACall.register(r, kind, pk, _none(), sig, "");
     }
 
-    // ----- the ML-DSA cache without a precompile (owner 2026-11-15, CTR-UA-23 / CTR-UA-39 Q1) -----
+    // ----- the ML-DSA cache without a precompile (owner 2026-11-15, CTR-UA-0023 / CTR-UA-0039 Q1) -----
 
     /// `mldsa44` / `mldsa65` / `mldsa87` in pure Solidity on the registry's cache, at `DeployBase`'s cached caps.
     function _cachedMl() internal returns (UARegistry.KindConfig[] memory c) {
@@ -733,8 +733,8 @@ contract UARegistryPqTest is UARegistryBase {
         UACall.register(r, UAKinds.MSIG, tk, _none(), "", "");
     }
 
-    /// T-GAS: at the largest `mldsa65` cap the structure bound admits for the treasury (5,909,000 since CTR-UA-44's
-    /// `MSIG_ACCEPTED_GAS` 3,500; 5,910,000 at 2,500; 5,911,000 before `MSIG_ACCEPTED_GAS`, CTR-UA-37) the `msig` itself registers (step 4) but not as a PQZ holder (review2 C0-5): 2 x 5.91 M
+    /// T-GAS: at the largest `mldsa65` cap the structure bound admits for the treasury (5,909,000 since CTR-UA-0044's
+    /// `MSIG_ACCEPTED_GAS` 3,500; 5,910,000 at 2,500; 5,911,000 before `MSIG_ACCEPTED_GAS`, CTR-UA-0037) the `msig` itself registers (step 4) but not as a PQZ holder (review2 C0-5): 2 x 5.91 M
     /// + the cheapest PQZL debit is over 2^24.
     /// The vector's treasury PoP binds a PQZ key, so its signing sets are not run here with the real verifiers
     /// (`test_T_GAS_pqHybrid` does for the hybrid; `UARegistryPq.t.sol:382` `test_T_GAS_msigPqHold` for the treasury's bound).
@@ -797,7 +797,7 @@ contract UARegistryPqTest is UARegistryBase {
     /// `verifyBudget` at the largest cap the bound admits; one more thousand gas of cap and the structure is refused.
     function test_T_GAS_msigPqHold() public {
         MockVerifier burner = new MockVerifier(0, 5_900_000);
-        // CTR-UA-44 (TODO 3ze): MSIG_ACCEPTED_GAS 2,500 -> 3,500 moves the largest cap 5,910,000 -> 5,909,000
+        // CTR-UA-0044 (TODO 3ze): MSIG_ACCEPTED_GAS 2,500 -> 3,500 moves the largest cap 5,910,000 -> 5,909,000
         (UARegistry r, bytes memory d) = _burnMembers(REG_A, address(burner), 5_909_000);
         bytes32 id = r.uaOf(UAKinds.MSIG, d);
         bytes32 ua = UACall.register(
@@ -849,7 +849,7 @@ contract UARegistryPqTest is UARegistryBase {
         revert("member");
     }
 
-    // ----- fix round 1: gen 2 hand-off (C6-8, CTR-UA-23) -----
+    // ----- fix round 1: gen 2 hand-off (C6-8, CTR-UA-0023) -----
 
     /// A gen-2 `msig` {native SmartKeyAccount clone, `mldsa65` handed to gen 1} t=2, every capped call burning its whole
     /// cap, a real-size (3,309 B) signature: registered at exactly its bound (one gas less is refused), it authorizes
@@ -914,7 +914,7 @@ contract UARegistryPqTest is UARegistryBase {
     }
 
     /// Half of an `mldsa65` expanded key (part 0 of 2) does not satisfy the registry: refused by name (`UAKeyNotCached`,
-    /// CTR-UA-23, owner 2026-11-15; before it the PoP failed as `UAPoP`).
+    /// CTR-UA-0023, owner 2026-11-15; before it the PoP failed as `UAPoP`).
     function test_halfCacheRefusesPop() public {
         string memory pj = _pj();
         UARegistry r = _deploy(REG_A, chainUidA, address(0), false, BUDGET, address(0), true, _realPq());
@@ -942,7 +942,7 @@ contract UARegistryPqTest is UARegistryBase {
         g2.cacheExpandedKey(0x0130, pk, 0);
     }
 
-    // The `pqz-mlwe` `authRef` cases (CTR-PQZ-12 before UA-6) are in legacy/ua6/test/ua/UARegistryPq.t.sol; the PQZ key
+    // The `pqz-mlwe` `authRef` cases (CTR-PQZ-0012 before UA-6) are in legacy/ua6/test/ua/UARegistryPq.t.sol; the PQZ key
     // attribute is tested in `UARegistryUA6.t.sol`.
 }
 

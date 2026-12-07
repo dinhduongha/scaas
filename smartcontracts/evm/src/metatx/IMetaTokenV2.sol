@@ -6,16 +6,16 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {FeeMode} from "../common/FeePolicy.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Named functions of every v2 tier (`MetaTokenBase`, metatx.md Interfaces; CTR-MTX-09, CTR-MTX-05) on ids
-///        (accounts.md CTR-UA-26; ua-mtx-merge T2: each builds its `UAMetaTransfer`, one form for native and derived ids;
+/// @title Named functions of every v2 tier (`MetaTokenBase`, metatx.md Interfaces; CTR-MTX-0009, CTR-MTX-0005) on ids
+///        (accounts.md CTR-UA-0026; ua-mtx-merge T2: each builds its `UAMetaTransfer`, one form for native and derived ids;
 ///        the address forms and `ReceiverFee` are in legacy/ua-mtx-merge/).
 interface IMetaTokenV2 is IERC20Payment {
-    /// @notice `mtxPayWithPayeeFee` (CTR-MTX-05 on ids): the payee is an id.
+    /// @notice `mtxPayWithPayeeFee` (CTR-MTX-0005 on ids): the payee is an id.
     event UAPayeeFeePaid(
         bytes32 indexed paymentDigest, bytes32 indexed payee, address indexed feeRecipient, uint256 fee
     );
 
-    /// @notice Every pay entry (CTR-MTX-26, pay-meta-tax spec §3.2), before the payment's events; never parsed. `payNo`
+    /// @notice Every pay entry (CTR-MTX-0026, pay-meta-tax spec §3.2), before the payment's events; never parsed. `payNo`
     ///         indexed (plan T83): 0 = none; recommended a right-aligned UUIDv7 (unique without coordination, time-ordered,
     ///         no business sequence number on chain); any 32-byte id accepted.
     event PaymentMeta(bytes32 indexed payId, bytes32 indexed payNo, bool save, uint16 schema, bytes body);
@@ -29,7 +29,7 @@ interface IMetaTokenV2 is IERC20Payment {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeAmount(uint256 fee, uint256 value);
 
-    /// @notice CTR-MTX-26: `keccak256(abi.encodePacked("scaas.pay.meta.v3", salt, keccak256(abi.encode(payNo, save,
+    /// @notice CTR-MTX-0026: `keccak256(abi.encodePacked("scaas.pay.meta.v3", salt, keccak256(abi.encode(payNo, save,
     ///         schema, body))))`.
     function metaPayId(MetaTxLib.PayMeta calldata meta) external pure returns (bytes32);
 
@@ -65,7 +65,7 @@ interface IMetaTokenV2 is IERC20Payment {
     ///         at nonce 0.
     function payLane(bytes32 payId) external pure returns (uint256);
 
-    /// @notice `payWithFee` to the registered SIGNING UA `to` (accounts.md CTR-UA-28); emits `UAPaymentSettled`.
+    /// @notice `payWithFee` to the registered SIGNING UA `to` (accounts.md CTR-UA-0028); emits `UAPaymentSettled`.
     function payWithFeeToUA(
         bytes32 to,
         uint256 amount,
@@ -100,7 +100,7 @@ interface IMetaTokenV2 is IERC20Payment {
         address feeRecipient,
         IUARegistry.UASig calldata auth
     ) external returns (bool);
-    /// @notice The payment `t` (`entryRef == metaPayId(meta)`, any lane, CTR-MTX-10, O3) with its metadata.
+    /// @notice The payment `t` (`entryRef == metaPayId(meta)`, any lane, CTR-MTX-0010, O3) with its metadata.
     function mtxPay(
         MetaTxLib.UAMetaTransfer calldata t,
         IUARegistry.UASig calldata auth,

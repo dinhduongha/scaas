@@ -1,0 +1,8 @@
+### CTR-ZTH-0050 — Commit-reveal stores a sender memo; the sender recovers from storage alone
+- old: — · status: current · owner: yes · date: 2026-10-11 · normative: contracts/zether.md#CTR-ZTH-0050 · superseded-by: —
+
+Change (2026-10-27): owner ruling 2026-10-27, C0-3 — the memo now sits next to `R` itself, not a 32-byte hash: `transferEntry` returns `R`, `transferMemo` the memo; the prover's `openMemo` / `recoverTransfer` take both (`entry`, `memo`), need no registry key lookup (`R` carries every `Y_tj`) and compare the sender's rebuilt `R` with the stored one; the commitment-only entry form and `recover_transfer_with` / `keys` are gone. Status: **done** (review2 T5, branch `review2-fix`; no `proofSystemId` change: the mode is in `opTag`, the statement is unchanged).
+
+**Why.** Commit-reveal kept only a 32-byte hash, so the sender needed logs or calldata to open its own transfer. Storing `salt ‖ (flags ‖ (v_j ‖ toUA_j)) XOR keystream` (17 + 40·M bytes, `flags` bit0 = auditor included, so recovery needs no guessing; flags byte and keystream label: controller ruling, pending the owner; ≈ 3 slots with the commitment at M = 1 against ≈ 9 for a full bn254 bundle) lets the sender rebuild every bundle from its seed and storage; `s`, the key and `Y_a` are recomputed. No MAC: a wrong decryption fails the commitment. The memo hash is in the signed statement, so a relayer cannot alter or drop it. Receiver and auditor still need `TransferBundles` logs or calldata (R6 open).
+**Cost if wrong.** Without the memo a sender whose logs are gone cannot open its own commit-reveal transfers.
+**Source.** owner, 2026-10-11; background `research/zether-disclosure.md` §4, §6, §7, §9.

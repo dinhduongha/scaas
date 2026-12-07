@@ -4,7 +4,7 @@ Common rules for every family: [networks/README](README.md). Status: program, ad
 (Anchor program at `smartcontracts/solana/`, program `scaas`, its own Cargo workspace; adapter
 `scaas-node/src/adapters/solana.rs`; end to end `scaas-node/tests/e2e_solana.rs`; devnet ports 32020–32049); items marked
 SPECIFIED are normative and not yet in code. Any SPL Token / Token-2022 mint registered by a client and passing the
-extension policy ([NET-SOL-09](#NET-SOL-09)) works; market-neutral.
+extension policy ([NET-SOL-0009](#NET-SOL-0009)) works; market-neutral.
 
 **Contents**
 
@@ -53,11 +53,11 @@ So the native path (the subject signs the transaction, the relayer is fee payer)
 sequence: (a) a subject-signed transaction lives ≤ ~90 s, so no pre-signed queued jobs, batches, mandates or **DEX orders
 resting for hours**; (b) extending it with the **subject's** durable nonce makes that nonce account queue **every**
 operation of the subject on **every** program (each transaction advances it) — exactly the lock
-[NET-ALL-02](README.md#NET-ALL-02) forbids; (c) Solana transaction signatures are ed25519 only, so a **P-256 passkey
+[NET-ALL-0002](README.md#NET-ALL-0002) forbids; (c) Solana transaction signatures are ed25519 only, so a **P-256 passkey
 cannot sign a transaction** — it works only through checks inside a program; (d) funds in an ATA owned by the wallet key
 have no multi-key / guardian / recovery and no capped mandate.
 
-<a id="NET-SOL-03"></a>**NET-SOL-03** — **Solana uses a program-level meta-tx; the subject never sends a transaction on
+<a id="NET-SOL-0003"></a>**NET-SOL-0003** — **Solana uses a program-level meta-tx; the subject never sends a transaction on
 the hot path, and the native fee payer is only ever a relayer lane.** The subject signs a domain-separated message; each
 "contract" (our SmartKeyAccount, Mandate, Market) keeps its lane/nonce space **as one PDA per lane**; the relayer sends
 from **its own** lane (fee payer = lane) and pays base fee + priority fee + rent. The subject sends native transactions
@@ -74,7 +74,7 @@ Signatures a program can verify:
 
 <a id="write-locks"></a>
 
-<a id="NET-SOL-04"></a>**NET-SOL-04** — **On Solana the write-lock is the real lock: the hot path writes only the
+<a id="NET-SOL-0004"></a>**NET-SOL-0004** — **On Solana the write-lock is the real lock: the hot path writes only the
 operation's own new PDA and the two parties' token accounts, and a write-set disjointness test is mandatory.** A
 write-lock exists only while a block executes the transaction; a pending or held-back transaction holds no lock, so the
 anti-lock property (X held, Y passes) follows structurally when X and Y share no nonce — the property the native path
@@ -109,7 +109,7 @@ blocks).
 
 | Account | Address (PDA of program `scaas`) | Created by | Role |
 |---|---|---|---|
-| program `scaas` | program id = `SCAAS_PROGRAM_ID` at build (default: the published test/localnet id, refused on public clusters); upgrade authority **None** after `initialize` ([NET-SOL-20](#NET-SOL-20)) | deployer (`scripts/deploy.sh`, key outside the repo) | one id for calls **and** the event authority; another program id = another domain |
+| program `scaas` | program id = `SCAAS_PROGRAM_ID` at build (default: the published test/localnet id, refused on public clusters); upgrade authority **None** after `initialize` ([NET-SOL-0020](#NET-SOL-0020)) | deployer (`scripts/deploy.sh`, key outside the repo) | one id for calls **and** the event authority; another program id = another domain |
 | `Config` | `["config"]` | `initialize` (only the upgrade authority — checked through `ProgramData`; runs **before** the authority is removed) | `admin`, `network` = the cluster genesis hash; **read-only** on the hot path |
 | `SmartKeyAccount` | `["acct", owner32]` | lazily at the first `relay_pay` (ed25519), or `open` / `open_passkey` | keys, origins, guardian, policy; **balances = token accounts owned by this PDA** |
 | `LanePda` | `["lane", account, lane32]` | `relay_pay` / `mandate::open` / KeyOp (init) | `LanePda{next}`: `{next u64, valid_until i64, rent_payer}` |
@@ -125,7 +125,7 @@ PDA = `find_program_address(seeds, program_id)` (sha256(seeds ‖ bump ‖ progr
 **without RPC** (the client checks "off-curve" by decompressing the ed25519 point in ~20 lines, RFC 8032 §5.1.3). Cross
 vectors program = client = adapter.
 
-<a id="NET-SOL-05"></a>**NET-SOL-05** — **One SmartKeyAccount PDA per subject holds every mint; its balance is the token
+<a id="NET-SOL-0005"></a>**NET-SOL-0005** — **One SmartKeyAccount PDA per subject holds every mint; its balance is the token
 accounts owned by the PDA — no internal ledger.** The balance of mint X = the token accounts (SPL Token or Token-2022)
 with `owner` = the Account PDA and `mint` = X. The standard one is ATA(Account PDA, X, token_program) (ATAs are valid for
 off-curve owners), but the program accepts **any** token account owned by the PDA as a source, so funds sent to an odd
@@ -135,7 +135,7 @@ native transaction off the hot path).
 
 One Account for every asset (as on Aptos): one key set, one rotation; the asset
 travels explicitly in `MetaOp.asset`. No SPL `Approve` to an ordinary account: the token accounts' authority is the PDA,
-only the program signs for it (`invoke_signed` with the Account seeds; [CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)).
+only the program signs for it (`invoke_signed` with the Account seeds; [CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)).
 Lamports sent by mistake to the PDA (above rent exemption) are withdrawn by KeyOp `withdraw_lamports{to}`. Rejected
 alternative: funds in the wallet's ATA with an `Approve` to the PDA — a token account has only **one** delegate
 (conflicts with other dApps), re-approval needs a native transaction, and there is no multi-key/recovery. BUILT.
@@ -144,16 +144,16 @@ alternative: funds in the wallet's ATA with an `Approve` to the PDA — a token 
 
 <a id="ua-storage"></a>
 
-<a id="NET-SOL-34"></a>**NET-SOL-34** — **A Universal Account on Solana is a set of rent-exempt PDAs: one registry
+<a id="NET-SOL-0034"></a>**NET-SOL-0034** — **A Universal Account on Solana is a set of rent-exempt PDAs: one registry
 record per UA, one key claim per signing key, one Account PDA per subject that owns one token account per mint held;
-nothing expires.** (Controller 2026-10-19, owner question; family form of [CTR-UA-06](../contracts/accounts.md#CTR-UA-06)
+nothing expires.** (Controller 2026-10-19, owner question; family form of [CTR-UA-0006](../contracts/accounts.md#CTR-UA-0006)
 and the Solana row of [accounts.md §1.7](../contracts/accounts.md#registry). Not built: today's program has the 1-of-N
 `SmartKeyAccount` with a guardian, and passkey owners as `sha256("scaas.owner.p256" ‖ pk33)`.)
 
 Every Solana state item is an **account**: an address, a size fixed at creation (grown by `realloc`), and a one-time
 **rent-exempt deposit** of 5,080 lamports per byte incl. 128 B of header (≈ 0.0051 SOL per 1,000 B; live mainnet rate
 since SIMD-0437 step 2, see [Storage cost](#storage-cost)). A funded account never expires (no TTL, no periodic rent;
-contrast Soroban [NET-SOR-11](soroban.md#NET-SOR-11) and GRAM's storage fees).
+contrast Soroban [NET-SOR-0011](soroban.md#NET-SOR-0011) and GRAM's storage fees).
 Example, a 2-of-3 `msig` UA `U` that holds USDC:
 
 ```text
@@ -164,9 +164,9 @@ U = keccak256(TAG(msig) ‖ keyData)
 ├─ member B  passkey, webauthn-p256 UA              → ["ua", B] + ["ukey", keyHash_B]
 ├─ member C  MetaMask key, secp256k1 UA             → ["ua", C] + ["ukey", keyHash_C]
 ├─ ["acct", U]        the subject Account (owner_kind = msig): policy, guardian, keys
-│   ├─ ATA(["acct", U], USDC)    165 B ≈ 0.00149 SOL: the USDC balance (NET-SOL-05)
+│   ├─ ATA(["acct", U], USDC)    165 B ≈ 0.00149 SOL: the USDC balance (NET-SOL-0005)
 │   └─ ATA(["acct", U], mint X)  one more per further mint held
-└─ ["lane", ["acct", U], lane32]  meta-transaction nonces; pruned after valid_until (NET-SOL-08), rent refunded
+└─ ["lane", ["acct", U], lane32]  meta-transaction nonces; pruned after valid_until (NET-SOL-0008), rent refunded
 ```
 
 **Finding balances and holders.** Nothing keeps a holder list: every address is derived. `id` (a Solana pubkey or a UA id with its `owner_kind`) → `["acct", id]` → `ATA(["acct", id], mint)` is the balance; the reverse map is the `owner` / `owner_kind` stored in `["acct", id]`. The holders of a mint are the token accounts whose `mint` field is that mint (`getProgramAccounts` with a mint filter, or the SCaaS indexer); no contract keeps a list. The **owner of every token account is the Account PDA, never the user's key**, so users without a Solana wallet (passkey, MetaMask key, `msig`) hold Solana balances: they sign meta-transactions with their own key, a relayer lane submits and pays SOL (charged in the token), and the PDA signs the transfer. A UA id in base58 looks like a Solana address but has no private key: clients show it only as `urn:scaas:ua:v1:…`; the deposit address is the ATA of `["acct", id]` ([§3](#keys)).
@@ -175,7 +175,7 @@ U = keccak256(TAG(msig) ‖ keyData)
 digest (`Ed25519SigVerify`, `Secp256r1SigVerify` (SIMD-0075), the `Secp256k1` program) and then the `scaas`
 instruction, which reads the Instructions sysvar, sums the weights of the members whose signature it finds and checks the
 threshold; the Account PDA then signs the token transfer with its seeds. **Limit: a v1 transaction is at most 4,096 B**
-(the format SCaaS sends, [NET-SOL-17](#NET-SOL-17); legacy / v0 stay at 1,232 B). An ed25519 check costs ≈ 120 B, a
+(the format SCaaS sends, [NET-SOL-0017](#NET-SOL-0017); legacy / v0 stay at 1,232 B). An ed25519 check costs ≈ 120 B, a
 passkey assertion (authenticatorData, clientDataJSON, signature, key) ≈ 300–400 B, so one v1 transaction holds roughly
 25–30 ed25519 members or 8–10 passkey members after the fixed accounts and instructions (≈ 5–7 / ≈ 2 in a 1,232-B
 transaction); signature data cannot be shortened by account tables. **Open (design gap):** a larger `msig` needs an approval PDA (`["appr", U, digest]`) that collects
@@ -192,7 +192,7 @@ SIMD still marked Review).
 charge the subject); the lane for a lazily opened `["acct", U]` (recorded `rent_payer`); the first sender (or the
 portal) for an ATA; the lane for lane PDAs. Refunds: lane PDAs at `prune`; an empty ATA can be closed; UA records are
 never closed (identity). `["acct", U]` grows by `realloc` per key or origin (a small top-up each time). The program has
-no upgrade authority after `initialize` ([NET-SOL-20](#NET-SOL-20)): a new version is a new program id, as a UA
+no upgrade authority after `initialize` ([NET-SOL-0020](#NET-SOL-0020)): a new version is a new program id, as a UA
 registry generation on EVM.
 
 <a id="storage-cost"></a>**Storage cost** (checked 2026-10-19 against the SIMDs, solana.com and mainnet RPC; long form
@@ -223,9 +223,9 @@ Limits: an account ≤ 10 MiB; a program grows it by ≤ 10,240 B per instructio
 ≤ 10 KiB and a larger account needs `realloc` steps); ≤ 20 MiB of new account data per transaction. Compressed state
 (ZK Compression: ≈ 5,000 lamports per compressed token account, a 128-B validity proof and ≈ 100 k CU per use) keeps
 data in history and indexers, not state, so it is not used for balances or ciphertexts
-([CTR-PQZ-07](../contracts/pq-zero-knowledge.md#CTR-PQZ-07)).
+([CTR-PQZ-0007](../contracts/pq-zero-knowledge.md#CTR-PQZ-0007)).
 
-**Why balances are token accounts, not one ledger account** ([NET-SOL-05](#NET-SOL-05)), and how a ledger would scale if
+**Why balances are token accounts, not one ledger account** ([NET-SOL-0005](#NET-SOL-0005)), and how a ledger would scale if
 one were ever needed (e.g. an internal balance kind with no SPL mint):
 
 | Layout | Capacity | Parallelism | Cost | Visible to Solana wallets / DEXs | Data availability |
@@ -233,7 +233,7 @@ one were ever needed (e.g. an internal balance kind with no SPL mint):
 | **one token account (or PDA) per holder** (chosen) | unbounded (one account per holder × mint) | holders' transactions run in parallel (disjoint write sets) | ≈ 0.0015 SOL per holder × mint (live rate), refundable on close | yes (SPL) | in state |
 | one ledger account | ≤ 10 MiB per account (≈ 260 k entries of 40 B); a program grows an account by ≤ 10 KiB per instruction | every transaction writes it ⇒ serialised | ≈ 53 SOL deposit for 10 MiB (≈ 73 SOL before SIMD-0437) | no | in state |
 | sharded ledger: N bucket accounts by hash(holder) | N × ≈ 260 k | only holders in different buckets run in parallel; a hot bucket serialises | ≈ 53 SOL per full bucket | no | in state |
-| state compression (on-chain Merkle root, leaves in the ledger / an indexer, e.g. ZK compression) | very large | proofs per access | cheapest | no | **in history / indexers, not state** — the availability risk ruled out for PQZ ([CTR-PQZ-07](../contracts/pq-zero-knowledge.md#CTR-PQZ-07)) |
+| state compression (on-chain Merkle root, leaves in the ledger / an indexer, e.g. ZK compression) | very large | proofs per access | cheapest | no | **in history / indexers, not state** — the availability risk ruled out for PQZ ([CTR-PQZ-0007](../contracts/pq-zero-knowledge.md#CTR-PQZ-0007)) |
 
 Per-holder accounts are the only layout without a capacity ceiling, with parallel writes and with balances in state;
 the 10 MiB limit is per account, so it never binds them.
@@ -258,25 +258,25 @@ pub struct Key { pub scheme: u8, pub pubkey: [u8; 33], pub rp_id_hash: [u8; 32] 
 // scheme 0 = ed25519 (32 B + one 0 byte), 2 = P-256 WebAuthn (33 B compressed + rpIdHash)
 ```
 
-<a id="NET-SOL-06"></a>**NET-SOL-06** — **A SmartKeyAccount holds ≤ 8 keys (ed25519 / P-256 WebAuthn), ≤ 8 origins and a
+<a id="NET-SOL-0006"></a>**NET-SOL-0006** — **A SmartKeyAccount holds ≤ 8 keys (ed25519 / P-256 WebAuthn), ≤ 8 origins and a
 guardian with a 2-day delay; a new origin under the same rpId is added by that passkey; `open_passkey` requires an
 assertion.** Owner decision. Rules:
 
 - **`owner`**: ed25519 ⇒ the 32-byte pk itself (= the Solana wallet address). Passkey-first owners are the 32-byte
-  `webauthn-p256` UA id stored with `owner_kind`, displayed **only** as `urn:scaas:ua:v1:…` ([NET-ALL-21](README.md#NET-ALL-21);
+  `webauthn-p256` UA id stored with `owner_kind`, displayed **only** as `urn:scaas:ua:v1:…` ([NET-ALL-0021](README.md#NET-ALL-0021);
   as built `owner = sha256("scaas.owner.p256" ‖ pk33)`, `account.rs:73-74`, `p256_owner`). The base58 form of such an id
   looks like a Solana address but has no private key — SOL or an ATA sent there is lost — so until the UA owner ids land,
   clients and connectors **never** show it as a deposit address. The account is `realloc`ed per key/origin (small rent at
   open).
 - **Open:** ed25519 — lazily in the first `relay_pay` (a valid signature from the key = `owner`) or `open(owner)`
-  ([NET-SOL-27](#NET-SOL-27)); P-256 — `open_passkey(pk33, assertion)` with challenge `sha256("scaas.open.v1" ‖
+  ([NET-SOL-0027](#NET-SOL-0027)); P-256 — `open_passkey(pk33, assertion)` with challenge `sha256("scaas.open.v1" ‖
   program_id ‖ pk33)`; `rp_id_hash` = the first 32 bytes of authenticatorData and `origin` from **that assertion's**
   clientDataJSON, so nobody can pre-open an Account with a wrong origin.
 - **Administration:** (1) `manage_signed(KeyOp, auth)` — `KeyOp{domain="scaas.keyop.v1", network, account, action,
   key, origin, guardian, policy, to, nonce=key_nonce, valid_until}` signed by **one current key**; `action` ∈
   {add_key, remove_key, add_origin, remove_origin, set_guardian, cancel_recovery, set_policy, withdraw_lamports};
   relayed. (2) The guardian (native tx signed with its Solana key) `start_recovery(new_key)`; `finish_recovery` after
-  `RECOVERY_DELAY` = 2 days **adds** the key and removes none (CTR-ACC-03, as EVM / Sui / Aptos; owner ruling 2026-10-28):
+  `RECOVERY_DELAY` = 2 days **adds** the key and removes none (CTR-ACC-0003, as EVM / Sui / Aptos; owner ruling 2026-10-28):
   the owner keeps its keys, sees the new one and removes a lost key with a KeyOp; a recovery key already present or a full
   key set (8) is refused at `start_recovery` (fail fast) and again at `finish_recovery` (the set may change meanwhile;
   `BadKey` / `TooMany`, as Aptos); `key_nonce` is bumped. An owner who lost every key of a full 8-key set cannot be
@@ -289,14 +289,14 @@ assertion.** Owner decision. Rules:
   accepts every origin the browser allows for the rpId, including related origins published at `/.well-known/webauthn`,
   so publishing that file is an **account-security decision**.
 
-<a id="NET-SOL-27"></a>**NET-SOL-27** — **`open` requires the wallet's own signature.** A permissionless `open(owner)`
+<a id="NET-SOL-0027"></a>**NET-SOL-0027** — **`open` requires the wallet's own signature.** A permissionless `open(owner)`
 would let anyone pre-open a passkey-first id with an ed25519 key and brick that passkey Account; opening on someone's
 behalf is unnecessary because the first `relay_pay` opens lazily with the owner's signature. Test
 `open_needs_the_wallet_signature`. BUILT.
 
-<a id="NET-SOL-07"></a>**NET-SOL-07** — **The `BACKUP_REQUIRED` policy bit ("backup key required", constant `POLICY_BACKUP_REQUIRED`) is optional and off by default.** "Has a
+<a id="NET-SOL-0007"></a>**NET-SOL-0007** — **The `BACKUP_REQUIRED` policy bit ("backup key required", constant `POLICY_BACKUP_REQUIRED`) is optional and off by default.** "Has a
 backup" ⇔ (≥ 2 keys) **or** (1 key **and** a guardian) — the backup-key switch
-([CLI-SGN-13](../clients/signers-clientkeys.md#CLI-SGN-13)). The owner sets it with `KeyOp set_policy` signed by **its
+([CLI-SGN-0013](../clients/signers-clientkeys.md#CLI-SGN-0013)). The owner sets it with `KeyOp set_policy` signed by **its
 own** key (the admin never touches an Account); turning it on without a backup is refused (no self-lock). When on:
 `remove_key` or `set_guardian(None)` that loses the backup is refused (replacing a leaked guardian with
 `set_guardian(other)` is always allowed); value ops (`relay_pay`, `mandate_open`, DEX legs of this Account) abort
@@ -308,7 +308,7 @@ clear reason). Owner decision: only an on/off option. BUILT.
 
 <a id="lanes"></a>
 
-<a id="NET-SOL-08"></a>**NET-SOL-08** — **A lane is a PDA per (account, lane), prunable by anyone after
+<a id="NET-SOL-0008"></a>**NET-SOL-0008** — **A lane is a PDA per (account, lane), prunable by anyone after
 `valid_until + PRUNE_DELAY_S`, with the rent returned to the stored `rent_payer`.** `["lane", account, lane32]`,
 `init_if_needed`: `next == nonce` then increments; `valid_until` = the maximum of the ops that used the lane;
 `rent_payer` = the relayer lane that paid the rent. The client issues nonce 0 on a random lane per `entryRef`, so in
@@ -320,10 +320,10 @@ the **`rent_payer` stored in the PDA** (not to the caller, so nobody steals rent
 Safety: `valid_until` is the expiry of
 the op that RAN; the client re-issues a request's terms on the SAME lane, nonce 0, every expiry within 30 days of the
 request's creation, so when the PDA is deleted every other signed op of that request has expired (no double pay;
-[NET-ALL-01](README.md#NET-ALL-01)). Cost (rent-exempt, refunded on prune): a lane PDA ~0.0012 SOL; until pruned the rent
+[NET-ALL-0001](README.md#NET-ALL-0001)). Cost (rent-exempt, refunded on prune): a lane PDA ~0.0012 SOL; until pruned the rent
 stays there; the node does not yet crank `prune` automatically (a script/cron calls it by `rent_payer` = lane). BUILT.
 
-<a id="NET-SOL-22"></a>**NET-SOL-22** — **Signer-chosen expiries are capped on chain at `MAX_TTL_S` = 31 days.** The
+<a id="NET-SOL-0022"></a>**NET-SOL-0022** — **Signer-chosen expiries are capped on chain at `MAX_TTL_S` = 31 days.** The
 program refuses `valid_until` (LanePda, MandateRef) and order `expiry` (`Fill` in `settle`/`cancel_signed`) beyond `now +
 MAX_TTL_S` (`MAX_TTL_S = 31 d`; `expiry > now + MAX_TTL_S` ⇒ error) (the 30-day DEX book cap + 1 day of clock skew); the Mandate's own `expiry` is unchanged (a Mandate PDA has a
 `rent_payer` and can be closed). Why: `u64::MAX` makes a PDA never prunable (`account.rs:204`, `dex.rs:199, 312`) — one
@@ -332,13 +332,13 @@ MAX_TTL_S` (`MAX_TTL_S = 31 d`; `expiry > now + MAX_TTL_S` ⇒ error) (the 30-da
 Rent that never returns (lazy SmartKeyAccount
 open, `account.rs:189`, no close path; KeyOp growth through `util::grow`, `account.rs:365`, bounded by 8 keys + 8 origins
 and never shrinking, so once per Account; `MinNonce`, `dex.rs:327`; DEX ATAs of the PDA and vaults) stays lane-paid —
-subjects are gasless — but is metered ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)) and bounded per job
-([NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)) and per subject ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)).
+subjects are gasless — but is metered ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)) and bounded per job
+([NODE-LANE-0018](../node/submit-lanes.md#NODE-LANE-0018)) and per subject ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)).
 SPECIFIED. LiteSVM tests: `cancel_signed` with `expiry = u64::MAX` ⇒ error; `relay_pay` with `valid_until = now + 32 days`
 ⇒ error; every lane PDA created is prunable ≤ `MAX_TTL_S + PRUNE_DELAY_S` after creation.
 
-<a id="NET-SOL-25"></a>**NET-SOL-25** — **Every signing client honours the lane horizon** (as on Aptos,
-[NET-APT-24](aptos.md#NET-APT-24); the same `prune` pattern, `account.rs:423-450`, with `check_deadline` checking only the
+<a id="NET-SOL-0025"></a>**NET-SOL-0025** — **Every signing client honours the lane horizon** (as on Aptos,
+[NET-APT-0024](aptos.md#NET-APT-0024); the same `prune` pattern, `account.rs:423-450`, with `check_deadline` checking only the
 expiry, `util.rs:134-138`): the `solana.js` connector and `clientkeys` refuse to sign an op with `valid_until > now +
 LANE_HORIZON_S` and re-issue on one lane only within the horizon of its first op. SPECIFIED; JS test.
 
@@ -346,11 +346,11 @@ LANE_HORIZON_S` and re-issue on one lane only within the horizon of its first op
 
 <a id="payload"></a>
 
-<a id="NET-SOL-33"></a>**NET-SOL-33** — **Target: `MetaCall`/`MetaTransfer` layouts and `mtx_` instructions**
-([NET-ALL-26](README.md#NET-ALL-26)–[NET-ALL-29](README.md#NET-ALL-29); owner 2026-10-08). Status: **SPECIFIED**. Both
+<a id="NET-SOL-0033"></a>**NET-SOL-0033** — **Target: `MetaCall`/`MetaTransfer` layouts and `mtx_` instructions**
+([NET-ALL-0026](README.md#NET-ALL-0026)–[NET-ALL-0029](README.md#NET-ALL-0029); owner 2026-10-08). Status: **SPECIFIED**. Both
 kinds are fixed little-endian layouts (domains `"scaas.metacall.v1"`/`"scaas.metatransfer.v1"`, `network` = the genesis
 hash, `function` = the 8-byte discriminator; lengths pinned by vectors), digest `sha256`, signed as today
-([NET-SOL-11](#NET-SOL-11)); the `scaas-metacall` crate verifies them.
+([NET-SOL-0011](#NET-SOL-0011)); the `scaas-metacall` crate verifies them.
 
 Instructions: `relay_pay` → `mtx_pay` (+
 `mtx_transfer`, `mtx_execute_transfer`; a batch is a multi-instruction transaction); `manage_signed` + `KeyOp` actions →
@@ -358,8 +358,8 @@ Instructions: `relay_pay` → `mtx_pay` (+
 `mtx_set_policy`, `mtx_withdraw_lamports`; `mandate_open` + `MandateInit` → `mtx_mandate_open`; `mandate_pay` →
 `mtx_mandate_pay`; `mandate_revoke_signed` → `mtx_revoke`; `mandate_close_signed` → `mtx_mandate_close`; `settle`,
 `cancel_signed`, `invalidate_nonces_signed` → `mtx_settle`, `mtx_cancel`, `mtx_invalidate_nonces` (order structs
-unchanged). Each keeps its fixed write-set ([NET-SOL-04](#NET-SOL-04)). A new program, authority `None`
-([NET-SOL-20](#NET-SOL-20)). The `MetaOp`, `KeyOp` and instruction names on this page are **Transitional (BUILT)**.
+unchanged). Each keeps its fixed write-set ([NET-SOL-0004](#NET-SOL-0004)). A new program, authority `None`
+([NET-SOL-0020](#NET-SOL-0020)). The `MetaOp`, `KeyOp` and instruction names on this page are **Transitional (BUILT)**.
 
 **Bytes (336 B, fixed, little-endian, no length prefixes — `MetaOp::LEN`; the tag is 15 bytes):**
 
@@ -389,20 +389,20 @@ unchanged). Each keeps its fixed write-set ([NET-SOL-04](#NET-SOL-04)). A new pr
 
 <a id="network-domain"></a>
 
-<a id="NET-SOL-10"></a>**NET-SOL-10** — **The Solana domain is the genesis hash held by `Config` and cross-checked by the
+<a id="NET-SOL-0010"></a>**NET-SOL-0010** — **The Solana domain is the genesis hash held by `Config` and cross-checked by the
 node, plus the PDA, the op and the asset.** A program cannot read the genesis hash on chain (no sysvar), so `network` is
 stored in `Config`; at start-up the node checks `getGenesisHash` = `Config.network` = the chain's configured network, and
 refuses to run on a mismatch. `contract` (a PDA depending on the program id) + `op` + `asset` complete the domain; one
 program keypair deployed on two clusters still has different `network`s. BUILT.
 
-<a id="NET-SOL-01"></a>**NET-SOL-01** — **The Solana signing network is fixed at build time from the chain, never typed by
+<a id="NET-SOL-0001"></a>**NET-SOL-0001** — **The Solana signing network is fixed at build time from the chain, never typed by
 an admin.** The runtime exposes no genesis hash (no syscall, no sysvar), so the program takes it at **build** time:
 `deploy.sh` reads `solana genesis-hash --url <cluster>` and builds the program with `SCAAS_NETWORK` = that hash next to
 `SCAAS_PROGRAM_ID`; `initialize` loses its `network` argument and stores the constant; `deploy.sh` records `(program id,
 genesis hash)` in the deployments file and refuses to deploy a program id already recorded for another genesis. The
-program's network for Solana **is** the genesis hash as the RPC reports it, and the node keeps [NET-SOL-10](#NET-SOL-10)
+program's network for Solana **is** the genesis hash as the RPC reports it, and the node keeps [NET-SOL-0010](#NET-SOL-0010)
 (RPC genesis == the chain profile's network == `Config.network`); the chain profile's `chain_uid` is
-[NET-ALL-22](README.md#NET-ALL-22)'s non-EVM word over that genesis hash, label `solana` (2026-12-02; BUILT in the SDK's
+[NET-ALL-0022](README.md#NET-ALL-0022)'s non-EVM word over that genesis hash, label `solana` (2026-12-02; BUILT in the SDK's
 chain profile, the genesis hash in `FamilyParams::Solana`, plan T7a; the program's `SCAAS_NETWORK` stays the genesis hash
 itself).
 
@@ -417,10 +417,10 @@ cross-check on. Chains are keyed `solana:<genesis hash>`.
 
 <a id="signatures"></a>
 
-<a id="NET-SOL-11"></a>**NET-SOL-11** — **ed25519 is accepted as a raw message or an off-chain message v1; a passkey
+<a id="NET-SOL-0011"></a>**NET-SOL-0011** — **ed25519 is accepted as a raw message or an off-chain message v1; a passkey
 challenge is `base64url(digest)`.**
 
-- The signed text is `"<domain>:" ‖ hex(sha256)` of the op bytes, moving to the readable message of [NET-ALL-23](README.md#NET-ALL-23) (built: `T = "scaas.metaop.v1:" ‖
+- The signed text is `"<domain>:" ‖ hex(sha256)` of the op bytes, moving to the readable message of [NET-ALL-0023](README.md#NET-ALL-0023) (built: `T = "scaas.metaop.v1:" ‖
   hex(digest)`, 80 ASCII bytes, lowercase hex; DEX orders `"scaas.order.v1:"…`, cancels `"scaas.cancel.v1:"…`, KeyOps
   `"scaas.keyop.v1:"…`, mandates `"scaas.mandate.v1:"…` — in general `"<domain>:" ‖ hex(sha256(MetaOp))`).
 - **ed25519 — two envelopes, both accepted**, the precompile message compared **byte for byte**:
@@ -438,12 +438,12 @@ challenge is `base64url(digest)`.**
   is enforced by the precompile; the client normalises `s := n − s`.
 - **Signature blob** (connector → client → job → relayer): `signature = hex(kind ‖ key_index ‖ sig64 ‖ [authData_len u16
   ‖ authData ‖ cdj])`, `public_key = hex(pk)` (32 or 33 B); the relayer builds the precompile instruction from the blob.
-- **Seed signer**: `kind 0` with `m/44'/501'/i'/0'` ([CLI-SGN-22](../clients/signers-clientkeys.md#CLI-SGN-22)).
+- **Seed signer**: `kind 0` with `m/44'/501'/i'/0'` ([CLI-SGN-0022](../clients/signers-clientkeys.md#CLI-SGN-0022)).
 
-<a id="NET-SOL-30"></a>**NET-SOL-30** — **In the passkey blob the `u16` authenticatorData length is little-endian.**
+<a id="NET-SOL-0030"></a>**NET-SOL-0030** — **In the passkey blob the `u16` authenticatorData length is little-endian.**
 BUILT.
 
-<a id="NET-SOL-12"></a>**NET-SOL-12** — **Precompile introspection: the instruction is loaded through the checked sysvar,
+<a id="NET-SOL-0012"></a>**NET-SOL-0012** — **Precompile introspection: the instruction is loaded through the checked sysvar,
 must be the right precompile, every instruction index must be `u16::MAX`, and pk + message are compared byte for byte.**
 Owner decision (precompile via introspection). Our instruction carries `Auth{kind, key_index, precompile_ix: u8,
 sig_index: u8, cdj?}`; the program (1) calls `load_instruction_at_checked(precompile_ix, instructions_sysvar)` (Anchor
@@ -473,8 +473,8 @@ flowchart LR
     CK --> EX["lane PDA nonce, execute"]
 ```
 
-<a id="NET-SOL-24"></a>**NET-SOL-24** — **The Solana passkey verifier refuses `"crossOrigin":true` and any `"topOrigin"`**
-(the common grammar, [NET-ALL-04](README.md#NET-ALL-04); as on Aptos, `auth.move:99`). SPECIFIED (as built `auth::passkey`
+<a id="NET-SOL-0024"></a>**NET-SOL-0024** — **The Solana passkey verifier refuses `"crossOrigin":true` and any `"topOrigin"`**
+(the common grammar, [NET-ALL-0004](README.md#NET-ALL-0004); as on Aptos, `auth.move:99`). SPECIFIED (as built `auth::passkey`
 does not check them, `auth.rs:175-193`). LiteSVM test: an assertion vector with those fields ⇒ `BadWebAuthn`.
 
 | | Build bytes | digest | envelope | verify |
@@ -492,13 +492,13 @@ T, OCMS, real signatures from fixed keys, PDAs of Account/lane/mandate/fill, ATA
 
 <a id="tokens"></a>
 
-<a id="NET-SOL-09"></a>**NET-SOL-09** — **SPL Token and Token-2022 are both supported through `token_interface`; a mint that
+<a id="NET-SOL-0009"></a>**NET-SOL-0009** — **SPL Token and Token-2022 are both supported through `token_interface`; a mint that
 is `NonTransferable`, has an active transfer hook, or charges a transfer fee is refused at every transfer.** Through
 `anchor_spl::token_interface` (`InterfaceAccount<Mint>`, `transfer_checked`); the mint's token program follows the
 account (`mint.owner`) and ATAs derive with that token program. Extension policy, **checked on chain at every transfer**
 (reading the mint TLV): abort on `NonTransferable`; `TransferHook` with a non-null `program_id` (a hook runs arbitrary code
 and needs extra accounts — a seam); `TransferFeeConfig` whose fee for the current epoch is > 0 for this `amount` (the
-receiver would get less than signed — breaking [NET-ALL-08](README.md#NET-ALL-08); fees change after 2 epochs, so the
+receiver would get less than signed — breaking [NET-ALL-0008](README.md#NET-ALL-0008); fees change after 2 epochs, so the
 check is at transfer time, not at registration).
 
 Accepted as **issuer risk** (stated to operators and in the UI; the
@@ -516,11 +516,11 @@ from, digest, lane, nonce}` then `PaymentSettled{contract: mint, from, to, amoun
 `open_passkey`, `manage_signed`, `start_recovery` / `finish_recovery`, `prune`; no `sweep` is needed for Accounts (the
 balance is the PDA's token accounts).
 
-<a id="NET-SOL-21"></a>**NET-SOL-21** — **The destination ATA of `relay_pay`/`mandate_pay` must already exist; the node
+<a id="NET-SOL-0021"></a>**NET-SOL-0021** — **The destination ATA of `relay_pay`/`mandate_pay` must already exist; the node
 creates one, lane-paid, only for a configured receiving wallet.** The program no longer creates it: the destination is an
 `InterfaceAccount<TokenAccount>` with `owner == to` and `mint == mint`; the node adds one `create_idempotent` instruction
 paid by the lane **only** when `to` is a configured receiving wallet (namespace/token in the node store), otherwise
-`422 DEPOSIT_NOT_ALLOWED` ([NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)); the lane-paid rent feeds the breaker.
+`422 DEPOSIT_NOT_ALLOWED` ([NODE-LANE-0018](../node/submit-lanes.md#NODE-LANE-0018)); the lane-paid rent feeds the breaker.
 Why: an ATA owner can `CloseAccount` it at zero balance and recover ≈ 0.00149 SOL of rent at the live rate (≈ 0.00204 before SIMD-0437; more for Token-2022 with
 extensions), and `to` is signer-chosen — loop: the SmartKeyAccount holds 1 unit; sign `pay(1, to = W)`; the lane creates
 ATA(W) (as built, `account.rs:210-218`, `util.rs:55-73`; `mandate.rs:170-178` likewise); W sends the unit back, closes
@@ -539,7 +539,7 @@ transaction carries the ATA creation; the pay → close → pay loop never creat
 
 <a id="mandate"></a>
 
-<a id="NET-SOL-13"></a>**NET-SOL-13** — **A Solana mandate is opened by an Account key's signature; each `pay_ref` is
+<a id="NET-SOL-0013"></a>**NET-SOL-0013** — **A Solana mandate is opened by an Account key's signature; each `pay_ref` is
 consumed once through a prunable `mref` PDA.** `mandate_open(MandateInit, auth)`: an **Account** key signs
 `MandateInit{domain="scaas.mandate.v1", network, account, mandate, asset (a single mint), delegate_key, max_per_payment,
 max_per_period, period_s, expiry, payees ≤ 8, nonce=key_nonce, valid_until}` — no native owner transaction. Funding = an
@@ -548,9 +548,9 @@ contract: mandate, asset = the mandate's mint, nonce = generation}` (`generation
 reopening the same seed starts a new generation, so old ops/revokes never run); `to` must not be a token account or a
 mint; checks mandate expiry, signature expiry, payee, per-payment cap, per-period cap (compared by subtraction),
 `MandateRef` init (once, prunable); events `PaymentSettled` + `PaidUnderMandate`. The payee ATA **must exist**
-([NET-SOL-21](#NET-SOL-21)). BUILT.
+([NET-SOL-0021](#NET-SOL-0021)). BUILT.
 
-<a id="NET-SOL-28"></a>**NET-SOL-28** — **The mandate delegate is ed25519; revoke only sets a flag; close returns the
+<a id="NET-SOL-0028"></a>**NET-SOL-0028** — **The mandate delegate is ed25519; revoke only sets a flag; close returns the
 passed token accounts and closes the PDA.** The delegate is a platform service/HSM key (passkeys do not run on servers);
 `mandate_revoke_signed` (delegate, `op: revoke` — the platform's kill switch) sets the flag; `mandate_close_signed` (an
 Account key, `"scaas.mclose.v1" ‖ network ‖ account ‖ mandate ‖ key_nonce ‖ valid_until`) moves the token accounts passed
@@ -561,7 +561,7 @@ in back to the Account's ATA and closes the PDA (rent to `rent_payer`); a leftov
 
 <a id="dex"></a>
 
-<a id="NET-SOL-14"></a>**NET-SOL-14** — **Solana `settle` verifies both signatures in the same transaction, with one `Fill`
+<a id="NET-SOL-0014"></a>**NET-SOL-0014** — **Solana `settle` verifies both signatures in the same transaction, with one `Fill`
 PDA per order and a fee vault per market; cancelling creates or closes the `Fill`.** `Order` (fixed bytes):
 `domain="scaas.order.v1", network, market, maker (owner), taker (0 = any), sell mint, buy mint, sell_amount u64,
 buy_amount u64, nonce u64, expiry, max_fee_ppm u32, flags u8 (bit0 FOK, bit1 IOC), relayer`; `order_hash = sha256(bytes)`,
@@ -576,9 +576,9 @@ to the market vault; the fills are the relayer's choice bounded by the signed pr
 (`Cancel{domain="scaas.cancel.v1", network, market, order_hash}`) ⇒ `Fill.filled = sell_amount` (creating the Fill if
 needed, so an order never filled still can never settle); `invalidate_nonces_signed` ⇒ `MinNonce` strictly increasing;
 both touch that market only. Differences from EVM: a fee vault per market (a shared write of that market; `ponytail:` split
-into N vaults when one market hits 12M CU/block); no token fee to the relayer; ATA rent as in [NET-SOL-21](#NET-SOL-21). BUILT.
+into N vaults when one market hits 12M CU/block); no token fee to the relayer; ATA rent as in [NET-SOL-0021](#NET-SOL-0021). BUILT.
 
-<a id="NET-SOL-29"></a>**NET-SOL-29** — **One pair per `settle` instruction; a batch is several instructions in one
+<a id="NET-SOL-0029"></a>**NET-SOL-0029** — **One pair per `settle` instruction; a batch is several instructions in one
 transaction; `sweep` is permissionless.** Accounts are Anchor-typed (no self-checked `remaining_accounts`); a batch is
 atomic per transaction and bounded by transaction v1 (4 096 B, ≤ 64 inline accounts) and CU (1.4M) — in practice 2–3
 pairs. `cancel_signed` carries the full order (its hash checked, `Fill.valid_until` = the order expiry, so `prune` never
@@ -593,7 +593,7 @@ touches a SmartKeyAccount or Mandate; `initialize` only by the upgrade authority
 
 <a id="relayer"></a>
 
-<a id="NET-SOL-16"></a>**NET-SOL-16** — **A Solana relayer lane is an ed25519 key at `m/44'/501'/{i}'/0'` with its own
+<a id="NET-SOL-0016"></a>**NET-SOL-0016** — **A Solana relayer lane is an ed25519 key at `m/44'/501'/{i}'/0'` with its own
 durable nonce account; `sequence` = the nonce value; one transaction in flight.** Owner decision (lane keys coin 501).
 SLIP-10, coin 501, every level hardened — the Phantom/Solflare convention and `solana-keygen … prompt://?full-path=m/44'/501'/0'/0'`
 (Phantom's second wallet is `m/44'/501'/1'/0'`; Ledger Live's three-level `m/44'/501'/i'` is not used); vector: `solana-keygen
@@ -618,7 +618,7 @@ built. `sequence(lane)` = the nonce value's first 8 bytes (commitment `confirmed
 `outer_nonce` column is `int8`); `sign` re-reads the nonce account and refuses if it no longer matches `sequence` (an
 ordinary error, retried). BUILT.
 
-<a id="NET-SOL-17"></a>**NET-SOL-17** — **Solana transactions are hand-written v1 transactions, with no `solana-sdk` and no
+<a id="NET-SOL-0017"></a>**NET-SOL-0017** — **Solana transactions are hand-written v1 transactions, with no `solana-sdk` and no
 new crate; vectors come from `@solana/kit`.** Transaction v1 (SIMD-0385 + SIMD-0296: 4 096 B; mainnet, devnet and testnet
 since 2026-09-15, mainnet epoch 1035, devnet epoch 1140): byte 0 = `0x81`; CU / loaded-accounts / priority-fee limits in the
 **header** (mandatory); ≤ 64 inline addresses, no ALT, no duplicates; signatures **at the end**; the `LifetimeSpecifier` (the
@@ -650,10 +650,10 @@ Simulation, fees, balances:
 - `cu_limit = ceil(unitsConsumed × 1.2)`, capped by `params.max_cu`; priority fee (total lamports, v1) = `cu_limit ×
   p75(getRecentPrioritizationFees(writable accounts))/10^6`, capped by `params.max_priority_lamports` (transaction v1
   header with `max_priority_lamports` total, explicit compute-unit and loaded-data limits `max_cu`, `max_loaded_bytes`).
-  Our writable accounts are rarely contended ([NET-SOL-04](#NET-SOL-04)), so local fees stay low.
+  Our writable accounts are rarely contended ([NET-SOL-0004](#NET-SOL-0004)), so local fees stay low.
 - `lane_balance` = `getBalance(lane)`; `tx_fee` = `meta.fee` of `getTransaction`; `tx_cost` for **every** landed
   transaction (failures too) = `meta.fee` + lane-paid rent = the drop of the lane's `preBalances − postBalances` minus
-  `fee` (negative when `prune` refunds rent) ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)).
+  `fee` (negative when `prune` refunds rent) ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)).
 - Recent-blockhash expiry (~60–90 s) is why the subject never signs the transaction itself (queued jobs and resting DEX
   orders live much longer); the lane's durable nonce keeps lane transactions alive while queued.
 
@@ -668,14 +668,14 @@ Submission and status:
   `Pending`; `confirmed`/`finalized` + `err=null` ⇒ `Mined{height: slot}`. The lane moves to its next job at `confirmed`
   (optimistic confirmation); finality for clients comes from the `finalized` indexer.
 
-<a id="NET-SOL-02"></a>**NET-SOL-02** — **Solana outcome classes: preflight refusals free the lane; a `scaas` error is
+<a id="NET-SOL-0002"></a>**NET-SOL-0002** — **Solana outcome classes: preflight refusals free the lane; a `scaas` error is
 `Reverted`; the adapter rebroadcasts.** Preflight/RPC refusals ⇒ `adapter::Rejected` (rebuild; the next simulation decides
 `dead`): nonce mismatch / `BlockhashNotFound` (the nonce advanced), `InsufficientFundsForFee`, `InsufficientFundsForRent`,
 `SignatureFailure`, preflight `InstructionError`. A landed `InstructionError(i, Custom(_))` with `i` = a `scaas` instruction
 (including token-program errors inside the CPI) ⇒ `Reverted` (the op is wrong, used, or underfunded). BUILT.
 
-<a id="NET-SOL-23"></a>**NET-SOL-23** — **Compute exhaustion is rebuilt once at `max_cu`, then `reverted`; lane-side faults
-retry once without grief.** Class table ([NODE-LANE-14](../node/submit-lanes.md#NODE-LANE-14)):
+<a id="NET-SOL-0023"></a>**NET-SOL-0023** — **Compute exhaustion is rebuilt once at `max_cu`, then `reverted`; lane-side faults
+retry once without grief.** Class table ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)):
 
 | Result | Class | Action |
 |---|---|---|
@@ -692,17 +692,17 @@ error to `Rejected` ⇒ `queued` without limit; each landed transaction costs th
 transaction (CU limit = `used × 1.2`, `solana.rs:914-915`). SPECIFIED. Tests: Rust classification on recorded JSON (each
 row); LiteSVM: CU below the need ⇒ one retry at `max_cu`, then `reverted`.
 
-<a id="NET-SOL-18"></a>**NET-SOL-18** — **No disk journal on Solana: the durable nonce and the shared `recover_lane`
+<a id="NET-SOL-0018"></a>**NET-SOL-0018** — **No disk journal on Solana: the durable nonce and the shared `recover_lane`
 suffice.** Every transaction of a lane uses the current nonce, so at most **one** transaction lands per nonce value; a
 rebuild after `Rejected` reuses the same nonce, so old and new bytes exclude each other. After a restart (bytes lost):
 `recover_lane` — transaction seen ⇒ close; nonce changed but no transaction ⇒ `queued`; nonce unchanged ⇒ wait until
 `valid_until + 30 s` ⇒ `dead` (the payer signs again). The nonce value at signing is in `outer_nonce`, so there is no local
-journal to move into the store ([NODE-LANE-19](../node/submit-lanes.md#NODE-LANE-19)). Residual: old bytes (which never
+journal to move into the store ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)). Residual: old bytes (which never
 expire) could land **after** the job is `dead` while chain time is still `< valid_until` (Solana's Clock can drift from
 wall time); no double pay — the re-signed request uses **the same lane**, whose PDA stops the second op, and ingest closes
 the request by event. BUILT.
 
-<a id="NET-SOL-31"></a>**NET-SOL-31** — **On restart the Solana adapter advances each lane's nonce once, and errors are
+<a id="NET-SOL-0031"></a>**NET-SOL-0031** — **On restart the Solana adapter advances each lane's nonce once, and errors are
 classed by instruction index.** `resend_journaled` advances the lane nonce once at start-up, so old bytes can never land
 and `recover_lane` sees the nonce change ⇒ `queued` at once (end to end: a `signed`, unsent job ⇒ `queued` in < 30 s); a
 transaction that landed but whose status the RPC no longer has is found through `getSignatureStatuses(searchTransactionHistory:
@@ -710,14 +710,14 @@ true)`, and on an RPC without history the job goes `dead` while the indexer stil
 over `dead`; no double pay). Errors in the precompile or `scaas` instruction (index ≥ 1) ⇒ `Reverted`, except compute
 exhaustion; errors in the nonce advance or at transaction level ⇒ `Rejected`. BUILT.
 
-<a id="NET-SOL-26"></a>**NET-SOL-26** — **Mesh and gateway verify Solana signatures locally before any simulation**
-([NODE-MESH-16](../node/mesh.md#NODE-MESH-16)): ed25519 (`ed25519-dalek`, already a dependency) over the raw/OCMS text with
+<a id="NET-SOL-0026"></a>**NET-SOL-0026** — **Mesh and gateway verify Solana signatures locally before any simulation**
+([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): ed25519 (`ed25519-dalek`, already a dependency) over the raw/OCMS text with
 `from` as the key (key 0) or a key ∈ `SmartKeyAccount.keys` (one cached account read); passkeys with `p256` over
 `authData ‖ sha256(cdj)`. SPECIFIED (as built `solana_op` checks no signature, `mesh/digest.rs:281-291`).
 
 Head-of-line row: Solana — lane fee payer (ed25519, coin 501) — durable nonce per lane, one transaction in flight — the
 subject sends no transaction and has no nonce/sequence; lanes/nonces are per-op PDAs; disjoint write-sets let Sealevel run
-in parallel ([NET-ALL-03](README.md#NET-ALL-03)). Front-running by copying a transaction: the subject signs an op, not a
+in parallel ([NET-ALL-0003](README.md#NET-ALL-0003)). Front-running by copying a transaction: the subject signs an op, not a
 transaction; a lane transaction cannot be copied whole (the fee payer signs); copying the op into another transaction
 (when `relayer = 0`) only does our work (the op runs exactly once) at the copier's cost.
 
@@ -736,7 +736,7 @@ max_priority_lamports = 2000000
 
 Endpoints (BUILT, scaas-rpc T16): `rpc_urls` are read through the crate's family client (16 MiB, depth 64, no redirect,
 20 s a request). `build`'s reads (the subject's Account, the lane PDA and its rent, the lane's nonce value for the
-simulation, the simulation, the priority fees) fail over ([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)): the next
+simulation, the simulation, the priority fees) fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)): the next
 endpoint must answer `getGenesisHash` with the configured cluster and a slot at or above the finalized slot the first
 endpoint last showed; a refusal read while a failover endpoint answered requeues the job (`FAILOVER_ANSWER`). The
 signature status and rebroadcast, the landed fee, the lane sequence (the nonce account, created on the first endpoint
@@ -746,7 +746,7 @@ when absent), `op_consumed`, the lane balance and the domain check (kept for the
 
 <a id="events"></a>
 
-<a id="NET-SOL-19"></a>**NET-SOL-19** — **Solana finality is commitment `finalized` with the slot as cursor; the indexer uses
+<a id="NET-SOL-0019"></a>**NET-SOL-0019** — **Solana finality is commitment `finalized` with the slot as cursor; the indexer uses
 standard JSON-RPC (`getSignaturesForAddress` + `getTransaction`), events through `emit_cpi!`, filtered by program id, event
 authority and the registered tokens; missing history is an error.** Owner decision (hosted standard JSON-RPC; Geyser as a
 later seam). `finalized` = rooted by a supermajority (TowerBFT ~12.8 s); Alpenglow (SIMD-0326, ~150 ms) was voted in
@@ -769,13 +769,13 @@ first account = the event-authority PDA, data starting with Anchor's event-CPI t
 discriminator; events `MetaTransactionExecuted` / `PaymentSettled` / `PaidUnderMandate` with `contract ∈ contracts` (mints).
 Only our program can sign with its event authority, so a copied program at another id is ignored. Normalised:
 `block_number` = slot, `block_hash` = `0x` + hex(blockhash), `tx_hash` = `0x` + hex(64-byte signature), `log_index` = event
-order in the transaction, addresses base58 (never lower-cased, [NET-ALL-16](README.md#NET-ALL-16)), `amount` a decimal
+order in the transaction, addresses base58 (never lower-cased, [NET-ALL-0016](README.md#NET-ALL-0016)), `amount` a decimal
 string, `entry_ref` = `0x` + hex. Start cursor: a per-chain start slot, else the current finalized slot. `ponytail:` each
 paging step runs from the head down to `to` — cheap on localnet/low load, O(lag) when catching up on mainnet; upgrade:
 remember the boundary signature in memory; high load ⇒ Geyser. BUILT; event-set agreement across the quorum per
 signature SPECIFIED.
 
-<a id="NET-SOL-32"></a>**NET-SOL-32** — **`block_hash(s)` is the hash of the last produced block ≤ s within a 2 048-slot
+<a id="NET-SOL-0032"></a>**NET-SOL-0032** — **`block_hash(s)` is the hash of the last produced block ≤ s within a 2 048-slot
 window; `Config` is read at `confirmed`.** `getBlocks(s−2048, s)`'s last element (first designed as `getBlocks(s−512, s)`; widened for idle clusters), then `getBlock(…,
 {transactionDetails:"none", rewards:false})`; skipped slots are normal on Solana; empty ⇒ `Err`. `Config` is immutable after
 `initialize`, so `confirmed` suffices. BUILT.
@@ -784,20 +784,20 @@ window; `Config` is read at `confirmed`.** `getBlocks(s−2048, s)`'s last eleme
 
 <a id="deploy"></a>
 
-<a id="NET-SOL-20"></a>**NET-SOL-20** — **The Solana program is immutable after `initialize`.** `deploy.sh` = deploy with a
+<a id="NET-SOL-0020"></a>**NET-SOL-0020** — **The Solana program is immutable after `initialize`.** `deploy.sh` = deploy with a
 temporary authority → `initialize` (signed by the upgrade authority; its `Initialize` accounts require it, `account.rs:16-26`)
 → `solana program set-upgrade-authority <id> --final` (authority None; `solana program set-upgrade-authority --final`) → check `ProgramData.upgrade_authority_address ==
 None` **and** `Config` exists; otherwise exit 1 (the deploy gate). Removing the authority before `initialize` makes the
 program never initialisable (redeploy a new id); `initialize` after `--final` fails; Config cannot be re-created (PDA `init`
 + no authority); `solana program show <id>` reports `Authority: none`. The node holds a chain whose program still has an
-authority `halted` (`PROGRAM_UPGRADEABLE`, [NODE-STO-07](../node/store.md#NODE-STO-07)). Config's admin (a multisig) still
+authority `halted` (`PROGRAM_UPGRADEABLE`, [NODE-STO-0007](../node/store.md#NODE-STO-0007)). Config's admin (a multisig) still
 runs `list_market`/`set_market`; a fix = a new program id (a new domain). Owner ruling 2026-10-07
-([CTR-GEN-02](../contracts/README.md#CTR-GEN-02)). SPECIFIED (as built the deploy keeps an upgrade authority, dev only). End
+([CTR-GEN-0002](../contracts/README.md#CTR-GEN-0002)). SPECIFIED (as built the deploy keeps an upgrade authority, dev only). End
 to end: a node starting with a program that still has an authority ⇒ chain `halted`; after `--final` ⇒ `active`.
 
 <a id="toolchain"></a>
 
-<a id="NET-SOL-15"></a>**NET-SOL-15** — **The program uses Anchor 1.x, built with `cargo build-sbf` and tested with LiteSVM;
+<a id="NET-SOL-0015"></a>**NET-SOL-0015** — **The program uses Anchor 1.x, built with `cargo build-sbf` and tested with LiteSVM;
 no Anchor v2 alpha, no native/Pinocchio.** The largest bug class of Solana programs is **missing account checks** (owner,
 signer, seeds/bump, discriminator — "type cosplay", fake sysvars); Anchor generates those checks from declared constraints,
 `token_interface` covers both token programs, and `emit_cpi!` gives events that logs cannot truncate. Native/Pinocchio save
@@ -812,7 +812,7 @@ GitHub release digest; before the bump round of 2026-11-29: 4.3.0, sha256 `c9728
 shrinks (scaas.so 735,208 -> 695,912 B) and its CU moves; SBPFv3 deployment and execution (feature
 `5cC3foj77CWun58pC51ebHFUWavHWKarWyR5UUik7dnC`, SIMD-0178 / 0189 / 0377) is active on mainnet since epoch 993 and on devnet
 since epoch 1069 (checked 2026-11-29); LiteSVM 0.18.2 runs it; **Anchor 1.2.2** (`anchor-lang`/`anchor-spl` crates; `anchor-spl` with `default-features = false` names `solana-v3`, its default generation, for the token interfaces); **LiteSVM 0.18.2** (`precompiles`), whose Agave 4.3
-crates need **rustc ≥ 1.97.1** for the host test (the root `rust-toolchain.toml`, the repository's one toolchain, [ARCH-POS-12](../decisions.md#ARCH-POS-12)); LiteSVM
+crates need **rustc ≥ 1.97.1** for the host test (the root `rust-toolchain.toml`, the repository's one toolchain, [ARCH-POS-0012](../decisions/ARCH-POS-0012.md)); LiteSVM
 includes the secp256r1 precompile (`agave-precompiles` 4.3, feature `enable_secp256r1_precompile` on by default), so passkey
 tests (real vectors, high-S, origin, UV) run in LiteSVM. Builds are memory-heavy: `CARGO_BUILD_JOBS=2`, never in parallel
 with another heavy build. BUILT.
@@ -841,12 +841,12 @@ abort, NonTransferable ⇒ abort, PermanentDelegate ⇒ transfers; mandate — p
 once, revoke, close to the Account; DEX — price, overfill, FOK/IOC, fee on/off, `max_fee_ppm`, cancel (including never-filled
 orders), `MinNonce` per market, two independent markets, a 2-pair batch; **anti-lock** (mandatory): X (`relay_pay` of asset
 A) and Y (`mandate_pay` / DEX `cancel_signed`); X held; Y passes; then X — plus one Account, two assets, two lanes;
-**write-set** ([NET-SOL-04](#NET-SOL-04)); **coin anti-lock**: SPL to the Account's ATA (before and after the Account
+**write-set** ([NET-SOL-0004](#NET-SOL-0004)); **coin anti-lock**: SPL to the Account's ATA (before and after the Account
 exists), to an extra token account of the PDA, to a Mandate; market `sweep`; surplus lamports ⇒ `withdraw_lamports`;
 `prune` only after expiry, rent to `rent_payer`, an old op cannot replay.
 
 Self-reviewed facts kept: the open of
-[NET-SOL-27](#NET-SOL-27); base fee counts precompile signatures (`python_signatures_pay…`); `#[event_cpi]` adds
+[NET-SOL-0027](#NET-SOL-0027); base fee counts precompile signatures (`python_signatures_pay…`); `#[event_cpi]` adds
 `event_authority` + `program`, and the ATA program checks derivation in `create_idempotent` (`recipient_and_destination…`);
 the SmartKeyAccount is an `UncheckedAccount` without `mut` and marked writable only for a lazy open; `set_guardian(other)`
 always allowed (`backup_policy…`); `getBlocks` window 2 048 slots; `sign` re-reads the 32-byte nonce and refuses when the
@@ -877,12 +877,12 @@ dynamic [32024, 32050)). The local validator enables every feature from epoch 0 
 
 <a id="limitations"></a>
 
-- Durable nonces may be deprecated (SIMD discussion #415) ⇒ the fallback in [NET-SOL-16](#NET-SOL-16).
+- Durable nonces may be deprecated (SIMD discussion #415) ⇒ the fallback in [NET-SOL-0016](#NET-SOL-0016).
 - Rent locked in lane/mref/fill PDAs until `prune` (≈ 0.0009 SOL per op at the live rate); no automatic node crank yet.
 - A hot receiver: every payment to one wallet writes that ATA (12M CU/block).
-- UA on Solana is SPECIFIED, not built ([NET-SOL-34](#NET-SOL-34)): an `msig` larger than one 4,096-B v1 transaction
+- UA on Solana is SPECIFIED, not built ([NET-SOL-0034](#NET-SOL-0034)): an `msig` larger than one 4,096-B v1 transaction
   needs an approval PDA (open); bn254 / BLS / Schnorr kinds are not enabled on Solana (syscalls exist, CU not measured).
-- Solana's Clock drifts from wall time ([NET-SOL-18](#NET-SOL-18)); at-most-once is held by the lane PDA.
+- Solana's Clock drifts from wall time ([NET-SOL-0018](#NET-SOL-0018)); at-most-once is held by the lane PDA.
 - Mints with a transfer hook or transfer fee are unusable; permanent delegate / freeze / pause are issuer risk.
 - A hosted RPC that truncates history or caps `getSignaturesForAddress` makes the indexer report an error, never commit a
   wrong range.
@@ -890,7 +890,7 @@ dynamic [32024, 32050)). The local validator enables every feature from epoch 0 
   1}` ⇒ `[{signedMessage, signature}]` and checks `signedMessage` = the expected OCMS, refusing before sending otherwise);
   hosted mainnet RPCs (`getSignaturesForAddress` history, `getTransaction` json encoding of v1 transactions).
 - clientkeys has no Solana signer yet; the seed and passkey signers are SPECIFIED
-  ([CLI-SGN-22](../clients/signers-clientkeys.md#CLI-SGN-22)).
+  ([CLI-SGN-0022](../clients/signers-clientkeys.md#CLI-SGN-0022)).
 - Confidential payments: Token-2022's **ConfidentialTransfer** extension (twisted ElGamal on Ristretto/curve25519 + range
   proofs through the ZK ElGamal Proof program) was disabled on mainnet on 2025-06-19 (epoch 805) after a proof-forgery bug,
   audited (Code4rena 08–09/2025), and re-enabled ("Re-enables zk-elgamal-proof program": mainnet epoch 982, devnet 1055).
@@ -923,7 +923,7 @@ dynamic [32024, 32050)). The local validator enables every feature from epoch 0 
 
 ## <a id="paymeta-relayfee"></a>Pay-meta and relay fee (metatx split)
 
-Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26) and [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27); decisions CTR-MTX-26 / -27 (commit per family below). Status BUILT unless a line says owed.
+Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; rules [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026) and [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027); decisions CTR-MTX-0026 / -0027 (commit per family below). Status BUILT unless a line says owed.
 
 - **Pay-meta.** Instruction `relay_pay_meta(owner, args, salt, meta, auth)`: same accounts and signed `MetaOp` as `relay_pay`;
   requires `pay_ref == metaPayId(salt, meta)`, `lane == payLane(pay_ref)`, `nonce == 0` (else `PayMetaShape`), then `relay_pay`'s
@@ -945,11 +945,11 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   program as target (`RelayFeeShape`), any target account flagged signer (the router must lend no authority), and a
   non-executable target (`RelayTargetNoCode`).
 - **Open.** A passkey × passkey wrapper transaction against the 4,096-byte v1 limit is untested (it fails closed). The first
-  use of a lane costs rent: on a token whose rule converts, the fee at its `rate` must cover it (T17d `399e9e77`; [NODE-JOB-37](../node/job-api.md#NODE-JOB-37)). `gen_vectors.py --check`
+  use of a lane costs rent: on a token whose rule converts, the fee at its `rate` must cover it (T17d `399e9e77`; [NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)). `gen_vectors.py --check`
   must still be run in the checkout that holds the Solana vector generator (the relay lines of `vectors.rs` were added by hand).
 - Commits: T11 `b2986c5b`, fixes `ed506b30`, `13251fc7`, `97bd66ec`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-solana` round: the family must support it
-([ARCH-POS-18](../decisions.md#ARCH-POS-18), [CTR-UA-54](../contracts/accounts.md#CTR-UA-54)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

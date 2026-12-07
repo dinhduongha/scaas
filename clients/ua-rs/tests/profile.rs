@@ -985,7 +985,7 @@ fn create_wrap_open() {
     );
 }
 
-/// `ProfileKeys::random_bytes` (CLI-SDK-01: `scaas-profile` draws its ids, tags and the Matrix store key here): at most 4,096
+/// `ProfileKeys::random_bytes` (CLI-SDK-0001: `scaas-profile` draws its ids, tags and the Matrix store key here): at most 4,096
 /// bytes, `Argument` above; two draws differ; no key held; handed out in a wiped buffer (review B-7: the Matrix store key).
 #[test]
 fn random_bytes_bounded() {

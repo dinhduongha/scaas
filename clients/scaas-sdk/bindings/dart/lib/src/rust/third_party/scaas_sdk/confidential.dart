@@ -448,7 +448,7 @@ class PqzTransfer {
 }
 
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 class PqzTransferMulti {
   final KeyRef signer;
@@ -665,7 +665,7 @@ class PqzWrapShield {
           envelope == other.envelope;
 }
 
-/// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
 /// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
 /// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
 /// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
@@ -1068,7 +1068,7 @@ class ZetherTransfer {
 }
 
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-/// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+/// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).

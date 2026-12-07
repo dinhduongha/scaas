@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The PQZ three-key model on the client (spec 2026-11-13 pqz-three-keys; CLI-SGN-50, -51, CTR-PQZ-40): the scoped key seeds, the
+// The PQZ three-key model on the client (spec 2026-11-13 pqz-three-keys; CLI-SGN-0050, -0051, CTR-PQZ-0040): the scoped key seeds, the
 // opening KEM seed and key against pqz-ffi's KAT (smartcontracts/vectors/pqz/opening.json), the leg seed, the sealed opening's
 // round trip and every one-change refusal giving the one outcome `null`. UNAUDITED.
 import { test } from "node:test";
@@ -353,7 +353,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       s[0] === 0x77 ? null : 1n,
     );
     const v3 = h.check(credit(1, blob({ h, token: tok, seedLeg, fill: 7 })), () => null); // crafted u*: Enc-expand disagrees
-    // step 8: an opening that opens to the right seed_leg but under other coins (the auditor's role) is not the one K3-6 makes
+    // step 8: an opening that opens to the right seed_leg but under other coins (the auditor's role) is not the one K3-0006 makes
     const v4 = h.check(credit(1, blob({ h, token: tok, seedLeg, role: 1, fill: 7 })), () => 1n);
     for (const v of [v1, v2, v3, v4]) assert.ok(v.skip && v.skip.index === 1n);
     const bad = blob({ h, token: tok, seedLeg, fill: 7 });
@@ -604,7 +604,7 @@ test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under r
   const A = reader("0x" + "a0".repeat(32));
   const open = (R, opening, aad) =>
     openOpening({ opening, kemPk: R.kemPk, dk: R.dk, x25519Secret: R.x25519Secret, aad });
-  // controls: the honest openings open to seed_leg and are K3-6's
+  // controls: the honest openings open to seed_leg and are K3-0006's
   assert.equal(hex(open(T, h0(r1.opening_t), h0(r1.aad_t))), h0(r1.seed_leg));
   assert.equal(hex(open(A, h0(r1.opening_a), h0(r1.aad_a))), h0(r1.seed_leg));
   assert.equal(
@@ -654,7 +654,7 @@ test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under r
     if (x.open === "none") {
       assert.equal(got, null, x.case);
     } else {
-      // the auditor's Unreadable branch after its opening authenticates: opens to seed_leg, but is not K3-6's opening of role 1
+      // the auditor's Unreadable branch after its opening authenticates: opens to seed_leg, but is not K3-0006's opening of role 1
       assert.equal(hex(got), h0(x.open), x.case);
       assert.equal(x.auditor, "unreadable", x.case);
       const k36 = hex(

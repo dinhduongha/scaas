@@ -52,7 +52,7 @@ contract ZetherStateVectorsTest is ZetherFixture {
 
     Ent[] internal ents;
     uint256 internal aliceBal;
-    /// @dev Set-auditor A3 (CTR-ZTH-95): the second token (bit 32), its entries and each one's auditor epoch.
+    /// @dev Set-auditor A3 (CTR-ZTH-0095): the second token (bit 32), its entries and each one's auditor epoch.
     NormalZetherToken internal tok2;
     Ent[] internal eents;
     uint32[] internal eepochs;
@@ -136,7 +136,7 @@ contract ZetherStateVectorsTest is ZetherFixture {
         _fund(tok, bob, 7); // bob: pending 7
     }
 
-    /// Set-auditor A3 (spec §9, CTR-ZTH-95) on `tok2`: an audited single entry at epoch 0, the auditor replaced by dave's
+    /// Set-auditor A3 (spec §9, CTR-ZTH-0095) on `tok2`: an audited single entry at epoch 0, the auditor replaced by dave's
     /// viewing key (`m/12381/60/1/8`, delay 0), then an audited single and an audited multi-recipient BUNDLE entry at epoch 1.
     function _buildEpochs() internal {
         NormalZetherToken t0 = tok;

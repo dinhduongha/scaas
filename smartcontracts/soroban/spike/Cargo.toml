@@ -8,7 +8,7 @@ members = ["ua-spike", "ua-spike-token"]
 rust-version = "1.100.1"
 
 [workspace.dependencies]
-# NET-SOR-24: exact pin, the whole workspace on one SDK release (=30.0.0-rc.1 until the 2026-11-29 bump round).
+# NET-SOR-0024: exact pin, the whole workspace on one SDK release (=30.0.0-rc.1 until the 2026-11-29 bump round).
 soroban-sdk = "=30.0.0"
 serde_json = "1"
 

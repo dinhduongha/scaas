@@ -3,7 +3,7 @@
 # The governance model against other systems (2026-11-02)
 
 The model compared is the one decided on 2026-11-02: `GovernanceBase`, the bit bands, `Grant`, the two-call delay, the lock, D1-D9
-([CTR-GOV-01 to -10](../../decisions.md#ctr-gov-01--governancebase-on-every-token-kind-and-the-dex)), plus the UA holder and the relay rule of [permission-model-gaps.md](permission-model-gaps.md).
+([CTR-GOV-0001 to -0010](../../decisions/CTR-GOV-0001.md)), plus the UA holder and the relay rule of [permission-model-gaps.md](permission-model-gaps.md).
 **Almost none of it is built.** A prototype of D1 and D2 exists on branch `governance`; what is built on `main` is `features`, `lockedFeatures`, one `owner`
 and flat roles. Everything cryptographic is `UNAUDITED`. Most systems below are live with real value and years of incidents behind them, and SCaaS is
 not. Read every comparison with that in mind.
@@ -70,7 +70,7 @@ a pauser separate from the unpauser (EigenLayer, Wormhole), a one-shot expiring 
 stray goes to the first submitter, and on `WrappedPqzToken` it may not fit.
 
 **Regulated controls.** **ERC-3643, Hedera and Token-2022 are live and SCaaS is a specification.** ERC-3643 has identity, modular compliance and partial freeze. SCaaS's spec is narrower in a way worth
-keeping: a forced transfer needs a recorded order, a frozen subject and a recorded beneficiary, and freezes and pauses are time-bound (CTR-AS-04, CTR-AS-05). None of that has run. Regulated versions of `WrappedPqzToken` and
+keeping: a forced transfer needs a recorded order, a frozen subject and a recorded beneficiary, and freezes and pauses are time-bound (CTR-AS-0004, CTR-AS-0005). None of that has run. Regulated versions of `WrappedPqzToken` and
 `WrappedZetherToken` are open, owner, not designed; the room measured for them is in §4.
 
 **Gasless or relayed admin.** Safe has had this for years: anyone submits, signatures authorize, the Safe refunds in a token. SCaaS's holder is a design. Native fee payers on Solana, Aptos, Sui and Hedera solve the gas half with no contract

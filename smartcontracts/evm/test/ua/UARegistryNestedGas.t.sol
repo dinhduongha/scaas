@@ -408,7 +408,7 @@ contract UARegistryNestedGasTest is UARegistryBase {
         _measure(c, r, d, _registerAt(tight, r, c, d, pop), bound);
     }
 
-    // ----- CTR-PQZ-12: the holder fits 2^24 with its authorization's calldata (review I1) -----
+    // ----- CTR-PQZ-0012: the holder fits 2^24 with its authorization's calldata (review I1) -----
 
     /// `{fndsa512, inner of 16 ml65, inner of n ml65}`, n-of-n at both levels, ready for a PQZ key on a registry of caps 200 k and 2.5 M.
     function _bigHolder(uint256 n)

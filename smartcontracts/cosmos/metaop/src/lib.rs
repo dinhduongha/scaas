@@ -186,7 +186,7 @@ pub fn keccak256(parts: &[&[u8]]) -> [u8; 32] {
     h.finalize().into()
 }
 
-/// CTR-MTX-26: `payId = keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, byte for byte the EVM `metaPayId`.
+/// CTR-MTX-0026: `payId = keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, byte for byte the EVM `metaPayId`.
 pub fn meta_pay_id(salt: &[u8; 32], meta: &[u8]) -> [u8; 32] {
     keccak256(&[b"scaas.pay.meta", salt, &keccak256(&[meta])])
 }
@@ -196,7 +196,7 @@ pub fn pay_lane(p: &[u8; 32]) -> [u8; 32] {
     keccak256(&[b"scaas.pay.lane", p])
 }
 
-/// CTR-MTX-27 `ref = keccak256("scaas.relayfee" ‖ chain id ‖ target ‖ keccak256(msg))`: `chain_id` the chain id's
+/// CTR-MTX-0027 `ref = keccak256("scaas.relayfee" ‖ chain id ‖ target ‖ keccak256(msg))`: `chain_id` the chain id's
 /// bytes (the `MetaOp`'s `network`), `target` the target's canonical address bytes, `msg` the exact bytes the
 /// executor sends to it. No salt: the target sees the unprivileged executor, so its own authorisation is in `msg`.
 pub fn relay_ref(chain_id: &str, target: &[u8], msg: &[u8]) -> [u8; 32] {

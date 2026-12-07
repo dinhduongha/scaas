@@ -38,8 +38,8 @@ separate step.
 - Never edit a vector file by hand, a pin, a bound or an existing test to go green. A red known answer stops the task and is reported
   with its output. No existing clientkeys test or generator is edited in this round (spec §4.1: `NETWORKS` stays the nine).
 - `smartcontracts/vectors/ua/*.json` must not move (each generator run ends `git diff --exit-code -- smartcontracts/vectors/ua`).
-- Errors carry no input (CLI-UAL-04); every new input bounded (CLI-UAL-03); no release signature takes randomness from a caller
-  (CLI-UAL-02): fixed randomness only under feature `vectors`; every RNG draw through `os_aux()` (`Error::Rng`, never a panic).
+- Errors carry no input (CLI-UAL-0004); every new input bounded (CLI-UAL-0003); no release signature takes randomness from a caller
+  (CLI-UAL-0002): fixed randomness only under feature `vectors`; every RNG draw through `os_aux()` (`Error::Rng`, never a panic).
 - New source files carry `// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`. Code, comments, commits in English.
 - No absolute or `/tmp` path in a committed file; temp dirs by `mktemp -d` at run time.
 - Gate logs: `runs/2026-11-17-ua-rs-native-<step>.log` (git-ignored, first line `# <step> at commit <sha>`, last `rc=<n>`); only the
@@ -399,13 +399,13 @@ its gate step, commit `ua-rs-native T11<x>: <binding> native networks`.
 
 **Files:** `docs/clients/ua-libraries.md` and `docs/clients/signers-clientkeys.md` (status SPECIFIED → BUILT per rule, with the
 commits; the wallet-surface table and the C ABI paragraph gain the new calls and bit 12), `docs/decisions.md` (Status lines of
-CLI-SGN-52 to CLI-SGN-54, CLI-UAL-44 to CLI-UAL-47, CLI-UAL-62, CLI-UAL-63), the spec's status block, the gate runner's `NEW_TESTS`,
+CLI-SGN-0052 to CLI-SGN-0054, CLI-UAL-0044 to CLI-UAL-0047, CLI-UAL-0062, CLI-UAL-0063), the spec's status block, the gate runner's `NEW_TESTS`,
 `smartcontracts/evm/runs/2026-11-17-ua-rs-native-summary.txt`.
 
 - [ ] `python3 scripts/docs_check.py check` and `python3 scripts/test_docs_check.py` green; `python3 scripts/docs_check.py paths`.
 - [ ] Every step of `G` in order (one call per step, foreground): `G --only <step>` for each of `STEPS`; `ua-sizes`: a cell over its
   1 % ratchet is reported with old → new figures and the reason (the new crates, `curve25519-dalek`'s unified features); the baseline
-  moves only by hand in its own commit (CLI-UAL-43), after the coordinator has seen the figures.
+  moves only by hand in its own commit (CLI-UAL-0043), after the coordinator has seen the figures.
 - [ ] `G --only summary` writes the summary (`step | commit | rc | counts`, no absolute path). Commit: `ua-rs-native T12: docs BUILT,
   closing gates`.
 

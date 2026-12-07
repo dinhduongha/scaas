@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Own sender chains (UA-7 §6.3, CLI-PQC-09, spec §7): this device's id and, per own chain `(epoch, device)`, the next counter,
+//! Own sender chains (UA-7 §6.3, CLI-PQC-0009, spec §7): this device's id and, per own chain `(epoch, device)`, the next counter,
 //! from 0, written to the store **before** the send: a crash between the write and the send skips a counter and never reuses
 //! one. `CounterExhausted` once a chain's next counter is 2^64 − 1 (a rekey gives a new chain).
 use crate::device::{new_id, DeviceItem, DEVICE};

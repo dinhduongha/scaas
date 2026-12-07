@@ -367,8 +367,8 @@ only through `ua-rs`.
 3. **For a Status fork:** keep the cut (B′) or restore the Nim wallet (B / W0); wallet services W0, W1, W2 or W3; which
    Status screens to keep (Communities, Browser, Market …).
 4. **UI toolkit:** Qt (paths 1, 4-D; keeps owner answer 5) or Flutter (paths 2, 3, 4-C; changes it).
-5. **Matrix adapter:** libQuotient app-side (answer 5) or matrix-rust-sdk inside the core. **Settled 2026-11-17 (owner, option (b)): one matrix-rust-sdk stack in a shared crate below both chat paths (plain Matrix chat with Olm / Megolm in scaas-app's default build; PqChat envelopes through the same client in the `scaas` build); see decisions.md CTR-CHAT-01.** **Note (2026-11-17, owner, later the same day):** the client dependency is reversed: `pqchat-core` sits above
-`scaas-sdk` and takes that Matrix client itself; the SDK has no `chat` module (decisions.md CTR-CHAT-01's Change, CLI-SDK-14).
+5. **Matrix adapter:** libQuotient app-side (answer 5) or matrix-rust-sdk inside the core. **Settled 2026-11-17 (owner, option (b)): one matrix-rust-sdk stack in a shared crate below both chat paths (plain Matrix chat with Olm / Megolm in scaas-app's default build; PqChat envelopes through the same client in the `scaas` build); see decisions.md CTR-CHAT-0001.** **Note (2026-11-17, owner, later the same day):** the client dependency is reversed: `pqchat-core` sits above
+`scaas-sdk` and takes that Matrix client itself; the SDK has no `chat` module (decisions.md CTR-CHAT-0001's Change, CLI-SDK-0014).
 6. **Licence of `pqchat-core`** and the `scaas-ua` parts it needs: L1 (`Apache-2.0 OR MIT`), L2 (Vegan), L3 (Vegan or
    AGPL-3.0 dual), L4 (process split). Owner / lawyer decision; under L2 paths (1), (2), (4) work, (3) does not.
 7. **Where `pqchat-core` and the wallet module live:** in the SCaaS repo next to `ua-rs` and the vectors, or in the client
@@ -404,7 +404,7 @@ Map from Status QML to `scaas-app` screens (paths under `ui/app/AppLayouts/` unl
 | Conversation | `Chat/views/ChatView.qml`, `ChatColumnView.qml`, `ChatMessagesView.qml`, `ChatHeaderContentView.qml`, `ui/imports/shared/views/chat/MessageView.qml`; StatusQ `StatusMessage`, `StatusMessageHeader`, `StatusDateGroupLabel` | per-message store state (Matrix, HCS, chain, Waku), P19 order, epoch markers |
 | Composer | `ui/imports/shared/status/StatusChatInput.qml` (+ `…ImageArea`, `…ReplyPanel`, `…ToolBar`, `…SendButton`) | cost and "public forever" warnings per store (P4, P5); attachments (P28) |
 | Members | `Chat/views/CreateChatView.qml`, `MembersSelectorView.qml`, `MembersEditSelectorView.qml`; StatusQ `StatusMemberListItem` | members by UA, KEM fingerprints, rekey on change |
-| Settings | `Profile/ProfileLayout.qml`, `views/SettingsLeftTabView.qml`, `AppearanceView`, `LanguageView`, `NotificationsView`, `PrivacyAndSecurityView`, `ContactsView`, `MessagingView`, `WalletView`, `AdvancedView`, `AboutView` | plus stores per session and the RPC node list ([ARCH-POS-15](../decisions.md#ARCH-POS-15)) |
+| Settings | `Profile/ProfileLayout.qml`, `views/SettingsLeftTabView.qml`, `AppearanceView`, `LanguageView`, `NotificationsView`, `PrivacyAndSecurityView`, `ContactsView`, `MessagingView`, `WalletView`, `AdvancedView`, `AboutView` | plus stores per session and the RPC node list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) |
 | Backup, device link | `Profile/views/BackupView.qml`, `SyncingView.qml`, `popups/SyncDeviceCustomizationPopup.qml`; StatusQ `StatusSyncDeviceDelegate`, `StatusQrCodeScanner`, `StatusQrCodeCapture` | seed backup, QR device linking (P6), opt-in epoch-key export (O5) |
 
 **Drop [I]:** `Communities`, `Browser` (+ `Profile/views/BrowserView`, `WhitelistedDomainsView`), `Market`, `HomePage`,

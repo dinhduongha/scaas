@@ -16,12 +16,12 @@ import {PqzCt} from "./PqzCt.sol";
 import {PqzSet, PQZ_ACC_WORDS} from "./PqzSet.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
 
-/// @title The PQZ layer of the `*_PQZ` kinds (CTR-PQZ-15, CTR-PQZ-22; P6g plan D1), in the ERC-7201 namespace
+/// @title The PQZ layer of the `*_PQZ` kinds (CTR-PQZ-0015, CTR-PQZ-0022; P6g plan D1), in the ERC-7201 namespace
 ///        `scaas.pqz`: statements, the precompile call, account updates, rollover, shield / burn, entries, disclosure.
 /// @notice **UNAUDITED.** External library, run by `DELEGATECALL` (`address(this)` is the
 ///         token); the token keeps the public ERC-20 side and the entry points (`PqzLayer`). Byte layouts:
 ///         pq-zero-knowledge.md §7.4–§7.9 and §8.1; every size from the build's parameter set (`PqzSet`, one set per
-///         build). Ciphertexts live in state (plan 5h D1–D3, CTR-PQZ-07): one SSTORE2 op
+///         build). Ciphertexts live in state (plan 5h D1–D3, CTR-PQZ-0007): one SSTORE2 op
 ///         blob per debit (`R ‖ v_f`, or a burn's `u' ‖ v_f`), one slot per pending entry pointing into a blob (or a
 ///         TRIVIAL entry: a public amount), `acc` a reference to the last debit's blob or materialised in slots by
 ///         rollovers; stored coefficients packed at `PACK_BITS` (P46, `PqzCt`: blobs and `acc` slots; calldata, the
@@ -53,7 +53,7 @@ library PqzCore {
         // group 3h (PP-2): the counter + 1 of this account's last debit (0: never debited), in the slot 3g's `sendCounter`
         // left (`PqzStorage.sendCounter` per UA)
         uint64 lastDebit;
-        // CTR-PQZ-41 (opening tokens): the holder-signed rollover's nonce, +1 per accepted `mtxRollOverSigned`
+        // CTR-PQZ-0041 (opening tokens): the holder-signed rollover's nonce, +1 per accepted `mtxRollOverSigned`
         uint64 rollSeq;
         bytes32 accHash;
         mapping(uint64 => uint256) pending;
@@ -69,11 +69,11 @@ library PqzCore {
         ZetherTypes.AuditorMode auditorMode;
         uint8 pqzVerifyMode; // group 3f (spec §3): byte 22 of slot 0, `PRECOMPILE` 0 / `OFFCHAIN` 1, written by `init` only
         uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 for the next debit (`init`, bit 24's setter)
-        // the three-key model (CTR-PQZ-37), bytes 24 and 25 of slot 0, written by `init` only: the key class (`OFFCHAIN` with
+        // the three-key model (CTR-PQZ-0037), bytes 24 and 25 of slot 0, written by `init` only: the key class (`OFFCHAIN` with
         // `pqzOwnKey` false: `offchain-shared`, scope 0; true: `offchain-token`, scope the token) and the sealed opening
         bool pqzOwnKey;
         bool pqzOpening;
-        /// @dev Bit 32 (set-auditor spec §6, CTR-PQZ-43): the replacements of the auditor UA so far, slot 0 byte 26 (read
+        /// @dev Bit 32 (set-auditor spec §6, CTR-PQZ-0043): the replacements of the auditor UA so far, slot 0 byte 26 (read
         ///      with `auditorMode` by every debit, no extra storage read).
         uint32 auditorEpoch;
         address verifier;
@@ -102,7 +102,7 @@ library PqzCore {
         // group 3h (PP-2): one record per debit, keyed by the debiting UA and its counter before the increment; written
         // once by the debit, never changed
         mapping(bytes32 => mapping(uint64 => DebitRecord)) debitRec;
-        // round 3t (CTR-PQZ-36), read on the `OFFCHAIN` branch only: the fee, its immutable cap, a pending increase and its
+        // round 3t (CTR-PQZ-0036), read on the `OFFCHAIN` branch only: the fee, its immutable cap, a pending increase and its
         // `eta` in one slot; the increase's proposer and its admin generation (the pending verifier's pattern, slots 16-18)
         uint64 verifierFee;
         uint64 verifierFeeMax;
@@ -173,7 +173,7 @@ library PqzCore {
         bytes32[] rec; // op 7: the legs' UAs
         uint256 legs; // op 7: M
         uint256 decoyFee; // op 7: the sender's per-leg fee `d`
-        uint256 verifierFee; // round 3t (CTR-PQZ-36): the `OFFCHAIN` verifier fee in this op's fee word (0 on `PRECOMPILE`)
+        uint256 verifierFee; // round 3t (CTR-PQZ-0036): the `OFFCHAIN` verifier fee in this op's fee word (0 on `PRECOMPILE`)
         uint256 groups; // op 7: G = ⌈M / S_AUD⌉ with the auditor, ⌈M / 4⌉ without (`_groups`, R0-1)
         uint256 outLen;
         uint256 stLen;
@@ -185,7 +185,7 @@ library PqzCore {
 
     /// @dev What a settled debit moved through `totalShielded`, for the token to move through `SHIELD_POOL` exactly
     ///      (D19; the library decides, the token pays — as Zether's returned fee): `shieldIn` in, then `fee` out:
-    ///      `decoyFee` to each of the `legs` leg UAs (op 7), `verifierFee` to `verifier` (round 3t, CTR-PQZ-36), the rest
+    ///      `decoyFee` to each of the `legs` leg UAs (op 7), `verifierFee` to `verifier` (round 3t, CTR-PQZ-0036), the rest
     ///      (txFee) to `ben`.
     struct Paid {
         uint256 shieldIn;
@@ -210,8 +210,8 @@ library PqzCore {
         );
     }
 
-    /// @notice Round 3t (CTR-PQZ-36, spec §6.1, §6.4): the verifier fee's payee before effects, for the fee-recipient check
-    ///         (CTR-AS-25): the current verifier UA on an `OFFCHAIN` token whose fee is not 0, else 0 (nothing checked).
+    /// @notice Round 3t (CTR-PQZ-0036, spec §6.1, §6.4): the verifier fee's payee before effects, for the fee-recipient check
+    ///         (CTR-AS-0025): the current verifier UA on an `OFFCHAIN` token whose fee is not 0, else 0 (nothing checked).
     function verifierPayee() internal view returns (bytes32) {
         PqzStorage storage s = $();
         return s.pqzVerifyMode == OFFCHAIN && s.verifierFee != 0 ? s.pqzVerifierUA : bytes32(0);
@@ -227,17 +227,17 @@ library PqzCore {
     ///         direct (review W-A) or the envelope's binding relayed (plan 5h D15, review L1): the statement, hence
     ///         `authSig`, names the storage mode on both paths.
     bytes32 internal constant TAG_DIRECT_MODE = keccak256("SCAAS-PQZ-DIRECT-MODE-V1");
-    /// @notice Round 3t (Fable P1-1, CTR-PQZ-25's Change): the direct transfer's binding on an `OFFCHAIN` token, which also
+    /// @notice Round 3t (Fable P1-1, CTR-PQZ-0025's Change): the direct transfer's binding on an `OFFCHAIN` token, which also
     ///         binds the fee in force: `keccak256(abi.encode(TAG_DIRECT_MODE_VF, uint8(mode), uint256(verifierFee)))`.
     bytes32 internal constant TAG_DIRECT_MODE_VF = 0x822f04ee19aa5a54b870d8babefc1258b09f62ef5bdd149928367a05388476a8; // keccak256("SCAAS-PQZ-DIRECT-MODE-VF-V1")
     bytes32 internal constant TAG_ENTRY = keccak256("SCAAS-PQZ-ENTRY-V1");
     /// @notice The authority's typed struct (TS-D19): `op`, the 20 statement header words verbatim, the rest of the
-    ///         statement by hash, the proof by hash (`proofHash`, ARCH-POS-33, owner 2026-11-30: the token hashes the
+    ///         statement by hash, the proof by hash (`proofHash`, ARCH-POS-0033, owner 2026-11-30: the token hashes the
     ///         calldata proof, so one signature authorizes the op and binds its proof). Purpose `zether-auth`, the token's domain.
     bytes32 internal constant AUTH_TYPEHASH = keccak256(
         "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash)"
     );
-    /// @notice CTR-PQZ-41: the holder's rollover on an opening token, in the token's domain, purpose `zether-auth`.
+    /// @notice CTR-PQZ-0041: the holder's rollover on an opening token, in the token's domain, purpose `zether-auth`.
     bytes32 internal constant ROLL_OVER_TYPEHASH = keccak256(
         "PqzRollOver(bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid)"
     );
@@ -247,10 +247,10 @@ library PqzCore {
     bytes32 internal constant OP_DS = 0x868cc07c6ac389251ad6573f65fe35ee4dad66ee305f90c711af904bf5ceef3f;
     bytes32 internal constant OP_DR = 0xd8356cfbd875acb80fe8a8127a57b5c549d20fd65b9acca8672186a1a4296456;
     bytes32 internal constant OP_DA = 0xd6019aa47e04fe91c11df386ddc5bda2178a3f2506c46cdd59b16ef1d21daf81;
-    /// @notice `keccak256("SCAAS-PQZ-OP-TRANSFER-MULTI-V1")` (op 7, CTR-PQZ-26).
+    /// @notice `keccak256("SCAAS-PQZ-OP-TRANSFER-MULTI-V1")` (op 7, CTR-PQZ-0026).
     bytes32 internal constant OP_TRANSFER_MULTI = 0x6f6a773a4c94af3a446a226ef43f6f5403d6a00b95de446149f484cc02726b90;
     /// @notice The PQZH proof system id: op 7 built for M ∈ {1, 2, 4} and at most `INLINE_MAX_PQZH` inline credits
-    ///         (PQZL: M ∈ {1, 2, 4, 8}, `INLINE_MAX`; CTR-PQZ-25).
+    ///         (PQZL: M ∈ {1, 2, 4, 8}, `INLINE_MAX`; CTR-PQZ-0025).
     ///         The zero word at a set without PQZH (`PqzSet.HAS_PQZH` false): never a token's `psid` there.
     bytes32 internal constant PQZH_ID = PqzSet.PQZH_ID;
 
@@ -280,13 +280,13 @@ library PqzCore {
     uint256 internal constant HEADER = 640;
     uint256 internal constant OUT_ON = PqzCt.CT + 2 * PqzCt.V; // `u ‖ v_t ‖ v_f ‖ v_a`
     uint256 internal constant OUT_OFF = PqzCt.CT + PqzCt.V;
-    uint256 internal constant SEALED = 2 + 40 * 1; // op 1's memo after its clear salt: op 7's encoding, M = 1 (CTR-PQZ-23)
+    uint256 internal constant SEALED = 2 + 40 * 1; // op 1's memo after its clear salt: op 7's encoding, M = 1 (CTR-PQZ-0023)
     uint256 internal constant DISCLOSE = PqzSet.STMT_DISCLOSE;
-    /// @notice CTR-PQZ-40: a sealed opening's parts and its stored form `mlkemCt ‖ x25519Eph ‖ sealedSeed`.
+    /// @notice CTR-PQZ-0040: a sealed opening's parts and its stored form `mlkemCt ‖ x25519Eph ‖ sealedSeed`.
     uint256 internal constant MLKEM_CT = 1568;
     uint256 internal constant SEALED_SEED = 48;
     uint256 internal constant OPEN = MLKEM_CT + 32 + SEALED_SEED;
-    /// @notice CTR-PQZ-41: the skip mark, bit 63 of a pending slot's `block` field.
+    /// @notice CTR-PQZ-0041: the skip mark, bit 63 of a pending slot's `block` field.
     uint256 internal constant SKIP = 1 << 63;
     /// @notice `pqzVerifyMode` (spec §3, AV-2): the precompile's verdict, or a verdict signed by the token's verifier UA.
     uint8 internal constant PRECOMPILE = 0;
@@ -373,7 +373,7 @@ library PqzCore {
         if (o.auditorOn == 1 && ua == $().auditorUA) revert IPqzToken.AuditorAsParty(ua);
     }
 
-    /// @dev op 7's randomness groups (CTR-PQZ-26, R0-1): `⌈M / S_AUD⌉` with the auditor copies (`a = 1`), `⌈M / 4⌉`
+    /// @dev op 7's randomness groups (CTR-PQZ-0026, R0-1): `⌈M / S_AUD⌉` with the auditor copies (`a = 1`), `⌈M / 4⌉`
     ///      without; leg `j` uses `u_{_groupOf(j, a)}`.
     function _groups(uint256 m, uint256 a) internal pure returns (uint256) {
         return a == 1 ? (m + PqzSet.S_AUD - 1) / PqzSet.S_AUD : (m + 3) / 4;
@@ -384,7 +384,7 @@ library PqzCore {
     }
 
     /// @dev `header ‖ pk_f ‖ pk_t ‖ [pk_a] ‖ T ‖ out`, `out = u ‖ v_t ‖ v_f ‖ [v_a]` (`PqzSet.STMT_TRANSFER` / `STMT_TRANSFER0` bytes);
-    ///      on an opening token `out ‖ u_f` (`STMT_TRANSFER_SPLIT` / `STMT_TRANSFER_SPLIT0`, CTR-PQZ-38).
+    ///      on an opening token `out ‖ u_f` (`STMT_TRANSFER_SPLIT` / `STMT_TRANSFER_SPLIT0`, CTR-PQZ-0038).
     function _transferBuffer(
         Op memory o,
         Env memory e,
@@ -415,7 +415,7 @@ library PqzCore {
         _cd(buf, off, t.vTo);
         _cd(buf, off + PqzCt.V, t.vFrom);
         _cd(buf, off + 2 * PqzCt.V, t.vAuditor);
-        _cd(buf, off + (2 + o.auditorOn) * PqzCt.V, t.uFrom); // CTR-PQZ-38: `u_f` appended (empty with the opening off)
+        _cd(buf, off + (2 + o.auditorOn) * PqzCt.V, t.uFrom); // CTR-PQZ-0038: `u_f` appended (empty with the opening off)
     }
 
     /// @dev The explicit parts' lengths by the disclosure mode: `v_a` or none, the memo exactly on HASH.
@@ -451,13 +451,13 @@ library PqzCore {
         o.salt = t.salt;
         o.ownTag = t.ownTag;
         o.memoHash = _memoHash(memo != 0, t.salt, t.sealedMemo, t.ownTag);
-        // CTR-PQZ-40: the openings under the sender's signature and the verdict, through header word 19
+        // CTR-PQZ-0040: the openings under the sender's signature and the verdict, through header word 19
         if (s.pqzOpening) {
             o.memoHash = keccak256(abi.encodePacked(_memoPre(memo != 0, t.salt, t.sealedMemo, t.ownTag), oh));
         }
     }
 
-    /// @dev CTR-PQZ-38 / -40, the opening's parts by the token's flag: on an opening token `uFrom` `PK` bytes, `openingTo`
+    /// @dev CTR-PQZ-0038 / -0040, the opening's parts by the token's flag: on an opening token `uFrom` `PK` bytes, `openingTo`
     ///      and (with the auditor copy, `aud`) `openingAuditor` of `MLKEM_CT` and `SEALED_SEED` bytes, else every one empty
     ///      (`BadPayload`); returns `keccak256(O_t ‖ [O_a])` (0 without the opening). Lengths only: the contract cannot
     ///      check an opening, a wrong one is the sender's loss.
@@ -491,7 +491,7 @@ library PqzCore {
         return keccak256(_memoPre(hash, salt, sealedMemo, ownTag));
     }
 
-    /// @dev `memo ‖ ownTag`, the preimage of `_memoHash` (CTR-PQZ-40 appends `keccak256(O_t ‖ [O_a])` on an opening token).
+    /// @dev `memo ‖ ownTag`, the preimage of `_memoHash` (CTR-PQZ-0040 appends `keccak256(O_t ‖ [O_a])` on an opening token).
     function _memoPre(bool hash, bytes16 salt, bytes calldata sealedMemo, bytes32 ownTag)
         internal
         pure
@@ -515,7 +515,7 @@ library PqzCore {
     }
 
     /// @dev The op blob of a transfer and the offsets of the sender's `(u, v_f)` in it: the shared `u` (16) and `v_f`, or on
-    ///      an opening token its own `u_f` and `v_f` with the openings after them (CTR-PQZ-40: `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖
+    ///      an opening token its own `u_f` and `v_f` with the openings after them (CTR-PQZ-0040: `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖
     ///      [O_a] ‖ tail`).
     function _transferBlob(Op memory o, IPqzToken.PqzTransferArgs calldata t)
         internal
@@ -566,7 +566,7 @@ library PqzCore {
         emit IPqzToken.Credited(ua, i, v, ref);
     }
 
-    /// @notice CTR-PQZ-41: the one reader of a pending slot's `block` field: the creation block and the skip mark (bit 63).
+    /// @notice CTR-PQZ-0041: the one reader of a pending slot's `block` field: the creation block and the skip mark (bit 63).
     function slotBlock(uint256 e) internal pure returns (uint64 blk, bool skipped) {
         return (uint64(e & (SKIP - 1)), e & SKIP != 0);
     }
@@ -602,14 +602,14 @@ library PqzCore {
         PqzStorage storage s = $();
         s.entryPtr[ref] = ptr;
         if (o.mode == ZetherTypes.TransferMode.HASH) s.memos[ref] = abi.encodePacked(o.salt, sealedMemo);
-        // set-auditor spec §7 (CTR-PQZ-43): an audited transfer at an epoch other than 0 records its epoch; epoch 0 writes nothing
+        // set-auditor spec §7 (CTR-PQZ-0043): an audited transfer at an epoch other than 0 records its epoch; epoch 0 writes nothing
         if (o.auditorOn == 1) {
             uint32 e = s.auditorEpoch;
             if (e != 0) s.entryAuditorEpoch[ref] = e;
         }
     }
 
-    /// @notice The auditor UA of `ref`'s epoch (CTR-PQZ-43): the current one for an entry of the current epoch, the history's
+    /// @notice The auditor UA of `ref`'s epoch (CTR-PQZ-0043): the current one for an entry of the current epoch, the history's
     ///         otherwise. An unknown or opt-out `ref` answers epoch 0's; the caller checks the entry.
     function auditorUAOf(bytes32 ref) internal view returns (bytes32) {
         PqzStorage storage s = $();
@@ -617,7 +617,7 @@ library PqzCore {
         return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
     }
 
-    // ------------------------------------------------------------------ multi-recipient transfer (op 7, CTR-PQZ-26)
+    // ------------------------------------------------------------------ multi-recipient transfer (op 7, CTR-PQZ-0026)
 
     /// @notice The op 7 statement and every cheap check, in the precompile buffer.
     function prepareMulti(Env memory e, IPqzToken.PqzMultiArgs calldata t, bytes calldata hint, uint256 proofLen)
@@ -625,7 +625,7 @@ library PqzCore {
         view
         returns (Op memory o, bytes memory buf)
     {
-        if ($().pqzOpening) revert IPqzToken.OpUnsupported(); // CTR-PQZ-39: no op 7 on an opening token
+        if ($().pqzOpening) revert IPqzToken.OpUnsupported(); // CTR-PQZ-0039: no op 7 on an opening token
         _bindMode(e);
         o = _parseMulti(t, e.mode);
         _common(o, e);
@@ -781,7 +781,7 @@ library PqzCore {
     }
 
     /// @dev The op blob `R ‖ v_f ‖ tail`, `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ word(UA_j))_{j<M}` — for `M = 1`
-    ///      the single transfer's bundle exactly (CTR-PQZ-26); the tail `ownTag ‖ kv ‖ n` (group 3h C5), `kv` every leg's
+    ///      the single transfer's bundle exactly (CTR-PQZ-0026); the tail `ownTag ‖ kv ‖ n` (group 3h C5), `kv` every leg's
     ///      version in leg order, then the auditor's. Every `u`, `v` packed (P46), written in ascending order (each pack
     ///      spills `32 − GROUP` zero bytes past its end; 32 bytes of slack).
     function _bundleMulti(Op memory o, IPqzToken.PqzMultiArgs calldata t) internal pure returns (bytes memory r) {
@@ -891,7 +891,7 @@ library PqzCore {
     // ------------------------------------------------------------------ disclosure (§7.9, P6g D11)
 
     /// @notice The disclosure statement (`PqzSet.STMT_DISCLOSE` bytes) of leg `j` of `entryRef` for `kind` (0 `SENDER_S`, 1 `RECEIVER_X`,
-    ///         2 `AUDITOR`) in its precompile buffer (CTR-PQZ-14, CTR-PQZ-26; a single entry is leg 0): `u_{g(j)}` and
+    ///         2 `AUDITOR`) in its precompile buffer (CTR-PQZ-0014, CTR-PQZ-0026; a single entry is leg 0): `u_{g(j)}` and
     ///         `v_j` (or `v_{a,j}`), the key of `UA_j` (or the auditor), all read from the entry's op blob (D11; `u`, `v`
     ///         expanded from the packed blob into the statement). Reverts
     ///         on an unknown entry, no leg `j`, `kind > 2`, `AUDITOR` without the copies, `amount ≥ 2^64`. Group 3g (KV-11):
@@ -906,7 +906,7 @@ library PqzCore {
         Env memory e,
         uint256 proofLen
     ) internal view returns (bytes memory buf) {
-        // CTR-PQZ-14's Change: one kind, `SENDER_S`, on an opening token (no disclosure path applies `s` to a leg)
+        // CTR-PQZ-0014's Change: one kind, `SENDER_S`, on an opening token (no disclosure path applies `s` to a leg)
         if (kind != 0 && kind <= 2 && $().pqzOpening) revert IPqzToken.OpUnsupported();
         bytes memory bundle = _bundleOf(ref);
         if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(bundle.length);
@@ -947,7 +947,7 @@ library PqzCore {
     }
 
     /// @dev Leg `j` of a (packed) bundle: the offsets of `u_{g(j)}` (`_groupOf`) and of `v_j` (`v_{a,j}` for `AUDITOR`),
-    ///      its owner (for `AUDITOR` the auditor of entry `ref`'s epoch, CTR-PQZ-43).
+    ///      its owner (for `AUDITOR` the auditor of entry `ref`'s epoch, CTR-PQZ-0043).
     function _legOf(bytes memory bundle, bytes32 ref, uint256 j, uint8 kind)
         internal
         view
@@ -1007,7 +1007,7 @@ library PqzCore {
             extcodecopy(ptr, 31, len, 1) // the last data byte into the low byte of word 0 (scratch)
             n := and(mload(0), 0xff)
         }
-        // an opening token's transfer blob: `P(u_f)` before `P(v_f)` is no part of `R` (CTR-PQZ-40; a burn has `n = 0`)
+        // an opening token's transfer blob: `P(u_f)` before `P(v_f)` is no part of `R` (CTR-PQZ-0040; a burn has `n = 0`)
         r = new bytes(_vfOf(len, n) - ($().pqzOpening && n != 0 ? PqzCt.PKP : 0));
         assembly ("memory-safe") { extcodecopy(ptr, add(r, 32), 1, mload(r)) }
     }
@@ -1018,7 +1018,7 @@ library PqzCore {
     }
 
     /// @dev The offset of `P(v_f)` in an op blob of `len` data bytes whose tail holds `n` versions; on an opening token the
-    ///      `n` openings sit between them (CTR-PQZ-40: one per reader, the recipient and the auditor).
+    ///      `n` openings sit between them (CTR-PQZ-0040: one per reader, the recipient and the auditor).
     function _vfOf(uint256 len, uint256 n) internal view returns (uint256) {
         return len - _tailLen(n) - PqzCt.VP - ($().pqzOpening ? n * OPEN : 0);
     }
@@ -1079,7 +1079,7 @@ library PqzCore {
             if (IUARegistry(e.registry).kindOf(o.ben) == 0) revert IPqzToken.AccountNotRegistered(o.ben);
             o.fee = s.confidentialFee;
         }
-        // round 3t (CTR-PQZ-36, spec §5.1): the verifier fee in the word, once per op; slot 20 on this branch only (I-V2).
+        // round 3t (CTR-PQZ-0036, spec §5.1): the verifier fee in the word, once per op; slot 20 on this branch only (I-V2).
         // `< 2^64` with `txFee` by the init row (the cap); op 7 keeps its own check after `M · d`.
         if (s.pqzVerifyMode == OFFCHAIN) {
             o.verifierFee = s.verifierFee;
@@ -1104,7 +1104,7 @@ library PqzCore {
     ///      state (plan 5h D5): `acc` from the reference or the slots (the hint replaces the slots when it hashes to
     ///      `accHash`), each credit from its blob, each TRIVIAL entry `Trivial(digits(amount))`; `p ∈ [floor,
     ///      pendingCount]`, `|p − rolled| ≤ INLINE_MAX`, `unitsOf(T) = accUnits + (p − rolled) + 1 ≤ K_MAX`.
-    ///      A rollover between prove and submit leaves `T` unchanged (D4 / D6, CTR-PQZ-08).
+    ///      A rollover between prove and submit leaves `T` unchanged (D4 / D6, CTR-PQZ-0008).
     function _total(Op memory o, bytes calldata hint) internal view returns (bytes memory t) {
         Account storage a = $().acct[o.from][o.kv];
         uint64 r = a.rolled;
@@ -1161,7 +1161,7 @@ library PqzCore {
             uint256 e = a.pending[uint64(lo + k)];
             (uint64 blk, bool skipped) = slotBlock(e);
             if (aged && blk + ROLL_AGE > block.number) revert IPqzToken.RollTooYoung(lo + k);
-            if (skipped) continue; // CTR-PQZ-41: a marked slot adds zero (it still counts one unit, by index)
+            if (skipped) continue; // CTR-PQZ-0041: a marked slot adds zero (it still counts one unit, by index)
             if (uint16(e >> 64) == 0) {
                 if (up) PqzCt.addTrivial(c, uint64(e >> 96));
                 else PqzCt.subTrivial(c, uint64(e >> 96));
@@ -1201,7 +1201,7 @@ library PqzCore {
         requireHolder(o.registry, o.from, authDigest(buf, o.stLen, ph, o.domainSeparator), authSig);
     }
 
-    /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-41's `PqzRollOver`): a refusal
+    /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-0041's `PqzRollOver`): a refusal
     ///         `AuthRejected`, a starved check `UAVerifyGas`.
     function requireHolder(address registry, bytes32 ua, bytes32 d, IUARegistry.UASig calldata authSig) internal view {
         uint256 g = gasleft();
@@ -1443,7 +1443,7 @@ library PqzCore {
         if (!_usable(proven, ptr)) revert IPqzToken.AccountNotRegistered(ua);
     }
 
-    /// @dev CTR-PQZ-37 / CTR-UA-43: every current PQZ key read of the token, by its class: `PRECOMPILE` the registry key
+    /// @dev CTR-PQZ-0037 / CTR-UA-0043: every current PQZ key read of the token, by its class: `PRECOMPILE` the registry key
     ///      (`pqzKeyOf`), `OFFCHAIN` the scoped record (`pqzScopedKeyOf`) of scope 0 (`offchain-shared`) or the token
     ///      (`offchain-token`). No site reads the registry views directly; an `OFFCHAIN` token never reads the registry key.
     function _keyOf(address registry, bytes32 ua) internal view returns (uint64 v, address ptr, bool proven) {

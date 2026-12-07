@@ -1,6 +1,6 @@
 //! Kết nối RPC + ký vỏ tx. Khoá chỉ đi qua `EthereumWallet` dựng từ một signer (ruling R15):
 //! bản này là `PrivateKeySigner` từ biến môi trường; thay bằng custody broker không đổi nơi gọi.
-//! The chain reads go through `scaas_rpc::evm::EvmPool` (CLI-RPC-01, plan T5): the endpoint list, failover, identity, the
+//! The chain reads go through `scaas_rpc::evm::EvmPool` (CLI-RPC-0001, plan T5): the endpoint list, failover, identity, the
 //! bounded transport; this file keeps the lane key, signing and sending, and the reads over the node's own types.
 use alloy::eips::eip2718::Encodable2718;
 use alloy::network::{EthereumWallet, NetworkTransactionBuilder, TransactionBuilder};
@@ -155,7 +155,7 @@ impl Chain {
         self.address
     }
 
-    /// ARCH-POS-15, failover (CLI-RPC-04, `scaas_rpc::pool::Pool::failover`): one read, answered completely by one endpoint,
+    /// ARCH-POS-0015, failover (CLI-RPC-0004, `scaas_rpc::pool::Pool::failover`): one read, answered completely by one endpoint,
     /// `rpc_urls` in the order given, never mixing answers of two endpoints. A transport error moves the whole read to the next
     /// endpoint; a revert is final only from the first endpoint (a failover endpoint's revert is a transport error, recheck 3
     /// R3-1). A failover endpoint answers only when it is this chain (R3-3) and its head is at or above the highest block seen
@@ -231,7 +231,7 @@ impl Chain {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// This chain's `chain_uid` (NET-ALL-22): the word derived from the RPC's block 0 hash and the configured chain id, which
+    /// This chain's `chain_uid` (NET-ALL-0022): the word derived from the RPC's block 0 hash and the configured chain id, which
     /// must equal the configured `chain_uid` when one is set; a pruned RPC without block 0 is refused
     /// (`ChainIdentityUnreadable`, scaas-rpc T13 S16). Read once; an error is not remembered.
     pub async fn uid(&self) -> Result<B256> {
@@ -273,7 +273,7 @@ impl Chain {
         C::abi_decode_returns(&out).map_err(|e| SimError::Revert(format!("decode: {e}")))
     }
 
-    /// A view call at the lane's final block (`finality.mode`), pinned to that block's hash (CTR-CHAT-27, C37: a tree commit's
+    /// A view call at the lane's final block (`finality.mode`), pinned to that block's hash (CTR-CHAT-0027, C37: a tree commit's
     /// next piece leaves only once the one before it is final). A revert, like a transport error, is no answer.
     pub async fn call_final<C: SolCall>(&self, to: Address, call: C) -> Result<C::Return> {
         let pool = &self.pool;
@@ -371,8 +371,8 @@ impl Chain {
     }
 
     /// The subject's next nonce on its lane (R80), by the contract's kind (ua-mtx-merge plan T14): `mtxNonce(bytes32 id, batch)`
-    /// on a token, the router and a mandate wallet (one nonce map on ids, CTR-UA-26: an address envelope's `from` padded),
-    /// `mtxNonce(address, batch)` on `SmartKeyAccount`. A router op of a derived subject (G1, CTR-GOV-33): `mtxNonceFor(target,
+    /// on a token, the router and a mandate wallet (one nonce map on ids, CTR-UA-0026: an address envelope's `from` padded),
+    /// `mtxNonce(address, batch)` on `SmartKeyAccount`. A router op of a derived subject (G1, CTR-GOV-0033): `mtxNonceFor(target,
     /// from, batch)`, the map of the registry the router checks it on (a native id has one map, `mtxNonce`).
     pub async fn subject_nonce(&self, m: &MetaRef) -> Result<U256> {
         if let Some(target) = m.gov_target.filter(|_| m.from[..12] != [0u8; 12]) {
@@ -468,7 +468,7 @@ impl Chain {
     }
 
     /// Group 3g (spec §7.3): a `UAPqzKeyCurrent` of one of `uas` on `registry` in the last `lookback` blocks; the three-key model
-    /// (CTR-UA-43): or a `UAPqzScopedKeyCurrent` (a class-2 / class-3 token's keys), of any scope (evidence, not proof).
+    /// (CTR-UA-0043): or a `UAPqzScopedKeyCurrent` (a class-2 / class-3 token's keys), of any scope (evidence, not proof).
     pub async fn pqz_key_current_since(
         &self,
         registry: Address,
@@ -485,7 +485,7 @@ impl Chain {
         Ok(!self.logs_back(filter, lookback).await?.is_empty())
     }
 
-    /// Round 3t (CTR-PQZ-36, spec §10): the logs `topic0` of `address` in the last `lookback` blocks (a token's `VerifierFeeSet`).
+    /// Round 3t (CTR-PQZ-0036, spec §10): the logs `topic0` of `address` in the last `lookback` blocks (a token's `VerifierFeeSet`).
     pub async fn logs_since(
         &self,
         address: Address,
@@ -695,7 +695,7 @@ pub(crate) mod tests {
         B256::repeat_byte(0x60)
     }
 
-    /// The fake chain 296's `chain_uid` ([`chain_of`] pins it): the word derived from [`genesis`] and 296 (NET-ALL-22).
+    /// The fake chain 296's `chain_uid` ([`chain_of`] pins it): the word derived from [`genesis`] and 296 (NET-ALL-0022).
     pub(crate) fn uid() -> B256 {
         B256::from(scaas_ua::chain_uid(&genesis().0, 296))
     }
@@ -783,7 +783,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// ARCH-POS-15 (failover): a chain read moves to the next `rpc_urls` endpoint on a transport error (the endpoint down, an
+    /// ARCH-POS-0015 (failover): a chain read moves to the next `rpc_urls` endpoint on a transport error (the endpoint down, an
     /// error answer that is no revert) and never on a revert, the contract's answer; one endpoint answers a whole read (the
     /// head and the logs of a window alike). Positive control: the good endpoint alone answers.
     #[tokio::test]
@@ -1080,7 +1080,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// G1 (CTR-GOV-33): a router op of a derived subject reads `mtxNonceFor(target, from, batch)` (the map of the registry the
+    /// G1 (CTR-GOV-0033): a router op of a derived subject reads `mtxNonceFor(target, from, batch)` (the map of the registry the
     /// router checks it on); a native subject, and any job without a router target, `mtxNonce`. The fake answers 7 to the first
     /// and 3 to the second, so a wrong view is a wrong number.
     #[tokio::test]
@@ -1479,7 +1479,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-GW-07, NET-ALL-22: the chain's `chain_uid` is the word derived from its block 0 hash and the configured chain id
+    /// NODE-GW-0007, NET-ALL-0022: the chain's `chain_uid` is the word derived from its block 0 hash and the configured chain id
     /// (296); no pin: that word; a configured one that differs refuses the chain, the raw block 0 named as such.
     #[tokio::test]
     async fn chain_uid_is_derived_from_block_zero_and_a_raw_pin_is_refused() {

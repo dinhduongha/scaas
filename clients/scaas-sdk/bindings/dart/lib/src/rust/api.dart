@@ -54,7 +54,7 @@ int secretLen({required ArcSecretBytes s}) =>
 EndpointAuth endpointAuthBearer({required String token}) =>
     ScaasSdk.instance.api.crateApiEndpointAuthBearer(token: token);
 
-/// An endpoint credential: a gateway's HMAC secret (NODE-GW-02).
+/// An endpoint credential: a gateway's HMAC secret (NODE-GW-0002).
 EndpointAuth endpointAuthHmac({required String secret}) =>
     ScaasSdk.instance.api.crateApiEndpointAuthHmac(secret: secret);
 
@@ -166,7 +166,7 @@ PreparedOrderView preparedOrderView({required ArcPreparedOrder p}) =>
 RegistryWriteView registryWriteView({required ArcRegistryWrite w}) =>
     ScaasSdk.instance.api.crateApiRegistryWriteView(w: w);
 
-/// The words of a seed made here, once, as a secret (CLI-SGN-11).
+/// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 ArcSecretBytes backupReveal({required ArcSeedBackup b}) =>
     ScaasSdk.instance.api.crateApiBackupReveal(b: b);
 

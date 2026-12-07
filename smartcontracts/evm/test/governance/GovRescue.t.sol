@@ -82,8 +82,8 @@ contract MainLeg is MockERC20 {
     }
 }
 
-/// @notice D6, rescue (spec §6.2; CTR-GOV-06, -14; A15, A16, R-16): `RESCUABLE` (17), always locked; `rescueTo` only with it
-///         (0 there: the constant dev address, CTR-GOV-25);
+/// @notice D6, rescue (spec §6.2; CTR-GOV-0006, -0014; A15, A16, R-16): `RESCUABLE` (17), always locked; `rescueTo` only with it
+///         (0 there: the constant dev address, CTR-GOV-0025);
 ///         `rescue(asset)`, anyone, `nonReentrant`, pays what the token does not owe to the immutable `rescueTo`, the first
 ///         row of §6.2 that matches deciding; `DexPuller.rescue` moves its whole balance of a token, and spends no allowance.
 ///         `NORMAL` and `WRAPPED` here (the test plays the factory); the DEX on a real factory; the confidential kinds below.
@@ -397,7 +397,7 @@ contract GovRescueTest is Test {
         assertEq(n.lockedFeatures() & RESCUABLE, RESCUABLE, "always locked");
     }
 
-    /// CTR-GOV-25 (owner 2026-11-12): the bit with `rescueTo` 0 stores the constant dev address; `rescueTo()` answers it
+    /// CTR-GOV-0025 (owner 2026-11-12): the bit with `rescueTo` 0 stores the constant dev address; `rescueTo()` answers it
     /// and a rescue (an ERC-20, the native coin) pays it, on `NORMAL` and `WRAPPED`. Without the bit: 0, no rescue.
     function test_rescueToZeroIsTheDevAddress() public {
         assertEq(
@@ -475,7 +475,7 @@ contract GovRescueDexTest is Test {
         assertEq(foo.balanceOf(address(p)), 0);
     }
 
-    /// CTR-GOV-25: `DexConfig.rescueTo` 0 is the constant dev address; the puller's rescue pays it.
+    /// CTR-GOV-0025: `DexConfig.rescueTo` 0 is the constant dev address; the puller's rescue pays it.
     function test_pullerRescueToZeroIsTheDevAddress() public {
         DexPuller p = DexPuller(_dex(address(0), "d").puller());
         assertEq(p.rescueTo(), RescueLib.SCAAS_DEV_RESCUE);
@@ -485,7 +485,7 @@ contract GovRescueDexTest is Test {
     }
 
     /// Fable D P3-5: a stray at the DEX goes to the same `rescueTo` by anyone (the puller's rule): the whole balance, the
-    /// event; with `rescueTo` 0 the constant dev address (CTR-GOV-25).
+    /// event; with `rescueTo` 0 the constant dev address (CTR-GOV-0025).
     function test_dexRescueWholeBalance() public {
         SCaaSDex d = _dex(TO, "d");
         foo.mint(address(d), 70);

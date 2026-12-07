@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-29: the CP-PLONK deposit circuit (circuit 18) over an INSECURE seeded test SRS (feature `test-hooks`).
+//! ZAP-0029: the CP-PLONK deposit circuit (circuit 18) over an INSECURE seeded test SRS (feature `test-hooks`).
 #![cfg(feature = "test-hooks")]
 
 use ark_bls12_381::{Bls12_381, Fr, G1Affine};
@@ -68,7 +68,7 @@ fn deposit_roundtrip() {
     assert_eq!(p.to_bytes().len(), 2_016);
 }
 
-/// ZAP-29's public inputs, in this order: `leaf, label, ctx`.
+/// ZAP-0029's public inputs, in this order: `leaf, label, ctx`.
 #[test]
 fn public_input_order() {
     let (pub_, wit) = example();
@@ -137,7 +137,7 @@ fn cheat_dep_label() {
     assert!(!proves(&c, cm, &pk, &vk));
 }
 
-/// ZAP-70 (Codex W-8, X-3, controller calls 23, 204): the verifier binds the external `cCp`. An honest deposit proof
+/// ZAP-0070 (Codex W-8, X-3, controller calls 23, 204): the verifier binds the external `cCp`. An honest deposit proof
 /// is accepted with its own `cCp` and refused when only the supplied `cCp` is another valid point.
 #[test]
 fn cp_point_bound() {
@@ -163,7 +163,7 @@ fn selector_commitments_live() {
     }
 }
 
-/// ZAP-34 / ZAP-9: the deposit's gate count, pinned; domain 2^9.
+/// ZAP-0034 / ZAP-0009: the deposit's gate count, pinned; domain 2^9.
 #[test]
 fn gate_count_deposit() {
     // ≈ 390 [estimate]; measured: 2 hash2 (2 + 193 each), 3 public, Jellyfish's zero and one, 2 tag constants, the
@@ -180,7 +180,7 @@ fn gate_count_deposit() {
     );
 }
 
-/// ZAP-9's circuit ids.
+/// ZAP-0009's circuit ids.
 #[test]
 fn circuit_ids() {
     assert_eq!(CircuitId::Deposit.id(), 18);

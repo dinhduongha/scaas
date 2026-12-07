@@ -174,7 +174,7 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // CTR-GOV-34: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
+        // CTR-GOV-0034: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
         if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router")) {
             continue;
         }
@@ -215,7 +215,7 @@ async fn every_router_row_is_its_digest() {
         }
         n += 1;
     }
-    // CTR-GOV-33 Change: 62 -> 63, `UACancelNonceFor`
+    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
     assert_eq!(
         n, 63,
         "every router pair, UACancelNonce and UACancelNonceFor among them"
@@ -406,7 +406,7 @@ async fn pqz_auditor_consent_of_a_derived_ua() {
     assert!(!verifies("metatx", &digest_of(&t20)));
     assert!(!verifies("auditor-consent", &digest_of(&[9; 20])));
     // a native (address) auditor: refused up front by name (controller call, owner auto-run 2026-11-19): a native id holds
-    // no PQZ key (CTR-UA-32), so the token refuses it at `_keyOf` before the consent is read; nothing signed
+    // no PQZ key (CTR-UA-0032), so the token refuses it at `_keyOf` before the consent is read; nothing signed
     assert_eq!(
         a.sign_pqz_auditor_consent(req(token.clone()))
             .await
@@ -443,7 +443,7 @@ async fn pqz_auditor_consent_of_a_derived_ua() {
     let _ = (other, salt);
 }
 
-/// The Zether consent (`AuditorConsent` in the Zether token's domain, CTR-ZTH-95) of the seed's Zether UA, against the vector
+/// The Zether consent (`AuditorConsent` in the Zether token's domain, CTR-ZTH-0095) of the seed's Zether UA, against the vector
 /// rows: `scaas-ua`'s typed builder gives the typed_ops row's digest for the row's auditor (the builder the SDK names its own
 /// UA with), the SDK's `pop` verifies under the key's `Y` over the digest naming that UA (`verify_auditor_pop`, the rule
 /// vectors/zether/auditor_pop.json pins for zether-prover and `ZetherAuditor.t.sol`), and not over the row's digest (another

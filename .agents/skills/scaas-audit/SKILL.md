@@ -6,7 +6,7 @@ description: Use when starting, resuming or closing a round of the SCaaS AI audi
 # SCaaS AI audit
 
 The plan is `docs/audit/README.md`, the units are in `docs/audit/INDEX.md`, and the prompts are in `docs/audit/prompts/`. The
-rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any difference, the README wins.
+rules are ARCH-POS-0014 and ARCH-POS-0022. This skill is the procedure; on any difference, the README wins.
 
 ## Start a round
 
@@ -26,7 +26,7 @@ rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any diffe
    - Its header holds the tag, the SHA, and each tool's **model and effort as read from its config at run time**. Never write a
      model from memory: the owner changes them.
    - It has one `queued` row per unit per tool.
-4. **Layer coverage** (ARCH-POS-22, owner 2026-12-01).
+4. **Layer coverage** (ARCH-POS-0022, owner 2026-12-01).
    - Before any run, map `docs/audit/INDEX.md`'s units to the layers of the code at the tag: core math (`pqz-core`,
      `zether-prover`), verification (`pqz-core/nethermind`), contract (EVM and each other family),
      `ua-rs` and the other signers, SDK, app cores, node, the verifier service, CLI and bindings, vectors with `clientkeys`, and operations (deploy,
@@ -73,7 +73,7 @@ rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any diffe
    - Only the units whose scope files changed rerun, reading the tag→fix diff plus the unit.
    - An unchanged unit keeps its result as "unchanged since `<SHA>`".
 4. **Gates and label.**
-   - Run the gates at the four sets, then update ARCH-POS-14's audit-rounds table.
+   - Run the gates at the four sets, then update ARCH-POS-0014's audit-rounds table.
    - Relabel the covered code `AI-AUDITED (<models of the round, from the ledger>)`. It is never "independent" or "external".
    - Code changed after its round is `UNAUDITED` again.
 

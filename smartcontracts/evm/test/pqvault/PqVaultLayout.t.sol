@@ -7,7 +7,7 @@ import {IPqVault} from "../../src/pqvault/IPqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// PqVault plan V3 (spec §5.4, CTR-PQV-02): `PqVault`'s storage is the ERC-7201 namespace `scaas.pqvault` only (no plain slot:
+/// PqVault plan V3 (spec §5.4, CTR-PQV-0002): `PqVault`'s storage is the ERC-7201 namespace `scaas.pqvault` only (no plain slot:
 /// `test/v2/layout/PqVault.json` is empty), each field at its pinned slot inside it, read with `vm.load` after a write.
 contract PqVaultLayoutTest is PqVaultBase {
     using stdJson for string;

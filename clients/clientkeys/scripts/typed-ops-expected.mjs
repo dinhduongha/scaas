@@ -2,7 +2,7 @@
 // own `types` and `message`, with no code of src/: test/typed-ops.test.js (its own decoder) and scripts/typed-ops-cast-check.mjs
 // (`cast`) compare decoded calldata with this, so a swapped parameter cannot pass as a round trip. Group 3h: the PQZ args' `ownTag`.
 const G = (p) => [p.x0, p.x1, p.y0, p.y1];
-// the three-key model (CTR-PQZ-38, -40): `uFrom` after `vAuditor`, the two openings `(mlkemCt, x25519Eph, sealedSeed)` last
+// the three-key model (CTR-PQZ-0038, -0040): `uFrom` after `vAuditor`, the two openings `(mlkemCt, x25519Eph, sealedSeed)` last
 const pqzOpening = (o) => [o.mlkemCt, o.x25519Eph, o.sealedSeed];
 const pqzArgsSingle = (t) => [
   t.p,
@@ -98,7 +98,7 @@ const verdictTuple = ({ pqzVerdict: v, sig }) => [
   uaTuple(sig),
 ];
 const CONF = {
-  // set-auditor (CTR-GOV-31): the new auditor's consent rides unsigned between the epoch and the chain word
+  // set-auditor (CTR-GOV-0031): the new auditor's consent rides unsigned between the epoch and the chain word
   SetAuditorKey: (m, x) => [m.target, m.newKey, m.epoch, x.pop, m.chainUid],
   SetAuditorUA: (m, x) => [m.target, m.newAuditor, m.epoch, uaTuple(x.consent), m.chainUid],
   PqzTransferSingle: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
@@ -138,11 +138,11 @@ const CONF = {
     m.unwrapList,
     m.chainUid,
   ],
-  // CTR-GOV-34: `path` the call's array of `(w0, w1)` tuples; `siblings` its 32 words in place
+  // CTR-GOV-0034: `path` the call's array of `(w0, w1)` tuples; `siblings` its 32 words in place
   PqzPoolExclude: (m) => [m.target, m.depositNo, m.ref, m.path.map((x) => [x.w0, x.w1]), m.chainUid],
   // the factory's creations (ua-mtx-merge T76): the struct signs `initHash`, the call takes the bytes (`extra`)
   // round 3r: the three publishes take the `Env` tuple; the class approval its words as one static struct (`ReleaseApproval`)
-  // CTR-GOV-27: the factory's chain word after the static fields, before `env`; `setChainEntries` takes one named struct
+  // CTR-GOV-0027: the factory's chain word after the static fields, before `env`; `setChainEntries` takes one named struct
   PublishTokenEnv: (m) => [m.target, m.kind, m.envVersion, m.chainUid, envTuple(m.env)],
   PublishDexEnv: (m) => [m.target, m.envVersion, m.chainUid, envTuple(m.env)],
   PublishClassEnv: (m) => [m.target, m.contractClass, m.kind, m.envVersion, m.chainUid, envTuple(m.env)],
@@ -255,7 +255,7 @@ const OTHER = {
   CancelUAWrapOrder: (m, s) => [tradeTuple(asTrade(m.order)), ["0x", s, []]],
   CancelDexOrder: (m, s) => [[[m.order.sellToken, tradeTuple(m.order.order)]], [s]],
   ZetherRollOver: (m, s) => [m.ua, m.expectedPendingSeq, m.validUntilBlock, ["0x", s, []]],
-  // CTR-PQZ-41: the call takes the signed n and skip; `rollSeq`, `rolled`, `entriesHash` and `chainUid` the contract reads
+  // CTR-PQZ-0041: the call takes the signed n and skip; `rollSeq`, `rolled`, `entriesHash` and `chainUid` the contract reads
   PqzRollOver: (m, s) => [m.ua, m.keyVersion, m.n, m.skip, m.validUntilBlock, ["0x", s, []]],
   ZetherSetRollOverMode: (m, s) => [m.ua, m.mode, m.validUntilBlock, ["0x", s, []]],
 };

@@ -74,7 +74,7 @@ std::optional<std::string> groupTagString(const std::string &group);
 Bytes msgTag();
 Bytes purposeTag(const std::string &purpose, uint32_t version = 1); // every purpose is v1; pop is also v2 (UA-8)
 constexpr uint8_t kKemSchemeMlkem1024X25519 =
-    1;                                // kemPk[0] (CTR-UA-32); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
+    1;                                // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
 constexpr size_t kKemPkLength = 1601; // 0x01 ‖ ML-KEM-1024 ek ‖ X25519 pk (X-Wing order)
 Bytes uaOf(uint16_t kind, const Bytes &keyData);
 Bytes deriveUA(uint16_t kind, const Bytes &keyData, bool hederaNative);
@@ -85,7 +85,7 @@ bool inNativeSpace(const Bytes &id);
 bool isNative(uint16_t kind);
 bool isZether(uint16_t kind);
 // 0x0130-0x0132, 0x0134 and 0x0135 may hold a PQZ key; these single kinds are also the only KEM holders: a PQ-eligible msig may
-// hold a PQZ key (msigPqzEligible), never a KEM key (UAKemHolder, CTR-UA-32: a sender seals to each accepted member's key).
+// hold a PQZ key (msigPqzEligible), never a KEM key (UAKemHolder, CTR-UA-0032: a sender seals to each accepted member's key).
 bool isPqzHolder(uint16_t kind);
 bool msigPqzEligible(
     const Bytes
@@ -114,13 +114,13 @@ Bytes registrationDigest(const Bytes &ua, uint16_t kind, const Bytes &pqzKeyHash
                          const Bytes &pqzPopHash);
 // typed(UAKemRecord{…}) that setKemKey signs: version 1 … 2^64 − 1 (UAKemVersion), a 1,601-byte key, scheme byte first (UAKemScheme for an id other than 1, UAKemKeyLength).
 Bytes kemRecordDigest(const Bytes &ua, uint64_t version, const Bytes &kemPk);
-// uaMessage(kind, PURPOSE_KEM, digest); a kind that holds no KEM key, an msig among them (CTR-UA-32), is UAKemHolder.
+// uaMessage(kind, PURPOSE_KEM, digest); a kind that holds no KEM key, an msig among them (CTR-UA-0032), is UAKemHolder.
 Bytes kemRecordMessage(uint16_t kind, const Bytes &ua, uint64_t version, const Bytes &kemPk);
 // The portable PoP message of a registration. pqzKey with its proof pqzPop (or only its hash pqzPopHash; a relayer may hold only
 // that; an empty hash is absent, another length than 32 is UAPqzPopHash) and the initial KEM key kemPk (1,601 bytes, scheme byte
 // first; its record is always version 0, owner 2026-10-31); nullopt / empty = absent. Only holders carry them: a PQZ key a single PQ
 // kind or an msig whose keyData shows it PQ-eligible (UAPqzHolder), a KEM key a single PQ kind only, never an msig (UAKemHolder,
-// CTR-UA-32); a PQZ key always comes with its proof hash and only with it (UAPqzPopHash).
+// CTR-UA-0032); a PQZ key always comes with its proof hash and only with it (UAPqzPopHash).
 HolderPop holderPopMessage(uint16_t kind, const Bytes &ua, const Bytes &keyData,
                            const std::optional<Bytes> &pqzKey = std::nullopt,
                            const std::optional<Bytes> &pqzPop = std::nullopt,
@@ -138,7 +138,7 @@ Bytes pqzRegMessage(uint16_t kind, const Bytes &ua, const Bytes &pqzKey,
 Bytes pqzKeyDigest(const Bytes &ua, const Bytes &pqzKeyHash); // typed(UAPqzKey{ua, pqzKeyHash})
 // typed(UAPqzKeyRecord{UAPqzKey{ua, pqzKeyHash}, pqzPopHash}): what setPqzKey's signature signs under uaMessage(kind, PURPOSE_PQZ_KEY, ·)
 Bytes pqzKeyRecordDigest(const Bytes &ua, const Bytes &pqzKeyHash, const Bytes &pqzPopHash);
-// typed(UAMembership{ua, member}): what member signs to accept its slot in the msig ua (CTR-UA-37): a native member this digest
+// typed(UAMembership{ua, member}): what member signs to accept its slot in the msig ua (CTR-UA-0037): a native member this digest
 // itself, a derived member memberDigest(ua, uaMessage(MSIG, PURPOSE_MEMBERSHIP, ·)) under member
 Bytes membershipDigest(const Bytes &ua, const Bytes &member);
 // The signed, portable, write-once PQZ key record of setPqzKey: alreadySet = the registration has a key (UAPqzKeySet). The holder
@@ -149,12 +149,12 @@ PqzKeyRecord pqzKeyRecordMessage(uint16_t kind, const Bytes &ua, const Bytes &ke
 PqzKeyRecord pqzKeyRecordMessageWith(uint16_t kind, const Bytes &ua, const Bytes &keyData, const std::string &inner,
                                      const Bytes &pqzKey, const std::optional<Bytes> &pqzPop = std::nullopt,
                                      const std::optional<Bytes> &pqzPopHash = std::nullopt, bool alreadySet = false);
-// The MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-37), as the slot JSON {index, members:
+// The MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-0037), as the slot JSON {index, members:
 // [{index, sig}], sig} of a registrationArgs pop entry: keyData the msig ua's, stored a signing slot's sig or an msig slot's
 // abi.encode(InnerSig[]), canonical, at most 16 entries. Anything else, or an index past the members, is UAUnauthorized.
 std::string replayedMemberSig(const Bytes &keyData, uint16_t index, const Bytes &stored);
 // POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list (ua-rs
-// portable_record_purposes: pqz-scoped-key and payment-kem, ZAP-54's payment KEM record and payment request) and under
+// portable_record_purposes: pqz-scoped-key and payment-kem, ZAP-0054's payment KEM record and payment request) and under
 // msig-update, a native msig member signs the record's typed digest itself (TS-D4); every other purpose stays UAAuth.
 // false alone does not mean UAAuth.
 bool isPortablePurpose(const Bytes &purposeTag);
@@ -178,7 +178,7 @@ std::string registrationArgs(const std::string &input);
 std::string setKemKeyArgs(const std::string &input);
 // setPqzKey's explicit arguments, JSON in and out. In: {ua, pqzKey, pqzPopHash, sig}, sig as setKemKeyArgs. Out: the same fields, sig complete.
 std::string setPqzKeyArgs(const std::string &input);
-// CTR-UA-44 updateMsig, JSON in and out. In: {ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled,
+// CTR-UA-0044 updateMsig, JSON in and out. In: {ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled,
 // validUntilBlock, sigs}. Out: {digest, message, memberDigest, args}: what a quorum of the stored structure signs on that one registry.
 std::string msigUpdate(const std::string &input);
 // What a payer signs (pay-meta-tax T41), JSON in and out: `{struct, domain: {name, chainId, verifyingContract, salt}, message}`,
@@ -188,7 +188,7 @@ std::string payDigest(const std::string &input);
 // absent 0; `save` a bool, absent false), out `{payId, payNo, payNoUuid, save}` (`payNoUuid` the UUID text of a right-aligned
 // UUIDv7 `payNo`, else null: show the hex); a refused shape (`save` with `payNo` 0 included) is `UAArgument`.
 std::string metaPayId(const std::string &input);
-// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-48), JSON in and out, one call per step: in `{name?, token,
+// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-0048), JSON in and out, one call per step: in `{name?, token,
 // chainId, chainUid, entry, op, from, amount, batch, nonce, validUntil}` (`op` the operation's typed data in the service's domain),
 // then `auth` (the payer's `UASig` over `digest`) and `relayFee` `{name?, feeToken, router, executor, value, batch, nonce,
 // validUntil, feeAuth?}`; out `{service, entryRef, typedData, digest, selector, prompt}`, with `auth` `calldata` and `job`, with
@@ -324,7 +324,7 @@ struct MemoryProtection {
     size_t chunks, locked, noDump;
 };
 // A recipient of Wallet::backupSeal: the KEM key kemPk of record `version` of the UA of (kind, keyData), a single-key KEM holder (an
-// msig has no KEM key: UAKemHolder, CTR-UA-32; seal to each accepted member); or, with `ephemeral`, an ephemeral key (kind,
+// msig has no KEM key: UAKemHolder, CTR-UA-0032; seal to each accepted member); or, with `ephemeral`, an ephemeral key (kind,
 // keyData and version unread).
 struct Recipient {
     uint16_t kind = 0;
@@ -352,7 +352,7 @@ class Wallet : public Handle<ffi::Wallet> {
     static Wallet openVault(const std::string &vaultJson, Secret &vaultPassphrase, Secret &prf32,
                             Secret &bip39Passphrase);
     // The opener's JSON: expectJson required, membersJson "" = none, acceptedJson "" = no lookup, currentJson
-    // ({"<msig id>": {msig, enabled}}, CTR-UA-44) "" = no msig updated. nullopt: an equal generation installed nothing.
+    // ({"<msig id>": {msig, enabled}}, CTR-UA-0044) "" = no msig updated. nullopt: an equal generation installed nothing.
     static std::optional<Wallet> restoreBackup(const KemKey &kk, const std::string &containerJson,
                                                const std::string &expectJson, const std::string &membersJson,
                                                const std::string &acceptedJson, const std::string &currentJson,
@@ -397,7 +397,7 @@ class Wallet : public Handle<ffi::Wallet> {
     PqzKey pqzKey(uint32_t account, uint32_t index, uint64_t version = 0) const;
     Secret exportPqzLeafRaw(uint32_t account, uint32_t index,
                             uint64_t version = 0) const; // the explicit export (spec §8.4)
-    // P6h (3), CLI-SGN-55: the leaf of account / index / version sealed as vault v2 (label pqz:registry:<a>:<i>:<v>)
+    // P6h (3), CLI-SGN-0055: the leaf of account / index / version sealed as vault v2 (label pqz:registry:<a>:<i>:<v>)
     std::string sealPqKey(uint32_t account, uint32_t index, uint64_t version, Secret &vaultPassphrase) const;
 };
 
@@ -508,7 +508,7 @@ class PqzKey : public Handle<ffi::PqzKey> {
     std::string sealBalanceCache(const Bytes &entries) const;
     Secret openBalanceCache(const std::string &boxJson) const;
 };
-// P6h (3), CLI-SGN-55: the PQZ key of a leaf vault, no wallet (openPqKey); every refusal of the vault is UAVaultOpen
+// P6h (3), CLI-SGN-0055: the PQZ key of a leaf vault, no wallet (openPqKey); every refusal of the vault is UAVaultOpen
 PqzKey pqzOpenLeaf(const std::string &vaultJson, Secret &vaultPassphrase, Secret &prf32, uint32_t account,
                    uint32_t index, uint64_t version = 0);
 std::string pqzSet();                              // {set, pkLen, pqzlId, pqzhId} of this build

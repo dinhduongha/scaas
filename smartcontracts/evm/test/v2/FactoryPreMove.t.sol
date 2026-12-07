@@ -19,7 +19,7 @@ import {nid} from "../helpers/Ids.sol";
 import {UID_, normalInit, wrappedInit, Rate} from "./helpers/V2Fixture.sol";
 import {NoteKind, RosterKind, INoteKind} from "./mocks/GenericKinds.sol";
 
-/// PWR-18 obligations 1 and 3 (public wraps plan, Task A1, controller call 7): the factory after the move of its creation
+/// PWR-0018 obligations 1 and 3 (public wraps plan, Task A1, controller call 7): the factory after the move of its creation
 /// engine and release checks into `OpenFactoryLib` behaves as the factory before it. The pre-move factory is built from
 /// git by `script/factory/premove-build.sh` (three sources at the commit it names; every other source this tree's) into
 /// the git-ignored `cache/test-fixtures/premove/`; a set lane of `script/pqz/lanes.sh` builds it itself. Both factories
@@ -33,7 +33,7 @@ contract FactoryPreMoveTest is Test {
     /// The commit `premove-build.sh` names (its `PRE`): a fixture of another commit fails the test by name.
     string internal constant PRE = "de29418f10ae2a47d35cbbd2c48d8ca28dda7dd9";
     string internal constant FIXTURE = "cache/test-fixtures/premove/premove.json";
-    /// @dev The one named difference since Task A2 (PWR-17): `_firstVersion` (slot 26, test/v2/layout/OpenFactory.json),
+    /// @dev The one named difference since Task A2 (PWR-0017): `_firstVersion` (slot 26, test/v2/layout/OpenFactory.json),
     ///      written by a kind's first `deployTokenImplementation` on today's factory and absent from the pre-move one.
     uint256 internal constant FIRST_VERSION_SLOT = 26;
 

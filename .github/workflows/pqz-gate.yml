@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# pqz-core full gate on CI (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the parameter sets, on demand only, as
+# pqz-core full gate on CI (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the parameter sets, on demand only, as
 # a post-check. No job of scaas-ci needs it, it is no required status, and nothing waits for it: what blocks a merge stays
 # scaas-ci's `pqz` job and the affected steps (AGENTS.md "Cryptography"). A red run is a finding, fixed after.
 # Ask for a run (pqz-core/README.md, "The full gate on CI"):
@@ -39,7 +39,7 @@ concurrency:
 permissions:
   contents: read
 
-# One Rust toolchain for every job (ARCH-POS-12), as scaas-ci: 1.100.1 = the root rust-toolchain.toml.
+# One Rust toolchain for every job (ARCH-POS-0012), as scaas-ci: 1.100.1 = the root rust-toolchain.toml.
 env:
   RUST_TOOLCHAIN: "1.100.1"
   RUSTUP_TOOLCHAIN: "1.100.1"

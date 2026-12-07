@@ -1,5 +1,5 @@
 /*
- * pqz-core C ABI (pq-zero-knowledge.md §8, CTR-PQZ-09): R_REG (OP_REGISTER), R_TX and R_TX0 (OP_TRANSFER, auditor on / off,
+ * pqz-core C ABI (pq-zero-knowledge.md §8, CTR-PQZ-0009): R_REG (OP_REGISTER), R_TX and R_TX0 (OP_TRANSFER, auditor on / off,
  * told apart by the statement length), R_BURN (OP_BURN, also REFRESH), R_DS (OP_DISCLOSE_SENDER), R_DR
  * (OP_DISCLOSE_RECEIVER, also AUDITOR), R_TXM (OP_TRANSFER_MULTI, op 7: M legs, P6-ANON).
  * Single-threaded; all memory comes from the arena given to pqz_init (no malloc), errors are return codes. An arena
@@ -38,7 +38,7 @@
 #define PQZ_V_BYTES 128                 /* 16 coeffs x be8 */
 #define PQZ_PREFIX_BYTES 64             /* opTag || proofSystemId */
 /* proofSystemId (statement bytes 32..63): PQZ_PROOF_SYSTEM_ID of the set's pqz_set.h, keccak256 of its set.toml label
-   pqzl_id (gen_set.py; plan 5h Task 8d: one id per set, ".../mlwe-d64k<k>-q<log2q>l4/v4", CTR-PQZ-09). pqz-core only
+   pqzl_id (gen_set.py; plan 5h Task 8d: one id per set, ".../mlwe-d64k<k>-q<log2q>l4/v4", CTR-PQZ-0009). pqz-core only
    hashes it; the precompile accepts only ids it implements. v4: B-1 / A-2 / R_REG (plan 5h Task 8a) and the set's
    parameters; v3 (retired): the Fiat-Shamir transcript absorbs z3, z4 before V3 / V4 and h before mu and the final
    challenge (P6-FS, lazer#28); v2 (retired, forgeable): the LaZer tbox Schwartz-Zippel fixes (lazer#24, #25). */
@@ -54,14 +54,14 @@
 #define PQZ_HEADER_BYTES 640
 #define PQZ_HDR_FEE 256
 #define PQZ_HDR_AMOUNT 288
-/* salt word (§7.7 offset 576, CTR-PQZ-19): 16 zero bytes || salt; pqz-core only hashes it, the precompile decoder
+/* salt word (§7.7 offset 576, CTR-PQZ-0019): 16 zero bytes || salt; pqz-core only hashes it, the precompile decoder
    (pqz-stmt, P6e D15) rejects any other form */
 #define PQZ_HDR_SALT 576
 /* further header words the decoder pins to 0 (pq-zero-knowledge.md §7.7 / §7.5, P6e D15): toUA on BURN / REFRESH, recipient
    on transfers and REFRESH (amount: transfers and REFRESH); auditorOn and the whole salt word on BURN / REFRESH */
 #define PQZ_HDR_TO_UA 192
 #define PQZ_HDR_RECIPIENT 320
-/* auditorOn word (§7.7 offset 448; CTR-PQZ-24): op 1 is R_TX with a 93,312-byte statement, which requires the word
+/* auditorOn word (§7.7 offset 448; CTR-PQZ-0024): op 1 is R_TX with a 93,312-byte statement, which requires the word
    = 1, and R_TX0 with a 74,752-byte one (n2304-kmax4096; n2048-kmax1024: 83,072 / 66,560), which requires 0; anything else is rejected (P6e plan R6) */
 #define PQZ_HDR_AUDITOR_ON 448
 /* R_TX (auditor on): header || pk_f || pk_t || pk_a || T = u_T || v_T || out = u || v_t || v_f || v_a */
@@ -72,7 +72,7 @@
    || d (16 x u8) || d' (16 x u8)   [M, carries and e_T are derived by the prover] */
 #define PQZ_TX_WIT_BYTES (6 * PQZ_N + 3 * 32 + 16 + 16)
 
-/* R_TX0 (auditor off, CTR-PQZ-24: no pk_a / v_a, row 5 skipped; P6e D8): header || pk_f || pk_t || T = u_T || v_T
+/* R_TX0 (auditor off, CTR-PQZ-0024: no pk_a / v_a, row 5 skipped; P6e D8): header || pk_f || pk_t || T = u_T || v_T
    || out = u || v_t || v_f */
 #define PQZ_TX0_STMT_BYTES                                                                                             \
     (PQZ_HEADER_BYTES + 2 * PQZ_POLYVEC_BYTES + (PQZ_POLYVEC_BYTES + PQZ_V_BYTES) +                                    \
@@ -81,7 +81,7 @@
    || d' (16 x u8) */
 #define PQZ_TX0_WIT_BYTES (6 * PQZ_N + 2 * 32 + 16 + 16)
 
-/* R_TXS / R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-4, CTR-PQZ-04's split randomness): R_TX / R_TX0 with
+/* R_TXS / R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-0004, CTR-PQZ-0004's split randomness): R_TX / R_TX0 with
    out = u || v_t || v_f || [v_a] || u_f, u_f appended (earlier offsets unchanged). The leg's (r, e1) give u, v_t, [v_a];
    the sender's own (r_f, e1_f) give u_f = A^T r_f + e1_f and v_f. No length of op 1 equals another's. Witness: s_f
    (int8) || e_f (int16) || r (int8) || e1 (int16) || r_f (int8) || e1_f (int16) || e2_t, e2_f, [e2_a] (16 x int16 each)
@@ -145,7 +145,7 @@ int pqz_init(void *arena, size_t arena_len);
 size_t pqz_arena_peak_bytes(void);
 void pqz_arena_peak_reset(void); /* diagnostics: the next pqz_arena_peak_bytes covers the calls that follow */
 
-/* rnd32: 32 bytes of CSPRNG output. The masks are hedged (CTR-PQZ-19): derived from rnd32, a hash of the witness and
+/* rnd32: 32 bytes of CSPRNG output. The masks are hedged (CTR-PQZ-0019): derived from rnd32, a hash of the witness and
    the statement digest, so a repeated rnd32 never repeats masks across witnesses or statements; equal inputs give
    equal proofs (deterministic, the KATs fix rnd32) */
 int pqz_prove(uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *wit, size_t wit_len,
@@ -157,12 +157,12 @@ int pqz_verify(uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *
    the op's first call. Only in builds with PQZ_SV (build.sh default; SV=0 leaves it out, e.g. a wallet's prover). */
 int pqz_verify_fast(uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *proof, size_t proof_len);
 
-/* helpers for tests and clients: the public matrix A (spec CTR-PQZ-03) applied to short vectors */
+/* helpers for tests and clients: the public matrix A (spec CTR-PQZ-0003) applied to short vectors */
 int pqz_keypair_from_secret(const int8_t s[PQZ_N], const int16_t e[PQZ_N], uint8_t pk[PQZ_POLYVEC_BYTES]);
 int pqz_encrypt(const uint8_t *const pks[], unsigned int npk, const uint8_t msgs[][16], const int8_t r[PQZ_N],
                 const int16_t e1[PQZ_N], const int16_t e2[][16], uint8_t u[PQZ_POLYVEC_BYTES],
                 uint8_t vs[][PQZ_V_BYTES]);
-/* CLI-UAL-42 (owner 2026-11-06; core L0 review M7, ARCH-POS-13): the raw decryption (pqz_decrypt_raw*, pqz_dec*: the
+/* CLI-UAL-0042 (owner 2026-11-06; core L0 review M7, ARCH-POS-0013): the raw decryption (pqz_decrypt_raw*, pqz_dec*: the
    centred values, the digits and their noise) is declared only for a translation unit that defines PQZ_HAZMAT before
    this header: the core's own sources, its tests and research tools. The C core is the oracle, not production. */
 #ifdef PQZ_HAZMAT
@@ -196,12 +196,12 @@ int pqz_enc_seed(const uint8_t *const pks[], unsigned int npk, const uint8_t msg
 int pqz_enc_seed_win(const uint8_t *const pks[], unsigned int npk, const uint8_t win[], const uint8_t msgs[][16],
                      const uint8_t seed_enc[32], uint8_t u[PQZ_POLYVEC_BYTES], uint8_t vs[][PQZ_V_BYTES],
                      int8_t r[PQZ_N], int16_t e1[PQZ_N], int16_t e2[][16], unsigned *ctr_used);
-/* R_TXM group seeds (CTR-PQZ-19 extended, P6-ANON D13): group 0 uses seed_enc itself, group g >= 1
+/* R_TXM group seeds (CTR-PQZ-0019 extended, P6-ANON D13): group 0 uses seed_enc itself, group g >= 1
    SHAKE256("SCAAS-PQZ-ENC-GROUP-V1" || seed_enc || be4(g))[0..32); pqz_enc_seed_win then encrypts the group's legs
    (PQZ_TXM_LPG (A) legs per group), then (group 0) pk_f, then the group's auditor copies at windows 0, 1, ... (the
    leg's position in its group), in that order. Pure hashing: no pqz_init needed. */
 void pqz_enc_group_seed(const uint8_t seed_enc[32], unsigned g, uint8_t out[32]);
-/* Opening tokens (spec K3-4, split randomness): the leg seed SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) ||
+/* Opening tokens (spec K3-0004, split randomness): the leg seed SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) ||
    to_ua || pkt_hash)[0..32), pkt_hash = keccak256(pk_t); pqz_enc_seed with recipients pk_t, then pk_a encrypts the
    leg from it, pqz_enc_seed of pk_f alone from seed_enc the sender's own v_f. Pure hashing: no pqz_init needed. */
 void pqz_enc_leg_seed(const uint8_t seed_enc[32], const uint8_t to_ua[32], const uint8_t pkt_hash[32], uint8_t out[32]);

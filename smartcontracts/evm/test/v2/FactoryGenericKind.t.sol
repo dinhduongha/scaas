@@ -16,7 +16,7 @@ import {nid} from "../helpers/Ids.sol";
 import {UID_, normalInit} from "./helpers/V2Fixture.sol";
 import {NoteKind, RosterKind, BadKind, INoteKind, IRosterKind} from "./mocks/GenericKinds.sol";
 
-/// Plan T70 (factory index spec §8; CTR-TOK-28, owner 2026-11-07 with Q7-Q12): generic classes and kinds added by the
+/// Plan T70 (factory index spec §8; CTR-TOK-0028, owner 2026-11-07 with Q7-Q12): generic classes and kinds added by the
 /// registrar with no factory code (`publishClassEnv`, `deployImplementation`, `setClassKindEnabled`), created by anyone
 /// (`createInstance` with the release's typed initializer), indexed under their class. The kinds are test-only mocks
 /// (`test/v2/mocks/GenericKinds.sol`): `NoteKind` (class 4, kind 0, a string), `RosterKind` (class 5, kind 1, a dynamic
@@ -274,7 +274,7 @@ contract FactoryGenericKindTest is Test {
         f.deployImplementation(_id(4, 0, 1), 1, sel, iface, code, abi.encode(uint8(0)), EnvKit.uidOf(address(f))); // positive control
     }
 
-    /// CTR-TOK-30 (owner 2026-11-10): every class's release is module-checked, the generic path too. A release naming a
+    /// CTR-TOK-0030 (owner 2026-11-10): every class's release is module-checked, the generic path too. A release naming a
     /// module outside its env is `ModuleNotPinned`, one that does not answer `modules()` `ModulesUnreadable`; the controls:
     /// the same release on an env that pins its module, and a release with an empty `modules()`.
     function test_generic_modulesChecked() public {

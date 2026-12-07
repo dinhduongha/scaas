@@ -1,4 +1,4 @@
-//! The UA words (CTR-UA-04, -12, -23; UA8-D1), byte-identical to EVM `UAKinds`, over the host's `keccak256`. The typed
+//! The UA words (CTR-UA-0004, -0012, -0023; UA8-D1), byte-identical to EVM `UAKinds`, over the host's `keccak256`. The typed
 //! portable records (typed-signing TS-D1) are in `scaas_ua_common` (the token / mandate / DEX / relay-fee tests register
 //! UAs by them too); the raw UA-8 digests they replace are in `legacy/typed-signing/`.
 use scaas_ua_common::h32;
@@ -107,7 +107,7 @@ pub fn kind_name(env: &Env, kind: u32) -> String {
         0x0132 => "fndsa512",
         0x0133 => "slhdsa128s",
         0x0134 => "mldsa87",
-        0x0135 => "fndsa1024", // CTR-UA-40: named here, refused by `register` until the Soroban round
+        0x0135 => "fndsa1024", // CTR-UA-0040: named here, refused by `register` until the Soroban round
         0x0141 => "zether-bls12381",
         0x0142 => "pqz-mlwe",
         _ => panic_with_error!(env, Error::KindUnknown),
@@ -123,14 +123,14 @@ fn keccak(env: &Env, parts: &[&[u8]]) -> Hash<32> {
     env.crypto().keccak256(&b)
 }
 
-/// CTR-UA-04: `keccak256(TAG(kind) ‖ key_data)`.
+/// CTR-UA-0004: `keccak256(TAG(kind) ‖ key_data)`.
 pub fn ua_of(env: &Env, kind: u32, key_data: &Bytes) -> BytesN<32> {
     let mut b = Bytes::from_array(env, &tag(env, kind));
     b.append(key_data);
     env.crypto().keccak256(&b).into()
 }
 
-/// CTR-UA-12: `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)`.
+/// CTR-UA-0012: `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)`.
 pub fn ua_message(env: &Env, kind: u32, purpose: &BytesN<32>, digest: &BytesN<32>) -> Hash<32> {
     keccak(
         env,
@@ -143,7 +143,7 @@ pub fn ua_message(env: &Env, kind: u32, purpose: &BytesN<32>, digest: &BytesN<32
     )
 }
 
-/// CTR-UA-23: the PQ kinds sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (empty context).
+/// CTR-UA-0023: the PQ kinds sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (empty context).
 pub fn pq_message(env: &Env, kind: u32, ua_msg: &Hash<32>) -> Bytes {
     keccak(env, &[&tag(env, kind), &ua_msg.to_array()]).into()
 }

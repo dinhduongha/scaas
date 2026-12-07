@@ -20,7 +20,7 @@ EVM door-A jobs, `/v1/gateway`, `/v1/ua/register`, the UA record cache, CORS and
 
 ## <a id="auth"></a>1. Auth
 
-<a id="auth"></a><a id="NODE-GW-02"></a>**NODE-GW-02** — **Gateway auth is `none`, `bearer` or `hmac`** (`bearer|hmac` off loopback)
+<a id="auth"></a><a id="NODE-GW-0002"></a>**NODE-GW-0002** — **Gateway auth is `none`, `bearer` or `hmac`** (`bearer|hmac` off loopback)
 (`[modules] gateway_auth = "none" | "bearer" | "hmac"`; secret from `gateway_secret_env`, ≥ 16 bytes). `bearer`:
 `Authorization: Bearer <secret>`, compared in constant time. `hmac`: `X-Scaas-Timestamp` + `X-Scaas-Signature =
 hex(HMAC-SHA256(secret, ts ‖ "." ‖ nonce ‖ "." ‖ METHOD ‖ " " ‖ path?query ‖ "\n" ‖ body))`, clock skew ≤ 300 s,
@@ -29,9 +29,9 @@ method and path are in the signed string, so a signature for one route is useles
 the bind is not loopback** (a config error fails fast). Every decoder of untrusted input (`WireMetaTx::to_sol`, the
 gateway body, job payloads, every family adapter's decoder — BCS/XDR/protobuf/BOC) has `proptest` fuzz tests
 (dev-dependency): no panic, every error is an `Err`. The job API extends the `hmac` mode with per-namespace key ids
-([NODE-JOB-05](job-api.md#NODE-JOB-05)).
+([NODE-JOB-0005](job-api.md#NODE-JOB-0005)).
 
-<a id="NODE-GW-08"></a>**NODE-GW-08** — **A job submission's body cap fits the largest PQZ debit, on every chain** (BUILT, branch
+<a id="NODE-GW-0008"></a>**NODE-GW-0008** — **A job submission's body cap fits the largest PQZ debit, on every chain** (BUILT, branch
 `sdk-complete`; controller call, owner auto-run 2026-11-19, P-T16-8). `POST /v1/op` takes a body of at most **1,310,720 B
 (1.25 MiB)**, `OP_BODY_MAX` in `gateway.rs` and the same figure in scaas-rpc's `node::OP_BODY_MAX`; one byte more is refused
 unread (`413`; scaas-rpc refuses it before sending, `BodyTooLarge`). The figure: a debit's proof and ciphertexts are at most
@@ -43,23 +43,23 @@ Tests: `scaas-node` `op_body_cap_is_the_job_submission_cap`, `hmac_reads_each_ro
 `each_route_refuses_a_body_above_its_cap_unsent`. Before it, a PQZ debit was self-relay only, a breach of "every state-changing
 `mtx*` is relayable".
 
-Limits: body 64 KiB (a job submission's per [NODE-GW-08](#NODE-GW-08); `POST /v1/ua/register` 160 KiB: a PQZL holder registration with its proof and KEM key is ≈ 51–67 KB binary (largest: a PQ `msig` at `n2816-kmax65536`, 66.8 KB), ≈ 103–134 KB as hex, and PQZH proofs of ≈ 187 KB register directly, not through the gateway); a global concurrency limit (`tower`
+Limits: body 64 KiB (a job submission's per [NODE-GW-0008](#NODE-GW-0008); `POST /v1/ua/register` 160 KiB: a PQZL holder registration with its proof and KEM key is ≈ 51–67 KB binary (largest: a PQ `msig` at `n2816-kmax65536`, 66.8 KB), ≈ 103–134 KB as hex, and PQZH proofs of ≈ 187 KB register directly, not through the gateway); a global concurrency limit (`tower`
 `ConcurrencyLimitLayer`, default 32) because every request costs a simulation; a per-IP rate limit at the reverse
 proxy in front of an open gateway ([runbooks.md#production-gates](runbooks.md#production-gates)).
 
 ## 2. CORS
 
-<a id="cors"></a><a id="NODE-GW-04"></a>**NODE-GW-04** — **Gateway CORS only with gateway auth `none`.**
+<a id="cors"></a><a id="NODE-GW-0004"></a>**NODE-GW-0004** — **Gateway CORS only with gateway auth `none`.**
 `[modules] gateway_cors_origins`: exact list, no `*`, no reflection, methods `GET, POST`, header `Content-Type`, no
 credentials, `max_age = 600`. `Config::validate` refuses a non-empty `gateway_cors_origins` when the gateway auth is
 `bearer` or `hmac`: the CORS profile allows only `Content-Type`, so a preflight would refuse `Authorization` and
 `X-Scaas-*` anyway. Browser apps use an unauthenticated gateway behind a host proxy
-([CLI-APP-03](../clients/app.md#CLI-APP-03)).
+([CLI-APP-0003](../clients/app.md#CLI-APP-0003)).
 
 ## <a id="routes"></a>3. Routes
 
-<a id="routes"></a><a id="NODE-GW-05"></a>**NODE-GW-05** — **The gateway announces what it serves, allows exact-origin
-CORS and answers with one error contract.** `GET /v1/gateway` lists the served chains, tokens (per pool token, the fee-0 pool entries it takes, NODE-GW-03), fee recipient, DEX
+<a id="routes"></a><a id="NODE-GW-0005"></a>**NODE-GW-0005** — **The gateway announces what it serves, allows exact-origin
+CORS and answers with one error contract.** `GET /v1/gateway` lists the served chains, tokens (per pool token, the fee-0 pool entries it takes, NODE-GW-0003), fee recipient, DEX
 address, relayer and order policy; without it a client cannot sign a bound DEX order, show the fee recipient, or reach
 the gateway cross-origin. Every gateway route keeps the auth mode, the 64 KiB cap, `gateway_cors_origins` (auth `none`
 only) and the error contract ([errors](#errors)).
@@ -82,29 +82,29 @@ max_open_per_maker, min_ttl_secs, max_ttl_secs}}]}`. `chain` is numeric for EVM 
 `chain_key` is always present. `routes` ⊆ `metatx`, `ops`, `ua-metatx`, `ua-register`, `dex`. `chain_uid` is present
 for chains with a UA registry; clients compare it with the EIP-712 `salt` before signing; UA routes are listed only
 while the [chain binding](#chain-binding) holds. Target (SPECIFIED): `chain_uid` is present for every EVM and Hedera
-chain (every SCaaS domain carries it as `salt`, [NET-ALL-22](../networks/README.md#NET-ALL-22)); `dex.address`
-becomes `dex.addresses`, the chain profile's DEX list ([NET-ALL-24](../networks/README.md#NET-ALL-24)), with the
+chain (every SCaaS domain carries it as `salt`, [NET-ALL-0022](../networks/README.md#NET-ALL-0022)); `dex.address`
+becomes `dex.addresses`, the chain profile's DEX list ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)), with the
 venue's own DEX first; `relayer_fee_policy` disappears (the relayer is paid its share of the signed DEX fee,
 [dex-venue.md#trade-orders](dex-venue.md#trade-orders)). A client checks both against its **own** pinned profile,
-never against this answer alone ([CLI-SGN-33](../clients/signers-clientkeys.md#CLI-SGN-33),
-[CLI-SGN-35](../clients/signers-clientkeys.md#CLI-SGN-35)).
+never against this answer alone ([CLI-SGN-0033](../clients/signers-clientkeys.md#CLI-SGN-0033),
+[CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035)).
 
 Unlike the job API, gateway doors **simulate before INSERT**. An accepted item is a `~gateway` job (origin key = node
-digest = `intent_id`, [NODE-JOB-02](job-api.md#NODE-JOB-02); intake steps 3, 6 and 7a–7c and the in-transaction
+digest = `intent_id`, [NODE-JOB-0002](job-api.md#NODE-JOB-0002); intake steps 3, 6 and 7a–7c and the in-transaction
 authority re-check of [job-api.md#intake](job-api.md#intake) apply) answered `202 {"status": "queued", "intent_id"}`.
 A duplicate returns `200` with the stored state (idempotent). (SPECIFIED, with the durable EVM door.) For a proof-carrying PQZ entry whose highest-generation row is `dead`, the
-post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-22](job-api.md#NODE-JOB-22));
+post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-0022](job-api.md#NODE-JOB-0022));
 `GET /v1/intents/{intent_id}`
 answers the highest generation's row.
 
 | Route | Body / answer | Accept checks, in order |
 |---|---|---|
 | `GET /v1/gateway` | above | — |
-| `POST /v1/op {chain, op}` (EVM, typed-signing N1; the merged entries ua-mtx-merge T15) | `202 {"status":"queued"}` | `op` = one `mtx*` [named entry](job-api.md#named-entries) on a **registered token**, or one of the six `PqChat` topic records on a class-3 instance ([NODE-GW-09](#NODE-GW-09)), or on a pool token one pool entry of NODE-GW-03's list (unsigned, or a Zether signed entry) or one dependent group of them ([NODE-GW-03](#NODE-GW-03), SPECIFIED): the merged entries with `auth` a `UASig` ([CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)) and the address ones left (the wraps, `signature` 65–2048 bytes by `sig_bytes`); `token not served` otherwise, zero simulations: the factory, the registry, a DEX, a wallet, a relay fee and a router op are jobs of a namespace with the grant, never door A; parse; expiry (`expired`); the guard with its signature pre-check (none for a Zether signed pool entry, left to the token and the intake simulation, controller call 69), a derived `from` or `to` needing the token's UA ledger (`FEATURE_UNSUPPORTED` at `registry() == 0`); the simulation; the typed digest as the in-flight key, computed locally. Test: `op_door_takes_a_merged_entry_with_uasig` |
-| `POST /v1/metatx {chain, token, contract?, …}` (an address `MetaTransfer`) | `400` | no token and no mandate wallet has that entry since the merge ([CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)): a served token or `contract = wallet` ⇒ `OP_KIND_MISMATCH` by name, pointing at `/v1/ua-metatx` and `/v1/op`; any other token ⇒ `token not served`; the rest of the body is never read. Tests: `metatx_door_refuses_a_token_by_name`, `metatx_door_refuses_a_mandate_wallet_by_name` |
+| `POST /v1/op {chain, op}` (EVM, typed-signing N1; the merged entries ua-mtx-merge T15) | `202 {"status":"queued"}` | `op` = one `mtx*` [named entry](job-api.md#named-entries) on a **registered token**, or one of the six `PqChat` topic records on a class-3 instance ([NODE-GW-0009](#NODE-GW-0009)), or on a pool token one pool entry of NODE-GW-0003's list (unsigned, or a Zether signed entry) or one dependent group of them ([NODE-GW-0003](#NODE-GW-0003), SPECIFIED): the merged entries with `auth` a `UASig` ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)) and the address ones left (the wraps, `signature` 65–2048 bytes by `sig_bytes`); `token not served` otherwise, zero simulations: the factory, the registry, a DEX, a wallet, a relay fee and a router op are jobs of a namespace with the grant, never door A; parse; expiry (`expired`); the guard with its signature pre-check (none for a Zether signed pool entry, left to the token and the intake simulation, controller call 69), a derived `from` or `to` needing the token's UA ledger (`FEATURE_UNSUPPORTED` at `registry() == 0`); the simulation; the typed digest as the in-flight key, computed locally. Test: `op_door_takes_a_merged_entry_with_uasig` |
+| `POST /v1/metatx {chain, token, contract?, …}` (an address `MetaTransfer`) | `400` | no token and no mandate wallet has that entry since the merge ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)): a served token or `contract = wallet` ⇒ `OP_KIND_MISMATCH` by name, pointing at `/v1/ua-metatx` and `/v1/op`; any other token ⇒ `token not served`; the rest of the body is never read. Tests: `metatx_door_refuses_a_token_by_name`, `metatx_door_refuses_a_mandate_wallet_by_name` |
 | `POST /v1/ops {chain, op}` | `op` = the job API `signed_op` payload; `202 {"status": "queued", "intent_id": "<digest hex>"}` | below |
-| `POST /v1/ua-metatx {chain, token, contract?, struct?, m: WireUAMetaTransfer, auth}` (BUILT, ua-mtx-merge T15) | `202 {"status":"queued"}` | the job API's `ua_metatx` struct job with the same checks: token served; `m` a `UAMetaTransfer` on ids and `auth` its `UASig`, relayed as `mtxExecuteTransfer` (any `entryRef`, no `PayMeta`: a pay with its metadata is the entry `mtxPay` on `/v1/op`); `struct = call` and a `data` field refused `HEX_DATA_REFUSED`; normalization ([NODE-LANE-10](submit-lanes.md#NODE-LANE-10)); expiry; the guard: a derived `from` or `to` needs `registry() ≠ 0` (`FEATURE_UNSUPPORTED`), an all-native transfer runs at `registry() == 0`; the simulation; the typed digest, computed locally. Tests: `ua_metatx_door_runs_an_eoa_at_registry_zero`, `ua_metatx_door_refuses_a_derived_side_at_registry_zero_by_name`. SPECIFIED: the registry-record read of a derived `from` (`from >> 160 ≠ 0`; [UA record cache](#ua-cache), `UA_NOT_REGISTERED`) and the local verify of cheap kinds ([NODE-GSP-15](gossip.md#NODE-GSP-15)) |
-| `POST /v1/ua/register {chain, entry, …args}` (the [CTR-UA-36](../contracts/accounts.md#CTR-UA-36) arguments as named fields, the shape of clientkeys `registrationArgs`: `{chain, entry, kind?, keyData? \| structure? \| key?, attrs: {pqzKey?: 0x…, pqzPopHash?: 0x…, kem?: {scheme: n, mlkemEk: 0x…, x25519: 0x…}, kemPkHash?: 0x…, paymentKems: [{family: n, version: "n", kem: {scheme, mlkemEk, x25519}, sig: {keyData, signature, members}}]}, pop, pqzPop?: 0x…}`; the PQZ and KEM attributes only for a PQ holder, [CTR-UA-16](../contracts/accounts.md#CTR-UA-16), [CTR-UA-32](../contracts/accounts.md#CTR-UA-32); `paymentKems` (owner 2026-12-02; required, `[]` for none) with the bounds and checks of the job's field, stated once in [job-api.md](job-api.md#named-entries): at most 256 entries, each bounded as `setPaymentKemKey`'s arguments, everything else the registry's check (ZAP-54 of the Zether anonymity design); `pqzPop` may be omitted and given later by a `storePqzPop` call job) | `call` job to `chain.ua_registry` ([NODE-GW-03](#NODE-GW-03)) with the entry's selector; a PQ registration whose full-call estimate exceeds min(block gas limit, relayer cap) is relayed split: `register` without the proof, then `storePqzPop`; with payment KEM entries, `register` without them, then one `setPaymentKemKey` per entry (SPECIFIED) | id recomputed, `>> 160 ≠ 0`; not registered (`UA_ALREADY_REGISTERED`, `UA_KEY_IN_USE`); the node recomputes `h = keccak256(GROUP(pqz-mlwe) ‖ pqzKey)` and the KEM record hash and verifies the PoP of cheap kinds over the portable `registrationDigest` ([CTR-UA-07](../contracts/accounts.md#CTR-UA-07): no `chain_uid` in it); it never verifies `R_REG` locally (simulation does); body limit 160 KiB; per-chain registration quota |
+| `POST /v1/ua-metatx {chain, token, contract?, struct?, m: WireUAMetaTransfer, auth}` (BUILT, ua-mtx-merge T15) | `202 {"status":"queued"}` | the job API's `ua_metatx` struct job with the same checks: token served; `m` a `UAMetaTransfer` on ids and `auth` its `UASig`, relayed as `mtxExecuteTransfer` (any `entryRef`, no `PayMeta`: a pay with its metadata is the entry `mtxPay` on `/v1/op`); `struct = call` and a `data` field refused `HEX_DATA_REFUSED`; normalization ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)); expiry; the guard: a derived `from` or `to` needs `registry() ≠ 0` (`FEATURE_UNSUPPORTED`), an all-native transfer runs at `registry() == 0`; the simulation; the typed digest, computed locally. Tests: `ua_metatx_door_runs_an_eoa_at_registry_zero`, `ua_metatx_door_refuses_a_derived_side_at_registry_zero_by_name`. SPECIFIED: the registry-record read of a derived `from` (`from >> 160 ≠ 0`; [UA record cache](#ua-cache), `UA_NOT_REGISTERED`) and the local verify of cheap kinds ([NODE-GSP-0015](gossip.md#NODE-GSP-0015)) |
+| `POST /v1/ua/register {chain, entry, …args}` (the [CTR-UA-0036](../contracts/accounts.md#CTR-UA-0036) arguments as named fields, the shape of clientkeys `registrationArgs`: `{chain, entry, kind?, keyData? \| structure? \| key?, attrs: {pqzKey?: 0x…, pqzPopHash?: 0x…, kem?: {scheme: n, mlkemEk: 0x…, x25519: 0x…}, kemPkHash?: 0x…, paymentKems: [{family: n, version: "n", kem: {scheme, mlkemEk, x25519}, sig: {keyData, signature, members}}]}, pop, pqzPop?: 0x…}`; the PQZ and KEM attributes only for a PQ holder, [CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016), [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032); `paymentKems` (owner 2026-12-02; required, `[]` for none) with the bounds and checks of the job's field, stated once in [job-api.md](job-api.md#named-entries): at most 256 entries, each bounded as `setPaymentKemKey`'s arguments, everything else the registry's check (ZAP-0054 of the Zether anonymity design); `pqzPop` may be omitted and given later by a `storePqzPop` call job) | `call` job to `chain.ua_registry` ([NODE-GW-0003](#NODE-GW-0003)) with the entry's selector; a PQ registration whose full-call estimate exceeds min(block gas limit, relayer cap) is relayed split: `register` without the proof, then `storePqzPop`; with payment KEM entries, `register` without them, then one `setPaymentKemKey` per entry (SPECIFIED) | id recomputed, `>> 160 ≠ 0`; not registered (`UA_ALREADY_REGISTERED`, `UA_KEY_IN_USE`); the node recomputes `h = keccak256(GROUP(pqz-mlwe) ‖ pqzKey)` and the KEM record hash and verifies the PoP of cheap kinds over the portable `registrationDigest` ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007): no `chain_uid` in it); it never verifies `R_REG` locally (simulation does); body limit 160 KiB; per-chain registration quota |
 | `GET /v1/intents/{intent_id}` (BUILT for `/v1/ops` rows, plan T28; `consumed_kind` SPECIFIED) | the `~gateway` job: `{"intent_id", "state", "consumed_kind"?, "tx_hash"?, "updated_at"}` | **only for gateway-origin rows**: rows from peers or from the job API (incl. private-chain intents) answer 404, the same as unknown or expired ids |
 | `POST /v1/dex/orders`, `…/cancel`, `…/cancel-all`; `GET /v1/dex/{markets,depth,trades,ticker,orders}` (`GET /v1/dex/orders?maker=`), `GET /v1/dex/exchanges/{ref}` (SPECIFIED) | [dex-venue.md#routes](dex-venue.md#routes) | managed markets add `NOT_ELIGIBLE {reason}`, `UNBOUND_FORBIDDEN`, `FEE_FORBIDDEN`, `PAUSED`, `ATTESTATION_SHORTER`; mesh `route_order` ⇒ `MANAGED_LOCAL` ([dex-venue.md#managed-markets](dex-venue.md#managed-markets)) |
 | `GET /v1/dex/depth?scope=network`, `GET /v1/dex/homes` | network depth and DEX homes ([dex-venue.md#gossip](dex-venue.md#gossip)) | — |
@@ -158,20 +158,20 @@ In words:
 4. The token or asset is registered (`TOKEN_NOT_SERVED`).
 5. `now < valid_until ≤ now + max_valid_for_secs` (`EXPIRED`).
 6. The family signature verify, where the node has one (`BAD_SIGNATURE`). A verifier that returns `None` (the key is
-   not the payer's) goes on to simulation, which arbitrates ([NET-ALL-14](../networks/README.md#NET-ALL-14)).
+   not the payer's) goes on to simulation, which arbitrates ([NET-ALL-0014](../networks/README.md#NET-ALL-0014)).
 7. A bound relayer must be a lane of the chain (`RELAYER_NOT_OURS`).
 8. Simulation (`SIMULATION_REVERT`).
 9. INSERT a `signed_op` job in `~gateway`, origin key = digest (G2 durable).
 
 `BAD_PAYLOAD` is `400` at steps 2 and 3 (`payload_refused`) and `422` at steps 6 to 8 (a build refusal that keeps its code).
 
-Soroban: accepted with its named `payload` ([job-api.md](job-api.md#soroban-signed-op)), never published on the mesh ([NODE-MESH-07](mesh.md#NODE-MESH-07)). GRAM: `attach_nanoton` is the
+Soroban: accepted with its named `payload` ([job-api.md](job-api.md#soroban-signed-op)), never published on the mesh ([NODE-MESH-0007](mesh.md#NODE-MESH-0007)). GRAM: `attach_nanoton` is the
 node's. Limits: 64 KiB body (a body nested past serde_json's depth limit is refused at parse), the per-chain breaker
-(`BREAKER_OPEN`) and the gateway concurrency limit. Errors follow [NODE-GW-06](#NODE-GW-06) (`{error, code, detail}`).
+(`BREAKER_OPEN`) and the gateway concurrency limit. Errors follow [NODE-GW-0006](#NODE-GW-0006) (`{error, code, detail}`).
 
 As built (plan T28): the chain is the family's chain key (`sui:testnet`); Hedera is not served here (its EVM side is
 `/v1/op`'s). **GRAM is refused by name**, `FAMILY_NOT_SUPPORTED`, before any other check, until the node half of the
-forward cap is in code ([NET-TON-14](../networks/ton.md#NET-TON-14), blocking). Step 3's digest is the family adapter's
+forward cap is in code ([NET-TON-0014](../networks/ton.md#NET-TON-0014), blocking). Step 3's digest is the family adapter's
 `ChainAdapter::ops_digest`, never the client's `op.digest`: Soroban rebuilds the bytes its subject signed (`sha256` of the
 main entry's `HashIdPreimage::SorobanAuthorization` on the chain's network id) and that digest is the intent id, the origin
 key, the G2 key and the duplicate check's; the client's `op.digest` is compared with it and not stored. Every other family is
@@ -180,10 +180,10 @@ refused by name, `FAMILY_NOT_SUPPORTED`, until its node computes the digest (its
 took the client's field, so step 3's comparison could not fail and the intent was client-chosen). Step 4 reads the chain's registered tokens
 in the family's canonical form (refreshed every 30 s; none while the chain is paused). Steps 6–8 are the lane's own build on
 lane 0 (build and simulation, as the lane runs it again at lease): a refusal starting `BAD_SIGNATURE`, `RELAYER_NOT_OURS`,
-`TOKEN_NOT_SERVED` or `BAD_PAYLOAD` (a JSON copy that differs from the signed field, [NODE-LANE-16](submit-lanes.md#NODE-LANE-16)) keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
+`TOKEN_NOT_SERVED` or `BAD_PAYLOAD` (a JSON copy that differs from the signed field, [NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016)) keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
 9 inserts the `signed_op` row in `~gateway` (origin `gateway/gateway/<digest>`, `bus_scope = restricted`); a second
 submission of the same op answers `200` with the stored state. (SPECIFIED, with the durable EVM door.) For a proof-carrying PQZ entry whose highest-generation row is `dead`, the
-post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-22](job-api.md#NODE-JOB-22));
+post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-0022](job-api.md#NODE-JOB-0022));
 `GET /v1/intents/{intent_id}`
 answers the highest generation's row. The family's lanes take these rows through the same calls as
 the pull path (poll, claim = the store's `queued → leased` CAS by the lane's label, report = the store's transition, restart
@@ -191,15 +191,15 @@ recovery from the lane's live rows); on the lane a row's job id is `-uid`. The E
 feed the EVM submitter's in-memory `mpsc` (Transitional (BUILT): that work is not journaled and has no digest guard until it
 becomes a `~gateway` job).
 
-<a id="NODE-GW-09"></a>**NODE-GW-09** — **Door A takes the six signed `PqChat` topic records** (owner 2026-11-27,
-[CLI-PQC-18](../decisions.md#CLI-PQC-18) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`
+<a id="NODE-GW-0009"></a>**NODE-GW-0009** — **Door A takes the six signed `PqChat` topic records** (owner 2026-11-27,
+[CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`
 takes an `op` with `contract: "pqchat"` and the entry `createTopic`, `updateTopic`, `setTopicWriter`, `postEntry`, `editEntry` or
 `voteEntry` (each a record with its `UASig`, the job API's [PqChat call](job-api.md#pqchat-calls) form, `validUntil` required)
 besides a registered token's entries: the intake below, then the guard's `pqchat` rule on the target (a contract the chain's
 `token_factory` lists as class 3 with a release, else `CALL_TARGET_REFUSED`), then the simulation, then the queue, as every
 door-A request. Every other `PqChat` write (a session, an epoch, an exit, a message, a tree write, the unsigned writes) stays a
 job of a namespace with the grant (`token not served` at this door, nothing read). **Intake** (the review of 2026-11-28, C-1 =
-E-3, C-2; NODE-GW-01 (c) and (d) for these records): the operator's switch `params.relay_pqchat_topics` (a bool; default
+E-3, C-2; NODE-GW-0001 (c) and (d) for these records): the operator's switch `params.relay_pqchat_topics` (a bool; default
 `true` on a `private` chain, `false` on a `public` one, where a fee-0 door-A intent needs the operator's word;
 `PQCHAT_TOPICS_NOT_RELAYED`), the signing key's hourly bucket `params.pqchat_topics_per_hour` (default 60, counted per
 `sig.keyData`, a single key's UA being its hash; `PQCHAT_TOPICS_RATE`), and a call already queued this hour answered `200
@@ -210,13 +210,13 @@ answered queued once; the thirteen other `PqChat` writes refused unread; an unli
 off, a `public` chain by default, a key past its bucket refused, another key taken; nothing queued on a refusal). Clients: the
 SDK's `AppCore::relay_app_call` ([scaas-sdk.md](../clients/scaas-sdk.md)).
 
-<a id="ua-register"></a><a id="NODE-GW-03"></a>**NODE-GW-03** — **Gateway `call` jobs exist only for the UA
+<a id="ua-register"></a><a id="NODE-GW-0003"></a>**NODE-GW-0003** — **Gateway `call` jobs exist only for the UA
 registry's writes and the pool entries listed below.** `POST /v1/op` takes a registered token's signed `mtx*` entries
-(typed-signing N1), the six signed `PqChat` topic records of [NODE-GW-09](#NODE-GW-09) and, on a pool token, the
+(typed-signing N1), the six signed `PqChat` topic records of [NODE-GW-0009](#NODE-GW-0009) and, on a pool token, the
 pool entries below (unsigned, and the Zether design's signed ones, controller call 69); no other `call` job. Gateway `call` jobs in `~gateway` go only to the chain's `ua_registry` (node config `[[chains]] ua_registry`), for the
-writes of [CTR-UA-36](../contracts/accounts.md#CTR-UA-36): `register` (`0xb0f5a5a1`), `registerMsig` (`0x0d379d6f`), `registerWebAuthn` (`0x4fabfcbe`), `registerMuSig2` (`0x0839f58c`),
-`registerFrost` (`0x58c49db0`), `registerBlsMulti` (`0x8af5d800`), `setKemKey` (`0x6a3318f9`), `storePqzPop` (`0x9f7be2a3`), `setPqzKey` (`0xbd97b6a1`) and `acceptMembership` (`0x2c1ac986`, [CTR-UA-37](../contracts/accounts.md#CTR-UA-37)), and since 3ze `updateMsig` (`0x533f2d73`, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)), and with the payment KEM record's registry release `setPaymentKemKey` (`0x3cbc8a46`, from the signature the Zether anonymity design's ZAP-54 states; the PQZ design's PQP-80 takes it with family 2; the job row BUILT, plan 2026-12-05-pqz-anonymity-l2 Task 25a, review X-8) and beside it `setPaymentRequest` (`0x55904983`, from the canonical signature ZAP-54 states; the published payment request; the job row BUILT, plan 2026-12-05-pqz-anonymity-l2 Task 25b, owner 2026-12-02); with that release `UAAttrs` gains `paymentKems` (the payment KEM entry at registration, owner 2026-12-02; the field, the six selectors above, the rows and the topic BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 Task 25c, [CTR-UA-75](../contracts/accounts.md#CTR-UA-75); earlier `register` `0x4e229efb`, `registerMsig` `0x61947129`, `registerWebAuthn` `0xee03a1fe`, `registerMuSig2` `0xe1eddcdf`, `registerFrost` `0x7bd63410`, `registerBlsMulti` `0x5f0c0ad6`), so the six registration entries moved, the call-table, the `PLAIN` (`REG`) rows of `typed.rs`, `guard.rs`'s registry rule and `selector_audit/` with them, equal to the contract both ways (the earlier values are not kept: a registry of an earlier release is no target of that release, ZAP-54), and `UARegistered`'s topic 0 moves (ZAP-54 states both values), so the indexer's filter (`indexer.rs`, `abi.rs`) moves too (the O4 review's fifth round); operator note (the same round): with private receiving on by default a registration carries two payment KEM entries, each ≈ 2.5 M of state plus its signature by SSTORE2 (≈ 1,530 a byte) and its verify, so a classical UA's registration grows from ≈ 1.3–2.0 M to ≈ 7–8 M and a cached-path `mldsa65` one by ≈ 27.7 M (ZAP-54's §10 rows), and a split adds up to two `setPaymentKemKey` jobs per registration; the per-chain registration quota and a registration sponsor policy count a registration with the follow-up jobs the node's own split creates from one `POST /v1/ua/register` as one; a `setPaymentKemKey` that arrives as its own job is counted and priced by its own row (the sixth round; [sponsorship.md](sponsorship.md)) — all relayable by anyone, gasless, no fee
-([CTR-UA-31](../contracts/accounts.md#CTR-UA-31)); `POST /v1/ua/register` builds the entry's calldata from the checked body, as the plain rows of [the table](job-api.md#named-entries) do. A relayed PQ registration whose `eth_estimateGas`
+writes of [CTR-UA-0036](../contracts/accounts.md#CTR-UA-0036): `register` (`0xb0f5a5a1`), `registerMsig` (`0x0d379d6f`), `registerWebAuthn` (`0x4fabfcbe`), `registerMuSig2` (`0x0839f58c`),
+`registerFrost` (`0x58c49db0`), `registerBlsMulti` (`0x8af5d800`), `setKemKey` (`0x6a3318f9`), `storePqzPop` (`0x9f7be2a3`), `setPqzKey` (`0xbd97b6a1`) and `acceptMembership` (`0x2c1ac986`, [CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037)), and since 3ze `updateMsig` (`0x533f2d73`, [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)), and with the payment KEM record's registry release `setPaymentKemKey` (`0x3cbc8a46`, from the signature the Zether anonymity design's ZAP-0054 states; the PQZ design's PQP-0080 takes it with family 2; the job row BUILT, plan 2026-12-05-pqz-anonymity-l2 Task 25a, review X-8) and beside it `setPaymentRequest` (`0x55904983`, from the canonical signature ZAP-0054 states; the published payment request; the job row BUILT, plan 2026-12-05-pqz-anonymity-l2 Task 25b, owner 2026-12-02); with that release `UAAttrs` gains `paymentKems` (the payment KEM entry at registration, owner 2026-12-02; the field, the six selectors above, the rows and the topic BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 Task 25c, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075); earlier `register` `0x4e229efb`, `registerMsig` `0x61947129`, `registerWebAuthn` `0xee03a1fe`, `registerMuSig2` `0xe1eddcdf`, `registerFrost` `0x7bd63410`, `registerBlsMulti` `0x5f0c0ad6`), so the six registration entries moved, the call-table, the `PLAIN` (`REG`) rows of `typed.rs`, `guard.rs`'s registry rule and `selector_audit/` with them, equal to the contract both ways (the earlier values are not kept: a registry of an earlier release is no target of that release, ZAP-0054), and `UARegistered`'s topic 0 moves (ZAP-0054 states both values), so the indexer's filter (`indexer.rs`, `abi.rs`) moves too (the O4 review's fifth round); operator note (the same round): with private receiving on by default a registration carries two payment KEM entries, each ≈ 2.5 M of state plus its signature by SSTORE2 (≈ 1,530 a byte) and its verify, so a classical UA's registration grows from ≈ 1.3–2.0 M to ≈ 7–8 M and a cached-path `mldsa65` one by ≈ 27.7 M (ZAP-0054's §10 rows), and a split adds up to two `setPaymentKemKey` jobs per registration; the per-chain registration quota and a registration sponsor policy count a registration with the follow-up jobs the node's own split creates from one `POST /v1/ua/register` as one; a `setPaymentKemKey` that arrives as its own job is counted and priced by its own row (the sixth round; [sponsorship.md](sponsorship.md)) — all relayable by anyone, gasless, no fee
+([CTR-UA-0031](../contracts/accounts.md#CTR-UA-0031)); `POST /v1/ua/register` builds the entry's calldata from the checked body, as the plain rows of [the table](job-api.md#named-entries) do. A relayed PQ registration whose `eth_estimateGas`
 of the full call exceeds min(block gas limit, relayer per-transaction cap) is split: `register` without `pqzPop`, then
 `storePqzPop` (the SCaaS testnet: 200 M block, relayer cap `max_gas_per_tx` 64 M, so every PQ registration with its
 proof, 84.7–108.9 M, is relayed split there). Owner 2026-10-30, ruling R-node: the node relays every registry write (call
@@ -225,9 +225,9 @@ send register without pqzPop, then storePqzPop`; one with payment KEM entries ov
 `setPaymentKemKey`, `setPaymentRequest` and the `paymentKems` field in plan 2026-12-05-pqz-anonymity-l2 Tasks 25a-25c),
 and the refusal for a proof over the cap; **this route and the sponsor policy are not built** (no gateway route, no sponsor-policy code;
 `TODO.md`), so relaying goes through job-API `call` jobs today (`op` with the entry and named `args`). It is a gateway
-capability, not an `allow_call` grant ("gateway capability, not a namespace grant") ([NODE-JOB-09](job-api.md#NODE-JOB-09) is unchanged for namespaces);
+capability, not an `allow_call` grant ("gateway capability, not a namespace grant") ([NODE-JOB-0009](job-api.md#NODE-JOB-0009) is unchanged for namespaces);
 `job_live_call` dedupes retries; every registration lives in `~gateway`, so the per-namespace index
-([NODE-JOB-13](job-api.md#NODE-JOB-13)) dedupes them node-wide. Sponsored registration spam is bounded by the per-chain
+([NODE-JOB-0013](job-api.md#NODE-JOB-0013)) dedupes them node-wide. Sponsored registration spam is bounded by the per-chain
 registration quota and the sponsor budget; the one `~gateway` `call` sponsor policy shape allowed is `contract =
 chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the writes above, `max_tx_per_payer_hour = 0`
 ([sponsorship.md#admin](sponsorship.md#admin)). The universal-account migration uses this route
@@ -236,35 +236,35 @@ chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the wr
 **Unsigned pool entries at door A** (controller call 65, the owner may override; the anonymity SDK review's X-1, X-2;
 Status: **SPECIFIED**, the node's pool round, nothing built). On a registered token with the pool property,
 `POST /v1/op` takes the pool entries that carry no signer as `call` jobs in `~gateway`, on
-[NODE-JOB-30](job-api.md#NODE-JOB-30)'s wire rows: the PQZ design's step 2 `mtxPoolDepositComplete`,
+[NODE-JOB-0030](job-api.md#NODE-JOB-0030)'s wire rows: the PQZ design's step 2 `mtxPoolDepositComplete`,
 `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` and `mtxPoolLink`
-(its PQP-124), and the Zether design's `mtxPoolWithdraw` and `mtxPoolWithdrawHidden` (its ZAP-84); and the Zether
+(its PQP-0124), and the Zether design's `mtxPoolWithdraw` and `mtxPoolWithdrawHidden` (its ZAP-0084); and the Zether
 design's signed pool entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`,
-ZAP-84: a direct call carrying its signer's signature, which the token checks; a Zether UA need not hold a native key;
+ZAP-0084: a direct call carrying its signer's signature, which the token checks; a Zether UA need not hold a native key;
 controller call 69 of the anonymity specs): the hidden deposit pays this node when its `t.beneficiaryUA` is this node's fee
-recipient and its inner fee meets the quote, the fee-0 ones under NODE-GW-01's fee-0 rule. An end-user SDK has
-no job API (NODE-ADM-06), and a wallet that has no native account, or does not want its account tied to the withdrawal (a self-relay is
+recipient and its inner fee meets the quote, the fee-0 ones under NODE-GW-0001's fee-0 rule. An end-user SDK has
+no job API (NODE-ADM-0006), and a wallet that has no native account, or does not want its account tied to the withdrawal (a self-relay is
 allowed, the wallet's choice), uses this door: it is the anonymous spend's
 door. The proof is the authority for an unsigned entry; a Zether signed entry's signature is left to the token and the intake
-simulation (the node pre-checks no Zether signature). The checks, in order, each NODE-JOB-30's rule:
+simulation (the node pre-checks no Zether signature). The checks, in order, each NODE-JOB-0030's rule:
 the named fields parsed and bounded (`HEX_ARGS_REFUSED`); the job pays this node, the entry's bound `relayer` naming it
 (PQZ: one of this chain's lane addresses, the only sender the token accepts, else `RELAYER_NOT_OURS`; Zether: this
 node's fee recipient, `relayer` binding no sender) and its fee (`fee`, `feeB`, `feeL` by entry) at or above the node's
-quote (`POOL_FEE_BELOW_QUOTE`); PQZ step 2, which names neither, under [NODE-GW-01](#NODE-GW-01)'s fee-0 rule (a
+quote (`POOL_FEE_BELOW_QUOTE`); PQZ step 2, which names neither, under [NODE-GW-0001](#NODE-GW-0001)'s fee-0 rule (a
 `private` chain takes it, a `public` one only under a matching sponsor policy); admission per operation
 (`POOL_NOT_ADMITTED`); the `~gateway` namespace's proof-work budget (`pool_work_per_minute`), a unit reserved for the intake
-simulation (none left: `QUOTA`, nothing simulated), which bounds junk proofs where NODE-GW-01 (d)'s per-`from` bucket
+simulation (none left: `QUOTA`, nothing simulated), which bounds junk proofs where NODE-GW-0001 (d)'s per-`from` bucket
 cannot (an unsigned entry names no `from`); the simulation, a revert refused by
 name (`POOL_ROOT_STALE` for `UnknownRoot` / `UnknownAspRoot`, else `SIMULATION_REVERT`); the queue. A dependent group of
-[NODE-JOB-32](job-api.md#NODE-JOB-32) (a withdraw or step A with its link, a step A with its step B) arrives in one
-body, `op` the parent and `children` its dependants in chain order, read within NODE-JOB-32's group cap and inserted
+[NODE-JOB-0032](job-api.md#NODE-JOB-0032) (a withdraw or step A with its link, a step A with its step B) arrives in one
+body, `op` the parent and `children` its dependants in chain order, read within NODE-JOB-0032's group cap and inserted
 all or none; on a link token a withdraw or step A without its link pays nothing and is refused
 (`POOL_FEE_BELOW_QUOTE`). A PQZ entry on an `OFFCHAIN` token carries its `pqz_verdict`
-([NODE-JOB-34](job-api.md#NODE-JOB-34)): the node renews a `poolNoteOut` verdict on its own lane key, never a step
-2's, to which no namespace of the depositor can attach a request ([NODE-JOB-35](job-api.md#NODE-JOB-35)), so the SDK
+([NODE-JOB-0034](job-api.md#NODE-JOB-0034)): the node renews a `poolNoteOut` verdict on its own lane key, never a step
+2's, to which no namespace of the depositor can attach a request ([NODE-JOB-0035](job-api.md#NODE-JOB-0035)), so the SDK
 submits a door-A step 2 again with a fresh verdict once its own stops being usable. The PQZ design's signed pool entries (its
 deposits, ragequit, ASP root) and both designs' exclusions stay jobs of a namespace with the grant (the PQZ ones have
-their `UAEnvelope` twins on the ordinary signed door). `GET /v1/gateway` (NODE-GW-05) lists, per pool token, whether
+their `UAEnvelope` twins on the ordinary signed door). `GET /v1/gateway` (NODE-GW-0005) lists, per pool token, whether
 this gateway takes the fee-0 entries (PQZ step 2, the Zether fee-0 signed entries) under its fee-0 rule (controller call 69). Never on the mesh.
 Pins (build tests): a PQZ withdraw bound to this node's lane at its quote queued, the same bound to another address
 `RELAYER_NOT_OURS` and one below the quote `POOL_FEE_BELOW_QUOTE`, zero sends each; a Zether withdraw whose `relayer`
@@ -283,9 +283,9 @@ keys; lane keys are unaffected.
 
 ### <a id="chain-binding"></a>3.2 Chain binding
 
-<a id="chain-binding"></a><a id="NODE-GW-07"></a>**NODE-GW-07** — **Every SCaaS contract the node relays for is bound
+<a id="chain-binding"></a><a id="NODE-GW-0007"></a>**NODE-GW-0007** — **Every SCaaS contract the node relays for is bound
 to the chain's `chain_uid`.** Status: **SPECIFIED**. At chain activation, at every start and on every RPC (re)connect, the node checks that the word derived from the RPC's genesis
-block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) and its chain id ([NET-ALL-22](../networks/README.md#NET-ALL-22);
+block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) and its chain id ([NET-ALL-0022](../networks/README.md#NET-ALL-0022);
 the derived word BUILT 2026-12-02) equals `chain.chain_uid`, and that every
 registered SCaaS contract of the chain has code and a `chainUid()` equal to `chain.chain_uid`: each registered token
 implementation and the factory, every `chain_contract` row (DEX, account factory, tender, role-holder contracts that
@@ -294,9 +294,9 @@ sign with a SCaaS domain) and `ua_registry`.
 A token clone needs no own check — it runs its implementation's code and
 the factory registers only implementations whose `chainUid()` equals its own. Contracts deployed per user —
 `MandateWallet`, `SmartKeyAccount` — are read once before the node relays anything for them (cached; a mismatch ⇒
-`403 CALL_TARGET_REFUSED`, [NODE-JOB-19](job-api.md#NODE-JOB-19)). Non-EVM families compare the family's network id
+`403 CALL_TARGET_REFUSED`, [NODE-JOB-0019](job-api.md#NODE-JOB-0019)). Non-EVM families compare the family's network id
 where the RPC exposes it (Soroban network id, Solana genesis hash), else trust the profile constant
-([NET-ALL-22](../networks/README.md#NET-ALL-22)); the node derives no non-EVM `chain_uid` (PLANNED with `GET /v1/gateway`,
+([NET-ALL-0022](../networks/README.md#NET-ALL-0022)); the node derives no non-EVM `chain_uid` (PLANNED with `GET /v1/gateway`,
 which for a non-EVM chain announces the profile's `chain_uid` when the profile sets one). The word is derived with the
 configured chain id, which the endpoint's `eth_chainId` must equal first. A mismatch of the derived word or of a chain-wide contract holds the
 chain (readiness reason `chain_uid mismatch`, as `finality violated`): nothing is leased, UA routes answer
@@ -319,7 +319,7 @@ keeps the raw hash is refused by name (`CHAIN_UID_RAW`, [ops.md](ops.md#operator
 ### <a id="eip-7702"></a>3.3 EIP-7702
 
 <a id="eip-7702"></a>An EIP-7702 delegated `from` (code `0xef0100 ‖ address`) is an EOA: only its own key's ECDSA
-counts, never ERC-1271 through its delegate ([CTR-UA-24](../contracts/accounts.md#CTR-UA-24), owner ruling D1,
+counts, never ERC-1271 through its delegate ([CTR-UA-0024](../contracts/accounts.md#CTR-UA-0024), owner ruling D1,
 2026-10-30). In code today:
 - `POST /v1/op` and `POST /v1/ua-metatx` run the guard's local pre-check over the typed digest (every lane runs it too): a 65-byte
   signature that recovers to `from` passes without a chain read; one that does not reads `from`'s code: none ⇒ `BAD_SIGNATURE`, nothing
@@ -335,19 +335,19 @@ counts, never ERC-1271 through its delegate ([CTR-UA-24](../contracts/accounts.m
 
 ## 4. Intake
 
-<a id="intake"></a><a id="door-a-intake"></a><a id="NODE-GW-01"></a>**NODE-GW-01** — **Door A is not a free gas
+<a id="intake"></a><a id="door-a-intake"></a><a id="NODE-GW-0001"></a>**NODE-GW-0001** — **Door A is not a free gas
 faucet.** At gateway intake: (a) a `transfer`/`pay` op with `value == 0` ⇒ `422 ZERO_VALUE`; (b) the `~gateway` door
 applies its `min_fee` floor (the mesh policy row's `min_fee`, [mesh.md#acceptance](mesh.md#acceptance)) to the
 **effective** fee; a matching sponsor policy waives it and caps the spend with its budget
-([NODE-SPN-01](sponsorship.md#NODE-SPN-01)); (c) defaults: `profile = private` keeps fee 0 (the B2B default),
+([NODE-SPN-0001](sponsorship.md#NODE-SPN-0001)); (c) defaults: `profile = private` keeps fee 0 (the B2B default),
 `profile = public` refuses fee-0 door-A intents unless a sponsor policy matches; (d) a per-`from` token bucket
 (default 60 per hour, in memory) on top of the reverse-proxy per-IP limit.
 
 The hourly gas budget
-([NODE-LANE-05](submit-lanes.md#NODE-LANE-05)) can then not be filled by unsponsored fee-0 traffic on public chains;
+([NODE-LANE-0005](submit-lanes.md#NODE-LANE-0005)) can then not be filled by unsponsored fee-0 traffic on public chains;
 public fee-0 payers need a sponsor policy row. Every door also applies
-[NODE-MESH-16](mesh.md#NODE-MESH-16), the node-wide grief score [NODE-LANE-15](submit-lanes.md#NODE-LANE-15) and
-[NODE-LANE-16](submit-lanes.md#NODE-LANE-16)–[NODE-LANE-18](submit-lanes.md#NODE-LANE-18). Tests: `value == 0` ⇒
+[NODE-MESH-0016](mesh.md#NODE-MESH-0016), the node-wide grief score [NODE-LANE-0015](submit-lanes.md#NODE-LANE-0015) and
+[NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016)–[NODE-LANE-0018](submit-lanes.md#NODE-LANE-0018). Tests: `value == 0` ⇒
 `ZERO_VALUE`; fee 0 on a `public` chain refused without a matching sponsor policy, accepted and booked with one; the
 61st intent from one `from` within an hour refused.
 
@@ -356,18 +356,18 @@ submits takes the fee — that is the open-relayer design (the signer binds the 
 
 ## <a id="errors"></a>5. Errors
 
-<a id="errors"></a><a id="NODE-GW-06"></a>**NODE-GW-06** — **The gateway error contract is stable.** Every gateway route
+<a id="errors"></a><a id="NODE-GW-0006"></a>**NODE-GW-0006** — **The gateway error contract is stable.** Every gateway route
 (incl. `/v1/dex/*`, `/v1/ops`, `/v1/ua/*`) answers errors as `{"error": "<CODE>", "code": "<CODE>", "detail": "<≤ 300
 chars>", "revert_data": "0x…"?}`; the legacy `"error"` keeps the code, so old clients still read a string. Codes:
 `UNKNOWN_CHAIN`, `TOKEN_NOT_SERVED`, `BREAKER_OPEN`, `SUBMIT_BUSY`, `EXPIRED`, `BAD_SIGNATURE`, `BAD_PAYLOAD`,
 `RELAYER_NOT_OURS`, `SIMULATION_REVERT` (raw `0x…` revert data), `RPC_UNAVAILABLE`, `QUOTA`, `ZERO_VALUE`,
 `SUBJECT_DENIED`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT`, `UA_NOT_REGISTERED`, `UA_ALREADY_REGISTERED`,
 `UA_KEY_IN_USE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED`, `SUBJECT_THROTTLED` (with `retry_after`), (SPECIFIED) `SELECTOR_NOT_ALLOWED`
-([NODE-JOB-20](job-api.md#NODE-JOB-20)), `DEX_NOT_LISTED` and `FEE_TOO_LOW`
+([NODE-JOB-0020](job-api.md#NODE-JOB-0020)), `DEX_NOT_LISTED` and `FEE_TOO_LOW`
 ([dex-venue.md#trade-orders](dex-venue.md#trade-orders)), and the
 managed-market codes above. Clients decode revert data with their own ABI and map codes (the console app maps
 `errors.node.<code>`); no logic keys on free text. The shared Rust client of these routes is `scaas-rpc`'s
-([CLI-RPC-10](../clients/scaas-rpc.md#CLI-RPC-10), BUILT for the routes the node serves). The gateway and the job API keep per-listener code sets over the same checks (gateway
+([CLI-RPC-0010](../clients/scaas-rpc.md#CLI-RPC-0010), BUILT for the routes the node serves). The gateway and the job API keep per-listener code sets over the same checks (gateway
 `TOKEN_NOT_SERVED` and `EXPIRED` for too long a validity, job API `UNKNOWN_TOKEN` and `VALID_TOO_LONG`). No error text, of a
 gateway reply or of a job's `error`, carries an endpoint URL (an RPC's, a verifier's: an internal host, a key in a path): each is
 `<url>` (the whole token: a `,` or `;` inside it does not end it), a verifier endpoint is named by its index (`endpoint 1`), the

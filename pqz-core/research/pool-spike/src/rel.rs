@@ -456,7 +456,7 @@ impl Rel for NoteOut {
 pub struct Ragequit {
     pub pool: Dom,
     pub mode: Mode,
-    /// the depositor UA (bytes32): the signer, a PQ signing UA (CTR-PQZ-12, owner 2026-11-30), and the payout's
+    /// the depositor UA (bytes32): the signer, a PQ signing UA (CTR-PQZ-0012, owner 2026-11-30), and the payout's
     /// account; the contract checks that the label is this UA's deposit and verifies its signature
     pub depositor: [u8; 32],
     pub idx: u64,
@@ -522,7 +522,7 @@ impl Rel for Ragequit {
 }
 
 /// E-5: the amount a ciphertext's leg carries, from the randomness its sender re-derives from its seed (the
-/// CTR-PQZ-23 path): v - pk^T r - e2 = Delta d exactly, so no decryption and no secret key (the sink's and the
+/// CTR-PQZ-0023 path): v - pk^T r - e2 = Delta d exactly, so no decryption and no secret key (the sink's and the
 /// recipient's keys are not needed); a wallet restored from its seed recovers a hidden withdraw's w, then its change
 pub fn recover_amount(ct: &Ct, leg: usize, w: &CtWit) -> u64 {
     use pqzh_ligero::ring::{dot_int, modq, polys};

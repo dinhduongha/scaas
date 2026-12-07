@@ -312,7 +312,7 @@ fn main() {
         }
     }
     // the key handle (F-CPZ-1): pqzKeyHandle(bip39, { chainUid, ua: toUA, version: 0 }) derives its PQZ key from the
-    // seed (K3-2, offchain-shared: HKDF-SHA256(bip39, "scaas.ua.pq.v1", label ‖ u32 account 0 ‖ u32 index 0 ‖ chainUid ‖
+    // seed (K3-0002, offchain-shared: HKDF-SHA256(bip39, "scaas.ua.pq.v1", label ‖ u32 account 0 ‖ u32 index 0 ‖ chainUid ‖
     // be64 0)) and its opening KEM key as seed_t. `handle`: an audited credit to that key; `neighbour`: the same leg to
     // pk' = pk with one lane's low bit flipped, sealed to the same opening keys, so it is consistent under pk' (pqz-ffi given
     // pk' accepts it) and only the holder's own pk refuses it.

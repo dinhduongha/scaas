@@ -67,7 +67,7 @@ contract DelayApp is GovernanceBase {
     }
 }
 
-/// @notice D4 (spec §1.6, CTR-GOV-04 and its Change; B-01, B-27; Codex 2, 7; agy C-3, I-2; Fable M-1): a new holder and every
+/// @notice D4 (spec §1.6, CTR-GOV-0004 and its Change; B-01, B-27; Codex 2, 7; agy C-3, I-2; Fable M-1): a new holder and every
 ///         widened word take two calls by the same owner generation, with the same terms, inside `[eta, eta + grantDelay]`; a
 ///         pure narrowing runs at once; a pending dies with an owner's revoke, a renounce, a narrowing, a change of owner.
 contract GovDelayTest is Test {

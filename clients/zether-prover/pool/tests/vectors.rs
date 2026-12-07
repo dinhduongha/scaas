@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-79: the committed `smartcontracts/vectors/zether-pool/` rows of this layer are current (`zether-pool-vectors
+//! ZAP-0079: the committed `smartcontracts/vectors/zether-pool/` rows of this layer are current (`zether-pool-vectors
 //! --check` regenerates every file byte for byte, each call by its fixed seed, P6) and a changed input is refused before
 //! anything is regenerated (`STALE_INPUT`). Over an INSECURE seeded test SRS (feature `test-hooks`). UNAUDITED.
 #![cfg(feature = "test-hooks")]

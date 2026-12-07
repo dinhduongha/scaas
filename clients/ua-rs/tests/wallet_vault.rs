@@ -406,7 +406,7 @@ fn bip39_passphrase_absent_from_every_payload() {
         .is_some());
 }
 
-// --- import (spec §8.3, CLI-SGN-11) ---
+// --- import (spec §8.3, CLI-SGN-0011) ---
 
 #[test]
 fn imported_key_refused_for_another_family() {
@@ -586,7 +586,7 @@ fn discover_candidates_gap() {
     );
 }
 
-// --- SeedBackup (spec §8.4, CLI-SGN-11) ---
+// --- SeedBackup (spec §8.4, CLI-SGN-0011) ---
 
 #[test]
 fn seed_backup_shown_once_and_confirmed() {
@@ -1200,7 +1200,7 @@ fn a_label_vault_of_another_seed_is_refused() {
     )));
 }
 
-// --- the key lock (user-profiles spec §7.4, CLI-UPR-24): `native-import-locked:<network>:<n>` ---
+// --- the key lock (user-profiles spec §7.4, CLI-UPR-0024): `native-import-locked:<network>:<n>` ---
 
 const LOCKED: &str = "native-import-locked:evm:1";
 const KEY_PASS: &str = "own key-lock 9 ünï";
@@ -1376,7 +1376,7 @@ fn key_lock_skipped_by_reseal_and_retained_open() {
     );
 }
 
-/// Review B-1 (CLI-UPR-24): a key locked after a plain seal. Once the manifest marks import 1 key-locked, its old plain
+/// Review B-1 (CLI-UPR-0024): a key locked after a plain seal. Once the manifest marks import 1 key-locked, its old plain
 /// vault `native-import:evm:1` opens by no unlock of the seed: the seed's passphrase, its PRF secret, the retained PRF key
 /// each `Argument`, nothing held; the wallet that holds the key refuses it too. The positive twin: the same vault on a
 /// wallet whose manifest (sealed before the lock) does not mark the key opens by each.
@@ -1420,7 +1420,7 @@ fn key_lock_refuses_the_old_plain_vault() {
     }
 }
 
-/// Review B-4 (CLI-UPR-24): a manifest vault sealed before the key lock, opened again in a session that holds the locked key
+/// Review B-4 (CLI-UPR-0024): a manifest vault sealed before the key lock, opened again in a session that holds the locked key
 /// (the sealing wallet; a wallet that opened the key by its own passphrase), is `WalletMismatch` and the mark stays (else the
 /// backup and the link would carry the key). Positive twins: the manifest as it stands opens; a wallet that does not hold
 /// the key takes the older manifest (nothing held to keep).
@@ -1483,7 +1483,7 @@ fn forget_import_drops_one_held_import() {
     assert_eq!(code(w.forget_import(Network::Evm, 1)), "WalletLocked");
 }
 
-/// Review A-1 = G-1 (CLI-UPR-24, spec §7.4): a handle taken before `forget_import` is refused `KeyRevoked`, never signs under
+/// Review A-1 = G-1 (CLI-UPR-0024, spec §7.4): a handle taken before `forget_import` is refused `KeyRevoked`, never signs under
 /// the wiped (all-zero) secret: an ed25519 import (whose zero seed is a valid key), its imported UA, and the EVM twin. The
 /// positive twins: each handle signs before the drop, and a later import of the same bytes gives a handle that signs.
 #[test]
@@ -1528,7 +1528,7 @@ fn forget_import_revokes_a_handle_taken_before() {
     }
 }
 
-/// Review B-1's reverse order (plan W3, CLI-UPR-24): a plain vault opened before any manifest holds the key; a later manifest
+/// Review B-1's reverse order (plan W3, CLI-UPR-0024): a plain vault opened before any manifest holds the key; a later manifest
 /// that marks the import key-locked is taken and drops the held key (so no session keeps a key-locked key opened by the
 /// seed's passphrase). The positive twin: a manifest that does not mark it leaves the key held.
 #[test]

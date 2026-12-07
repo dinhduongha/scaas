@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The verdict key (owner 2026-11-28, CTR-PQZ-28 Change): the verifier signs every `PqzVerdict` with k256 0.14
+//! The verdict key (owner 2026-11-28, CTR-PQZ-0028 Change): the verifier signs every `PqzVerdict` with k256 0.14
 //! (crypto-bigint 0.7, RUSTSEC-2026-0387 fixed), never through alloy's `PrivateKeySigner` (k256 0.13, crypto-bigint 0.5.5).
 //! The secret is read raw from the encrypted JSON keystore (eth-keystore, alloy's own reader) after the file's size and
 //! KDF parameters are bounded here, held in `Zeroizing` only until the k256 key is built, and never logged or put in an

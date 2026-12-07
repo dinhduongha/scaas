@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-33: the `CREATOR` public-amount withdraw (circuits 4 and 6), the positive controls first (kept, passed, a
+//! ZAP-0033: the `CREATOR` public-amount withdraw (circuits 4 and 6), the positive controls first (kept, passed, a
 //! `passed = 1` note's change), then the cheats (Z-3, F-4), each refused (and each freed by a mutant). Every case is
 //! computed as the relation computes it from its flags as field words, so a cheat differs from a positive only in the
 //! value it sets. Proofs over an INSECURE seeded test SRS (feature `test-hooks`).
@@ -66,7 +66,7 @@ struct Secrets {
 }
 
 impl Secrets {
-    /// ZAP-28's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
+    /// ZAP-0028's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
     fn a(&self) -> Fr {
         owner(ivk(ak(self.ask), self.nk), self.d)
     }
@@ -88,7 +88,7 @@ fn secrets() -> Secrets {
 }
 
 /// The case of flags `passed`, `x` (field words: a cheat sets a non-bit) whose note's leaf carries the tag of
-/// `leaf_passed`, every public value as ZAP-33 computes it: `owner2 = x ? a2 : a`, `passed2 = passed + x`, `ρ′ = passed ?
+/// `leaf_passed`, every public value as ZAP-0033 computes it: `owner2 = x ? a2 : a`, `passed2 = passed + x`, `ρ′ = passed ?
 /// hash2(RHO, ρ, 0) : ρ′_free`, `changeLeaf = leaf(change, label, hash2(T(passed2), owner2, ρ′))`.
 fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Cheat) {
     let s = secrets();
@@ -245,7 +245,7 @@ fn refused_both(case: (WithdrawPublic, WithdrawWit, Cheat)) -> bool {
     refused(C4, case.clone()) && refused(C6, case)
 }
 
-/// ZAP-33 with ZAP-28: the spend authority `a` comes through the key chain under `CREATOR` too. A complete witness
+/// ZAP-0033 with ZAP-0028: the spend authority `a` comes through the key chain under `CREATOR` too. A complete witness
 /// with a wrong `ask` and the correct `ak` supplied on its own: refused (the single-edge mutant accepts).
 #[test]
 fn cheat_c_ak() {
@@ -305,7 +305,7 @@ fn cheat_passed2_two() {
     assert!(refused(C4, case(f(1), f(1), f(1))));
 }
 
-/// ZAP-34: the `CREATOR` counts with ZAP-28's key chain, pinned (estimates ≈ 8.8 k and ≈ 15.3 k); both on the 2^14
+/// ZAP-0034: the `CREATOR` counts with ZAP-0028's key chain, pinned (estimates ≈ 8.8 k and ≈ 15.3 k); both on the 2^14
 /// domain (circuit 4 crosses 2^13: a recorded cost, not a stop).
 #[test]
 fn gate_count_creator() {

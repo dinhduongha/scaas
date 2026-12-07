@@ -120,7 +120,7 @@ fn lengths_and_constants() {
         (Form::Transfer0.wit_len(), Form::Transfer.wit_len()),
         (6 * N + 96, 6 * N + 128)
     );
-    // R_TXS / R_TXS0 (K3-4): + r_f (int8) and e1_f (int16)
+    // R_TXS / R_TXS0 (K3-0004): + r_f (int8) and e1_f (int16)
     assert_eq!(
         (
             Form::TransferSplit0.wit_len(),
@@ -175,7 +175,7 @@ fn lengths_and_constants() {
     }
 }
 
-/// the retired ids (gen_set.py RETIRED, decisions CTR-PQZ-09: PQZL v2, forgeable, lazer#28 / F9; PQZL v3 and PQZH v1;
+/// the retired ids (gen_set.py RETIRED, decisions CTR-PQZ-0009: PQZL v2, forgeable, lazer#28 / F9; PQZL v3 and PQZH v1;
 /// the per-set PQZL v4 / PQZH v2 of plan 5h Task 8d, retired by the R0 review fix; the STARK backup's) are unknown ids:
 /// refused by every parser, never this set's
 fn retired() -> impl Iterator<Item = Word> {
@@ -284,7 +284,7 @@ fn round_trip_every_form_both_ids() {
     }
 }
 
-/// K3-4: `PQZL_SPLIT_ID` serves the split transfer, burn, refresh and the sender disclosure, and nothing else; the
+/// K3-0004: `PQZL_SPLIT_ID` serves the split transfer, burn, refresh and the sender disclosure, and nothing else; the
 /// other ids never serve the split transfer. Positive controls: the round trips above.
 #[test]
 fn split_id_serves_its_forms_only() {
@@ -298,7 +298,7 @@ fn split_id_serves_its_forms_only() {
     let refused = [
         (Form::Transfer, Reject::Length), // an R_TX-length op 1 is no split length
         (Form::Transfer0, Reject::Length),
-        (Form::Register, Reject::ProofSystemId), // R_REG: scoped proofs are made under PQZL_ID (K3-3)
+        (Form::Register, Reject::ProofSystemId), // R_REG: scoped proofs are made under PQZL_ID (K3-0003)
         (Form::DiscloseReceiver, Reject::ProofSystemId), // R_DR (§8: one disclosure kind on opening tokens)
         (Form::DiscloseAuditor, Reject::ProofSystemId),
     ];
@@ -347,7 +347,7 @@ fn split_id_serves_its_forms_only() {
     assert_eq!(Stmt::Debit(d).encode().err(), Some(Reject::Length));
 }
 
-/// K3-4 (pinned): the op 1 lengths of the two PQZL ids never collide, so the length picks the form under each id; the
+/// K3-0004 (pinned): the op 1 lengths of the two PQZL ids never collide, so the length picks the form under each id; the
 /// split forms append `u_f` and keep every earlier offset
 #[test]
 fn split_lengths_pinned() {

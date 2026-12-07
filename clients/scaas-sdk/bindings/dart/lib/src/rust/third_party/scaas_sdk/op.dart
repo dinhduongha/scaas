@@ -45,13 +45,13 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
-  /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-10: an at-send row never sent ends as any unsent
+  /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
   /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
   /// it).
   Future<void> dropUnsent({required String op});
 
-  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
   /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
   /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
@@ -89,7 +89,7 @@ abstract class Op implements RustOpaqueInterface {
   /// `SubmitPathNone`, `PayerDelegated`, `GasUnquoted` (a self-relay with no gas figure for the operation's key; a gateway
   /// quote reports `gas: None` instead), `GasCountUnknown` (a row of the operation's key grows with a count the SDK cannot
   /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`. A decrypting operation's quote
-  /// (a confidential debit, core-l0 G-1, ARCH-POS-13) makes no request: its inputs were read by `prepare` before the
+  /// (a confidential debit, core-l0 G-1, ARCH-POS-0013) makes no request: its inputs were read by `prepare` before the
   /// decryption, its gateways are the chain profile's, its payer's nonce this session's floor; `submit` checks its
   /// freshness, the gateways and the payer (`PayerDelegated`, the nonce) after the holder confirms.
   Future<SubmitQuote> quote({
@@ -137,7 +137,7 @@ abstract class Op implements RustOpaqueInterface {
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
   /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
-  /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
+  /// the identical record or reverts (CTR-UA-0007). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
     required String chain,
     required String keyData,
@@ -345,9 +345,9 @@ sealed class KeyRef with _$KeyRef {
   const factory KeyRef.key({required String seed, required String id}) =
       KeyRef_Key;
 
-  /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-  /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-  /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+  /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+  /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+  /// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
   const factory KeyRef.msig({
     required String ua,
     required List<MsigSlot> slots,
@@ -475,7 +475,7 @@ class SubmitQuote {
   /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
   final BigInt gasLimit;
 
-  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
   /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
   /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
   /// as the base; 0 on the gateway path

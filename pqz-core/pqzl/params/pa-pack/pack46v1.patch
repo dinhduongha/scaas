@@ -75,7 +75,7 @@ diff -ruN base/src/pqz/PqzCore.sol p46v1/src/pqz/PqzCore.sol
      }
  
      /// @dev The op blob `R ‖ v_f`, `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ word(UA_j))_{j<M}` — for `M = 1` the
-     ///      single transfer's bundle exactly (CTR-PQZ-26).
+     ///      single transfer's bundle exactly (CTR-PQZ-0026).
      function _bundleMulti(Op memory o, bytes calldata payload, bytes calldata out) internal pure returns (bytes memory r) {
 +        // P46: the same fields packed, written in ascending order (each pack spills 9 zero bytes)
          uint256 m = o.legs;

@@ -596,7 +596,7 @@ contract SdkGasRouterHybridTest is SdkGasRouterBase {
     }
 }
 
-/// CTR-GOV-34: the two pool exclusions (variant `stub`) on a stub that records its arguments as one word
+/// CTR-GOV-0034: the two pool exclusions (variant `stub`) on a stub that records its arguments as one word
 /// (`PoolExcludeGasStub`): the router's pipeline and the holder's signature, a 32-digest `path` and the 32 `siblings`, a
 /// floor of the relayed exclusion and never a quote for it (no token's exclusion is in the figure). The relayed exclusion on a
 /// real token replaces each row old (stub) -> new where the token exists (the PQZ pool's gas task; the Zether pool's).

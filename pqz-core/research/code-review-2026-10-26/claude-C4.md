@@ -25,7 +25,7 @@ Two findings survived refutation, both P3. No P0, P1 or P2 issue was found.
 
 ## Checked and sound
 
-- **PoP bound to UA id, kind, chain and registry (CTR-UA-07).**
+- **PoP bound to UA id, kind, chain and registry (CTR-UA-0007).**
   - `popDigest = keccak(abi.encode(PURPOSE_POP, chainKeyHash, chainUid, registry, ua, pqzKeyHash))` (`UAKinds.sol:220-224`). `chainKeyHash` comes from `block.chainid` in the constructor (`UARegistry.sol:171`).
   - The PoP is signed over `uaMessage(kind, POP, popDigest(ua,h))` (`:449`), and `ua = keccak(TAG(kind) ‖ keyData)` (`UAKinds.sol:185-188`).
   - `register` never reads `msg.sender`, and every record field comes from validated `keyData` or signed data (`:333-351`). A front-runner can only submit the identical record or get a revert.
@@ -58,7 +58,7 @@ Two findings survived refutation, both P3. No P0, P1 or P2 issue was found.
   - `ua_msg = keccak(MSG_TAG ‖ TAG(kind) ‖ purpose ‖ digest)` (`UAKinds.sol:209-211`).
   - The msig member digest binds the structure UA under `PURPOSE_MEMBER` (`:568`, `:580-581`).
   - Every consumer passes a fixed purpose (ERC20MetaTx.sol:146/160/171/347/359/386, MetaTokenBase.sol:357, PqzCore.sol:817, ZetherLib.sol:641). None uses `POP` or `MEMBER`. Zether Schnorr has its own tag (`PairingVerifiers.sol:111-125`).
-- **Native-id verification (CTR-UA-24).**
+- **Native-id verification (CTR-UA-0024).**
   - Empty code or a 7702 designator gets ECDSA via OZ `tryRecover` over `uaAuthDigest` (low-s, no `address(0)`). Other code gets ERC-1271, capped at 50 k, or 400 k for the exact SmartKeyAccount clone codehash (`:172-176`, `:591-611`).
   - A pass needs exactly 32 bytes equal to the left-aligned selector.
   - `_capped` (`:625-636`) holds `cap + cap/63 + 5 k` before the call and writes only to scratch memory.

@@ -1,6 +1,6 @@
 # pqz-core/pqzl/params/aprime — parameter candidates for `K_MAX` ≈ 65,536 (plan Task 5h, design; history)
 
-Owner choice of 2026-10-19 (decisions CTR-PQZ-06): larger lattice parameters so that the credit cap `K_MAX` reaches
+Owner choice of 2026-10-19 (decisions CTR-PQZ-0006): larger lattice parameters so that the credit cap `K_MAX` reaches
 ≈ 65,536. This folder measured the candidates; nothing here is a frozen relation. The outcome is the parameter set
 `n2816-kmax65536` ([`pqz-core/params/sets/n2816-kmax65536/`](../../../params/sets/README.md); a full PQZL set since
 owner 2026-10-24, no PQZH), whose specs `gen_set.py` generates there; this folder is its research record. Design and conclusions:

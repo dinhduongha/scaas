@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the ed25519 fields to `test/vectors/hedera_kat.json` (the Hedera vector, NET-HED-03).
+"""Add the ed25519 fields to `test/vectors/hedera_kat.json` (the Hedera vector, NET-HED-0003).
 
     WRITE_KAT=true forge test --match-contract HederaKatTest --match-test 'test_hederaKat\(\)'
                                                                 # writes the struct, digest (salted UAMetaTransfer, R42)

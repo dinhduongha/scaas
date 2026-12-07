@@ -20,7 +20,7 @@ contract Recorder {
     }
 }
 
-/// CTR-MTX-16…19, CTR-MTX-22: the generic pipeline of `MetaTxBase` on a registry-like contract.
+/// CTR-MTX-0016…0019, CTR-MTX-0022: the generic pipeline of `MetaTxBase` on a registry-like contract.
 contract MetaTxBaseTest is MtxFixture {
     using MetaTxLib for MetaTxLib.MetaTransaction;
     using MtxHash for MetaTxLib.MetaTransaction;
@@ -158,7 +158,7 @@ contract MetaTxBaseTest is MtxFixture {
         assertEq(reg.nameOf(alice), "a");
     }
 
-    /// Flags off ⇒ `relayer`/`feeRecipient` are hashed as 0: a submitter may rewrite them (NODE-LANE-10).
+    /// Flags off ⇒ `relayer`/`feeRecipient` are hashed as 0: a submitter may rewrite them (NODE-LANE-0010).
     function test_unboundFieldsAreNotSigned() public {
         MetaTxLib.MetaTransaction memory m = _m(alice, _setName("a"), 1, 0);
         bytes memory sig = _sign(ALICE_PK, m);
@@ -240,7 +240,7 @@ contract MetaTxBaseTest is MtxFixture {
         assertEq(reg.mtxNonce(alice, 1), 0);
     }
 
-    // ---------------------------------------------------------------- ticket and _msgSender (CTR-MTX-18)
+    // ---------------------------------------------------------------- ticket and _msgSender (CTR-MTX-0018)
 
     function test_msgSender_outsideTheSelfCall_isTheCaller() public {
         vm.prank(bob);
@@ -278,7 +278,7 @@ contract MetaTxBaseTest is MtxFixture {
         _run(m, sig);
     }
 
-    /// Every allowlisted function is `nonReentrant` (CTR-MTX-18): re-entered with the ticket spent, each reverts.
+    /// Every allowlisted function is `nonReentrant` (CTR-MTX-0018): re-entered with the ticket spent, each reverts.
     function test_everyAllowlistedSelectorIsNonReentrant() public {
         (bytes4[] memory s,,) = reg.mtxSelectors();
         for (uint256 i; i < s.length; ++i) {

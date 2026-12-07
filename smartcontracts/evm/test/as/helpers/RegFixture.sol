@@ -59,7 +59,7 @@ abstract contract RegFixture is Test {
     address internal attester = address(0xA77E);
     uint64 internal constant KYC = 1;
     uint64 internal constant SANCTIONED = 1 << 16; // an issuer-defined flag (16-63)
-    uint64 internal constant ELIGIBLE = 8; // ELIGIBLE_CONTRACT (CTR-AS-16)
+    uint64 internal constant ELIGIBLE = 8; // ELIGIBLE_CONTRACT (CTR-AS-0016)
 
     function _hedera() internal view virtual returns (bool) {
         return false;

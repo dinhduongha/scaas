@@ -581,7 +581,7 @@ func TestPortable(t *testing.T) {
 	if n != len(rows(p, "registrations")) || withPqz != 8 || msigs != 6 {
 		t.Fatalf("counts %d %d %d", n, withPqz, msigs)
 	}
-	// mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in the record tests: a registration with its KEM
+	// mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in the record tests: a registration with its KEM
 	// register key, KEM records v1-v3, PQZ key records at the four sets
 	for _, k := range []uint16{0x0134, 0x0135} {
 		var got [3]int
@@ -614,7 +614,7 @@ func TestMembershipRows(t *testing.T) {
 	}
 }
 
-// CTR-UA-44: every updateMsig row: the typed digest, the message and memberDigest a derived member signs.
+// CTR-UA-0044: every updateMsig row: the typed digest, the message and memberDigest a derived member signs.
 func TestMsigUpdateRows(t *testing.T) {
 	p := load(t, "portable.json")
 	if len(rows(p, "msigUpdates")) != 4 {
@@ -659,7 +659,7 @@ func TestKemRecord(t *testing.T) {
 	if len(rows(p, "kemRecords")) != 12 {
 		t.Fatal("kem count")
 	}
-	// CTR-UA-32 (T66a): the single PQ kinds only; an msig has no KEM record message
+	// CTR-UA-0032 (T66a): the single PQ kinds only; an msig has no KEM record message
 	mq := find(rows(p, "registrations"), "name", "msig-pq/n2048-kmax1024")
 	if _, err := KemRecordMessage(0x0120, b32(mq["ua"]), 1, bs(rows(p, "kemRecords")[0]["kemPk"])); err == nil || code(err) != "UAKemHolder" {
 		t.Fatalf("msig kem record message: %v", err)
@@ -924,7 +924,7 @@ func TestHolderRefusals(t *testing.T) {
 			}
 			run++
 		case entry == "setKemKey" && want == "UAKemHolder":
-			// msig-kem-record (CTR-UA-32): a well-formed record of an msig is refused by its kind, before any signature
+			// msig-kem-record (CTR-UA-0032): a well-formed record of an msig is refused by its kind, before any signature
 			k := find(rows(p, "kemRecords"), "id", m["row"])
 			target := find(regs, "ua", set["ua"])
 			if kind(target["kind"]) != kind(m["kind"]) {
@@ -966,7 +966,7 @@ func TestHolderRefusals(t *testing.T) {
 		{0x0130, nil, nil, nil, nil, kemKey(1600, 1), "UAKemKeyLength"},
 		{0x0130, nil, nil, nil, nil, kemKey(1601, 0), "UAKemScheme"},
 		{0x0101, nil, nil, nil, nil, kemKey(1601, 1), "UAKemHolder"},
-		// CTR-UA-32: a PQ-eligible msig holds a PQZ key but no KEM key
+		// CTR-UA-0032: a PQ-eligible msig holds a PQZ key but no KEM key
 		{0x0120, bs(mq["keyData"]), nil, nil, nil, kemKey(1601, 1), "UAKemHolder"},
 	} {
 		if _, err := HolderPopMessage(c.kind, u, c.kd, c.key, c.pop, c.hash, c.kemPk); err == nil || code(err) != c.code {
@@ -1070,7 +1070,7 @@ func TestRegistrationArgsTyped(t *testing.T) {
 		sameJSON(t, name, fill, c["fill"])
 		commits++
 	}
-	if commits != 7 { // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-32)
+	if commits != 7 { // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-0032)
 		t.Fatal(commits)
 	}
 	for _, k := range rows(p, "kemRecords") {
@@ -1172,7 +1172,7 @@ func TestRegistrationArgsTypedKeys(t *testing.T) {
 		if err != nil || a.Entry != entry || a.CalldataLength() != size {
 			t.Fatal(v["name"], err, a.CalldataLength())
 		}
-		if entry == "registerWebAuthn" { // ZAP-54 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+		if entry == "registerWebAuthn" { // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
 			ms := []MemberSig{{Index: 2, Members: []InnerSig{{Index: 3, Sig: Hex{0x66}}}, Sig: Hex{0x77}}}
 			kem := KemKey{Scheme: 1, MlkemEk: Hex{0x11, 0x22}, X25519: make(Hex, 32)}
 			a.Attrs.PaymentKems = []UAPaymentKemAttr{{1, 7, kem, NewUASig([]byte{0x33}, []byte{0x44, 0x55}, ms)}}
@@ -1359,7 +1359,7 @@ func TestNestedRegistrations(t *testing.T) {
 func TestNestedRecords(t *testing.T) {
 	n := load(t, "nested.json")
 	kem, pqz := rows(n, "kemRecords"), rows(n, "pqzKeyRecords")
-	if len(kem) != 0 || len(pqz) != 4 { // CTR-UA-32 (T66a): an msig holds no KEM key, so no KEM record
+	if len(kem) != 0 || len(pqz) != 4 { // CTR-UA-0032 (T66a): an msig holds no KEM key, so no KEM record
 		t.Fatal(len(kem), len(pqz))
 	}
 	pq := find(rows(n, "registrations"), "name", "msig-nested-pq")
@@ -1432,7 +1432,7 @@ func TestNestedMemberships(t *testing.T) {
 	}
 }
 
-// CTR-UA-37: the bytes of UAMemberSig give back the slot, an msig slot its list, with no new signature.
+// CTR-UA-0037: the bytes of UAMemberSig give back the slot, an msig slot its list, with no new signature.
 func TestNestedReplay(t *testing.T) {
 	n := load(t, "nested.json")
 	refused := func(keyData []byte, index uint16, stored []byte) {
@@ -1465,7 +1465,7 @@ func TestNestedReplay(t *testing.T) {
 		wide := bytes.Clone(stored)
 		wide[64+32+29] = 1 // a leaf index over uint16
 		refused(key, index, wide)
-		// CTR-UA-74: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
+		// CTR-UA-0074: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
 		tag := []byte{0, 0, 0, 0, 0, 0, 0, 2}
 		got, err := ReplayedMemberSig(key, index, append(bytes.Clone(stored), tag...))
 		if err != nil || hx(got.Sig) != hx(tag) || hx(EncodeInnerSigs(got.Members)) != m["stored"] {
@@ -1625,7 +1625,7 @@ func TestBlsMulti(t *testing.T) {
 	}
 }
 
-// CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry.
+// CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry.
 var gen1, gen2 = [20]byte{0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11}, [20]byte{0x22}
 
 func TestTargetEqualOk(t *testing.T) {

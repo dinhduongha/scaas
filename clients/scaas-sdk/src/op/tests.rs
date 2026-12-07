@@ -32,7 +32,7 @@ const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spr
 const TOKEN: &str = "0x5ca00000000000000000000000000000000000a1";
 const OTHER: &str = "0x5ca00000000000000000000000000000000000b2";
 const ZERO: &str = "0x0000000000000000000000000000000000000000";
-/// The fake chain's `chain_uid`: the word its block 0 and chain id derive (NET-ALL-22), what its gateway announces.
+/// The fake chain's `chain_uid`: the word its block 0 and chain id derive (NET-ALL-0022), what its gateway announces.
 fn uid() -> String {
     fake_chain::uid()
 }
@@ -442,7 +442,7 @@ async fn review_lists_every_named_field_with_its_source() {
     // ponytail: the PQZ half (the plaintext amount and recipient as `Request`) comes with the PQZ entries, plan T16
 }
 
-/// T5a property 2 (CLI-SDK-10's order; core-l0 X-PQZ-1): the read half then the offline build is `prepare`: for the same
+/// T5a property 2 (CLI-SDK-0010's order; core-l0 X-PQZ-1): the read half then the offline build is `prepare`: for the same
 /// chain time and lane nonce it gives the same `Prepared` (id, review, check, lane, expiry), and the build makes no request.
 #[tokio::test(flavor = "multi_thread")]
 async fn read_half_then_build_is_prepare() {
@@ -763,7 +763,7 @@ async fn tx_cap_holds_the_regular_part() {
     );
 }
 
-/// ARCH-POS-33: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole gas limit
+/// ARCH-POS-0033: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole gas limit
 /// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the whole. A row of 15 M with
 /// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the gas limit is `GasAboveTxCap`.
 #[tokio::test(flavor = "multi_thread")]
@@ -785,7 +785,7 @@ async fn default_limits_hold_the_whole_to_the_block_only() {
     assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
 }
 
-/// ARCH-POS-33: `Limits::max_regular_gas` and `Limits::max_gas` lower the regular and the total cap, on a chain profile with a
+/// ARCH-POS-0033: `Limits::max_regular_gas` and `Limits::max_gas` lower the regular and the total cap, on a chain profile with a
 /// per-transaction cap and on one without; each one below the quote's figure is `GasAboveTxCap`, at it the quote stands; a
 /// regular cap above the chain's never raises it.
 #[tokio::test(flavor = "multi_thread")]
@@ -1679,7 +1679,7 @@ async fn a_counted_row_quotes_its_count_or_refuses() {
 async fn quote_names_its_gas_source_in_order() {
     let src = |opt: &'static [&'static str], chain: bool| {
         move |p: &mut ChainProfile, l: &mut Limits| {
-            // an app's total cap below the block gas limit (ARCH-POS-33: the default is the block's)
+            // an app's total cap below the block gas limit (ARCH-POS-0033: the default is the block's)
             l.max_gas = Some(1 << 24);
             if !chain {
                 // the chain's transaction row only (T26 B2-1: the transaction's own gas is data, the app's figure its execution)
@@ -3797,7 +3797,7 @@ async fn bls_multi_register_quote_by_n() {
     );
 }
 
-/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): a group registration goes to `kindHome(0x0121)` of the chain profile's
+/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-0065): a group registration goes to `kindHome(0x0121)` of the chain profile's
 /// registry, which must be that registry: another home (the registry carries the kind verify-only) is `RegistrationVerifyOnly`,
 /// none `RegistrationKindDisabled`, nothing quoted or sent; control: the registry its own home quotes.
 #[tokio::test(flavor = "multi_thread")]
@@ -3833,7 +3833,7 @@ async fn bls_multi_register_sends_the_pop() {
     let t = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
-        // an app's total cap (ARCH-POS-33: the default is the block gas limit), for `SignedGasAboveCap` below
+        // an app's total cap (ARCH-POS-0033: the default is the block gas limit), for `SignedGasAboveCap` below
         l.max_gas = Some(1 << 24);
     })
     .await;
@@ -3980,7 +3980,7 @@ async fn resend_of_a_self_relay_to_the_gateways_posts_to_them() {
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "gateway");
 }
 
-/// Review T26 B-6 (CLI-RPC-09, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
+/// Review T26 B-6 (CLI-RPC-0009, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
 /// `signed`, so `resume` posts it again; every gateway refusing is `sent` with `GivenUpByEveryNode` (the twin,
 /// `submit_returns_after_the_row_write`).
 #[tokio::test(flavor = "multi_thread")]
@@ -4069,7 +4069,7 @@ async fn resume_leaves_another_familys_row() {
     );
 }
 
-/// Review T26 B-7 (ARCH-POS-15, spec §4: a source that differs is not used): a gateway that cannot be read, or announces
+/// Review T26 B-7 (ARCH-POS-0015, spec §4: a source that differs is not used): a gateway that cannot be read, or announces
 /// another `chain_uid`, is left out; the quote names the others and the operation is posted to them only. None left:
 /// refused. The twin: two good gateways both take it.
 #[tokio::test(flavor = "multi_thread")]
@@ -4113,7 +4113,7 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
     assert_eq!(gateway_quote(&t, &p).await.gateways, vec![0, 1]);
 }
 
-/// Review T26 B-11 (CLI-RPC-09, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
+/// Review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
 /// (`Consumed`, `Expired`) rests on the agreed read at the `finalized` block; a chain profile whose final block is a depth reads the
 /// finalized block again when its own read shows one. The nonce spent at the depth's block but not at `finalized`: in
 /// flight; spent at `finalized` too: `Consumed`. The twin under `failover` ends at the depth (one endpoint's basis).
@@ -4164,7 +4164,7 @@ async fn strict_majority_ends_a_failed_operation_at_the_finalized_block() {
     }
 }
 
-/// Review D-1 (G1, CTR-GOV-33): a router op of a derived id is followed on the map the router checks it on, `mtxNonceFor`, as
+/// Review D-1 (G1, CTR-GOV-0033): a router op of a derived id is followed on the map the router checks it on, `mtxNonceFor`, as
 /// prepare and submit read it. A UA administering targets of two generations: the router's one map (`mtxNonce`) at 5, the
 /// target's keyed map at 0. The op signed at keyed nonce 0 stays in flight while the keyed map is at 0, whatever the one map
 /// says, and is `Consumed` once the keyed map passes it.
@@ -4208,7 +4208,7 @@ async fn a_router_ops_follow_reads_the_target_keyed_nonce() {
     );
 }
 
-/// G1 (CTR-GOV-33): a router op of a derived id reads `mtxNonceFor(target, from, lane)`; a native id, another kind or no target
+/// G1 (CTR-GOV-0033): a router op of a derived id reads `mtxNonceFor(target, from, lane)`; a native id, another kind or no target
 /// `mtxNonce(bytes32,uint256)`.
 #[test]
 fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
@@ -4240,7 +4240,7 @@ fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
     );
 }
 
-// --- user-profiles plan W4: an operation marked `imported` (spec §10.1, §14; CLI-UPR-18; owner 2026-11-28 (4)) ---
+// --- user-profiles plan W4: an operation marked `imported` (spec §10.1, §14; CLI-UPR-0018; owner 2026-11-28 (4)) ---
 
 /// The fake chain's JSON-RPC requests so far.
 fn reads(t: &T) -> usize {

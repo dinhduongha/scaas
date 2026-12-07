@@ -42,7 +42,7 @@ contract Gas8037Callee {
     }
 }
 
-/// The site patterns of `src/` (gas-8037 T1, ARCH-POS-33 "Checked first") as one probe each, sent as real transactions at a
+/// The site patterns of `src/` (gas-8037 T1, ARCH-POS-0033 "Checked first") as one probe each, sent as real transactions at a
 /// chosen `tx.gas` (below 2^24 + intrinsic: an empty EIP-8037 state-gas reservoir; above: a full one). Each emits what the
 /// site's rule decides, so a run reads the verdict from the receipt's log. Test only.
 contract Gas8037Probe {

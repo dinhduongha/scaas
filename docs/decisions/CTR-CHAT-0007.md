@@ -1,0 +1,8 @@
+### CTR-CHAT-0007 — `PqChat` wraps arrive in chunks: unsigned `addWraps` by anyone against the signed `wrapHashes`; an epoch is complete when its last wrap lands
+- old: — · status: current · owner: yes · date: 2026-11-04 · normative: contracts/pqchat.md#CTR-CHAT-0007 · superseded-by: —
+
+**Rule.** UA-7 spec P11 (owner-accepted 2026-11-04): `createSession` and `rekey` take any prefix of the wraps, `addWraps(epochId, first, wraps)` the rest, from anyone and unsigned; each wrap hashes to its signed `wrapHashes[i]`, names `members[i]`'s `ua` and `keyId`, has `mlkemCt` 1,568 B and `sealedKey` 48 B, and lands once; the epoch completes at its last wrap.
+**Why.** No block-limit or code-size assumption: a large group fits over several transactions (EIP-8037).
+**Cost if wrong.** A session or epoch is unusable until its last wrap lands; anyone may finish it, the signed hashes fix the bytes.
+**Source.** owner 2026-11-04 (spec accepted); UA-7 spec P11, §4.4; plan 3c T85. Status: BUILT on branch `ua-mtx-merge` (EVM, `e5cb6d2c`), UNAUDITED.
+Change (2026-11-25, A-15 of the Fable re-review of the review-fix round; controller call like CTR-CHAT-0027's C40; owner: no; status: BUILT on branch `review-fix2-contract`, UNAUDITED): old, an `addWraps` with no wrap was accepted, wrote nothing and emitted `PqChatWraps(epochId, first, 0)`; new, it is `PqChatShape` in both modes, checked first in `PqChat.addWraps` (before a tree session's forward), and PqVault's `addVaultWraps` is `PqVaultShape` the same way; `_storeWraps` is unchanged, since `createSession`, `rekey` and `commit` go alone with no wrap. Why: anyone could send it any number of times, a relaying lane paid for it and a reader counting piece events saw wraps land with nothing stored. Cost: one compare per call.

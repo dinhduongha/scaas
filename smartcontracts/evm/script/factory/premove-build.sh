@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The pre-move factory for test/v2/FactoryPreMove.t.sol (public wraps plan, Task A1, controller call 7; PWR-18
+# The pre-move factory for test/v2/FactoryPreMove.t.sol (public wraps plan, Task A1, controller call 7; PWR-0018
 # obligation 1): OpenFactory as it was before the creation engine and the release checks moved into OpenFactoryLib.
 #   smartcontracts/evm/script/factory/premove-build.sh [<evm project root>]   (default: this work tree's smartcontracts/evm)
 # Three sources are taken at the commit PRE, read with `git show` from the repository this script sits in (a lane of

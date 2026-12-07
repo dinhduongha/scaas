@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-30: the withdraw circuits (the spike's relation, review fixes included, plus `poolId` and association), all 16
-//! variants of ZAP-9: `LINEAGE` or `CREATOR` (ZAP-33), public or hidden amount (ZAP-64), with or without association
-//! and the auditor link's committed `label` (ZAP-40).
+//! ZAP-0030: the withdraw circuits (the spike's relation, review fixes included, plus `poolId` and association), all 16
+//! variants of ZAP-0009: `LINEAGE` or `CREATOR` (ZAP-0033), public or hidden amount (ZAP-0064), with or without association
+//! and the auditor link's committed `label` (ZAP-0040).
 //!
 //! Public, in this order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association. Witness: `v,
-//! label, ask, nk, d, ρ, ρ′`, the path and its bits, with association the association path. Constraints: ZAP-28's key
+//! label, ask, nk, d, ρ, ρ′`, the path and its bits, with association the association path. Constraints: ZAP-0028's key
 //! chain `ak = hash2(AK, ask, 0)`, `o = hash2(IVK, ak, nk)`, `a = hash2(OWNER, o, d)` (`d` a free field word,
 //! controller call 22); `cm = leaf(v, label, hash2(PAIR, a, ρ))` reaches `root` through the path, each bit boolean by its own gate;
 //! `index` packed from the bits; `nf = hash2(NF, nk, index + 2^32·poolId)`; `change = v − w − fee` with `w`, `fee`,
@@ -12,7 +12,7 @@
 //! `a`); with association `hash2(ASSOC, label, 0)` reaches `aspRoot`; one gate on zero wires keeps every selector live.
 //! `ctx` is bound as a public input.
 //!
-//! `CREATOR` (ZAP-33), as above but: the flags `passed` and `x` and `passed2 = passed + x` each boolean by its own gate,
+//! `CREATOR` (ZAP-0033), as above but: the flags `passed` and `x` and `passed2 = passed + x` each boolean by its own gate,
 //! `x·passed = 0`; the note's right pair `hash2(T(passed), a, ρ)`, `T(·)` the select of `PAIR` and `PASSED` on the wire;
 //! `nf = hash2(NF, ρ, index + 2^32·poolId)`; `owner2 = x ? a2 : a`, `ρ′ = passed ? hash2(RHO, ρ, 0) : ρ′_free`,
 //! `changeLeaf = leaf(change, label, hash2(T(passed2), owner2, ρ′))`. Of the four flag constraints any three imply the
@@ -20,9 +20,9 @@
 //! with `x·passed = 0` and `passed2` a bit, `x = 1` forces `passed = 0` and `x = 0` gives `passed = passed2`, and
 //! symmetrically for `x`); the spec keeps all four (F-4, Z-3).
 //!
-//! Hidden amount (ZAP-64): `wMemo` in `w`'s public place, `w` a witness, still in `[0, 2^64)`, and `wMemo = w +
+//! Hidden amount (ZAP-0064): `wMemo` in `w`'s public place, `w` a witness, still in `[0, 2^64)`, and `wMemo = w +
 //! hash2(WMEMO, nsec, changeLeaf)` with `nsec` the nullifier's secret (`nk`, or `ρ` under `CREATOR`) and the public
-//! `changeLeaf`. Committed values (ZAP-38, controller call 10), their committing gates placed last in this order: `w`
+//! `changeLeaf`. Committed values (ZAP-0038, controller call 10), their committing gates placed last in this order: `w`
 //! (hidden; role 2), then `label` (the auditor link; role 3). UNAUDITED.
 
 use super::gadgets::{self, Poseidon};
@@ -34,7 +34,7 @@ use ark_bls12_381::Fr;
 use ark_ff::{One, Zero};
 use jf_relation::{Circuit, CircuitError, PlonkCircuit};
 
-/// The withdraw variant (ZAP-9: `8·hidden + 4·creator + 2·association + link`).
+/// The withdraw variant (ZAP-0009: `8·hidden + 4·creator + 2·association + link`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Variant {
     pub hidden: bool,
@@ -96,7 +96,7 @@ pub struct WithdrawWit {
     /// Hidden variants: the amount `w` (committed, role 2).
     pub w: u64,
     pub label: Fr,
-    /// The spend key `ask` (ZAP-28: `ak = hash2(AK, ask, 0)`).
+    /// The spend key `ask` (ZAP-0028: `ak = hash2(AK, ask, 0)`).
     pub ask: Fr,
     /// The diversifier `d` of the note's address.
     pub d: Fr,
@@ -106,17 +106,17 @@ pub struct WithdrawWit {
     pub rho2: Fr,
     pub path: [Fr; DEPTH],
     pub index: u32,
-    /// With association: the association leaf's path and position (positions free, ZAP-30).
+    /// With association: the association leaf's path and position (positions free, ZAP-0030).
     pub asp_path: [Fr; DEPTH],
     pub asp_index: u32,
     /// `CREATOR`: the note was passed on to its owner (its right pair tagged `PASSED`).
     pub passed: bool,
     /// `CREATOR`: an in-pool transfer (the change note is `a2`'s).
     pub x: bool,
-    /// `CREATOR`: the payee's address `a2` (ZAP-33: an address `a_k`, never an incoming key `o`; Fable FZ-10),
+    /// `CREATOR`: the payee's address `a2` (ZAP-0033: an address `a_k`, never an incoming key `o`; Fable FZ-10),
     /// read at `x = 1`.
     pub a2: Fr,
-    /// `CREATOR`: the change secret `ρ′_free` of a note not passed on (ZAP-53 derives it; L3).
+    /// `CREATOR`: the change secret `ρ′_free` of a note not passed on (ZAP-0053 derives it; L3).
     pub rho2_free: Fr,
 }
 
@@ -181,7 +181,7 @@ fn constrain(
     commit: bool,
 ) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), CircuitError> {
     let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
-    // ZAP-30 / ZAP-64's order: `root, nf, changeLeaf, w` (or `wMemo`), `fee, ctx, poolId`, then `aspRoot`
+    // ZAP-0030 / ZAP-0064's order: `root, nf, changeLeaf, w` (or `wMemo`), `fee, ctx, poolId`, then `aspRoot`
     let pv = pub_
         .inputs(var)
         .into_iter()
@@ -206,7 +206,7 @@ fn constrain(
     let mut h = Poseidon::default();
     let zero = c.zero();
 
-    // ZAP-28's key chain: `ak`, `o`, the address `a`
+    // ZAP-0028's key chain: `ak`, `o`, the address `a`
     let ak = h.hash2(&mut c, tag::AK, ask, zero)?;
     let o = h.hash2(&mut c, tag::IVK, ak, nk)?;
     let a = h.hash2(&mut c, tag::OWNER, o, d)?;
@@ -337,7 +337,7 @@ pub fn relation_satisfied(
     c.check_circuit_satisfiability(&pub_.inputs(var)).is_ok()
 }
 
-/// The relation's gate count before padding (ZAP-34, pinned by the tests).
+/// The relation's gate count before padding (ZAP-0034, pinned by the tests).
 pub fn num_gates(var: Variant) -> Result<usize, CircuitError> {
     constrain(
         var,

@@ -110,7 +110,7 @@ contract PqzGuardsTest is PqzFixture {
         vm.skip(!PqzSet.PQZH_VALUE);
         NormalPqzToken h = _pqzh("pqzh");
         _fund(h, alice, 1000);
-        uint16[5] memory ks = [UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.FNDSA512, UAKinds.MLDSA87, UAKinds.FNDSA1024]; // CTR-UA-39 / -40 Q2
+        uint16[5] memory ks = [UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.FNDSA512, UAKinds.MLDSA87, UAKinds.FNDSA1024]; // CTR-UA-0039 / -0040 Q2
         for (uint256 i; i < 5; ++i) {
             _kind(bob, ks[i]);
             _public(h, address(this), SCALE);

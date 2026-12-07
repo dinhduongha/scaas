@@ -17,7 +17,7 @@ import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// Round 3zb (spec 2026-11-13-burner-wrap-caps.md §1, §2, §6; CTR-GOV-29): bit 30 `BURNER` on a `NORMAL` token (kind 0, the
+/// Round 3zb (spec 2026-11-13-burner-wrap-caps.md §1, §2, §6; CTR-GOV-0029): bit 30 `BURNER` on a `NORMAL` token (kind 0, the
 /// body every Normal kind shares, `NormalTokenCore._burnBody`). Only a holder burns, only its own balance (`_subject()`),
 /// within its grant, on `burn`, `mtxBurn` (native and derived UA) and the generic `mtxExecute`; exclusive with `BURNABLE` at
 /// creation; never enabled later; the admin's `disableFeature(30)` stops every burn. The other Normal kinds:

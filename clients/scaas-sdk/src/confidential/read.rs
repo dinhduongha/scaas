@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The SDK's reading layer for Zether (spec §9.4, CLI-SDK-10; plan T15): the words `ua-rs`'s Zether facade decrypts and proves
-//! over, read so that requirements 1 to 7 of [CLI-UAL-31] to [CLI-UAL-37] hold. Ported from zether-prover's
+//! The SDK's reading layer for Zether (spec §9.4, CLI-SDK-0010; plan T15): the words `ua-rs`'s Zether facade decrypts and proves
+//! over, read so that requirements 1 to 7 of [CLI-UAL-0031] to [CLI-UAL-0037] hold. Ported from zether-prover's
 //! `zether-read-balance` (the factory record, the clone check, the account words) and its `state::LAYOUT`.
 //!
 //! - **R1** every request is `Purpose::FeedsDecryption` through the chain profile's list (`scaas-rpc`: no discovered endpoint alone;
@@ -148,7 +148,7 @@ async fn fetch(
     for ua in &p.uas {
         let (r, c) = match registry {
             Some(reg) => {
-                // CTR-UA-70 (review F2): the record where it is held on the bound registry's line
+                // CTR-UA-0070 (review F2): the record where it is held on the bound registry's line
                 let (held, _) = held_at(pool, at, reg, ua).await?;
                 let r = w(held, map_slot(ua, &be(REG_RECORDS_SLOT))).await?;
                 let ptr = Address::from_slice(&r[5..25]);
@@ -309,7 +309,7 @@ pub(crate) async fn zether(
     check(a.value, a.number, chain_id, &uid, &t, y, &uas)
 }
 
-/// `UAStore.Layout` slots 4 and 5: `uaCount[kind]`, `uaAt[kind][i]` (CTR-UA-29).
+/// `UAStore.Layout` slots 4 and 5: `uaCount[kind]`, `uaAt[kind][i]` (CTR-UA-0029).
 const REG_COUNT_SLOT: u64 = 4;
 const REG_AT_SLOT: u64 = 5;
 /// How many random draws a sample of `want` indexes takes from (F19): enough that fewer than `want` distinct values among
@@ -322,7 +322,7 @@ fn draws(want: u64) -> u64 {
 /// most `2 * want`; else the first `want` distinct values of `r[i] % n`, the draws `r` made before the read (the same at
 /// every endpoint, so a `strict_majority` read compares equal answers); `None`: too few distinct draws. A uniform subset
 /// of the list (the `% n` bias below `n / 2^64`); the decoys are then drawn from it by the facade, so they stay uniform
-/// over the whole list (CTR-UA-29) and are chosen by public data only.
+/// over the whole list (CTR-UA-0029) and are chosen by public data only.
 fn sample(n: u64, want: u64, r: &[u64]) -> Option<Vec<u64>> {
     if n <= want.saturating_mul(2) {
         return Some((0..n).collect());
@@ -337,7 +337,7 @@ fn sample(n: u64, want: u64, r: &[u64]) -> Option<Vec<u64>> {
     (out.len() as u64 == want).then_some(out)
 }
 
-/// The decoy candidates of a multi-recipient transfer on `token` (CTR-UA-29, the default: uniform over the whole list): a
+/// The decoy candidates of a multi-recipient transfer on `token` (CTR-UA-0029, the default: uniform over the whole list): a
 /// uniform sample of `want` entries of the registry's `0x0141` list as the token's `ChainEnv` names it (the whole list when
 /// it holds at most `2 * want`), at the chain profile's final block, through the same sources as every read here (R1 to R3). A
 /// fixed set too: the list's length, then the words at [`sample`]'s indexes, chosen by that public length and draws made
@@ -379,7 +379,7 @@ pub(crate) async fn candidates(
             for k in 0..POINT_WORDS {
                 auditor.push(word(pool, &at, t, &add(&d, k)).await?);
             }
-            // the kind's list lives in its home generation (CTR-UA-29; review F2)
+            // the kind's list lives in its home generation (CTR-UA-0029; review F2)
             let reg = kind_home(pool, &at, Address::from(env.registry), ZETHER_UA_KIND).await?;
             let n = U256::from_be_bytes(word(pool, &at, reg, count).await?);
             let n = u64::try_from(n).unwrap_or(u64::MAX);

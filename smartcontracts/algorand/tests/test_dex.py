@@ -1,9 +1,9 @@
-"""DEX app + trade legs on localnet (near-algorand T14; spec §4.7, §4.1; CTR-DEX-09 / -10; README §11 (no partial fill);
+"""DEX app + trade legs on localnet (near-algorand T14; spec §4.7, §4.1; CTR-DEX-0009 / -0010; README §11 (no partial fill);
 rulings R3, R5, R7, R11, T14 pre-flight (a)–(g); parity with the NEAR DEX of Task 8:
 smartcontracts/near/integration/tests/dex.rs).
 
 EVM shape, atomic: the relayer's group is `[MBR → dex] [dex.settle(order_a, op_a, auth_a, order_b, op_b, auth_b, mbr)]
-[dex.carry(auth)]*`; settle checks each order's `relayer` (zero or the submitter, CTR-DEX-09) and the fill-or-kill pair,
+[dex.carry(auth)]*`; settle checks each order's `relayer` (zero or the submitter, CTR-DEX-0009) and the fill-or-kill pair,
 then — inside the one call — pulls both legs by inner `token.mtx_trade(op, auth, order)` (leg op 1 with to = relayer =
 the DEX address: the whole sell_amount moves from the seller into the DEX's balance) and pays each sell_amount straight
 on to the other leg's seller (inner arc200_transfer / transfer_to_ua). Any failure fails the whole group: no order
@@ -345,7 +345,7 @@ def test_one_leg_fails_group_fails(dex, pair, relayer, make):
 
 
 def test_order_relayer_mismatch_refused(dex, pair, relayer, make):
-    """CTR-DEX-09: an order with `relayer` set settles only when that address submits the settle; zero = any. The leg
+    """CTR-DEX-0009: an order with `relayer` set settles only when that address submits the settle; zero = any. The leg
     op itself is bound to the DEX (relayer = to = the DEX address), so the order's `relayer` is the submitter check."""
     ta, tb = pair
     other = make(100_000_000)
@@ -469,7 +469,7 @@ def test_cancel_filled_refused(dex, pair, relayer, make):
 
 
 def test_min_nonce_cap_refused(dex, pair, relayer):
-    """CTR-DEX-10: invalidate (op 15) raises a lane's min_nonce, below 2^63 only, strictly increasing (a repeat or a
+    """CTR-DEX-0010: invalidate (op 15) raises a lane's min_nonce, below 2^63 only, strictly increasing (a repeat or a
     decrease is a no-op: refused); orders below it never settle. MBR: the min_nonce box once per (holder, lane)."""
     ta, tb = pair
     erin, la, lb = setup_legs(dex, ta, tb, relayer)

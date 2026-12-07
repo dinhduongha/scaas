@@ -28,7 +28,7 @@ pub struct FakeNet {
     pub accept: AtomicBool,
     /// a prepare carrying more wraps than this is refused as the SDK refuses a quote that does not fit (`GasAboveTxCap`)
     pub wrap_cap: Mutex<Option<usize>>,
-    /// CLI-SDK-36: every signing call the crate made through the port
+    /// CLI-SDK-0036: every signing call the crate made through the port
     pub signs: AtomicU64,
     /// review C-2: each prepare's item and whether it named the record's signer (the gas rows then bound its regular gas)
     pub signers: Mutex<Vec<(String, bool)>>,
@@ -321,7 +321,7 @@ impl Net for FakeNet {
     }
 }
 
-/// A port that counts the crate's signing calls over another port (CLI-SDK-36's test on a real chain).
+/// A port that counts the crate's signing calls over another port (CLI-SDK-0036's test on a real chain).
 pub struct Counting {
     pub inner: std::sync::Arc<dyn Net>,
     pub signs: AtomicU64,

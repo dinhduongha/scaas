@@ -110,7 +110,7 @@ def keccak256(data):
     return b"".join(a[i % 5][i // 5].to_bytes(8, "little") for i in range(4))
 
 
-# the retired ids (decisions CTR-PQZ-09): never a set's id; pqz-stmt's tests refuse them
+# the retired ids (decisions CTR-PQZ-0009): never a set's id; pqz-stmt's tests refuse them
 RETIRED = {
     "scaas/pqz/lnp22/mlwe-d64k32-q42l4/v1": None,
     "scaas/pqz/lnp22/mlwe-d64k32-q42l4/v2": "2e07e6ed1fd303a08c89b3eab6e8423fdfb8f31202958dd682a0619313798c2f",
@@ -131,7 +131,7 @@ RETIRED |= {
         "scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v2",
     )
 }
-# the R0-fix ids (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36; by chain reset only)
+# the R0-fix ids (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-0004b: T-35 / T-36; by chain reset only)
 RETIRED |= {
     lab: keccak256(lab.encode()).hex()
     for lab in (
@@ -156,7 +156,7 @@ RETIRED |= {
 def ids(name):
     """{"pqzl": (label, id), "pqzl_split": (label, id), "pqzh": (label, id)} of the set (no pqzh for a set without
     pqzh = true): keccak256 of set.toml's pqzl_id / pqzl_split_id / pqzh_id labels. pqzl_split is PQZL_SPLIT_ID, the id of
-    opening tokens (three-key spec K3-4: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's). A label
+    opening tokens (three-key spec K3-0004: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's). A label
     names the parameters it fixes (PQZL d64k<k>-q<log2q>, PQZH fq<log2q>-n<n>k<k>t<t> of [pqzh_preset]), so a label that
     no longer matches its set fails here"""
     t = load(name)
@@ -235,16 +235,16 @@ def load(name):
     return t
 
 
-# the hint study, all four sets at their own q (CTR-PQZ-03's record of the encryption instance with hints)
+# the hint study, all four sets at their own q (CTR-PQZ-0003's record of the encryption instance with hints)
 HINTS = os.path.join(CORE, "pqzl", "params", "anon", "hints-s.txt")
-# CTR-PQZ-03's owner-accepted exception (2026-10-15, restated 2026-10-25): n2048-kmax1024's groups (s_aud 2 with the
+# CTR-PQZ-0003's owner-accepted exception (2026-10-15, restated 2026-10-25): n2048-kmax1024's groups (s_aud 2 with the
 # auditor, 4 without) are above the study's largest passing s (1 / 3); the set is documented as not recommended
 HINT_EXCEPTIONS = {"n2048-kmax1024": 2}
 
 
 def hint_record(name, q, text=None):
     """the hint study's record of the set: from its "<name>: 0." section to the next set's, and only if it states the
-    set's q (core-l0 PQP-6 / F-I-3: never another set's section, never another modulus)"""
+    set's q (core-l0 PQP-0006 / F-I-3: never another set's section, never another modulus)"""
     text = open(HINTS, encoding="utf-8").read() if text is None else text
     heads = list(re.finditer(r"^(n\d+-kmax\d+): 0\. ", text, re.M))
     for i, h in enumerate(heads):
@@ -256,7 +256,7 @@ def hint_record(name, q, text=None):
 
 def s_aud_ok(name, q, s_aud, text=None):
     """s_aud in 1..4 (one pk_a^T r_g of 64 coefficients holds at most 4 windows of 16) and, by the hint study's record of
-    the set at its q (M16, core L0 review 2026-12-02; core-l0 PQP-6), at most its largest passing s with the auditor, and
+    the set at its q (M16, core L0 review 2026-12-02; core-l0 PQP-0006), at most its largest passing s with the auditor, and
     the groups of 4 without it at most the largest without; an owner-accepted exception only as HINT_EXCEPTIONS names it"""
     rec = hint_record(name, q, text)
     m = rec and re.search(r"^largest s in \(1\.\.4\) with .*?: auditor on (\d), auditor off (\d)", rec, re.M)
@@ -395,7 +395,7 @@ def pqzh_preset(name):
     )
     # the proven regime's floor (review 3w u5-6), exactly: per query max(1 - e / n, (e + 2k - 2) / n), e = (n - 2k + 1) / 2
     # the unique-decoding radius of RS[n, 2k - 1] (ligero_params.py factor_proven); t queries + 16 grinding bits >= 128
-    # n >= 4 k first: for k near n the factor is 1 and the t search below does not end (core-l0 PQP-7)
+    # n >= 4 k first: for k near n the factor is 1 and the t search below does not end (core-l0 PQP-0007)
     assert n >= 4 * k, f"{name}: [pqzh_preset] n {n}, k {k}: needs n >= 4 k (proven regime)"
     e = (n - 2 * k + 1) // 2
     fq = max(Fraction(n - e, n), Fraction(e + 2 * k - 2, n))
@@ -611,7 +611,7 @@ def specs(name):
         ("e2_t, ", "e2"),
     )
     spec("tx0", f"R_TX0 (auditor off): R_TX without e2_a; {tx_bits} bits", ks, Bs, 2, tx_bits, 64, ("e2_t, ", "e2"))
-    # PQZL_SPLIT_ID's op 1 (three-key spec K3-4, CTR-PQZ-04's split randomness): the leg's (r, e1) for u, v_t, v_a and
+    # PQZL_SPLIT_ID's op 1 (three-key spec K3-0004, CTR-PQZ-0004's split randomness): the leg's (r, e1) for u, v_t, v_a and
     # the sender's own (r_f, e1_f) for u_f, v_f; two randomness groups, the bits of R_TX
     ks2, Bs2 = debit(2)
     spec(
@@ -670,7 +670,7 @@ def specs(name):
 # ---------------------------------------------------------------- set.json and PqzSet.sol
 def lengths(k, pack):
     """the statement / object byte lengths of pqz-stmt for k polys per vector (n2048-kmax1024: k = 32); the bundle `R` in
-    the stored form, every part's be8 lanes as `pack` = PACK_BITS bits (CTR-PQZ-23; early audit 2026-12-02 PQH-2)"""
+    the stored form, every part's be8 lanes as `pack` = PACK_BITS bits (CTR-PQZ-0023; early audit 2026-12-02 PQH-2)"""
     pk, v, h = 512 * k, 128, 640
     pkp, vp = pk // 8 * pack // 8, v // 8 * pack // 8
     return {
@@ -687,7 +687,7 @@ def lengths(k, pack):
             "DISCLOSE-SENDER": 288 + 2 * pk + v,
             "DISCLOSE-RECEIVER": 288 + 2 * pk + v,
             "DISCLOSE-AUDITOR": 288 + 2 * pk + v,
-            # PQZL_SPLIT_ID's op 1 (three-key spec K3-4): TRANSFER / TRANSFER0 with u_f appended
+            # PQZL_SPLIT_ID's op 1 (three-key spec K3-0004): TRANSFER / TRANSFER0 with u_f appended
             "TRANSFER-SPLIT": h + 6 * pk + 4 * v,
             "TRANSFER-SPLIT0": h + 5 * pk + 3 * v,
         },
@@ -742,7 +742,7 @@ def sol_vectors(name):
     proof system, PqzKeyVerifier's pinned probe. Zero words where the set has no vectors (yet) or no PQZH."""
     d, z = vec_dir(name), bytes(32)
     if not os.path.exists(os.path.join(d, "selftest.json")):
-        # a set with vectors (not core_only) whose vectors are absent: zero pins, and --check fails (core-l0 PQP-2)
+        # a set with vectors (not core_only) whose vectors are absent: zero pins, and --check fails (core-l0 PQP-0002)
         if not load(name).get("core_only") and name not in STALE:
             STALE.append(name)
             print(
@@ -1339,7 +1339,7 @@ def main(argv):
 
 def selfcheck():
     # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
-    # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-03) is the one set above it
+    # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-0003) is the one set above it
     # the q each set's hint record states (not set.toml's: the self-check tests the matching, not today's set.toml)
     qs = {m[1]: int(m[2]) for m in re.finditer(r"^set (n\d+-kmax\d+): n = \d+, q = (\d+) ", open(HINTS).read(), re.M)}
     assert s_aud_ok("n2304-kmax4096", qs["n2304-kmax4096"], 3) and s_aud_ok(N2048, qs[N2048], 2)
@@ -1351,7 +1351,7 @@ def selfcheck():
     assert not s_aud_ok("n2304-kmax4096", qs["n2304-kmax4096"] + 2, 3), "PQP-6: a hint record of another q"
     assert is_prime(2**61 - 1) and is_prime(4398046510889) and not is_prime(61275424977241)  # n2048's q; n2304's q - 16
     assert not is_prime(3215031751) and not is_prime(3825123056546413051), "strong pseudoprimes to the first bases"
-    # Keccak-256, not SHA3-256: the retired PQZL v1..v3 / PQZH v1 ids (pqz_kat.py's keccak256, decisions CTR-PQZ-09)
+    # Keccak-256, not SHA3-256: the retired PQZL v1..v3 / PQZH v1 ids (pqz_kat.py's keccak256, decisions CTR-PQZ-0009)
     for lab, h in RETIRED.items():
         assert h is None or keccak256(lab.encode()).hex() == h, lab
     assert keccak256(b"").hex() == "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
@@ -1370,8 +1370,8 @@ def selfcheck():
     assert lengths(32, 42)["stmt"]["TRANSFER"] == 83_072 and lengths(32, 42)["bundle"] == 10_968
     assert (
         lengths(32, 42)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32, 42)["stmt"]["TRANSFER-SPLIT0"] == 82_944
-    )  # K3-4
-    # CTR-PQZ-23 (early audit 2026-12-02 PQH-2): R in the stored form, 13,480 / 13,388 B at n2304-kmax4096
+    )  # K3-0004
+    # CTR-PQZ-0023 (early audit 2026-12-02 PQH-2): R in the stored form, 13,480 / 13,388 B at n2304-kmax4096
     assert (lengths(36, 46)["bundle"], lengths(36, 46)["bundle0"]) == (13_480, 13_388)
     # T-26: SET_DIGEST covers every constant; one edited constant (value, name or type), or a dropped one, fails; the
     # digest line itself and the comments do not count

@@ -27,7 +27,7 @@ public class PqzReleaseSpec : ReleaseSpec
         FrozenSet<AddressAsKey> stock = base.BuildPrecompilesCache();
         if (ActiveSchedule is null) return stock;
         HashSet<AddressAsKey> set = [.. stock, PqzAddresses.Pqz, PqzAddresses.MlDsa44, PqzAddresses.MlDsa65];
-        if (ActiveSchedule.MlDsa87Gas is not null) set.Add(PqzAddresses.MlDsa87); // CTR-UA-39 Q4: with the schedule that carries the key
+        if (ActiveSchedule.MlDsa87Gas is not null) set.Add(PqzAddresses.MlDsa87); // CTR-UA-0039 Q4: with the schedule that carries the key
         FrozenSet<AddressAsKey> frozen = set.ToFrozenSet();
         BySet.AddOrUpdate(frozen, ActiveSchedule);
         return frozen;

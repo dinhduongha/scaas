@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25b): a published payment request's typed record,
+// ZAP-0054 / PQP-0080 (plan 2026-12-05-pqz-anonymity-l2 Task 25b): a published payment request's typed record,
 // `UAPaymentRequestRecord`, under the registry's portable domain, and what the UA signs for it:
 // `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` (`IUARegistry.setPaymentRequest`); the payment KEM record,
 // `UAPaymentKemRecord` (`setPaymentKemKey`, a registration's entry), under the same domain and purpose (review C-1). UNAUDITED.
@@ -23,7 +23,7 @@ export const PAYMENT_REQUEST_TYPES = Object.freeze({
   ),
 });
 export const PAYMENT_REQUEST_TYPE = encodeType(PAYMENT_REQUEST_TYPES, "UAPaymentRequestRecord");
-/** ZAP-54 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign. */
+/** ZAP-0054 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign. */
 export const PAYMENT_KEM_RECORD_TYPES = Object.freeze({
   UAPaymentKemRecord: Object.freeze(
     [

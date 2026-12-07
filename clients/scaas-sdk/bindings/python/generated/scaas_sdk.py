@@ -5510,9 +5510,9 @@ class KeyRef:
     @dataclass
     class MSIG:
         """
-        the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-        each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-        CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+        the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+        each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+        CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
 """
         
         def __init__(self, ua:str, slots:typing.List[MsigSlot]):
@@ -5785,7 +5785,7 @@ class _UniffiFfiConverterTypeKeyRef(_UniffiConverterRustBuffer):
 @dataclass
 class AcceptMembership:
     """
-    `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+    `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 """
     def __init__(self, *, chain:str, ua:str, slot:MsigSlot, payer:KeyRef):
         self.chain = chain
@@ -7163,7 +7163,7 @@ class _UniffiFfiConverterOptionalTypeEndpointAuth(_UniffiConverterRustBuffer):
 @dataclass
 class EndpointConfig:
     """
-    One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+    One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
     only and is built by the app from its own secret source.
 """
     def __init__(self, *, url:str, _class:Class, label:typing.Optional[str], auth:typing.Optional[EndpointAuth]):
@@ -7721,7 +7721,7 @@ class _UniffiFfiConverterSequenceTypeGasBase(_UniffiConverterRustBuffer):
 @dataclass
 class GasLine:
     """
-    A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+    A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
     keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
     columns. Within one table no two verify rows share signer, registry, path, depth and write.
 """
@@ -7985,8 +7985,8 @@ class _UniffiFfiConverterSequenceTypePositionReader(_UniffiConverterRustBuffer):
 @dataclass
 class ListedDex:
     """
-    A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-    CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+    A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+    CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 """
     def __init__(self, *, address:str, liquidity:bool, position_readers:typing.List[PositionReader]):
         self.address = address
@@ -8058,7 +8058,7 @@ class _UniffiFfiConverterSequenceTypeListedDex(_UniffiConverterRustBuffer):
 
 class FamilyParams:
     """
-    A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+    A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
 """
     def __init__(self):
         raise RuntimeError("FamilyParams cannot be instantiated directly")
@@ -8070,7 +8070,7 @@ class FamilyParams:
         Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
         are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
         hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
-        more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+        more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
         `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
 """
         
@@ -8129,8 +8129,8 @@ class FamilyParams:
     class APTOS:
         """
         Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
-        its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
-        address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+        its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+        address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
         lowercase hex (AIP-40's long form)
 """
         
@@ -8165,7 +8165,7 @@ class FamilyParams:
         """
         Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
         program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
-        32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+        32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
 """
         
         def __init__(self, program:str, genesis:str):
@@ -8198,7 +8198,7 @@ class FamilyParams:
     class SOROBAN:
         """
         Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
-        `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+        `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
         entry is a `C…` holder's native XLM (never derived here)
 """
         
@@ -8232,7 +8232,7 @@ class FamilyParams:
     class NEAR:
         """
         NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
-        `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+        `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
 """
         
         def __init__(self, genesis:str):
@@ -8260,7 +8260,7 @@ class FamilyParams:
     class ALGORAND:
         """
         Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
-        endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+        endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
 """
         
         def __init__(self, genesis:str):
@@ -8290,7 +8290,7 @@ class FamilyParams:
         Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
         §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
         (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
-        `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+        `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
 """
         
         def __init__(self, graphql:typing.List[EndpointConfig], graphql_policy:Policy, genesis_checkpoint:str):
@@ -8329,7 +8329,7 @@ class FamilyParams:
         """
         GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
         `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
-        write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+        write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
         read must answer
 """
         
@@ -8362,7 +8362,7 @@ class FamilyParams:
     @dataclass
     class SUBSTRATE:
         """
-        Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+        Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
         Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
         SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
         there. The same params serve the relay chain's Substrate side
@@ -12197,7 +12197,7 @@ class _UniffiFfiConverterInt32(_UniffiConverterPrimitiveInt):
 @dataclass
 class LiquidityOrder:
     """
-    A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+    A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 """
     def __init__(self, *, signer:KeyRef, chain:str, dex:str, inputs:typing.List[LiquidityToken], outputs:typing.List[LiquidityToken], position_manager:typing.Optional[str], position_reader:typing.Optional[str], position_in:str, position_pool:typing.Optional[str], tick_lower:int, tick_upper:int, min_liquidity:str, recipient:typing.Optional[str], fee:str, relayer:str, flags:int, batch:str, nonce:str, valid_until:int, extra_tokens:typing.List[str], partial:bool):
         self.signer = signer
@@ -12435,7 +12435,7 @@ class _UniffiFfiConverterTypeMigratedSeeds(_UniffiConverterRustBuffer):
 @dataclass
 class MsigMemberArgs:
     """
-    One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+    One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
 """
     def __init__(self, *, kind:int, id:str, weight:int):
         self.kind = kind
@@ -12543,7 +12543,7 @@ class _UniffiFfiConverterTypeMsigStructureArgs(_UniffiConverterRustBuffer):
 class MsigRegister:
     """
     `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
-    minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+    minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
 """
     def __init__(self, *, chain:str, structure:MsigStructureArgs, slots:typing.List[MsigSlot], payer:KeyRef):
         self.chain = chain
@@ -14197,7 +14197,7 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.SignerNotAccountKey = SignerNotAccountKey # type: ignore
     class PqzOpeningUnsupported(_UniffiTempSdkError):
         """
-        A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+        A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
         handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
 """
         def __repr__(self):
@@ -14265,7 +14265,7 @@ class SdkError:  # type: ignore
     class RegistrationVerifyOnly(_UniffiTempSdkError):
         """
         A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-        carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+        carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
 """
         def __repr__(self):
             return "SdkError.RegistrationVerifyOnly({})".format(repr(str(self)))
@@ -14287,7 +14287,7 @@ class SdkError:  # type: ignore
     class DexNotListed(_UniffiTempSdkError):
         """
         An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-        wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+        wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
 """
         def __repr__(self):
             return "SdkError.DexNotListed({})".format(repr(str(self)))
@@ -14295,7 +14295,7 @@ class SdkError:  # type: ignore
     class PqzAuditorNative(_UniffiTempSdkError):
         """
         A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-        holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+        holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
 """
         def __repr__(self):
             return "SdkError.PqzAuditorNative({})".format(repr(str(self)))
@@ -14364,7 +14364,7 @@ class SdkError:  # type: ignore
     class PayerUnavailable(_UniffiTempSdkError):
         """
         An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-        off (NODE-SPN-05; CLI-SDK-21).
+        off (NODE-SPN-0005; CLI-SDK-0021).
 """
         def __repr__(self):
             return "SdkError.PayerUnavailable({})".format(repr(str(self)))
@@ -14393,21 +14393,21 @@ class SdkError:  # type: ignore
     class ArweaveItem(_UniffiTempSdkError):
         """
         A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-        tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+        tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
 """
         def __repr__(self):
             return "SdkError.ArweaveItem({})".format(repr(str(self)))
     _UniffiTempSdkError.ArweaveItem = ArweaveItem # type: ignore
     class FileTooLarge(_UniffiTempSdkError):
         """
-        A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+        A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
 """
         def __repr__(self):
             return "SdkError.FileTooLarge({})".format(repr(str(self)))
     _UniffiTempSdkError.FileTooLarge = FileTooLarge # type: ignore
     class FileHashMismatch(_UniffiTempSdkError):
         """
-        A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+        A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
 """
         def __repr__(self):
             return "SdkError.FileHashMismatch({})".format(repr(str(self)))
@@ -14551,7 +14551,7 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.Ua = Ua # type: ignore
     class Rpc(_UniffiTempSdkError):
         """
-        A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+        A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
 """
         def __repr__(self):
             return "SdkError.Rpc({})".format(repr(str(self)))
@@ -15456,7 +15456,7 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
 
 class SeedBackupProtocol(typing.Protocol):
     """
-    The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+    The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 """
     
     def challenge(self, ) -> typing.List[int]:
@@ -15477,7 +15477,7 @@ class SeedBackupProtocol(typing.Protocol):
 
 class SeedBackup(SeedBackupProtocol):
     """
-    The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+    The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 """
     
     _handle: ctypes.c_uint64
@@ -15952,7 +15952,7 @@ class _UniffiFfiConverterTypePayBody(_UniffiConverterRustBuffer):
 @dataclass
 class PayMeta:
     """
-    A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+    A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
 """
     def __init__(self, *, salt:typing.Optional[str], pay_no:typing.Optional[str], save:bool, body:PayBody):
         self.salt = salt
@@ -16336,7 +16336,7 @@ class _UniffiFfiConverterTypePayerAuth(_UniffiConverterRustBuffer):
 @dataclass
 class PayeeFee:
     """
-    `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+    `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
 """
     def __init__(self, *, signer:KeyRef, chain:str, token:str, payment:Payment, meta:PayMeta, payer_auth:PayerAuth, fee:str, fee_recipient:str, valid_until:int):
         self.signer = signer
@@ -16875,7 +16875,7 @@ class _UniffiFfiConverterSequenceTypePqzLeg(_UniffiConverterRustBuffer):
 class PqzTransferMulti:
     """
     `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-    line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+    line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
     `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 """
     def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, key_version:int, legs:typing.List[PqzLeg], decoys:int, decoy_fee:str, valid_until_block:int, envelope:Envelope):
@@ -17948,7 +17948,7 @@ class _UniffiFfiConverterTypeRegistrationState(_UniffiConverterRustBuffer):
 @dataclass
 class RelayFee:
     """
-    `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+    `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
     gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 """
     def __init__(self, *, signer:KeyRef, chain:str, token:str, call:str, payee:str, value:str, batch:str, valid_until:int, relayer:str):
@@ -18104,7 +18104,7 @@ class _UniffiFfiConverterTypeRemove(_UniffiConverterRustBuffer):
 
 class RescueOp:
     """
-    A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+    A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
 """
     def __init__(self):
         raise RuntimeError("RescueOp cannot be instantiated directly")
@@ -19560,7 +19560,7 @@ class _UniffiFfiConverterTypeTokenInfo(_UniffiConverterRustBuffer):
 @dataclass
 class TradeOrder:
     """
-    A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+    A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
     `receive_token`, each settlement at least `min_fill` unless it closes the order.
 """
     def __init__(self, *, signer:KeyRef, chain:str, sell_token:str, dex:str, receive_token:str, amount:str, receive_amount:str, min_fill:str, fee:str, relayer:str, destination:typing.Optional[str], flags:int, batch:str, nonce:typing.Optional[str], valid_until:int):
@@ -24924,7 +24924,7 @@ class _UniffiFfiConverterTypeUnwrapToUa(_UniffiConverterRustBuffer):
 @dataclass
 class UpdateMsig:
     """
-    `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+    `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
     new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
     **stored** structure, sent by `payer`.
 """
@@ -25884,7 +25884,7 @@ class _UniffiFfiConverterTypeZetherShield(_UniffiConverterRustBuffer):
 
 class ZetherAuditorChoice(enum.Enum):
     """
-    The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+    The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
     or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
     field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
     NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
@@ -26078,7 +26078,7 @@ class _UniffiFfiConverterSequenceTypeZetherLeg(_UniffiConverterRustBuffer):
 class ZetherTransferMulti:
     """
     `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-    the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+    the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
     token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
     verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
     row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -26938,7 +26938,7 @@ class _UniffiFfiConverterTypeAuthError(_UniffiConverterRustBuffer):
 
 class Basis(enum.Enum):
     """
-    What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+    What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
     read at the `finalized` block, or endpoint 0's alone under `failover`.
 """
     
@@ -27388,7 +27388,7 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
 
 class OpState:
     """
-    An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+    An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
     block.
 """
     def __init__(self):
@@ -28775,7 +28775,7 @@ class SmartCall:
     @dataclass
     class INITIATE_RECOVERY:
         """
-        `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+        `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
 """
         
         def __init__(self, account:str, key:SubjectKeyArgs):
@@ -29039,7 +29039,7 @@ class StoreError:  # type: ignore
     _UniffiTempStoreError.ProfileDamaged = ProfileDamaged # type: ignore
     class ProfileBusy(_UniffiTempStoreError):
         """
-        owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+        owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
 """
         
         def __init__(self):

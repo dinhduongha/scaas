@@ -2,27 +2,27 @@
 
 **Status:** revised after the Fable and Codex reviews (2026-11-05). **BUILT** on branch `ua-mtx-merge`, T24–T36 (UNAUDITED);
 the normative home is [asset-suite.md §2](../../contracts/asset-suite.md#2-regulated-controls), RK-1…RK-11 are
-CTR-AS-20…CTR-AS-30 (T19). The section tags below are the design's. Work order item 3b. **Owner
+CTR-AS-0020…CTR-AS-0030 (T19). The section tags below are the design's. Work order item 3b. **Owner
 2026-11-05:** all six regulated kinds are built **inside branch `ua-mtx-merge`**, as task group T24–T36 after T18 and before T19
 (docs) and T22 (review), so the round's docs, review and PR cover them; before the EVM freeze, so the audit covers them; no
 governance or voting token. The reviews: [Fable](../../research/regulated-kinds-fable-review.md) (0 P0, 5 P1, 14 P2, 18 P3),
 [Codex](../../research/regulated-kinds-codex-review.md) (2 high, 4 medium, 1 low); every finding's outcome is in §15.
 
-**Rules this spec applies, not reopens:** [CTR-GOV-03](../../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)
-(one regulated implementation per kind, never per feature), [CTR-GOV-11](../../decisions.md#ctr-gov-11--0-on-a-plain-transfer-means-no-new-read)
-("+0" = no new read), [CTR-GOV-13](../../decisions.md#ctr-gov-13--moderate-only-on-public-balances),
-[CTR-GOV-16](../../decisions.md#ctr-gov-16--regulated-kinds-are-real-enum-members-before-the-factory-freezes),
-[CTR-GOV-17](../../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules),
-[CTR-GOV-18](../../decisions.md#ctr-gov-18--receiver-check-two-feature-bits-allowlist-and-denylist-off-by-default),
-[CTR-GOV-05](../../decisions.md#ctr-gov-05--a-wrapped-kind-refuses-a-scaas-leg-with-force-or-moderate),
-[CTR-GOV-08](../../decisions.md#ctr-gov-08--moderate-later-with-flags-5-8),
-[CTR-GOV-09](../../decisions.md#ctr-gov-09--delayed-relaxing-and-record-later-with-the-asset-suite),
-[CTR-GOV-19](../../decisions.md#ctr-gov-19--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later);
-asset-suite [CTR-AS-02](../../contracts/asset-suite.md#CTR-AS-02)…[CTR-AS-09](../../contracts/asset-suite.md#CTR-AS-09),
-[CTR-AS-16](../../contracts/asset-suite.md#CTR-AS-16), [CTR-AS-17](../../contracts/asset-suite.md#CTR-AS-17); the governance
+**Rules this spec applies, not reopens:** [CTR-GOV-0003](../../decisions/CTR-GOV-0003.md)
+(one regulated implementation per kind, never per feature), [CTR-GOV-0011](../../decisions/CTR-GOV-0011.md)
+("+0" = no new read), [CTR-GOV-0013](../../decisions/CTR-GOV-0013.md),
+[CTR-GOV-0016](../../decisions/CTR-GOV-0016.md),
+[CTR-GOV-0017](../../decisions/CTR-GOV-0017.md),
+[CTR-GOV-0018](../../decisions/CTR-GOV-0018.md),
+[CTR-GOV-0005](../../decisions/CTR-GOV-0005.md),
+[CTR-GOV-0008](../../decisions/CTR-GOV-0008.md),
+[CTR-GOV-0009](../../decisions/CTR-GOV-0009.md),
+[CTR-GOV-0019](../../decisions/CTR-GOV-0019.md);
+asset-suite [CTR-AS-0002](../../contracts/asset-suite.md#CTR-AS-0002)…[CTR-AS-0009](../../contracts/asset-suite.md#CTR-AS-0009),
+[CTR-AS-0016](../../contracts/asset-suite.md#CTR-AS-0016), [CTR-AS-0017](../../contracts/asset-suite.md#CTR-AS-0017); the governance
 spec [§1.2, §4.2–§4.4, §7.7](2026-11-02-governance.md); the merge spec's entry form and §8
-([2026-11-04-ua-mtx-merge.md](2026-11-04-ua-mtx-merge.md), [CTR-MTX-30](../../contracts/metatx.md#CTR-MTX-30)). Where asset-suite §2
-writes `address`, this spec writes the `bytes32` id (CTR-AS-07's UA constraint, CTR-GOV-01's identity by UA); nothing else in
+([2026-11-04-ua-mtx-merge.md](2026-11-04-ua-mtx-merge.md), [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030)). Where asset-suite §2
+writes `address`, this spec writes the `bytes32` id (CTR-AS-0007's UA constraint, CTR-GOV-0001's identity by UA); nothing else in
 those rules changes.
 
 **Owner answers (2026-11-05): Q1–Q8 all as recommended**, with Q7 read after T9's deprecation (no lever L or D is
@@ -31,20 +31,20 @@ any chain whose block takes their release transaction (SCaaS testnet, Sepolia at
 beside `WrappedToken`'s. **Owner 2026-11-05 on the reviews:** apply every Fable P1 and every Codex finding in this text;
 Fable P2 as rules or plan tasks; P3 as notes. **F-01 decided (owner 2026-11-05): yes** — a threshold UA (`msig`) counts as a
 contract for the contract-only bits 5–7, 10, 21, on every family
-([CTR-AS-03 Change](../../decisions.md#ctr-as-03--issuer-and-compliance-roles-renouncing-relaxes)).
+([CTR-AS-0003 Change](../../decisions/CTR-AS-0003.md)).
 
 **Owner 2026-11-05, the five calls of the revision, accepted:**
-1. The DEX relayer share is an ordinary credit: a frozen relayer still receives it; CTR-AS-05's "relayer fee" is read as the
+1. The DEX relayer share is an ordinary credit: a frozen relayer still receives it; CTR-AS-0005's "relayer fee" is read as the
    token's own fee legs (§3.2, RK-6).
 2. A frozen payee cannot pay a receiver fee (`mtxPayReceiverFee` refuses); the payer uses `mtxPay` (§3.2).
 3. The pause-open set requires fee mode `NONE`: a percent fee that computes to zero stays paused (§3.2, RK-7).
 4. `mtxCancelNonce` goes through `_regPre` and `_regFeeTo` with no exception (§2.2, RK-8, F-18, F-32).
 5. The `ComplianceRegistry` admin lives in storage, written once by the constructor (§5).
 
-**Owner 2026-11-05, bit 22 `OPERATOR_TRANSFER` ([CTR-GOV-20](../../decisions.md#ctr-gov-20--operator_transfer-bit-22-any-holder-the-regulated-kinds)).**
+**Owner 2026-11-05, bit 22 `OPERATOR_TRANSFER` ([CTR-GOV-0020](../../decisions/CTR-GOV-0020.md)).**
 The transfer power this text drafted as `moderatedTransfer` on bit 21 moves to a new bit 22 `OPERATOR_TRANSFER`, entry
 `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref)`, relayed as `mtxOperatorTransfer`, with the
-CTR-GOV-08 refusals unchanged and public balances only (CTR-GOV-13). **Any holder** (an EOA, a single-key UA, an `msig`, a
+CTR-GOV-0008 refusals unchanged and public balances only (CTR-GOV-0013). **Any holder** (an EOA, a single-key UA, an `msig`, a
 contract). The bit grants the power; each holder's own grant is `WHOLE` or `LIMITED` (a `LIMITED` grant binds a daily `perWindow`, `total`, `maxUses`, `validUntil`, `delegable` leaves: the loyalty /
 point-of-sale case), on the **regulated kinds 8–13 only** (owner correction, same day): a plain kind refuses bit 22 as it
 refuses 5–9 (`FeatureInvalidForKind`), so the plain kinds take no byte and "+0" is untouched. Bit 21 `MODERATE` keeps its
@@ -61,14 +61,14 @@ router op in T32 (in place of `moderatedTransfer`).
 |---|---|
 | Six implementations, ids 8–13 | one per kind, each the base kind's source plus the regulated hooks (§2) |
 | Controls `FREEZE` 5, `FORCE` 6, `PAUSE` 7, `ALLOWLIST` 8, `DENYLIST` 9, `RECORD` 10, `MODERATE` 21 | §3; bit 8 not on the confidential kinds; bit 21 re-scoped by the owner (2026-11-05), no body |
-| `OPERATOR_TRANSFER` 22 (CTR-GOV-20) | §3.4; kinds 8–13 only, any holder; entry in plan T32 |
+| `OPERATOR_TRANSFER` 22 (CTR-GOV-0020) | §3.4; kinds 8–13 only, any holder; entry in plan T32 |
 | `RegulatedLib` | external library, the control bodies, namespace `scaas.regulated` |
-| `ComplianceRegistry` | CTR-AS-07, keyed by `bytes32`, one pinned runtime (§5) |
-| `_delayedRelaxBits()` and the relaxation state machine | CTR-GOV-09, in `GovernanceLib` (§3.6) |
+| `ComplianceRegistry` | CTR-AS-0007, keyed by `bytes32`, one pinned runtime (§5) |
+| `_delayedRelaxBits()` and the relaxation state machine | CTR-GOV-0009, in `GovernanceLib` (§3.6) |
 | Router ops | one `mtx<Op>(UAEnvelope, address target, …, UASig)` per control on `GovernanceRouter` (§3.1) |
 | Factory, deploy, node rows, client rows, vectors | §6, §7 |
 
-**Non-goals.** No governance or voting token (owner 2026-11-05). No viewing right on chain (CTR-GOV-17: the auditor shares off
+**Non-goals.** No governance or voting token (owner 2026-11-05). No viewing right on chain (CTR-GOV-0017: the auditor shares off
 chain; `auditorKey`, `auditorMode`, `auditorUA` stay as built). No change to a Zether or PQZ statement, transcript,
 `proofSystemId` or binding tag. The action contracts of asset-suite §3–§6 (`VestingGrant`, `Distribution`, `ExchangeOffer`,
 `AssetFactory`) and templates: not this group. No non-EVM family (one rule on every chain: each family's own round states
@@ -102,13 +102,13 @@ router.
   layer. On kinds 9, 11, 13 `disableFeature` overrides both `WrappedToken`'s and `RegulatedBase`'s (`override(WrappedToken,
   RegulatedBase)`): the rate-pending drop and the mirror sync compose (§2.2).
 - Each kind overrides `kind()` (`TokenStore.KIND_*_REGULATED`, new constants 8–13), `_validBits()`, `_roleBits()` (base | 5,
-  6, 7, 10, 21), `_contractOnlyBits()` (base | 5, 6, 7, 10, 21: a native id with code **or a threshold (`msig`) UA**, CTR-AS-03
+  6, 7, 10, 21), `_contractOnlyBits()` (base | 5, 6, 7, 10, 21: a native id with code **or a threshold (`msig`) UA**, CTR-AS-0003
   Change 2026-11-05), `_scalarBits()` (base | 6, 21: the power passes its amount), `_delayedRelaxBits()` (5, 6, 7). Bit 8 is
-  outside `_validBits()` of 10–13, so `ALLOWLIST` there is `FeatureInvalidForKind(8)` (CTR-GOV-17).
+  outside `_validBits()` of 10–13, so `ALLOWLIST` there is `FeatureInvalidForKind(8)` (CTR-GOV-0017).
 - **Threshold holders (F-01).** `GovernanceLib._check` accepts, on a contract-only bit inside `GovernanceBits.REGULATED_ROLES`
   (5, 6, 7, 10, 21, a new constant), a derived id iff `IUARegistry(uaRegistry).kindOf(account) == UAKinds.MSIG`; the governed
   contract passes its UA registry (`uaRegistry`, 0 = none: a derived id is then refused). `RATE_ADJUSTABLE` keeps "a native id
-  with code". The registry is read at grant and init only, never on use: an `msig` record never changes kind (CTR-UA-15). An
+  with code". The registry is read at grant and init only, never on use: an `msig` record never changes kind (CTR-UA-0015). An
   `msig` holder acts through the router (§3.1).
 - **No user-facing entry is added or changes form.** A regulated kind's `mtxSelectors()`, `_uaAllowed`, `_mtxRule`, typed
   structs, domain and nonce space are its base kind's. Its relayed paths are the merged `mtx<Op>(UAEnvelope, …, UASig)` of the
@@ -122,7 +122,7 @@ router.
 
 The base sources gain **eight** `internal view virtual` hooks with **empty bodies**. Only `RegulatedBase` and the regulated kind contracts override them; the router inherits the two `UAMetaTxBase` hooks
 empty and never overrides them. A plain kind compiles each call to an empty internal function: no `SLOAD`, no call, so
-CTR-GOV-11 holds by construction; the proof is the pin (slots **and** gas, old → new, §8 I0), not the argument.
+CTR-GOV-0011 holds by construction; the proof is the pin (slots **and** gas, old → new, §8 I0), not the argument.
 
 **Raw arguments (F-10).** A hook argument is a value the base already holds: a calldata field, a local, a constant. A value
 that costs a hash, a storage or transient read, or an external call (`ZetherLib.uaOf`, `_ticketSubject()`, `_msgSender()` not
@@ -159,7 +159,7 @@ flowchart TD
 
 **Why `_poolMove` carries no hook:** it carries the beneficiary's fee, an unshield's payout and each leg's `decoyFee` alike,
 and the decoy fee must stay unchecked (governance spec §4.3, "one structural result"). `forceTransfer` runs on it for the same
-reason: a hook would stop it on the frozen account it exists for (CTR-GOV-08 Change).
+reason: a hook would stop it on the frozen account it exists for (CTR-GOV-0008 Change).
 
 **Hot path of a regulated instance** (estimates, asset-suite §2.9; measured by T27): the hot slot
 `complianceRegistry ‖ controls u8 ‖ pausedUntil u64` (2,100 cold), `FreezeState(from).a` (2,100 cold), and with bit 8 or 9 a
@@ -242,9 +242,9 @@ fee mode `NONE` as every router op, so relayable at fee 0. A contract holder sig
 | Unpause | `unpause(bytes32 ref)` | 7, issuer | `mtxUnpause`: `bytes32 ref` | `Unpaused(bytes32 indexed ref)` |
 | Record order | `recordOrder(bytes32 orderId, bytes32 documentHash, bytes32 subject, bytes32 beneficiary, uint256 maxAmount, uint64 freezeUntil)` | 10, compliance | `mtxRecordOrder`: the same six | `OrderRecorded(bytes32 indexed recordId, bytes32 indexed orderId, bytes32 indexed subject, bytes32 beneficiary, uint256 maxAmount, uint64 freezeUntil, bytes32 documentHash)` |
 | Revoke order | `revokeOrder(bytes32 recordId, bytes32 reasonRef)` | 10, compliance | `mtxRevokeOrder`: `bytes32 recordId, bytes32 reasonRef` | `OrderRevoked(bytes32 indexed recordId, bytes32 reasonRef)`, and `AccountUnfrozen(subject, reasonRef)` when it ends a freeze (M-08) |
-| Operator transfer (CTR-GOV-20) | `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref)` | 22, any holder, scalar | `mtxOperatorTransfer`: the same four, the moved account named `account` in `UAOperatorTransfer(bytes32 from, address target, bytes32 account, bytes32 to, uint256 amount, bytes32 ref, …)` because the envelope's `from` is the signer (Change, owner 2026-11-06) | `OperatorTransfer(bytes32 indexed from, bytes32 indexed to, uint256 amount, bytes32 indexed ref)` |
+| Operator transfer (CTR-GOV-0020) | `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref)` | 22, any holder, scalar | `mtxOperatorTransfer`: the same four, the moved account named `account` in `UAOperatorTransfer(bytes32 from, address target, bytes32 account, bytes32 to, uint256 amount, bytes32 ref, …)` because the envelope's `from` is the signer (Change, owner 2026-11-06) | `OperatorTransfer(bytes32 indexed from, bytes32 indexed to, uint256 amount, bytes32 indexed ref)` |
 
-`recordId = keccak256(abi.encode(orderId, subject, beneficiary))`. Each stub `DELEGATECALL`s `RegulatedLib` (CTR-AS-02's
+`recordId = keccak256(abi.encode(orderId, subject, beneficiary))`. Each stub `DELEGATECALL`s `RegulatedLib` (CTR-AS-0002's
 shape, asset-suite §2.1); `forceTransfer` and `moderatedTransfer` move in the token (`_poolMove`, `_uaMove`), which the library
 cannot reach. **`revokeOrder` with `RECORD` disabled** checks the role only (`hasRole(10, subject)`, no `use`, no debit): a
 revoke only relaxes, and the audit trail stays writable (§3.3 T8). Owner relaxations are the governance entries:
@@ -271,14 +271,14 @@ until)`, `NotFrozen(bytes32)`, `AlreadyRecordFrozen(bytes32 account)`, `RecordFr
 ### 3.2 Path table, public balances (every kind 8–13)
 
 `F(a)`: bit 5 in `controls`, `s = freezeOf(a)`, `s.until > now`, `!s.recordBacked || bit 10 in controls`, and `counts[5].roots
-≠ 0`. `P`: bit 7 in `controls`, `pausedUntil > now`, and `counts[7].roots ≠ 0`. `R(a)`: CTR-GOV-18's formula through the
+≠ 0`. `P`: bit 7 in `controls`, `pausedUntil > now`, and `counts[7].roots ≠ 0`. `R(a)`: CTR-GOV-0018's formula through the
 bounded `hasFlags(a, ALLOWLIST ? requiredFlags : 0, DENYLIST ? deniedFlags : 0)` (§5); both off: no call. **Fee-bearing** means
 the envelope's fee mode is not `NONE` (`mode & MODE_FEE_MASK ≠ MODE_FEE_NONE`), known before `pre*`.
 
 **The pause-open set (Codex 5, Q6, F-27),** by the **inner** operation selector, the same on the named, generic (`mtxExecute`,
 `mtxBatch`) and address (`executeMetaTransaction`) paths: `unwrap(uint256,address,uint256)`,
 `unwrap(address,uint256,address,uint256)`, `unwrapToUA(address,uint256,bytes32,uint256)`, `burn(uint256)`, each only where the
-kind lists it, and only when not fee-bearing (CTR-AS-06: "the meta-tx op with fee `NONE`"; a `PERCENT` or `FIXED` mode whose fee
+kind lists it, and only when not fee-bearing (CTR-AS-0006: "the meta-tx op with fee `NONE`"; a `PERCENT` or `FIXED` mode whose fee
 computes to 0 stays paused, which the pre-`pre*` seat needs). No confidential selector is in the set: `mtxUnshieldUnwrap` stays
 paused on 11 and 13 (§4).
 
@@ -288,17 +288,17 @@ paused on 11 and 13 (§4).
 | pre, confidential kinds 10–13 | fee-bearing and (`P`, or `F(from)`); not fee-bearing: nothing read (U4) | `_regPre`, before `pre*` |
 | fee leg of an envelope, every kind | `fee ≠ 0` and (`F(feeTo)` ⇒ `FeeRecipientFrozen`, or `!R(feeTo)`) | `_regFeeTo`, after `pre*`, before the self-call |
 | `mtxCancelNonce` (Codex 7, F-18, F-32) | as the pre row and the fee-leg row; `cancelNonce` is not pause-open | `_regPre`, `_regFeeTo` |
-| `payWithFee`, `payWithFeeToUA` (CTR-AS-08) | `feeAmount ≠ 0` and (`F(feeRecipient)` or `!R(feeRecipient)`); then the ledger rows | `_regFeeTo` in the entry, before the moves |
+| `payWithFee`, `payWithFeeToUA` (CTR-AS-0008) | `feeAmount ≠ 0` and (`F(feeRecipient)` or `!R(feeRecipient)`); then the ledger rows | `_regFeeTo` in the entry, before the moves |
 | `mtxPayReceiverFee` | the payee's fee leg is a send by the payee: `F(payee)` refuses it (a frozen payee cannot pay a receiver fee; the payer uses `mtxPay`); `F(feeRecipient)` or `!R(feeRecipient)` | `_regFeeTo` before `_uaExecuteTransfer`; `_regMove` |
 | `mtxRelayFee` | the relay's `payee` is a relayer-fee recipient: `F(payee)` or `!R(payee)` | `_regFeeTo` before `_uaExecuteTransfer` |
 | `mtxWrapOrder` (kinds 9, 11, 13) | the mints by the mint row; `fee ≠ 0` and (`F(msg.sender)` or `!R(msg.sender)`); `o.destination ∉ {0, o.from}`: `P`, `F(o.from)` (C10, F-28) | `_regFeeTo`, `_regSender`, before the mints |
-| DEX relayer share (decided) | not a token fee leg: `SCaaSDex` pays it from its own balance as an ordinary transfer, which the token cannot tell from a payout; credits are never refused for a freeze (CTR-AS-05), so `R(submitter)` applies and `F` does not; disclosed | `_regMove` |
+| DEX relayer share (decided) | not a token fee leg: `SCaaSDex` pays it from its own balance as an ordinary transfer, which the token cannot tell from a payout; credits are never refused for a freeze (CTR-AS-0005), so `R(submitter)` applies and `F` does not; disclosed | `_regMove` |
 | `transfer`, `transferFrom`, `mtxTransfer` group, pay, `mtxTrade`, `transferToUA` | `P`; `F(from)`; `!R(to)` | `_regMove` |
 | `approve` (contract callers) | `P`; `F(owner)` | `_regPayer` |
 | mint (`minter`, wrap, a hybrid's mint) | `P`; `!R(to)` | `_regMove` (`from == 0`) |
 | wrap whose payer is not the destination | `P`; `F(payer)` | `_regPayer` at the wrap site (C10) |
 | holder burn, the burn inside unwrap | `F(from)`; never `P` | `_regMove` (`to == 0`) |
-| unwrap recipient | not checked: another asset (CTR-AS-05) | — |
+| unwrap recipient | not checked: another asset (CTR-AS-0005) | — |
 | `forceTransfer` | §3.3 only; never `P`, never `F(from)` | `RegulatedLib` |
 | `moderatedTransfer` | `P`; `F(from)`; `!R(to)`; §3.4 | `_uaMove`, hooked |
 | roll-over, `mtxPrepareAcc`, `rescue`, direct `addReserve`, the PQZ refresh (§4.2) | never | — |
@@ -306,7 +306,7 @@ paused on 11 and 13 (§4).
 A refusal by `_regPre` costs no signature verification (F-09): a frozen subject's relayed op stops before `pre*`, whatever the
 signer class.
 
-### 3.3 FREEZE, RECORD, FORCE (CTR-AS-04, CTR-AS-05)
+### 3.3 FREEZE, RECORD, FORCE (CTR-AS-0004, CTR-AS-0005)
 
 `frozen(a)` below is `F(a)` without the `controls` and roots terms. **Transitions (F-04):** `until` never decreases except by
 `unfreeze` and by `revokeOrder` (and T1 replacing a value that no longer counts); every record-backed freeze is backed in full
@@ -331,7 +331,7 @@ by the record its `recordId` names.
 | `forceTransfer(recordId, amount)` | bit 6 (`use`) and `RECORD` active: bit 10 in `controls` **and** `counts[10].roots ≠ 0`; record live (`OrderUnknown`, `OrderInactive`); `amount ≠ 0`; `F(subject)` (`SubjectNotFrozen`); `executed + amount ≤ maxAmount` (`OrderExceeded`); `!F(beneficiary)`, `R(beneficiary)`; a derived beneficiary registered SIGNING (`_checkTo`); then `executed += amount`, `_poolMove(subject, beneficiary, amount)`. No court-ordered burn |
 
 On every kind `forceTransfer` moves the subject's **public** balance only: the native ERC-20 balance or the derived UA-ledger
-balance. On 10–13 no `acc`, pending, `totalShielded` or ciphertext is read or written (CTR-GOV-17, never lose ciphertext).
+balance. On 10–13 no `acc`, pending, `totalShielded` or ciphertext is read or written (CTR-GOV-0017, never lose ciphertext).
 
 **Ordering against front-running (F-14).** `OrderRecorded` names the subject one transaction before a record-backed freeze. The
 order of calls is: issuer-only `freeze` first (no record needed, ≤ 30 d), `recordOrder` second, record-backed `freeze` third
@@ -341,7 +341,7 @@ it is not a mitigation.
 
 ### 3.4 OPERATOR_TRANSFER (bit 22), PAUSE, receiver check
 
-- **`operatorTransfer`** (bit 22, CTR-GOV-20; the refusals of CTR-GOV-08, -13; was `moderatedTransfer` on bit 21): on
+- **`operatorTransfer`** (bit 22, CTR-GOV-0020; the refusals of CTR-GOV-0008, -0013; was `moderatedTransfer` on bit 21): on
   `_uaMove`, hooked, so `P`, `F(from)` and `R(to)` apply; refuses `amount == 0`, `from == to`, `pad(UA_POOL)`,
   `pad(SHIELD_POOL)`, `pad(this)` on either side, an unregistered or non-SIGNING derived `to`, and a native `from` with code;
   public balances only, on every regulated kind 8–13 (owner correction 2026-11-05: not on the plain kinds, which refuse bit
@@ -353,10 +353,10 @@ it is not a mitigation.
   `_scalarBits()`, never `_contractOnlyBits()`) with the kinds (§2.1).
 - **Bit 21 `MODERATE`** keeps its rules (contract-only, RK-1); the owner re-scopes it to other hierarchical moderation
   (2026-11-05), meaning TBD; no body is built.
-- **`pause(ref, until)`** (CTR-AS-06): `ref ≠ 0`; `now < until ≤ now + 7 days` (`PauseTooLong`); `now ≥ pauseCooldownUntil`
+- **`pause(ref, until)`** (CTR-AS-0006): `ref ≠ 0`; `now < until ≤ now + 7 days` (`PauseTooLong`); `now ≥ pauseCooldownUntil`
   (`PauseCooldown`, which also refuses a pause while paused); `pauseCooldownUntil = until + 7 days`. `unpause`: paused;
   `pausedUntil = now`, `pauseCooldownUntil = now + 7 days`. Expiry is passive.
-- **Receiver check** (CTR-AS-07, CTR-GOV-18): only receivers (`to` of a transfer, mint or moderated transfer, a fee recipient of
+- **Receiver check** (CTR-AS-0007, CTR-GOV-0018): only receivers (`to` of a transfer, mint or moderated transfer, a fee recipient of
   §3.2, a beneficiary). A denied account can still send, burn and unwrap. `ELIGIBLE_CONTRACT` satisfies `requiredFlags`, never
   `deniedFlags`.
 
@@ -364,14 +364,14 @@ it is not a mitigation.
 
 | Constant | Value | Source |
 |---|---|---|
-| issuer-only freeze | ≤ 30 d, ≤ 60 d per episode, 30 d between episodes | CTR-AS-05 |
-| record-backed freeze | until `freezeUntil`, ends on `revokeOrder` or with `RECORD` | CTR-AS-05, §3.3 |
-| pause | ≤ 7 d, 7 d cooldown from its actual end, no extension | CTR-AS-06 |
-| forced transfer | cumulative ≤ `maxAmount` per record | CTR-AS-04 |
-| relaxation of 5, 6, 7 | `grantDelay`, confirm window `[eta, eta + grantDelay]` (§3.6) | CTR-GOV-09 |
+| issuer-only freeze | ≤ 30 d, ≤ 60 d per episode, 30 d between episodes | CTR-AS-0005 |
+| record-backed freeze | until `freezeUntil`, ends on `revokeOrder` or with `RECORD` | CTR-AS-0005, §3.3 |
+| pause | ≤ 7 d, 7 d cooldown from its actual end, no extension | CTR-AS-0006 |
+| forced transfer | cumulative ≤ `maxAmount` per record | CTR-AS-0004 |
+| relaxation of 5, 6, 7 | `grantDelay`, confirm window `[eta, eta + grantDelay]` (§3.6) | CTR-GOV-0009 |
 | registry call | `REGISTRY_GAS` per call, at most 4 calls per item (§5) | §5 |
 
-### 3.6 Losing a role relaxes, after `grantDelay` (CTR-GOV-09, F-03, Codex 2, Codex 3)
+### 3.6 Losing a role relaxes, after `grantDelay` (CTR-GOV-0009, F-03, Codex 2, Codex 3)
 
 `_delayedRelaxBits()` (5, 6, 7 on 8–13; 0 elsewhere) is passed to `GovernanceLib` like the other masks. A masked bit stays
 active while `counts[bit].roots ≠ 0` (an expired root counts until revoked). `FORCE` also stops when `RECORD` is not active
@@ -409,7 +409,7 @@ use the same commitment (their `whole`-hash-0 form goes), so a grant can never c
 
 Triggers: the node alerts on `OrderRecorded`, `RelaxProposed`, `AccountFrozen`, `Paused`, `FeatureDisabled` (§7).
 
-## 4. The confidential kinds 10–13 (CTR-GOV-17) — SPECIFIED
+## 4. The confidential kinds 10–13 (CTR-GOV-0017) — SPECIFIED
 
 Every refusal runs **before the proof** (a public name is known first), so a refused op costs the relayer the prefix and at most
 four bounded registry calls (§5), not 9–13 M gas of a PQZ proof. The prefix of a relayed op includes the envelope's signature
@@ -450,7 +450,7 @@ The `shieldIn` payer is a second account: without its check a frozen public bala
 
 ### 4.3 Specifics, kept apart
 
-| Rule (CTR-GOV-17, governance spec §4.3 U1–U5) | Zether 10, 11 | PQZ 12, 13 |
+| Rule (CTR-GOV-0017, governance spec §4.3 U1–U5) | Zether 10, 11 | PQZ 12, 13 |
 |---|---|---|
 | Whose `F` the transfer reads | `uaOf(yFrom)`, computed in the override | `fromUA`, an explicit field; plus the `shieldIn` payer |
 | A frozen envelope `from` submitting another's proof | allowed when not fee-bearing; refused when fee-bearing (pre row) | same |
@@ -461,11 +461,11 @@ The `shieldIn` payer is a second account: without its check a frozen public bala
 | Size class (§6.2) | under 64 KiB on M | the tight one: kind 13 |
 | What a refusal reveals (F-25) | `Frozen(ua)` names the sender, which `yFrom` already makes public | same with `fromUA` |
 
-## 5. `ComplianceRegistry` (CTR-AS-07, CTR-AS-16) — SPECIFIED
+## 5. `ComplianceRegistry` (CTR-AS-0007, CTR-AS-0016) — SPECIFIED
 
 One plain contract per issuer policy, deployed by anyone (not a release, not a clone, not a `GovernanceBase` contract); a
 regulated token pins one at creation (`reg.complianceRegistry`, immutable). **Code pinned (F-11):** the registry keeps `admin`
-in storage, written once by its constructor with no writer after (immutable in the CTR-AS-07 sense), so every deployment has
+in storage, written once by its constructor with no writer after (immutable in the CTR-AS-0007 sense), so every deployment has
 the same runtime and one `extcodehash`; `DeployBase` publishes it as each regulated release's `REGISTRY_CODEHASH` (`implArgs`,
 an immutable of the implementation), `initialize` refuses another code (`RegistryCodeMismatch`), and wallets show the hash. A
 proxy or other policy code cannot be pinned; the canonical code has no `SELFDESTRUCT` and no upgrade path.
@@ -476,7 +476,7 @@ interface IComplianceRegistry {
     event Attested(bytes32 indexed account, uint64 flags, uint64 validUntil, uint32 indexed attesterId);
     error NotAdmin(); error NotAttester(); error AdminNotContract(address a); error LengthMismatch();
     error EligibleContractAdminOnly(); error AdminWrittenSlot(bytes32 account);   // the latter: owner 2026-11-06
-    function admin() external view returns (address);                 // set once by the constructor, a contract (CTR-AS-07)
+    function admin() external view returns (address);                 // set once by the constructor, a contract (CTR-AS-0007)
     function setAttester(address attester, bool enabled) external;     // admin; ids assigned once, never reused
     function attesterId(address attester) external view returns (uint32);
     function attesterEnabled(uint32 id) external view returns (bool);
@@ -492,7 +492,7 @@ interface IComplianceRegistry {
 - `hasFlags`: `(required == 0 || (active && ((f & required) == required || f & ELIGIBLE_CONTRACT ≠ 0))) && !(active && f &
   denied ≠ 0)`, `active = attesterEnabled(id) && validUntil ≥ now`. Disabling an attester voids its attestations at once.
 - Hook on the UA ledger: `_regMove` calls it for every receiver, native and derived, the UA → UA branch included.
-- Identity of `admin` and attesters: as CTR-AS-07 states (addresses; accounts keyed `bytes32`). Q5.
+- Identity of `admin` and attesters: as CTR-AS-0007 states (addresses; accounts keyed `bytes32`). Q5.
 - **Change (owner 2026-11-06): only the admin overwrites an admin-written slot.** A slot the admin (attester id 0) wrote
   can be overwritten or revoked only by the admin; an attester gets `AdminWrittenSlot(account)` (the whole batch reverts).
   An empty slot also reads `attesterId == 0`, so the slot is admin-held when `attesterId == 0 && flags != 0`. An admin row
@@ -524,7 +524,7 @@ No factory change (governance spec §4.2): per kind `publishEnv(kind, envVersion
 `libCodeHashes`, `deployTokenImplementation(kind, version, envVersion, initcode, implArgs)` (`implArgs` carries `REGISTRY_CODEHASH`),
 `noticePeriod`, then `setKindEnabled(kind, true)`. `_checkImplementation` compares `kind()`. A regulated token is
 `isRegisteredToken`, `KIND_SCAAS` to the DEX, and a wrapped kind's leg check refuses it as a leg when bit 6 or 21 is set
-(CTR-GOV-05, built). `createTokenUnregistered` keeps refusing ids ≥ 2. Since every release is new at reset 2, **one**
+(CTR-GOV-0005, built). `createTokenUnregistered` keeps refusing ids ≥ 2. Since every release is new at reset 2, **one**
 `GovernanceLib` and `WrappedLib` serve plain and regulated kinds (Q3); `LinkClosure.t.sol` proves the closure with
 `RegulatedLib` added. `DeployBase` deploys 8, 9 with their bases, 10, 11 under `DEPLOY_ZETHER=1`; `script/pqz/e2e.py` deploys
 12, 13 on the PQZ stack; `deploy.sh` gains `DEPLOY_REGULATED=1`. Hedera: kinds 8, 9 with `IS_HEDERA`; 10–13 are not on Hedera.
@@ -558,20 +558,20 @@ the 0.37 M factory frame; on T0's rows that is about **1,680 gas per runtime byt
 | `WrappedRegulatedToken` | 42,669 / 72.36 M | 45.7–47.2 K / 77.4–80.0 M | no | no | 43,745 / 74.16 M |
 | `NormalZetherRegulatedToken` | 40,543 / 68.90 M | 43.8–45.5 K / 74.4–77.3 M | no | no | 41,547 / 70.58 M |
 | `WrappedZetherRegulatedToken` | 51,031 / 86.47 M | 54.3–56.0 K / 92.0–94.9 M | no | no | 52,107 / 88.28 M |
-| `NormalPqzRegulatedToken` | 46,384 / 78.62 M | 49.7–51.4 K / 84.2–87.0 M | not a target (CTR-GOV-19) | | 47,388 / 80.31 M |
+| `NormalPqzRegulatedToken` | 46,384 / 78.62 M | 49.7–51.4 K / 84.2–87.0 M | not a target (CTR-GOV-0019) | | 47,388 / 80.31 M |
 | **`WrappedPqzRegulatedToken`** | 56,223 / 95.11 M | **59.5–61.2 K / 100.6–103.5 M** | not a target | | 57,299 / 96.91 M |
 | `RegulatedLib` | — | 8–12 K / 13.5–20.3 M | yes | yes | — |
 | `ComplianceRegistry` (plain deploy) | — | 3–5 K / 5–8.5 M | yes | yes | — |
 
 - **The tight one is `WrappedPqzRegulatedToken`:** under the 65,536 B jump-width cliff with 3.8–5.5 KB to spare on M after the
   revision's +0.5 KB (a Δ above ~9.3 KB crosses it and costs ~4.7 KB at once); it fits the SCaaS testnet (131,072 B, 200 M
-  block) on every estimate. PQZ kinds run only where the precompile is (CTR-GOV-19). **Change (owner 2026-11-06): reduce, never
+  block) on every estimate. PQZ kinds run only where the precompile is (CTR-GOV-0019). **Change (owner 2026-11-06): reduce, never
   `_above64KiB`.** Old: "If T27 shows kind 13 crossing 65,536 B, the `_above64KiB` row is added there with the reason, not in
   T33." New: T27, T31 and T33 measure kind 13 first against the stop line **64,512 B**; a regulated kind at or above it is
   reduced lever by lever (the levers and the checklist of the [pay-meta-tax spec §6.4](2026-11-05-pay-meta-tax.md), those that
   apply to this code), re-measured after each, until it is under; back to the controller only when every lever is used; the
   `_above64KiB` row is no fallback for any regulated kind.
-- **Public gates** (merge Q4, NET-EVM-06): public = measured (regular + state) × 1.05 ≤ the chain's limit and regular × 1.05
+- **Public gates** (merge Q4, NET-EVM-0006): public = measured (regular + state) × 1.05 ≤ the chain's limit and regular × 1.05
   < 2^24 (largest here ~4.5 M, all pass); the SCaaS testnet keeps `runtime × 1,530 + 2^24` ≤ 200 M (admits ≤ 119,753 B; all
   pass). At **60 M** only `RegulatedLib`, the registry and perhaps `NormalRegulatedToken` fit; at **70 M** add
   `NormalRegulatedToken`. `WrappedRegulatedToken` and the confidential regulated releases miss 70 M; accepted (Q7, owner
@@ -588,11 +588,11 @@ the 0.37 M factory frame; on T0's rows that is about **1,680 gas per runtime byt
 | `selector_audit/` | the eight direct control entries in the class the existing powers carry (`mint`, `disableWrap`, …; F-31); the router's `mtxSelectors()` stays empty |
 | Errors | named decode of the §3.1 errors and `NotProposer`; a revert with `Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved` is a refusal, never `dead` while a tx may land |
 | Indexer, alerts (M-08) | topics of the §3.1 events and `RelaxProposed`; an alert on every `OrderRecorded`, `RelaxProposed`, `AccountFrozen`, `Paused`; the indexer derives "every freeze ended" from `FeatureDisabled(5)`, "every record-backed freeze ended" from `FeatureDisabled(10)`, "holder lost the bit" from `RoleRevoked` |
-| DEX venue | NODE-DEX-11 pre-check from `isFrozen`, `canReceive`, `regulatedConfig().pausedUntil`, `balanceOf` (reasons 1–3 receiver, 4 frozen, 5 paused, 6 balance); drop a maker's orders on `AccountFrozen`; the grief-score exemption of asset-suite §2.7; **a market with a regulated leg halts on `Paused` and reopens on `Unpaused` or at `pausedUntil`; a settlement revert `TokenPaused` is never grief-scored (F-16)** |
+| DEX venue | NODE-DEX-0011 pre-check from `isFrozen`, `canReceive`, `regulatedConfig().pausedUntil`, `balanceOf` (reasons 1–3 receiver, 4 frozen, 5 paused, 6 balance); drop a maker's orders on `AccountFrozen`; the grief-score exemption of asset-suite §2.7; **a market with a regulated leg halts on `Paused` and reopens on `Unpaused` or at `pausedUntil`; a settlement revert `TokenPaused` is never grief-scored (F-16)** |
 | Mandate wallets (M-10) | a `MandateWallet` holding a regulated token is a native id with code: freezable, force-able, not moderatable; the wallet and node rows say so (asset-suite §2.7) |
 | `node.example.toml` | `compliance_registry` per chain (an address, no secret) |
 | `typed_ops.json` | +8 router rows by `typed-ops-vectors.mjs`; `clientkeys` builders for the 8 ops; `ua-rs` signs them from the table; each digest tested with a non-zero unbound `relayer` / `feeRecipient` |
-| `governance_bits.json` | bits 5–10 and 21: valid on kinds 8–13 (bit 8 not on 10–13); contract-only with the `msig` rule; the confidential decoy-fee sentence of CTR-GOV-17 |
+| `governance_bits.json` | bits 5–10 and 21: valid on kinds 8–13 (bit 8 not on 10–13); contract-only with the `msig` rule; the confidential decoy-fee sentence of CTR-GOV-0017 |
 | New `smartcontracts/vectors/governance/regulated_kat.json` | `recordId` rows, the `R` truth table (both bits, `ELIGIBLE_CONTRACT` on each side, lapsed, `validUntil == now`, disabled attester), the freeze transition table T1–T9, the relaxation `commit` rows (each action); written by a forge test, read by `clientkeys` and the node |
 | `plus_zero_slots.json` | kinds 0–5 byte-for-byte unchanged in slots; kinds 8–13 rows list the hot slot and `FreezeState.a` |
 | `zether-prover`, PQZ provers | no change: statements and tags unchanged |
@@ -668,8 +668,8 @@ The task group is written into the merge plan as **T24–T36**
 after T18 and before T19. The draft's 11 tasks (13 agent-days) become 13 (19 agent-days): the relaxation state machine
 (T24 1.5 → 3), the `TokenConfig` ripple split out (T25, 1), the measure-first skeleton (T27, 1), the fee seats and transitions
 (T28 2 → 3), the bounded call and code pin (T29 1 → 1.5), the invariant and mutant suite (T36 1 → 1.5). T19 then covers
-asset-suite §2 (BUILT), token-wrappers, zether, pq-zero-knowledge, decisions (CTR-GOV-03, -08, -09, -13, -16, -17, -18 to BUILT
-with commits, the CTR-AS-03 Change, and an entry per rule of §13), the operator note with the runbook of §3.6; T21's runner
+asset-suite §2 (BUILT), token-wrappers, zether, pq-zero-knowledge, decisions (CTR-GOV-0003, -0008, -0009, -0013, -0016, -0017, -0018 to BUILT
+with commits, the CTR-AS-0003 Change, and an entry per rule of §13), the operator note with the runbook of §3.6; T21's runner
 gains `forge-as` and the regulated named tests; T22 reviews the group with the round.
 
 ## 11. Risks — SPECIFIED
@@ -692,23 +692,23 @@ Q1–Q8 answered 2026-11-05 as recommended (kept for the record); F-01 decided 2
 
 | # | Question | Recommendation (accepted) |
 |---|---|---|
-| Q1 | Is `MODERATE` (bit 21) built in this group, and its scope "any or a registry" read as: a grant's scope is either any account or the token's own `complianceRegistry` flags? | **Yes, in this group:** CTR-GOV-08's status says "built with the regulated implementations", and a token created without bit 21 never gets it. Scope: build "any" now; the registry scope only when the owner states its meaning |
+| Q1 | Is `MODERATE` (bit 21) built in this group, and its scope "any or a registry" read as: a grant's scope is either any account or the token's own `complianceRegistry` flags? | **Yes, in this group:** CTR-GOV-0008's status says "built with the regulated implementations", and a token created without bit 21 never gets it. Scope: build "any" now; the registry scope only when the owner states its meaning |
 | Q2 | Where `RegulatedParams` goes (asset-suite §2.2 "P1-open") | A field `reg` of `TokenConfig`, as `conf` and `maxSupply` are: one config shape, `ConfigFieldForOtherKind(6)` on a plain kind |
 | Q3 | One `GovernanceLib` (and `WrappedLib`) for plain and regulated kinds in the reset-2 release, instead of governance spec §4.2's separate regulated libraries; plain kinds then refuse 5–9 with `FeatureInvalidForKind`, not `FeatureNotBuilt` | **Yes:** §4.2's reason was publishing onto a deployed release; nothing is deployed and all chains are test-only; one body audited once. `FeatureNotBuilt` stays declared |
 | Q4 | `_delayedRelaxBits` mechanics on the existing `pending` record | **Yes, on the existing record**, with the commitment, proposer binding and exclusion of §3.6 (the reviews showed the draft's "no new mechanism" was not enough) |
-| Q5 | `ComplianceRegistry` admin and attesters: addresses as CTR-AS-07 states, or UA ids with a router path | **As stated** (addresses; accounts `bytes32`): the registry is not a governed contract; a derived signer attests through a contract wallet |
+| Q5 | `ComplianceRegistry` admin and attesters: addresses as CTR-AS-0007 states, or UA ids with a router path | **As stated** (addresses; accounts `bytes32`): the registry is not a governed contract; a derived signer attests through a contract wallet |
 | Q6 | A relayed fee-0 `mtxBurn` during a pause on kinds 8, 9 | **Open it at fee 0** like unwrap (§3.2's pause-open set) |
 | Q7 | If `WrappedRegulatedToken` misses 70 M | Accept on the SCaaS testnet (200 M); record the gap beside `WrappedToken`'s 60 M gap in TODO; no extra lever |
-| Q8 | The router carries the eight control ops (`UA<Op>`, fee mode `NONE`) while the token keeps no `mtx` twin | **Yes:** the router is how every power is relayed (CTR-GOV-15 Change); the token stays twin-free |
+| Q8 | The router carries the eight control ops (`UA<Op>`, fee mode `NONE`) while the token keeps no `mtx` twin | **Yes:** the router is how every power is relayed (CTR-GOV-0015 Change); the token stays twin-free |
 | F-01 | Who may hold a contract-only regulated bit | **A native id with code or a threshold (`msig`) UA**, bits 5–7, 10, 21, every family (owner 2026-11-05) |
 
 ## 13. Rules this revision adds — SPECIFIED
 
-Each lands in `docs/decisions.md` in T19 with its commit; the CTR-AS-03 Change is written now.
+Each lands in `docs/decisions.md` in T19 with its commit; the CTR-AS-0003 Change is written now.
 
 | Id | Rule (one line) | Section |
 |---|---|---|
-| RK-1 | A threshold (`msig`) UA counts as a contract for bits 5–7, 10, 21, on every family (owner, CTR-AS-03 Change); bit 22 `OPERATOR_TRANSFER` is not contract-only: any holder (owner 2026-11-05, CTR-GOV-20) | §2.1, §3.4 |
+| RK-1 | A threshold (`msig`) UA counts as a contract for bits 5–7, 10, 21, on every family (owner, CTR-AS-0003 Change); bit 22 `OPERATOR_TRANSFER` is not contract-only: any holder (owner 2026-11-05, CTR-GOV-0020) | §2.1, §3.4 |
 | RK-2 | A relaxation on a masked bit is a pending keyed `(bit, account)` (`account = 0` for a disable) committing action, bit, account and arguments; confirm by the proposer only, in the window, in the same owner generation; one pending per key | §3.6 |
 | RK-3 | A relaxation proposal changes nothing: `barred`, `_clear`, `features` and the `controls` mirror change only at confirm | §2.2, §3.6 |
 | RK-4 | `until` never decreases except by `unfreeze` and `revokeOrder`; a record-backed freeze needs `freezeUntil > now` and `≥ until`; `unfreeze` clears `recordId` | §3.3 |
@@ -729,13 +729,13 @@ Each lands in `docs/decisions.md` in T19 with its commit; the CTR-AS-03 Change i
 | F-12 | `_poolMove` reaches `ERC20._update` qualified, so `_regMove` never runs on it; the mutant "unqualified `_update`" is in §9 |
 | F-13 | Inheritance stated in §2.1; the router inherits the two `UAMetaTxBase` hooks empty |
 | F-17 | `revokeOrder` ending a freeze starts the issuer cooldown, as asset-suite §2.5 (§3.3 T6) |
-| F-18, F-32 | `mtxCancelNonce` goes through `_regPre` and `_regFeeTo` (Codex 7): CTR-AS-05's "any meta-tx op" is read as written, no exception |
+| F-18, F-32 | `mtxCancelNonce` goes through `_regPre` and `_regFeeTo` (Codex 7): CTR-AS-0005's "any meta-tx op" is read as written, no exception |
 | F-21 | Registry deploy and `ELIGIBLE_CONTRACT` attestations in §6.1, plan T33 |
 | F-22 | I10 per signer class, with `P` / `F(from)` before authorization (§8) |
 | F-24 | The registry's `Attested` events and `AccountFrozen` / `OrderRecorded` make attestation status and freezes public per id; the disclosure of bits 5, 8, 9 says so |
 | F-25 | A refusal names the sender, already public (`yFrom`, `fromUA`): no new leak (§4.3) |
 | F-26 | Family-neutral statements in §1 |
-| F-29 | Bit 21 contract-only: the owner's F-01 ruling names it (CTR-AS-03 Change), so it is a stated rule, not an addition |
+| F-29 | Bit 21 contract-only: the owner's F-01 ruling names it (CTR-AS-0003 Change), so it is a stated rule, not an addition |
 | F-30 | The hooks never read `features`; they read `counts` when frozen or paused (§2.2) |
 | F-31 | `selector_audit/` class: the one the existing powers carry (§7) |
 | F-34 | The mutants are in §9 (the `extcodehash`-of-a-proxy one is moot: the code is pinned) |
@@ -754,7 +754,7 @@ finding is rejected whole; one claim inside F-20 is (the encoder list).
 
 | Finding | Severity | Claim checked | Outcome |
 |---|---|---|---|
-| F-01 / M-01 | P1 | `GovernanceLib._check` refuses any derived id on a contract-only bit (`uint256(account) >> 160 != 0`) | applied, owner decision: §2.1, §12, RK-1, CTR-AS-03 Change; T24 |
+| F-01 / M-01 | P1 | `GovernanceLib._check` refuses any derived id on a contract-only bit (`uint256(account) >> 160 != 0`) | applied, owner decision: §2.1, §12, RK-1, CTR-AS-0003 Change; T24 |
 | F-02 / M-04 | P1 | `disableFeature` clears only `features`; `revokeOrder` under `use(10)` reverts `FeatureNotSet` | applied: §3.3 record live, T8, `revokeOrder` on the role, RK-5; T28 |
 | F-03 / M-02 | P1 | `revokeRole` bars and deletes the pending before `_clear`; `renounceRole` deletes it; `disableFeature` has no account; `_narrowing` applies a `validUntil` cut at once; `_due` hashes a grant as 0 | applied: §3.6 state machine, RK-2, RK-3, I13; T24 re-estimated 1.5 → 3 |
 | F-04 / M-03 | P1 | the draft's `until = freezeUntil` and the issuer row's skipped branch | applied: §3.3 transition table T1–T9, RK-4; T28 |

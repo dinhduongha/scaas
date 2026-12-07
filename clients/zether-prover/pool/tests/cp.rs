@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-38: the commit-and-prove column, one test per condition that a test can fail (1, 2, 3, 5), over an INSECURE
+//! ZAP-0038: the commit-and-prove column, one test per condition that a test can fail (1, 2, 3, 5), over an INSECURE
 //! seeded test SRS (feature `test-hooks`).
 #![cfg(feature = "test-hooks")]
 
@@ -177,7 +177,7 @@ fn two_columns_order() {
     assert!(prove(&pk, &c, &[cm[1], cm[0]]).is_err());
 }
 
-/// ZAP-70: 1,984 + 32 bytes per committed value.
+/// ZAP-0070: 1,984 + 32 bytes per committed value.
 #[test]
 fn proof_lengths() {
     for (vals, len) in [(&[600u64][..], 2_016usize), (&[600, 9][..], 2_048)] {

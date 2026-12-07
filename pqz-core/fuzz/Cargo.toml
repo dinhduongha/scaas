@@ -12,10 +12,10 @@ publish = false
 crate-type = ["staticlib"]
 
 [dependencies]
-# the Rust PQZL core, pinned here (default-features off, pqzl-rust on): the production core (CTR-PQZ-09) even if
+# the Rust PQZL core, pinned here (default-features off, pqzl-rust on): the production core (CTR-PQZ-0009) even if
 # pqz-ffi's default feature changes; mode pqzl-diff adds the C core (feature pqzl-diff = pqz-ffi/pqzl-c)
 pqz-ffi = { path = "../ffi", default-features = false, features = ["fuzz", "pqzl-rust"] }
-# target `offchain`: the off-chain verifier's entry (three-key spec K3-4), on the same pqz-ffi build
+# target `offchain`: the off-chain verifier's entry (three-key spec K3-0004), on the same pqz-ffi build
 pqz-offchain = { path = "../ffi/offchain", default-features = false }
 
 [features]

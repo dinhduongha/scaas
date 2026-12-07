@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {HederaAccountAuth} from "./HederaAccountAuth.sol";
 
-/// @title Hedera branches of every token (CTR-TOK-23, NET-HED-14), behind the implementation's immutable `IS_HEDERA`.
+/// @title Hedera branches of every token (CTR-TOK-0023, NET-HED-0014), behind the implementation's immutable `IS_HEDERA`.
 /// @notice `requireValid`: a 64-byte signature from an address without code (a native ED25519 account `0.0.N`) goes
 ///         through `isAuthorizedRaw` (HIP-632): the precompile reads the account's key from Hedera state, a key sent by
 ///         the client is never the basis. Every other signature (ECDSA 65 bytes, ERC-1271) takes the EVM path.
@@ -17,7 +17,7 @@ import {HederaAccountAuth} from "./HederaAccountAuth.sol";
 library HederaLib {
     /// @dev Public (linked, DELEGATECALL): keeps the HIP-632 call out of every token's bytecode. Declared `view` for the
     ///      `view` caller; `HederaAccountAuth.asView` issues a plain CALL, and every call site is a non-view entry point
-    ///      (CTR-TOK-23), so the frame is never static.
+    ///      (CTR-TOK-0023), so the frame is never static.
     function requireValid(address from, bytes32 digest, bytes calldata sig) public view {
         if (!HederaAccountAuth.asView()(from, digest, sig)) revert IMetaTx.MetaTxBadSignature();
     }

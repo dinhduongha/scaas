@@ -11,15 +11,15 @@ import {ChainUid} from "../common/ChainUid.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 
 /// @title `OpenFactoryLib`: `OpenFactory`'s linked external library (size lever 1, `docs/research/evm-size-levers.md` §4;
-///        ARCH-POS-29's first choice). It holds, out of the factory's runtime:
+///        ARCH-POS-0029's first choice). It holds, out of the factory's runtime:
 ///        - `checkRouter`, the router checks of `configureChain` (the owner's split, pre-approved 2026-11-24, recorded
-///          2026-11-25 in `decisions.md`'s CTR-GOV-33 Change, when the code review's G-3 took the factory over its line);
+///          2026-11-25 in `decisions.md`'s CTR-GOV-0033 Change, when the code review's G-3 took the factory over its line);
 ///        - `checkChain`, its genesis and reference-block checks (the owner's lever of 2026-12-02, when the derived
 ///          `chain_uid` took the factory over its ratchet);
-///        - the creation engine (PWR-18 (a), owner 2026-12-04): `instance` (the CREATE3 clone with its env, the record and
+///        - the creation engine (PWR-0018 (a), owner 2026-12-04): `instance` (the CREATE3 clone with its env, the record and
 ///          the two index pushes, for `createDex` and `createInstance`) and `createToken` (the same, then `initialize`,
 ///          the `chainUid()` post-check, the underlying index and `TokenCreated`, for every token creation entry);
-///        - the release checks (PWR-18 (b)): `checkToken`, `checkDex`, `checkRelease` (with `validateEnv`, the ERC-165
+///        - the release checks (PWR-0018 (b)): `checkToken`, `checkDex`, `checkRelease` (with `validateEnv`, the ERC-165
 ///          probe and the release's `factoryInfo()` read), each followed by the body-module check, `view`.
 /// @notice Only ever delegate-called by the factory: `address(this)` is the factory (the CREATE3 deployer, the caller of
 ///         `initialize`, the address the release checks compare), and the storage is the factory's. The library declares
@@ -41,7 +41,7 @@ library OpenFactoryLib {
         uint64 createdAt;
     }
 
-    /// @dev The factory's index (CTR-TOK-27), declared as the factory's one state variable at slot 8: each map keeps the
+    /// @dev The factory's index (CTR-TOK-0027), declared as the factory's one state variable at slot 8: each map keeps the
     ///      slot it had as a variable of its own (`_rec` 8, which the Zether state vectors read, then 9-12). The member
     ///      names are the variables' (the layout pin `test/v2/layout/OpenFactory.json` reads them flattened).
     struct Index {
@@ -73,7 +73,7 @@ library OpenFactoryLib {
     bytes4 private constant _FACTORY = bytes4(keccak256("factory()"));
     uint256 private constant _MAX_LEGS = 8;
     /// @dev EIP-165's stipend for one `supportsInterface` probe, and the floor's margin above `30,000 × 64 / 63` for the
-    ///      work between the floor check and the `STATICCALL` (SigCheck's rule, CTR-DEX-08).
+    ///      work between the floor check and the `STATICCALL` (SigCheck's rule, CTR-DEX-0008).
     uint256 private constant _PROBE_GAS = 30_000;
     uint256 private constant _PROBE_GAS_MARGIN = 5_000;
 
@@ -81,7 +81,7 @@ library OpenFactoryLib {
 
     /// @notice The router's code is the admin's hash `codeHash` (not 0, not `keccak256("")`), its `chainUid()` this
     ///         chain's, its `registry()` an account with code (0 included in "no code"), its `smartKeyCloneHash()` its
-    ///         registry's, its `factory()` the factory `self` (CTR-GOV-33, G-3: else G1 is off); a call that answers no
+    ///         registry's, its `factory()` the factory `self` (CTR-GOV-0033, G-3: else G1 is off); a call that answers no
     ///         word fails closed.
     function checkRouter(address r, bytes32 codeHash, bytes32 chainUid_, address self) external view {
         if (codeHash == bytes32(0) || codeHash == keccak256("") || r.codehash != codeHash) {
@@ -101,7 +101,7 @@ library OpenFactoryLib {
 
     /// @notice `configureChain`'s chain checks, in its order. The genesis: whenever the EVM proves it (`BLOCKHASH(0)`
     ///         within 256 blocks, else EIP-2935; no answer is nothing to compare), `chainUid_` must be its derived word for
-    ///         `block.chainid` (`ChainUid.derive`, NET-ALL-22), else `ChainUidNotGenesis(chainUid_, expected)`. A reference
+    ///         `block.chainid` (`ChainUid.derive`, NET-ALL-0022), else `ChainUidNotGenesis(chainUid_, expected)`. A reference
     ///         block `refBlock ≠ 0` must have the hash `refHash` on this chain (no answer is a mismatch), which ties the
     ///         transaction to this chain against a sibling with the same chain id (Fable P1-1): `RefBlockMismatch`.
     function checkChain(bytes32 chainUid_, uint256 refBlock, bytes32 refHash) external view {
@@ -117,10 +117,10 @@ library OpenFactoryLib {
         }
     }
 
-    // ------------------------------------------------------------------ the creation engine (PWR-18 (a))
+    // ------------------------------------------------------------------ the creation engine (PWR-0018 (a))
 
     /// @notice `createDex`'s and `createInstance`'s engine: the CREATE3 clone of `s` with the env `env` appended and its
-    ///         record (before any of its code runs: CTR-GOV-33 G-1). The caller initializes it.
+    ///         record (before any of its code runs: CTR-GOV-0033 G-1). The caller initializes it.
     function instance(Index storage ix, IFactoryToken.Env storage env, Spec memory s) external returns (address c) {
         return _instance(ix, env, s);
     }
@@ -174,7 +174,7 @@ library OpenFactoryLib {
         ix._byCreator[creatorId][contractClass].push(c);
     }
 
-    // ------------------------------------------------------------------ the release checks (PWR-18 (b))
+    // ------------------------------------------------------------------ the release checks (PWR-0018 (b))
 
     /// @notice A token release or an unregistered implementation on env `env`: code, `kind()`, `factory()`, each read by
     ///         staticcall (a missing or short answer refused), then `validateEnv`, then its body modules.
@@ -239,7 +239,7 @@ library OpenFactoryLib {
         }
     }
 
-    /// @dev T66b §4.5, CTR-TOK-30: every body module the release names in `modules()` is one of the env's `libs`, whose
+    /// @dev T66b §4.5, CTR-TOK-0030: every body module the release names in `modules()` is one of the env's `libs`, whose
     ///      code hashes the deploy checked; an answer that is not one ABI-encoded `address[]` is `ModulesUnreadable`. Every
     ///      release of every class answers (an empty list allowed), read once: its answer is fixed by its code.
     function _checkModules(address implementation, address[] storage libs) private view {

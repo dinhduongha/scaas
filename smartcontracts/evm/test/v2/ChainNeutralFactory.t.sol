@@ -39,7 +39,7 @@ contract HistoryStub {
     }
 }
 
-/// Plan T71 (chain-neutral spec §3.1, §4, §6.1; CTR-TOK-29): `OpenFactory(registrar)`, `configureChain` once with the
+/// Plan T71 (chain-neutral spec §3.1, §4, §6.1; CTR-TOK-0029): `OpenFactory(registrar)`, `configureChain` once with the
 /// genesis and reference-block checks, `ChainNotConfigured` before it, CREATE3 creation (`predictAddress`, the proxy salt
 /// check, `InstanceNotCreated`), the clone's code `proxy ‖ ChainEnv`, the creator as a `bytes32` id in the events.
 /// **UNAUDITED.**
@@ -140,7 +140,7 @@ contract ChainNeutralFactoryTest is Test {
         assertEq(h.chainUid(), keccak256("other"));
     }
 
-    /// NET-ALL-22: within 256 blocks of genesis `BLOCKHASH(0)` proves it, and the word must be its derived word for
+    /// NET-ALL-0022: within 256 blocks of genesis `BLOCKHASH(0)` proves it, and the word must be its derived word for
     /// `block.chainid` (the SCaaS testnet's KAT row): the raw genesis hash and the derived word of another chain id are
     /// refused with the expected word.
     function test_configureChain_genesisProvableByBlockhash() public {

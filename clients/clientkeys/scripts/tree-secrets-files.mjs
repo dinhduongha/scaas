@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The files of smartcontracts/vectors/pqchat/tree-secrets/ (ARCH-POS-41): fixtures.json holds every top-level key of the
+// The files of smartcontracts/vectors/pqchat/tree-secrets/ (ARCH-POS-0041): fixtures.json holds every top-level key of the
 // table but its two row lists; scenarios/NN-<slug>.json and lies/NNN-<slug>.json hold one row each, unchanged, NN its
 // index in the table's order. scripts/pqchat-vectors.mjs writes them by split(); every reader reads them as read() does:
 // file-name order, a file whose name is not its index and its row's slug refused (a gap, a duplicate number, a renamed

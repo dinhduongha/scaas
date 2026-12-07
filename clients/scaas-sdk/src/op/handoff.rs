@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The hand-off (spec §27.5 (c); plan T41.evm; decisions CLI-SDK-32's self-relay rule, CLI-SDK-33 (23), (49)): the signer signs
+//! The hand-off (spec §27.5 (c); plan T41.evm; decisions CLI-SDK-0032's self-relay rule, CLI-SDK-0033 (23), (49)): the signer signs
 //! an operation once and hands its named fields and signature to its payee out of band ([`SignedOpBlob`]); the payee imports
 //! it, every check in its order with its named refusal, and submits it with its own native key (`SubmitPath::SelfRelay`), paying
 //! the gas. `scaas-ua` rebuilds the signed bytes from the named fields; the chain judges the signature (the simulation from the
@@ -238,7 +238,7 @@ impl Op {
                     return Err(SdkError::Argument);
                 }
                 // the signer's kind as the signer and the signature show it (T26 B-15), never the blob's word alone: a native
-                // id (an EVM address left-padded, CTR-UA-03) is the gas tables' kind 0 (`NATIVE_EVM`) and no other; a
+                // id (an EVM address left-padded, CTR-UA-0003) is the gas tables' kind 0 (`NATIVE_EVM`) and no other; a
                 // `UASig` with `keyData` is the kind whose UA of that key data is the signer (a stored kind's empty
                 // `keyData` names its key in the record, which the chain's simulation judges)
                 let signer: Option<[u8; 32]> =

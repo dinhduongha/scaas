@@ -60,7 +60,7 @@ public class SpecTests
         Assert.That(PqzReleaseSpec.ScheduleOf(pqz.GetSpec(new ForkActivation(10_000, T1)))!.Timestamp, Is.EqualTo(T1));
     }
 
-    /// <summary>CTR-UA-39 Q4 (owner 2026-11-04): <c>mldsa87Gas</c> is optional per schedule; <c>MLDSA87</c> joins the set from
+    /// <summary>CTR-UA-0039 Q4 (owner 2026-11-04): <c>mldsa87Gas</c> is optional per schedule; <c>MLDSA87</c> joins the set from
     /// the first schedule that carries it, so a chainspec written before the key still parses and keeps its three.</summary>
     [Test]
     public void Mldsa87_joins_with_the_schedule_that_carries_its_key()

@@ -70,8 +70,8 @@ const HOLDER_OF: [u8; 4] = [0xfe, 0x6a, 0x9a, 0x8c];
 const KIND_HOME: [u8; 4] = [0x0b, 0x2e, 0xb5, 0xcc];
 
 /// Where `ua`'s record and its PQZ attachment are held on the line of `reg`, the registry the token's `ChainEnv` names
-/// (CTR-UA-70, accounts.md "Off-chain readers"; the round's review F2; an address, not a confidential word, so one `eth_call` at the
-/// read's block, CLI-UAL-34's storage rule kept for every word):
+/// (CTR-UA-0070, accounts.md "Off-chain readers"; the round's review F2; an address, not a confidential word, so one `eth_call` at the
+/// read's block, CLI-UAL-0034's storage rule kept for every word):
 /// `holderOf(ua)` once on `reg` at the read's block (one walk), `(holder, PQZ home)`: the record is read at the holder, the
 /// PQZ attachment at the home, else at the holder. No holder (a native-space id, or an id no generation holds): `reg`, whose
 /// records then show the absence. A registry without the view (a revert, or an answer of another length: code from before the
@@ -97,7 +97,7 @@ pub(crate) async fn held_at(
     }
 }
 
-/// Where kind `kind`'s list lives on `reg`'s line (`kindHome(kind)`, CTR-UA-29: a kind's list is in its home), else `reg`
+/// Where kind `kind`'s list lives on `reg`'s line (`kindHome(kind)`, CTR-UA-0029: a kind's list is in its home), else `reg`
 /// (no home, or a registry without the view). Only the Zether reading layer reads it.
 #[cfg(feature = "zether")]
 pub(crate) async fn kind_home(

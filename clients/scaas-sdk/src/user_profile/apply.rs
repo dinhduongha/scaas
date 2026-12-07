@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The settings' chain-profile meaning (review E-7; spec §5, CLI-TUI-06, CLI-TUI-12): a profile's [`ProfileSettings`] applied
+//! The settings' chain-profile meaning (review E-7; spec §5, CLI-TUI-0006, CLI-TUI-0012): a profile's [`ProfileSettings`] applied
 //! to the chain profiles and the limits its `Sdk` opens with, at [`super::UserProfile::sdk`]. What the CLI's overlay did,
 //! moved into the profile. UNAUDITED.
 //!
@@ -7,7 +7,7 @@
 //!   applies (lowered caps, `strict_majority`); settings that add an endpoint or name a credential are
 //!   `ProfilePassphraseRequired` (they apply once the profile is protected), the `Sdk` not opened.
 //! - **Endpoints**: a chain profile's named RPC and gateway endpoints appended to its list, those marked `first` put before the
-//!   build's (the endpoints screen's "decides"); no verifier endpoint is added (CLI-TUI-06, review F-7); settings of a chain
+//!   build's (the endpoints screen's "decides"); no verifier endpoint is added (CLI-TUI-0006, review F-7); settings of a chain
 //!   profile this build does not hold select nothing.
 //! - **Policy**: `strict_majority` strengthens the chain profile's RPC and verifier policies; never weakened.
 //! - **Caps**: only lower the build's limits (a value above them changes nothing).
@@ -117,7 +117,7 @@ fn lower(limits: &mut Limits, c: &Caps) {
             limit.clone_from(v);
         }
     }
-    // `None` is the block gas limit (ARCH-POS-33): a value is held to the block too, so it never raises
+    // `None` is the block gas limit (ARCH-POS-0033): a value is held to the block too, so it never raises
     if let Some(g) = c.max_gas.filter(|g| limits.max_gas.is_none_or(|m| *g < m)) {
         limits.max_gas = Some(g);
     }
@@ -258,7 +258,7 @@ mod tests {
     /// does not hold change nothing. Control: empty settings change nothing.
     #[test]
     fn e7_settings_apply_to_chain_profiles() {
-        // an app's own total cap (ARCH-POS-33: the default `None` is the block gas limit, lowered by any value below)
+        // an app's own total cap (ARCH-POS-0033: the default `None` is the block gas limit, lowered by any value below)
         let build = Limits {
             max_gas: Some(1 << 24),
             ..Limits::default()
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(labels(&chains[0].rpc), ["f", "a", "b"]);
         assert!(matches!(chains[0].rpc[0].class, Class::Named));
         assert_eq!(labels(&chains[0].gateways), ["g"]);
-        // review F-7: no verifier endpoint is added (CLI-TUI-06), and `strict_majority` covers the verifiers too
+        // review F-7: no verifier endpoint is added (CLI-TUI-0006), and `strict_majority` covers the verifiers too
         assert!(labels(&chains[0].verifiers).is_empty());
         assert!(matches!(chains[0].rpc_policy, Policy::StrictMajority));
         assert!(matches!(chains[0].verifier_policy, Policy::StrictMajority));

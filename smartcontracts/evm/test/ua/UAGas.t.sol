@@ -312,7 +312,7 @@ contract UAGasTest is UARegistryBase {
         }
     }
 
-    /// Every member signs, in index order, without key data (CTR-UA-33); `_big` as every signature.
+    /// Every member signs, in index order, without key data (CTR-UA-0033); `_big` as every signature.
     function _burnAuth(bytes memory d) internal view returns (bytes memory) {
         uint16 count = uint16(bytes2(abi.encodePacked(d[2], d[3])));
         IUARegistry.MemberSig[] memory s = new IUARegistry.MemberSig[](count);
@@ -381,7 +381,7 @@ contract UAGasTest is UARegistryBase {
             _acceptWith(r, d, big);
             IUARegistry.MemberSig[] memory s = new IUARegistry.MemberSig[](t[x]);
             for (uint16 j; j < t[x]; ++j) {
-                s[j] = IUARegistry.MemberSig(j, new IUARegistry.InnerSig[](0), big); // CTR-UA-33: the registry reads each key from its record
+                s[j] = IUARegistry.MemberSig(j, new IUARegistry.InnerSig[](0), big); // CTR-UA-0033: the registry reads each key from its record
             }
             IUARegistry.UASig memory auth;
             auth.members = s; // TS-D12: an msig's `UASig` is its members only
@@ -535,7 +535,7 @@ contract UAGasTest is UARegistryBase {
         UACall.register(small, UAKinds.MSIG, _msigKey(16, n), _none(), "", "");
     }
 
-    /// Caps of the gen-1 default config: ≤ 50 % of `verifyBudget` (public-chain rule, CTR-UA-23); each pairing kind's
+    /// Caps of the gen-1 default config: ≤ 50 % of `verifyBudget` (public-chain rule, CTR-UA-0023); each pairing kind's
     /// cap ≥ its verifier's floor `CHECK_GAS + CHECK_GAS / 63 + 5 k` (below it every call reverts `UAVerifyGas`); and
     /// the largest msig worst case — 16 members of the largest cap, handed to gen 1 — fits `verifyBudget`.
     function test_T_GAS_capsWithinBudget() public {

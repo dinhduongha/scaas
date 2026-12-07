@@ -9,7 +9,7 @@ import {PqTopicsBase} from "./PqTopicsBase.sol";
 contract PqTopicRowsTest is PqTopicsBase {
     uint64 internal constant T0 = 1_900_000_000;
 
-    /// G1 (CTR-CHAT-29): `postedAt` is the block time the original landed and never moves; `editedAt` is the latest edit's
+    /// G1 (CTR-CHAT-0029): `postedAt` is the block time the original landed and never moves; `editedAt` is the latest edit's
     /// (0 before one); `versionAt` returns the original's `postedAt` and that version's `editedAt` (0 for version 1).
     function test_topics_postedAtAndEditedAt() public {
         bytes32 t = _newTopic(true);
@@ -36,8 +36,8 @@ contract PqTopicRowsTest is PqTopicsBase {
         }
     }
 
-    /// G5 (CTR-CHAT-31): `entryOf` returns the latest version's nonce and `versionAt` each version's, so the typed digest of
-    /// any version (a `ref`'s pinned `contentHash`, CTR-CHAT-16) is rebuilt from the views alone.
+    /// G5 (CTR-CHAT-0031): `entryOf` returns the latest version's nonce and `versionAt` each version's, so the typed digest of
+    /// any version (a `ref`'s pinned `contentHash`, CTR-CHAT-0016) is rebuilt from the views alone.
     function test_topics_versionNonceRebuildsTheDigest() public {
         bytes32 t = _newTopic(true);
         IPqChat.PqTopicEntry memory e = _entryRec(t, ids[2], 41, 0, bytes("the original"));
@@ -84,7 +84,7 @@ contract PqTopicRowsTest is PqTopicsBase {
         assertEq(w.replies, replies, "replies");
     }
 
-    /// G2 (CTR-CHAT-30): `entryRows` gives each id's row in order, without the body: the place, the latest version's media
+    /// G2 (CTR-CHAT-0030): `entryRows` gives each id's row in order, without the body: the place, the latest version's media
     /// type, signature hash, nonce and body length, the times, the counts, the viewer's vote and the direct reply count.
     function test_topics_entryRows() public {
         bytes32 t = _newTopic(true);

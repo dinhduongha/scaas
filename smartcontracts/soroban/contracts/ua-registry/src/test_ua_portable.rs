@@ -599,7 +599,7 @@ fn ua_portable_classical_msig_with_kem() {
     );
 }
 
-/// CTR-UA-32 (owner 2026-11-05, confirmed 2026-11-07): an `msig` has no KEM key, PQ-eligible or not; a sender seals to each
+/// CTR-UA-0032 (owner 2026-11-05, confirmed 2026-11-07): an `msig` has no KEM key, PQ-eligible or not; a sender seals to each
 /// accepted member's own key. `msig-pq/<set>` and `msig-pq-native` with a KEM key, whole (`msig-with-kem/<set>`'s) or
 /// hash-committed, are `KemHolder` before the `pop` is read, a relayer given or not, and nothing is stored. Positive control: the
 /// same row without one registers and holds its PQZ key (`msig-pq-native`'s by `set_pqz_key`).
@@ -654,7 +654,7 @@ fn ua_portable_msig_kem_key_refused() {
     }
 }
 
-/// CTR-UA-32 at `set_kem_key`: `msig-kem-record` (the `kemRecords` row `fndsa512/v1` moved to `msig-pq/<set>`'s id with its
+/// CTR-UA-0032 at `set_kem_key`: `msig-kem-record` (the `kemRecords` row `fndsa512/v1` moved to `msig-pq/<set>`'s id with its
 /// members' signature of that record) is `KemHolder`, after `NotRegistered` and before the version, the key and the slots, a
 /// relayer given or not; nothing is stored. Positive control: the same `msig` holds its PQZ key.
 #[test]
@@ -775,7 +775,7 @@ fn ua_portable_checked_of_shape() {
 }
 
 /// U8S-D4: the largest row's events fit the 16,384 B limit; `UaRegistered`'s `attrs` hold no bytes; the hashes are logged. The row
-/// is `mldsa65/n2816-kmax65536`, PQZ and KEM key at once (an `msig` has no KEM key since CTR-UA-32, and its events carry 76 B of key
+/// is `mldsa65/n2816-kmax65536`, PQZ and KEM key at once (an `msig` has no KEM key since CTR-UA-0032, and its events carry 76 B of key
 /// data against 1,952 B).
 #[test]
 fn ua_portable_events_fit_and_hash() {
@@ -1020,7 +1020,7 @@ fn ua_portable_kind_name_table() {
         );
         known.push(kind);
     }
-    assert_eq!(known.len(), 36); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121), icp-principal (0x0019), named though not enabled
+    assert_eq!(known.len(), 36); // + mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040), bls12381-multi (0x0121), icp-principal (0x0019), named though not enabled
     for kind in (0..0x0200)
         .chain([0x1_0120, u32::MAX])
         .filter(|k| !known.contains(k))
@@ -1234,7 +1234,7 @@ fn ua_portable_kem_any_order_write_once() {
 }
 
 /// Every `kemRecords[]` row of a `Chain` holder from its typed arguments, the stored `sig` the row's signature; the `register`
-/// arguments do not move. `fndsa512` rows: `ua_portable_relayer_fndsa512_kem_and_pqz`. No row is an `msig`'s (CTR-UA-32:
+/// arguments do not move. `fndsa512` rows: `ua_portable_relayer_fndsa512_kem_and_pqz`. No row is an `msig`'s (CTR-UA-0032:
 /// `ua_portable_msig_kem_record_refused`).
 #[test]
 fn ua_portable_kem_from_vectors() {
@@ -1408,7 +1408,7 @@ fn ua_portable_kem_rules() {
     );
 }
 
-/// CTR-UA-32: anyone submits, a relayer is accepted and ignored for chain-verified parts (SOR-D6), and there is no owner
+/// CTR-UA-0032: anyone submits, a relayer is accepted and ignored for chain-verified parts (SOR-D6), and there is no owner
 /// check (two UAs may list one key); a signature by another UA is refused.
 #[test]
 fn ua_portable_kem_by_third_party() {
@@ -1446,7 +1446,7 @@ fn ua_portable_kem_by_third_party() {
 
 /// U8S-D1: a stored `msig` signature is minimal; both slots verify and reach the threshold, but the weight-2 slot alone is
 /// enough: `Unauthorized`. The weight-1 slot alone is short; the weight-2 slot alone is stored. `set_kem_key` refuses this holder of a PQZ key whatever its slots:
-/// `KemHolder`, an `msig` has no KEM key (CTR-UA-32).
+/// `KemHolder`, an `msig` has no KEM key (CTR-UA-0032).
 #[test]
 fn msig_pqz_sig_not_minimal_refused() {
     let (env, c) = setup();
@@ -1506,7 +1506,7 @@ fn ua_portable_portable_sig_fields() {
             Error::Unauthorized
         );
     }
-    // an `msig`: `set_pqz_key` (its `set_kem_key` is `KemHolder` before the fields, CTR-UA-32)
+    // an `msig`: `set_pqz_key` (its `set_kem_key` is `KemHolder` before the fields, CTR-UA-0032)
     let (env, c, _) = registered("msig-pq-native");
     let p = pqz_id(&env, &format!("msig-pq-native/{SET}"));
     for sig in [
@@ -2052,7 +2052,7 @@ fn ua_portable_set_pqz_key_msig_over_limit_n2048() {
     pqz_key_by_n_of_n(0x0131, 16_384, 14);
 }
 
-/// The ML-DSA-87 edges (review D-1, owner 2026-12-03; ARCH-POS-18: the numbers, no cap moved). A slot is 4,832 B (3,520 B for
+/// The ML-DSA-87 edges (review D-1, owner 2026-12-03; ARCH-POS-0018: the numbers, no cap moved). A slot is 4,832 B (3,520 B for
 /// ML-DSA-65). `register_msig`: 13 slots fit (`pop` 62,880 B), 14 are refused (`Ua(ua)` 68,908 B > 65,536 B). `set_pqz_key`:
 /// 10 / 9 / 9 / 8 slots at n2048-kmax1024 / n2304-kmax4096 / n2560-kmax16384 / n2816-kmax65536, one more refused (`PqzK`
 /// 69,816 / 67,032 / 69,080 / 66,296 B). The SDK's metering enforces the entry limit here, as for ML-DSA-65 above.
@@ -2453,7 +2453,7 @@ fn ua_portable_relayer_mode_still_verifies_chain_parts() {
 }
 
 /// An `msig` with a `fndsa512` slot is `Relayer`, on `register` and `set_pqz_key`, and its chain slot is still verified; all
-/// `mldsa65` is `Chain` and asks no relayer. `set_kem_key` is `KemHolder`, with a relayer or without (CTR-UA-32).
+/// `mldsa65` is `Chain` and asks no relayer. `set_kem_key` is `KemHolder`, with a relayer or without (CTR-UA-0032).
 #[test]
 fn ua_portable_relayer_msig_mixed_members() {
     let (env, c, by) = relayed();
@@ -3673,7 +3673,7 @@ fn ua_portable_record_bytes_round_trip() {
     portable_row(&env, &row).on_by(&c, &by);
     rows.push(round_trip(&env, &c, &row, &[3, 1], &by));
     assert_eq!(rows.len(), 18);
-    // `mldsa65/<set>`, `mldsa87` and `fndsa512`: an `msig` has no KEM record (CTR-UA-32)
+    // `mldsa65/<set>`, `mldsa87` and `fndsa512`: an `msig` has no KEM record (CTR-UA-0032)
     assert_eq!(
         rows.iter()
             .filter(|r| !r["kemOrder"].as_array().unwrap().is_empty())
@@ -3929,7 +3929,7 @@ fn set_row(env: &Env) -> Reg {
     portable(env, &format!("mldsa65/{SET}"))
 }
 
-/// `set_row`'s attributes without its KEM key: an `msig` has none (CTR-UA-32).
+/// `set_row`'s attributes without its KEM key: an `msig` has none (CTR-UA-0032).
 fn msig_attrs(env: &Env) -> UaAttrs {
     UaAttrs {
         kem: KemKey::none(env),
@@ -4535,7 +4535,7 @@ fn ua_portable_attest_digest_vector() {
     );
 }
 
-// ---------- B7c (owner 2026-11-01, CTR-UA-33.A on Soroban): `UaRegistered` carries `key_data` unless too large ----------
+// ---------- B7c (owner 2026-11-01, CTR-UA-0033.A on Soroban): `UaRegistered` carries `key_data` unless too large ----------
 
 /// `key_data` of the last `UaRegistered`, read from the event's own XDR.
 fn event_key_data_of(env: &Env) -> StdVec<u8> {

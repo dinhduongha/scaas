@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Soroban's balances (spec §8.7, Soroban row; docs/networks/soroban.md NET-SOR-22): through the chain profile's Soroban RPC
+//! Soroban's balances (spec §8.7, Soroban row; docs/networks/soroban.md NET-SOR-0022): through the chain profile's Soroban RPC
 //! endpoints, each named by the network passphrase of `FamilyParams::Soroban` (its SHA-256, the network id, derives `chain_uid`). A
 //! read set is **one** `getLedgerEntries` of every key, so its answer is one ledger, `latestLedger` (SCP: a closed ledger is
 //! final): a `G…` holder's account entry (native stroops), a `C…` holder's `Balance(Address)` entry of the params' XLM SAC
 //! (`{amount, authorized, clawback}`), and per listed token (`C…`) the holder's `Balance(Address)` or, for a `0x` UA id,
 //! `UaBalance(BytesN<32>)` entry (an `I128`). The keys are built here from the holder and the contracts (XDR: an encoding, no
 //! hash; their bytes are clientkeys' rows), each answer entry matched by its key; an absent entry is 0 (the contract never
-//! wrote it), an archived one (`liveUntilLedgerSeq` below `latestLedger`) is that endpoint's failure, never 0 (NET-SOR-22).
+//! wrote it), an archived one (`liveUntilLedgerSeq` below `latestLedger`) is that endpoint's failure, never 0 (NET-SOR-0022).
 //! The entry's XDR is read by fixed templates: the key's own bytes, then exactly the value's form, nothing after it (an
 //! account entry: its fixed head, the rest within [`ACCOUNT_MAX`]). Soroban reads no past ledger, so under
 //! `strict_majority` another endpoint's set, at its own `latestLedger` not below the answering one's, is compared
-//! (decisions CLI-SDK-15's Change of 2026-11-21, T24.soroban). A UA id has no native balance (`None`).
+//! (decisions CLI-SDK-0015's Change of 2026-11-21, T24.soroban). A UA id has no native balance (`None`).
 use super::{malformed, read_set};
 use crate::wallet::{Balances, TokenBalance};
 use crate::{Chain, SdkError};

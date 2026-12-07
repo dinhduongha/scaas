@@ -1,28 +1,28 @@
 # Nested `msig`: an `msig` member of an `msig`, verified two levels only — design
 
 **Status:** EVM built on branch `msig-nested`, with the node, `clientkeys`, the `ua-*` clients and the vectors; Soroban, NEAR and Algorand not built, each takes the
-rule in its own round (owner 2026-11-03). The normative rule is [CTR-UA-38](../../contracts/accounts.md#CTR-UA-38); this file keeps the design, the measurements and why. Rows N0, N2, N5,
+rule in its own round (owner 2026-11-03). The normative rule is [CTR-UA-0038](../../contracts/accounts.md#CTR-UA-0038); this file keeps the design, the measurements and why. Rows N0, N2, N5,
 N14 and N15 are **owner rulings**. Every row marked **controller call** is the controller's; the owner may override it. §12 lists what the spec review changed.
 
 **Owner's rule, 2026-11-02:** an `msig` may have one or more members that are other `msig`s, beside ordinary signing members.
-Verification goes two levels only. It supersedes [CTR-UA-09](../../contracts/accounts.md#CTR-UA-09)'s "nesting is one level" for `msig`
+Verification goes two levels only. It supersedes [CTR-UA-0009](../../contracts/accounts.md#CTR-UA-0009)'s "nesting is one level" for `msig`
 members.
 
 **Owner's ruling, 2026-11-02:** a MuSig2 or FROST kind as an `msig` member is right as the code has it
 (`UAKinds._singleSigning`, `isMember`); the docs are what is wrong. Row N14 and §11.
 
-**Owner's rulings, 2026-11-02:** N2 accepted: `members` replaces `MemberSig.keyData`, and CTR-UA-33's wording changes at landing. N5 accepted: a native signer listed in two inner `msig`s of one outer signs once, and that one signature serves both slots of that record, bound to that outer and that record.
+**Owner's rulings, 2026-11-02:** N2 accepted: `members` replaces `MemberSig.keyData`, and CTR-UA-0033's wording changes at landing. N5 accepted: a native signer listed in two inner `msig`s of one outer signs once, and that one signature serves both slots of that record, bound to that outer and that record.
 
 **Owner's ruling, 2026-11-03:** an acceptance is stored, so a nested `pop` copies to another registry with no new signature. Row N15 and §4.
 
 **Owner's rulings, 2026-11-03, later the same day:** an acceptance keeps `keccak256` of its signature, not the bytes, which go in an event; an `msig`'s `pop` likewise:
 `keccak256(pop)` (what `popOf` returns, 32 bytes) and one hash per slot, each member able to check its own signature (`memberSigHashOf`), the bytes in one
-`UAMemberSig` event per slot. Single-key UAs keep their `pop` bytes. Row N15, §4, §5; [CTR-UA-33](../../contracts/accounts.md#CTR-UA-33) A.
+`UAMemberSig` event per slot. Single-key UAs keep their `pop` bytes. Row N15, §4, §5; [CTR-UA-0033](../../contracts/accounts.md#CTR-UA-0033) A.
 
-**Inputs.** `smartcontracts/evm/src/ua/`; [accounts.md](../../contracts/accounts.md) CTR-UA-07, -09, -16, -33, -36, -37;
-[pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) CTR-PQZ-12; [soroban.md](../../networks/soroban.md) NET-SOR-18, -22, -27, -28;
-`smartcontracts/soroban/contracts/ua-registry/`; [near.md](../../networks/near.md) NET-NEAR-04; [algorand.md](../../networks/algorand.md)
-NET-ALG-09.
+**Inputs.** `smartcontracts/evm/src/ua/`; [accounts.md](../../contracts/accounts.md) CTR-UA-0007, -0009, -0016, -0033, -0036, -0037;
+[pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) CTR-PQZ-0012; [soroban.md](../../networks/soroban.md) NET-SOR-0018, -0022, -0027, -0028;
+`smartcontracts/soroban/contracts/ua-registry/`; [near.md](../../networks/near.md) NET-NEAR-0004; [algorand.md](../../networks/algorand.md)
+NET-ALG-0009.
 
 **Words.** *Outer*: the `msig` `U` a verification starts from. *Inner*: an `msig` `I` listed as a member of `U`. *Leaf*: a signing member,
 at either level. *Slot*: one listed member.
@@ -35,20 +35,20 @@ Each row: the decision, the options weighed, the choice and why, the cost if it 
 |---|---|---|---|---|---|
 | N0 | The rule | none | An `msig` may hold `msig` members beside signing members; verification goes two levels only. | | **owner** 2026-11-02 |
 | N1 | How two levels are enforced | (a) at registration, from the records; (b) a depth counter at verify; (c) a stored level per record | **(a)**, plus the type. `_slotCap` refuses an `msig` one level too deep: listing `U`, which holds `I`, reverts `UAMemberUnknown(I)`; no new error. A member is registered first (`kindOf(id) == kind`, as every derived member). At verify `InnerSig` has no list, so level 3 has no form. **Cycles:** an id is `keccak256(TAG ‖ keyData)` and `keyData` holds the member ids, so a cycle needs a hash that contains itself; and a member must exist before the structure that lists it. Confirmed: none. No new state. | A level 3 would have to bypass step 4 and the type at once | controller call |
-| N2 | The typed shape | (a) `abi.encode(MemberSig[])` in `sig`; (b) a fourth field `MemberSig.members`; (c) a parallel `UASig.groups`; (d) `members` in `keyData`'s place | **(d)** `MemberSig { uint16 index; InnerSig[] members; bytes sig }`, `InnerSig { uint16 index; bytes sig }`. (a) breaks "no packed `bytes` holding several fields". (c) changes `UASig` too, needs a merge of two lists by index and a second stored form. (b) is +64 B per slot, moves every vector and one Soroban limit (§2). (d) keeps every flat signature's bytes, because `keyData` is always empty ([CTR-UA-33](../../contracts/accounts.md#CTR-UA-33)) and an empty array encodes as empty `bytes`. The one selector change is the same for all four. | The always-empty `keyData` is gone from the type: a later use of it has no field | **owner** 2026-11-02: accepted, CTR-UA-33's wording changes at landing |
+| N2 | The typed shape | (a) `abi.encode(MemberSig[])` in `sig`; (b) a fourth field `MemberSig.members`; (c) a parallel `UASig.groups`; (d) `members` in `keyData`'s place | **(d)** `MemberSig { uint16 index; InnerSig[] members; bytes sig }`, `InnerSig { uint16 index; bytes sig }`. (a) breaks "no packed `bytes` holding several fields". (c) changes `UASig` too, needs a merge of two lists by index and a second stored form. (b) is +64 B per slot, moves every vector and one Soroban limit (§2). (d) keeps every flat signature's bytes, because `keyData` is always empty ([CTR-UA-0033](../../contracts/accounts.md#CTR-UA-0033)) and an empty array encodes as empty `bytes`. The one selector change is the same for all four. | The always-empty `keyData` is gone from the type: a later use of it has no field | **owner** 2026-11-02: accepted, CTR-UA-0033's wording changes at landing |
 | N3 | Selectors, typehashes, node | none | Every signature with `MemberSig` changes selector: the tuple string does. Typehashes do not move: `MemberSig` is in no EIP-712 type. §9 has the counts. | | follows from N2 |
 | N4 | Digest chain | (a) `memberDigest` per level, purpose `member` below the outer; (b) one flat digest for both levels; (c) a new purpose per level | **(a)**: `md_I = memberDigest(I, uaMessage(MSIG, PURPOSE_MEMBER, md_U))`. It is the existing check one level down, with no new tag, and it binds `U`, `I` and the digest (§3). (b) would let a list serve any outer holding `I`. | A wrong chain replays across outers: `test_digestChainBindsOuterAndInner` | controller call |
 | N5 | A native leaf of an inner in a portable record | (a) the record's typed digest itself; (b) a new typed struct `{inner, digest}` per record | **(a)**, TS-D4 at both levels: the wallet shows the record's fields, and its `ua` is the outer, so it cannot replay in another outer. (b) shows a hash, or needs four new structs and typehashes. One signature then serves two slots if that native signer sits in two inner `msig`s of one outer, on that record only: a signer the structure gave both slots (§3). | A signer listed twice has its one signature counted twice on one record; an owner who wants a signature per slot takes (b) | **owner** 2026-11-02: accepted, one signature serves both slots of that record, bound to that outer and that record |
-| N6 | [CTR-UA-07](../../contracts/accounts.md#CTR-UA-07) minimal rule | (a) both levels; (b) the outer only | **(a)** in the portable path: `T − w_min < N` for the outer's slots and for each inner's, the same `_msig`. A dropped or added inner signature is refused, so a front-runner has nothing to vary but the quorum, as today. `requireAuthorized` keeps stop-at-threshold at both levels: that is what makes `c` sound. An acceptance's inner list is minimal too: the same pass, and a client builds one. | A minimal set is always a subset of a valid one: no signer is locked out | controller call |
-| N7 | [CTR-UA-37](../../contracts/accounts.md#CTR-UA-37) at two levels | (a) a slot of `U` accepted by `I`'s threshold over `UAMembership{U, I}`, both words read at verify; (b) `I`'s own acceptance implied | **(a)** §4. Each word speaks for its own structure. The `pop` exemption stops at the outer: `I` signs a `pop` of `U` by its accepted slots. | (b) would make a listing in `U` an act of `I`'s members without their threshold | controller call |
-| N8 | [CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12), `_pqEligible`, records | (a) an `msig` member is PQ iff PQ-eligible itself; (b) always classical; (c) always PQ | **(a)** §5: it is the rule's reason (no classical-only subset can authorize) applied one level down. (b) refuses sound structures; (c) is unsound. `pop`, KEM and PQZ records follow with no other change; a copy registers `I` first. `_pqEligible` stops being `pure`: it reads the member's structure. | (c) would let a classical forger hold a PQ slot; (a) has a test each way | controller call |
+| N6 | [CTR-UA-0007](../../contracts/accounts.md#CTR-UA-0007) minimal rule | (a) both levels; (b) the outer only | **(a)** in the portable path: `T − w_min < N` for the outer's slots and for each inner's, the same `_msig`. A dropped or added inner signature is refused, so a front-runner has nothing to vary but the quorum, as today. `requireAuthorized` keeps stop-at-threshold at both levels: that is what makes `c` sound. An acceptance's inner list is minimal too: the same pass, and a client builds one. | A minimal set is always a subset of a valid one: no signer is locked out | controller call |
+| N7 | [CTR-UA-0037](../../contracts/accounts.md#CTR-UA-0037) at two levels | (a) a slot of `U` accepted by `I`'s threshold over `UAMembership{U, I}`, both words read at verify; (b) `I`'s own acceptance implied | **(a)** §4. Each word speaks for its own structure. The `pop` exemption stops at the outer: `I` signs a `pop` of `U` by its accepted slots. | (b) would make a listing in `U` an act of `I`'s members without their threshold | controller call |
+| N8 | [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012), `_pqEligible`, records | (a) an `msig` member is PQ iff PQ-eligible itself; (b) always classical; (c) always PQ | **(a)** §5: it is the rule's reason (no classical-only subset can authorize) applied one level down. (b) refuses sound structures; (c) is unsound. `pop`, KEM and PQZ records follow with no other change; a copy registers `I` first. `_pqEligible` stops being `pure`: it reads the member's structure. | (c) would let a classical forger hold a PQ slot; (a) has a test each way | controller call |
 | N9 | The bound | (a) recursion over `_worst`, `w` as the slot's cap, one `held`; (b) a fixed cap per `msig` member; (c) a groups × members shape | **(a)** §6: the limit is the total of signatures across both levels. **Measured:** an inner `msig` costs at most 18,646 gas cold (`--isolate`), against the 47,500 the bound gives it, so no new constant; `MSIG_MEMBER_GAS` holds at 48 ML-DSA-65 signatures (31.2 k to 32.0 k per signature). The controller's starting figures hold. | Under-counting starves an `msig` at the bound: `UAVerifyGas`, never a verdict, but its funds wait | controller call |
 | N10 | Generic `bytes auth` | (a) a hand decoder in `UAKinds`; (b) refuse nested `msig`s there; (c) forward the blob, the registry decodes | **(c)** §7: no parser on an untrusted path, one rule on every entry. solc cannot compile a decoder of this type from memory on the legacy pipeline (§7). | `MtxPipelineLib` gains a low-level call: the no-code check is the guard, `test/metatx` covers the refusal | controller call |
 | N11 | Soroban | | The same rule, `Signer(id)` as the inner's key read, limits in bytes per entry, plus a signer count Soroban did not need before (§8). Not built here. | | "one rule on every chain"; the constant is that round's |
 | N12 | NEAR, Algorand | | Each takes the rule in its own UA round, separately (§8). | | owner scope |
 | N13 | The same id at both levels | (a) allowed; (b) refused | **(a)**: the rule does not forbid it, a key may sit in `U` and in `I`, or in two inner `msig`s, and each slot counts in the bound. Refusing needs a scan of 256 ids for nothing the structure's author could not write otherwise. | One signer counted in two slots: the structure says so, and it is public | controller call |
-| N15 | An acceptance a copy needs | (a) the signature in no record, the copy asks the member again; (b) kept in state, a view returns it; (c) its hash kept, the bytes in an event | **(c)**, Change of (b) the same day: `acceptMembership` keeps `keccak256` of the signature object, bound to `(ua, index)`, write-once with its bit; the bytes are in `UAMemberSig`; `memberSigHashOf` returns the hash; a third party takes the bytes from the event (or the node, NODE-IDX-08), checks them and replays them on the new registry. A slot of an `msig`'s `pop` has its hash in the same store, from registration (CTR-UA-33 A). §4 | One new slot of state gas per acceptance; a copy needs the logs or the node | **owner** 2026-11-03 |
-| N14 | MuSig2 and FROST as `msig` members | | **Owner ruling 2026-11-02:** right as the code has it. Each is one key on chain, `_singleSigning` holds 0x0110–0x0113 and `isMember` admits them. "Structure" in CTR-UA-09 and the MEMBER row barred only an `msig`, and this rule replaces that (§11). `test/ua/UAMsigGroupMember.t.sol` is a positive test of it on the real verifiers, all four kinds; it passed on `159d267e` before any edit here. | | **owner** 2026-11-02 |
+| N15 | An acceptance a copy needs | (a) the signature in no record, the copy asks the member again; (b) kept in state, a view returns it; (c) its hash kept, the bytes in an event | **(c)**, Change of (b) the same day: `acceptMembership` keeps `keccak256` of the signature object, bound to `(ua, index)`, write-once with its bit; the bytes are in `UAMemberSig`; `memberSigHashOf` returns the hash; a third party takes the bytes from the event (or the node, NODE-IDX-0008), checks them and replays them on the new registry. A slot of an `msig`'s `pop` has its hash in the same store, from registration (CTR-UA-0033 A). §4 | One new slot of state gas per acceptance; a copy needs the logs or the node | **owner** 2026-11-03 |
+| N14 | MuSig2 and FROST as `msig` members | | **Owner ruling 2026-11-02:** right as the code has it. Each is one key on chain, `_singleSigning` holds 0x0110–0x0113 and `isMember` admits them. "Structure" in CTR-UA-0009 and the MEMBER row barred only an `msig`, and this rule replaces that (§11). `test/ua/UAMsigGroupMember.t.sol` is a positive test of it on the real verifiers, all four kinds; it passed on `159d267e` before any edit here. | | **owner** 2026-11-02 |
 
 ## 1. The rule in one page
 
@@ -82,7 +82,7 @@ struct UASig     { bytes keyData; bytes signature; MemberSig[] members; } // unc
 
 `InnerSig` has no list, so level 3 cannot be written. Recursive structs are not allowed in an ABI anyway.
 
-**Why `members` takes `keyData`'s place.** [CTR-UA-33](../../contracts/accounts.md#CTR-UA-33) has `MemberSig.keyData` always empty, so the
+**Why `members` takes `keyData`'s place.** [CTR-UA-0033](../../contracts/accounts.md#CTR-UA-0033) has `MemberSig.keyData` always empty, so the
 field carries nothing. An empty array and empty `bytes` encode alike (an offset, a zero length), so **a flat signature's bytes are identical**
 (`test_flatEncodingUnchanged`). Every stored `pop`, every `sig` row of `portable.json` and `structures.json`, and the Soroban slot size
 `192 + ⌈sig / 32⌉ × 32` stay. Adding a fourth field instead costs +64 B per slot, changes every vector, and takes Soroban's `set_pqz_key`
@@ -126,7 +126,7 @@ md_I = keccak256(I ‖ uaMessage(MSIG, PURPOSE_MEMBER, md_U))        new: the in
 signs two `md_I`. It reaches no one else's record: the structure already gave that signer both slots, and the digest stays bound to `U`
 and to the record (row N5).
 
-## 4. Acceptance ([CTR-UA-37](../../contracts/accounts.md#CTR-UA-37))
+## 4. Acceptance ([CTR-UA-0037](../../contracts/accounts.md#CTR-UA-0037))
 
 - **An inner `msig` accepts its slot in `U`** by `acceptMembership(U, MemberSig{index, members, ""})`: a threshold of `I`'s accepted slots signs
   `UAMembership{ua: U, member: I}`, through `md_I` over `memberDigest(U, uaMessage(MSIG, PURPOSE_MEMBERSHIP, typed))`. It is the same call, the
@@ -157,11 +157,11 @@ and to the record (row N5).
 
 ## 5. PQ eligibility, records, keys
 
-- **`_pqEligible`** ([CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12)): a member counts as classical weight unless its kind is 0x0130–0x0133 **or it is an
+- **`_pqEligible`** ([CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)): a member counts as classical weight unless its kind is 0x0130–0x0133 **or it is an
   `msig` that is PQ-eligible itself**. A forger of every classical key cannot reach a PQ-eligible inner's threshold, so that slot needs a PQ
   signature; a classical-dominant inner counts its whole outer weight as classical. An outer's own `pop` follows: PQ-eligible, a nested
   m-of-n `pop`; classical-dominant, an empty `pop` (`test_pqEligibleCountsInnerByItsOwnRule`).
-- **`pop`.** `abi.encode(MemberSig[])`, with the inner lists in it, signed and hashed as before (`UARegistered.popHash`). Owner 2026-11-03 (CTR-UA-33 A): an `msig` keeps no `pop` bytes;
+- **`pop`.** `abi.encode(MemberSig[])`, with the inner lists in it, signed and hashed as before (`UARegistered.popHash`). Owner 2026-11-03 (CTR-UA-0033 A): an `msig` keeps no `pop` bytes;
   state keeps `keccak256(pop)`, which `popOf` and `registrationOf` return as 32 bytes ("" for an empty `pop`), and a hash per slot (`memberSigHashOf`), the slots' bytes in `UAMemberSig`
   (purpose `pop`, index order). Portable: a copy rebuilds the bytes from the events, checks them, and they register on every registry where `I` is registered first and the acceptances its
   list uses are replayed (§4); `I`'s id is in `U`'s key data, so a copy must copy `I` first (`UAMemberUnknown` otherwise).
@@ -293,7 +293,7 @@ So a contract or test can decode the type only from calldata: `test/v2/DexKat.t.
 "One rule on every chain": every row of §0 applies. The form:
 
 - **Types.** `scaas_ua_common::MemberSig { index, members: Vec<InnerSig>, sig }`, `InnerSig { index, sig }`. `abi::encode_member_sigs` writes the empty list where the
-  empty `keyData` was, so flat `pop` bytes and `slot = 192 + ⌈sig / 32⌉ × 32` stay, and every line of NET-SOR-27's limits table stays.
+  empty `keyData` was, so flat `pop` bytes and `slot = 192 + ⌈sig / 32⌉ × 32` stay, and every line of NET-SOR-0027's limits table stays.
 - **Registration.** `layout_member_ok` admits `MSIG` (not native space). `check_members`: an `msig` member's `Ua(id)` kind is `MSIG`, else `MemberUnknown`; its own key data
   holds no `msig` member, else `MemberUnknown`. Its weight counts toward `signable` only if it has a `Signer(id)`: an inner that is not `signable` weighs 0, as a
   relayer-checked member does (a member of `signable` only), never `MemberUnknown`.
@@ -312,17 +312,17 @@ So a contract or test can decode the type only from calldata: `test/v2/DexKat.t.
 | 16 × 16 `ed25519` | 52,288 | fits |
 
   The stored record caps ML-DSA-65 at about 18 signatures in one `pop` (65,536 / 3,456), the transaction at about 38. So the 16 × 16 listing cannot sign with a `pop` on PQ kinds: a structure
-  that needs more signatures than an entry holds **can never be registered there**, final for a deployment, as NET-SOR-27 says of today's rows.
+  that needs more signatures than an entry holds **can never be registered there**, final for a deployment, as NET-SOR-0027 says of today's rows.
 - **A new bound Soroban needs.** Today `count ≤ 16` bounds a verification: 16 ML-DSA-65 use 58.2 M of 400 M instructions. With 256 leaves it no longer does: the passkey `require_authorized` at
   3.15 M × 256 is 806 M. A structure whose threshold needs more than the host can verify could be listed and never sign. Soroban takes EVM's rule in its own unit: `register_msig` counts
   `c`, the signers needed across both levels, and refuses (`KeyData`) above `MSIG_MAX_SIGNERS`, a constant measured in that round against 400 M instructions and 200,000 B read. No figure is given here:
   not measured.
 - **Relayer-checked slots.** A relayer-checked leaf of an inner stays what it is at one level: weight 0 for signing, an attested part in a stored record, the mark in `checked`. `scaas_ua::ua8::check_*`
   and `clientkeys` re-verify the inner lists too.
-- `G…` members inside an inner: `derive_ua` refuses them off chain today, the open item of CTR-UA-34 carries over unchanged.
+- `G…` members inside an inner: `derive_ua` refuses them off chain today, the open item of CTR-UA-0034 carries over unchanged.
 
-**NEAR and Algorand take the rule in their own UA rounds, each separately.** NEAR: no registry, `MSIG_MAX_MEMBERS` 12, "no nested msig" (NET-NEAR-04), to be changed in `ua-near`. Algorand: no registry,
-`MSIG_MAX_MEMBERS` 3, bound by 2,048 B of app-call arguments (NET-ALG-09), to be sized in `ua-algorand`. Neither is built or specified here. Each round answers how it verifies an inner `msig`
+**NEAR and Algorand take the rule in their own UA rounds, each separately.** NEAR: no registry, `MSIG_MAX_MEMBERS` 12, "no nested msig" (NET-NEAR-0004), to be changed in `ua-near`. Algorand: no registry,
+`MSIG_MAX_MEMBERS` 3, bound by 2,048 B of app-call arguments (NET-ALG-0009), to be sized in `ua-algorand`. Neither is built or specified here. Each round answers how it verifies an inner `msig`
 without a registry of records.
 
 ## 9. Blast radius
@@ -388,14 +388,14 @@ Built on `msig-nested` before the landing, kept as the record of what the protot
 
 ## 11. Doc changes on landing
 
-Done at landing, with [CTR-UA-38](../../contracts/accounts.md#CTR-UA-38) as the rule's one place:
+Done at landing, with [CTR-UA-0038](../../contracts/accounts.md#CTR-UA-0038) as the rule's one place:
 
-- **accounts.md CTR-UA-09:** title and text: an `msig` may hold `msig` members, verification goes two levels, an `msig` holding one cannot be a member. "A member may not itself be a structure" goes: "structure" there barred only an `msig`, and this rule replaces that (owner ruling 2026-11-02). Bounded gas stays (register step 4); "two-level governance uses `SmartKeyAccount` or Safe" stays as another way.
+- **accounts.md CTR-UA-0009:** title and text: an `msig` may hold `msig` members, verification goes two levels, an `msig` holding one cannot be a member. "A member may not itself be a structure" goes: "structure" there barred only an `msig`, and this rule replaces that (owner ruling 2026-11-02). Bounded gas stays (register step 4); "two-level governance uses `SmartKeyAccount` or Safe" stays as another way.
 - **accounts.md MEMBER row (§1.6) and the members paragraph (§1.9):** "SIGNING single-key kinds except `0x0141`, plus `msig`, one level down"; "no structure is ever an EVM member" goes, as does "never … a structure". MuSig2 and FROST stay members, as the code has them: each is one key on chain.
-- **CTR-UA-33 B:** `MemberSig` has no `keyData`; a member's key is read from its record by type, not by a check. `UASig.keyData` stays.
-- **CTR-UA-07, CTR-UA-36, CTR-UA-37:** the rows of §3 to §5, the two structs, the new selectors. **Step 4 of §1.8:** §6.
-- **CTR-PQZ-12:** the `msig` member rule of §5.
-- **NET-SOR-18, -27, -28:** §8. **NET-NEAR-04, NET-ALG-09:** untouched until their rounds.
+- **CTR-UA-0033 B:** `MemberSig` has no `keyData`; a member's key is read from its record by type, not by a check. `UASig.keyData` stays.
+- **CTR-UA-0007, CTR-UA-0036, CTR-UA-0037:** the rows of §3 to §5, the two structs, the new selectors. **Step 4 of §1.8:** §6.
+- **CTR-PQZ-0012:** the `msig` member rule of §5.
+- **NET-SOR-0018, -0027, -0028:** §8. **NET-NEAR-0004, NET-ALG-0009:** untouched until their rounds.
 - **decisions.md:** the owner's rule (N0) and the owner's rulings N2, N5 and N14, `owner: yes`; rows N1, N3, N4, N6 to N13 as controller calls.
 - **job-api.md:** the JSON shape, with the operator note.
 

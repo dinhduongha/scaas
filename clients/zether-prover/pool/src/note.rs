@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-28, ZAP-33, ZAP-64: the note `(v, label, a, ρ)`, its owner, leaf and nullifiers, `ρ′` and the hidden-amount
+//! ZAP-0028, ZAP-0033, ZAP-0064: the note `(v, label, a, ρ)`, its owner, leaf and nullifiers, `ρ′` and the hidden-amount
 //! memo `wMemo`. Every value is a field word `< r` (`Fr`); amounts are `u64`. UNAUDITED.
 
 use crate::poseidon::{hash2, tag};
 use ark_bls12_381::Fr;
 use ark_ff::{PrimeField, Zero};
 
-/// ZAP-28's key chain: the spend authority `ak = hash2(AK, ask, 0)`.
+/// ZAP-0028's key chain: the spend authority `ak = hash2(AK, ask, 0)`.
 pub fn ak(ask: Fr) -> Fr {
     hash2(tag::AK, ask, Fr::zero())
 }
@@ -21,7 +21,7 @@ pub fn owner(o: Fr, d: Fr) -> Fr {
     hash2(tag::OWNER, o, d)
 }
 
-/// The right pair `p = hash2(T, a, ρ)`, `T = PASSED` for a passed-on note (ZAP-33), else `PAIR`.
+/// The right pair `p = hash2(T, a, ρ)`, `T = PASSED` for a passed-on note (ZAP-0033), else `PAIR`.
 pub fn pair_right(passed: bool, a: Fr, rho: Fr) -> Fr {
     hash2(if passed { tag::PASSED } else { tag::PAIR }, a, rho)
 }
@@ -31,7 +31,7 @@ pub fn leaf(v: u64, label: Fr, p: Fr) -> Fr {
     hash2(tag::LEAF, hash2(tag::PAIR, Fr::from(v), label), p)
 }
 
-/// `index + 2^32·poolId` (`poolId < 2^222`, ZAP-6, so the word stays `< r`).
+/// `index + 2^32·poolId` (`poolId < 2^222`, ZAP-0006, so the word stays `< r`).
 fn position(index: u32, pool_id: Fr) -> Fr {
     Fr::from(index) + pool_id * Fr::from(1u64 << 32)
 }
@@ -46,12 +46,12 @@ pub fn nf_creator(rho: Fr, index: u32, pool_id: Fr) -> Fr {
     hash2(tag::NF, rho, position(index, pool_id))
 }
 
-/// `ρ′ = hash2(RHO, ρ, 0)`, the change secret of a passed-on note (ZAP-33).
+/// `ρ′ = hash2(RHO, ρ, 0)`, the change secret of a passed-on note (ZAP-0033).
 pub fn rho_next(rho: Fr) -> Fr {
     hash2(tag::RHO, rho, Fr::zero())
 }
 
-/// The association leaf of a label, `hash2(ASSOC, label, 0)` (ZAP-30).
+/// The association leaf of a label, `hash2(ASSOC, label, 0)` (ZAP-0030).
 pub fn assoc_leaf(label: Fr) -> Fr {
     hash2(tag::ASSOC, label, Fr::zero())
 }

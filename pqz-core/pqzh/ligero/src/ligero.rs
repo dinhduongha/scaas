@@ -204,7 +204,7 @@ impl Params {
     }
 }
 
-/// prover randomness, hedged with the witness (plan D6, CTR-PQZ-19): SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" || rnd32 ||
+/// prover randomness, hedged with the witness (plan D6, CTR-PQZ-0019): SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" || rnd32 ||
 /// u8(op) || be32(len(stmt)) || stmt || wit). A repeated rnd32 with another witness gives unrelated masks.
 /// Its state yields every mask and salt (Keccak-f is a permutation), so it is replaced in place on drop (review P-C):
 /// `shake` is taken without `zeroize` (sha3 0.10.8 had none), and access to the state would need `unsafe`; the hasher's
@@ -301,7 +301,7 @@ fn draw(tr: &mut Tr, m: usize, ntri: usize) -> Result<Draw, Oom> {
     Ok((a, b, cl, cq, rho, r))
 }
 
-/// Proves `stmt` with the witness. ARCH-POS-13 (no decryption oracle): for a debit and for R_DR the statement carries a
+/// Proves `stmt` with the witness. ARCH-POS-0013 (no decryption oracle): for a debit and for R_DR the statement carries a
 /// ciphertext (`u, v` or the balance `T`) and whether the prover succeeds depends on its decryption under the witness's
 /// key, so the result (the proof, the error, or only success or failure, and its timing) goes to the key holder only,
 /// never to whoever supplied the ciphertext. The decryption-dependent failures share one error, [`cs::NOT_DECRYPTABLE`].

@@ -24,9 +24,9 @@ Every library exposes the same functions (idiomatic case) and raises the same er
 `py_ecc` 6.0.0, `pycryptodome` 3.19.1, `unittest`; Go 1.22, `github.com/consensys/gnark-crypto` v0.16.0,
 `filippo.io/edwards25519` v1.1.0, `golang.org/x/crypto` v0.32.0; .NET 10, `BouncyCastle.Cryptography` 2.6.2, xunit 2.9.3.
 
-**Spec:** `docs/contracts/accounts.md` CTR-UA-02 (ids), CTR-UA-03 (32-byte ids, native space, canonical form), CTR-UA-04
-(keccak256), CTR-UA-05 (fixed kind table), CTR-UA-07 (`pop_digest`), CTR-UA-09 (structures), CTR-UA-10/11 (keyHash per
-group), CTR-UA-12 (`ua_msg`, `UAAuth`), §1.6 (kind tables, key-data encodings, validation, closed sets), §1.8 (`IUARegistry`
+**Spec:** `docs/contracts/accounts.md` CTR-UA-0002 (ids), CTR-UA-0003 (32-byte ids, native space, canonical form), CTR-UA-0004
+(keccak256), CTR-UA-0005 (fixed kind table), CTR-UA-0007 (`pop_digest`), CTR-UA-0009 (structures), CTR-UA-0010/0011 (keyHash per
+group), CTR-UA-0012 (`ua_msg`, `UAAuth`), §1.6 (kind tables, key-data encodings, validation, closed sets), §1.8 (`IUARegistry`
 errors, `UAAuth` typehash and domain), §1.16 (vectors); `docs/history/specs/2026-10-06-universal-account-design.md` §16
 (stream F0).
 
@@ -138,7 +138,7 @@ in the native space and a derived member's id outside it, ids strictly increasin
   Taken: `GROUP(g) = keccak256("scaas.ua.group." ‖ g ‖ ".v1")`, `keyHash = keccak256(GROUP(g) ‖ canonical_pubkey)` —
   the shape of `TAG(kind)`. Canonical pubkeys: secp256k1 `x` (32; `x(Q)`, `x(Y)` for MuSig2 / FROST), P-256 `x` (32),
   ed25519 `pk`, bn254 G1 64 bytes (`Q`, `Y` for the bn254 groups), BLS12-381 G1 128, BLS12-381 G2 256, bn254 G2 128,
-  PQ `pk`. The group list gains `slhdsa128s` (the kind postdates CTR-UA-11).
+  PQ `pk`. The group list gains `slhdsa128s` (the kind postdates CTR-UA-0011).
 - **U4 Sets.** `slhdsa128s` (0x0133) is in SIGNING and MEMBER (the SIGNING row lists `0x0130`–`0x0132`, written before
   0x0133 existed). MEMBER = single-key SIGNING kinds + `evm-eoa`, `evm-contract` + `hedera-native` only when `hederaNative`.
 - **U5 `msig` bounds the spec leaves open.** `count ≥ 1`, every weight ≥ 1, a native member (0x0001–0x0003) has an id with
@@ -196,7 +196,7 @@ native Flutter targets via flutter_rust_bridge v2 over a wrapper crate), rather 
 - [ ] **Step 1: The library.** Create `clients/clientkeys/src/ua.js`:
 
 ```js
-// UA identity layer (accounts.md §1.3–§1.6; CTR-UA-02…05, 07, 09, 11, 12): the kind table, ids, keyHash, purpose tags,
+// UA identity layer (accounts.md §1.3–§1.6; CTR-UA-0002…0005, 0007, 0009, 0011, 0012): the kind table, ids, keyHash, purpose tags,
 // ua_msg, popDigest, the registry's UAAuth digest, member digests, canonical ids and key-data validation. The same rules
 // live in Solidity (src/ua/UAKinds.sol), Rust (clients/scaas-ua), Python (clients/ua-py), Go (clients/ua-go) and C#
 // (clients/ua-cs); smartcontracts/vectors/ua/kinds.json and structures.json, written by scripts/ua-vectors.mjs from
@@ -306,7 +306,7 @@ export const NAME_HASH = tagHash('SCaaS UARegistry');
 export const uaOf = (kind, keyData) => keccak_256(concatBytes(TAG(kind), bytes(keyData)));
 export const inNativeSpace = (id) => sized(id, 32, 'id').subarray(0, 12).every((b) => b === 0);
 
-/** Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03). */
+/** Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003). */
 export function deriveUA(kind, keyData, { hederaNative = false } = {}) {
   validateKeyData(kind, keyData, { hederaNative });
   const ua = uaOf(kind, keyData);
@@ -339,7 +339,7 @@ export const uaMessage = (kind, purpose, digest) =>
 export const chainKeyHash = (chainId) => tagHash(`evm:${BigInt(chainId).toString(10)}`);
 const addressWord = (a) => concatBytes(new Uint8Array(12), sized(a, 20, 'registry'));
 
-/** `pop_digest` (CTR-UA-07). */
+/** `pop_digest` (CTR-UA-0007). */
 export function popDigest({ chainId, chainUid, registry, ua, authRef = new Uint8Array(32) }) {
   return keccak_256(concatBytes(POP_TAG, chainKeyHash(chainId), sized(chainUid, 32, 'chainUid'), addressWord(registry),
     sized(ua, 32, 'ua'), sized(authRef, 32, 'authRef')));
@@ -360,7 +360,7 @@ export function uaAuthDigest(domain, ua, purpose, digest) {
 export const memberDigest = (structureUa, uaMsg) =>
   keccak_256(concatBytes(sized(structureUa, 32, 'structureUa'), sized(uaMsg, 32, 'uaMsg')));
 
-/** Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03). */
+/** Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003). */
 export function canonicalId(text) {
   const m = /^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.exec(String(text));
   if (!m) fail('UAIdFormat', String(text));
@@ -485,7 +485,7 @@ function frost(d, check, size, order) {
   }
 }
 
-/** `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-09; ruling U5). */
+/** `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-0009; ruling U5). */
 function msig(d, hederaNative) {
   need(d.length >= 4, 'length');
   const threshold = u16(d, 0);
@@ -684,7 +684,7 @@ const row = (kind, keyData, hederaNative = false) => {
   };
 };
 const valid = [...[...key].map(([k, d]) => row(k, d)), row(0x0120, msigKey), row(0x0120, msigHedera, true)];
-// the same key under two kinds of one group: two ids, one keyHash (the registry's UAKeyInUse, CTR-UA-11)
+// the same key under two kinds of one group: two ids, one keyHash (the registry's UAKeyInUse, CTR-UA-0011)
 valid.push(row(0x0140, key.get(0x0104)), row(0x0100, concatBytes(key.get(0x0101), sha256(utf8ToBytes('scaas.example')))));
 for (const [a, b] of [[0x0104, 0x0140], [0x0101, 0x0100]]) {
   const [ra, rb] = [valid.find((r) => r.kind === a), valid.at(b === 0x0140 ? -2 : -1)];
@@ -1224,7 +1224,7 @@ pub fn ua_of(kind: u16, key_data: &[u8]) -> Result<[u8; 32]> {
 pub fn in_native_space(id: &[u8; 32]) -> bool {
     id[..12].iter().all(|b| *b == 0)
 }
-/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03).
+/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003).
 pub fn derive_ua(kind: u16, key_data: &[u8], hedera_native: bool) -> Result<[u8; 32]> {
     validate_key_data(kind, key_data, hedera_native)?;
     let ua = ua_of(kind, key_data)?;
@@ -1276,7 +1276,7 @@ fn address_word(a: &[u8; 20]) -> [u8; 32] {
     w[12..].copy_from_slice(a);
     w
 }
-/// `pop_digest` (CTR-UA-07).
+/// `pop_digest` (CTR-UA-0007).
 pub fn pop_digest(chain_id: u64, chain_uid: &[u8; 32], registry: &[u8; 20], ua: &[u8; 32], auth_ref: &[u8; 32]) -> [u8; 32] {
     keccak(&[&purpose_tag("pop").expect("pop"), &chain_key_hash(chain_id), chain_uid, &address_word(registry), ua, auth_ref])
 }
@@ -1307,7 +1307,7 @@ pub fn member_digest(structure_ua: &[u8; 32], ua_msg: &[u8; 32]) -> [u8; 32] {
     keccak(&[structure_ua, ua_msg])
 }
 
-/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03).
+/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003).
 pub fn canonical_id(text: &str) -> Result<String> {
     let h = text.strip_prefix("0x").ok_or(UAError::IdFormat)?;
     if !(h.len() == 40 || h.len() == 64) || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
@@ -1468,7 +1468,7 @@ fn frost(d: &[u8], point: fn(&[u8]) -> Result<()>, size: usize, order: &[u8; 32]
     Ok(())
 }
 
-/// `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-09).
+/// `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-0009).
 fn msig(d: &[u8], hedera_native: bool) -> Result<()> {
     let (threshold, count) = (u16_at(d, 0)?, u16_at(d, 2)?);
     need((1..=16).contains(&count), "count")?;
@@ -1933,7 +1933,7 @@ library UAKinds {
         return keccak256(abi.encodePacked("evm:", Strings.toString(chainId)));
     }
 
-    /// `pop_digest = keccak256(POP_TAG ‖ chainKeyHash ‖ chainUid ‖ registry_id ‖ ua ‖ authRef)` (CTR-UA-07).
+    /// `pop_digest = keccak256(POP_TAG ‖ chainKeyHash ‖ chainUid ‖ registry_id ‖ ua ‖ authRef)` (CTR-UA-0007).
     function popDigest(bytes32 chainKeyHash_, bytes32 chainUid, address registry, bytes32 ua, bytes32 authRef)
         internal pure returns (bytes32)
     {
@@ -2573,7 +2573,7 @@ def in_native_space(ua_id):
 
 
 def derive_ua(kind, key_data, hedera_native=False):
-    """Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03)."""
+    """Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003)."""
     validate_key_data(kind, key_data, hedera_native)
     ua = ua_of(kind, key_data)
     if in_native_space(ua):
@@ -2614,7 +2614,7 @@ def _address_word(a):
 
 
 def pop_digest(chain_id, chain_uid, registry, ua, auth_ref=bytes(32)):
-    """``pop_digest`` (CTR-UA-07)."""
+    """``pop_digest`` (CTR-UA-0007)."""
     return keccak256(POP_TAG, chain_key_hash(chain_id), _sized(chain_uid, 32, 'chainUid'), _address_word(registry),
                      _sized(ua, 32, 'ua'), _sized(auth_ref, 32, 'authRef'))
 
@@ -2638,7 +2638,7 @@ _ID = re.compile(r'0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})')
 
 
 def canonical_id(text):
-    """Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03)."""
+    """Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003)."""
     m = _ID.fullmatch(text) if isinstance(text, str) else None
     if not m:
         raise UAError('UAIdFormat', repr(text))
@@ -3203,7 +3203,7 @@ func InNativeSpace(id [32]byte) bool {
 	return true
 }
 
-// DeriveUA validates, derives, and refuses an id whose top 96 bits are zero (CTR-UA-03).
+// DeriveUA validates, derives, and refuses an id whose top 96 bits are zero (CTR-UA-0003).
 func DeriveUA(kind uint16, keyData []byte, hederaNative bool) ([32]byte, error) {
 	if err := ValidateKeyData(kind, keyData, hederaNative); err != nil {
 		return [32]byte{}, err
@@ -3284,7 +3284,7 @@ func word(v uint64) []byte {
 
 func addressWord(a [20]byte) []byte { return append(make([]byte, 12), a[:]...) }
 
-// PopDigest is pop_digest (CTR-UA-07).
+// PopDigest is pop_digest (CTR-UA-0007).
 func PopDigest(chainID uint64, chainUID [32]byte, registry [20]byte, ua, authRef [32]byte) [32]byte {
 	pop, _ := PurposeTag("pop")
 	ckh := ChainKeyHash(chainID)
@@ -3570,7 +3570,7 @@ func frost(d []byte, point func([]byte) error, size int, order *big.Int) error {
 	return nil
 }
 
-// msig: u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight) (CTR-UA-09).
+// msig: u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight) (CTR-UA-0009).
 func msig(d []byte, hederaNative bool) error {
 	threshold, err := u16At(d, 0)
 	if err != nil {
@@ -4106,7 +4106,7 @@ public static partial class UA
 
     public static bool InNativeSpace(byte[] id) => Sized(id, 32, "id").AsSpan(0, 12).IndexOfAnyExcept((byte)0) < 0;
 
-    /// <summary>Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03).</summary>
+    /// <summary>Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003).</summary>
     public static byte[] DeriveUA(ushort kind, byte[] keyData, bool hederaNative = false)
     {
         ValidateKeyData(kind, keyData, hederaNative);
@@ -4160,7 +4160,7 @@ public static partial class UA
         return w;
     }
 
-    /// <summary><c>pop_digest</c> (CTR-UA-07).</summary>
+    /// <summary><c>pop_digest</c> (CTR-UA-0007).</summary>
     public static byte[] PopDigest(ulong chainId, byte[] chainUid, byte[] registry, byte[] ua, byte[] authRef) =>
         Keccak256(PurposeTag("pop"), ChainKeyHash(chainId), Sized(chainUid, 32, "chainUid"), AddressWord(registry),
             Sized(ua, 32, "ua"), Sized(authRef, 32, "authRef"));
@@ -4184,7 +4184,7 @@ public static partial class UA
     [GeneratedRegex(@"\A0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})\z")]
     private static partial Regex IdPattern();
 
-    /// <summary>Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03).</summary>
+    /// <summary>Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003).</summary>
     public static string CanonicalId(string text)
     {
         var m = IdPattern().Match(text);
@@ -4688,7 +4688,7 @@ public class VectorTests
   - §1 intro (line ~47): `Status: **SPECIFIED**; nothing is built.` → `Status: **SPECIFIED**; the identity layer (kind
     table, ids, keyHash, purpose tags, digests, key-data validation) is BUILT in six libraries ([ua-libraries.md](../clients/ua-libraries.md)).`
   - Layer 2 (line ~231): `keyOwner[keccak256(group_tag ‖ canonical_pubkey)]` → `keyOwner[keccak256(GROUP(g) ‖ canonical_pubkey)]`.
-  - CTR-UA-11 (lines ~262–264): `keccak256(group_tag ‖ canonical_pubkey)` → `keccak256(GROUP(g) ‖ canonical_pubkey)` with
+  - CTR-UA-0011 (lines ~262–264): `keccak256(group_tag ‖ canonical_pubkey)` → `keccak256(GROUP(g) ‖ canonical_pubkey)` with
     `GROUP(g) = keccak256("scaas.ua.group." ‖ g ‖ ".v1")` (controller ruling, pending the owner: the spec named
     `group_tag` without defining it); the group list gains `slhdsa128s` after `fndsa512`.
   - §1.6 code block: on the `UA(kind, d)` line append `; GROUP(g) = keccak256("scaas.ua.group." ‖ g ‖ ".v1")` — no new line.

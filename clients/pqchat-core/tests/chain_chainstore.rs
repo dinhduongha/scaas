@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The `chainstore` entry on a local chain (owner 2026-11-28; gate `pqc-chain`; `#[ignore]`: anvil, forge, cast, python3 and
-//! smartcontracts/evm/lib): `PqChatStore` (CTR-CHAT-22) deployed at its pinned address by its own deploy path
+//! smartcontracts/evm/lib): `PqChatStore` (CTR-CHAT-0022) deployed at its pinned address by its own deploy path
 //! (`deploy_pqchatstore.py local --rpc`: deploy, deploy again with no send, the probe), a session over a Matrix room (the
 //! in-memory fake) and that store; the crate over the SDK writes the same envelope to both, the store's state holds it, bob
 //! opens the session and reads it from the store, the room's copy a duplicate. The pinned code hash (spec 2026-11-21 §5.5, C4)

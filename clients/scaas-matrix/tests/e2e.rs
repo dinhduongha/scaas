@@ -6,7 +6,7 @@
 //! device refused to send until it recovers; the room-kind rules (a held invite never answered across sync rounds, a joined
 //! Matrix room never taken by a held invite, a bound room marked on a fresh device, events routed by kind); `pqchat-transport`'s
 //! conformance on `transport()`; nothing secret on disk after the run; one Matrix login, store and device per user profile
-//! (user-profiles plan W8, CLI-UPR-29: `matrix_per_profile_against_synapse`). Run: `cargo test --test e2e -- --ignored
+//! (user-profiles plan W8, CLI-UPR-0029: `matrix_per_profile_against_synapse`). Run: `cargo test --test e2e -- --ignored
 //! --nocapture` (Docker in PATH).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -673,7 +673,7 @@ fn sec(s: &str) -> std::sync::Arc<scaas_sdk::SecretBytes> {
     )
 }
 
-/// The open profile's Matrix store (blocking work, CLI-UPR-29: off the async threads).
+/// The open profile's Matrix store (blocking work, CLI-UPR-0029: off the async threads).
 async fn store_of(
     p: &std::sync::Arc<scaas_sdk::user_profile::UserProfile>,
 ) -> scaas_sdk::user_profile::MatrixStore {
@@ -703,7 +703,7 @@ fn all_files(d: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// CLI-UPR-29, spec §5 / §10 "switch" (user-profiles plan W8): one Matrix login, session, store and device per user profile, over
+/// CLI-UPR-0029, spec §5 / §10 "switch" (user-profiles plan W8): one Matrix login, session, store and device per user profile, over
 /// Synapse. Two profiles of one root, each its own `matrix_store()` (`p/<id>/matrix/`, its own key, a sealed item of its
 /// part `sdk`): two logins, two device ids, two stores under two keys; no file of one profile's directory holds the other's
 /// key, user id or device id; the other profile's key does not open a store (`MatrixStore`). A switch locks the first profile
@@ -813,7 +813,7 @@ async fn matrix_per_profile_against_synapse() {
     pb.lock().await;
 
     // ---- no file of one profile holds the other's key, user id or device id, nor its own store key in clear (review F-6,
-    // CLI-UPR-29: the key is a sealed item), raw, hex or base64
+    // CLI-UPR-0029: the key is a sealed item), raw, hex or base64
     let dir_a = root.join("p").join(&ids[0]);
     let dir_b = root.join("p").join(&ids[1]);
     // review R2-F-2: base64 by its first 42 characters (32 bytes: the same in the padded and unpadded forms), in the

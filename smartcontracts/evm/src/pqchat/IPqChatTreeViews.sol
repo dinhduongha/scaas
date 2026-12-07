@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IPqChat} from "./IPqChat.sol";
 
-/// @title The tree views of `PqChat`'s TreeKEM mode (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-27).
+/// @title The tree views of `PqChat`'s TreeKEM mode (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-0027).
 /// @notice Served by the read-only body module `PqChatTreeViews` (owner 2026-11-24): `PqChat` sends every selector it does not
 ///         have to it by `DELEGATECALL`, so a client calls them on the instance (`IPqChatTreeViews(instance)`); the instance
 ///         reports this interface id beside `IPqChat`'s in `supportsInterface`. Every view reads state only. A page caps its
@@ -55,7 +55,7 @@ interface IPqChatTreeViews {
     function treeNodeKey(bytes32 sessionId, uint256 node) external view returns (bytes memory);
     /// @notice A tree epoch's record and its `sigHash`; epoch 0 or a flat epoch: `PqChatModeEntry(0)`.
     function commitOf(bytes32 epochId) external view returns (IPqChat.PqChatCommit memory c, bytes32 sigHash);
-    /// @notice A commit's landed list, its landed pages in order (ARCH-POS-33); two empty arrays before its first page
+    /// @notice A commit's landed list, its landed pages in order (ARCH-POS-0033); two empty arrays before its first page
     ///         lands or for `ctCount` 0.
     function pathListOf(bytes32 epochId) external view returns (uint32[] memory ctTargets, bytes32[] memory ctHashes);
     /// @notice A commit's landed node keys, in path order; empty before they land.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The registry line's targets and reads on a chain's bound registry (spec 2026-11-19-registry-verify-only-kinds §12,
-//! CTR-UA-65; [`crate::line`]). UNAUDITED.
+//! CTR-UA-0065; [`crate::line`]). UNAUDITED.
 use super::Account;
 use crate::line::UaLine;
 use crate::SdkError;

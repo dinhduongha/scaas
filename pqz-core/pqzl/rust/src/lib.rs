@@ -98,7 +98,7 @@ pub const fn txm_groups(m: usize, aud: usize) -> usize {
 /// wasm32: `prove` of op 7 only up to this many legs, more is `Error::Input` before any work (= pqz-ffi's
 /// `WASM_PQZL_MAX_LEGS` on this backend); verify takes every M. 8 since port plan Task 12 (owner 2026-10-18, "if it is
 /// enough, raise it"; run `d6`: the M = 8 wasm32 prove peaks at 117.4 MiB, under the 255.6 MiB the C core's M = 4
-/// takes; the C core keeps 4, CTR-PQZ-09). Feature `wasm-m8` (bench builds only) lifts it to `TXM_MAX_LEGS` (16 with
+/// takes; the C core keeps 4, CTR-PQZ-0009). Feature `wasm-m8` (bench builds only) lifts it to `TXM_MAX_LEGS` (16 with
 /// `oversize`)
 pub const WASM_MAX_LEGS: usize = if cfg!(feature = "wasm-m8") {
     TXM_MAX_LEGS
@@ -106,9 +106,9 @@ pub const WASM_MAX_LEGS: usize = if cfg!(feature = "wasm-m8") {
     8
 };
 /// the set's PQZL proofSystemId: keccak256 of its set.toml label `pqzl_id` (gen_set.py, rust/set.rs; plan 5h Task 8d:
-/// one id per set, `.../mlwe-d64k<k>-q<log2q>l4/v7`; v6 and older are retired, CTR-PQZ-09). The core only hashes it
+/// one id per set, `.../mlwe-d64k<k>-q<log2q>l4/v7`; v6 and older are retired, CTR-PQZ-0009). The core only hashes it
 pub const PROOF_SYSTEM_ID: [u8; 32] = params::set::PQZL_ID;
-/// the set's PQZL proofSystemId of opening tokens (three-key spec K3-4): keccak256 of set.toml's `pqzl_split_id`; its op 1
+/// the set's PQZL proofSystemId of opening tokens (three-key spec K3-0004): keccak256 of set.toml's `pqzl_split_id`; its op 1
 /// is R_TXS / R_TXS0 (the statement's length picks the relation; pqz-stmt ties the forms to the id). The core only
 /// hashes it
 pub const PROOF_SYSTEM_SPLIT_ID: [u8; 32] = params::set::PQZL_SPLIT_ID;
@@ -234,7 +234,7 @@ impl Ctx {
         Ctx::default()
     }
 
-    /// `pqz_prove`: the proof for `(op, stmt, wit)` with the hedged masks from `rnd32` (CTR-PQZ-19). On wasm32, op 7
+    /// `pqz_prove`: the proof for `(op, stmt, wit)` with the hedged masks from `rnd32` (CTR-PQZ-0019). On wasm32, op 7
     /// with more than [`WASM_MAX_LEGS`] legs is `Error::Input`.
     pub fn prove(
         &mut self,
@@ -435,7 +435,7 @@ pub fn enc_group_seed(seed_enc: &[u8; 32], g: u32) -> [u8; 32] {
     keys::enc_group_seed(seed_enc, g)
 }
 
-/// `pqz_enc_leg_seed`: an opening token's leg seed (spec K3-4), SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) ||
+/// `pqz_enc_leg_seed`: an opening token's leg seed (spec K3-0004), SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) ||
 /// toUA || keccak256(pk_t))[0..32); `pkt_hash` = keccak256(pk_t).
 pub fn enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]) -> [u8; 32] {
     keys::enc_leg_seed(seed_enc, to_ua, pkt_hash)
@@ -464,7 +464,7 @@ pub fn encrypt_win(
     keys::encrypt(&mut None, pks, Some(win), msgs, r, e1, e2)
 }
 
-/// CLI-UAL-42 (owner 2026-11-06; core L0 review M7, ARCH-POS-13): the raw decryption entries below return the centred
+/// CLI-UAL-0042 (owner 2026-11-06; core L0 review M7, ARCH-POS-0013): the raw decryption entries below return the centred
 /// values or the digits **and** their noise; `pub` only under feature `hazmat`, `pub(crate)` otherwise, so no
 /// in-process caller names them without opting in (defence in depth: the name is not a boundary).
 macro_rules! hazmat_pub {

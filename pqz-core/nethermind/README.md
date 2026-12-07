@@ -19,7 +19,7 @@ code is unaudited. What PQZ is and how the library works: the parent [pqz-core R
   2026-11-15 to 2026-11-16: library `29c351ec…`, the three-key ids with provisional rows). The images below carry
   the retired ids PQZL v5 / PQZH v3 or older and are history: `2.2.0-pqz7` (live from reset 1 of 2026-11-04 to reset 4,
   `sha256:c31ce7e1…dcd`, `runs/2026-11-04-image-pqz7.txt`):
-  pqz6 below plus `MLDSA87` at `0x…5caa0014` (CTR-UA-39; its `mldsa87Gas` 102,000 is PROVISIONAL, not calibrated; the
+  pqz6 below plus `MLDSA87` at `0x…5caa0014` (CTR-UA-0039; its `mldsa87Gas` 102,000 is PROVISIONAL, not calibrated; the
   RUNBOOK section "Code size 128 KiB" and "`MLDSA87`"), the same library `dd0e7668…e5601`. Before it, `2.2.0-pqz6` (live
   2026-10-31 to 2026-11-04, `sha256:656d91d6…3e83`): Nethermind 2.2.0 + the reviewed library
   `dd0e7668…e5601` (byte-identical to pqz5's; set `n2304-kmax4096`, PQZL v5 `0xef1ffbcb…` / PQZH v3 `0x046859a8…`,
@@ -38,7 +38,7 @@ code is unaudited. What PQZ is and how the library works: the parent [pqz-core R
   the precompile gas): [§ Nethermind 2.2.0 and Amsterdam](#nethermind-220-and-amsterdam-2026-10-21) and
   [`runs/2026-10-21-glamsterdam-gas-impact.md`](runs/2026-10-21-glamsterdam-gas-impact.md).
 - **Plan:** [P6f](../../docs/superpowers/plans/2026-10-14-p6f-precompiles.md). **Spec:**
-  [pq-zero-knowledge.md](../../docs/contracts/pq-zero-knowledge.md) CTR-PQZ-10 / CTR-PQZ-11, §9.1–§9.3, §10.
+  [pq-zero-knowledge.md](../../docs/contracts/pq-zero-knowledge.md) CTR-PQZ-0010 / CTR-PQZ-0011, §9.1–§9.3, §10.
 - **Operating the chain** (roll-out, rollback, health checks): [chain/RUNBOOK.md](chain/RUNBOOK.md).
 
 **Words used here**
@@ -67,7 +67,7 @@ was the literal 393,216 of `n2048-kmax1024`).
 | `0x000000000000000000000000000000005caa0f01` | `PQZ` | a proof of either proof system (PQZL or PQZH), through `pqz-ffi`'s C function `pqz_precompile` (P/Invoke into `libpqz_ffi.so`) | the active schedule's row `(op, id, stmtLen)` — the multi-recipient transfer (op 7) also `(M, auditorOn)` from header words 320 / 448 — + 3·⌈len/32⌉; a miss = the smallest row (and `…00`, no FFI call); op 6 = `selftestGas` |
 | `0x000000000000000000000000000000005caa0012` | `MLDSA44` | an ML-DSA-44 signature; EIP-8355 input layout `pk ‖ sig ‖ msg`, empty context; .NET 10 `MLDsa` (OpenSSL 3.5 of the base image); never reverts: a short input or a `CryptographicException` from .NET is `…00` (review W-R); any other exception in the call is `PQZ-NODE-FAULT` and exit 120, as a managed exception in a `PQZ` call (D4, review 3w T-16) | `mldsa44Gas` (≥ 6,500; calibrated 59,000 on 2026-11-15, `MlDsa.Calibrated44Gas`; was 49,000) + 6·⌈max(0, L − 3,732)/32⌉ |
 | `0x000000000000000000000000000000005caa0013` | `MLDSA65` | the same for ML-DSA-65 | `mldsa65Gas` (≥ 9,000; calibrated 100,000 on 2026-11-15, `MlDsa.Calibrated65Gas`, TODO 3zg; was 68,000) + 6·⌈max(0, L − 5,261)/32⌉ |
-| `0x000000000000000000000000000000005caa0014` | `MLDSA87` | the same for ML-DSA-87 (CTR-UA-39, owner 2026-11-04); active only under a schedule that carries `mldsa87Gas` | `mldsa87Gas` (optional per schedule, ≥ 13,500; **135,000**, `MlDsa.Calibrated87Gas`, calibrated 2026-11-15, `runs/2026-11-15-mldsa87-calib.txt`; reset 1's schedule 1 carries the provisional 102,000) + 6·⌈max(0, L − 7,219)/32⌉ |
+| `0x000000000000000000000000000000005caa0014` | `MLDSA87` | the same for ML-DSA-87 (CTR-UA-0039, owner 2026-11-04); active only under a schedule that carries `mldsa87Gas` | `mldsa87Gas` (optional per schedule, ≥ 13,500; **135,000**, `MlDsa.Calibrated87Gas`, calibrated 2026-11-15, `runs/2026-11-15-mldsa87-calib.txt`; reset 1's schedule 1 carries the provisional 102,000) + 6·⌈max(0, L − 7,219)/32⌉ |
 
 How to read the gas column: `id` is the statement's `proofSystemId`, `stmtLen` its length in bytes and `len` the
 length of the whole input, so `PQZ` adds 3 gas per 32-byte input word to the row price. For ML-DSA, `L` is the input

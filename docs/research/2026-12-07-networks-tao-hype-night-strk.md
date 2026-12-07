@@ -20,12 +20,12 @@ spike. No chain was probed with a transaction or an RPC call for this note.
 
 ## 1. The frame
 
-- [F] An EVM chain sits in one of three tiers ([NET-EVM-20](../networks/evm.md#NET-EVM-20)): tier 1 runs Glamsterdam with its
+- [F] An EVM chain sits in one of three tiers ([NET-EVM-0020](../networks/evm.md#NET-EVM-0020)): tier 1 runs Glamsterdam with its
   code size; tier 2 has the block gas for every kind and lacks only the code size; tier 3 is anything else (a kind disabled for
   block gas, a per-transaction limit below 2^24, a hard runtime cap, or facts not measured).
 - [F] Every EVM chain that runs these contracts has EIP-2537 (owner 2026-11-30) and the standard precompiles `0x01`–`0x08`
   (owner 2026-12-05); a chain without EIP-2537 is not a deployment target ([evm.md](../networks/evm.md)).
-- [F] Maximal support ([ARCH-POS-18](../decisions.md#ARCH-POS-18)): a missing precompile or host function never disables a kind;
+- [F] Maximal support ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)): a missing precompile or host function never disables a kind;
   the check runs in software; a hard limit it cannot fit goes to the owner with numbers.
 - [F] A non-EVM chain is a family of its own ([networks/README.md](../networks/README.md)): its own contracts, node adapter, SDK
   family and vector column.
@@ -41,9 +41,9 @@ Subtensor is a Substrate chain with an EVM layer (Frontier / `pallet-evm`).
 - [I] Runtime code size: Frontier's default is 24,576 B; not confirmed for subtensor.
 - [U] The EVM fork, EIP-2537, P-256 (EIP-7951), the per-transaction gas limit, the chain id: none found in the sources read.
 - [I] Gas is mapped from Substrate weight, not Ethereum gas, as on Moonbeam and Polkadot Hub
-  ([NET-EVM-17](../networks/evm.md#NET-EVM-17)).
+  ([NET-EVM-0017](../networks/evm.md#NET-EVM-0017)).
 - [I] Tier: at best tier 2 (if EIP-2537 is present and the code size can be raised), else tier 3; not a deployment target without
-  EIP-2537. A chain profile needs the probes of [NET-EVM-19](../networks/evm.md#NET-EVM-19).
+  EIP-2537. A chain profile needs the probes of [NET-EVM-0019](../networks/evm.md#NET-EVM-0019).
 
 **Native side (chain-support's Native column)**
 - [F] `ua-rs` already signs sr25519 and encodes SS58 for Polkadot (`clients/ua-rs/src/wallet/substrate.rs`), and the SDK reads
@@ -82,7 +82,7 @@ of the Soroban or Solana families.
   (v0.13.4 notes); block 4 B L2 gas from v0.13.6 (docs elsewhere say 5 B); from v0.14.4 (mainnet 2026-10-05) a single-transaction
   virtual block may be proved up to 1.1 B L2 gas (≈ 11 M steps). Contract bytecode at most 81,920 felts; a class at most
   4,089,446 B.
-- [U] ML-DSA, FN-DSA and PQZ (Ligero) verify in Cairo software: no figure found; the main risk. Under ARCH-POS-18 a spike measures
+- [U] ML-DSA, FN-DSA and PQZ (Ligero) verify in Cairo software: no figure found; the main risk. Under ARCH-POS-0018 a spike measures
   them; a kind that cannot fit goes to the owner with numbers.
 - [I] ed25519 has no syscall and needs SHA-512 (Starknet has sha256): software, or Garaga's ED25519 MSM plus a SHA-512 in Cairo.
 - [I] A client crate (`starknet-rs` or similar) in `ua-rs` needs the owner's OK with its size cost (the "no chain libs" rule).
@@ -99,7 +99,7 @@ of the Soroban or Solana families.
   BIP-340 signature type, in conflict with the newer docs (Midnight docs). No ed25519, secp256k1, P-256, BLS pairing or ML-DSA
   verify was found for contracts.
 - [I] Nearly every UA kind would be verified inside a circuit: very costly, likely beyond its limits for the PQ kinds; under
-  ARCH-POS-18 that is numbers to the owner. The whole contract set would be ported to Compact, with a new node adapter, SDK
+  ARCH-POS-0018 that is numbers to the owner. The whole contract set would be ported to Compact, with a new node adapter, SDK
   family and DUST fee handling in `ua-rs`. Midnight's own privacy model is unrelated to PQZ and to Zether.
 - [I] The largest effort and the highest risk of the four.
 
@@ -122,7 +122,7 @@ The owner asked what adding sr25519 (Polkadot's scheme) as a UA signing kind wou
 2. **EVM:** a software `Sr25519Verifier.sol` (Ristretto255 decoding, the Merlin transcript, two scalar multiplications); no
    precompile exists on our chains. [I] At least several million gas; a spike measures it against EIP-7825's 2^24 and the size
    gate. `UAKinds.sol`'s table changes; the `UARegistry` constructor takes a verifier per kind and `kindEnabled` is immutable
-   (CTR-UA-05), so the kind needs a **new registry release**, not a change to a deployed one. Gas pins and `sdk_gas` rows.
+   (CTR-UA-0005), so the kind needs a **new registry release**, not a change to a deployed one. Gas pins and `sdk_gas` rows.
    Where a chain has the precompile (Bittensor's `0x…0403`, §2), it is the fast path; elsewhere software.
 3. **Other families** (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos): one rule on every chain, so each verifies the kind.
    [I] None of their hosts was found to offer sr25519; software verify, which may not fit Solana's compute budget, TEAL, Tolk or

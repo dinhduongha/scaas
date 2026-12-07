@@ -36,7 +36,7 @@ ARG RUST_TOOLCHAIN_SHA256
 # No clang: the node's library is built --no-default-features --features pqzl-rust (no C backend, ffi/build.rs compiles
 # no C), so the library follows the base image's link environment (its gcc / binutils / glibc, pinned by its digest)
 # and the toolchain below (review S-2: the clang 19 step guarded nothing here and was removed).
-# = the root rust-toolchain.toml (ARCH-POS-12); the ffi build needs no wasm32 target
+# = the root rust-toolchain.toml (ARCH-POS-0012); the ffi build needs no wasm32 target
 ENV RUSTUP_TOOLCHAIN=1.100.1 CARGO_BUILD_JOBS=2
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version \
@@ -50,7 +50,7 @@ COPY --from=ffisrc /pqz-core/pqzl/lazer pqz-core/pqzl/lazer
 COPY --from=ffisrc /pqz-core/pqzl/params pqz-core/pqzl/params
 # the parameter sets (the crates #[path]-include the chosen set's generated files; pqz-ffi's default n2304-kmax4096)
 COPY --from=ffisrc /pqz-core/params/sets pqz-core/params/sets
-# pqz-ffi's default PQZL backend (CTR-PQZ-09, 2026-10-18): the Rust crate pqzl; the C sources above stay for pqzl-c
+# pqz-ffi's default PQZL backend (CTR-PQZ-0009, 2026-10-18): the Rust crate pqzl; the C sources above stay for pqzl-c
 COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
 COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
 COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero

@@ -19,7 +19,7 @@ contract DiffPlainTest is V2Fixture, LegacyDiff {
 
     function setUp() public {
         n = _normal(HOLDER, 1e24, MINTER);
-        vm.etch(HOLDER, hex"00"); // a contract holder and spender: the allowance rule (CTR-TOK-01)
+        vm.etch(HOLDER, hex"00"); // a contract holder and spender: the allowance rule (CTR-TOK-0001)
         vm.etch(address(0xB0B), hex"00");
         vm.prank(HOLDER);
         n.approve(address(0xB0B), 1e20); // the rows' sample address

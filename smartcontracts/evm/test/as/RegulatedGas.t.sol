@@ -24,13 +24,13 @@ contract RegulatedGasTest is ListFixture {
     /// two `mtxExecuteTransfer` rows 97,074 -> 97,075 and 120,471 -> 120,472, from round 3t's two `ConfidentialConfig` fields
     /// (`verifierFee`, `verifierFeeMax`) alone (the 3s tip with only that struct change measures the same +1).
     /// Fable review fixes (2026-11-11, B P3-1: `_poolMove` refuses a native `UA_POOL` side, one check per move): 97,075 ->
-    /// 97,189 and 120,472 -> 120,674 (two moves); the plain transfer rows unchanged. Fable recheck-2 P3-1 (CTR-GOV-27: the
+    /// 97,189 and 120,472 -> 120,674 (two moves); the plain transfer rows unchanged. Fable recheck-2 P3-1 (CTR-GOV-0027: the
     /// face's `renounceAdmin(bytes32)` selector moves its dispatch tree, nothing in the transfer path): 97,189 -> 97,144 and
-    /// 120,674 -> 120,629. Fix3 CTR-GOV-28 (the faces' admin entries take `chainUid_`: their selectors move the dispatch
+    /// 120,674 -> 120,629. Fix3 CTR-GOV-0028 (the faces' admin entries take `chainUid_`: their selectors move the dispatch
     /// tree, nothing in the transfer path): the transfer rows 52,867 -> 52,844, 57,503 -> 57,480, 61,880 -> 61,857, 66,488 ->
     /// 66,465; the `mtxExecuteTransfer` rows 97,144 -> 97,166 and 120,629 -> 120,651. Fix3 owner 2026-11-13
     /// (`renounceRole(uint8,bytes32)`: the dispatch tree again, nothing in the transfer path): 52,844 -> 52,889, 57,480 ->
-    /// 57,525, 61,857 -> 61,902, 66,465 -> 66,510; 97,166 -> 97,144, 120,651 -> 120,629. Round 3zb + 3zc (CTR-GOV-28 Change:
+    /// 57,525, 61,857 -> 61,902, 66,465 -> 66,510; 97,166 -> 97,144, 120,651 -> 120,629. Round 3zb + 3zc (CTR-GOV-0028 Change:
     /// module P's `setTaxRate` / `setTaxRecipient` take the chain word, their selectors move P's dispatch tree): the two
     /// `mtxExecuteTransfer` rows 97,144 -> 97,256 and 120,629 -> 120,741 (the token's frame +111 = P's dispatch of
     /// `mtxExecuteTransfer` +111, measured by a bare-selector call; the same calls and frames otherwise, `ecrecover` 3,000

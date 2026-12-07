@@ -6,7 +6,7 @@ import {IUARegistry} from "./IUARegistry.sol";
 import {UAKinds} from "./UAKinds.sol";
 import {UAStore} from "./UAStore.sol";
 
-/// @title The payment KEM record's checks and effects (ZAP-54 / PQP-80, plan 2026-12-05-pqz-anonymity-l2 Task 25a), as
+/// @title The payment KEM record's checks and effects (ZAP-0054 / PQP-0080, plan 2026-12-05-pqz-anonymity-l2 Task 25a), as
 ///        internal code: `UARegistryPayLib.setPaymentKemKey` runs it, and the registration's entries (Task 25c) compile
 ///        their own copy (no library hop on registration). The signature check is the caller's (one nested DELEGATECALL
 ///        to `UARegistryCoreLib.portableOk`), between `check` and `store`. UNAUDITED.
@@ -16,7 +16,7 @@ library UAPayKem {
         if ((UAKinds.PAYMENT_KEM_FAMILIES >> f) & 1 == 0) revert IUARegistry.PaymentKemFamily(f);
     }
 
-    /// The checks after the holder's, in ZAP-54's order: family, version unused, scheme 1, 1,601 B; the assembled key and
+    /// The checks after the holder's, in ZAP-0054's order: family, version unused, scheme 1, 1,601 B; the assembled key and
     /// the record's digest the signature must sign.
     function check(bytes32 ua, uint8 f, uint64 version, IUARegistry.KemKey calldata kem)
         internal
@@ -41,7 +41,7 @@ library UAPayKem {
         emit IUARegistry.UAPaymentKemSet(ua, f, version, h);
     }
 
-    /// `setPaymentRequest`'s checks after the holder's, in ZAP-54's order (family, chain word, token, KEM version published,
+    /// `setPaymentRequest`'s checks after the holder's, in ZAP-0054's order (family, chain word, token, KEM version published,
     /// `aK`'s length, `seq`); the request record's digest.
     function reqCheck(
         bytes32 ua,
@@ -87,7 +87,7 @@ library UAPayKem {
         p.aK = f == 1 ? abi.encodePacked(q.aK[0]) : abi.encodePacked(q.aK[0], q.aK[1]);
     }
 
-    /// The stored form of a portable signature (`UARegistryAuxLib._portableBytes`, CTR-UA-74): the raw signature, or
+    /// The stored form of a portable signature (`UARegistryAuxLib._portableBytes`, CTR-UA-0074): the raw signature, or
     /// `abi.encode(members)` followed by the tag.
     function sigBytes(IUARegistry.UASig calldata sig) internal pure returns (bytes memory) {
         return sig.members.length != 0 ? bytes.concat(abi.encode(sig.members), sig.signature) : sig.signature;

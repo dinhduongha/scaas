@@ -25,7 +25,7 @@ vector key's id, not your account: the check is that your signature recovers to 
 | `UAMetaTransfer` | `ua/metatx3.json` `transfer[native]` | relayer unbound (mode bit 0 cleared, 0) | `from`, `to` |
 | `UASetMandate` (the `UA<Op>` row) | `typed/typed_ops.json` `ops.UASetMandate`, `SCaaS MandateWallet` | relayer unbound | `from`, `delegate` |
 | `UATradeOrder` | `ua/uatrade_kat.json` `rows[native]` | relayer 0 (open); `destination` = `rows[webauthn-p256].from`, a derived UA | `from`, `destination` |
-| `UARelayFee` | `typed/typed_ops.json` `ops.UARelayFee`, `SCaaS MetaToken` | none: its `relayer` is the router by construction (CTR-MTX-27), it has no unbound form | `from`, `payee` |
+| `UARelayFee` | `typed/typed_ops.json` `ops.UARelayFee`, `SCaaS MetaToken` | none: its `relayer` is the router by construction (CTR-MTX-0027), it has no unbound form | `from`, `payee` |
 | `UAPayUnderMandate` | `typed/typed_ops.json` `ops.UAPayUnderMandate`, `SCaaS MandateWallet` | relayer unbound | `from`, `payee` |
 
 ## Run

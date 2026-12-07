@@ -17,7 +17,7 @@ import {SdkGasLedger} from "../gas/SdkGasLedger.sol";
 import {SdkGasRegFix} from "../gas/SdkGasFixtures.sol";
 import {Gas8037Probe} from "./Gas8037Probe.sol";
 
-/// gas-8037 T1 (ARCH-POS-33 "Checked first"): the site patterns of `src/` under EIP-8037 in forge (Foundry 1.9.0, revm,
+/// gas-8037 T1 (ARCH-POS-0033 "Checked first"): the site patterns of `src/` under EIP-8037 in forge (Foundry 1.9.0, revm,
 /// Amsterdam, `isolate = true`, `gas_limit` 2^33). forge applies no EIP-7825 budget by default: `GAS` sees the whole
 /// `tx.gas` and there is no state-gas reservoir, so state gas is drawn from `gas_left`, as on a chain when `tx.gas` is at
 /// most 2^24 + intrinsic (the empty-reservoir regime). `--enable-tx-gas-limit` caps the test function's own frame at 2^24

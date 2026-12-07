@@ -933,7 +933,7 @@ async fn memory_protection_is_readable() {
     assert_eq!(code(s.vault().memory_protection(id)), "WalletLocked");
 }
 
-/// Review T26 A-1, A-2 (spec §6.2, CLI-SDK-03): an entry changed behind the SDK while its seed is unlocked is never trusted
+/// Review T26 A-1, A-2 (spec §6.2, CLI-SDK-0003): an entry changed behind the SDK while its seed is unlocked is never trusted
 /// and never signed again. Its rows and its info read `verified: false` (with `KeystoreMismatch`); a write of the entry is
 /// `KeystoreMismatch` and locks the seed, and since nothing re-signed the tampered entry the next unlock still refuses it.
 /// The twin: the untouched entry reads verified and takes the write.

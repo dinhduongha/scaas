@@ -46,7 +46,7 @@ pub struct Chain {
     pub base_fee: u64,
     /// lane nonce by contract (lower-case `0x` hex): `mtxNonce` answers it for any `from` and lane
     pub nonces: HashMap<String, u64>,
-    /// a router's keyed nonce by contract (G1, CTR-GOV-33): `mtxNonceFor` answers it for any target, `from` and lane, a map of
+    /// a router's keyed nonce by contract (G1, CTR-GOV-0033): `mtxNonceFor` answers it for any target, `from` and lane, a map of
     /// its own (review D-1: one number for both views hid a follow that read the wrong one)
     pub nonces_for: HashMap<String, u64>,
     /// the first block whose state holds `nonces` (below it `mtxNonce` answers 0; review T26 B-11)
@@ -82,7 +82,7 @@ pub struct Chain {
     pub domains: HashMap<String, (String, String)>,
     /// the gateway route of each body in `bodies`
     pub gw_paths: Vec<String>,
-    /// block 0's hash, `hash_of(0)` by default; the chain's `chain_uid` is the word it derives ([`uid_of`], NET-ALL-22)
+    /// block 0's hash, `hash_of(0)` by default; the chain's `chain_uid` is the word it derives ([`uid_of`], NET-ALL-0022)
     pub genesis: String,
     /// a vector-pinned fixture (chain-uid-derived T6): the fake serves no block 0, and the chain is known by the checkpoint its
     /// endpoint names ([`checkpoints`]); `chain_uid` is then a frozen vector word that no genesis derives
@@ -192,7 +192,7 @@ impl Default for Chain {
 
 pub type Fake = Arc<Mutex<Chain>>;
 
-/// The word block 0 hash `genesis` derives on chain [`CHAIN_ID`] (NET-ALL-22): a free-word fixture's `chain_uid`.
+/// The word block 0 hash `genesis` derives on chain [`CHAIN_ID`] (NET-ALL-0022): a free-word fixture's `chain_uid`.
 pub fn uid_of(genesis: &str) -> String {
     let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))
         .unwrap()

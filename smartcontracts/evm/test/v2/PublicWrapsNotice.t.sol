@@ -12,7 +12,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {UID_, normalInit} from "./helpers/V2Fixture.sol";
 
-/// The factory with its public-notice check (PWR-17) reachable: `createPublicWraps` (Task A3), its only caller, does not
+/// The factory with its public-notice check (PWR-0017) reachable: `createPublicWraps` (Task A3), its only caller, does not
 /// exist yet, so this harness runs the internal check on the kind's latest release.
 contract NoticeFactory is OpenFactory {
     constructor(bytes32 admin_) OpenFactory(admin_) {}
@@ -22,7 +22,7 @@ contract NoticeFactory is OpenFactory {
     }
 }
 
-/// PWR-17, the public notice (public wraps plan, Task A2; spec section 10 test 8, the rows that need no entry): the
+/// PWR-0017, the public notice (public wraps plan, Task A2; spec section 10 test 8, the rows that need no entry): the
 /// kind's first release at once, a newer one `min(usableFrom, publication + 7 days)`, the first release kept in
 /// `_firstVersion` (written once per kind, by `deployTokenImplementation`). `createToken` on the same release is the
 /// control: its `usableFrom` is unchanged. UNAUDITED.

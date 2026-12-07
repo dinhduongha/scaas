@@ -71,7 +71,7 @@ fn r33_keys_reproduced() {
     assert!(n >= 2);
 }
 
-#[cfg(feature = "hazmat")] // ARCH-POS-13: the raw commands (api::HAZMAT) exist only under `hazmat`
+#[cfg(feature = "hazmat")] // ARCH-POS-0013: the raw commands (api::HAZMAT) exist only under `hazmat`
 #[test]
 fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
     let mnemonic = zether_prover::vectors::MNEMONIC;
@@ -234,7 +234,7 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
     assert!(zether_prover::api::call("shieldCalldata", &bad_y.to_string()).is_err());
 }
 
-/// ZAP-79: the pool rows this crate generates (`smartcontracts/vectors/zether-pool/`: `derive.json` with `poolId`,
+/// ZAP-0079: the pool rows this crate generates (`smartcontracts/vectors/zether-pool/`: `derive.json` with `poolId`,
 /// `H_pool` and labels; `transfer_pool.json`, the transfer under both pool opTags) equal a fresh regeneration, and each
 /// pool transfer verifies under its pool decoder and is refused by the plain one.
 #[test]

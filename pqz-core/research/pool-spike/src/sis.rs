@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The SIS (Ajtai) tree path measured in the Ligero copy (owner 2026-11-30, the ARCH-POS-31 Change: "a spike measures
+//! The SIS (Ajtai) tree path measured in the Ligero copy (owner 2026-11-30, the ARCH-POS-0031 Change: "a spike measures
 //! the SIS relation in Ligero to replace the estimate"; research code, UNAUDITED).
 //! Node h(l, r) = A bits(l || r) mod q over R_q = Z_q[X]/(X^64 + 1): a digest is one ring element (64 coefficients,
 //! n = 1, the sizing's choice of docs/research/2026-11-30-pqz-pool-hash.md section 7), its input the 2 * 64 * B bits of

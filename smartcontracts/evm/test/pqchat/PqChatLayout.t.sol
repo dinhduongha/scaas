@@ -49,7 +49,7 @@ contract PqChatLayoutTest is PqTopicsBase {
         return uint256(keccak256(abi.encode(key, slot)));
     }
 
-    /// The namespace's fields: owner +0, initialized +1 (byte 0) with sigStore (byte 1, CTR-CHAT-23), epochs +2 (sessionId; record | epoch << 160 | wraps << 224;
+    /// The namespace's fields: owner +0, initialized +1 (byte 0) with sigStore (byte 1, CTR-CHAT-0023), epochs +2 (sessionId; record | epoch << 160 | wraps << 224;
     /// landed | home << 32; parent; wrapAt; left), childOf +3, nonces +4, messages +5, stored +6.
     function test_namespaceFieldsArePinned() public {
         uint256 r = _root();
@@ -86,7 +86,7 @@ contract PqChatLayoutTest is PqTopicsBase {
         assertEq(_at(_map(sid, r + 21)), 1, "removals: one record");
     }
 
-    /// CTR-CHAT-23: an `sstore2` instance's `leaves` list at +22, after `removals` (+21); the fields above keep their slots.
+    /// CTR-CHAT-0023: an `sstore2` instance's `leaves` list at +22, after `removals` (+21); the fields above keep their slots.
     function test_leaveRecordsArePinned() public {
         uint256 r = _root();
         (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _session(2, 5, address(chat));
@@ -107,7 +107,7 @@ contract PqChatLayoutTest is PqTopicsBase {
         assertEq(bytes32(_at(uint256(keccak256(abi.encode(l))))), tid, "topicsByAdmin[admin][0]");
     }
 
-    /// CTR-CHAT-29 (owner 2026-11-27, G1): `entries[id]` (+9) is one slot, record | depth << 160 | postedAt << 192 (was
+    /// CTR-CHAT-0029 (owner 2026-11-27, G1): `entries[id]` (+9) is one slot, record | depth << 160 | postedAt << 192 (was
     /// record | depth << 160, bits 192-255 free); each `versions[id]` element (+10) is one slot, record | editedAt << 160 (was
     /// the address alone, bits 160-255 free). No slot added.
     function test_entryTimesArePinned() public {

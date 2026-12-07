@@ -10,12 +10,12 @@ public class Limits {
      */
     private java.lang.String maxFeePerGas;
     /**
-     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
      * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
      */
     private java.lang.Long maxGas;
     /**
-     * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+     * the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
      * none); a value lowers it
      */
     private java.lang.Long maxRegularGas;

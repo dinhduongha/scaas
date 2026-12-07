@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqChat's TreeKEM mode at the SDK (spec 2026-11-23-pqchat-treekem §8, §10, §13, §15; CLI-PQC-17; plan T5): thin calls over
+//! PqChat's TreeKEM mode at the SDK (spec 2026-11-23-pqchat-treekem §8, §10, §13, §15; CLI-PQC-0017; plan T5): thin calls over
 //! `scaas-ua`'s tree (`wallet::tree`, PqChat's scope `PQCHAT_TREE`): the creation, a commit prepared, reviewed and signed, the
 //! exits, the replay and its resumption, the registry's KEM records with their kept signatures (codex-1), and the plan of a
 //! commit's transactions in C37's order and of a creation in one transaction. The home's views come from the caller
-//! ([`PqTreeReads`]; `pqchat-core` reads them through its port, CLI-PQC-13): each call is a function of the reads it is given
+//! ([`PqTreeReads`]; `pqchat-core` reads them through its port, CLI-PQC-0013): each call is a function of the reads it is given
 //! and names the reads it misses ([`PqTreeStep::Need`]). No tree logic of its own, no key byte out of `scaas-ua`, no
 //! "rejoin" call. UNAUDITED.
 use crate::app_core::{AppCore, AppInnerSig, AppKey, AppMemberSig, AppUaSig};
@@ -14,7 +14,7 @@ use scaas_ua::wallet::tree::{
     self, CommitInput, PathlessInput, PreparedCommit, Replay, TargetKey, TreeDevice, TreePrepared,
     TreeReader, View, PQCHAT_TREE,
 };
-/// ARCH-POS-33: a commit's list lands in pages of this many entries (`scaas-ua`'s, the contract's `PqChatTypes.PATH_PAGE`).
+/// ARCH-POS-0033: a commit's list lands in pages of this many entries (`scaas-ua`'s, the contract's `PqChatTypes.PATH_PAGE`).
 pub use scaas_ua::wallet::tree_public::PATH_PAGE;
 use scaas_ua::wallet::tree_public::{path_page_hashes, Add, KemRecord, Remove};
 use serde_json::Value;
@@ -168,7 +168,7 @@ impl TreeReader for Snap<'_> {
                         pk => KemKey::from_kem_pk(&pk).ok()?,
                     },
                     kem_pk_hash: h32(&x.kem_pk_hash).ok()?,
-                    // `registrationOf` answers it empty always (ZAP-54)
+                    // `registrationOf` answers it empty always (ZAP-0054)
                     payment_kems: vec![],
                 },
                 unhex(&x.pop).ok()?,
@@ -665,7 +665,7 @@ impl PqTreeCommit {
 }
 
 impl PqTreeCommitSigned {
-    /// Each page's `hashStruct(PathList)` (ARCH-POS-33), what every `addPathList` carries as `pageHashes`; their `keccak256`
+    /// Each page's `hashStruct(PathList)` (ARCH-POS-0033), what every `addPathList` carries as `pageHashes`; their `keccak256`
     /// is the signed `ctListHash`.
     pub fn page_hashes(&self) -> Result<Vec<String>, SdkError> {
         let hs = self
@@ -777,7 +777,7 @@ pub struct PqTreeReplay {
     pub since_path: u32,
     pub path_bound: u32,
     pub path_warning: bool,
-    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-33)
+    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-0033)
     pub pathless_adds: bool,
     pub tree_leaves: u32,
     /// the head's admin list, from the walk (also on a resume that finds no new epoch, fable-D-3)
@@ -840,10 +840,10 @@ impl AppCore {
         if let Some(o) = session.as_object_mut() {
             o.entry("pathRefreshBound")
                 .or_insert(Value::from(PATH_REFRESH_BOUND_DEFAULT));
-            // ARCH-POS-33: a session of 512 when the caller names no size
+            // ARCH-POS-0033: a session of 512 when the caller names no size
             o.entry("treeLeaves").or_insert(Value::from(512));
         }
-        // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-33)
+        // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-0033)
         if !matches!(
             session.get("groupMode").and_then(Value::as_u64),
             Some(1 | 2)
@@ -1313,7 +1313,7 @@ impl AppCore {
 // ------------------------------------------------------------------ the plan (spec §13, C37; codex-r2-9, codex-r3-12)
 
 impl AppCore {
-    /// How many of `chain`'s endpoints are named (R13: a changed tree info needs a strict majority of at least 3; CLI-RPC-06).
+    /// How many of `chain`'s endpoints are named (R13: a changed tree info needs a strict majority of at least 3; CLI-RPC-0006).
     pub fn named_endpoints(&self, chain: &str) -> Result<usize, SdkError> {
         let (chain_profile, _, _) = crate::op::evm(&self.sdk, chain)?;
         Ok(chain_profile
@@ -1323,7 +1323,7 @@ impl AppCore {
             .count())
     }
 
-    /// `chain`'s limits for a tree plan, the SDK's quote's two caps (ARCH-POS-33; wave-2 review B-6): the total, the latest
+    /// `chain`'s limits for a tree plan, the SDK's quote's two caps (ARCH-POS-0033; wave-2 review B-6): the total, the latest
     /// block's gas limit (read by RPC, failed over) or `Limits::max_gas` where lower; the regular, the lower of the chain
     /// profile's cap of a transaction (EIP-7825) and `Limits::max_regular_gas` (none assumed where neither names one).
     pub async fn pqchat_tree_limits(&self, chain: &str) -> Result<PqLimits, SdkError> {
@@ -1459,7 +1459,7 @@ pub struct PqCommitShape {
     pub cts: u64,
     pub keys: u64,
     pub adds: u64,
-    /// the session's `treeLeaves` (512 or 1,024; 0 reads as 512): its changes per commit (ARCH-POS-33)
+    /// the session's `treeLeaves` (512 or 1,024; 0 reads as 512): its changes per commit (ARCH-POS-0033)
     pub leaves: u32,
 }
 
@@ -1469,7 +1469,7 @@ impl PqCommitShape {
     }
 }
 
-/// ARCH-POS-33 (owner 2026-11-30): at 512 leaves an ML-DSA-87 author's commit carries at most 16 Adds (the worst Adds commit
+/// ARCH-POS-0033 (owner 2026-11-30): at 512 leaves an ML-DSA-87 author's commit carries at most 16 Adds (the worst Adds commit
 /// at 20 changes is 17.03 M regular, over 2^24; the contract keeps 20).
 pub const MLDSA87_ADDS_512: u64 = 16;
 
@@ -1490,7 +1490,7 @@ pub fn adds_cap(signer: &str, s: &PqCommitShape) -> u64 {
 pub const NO_ADD_ROOM: &str = "no room for an Add in the session's changes per commit";
 
 /// One planned transaction: the entry, its first index and count (ciphertexts, wraps; for `addPathList` the page's index
-/// and its entries, ARCH-POS-33), and its gas.
+/// and its entries, ARCH-POS-0033), and its gas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PqTreeTx {
     pub entry: &'static str,
@@ -1510,7 +1510,7 @@ pub struct PqTreePlan {
 
 /// Whether a home view's read error says the record is not stored: the first endpoint's revert (a view that refuses), or
 /// a failover over endpoints that all failed whose kept revert is the contract's `PqChatUnknown()` (R2-C-4 of the T4-T9
-/// re-check: a failover endpoint's revert is no verdict alone, CLI-RPC-04, but the record unknown to every endpoint that
+/// re-check: a failover endpoint's revert is no verdict alone, CLI-RPC-0004, but the record unknown to every endpoint that
 /// answered is the contract's answer); never a transport failure.
 pub fn record_unknown(e: &SdkError) -> bool {
     match e {
@@ -1586,7 +1586,7 @@ fn completion_gas(g: &PqTreeGas, s: &PqCommitShape) -> PqGas {
         .add(g.completion_per_remove.times(s.removes()))
 }
 
-/// The list's pages (ARCH-POS-33): each page's index, entries and gas, the list row at its entries.
+/// The list's pages (ARCH-POS-0033): each page's index, entries and gas, the list row at its entries.
 fn list_pages(g: &PqTreeGas, cts: u64) -> impl Iterator<Item = (u64, u64, PqGas)> + '_ {
     let per = PATH_PAGE as u64;
     (0..cts.div_ceil(per)).map(move |p| {
@@ -1596,7 +1596,7 @@ fn list_pages(g: &PqTreeGas, cts: u64) -> impl Iterator<Item = (u64, u64, PqGas)
 }
 
 /// The plan of a commit (spec §13, C37): the whole commit in one transaction when it fits and its list is at most one page
-/// (ARCH-POS-33: `commit` refuses a longer list inline); else the record alone, the list page by page, the node keys, the
+/// (ARCH-POS-0033: `commit` refuses a longer list inline); else the record alone, the list page by page, the node keys, the
 /// ciphertexts but one and the wraps (in chunks that fit), and the held ciphertext (else the last wrap) alone with the
 /// completion. A commit with no piece is one transaction by its own row. A required piece that does not fit
 /// refuses the operation by name with its figures.
@@ -1633,7 +1633,7 @@ pub fn plan_commit(
         .add(at(&g.cts, s.cts))
         .add(g.wrap.times(s.adds))
         .add(completion);
-    // ARCH-POS-33: `commit` takes the list inline only as one page; a longer one goes by `addPathList` pages
+    // ARCH-POS-0033: `commit` takes the list inline only as one page; a longer one goes by `addPathList` pages
     if s.cts <= PATH_PAGE as u64 && l.fits(whole) {
         let mut p = one(whole);
         p.completion = completion;
@@ -1643,7 +1643,7 @@ pub fn plan_commit(
     pieces(g, l, s, record)
 }
 
-/// The safety margin of a batch of Adds split into several commits (owner 2026-11-27, CTR-CHAT-27): each commit is planned
+/// The safety margin of a batch of Adds split into several commits (owner 2026-11-27, CTR-CHAT-0027): each commit is planned
 /// within each limit less `limit / SPLIT_MARGIN_DIV` (2.5 %: 419,430 gas at a 2^24 cap), so the documented worst case (a cold
 /// tree of 511 targets, 32 admins, 4,124 B of info, ML-DSA-87) takes at most 16 Adds per commit (16,310,179 regular gas by
 /// the rows, 17 ask 16,464,358 against 16,357,786).
@@ -1799,7 +1799,7 @@ pub fn deferred_cost(g: &PqTreeGas, owed_ciphertexts: u64) -> PqGas {
 /// is not visible: the contract's order decides) and a `try` is left; otherwise a path commit with the Adds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PqPathlessCheck {
-    /// the session's `groupMode` 2 (ARCH-POS-33): in mode 1 every commit carries its path
+    /// the session's `groupMode` 2 (ARCH-POS-0033): in mode 1 every commit carries its path
     pub pathless_adds: bool,
     pub holds_head: bool,
     pub owed: u32,
@@ -1885,7 +1885,7 @@ fn chunk(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PqTreeLanded {
     pub record: bool,
-    /// the list's pages landed (ARCH-POS-33: in order, so a count; `pathListOf`'s entries in pages of [`PATH_PAGE`])
+    /// the list's pages landed (ARCH-POS-0033: in order, so a count; `pathListOf`'s entries in pages of [`PATH_PAGE`])
     pub list_pages: u64,
     pub keys: bool,
     pub cts: Vec<bool>,
@@ -2090,7 +2090,7 @@ mod tests {
         };
         assert_eq!(ok.form(), Ok(()));
         let no: [(PqPathlessCheck, &str); 10] = [
-            // ARCH-POS-33: mode 1 carries a path on every commit
+            // ARCH-POS-0033: mode 1 carries a path on every commit
             (
                 PqPathlessCheck {
                     pathless_adds: false,
@@ -2224,7 +2224,7 @@ mod tests {
         }
     }
 
-    /// ARCH-POS-33 (owner 2026-11-30): the tree's size caps a commit whatever the gas. At 1,024 leaves at most 8 changes: 20
+    /// ARCH-POS-0033 (owner 2026-11-30): the tree's size caps a commit whatever the gas. At 1,024 leaves at most 8 changes: 20
     /// cheap Adds (a warm tree, nothing else) split 8 + 8 + 4, and with 3 Removes 5 Adds a commit; at 512 the same Adds are one
     /// commit with ML-DSA-65 (20 changes) and 16 + 4 with an ML-DSA-87 author; Removes filling the 8 leave no Add: refused by
     /// name. Controls: `leaves` 0 reads as 512; a 512 ML-DSA-65 commit of 20 cheap Adds is one.
@@ -2268,7 +2268,7 @@ mod tests {
         assert_eq!(e.what, NO_ADD_ROOM);
     }
 
-    /// Owner 2026-11-27 (CTR-CHAT-27): the worst case's 20 Adds split into 16 + 4, each commit planned within the cap less
+    /// Owner 2026-11-27 (CTR-CHAT-0027): the worst case's 20 Adds split into 16 + 4, each commit planned within the cap less
     /// the margin; 16 Adds one commit; a cap too small for one Add refuses it by name.
     #[test]
     fn a_batch_of_adds_over_the_cap_is_split() {
@@ -2341,7 +2341,7 @@ mod tests {
         assert!(e.what == "commit" && e.regular > 1 << 24, "{e:?}");
         let p = plan_commit(&g, L60, "mldsa65", &bounds()).unwrap();
         let names: Vec<&str> = p.txs.iter().map(|t| t.entry).collect();
-        // ARCH-POS-33: the 511 targets' list in four pages
+        // ARCH-POS-0033: the 511 targets' list in four pages
         assert_eq!(
             &names[..6],
             &[
@@ -2449,7 +2449,7 @@ mod tests {
         );
     }
 
-    /// ARCH-POS-33: the list goes in pages of `PATH_PAGE` (128) entries, one `addPathList` each, in order: 300 targets plan
+    /// ARCH-POS-0033: the list goes in pages of `PATH_PAGE` (128) entries, one `addPathList` each, in order: 300 targets plan
     /// three (128, 128, 44), each `first` its page and `count` its entries, each priced by the list row at its entries, after
     /// the record and before the node keys.
     #[test]
@@ -2520,7 +2520,7 @@ mod tests {
         }
     }
 
-    /// ARCH-POS-33: the pages land in order, each once the one before is final: a missing middle page is the next send, and
+    /// ARCH-POS-0033: the pages land in order, each once the one before is final: a missing middle page is the next send, and
     /// nothing of a later page (the next page, the node keys, a ciphertext) leaves before it is final.
     #[test]
     fn a_missing_middle_page_is_the_next_send() {
@@ -2638,10 +2638,10 @@ mod tests {
         }
     }
 
-    /// B-5 = C-7 of the review: every signer kind the contract accepts has a verify row (ARCH-POS-18, never a kind refused
+    /// B-5 = C-7 of the review: every signer kind the contract accepts has a verify row (ARCH-POS-0018, never a kind refused
     /// for want of a row); a kind with none is refused by its own name, not as a size.
     /// R2-D-7 of the T4-T9 re-check: the kinds walked are `scaas-ua`'s (`KINDS`, every derived kind), so a kind added there
-    /// without a row turns this test red. Named apart: the `msig` structure (an `msig` author is planned, CLI-PQC-02) and
+    /// without a row turns this test red. Named apart: the `msig` structure (an `msig` author is planned, CLI-PQC-0002) and
     /// `zether-bls12381` (0x0141, a SIGNING kind with no measured row yet: its commit is held to the quote alone, C-7; its row
     /// is left for the owner, the walk found it).
     #[test]

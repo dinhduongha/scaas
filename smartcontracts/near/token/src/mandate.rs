@@ -1,6 +1,6 @@
-//! Mandate (spec §3.6, README §3 item 2, CTR-ACC-06 / CTR-ACC-07 / CTR-ACC-12; rulings R8, R9): a delegate pays from
+//! Mandate (spec §3.6, README §3 item 2, CTR-ACC-0006 / CTR-ACC-0007 / CTR-ACC-0012; rulings R8, R9): a delegate pays from
 //! funds the owner moved into the token ledger under the mandate's id, within limits checked here — per payment, per
-//! period (fixed windows on a grid, CTR-ACC-07), one payee, an expiry, revocation, each `pay_ref` once. No pay-meta
+//! period (fixed windows on a grid, CTR-ACC-0007), one payee, an expiry, revocation, each `pay_ref` once. No pay-meta
 //! entry (metatx-split §6.2). One-shot: a revoked mandate stays revoked; a new one is a new open.
 //!
 //! - `mtx_mandate_open(op, auth, terms)`, op 13, signed by the owner (`op.from`): a value op on the owner's lane `(from,
@@ -35,7 +35,7 @@ type R<T> = Result<T, &'static str>;
 #[near(serializers = [borsh])]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MandateTerms {
-    /// Signs every `mtx_mandate_pay` (README §3 item 2 "a delegate signs"; a UA may delegate, CTR-ACC-12).
+    /// Signs every `mtx_mandate_pay` (README §3 item 2 "a delegate signs"; a UA may delegate, CTR-ACC-0012).
     pub delegate: Holder,
     pub payee: Holder,
     pub per_payment: u128,
@@ -182,7 +182,7 @@ impl Token {
         if op.amount > m.terms.per_payment {
             return Err("over the per-payment cap");
         }
-        // CTR-ACC-07: fixed windows on the grid from the open, never restarted at `now`
+        // CTR-ACC-0007: fixed windows on the grid from the open, never restarted at `now`
         let p = m.terms.period_s;
         let elapsed = now.saturating_sub(m.period_start);
         if elapsed >= p {

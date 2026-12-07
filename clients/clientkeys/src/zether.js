@@ -6,7 +6,7 @@
 // `zether-prover/src/keys.rs` + `schnorr.rs` (pinned by test/vectors/r33_keys.json and schnorr_*.json),
 // so the browser does not need the 1 MB prover wasm just to register. `x` is sealed like the seed
 // (vault.js) and never sent anywhere; only `Y`, `UA` and the PoP leave the device. The UA, the PoP and the
-// owner-op signature are the UA registry's (accounts.md CTR-UA-07, CTR-UA-16; ids and digests from ua.js).
+// owner-op signature are the UA registry's (accounts.md CTR-UA-0007, CTR-UA-0016; ids and digests from ua.js).
 import { bls12_381 } from "@noble/curves/bls12-381.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
@@ -106,7 +106,7 @@ export function decodePoint(curve, bytes) {
 /** The UA kind of the Zether key: `zether-bls12381` 0x0141 (accounts.md §1.6). */
 export const zetherKind = (curve) => (curveOf(curve), 0x0141);
 
-/** `Y = g^x`, `UA = keccak256(TAG(zether-<curve>) ‖ Y)` (ZetherTypes.toUA, CTR-UA-16). */
+/** `Y = g^x`, `UA = keccak256(TAG(zether-<curve>) ‖ Y)` (ZetherTypes.toUA, CTR-UA-0016). */
 export function confPublic(curve, x) {
   const { Point } = curveOf(curve);
   const s = typeof x === "bigint" ? x : toInt(x);
@@ -158,7 +158,7 @@ function challenge(curve, R, Y, msg) {
   );
 }
 
-/** `sig = R ‖ be32(z)`, the nonce hedged inside: `k = H(x ‖ msg ‖ CSPRNG) mod r`. CTR-ZTH-25 (core-l0 ZP-CZT-5): the
+/** `sig = R ‖ be32(z)`, the nonce hedged inside: `k = H(x ‖ msg ‖ CSPRNG) mod r`. CTR-ZTH-0025 (core-l0 ZP-CZT-5): the
  *  export takes no caller nonce (a fourth argument throws); the vectors' fixed-nonce form lives outside the shipped module,
  *  in `scripts/zether-vector-nonce.mjs` (Fable F-6). */
 export function schnorrSign(curve, x, msg, ...rest) {
@@ -332,7 +332,7 @@ export const openConfKey = openVault;
 // (`[b]G == C − [x]D`, one comparison): a stale or wrong value is dropped, never spent — the prover
 // and the contract would refuse a proof built on it anyway. Balances are BigInt (they pass 2^53).
 //
-// ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7): every
+// ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7): every
 // `acc` / `pending` these functions take (`state.acc`, the ciphertexts `readBalance` hands to `decrypt`) must be the
 // holder's own account as a reading layer meeting R1–R7 read it: one source the holder trusts (their own node, a node they
 // configured, a verifying light client), the configured chain, one final block, storage words (not views), a token the

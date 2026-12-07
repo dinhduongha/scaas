@@ -37,7 +37,7 @@ FNV() {
 }
 
 OUT cargo test -j2 --release --offline --no-fail-fast $KF --features c-oracle,test-hooks,bench -- --nocapture >"$L-test.txt" 2>&1
-OUT cargo test -j2 --release --offline $KF --doc >"$L-doc.txt" 2>&1 # CLI-UAL-42: compile_fail without hazmat
+OUT cargo test -j2 --release --offline $KF --doc >"$L-doc.txt" 2>&1 # CLI-UAL-0042: compile_fail without hazmat
 {
     echo "# arithmetic KAT: kat_dump vs the set's upstream LaZer golden file (params/sets/<set>/lazer-3330e48-kat.json;"
     echo "# review R2-C9: the file moved there in 15c929b3, and a failed check fails this job)"

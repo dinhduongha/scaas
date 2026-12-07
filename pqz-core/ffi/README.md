@@ -9,12 +9,12 @@ proving for clients. For the terms used here (op, form, `proofSystemId`, SV) see
 [§3](../README.md#3-two-proof-systems-one-precompile).
 
 - **Plan and specification:** P6e plan Task 7, decisions D10 / R5; [pq-zero-knowledge.md](../../docs/contracts/pq-zero-knowledge.md)
-  §9.1, CTR-PQZ-10. The node side is P6f, the client side (`prove`) P6h.
+  §9.1, CTR-PQZ-0010. The node side is P6f, the client side (`prove`) P6h.
 - **Byte layouts:** the input, the output, the decoder rules and both proof formats are specified byte by byte in
   [pq-zero-knowledge.md §8.1 "Serialization v1"](../../docs/contracts/pq-zero-knowledge.md#serialization).
 - **Language:** Rust 1.100.1, safe code apart from the C ABI entry, the worker's job hand-off and (feature `pqzl-c`
   only) the calls into the PQZL C core.
-- **PQZL backend (CTR-PQZ-09):** the Rust crate [`pqzl`](../pqzl/rust/README.md) by default (feature `pqzl-rust`,
+- **PQZL backend (CTR-PQZ-0009):** the Rust crate [`pqzl`](../pqzl/rust/README.md) by default (feature `pqzl-rust`,
   since 2026-10-18); the C core is opt-in (feature `pqzl-c`). Both give the same proofs and verdicts. See "PQZL
   backends" below.
 
@@ -60,19 +60,19 @@ clients only; a native build with `panic = abort` is a compile error.
 | `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`; a caught input-caused panic gives `…00` |
 | `decode(&[u8])` | `pqz_stmt::decode_input` (the crate re-exports `pqz_stmt` as `stmt`) |
 | `verify_input(&[u8]) -> Result<bool, NodeFault>` | decode, then run the id's verifier (ops 1–5 and 7) |
-| `pqz_offchain::verify_offchain(&[u8]) -> Result<bool, NodeFault>` (crate `offchain/`) | the off-chain verifier's entry (three-key spec K3-4; UNAUDITED): `verify_input` plus `PQZL_SPLIT_ID` (the split transfer of opening tokens, `R_TXS` / `R_TXS0`, which the precompile never serves), same decode, same verifiers; an input-caused panic gives `false`. A crate of its own because the plugin's library carries the checksums of this crate's sources in its debug info (an edit here, a comment too, moves `ExpectedLibrarySha256`). Tests: `offchain/tests/offchain.rs`; `vectors/replay_wasm.mjs` (wasm32); `negative.json` `split_rows` |
+| `pqz_offchain::verify_offchain(&[u8]) -> Result<bool, NodeFault>` (crate `offchain/`) | the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED): `verify_input` plus `PQZL_SPLIT_ID` (the split transfer of opening tokens, `R_TXS` / `R_TXS0`, which the precompile never serves), same decode, same verifiers; an input-caused panic gives `false`. A crate of its own because the plugin's library carries the checksums of this crate's sources in its debug info (an edit here, a comment too, moves `ExpectedLibrarySha256`). Tests: `offchain/tests/offchain.rs`; `vectors/replay_wasm.mjs` (wasm32); `negative.json` `split_rows` |
 | `pqzl::verify_fast` / `pqzl::verify_generic` / `pqzh::verify` | the verifiers, on already-decoded parts. The generic PQZL verifier is only the reference for the differential test; it is never on the precompile path (R5) |
 | `selftest::selftest()`, `selftest::report()` | `OP_SELFTEST` (P6e D13); see "Self-test" below |
-| feature `prove`: `prove(op, stmt, wit, rnd32)` | proves with PQZL (`pqz_prove` / `pqzl::Ctx::prove`) or PQZH (Ligero), chosen by the statement's id; deterministic and hedged (CTR-PQZ-19) |
-| `pqzl::keygen`, `pqzl::enc`, `pqzl::dec`, `pqzl::keypair_from_secret` | key generation, encryption and decryption from seeds (spec §4.2, `pqz_keys.c` / `pqzl`'s `keys.rs`). In every build, because the self-test uses them; not on the verify path. `dec` and `dec_win` (digits and noise) are `pub` only under feature `hazmat` ([CLI-UAL-42](../../docs/clients/ua-libraries.md#CLI-UAL-42)): the vectors, the tests (`test-hooks` implies it) and ua-rs's private decrypt path enable it |
+| feature `prove`: `prove(op, stmt, wit, rnd32)` | proves with PQZL (`pqz_prove` / `pqzl::Ctx::prove`) or PQZH (Ligero), chosen by the statement's id; deterministic and hedged (CTR-PQZ-0019) |
+| `pqzl::keygen`, `pqzl::enc`, `pqzl::dec`, `pqzl::keypair_from_secret` | key generation, encryption and decryption from seeds (spec §4.2, `pqz_keys.c` / `pqzl`'s `keys.rs`). In every build, because the self-test uses them; not on the verify path. `dec` and `dec_win` (digits and noise) are `pub` only under feature `hazmat` ([CLI-UAL-0042](../../docs/clients/ua-libraries.md#CLI-UAL-0042)): the vectors, the tests (`test-hooks` implies it) and ua-rs's private decrypt path enable it |
 | features `pqzl-rust` + `pqzl-c` together: `pqzl::c::*` | the C core next to the Rust one (`pqzl::`), for differential tests and the fuzz mode `pqzl-diff` |
 | feature `prove`: `fixture::{wit_key, wit_debit, wit_ds, cases, digest_lines}` | the witness layouts of the prover API (R3), and one honest instance of every form, built from seeds (for the tests, the bench, the wasm32 run and the vector generator of P6e Task 11) |
 | feature `prove`: `fixture::{wit_multi, multi_case, multi_cases, recipients_hash}`, `pqzl::{enc_group_seed, enc_multi}`, `memo::{seal, open}` | the multi-recipient transfer (`R_TXM`, op 7; P6-ANON S3): encryption per group of legs (P6-ANON D13: group seeds; first the legs, then `pk_f`, then the auditor copies), the `R_TXM` witness layout, `recipientsHash`, the sender memo of spec §5.4; one honest case per built (M, auditorOn) of each id |
-| feature `prove`: `pqzl::enc_leg_seed`, `opening::{leg_seed, enc_split, coins, Sealer, seal, open_kem_seed, open_kem_pk, check_recipient, check_auditor, taken}` | opening tokens (spec three-key model K3-4, K3-6, K3-6b, K3-7; UNAUDITED): the leg seed and split randomness of op 1, the deterministic sealed opening (CTR-UA-32's hybrid KEM + one-shot AES-256-GCM): a sender seals with `Sealer::seal_leg` (it derives `seed_leg` from `seed_enc` itself and refuses a second credit under one `seed_enc`, `SeedReused`, CTR-PQZ-40's repeat guard); the raw `seal` is the deterministic primitive under it, which the holder check re-seals with and which a sender must not call directly, the opening KEM seed, and the holder check / auditor tool, which take public bytes and the opening KEM seed only (never the PQZ secret) and give one outcome per failure; `opening.json` in the vectors. Tests: `tests/opening.rs` |
+| feature `prove`: `pqzl::enc_leg_seed`, `opening::{leg_seed, enc_split, coins, Sealer, seal, open_kem_seed, open_kem_pk, check_recipient, check_auditor, taken}` | opening tokens (spec three-key model K3-0004, K3-0006, K3-0006b, K3-0007; UNAUDITED): the leg seed and split randomness of op 1, the deterministic sealed opening (CTR-UA-0032's hybrid KEM + one-shot AES-256-GCM): a sender seals with `Sealer::seal_leg` (it derives `seed_leg` from `seed_enc` itself and refuses a second credit under one `seed_enc`, `SeedReused`, CTR-PQZ-0040's repeat guard); the raw `seal` is the deterministic primitive under it, which the holder check re-seals with and which a sender must not call directly, the opening KEM seed, and the holder check / auditor tool, which take public bytes and the opening KEM seed only (never the PQZ secret) and give one outcome per failure; `opening.json` in the vectors. Tests: `tests/opening.rs` |
 
 ## Inside
 
-**PQZL backends (CTR-PQZ-09, owner 2026-10-18).** `src/pqzl.rs` is one API over two byte-for-byte equal cores:
+**PQZL backends (CTR-PQZ-0009, owner 2026-10-18).** `src/pqzl.rs` is one API over two byte-for-byte equal cores:
 
 - **Rust, the default** (feature `pqzl-rust`, `src/pqzl/rust.rs`): the crate `pqzl` (`pqz-core/pqzl/rust`). No C is
   compiled: `cc` is an optional build-dependency, and `build.rs` compiles the C core only under `pqzl-c`
@@ -119,7 +119,7 @@ once:
   The R0 fix round's `PQZL=c` digest runs had shown M = 2 fits (total wasm memory 583 / 607 / 579 MiB, arena included).
   The Rust backend
   has no arena and proves M = 8 in wasm32 too (`WASM_PQZL_MAX_LEGS` = 8 there; its M = 8 prove peaks at 117.4 MiB of
-  linear memory, run `d6`, Rust port Task 12, CTR-PQZ-09).
+  linear memory, run `d6`, Rust port Task 12, CTR-PQZ-0009).
 
 A poisoned lock is recovered and the core re-initialised (the Rust backend: a fresh `Ctx`). The arena's pages are
 reserved, not touched, until the core uses them.

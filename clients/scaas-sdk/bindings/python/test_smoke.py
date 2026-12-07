@@ -268,7 +268,7 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await sdk.vault().seeds()), 1)
 
     async def test_evm_profile(self):
-        # the bindings build the SDK's `evm` (decisions CLI-SDK-33 (100)): an EVM chain profile opens
+        # the bindings build the SDK's `evm` (decisions CLI-SDK-0033 (100)): an EVM chain profile opens
         self.assertNotEqual(s.features() & (1 << 30), 0, "the evm bit")
 
         def chain_profile(**more):
@@ -309,7 +309,7 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         # the merge's fields reach the SDK: the OP Stack L1 fee and a disabled kind open; an unknown kind is refused by name
         self.assertEqual(await failure(open_with(chain_profile(l1_fee=s.L1Fee.OP_STACK, disabled_kinds=["pqz"]))), "Ok")
         self.assertEqual(await failure(open_with(chain_profile(disabled_kinds=["no-such-kind"]))), "Argument")
-        # Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the chain profile opens, its pinned reads refused by name
+        # Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-0020 (2)): the chain profile opens, its pinned reads refused by name
         self.assertEqual(await failure(open_with(chain_profile(pinned_reads=False))), "Ok")
 
     async def test_user_profiles(self):

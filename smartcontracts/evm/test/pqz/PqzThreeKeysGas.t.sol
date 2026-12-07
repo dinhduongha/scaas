@@ -49,7 +49,7 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
         for (uint256 i; i < 3; ++i) {
             _shieldOn(ts[i], bob, 100);
             _public(ts[i], vm.addr(RKEY), 1000);
-            ts[i].mintToUA(feeUA, 1000, EnvKit.codeUidOf(address(ts[i]))); // round 3zb: the chain word (CTR-GOV-28 Change)
+            ts[i].mintToUA(feeUA, 1000, EnvKit.codeUidOf(address(ts[i]))); // round 3zb: the chain word (CTR-GOV-0028 Change)
             minted += 1000;
         }
         vm.roll(block.number + 1);

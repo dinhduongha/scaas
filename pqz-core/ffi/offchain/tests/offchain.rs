@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `verify_offchain`, the off-chain verifier's entry (three-key spec K3-4; UNAUDITED): the split transfer of
+//! `verify_offchain`, the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED): the split transfer of
 //! proof_pqzl_split.json (PQZL_SPLIT_ID, R_TXS / R_TXS0) accepted there and refused by `verify_input` / the precompile;
 //! the PQZL TRANSFER accepted by both (the control of the id rows), refused by both under PQZL_SPLIT_ID; the split
 //! statement under PQZL_ID / PQZH_ID refused; a tampered split proof or statement refused. Every negative changes one
@@ -141,7 +141,7 @@ fn hx(v: &serde_json::Value) -> Vec<u8> {
         .collect()
 }
 
-/// Cross-id test (three-key spec §14.8, K3-4; the transcript binds the proofSystemId word, statement bytes 32..63):
+/// Cross-id test (three-key spec §14.8, K3-0004; the transcript binds the proofSystemId word, statement bytes 32..63):
 /// the forms both PQZL ids serve (BURN, REFRESH, DISCLOSE-SENDER) decode under either id, so a proof re-labelled to
 /// the other id reaches the verifier and must fail there. PQZL_ID's proofs come from proof_pqzl.json; PQZL_SPLIT_ID's
 /// are proved here from the same statement (id word aside), witness and rnd32 (the vectors hold none). Positive

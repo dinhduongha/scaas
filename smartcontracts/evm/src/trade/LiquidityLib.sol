@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {ITradeToken} from "./ITradeToken.sol";
 
-/// @title The liquidity order's hashing (CTR-DEX-30; spec 2026-11-10-dex-liquidity.md §4.2, §4.3): internal only, compiled
+/// @title The liquidity order's hashing (CTR-DEX-0030; spec 2026-11-10-dex-liquidity.md §4.2, §4.3): internal only, compiled
 ///        into module T of every token kind and into the DEX's liquidity module, so every verifier computes the digest
 ///        itself. The domain is the DEX's (`"SCaaS Dex"`, `"1"`, `verifyingContract`, the chain's `chain_uid` as `salt`):
 ///        a token passes `msg.sender`, the DEX's module `address(this)` (the clone, under DELEGATECALL). UNAUDITED.

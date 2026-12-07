@@ -8,7 +8,7 @@
  *   rel: bit mask, 1 = R_REG, 2 = R_TX, 4 = R_BURN, 8 = R_DS, 16 = R_DR, 32 = R_TX0 (default 63), 64 << t = R_TXM
  *   (op 7) shape TXB[t] (64 (1, on), 128 (2, on), 256 (4, on), 512 (8, on), 1024 .. 8192 the same off; with
  *   -DPQZ_TXM_OVERSIZE 16384 (16, on), 32768 (16, off)), then R_TXS, R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key
- *   spec K3-4: 16384 / 32768, with -DPQZ_TXM_OVERSIZE 65536 / 131072); n_verify = 0 also skips the adversarial verifies;
+ *   spec K3-0004: 16384 / 32768, with -DPQZ_TXM_OVERSIZE 65536 / 131072); n_verify = 0 also skips the adversarial verifies;
  *   checks = 1: the R_TXM variants and negatives (txm_check). PQZ_ARENA_MB: arena size (default 768 MiB; R_TXM16
  *   needs up to 3,830 MiB, n2048-kmax1024 (16, on); too small stops the process, pqz.h)
  *   PQZ_VERIFY=fast (native) / step_set_fast (wasm): time pqz_verify_fast instead of pqz_verify (P6-SV; builds with
@@ -150,7 +150,7 @@ static size_t WLEN[NREL] = {sizeof reg_wit, sizeof tx_wit, sizeof burn_wit,
                             sizeof ds_wit,  sizeof dr_wit, sizeof tx0_wit};
 static unsigned SEEDMUL[NREL] = {31, 17, 13, 11, 7, 19};
 static const uint8_t PSID[32] = PQZ_PROOF_SYSTEM_ID;             /* statement bytes 32..63 */
-static const uint8_t PSID_SPLIT[32] = PQZ_PROOF_SYSTEM_SPLIT_ID; /* R_TXS / R_TXS0's (K3-4) */
+static const uint8_t PSID_SPLIT[32] = PQZ_PROOF_SYSTEM_SPLIT_ID; /* R_TXS / R_TXS0's (K3-0004) */
 /* tamper kind 2: first byte of an n-coefficient key in the statement (R_REG pk, R_TX / R_BURN / R_TXM pk_f,
    disclosure pk); kind 5: the last byte of a public scalar (R_REG message, R_TX / R_TX0 / R_TXM fee, R_BURN /
    disclosure amount) */
@@ -265,7 +265,7 @@ static void setup(void) {
         dr_wit[j] = (uint8_t)KT.s[j], le16(dr_wit + PQZ_N + 2 * j, KT.e[j]);
 
     /* R_BURN: burn 123,456 with fee 7 from the same T; fresh (r, e1, e2_f) for the new balance (pq-zero-knowledge.md
-     CTR-PQZ-19: burn / refresh randomness is fresh CSPRNG output, never derived from the counter; here the test RNG) */
+     CTR-PQZ-0019: burn / refresh randomness is fresh CSPRNG output, never derived from the counter; here the test RNG) */
     {
         static int8_t rb[PQZ_N];
         static int16_t e1b[PQZ_N], e2b[1][16];
@@ -282,7 +282,7 @@ static void setup(void) {
         memset(p + PQZ_HDR_FEE, 0, 64);
         be8(p + PQZ_HDR_FEE + 24, fee);
         be8(p + PQZ_HDR_AMOUNT + 24, v);
-        memset(p + PQZ_HDR_SALT, 0, 32); /* burn / refresh salt 0 (§7.7, CTR-PQZ-19) */
+        memset(p + PQZ_HDR_SALT, 0, 32); /* burn / refresh salt 0 (§7.7, CTR-PQZ-0019) */
         memset(p + PQZ_HDR_TO_UA, 0, 32), memset(p + PQZ_HDR_AUDITOR_ON, 0, 32); /* toUA, auditorOn 0 (§7.7, D15) */
         p += PQZ_HEADER_BYTES;
         memcpy(p, KF.pk, PQZ_POLYVEC_BYTES), p += PQZ_POLYVEC_BYTES;
@@ -304,7 +304,7 @@ static void setup(void) {
         memcpy(p, mb[0], 16);
     }
 
-    /* R_TX0 (auditor off, CTR-PQZ-24): the R_TX transfer without pk_a and v_a (the same r, e1, e2_t, e2_f, so u, v_t,
+    /* R_TX0 (auditor off, CTR-PQZ-0024): the R_TX transfer without pk_a and v_a (the same r, e1, e2_t, e2_f, so u, v_t,
      v_f are R_TX's), header as R_TX's with auditorOn 0; no draws from the test RNG (the other setups are unchanged) */
     memcpy(tx0_stmt, tx_stmt, PQZ_HEADER_BYTES);
     tx0_stmt[PQZ_HDR_AUDITOR_ON + 31] = 0;
@@ -495,7 +495,7 @@ static int setup_txm(void) {
     return ok;
 }
 
-/* R_TXS / R_TXS0 (three-key spec K3-4, split randomness): R_TX's / R_TX0's statement under PQZL_SPLIT_ID with the
+/* R_TXS / R_TXS0 (three-key spec K3-0004, split randomness): R_TX's / R_TX0's statement under PQZL_SPLIT_ID with the
    sender's own v_f and u_f under fresh (r_f, e1_f, e2_f) from the test RNG reseeded here (state saved and restored, so
    no other setup moves); the leg (u, v_t, v_a under r, e1, e2_t, e2_a) is R_TX's */
 static int setup_txs(void) {
@@ -663,7 +663,7 @@ static void stats(const char *name, double *v, int n) {
            name, n, s / n, v[n / 2], v[(int)(0.99 * (n - 1))], v[n - 1]);
 }
 
-/* P6e Task 1 (CTR-PQZ-19 hedging, D6): the mask seeds of two valid R_REG witnesses (keys KF, KT) under the same rnd32
+/* P6e Task 1 (CTR-PQZ-0019 hedging, D6): the mask seeds of two valid R_REG witnesses (keys KF, KT) under the same rnd32
    and statement digest are unrelated (Hamming distance of the 512 seed bits near 256), as are those of one witness
    under two statements; equal inputs give equal seeds, and proving twice with one rnd32 gives the same proof. */
 void pqz_prover_seeds(uint8_t ex[64], const uint8_t rnd32[32], const uint8_t *wit, size_t wit_len,
@@ -701,7 +701,7 @@ static int hedge_check(void) {
     return !ok;
 }
 
-/* P6e R6 / D8 (CTR-PQZ-24): op 1 is R_TX with the 83,072-byte statement and R_TX0 with the 66,560-byte one, and the
+/* P6e R6 / D8 (CTR-PQZ-0024): op 1 is R_TX with the 83,072-byte statement and R_TX0 with the 66,560-byte one, and the
    auditorOn word must say the same (1 / 0). With the honest proofs of the last prove: the R_TX statement with the word
    0 (the "dummy auditor" form: pk_a, v_a present, auditor off), 2, or a high byte set, and the R_TX0 statement with
    the word 1 or 2, are rejected by both verifiers and refused by the prover; each proof is rejected under the other

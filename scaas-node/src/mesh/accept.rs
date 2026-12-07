@@ -41,7 +41,7 @@ pub struct ChainInfo {
     pub lanes: Vec<String>,
     /// `[[chains]] fee_recipient` (EVM/Hedera).
     pub fee_recipient: Option<String>,
-    /// EVM/Hedera: this chain's `chain_uid`, the salt of every SCaaS domain (NODE-GW-07); `None` ⇒ `UNKNOWN_CHAIN`.
+    /// EVM/Hedera: this chain's `chain_uid`, the salt of every SCaaS domain (NODE-GW-0007); `None` ⇒ `UNKNOWN_CHAIN`.
     pub chain_uid: Option<alloy::primitives::B256>,
     /// Aptos: package; Solana: program id — để kiểm dẫn xuất account (§4.4).
     pub program: Option<String>,
@@ -392,7 +392,7 @@ mod tests {
         serde_json::to_vec(&v).unwrap()
     }
 
-    /// A token intent: a `UAMetaTransfer` of `user()` on `TOKEN` (`scaas-intent/1.3`, NODE-MESH-18).
+    /// A token intent: a `UAMetaTransfer` of `user()` on `TOKEN` (`scaas-intent/1.3`, NODE-MESH-0018).
     fn envelope(mode: u32, fee_recipient: &str, exclusive: Option<([u8; 32], u64)>) -> Vec<u8> {
         seal(
             "scaas-intent/1.3",
@@ -563,7 +563,7 @@ mod tests {
         assert!(!run(&open, peer, &min8, false, "evm:1").unwrap().may_submit);
     }
 
-    /// R45: a token's mesh body is the UA structs; the address body (`meta_tx`) names an entry no token has (CTR-MTX-30), refused
+    /// R45: a token's mesh body is the UA structs; the address body (`meta_tx`) names an entry no token has (CTR-MTX-0030), refused
     /// by name for a registered token, both structs; an address `MetaTransfer` has no entry on any contract, refused on any.
     #[test]
     fn a_token_address_body_is_refused_by_name() {
@@ -653,8 +653,8 @@ mod tests {
         );
     }
 
-    /// NODE-MESH-08 on ids: the intent id is the token's UA digest (`mtxTransferDigest`), not the address one; `from` is the
-    /// canonical 20-byte key of the native id (NODE-MESH-18).
+    /// NODE-MESH-0008 on ids: the intent id is the token's UA digest (`mtxTransferDigest`), not the address one; `from` is the
+    /// canonical 20-byte key of the native id (NODE-MESH-0018).
     #[test]
     fn intent_id_is_the_ua_digest() {
         let m = ua_transfer(0x20, &zero());
@@ -687,7 +687,7 @@ mod tests {
         );
     }
 
-    /// NODE-LANE-10: unbound `relayer` / `feeRecipient` are not signed; garbage there leaves the intent id unchanged, and the
+    /// NODE-LANE-0010: unbound `relayer` / `feeRecipient` are not signed; garbage there leaves the intent id unchanged, and the
     /// struct the submitter would encode carries 0 (relayer) and our fee recipient (feeRecipient, R84).
     #[test]
     fn unbound_fields_carry_zero() {
@@ -729,7 +729,7 @@ mod tests {
 
     /// MD-10: a derived `from` is refused by name (no peer check of a derived `UASig` is ruled yet), before any digest or
     /// signature work; R17: a native `UASig` with `keyData` or `members` is refused as the token refuses it; the UA body
-    /// travels as `scaas-intent/1.3` (NODE-MESH-18), never under 1.2.
+    /// travels as `scaas-intent/1.3` (NODE-MESH-0018), never under 1.2.
     #[test]
     fn a_derived_from_is_refused_by_name() {
         let mut m = ua_transfer(0x20, &zero());

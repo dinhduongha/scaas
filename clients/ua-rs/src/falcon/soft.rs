@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Falcon-padded-512 / -1024 on every target (CLI-UAL-66): falcon-rs 0.4.0 feature `round3` (vendor/falcon-rs-0.4.0), the
+//! Falcon-padded-512 / -1024 on every target (CLI-UAL-0066): falcon-rs 0.4.0 feature `round3` (vendor/falcon-rs-0.4.0), the
 //! re-export of falcon-rs 0.3.1 (vendor/falcon-rs-0.3.1, a port of the round-3 reference, feature `fpemu`), the format and
 //! algorithm of the PQClean C that native builds used until 2026-11-29 (legacy/pqclean-falcon-seeded/). The key pair of a 48-byte
 //! seed: SHAKE256 of the seed as keygen's stream (seeded.c `keypair`). A signature: `rnd` = the 40-byte nonce, then the 48-byte
@@ -17,7 +17,7 @@
 //! modules (`sign`, `keygen`, `vrfy`, `fft`, `codec`) take buffers whose size and alignment they check in debug builds only;
 //! tests/fndsa_vrfy.rs `soft_uses_the_round3_api_only` refuses any other path here.
 //!
-//! The message is public (`ua_msg`, CTR-UA-23) and must stay so: the padded signer hashes it to a point in variable time
+//! The message is public (`ua_msg`, CTR-UA-0023) and must stay so: the padded signer hashes it to a point in variable time
 //! (`hash_to_point_vartime`, FR-7), so never a secret message through this path. This file's buffers are cleared (`zeroize`)
 //! before return; inside falcon-rs the sampler, the ffSampling scratch and `s1` are wiped on drop, but a candidate the padded
 //! retry rejects (`sv_buf`, a second signature on the same hash point) is freed unwiped (FR-6, open upstream).

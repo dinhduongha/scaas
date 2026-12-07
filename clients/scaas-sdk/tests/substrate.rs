@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T32's read part (decisions CLI-SDK-32's Change of 2026-11-22): `wallet().balances` of an SS58 id on Polkadot Hub's EVM
+//! Plan T32's read part (decisions CLI-SDK-0032's Change of 2026-11-22): `wallet().balances` of an SS58 id on Polkadot Hub's EVM
 //! chain profile reads native DOT from its Substrate side (`FamilyParams::Substrate`), against a fake Substrate JSON-RPC
 //! (`tests/common/fake_http.rs`, local only) answering with scaas-rpc's recorded Westend Asset Hub answers
 //! (`clients/scaas-rpc/tests/fixtures/substrate/`, 2026-11-22). The id is `ua-rs`'s SS58 form of `bip39_abandon`'s bare account
@@ -265,7 +265,7 @@ async fn hub_malformed_account_info_is_refused() {
     assert_eq!(code(balances(&[&good], ID).await), "Ok", "control");
 }
 
-/// ARCH-POS-15's failover: one endpoint down and one of another genesis (the relay chain's) are passed over.
+/// ARCH-POS-0015's failover: one endpoint down and one of another genesis (the relay chain's) are passed over.
 #[tokio::test(flavor = "multi_thread")]
 async fn hub_native_one_down_one_of_another_genesis() {
     let other = up(Node {

@@ -11,7 +11,7 @@ interface IV4PositionManager {
     function getPositionLiquidity(uint256 tokenId) external view returns (uint128 liquidity);
 }
 
-/// @title The position reader of a Uniswap v4 `PositionManager` (CTR-DEX-31, spec 2026-11-10-dex-liquidity.md §7.1): the pool
+/// @title The position reader of a Uniswap v4 `PositionManager` (CTR-DEX-0031, spec 2026-11-10-dex-liquidity.md §7.1): the pool
 ///        id is `keccak256(abi.encode(poolKey))` (the hooks address included, so a hostile hook is another pool), the ticks
 ///        from the packed info, the liquidity from `getPositionLiquidity`, encumbered while a subscriber is set
 ///        [inference, checked against v4-periphery at the fork block]. Immutables only, no admin. UNAUDITED.

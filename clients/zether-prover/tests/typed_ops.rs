@@ -32,12 +32,12 @@ const NOT_ZETHER: [&str; 88] = [
     "UAPqzUnshieldUnwrap",
     "PqzAuth",
     "UAPqzRollOver",
-    // the three-key model (CTR-PQZ-41): the PQZ holder's raw signed rollover, the PQZ token's domain
+    // the three-key model (CTR-PQZ-0041): the PQZ holder's raw signed rollover, the PQZ token's domain
     "PqzRollOver",
     // the DEX's domain
     "CancelDexOrder",
     // the GovernanceRouter's domain (governance spec §3.2): the closed table on its merged entries; signed by an admin's or
-    // holder's key through the router, never by a Zether key (CTR-GOV-33's Change: + the keyed cancel)
+    // holder's key through the router, never by a Zether key (CTR-GOV-0033's Change: + the keyed cancel)
     "UACancelNonceFor",
     "UAGrantRole",
     "UARevokeRole",
@@ -80,11 +80,11 @@ const NOT_ZETHER: [&str; 88] = [
     "UAPqzRevokeVerifier",
     // group 3h T61: bit 24's router op
     "UASetProofStore",
-    "UASetVerifierFee", // round 3t (CTR-PQZ-36): the PQZ verifier fee router op
+    "UASetVerifierFee", // round 3t (CTR-PQZ-0036): the PQZ verifier fee router op
     // group 3l: the two wrap-limit router ops (bit 26 and the wrapped kinds' admin); no Zether key signs them
     "UASetWrapLimits",
     "UASetWrapMember",
-    // round 3r (CTR-GOV-23): the factory's and a compliance registry's admin ops on the router; signed by that admin's key
+    // round 3r (CTR-GOV-0023): the factory's and a compliance registry's admin ops on the router; signed by that admin's key
     "UAPublishTokenEnv",
     "UAPublishDexEnv",
     "UAPublishClassEnv",
@@ -100,18 +100,18 @@ const NOT_ZETHER: [&str; 88] = [
     "UAApproveDexRelease",
     "UAApproveRelease",
     "UARevokeApproval",
-    // round 3s (CTR-GOV-24): the router's list edits and enableFeature, no Zether statement
+    // round 3s (CTR-GOV-0024): the router's list edits and enableFeature, no Zether statement
     "UASetAllowed",
     "UASetDenied",
     "UAEnableFeature",
-    // round 3zc (CTR-GOV-30): the admin's two supply caps on the router
+    // round 3zc (CTR-GOV-0030): the admin's two supply caps on the router
     "UASetMaxSupply",
     "UASetMaxWrapSupply",
-    // set-auditor (CTR-GOV-31): bit 32's two router ops, signed by the holder's key (the new auditor's own consent rides
+    // set-auditor (CTR-GOV-0031): bit 32's two router ops, signed by the holder's key (the new auditor's own consent rides
     // beside them; on Zether its proof of possession, `auditorPop`)
     "UASetAuditorKey",
     "UASetAuditorUA",
-    // CTR-GOV-34 (the PQZ pool L2 plan, Part S Task 2): the router's two pool exclusions, signed by the ASP's key through the
+    // CTR-GOV-0034 (the PQZ pool L2 plan, Part S Task 2): the router's two pool exclusions, signed by the ASP's key through the
     // router; no Zether key signs them (the Zether pool's own entries are its L2 plan's)
     "UAPqzPoolExclude",
     "UAZetherPoolExclude",
@@ -531,7 +531,7 @@ fn named_call_encodes_a_full_ua_sig() {
     assert!(err.contains("`sig` is required"), "{err}");
 }
 
-/// Set-auditor (CTR-ZTH-95, spec §5.2): `auditorPop` builds the token's `AuditorConsent` digest from named fields (the vector's
+/// Set-auditor (CTR-ZTH-0095, spec §5.2): `auditorPop` builds the token's `AuditorConsent` digest from named fields (the vector's
 /// row for the key's own UA) and a proof of possession that verifies over it, and only over it.
 #[test]
 fn auditor_pop_over_the_consent_digest() {

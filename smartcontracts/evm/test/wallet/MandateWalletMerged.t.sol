@@ -724,7 +724,7 @@ contract MandateWalletMergedTest is MergeBase {
         assertEq(tok.balanceOf(NPP), 10);
     }
 
-    /// CTR-ACC-12: a derived owner has no ERC-1271 answer, even for a key whose address is its low 160 bits. CTR-ACC-02
+    /// CTR-ACC-0012: a derived owner has no ERC-1271 answer, even for a key whose address is its low 160 bits. CTR-ACC-0002
     /// (B P3-2, ERC-7739 only): a native owner's answer is over the `PersonalSign` / `TypedDataSign` message naming this
     /// wallet, never the raw `h`; `isValidSignature(0x7739…7739, "")` is `0x77390001` for a native owner only.
     function test_derivedOwnerHasNoErc1271Answer() public {
@@ -756,7 +756,7 @@ contract MandateWalletMergedTest is MergeBase {
         assertEq(d2.isValidSignature(ERC7739Lib.DETECT, ""), bytes4(0xffffffff), "derived owner: no detection answer");
     }
 
-    /// CTR-ACC-02: a native owner's `TypedDataSign` answers for its own wallet only.
+    /// CTR-ACC-0002: a native owner's `TypedDataSign` answers for its own wallet only.
     function test_nativeOwnerTypedDataSignBoundToTheWallet() public {
         IMandateMerged n = _wallet(_pad(alice), REG_L);
         bytes32 app = keccak256("app");
@@ -942,7 +942,7 @@ contract MandateWalletMergedTest is MergeBase {
         );
     }
 
-    // ------------------------------------------------------------------ Hedera (NET-HED-03 through IS_HEDERA)
+    // ------------------------------------------------------------------ Hedera (NET-HED-0003 through IS_HEDERA)
 
     function _ed(uint256 k, bytes32 d) internal pure returns (IUARegistry.UASig memory a) {
         (bytes32 r, bytes32 vs) = vm.signCompact(k, d);

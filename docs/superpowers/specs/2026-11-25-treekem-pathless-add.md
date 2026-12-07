@@ -1,18 +1,18 @@
 # PqChat TreeKEM mode 1: path-less Add commits (delta spec)
 
 **Status:** SPECIFIED; nothing is built. **UNAUDITED**: a change to a new cryptographic protocol; every construction below
-is a design, not a reviewed protocol ([ARCH-POS-14](../../decisions.md#ARCH-POS-14)). A **delta** to the mode-1 spec
+is a design, not a reviewed protocol ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). A **delta** to the mode-1 spec
 [`2026-11-23-pqchat-treekem.md`](2026-11-23-pqchat-treekem.md) ("spec §n", its rulings R1–R16 and calls C1–C40, with R8 at
 512 leaves and C10's `TREE_CHANGES_MAX` at 20 as on branch `review-fix-contract`); whatever this file does not change stays
 as the spec says. Research: [`2026-11-25-treekem-pathless-add.md`](../../research/2026-11-25-treekem-pathless-add.md)
 ("research §n", its figures [E], its owner sections at the end). Rules: [`contracts/pqchat.md`](../../contracts/pqchat.md)
-CTR-CHAT-25, CTR-CHAT-26, CTR-CHAT-27. Plan of mode 1: [`2026-11-23-pqchat-treekem.md`](../plans/2026-11-23-pqchat-treekem.md).
+CTR-CHAT-0025, CTR-CHAT-0026, CTR-CHAT-0027. Plan of mode 1: [`2026-11-23-pqchat-treekem.md`](../plans/2026-11-23-pqchat-treekem.md).
 RFC 9420 §8 (key schedule), §12.4 (a commit without a path, "partial"), §6.1 (the confirmation tag).
 
-**Change (owner 2026-11-30, [ARCH-POS-33](../../decisions.md#ARCH-POS-33)):** the path-less Adds below are `groupMode` 2's
+**Change (owner 2026-11-30, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)):** the path-less Adds below are `groupMode` 2's
 (mode 1 plus path-less Adds); in mode 1 every commit carries its path and a path-less commit is `PqChatTreePathRequired()`.
 Read "mode 1" in this file's path-less rules as "mode 2". The session's size (`treeLeaves`, 512 or 1,024) bounds
-`pathRefreshBound` at `treeLeaves - 2`. Status of what this file specifies: BUILT ([pqchat.md](../../contracts/pqchat.md#CTR-CHAT-26)).
+`pathRefreshBound` at `treeLeaves - 2`. Status of what this file specifies: BUILT ([pqchat.md](../../contracts/pqchat.md#CTR-CHAT-0026)).
 
 **Revision 2 (2026-11-25), after the spec review** (Fable areas F and D, a Claude Opus workflow; reports kept outside the
 repo). Its open points are decided as **controller calls under the owner's 2026-11-25 auto-run grant; the owner may veto
@@ -184,7 +184,7 @@ writers carry `pathRefreshBound: 0` and `confirmTag: 0`: `clients/ua-rs/src/wall
 
 ## 4. The key schedule
 
-Notation of spec §5: `H(ikm, info) = HKDF-SHA-256(ikm, salt = empty, info, 32)`; labels are `<prefix>/<name>` (CTR-CHAT-28),
+Notation of spec §5: `H(ikm, info) = HKDF-SHA-256(ikm, salt = empty, info, 32)`; labels are `<prefix>/<name>` (CTR-CHAT-0028),
 PqChat's prefix `scaas/pqchat/v1/tree`; fields follow the label, each 32 B unless stated. Every step runs inside `ua-rs`
 (spec §15).
 
@@ -318,7 +318,7 @@ At acceptance (owner, R12: everything public is checked then), in `PqGroupTree._
    as worded: nothing public is staged wrong.
 
 Two base codes are added (`T_PATH_REQUIRED`, `T_PATH_BOUND`), mapped by `PqChatCore._treeFail` to the two errors; the base
-keeps no app name (CTR-CHAT-26's two layers).
+keeps no app name (CTR-CHAT-0026's two layers).
 
 What is pinned across the contract and the client libraries is the set of records accepted and refused. A record with
 several faults may be refused by another of its names in a client library than on the contract (the clients check the
@@ -385,7 +385,7 @@ The UA is `gone`, its leaves are owed (at most `TREE_CHANGES_MAX` = 20, C21), an
 
 Spec §10 and §8 step 2 with these additions. The replay reads stay fixed by public data (C22): for a path-less epoch the
 record says `ctCount` 0, so every device reads the record and, at its own join, its wrap; nothing else, followed or not, and
-no read or write depends on whether a tag or `sealedInfo` matched (ARCH-POS-13; the trace tests of §13).
+no read or write depends on whether a tag or `sealedInfo` matched (ARCH-POS-0013; the trace tests of §13).
 
 ### 6.1 The forward walk (C25)
 
@@ -421,7 +421,7 @@ The states of a path-less epoch at an **anchored** device that followed the pare
     record;
   - it has **no info in force** from that epoch on (C33's gap rule): the info that failed was not taken;
   - **the added leaves may hold another key**: messages they send may not open, and they may read nothing the group sends;
-  - it offers its user the remedy and sends nothing by itself (C22, CLI-PQC-07): an admin reviews the added leaves and
+  - it offers its user the remedy and sends nothing by itself (C22, CLI-PQC-0007): an admin reviews the added leaves and
     chooses, in spec §9's wording, **"remove: this UA can never return"** (a path commit; R14 makes a UA whose only leaf is
     removed `gone` for good, so an honest joiner hit by a faulty Welcome is not removed as the first remedy) or **"keep and
     refresh"** (a path commit that sends the next secret to every added leaf);
@@ -521,7 +521,7 @@ session's details; the warning is the admins'.
 
 ### 6.6 Restore and catch-up
 
-From state alone (CTR-CHAT-14): the seed gives the device's own path commits and recognises its own path-less commits (C47),
+From state alone (CTR-CHAT-0014): the seed gives the device's own path commits and recognises its own path-less commits (C47),
 its Welcome (genesis or join) gives its first epoch, and the chain gives each run between path commits. A device that
 restores replays the walk from the session record (C25), derives forward, and opens one ciphertext per path commit of its
 secret range and none for a path-less epoch.
@@ -619,7 +619,7 @@ admin are known limits (§15.2), recorded, not fixed.
 | Cheap epochs void an exit (C9) | a front-runner must still complete 17 epochs before the exit lands; a path-less epoch costs about 20 M asked instead of 62 M at 256 keys. A non-admin holds at most `KEYS_PER_UA_MAX` keys at once, but one path commit removing its 7 own keys frees the room and 7 fresh registry versions follow: about 14 or 15 of the 17 epochs at the path-less price, roughly 0.45 G asked against 1.05 G at 256 keys [E] (F-9). C9's ratio of 17 signed records to one re-signed exit stands; **no cap on path-less commits per run** (C42, controller; research §6.4). An admin front-running another admin is equal power, as today |
 | Cheap Adds loop the tree | they cannot: a path-less commit needs an Add, a leaf is freed only by a Remove, which carries a path; `TREE_LEAVES_MAX`, `TREE_CHANGES_MAX`, `KEYS_PER_UA_MAX` hold |
 | A fresh restore's walk grows | one record per epoch, as today (sc-E-8); a path-less epoch is cheaper to make than a plain commit at 256 keys |
-| A decryption oracle (ARCH-POS-13) | none added: an old member decrypts nothing for a path-less epoch (a KDF over its own secret and public data); a joiner opens one Welcome wrap; a tag compare is a KDF over held secrets; a failed tag or `sealedInfo` is shown and nothing is read or sent because of it (C22; the trace tests of §13) |
+| A decryption oracle (ARCH-POS-0013) | none added: an old member decrypts nothing for a path-less epoch (a KDF over its own secret and public data); a joiner opens one Welcome wrap; a tag compare is a KDF over held secrets; a failed tag or `sealedInfo` is shown and nothing is read or sent because of it (C22; the trace tests of §13) |
 
 **The rules that do not bend** (research §7): no ciphertext leaves state (the Welcome wraps under `wrapAt`, the record with
 its signature); typed, named fields (`pathless`, `confirmTag`, `pathRefreshBound`); every write relayable by anyone at fee 0
@@ -647,8 +647,8 @@ owner to confirm.
 | **C29** (controller) | `genesisCtx` over "creator, nonce, homeChain, homeChatContract, admins, members, groupMode" | "… `groupMode`, `pathRefreshBound`; the session's `confirmTag`, like `wrapHashes` and `sealedInfo`, is outside it" |
 | **C37** (controller) | "… **one ciphertext is held back** and sent alone when every other piece is final" | "… one ciphertext is held back …; **a path-less commit, which has no ciphertext, holds one Welcome wrap back when it is sent in several transactions**" |
 | **C9** (controller; its reason) | "to void one exit a front-runner must complete 17 epochs in a row …, each a commit or rekey of its own with a PQ signature check and its pieces" | the same, plus: "a path-less epoch makes that cheaper (about 20 M asked against 62 M at 256 keys; a non-admin reaches about 14 or 15 of the 17 at that price, roughly 0.45 G against 1.05 G, [E]); the ratio of 17 records to one re-signed exit stands, and no cap on path-less commits per run is set" |
-| **CTR-CHAT-25** (rule and doc text; by R18) | "`PqChatSession` carries `uint8 groupMode`, its last field …"; "Mode 1 comes with a later catalogued release …, with the same struct and typehash, so clients and vectors stay stable across releases" | "… `uint8 groupMode`, followed by `uint32 pathRefreshBound` and `bytes32 confirmTag` (mode 1's option and epoch 0's tag, both 0 in mode 0)"; the stability sentence is superseded (the struct and its typehash move once more, on test-only chains) |
-| **CTR-CHAT-28** (labels) | `path`, `node`, `commit`, `ct`, `joiner`, `epoch`, `key`, `wrap`, the tags `path-context`, `context` | plus `next`, `add-joiner`, `confirm`, `add-nonce` |
+| **CTR-CHAT-0025** (rule and doc text; by R18) | "`PqChatSession` carries `uint8 groupMode`, its last field …"; "Mode 1 comes with a later catalogued release …, with the same struct and typehash, so clients and vectors stay stable across releases" | "… `uint8 groupMode`, followed by `uint32 pathRefreshBound` and `bytes32 confirmTag` (mode 1's option and epoch 0's tag, both 0 in mode 0)"; the stability sentence is superseded (the struct and its typehash move once more, on test-only chains) |
+| **CTR-CHAT-0028** (labels) | `path`, `node`, `commit`, `ct`, `joiner`, `epoch`, `key`, `wrap`, the tags `path-context`, `context` | plus `next`, `add-joiner`, `confirm`, `add-nonce` |
 | **Spec §3, deviations** (controller) | "an added leaf is in the resolution of its commit and receives a path ciphertext"; "`sealedInfo` instead of the confirmation tag"; "a commit proves its author's signature and not knowledge of the previous epoch" | "… of its commit **when that is a path commit**; a path-less Add's leaf receives a Welcome only"; "a confirmation tag in every commit (C12, C43)"; "… **a path commit** proves its author's signature …; a path-less Add is usable only by one who held the parent epoch" |
 | **Spec §5, bullets** (controller) | "A joiner also takes its path secret …"; "Confirmation (C12). … A failure means the device did not follow that epoch" | "**A joiner of a path commit** also takes its path secret …; a joiner of a path-less Add holds no node secret (this delta §6.3)"; "Confirmation (C12 as amended): the tag, then `sealedInfo`; the states of C12" |
 
@@ -666,7 +666,7 @@ test by it (§4.1, §6.5). New errors: `PqChatTreePathRequired()`, `PqChatTreePa
 For P1, when this delta merges (decisions.md, the component docs and a pointer in the base spec); not written now. Each
 part is tagged owner or controller.
 
-- **CTR-CHAT-26** (owner: yes): "Change (owner 2026-11-25, relayed by the controller; status: SPECIFIED): path-less Adds in
+- **CTR-CHAT-0026** (owner: yes): "Change (owner 2026-11-25, relayed by the controller; status: SPECIFIED): path-less Adds in
   mode 1 only (R17): a commit of Adds only may carry no path, with §9's rights; a session option `pathRefreshBound` at
   creation, 0 never forced, N > 0 the (N + 1)-th path-less leaf since the last path commit refused, every path-less leaf
   counted, the admins warned after 20 with 0 and as N comes near otherwise (R18, as amended 2026-11-25); removals, exits, admin changes and
@@ -675,20 +675,20 @@ part is tagged owner or controller.
   fields at 0. Source: owner 2026-11-25, verbatim: 'Có lẽ sẽ chọn Add không path, …' and 'Ok, theo §9, chỉ mode 1, làm sau
   PR #30'." Then, tagged **controller call under the 2026-11-25 auto-run grant, owner may veto**: "R10's wording (the
   delta's §11 row)."
-- **CTR-CHAT-27** (controller): "Change (2026-11-25, the path-less delta spec; controller calls under the owner's auto-run
+- **CTR-CHAT-0027** (controller): "Change (2026-11-25, the path-less delta spec; controller calls under the owner's auto-run
   grant, owner may veto; C6 and C23 by R17–R20): C6 and C23 as R17–R20; C12, C24, C25, C29, C37 and C9's reason reworded;
   C41–C47 added; errors `PqChatTreePathRequired`, `PqChatTreePathBound`; `PqChatCommit` gains `pathless` and `confirmTag`;
   `Tree` gains `sincePath` and `pathBound` in its slot 3, `treeOf` appends `sincePath`. Old and new texts: the delta spec's
   §11."
-- **CTR-CHAT-25** (owner R18 for the field; controller C41, C43 for place, type, bounds and the tag): "Change (2026-11-25):
+- **CTR-CHAT-0025** (owner R18 for the field; controller C41, C43 for place, type, bounds and the tag): "Change (2026-11-25):
   `uint32 pathRefreshBound` and `bytes32 confirmTag` follow `groupMode`; both 0 in mode 0 (`PqChatShape`); R3's 'appended at
   the end' and the stability sentence amended. **Pins moved:** the `PqChatSession` typehash `0x7e832d4c…62d911` → new; the
   selectors of `createSession`, `commit`, `sessionOf`'s and `commitOf`'s returns, `PqChatTree.treeCreate`; `IPqChat`'s
   `interfaceId` `0x7b7acc12` → new (`IPqChatTreeViews` `0xec42e734` unchanged); `selector_audit/`, the node's type rows
-  and `TREE_CREATE`." The same commit refreshes CTR-CHAT-21's quoted typehash (`0xe2c3b4c1…ad1e4d`, two moves old) and
+  and `TREE_CREATE`." The same commit refreshes CTR-CHAT-0021's quoted typehash (`0xe2c3b4c1…ad1e4d`, two moves old) and
   `contracts/pqchat.md`'s stale `0x869305e0`.
-- **CTR-CHAT-28** (controller): "Change (2026-11-25): the labels `next`, `add-joiner`, `confirm`, `add-nonce`."
-- **CLI-PQC-17** (client rules): "Change (2026-11-25): **owner (R18):** the admins' warning. **Controller (C45–C47, under
+- **CTR-CHAT-0028** (controller): "Change (2026-11-25): the labels `next`, `add-joiner`, `confirm`, `add-nonce`."
+- **CLI-PQC-0017** (client rules): "Change (2026-11-25): **owner (R18):** the admins' warning. **Controller (C45–C47, under
   the grant, owner may veto):** the threshold `W(N)` and the deferred cost; the review line of a path-less Add; the default
   form, its fallback and no path-less Add while a path commit is staged; the default bound 20 in the creation review;
   anchored devices, the state 'the author did not hold the epoch', 'followed, info not taken', the joiner's 'Welcome may not
@@ -769,7 +769,7 @@ a row. One mutant per bound.
 **`ua-rs` handle tests:** no `next` in a non-head handle; `S` and `joiner` absent after the derivation; the path-less
 operation refused with a handle of another epoch or tree hash.
 
-**Read/write trace tests (ARCH-POS-13; `pqchat-core`, beside the base plan's T6b trace test):** the C45 bad-tag row, the
+**Read/write trace tests (ARCH-POS-0013; `pqchat-core`, beside the base plan's T6b trace test):** the C45 bad-tag row, the
 joiner's bad-tag row, the "followed, info not taken" row and not-followed-through-a-run, each with contract reads equal to the
 good case and zero sends; store reads by the epoch hint reported apart (R11 accepts them). Mutant: an extra read or refetch on
 a tag failure turns the test red.
@@ -806,8 +806,8 @@ the foreground.
 | P7b | Bindings: regenerate `pqchat-core`'s bindings with the changed `createSession`, `commit`, `treeOf` and the new errors; the per-language smoke tests; after `capped dotnet`, `dotnet build-server shutdown` | the bindings' smoke tests |
 | P8 | Gas rows of §9 with D-3's rows, before any new gas row or fit is pinned; on the local Nethermind copy with 2^24 enforced; a quiet machine, the owner asked first (AGENTS.md) | the gas suite; rows pinned |
 | P8b | e2e, local only: on anvil through the deploy script, a tree session with path-less Adds relayed through the node at fee 0 (an admin's, a member's own key), the bound refused at N + 1, the reset path commit, a joiner reading, a fresh device replaying; the same on the local Nethermind copy (`pqz-core/nethermind/chain/copy.sh`), Docker under `--memory` | `cargo test --test e2e -- --ignored` in `scaas-node`; the deploy e2e; progress lines, the full output in a git-ignored log |
-| P9 | Fable code review with the 13 dimensions of `docs/review.md` (ARCH-POS-22): the contract, `ua-rs`'s schedule and states, clientkeys (it generates the vectors), the node rows and `pqchat-core`'s states; fixes | the suites they touch |
-| P9b | Docs to BUILT: CTR-CHAT-26 / 27's sections, CLI-PQC-17, `docs/clients/pqchat-core.md`, with test names and the measured rows; decisions status lines; `docs/audit/INDEX.md` (the PqChat units UNAUDITED at the round's commit); the `step \| commit \| rc \| counts` summary under `runs/` | `docs_check.py check`, `paths`, `test_docs_check.py` |
+| P9 | Fable code review with the 13 dimensions of `docs/review.md` (ARCH-POS-0022): the contract, `ua-rs`'s schedule and states, clientkeys (it generates the vectors), the node rows and `pqchat-core`'s states; fixes | the suites they touch |
+| P9b | Docs to BUILT: CTR-CHAT-0026 / 0027's sections, CLI-PQC-0017, `docs/clients/pqchat-core.md`, with test names and the measured rows; decisions status lines; `docs/audit/INDEX.md` (the PqChat units UNAUDITED at the round's commit); the `step \| commit \| rc \| counts` summary under `runs/` | `docs_check.py check`, `paths`, `test_docs_check.py` |
 | P10 | The round's matrix, once, on the reviewed tree: every forge directory at the default set, the set-sensitive tests and `modules` at the other three sets, the size gate, node tests, clippy and e2e, clientkeys, `ua-rs`, the SDK, `pqchat-core`, the bindings, `pqvault-core` (still refusing 1), the vectors' `--check`, `format.sh --check` over every language, docs | the summary names the SHA |
 | P11 | Deploy, on the owner's word: a new `PqChat` release in the factory's catalogue on the test-only chains; the node's rows drop the old selectors, so sessions of the release deployed today are no longer relayable (test-only chains: no migration); Blockscout verification of every new module | the deploy e2e; the verification completeness check |
 

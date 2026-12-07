@@ -47,7 +47,7 @@ struct Oracles {
     wire_polys: Vec<Poly>,
     pub_inp_poly: Poly,
     prod_perm_poly: Poly,
-    /// The commit-and-prove columns `π_k`, in ZAP-64's order.
+    /// The commit-and-prove columns `π_k`, in ZAP-0064's order.
     cp_polys: CpPolys,
 }
 
@@ -70,7 +70,7 @@ impl std::ops::Deref for CpPolys {
     }
 }
 
-/// Condition 2 (ZAP-38): a committed row is no public-input row, inside the domain, and the rows are distinct.
+/// Condition 2 (ZAP-0038): a committed row is no public-input row, inside the domain, and the rows are distinct.
 fn check_rows(rows: &[u32], num_inputs: usize, n: usize) -> Result<(), PlonkError> {
     let bad = rows
         .iter()
@@ -86,7 +86,7 @@ fn check_rows(rows: &[u32], num_inputs: usize, n: usize) -> Result<(), PlonkErro
 }
 
 /// Upstream `PlonkKzgSnark::preprocess`, TurboPlonk only, with the committed rows `j_k` and their bases pinned in the
-/// key (ZAP-38).
+/// key (ZAP-0038).
 pub(crate) fn preprocess(
     srs: &UnivariateUniversalParams<Bls12_381>,
     c: &PlonkCircuit<Fr>,
@@ -211,7 +211,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         .collect();
     wires.iter().for_each(|w| t.g1(w));
 
-    // The commit-and-prove columns (ZAP-38): two fresh blinders each; `cCp_k` absorbed after the wires, before β (C-6).
+    // The commit-and-prove columns (ZAP-0038): two fresh blinders each; `cCp_k` absorbed after the wires, before β (C-6).
     let mut cp_polys = CpPolys(Vec::with_capacity(committed.len()));
     let mut openings = zeroize::Zeroizing::new(Vec::with_capacity(committed.len()));
     for (k, x) in committed.iter().enumerate() {
@@ -315,7 +315,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
 }
 
 /// Split the quotient `t` into `k` pieces `t = Σ_i X^{i·(n+2)}·t_i` and mask them (upstream
-/// `split_quotient_polynomial`, unchanged; ZAP-35): every piece but the last gets a fresh `b_i·X^(n+2)`, and every
+/// `split_quotient_polynomial`, unchanged; ZAP-0035): every piece but the last gets a fresh `b_i·X^(n+2)`, and every
 /// piece but the first, the last included, subtracts the preceding `b_i` from its constant coefficient.
 pub(crate) fn split_quotient<R: CryptoRng + RngCore>(
     rng: &mut R,
@@ -432,7 +432,7 @@ impl Prover {
         let sigmas: Vec<Vec<Fr>> = pk.sigmas.iter().map(fft).collect();
         let wires: Vec<Vec<Fr>> = o.wire_polys.iter().map(fft).collect();
         let z = fft(&o.prod_perm_poly);
-        // the public-input polynomial plus every commit-and-prove column (ZAP-38 condition 1), summed into one
+        // the public-input polynomial plus every commit-and-prove column (ZAP-0038 condition 1), summed into one
         // buffer sized once and wiped on drop: no copy of a column (its r_0, r_1) outlives it (review CX4 C-1)
         let pi = sum_wiped(
             std::iter::once((&o.pub_inp_poly, Fr::one()))
@@ -509,7 +509,7 @@ impl Prover {
         let mut polys = vec![lin_poly];
         polys.extend(o.wire_polys.iter());
         polys.extend(pk.sigmas.iter().take(pk.sigmas.len() - 1));
-        // each π_k under v^10, v^11 (ZAP-38)
+        // each π_k under v^10, v^11 (ZAP-0038)
         if batch_cp {
             polys.extend(o.cp_polys.iter());
         }

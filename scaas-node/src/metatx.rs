@@ -1,5 +1,5 @@
 //! Wire format (strings, as clients and the gateway send them) ↔ the two signed structs, and their canonical digests
-//! (CTR-MTX-15): `MetaTransaction` (`struct = "call"`, an allowlisted self-call) and `MetaTransfer`
+//! (CTR-MTX-0015): `MetaTransaction` (`struct = "call"`, an allowlisted self-call) and `MetaTransfer`
 //! (`struct = "transfer"`, a token transfer or payment), one lane space, in the salted domain
 //! `(name, version, chainId, contract, salt = chain_uid)`. Canonical zeroing is `MetaTxLib.canon` bit for bit.
 use std::str::FromStr;
@@ -18,7 +18,7 @@ pub const MODE_RESTRICT_FEE_RECIPIENT: u32 = 0x02;
 pub const MODE_FEE_MASK: u32 = 0xF0;
 pub const MODE_KNOWN_MASK: u32 = 0xF3;
 
-/// pay-meta-tax spec §3.1 (CTR-MTX-26 Change), plan T83 (owner 2026-11-09): `metaPayId(m) = keccak256("scaas.pay.meta.v3" ‖
+/// pay-meta-tax spec §3.1 (CTR-MTX-0026 Change), plan T83 (owner 2026-11-09): `metaPayId(m) = keccak256("scaas.pay.meta.v3" ‖
 /// salt ‖ keccak256(abi.encode(bytes32 payNo, bool save, uint16 schema, bytes body)))`. The v2 form (`string payNo`) is in
 /// `legacy/ua-mtx-merge/t83/metatx.rs`, the old `(salt, meta)` form in `legacy/ua-mtx-merge/3e/metatx.rs`; the non-EVM
 /// adapters keep their own until their family round (spec §8).
@@ -44,12 +44,12 @@ pub fn check_pay_meta(m: &crate::abi::PayMeta) -> Result<()> {
     Ok(())
 }
 
-/// CTR-MTX-10: `payLane(payId) = uint256(keccak256("scaas.pay.lane" ‖ payId))`.
+/// CTR-MTX-0010: `payLane(payId) = uint256(keccak256("scaas.pay.lane" ‖ payId))`.
 pub fn pay_lane(p: &B256) -> U256 {
     U256::from_be_bytes(keccak256([&b"scaas.pay.lane"[..], p.as_slice()].concat()).0)
 }
 
-/// CTR-MTX-27: `relayRef(target, callData) = keccak256("scaas.relayfee" ‖ uint256 chainid ‖ target ‖ keccak256(callData))`.
+/// CTR-MTX-0027: `relayRef(target, callData) = keccak256("scaas.relayfee" ‖ uint256 chainid ‖ target ‖ keccak256(callData))`.
 pub fn relay_ref(chain_id: u64, target: Address, call: &[u8]) -> B256 {
     keccak256(
         [
@@ -94,7 +94,7 @@ pub struct WireMetaTransfer {
     pub fee_recipient: String,
 }
 
-/// EIP-712 domain of a SCaaS contract; `salt` is the chain's `chain_uid` (NET-ALL-22), never optional.
+/// EIP-712 domain of a SCaaS contract; `salt` is the chain's `chain_uid` (NET-ALL-0022), never optional.
 #[derive(Debug, Clone)]
 pub struct Domain {
     pub name: String,
@@ -467,7 +467,7 @@ impl WireMetaTransfer {
     }
 }
 
-/// One signed meta-transaction on ids (CTR-UA-26, CTR-MTX-30), either struct: `UAMetaTransaction` (`struct = call`, a
+/// One signed meta-transaction on ids (CTR-UA-0026, CTR-MTX-0030), either struct: `UAMetaTransaction` (`struct = call`, a
 /// self-call on the contract's allowlist: `_uaAllowed` for a derived id, `_mtxRule` for a native one) or `UAMetaTransfer`
 /// (`struct = transfer`), on the one nonce map of the token, digest `mtxDigest` / `mtxTransferDigest` in the token's salted
 /// domain. A native id (an address zero-padded) signs with its own key, no registry (ua-mtx-merge C).
@@ -839,7 +839,7 @@ mod tests {
         assert_eq!(Mtx::from_wire(Some(kind), &w).unwrap(), call());
     }
 
-    /// `ua_metatx` (CTR-UA-26): the node's UA digests are the clientkeys vectors' (`vectors/ua/metatx3.json`, every
+    /// `ua_metatx` (CTR-UA-0026): the node's UA digests are the clientkeys vectors' (`vectors/ua/metatx3.json`, every
     /// signer kind, both structs), the wire round-trips, and the relayed calldata decodes back to its struct.
     #[test]
     fn ua_digests_match_the_metatx3_vectors() {

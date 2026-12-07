@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! TON Center v3 (spec §5.3 ton row, plan T22) on the family client: a GET with its query and a JSON POST under `/api/v3/`,
 //! an answer other than 2xx as `FamilyError::Status` with its text, and the head (`masterchainInfo`'s last seqno) for the
-//! failover's floor. TON Center names no network: endpoint 0 is this network by the chain profile constant (NET-ALL-22, CLI-RPC-03),
+//! failover's floor. TON Center names no network: endpoint 0 is this network by the chain profile constant (NET-ALL-0022, CLI-RPC-0003),
 //! and a later endpoint is when its masterchain block at the last seqno endpoint 0 showed has endpoint 0's root hash (T24.6,
 //! owner 2026-11-18). Get-method stacks, BOCs and transactions are the caller's to read. Reads pinned to one masterchain seqno
 //! (rpc T24.ton-seqno): [`Ton::run_get_at`] and [`Ton::account_at`] on TON Center's `/api/v2/` paths of the same endpoints
 //! (v3's `runGetMethod` and `walletInformation` take no seqno), each answer naming that block; the stack's cells through the
 //! bounded [`crate::boc`] reader.
 //!
-//! The network's identity (chain-uid-derived T7b, NET-ALL-22): set with [`Ton::with_zero_state`] (the SDK's chain profile; the
+//! The network's identity (chain-uid-derived T7b, NET-ALL-0022): set with [`Ton::with_zero_state`] (the SDK's chain profile; the
 //! node sets none), every endpoint, endpoint 0 included, is first compared by its masterchain zero state, v2
 //! `getMasterchainInfo` → `init` (root hash, file hash; v3's `masterchainInfo` carries no `init`): another zero state is
 //! another network. An endpoint that serves no v2 (404, as the local shim) keeps the rule above; another status leaves the
@@ -173,7 +173,7 @@ impl Ton {
 
 impl Probe for Ton {
     type Hash = String;
-    /// With a zero state configured, first: an endpoint serving another is another network (dropped). Then endpoint 0: the chain profile constant (NET-ALL-22: TON Center exposes no network id, the configured list names the network).
+    /// With a zero state configured, first: an endpoint serving another is another network (dropped). Then endpoint 0: the chain profile constant (NET-ALL-0022: TON Center exposes no network id, the configured list names the network).
     /// A later endpoint: its masterchain block at endpoint 0's last seen seqno has endpoint 0's root hash (T24.6); none seen
     /// yet, or its block unreadable: unread (skipped, asked again); another hash: another network (dropped).
     async fn same_chain(&self, i: usize, d: Option<Instant>) -> Result<bool, EndpointFailure> {

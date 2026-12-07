@@ -5,7 +5,7 @@ contract of its deploy plan (deploy.sh's dry-run file broadcast/Deploy.s.sol/<ch
 note's deploy rows: libraries, verifiers, registry trio, router, factory, releases), its release list (RELEASES_JSON) and
 its deployments json (DEPLOY_JSON), each under its groups.json label; a token kind's body module (e.g. NormalTokenP)
 under its kind's label, so a traced DELEGATECALL into it counts for the kind. Both books named by the chain's key
-(deployments/<key>.json, NET-EVM-13; matrix.sh sets them), their headers checked.
+(deployments/<key>.json, NET-EVM-0013; matrix.sh sets them), their headers checked.
   DEPLOY_JSON=… RELEASES_JSON=… [PLAN=…] [NOTE=…] python3 -I script/onchain/basebook.py <net>
 (the SCaaS testnet: NOTE=runs/2026-11-10-ua-mtx-merge-t66b-step5-7622.txt, the Step 5 deploy rows)"""
 

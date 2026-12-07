@@ -17,7 +17,7 @@ public class SubmitQuote {
      */
     private long gasLimit;
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
      * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
      * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
      * as the base; 0 on the gateway path

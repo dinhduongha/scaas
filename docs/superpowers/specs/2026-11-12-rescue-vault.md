@@ -1,7 +1,7 @@
 # RescueVault: the dev rescue destination becomes a two-role contract wallet — design
 
 **Status:** BUILT on branch `ua-mtx-rescue-vault` (from `ua-mtx-fix2-contracts` at `202a05a9`), **UNAUDITED**. Recorded in
-`decisions.md` as a Change of [CTR-GOV-25](../../decisions.md#CTR-GOV-25) (owner: yes). Code `smartcontracts/evm/src/governance/RescueVault.sol`,
+`decisions.md` as a Change of [CTR-GOV-0025](../../decisions/CTR-GOV-0025.md) (owner: yes). Code `smartcontracts/evm/src/governance/RescueVault.sol`,
 tests `smartcontracts/evm/test/governance/RescueVault.t.sol`, deploy `smartcontracts/evm/script/DeployRescueVault.s.sol`.
 
 ## 1. Owner rulings (2026-11-12)
@@ -66,7 +66,7 @@ caller's call, whose `to` is ignored).
 
 The admin never receives and cannot direct funds: its `withdraw` is a stranger's and pays the rescuer. It becomes a rescuer only
 by setting its own address as `rescuer`. The rescuer directing funds to `to` must not be an EIP-7702 designator
-(`CallerDelegated(rescuer)`, the `SigCheck.requireNotDelegated` rule of CTR-UA-24: an EOA runs no code); every call that pays the
+(`CallerDelegated(rescuer)`, the `SigCheck.requireNotDelegated` rule of CTR-UA-0024: an EOA runs no code); every call that pays the
 rescuer is open to anyone, so it needs no such check. The native coin is sent by `Address.sendValue` and refused to a designator
 destination (`ToInvalid(dest)`), as `RescueLib.send` refuses it; an ERC-20 goes by `safeTransfer` to any destination.
 `Withdrawn(token, dest, amount, msg.sender)`. A re-entry finds only the same rule.
@@ -112,7 +112,7 @@ they hold.
 
 Init code = `type(RescueVault).creationCode ‖ abi.encode(bytes32(uint256(uint160(0xc2c7d325ab26063a7e6b0385a829b97f92902788))),
 0x0389f77E846ff687d44db57bcC9DCB55dd6f4131)`, salt `keccak256("scaas.rescue-vault.v1")`, deployer
-`0x4e59b44847b379578588920ca78fbf26c0b4956c` (NET-EVM-05): `0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: the
+`0x4e59b44847b379578588920ca78fbf26c0b4956c` (NET-EVM-0005): `0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: the
 first admin `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C` -> `0xc2c7d325ab26063a7e6b0385a829b97f92902788`, same creation code, salt
 and rescuer; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29, a one-time exception: the vault rebuilt with solc 0.8.38 and OpenZeppelin 5.7.0, whose code it changes, 3,469 -> 3,400 B without the metadata; same salt, admin and rescuer; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`, and before that `0xE20dddfC…dF34` with ERC-5267 fields `0x0d`, a wrong field
 set: chainId instead of version; never deployed, Fable fix2 V-1). The init code holds no
@@ -130,7 +130,7 @@ two constructor arguments; keccak `0x98109de3…c37bc9c0`; before 2026-12-03 `0x
 2026-11-29 init code is kept as `smartcontracts/evm/legacy/rescue-vault-admin/rescue-vault-init.f687.hex`), and the deploy script sends those bytes, never a fresh compile: a later
 compiler, OpenZeppelin commit or setting cannot move the address. The committed artifact is the deployed vault; it was built
 with the Solidity metadata hash. The repository's `bytecode_hash = "none"` (code-format F2, 2026-11-18) applies to today's
-compile only (owner 2026-11-19, [CTR-GOV-25](../../decisions.md#CTR-GOV-25)'s Change, option (a)): `test_addressIsTheConstant`
+compile only (owner 2026-11-19, [CTR-GOV-0025](../../decisions/CTR-GOV-0025.md)'s Change, option (a)): `test_addressIsTheConstant`
 pins the artifact's keccak and its CREATE2 address against `RescueLib.SCAAS_DEV_RESCUE` and deploys it;
 `test_artifactIsTheSource` compares the deployed runtime with today's compiled runtime with the trailing CBOR metadata removed,
 exact on every other byte (`test_artifactCompareCatchesOneByte`: one changed opcode byte fails it), so every behaviour test of
@@ -141,7 +141,7 @@ constant (a new address).
 
 ## 3. Constant and pins
 
-`RescueLib.SCAAS_DEV_RESCUE` = the computed vault address (decisions.md CTR-GOV-25 Change). Every contract that embeds `RescueLib`
+`RescueLib.SCAAS_DEV_RESCUE` = the computed vault address (decisions.md CTR-GOV-0025 Change). Every contract that embeds `RescueLib`
 moves its code and metadata hash, so CREATE2 addresses and code-hash pins move, listed old → new in the commit. Sizes do not move
 (one 20-byte constant for another).
 
@@ -165,7 +165,7 @@ moves its code and metadata hash, so CREATE2 addresses and code-hash pins move, 
 - **R3 — equivocation by a current admin.** Two different signed operations for the same `seq` split the chains. Admins sign
   exactly one operation per `seq` and publish it in the admin log (§5) before submitting it anywhere.
 - **R4 — no deployer.** A chain without the deterministic deployer at `0x4e59…` cannot hold the vault; funds rescued there are
-  stuck until the deployer is placed (its keyless transaction needs pre-EIP-155 support). NET-EVM-05 already requires it.
+  stuck until the deployer is placed (its keyless transaction needs pre-EIP-155 support). NET-EVM-0005 already requires it.
 - **R5 — a lost admin key** freezes the rescuer on every chain (no recovery path, by design); the rescuer still withdraws.
 - **R6 — reproducibility** is not needed to deploy (the init code is committed, §2.3); rebuilding it to check the artifact needs
   solc 0.8.37 and the pinned OpenZeppelin commit, both pinned in the repo.

@@ -17,7 +17,7 @@ settled by (b) in this form, replacing "(b) asked for the next `PqChat` release"
 2. `pqchat-core` gets the option `require_signed_records`: on, a home whose setting is `none` is refused (read under trusted
    reads); on an `sstore2` home the author's `UASig` over the rebuilt EIP-712 digest of every control-plane record it uses
    (`sealedInfo` included) is verified before the record is trusted. The default is a controller call.
-3. (d) as an option: the SDK and `pqchat-core` expose strict majority (CLI-RPC-05/06) for PqChat's control-plane reads; never
+3. (d) as an option: the SDK and `pqchat-core` expose strict majority (CLI-RPC-0005/0006) for PqChat's control-plane reads; never
    forced.
 
 **Goal:** the contract change, the factory and catalogue path, the node's rows, the vectors and every reader, in one round.
@@ -52,7 +52,7 @@ out: they are public, choose no key or epoch, and live in the body module; an ow
 - **Default `sstore2`:** every tool that creates an instance passes 2 unless told otherwise: the deploy scripts, clientkeys'
   `instanceInitCall`, the node's named config (`args.config.sigStore`, absent = 2), the tests' helpers.
 
-### 1.3 Storage (CTR-CHAT-05)
+### 1.3 Storage (CTR-CHAT-0005)
 
 - The setting: `uint8 sigStore` packed after `initialized` in the namespace's slot +1 (byte 1). Every signed session write
   (`createSession`, `rekey`, `leave`, `remove`, `postMessage`) reads it (one cold `SLOAD`, both modes).
@@ -98,7 +98,7 @@ cap). Owner question (§4).
 | clientkeys `src/pqchat.js` | `recordBlob(name, s, sig, sigStore)` (the `sstore2` form), `SIG_STORE`; `src/factory.js` `instanceInitCall` for class 3 takes `{owner, sigStore}` (absent: 2), class 4 unchanged |
 | vectors `smartcontracts/vectors/pqchat/records.json` | `sigStore` modes; every session, epoch, leave, remove and message row gains `uaSig`, `sigHash`, `blob` (`none`) and `blobSigned` (`sstore2`); `vectors/factory/create_config.json` `instance` gains `config.sigStore` and its `initCall` |
 | `ua-rs` `wallet::pqchat::verify` | unchanged code; a test verifies every row's `uaSig` and refuses each with one field changed (`sealedInfo` included) |
-| `scaas-rpc` | `EvmPool::read_at_block_agreed`: the agreed read (CLI-RPC-05) on request, whatever the list's policy; one endpoint: `Argument` |
+| `scaas-rpc` | `EvmPool::read_at_block_agreed`: the agreed read (CLI-RPC-0005) on request, whatever the list's policy; one endpoint: `Argument` |
 | `scaas-sdk` | `AppCore::read_app_agreed` (new file `app_core/agreed.rs`): `read_app` under strict majority, the read's own option |
 | `pqchat-core` | `PqChatConfig.require_signed_records`, `PqChatConfig.agreed_reads`; the setting pinned per instance; signatures verified on `sstore2` homes (session, epoch, the parent's leaves and removals, posted messages); a `none` home refused when required; `abi.json` regenerated |
 | node `typed.rs` | `INSTANCE_CONFIGS` `PqChat initialize(bytes32 owner,uint8 sigStore)`, `args.config.sigStore` (absent 2; else 0 or 2); the `TYPED` / `PLAIN` rows are unchanged (no write's arguments change) |
@@ -130,7 +130,7 @@ excluded, as in `PqChatGas.t.sol`); `leave`, `remove` and `postMessage` at both 
 | S2 | Factory and catalogue path: deploy scripts, `selector_audit.json`, the node's named config (red first) | `cargo test` / clippy in `scaas-node`; `GovDeploy`, `CreateConfigKat`, `SelectorAudit` |
 | S3 | Vectors: clientkeys first (red), regenerate `smartcontracts/vectors/pqchat/` and the `create_config.json` row; forge reads the new rows | `npm test`; `ck-vectors` (regenerated tree equal); `PqChatTypes.t.sol` |
 | S4 | Readers: `ua-rs` vector test, `scaas-rpc` agreed read, SDK `read_app_agreed`, `pqchat-core` options (red first, mutants) | `ua-test`, `rpc` tests, `sdk-test`, `pqc-test`, `pqc-clippy`, `pqc-reads`, `pqc-chain`; mutants |
-| S5 | Docs: CTR-CHAT-05 and CTR-CHAT-23; CLI-PQC-07 / -13 and CLI-PQC-15 / -16; spec O11 decided and the threat row; decisions entries | `docs_check.py check` at 0 errors |
+| S5 | Docs: CTR-CHAT-0005 and CTR-CHAT-0023; CLI-PQC-0007 / -0013 and CLI-PQC-0015 / -0016; spec O11 decided and the threat row; decisions entries | `docs_check.py check` at 0 errors |
 
 ## 4. Owner questions
 

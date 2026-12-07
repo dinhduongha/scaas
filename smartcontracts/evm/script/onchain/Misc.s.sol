@@ -41,7 +41,7 @@ import {VmSafe} from "forge-std/Vm.sol";
 ///         (3) a MandateWallet on a kind-0 token of the Step 5 factory, every entry direct and relayed; (4) the reference
 ///         service (RefServiceEscrow) on a kind-0 and a regulated kind-8 token of the Step 5 factory: deposit, note,
 ///         release. Test key 1 signs and owns, key 2 is the mandate's delegate, key 3 relays. Negatives by eth_call after
-///         the broadcast (`_neg`). Not here: setKemKey (a KEM key is an ML-DSA / FN-DSA holder's, CTR-UA-32: no
+///         the broadcast (`_neg`). Not here: setKemKey (a KEM key is an ML-DSA / FN-DSA holder's, CTR-UA-0032: no
 ///         signer of those kinds in Solidity; here only its refusal on a secp256k1 UA), setPqzKey / storePqzPop (the PQ
 ///         node's run). UNAUDITED.
 contract Misc is OnchainBase {
@@ -55,7 +55,7 @@ contract Misc is OnchainBase {
     ///      (seen on the local copy: `mtxRevokeMandate` out of gas at 118,611, `eth_estimateGas` 126,858). An explicit call
     ///      gas is the transaction's limit.
     uint256 internal constant REFUND_GAS = 1_000_000;
-    /// @dev The SCaaSDex release (`deployDexImplementation`): at most 60 M asked (NET-EVM-11).
+    /// @dev The SCaaSDex release (`deployDexImplementation`): at most 60 M asked (NET-EVM-0011).
     uint256 internal constant DEX_RELEASE_GAS = 59_000_000;
 
     IUARegistry reg;
@@ -143,7 +143,7 @@ contract Misc is OnchainBase {
         vm.broadcast(k1);
         u1 = reg.register(UAKinds.SECP256K1, kd, none, pop, "");
         require(u1 == ua, "secp UA id");
-        // setKemKey: a KEM key is for ML-DSA / FN-DSA holders only (CTR-UA-32); a secp256k1 UA's signed version 1 is refused
+        // setKemKey: a KEM key is for ML-DSA / FN-DSA holders only (CTR-UA-0032); a secp256k1 UA's signed version 1 is refused
         (IUARegistry.KemKey memory kem, bytes memory kemPk) = _kem(_salt("kem-1"));
         IUARegistry.UASig memory sig;
         sig.signature = _ecdsa(
@@ -273,7 +273,7 @@ contract Misc is OnchainBase {
     }
 
     /// @dev An msig of a native id (key 2) and the secp256k1 UA, threshold 1: neither is a PQ kind, so the registration has
-    ///      no PoP (CTR-UA-37) and each member accepts by `acceptMembership`. `up` (the P-256 UA) is unused as a member.
+    ///      no PoP (CTR-UA-0037) and each member accepts by `acceptMembership`. `up` (the P-256 UA) is unused as a member.
     function _msig(bytes32 up) internal {
         up;
         IUARegistry.MsigStructure memory st;
@@ -428,7 +428,7 @@ contract Misc is OnchainBase {
 
     // ------------------------------------------------------------------ (2b) f2's admin an msig: every op through the router
 
-    /// @dev Round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §7 "Matrix"): f2's admin moves from key 1's native id to
+    /// @dev Round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §7 "Matrix"): f2's admin moves from key 1's native id to
     ///      the `msig` of `_msig` (the two-step transfer, its `mtxAcceptAdmin`); then every admin op of the factory is the
     ///      msig's signed router op (slot 1, the secp256k1 UA), sent by key 3 at fee 0: the three env publishes, the three
     ///      approvals (the token release deployed by key 3 through its approval, the class release likewise; the DEX one
@@ -461,7 +461,7 @@ contract Misc is OnchainBase {
         vm.broadcast(k3);
         address impl = f2.deployTokenImplementation(IOpenFactory.TokenKind.NORMAL, 2, 4, code, implArgs, uid);
         _book(impl, "NormalToken");
-        // CTR-GOV-27 (a release deploy carries the word): the same deploy with a sibling's word, refused by name (control above)
+        // CTR-GOV-0027 (a release deploy carries the word): the same deploy with a sibling's word, refused by name (control above)
         _negData(
             a3,
             address(f2),
@@ -515,7 +515,7 @@ contract Misc is OnchainBase {
     function _entriesRouter() internal {
         address rf = _dep("relay_fee_router");
         address ex = _dep("relay_fee_executor");
-        // CTR-GOV-27: the entries one named struct, signed as the nested EIP-712 `ChainEntries`, then f2's chain word
+        // CTR-GOV-0027: the entries one named struct, signed as the nested EIP-712 `ChainEntries`, then f2's chain word
         IOpenFactory.ChainEntries memory ce = IOpenFactory.ChainEntries(
             rf, rf.codehash, ex.codehash, address(0), bytes32(0), address(0), bytes32(0), address(0), bytes32(0)
         );

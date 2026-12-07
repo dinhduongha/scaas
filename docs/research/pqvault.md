@@ -10,7 +10,7 @@ Research of 2026-11-17 for the owner. Nothing here is built, specified or decide
 revision 4 carries them: decision V2 (`PURPOSE_PQVAULT` in the registry's closed list) is replaced by an open portable app
 namespace in the registry, with PqVault on both paths, portable and chain-bound; decision V11 (an SDK module `pqvault`) is
 replaced by `pqvault-core` as an app core above `scaas-sdk`. See the spec `docs/superpowers/specs/2026-11-17-pqvault.md`
-§3, §4.1, §5.15, §7 and `decisions.md` CTR-UA-45, CTR-PQV-16, CLI-PQV-01. The text below is kept as written.
+§3, §4.1, §5.15, §7 and `decisions.md` CTR-UA-0045, CTR-PQV-0016, CLI-PQV-0001. The text below is kept as written.
 
 **Contents**
 
@@ -59,33 +59,33 @@ replaced by `pqvault-core` as an app core above `scaas-sdk`. See the spec `docs/
 The owner (2026-11-17): PqVault is a kind of thing like the PQ topics, storing data (notes,
 passwords) on chain. A future product of the SCaaS stack:
 contract → `pqvault-core` crate (separate, like `pqchat-core`) → a `scaas-sdk` module → the apps, offered only in
-scaas-app's `scaas` build (it needs a chain and `ua-rs`, [F `docs/decisions.md:9758-9761`, the CLI-UAL-01 Change of
+scaas-app's `scaas` build (it needs a chain and `ua-rs`, [F `docs/decisions.md:9758-9761`, the CLI-UAL-0001 Change of
 2026-11-17]). Research now; build later.
 
 Read for this note: PqChat [F `smartcontracts/evm/src/pqchat/{IPqChat,PqChatTypes,PqChatCore,PqChat,PqChatTopics}.sol`,
 `docs/contracts/pqchat.md`, BUILT on `ua-mtx-merge`, UNAUDITED], the UA-7 spec
 (`docs/superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md`), the topics spec
 (`docs/superpowers/specs/2026-11-07-pqchat-public-topics.md`), `ua-rs` `src/wallet/{kem,seal,aead,derive,vault}.rs`, and
-the rules in `AGENTS.md`, ARCH-POS-13 and ARCH-POS-15.
+the rules in `AGENTS.md`, ARCH-POS-0013 and ARCH-POS-0015.
 
 ## 2. What a password manager needs, mapped to PqChat
 
 | Need | What mature managers do [I, section 9] | PqChat primitive that fits | Gap |
 |---|---|---|---|
-| **Items** (login, secure note, card, identity, SSH key) | typed records, encrypted fields | a signed typed record kept in full in state (CTR-CHAT-05, [F `pqchat.md:188-210`]) | an item type set; it lives in the plaintext JSON (like UA-7 P49 contents [F UA-7 spec §6.4.1]) |
+| **Items** (login, secure note, card, identity, SSH key) | typed records, encrypted fields | a signed typed record kept in full in state (CTR-CHAT-0005, [F `pqchat.md:188-210`]) | an item type set; it lives in the plaintext JSON (like UA-7 P49 contents [F UA-7 spec §6.4.1]) |
 | **Fields** (username, password, URL list, notes, custom fields, TOTP seed) | per-field or whole-item encryption | the whole item as one padded plaintext | none: whole-item encryption is simpler and hides field shapes [I] |
-| **Folders / collections** | per-vault or per-collection key | a session = a key group with epochs and wraps (CTR-CHAT-06..10) | members ≥ 1 for a personal folder (PqChat needs 2 at creation) |
-| **Edit history** | revisions kept a while | topic edits: `version == count + 1`, every version kept, `versionAt` (CTR-CHAT-16, [F `pqchat.md:491-496`]) | an item edit by any writer, not only the original author |
+| **Folders / collections** | per-vault or per-collection key | a session = a key group with epochs and wraps (CTR-CHAT-0006..0010) | members ≥ 1 for a personal folder (PqChat needs 2 at creation) |
+| **Edit history** | revisions kept a while | topic edits: `version == count + 1`, every version kept, `versionAt` (CTR-CHAT-0016, [F `pqchat.md:491-496`]) | an item edit by any writer, not only the original author |
 | **Concurrent edits from two devices** | server merges or last-writer-wins | `seq`/`version == stored + 1` refuses the loser [F `pqchat.md:179-180`] | none: the refusal is the conflict signal; the client merges and retries [I] |
-| **Sharing with people** | vault key wrapped to each member's public key | a wrap per member to the UA KEM key (CTR-CHAT-07, UA-7 §6.2) | none |
+| **Sharing with people** | vault key wrapped to each member's public key | a wrap per member to the UA KEM key (CTR-CHAT-0007, UA-7 §6.2) | none |
 | **Sharing with own devices** | device keys, or the same account key | every device of a UA holds the same seed-derived KEM key [F `kem.rs:6-7`]; linking by `LinkSession` (`scaas/link/v1`, [F `seal.rs:71-73`]) | none (per-device KEM keys stay research, UA-7 §13 [F]) |
-| **Revocation** | remove member; ideally rotate the key | `remove` + a new epoch with a fresh key (CTR-CHAT-20, CTR-CHAT-09) | old versions stay readable to the removed member (section 6) |
+| **Revocation** | remove member; ideally rotate the key | `remove` + a new epoch with a fresh key (CTR-CHAT-0020, CTR-CHAT-0009) | old versions stay readable to the removed member (section 6) |
 | **Search** | local index after decryption | none on chain | client side only; no searchable encryption on chain (it leaks) [I] |
 | **Attachments** | encrypted blobs off the main record | UA-7 `file` content: key and hashes inside the message, the file off chain [F UA-7 spec §6.4.1 `file`] | decision V7 |
 | **TOTP secrets** | a field of the login item, or a separate vault | a field | policy: keeping TOTP seeds apart from passwords keeps one leak from giving both factors [I] |
 | **Autofill** | OS and browser integration | none: a platform matter | Android `AutofillService`, iOS Credential Provider Extension (AuthenticationServices), a browser WebExtension with a native-messaging host; desktop OSes have no common autofill API [I, platform docs by name, not re-checked] |
 | **Passkeys** | many managers now sync WebAuthn credentials | none | storing passkey private keys is a credential-provider integration per platform; out of a first version [I] |
-| **Recovery on a new device** | account login + key | state-only recovery: `sessionsOf`, `epochsOf`, `wrapAt`, then the records (CTR-CHAT-14, [F `pqchat.md:412-440`]) | a `vaultsOf(ua)` and an items index per vault |
+| **Recovery on a new device** | account login + key | state-only recovery: `sessionsOf`, `epochsOf`, `wrapAt`, then the records (CTR-CHAT-0014, [F `pqchat.md:412-440`]) | a `vaultsOf(ua)` and an items index per vault |
 | **Delete** | delete, trash, purge | nothing is removed; edits are new records [F `pqchat.md:58`] | a tombstone version; the UI says the bytes stay (section 6) |
 
 ## 3. Design options
@@ -119,7 +119,7 @@ inside the envelope, in state [F `pqchat.md:391-406`, UA-7 P29].
 
 A factory kind of its own (decision V10). The group part is PqChat's, unchanged in meaning: a vault record is epoch 0
 with admins, members (≥ 1), wrap hashes and an encrypted `sealedInfo` (vault name, icon, settings); `rekey`, `addWraps`,
-`leave`, `remove`, the home-instance slot and nonce bitmaps as CTR-CHAT-04..10 and CTR-CHAT-20. The item part follows
+`leave`, `remove`, the home-instance slot and nonce bitmaps as CTR-CHAT-0004..0010 and CTR-CHAT-0020. The item part follows
 topics: `createItem` and `editItem` records, every version kept, `version == count + 1`, the latest version read from
 state, paged lists per vault and per UA, a bulk read. Detail in section 4.
 
@@ -140,7 +140,7 @@ Items live in a thin contract that reads membership from a `PqChat` instance by 
 - Snapshot: the whole vault re-encrypted as one chained SSTORE2 blob from time to time. A 500-item vault is ≈ 140 KB, ≈
   215 M state gas per snapshot, over a 60 M block [E]: rejected.
 - Off-chain body, on-chain pointer and hash: contradicts the owner's storage on chain and the repository's practice of
-  ciphertext in state (CTR-CHAT-05; the never-lose-ciphertext rule is written for PQZ and Zether, PqChat follows it [F
+  ciphertext in state (CTR-CHAT-0005; the never-lose-ciphertext rule is written for PQZ and Zether, PqChat follows it [F
   `pqchat.md:209-210`]); kept only for attachments (V7).
 
 ### 3.6 Comparison and recommendation
@@ -168,7 +168,7 @@ keccak256("SCaaS PqVault"), keccak256("1")))`, portable like `DS_C` (no chain id
 bytes in every instance, so replicas work) [F pattern `pqchat.md:121-124`]. Purpose `PURPOSE_PQVAULT =
 keccak256("scaas.ua.purpose.pqvault.v1")` if the registry adds it, else `PURPOSE_PQCHAT` (V2).
 
-**Records** (typed EIP-712, every field explicit, no fee, deadline or submitter, as CTR-CHAT-19):
+**Records** (typed EIP-712, every field explicit, no fee, deadline or submitter, as CTR-CHAT-0019):
 
 | Struct | Fields (proposal) | Signed by |
 |---|---|---|
@@ -222,7 +222,7 @@ flowchart TB
 ```
 
 - **UA KEM key** [F `kem.rs:6-8`]: derived from the seed per `(ua, version)`; versions are write-once and never revoked
-  in the registry [F `accounts.md:441`, CTR-UA-32]. Every device of the UA derives the same key.
+  in the registry [F `accounts.md:441`, CTR-UA-0032]. Every device of the UA derives the same key.
 - **Epoch key `K_e`**: random, never derived from the previous one (as PqChat, [F `pqchat.md:346-347`]); wrapped to each
   member as UA-7 §6.2 with the label changed to `"scaas/pqvault/v1/wrap"`: `kek = HKDF(ss, info = label ‖ vaultId ‖
   epochId ‖ member ‖ keyId ‖ 0x01 ‖ kemPkHash)`, `sealedKey = AES-256-GCM(kek, 0^96, K_e, aad)` [F UA-7 spec §6.2 (line
@@ -256,7 +256,7 @@ flowchart TB
 ### 5.2 Recovery and multi-device
 
 - A new device with the seed: derive the KEM key, then section 4's flow from state alone; no events, no local list (as
-  CTR-CHAT-14). Reads go through an RPC list (ARCH-POS-15, [F `decisions.md:285-300`]): records are signed, so a bad node
+  CTR-CHAT-0014). Reads go through an RPC list (ARCH-POS-0015, [F `decisions.md:285-300`]): records are signed, so a bad node
   cannot forge an item, but it can hide the newest version or a revocation; the client keeps the highest `versionCount`
   seen per item and offers the agreement option [I].
 - Linking a device: the seed moves inside a link container (`scaas/link/v1`, [F `seal.rs:73`]); the device's local cache
@@ -294,16 +294,16 @@ flowchart TB
 
 | Rule | How PqVault meets it [I unless cited] |
 |---|---|
-| Never lose ciphertext | every version in an SSTORE2 blob in state; no hash-only or event-only form (CTR-CHAT-05 [F `pqchat.md:209-210`]); EIP-4444 lets nodes drop old history, so calldata and logs are not storage [F EIP-4444] |
+| Never lose ciphertext | every version in an SSTORE2 blob in state; no hash-only or event-only form (CTR-CHAT-0005 [F `pqchat.md:209-210`]); EIP-4444 lets nodes drop old history, so calldata and logs are not storage [F EIP-4444] |
 | Explicit parameters, typed EIP-712, one entry point per operation | the records of section 4, `ciphertext` the one `bytes` crypto object; `createItem`, `editItem`, and a separate `createItems` if V6 |
-| Every state-changing write relayable, fee 0 too | no fee, deadline or submitter in a record; `msg.sender` never read (as CTR-CHAT-19) |
+| Every state-changing write relayable, fee 0 too | no fee, deadline or submitter in a record; `msg.sender` never read (as CTR-CHAT-0019) |
 | No EIP-7702 | an EOA signs with its own key; nothing delegates |
 | No assumptions about a chain | the chain's code-size limit from `ChainEnv`, at least 24,576 B [F `PqChatCore.sol:17-18,101-106`]; no gas price 0; a client chunks to its chain's limits |
 | One rule on every chain | the same records, ids and checks per family, each in a `pqvault-<family>` round |
 | Contracts immutable, versions in the factory catalogue | a factory class and kind of its own (V10) |
 | Size gate (64 KiB ceiling), EIP-8037, EIP-7825 | ≈ 20–28 KB runtime [E]; every write far under 2^24 regular gas; a batch sized so regular + state fit the block |
-| ARCH-POS-13, no decryption oracle | KEM decapsulation and the one-shot AEAD keyed by it are outside the rule [F `decisions.md:273`]; PqVault still follows UA-7's hygiene [F UA-7 spec line 513]: a client sends nothing back that depends on whether a version written by another member opened or parsed (no error write, no receipt, no auto-repair); the SDK offers no "decrypt these bytes" entry, only "open the item at this chain location"; no node or service decrypts for anyone; a vault never holds a PQZ or Zether key in a form any service applies |
-| ARCH-POS-15, RPC lists | reads by failover by default, the agreement option offered; rollback detection by the highest version seen |
+| ARCH-POS-0013, no decryption oracle | KEM decapsulation and the one-shot AEAD keyed by it are outside the rule [F `decisions.md:273`]; PqVault still follows UA-7's hygiene [F UA-7 spec line 513]: a client sends nothing back that depends on whether a version written by another member opened or parsed (no error write, no receipt, no auto-repair); the SDK offers no "decrypt these bytes" entry, only "open the item at this chain location"; no node or service decrypts for anyone; a vault never holds a PQZ or Zether key in a form any service applies |
+| ARCH-POS-0015, RPC lists | reads by failover by default, the agreement option offered; rollback detection by the highest version seen |
 | The node is open | relaying and indexing are generic rows; the node never holds vault keys |
 
 Further threats [I]:
@@ -389,7 +389,7 @@ Vendor designs as published; not re-checked 2026-11-17, so read every row as [I]
 | Passbolt | OpenPGP: each secret encrypted separately to every user who has access | per-item per-recipient encryption; sharing to N people writes N ciphertexts |
 | LastPass, 2022 incident (vendor notice, December 2022) | encrypted vault backups taken | URLs were not encrypted, so the attacker learned which sites each user had; old accounts with low PBKDF2 counts were open to offline guessing: harvest-now on stolen ciphertext, in miniature |
 | Apple Passwords / iCloud Keychain | end to end per device, shared groups | device-bound keys; Apple-run sync |
-| Lit Protocol | threshold network releases decryption keys when on-chain conditions hold | trust in a node quorum; a release service close to what ARCH-POS-13 forbids for PQZ and Zether keys |
+| Lit Protocol | threshold network releases decryption keys when on-chain conditions hold | trust in a node quorum; a release service close to what ARCH-POS-0013 forbids for PQZ and Zether keys |
 | Oasis Sapphire, Secret Network | confidential contract state inside TEEs | trusts the enclave vendor; encrypted state readable by the TEE |
 | Blockstack / Stacks Gaia, Arweave | user-chosen or permanent storage of encrypted app data, chain for identity | data off the contract; permanence on Arweave mirrors "no deletion" |
 
@@ -403,7 +403,7 @@ state-only recovery and relayer neutrality; its distinct costs are gas and publi
   rounds after PqChat's own rounds [I].
 - **`pqvault-core`** (Rust, separate crate like `pqchat-core`): the item schema (canonical JSON, types, bounds), padding,
   the key schedule of section 5, record building, recovery from state, merge on a version conflict, the local encrypted
-  index for search. It signs nothing itself: every record goes through `ua-rs` (CLI-UAL-01 from `scaas-sdk` down, [F
+  index for search. It signs nothing itself: every record goes through `ua-rs` (CLI-UAL-0001 from `scaas-sdk` down, [F
   `decisions.md:9758-9761`]).
 - **`ua-rs`**: the typed records and their vectors under `smartcontracts/vectors/pqvault/`, the new purpose (V2), the
   wrap label; the KEM and AEAD are already there [F `kem.rs`, `aead.rs`].
@@ -455,8 +455,8 @@ EVM end to end without autofill and without other families: **≈ 10–15 agent-
 Repository (at `d823d61f0`, branch `scaas-sdk`): `smartcontracts/evm/src/pqchat/PqChat.sol`, `PqChatCore.sol`,
 `smartcontracts/evm/src/common/SSTORE2.sol`, `smartcontracts/evm/src/ua/UARegistryCoreLib.sol`,
 `clients/ua-rs/src/wallet/{kem,seal,aead,derive,vault}.rs`, `docs/contracts/pqchat.md`, `docs/contracts/accounts.md`,
-`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-35: SSTORE2 for PQZ proofs dropped, NONE or LOG only, line 1658-1665),
-`docs/decisions.md` (ARCH-POS-13, ARCH-POS-15, CLI-UAL-01), `docs/superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md`,
+`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0035: SSTORE2 for PQZ proofs dropped, NONE or LOG only, line 1658-1665),
+`docs/decisions.md` (ARCH-POS-0013, ARCH-POS-0015, CLI-UAL-0001), `docs/superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md`,
 `docs/superpowers/specs/2026-11-07-pqchat-public-topics.md`, `docs/research/sdk-keys-and-derivation.md`,
 `docs/networks/{solana,near,algorand,soroban}.md`, `docs/research/near-algorand.md`.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Export and import of a whole profile (spec §10.1; CLI-UPR-17, CLI-UPR-18, CLI-UPR-27): [`OpenProfile::export`],
+//! Export and import of a whole profile (spec §10.1; CLI-UPR-0017, CLI-UPR-0018, CLI-UPR-0027): [`OpenProfile::export`],
 //! [`Profiles::import_preview`], [`Profiles::import`]. The file (rows: smartcontracts/vectors/profile/export.json):
 //! `"SCAASPX1" ‖ be32(header_len) ‖ header ‖ chunk_0 ‖ … ‖ chunk_last`, each chunk sealed in `scaas-ua` (`ExportKey`) under
 //! `K_x` from the export passphrase; the payload `be32(len) ‖ label JSON ‖ be32(len) ‖ settings JSON ‖ be16(count) ‖

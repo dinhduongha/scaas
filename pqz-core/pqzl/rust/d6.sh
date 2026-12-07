@@ -53,7 +53,7 @@ fi # a re-run of loop steps only
 # the crate's heap peak per relation and operation (counting allocator; the C side's is the arena peak above)
 r cargo test $C --test memory peak_per_op -- --exact --nocapture >"$D/rust-memory.txt" 2>&1
 # README §5.3: the pqz-ffi path on both backends (ffi_bench, verify through the C ABI): the C backend is the opt-in one
-# (pqzl-c), the Rust backend the default (pqzl-rust, CTR-PQZ-09)
+# (pqzl-c), the Rust backend the default (pqzl-rust, CTR-PQZ-0009)
 (cd ../../ffi && r cargo run $C --no-default-features --features prove,test-hooks,pqzl-c --example ffi_bench 200) >"$D/c-ffi-bench.jsonl" 2>&1
 (cd ../../ffi && r cargo run $C --features prove,test-hooks --example ffi_bench 200) >"$D/rust-ffi-bench.jsonl" 2>&1
 # Task 12, wasm32 op 7 M = 8: both sides with WASM_MAX_LEGS = 8, so the M = 8 rows carry a proof digest on both

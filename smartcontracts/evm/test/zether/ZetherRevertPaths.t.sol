@@ -46,7 +46,7 @@ contract GuardHarness is NormalZetherToken {
 }
 
 /// A fake verifier (review W-B): every proof accepted, the group operations forwarded to an honest verifier, so a token
-/// on it would work until the first forged unshield. It must never be attachable (CTR-ZTH-20).
+/// on it would work until the first forged unshield. It must never be attachable (CTR-ZTH-0020).
 contract AcceptAllVerifier {
     address internal immutable REAL;
 
@@ -93,7 +93,7 @@ contract UnsupportedHereVerifier {
     }
 }
 
-/// A burn verifier of another proof system on the same inner-product verifier (the bn254 one before UA-6, CTR-ZTH-32).
+/// A burn verifier of another proof system on the same inner-product verifier (the bn254 one before UA-6, CTR-ZTH-0032).
 contract OtherSystemBurnVerifier {
     address public immutable innerProduct;
 
@@ -136,7 +136,7 @@ contract UnsupportedNamelessVerifier is UnsupportedHereVerifier {
 
 /// @notice The revert paths of the confidential layer on `NORMAL_ZETHER` (the relaying ones are in `ZetherRelay.t`, the
 ///         underlying ones in `ZetherWrapped.t`): shield, transfer and unshield shapes, the confidential config at
-///         creation, the approve rule on the public side (CTR-TOK-01), the spending authority beside the proof.
+///         creation, the approve rule on the public side (CTR-TOK-0001), the spending authority beside the proof.
 contract ZetherRevertPathsTest is ZetherFixture {
     function setUp() public {
         _deploy(false);
@@ -260,7 +260,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         tok.mtxUnshield(_zBurn(pl, _none()), 10, bytes32(uint256(uint160(address(0xE)))), pr);
         vm.expectRevert(IZetherToken.ProofRejected.selector); // another amount
         tok.mtxUnshield(_zBurn(pl, _none()), 11, bytes32(uint256(uint160(address(0xD)))), pr);
-        // to the token itself: the proof passes, the mint is refused (CTR-MTX-18)
+        // to the token itself: the proof passes, the mint is refused (CTR-MTX-0018)
         (bytes memory pl2, bytes memory pr2) = _proveUnshield(tok, alice, 10, 100, address(tok), _none(), 0);
         vm.expectRevert(IERC20MetaTx.TransferToSelf.selector);
         tok.mtxUnshield(_zBurn(pl2, _none()), 10, bytes32(uint256(uint160(address(tok)))), pr2);
@@ -298,7 +298,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         }
     }
 
-    /// The confidential config at creation (CTR-ZTH-04, -09, -26); the kind's flags (CTR-ZTH-47).
+    /// The confidential config at creation (CTR-ZTH-0004, -0009, -0026); the kind's flags (CTR-ZTH-0047).
     function test_initializeRevertPaths() public {
         IFactoryToken.TokenConfig memory c = _cfg(false, uint256(1) << 40);
         vm.expectRevert(MetaTokenBase.NotFactory.selector);
@@ -371,7 +371,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         assertTrue(good, "control: the right env passes at the sweep's top");
     }
 
-    /// The release's `Env.deps` (plan 5g-Z2, CTR-ZTH-20): four entries with code, a registry, the two verifiers of one
+    /// The release's `Env.deps` (plan 5g-Z2, CTR-ZTH-0020): four entries with code, a registry, the two verifiers of one
     /// proof system, both fixed to the env's inner-product verifier, each in its role; never on Hedera. Chain-neutral
     /// releases (plan T72): the constructor's checks are the release's `validateEnv` (`ZetherLib`), which the factory
     /// calls at every release deployment.
@@ -461,7 +461,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         );
     }
 
-    /// CTR-ZTH-20 / plan 5g-Z2: the creator never names a verifier — the config has no field for it; the factory deploys
+    /// CTR-ZTH-0020 / plan 5g-Z2: the creator never names a verifier — the config has no field for it; the factory deploys
     /// every release with its own env appended, so the verifiers are the code's immutables by construction, and an
     /// unregistered confidential implementation cannot be cloned. A release on another env (a fake verifier that accepts
     /// every proof) can only come from the registrar, the trust root, and is a new version: tokens of version 1 keep
@@ -521,9 +521,9 @@ contract ZetherRevertPathsTest is ZetherFixture {
         ); // T66b: the release's modules pinned
     }
 
-    /// Every proof path goes through the release's verifiers (CTR-ZTH-20): a single and a multi-recipient transfer
+    /// Every proof path goes through the release's verifiers (CTR-ZTH-0020): a single and a multi-recipient transfer
     /// through the transfer verifier, an unshield through the burn verifier, each exactly once, and every range proof
-    /// through the inner-product verifier the two fix, in the one merged check of each op (CTR-ZTH-53).
+    /// through the inner-product verifier the two fix, in the one merged check of each op (CTR-ZTH-0053).
     function test_everyProofPathUsesThePinnedVerifiers() public {
         _fund(tok, alice, 100);
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
@@ -549,7 +549,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         }
     }
 
-    /// The minter never mints shielded value (CTR-ZTH-44): `mint` and the initial supply only add public units.
+    /// The minter never mints shielded value (CTR-ZTH-0044): `mint` and the initial supply only add public units.
     function test_minterMintsPublicUnitsOnly() public {
         IFactoryToken.TokenConfig memory c = _cfg(false, uint256(1) << 40);
         (c.initialSupply, c.initialHolder) = (7 * SCALE, address(0xA77));
@@ -567,7 +567,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         NormalZetherToken(address(tok)).mint(address(0xBAD), 1, EnvKit.codeUidOf(address(tok)));
     }
 
-    /// CTR-TOK-01 (MT-3) on the public side of a Zether token: only contracts grant and spend allowances.
+    /// CTR-TOK-0001 (MT-3) on the public side of a Zether token: only contracts grant and spend allowances.
     function test_contractOnlyAllowance() public {
         vm.prank(address(0xE0A));
         vm.expectRevert(abi.encodeWithSelector(IERC20MetaTx.CallerNotContract.selector, address(0xE0A)));
@@ -606,7 +606,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         ver.g1Msm(bytes.concat(g, g), new uint256[](1)); // msm: pts ≠ k·128
     }
 
-    /// ERC-7201 `scaas.zether` (CTR-TOK-24): where an indexer reads the verifier, the scale, `totalShielded`.
+    /// ERC-7201 `scaas.zether` (CTR-TOK-0024): where an indexer reads the verifier, the scale, `totalShielded`.
     function test_zetherNamespaceSlot() public {
         _fund(tok, alice, 30);
         bytes32 ns = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
@@ -629,7 +629,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         assertEq(uint64(uint256(vm.load(address(tok), bytes32(uint256(a) + 4))) >> 64), 1, "pendingSeq");
     }
 
-    /// Owner ruling 2026-10-31 (CTR-ZTH-02 superseded): classical Zether is open on every chain. On the SCaaS testnet
+    /// Owner ruling 2026-10-31 (CTR-ZTH-0002 superseded): classical Zether is open on every chain. On the SCaaS testnet
     /// 22779 and the mainnet 22777 the whole stack deploys (the verifiers, the `zether-bls12381` UA verifier, the
     /// release, a token through the factory's enabled kind) and a shield, roll-over and transfer go through.
     function test_openOnTestnetAndMainnet() public {
@@ -648,7 +648,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         }
     }
 
-    /// Provenance (CTR-TOK-17): the kind, the factory's record, the immutables, the curve, the parameters.
+    /// Provenance (CTR-TOK-0017): the kind, the factory's record, the immutables, the curve, the parameters.
     function test_provenanceRecorded() public view {
         assertEq(address(tok.verifier()), address(ver));
         assertEq(tok.registry(), address(reg));

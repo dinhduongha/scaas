@@ -4,28 +4,28 @@ A mandate lets a delegate pay from a payer's own wallet within limits the chain 
 to approved payees, until an expiry, revocable at any time. It is a payment authority, not an account: the payer keeps
 its own account ([accounts.md](accounts.md)) and the funds sit in its `MandateWallet`. Status: **BUILT**
 (`smartcontracts/evm/src/wallet/`; the typed-struct wallet of P4 is in `legacy/p4/`). Since the `ua*` / `mtx*` merge
-([CTR-MTX-30](metatx.md#CTR-MTX-30)) the wallet is on `UAMetaTxBase`, its ids are `bytes32` and each operation has
-one signed entry ([CTR-ACC-12](#CTR-ACC-12)): **BUILT** on branch `ua-mtx-merge` (T3b), UNAUDITED; the address-only
+([CTR-MTX-0030](metatx.md#CTR-MTX-0030)) the wallet is on `UAMetaTxBase`, its ids are `bytes32` and each operation has
+one signed entry ([CTR-ACC-0012](#CTR-ACC-0012)): **BUILT** on branch `ua-mtx-merge` (T3b), UNAUDITED; the address-only
 wallet and its flat builders are in `smartcontracts/evm/legacy/ua-mtx-merge/`.
 
 ## <a id="mandatewallet"></a>1. `MandateWallet`
 
 <a id="mandatewallet"></a>
-<a id="CTR-ACC-06"></a>**CTR-ACC-06** — **Delegated payment uses a dedicated `MandateWallet`, never an allowance.** One
-smart wallet per payer, owned by the payer (an EOA's padded address or a derived UA, [CTR-ACC-12](#CTR-ACC-12)): it holds the funds (the payer deposits into it), implements ERC-1271
+<a id="CTR-ACC-0006"></a>**CTR-ACC-0006** — **Delegated payment uses a dedicated `MandateWallet`, never an allowance.** One
+smart wallet per payer, owned by the payer (an EOA's padded address or a derived UA, [CTR-ACC-0012](#CTR-ACC-0012)): it holds the funds (the payer deposits into it), implements ERC-1271
 for its owner (so the owner can still pay by hand from it with a meta-tx, ECDSA owners), and stores per-token mandates
 `{delegate, expiry, periodSeconds, periodStart, maxPerPayment, maxPerPeriod, spentInPeriod}` plus allowed payees. The
 owner sets the payees — the partner's approved receiving addresses. The wallet is a `UAMetaTxBase` contract
-([CTR-MTX-22](metatx.md#CTR-MTX-22)): every signed action is a named `UA<Op>` entry or a `UAMetaTransaction` self-call,
+([CTR-MTX-0022](metatx.md#CTR-MTX-0022)): every signed action is a named `UA<Op>` entry or a `UAMetaTransaction` self-call,
 fee mode `NONE`. The delegate signs `UAPayUnderMandate(bytes32 from, address token, bytes32 payee, uint256 amount,
 bytes32 entryRef, uint64 epoch, …envelope)`; the function checks on chain `_subject() == mandate.delegate`, `epoch == epoch[token]` (`StaleEpoch`), not revoked, not expired, payee allowed, ≤ the per-payment
 cap, ≤ the per-period cap and `entryRef` unused (it stays the payment reference and single-use per wallet), then pays
 through `IERC20Payment.payWithFee(to, amount, NONE, 0, 0, entryRef)` (a native payee) or `payWithFeeToUA` (a derived one,
-[CTR-UA-28](accounts.md#CTR-UA-28)) — the direct payment path, `msg.sender` = the wallet — no allowance. Kill switch: `revoke(token)` by the owner (directly or signed with
+[CTR-UA-0028](accounts.md#CTR-UA-0028)) — the direct payment path, `msg.sender` = the wallet — no allowance. Kill switch: `revoke(token)` by the owner (directly or signed with
 `from` = the owner), or `revoke(token, epoch)` signed by the delegate (so a platform revokes at once through a relayer,
-[CTR-ACC-07](#CTR-ACC-07)).
+[CTR-ACC-0007](#CTR-ACC-0007)).
 
-**Signed entries (the merge, [CTR-ACC-12](#CTR-ACC-12)).** One signed entry per operation, each over its own struct
+**Signed entries (the merge, [CTR-ACC-0012](#CTR-ACC-0012)).** One signed entry per operation, each over its own struct
 in the wallet's domain, `mtx<Op>(MetaTxLib.UAEnvelope e, <the operation's parameters, bytes32 ids>, IUARegistry.UASig auth)`:
 the owner's `mtxSetMandate` (`UASetMandate`), `mtxSetPayee` (`UASetPayee`), `mtxRevokeMandate` (`UARevokeMandate`) and
 `mtxExecute(e, target, value, data, auth)` (`UAExecute`, `data` signed as its hash); the delegate's
@@ -36,7 +36,7 @@ them on `mandatePayLane(entryRef) = uint256(keccak256("scaas.mandate.pay" ‖ en
 `abi.encodePacked`, the epoch 8 bytes); `refUsed` and `epoch` stop a second signature for the same payment or revoke.
 From `UAMetaTxBase`: the generic `mtxExecute(UAMetaTransaction, UASig)` / `mtxBatch` and the ordered `mtxCancelNonce`.
 `executeMetaTransaction` refuses every call (`MtxSelectorNotAllowed`, MD-11 (b) in
-[CTR-MTX-30](metatx.md#CTR-MTX-30)): the EIP-1776 alias is the token's exception. The flat builders of P4
+[CTR-MTX-0030](metatx.md#CTR-MTX-0030)): the EIP-1776 alias is the token's exception. The flat builders of P4
 (`mtxPayUnderMandate(token, payee, amount, entryRef, epoch, validUntil, sig)`, `mtxRevoke`, `mtxExecuteAsOwner`, Hedera's
 `mtxExecuteAsOwnerRaw`) and `mandate_pay_kat.json` / `mandate_revoke_kat.json` are in `legacy/ua-mtx-merge/` (MD-11 (a),
 owner 2026-11-05). `PaidUnderMandate` and the token's payment event carry `entryRef`, so reconciliation is exactly that of
@@ -50,7 +50,7 @@ example `forge create … --constructor-args <owner> <chain_uid>`); clients reco
 
 **Domain.** Its EIP-712 domain
 is `("SCaaS MandateWallet","1", chainId, wallet, salt = chain_uid)` with `chain_uid` a constructor argument from the
-chain profile ([CTR-GEN-05](README.md#CTR-GEN-05)); because the deployer chooses that value per wallet, the node checks
+chain profile ([CTR-GEN-0005](README.md#CTR-GEN-0005)); because the deployer chooses that value per wallet, the node checks
 the wallet's `chainUid()` against the chain profile before relaying anything for it.
 
 **Errors** (besides the base's): `NotOwner`, `NotDelegate` (`_msgSender()` is not the mandate's delegate), `NoMandate`,
@@ -77,19 +77,19 @@ sequenceDiagram
 ```
 
 <a id="revocation-epoch"></a>
-<a id="CTR-ACC-07"></a>**CTR-ACC-07** — **A signed mandate revocation is bound to the mandate's epoch.** `MandateWallet`
+<a id="CTR-ACC-0007"></a>**CTR-ACC-0007** — **A signed mandate revocation is bound to the mandate's epoch.** `MandateWallet`
 keeps `epoch[token]` (uint64), incremented by every `setMandate` and every revoke; the delegate's signed revoke is
 `mtxDelegateRevoke` (struct `UADelegateRevoke`) on the lane `keccak256("scaas.mandate.revoke" ‖ token ‖ epoch)`,
 and `revoke(address,uint64)` requires `epoch == epoch[token]`, so a public revoke signature cannot be replayed until
 its `validUntil` to delete a mandate the owner re-established. **The delegate's pay names the epoch too** (controller ruling, pending the owner; the spec tied only the revoke to it):
 `payUnderMandate(address token, bytes32 payee, uint256 amount, bytes32 entryRef, uint64 epoch, MetaTxLib.PayMeta meta)` (selector `0x03de743a` since the merge; `0x781fc8a8` before it, address payee and no `meta`) reverts `StaleEpoch(current, signed)` when `epoch != epoch[token]`; the
 argument is in the signed `data`, so it binds every relay path (a lane would not: `mtxExecute` and `mtxBatch` accept any lane), and a relayer cannot restamp it (`MetaTxBadSignature`). A revoke, and any `setMandate` — also a plain expiry extension — void every queued delegate pay; the pay job re-reads `epoch(token)` and re-signs on `StaleEpoch`, and the kill-switch revoke job re-reads it after a `setMandate`. **`setMandate` keeps the running period** (same ruling): `periodStart` and `spentInPeriod` carry over when the delegate and `periodSeconds` are unchanged, otherwise both reset; expiry and caps always take the new values, so an extension does not double the window's allowance (revoke, then set, is the deliberate reset; so re-enabling the same delegate after a kill-switch starts a fresh period budget). **Periods are fixed windows on a grid** (review W-L; owner accepted 2026-10-19, including the 2× bound below): when a payment finds the period over, `periodStart` moves on by whole periods to the window that holds `now` (`periodStart += ⌊(now − periodStart) / periodSeconds⌋ · periodSeconds`), never to `now`, so an idle stretch does not let the delegate choose where a window begins; the grid starts where `setMandate` (or a reset) started the period. A fixed window still admits `maxPerPeriod` just before and again just after a boundary: at most `2 · maxPerPeriod` within any `periodSeconds`, at boundaries the owner can compute from `periodStart`; an owner who needs a hard bound per `periodSeconds` sets `maxPerPeriod` to half of it (a rolling window would need the payment history on chain). Test `test_period_windows_stay_on_the_grid`. **The epoch is predictable**: a delegate can pre-sign a pay for a future epoch, so a compromised delegate key is handled by setting a NEW delegate (`NotDelegate` kills every signature), not revoke + re-set of the same one. **An owner hand-pay and a delegate pay of the same `entryRef` can both pay**: `RefAlreadyPaid` covers only the wallet's delegate pays, so pay one way per invoice. Forge KATs `mandate_pay_kat.json` and `mandate_revoke_kat.json`, read by
-clientkeys. EVM in P4 and **Soroban since UA-Soroban T6b** (owner 2026-10-30; one rule on every family): the Soroban mandate keeps `epoch(token)`, +1 on every `mtx_set_mandate` and revoke; the delegate's `mtx_revoke` and `mtx_mandate_pay` sign the epoch (UA `op_digest` or the native delegate's `require_auth_for_args`) and are `StaleEpoch` unless current, and the owner's `mtx_revoke` may pass any epoch ([NET-SOR-21](../networks/soroban.md#NET-SOR-21)). NEAR, Algorand, Cosmos and Solana get the epoch in their own family rounds (TODO); the Solana mandate binds a generation, and the Sui/Aptos/Cosmos mandates are one-shot until then. Tests:
+clientkeys. EVM in P4 and **Soroban since UA-Soroban T6b** (owner 2026-10-30; one rule on every family): the Soroban mandate keeps `epoch(token)`, +1 on every `mtx_set_mandate` and revoke; the delegate's `mtx_revoke` and `mtx_mandate_pay` sign the epoch (UA `op_digest` or the native delegate's `require_auth_for_args`) and are `StaleEpoch` unless current, and the owner's `mtx_revoke` may pass any epoch ([NET-SOR-0021](../networks/soroban.md#NET-SOR-0021)). NEAR, Algorand, Cosmos and Solana get the epoch in their own family rounds (TODO); the Solana mandate binds a generation, and the Sui/Aptos/Cosmos mandates are one-shot until then. Tests:
 revoke, `setMandate` again, replay ⇒ `StaleEpoch`; a stale pay ⇒ `StaleEpoch`; a current-epoch revoke works; client digest == forge
 vector. Status **BUILT** (P4).
 
 **Hedera** (controller ruling, pending the owner): `HederaMandateWallet` checks HIP-632 64-byte signatures from accounts without code on every entry, for the owner and the delegate, over the `UA<Op>` digest (`HederaMandateWallet is MandateWallet`, constructed with `hedera_ = true`); its
-`mtxExecuteAsOwnerRaw` is in `legacy/ua-mtx-merge/` with the flat builders. ERC-1271 stays ECDSA (STATICCALL halts HIP-632), so an ED25519 owner pays by hand with an owner call `execute(token, payWithFee…)` ([NET-HED-03](../networks/hedera.md#NET-HED-03)).
+`mtxExecuteAsOwnerRaw` is in `legacy/ua-mtx-merge/` with the flat builders. ERC-1271 stays ECDSA (STATICCALL halts HIP-632), so an ED25519 owner pays by hand with an owner call `execute(token, payWithFee…)` ([NET-HED-0003](../networks/hedera.md#NET-HED-0003)).
 
 | Entry point | Rule |
 |---|---|
@@ -101,8 +101,8 @@ vector. Status **BUILT** (P4).
 | `executeMetaTransaction` | refused (`MtxSelectorNotAllowed`) |
 
 <a id="ua-mandates"></a>
-<a id="CTR-ACC-12"></a>**CTR-ACC-12** — **A UA may own, delegate and receive under a `MandateWallet`** (owner 2026-10-13,
-[CTR-UA-27](accounts.md#CTR-UA-27); merged form owner 2026-11-04, Q6 of [CTR-MTX-30](metatx.md#CTR-MTX-30)). The
+<a id="CTR-ACC-0012"></a>**CTR-ACC-0012** — **A UA may own, delegate and receive under a `MandateWallet`** (owner 2026-10-13,
+[CTR-UA-0027](accounts.md#CTR-UA-0027); merged form owner 2026-11-04, Q6 of [CTR-MTX-0030](metatx.md#CTR-MTX-0030)). The
 wallet's ids are `bytes32` (a native address zero-padded, or a derived UA): constructor `(bytes32 owner, bytes32 chainUid,
 address registry, bool hedera)`, `Mandate.delegate` `bytes32`, `payeeAllowed[token][bytes32]`, and the events
 `MandateSet`, `MandateRevoked`, `PayeeSet`, `PaidUnderMandate` and the error `PayeeNotAllowed` take `bytes32` ids. Every
@@ -113,10 +113,10 @@ only: a native signer signs with its own key and no registry is called; a derive
 registry (`UALedgerOff` when `registry` is 0). There are no `ua*` twins: the planned `uaExecute`, `uaPayUnderMandate`,
 `uaRevoke`, `uaExecuteAsOwner` are not built. `_mtxRule` and `_uaAllowed` both list the six wallet operations, `cancelNonce`
 on `_mtxRule` only. A native payee is paid by `payWithFee`, a derived one by `payWithFeeToUA`
-([CTR-UA-28](accounts.md#CTR-UA-28)). **ERC-1271:** a native owner keeps `isValidSignature` (ECDSA over the ERC-7739 `TypedDataSign`
-or `PersonalSign` message, bound to the wallet; a raw-hash signature is refused, [accounts.md CTR-ACC-02](accounts.md#erc1271-wrap)); a derived owner gets
+([CTR-UA-0028](accounts.md#CTR-UA-0028)). **ERC-1271:** a native owner keeps `isValidSignature` (ECDSA over the ERC-7739 `TypedDataSign`
+or `PersonalSign` message, bound to the wallet; a raw-hash signature is refused, [accounts.md CTR-ACC-0002](accounts.md#erc1271-wrap)); a derived owner gets
 none (`0xffffffff`): token and DEX callers cap ERC-1271 at 50 k gas (a PQ check needs up to 5.95 M), and a 1271 answer
-would be a generic "sign this digest" for a UA key, which [CTR-UA-10](accounts.md#CTR-UA-10) layer 1 forbids; a derived
+would be a generic "sign this digest" for a UA key, which [CTR-UA-0010](accounts.md#CTR-UA-0010) layer 1 forbids; a derived
 owner acts through the signed `mtxExecute(e, target, value, data, auth)`. `HederaMandateWallet` follows (HIP-632 on the
 native branch). Status: **BUILT** on branch `ua-mtx-merge` (T3b; `src/wallet/MandateWallet.sol`,
 `src/hedera/HederaMandateWallet.sol`; tests `test/wallet/MandateWalletMerged.t.sol`, `MandateWallet.t.sol`,
@@ -143,5 +143,5 @@ How a client system uses mandates (the reference ERP implements it; the contract
   adapter, delegated signs `UAPayUnderMandate` (with the current `epoch(token)`) and pushes a job naming the merged `mtxPayUnderMandate` ([named entries](../node/job-api.md#named-entries)) on `mandatePayLane(entryRef)`, nonce 0. Every signature
   passes the signing-policy checks (target token, `pay` op, caps, `validUntil − now ≤ 300 s`; the signing-policy service, `SigningPolicyService`, applies `validUntil ≤ 300 s`). A failure marks the
   run `failed` and is raised, never silent; the kill switch also queues a `mtxDelegateRevoke` job for delegated wallets on `mandateRevokeLane(token, epoch)`, nonce 0 (the flat `mtxRevoke` is in legacy, MD-11 (a)). The node builds such calls itself from named fields, only for
-  allowlisted entries and targets ([NODE-JOB-01](../node/job-api.md#NODE-JOB-01)), so it is never a "blind signer" of
+  allowlisted entries and targets ([NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001)), so it is never a "blind signer" of
   client-built calldata.

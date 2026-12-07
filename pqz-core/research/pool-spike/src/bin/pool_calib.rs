@@ -6,7 +6,7 @@
 //!   CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release \
 //!     --offline -j2 --features set-n2304-kmax4096 --bin pool_calib -- [--iterations N] [--dry]
 //! `--dry` proves and verifies each relation once and times nothing (a check that the runner works).
-//! Every layout (`cs::Layout`, ARCH-POS-31 Change 2026-11-30) in the one run: each relation's verify per layout, against
+//! Every layout (`cs::Layout`, ARCH-POS-0031 Change 2026-11-30) in the one run: each relation's verify per layout, against
 //! the one R_REG reference, so the calibration picks the layout.
 use pool_spike::cs::{self, Layout};
 use pool_spike::lig;

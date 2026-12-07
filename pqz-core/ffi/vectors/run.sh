@@ -1,7 +1,7 @@
 #!/bin/sh
 # P6e Task 11, the vectors (plan R4, D9, D13), pqz-ffi's pqz-vectors binary: one job under scripts/capped:
 #   scripts/capped pqz-core/ffi/vectors/run.sh <label> [write]     -> ffi/vectors/runs/<label>-*.txt
-#   PQZL=rust|c ...: the PQZL backend (CTR-PQZ-09) explicitly, alone (as ../run.sh); default: Cargo.toml's
+#   PQZL=rust|c ...: the PQZL backend (CTR-PQZ-0009) explicitly, alone (as ../run.sh); default: Cargo.toml's
 # write: regenerate smartcontracts/vectors/pqz/*.json, then rebuild (the self-test compiles in the REGISTER proofs).
 # Then: pqz-vectors --check (a second generation, byte for byte; every proof and negative input through
 # pqz_precompile, the generic PQZL verifier agreeing), pqz_kat.py --check (independent Python), tamper.py (each
@@ -60,7 +60,7 @@ step check sh -c "/usr/bin/time -v $TD/release/pqz-vectors --check > $R-check.tx
 step pqz_kat sh -c "/usr/bin/time -f '%M KB' python3 -I ../../smartcontracts/vectors/pqz/pqz_kat.py --check > $R-pqz-kat.txt 2>&1"
 step tamper sh -c "python3 -I vectors/tamper.py > $R-tamper.txt 2>&1"
 step ffi-test sh -c "cargo test --release --offline $BF --features prove,test-hooks -- --test-threads 4 > $R-ffi-test.txt 2>&1"
-# pqz-offchain (three-key spec K3-4): the off-chain verifier's entry, its own crate (the plugin's library stays pqz-ffi's);
+# pqz-offchain (three-key spec K3-0004): the off-chain verifier's entry, its own crate (the plugin's library stays pqz-ffi's);
 # its tests read the set's vectors (split inputs, cross-id re-labelling)
 if [ -z "$BF" ]; then OBF=; else OBF="--no-default-features --features pqz-ffi/pqzl-${PQZL:-rust},pqz-ffi/set-$S"; fi
 # its own cargo target (<target>-offchain): pqz-ffi is a path crate with a cdylib, so cargo names its rlib

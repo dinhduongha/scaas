@@ -179,7 +179,7 @@ def _named(j, t):
 
 MODULE_ERRORS = {"ModuleMissing(uint256)", "ModuleMismatch(uint256)", "NotDelegated()"}  # T66b §4.5, M2
 
-# Round 3r R3 (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §4.1): the pre-split ownership names under the admin names
+# Round 3r R3 (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §4.1): the pre-split ownership names under the admin names
 # (same arguments, storage and rules); `abi` and `faceabi` read the pre-split side through it, so the faces declare the new
 # names. The cores declare none of them, so face_abi.json is the committed one with `_r3` applied to each entry. T6 (§4.1's
 # row "Compliance registry names in the regulated code", owner 2026-11-10): the regulated code's registry names likewise.

@@ -29,6 +29,6 @@ Heavy builds go through `../scripts/capped` (one at a time per machine).
 
 ## Configuration
 
-See [`node.example.toml`](node.example.toml) and [store.md](../docs/node/store.md#NODE-STO-03). The file holds no
+See [`node.example.toml`](node.example.toml) and [store.md](../docs/node/store.md#NODE-STO-0003). The file holds no
 secrets, only the names of environment variables, files or keystores that do; RPC endpoints live only there and must
 number at least `finality.quorum`. Lane keys: [submit-lanes.md#lane-keys](../docs/node/submit-lanes.md#lane-keys).

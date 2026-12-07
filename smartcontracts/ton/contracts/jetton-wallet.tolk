@@ -154,7 +154,7 @@ fun Wallet.signedOp(mutate self, sender: address, value: int, msg: SignedOp) {
     self.rotateLanes();
     val next = self.laneNext(m.lane);
     // A revoke may name an order that already left this wallet (its nonce is spent): it takes the next nonce.
-    // Both forms leave the lane at nonce + 2 (NET-TON-18): the first form also spends the second form's slot, so a
+    // Both forms leave the lane at nonce + 2 (NET-TON-0018): the first form also spends the second form's slot, so a
     // resend of the same signed revoke is refused (E_NONCE) and never sends a cancel (review L11; T16 fix 2).
     assert (next == m.nonce || (m.op == OP_REVOKE && next == m.nonce + 1)) throw E_NONCE;
     self.setLane(m.lane, m.op == OP_REVOKE ? m.nonce + 2 : next + 1);
@@ -166,7 +166,7 @@ fun Wallet.signedOp(mutate self, sender: address, value: int, msg: SignedOp) {
         assert (m.amount > 0) throw E_BALANCE;
         val params = t.params;
         if (params != null) { // NULL-J5: no params = a plain pay
-            // CTR-MTX-26 pay-meta: `params = salt:uint256 ^meta`; the signed payRef commits to (salt, meta), and
+            // CTR-MTX-0026 pay-meta: `params = salt:uint256 ^meta`; the signed payRef commits to (salt, meta), and
             // lane payLane(payRef) at nonce 0 pays a (payer, payId) at most once (this wallet is the payer's).
             var p = params.beginParse();
             val salt = p.loadUint(256);

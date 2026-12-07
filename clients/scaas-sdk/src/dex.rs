@@ -5,9 +5,9 @@
 //! orders (`UAInvalidateNonces` / `InvalidateNonces`) by `POST /v1/dex/cancel-all`; the token-side rows `UAWrapOrder`,
 //! `CancelUAOrder`, `CancelUAWrapOrder` and the DEX's `CancelDexOrder` as operations of spec §13 (`Op::quote`, `Op::submit`);
 //! the liquidity order (`liquidity_order_typed_data`) signed under `Expect::LiquidityOrder`. A DEX not on the chain profile's
-//! list (NET-ALL-24) is `DexNotListed` before anything is read or signed (CLI-SGN-35), as is a wrapped token off its wrapper
+//! list (NET-ALL-0024) is `DexNotListed` before anything is read or signed (CLI-SGN-0035), as is a wrapped token off its wrapper
 //! list. A token's form is its DEX factory's catalogue (`versionOf(token).version != 0`: SCaaS), never the request's
-//! (NODE-DEX-15). An order's life (open, filled, cancelled) is the venue's, read through `orders`. UNAUDITED.
+//! (NODE-DEX-0015). An order's life (open, filled, cancelled) is the venue's, read through `orders`. UNAUDITED.
 use crate::op::{
     addr20, domain_name, evm, field, flatten, head, hex, key_opened, sim, unhex, KeyRef, Op,
     Prepared, ReviewField, Source,
@@ -52,7 +52,7 @@ impl Sdk {
     }
 }
 
-/// A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+/// A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
 /// `receive_token`, each settlement at least `min_fill` unless it closes the order.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -61,7 +61,7 @@ pub struct TradeOrder {
     pub signer: KeyRef,
     pub chain: String,
     pub sell_token: String,
-    /// a DEX of the chain profile's list (CLI-SGN-35)
+    /// a DEX of the chain profile's list (CLI-SGN-0035)
     pub dex: String,
     pub receive_token: String,
     pub amount: String,
@@ -193,7 +193,7 @@ pub struct LiquidityToken {
     pub amount: String,
 }
 
-/// A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+/// A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -310,7 +310,7 @@ fn padded(b: &[u8]) -> [u8; 32] {
     w
 }
 
-/// Whether `token` is a SCaaS token on `dex`'s factory (NODE-DEX-15: `versionOf(token).version != 0` on its `factory()`).
+/// Whether `token` is a SCaaS token on `dex`'s factory (NODE-DEX-0015: `versionOf(token).version != 0` on its `factory()`).
 async fn scaas_token(pool: &EvmPool, dex: [u8; 20], token: [u8; 20]) -> Result<bool, SdkError> {
     let f = call(pool, dex, selector("factory()")).await?;
     let factory: [u8; 20] = word(&f, 0)?
@@ -362,7 +362,7 @@ enum Read {
 }
 
 /// `body` posted by `route` to the first gateway that answers (a refusal is final). A gateway is used only once its own
-/// `GET /v1/gateway` names the chain profile's `chain_uid` for the chain (NODE-GW-05); one that names another is not used, and
+/// `GET /v1/gateway` names the chain profile's `chain_uid` for the chain (NODE-GW-0005); one that names another is not used, and
 /// with none left that is `ChainProfileMismatch`.
 async fn post(sdk: &Sdk, chain: &str, route: &str, body: &Value) -> Result<(), SdkError> {
     let (node, id) = gateways(sdk, chain)?;
@@ -497,7 +497,7 @@ impl Dex {
         self.read(chain, Read::Orders(maker)).await
     }
 
-    /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
+    /// Prepares a trade order (CLI-SGN-0035): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
     /// form from the DEX's factory (a SCaaS token: a `UATradeOrder` in its domain, `from` the signer's id; an outside token: a
     /// `DexOrder` in the DEX's, `from` an EVM key's address); the review lists every signed field, `minFill` as signed.
     pub async fn prepare_trade_order(
@@ -721,7 +721,7 @@ impl Dex {
     }
 
     /// Prepares the cancel of one order (an operation of spec §13): a 32-byte `from` is a SCaaS sell token's `UATradeOrder`,
-    /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-16); an
+    /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-0016); an
     /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the chain profile's list.
     /// The signer must be the order's `from` (`Argument`).
     pub async fn prepare_cancel_order(&self, req: CancelOrder) -> Result<Arc<Prepared>, SdkError> {
@@ -810,7 +810,7 @@ impl Dex {
                     Some(n) => n.clone(),
                     None => floor(&pool, token, &from_b, &req.batch).await?.to_string(),
                 };
-                // core-l0 C-1 (CTR-TOK-04, T2d): the wrapper fills `previewWrap`'s `used` (a multiple of its unit), never
+                // core-l0 C-1 (CTR-TOK-0004, T2d): the wrapper fills `previewWrap`'s `used` (a multiple of its unit), never
                 // more, and the signers require `minFill == amount`: the order is signed for `used` (a `minFill` equal to the
                 // asked amount with it), so a non-multiple never reverts `BelowMinFill`; below one unit (`used` 0) `Argument`
                 let amount =

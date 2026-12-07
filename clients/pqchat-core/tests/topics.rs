@@ -166,7 +166,7 @@ async fn create_open_replies_home_here() {
     assert_eq!(a["about"], hex(b"about"));
 }
 
-/// An `msig` author is out of this round: every topic write refused before any read or write (CLI-PQC-02).
+/// An `msig` author is out of this round: every topic write refused before any read or write (CLI-PQC-0002).
 #[tokio::test(flavor = "multi_thread")]
 async fn msig_topic_owner_planned() {
     let _one = ONE.lock().await;
@@ -473,7 +473,7 @@ fn referenced(w: &World, home_uid: &str, home: &str) -> (PqEntryRef, String) {
     )
 }
 
-/// CTR-CHAT-29, CTR-CHAT-31: `entryOf`'s times and latest nonce, `versionAt`'s nonce and times, as the views return them.
+/// CTR-CHAT-0029, CTR-CHAT-0031: `entryOf`'s times and latest nonce, `versionAt`'s nonce and times, as the views return them.
 #[tokio::test(flavor = "multi_thread")]
 async fn entry_and_version_times_and_nonce() {
     let _one = ONE.lock().await;
@@ -621,7 +621,7 @@ fn version_at(net: &FakeNet, contract: &str, eid: &str, v: u64, nonce: &str) {
     );
 }
 
-/// G5 (CTR-CHAT-31): a pinned `contentHash` verifies only when it is the typed digest of one version rebuilt from state (the
+/// G5 (CTR-CHAT-0031): a pinned `contentHash` verifies only when it is the typed digest of one version rebuilt from state (the
 /// version's nonce, media type and body, the original's place): version 1's `PqTopicEntry` and a later `PqTopicEdit` each
 /// verify, newest first; a hash of no version is `HashMismatch` once every version was read, `HashUnchecked` when the entry
 /// has more versions than [`REF_VERSIONS_MAX`] and none of the newest is it. A version that cannot be read: `Unreadable`.
@@ -754,8 +754,8 @@ async fn six(w: &World, path: &Path) -> Vec<pqchat_core::topics::TopicWrite> {
     ]
 }
 
-/// CLI-SDK-36 (owner 2026-11-27): every topic write is built for the review with no signing call, no write and no relay; a
-/// review dropped signs nothing; each confirm makes one signing call and still sends nothing. Relayed by default (CLI-PQC-18
+/// CLI-SDK-0036 (owner 2026-11-27): every topic write is built for the review with no signing call, no write and no relay; a
+/// review dropped signs nothing; each confirm makes one signing call and still sends nothing. Relayed by default (CLI-PQC-0018
 /// F3): no payer quote, `dispatch` relays the signed record with its `UASig`, fee 0, and prepares no transaction; on the
 /// payer's path the quote is asked with the signature empty and `dispatch` prepares the call.
 #[tokio::test(flavor = "multi_thread")]
@@ -869,7 +869,7 @@ impl pqchat_core::net::Net for NoRelay {
     }
 }
 
-/// CLI-PQV-18's rule in pqchat-core: a fresh call is sent on the first confirm only with the reviewed payer and a `max_cost` no
+/// CLI-PQV-0018's rule in pqchat-core: a fresh call is sent on the first confirm only with the reviewed payer and a `max_cost` no
 /// higher; another payer, a higher cost, no reviewed quote or a figure that does not parse asks a second confirm.
 #[test]
 fn a_fresh_quote_within_the_review_needs_no_second_confirm() {
@@ -1009,7 +1009,7 @@ fn rows_answer(net: &FakeNet, ids: &[String], viewer: &str, scores: &[(u128, u12
     );
 }
 
-/// G7, CTR-CHAT-30: `entryRows` read as one row per id (the viewer's vote, direct replies), folded at the user's threshold
+/// G7, CTR-CHAT-0030: `entryRows` read as one row per id (the viewer's vote, direct replies), folded at the user's threshold
 /// (`down − up` of at least it; `None` folds nothing) and never dropped; a row count other than the ids' refused; a page
 /// newest first below `before`.
 #[tokio::test(flavor = "multi_thread")]
@@ -1173,7 +1173,7 @@ async fn no_gateway_is_relay_unavailable() {
     assert!(w.chain.lock().unwrap().bodies.is_empty(), "nothing posted");
 }
 
-/// Review E-1 (CLI-PQC-21, CLI-PQC-13): the views a signed topic record's `seq` or `version` comes from are trusted reads; the
+/// Review E-1 (CLI-PQC-0021, CLI-PQC-0013): the views a signed topic record's `seq` or `version` comes from are trusted reads; the
 /// feed views stay plain.
 #[test]
 fn signed_record_inputs_are_trusted_reads() {

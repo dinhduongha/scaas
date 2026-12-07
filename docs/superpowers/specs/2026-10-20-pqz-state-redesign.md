@@ -1,13 +1,13 @@
 # PQZ state and credit-cap redesign (plan Task 5h): design
 
 **Status:** design (designer for plan Task 5h, 2026-10-20). Owner rulings O1–O9 on the first version recorded
-(CTR-PQZ-07 Change 2026-10-20); **updated 2026-10-20 (later the same day)** to the owner's further rulings listed under
+(CTR-PQZ-0007 Change 2026-10-20); **updated 2026-10-20 (later the same day)** to the owner's further rulings listed under
 "Update 2026-10-20" below. **Part A is built (2026-10-20, branch `pqz-state-b`, Tasks 1–5 incl. 3b, the `mtx*` rename; see "Docs sync" below); part B (16k parameters, one id bump) is not built.** **Superseded 2026-10-21 (§12): set (a) (n = 2304, `K_MAX` 4,096, q = 61,275,424,977,257) replaces the 16k set; §6's 16k figures stay as the record.** Implementation plan:
 [`2026-10-20-pqz-state-redesign.md`](../plans/2026-10-20-pqz-state-redesign.md) (decisions D1–D25).
 
 **Docs sync 2026-10-20 (plan Task 5; the text below is the design as written, the passages it lists are superseded, not rewritten).**
-Normative text now lives in [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §7 and CTR-PQZ-06 / -07 / -08 / -15 / -22 /
--23 / -25, [zether.md](../../contracts/zether.md) CTR-ZTH-45 / -51 and [decisions.md](../../decisions.md) (the Changes of 2026-10-20 name
+Normative text now lives in [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §7 and CTR-PQZ-0006 / -0007 / -0008 / -0015 / -0022 /
+-0023 / -0025, [zether.md](../../contracts/zether.md) CTR-ZTH-0045 / -0051 and [decisions.md](../../decisions.md) (the Changes of 2026-10-20 name
 every D row with status and commit). Superseded by owner rulings of the plan review: **`ROLL_AGE = 24` → 5 blocks** (§5.6, D6 / O6);
 **D10's per-credit fee and the O4 floor → `txFee` + `decoyFee`** (§5.7, §5.10 last row, Q2: shields free, tx fee only when relayed);
 **q = 2^50 − 71 → 2^50 − 42,310,535** (Q1, §6, §6.5); **`ConfidentialConfig.multiLegFee` → `minDecoyFee`**; the **4 KiB size margin
@@ -20,27 +20,27 @@ entries above a capped `p` (bounded harm); NONE retired also removes `entryHash`
 `PqzStateLib` / `PqzTransferLib` / `PqzBurnLib` / `PqzViewLib` over `PqzCore`; the measured numbers are in pq-zero-knowledge.md §9.3
 (`ROLL_MAX = 256` = 12,134,236 gas, prepare-acc 5,757,911 per half, op 1 4.00 M, op 7 M = 8 8.58 M contract side).
 
-**Inputs.** Owner rulings of 2026-10-19 in [decisions.md](../../decisions.md): CTR-PQZ-06 (A' plus B), CTR-PQZ-07
-(ciphertexts in contract state), CTR-PQZ-08 (raise `ROLL_MAX`); plan
+**Inputs.** Owner rulings of 2026-10-19 in [decisions.md](../../decisions.md): CTR-PQZ-0006 (A' plus B), CTR-PQZ-0007
+(ciphertexts in contract state), CTR-PQZ-0008 (raise `ROLL_MAX`); plan
 [`2026-10-19-pqzl-fs3.md`](../plans/2026-10-19-pqzl-fs3.md) Task 5h with the carry-overs of the 5g review of W-E; the
 controller's request of 2026-10-20 (library split, §8). Normative text today:
 [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §4, §7.
 
 **Update 2026-10-20 (owner rulings after the first version; each changed passage names its source):**
-- **[16k]** CTR-PQZ-06 Change "`K_MAX = 16,384` instead of 65,536": n = 2560 (k = 40), q = 2^50 − 71, Δ = 2^30 − 1;
+- **[16k]** CTR-PQZ-0006 Change "`K_MAX = 16,384` instead of 65,536": n = 2560 (k = 40), q = 2^50 − 71, Δ = 2^30 − 1;
   supersedes A' (n = 2816, q = 2^54 − 327) and O2 / the A' numbers of O9 (§6).
-- **[noPP]** CTR-PQZ-06 Change "`plainPending` is removed": fees go to public UA-ledger balances, `plainUsed` is renamed
+- **[noPP]** CTR-PQZ-0006 Change "`plainPending` is removed": fees go to public UA-ledger balances, `plainUsed` is renamed
   `shieldIn` (§5.1, §5.2, §5.7).
-- **[4flows]** CTR-PQZ-06 Change "all four transfer flows … shielding needs no proof on either layer": PQZ public amounts
+- **[4flows]** CTR-PQZ-0006 Change "all four transfer flows … shielding needs no proof on either layer": PQZ public amounts
   enter the ordered queue and are folded by the permissionless rollover (§5.9); research
   [`shield-and-key-reuse.md`](../../research/shield-and-key-reuse.md) §2–§3.
-- **[pool]** CTR-PQZ-15 / CTR-ZTH-51 Change "`SHIELD_POOL` sentinel instead of burn", both layers (§5.10).
-- **[mtx]** CTR-ZTH-45 Change "one name for both confidential layers: `mtxShield` / `mtxUnshield`" (§5.11).
-- **[kinds]** CTR-TOK-21 Change "`NORMAL_ZETHER_PQZ` / `WRAPPED_ZETHER_PQZ` dropped" (§7).
-- **[bls]** CTR-ZTH-32 Change "classical Zether uses BLS12-381 only", bn254 line to `legacy/` (§7).
-- **[ua]** CTR-UA-30 and its Changes (a UA signs; PQZ key = attribute of a PQ signer, supplied in `register`, `R_REG`
+- **[pool]** CTR-PQZ-0015 / CTR-ZTH-0051 Change "`SHIELD_POOL` sentinel instead of burn", both layers (§5.10).
+- **[mtx]** CTR-ZTH-0045 Change "one name for both confidential layers: `mtxShield` / `mtxUnshield`" (§5.11).
+- **[kinds]** CTR-TOK-0021 Change "`NORMAL_ZETHER_PQZ` / `WRAPPED_ZETHER_PQZ` dropped" (§7).
+- **[bls]** CTR-ZTH-0032 Change "classical Zether uses BLS12-381 only", bn254 line to `legacy/` (§7).
+- **[ua]** CTR-UA-0030 and its Changes (a UA signs; PQZ key = attribute of a PQ signer, supplied in `register`, `R_REG`
   bound to the UA id; `authRef` removed incl. Zether): built in **UA-6**, which comes before 5h (§7).
-- **[id]** CTR-PQZ-09 Change (review B-1, owner): one `proofSystemId` bump carries the 16k parameters, the B-1 fix (V3 /
+- **[id]** CTR-PQZ-0009 Change (review B-1, owner): one `proofSystemId` bump carries the 16k parameters, the B-1 fix (V3 /
   V4 from the post-`tg` hash), A-2's renumbering and UA-6's `R_REG` message (§6.4).
 - **[Z2]** 5g-Z2 merged (`c173de37`): the PQZ tokens are released through `OpenFactory`'s `Env` /
   `deployTokenImplementation` (§7, §8).
@@ -82,7 +82,7 @@ leave the pool to public UA balances; `totalSupply()` stays the true total. Both
 
 **Parameters [16k]** (§6, owner 2026-10-20): n = 2560 (k = 40), q = 2^50 − 71, Δ = 2^30 − 1, `K_MAX = 16,384`
 (the spec's option-A set): encryption β 508 (482.4 with the 80 worst-case hints of a 4-leg group with the auditor, so
-the β 446 exception of CTR-PQZ-03 disappears), mint margin 3.36× (today 4.14×), keys and ciphertexts +25 %. Proof
+the β 446 exception of CTR-PQZ-0003 disappears), mint margin 3.36× (today 4.14×), keys and ciphertexts +25 %. Proof
 sizes, `ROLL_MAX` and op 7 M = 8 are re-measured. **New finding (§6.5):** q − 1 = 2^3 · 17 · 8,278,675,785,607 has no
 multiplicative subgroup large enough for PQZH's Ligero domains (today 2^3·19·43·431 divides q − 1), so PQZH cannot run
 over q = 2^50 − 71; owner question Q1 proposes a prime of the same size whose q − 1 keeps today's radices. The A'
@@ -109,14 +109,14 @@ Of a transfer, the precompile takes 5.2–5.4 M (op 1, `engine-pqz.json` v3 rows
 
 ## 3. Requirements
 
-1. **R-state** (CTR-PQZ-07): every ciphertext an account needs to debit, roll over, decrypt or disclose is readable from
+1. **R-state** (CTR-PQZ-0007): every ciphertext an account needs to debit, roll over, decrypt or disclose is readable from
    contract state; history (logs, calldata) is a convenience.
-2. **R-B** (CTR-PQZ-06): no credit is refused; the pending queue is unbounded; rollovers are strictly ordered, never lose
+2. **R-B** (CTR-PQZ-0006): no credit is refused; the pending queue is unbounded; rollovers are strictly ordered, never lose
    or skip an entry; a rollover stops before `acc` exceeds the cap; the owner's refresh resets it.
-3. **R-roll** (CTR-PQZ-08): `ROLL_MAX` = the largest batch under 2^24 gas with ≈ 25 % margin, target ≥ 256, pinned by a
+3. **R-roll** (CTR-PQZ-0008): `ROLL_MAX` = the largest batch under 2^24 gas with ≈ 25 % margin, target ≥ 256, pinned by a
    gas test.
-4. **R-16k** (CTR-PQZ-06 Change "`K_MAX = 16,384`", supersedes R-A' q ≈ 2^54 / 65,536): n = 2560, q ≈ 2^50,
-   `K_MAX = 16,384`, one new `proofSystemId` for PQZL and PQZH (with B-1, A-2 and UA-6's `R_REG` message, CTR-PQZ-09),
+4. **R-16k** (CTR-PQZ-0006 Change "`K_MAX = 16,384`", supersedes R-A' q ≈ 2^54 / 65,536): n = 2560, q ≈ 2^50,
+   `K_MAX = 16,384`, one new `proofSystemId` for PQZL and PQZH (with B-1, A-2 and UA-6's `R_REG` message, CTR-PQZ-0009),
    sizes and margin measured.
 5. **Carry-overs** (5g review): drop W-E's base instead of keeping two mechanisms; widen `accUnits` beyond uint16; keep
    W-A's direct mode binding and the two race tests as regressions; a wallet view of `rolled`; fold the transfer mode
@@ -142,14 +142,14 @@ byte; EXTCODECOPY 2,600 cold + 3 per word.
 | Option | Per transfer (op 1) | Per credit | Rollover read per entry | Verdict |
 |---|---|---|---|---|
 | **S1** storage slots for every ciphertext | ≥ 2 × 516 slots × 22.1 k ≈ 22.8 M | 516 × 22.1 k ≈ 11.4 M | 516 × 2.1 k ≈ 1.08 M (+ 2.6 M to delete) | over the cap for one transfer: **rejected** |
-| **S2** one SSTORE2 per ciphertext (`u ‖ v`) | ≈ 3.3 M per credit + the sender's | ≈ 3.3 M | ≈ 4 k + adds | op 7 M = 8 = 8 × 3.3 M ≈ 27 M: **rejected** (stores `u` M times, against CTR-PQZ-04) |
+| **S2** one SSTORE2 per ciphertext (`u ‖ v`) | ≈ 3.3 M per credit + the sender's | ≈ 3.3 M | ≈ 4 k + adds | op 7 M = 8 = 8 × 3.3 M ≈ 27 M: **rejected** (stores `u` M times, against CTR-PQZ-0004) |
 | **S3** `u` per group in SSTORE2, each `v` in 4 slots | ≈ 3.3 M + 2 × 88 k | 5 slots ≈ 110 k | 8.4 k + EXTCODECOPY | correct, but `v` in slots costs 4× its code bytes |
 | **S4 (recommended)** one SSTORE2 **op blob** with every `u_g` and `v`; one slot per credit | 3.49 M (blob 16,816 B + the credit + the sender's `acc` reference) | 26.3 k (46.2 k for an account's first credit) | ≈ 36 k incl. the adds | cheapest everywhere; the blob is also the BUNDLE entry |
 
 The blob of an op 7 transfer with M = 8 and the auditor is 35,216 B (43,408 B under 16k [16k]; 47,504 B under the
 superseded A'): above EIP-170's 24,576 B, inside
 the 65,536 B `maxCodeSize` of the SCaaS testnet (since 2026-10-11, [evm.md](../../networks/evm.md); PQZ is gated to the
-private chains, CTR-PQZ-01), so one blob per operation always fits there. **New requirement:** the mainnet 22776
+private chains, CTR-PQZ-0001), so one blob per operation always fits there. **New requirement:** the mainnet 22776
 genesis must keep `maxCodeSize ≥ 64 KiB` (≥ 43.4 KB is what 16k needs), or op 7 blobs split per group.
 
 ### 4.2 Where `acc` goes
@@ -174,7 +174,7 @@ Account (per (UA, token), ERC-7201 scaas.pqz):
   pending[i]  blob(160) | g u8 | G u8 | j u8 | block u64     (one slot per credit, deleted below rolled − INLINE_MAX) [as built: uOff u16 | vOff u16 instead of g, G, j]
               blob = 0: a TRIVIAL entry [4flows], the low 64 bits of the blob field = amount (§5.9)
   accWords[0 .. CT/32)                                         (the materialised acc; never zeroed)
-op blob (SSTORE2, per debit; `R` exactly as CTR-PQZ-23 / -26, then v_f):
+op blob (SSTORE2, per debit; `R` exactly as CTR-PQZ-0023 / -0026, then v_f):
   transfer  salt(16) ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M} ‖ v_f
   burn      u' ‖ v_f
 entryPtr[entryRef] = the op blob (every mode); memos[entryRef] on commit-reveal
@@ -244,7 +244,7 @@ the slot `INLINE_MAX` behind ≈ 5 k gross); under A' ≈ 3.81 M + 46.6 k. With 
   37 % longer and the `acc` rewrite 37 % larger. 256 under A' costs 15.8 M (94 % of the cap). Open question O9
   (ruled: 176 accepted under A'; superseded by [16k]).
 - **16k (n = 2560, 644 words) [16k], not measured:** linear in the word count between the two measured sets,
-  ≈ 3.47 M fixed + ≈ 43.2 k per entry, so **`ROLL_MAX` ≈ 208** [estimate; decisions CTR-PQZ-06 gave ≈ 210–220]; 256 would
+  ≈ 3.47 M fixed + ≈ 43.2 k per entry, so **`ROLL_MAX` ≈ 208** [estimate; decisions CTR-PQZ-0006 gave ≈ 210–220]; 256 would
   cost ≈ 14.5 M (86 % of the cap). Re-measured with `PqzStateSteadyGasTest2560` (prototype parameterised on n) in plan
   Task 7 and pinned in Task 8. A TRIVIAL entry costs a rollover ≈ 9 k [estimate] (slot read, 16 lane adds on `v`,
   deletion), so the worst case for `ROLL_MAX` stays "every entry a credit from a distinct cold blob".
@@ -306,7 +306,7 @@ larger proof and precompile) [estimate]: the O9 remedy carries over — one rand
 ### 5.6 Race-freedom without W-E's base
 
 A debit's proof fixes `T` at index `p`; the contract rebuilds the same `T` from state whatever happened in between
-(addition mod q is exact and associative; CTR-PQZ-08 unchanged in substance). With `acc` and the pending ciphertexts
+(addition mod q is exact and associative; CTR-PQZ-0008 unchanged in substance). With `acc` and the pending ciphertexts
 in state, no calldata can go stale, so W-E's base (`baseHash`, `baseRolled`, `baseUnits`, the base branch of `_total`)
 has nothing left to protect and is removed; its "rolled moves backwards" behaviour survives only as the un-roll of
 §5.2, which keeps order and loses nothing. The one race left is a rollover past `p` by more than `INLINE_MAX`
@@ -337,7 +337,7 @@ or a relayer's).
 a debit takes `[rolled, p)` inline. No operation can name, drop or skip a single entry, so the set of credits an owner
 absorbs is "all indexes below the cut", independent of their values. A zero-amount decoy leg of someone else's op 7
 transfer is absorbed exactly like a real credit, so nobody watching the recipient learns which ring members of past
-transfers were decoys (skipping would reveal exactly that, CTR-PQZ-06 controller analysis). Residual: the cut `p` is
+transfers were decoys (skipping would reveal exactly that, CTR-PQZ-0006 controller analysis). Residual: the cut `p` is
 public; an owner who always debits right after one particular credit hints that it was real. Clients prove at
 `p = pendingCount` (or the largest `p` the inline window allows), never at a value-dependent cut; the wallet rule goes
 into the P6h wallet notes.
@@ -378,7 +378,7 @@ done together with the relayed mode binding (review L1, D15) and the `mtx*` rena
 
 ### 5.9 Shield without a proof: the trivial entry and its ordered position [4flows]
 
-Owner ruling (CTR-PQZ-06 Change "all four transfer flows"): a PQZ shield needs no proof; public amounts are folded into
+Owner ruling (CTR-PQZ-0006 Change "all four transfer flows"): a PQZ shield needs no proof; public amounts are folded into
 `acc` by the permissionless rollover as `Trivial(sum)` (zero noise, one `K_MAX` unit), and a debit may still take them
 inline; the fold must sit at an ordered position so that an in-flight debit neither loses the amount nor can be griefed.
 
@@ -417,7 +417,7 @@ rollover / debit: a TRIVIAL entry is the ciphertext (u = 0, v = Δ·digits(amoun
   rejected. The ruling's "one `K_MAX` unit per fold" holds per entry, and an entry already sums every shield into the
   account within one block.
 - **Spendable.** After `ROLL_AGE` and a rollover (anyone's), or at once in the owner's own debit with `p` past it (the
-  inline window), or in the same call as a debit's `shieldIn` top-up from the signer's public balance (CTR-PQZ-06
+  inline window), or in the same call as a debit's `shieldIn` top-up from the signer's public balance (CTR-PQZ-0006
   Change "`plainPending` is removed": "any transfer may top up the same way"). `shieldIn` replaces `plainUsed` in the
   payload and the statement header word (offset 480); the relation and `proofSystemId` are unchanged (a name only).
 - **Wrap-shield** (`mtxWrapShield`): the underlying is pulled, `minted` public units are minted to `SHIELD_POOL`, and
@@ -432,7 +432,7 @@ public side changes (§5.10). Its race answer for a rollover under an in-flight 
 
 ### 5.10 `SHIELD_POOL` on both layers [pool]
 
-CTR-PQZ-15 / CTR-ZTH-51 Change: `SHIELD_POOL = address(uint160(uint256(keccak256("scaas.shield.pool.v1"))))`, not
+CTR-PQZ-0015 / CTR-ZTH-0051 Change: `SHIELD_POOL = address(uint160(uint256(keccak256("scaas.shield.pool.v1"))))`, not
 payable, cannot spend (as `UA_POOL`).
 
 | Step | Today (both layers) | After 5h (both layers) |
@@ -452,14 +452,14 @@ kinds); the Zether relation is unchanged (`fee` is already public in the stateme
 
 ### 5.11 One interface for both layers: `mtx*` names [mtx]
 
-CTR-ZTH-45 Change: `mtxShield` / `mtxUnshield` and the siblings on one scheme, one interface shared by the Zether and
+CTR-ZTH-0045 Change: `mtxShield` / `mtxUnshield` and the siblings on one scheme, one interface shared by the Zether and
 PQZ tokens, no layer argument (kinds 6 and 7 dropped, [kinds]). `mtxTransfer` already exists (the public meta-transfer
 of `MetaTokenBase`), so the confidential transfers take `mtxConfidentialTransfer…`. Table (controller
 proposal, **approved by the owner as Q3, 2026-10-20**; the shared signature of the paragraph below is a controller ruling):
 
 | Old (Zether) | Old (PQZ) | New | Notes |
 |---|---|---|---|
-| `zetherShield(bytes encodedY, uint256)` | `pqzShield(bytes32 ua, uint256)` | `mtxShield(bytes32 toUA, uint256 amount)` | Zether resolves `Y` from the registry by UA id (CTR-UA-30 (2): the key is the UA) |
+| `zetherShield(bytes encodedY, uint256)` | `pqzShield(bytes32 ua, uint256)` | `mtxShield(bytes32 toUA, uint256 amount)` | Zether resolves `Y` from the registry by UA id (CTR-UA-0030 (2): the key is the UA) |
 | `zetherWrapShield(address, uint256, UA)` | `pqzWrapShield(address, uint256, bytes32)` | `mtxWrapShield(address underlying, uint256 amountIn, bytes32 toUA)` | `UNDERLYING_*` kinds |
 | `zetherTransfer` | `pqzTransfer` (op 7) | `mtxConfidentialTransfer` | the token's default storage mode |
 | `zetherTransferCompact` | `pqzTransferCompact` | `mtxConfidentialTransferCompact` | |
@@ -486,15 +486,15 @@ Signatures: the shared functions take the same arguments on both layers so one i
 one selector each — the proof-taking ones `(bytes payload, bytes proof, bytes authSig [= auth], bytes32 beneficiary, bytes
 accHint[, …])`: PQZ requires `beneficiary` to equal the payload's, Zether requires an empty `accHint`. Layer-only
 functions (`mtxPrepareAcc`, the Zether rollover modes) sit in the layer's own interface on the same scheme. Views keep
-their names (`pqzAccount`, `accountState`, …): CTR-ZTH-45 is about entry points. The relay allow-lists
-(`mtxSelectors`) follow the new selectors; ~~rollovers stay off them (CTR-ZTH-34)~~ (superseded by the owner 2026-10-20: every `mtx*` write is relayable, so the rollovers and `mtxPrepareAcc` are on both allow-lists, Task R).
+their names (`pqzAccount`, `accountState`, …): CTR-ZTH-0045 is about entry points. The relay allow-lists
+(`mtxSelectors`) follow the new selectors; ~~rollovers stay off them (CTR-ZTH-0034)~~ (superseded by the owner 2026-10-20: every `mtx*` write is relayable, so the rollovers and `mtxPrepareAcc` are on both allow-lists, Task R).
 
 ## 6. Larger parameters: A' measured, 16k chosen
 
 **Superseded (owner 2026-10-21, §12):** the 16k set below is replaced by set (a), n = 2304, `K_MAX` 4,096,
 q = 61,275,424,977,257; the text is kept as the record.
 
-**[16k] (owner 2026-10-20, CTR-PQZ-06 Change):** `K_MAX = 16,384` with the spec's option-A set n = 2560 (k = 40),
+**[16k] (owner 2026-10-20, CTR-PQZ-0006 Change):** `K_MAX = 16,384` with the spec's option-A set n = 2560 (k = 40),
 q = 2^50 − 71, Δ = 2^30 − 1 — supersedes the A' recommendation (n = 2816, q = 2^54 − 327) and rulings O2 and O9's A'
 figures. §6.1–§6.3 keep the A' measurements as the record and add the 16k row; §6.4 is the 16k regeneration; §6.5 is
 a new constraint from PQZH on q.
@@ -554,7 +554,7 @@ Encryption (`aprime.txt`; Kyber-512 for reference: uSVP β 406, core-SVP 118.6 c
 ≈ 570 at q = 2^55.) The DDGR20 rows reproduce today's recorded `hints-anon.txt` (463.85 / 445.97) exactly, so the
 method carries over.
 
-**Hints / R_TXM (CTR-PQZ-03, -04).** The hint count per key does not change (16 coefficients of `v` per recipient
+**Hints / R_TXM (CTR-PQZ-0003, -0004).** The hint count per key does not change (16 coefficients of `v` per recipient
 key): 32 for R_TX with the auditor, 80 for a 4-leg R_TXM group with the auditor. At n = 2816 the worst-case mixed forms
 (V_max from β_s 42 / β_e 189) give β 510.5 at 32 hints and **496.8 at 80**, above 450: the owner-accepted β 446
 exception of 2026-10-15 is no longer needed (groups of 4 legs stay). At n = 2688 the 80-hint case is 465.3 (≥ 450), at
@@ -584,7 +584,7 @@ leaky-LWE-Estimator in Task 7 before it is relied on (O9).
 
 **Under 16k [16k]:** at n = 2560 β falls ≈ 0.31 per hint (507.3 → 482.4 over 80), so 144 hints extrapolate to ≈ 462,
 above 450 with less room; G = 1 for M = 8 gives a 22,928 B blob instead of 43,408 B (≈ 4.1 M less). O9's rule carries
-over: measure 144 hints in Task 7, else M ≤ 4 on chain. Also to measure (CTR-PQZ-06 Change): whether **n = 2304**
+over: measure 144 hints in Task 7, else M ≤ 4 on chain. Also to measure (CTR-PQZ-0006 Change): whether **n = 2304**
 (k = 36) clears β ≥ 450 at 80 hints (−10 % sizes); if it does, it comes back to the owner as a checkpoint before Task 8
 (not assumed here). The proof MLWE rank: at q = 2^42 rank 33 gives dual_hybrid 462, at 2^54 rank 41 only 447; at 2^50
 `kmlwe_min` is re-tuned until uSVP and dual_hybrid are both ≥ 450.
@@ -613,7 +613,7 @@ below it (measured in Task 7).
 ### 6.4 Regeneration scope and order: one `proofSystemId` bump [16k] [id]
 
 Everything that names n, q, Δ, the bounds, the bit layouts or the sizes, plus the transcript and `R_REG` changes that
-the owner folded into the same bump (CTR-PQZ-09 Change, review B-1; CTR-UA-30 Cost line):
+the owner folded into the same bump (CTR-PQZ-0009 Change, review B-1; CTR-UA-0030 Cost line):
 - **params** (`pqz-core/pqzl/params/`): every `*_params.sage` (reg, tx, tx0, burn, ds, dr, txm2 / 4 / 8 with and
   without the auditor) at n = 2560, q (§6.5), m = 18, E = 2^28, headers by `regen.sh`, `to_rust.py` →
   `pqzl/rust/src/params/`, `estimator-*.txt`, `anon/hints-anon.txt` re-run (16–144 hints, and n = 2304 at 80),
@@ -625,7 +625,7 @@ the owner folded into the same bump (CTR-PQZ-09 Change, review B-1; CTR-UA-30 Co
   implementations (C generic, C SV, Rust generic, Rust `verify_fast`) and both provers, plus the `tg`-mutation binding
   test; the cheating-prover harness (`scratchpad/reviewA/poc/`) becomes the regression fixture;
 - **A-2** (review A, P3): the last β4 row and the υ row get distinct Schwartz–Zippel challenges (renumbered);
-- **`R_REG` message bound to the UA id** (from **UA-6**, CTR-UA-30 (3)): the statement / transcript change UA-6
+- **`R_REG` message bound to the UA id** (from **UA-6**, CTR-UA-0030 (3)): the statement / transcript change UA-6
   specifies (chain, registry, UA id) — 5h implements it in the relation, `pqz-stmt`, the vectors and the registry's
   probe, UA-6 owns the registry side;
 - **PQZH (Ligero)**: the field is the new q (50-bit products fit u128; the wasm32 21-bit limb path becomes three
@@ -677,7 +677,7 @@ This changes the owner's stated q, so it is **owner question Q1**.
   (deploy scripts publish a new `Env` version for `NORMAL_PQZ` / `WRAPPED_PQZ`); the 16k step adds a new
   `PqzKeyVerifier` (new id, new probe) and so another `Env` version and release. No factory logic changes for PQZ
   besides [kinds].
-- **UA-6 comes before 5h** [ua] (CTR-UA-30; spec and plan written separately): the PQZ key becomes an attribute of a
+- **UA-6 comes before 5h** [ua] (CTR-UA-0030; spec and plan written separately): the PQZ key becomes an attribute of a
   PQ-signing UA supplied in `register`, the `pqz-mlwe` kind and `authRef` go (Zether's `authRef` too), and the `R_REG`
   message is bound to the UA id. 5h depends on it for: the account key `(UA, token)` = the signing UA's id; the public
   UA-ledger balance that receives fees and unshields [noPP]; the PQZ auditor (`ConfidentialConfig.auditorKey` = a UA
@@ -688,11 +688,11 @@ This changes the owner's stated q, so it is **owner question Q1**.
   `minDecoyFee` and, by the owner's fee ruling of 2026-10-20, applies to both layers: the Zether multi-recipient payload
   carries the sender's `decoyFee` (`fee = txFee + M·d`, paid to every leg; built in the final fix wave). Relations, proofs and the Zether
   layout are unchanged.
-- **Kinds 6 and 7 dropped** [kinds] (CTR-TOK-21 Change): `NORMAL_ZETHER_PQZ` / `WRAPPED_ZETHER_PQZ` leave
+- **Kinds 6 and 7 dropped** [kinds] (CTR-TOK-0021 Change): `NORMAL_ZETHER_PQZ` / `WRAPPED_ZETHER_PQZ` leave
   `IOpenFactory.TokenKind`; ids 6 and 7 are not reused. With the enum ending at `WRAPPED_PQZ` the ABI decoder already
   rejects 6 and 7, so the four `KindReserved` checks of `OpenFactory` and the error go (tests in `v2/Factory.t.sol`,
   `PqzNormal.t.sol` move to "decoding reverts"); token-wrappers.md kind table, pq-zero-knowledge.md, contracts/README.md.
-- **Zether BLS12-381 only** [bls] (CTR-ZTH-32 Change): the bn254 Zether line — the bn254 verifier instances, the
+- **Zether BLS12-381 only** [bls] (CTR-ZTH-0032 Change): the bn254 Zether line — the bn254 verifier instances, the
   `proofSystemId` `…/bn254/…`, its deploy steps and `Env` publication, the bn254 vectors and test suites — moves to
   `legacy/` (backup, not delete); the prover keeps its curve-generic code but builds and tests BLS12-381 only; the
   signing kinds `schnorr-bn254`, `bls-bn254-minsig`, `frost-bn254`, `musig2-bn254` are not affected. **Decision D22
@@ -763,7 +763,7 @@ Task 1 does the split first, with no behaviour change, so the later tasks see th
 
 ## 10. Open questions for the owner
 
-All nine were ruled on 2026-10-20 (CTR-PQZ-07 Change "owner rulings on the 5h design": the recommendations accepted);
+All nine were ruled on 2026-10-20 (CTR-PQZ-0007 Change "owner rulings on the 5h design": the recommendations accepted);
 two were then superseded the same day by [16k].
 
 | # | Question | Recommendation | Ruling (2026-10-20) |
@@ -793,7 +793,7 @@ Ligero preset search are measured and reported, not asked).
 
 ## 12. Amsterdam re-plan (owner 2026-10-21)
 
-**Status:** owner rulings of 2026-10-21, recorded by the controller (CTR-PQZ-06 Change "Amsterdam re-plan" in
+**Status:** owner rulings of 2026-10-21, recorded by the controller (CTR-PQZ-0006 Change "Amsterdam re-plan" in
 [decisions.md](../../decisions.md)). They supersede the 16k parameter set of §6 (n = 2560, `K_MAX` 16,384, q = 2^50 −
 42,310,535): §6 is kept as the record, its 16k figures are **superseded** where this section names a new value. Plan 5h
 Task 8 is split 8a (transcript B-1 / A-2 / `R_REG`, built `4adea55c` on today's parameters) → 8b (PQZL C and Rust cores
@@ -823,7 +823,7 @@ Each ruling, with its content and status:
    `n2304-kmax4096`, not the ≈ 124 KB estimated above: three groups since R0-1), but **65.66 M of EIP-8037 state gas** at
    `n2304-kmax4096` (70.45 /
    54.02 / 63.44 M at `n2048-kmax1024` / `n2560-kmax16384` / `n2816-kmax65536`): over a 60 M block except at
-   `n2560-kmax16384`. Status: measured; whether M = 8 stays on chain is the owner's call (decisions CTR-PQZ-07 Change
+   `n2560-kmax16384`. Status: measured; whether M = 8 stays on chain is the owner's call (decisions CTR-PQZ-0007 Change
    2026-10-26).
 4. **PQZH is a backup only.** Its debit inputs (406–469 KB at 16k, Task 7b) exceed what one transaction can carry
    (≈ 261,909 B of calldata), so PQZH is not offered on chain; 8c moves it to the new q as a backup.
@@ -856,7 +856,7 @@ Each ruling, with its content and status:
 6. **`ROLL_MAX` is re-pinned in 8d** on the as-built code at set (a): ≈ 96 [estimate, n-study §6] instead of 16k's 80
    (Amsterdam) / 192 (old rules). Status: **measured and pinned in 8d part 2b**: 80 at `n2304-kmax4096` (96 / 64 / 32 at
    `n2048-kmax1024` / `n2560-kmax16384` / `n2816-kmax65536`; `n2816-kmax65536` 48 → 32 in the review fix round, when
-   the rule was measured on both relay paths and `uaExecute` binds), `set.toml` `roll_max` (decisions CTR-PQZ-07
+   the rule was measured on both relay paths and `uaExecute` binds), `set.toml` `roll_max` (decisions CTR-PQZ-0007
    Change 2026-10-26; controller proposal, owner may override).
 7. **`MAX_INPUT` stays 512 KiB** (O8): the precompile input is built in memory by the token, so the calldata limit does
    not bound it. Task 7b's 261,120 (255 KiB) proposal is dropped. Status: decided (owner 2026-10-21); **built in 8d part
@@ -865,13 +865,13 @@ Each ruling, with its content and status:
    `PqzNative.MaxInput`) reads it from the library instead of the literal 393,216.
 8. **`MAX_PROOF_PQZH` stays 262,144.** Status: decided.
 9. **Precompile addresses move to 32-bit form** in 8d: `PQZ` `0x…5caa0f01`, `MLDSA44` `0x…5caa0012`, `MLDSA65`
-   `0x…5caa0013` (were `0x5caa50…0f01` / `…0012` / `…0013`, decisions.md CTR-PQZ-10 Change 2026-10-15, P6f D3). Status:
+   `0x…5caa0013` (were `0x5caa50…0f01` / `…0012` / `…0013`, decisions.md CTR-PQZ-0010 Change 2026-10-15, P6f D3). Status:
    decided; **built off chain in 8d part 1** (`0x000000000000000000000000000000005caa0f01` / `…5caa0012` / `…5caa0013` in
    the Nethermind plugin, the chain scripts, `script/pqz/e2e.py` and the docs); the Solidity constants and contract
    tests in 8d part 2; chain 7622's live image keeps the old addresses until the next roll-out.
 10. **Op blobs stay in contract state (a ciphertext must never be lost).** Absolute rule:
     calldata and events can be pruned by history expiry (EIP-4444), so every ciphertext a later debit or rollover needs
-    stays in state (CTR-PQZ-07 Change 2026-10-19 holds). The state-gas cost is real money on a customer chain and is
+    stays in state (CTR-PQZ-0007 Change 2026-10-19 holds). The state-gas cost is real money on a customer chain and is
     accepted: ≈ 30 M per debit under EIP-8037 at 16k (Task 7b: 32.0 M for op 1's blob), ≈ 27–29 M at set (a) (n-study
     estimate 28.9 M for op 1's blob). Status: decided (owner 2026-10-21).
 11. **Foundry 1.8.5 with Amsterdam profiles** (task F185, branch `foundry-185`, `d4c24678`): the default and
@@ -893,7 +893,7 @@ Each ruling, with its content and status:
     sets whose q allows it since 8c. Status:
     decided (owner 2026-10-21); built in 8b. **8d part 1:** the one `proofSystemId` bump, one id per set and proof
     system: `set.toml` `pqzl_id` / `pqzh_id` labels (PQZL `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v4`, PQZH
-    `scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v2`; controller proposal, decisions.md CTR-PQZ-09),
+    `scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v2`; controller proposal, decisions.md CTR-PQZ-0009),
     keccak256 by `gen_set.py` into `pqz_set.h` / `rust/set.rs` / `set.json` / `PqzSet.sol`; the retired v2 / v3 / PQZH v1
     ids refused; pqz-ffi's default set (and the node library's) is `n2304-kmax4096`; every set's vectors regenerated.
     **8d part 1b (owner 2026-10-24):** `n2816-kmax65536` is a full PQZL set for customers (`core_only = false`,

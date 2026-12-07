@@ -46,7 +46,7 @@ contract HotProbe {
     }
 }
 
-/// CTR-UA-44 (TODO 3ze, owner 2026-11-14: old members disabled, new members may be added, the UA id fixed once at
+/// CTR-UA-0044 (TODO 3ze, owner 2026-11-14: old members disabled, new members may be added, the UA id fixed once at
 /// registration; the version follows the chain, so the next one is version + 1, no jump): `updateMsig` disables old
 /// slots, appends new ones, changes weights and the threshold, one registry at a time; the id stays the first structure's. Each
 /// refusal runs next to a passing twin that differs in that one thing. Members: EOAs (native, ECDSA), `mldsa65` keys and one
@@ -79,7 +79,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     mapping(bytes32 => bytes) internal keyOfId;
     mapping(bytes32 => uint16) internal kindOfId;
     mapping(bytes32 => bytes32[]) internal innerSigners; // an `msig` member: which of its slots sign for it
-    bool internal noTag; // `_pqzKeyCall` leaves the version tag out (CTR-UA-74's refusal)
+    bool internal noTag; // `_pqzKeyCall` leaves the version tag out (CTR-UA-0074's refusal)
     UARegistry internal dom; // ≠ 0: the registry whose `UAAuth` domain native leaves sign in (a gen-1 record read through gen 2)
 
     struct Up {
@@ -223,7 +223,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         }
     }
 
-    /// CTR-UA-74: the version tag of the `msig` `ua` on `x` now (empty at version 0, else 8 bytes big-endian).
+    /// CTR-UA-0074: the version tag of the `msig` `ua` on `x` now (empty at version 0, else 8 bytes big-endian).
     function _tag(UARegistry x, bytes32 ua) internal view returns (bytes memory) {
         (uint64 v,,) = x.msigStateOf(ua);
         return v == 0 ? bytes("") : abi.encodePacked(v);
@@ -556,9 +556,9 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         r.updateMsig(ua, u.version, u.st, u.enabled, u.until, s, chainUidA);
     }
 
-    // ----- CTR-UA-74 (owner 2026-11-25): every version readable, the signature names its version -----
+    // ----- CTR-UA-0074 (owner 2026-11-25): every version readable, the signature names its version -----
 
-    /// The reader rule of CTR-UA-74 for a portable record of an `msig` of EOAs: the tag's version, `msigAt` of it, the slots enabled
+    /// The reader rule of CTR-UA-0074 for a portable record of an `msig` of EOAs: the tag's version, `msigAt` of it, the slots enabled
     /// there and accepted, each signature over the typed digest, the weights against that version's threshold. No other version.
     function _readerOk(UARegistry x, bytes32 ua, bytes32 typed, IUARegistry.UASig memory s)
         internal
@@ -770,7 +770,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         r.requireAuthorized(out, UAKinds.PURPOSE_METATX, TX, t);
     }
 
-    /// CTR-UA-74: an `msig` member's slot object (its acceptance, its `pop` slot) is its list followed by its tag.
+    /// CTR-UA-0074: an `msig` member's slot object (its acceptance, its `pop` slot) is its list followed by its tag.
     function test_history_memberObjectKeepsTheTag() public {
         bytes32 in_ = _pq3(r);
         innerSigners[in_] = _ids(ml[1], ml[2]);
@@ -794,7 +794,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         assertEq(r.memberSigHashOf(out2, m.index), keccak256(bytes.concat(abi.encode(m.members), m.sig)), "pop slot");
     }
 
-    /// CTR-UA-74: the bound counts the 32 bytes of an `msig` slot's version tag (`_slotBytes`): the same update passes on a
+    /// CTR-UA-0074: the bound counts the 32 bytes of an `msig` slot's version tag (`_slotBytes`): the same update passes on a
     /// registry whose `txGasCap` is exactly its need and is refused `UAMsigSlots` one gas below.
     function test_history_boundCountsTheTag() public {
         uint256 n = 200;
@@ -1240,7 +1240,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     }
 
     function _gen2History(UARegistry g2, bytes32 ua) internal {
-        // CTR-UA-74: every version through gen 2, and gen 1's tag on gen 2's path
+        // CTR-UA-0074: every version through gen 2, and gen 1's tag on gen 2's path
         for (uint64 k; k < 3; ++k) {
             (IUARegistry.MsigStructure memory s2, uint256 e2) = g2.msigAt(ua, k);
             (IUARegistry.MsigStructure memory s1, uint256 e1) = r.msigAt(ua, k);
@@ -1321,7 +1321,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         _setPqzKeyTag(ua);
     }
 
-    /// CTR-UA-74: the tag is the current version's on this path too, and the stored signature keeps it.
+    /// CTR-UA-0074: the tag is the current version's on this path too, and the stored signature keeps it.
     function _setPqzKeyTag(bytes32 ua) internal {
         noTag = true;
         bytes memory bare = _pqzKeyCall(r, ua, 0, _ids(ml[1], ml[4]), 1);
@@ -1648,7 +1648,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     // ----- Fable P2-2: an update over enabled msig members of 256 slots each (what row 13's constants do not walk) -----
 
     /// The update of an outer with `m` enabled inner msig members, each grown to 250 slots (signed by two EOAs), measured
-    /// against row 13's model `w + MSIG_UPDATE_GAS + n x MSIG_UPDATE_SLOT_GAS`: logged, the margin recorded in CTR-UA-44.
+    /// against row 13's model `w + MSIG_UPDATE_GAS + n x MSIG_UPDATE_SLOT_GAS`: logged, the margin recorded in CTR-UA-0044.
     function test_gas_updateOverWideInners() public {
         uint256 m = 4;
         UARegistry x =

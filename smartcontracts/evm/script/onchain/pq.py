@@ -209,7 +209,7 @@ SET_SCOPED = f"setPqzScopedKey(bytes32,address,uint64,bytes,bytes32,(uint8,bytes
 
 
 def records(pq, sd, tok, xs):
-    """CTR-PQZ-37 / K3-3: on an OFFCHAIN token with its own key (class 3 `offchain-token`, no opening) each holder's record of
+    """CTR-PQZ-0037 / K3-0003: on an OFFCHAIN token with its own key (class 3 `offchain-token`, no opening) each holder's record of
     the token: a fresh PQZ key of its own (the registry key's bytes are refused `UAKeyInUse`), no opening KEM key, signed by
     the holder's ML-DSA key over `pqzScopedKeyRecordDigest`; no proof stored (OFFCHAIN reads an unproven record). e2e's ops
     on the token then use that key (`E.SCOPED`, `E.at_tok`)."""
@@ -240,7 +240,7 @@ def records(pq, sd, tok, xs):
 
 def create_cfg(sd, fac, kind, name, sym, legs, feat, salt, conf=None, reg=None, issuer=0):
     """`createToken` on e2e's factory with e2e's `TokenConfig` encoding (its `create`), plus the regulated params."""
-    # round 3zb/3zc: roles end `burner` (CTR-GOV-29), `maxWrapSupply` after `maxSupply` (CTR-GOV-30), both 0 here
+    # round 3zb/3zc: roles end `burner` (CTR-GOV-0029), `maxWrapSupply` after `maxSupply` (CTR-GOV-0030), both 0 here
     c = [
         name,
         sym,
@@ -253,7 +253,7 @@ def create_cfg(sd, fac, kind, name, sym, legs, feat, salt, conf=None, reg=None, 
         0,
         legs,
         [0, 0],
-        (conf or [b""] + [0] * 14) + E.NO_POOLS,  # PQP-1, ZAP-1: both pools off
+        (conf or [b""] + [0] * 14) + E.NO_POOLS,  # PQP-0001, ZAP-0001: both pools off
         0,
         0,
         0,
@@ -284,7 +284,7 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
             "pqUSD (PRECOMPILE) setVerifierFee(1)",
         )
     E.log("\n## 8. (T66b Step 5b) the regulated PQZ kinds 12 and 13 (KYC on a ComplianceRegistry, no account denied)")
-    # round 3r: (bytes32 admin, address govRouter): the deployer contract's native id, no router; CTR-GOV-27: the chain word
+    # round 3r: (bytes32 admin, address govRouter): the deployer contract's native id, no router; CTR-GOV-0027: the chain word
     cr = D.deploy(
         "ComplianceRegistry", E.encs(["w", "w", "w"], [E.CREATE2_DEPLOYER, 0, E.CTX[1]]), label="ComplianceRegistry"
     )
@@ -587,7 +587,7 @@ def ml_classical(pq, sr, tok, nm, alice, bob, burn=True):
         f"{nm} mtxBatchTransfer alice→bob 1 + 1, ML-DSA-65",
     )
     n += 2
-    # the generic entry's op: a derived signer's allow-list is burn (a normal kind) or an unwrap (a wrapped one), CTR-UA-26
+    # the generic entry's op: a derived signer's allow-list is burn (a normal kind) or an unwrap (a wrapped one), CTR-UA-0026
     inner = (
         E.cd("burn(uint256)", ["w"], 4)
         if burn
@@ -694,7 +694,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             records(pq, sd, D.addr[k], HOLDERS)
 
     def conf(fixed):
-        # proofStore, verifierFee, verifierFeeMax 0; pqzOwnKey 1, pqzOpening 0: OFFCHAIN as e2e's --zero-dep tokens (CTR-PQZ-37)
+        # proofStore, verifierFee, verifierFeeMax 0; pqzOwnKey 1, pqzOpening 0: OFFCHAIN as e2e's --zero-dep tokens (CTR-PQZ-0037)
         return [aud.ua, E.SCALE, E.MAXS, E.FEE, 0, 2, E.MIN_DECOY, 1, E.pad(sd.addr), fixed, 0, 0, 0, 1, 0]
 
     def life(tok, nm, C, transfers=True):
@@ -873,7 +873,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     # 3. TRANSFERABLE on a factory with a 30 s notice: kind 4's release there, a token, the router change
     N = 30
     fac2 = D.deploy("OpenFactory", E.encs(["w"], [sd.addr]), label="OpenFactory#notice")
-    # G-8 (the re-review of 2026-11-25): configureChain refuses a router whose factory() is another factory (G-3, CTR-GOV-33),
+    # G-8 (the re-review of 2026-11-25): configureChain refuses a router whose factory() is another factory (G-3, CTR-GOV-0033),
     # so factory 2 takes a router of its own naming it (chain_uid, e2e's registry, no SmartKeyAccount, Hedera false, fac2);
     # its tokens' router ops go through it
     router2 = D.deploy(
@@ -1048,7 +1048,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
 
 
 def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, life, router_op, calldata_with):
-    """Section 10b (round 3t, CTR-PQZ-36, verifier fee spec §13): `OFFCHAIN` tokens with `verifierFee` VF and cap VMAX, the
+    """Section 10b (round 3t, CTR-PQZ-0036, verifier fee spec §13): `OFFCHAIN` tokens with `verifierFee` VF and cap VMAX, the
     verifier key 3's EOA (its ERC-20 balance is its payout, read before and after each debit): kind 4 on the notice-0
     factory (op 1, op 7, unshield, refresh each pay VF; a decrease at once; an op built at the old fee refused `AuthRejected`;
     an increase at once with both events; the router op at fee 0 by a stranger relayer; the direct op 7 rebuilt with
@@ -1089,7 +1089,7 @@ def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, li
             VMAX,
             1,
             0,
-        ]  # own key, CTR-PQZ-37
+        ]  # own key, CTR-PQZ-0037
 
     def vcfg(t):
         """`pqzVerifyConfig()`'s round-3t words: verifierFee, verifierFeeMax, verifierFeePending, verifierFeeEta."""

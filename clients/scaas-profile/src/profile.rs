@@ -35,7 +35,7 @@ pub(crate) const MARKS: &str = ".tombstones";
 pub(crate) const DIRS_MAX: usize = 32;
 /// The keychain items of a profile (spec §5, §7.1, §7.2, §7.6), removed with its tombstone.
 const KEYCHAIN_ITEMS: [&str; 4] = ["head", "protected", "keystore.head", "unlock"];
-/// The Matrix store key's item in part `sdk` (spec §7.2, CLI-UPR-29).
+/// The Matrix store key's item in part `sdk` (spec §7.2, CLI-UPR-0029).
 const MATRIX_KEY: &str = "matrix.store-key";
 
 /// What [`Profiles::new`] takes.
@@ -1102,7 +1102,7 @@ pub(crate) struct OpenLabel {
     pub(crate) hidden: bool,
 }
 
-/// The profile's Matrix store (spec §5, §7.2; CLI-UPR-29): its directory `p/<id>/matrix/` and its store key, the one key that
+/// The profile's Matrix store (spec §5, §7.2; CLI-UPR-0029): its directory `p/<id>/matrix/` and its store key, the one key that
 /// leaves the arena (matrix-rust-sdk needs its bytes): `scaas_matrix::StoreKey::from_bytes(&mut store.key)` takes it and wipes
 /// this copy. The key sits in one heap buffer from the item's read to that call (review A-8: a `[u8; 32]` moved by value
 /// may leave stack copies no wipe sees). No `Debug`.

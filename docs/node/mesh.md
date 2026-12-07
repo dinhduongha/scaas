@@ -9,10 +9,10 @@ profile. Status: envelope, per-family digests, hub signature, acceptance L0–L3
 
 | Aspect | Pull bus (admitted peers) | Open mesh (gossip) |
 |---|---|---|
-| Admission | Peer row with SPKI SHA-256 pin, class `open`/`private`, allowed chains; checked at handshake **and** per request ([NODE-MESH-03](#NODE-MESH-03)) | gossipsub v1.1 scoring, graylist/ban, per-source/origin/`from` buckets ([NODE-GSP-08](gossip.md#NODE-GSP-08)); Kademlia `/scaas/kad/1.0.0` discovery, toml bootstrap ([NODE-GSP-09](gossip.md#NODE-GSP-09)) |
+| Admission | Peer row with SPKI SHA-256 pin, class `open`/`private`, allowed chains; checked at handshake **and** per request ([NODE-MESH-0003](#NODE-MESH-0003)) | gossipsub v1.1 scoring, graylist/ban, per-source/origin/`from` buckets ([NODE-GSP-0008](gossip.md#NODE-GSP-0008)); Kademlia `/scaas/kad/1.0.0` discovery, toml bootstrap ([NODE-GSP-0009](gossip.md#NODE-GSP-0009)) |
 | Carriers | HTTPS mTLS (`/v1/mesh/policy`, `/v1/mesh/intents?since=`) or QUIC `/scaas/bus/1.2`; never TCP+Noise (`TRANSPORT_NOT_PQ`) | QUIC (default) or TCP+Noise+yamux |
-| Catch-up | Cursor with `store_id`, overlap 200, page ≤ 200 rows / 1 MiB | `/scaas/sync/1` anti-entropy ([NODE-GSP-13](gossip.md#NODE-GSP-13)) |
-| Private data | Only private-class peers, only from the origin ([NODE-MESH-12](#NODE-MESH-12)) | Never ([gossip.md#private-isolation](gossip.md#private-isolation)) |
+| Catch-up | Cursor with `store_id`, overlap 200, page ≤ 200 rows / 1 MiB | `/scaas/sync/1` anti-entropy ([NODE-GSP-0013](gossip.md#NODE-GSP-0013)) |
+| Private data | Only private-class peers, only from the origin ([NODE-MESH-0012](#NODE-MESH-0012)) | Never ([gossip.md#private-isolation](gossip.md#private-isolation)) |
 | Topics | — | `/scaas/intent/1.2/<chain_key>`, `/scaas/hint/1/<chain_key>`, `/scaas/dex/1/<chain_key>/<dex>/<base>/<quote>`, `/scaas/announce/1` |
 
 Gossip adds landed hints (a hint only triggers the consumption read, never a state change), signed announces
@@ -60,15 +60,15 @@ offers only the PQ group; DEX homes are auto-trusted on chain evidence. UA inten
 <a id="scope"></a>In scope:
 
 1. A **bus between `scaas-node` processes** of different operators: admitted peers pull each other's intents over HTTPS
-   with mutual TLS or over QUIC ([NODE-MESH-01](#NODE-MESH-01), [NODE-MESH-03](#NODE-MESH-03)), with a `bus_seq` cursor
-   from the node store ([NODE-MESH-02](#NODE-MESH-02)); plus open-mesh gossip ([gossip.md](gossip.md)).
-2. A **transport-neutral envelope** `scaas-intent/1.2` for every qualifying family ([NODE-MESH-09](#NODE-MESH-09),
-   [NODE-MESH-07](#NODE-MESH-07)), with public conformance vectors ([NODE-MESH-11](#NODE-MESH-11)).
+   with mutual TLS or over QUIC ([NODE-MESH-0001](#NODE-MESH-0001), [NODE-MESH-0003](#NODE-MESH-0003)), with a `bus_seq` cursor
+   from the node store ([NODE-MESH-0002](#NODE-MESH-0002)); plus open-mesh gossip ([gossip.md](gossip.md)).
+2. A **transport-neutral envelope** `scaas-intent/1.2` for every qualifying family ([NODE-MESH-0009](#NODE-MESH-0009),
+   [NODE-MESH-0007](#NODE-MESH-0007)), with public conformance vectors ([NODE-MESH-0011](#NODE-MESH-0011)).
 3. **Acceptance policy** as one lookup table in the node store, evaluated before any RPC ([acceptance](#acceptance));
-   submission only on registered tokens ([NODE-MESH-13](#NODE-MESH-13)).
-4. **Soft exclusivity** assigned by the origin node, round-robin over eligible submitters ([NODE-MESH-04](#NODE-MESH-04)).
+   submission only on registered tokens ([NODE-MESH-0013](#NODE-MESH-0013)).
+4. **Soft exclusivity** assigned by the origin node, round-robin over eligible submitters ([NODE-MESH-0004](#NODE-MESH-0004)).
 5. **Cancel/dedup correctness on every submit path**: consumption re-checked before every bump or resend and after every
-   reverted receipt ([NODE-LANE-09](submit-lanes.md#NODE-LANE-09)); clients learn of consumption at detection time
+   reverted receipt ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); clients learn of consumption at detection time
    (outcome `landed_elsewhere`, written `LANDED_ELSEWHERE` in the first draft).
 6. **Private profile**: a chain's `profile`; private-chain intents only travel from the origin to private peers it
    admitted itself ([private profile](#private-profile)).
@@ -80,28 +80,28 @@ Non-goals (v1):
 | Out | Why / where it goes |
 |---|---|
 | PoW, stake, lottery, `beacon` | admission (bus) and scoring (gossip) are the anti-sybil controls |
-| Rewards other than the intent's own `fee` / `feeRecipient` | [NODE-MESH-05](#NODE-MESH-05): no `SponsorshipPool` reward, no statement payouts, no forwarder pay |
-| Soroban on the mesh | [NODE-MESH-07](#NODE-MESH-07), [NODE-MESH-24](#NODE-MESH-24): replay protection is the host's auth nonce, not a per-subject nonce in our contract |
+| Rewards other than the intent's own `fee` / `feeRecipient` | [NODE-MESH-0005](#NODE-MESH-0005): no `SponsorshipPool` reward, no statement payouts, no forwarder pay |
+| Soroban on the mesh | [NODE-MESH-0007](#NODE-MESH-0007), [NODE-MESH-0024](#NODE-MESH-0024): replay protection is the host's auth nonce, not a per-subject nonce in our contract |
 | Zether intents on the mesh (classical and post-quantum) | `W = 0` and single-flight per confidential subject (`from_schnorr`) need their own design; pull latency does not fit a 20 s budget |
 | EVM `call` jobs (mandate calldata), DEX `mtxSettle` jobs, non-EVM op kinds other than `pay` | no subject-signed digest whose replay guard is a lane nonce a peer can check (GRAM revoke uses `next == nonce + 1`, Solana mandate revoke uses a generation) |
-| Multi-hop private routing | [NODE-MESH-12](#NODE-MESH-12): private intents are served by their origin only; needs an origin-signed recipient set and a ruling |
-| Callback subject registry, ban-list sharing | no callbacks exist ([NODE-IDX-04](indexer-feeds.md#NODE-IDX-04)); ban lists stay local |
+| Multi-hop private routing | [NODE-MESH-0012](#NODE-MESH-0012): private intents are served by their origin only; needs an origin-signed recipient set and a ruling |
+| Callback subject registry, ban-list sharing | no callbacks exist ([NODE-IDX-0004](indexer-feeds.md#NODE-IDX-0004)); ban lists stay local |
 | Promote-to-open of pooled intents ("private pool") | the only "private then open" path is the per-job window on own jobs ([bus scope](#bus-scope)); a pooled bus intent never changes visibility |
 | `nonce_unverified` cache tiers; a cache of rejected intents | federation volume does not need them; the submitter's simulation is the check |
 | Client-side mesh counters | `/metrics` on the node only ([ops.md#metrics](ops.md#metrics)) |
 
-<a id="NODE-MESH-24"></a>**NODE-MESH-24** (open; default applied) — Soroban stays on the job API, not the mesh, until a
+<a id="NODE-MESH-0024"></a>**NODE-MESH-0024** (open; default applied) — Soroban stays on the job API, not the mesh, until a
 contract-level per-subject nonce (or acceptance of the host authorization nonce as equivalent) qualifies it.
 
 ## <a id="bus"></a>2. Bus
 
-<a id="bus"></a><a id="NODE-MESH-01"></a>**NODE-MESH-01** — **The pull bus is the transport for admitted peers.** Each
+<a id="bus"></a><a id="NODE-MESH-0001"></a>**NODE-MESH-0001** — **The pull bus is the transport for admitted peers.** Each
 node serves `GET /v1/mesh/intents` and pulls its peers'. No push, no publish/claim/receipt routes between peers. Pull
 gives catch-up after downtime (cursor) and puts the export filter for private intents in one server-side function
-([private profile](#private-profile)). The open mesh is gossip ([NODE-GSP-01](gossip.md#NODE-GSP-01)). Latency ≤ (poll
+([private profile](#private-profile)). The open mesh is gossip ([NODE-GSP-0001](gossip.md#NODE-GSP-0001)). Latency ≤ (poll
 + lag) per hop, ≤ 6 s at 4 hops: fine for EVM `validUntil` of 300 s; wrong for Zether (out).
 
-<a id="NODE-MESH-02"></a>**NODE-MESH-02** — **Commit-ordered bus `seq`, and a `store_id` that resets cursors.** Intents
+<a id="NODE-MESH-0002"></a>**NODE-MESH-0002** — **Commit-ordered bus `seq`, and a `store_id` that resets cursors.** Intents
 live in the node store ([store.md#mesh-tables](store.md#mesh-tables)); `bus_seq` comes from a counter row incremented
 in the inserting transaction (the single-writer equivalent of SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`; one writer ⇒ seqs in commit order, so a seq can never be allocated before its commit); a
 random `store_id` names the store and is sent with every page, so a peer whose store was recreated is detected (cursor
@@ -113,7 +113,7 @@ application/json`, no cookies, no redirects. Version prefix `/v1/mesh` follows t
 
 ### 2.1 Authentication and connection limits
 
-- TLS 1.3 only, X25519MLKEM768 only ([NODE-GSP-03](gossip.md#NODE-GSP-03)). Server: `rustls::ServerConfig` built with
+- TLS 1.3 only, X25519MLKEM768 only ([NODE-GSP-0003](gossip.md#NODE-GSP-0003)). Server: `rustls::ServerConfig` built with
   the process-wide provider and a custom `ClientCertVerifier` that **requires** a client cert, accepts self-signed certs
   (no chain building), lets rustls verify the TLS 1.3 `CertificateVerify` signature with the cert's own key
   (`verify_tls13_signature`), then computes `peer_id = sha256(spki)` and fails the handshake unless `peer_id` is an
@@ -134,9 +134,9 @@ application/json`, no cookies, no redirects. Version prefix `/v1/mesh` follows t
   key is parsed by hand: base64 body = fixed prefix `302e020100300506032b657004220420` ‖ 32-byte seed. No
   `axum-server`, no `rcgen`, no `x509-parser`.
 
-<a id="peer-identity"></a><a id="NODE-MESH-03"></a>**NODE-MESH-03** — **Peers are pinned by SPKI: TLS 1.3 mutual auth
+<a id="peer-identity"></a><a id="NODE-MESH-0003"></a>**NODE-MESH-0003** — **Peers are pinned by SPKI: TLS 1.3 mutual auth
 with self-signed X.509 certs; trust = SPKI SHA-256 pin per peer row; no CA.** Key type **Ed25519** — the node key of
-[NODE-GSP-05](gossip.md#NODE-GSP-05), which also signs `hub.sig` and is the `pubkey` in `/v1/mesh/policy`. `peer_id` =
+[NODE-GSP-0005](gossip.md#NODE-GSP-0005), which also signs `hub.sig` and is the `pubkey` in `/v1/mesh/policy`. `peer_id` =
 SHA-256 of the DER SubjectPublicKeyInfo. Admission is checked at the handshake **and** on every request. Ed25519
 signatures are deterministic (the vectors need fixed `hub.sig` bytes) and keys are 32 bytes; secp256k1 is not a TLS
 signature scheme, so lane keys cannot double as peer keys. An HSM that only does P-256 cannot hold this key.
@@ -157,7 +157,7 @@ cache it 60 s.
 ```
 
 `chains[].contracts` lists only rows with `support = full`, `submit = true` and a registered contract
-([NODE-MESH-13](#NODE-MESH-13)); it is what an origin uses to build the round-robin set ([exclusivity](#exclusivity)).
+([NODE-MESH-0013](#NODE-MESH-0013)); it is what an origin uses to build the round-robin set ([exclusivity](#exclusivity)).
 `mode_known_mask` / `fee_modes_supported` are fixed by the contract (`0xF3`, NONE/PERCENT/FIXED) and are not repeated.
 
 #### 2.2.2 `GET /v1/mesh/intents?since=<seq>&limit=<n>`
@@ -212,7 +212,7 @@ Ingest outcome codes (local; metrics label `code`; also returned by the gateway 
 
 - The origin stores `hop_count = 0`. A receiver stores `served hop_count + 1` and rejects `> max_hops` (`HOP_LIMIT`); a
   node never serves a row whose stored `hop_count ≥ max_hops`. "Forwarding" in a pull bus = holding the row and serving
-  it; there is no other forward action. Private rows are not forwarded at all ([NODE-MESH-12](#NODE-MESH-12)).
+  it; there is no other forward action. Private rows are not forwarded at all ([NODE-MESH-0012](#NODE-MESH-0012)).
 - Idempotency: `intent.intent_id` is UNIQUE; ingest of a known id is a no-op whatever its hop/hub (first seen wins).
   All bus routes are GET and side-effect free except rate-limit counters.
 - `hop_count` is unsigned and a malicious peer can reset it; dedup is the real loop breaker, hops only trim waste.
@@ -221,9 +221,9 @@ Ingest outcome codes (local; metrics label `code`; also returned by the gateway 
 
 ## <a id="envelope"></a>3. Envelope
 
-<a id="envelope"></a><a id="NODE-MESH-09"></a>**NODE-MESH-09** — **Envelope spec `scaas-intent/1.2`.** JSON on the
+<a id="envelope"></a><a id="NODE-MESH-0009"></a>**NODE-MESH-0009** — **Envelope spec `scaas-intent/1.2`.** JSON on the
 wire: `spec`, `intent_id`, `chain_key`, `family`, `contract`, `visibility`, the family body (`evm` with domain,
-`struct` and either the UA body `ua_meta_tx` + `auth` of a token or a mandate wallet ([NODE-MESH-18](#NODE-MESH-18)) or the
+`struct` and either the UA body `ua_meta_tx` + `auth` of a token or a mandate wallet ([NODE-MESH-0018](#NODE-MESH-0018)) or the
 address body `meta_tx` + `signature` of a `SmartKeyAccount`, `sig_kind` `eoa|erc1271`; or `op` with the exact signed `payload`),
 `hub{id, pubkey, published_at, sig}`, `exclusive{relayer_id, until}?`, `hop_count`. `hub.sig` covers a fixed binary message ([hub.sig](#hubsig)) that includes `body_hash` = SHA-256 of the canonical
 JSON of the family body. Drafts 1.0/1.1 were never implemented by any node and are void: receivers reject `1.0`/`1.1`
@@ -231,11 +231,11 @@ and any other major with `UNSUPPORTED_SPEC` (1.1's `hub_sig_payload` used `addre
 changing both is a breaking change). `body_hash` stops forwarders swapping the signature, `sig_kind` or native
 params.
 
-<a id="NODE-MESH-18"></a>**NODE-MESH-18** — **UA intents use `scaas-intent/1.3`** (only for this body; everything else
+<a id="NODE-MESH-0018"></a>**NODE-MESH-0018** — **UA intents use `scaas-intent/1.3`** (only for this body; everything else
 stays 1.2): EVM body `evm.ua_meta_tx = m` (the wire `UAMetaTransfer`, or `UAMetaTransaction` with `struct = call`; ids as
 32-byte hex) with `evm.auth` (its `UASig`); `from` decoded from `m.from` (canonicalised per
-[CTR-UA-03](../contracts/accounts.md#CTR-UA-03)). `intent_id` = the UA digest (`mtxTransferDigest` / `mtxDigest` of `m`).
-Since the `ua*` / `mtx*` merge this is the body of every token and mandate-wallet intent ([CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30));
+[CTR-UA-0003](../contracts/accounts.md#CTR-UA-0003)). `intent_id` = the UA digest (`mtxTransferDigest` / `mtxDigest` of `m`).
+Since the `ua*` / `mtx*` merge this is the body of every token and mandate-wallet intent ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030));
 an address body naming a token, or an address `MetaTransfer`, is refused `OP_KIND_MISMATCH`, and a `ua_meta_tx` under 1.2
 `BAD_ENVELOPE` (case 15d). *Known limit* (Fable review of ua-mtx-merge E N-11; open): `mesh/digest.rs` accepts a `struct = call` body (hex `data`)
 as submittable while the job path refuses `struct = call` (`HEX_DATA_REFUSED`); `Evm::submit_wire` has no caller outside
@@ -248,21 +248,21 @@ of truth). 1.2 nodes refuse/ignore 1.3 envelopes (no penalty, no forwarding).
 <a id="ua-intents"></a>UA intents of a derived `from` (SPECIFIED): topic is the existing `/scaas/intent/1.2/<chain_key>`; pre-gossip, a `ua` intent
 makes the node read `recordOf(from)` once per chain (immutable; cache with no expiry; negative results cached 60 s),
 recompute the id from `auth.keyData` (or read `keyPtr` for stored kinds), and verify every single-key kind and every
-structure natively ([NODE-GSP-15](gossip.md#NODE-GSP-15)); only ERC-1271 goes to simulation. A failed UA check is
+structure natively ([NODE-GSP-0015](gossip.md#NODE-GSP-0015)); only ERC-1271 goes to simulation. A failed UA check is
 `Ignore` for gossip acceptance (the kind and stored keys come from our store): the intent is dropped and never
 simulated, without penalising the forwarder. Rate limits and freshness reads key on the **canonical** `from` (an EOA is
 the same 20-byte key whether it arrives via 1.2 or padded via 1.3); `mtxNonce(bytes32 from, batch)` is the freshness source.
 
 ### 3.1 Family qualification
 
-<a id="families"></a><a id="NODE-MESH-07"></a>**NODE-MESH-07** — **Families on the mesh v1: EVM (`evm`, and `hedera`
+<a id="families"></a><a id="NODE-MESH-0007"></a>**NODE-MESH-0007** — **Families on the mesh v1: EVM (`evm`, and `hedera`
 which runs the same Solidity), Cosmos, Sui, Aptos, GRAM, Solana. Soroban is out.** Criterion: our contract computes a
 meta-tx digest and keeps a per-subject sequential nonce that a peer can read; without it a peer cannot run the
 consumption check. Non-EVM op kind limited to `pay` in v1. Soroban partners relay through the job API only.
 
 | Family | Digest (contract) | Per-subject nonce (contract) | Readable by a peer | Qualifies |
 |---|---|---|---|---|
-| EVM | the token's merged entries (`mtxExecuteTransfer`, `mtxExecute` on ids; [CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)): `_hashTypedDataV4` of the `UAMetaTransfer` / `UAMetaTransaction` over the salted domain, emitted in `UAMetaTransactionExecuted.digest` | one nonce per `(bytes32 from, batch)`, must equal `m.nonce`, `+1` after execution | `mtxNonce(bytes32 from, batch)` view | **yes** |
+| EVM | the token's merged entries (`mtxExecuteTransfer`, `mtxExecute` on ids; [CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)): `_hashTypedDataV4` of the `UAMetaTransfer` / `UAMetaTransaction` over the salted domain, emitted in `UAMetaTransactionExecuted.digest` | one nonce per `(bytes32 from, batch)`, must equal `m.nonce`, `+1` after execution | `mtxNonce(bytes32 from, batch)` view | **yes** |
 | Hedera | the Hedera token tiers, on the same `ERC20MetaTx` base | same | same, via the JSON-RPC relay | **yes** (envelope family `hedera`, EVM body) |
 | Cosmos | `sha256(payload)`, emitted as `digest` attribute | `NONCES: Map<(&Addr, lane), u64>`, `op.nonce == next` | `QueryMsg::Nonce { owner, lane }` | **yes** |
 | Sui | `personal_digest(bcs(MetaOp))` | `Account<T>.lanes: Table<lane, u64>`, `next == nonce` | `lane_nonce<T>(account, lane)` | **yes** |
@@ -326,11 +326,11 @@ l.203–206.
 | Field | Req | Meaning |
 |---|---|---|
 | `spec` | yes | `scaas-intent/1.2` |
-| `intent_id` | yes | [NODE-MESH-08](#NODE-MESH-08); recomputed by every receiver |
+| `intent_id` | yes | [NODE-MESH-0008](#NODE-MESH-0008); recomputed by every receiver |
 | `chain_key`, `family` | yes | `family` must equal the prefix of `chain_key`; `soroban` ⇒ `FAMILY_NOT_SUPPORTED` |
 | `contract` | yes | EVM: the token = EIP-712 `verifyingContract` (no forwarder). Others: the contract that verifies the op |
 | `visibility` | yes | `open` \| `private`, as set by the origin; receivers apply the stricter of this and their own policy |
-| `evm` | iff `family ∈ {evm, hedera}` | `struct` = `call` \| `transfer` and either `ua_meta_tx` + `auth` (a token or a mandate wallet: the wire `UAMetaTransaction` / `UAMetaTransfer` of `scaas-node/src/metatx.rs`, camelCase, ids as `bytes32`, and its `UASig`; scaas-intent/1.3, [NODE-MESH-18](#NODE-MESH-18)) or `meta_tx` + `signature` (a `SmartKeyAccount`: the 9 fields of the address `MetaTransaction`; a token or an address `MetaTransfer` ⇒ `OP_KIND_MISMATCH`), [CTR-MTX-15](../contracts/metatx.md#CTR-MTX-15); `intent_id` is that struct's digest; `domain` = EIP-712 `name`/`version` of the token (implementation name/version on clones, [CTR-MTX-02](../contracts/metatx.md#CTR-MTX-02)); `sig_kind` `eoa` (65 bytes, low-s) or `erc1271` (contract wallet, no local recover); `hedera_ed25519` (64-byte HIP-632 signature, [NODE-MESH-16](#NODE-MESH-16)). The origin writes **zeros** in unbound `relayer`/`feeRecipient` ([NODE-LANE-10](submit-lanes.md#NODE-LANE-10)) |
+| `evm` | iff `family ∈ {evm, hedera}` | `struct` = `call` \| `transfer` and either `ua_meta_tx` + `auth` (a token or a mandate wallet: the wire `UAMetaTransaction` / `UAMetaTransfer` of `scaas-node/src/metatx.rs`, camelCase, ids as `bytes32`, and its `UASig`; scaas-intent/1.3, [NODE-MESH-0018](#NODE-MESH-0018)) or `meta_tx` + `signature` (a `SmartKeyAccount`: the 9 fields of the address `MetaTransaction`; a token or an address `MetaTransfer` ⇒ `OP_KIND_MISMATCH`), [CTR-MTX-0015](../contracts/metatx.md#CTR-MTX-0015); `intent_id` is that struct's digest; `domain` = EIP-712 `name`/`version` of the token (implementation name/version on clones, [CTR-MTX-0002](../contracts/metatx.md#CTR-MTX-0002)); `sig_kind` `eoa` (65 bytes, low-s) or `erc1271` (contract wallet, no local recover); `hedera_ed25519` (64-byte HIP-632 signature, [NODE-MESH-0016](#NODE-MESH-0016)). The origin writes **zeros** in unbound `relayer`/`feeRecipient` ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)) |
 | `op` | iff other families | the `op` object of a `signed_op` job: `op_kind` (`pay` in v1), `payload` (hex of the exact signed bytes), `signature`, `public_key`, `auth_kind`, `extra` (native params for building the tx). `from`, `valid_until`, lane, nonce and relayer are **not** taken from the clear JSON: receivers decode them from `payload`. `contract` is lifted to the top level |
 | `hub.id` | yes | origin `peer_id` = SHA-256(SPKI DER) |
 | `hub.pubkey` | yes | raw 32-byte Ed25519 key; receivers check `sha256(SPKI_ED25519_PREFIX ‖ pubkey) == hub.id`, with `SPKI_ED25519_PREFIX = 302a300506032b6570032100` |
@@ -345,14 +345,14 @@ hints would leak shape on public chains).
 
 ### 3.4 `intent_id` and decoded fields per family
 
-<a id="intent-id"></a><a id="NODE-MESH-08"></a>**NODE-MESH-08** — **`intent_id` is the digest the contract emits** in
+<a id="intent-id"></a><a id="NODE-MESH-0008"></a>**NODE-MESH-0008** — **`intent_id` is the digest the contract emits** in
 `UAMetaTransactionExecuted.digest` (a `SmartKeyAccount`'s `MetaTransactionExecuted.digest`): EIP-712 `_hashTypedDataV4(hashStruct(m))` on EVM, the family digest otherwise. It
 equals the digest a client stores for its own meta-tx or signed op. Dedup is by `intent_id` (an earlier note said "dedup by digest, not intent_id", assuming a
 sender-chosen id; with id = digest the two are one value).
 
 | Family | `intent_id` = | Routing fields decoded from | Implementations that must agree |
 |---|---|---|---|
-| `evm`, `hedera` | `keccak256(0x1901 ‖ domainSeparator(name, version, chainId, contract, salt) ‖ hashStruct(canonical(m)))`; `chainId` = number in `chain_key`; `salt` = the receiver's own `chain.chain_uid`, never a value from the envelope ([NODE-GW-07](gateway.md#NODE-GW-07); a chain known only from the policy table has none ⇒ `UNKNOWN_CHAIN`); a self-call `data` must be canonical before hashing ([NODE-JOB-20](job-api.md#NODE-JOB-20)) | `ua_meta_tx` or `meta_tx` (all signed) | the UA struct hashes of `MtxPipelineLib` / `MetaTxLib` (`smartcontracts/evm/src/`), `metatx.rs` `UaMtx::digest()` (`Mtx::digest()` for the address body), client libraries |
+| `evm`, `hedera` | `keccak256(0x1901 ‖ domainSeparator(name, version, chainId, contract, salt) ‖ hashStruct(canonical(m)))`; `chainId` = number in `chain_key`; `salt` = the receiver's own `chain.chain_uid`, never a value from the envelope ([NODE-GW-0007](gateway.md#NODE-GW-0007); a chain known only from the policy table has none ⇒ `UNKNOWN_CHAIN`); a self-call `data` must be canonical before hashing ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) | `ua_meta_tx` or `meta_tx` (all signed) | the UA struct hashes of `MtxPipelineLib` / `MetaTxLib` (`smartcontracts/evm/src/`), `metatx.rs` `UaMtx::digest()` (`Mtx::digest()` for the address body), client libraries |
 | `cosmos` | `sha256(payload)` | payload JSON (`MetaOp`) | contract `metaop` (`metaop/src/lib.rs` = `chains/cosmos/metaop/src/lib.rs`), client libraries |
 | `sui` | `blake2b256([3,0,0] ‖ bcs(vector<u8>(payload)))` | `adapters/sui.rs` `MetaOp::decode` (l.136) | `meta.move` `op_digest`, `adapters/sui.rs` `personal_digest`, client libraries |
 | `aptos` | `sha3_256(payload)` | `adapters/aptos.rs` `MetaOp::decode` (l.149) | `meta.move`, client libraries |
@@ -363,10 +363,10 @@ sender-chosen id; with id = digest the two are one value).
 nonce, valid_until, relayer, fee_effective, selector, token}` by calling the existing helpers and decoders above
 (`metatx::digest`, the adapters' `MetaOp::decode`/`parse_metaop`, `sha2`/`sha3`). No new family encoder; one new
 decoder: a small `serde` struct for the Cosmos `MetaOp` JSON (on the fuzz list). The job API uses the same library for
-its node-computed digests ([NODE-JOB-02](job-api.md#NODE-JOB-02)); Soroban: SHA-256 of the `HashIdPreimage` the payload's
+its node-computed digests ([NODE-JOB-0002](job-api.md#NODE-JOB-0002)); Soroban: SHA-256 of the `HashIdPreimage` the payload's
 named fields rebuild (job API only; no mesh arm, `FAMILY_NOT_SUPPORTED`).
 
-`token` (= `token_of`, [NODE-MESH-13](#NODE-MESH-13)) per family, with the account-derivation check that binds `contract`
+`token` (= `token_of`, [NODE-MESH-0013](#NODE-MESH-0013)) per family, with the account-derivation check that binds `contract`
 to it:
 
 | Family | `contract` is | `token_of` | Check |
@@ -385,15 +385,15 @@ A failed check makes the intent `may_submit = false` (held and served, never sub
 L2 checks beyond the hash: EVM — `mode` known (`MODE_KNOWN_MASK`, fee nibble ≤ 2), `MODE_RESTRICT_RELAYER` with
 `relayer == 0` ⇒ `RELAYER_BOUND_ZERO` (a dead intent), `sig_kind = eoa` ⇒ `ecrecover(intent_id, signature) == from`
 with low-s. Other families: decoded `network`/`contract` fields of the payload must match `chain_key`/`contract`, and
-the signature is verified before any chain call ([NODE-MESH-16](#NODE-MESH-16)). Unsigned parts that could still be
+the signature is verified before any chain call ([NODE-MESH-0016](#NODE-MESH-0016)). Unsigned parts that could still be
 wrong (`erc1271` signature, non-EVM `signature`/`public_key`/`auth_kind`/`extra`) are bound by the origin's `hub.sig`
 through `body_hash`; only a malicious *origin* can get them wrong, and its row is deleted when simulation fails so an
 honest copy can still be ingested.
 
-<a id="decoders"></a><a id="NODE-MESH-16"></a>**NODE-MESH-16** — **Mesh and gateway decoders verify the signature before
+<a id="decoders"></a><a id="NODE-MESH-0016"></a>**NODE-MESH-0016** — **Mesh and gateway decoders verify the signature before
 any chain call.** Families on the mesh: EVM `eoa` as above; EVM `erc1271` by one `eth_call isValidSignature` charged to
 a per-peer simulate budget; Hedera 64-byte ED25519 as `sig_kind = "hedera_ed25519"` (length, long-zero `from`, key
-from the mirror node, cached; [NET-HED-13](../networks/hedera.md#NET-HED-13)); Cosmos ADR-036 secp256k1 (address from
+from the mirror node, cached; [NET-HED-0013](../networks/hedera.md#NET-HED-0013)); Cosmos ADR-036 secp256k1 (address from
 the signed pubkey) and passkey P-256 locally; Solana ed25519 locally; Aptos ed25519 against the account's auth key, GRAM
 ed25519 against the wallet key, Sui against the `Account` keys (one cached state read each). Failure ⇒
 `BAD_SIGNATURE`, never simulated, and counts against the publishing peer (peer score). Otherwise every peer pays a
@@ -491,9 +491,9 @@ digest). The built library has 46 cases (the list above plus the per-family twin
 
 ## <a id="acceptance"></a>4. Acceptance
 
-<a id="acceptance"></a><a id="acceptance-policy"></a><a id="NODE-MESH-21"></a>**NODE-MESH-21** — **One policy lookup
+<a id="acceptance"></a><a id="acceptance-policy"></a><a id="NODE-MESH-0021"></a>**NODE-MESH-0021** — **One policy lookup
 table with static columns**, in the node store (`mesh_policy`, managed through the admin API,
-[NODE-STO-03](store.md#NODE-STO-03)). One row per `(chain, contract, selector)`:
+[NODE-STO-0003](store.md#NODE-STO-0003)). One row per `(chain, contract, selector)`:
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -511,10 +511,10 @@ Lookup order (most specific wins, no merging): `(contract, selector)`, `(contrac
 `forward_only`.
 Every column is static data; nothing in the table calls out (evaluable before simulation).
 
-<a id="NODE-MESH-14"></a>**NODE-MESH-14** — **A missing policy row means forward only**, with `pool_visibility` derived
+<a id="NODE-MESH-0014"></a>**NODE-MESH-0014** — **A missing policy row means forward only**, with `pool_visibility` derived
 from the chain profile: default deny for submission, routing kept. An explicit `support = none` rejects.
 
-<a id="NODE-MESH-13"></a>**NODE-MESH-13** — **`may_submit` requires `token_of(intent)` to be a registered token** of an
+<a id="NODE-MESH-0013"></a>**NODE-MESH-0013** — **`may_submit` requires `token_of(intent)` to be a registered token** of an
 active chain (node token table; formerly the client's `node_config.tokens`, or `[[chains]] tokens` standalone; the
 gateway already gated on registered tokens via `gateway.rs` `chain_of`); the admin API refuses `submit` on `contract = '*'`. `token_of` = `contract` on
 EVM/Hedera/Cosmos; on Sui/Aptos/TON/Solana, where `contract` is the payer's own account, it is the token named in the
@@ -532,8 +532,8 @@ step. A row left from the old build fails the derivation for every intent of tha
 (no submit, no error to the payer), which is fail closed but silent. All chains are test-only: no migration, only the
 replacement.
 
-<a id="NODE-MESH-19"></a>**NODE-MESH-19** — **Fee-0 intents are allowed; the acceptance policy decides.** A policy may
-set `min_fee = 0`; relayers are mostly paid outside the intent ([NODE-MESH-05](#NODE-MESH-05)). No rule filters fee 0
+<a id="NODE-MESH-0019"></a>**NODE-MESH-0019** — **Fee-0 intents are allowed; the acceptance policy decides.** A policy may
+set `min_fee = 0`; relayers are mostly paid outside the intent ([NODE-MESH-0005](#NODE-MESH-0005)). No rule filters fee 0
 by itself.
 
 ### 4.1 Evaluation order (no RPC before L4)
@@ -552,12 +552,12 @@ accept(env, source, peer?) -> Result<Row, Code>          // mesh/accept.rs, pure
   L2  decode: recompute intent_id, decode from/lane/nonce/valid_until/relayer       → DIGEST_MISMATCH / BAD_ENVELOPE
       valid_until > now + clock_skew_secs                                           → EXPIRED
       valid_until ≤ now + max_valid_for_secs                                        → VALID_TOO_LONG
-      EVM mode/relayer/sig checks; family signature (NODE-MESH-16)                  → RELAYER_BOUND_ZERO / BAD_SIGNATURE
+      EVM mode/relayer/sig checks; family signature (NODE-MESH-0016)                  → RELAYER_BOUND_ZERO / BAD_SIGNATURE
       hub: sha256(prefix‖pubkey) == hub.id, Ed25519 verify(hub_msg incl. body_hash) → BAD_HUB_SIG
       hub.published_at ≤ now + clock_skew_secs (a past value only means an expired exclusive) → BAD_ENVELOPE
   L3  private = env.visibility == private OR chain_profile(chain_key) == private
       source == peer AND private AND peer.class == open                             → PRIVATE_FROM_OPEN_PEER
-      a listed (denied) party                                                       → ignored, not forwarded (NODE-OPS-14)
+      a listed (denied) party                                                       → ignored, not forwarded (NODE-OPS-0014)
       policy = lookup(chain_key, token_of, selector); support == none               → UNSUPPORTED
       visibility = strictest(env.visibility, policy.pool_visibility, chain_profile)
       may_submit = support == full && submit && token_of ∈ registered tokens
@@ -606,10 +606,10 @@ network keeps the intent if this node dies ("still forward, but with `exclusive_
 
 ## <a id="exclusivity"></a>5. Exclusivity
 
-<a id="exclusivity"></a><a id="NODE-MESH-04"></a>**NODE-MESH-04** — **Signed round-robin exclusivity.** The origin node
+<a id="exclusivity"></a><a id="NODE-MESH-0004"></a>**NODE-MESH-0004** — **Signed round-robin exclusivity.** The origin node
 signs `exclusive{relayer_id, until}` in `hub.sig`, choosing `relayer_id` round-robin over the eligible set = admitted
 active peers that advertise `submit` for `(chain, contract)` and may see the intent, gossip peers per
-[NODE-GSP-10](gossip.md#NODE-GSP-10), **plus the origin itself when it can submit** (the origin is a member of its own
+[NODE-GSP-0010](gossip.md#NODE-GSP-0010), **plus the origin itself when it can submit** (the origin is a member of its own
 round-robin). After `until` any eligible node may submit, after a deterministic per-node jitter. **Own jobs are never
 assigned to a peer**: they are published without `exclusive`, and the origin keeps processing them through its own job
 store; only still-`queued` jobs are published. Deterministic assignment needs no round-trip. `exclusive` is a courtesy,
@@ -623,7 +623,7 @@ not a lock: a peer that ignores it causes at most one reverted outer tx per lose
 | `gateway` (door A) | this node signs `hub` | round-robin when bus-eligible | assignee, then anyone after `until` |
 | `job` (a job-API job with `bus_scope = open`/`public`, after its window) | this node signs `hub` | **none** | this node through its own job (unchanged path); peers immediately |
 | `peer` (bus) | as received | as received (clamped) | per the acceptance outcome |
-| `gossip` | as received | honoured only per [NODE-GSP-10](gossip.md#NODE-GSP-10) (clamped) | per the acceptance outcome |
+| `gossip` | as received | honoured only per [NODE-GSP-0010](gossip.md#NODE-GSP-0010) (clamped) | per the acceptance outcome |
 
 Bus-eligible = `pool_visibility ≠ none` after the export rule and not relayer-bound to one of our lanes. A gateway
 intent that is not bus-eligible is still written to the store with `visibility = 2` (durable) and submitted locally.
@@ -638,7 +638,7 @@ eligible(chain_key, contract, selector, visibility) =
       sorted_by_peer_id( {self if local policy may_submit}            # contract below = token_of
                        ∪ {p ∈ active peers : p.policy (cached /v1/mesh/policy) lists (chain_key, contract|*, selector|*)
                                               with submit, and may_export(visibility, p)}
-                       ∪ {gossip peers per NODE-GSP-10} )
+                       ∪ {gossip peers per NODE-GSP-0010} )
 assignee = eligible[rr[chain_key] % len]; rr[chain_key] += 1        # in memory; reset on restart is harmless
 exclusive = {relayer_id: assignee, until: published_at + exclusive_ms/1000}   # omitted when eligible is empty
 ```
@@ -672,20 +672,20 @@ submission path, so the mesh adds no path around G2.
 
 ## 6. Numbers
 
-<a id="numbers"></a><a id="NODE-MESH-10"></a>**NODE-MESH-10** — **Mesh numbers, all configuration**: `MAX_HOPS = 4`,
+<a id="numbers"></a><a id="NODE-MESH-0010"></a>**NODE-MESH-0010** — **Mesh numbers, all configuration**: `MAX_HOPS = 4`,
 `cursor_overlap = 200`, `publish_lag_ms = 500` (**arbitrary**); receiver clamp `exclusive_ms = 10 000` (**arbitrary**);
-per-chain origin `chain.exclusive_ms = 7 000` for gossip-era assignment ([NODE-GSP-10](gossip.md#NODE-GSP-10));
+per-chain origin `chain.exclusive_ms = 7 000` for gossip-era assignment ([NODE-GSP-0010](gossip.md#NODE-GSP-0010));
 `post_exclusive_jitter_ms = 2000`, `max_valid_for_secs = 3600` (per chain, [store.md#schema](store.md#schema)),
 `private_window_secs = 120`, `poll_ms = 1000`, page 200 rows / 1 MiB, handshake timeout 5 s, connection age 300 s
 (**arbitrary**), clock skew 30 s. The smallest values that cover one pull hop + simulation + one 5 s block; re-tune
 after a real multi-site run. Gossip numbers: [gossip.md#numbers](gossip.md#numbers).
 
-<a id="NODE-MESH-23"></a>**NODE-MESH-23** (open) — `MAX_HOPS = 4` is arbitrary; it is re-tuned after a multi-site run.
+<a id="NODE-MESH-0023"></a>**NODE-MESH-0023** (open) — `MAX_HOPS = 4` is arbitrary; it is re-tuned after a multi-site run.
 
 ## <a id="bus-scope"></a>7. Bus scope
 
-<a id="bus-scope"></a><a id="NODE-MESH-15"></a>**NODE-MESH-15** — **Bus scope arrives per job** (`bus.scope`,
-`bus.private_window_secs`), set by the client from its own per-tenant setting ([INT-ERP-15](../integration.md#INT-ERP-15)):
+<a id="bus-scope"></a><a id="NODE-MESH-0015"></a>**NODE-MESH-0015** — **Bus scope arrives per job** (`bus.scope`,
+`bus.private_window_secs`), set by the client from its own per-tenant setting ([INT-ERP-0015](../integration.md#INT-ERP-0015)):
 `restricted` (default) — the job stays on our lanes and **never reaches the bus**; `open` — a still-`queued`
 relayer-unbound job is offered to admitted bus peers after `private_window_secs` (default 120 s); `public` — also the
 open gossip mesh (a separate opt-in). The node publishes its own eligible jobs (sets `published_at`); there is no
@@ -693,13 +693,13 @@ client-side publication claim. Policy and peers are node store tables managed in
 with ERC-20 `validUntil` of 300 s a 300 s window never opens. A tenant that opts in exposes payer, payee, amount and
 timing to admitted peers of the matching class (or the world, for `public`).
 
-<a id="NODE-MESH-17"></a>**NODE-MESH-17** — **Jobs carrying a payee-fee co-signature use the restricted bus scope**:
+<a id="NODE-MESH-0017"></a>**NODE-MESH-0017** — **Jobs carrying a payee-fee co-signature use the restricted bus scope**:
 the envelope has no slot for the payee co-signature ([sponsorship.md#payee-fee](sponsorship.md#payee-fee)), so
 the job API forces `bus.scope = restricted`.
 
 ## <a id="private-profile"></a>8. Private profile
 
-<a id="private-profile"></a><a id="NODE-MESH-06"></a>**NODE-MESH-06** — **Chain profile, default private.** A chain's
+<a id="private-profile"></a><a id="NODE-MESH-0006"></a>**NODE-MESH-0006** — **Chain profile, default private.** A chain's
 `profile` = `public` | `private`, **default `private`** (the default must be derived, not a flag someone remembers;
 private fails closed; the open-relayer research and the client-design study, line 408, derive it; the enterprise
 relay-pool study proposed `public` and was overruled). A policy's `pool_visibility` defaults from it. A private-chain intent is served **only** to peers
@@ -708,7 +708,7 @@ promoted. A node rejects a private-chain intent (by label **or** by its own chai
 Visibility is signed in `hub.sig` and only gets stricter. An operator who forgets to set `public` on a public chain gets
 a bus that only private peers see: a liveness loss, never a leak.
 
-<a id="NODE-MESH-12"></a>**NODE-MESH-12** — **Private-visibility rows are served only by their origin** (stored
+<a id="NODE-MESH-0012"></a>**NODE-MESH-0012** — **Private-visibility rows are served only by their origin** (stored
 `source != 'peer'`). Every private recipient must be admitted by the origin directly; otherwise a correct private peer
 would re-serve to peers *it* trusts, outside the origin's allowlist (owner: allowlisted private peers). Private liveness depends on the origin being up.
 
@@ -741,11 +741,11 @@ Rules:
 
 ## 9. Reward
 
-<a id="reward"></a><a id="rewards"></a><a id="NODE-MESH-05"></a>**NODE-MESH-05** — **The mesh reward is the intent's
+<a id="reward"></a><a id="rewards"></a><a id="NODE-MESH-0005"></a>**NODE-MESH-0005** — **The mesh reward is the intent's
 own `fee` / `feeRecipient` only.** No sponsorship pool reward, no statement payouts, forwarders unpaid. A non-EVM
 `MetaOp` has no fee field, so peers relay non-EVM intents unpaid. Relayers are mostly paid outside the intent: peers
 with no off-chain agreement have no reason to submit our fee-0 jobs; liveness then rests on our own node. An opt-in
-`SponsorshipPool` is an application contract, not a mesh reward ([NODE-SPN-04](sponsorship.md#NODE-SPN-04)). Any third
+`SponsorshipPool` is an application contract, not a mesh reward ([NODE-SPN-0004](sponsorship.md#NODE-SPN-0004)). Any third
 party may run a relayer: it advances gas in the native coin and recovers it from the intent's fee, paid in the token
 itself to `feeRecipient` (unbound: `msg.sender`) — the role EIP-1776 gives `rewardToken`/`rewardAmount` — or from
 issuer sponsorship; relayers compete on latency and accepted fee.
@@ -759,7 +759,7 @@ month ⇒ break-even ≈ $60 / $0.0015 = **40 000 tx per month**. Most enterpris
    market. The only in-protocol reward is the intent's own `fee`/`feeRecipient`: no sponsorship pool reward, no
    forwarder pay, no stake.
 2. **B2B default `fee = 0`** (`MODE_FEE_NONE` + `MODE_RESTRICT_RELAYER` to the company relayer,
-   [INT-ERP-06](../integration.md#INT-ERP-06)): gas is an operating expense of the company relayer, booked per
+   [INT-ERP-0006](../integration.md#INT-ERP-0006)): gas is an operating expense of the company relayer, booked per
    transaction ([ops.md#finops](ops.md#finops)). `MODE_FEE_NONE` is also the cheapest mode (≈ 8 300 gas less than a
    fee-taking meta-tx).
 3. Payee-side relaying removes relayer dependence entirely for incoming payments
@@ -770,7 +770,7 @@ month ⇒ break-even ≈ $60 / $0.0015 = **40 000 tx per month**. Most enterpris
 
 ## <a id="tests"></a>10. Tests
 
-<a id="tests"></a><a id="NODE-MESH-11"></a>**NODE-MESH-11** — **The wire spec is public with conformance vectors, and
+<a id="tests"></a><a id="NODE-MESH-0011"></a>**NODE-MESH-0011** — **The wire spec is public with conformance vectors, and
 the test topology is several processes of one binary**: N `scaas-node` processes with different configs + one anvil +
 a fake job-API client. Two processes of one binary catch wire-format errors; the vectors catch the rest (spec-reading
 errors of a second implementation are only caught by the vectors).
@@ -839,7 +839,7 @@ vectors + adapter unit tests with fakes.
 
 - Zether on the mesh: `W = 0`, single-flight per confidential subject (`from_schnorr`), push latency.
 - Soroban: a contract-level per-subject nonce (or the host nonce accepted as equivalent) would qualify it
-  ([NODE-MESH-24](#NODE-MESH-24)).
+  ([NODE-MESH-0024](#NODE-MESH-0024)).
 - Non-EVM op kinds other than `pay` (GRAM revoke `next > nonce + 1`, Solana mandate generation) on the mesh and in
   `op_consumed`.
 - Multi-hop private routing with an origin-signed recipient set.
@@ -847,13 +847,13 @@ vectors + adapter unit tests with fakes.
 - Consumption classification for non-EVM before finality (adapter event lookup for one tx range).
 - Forward scoring and receipts once rewards exist.
 - Per-lane channels for gateway/mesh EVM work (today lane 0 only).
-- Tune the mesh numbers after a multi-site run ([NODE-MESH-23](#NODE-MESH-23)).
+- Tune the mesh numbers after a multi-site run ([NODE-MESH-0023](#NODE-MESH-0023)).
 - Ban-list sharing between operators.
 - ML-DSA identities and NAT traversal ([gossip.md#limitations](gossip.md#limitations)).
 
 ### 11.1 Open questions
 
-<a id="open-questions"></a><a id="NODE-MESH-22"></a>**NODE-MESH-22** (open) — Two lifecycle questions remain open: the
-hop limit value ([NODE-MESH-23](#NODE-MESH-23)) and Sybil resistance of forward scoring
-([NODE-GSP-16](gossip.md#NODE-GSP-16)); the promote-after window and the callback registry were resolved by the per-job
-window ([NODE-MESH-15](#NODE-MESH-15)) and the no-callback rule.
+<a id="open-questions"></a><a id="NODE-MESH-0022"></a>**NODE-MESH-0022** (open) — Two lifecycle questions remain open: the
+hop limit value ([NODE-MESH-0023](#NODE-MESH-0023)) and Sybil resistance of forward scoring
+([NODE-GSP-0016](gossip.md#NODE-GSP-0016)); the promote-after window and the callback registry were resolved by the per-job
+window ([NODE-MESH-0015](#NODE-MESH-0015)) and the no-callback rule.

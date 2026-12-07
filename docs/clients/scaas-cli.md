@@ -4,7 +4,7 @@
 logic of its own, and the reference client of the SDK's end-to-end tests. Status: **BUILT** where a section says so (plan T22 of the SDK plan and its gaps of
 2026-11-21; crate `clients/scaas-cli`, binary `scaas`), the rest SPECIFIED or PLANNED. Design, reasons and the owner's
 rulings of 2026-11-27 on its questions: spec [2026-11-27-scaas-cli.md](../superpowers/specs/2026-11-27-scaas-cli.md), whose appendix lists every command;
-the means are the T22 controller calls under [CLI-SDK-17](../decisions.md#cli-sdk-17--the-cli-scaas-is-a-thin-client-of-the-sdk)
+the means are the T22 controller calls under [CLI-SDK-0017](../decisions/CLI-SDK-0017.md)
 in decisions.md. UNAUDITED.
 
 **Contents**
@@ -20,20 +20,20 @@ in decisions.md. UNAUDITED.
 
 ## 1. Scope
 
-<a id="CLI-SDK-17"></a>**CLI-SDK-17** — **The CLI `scaas` is a thin client of the SDK and of the app cores above it** (BUILT
+<a id="CLI-SDK-0017"></a>**CLI-SDK-0017** — **The CLI `scaas` is a thin client of the SDK and of the app cores above it** (BUILT
 for the SDK: `clients/scaas-cli`, tests `clients/scaas-cli/tests/cli.rs`, `tests/e2e.rs`; the means are the T22 controller
-calls in decisions.md, CLI-SDK-17; PLANNED for the app cores, owner 2026-11-27, §8). One subcommand per SDK call or app-core call, named
+calls in decisions.md, CLI-SDK-0017; PLANNED for the app cores, owner 2026-11-27, §8). One subcommand per SDK call or app-core call, named
 flags, JSON or a table; it shows the review and the quote and asks before submitting. Passphrases, words and keys come from the
 terminal without echo or from a file descriptor, never from the command line or the environment; nothing secret is printed except a
 new seed's one reveal. Every command runs inside one user profile of the root it shares with the TUI and the app
-([CLI-UPR-16](scaas-sdk.md#CLI-UPR-16); §5), holds no logic of its own and
+([CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016); §5), holds no logic of its own and
 serves as the reference client of the SDK's end-to-end tests. Its chain profiles are pinned (owner 2026-11-17): compiled in or digest-pinned in a release build; a chain profile file only in a development build that says so on every run; a profile's settings may add a credential by file and lower caps, never change a `chain_uid`, a contract or an RPC list (the overlay of the same rule is withdrawn into them, plan W6); a release build compiles in the chain profiles of the chains
 [chain-support.md](../networks/chain-support.md) marks for release (owner 2026-11-27). It links the app cores `pqvault-core` and
 `pqchat-core`, each behind its own feature, and `scaas-matrix` for PqChat's Matrix transport (owner 2026-11-27); every app-core
-write is signed only after the confirm ([CLI-SDK-36](../decisions.md#CLI-SDK-36)). It shares its call and action names with
+write is signed only after the confirm ([CLI-SDK-0036](../decisions/CLI-SDK-0036.md)). It shares its call and action names with
 `scaas-tui`; neither calls the other.
 
-The interactive front-end over the same SDK is `scaas-tui` ([CLI-TUI-01](scaas-tui.md#CLI-TUI-01)); the CLI runs one call per
+The interactive front-end over the same SDK is `scaas-tui` ([CLI-TUI-0001](scaas-tui.md#CLI-TUI-0001)); the CLI runs one call per
 command, or one per line in a session. Where the CLI sits among the client crates: [stack.md](stack.md).
 
 ## 2. Commands
@@ -88,9 +88,9 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   confirm reads the terminal (`/dev/tty`), and with no terminal it refuses (`NoTerminal`). Objects never cross processes,
   except the hand-off blob (`op hand-off`, `op import-signed`). An air-gapped signer uses that blob, which the payee imports,
   quotes and submits; the CLI has no other offline format (owner 2026-11-27) than that blob in its JSON form or in the QR forms
-  of [CLI-QR-06](../decisions.md#CLI-QR-06) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
+  of [CLI-QR-0006](../decisions/CLI-QR-0006.md) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
 - **The send.** A submitted operation is followed to its state by the SDK's event, at most 30 s; an operation ends only on a
-  chain fact ([CLI-SDK-18](scaas-sdk.md#CLI-SDK-18)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it, and `op resume` sends a row not yet sent.
+  chain fact ([CLI-SDK-0018](scaas-sdk.md#CLI-SDK-0018)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it, and `op resume` sends a row not yet sent.
   A submit that retries an operation imported with the user profile answers with that operation, sends nothing, and its output
   names `op follow-imported` (review H-16).
 - **Shell completion** (PLANNED; owner 2026-11-27). `scaas completions <shell>` for bash, zsh and fish, generated from the same
@@ -107,7 +107,7 @@ SDK's own types) or a named result (`{"ok": true}`, `{"op": …, "state": …}`,
 `a.b: value`, one per leaf, with anything outside printable ASCII drawn as `\u{…}`. One output is at most 1 MiB, else
 `OutputTooLarge` and nothing is printed.
 
-<a id="CLI-CMD-02"></a>**CLI-CMD-02** — **The CLI's `--json` is the SDK's API, versioned by `Sdk::api_version()`'s minor**
+<a id="CLI-CMD-0002"></a>**CLI-CMD-0002** — **The CLI's `--json` is the SDK's API, versioned by `Sdk::api_version()`'s minor**
 (owner 2026-11-27; SPECIFIED). There is no separate CLI schema. Any change to the JSON's shape (a field added, renamed or
 removed, or a type changed) moves the minor of `Sdk::api_version()` and is listed in the commit; the major moves only on an
 explicit owner decision for a large change. A script reads `sdk api-version` first; that command opens the user profile like
@@ -120,7 +120,7 @@ today `Sdk::api_version()` is one `u32` (`API_VERSION = 1`, which a binding must
 proposed check: a field-set snapshot of each command's `--json` output in the CLI's tests, failing on any added, renamed, removed or
 retyped field unless the minor moved with it.
 
-<a id="CLI-CMD-01"></a>**CLI-CMD-01** — **A refusal is a named code on stderr and a fixed exit code** (BUILT: `src/main.rs`
+<a id="CLI-CMD-0001"></a>**CLI-CMD-0001** — **A refusal is a named code on stderr and a fixed exit code** (BUILT: `src/main.rs`
 `main`; tests `tests/cli.rs` `one_command_per_sdk_call_both_ways` (exit 2), `json_output_has_named_fields` (the named code)).
 A refusal prints `error: <Code> <detail>` on stderr, or with `--json` `{"error": "<Code>", "detail": "<detail>"}`; nothing of it
 goes to stdout. `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
@@ -140,7 +140,7 @@ secrets (else `Argument`); the profile's `--profile-name-fd` and `--profile-pass
 profile (after it, `Argument`: the open has already read them, so no command runs on another profile than the one named;
 review E-1). In a session descriptor 0 is `Argument`, nothing read (stdin carries the commands; review H-7). A descriptor
 that is a terminal is read without echo, and a descriptor's line is read unbuffered into a wiped buffer (review E-16).
-**One descriptor per secret** (owner 2026-11-28, [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)): a descriptor this process
+**One descriptor per secret** (owner 2026-11-28, [CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016)): a descriptor this process
 read once is never read for another secret, in one command or a session (`SecretFdReused`, nothing read), by its number
 (`3` and `03` are one). The profile's:
 `--profile-passphrase-fd` (read once at the open, also the old passphrase of `change-passphrase`), `--new-profile-passphrase-fd`,
@@ -152,7 +152,7 @@ environment. One line, at most 4,096 bytes; a key or a signature is `0x` + hex. 
 `--passphrase-fd` (or the terminal) before the command. A new
 seed's words are shown once, after the typed word `reveal`, never on `--yes`; without an answer they stay hidden. No secret is
 printed otherwise: an app key is a handle that is never readable, and `vault signature-from-compact` reports only validity.
-**A session is one unlocked-profile scope** (owner 2026-11-28, [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)'s Change, review G-5 (b)):
+**A session is one unlocked-profile scope** (owner 2026-11-28, [CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016)'s Change, review G-5 (b)):
 inside `scaas session` the profile passphrase typed at its start is remembered for the whole session and stands in for the
 re-asks of the user-profiles spec §7.7 (a weakening `set-settings`, `export`, `hide`, `change-passphrase`,
 `enable-platform-unlock` take it and ask nothing). The cost: a session left open acts as an unlocked user profile, so whoever can
@@ -166,7 +166,7 @@ type into it can weaken the settings or export the user profile without the pass
   other: `--chain-profiles` is `ChainProfilesPinned`. As at `66a39524c` that file holds no chain profile, so a release build reaches no chain
   yet. A `dev-chain-profiles` build takes `--chain-profiles <file>` (at most 64 KiB) and prints on every run a banner with the file's
   SHA-256, or that it runs the release chain profiles. A chain profile without a finality (the tag or a depth) is `ChainProfilesRefused`.
-  The second pinned form of CLI-SDK-17, a chain profile file shipped beside the binary with a digest it pins, is SPECIFIED, not
+  The second pinned form of CLI-SDK-0017, a chain profile file shipped beside the binary with a digest it pins, is SPECIFIED, not
   built, and stays unbuilt until a packager asks for it (owner 2026-11-27).
 - **A release's chain profiles** (SPECIFIED; owner 2026-11-27). A release build compiles in the chain profiles of the chains
   [chain-support.md](../networks/chain-support.md) marks for release. Gap: `chain-profiles/release.json` holds no chain profile, and
@@ -194,7 +194,7 @@ type into it can weaken the settings or export the user profile without the pass
   command outside the `profile` group fails until then, and stderr names the setting (`credential <chain profile>/<label>` or
   `endpoint <chain profile>/<label>`) and the command that protects the user profile with its settings kept (`scaas profile
   set-passphrase --keep-settings true --migrated <n> --new-profile-passphrase-fd <n>`). The `profile` commands run meanwhile.
-- **Which profile** (CLI-UPR-16). `--profile <name>`, else `--profile-name-fd`, else "default"; never `last`, which the CLI never
+- **Which profile** (CLI-UPR-0016). `--profile <name>`, else `--profile-name-fd`, else "default"; never `last`, which the CLI never
   writes either; a name no visible profile has is `ProfileUnknown` before any prompt; `--profile-hidden` by name and passphrase.
   The profile is named on stderr (`profile: <name>`, `profile: hidden`, and when it is unprotected); one instance per profile
   (`ProfileInUse`), locked at the command's end. Two visible profiles named "default" (one planted by whoever can write the
@@ -214,8 +214,8 @@ type into it can weaken the settings or export the user profile without the pass
 set, `n2304-kmax4096`), `dex`, `admin`, `classical-roots`, `app-core`, `pqchat-records`, `native-networks` and every family
 (`near`, `algorand`, `cosmos`, `aptos`, `solana`, `soroban`, `sui`, `ton`); `ua-rs` with `wallet` and every `fam-*`; `scaas-rpc`
 without defaults. It never links `raw-native` or `opaque-calls` (no input that signs undecoded bytes, as
-[CLI-TUI-17](scaas-tui.md#CLI-TUI-17)), `vectors` (the SDK's test feature, refused by `scripts/check_test_features.py`) or
-`arweave` (a permanent public upload, [CLI-SDK-21](scaas-sdk.md#CLI-SDK-21)); the SDK calls those features add are listed by
+[CLI-TUI-0017](scaas-tui.md#CLI-TUI-0017)), `vectors` (the SDK's test feature, refused by `scripts/check_test_features.py`) or
+`arweave` (a permanent public upload, [CLI-SDK-0021](scaas-sdk.md#CLI-SDK-0021)); the SDK calls those features add are listed by
 `scaas commands` as excluded. Its own feature `dev-chain-profiles` enables `--chain-profiles` (§5). PLANNED (owner 2026-11-27): one feature
 each for `pqvault-core` and `pqchat-core`, the latter with `scaas-matrix` and `pqchat-transport`. The CLI configures no `Authenticator`,
 so passkey and platform unlock have nothing to answer them.
@@ -237,13 +237,13 @@ and what is not covered: the spec's §7.
 ## 8. Not built
 
 - **`SignReview`** (PLANNED, after the pre-freeze tag): the confirm prints the SDK's `SignReview`
-  ([CLI-SDK-35](../decisions.md#CLI-SDK-35)) instead of today's review rows.
+  ([CLI-SDK-0035](../decisions/CLI-SDK-0035.md)) instead of today's review rows.
 - **The digest-pinned chain profile file** (SPECIFIED, unbuilt until a packager asks, §5) and **release chain profiles** (SPECIFIED, §5:
   none shipped yet; chain-support.md marks no chain for release).
-- **JSON stability** (SPECIFIED, [CLI-CMD-02](#CLI-CMD-02)): the minor of `Sdk::api_version()` and the field-set snapshot test.
+- **JSON stability** (SPECIFIED, [CLI-CMD-0002](#CLI-CMD-0002)): the minor of `Sdk::api_version()` and the field-set snapshot test.
 - **Shell completion** (PLANNED, §2).
 - **PqVault and PqChat commands** (PLANNED, §2; owner 2026-11-27): the CLI links `pqvault-core`, `pqchat-core` and
-  `scaas-matrix` (one Matrix client per open user profile, [CLI-PQC-20](../decisions.md#CLI-PQC-20),
-  [CLI-UPR-29](../decisions.md#CLI-UPR-29)). Order (controller call, the owner may veto): after `pqvault-core`'s
-  sign-after-confirm (branch `pqvault-ui-rules`), the `pqchat-core` round (CLI-SDK-36, G3, F6) and `scaas-matrix` have landed
+  `scaas-matrix` (one Matrix client per open user profile, [CLI-PQC-0020](../decisions/CLI-PQC-0020.md),
+  [CLI-UPR-0029](../decisions/CLI-UPR-0029.md)). Order (controller call, the owner may veto): after `pqvault-core`'s
+  sign-after-confirm (branch `pqvault-ui-rules`), the `pqchat-core` round (CLI-SDK-0036, G3, F6) and `scaas-matrix` have landed
   on `dev`; built after the pre-freeze tag, before the freeze. Today the CLI exposes the SDK's `AppCore` calls only.

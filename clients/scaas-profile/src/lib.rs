@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `scaas-profile` (spec docs/superpowers/specs/2026-11-27-user-profiles.md, rules CLI-UPR-* of
-//! docs/clients/scaas-sdk.md §12): the local store of many protected profiles, without the SDK (owner 2026-11-27, CLI-UPR-02's
+//! docs/clients/scaas-sdk.md §12): the local store of many protected profiles, without the SDK (owner 2026-11-27, CLI-UPR-0002's
 //! Change); the SDK (feature `user-profile`) builds on it. Every KDF, AEAD and MAC runs in `scaas-ua`'s profile arena
 //! (`ProfileKeys`); this crate holds handles, public bytes and files. Synchronous: run every call on a blocking thread. Built so
 //! far (plan UP5 to UP10): the sealed store core of one open profile ([`Core`]), the manifests and the anchor; the profile
@@ -145,7 +145,7 @@ impl std::error::Error for Error {}
 /// The app's keychain (spec §11): small items only (at most 2,560 bytes), named by the store (`scaas.profile.<id>.<what>`): the
 /// anchors, the `protected` marker, the unlock key. Synchronous, as the core that calls it; a failure is `VaultIo`.
 ///
-/// The platform key's removal (spec §7.6, CLI-UPR-23; review B-6, G-2): `disable_platform`, `hide()` and a re-seal call
+/// The platform key's removal (spec §7.6, CLI-UPR-0023; review B-6, G-2): `disable_platform`, `hide()` and a re-seal call
 /// `delete("scaas.profile.<id>.unlock")`; an app whose authenticator keeps the platform key under that name removes the key
 /// there (the store has no other call that reaches it). With no keychain configured nothing removes the key; what holds then
 /// is the label's: a wrap put back after a disable opens nothing (controller 2026-11-28, review H-8), and a re-seal's new

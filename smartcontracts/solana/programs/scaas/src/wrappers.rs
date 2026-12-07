@@ -1,4 +1,4 @@
-//! CTR-MTX-27 static wrappers (owner 2026-10-27, as Sui / Aptos): one `relay_fee_<entry>` per fee-less signed entry of
+//! CTR-MTX-0027 static wrappers (owner 2026-10-27, as Sui / Aptos): one `relay_fee_<entry>` per fee-less signed entry of
 //! `scaas`. Each runs the entry's own body in-process (no CPI, no self-recursion), then the router's payment
 //! (`pay_routed`: `relay_pay`'s body with the marker as relayer). Call first, then pay; any failure reverts both.
 //! `ref` (`wrapper_ref`) commits to the entry's call as if sent alone: its declared accounts (`crate::accounts::<Entry>`)

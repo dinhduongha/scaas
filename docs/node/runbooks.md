@@ -1,7 +1,7 @@
 # Runbooks: RACI, incidents, backup/restore/DR, cutover, production gates
 
-Recommended procedures for whoever runs a node ([NODE-OPS-15](ops.md#NODE-OPS-15)); default numbers are approved
-defaults ([NODE-OPS-16](ops.md#NODE-OPS-16)). Status: **SPECIFIED** (the CLIs `store init`/`store restored` and the
+Recommended procedures for whoever runs a node ([NODE-OPS-0015](ops.md#NODE-OPS-0015)); default numbers are approved
+defaults ([NODE-OPS-0016](ops.md#NODE-OPS-0016)). Status: **SPECIFIED** (the CLIs `store init`/`store restored` and the
 cold-start `plan()` are BUILT).
 
 **Contents**
@@ -16,10 +16,10 @@ cold-start `plan()` are BUILT).
 
 ## <a id="raci"></a>1. RACI
 
-<a id="raci"></a><a id="NODE-RUN-01"></a>**NODE-RUN-01** — **RACI roles**: node operator, key_custodian, issuer,
+<a id="raci"></a><a id="NODE-RUN-0001"></a>**NODE-RUN-0001** — **RACI roles**: node operator, key_custodian, issuer,
 compliance, guardian, rateAdmin, ERP admin, owner/SCaaS team. Recommended in production: `key_custodian` and `admin`
 are **different people**; guardian, rateAdmin, issuer and compliance are **different keys**. Not enforced (the role
-model allows one person on a dev box, [NODE-ADM-04](admin-auth.md#NODE-ADM-04)). A key-custodian-only user can grant
+model allows one person on a dev box, [NODE-ADM-0004](admin-auth.md#NODE-ADM-0004)). A key-custodian-only user can grant
 only its own roles, so `operator`/`admin` users are created with the host CLI by the node operator with the key
 custodian's approval; the second person on `fee_recipient` changes is procedural (the audited change is checked
 against `ScaasFeeRecipientChanged`). Two-person control between "mint credentials" and "change fee recipient" is the
@@ -39,7 +39,7 @@ software and the recommended `scaas/ops` bundle.
 | **Compliance** (CO) | issuer's compliance function | on-chain `compliance`; client-side compliance officer (erasure) | execute orders |
 | **Guardian** (GU) | issuer's on-call key | multi-underlying `disableWrap` only | re-enable, mint, move funds |
 | **rateAdmin** (RA) | a multisig/timelock contract | propose/cancel/execute rate, renounce | act within `rateDelay`, exceed `maxRateStepBps` |
-| **ERP admin** (EA) | system administrator of the client ERP | API key entry, push/sync jobs, per-chain cutover switch, store-change acknowledgement, DB neutralisation | node configuration ([NODE-ADM-06](admin-auth.md#NODE-ADM-06)) |
+| **ERP admin** (EA) | system administrator of the client ERP | API key entry, push/sync jobs, per-chain cutover switch, store-change acknowledgement, DB neutralisation | node configuration ([NODE-ADM-0006](admin-auth.md#NODE-ADM-0006)) |
 | **Owner / SCaaS team** (OW) | product owner and SCaaS engineering | contracts, releases, docs, recommended defaults, `scaas/ops`, factory registrar multisig, audits | operate, monitor or set policy for another operator's node; hold its keys |
 
 Organisational functions (security, legal, finance) sit inside these roles. Matrix (R responsible · A accountable · C
@@ -99,7 +99,7 @@ credit/gas budgets per agent, registering a new factory implementation, controll
 
 ## <a id="incidents"></a>2. Incidents
 
-<a id="incidents"></a><a id="NODE-RUN-05"></a>**NODE-RUN-05** — **Incident command = the accountable role of the
+<a id="incidents"></a><a id="NODE-RUN-0005"></a>**NODE-RUN-0005** — **Incident command = the accountable role of the
 failing component**: node operator for node, store, chain and lane; issuer (with compliance for regulated tokens) for
 tokens; owner/SCaaS team for release defects. Evidence first; never auto-cancel held or signed jobs (a broadcast tx can
 still land); never rewind silently; communication from prepared templates. Escalation path in the matrix above.
@@ -129,7 +129,7 @@ Normal failure behaviour (no runbook needed):
 | Stuck transaction | replacement at the same nonce, fees × 1.25 every `stuck_after_secs`, up to the cap `max_fee_cap`; never abandon a nonce — a dropped job ⇒ gap-filler at the same nonce |
 | On-chain revert (state changed between simulation and inclusion) | `reverted`; the meta-tx nonce is **not** consumed (the token bubbles the revert); the subject's intent can be landed again |
 | Reorg before finality | invisible to clients: only final ranges are sent |
-| Reorg after hard finality | outside the model (Gnosis `finalized`, one-signer Clique); no automatic reversal of bookings ([NODE-IDX-03](indexer-feeds.md#NODE-IDX-03)) |
+| Reorg after hard finality | outside the model (Gnosis `finalized`, one-signer Clique); no automatic reversal of bookings ([NODE-IDX-0003](indexer-feeds.md#NODE-IDX-0003)) |
 | RPC endpoints disagree | quorum not met ⇒ the indexer holds, `/readyz` red |
 | Lost race / consumed jobs | not incidents; they resolve to `final` (landed elsewhere) or `dead` (superseded) by the normal rules |
 
@@ -199,10 +199,10 @@ flowchart LR
 
 1. `adm GET /v1/admin/jobs?chain=$C&state=broadcast` — lowest `outer_nonce` per lane; compare with `nonce_at(latest)`.
 2. EVM at the cap: raise for this chain (hot): `adm PATCH /v1/admin/chains/$C -d '{"max_fee_cap_gwei": 1000}'`
-   (finance informed), or wait. **Never** abandon the nonce (NODE-GEN-03) or re-sign the intent (NODE-GEN-05).
+   (finance informed), or wait. **Never** abandon the nonce (NODE-GEN-0003) or re-sign the intent (NODE-GEN-0005).
 3. Nonce gap (head nonce has no tx on any endpoint): restart — cold start `plan()` gap-fills journaled nonces not in
    the mempool and requeues their jobs.
-4. Head is an **adopted** nonce ([NODE-RUN-03](#NODE-RUN-03), no job row): the lane replaces it with a 0-value self-send
+4. Head is an **adopted** nonce ([NODE-RUN-0003](#NODE-RUN-0003), no job row): the lane replaces it with a 0-value self-send
    at that nonce, bumped like any journaled tx; check `scaas_submit_replacements_total{kind="gapfill"}`. Not replaced ⇒
    defect (OW).
 5. Generic lane (one tx in flight): check the family explorer for the journaled hash; Solana durable nonce account
@@ -218,9 +218,9 @@ refuses to lease (correct).
 1. Who else signs with this key? A second `scaas-node` on a copied mnemonic, a restored old store, a manual wallet send.
    `scaas-node addresses --config $CFG` on every host holding the mnemonic; explorer txs after `journal_max`.
 2. Second user or unknown sender ⇒ the mnemonic is **exposed**: security incident. In this order: the exposed lanes
-   stay quarantined (they lease nothing); KC creates a new mnemonic; each unexplained pool winner (NODE-RUN-03) is
+   stay quarantined (they lease nothing); KC creates a new mnemonic; each unexplained pool winner (NODE-RUN-0003) is
    adopted (node stopped): `scaas-node lane accept-nonce --chain $C --lane $L --config $CFG` previews it, then the same
-   with `--confirm <pending−1> --confirm-winner <nonce>:<hash>` (also when `pending − 1 = journal_max`, NODE-RUN-03), so
+   with `--confirm <pending−1> --confirm-winner <nonce>:<hash>` (also when `pending − 1 = journal_max`, NODE-RUN-0003), so
    its job settles by the chain's state (the chain paused, tracking) and its rows clear; only then NO moves every lane (RB-03 step 6, `409 LANE_BUSY` until those rows are
    terminal) and drains old lanes.
 3. Only after a restore of this store (RB-08), with node stopped: `scaas-node lane accept-nonce --chain $C --lane $L
@@ -238,7 +238,7 @@ refuses to lease (correct).
 2. Compare the block hash at the disputed height on every endpoint and one independent explorer.
 3. Lying or forked endpoint: remove it from `rpc_urls` (toml-only), keep `len ≥ quorum` (add a replacement first),
    restart. Divergence with a correct endpoint set ⇒ RB-06.
-4. The indexer holds while the quorum disagrees (NODE-GEN-08): nothing is booked; submission continues.
+4. The indexer holds while the quorum disagrees (NODE-GEN-0008): nothing is booked; submission continues.
 
 #### 2.1.6 RB-06 chain halt or finality violation
 
@@ -255,7 +255,7 @@ Finality violation (`ScaasFinalityViolated`, `/readyz` "finality violated at <bl
 1. Evidence; `adm PUT /v1/admin/chains/$C/state -d '{"state":"halted","reason":"finality violation"}'`.
 2. Find the first differing final block with the quorum; every event at or after it is suspect.
 3. Inform every ERP admin of a namespace granted the chain; clients reverse or re-verify bookings manually. **No
-   automatic rewind** ([NODE-OPS-12](ops.md#NODE-OPS-12)).
+   automatic rewind** ([NODE-OPS-0012](ops.md#NODE-OPS-0012)).
 4. After OW review: stop the node, `scaas-node index reset --chain $C --to <block> --confirm <block> --config $CFG` (not
    `store restored`), start. Every client resets its event cursor for the chain to `<block>` first; dedup by
    `(chain_key, tx_hash, log_index)` absorbs the rest.
@@ -275,7 +275,7 @@ Finality violation (`ScaasFinalityViolated`, `/readyz` "finality violated at <bl
 #### 2.1.8 RB-08 restore
 
 <a id="rb-08-restore"></a>Only when the store is lost or corrupt (not for a bad config change). Sequence
-[NODE-RUN-02](#NODE-RUN-02), commands in [backup and DR](#backup-dr). Clients halt; chains stay paused until their ERP
+[NODE-RUN-0002](#NODE-RUN-0002), commands in [backup and DR](#backup-dr). Clients halt; chains stay paused until their ERP
 admins have acknowledged.
 
 #### 2.1.9 RB-09 compromised API key
@@ -348,7 +348,7 @@ Depeg on a multi-underlying leg (external price signal):
    record, rotates the multisig signer, IS refuses execution.
 
 Permissionless token: no on-chain power exists; the order binds the operator it is addressed to. After its legal
-validates the order, the operator lists the party ([NODE-OPS-14](ops.md#NODE-OPS-14)): `adm POST /v1/admin/deny -d
+validates the order, the operator lists the party ([NODE-OPS-0014](ops.md#NODE-OPS-0014)): `adm POST /v1/admin/deny -d
 '{"chain_key":"*","address":"0x…","order_ref":"…","document_sha256":"<64 hex>"}'`; lift with `adm POST
 /v1/admin/deny/$ID/lift -d '{"lift_ref":"…"}'`. Other operators and self-submission still reach the contract; legal
 answers with that limit stated. `ScaasDenylistChanged` is checked against the order register.
@@ -396,7 +396,7 @@ answers with that limit stated. `ScaasDenylistChanged` is checked against the or
 <a id="emergency"></a>Circuit breakers and emergency procedures:
 
 - Automatic breakers: [submit-lanes.md#breaker](submit-lanes.md#breaker). They stop new work, never rescues,
-  gap-fillers, tracking or indexing (NODE-GEN-09).
+  gap-fillers, tracking or indexing (NODE-GEN-0009).
 - **Stuck outer transaction:** automatic replacement at ×1.25 every `stuck_after_secs` up to the fee cap; at the cap the
   operator may raise `max_fee_cap_gwei` (hot) or wait; never abandon the nonce.
 - **Foreign nonce on a lane** (key used elsewhere): the lane stops leasing; the operator verifies no second store or
@@ -410,11 +410,11 @@ answers with that limit stated. `ScaasDenylistChanged` is checked against the or
 
 ## 4. Backup and DR
 
-<a id="backup-dr"></a><a id="NODE-RUN-02"></a>**NODE-RUN-02** — **Restore is one fixed sequence and starts paused**:
+<a id="backup-dr"></a><a id="NODE-RUN-0002"></a>**NODE-RUN-0002** — **Restore is one fixed sequence and starts paused**:
 stop → evidence → restore → integrity check → `store restored` (bumps `restore_epoch`, **sets every chain `paused`**,
 runs the retention purge, audited) → `lane accept-nonce` for every sequence-family lane (refuses where nothing is to
 adopt) → start (paused chains accept, index and track, never lease; a pool nonce journaled before the restore takes only
-gap-fillers, [NODE-JOB-30](job-api.md#pool-settlement)) → re-apply, through the admin API, every
+gap-fillers, [NODE-JOB-0030](job-api.md#pool-settlement)) → re-apply, through the admin API, every
 security-relevant mutation newer than the backup point from the off-host audit events (key revokes, admin disables,
 deny add/lift, token `active`/removal, chain state, `fee_recipient`, namespace suspension, peer bans) **or** rotate
 `master_key` → each ERP admin acknowledges; the acknowledgement also posts `cancel {origin}` for every job the client
@@ -434,14 +434,14 @@ flowchart LR
     I --> J["operator resumes<br/>each chain"]
 ```
 
-<a id="NODE-RUN-03"></a>**NODE-RUN-03** — **CLI `scaas-node lane accept-nonce --chain <key> --lane <label> --confirm
+<a id="NODE-RUN-0003"></a>**NODE-RUN-0003** — **CLI `scaas-node lane accept-nonce --chain <key> --lane <label> --confirm
 <n> --config node.toml`** (sequence families; node stopped; owner lock, epoch + 1). Reads `nonce_at(latest)` and
 `nonce_at(pending)` from **every** configured endpoint (all must answer) and uses the **maximum** `pending` (on Cosmos,
 Aptos, Soroban and GRAM `pending` = the committed sequence). **Refuses unless `pending − 1 > lane.journal_max`**
 (monotonicity) **or a pool winner below is listed**. Prints every nonce in `[journal_max + 1, pending)` with its tx
 hash, `to`, and whether its meta-tx digest matches a job of the restored store, and every journaled pool nonce whose
-transaction at `latest` is none of the hashes it keeps ([NODE-JOB-30](job-api.md#pool-settlement)'s unexplained
-winner), that winner read at a final block under the settlement's finality quorum (NODE-JOB-30); requires `--confirm`
+transaction at `latest` is none of the hashes it keeps ([NODE-JOB-0030](job-api.md#pool-settlement)'s unexplained
+winner), that winner read at a final block under the settlement's finality quorum (NODE-JOB-0030); requires `--confirm`
 = `pending − 1` and, per listed pool winner, `--confirm-winner <nonce>:<hash>` naming the hash the operator reviewed; a
 listing changed since the preview (another hash at that nonce, or no longer agreed final) adopts nothing, every row
 untouched and the lane still stopped; sets `lane.journal_max` (never lowered) and inserts one `lane_adopted (chain_key,
@@ -487,9 +487,9 @@ What a restore loses and how it is recovered:
 
 | Lost after the backup point | Recovered by |
 |---|---|
-| Jobs accepted after the backup | client re-push after acknowledgement (idempotent; [NODE-JOB-04](job-api.md#NODE-JOB-04)) |
+| Jobs accepted after the backup | client re-push after acknowledgement (idempotent; [NODE-JOB-0004](job-api.md#NODE-JOB-0004)) |
 | Cancels and client-side kills after the backup | chains start paused; the client acknowledgement re-sends `cancel {origin}` for jobs it holds dead |
-| Journal entries (`signed`) after the backup | the chain: txs land or drop; `lane accept-nonce` adopts the nonces; **meta-tx and op jobs** are protected by subject nonces (G1); **`call` jobs** have no node digest and no subject nonce — a target qualifies for `allow_call` only if it enforces its own replay protection (`MandateWallet` `refUsed[entryRef]`, idempotent account deploy, DEX fills consumed, [NODE-JOB-09](job-api.md#NODE-JOB-09)), and paused chains give the client time to cancel |
+| Journal entries (`signed`) after the backup | the chain: txs land or drop; `lane accept-nonce` adopts the nonces; **meta-tx and op jobs** are protected by subject nonces (G1); **`call` jobs** have no node digest and no subject nonce — a target qualifies for `allow_call` only if it enforces its own replay protection (`MandateWallet` `refUsed[entryRef]`, idempotent account deploy, DEX fills consumed, [NODE-JOB-0009](job-api.md#NODE-JOB-0009)), and paused chains give the client time to cancel |
 | Feed items after the backup | indexer re-delivers from the restored `chain_index` (ranges idempotent) |
 | Credential, denylist, token, chain-state, fee-recipient, namespace and peer changes after the backup | re-applied from the off-host audit events before resume; incomplete logs ⇒ rotate `master_key` |
 | Purged rows resurrected by an old backup | `store restored` runs the retention purge before the node serves |
@@ -518,7 +518,7 @@ adm PUT /v1/admin/chains/$C/state -d '{"state":"active","reason":"restore acknow
 `scaas-node addresses --labels` prints lane labels per chain. ERP admins acknowledge the store change and re-push
 ([integration.md#runbook](../integration.md#runbook)).
 
-<a id="NODE-RUN-04"></a>**NODE-RUN-04** — **DR drills are scheduled, timed and exported**: each run writes
+<a id="NODE-RUN-0004"></a>**NODE-RUN-0004** — **DR drills are scheduled, timed and exported**: each run writes
 `scaas_dr_drill_last_success_timestamp_seconds{drill}` and `scaas_dr_drill_cadence_seconds{drill}` to the textfile
 collector of the **production** node host (seeded with 0 at install, so a drill never run alerts); older than 1.5 ×
 cadence ⇒ P3. An untested restore is not a restore.
@@ -541,22 +541,22 @@ verification detects one edited row.
 
 ## <a id="cutover"></a>5. Cutover
 
-<a id="cutover"></a>Moving a chain from the legacy pull path to the store ([NODE-JOB-10](job-api.md#NODE-JOB-10)).
+<a id="cutover"></a>Moving a chain from the legacy pull path to the store ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)).
 Preconditions (checked by the client before it flips the chain, [integration.md](../integration.md); worked example:
 [migration from pull](../integration-odoo-example.md#migration-from-pull)):
 
 1. Every client entity with a non-terminal job **or an approved receiving/paying wallet** on the chain has a route to
    the node; the chain's event node is set; secrets are set; the client's copy-protection binding matches.
 2. `GET /v1/info`: `api ≥ 1`, chain granted, `state = active`; the client's active tokens ⊆ the node's tokens for the
-   chain; every route's token subset pushed ([NODE-JOB-12](job-api.md#NODE-JOB-12)).
+   chain; every route's token subset pushed ([NODE-JOB-0012](job-api.md#NODE-JOB-0012)).
 3. **Journal continuity**: for each lane the node reports, `journal_max ≥` the client's `max(outer_nonce)` for that
    signer. The transitional node bumps `lane.journal_max` on every successful legacy `signed` report (and imports it
    from each legacy configuration read), so this holds exactly, not "as of the last read".
 4. DEX chain: every market paused, no `pending` trade; wait for `pending` trades to settle or fail on the legacy path,
    flip the chain, the transitional node imports open orders once via the legacy book load, resume markets in the node.
-5. GRAM chain: the forward-TON cap ([NET-TON-14](../networks/ton.md#NET-TON-14)) is enforced, and payload-sourced
-   fields, cost metering, value-out and deposit caps ([NODE-LANE-13](submit-lanes.md#NODE-LANE-13),
-   [NODE-LANE-16](submit-lanes.md#NODE-LANE-16)–[NODE-LANE-18](submit-lanes.md#NODE-LANE-18)) are live before the
+5. GRAM chain: the forward-TON cap ([NET-TON-0014](../networks/ton.md#NET-TON-0014)) is enforced, and payload-sourced
+   fields, cost metering, value-out and deposit caps ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013),
+   [NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016)–[NODE-LANE-0018](submit-lanes.md#NODE-LANE-0018)) are live before the
    first push cutover.
 
 Effects: the chain flag becomes `push`. The legacy poll serves nothing for the chain; queued jobs are pushed; legacy
@@ -581,11 +581,11 @@ outside these docs):
 - **Chain enablement** (`draft → active`, tooling PLANNED): only after (1) a working simulation path, (2) 7 days of
   measured finality depth on the real network, (3) ≥ 2 independent RPC endpoints for the quorum
   ([indexer-feeds.md#finality](indexer-feeds.md#finality)). Real deployments (the SCaaS testnet and Gnosis first, then the other
-  families) are recorded per chain in `deployments/<key>.json` (NET-EVM-13).
+  families) are recorded per chain in `deployments/<key>.json` (NET-EVM-0013).
 - **Open gateway**: a per-IP rate limit at the reverse proxy in front of any gateway open to the public
   ([gateway.md#auth](gateway.md#auth)).
 - **Custody**: production custody adapters (KMS/HSM/broker) for custodial or delegated client wallets — an env-held key
-  is development only ([INT-ERP-08](../integration.md#INT-ERP-08)); a KMS/HSM signer for lane keys on public chains
-  ([NODE-LANE-03](submit-lanes.md#NODE-LANE-03)).
+  is development only ([INT-ERP-0008](../integration.md#INT-ERP-0008)); a KMS/HSM signer for lane keys on public chains
+  ([NODE-LANE-0003](submit-lanes.md#NODE-LANE-0003)).
 - **Lane funding**: fund and monitor lane balances from a treasury (`scaas_relayer_balance`, RB-14); auto-refill is
   PLANNED.

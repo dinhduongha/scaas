@@ -355,7 +355,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
      * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
      */
     public static class PqzOpeningUnsupported extends SdkException {
@@ -441,7 +441,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
      */
     public static class RegistrationVerifyOnly extends SdkException {
       public RegistrationVerifyOnly(java.lang.String message) {
@@ -469,7 +469,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-     * wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+     * wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
      */
     public static class DexNotListed extends SdkException {
       public DexNotListed(java.lang.String message) {
@@ -479,7 +479,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-     * holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+     * holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
      */
     public static class PqzAuditorNative extends SdkException {
       public PqzAuditorNative(java.lang.String message) {
@@ -566,7 +566,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-     * off (NODE-SPN-05; CLI-SDK-21).
+     * off (NODE-SPN-0005; CLI-SDK-0021).
      */
     public static class PayerUnavailable extends SdkException {
       public PayerUnavailable(java.lang.String message) {
@@ -603,7 +603,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-     * tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+     * tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
      */
     public static class ArweaveItem extends SdkException {
       public ArweaveItem(java.lang.String message) {
@@ -612,7 +612,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+     * A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
      */
     public static class FileTooLarge extends SdkException {
       public FileTooLarge(java.lang.String message) {
@@ -621,7 +621,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
      */
     public static class FileHashMismatch extends SdkException {
       public FileHashMismatch(java.lang.String message) {
@@ -823,7 +823,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
     public static class Rpc extends SdkException {
       public Rpc(java.lang.String message) {

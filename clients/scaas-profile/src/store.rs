@@ -31,7 +31,7 @@
 //!   its keys behind an `RwLock`: a writer that waited then writes into `g<N+1>/` under the new keys; a reader holds the
 //!   generation for its whole call, so none reads from a `g<N>/` being removed.
 //!
-//! The core's codes are [`Error`]s, each the SDK's code of the same name; the SDK's face gives the store's (CLI-UPR-22).
+//! The core's codes are [`Error`]s, each the SDK's code of the same name; the SDK's face gives the store's (CLI-UPR-0022).
 use crate::anchor::{Anchor, Head, Verdict};
 use crate::file::{self, lock_file, rev_of, sealed_form, MAX_BYTES, REV_MAX, SEALED_MAX};
 use crate::{keychain_name, Error, ProfileEvent, ProfileKeychain};
@@ -814,7 +814,7 @@ impl Core {
     /// Accepts the item `name` of `part` as it is stored after a rollback (spec §7.2: writes to it are refused until the user
     /// accepts, as the keystore's `accept_rollback`): its manifest entry re-anchored at its current rev, its tombstone
     /// dropped, the anchor written. An item not rolled back (or an unprotected profile): nothing. Part `pqchat`: `Argument`
-    /// (review H-2: a counter re-anchored below what was used would be used twice, CTR-CHAT-12; the remedy is pqchat-core's,
+    /// (review H-2: a counter re-anchored below what was used would be used twice, CTR-CHAT-0012; the remedy is pqchat-core's,
     /// a new device id).
     pub fn accept_rollback(&self, part: ProfilePart, name: &str) -> Result<(), Error> {
         if part == ProfilePart::PqChat {
