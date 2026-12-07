@@ -495,14 +495,18 @@ the job object as PWR-14 documents it (the target in `op.token`, the job's own `
 - one `eth_call` at the direct-send limit of PWR-13 with the entry's three-word return decoded, no
   `eth_estimateGas`, no step-down;
 - **a simulated `PublicWrapsComplete` completes the job with the places of a second `publicWraps` read**, made
-  after the simulation and address-checked as the first; the first read's places are never the result;
+  after the simulation and address-checked as the first; the first read's places are never the result; the
+  simulation and that read are one logical read (one endpoint pinned to one block hash, or the sticky read);
 - send, receipt, start again; three sends at most; a failed send not resent; one job in flight per `(chain,
   underlying, wrapKind)`;
 - **the states are the node's existing ones (PWR-14 step 4):** every send is the lane's own journaled row, as
   NODE-JOB-29's cache parts; the send count is read from the store, never held in memory; the job is `queued`
   under `PUBLIC_WRAPS_PENDING` between its sends, ends `consumed` at completion (also with nothing sent), ends
-  `dead` with the decoded error in the two error cases and never while a send may land, and is never `signed`,
-  `broadcast` or `mined` itself. No state, no edge, no change of `tests/api/transitions.json`.
+  `dead` with the decoded error and its sends' hashes in the three error cases, and is never `signed`,
+  `broadcast` or `mined` itself. **A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt, and every terminal
+  end of a job that has made a send (`dead` by an error case, expiry, the attempt cap or a deny entry;
+  `cancelled`) waits until its sends are settled**, then steps 1 and 2 decide `consumed` or that end. No state, no
+  edge, no change of `tests/api/transitions.json`.
 
 The relay-fee form is an ordinary relay job whose inner target passes the `open_factory` guard (step 5) — **nothing
 else of the relay is built here**. The direct-send limit's inputs (the regime, `tx_gas_cap`) are the node's per-chain reading (NODE-LANE-23),
@@ -523,13 +527,19 @@ never a literal.
   a lane cap holding one creation: three sends, the job `queued` under `PUBLIC_WRAPS_PENDING` between them and
   never `mined` at a receipt, then `consumed` with the three; **a restart after the first receipt:** the lane reads
   one send from the store, makes at most two more, and the job's state is the one before the restart; a restart
-  after the third send makes no fourth; a cap under one reserve: refused with the simulated `PublicWrapGasLow`,
+  after the third send makes no fourth; **a restart with the third send in flight:** `queued` under
+  `PUBLIC_WRAPS_PENDING`, not `dead` before that send's receipt; **expiry, and a cancel, with a send in flight:**
+  not `dead` or `cancelled` before the receipt, `consumed` if the send completed the wraps; four put-backs under
+  `PUBLIC_WRAPS_PENDING` are not `ATTEMPTS_EXHAUSTED`; a simulated `VersionNotYetUsable` after one send: `dead`
+  with that error and the send's hash; the second read on the simulation's endpoint and block (a second read one
+  block behind is not answered as zeros); a cap under one reserve: refused with the simulated `PublicWrapGasLow`,
   nothing sent; a race lost: `consumed` although the send reverted; another revert not resent, the job `dead` with
   that error; one in flight under concurrency; every state a job passes through is an edge of
   `tests/api/transitions.json`, which the task does not edit.
 - [ ] **Step 2:** G-node. Mutants, after the commit: **M17** (with the form "the target check skipped for a relay
   inner call", killed by the row above), **M35** (with the spec's forms of 2026-12-07: the first read's places answered, the send count in memory, the
-  job `mined` at its first receipt), **M40** (its estimate half). Docs: `job-api.md` call table row, the refusal
+  job `mined` at its first receipt, the job `dead` or `cancelled` while one of its sends is `signed` or
+  `broadcast`, a put-back counted as an attempt), **M40** (its estimate half). Docs: `job-api.md` call table row, the refusal
   `PUBLIC_WRAP_ADDRESS_MISMATCH`, the waiting reason `PUBLIC_WRAPS_PENDING` and the direct job's states, the
   `open_factory` kind; `submit-lanes.md` the third exception to NODE-LANE-23's form;
   `ops.md` the operators' note of PWR-14 (flag, cap sizing, the relay-fee note); `node.example.toml` the flag (no secret).
@@ -551,8 +561,10 @@ return `not_now(relay_limit)`"); the per-`d` results table with each mapping, `n
 confirmed at ample gas (`no_key_kind` for either kind: `0x0141`, `0x0142`); after a simulated
 `PublicWrapsComplete` the places of a second read; the default `d`; the default `wrap_kind`, decided with `d` as a
 pair, with its reason; under the majority option the two deciding reads as agreed reads at one block (CLI-RPC-05),
-and a read with no answer of the chain (a transport failure, `EndpointNoMajority`) returned as its error with no
-default kind; the facts a wallet shows; the warnings `RELEASE_DEPRECATED`, `RATE_MISMATCH`; the one refusal
+the deciding call sent to every endpoint with one explicit gas limit (PWR-13's direct-send limit) and one fixed
+sender, its compared value "success, or the revert's data"; a read with no answer of the chain (a transport
+failure, `EndpointNoMajority`) returned as its error with no default kind; the simulation and the second read as
+one logical read; the facts a wallet shows; the warnings `RELEASE_DEPRECATED`, `RATE_MISMATCH`; the one refusal
 `UNDERLYING_FEE_ON_TOP`; the label rule; the wording. No gas figure in SDK code (the reserve is
 read from the release). The binding surface: the two calls added to `binding_list.rs`, which `binding.rs` (UniFFI)
 and `wasm/js.rs` read, with `tests/binding.rs` holding that list equal to the exported calls. **The Dart surface is
@@ -566,7 +578,7 @@ SDK's names.
   the red list is explicit (the spec's rows of 2026-12-07): **the second read** (three zeros read first, the wraps
   completed before the simulation: three `exists`, no `not_possible(decimals)`); **no majority, no default** (two
   endpoints, one failing or one answering `SelfTestFailed` against the other's creation: `EndpointNoMajority` and
-  no default kind, never `zether`); **the pair** (only the PQZ `d = 0` wrap made, a newer kind 5 release inside its
+  no default kind, never `zether`; two honest endpoints with different `eth_call` gas caps agree); **the pair** (only the PQZ `d = 0` wrap made, a newer kind 5 release inside its
   notice, an 18-decimal underlying: `(zether, 6)`); **the refusal** (an underlying recorded as charging a fee on
   top: `UNDERLYING_FEE_ON_TOP`, nothing built; the same underlying without the record proceeds).
 - [ ] **Step 2:** G-sdk, the bindings' checks. Mutants, after the commit: **M36, M37** (without its
@@ -773,7 +785,7 @@ Task 27's, and B6 shows a kind 5 release with the hook passing through it **in b
   mined block), refused on a wrong sink pointer, refused while the env registry's `0x0142` list is empty, accepted
   once one PQZ key has been registered and proven on that registry line; the registration is shown before the
   approval is created;
-- **the zero-dependency env** (PWR-19's first release; test 20's): accepted on the sink pointer check alone, no
+- **an env that names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero)** (PWR-19's first release; test 20's): accepted on the sink pointer check alone, no
   op 13 asked.
 
 **The guard's two changes are a request to `pqz-pool-l2` Task 27** (the op 13 condition scoped to an env that names
