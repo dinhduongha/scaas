@@ -11,8 +11,8 @@ heading `### FAM-N — title` of a register entry, with fewer than four digits. 
 never touched. A token is renamed only when the whole token equals an anchored id (not preceded or followed by
 [A-Za-z0-9-]); a heading-slug link fragment `#fam-n--title` moves with it.
 Scope: every tracked text file except legacy/** and runs/** at any depth, docs/history/**, vendor/** and this script and its test.
-In a code file (rs sol js ts py go cs dart cpp h kt java swift qml ...) only comments are rewritten: an id inside a
-string literal is listed. In a data file (json, jsonl, csv, tsv, txt under vectors/) every hit is listed.
+In a code file (rs sol js cjs ts py sage go cs dart cpp h kt java swift qml ...) only comments are rewritten: an id inside a
+string literal is listed. In a data file (json, jsonl, csv, tsv, txt) every hit is listed.
 
 An open branch uses it like this: run it on the branch's own tree, commit, and only then merge dev, so both sides carry
 identical text and the merge sees no conflict from the padding. Run it again after the merge to catch ids the merge
@@ -43,11 +43,13 @@ CODE = {
     "sol": "sol",
     "js": "js",
     "mjs": "js",
+    "cjs": "js",
     "ts": "js",
     "tsx": "js",
     "jsx": "js",
     "qml": "js",
     "py": "py",
+    "sage": "py",
     "go": "go",
     "cs": "c",
     "dart": "dart",
@@ -61,7 +63,7 @@ CODE = {
     "java": "c",
     "swift": "c",
 }
-DATA_EXT = {"json", "jsonl", "csv", "tsv"}
+DATA_EXT = {"json", "jsonl", "csv", "tsv", "txt"}  # txt: the recorded output of a program
 EXCLUDED = ("docs/history/", "vendor/")
 
 
@@ -221,7 +223,7 @@ def ext_of(f):
 def process(f, text, ids, known=frozenset()):
     """-> (new text, [(lineno, line, kind)], number of renames); kind is 'string' or 'data' for a hit that is listed, not changed."""
     e = ext_of(f)
-    if e in DATA_EXT or (e == "txt" and "/vectors/" in "/" + f):
+    if e in DATA_EXT:
         mode, ranges = "data", []
     elif e in CODE:
         mode, ranges = "code", string_ranges(text, CODE[e])

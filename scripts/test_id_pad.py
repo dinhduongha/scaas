@@ -19,6 +19,9 @@ FILES = {
     "x/code.py": '"""FAM-7 docstring"""\nx = "FAM-7"  # FAM-7\ny = """\nFAM-7\n"""\n',
     "x/c.js": "assert.throws(f, /FAM-7 [/]/); // FAM-7\nconst d = 4 / 2; // FAM-7 a division is not a regex\n",
     "x/c.sol": "string constant S = 'FAM-7'; // FAM-7\n",
+    "x/c.cjs": "assert.throws(f, /FAM-7/); // FAM-7\n",
+    "x/p.sage": 'print("FAM-7")  # FAM-7\n',
+    "x/p.txt": "FAM-7\n",
     "x/vectors/v.json": '{"note": "FAM-7"}\n',
 }
 WANT = {
@@ -29,9 +32,11 @@ WANT = {
     'let r = r#"FAM-7 "raw" "#; let c = \'"\'; // FAM-0007 after a char\n',
     "x/c.js": "assert.throws(f, /FAM-7 [/]/); // FAM-0007\nconst d = 4 / 2; // FAM-0007 a division is not a regex\n",
     "x/c.sol": "string constant S = 'FAM-7'; // FAM-0007\n",
+    "x/c.cjs": "assert.throws(f, /FAM-7/); // FAM-0007\n",
+    "x/p.sage": 'print("FAM-7")  # FAM-0007\n',
     "x/code.py": '"""FAM-0007 docstring"""\nx = "FAM-7"  # FAM-0007\ny = """\nFAM-7\n"""\n',
 }
-SAME = ("docs/history/old.md", "x/legacy/old.rs", "runs/r.txt", "x/runs/r.txt", "x/vectors/v.json")
+SAME = ("docs/history/old.md", "x/legacy/old.rs", "runs/r.txt", "x/runs/r.txt", "x/vectors/v.json", "x/p.txt")
 
 
 def tree():
@@ -62,7 +67,7 @@ def verdict(script):
         if (root / f).read_text() != FILES[f]:
             return f"{f} changed"
     s = strings.read_text()
-    if s.count("[string]") != 6 or s.count("[data]") != 1:
+    if s.count("[string]") != 8 or s.count("[data]") != 2:
         return "strings list wrong:\n" + s
     if run(root, script, "--check").returncode != 0:
         return "check fails after the run"

@@ -58,7 +58,7 @@ for (const curve of ["bls12381"]) {
     for (const cmd of HAZMAT) {
       assert.throws(
         () => zetherCall(cmd, JSON.stringify({ curve, key: k0, ct: acc, acc, balance: 50000 })),
-        /ARCH-POS-0013/,
+        /ARCH-POS-13/,
         cmd,
       );
     }

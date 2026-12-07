@@ -20,7 +20,7 @@ orthogonal w), checked here against the tool's full-covariance DBDD_predict on a
 ====================================================================================================
 2. DDGR20 beta per number of perfect hints on one (r, e1)
 ====================================================================================================
-V_max = 32562; target beta >= 450 (pq-zero-knowledge.md CTR-PQZ-0003). Last column: lattice-estimator primal_usvp with the hints as removed secret dimensions (n - h), the approximation of pq-zero-knowledge.md §4.5 / params/anon/usvp.py.
+V_max = 32562; target beta >= 450 (pq-zero-knowledge.md CTR-PQZ-03). Last column: lattice-estimator primal_usvp with the hints as removed secret dimensions (n - h), the approximation of pq-zero-knowledge.md §4.5 / params/anon/usvp.py.
 hints  unit on r  unit on e1  mixed (worst)  estimator n-h
   [r 0: 507.31]
   [r 16: 503.03]

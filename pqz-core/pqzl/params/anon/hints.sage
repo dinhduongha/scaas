@@ -109,7 +109,7 @@ print(f"6 random integer hints: tool dvol {full.volumes()[2]:.9f}, closed form {
 assert abs(full.volumes()[2] - closed) < 1e-6
 
 hr("2. DDGR20 beta per number of perfect hints on one (r, e1)")
-print("V_max = %d; target beta >= %d (pq-zero-knowledge.md CTR-PQZ-0003). Last column: lattice-estimator primal_usvp with the "
+print("V_max = %d; target beta >= %d (pq-zero-knowledge.md CTR-PQZ-03). Last column: lattice-estimator primal_usvp with the "
       "hints as removed secret dimensions (n - h), the approximation of pq-zero-knowledge.md §4.5 / params/anon/usvp.py."
       % (int(V_MAX), int(TARGET)))
 print(f"{'hints':>5s} {'unit on r':>10s} {'unit on e1':>11s} {'mixed (worst)':>14s} {'estimator n-h':>14s}")
