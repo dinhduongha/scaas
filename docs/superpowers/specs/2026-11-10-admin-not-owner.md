@@ -1,7 +1,7 @@
 # Admin, not owner: the factory's record, UA admins, one name on every contract (round 3r) — design
 
 **Status:** SPECIFIED, nothing built, **UNAUDITED**. Written 2026-11-10 for three owner rulings of the same day (§1); **the
-owner answered Q1–Q6 and ruled the directory the same day (§10, §13)**, recorded in `decisions.md` as CTR-GOV-23 and its
+owner answered Q1–Q6 and ruled the directory the same day (§10, §13)**, recorded in `decisions.md` as CTR-GOV-0023 and its
 Changes (§11). **Fable review 2026-11-10: approve with fixes, no P0**; every finding is applied below, each checked against the
 code first, and tagged (Fable P1-1 …). **The owner's final ruling on P1-2 the same day: the admin
 approves one release by hash, and anyone deploys it straight to the factory; a native admin's own deploy is its own approval
@@ -31,11 +31,11 @@ regulated code that would read as `UARegistry` take `ComplianceRegistry` (§4.1)
 (`src/pqz/PqzCore.sol:725-781`); Zether's account owner (purpose `zether-owner`, `ownerSig`, the owner statements of TS-D19);
 ERC-20 `allowance(owner, spender)`; `"owner 2026-…"` in comments (the person).
 
-**Rules applied, not reopened:** [CTR-GOV-01](../../decisions.md#ctr-gov-01--governancebase-on-every-token-kind-and-the-dex)
-and its 2026-11-04 Change (every identity a UA id, `_govSubject()`), CTR-GOV-07 (the non-EVM `set_admin` / `renounce_admin`
-semantics), CTR-GOV-15's router Change, [CTR-TOK-27](../../contracts/token-wrappers.md#CTR-TOK-27),
-[CTR-TOK-29](../../contracts/token-wrappers.md#CTR-TOK-29), [CTR-AS-07](../../contracts/asset-suite.md#CTR-AS-07),
-[NET-EVM-05](../../networks/evm.md#NET-EVM-05), [NET-EVM-11](../../networks/evm.md#NET-EVM-11), D2 (no EIP-7702 designator as a
+**Rules applied, not reopened:** [CTR-GOV-0001](../../decisions/CTR-GOV-0001.md)
+and its 2026-11-04 Change (every identity a UA id, `_govSubject()`), CTR-GOV-0007 (the non-EVM `set_admin` / `renounce_admin`
+semantics), CTR-GOV-0015's router Change, [CTR-TOK-0027](../../contracts/token-wrappers.md#CTR-TOK-0027),
+[CTR-TOK-0029](../../contracts/token-wrappers.md#CTR-TOK-0029), [CTR-AS-0007](../../contracts/asset-suite.md#CTR-AS-0007),
+[NET-EVM-0005](../../networks/evm.md#NET-EVM-0005), [NET-EVM-0011](../../networks/evm.md#NET-EVM-0011), D2 (no EIP-7702 designator as a
 direct authority, `decisions.md:2167`), explicit parameters, every state-changing `mtx*` relayable at fee 0, nothing deployed is
 upgraded, all chains test-only.
 
@@ -196,7 +196,7 @@ edit that moved a slot fails it.
 ### 4.5 One rule on every chain
 
 The non-EVM token and DEX already say admin: `smartcontracts/soroban/contracts/token/src/lib.rs:204`,
-`smartcontracts/soroban/contracts/dex/src/lib.rs:120`, `smartcontracts/near/token/src/lib.rs:187`, and CTR-GOV-07's
+`smartcontracts/soroban/contracts/dex/src/lib.rs:120`, `smartcontracts/near/token/src/lib.rs:187`, and CTR-GOV-0007's
 `set_admin` / `renounce_admin` for every family. 3r aligns the EVM; the mandate's `owner` stays on every family, as on EVM.
 
 ## 5. R2: UA admins for `OpenFactory` and `ComplianceRegistry`
@@ -222,7 +222,7 @@ modifier onlyAdmin() { bytes32 c = _adminSubject(); if (c == 0 || c != $().admin
 // _renounceAdmin() onlyAdmin: AdminTransferred(admin, 0); admin = pending = 0; ++adminGeneration  (the factory only: Q1, Q2)
 ```
 
-The semantics are `GovernanceLib`'s (`:382-408`) and CTR-GOV-07's: two steps with acceptance, a renounce clears the pending and
+The semantics are `GovernanceLib`'s (`:382-408`) and CTR-GOV-0007's: two steps with acceptance, a renounce clears the pending and
 is one-way. No pool check (the factory and the registry hold no pool). `adminGeneration` moves at every accept and renounce, as
 `GovernanceLib`'s `ownerGeneration` does, so an approval dies with the admin's term (§5.6). The pending has
 no expiry, as in `GovernanceLib`: a forgotten pending can accept years later; the admin cancels it with `transferAdmin(0)`
@@ -249,7 +249,7 @@ no expiry, as in `GovernanceLib`: a forgotten pending can accept years later; th
 - **The first admin's key stays the root on every chain not yet configured** (Fable P2-4): `pad(deployer)` is in the factory's
   init code, so after a transfer on one chain that key is still the sole authority over the same factory address wherever
   `configureChain` has not run. It is kept offline and used only for a new chain's `configureChain`, its first writes and its
-  `transferAdmin` (the custody line of NET-EVM-05's Change); "an `msig` is safer" holds per configured chain.
+  `transferAdmin` (the custody line of NET-EVM-0005's Change); "an `msig` is safer" holds per configured chain.
 - `configureChain` with a router also requires `router.registry()` to be non-zero with code (Fable P3), the router's code hash and
   the `SmartKeyAccount` binding (§13.3, §13.4).
 - The chain's directory (owner, §13): the write-once `setChainEntries`.
@@ -258,7 +258,7 @@ no expiry, as in `GovernanceLib`: a forgotten pending can accept years later; th
 
 - `constructor(bytes32 admin_, address govRouter_)`, both written once to storage (no immutable: F-11's one runtime holds; the
   regulated releases' `COMPLIANCE_REGISTRY_CODEHASH` changes once, with the new runtime). `admin_ ≠ 0` (`AdminZero`); `AdminNotContract`
-  goes: any UA, an EOA, a contract, an `msig` or a PQ UA (CTR-AS-07 Change, §11). `govRouter_` 0 = no router path, so a derived
+  goes: any UA, an EOA, a contract, an `msig` or a PQ UA (CTR-AS-0007 Change, §11). `govRouter_` 0 = no router path, so a derived
   `admin_` with `govRouter_` 0 is refused (`AdminUnreachable(admin_)`), and a `govRouter_` without code too
   (`RouterNotContract(govRouter_)`): no registry is born with an admin nobody can act as (Fable P2-3). `govRouter()` is a view.
   The registry's address now differs per chain (the router is per chain); every book names it per chain already.
@@ -283,7 +283,7 @@ nothing in PQZ changes (3f's verifier is `pqzVerifierUA`, the last item of this 
 
 The KYC provider writes the registry's own state: it is the subject of its call, like a governance holder, so it takes the
 `governed` / `UAAdmin` pattern, not a signer's. (A signer, like 3f's verifier UA, signs a record that rides inside someone
-else's transaction and never sends one: `PqzVerdict` is the last parameter of the user's proof-carrying entry, CTR-PQZ-29. A
+else's transaction and never sends one: `PqzVerdict` is the last parameter of the user's proof-carrying entry, CTR-PQZ-0029. A
 KYC provider sends its own `setCompliance`.) Hence:
 
 - `kycProviderId` is keyed by the provider's UA id: `mapping(bytes32 provider => uint32)`; `setKycProvider(bytes32, bool)`,
@@ -294,12 +294,12 @@ KYC provider sends its own `setCompliance`.) Hence:
   replay protection, so the registry needs no domain, nonce or record of its own.
 - `setCompliance` takes at most 256 rows per call (`TooManyRows(n)`), the node's decode bound (§5.4, Fable P3).
 - Every row rule stays: `ComplianceRow {flags, validUntil, providerId}` in one slot; `ELIGIBLE_CONTRACT` only by the admin with
-  `validUntil = type(uint64).max` (CTR-AS-16); an admin row (`providerId 0`, `flags ≠ 0`) is the admin's alone
+  `validUntil = type(uint64).max` (CTR-AS-0016); an admin row (`providerId 0`, `flags ≠ 0`) is the admin's alone
   (`AdminWrittenSlot`, owner 2026-11-06); disabling a KYC provider voids its rows at once; `hasFlags` keeps its selector;
   `RegulatedBase`'s two bounded reads move to `complianceOf` and `kycProviderEnabled` (the same words, the same bounds).
 - **3f is untouched.** The PQZ verifier UA stays a signer: `pqzVerifyMode`, `pqzVerifierUA`, its admitted kinds and frozen shape,
   fixed or transferable with the factory's notice, immediate revocation, the epoch in every verdict, `PqzVerdict` under
-  `PURPOSE_PQZ_VERDICT`, the OFFCHAIN key rule (CTR-PQZ-27 to CTR-PQZ-30). Only the word changes where they say "the owner"
+  `PURPOSE_PQZ_VERDICT`, the OFFCHAIN key rule (CTR-PQZ-0027 to CTR-PQZ-0030). Only the word changes where they say "the owner"
   (`PqzStateLib.sol:185`: the admin proposes). The registry's compliance rows and 3f's attested verification stay two things.
 
 ### 5.4 Router ops
@@ -337,7 +337,7 @@ their selectors equal `IGovernance`'s. In `GovernanceRouter`, next to the creati
   `chainUid_` (fix2 2026-11-12, owner: Fable recheck-2 P3-1 option (a)): the router's `UARenounceAdmin(bytes32 from,address
   target,bytes32 chainUid,E)` (`0x3284850e…`, was `0x4be88ff9…` of §4.3) signs the target's word and forwards it; the
   selectors `renounceAdmin(bytes32)` `0x4fa3ed14` (was `renounceAdmin()` `0x8bad0c0a` of §4.2), `mtxRenounceAdmin`
-  `0xfcdfdb9a` (was `0xfeedac3d`). Then (owner 2026-11-12, CTR-GOV-27's Change): `transferAdmin(bytes32,bytes32)`
+  `0xfcdfdb9a` (was `0xfeedac3d`). Then (owner 2026-11-12, CTR-GOV-0027's Change): `transferAdmin(bytes32,bytes32)`
   `0xc0e34c56` (was `transferAdmin(bytes32)` `0xe923bc3d` of §4.2) on every `IAdmin` contract, `ComplianceRegistry` with a
   constructor chain word in storage; `setChainEntries(ChainEntries, bytes32)` and `UASetChainEntries(…,ChainEntries
   entries,bytes32 chainUid,…)` with the nested struct; the three env publishes and `revokeApproval` with the word
@@ -369,14 +369,14 @@ their selectors equal `IGovernance`'s. In `GovernanceRouter`, next to the creati
   new factory. Mitigation: the router passes the matrix run on the chain before the transfer to a derived admin.
 - **Replay across chains or factories.** The router's domain is `("SCaaS GovernanceRouter", "1", chainId, router, chain_uid)`
   and `target` is a signed word: a signature for one chain's factory is refused by another chain (another `chain_uid` and
-  router) and by another factory or registry on the same chain. The native admin's direct transactions keep NET-EVM-05's sibling
+  router) and by another factory or registry on the same chain. The native admin's direct transactions keep NET-EVM-0005's sibling
   rule (configure every sibling first); once the admin is derived, every admin op goes through the router and that class closes.
 - **Another chain's control of the admin id.** A derived UA id is a pure function of its key data or policy, the same on every
   chain (`docs/contracts/accounts.md:70-73`), so nobody else holds it elsewhere: §3.4's deterministic-deployment requirement
   holds only for a native contract admin. Each chain's transfer is its own; the pending must be registered on that chain's UA
   registry before it can accept.
 - **Delegated callers.** `requireNotDelegated` stays on every direct path (`_adminSubject`); through the router a native EOA is
-  verified by its own key only (CTR-UA-24), the delegate never asked; the router is the caller, a contract.
+  verified by its own key only (CTR-UA-0024), the delegate never asked; the router is the caller, a contract.
 - **A fake router.** Only `msg.sender == govRouter` (the factory's, written once) or the registry's constructor router is asked
   for a subject; any other caller is its own native id. A regulated token refuses a registry that names another router (§5.3,
   Fable P1-1).
@@ -386,7 +386,7 @@ their selectors equal `IGovernance`'s. In `GovernanceRouter`, next to the creati
   signature also approves releases (§5.6). Both are UNAUDITED. Stated as information only:
   derived admins may be used on every chain at once, with no audit gate (owner 2026-11-10, on P2-5). The notice period gives
   watchers time to see a release before it is creatable; it does not stop one, as a deprecation needs the admin. Tests (§8): a
-  7702-delegated native admin through the router is verified by its own key, never by the delegate's ERC-1271 (D1, CTR-UA-24); a
+  7702-delegated native admin through the router is verified by its own key, never by the delegate's ERC-1271 (D1, CTR-UA-0024); a
   nested router op is refused by the router's guard (`src/metatx/MetaTxBase.sol:285`).
 
 ### 5.6 Release deploys: approve, then an open deploy (owner ruling 2026-11-10, final)
@@ -422,7 +422,7 @@ no other path; split, the signed part is small and the large transaction verifie
    revoked), so a release can always be approved again. Through the router these are `UAApproveTokenRelease`,
    `UAApproveDexRelease`, `UAApproveRelease` (§5.4): relayable, anyone sends them, fee 0 too, and small, so an `msig` of several
    PQ signatures fits (its check is bounded by the registry's per-call budget, `UA_VERIFY_BUDGET` 12 M,
-   `script/DeployBase.sol:128-130`, far under NET-EVM-11's 60 M). The approval's expiry is named `until`, not `validUntil`,
+   `script/DeployBase.sol:128-130`, far under NET-EVM-0011's 60 M). The approval's expiry is named `until`, not `validUntil`,
    because the router's envelope already has `validUntil`, the signature's deadline (the precedent of `UASetCompliance`).
 2. **Revoke.** `revokeApproval(bytes32 key)`, `onlyAdmin configured`, deletes any stored entry not consumed, live or not
    (`ApprovalNotRevocable(key)` for an unknown or consumed one), and emits `ReleaseApprovalRevoked(key)`; through the router
@@ -458,7 +458,7 @@ no other path; split, the signed part is small and the large transaction verifie
    with the reason "release management is not a node job (owner 2026-11-10)".
 
 **Gas.** A deploy transaction verifies no signature, so the release gas is exactly today's direct deploy, plus the approval
-lookup when another account sends it (one cold `SLOAD` and one `SSTORE`, a few thousand gas [inference]). NET-EVM-11's 60 M
+lookup when another account sends it (one cold `SLOAD` and one `SSTORE`, a few thousand gas [inference]). NET-EVM-0011's 60 M
 per-transaction bound stays as today: every release of the SCaaS testnet reset 2 fits it (the largest, `SCaaSDex`, 55,820,670
 asked [measured, `smartcontracts/evm/runs/2026-11-10-scaas-testnet-reset2/summary.txt`]). An approval costs about one new slot
 (about 98 k state gas) plus the admin's check.
@@ -476,7 +476,7 @@ asked [measured, `smartcontracts/evm/runs/2026-11-10-scaas-testnet-reset2/summar
   no release ever" holds and a thief's approvals die at recovery); an expired one is dead at `until`.
 - **A deploy before `configureChain`:** refused.
 - **State:** an approval is about one new slot (about 98 k state gas).
-## 6. Deploy order (NET-EVM-05, NET-EVM-11)
+## 6. Deploy order (NET-EVM-0005, NET-EVM-0011)
 
 ```mermaid
 sequenceDiagram
@@ -504,7 +504,7 @@ sequenceDiagram
 - `FACTORY_ADMIN_NEXT` (optional `bytes32`): the run's last transaction is `transferAdmin(next)`; the accept is `next`'s signed
   `mtxAcceptAdmin`, a separate step; until then the deployer stays admin and the gate reports the pending.
 - `COMPLIANCE_ADMIN` becomes a `bytes32` UA id, required with `DEPLOY_REGULATED` (no default).
-- NET-EVM-11 and the release deploys: §5.6 (no signature in a deploy transaction: today's gas plus the approval lookup; the 60 M
+- NET-EVM-0011 and the release deploys: §5.6 (no signature in a deploy transaction: today's gas plus the approval lookup; the 60 M
   bound as today).
 - With the directory (§13.10): the relay pair, always under the constant salt and reused when its code is there, comes before
   the factory; `setChainEntries` writes it with the other entries after `configureChain`.
@@ -523,7 +523,7 @@ sequenceDiagram
 | `clients/zether-prover/tests/typed_ops.rs` | `:22-23` the names |
 | `src/regulated/RegulatedLib.sol` | `init` takes the token's `ChainEnv.govRouter` and checks the registry's (§5.3, Fable P1-1); every regulated kind's call site |
 | `RegulatedBase`, `IRegulatedToken`, `IComplianceRegistry`; node `abi.rs`, `dex/venue.rs`; clientkeys `regulated.js` | the KYC provider names of §4.1 (`complianceOf`, `kycProviderEnabled`, `providerId`, reason 3) |
-| Verification (NET-EVM-12) | `script/onchain/verify.sh`, `vcheck.py`: the new constructor arguments (`bytes32`; `(bytes32, address)`) and the directory's entries in the completeness check (Fable P3) |
+| Verification (NET-EVM-0012) | `script/onchain/verify.sh`, `vcheck.py`: the new constructor arguments (`bytes32`; `(bytes32, address)`) and the directory's entries in the completeness check (Fable P3) |
 | Other `ua-*` | no router or topic row; they read `governance_bits.json` (text only) |
 | Vectors (generators only) | `typed/typed_ops.json`, `pqchat/topics.json` (topic ids unchanged, digests move), `governance/governance_bits.json` (`GovBitsVector.t.sol`), `governance/regulated_kat.json` (`RegulatedKat.t.sol`, the registry's code hash), `zether/state.json` (`ZetherStateVectors.t.sol`, `record` two words) |
 | Matrix | `script/onchain/{Tokens,Dex,Gov,Misc,PqChat,Liquidity,WrapLimits,ZetherMore}.s.sol` (e.g. `Tokens.s.sol:276-278`, `:639-666`; `Dex.s.sol:477-488`; `Gov.s.sol:209-221`, `:289-299`, `:792`; `Misc.s.sol:318`; `PqChat.s.sol:530`; `PqChat.s.sol:187` is the instance and stays); new steps: misc's factory admin moved to an `msig` UA and every factory op through the router, gov's registry likewise; `coverage.py gen`, `notrun.json` reasons; `matrix.sh:227` `COMPLIANCE_ADMIN` becomes a UA id |
@@ -631,7 +631,7 @@ the size gate, layout, ABI and gas pins, `cargo test` + `clippy -D warnings`, cl
   [inference]; the pinned gas figures move only with old → new in the commit.
 - **Creation:** one record slot, two list writes (`_byOwner` length and element) and one `STATICCALL` fewer per creation, so
   `createToken`, `createDex`, `createInstance` fall from their last pins (2,183,102 / 4,383,367 / 1,826,732 [measured,
-  CTR-TOK-27]); new pins measured.
+  CTR-TOK-0027]); new pins measured.
 - **Admin ops:** a cold `SLOAD` of the admin instead of an immutable read (+2,100 [inference]); through the router, the router's
   verification on top (a native ECDSA in the tens of thousands, a PQ or `msig` more). A release deploy verifies no signature:
   today's gas, plus the approval lookup when another account sends it; an approval is about one new slot (about 98 k state
@@ -657,7 +657,7 @@ Each answer is the owner's; status: decided, SPECIFIED, nothing built.
   2026-11-10)"; the gateway's limit is irrelevant; every other admin op is a node row (§5.4, §5.6, §7).
 - **Q4. `FactoryInfo.ownerUA` is dropped** (six words, 192 B). The PqChat instance keeps `owner()` (`bytes32`).
 - **Q5. Yes: the attester becomes a UA too, inside 3r**, in the `governed` / `UAAdmin` pattern (§5.3.1): an attester is the
-  subject of its own call, not a signer riding in another's; every 3f rule (CTR-PQZ-27 to CTR-PQZ-30) and every row rule stays.
+  subject of its own call, not a signer riding in another's; every 3f rule (CTR-PQZ-0027 to CTR-PQZ-0030) and every row rule stays.
   **Then (owner, same day) its name: the KYC provider** (`setKycProvider`, `kycProviderId`, `providerId`, `NotKycProvider`,
   `KycProviderSet`, `UASetKycProvider`), and the row op `setCompliance` / `UASetCompliance` (§4.1, §5.3.1).
 - **Q6. The names as proposed** (§4.1): `admin()`, `pendingAdmin()`, `transferAdmin(bytes32)`, `acceptAdmin()`,
@@ -670,16 +670,16 @@ Each answer is the owner's; status: decided, SPECIFIED, nothing built.
 - **The release deploys (owner, final, on Fable P1-2): approve, then an open deploy.** The admin approves one release by hash
   (`approve*`, relayable, fee 0 too; `revokeApproval` for an unused one; dead at an admin change or at `until`); the deploys keep
   their names, are open to anyone, carry no signature and go straight to the factory, each approval consumed once; the native
-  admin's own deploy is its own approval (the three-row table of §5.6). No 50 M rule: NET-EVM-11's 60 M stays as today.
+  admin's own deploy is its own approval (the three-row table of §5.6). No 50 M rule: NET-EVM-0011's 60 M stays as today.
 - **P2-5 (owner): no restriction.** Derived admins may be used everywhere at once; the trust-root note stays as information (§5.5).
 
 ## 11. `decisions.md`
 
-Recorded on this branch: [CTR-GOV-23](../../decisions.md#ctr-gov-23--one-admin-per-contract-a-ua-named-admin-on-every-contract)
-(owner: yes; status SPECIFIED) with the rulings R1–R3, Q1–Q6 and the directory, and Change lines on CTR-TOK-27 (R1, Q4),
-CTR-TOK-29 (the constructor, Q1, the directory), CTR-AS-07 (Q2, Q5, the registry-router check), CTR-GOV-01 (the names) and
-NET-EVM-05 (the deploy order, the first admin's custody) and NET-EVM-11 (a deploy carries no signature check); the deploy
-ruling is in CTR-GOV-23.
+Recorded on this branch: [CTR-GOV-0023](../../decisions/CTR-GOV-0023.md)
+(owner: yes; status SPECIFIED) with the rulings R1–R3, Q1–Q6 and the directory, and Change lines on CTR-TOK-0027 (R1, Q4),
+CTR-TOK-0029 (the constructor, Q1, the directory), CTR-AS-0007 (Q2, Q5, the registry-router check), CTR-GOV-0001 (the names) and
+NET-EVM-0005 (the deploy order, the first admin's custody) and NET-EVM-0011 (a deploy carries no signature check); the deploy
+ruling is in CTR-GOV-0023.
 The component docs (`token-wrappers.md`, `asset-suite.md`, `pqchat.md`, `networks/evm.md`, the node's) move with the build
 (T14), when the code exists.
 
@@ -696,7 +696,7 @@ The component docs (`token-wrappers.md`, `asset-suite.md`, `pqchat.md`, `network
 | T7 | Router: the 3 renamed and the 15 new ops, the binding matrix per signed struct and its mutants (B1–B15), `Env` and array hashing, the view `smartKeyCloneHash()`, pins, `GovRouter.t.sol` | 2 d |
 | T8 | Clients and vectors: clientkeys rows + `typed_ops.json`, ua-rs router-op table + test, zether-prover list | 1 d |
 | T9 | Node: rows, `NOT_ROWS`, counts, class `ADMIN`; `cargo test`, `clippy` | 0.5 d |
-| T10 | Deploy: `DeployBase` order (§6, §13.10), the relay pair under the constant salt, `FACTORY_ADMIN_NEXT`, `COMPLIANCE_ADMIN` as UA, release rows, the gate; `DeploySend.s.sol` takes a release already deployed with the approved code hash as done, so a front-runner cannot fail the plan step by step (Fable re-check P3); every release on a 60 M anvil (§5.6, NET-EVM-11) | 1 d |
+| T10 | Deploy: `DeployBase` order (§6, §13.10), the relay pair under the constant salt, `FACTORY_ADMIN_NEXT`, `COMPLIANCE_ADMIN` as UA, release rows, the gate; `DeploySend.s.sol` takes a release already deployed with the approved code hash as done, so a front-runner cannot fail the plan step by step (Fable re-check P3); every release on a 60 M anvil (§5.6, NET-EVM-0011) | 1 d |
 | T11 | Matrix: scripts renamed, the router steps for the factory and the registry, coverage, local run | 1 d |
 | T12 | Gates and pins: every forge dir, the four PQZ sets, size, layout, ABI, gas old → new | 0.5 d |
 | T13 | Mutants M1–M31, B1–B15, D1–D14, log | 1 d |
@@ -730,7 +730,7 @@ catalogue), Zether's `ZetherDisclosure` and the transfer, burn and inner-product
 `:861-862`), the `SmartKeyAccount` implementation (`smartKeyAccountFactory().IMPLEMENTATION()` and `Env.smartKeyAccountImpl`),
 `DexPuller` (`dex.puller()`), the position readers (the DEX), PqChat instances (the index). The Zether registry is the UA
 registry (`:869`), so it stands apart from nothing. **The `ComplianceRegistry` entry** is the registry the SCaaS deploy itself
-makes (`COMPLIANCE_ADMIN`), one issuer policy among many (CTR-AS-07: one per issuer policy, deployed by anyone); naming it
+makes (`COMPLIANCE_ADMIN`), one issuer policy among many (CTR-AS-0007: one per issuer policy, deployed by anyone); naming it
 confers nothing: a regulated token names its own registry in its config and checks its code and its router (§5.3) (Fable P3).
 
 ### 13.2 No constants (owner ruling 2026-11-10)
@@ -775,7 +775,7 @@ confers nothing: a regulated token names its own registry in its config and chec
   a router `uaRegistry()` is 0 and the envs are free, as today. A stack with its own registry has its own router and its own
   factory (`script/pqz/e2e.py:1295-1315`), so one registry **line** per factory holds. **Change (owner 2026-11-19, rulings R1,
   R10, P4 of spec [2026-11-19-registry-verify-only-kinds.md](2026-11-19-registry-verify-only-kinds.md) §10; BUILT on
-  `multi-gen-verify` `098c30feb`, UNAUDITED; [CTR-UA-67](../../contracts/accounts.md#CTR-UA-67)):** was "one registry per
+  `multi-gen-verify` `098c30feb`, UNAUDITED; [CTR-UA-0067](../../contracts/accounts.md#CTR-UA-0067)):** was "one registry per
   factory"; an env may also name a later generation of the router's registry: a registry whose `lineReaches(router's registry)`
   answers exactly one word `1` (its `predecessor()` chain reaches the router's registry within `MAX_GENERATION − 1` steps, each a
   contract, and its `smartKeyCloneHash()` equals the router's), `chainUid` as before, else `EnvRegistryMismatch`. `uaRegistry()`
@@ -813,7 +813,7 @@ struct Directory {
 }
 function directory() external view returns (Directory memory);
 function uaRegistry() external view returns (address);             // the router's registry(); 0 without a router
-function govRouter() external view returns (address);              // exists (CTR-TOK-29): one name, no second one
+function govRouter() external view returns (address);              // exists (CTR-TOK-0029): one name, no second one
 function relayFeeRouter() external view returns (address);         // 0 until written
 function relayFeeExecutor() external view returns (address);       // relayFeeRouter().EXECUTOR(); 0 until written
 function complianceRegistry() external view returns (address);     // 0 until written
@@ -828,7 +828,7 @@ No generic key map: a new entry comes with a new factory release, under (a).
 - **A wrong address written once** is refused at the write unless its code is the expected code (no code and empty code fail).
   Once written, nothing but a new factory fixes it, and a new factory is a new address on every chain. So the deploy flow checks
   before writing: `DeployBase` takes every expected hash from its own build and the chain's book, dry-runs the call (as
-  `configureChain`'s dry run, NET-EVM-05) and writes after the gate; the gate then compares `directory()` with the book.
+  `configureChain`'s dry run, NET-EVM-0005) and writes after the gate; the gate then compares `directory()` with the book.
 - **What the code hash does not prove.** It pins code, not state (a canonical-code registry whose admin is a thief passes it:
   hence the `govRouter` checks, here and in every regulated token, §5.3), and an admin-supplied hash proves only that the admin
   wrote what it claimed (a typo is caught, a malicious admin is not). The directory is discovery: no contract reads it for

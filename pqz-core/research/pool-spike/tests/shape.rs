@@ -72,7 +72,7 @@ fn verifier_circuit_is_the_statements() {
     }
 }
 
-/// A-1 and the layouts (ARCH-POS-31 Change 2026-11-30, `cs::Layout`): L0 keeps the encryption's r and e1 in the shared
+/// A-1 and the layouts (ARCH-POS-0031 Change 2026-11-30, `cs::Layout`): L0 keeps the encryption's r and e1 in the shared
 /// sparse groups (no row in the `beta` / `ones` forms only); L1 in big groups at the preset's columns, the last rows
 /// padded where N is no multiple of them; L2 in big groups at the largest column count up to the preset's that divides
 /// N (no padding); L3 in big groups of full rows at the preset's columns, the remainder sparse (no padding)

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The device id and its anchor (CLI-PQC-09, CTR-CHAT-12, Fable K18): the app keeps a random anchor for its store in the
+//! The device id and its anchor (CLI-PQC-0009, CTR-CHAT-0012, Fable K18): the app keeps a random anchor for its store in the
 //! platform's non-backed-up secret storage and gives it at start; the store keeps the device id with the anchor it was made
 //! under. A missing anchor, or one other than the store's (a restore, a copied data directory, a cloned phone), makes a new
 //! device id, and so does a lost store; the own chains are keyed by the device id, so no counter is used twice. The anchor
-//! is compared as given (an id, not a key; no hash in the crate, CLI-PQC-01) in the store the app encrypts at rest.
+//! is compared as given (an id, not a key; no hash in the crate, CLI-PQC-0001) in the store the app encrypts at rest.
 use crate::model::hex;
 use crate::{Items, PqChat, PqChatError};
 

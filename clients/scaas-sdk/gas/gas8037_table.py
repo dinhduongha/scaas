@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""gas-8037 T2 (ARCH-POS-33): the measurement table, every figure as regular, state and regular + state, and per chain
+"""gas-8037 T2 (ARCH-POS-0033): the measurement table, every figure as regular, state and regular + state, and per chain
 profile whether it fits (regular <= the transaction cap, regular + state <= the block). Reads the pin file
 smartcontracts/evm/test/vectors/sdk_gas.json, the SDK table clients/scaas-sdk/gas/reference.json, the chain profiles and the
 round's forge logs (git-ignored, smartcontracts/evm/runs/2026-11-30-gas8037-*.log); writes
@@ -10,10 +10,10 @@ clients/scaas-sdk/gas/gas-8037-table.json. Nothing it reads is changed (the pins
   python3 -I clients/scaas-sdk/gas/gas8037_table.py --self-check
   python3 -I clients/scaas-sdk/gas/gas8037_table.py --check    the committed table equals what the inputs give
 
-Limits per chain profile (controller call, ARCH-POS-33): the regular cap is 2^24 (EIP-7825; every EVM target runs Amsterdam),
+Limits per chain profile (controller call, ARCH-POS-0033): the regular cap is 2^24 (EIP-7825; every EVM target runs Amsterdam),
 lowered by a chain profile's own `txGasCap` below it; the total cap is the block gas limit, lowered by a `txGasCap` above 2^24
 (Arbitrum's 32 M, Moonbeam's 52 M: a transaction's whole gas there). Polkadot Hub is left out (its gas is no Ethereum
-gas, NET-EVM-17). The SCaaS testnet's block: 200,000,000 (its config, the M20 runner's TargetBlockGasLimit).
+gas, NET-EVM-0017). The SCaaS testnet's block: 200,000,000 (its config, the M20 runner's TargetBlockGasLimit).
 """
 
 import glob

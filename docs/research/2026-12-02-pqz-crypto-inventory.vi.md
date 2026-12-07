@@ -8,23 +8,23 @@
 Tổng hợp mọi thành phần mật mã mà token PQZ, pool ẩn danh PQZ (watch-only O4) và, song song, pool Zether cổ điển sử
 dụng, kèm giả định an toàn của từng thành phần. Định nghĩa chuẩn nằm ở các tài liệu được dẫn ở mỗi dòng; nếu khác
 nhau, tài liệu đó đúng. Mọi thứ liệt kê ở đây là `UNAUDITED`, trừ khi một vòng audit AI phủ nó tại commit hiện tại
-(ARCH-POS-14).
+(ARCH-POS-0014).
 
 ## 1. Token PQZ (số dư bí mật)
 
 | Vai trò | Hệ mật | Giả định | Nguồn |
 |---|---|---|---|
-| Mã hóa số dư, credit, bản sao cho auditor | **MLWE-BFV-add**: mã hóa module-LWE chỉ cộng, mã hóa kiểu BFV, cài trong `pqz-core` (không dùng thư viện FHE) | MLWE; chỉ IND-CPA | [CTR-PQZ-02](../contracts/pq-zero-knowledge.md#CTR-PQZ-02) |
+| Mã hóa số dư, credit, bản sao cho auditor | **MLWE-BFV-add**: mã hóa module-LWE chỉ cộng, mã hóa kiểu BFV, cài trong `pqz-core` (không dùng thư viện FHE) | MLWE; chỉ IND-CPA | [CTR-PQZ-0002](../contracts/pq-zero-knowledge.md#CTR-PQZ-0002) |
 | Proof trên ciphertext (đúng dạng, khoảng giá trị, cân bằng, khóa) | **PQZL**: proof zero-knowledge trên lattice, LNP22 như LaZer cài đặt, commitment ABDLOP | MSIS (knowledge soundness, binding), MLWE (hiding, zero knowledge) | [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) |
 | Hệ proof thứ hai | **PQZH**: Ligero trên `F_q`, commitment Merkle | hash như random oracle | [PQZH transcript](../contracts/pq-zero-knowledge.md#pqzh-transcript) |
 | Transcript Fiat–Shamir, id, digest | Keccak-256 (ví dụ `SCAAS-PQZH-LIGERO-V1`, `proofSystemId`), SHAKE128 (ma trận công khai `A`), SHAKE256 (hằng số, ngẫu nhiên của prover) | random oracle / kháng va chạm | như trên |
 | Memo số tiền | keystream HKDF-SHA256 (`PQZ/memo/v1`, `sendCounter` là word 32 byte, owner 2026-12-02) | PRF | `pqz-core/ffi/src/memo.rs` |
-| Mô hình khóa | khóa registry `PRECOMPILE`; khóa `OFFCHAIN` dùng chung kèm opening niêm phong và rollover do holder ký; khóa `OFFCHAIN` riêng theo token (tùy chọn) | ruling ba khóa của owner | CTR-PQZ-41 và spec ba khóa |
+| Mô hình khóa | khóa registry `PRECOMPILE`; khóa `OFFCHAIN` dùng chung kèm opening niêm phong và rollover do holder ký; khóa `OFFCHAIN` riêng theo token (tùy chọn) | ruling ba khóa của owner | CTR-PQZ-0041 và spec ba khóa |
 
 **Đồng cấu.** MLWE-BFV-add chỉ đồng cấu phép cộng: `Enc(a) + Enc(b) = Enc(a + b)`. Một lần chuyển cộng credit vào
 ciphertext của người nhận và trừ ở ciphertext của người gửi mà không cần giải mã; proof PQZL chứng minh các ciphertext
 mới đúng dạng và số tiền cân bằng. Không có phép nhân ciphertext, nên không cần khóa relinearization, không cần
-bootstrapping. CKKS (xấp xỉ, giải mã làm lộ nhiễu) và TFHE bị loại (CTR-PQZ-02). Bản rõ là giá trị 64 bit, viết thành
+bootstrapping. CKKS (xấp xỉ, giải mã làm lộ nhiễu) và TFHE bị loại (CTR-PQZ-0002). Bản rõ là giá trị 64 bit, viết thành
 16 chữ số cơ số 16 ở các hệ số thấp. `K_MAX` giới hạn số credit một tài khoản nhận giữa hai lần refresh, để nhiễu cộng
 dồn luôn giải mã đúng (ngân sách nhiễu).
 
@@ -37,7 +37,7 @@ mã hóa không có hint ước lượng ở β 496. Các set khác (`n2048-kmax
 cho chain của khách hàng.
 
 **Vì sao có luật không làm decryption oracle.** Mã hóa lattice IND-CPA không chống được ciphertext chọn sẵn: khoảng
-288 truy vấn giải mã được chế tạo là khôi phục được khóa. Do đó có ARCH-POS-13: không gì được giải mã một ciphertext do
+288 truy vấn giải mã được chế tạo là khôi phục được khóa. Do đó có ARCH-POS-0013: không gì được giải mã một ciphertext do
 người khác chọn rồi để họ biết bất cứ điều gì về kết quả.
 
 **MSIS và MLWE, mỗi cái một dòng.** MSIS: cho ma trận công khai ngẫu nhiên `A` trên vành, tìm `z ≠ 0` ngắn với
@@ -50,15 +50,15 @@ số nào và không đổi β nào.
 
 | Vai trò | Hệ mật | Giả định | Nguồn |
 |---|---|---|---|
-| Hash trong circuit: cây note, nullifier, chuỗi khóa `ask → ak → o → a`, pad của memo | **Poseidon2 trên `F_q`**, hai biến thể: ma trận Cauchy MDS (`hashMatrix = 0`) và ma trận Poseidon2 (`= 1`); hằng số sinh bằng SHAKE256 theo nhãn | một chiều, PRF với input bí mật, kháng va chạm | [ghi chú hash của pool](2026-11-30-pqz-pool-hash.md), PQP-10 |
+| Hash trong circuit: cây note, nullifier, chuỗi khóa `ask → ak → o → a`, pad của memo | **Poseidon2 trên `F_q`**, hai biến thể: ma trận Cauchy MDS (`hashMatrix = 0`) và ma trận Poseidon2 (`= 1`); hằng số sinh bằng SHAKE256 theo nhãn | một chiều, PRF với input bí mật, kháng va chạm | [ghi chú hash của pool](2026-11-30-pqz-pool-hash.md), PQP-0010 |
 | Proof của pool (rút, ragequit, chuyển trong pool, link) | PQZH (Ligero) trên các relation của pool, 31 opTag mỗi set | như PQZH | `2026-11-30-pqz-anonymity-core.md`, `-verify.md` |
-| Payment KEM (nhận ẩn danh) | **ML-KEM-1024 + X25519** dạng hybrid, chỉ chạy ở client | IND-CCA của tổ hợp (chỉ hỏng khi cả hai phần cùng bị phá) | PQP-80, ZAP-54 |
-| Niêm phong delivery và creator memo | **AES-256-GCM-SIV**, nonce 0, khóa dùng một lần, AAD gồm `chainUid` và token | AEAD (chịu được dùng lại nonce) | PQP-81 |
-| Cây khóa: `poolSeed`, `fvkSeed`, `ivkSeed`, `ivkSeed_v`, gốc payment KEM | dẫn xuất có nhãn (HKDF) từ seed BIP-39 | entropy của seed; các output một chiều và tách biệt nhau (giả định A1–A5) | PQP-11, PQP-90 |
-| Chữ ký trên payment request và KEM record | kind của chính UA (mục 4) | EUF-CMA | PQP-80 |
+| Payment KEM (nhận ẩn danh) | **ML-KEM-1024 + X25519** dạng hybrid, chỉ chạy ở client | IND-CCA của tổ hợp (chỉ hỏng khi cả hai phần cùng bị phá) | PQP-0080, ZAP-0054 |
+| Niêm phong delivery và creator memo | **AES-256-GCM-SIV**, nonce 0, khóa dùng một lần, AAD gồm `chainUid` và token | AEAD (chịu được dùng lại nonce) | PQP-0081 |
+| Cây khóa: `poolSeed`, `fvkSeed`, `ivkSeed`, `ivkSeed_v`, gốc payment KEM | dẫn xuất có nhãn (HKDF) từ seed BIP-39 | entropy của seed; các output một chiều và tách biệt nhau (giả định A1–A5) | PQP-0011, PQP-0090 |
+| Chữ ký trên payment request và KEM record | kind của chính UA (mục 4) | EUF-CMA | PQP-0080 |
 
 Mỗi tầng khóa xem tính được gì và không tính được gì được nêu thành các đảm bảo G1–G6 dưới các giả định trên
-(PQP-11), kèm một danh sách lộ đã biết (không đầy đủ) trong overview.
+(PQP-0011), kèm một danh sách lộ đã biết (không đầy đủ) trong overview.
 
 **Điểm cần theo dõi:** Poseidon2 trên trường `F_q` của chúng ta là lựa chọn tham số tự làm. Phân tích của nó là ghi chú
 hash của pool ở trên và các vòng review spec; chưa có phân tích mật mã nào từ bên ngoài cho các instance này.
@@ -70,8 +70,8 @@ hash của pool ở trên và các vòng review spec; chưa có phân tích mậ
 | Số dư tài khoản | ElGamal trên BLS12-381 | DDH trong các nhóm BLS12-381 | [zether.md](../contracts/zether.md) |
 | Proof của giao dịch chuyển | Bulletproofs (khoảng giá trị) và Σ-protocol, một MSM gộp qua EIP-2537 | logarit rời rạc | CTR-ZTH-* |
 | Proof của pool | PLONK (BLS12-381) và LegoGroth16 cho liên kết commitment | giả định pairing, trusted setup ở chỗ đã nêu | `2026-11-30-zether-anonymity-core.md` |
-| Hash trong circuit | `hash2` có tag miền (`OWNER`, `NF`, `RHO`, `LEAF`, …) | như mục 2 | ZAP-28 |
-| Payment KEM, niêm phong | cùng ML-KEM-1024 + X25519 và AES-256-GCM-SIV, family 1 | như mục 2 | ZAP-54, ZAP-55 |
+| Hash trong circuit | `hash2` có tag miền (`OWNER`, `NF`, `RHO`, `LEAF`, …) | như mục 2 | ZAP-0028 |
+| Payment KEM, niêm phong | cùng ML-KEM-1024 + X25519 và AES-256-GCM-SIV, family 1 | như mục 2 | ZAP-0054, ZAP-0055 |
 | Khóa | dẫn xuất EIP-2333 | logarit rời rạc | [zether.md](../contracts/zether.md) |
 
 Máy tính lượng tử phá được tính bí mật của Zether (và các phần dựa trên logarit rời rạc của pool) cả về sau, với dữ
@@ -130,14 +130,14 @@ tỷ = 1.000 nghìn tỷ; tỷ tỷ = 1.000 triệu tỷ.
 
 Số tiền tính bằng **đơn vị ẩn** (shielded unit). **Số decimal** dưới đây là số chữ số thập phân của phía ẩn, mỗi token
 tự chọn, không vượt số decimal của token gốc. Một đơn vị ẩn bằng `shieldScale` đơn vị gốc, với `shieldScale` là 10 mũ
-(số decimal của token gốc − số decimal) (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token gốc 18 decimal, số decimal 6 thì
+(số decimal của token gốc − số decimal) (CTR-ZTH-0004, PQZ dùng y như vậy). Ví dụ: token gốc 18 decimal, số decimal 6 thì
 `shieldScale` là 10 mũ 12, tức một đơn vị ẩn bằng một nghìn tỷ đơn vị gốc.
 
 **Mỗi thiết kế có hai con số.**
 
 | | PQZ | Zether |
 |---|---|---|
-| Tổng tiền ẩn của một token (trần supply) | `maxShielded` tối đa 2 mũ 62, khoảng 4,61 tỷ tỷ đơn vị (CTR-PQZ-17) | `maxDecryptableShielded` tối đa 2 mũ 54, khoảng 18 triệu tỷ đơn vị (CTR-ZTH-26) |
+| Tổng tiền ẩn của một token (trần supply) | `maxShielded` tối đa 2 mũ 62, khoảng 4,61 tỷ tỷ đơn vị (CTR-PQZ-0017) | `maxDecryptableShielded` tối đa 2 mũ 54, khoảng 18 triệu tỷ đơn vị (CTR-ZTH-0026) |
 | Một lần chuyển, tối đa thực tế | bằng số dư người gửi, nên không vượt trần supply | bằng số dư người gửi, nên không vượt trần supply |
 
 **Quy ra số token nguyên, theo số decimal:**

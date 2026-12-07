@@ -70,7 +70,7 @@ pub fn cast(args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
-/// The chain's `chain_uid` at `rpc` (NET-ALL-22): the word its block 0 hash and chain id derive.
+/// The chain's `chain_uid` at `rpc` (NET-ALL-0022): the word its block 0 hash and chain id derive.
 pub fn chain_uid_at(rpc: &str) -> String {
     let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
     let id: u64 = cast(&["chain-id", "--rpc-url", rpc]).parse().unwrap();
@@ -298,7 +298,7 @@ pub fn profile_of(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        // the SDK's reference table, as the SCaaS chain profiles opt in to it (ARCH-POS-33): its rows split regular from
+        // the SDK's reference table, as the SCaaS chain profiles opt in to it (ARCH-POS-0033): its rows split regular from
         // state gas, so a UA registration's regular gas (about 6 M) is held to the cap, not its whole estimate (about 21 M)
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
@@ -377,7 +377,7 @@ pub async fn local(accounts: &[(u32, bool)]) -> (Local, Vec<Me>) {
 /// `instances` more `PqChat` instances listed through the factory's `createInstance` (anyone may call it; release
 /// `(3, 0, 1)`, no owner), each by its own salt: their addresses.
 fn create_instances(rpc: &str, factory: &str, instances: usize) -> Vec<String> {
-    // CTR-CHAT-23: the default setting, sstore2 (2)
+    // CTR-CHAT-0023: the default setting, sstore2 (2)
     let init = cast(&["calldata", "initialize(bytes32,uint8)", ZERO, "2"]);
     (0..instances)
         .map(|i| {
@@ -440,7 +440,7 @@ pub async fn local_with_extra(
         addr("token_factory"),
         addr("pqchat_instance"),
     );
-    let uid = chain_uid_at(&rpc); // the derived word (NET-ALL-22)
+    let uid = chain_uid_at(&rpc); // the derived word (NET-ALL-0022)
     let holder = scaas_ua::wallet::Wallet::from_mnemonic(REPO, "")
         .unwrap()
         .native_key(scaas_ua::wallet::Network::Evm, 0, None)
@@ -529,7 +529,7 @@ pub async fn follow(sdk: &Arc<Sdk>, op: String) -> OpState {
     sdk.op().state(op).await.unwrap()
 }
 
-/// The landed call's receipt held to its quote `q` (ARCH-POS-33; wave-2 review X-2): the transaction is `from`'s with the call's
+/// The landed call's receipt held to its quote `q` (ARCH-POS-0033; wave-2 review X-2): the transaction is `from`'s with the call's
 /// `selector` in block `block` (`Landed` names the block); the gas it used at most the quote's gas limit, and where the receipt
 /// carries EIP-8037's split (`gasUsedRegular`), its regular gas at most the quote's regular bound. Anvil 1.9.0's receipt
 /// carries no split (checked 2026-11-30: `gasUsed` only): there the regular bound is checked only when the whole gas used is
@@ -606,7 +606,7 @@ pub fn call_key(call: &scaas_sdk::app_core::AppCall) -> (String, String) {
     )
 }
 
-/// `call` refused by the harness when its regular gas is quoted above 2^24 (EIP-7825 under EIP-8037, ARCH-POS-33), else sent
+/// `call` refused by the harness when its regular gas is quoted above 2^24 (EIP-7825 under EIP-8037, ARCH-POS-0033), else sent
 /// exactly, followed to `Landed` and its receipt held to its quote ([`receipt_within`]); its gas limit.
 pub async fn land(l: &Local, call: scaas_sdk::app_core::AppCall) -> u64 {
     let gas = call.quote.quote.gas_limit;
@@ -723,7 +723,7 @@ async fn on_node(
         addr("token_factory"),
         addr("pqchat_instance"),
     );
-    let uid = chain_uid_at(&rpc); // the derived word (NET-ALL-22)
+    let uid = chain_uid_at(&rpc); // the derived word (NET-ALL-0022)
     let funder =
         std::env::var("PQCHAT_CHAIN_FUNDER").expect("PQCHAT_CHAIN_FUNDER with PQCHAT_CHAIN_RPC");
     let holder = scaas_ua::wallet::Wallet::from_mnemonic(REPO, "")

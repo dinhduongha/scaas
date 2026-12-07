@@ -54,7 +54,7 @@ repeat the spec's rules.
   `_libView` (as today's library readers). The selectors stay on the registry: the frozen interface does not change.
 - Eligible verify-only kinds this round: ML-DSA `0x0130`, `0x0131`, `0x0134` only (§2, §7); every other kind waits for its
   edge-class list and vectors.
-- Rule ids `CTR-UA-58` … `CTR-UA-72` are final (Task 19: checked free, no renumbering; normative in `docs/contracts/accounts.md` §1.8.1).
+- Rule ids `CTR-UA-0058` … `CTR-UA-0072` are final (Task 19: checked free, no renumbering; normative in `docs/contracts/accounts.md` §1.8.1).
 - New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`. English. No absolute or `/tmp` path in
   any committed file. No gas price 0, no block limit of ours; nothing assumes 2^24 outside a test constant.
 
@@ -437,7 +437,7 @@ The run against a real precompile is on a local chain whose client has it (never
 - [ ] **Step 3: Mutant:** one return type changed in `IUARegistry` (red).
 - [ ] **Step 4: Commit** `evm: frozen walk interface pin (P13, M8)`.
 
-### Task 12: factory binds a later generation (§10, CTR-UA-67)
+### Task 12: factory binds a later generation (§10, CTR-UA-0067)
 
 **Files:**
 - Modify: `smartcontracts/evm/src/factory/OpenFactory.sol` (the env check: 0, `uaRegistry()`, or a registry whose
@@ -454,7 +454,7 @@ The run against a real precompile is on a local chain whose client has it (never
 - [ ] **Step 4: Run green:** `../../scripts/capped forge test --match-path 'test/v2/*'` and `--match-path 'test/factory/*'`;
   size gate (`OpenFactory`).
 - [ ] **Step 5: Mutants:** no clone-hash check; an unbounded walk; the `chainUid` check dropped.
-- [ ] **Step 6: Commit** `evm: OpenFactory accepts the router registry's line (CTR-UA-67)`.
+- [ ] **Step 6: Commit** `evm: OpenFactory accepts the router registry's line (CTR-UA-0067)`.
 
 ### Task 13: deploy: later-generation mode, tx-cap probe, book (§9, X1, M9, M10 d, W5)
 
@@ -492,7 +492,7 @@ The run against a real precompile is on a local chain whose client has it (never
   defaulting to `1 << 24`.
 - [ ] **Step 6: Commit** `deploy: later-generation mode, tx-cap probe, M9 and walk checks, book fields`.
 
-### Task 14: Draft precompile probe flag (CTR-UA-69, R9)
+### Task 14: Draft precompile probe flag (CTR-UA-0069, R9)
 
 **Files:**
 - Modify: `smartcontracts/evm/script/pq_verifiers.py` and `smartcontracts/evm/script/DeployBase.sol`
@@ -524,14 +524,14 @@ The run against a real precompile is on a local chain whose client has it (never
   commit body.
 - [ ] **Step 3: Commit** `evm: verify-only and line gas rows (T-GAS)`.
 
-### Task 16: node (§12 CTR-UA-65)
+### Task 16: node (§12 CTR-UA-0065)
 
 **Files:**
 - Modify: `scaas-node/src/config.rs` (`ua_registries: Vec<Address>` replaces `ua_registry`; validated at start on chain:
   one `chainUid`, exactly one generation 1, one line, consecutive, ≤ 16; order free), `scaas-node/src/main.rs`,
   `scaas-node/src/guard.rs` (`Rule::UaRegistry` as the set; per-registry allow-list; `UA_VERIFY_ONLY` with the target
   `kindHome(kind)`; `UA_WRONG_GENERATION` for a key write off `holderOf(ua)` and a PQZ write off `pqzHomeOf(ua)`;
-  NODE-JOB-29's target and `UA_KEY_NOT_CACHEABLE`), `scaas-node/src/indexer.rs` (every generation; PQZ events of every
+  NODE-JOB-0029's target and `UA_KEY_NOT_CACHEABLE`), `scaas-node/src/indexer.rs` (every generation; PQZ events of every
   `0x0142` generation; the duplicate-hash flag), `scaas-node/src/submit.rs` (Review Focus 5: a registry-checked job's gas
   limit from the simulation up to `txGasCap`), `scaas-node/node.example.toml`
 - Test: unit tests in those files; `scaas-node/tests/e2e.rs` (gen 1 + gen 2 on a local anvil)
@@ -579,17 +579,17 @@ The run against a real precompile is on a local chain whose client has it (never
 ### Task 19: docs and decisions (rule ids final)
 
 **Files:**
-- Modify: `docs/contracts/accounts.md` (§1.8 "Generations", §1.9, T-REG-4, CTR-UA-05's sentence, CTR-UA-29's lists, the PQZ
-  attachment rule; the rules `CTR-UA-58` … `-72` with their anchors), `docs/decisions.md` (an entry with spec §0 verbatim:
+- Modify: `docs/contracts/accounts.md` (§1.8 "Generations", §1.9, T-REG-4, CTR-UA-0005's sentence, CTR-UA-0029's lists, the PQZ
+  attachment rule; the rules `CTR-UA-0058` … `-72` with their anchors), `docs/decisions.md` (an entry with spec §0 verbatim:
   every owner ruling with `owner: yes`, the rest without; A5-I1 / A6-I1 as §11.2), `docs/networks/evm.md` (chain-own
   precompiles, the Draft flag, the keep commitment, `txGasCap` and its probe), `docs/node/job-api.md`,
   `docs/node/ops.md` (`ua_registries`), `docs/networks/evm.md` also the differential probe re-run after every client
-  upgrade (§9, an operations check), `docs/networks/README.md` (CTR-UA-66's principle per family, PLANNED),
+  upgrade (§9, an operations check), `docs/networks/README.md` (CTR-UA-0066's principle per family, PLANNED),
   `docs/superpowers/specs/2026-11-17-scaas-sdk.md` (verify rows),
   `docs/superpowers/specs/2026-11-10-admin-not-owner.md` §13.4 (one registry line per factory), the spec's status line
   (BUILT (EVM) with the commits; the other families PLANNED)
-- [ ] **Step 1: Final ids:** `python3 scripts/docs_check.py resolve CTR-UA-58` … `CTR-UA-72`; if any is taken by then (the
-  `bls-multi` round lands `CTR-UA-47` … `-57` first), take the next free ones and rewrite the placeholders in the spec,
+- [ ] **Step 1: Final ids:** `python3 scripts/docs_check.py resolve CTR-UA-0058` … `CTR-UA-0072`; if any is taken by then (the
+  `bls-multi` round lands `CTR-UA-0047` … `-57` first), take the next free ones and rewrite the placeholders in the spec,
   this plan and every code comment (`git grep -nE 'CTR-UA-(5[89]|6[0-9]|7[0-2])'`).
 - [ ] **Step 2: Write** the docs; BUILT only where Tasks 1 – 18 built code and tests.
 - [ ] **Step 3: Gates:** `python3 scripts/docs_check.py check` (0 errors), `paths`, `consumer`, `python3

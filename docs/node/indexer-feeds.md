@@ -2,7 +2,7 @@
 
 The indexer turns chain data into **final, quorum-agreed, contiguous ranges** of normalized events and writes them to
 the events feed; job state changes go to the jobs feed. Clients book only from these feeds (nothing is booked before
-finality, [NODE-GEN-08](README.md#NODE-GEN-08)). Status: finality gate, ranges ≤ 1 000 blocks, normalization and
+finality, [NODE-GEN-0008](README.md#NODE-GEN-0008)). Status: finality gate, ranges ≤ 1 000 blocks, normalization and
 drift on EVM **BUILT** (written to the legacy client sink); store-backed feeds and the event-set quorum on every family
 **SPECIFIED**.
 
@@ -20,9 +20,9 @@ drift on EVM **BUILT** (written to the legacy client sink); store-backed feeds a
 
 ## <a id="finality"></a>1. Finality
 
-<a id="finality"></a><a id="finality-gate"></a><a id="NODE-IDX-02"></a>**NODE-IDX-02** — **The node decides finality;
+<a id="finality"></a><a id="finality-gate"></a><a id="NODE-IDX-0002"></a>**NODE-IDX-0002** — **The node decides finality;
 clients receive only final ranges.** Each chain has `finality = {mode, depth, quorum}` in the node store
-([NODE-STO-05](store.md#NODE-STO-05)): mode `depth` (final head = `latest − depth`), `tag` (the chain's `finalized`
+([NODE-STO-0005](store.md#NODE-STO-0005)): mode `depth` (final head = `latest − depth`), `tag` (the chain's `finalized`
 tag), or `instant` (the family finalizes at inclusion). A flow tied to a payment uses hard finality: the booking delay
 equals the chain's finality depth (e.g. ~3 minutes on Gnosis). The indexer follows the chain by **polling** the RPC
 endpoints (no WebSocket subscriptions): a missed push message cannot lose a range, and the cursor is the only state.
@@ -85,7 +85,7 @@ cursor = node_config(chain).indexed_block
 loop:
   head_final = mode == 'tag' ? eth_getBlockByNumber('finalized').number : latest.number - depth
   to = min(head_final, cursor + 1000); if to <= cursor: sleep
-  hash_to = block(to).hash on the primary endpoint; quorum on hash_to (now: on the event set, NODE-IDX-01)
+  hash_to = block(to).hash on the primary endpoint; quorum on hash_to (now: on the event set, NODE-IDX-0001)
   logs = eth_getLogs(from = cursor + 1, to, address = [tokens…, dex], topics = [MetaTransactionExecuted, PaymentSettled, TradeSettled])
   chain_event_ingest(chain, cursor + 1, to, hash_to, decoded(logs))   # atomic on the client
   cursor = to
@@ -99,15 +99,15 @@ Other EVM networks (Ethereum L1, Arbitrum, Base, Polygon, …) are **unsupported
 profile only once its finality has been measured ([networks/evm.md](../networks/evm.md)). Soft finality (booking small
 amounts before hard finality under an exposure cap) is **PLANNED** and never applies to payment-bound flows.
 
-<a id="no-reorg-after-finality"></a><a id="NODE-IDX-03"></a>**NODE-IDX-03** — **No reorg handling after hard
+<a id="no-reorg-after-finality"></a><a id="NODE-IDX-0003"></a>**NODE-IDX-0003** — **No reorg handling after hard
 finality.** A reorg below the finality gate is outside the model (Gnosis `finalized` and a one-signer Clique chain do
 not reorg); a booked entry would need a manual reversal. Before finality a reorg is invisible to clients: only final
 ranges are sent. A suspected violation is detected and held, never rewound automatically
-([NODE-OPS-12](ops.md#NODE-OPS-12)).
+([NODE-OPS-0012](ops.md#NODE-OPS-0012)).
 
 ### 1.1 Event-set quorum
 
-<a id="event-set-quorum"></a><a id="quorum"></a><a id="NODE-IDX-01"></a>**NODE-IDX-01** — **Finality authenticates the
+<a id="event-set-quorum"></a><a id="quorum"></a><a id="NODE-IDX-0001"></a>**NODE-IDX-0001** — **Finality authenticates the
 events, not one block hash, on every family.** `final_head` = the minimum height reported by ≥ `quorum` endpoints,
 with the same block/ledger/checkpoint hash at that height (`tag` mode: min `finalized`; `depth` mode: min `latest`);
 `events(from, to)` is evaluated against ≥ `quorum` independent endpoints and must return the **same normalized list**
@@ -129,21 +129,21 @@ endpoints; NEAR, Aptos) is `scaas-rpc`'s (`scaas_rpc::near::Near::agreed`, `scaa
 every family's final-head and event quorums read each endpoint through the crate's family client
 ([scaas-rpc.md §3.1](../clients/scaas-rpc.md#31-readers)); the comparisons are unchanged.
 
-RPC endpoints are independent providers listed in `rpc_urls` (toml-only, [NODE-STO-03](store.md#NODE-STO-03)); the
+RPC endpoints are independent providers listed in `rpc_urls` (toml-only, [NODE-STO-0003](store.md#NODE-STO-0003)); the
 quorum is the failover: a failed or lagging endpoint costs liveness only while ≥ `quorum` agree; a lying one is outvoted
 or holds the indexer ([runbooks.md#incidents](runbooks.md#incidents) RB-05). There is no latency-based routing
 between endpoints. Residual trust: clients trust their node's feed (a compromised node can lie on `/v1/events`,
 [threat-model.md#node](threat-model.md#node) T7).
 
 At start and every 600 s the indexer re-reads the hash at `indexed_block` from ≥ quorum endpoints; a mismatch holds that
-chain (`finality violated at <block>`, [NODE-OPS-12](ops.md#NODE-OPS-12)).
+chain (`finality violated at <block>`, [NODE-OPS-0012](ops.md#NODE-OPS-0012)).
 
 ## <a id="event-normalization"></a>2. Event normalization
 
 <a id="event-normalization"></a>Every adapter emits one normalized event object; the feed changes nothing in it:
 `{event, contract, block_number, block_hash, tx_hash, log_index, from, to, amount, fee, fee_recipient, entry_ref |
 digest}` with family-canonical addresses (EVM lowercase `0x`, bech32, `0x`+64, `G…/C…` strkeys, raw `wc:hex`,
-base58) ([INT-ERP-10](../integration.md#INT-ERP-10)). Events: `PaymentSettled`, `MetaTransactionExecuted`, and on EVM
+base58) ([INT-ERP-0010](../integration.md#INT-ERP-0010)). Events: `PaymentSettled`, `MetaTransactionExecuted`, and on EVM
 `Transfer` to watched receiving wallets (drift A). Heights: block / height / ledger / checkpoint / masterchain seqno /
 slot.
 
@@ -161,11 +161,11 @@ slot.
 Common keys: `event`, `contract`, `block_number`, `block_hash`, `tx_hash`, `log_index`, `from`, `to`, `amount`, `fee`,
 `fee_recipient` (families with relayer fees), `entry_ref` (`PaymentSettled`), `digest` (`MetaTransactionExecuted`); on EVM a
 `PaymentSettled` with its `PaymentMeta` also carries `pay_no` (0x-hex `bytes32`, all zero = none; was text) and `meta_save` (BUILT, plan
-T83 `ba280ade`, [CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)).
+T83 `ba280ade`, [CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026)).
 Clients validate addresses in their own decoder.
 
 Further events, same object, same filters (decoders for a new kind ship before the first such token is created,
-[CTR-TOK-25](../contracts/token-wrappers.md#CTR-TOK-25)):
+[CTR-TOK-0025](../contracts/token-wrappers.md#CTR-TOK-0025)):
 
 - token wrappers: `Wrapped`, `Unwrapped`, `ReserveAdded`, `RateChangeProposed`, `RateChanged`, `RateChangeCancelled`,
   `RateAdminRenounced`, `WrapDisabled`, `GuardianRenounced`, `MinterRenounced`, `MetaNonceCancelled`; factory
@@ -175,19 +175,19 @@ Further events, same object, same filters (decoders for a new kind ship before t
   `NoncesInvalidated(from, batch, minNonce)`; on the DEX `LegSettled(ref, orderHash, from, destination, sold, received,
   dexFee, refund, relayerShare, treasuryShare)` (the accounting record of a settled leg), on the exchange path
   `ExchangeLegSettled(ref, orderHash, from, destination, sold, receivedFloor, surplus, dexFee, refund, limitReceive)`
-  ([CTR-DEX-20](../contracts/dex.md#CTR-DEX-20)), `FeeSplitSet`, `MarketSet`, `ExchangeTargetSet`, `ListedOnlySet`.
-  The DEX watcher reads them with its own cursor ([NODE-DEX-04](dex-venue.md#NODE-DEX-04)); a `TradeFilled` alone is
+  ([CTR-DEX-0020](../contracts/dex.md#CTR-DEX-0020)), `FeeSplitSet`, `MarketSet`, `ExchangeTargetSet`, `ListedOnlySet`.
+  The DEX watcher reads them with its own cursor ([NODE-DEX-0004](dex-venue.md#NODE-DEX-0004)); a `TradeFilled` alone is
   never booked as a trade (a leg pulled into the DEX for escrow shows the whole amount with nothing received);
 - `UAPayeeFeePaid` and the tender events of `chain_contract` rows (indexed like token events; a namespace receives
   them when the contract is in its token subset);
 - universal accounts: `UATransfer`, `UAMetaTransactionExecuted`, `UARegistered` (with key data), balances per 32-byte
-  id; `Transfer` to/from `UA_POOL` ([CTR-UA-18](../contracts/accounts.md#CTR-UA-18)) is paired with the
+  id; `Transfer` to/from `UA_POOL` ([CTR-UA-0018](../contracts/accounts.md#CTR-UA-0018)) is paired with the
   `UATransfer` of the same log batch and reported as the UA movement, never as a `UA_POOL` balance; balances feed
   `/v1/events` per canonical id; native ids keep today's form;
 - post-quantum Zether: `MetaTransactionExecuted`, `UAMetaTransactionExecuted`, `Transfer` and `UATransfer` of a PQZ
   token normalized like any meta token's, beside the `Pqz*` events ([contracts/pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md));
 - <a id="pqz-verifier-rows"></a>PQZ op rows and the verifier mode (group 3f; **BUILT** on the legacy pull path, T47 `75ddccc4`…`062133b6`,
-  `indexer::tests::indexer_joins_proof_offchain_with_position`; [NODE-JOB-22](job-api.md#NODE-JOB-22)): `ConfidentialTransfer`
+  `indexer::tests::indexer_joins_proof_offchain_with_position`; [NODE-JOB-0022](job-api.md#NODE-JOB-0022)): `ConfidentialTransfer`
   (`entry_ref`, `from_ua`, `to_ua`, `beneficiary`, `fee`, `send_counter`, `blob`), `ConfidentialTransferMulti` (the same plus
   `recipients`, `mode`), `Unshielded` (`ua`, `amount`, `recipient`, `blob`), each with `tx_index`; ids as `bytes32` hex, never in
   `from` / `to`. A `PqzVerified` is joined to the first later op event of the same token in the same transaction as `pqz_verified:
@@ -201,7 +201,7 @@ Further events, same object, same filters (decoders for a new kind ship before t
   indexer sees what sets them (a joined `PqzVerified`: not revoked, its epoch; `PqzVerifierRevoked`: revoked; `PqzVerifierSet`: not
   revoked), so a restart never stamps a revoked verifier "not revoked" (Fable review of ua-mtx-merge E N-9; BUILT,
   `indexer::tests::pqz_health_is_unknown_until_seen`). **Operator note:** `pqz_verifier_revoked` may be `null` (it was `false`
-  before anything was seen). **The verifier fee** (group 3t, [CTR-PQZ-36](../contracts/pq-zero-knowledge.md#CTR-PQZ-36); BUILT,
+  before anything was seen). **The verifier fee** (group 3t, [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); BUILT,
   `indexer::tests::verifier_fee_rows`): `VerifierFeeProposed` (`current`, `next`, `eta`) a row with `alert: true` (the hostage
   notice, T29), `VerifierFeeSet` (`previous`, `next`) a row without (`previous == next`: a cancel of a pending increase).
   **Operator note:** `ConfidentialTransfer.fee` and `ConfidentialTransferMulti.fee` are the whole word, now three payees
@@ -211,28 +211,28 @@ Further events, same object, same filters (decoders for a new kind ship before t
   (group 3t) `verifier_fee: {fee, max, pending, eta}`;
 - PQZ proof storage (group 3h; **BUILT**, T63 `39fa296c`): a `ProofStoreSet(previous, next)` row with `alert: true` (a token switched
   its storage mode); no rows for `PqzDebitProof` (the log is read on demand by the holder, not indexed);
-- <a id="pqz-key-version-rows"></a>PQZ key versions (group 3g; **BUILT**, T55; [NODE-JOB-23](job-api.md#NODE-JOB-23)): `UAPqzKeyAdded`
+- <a id="pqz-key-version-rows"></a>PQZ key versions (group 3g; **BUILT**, T55; [NODE-JOB-0023](job-api.md#NODE-JOB-0023)): `UAPqzKeyAdded`
   (feed `pqz_pending`), `UAPqzPopStored`, `UAPqzKeyCurrent` (feed `pqz_current`); `Credited`, `Debited` and `PqzRolledOver` carry
   `key_version`;
-- <a id="pqz-pool-rows"></a>PQZ pool (SPECIFIED, the node's pool round; [NODE-JOB-30](job-api.md#NODE-JOB-30)): the events of
-  the pool spec's PQP-42 as rows, `PoolDeposited` (`deposit_no`, `leaf_index`, `leaf`) among them, delivered only when
-  final ([NODE-GEN-08](README.md#NODE-GEN-08)); the pool's views served from state, never from logs alone, by
+- <a id="pqz-pool-rows"></a>PQZ pool (SPECIFIED, the node's pool round; [NODE-JOB-0030](job-api.md#NODE-JOB-0030)): the events of
+  the pool spec's PQP-0042 as rows, `PoolDeposited` (`deposit_no`, `leaf_index`, `leaf`) among them, delivered only when
+  final ([NODE-GEN-0008](README.md#NODE-GEN-0008)); the pool's views served from state, never from logs alone, by
   `GET /v1/pool/{chain_key}/{token}/{view}?from=&count=&block_hash=&read_id=` (scope `read`, a token of the namespace's subset;
-  `view` one of PQP-42's ordered pages `poolLeaves`, `poolDeposits`, `poolCompletions`, `poolSpends`, `poolDeliveries`,
+  `view` one of PQP-0042's ordered pages `poolLeaves`, `poolDeposits`, `poolCompletions`, `poolSpends`, `poolDeliveries`,
   `count ≤ 100`, or a root view `poolRoots`, `poolAssocRoots`, `poolAspRoots`, without `from` / `count`): the node calls
   the view at the block named by `block_hash` (EIP-1898; absent, the head it pins) under its RPC policy
-  ([ARCH-POS-15](../decisions.md#ARCH-POS-15) in full: failover by default, never mixing nodes; the strict-majority
-  option asks a majority to agree; every page feeds a decapsulation, an acceptance or a recovery, PQP-92, so a
+  ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md) in full: failover by default, never mixing nodes; the strict-majority
+  option asks a majority to agree; every page feeds a decapsulation, an acceptance or a recovery, PQP-0092, so a
   discovered node only under that option with at least three nodes) and answers `{block_number, block_hash, read_id,
-  items}`. One logical read has one source (PQP-92: one node per read, restarted on failover): a call without `read_id`
+  items}`. One logical read has one source (PQP-0092: one node per read, restarted on failover): a call without `read_id`
   opens a read at its `block_hash` or the head, bound in memory to the upstream, or the agreeing set, that answered it,
   under a fresh random 128-bit `read_id` the node never issues again; a client reading several pages passes that
   `read_id` (and no `block_hash`) to the next calls, served only from that source at that block. The node holds at most
-  64 open reads per namespace, so at most 2,048 with [NODE-OPS-13](ops.md#NODE-OPS-13)'s 32 namespaces: an opening call
+  64 open reads per namespace, so at most 2,048 with [NODE-OPS-0013](ops.md#NODE-OPS-0013)'s 32 namespaces: an opening call
   past that drops the namespace's oldest read. A `read_id` the node does not hold (a restart, its block out of the head
   window, or dropped for a newer read) or whose source fails is `409 READ_SOURCE_LOST`, its
   block no longer canonical `409 BLOCK_NOT_CANONICAL`; either way the client starts again. The keyed views (`poolNullifier`, `poolStepA`, `poolLink`,
-  `poolDeposit`) are not served (PQP-92). Pins: a three-page `poolSpends` read across a branch change, the third call
+  `poolDeposit`) are not served (PQP-0092). Pins: a three-page `poolSpends` read across a branch change, the third call
   refused `409`, never answered from the new branch; the first page's upstream lost with the block hash unchanged: the
   next page `409 READ_SOURCE_LOST`, never answered by another upstream; a first reader's page one, a node restart, a
   second reader's page one at the same unchanged head from another upstream: the first reader's next page with its
@@ -244,7 +244,7 @@ Further events, same object, same filters (decoders for a new kind ship before t
   governance events `RelaxProposed`, `FeatureDisabled`, `RoleRevoked`, ids as `bytes32` hex but `from` / `to` in the address
   form above (`UA_POOL` and `<k>_ua` for a derived id); `alert: true` on every `OrderRecorded`, `RelaxProposed`,
   `AccountFrozen` and `Paused` (and a `warn` log line naming it); `derived` = `every_freeze_ended` on `FeatureDisabled(5)`,
-  `every_record_backed_freeze_ended` on `FeatureDisabled(10)`, `holder_lost_bit` on `RoleRevoked`; group 3s (CTR-GOV-24): the
+  `every_record_backed_freeze_ended` on `FeatureDisabled(10)`, `holder_lost_bit` on `RoleRevoked`; group 3s (CTR-GOV-0024): the
   topics gain `FeatureEnabled`, `AllowedSet`, `DeniedSet` (11 -> 14), `derived` `allow_list_on` / `deny_list_on` / `kyc_on` on
   `FeatureEnabled(8 / 9 / 28)` and `kyc_off` on `FeatureDisabled(28)`, `alert` on `FeatureEnabled` and on a restricting edit
   (`DeniedSet` on, `AllowedSet` off; test `lists_and_enable_rows`). Test:
@@ -252,38 +252,38 @@ Further events, same object, same filters (decoders for a new kind ship before t
 - planned asset suite: `OrderRecorded`, `OrderRevoked`, `AccountFrozen`, `AccountUnfrozen`, `ForcedTransfer`, `Paused`,
   `Unpaused`, `FeatureDisabled`, `RoleGranted`, `RoleRevoked`, `Attested`, `AttesterSet`, `GrantCreated`, `Released`, `Revoked`,
   `RevocationRenounced`, `MilestoneApproved`, `ExcessSwept`, `DistributionCreated`, `Claimed`, `Cancelled`, `Swept`,
-  `OfferCreated`, `Exchanged`, `Closed`, `Rescued`; `TokenCreated` (flags 5–8 are fields of the token, [CTR-AS-17](../contracts/asset-suite.md#CTR-AS-17)).
+  `OfferCreated`, `Exchanged`, `Closed`, `Rescued`; `TokenCreated` (flags 5–8 are fields of the token, [CTR-AS-0017](../contracts/asset-suite.md#CTR-AS-0017)).
 
-<a id="NODE-IDX-08"></a>**NODE-IDX-08** (owner 2026-11-03; SPECIFIED, not built) — **The node keeps and serves the bytes of an `msig`'s
+<a id="NODE-IDX-0008"></a>**NODE-IDX-0008** (owner 2026-11-03; SPECIFIED, not built) — **The node keeps and serves the bytes of an `msig`'s
 member signatures.** On EVM an `msig` record keeps hashes only: `popOf` returns `keccak256(pop)`, `memberSigHashOf(ua, index)` the hash of
 each slot's signature object, and the bytes are only in `UAMemberSig(ua, member, index, purpose, sig)`, a `pop` slot (`PURPOSE_POP_V2`)
-or an acceptance (`PURPOSE_MEMBERSHIP`) ([CTR-UA-33](../contracts/accounts.md#CTR-UA-33) A, [CTR-UA-37](../contracts/accounts.md#CTR-UA-37)).
+or an acceptance (`PURPOSE_MEMBERSHIP`) ([CTR-UA-0033](../contracts/accounts.md#CTR-UA-0033) A, [CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037)).
 History expiry drops those logs, so the node indexes every `UAMemberSig` of the registries it watches after finality
-([NODE-IDX-02](#NODE-IDX-02)), keeps the `sig` bytes with `(chain, registry, ua, index, purpose, member)` for as long as the record lives,
+([NODE-IDX-0002](#NODE-IDX-0002)), keeps the `sig` bytes with `(chain, registry, ua, index, purpose, member)` for as long as the record lives,
 and serves them by `(ua)` and `(ua, index)`, together with the `msig`'s `pop` rebuilt from its `pop` slots in `index` order. It checks
 each slot against `memberSigHashOf` and the rebuilt `pop` against `popOf` before serving them, and serves none that fails. A reader
 checks again: the node is not trusted for these bytes, only for keeping them. Since T66a the registry also tells the `pop` slot set from
-state: `popSlotsOf(ua)` returns the set indices with each `memberSigHashOf` ([CTR-UA-33](../contracts/accounts.md#CTR-UA-33)), so the
+state: `popSlotsOf(ua)` returns the set indices with each `memberSigHashOf` ([CTR-UA-0033](../contracts/accounts.md#CTR-UA-0033)), so the
 keeper may read the set from it when it is built.
 
-**The factory index is the authority** (PLANNED; [CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)): a mirror built from
+**The factory index is the authority** (PLANNED; [CTR-TOK-0027](../contracts/token-wrappers.md#CTR-TOK-0027)): a mirror built from
 `TokenCreated` / `DexCreated` / `InstanceCreated` (backfilled by the paged views after history expiry) is a cache, never the source.
 Creators are 32-byte UA ids; the node decodes no `TokenCreated` / `DexCreated` today.
 
 ## <a id="feeds"></a>3. Feeds
 
-<a id="feeds"></a><a id="NODE-IDX-04"></a>**NODE-IDX-04** — **Change feeds** (a client's data platform may land them in its own
+<a id="feeds"></a><a id="NODE-IDX-0004"></a>**NODE-IDX-0004** — **Change feeds** (a client's data platform may land them in its own
 `raw` tables; that platform is outside the node): `GET /v1/jobs?cursor=` (job state
 changes) and `GET /v1/events?cursor=` (`GET /v1/events?cursor=…`: index ranges, balances, DEX items). `seq` comes from the store's counter row,
 filtered per namespace; every page carries `store_id`, `incarnation`, `restore_epoch`, `head_seq`; the client cursor
 rule is the bus overlap rule ([cursors](#cursors)); `wait ≤ 25 s` long-poll for clients that want it (an ERP cron uses
 `wait=0`, so no client worker is held). Cursor older than retention ⇒ `410 CURSOR_EXPIRED`. Results reach clients
 only through the feeds: the node never dials a callback URL taken from an intent, and its only outbound call to a client is
-the doorbell of [NODE-IDX-09](#NODE-IDX-09). A client
+the doorbell of [NODE-IDX-0009](#NODE-IDX-0009). A client
 that polls every minute, and every ~10 s while it has live pushed jobs, sees job states ≤ ~10 s after the node while
-jobs are live, ≤ 1 min otherwise ([INT-ERP-18](../integration.md#INT-ERP-18), [INT-ERP-20](../integration.md#INT-ERP-20)).
+jobs are live, ≤ 1 min otherwise ([INT-ERP-0018](../integration.md#INT-ERP-0018), [INT-ERP-0020](../integration.md#INT-ERP-0020)).
 
-<a id="NODE-IDX-09"></a>**NODE-IDX-09** — **Doorbell: a signed, content-free ping per API key** (owner 2026-11-08; PLANNED, node round P4). An
+<a id="NODE-IDX-0009"></a>**NODE-IDX-0009** — **Doorbell: a signed, content-free ping per API key** (owner 2026-11-08; PLANNED, node round P4). An
 API key may register one `https` URL (off by default). When a feed of its namespace gains items, the node sends at most one
 ping per interval: `POST {url}` with `{"namespace", "feed": "jobs" | "events", "head_seq", "at"}` and an HMAC signature by
 that key over the body and a timestamp header (the client refuses a stale or replayed ping). The ping carries no job or
@@ -307,15 +307,15 @@ Each item is a **snapshot** of the job after that transition (state + journal fi
 reach the right state. `final` never appears here (finality comes from the events feed). Every item carries
 `trace_id`; `mined`/`reverted` items add `gas_used`, `gas_price`, `cost_native`, `sponsor: {policy, account} | null`
 and `sponsor_fallback: <policy name> | null` (`sponsor_fallback: <policy> | null`) ([sponsorship.md#feed](sponsorship.md#feed),
-[NODE-OPS-11](ops.md#NODE-OPS-11)). Error values a client must recognise on `dead`/`reverted` items: `cancelled`,
+[NODE-OPS-0011](ops.md#NODE-OPS-0011)). Error values a client must recognise on `dead`/`reverted` items: `cancelled`,
 decoded contract errors (`MetaTxBadNonce`, `MetaTxExpired`, …), `ATTEMPTS_EXHAUSTED` (`attempt_count` passed
 `chain.max_attempts`, default 5), and a `reverted` after one billed retry (the chain charged the lane for a failure the
 subject could make deterministic, e.g. Hedera `INSUFFICIENT_GAS`, Aptos out-of-gas, Solana CU exhaustion — the subject
-must re-sign; [NODE-LANE-14](submit-lanes.md#NODE-LANE-14)).
+must re-sign; [NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)).
 
 ## <a id="event-items"></a>4. Event items
 
-<a id="event-items"></a><a id="NODE-IDX-05"></a>**NODE-IDX-05** — **Event feed items are the indexer's normalized
+<a id="event-items"></a><a id="NODE-IDX-0005"></a>**NODE-IDX-0005** — **Event feed items are the indexer's normalized
 ranges, unchanged**: `kind = range` = `{chain_key, from_block, to_block, to_block_hash, events}`, one finalized block
 range per chain, **always served even when empty** (`from_block = previous to_block + 1`: continuity is what a client
 checks). Drift C = `kind = balances` items written right after their range, so a balance never runs ahead of the
@@ -338,7 +338,7 @@ A non-EVM range looks the same: `{"seq": 77, "kind": "range", "chain_key": "sui:
 
 Serve-time filter per namespace (the stored item is chain-wide): drop `Transfer` not to one of the namespace's `watch`
 pairs; drop events whose `contract` is outside the namespace token subset (empty = all dropped unless `all_tokens`,
-[NODE-JOB-12](job-api.md#NODE-JOB-12)). **A range item is always served**, even with empty `events`.
+[NODE-JOB-0012](job-api.md#NODE-JOB-0012)). **A range item is always served**, even with empty `events`.
 
 Index-time: the indexer filters `Transfer` by the union of all watch lists; a watch added later is not retroactive
 (clients push watch lists right after approving a receiving wallet).
@@ -351,10 +351,10 @@ served filtered to the namespace's watch pairs:
  "balances": [{"token": "0x…", "address": "0x…", "balance": "1000000"}]}
 ```
 
-<a id="NODE-IDX-06"></a>**NODE-IDX-06** (owner, 2026-10-07) — **A repeated `entryRef` is flagged by the node and checked by
+<a id="NODE-IDX-0006"></a>**NODE-IDX-0006** (owner, 2026-10-07) — **A repeated `entryRef` is flagged by the node and checked by
 the client — both.** The first `PaymentSettled` per `(chain_key, token, entryRef)` is the payment; every later one is
 an overpayment and a reconciliation exception, never a second payment
-([CTR-MTX-10](../contracts/metatx.md#CTR-MTX-10)). The node keeps the first finalized `PaymentSettled` per
+([CTR-MTX-0010](../contracts/metatx.md#CTR-MTX-0010)). The node keeps the first finalized `PaymentSettled` per
 `(chain_key, token, entryRef)` in its store and marks every later `PaymentSettled` item on `/v1/events` with
 `repeat_of` = the first event's `(tx_hash, log_index)` (`null` on the first). The client still detects repeats from
 the events itself and books them; it never relies on the flag alone, because a node only knows the history it has
@@ -374,7 +374,7 @@ separate payment, never automatic. Status: SPECIFIED.
 - **Continuity checks**: `store_id` or `restore_epoch` changed ⇒ halt; `head_seq < stored cursor` ⇒ halt;
   `incarnation` changed (a restart) ⇒ read `cursor = last_seq − 1, limit = 1` and compare with the stored
   `(seq, uid, state)`; different or missing (not `410`) ⇒ halt; equal ⇒ accept the new incarnation. Re-pushing to a
-  recreated or restored store is an operator action ([NODE-ADM-07](admin-auth.md#NODE-ADM-07)).
+  recreated or restored store is an operator action ([NODE-ADM-0007](admin-auth.md#NODE-ADM-0007)).
 - Retention: `job_event`/`feed_item` older than `feed_retention_secs` (7 d) are deleted; the same purge transaction
   raises `meta('<table>_floor')` to the highest purged `seq` (never lowered); `cursor < floor` ⇒ `410 CURSOR_EXPIRED`
   (an empty table with `head_seq > 0` cannot tell "expired" from "nothing new"). Recovery: jobs — `GET /v1/jobs/{uid}`
@@ -385,7 +385,7 @@ separate payment, never automatic. Status: SPECIFIED.
 
 Drift A (inbound transfers that match no payment) and drift C (balances of watched receiving wallets at the indexed
 height) are computed by the indexer from the watch lists and delivered as events; the client compares them with its
-books ([INT-ERP-09](../integration.md#INT-ERP-09)). Non-EVM drift needs a family `balanceOf` and transfer events
+books ([INT-ERP-0009](../integration.md#INT-ERP-0009)). Non-EVM drift needs a family `balanceOf` and transfer events
 (PLANNED per family). `/readyz` per chain: ≥ quorum RPCs answer within 3 s, indexer lag ≤ `max_index_lag`, finality
 not violated ([ops.md#health](ops.md#health)).
 
@@ -413,7 +413,7 @@ trusted for the root: the review window and independent recomputation are the co
 
 ## <a id="limitations"></a>7. Limitations
 
-<a id="limitations"></a><a id="NODE-IDX-07"></a>**NODE-IDX-07** (open; PLANNED) — **A second, independent event
+<a id="limitations"></a><a id="NODE-IDX-0007"></a>**NODE-IDX-0007** (open; PLANNED) — **A second, independent event
 source.** The event-set quorum bounds what one dishonest RPC provider can inject; it does not bound a compromised node,
 which can lie on `/v1/events`. A second event source (another node or an independent indexer) and client-side
 agreement before booking are PLANNED; signed feed pages make sense only with such a second verifier.

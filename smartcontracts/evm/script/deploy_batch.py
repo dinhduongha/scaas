@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""deploy.sh evm, DeploySend's plan in batches (NET-EVM-11 Change, owner 2026-11-15). Stdlib only (python3 -I).
+"""deploy.sh evm, DeploySend's plan in batches (NET-EVM-0011 Change, owner 2026-11-15). Stdlib only (python3 -I).
   deploy_batch.py check <dry-run plan> <send plan> <broadcast> <from> <to> <all> [fail <rc>]
       after one batch `[from, to)` (forge's run of `DeploySend.run(string,uint256,uint256)`): one line per transaction from
       the batch's receipts, in plan order (`send <i>/<N> <phase> <contract> gas <used> <address> tx <hash>`), a `skip` line

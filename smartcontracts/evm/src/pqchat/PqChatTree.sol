@@ -7,7 +7,7 @@ import {PqChatCore} from "./PqChatCore.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title `PqChatTree`: the body module of `PqChat`'s TreeKEM mode (`groupMode = 1`, CTR-CHAT-26, owner 2026-11-23: a new
+/// @title `PqChatTree`: the body module of `PqChat`'s TreeKEM mode (`groupMode = 1`, CTR-CHAT-0026, owner 2026-11-23: a new
 ///        DELEGATECALL body module), PqChat's entries over the shared tree of `PqGroupTree` (reached through `PqChatCore`).
 /// @notice `PqChat` runs the mode-0 part of `createSession` (lists, keys, creator, signature, nonce, the record) and then
 ///         `treeCreate` here with its calldata; it forwards `addWraps` of a tree session. In the clone's context, so it reads
@@ -38,7 +38,7 @@ contract PqChatTree is PqChatCore {
         Epoch storage ep = _s().epochs[sid];
         if (!ep.home) revert IPqChat.PqChatTreeHome();
         if (s.sealedInfo.length > TREE_INFO_MAX) revert IPqChat.PqChatShape();
-        // ARCH-POS-33: the size the record signs (512 or 1,024, `PqChat._checkSession`); mode 2 = mode 1 plus path-less Adds
+        // ARCH-POS-0033: the size the record signs (512 or 1,024, `PqChat._checkSession`); mode 2 = mode 1 plus path-less Adds
         _treeOpen(
             sid,
             PqChatTypes.hashSession(s),
@@ -118,7 +118,7 @@ contract PqChatTree is PqChatCore {
         _done(reg, eid, ep, m);
     }
 
-    /// @notice Page `page` of a staged commit's list (C14, ARCH-POS-33): in order, once, `pageHashes` hashing to the signed
+    /// @notice Page `page` of a staged commit's list (C14, ARCH-POS-0033): in order, once, `pageHashes` hashing to the signed
     ///         `ctListHash` and the page to `pageHashes[page]`.
     function addPathList(
         bytes32 epochId,
@@ -182,7 +182,7 @@ contract PqChatTree is PqChatCore {
         emit IPqChat.PqChatEpochAdded(c.sessionId, eid, c.parentEpochId, c.epoch, c.author);
     }
 
-    /// @dev The `ctListHash` of `ctCount` 0 (codex-r2-14; ARCH-POS-33: no page), pinned against the vectors'
+    /// @dev The `ctListHash` of `ctCount` 0 (codex-r2-14; ARCH-POS-0033: no page), pinned against the vectors'
     ///      `digests.emptyPathList`.
     bytes32 internal constant EMPTY_PATH_LIST = keccak256("");
 
@@ -202,7 +202,7 @@ contract PqChatTree is PqChatCore {
 
     // ------------------------------------------------------------------ the pieces (§7, §8)
 
-    /// @dev Page `p` of the list (ARCH-POS-33): the next in order, `pages` (one hash a page of `PATH_PAGE` entries, the last
+    /// @dev Page `p` of the list (ARCH-POS-0033): the next in order, `pages` (one hash a page of `PATH_PAGE` entries, the last
     ///      fewer) hashing to the signed `ctListHash`, the page `PathList`-hashing to `pages[p]`; one blob of its targets
     ///      (4 B each) then its hashes. The last page lands the list: every page's targets the walk's.
     function _landPage(
@@ -275,7 +275,7 @@ contract PqChatTree is PqChatCore {
         if (pages == 0) revert IPqChat.PqChatPathList(eid);
         uint256 n = cts.length;
         if (n == 0 || first + n > count) revert IPqChat.PqChatShape(); // C40: at least one; A-7: within the list
-        // ARCH-POS-33: a ciphertext lands once its page has
+        // ARCH-POS-0033: a ciphertext lands once its page has
         if (first + n > (pages - 1) * PATH_PAGE + _entries(_staged(eid).pageAt[pages - 1])) {
             revert IPqChat.PqChatPathList(eid);
         }

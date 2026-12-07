@@ -22,11 +22,11 @@ async fn main() -> anyhow::Result<()> {
     let cfg =
         Config::parse(&std::fs::read_to_string(&path).with_context(|| format!("reading {path}"))?)?;
     // the password (its bytes, no value in any error) and the key's secret bytes are zeroed copies, kept only until the
-    // k256 key is built (CTR-PQZ-28 Change); the process environment keeps its own copy of the password
+    // k256 key is built (CTR-PQZ-0028 Change); the process environment keeps its own copy of the password
     let password = scaas_pqz_verifier::password_from_env(&cfg.keystore_password_env)?;
     let signer = VerdictKey::decrypt_keystore(&cfg.keystore, &password[..])?;
     drop(password);
-    // T13 S11: block 0 of every node derives the pinned chain_uid (NET-ALL-22)
+    // T13 S11: block 0 of every node derives the pinned chain_uid (NET-ALL-0022)
     let rpc = Rpc::connect_pinned(&cfg.rpc_urls, cfg.chain_id, cfg.chain_uid).await?;
     scaas_pqz_verifier::check_pins(&rpc, &cfg).await?;
     let chain_id = cfg.chain_id;

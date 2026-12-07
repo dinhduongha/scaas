@@ -68,7 +68,7 @@ public static class SelfTest
         return (sha, st);
     }
 
-    /// <summary>PQP-51 (pqz-pool L1 Task 27): the pool ids' probe, op 13 (it verifies a valid and an invalid pair under
+    /// <summary>PQP-0051 (pqz-pool L1 Task 27): the pool ids' probe, op 13 (it verifies a valid and an invalid pair under
     /// each pool id): its answer must be <see cref="PqzSetIds.PoolSelftest"/>; skipped at a set without a pool (R2-P-3).</summary>
     public static void PoolProbe(Precompile call)
     {

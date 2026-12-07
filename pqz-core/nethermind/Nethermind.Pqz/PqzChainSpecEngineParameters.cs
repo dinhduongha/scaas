@@ -68,7 +68,7 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
                     throw new ArgumentException($"engine.Pqz schedule {Schedules[i].Timestamp}: row op {r.Op} id {Convert.ToHexStringLower(r.Id)} is not the library's ({string.Join(", ", ids)})");
     }
 
-    /// <summary>PQP-51 (pqz-pool L1 Task 27), the start-up checks of the pool rows against <paramref name="library"/> (the
+    /// <summary>PQP-0051 (pqz-pool L1 Task 27), the start-up checks of the pool rows against <paramref name="library"/> (the
     /// library's pool length table, <see cref="PqzNative.PoolRows"/>) and <paramref name="poolIds"/> (the set's pool ids,
     /// lower-case hex; empty at a set without a pool), each an exception (the plugin's PQZ-REFUSE), over the schedule in
     /// force at <paramref name="head"/> + 1 and every later one (as <see cref="CheckIds"/>): a pool-op row (8 .. 12, 14)
@@ -152,17 +152,17 @@ public class PqzSchedule
     public required long SelftestGas { get; init; }
     public required long MlDsa44Gas { get; init; }
     public required long MlDsa65Gas { get; init; }
-    /// <summary>Optional (CTR-UA-39 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
+    /// <summary>Optional (CTR-UA-0039 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
     public long? MlDsa87Gas { get; init; }
-    /// <summary>Optional (PQP-51): op 13's fixed price under a schedule holding the complete pool row set
+    /// <summary>Optional (PQP-0051): op 13's fixed price under a schedule holding the complete pool row set
     /// (<see cref="PoolComplete"/>); the start-up check refuses it without that set.</summary>
     public long? PoolSelftestGas { get; init; }
 
-    /// <summary>The pool ops with rows (PQP-51: op 13, the pool self-test, has none; it is priced by
+    /// <summary>The pool ops with rows (PQP-0051: op 13, the pool self-test, has none; it is priced by
     /// <see cref="PoolSelftestGas"/>).</summary>
     public static bool IsPoolOp(int op) => op is >= 8 and <= 14 and not OpPoolSelftest;
 
-    /// <summary>PQP-51's pool self-test op.</summary>
+    /// <summary>PQP-0051's pool self-test op.</summary>
     public const int OpPoolSelftest = 13;
 
     /// <summary>Whether this schedule holds every row of the library's pool table and <see cref="PoolSelftestGas"/>

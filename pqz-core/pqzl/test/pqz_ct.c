@@ -10,7 +10,7 @@
  *   PQZ_ARENA_MB: the arena (default pqz_bench's 768 MiB; every R_TXM shape at once needs more: gate.sh step ct, 2048)
  */
 #define main pqz_bench_main
-#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-0042) */
 #include "pqz_bench.c"
 #undef main
 #include <valgrind/memcheck.h>

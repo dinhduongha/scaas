@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""PQP-53's figures of the pool rows (L1 plan, controller call 14 as amended 2026-12-07): per set and row of
+"""PQP-0053's figures of the pool rows (L1 plan, controller call 14 as amended 2026-12-07): per set and row of
 max-proof-len.json, a figure and the name of its kind. Stdlib only. Run with python3 -I.
 
     pool_ceilings.py            write pool-ceilings.json beside this file

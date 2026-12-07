@@ -341,7 +341,7 @@ fn native_leg_with_auth_is_refused() {
 
 const OPS: &str = include_str!("../../../vectors/ua-ops.json");
 const ED25519: u32 = 0x0102;
-/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-12, `kinds.json`).
+/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-0012, `kinds.json`).
 const MSG_TAG: [u8; 32] = h32("30a5cfd6b1d0889ef4a90d8488fa5e6e615322735899e23243d69087b6b66349");
 const ED_TAG: [u8; 32] = h32("65ca73d2d290503a4785188712dd0b971b5fbf3113c1dc87185a46021b5131bc");
 
@@ -385,7 +385,7 @@ fn tok(e: scaas_token::Error) -> soroban_sdk::Error {
     e.into()
 }
 
-/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-07).
+/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-0007).
 struct Ua {
     sk: ed25519_dalek::SigningKey,
     id: BytesN<32>,
@@ -788,7 +788,7 @@ fn dex_ua_maker_native_taker_settles() {
     );
 }
 
-/// NET-SOR-10: an order names its relayer, both orders the same one, and only that relayer's submission settles them.
+/// NET-SOR-0010: an order names its relayer, both orders the same one, and only that relayer's submission settles them.
 #[test]
 fn dex_native_orders_bind_relayer() {
     let s = ua_setup(false);
@@ -968,7 +968,7 @@ fn dex_ua_destination_receives_proceeds() {
     );
 }
 
-/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-37): until then it authorizes nothing.
+/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-0037): until then it authorizes nothing.
 fn register_row(env: &Env, reg: &RegClient, r: &Value) -> BytesN<32> {
     let ua = register_listed(env, reg, r);
     accept_row(env, reg, r);
@@ -1082,7 +1082,7 @@ fn settle_by_source(
     }
 }
 
-/// CTR-UA-37: an order and a cancel of a listed `msig`: the token's `ua_trade` and the DEX's `ua_cancel`, the two paths of the registry here,
+/// CTR-UA-0037: an order and a cancel of a listed `msig`: the token's `ua_trade` and the DEX's `ua_cancel`, the two paths of the registry here,
 /// refuse a good `auth`, nothing moves, and the same calls run once its slots accepted.
 #[test]
 fn ua_ops_msig_trade_and_cancel_refused_until_accepted() {

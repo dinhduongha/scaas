@@ -106,7 +106,7 @@ def vo_args_rows():
 
 
 def chain_draft_finds_row_by_derived_word():
-    """NET-ALL-22: the chain's row is found by its chain id and the word derived from block 0 (deploybook.row, as resolve);
+    """NET-ALL-0022: the chain's row is found by its chain id and the word derived from block 0 (deploybook.row, as resolve);
     a flagged row with no book is DRAFT_PROBE_UNCONFIRMED; the old match (chainUid == block 0) found no row and probed no
     Draft. Twin: the real table has no such chain."""
     import tempfile

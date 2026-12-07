@@ -145,7 +145,7 @@ contract ListsTest is ListFixture {
         }
     }
 
-    /// `_regPre` (CTR-AS-27, M3): a relayed op of a blocked `from` with a garbage signature stops before the signature is
+    /// `_regPre` (CTR-AS-0027, M3): a relayed op of a blocked `from` with a garbage signature stops before the signature is
     /// read; the control, `from` open, fails in the pipeline with another error.
     function test_pre_blockedFromBeforeSignature() public {
         for (uint256 k; k < 4; ++k) {
@@ -164,7 +164,7 @@ contract ListsTest is ListFixture {
         }
     }
 
-    /// The envelope's fee leg (`_regFeeTo` → `_feeRecipient`, CTR-AS-25): `L(feeTo)` before effects.
+    /// The envelope's fee leg (`_regFeeTo` → `_feeRecipient`, CTR-AS-0025): `L(feeTo)` before effects.
     function test_feeLeg_relayerChecked() public {
         for (uint256 k; k < 4; ++k) {
             (address t, uint8 bit) = _each(k);

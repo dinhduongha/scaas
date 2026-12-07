@@ -26,7 +26,7 @@ abstract class Vault implements RustOpaqueInterface {
   /// `KeystoreRollback` and changes nothing.
   Future<void> acceptRollback();
 
-  /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-19), so the PRF
+  /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-0019), so the PRF
   /// envelope still opens. `VaultOpen` for a wrong old one, `VaultPassphraseWeak` for a new one under vault v1's rule.
   Future<void> changePassphrase({
     required String seed,
@@ -79,7 +79,7 @@ abstract class Vault implements RustOpaqueInterface {
   Future<NewSeed> generate({required Generate req});
 
   /// Imports a classical key as a leaf of the seed's main set (spec §6.7) through `ua-rs` `import_native_key` (tagged with its
-  /// network, refused for another, CLI-SGN-11; the networks without import refuse it: `Argument`). The seed must be unlocked
+  /// network, refused for another, CLI-SGN-0011; the networks without import refuse it: `Argument`). The seed must be unlocked
   /// (`WalletLocked`); `vault_passphrase` must open the seed's own `seed` vault (`VaultOpen` otherwise: every vault of a seed
   /// opens with one passphrase). The new vault, the re-sealed manifest (same DEK, its envelopes kept), the warning
   /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
@@ -88,7 +88,7 @@ abstract class Vault implements RustOpaqueInterface {
   /// With `key_passphrase` it is [`Vault::import_key_locked`] (plan W7: the key lock's binding form).
   Future<ImportedKey> importKey({required ImportKey req});
 
-  /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault
+  /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-0024): the key sealed under `key_passphrase` (vault
   /// v1's rule, `VaultPassphraseWeak`) as `native-import-locked:<network>:<n>` with a pin envelope only, whatever unlock the
   /// seed has; it stays open in this session until [`Vault::lock_key`] or the seed's lock, and later opens only by
   /// [`Vault::unlock_key`]. Rust-only until the bindings' wave-2 regeneration (plan W7), where it becomes `ImportKey`'s
@@ -126,7 +126,7 @@ abstract class Vault implements RustOpaqueInterface {
   /// `WalletLocked`. Rust-only until plan W7's bindings.
   Future<void> lockKey({required String seed, required ImportedKey key});
 
-  /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-24): the seed unlocked
+  /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-0024): the seed unlocked
   /// (`WalletLocked`), its plain vault `native-import:<network>:<n>` (`Argument` without one) opened if it is not, the key
   /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
   /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a
@@ -177,7 +177,7 @@ abstract class Vault implements RustOpaqueInterface {
   /// already open stays as it is (`Ok`, nothing asked): one session per seed.
   Future<void> unlock({required String seed, required Unlock unlock});
 
-  /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-24): its vault
+  /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-0024): its vault
   /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
   /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
   /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with
@@ -273,7 +273,7 @@ class ImportKey {
   final ArcSecretBytes secret;
   final ArcSecretBytes vaultPassphrase;
 
-  /// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+  /// user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
   /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
   final ArcSecretBytes? keyPassphrase;
 

@@ -142,7 +142,7 @@ int main(void) {
     size_t zpt_len = sizeof zpt;
     CHECK(scaas_ua_zether_open_balance_cache(zk, zout, zpt, &zpt_len) == SCAAS_UA_OK && zpt_len == 2 &&
           memcmp(zpt, "{}", 2) == 0);
-    // ARCH-POS-13 (T15g): a words command without its words is refused before the key; this release build has no raw form
+    // ARCH-POS-0013 (T15g): a words command without its words is refused before the key; this release build has no raw form
     static const char *const zraw[] = {"decrypt", "decryptPending", "rawCheckBalance", "rawOpenMemo",
                                        "rawOpenDisclosure"};
     for (size_t i = 0; i < sizeof zraw / sizeof zraw[0]; i++) {

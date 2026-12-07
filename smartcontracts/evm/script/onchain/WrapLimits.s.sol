@@ -347,7 +347,7 @@ abstract contract WrapLimitsKit is OnchainBase {
 
     function _setLimitsData(uint256 i, uint256 which) internal view returns (bytes memory) {
         (IWrappedToken.WrapLegLimits[] memory legs, bool n_, bool wl_, bool ul_) = _cfg(which);
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 "UASetWrapLimits(bytes32 from,address target,WrapLegLimits[] legs,bool netUnwrap,bool wrapList,bool unwrapList,bytes32 chainUid,",
@@ -375,7 +375,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     }
 
     function _memberData(uint256 i, bytes32 who, bool canWrap, bool canUnwrap) internal view returns (bytes memory) {
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 "UASetWrapMember(bytes32 from,address target,bytes32 account,bool canWrap,bool canUnwrap,bytes32 chainUid,",
@@ -399,7 +399,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     }
 
     function _roleData(uint256 i, uint8 bit, bytes32 who, bool grant) internal view returns (bytes memory) {
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word, signed and forwarded (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word, signed and forwarded (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 grant ? "UAGrantRole" : "UARevokeRole",
@@ -424,7 +424,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     function _redeemerData(uint256 i, bytes32 who, uint256 budget) internal view returns (bytes memory) {
         IGovernance.GrantTerms memory t;
         (t.max, t.total) = (type(uint128).max, uint128(budget * Q));
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 "UASetGrant(bytes32 from,address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid,",
@@ -987,7 +987,7 @@ contract WrapLimits is WrapLimitsKit {
         _save(zero + 30);
     }
 
-    /// p6 (the decay row's H): E is 0; the redeemer revoked through the router, at once. Round 3zc (CTR-GOV-30) on two more
+    /// p6 (the decay row's H): E is 0; the redeemer revoked through the router, at once. Round 3zc (CTR-GOV-0030) on two more
     /// tokens per kind (`_caps`): the counter and the wrap cap on a pure wrap, the hybrid's cap set direct.
     function p6() external {
         _start("p6", true);

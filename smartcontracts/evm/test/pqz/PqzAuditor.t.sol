@@ -28,7 +28,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {UACall} from "../ua/UACall.sol";
 
-/// Set-auditor spec §4-§10, §13 (PQZ rows; plan A4, CTR-PQZ-43): bit 32 `AUDITOR` replaces the auditor UA after
+/// Set-auditor spec §4-§10, §13 (PQZ rows; plan A4, CTR-PQZ-0043): bit 32 `AUDITOR` replaces the auditor UA after
 /// `max(noticePeriod, grantDelay)` on the proposer's confirm within 7 days, with the new auditor's signed `AuditorConsent`
 /// (`PURPOSE_AUDITOR_CONSENT`) and its key of the token's class and scope (proven where the registry has a `0x0142` verifier);
 /// each audited transfer at an epoch other than 0 records its epoch; the `AUDITOR` disclosure checks against the entry's
@@ -424,7 +424,7 @@ contract PqzAuditorTest is PqzOffchainBase {
         UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](2);
         k[0] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mlv), 200_000, false, 0);
         k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(mlv), 1_000_000, false, 0);
-        // CTR-UA-43 (core-l0 CPZ-5): the 0x0142 stand-in answers the build's PQZL id
+        // CTR-UA-0043 (core-l0 CPZ-5): the 0x0142 stand-in answers the build's PQZL id
         vm.mockCall(address(mlv), abi.encodeWithSignature("PROOF_SYSTEM_ID()"), abi.encode(PqzSet.PQZL_ID));
         UARegistry r1 = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
         UARegistry r2 = new UARegistry(

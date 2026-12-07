@@ -1,8 +1,8 @@
 # Operations: SLOs, metrics, alerts, traces, logs, FinOps, capacity
 
 How a node is observed and measured. Everything here is a **recommendation to node operators**
-([NODE-OPS-15](#NODE-OPS-15)); default numbers are proposed with their reasons and approved as defaults
-([NODE-OPS-16](#NODE-OPS-16)). Market-neutral: amounts in neutral units; "reporting currency" means the deployment's
+([NODE-OPS-0015](#NODE-OPS-0015)); default numbers are proposed with their reasons and approved as defaults
+([NODE-OPS-0016](#NODE-OPS-0016)). Market-neutral: amounts in neutral units; "reporting currency" means the deployment's
 own. Status: the metrics marked BUILT exist; everything else **SPECIFIED**. Incident runbooks, RACI and DR are in
 [runbooks.md](runbooks.md).
 
@@ -26,7 +26,7 @@ own. Status: the metrics marked BUILT exist; everything else **SPECIFIED**. Inci
 
 ## 1. Scope
 
-<a id="scope"></a><a id="NODE-OPS-15"></a>**NODE-OPS-15** — **Operators are independent; operations rules are
+<a id="scope"></a><a id="NODE-OPS-0015"></a>**NODE-OPS-0015** — **Operators are independent; operations rules are
 recommendations.** The smart contracts themselves are the API services that run the business; the node is
 infrastructure anyone can run to reach them (submit, index, relay). Each operator sets its own acceptance, fee,
 sponsorship, denylist, gossip and peer policy, and its own SLOs, alerting and monitoring (relayer abuse control is the
@@ -46,11 +46,11 @@ capacity limits. Non-goals:
 - A price oracle in the node. FinOps conversion uses an operator-supplied price file.
 - Contractual SLAs or service credits: every target is an internal objective of whoever runs a node.
 - Telemetry from the console app. The app sends nothing; W3B-05 is a release benchmark.
-- Multi-leg composition-drift series; leg backing ([NODE-OPS-08](#NODE-OPS-08)) covers the loss case.
+- Multi-leg composition-drift series; leg backing ([NODE-OPS-0008](#NODE-OPS-0008)) covers the loss case.
 
 ### 1.1 Severities
 
-<a id="severities"></a><a id="NODE-OPS-05"></a>**NODE-OPS-05** — **Three severities**; P1 = exactly the `scaas-p1`
+<a id="severities"></a><a id="NODE-OPS-0005"></a>**NODE-OPS-0005** — **Three severities**; P1 = exactly the `scaas-p1`
 group of the rule file ([alerts](#alerts)). Pages that do not mean "integrity or outage" train people to ignore pages.
 
 | Sev | Meaning | Routing | Acknowledge within | Why |
@@ -61,14 +61,14 @@ group of the rule file ([alerts](#alerts)). Pages that do not mean "integrity or
 
 ## 2. SLOs
 
-<a id="slos"></a><a id="NODE-OPS-04"></a>**NODE-OPS-04** — **SLOs, alerts and dashboards are evaluated outside the
+<a id="slos"></a><a id="NODE-OPS-0004"></a>**NODE-OPS-0004** — **SLOs, alerts and dashboards are evaluated outside the
 node, by whoever runs it**: Prometheus + Alertmanager on infrastructure that is neither the node's host nor the ERP's,
 plus an external dead-man's switch fed by an always-firing `Watchdog`. The node exports raw series only. The
 recommended rule file, Alertmanager example, dashboards and watch scripts ship in `scaas/ops/`; operators adopt, change
 or replace them. (Monitoring on the monitored host is switched off by whoever owns that host.) Customer-run nodes are
 monitored by the customer.
 
-<a id="NODE-OPS-16"></a>**NODE-OPS-16** — **The default numbers below are approved as defaults.** Each is an
+<a id="NODE-OPS-0016"></a>**NODE-OPS-0016** — **The default numbers below are approved as defaults.** Each is an
 operator-tunable recommendation; changing one never changes a ruling's reasoning.
 
 Telemetry targets W3B-01 … W3B-06:
@@ -76,7 +76,7 @@ Telemetry targets W3B-01 … W3B-06:
 | Id | Indicator | Definition | Target | On breach | Status |
 |---|---|---|---|---|---|
 | W3B-01 | Meta-tx success rate | intents finalized (incl. `landed_elsewhere`) ÷ intents broadcast, 30 d | ≥ 99.5 % | fail over RPC, check lane balances, page operator | metric inputs **BUILT** (`scaas_relay_jobs{state}`); SLO **SPECIFIED** |
-| W3B-02 | Simulation zero-revert | broadcast transactions that reverted for a reason simulation would have caught ÷ broadcast; lost races (`consumed`) excluded | **0.00 %** (any occurrence is an incident); guard: revert rate ≤ 0.5 % per 7 d including races (an alert figure, the operator's to set: lost races are normal where senders use several nodes and open no breaker, [NODE-OPS-06](#NODE-OPS-06)) | stop the chain's new work (breaker), investigate contract/simulation drift | gate **BUILT**; metric **SPECIFIED** |
+| W3B-02 | Simulation zero-revert | broadcast transactions that reverted for a reason simulation would have caught ÷ broadcast; lost races (`consumed`) excluded | **0.00 %** (any occurrence is an incident); guard: revert rate ≤ 0.5 % per 7 d including races (an alert figure, the operator's to set: lost races are normal where senders use several nodes and open no breaker, [NODE-OPS-0006](#NODE-OPS-0006)) | stop the chain's new work (breaker), investigate contract/simulation drift | gate **BUILT**; metric **SPECIFIED** |
 | W3B-03 | Gas budget adherence | gas spent ÷ approved budget per lane and window | ≤ 100 % (warn 90 %) | breaker `gas_budget` stops new work; notify finance owner | **BUILT** |
 | W3B-04 | Finality latency | broadcast → final range delivered, p95 | ≤ chain hard finality + 60 s (Gnosis ≤ 240 s + 60 s; SCaaS testnet ≤ 15 s) | alert; check RPC quorum and indexer lag | lag gauge **BUILT** (`scaas_indexer_lag_blocks`); histogram **SPECIFIED** |
 | W3B-05 | Zether proof latency | client proof time + on-chain verification | to be set after measurement on target devices | optimize prover/verifier | **SPECIFIED** as a release benchmark |
@@ -85,7 +85,7 @@ Telemetry targets W3B-01 … W3B-06:
 Additional operational SLOs: jobs final without manual intervention ≥ 99.5 %/month; outer-nonce gap age = 0 for 99.9 %
 of the time; signed-but-orphaned transactions = 0.
 
-<a id="NODE-OPS-06"></a>**NODE-OPS-06** — **W3B as the node measures it.** Each job counts once, at its first terminal
+<a id="NODE-OPS-0006"></a>**NODE-OPS-0006** — **W3B as the node measures it.** Each job counts once, at its first terminal
 transition, in `scaas_job_terminal_total{chain,outcome}`, `outcome ∈ mined, consumed, reverted, expired_after_sign,
 dead_before_sign, cancelled`; a late `mined → reverted` adds `scaas_job_late_revert_total{chain}` instead of a second
 count. **W3B-01** = (`mined` + `consumed`) ÷ (`mined` + `consumed` + `reverted` + `expired_after_sign`): `consumed` is
@@ -94,9 +94,9 @@ good (landed elsewhere, or the subject chose another intent). **W3B-02**: each r
 in 15 min on a chain (three rules out one bad payload; 15 min = one reaction window) opens a chain-level breaker
 `revert_streak`**, persisted in `breaker_latch (chain_key, breaker, opened_at, reason)` in the transaction that
 records the third revert, re-read at start, cleared only by `breaker/reset` (audited). It stops new work only
-(NODE-GEN-09). **W3B-05** is a release benchmark (prover time on reference devices + verifier gas tests). **W3B-06**
+(NODE-GEN-0009). **W3B-05** is a release benchmark (prover time on reference devices + verifier gas tests). **W3B-06**
 is a monthly report figure. The node knows `mined` at once; a mined job that never finalizes is a finality violation
-([NODE-OPS-12](#NODE-OPS-12)); W3B-01 over-reports by the paged, ~0 violation rate.
+([NODE-OPS-0012](#NODE-OPS-0012)); W3B-01 over-reports by the paged, ~0 violation rate.
 
 Component SLOs (recommended internal objectives; window 30 days rolling unless stated; "budget" = allowed bad fraction
 of the window):
@@ -107,7 +107,7 @@ of the window):
 | Job API acceptance | p99 of `…{listener="api",route="/v1/jobs",method="POST"}` (≤ 50 items); non-5xx share | p99 ≤ 1 s; ≥ 99.9 % | 50 JCS hashes + one transaction; an ERP cron worker waits | 43 min |
 | Queueing | p95 of `scaas_job_stage_seconds{stage="queue"}` while no breaker/pause | ≤ 5 s | poll 1 s × a few rounds; a 1 h p95 absorbs one 15 s restart hold | — |
 | Submit → mined | p95 of `stage="include"` per chain | latency table below | a few blocks per family | — |
-| W3B-01 success | [NODE-OPS-06](#NODE-OPS-06) ratio | ≥ 99.5 % | W3B table | 0.5 % of jobs |
+| W3B-01 success | [NODE-OPS-0006](#NODE-OPS-0006) ratio | ≥ 99.5 % | W3B table | 0.5 % of jobs |
 | W3B-02 zero revert | `scaas_submit_reverted_total{class="other"}` | 0 | each P2, streak ⇒ breaker | 0 |
 | Revert incl. races | all reverts ÷ broadcasts, 7 d | ≤ 0.5 % | guard | — |
 | Consumed rate, private profile | `consumed` ÷ signed-terminal, 1 d | ≤ 1 % | on `restricted` scope only the subject can race us | — |
@@ -149,9 +149,9 @@ Error-budget policy:
 
 ## <a id="health"></a>3. Health
 
-<a id="health"></a><a id="admin-listener"></a><a id="NODE-OPS-01"></a>**NODE-OPS-01** — **`/readyz` and `/metrics` are
+<a id="health"></a><a id="admin-listener"></a><a id="NODE-OPS-0001"></a>**NODE-OPS-0001** — **`/readyz` and `/metrics` are
 served on the admin port**, separate from the public gateway (`[modules] admin_bind`, default `127.0.0.1:9108`; or the
-optional `metrics_bind`, [NODE-OPS-03](#NODE-OPS-03)). The node has `/readyz` even without a gateway.
+optional `metrics_bind`, [NODE-OPS-0003](#NODE-OPS-0003)). The node has `/readyz` even without a gateway.
 
 - `GET /healthz` — the process is alive.
 - `GET /readyz` — answered at once from a **cached state** that a background task refreshes every 10 s; `200` only
@@ -170,7 +170,7 @@ the client to answer.
 
 ## <a id="metrics"></a>4. Metrics
 
-<a id="metrics"></a><a id="NODE-OPS-03"></a>**NODE-OPS-03** — **Metrics = Prometheus text rendered by the existing
+<a id="metrics"></a><a id="NODE-OPS-0003"></a>**NODE-OPS-0003** — **Metrics = Prometheus text rendered by the existing
 hand-written renderer (`admin.rs` `render`); no metrics crate.** Prefix `scaas_`; base units (seconds, bytes, smallest
 native unit); counters `_total`; histograms with fixed buckets. Labels only from the allowlist below: never a subject
 address, payer, amount, `tx_hash`, job uid, `entry_ref`, open-mesh peer, URL or IP; RPC endpoints and OIDC issuers by
@@ -213,7 +213,7 @@ Existing (BUILT, `admin.rs` `render()`, `submit.rs`; first-release forms `scaas_
 | `scaas_rpc_failover_answers_total` | counter | `chain` | chain reads answered by an `rpc_urls` endpoint other than the first (the first did not answer); no job is `dead` or order `invalid` on them (`FAILOVER_ANSWER`, [submit-lanes.md](submit-lanes.md#rpc-failover)); 0 on families with no EVM `Chain`. BUILT (Fable recheck 5 R5-5) |
 | `scaas_fee_unread_total` | counter | `chain`, `lane` | landed transactions (mined or reverted) whose fee `tx_fee` could not read, so the gas budget missed that fee; each is also a warning in the log naming the job. BUILT (ua-portable-soroban B9a) |
 | `scaas_submit_bump_skipped_consumed_total` | counter | none today; `chain`, `lane` added with the metrics core | consumption check |
-| `scaas_config_toml_drift` | gauge | — | [NODE-STO-03](store.md#NODE-STO-03) |
+| `scaas_config_toml_drift` | gauge | — | [NODE-STO-0003](store.md#NODE-STO-0003) |
 
 Job API, feeds, store, admin, audit, OIDC (SPECIFIED):
 
@@ -235,7 +235,7 @@ Job API, feeds, store, admin, audit, OIDC (SPECIFIED):
 | `scaas_fee_recipient_changed_total` | counter | `chain` |
 | `scaas_lane_foreign_nonce_total`; `scaas_lane_foreign_nonce` (0/1, latched until the lane leases) | counter; gauge | `chain`, `lane` |
 | `scaas_finality_quorum` | gauge | `chain` (single-provider trust visible) |
-| `scaas_grief_*` | counter/gauge | `namespace`, `chain` (aggregate only, [NODE-LANE-15](submit-lanes.md#NODE-LANE-15)) |
+| `scaas_grief_*` | counter/gauge | `namespace`, `chain` (aggregate only, [NODE-LANE-0015](submit-lanes.md#NODE-LANE-0015)) |
 | `scaas_app_requests_total` | counter | `path_class` |
 | `scaas_sponsor_jobs_total`, `scaas_sponsor_cost_spent`, `scaas_sponsor_budget_remaining_ratio`, `scaas_sponsor_reserved` | counter, gauges | `policy`, `chain`, `result` ([sponsorship.md#metrics](sponsorship.md#metrics); no payer label) |
 | `scaas_deny_entries`; `scaas_deny_refused_total`; `scaas_deny_changes_total` | gauge; counters | `chain`; `chain`, `door`; `action` ([denylist](#denylist)) |
@@ -248,23 +248,23 @@ Node, chains, jobs, lanes, RPC, store (SPECIFIED):
 | `scaas_node_ready` | gauge 0/1 | — | node-scope readiness: store open and owned, audit chain ok, ≥ 1 chain ready |
 | `scaas_chain_ready` | gauge 0/1 | `chain` | that chain's `/readyz` reasons are empty |
 | `scaas_chain_info` (=1), `scaas_chain_state` (0/1) | gauge | `chain`, `family`, `profile` / `chain`, `state` | config, store |
-| `scaas_job_terminal_total`, `scaas_job_late_revert_total` | counter | `chain`, `outcome` / `chain` | [NODE-OPS-06](#NODE-OPS-06) |
-| `scaas_job_stage_seconds` | histogram | `chain`, `stage` | [NODE-OPS-07](#NODE-OPS-07) |
-| `scaas_simulation_total` | counter | `chain`, `result` (`ok`, `revert_consumed`, `revert_dead`, `transient`, `gas_cap`) | [NODE-LANE-23](submit-lanes.md#NODE-LANE-23) |
+| `scaas_job_terminal_total`, `scaas_job_late_revert_total` | counter | `chain`, `outcome` / `chain` | [NODE-OPS-0006](#NODE-OPS-0006) |
+| `scaas_job_stage_seconds` | histogram | `chain`, `stage` | [NODE-OPS-0007](#NODE-OPS-0007) |
+| `scaas_simulation_total` | counter | `chain`, `result` (`ok`, `revert_consumed`, `revert_dead`, `transient`, `gas_cap`) | [NODE-LANE-0023](submit-lanes.md#NODE-LANE-0023) |
 | `scaas_submit_broadcast_total`, `scaas_submit_fee_cap_reached_total` | counter | `chain`, `lane` | first broadcasts; replacement wanted at the cap |
 | `scaas_submit_replacements_total` | counter | `chain`, `kind` (`bump`, `gapfill`, `resend`) | [submit-lanes.md#nonce-plan](submit-lanes.md#nonce-plan) |
-| `scaas_submit_reverted_total` | counter | `chain`, `class` (`race`, `other`) | [NODE-OPS-06](#NODE-OPS-06) |
+| `scaas_submit_reverted_total` | counter | `chain`, `class` (`race`, `other`) | [NODE-OPS-0006](#NODE-OPS-0006) |
 | `scaas_lane_inflight` | gauge | `chain`, `lane` | `signed` + `broadcast` rows + adopted nonces |
 | `scaas_lane_head_stuck_seconds` | gauge | `chain`, `lane` | seconds since `nonce_at(latest)` last advanced while `latest ≤ journal_max`; 0 otherwise (covers adopted nonces) |
 | `scaas_lane_foreign_nonce` | gauge 0/1, latched until the lane leases again | `chain`, `lane` | foreign-nonce state ([store.md#durability](store.md#durability); the counter stays) |
-| `scaas_lane_cost_native_total` | counter | `chain`, `lane` | measured fee paid ([NODE-OPS-11](#NODE-OPS-11)) |
+| `scaas_lane_cost_native_total` | counter | `chain`, `lane` | measured fee paid ([NODE-OPS-0011](#NODE-OPS-0011)) |
 | `scaas_relayer_balance_floor` | gauge | `chain`, `lane` | `min_relayer_balance` |
 | `scaas_rpc_requests_total` | counter | `chain`, `endpoint`, `result` (`ok`, `error`, `timeout`) | adapter |
 | `scaas_rpc_head_lag_blocks` | gauge | `chain`, `endpoint` | max head − this endpoint's head |
 | `scaas_rpc_quorum_disagreement_total` | counter | `chain` | ≥ 2 hashes at the candidate final head |
 | `scaas_indexer_last_progress_timestamp_seconds`, `scaas_final_head_block_time_seconds` | gauge | `chain` | last committed range; chain timestamp of the final head |
-| `scaas_indexer_finality_violated` | gauge 0/1 | `chain` | [NODE-OPS-12](#NODE-OPS-12) (a) |
-| `scaas_audit_chain_ok` | gauge 0/1 | — | [NODE-OPS-12](#NODE-OPS-12) (b) |
+| `scaas_indexer_finality_violated` | gauge 0/1 | `chain` | [NODE-OPS-0012](#NODE-OPS-0012) (a) |
+| `scaas_audit_chain_ok` | gauge 0/1 | — | [NODE-OPS-0012](#NODE-OPS-0012) (b) |
 | `scaas_http_request_seconds` | histogram | `listener`, `route`, `method`, `code_class` | all listeners |
 | `scaas_store_info` (=1), `scaas_store_restore_epoch` | gauge | `backend`, `store_id`, `schema_version` / — | store identity |
 | `scaas_store_tx_seconds` | histogram | `kind` (`journal`, `transition`, `accept`, `feed`, `audit`, `purge`) | store |
@@ -273,9 +273,9 @@ Node, chains, jobs, lanes, RPC, store (SPECIFIED):
 | `scaas_store_size_bytes` | gauge | — | file size (SQLite + WAL) / `pg_database_size` / `information_schema`, every 60 s |
 | `scaas_store_rows` | gauge | `table` (`job`, `job_event`, `feed_item`, `audit_log`, `intent`) | `seq_counter` value − purge floor (no `COUNT(*)`) |
 | `scaas_mesh_propagation_seconds` | histogram | `chain`, `carrier` (`gossip`, `bus_https`, `bus_quic`) | receive − `hub.published_at`, clamped at 0 |
-| `scaas_watch_events_total` | counter | `chain`, `token`, `event` | [NODE-OPS-08](#NODE-OPS-08); lazy per token |
-| `scaas_wrapper_leg_backing_ratio` | gauge | `chain`, `token`, `leg` | [NODE-OPS-08](#NODE-OPS-08); tier 2 = leg 0 |
-| `scaas_gas_cost_native_total` | counter | `chain`, `namespace` | [NODE-OPS-11](#NODE-OPS-11) |
+| `scaas_watch_events_total` | counter | `chain`, `token`, `event` | [NODE-OPS-0008](#NODE-OPS-0008); lazy per token |
+| `scaas_wrapper_leg_backing_ratio` | gauge | `chain`, `token`, `leg` | [NODE-OPS-0008](#NODE-OPS-0008); tier 2 = leg 0 |
+| `scaas_gas_cost_native_total` | counter | `chain`, `namespace` | [NODE-OPS-0011](#NODE-OPS-0011) |
 | `scaas_token_gas_cost_native_total`, `scaas_fee_earned_total` | counter | `chain`, `token` | `token = "call"` for non-token call targets; fees in token base units |
 
 Watched events (`event`): asset suite `OrderRecorded`, `OrderRevoked`, `ForcedTransfer`, `AccountFrozen`,
@@ -286,8 +286,8 @@ registered tokens and configured factories. (`MetaNonceCancelled` is a subject's
 consumption check; not an ops event.)
 
 External: `scaas_backup_last_success_timestamp_seconds{backend}`, `scaas_backup_interval_seconds{backend}`,
-`scaas_dr_drill_*{drill}` ([NODE-RUN-04](runbooks.md#NODE-RUN-04)), `scaas_watch_code_hash_changed{chain,token}`
-([NODE-OPS-08](#NODE-OPS-08) (b)) from textfiles; blackbox `probe_success`; node_exporter.
+`scaas_dr_drill_*{drill}` ([NODE-RUN-0004](runbooks.md#NODE-RUN-0004)), `scaas_watch_code_hash_changed{chain,token}`
+([NODE-OPS-0008](#NODE-OPS-0008) (b)) from textfiles; blackbox `probe_success`; node_exporter.
 
 Mesh (bus) metrics:
 
@@ -309,7 +309,7 @@ Mesh (bus) metrics:
 These are the only mesh counters (no client-side copy). `/readyz` adds a reason when `[mesh]` is on and the store is
 not open.
 
-<a id="NODE-OPS-02"></a>**NODE-OPS-02** — **Gossip metrics** (prefix `scaas_`; per-peer details stay in the admin API,
+<a id="NODE-OPS-0002"></a>**NODE-OPS-0002** — **Gossip metrics** (prefix `scaas_`; per-peer details stay in the admin API,
 no per-peer metric labels on the open mesh: unbounded cardinality):
 
 | Metric | Type | Labels |
@@ -333,7 +333,7 @@ no per-peer metric labels on the open mesh: unbounded cardinality):
 | `scaas_tls_handshake_failures_total` | counter | `listener`, `reason` |
 | `scaas_bus_requests_total` | counter | `carrier` (https, quic), `op`, `code` |
 
-<a id="NODE-OPS-07"></a>**NODE-OPS-07** — **Job timing = `scaas_job_stage_seconds{chain,stage}`**, `stage ∈ queue`
+<a id="NODE-OPS-0007"></a>**NODE-OPS-0007** — **Job timing = `scaas_job_stage_seconds{chain,stage}`**, `stage ∈ queue`
 (accepted → first `leased`), `sign` (`leased` → `signed`), `include` (first broadcast → `mined`), `finalize` (`mined`
 → final range covering the mined block), `broadcast_final` (= W3B-04), `e2e`. The last three use a bounded in-memory
 map keyed by **job uid** (`accepted_at, broadcast_at, mined_at, mined_block`), drained when the indexer writes a range
@@ -343,7 +343,7 @@ new `job` index for a metric; a restart drops ≤ one finality window of samples
 
 ## 5. Ops watch
 
-<a id="ops-watch"></a><a id="NODE-OPS-08"></a>**NODE-OPS-08** — **Ops watch for registered EVM/Hedera tokens**: (a)
+<a id="ops-watch"></a><a id="NODE-OPS-0008"></a>**NODE-OPS-0008** — **Ops watch for registered EVM/Hedera tokens**: (a)
 **in the node**: leg backing (`underlying.balanceOf(token) ÷ reserve_i`, only for legs that exist) polled every 300 s
 (~10 reads per token per 5 min; a wrapper drain is one block, so polling only shortens the reaction) at the final
 head, and **watched events** from the final feed (label `token`); (b) **outside the node**: code-hash pins — token,
@@ -354,8 +354,8 @@ file), keeps its pins in its own state file, latches `scaas_watch_code_hash_chan
 Backing needs the node's registry and final head; code hashes need nothing from the node, so they stay out of it. Admin
 view: `GET /v1/admin/chains/{key}/watch` (backing ratios per leg, last watched events).
 
-<a id="regulated-legs"></a>**Regulated legs** (BUILT, ua-mtx-merge T35; [NODE-DEX-11](dex-venue.md#NODE-DEX-11),
-[CTR-AS-16](../contracts/asset-suite.md#CTR-AS-16)). A chain whose DEX lists a regulated token (kinds 8–13) with `ALLOWLIST`
+<a id="regulated-legs"></a>**Regulated legs** (BUILT, ua-mtx-merge T35; [NODE-DEX-0011](dex-venue.md#NODE-DEX-0011),
+[CTR-AS-0016](../contracts/asset-suite.md#CTR-AS-0016)). A chain whose DEX lists a regulated token (kinds 8–13) with `ALLOWLIST`
 or `DENYLIST` on sets `compliance_registry` and `compliance_registry_codehash` (the deployments JSON's keys of the same names);
 the venue checks the code hash when it loads and does not start on another code. **Operator step, not the deploy's (owner
 2026-11-06):** after `createDex`, the registry admin (a contract or an `msig`) signs `attest([venue, venue.puller()], [8, 8],
@@ -366,7 +366,7 @@ of the feed ([indexer-feeds.md](indexer-feeds.md)); no metric yet.
 
 ## 6. Integrity
 
-<a id="integrity"></a><a id="NODE-OPS-12"></a>**NODE-OPS-12** — **Integrity rechecks**: (a) at indexer start, before
+<a id="integrity"></a><a id="NODE-OPS-0012"></a>**NODE-OPS-0012** — **Integrity rechecks**: (a) at indexer start, before
 the first range, and every 600 s (inside the 30-min P1 window, one header read per chain) the indexer re-reads the hash
 at `chain_index.indexed_block` from ≥ `quorum` endpoints; a quorum answering a different hash ⇒ the chain's indexer
 holds, `scaas_indexer_finality_violated{chain} = 1`, `/readyz` reason `finality violated at <block>`; the start-time
@@ -379,7 +379,7 @@ change; ≤ 10 min of extra ranges to reconcile.
 
 ## <a id="denylist"></a>7. Denylist
 
-<a id="denylist"></a><a id="NODE-OPS-14"></a>**NODE-OPS-14** — **Subject denylist — the operator's choice.** An
+<a id="denylist"></a><a id="NODE-OPS-0014"></a>**NODE-OPS-0014** — **Subject denylist — the operator's choice.** An
 admin-managed list: the node refuses to relay or serve jobs whose subject, payer or recipient is listed, **at intake and
 again at lease**; each entry carries the order reference and the SHA-256 of the order document; every change is
 audited. It has **no on-chain effect**: the listed party can still use the contract through other operators or by
@@ -574,7 +574,7 @@ capacity load test runs alone.
 
 ## 9. Traces
 
-<a id="traces"></a><a id="NODE-OPS-09"></a>**NODE-OPS-09** — **Traces: no OpenTelemetry SDK in the v1 binary.**
+<a id="traces"></a><a id="NODE-OPS-0009"></a>**NODE-OPS-0009** — **Traces: no OpenTelemetry SDK in the v1 binary.**
 Gateway and job API accept a W3C `traceparent` (the `POST /v1/jobs` header applies to every item); the trace id (32
 hex) is stored as `job.trace_id` (`job.trace_id TEXT NULL`, 32 hex; absent ⇒ generated) and carried by lifecycle log lines and jobs-feed items. Span
 names are fixed now; OTLP export = cargo feature `otel`, default off (PLANNED). OpenTelemetry + OTLP + `tonic` would be
@@ -600,15 +600,15 @@ Traces never cross nodes (envelopes carry no trace field; a peer's landing shows
 
 ## <a id="logs"></a>10. Logs
 
-<a id="logs"></a><a id="NODE-OPS-10"></a>**NODE-OPS-10** — **Logs = JSON lines in production** (`[log] format = "json"
+<a id="logs"></a><a id="NODE-OPS-0010"></a>**NODE-OPS-0010** — **Logs = JSON lines in production** (`[log] format = "json"
 | "text"`, default `text`; any deployment holding value runs `json`). Never logged: payloads, signatures, subject
 addresses (`from`, `to`, payer, payee, maker, denylisted parties), amounts, salts, openings, secrets, tokens, HMAC
 headers, passwords, RPC URLs. Allowed: lane and contract addresses, `tx_hash`, digests, job uid, `entry_ref` (random),
 `namespace`, `trace_id`, `deny_id`; source IPs only in auth-failure and rate-limit lines. **Every `audit_log` row is
 mirrored as a `warn`-level log event** (`event = "audit"`; secrets and deny addresses as `***`) so a lost store's last
-audit entries survive off-host ([NODE-RUN-02](runbooks.md#NODE-RUN-02)) and survive a `warn`-only sink. **Retention
+audit entries survive off-host ([NODE-RUN-0002](runbooks.md#NODE-RUN-0002)) and survive a `warn`-only sink. **Retention
 ≤ 30 d (= `job_retention_secs`)** at every log sink; **backups and evidence copies ≤ 7 d**, so a node-held copy of
-pseudonymous job data lives ≤ 37 d (the erasure procedure of [INT-ERP-24](../integration.md#INT-ERP-24) relies on it).
+pseudonymous job data lives ≤ 37 d (the erasure procedure of [INT-ERP-0024](../integration.md#INT-ERP-0024) relies on it).
 An auditor gets a 30-day log window; long-term evidence is the audit table and the chain.
 
 One JSON object per line on stdout (journald/container runtime ships it). Fields:
@@ -632,19 +632,19 @@ e2e run, grep-based).
 
 ## <a id="finops"></a>11. FinOps
 
-<a id="finops"></a><a id="NODE-OPS-11"></a>**NODE-OPS-11** — **FinOps measurement**: the cost columns (`gas_used`,
+<a id="finops"></a><a id="NODE-OPS-0011"></a>**NODE-OPS-0011** — **FinOps measurement**: the cost columns (`gas_used`,
 `gas_price`, `cost_native`) are filled for every job at `mined`/`reverted` and for gap-fillers; the same transaction
 upserts a durable daily rollup **`usage_day`** ([store.md#schema](store.md#schema); 400 d = a fiscal year plus a
 month). Conversion to the reporting currency happens only in the report, with an operator-supplied price file.
 **Budget alarms are Prometheus rules; enforcement stays with the `gas_budget` breaker
-([NODE-LANE-05](submit-lanes.md#NODE-LANE-05)), sponsor budgets ([NODE-SPN-02](sponsorship.md#NODE-SPN-02)) and
+([NODE-LANE-0005](submit-lanes.md#NODE-LANE-0005)), sponsor budgets ([NODE-SPN-0002](sponsorship.md#NODE-SPN-0002)) and
 `max_live_jobs`.** Jobs are purged after 30 d, Prometheus retention is short, and `~gateway`/`~mesh` costs are booked by
 no client, so the rollup is needed; cost: one small upsert per terminal job.
 
-**Soroban spend limits are mandatory** ([NET-SOR-14](../networks/soroban.md#NET-SOR-14); controller call under the owner's
+**Soroban spend limits are mandatory** ([NET-SOR-0014](../networks/soroban.md#NET-SOR-0014); controller call under the owner's
 ruling of 2026-11-01, owner may override; **BUILT**, ua-portable-soroban B9a). A `soroban` chain with `modules.submit` on does not
 start unless `[chains.breaker]` sets both `gas_budget_per_hour` and `min_relayer_balance` above 0 and `params` sets
-`max_resource_fee_per_job` above 0 ([NET-SOR-29](../networks/soroban.md#NET-SOR-29), owner 2026-11-02; stroops; the error names
+`max_resource_fee_per_job` above 0 ([NET-SOR-0029](../networks/soroban.md#NET-SOR-0029), owner 2026-11-02; stroops; the error names
 the chain). Why a refusal and not a default: a job is free to the client and its fee is the lane's, the amount is a money
 decision for the operator's finance owner, and a default would be an XLM figure nobody chose on a family that also serves
 Pi. An indexer-only node (`modules.submit` off) has no lane to limit and needs neither. `node.example.toml` sets 100 XLM an
@@ -711,7 +711,7 @@ of all contract families is the largest one-off cost ([runbooks.md#production-ga
 
 ## <a id="capacity"></a>12. Capacity
 
-<a id="capacity"></a><a id="NODE-OPS-13"></a>**NODE-OPS-13** — **Capacity rating and label caps**: ≤ 16 chains, ≤ 8
+<a id="capacity"></a><a id="NODE-OPS-0013"></a>**NODE-OPS-0013** — **Capacity rating and label caps**: ≤ 16 chains, ≤ 8
 lanes per chain, ≤ 32 namespaces, ≤ 64 registered tokens per chain, ≤ 256 watched wrapper legs per node (`/metrics` ≤
 ~13 000 series / ~1.5 MiB at the caps, ~2 500 series typical; formula below); `Config::validate` and the admin routes
 refuse more (`422 LIMIT`). An unbounded label is an outage of the monitoring, found at 3 a.m.; the caps are constants.
@@ -721,7 +721,7 @@ figures are estimates to be **measured** by a load test run alone.
 
 | Resource | Budget / limit | Reason |
 |---|---|---|
-| Node RSS | ≤ 256 MiB without gossip; + 64 MiB with gossip at 50 peers ([NODE-GSP-14](gossip.md#NODE-GSP-14)) | leaves the ERP its memory; alert at 2× |
+| Node RSS | ≤ 256 MiB without gossip; + 64 MiB with gossip at 50 peers ([NODE-GSP-0014](gossip.md#NODE-GSP-0014)) | leaves the ERP its memory; alert at 2× |
 | Node CPU | < 1 core sustained at the rated load | k256 signing ≈ 0.1 ms, JCS + SHA-256, JSON; gossip < 5 % of a core |
 | Store journal transactions (SQLite, `synchronous = FULL`) | ≤ ~300/s (fsync ≈ 1–3 ms, one connection) | each job ≈ 5–7 transactions over its life |
 | **Rated throughput per node** | **10 jobs/s** for hours (alert at 70 %) | ⅕ of the store ceiling |
@@ -729,20 +729,20 @@ figures are estimates to be **measured** by a load test run alone.
 | PG/MySQL store | ≈ SQLite figures **at ≤ 1 ms RTT**; ≈ 5 jobs/s at 5 ms (≈ 6 statements per transaction, serialized on the fencing row) | store backends |
 | EVM lane | ≤ 16 txs in flight (typical per-account pending-slot limit) ⇒ Gnosis ≈ 3 tx/s per lane | the mempool is the limit |
 | Generic lanes (one tx in flight) | ≈ 1 ÷ `include`: Sui ~2/s, Aptos ~1/s, Solana ~1/s, Hedera ~0.3/s, Cosmos/Soroban ~0.15/s, GRAM ~0.1/s per lane | lanes = target rate ÷ per-lane rate (≤ 8) |
-| Job API / gateway | 20 POST rps (burst 40), 10 GET rps per key; batch ≤ 50; pages ≤ 500 / 1 MiB; ≤ 4 long-polls per key / `MAX_INFLIGHT` 64, body 64 KiB (a job submission 1.25 MiB, [NODE-GW-08](gateway.md#NODE-GW-08)) | [job-api.md#errors](job-api.md#errors) |
-| Label caps | ≤ 16 chains, ≤ 8 lanes per chain, ≤ 32 namespaces, ≤ 64 tokens per chain, ≤ 256 watched wrapper legs | [NODE-OPS-13](#NODE-OPS-13) |
+| Job API / gateway | 20 POST rps (burst 40), 10 GET rps per key; batch ≤ 50; pages ≤ 500 / 1 MiB; ≤ 4 long-polls per key / `MAX_INFLIGHT` 64, body 64 KiB (a job submission 1.25 MiB, [NODE-GW-0008](gateway.md#NODE-GW-0008)) | [job-api.md#errors](job-api.md#errors) |
+| Label caps | ≤ 16 chains, ≤ 8 lanes per chain, ≤ 32 namespaces, ≤ 64 tokens per chain, ≤ 256 watched wrapper legs | [NODE-OPS-0013](#NODE-OPS-0013) |
 | `/metrics` | series ≈ C·(9N + 6 + 102 + 14L + 4E + 2T) + C·N + W + ~1 500 (HTTP, admin, mesh, store) ⇒ ≈ 13 000 at the caps (C 16, N 32, L 8, E 4, T 64, W 256), ≈ 2 500 typical (C 4, N 4, L 4, E 2, T 8) | `scaas_relay_jobs` (9N per chain) dominates; scrape 15 s |
 
 Above the rated load: a second node on **different chains**, not a bigger store.
 
 **Lane gas cap for post-quantum signers.** A lane's `max_gas_per_tx` defaults to 3,000,000 (`config.rs`), enough for classical
 signers only. Each SCaaS input of a job verifies its signer's signature once, at the kind's verify cap
-([CTR-DEX-26](../contracts/dex.md#CTR-DEX-26): `mldsa65` 5,950,000), so a lane that serves PQ signers needs a higher cap: an
+([CTR-DEX-0026](../contracts/dex.md#CTR-DEX-0026): `mldsa65` 5,950,000), so a lane that serves PQ signers needs a higher cap: an
 `mldsa65`-signed liquidity order with two SCaaS inputs measured 12,143,505 regular gas, plus 979,200 EIP-8037 state gas
 (`smartcontracts/evm/runs/2026-11-10-ua-mtx-liquidity/summary.txt`). Set the cap to at least the largest job the lane accepts
 (regular + state gas under Amsterdam; regular stays ≤ 2^24, [submit-lanes.md#amsterdam-gas](submit-lanes.md#amsterdam-gas)).
 Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE` for a liquidity plan
-([NODE-DEX-19](dex-venue.md#NODE-DEX-19)), a gas refusal for any other job. `node.example.toml` carries the same note.
+([NODE-DEX-0019](dex-venue.md#NODE-DEX-0019)), a gas refusal for any other job. `node.example.toml` carries the same note.
 
 ## 13. Post-quantum Zether chains
 
@@ -752,10 +752,10 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
 - Chain profile flag `pqz = { registry = "0x…", tokens = ["0x…"] }`; a start-up probe
   `has_pqz_precompile` (the chain binding first; SPECIFIED, not built: the node has no such probe today) — on a chain that fails it
   the node refuses the jobs of its `PRECOMPILE` PQZ tokens only. An `OFFCHAIN` token
-  ([CTR-PQZ-27](../contracts/pq-zero-knowledge.md#CTR-PQZ-27)) never calls the precompile and its jobs are never refused for a
+  ([CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)) never calls the precompile and its jobs are never refused for a
   missing one (owner O1, 2026-11-06); BUILT: the node never reads the precompile for an `OFFCHAIN` job
   (`offchain_job_not_refused_without_precompile`). The node checks the `chain_uid` derived from the RPC's block 0 hash and the chain id
-  ([NET-ALL-22](../networks/README.md#NET-ALL-22), BUILT 2026-12-02) `==` `[[chains]] chain_uid` `==` `registry.chainUid()`
+  ([NET-ALL-0022](../networks/README.md#NET-ALL-0022), BUILT 2026-12-02) `==` `[[chains]] chain_uid` `==` `registry.chainUid()`
   `==` each token's `chainUid`, and refuses a mismatch (the node
   chain binding, [gateway.md#chain-binding](gateway.md#chain-binding)): the chain id 22779 alone does not identify our
   chain.
@@ -770,7 +770,7 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
   +20 % ≈ 52 M; 16,000,000 before Amsterdam; the default 3,000,000 already rejects classical Zether transfers at 3.36 M;
   regular gas stays ≤ 2^24 and the block gas limit is read from the chain, [submit-lanes.md#amsterdam-gas](submit-lanes.md#amsterdam-gas)); never batched (`PqzToken` has no
   `mtxBatch`). A job submission's gateway body limit is 1.25 MiB on every chain
-  ([NODE-GW-08](gateway.md#NODE-GW-08); a v3 transfer job is ≈ 170 KB as hex); every other gateway route's stays 64 KiB. **Checked for op 7 (P6-ANON S9, 2026-10-16) — all unchanged**, against the largest
+  ([NODE-GW-0008](gateway.md#NODE-GW-0008); a v3 transfer job is ≈ 170 KB as hex); every other gateway route's stays 64 KiB. **Checked for op 7 (P6-ANON S9, 2026-10-16) — all unchanged**, against the largest
   call of each id within 16 M gas [estimate: measured proof sizes, precompile gas scaled from the live op 1 rows,
   `pqz-core/pqzl/params/anon/s9_limits.py`]: PQZL M = 8 + 16 inline credits 383,108 B of calldata, ≈ 14.6 M gas; PQZH M = 4
   + 10 inline 440,356 B, ≈ 15.9 M (floor-bound; 11 inline need 16.4 M, over this cap, under EIP-7825's 16,777,216). As
@@ -787,7 +787,7 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
   `InlineTooFar`, refresh state and re-prove once. *Since plan 5h (docs sync 2026-10-20) the contract enforces `ROLL_AGE = 5`
   blocks per rolled entry and `mtxRollOver(ua, n)` (`n ≤ ROLL_MAX`, the set's: 80 / 64 / 48 / 32 since the three-key round, 96 / 80 / 64 / 32 before, at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`, plan 5h Task 8d part 2b) reads the entries from state, with no ciphertexts from logs
   and no 16-credit batch; the keeper policy and its numbers above are to be updated in the node task that follows part A
-  ([CTR-PQZ-08](../contracts/pq-zero-knowledge.md#CTR-PQZ-08)).*
+  ([CTR-PQZ-0008](../contracts/pq-zero-knowledge.md#CTR-PQZ-0008)).*
 - **P6i, multi-recipient transfer (op 7, P6-ANON; SPECIFIED):**
   - Indexer: normalizes `ConfidentialTransferMulti(entryRef, fromUA, beneficiary, fee, sendCounter, recipients, mode, blob)` (M = `recipients.length`) and its M per-leg
     `Credited(ua, index, entryRef)` (`ConfidentialTransfer` + one `Credited` for op 1, as today). Leg j's credit ciphertext is
@@ -795,17 +795,17 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
     `G = ⌈M/4⌉`); legs are matched by log order (P6g emits the `Credited`s in leg order), and the indexer checks
     `keccak256` of the matched UAs (32-byte words in leg order) `== recipientsHash` and each
     `keccak256(u_{g(j)} ‖ v_j)` against the pending slot it rebuilds; a mismatch is an integrity alert
-    ([NODE-OPS-12](#NODE-OPS-12)), never a silent skip. Decoy legs (`Enc(0)`) are indistinguishable and indexed like
+    ([NODE-OPS-0012](#NODE-OPS-0012)), never a silent skip. Decoy legs (`Enc(0)`) are indistinguishable and indexed like
     real ones.
   - Keeper: the age-gated rule above, unchanged, over **every** credit including decoy ones (it cannot tell them
     apart): same `KEEPER_AGE = 24`, ≥ 16 old credits, idle chain, funded from the same lane budget as other roll-overs.
     Load: a transfer with M legs adds M credits, so up to M later roll-over shares (≈ 0.55 M gas per credit, ≈ 8.9 M
     per 16): PQZL M = 8 ≈ 4.4 M of keeper gas per transfer, PQZH M = 4 ≈ 2.2 M [estimate]; series
-    `scaas_gas_cost_native_total{namespace}` ([NODE-OPS-11](#NODE-OPS-11)) carries it.
+    `scaas_gas_cost_native_total{namespace}` ([NODE-OPS-0011](#NODE-OPS-0011)) carries it.
   - `pqz_call` pre-simulates op 7 on the follower like op 1 (above); the limits above already cover the largest op 7
     call of each id.
 - **The PQZ node** (P6f, [chain integration](../contracts/pq-zero-knowledge.md#chain-integration)): image
-  `scaas/nethermind-pqz:1.39.0-pqz1`; `config.json` `TxPool.MaxTxSize` 1,048,576 at P6f, 2,097,152 (2 MiB) on both SCaaS testnet nodes since 2026-10-31 ([NET-EVM-10](../networks/evm.md#NET-EVM-10)) (a PQZH transfer is 345,221 B with
+  `scaas/nethermind-pqz:1.39.0-pqz1`; `config.json` `TxPool.MaxTxSize` 1,048,576 at P6f, 2,097,152 (2 MiB) on both SCaaS testnet nodes since 2026-10-31 ([NET-EVM-0010](../networks/evm.md#NET-EVM-0010)) (a PQZH transfer is 345,221 B with
   framing; the largest op 7 transaction within 16 M gas ≈ 440 KB, 2.38× under it, S9; the follower proxy's
   `client_max_body_size` 2 MiB takes its hex raw transaction, ≈ 0.88 MB) and `Blocks.TargetBlockGasLimit` 80,000,000 (Clique moves the limit ≈ 0.1 % per block: 16.78 M → 80 M in
   ≈ 1,600 blocks ≈ 2.2 h; 200,000,000 since the Amsterdam reset of 2026-10-21, and the genesis `gasLimit` 200 M
@@ -815,16 +815,16 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
   addresses), no `PQZ-REFUSE`. A node fault (D4: arena, worker) logs `PQZ-NODE-FAULT` and **exits with code 120**: the
   block in progress is never sealed, nothing is marked invalid, and a restart re-processes it; exit 134 with the line `PQZ-NODE-FAULT
   exit watchdog …` is the same fault ended by the exit watchdog: treat it as 120
-  ([CTR-PQZ-10](../contracts/pq-zero-knowledge.md#CTR-PQZ-10) holds the bound and the codes); keep core dumps off on the
+  ([CTR-PQZ-0010](../contracts/pq-zero-knowledge.md#CTR-PQZ-0010) holds the bound and the codes); keep core dumps off on the
   sealer (`ulimit -c 0`, no `DOTNET_DbgEnableMiniDump`): a FailFast dump would hold the signer key; `PQZ-INPUT-PANIC` is an
   input-caused panic answered `…00` (should never appear). `pqz-core/nethermind/chain/watch.sh <container> <rpc>
   [since]` prints the head (height, age, `gasLimit`), the container state and last exit code and counts those tags; run
-  it from cron or by hand. Since 2026-10-31 every SCaaS testnet service runs `restart: unless-stopped` (owner ruling, NET-EVM-10): Docker
+  it from cron or by hand. Since 2026-10-31 every SCaaS testnet service runs `restart: unless-stopped` (owner ruling, NET-EVM-0010): Docker
   restarts the node after exit 120; a fault caused by a pooled transaction can loop (the RPC node gossips it again), so
   `watch.sh` prints `restarts=` and warns when it is not 0, and the operator stops the sealer and drops the transaction. Clients price transactions at least `baseFee + 1` ([evm.md](../networks/evm.md#private-chain)).
 - The node never holds a PQZ secret or an ML-DSA key of a user (as for classical Zether: "the node never needs the
   confidential key"); it holds no envelope key either — envelopes arrive signed — nor a PQZ verifier key: it carries or fetches
-  verdicts and never signs one ([NODE-JOB-22](job-api.md#NODE-JOB-22)).
+  verdicts and never signs one ([NODE-JOB-0022](job-api.md#NODE-JOB-0022)).
 - Indexer: `MetaTransactionExecuted`, `UAMetaTransactionExecuted`, `Transfer` and `UATransfer` of a PQZ token are
   normalized like any meta token's, beside the `Pqz*` events.
 - Not on the mesh, exactly as classical Zether: the bus never exports a `metatx` or `ua_metatx` intent naming a PQZ
@@ -832,11 +832,11 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
 
 - <a id="pqz-verifier"></a>**The PQZ verifier (off-chain) is a separately operated trust role, never this node** (group 3f;
   node side **BUILT**, T47 `75ddccc4`…`062133b6`; the reference service `scaas-pqz-verifier` **BUILT**, T48 `06e11d23`,
-  `5d4a2780`; [CTR-PQZ-27…30](../contracts/pq-zero-knowledge.md#pqz-verifier-mode)). A token in `OFFCHAIN` mode names a verifier UA
+  `5d4a2780`; [CTR-PQZ-0027…0030](../contracts/pq-zero-knowledge.md#pqz-verifier-mode)). A token in `OFFCHAIN` mode names a verifier UA
   whose signature makes its proofs valid; whoever holds that key can approve a false proof up to the token's maximum loss. It is
   its own process, operator, key custody and resource limits (`scaas-pqz-verifier` is its own crate and binary, never linked into
   `scaas-node`; anyone may run another that keeps this contract). It **decrypts nothing**: it verifies public statements and proofs
-  and reads chain state, holds no PQZ secret and no ciphertext of anyone ([ARCH-POS-13](../decisions.md#ARCH-POS-13)); its keystore
+  and reads chain state, holds no PQZ secret and no ciphertext of anyone ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)); its keystore
   is named in its own config, never a lane key; a k-of-n `msig` of derived keys held by separate parties is recommended (who
   collects the member signatures of one verdict is not specified yet). **UNAUDITED.**
 
@@ -851,7 +851,7 @@ refuse_shield_when_unserved = false                # opt-in
 ```
 
   A node without `endpoints` and `stores` sends no `OFFCHAIN` debit that came without a verdict and keeps its job
-  `queued` to its deadline ([NODE-JOB-22](job-api.md#NODE-JOB-22)); its gateway door refuses such an operation at
+  `queued` to its deadline ([NODE-JOB-0022](job-api.md#NODE-JOB-0022)); its gateway door refuses such an operation at
   once. On the legacy pull path such rows can hide the chain's other jobs: name a verdict source.
 
   - **Request** `POST <endpoint>/v1/pqz-verdict`, JSON, named fields only: `{token, chainId (a number), op: {entry, args, binding,
@@ -864,10 +864,10 @@ refuse_shield_when_unserved = false                # opt-in
     body above `max_response_bytes`, a timeout, a decode failure or a `UASig` past the bound is no answer.
   - **The verifier's own duties** (T48): release address → set; the statement's length one of the set's `STMT_*`, its word 32 the
     set's PQZL id; `pqz-ffi`'s `pqz_precompile`; the statement rebuilt from the token's state and compared; every key named passes
-    [CTR-PQZ-30](../contracts/pq-zero-knowledge.md#CTR-PQZ-30)'s checks; signs only a valid proof, `validUntil` short (minutes),
+    [CTR-PQZ-0030](../contracts/pq-zero-knowledge.md#CTR-PQZ-0030)'s checks; signs only a valid proof, `validUntil` short (minutes),
     the token's current epoch, every signature logged with `token`, `statementHash`, `proofHash`; a refusal is a named JSON error,
     never a signature; a bounded queue, concurrency and per-client rate limits. Group 3t
-    ([CTR-PQZ-36](../contracts/pq-zero-knowledge.md#CTR-PQZ-36); BUILT, `tests/service.rs` `refuses_stale_fee_word`): after the
+    ([CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); BUILT, `tests/service.rs` `refuses_stale_fee_word`): after the
     view call and before the byte compare, the request's statement word 256 must equal the view's (one source), else
     `FEE_WORD_MISMATCH` with its three terms (`confidentialFee()`, `pqzVerifyConfig().verifierFee`, `M·d`); the fee is the token's,
     not the service's policy. A fee change between the config read and the view call gives `STATEMENT_MISMATCH` or
@@ -876,16 +876,16 @@ refuse_shield_when_unserved = false                # opt-in
     `ua-mtx-fix-verifier`; [pqz-verifier.example.toml](../../scaas-pqz-verifier/pqz-verifier.example.toml), names and paths
     only, no secret): `rpc_urls` (one or more, asked in order; one request's reads from one node at one block, the next node
     only when one does not answer within 10 s or answers an error that is not a revert,
-    [ARCH-POS-15](../decisions.md#ARCH-POS-15) by failover; **under `rpc_policy = "failover"` (the default) every endpoint must be a
+    [ARCH-POS-0015](../decisions/ARCH-POS-0015.md) by failover; **under `rpc_policy = "failover"` (the default) every endpoint must be a
     node the verifier's operator trusts**; under `rpc_policy = "strict_majority"` (two endpoints or more;
-    [CLI-RPC-12](../clients/scaas-rpc.md#CLI-RPC-12), BUILT) every read of a request is agreed by ⌊n/2⌋ + 1 endpoints at one
+    [CLI-RPC-0012](../clients/scaas-rpc.md#CLI-RPC-0012), BUILT) every read of a request is agreed by ⌊n/2⌋ + 1 endpoints at one
     block by hash before the proof is checked, and the operator trusts that fewer than ⌊n/2⌋ + 1 lie together (`n = 2` detects
     one liar, tolerates no failure; tolerance of one needs `n ≥ 3`); that reads-first path costs up to the key count (at most
     9) × about 7 reads per key × `n` before `VERDICT_ZERO`, bounded by `concurrency`, `queue` and `rate_per_minute`, sized for
     it by the operator who turns it on; no majority is `RPC_NO_MAJORITY` (503); owner ruling 2026-11-11 ([decisions.md](../decisions.md)
-    CTR-PQZ-29 Change): the option is deferred to the shared `scaas-rpc` crate (TODO 8b), the block is pinned by number not
-    hash (R-6, deferred with it), and a lying RPC could pass a key check (§6, CTR-PQZ-30: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for), `chain_id` (required; every endpoint must answer it at start or
-    the service does not start), `chain_uid`, `registry` and `registry_generation` (1 to 16, [CTR-UA-70](../contracts/accounts.md#CTR-UA-70); at start the registry's
+    CTR-PQZ-0029 Change): the option is deferred to the shared `scaas-rpc` crate (TODO 8b), the block is pinned by number not
+    hash (R-6, deferred with it), and a lying RPC could pass a key check (§6, CTR-PQZ-0030: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for), `chain_id` (required; every endpoint must answer it at start or
+    the service does not start), `chain_uid`, `registry` and `registry_generation` (1 to 16, [CTR-UA-0070](../contracts/accounts.md#CTR-UA-0070); at start the registry's
     `chainUid()` and `generation()` on every endpoint must equal them): the one chain and registry it serves, and the only inputs of the `UAAuth` digest it signs (never a hash read from the
     chain). New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
     `BODY_TIMEOUT` (408: the body not read within 15 s; read before a queue place is taken), `KEY_RECORD_FULL` (503: the
@@ -916,18 +916,18 @@ only. **UNAUDITED.**
 
 | Change | Who acts | What to do |
 |---|---|---|
-| The `ua*` / `mtx*` merge (BUILT, [CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)): one signed entry per operation, `mtx<Op>` on ids with `UASig`; the address token forms and the `ua<Op>` names are gone. A token transfer or payment is a `ua_metatx` job (`{op}` with `auth`, or `{token, struct: "transfer", m, auth}`); a `metatx` job's `MetaTransfer` is refused `OP_KIND_MISMATCH` by name ([job-api.md](job-api.md#named-entries)) | EVM job producers, clients | build the merged entries; ids as `bytes32` (a native address zero-padded); an old shape is refused by name, never silently `dead` |
+| The `ua*` / `mtx*` merge (BUILT, [CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)): one signed entry per operation, `mtx<Op>` on ids with `UASig`; the address token forms and the `ua<Op>` names are gone. A token transfer or payment is a `ua_metatx` job (`{op}` with `auth`, or `{token, struct: "transfer", m, auth}`); a `metatx` job's `MetaTransfer` is refused `OP_KIND_MISMATCH` by name ([job-api.md](job-api.md#named-entries)) | EVM job producers, clients | build the merged entries; ids as `bytes32` (a native address zero-padded); an old shape is refused by name, never silently `dead` |
 | The gateway's token doors: `/v1/op` takes the merged entries with `auth`, `/v1/ua-metatx` a `UAMetaTransfer`, `/v1/metatx` refuses a token or a mandate wallet by name (BUILT, [gateway.md](gateway.md#routes)) | wallets, partners on door A | move to `/v1/op` or `/v1/ua-metatx` |
-| The DEX: a SCaaS token's order is a `UATradeOrder` (shape 1) signed in `auth`, an outside token's a `TradeOrder` (shape 0); the cancels are `CancelUAOrder` / `CancelUAWrapOrder` on a token (BUILT, [CTR-DEX-26](../contracts/dex.md#CTR-DEX-26)); the other form is `LEG_SHAPE` | DEX clients, the public DEX API | sign the shape of the sell token's kind |
-| The mesh's EVM token body is `evm.ua_meta_tx` + `auth` under `scaas-intent/1.3`, for a native `from` (BUILT, [NODE-MESH-18](mesh.md#NODE-MESH-18)); a derived `from` is `DERIVED_FROM_UNSUPPORTED` | mesh peers | upgrade the node; a 1.2-only peer ignores the 1.3 envelopes |
+| The DEX: a SCaaS token's order is a `UATradeOrder` (shape 1) signed in `auth`, an outside token's a `TradeOrder` (shape 0); the cancels are `CancelUAOrder` / `CancelUAWrapOrder` on a token (BUILT, [CTR-DEX-0026](../contracts/dex.md#CTR-DEX-0026)); the other form is `LEG_SHAPE` | DEX clients, the public DEX API | sign the shape of the sell token's kind |
+| The mesh's EVM token body is `evm.ua_meta_tx` + `auth` under `scaas-intent/1.3`, for a native `from` (BUILT, [NODE-MESH-0018](mesh.md#NODE-MESH-0018)); a derived `from` is `DERIVED_FROM_UNSUPPORTED` | mesh peers | upgrade the node; a 1.2-only peer ignores the 1.3 envelopes |
 | A derived signer of a cancel (`mtxCancelNonce`) signs the named purpose of every named operation (MD-5) | wallets, `clientkeys` / `ua-rs` | re-sign old cancel signatures |
 | The mandate wallets take the merged form: owner and delegate ids, the named entries as `ua_metatx` jobs, the flat builders and `mtxExecuteAsOwner(Raw)` gone (MD-11; new CREATE2 addresses, [mandates.md](../contracts/mandates.md#mandatewallet)) | wallet owners, deployers | redeploy; move the jobs to the named entries |
 | Every PQZ proof-carrying entry ends with `PqzSignedVerdict pqzVerdict` (BUILT, T45): new selectors on kinds 4, 5, 12, 13, direct and signed | clients building PQZ calldata, node operators | update `clientkeys` / `ua-rs` and the node together; the token refuses the old selectors |
-| PQZ jobs gain `args.pqz_verdict: {pqzVerifierEpoch, validUntil, auth}` (BUILT, [NODE-JOB-22](job-api.md#NODE-JOB-22)) | PQZ job producers | `OFFCHAIN` token: send it, or let the node fetch it; `PRECOMPILE` token: leave it out (`PQZ_VERDICT_NOT_EXPECTED`) |
+| PQZ jobs gain `args.pqz_verdict: {pqzVerifierEpoch, validUntil, auth}` (BUILT, [NODE-JOB-0022](job-api.md#NODE-JOB-0022)) | PQZ job producers | `OFFCHAIN` token: send it, or let the node fetch it; `PRECOMPILE` token: leave it out (`PQZ_VERDICT_NOT_EXPECTED`) |
 | `ConfidentialConfig` gained `pqzVerifyMode`, `pqzVerifierUA`, `pqzVerifierFixed` (group 3f) and `proofStore` (group 3h); the `TokenConfig` encoding moved for every kind (BUILT) | token creators, the wizard | every kind sends the fields; non-PQZ kinds leave them 0 / false (`ConfigFieldForOtherKind(4)`); a PQZ creation states the mode and, for `OFFCHAIN`, the verifier and fixed or transferable, after showing the maximum loss |
 | `[pqz_verifier] endpoints`, `refuse_shield_when_unserved` (BUILT, [above](#pqz-verifier)) | node operators | configure endpoints for the `OFFCHAIN` tokens served; the node signs nothing and holds no verifier key |
-| The router's creations are rows (BUILT, [NODE-JOB-26](job-api.md#NODE-JOB-26), [NODE-JOB-27](job-api.md#NODE-JOB-27)): `mtxCreateToken` / `mtxCreateDex` with a named `config`; `mtxCreateInstance` with `init_call` bytes (at most 4,096) or a known class's named `config` (`PqChat`: `{owner}`, 0 or the creator), never both; refused by name `RELEASE_UNKNOWN`, `RELEASE_DEPRECATED`, `INSTANCE_CONFIG_UNKNOWN`, `INIT_CALL_TOO_LONG` | creators, wallets, job producers | send the struct's fields by name, never `initHash`; list the chain's router in `governance_routers` |
-| `chain_uid` is derived (BUILT 2026-12-02 for EVM and Hedera, [NET-ALL-22](../networks/README.md#NET-ALL-22)): for every EVM and Hedera chain the value of `[[chains]] chain_uid`, of the PQZ verifier's `chain_uid` and of the gateway's `chain_uid` field becomes `keccak256("scaas.chain-uid.v1" ‖ block 0 hash ‖ uint256(chain id))`; a profile that keeps the raw hash is refused by name (`CHAIN_UID_RAW` for a listed chain, else the lane does not start, with a text that says the pin is the raw block 0 hash) | node operators, verifier operators, consumers that compare the gateway's `chain_uid` with a block 0 they read | take the word from the chain's book or `chain-uids.json` (`python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`); a consumer compares with the derived word, or with the EIP-712 `salt`; a Soroban, Solana, NEAR or Algorand chain profile's `chain_uid` (SDK profiles, and a node profile that sets one) changes too, to NET-ALL-22's non-EVM word (`deploybook.py chain-uid-family <label> <identity hex>`, the identity as hex of its bytes; an unknown label or a wrong width is refused); so does a Sui, Cosmos, Aptos or GRAM SDK chain profile (BUILT 2026-12-03, plan T7b), which names its identity in `family_params` (Sui `genesis_checkpoint`; Cosmos `genesis` and `initial_height`; Aptos `chain_id`; GRAM `ton`'s `zero_state_root` and `zero_state_file`); a non-EVM SDK chain profile without them is refused |
+| The router's creations are rows (BUILT, [NODE-JOB-0026](job-api.md#NODE-JOB-0026), [NODE-JOB-0027](job-api.md#NODE-JOB-0027)): `mtxCreateToken` / `mtxCreateDex` with a named `config`; `mtxCreateInstance` with `init_call` bytes (at most 4,096) or a known class's named `config` (`PqChat`: `{owner}`, 0 or the creator), never both; refused by name `RELEASE_UNKNOWN`, `RELEASE_DEPRECATED`, `INSTANCE_CONFIG_UNKNOWN`, `INIT_CALL_TOO_LONG` | creators, wallets, job producers | send the struct's fields by name, never `initHash`; list the chain's router in `governance_routers` |
+| `chain_uid` is derived (BUILT 2026-12-02 for EVM and Hedera, [NET-ALL-0022](../networks/README.md#NET-ALL-0022)): for every EVM and Hedera chain the value of `[[chains]] chain_uid`, of the PQZ verifier's `chain_uid` and of the gateway's `chain_uid` field becomes `keccak256("scaas.chain-uid.v1" ‖ block 0 hash ‖ uint256(chain id))`; a profile that keeps the raw hash is refused by name (`CHAIN_UID_RAW` for a listed chain, else the lane does not start, with a text that says the pin is the raw block 0 hash) | node operators, verifier operators, consumers that compare the gateway's `chain_uid` with a block 0 they read | take the word from the chain's book or `chain-uids.json` (`python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`); a consumer compares with the derived word, or with the EIP-712 `salt`; a Soroban, Solana, NEAR or Algorand chain profile's `chain_uid` (SDK profiles, and a node profile that sets one) changes too, to NET-ALL-0022's non-EVM word (`deploybook.py chain-uid-family <label> <identity hex>`, the identity as hex of its bytes; an unknown label or a wrong width is refused); so does a Sui, Cosmos, Aptos or GRAM SDK chain profile (BUILT 2026-12-03, plan T7b), which names its identity in `family_params` (Sui `genesis_checkpoint`; Cosmos `genesis` and `initial_height`; Aptos `chain_id`; GRAM `ton`'s `zero_state_root` and `zero_state_file`); a non-EVM SDK chain profile without them is refused |
 | Chain reads per `[[chains]]` table (BUILT, Fable recheck 3, [submit-lanes.md](submit-lanes.md#rpc-failover)): `rpc_timeout_ms` (30 s) bounds each request (reads, each log span, the lane's nonce, fee, send, receipt), `rpc_simulate_timeout_ms` (120 s, unmeasured) each request of a simulation, 0 refused at start; a failover endpoint (the second `rpc_urls` entry onward) is used only on the chain's id and block 0, at or above the head the first endpoint gave, and none of its answers (a revert or a value) makes a job `dead` or an order `invalid` (`FAILOVER_ANSWER`, requeued; 503 at the gateway, DEX intake and cancels); no job goes `dead` on an unread chain or on a failover endpoint's answer, and an expiry is `dead` only after the first endpoint said the op did not land (the three expiry verdicts (`expired before submit`, `expired while stuck; nonce gap-filled`, `expired before inclusion`); a first endpoint's revert stays `dead` by design); a tracked job refused on a failover answer, or a tracked transaction that cannot be read, at a restart makes the node process exit (its supervisor restarts it; every chain and the gateway down meanwhile); `scaas_rpc_failover_answers_total` counts the reads failover endpoints answered (alert `ScaasRpcFailover`); an RPC that caps `eth_getLogs` below 500 blocks is given up for the PQZ log reads | node operators | raise `rpc_simulate_timeout_ms` if a PQZ or Zether simulation's error is the HTTP client's timeout (`simulate: … operation timed out`); repair the first endpoint when `FAILOVER_ANSWER` jobs pile up or the failover counter climbs; pin `chain_uid` so a failover endpoint can be checked while the first is down; list one endpoint with an `eth_getLogs` cap of at least 500 blocks |
 | The PQZ verifier (off-chain) is a separate trust role (BUILT, T48) | whoever a token names as verifier | run `scaas-pqz-verifier` (or another implementation of its contract) apart from the node, its key in its own keystore |
 | Alerts `PqzVerifierProposed`, `PqzVerifierRevoked`; per-token `pqz_last_verdict_at` (BUILT) | operators, wallets | watch a proposal before its `eta`; a revocation freezes the token's confidential balances until a new verifier is set |
@@ -935,25 +935,25 @@ only. **UNAUDITED.**
 | `GovernanceRouter` gained `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` (3f) and `mtxSetProofStore` (3h) (BUILT); its CREATE2 address moved | deployers, node call tables | redeploy the router; the new address in the deployments JSON |
 | PQZ gas pins moved: every `PRECOMPILE` debit carries the empty verdict (480 B, at most +30,720 gas at the EIP-7976 floor); at `n2048-kmax1024` a PQZH op 7 commit-reveal M = 4 without the auditor paid by an `mldsa65` UA no longer fits (M ≤ 3) | relayers quoting PQZ jobs | re-read the figures; the node reads gas from the chain |
 | PQZ debit jobs name `ownTag` (`bytes32` hex) in `args` (BUILT, T63 `39fa296c`); the old shape is `BAD_PAYLOAD: args.args.ownTag: missing` | PQZ job producers | send `ownTag` ([job-api.md](job-api.md#pqz-owntag)); probe a token's release with `proofStore()` (answers from 3h) |
-| A LOG token can hold a large debit under `PROOF_STORE_OVER_LANE_CAP` (BUILT, [NODE-JOB-24](submit-lanes.md#NODE-JOB-24)) until the issuer sets NONE or the job's `validUntil` passes | PQZ job producers, issuers | read the status; it is queued, never `dead` early |
-| PQZ debits, rollovers and prepares name `keyVersion`; the registry's `setPqzKey` / `storePqzPop` take a version (BUILT, T55, [NODE-JOB-23](job-api.md#NODE-JOB-23)) | PQZ job producers, wallets | rotate a key on an operator change or a share holder leaving; in-flight credits to a rotating UA are refused by name (`PQZ_KEY_ROTATION_PENDING`, `PQZ_KEY_ROTATED`) and re-proved; a 60 M chain at `n2816-kmax65536` cannot rotate (spec KV-2) |
-| A new contract kind `service` (BUILT, T79, [NODE-JOB-25](job-api.md#NODE-JOB-25)): `[[chains.services]] address, entries = [{entry, op_type}]` after every key of its `[[chains]]` table (`node.example.toml`); the lane stops on `SERVICE_ENTRIES_MISMATCH`; new `params.max_service_op_bytes` (default 2,048) | node operators, service payers | jobs `{kind: "ua_metatx", op: {entry, contract: "service", token: <service>, args: {op, pullToken, t, auth}}}`; in `t`, `mode` may be a JSON number, every other `uint` a decimal string; new refusals `SERVICE_ENTRIES_MISMATCH`, `SERVICE_PULL_SHAPE` (code 1–4 or `fee nonce`), `SERVICE_TOKEN_MISMATCH`; the gateway takes no service job |
+| A LOG token can hold a large debit under `PROOF_STORE_OVER_LANE_CAP` (BUILT, [NODE-JOB-0024](submit-lanes.md#NODE-JOB-0024)) until the issuer sets NONE or the job's `validUntil` passes | PQZ job producers, issuers | read the status; it is queued, never `dead` early |
+| PQZ debits, rollovers and prepares name `keyVersion`; the registry's `setPqzKey` / `storePqzPop` take a version (BUILT, T55, [NODE-JOB-0023](job-api.md#NODE-JOB-0023)) | PQZ job producers, wallets | rotate a key on an operator change or a share holder leaving; in-flight credits to a rotating UA are refused by name (`PQZ_KEY_ROTATION_PENDING`, `PQZ_KEY_ROTATED`) and re-proved; a 60 M chain at `n2816-kmax65536` cannot rotate (spec KV-2) |
+| A new contract kind `service` (BUILT, T79, [NODE-JOB-0025](job-api.md#NODE-JOB-0025)): `[[chains.services]] address, entries = [{entry, op_type}]` after every key of its `[[chains]]` table (`node.example.toml`); the lane stops on `SERVICE_ENTRIES_MISMATCH`; new `params.max_service_op_bytes` (default 2,048) | node operators, service payers | jobs `{kind: "ua_metatx", op: {entry, contract: "service", token: <service>, args: {op, pullToken, t, auth}}}`; in `t`, `mode` may be a JSON number, every other `uint` a decimal string; new refusals `SERVICE_ENTRIES_MISMATCH`, `SERVICE_PULL_SHAPE` (code 1–4 or `fee nonce`), `SERVICE_TOKEN_MISMATCH`; the gateway takes no service job |
 | `meta.payNo` is a `0x` + 64-hex `bytes32` (absent = 0, none), no longer text (BUILT, plan T83 `ba280ade`): a text `payNo` is `BAD_PAYLOAD: meta.payNo: not 0x-hex`, a short one `not bytes32`; `PAY_NO_TOO_LONG` is gone. New `meta.save` (JSON bool, absent = false; with `payNo` 0 `PAY_META_SHAPE`; inside the commitment, so a differing `save` is `PAY_META_MISMATCH`); `max_pay_meta_bytes` (default 2,048) counts `body` only | pay job producers, ERPs | send `payNo` as `bytes32` (recommended a right-aligned UUIDv7, `clientkeys` `payNoFromUuid`); read the records with `paymentCount(payNo)` / `paymentsOf(payNo, offset, limit)` by `eth_call` (no node API) |
 | `PaymentMeta(bytes32 indexed payId, bytes32 indexed payNo, bool save, uint16 schema, bytes body)` (topic 0 changed); the indexer's `PaymentSettled` row carries `pay_no` as 0x-hex 32 bytes (was text; all zero = none) and a new `meta_save` (BUILT) | feed consumers | change a text `pay_no` column or decode the hex |
 | Pay selectors changed with the `PayMeta` tuple: `mtxPay`, `mtxPayWithPayeeFee`, `payWithFee`, `payWithFeeToUA`, `mtxPayWithTax`, `payWithTax`, `MandateWallet.payUnderMandate`, `mtxPayUnderMandate` (BUILT) | anyone hand-building calldata | build from named fields; the old tuple reaches no function |
-| A taxed pay is the named entry `mtxPayWithTax` on kinds 8–13 (BUILT, T40, T42, [CTR-AS-18](../contracts/asset-suite.md#CTR-AS-18)); a PERCENT payment in flight across a rate change reverts `TaxMismatch(expected, got)`, refused at the simulation by name (a node pre-check from `taxConfig()` is SPECIFIED) | ERPs, issuers | ERPs use AMOUNT; issuers announce a rate change and drain PERCENT queues across its `eta`; the client re-signs a refused job |
-| `UARelayFee` gained `batch` and `nonce` (new typehash, BUILT T38 `e273978e`, [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)): a relay-fee job names `args.batch`, `args.nonce` on the payer's own lane; an old-typehash signature is refused; the router's CREATE2 address moved | relay-fee job producers, deployers | sign the new struct (a lane may be dedicated to relay fees); redeploy the router, the new address in the deployments JSON |
-| Pay lanes are free (BUILT T37 `3740b85e`, [CTR-MTX-31](../contracts/metatx.md#CTR-MTX-31)): the node no longer checks `batch == payLane(entryRef)`, nonce 0 on a pay; one `entryRef` may be paid several times | ERPs, reconcilers | add the amounts of one key; keep `payLane` only as an own convention |
-| An `msig` registered with a KEM key is refused `UAKemHolder` (BUILT, T66a, [CTR-UA-32](../contracts/accounts.md#CTR-UA-32)) | clients on the old builders | register the `msig` without a KEM key; senders seal to each accepted member's own key |
-| A factory creator is a 32-byte UA id (canonical; a native id still in its 20-byte form) in a feed, job field or export (PLANNED: the node decodes no `TokenCreated` / `DexCreated` today, so no node shape moves) | feed consumers | read creators as `bytes32` ids ([CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)) |
+| A taxed pay is the named entry `mtxPayWithTax` on kinds 8–13 (BUILT, T40, T42, [CTR-AS-0018](../contracts/asset-suite.md#CTR-AS-0018)); a PERCENT payment in flight across a rate change reverts `TaxMismatch(expected, got)`, refused at the simulation by name (a node pre-check from `taxConfig()` is SPECIFIED) | ERPs, issuers | ERPs use AMOUNT; issuers announce a rate change and drain PERCENT queues across its `eta`; the client re-signs a refused job |
+| `UARelayFee` gained `batch` and `nonce` (new typehash, BUILT T38 `e273978e`, [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)): a relay-fee job names `args.batch`, `args.nonce` on the payer's own lane; an old-typehash signature is refused; the router's CREATE2 address moved | relay-fee job producers, deployers | sign the new struct (a lane may be dedicated to relay fees); redeploy the router, the new address in the deployments JSON |
+| Pay lanes are free (BUILT T37 `3740b85e`, [CTR-MTX-0031](../contracts/metatx.md#CTR-MTX-0031)): the node no longer checks `batch == payLane(entryRef)`, nonce 0 on a pay; one `entryRef` may be paid several times | ERPs, reconcilers | add the amounts of one key; keep `payLane` only as an own convention |
+| An `msig` registered with a KEM key is refused `UAKemHolder` (BUILT, T66a, [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)) | clients on the old builders | register the `msig` without a KEM key; senders seal to each accepted member's own key |
+| A factory creator is a 32-byte UA id (canonical; a native id still in its 20-byte form) in a feed, job field or export (PLANNED: the node decodes no `TokenCreated` / `DexCreated` today, so no node shape moves) | feed consumers | read creators as `bytes32` ids ([CTR-TOK-0027](../contracts/token-wrappers.md#CTR-TOK-0027)) |
 | The regulated kinds 8–13 and `ComplianceRegistry` (BUILT, T24–T36, [asset-suite §2](../contracts/asset-suite.md#2-regulated-controls)); `TokenConfig` gained field 6 `reg` for every kind (a plain kind sends it zero, else `ConfigFieldForOtherKind(6)`); the plain kinds refuse bits 5–10, 21, 22 with `FeatureInvalidForKind` | token creators, the wizard, deployers | encode `reg` on every kind; deploy the regulated releases and the registry with the release set (deployments JSON `compliance_registry`, `compliance_registry_codehash`) |
 | The `GovernanceRouter` gained the eight control ops `mtxFreeze`, `mtxUnfreeze`, `mtxForceTransfer`, `mtxPause`, `mtxUnpause`, `mtxRecordOrder`, `mtxRevokeOrder`, `mtxOperatorTransfer` (BUILT, T32); the token has no `mtx` twin | issuers, compliance holders, node call tables | relay a holder's control as a router job (`gov_router`), fee 0; a contract holder signs by ERC-1271, an `msig` holder through the registry |
 | Regulated refusals by name at the node and the venue (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`), regulated legs and alerts (BUILT, T35, [regulated legs](#regulated-legs)) | node operators, venues, wallets | set the registry keys for a venue; watch the alerts; use the runbook below |
-| Bit 32 `AUDITOR` on the confidential kinds (BUILT on branch `prefreeze-contracts`, [CTR-GOV-31](../decisions.md#CTR-GOV-31), spec `superpowers/specs/2026-11-17-set-auditor.md` §5.3; the router's `mtxSetAuditorKey` / `mtxSetAuditorUA`, a confirm before `eta` `queued` as `AUDITOR_NOT_READY`, then sent only while its proposal is confirmable, else `dead` `AUDITOR_PROPOSAL_GONE`, the hold kept in the node store's `auditor_hold`: **sign the confirm at `eta`**): a holder replaces the auditor after `max(noticePeriod(), grantDelay)` (0: at once); a transfer proven against the outgoing auditor and mined after the apply is `dead` | token admins, wallets, auditors | watch `AuditorKeyProposed` / `AuditorUAProposed`; to stop a hostile proposal **revoke the holder before `eta`**; **never `disableFeature(32)` after a hostile apply** (it freezes that auditor for good); the way back is a new holder (`grantDelay`) proposing the previous auditor with its consent (`D`); wallets re-prove transfers built before an apply |
-| The node's TLS trust roots (BUILT, branch `node-deps-1128`, [NODE-GEN-17](../decisions.md#node-gen-17--one-rust-app-for-the-daemon-tier)'s Change): webpki-roots 1.0.9 → 1.0.12 drops nine roots and adds none (Buypass Class 2 and Class 3 Root CA, Certigna Root CA, DigiCert Trusted Root G4, emSign ECC Root CA - C3 and - G3, emSign Root CA - C1, QuoVadis Root CA 1 G3 and 3 G3); the node's clients (`scaas_rpc::tls`: rustls, ring, webpki-roots; reqwest 0.12's `rustls-tls` before 2026-11-29) make this bundled list the node's only trust store | node operators | an RPC, gateway, verifier or peer endpoint whose certificate chain ends at one of these roots fails TLS after the upgrade: move it to a certificate under another root |
+| Bit 32 `AUDITOR` on the confidential kinds (BUILT on branch `prefreeze-contracts`, [CTR-GOV-0031](../decisions/CTR-GOV-0031.md), spec `superpowers/specs/2026-11-17-set-auditor.md` §5.3; the router's `mtxSetAuditorKey` / `mtxSetAuditorUA`, a confirm before `eta` `queued` as `AUDITOR_NOT_READY`, then sent only while its proposal is confirmable, else `dead` `AUDITOR_PROPOSAL_GONE`, the hold kept in the node store's `auditor_hold`: **sign the confirm at `eta`**): a holder replaces the auditor after `max(noticePeriod(), grantDelay)` (0: at once); a transfer proven against the outgoing auditor and mined after the apply is `dead` | token admins, wallets, auditors | watch `AuditorKeyProposed` / `AuditorUAProposed`; to stop a hostile proposal **revoke the holder before `eta`**; **never `disableFeature(32)` after a hostile apply** (it freezes that auditor for good); the way back is a new holder (`grantDelay`) proposing the previous auditor with its consent (`D`); wallets re-prove transfers built before an apply |
+| The node's TLS trust roots (BUILT, branch `node-deps-1128`, [NODE-GEN-0017](../decisions/NODE-GEN-0017.md)'s Change): webpki-roots 1.0.9 → 1.0.12 drops nine roots and adds none (Buypass Class 2 and Class 3 Root CA, Certigna Root CA, DigiCert Trusted Root G4, emSign ECC Root CA - C3 and - G3, emSign Root CA - C1, QuoVadis Root CA 1 G3 and 3 G3); the node's clients (`scaas_rpc::tls`: rustls, ring, webpki-roots; reqwest 0.12's `rustls-tls` before 2026-11-29) make this bundled list the node's only trust store | node operators | an RPC, gateway, verifier or peer endpoint whose certificate chain ends at one of these roots fails TLS after the upgrade: move it to a certificate under another root |
 
-**Regulated kinds: emergency runbook** (regulated-kinds spec §3.6, F-06, M-06; [CTR-GOV-09](../decisions.md#ctr-gov-09--delayed-relaxing-and-record-later-with-the-asset-suite),
-[CTR-AS-21](../contracts/asset-suite.md#CTR-AS-21)): who stops what at once, who only after `grantDelay` (≤ 30 d).
+**Regulated kinds: emergency runbook** (regulated-kinds spec §3.6, F-06, M-06; [CTR-GOV-0009](../decisions/CTR-GOV-0009.md),
+[CTR-AS-0021](../contracts/asset-suite.md#CTR-AS-0021)): who stops what at once, who only after `grantDelay` (≤ 30 d).
 
 | Threat | At once | After `grantDelay` |
 |---|---|---|
@@ -961,26 +961,26 @@ only. **UNAUDITED.**
 | Compromised `FORCE` holder | compliance `revokeOrder` of each live record; or owner `revokeRole(10, ·)` of every compliance root; or `disableFeature(RECORD)`; each stops `FORCE` | owner `revokeRole(6)` |
 | Compromised compliance (bit 10) | owner `revokeRole(10, holder)` (not delayed); `FORCE` still needs a frozen subject and the issuer | — |
 | Registry hostile, unavailable or gas-starving | admin `disableFeature(28)` (`KYC`, group 3s) when not locked: two calls with `grantDelay`; `enableFeature(28)` again, at once, once the registry is trusted; a locked bit has no recovery, as disclosed | — |
-| Compromised list holder (bits 8, 9, group 3s, [CTR-AS-31](../contracts/asset-suite.md#CTR-AS-31)) | it denies or unlists any account at once; the bits are never switched off, so relief is a holder's list edit | admin `revokeRole(8 / 9)`, at once (not delayed); a second holder granted ahead avoids the `grantDelay` of a new grant |
+| Compromised list holder (bits 8, 9, group 3s, [CTR-AS-0031](../contracts/asset-suite.md#CTR-AS-0031)) | it denies or unlists any account at once; the bits are never switched off, so relief is a holder's list edit | admin `revokeRole(8 / 9)`, at once (not delayed); a second holder granted ahead avoids the `grantDelay` of a new grant |
 | Before `enableFeature(8)` (an allow list) | list, `ALLOWED`, every party first: the holders, the DEX and its `puller()`, `RelayFeeRouter`, the tax recipient and every fee recipient, wrappers holding the token, the clones and escrows; check the issuer seat (or a granted lister) holds bit 8 (`ListHolderMissing` otherwise). A contract holding a denied or unlisted party's units cannot pay it out until a holder edits the list; a payout to several recipients reverts as a whole when one is blocked | — |
 | Owner proposes a relaxation | `RelaxProposed` is public for `grantDelay`; the node alerts | the proposer confirms in the window |
 | Branch `ua-mtx-fix2-contracts` (BUILT, Fable review D P3-2): the router ops `mtxDeprecateToken`, `mtxDeprecateDex`, `mtxDeprecateRelease`, `mtxSetTokenKindEnabled`, `mtxSetClassKindEnabled` take a named field `chainUid` (the chain's `chain_uid`, signed in the struct; [token-wrappers.md](../contracts/token-wrappers.md#factory)) | router job producers, clients | send `chainUid`; a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead` |
-| Branch `ua-mtx-fix2-contracts` (BUILT, merge of `ua-mtx-fix2-dex`, [CTR-DEX-32](../decisions.md#ctr-dex-32--markets-open-by-default-bit-29-closed_markets-closes-them)): a `mtxCreateDex` job's `args.config` (`ISCaaSDex.DexConfig`) has two more named fields, `features` and `lockedFeatures` (bit 29 `CLOSED_MARKETS`; `"0"` for the default open DEX) | creation job producers, clients | send both fields; a config without them is refused by name (`BAD_PAYLOAD: args.config.features: missing`), never silently `dead` |
-| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-DEX-32](../decisions.md#ctr-dex-32--markets-open-by-default-bit-29-closed_markets-closes-them)): the DEX venue serves every client market of an open DEX (bit 29 `CLOSED_MARKETS` clear, the default), listed or not, and on a closed DEX only the listed pairs; each token's order form is the factory's answer (`versionOf`), no longer the DEX's `tokenKind`; a `FeatureDisabled(29)` of the DEX opens the waiting markets without a restart, with the client's resting orders on them ([NODE-DEX-20](dex-venue.md#NODE-DEX-20)); a market whose check is unread at start is read again each round, not served meanwhile; an unreadable `features()` stops the venue at start (fail closed) | DEX venue operators, market configuration in the client | configure the markets you want served; on a closed DEX `setMarket` them first; an unlisted market of a closed DEX is logged "not served until it opens" |
-| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-GOV-27](../decisions.md#CTR-GOV-27)'s Change): the router ops `mtxTransferAdmin`, `mtxPublishTokenEnv`, `mtxPublishDexEnv`, `mtxPublishClassEnv` take a named field `chainUid` (the target's `chainUid()`: a token's, the DEX's, the factory's, a `ComplianceRegistry`'s), and `mtxSetChainEntries` takes `entries` (a named `ChainEntries` object) and `chainUid`; the direct `transferAdmin(newAdmin, chainUid_)`, the three env publishes, `revokeApproval(key, chainUid_)` and `setChainEntries(entries, chainUid_)` take the word too; a `ComplianceRegistry` is deployed with `(admin, govRouter, chainUid)` | router job producers, clients, deploy scripts | send `chainUid` (and `entries` as one object); a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead`; a direct call with another chain's word reverts `ChainUidMismatch` |
-| Branch `ua-mtx-fix2-contracts` (BUILT, Fable recheck-2 P3-1, [CTR-GOV-27](../decisions.md#CTR-GOV-27)): the router op `mtxRenounceAdmin` takes a named field `chainUid` (the target's `chainUid()`: a token's, the DEX's, the factory's), signed in `UARenounceAdmin`; the direct `renounceAdmin(chainUid_)` and the three release deploys (`…, chainUid_`) take it too | router job producers, clients, deploy scripts | send `chainUid`; a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead`; a direct call with another chain's word reverts `ChainUidMismatch` |
-| Branch `ua-mtx-fix2-contracts` (BUILT, B P3-2, owner 2026-11-12): a `SmartKeyAccount` or `MandateWallet` signer (`from` = the wallet on a token, the DEX, the router, the registry) answers ERC-1271 by ERC-7739 only ([accounts.md CTR-ACC-02](../contracts/accounts.md#erc1271-wrap)); a raw-digest signature fails `MetaTxBadSignature` in simulation and the job goes `dead` | clients signing for a contract wallet | sign `erc7739TypedData(td, wallet)` and send `erc7739Signature(inner, td)` (clientkeys); the account's own entries are unchanged |
-| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-GOV-25](../decisions.md#CTR-GOV-25)): a token created with bit 17 and `rescueTo` 0, and every DEX and puller created with `rescueTo` 0, rescue to the constant dev address `0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: the vault rebuilt with a new first admin; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: the vault rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`) (a `RescueVault`: first rescuer, who receives, the dev EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`; first admin, who only sets the rescuer, the native UA `0xc2c7d325ab26063a7e6b0385a829b97f92902788`, before 2026-12-03 `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`; branch `ua-mtx-rescue-vault`); `rescueTo()` returns it; `RescueOff` is gone | token and DEX creators, indexers | pass a `rescueTo` to keep your own destination; an indexer reading `rescueTo()` sees the constant, never 0, on those contracts |
-| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-MTX-86](../contracts/metatx.md#CTR-MTX-86)): the payee-fee rename. The token entry `mtxPayReceiverFee` is `mtxPayWithPayeeFee` (op `UAPayeeFee`, a new typehash: the payee signs the new struct name), the view `receiverFeeDigest` is `payeeFeeDigest`, the event `UAReceiverFeePaid` is `UAPayeeFeePaid`, the errors `ReceiverFee*` are `PayeeFee*`, the UA purpose `receiver-fee` is `payee-fee` (a new purpose tag: a derived payee signs under it), the job field `receiver_fee` is `payee_fee` | job producers, clients signing the payee's co-signature, indexers | send the op `UAPayeeFee` and the field `payee_fee`; a job with `receiver_fee` is refused by name (`RECEIVER_FEE_REFUSED`), never silently `dead`; a job carrying `payee_fee` is refused `PAYEE_FEE_REFUSED` on every family (the payee fee goes only as the EVM op; the other families have no such entry); an op naming `mtxPayReceiverFee` or `UAReceiverFee` is refused `UNKNOWN_ENTRY`; a co-signature over `UAReceiverFee` or under `receiver-fee` fails `MetaTxBadSignature`; index `UAPayeeFeePaid` (topic `0x99d49c28…`), no longer `UAReceiverFeePaid` |
-| Branch `ua-mtx-fix3-chainuid` (BUILT, owner 2026-11-13, [CTR-GOV-28](../decisions.md#CTR-GOV-28)): the router ops `mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxCancelGrant`, `mtxDisableFeature`, `mtxEnableFeature`, `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier`, `mtxSetVerifierFee`, `mtxSetKycProvider`, `mtxSetCompliance` and (owner 2026-11-13, second ruling) `mtxRenounceRole` take a named field `chainUid` (the target's `chainUid()`: a token's, the DEX's, a `ComplianceRegistry`'s), the last op field, signed in the struct (thirteen new typehashes); the direct `grantRole`, `renounceRole`, `setGrant`, `cancelGrant`, `revokeRole`, `disableFeature`, `enableFeature`, `pqzSetVerifier`, `pqzCancelVerifier`, `pqzRevokeVerifier`, `setVerifierFee`, `setKycProvider` and `setCompliance` take a trailing `chainUid_` | router job producers, clients, deploy scripts, admins and role holders calling directly | send `chainUid`; a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead`; a direct call with another chain's word reverts `ChainUidMismatch`; a signature over the old struct fails `MetaTxBadSignature` |
-| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; owner 2026-11-13, [CTR-GOV-28](../decisions.md#CTR-GOV-28)'s Change): 25 more router ops take a named field `chainUid` (the target's `chainUid()`), the last op field, signed in the struct: the 24 holder ops (`mtxMint`, `mtxMintToUA`, `mtxDisableWrap`, the three rate ops, `mtxSetWrapMember`, the eight regulated controls, the two list writes, the two tax setters, `mtxSetProofStore`, the DEX's four) and `mtxSetWrapLimits` ([job-api.md](job-api.md#holder-chain-word)); every direct entry of a role holder (and the admin's `setWrapLimits`) takes a trailing `chainUid_` | router job producers, clients, role-holder contracts (an issuer's minter contract, a rate-admin timelock, a guardian, a Safe), deploy scripts | send `chainUid`; a job without it is `BAD_PAYLOAD: args.chainUid: missing`, never silently `dead`; old calldata on a router is `CALL_TARGET_REFUSED`; rebuild a role-holder contract against the new ABI and have it read `chainUid()` ([integration.md](../integration.md#holder-chain-word)); a holder's direct call with another chain's word reverts `ChainUidMismatch` |
-| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; [CTR-GOV-29](../decisions.md#CTR-GOV-29), [CTR-GOV-30](../decisions.md#CTR-GOV-30)): a `mtxCreateToken` job's `args.config` has two more named fields, `roles.burner` (`bytes32`) and `maxWrapSupply` (`uint256`, after `maxSupply`); the `TokenConfig` encoding moved for every kind | token creators, the wizard, `create` job producers | send both (0 = none); a job of the old shape is refused by name (`BAD_PAYLOAD: args.config.roles.burner: missing`, `…maxWrapSupply: missing`), never filled with a default |
-| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; [CTR-GOV-30](../decisions.md#CTR-GOV-30)): new router ops `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (fee mode `NONE`); with a non-zero `grantDelay` the first landed op is a **proposal** (`MaxSupplyProposed` / `MaxWrapSupplyProposed`, `eta`), the same op again in `[eta, eta + grantDelay]` applies (`…Set`); a send past the window proposes again | admins of wrapped tokens, operators reading `landed` | read the event, not `landed`; supply-cap verdicts ([submit-lanes.md](submit-lanes.md#supply-cap-verdicts)): a wrap or a mint above a cap and a setter before its `eta` or under a floor wait `queued` (`SUPPLY_CAP_REFUSED`) until they land, expire or reach the attempt cap |
-| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; [CTR-GOV-29](../decisions.md#CTR-GOV-29)): on a `BURNER` token `mtxBurn` is role-checked; a burner's spent window waits `queued` (`GRANT_WINDOW_REFUSED`, also a minter's `mtxMint` / `mtxMintToUA`), every other grant refusal of the job's own subject is `dead` by name | burn job producers, issuers | grant the burner, or widen its window; this is a node rule change: before the round a mint whose window was spent went `dead` |
-| Branch `ua-rs-sign` (BUILT on the lane `2064e707d`, [NODE-JOB-29](job-api.md#NODE-JOB-29); UNAUDITED): a `register` job of an ML-DSA key (0x0130 / 0x0131 / 0x0134) on a registry without the ML-DSA precompile makes the lane send the key's `cacheExpandedKey` parts first (1 / 2 / 3 transactions of 40–48 M gas each, paid by the lane, explicit limit estimate × 1.05 within the block); the `register` waits `queued` under `UA_KEY_NOT_CACHED` until every part landed, `dead` only for the part's own revert or the chain's limit. T21 (owner 2026-11-16): a `register` whose `pop` the node's off-chain check refuses is `dead` as `UA_REGISTER_POP_REFUSED` and gets no part; the parts stop at `breaker.call_budget_pct` of `gas_budget_per_hour` (default 50, the `call` share; the parts in flight count at gas limit × max fee until their receipt, a named `cacheExpandedKey` job is admitted the same way, T21 L81); the lane sends parts only with `max_gas_per_tx` ≥ the part's estimate × 1.05, otherwise (or over the RPC's gas cap) the `register` waits `UA_KEY_NOT_CACHED: part <n> over this lane's cap` for another sender; each part has a `~node` job row in the store, tracked after a restart, live beside a gap-fill until a receipt settles it (T21 L80); the new plain row `cacheExpandedKey {kind, pk, part}` (PERMISSIONLESS) takes a consumer's own part jobs, wrong `kind` / `pk` length / `part` refused `BAD_PAYLOAD` by name | node operators, registration producers | budget the lane's gas for the parts (spend breaker and its `call_budget_pct`, NET-EVM-11); set `max_gas_per_tx` ≥ 50 M on a lane that should send parts; read `UA_KEY_NOT_CACHED` as waiting, not failed; no job shape is removed |
-| Branch `multi-gen-verify` (BUILT, plan 2026-11-19-registry-verify-only-kinds Task 16, [CTR-UA-65](../contracts/accounts.md#CTR-UA-65); UNAUDITED): **config shape change**. `ua_registries = ["0x…", …]` (every generation of the `UARegistry` line, any order) replaces `ua_registry`, which is refused by name at load; `ua_registries` on a non-EVM family is refused. At start the node reads each entry's `chainUid()`, `generation()`, `predecessor()`, `kindEnabled(0x0142)`, `txGasCap()` and does not start on `UA_LINE_CHAIN_UID` (another chain), `UA_LINE_ROOT` (not exactly one generation 1 with predecessor 0), `UA_LINE_GAP` (a predecessor no entry, generations not consecutive), `UA_LINE_FORK` (two entries on one predecessor, an entry twice), `UA_LINE_DEPTH` (more than 16). A registry job sent to the wrong generation is `dead` before sending: `UA_VERIFY_ONLY` (a registration or `cacheExpandedKey` off `kindHome(kind)`), `UA_WRONG_GENERATION` (`setKemKey` / `acceptMembership` / `updateMsig` off `holderOf(ua)`, a PQZ write off `pqzHomeOf(ua)`); each names its target. NODE-JOB-29: `UA_KEY_NOT_CACHED` names the holding generation (`holderOf(ua)`) where the parts belong, the job stays `queued`; a part the holder refuses (`UAKeyCache`) is `dead` `UA_KEY_NOT_CACHEABLE`. A derived subject's job is sent with its simulated limit up to the line's `txGasCap()`; a `UAVerifyGas` simulation, or a receipt that reverted `UAVerifyGas` at the gas it was sent with, waits `queued` `UA_VERIFY_GAS`, never `dead`. The indexer reads every generation (`UARegistered`, not ingested) and the PQZ key-version events of every generation that enables `0x0142`; a `pqz-mlwe` key hash proven for two UAs of the line marks the second `UAPqzPopStored` row `alert` with `pqz_key_owned_twice` (in memory: a hash proven before a restart is not seen) | node operators, registry job producers | list every generation in `ua_registries` (the deploy book's line); send a registration to `kindHome(kind)`, a key write to `holderOf(ua)`, a PQZ write to `pqzHomeOf(ua)`; watch `pqz_key_owned_twice` alerts |
+| Branch `ua-mtx-fix2-contracts` (BUILT, merge of `ua-mtx-fix2-dex`, [CTR-DEX-0032](../decisions/CTR-DEX-0032.md)): a `mtxCreateDex` job's `args.config` (`ISCaaSDex.DexConfig`) has two more named fields, `features` and `lockedFeatures` (bit 29 `CLOSED_MARKETS`; `"0"` for the default open DEX) | creation job producers, clients | send both fields; a config without them is refused by name (`BAD_PAYLOAD: args.config.features: missing`), never silently `dead` |
+| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-DEX-0032](../decisions/CTR-DEX-0032.md)): the DEX venue serves every client market of an open DEX (bit 29 `CLOSED_MARKETS` clear, the default), listed or not, and on a closed DEX only the listed pairs; each token's order form is the factory's answer (`versionOf`), no longer the DEX's `tokenKind`; a `FeatureDisabled(29)` of the DEX opens the waiting markets without a restart, with the client's resting orders on them ([NODE-DEX-0020](dex-venue.md#NODE-DEX-0020)); a market whose check is unread at start is read again each round, not served meanwhile; an unreadable `features()` stops the venue at start (fail closed) | DEX venue operators, market configuration in the client | configure the markets you want served; on a closed DEX `setMarket` them first; an unlisted market of a closed DEX is logged "not served until it opens" |
+| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-GOV-0027](../decisions/CTR-GOV-0027.md)'s Change): the router ops `mtxTransferAdmin`, `mtxPublishTokenEnv`, `mtxPublishDexEnv`, `mtxPublishClassEnv` take a named field `chainUid` (the target's `chainUid()`: a token's, the DEX's, the factory's, a `ComplianceRegistry`'s), and `mtxSetChainEntries` takes `entries` (a named `ChainEntries` object) and `chainUid`; the direct `transferAdmin(newAdmin, chainUid_)`, the three env publishes, `revokeApproval(key, chainUid_)` and `setChainEntries(entries, chainUid_)` take the word too; a `ComplianceRegistry` is deployed with `(admin, govRouter, chainUid)` | router job producers, clients, deploy scripts | send `chainUid` (and `entries` as one object); a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead`; a direct call with another chain's word reverts `ChainUidMismatch` |
+| Branch `ua-mtx-fix2-contracts` (BUILT, Fable recheck-2 P3-1, [CTR-GOV-0027](../decisions/CTR-GOV-0027.md)): the router op `mtxRenounceAdmin` takes a named field `chainUid` (the target's `chainUid()`: a token's, the DEX's, the factory's), signed in `UARenounceAdmin`; the direct `renounceAdmin(chainUid_)` and the three release deploys (`…, chainUid_`) take it too | router job producers, clients, deploy scripts | send `chainUid`; a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead`; a direct call with another chain's word reverts `ChainUidMismatch` |
+| Branch `ua-mtx-fix2-contracts` (BUILT, B P3-2, owner 2026-11-12): a `SmartKeyAccount` or `MandateWallet` signer (`from` = the wallet on a token, the DEX, the router, the registry) answers ERC-1271 by ERC-7739 only ([accounts.md CTR-ACC-0002](../contracts/accounts.md#erc1271-wrap)); a raw-digest signature fails `MetaTxBadSignature` in simulation and the job goes `dead` | clients signing for a contract wallet | sign `erc7739TypedData(td, wallet)` and send `erc7739Signature(inner, td)` (clientkeys); the account's own entries are unchanged |
+| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-GOV-0025](../decisions/CTR-GOV-0025.md)): a token created with bit 17 and `rescueTo` 0, and every DEX and puller created with `rescueTo` 0, rescue to the constant dev address `0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: the vault rebuilt with a new first admin; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: the vault rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`) (a `RescueVault`: first rescuer, who receives, the dev EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`; first admin, who only sets the rescuer, the native UA `0xc2c7d325ab26063a7e6b0385a829b97f92902788`, before 2026-12-03 `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`; branch `ua-mtx-rescue-vault`); `rescueTo()` returns it; `RescueOff` is gone | token and DEX creators, indexers | pass a `rescueTo` to keep your own destination; an indexer reading `rescueTo()` sees the constant, never 0, on those contracts |
+| Branch `ua-mtx-fix2-contracts` (BUILT, owner 2026-11-12, [CTR-MTX-0086](../contracts/metatx.md#CTR-MTX-0086)): the payee-fee rename. The token entry `mtxPayReceiverFee` is `mtxPayWithPayeeFee` (op `UAPayeeFee`, a new typehash: the payee signs the new struct name), the view `receiverFeeDigest` is `payeeFeeDigest`, the event `UAReceiverFeePaid` is `UAPayeeFeePaid`, the errors `ReceiverFee*` are `PayeeFee*`, the UA purpose `receiver-fee` is `payee-fee` (a new purpose tag: a derived payee signs under it), the job field `receiver_fee` is `payee_fee` | job producers, clients signing the payee's co-signature, indexers | send the op `UAPayeeFee` and the field `payee_fee`; a job with `receiver_fee` is refused by name (`RECEIVER_FEE_REFUSED`), never silently `dead`; a job carrying `payee_fee` is refused `PAYEE_FEE_REFUSED` on every family (the payee fee goes only as the EVM op; the other families have no such entry); an op naming `mtxPayReceiverFee` or `UAReceiverFee` is refused `UNKNOWN_ENTRY`; a co-signature over `UAReceiverFee` or under `receiver-fee` fails `MetaTxBadSignature`; index `UAPayeeFeePaid` (topic `0x99d49c28…`), no longer `UAReceiverFeePaid` |
+| Branch `ua-mtx-fix3-chainuid` (BUILT, owner 2026-11-13, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)): the router ops `mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxCancelGrant`, `mtxDisableFeature`, `mtxEnableFeature`, `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier`, `mtxSetVerifierFee`, `mtxSetKycProvider`, `mtxSetCompliance` and (owner 2026-11-13, second ruling) `mtxRenounceRole` take a named field `chainUid` (the target's `chainUid()`: a token's, the DEX's, a `ComplianceRegistry`'s), the last op field, signed in the struct (thirteen new typehashes); the direct `grantRole`, `renounceRole`, `setGrant`, `cancelGrant`, `revokeRole`, `disableFeature`, `enableFeature`, `pqzSetVerifier`, `pqzCancelVerifier`, `pqzRevokeVerifier`, `setVerifierFee`, `setKycProvider` and `setCompliance` take a trailing `chainUid_` | router job producers, clients, deploy scripts, admins and role holders calling directly | send `chainUid`; a job without it is refused by name (`BAD_PAYLOAD` on the missing field), never silently `dead`; a direct call with another chain's word reverts `ChainUidMismatch`; a signature over the old struct fails `MetaTxBadSignature` |
+| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; owner 2026-11-13, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change): 25 more router ops take a named field `chainUid` (the target's `chainUid()`), the last op field, signed in the struct: the 24 holder ops (`mtxMint`, `mtxMintToUA`, `mtxDisableWrap`, the three rate ops, `mtxSetWrapMember`, the eight regulated controls, the two list writes, the two tax setters, `mtxSetProofStore`, the DEX's four) and `mtxSetWrapLimits` ([job-api.md](job-api.md#holder-chain-word)); every direct entry of a role holder (and the admin's `setWrapLimits`) takes a trailing `chainUid_` | router job producers, clients, role-holder contracts (an issuer's minter contract, a rate-admin timelock, a guardian, a Safe), deploy scripts | send `chainUid`; a job without it is `BAD_PAYLOAD: args.chainUid: missing`, never silently `dead`; old calldata on a router is `CALL_TARGET_REFUSED`; rebuild a role-holder contract against the new ABI and have it read `chainUid()` ([integration.md](../integration.md#holder-chain-word)); a holder's direct call with another chain's word reverts `ChainUidMismatch` |
+| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; [CTR-GOV-0029](../decisions/CTR-GOV-0029.md), [CTR-GOV-0030](../decisions/CTR-GOV-0030.md)): a `mtxCreateToken` job's `args.config` has two more named fields, `roles.burner` (`bytes32`) and `maxWrapSupply` (`uint256`, after `maxSupply`); the `TokenConfig` encoding moved for every kind | token creators, the wizard, `create` job producers | send both (0 = none); a job of the old shape is refused by name (`BAD_PAYLOAD: args.config.roles.burner: missing`, `…maxWrapSupply: missing`), never filled with a default |
+| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; [CTR-GOV-0030](../decisions/CTR-GOV-0030.md)): new router ops `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (fee mode `NONE`); with a non-zero `grantDelay` the first landed op is a **proposal** (`MaxSupplyProposed` / `MaxWrapSupplyProposed`, `eta`), the same op again in `[eta, eta + grantDelay]` applies (`…Set`); a send past the window proposes again | admins of wrapped tokens, operators reading `landed` | read the event, not `landed`; supply-cap verdicts ([submit-lanes.md](submit-lanes.md#supply-cap-verdicts)): a wrap or a mint above a cap and a setter before its `eta` or under a floor wait `queued` (`SUPPLY_CAP_REFUSED`) until they land, expire or reach the attempt cap |
+| Branch `burner-wrap-caps` (BUILT, build 3zb + 3zc; [CTR-GOV-0029](../decisions/CTR-GOV-0029.md)): on a `BURNER` token `mtxBurn` is role-checked; a burner's spent window waits `queued` (`GRANT_WINDOW_REFUSED`, also a minter's `mtxMint` / `mtxMintToUA`), every other grant refusal of the job's own subject is `dead` by name | burn job producers, issuers | grant the burner, or widen its window; this is a node rule change: before the round a mint whose window was spent went `dead` |
+| Branch `ua-rs-sign` (BUILT on the lane `2064e707d`, [NODE-JOB-0029](job-api.md#NODE-JOB-0029); UNAUDITED): a `register` job of an ML-DSA key (0x0130 / 0x0131 / 0x0134) on a registry without the ML-DSA precompile makes the lane send the key's `cacheExpandedKey` parts first (1 / 2 / 3 transactions of 40–48 M gas each, paid by the lane, explicit limit estimate × 1.05 within the block); the `register` waits `queued` under `UA_KEY_NOT_CACHED` until every part landed, `dead` only for the part's own revert or the chain's limit. T21 (owner 2026-11-16): a `register` whose `pop` the node's off-chain check refuses is `dead` as `UA_REGISTER_POP_REFUSED` and gets no part; the parts stop at `breaker.call_budget_pct` of `gas_budget_per_hour` (default 50, the `call` share; the parts in flight count at gas limit × max fee until their receipt, a named `cacheExpandedKey` job is admitted the same way, T21 L81); the lane sends parts only with `max_gas_per_tx` ≥ the part's estimate × 1.05, otherwise (or over the RPC's gas cap) the `register` waits `UA_KEY_NOT_CACHED: part <n> over this lane's cap` for another sender; each part has a `~node` job row in the store, tracked after a restart, live beside a gap-fill until a receipt settles it (T21 L80); the new plain row `cacheExpandedKey {kind, pk, part}` (PERMISSIONLESS) takes a consumer's own part jobs, wrong `kind` / `pk` length / `part` refused `BAD_PAYLOAD` by name | node operators, registration producers | budget the lane's gas for the parts (spend breaker and its `call_budget_pct`, NET-EVM-0011); set `max_gas_per_tx` ≥ 50 M on a lane that should send parts; read `UA_KEY_NOT_CACHED` as waiting, not failed; no job shape is removed |
+| Branch `multi-gen-verify` (BUILT, plan 2026-11-19-registry-verify-only-kinds Task 16, [CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065); UNAUDITED): **config shape change**. `ua_registries = ["0x…", …]` (every generation of the `UARegistry` line, any order) replaces `ua_registry`, which is refused by name at load; `ua_registries` on a non-EVM family is refused. At start the node reads each entry's `chainUid()`, `generation()`, `predecessor()`, `kindEnabled(0x0142)`, `txGasCap()` and does not start on `UA_LINE_CHAIN_UID` (another chain), `UA_LINE_ROOT` (not exactly one generation 1 with predecessor 0), `UA_LINE_GAP` (a predecessor no entry, generations not consecutive), `UA_LINE_FORK` (two entries on one predecessor, an entry twice), `UA_LINE_DEPTH` (more than 16). A registry job sent to the wrong generation is `dead` before sending: `UA_VERIFY_ONLY` (a registration or `cacheExpandedKey` off `kindHome(kind)`), `UA_WRONG_GENERATION` (`setKemKey` / `acceptMembership` / `updateMsig` off `holderOf(ua)`, a PQZ write off `pqzHomeOf(ua)`); each names its target. NODE-JOB-0029: `UA_KEY_NOT_CACHED` names the holding generation (`holderOf(ua)`) where the parts belong, the job stays `queued`; a part the holder refuses (`UAKeyCache`) is `dead` `UA_KEY_NOT_CACHEABLE`. A derived subject's job is sent with its simulated limit up to the line's `txGasCap()`; a `UAVerifyGas` simulation, or a receipt that reverted `UAVerifyGas` at the gas it was sent with, waits `queued` `UA_VERIFY_GAS`, never `dead`. The indexer reads every generation (`UARegistered`, not ingested) and the PQZ key-version events of every generation that enables `0x0142`; a `pqz-mlwe` key hash proven for two UAs of the line marks the second `UAPqzPopStored` row `alert` with `pqz_key_owned_twice` (in memory: a hash proven before a restart is not seen) | node operators, registry job producers | list every generation in `ua_registries` (the deploy book's line); send a registration to `kindHome(kind)`, a key write to `holderOf(ua)`, a PQZ write to `pqzHomeOf(ua)`; watch `pqz_key_owned_twice` alerts |
 
-<a id="supply-caps"></a>**Lowering a supply cap** (BUILT, build 3zb + 3zc; [CTR-GOV-30](../decisions.md#CTR-GOV-30),
+<a id="supply-caps"></a>**Lowering a supply cap** (BUILT, build 3zb + 3zc; [CTR-GOV-0030](../decisions/CTR-GOV-0030.md),
 [supply caps](../contracts/token-wrappers.md#supply-caps)). A pending lower `maxSupply` or `maxWrapSupply` binds nothing before
 its apply (owner O4), and its floors are checked at the apply: anyone who wraps above the pending value before `eta` and holds
 through the window makes the apply revert (`MaxSupplyBelowSupply` / `MaxWrapSupplyBelowWrapped`), and the minter's mint does the
@@ -992,7 +992,7 @@ its own value and replaces it, restarting the clock. Before proposing another va
 
 | Token | At once |
 |---|---|
-| a hybrid with bit 25 `WRAP_LIMIT` | a token-wide wrap limit (tightening the wrap side applies at once, [CTR-TOK-31](../contracts/token-wrappers.md#CTR-TOK-31)) |
+| a hybrid with bit 25 `WRAP_LIMIT` | a token-wide wrap limit (tightening the wrap side applies at once, [CTR-TOK-0031](../contracts/token-wrappers.md#CTR-TOK-0031)) |
 | a hybrid with bit 26 `WRAP_LIST` | turn the wrapper list on (applies at once) |
 | a hybrid with a minter | `revokeRole(1, minter, chainUid_)` or narrow its grant (at once), or `disableFeature(1, chainUid_)` |
 | any wrapped kind with bit 4 `WRAP_DISABLEABLE` | the guardian's `disableWrap(u, reason, chainUid_)` of a leg: one-way; a pure wrap has no bits 25 / 26, so this is its only answer |

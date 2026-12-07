@@ -52,7 +52,7 @@ contract MlDsaExpanded {
     }
 }
 
-/// T-GAS for the PQ kinds (accounts.md CTR-UA-23): execution gas of one `verify` call (the registry's capped
+/// T-GAS for the PQ kinds (accounts.md CTR-UA-0023): execution gas of one `verify` call (the registry's capped
 /// `staticcall`), valid signature; SLH-DSA also at its worst case. `forge test --match-contract PqGasTest -vv` prints the
 /// numbers. Budget on EIP-7825 chains: `UA_VERIFY_BUDGET` = 12,000,000; a PQ kind is enabled where its cap is ≤ 75 % =
 /// 9,000,000 (owner 2026-11-15; 66 % by the ruling of 2026-10-31, ~50 % before). The bounds are the values measured on 2026-10-12 (solc 0.8.37, osaka) plus ~10 %.
@@ -227,7 +227,7 @@ contract PqGasTest is Test {
         }
     }
 
-    /// P6c / F-2 (accounts.md CTR-UA-23; `mldsa87` owner 2026-11-15): the registry's expanded-key cache. Gas of each
+    /// P6c / F-2 (accounts.md CTR-UA-0023; `mldsa87` owner 2026-11-15): the registry's expanded-key cache. Gas of each
     /// `expandedKeyPart` (each part transaction's regular gas against 2^24 is `UARegistryPq.t.sol`'s) and of `verifyCached` over
     /// the worst accepting input of the level (`_cands`): the least working gas, cold pointers, of the most expensive inputs, plus
     /// 30,000 is at most the kind's cap without a precompile (`DeployBase`'s `CAP_MLDSA44` / `65` / `87`; ≤ 75 % of 12 M).

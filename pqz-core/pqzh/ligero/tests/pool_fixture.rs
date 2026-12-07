@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pool::fixture` (test-hooks; pqz-pool L0 Task 16): every one of PQP-41's 31 variants under both matrices has an
+//! `pool::fixture` (test-hooks; pqz-pool L0 Task 16): every one of PQP-0041's 31 variants under both matrices has an
 //! honest case the honest prover proves and the verifier accepts, its statement of the variant's length. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 

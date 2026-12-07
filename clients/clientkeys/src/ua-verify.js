@@ -2,7 +2,7 @@
 // `verify(kind, keyData, msg, sig, pop)` per derived kind (any throw is a refusal), the native EOA rule `nativeOk`, and the
 // client's re-check of a portable record (`verifyRegistration`, `verifyKemRecord`, `verifyPqzKeyRecord`; UA8-D24, C14): the
 // rules of ua-rs `ua_portable::check_*` on the noble verifiers, the same rows and errors. Not in ua.js, which the signer bundles load:
-// nothing here reaches them. The group kinds 0x0110–0x0113 are checked by `ua-group.js` (ARCH-POS-18), as the registry checks them.
+// nothing here reaches them. The group kinds 0x0110–0x0113 are checked by `ua-group.js` (ARCH-POS-0018), as the registry checks them.
 import { p256 } from "@noble/curves/nist.js";
 import { secp256k1, schnorr } from "@noble/curves/secp256k1.js";
 import { bn254 } from "@noble/curves/bn254.js";
@@ -56,7 +56,7 @@ export function clientDataOk(cd, challenge) {
   return s[after] === "}" ? after + 1 === n : s[after] === "," && s[n - 1] === "}";
 }
 /** `[authenticatorData, clientDataJSON]` only if `blob` is their canonical `abi.encode(authenticatorData, clientDataJSON,
- *  r, s)` (owner 2026-10-30, CTR-UA-33 C; WebAuthnP256Verifier._fields): heads 0x80 and 0xa0 + pad32(len a), each field
+ *  r, s)` (owner 2026-10-30, CTR-UA-0033 C; WebAuthnP256Verifier._fields): heads 0x80 and 0xa0 + pad32(len a), each field
  *  its length word ‖ data ‖ zero padding, no trailing bytes; else null. */
 export function webauthnFields(blob) {
   const n = blob.length;
@@ -231,12 +231,12 @@ export function encodeMemberSigs(slots) {
 const toBytes = (v) => (v instanceof Uint8Array ? v : fromHex(v));
 /** `abi.encode(InnerSig[])`: what `UAMemberSig` carries for an `msig` slot. */
 export const encodeInnerSigs = (members) => concatBytes(word(32), list(members.map(innerSig)));
-/** The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37, owner 2026-11-03): an `msig` slot's
+/** The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037, owner 2026-11-03): an `msig` slot's
  *  stored bytes are `abi.encode(InnerSig[])`, canonical, at most 16; a signing slot's its `sig`. */
 export function replayedMemberSig(keyData, index, stored) {
   const m = ua.msigStructure(keyData).members[index] ?? refuse("UAUnauthorized", `slot ${index}`);
   if (m.kind !== 0x0120) return { index, members: [], sig: toBytes(stored) };
-  // CTR-UA-74: the list followed by the member's version tag, which comes back as `sig` (ua-rs `replayed_member_sig`)
+  // CTR-UA-0074: the list followed by the member's version tag, which comes back as `sig` (ua-rs `replayed_member_sig`)
   const [b, tag] = splitStoredTag(stored);
   if (tagVersion(tag) === null) refuse("UAUnauthorized", `slot ${index}`);
   const members = attempt(() => {
@@ -304,7 +304,7 @@ export const memberKeys = (d, members) =>
       (m.kind !== 0x0120 || ua.msigStructure(r.keyData).members.every((x) => x.kind !== 0x0120));
     return ok ? r.keyData : refuse("UAMemberUnknown", m.id);
   });
-/** CTR-UA-74 step 2 (ua-rs `tag_version`): the version a tag names: empty → 0n, exactly 8 bytes → that big-endian `uint64`, ≥ 1; any
+/** CTR-UA-0074 step 2 (ua-rs `tag_version`): the version a tag names: empty → 0n, exactly 8 bytes → that big-endian `uint64`, ≥ 1; any
  *  other length or 8 zero bytes: null (a lying read). */
 export const tagVersion = (tag) => {
   const b = toBytes(tag ?? "0x");
@@ -319,9 +319,9 @@ export const splitStoredTag = (stored) => {
   return b.length % 32 === 8 ? [b.subarray(0, b.length - 8), b.subarray(b.length - 8)] : [b, new Uint8Array(0)];
 };
 const ALL = (1n << 256n) - 1n;
-/** CTR-UA-74 (ua-rs `MsigAt`, `Cx::at`): an `msig` record answers `{ kind, keyData, versions }`: `keyData` the first structure
+/** CTR-UA-0074 (ua-rs `MsigAt`, `Cx::at`): an `msig` record answers `{ kind, keyData, versions }`: `keyData` the first structure
  *  (`registrationOf`; the id is its hash, checked here), `versions` `[{ version, msig, enabled }]` what the reader holds of `msigAt(id,
- *  version)` for versions ≥ 1 (the CTR-UA-09 bytes, every slot, and the `enabled` word); the highest one is the current structure
+ *  version)` for versions ≥ 1 (the CTR-UA-0009 bytes, every slot, and the `enabled` word); the highest one is the current structure
  *  (`msigOf`, `msigStateOf`); none: never updated. `{ d, en, version }` of version `v` (null: the current one): version 0 is the first
  *  structure, every slot (the id commits to it, an answer for it is never read); a version ≥ 1 the reader does not hold, or threshold
  *  0: null. */
@@ -356,8 +356,8 @@ const innerOf = (members) => (id) => {
   const r = members(id);
   return r && (r.kind === 0x0120 ? enabledOnly(msigAt(r, null)) : r.keyData);
 };
-/** The accepted bits a verdict reads (CTR-UA-37), `accepted(id, index)` → `msigStateOf(id).accepted` bit `index` of the target registry
- *  (permanent; each check masks it by the `enabled` word of the version it reads, CTR-UA-74 step 4). `slot`: a bit the
+/** The accepted bits a verdict reads (CTR-UA-0037), `accepted(id, index)` → `msigStateOf(id).accepted` bit `index` of the target registry
+ *  (permanent; each check masks it by the `enabled` word of the version it reads, CTR-UA-0074 step 4). `slot`: a bit the
  *  registry always reads (an inner `msig`'s, a pop exempting only its own record's; every bit of `requireAuthorized`); with no `accepted` it is
  *  marked unchecked, and `verdict` turns a pass into `UANotVerifiable`, never an acceptance. `record`: a record's own bits outside its pop
  *  (`setKemKey`, `setPqzKey`), read when `accepted` comes, else the chain's state as before nesting. */
@@ -404,7 +404,7 @@ function signatureOk(kind, d, id, purpose, digest, sig, members, a, eligible = d
   );
 }
 /** One member's slot: a derived member under `member` over `md`, an `evm-eoa` member over `digest` itself, no list on either; an `msig`
- *  member by its own list over its structure at the version its `sig` names (CTR-UA-74, step 5), minimal, each leaf one level down an
+ *  member by its own list over its structure at the version its `sig` names (CTR-UA-0074, step 5), minimal, each leaf one level down an
  *  accepted and enabled slot of it (`a.slot`) over `innerDigest(id, md)`, `digest` the same; throws for a native member nothing here can
  *  check. */
 function slotOk(m, key, digest, md, s, members, a) {
@@ -452,7 +452,7 @@ export function verifyRegistration({ kind, keyData, attrs, pop, pqzPop }, member
   verdict(signatureOk(kind, keyData, id, ua.POP_V2_TAG, digest, pop, members, a), a, "UAPoP");
 }
 /** The record of `row.ua`, read through `members`: the row itself names no key data. An `msig` at the version `tag` names
- *  (CTR-UA-74; `undefined`: the current one, for an acceptance): `keyData` that structure, `eligible` its enabled slots, `en` its
+ *  (CTR-UA-0074; `undefined`: the current one, for an acceptance): `keyData` that structure, `eligible` its enabled slots, `en` its
  *  `enabled` word; a tag that names nothing the reader holds: refused. */
 function recordOf(row, members, tag) {
   const r = members(row.ua);
@@ -463,7 +463,7 @@ function recordOf(row, members, tag) {
   return { kind: r.kind, keyData: t.d, eligible: enabledOnly(t), en: t.en };
 }
 /** A registry record's stored signature of `row.ua` (`pqzKeySigOf`, the scoped key's): an `msig`'s `MemberSig[]` and its trailing tag
- *  (CTR-UA-74, ua-rs `stored_of`), a single key's bytes whole. */
+ *  (CTR-UA-0074, ua-rs `stored_of`), a single key's bytes whole. */
 function storedOf(row, members) {
   const r = members(row.ua);
   if (r?.kind !== 0x0120) return { ...recordOf(row, members, "0x"), raw: row.sig };
@@ -475,7 +475,7 @@ function storedOf(row, members) {
  *  `sig`: a hex string (a single key's signature) or `{ signature, members }` (the kept `UASig` without key data). Throws `UAError`. */
 export function verifyPortable(row, members, accepted) {
   const s = typeof row.sig === "string" ? { signature: row.sig, members: "0x" } : row.sig;
-  // CTR-UA-74: an `msig`'s `signature` is its version tag (the reader rule)
+  // CTR-UA-0074: an `msig`'s `signature` is its version tag (the reader rule)
   const isMsig = members(row.ua)?.kind === 0x0120;
   const { kind, keyData, eligible, en } = recordOf(row, members, isMsig ? s.signature : "0x");
   const raw = kind === 0x0120 ? s.members : s.signature;
@@ -489,7 +489,7 @@ export function verifyPortable(row, members, accepted) {
     row.ua,
   );
 }
-/** CTR-UA-74 step 6 (ua-rs `named_versions`): every `[msig, version]` a portable record's signature `sig` of `id` names: the signer's own
+/** CTR-UA-0074 step 6 (ua-rs `named_versions`): every `[msig, version]` a portable record's signature `sig` of `id` names: the signer's own
  *  tag (`signature`) and each signing `msig` member slot's (`sig`, the slot read in the signer's structure at that version), `version` a
  *  `BigInt`; none for a single key. Throws `UAUnauthorized` for a tag or a slot that names nothing the reader holds (a record a check
  *  refuses). What a reader holds along a chain of records: no version below one seen before. */
@@ -511,8 +511,8 @@ export function namedVersions(id, sig, members) {
   }
   return out;
 }
-/** An acceptance `{ ua, index, sig, members }` as `acceptMembership` checks it, without its state (ua-rs `check_membership`, CTR-UA-37): what
- *  a client runs on the bytes of a slot a relayer attested (Soroban `membership_sig_of`, CTR-UA-34 rule 4). `members`: an `msig` member's list. */
+/** An acceptance `{ ua, index, sig, members }` as `acceptMembership` checks it, without its state (ua-rs `check_membership`, CTR-UA-0037): what
+ *  a client runs on the bytes of a slot a relayer attested (Soroban `membership_sig_of`, CTR-UA-0034 rule 4). `members`: an `msig` member's list. */
 export function verifyMembership(row, members, accepted) {
   const { kind, keyData } = recordOf(row, members, undefined);
   const m = kind === 0x0120 ? ua.msigStructure(keyData).members[row.index] : undefined;
@@ -551,7 +551,7 @@ export function verifyKemRecord(row, members, accepted) {
 }
 /** A PQZ key record row `{ ua, pqzKey, pqzPopHash, sig }` as `setPqzKey` checks it, without its state (ua-rs
  *  `check_pqz_key_record`: a key already set is the chain's `UAPqzKeySet`). `sig` as `pqzKeySigOf` keeps it: an `msig`'s `MemberSig[]`
- *  followed by its version tag (CTR-UA-74), judged at that version. */
+ *  followed by its version tag (CTR-UA-0074), judged at that version. */
 export function verifyPqzKeyRecord(row, members, accepted) {
   const { kind, keyData, eligible, en, raw } = storedOf(row, members);
   const { recordDigest } = ua.pqzKeyRecordMessage(kind, {
@@ -590,10 +590,10 @@ export function verifyPqzKeyVersionRecord(row, members, accepted) {
   );
 }
 /** A scoped PQZ key record row `{ ua, scope, chainUid, version, pqzKey, pqzPopHash, openKem, validUntilBlock, sig }` as `setPqzScopedKey`
- *  (K3-3, CTR-UA-43) checks it, without its state (ua-rs `check_pqz_scoped_key_record_current`: the expiry against the block, the
+ *  (K3-0003, CTR-UA-0043) checks it, without its state (ua-rs `check_pqz_scoped_key_record_current`: the expiry against the block, the
  *  sequence, `pqzKeyUsed`, the scope's `pqzOpening` and the opening key's form are the chain's): a holder, no `msig` at scope 0 (ruling 9),
  *  the proof hash, `sig` over `pqzScopedKeyRecordDigest`. `scope` the token (zero: class 2, else 3), `openKem` the opening `kemPk` (`0x`:
- *  none). An updated `msig` is judged by the version its stored signature's tag names (CTR-UA-74, `members` answering `versions`). */
+ *  none). An updated `msig` is judged by the version its stored signature's tag names (CTR-UA-0074, `members` answering `versions`). */
 export function verifyPqzScopedKeyRecord(row, members, accepted) {
   const { kind, keyData, eligible, en, raw } = storedOf(row, members);
   const shared = toBytes(row.scope).every((b) => b === 0);
@@ -623,7 +623,7 @@ export function verifyPqzScopedKeyRecord(row, members, accepted) {
     row.ua,
   );
 }
-/** An `msig` row `{ ua, purposeTag, digest, signature, sig }` (`sig` = `abi.encode(MemberSig[])`, `signature` the tag, CTR-UA-74) as
+/** An `msig` row `{ ua, purposeTag, digest, signature, sig }` (`sig` = `abi.encode(MemberSig[])`, `signature` the tag, CTR-UA-0074) as
  *  `requireAuthorized(ua, purposeTag, digest, UASig{0x, signature, members})` checks it (UARegistry `_msig`, ua-rs `check_authorization`): at
  *  both levels strictly increasing accepted slots that stop at the threshold, no minimal rule, no eligibility; an `msig` slot by its list
  *  one level down over `innerDigest(id, md)`, its `sig` that member's tag; a
@@ -647,7 +647,7 @@ function authOk(id, d, en, md, slots, members, domain, a) {
     if (acc >= threshold || s.index < next || !m || !a.slot(id, s.index) || !isOn(en, s.index)) return false;
     next = s.index + 1;
     const list = s.members ?? [];
-    const t = m.kind === 0x0120 ? tagged(members, m.id, s.sig) : null; // CTR-UA-74: `sig` the member's tag
+    const t = m.kind === 0x0120 ? tagged(members, m.id, s.sig) : null; // CTR-UA-0074: `sig` the member's tag
     const ok =
       m.kind === 0x0120 // `lift`: the inner slots carry no list, so a third level has nothing to sign with
         ? !!t &&

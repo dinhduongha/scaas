@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The PQZ anonymity pool's hash and derivations in JS (pqz-pool L0 Task 17; core spec PQP-10, PQP-11; contract spec
-// PQP-5, PQP-6), over BigInt. The hash's constants are the generator's (pqz-core/params/sets/gen_pool_hash.py), read from
+// The PQZ anonymity pool's hash and derivations in JS (pqz-pool L0 Task 17; core spec PQP-0010, PQP-0011; contract spec
+// PQP-0005, PQP-0006), over BigInt. The hash's constants are the generator's (pqz-core/params/sets/gen_pool_hash.py), read from
 // a hash row file smartcontracts/vectors/pqz-pool/<set>/hash-<matrix>.json (its `constants`, controller call on Task 17:
 // one generator, every language reads the same rows); nothing is derived here. UNAUDITED.
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -30,7 +30,7 @@ const modulus = (q) => {
   if (q < 2n || q >= 1n << 64n) throw new RangeError("pqz-pool: q outside [2, 2^64)");
   return q;
 };
-/// the tree depth of every pool (PQP-7)
+/// the tree depth of every pool (PQP-0007)
 const DEPTH = 32;
 
 /// the pool hash of one hash row file (`hashJson`: the parsed hash-<matrix>.json): `{ q, permute, compress, capacity,
@@ -47,7 +47,7 @@ export function poolHash(hashJson) {
   const iv = c.IV.map(big);
   if (rcFull.length !== rf || rcPart.length !== hashJson.rp) throw new Error("pqz-pool: round counts");
   // review group 11 (Codex C-9 / X-3, Fable C-2): the shapes and values Rust and Solidity take; a word outside [0, q)
-  // is refused, never reduced (PQP-40, PQP-8: one canonical value)
+  // is refused, never reduced (PQP-0040, PQP-0008: one canonical value)
   const words = (v, n, what) => {
     if (!Array.isArray(v) || (n !== undefined && v.length !== n)) throw new RangeError(`pqz-pool: ${what}: ${n} words`);
     // Array.from visits a hole (undefined: refused), where map / forEach skip it (L0+L1 review cx C-3)
@@ -105,7 +105,7 @@ export function poolHash(hashJson) {
 }
 
 /// field words from keccak256(seed ‖ be64(ctr)), ctr from 0: 8-byte big-endian words masked to the bit length of
-/// q - 1, accepted below q (the spike's `expand`, PQP-5 and PQP-6's method)
+/// q - 1, accepted below q (the spike's `expand`, PQP-0005 and PQP-0006's method)
 export function expand(seed, n, q) {
   q = modulus(q);
   // the largest use is a sink key of N <= 2816 coefficients; the bound keeps a bad count from running away (E-11)
@@ -122,13 +122,13 @@ export function expand(seed, n, q) {
   return out;
 }
 
-/// π (PQP-6): six words of keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid(32) ‖ token(20) ‖ be64(ctr))
+/// π (PQP-0006): six words of keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid(32) ‖ token(20) ‖ be64(ctr))
 export function poolDom(chainUid, token, q) {
   if (chainUid.length !== 32 || token.length !== 20) throw new Error("pqz-pool: chainUid 32 bytes, token 20 bytes");
   return expand(concat(utf8ToBytes("SCAAS-POOL-DOM-V0"), chainUid, token), 6, q);
 }
 
-/// the sink key's public seed (PQP-5): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(bytes(setName))))
+/// the sink key's public seed (PQP-0005): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(bytes(setName))))
 export function sinkSeed(chainUid, setName) {
   if (chainUid.length !== 32) throw new Error("pqz-pool: chainUid 32 bytes");
   const s = utf8ToBytes("SCAAS-PQZ-POOL-SINK-V1");
@@ -141,7 +141,7 @@ export function sinkSeed(chainUid, setName) {
   return keccak_256(concat(head, chainUid, keccak_256(utf8ToBytes(setName)), len, data));
 }
 
-/// `pk_pool` (PQP-5): `n` coefficients expanded from the seed
+/// `pk_pool` (PQP-0005): `n` coefficients expanded from the seed
 export function sinkKey(seed, n, q) {
   return expand(seed, n, q);
 }
@@ -215,7 +215,7 @@ export function checkHashRows(kat) {
   };
   kat.tree.roots.forEach((want, k) => eq(root(kat.tree.leaves.slice(0, k)), want) || bad.push(`tree root ${k}`));
   eq(z[kat.tree.depth], kat.tree.emptyRoot) || bad.push("empty root");
-  // PQP-7 (L0 review V-13): the last index 2^32 - 1 with a full frontier; the first invalid 2^32, TreeFull
+  // PQP-0007 (L0 review V-13): the last index 2^32 - 1 with a full frontier; the first invalid 2^32, TreeFull
   const { last, firstInvalid: inv } = kat.index;
   const lastOk =
     last.idx === 2 ** DEPTH - 1 &&
@@ -230,7 +230,7 @@ export function checkHashRows(kat) {
   return bad;
 }
 
-/// PQP-109's type strings, verbatim (`D` and `G` written out where the table names them): every client takes them from
+/// PQP-0109's type strings, verbatim (`D` and `G` written out where the table names them): every client takes them from
 /// here and the vectors, never its own
 export const POOL_TYPES = Object.freeze({
   UAPqzPoolDepositHidden:
@@ -281,7 +281,7 @@ export const ctxOf = (name, value) => poolHashStruct(name, value);
 export const POOL_DEPOSIT_TAG = hex(keccak_256(utf8ToBytes("SCAAS-PQZ-POOL-DEPOSIT-V1")));
 export const EMPTY_DELIVERY = Object.freeze({ kemScheme: 0, kemCt: "0x", sealed: "0x", creatorMemo: "0x" });
 
-/// step 1's `memoHash` word (PQP-20): `keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))`
+/// step 1's `memoHash` word (PQP-0020): `keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))`
 export function foldMemoHash(m1, commitment, delivery) {
   const d = keccak_256(
     abiEncode(
@@ -299,7 +299,7 @@ export function foldMemoHash(m1, commitment, delivery) {
   );
 }
 
-/// `POOL_SINK` (PQP-5): the reserved id step 1's transfer names as `toUA`
+/// `POOL_SINK` (PQP-0005): the reserved id step 1's transfer names as `toUA`
 export const POOL_SINK = hex(keccak_256(utf8ToBytes("scaas.pqz.pool.sink.v1")));
 /// the pool entries' EIP-712 domain: the PQZ token's salted one
 export const POOL_DOMAIN_NAME = "SCaaS PqzToken";

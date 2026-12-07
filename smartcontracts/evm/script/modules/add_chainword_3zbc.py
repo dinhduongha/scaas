@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §3.5, §3.6, §3.8, §3.9; CTR-GOV-28 Change, CTR-GOV-30): in
+"""Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §3.5, §3.6, §3.8, §3.9; CTR-GOV-0028 Change, CTR-GOV-0030): in
 `entries.json`, every role holder's direct entry (24 on the token kinds; the DEX's four are hand-written stubs) and
 `setWrapLimits` gain a trailing `bytes32 chainUid_`; the wrapped kinds gain `setMaxSupply`, `setMaxWrapSupply` and the
 views `maxWrapSupply`, `totalWrapped`, `reserveValue`, `pendingSupplyCaps` in module W. Idempotent. Selectors by

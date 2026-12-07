@@ -116,7 +116,7 @@ public static unsafe partial class PqzNative
     [LibraryImport("pqz_ffi")]
     private static partial nint pqz_pool_rows(byte* output, nuint cap);
 
-    /// <summary>The library's pool length table (<c>pqz_pool_rows</c>, PQP-51): one 37-byte row
+    /// <summary>The library's pool length table (<c>pqz_pool_rows</c>, PQP-0051): one 37-byte row
     /// <c>u8(op) ‖ id ‖ be32(stmtLen)</c> per row; empty at a set without a pool. A missing symbol or a size the second
     /// call does not confirm throws (the start-up check's PQZ-REFUSE).</summary>
     public static PoolRow[] PoolRows()

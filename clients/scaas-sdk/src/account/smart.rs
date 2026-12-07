@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `SmartKeyAccount` (spec §7; plan T13; CTR-ACC-01, CTR-ACC-03, CTR-ACC-10): its counterfactual address by `scaas-ua`, and its
+//! `SmartKeyAccount` (spec §7; plan T13; CTR-ACC-0001, CTR-ACC-0003, CTR-ACC-0010): its counterfactual address by `scaas-ua`, and its
 //! own entries `AddKey`, `RemoveKey`, `RotateKey`, `SetGuardian`, `CancelRecovery`, `CancelNonce` and `Execute`, each signed by
 //! one of the account's keys (`from` is the account itself) in its domain (`SCaaS SmartKeyAccount`, read from the contract's
 //! `eip712Domain()` and held to the chain profile), then quoted and submitted as every operation (`Op::quote`, `Op::submit`; §13).
@@ -99,7 +99,7 @@ pub enum SmartCall {
         to: String,
         amount: String,
     },
-    /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+    /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
     InitiateRecovery {
         account: String,
         key: SubjectKeyArgs,
@@ -114,7 +114,7 @@ pub enum SmartCall {
 }
 
 /// The counterfactual address of the `SmartKeyAccount` of `first_key` and `guardian` (`0x` + 40 hex; zero: none) deployed by
-/// `factory` as a clone of `implementation` (CTR-ACC-01; `scaas-ua` `account_salt`, `account_address`).
+/// `factory` as a clone of `implementation` (CTR-ACC-0001; `scaas-ua` `account_salt`, `account_address`).
 pub fn smart_account_address(
     factory: &str,
     implementation: &str,
@@ -284,7 +284,7 @@ impl Account {
             .await
     }
 
-    /// `AddKey` (CTR-ACC-10): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+    /// `AddKey` (CTR-ACC-0010): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
     pub async fn prepare_smart_add_key(
         &self,
         op: SmartOp,
@@ -464,7 +464,7 @@ impl Account {
     }
 
     /// The deploy of the `SmartKeyAccount` of `first_key` and `guardian` (the zero address: none) by `factory`'s
-    /// `deploy(firstKey, guardian)` (CTR-ACC-01), at [`smart_account_address`]'s address: a native send of `key` (an EVM key)
+    /// `deploy(firstKey, guardian)` (CTR-ACC-0001), at [`smart_account_address`]'s address: a native send of `key` (an EVM key)
     /// quoted for review; `Wallet::submit_native_send` sends it. Errors as `Wallet::prepare_native_send` (a reverting call:
     /// its simulation's error).
     pub async fn prepare_smart_deploy(
@@ -485,7 +485,7 @@ impl Account {
         self.direct(key, chain, factory, data).await
     }
 
-    /// `completeRecovery(new_key)` on `account` (CTR-ACC-03): anyone's call once `RECOVERY_DELAY` (two days) has passed since
+    /// `completeRecovery(new_key)` on `account` (CTR-ACC-0003): anyone's call once `RECOVERY_DELAY` (two days) has passed since
     /// the guardian's `initiateRecovery(new_key)`; a native send of `key` quoted for review (before the delay its simulation
     /// reverts and the quote fails).
     pub async fn prepare_complete_recovery(
@@ -520,7 +520,7 @@ impl Account {
         self.sdk.wallet().prepare_native_send(send).await
     }
 
-    /// The guardian's recovery of `account` (CTR-ACC-03): `op` names the guardian `SmartKeyAccount` and its key; its `Execute`
+    /// The guardian's recovery of `account` (CTR-ACC-0003): `op` names the guardian `SmartKeyAccount` and its key; its `Execute`
     /// of the decoded `initiateRecovery(new_key)` on `account`. `completeRecovery(new_key)` may follow after `RECOVERY_DELAY`
     /// (two days), by anyone; the account's own `CancelRecovery` stops it.
     pub async fn prepare_initiate_recovery(

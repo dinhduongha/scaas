@@ -41,7 +41,7 @@ oversize = []
 # test entry points (test_mutate, the `testkit` module: kat_dump, keys_kat, the oracle tests); with `c-oracle` also
 # the C core's PQZ_TEST_HOOKS (pqz_test_mutate). Not in a production build.
 test-hooks = ["hazmat"]
-# CLI-UAL-42 (owner 2026-11-06; core L0 review M7): the raw decryption `decrypt_raw`, `decrypt_raw_win`, `dec`,
+# CLI-UAL-0042 (owner 2026-11-06; core L0 review M7): the raw decryption `decrypt_raw`, `decrypt_raw_win`, `dec`,
 # `dec_win` (digits and noise) are `pub` only with it; pqz-ffi enables it for its own backend (the self-test, its
 # `dec`), which is `pub` only under pqz-ffi's own `hazmat`. A test and research feature otherwise.
 hazmat = []

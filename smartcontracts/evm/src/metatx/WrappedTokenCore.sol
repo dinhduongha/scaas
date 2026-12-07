@@ -16,13 +16,13 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Kind `WRAPPED` (CTR-TOK-21): a wrapper of 1–8 legs, each an ERC-20 or the native coin (CTR-TOK-26), at
+/// @title Kind `WRAPPED` (CTR-TOK-0021): a wrapper of 1–8 legs, each an ERC-20 or the native coin (CTR-TOK-0026), at
 ///        per-leg rates `num/den`, with internal per-leg reserves; the logic is in `WrappedLib`.
-/// @notice Any-of (CTR-TOK-07): wrap one chosen leg, unwrap into one chosen leg, bounded by that leg's reserve. The
+/// @notice Any-of (CTR-TOK-0007): wrap one chosen leg, unwrap into one chosen leg, bounded by that leg's reserve. The
 ///         single-asset ABI (`wrap(amount)`, `unwrap(amount, recipient[, minOut])`) works only with exactly one leg
-///         (`UnderlyingRequired`). Flags (CTR-TOK-22): `PAYABLE`, `RATE_ADJUSTABLE` (role rateAdmin, a contract:
+///         (`UnderlyingRequired`). Flags (CTR-TOK-0022): `PAYABLE`, `RATE_ADJUSTABLE` (role rateAdmin, a contract:
 ///         timelocked rate changes), `WRAP_DISABLEABLE` (role guardian: one-way `disableWrap`). Built by
-///         `OpenFactory.createToken` (CTR-TOK-25) from `legs` and `rate`; `initialSupply`, `initialHolder`, `conf`
+///         `OpenFactory.createToken` (CTR-TOK-0025) from `legs` and `rate`; `initialSupply`, `initialHolder`, `conf`
 ///         must be empty.
 abstract contract WrappedTokenCore is MetaTokenBase {
     uint256 public constant RATE_WINDOW = WrappedLib.RATE_WINDOW;
@@ -98,7 +98,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return _wrap(WrappedLib.indexOf(u), amount, 0);
     }
 
-    /// @notice `wrap(u, amount)` minted into the registered SIGNING UA `to` (CTR-UA-28), the receiver checked first.
+    /// @notice `wrap(u, amount)` minted into the registered SIGNING UA `to` (CTR-UA-0028), the receiver checked first.
     ///         Address allowlist `ABSOLUTE`: relayed, the native leg reverts (no coin in a self-call).
     function _wrapToUABody(address u, uint256 amount, bytes32 to) internal returns (uint256) {
         _requireDerivedReceiver(to);
@@ -121,7 +121,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return _unwrap(WrappedLib.indexOf(u), wrapped, recipient, minOut);
     }
 
-    /// @notice `unwrap(u, …)` paid into `to` in leg `u`'s UA ledger (CTR-UA-28): burns from the subject (a native, or a
+    /// @notice `unwrap(u, …)` paid into `to` in leg `u`'s UA ledger (CTR-UA-0028): burns from the subject (a native, or a
     ///         UA through `UA_POOL` under `mtxExecute`) before the one outside call, the leg's `transferToUA`.
     function _unwrapToUABody(address u, uint256 wrapped, bytes32 to, uint256 minOut)
         internal
@@ -208,7 +208,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return _namedUA(UA_UNWRAP_TO_UA_TYPEHASH, SEL_UNWRAP_TO_UA, e, abi.encode(u, wrapped, to, minOut), auth);
     }
 
-    /// @notice Signature wrap of a SCaaS underlying by a `UAWrapOrder` (CTR-TOK-20, UA-5b; ua-mtx-merge R39: today's
+    /// @notice Signature wrap of a SCaaS underlying by a `UAWrapOrder` (CTR-TOK-0020, UA-5b; ua-mtx-merge R39: today's
     ///         `uaWrapOrder` under this name): the underlying's `mtxTrade` checks the holder (a derived id under purpose
     ///         `trade`, a native id itself); `minted − fee` goes to `o.destination` (0 ⇒ `o.from`) — a derived id by
     ///         `_uaMint` (registered SIGNING), a native one by `_mint` — and `fee` to the submitter. Not allowlisted: a
@@ -255,17 +255,17 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         emit IWrappedToken.Unwrapped(from, u, recipient, burned, out);
     }
 
-    // ------------------------------------------------------------------ the hybrid's issuer (spec §5.2, CTR-GOV-12)
+    // ------------------------------------------------------------------ the hybrid's issuer (spec §5.2, CTR-GOV-0012)
 
     /// @notice `MINTABLE` and the `minter` role, under `maxSupply`, into a public balance; no reserve moves. Never
-    ///         allowlisted, as `NormalToken.mint`. The holder's chain word first (CTR-GOV-28 Change).
+    ///         allowlisted, as `NormalToken.mint`. The holder's chain word first (CTR-GOV-0028 Change).
     function _mintBody(address to, uint256 amount, bytes32 chainUid_) internal {
         GovernanceUse.use(GovernanceBits.MINTABLE, _holderOnChain(GovernanceBits.MINTABLE, chainUid_), amount);
         WrappedLib.checkMint(totalSupply(), amount);
         _mint(to, amount);
     }
 
-    /// @notice `mint` into the registered SIGNING UA `to` (CTR-UA-28), its public UA balance.
+    /// @notice `mint` into the registered SIGNING UA `to` (CTR-UA-0028), its public UA balance.
     function _mintToUABody(bytes32 to, uint256 amount, bytes32 chainUid_) internal {
         GovernanceUse.use(GovernanceBits.MINTABLE, _holderOnChain(GovernanceBits.MINTABLE, chainUid_), amount);
         WrappedLib.checkMint(totalSupply(), amount);
@@ -279,7 +279,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
 
     // ------------------------------------------------------------------ roles: guardian, rate admin
 
-    /// @dev CTR-GOV-28 Change: each holder's entry names the chain word (`_holderOnChain`), checked before the library.
+    /// @dev CTR-GOV-0028 Change: each holder's entry names the chain word (`_holderOnChain`), checked before the library.
     function _disableWrapBody(address u, bytes32 reason, bytes32 chainUid_) internal {
         WrappedLib.disableWrap(u, reason, _holderOnChain(GovernanceBits.WRAP_DISABLEABLE, chainUid_));
     }
@@ -296,7 +296,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         WrappedLib.executeRate(_holderOnChain(GovernanceBits.RATE_ADJUSTABLE, chainUid_), totalSupply());
     }
 
-    /// @notice `disableFeature(RATE_ADJUSTABLE)` also cancels a pending rate change (CTR-TOK-06), once the disable applied;
+    /// @notice `disableFeature(RATE_ADJUSTABLE)` also cancels a pending rate change (CTR-TOK-0006), once the disable applied;
     ///         bits 25-27 are refused while a control under them is on (group 3l, `_wrapControlsOff`).
     function _disableFeatureBody(uint8 bit) internal virtual override {
         _wrapControlsOff(bit);
@@ -319,7 +319,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
     }
 
     /// @notice The admin's limits (spec §6), the subject from the router (`_govSubject`): the admin, then the chain word
-    ///         (CTR-GOV-28, round 3zc O5), before any write and before the library's own checks.
+    ///         (CTR-GOV-0028, round 3zc O5), before any write and before the library's own checks.
     function _setWrapLimitsBody(
         IWrappedToken.WrapLegLimits[] calldata legs,
         bool netUnwrap,
@@ -335,9 +335,9 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         WrappedLib.setWrapMember(account, canWrap, canUnwrap, _holderOnChain(GovernanceBits.WRAP_LIST, chainUid_));
     }
 
-    // ------------------------------------------------------------------ the supply caps (round 3zc, CTR-GOV-30)
+    // ------------------------------------------------------------------ the supply caps (round 3zc, CTR-GOV-0030)
 
-    /// @notice The admin, then the chain word (CTR-GOV-28), before any write; then `WrappedLib`'s bit 31, shape, delay and
+    /// @notice The admin, then the chain word (CTR-GOV-0028), before any write; then `WrappedLib`'s bit 31, shape, delay and
     ///         floors.
     function _setMaxSupplyBody(uint256 newMaxSupply, bytes32 chainUid_) internal {
         WrappedLib.setMaxSupply(newMaxSupply, _adminOnChain(chainUid_), totalSupply());
@@ -389,11 +389,11 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return WrappedLib.wrapQuotaTotal(u);
     }
 
-    // ------------------------------------------------------------------ allowlist (CTR-MTX-19)
+    // ------------------------------------------------------------------ allowlist (CTR-MTX-0019)
 
     /// @notice `cancelNonce` (base); `wrap(uint256)`, `wrap(address,uint256)`, `addReserve` `ABSOLUTE` (fee from the
     ///         minted units or the caller's balance); `unwrap(uint256,address,uint256)` `AMOUNT(0)`,
-    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-12); UA-5a (CTR-UA-28)
+    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-0012); UA-5a (CTR-UA-0028)
     ///         `wrapToUA` `ABSOLUTE`, `unwrapToUA` `AMOUNT(1)`. The two-argument `unwrap` is not listed (same intent,
     ///         second digest, no `minOut`).
     function _mtxSelectorsBody()
@@ -416,7 +416,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         (s[7], c[7], a[7]) = (SEL_UNWRAP_TO_UA, FEE_CLASS_AMOUNT, 1);
     }
 
-    /// @notice The UA allowlist (CTR-UA-26): the two `unwrap`s with `minOut` and `unwrapToUA` (a derived signer burns
+    /// @notice The UA allowlist (CTR-UA-0026): the two `unwrap`s with `minOut` and `unwrapToUA` (a derived signer burns
     ///         its UA balance).
     function _uaAllowed(bytes4 sel) internal view virtual override returns (bool) {
         return sel == SEL_UNWRAP_MIN || sel == SEL_UNWRAP_LEG || sel == SEL_UNWRAP_TO_UA;
@@ -468,7 +468,7 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return WrappedLib.$().maxSupply;
     }
 
-    /// @notice `(⌊amount·q⌋, ⌈minted/q⌉)`: a wrap pulls `used`, the rest stays with the sender (CTR-TOK-04 Change); when
+    /// @notice `(⌊amount·q⌋, ⌈minted/q⌉)`: a wrap pulls `used`, the rest stays with the sender (CTR-TOK-0004 Change); when
     ///         `num` does not divide `minted·den`, less than one raw unit per wrap stays in the reserve.
     ///         Ignores fee-on-transfer (assumes `received == amount`).
     function _previewWrapBody(address u, uint256 amount) internal view returns (uint256 minted, uint256 used) {

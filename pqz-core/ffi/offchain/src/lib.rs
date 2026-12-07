@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pqz-offchain`: the off-chain verifier's entry (three-key spec K3-4; UNAUDITED). See `Cargo.toml` for why it is a
+//! `pqz-offchain`: the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED). See `Cargo.toml` for why it is a
 //! crate of its own.
 
 use std::panic::catch_unwind;
@@ -7,7 +7,7 @@ use std::panic::catch_unwind;
 use pqz_ffi::stmt::{Stmt, PQZL_SPLIT_ID};
 use pqz_ffi::{decode, pqzh, pqzl, NodeFault, PQZH_ID, PQZL_ID};
 
-/// op 13's answer (PQP-51), for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-52): pqz-ffi's
+/// op 13's answer (PQP-0051), for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0052): pqz-ffi's
 /// `selftest::pool_digest`, the zero word at a set without a pool; a failing fixed computation is `Err(NodeFault)`
 /// (L0 review group 6), never a panic
 pub use pqz_ffi::selftest::pool_digest as pool_selftest_digest;
@@ -17,7 +17,7 @@ pub use pqz_ffi::selftest::pool_digest as pool_selftest_digest;
 /// (`pqz_stmt::decode_input`, which ties the split forms to PQZL_SPLIT_ID and the others to their ids), same verifiers:
 /// PQZL_ID and PQZL_SPLIT_ID to the specialised PQZL verifier, PQZH_ID to Ligero, a pool statement (ops 8-12, 14; the
 /// pool ids are not OFFCHAIN-only, so the precompile's answer) to the one pool verify `pqz_ffi::pool::verify` after the
-/// decoder's pre-checks (pqz-pool L1 Task 23, PQP-50). `Ok(true)` only for a canonical input
+/// decoder's pre-checks (pqz-pool L1 Task 23, PQP-0050). `Ok(true)` only for a canonical input
 /// whose proof verifies; anything undecodable, op 6 or an unknown id is `Ok(false)`; a fault of this node is
 /// `Err(NodeFault)`, never an invalid input. A panic in the decode / verify logic (input-caused) is caught: `Ok(false)`.
 pub fn verify_offchain(input: &[u8]) -> Result<bool, NodeFault> {

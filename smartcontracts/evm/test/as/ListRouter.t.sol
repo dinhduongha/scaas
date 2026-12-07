@@ -99,7 +99,7 @@ contract ListRouterTest is ListFixture {
         );
     }
 
-    /// @dev The target's chain word after `on` (CTR-GOV-28), read from its clone code.
+    /// @dev The target's chain word after `on` (CTR-GOV-0028), read from its clone code.
     function _listCd(
         bool allow,
         MetaTxLib.UAEnvelope memory e,
@@ -121,7 +121,7 @@ contract ListRouterTest is ListFixture {
         );
     }
 
-    /// `u` the target's chain word, the op's last field (CTR-GOV-28).
+    /// `u` the target's chain word, the op's last field (CTR-GOV-0028).
     function _enableCd(MetaTxLib.UAEnvelope memory e, address target, uint8 bit, bytes32 u, IUARegistry.UASig memory a)
         internal
         pure
@@ -186,7 +186,7 @@ contract ListRouterTest is ListFixture {
         assertEq(_listMatrix(false), 6);
     }
 
-    /// B3: `UAEnableFeature`: `target`, `bit`, `chainUid` (CTR-GOV-28: a sibling's word signed reaches the token, which
+    /// B3: `UAEnableFeature`: `target`, `bit`, `chainUid` (CTR-GOV-0028: a sibling's word signed reaches the token, which
     /// refuses it by name).
     function test_binding_EnableFeature() public {
         string memory ty = string.concat("UAEnableFeature(bytes32 from,address target,uint8 bit,bytes32 chainUid", TAIL);

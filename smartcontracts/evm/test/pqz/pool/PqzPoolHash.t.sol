@@ -6,8 +6,8 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {PqzPoolPermMds} from "../../../src/pqz/pool/PqzPoolPermMds.sol";
 import {PqzPoolPermP2} from "../../../src/pqz/pool/PqzPoolPermP2.sol";
 
-/// The pool hash's Solidity permutations (PQP-10; pqz-pool L0 Task 3) against the generator's hash rows of the build's
-/// set (smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json, PQP-119 row 1); at a set without the pool hash
+/// The pool hash's Solidity permutations (PQP-0010; pqz-pool L0 Task 3) against the generator's hash rows of the build's
+/// set (smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json, PQP-0119 row 1); at a set without the pool hash
 /// (n2816-kmax65536) both refuse with PoolUnsupportedSet(). UNAUDITED.
 contract PqzPoolHashTest is Test {
     function permuteMds(uint256[16] memory s) external pure returns (uint256[16] memory) {

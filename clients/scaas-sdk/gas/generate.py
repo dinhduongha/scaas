@@ -258,7 +258,7 @@ INPUTS = "clients/scaas-sdk/gas/inputs.json"
 
 
 def line_rows(inputs, m, src):
-    """The registry line's verify rows (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65), from the input list's
+    """The registry line's verify rows (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065), from the input list's
     `verify_line` (figures of its forge test's run log, typed into the input list): per signer kind and depth d (1..), a
     `precompile` and a `fallback` row, the kind's verify delta plus the line's figure at d less the holder's own check; per
     depth a `write` row (W1), the delta plus d times the dearest step between two depths of the write path's figures. Each

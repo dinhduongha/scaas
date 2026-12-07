@@ -69,7 +69,7 @@
   <rect x="272" y="514" width="42" height="16" rx="8" fill="#dafbe1"/><text class="chip" x="293" y="526" text-anchor="middle" fill="#1a7f37">BUILT</text>
   <rect x="490" y="450" width="440" height="88" rx="8" fill="#ffffff" stroke="#7c3aed"/>
   <text class="b" x="502" y="472">Universal Account, PQ key</text><text class="s" x="502" y="491">mldsa44 · mldsa65 · fndsa512, through the</text>
-  <text class="s" x="502" y="507">UA ledger in the token base (CTR-UA-18, CTR-UA-23)</text>
+  <text class="s" x="502" y="507">UA ledger in the token base (CTR-UA-0018, CTR-UA-0023)</text>
   <rect x="502" y="514" width="70" height="16" rx="8" fill="#ddf4ff"/><text class="chip" x="537" y="526" text-anchor="middle" fill="#0969da">SPECIFIED</text><text class="s" x="578" y="526">not built</text>
   <rect x="24" y="568" width="42" height="16" rx="8" fill="#dafbe1"/><text class="chip" x="45" y="580" text-anchor="middle" fill="#1a7f37">BUILT</text>
   <text class="lab" x="74" y="580">in the code today</text>

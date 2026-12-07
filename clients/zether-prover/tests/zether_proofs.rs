@@ -1050,7 +1050,7 @@ fn multi_negatives_bls12_381() {
     multi_negatives::<Bls12381>();
 }
 
-/// CTR-ZTH-30: `s` depends on the chain (K1: a re-created chain keeps chainId and the CREATE2 token address), the
+/// CTR-ZTH-0030: `s` depends on the chain (K1: a re-created chain keeps chainId and the CREATE2 token address), the
 /// salt (a retry at the same counter), the token, the sender, the counter and the key — and on nothing else: not on
 /// the amounts, the recipients, the fee or the binding (so the sender rebuilds it from its key and chain data alone).
 #[test]
@@ -1091,8 +1091,8 @@ fn s_inputs() {
     assert_eq!(derive_s::<Bls12381>(&x, &h, &ua, &salt), base, "chainId, accSeq, fee, beneficiary, binding, the header fields are not inputs (the salt argument is)");
 }
 
-/// CTR-ZTH-50: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
-#[cfg(feature = "hazmat")] // `open_memo` is `pub` only there (ARCH-POS-13, L0 M10)
+/// CTR-ZTH-0050: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
+#[cfg(feature = "hazmat")] // `open_memo` is `pub` only there (ARCH-POS-0013, L0 M10)
 #[test]
 fn memo_roundtrip() {
     let (x, ua, salt) = (Fr::<Bls12381>::from(7u64), [0x77u8; 32], [0x5a; 16]);

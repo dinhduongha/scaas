@@ -19,7 +19,7 @@ import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {GovernanceBase} from "../../src/governance/GovernanceBase.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 
-/// @notice `DeployBase` deploys UA registry generation 1 on every chain (CTR-UA-22) with the per-chain kind set of
+/// @notice `DeployBase` deploys UA registry generation 1 on every chain (CTR-UA-0022) with the per-chain kind set of
 ///         accounts.md §1.9: the precompile probe (`UAPrecompileProbe`: the kinds.json points outside the subgroup,
 ///         the registry's caps) gates the EIP-2537 kinds (`zether-bls12381` among them, on every chain: owner ruling 2026-10-31)
 ///         and `bls-bn254-minsig`.
@@ -89,7 +89,7 @@ contract UADeployTest is Test {
         assertEq(reg.verifyCap(0x0134), 8_850_000, "the cached cap");
     }
 
-    /// CTR-UA-39 as changed by the owner 2026-11-15 (MD-2, MD-6): `mldsa87` on the precompile path (cap 250,000, provisional)
+    /// CTR-UA-0039 as changed by the owner 2026-11-15 (MD-2, MD-6): `mldsa87` on the precompile path (cap 250,000, provisional)
     /// where a candidate (`0x14`, then the SCaaS testnet's `0x…5caa0014`) answers its EIP-8355 probe in this EVM, else on the
     /// cache (8,850,000); a candidate that answers 1 to everything does not count; on Hedera's 10.5 M budget the cached cap fails
     /// the 75 % rule (7,875,000), so there only the precompile path enables it.
@@ -98,7 +98,7 @@ contract UADeployTest is Test {
         bytes memory valid = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_valid");
         bytes memory invalid = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_invalid");
         address[2] memory at = [address(0x14), 0x000000000000000000000000000000005caA0014];
-        // CTR-UA-69 (owner R9, plan Task 14): the Draft 0x14 is not probed without the chain's flag: the cache; the chain's own
+        // CTR-UA-0069 (owner R9, plan Task 14): the Draft 0x14 is not probed without the chain's flag: the cache; the chain's own
         // 0x…5caa0014: the precompile path (was: both on the precompile, the Draft first)
         for (uint256 i; i < 2; ++i) {
             vm.mockCall(at[i], valid, abi.encode(uint256(1)));
@@ -205,7 +205,7 @@ contract UADeployTest is Test {
             assertEq(reg.verifyCap(k), on ? caps[k - UAKinds.MLDSA44] : 0);
             assertLe(uint256(reg.verifyCap(k)) * 100, uint256(reg.verifyBudget()) * 75);
         }
-        // fndsa1024 (CTR-UA-40): pure Solidity wherever its cap fits, the provisional 5,250,000
+        // fndsa1024 (CTR-UA-0040): pure Solidity wherever its cap fits, the provisional 5,250,000
         assertEq(reg.kindEnabled(UAKinds.FNDSA1024), on, "fndsa1024");
         assertEq(reg.verifyCap(UAKinds.FNDSA1024), on ? 5_250_000 : 0);
         assertLe(uint256(reg.verifyCap(UAKinds.FNDSA1024)) * 100, uint256(reg.verifyBudget()) * 75);
@@ -239,7 +239,7 @@ contract UADeployTest is Test {
         _pq(h, true);
     }
 
-    /// The 75 % rule at its boundary (CTR-UA-23; owner 2026-11-15, was 66 % by the ruling of 2026-10-31: 7,920,000 at 12 M),
+    /// The 75 % rule at its boundary (CTR-UA-0023; owner 2026-11-15, was 66 % by the ruling of 2026-10-31: 7,920,000 at 12 M),
     /// integer-exact: 12 M allows 9,000,000, not one more; Hedera's 10.5 M allows 7,875,000 (so not the cached `mldsa87`'s
     /// 8,850,000). A threshold of 74 refuses 9,000,000, one of 76 admits 9,000,001: both caught here.
     function test_pqKindThreshold75() public {
@@ -265,14 +265,14 @@ contract UADeployTest is Test {
         bool[5] memory on = _kinds(reg, [uint16(0x0105), 0x0106, 0x0107, 0x0140, 0x0141]);
         assertTrue(!on[0] && !on[1] && !on[2] && !on[3] && !on[4], "none of these");
         _pq(reg, true); // the PQ kinds need no precompile
-        // `DEPLOY_ZETHER` on a chain without EIP-2537 stops before deploying anything (CTR-ZTH-52)
+        // `DEPLOY_ZETHER` on a chain without EIP-2537 stops before deploying anything (CTR-ZTH-0052)
         h = new DeployHarness();
         h.force(false, true);
         vm.expectRevert("DEPLOY_ZETHER: the chain has no EIP-2537 (BLS12-381 precompiles)");
         h.deploy(UID, true, ska, false);
     }
 
-    /// `bls12381-multi` without EIP-2537 (spec 2026-11-19-bls12381-multi §7, ARCH-POS-18; Q-SW1): on a chain other than Hedera the
+    /// `bls12381-multi` without EIP-2537 (spec 2026-11-19-bls12381-multi §7, ARCH-POS-0018; Q-SW1): on a chain other than Hedera the
     /// deploy refuses the kind (no verifier: no software BLS12-381 path is built) and names it in the deploy book, a case for the
     /// owner; where the probe passes, the book names the precompile path.
     function test_deploy_noEip2537_refuses0x0121_named() public {
@@ -291,7 +291,7 @@ contract UADeployTest is Test {
         );
     }
 
-    /// Q-SW1 (owner 2026-11-19, ARCH-POS-18's confirmation for this kind and chain): Hedera's profile disables `bls12381-multi`,
+    /// Q-SW1 (owner 2026-11-19, ARCH-POS-0018's confirmation for this kind and chain): Hedera's profile disables `bls12381-multi`,
     /// whatever the probe answers, and the book says so.
     function test_deploy_hedera_0x0121Disabled() public {
         bool[2] memory probe = [true, false];
@@ -309,7 +309,7 @@ contract UADeployTest is Test {
         }
     }
 
-    /// C5-1 (NET-EVM-06): a release deploys only where the chain's block gas limit covers its state gas (1,530 per byte
+    /// C5-1 (NET-EVM-0006): a release deploys only where the chain's block gas limit covers its state gas (1,530 per byte
     /// of runtime, size-baseline.json) plus the 2^24 regular-gas cap; the deploy refuses before sending otherwise.
     function test_C5_1_releaseNeedsABlockGasLimit() public {
         DeployHarness h = new DeployHarness();
@@ -411,7 +411,7 @@ contract UADeployTest is Test {
         UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](2);
         uint256 n;
         if (pqz) {
-            // CTR-UA-43 (core-l0 CPZ-5): the 0x0142 verifier answers the build's PQZL id
+            // CTR-UA-0043 (core-l0 CPZ-5): the 0x0142 verifier answers the build's PQZL id
             vm.mockCall(address(this), abi.encodeWithSignature("PROOF_SYSTEM_ID()"), abi.encode(PqzSafety.PQZL_ID));
             k[n++] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(this), 4_500_000, false, 0);
         }
@@ -483,7 +483,7 @@ contract UADeployTest is Test {
         assertEq(address(_registry(31337, false)), reg);
     }
 
-    /// NET-EVM-06: the registry and each of its libraries have the gate of a release (typed-signing R2; T66b 3.1b: two
+    /// NET-EVM-0006: the registry and each of its libraries have the gate of a release (typed-signing R2; T66b 3.1b: two
     /// libraries; owner 2026-11-19: three, `UARegistryRegLib` split from the core): the deploy refuses one below each figure,
     /// in the deploy's order (the registry, `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib`), and goes through at
     /// the largest gate of a plain deploy (the libraries', `NormalToken`'s and the DEX's, whichever is largest).
@@ -501,7 +501,7 @@ contract UADeployTest is Test {
         // multi-gen-verify Task 8 moved the PQZ readers out of the Aux library (35,670 -> 33,858 B): all three libraries (core
         // 23,465, registration 31,665, Aux 33,858 B) are now below the registry (35,166 B), whose gate is checked first, so
         // theirs are implied by it (was, after the split: the Aux library above the registry, the next gate refused)
-        // CTR-UA-74 (owner 2026-11-25): `msigAt` and two `pure` views moved in, the Aux library (35,099 B) is above the registry
+        // CTR-UA-0074 (owner 2026-11-25): `msigAt` and two `pure` views moved in, the Aux library (35,099 B) is above the registry
         // (35,069 B) again and is the next gate refused, as after the split
         assertLt(lib, need);
         assertLt(rl, need);
@@ -517,7 +517,7 @@ contract UADeployTest is Test {
         h.deploy(UID, false, ska);
     }
 
-    /// Plan T11 (CTR-GOV-15 Change): the chain's `GovernanceRouter` is deployed before the releases, on the chain's registry
+    /// Plan T11 (CTR-GOV-0015 Change): the chain's `GovernanceRouter` is deployed before the releases, on the chain's registry
     /// and `chain_uid`; chain-neutral releases (plan T72): it is the factory's one-time `govRouter` (every clone's env), and
     /// a release carries none: `NORMAL`, the DEX, both Zether kinds.
     function test_govRouterBeforeTheReleases() public {
@@ -803,7 +803,7 @@ contract UADeployTest is Test {
         _named(h, vm.replace(b, ',"tx_gas_cap":30000000', ""), "GEN_TX_CAP_UNKNOWN");
     }
 
-    // ----- the Draft precompile probe flag (spec §9 CTR-UA-69, owner R9, C5; plan Task 14) -----
+    // ----- the Draft precompile probe flag (spec §9 CTR-UA-0069, owner R9, C5; plan Task 14) -----
 
     /// A precompile stand-in at the Draft address `0x13` answering the mldsa65 KAT probe (valid 1, every other input 0), lax
     /// (answer 1) on the `lax`-th mutation row (1-based; 0 none).

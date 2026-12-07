@@ -180,7 +180,7 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
 
     function test_nestedVectors_records() public {
         _registerUpTo("");
-        // CTR-UA-32 (T66a): no KEM record, and a nested msig's is refused before its signature
+        // CTR-UA-0032 (T66a): no KEM record, and a nested msig's is refused before its signature
         assertEq(_count(".kemRecords"), 0);
         bytes32 ua = vm.parseJsonBytes32(j, string.concat(_row("msig-nested-pq"), ".ua"));
         bytes memory kemPk = new bytes(1601);
@@ -245,7 +245,7 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
         }
     }
 
-    /// CTR-UA-37: on a second registry the row's `pop` is refused until each acceptance is replayed from the first's events, checked against
+    /// CTR-UA-0037: on a second registry the row's `pop` is refused until each acceptance is replayed from the first's events, checked against
     /// its kept hash, then the same bytes register, with no new signature.
     function test_nestedVectors_copyReplaysTheAcceptance() public {
         vm.pauseGasMetering(); // a 700 KB JSON string per cheatcode call
@@ -339,7 +339,7 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
         }
     }
 
-    /// CTR-UA-33 Change 2026-11-08 (plan T66a): after every nested registration, `popSlotsOf` of each `msig` row is its `popSigners` with
+    /// CTR-UA-0033 Change 2026-11-08 (plan T66a): after every nested registration, `popSlotsOf` of each `msig` row is its `popSigners` with
     /// its `memberSigHashes` (an inner `msig` slot's hash is that of its `abi.encode(InnerSig[])`), each = `memberSigHashOf`.
     function test_nestedVectors_popSlotsOf() public {
         vm.pauseGasMetering(); // a 700 KB JSON string per cheatcode call
@@ -377,7 +377,7 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
     }
 
     /// A PQZ holder passes the holder check and stops at the signature, a classical-dominant `msig` at the holder check. T66a: probed
-    /// by `setPqzKey` (was `setKemKey`, whose holder check no `msig` passes now, CTR-UA-32).
+    /// by `setPqzKey` (was `setKemKey`, whose holder check no `msig` passes now, CTR-UA-0032).
     function test_nestedVectors_eligibility() public {
         _registerUpTo("");
         uint256 n = _count(".eligibility");

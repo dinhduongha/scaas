@@ -14,16 +14,16 @@ import {IZetherToken} from "../zether/IZetherToken.sol";
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
 import {IComplianceRegistry} from "../regulated/IComplianceRegistry.sol";
 
-/// @title One per chain, CREATE2 at a predictable address (CTR-GOV-15 Change, owner 2026-11-04; spec
+/// @title One per chain, CREATE2 at a predictable address (CTR-GOV-0015 Change, owner 2026-11-04; spec
 ///        `2026-11-04-governance-ua-identity.md` §3): the closed table of governance spec §3.2 over every governed contract
 ///        of SCaaS whose `GOV_ROUTER` it is. The admin's and a holder's ops come from `GovernanceRouterBase`; here the powers
 ///        of the token kinds (`mint`, `mintToUA`, `disableWrap`, the rate entries; the eight controls of the regulated kinds
 ///        8-13, plan T32; the PQZ verifier UA of the PQZ kinds, group 3f) and of `SCaaSDex` (the market setters, `setFeeSplit`), each one `mtx<Op>(UAEnvelope, …, UASig)`
 ///        (ua-mtx-merge T7). Every op of a role holder or the admin signs the target's chain word `chainUid` as its last
-///        field and forwards it as the entry's trailing argument (CTR-GOV-28 and its Change of round 3zb + 3zc). Domain
+///        field and forwards it as the entry's trailing argument (CTR-GOV-0028 and its Change of round 3zb + 3zc). Domain
 ///        `("SCaaS GovernanceRouter", "1", chainId, router, chain_uid)`. **UNAUDITED.**
 contract GovernanceRouter is GovernanceRouterBase {
-    /// @param factory_ the chain's `OpenFactory`, deployed first (G1, CTR-GOV-33); 0 = none.
+    /// @param factory_ the chain's `OpenFactory`, deployed first (G1, CTR-GOV-0033); 0 = none.
     constructor(bytes32 chainUid_, address registry_, address smartKeyAccountImpl_, bool hedera_, address factory_)
         GovernanceRouterBase("SCaaS GovernanceRouter", chainUid_, registry_, smartKeyAccountImpl_, hedera_, factory_)
     {}
@@ -197,7 +197,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
-    /// @notice CTR-GOV-20: any holder of bit 22; `account` is the direct entry's `from` (the struct's `from` is the signer).
+    /// @notice CTR-GOV-0020: any holder of bit 22; `account` is the direct entry's `from` (the struct's `from` is the signer).
     function mtxOperatorTransfer(
         MetaTxLib.UAEnvelope calldata e,
         address target,
@@ -329,7 +329,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         _ua(T.UA_PQZ_REVOKE_VERIFIER, e, target, IPqzToken.pqzRevokeVerifier.selector, abi.encode(chainUid), auth);
     }
 
-    /// @notice Round 3t (CTR-PQZ-36): the admin sets an `OFFCHAIN` PQZ token's verifier fee (`setVerifierFee`: a decrease at
+    /// @notice Round 3t (CTR-PQZ-0036): the admin sets an `OFFCHAIN` PQZ token's verifier fee (`setVerifierFee`: a decrease at
     ///         once, an increase after the notice period); fee mode `NONE`, relayable at fee 0. `next` the new verifier fee; the
     ///         envelope's `fee` is the relay fee.
     function mtxSetVerifierFee(
@@ -354,7 +354,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         _ua(T.UA_SET_PROOF_STORE, e, target, IPqzToken.setProofStore.selector, abi.encode(next, chainUid), auth);
     }
 
-    /// @notice Bit 32 `AUDITOR` (CTR-GOV-31, CTR-ZTH-95): a holder's `setAuditorKey` on a Zether token; the proposal and the
+    /// @notice Bit 32 `AUDITOR` (CTR-GOV-0031, CTR-ZTH-0095): a holder's `setAuditorKey` on a Zether token; the proposal and the
     ///         confirm are the same signed op sent twice (two nonces, two uses of the grant). The struct signs `keccak256(newKey)`,
     ///         `epoch` and the chain word; `pop`, the new auditor's own proof over its `AuditorConsent`, rides beside it. Fee mode
     ///         `NONE`, relayable at fee 0.
@@ -377,7 +377,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
-    /// @notice Bit 32 `AUDITOR` (CTR-GOV-31, CTR-PQZ-43): a holder's `setAuditorUA` on a PQZ token, as `mtxSetAuditorKey`;
+    /// @notice Bit 32 `AUDITOR` (CTR-GOV-0031, CTR-PQZ-0043): a holder's `setAuditorUA` on a PQZ token, as `mtxSetAuditorKey`;
     ///         `consent`, the new auditor's own signature over its `AuditorConsent`, rides beside the struct. Fee mode `NONE`.
     function mtxSetAuditorUA(
         MetaTxLib.UAEnvelope calldata e,
@@ -424,7 +424,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
-    // ------------------------------------------------------------------ the supply caps (round 3zc, CTR-GOV-30)
+    // ------------------------------------------------------------------ the supply caps (round 3zc, CTR-GOV-0030)
 
     /// @notice The admin's `setMaxSupply` (bit 31, a hybrid's cap): the propose and the apply are the same signed op sent
     ///         twice (two nonces); fee mode `NONE`, relayable at fee 0.
@@ -627,10 +627,10 @@ contract GovernanceRouter is GovernanceRouterBase {
 
     // ------------------------------------------------------------------ the factory's admin (round 3r, spec §5.4, §5.6, §13.3)
 
-    /// @notice Round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.4): the factory admin's ops, `target` the chain's
+    /// @notice Round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.4): the factory admin's ops, `target` the chain's
     ///         `OpenFactory`, which reads `subject()` as its admin (`UAAdmin`); the direct entry's parameters, the ids flat;
     ///         `Env` hashed as EIP-712 (`_envHash`), a `reason` as `keccak256(bytes(reason))`. Fee mode `NONE`.
-    ///         The env publishes carry the factory's `chainUid` word after the static fields, before `env` (CTR-GOV-27).
+    ///         The env publishes carry the factory's `chainUid` word after the static fields, before `env` (CTR-GOV-0027).
     function mtxPublishTokenEnv(
         MetaTxLib.UAEnvelope calldata e,
         address target,
@@ -875,7 +875,7 @@ contract GovernanceRouter is GovernanceRouterBase {
     }
 
     /// @notice Spec §13.3: the chain's write-once directory entries, one named struct signed as the EIP-712 `ChainEntries`,
-    ///         then the factory's `chainUid` word (CTR-GOV-27).
+    ///         then the factory's `chainUid` word (CTR-GOV-0027).
     function mtxSetChainEntries(
         MetaTxLib.UAEnvelope calldata e,
         address target,
@@ -956,9 +956,9 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
-    // ------------------------------------------------------------------ rescue (CTR-GOV-26)
+    // ------------------------------------------------------------------ rescue (CTR-GOV-0026)
 
-    /// @notice CTR-GOV-26 (owner 2026-11-12): anyone; this contract holds nothing by design, so the whole balance of
+    /// @notice CTR-GOV-0026 (owner 2026-11-12): anyone; this contract holds nothing by design, so the whole balance of
     ///         `asset` (`address(0)`: the native coin) goes to `RescueLib.SCAAS_DEV_RESCUE`, `IRescuable.Rescued`.
     function rescue(address asset) external {
         RescueLib.all(asset, RescueLib.SCAAS_DEV_RESCUE);

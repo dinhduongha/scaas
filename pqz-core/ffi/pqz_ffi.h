@@ -1,10 +1,10 @@
 /*
- * pqz-ffi C ABI (P6e Task 7, plan D10; pq-zero-knowledge.md §9.1, CTR-PQZ-10): the PQZ precompile for the node (P6f,
+ * pqz-ffi C ABI (P6e Task 7, plan D10; pq-zero-knowledge.md §9.1, CTR-PQZ-0010): the PQZ precompile for the node (P6f,
  * Nethermind P/Invoke). Hand-written; tests/c_abi.c compiles against it and links libpqz_ffi (run.sh), and the Rust
  * test `header_matches` checks every constant here against the crate.
  *
  * input  = u8(op) || be32(len(stmt)) || stmt || proof   (op 1..5 and 7; op 6 = SELFTEST, exactly 06 00000000; at a
- *          set with a pool the pool ops 8..12 and 14, and op 13 = the pool self-test, exactly 0d 00000000, PQP-50 / 51)
+ *          set with a pool the pool ops 8..12 and 14, and op 13 = the pool self-test, exactly 0d 00000000, PQP-0050 / 0051)
  * output = 32 bytes: ...01 valid, ...00 anything else (malformed, unknown op / opTag / proofSystemId, wrong length,
  *          non-canonical encoding, failed check), or the self-test hash for op 6 and the pool digest for op 13
  *
@@ -44,7 +44,7 @@ int pqz_precompile (const uint8_t *input, size_t len, uint8_t *out, size_t out_l
    limit from here (plan 5h Task 8d: no second literal). */
 size_t pqz_max_input (void);
 
-/* the library's pool length table (pqz-pool L1 Task 24, PQP-51: the schedule's pool rows are keyed by it): per row
+/* the library's pool length table (pqz-pool L1 Task 24, PQP-0051: the schedule's pool rows are keyed by it): per row
    u8(op) || proofSystemId (32 bytes) || be32(stmtLen), 37 bytes, in the library's order. Writes the table to out and
    returns the bytes written; out NULL or cap below the table's size: nothing written, returns -(the size needed);
    0 at a parameter set without a pool. */

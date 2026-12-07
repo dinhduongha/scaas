@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Arweave as a store of ciphertext (CLI-UAL-64, CLI-UAL-65; spec docs/superpowers/specs/2026-11-21-avax-polkadot-arweave.md
+// Arweave as a store of ciphertext (CLI-UAL-0064, CLI-UAL-0065; spec docs/superpowers/specs/2026-11-21-avax-polkadot-arweave.md
 // part D; chains-arweave plan T16): ANS-104 data items as `arbundles` builds them (layout, the SHA-384 deep hash, the Avro
 // tags, types 2, 3 and 4, id = base64url(SHA-256(signature))), the per-file upload key, the file frame inside the AEAD with its
 // power-of-two bucket, the reader's checks, and `ar://<id>`. The reference `ua-rs` reproduces byte for byte

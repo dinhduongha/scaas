@@ -384,7 +384,7 @@ public class PqzPrecompileTests
         Assert.That(outp.Result, Does.Contain("word " + new string('0', 64)));
     }
 
-    // ---- PQP-51 (pqz-pool L1 Task 27): op 13, the pool self-test ----
+    // ---- PQP-0051 (pqz-pool L1 Task 27): op 13, the pool self-test ----
 
     private static readonly byte[] Op13 = [13, 0, 0, 0, 0];
 

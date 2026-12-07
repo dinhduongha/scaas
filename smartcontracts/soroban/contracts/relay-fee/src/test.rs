@@ -957,7 +957,7 @@ fn relay_g_account_payer_real_signed_entries() {
 
 const OPS: &str = include_str!("../../../vectors/ua-ops.json");
 const ED25519: u32 = 0x0102;
-/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-12, `kinds.json`).
+/// `keccak256("scaas.ua.msg.v1")` and `TAG(ed25519)` (CTR-UA-0012, `kinds.json`).
 const MSG_TAG: [u8; 32] = h32("30a5cfd6b1d0889ef4a90d8488fa5e6e615322735899e23243d69087b6b66349");
 const ED_TAG: [u8; 32] = h32("65ca73d2d290503a4785188712dd0b971b5fbf3113c1dc87185a46021b5131bc");
 /// The fee-less target call of these tests: the payer cancels one of its own UA nonce lanes on the token.
@@ -975,7 +975,7 @@ fn hx(v: &serde_json::Value) -> std::vec::Vec<u8> {
         .collect()
 }
 
-/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-37): until then it authorizes nothing.
+/// `register_listed`, and every slot of an `msig` row accepts (CTR-UA-0037): until then it authorizes nothing.
 fn register_row(env: &Env, reg: &RegClient, r: &serde_json::Value) -> BytesN<32> {
     let ua = register_listed(env, reg, r);
     accept_row(env, reg, r);
@@ -1063,7 +1063,7 @@ fn b32(env: &Env, n: u8) -> BytesN<32> {
     BytesN::from_array(env, &[n; 32])
 }
 
-/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-07).
+/// An in-test ed25519 UA, registered by its real `pop` (CTR-UA-0007).
 struct Ua {
     sk: ed25519_dalek::SigningKey,
     id: BytesN<32>,
@@ -1507,7 +1507,7 @@ fn ua_relay_bound_ua_payee() {
     assert_eq!(event_data(&all, "RelayFeePaid")[1], hv(e, to));
 }
 
-/// CTR-MTX-27: the router recomputes `ref` from the call it runs, so the payer's fee signature binds the call, its
+/// CTR-MTX-0027: the router recomputes `ref` from the call it runs, so the payer's fee signature binds the call, its
 /// salt and its amount; another call or salt makes the UA signature fail and the target call is rolled back.
 #[test]
 fn ua_relay_ref_commits_to_call() {
@@ -1649,7 +1649,7 @@ fn ua_ops_vectors_ua_relay_row() {
     );
 }
 
-/// CTR-UA-37: a listed `msig` pays no relay fee: its `ua_relay` is refused, nothing moves, and the same call settles once its slots accepted.
+/// CTR-UA-0037: a listed `msig` pays no relay fee: its `ua_relay` is refused, nothing moves, and the same call settles once its slots accepted.
 #[test]
 fn ua_ops_msig_relay_refused_until_accepted() {
     let s = ua_setup();

@@ -16,7 +16,7 @@
 #                                      Rust = C (the Rust core pqzl/rust/: proofs_fnv of its prover native + wasm32,
 #                                      the keys KAT; --full: + verify_fast); tables + comparison with
 #                                      expected-results.json. pqz-ffi's PQZL backend is the Rust core (default feature
-#                                      pqzl-rust, CTR-PQZ-09), so the pqz-ffi and vectors stages check the Rust core
+#                                      pqzl-rust, CTR-PQZ-0009), so the pqz-ffi and vectors stages check the Rust core
 #                                      against the values the C core fixed in expected-results.json
 #   artifact/reproduce.sh --full       the same with the frozen run's sample sizes (PQZL: research/pqzl-measure/relfix.sh + pqzl/sv/rel3.sh;
 #                                      PQZH: pqzh/ligero/runs/tx0.sh, the gate-B method, 1,000 verifies per form)
@@ -90,7 +90,7 @@ if [ $MODE = upstream ]; then
     N=${2:-3}
     PIN=3330e487228f633eceb322807b13a596b516770f
     U=$(pwd)/build/upstream
-    # LAZER_SRC (the Docker image's clone), else vendor/lazer-3330e48 (ARCH-POS-24: scripts/vendor.sh install kat)
+    # LAZER_SRC (the Docker image's clone), else vendor/lazer-3330e48 (ARCH-POS-0024: scripts/vendor.sh install kat)
     SRC=${LAZER_SRC:-$(cd .. && pwd)/vendor/lazer-3330e48}
     [ -n "${LAZER_SRC:-}" ] || sh ../scripts/vendor.sh check kat >/dev/null || exit 1
     [ "$(git -C "$SRC" rev-parse "$PIN^{commit}")" = $PIN ] || {
@@ -307,7 +307,7 @@ run ffi-native.txt ffi sh -c "cargo test $C --lib && cargo build $C \
   && F=\$(cargo tree --locked --offline -e features -i pqz-ffi --prefix none) \
   && case \$F in \
        *'pqz-ffi feature \"pqzl-c\"'*) ../pqzl/check_symbols.sh \"\$(pwd)/\$(ls -t target/release/build/pqz-ffi-*/out/libpqz.a | head -1)\" ;; \
-       *'pqz-ffi feature \"pqzl-rust\"'*) echo 'symbols ok: no C core in this build (default backend pqzl-rust, CTR-PQZ-09: feature pqzl-c off)' ;; \
+       *'pqz-ffi feature \"pqzl-rust\"'*) echo 'symbols ok: no C core in this build (default backend pqzl-rust, CTR-PQZ-0009: feature pqzl-c off)' ;; \
        *) echo 'C core in this build: unknown (no PQZL backend feature in cargo tree)'; false ;; \
      esac \
   && \${CC:-clang} -std=c11 -Wall -Wextra -DPQZ_SET_MAX_INPUT=\$(python3 -I -c \"import json; print(json.load(open('../params/sets/n2304-kmax4096/set.json'))['max_input'])\") -o target/c_abi tests/c_abi.c -Ltarget/release -lpqz_ffi -Wl,-rpath,\"\$(pwd)/target/release\" \

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // The PQZ pool vectors clientkeys writes (pqz-pool L0 Tasks 17, 19): stage `derive` writes
 // smartcontracts/vectors/pqz-pool/<set>/derive.json per pool set from that set's hash-mds.json and hash-p2.json (their
-// sha256 in "inputs"): π for two chains and two tokens, the sink seed and key (PQP-5; the key as keccak256 of its bytes and
+// sha256 in "inputs"): π for two chains and two tokens, the sink seed and key (PQP-0005; the key as keccak256 of its bytes and
 // its first and last four coefficients), labels for depositNo 0, 1 and 2^32 - 1 under both matrices. `--check`
 // recomputes every hash row (src/pqz-pool.js checkHashRows) and every written file byte for byte; an input whose sha256
 // differs from the file's "inputs" is STALE_INPUT <file>. Field words are decimal strings. UNAUDITED.
@@ -138,7 +138,7 @@ const T = {
 };
 const Z = { w0: hex(fill(32, 0)), w1: hex(fill(32, 0)) };
 
-/// PQP-29's `linkHash = keccak256(abi.encode(link))`, `link = PqzPoolLink { bytes u; bytes v; }` from the notes stage's
+/// PQP-0029's `linkHash = keccak256(abi.encode(link))`, `link = PqzPoolLink { bytes u; bytes v; }` from the notes stage's
 /// LINK fixture (L0+L1 review cx V-1: the real hash of the statement's ciphertext, not a fixed value). abi.encode of a
 /// dynamic struct: the tuple's offset (0x20), then the tuple: u's and v's offsets, each a length word and its bytes
 /// right-padded to 32
@@ -285,7 +285,7 @@ function entry(x, all) {
   throw new Error(`pqz-pool-vectors typed: no entry struct for ${x.relation}`);
 }
 
-/// the signed structs' digests (PQP-119: every typed struct's digest): the token's salted domain, every field non-zero
+/// the signed structs' digests (PQP-0119: every typed struct's digest): the token's salted domain, every field non-zero
 /// where the struct has it; the twin's envelope at mode 0 (relayer and fee recipient named but unbound: the digest is
 /// over the zeroed form, MetaTxLib.canon) and at mode 3 (both bound)
 function signed(fx) {
@@ -375,7 +375,7 @@ function typed(set) {
     return { relation: x.relation, flags: x.flags, matrix: x.matrix, struct, value, ctx: ctxOf(struct, value) };
   });
   const noteIn = notes.fixtures.find((r) => r.relation === "NOTE-IN" && r.matrix === "mds");
-  // step 1's m1 (PQP-20; L0 review V-5): the op-1 base rows' own memoHash word (statement_transfer.json's TRANSFER and
+  // step 1's m1 (PQP-0020; L0 review V-5): the op-1 base rows' own memoHash word (statement_transfer.json's TRANSFER and
   // TRANSFER0 at every set); pqz-pool-vectors step1 and pqz_kat.py refuse any other
   const m1 = hex(fill(32, 0xd1));
   const fold = [EMPTY_DELIVERY, DELIVERY].map((delivery) => ({
@@ -396,7 +396,7 @@ function typed(set) {
   });
 }
 
-/// stage auth (PQP-119's order: a row that hashes a proof is made after it; L0 review V-4): PqzPoolRagequitAuth over
+/// stage auth (PQP-0119's order: a row that hashes a proof is made after it; L0 review V-4): PqzPoolRagequitAuth over
 /// typed.json's pre-proof RAGEQUIT-PUB A0C0L0U0 op (mds) and keccak256 of its stored proof, in the domain of the
 /// statement's own chainId word
 const AUTH_PROOF = "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json";
@@ -431,7 +431,7 @@ function stale(set, out) {
     .map(([f]) => `STALE_INPUT ${f} (${set})`);
 }
 
-/// a full check reads every expected set and every stage (PQP-119, controller call 5); `--check derive` stops at
+/// a full check reads every expected set and every stage (PQP-0119, controller call 5); `--check derive` stops at
 /// derive.json (a directory before pqz-core's stage notes)
 function check(deriveOnly) {
   const bad = [];

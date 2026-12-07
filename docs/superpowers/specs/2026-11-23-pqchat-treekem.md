@@ -19,9 +19,9 @@ C-1, B-1, F-1); four smaller rules ([§17](#17-what-revisions-2-and-3-changed)).
 format moved; two views read differently (the exit's epoch). The build follows. Branch `treekem-research`; the contract work branches from `pqchat-sigs`
 once it has landed. Research [`2026-11-23-treekem-pqchat.md`](../../research/2026-11-23-treekem-pqchat.md) (cited "note §n"); plan
 [`2026-11-23-pqchat-treekem.md`](../plans/2026-11-23-pqchat-treekem.md). Rule ids introduced here (SPECIFIED, defined once in
-their component doc, recorded in [decisions.md](../../decisions.md)): CTR-CHAT-26 (owner), CTR-CHAT-27 (controller calls),
-CLI-PQC-17 (owner). Ids of branch `pqchat-sigs` this builds on: CTR-CHAT-23 (signature storage per home), CTR-CHAT-24 (several
-`keyId`s per member UA), CTR-CHAT-25 (`groupMode`), CLI-PQC-15 (`require_signed_records`). Tags: **[F]** fact, **[E]** estimate
+their component doc, recorded in [decisions.md](../../decisions.md)): CTR-CHAT-0026 (owner), CTR-CHAT-0027 (controller calls),
+CLI-PQC-0017 (owner). Ids of branch `pqchat-sigs` this builds on: CTR-CHAT-0023 (signature storage per home), CTR-CHAT-0024 (several
+`keyId`s per member UA), CTR-CHAT-0025 (`groupMode`), CLI-PQC-0015 (`require_signed_records`). Tags: **[F]** fact, **[E]** estimate
 (paper figures on the pinned PqChat rows, as in the note; the plan measures and pins them).
 
 **Contents**
@@ -69,13 +69,13 @@ CLI-PQC-17 (owner). Ids of branch `pqchat-sigs` this builds on: CTR-CHAT-23 (sig
 - R10. **The cost of R9 is accepted** (fable-r2-1): in mode 1, as in mode 0's `rekey`, one UA signature lets its holder build
   the next epoch. A commit from a device's own `(ua, keyId)` that its seed cannot reproduce is shown as a **compromise
   warning**, never merged into "not followed" (§5, §10, §14).
-- R11. **Tree sessions send no automatic receipts.** Store reads by the epoch hint stay as they are; the ARCH-POS-13 claim is
+- R11. **Tree sessions send no automatic receipts.** Store reads by the epoch hint stay as they are; the ARCH-POS-0013 claim is
   narrowed to what holds (C22, §10; fable-r2-2).
 - R12. **Impossible commits are refused by the contract at acceptance:** `treeHash`, `ctCount`, the path length, removed UAs,
   and every other input that is public then (C7, C24, §8; fable-r2-3).
 - R13. **Freshness before publishing newly private session information** (a changed `sealedInfo`: room and store lists): the
   client needs the head and the roster read at a final block under the strict majority over **at least 3 named endpoints**
-  (ARCH-POS-15). With fewer it refuses (§11; codex-4).
+  (ARCH-POS-0015). With fewer it refuses (§11; codex-4).
 - R14. **No return (mode 1 only).** Members are not allowed back: a UA that was removed from a tree session, or left it,
   is never added back to that session; the contract refuses the Add (C28). A UA's own key changes (a new `keyId`) are not a
   return. To come back, the user creates a new UA and is added: the way back is a **new UA** (a new account index or a new
@@ -103,21 +103,21 @@ CLI-PQC-17 (owner). Ids of branch `pqchat-sigs` this builds on: CTR-CHAT-23 (sig
   registered a new key, before A's Add landed (front-running), so A never got in. With two levels B's own-key churn harms
   only `(B, kemHash)`. B burns A's key only by leaving or being removed, which excludes B for good (one burn per UA), and
   any further UA needs an admin's Add. Honest reuse of a compromised key is still blocked: by the same UA through the
-  pair, by a new UA after a removal through the session-wide entry. **Client rule (CLI-PQC-17):** before an Add, the
+  pair, by a new UA after a removal through the session-wide entry. **Client rule (CLI-PQC-0017):** before an Add, the
   admin's client checks whether the key's `kemHash` is registered to another UA in the registry and warns ("this key is
   also held by UA …"); client only.
 
-**Earlier rulings:** signature storage per home, `none` | `sstore2`, default `sstore2` (CTR-CHAT-23); several `keyId`s per member
-UA, members sorted by `(ua, keyId)` (CTR-CHAT-24, "(M)"); every record kept in full in state (CTR-CHAT-05); one child per parent
-in the home instance (CTR-CHAT-08); rights (CTR-CHAT-09), `remove` (CTR-CHAT-20), `leave` (CTR-CHAT-10); recovery from state
-alone (CTR-CHAT-14); every write relayable by anyone, fee 0 too (CTR-CHAT-19); the one-signer rule (CLI-UAL-01); the SDK's C1
-and the A-3 ruling (no key byte to an app core, no rooted key leaves `ua-rs`); ARCH-POS-13 (no decryption oracle; the hybrid
-KEM of scheme 1 is outside it by the owner's change of 2026-11-13, PqChat's own rule of no automatic reaction, CLI-PQC-07,
-stays); ARCH-POS-15 (lists of nodes); ARCH-POS-18 (software fallback).
+**Earlier rulings:** signature storage per home, `none` | `sstore2`, default `sstore2` (CTR-CHAT-0023); several `keyId`s per member
+UA, members sorted by `(ua, keyId)` (CTR-CHAT-0024, "(M)"); every record kept in full in state (CTR-CHAT-0005); one child per parent
+in the home instance (CTR-CHAT-0008); rights (CTR-CHAT-0009), `remove` (CTR-CHAT-0020), `leave` (CTR-CHAT-0010); recovery from state
+alone (CTR-CHAT-0014); every write relayable by anyone, fee 0 too (CTR-CHAT-0019); the one-signer rule (CLI-UAL-0001); the SDK's C1
+and the A-3 ruling (no key byte to an app core, no rooted key leaves `ua-rs`); ARCH-POS-0013 (no decryption oracle; the hybrid
+KEM of scheme 1 is outside it by the owner's change of 2026-11-13, PqChat's own rule of no automatic reaction, CLI-PQC-0007,
+stays); ARCH-POS-0015 (lists of nodes); ARCH-POS-0018 (software fallback).
 
 ## 2. Controller calls
 
-Each is the controller's (owner: no) unless marked; the owner may override any. Recorded as CTR-CHAT-27. C14–C27 are revision 2's, C28–C36 revision 3's, C37 and C38 follow Codex's third round, C39 and C40 the code review of 2026-11-24 (which also reworded C9, C21, C25 and C26).
+Each is the controller's (owner: no) unless marked; the owner may override any. Recorded as CTR-CHAT-0027. C14–C27 are revision 2's, C28–C36 revision 3's, C37 and C38 follow Codex's third round, C39 and C40 the code review of 2026-11-24 (which also reworded C9, C21, C25 and C26).
 
 | # | Call | Why |
 |---|---|---|
@@ -129,7 +129,7 @@ Each is the controller's (owner: no) unless marked; the owner may override any. 
 | C6 | (owner, R7) No unmerged leaves: an Add blanks the new leaf's direct path; no truncation of the tree; every commit carries a path | simpler resolution on chain (note §8.5); blank levels cost nothing because the path is filtered |
 | C7 | (owner, R12) The contract keeps the tree hash and computes the commit's tree in memory **when the record is accepted**: the signed `treeHash`, `ctCount`, the path length and the removed UAs are compared then, the target list when it lands | a wrong value is never staged and never becomes an epoch, so no client ever has to reject an accepted commit (§8; fable-r2-3) |
 | C8 | (owner, R7) A non-admin author changes keys of its own UA only | a tree is stateful: dropping another member's leaf lasts until an Add (§9) |
-| C9 | Leaving and removing in a tree session name a **complete epoch of the session: the head or an ancestor of it**, and **take effect on the head when they land**: the UA is `gone` from the head's number, every leaf it holds at the head is owed, and the record is kept under the head's epoch; a staged, losing or unknown epoch is refused (`PqChatIncomplete`, `PqChatUnknown`). In a tree session every complete epoch is on the head's chain (C4, C20, CTR-CHAT-08), so "complete and of this session" is the whole ancestor check: three slots of the named epoch and two for the head's number, no walk (Change 2026-11-24, E-3). **An exit expires by a bounded lag (Change 2026-11-24, the spec check, sc-E-2, sc-F-5):** it is valid only while `head.epoch ≤ named.epoch + EXIT_LAG_MAX`, `EXIT_LAG_MAX` = 16, else `PqChatExitLag(named, head)`; no typehash moves. **A repeat is refused:** an exit whose UAs it would newly flag at the head number none is `PqChatNotMember` (A-4, sc-E-5). **The same rules hold in mode 0 and in PqVault** (owner 2026-11-24: both modes): at home their `remove` / `leave` and `removeVaultMembers` / `leaveVault` name the head or an ancestor within the lag and apply at the head; a replica applies a flag the home applied at a later epoch by the lag rule of CTR-CHAT-20 (CTR-CHAT-20, CTR-CHAT-10, CTR-PQV-06). **There, at home, the signer and every UA an exit names are in the lists of the epoch named as well as the head's** (Change 2026-11-25, E-2 of the re-review; controller call), since a replica checks them on the epoch named; and **a replica takes an exit that newly flags nobody** (A-16): the home may have applied a second record naming that epoch at a later head, and a flag only allows there. So a replica can copy every exit the home took. A tree session has no replica (C4) and keeps no list per epoch, so its exits keep the head's checks | the next commit is the only one that can honour them. **Chain-level front-running is in the threat model (owner 2026-11-24):** under "the head only" a member about to be removed lands a commit first, the exit names a parent that now has a child and is void, and that repeats for ever (E-3). **Why 16:** to void one exit a front-runner must complete 17 epochs in a row before it lands, each a commit or rekey of its own with a PQ signature check and its pieces, against which the admin re-signs one record at the new head; a held, delayed or reverted-and-copied exit dies after 16 epochs of the group's own activity, so a decision is never applied to a group much changed since (sc-E-2's scenarios); 32 would double the front-runner's cost for twice the window, and the ratio, not the window, is what stops it |
+| C9 | Leaving and removing in a tree session name a **complete epoch of the session: the head or an ancestor of it**, and **take effect on the head when they land**: the UA is `gone` from the head's number, every leaf it holds at the head is owed, and the record is kept under the head's epoch; a staged, losing or unknown epoch is refused (`PqChatIncomplete`, `PqChatUnknown`). In a tree session every complete epoch is on the head's chain (C4, C20, CTR-CHAT-0008), so "complete and of this session" is the whole ancestor check: three slots of the named epoch and two for the head's number, no walk (Change 2026-11-24, E-3). **An exit expires by a bounded lag (Change 2026-11-24, the spec check, sc-E-2, sc-F-5):** it is valid only while `head.epoch ≤ named.epoch + EXIT_LAG_MAX`, `EXIT_LAG_MAX` = 16, else `PqChatExitLag(named, head)`; no typehash moves. **A repeat is refused:** an exit whose UAs it would newly flag at the head number none is `PqChatNotMember` (A-4, sc-E-5). **The same rules hold in mode 0 and in PqVault** (owner 2026-11-24: both modes): at home their `remove` / `leave` and `removeVaultMembers` / `leaveVault` name the head or an ancestor within the lag and apply at the head; a replica applies a flag the home applied at a later epoch by the lag rule of CTR-CHAT-0020 (CTR-CHAT-0020, CTR-CHAT-0010, CTR-PQV-0006). **There, at home, the signer and every UA an exit names are in the lists of the epoch named as well as the head's** (Change 2026-11-25, E-2 of the re-review; controller call), since a replica checks them on the epoch named; and **a replica takes an exit that newly flags nobody** (A-16): the home may have applied a second record naming that epoch at a later head, and a flag only allows there. So a replica can copy every exit the home took. A tree session has no replica (C4) and keeps no list per epoch, so its exits keep the head's checks | the next commit is the only one that can honour them. **Chain-level front-running is in the threat model (owner 2026-11-24):** under "the head only" a member about to be removed lands a commit first, the exit names a parent that now has a child and is void, and that repeats for ever (E-3). **Why 16:** to void one exit a front-runner must complete 17 epochs in a row before it lands, each a commit or rekey of its own with a PQ signature check and its pieces, against which the admin re-signs one record at the new head; a held, delayed or reverted-and-copied exit dies after 16 epochs of the group's own activity, so a decision is never applied to a group much changed since (sc-E-2's scenarios); 32 would double the front-runner's cost for twice the window, and the ratio, not the window, is what stops it |
 | C10 | (owner, R8) `TREE_LEAVES_MAX` = 512 (depth 9; 256, depth 8, until 2026-11-25); `TREE_CHANGES_MAX` = 20 adds plus removes per commit (owner 2026-11-25; 32, a controller call, until then) | §13 |
 | C11 | A tree session's control-plane records are always verified by the client, whatever `require_signed_records` says | C1's reason |
 | C12 | The epoch secret is confirmed by opening the commit's `sealedInfo`, which a tree commit may not leave empty; no separate confirmation tag | the tag would sit outside the signed record; `sealedInfo` is already an AEAD under a key from `K` (fable-13) |
@@ -145,7 +145,7 @@ Each is the controller's (owner: no) unless marked; the owner may override any. 
 | C22 | (owner, R11) Replay reads are scheduled from public data only; no contract write of a tree session is automatic; a tree session sends no receipt | the replay reads and the writes show nothing about whether a ciphertext opened; the store read by the epoch hint is the one inherited signal left (§10; codex-3, fable-8, fable-r2-2) |
 | C23 | (owner, R9, R10) `joiner_e` derives from the commit secret and the context, without the previous epoch's `init` | with the chain one member's bad commit ends the session for good; without it the next honest commit heals, as in mode 0. The cost: a commit proves a signature, not knowledge of the previous epoch (fable-4, codex-18, fable-r2-1) |
 | C24 | Shapes are bounded when a record is accepted: `ctCount` < `leaves`, at most `TREE_ADMINS_MAX` = 32 admins, `sealedInfo` at most `TREE_INFO_MAX` = 4,124 B (the sealed form of the 4,096-B padding bucket), at creation too; a commit that changes `admins` otherwise than by dropping UAs that are gone, and a `treeRemove`, leave an admin with a live leaf; a UA that a commit leaves with no leaf counts as gone for that commit's `admins` (codex-r3-10) | with C7, no record is staged whose public inputs could not complete on the state it was accepted on (what is known only by a signed hash: §8, fable-r3-6); no group left with a keyless admin only (codex-20, codex-21, codex-r2-13, fable-r2-6) |
-| C25 | **A device verifies the chain forward (Change 2026-11-24, E-1, C-1, B-1, F-1).** It starts from the cold tree rebuilt from the session record's signed `members` (§8 step 3), or from the public tree it verified itself at its pin, and applies every commit record in order up to the head. For each record it checks the id at its number, `treeId`, the signature for the signer's kind (every kind the contract accepts: F-3), `parentEpochId` and `parentTreeHash` against the previous record and the tree built so far, the author's live leaf `(author, keyId)` on that tree and not `gone`, the right of §9 against the previous record's `admins` and the exits applied up to it (§10 step 5), and that the tree after the commit hashes to the record's signed `treeHash`. The rosters are the walk's trees; a served snapshot is only compared with the walk's result. **A device with no verified tree, a commit joiner included, reads every record from the session record to the head**; it opens ciphertexts only in the epochs its key was in the tree; which epoch won is the home's state, read under ARCH-POS-15 | a signature cannot prove a commit won. A snapshot is bound only to the head record, which its own author signs: a roster undone from it lets that author vouch for the roster that judges it, so an endpoint with any registered key forged a followed head (E-1). Forward, every leaf and node of the tree a record is judged on was put there by a verified record before it (codex-11, codex-r2-6, codex-r3-1, E-1) |
+| C25 | **A device verifies the chain forward (Change 2026-11-24, E-1, C-1, B-1, F-1).** It starts from the cold tree rebuilt from the session record's signed `members` (§8 step 3), or from the public tree it verified itself at its pin, and applies every commit record in order up to the head. For each record it checks the id at its number, `treeId`, the signature for the signer's kind (every kind the contract accepts: F-3), `parentEpochId` and `parentTreeHash` against the previous record and the tree built so far, the author's live leaf `(author, keyId)` on that tree and not `gone`, the right of §9 against the previous record's `admins` and the exits applied up to it (§10 step 5), and that the tree after the commit hashes to the record's signed `treeHash`. The rosters are the walk's trees; a served snapshot is only compared with the walk's result. **A device with no verified tree, a commit joiner included, reads every record from the session record to the head**; it opens ciphertexts only in the epochs its key was in the tree; which epoch won is the home's state, read under ARCH-POS-0015 | a signature cannot prove a commit won. A snapshot is bound only to the head record, which its own author signs: a roster undone from it lets that author vouch for the roster that judges it, so an endpoint with any registered key forged a followed head (E-1). Forward, every leaf and node of the tree a record is judged on was put there by a verified record before it (codex-11, codex-r2-6, codex-r3-1, E-1) |
 | C26 | A client builds only on a head at or after its local checkpoint, which holds the `hashStruct` of the verified head record; it builds on the tree its forward walk reached (C25), and the checkpoint moves only to a head that walk verified, never to a record that failed it (C-3); it settles a conflict at a pinned number by a strict-majority read; before it extends its state above the pin it compares the record that won at the pinned number with the pin; what a candidate seals is taken as disclosed to every key of the tree it was built on; (owner, R13) a changed session info needs the strict majority over at least 3 named endpoints at a final block | a rejected commit cannot be recalled; an epoch id does not bind its record; a pin written from one endpoint can be a twin; a child binds its parent's id and tree, not its record (codex-4, fable-r2-4, fable-r3-3, codex-r3-2) |
 | C27 | A home's signature-storage setting is taken from pinned deployment data, or read under the majority rule; a session's mode is pinned with its `treeId` | first contact cannot be steered to an unsigned flat twin (codex-14) |
 | C28 | (owner, R14, R16) A UA that left or was removed is never added again: `gone[ua]`, one slot per such UA, `PqChatTreeReturn`. **The key set is two-level (R16):** a key taken out of a UA that stays a member enters the pair set, `goneOwnKey[ua][kemHash]`, and that UA never adds it again (`PqChatTreeOwnKeyReturn`); the keys of a UA that goes enter the session-wide set, `goneKey[kemHash]`, and are never added again under any UA (`PqChatTreeKeyReturn`); one slot per key taken out, in one of the two sets. (controller) The level is judged on the tree after the commit's Adds: the leaf's UA still holds a leaf → the pair set; it is `gone` → the session-wide set, for the keys its leaves hold when they are blanked (at most `KEYS_PER_UA_MAX`; keys it took out earlier stay pairs). So an admin's Remove of one key of a UA that keeps another leaf is a key change of that UA, at the pair level. The slot holds the key's period | the owner's rules; the same UA never returns, nor the same key bytes to the UA that took them out, nor under any UA once their holder went. Under a single set one member's own-key churn burnt another UA's key session-wide, with no admin and repeatably (R16). The key half is hygiene against reuse of the same bytes (R15): a related key with another `kemHash` is not stopped by it (§8). The pair level for a UA that stays lets an admin free a key a member squats on by removing that leaf alone, without burning it. Every `(ua, kemHash)` has one period in a session, and none follows a session-wide entry, so recovery needs no list of periods (codex-2, codex-r2-2, codex-r2-10, fable-r3-2) |
@@ -160,7 +160,7 @@ Each is the controller's (owner: no) unless marked; the owner may override any. 
 | C37 | A commit's pieces leave the device in a fixed order: the record, then the list and the node keys, each final before the next; then the ciphertexts and the Welcome wraps; **one ciphertext is held back** and sent alone when every other piece is final. The node keeps that order for a set it relays | whichever piece lands last pays the completion, up to 34.5 M of state gas at the bounds; with the node keys it would not fit a 60 M block, with a ciphertext it does. A piece that has not left the device cannot be landed by anyone else (§13; codex-r3-12) |
 | C38 | A tree session in which no UA that is not `gone` holds a live leaf is **closed**: the contract does not refuse the `treeLeave` or `treeRemove` that closes it and accepts no message, commit or leave after it; a `treeRemove` after it can only name a UA that is not `gone` yet (a keyless admin), since one naming a `gone` UA is refused (C9, A-4); the head, `owed` and the leaves stay, and no `goneKey` entry is written for those leaves | nobody is left to author the commit that would honour it, and nothing can be added to it (R14), so the key sets have no reader there; finishing the accounting inside the last leave would add up to 20 slots (C10) to a `treeLeave` for no reader (§9; codex-r3-11) |
 | C39 | An Add's key that a live leaf holds is free for this commit **exactly when a Remove of this commit takes out that leaf**, judged on the Removes, never on the order of the Adds: a leaf is live while this commit has not removed it, whether or not an Add of this commit fills it again; the levels of R16 then apply as stated (Change 2026-11-24, A-1, D-6, F-6, E-5) | under a leaf-position mark, a removed leaf refilled by an earlier Add of the same commit made the key look live again, so one order of two Adds was refused and the other accepted; the clients accept both, so the rule is the order-independent one and the clients keep it |
-| C40 | `addPath` carries at least one ciphertext (`PqChatShape`), like `addPathList` and `addPathKeys`; the node refuses an empty one too (Change 2026-11-24, D-7). `addWraps` carries at least one wrap, in both modes (`PqChatShape`), and PqVault's `addVaultWraps` too (`PqVaultShape`) (Change 2026-11-25, A-15 of the re-review; CTR-CHAT-07) | an empty call wrote nothing, emitted a piece event of count 0 and cost a relaying lane its gas |
+| C40 | `addPath` carries at least one ciphertext (`PqChatShape`), like `addPathList` and `addPathKeys`; the node refuses an empty one too (Change 2026-11-24, D-7). `addWraps` carries at least one wrap, in both modes (`PqChatShape`), and PqVault's `addVaultWraps` too (`PqVaultShape`) (Change 2026-11-25, A-15 of the re-review; CTR-CHAT-0007) | an empty call wrote nothing, emitted a piece event of count 0 and cost a relaying lane its gas |
 
 ## 3. Scope, non-goals, deviations from RFC 9420
 
@@ -379,7 +379,7 @@ one id and one tree can differ in `sealedInfo` or in `admins`. Which of them is 
 
 ## 6. Records and entries
 
-Typed EIP-712 in `DS_C` under `PURPOSE_PQCHAT`, as every PqChat record (CTR-CHAT-03). Only a key, a ciphertext or a signature is
+Typed EIP-712 in `DS_C` under `PURPOSE_PQCHAT`, as every PqChat record (CTR-CHAT-0003). Only a key, a ciphertext or a signature is
 `bytes`.
 
 | Typehash constant | Type string |
@@ -399,7 +399,7 @@ position, fable-U2) commits from leaf `leaf`, its key `keyId`; `treeId` of §5 (
 one genesis record only); `parentTreeHash` the head's tree hash (C31); `leaves` is the tree's size after the commit; `admins` the full sorted admin list of the new epoch;
 `removes` and `adds` the membership change (`via` as in `MemberKey`, not read by the contract; `kemHash` of the added key);
 `wrapHashes[i]` the Welcome wrap of `adds[i]`; `nodeKeyHashes[k] = keccak256(nodeKey[k])`; `ctCount` the number of path
-ciphertexts and `ctListHash` of their list (C14): since ARCH-POS-33 (gas-8037) `keccak256` of the `hashStruct(PathList)` of
+ciphertexts and `ctListHash` of their list (C14): since ARCH-POS-0033 (gas-8037) `keccak256` of the `hashStruct(PathList)` of
 each page of 128 entries (`PATH_PAGE`, the last fewer), **`keccak256("")` when `ctCount` is 0** (codex-r2-14); `treeHash` of §4; `sealedInfo` as in `PqChatEpoch`, not empty (C12), a full info or the marker (C33).
 `PqChatTreeLeave` and `PqChatTreeRemove` are `PqChatLeave` and `PqChatRemove` with `treeId` added (C30, codex-r2-5): the
 signature holds for one home and one genesis record, and the signer's review names the session by `treeId`. Their nonce
@@ -407,13 +407,13 @@ scopes are the flat records'. In the list `ctTargets[j]` is the node the `j`-th 
 ordered by path level upward, then by ascending target. The epoch id and the nonce scope are `PqChatEpoch`'s
 (`epochId(sessionId, author, nonce)`, `scopeEpoch`): one id space for both modes.
 
-**Entries** (one per operation; each signed write takes its record and a `UASig`, anyone sends it, CTR-CHAT-19):
+**Entries** (one per operation; each signed write takes its record and a `UASig`, anyone sends it, CTR-CHAT-0019):
 
 | Entry | Signed | Purpose |
 |---|---|---|
 | `createSession(PqChatSession s, Wrap[] wraps, UASig sig)` | creator | unchanged entry and record; `groupMode = 1` opens a tree session; leaf `i` = `members[i]`, written when wrap `i` lands (C15) |
 | `commit(PqChatCommit c, uint32[] ctTargets, bytes32[] ctHashes, bytes[] nodeKeys, PathCt[] cts, Wrap[] wraps, UASig sig) returns (bytes32 epochId)` | author | a tree epoch; the list and `nodeKeys` each whole or absent (empty), `cts` and `wraps` a first chunk or none; `cts` only with the list |
-| `addPathList(bytes32 epochId, uint32 page, bytes32[] pageHashes, uint32[] ctTargets, bytes32[] ctHashes)` | none | page `page` of the list (ARCH-POS-33): in order, once, `pageHashes` against `ctListHash` and the page against `pageHashes[page]` |
+| `addPathList(bytes32 epochId, uint32 page, bytes32[] pageHashes, uint32[] ctTargets, bytes32[] ctHashes)` | none | page `page` of the list (ARCH-POS-0033): in order, once, `pageHashes` against `ctListHash` and the page against `pageHashes[page]` |
 | `addPathKeys(bytes32 epochId, bytes[] nodeKeys)` | none | the node keys, whole, once, each against its signed hash |
 | `addPath(bytes32 epochId, uint32 firstCt, PathCt[] cts)` | none | ciphertexts `firstCt..`, at least one (`PqChatShape`, C40), each against its hash in its landed page (`PqChatPathList` before its page) |
 | the three piece entries on epoch 0 of a tree session | | refused by name, `PqChatUnknown(epochId)`: epoch 0 has no commit and no pieces but its wraps (Change 2026-11-24, A-3) |
@@ -452,7 +452,7 @@ group tree, with no app name, domain, record typehash or error of its own (Chang
 moves; the base serves at most 512 leaf positions, depth 9 (256, depth 8, until R8's change of 2026-11-25), and refuses an inheritor's bound above it): the inheritor fixes its namespace (ERC-7201 of its
 namespace id followed by `.tree`; PqChat's is `scaas.pqchat.tree`), the leaf and parent typehashes of the tree hash (its type
 strings are its label; PqChat's are §4's), its bounds and its errors by hooks. Everything below named for PqChat is
-`PqChatTree`'s, on that base (CTR-CHAT-26, `docs/contracts/pqchat.md` §17).
+`PqChatTree`'s, on that base (CTR-CHAT-0026, `docs/contracts/pqchat.md` §17).
 
 **The module (R2).** `PqChatTree`, a DELEGATECALL body module beside `PqChatTopics`: `PqChat` gains an immutable `TREE`, lists
 it in `modules()`, forwards `commit`, `addPathList`, `addPathKeys`, `addPath` and the tree views by `msg.data`, forwards
@@ -468,7 +468,7 @@ commit's blob and a mutant that restores the constant 96.
 
 ## 7. Storage
 
-Never only a hash plus calldata or an event (CTR-CHAT-05, "never lose ciphertext"):
+Never only a hash plus calldata or an event (CTR-CHAT-0005, "never lose ciphertext"):
 
 | What | Where |
 |---|---|
@@ -624,11 +624,11 @@ compares `keccak256` of every derived `kemPk` with the signed `nodeKeyHashes`, t
 
 **Before a client encrypts** (C11, C18, C26):
 
-1. it reads the head under ARCH-POS-15 and refuses a head below its checkpoint (C26, fable-r2-4): the store keeps, per `treeId`,
+1. it reads the head under ARCH-POS-0015 and refuses a head below its checkpoint (C26, fable-r2-4): the store keeps, per `treeId`,
    the highest epoch number the device verified with **the `hashStruct` of that commit record** (of the session record at
    epoch 0), and never builds on a lower number or on another record at that number. An epoch id is author plus nonce and does
    not bind the record: its author can sign a twin under the same id. Every later read of a pinned epoch is compared with its
-   pinned hash. **The first pin** (CLI-PQC-17; the T4-T9 review's D-2, amended 2026-11-26 after the re-check's R2-D-2, a
+   pinned hash. **The first pin** (CLI-PQC-0017; the T4-T9 review's D-2, amended 2026-11-26 after the re-check's R2-D-2, a
    controller call the owner may veto) is written only from a strict-majority read over at least 3 named endpoints that
    serves the head the device walked to, so a lying endpoint cannot plant one; a pin the device holds then moves to each
    head it verifies under the default failover. Cost: with fewer than 3 named endpoints (a `default`-only list has none) no
@@ -636,7 +636,7 @@ compares `keccak256` of every derived `kemPk` with the signed `nodeKeyHashes`, t
    below one the device verified before. **A conflict (fable-r3-3):** a pin moves on a read under the default failover,
    and verifying a head proves a signature and a matching root, not that the record is the home's; so the head's author,
    with an endpoint, can have its twin pinned. On a mismatch at a pinned number the client reads that epoch under the strict-majority
-   option (at least 3 nodes, ARCH-POS-15): the majority's record, verified like any head, replaces the pin, the epoch is
+   option (at least 3 nodes, ARCH-POS-0015): the majority's record, verified like any head, replaces the pin, the epoch is
    replayed from it and the event is shown. Without 3 nodes, or without a majority that agrees, the session shows
    **"conflicting head"** and the client builds nothing on it until such a read succeeds. **A higher head does not settle
    it (codex-r3-2):** a child signs its parent's id and tree hash, and two signed records can share both and differ in
@@ -702,7 +702,7 @@ compares `keccak256` of every derived `kemPk` with the signed `nodeKeyHashes`, t
 
 ## 9. Rights, leave, removal
 
-Per UA, as `PqGroupBase` judges them (CTR-CHAT-09, CTR-CHAT-20, CTR-CHAT-10, CTR-CHAT-24):
+Per UA, as `PqGroupBase` judges them (CTR-CHAT-0009, CTR-CHAT-0020, CTR-CHAT-0010, CTR-CHAT-0024):
 
 - **A plain commit** keeps `admins` and the set of member UAs, less `gone` UAs, and changes keys of the author's own UA at most
   (C8): by any member with a live leaf that is not `gone` (`PqChatNotMember`). **Dropping a `gone` admin is plain (Change
@@ -718,7 +718,7 @@ Per UA, as `PqGroupBase` judges them (CTR-CHAT-09, CTR-CHAT-20, CTR-CHAT-10, CTR
 - **An admin with a leaf always remains (C24, codex-21):** a commit that changes `admins` otherwise than by dropping `gone` UAs
   must leave one admin UA with a live leaf, and a `treeRemove` whose UAs include every admin that holds a leaf is
   `PqChatTreeAdmins` **while a UA that is not `gone` keeps a live leaf after it**: the `treeRemove` that closes the session (C38)
-  is never refused for it (CTR-CHAT-27 Change 2026-11-24). `treeLeave` is never refused for it: a group whose last such admin leaves keeps its plain commits and
+  is never refused for it (CTR-CHAT-0027 Change 2026-11-24). `treeLeave` is never refused for it: a group whose last such admin leaves keeps its plain commits and
   loses admin commits for good (nobody can add a member, R14), as a flat group whose last admin left; clients warn that admin
   before it signs and show the state after. The order "an admin removes the other admin, then leaves" completes: the commit
   that drops both from `admins` is exempt (fable-r2-6).
@@ -766,7 +766,7 @@ Per UA, as `PqGroupBase` judges them (CTR-CHAT-09, CTR-CHAT-20, CTR-CHAT-10, CTR
   (the keys B's leaves hold then, at most `KEYS_PER_UA_MAX`), B is out for good (R14), and a further UA needs an admin's
   Add. While B **holds** A's key live, A's Add is `PqChatTreeKeyLive`: at most `KEYS_PER_UA_MAX` keys per UA at a time,
   and an admin frees one by a Remove of that leaf alone while B keeps another, at the pair level, so the key is not burnt.
-  The admin's client warns before an Add of a key registered to another UA (CLI-PQC-17). **What R16 guarantees, and what
+  The admin's client warns before an Add of a key registered to another UA (CLI-PQC-0017). **What R16 guarantees, and what
   it does not (codex-r3-8):** once B has released a key while it stays a member, B's pair entry never makes A's Add of
   those bytes fail. It gives A no priority for a slot or a transaction: `KEYS_PER_UA_MAX` bounds how many keys B holds at
   once, B can take one key out and add another in one commit, and A's Add of a key that is live under B at that moment
@@ -792,7 +792,7 @@ Per UA, as `PqGroupBase` judges them (CTR-CHAT-09, CTR-CHAT-20, CTR-CHAT-10, CTR
   `PqChatTreeKeyLive`. **Since R16 the block is bounded:** once Eve takes that leaf out herself, or an admin removes it while
   she keeps another, only `(Eve, kemHash)` enters the pair set and V adds its key; only Eve's leaving or removal burns it
   for the session, once, and then V joins or stays with a fresh KEM version, which costs V one registry write. The client
-  names the UA that holds or held the colliding key, and warns an admin before the Add (CLI-PQC-17). Eve's reach is her 8
+  names the UA that holds or held the colliding key, and warns an admin before the Add (CLI-PQC-0017). Eve's reach is her 8
   leaves at a time and ends with her removal; nothing is disclosed by it. **A related key is the same residual
   (owner, R15):** a removed party that keeps its secret can make a key with another `kemHash` that the old secret opens
   (§8). Neither key set sees it. It enters only as a live member's leaf, which is lending, or under a new UA that a live
@@ -862,7 +862,7 @@ Per UA, as `PqGroupBase` judges them (CTR-CHAT-09, CTR-CHAT-20, CTR-CHAT-10, CTR
 
 ## 10. Recovery from state: replay
 
-A device with a KEM key `(ua, keyId)`, from contract state alone (CTR-CHAT-14). **The replay reads never depend on a secret
+A device with a KEM key `(ua, keyId)`, from contract state alone (CTR-CHAT-0014). **The replay reads never depend on a secret
 (C22, codex-3):** the list below is fixed by public data, is made whole before any ciphertext is opened, and is the same
 whether the device follows every epoch or none; so are later polls of the contract.
 
@@ -871,7 +871,7 @@ whether the device follows every epoch or none; so are later polls of the contra
 1. `sessionsOf(ua)` → `sessionOf` and `sessionSig`: the creator's signature verifies; `groupMode = 1`; `treeId` and
    `genesisCtx` are computed; the home's setting is `sstore2` by C27. The store pins `treeId`, the mode and the record's hash
    for that home and `sessionId`.
-2. `treeOf`, `treeLeaves` and `treeNodes` (all pages), `epochsOf` (all pages), under ARCH-POS-15: the live tree and the list of
+2. `treeOf`, `treeLeaves` and `treeNodes` (all pages), `epochsOf` (all pages), under ARCH-POS-0015: the live tree and the list of
    epochs that won. Which commit won is the home's state and nothing else: a signed candidate that lost has a valid signature
    too. **The tree is verified forward (C25; Change 2026-11-24, E-1, C-1, B-1, F-1; replaces the anchor at the head of
    codex-r2-6):** the anchor is the session record's signed `members`, never the head. The device walks every record from
@@ -896,13 +896,13 @@ whether the device follows every epoch or none; so are later polls of the contra
      kind, an `msig` by its quorum over the kept `UASig`, WebAuthn, by the same check as mode 0's records**, and the
      forward walk's checks of §8 step 2 hold (`parentEpochId`, `parentTreeHash` against the walk's tree, the author's
      leaf and right, the tree after it against its `treeHash`). Records only: no list, ciphertext or wrap is read outside
-     the secret range. They are the home's state, read under ARCH-POS-15 as the head is. The cost is one record and its exit lists per
+     the secret range. They are the home's state, read under ARCH-POS-0015 as the head is. The cost is one record and its exit lists per
      epoch since the device's verified tree; for a fresh restore or a joiner, every record since creation **and the cold
      tree's member keys, up to 512 authenticated registry key reads** (`kemKeyAt` with its kept signature, §8 step 5).
      It has no bound: any member lengthens it by a commit each (a plain commit with no change is one transaction). The
      device keeps its verified tree, exits and pin, so it pays this once (the spec check, sc-E-8, sc-F-11). Paying once needs
      the resume input as well as the pin: the node keys the device held at the pin and the info in force there (and, for a
-     tree's `msig` signers, the versions the pin saw, CTR-UA-74), so a resumed replay reads and opens only the epochs after
+     tree's `msig` signers, the versions the pin saw, CTR-UA-0074), so a resumed replay reads and opens only the epochs after
      the pin (ua-rs `tree_resume`, clientkeys `replay(.., from)`; E-3, B2-2); a device with the pin alone walks from it but
      cannot open the epochs it already opened;
    - **the secret range: the epochs the key was in the tree.** `joinEpoch` to the head for a live key; `joinEpoch` to
@@ -970,7 +970,7 @@ ago that is one record per later epoch, no piece. Only building a commit needs t
 **Not followed, and healing (C22, C23; fable-4, codex-18).** A target whose secret the device does not hold, a derived key that
 differs, a Welcome that disagrees with the path, or a `sealedInfo` that does not open: the device marks that epoch "not
 followed" and shows it. Nothing else changes: it polls the contract as before, and it sends nothing on its own: no complaint,
-no commit, no rejoin (CLI-PQC-07). It follows again at the first later commit whose target on its side is its leaf or a node it
+no commit, no rejoin (CLI-PQC-0007). It follows again at the first later commit whose target on its side is its leaf or a node it
 still holds:
 
 - **its own commit**, when the user asks for it ("refresh"; never a timer or a default): building needs the public tree and its
@@ -1006,7 +1006,7 @@ which of two cases it is, so **the warning names both, with the remedy of each (
   warning stays and names the leaves left. A UA the foreign commit removed does not come back (R14);
 - **a stolen UA signing key:** its holder commits again from the victim's leaf, so the device's own commit does not end
   it, and a second warning after such a commit shows this case. No key is rotated inside a UA
-  ([CTR-UA-13](../../contracts/accounts.md#CTR-UA-13): new key data is a new UA). The remedy is that an admin removes the
+  ([CTR-UA-0013](../../contracts/accounts.md#CTR-UA-0013): new key data is a new UA). The remedy is that an admin removes the
   UA (`treeRemove`) and the user returns as a new UA (R14). The warning says that the UA itself is lost, everywhere it is
   used, not only in this session.
 
@@ -1018,7 +1018,7 @@ write, no more. Three things outside them could tell a watcher that a device fol
 
 - **Store reads by the epoch hint** (`storedRange(hint_e, …)`, the Matrix filter): a device can form `hint_e =
   HMAC(K_e)[0:8]` only if it followed `e`. They stay as in mode 0: one bit per epoch to whoever watches the store or the
-  endpoint, inherited and accepted (scheme 1 is IND-CCA and outside ARCH-POS-13 by the owner's change of 2026-11-13; no key
+  endpoint, inherited and accepted (scheme 1 is IND-CCA and outside ARCH-POS-0013 by the owner's change of 2026-11-13; no key
   recovery follows).
 - **Receipts: a tree session sends none automatically** (R11), whatever the store list says; mode 0's default is unchanged.
 - **Held sends (C35):** a message the user wrote while a child was seen but not final is not sent on its own when the child
@@ -1026,11 +1026,11 @@ write, no more. Three things outside them could tell a watcher that a device fol
 
 ## 11. Forks, refusals, named errors
 
-**No fork.** A tree session exists in one instance (C4) and an epoch has one child (CTR-CHAT-08). Two commits staged on one head:
+**No fork.** A tree session exists in one instance (C4) and an epoch has one child (CTR-CHAT-0008). Two commits staged on one head:
 the first to complete takes the slot, the other is `PqChatEpochTaken` at its next piece; its author rebuilds on the new head
 with a new nonce (C17), hence new secrets (§5). **A record that is already stored (fable-r2-9):** anyone may send the signed
 record alone; the author's whole-commit transaction is then refused on the nonce (`PqChatNonceUsed`), and the client, which
-reads `commitOf(epochId)` and finds its own record, sends the pieces through the piece entries. Clients read a tree session only from its home, under ARCH-POS-15: the reads feed
+reads `commitOf(epochId)` and finds its own record, sends the pieces through the piece entries. Clients read a tree session only from its home, under ARCH-POS-0015: the reads feed
 an encryption and a decryption, so a discovered node counts only under the majority option with at least three nodes.
 
 **An exit and a commit race (C9; E-3).** A `treeLeave` or `treeRemove` is not a candidate for the head's slot: it names
@@ -1041,7 +1041,7 @@ completes first does not void it, and the next commit owes it; past the lag it i
 **A candidate is published (C26, codex-4).** Whatever a commit seals, its path secrets and its `sealedInfo`, is disclosed to
 every key of the tree it was built on once a piece leaves the device, whether or not it wins; a relayer and a reverted
 transaction carry it too. So: a client builds only on a head at or after its checkpoint (§8); a device with no checkpoint (a
-fresh restore) builds only after a full replay to a head read under ARCH-POS-15, and seals the marker or the info in force
+fresh restore) builds only after a full replay to a head read under ARCH-POS-0015, and seals the marker or the info in force
 there (C33), never anything else.
 
 **A message on a stale head (fable-r3-9).** The residual is not for commits only: a message a user sends under the `K` of a
@@ -1052,7 +1052,7 @@ can be; it cannot show a removal the endpoint never served.
 removal that the device's endpoint never served. So a commit that seals **a changed session info** (a new `sealedInfo` content:
 room and store lists, names) is built only when the client has read the head and the roster (`treeOf`, the head's record, the
 leaves and node hashes, `goneOf` of every UA in the tree) **at one final block, under the strict majority over at least 3
-named endpoints** (ARCH-POS-15). With fewer than 3 named endpoints, or without a majority that agrees, the client **refuses**
+named endpoints** (ARCH-POS-0015). With fewer than 3 named endpoints, or without a majority that agrees, the client **refuses**
 the change by name; discovered nodes do not count. The change goes in a commit of its own, built on that head. Every other
 commit (a plain commit, a refresh, an Add or a Remove with the info in force or the marker) publishes no information that
 the keys of the tree it was built on did not already hold, except the commit's own path secrets, which are useless when it
@@ -1111,7 +1111,7 @@ the registry's.
 | `TREE_LEAVES_MAX` | 512 keys (R8, owner 2026-11-25; was 256): depth 9, at most 9 node keys (14,409 B) and 511 ciphertexts per commit |
 | `TREE_CHANGES_MAX` | 20 adds plus removes per commit (owner 2026-11-25; was 32); also the leaves one head may owe to removals (C21) |
 | `TREE_ADMINS_MAX`, `TREE_INFO_MAX` | 32 admins; 4,124 B of `sealedInfo`: the 4,096-B bucket plus the 12-B nonce and the 16-B tag (C24, codex-r2-13) |
-| `KEYS_PER_UA_MAX` | 8 (CTR-CHAT-24) |
+| `KEYS_PER_UA_MAX` | 8 (CTR-CHAT-0024) |
 | `TREE_RANGE_MAX`, `TREE_LEAF_PAGE_MAX` | 256 entries per page view; 64 leaves per `treeLeaves` call (C36) |
 | A node key / a path ciphertext / a Welcome wrap | 1,601 B / 1,648 B / 1,688 B |
 
@@ -1154,7 +1154,7 @@ pieces. Every row is for the cap of 256; the cap of 512 is measured below ("Meas
 |---|---:|---:|---:|---|
 | The session record, 512 member keys (with the ML-DSA-65 verify) | 28.6 M | 108.0 M | 143.4 M | no (as at 256: created by Adds) |
 | A commit's record, plain, the tree check on a cold tree of 512, ML-DSA-65 | 10.55 M | 7.97 M | 19.4 M | fits |
-| The list of a cold commit, 511 targets (before ARCH-POS-33's pages; since then four pages, a full page of 128 0.56 M / 7.43 M / 8.4 M) | 2.12 M | 28.53 M | 32.2 M | fits |
+| The list of a cold commit, 511 targets (before ARCH-POS-0033's pages; since then four pages, a full page of 128 0.56 M / 7.43 M / 8.4 M) | 2.12 M | 28.53 M | 32.2 M | fits |
 | The node keys, depth 9 (9 keys) | 1.35 M | 22.33 M | 24.9 M | fits |
 | The record of 20 forced Removes (fable-3's reachability, `owed` = 20) | 11.24 M | 10.71 M | 23.0 M | fits |
 | The record at its bounds (20 Adds, 32 admins, 4,124 B, a tree of 512 with one live leaf), ML-DSA-65 / ML-DSA-87 | 10.69 M / 13.64 M | 21.39 M / 23.39 M | 33.7 M / 38.9 M | fits; ML-DSA-87 3.14 M under 2^24 |
@@ -1267,7 +1267,7 @@ pieces. Every row is for the cap of 256; the cap of 512 is measured below ("Meas
 - **The ML-DSA-65 figure (fable-U1, settled) [F].** 5.80 M is the measured `verifyCached` (cap 5,950,000,
   `docs/contracts/accounts.md`, P6c). The 18.9 M to 19.0 M figure is the verify on the FIPS 204 key, which a registry without
   the precompile never runs for a registered UA: `register` needs the expanded-key cache complete first, and a missing cache
-  is `UAKeyNotCached` (CTR-UA-23). So every ML-DSA-65 author has the 5.8 M path. **It is not the dearest eligible signer
+  is `UAKeyNotCached` (CTR-UA-0023). So every ML-DSA-65 author has the 5.8 M path. **It is not the dearest eligible signer
   (codex-r2-12):** the registry also takes ML-DSA-87 as a KEM holder, 8.86 M on its cache (least working 8,772,934, a 4,627-B
   signature); the rows above carry it, and the gas gate runs both. The record piece is at most about 13.6 M regular and
   stays under 2^24. Forge and anvil do not enforce 2^24 by default: the plan asserts each regular figure against it
@@ -1277,7 +1277,7 @@ Acceptance (the signature and the tree check, R12) and completion (the tree upda
 a commit is chunked; in one transaction they are about 17 M regular at the fixture of codex-r3-6 with ML-DSA-65 (10.5 M
 and 6.5 M) and about 20 M at the bounds (10.5 M and 9.5 M), 3.1 M more with ML-DSA-87: **over 2^24 with either signer**
 (revision 3's 15.5 M rested on the short completion row). There the planner sends the record alone and the pieces after
-(ARCH-POS-18: both paths in software, none disabled); a commit with fewer new slots goes in one transaction when the quote fits. **One commit cannot go "the record alone" (fable-r3-8):** the
+(ARCH-POS-0018: both paths in software, none disabled); a commit with fewer new slots goes in one transaction when the quote fits. **One commit cannot go "the record alone" (fable-r3-8):** the
 author that is the last live leaf has no copath target, so its commit has no piece, and acceptance and completion are one
 transaction by construction (§8). At its bounds (32 forced Removes, 32 admins, 4,124 B of `sealedInfo`) that is the
 signature, the tree check and 32 blanked leaves with their `goneKey` and `gone` slots: about 13 M regular with ML-DSA-65
@@ -1299,23 +1299,23 @@ line in `size-baseline.json`.
 | A lying endpoint serves, at an epoch-0 head, a leaf of a UA outside the signed member list, with its genuine registry key and a matching root (codex-r2-1) | the client takes no leaf from a view there: it rebuilds the tree from the signed `members` (§8 step 3) |
 | A removed device keeps a second leaf with the same key bytes, or with another encoding of the same X25519 point (codex-2, fable-10, codex-r2-2) | one live leaf per `kemHash`, enforced at every wrap of epoch 0 and every Add; one encoding per point (C32). A second leaf with a **related** key is the row on equivalent keys below |
 | A removed UA comes back, or the same key bytes do: under a new UA or `keyId`, or under a friend's UA (codex-2, codex-r2-2) | `gone[ua]`, and the key sets of R16: the bytes of a UA that went are refused under any UA (`goneKey`), a key a UA took out of its own leaves is refused to that UA under any `keyId` (`goneOwnKey`) (R14, R16, C28). A new UA with a fresh key, added by an admin, is a new member by the owner's rule. **Left:** a key a member took out while it stayed, added again under a friend's UA, is the lending residual |
-| A member burns another UA's key: registers that UA's public KEM key as its own version, adds it by a plain commit and takes it out, and repeats it before each of that UA's Adds (front-running; the controller's finding) | **closed by the two levels (owner, R16):** own-key churn enters only `(member, kemHash)`, and the victim adds its key. A session-wide burn needs the member's leaving or removal: once per UA (the keys its leaves hold then, at most `KEYS_PER_UA_MAX`), the member is out for good (R14), and a further UA needs an admin's Add. Holding the key live blocks the victim's Add (`PqChatTreeKeyLive`) for at most `KEYS_PER_UA_MAX` keys per UA at a time; an admin frees one by removing that leaf alone, at the pair level. The admin's client warns when a key is registered to another UA (CLI-PQC-17) |
+| A member burns another UA's key: registers that UA's public KEM key as its own version, adds it by a plain commit and takes it out, and repeats it before each of that UA's Adds (front-running; the controller's finding) | **closed by the two levels (owner, R16):** own-key churn enters only `(member, kemHash)`, and the victim adds its key. A session-wide burn needs the member's leaving or removal: once per UA (the keys its leaves hold then, at most `KEYS_PER_UA_MAX`), the member is out for good (R14), and a further UA needs an admin's Add. Holding the key live blocks the victim's Add (`PqChatTreeKeyLive`) for at most `KEYS_PER_UA_MAX` keys per UA at a time; an admin frees one by removing that leaf alone, at the pair level. The admin's client warns when a key is registered to another UA (CLI-PQC-0017) |
 | A removed party that keeps its secret presents an equivalent key with another `kemHash`: an X25519 point shifted by a torsion point, an ML-KEM `ek` shifted by a small vector (fable-r3-2) | **not stopped by any rule on key bytes; accepted (owner, R15) as part of the lending residual.** The key is admitted and the old secret opens that leaf. It needs a live member that lends a leaf, or a live admin that adds the new UA; the key sets are hygiene against reuse of the same bytes. Exclusion rests on the UA roster and on whom an admin adds (§8, §9) |
 | A live member lends a leaf: it registers another party's fresh key as its own version, or passes on what it opens (fable-r2-8) | not preventable by any rule on keys; the leaf is that member's in the roster and ends with its removal (§9). The same move blocks another UA's key while the leaf is live, and burns it for the session only when the member goes, once per UA (R16; the front-running row): that UA registers a new KEM version |
 | A stale endpoint hides the newest commits (codex-4) | the client refuses a head below its checkpoint; a commit on an old head is `PqChatEpochTaken`, but what it sealed is disclosed to the keys of that old tree (§11): path secrets of a commit that never wins, and the info in force or the marker, which those keys held. A **changed** info is sealed only after the majority read of R13; with fewer than 3 named endpoints it is refused. **Left, as in mode 0 (fable-r3-9):** a message a user sends on a stale head is read by a member removed since (§11) |
 | An endpoint serves the head author's twin of the head: same epoch id, other tree (fable-r2-4, codex-r2-11) | the checkpoint and the pins hold the record's hash; `parentTreeHash` is signed and compared by the contract, and bound in `ctx_e` |
 | The device pinned a twin of epoch `n` that differs outside the tree (`sealedInfo`, `admins`), then is served the true epoch `n + 1`: the number advances, the parent id and root match (codex-r3-2) | before the state is extended above a pin, the record that won at the pinned number is read and compared with the pin; a mismatch is settled by the majority rule and the epoch is replayed with its metadata (§8 step 1) |
 | The head's author has its twin served first, so the device pins the twin and then refuses the true chain (fable-r3-3) | on a mismatch at a pinned number the epoch is read under the strict majority over at least 3 nodes; the majority's record replaces the pin and the event is shown; without such a read the session shows "conflicting head" and nothing is built on it (§8 step 1) |
-| A stolen UA signing key, or one signature over a foreign commit, without the KEM seed (fable-r2-1) | **accepted (owner, R10):** the maker of that commit holds `K` of its epoch and the path above the victim's leaf, and follows until that leaf commits again or is removed; mode 0's `rekey` is the same. The victim's seed-restored device shows a compromise warning (§10). **One foreign signature** ends when the roster is reconciled: the warning shows what the foreign commit changed, and a refresh alone keeps every leaf it added as a recipient (codex-r3-3). **An own commit with an empty path** (the last live leaf) is judged by `sealedInfo` (codex-r3-4). **A stolen key** does not end so: its holder commits again; an admin removes the UA and the user returns as a new UA (R14). No key is rotated inside a UA (CTR-UA-13), and that UA is lost everywhere (fable-r3-5) |
+| A stolen UA signing key, or one signature over a foreign commit, without the KEM seed (fable-r2-1) | **accepted (owner, R10):** the maker of that commit holds `K` of its epoch and the path above the victim's leaf, and follows until that leaf commits again or is removed; mode 0's `rekey` is the same. The victim's seed-restored device shows a compromise warning (§10). **One foreign signature** ends when the roster is reconciled: the warning shows what the foreign commit changed, and a refresh alone keeps every leaf it added as a recipient (codex-r3-3). **An own commit with an empty path** (the last live leaf) is judged by `sealedInfo` (codex-r3-4). **A stolen key** does not end so: its holder commits again; an admin removes the UA and the user returns as a new UA (R14). No key is rotated inside a UA (CTR-UA-0013), and that UA is lost everywhere (fable-r3-5) |
 | A leave or removal signed for one home is replayed in a twin session at another (codex-r2-5) | `PqChatTreeLeave` and `PqChatTreeRemove` sign `treeId` (C30) |
 | A device that fell behind refreshes and republishes old room or store lists (codex-r2-3, fable-r2-5) | it seals the marker; a full info is sealed only by a device that holds the one in force; a changed one is taken only from an admin (C33) |
 | A device misses the epoch that changed the info, follows again through another member's commit, and its next commit (a new device key, an Add) seals the retired info (fable-r3-1) | a device that did not follow an epoch has no info in force from that epoch on: it seals the marker until a commit it follows carries a full info, taken under the joiner rule and never sealed while flagged (C33) |
-| An endpoint, alone or with any registered UA or a removed member, serves a forged continuation: a head signed by a UA that holds no leaf on the true tree, a leaf planted in a blank position, a roster that judges its own author (E-1, C-1, B-1, F-1, the code review of 2026-11-24) | the device walks forward (C25, §8 step 2): each record's author must hold its leaf, not `gone`, with its right, on the tree the walk built from the signed members or from the device's verified pin, and the tree after it must hash to its signed `treeHash`. A planted leaf is on no tree the walk builds, so the record is a lying read: never followed, never pinned, never built on. **Left, at its real scope (the spec check, sc-F-4, sc-E-6; accepted residual, controller call):** the walk proves a rightful chain, not the home's. (a) **A device with no verified tree** (a fresh restore, a commit joiner) can be forked from any epoch `k` by any UA that had the right at `k` (a member for a plain commit, an admin for any change, the creator for a twin genesis), with one endpoint that serves the true records to `k` and its own after: a removed ex-admin can even add the victim there with a Welcome. (b) **An endpoint alone**, with no new signature, can hide an exit (`goneOf` and the exit lists) and serve as the next epoch a commit the exit voided, staged when it landed, whose record and pieces are public. A device that holds a verified tree above `k` is safe from (a) below its pin and sees (b) only for exits it has not read yet. **What mitigates them:** the reads that feed a decryption are made under ARCH-POS-15, and a device with no verified tree writes its first pin only from a strict-majority read over at least 3 named endpoints at a final block, else it shows the head as "unconfirmed" until such a read agrees (R13's rule for a changed info stays); the walk limits who can fork to a UA that held the right at `k`, and the exit lag (C9) limits how long a hidden exit stays useful; on a later honest read the true chain conflicts with the fork at its number and C26's majority rule settles it |
+| An endpoint, alone or with any registered UA or a removed member, serves a forged continuation: a head signed by a UA that holds no leaf on the true tree, a leaf planted in a blank position, a roster that judges its own author (E-1, C-1, B-1, F-1, the code review of 2026-11-24) | the device walks forward (C25, §8 step 2): each record's author must hold its leaf, not `gone`, with its right, on the tree the walk built from the signed members or from the device's verified pin, and the tree after it must hash to its signed `treeHash`. A planted leaf is on no tree the walk builds, so the record is a lying read: never followed, never pinned, never built on. **Left, at its real scope (the spec check, sc-F-4, sc-E-6; accepted residual, controller call):** the walk proves a rightful chain, not the home's. (a) **A device with no verified tree** (a fresh restore, a commit joiner) can be forked from any epoch `k` by any UA that had the right at `k` (a member for a plain commit, an admin for any change, the creator for a twin genesis), with one endpoint that serves the true records to `k` and its own after: a removed ex-admin can even add the victim there with a Welcome. (b) **An endpoint alone**, with no new signature, can hide an exit (`goneOf` and the exit lists) and serve as the next epoch a commit the exit voided, staged when it landed, whose record and pieces are public. A device that holds a verified tree above `k` is safe from (a) below its pin and sees (b) only for exits it has not read yet. **What mitigates them:** the reads that feed a decryption are made under ARCH-POS-0015, and a device with no verified tree writes its first pin only from a strict-majority read over at least 3 named endpoints at a final block, else it shows the head as "unconfirmed" until such a read agrees (R13's rule for a changed info stays); the walk limits who can fork to a UA that held the right at `k`, and the exit lag (C9) limits how long a hidden exit stays useful; on a later honest read the true chain conflicts with the fork at its number and C26's majority rule settles it |
 | A member lengthens a fresh restore's walk by landing many plain commits (sc-E-8) | not bounded inside the trust model: a signed tree of a later epoch is what the forward walk replaced (E-1). The cost is stated (§10 step 3: one record and its exit lists per epoch, up to 512 registry key reads for the cold tree); each commit costs its author a transaction with a PQ signature check; the device keeps its verified tree, exits and pin, so it pays once; the SDK reads records in pages |
 | An insider commits garbage to some or all members (bad ciphertexts, or a node key that does not match its secret) | they do not follow that epoch; with C23 the next commit that reaches their leaves heals them, and an admin's removal of the committer restores in one commit every member that holds the older nodes (§10). Neither contract nor others see it (RFC 9420's limit) |
 | An insider lands a node key nobody can encapsulate to (codex-8) | refused when it lands: the admission check (C19) |
 | An insider signs a wrong count, path length or `treeHash`, or keeps a removed UA | the record is refused at acceptance (C7, R12); nothing is staged |
-| A committer watches for reactions to a ciphertext it chose (codex-3, fable-8, fable-r2-2) | the replay reads are the same in both cases, no contract write is automatic, no receipt is sent and held sends go back to the user (C22, C35). **Left: the store read by `hint_e`**, which only a device that followed `e` can make: one bit per epoch to a watcher of the store or the endpoint, inherited from mode 0 and accepted (scheme 1 is IND-CCA and outside ARCH-POS-13 by the owner's change of 2026-11-13). A member's later message or commit, made by its user, shows it followed too (CLI-PQC-07) |
+| A committer watches for reactions to a ciphertext it chose (codex-3, fable-8, fable-r2-2) | the replay reads are the same in both cases, no contract write is automatic, no receipt is sent and held sends go back to the user (C22, C35). **Left: the store read by `hint_e`**, which only a device that followed `e` can make: one bit per epoch to a watcher of the store or the endpoint, inherited from mode 0 and accepted (scheme 1 is IND-CCA and outside ARCH-POS-0013 by the owner's change of 2026-11-13). A member's later message or commit, made by its user, shows it followed too (CLI-PQC-0007) |
 | A rebuilt commit, a commit on a served tree, or a twin session repeats a path secret (fable-1, codex-7) | `pathContext` binds `treeId`, the parent's tree hash, the changes and the targets; a fresh nonce per build (C17) |
 | A commit signed for one home is sent to another (codex-7) | `treeId` is signed and compared (`PqChatTreeHome`) |
 | The wallet seed or `kemSeed(ua, keyId)` leaks | every epoch of the session from that key's join until the key is removed opens, tree or flat, its own commits' secrets included: accepted with R4 (recovery from the seed) |
@@ -1339,11 +1339,11 @@ line in `size-baseline.json`.
 - **clientkeys** (the JS reference): tree math, resolution, filtered path, the tree hash, the admission check, the records, the
   schedule, building and processing a commit, replay; the generator of `smartcontracts/vectors/pqchat/tree.json`, with RFC
   9420's tree-math vectors as a control. Every language reads the same rows.
-- **`ua-rs`** (R6, CLI-UAL-01): every KEM, AEAD and HKDF step and every tree secret behind handles. A tree epoch is a handle
+- **`ua-rs`** (R6, CLI-UAL-0001): every KEM, AEAD and HKDF step and every tree secret behind handles. A tree epoch is a handle
   holding `K` and the node secrets it knows; opening a ciphertext, Welcome wraps and `sealedInfo` take and return handles and
   public bytes only. The public tree math, hashes and record digests are plain functions there too, one implementation for
   the SDK and the cores.
-- **The typed commit-signing operation (codex-12, CLI-PQC-04).** One named `ua-rs` operation signs a tree commit. It takes the
+- **The typed commit-signing operation (codex-12, CLI-PQC-0004).** One named `ua-rs` operation signs a tree commit. It takes the
   public tree of a verified forward walk (C25: a replay's result, never a served snapshot), the parent head, the author's leaf, the changes, the new admin list and the session info; **inside the
   boundary** it authenticates the target keys (§8), draws the nonce, derives the path, builds the node keys, the list, the
   ciphertexts, the Welcome wraps and `sealedInfo`, fills `PqChatCommit` from those exact pieces, shows the review (added and
@@ -1421,7 +1421,7 @@ No record, typehash, derivation or byte format moved; `goneOf`'s epoch and the t
 
 | Finding | Change | Sections |
 |---|---|---|
-| E-3 (P2), Fable code review 2026-11-24 | a leave or removal names the head or an ancestor of it and applies at the head when it lands; `gone` from the head's number, the leaves held there owed, the record kept under the head's epoch; the ancestor check is "complete and of this session" (three slots of the named epoch, two for the head's number); valid within `EXIT_LAG_MAX` = 16 epochs (the spec check). Owner 2026-11-24 (translated; verbatim in the register's CTR-CHAT-27 Source line): "Yes, front-running at the chain level is in the threat model." | §2 C9, C21; §6; §8; §9; §10 step 5; §11; §14 |
+| E-3 (P2), Fable code review 2026-11-24 | a leave or removal names the head or an ancestor of it and applies at the head when it lands; `gone` from the head's number, the leaves held there owed, the record kept under the head's epoch; the ancestor check is "complete and of this session" (three slots of the named epoch, two for the head's number); valid within `EXIT_LAG_MAX` = 16 epochs (the spec check). Owner 2026-11-24 (translated; verbatim in the register's CTR-CHAT-0027 Source line): "Yes, front-running at the chain level is in the threat model." | §2 C9, C21; §6; §8; §9; §10 step 5; §11; §14 |
 | E-1 (P0), C-1 (P1), B-1 (P1), F-1 (P1) | the client verifies the chain forward from the cold tree of the signed members (or its own verified tree at its pin): each record's author, leaf, right and resulting `treeHash` on the tree built so far; no roster undone from a served snapshot; every device without a verified tree, a commit joiner included, reads from the session record; the commit-signing operation builds on the walk's tree only; at an epoch-0 head it builds on the rebuilt cold tree and compares every leaf position | §2 C25, C26; §8 steps 1 to 3; §10 steps 2 to 4; §14; §15 |
 | C-3 (P2) | a record that fails the walk is a lying read, not "not followed": no pin, nothing built on it | §2 C26; §8 step 2; §10 step 4 |
 | F-2, E-2 (P2) | dropping a `gone` admin is plain; a non-admin's `admins` is the parent's less every UA `gone` at the parent, as the contract judges it | §9; §10 step 5 |
@@ -1430,14 +1430,14 @@ No record, typehash, derivation or byte format moved; `goneOf`'s epoch and the t
 | D-7 (P3) | C40: `addPath` carries at least one ciphertext | §2 C40; §6; §15 |
 | F-5 (P3) | a one-leaf tree's root is that leaf's `th`, at a commit too | §4 |
 | D-4 (P3) | the node bounds `createSession` with `groupMode = 1` by the tree's bounds (the contract's are §8's, unchanged) | §15 |
-| E-3 in mode 0 and PqVault (owner 2026-11-24: both modes) | mode 0's `remove` and `leave` and PqVault's `removeVaultMembers` and `leaveVault`, at home: the epoch named is the head or an ancestor, complete; checked and applied at the head (flags, kept record, event); the head's next rekey drops the UA and is wrapped without it; a replica keeps the epoch named. PqVault is exposed although only admins rekey: an admin's rekey voided another admin's removal or a member's leave | §2 C9; CTR-CHAT-09, CTR-CHAT-10, CTR-CHAT-20, CTR-PQV-06 |
+| E-3 in mode 0 and PqVault (owner 2026-11-24: both modes) | mode 0's `remove` and `leave` and PqVault's `removeVaultMembers` and `leaveVault`, at home: the epoch named is the head or an ancestor, complete; checked and applied at the head (flags, kept record, event); the head's next rekey drops the UA and is wrapped without it; a replica keeps the epoch named. PqVault is exposed although only admins rekey: an admin's rekey voided another admin's removal or a member's leave | §2 C9; CTR-CHAT-0009, CTR-CHAT-0010, CTR-CHAT-0020, CTR-PQV-0006 |
 | A-1 (P2), Fable area A | the same rule as D-6: a leaf is live while this commit has not removed it | §2 C39; §8 |
 | A-2 (P2) | concurs with E-3; covered by C9 | §2 C9 |
 | A-3 (P3) | the piece entries on a tree session's epoch 0 are refused by name | §6 |
 | A-4 (P3) | a `treeRemove` naming a UA already `gone` is refused whole; C38 reworded | §2 C38; §8; §9 |
 | A-5 (P3) | `PqChatTreeTargets`'s argument is a count: the walk's at acceptance, `ctCount` when the list lands | §11 |
 | A-6 (P3) | the record structs move to a neutral `src/pqgroup/` file; the base's own limit of 256 leaf positions | §6 |
-| G-1, G-3 (P2, P3) | the factory indexes an instance before its initializer runs; `configureChain` refuses a router that names another factory | CTR-GOV-33, not this spec |
+| G-1, G-3 (P2, P3) | the factory indexes an instance before its initializer runs; `configureChain` refuses a router that names another factory | CTR-GOV-0033, not this spec |
 
 The other findings of that review change no rule of this spec: their fixes are code, tests, gas rows, layout pins,
 docs or client hardening (A-7 to A-11 among them, in the contract round).
@@ -1447,13 +1447,13 @@ record, typehash, derivation or byte format moved; two named errors added (`PqCh
 
 | Finding | Change | Sections |
 |---|---|---|
-| sc-E-2 (P1), sc-F-5 (P2) | an exit expires by a bounded lag: valid only while `head.epoch ≤ named.epoch + EXIT_LAG_MAX`, 16, with the reason; in all three settings | §2 C9; §6; §8; §9; §11; §14; CTR-CHAT-20, CTR-CHAT-10, CTR-PQV-06 |
-| sc-E-3, sc-F-6 (P2) | the withdrawal by spending the nonce is withdrawn; the lag ends an exit | §9; CTR-CHAT-20 |
-| sc-E-1 (P1), sc-F-1, sc-F-2 (P2) | the replay's exit evidence is exactly what the contract could accept at `h`, order-free among the exits kept under `h`; a keyless admin is removable; a `treeRemove` may name its own signer | §9; §10 step 5; CLI-PQC-17 |
-| sc-F-3 (P2) | the pin keeps the verified exits with the tree | §8 step 2; CLI-PQC-17 |
+| sc-E-2 (P1), sc-F-5 (P2) | an exit expires by a bounded lag: valid only while `head.epoch ≤ named.epoch + EXIT_LAG_MAX`, 16, with the reason; in all three settings | §2 C9; §6; §8; §9; §11; §14; CTR-CHAT-0020, CTR-CHAT-0010, CTR-PQV-0006 |
+| sc-E-3, sc-F-6 (P2) | the withdrawal by spending the nonce is withdrawn; the lag ends an exit | §9; CTR-CHAT-0020 |
+| sc-E-1 (P1), sc-F-1, sc-F-2 (P2) | the replay's exit evidence is exactly what the contract could accept at `h`, order-free among the exits kept under `h`; a keyless admin is removable; a `treeRemove` may name its own signer | §9; §10 step 5; CLI-PQC-0017 |
+| sc-F-3 (P2) | the pin keeps the verified exits with the tree | §8 step 2; CLI-PQC-0017 |
 | sc-F-4, sc-E-6 (P2, P3) | the residual at its scope: a device with no verified tree forked from any epoch by a UA that had the right there; an endpoint alone serving a voided staged commit; mitigations (a first pin from a strict-majority read, the lag); accepted residual (controller call) | §14 |
-| sc-E-4 (P2) | in a mode-0 or PqVault replica a flag only allows a plain drop, at the parent or an ancestor at most 16 above, and never refuses a child, so the home's chain is stored | CTR-CHAT-20, CTR-CHAT-10, CTR-PQV-06 |
-| sc-E-5 (P3) | an exit that newly flags nobody is refused in mode 0 and PqVault too (A-4, one rule) | §2 C9; CTR-CHAT-20, CTR-CHAT-10, CTR-PQV-06 |
+| sc-E-4 (P2) | in a mode-0 or PqVault replica a flag only allows a plain drop, at the parent or an ancestor at most 16 above, and never refuses a child, so the home's chain is stored | CTR-CHAT-0020, CTR-CHAT-0010, CTR-PQV-0006 |
+| sc-E-5 (P3) | an exit that newly flags nobody is refused in mode 0 and PqVault too (A-4, one rule) | §2 C9; CTR-CHAT-0020, CTR-CHAT-0010, CTR-PQV-0006 |
 | sc-F-7, sc-E-7, sc-F-8 (P3) | the walk applies every acceptance check on its inputs after the bounds, before it allocates; the fixed reads of each epoch's exits; the read for an ancestor below the pin | §8 step 2; §10 step 5 |
 | sc-E-8, sc-F-11 (P3) | a fresh restore's cost stated (every record, up to 256 authenticated registry key reads), not bounded; a §14 row | §10 step 3; §14 |
 | sc-F-9 (P3) | an exited UA reads the head's epoch until the honouring commit; "removal pending" shown | §9 |
@@ -1464,9 +1464,9 @@ record, typehash, derivation or byte format moved; two named errors added (`PqCh
 
 | Finding | Change | Sections |
 |---|---|---|
-| E-2 (P2) | in mode 0 and PqVault, at home, an exit's signer and every UA it names are in the named epoch's lists as well as the head's, so a replica (which checks there) copies every exit the home took; the tree has no replica (C4) | §2 C9; CTR-CHAT-20, CTR-CHAT-10, CTR-PQV-06 |
-| A-16 (P3) | a mode-0 or PqVault replica takes an exit that newly flags nobody (a flag only allows there) | §2 C9; CTR-CHAT-20, CTR-CHAT-10, CTR-PQV-06 |
-| A-15 (P3) | an empty `addWraps` (both modes) and `addVaultWraps` are refused, as C40's empty `addPath` | §2 C40; CTR-CHAT-07, CTR-PQV-06 |
+| E-2 (P2) | in mode 0 and PqVault, at home, an exit's signer and every UA it names are in the named epoch's lists as well as the head's, so a replica (which checks there) copies every exit the home took; the tree has no replica (C4) | §2 C9; CTR-CHAT-0020, CTR-CHAT-0010, CTR-PQV-0006 |
+| A-16 (P3) | a mode-0 or PqVault replica takes an exit that newly flags nobody (a flag only allows there) | §2 C9; CTR-CHAT-0020, CTR-CHAT-0010, CTR-PQV-0006 |
+| A-15 (P3) | an empty `addWraps` (both modes) and `addVaultWraps` are refused, as C40's empty `addPath` | §2 C40; CTR-CHAT-0007, CTR-PQV-0006 |
 
 **After round 3: the owner's R16 (the controller's finding of a front-running burn), in place.** A contract rule and storage
 change only; no record, typehash or derivation moved:

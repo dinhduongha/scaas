@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T2: `PqChatError::code()` holds the names of spec §8, stable and in order; `Display` and `Debug` are the code; no error
-//! and no log line holds an input (CLI-PQC-03), checked over every store failure path with marked inputs.
+//! and no log line holds an input (CLI-PQC-0003), checked over every store failure path with marked inputs.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -39,11 +39,11 @@ fn spec_codes() -> Vec<String> {
 #[test]
 fn codes_are_spec_8_in_order() {
     let want = spec_codes();
-    // CLI-PQC-15 (owner 2026-11-23): `HomeUnsigned` appended, 27 -> 28; D2-4 (2026-11-25): `ExitLag`, 28 -> 29; the tree mode
-    // (CLI-PQC-17, plan 2026-11-23-pqchat-treekem T6a / T6b): seven `Tree*` codes, 29 -> 36; the T4-T9 review's fixes
+    // CLI-PQC-0015 (owner 2026-11-23): `HomeUnsigned` appended, 27 -> 28; D2-4 (2026-11-25): `ExitLag`, 28 -> 29; the tree mode
+    // (CLI-PQC-0017, plan 2026-11-23-pqchat-treekem T6a / T6b): seven `Tree*` codes, 29 -> 36; the T4-T9 review's fixes
     // (D-10, C-3): `TreeStale`, `TreeInfoMissing`, 36 -> 38; the path-less review (D-1 = G-2): `TreeLeavesUnderReview`,
-    // 38 -> 39; relayed topic writes (CLI-PQC-18 F3): `RelayUnavailable`, 39 -> 40; a lagging chain store (review chainstore
-    // R-5): `StoreBehind`, 40 -> 41; ARCH-POS-33 (owner 2026-11-30, a 1,024 session refuses ML-DSA-87 signers): `TreeSigner`,
+    // 38 -> 39; relayed topic writes (CLI-PQC-0018 F3): `RelayUnavailable`, 39 -> 40; a lagging chain store (review chainstore
+    // R-5): `StoreBehind`, 40 -> 41; ARCH-POS-0033 (owner 2026-11-30, a 1,024 session refuses ML-DSA-87 signers): `TreeSigner`,
     // 41 -> 42
     assert_eq!(want.len(), 42, "{want:?}");
     assert_eq!(

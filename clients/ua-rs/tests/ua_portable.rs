@@ -216,7 +216,7 @@ fn domain_separator_pinned() {
     assert_eq!(derived, PORTABLE_DOMAIN_SEPARATOR);
 }
 
-/// CTR-UA-37: every acceptance row: its typed digest, the message and `memberDigest` a derived member signs under `member`.
+/// CTR-UA-0037: every acceptance row: its typed digest, the message and `memberDigest` a derived member signs under `member`.
 #[test]
 fn membership_rows() {
     let p = load("portable.json");
@@ -261,7 +261,7 @@ fn msig_update_of(r: &Value) -> MsigUpdate {
     }
 }
 
-/// CTR-UA-44: every `updateMsig` row: the typed digest, the message, `memberDigest`, the JSON surface's named arguments; the negatives
+/// CTR-UA-0044: every `updateMsig` row: the typed digest, the message, `memberDigest`, the JSON surface's named arguments; the negatives
 /// are signed over another chain word's or another registry's digest.
 #[test]
 fn msig_update_rows() {
@@ -406,7 +406,7 @@ fn msig_update_plan() {
     log.push(up(2, 1)).unwrap();
 }
 
-/// TS-D1, CTR-UA-37: the six portable typehashes (type strings: primary, then the referenced types sorted by name).
+/// TS-D1, CTR-UA-0037: the six portable typehashes (type strings: primary, then the referenced types sorted by name).
 #[test]
 fn portable_typehashes_pinned() {
     let p = load("portable.json");
@@ -443,7 +443,7 @@ fn portable_typehashes_pinned() {
             "UAMembership",
             "0x2ffb61cab130ef54f9af88d7255ca81c570651b2562c2c368286a1f43bfe5cb4",
         ),
-        // CTR-UA-44 (TODO 3ze): the contract's pins (test/ua/UARegistryMsigUpdate.t.sol)
+        // CTR-UA-0044 (TODO 3ze): the contract's pins (test/ua/UARegistryMsigUpdate.t.sol)
         (
             "UAMsigUpdate",
             "0x4f444098cb5d1c5e604d10d13c9c803ac8429ef9938342ded6997343b9c48ac6",
@@ -623,7 +623,7 @@ fn portable_rows_typed() {
         );
         n += 1;
     }
-    // + mldsa87, fndsa1024 (CTR-UA-39 / -40): a registration, KEM v1-v3, PQZ key records at four sets each; CTR-UA-32: no msig KEM record
+    // + mldsa87, fndsa1024 (CTR-UA-0039 / -0040): a registration, KEM v1-v3, PQZ key records at four sets each; CTR-UA-0032: no msig KEM record
     assert_eq!(n, 27 + 12 + 16);
 }
 
@@ -711,7 +711,7 @@ fn portable_vectors() {
         n += 1;
     }
     assert_eq!((n, with_pqz, msigs, reg_msgs), (27, 8, 6, 8));
-    // mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in the record tests: a registration with its KEM register
+    // mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in the record tests: a registration with its KEM register
     // key, KEM records v1-v3, PQZ key records at the four sets
     for k in [0x0134, 0x0135] {
         let got = ["registrations", "kemRecords", "pqzKeyRecords"]
@@ -758,7 +758,7 @@ fn kem_record_vectors() {
     assert_eq!(arr(&p, "kemRecords").len(), 12);
     let ua = [1u8; 32];
     let kem = |scheme: u8, n: usize| [vec![scheme], vec![0u8; n - 1]].concat(); // scheme byte ‖ zeros, n bytes in all
-                                                                                // CTR-UA-32 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+                                                                                // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     let mq = b32(&find(
         &p,
         "registrations",
@@ -805,7 +805,7 @@ fn kem_record_vectors() {
     );
     assert_eq!(kem_record_hash(&ua, 1, &[]), Err(UAError::KemKeyLength));
     assert_eq!(kem_record_digest(&ua, 0, &[]), Err(UAError::KemVersion));
-    // CTR-UA-32: scheme 1 only; 0, the reserved 2 and an unknown id are UAKemScheme, whatever the length
+    // CTR-UA-0032: scheme 1 only; 0, the reserved 2 and an unknown id are UAKemScheme, whatever the length
     for scheme in [0u8, 2, 0xff] {
         assert_eq!(
             kem_record_digest(&ua, 1, &kem(scheme, 1601)),
@@ -956,7 +956,7 @@ fn negatives_refused() {
                 run += 1;
             }
             "setKemKey" if err == "UAKemHolder" => {
-                // CTR-UA-32: an msig's KEM record is refused by its kind before any signature (the target's kind is the row's)
+                // CTR-UA-0032: an msig's KEM record is refused by its kind before any signature (the target's kind is the row's)
                 let k = find(&p, "kemRecords", "id", &m["row"]);
                 let t = find(&p, "registrations", "ua", &m["set"]["ua"]);
                 assert_eq!(t["kind"], m["kind"], "{name}");
@@ -1194,7 +1194,7 @@ fn malformed_msig_key_data() {
             holder_pop_message(0x0120, &ua, kd, Some(&pk), None, Some(&proof), None).map(|_| ()),
             want
         );
-        // a KEM key is refused by the kind alone, the key data unread (CTR-UA-32: an msig holds no KEM key)
+        // a KEM key is refused by the kind alone, the key data unread (CTR-UA-0032: an msig holds no KEM key)
         assert_eq!(
             holder_pop_message(0x0120, &ua, kd, None, None, None, Some(&[0; 1600])).map(|_| ()),
             Err(UAError::KemHolder(0x0120))
@@ -1536,8 +1536,8 @@ fn registration_args_typed() {
         );
         commits += 1;
     }
-    assert_eq!(commits, 7); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-32)
-                            // CTR-UA-32 (T66a): a PQ-eligible msig holds no KEM key, in either form
+    assert_eq!(commits, 7); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-0032)
+                            // CTR-UA-0032 (T66a): a PQ-eligible msig holds no KEM key, in either form
     let mq = find(
         &p,
         "registrations",
@@ -1948,7 +1948,7 @@ fn check_registration_vectors() {
         }
         n += 1;
     }
-    assert_eq!((n, commits), (27, 7)); // CTR-UA-32: msig-pq/<set> without a KEM key
+    assert_eq!((n, commits), (27, 7)); // CTR-UA-0032: msig-pq/<set> without a KEM key
     println!("{n} registrations, {commits} hash commits, {flips} flipped signatures refused");
 }
 
@@ -2355,7 +2355,7 @@ fn check_refuses_negatives() {
                     k["kemPk"] = pk.clone();
                 }
                 if err == "UAKemHolder" {
-                    // CTR-UA-32: every slot of the msig signs its own record, so only the holder rule can refuse it
+                    // CTR-UA-0032: every slot of the msig signs its own record, so only the holder rule can refuse it
                     let ua = b32(&set["ua"]);
                     let d =
                         kem_record_digest(&ua, num(&k["version"]), &bytes(&k["kemPk"])).unwrap();
@@ -2407,7 +2407,7 @@ fn check_refuses_negatives() {
     println!("{refused} negatives refused by their error, {stateful} state-only, {other_entry} not a record");
 }
 
-/// CTR-UA-37, the relayer's check before it attests a slot the chain cannot read: every `memberships` row passes, one change each refuses.
+/// CTR-UA-0037, the relayer's check before it attests a slot the chain cannot read: every `memberships` row passes, one change each refuses.
 #[cfg(feature = "pq")]
 #[test]
 fn check_membership_rows() {
@@ -2864,7 +2864,7 @@ fn t13_pqz_keys_distinct() {
     );
 }
 
-/// K3-3 with CTR-UA-44 (merge note of 3ze with the three-key model): a scoped PQZ key record of an updated `msig` is judged and signed by
+/// K3-0003 with CTR-UA-0044 (merge note of 3ze with the three-key model): a scoped PQZ key record of an updated `msig` is judged and signed by
 /// its current structure: portable.json `msigScopedKeyRecords`, the same rows clientkeys verifies. The valid row fails against the first
 /// structure alone; a disabled slot is refused from the enabled word whatever `accepted` says.
 #[cfg(feature = "pq")]
@@ -2883,7 +2883,7 @@ fn scoped_key_records_read_the_current_structure() {
             .to_be_bytes(),
     );
     let members = keys(&p);
-    // CTR-UA-74: the registry's `msigAt` of version 1 (the rows' tag)
+    // CTR-UA-0074: the registry's `msigAt` of version 1 (the rows' tag)
     let now: &MsigAt =
         &|id, v| (id == ua && v.is_none_or(|v| v == 1)).then(|| (cur.clone(), en, 1));
     let none: &MsigAt = &|_, _| None;
@@ -2956,7 +2956,7 @@ fn scoped_key_records_read_the_current_structure() {
     }
 }
 
-/// CTR-UA-44: every record check of an updated `msig` reads its current structure (`check_*_current`): portable.json `msigUpdated`, the
+/// CTR-UA-0044: every record check of an updated `msig` reads its current structure (`check_*_current`): portable.json `msigUpdated`, the
 /// same rows clientkeys verifies. Each valid row fails against the first structure alone (an appended signer, a disabled slot).
 #[cfg(feature = "pq")]
 #[test]
@@ -2974,7 +2974,7 @@ fn record_checks_read_the_current_structure() {
             .to_be_bytes(),
     );
     let members = keys(&p);
-    // CTR-UA-74: the registry's `msigAt` of the update's version
+    // CTR-UA-0074: the registry's `msigAt` of the update's version
     let ver = num(&u["version"]);
     let now: &MsigAt =
         &|id, v| (id == ua && v.is_none_or(|v| v == ver)).then(|| (cur.clone(), en, ver));
@@ -3115,7 +3115,7 @@ fn record_checks_read_the_current_structure() {
     }
 }
 
-/// CTR-UA-74, the reader rule's edges on portable.json `msigUpdated` (version 1): the tag's forms (step 2), a stored signature's
+/// CTR-UA-0074, the reader rule's edges on portable.json `msigUpdated` (version 1): the tag's forms (step 2), a stored signature's
 /// trailing tag, version 0 always the first structure whatever an endpoint answers for it (step 3: the id commits to it), a
 /// threshold-0 answer refused (an empty set would meet it), and no fallback to the current structure for a version not held.
 #[cfg(feature = "pq")]

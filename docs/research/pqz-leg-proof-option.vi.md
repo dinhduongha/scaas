@@ -21,7 +21,7 @@ trong state đều có chứng minh. Thư viện của người giữ khoá (`ua
 của tối đa `K_MAX` phần đã được chứng minh, lấy từ bất kỳ nguồn nào, sau khi tự kiểm từng chứng minh; kết quả vẫn chỉ đến
 người giữ khoá.
 
-**Đầu vào coi là đã cho:** [ARCH-POS-13](../decisions.md#ARCH-POS-13) (owner: không bao giờ là decryption oracle); oracle
+**Đầu vào coi là đã cho:** [ARCH-POS-0013](../decisions/ARCH-POS-0013.md) (owner: không bao giờ là decryption oracle); oracle
 làm tròn 8·K và oracle trong quorum còn mở của [pqz-threshold-decrypt-prove.md](pqz-threshold-decrypt-prove.md) §12.1,
 §12.5, §12.6; spec sửa lỗi no-oracle (`docs/superpowers/specs/2026-11-06-no-decryption-oracle.md` trên nhánh
 `ua-rs-sign`), đã chọn phương án (A) "state đã chứng minh, kiểm ở tầng đọc chain" với các nghĩa vụ R1 đến R6 của tầng đọc,
@@ -35,7 +35,7 @@ tính toán trên giấy của chúng tôi.
 | Câu hỏi | Trả lời |
 |---|---|
 | Q1 Một chứng minh hợp lệ cho mỗi phần cộng `≤ K_MAX` phần có xoá được oracle §12.1 không? | **Có, đối với khoá** [inference]: mỗi phần đã chứng minh giải mã ra đúng các chữ số mà người chứng minh đã chọn, dù `s` là gì, nên câu trả lời là hàm của bản mã, không bao giờ là hàm của `s`. Chứng minh phải ràng buộc miền chữ số `[0, 16)`; thiếu nó quan hệ không nói gì. Nó **không** làm cho một tổ hợp trở nên xác thực: nguồn vẫn có thể bỏ bớt hay thêm phần, đó là chuyện riêng tư số dư, không phải chuyện khoá (§3.3). |
-| Q2 `v_f` của chính người giữ khoá và `acc` đã cuộn? | Phép kiểm mã hoá lại với tính ngẫu nhiên dẫn xuất của CTR-PQZ-19 dùng được cho ghi nợ op 1 / op 7 và không lộ gì về `s`, nhưng **không dùng được cho burn và refresh** (tính ngẫu nhiên mới) và cần seed (quorum không có). Chứng minh ghi nợ của chính người giữ khoá phủ mọi ghi nợ, khi `T` của nó được công bố (§4). `acc` được dựng lại từ các phần đã chứng minh, không bao giờ giải mã nguyên như được đưa. |
+| Q2 `v_f` của chính người giữ khoá và `acc` đã cuộn? | Phép kiểm mã hoá lại với tính ngẫu nhiên dẫn xuất của CTR-PQZ-0019 dùng được cho ghi nợ op 1 / op 7 và không lộ gì về `s`, nhưng **không dùng được cho burn và refresh** (tính ngẫu nhiên mới) và cần seed (quorum không có). Chứng minh ghi nợ của chính người giữ khoá phủ mọi ghi nợ, khi `T` của nó được công bố (§4). `acc` được dựng lại từ các phần đã chứng minh, không bao giờ giải mã nguyên như được đưa. |
 | Phát hiện: chứng minh ghi nợ đã là chứng minh gộp cho các leg | Các hàng 2, 3, 4, 5 của `R_TX` / `R_TXM` / `R_BURN` chứng minh mọi bản mã mà một ghi nợ ghi ra (mỗi leg, mỗi bản sao auditor, `v_f`). Thứ phương án (B) thiếu chỉ là `T` của người gửi. Nếu token **ghi log 640 byte header và `T`** của mọi ghi nợ (≈ 0,15–0,20 M gas), ai cũng dựng lại được statement và kiểm chứng minh từ lịch sử: **không quan hệ mới, không `proofSystemId` mới, không đổi precompile** (§5). Ta gọi là *debit-T*. |
 | Q3 Oracle MPC trong quorum của §12.5? | **Đóng đối với khoá** nếu mỗi thành viên tự kiểm chứng minh của mọi phần và tự cộng các phần trước khi góp một phần giải mã [inference]. Còn lại: quorum đồng ý mở những tổng nào (chuyện chính sách và riêng tư) và phương án dự phòng khi mất chứng minh (§9.2, quyết định của owner). |
 | Q4 Kích thước và gas ở bốn bộ tham số | Chứng minh leg độc lập ≈ `R_DS` + 0,5 KB (29,5 / 31,3 / 33,5 / 36,5 KB); mỗi leg một cái tốn ≈ 4,2–4,5 M gas, nên op 1 có auditor, op 7 M ≥ 2 có auditor và op 7 M ≥ 4 không auditor không còn vừa 2^24. Một chứng minh gộp cho mỗi giao dịch vừa mọi dạng trừ op 7 M = 8 (có auditor thì không bao giờ; không auditor chỉ vừa ở ước lượng thấp). debit-T vừa mọi dạng đang vừa hôm nay (§6). PQZH không mang thêm được chứng minh nào (giới hạn calldata); debit-T không cần. |
@@ -51,7 +51,7 @@ tính toán trên giấy của chúng tôi.
 **Vì sao state trên chain hôm nay an toàn** [repo]. Mọi bản mã vào state PQZ đều kèm chứng minh chuẩn chính xác; nhiễu của
 tổng `K_MAX` đơn vị tối đa là `K_MAX · B_FRESH` (trường hợp xấu nhất trên các chuẩn đã chứng minh), dưới `Δ/2`, và phép giải
 mã là duy nhất ([pq-zero-knowledge.md §4.3](../contracts/pq-zero-knowledge.md#noise),
-[CTR-PQZ-03](../contracts/pq-zero-knowledge.md#CTR-PQZ-03)): "một state đã chấp nhận không bao giờ giải mã sai hay thất
+[CTR-PQZ-0003](../contracts/pq-zero-knowledge.md#CTR-PQZ-0003)): "một state đã chấp nhận không bao giờ giải mã sai hay thất
 bại". Oracle §12.1 cần bản mã nằm ngoài tập đó: `u` là đa thức đơn vị và `v_i = ⌈Δ/2⌉ + off`, để việc làm tròn
 `−s_j[16w + i] + off` quanh `Δ/2` lộ một hệ số mỗi truy vấn; 8·K truy vấn khôi phục `s` (288 ở `n2304-kmax4096`).
 
@@ -88,7 +88,7 @@ về đúng `Σ d`, với mọi khoá thoả các chuẩn đã đăng ký [repo,
 3. **Tình trạng hình thức.** Đây là con đường cổ điển "mã hoá rồi chứng minh biết bản rõ" tới an toàn chosen-ciphertext
    (Naor–Yung 1990; Sahai 1999; Shoup–Gennaro 1998 cho ElGamal với chứng minh Fiat–Shamir) [paper]. Một chứng minh đầy đủ
    cho PQZ cần simulation-sound extractability của chứng minh Fiat–Shamir dưới truy vấn thích nghi; PQZL hấp thụ digest
-   của statement trước (Fiat–Shamir mạnh, `hash0` của CTR-PQZ-19) [repo], tính chất mà thiếu nó đã làm hỏng các cách dùng
+   của statement trước (Fiat–Shamir mạnh, `hash0` của CTR-PQZ-0019) [repo], tính chất mà thiếu nó đã làm hỏng các cách dùng
    Fiat–Shamir yếu (Bernhard–Pereira–Warinschi 2012) [paper]. Theo chỗ chúng tôi đọc, chưa có chứng minh như vậy cho LNP22
    / LaZer: **đây là hạng mục kiểm toán, không phải khẳng định**.
 
@@ -128,7 +128,7 @@ minh ghi có nào phủ nó.
 
 | Cách | Dùng được cho | An toàn về khoá? | Ghi chú |
 |---|---|---|---|
-| (i) **Kiểm mã hoá lại**: dẫn xuất lại `r, e1, e2_f` từ `pqzKeySeed`, bộ đếm và salt đã công bố (CTR-PQZ-19); đòi `u_0 = Aᵀr + e1` khớp từng byte và `v_f − pkᵀr − e2_f ∈ Δ·[0, 16)^16`; đọc `d′` từ đó | op 1, op 7 | có: `s` không bao giờ được dùng; việc từ chối phụ thuộc một phép so sánh PRF mà nguồn không đoán được và vào các chữ số | **không dùng được cho burn và refresh**: tính ngẫu nhiên của chúng là đầu ra CSPRNG mới, không dẫn xuất (CTR-PQZ-19, owner 2026-10-13). Một nguồn giữ `u_0` thật và cộng `Δ·k` vào một hệ số của `v_f` sẽ được chấp nhận hay bị từ chối tuỳ chữ số của người giữ khoá (một bit số dư, không phải bit khoá). Quorum không có seed, nên phải tính HKDF trong MPC. |
+| (i) **Kiểm mã hoá lại**: dẫn xuất lại `r, e1, e2_f` từ `pqzKeySeed`, bộ đếm và salt đã công bố (CTR-PQZ-0019); đòi `u_0 = Aᵀr + e1` khớp từng byte và `v_f − pkᵀr − e2_f ∈ Δ·[0, 16)^16`; đọc `d′` từ đó | op 1, op 7 | có: `s` không bao giờ được dùng; việc từ chối phụ thuộc một phép so sánh PRF mà nguồn không đoán được và vào các chữ số | **không dùng được cho burn và refresh**: tính ngẫu nhiên của chúng là đầu ra CSPRNG mới, không dẫn xuất (CTR-PQZ-0019, owner 2026-10-13). Một nguồn giữ `u_0` thật và cộng `Δ·k` vào một hệ số của `v_f` sẽ được chấp nhận hay bị từ chối tuỳ chữ số của người giữ khoá (một bit số dư, không phải bit khoá). Quorum không có seed, nên phải tính HKDF trong MPC. |
 | (ii) **Chứng minh ghi nợ của chính người giữ khoá** (`R_TX` / `R_TXM` / `R_BURN`, hàng 2 và 4) | mọi ghi nợ | có; chỉ ai có `s_f` mới làm được chứng minh mà statement có `pk_f` = khoá của người giữ (hàng 1) | cần `T` của ghi nợ đó, như với khoản ghi có: §5 |
 | (iii) Một chứng minh độc lập cho `v_f` ở mọi ghi nợ | mọi ghi nợ | có | thêm một chứng minh mỗi ghi nợ (≈ 4,2 M gas, §6) |
 
@@ -137,7 +137,7 @@ Hofheinz–Hövelmanns–Kiltz 2017 [paper]); nó là một phép kiểm kiểu 
 đường công bố `SENDER_S` của spec no-oracle §4.6 [repo].
 
 **Một `acc` đã cuộn hay đã vật chất hoá** là `v_f` của lần ghi nợ cuối cộng các mục đã cuộn từ đó, bằng phép cộng mod `q`
-(CTR-PQZ-08) [repo]. Thư viện không bao giờ giải mã các từ đã vật chất hoá nguyên như được đưa: nó dựng lại `acc` từ các phần
+(CTR-PQZ-0008) [repo]. Thư viện không bao giờ giải mã các từ đã vật chất hoá nguyên như được đưa: nó dựng lại `acc` từ các phần
 (`v_f` kiểm như trên, mỗi khoản ghi có đã chứng minh, mỗi mục TRIVIAL dựng lại) và có thể so byte, hoặc `accHash`, với thứ
 nguồn đưa. Để hiển thị nó có thể giải mã từng phần riêng (mỗi phần một đơn vị, nên `K_MAX` không bao giờ chặn); `T` của một
 ghi nợ có `unitsOf(T) ≤ K_MAX` theo quy tắc của chính hợp đồng.
@@ -234,7 +234,7 @@ các phép kiểm LNP22 (khác với gộp MSM của Bulletproofs) [inference], 
 
 **Ví thật sự kiểm những gì.** Chỉ các phần của số dư hiện tại: lần ghi nợ cuối và các mục từ `p` của nó. Ví có thể cache
 các phần đã kiểm, nhưng không gì dựa vào cache đó (owner 2026-11-06, §14): chi phí khối lớn ở trên là cái ví cài lại phải trả (§15). Hàng đợi pending
-không giới hạn (CTR-PQZ-06), nên một trận lũ mồi nhử bắt lần khôi phục mới kiểm nhiều chứng minh hơn; mỗi mồi nhử tốn cho
+không giới hạn (CTR-PQZ-0006), nên một trận lũ mồi nhử bắt lần khôi phục mới kiểm nhiều chứng minh hơn; mỗi mồi nhử tốn cho
 người gửi một ghi nợ và trả cho nạn nhân `decoyFee`, như hôm nay.
 
 **Lịch sử hết hạn** (EIP-4444): chứng minh, payload và log nằm trong thân block và receipt, chúng hết hạn; state thì không.
@@ -359,7 +359,7 @@ debit-T áp dụng nguyên vẹn: ví kiểm chứng minh Ligero (≈ 250 KB m�
 
 ### 11.4 Zether
 
-ElGamal nâng của Zether không có oracle khôi phục khoá (ARCH-POS-13) [repo]; chứng minh chuyển của nó cũng chứa bản mã số dư
+ElGamal nâng của Zether không có oracle khôi phục khoá (ARCH-POS-0013) [repo]; chứng minh chuyển của nó cũng chứa bản mã số dư
 của người gửi (hàng Σ `A_bal` trên `D_acc`, [zether.md §8.1](../contracts/zether.md)) [repo], nên "chứng minh mỗi leg" sẽ gặp
 cùng vấn đề về hình dạng. Phía riêng tư của quy tắc được (A) đáp ứng. **Không cần cho Zether**; Zether ≠ PQZ, nên không gì ở
 đây áp dụng cho nó.
@@ -453,14 +453,14 @@ không cái nào cần để dựng lại `T`.** Cái cần là: blob của lầ
 
 **Chứng minh ràng buộc `T` thế nào** [repo]. `T` nằm nguyên văn trong statement, ngay sau các khoá (op 1: 271, op 7: 481,
 burn và refresh: 604). `PqzAuth` đã ký phủ nó qua `bodyHash = keccak256(statement[640:])` (`authDigest`, 839–851). Precompile
-kiểm chứng minh trên toàn bộ statement (PQZL hấp thụ digest của statement trước tiên, CTR-PQZ-19). Hôm nay không lưu và
+kiểm chứng minh trên toàn bộ statement (PQZL hấp thụ digest của statement trước tiên, CTR-PQZ-0019). Hôm nay không lưu và
 không log hash nào của `T`, và cũng không cần: một `T` dựng sai làm phép kiểm thất bại, như ở §5.
 
 ### 14.2 Thay đổi tối thiểu
 
 1. **Bỏ hai chỗ xoá** (`PqzCore.sol` 863, `PqzStateLib.sol` 106). `cleared` và `floor` vẫn cập nhật như cũ: `floor` vẫn
    giới hạn un-roll ở `INLINE_MAX`, còn `cleared` chỉ đánh dấu chỗ hợp đồng thôi đọc. Không slot hiện có nào bị dời.
-2. **Một bản ghi cho mỗi lần ghi nợ**, ghi trong `_debit`, khoá theo `entryRef` của lần ghi nợ (id của CTR-PQZ-23; burn tính
+2. **Một bản ghi cho mỗi lần ghi nợ**, ghi trong `_debit`, khoá theo `entryRef` của lần ghi nợ (id của CTR-PQZ-0023; burn tính
    nó trong `_sent` và hôm nay bỏ đi, dòng 555): `debitRec[entryRef] = { blob(160) ‖ p(64), shieldIn }`, từ thứ hai chỉ ghi
    khi `shieldIn ≠ 0`. Không lưu `uOff` / `vOff`: `v_f` nằm ở `blobLength − VP`; `u` nằm ở 0 với blob burn hoặc refresh
    (dài đúng `CTP`) và ở 16 với blob chuyển khoản (luôn dài hơn). Có một biến thể một từ `blob ‖ Δp(32) ‖ shieldIn(64)`
@@ -505,9 +505,9 @@ việc đo cần lời của owner.
 
 - **Mỗi khoản ghi có:** +32 B, giữ mãi. 97.920 state gas của nó đã trả lúc ghi khoản ghi có, và việc xoá chưa bao giờ hoàn
   lại phần đó. **Mỗi lần ghi nợ:** +32 B, hoặc +64 B khi có `shieldIn`. Blob op 1 có auditor hôm nay là 11.052 / 13.572 /
-  16.348 / 19.380 B (CTR-PQZ-07), nên phần tăng mỗi lần ghi nợ dưới 0,6 %. Mỗi tài khoản tăng `32 · (số khoản ghi có + số
+  16.348 / 19.380 B (CTR-PQZ-0007), nên phần tăng mỗi lần ghi nợ dưới 0,6 %. Mỗi tài khoản tăng `32 · (số khoản ghi có + số
   lần ghi nợ)` B: 32 MB cho 10^6 khoản ghi có [estimate].
-- **Hàng đợi không giới hạn** (CTR-PQZ-06): mỗi khoản mồi nhử giờ để lại 32 B vĩnh viễn. Như hôm nay, mỗi khoản mồi nhử tốn
+- **Hàng đợi không giới hạn** (CTR-PQZ-0006): mỗi khoản mồi nhử giờ để lại 32 B vĩnh viễn. Như hôm nay, mỗi khoản mồi nhử tốn
   của người gửi một lần ghi nợ và trả `decoyFee` cho nạn nhân. Việc này đảo ngược lý do ghi ở
   [pq-zero-knowledge.md §7.4](../contracts/pq-zero-knowledge.md#transfer) ("giữ state khỏi tăng 32 B mỗi khoản ghi có mãi
   mãi") và ở spec state (§5.5), nên là một thay đổi quy tắc và cần một mục trong decisions.
@@ -516,7 +516,7 @@ việc đo cần lời của owner.
   `ROLL_MAX` cần một lần rollscan, và rollscan cần lời của owner. `Δp ≤ K_MAX − 2` đã suy ra từ phép kiểm đơn vị hiện có.
 - **Kích thước mã:** bỏ hai vòng lặp; thêm một lệnh ghi, view và event tuỳ chọn, tức vài trăm byte trong `PqzTransferLib`
   (17.697 B), `PqzBurnLib` (10.074 B) và `PqzStateLib`, cộng selector của view trên các token. Hàng token PQZ lớn nhất,
-  `WrappedPqzRegulatedToken`, là 62.285 B, còn xa trần 131.072 B (CTR-GOV-19) [estimate].
+  `WrappedPqzRegulatedToken`, là 62.285 B, còn xa trần 131.072 B (CTR-GOV-0019) [estimate].
 - **Ví không có server:** để tự dựng `T` của một bên thứ ba, ví phải tải `Δp` mục. Thường là 1 đến 16 mục (13–213 KB ở
   `n2304-kmax4096`). Trường hợp xấu nhất là `K_MAX − 1` mục: 11 MB / 55 MB / 264 MB / 1,25 GB, so với 18,5 KB cho `T` trong
   một log. Bất kỳ indexer nào cũng có thể tính `T` một lần và phục vụ nó, và chứng minh sẽ kiểm, nên chỉ ví hoàn toàn không
@@ -533,7 +533,7 @@ việc đo cần lời của owner.
   không đổi, nên không cần vector quan hệ và không cần full gate. Chỉ cần vector mới cho bản ghi và phép dựng lại.
 - **Bất biến:** một phiên bản catalogue mới cho các kind PQZ và các thư viện; không gì đã triển khai bị đổi. Mọi chain đều
   chỉ để thử nghiệm, nên không cần di chuyển dữ liệu.
-- **Một quy tắc trên mọi chain:** token PQZ chỉ có trên EVM. Soroban không có (NET-SOR-26), và cây mã của các họ khác không có
+- **Một quy tắc trên mọi chain:** token PQZ chỉ có trên EVM. Soroban không có (NET-SOR-0026), và cây mã của các họ khác không có
   token PQZ nào [repo]. Nếu sau này xây ở đó, cùng quy tắc vẫn áp dụng (giữ các mục, mỗi lần ghi nợ một bản ghi), nhưng chi phí
   giữ state khác nhau [inference]: entry persistent của Soroban cần gia hạn TTL (entry bị lưu trữ có thể khôi phục), NEAR khoá
   số dư theo mỗi byte lưu (xoá thì được nhả lại), và box của Algorand nâng số dư tối thiểu.
@@ -575,14 +575,14 @@ cho [inference trừ chỗ có thẻ khác]:
    cũ chỉ quan trọng khi kiểm toán.
    - **Lần ghi nợ cuối của chính mình:** với op 1 và op 7, `v_f` được kiểm bằng phép kiểm mã hoá lại của §4 (i). Phép kiểm
      này cần seed, bộ đếm và salt từ blob, tất cả đều trong state, và không cần `P`. Với **burn hoặc refresh** thì không được:
-     tính ngẫu nhiên của chúng là mới (CTR-PQZ-19), nên hôm nay phép kiểm dựa trên chứng minh duy nhất là chính `P` của người
+     tính ngẫu nhiên của chúng là mới (CTR-PQZ-0019), nên hôm nay phép kiểm dựa trên chứng minh duy nhất là chính `P` của người
      giữ khoá, mà sau khi cài lại thì `P` chỉ còn trong lịch sử [repo, §4]. §15.3 bỏ nhu cầu này.
    - **Một quorum MPC** không có seed, nên cần `P` cho lần ghi nợ cuối của chính nó, ở mọi loại (§4).
 2. **Ai có thể giữ nó, và phán quyết của owner.**
    - Ví người nhận, giữ dữ liệu khi khoản đến: **bị loại làm bên giữ** (owner 2026-11-06). Ví có thể bị xoá và cài lại; cache
      cục bộ là tiện ích, không gì dựa vào nó.
    - Người gửi trao `P` cho người nhận qua một kênh kiểu memo: **owner đã loại (2026-11-06)**, vì không làm và không hợp lý.
-     Hôm nay cũng không có kênh như vậy [repo]: sealed memo chỉ 41 B trên chain (CTR-PQZ-23).
+     Hôm nay cũng không có kênh như vậy [repo]: sealed memo chỉ 41 B trên chain (CTR-PQZ-0023).
    - Các node SCaaS vận hành (`scaas-node`, một kho lưu giao dịch ghi nợ): **owner đã loại (2026-11-06)**, không liên quan đến
      việc của node.
    - Chính chain: các full node của nó giữ thân block chừng nào cấu hình của chain còn nói vậy. Với các chain SCaaS vận hành
@@ -617,7 +617,7 @@ Dạng debit-T: **`T` từ state cộng log chỉ header**, thay cho log `header
 | D2-1 | Hợp đồng: bỏ hai chỗ xoá, thêm bản ghi, view và log header. Test forge: `T` dựng từ state bằng `T` của statement sau các chuỗi ngẫu nhiên gồm khoản ghi có, shield (kể cả gộp cùng block), rollover, un-roll, op 1, op 7, burn, refresh và unwrap. Ghim `scaas.pqz`; size gate ở bốn bộ; ghim gas cũ → mới sau khi đo (theo lời owner) | 3–4 (thay cho R2 ở §12) |
 | D2-2 | Vector: từ bản ghi và một hàng dựng lại, ở bộ mặc định và một bộ khác; phép dựng lại trong `ua-rs` và `ua-c` | +1–2 |
 | D2-3 | ~~Node: indexer phục vụ `T` và lưu trữ giao dịch ghi nợ~~, bỏ (owner 2026-11-06: không có kho lưu ở node); client hay server bất kỳ tự dựng `T` từ state | 0 |
-| D2-4 | Tài liệu: `pq-zero-knowledge.md` §7.1, §7.4, CTR-PQZ-07; một mục decisions đảo ngược việc xoá; các bản tiếng Việt | +1 |
+| D2-4 | Tài liệu: `pq-zero-knowledge.md` §7.1, §7.4, CTR-PQZ-0007; một mục decisions đảo ngược việc xoá; các bản tiếng Việt | +1 |
 | | **debit-T ở dạng này, tổng cộng** | **≈ 13–20** (§12 không có R5, R2 thay bằng D2-1, cộng D2-2 và D2-4); tag ghi nợ của chính mình ở §15 thêm 2–4 |
 
 **Câu hỏi cho owner**
@@ -638,7 +638,7 @@ thể đòi người giữ khoá hành động định kỳ (§14, quyết đị
 thế nào, mà không tin bên đọc state của đường (A)?
 
 **Sự đánh đổi** [inference]. Một phép giải mã an toàn về khoá khi mọi phần là bản mã đã chứng minh (§3.1). Hoặc bên đọc bảo
-đảm các phần là state của chain, mà hợp đồng đã chứng minh (đường (A), [ARCH-POS-13](../decisions.md#ARCH-POS-13)), hoặc người
+đảm các phần là state của chain, mà hợp đồng đã chứng minh (đường (A), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)), hoặc người
 giữ khoá tự kiểm bằng chứng. Bằng chứng mà người giữ khoá tự kiểm được chỉ có hai loại: một chứng minh, hoặc một giá trị khoá
 theo bí mật của chính mình. Mọi thứ khác (một cờ, một hash hay một bộ đếm trong state) lại là tin vào người đọc state. Mỗi
 phương án dưới đây là một trong ba thứ đó.
@@ -682,7 +682,7 @@ là chuyện khoá).
   [repo]; Ethereum mainnet không có. Điều quan trọng ở đó là các node của chính chain được cấu hình giữ gì. Nethermind giữ mọi
   thân block và receipt trừ khi operator bật `History.Pruning`, và ancient barrier không áp dụng cho các chain đó [web,
   inference].
-- **SCaaS testnet:** node `rpc` chạy archive cho state ([NET-EVM-10](../networks/evm.md#NET-EVM-10)) [repo]. Cấu hình node
+- **SCaaS testnet:** node `rpc` chạy archive cho state ([NET-EVM-0010](../networks/evm.md#NET-EVM-0010)) [repo]. Cấu hình node
   của stack (nằm ngoài repository này) không có mục `History`, nên mặc định của Nethermind giữ mọi thân block và receipt
   [inference]. Đó là một mặc định, không phải một quy tắc đã ghi: một thay đổi cấu hình hay một lần reset testnet sẽ chấm dứt
   nó. **22776** chỉ owner quyết. **Chain của khách hàng** tự chọn. Trong cả ba trường hợp, giữ thân block là thiết lập của các
@@ -696,7 +696,7 @@ cuối của chính một ví lạnh cũng cũ y như vậy.
 
 **(b) như được hỏi: suy ra tính ngẫu nhiên của burn và refresh như op 1.** Hôm nay burn và refresh dùng tính ngẫu nhiên mới vì
 salt trong header của chúng là 0, nên một seed suy từ bộ đếm sẽ lặp lại `r` và `e2_f` giữa hai lần dựng ở cùng `sendCounter`
-với số dư khác nhau (CTR-PQZ-19, owner 2026-10-13) [repo]. Với một salt 16 byte mới cho mỗi lần dựng, đặt trong từ salt
+với số dư khác nhau (CTR-PQZ-0019, owner 2026-10-13) [repo]. Với một salt 16 byte mới cho mỗi lần dựng, đặt trong từ salt
 (`16 byte 0 ‖ salt`, như giao dịch chuyển) và trong blob, lý do va chạm biến mất: hai lần dựng khác nhau ở salt. Phép suy ra
 là `seed_enc` với một nhãn riêng cho các dạng này (controller đặt tên). Sau khi cài lại, người giữ khoá suy `r, e1, e2_f` từ
 seed, bộ đếm và salt, đòi `u′ = Aᵀr + e1` đúng từng byte, tính `z = v_f − pkᵀr − e2_f mod q`, và đòi mọi hệ số của `z` đúng
@@ -714,7 +714,7 @@ bằng `Δ·d`, `d ∈ [0, 16)`. Trong `z` không có nhiễu, vì đã biết `
 - **Dù vậy vẫn phải đổi:** `pqz-stmt` liệt kê từ salt của burn và refresh là từ bằng 0 (`zero_words`,
   `pqz-core/stmt/src/lib.rs`) [repo]. Cho phép salt làm thay đổi tập statement mà precompile chấp nhận, nên plugin được dựng
   lại trên mọi chain có nó. `pqz-stmt` nằm trong danh sách full gate, nên chạy full gate ở bốn bộ. Vector burn và refresh được
-  sinh lại trong mọi client, và CTR-PQZ-19 được viết lại kèm một mục decisions (nó đảo ngược quy tắc 2026-10-13 của owner).
+  sinh lại trong mọi client, và CTR-PQZ-0019 được viết lại kèm một mục decisions (nó đảo ngược quy tắc 2026-10-13 của owner).
   `PqzAuth` đã ký từ salt. Không bắt buộc `proofSystemId` mới, vì quy tắc chỉ đòi khi transcript hay quan hệ đổi. Owner vẫn có
   thể muốn một id mới, vì bộ kiểm cũ từ chối statement mới; mọi chain đều chỉ để thử nghiệm.
 

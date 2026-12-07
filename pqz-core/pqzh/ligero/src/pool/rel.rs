@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool relations (core §7; PQP-40, PQP-52). Each circuit is built from its statement: the verifier's with a zero
+//! The pool relations (core §7; PQP-0040, PQP-0052). Each circuit is built from its statement: the verifier's with a zero
 //! witness of the statement's shape, the prover's with its witness, the same rows and constraints either way (a
 //! witness value never changes the circuit's shape). Q1's prover ([`prove`]), Q2's verifier ([`verify`]) and Q3's
 //! deterministic test-hooks prover ([`prove_cheat`]) with its cheat hooks (`hooks.rs`). Op 9 (`WITHDRAW`,
-//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-33) with association (`A1`) and link (`L1`);
+//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-0033) with association (`A1`) and link (`L1`);
 //! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`; op 10 (`WITHDRAW-HIDDEN`, §7.4: op 9's circuit with the payout
 //! hidden) at `C0/C1 × U0/U1`; op 11 (`NOTE-OUT`, `R_NOTE_OUT`, step B) at `U0/U1`; op 12 (`RAGEQUIT-PUB`,
 //! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`). UNAUDITED.
@@ -41,7 +41,7 @@ const OP_NOTE_IN: u8 = 8;
 /// op 12, `RAGEQUIT`
 const OP_RAGEQUIT: u8 = 12;
 
-/// the token's matrix from the statement's pool id (PQP-51)
+/// the token's matrix from the statement's pool id (PQP-0051)
 pub fn matrix(psid: &Word) -> Option<PoolMatrix> {
     if *psid == PQZH_POOL_ID_MDS {
         Some(PoolMatrix::Mds)
@@ -80,7 +80,7 @@ fn bump(x: &D8) -> D8 {
     y
 }
 
-/// PQP-11's spend keys: the spend secret `ask`, the nullifier key `nk` and the address's diversifier `d_k`
+/// PQP-0011's spend keys: the spend secret `ask`, the nullifier key `nk` and the address's diversifier `d_k`
 #[derive(Clone)]
 pub struct Keys {
     pub ask: D8,
@@ -103,7 +103,7 @@ impl Keys {
     }
 }
 
-/// a change (PQP-33): kept (owner `a`; `ρ′` free from a `β = 0` note, `H_8(ρ)` from a `β = 1` note: `rho2` is read
+/// a change (PQP-0033): kept (owner `a`; `ρ′` free from a `β = 0` note, `H_8(ρ)` from a `β = 1` note: `rho2` is read
 /// only when free), or passed under `CREATOR` (`a′` free, `ρ′ = H_8(ρ)` under `π + salt`); a `LINEAGE` change is kept
 #[derive(Clone)]
 pub enum ChangeWit {
@@ -111,7 +111,7 @@ pub enum ChangeWit {
     Passed { a2: D8 },
 }
 
-/// op 9's witness (PQP-40): the spent note `(v, β, label, a, ρ)` at leaf `idx` with its path and the key chain's
+/// op 9's witness (PQP-0040): the spent note `(v, β, label, a, ρ)` at leaf `idx` with its path and the key chain's
 /// `(ask, nk, d_k)` (`β` 0 under `C0`); `asp` the association leaf's index and path (`A1`); the change `(v′, ...)`;
 /// `link` the label's deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`; `out` op 10's hidden payout
 #[derive(Clone)]
@@ -191,7 +191,7 @@ impl NoteInWit {
 }
 
 /// an encryption of the payout digits `δ` (`δ_i < 16`) to the recipient and, under `U1`, the auditor with one short
-/// `(r, e1)` (CTR-PQZ-04's shared randomness; core §7.4, §7.5)
+/// `(r, e1)` (CTR-PQZ-0004's shared randomness; core §7.4, §7.5)
 #[derive(Clone)]
 pub struct OutWit {
     pub digits: [u64; 16],
@@ -501,7 +501,7 @@ impl Wipe for Wit {
     }
 }
 
-/// every witness type wipes itself when dropped and prints only its type's name (review P-C, PQP-11: `ask`, `nk`, the
+/// every witness type wipes itself when dropped and prints only its type's name (review P-C, PQP-0011: `ask`, `nk`, the
 /// openings and the encryption's randomness never leave through `Drop` or `Debug`)
 macro_rules! secret {
     ($($t:ident),*) => {$(
@@ -582,7 +582,7 @@ fn vals(x: &[V; 8]) -> D8 {
     std::array::from_fn(|i| x[i].v)
 }
 
-/// PQP-11's key chain `a = C_3(C_14(H_13(ask), nk), d_k)`: each value its own slot, bound to the hash of the one
+/// PQP-0011's key chain `a = C_3(C_14(H_13(ask), nk), d_k)`: each value its own slot, bound to the hash of the one
 /// before (each edge one constraint); `a`'s value, its slots and `nk`'s
 fn key_chain(b: &mut B, m: PoolMatrix, k: &Keys) -> (D8, [V; 8], [V; 8]) {
     let zero = [Fq::ZERO; 6];
@@ -614,7 +614,7 @@ fn key_chain(b: &mut B, m: PoolMatrix, k: &Keys) -> (D8, [V; 8], [V; 8]) {
 /// `root` at the committed path bits, the nullifier at that index (`C0`: `C_10(ρ, nk; π + idx)` with the chain's `nk`;
 /// `C1`: `H_2(ρ; π + idx)`), `A1`'s `H_5(label)` under `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+
 /// feeL] + v′ = v`, step A's `cw = H_4(w, ρ_w)`, `L1`'s `label = H_6(π; n)` and `linkCommit = C_12(ρ_l, (n, 0^7);
-/// π)`, and the change leaf (`C0`: owner `a`, `β′ = 0`, PQP-32; `C1`: PQP-33's rule, [`creator_change`])
+/// π)`, and the change leaf (`C0`: owner `a`, `β′ = 0`, PQP-0032; `C1`: PQP-0033's rule, [`creator_change`])
 fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
     let c1 = s.v_memo_salt.is_some();
     let pid = dom(s.pi);
@@ -732,7 +732,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         eq_pub8(b, &c, &d8(lc));
         lhs.push(pub_limbs(*fee_l));
     }
-    // the change: C0 (PQP-32) owner a, β′ = 0, ρ′ free; C1 PQP-33's rule; p′ = C_7(a′, ρ′; π)
+    // the change: C0 (PQP-0032) owner a, β′ = 0, ρ′ free; C1 PQP-0033's rule; p′ = C_7(a′, ρ′; π)
     // the change's ranges stop an overdraw (L0 review group 13: cheat ChangeLimb); the spent v's range (limbs above)
     // is implied while every leaf writer ranges its value, and stays
     let mut c2 = [Fq(w.change_v & M32), Fq(w.change_v >> 32)];
@@ -796,7 +796,7 @@ fn note_out(b: &mut B, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
 }
 
 /// op 12 (core §7.6): the opening `(v, β, a, ρ)` of the statement's `cm = H_1(v_lo, v_hi, β, label, C_7(a, ρ; π); π)`
-/// and its nullifier at the public `idx`: under `C0` `a` from PQP-11's key chain and `nf = C_10(ρ, nk; π + idx)` with
+/// and its nullifier at the public `idx`: under `C0` `a` from PQP-0011's key chain and `nf = C_10(ρ, nk; π + idx)` with
 /// the chain's `nk`, `β` the constant 0; under `C1` `a` itself (no key), `nf = H_2(ρ; π + idx)`, `β` a boolean; the
 /// payout `v` in public, or `v`'s digits encrypted to the depositor and, `U1`, the auditor as §7.4
 fn ragequit(b: &mut B, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) {
@@ -897,7 +897,7 @@ struct Spent<'a> {
     nf: &'a [V; 8],
 }
 
-/// PQP-33's change under `C1`, exactly four flag constraints (controller call 231): `β` boolean (where `β` is placed),
+/// PQP-0033's change under `C1`, exactly four flag constraints (controller call 231): `β` boolean (where `β` is placed),
 /// the witness bit `x` boolean, `x β = 0`, `β′ = β + x`; the owner `a′ = a` when `x = 0`; `ρ′ = H_8(ρ; π + x salt)`
 /// when `β′ = 1` (a first pass keyed by the salt, a `β = 1` note's successor under bare `π`), free when `β′ = 0`; and
 /// the memo `vMemo_j = v′_j + pad_j` with `pad` the first two words of `C_9(ρ′, nf; π + salt)`
@@ -913,7 +913,7 @@ fn creator_change(
     salt: &[u64; 2],
 ) -> ([V; 8], V, [V; 8]) {
     let salt = [Fq(salt[0]), Fq(salt[1])];
-    // kept or passed is the secret bit x (L0 review group 2: Codex C-1, Fable C-4; CTR-PQZ-09): both arms read the
+    // kept or passed is the secret bit x (L0 review group 2: Codex C-1, Fable C-4; CTR-PQZ-0009): both arms read the
     // variant's eight words at the same place, and the owner and ρ′ are selected by masks (`ct::mask`), every candidate
     // read whatever x and β′ are, the same values as a branch for every witness, a cheat's included
     let (xw, d) = match &w.change {
@@ -1005,7 +1005,7 @@ fn zero_wit(s: &PoolStmt) -> Wit {
     }
 }
 
-/// PQP-52 Q1 (L0 review group 8: Codex R-7, E-7; Fable R-2, R-3): `w` has the shape of `z` (the statement's zero
+/// PQP-0052 Q1 (L0 review group 8: Codex R-7, E-7; Fable R-2, R-3): `w` has the shape of `z` (the statement's zero
 /// witness): the same variant, the optional parts the statement's flags ask for, every vector of its exact length, the
 /// ragequit's owner of the C flag, and a passed change only under `CREATOR` (`creator`: the statement carries
 /// `vMemo, salt`)
@@ -1364,7 +1364,7 @@ pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
     Some(r)
 }
 
-/// Q2 (PQP-52): `Ok(true)` iff `proof` proves the pool statement `stmt` of op `op` under the circuit built from it
+/// Q2 (PQP-0052): `Ok(true)` iff `proof` proves the pool statement `stmt` of op `op` under the circuit built from it
 /// alone and the transcript of its bytes. The pool circuit cache (owner 2026-12-07): the circuit is its variant's cached circuit ([`circuit_cache::shape`], one
 /// provider per build) under the statement's constants-only pass, the same combination as a build of the statement. One input (L0 review group 5: Codex C-7, R-6, E-6): the statement is decoded
 /// here, once, never taken from the caller beside its bytes. The length first (group 4: Codex C-8, R-5, E-3; Fable

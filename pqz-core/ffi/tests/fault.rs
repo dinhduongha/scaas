@@ -97,7 +97,7 @@ fn node_faults_are_status_4() {
     );
 }
 
-/// The holder check (K3-7) under a node fault (early audit 2026-12-02, PQH-1): a check that did not run is an error,
+/// The holder check (K3-0007) under a node fault (early audit 2026-12-02, PQH-1): a check that did not run is an error,
 /// never the skip outcome a wallet may mark. Positive control: the same credit accepted with the hook off; negative
 /// control: one flipped byte of `u` is still a skip (with the hook on too: it fails at the opening, before the core).
 fn holder_check_faults() {

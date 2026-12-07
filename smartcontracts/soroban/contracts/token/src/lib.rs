@@ -6,7 +6,7 @@
 //! tác (cùng công thức với Odoo/adapter) và phát trong `MetaTransactionExecuted` để Odoo chốt op.
 #![no_std]
 use scaas_ua_common::meta_pay_id;
-/// The op digest (`MetaOp` v1, NET-SOR-16) and `meta_pay_id` (CTR-MTX-26), shared with the UA-Soroban contracts.
+/// The op digest (`MetaOp` v1, NET-SOR-0016) and `meta_pay_id` (CTR-MTX-0026), shared with the UA-Soroban contracts.
 pub use scaas_ua_common::op_digest;
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, Address,
@@ -74,7 +74,7 @@ pub struct PaymentSettled {
     pub pay_ref: BytesN<32>,
 }
 
-/// CTR-MTX-26: phát trước `PaymentSettled` của `pay_meta`; hợp đồng không phân tích `meta`.
+/// CTR-MTX-0026: phát trước `PaymentSettled` của `pay_meta`; hợp đồng không phân tích `meta`.
 #[contractevent(topics = ["PaymentMeta"], data_format = "single-value")]
 pub struct PaymentMeta {
     #[topic]
@@ -185,7 +185,7 @@ fn spend_allowance(env: &Env, from: &Address, spender: &Address, amount: i128) {
     );
 }
 
-/// Spec §5.1: the UA pool is the token's own address; no native path pays it (CTR-MTX-18).
+/// Spec §5.1: the UA pool is the token's own address; no native path pays it (CTR-MTX-0018).
 fn not_pool(env: &Env, a: &Address) {
     if *a == env.current_contract_address() {
         panic_with_error!(env, Error::UaPoolNotPayable);
@@ -256,7 +256,7 @@ impl Token {
         MetaTransactionExecuted { from, digest }.publish(&env);
     }
 
-    /// CTR-MTX-26: như `pay` với `pay_ref = meta_pay_id(salt, meta)`. Auth entry phủ cả `salt` và `meta`.
+    /// CTR-MTX-0026: như `pay` với `pay_ref = meta_pay_id(salt, meta)`. Auth entry phủ cả `salt` và `meta`.
     /// Không có lane trên Soroban: bộ `PayRef` của `settle_pay` đảm bảo mỗi `(token, from, pay_ref)` một lần (như lane theo payer trên EVM: người khác không đốt được ref của payer).
     pub fn pay_meta(
         env: Env,
@@ -404,7 +404,7 @@ impl Token {
         .publish(env);
     }
 
-    /// Expiry and `PayRef(from, pay_ref)` once (NET-SOR-09), shared by `pay`, `pay_meta` and `pay_to_ua`.
+    /// Expiry and `PayRef(from, pay_ref)` once (NET-SOR-0009), shared by `pay`, `pay_meta` and `pay_to_ua`.
     fn use_pay_ref(env: &Env, from: &Address, pay_ref: &BytesN<32>, valid_until: u64) {
         if env.ledger().timestamp() > valid_until {
             panic_with_error!(env, Error::Expired);

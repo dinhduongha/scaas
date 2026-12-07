@@ -323,7 +323,7 @@ contract PqzStateTest is PqzSlots {
         assertEq(a.accUnits, 1);
     }
 
-    /// Review C0-6, accepted (owner ruling 2026-10-27; pq-zero-knowledge.md CTR-PQZ-08 (a)): `ROLL_AGE` counts from each
+    /// Review C0-6, accepted (owner ruling 2026-10-27; pq-zero-knowledge.md CTR-PQZ-0008 (a)): `ROLL_AGE` counts from each
     /// entry's own block, not from the proof. A debit proven at `p`, then `INLINE_MAX + 1 = 17` shields of 1 unit by a
     /// bystander in distinct blocks and two rollovers: `floor` rises past `p`, the debit reverts `PendingRange`, no state
     /// changes, and the victim gained exactly the 17 units. The wallet re-proves at the new `p`.

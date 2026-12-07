@@ -9,7 +9,7 @@ import {MockERC20} from "../helpers/Mocks.sol";
 import {DeployRescueVault} from "../../script/DeployRescueVault.s.sol";
 import {NoReturnERC20} from "../v2/DexOutside.t.sol";
 
-/// CTR-GOV-25 Change (owner 2026-11-12, spec superpowers/specs/2026-11-12-rescue-vault.md): the dev rescue destination is a
+/// CTR-GOV-0025 Change (owner 2026-11-12, spec superpowers/specs/2026-11-12-rescue-vault.md): the dev rescue destination is a
 /// `RescueVault` at one CREATE2 address on every chain, two roles. `rescuer` receives: `withdraw(token, amount, to)` by
 /// anyone; the rescuer with `to` not 0 pays `to`, every other call pays the rescuer. `admin` (a native UA) only administers:
 /// `setRescuer` and `rotateAdmin`, its chain-neutral signature, one shared `seq == seq() + 1`.
@@ -584,11 +584,11 @@ contract RescueVaultTest is Test {
         assertEq(vm.readFile(KAT), j, "rescue_vault_kat.json is stale: WRITE_RESCUE_VAULT=true");
     }
 
-    // ------------------------------------------------------------------ SCaaS testnet genesis alloc (NET-EVM-14)
+    // ------------------------------------------------------------------ SCaaS testnet genesis alloc (NET-EVM-0014)
 
     string constant ALLOC = "../vectors/governance/rescue_vault_testnet_alloc.json";
 
-    /// The SCaaS testnet's genesis account at `SCAAS_DEV_RESCUE` (NET-EVM-14, test networks only): the code the CREATE2 deploy
+    /// The SCaaS testnet's genesis account at `SCAAS_DEV_RESCUE` (NET-EVM-0014, test networks only): the code the CREATE2 deploy
     /// of the committed init code leaves there, nonce 1 as after a CREATE2, and the storage the constructor would write for
     /// admin = test key 0x…01's native UA, rescuer = test key 0x…02, seq 0 (layout pin: slot 0 `admin`; slot 1 `rescuer`
     /// in bytes 0-19, `seq` in bytes 20-27, read by `vm.load` against the getters of a constructor-made vault).

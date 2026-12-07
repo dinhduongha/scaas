@@ -34,7 +34,7 @@ open problems are not verifier speed:
    grinding bits; 3 KB under the limit), but that setting proves in 12.4 s with 1.17 GB peak heap native — over the
    6 s prove limit [measured]. With 16 grinding bits the conjectured `R_TX` minimum is 173,812 B.
 3. **Prover memory.** `R_TX` at the default needs 448.5 MB native peak heap and 452 MiB of wasm32 linear memory, over
-   the 256 MiB hard limit of CTR-PQZ-18; blowup 8 fits (236 MiB) but its proof is 176 KB [measured].
+   the 256 MiB hard limit of CTR-PQZ-0018; blowup 8 fits (236 MiB) but its proof is 176 KB [measured].
 4. **Zero knowledge costs about 2× in bytes and 4× in time and memory**: `R_TX` 253,294 B, 10.3 s native,
    2.0 GB [measured] (§6). The prototype's ZK mode had a bug (padding rows of the digit table), found and fixed here.
 
@@ -42,8 +42,8 @@ open problems are not verifier speed:
 |---|---|---|---|
 | Proof [measured] | 141,079 B (≈ 155 KB worst case over query positions [estimate], §4) | ≤ 160 KB (163,840 B), PQZH kind | met |
 | Soundness [model] | 100.6 bits conjectured / 71.9 proven | 128 bits | **missed** (§7) |
-| Prove, native, 1 thread [measured] | 2.57 s p50 / 2.62 s max | ≤ 6 s (CTR-PQZ-09) | met |
-| Prove, wasm32 (node) [measured] | 4.43 s p50 / 4.75 s max | ≤ 5 s p95 browser (CTR-PQZ-18) | met under node, little margin |
+| Prove, native, 1 thread [measured] | 2.57 s p50 / 2.62 s max | ≤ 6 s (CTR-PQZ-0009) | met |
+| Prove, wasm32 (node) [measured] | 4.43 s p50 / 4.75 s max | ≤ 5 s p95 browser (CTR-PQZ-0018) | met under node, little margin |
 | Verify, native [measured] | 8.2 ms p50, 11.0 ms p99 honest; 4.9 ms p99 adversarial | ≤ 50 ms p99 adversarial | met, 4.5× |
 | Verify, wasm32 [measured] | 12.2 ms p50, 15.6 ms p99 honest; 6.0 ms p99 adversarial | — | |
 | Prover memory [measured] | 448.5 MB peak heap native, 452 MiB wasm linear memory | ≤ 128 MiB budget, 256 MiB hard | **missed** |

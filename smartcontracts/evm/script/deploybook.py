@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""NET-EVM-13 (owner 2026-11-10): a chain's deployment books are named by its key: deployments/<key>.json its book (a
+"""NET-EVM-0013 (owner 2026-11-10): a chain's deployment books are named by its key: deployments/<key>.json its book (a
 Hedera chain's from DeployHedera.s.sol, its only deploy), <key>-<what>.json a companion (-releases, -t66b-releases,
 -zether-e2e, -pqz, …). The key comes from
-chain-uids.json by the chain's chain_uid, derived from the RPC's block 0 hash and chain id (NET-ALL-22); a chain not in the
+chain-uids.json by the chain's chain_uid, derived from the RPC's block 0 hash and chain id (NET-ALL-0022); a chain not in the
 table needs DEPLOY_NAME (<name>-mainnet | <name>-testnet), else DEPLOY_NAME_REQUIRED, never a chain-id fallback. Every book
 starts with key, name, chainId, chainUid (the derived word), network; a reader checks network against the key's suffix (a
 key without one, e.g. ethereum-hoodi: its table row's network), else BOOK_NETWORK_MISMATCH. An old book by chain id with
@@ -11,15 +11,15 @@ none by the key: BOOK_OLD_NAME (rename it). A book is written in the form of jso
 script/DeployBook.sol is the same rule for the forge scripts. A missing or zero block 0 hash: BLOCK0_MISSING.
   python3 -I script/deploybook.py key <chainId> <genesisHash>               the key
   python3 -I script/deploybook.py path <chainId> <genesisHash> [<suffix>]   deployments/<key><suffix> (default .json)
-  python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>         the chain's chain_uid (NET-ALL-22)
-  python3 -I script/deploybook.py chain-uid-family <label> <identity hex>   a non-EVM chain's chain_uid (NET-ALL-22): the
+  python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>         the chain's chain_uid (NET-ALL-0022)
+  python3 -I script/deploybook.py chain-uid-family <label> <identity hex>   a non-EVM chain's chain_uid (NET-ALL-0022): the
     label one of FAMILY_WIDTH, the identity hex of its raw bytes (base58 / base64 decoded first; Soroban's the SHA-256 of
     the passphrase); else CHAIN_UID_FAMILY_UNKNOWN or CHAIN_UID_IDENTITY_WIDTH
-NET-ALL-25: chain-uids.json as read refuses a row whose chainUid is not chain_uid(genesisHash, chainId) or whose
+NET-ALL-0025: chain-uids.json as read refuses a row whose chainUid is not chain_uid(genesisHash, chainId) or whose
 genesisHash is zero (CHAIN_UID_DERIVATION), two rows with one chainUid (CHAIN_PAIR_TAKEN), a private chain's genesisHash
 in another row whatever its chain id (CHAIN_UID_PRIVATE), a row without `private` (CHAIN_ROW_PRIVATE); a chain with no row
 whose block 0 is a private row's genesisHash: CHAIN_UID_PRIVATE.
-Deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets; NET-EVM-11 Change): one chain may carry more
+Deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets; NET-EVM-0011 Change): one chain may carry more
 than one deploy of the same build, each with its own DEPLOY_SALT, named by a set label (SETS: `mldsa-off`, the deploy with
 MLDSA_PRECOMPILE=off, the default set; `mldsa-on`, MLDSA_PRECOMPILE=on). The chain's one book then holds every set under
 `sets.<label>` (the set's own entries, its `releases_json`), and its top level stays the default set's entries
@@ -52,7 +52,7 @@ class BookError(SystemExit):
 
 
 def chain_uid(genesis_hex, chain_id):
-    """NET-ALL-22: keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId)) as 0x-hex; `chain_id` an int in
+    """NET-ALL-0022: keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId)) as 0x-hex; `chain_id` an int in
     [0, 2^256). Total: a zero genesis is a word too (the callers refuse a missing block 0)."""
     g = bytes.fromhex(genesis_hex[2:] if genesis_hex[:2].lower() == "0x" else genesis_hex)
     if len(g) != 32:
@@ -60,8 +60,8 @@ def chain_uid(genesis_hex, chain_id):
     return "0x" + keccak256(CHAIN_UID_TAG + g + chain_id.to_bytes(32, "big")).hex()
 
 
-# NET-ALL-22, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): each family's label and its identity's width in bytes
-# (ICP, NET-ICP-04: the raw 96-byte BLS12-381 G2 root key, the DER form's 37-byte prefix removed)
+# NET-ALL-0022, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): each family's label and its identity's width in bytes
+# (ICP, NET-ICP-0004: the raw 96-byte BLS12-381 G2 root key, the DER form's 37-byte prefix removed)
 FAMILY_WIDTH = {
     "soroban": 32,
     "solana": 32,
@@ -76,7 +76,7 @@ FAMILY_WIDTH = {
 
 
 def chain_uid_family(label, identity):
-    """NET-ALL-22, non-EVM: chain_uid(sha256(label ‖ 0x00 ‖ identity), 0) as 0x-hex; `identity` the raw bytes. A label
+    """NET-ALL-0022, non-EVM: chain_uid(sha256(label ‖ 0x00 ‖ identity), 0) as 0x-hex; `identity` the raw bytes. A label
     outside FAMILY_WIDTH: CHAIN_UID_FAMILY_UNKNOWN; another width than the family's: CHAIN_UID_IDENTITY_WIDTH."""
     import hashlib
 
@@ -91,7 +91,7 @@ def chain_uid_family(label, identity):
 
 
 def table():
-    """chain-uids.json, checked (NET-ALL-22, NET-ALL-25): every row says `private` (true: a chain SCaaS runs), its chainUid
+    """chain-uids.json, checked (NET-ALL-0022, NET-ALL-0025): every row says `private` (true: a chain SCaaS runs), its chainUid
     is the derived word of its genesisHash (not zero) and chainId, no two rows share a chainUid, and a private chain's
     genesisHash is in no other row, whatever that row's chain id (public chains may share one)."""
     t = json.load(open(os.path.join(EVM, "chain-uids.json")))
@@ -123,7 +123,7 @@ def rows():
 
 
 def _block0(chain_id, genesis):
-    """The RPC's block 0 hash as given, lower-case; a missing or zero one refused (the caller's check, NET-ALL-22)."""
+    """The RPC's block 0 hash as given, lower-case; a missing or zero one refused (the caller's check, NET-ALL-0022)."""
     g = (genesis or "").lower()
     if not re.fullmatch(r"0x[0-9a-f]{64}", g) or int(g, 16) == 0:
         raise BookError(f"BLOCK0_MISSING: the RPC gave no block 0 hash for chain {int(chain_id)} ({genesis!r})")
@@ -137,7 +137,7 @@ def row(chain_id, genesis):
 
 
 def resolve(chain_id, genesis, env=os.environ):
-    """(key, name, network) of the chain (chainId, block 0 hash `genesis`): its row by the derived chain_uid (NET-ALL-22);
+    """(key, name, network) of the chain (chainId, block 0 hash `genesis`): its row by the derived chain_uid (NET-ALL-0022);
     with no row, a private chain's genesis refused (CHAIN_UID_PRIVATE), else DEPLOY_NAME."""
     cid, dn = int(chain_id), env.get("DEPLOY_NAME", "")
     hit, g = row(cid, genesis), genesis.lower()
@@ -178,7 +178,7 @@ def network_of(key):
 
 
 def header(key, name, chain_id, uid, network):
-    """A book's first fields (a writer puts its own after them); `uid` the chain's derived chain_uid (NET-ALL-22)."""
+    """A book's first fields (a writer puts its own after them); `uid` the chain's derived chain_uid (NET-ALL-0022)."""
     return {"key": key, "name": name, "chainId": int(chain_id), "chainUid": uid.lower(), "network": network}
 
 
@@ -230,7 +230,7 @@ def set_label(label, mode=None):
 def set_prev(prev, uid, block0):
     """Whether a set deploy keeps the sets of `prev`, the book found under the chain's key before it; `uid` the chain's
     chain_uid, `block0` its raw block 0 hash. True: this chain's book. False: another chain's (a local chain restarted
-    under one key), not kept. This chain's book under the old word, the raw block 0 hash (before NET-ALL-22's derivation):
+    under one key), not kept. This chain's book under the old word, the raw block 0 hash (before NET-ALL-0022's derivation):
     BOOK_SET_CHAIN, its sets are not this word's; the deploy stops before anything is sent."""
     w = str(prev.get("chainUid", "")).lower()
     if w == block0.lower():
@@ -319,7 +319,7 @@ if __name__ == "__main__":
         print(resolve(a[1], a[2])[0])
     elif a[:1] == ["path"] and len(a) in (3, 4):
         print(find(a[1], a[2], *a[3:]))
-    elif a[:1] == ["chain-uid"] and len(a) == 3:  # chain-uid <genesisHash> <chainId>: the derived word (NET-ALL-22)
+    elif a[:1] == ["chain-uid"] and len(a) == 3:  # chain-uid <genesisHash> <chainId>: the derived word (NET-ALL-0022)
         print(chain_uid(a[1], int(a[2], 0)))
     elif a[:1] == ["chain-uid-family"] and len(a) == 3:  # chain-uid-family <label> <identity hex>: the non-EVM word
         print(chain_uid_family(a[1], bytes.fromhex(a[2][2:] if a[2][:2].lower() == "0x" else a[2])))

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `verify_offchain` on the anonymity pool (pqz-pool L1 Task 23; PQP-50, PQP-52): the pool ids are not OFFCHAIN-only, so
+//! `verify_offchain` on the anonymity pool (pqz-pool L1 Task 23; PQP-0050, PQP-0052): the pool ids are not OFFCHAIN-only, so
 //! every pool input gets the precompile's answer (the one dispatch, `pqz_ffi::pool::verify`, after the one decode);
-//! `pool_selftest_digest` is op 13's answer for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-51).
+//! `pool_selftest_digest` is op 13's answer for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0051).
 //! Mutants `POOL_TASK=23`. UNAUDITED.
 use pqz_ffi::stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
 use pqz_ffi::stmt::{self as st, PQZL_SPLIT_ID};

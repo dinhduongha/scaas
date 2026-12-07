@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The ML-DSA expanded-key cache's part transactions (CTR-UA-23 MD-3 / MD-4, NODE-JOB-29; owner 2026-11-15; clientkeys
+//! The ML-DSA expanded-key cache's part transactions (CTR-UA-0023 MD-3 / MD-4, NODE-JOB-0029; owner 2026-11-15; clientkeys
 //! `cacheExpandedKeyCall`, `mldsaCacheCalls`, `cacheThenRegister`). On a registry without the ML-DSA precompile (the deploy JSON's
 //! `mldsa<x>_path` = `cache`) `register` of an ML-DSA key reverts `UAKeyNotCached(ua)` until every part is stored:
 //! `cacheExpandedKey(kind, pk, part)` per part, a plain call (no signature; the subject or anyone sends it), then the

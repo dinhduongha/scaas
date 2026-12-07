@@ -230,7 +230,7 @@ xcheck() {
 }
 # a smoke run is too short to merge into the committed corpora (the 2 h campaigns'): with PQZ_BUILD_TAG, run.sh merges
 # into build/fuzz-<set>/corpus/ and only reads fuzz/corpus/
-# pqz-pool L1 Task 26 (PQP-111): the seven pool targets pool_op8 ... pool_op14 at every set (op 13's answer is checked
+# pqz-pool L1 Task 26 (PQP-0111): the seven pool targets pool_op8 ... pool_op14 at every set (op 13's answer is checked
 # where there is no pool too)
 fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op13 pool_op14; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
 

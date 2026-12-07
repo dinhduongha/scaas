@@ -162,7 +162,7 @@ fn tree_json_needs_its_counter() {
     .unwrap();
     let j = t.to_json();
     assert_eq!(Tree::vectors_from_json(&j).unwrap().to_json(), j, "control");
-    // ARCH-POS-33: the mode and the size likewise, and a size other than 512 or 1,024 is a lying read
+    // ARCH-POS-0033: the mode and the size likewise, and a size other than 512 or 1,024 is a lying read
     for f in ["sincePath", "pathBound", "pathlessAdds", "size"] {
         let mut k = j.clone();
         k.as_object_mut().unwrap().remove(f);
@@ -173,7 +173,7 @@ fn tree_json_needs_its_counter() {
     assert_eq!(code(Tree::vectors_from_json(&k)), "TreeReadCorrupted");
 }
 
-/// ARCH-POS-33 (owner 2026-11-30): the tree's size per session and path-less Adds per mode, as clientkeys'
+/// ARCH-POS-0033 (owner 2026-11-30): the tree's size per session and path-less Adds per mode, as clientkeys'
 /// `pqchat-tree.test.js`: sizes other than 512 and 1,024 refused; a session of 1,024 takes 8 changes and Adds past 512 and
 /// walks a path of 10; a path-less commit in a mode-1 tree is `PqChatTreePathRequired`, in a mode-2 tree it lands.
 #[test]
@@ -409,7 +409,7 @@ fn tree_json_every_row() {
     // the cold trees, the commits applied, the refusals
     let mut trees: BTreeMap<String, Tree> = BTreeMap::new();
     for r in v["treeHash"]["cold"].as_array().unwrap() {
-        // ARCH-POS-33: the rows' trees with their mode and size
+        // ARCH-POS-0033: the rows' trees with their mode and size
         let t = Tree::cold_with(
             &r["members"]
                 .as_array()
@@ -578,7 +578,7 @@ fn tree_json_every_row() {
         .iter()
         .find(|r| r["struct"] == "PathList")
         .unwrap();
-    // ARCH-POS-33: the `PathList` row is one page's struct hash; `ctListHash` is keccak256 of the page hashes
+    // ARCH-POS-0033: the `PathList` row is one page's struct hash; `ctListHash` is keccak256 of the page hashes
     let one = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
     assert_eq!(one.len(), 1);
     assert_eq!(hx(&one[0]), pl["structHash"]);
@@ -642,7 +642,7 @@ struct Epoch {
     removals: Vec<Value>,
 }
 
-/// `msigAt(ua, version)` answers: `(ua, version)` → `(structure, enabled)` (CTR-UA-74).
+/// `msigAt(ua, version)` answers: `(ua, version)` → `(structure, enabled)` (CTR-UA-0074).
 type MsigVersions = BTreeMap<([u8; 32], u64), (Vec<u8>, [u8; 32])>;
 
 struct Home {
@@ -657,7 +657,7 @@ struct Home {
     /// the registry's KEM records (`kemKeyAt` serves `{kemPk, sig}` of each, C-1)
     kems: BTreeMap<([u8; 32], u64), KemRecord>,
     ua_keys: BTreeMap<[u8; 32], (u16, Vec<u8>)>,
-    /// an updated `msig`'s structures by version, `msigAt` (CTR-UA-74)
+    /// an updated `msig`'s structures by version, `msigAt` (CTR-UA-0074)
     msig: MsigVersions,
     log: Vec<String>,
     /// the contract's `treeOf.owed`: the live leaves of the UAs gone at the head, owed by the next commit
@@ -1228,7 +1228,7 @@ const EXPLICIT_INFO: &[&str] = &[
     "pathless-own-behind/epoch-2",
 ];
 
-/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-74): `msigAt` of each version they hold, its structure and
+/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-0074): `msigAt` of each version they hold, its structure and
 /// enabled word.
 fn currents(v: &Value) -> MsigVersions {
     v["signers"]

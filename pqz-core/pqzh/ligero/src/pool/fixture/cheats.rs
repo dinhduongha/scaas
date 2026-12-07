@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The cheat rows of `cheat.json` (pqz-pool L0 Task 20b, PQP-119, §15: a negative per binding and one per new
+//! The cheat rows of `cheat.json` (pqz-pool L0 Task 20b, PQP-0119, §15: a negative per binding and one per new
 //! constraint): one row per `cheat_*` test of the relation tests (tests/pool_{withdraw,creator,hidden,note_in,
 //! ragequit_link}.rs), its first case, built by the same builders with the same arguments, named
 //! `<test file>::<test>[/<case>]`; the withdraw tests' key-chain cheats keep both cases, one per relation §15 names

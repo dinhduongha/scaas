@@ -6,7 +6,7 @@ edition = "2021"
 license-file = "../../../LICENSE"
 publish = false
 
-# The browser wallet's K3-7 holder check (CLI-SGN-51, TODO 3zf): pqz-ffi `opening::check_recipient` / `check_auditor`
+# The browser wallet's K3-0007 holder check (CLI-SGN-0051, TODO 3zf): pqz-ffi `opening::check_recipient` / `check_auditor`
 # behind safe wasm32 exports (lib.rs states the ABI), loaded by clients/clientkeys/src/pqzopenWasm.js. Not the test
 # harness ../wasm (review P-E). No built .wasm in git: ./build.sh. UNAUDITED.
 [lib]
@@ -17,7 +17,7 @@ path = "lib.rs"
 # the PQZL backend is the Rust crate (the C core is an oracle, never in a wallet)
 pqz-ffi = { path = "..", default-features = false, features = ["prove", "pqzl-rust"] }
 
-# the native case generator's key handle rows (cases.rs: K3-2's HKDF of the BIP-39 seed; pqz-ffi's versions)
+# the native case generator's key handle rows (cases.rs: K3-0002's HKDF of the BIP-39 seed; pqz-ffi's versions)
 [dev-dependencies]
 hkdf = "0.13.0"
 sha2 = "0.11"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `max_proof_len` per relation, set and matrix (pqz-pool L0 Task 15, PQP-52, Q4): every variant's bound at the set's
+//! `max_proof_len` per relation, set and matrix (pqz-pool L0 Task 15, PQP-0052, Q4): every variant's bound at the set's
 //! preset is `max_len_exact` of the row count Tasks 10-14 recorded (runs/2026-12-02-pqz-pool-rows.txt, read here, not
 //! recomputed by the code under test), within the precompile's outer `MAX_PROOF_PQZH`. The honest proofs' lengths are
 //! checked against it where each relation's tests prove (pool_withdraw, pool_creator, pool_note_in, pool_hidden,

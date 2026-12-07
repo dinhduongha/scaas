@@ -84,7 +84,7 @@ fn main() {
         fs::write(out.join(format!("{id}_reg.bin")), bin).unwrap();
     }
 
-    // op 13's pairs (PQP-51; pqz-pool L0 Task 21): at a set with a pool (its generated hash output says HAS_POOL) and
+    // op 13's pairs (PQP-0051; pqz-pool L0 Task 21): at a set with a pool (its generated hash output says HAS_POOL) and
     // feature `pqzh`, the valid statement and proof of each pool id from smartcontracts/vectors/pqz-pool/<set>/
     // selftest.json's source rows (D9: read in place); a missing file or a row without stored bytes fails the build
     // (PQZ_VECTORS_BOOTSTRAP=1 aside, as above); elsewhere empty

@@ -2,8 +2,8 @@
 //! The PQ signers (spec §3; T3b). ML-DSA-44 / -65 / -87 (`0x0130`, `0x0131`, `0x0134`): FIPS 204
 //! `Sign_internal(M' = 0x00 ‖ 0x00 ‖ pq_msg, rnd)`, hedged with 32 bytes of the OS RNG. SLH-DSA-SHA2-128s (`0x0133`): FIPS 205
 //! `slh_sign_internal(M', opt_rand)` with 16 bytes of the OS RNG. Falcon-padded-512 / -1024 (`0x0132`, `0x0135`): the round-3
-//! padded signer (falcon-rs, CLI-UAL-66) over `ua_msg` itself, with 88 bytes of the OS RNG (`src/falcon.rs`). `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`
-//! ([`crate::pq::signed_message`], CTR-UA-23), so the context is empty by construction. The arena keeps what a signer
+//! padded signer (falcon-rs, CLI-UAL-0066) over `ua_msg` itself, with 88 bytes of the OS RNG (`src/falcon.rs`). `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`
+//! ([`crate::pq::signed_message`], CTR-UA-0023), so the context is empty by construction. The arena keeps what a signer
 //! rebuilds its key from: ML-DSA's 32-byte seed ξ, SLH-DSA's 64-byte key `SK.seed ‖ SK.prf ‖ PK.seed ‖ PK.root` (no keygen
 //! per signature), Falcon's round-3 secret key (PQClean's format); a crate key type lives for one call and is wiped on drop (`zeroize`), and
 //! Falcon's bytes go from the arena to falcon-rs with no copy. Fixed randomness only through feature `vectors`. UNAUDITED.

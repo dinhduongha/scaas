@@ -8,7 +8,7 @@ the independent review of the specialised verifier (finding 1 of the review of `
 document is kept locally, its reproducers are `pqz-core/pqzl/sv/review/`). Upstream issue:
 [lazer-crypto/lazer#26](https://github.com/lazer-crypto/lazer/issues/26) (public, filed 2026-10-13, owner). Fixed in
 `pqz-core` on branch `pqz-z21`, merged 2026-10-14 (`a8b5b66`). Owner decision 2026-10-14: no `proofSystemId` bump
-(the §6.3 recommendation; recorded in `docs/decisions.md`, CTR-PQZ-03).
+(the §6.3 recommendation; recorded in `docs/decisions.md`, CTR-PQZ-0003).
 
 **[measured]** marks a number from a run (the run file is named). **[code]** marks a statement read in the source
 at the given lines. **[paper]** marks a statement of LNP22 ([eprint 2022/284](https://eprint.iacr.org/2022/284),
@@ -28,7 +28,7 @@ here.
   it [measured].
 - Impact before the fix: bounded only by `PQZ_MAX_PROOF`, `z21` raises the extracted MSIS bound from 2^35.3–2^36.0 to
   ≈ 2^41.0–2^41.3; the MSIS block size of the five relations falls from β 452–461 to **β 286–311** (core-SVP classical
-  2^132–2^134.6 → **2^83.5–2^90.8**), below CTR-PQZ-03's β ≥ 450 and Kyber-512's 406 [estimate, pinned estimator].
+  2^132–2^134.6 → **2^83.5–2^90.8**), below CTR-PQZ-0003's β ≥ 450 and Kyber-512's 406 [estimate, pinned estimator].
   No known attack, nothing deployed; every PQZ statement-level guarantee (key uniqueness, noise budget, no mint) rests
   on this knowledge soundness and was weaker by that margin, none was broken outright [inference].
 - Fix (verifier only, both verifiers): ‖z21‖² + ‖w − γ·w1‖² ≤ Bsq. Honest proofs, the transcript and the proof format
@@ -132,7 +132,7 @@ the setup is the one the parameters were sized with. The review's rougher figure
 
 ### 5.2 What that means
 
-- **Proof-system claim.** CTR-PQZ-03 asks every attack on the proof's MSIS / MLWE instances to cost at least
+- **Proof-system claim.** CTR-PQZ-0003 asks every attack on the proof's MSIS / MLWE instances to cost at least
   Kyber-512's (β ≥ 450 in block-size terms). For the instance the v2 verifiers actually enforced before the fix that
   was β 286–311, core-SVP 2^83.5–2^90.8 classical — below Kyber-512 (406) and the target. The knowledge-soundness
   statement the parameters were sized for did not hold as written [estimate].

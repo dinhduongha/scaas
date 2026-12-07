@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The PQZ anonymity pool's core (docs/superpowers/specs/2026-11-30-pqz-anonymity-core.md; controller call 2: a module
-//! of `pqzh-ligero`): the pool hash (PQP-10, PQP-11), the note tree (PQP-7) and the
-//! constraint builder, its gadgets and the relations (PQP-52). UNAUDITED.
+//! of `pqzh-ligero`): the pool hash (PQP-0010, PQP-0011), the note tree (PQP-0007) and the
+//! constraint builder, its gadgets and the relations (PQP-0052). UNAUDITED.
 // Task 20b: the fixtures (the relation tests' builders, cheats included) and the hooks are absent without `test-hooks`
 // (these doc tests fail to compile in a production build; under `test-hooks` they are not doc tests)
 #![cfg_attr(
@@ -69,7 +69,7 @@ pub use hash::*;
 
 use pqz_stmt::pool::{decode_pool, from_op_tag, Flags, PoolName};
 
-/// Q4 (PQP-52): the verifier's exact proof-length bound for the relation `n` with flags `f` over the matrix `m` at
+/// Q4 (PQP-0052): the verifier's exact proof-length bound for the relation `n` with flags `f` over the matrix `m` at
 /// this set's preset, `max_len_exact` of the relation's row count (the verifier's first check, `1 <= len <=` this,
 /// beside the precompile's outer `MAX_PROOF_PQZH`)
 pub fn max_proof_len(n: PoolName, f: Flags, m: PoolMatrix) -> usize {

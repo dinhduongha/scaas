@@ -11,7 +11,7 @@ import {GovernanceLibHarness} from "./helpers/GovernanceLibHarness.sol";
 import {Puller} from "../helpers/WalletMocks.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// CTR-TOK-22: creation-time flag validation, owner, roles, `disableFeature`.
+/// CTR-TOK-0022: creation-time flag validation, owner, roles, `disableFeature`.
 contract GovernanceLibTest is Test {
     GovernanceLibHarness internal h;
     address internal ownerA = address(0x0A);
@@ -82,9 +82,9 @@ contract GovernanceLibTest is Test {
 
     function test_unknownBitsAndKinds_refused() public {
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureInvalidForKind.selector, uint8(13)));
-        h.init(TokenStore.KIND_NORMAL, 1 << 13, 0, bytes32(0), none); // bit 13 is never allocated (CTR-GOV-14)
+        h.init(TokenStore.KIND_NORMAL, 1 << 13, 0, bytes32(0), none); // bit 13 is never allocated (CTR-GOV-0014)
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureInvalidForKind.selector, uint8(9)));
-        h.init(TokenStore.KIND_NORMAL, 1 << 9, 0, bytes32(0), none); // DENYLIST: a regulated kind's bit (CTR-GOV-18, T24)
+        h.init(TokenStore.KIND_NORMAL, 1 << 9, 0, bytes32(0), none); // DENYLIST: a regulated kind's bit (CTR-GOV-0018, T24)
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureInvalidForKind.selector, uint8(0)));
         h.init(6, PAYABLE, 0, bytes32(0), none); // reserved *_ZETHER_PQZ kinds: nothing valid (P6g built 4, 5)
     }
@@ -205,7 +205,7 @@ contract GovernanceLibTest is Test {
         h.disableFeature(1);
     }
 
-    /// CTR-GOV-02: the flag is locked, so its holder survives the renounce (an unlocked one refuses it, `GovGrant.t.sol`).
+    /// CTR-GOV-0002: the flag is locked, so its holder survives the renounce (an unlocked one refuses it, `GovGrant.t.sol`).
     function test_twoStepTransferAndRenounce_rolesSurvive() public {
         h.init(TokenStore.KIND_NORMAL, MINTABLE, MINTABLE, nid(ownerA), _roles(minter));
         vm.prank(ownerA);

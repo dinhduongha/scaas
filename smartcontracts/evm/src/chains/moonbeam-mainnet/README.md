@@ -1,25 +1,25 @@
 # Moonbeam (`moonbeam-mainnet`)
 
 Public EVM mainnet. Row `moonbeam-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **1284**, genesis hash
-`0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e`, chain_uid `0x635df6bde0f57e5a1e54ee3a43722d815028f32c27b5ac53049727e2b16d3647` (derived, NET-ALL-22), network `mainnet`. Frontier on a Polkadot parachain; Ethereum gas; the second Polkadot EVM after Polkadot Hub (NET-EVM-17).
+`0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e`, chain_uid `0x635df6bde0f57e5a1e54ee3a43722d815028f32c27b5ac53049727e2b16d3647` (derived, NET-ALL-0022), network `mainnet`. Frontier on a Polkadot parachain; Ethereum gas; the second Polkadot EVM after Polkadot Hub (NET-EVM-0017).
 
-**EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 60 M, a transaction at most 52 M, every kind fits; runtime 24,576 B (controller classification, owner may move it).
+**EVM tier** ([NET-EVM-0020](../../../../../docs/networks/evm.md#NET-EVM-0020), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 60 M, a transaction at most 52 M, every kind fits; runtime 24,576 B (controller classification, owner may move it).
 
 Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, chains-arweave plan T11; the format of SDK plan T40), from the probes of
 2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`, chains-arweave T12; summary `2026-11-22-evm-probes-summary.txt`
-beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the operator's scheduler's, still to run):
+beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-0019 are the operator's scheduler's, still to run):
 
 - **Sources:** `moonbeam.api.onfinality.io` over TLS; `rpc.api.moonbeam.network` refused this client's TLS handshake that day and
   answered over plain HTTP through a third-party metered gateway (its headers name one), so it is no independent provider: H1's
   second source is weak. The chain profile stays `draft`, and **an independent second source must be found before any deploy**
-  (after the freeze; owner 2026-11-22, decisions ARCH-POS-20).
+  (after the freeze; owner 2026-11-22, decisions ARCH-POS-0020).
 
 - **H2 FAIL:** on both providers, a read pinned by a **made-up** block hash (`{blockHash, requireCanonical: true}`) is answered
-  (balance 0, empty code) instead of refused: CLI-RPC-05's pinned reads cannot tell a wrong hash here. **Pinned reads are not
-  trusted on this chain** (owner 2026-11-22, decisions ARCH-POS-20): `chain-profile.json` `"pinnedReads": false`; `scaas-rpc` refuses
+  (balance 0, empty code) instead of refused: CLI-RPC-0005's pinned reads cannot tell a wrong hash here. **Pinned reads are not
+  trusted on this chain** (owner 2026-11-22, decisions ARCH-POS-0020): `chain-profile.json` `"pinnedReads": false`; `scaas-rpc` refuses
   every pinned read on such a pool, by name (`PinnedReadsUntrusted`), a decryption feed included; plain reads still work. The
   SDK's wiring of the field is a T41-family follow-up. The chain profile stays `draft`.
-- **Fork:** `osaka` by opcodes (CLZ answered); no `blockAccessListHash`. No SCaaS set deploys before NET-EVM-06 holds here.
+- **Fork:** `osaka` by opcodes (CLZ answered); no `blockAccessListHash`. No SCaaS set deploys before NET-EVM-0006 holds here.
 - **Caps:** runtime 24,576 B, init code 49,152 B (measured); block gas limit 60,000,000 (read 2026-11-22); per-transaction cap
   52,000,000 (moonbeam-docs, the research note §3.2; an `eth_call` does not apply it). Gas adds storage growth (366 gas per byte,
   160 KiB per block, MBIP-5), effective gas `max(legacy, PoV, storage)`, not EIP-8037.
@@ -44,5 +44,5 @@ beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the
 - **EIP-7702** is live on Moonbeam: a SCaaS EOA still signs with its own key and runs no code (evm.md §5).
 - **Deploy:** a Moonbase deploy of `PqChatStore` is chains-arweave T15, on the owner's word (no deploy before the freeze, owner
   2026-11-22).
-- **Explorer:** Moonscan (Etherscan v2); verification (NET-EVM-12) with the API key named by `VERIFY_API_KEY_ENV`.
+- **Explorer:** Moonscan (Etherscan v2); verification (NET-EVM-0012) with the API key named by `VERIFY_API_KEY_ENV`.
 - **RPC:** from the environment, passed to `smartcontracts/scripts/deploy.sh evm <rpc>`; no URL or key committed.

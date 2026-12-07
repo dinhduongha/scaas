@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Sui JSON-RPC (spec §5.3 sui row, plan T20) on the family client: the calls, a checkpoint's digest behind `final_head`,
 //! the network identity (`sui_getChainIdentifier`, compared with the first endpoint's: the configuration names no chain
-//! identifier, as EVM without a pinned `chain_uid` compares with the first endpoint's block 0, CLI-RPC-03) and the head (the
+//! identifier, as EVM without a pinned `chain_uid` compares with the first endpoint's block 0, CLI-RPC-0003) and the head (the
 //! latest checkpoint's sequence number) for the failover's floor. Objects, coins, dry runs and events are the caller's to read.
 //!
 //! [`SuiGraphql`] (SDK plan rpc T24.sui-graphql): the same three reads over Sui GraphQL, which public fullnodes serve instead

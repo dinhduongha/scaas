@@ -9,7 +9,7 @@ use zether_prover::curve::Bn254;
 use zether_prover::curve::{
     decode_point, encode_point, encode_scalar, keccak256, proof_system_id, Bls12381, ZCurve,
 };
-#[cfg(feature = "hazmat")] // `pub` only there (ARCH-POS-13, L0 M24)
+#[cfg(feature = "hazmat")] // `pub` only there (ARCH-POS-0013, L0 M24)
 use zether_prover::schnorr::sign_with_k;
 use zether_prover::schnorr::verify;
 use zether_prover::transcript::{hash_to_scalar, Transcript};

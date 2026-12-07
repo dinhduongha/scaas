@@ -3,7 +3,7 @@
 **Status:** SPECIFIED, nothing built, **UNAUDITED**. Written 2026-11-10 for the owner's rulings of the same day (§1), on branch
 `ua-mtx-3s` at `35843c6a` (round 3r mid-build). It uses 3r's names throughout (`admin`, `kycProvider`, `providerId`,
 `COMPLIANCE_REGISTRY_CODEHASH`, `ComplianceRegistryRouterMismatch`; spec `2026-11-10-admin-not-owner.md` §4.1); the build comes
-after 3r merges. Recorded in `decisions.md` as [CTR-GOV-24](../../decisions.md#ctr-gov-24--kyc-bit-28-allowlist-and-denylist-lists-held-in-the-token-enabled-at-once)
+after 3r merges. Recorded in `decisions.md` as [CTR-GOV-0024](../../decisions/CTR-GOV-0024.md)
 (owner: yes) with Change lines on the rules it moves (§11). The component docs move with the build (T11). **Fable review
 2026-11-11: approve with changes, no P0, 2 P1, 5 P2, 8 P3.** The owner let the controller decide the review's calls (2026-11-10:
 proceed automatically, without asking again); every call is applied below, tagged (Fable P1-1 …,
@@ -28,12 +28,12 @@ they are recorded as **controller calls** (Fable P2-5). R2's two-sidedness is th
 - **R5. Governance of the three bits** (the final ruling, §5): `enableFeature` for the three, at once; `ALLOWLIST` and `DENYLIST`
   never off once on; `KYC` off as today (`disableFeature`, delayed) and on again; `lockedFeatures` locks the creation state, on
   or off. The sequence of the day's messages is §5.1.
-- **R6 (controller call). Scope.** The regulated kinds 8–13 only; the plain kinds keep "+0" (CTR-GOV-03, CTR-GOV-11).
+- **R6 (controller call). Scope.** The regulated kinds 8–13 only; the plain kinds keep "+0" (CTR-GOV-0003, CTR-GOV-0011).
 
-**Rules applied, not reopened:** CTR-AS-02 (disclosure mandatory), CTR-AS-05 (freeze semantics), CTR-AS-08 (the hook seats),
-CTR-AS-16, CTR-AS-25 (every fee leg checked before effects), CTR-AS-27 (`_regPre` before `pre*`), CTR-AS-28 (the bounded
-registry call), CTR-AS-29 (raw hook arguments), CTR-GOV-17 (the confidential kinds; no `yTo`, ring member or leg is read, I9),
-CTR-GOV-10 / CTR-GOV-14 (the bit table; 13 and 14 never allocated), explicit parameters, every state-changing `mtx*` relayable
+**Rules applied, not reopened:** CTR-AS-0002 (disclosure mandatory), CTR-AS-0005 (freeze semantics), CTR-AS-0008 (the hook seats),
+CTR-AS-0016, CTR-AS-0025 (every fee leg checked before effects), CTR-AS-0027 (`_regPre` before `pre*`), CTR-AS-0028 (the bounded
+registry call), CTR-AS-0029 (raw hook arguments), CTR-GOV-0017 (the confidential kinds; no `yTo`, ring member or leg is read, I9),
+CTR-GOV-0010 / CTR-GOV-0014 (the bit table; 13 and 14 never allocated), explicit parameters, every state-changing `mtx*` relayable
 at fee 0, one rule on every chain, all chains test-only (no alias, no migration).
 
 ## 2. What is there today (at `35843c6a`)
@@ -41,7 +41,7 @@ at fee 0, one rule on every chain, all chains test-only (no alias, no migration)
 | Item | Where | Today |
 |---|---|---|
 | Bits | `src/governance/GovernanceBits.sol:16-17`, `:48`, `:51` | `ALLOWLIST = 8`, `DENYLIST = 9`, both in `REGULATED` (5–9); `ISSUER_BITS` = 5, 6, 7, 23, 24; 13, 14 "never allocated", 15, 16 reserved names, **28–127 free** (`smartcontracts/vectors/governance/governance_bits.json` note) |
-| Masks | `src/regulated/RegulatedBase.sol:25-29` | `REG_BITS` adds 5–10, 21, 22, 23; `REG_BITS_CONFIDENTIAL` drops 8 (CTR-GOV-17); `REG_ROLES` has no 8, 9 (capabilities, no holder) |
+| Masks | `src/regulated/RegulatedBase.sol:25-29` | `REG_BITS` adds 5–10, 21, 22, 23; `REG_BITS_CONFIDENTIAL` drops 8 (CTR-GOV-0017); `REG_ROLES` has no 8, 9 (capabilities, no holder) |
 | Delayed set | `RegulatedBase.sol:66-68` | `_delayedRelaxBits()` = `ISSUER_BITS` minus 23, 24 = **5, 6, 7**; bits 8 and 9 were never in it (regulated-kinds spec §3.6 runbook: "owner `disableFeature(8)` / `(9)` … (not delayed)") |
 | Mirror | `src/regulated/RegulatedLib.sol:25-31`, `:119` | `controls` u8 = features bits 5–10 >> 5: `C_FREEZE 1`, `C_PAUSE 4`, `C_ALLOW 8`, `C_DENY 16`, `C_LISTS = C_ALLOW \| C_DENY`, `C_RECORD 32`; bits 6, 7 of the byte unused |
 | Init | `RegulatedLib.sol:94-123` | `ALLOWLIST ⇔ requiredFlags ≠ 0`, `DENYLIST ⇔ deniedFlags ≠ 0`, `complianceRegistry ≠ 0 ⇔ (ALLOWLIST ∨ DENYLIST)`, code hash pinned; `termsHash ≠ 0 ⇔` any of 5–10, 21 (`TERMS_BITS`, `:38`) |
@@ -55,7 +55,7 @@ at fee 0, one rule on every chain, all chains test-only (no alias, no migration)
 
 ## 3. Bit 28 `KYC`: today's registry check under a new bit
 
-**The bit.** `GovernanceBits.KYC = 28`, the first free SCaaS bit (13 and 14 stay unallocated, CTR-GOV-14; 15, 16 are reserved
+**The bit.** `GovernanceBits.KYC = 28`, the first free SCaaS bit (13 and 14 stay unallocated, CTR-GOV-0014; 15, 16 are reserved
 names; 17–27 are taken). Checked against `GovernanceBits.sol` and the client rows (§10): every table stops at 27 today. A
 capability (no holder), valid on kinds 8–13 (`REG_BITS |= 1 << 28`, so `REG_BITS_CONFIDENTIAL` keeps it), in `REGULATED` and
 `TERMS_BITS`.
@@ -70,8 +70,8 @@ capability (no holder), valid on kinds 8–13 (`REG_BITS |= 1 << 28`, so `REG_BI
 | `_eligible` gated by `C_LISTS`; the call passes each mask only under its bit | gated by `C_KYC`; both masks always passed |
 | `canReceive` reasons 1–4 under `C_LISTS` | the same reasons under `C_KYC` (lists add 5, 6: §4.3) |
 | on 10–13 bit 8 is out of the mask, so `requiredFlags == 0` | on 10–13 `requiredFlags` must be 0 (`RegulatedConfigInvalid`): a shielded receiver cannot be checked (I9), so a required mask there would leak; `deniedFlags` as today |
-| `ELIGIBLE_CONTRACT` satisfies `requiredFlags`, never `deniedFlags` (CTR-AS-16) | unchanged |
-| only receivers checked (CTR-AS-07) | unchanged: `KYC` is receiver-only; the lists of §4 are two-sided |
+| `ELIGIBLE_CONTRACT` satisfies `requiredFlags`, never `deniedFlags` (CTR-AS-0016) | unchanged |
+| only receivers checked (CTR-AS-0007) | unchanged: `KYC` is receiver-only; the lists of §4 are two-sided |
 
 **Init rows** (`RegulatedLib.init`, before the initial-supply mint), replacing today's registry rows:
 
@@ -114,16 +114,16 @@ function _listed(bytes32 a) internal view {                 // RegulatedBase, in
 `C_LISTS` keeps its value and now gates the lists only; the registry is gated by `C_KYC`. **One rule:** `L` runs on every
 account today's hooks check by `F` (a sender, a payer, a meta-tx `from`) or by `R` (a receiver, a fee recipient, a
 beneficiary), and on no other. Two exceptions, both today's: a forced transfer's subject (never `F` either: the remedy must reach
-a denied or unlisted account) and the unwrap recipient (another asset, CTR-AS-05). On each hook the order is `P`, `F`, `L`,
+a denied or unlisted account) and the unwrap recipient (another asset, CTR-AS-0005). On each hook the order is `P`, `F`, `L`,
 then `R`, so a list refusal costs no registry call.
 
 ### 4.3 Per path (public balances, every kind 8–13; `R` rows are today's, gated by `KYC`)
 
 | Path | `F` / `P` (today) | `L` (3s) | `R` (today, `KYC`) | Site |
 |---|---|---|---|---|
-| pre of every meta-tx op, kinds 8, 9 (`mtxCancelNonce` included) | `F(from)`, `P` unless pause-open | `L(from)` | — | `_regPre`, before `pre*` (CTR-AS-27): a list refusal costs no verify |
+| pre of every meta-tx op, kinds 8, 9 (`mtxCancelNonce` included) | `F(from)`, `P` unless pause-open | `L(from)` | — | `_regPre`, before `pre*` (CTR-AS-0027): a list refusal costs no verify |
 | pre, confidential 10–13 | fee-bearing: `P`, `F(from)`; else nothing (U4) | fee-bearing: `L(from)`; else nothing | — | `_regPre` |
-| fee leg: envelope fee, `payWithFee*`, `mtxPayReceiverFee`, `mtxRelayFee` payee, wrap-order fee, tax leg | `F(feeTo)` ⇒ `FeeRecipientFrozen` | `L(feeTo)` | `R(feeTo)` | `_regFeeTo` → `_feeRecipient`, before effects (CTR-AS-25) |
+| fee leg: envelope fee, `payWithFee*`, `mtxPayReceiverFee`, `mtxRelayFee` payee, wrap-order fee, tax leg | `F(feeTo)` ⇒ `FeeRecipientFrozen` | `L(feeTo)` | `R(feeTo)` | `_regFeeTo` → `_feeRecipient`, before effects (CTR-AS-0025) |
 | `transfer`, `transferFrom`, `mtxTransfer` group, pay, `mtxTrade`, `transferToUA`, `operatorTransfer` | `P`, `F(from)` | `L(from)`, `L(to)` | `R(to)` | `_regMove` |
 | `approve` (contract callers) | `P`, `F(owner)` | `L(owner)` | — | `_regPayer` → `_regSender` |
 | mint (`minter`, wrap, a hybrid's mint), the initial supply | `P` | `L(to)` | `R(to)` | `_regMove` (`from == 0`) |
@@ -135,7 +135,7 @@ then `R`, so a list refusal costs no registry call.
 | `setTaxRecipient`, the init tax recipient | — | none at set; `L` at every tax leg (fee-leg row) | `R` at set (unchanged) | — |
 | roll-over, `mtxPrepareAcc`, `rescue`, direct `addReserve`, the PQZ refresh's sender | never | never | never | — |
 
-Confidential kinds (CTR-GOV-17; regulated-kinds spec §4): every site runs before the proof.
+Confidential kinds (CTR-GOV-0017; regulated-kinds spec §4): every site runs before the proof.
 
 | Site | Zether 10, 11 | PQZ 12, 13 | `L` |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Confidential kinds (CTR-GOV-17; regulated-kinds spec §4): every site runs befor
 | a shielded receiver (`yTo`, ring member, leg, a shield's `toUA`), each leg's `decoyFee` | not read (I9) | not read (I9) | **not read**: a `DENIED` account still receives shielded credit and its `decoyFee`, as a denied account does today (`governance_bits.json` `decoyFee` sentence) |
 
 `ALLOWLIST` stays outside the masks of 10–13 (`FeatureInvalidForKind(8)`): both parties cannot be seen on a confidential transfer,
-the reason bit 8 is outside today (CTR-GOV-17). `DENYLIST` is valid on 8–13; `KYC` on 8–13 (deny mask only on 10–13, §3).
+the reason bit 8 is outside today (CTR-GOV-0017). `DENYLIST` is valid on 8–13; `KYC` on 8–13 (deny mask only on 10–13, §3).
 
 `canReceive(bytes32)` keeps its selector and runs the hot path's order for a receiver: `L` first (**5** not on the allow list,
 **6** on the deny list), then the registry (1–4). The node's pre-check names list refusals `NOT_ALLOWED` / `DENIED` (§9).
@@ -158,7 +158,7 @@ a listed contract is stopped like any account: the DEX and its puller (`load_reg
 `scaas-node/src/dex/venue.rs:322`), the DEX's liquidity (the DEX's own balance), the tender escrow, `VestingGrant`,
 `Distribution` and `ExchangeOffer` clones, a wrapper holding the token as a leg (its wrap pulls in and its unwrap pays out),
 `MandateWallet`, `SmartKeyAccount`, `RelayFeeRouter` as a relay-fee payee, every fee recipient (regulated templates stay at
-`MODE_FEE_NONE`, CTR-AS-08). There is no `ELIGIBLE_CONTRACT` for the lists: that flag stays the registry's, read by `KYC`. The
+`MODE_FEE_NONE`, CTR-AS-0008). There is no `ELIGIBLE_CONTRACT` for the lists: that flag stays the registry's, read by `KYC`. The
 token's own pools are never a party: `_update` refuses `UA_POOL` and `SHIELD_POOL` as parties and names the UA a `UA_POOL`
 debit is for; `SHIELD_POOL` moves only on the unhooked `_poolMove` (`ERC20MetaTx.sol:248-260`, `:344-351`).
 
@@ -216,7 +216,7 @@ A locked bit stays in its creation state on both diagrams.
 ### 5.3 The code
 
 - `GovernanceBits`: `KYC = 28`; `ENABLEABLE = (1 << 8) | (1 << 9) | (1 << 28)`; `NOT_DISABLEABLE = (1 << 8) | (1 << 9)`. One meaning
-  on every SCaaS contract (CTR-GOV-10); no plain kind's valid mask holds them, so the constants change nothing there.
+  on every SCaaS contract (CTR-GOV-0010); no plain kind's valid mask holds them, so the constants change nothing there.
 - `GovernanceLib.enableFeature(uint8 bit, bytes32 caller, uint256 valid) public`: `_onlyAdmin(caller)` (`NotAdmin`); `ENABLEABLE &
   m == 0` ⇒ `FeatureNotEnableable(bit)`; `valid & m == 0` ⇒ `FeatureInvalidForKind(bit)` (bit 8 on 10–13); locked ⇒
   `FeatureLocked(bit)`; set ⇒ `FeatureAlreadySet(bit)`; then `features |= m`, `FeatureEnabled(bit, caller)`. One call, no
@@ -232,7 +232,7 @@ A locked bit stays in its creation state on both diagrams.
   the mirror. "At once" is unchanged: both are preconditions, not delays. `governed`, `nonReentrant` as `disableFeature`.
 - `RegulatedBase._delayedRelaxBits()` = **5, 6, 7, 28**: `ISSUER_BITS & ~(TAX | PQZ_PROOF | ALLOWLIST | DENYLIST) | (1 << KYC)`
   (`ISSUER_BITS` gains 8, 9 for the issuer seat, §6.3; 8 and 9 are subtracted, so a list holder's revoke is at once, R4, and
-  their disable is refused anyway; `KYC` has no holder, so only its disable is delayed). RK-3 / CTR-AS-22 unchanged: a proposed
+  their disable is refused anyway; `KYC` has no holder, so only its disable is delayed). RK-3 / CTR-AS-0022 unchanged: a proposed
   `KYC` disable changes nothing until its confirm.
 - Router (`GovernanceRouter`, beside the regulated controls): `mtxEnableFeature(UAEnvelope e, address target, uint8 bit, UASig
   auth)` over `UAEnableFeature(bytes32 from,address target,uint8 bit,E)`, fee mode `NONE`, relayable at fee 0.
@@ -245,9 +245,9 @@ A locked bit stays in its creation state on both diagrams.
 | `disableFeature` callers | a set bit can go | 8, 9 refused by name (`FeatureNotDisableable`) |
 | `LockedNotSubset` (`GovernanceLib.sol:106`) | locked ⊆ features | relaxed for 8, 9, 28 only; `lockedFeatures()` may now hold a bit `features()` lacks: "locked off" |
 | `controls` mirror, I6, I12 | only loses bits | §3, §4.5 |
-| `termsHash` rule (`RegulatedLib.sol:109`) | the creation bits are all the regulated powers a token will have | a regulated token can come to hold 8, 9, 28, so CTR-AS-02's mandatory disclosure covers each bit that can still be enabled: `termsHash ≠ 0` iff a bit of `TERMS_BITS` is set **or** the predicate of §5.5 holds for one of 8, 9, 28 (§3 row) |
-| CTR-AS-02, CTR-AS-07, CTR-AS-17, CTR-TOK-22, CTR-GOV-18 ("never added later", "a token created with a bit off never gets it") | one-way | Change lines (§11): 8, 9, 28 may be added later unless locked off; 8, 9 never leave |
-| Wrapped kinds' legs (`_addLeg`, CTR-GOV-05) | a leg's features read once | `FORCE` / `MODERATE` are not enableable: the refusal at `_addLeg` holds. The disclosure of a leg with 5, 7, 8, 9 (now 28 too) reads the leg's `features()` and `lockedFeatures()` live: any regulated-kind leg for which §5.5's predicate holds can come to hold 8, 9, 28 (`governance_bits.json` `legWhen`) |
+| `termsHash` rule (`RegulatedLib.sol:109`) | the creation bits are all the regulated powers a token will have | a regulated token can come to hold 8, 9, 28, so CTR-AS-0002's mandatory disclosure covers each bit that can still be enabled: `termsHash ≠ 0` iff a bit of `TERMS_BITS` is set **or** the predicate of §5.5 holds for one of 8, 9, 28 (§3 row) |
+| CTR-AS-0002, CTR-AS-0007, CTR-AS-0017, CTR-TOK-0022, CTR-GOV-0018 ("never added later", "a token created with a bit off never gets it") | one-way | Change lines (§11): 8, 9, 28 may be added later unless locked off; 8, 9 never leave |
+| Wrapped kinds' legs (`_addLeg`, CTR-GOV-0005) | a leg's features read once | `FORCE` / `MODERATE` are not enableable: the refusal at `_addLeg` holds. The disclosure of a leg with 5, 7, 8, 9 (now 28 too) reads the leg's `features()` and `lockedFeatures()` live: any regulated-kind leg for which §5.5's predicate holds can come to hold 8, 9, 28 (`governance_bits.json` `legWhen`) |
 | Node indexer (`scaas-node/src/indexer.rs:314-323`, `:374-381`) | `FeatureDisabled` is the only feature event | `REGULATED_TOPICS` gains `FeatureEnabled`, `AllowedSet`, `DeniedSet` (11 → 14); `derived`: `FeatureEnabled(8)` `allow_list_on`, `(9)` `deny_list_on`, `(28)` `kyc_on`, `FeatureDisabled(28)` `kyc_off`; `ALERTS` gains `FeatureEnabled` and the restricting edits (`DeniedSet` with `on`, `AllowedSet` without) |
 | Gateway | — | no `FeatureDisabled` handling (checked: `scaas-node/src` names it only in `abi.rs` and `indexer.rs`); nothing to change |
 | `features()` caching (node, DEX, matrix) | — | the node never calls `features()` (no `featuresCall` in `scaas-node/src`); the venue reads `regulatedConfig()` live on every pre-check (`dex/venue.rs:385`) and caches only `pausedUntil`; its `load_regulated` eligibility alert (`:309-333`) runs at load only, so it also runs on a leg's `FeatureEnabled` (§9); `SCaaSDex` reads no token features; the matrix scripts set features at creation and read none back (`script/onchain/*.s.sol`), new steps in T8 |
@@ -281,7 +281,7 @@ the role first (§6.3), then `1 ≤ accounts.length ≤ MAX_LIST_BATCH = 256` (`
 duplicates are idempotent; the other flag is never touched. 256 is 3r's row bound (`setCompliance`, 3r §5.3.1) and the node's
 decode bound (§9). 256 new rows cost ≈ 31 M plus the router's verification (§14): a chain with a lower block limit takes smaller
 batches; the contract's bound is the caller's to use, and the node refuses a batch whose estimate (regular + state) exceeds the
-chain's own limit, by name (Fable P3-4). NET-EVM-11's 60 M is a deploy rule, not a block limit of ours.
+chain's own limit, by name (Fable P3-4). NET-EVM-0011's 60 M is a deploy rule, not a block limit of ours.
 
 ### 6.2 Router ops
 
@@ -296,7 +296,7 @@ never on the generic allow-list), so no token row moves.
 - **The role-per-bit pattern**, as `FREEZE` / `PAUSE`: bits 8 and 9 join `ISSUER_BITS`, and `roles.issuer` holds **each list bit
   that is valid and not locked off at creation, set or not**, so a later `enableFeature` has a writer at once (Fable P1-1(b),
   controller call; `GovernanceLib.init`'s issuer loop runs over `features & ISSUER_BITS` plus each list bit for which §5.5's
-  predicate holds at creation (so none on a token with admin 0; Fable R-7), and `_check`'s exemption admits the off bits); the admin grants others with `grantRole` / `setGrant` (two calls within `[eta, eta + grantDelay]`, CTR-GOV-04) and
+  predicate holds at creation (so none on a token with admin 0; Fable R-7), and `_check`'s exemption admits the off bits); the admin grants others with `grantRole` / `setGrant` (two calls within `[eta, eta + grantDelay]`, CTR-GOV-0004) and
   revokes with `revokeRole`, **at once** (8, 9 outside `_delayedRelaxBits()`, §5.3). `_roleBits()` gains 8, 9 on kinds 8, 9 and 9
   on 10–13 (the valid masks).
 - **Any holder** (an EOA, a single-key UA, an `msig`, a contract), never contract-only, as `TAX` and `WRAP_LIST`: with a single
@@ -371,12 +371,12 @@ a value).
 | `scaas-node/src/typed.rs` | three `GR` rows after `UASetWrapMember` (`:243`): `("UASetAllowed", "mtxSetAllowed", GR, "bytes32 from,address target,bytes32[] accounts,bool on,E", "")`, `UASetDenied` likewise, `("UAEnableFeature", "mtxEnableFeature", GR, "bytes32 from,address target,uint8 bit,E", "")`; no `PLAIN` row and no token row (§6.2); the row counts move old → new in the commit |
 | `scaas-node/src/guard.rs` | the router's `CALL_TABLE` gains the three (type string, ABI signature, selector of §7); the router count (`:1726`) +3 on top of 3r's; the decode bound of `accounts`: flat, depth 1, `1 ≤ len ≤ 256`, refused by name before any simulation, as the contract refuses (`ListBatchInvalid`); `bit` a `uint8` word |
 | `smartcontracts/evm/test/vectors/selector_audit.json` (by hand, never regenerated) | each regulated kind: `setAllowed(bytes32[],bool)` `BIT(8)`, `setDenied(bytes32[],bool)` `BIT(9)`, error `MissingRole(uint8,bytes32)`; `enableFeature(uint8)` `ADMIN`, error `NotAdmin(bytes32)`; the router: the three `SIGNED`; the note says why `setAllowed` exists on 10–13, where it always reverts `MissingRole` (one `IRegulatedToken` for the six kinds; Fable P3-8); `SelectorAudit.t.sol` and the node's `allow_lists_equal_the_selector_audit_both_directions` both ways |
-| `scaas-node/src/abi.rs` | `IRegulatedToken` the four entries, the six errors (`NotAllowed`, `Denied`, `ListBatchInvalid`, `ListAccountZero`, `ComplianceRegistryNotSet`, `ListHolderMissing`; Fable R-3), the two events; `IGovernance` `FeatureEnabled` and the three errors; `LIFTABLE` (`:641`) gains `NotAllowed`, `Denied` (a list edit lifts them: `REGULATED_REFUSED`, never `dead`, NODE-LANE-09); the interface-id pin (`:763`) `0x01a22b62` → `0x789ed7c4` (§7) |
+| `scaas-node/src/abi.rs` | `IRegulatedToken` the four entries, the six errors (`NotAllowed`, `Denied`, `ListBatchInvalid`, `ListAccountZero`, `ComplianceRegistryNotSet`, `ListHolderMissing`; Fable R-3), the two events; `IGovernance` `FeatureEnabled` and the three errors; `LIFTABLE` (`:641`) gains `NotAllowed`, `Denied` (a list edit lifts them: `REGULATED_REFUSED`, never `dead`, NODE-LANE-0009); the interface-id pin (`:763`) `0x01a22b62` → `0x789ed7c4` (§7) |
 | `scaas-node/src/indexer.rs` | §5.4's row |
-| `scaas-node/src/dex/venue.rs` | `leg_receivable` (`:353-374`) gates the registry by `C_KYC` (`1 << 6`), both masks; a list read (`listFlagsOf`) under `C_LISTS` for the seller, the DEX, its puller and the receiver, refused `NOT_ALLOWED: {who} on {token}` / `DENIED: …`; the venue's own alert re-runs on a leg's `FeatureEnabled`. **Resting orders** (Fable P2-1, controller call): `REGULATED_TOPICS` (`:1389-1390`) gains `DeniedSet`, `AllowedSet`, `FeatureEnabled`; `apply_events` (`:960`) drops, as it drops an `AccountFrozen` account's orders today, every order of that token on both sides of the book (`L` is two-sided, unlike `F`) for an account `DeniedSet(on)` or `AllowedSet(off)` names, and on `FeatureEnabled(8 \| 9)` of a leg every resting order of a maker the list no longer admits; the dropped orders go to the client store as today. **Only while the bit is on** in the leg's live `controls` (`C_DENY` for `DeniedSet` / `DENIED`, `C_ALLOW` for `AllowedSet` / not `ALLOWED`): an edit of a dormant list changes nothing on chain and nothing here, and the `FeatureEnabled` re-check picks its rows up at the enable (Fable R-1, controller call). **The venue's own contracts** (Fable R-7, controller call): a `DeniedSet(on)` or `AllowedSet(off)` naming the DEX, its puller or another market contract of the venue, while the bit is on, halts that leg's markets as `Paused` does (`halted`, `:342`), until the reverse event; NODE-DEX-11 and its tests |
+| `scaas-node/src/dex/venue.rs` | `leg_receivable` (`:353-374`) gates the registry by `C_KYC` (`1 << 6`), both masks; a list read (`listFlagsOf`) under `C_LISTS` for the seller, the DEX, its puller and the receiver, refused `NOT_ALLOWED: {who} on {token}` / `DENIED: …`; the venue's own alert re-runs on a leg's `FeatureEnabled`. **Resting orders** (Fable P2-1, controller call): `REGULATED_TOPICS` (`:1389-1390`) gains `DeniedSet`, `AllowedSet`, `FeatureEnabled`; `apply_events` (`:960`) drops, as it drops an `AccountFrozen` account's orders today, every order of that token on both sides of the book (`L` is two-sided, unlike `F`) for an account `DeniedSet(on)` or `AllowedSet(off)` names, and on `FeatureEnabled(8 \| 9)` of a leg every resting order of a maker the list no longer admits; the dropped orders go to the client store as today. **Only while the bit is on** in the leg's live `controls` (`C_DENY` for `DeniedSet` / `DENIED`, `C_ALLOW` for `AllowedSet` / not `ALLOWED`): an edit of a dormant list changes nothing on chain and nothing here, and the `FeatureEnabled` re-check picks its rows up at the enable (Fable R-1, controller call). **The venue's own contracts** (Fable R-7, controller call): a `DeniedSet(on)` or `AllowedSet(off)` naming the DEX, its puller or another market contract of the venue, while the bit is on, halts that leg's markets as `Paused` does (`halted`, `:342`), until the reverse event; NODE-DEX-0011 and its tests |
 | Intake (`guard.rs`, the job pre-check) | a job whose own subject is `DENIED` while `DENYLIST` is on, or not `ALLOWED` while `ALLOWLIST` is on (each read from the token's live `controls`; Fable R-1), on the token it moves is refused at intake by name, zero sends, instead of waiting as a liftable refusal with no grief score (Fable P3-8); a dormant row refuses nothing; another party's list refusal stays liftable |
 | Batch estimate | a `mtxSetAllowed` / `mtxSetDenied` whose estimate (regular + state) exceeds the chain's limit is refused by name before sending (Fable P3-4) |
-| Docs | `docs/node/job-api.md:893`, `submit-lanes.md:473` (the liftable names), `ops.md:907`, `:917` (the runbook row: a hostile registry is `disableFeature(28)`, delayed; a hostile list holder is revoked at once), `indexer-feeds.md:205-211`, `dex-venue.md` NODE-DEX-11 |
+| Docs | `docs/node/job-api.md:893`, `submit-lanes.md:473` (the liftable names), `ops.md:907`, `:917` (the runbook row: a hostile registry is `disableFeature(28)`, delayed; a hostile list holder is revoked at once), `indexer-feeds.md:205-211`, `dex-venue.md` NODE-DEX-0011 |
 
 ## 10. Clients and vectors (generators only)
 
@@ -400,25 +400,25 @@ decoyFee". A wallet prints *enableable* where §5.5's predicate holds and *locke
 
 ## 11. Docs to change
 
-- **`decisions.md`** (this commit): [CTR-GOV-24](../../decisions.md#ctr-gov-24--kyc-bit-28-allowlist-and-denylist-lists-held-in-the-token-enabled-at-once),
-  owner: yes, status SPECIFIED, with every owner quote of §1 and §5.1; Change lines on CTR-GOV-18 (bits 8 and 9 change meaning,
-  the registry check is bit 28), CTR-GOV-10 (bit 28 allocated), CTR-TOK-22 (8, 9, 28 may be added later; locks off; and, apart,
-  the relaxed "a role only on a set bit"), CTR-AS-02 (added later unless locked off), CTR-AS-07 (the registry check under `KYC`;
-  the lists check senders too), CTR-AS-21 (the delayed set 5, 6, 7, 28); after the review (Fable P2-5) also CTR-AS-17 (the
-  controls are no longer all creation-time), CTR-GOV-17 (bit 9 on 10–13 is the token's list, checking the sender, payer and
-  beneficiary sites; the registry deny mask is under 28), CTR-AS-16 (`ELIGIBLE_CONTRACT` is `KYC`'s; the lists have no such
-  flag), CTR-GOV-05 ("features only lose bits" no longer holds as written; the leg check still holds for 6 and 21, which never
+- **`decisions.md`** (this commit): [CTR-GOV-0024](../../decisions/CTR-GOV-0024.md),
+  owner: yes, status SPECIFIED, with every owner quote of §1 and §5.1; Change lines on CTR-GOV-0018 (bits 8 and 9 change meaning,
+  the registry check is bit 28), CTR-GOV-0010 (bit 28 allocated), CTR-TOK-0022 (8, 9, 28 may be added later; locks off; and, apart,
+  the relaxed "a role only on a set bit"), CTR-AS-0002 (added later unless locked off), CTR-AS-0007 (the registry check under `KYC`;
+  the lists check senders too), CTR-AS-0021 (the delayed set 5, 6, 7, 28); after the review (Fable P2-5) also CTR-AS-0017 (the
+  controls are no longer all creation-time), CTR-GOV-0017 (bit 9 on 10–13 is the token's list, checking the sender, payer and
+  beneficiary sites; the registry deny mask is under 28), CTR-AS-0016 (`ELIGIBLE_CONTRACT` is `KYC`'s; the lists have no such
+  flag), CTR-GOV-0005 ("features only lose bits" no longer holds as written; the leg check still holds for 6 and 21, which never
   come back).
-- **Which rule is normative** (Fable P3-8): CTR-AS-31 (`asset-suite.md`, written in T11) holds the list mechanics (storage, `L`,
-  the paths, the ops, the roles) and links CTR-GOV-24; CTR-GOV-24 (`decisions.md`) holds the bit allocation and the governance of
-  the three bits, and links CTR-AS-31 once it exists. Until T11 this spec holds the mechanics.
-- **`contracts/asset-suite.md`** (T11): a new rule **CTR-AS-31** (the lists: storage, `L`, the per-path rows of §4.3, contracts
-  listed, the ops, the roles, the governance of §5.2), CTR-AS-07 rewritten for `KYC`, §2.2's init rows and storage, §2.3's
+- **Which rule is normative** (Fable P3-8): CTR-AS-0031 (`asset-suite.md`, written in T11) holds the list mechanics (storage, `L`,
+  the paths, the ops, the roles) and links CTR-GOV-0024; CTR-GOV-0024 (`decisions.md`) holds the bit allocation and the governance of
+  the three bits, and links CTR-AS-0031 once it exists. Until T11 this spec holds the mechanics.
+- **`contracts/asset-suite.md`** (T11): a new rule **CTR-AS-0031** (the lists: storage, `L`, the per-path rows of §4.3, contracts
+  listed, the ops, the roles, the governance of §5.2), CTR-AS-0007 rewritten for `KYC`, §2.2's init rows and storage, §2.3's
   interface, §2.4's table gains the `L` column, §2.6 unchanged but for `KYC`, §2.8's disclosure statements, §2.9's invariants
-  (I5, I6, I12, I14, I15), the threat rows of §12 and the gas line of §14, CTR-AS-21's set. **Line budget:** the file is 1,076
+  (I5, I6, I12, I14, I15), the threat rows of §12 and the gas line of §14, CTR-AS-0021's set. **Line budget:** the file is 1,076
   lines against 750 (warned above 975) today; 3s replaces the bit-8 / bit-9 sentences rather than adding beside them and keeps
   the file at or below 1,076 lines (the rename lists live in `decisions.md`).
-- `contracts/token-wrappers.md` CTR-TOK-22 (one line), `contracts/README.md:303` ("features only lose bits": except 8, 9, 28),
+- `contracts/token-wrappers.md` CTR-TOK-0022 (one line), `contracts/README.md:303` ("features only lose bits": except 8, 9, 28),
   the node docs of §9; `docs/node/ops.md` gains the operator note of A21 and a "before `enableFeature(8)`" list: a lister granted
   (and the issuer seat checked), the holders, the DEX and its puller, `RelayFeeRouter`, the tax recipient and every fee recipient,
   wrappers holding the token, the clones and escrows, each `ALLOWED` (Fable P3-6).
@@ -533,7 +533,7 @@ rule), and T9 pins one relayed 256-new-row batch (Fable P3-4).
 
 **Size.** The entries go in body module R and their bodies in `RegulatedLib`; the checks `L` inline where the hooks already are
 (every module that moves a balance), not in R alone. Module R measures 11,778 B (kinds 8, 10), 11,820 B (12), 11,999 B (9, 11), 12,048 B (13)
-[measured, `contracts/token-wrappers.md` CTR-TOK-24's module table; Fable P3-3] against the module notice line 33,780 B (57 M)
+[measured, `contracts/token-wrappers.md` CTR-TOK-0024's module table; Fable P3-3] against the module notice line 33,780 B (57 M)
 and the stop line 35,570 B (60 M): +0.5–0.9 KB (three entries, the view) leaves ≈ 21 KB [estimate]. `L` adds ≈ 0.2–0.4 KB per
 hooked module [estimate]; the tightest, `NormalPqzRegulatedTokenQ` 32,423 B [measured, `size-baseline.json`, one PQZ set, before
 3r's code], has 1,357 B to the notice line, so ≈ 32.8 KB leaves ≈ 0.9 KB, and the refusal is 35,570 B; re-measured after 3r
@@ -553,11 +553,11 @@ merges, at the four sets, before the figure is fixed;
 | T4 | Router: `mtxSetAllowed`, `mtxSetDenied` (array hash), `mtxEnableFeature`, pins, binding matrix, B1–B3 | 0.75 d |
 | T5 | §13 green: the list matrix on 8–13, confidential sites, governance, init, the review's rows (9)–(12) (the `Distribution` payout included), invariants I5, I6, I12, I14, I15 | 1.75 d |
 | T6 | Vectors and clients: `governance_bits.json`, `regulated_kat.json` (the predicate's rows), `typed_ops.json`, `selector_audit.json` by hand; clientkeys, ua-rs, the eight other `ua-*` bit rows, zether-prover. Generated and pinned files (Fable P3-2): `script/modules/entries.json` and `gen_faces.py`'s `R_ENTRIES` (R from 14 to 18 entries), `face_abi.json`'s error lists, `test/v2/module-opcodes.json` (R's DELEGATECALL count), `test/modules/Groups.t.sol`, `Modules.t.sol`; every release's link-closure pin moves (`GovernanceLib` is linked by the twelve kinds and the DEX) | 1.25 d |
-| T7 | Node: `typed.rs`, `guard.rs` (table, count, bound, the batch estimate, the intake refusal), `abi.rs` (`LIFTABLE`, the interface id), `indexer.rs`, `venue.rs` (the list reads, the resting-order drops while the bit is on, the market halt on a denied venue contract); NODE-DEX-11; `cargo test`, `clippy` | 1.75 d |
+| T7 | Node: `typed.rs`, `guard.rs` (table, count, bound, the batch estimate, the intake refusal), `abi.rs` (`LIFTABLE`, the interface id), `indexer.rs`, `venue.rs` (the list reads, the resting-order drops while the bit is on, the market halt on a denied venue contract); NODE-DEX-0011; `cargo test`, `clippy` | 1.75 d |
 | T8 | Matrix: `Tokens.s.sol`, `Gov.s.sol`, `Misc.s.sol`, `pq.py`, `zether_reg.py` move to `KYC`; list and enable steps (a DEX leg with the DEX listed, a deny list switched on at once, `KYC` off and on); `coverage.py gen`; local run | 1 d |
 | T9 | Gates and pins: every forge dir, the four PQZ sets, size, layout, ABI, gas old → new, node e2e | 0.75 d |
 | T10 | Mutants M1–M34, B1–B3, log | 0.75 d |
-| T11 | Docs: `asset-suite.md` within its line count, CTR-AS-31, the node docs (the operator list and note of §11), CTR-TOK-22's line, `contracts/README.md`; `docs_check` | 0.5 d |
+| T11 | Docs: `asset-suite.md` within its line count, CTR-AS-0031, the node docs (the operator list and note of §11), CTR-TOK-0022's line, `contracts/README.md`; `docs_check` | 0.5 d |
 |  | **Total** | **≈ 12.25 d** |
 
 ## 16. Open questions (defaults kept by the controller with the review's reasons; none blocks the build)
@@ -567,7 +567,7 @@ merges, at the four sets, before the figure is fixed;
    wrapped kind pay the underlying to any address; `ALLOWLIST` keeps the same rule (one rule, matching `F`). The cost, stated:
    enabling the allow list on a wrapped kind locks the collateral of every unlisted holder with no end date, and the pause-open
    set does not apply.
-2. **`termsHash` is required while 8, 9 or 28 can still be enabled** (CTR-AS-02 applied to bits that can be added later). Kept,
+2. **`termsHash` is required while 8, 9 or 28 can still be enabled** (CTR-AS-0002 applied to bits that can be added later). Kept,
    with §5.5's predicate, so it is not demanded for a bit that can never be enabled.
 3. **List holders are any holder, granted while the bit is off, revoked at once** (§6.3: R4 and the `TAX` / `WRAP_LIST`
    precedent). Kept; it is safe with P1-1's holder check and the disclosure of P3-7 (a single key can stop any account at once).
@@ -585,7 +585,7 @@ Reviewer Fable, at `28c6b5d8`, read-only (one AI reviewer, not an audit round). 
 | P2-2 "enableable" true for bits that can never be enabled | accept: one predicate (not locked off, admin ≠ 0, a registry for 28) for `termsHash` and every warning | §3, §5.4, §5.5, §10, test (11), M33 |
 | P2-3 a renounce with a list on freezes the list for good | accept as a documented consequence, no code change | §5.4, A20, test (12) |
 | P2-4 a denied party's units held by another contract cannot come back | accept as a documented consequence, no code change | A21, §11 operator note, test (12) |
-| P2-5 missing Change lines; rulings without owner words | accept: Change lines on CTR-AS-17, CTR-GOV-17, CTR-AS-16, CTR-GOV-05 and the grant rule; R2–R4, R6 headed as controller calls | §1, §11, `decisions.md` |
+| P2-5 missing Change lines; rulings without owner words | accept: Change lines on CTR-AS-0017, CTR-GOV-0017, CTR-AS-0016, CTR-GOV-0005 and the grant rule; R2–R4, R6 headed as controller calls | §1, §11, `decisions.md` |
 | P3-1 `IRegulatedToken`'s interface id changes | accept: old → new and the consequence | §7, §9 |
 | P3-2 generated and pinned files missing from the tasks | accept | T6 |
 | P3-3 size figures | accept: R measured, the notice line stated, re-measure after 3r | §14 |
@@ -604,7 +604,7 @@ P2, six P3. The controller's calls, under the owner's leave of 2026-11-10 23:48:
 | R-1 (P2) the venue drop and the intake refusal act on a list whose bit is off | accept: both act only while the bit is on in the leg's live `controls`; `FeatureEnabled`'s re-check picks the rows up | §9, test (13), M32 |
 | R-2 `ListHolderMissing` holds at the enable only | accept: A17 reworded; the writer leaving later is in A20 | A17, A20 |
 | R-3 the new error is not in the ABI lists | accept: the §7 row, the §9 count | §7, §9 |
-| R-4 controller calls read as owner rulings in `decisions.md` | accept: the review's Change lines headed "Change (2026-11-11, controller call under the owner's leave of 2026-11-10, …)", the quote on CTR-GOV-24's Source line (C9 keeps Vietnamese to Source lines); the four review calls moved out of CTR-GOV-24's Rule into a controller-calls list in its Source | `decisions.md` |
+| R-4 controller calls read as owner rulings in `decisions.md` | accept: the review's Change lines headed "Change (2026-11-11, controller call under the owner's leave of 2026-11-10, …)", the quote on CTR-GOV-0024's Source line (C9 keeps Vietnamese to Source lines); the four review calls moved out of CTR-GOV-0024's Rule into a controller-calls list in its Source | `decisions.md` |
 | R-5 one test where the risk is the batch | accept as a documented consequence plus a test: a multi-recipient payout reverts as a whole | A21, §11 operator note, test (12) |
 | R-6 two born-stuck configurations | accept: both in A20 | A20 |
 | R-7 the issuer loop's predicate; a deny of the venue's own contracts | accept: the loop uses §5.5's predicate; a deny or an allow-off of the DEX, its puller or a market contract halts the leg's markets | §5.5, §6.3, §9, test (13), M34, T7 |

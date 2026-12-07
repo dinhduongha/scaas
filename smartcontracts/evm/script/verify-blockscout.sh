@@ -22,7 +22,7 @@
 # itself, the row checks that Blockscout links it to its (verified) implementation (proxy_type eip1167).
 # No --libraries by default: forge links the deployed bytecode after compiling, so its metadata has no libraries; the
 # verifier matches the unlinked placeholders as library transformations. Except the names in VERIFY_LIBRARIES (default
-# PqChat; ARCH-POS-29, CTR-CHAT-32: the owner wants the linked library shown on the verified contract): each library the
+# PqChat; ARCH-POS-0029, CTR-CHAT-0032: the owner wants the linked library shown on the verified contract): each library the
 # artifact links is declared with --libraries <source>:<name>:<address>, the address from the broadcast's `libraries`, so
 # the explorer records it among the contract's external libraries. With `bytecode_hash = "none"` (owner 2026-11-17) no
 # metadata hash is in the bytecode, so declaring the libraries cannot turn a full match into a partial one.

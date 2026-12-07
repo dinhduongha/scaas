@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! chain-uid-derived T7a, T7b (NET-ALL-22, the non-EVM rule; spec 2026-12-02-chain-uid-derived §7, §9): a Soroban, Solana,
+//! chain-uid-derived T7a, T7b (NET-ALL-0022, the non-EVM rule; spec 2026-12-02-chain-uid-derived §7, §9): a Soroban, Solana,
 //! NEAR, Algorand, Sui, Cosmos, Aptos or GRAM chain profile names its identity in `FamilyParams`, and `Sdk::open` refuses a
 //! `chain_uid` that is not the word derived from it (`Argument`). Each chain profile is built from a row of `smartcontracts/vectors/chainuid/chain_uid.json`'s `family`
 //! section (the native identity in, the row's `chainUid` as the pin), so a test cannot agree with a wrong input it shares with

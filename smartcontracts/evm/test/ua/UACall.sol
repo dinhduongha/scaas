@@ -6,7 +6,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
 /// typed-signing R1 test helpers: the registry's explicit arguments (TS-D10 … TS-D12) built from the byte forms the
-/// vectors and the older tests carry (`kemPk` = scheme ‖ ek ‖ x25519, CTR-UA-09 `msig` key data, `abi.encode(MemberSig[])`
+/// vectors and the older tests carry (`kemPk` = scheme ‖ ek ‖ x25519, CTR-UA-0009 `msig` key data, `abi.encode(MemberSig[])`
 /// pops, `abi.encode(keyData, sig)` auths). Pure conversions: no external call, so `vm.expectRevert` still meets the
 /// registry call.
 library UACall {
@@ -53,7 +53,7 @@ library UACall {
         c.kemPkHash = keccak256(kemPk(a.kem));
     }
 
-    /// CTR-UA-09 key data `u16 t ‖ u16 n ‖ n × (u16 kind ‖ id ‖ u16 weight)` as its structure (no validation).
+    /// CTR-UA-0009 key data `u16 t ‖ u16 n ‖ n × (u16 kind ‖ id ‖ u16 weight)` as its structure (no validation).
     function structure(bytes memory d) internal pure returns (IUARegistry.MsigStructure memory s) {
         s.threshold = uint16(_u16(d, 0));
         uint256 n = _u16(d, 2);

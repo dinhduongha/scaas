@@ -271,7 +271,7 @@ impl<C: ZCurve> BsgsTable<C> {
     }
 
     /// Discrete log of `target` base g in `[0, 2^bound_bits]` (the endpoint by one comparison after the search: a balance
-    /// may equal `MAX_TOTAL_SHIELDED = 2^54`, CTR-ZTH-26, L0 M22), or `ZError::DecryptBound`. Giant
+    /// may equal `MAX_TOTAL_SHIELDED = 2^54`, CTR-ZTH-0026, L0 M22), or `ZError::DecryptBound`. Giant
     /// steps go in batches of 4096 sharing one inversion. A table entry only proposes `v`; the
     /// answer is `v` only when `[v]G == target`, so a bad table can miss but never lie.
     pub fn dlog(&self, target: &G<C>, bound_bits: u32) -> Result<u64, ZError> {
@@ -461,7 +461,7 @@ mod tests {
         homomorphic::<Bls12381>();
     }
 
-    /// L0 M22 (CTR-ZTH-26: every balance is `≤ 2^54` and decryptable up to 2^54): the endpoint `2^bound_bits` is a value,
+    /// L0 M22 (CTR-ZTH-0026: every balance is `≤ 2^54` and decryptable up to 2^54): the endpoint `2^bound_bits` is a value,
     /// one above it is not.
     #[test]
     fn dlog_endpoint() {

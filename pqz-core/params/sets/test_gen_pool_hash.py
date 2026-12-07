@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Tests of the pool hash generator gen_pool_hash.py (PQP-10, PQP-119 row 1; pqz-pool L0 Task 1). UNAUDITED.
+"""Tests of the pool hash generator gen_pool_hash.py (PQP-0010, PQP-0119 row 1; pqz-pool L0 Task 1). UNAUDITED.
 python3 -I pqz-core/params/sets/test_gen_pool_hash.py"""
 
 import functools
@@ -153,7 +153,7 @@ class GenPoolHash(unittest.TestCase):
                 yield s, v, json.loads(rendered(s)[f"smartcontracts/vectors/pqz-pool/{s}/hash-{v}.json"])
 
     def test_key_chain_rows_dom_zero(self):
-        """PQP-11's key chain (O4): the rows of tags 13, 14 and 3 have dom six zeros; tag 7's row (control) the pool's pi"""
+        """PQP-0011's key chain (O4): the rows of tags 13, 14 and 3 have dom six zeros; tag 7's row (control) the pool's pi"""
         for s, v, kat in self.rows():
             by = {r["tag"]: r for r in kat["sponge"] + kat["tcompress"]}
             for tag in (13, 14, 3):

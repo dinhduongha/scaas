@@ -15,7 +15,7 @@ part 'smart.freezed.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 
 /// The counterfactual address of the `SmartKeyAccount` of `first_key` and `guardian` (`0x` + 40 hex; zero: none) deployed by
-/// `factory` as a clone of `implementation` (CTR-ACC-01; `scaas-ua` `account_salt`, `account_address`).
+/// `factory` as a clone of `implementation` (CTR-ACC-0001; `scaas-ua` `account_salt`, `account_address`).
 Future<String> smartAccountAddress({
   required String factory_,
   required String implementation,
@@ -42,7 +42,7 @@ sealed class SmartCall with _$SmartCall {
     required String amount,
   }) = SmartCall_Transfer;
 
-  /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+  /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
   const factory SmartCall.initiateRecovery({
     required String account,
     required SubjectKeyArgs key,

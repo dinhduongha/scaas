@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! pqz-ffi's one pool dispatch (pqz-pool L0 Task 16; PQP-52, review X-4): prove and verify per relation, the relation
+//! pqz-ffi's one pool dispatch (pqz-pool L0 Task 16; PQP-0052, review X-4): prove and verify per relation, the relation
 //! by opTag not length, the matrix by pool id, the transcript binding `ctx` and the public words, Q1's fresh
 //! randomness, and U-1's PQZL half. The fixtures are `pqzh_ligero::pool::fixture`'s honest cases. Mutants
 //! `POOL_TASK=16`. UNAUDITED.
@@ -152,7 +152,7 @@ mod with_pool {
         pool::verify(op, &stmt.encode().expect("canonical"), pf).expect("no node fault")
     }
 
-    /// the fixture of each of PQP-41's eight names (the match is exhaustive: a name without a fixture fails to build)
+    /// the fixture of each of PQP-0041's eight names (the match is exhaustive: a name without a fixture fails to build)
     fn named(n: PoolName) -> Fixture {
         match n {
             PoolName::NoteIn
@@ -176,7 +176,7 @@ mod with_pool {
         }
     }
 
-    /// Q1: two `prove` calls draw fresh OS randomness (PQP-52)
+    /// Q1: two `prove` calls draw fresh OS randomness (PQP-0052)
     #[test]
     fn fresh_differs() {
         let x = named(PoolName::RagequitPub);

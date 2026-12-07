@@ -95,7 +95,7 @@ No P0, P1, or P2 vulnerabilities were identified in the audited unit. The mathem
 10. **Encryption Agreement with Spec §4.2:**  
     Deterministic SHAKE256 PRF with domain separator `"SCAAS-PQZ-ENC-V1"`, CBD samplers $r \leftarrow \text{CBD}_1^N$, $e_1 \leftarrow \text{CBD}_{20}^N$, $e_2 \leftarrow \text{CBD}_{20}^{16}$, strict norm checks $\|r\| \le \beta_s, \|e_1\| \le \beta_e, \|e_2\| \le \beta_2=64$, and ciphertext formation $u = A^T r + e_1 \bmod q$ and $v_j[i] = (pk_j^T r)[i] + e_{2,j,i} + \Delta m_{j,i} \bmod q$ agree with the specification.
 
-11. **Group Seed Encryption Agreement with Spec §7.7 / CTR-PQZ-19:**  
+11. **Group Seed Encryption Agreement with Spec §7.7 / CTR-PQZ-0019:**  
     [`pqz_enc_group_seed`](pqz-core/pqzl/src/pqz_keys.c#L136) and [`enc_group_seed`](pqz-core/pqzl/rust/src/keys.rs#L85) directly return the raw seed for group index $g=0$ and compute $\text{SHAKE256}(\text{"SCAAS-PQZ-ENC-GROUP-V1"} \parallel seed \parallel be4(g))$ for $g > 0$.
 
 12. **Decryption Agreement with Spec §4.3:**  

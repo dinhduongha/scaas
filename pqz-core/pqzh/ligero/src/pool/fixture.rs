@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Test fixtures (feature `test-hooks`, never in a production build): one honest statement and witness per pool
-//! variant (PQP-41's 31) and matrix, from fixed test secrets and the reference hash (`pool::hash`) and ring
+//! variant (PQP-0041's 31) and matrix, from fixed test secrets and the reference hash (`pool::hash`) and ring
 //! (`ring::encrypt`); the same values as the relation tests' honest cases (tests/pool_*.rs). pqz-ffi's pool tests and
 //! the vector generator prove them. UNAUDITED.
 
@@ -34,7 +34,7 @@ use crate::ring::{digits, encrypt, keypair, polys, Poly, N};
 
 const M32: u64 = 0xffff_ffff;
 /// `C1`'s memo salt as the struct's `bytes16` (L0 review Fable X-1): each `be64` half above `q` at every set, so the
-/// statement's words are PQP-8's reductions, never the bytes
+/// statement's words are PQP-0008's reductions, never the bytes
 pub const SALT16: [u8; 16] = [
     0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8,
 ];
@@ -46,7 +46,7 @@ const fn be64(b: &[u8; 16], at: usize) -> u64 {
     }
     x
 }
-/// its statement words (PQP-8): `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`
+/// its statement words (PQP-0008): `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`
 pub const SALT: [u64; 2] = [be64(&SALT16, 0) % Q, be64(&SALT16, 8) % Q];
 pub const IDX: u32 = 0x0123_4567;
 /// the deposit number of the note's label and of the link
@@ -316,7 +316,7 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix) -> Fixture {
     }
 }
 
-/// the sink key's public seed (PQP-5): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
+/// the sink key's public seed (PQP-0005): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
 pub fn sink_seed(chain_uid: &[u8; 32]) -> [u8; 32] {
     let s = b"SCAAS-PQZ-POOL-SINK-V1";
     let mut head = [0u8; 32];
@@ -329,7 +329,7 @@ pub fn sink_seed(chain_uid: &[u8; 32]) -> [u8; 32] {
     crate::merkle::keccak(&[&head, chain_uid, &set, &len, &data])
 }
 
-/// `pk_pool` of `chain_uid` (PQP-5): `expand(sink_seed, N)`, the coefficients centred
+/// `pk_pool` of `chain_uid` (PQP-0005): `expand(sink_seed, N)`, the coefficients centred
 pub fn sink_key(chain_uid: &[u8; 32]) -> Vec<Poly> {
     let c: Vec<i64> = h::expand(&sink_seed(chain_uid), N)
         .iter()
@@ -338,7 +338,7 @@ pub fn sink_key(chain_uid: &[u8; 32]) -> Vec<Poly> {
     polys(&c)
 }
 
-/// op 8: a `β = 0` deposit of `VALUE`, its digits encrypted to the test chain's `pk_pool` (PQP-5's sink key; L0
+/// op 8: a `β = 0` deposit of `VALUE`, its digits encrypted to the test chain's `pk_pool` (PQP-0005's sink key; L0
 /// review group 10: the step-1 ciphertext of notes.json, never a key of known short vectors)
 fn note_in(f: Flags, m: PoolMatrix) -> Fixture {
     let pi = pi();

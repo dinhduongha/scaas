@@ -1,0 +1,9 @@
+### CLI-CMD-0002 — The CLI's `--json` is the SDK's API, versioned by `Sdk::api_version()`'s minor
+- old: — · status: current · owner: yes · date: 2026-11-27 · normative: clients/scaas-cli.md#CLI-CMD-0002 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-cli.md](../clients/scaas-cli.md#CLI-CMD-0002).) No separate CLI schema: the `--json` output is the SDK's `serde` form. Any change to its shape (a field added, renamed or removed, or a type changed) moves the minor of `Sdk::api_version()` and is listed in the commit; the major moves only on an explicit owner decision for a large change. A script reads `sdk api-version` first.
+**Version form** (owner 2026-11-27): `Sdk::api_version()` becomes the pair `{major, minor}`, starting at `1.0`; it stays `1.0` until the first release (the 2026-11-18 ruling), the rule above applies from that release on; a binding refuses only a different major. Built in the CLI round after the pre-freeze tag.
+**Status.** SPECIFIED. Not enforced: `Sdk::api_version()` is one `u32` (`clients/scaas-sdk/src/lib.rs` `API_VERSION = 1`, which a binding must equal, [SDK spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §16.3), so it has no minor yet; no test sees a shape change. Proposed check: a field-set snapshot of each command's `--json` output in the CLI's tests, failing on any added, renamed, removed or retyped field unless the minor moved with it.
+**Why.** A script parses the JSON; one version number it reads first tells it whether the shape it was written against still holds, and a listed change tells its author what moved.
+**Cost if wrong.** A script reads a renamed or retyped field as missing or wrong and acts on it.
+**Source.** Owner ruling 2026-11-27 on the CLI spec's Q1 ([spec](../superpowers/specs/2026-11-27-scaas-cli.md) §8): the recommendation taken with the minor, not the major, as the moving part, and every shape change, an added field included, moving it.

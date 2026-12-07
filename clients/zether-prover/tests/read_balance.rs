@@ -1,7 +1,7 @@
 //! zether-limits D5 end to end: a balance > 2^44 is out of reach of a device BSGS, is held and
 //! spent through the wallet cache (`checkBalance`, no BSGS), and after the cache is lost the
 //! native `zether-read-balance` recovers it from the pasted ciphertext. The CLI runs with the
-//! smallest bound that covers the balance (2^45, table 2^22) to keep the test short. ARCH-POS-13 (ua-rs-sign T15c): the
+//! smallest bound that covers the balance (2^45, table 2^22) to keep the test short. ARCH-POS-0013 (ua-rs-sign T15c): the
 //! wallet half needs the raw commands (feature `hazmat`); `--rpc` is refused before any request goes out.
 #![cfg_attr(not(feature = "hazmat"), allow(dead_code, unused_imports))]
 
@@ -208,7 +208,7 @@ fn recovery<C: ZCurve>() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// ARCH-POS-13 (ua-rs-sign T14b, Fable P3-4): a pasted `--ct` exists only with feature `hazmat` (a ciphertext typed in by
+/// ARCH-POS-0013 (ua-rs-sign T14b, Fable P3-4): a pasted `--ct` exists only with feature `hazmat` (a ciphertext typed in by
 /// hand is chosen by whoever handed it over); `--rpc` without the holder's configuration (R1–R5: chain id, chain_uid, factory,
 /// token, depth or finalized) is refused before any request goes out. The URL's port is closed again before the call, so a
 /// build that sent the request fails fast instead of waiting on a listener that never answers.
@@ -356,7 +356,7 @@ fn r2_node(hash: String) -> String {
     url
 }
 
-/// Review C-3 (CLI-UAL-32 R2, NET-ALL-22), on every `cargo test` (no anvil): the raw block 0 hash as `--chain-uid` is refused
+/// Review C-3 (CLI-UAL-0032 R2, NET-ALL-0022), on every `cargo test` (no anvil): the raw block 0 hash as `--chain-uid` is refused
 /// and the refusal prints the derived word; the derived word passes R2 (the read then fails at the fake's next answer, not
 /// at R2); a block 0 hash of 31 bytes is refused by name.
 #[test]
@@ -666,7 +666,7 @@ fn rpc_reading_layer_against_anvil() {
         .as_str()
         .unwrap()
         .to_string();
-    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-0022), not block 0 itself
     let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
     let genesis = hx(&zether_prover::zether::chain_uid(&b0, chain_id));
     let set = |addr: &str, slot: &[u8; 32], w: &[u8; 32]| {
@@ -1000,7 +1000,7 @@ fn rpc_reading_layer_against_anvil() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// ua-rs-sign T15n (CTR-UA-29, owner 2026-11-07): the decoy steps' own arguments (no key, no stdin): `--decoy-count` with
+/// ua-rs-sign T15n (CTR-UA-0029, owner 2026-11-07): the decoy steps' own arguments (no key, no stdin): `--decoy-count` with
 /// `--exclude` and `--registry`, `--decoy-filter` with `--window`, `--decoy-keys` alone; the decoy flags only in those steps.
 #[test]
 fn decoy_arguments() {
@@ -1254,7 +1254,7 @@ fn decoys_against_anvil() {
         .as_str()
         .unwrap()
         .to_string();
-    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-0022), not block 0 itself
     let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
     let genesis = hx(&zether_prover::zether::chain_uid(&b0, chain_id));
     let set = |addr: &str, slot: &[u8; 32], w: &[u8; 32]| {

@@ -10,7 +10,7 @@
  * Rows 1, 2 are R_q-linear equations (quadeqs with no quadratic part); rows 3-7 are Z_q-linear equations
  * on single coefficients: ct(X^-i * (...)) = 0 (tbox evaleqs). Norms: 7 exact l2 proofs, 1 binary proof.
  */
-#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-0042) */
 #include "lazer.h"
 #include "lnp-tbox.h"
 #include "memory.h"

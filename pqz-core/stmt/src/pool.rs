@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The anonymity pool's statements (core section 7, PQP-40, PQP-41, PQP-51). UNAUDITED.
+//! The anonymity pool's statements (core section 7, PQP-0040, PQP-0041, PQP-0051). UNAUDITED.
 //!
 //! Ops 8-14, the four flag letters `A<0|1>C<0|1>L<0|1>U<0|1>` (association proof, `CREATOR`, auditor link, auditor
 //! copy; a letter an op does not vary on is 0, whatever the token's options), the 31 opTags
 //! `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-<flags>-V1")` (generated with the layouts by gen_set.py into the set's
 //! `rust/set.rs`, `POOL_OP_TAGS`), the statement lengths of section 7.7 (header 192 bytes; `π` 48; a digest 64; `be8`
-//! 8; an `N`-vector `8N`; a `v` 128) and the rows `(op, poolId, stmtLen)` the precompile's schedule is keyed by (PQP-51).
+//! 8; an `N`-vector `8N`; a `v` 128) and the rows `(op, poolId, stmtLen)` the precompile's schedule is keyed by (PQP-0051).
 
 use crate::{set, Reject, Word};
 use alloc::string::String;
@@ -26,7 +26,7 @@ pub fn is_pool_op(op: u8) -> bool {
 
 /// whether this set has the anonymity pool (gen_set.py; `n2816-kmax65536` has none)
 pub const HAS_POOL: bool = set::HAS_POOL;
-/// the pool ids of this set per `hashMatrix` (PQP-51; zero without a pool)
+/// the pool ids of this set per `hashMatrix` (PQP-0051; zero without a pool)
 pub const PQZH_POOL_ID_MDS: Word = set::PQZH_POOL_ID_MDS;
 pub const PQZH_POOL_ID_P2: Word = set::PQZH_POOL_ID_P2;
 /// the labels the ids hash
@@ -52,7 +52,7 @@ const fn flags(a: bool, c: bool, l: bool, u: bool) -> Flags {
     Flags { a, c, l, u }
 }
 
-/// the pool relations' `<NAME>`s (PQP-41)
+/// the pool relations' `<NAME>`s (PQP-0041)
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub enum PoolName {
     NoteIn,
@@ -102,7 +102,7 @@ impl PoolName {
         }
     }
 
-    /// the letters the op varies on (PQP-41)
+    /// the letters the op varies on (PQP-0041)
     pub const fn varies(self) -> Flags {
         match self {
             PoolName::NoteIn | PoolName::RagequitPub => flags(false, true, false, false),
@@ -120,7 +120,7 @@ impl PoolName {
     }
 }
 
-/// the 31 variants (PQP-41's order: per `<NAME>`, the varying letters counted up in the order A, C, L, U)
+/// the 31 variants (PQP-0041's order: per `<NAME>`, the varying letters counted up in the order A, C, L, U)
 pub const OP_TAGS: [(PoolName, Flags); 31] = {
     let mut out = [(PoolName::NoteIn, flags(false, false, false, false)); 31];
     let (mut i, mut k) = (0, 0);
@@ -207,7 +207,7 @@ pub fn stmt_len(n: PoolName, f: Flags) -> usize {
         }
 }
 
-/// every `(op, poolId, stmtLen)` of this set, both pool ids, sorted and deduplicated: the schedule's key (PQP-51);
+/// every `(op, poolId, stmtLen)` of this set, both pool ids, sorted and deduplicated: the schedule's key (PQP-0051);
 /// empty without a pool
 pub fn rows() -> Vec<(u8, Word, usize)> {
     let mut out = Vec::new();
@@ -240,7 +240,7 @@ pub type Pi = [u64; 6];
 /// a `v` vector: 16 coefficients
 pub type Vv = [u64; 16];
 
-/// the 192-byte header (PQP-40); `token` is the address, its word's 12 leading bytes zero
+/// the 192-byte header (PQP-0040); `token` is the address, its word's 12 leading bytes zero
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
     pub op_tag: Word,
@@ -457,7 +457,7 @@ impl PoolStmt {
         Ok((n, f))
     }
 
-    /// the statement's bytes (PQP-40), refused as the decoder would refuse them: an opTag that is not the body's
+    /// the statement's bytes (PQP-0040), refused as the decoder would refuse them: an opTag that is not the body's
     /// variant, a non-pool id, a word or coefficient `≥ q`, a vector of another length, `U1`'s two parts not both
     pub fn encode(&self) -> Result<Vec<u8>, Reject> {
         let (n, f) = self.variant()?;
@@ -625,11 +625,11 @@ impl R<'_> {
     }
 }
 
-/// The canonical decoder (PQP-52; review P-6): bounded by length, no recursion; the header first, then the
+/// The canonical decoder (PQP-0052; review P-6): bounded by length, no recursion; the header first, then the
 /// `(op, opTag)` pair, the id, the exact length, then every word in order: a field word or coefficient `< q`, the
 /// `token` word's 12 leading zero bytes, `idx < 2^32`; `amount`, `fee`, `feeB`, `feeL` are `be8` (below `2^64` by
 /// width); the ragequit's `depositor` and the header's `chainId`, `chainUid`, `ctx` taken as is. It does not tie the
-/// body's `π` to the header's `chainUid` and `token` (`π = pool_dom(chainUid, token)`, PQP-5): that is the caller's duty,
+/// body's `π` to the header's `chainUid` and `token` (`π = pool_dom(chainUid, token)`, PQP-0005): that is the caller's duty,
 /// the contract's reading its own pool, and any off-chain verifier's that takes `π` from elsewhere (L0 review Fable C-3).
 pub fn decode_pool(op: u8, b: &[u8]) -> Result<PoolStmt, Reject> {
     if b.len() < HEADER {
@@ -817,7 +817,7 @@ mod tests {
                 (f.a <= v.a) && (f.c <= v.c) && (f.l <= v.l) && (f.u <= v.u),
                 "{n:?} {f:?}"
             );
-            // a letter the op does not vary on is 0, whatever the token's options (PQP-41)
+            // a letter the op does not vary on is 0, whatever the token's options (PQP-0041)
             let p = preimage(n, ALL);
             let w = |x: bool| if x { '1' } else { '0' };
             let want = alloc::format!("A{}C{}L{}U{}", w(v.a), w(v.c), w(v.l), w(v.u));

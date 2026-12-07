@@ -363,7 +363,7 @@ class Vectors(unittest.TestCase):
         self.assertIsNone(opt_text(L.group_tag_string, b"nope"))
         self.assertEqual(
             len(K["purposes"]), 18
-        )  # 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-44; auditor-consent: CTR-PQZ-43), `pop` has v1 and v2
+        )  # 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043), `pop` has v1 and v2
         for r in K["purposes"]:
             self.assertEqual(
                 hx(out32(L.purpose_tag_v, r["purpose"].encode(), r["version"])), r["purposeTag"], r["purpose"]
@@ -563,7 +563,7 @@ class Vectors(unittest.TestCase):
                 n += 1
         self.assertEqual(n, len(PV["registrations"]))
         self.assertTrue(with_pqz and msigs)
-        # mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in the record tests
+        # mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in the record tests
         for k in (0x0134, 0x0135):
             self.assertEqual(
                 [sum(r["kind"] == k for r in PV[s]) for s in ("registrations", "kemRecords", "pqzKeyRecords")],
@@ -584,7 +584,7 @@ class Vectors(unittest.TestCase):
                 self.assertNotEqual(r["kind"], 0x0120, "CTR-UA-32: an msig holds no KEM key")
         self.assertEqual(len(PV["kemRecords"]), 12)
         u = bytes([1]) * 32
-        # CTR-UA-32 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+        # CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
         mq = b(next(x for x in PV["registrations"] if x["name"] == "msig-pq/n2048-kmax1024")["ua"])
         self.assertEqual(
             code_of(lambda: out32(L.kem_record_message, 0x0120, mq, 1, kem(KEM_PK), KEM_PK)), "UAKemHolder"
@@ -683,7 +683,7 @@ class Vectors(unittest.TestCase):
         with self.subTest("records"):
             self.assertEqual(
                 (len(NV["kemRecords"]), len(NV["pqzKeyRecords"])), (0, 4)
-            )  # CTR-UA-32: an msig has no KEM record
+            )  # CTR-UA-0032: an msig has no KEM record
             pq = next(x for x in NV["registrations"] if x["name"] == "msig-nested-pq")
             self.assertEqual(
                 code_of(lambda: out32(L.kem_record_message, 0x0120, b(pq["ua"]), 1, kem(KEM_PK), KEM_PK)), "UAKemHolder"
@@ -741,7 +741,7 @@ class Vectors(unittest.TestCase):
             for a in NV["authorizations"]:
                 md = out32(L.member_digest, b(a["ua"]), out32(L.ua_message, 0x0120, b(a["purposeTag"]), b(a["digest"])))
                 self.assertEqual(hx(md), a["memberDigest"], a["name"])
-                k = NV["pqzKeyRecords"][0]  # (was kemRecords[0]: CTR-UA-32, an msig has no KEM record)
+                k = NV["pqzKeyRecords"][0]  # (was kemRecords[0]: CTR-UA-0032, an msig has no KEM record)
                 i = {"ua": k["ua"], "pqzKey": k["pqzKey"], "pqzPopHash": k["pqzPopHash"], "sig": a["uaSig"]}
                 self.assertEqual(
                     json.loads(text(L.set_pqz_key_args, json.dumps(i).encode()))["sig"], a["uaSig"], a["name"]
@@ -773,7 +773,7 @@ class Vectors(unittest.TestCase):
                 self.assertEqual(eligible(b(r["keyData"])), "UAMemberUnknown", r["reason"])
 
     def test_nested_inner(self):
-        """The `_with` calls with `inner` ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-32), every
+        """The `_with` calls with `inner` ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-0032), every
         eligibility row and every nested PQZ key record reproduce; without `inner` they stay UAMemberUnknown, so does a third level. Every
         memberships row's `stored` turns back into its slot through scaas_ua_replayed_member_sig."""
         regs = NV["registrations"]
@@ -823,7 +823,7 @@ class Vectors(unittest.TestCase):
         ]
         self.assertEqual(
             holders, []
-        )  # CTR-UA-32 (T66a): msig-nested-pq registers without a KEM key (was its one holder row)
+        )  # CTR-UA-0032 (T66a): msig-nested-pq registers without a KEM key (was its one holder row)
         g = holder_with(pq, inner)
         self.assertEqual(
             (
@@ -923,8 +923,8 @@ class Vectors(unittest.TestCase):
                 self.assertEqual(c["kemFillCalldataLength"], 2020)
                 commits += 1
         self.assertEqual(commits, sum("kemCommit" in r for r in PV["registrations"]))
-        self.assertEqual(commits, 7)  # CTR-UA-32: msig-pq/<set> registers without a KEM key
-        # CTR-UA-32 (T66a): a PQ-eligible msig holds no KEM key, in either form
+        self.assertEqual(commits, 7)  # CTR-UA-0032: msig-pq/<set> registers without a KEM key
+        # CTR-UA-0032 (T66a): a PQ-eligible msig holds no KEM key, in either form
         mq = next(x for x in PV["registrations"] if x["name"] == "msig-pq/n2048-kmax1024")
         for commit in ({"kemCommit": True}, {"kemCommit": False}, {}):
             self.assertEqual(
@@ -998,7 +998,7 @@ class Vectors(unittest.TestCase):
     def test_set_key_args(self):
         self.assertEqual(
             len(PV["kemRecords"]), 12
-        )  # + v1-v3 of mldsa87, fndsa1024 (CTR-UA-39 / -40); no msig (CTR-UA-32)
+        )  # + v1-v3 of mldsa87, fndsa1024 (CTR-UA-0039 / -0040); no msig (CTR-UA-0032)
         for k in PV["kemRecords"]:
             i = {"ua": k["ua"], "version": k["version"], "kemPk": k["kemPk"], "sig": record_sig(k)}
             self.assertEqual(json.loads(text(L.set_kem_key_args, json.dumps(i).encode())), k["args"], k["id"])
@@ -1031,7 +1031,7 @@ class Vectors(unittest.TestCase):
             self.assertEqual(hx(out32(L.member_digest, u, m)), r["memberDigest"], r["name"])
 
     def test_msig_update_rows(self):
-        """CTR-UA-44: every updateMsig row: digest, message, memberDigest and the named arguments."""
+        """CTR-UA-0044: every updateMsig row: digest, message, memberDigest and the named arguments."""
         self.assertEqual(len(PV["msigUpdates"]), 4)
         for r in PV["msigUpdates"]:
             i = {
@@ -1103,7 +1103,7 @@ class Vectors(unittest.TestCase):
                 )
                 run += 1
             elif n["entry"] == "setKemKey" and err == "UAKemHolder":
-                # CTR-UA-32 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
+                # CTR-UA-0032 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
                 k = next(x for x in PV["kemRecords"] if x["id"] == m["row"])
                 t = next(x for x in regs if x["ua"] == s["ua"])
                 self.assertEqual(t["kind"], m["kind"], n["name"])
@@ -1154,7 +1154,7 @@ class Vectors(unittest.TestCase):
             ((0x0130, u, b"", b"", b"", b"", kem(KEM_PK, 0)), "UAKemScheme"),
             ((0x0101, u, b"", b"", b"", b"", kem(KEM_PK)), "UAKemHolder"),
             ((0x0120, u, mq, b"", b"", b"", kem(KEM_PK)), "UAKemHolder"),
-        ):  # a PQ-eligible msig (CTR-UA-32)
+        ):  # a PQ-eligible msig (CTR-UA-0032)
             self.assertEqual(code_of(lambda: holder(*args)), code, args[:2])
         # a NULL / zero-length proof hash is absent (same as no hash); an empty proof is no proof
         self.assertEqual(bytes(holder(0x0130, u).message), bytes(holder(0x0130, u, b"", b"", b"", b"").message))
@@ -1268,12 +1268,12 @@ class Abi(unittest.TestCase):
 
 class GovernanceBits(unittest.TestCase):
     def test_governance_bits_rows(self):
-        """governance T14: scaas_ua_governance_bit against governance_bits.json on disk, every row; past bit 32 UAArgument (round 3s; CTR-DEX-32; round 3zb + 3zc)
+        """governance T14: scaas_ua_governance_bit against governance_bits.json on disk, every row; past bit 32 UAArgument (round 3s; CTR-DEX-0032; round 3zb + 3zc)
         (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27, WRAP_LIMIT, WRAP_LIST, REDEEMER)."""
         v = json.loads((VEC.parent / "governance" / "governance_bits.json").read_text())
         self.assertEqual(
             len(v["bits"]), 33
-        )  # round 3s: bit 28 KYC; CTR-DEX-32: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-31: bit 32 AUDITOR
+        )  # round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
         for row in v["bits"]:
             self.assertEqual(json.loads(text(L.governance_bit, row["bit"])), row, row["bit"])
         for bit in (33, 127, 128, 255):
@@ -1326,7 +1326,7 @@ class GovernanceBits(unittest.TestCase):
         self.assertEqual(got["digest"], r["digest"])
 
     def test_service_pull(self):
-        """T80 (CLI-SGN-48): servicepull.json's Note row (a string and a bytes field) through scaas_ua_service_pull: entryRef,
+        """T80 (CLI-SGN-0048): servicepull.json's Note row (a string and a bytes field) through scaas_ua_service_pull: entryRef,
         the transfer digest, the calldata and job once signed, the relay-fee wrap at nonce + 1; another payer refused."""
         r = next(
             x
@@ -2752,7 +2752,7 @@ class WalletZether(WalletCase):
         for f in ("popDigest", "registrationDigest", "uaMsg"):
             self.assertEqual(pop[f], r[f], f)
         t = self.request("transfer_bls12381.json")
-        # ARCH-POS-13 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
+        # ARCH-POS-0013 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
         for cmd, req in [
             ("checkBalance", {"acc": t["acc"], "balance": t["balance"]}),
             ("proveTransfer", t),
@@ -2762,7 +2762,7 @@ class WalletZether(WalletCase):
             self.assertEqual(self.call(k, cmd, req), ("UAArgument", None), cmd)
 
     def test_pick_decoys(self):
-        """T15n (CTR-UA-29, owner 2026-11-07): `pickDecoys` through the C ABI (in COMMANDS): distinct decoys, never an
+        """T15n (CTR-UA-0029, owner 2026-11-07): `pickDecoys` through the C ABI (in COMMANDS): distinct decoys, never an
         excluded UA, too few refused (UAArgument); no key."""
         self.assertIn("pickDecoys", commands("zether")[0])
         c = ["0x" + bytes([i]).hex() * 32 for i in range(1, 6)]
@@ -2774,7 +2774,7 @@ class WalletZether(WalletCase):
         )
 
     def test_words_commands_on_the_forge_rows(self):
-        """T15g (ARCH-POS-13): the words commands through the C ABI on the forge rows (smartcontracts/vectors/zether/state.json;
+        """T15g (ARCH-POS-0013): the words commands through the C ABI on the forge rows (smartcontracts/vectors/zether/state.json;
         the holders are r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before
         the key (ua-rs tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused here."""
         release, raw = commands("zether")
@@ -2972,7 +2972,7 @@ class WalletPqz(WalletCase):
         return "", var(L.pqz_public, k)
 
     def test_pqz_leaf_json_rows(self):
-        """P6h (3), CLI-SGN-55: every pqz_leaf.json leaf opens to the wallet's own key at its path; every refusal is
+        """P6h (3), CLI-SGN-0055: every pqz_leaf.json leaf opens to the wallet's own key at its path; every refusal is
         UAVaultOpen and its control opens."""
         f = json.loads((VEC / "pqz_leaf.json").read_text())
         self.assertEqual(f["mnemonic"], MN["pq_kat"]["words"])
@@ -3025,14 +3025,14 @@ class WalletPqz(WalletCase):
         pk = "0x" + var(L.pqz_public, k).hex()
         st_, e = self.call(k, "enc", {"pks": [pk], "values": [123456]})
         self.assertEqual(st_, "")
-        # ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+        # ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
         self.assertEqual(self.call(k, "dec", {"ct": e["u"] + e["vs"][0][2:]}), ("UAArgument", None))
         box = text(L.pqz_seal_balance_cache, k, b'{"v":1}', 7)
         self.assertEqual(var(L.pqz_open_balance_cache, k, box.encode()), b'{"v":1}')
         self.assertEqual(sig_of(L.pqz_open_balance_cache, self.qk(w, 0, 1), box.encode()), ("UAAead", None))
 
     def test_pick_decoys(self):
-        """T15n (CTR-UA-29, owner 2026-11-07): `pickDecoys` through the C ABI (in COMMANDS), op 7's decoys: weight 0 never
+        """T15n (CTR-UA-0029, owner 2026-11-07): `pickDecoys` through the C ABI (in COMMANDS), op 7's decoys: weight 0 never
         drawn, never an excluded UA, too few refused (UAArgument); no key."""
         self.assertIn("pickDecoys", commands("pqz")[0])
         c = ["0x" + bytes([i]).hex() * 32 for i in range(1, 6)]
@@ -3047,7 +3047,7 @@ class WalletPqz(WalletCase):
         self.assertEqual((st_, sorted(out["legs"]), c[1] in out["decoys"]), (name_of(OK), c[1:], False))
 
     def test_words_commands_on_the_forge_rows(self):
-        """T15g (ARCH-POS-13): `balance` through the C ABI on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json):
+        """T15g (ARCH-POS-0013): `balance` through the C ABI on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json):
         in COMMANDS; the forge keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the
         other set's psid UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every
         `vectors`-only raw form refused here."""

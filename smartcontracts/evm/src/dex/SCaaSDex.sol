@@ -27,7 +27,7 @@ import {GovernanceLib} from "../governance/GovernanceLib.sol";
 import {IRescuable} from "../governance/IRescuable.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 
-/// @title `SCaaSDex` (CTR-DEX-16, -17, -11, -03, -24, -18, -22, -08, -20, -21, -23): an EIP-1167 clone made by
+/// @title `SCaaSDex` (CTR-DEX-0016, -0017, -0011, -0003, -0024, -0018, -0022, -0008, -0020, -0021, -0023): an EIP-1167 clone made by
 ///        `OpenFactory.createDex`.
 /// @notice One settlement = one taker against 1..n makers at each maker's signed price (rounded in the maker's favour).
 ///         Every leg is pulled into the DEX through its sell token's `mtxTrade` (Path A: the exact fill, the token
@@ -38,15 +38,15 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 ///         `MatchFailed` (its first 256 bytes of revert data) and the others still run; a starved ERC-1271 check
 ///         (`SigCheckGasStarved`) reverts the whole call. A holder of `LISTING` lists markets and targets, a holder of `FEE_ROUTING`
 ///         sets the fee split, never an amount.
-///         An outside-token leg (CTR-DEX-18) is the same `TradeOrder` signed in this DEX's domain as `DexOrder`: the DEX
+///         An outside-token leg (CTR-DEX-0018) is the same `TradeOrder` signed in this DEX's domain as `DexOrder`: the DEX
 ///         runs the token's checks (`TradeLib`, its own `scaas.trade` state), the signature (`SigCheck`, ERC-1271
-///         capped by codehash, CTR-DEX-08) and pulls the fill through its `DexPuller` (CTR-DEX-22); `ESCROW` is refused.
-///         Exchange path (CTR-DEX-20): the same orders against AMM routes instead of makers, each at a floor the
-///         submitter commits to; every output above the floors is paid to the signers (CTR-DEX-21); interactions may
+///         capped by codehash, CTR-DEX-0008) and pulls the fill through its `DexPuller` (CTR-DEX-0022); `ESCROW` is refused.
+///         Exchange path (CTR-DEX-0020): the same orders against AMM routes instead of makers, each at a floor the
+///         submitter commits to; every output above the floors is paid to the signers (CTR-DEX-0021); interactions may
 ///         not call the DEX, the puller or any `mtxTrade` / `restorePulled`, nor call `increaseAllowance` or Permit2
 ///         `approve` (controller ruling, pending the owner; other allowance-raising calls are not tracked),
-///         listed targets only when a leg or the `LISTING` holder asks (CTR-DEX-23), and every allowance an `approve` interaction
-///         grants is set back to 0 before the payout. Legs (CTR-DEX-26; ua-mtx-merge T6, R12): a leg is tagged —
+///         listed targets only when a leg or the `LISTING` holder asks (CTR-DEX-0023), and every allowance an `approve` interaction
+///         grants is set back to 0 before the payout. Legs (CTR-DEX-0026; ua-mtx-merge T6, R12): a leg is tagged —
 ///         shape 0 a `TradeOrder`, only on an outside token; shape 1 a `UATradeOrder` (ids as `bytes32`), only on a
 ///         SCaaS token, native or derived — and read into one form (`UATradeOrder` in memory, a native id
 ///         zero-padded); a SCaaS leg is pulled through the token's `mtxTrade` and emits `UALegSettled`, an outside one
@@ -57,7 +57,7 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 ///         its sell routed outside, in one atomic plan; the taker alone gets the output above `outsideFloor`.
 ///         T66b (spec 2026-11-09-t66b-library-organisation.md §4.2, owner 2026-11-09 ruling (a)): the 22 governance entries
 ///         forward by DELEGATECALL to the admin module D (`SCaaSDexGovernanceModule`, `modules()`); the governance hooks are
-///         `SCaaSDexGovernance`'s, shared with D. Liquidity (CTR-DEX-30, -31): `mtxLiquidity` forwards to the liquidity
+///         `SCaaSDexGovernance`'s, shared with D. Liquidity (CTR-DEX-0030, -0031): `mtxLiquidity` forwards to the liquidity
 ///         module `SCaaSDexLiquidityModule` under this DEX's guard; the shared bodies (`_interact`, `_route`, `_send`, `_sendTo`,
 ///         `_bal`, `_tokenFailed`, `_ledgerOn`, `_cap`) and the state accessor are `SCaaSDexCore`'s.
 contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, IGovernance {
@@ -103,7 +103,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
     /// @dev The factory's append (`OpenFactory.deployDexImplementation`, chain-neutral spec §2.1): its address and
     ///      `implArgs = abi.encode(ImplArgs([D]))` (T66b §4.5), D checked here: code (`ModuleMissing`), its group and
     ///      this factory (`ModuleMismatch`). The chain values (`chain_uid`, the router, the `SmartKeyAccount`
-    ///      implementation) are the clone's env, in its code (CTR-TOK-29).
+    ///      implementation) are the clone's env, in its code (CTR-TOK-0029).
     constructor(address factory_, bytes memory implArgs) SaltedEIP712Core("SCaaS Dex", "1", bytes32(0)) {
         FACTORY = factory_;
         _s().initialized = true;
@@ -120,7 +120,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         if (ITokenModule(m).moduleGroup() != group || ITokenModule(m).factory() != factory_) revert ModuleMismatch(i);
     }
 
-    // ------------------------------------------------------------------ init and governance (CTR-DEX-24, CTR-DEX-03, CTR-GOV-01)
+    // ------------------------------------------------------------------ init and governance (CTR-DEX-0024, CTR-DEX-0003, CTR-GOV-0001)
 
     /// @notice `initArgs = abi.encode(DexConfig)` (plan 5g-Z2: the factory forwards the creator's bytes), on a clone
     ///         carrying its env (`EnvMissing`).
@@ -165,7 +165,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         return id == type(IERC165).interfaceId || id == type(IGovernance).interfaceId;
     }
 
-    // O8 (owner 2026-11-13, moved to a module in round 3zb + 3zc; CTR-TOK-30 Change): the four power entries
+    // O8 (owner 2026-11-13, moved to a module in round 3zb + 3zc; CTR-TOK-0030 Change): the four power entries
     // (`setMarket`, `setFeeSplit`, `setExchangeTarget`, `setListedOnly`) run in `SCaaSDexGovernanceModule`, by the stubs below
     // (`_forward`: the guard check, DELEGATECALL, the revert data verbatim); `_pair`, `_setFeeSplit`, `_classify` are
     // `SCaaSDexCore`'s, one definition for both sides.
@@ -223,7 +223,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         return ChainEnvCode.smartKeyAccountImpl();
     }
 
-    /// @notice This instance's env, decoded from its code; all zero on the implementation (CTR-TOK-29).
+    /// @notice This instance's env, decoded from its code; all zero on the implementation (CTR-TOK-0029).
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory) {
         return ChainEnvCode.decode();
     }
@@ -258,9 +258,9 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         return _s().puller;
     }
 
-    /// @notice Anyone, no signature, not an `mtx*` (Fable D P3-5; `DexPuller.rescue`'s rule, CTR-DEX-22): the DEX's whole
+    /// @notice Anyone, no signature, not an `mtx*` (Fable D P3-5; `DexPuller.rescue`'s rule, CTR-DEX-0022): the DEX's whole
     ///         balance of `token` to `rescueTo` (`DexConfig.rescueTo`, held by the puller; 0: `SCAAS_DEV_RESCUE`,
-    ///         CTR-GOV-25). The entry guard keeps it out of a running settlement or plan: only a stray between calls moves.
+    ///         CTR-GOV-0025). The entry guard keeps it out of a running settlement or plan: only a stray between calls moves.
     function rescue(address token) external nonReentrant {
         address to = DexPuller(_s().puller).rescueTo();
         uint256 amount = IERC20(token).balanceOf(address(this));
@@ -295,10 +295,10 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         _forwardView(_ML);
     }
 
-    // ------------------------------------------------------------------ outside-token cancels (CTR-DEX-18, -02)
+    // ------------------------------------------------------------------ outside-token cancels (CTR-DEX-0018, -0002)
 
     /// @notice Never expire; a closed order or a bad signature skips that item (the batch does not revert); a starved
-    ///         ERC-1271 check reverts the call (CTR-DEX-08). The body in the liquidity module, under this guard (S1 variant).
+    ///         ERC-1271 check reverts the call (CTR-DEX-0008). The body in the liquidity module, under this guard (S1 variant).
     function mtxCancelOrders(DexOrder[] calldata, bytes[] calldata) external nonReentrant {
         _forwardML();
     }
@@ -307,11 +307,11 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         _forwardML();
     }
 
-    // ------------------------------------------------------------------ settle (CTR-DEX-16, CTR-DEX-26)
+    // ------------------------------------------------------------------ settle (CTR-DEX-0016, CTR-DEX-0026)
 
     /// @notice Each settlement atomic; at least one must succeed, else the call reverts (the relayer's simulation
     ///         catches it). A failed settlement emits `MatchFailed` with at most `MAX_REASON` bytes of its revert data;
-    ///         `SigCheckGasStarved` and a UA leg's `UAVerifyGas` revert the whole call (CTR-DEX-08, CTR-DEX-26: the
+    ///         `SigCheckGasStarved` and a UA leg's `UAVerifyGas` revert the whole call (CTR-DEX-0008, CTR-DEX-0026: the
     ///         submitter's gas, not the signature, failed). Only the DEX, a SCaaS token or the registry can raise them:
     ///         every `transfer`, `transferFrom` and `balanceOf` the DEX makes into any token, SCaaS tokens included
     ///         (`_send`, `_bal`, the puller), drops the token's revert data (W-O); one that ran out of gas stays empty.
@@ -379,7 +379,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         if (_bal(tokenB) != balB) revert ConservationBroken(tokenB);
     }
 
-    /// @dev The outcome rule of `mtxSettle` (owner 2026-11-12, CTR-DEX-16): everything that arrived of `token` over the
+    /// @dev The outcome rule of `mtxSettle` (owner 2026-11-12, CTR-DEX-0016): everything that arrived of `token` over the
     ///      pulls is paid out, pro rata to the match's amounts (A: each maker's receive, the taker's Path B refund; B: the
     ///      taker's receive, each maker's refund), the dust to the last nonzero share, each fee recomputed on its share.
     ///      Exact tokens arrive exactly and change nothing; each payout's floor is measured at `_pay`.
@@ -409,7 +409,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         }
     }
 
-    /// @dev A leg's receive becomes `v`, its fee recomputed on it (CTR-DEX-11).
+    /// @dev A leg's receive becomes `v`, its fee recomputed on it (CTR-DEX-0011).
     function _share(Calc memory c, uint256 v) private pure {
         c.recv = v;
         c.fee = Math.mulDiv(v, c.o.fee, PPM, Math.Rounding.Ceil);
@@ -448,10 +448,10 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
     }
 
     /// @dev A leg's order in the one form, and its kind from the factory at use (never from the leg; no listing needed,
-    ///      CTR-DEX-32): shape 0 a `TradeOrder`
+    ///      CTR-DEX-0032): shape 0 a `TradeOrder`
     ///      (a native id is its address zero-padded, the same word), only on an outside token (`LegShapeUnknown(0)` on a
     ///      SCaaS token, R12); shape 1 a `UATradeOrder`, only on a SCaaS token, whose registry is asked only for a
-    ///      derived seller (C; a UA holds no other token, CTR-DEX-26).
+    ///      derived seller (C; a UA holds no other token, CTR-DEX-0026).
     function _decode(
         address sellToken,
         uint8 shape,
@@ -532,7 +532,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
             ? ITradeToken.TradeFill(o.amount, 0, 0, submitter)
             : ITradeToken.TradeFill(c.sold, c.recv, c.fee, submitter);
         if (c.ua) return ITradeToken(sellToken).mtxTrade(o, auth, f);
-        // outside token: the DEX runs the token's checks on its own state (the signature once, CTR-DEX-15 step 4),
+        // outside token: the DEX runs the token's checks on its own state (the signature once, CTR-DEX-0015 step 4),
         // then pulls through the puller
         TradeLib.precheck(o, f, c.h, address(this), sellToken);
         address from = TradeLib.addr(o.from);
@@ -592,7 +592,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         else _sendTo(sellToken, o.from, c.refund);
     }
 
-    // ------------------------------------------------------------------ exchange path (CTR-DEX-20, -21, -23)
+    // ------------------------------------------------------------------ exchange path (CTR-DEX-0020, -0021, -0023)
 
     /// @notice Path (a): the DEX makes each interaction (never on itself or its puller, never `mtxTrade` (the retired
     ///         `uaTrade` and address `mtxTrade` too), `restorePulled`, `increaseAllowance` or Permit2 `approve`
@@ -887,7 +887,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         }
     }
 
-    /// @dev Steps 5-6: the surplus per receive token (CTR-DEX-21), the payouts, conservation over every token (a
+    /// @dev Steps 5-6: the surplus per receive token (CTR-DEX-0021), the payouts, conservation over every token (a
     ///      sold-only or intermediate leftover fails there: a route bug, not something to assign).
     function _exchangeOut(ExchangePlan calldata p, Tok[] memory t, Calc[] memory c, address submitter) private {
         _excess(t);
@@ -902,7 +902,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
     }
 
     /// @dev Per receive token: its balance must cover the snapshot, the refunds and the floors (`InsufficientOutput`);
-    ///      the rest is the excess (CTR-DEX-21).
+    ///      the rest is the excess (CTR-DEX-0021).
     function _excess(Tok[] memory t) private view {
         for (uint256 i; i < t.length; ++i) {
             Tok memory x = t[i];
@@ -963,7 +963,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
 
     // ------------------------------------------------------------------ liquidity: forwarded to the liquidity module
 
-    /// @notice CTR-DEX-30: the plan runs in `SCaaSDexLiquidityModule` under this entry's guard. An S1 variant (spec
+    /// @notice CTR-DEX-0030: the plan runs in `SCaaSDexLiquidityModule` under this entry's guard. An S1 variant (spec
     ///         2026-11-10-dex-liquidity.md §9.2): the modifier around a DELEGATECALL with a normal return (nothing to
     ///         return), the module's revert data verbatim.
     function mtxLiquidity(LiquidityPlan calldata, Interaction[] calldata) external nonReentrant {
@@ -1074,8 +1074,8 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
         _forward();
     }
 
-    /// @notice The powers (CTR-TOK-30 Change, O8): bit 11 `LISTING` (`setMarket`, `setExchangeTarget`, `setListedOnly`), bit 12
-    ///         `FEE_ROUTING` (`setFeeSplit`), each with the holder's chain word (CTR-GOV-28 Change), in module D.
+    /// @notice The powers (CTR-TOK-0030 Change, O8): bit 11 `LISTING` (`setMarket`, `setExchangeTarget`, `setListedOnly`), bit 12
+    ///         `FEE_ROUTING` (`setFeeSplit`), each with the holder's chain word (CTR-GOV-0028 Change), in module D.
     function setMarket(address, address, bool, bytes32) external {
         _forward();
     }

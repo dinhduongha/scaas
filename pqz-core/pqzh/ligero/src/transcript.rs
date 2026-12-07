@@ -14,7 +14,7 @@ pub struct Tr {
     buf: Vec<u64>,
 }
 
-/// The transcript's seed (PQP-52): `keccak256(label || u8(op) || be32(len) || stmt)`, the label PQZH's own or the
+/// The transcript's seed (PQP-0052): `keccak256(label || u8(op) || be32(len) || stmt)`, the label PQZH's own or the
 /// pool's; after the seed the Fiat-Shamir chain is the same (`PQZH_ID`'s, review X-11)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seed {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `CREATOR` (`C1`) on op 9 (pqz-pool L0 Task 11, PQP-33, core §7.3): the kept and passed changes and a `β = 1`
+//! `CREATOR` (`C1`) on op 9 (pqz-pool L0 Task 11, PQP-0033, core §7.3): the kept and passed changes and a `β = 1`
 //! note's successor accepted; per constraint a cheat the real verifier refuses, every other constraint met as it
 //! reads at the cheat's values (the four flag constraints, controller call 231; the `H_8` chain and its first-pass
 //! salt; the memo pad's salt and nullifier; the `C1` nullifier; the key chain under `C1`). Each cheat's mutant
@@ -82,7 +82,7 @@ fn cheat_rho_next() {
 }
 
 /// a first pass under a nonzero salt: `ρ′` is `H_8(ρ)` under `π` with the salt's two words added to words 0, 1
-/// (PQP-11's tag 8), computed here apart from the fixture (Codex W-5, controller call 177)
+/// (PQP-0011's tag 8), computed here apart from the fixture (Codex W-5, controller call 177)
 #[test]
 fn first_pass_salt_row() {
     let (stmt, wit, rho2) = fixture(0, true, None, T::Honest);

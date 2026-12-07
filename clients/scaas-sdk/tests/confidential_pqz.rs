@@ -314,7 +314,7 @@ fn log(c: &Fake) -> Vec<Value> {
         .collect()
 }
 
-/// Review F2 (CTR-UA-70): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
+/// Review F2 (CTR-UA-0070): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
 /// `holderOf(bytes32)` and `kindHome(uint16)`; every confidential word stays a storage read.
 fn only_line_calls(c: &Fake) {
     for r in log(c).iter().filter(|r| r["method"] == "eth_call") {
@@ -668,7 +668,7 @@ async fn verdict_setup(
     (s, c, r["request"]["psid"].as_str().unwrap().to_string())
 }
 
-/// core-l0 cx D-7 (= E-9): the token's verifier state and the verifier's registry record are public; CLI-SDK-10 says these
+/// core-l0 cx D-7 (= E-9): the token's verifier state and the verifier's registry record are public; CLI-SDK-0010 says these
 /// are not reads that feed a decryption, so they are plain: a chain profile of discovered nodes only gets the verdict
 /// checked (never `NoTrustedEndpoint`).
 #[tokio::test(flavor = "multi_thread")]
@@ -1133,7 +1133,7 @@ async fn debit_setup_l1(
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     if offchain {
-        // `pqzVerifyMode` 1 and `pqzOwnKey` 1 (the token's own scope, CTR-PQZ-37; XPQZ2-2: a shared-scope token has the
+        // `pqzVerifyMode` 1 and `pqzOwnKey` 1 (the token's own scope, CTR-PQZ-0037; XPQZ2-2: a shared-scope token has the
         // opening, which the SDK refuses)
         let mut slot0 = [0u8; 32];
         slot0[32 - 22 - 1] = 1;
@@ -1163,7 +1163,7 @@ async fn debit_setup_l1(
     (s, seed, c, a, b, store)
 }
 
-/// Submits `p` through the gateway (NODE-GW-08: a PQZ debit fits the job submission's body cap, P-T16-8); the job (`op`) the
+/// Submits `p` through the gateway (NODE-GW-0008: a PQZ debit fits the job submission's body cap, P-T16-8); the job (`op`) the
 /// gateway received, equal to the operation's row in the store, its body within `OP_BODY_MAX`.
 async fn relay(
     s: &Arc<Sdk>,
@@ -1397,7 +1397,7 @@ async fn pqz_transfer_multi_pairs() {
     }
 }
 
-/// T26 B2-2 (CTR-UA-29, as Zether's): an op 7's decoys are the SDK's draw from the registry line's `0x0142` lists, never the
+/// T26 B2-2 (CTR-UA-0029, as Zether's): an op 7's decoys are the SDK's draw from the registry line's `0x0142` lists, never the
 /// caller's: with `decoys: 1` the SDK reads the line, and a line holding no one but the holder and the recipient refuses the
 /// draw; the control without a decoy prepares.
 #[tokio::test(flavor = "multi_thread")]
@@ -1538,7 +1538,7 @@ async fn pqz_unshield_pairs() {
 
 /// The verifier-mode token (round 3f): the facade's statement is the one the verifier sees and the holder's `pqzAuth` signs
 /// (its header words, `bodyHash` over its body, `proofHash` over the proof), the arguments are its parts, the envelope word the binding folded by the
-/// form, and the checked verdict is attached (at `submit`: CTR-PQZ-81, core-l0 T5a).
+/// form, and the checked verdict is attached (at `submit`: CTR-PQZ-0081, core-l0 T5a).
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_auth_attached_by_the_facade() {
     use scaas_ua::facade::pqz::{
@@ -1565,7 +1565,7 @@ async fn pqz_auth_attached_by_the_facade() {
         Some(hx(&keccak256(&stmt[640..])).as_str()),
         "bodyHash over the statement"
     );
-    // ARCH-POS-33: the one signature binds the proof the verifier was asked about (signed after proving)
+    // ARCH-POS-0033: the one signature binds the proof the verifier was asked about (signed after proving)
     let proof = unhex(body["proof"].as_str().unwrap());
     assert_eq!(
         m["proofHash"].as_str(),
@@ -1844,7 +1844,7 @@ async fn verdict_native_verifier() {
     id[12..].copy_from_slice(&addr);
     put(&c, TOKEN, &add(&root(), 13), &id);
     let m = verdict_of(&psid);
-    // core-l0 cx E-8 (CTR-UA-70): the domain of the bound registry's own `generation()`, read at the same block, and no
+    // core-l0 cx E-8 (CTR-UA-0070): the domain of the bound registry's own `generation()`, read at the same block, and no
     // other (was any of the line's 1 to 16, merge review A2): the fake's registry answers 1
     c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 1)));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
@@ -1956,7 +1956,7 @@ async fn pqz_balance_all_versions() {
     assert_eq!(all.versions[0].block, all.versions[1].block);
 }
 
-/// Review F2 (CTR-UA-70, accounts.md "Off-chain readers"): a holder whose key records a predecessor holds, read through the later
+/// Review F2 (CTR-UA-0070, accounts.md "Off-chain readers"): a holder whose key records a predecessor holds, read through the later
 /// generation the token binds, is read at the PQZ home `holderOf` names, never the bound registry's storage alone. Control: with
 /// no `holderOf` answer (a registry before the line) the bound registry is read and the moved records are not found. The
 /// words module calls `eth_call` only in its two line reads.
@@ -2010,7 +2010,7 @@ async fn pqz_holder_in_predecessor_read_at_home() {
     );
 }
 
-/// Review F2 (CTR-UA-70): the token's verifier UA whose record a predecessor holds is read where `holderOf` names it; control:
+/// Review F2 (CTR-UA-0070): the token's verifier UA whose record a predecessor holds is read where `holderOf` names it; control:
 /// with no answer the bound registry alone is read and its signature is refused (`VerdictRefused`).
 #[tokio::test(flavor = "multi_thread")]
 async fn verdict_verifier_in_predecessor_read_at_holder() {
@@ -2047,7 +2047,7 @@ async fn verdict_verifier_in_predecessor_read_at_holder() {
     only_line_calls(&c);
 }
 
-/// The round's merge review A4 (CTR-UA-70): a debit's recipient whose key records a predecessor holds is read at its PQZ home
+/// The round's merge review A4 (CTR-UA-0070): a debit's recipient whose key records a predecessor holds is read at its PQZ home
 /// (`holderOf` of the recipient on the bound registry); control: with no answer the bound registry alone is read, and the
 /// recipient's key is missing there: refused before anything is signed.
 #[tokio::test(flavor = "multi_thread")]
@@ -2127,7 +2127,7 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows
 }
 
-// --- X-PQZ-1, ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order, owner 2026-12-03): `prepare` makes every request before the facade
+// --- X-PQZ-1, ZP-CZT-1 (core-l0 T5a; CLI-SDK-0010's order, owner 2026-12-03): `prepare` makes every request before the facade
 // proves and none after it, so its requests are the same for every outcome of the decryption; an `OFFCHAIN` verdict is
 // `submit`'s ---
 
@@ -2250,7 +2250,7 @@ async fn prepare_requests_equal_for_every_outcome() {
     }
 }
 
-/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): a covered debit's `prepare` and its review quotes on the gateway and the
+/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-0013): a covered debit's `prepare` and its review quotes on the gateway and the
 /// self-relay path, the holder leaving without confirming, make the same requests (chain, gateway, verifier) as an uncovered
 /// one's refused `prepare`: the quote of a decrypting operation reads nothing; `submit` checks after the holder confirms.
 /// Op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token, and on `OpStack` and
@@ -2349,7 +2349,7 @@ async fn rows(store: &Arc<MemoryStore>) -> Vec<Value> {
     st["ops"].as_array().unwrap().clone()
 }
 
-/// CLI-SDK-10 (T5a property 4): an `OFFCHAIN` debit is prepared without a verdict and reviews its commitment `at-send`;
+/// CLI-SDK-0010 (T5a property 4): an `OFFCHAIN` debit is prepared without a verdict and reviews its commitment `at-send`;
 /// `submit` asks the verifier after the write ahead and attaches the checked verdict before the node gets the job. A refused
 /// verdict is `VerdictRefused`: nothing sent, the written-ahead row kept, the verdict asked again at `resume`.
 #[tokio::test(flavor = "multi_thread")]
@@ -2837,7 +2837,7 @@ async fn hand_off_of_a_confidential_debit_refused() {
     }
 }
 
-/// core-l0 cx G-3 (+ E-2, E-3; VS-20 is the wire): the verdict request's `op.args` as the reference verifier decodes them
+/// core-l0 cx G-3 (+ E-2, E-3; VS-0020 is the wire): the verdict request's `op.args` as the reference verifier decodes them
 /// (`scaas-pqz-verifier` abi.rs: `uint64 p`, `uint64 keyVersion` from JSON numbers, its own anvil test sends `"p": 0,
 /// "keyVersion": 0`); the node job keeps its decimal strings. The verifier's answer carries `chainId` as its `uint256`'s
 /// serde form, a `0x` quantity (`"0x7a69"`): checked and attached as the chain's id.
@@ -2876,7 +2876,7 @@ async fn verdict_wire_as_the_verifier_reads_it() {
     assert_eq!(v["pqzVerdict"]["chainId"], serde_json::json!(CHAIN_ID));
 }
 
-/// core-l0 cx D-5 (CLI-SDK-10 "while it is unexpired"): `resume` judges a row waiting for its verdict by the chain's head
+/// core-l0 cx D-5 (CLI-SDK-0010 "while it is unexpired"): `resume` judges a row waiting for its verdict by the chain's head
 /// (its time against `validUntil`, its number against `validUntilBlock`), as `fresh` does, never the device's clock: a
 /// device clock past `validUntil` while the chain is not still attaches and sends; a head past `validUntilBlock` does not.
 #[tokio::test(flavor = "multi_thread")]

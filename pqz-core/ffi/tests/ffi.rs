@@ -310,7 +310,7 @@ fn digest_lines() {
     }
 }
 
-/// pqz-pool L1 Task 24 (PQP-51): `pqz_pool_rows` writes this set's pool length table, one 37-byte row `u8(op) ‖ id ‖
+/// pqz-pool L1 Task 24 (PQP-0051): `pqz_pool_rows` writes this set's pool length table, one 37-byte row `u8(op) ‖ id ‖
 /// be32(stmtLen)` per `pool::rows()` entry in its order, and returns the bytes written; a `cap` too small (or a null
 /// `out`) writes nothing and returns `-needed`; a set without a pool has no row (0)
 #[test]
@@ -440,7 +440,7 @@ fn enc_multi_refuses_equal_keys() {
 }
 
 // ---------------------------------------------------------------- op 13: the pool self-test (pqz-pool L0 Task 21)
-// PQP-51: pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
+// PQP-0051: pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
 // u8(p2_valid) ‖ u8(p2_invalid)), pool_kat = keccak256(P_mds(0, …, 15) ‖ P_p2(0, …, 15)); the pairs are
 // smartcontracts/vectors/pqz-pool/<set>/selftest.json's source rows, compiled in by build.rs.
 
@@ -692,7 +692,7 @@ fn pool_selftest_paths_and_hex_refused() {
     }
 }
 
-/// controller call 123: selftest.json's preimage is PQP-51's concatenation, and changing one byte of either pool id
+/// controller call 123: selftest.json's preimage is PQP-0051's concatenation, and changing one byte of either pool id
 /// moves the digest
 #[test]
 fn pool_selftest_binds_ids() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Polkadot sr25519 accounts (CLI-SGN-53; spec 2026-11-17-ua-rs-native §7): the substrate-bip39 mini-secret from the BIP-39
+// Polkadot sr25519 accounts (CLI-SGN-0053; spec 2026-11-17-ua-rs-native §7): the substrate-bip39 mini-secret from the BIP-39
 // entropy and the passphrase as given, schnorrkel's Ed25519-mode expansion (the bare account, polkadot.js's and subkey's
 // default), the junction path grammar and chain codes of sp-core / polkadot.js (with the refusals of §7.3), SS58. UNAUDITED.
 import * as sr from "@scure/sr25519";

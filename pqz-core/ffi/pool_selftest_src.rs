@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The pool self-test's source rows (PQP-51; pqz-pool L0 Task 21): `build.rs` includes this file (`include!`) to read
+// The pool self-test's source rows (PQP-0051; pqz-pool L0 Task 21): `build.rs` includes this file (`include!`) to read
 // the proofs it compiles in, `tests/ffi.rs` loads it as a module to test the loader itself (Codex V-7). UNAUDITED.
 
 /// `(matrix, statement, proof)` of each valid source row of `dir/selftest.json` (the vectors' `sources`, the

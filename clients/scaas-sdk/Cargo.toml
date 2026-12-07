@@ -6,13 +6,13 @@ edition = "2021"
 rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
-description = "SCaaS SDK: the one API apps call (CLI-SDK-01). Signs only through scaas-ua, talks only through scaas-rpc; no cryptography of its own. UNAUDITED."
+description = "SCaaS SDK: the one API apps call (CLI-SDK-0001). Signs only through scaas-ua, talks only through scaas-rpc; no cryptography of its own. UNAUDITED."
 
 # docs/clients/scaas-sdk.md (CLI-SDK-*), spec docs/superpowers/specs/2026-11-17-scaas-sdk.md §3.2, §3.3. Each feature's bit is
 # the table's (`Sdk::features`, src/lib.rs): appended only, never reused (bit 12, the withdrawn `chat`, stays unused).
 [features]
 default = ["vault", "account", "wallet", "evm", "file-store", "mlock"]
-# plan T42 (CLI-SDK-33 (31), (37)): each family feature enables exactly its `scaas-ua` `fam-<row>`; EVM (with Hedera's EVM side) is
+# plan T42 (CLI-SDK-0033 (31), (37)): each family feature enables exactly its `scaas-ua` `fam-<row>`; EVM (with Hedera's EVM side) is
 # `evm`'s; `vault` keeps the native keys spec §8.5 has in every build (the `scaas-ua` networks outside
 # `native-networks`), so it enables their rows
 vault = [
@@ -26,7 +26,7 @@ vault = [
   "scaas-ua/fam-aptos",
   "scaas-ua/fam-solana",
 ]
-# T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-32): `account` and `wallet` carry no chain code of their own (the rows,
+# T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-0032): `account` and `wallet` carry no chain code of their own (the rows,
 # the native keys, the non-EVM families' reads); every EVM call (alloy's providers, network, rpc-types, the operations, the
 # registry, the restore scan) is `evm`'s, which needs `wallet`. Without it an EVM chain profile is `FeatureMissing` at `Sdk::open`
 account = ["vault"]
@@ -60,7 +60,7 @@ sui = ["scaas-rpc/sui", "scaas-ua/fam-sui"]
 # T24: a CW20 smart query is base64 JSON in the path (an encoding)
 cosmos = ["scaas-rpc/cosmos", "scaas-ua/fam-cosmos"]
 ton = ["scaas-rpc/ton", "scaas-ua/fam-ton"]
-# T32's read part (decisions CLI-SDK-32's Change of 2026-11-22): native DOT on Polkadot Hub's Substrate side; the SS58 form
+# T32's read part (decisions CLI-SDK-0032's Change of 2026-11-22): native DOT on Polkadot Hub's Substrate side; the SS58 form
 # and the storage key are scaas-ua's; the side is a part of Hub's chain profile, an EVM one, so it needs `evm`
 substrate = ["evm", "scaas-rpc/substrate", "scaas-ua/fam-dot"]
 file-store = ["vault"]
@@ -79,13 +79,13 @@ vectors = ["app-core", "scaas-ua/vectors"]
 # non-EVM chain (spec §8.6), off by default and never in the default generated surface
 native-networks = ["wallet", "scaas-ua/fam-btc", "scaas-ua/fam-near", "scaas-ua/fam-dot"]
 raw-native = ["wallet"]
-# T41.arweave (chains-arweave plan T20; CLI-SDK-21): Arweave uploads, settlement, re-posts and reads (`src/arweave.rs`), without
+# T41.arweave (chains-arweave plan T20; CLI-SDK-0021): Arweave uploads, settlement, re-posts and reads (`src/arweave.rs`), without
 # the EVM part; the seal and the open are the app core's (`app-core`); bit 31
 # owner 2026-11-23 (T26 B-22): a development build whose chain profiles may take `Finality::Depth(0)` on any chain; never a release
 dev-chain-profiles = []
 arweave = ["vault", "scaas-rpc/arweave", "scaas-rpc/node-client", "scaas-ua/fam-arweave"]
 # user-profiles plan UP4 (spec 2026-11-27-user-profiles §11; bit 33): many protected local profiles over `ua-rs`'s profile arena;
-# the store is the crate `scaas-profile` (owner 2026-11-27, decisions CLI-UPR-02's Change)
+# the store is the crate `scaas-profile` (owner 2026-11-27, decisions CLI-UPR-0002's Change)
 user-profile = ["vault", "file-store", "scaas-ua/user-profile", "dep:scaas-profile"]
 # user-profiles spec §7.5 (bit 34): the test KDF set (8 MiB / 1 / 4) and the test hooks; refused in a release build
 # (`compile_error!` without `debug_assertions`), never in a binding (scripts/check_test_features.py, the bind-gen check)
@@ -126,13 +126,13 @@ uuid = { version = "1", default-features = false }
 getrandom = "0.2"
 # T24: the non-EVM families' encodings (the versions in the graph already: bs58 by scaas-ua, base64 by scaas-rpc); outside
 # every feature since chain-uid-derived T7a: `Sdk::open` decodes a non-EVM chain profile's identity whatever families are compiled
-# in (NET-ALL-22)
+# in (NET-ALL-0022)
 bs58 = { version = "0.5.1", default-features = false, features = ["alloc"] }
 base64 = "0.23"
 # feature `uniffi` (T20b): the one UniFFI version of every generator (uniffi-bindgen-cpp v0.10.0+v0.31.0, -cs v0.11.1+v0.31.0,
 # -go v0.7.1+v0.31.0, -java 0.4.2, the official Python / Kotlin / Swift of 0.31.2); `=` because the crate and every
 # uniffi-bindgen must be one UniFFI line.
-# ARCH-POS-30 exception (deps round 2026-11-29): uniffi stays on the 0.31 line (0.31.2, its newest patch; newest 0.33.0).
+# ARCH-POS-0030 exception (deps round 2026-11-29): uniffi stays on the 0.31 line (0.31.2, its newest patch; newest 0.33.0).
 # Held by uniffi-bindgen-go v0.7.1+v0.31.0 (its newest release; main still on 0.31.0) and uniffi-bindgen-cpp
 # v0.10.0+v0.31.0 (its newest release; main on 0.32.2, untagged). Ends when both publish a release on uniffi >= 0.32
 # (then uniffi, the CLI and all four generators move together: -cs v0.12.0+v0.32.0, -java 0.5.2 exist). Review by 2027-02-28.

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool hash (PQP-10, PQP-11; moved from the spike's `pool-spike/src/hash.rs`), generic over the external layer
+//! The pool hash (PQP-0010, PQP-0011; moved from the spike's `pool-spike/src/hash.rs`), generic over the external layer
 //! (`PoolMatrix`, the token's `hashMatrix`): the permutation on F_q^16 from the generator's constants
 //! (`params/sets/<set>/rust/pool_hash_{mds,p2}.rs`, gen_pool_hash.py), the tree node `C(l, r) = first 8 of P(l ‖ r) + l`,
 //! the sponge `H_tag(dom; m)` (rate 8, word 8 = tag, word 9 = `len(m)`, words 10..16 = `IV + dom`, absorb by
 //! addition), the tagged compression `C_tag(x, y; dom) = C(x, y + κ)`, `κ = (tag, 16, IV + dom)` (the shift on `y`:
-//! PQP-11's shift rule), the pool constant `π` (PQP-6), and the depth-32 note tree (PQP-7: `TreeFull` at 2^32).
+//! PQP-0011's shift rule), the pool constant `π` (PQP-0006), and the depth-32 note tree (PQP-0007: `TreeFull` at 2^32).
 //! UNAUDITED.
 
 use crate::fq::{Fq, L, Q};
@@ -54,7 +54,7 @@ pub type St = [Fq; 16];
 pub const TAG_LEAF: u64 = 1;
 /// the `CREATOR` nullifier `H_2(ρ)`
 pub const TAG_NF: u64 = 2;
-/// the address `a_k = C_3(o, d_k)`, a tagged compression, no domain (PQP-11's key chain, O4)
+/// the address `a_k = C_3(o, d_k)`, a tagged compression, no domain (PQP-0011's key chain, O4)
 pub const TAG_ADDR: u64 = 3;
 /// step A's amount commitment `c_w = H_4(w_lo, w_hi, ρ_w)`
 pub const TAG_CW: u64 = 4;
@@ -71,11 +71,11 @@ pub const TAG_PAD: u64 = 9;
 pub const TAG_NF_LINEAGE: u64 = 10;
 /// step 1's commitment `c = C_11(p, (β, 0^7))`
 pub const TAG_COMMIT: u64 = 11;
-/// the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-36)
+/// the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-0036)
 pub const TAG_LINK: u64 = 12;
-/// the spend image `ak = H_13(ask)`, a sponge of 8 words, no domain (PQP-11's key chain)
+/// the spend image `ak = H_13(ask)`, a sponge of 8 words, no domain (PQP-0011's key chain)
 pub const TAG_SPEND: u64 = 13;
-/// the incoming viewing key `o = C_14(ak, nk)`, a tagged compression, no domain (PQP-11's key chain)
+/// the incoming viewing key `o = C_14(ak, nk)`, a tagged compression, no domain (PQP-0011's key chain)
 pub const TAG_IVK: u64 = 14;
 pub const DEPTH: usize = 32;
 /// the longest sponge input (the leaf, 19 words)
@@ -198,7 +198,7 @@ pub fn nf_lineage(m: PoolMatrix, pool: &Dom, idx: u32, nk: &D8, rho: &D8) -> D8 
 }
 
 /// field elements from `keccak256(seed ‖ be64(ctr))`, `ctr` from 0: 8-byte big-endian words masked to `LOG2Q` bits,
-/// accepted below `q` (PQP-5's key expansion, PQP-6's pool constant)
+/// accepted below `q` (PQP-0005's key expansion, PQP-0006's pool constant)
 pub fn expand(seed: &[u8], n: usize) -> Vec<Fq> {
     let mask = (1u64 << L) - 1;
     let mut out = Vec::with_capacity(n);
@@ -216,7 +216,7 @@ pub fn expand(seed: &[u8], n: usize) -> Vec<Fq> {
     out
 }
 
-/// the pool constant `π` (PQP-6): six words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token(20) ‖ be64(ctr))`
+/// the pool constant `π` (PQP-0006): six words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token(20) ‖ be64(ctr))`
 pub fn pool_dom(chain_uid: &[u8; 32], token: &[u8; 20]) -> Dom {
     expand(
         &[b"SCAAS-POOL-DOM-V0".as_slice(), chain_uid, token].concat(),
@@ -261,7 +261,7 @@ pub fn root_of(m: PoolMatrix, leaf: &D8, idx: u32, path: &[D8; DEPTH]) -> D8 {
     })
 }
 
-/// a full tree: an insert at index 2^32 (PQP-7's `TreeFull()`)
+/// a full tree: an insert at index 2^32 (PQP-0007's `TreeFull()`)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TreeFull;
 

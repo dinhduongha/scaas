@@ -5,7 +5,7 @@
 derived measurement, a row with no donor is refused, `second_party` is the second derived party over the first less the
 verify delta; I1 part 2 / K2: `per_item` keyed by `<kind>:<entry>` only (Zether's `mtxRollOver` has no count, PQZ's
 has), the new items `env_items` and `orders` taken, an unknown one refused, an overshoot pinned by the harness stated as an
-assumption; the registry line's verify rows (CTR-UA-65). Run: python3 clients/scaas-sdk/gas/test_generate.py"""
+assumption; the registry line's verify rows (CTR-UA-0065). Run: python3 clients/scaas-sdk/gas/test_generate.py"""
 
 import os
 import sys
@@ -149,7 +149,7 @@ def main():
     assert (tx["entry"], tx["kind"], tx["gas"], tx["per_byte"]["gas"]) == ("transaction", "evm", 21_000, 64), tx
     got = {(x["kind"], x.get("stand_in")) for x in t["base"][1:]}
     assert got == {("pqz", "the PQZ precompile's stand-in"), ("zether", None)}, got
-    # CTR-UA-65: the line's rows, the kind's delta plus the line's figure less the holder's; the write path d times the
+    # CTR-UA-0065: the line's rows, the kind's delta plus the line's figure less the holder's; the write path d times the
     # dearest step; the kind's sig_bytes and margin, marked stand_in
     vl = {
         "forge": "f.t.sol",

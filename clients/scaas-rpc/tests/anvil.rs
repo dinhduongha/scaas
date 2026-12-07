@@ -80,7 +80,7 @@ async fn genesis(url: &str) -> B256 {
         .unwrap()
 }
 
-/// The anvil chain's `chain_uid` (NET-ALL-22): the word derived from `url`'s block 0 and chain id 31337, what a pool pins.
+/// The anvil chain's `chain_uid` (NET-ALL-0022): the word derived from `url`'s block 0 and chain id 31337, what a pool pins.
 async fn uid(url: &str) -> B256 {
     B256::from(scaas_ua::chain_uid(&genesis(url).await.0, 31337))
 }

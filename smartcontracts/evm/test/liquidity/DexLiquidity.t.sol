@@ -29,7 +29,7 @@ import {
 import {Mock1271Wallet} from "../helpers/WalletMocks.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// `mtxLiquidity` (CTR-DEX-30, -31; spec 2026-11-10-dex-liquidity.md §6, §7, §14): the positive controls of §7.2 and the
+/// `mtxLiquidity` (CTR-DEX-0030, -0031; spec 2026-11-10-dex-liquidity.md §6, §7, §14): the positive controls of §7.2 and the
 /// negatives L1-L37, each one change from a positive control.
 contract DexLiquidityTest is LiquidityBase {
     // ------------------------------------------------------------------ positive controls
@@ -69,7 +69,7 @@ contract DexLiquidityTest is LiquidityBase {
         assertEq(dex.pulled(h), 1);
     }
 
-    /// fix2-dex (CTR-DEX-32): the kind is the factory's at use: on a DEX that never listed `a` / `b`, a SCaaS-only plan is
+    /// fix2-dex (CTR-DEX-0032): the kind is the factory's at use: on a DEX that never listed `a` / `b`, a SCaaS-only plan is
     /// pulled by the tokens' `mtxLiquidityPull` (an EOA cannot approve the puller on a SCaaS token).
     function test_unlistedScaasInputs_pulledByTheTokens() public {
         dex = SCaaSDex(
@@ -236,7 +236,7 @@ contract DexLiquidityTest is LiquidityBase {
     function test_approveReset() public {
         ISCaaSDex.LiquidityPlan memory p = _addPlan(98_000);
         ISCaaSDex.Interaction[] memory xs = new ISCaaSDex.Interaction[](4);
-        xs[0] = _ix(address(a), abi.encodeCall(IERC20.approve, (address(pair), 5))); // a contract spender (CTR-TOK-01)
+        xs[0] = _ix(address(a), abi.encodeCall(IERC20.approve, (address(pair), 5))); // a contract spender (CTR-TOK-0001)
         (xs[1], xs[2], xs[3]) =
         (_addXs(ADD, ADD, address(dex))[0], _addXs(ADD, ADD, address(dex))[1], _addXs(ADD, ADD, address(dex))[2]);
         _run(p, xs);
@@ -848,7 +848,7 @@ contract DexLiquidityTest is LiquidityBase {
         assertEq(b.balanceOf(address(dex)), 0);
     }
 
-    /// An ERC-1271 signer: each SCaaS input token verifies the wallet's signature over `h` (CTR-DEX-08's cap).
+    /// An ERC-1271 signer: each SCaaS input token verifies the wallet's signature over `h` (CTR-DEX-0008's cap).
     function test_erc1271Signer() public {
         Mock1271Wallet w = new Mock1271Wallet(alice);
         vm.startPrank(alice);

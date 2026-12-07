@@ -1,4 +1,4 @@
-// UNAUDITED. UA identity layer (accounts.md §1.3–§1.6; CTR-UA-02…05, 07, 09, 11, 12): the kind table, ids, keyHash, purpose tags,
+// UNAUDITED. UA identity layer (accounts.md §1.3–§1.6; CTR-UA-0002…0005, 0007, 0009, 0011, 0012): the kind table, ids, keyHash, purpose tags,
 // ua_msg, the portable records as typed EIP-712 structs under the name + version domain (typed-signing TS-D1 … TS-D4: the
 // register PoP, R_REG, KEM and PQZ key records), the registry's UAAuth digest, member digests, canonical ids, the id display and key-data
 // validation. The same rules live in Solidity (src/ua/UAKinds.sol), Rust (clients/ua-rs), Python (clients/ua-py),
@@ -64,9 +64,9 @@ const DERIVED = [
   [0x0133, "slhdsa128s", [32], "slhdsa128s"],
   [0x0141, "zether-bls12381", [128], "bls12381-g1"],
   [0x0108, "secp256k1", [64], "secp256k1"], // 2026-10-17, appended (rows keep their positions)
-  [0x0134, "mldsa87", [2592], "mldsa87"], // CTR-UA-39, 2026-11-04, appended
-  [0x0135, "fndsa1024", [1793], "fndsa1024"], // CTR-UA-40, 2026-11-04, appended
-  [0x0121, "bls12381-multi", [], null], // CTR-UA-47, 2026-11-19, appended; no keyHash (a structure, Q5)
+  [0x0134, "mldsa87", [2592], "mldsa87"], // CTR-UA-0039, 2026-11-04, appended
+  [0x0135, "fndsa1024", [1793], "fndsa1024"], // CTR-UA-0040, 2026-11-04, appended
+  [0x0121, "bls12381-multi", [], null], // CTR-UA-0047, 2026-11-19, appended; no keyHash (a structure, Q5)
 ];
 // [number, name, native id lengths]
 const NATIVE = [
@@ -82,7 +82,7 @@ const NATIVE = [
   [0x0016, "ton-wallet", [32]],
   [0x0017, "near-account", [32]],
   [0x0018, "algorand-address", [32]],
-  [0x0019, "icp-principal", Array.from({ length: 29 }, (_, i) => i + 1)], // NET-ICP-05: a principal of 1 to 29 bytes
+  [0x0019, "icp-principal", Array.from({ length: 29 }, (_, i) => i + 1)], // NET-ICP-0005: a principal of 1 to 29 bytes
 ];
 export const KINDS = Object.freeze([
   ...NATIVE.map(([kind, name, lengths]) => Object.freeze({ kind, name, native: true, lengths, group: null })),
@@ -114,10 +114,10 @@ export const isSigningKind = (kind) => kind === 0x0120 || kind === 0x0121 || kin
 /** Kinds whose signatures have a surplus form (spec 2026-11-19-bls12381-multi §5.3): the stored paths take the minimal form. A
  *  closed set: `bls12381-multi` (0x0121) only. */
 export const hasSurplusForm = (kind) => kind === 0x0121;
-/** Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-39 / -40; an `msig` per
+/** Kinds that may hold a PQZ key attribute: mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-0039 / -0040; an `msig` per
  *  `msigPqzEligible`): 0x0130–0x0135 without slhdsa128s. */
 export const isPqzHolder = (kind) => kind >= 0x0130 && kind <= 0x0135 && kind !== 0x0133;
-/** An `msig` whose classical members weigh less than its threshold (CTR-PQZ-12): a member is PQ if its kind is in 0x0130–0x0135, or
+/** An `msig` whose classical members weigh less than its threshold (CTR-PQZ-0012): a member is PQ if its kind is in 0x0130–0x0135, or
  *  it is an `msig` that is PQ-eligible itself. `inner(id)` gives such a member's key data, the record's; none is `UAMemberUnknown`:
  *  the key data alone does not show it. An `inner` holding an `msig` is `UAMemberUnknown` too: two levels only. */
 export function msigPqzEligible(keyData, inner) {
@@ -126,7 +126,7 @@ export function msigPqzEligible(keyData, inner) {
   let classical = 0;
   for (let o = 4; o < d.length; o += 36) {
     const k = u16(d, o);
-    // CTR-UA-44 MM-14: at a member's own level (`inner` null) its `msig` slots are classical weight, never followed
+    // CTR-UA-0044 MM-14: at a member's own level (`inner` null) its `msig` slots are classical weight, never followed
     if (
       (k < 0x0130 || k > 0x0135) &&
       !(k === 0x0120 && inner !== null && innerPqEligible(d.subarray(o + 2, o + 34), inner))
@@ -198,7 +198,7 @@ export class TargetError extends UAError {
     this.kindHome = kindHome;
   }
 }
-/** CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of `kind` is sent to
+/** CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of `kind` is sent to
  *  `registry` only where `kindHome` (the registry's `kindHome(kind)`, read by the caller: no RPC here) equals it. Addresses:
  *  20 bytes or hex in any case. Returns nothing; throws `TargetError`. */
 export function registrationTargetOk(kind, registry, kindHome) {
@@ -237,7 +237,7 @@ export const PURPOSES = Object.freeze([
   "msig-update",
   "pqz-verdict",
   "auditor-consent",
-]); // set-auditor (CTR-PQZ-43): the PQZ auditor's consent, `UAKinds.PURPOSE_AUDITOR_CONSENT`
+]); // set-auditor (CTR-PQZ-0043): the PQZ auditor's consent, `UAKinds.PURPOSE_AUDITOR_CONSENT`
 /** `keccak256("scaas.ua.purpose.<p>.v<version>")`; every purpose has v1, `pop` also v2 (the portable PoP, UA-8 P1). */
 export const purposeTagString = (p, version = 1) => {
   if (!PURPOSES.includes(p) || !(version === 1 || (version === 2 && p === "pop")))
@@ -258,27 +258,27 @@ export const PQZ_KEY_TAG = purposeTag("pqz-key");
  *  native verifier over `uaAuthDigest`, a derived one over `uaMessage`. In `PURPOSES` since ua-rs-sign's T20b sync with 3f, so
  *  the purpose rows of vectors/ua/kinds.json, which every `ua-*` binding reads, carry it. */
 export const PQZ_VERDICT_TAG = purposeTag("pqz-verdict");
-/** A scoped PQZ key's record (`setPqzScopedKey`, CTR-UA-43, K3-3): its purpose (`UAKinds.PURPOSE_PQZ_SCOPED_KEY`). Not in `PURPOSES`
+/** A scoped PQZ key's record (`setPqzScopedKey`, CTR-UA-0043, K3-0003): its purpose (`UAKinds.PURPOSE_PQZ_SCOPED_KEY`). Not in `PURPOSES`
  *  (the kinds.json purpose table): a portable record purpose only. */
 export const PQZ_SCOPED_KEY_TAG = tagHash("scaas.ua.purpose.pqz-scoped-key.v1");
 /** The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
  *  `kem`, `pqz-key`, `pqz-scoped-key`; `pqchat` joins with its round (PLANNED). One list (T21 L03, as ua-rs `portable_record_purposes`):
  *  the signer's role (`pop`, the BLS PoP domain) and the purpose check read it. */
 export const PORTABLE_RECORD_TAGS = Object.freeze([POP_V2_TAG, KEM_TAG, PQZ_KEY_TAG, PQZ_SCOPED_KEY_TAG]);
-/** CTR-UA-46: the namespace word of an app's portable purpose (`UAKinds.APP_PURPOSE_NS`); never a purpose itself. */
+/** CTR-UA-0046: the namespace word of an app's portable purpose (`UAKinds.APP_PURPOSE_NS`); never a purpose itself. */
 export const APP_PURPOSE_NS = tagHash("scaas.ua.purpose.app.v1");
-/** CTR-UA-46: app `appId`'s portable purpose `keccak256(abi.encode(APP_PURPOSE_NS, appId))` (`UAKinds.appPurpose`), the purpose the
+/** CTR-UA-0046: app `appId`'s portable purpose `keccak256(abi.encode(APP_PURPOSE_NS, appId))` (`UAKinds.appPurpose`), the purpose the
  *  registry's `requirePortableApp` derives; `appId` 0 is refused there and here (`UAUnauthorized`). */
 export const appPurpose = (appId) => {
   const id = sized(appId, 32, "appId");
   if (id.every((b) => b === 0)) fail("UAUnauthorized", "appId 0 (requirePortableApp)");
   return keccak_256(concatBytes(APP_PURPOSE_NS, id));
 };
-/** A derived `msig` member's acceptance of its slot (`acceptMembership`, CTR-UA-37): its purpose. */
+/** A derived `msig` member's acceptance of its slot (`acceptMembership`, CTR-UA-0037): its purpose. */
 export const MEMBERSHIP_TAG = purposeTag("membership");
-/** An `msig`'s structure update (`updateMsig`, CTR-UA-44): its purpose. Not a `requirePortable` purpose. */
+/** An `msig`'s structure update (`updateMsig`, CTR-UA-0044): its purpose. Not a `requirePortable` purpose. */
 export const MSIG_UPDATE_TAG = purposeTag("msig-update");
-/** The KEM scheme byte, `kemPk[0]` (CTR-UA-32): 1 = ML-KEM-1024 + X25519 (X-Wing order), `kemPk = 0x01 ‖ ek (1,568 B) ‖
+/** The KEM scheme byte, `kemPk[0]` (CTR-UA-0032): 1 = ML-KEM-1024 + X25519 (X-Wing order), `kemPk = 0x01 ‖ ek (1,568 B) ‖
  *  X25519 pk (32 B)`; 2 = ML-KEM-1024 + HQC + X25519, reserved (after FIPS 207), refused today (`UAKemScheme`). */
 export const KEM_SCHEME = Object.freeze({ mlkem1024X25519: 1, mlkem1024HqcX25519: 2 });
 /** The length of a scheme-1 `kemPk`, its scheme byte included: the only KEM key the registry stores today (UA-8 P7). */
@@ -303,7 +303,7 @@ export const inNativeSpace = (id) =>
     .subarray(0, 12)
     .every((b) => b === 0);
 
-/** Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03). */
+/** Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003). */
 export function deriveUA(kind, keyData, { hederaNative = false } = {}) {
   validateKeyData(kind, keyData, { hederaNative });
   const ua = uaOf(kind, keyData);
@@ -311,7 +311,7 @@ export function deriveUA(kind, keyData, { hederaNative = false } = {}) {
   return ua;
 }
 
-/** A native id, left-padded to 32 bytes; `icp-principal` (NET-ICP-05) `u8 n ‖ 0x00 × (31 − n) ‖ principal`, the empty
+/** A native id, left-padded to 32 bytes; `icp-principal` (NET-ICP-0005) `u8 n ‖ 0x00 × (31 − n) ‖ principal`, the empty
  *  principal (by its length) and the anonymous one (`0x04`) refused. */
 export function nativeId(kind, raw) {
   const k = kindInfo(kind);
@@ -377,7 +377,7 @@ function proofHashOf(pqzPop, pqzPopHash) {
 // --- the portable records, typed (typed-signing TS-D1 … TS-D4; owner 2026-10-31 decisions 2, 4, 8) ---
 
 /** The portable EIP-712 domain: name and version only, no chainId / verifyingContract / salt (the records register a UA
- *  on every chain, CTR-UA-07). */
+ *  on every chain, CTR-UA-0007). */
 export const PORTABLE_DOMAIN = Object.freeze({ name: "SCaaS UA Portable", version: "1" });
 const field = (name, type) => Object.freeze({ name, type });
 /** The portable structs (EIP-712 `types`); `kind` is `uint16` (the name is looked up in the kind table), no string field. */
@@ -402,7 +402,7 @@ export const PORTABLE_TYPES = Object.freeze({
   UAPqzKeyVersion: Object.freeze([field("ua", "bytes32"), field("version", "uint64"), field("pqzKeyHash", "bytes32")]),
   UAPqzKeyVersionRecord: Object.freeze([field("key", "UAPqzKeyVersion"), field("pqzPopHash", "bytes32")]),
   UAMembership: Object.freeze([field("ua", "bytes32"), field("member", "bytes32")]),
-  // CTR-UA-44 (TODO 3ze): an `msig`'s structure update on one registry (`chainUid`, `registry`), version = stored + 1
+  // CTR-UA-0044 (TODO 3ze): an `msig`'s structure update on one registry (`chainUid`, `registry`), version = stored + 1
   UAMsigUpdate: Object.freeze([
     field("ua", "bytes32"),
     field("chainUid", "bytes32"),
@@ -434,7 +434,7 @@ const u16w = (kind) => {
 const num = (v) => (v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString(10));
 
 /** The KEM record's struct (`UAKemRecord` message): `{ ua, version, scheme: kemPk[0], kemPkHash: keccak256(kemPk) }` over
- *  the whole scheme-1 key (UA-8 P7, CTR-UA-32: version 0 … 2^64 − 1, version 0 = the key given at `register`, owner
+ *  the whole scheme-1 key (UA-8 P7, CTR-UA-0032: version 0 … 2^64 − 1, version 0 = the key given at `register`, owner
  *  2026-10-31; empty `UAKemKeyLength`, a scheme not enabled (0 included) `UAKemScheme`, another length `UAKemKeyLength`).
  *  No key (version 0, absent key) is the zero record `{ ua, 0, 0, 0 }` (TS-D2): a present record has `scheme ≠ 0`. */
 export function kemRecordStruct({ ua, version = 0, kemPk }) {
@@ -559,7 +559,7 @@ export function portableTypedData(primaryType, message) {
 export const isKeyHolder = (kind, keyData, inner) =>
   isPqzHolder(kind) || (kind === 0x0120 && present(keyData) && msigPqzEligible(keyData, inner));
 const holds = isKeyHolder;
-/** A KEM key holder (CTR-UA-32; owner 2026-11-05, MD-11 (c), T66a): the single PQ kinds mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024
+/** A KEM key holder (CTR-UA-0032; owner 2026-11-05, MD-11 (c), T66a): the single PQ kinds mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024
  *  only. An `msig` holds no KEM key (`UAKemHolder`, as the registry): a sender seals to each accepted member's own key. */
 export const isKemHolder = (kind) => isPqzHolder(kind);
 
@@ -571,7 +571,7 @@ export const isKemHolder = (kind) => isPqzHolder(kind);
  * message)`, what each derived member signs under `member`; a native member signs `registrationDigest` itself, TS-D4). The
  * attributes: `pqzKey` with its proof `pqzPop` (or only its hash `pqzPopHash`), and the initial KEM key `kemPk` (its record is
  * always version 0, owner 2026-10-31; no version input); absent = omitted / empty. Only holders may carry them (`UAPqzHolder`: an `msig` needs
- * `keyData` to show it is PQ-eligible; `UAKemHolder`: a single PQ kind only, CTR-UA-32, never an `msig`); a PQZ key always comes with its proof
+ * `keyData` to show it is PQ-eligible; `UAKemHolder`: a single PQ kind only, CTR-UA-0032, never an `msig`); a PQZ key always comes with its proof
  * hash and only with it (`UAPqzPopHash`).
  */
 export function holderPopMessage(kind, { ua, keyData, pqzKey, pqzPop, pqzPopHash, kemPk, inner } = {}) {
@@ -685,7 +685,7 @@ export function pqzKeyRecordMessage(kind, { ua, keyData, pqzKey, pqzPop, pqzPopH
 }
 
 /**
- * Group 3g (CTR-UA-41 draft, KV-1): PQZ key version `version` ≥ 1 of `setPqzKey(ua, version, pqzKey, pqzPopHash, sig)`.
+ * Group 3g (CTR-UA-0041 draft, KV-1): PQZ key version `version` ≥ 1 of `setPqzKey(ua, version, pqzKey, pqzPopHash, sig)`.
  * `stored`: the UA's stored versions as `{ version, pqzKeyHash }` (the chain's `pqzKeyAt` / `UAPqzKeyAdded`), read first:
  * version 0 is refused here (`UAPqzKeySet` once stored: R2, a new key gets a new version; version 0 is `pqzKeyRecordMessage`),
  * a version other than `latest + 1` (`UAPqzKeyVersion`), a key equal to a stored version's (`UAKeyInUse`: the wallet never signs
@@ -740,7 +740,7 @@ export function pqzKeyVersionRecordOf(kind, { ua, keyData, version, pqzKey, pqzP
  *  is not pending: it never becomes current here. `latest`: the key byte length and eligibility of `pqzKeyAt(ua, pqzKeyLatest(ua))`. */
 export const pqzKeyPending = (latest, pkLength) => latest.length === pkLength && !latest.eligible;
 
-/** CTR-UA-29's selection with KV-7's filter: never a UA with a pending version as a decoy; UAs without a `UAPqzKeyCurrent` in the
+/** CTR-UA-0029's selection with KV-7's filter: never a UA with a pending version as a decoy; UAs without a `UAPqzKeyCurrent` in the
  *  look-back window come first. `candidates`: `{ ua, latest: { length, eligible }, rotatedRecently }`. */
 export const pqzDecoyCandidates = (candidates, pkLength) => {
   const open = candidates.filter((c) => !pqzKeyPending(c.latest, pkLength));
@@ -752,12 +752,12 @@ export const pqzDecoyCandidates = (candidates, pkLength) => {
 export const pqzVaultKey = ({ ua, version, pqzKeyHash }) =>
   `${h32(ua, "ua")}/${u64(version, "version")}/${hex(sized(pqzKeyHash, 32, "pqzKeyHash"))}`;
 
-/** The typed `UAMembership{ua, member}` digest: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37). */
+/** The typed `UAMembership{ua, member}` digest: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037). */
 export const membershipDigest = ({ ua, member }) =>
   typed(keccak_256(concatBytes(TH.UAMembership, sized(ua, 32, "ua"), sized(member, 32, "member"))));
 
 /**
- * What a member of the `msig` `ua` signs to accept its place (`acceptMembership(ua, MemberSig{index, [], sig})`, CTR-UA-37):
+ * What a member of the `msig` `ua` signs to accept its place (`acceptMembership(ua, MemberSig{index, [], sig})`, CTR-UA-0037):
  * `{ digest, message, memberDigest, typedData }`. A native member signs `digest` = `hashTypedData(typedData)` itself or answers
  * ERC-1271 over it (no UAAuth); a derived member signs `memberDigest` = `memberDigest(ua, message)` under `member`,
  * `message = uaMessage(MSIG, PURPOSE_MEMBERSHIP, digest)`. Portable: the same signature on every registry, no nonce. An `msig` member
@@ -771,7 +771,7 @@ export function membershipMessage({ ua, member }) {
 }
 
 /**
- * What a quorum of the **stored** structure of the `msig` `ua` on one registry signs to change it (`updateMsig`, CTR-UA-44):
+ * What a quorum of the **stored** structure of the `msig` `ua` on one registry signs to change it (`updateMsig`, CTR-UA-0044):
  * typed(`UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}`), `members` every slot of the
  * target (disabled ones included; stored slots keep `kind` and `id`), `enabled` bit i = slot i, `version` the stored one + 1.
  * `{ digest, message, memberDigest, typedData, args }`: a native member signs `digest` itself (or ERC-1271 over it), a derived
@@ -831,7 +831,7 @@ export function msigUpdateMessage({ ua, chainUid, registry, version, threshold, 
 
 /** The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less native msig member signs the record's typed
  *  digest itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
- *  `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-14). */
+ *  `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014). */
 export const isPortablePurpose = (tag) =>
   [POP_V2_TAG, KEM_TAG, PQZ_KEY_TAG, MEMBERSHIP_TAG].some((t) => hex(t) === hex(sized(tag, 32, "purposeTag")));
 
@@ -864,7 +864,7 @@ export const memberDigest = (structureUa, uaMsg) =>
 export const innerDigest = (inner, md) =>
   memberDigest(inner, uaMessage(0x0120, tagHash("scaas.ua.purpose.member.v1"), md));
 
-/** Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03). */
+/** Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003). */
 export function canonicalId(text) {
   const m = /^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.exec(String(text));
   if (!m) fail("UAIdFormat", String(text));
@@ -873,8 +873,8 @@ export function canonicalId(text) {
 }
 
 /** How a client shows a `bytes32` id before the user signs (ua-mtx-merge spec §6, MD-9): an id in the native space (top 96
- *  bits zero, CTR-UA-03) is its EIP-55 address, as the contract reads it; any other id is derived and shown only as its URN
- *  `urn:scaas:ua:v1:<kind name>:<hex32>` (NET-ALL-21), for which the caller gives the id's kind from its registry record
+ *  bits zero, CTR-UA-0003) is its EIP-55 address, as the contract reads it; any other id is derived and shown only as its URN
+ *  `urn:scaas:ua:v1:<kind name>:<hex32>` (NET-ALL-0021), for which the caller gives the id's kind from its registry record
  *  (`kind` 0 = none known: refused, never shown as an address). `id` is `0x` + 64 hex digits. Lives here, not in evm.js:
  *  evm.js cannot import this module (ua.js runs encodeType at load). smartcontracts/vectors/ua/id_display.json pins it. */
 export function idDisplay(id, kind = 0) {
@@ -887,7 +887,7 @@ export function idDisplay(id, kind = 0) {
   return { kind: "derived", urn: `urn:scaas:ua:v1:${k.name}:${h}` };
 }
 
-/** CTR-UA-74 (ua-rs `version_tag`): the tag a new signature of an `msig` at `version` carries (`UASig.signature`, an `msig` member
+/** CTR-UA-0074 (ua-rs `version_tag`): the tag a new signature of an `msig` at `version` carries (`UASig.signature`, an `msig` member
  *  slot's `MemberSig.sig`): empty at 0, else 8 bytes big-endian. */
 export const versionTag = (version) => {
   const v = BigInt(version ?? 0);
@@ -927,7 +927,7 @@ export function kemPkOf({ scheme, mlkemEk, x25519 }) {
     return new Uint8Array(0);
   return concatBytes(Uint8Array.of(Number(scheme)), bytes(mlkemEk), sized(x25519, 32, "x25519"));
 }
-/** CTR-UA-09 key data as its typed `MsigStructure{threshold, members: MsigMember{kind, id, weight}[]}` (TS-D10). */
+/** CTR-UA-0009 key data as its typed `MsigStructure{threshold, members: MsigMember{kind, id, weight}[]}` (TS-D10). */
 export function msigStructure(keyData) {
   const d = bytes(keyData);
   need(d.length >= 4 && d.length === 4 + 36 * u16(d, 2), "length");
@@ -1098,7 +1098,7 @@ export function registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, ke
 /**
  * The sponsored registration blob (scaas-sdk spec §7.1, R16): what a receiver's app passes out of band (a QR code, a message) for
  * a sender to submit and pay for. Public data only, named fields: `{ v: 1, ua, kind, args, kem }`, `args` the registration's
- * named arguments as `registrationArgs` gives them with `entry` first (the PoP among them: it binds no caller, CTR-UA-07), `kem`
+ * named arguments as `registrationArgs` gives them with `entry` first (the PoP among them: it binds no caller, CTR-UA-0007), `kem`
  * the KEM key of version 0 (`{ version: 0, kemPk }`) when `args.attrs.kemPkHash` commits to it (the hash-commit form: the sender
  * adds `setKemKey(ua, 0, kem, UASig())`), else null.
  */
@@ -1115,7 +1115,7 @@ export function registrationBlob({ kind, keyData, pqzKey, pqzPopHash, pqzPop, ke
 }
 
 /**
- * The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-07): both forms of a KEM key sign the
+ * The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-0007): both forms of a KEM key sign the
  * same record, so anyone can land the commit form of a full `register`. After `register`, or on `UAAlreadyRegistered`, the
  * client reads `registrationOf(ua).attrs.kemPkHash` and `kemKeyAt(ua, 0).kem` (`stored`) and sends what this returns:
  * `setKemKey(ua, 0, kem, UASig())` when the commit is unfilled, equal to `registrationArgs(…, kemCommit: true).kemFill`; else null.
@@ -1126,7 +1126,7 @@ export function kemRepair({ ua, kemPkHash, stored, kemPk }) {
   return { ua: record.ua, version: 0, kem: kemKeyOf(kemPk), sig: uaSig() };
 }
 
-// --- the ML-DSA expanded-key cache (CTR-UA-23, NODE-JOB-29; owner 2026-11-15) ---
+// --- the ML-DSA expanded-key cache (CTR-UA-0023, NODE-JOB-0029; owner 2026-11-15) ---
 
 /** ML-DSA kind -> [FIPS 204 public key length, cache part count] (`PqUA.mldsaParts`: mldsa44 1, mldsa65 2, mldsa87 3). */
 const MLDSA_CACHE = new Map([
@@ -1183,7 +1183,7 @@ export function mldsaCacheCalls(kind, pk) {
 }
 
 /**
- * The cache-then-register order (CTR-UA-23 MD-3, NODE-JOB-29) on a registry without the ML-DSA precompile: every cache part
+ * The cache-then-register order (CTR-UA-0023 MD-3, NODE-JOB-0029) on a registry without the ML-DSA precompile: every cache part
  * of an ML-DSA key, then the registration (`registrationArgs(input)`), then its `kemFill` if any; for any other kind the
  * registration alone. Each item is `{ entry, args }` (a part also carries `data`), sent in this order, each after the last
  * landed: `register` reverts `UAKeyNotCached(ua)` while a part is missing.
@@ -1315,7 +1315,7 @@ function frost(d, check, size, order) {
   }
 }
 
-/** `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-09; ruling U5). */
+/** `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-0009; ruling U5). */
 function msig(d, hederaNative) {
   need(d.length >= 4, "length");
   const threshold = u16(d, 0);

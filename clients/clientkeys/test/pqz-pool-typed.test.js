@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The PQZ pool's typed structs and step 1's folded memoHash in clientkeys (pqz-pool L0 Task 19; contract spec PQP-109,
-// PQP-20): every type string byte-equal to PQP-109's table and its typehash; ctx moved by the relayer and the fee
+// The PQZ pool's typed structs and step 1's folded memoHash in clientkeys (pqz-pool L0 Task 19; contract spec PQP-0109,
+// PQP-0020): every type string byte-equal to PQP-0109's table and its typehash; ctx moved by the relayer and the fee
 // recipient (unbound fields stay bound here); the fold against words written out by hand; typed.json reproduced and a
 // stale notes.json refused. UNAUDITED.
 import { test } from "node:test";
@@ -20,7 +20,7 @@ const DIR = `${ROOT}smartcontracts/vectors/pqz-pool`;
 const SCRIPT = fileURLToPath(new URL("../scripts/pqz-pool-vectors.mjs", import.meta.url));
 const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "utf8" });
 
-/// PQP-109's table, read from the spec: struct name -> its full type string, `D` and `G` expanded in place
+/// PQP-0109's table, read from the spec: struct name -> its full type string, `D` and `G` expanded in place
 function specTable() {
   const s = readFileSync(SPEC, "utf8");
   const sec = s.slice(s.indexOf('<a id="PQP-109">'), s.indexOf('<a id="PQP-110">'));
@@ -167,7 +167,7 @@ test("signed digest zeroes unbound relayer and fee recipient", () => {
   for (const r of rows) assert.equal(P.poolTypedDigest(r.struct, r.domain, r.value).digest, r.digest, r.struct);
 });
 
-// L0 review V-4 (PQP-30, PQP-109, PQP-119's generation order): the ragequit authorization is made after the proof it
+// L0 review V-4 (PQP-0030, PQP-0109, PQP-0119's generation order): the ragequit authorization is made after the proof it
 // hashes: auth.json signs the stored RAGEQUIT-PUB proof's keccak256 over typed.json's pre-proof op, in the domain of the
 // statement's own chain id
 test("ragequit authorization signs the stored proof in the statement's domain", () => {

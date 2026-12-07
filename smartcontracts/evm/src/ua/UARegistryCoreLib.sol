@@ -33,7 +33,7 @@ import {MldsaVerifier} from "./MlDsa.sol";
 ///         member on a stored path is checked here, by `verifyMinimal` on the verifier of the fourth word (`_multi`, §5.3).
 ///         Called directly every writer reverts: solc's library call protection covers each one, none is `view`; the two
 ///         `pure` views answer a direct call with their pure result.
-///         `acceptMembership` (CTR-UA-37) runs here too; its member check is `_memberOk`, as a stored record's.
+///         `acceptMembership` (CTR-UA-0037) runs here too; its member check is `_memberOk`, as a stored record's.
 ///         UNAUDITED.
 library UARegistryCoreLib {
     // ----- the registry's `pure` views (T66b R-1, spec 2026-11-09-t66b-library-organisation.md §5) -----
@@ -148,7 +148,7 @@ library UARegistryCoreLib {
         return _pred() == address(0) || UAStore._registrable(_cfgKind());
     }
 
-    /// The **current** structure of the `msig` `id` (CTR-UA-44, the key bytes only, never its `pop`): its blob or registration bytes
+    /// The **current** structure of the `msig` `id` (CTR-UA-0044, the key bytes only, never its `pop`): its blob or registration bytes
     /// here (`UAStore.msig`), else gen 1's `msigOf` + `msigStateOf` in the blob form (`UAStore.blob`, one allocation), so its
     /// `enabled` word travels with it (`UAStore.enabledOf`).
     function _msigBytes(bytes32 id) internal view returns (bytes memory) {
@@ -160,15 +160,15 @@ library UARegistryCoreLib {
     }
 
     /// The signature object `b` of the `msig` `ua`'s slot `index` (owner 2026-11-03; an `msig` member's: `abi.encode(InnerSig[])` followed
-    /// by its version tag, CTR-UA-74): its hash kept, written once with the slot's bit, its bytes in `UAMemberSig`, under `purpose` (`PURPOSE_POP_V2` or `PURPOSE_MEMBERSHIP`). `d`: the `msig`'s key data.
+    /// by its version tag, CTR-UA-0074): its hash kept, written once with the slot's bit, its bytes in `UAMemberSig`, under `purpose` (`PURPOSE_POP_V2` or `PURPOSE_MEMBERSHIP`). `d`: the `msig`'s key data.
     function _memberSig(bytes32 ua, bytes memory d, uint16 index, bytes32 purpose, bytes memory b) internal {
         UAStore.layout().memberSigHash[ua][index] = keccak256(b);
         emit IUARegistry.UAMemberSig(ua, bytes32(UAStore.word(d, 4 + 36 * uint256(index) + 2)), index, purpose, b);
     }
 
-    /// An `msig` whose enabled members of kinds outside 0x0130–0x0135 weigh less than its threshold (CTR-PQZ-12): it may hold
+    /// An `msig` whose enabled members of kinds outside 0x0130–0x0135 weigh less than its threshold (CTR-PQZ-0012): it may hold
     /// a PQZ key and registers with an m-of-n PoP (U5). An `msig` member counts as PQ iff it is PQ-eligible itself: a forger of every
-    /// classical key cannot reach its threshold. CTR-UA-44: a disabled slot signs nothing (MM-9); `inner` (MM-14): `d` is a member's
+    /// classical key cannot reach its threshold. CTR-UA-0044: a disabled slot signs nothing (MM-9); `inner` (MM-14): `d` is a member's
     /// own structure, whose `msig` slots are classical weight, never followed (no third level, no recursion).
     function _pqEligible(bytes memory d, bool inner) internal view returns (bool) {
         (uint256 threshold, uint256 count) = (UAStore.u16(d, 0), UAStore.u16(d, 2));
@@ -218,7 +218,7 @@ library UARegistryCoreLib {
         return _portableOk(kind, d, ua, purpose, digest, sig);
     }
 
-    /// `updateMsig` row 9 (CTR-UA-44): `_msig` of `sigs` over the **stored** structure `d` of `ua`, held here, minimal.
+    /// `updateMsig` row 9 (CTR-UA-0044): `_msig` of `sigs` over the **stored** structure `d` of `ua`, held here, minimal.
     function msigOk(bytes32 ua, bytes32 md, bytes32 typed, bytes memory d, IUARegistry.MemberSig[] memory sigs)
         external
         returns (bool)
@@ -237,7 +237,7 @@ library UARegistryCoreLib {
         _portable(ua, purposeTag, typedDigest, auth, 0);
     }
 
-    /// `IUARegistry.requirePortableApp` on a record held here (CTR-UA-46): `_portable` under `appPurpose(appId)`, a purpose the
+    /// `IUARegistry.requirePortableApp` on a record held here (CTR-UA-0046): `_portable` under `appPurpose(appId)`, a purpose the
     /// registry derives, so no caller names a SCaaS purpose through it; `appId` 0 refused. No write.
     function requirePortableApp(bytes32 ua, bytes32 appId, bytes32 typedDigest, IUARegistry.UASig calldata auth)
         external
@@ -273,7 +273,7 @@ library UARegistryCoreLib {
                 && _single(_cfgKind(), r.kind, d, ua, purposeTag, typedDigest, auth.signature);
         } else {
             bytes32 md = UAKinds.memberDigest(ua, UAKinds.uaMessage(UAKinds.MSIG, purposeTag, typedDigest));
-            // CTR-UA-44: the current structure (MM-9); CTR-UA-74: `signature` its version tag
+            // CTR-UA-0044: the current structure (MM-9); CTR-UA-0074: `signature` its version tag
             bytes memory d = UAStore.msig(ua, r.keyPtr);
             ok = auth.keyData.length == 0 && UAStore.verOk(auth.signature, d)
                 && _msig(ua, md, typedDigest, false, d, auth.members, false);
@@ -285,7 +285,7 @@ library UARegistryCoreLib {
     }
 
     /// `IUARegistry.requireAuthorized` of a record held elsewhere whose kind is verify-only here (spec 2026-11-19-registry-verify-only-kinds
-    /// §4, CTR-UA-60): the registry walked, handed every other such record to its holder, and appended the word of the holder's kind
+    /// §4, CTR-UA-0060): the registry walked, handed every other such record to its holder, and appended the word of the holder's kind
     /// (`_cfgKind()`); held nowhere, or a word not verify-only: `UAUnauthorized`. Its `UAKeyNotCached` (key form 1) and `UAVerifyGas`
     /// as they are. No write: the registry runs it inside its view.
     function requireAuthorized(bytes32 ua, bytes32 purposeTag, bytes32 digest, IUARegistry.UASig calldata auth)
@@ -298,7 +298,7 @@ library UARegistryCoreLib {
         ) revert IUARegistry.UAUnauthorized(ua);
     }
 
-    /// §4 (CTR-UA-60): the record `id` of `kind`, held at `h`, checked by this generation's verify-only verifier (`_cfgKind()`) on the
+    /// §4 (CTR-UA-0060): the record `id` of `kind`, held at `h`, checked by this generation's verify-only verifier (`_cfgKind()`) on the
     /// bytes the holder's code passes on that path ("Key bytes"): the stored key (`keyOf`), a classical member's registration key
     /// data, the holder's complete ML-DSA cache under key form 1 (else `UAKeyNotCached`), a classical signer's `keyData` against the
     /// id; the holder's entry (`verify`, `verifyCached`); under the cap with the hold. Every read of the holder fails only by gas:
@@ -330,12 +330,12 @@ library UARegistryCoreLib {
             return false;
         }
         bytes memory data = abi.encodeWithSelector(sel, keyData, UAKinds.uaMessage(kind, purposeTag, digest), sig);
-        // §5 (CTR-UA-68): 1 accepts, 0 refuses (no fallback), no answer falls back to the holder's verdict
+        // §5 (CTR-UA-0068): 1 accepts, 0 refuses (no fallback), no answer falls back to the holder's verdict
         uint256 v = UAStore.voCall(address(uint160(cfg)), UAStore._capOf(cfg), data);
         return v == 2 ? UAStore.via(h, id, purposeTag, digest, back) : v == 1;
     }
 
-    /// §4 / §5 (CTR-UA-60): the portable check of a record held elsewhere by this generation's verify-only verifier (`_cfgKind()`, the
+    /// §4 / §5 (CTR-UA-0060): the portable check of a record held elsewhere by this generation's verify-only verifier (`_cfgKind()`, the
     /// word of the holder's kind the registry passed): `verifyPop` on the holder's registration key data (`verifyCached` on its
     /// complete cache under key form 1), the path and DST the holder's `_single` takes; under the cap with the hold, the group kinds'
     /// cap `verifyBudget` held too (P10). False where no generation holds `ua` or the word is not verify-only.
@@ -366,7 +366,7 @@ library UARegistryCoreLib {
         );
     }
 
-    // ----- acceptance (CTR-UA-37) -----
+    // ----- acceptance (CTR-UA-0037) -----
 
     /// Slot `memberSig.index` of the `msig` `ua` accepts its place (`IUARegistry.acceptMembership`): the check of a stored
     /// record's member (`_memberOk`) over typed(`UAMembership{ua, member}`), no threshold, no minimal form: one slot speaks
@@ -375,7 +375,7 @@ library UARegistryCoreLib {
         UAStore.Layout storage s = UAStore.layout();
         IUARegistry.Record memory r = s.records[ua];
         if (r.kind != UAKinds.MSIG) revert IUARegistry.UAUnauthorized(ua);
-        // CTR-UA-44 MM-11: any slot of the current structure, enabled or not (an appended slot accepts here)
+        // CTR-UA-0044 MM-11: any slot of the current structure, enabled or not (an appended slot accepts here)
         bytes memory d = UAStore.msig(ua, r.keyPtr);
         uint16 index = memberSig.index;
         if (index >= UAStore.u16(d, 2)) revert IUARegistry.UAUnauthorized(ua);
@@ -393,7 +393,7 @@ library UARegistryCoreLib {
             d,
             index,
             UAKinds.PURPOSE_MEMBERSHIP,
-            // CTR-UA-74: an `msig` member's list, then its version tag (nothing at version 0)
+            // CTR-UA-0074: an `msig` member's list, then its version tag (nothing at version 0)
             memberSig.members.length == 0 ? memberSig.sig : bytes.concat(abi.encode(memberSig.members), memberSig.sig)
         );
         emit IUARegistry.UAMembershipAccepted(ua, index, member);
@@ -419,7 +419,7 @@ library UARegistryCoreLib {
     ) internal view returns (bool) {
         _portablePurpose(ua, purpose);
         if (kind == UAKinds.MSIG) {
-            if (!UAStore.verOk(sig, d)) return false; // CTR-UA-74: `sig` the version tag of `d`
+            if (!UAStore.verOk(sig, d)) return false; // CTR-UA-0074: `sig` the version tag of `d`
             if (!_pqEligible(d, false)) return members.length == 0;
             bytes32 md = UAKinds.memberDigest(ua, UAKinds.uaMessage(UAKinds.MSIG, purpose, digest));
             return members.length != 0 && _msig(ua, md, digest, purpose == UAKinds.PURPOSE_POP_V2, d, members, write);
@@ -428,7 +428,7 @@ library UARegistryCoreLib {
         return _single(cfg, kind, d, ua, purpose, digest, sig);
     }
 
-    /// `_sigOk`'s single-key tail, shared with `_portable` (CTR-UA-46): `sig` by the kind's verifier over `uaMessage(kind, purpose,
+    /// `_sigOk`'s single-key tail, shared with `_portable` (CTR-UA-0046): `sig` by the kind's verifier over `uaMessage(kind, purpose,
     /// digest)`; the caller has checked the purpose and that no `members` came.
     function _single(
         uint256 cfg,
@@ -488,7 +488,7 @@ library UARegistryCoreLib {
     }
 
     /// The portable purposes (POP_V2, KEM, PQZ_KEY; rulings A1-f1, A5-m3; PQCHAT, UA-7 O1; PQZ_SCOPED_KEY, the three-key model
-    /// K3-3, its record names the chain): any other purpose reverts `UAUnauthorized` (writes stay on `requireAuthorized`, UAAuth
+    /// K3-0003, its record names the chain): any other purpose reverts `UAUnauthorized` (writes stay on `requireAuthorized`, UAAuth
     /// for native members).
     function _portablePurpose(bytes32 ua, bytes32 purpose) internal pure {
         if (
@@ -505,7 +505,7 @@ library UARegistryCoreLib {
     /// sign `member_digest` under `member`. (The members come typed, TS-D12: no encoding to canonicalise.) A stored signature
     /// is minimal too (owner 2026-10-31, U8S-D1): with T the slots' total weight and N the threshold, T >= N and
     /// T - weight(i) < N for every slot, i.e. T - min(weight) < N.
-    /// Only an accepted slot counts (CTR-UA-37), except in the registration's own `pop` (`pop`), which is what accepts its signers.
+    /// Only an accepted slot counts (CTR-UA-0037), except in the registration's own `pop` (`pop`), which is what accepts its signers.
     /// An `msig` member is this same check one level down: its members sign under `member`, its native members `typed` still, its
     /// slots are minimal too and count only if accepted in it, a `pop` above exempting no slot of it (spec 2026-11-02-msig-nested).
     /// `md`: this structure's `member_digest`; `typed`: the record's typed digest, the same at both levels.
@@ -520,7 +520,7 @@ library UARegistryCoreLib {
     ) private view returns (bool) {
         uint256 threshold = UAStore.u16(d, 0);
         uint256 acc;
-        // the slots that may sign: the enabled ones (CTR-UA-44 MM-3; past the members is none of them, MM-9: no count mask, which
+        // the slots that may sign: the enabled ones (CTR-UA-0044 MM-3; past the members is none of them, MM-9: no count mask, which
         // would panic at 256 slots)
         uint256 yes = (pop ? type(uint256).max : _accepted(ua, sigs)) & UAStore.enabledOf(d);
         uint256 wMin = type(uint256).max; // the smallest slot weight
@@ -558,7 +558,7 @@ library UARegistryCoreLib {
     }
 
     /// The signature `s` of member `s.index` of the structure `d`: a registered member over `md` under `member`, without key
-    /// data (the registry reads the member's record, CTR-UA-33); a native member over the typed digest `typed`; an `msig` member by
+    /// data (the registry reads the member's record, CTR-UA-0033); a native member over the typed digest `typed`; an `msig` member by
     /// `_msig`, under `member` over `md`. `ua`: the structure (0: the registration's own); held elsewhere, a clone is its holder's,
     /// with the 400 k cap `_slotCap` counted for it. `write` (W1, spec 2026-11-19-registry-verify-only-kinds §3): a write's derived
     /// member is checked by its holder, a consumer entry's by this generation (§4).
@@ -577,7 +577,7 @@ library UARegistryCoreLib {
             // R6 (spec 2026-11-19-registry-verify-only-kinds §4): an inner `msig` held elsewhere keeps its holding generation's
             // verifiers on every path: its members are checked by their holder, as on a write
             bytes memory di = _msigBytes(id);
-            return UAStore.verOk(s.sig, di) // CTR-UA-74: `sig` its version tag
+            return UAStore.verOk(s.sig, di) // CTR-UA-0074: `sig` its version tag
                 && _msig(
                 id, inner, typed, false, di, UAStore.lift(s.members), write || UAStore.layout().records[id].kind == 0
             );
@@ -610,7 +610,7 @@ library UARegistryCoreLib {
         return p == address(0) ? address(0) : IUARegistry(p).kindHome(kind);
     }
 
-    /// `IUARegistry.lineReaches` (§10, CTR-UA-67): `root`'s clone hash is this registry's (`_cloneHash()`, owner P4), and the
+    /// `IUARegistry.lineReaches` (§10, CTR-UA-0067): `root`'s clone hash is this registry's (`_cloneHash()`, owner P4), and the
     /// walk from here reaches `root` within `MAX_GENERATION - 1` (15) predecessor steps, each a contract.
     function lineReaches(address root) external returns (bool) {
         if (root.code.length == 0 || IUARegistry(root).smartKeyCloneHash() != _cloneHash()) return false;

@@ -6,7 +6,7 @@ import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {IPqVault} from "../../src/pqvault/IPqVault.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// CTR-PQV-18 (controller call 2026-11-23, PqChat's CTR-CHAT-25): `PqVaultCreate.groupMode`, 0 only in this release.
+/// CTR-PQV-0018 (controller call 2026-11-23, PqChat's CTR-CHAT-0025): `PqVaultCreate.groupMode`, 0 only in this release.
 contract PqVaultGroupModeTest is PqVaultBase {
     function test_onlyFlatWrapsAccepted() public {
         (IPqVault.PqVaultCreate memory v, IPqChat.Wrap[] memory w) = _vault(1, 4, 0, address(vault));

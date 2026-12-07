@@ -6,14 +6,14 @@ import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {TokenStore} from "../metatx/TokenStore.sol";
 
 // Positions in `IFactoryToken.Env.deps` (plan 5g-Z2): the `*_ZETHER` kinds' transfer, burn and inner-product verifiers
-// and `ZetherDisclosure` of one curve (CTR-ZTH-20); the `*_PQZ` kinds' `PqzKeyVerifier`.
+// and `ZetherDisclosure` of one curve (CTR-ZTH-0020); the `*_PQZ` kinds' `PqzKeyVerifier`.
 uint256 constant ENV_ZETHER_TRANSFER = 0;
 uint256 constant ENV_ZETHER_BURN = 1;
 uint256 constant ENV_ZETHER_INNER_PRODUCT = 2;
 uint256 constant ENV_ZETHER_DISCLOSURE = 3;
 uint256 constant ENV_PQZ_VERIFIER = 0;
 
-/// @title What `OpenFactory` needs from every token implementation (CTR-TOK-25, CTR-TOK-29; plan 5g-Z2, chain-neutral spec
+/// @title What `OpenFactory` needs from every token implementation (CTR-TOK-0025, CTR-TOK-0029; plan 5g-Z2, chain-neutral spec
 ///        §2): chain-neutral code (`constructor(address factory_, bytes implArgs)`: the same bytes and address on every
 ///        chain), the instance's chain values in its own code (`ChainEnv`, appended to the clone by the factory and exposed
 ///        by `chainEnv()`), one generic `initialize(creatorId, version, initArgs)` the factory calls in the SAME call as
@@ -22,7 +22,7 @@ uint256 constant ENV_PQZ_VERIFIER = 0;
 ///        provenance, the index). The kinds of this repository take `initArgs = abi.encode(TokenConfig)`; a later version
 ///        may take another encoding without a factory change.
 interface IFactoryToken {
-    /// @notice The registrar's deployment environment of a release (owner 2026-10-20, CTR-ZTH-20; chain-neutral spec §2.1):
+    /// @notice The registrar's deployment environment of a release (owner 2026-10-20, CTR-ZTH-0020; chain-neutral spec §2.1):
     ///         the chain values the factory publishes per kind and version (`OpenFactory.publishTokenEnv`), never changed.
     ///         `registry` the UA registry (0 = none; its `chainUid()` must be the factory's); `deps` the kind's dependencies
     ///         by position (`*_ZETHER`: `ENV_ZETHER_*`; `*_PQZ`: `ENV_PQZ_VERIFIER`; plain kinds and the DEX: none; at most
@@ -39,7 +39,7 @@ interface IFactoryToken {
         bytes32[] libCodeHashes;
     }
 
-    /// @notice The chain values of one instance (CTR-TOK-29): the factory composes it from its own `chainUid` and
+    /// @notice The chain values of one instance (CTR-TOK-0029): the factory composes it from its own `chainUid` and
     ///         `govRouter` and the release's `Env`, and appends it to the clone's runtime code (`ChainEnvCode`); never a
     ///         parameter of an entry a caller reaches. `govRouter` this chain's `GovernanceRouter` (0 = none): a call
     ///         from it acts for the UA it authenticated.
@@ -57,8 +57,8 @@ interface IFactoryToken {
     ///         exact, `chainUid` not 0): the implementation, or a clone made outside the factory (Fable P3-4).
     error EnvMissing();
 
-    /// @notice One leg of an `WRAPPED*` kind: `underlying` (`address(0)` = the native coin, CTR-TOK-26), rate
-    ///         `num/den` (CTR-TOK-04). `uint256` so a value `≥ 2^96` reverts `RateInvalid` instead of failing to decode.
+    /// @notice One leg of an `WRAPPED*` kind: `underlying` (`address(0)` = the native coin, CTR-TOK-0026), rate
+    ///         `num/den` (CTR-TOK-0004). `uint256` so a value `≥ 2^96` reverts `RateInvalid` instead of failing to decode.
     struct Leg {
         address underlying;
         uint256 num;
@@ -72,12 +72,12 @@ interface IFactoryToken {
     }
 
     /// @notice The confidential kinds (`*_ZETHER`, `*_PQZ`) only; every other kind requires it empty. `maxShielded` (the total cap, `≤ 2^54`) and
-    ///         `confidentialFee` (the inner fee, `< 2^64` and `< maxShielded`) are per token (CTR-ZTH-04, CTR-ZTH-05).
-    ///         The two modes are fixed for the token's life (CTR-ZTH-38, CTR-ZTH-42): `disclosureMode` 0 `BUNDLE` (the
+    ///         `confidentialFee` (the inner fee, `< 2^64` and `< maxShielded`) are per token (CTR-ZTH-0004, CTR-ZTH-0005).
+    ///         The two modes are fixed for the token's life (CTR-ZTH-0038, CTR-ZTH-0042): `disclosureMode` 0 `BUNDLE` (the
     ///         default: every transfer entry, `mtxConfidentialTransfer` stores the record) or 1 `COMPACT` (commit-reveal only);
     ///         `auditorMode` 0 `NONE` (no key, every `C_aud = O`), 1 `FULL` (key, every transfer includes the auditor)
     ///         or 2 `OPTIONAL` (key, the sender may leave the auditor out per transfer). `ZetherTypes` names the values.
-    ///         The verifiers are not in it: they are the release's (`Env.deps`, CTR-ZTH-20); the creator picks them by
+    ///         The verifiers are not in it: they are the release's (`Env.deps`, CTR-ZTH-0020); the creator picks them by
     ///         picking the version.
     struct ConfidentialConfig {
         bytes auditorKey;
@@ -87,7 +87,7 @@ interface IFactoryToken {
         uint8 disclosureMode;
         uint8 auditorMode;
         /// Both layers (owner 2026-10-20): the least per-leg `decoyFee` a sender may put in a multi-recipient payload
-        /// (PQZ op 7, CTR-PQZ-25; Zether `mtxConfidentialTransfer*` multi); the sender's `decoyFee` goes to every leg's
+        /// (PQZ op 7, CTR-PQZ-0025; Zether `mtxConfidentialTransfer*` multi); the sender's `decoyFee` goes to every leg's
         /// public balance. Immutable; 0 allowed (the default).
         uint256 minDecoyFee;
         /// `*_PQZ` kinds only (group 3f, PQZ verifier mode spec §3, AV-2; every other kind requires the three empty):
@@ -103,11 +103,11 @@ interface IFactoryToken {
         /// `LOG` (a `PqzDebitProof` event of the token); any other value `ProofStoreInvalid`. Changed later only through bit
         /// 24 `PQZ_PROOF` (`setProofStore`), effective at the next debit.
         uint8 proofStore;
-        /// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-36; every other kind and `PRECOMPILE` require both 0): the
+        /// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-0036; every other kind and `PRECOMPILE` require both 0): the
         /// verifier fee each proof-carrying debit pays to the current verifier UA, in the fee word's unit, and its immutable cap.
         uint64 verifierFee;
         uint64 verifierFeeMax;
-        /// `*_PQZ` kinds only (the three-key model, CTR-PQZ-37; every other kind requires both false), immutable: the key
+        /// `*_PQZ` kinds only (the three-key model, CTR-PQZ-0037; every other kind requires both false), immutable: the key
         /// class and the sealed opening. `PRECOMPILE`: both false (class `registry`). `OFFCHAIN`: `pqzOwnKey` false and
         /// `pqzOpening` true (class `offchain-shared`), or `pqzOwnKey` true with `pqzOpening` either way (class
         /// `offchain-token`). Any other combination: `PqzVerifyConfigInvalid`.
@@ -127,7 +127,7 @@ interface IFactoryToken {
         bytes32 taxRecipient; // pay-meta-tax spec §6.2: != 0 iff bit 23 `TAX`
     }
 
-    /// @notice CTR-TOK-25. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
+    /// @notice CTR-TOK-0025. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
     ///         setting it ignores and the factory's underlying index never lies.
     struct TokenConfig {
         string name;
@@ -143,10 +143,10 @@ interface IFactoryToken {
         RateConfig rate; // WRAPPED* only, with RATE_ADJUSTABLE
         ConfidentialConfig conf; // *_ZETHER only
         uint64 grantDelay; // spec §1.6: the admin's two calls, at most 30 days; 0 = one call
-        address rescueTo; // spec §6.2: with `RESCUABLE` only (0 there: SCAAS_DEV_RESCUE, CTR-GOV-25), immutable;
+        address rescueTo; // spec §6.2: with `RESCUABLE` only (0 there: SCAAS_DEV_RESCUE, CTR-GOV-0025), immutable;
         // never the token or a pool
         uint256 maxSupply; // WRAPPED* only, spec §5.2: the hybrid's cap, with `MINTABLE` only; 0 = no hybrid
-        uint256 maxWrapSupply; // WRAPPED* only, CTR-GOV-30: the wrap cap, 0 = none; <= maxSupply when that is not 0
+        uint256 maxWrapSupply; // WRAPPED* only, CTR-GOV-0030: the wrap cap, 0 = none; <= maxSupply when that is not 0
         RegulatedParams reg; // *_REGULATED (8-13) only
     }
 
@@ -163,7 +163,7 @@ interface IFactoryToken {
     ///         `initialize`.
     function underlyings() external view returns (address[] memory);
 
-    /// @notice CTR-TOK-21 kind of the implementation (and of every clone).
+    /// @notice CTR-TOK-0021 kind of the implementation (and of every clone).
     function kind() external view returns (uint8);
 
     /// @notice This instance's env, decoded from its code; all zero on the implementation.

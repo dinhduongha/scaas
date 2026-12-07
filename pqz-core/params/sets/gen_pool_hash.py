@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The generator of the PQZ pool hash (PQP-10, PQP-11; pqz-pool L0 Task 1, moved from the spike's
+"""The generator of the PQZ pool hash (PQP-0010, PQP-0011; pqz-pool L0 Task 1, moved from the spike's
 pqz-core/research/pool-spike/gen_params.py with its constants and checks unchanged). UNAUDITED.
 
 A Poseidon2-type permutation over F_q of a parameter set (q from pqz-core/params/sets/<set>/set.toml), width 16, S-box
@@ -20,7 +20,7 @@ Outputs at every set (review X-9: the same file names; a stub with zero constant
 n2816-kmax65536, whose Solidity `permute` reverts PoolUnsupportedSet()):
   pqz-core/params/sets/<set>/rust/pool_hash_{mds,p2}.rs, pqz-core/params/sets/<set>/PqzPoolPerm{Mds,P2}.sol;
   the default set's Solidity copies smartcontracts/evm/src/pqz/pool/PqzPoolPerm{Mds,P2}.sol (as src/pqz/PqzSet.sol);
-  at each pool set the hash rows of PQP-119 (row 1) smartcontracts/vectors/pqz-pool/<set>/hash-{mds,p2}.json, with
+  at each pool set the hash rows of PQP-0119 (row 1) smartcontracts/vectors/pqz-pool/<set>/hash-{mds,p2}.json, with
   "inputs": the sha256 of the set.toml they were made from.
 
   python3 -I gen_pool_hash.py [--set <set>] [--root <repo>]           write
@@ -54,7 +54,7 @@ LIB = {"mds": "PqzPoolPermMds", "p2": "PqzPoolPermP2"}
 M4 = [[5, 7, 1, 3], [4, 6, 1, 1], [1, 3, 5, 7], [1, 1, 4, 6]]
 # the full rounds ePrint 2026/306 skips through Poseidon2's external layer at t = 16 (about t / 4)
 P2_SKIP = 4
-# PQP-11's tags (the O4 key chain): sponges 1, 2, 4-6, 8, 13 with their input lengths; tagged compressions 3, 7, 9-12, 14
+# PQP-0011's tags (the O4 key chain): sponges 1, 2, 4-6, 8, 13 with their input lengths; tagged compressions 3, 7, 9-12, 14
 SPONGE_CASES = [(1, 19), (2, 8), (4, 10), (5, 8), (6, 1), (8, 8), (13, 8)]
 TCOMPRESS_TAGS = [3, 7, 9, 10, 11, 12, 14]
 PERMUTE_ROWS, COMPRESS_ROWS = 12, 4
@@ -364,7 +364,7 @@ def derive(q, variant):
 
 
 def words(v, n, h, what):
-    """a hash input (PQP-40, PQP-8: every field word canonical): `n` words (any count when n is None), each in [0, q);
+    """a hash input (PQP-0040, PQP-0008: every field word canonical): `n` words (any count when n is None), each in [0, q);
     refused, never reduced, as Rust and Solidity refuse it (L0 review group 11)"""
     v = list(v)
     if n is not None and len(v) != n:
@@ -427,7 +427,7 @@ def tcompress(tag, dom, x, y, h):
 
 def expand(tag, n, h):
     """field elements from keccak256(tag || be64(ctr)), 8-byte BE words masked to the bit length of q - 1, accepted
-    below q (the spike's `expand`, PQP-5 / PQP-6's method)"""
+    below q (the spike's `expand`, PQP-0005 / PQP-0006's method)"""
     if not 2 <= h["Q"] < 1 << 64:
         raise ValueError("pool hash: expand: q outside [2, 2^64)")
     if not (isinstance(n, int) and 0 <= n <= 1 << 16):
@@ -471,7 +471,7 @@ def last_root(frontier, leaf, h):
     return cur
 
 
-# ---- the hash rows (PQP-119 row 1) ----
+# ---- the hash rows (PQP-0119 row 1) ----
 
 
 CONSTANTS = ("RC_FULL", "RC_PART", "ME", "MU", "IV")
@@ -499,7 +499,7 @@ def rows(h, inputs, matrix):
     for k in range(COMPRESS_ROWS):
         v = e(b"pool-kat-comp" + bytes([k]), 16)
         comp.append({"left": v[:8], "right": v[8:], "output": compress(v[:8], v[8:], h)})
-    # a test pool's constant (PQP-6's derivation; the pool rows' own pi values are clientkeys' derive rows)
+    # a test pool's constant (PQP-0006's derivation; the pool rows' own pi values are clientkeys' derive rows)
     chain_uid, token = bytes([0x76]) * 32, bytes([0x22]) * 20
     pool = e(b"SCAAS-POOL-DOM-V0" + chain_uid + token, 6)
     nf = add_words(pool, 0, 5, h)
@@ -901,7 +901,7 @@ def render(name, root=REPO):
 def check(name, root):
     """the problems of one set's committed outputs"""
     bad = []
-    for v in VARIANTS:  # a stale or missing input first (PQP-119's order is checked, not listed)
+    for v in VARIANTS:  # a stale or missing input first (PQP-0119's order is checked, not listed)
         f = os.path.join(root, f"smartcontracts/vectors/pqz-pool/{name}/hash-{v}.json")
         if has_pool(set_toml(name, root)) and os.path.exists(f):
             with open(f) as h:

@@ -51,7 +51,7 @@ pub struct Token {
     mandates: LookupMap<[u8; 32], Mandate>,
     /// Closed orders `(holder, lane, nonce)` (spec §3.6); never removed.
     orders: LookupMap<(Holder, [u8; 32], u64), OrderClose>,
-    /// `min_nonce` per `(holder, order lane)` (CTR-DEX-10); never removed.
+    /// `min_nonce` per `(holder, order lane)` (CTR-DEX-0010); never removed.
     min_nonces: LookupMap<(Holder, [u8; 32]), u64>,
     /// Relay escrow `(router, pay_ref)` → the held payment (spec §3.8 router steps 2, 6); removed at release / refund.
     held: LookupMap<(AccountId, [u8; 32]), Held>,
@@ -72,7 +72,7 @@ pub enum Event {
     /// A subject account's keys changed (`action`: the key op or `add_key_native`).
     #[event_version("1.0.0")]
     KeyOp { subject: String, action: String },
-    /// CTR-MTX-26: `mtx_pay_meta`'s `meta` (never parsed), before its `payment_settled`; bytes as `0x` ‖ hex.
+    /// CTR-MTX-0026: `mtx_pay_meta`'s `meta` (never parsed), before its `payment_settled`; bytes as `0x` ‖ hex.
     #[event_version("1.0.0")]
     PaymentMeta { pay_ref: String, meta: String },
     /// A value entry with a `pay_ref` (`mtx_pay`, `mtx_pay_meta`, `mtx_execute_transfer` with `pay_ref ≠ 0`).
@@ -121,7 +121,7 @@ pub enum Event {
         lane: String,
         min_nonce: u64,
     },
-    /// CTR-MTX-27: a `relay_fee_<entry>` wrapper's payment settled (`target` = `token` = this token), the call's last log.
+    /// CTR-MTX-0027: a `relay_fee_<entry>` wrapper's payment settled (`target` = `token` = this token), the call's last log.
     #[event_version("1.0.0")]
     RelayFeePaid {
         r#ref: String,

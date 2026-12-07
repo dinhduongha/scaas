@@ -123,7 +123,7 @@ contract AlwaysOne {
     }
 }
 
-/// `mldsa44` / `mldsa65` (CTR-UA-23): ACVP ML-DSA sigVer (pure and internal), the EIP-8051 NIST KATs, the EIP-8355
+/// `mldsa44` / `mldsa65` (CTR-UA-0023): ACVP ML-DSA sigVer (pure and internal), the EIP-8051 NIST KATs, the EIP-8355
 /// cases, the EIP-8051 expanded key, the precompile probe, the SCaaS UA vectors, malformed encodings.
 contract MlDsaTest is PqVectors {
     function test_zetaTable_mldsa() public pure {
@@ -213,7 +213,7 @@ contract MlDsaTest is PqVectors {
         string memory ext = _ext();
         MlHarness h = new MlHarness();
         uint256 n = _cases(ext, "acvp_mldsa");
-        assertEq(n, 90); // 30 per level; ML-DSA-87 since CTR-UA-39 (tgId 5 pure, tgId 12 internal)
+        assertEq(n, 90); // 30 per level; ML-DSA-87 since CTR-UA-0039 (tgId 5 pure, tgId 12 internal)
         for (uint256 i; i < n; ++i) {
             string memory c = _case("acvp_mldsa", i);
             bytes32 set = keccak256(bytes(vm.parseJsonString(ext, string.concat(c, ".set"))));
@@ -375,7 +375,7 @@ contract MlDsaTest is PqVectors {
         }
     }
 
-    /// CTR-UA-39: `mldsa87` through an EIP-8355 precompile (the emulator at the SCaaS testnet's address): the pq_kat.json row
+    /// CTR-UA-0039: `mldsa87` through an EIP-8355 precompile (the emulator at the SCaaS testnet's address): the pq_kat.json row
     /// and each mutation with noble's verdict (the c~ second-word flip among them), and the library's own parameters.
     function test_kat_mldsa87() public {
         vm.pauseGasMetering(); // each emulated precompile call is a full Solidity verify
@@ -390,7 +390,7 @@ contract MlDsaTest is PqVectors {
         assertEq(abi.encode(MlDsa.params87()), abi.encode(p87()));
     }
 
-    /// CTR-UA-39 Q1 as rewritten by the owner 2026-11-15: `mldsa87` has a verifier without a precompile too (none, an empty
+    /// CTR-UA-0039 Q1 as rewritten by the owner 2026-11-15: `mldsa87` has a verifier without a precompile too (none, an empty
     /// account, one that says 1 to everything, a probe of another level: pure Solidity, `PRECOMPILE` 0) and the two-part cache;
     /// with an answering precompile it uses it. The UA row and its mutations through `verifyCached` on the parts.
     function test_mldsa87_withoutPrecompile() public {
@@ -474,7 +474,7 @@ contract MlDsaTest is PqVectors {
         }
     }
 
-    /// Owner 2026-11-15 (CTR-UA-39 Q1, MD-4): the `mldsa87` parts are `Â` rows 0-2, 3-5 and 6-7 ‖ tr ‖ t̂1 (21,504 / 21,504 / 22,592 B),
+    /// Owner 2026-11-15 (CTR-UA-0039 Q1, MD-4): the `mldsa87` parts are `Â` rows 0-2, 3-5 and 6-7 ‖ tr ‖ t̂1 (21,504 / 21,504 / 22,592 B),
     /// each under EIP-170 with its STOP byte, 65,600 B in all; `mldsa65` keeps rows 0-2 | 3-5 ‖ tail (15,360 / 21,568 B), `mldsa44`
     /// one part (20,544 B); `expandedKeyParts` is `PqUA.mldsaParts` (the one count). Each multi-part kind concatenates to
     /// `expandedKey(pk)` byte for byte (the split; the expansion itself against an independent reference in

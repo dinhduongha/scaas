@@ -88,7 +88,7 @@ if not loaded:
 if 'pqz_L' in globals():
     L = pqz_L        # X^d + 1 splits into L factors mod q
 if 'pqz_delta' in globals():
-    DELTA128 = pqz_delta  # root-Hermite target; 1.00366 ~ beta 450 (CTR-PQZ-03) instead of LaZer's 1.0044
+    DELTA128 = pqz_delta  # root-Hermite target; 1.00366 ~ beta 450 (CTR-PQZ-0003) instead of LaZer's 1.0044
 
 
 # default values if no norms are proven
@@ -262,7 +262,7 @@ while True:       # searching for right gamma
 # Find exact values for q, q1 and gamma:
 done = false
 if 'q_fixed' in globals():
-    # PQZ: the proof modulus is the encryption modulus q (pq-zero-knowledge.md CTR-PQZ-09
+    # PQZ: the proof modulus is the encryption modulus q (pq-zero-knowledge.md CTR-PQZ-0009
     # "Proof modulus = q"), not a prime searched near 2^log2q. gamma: the largest
     # even divisor of q - 1 not above the MSIS-derived gamma.
     q = q1 = Integer(q_fixed)

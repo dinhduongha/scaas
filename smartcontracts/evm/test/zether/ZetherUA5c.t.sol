@@ -14,7 +14,7 @@ import {IUALedger} from "../../src/metatx/IUALedger.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 
-/// @notice Plan 5h Task 3b, UA-5c (a)(b) on `NORMAL_ZETHER` (CTR-ZTH-51): the proof-carrying ops through the UA envelope
+/// @notice Plan 5h Task 3b, UA-5c (a)(b) on `NORMAL_ZETHER` (CTR-ZTH-0051): the proof-carrying ops through the UA envelope
 ///         (`uaExecute`, binding tag `SCAAS-ZETHER-UA-ENVELOPE-V1`, the outer fee from the signer's UA balance), a
 ///         proof lifted between the address and the UA envelope fails both ways, the unshield to a `bytes32` UA
 ///         recipient (the statement's recipient word, credited on the UA ledger), and the empty `auth` / `accHint`
@@ -92,7 +92,7 @@ contract ZetherUA5cTest is ZetherFixture {
 
     // ------------------------------------------------------------------ (a) the UA envelope
 
-    /// The binding formula of CTR-ZTH-51, distinct from the address envelope's for the same fields. ua-mtx-merge T4: the
+    /// The binding formula of CTR-ZTH-0051, distinct from the address envelope's for the same fields. ua-mtx-merge T4: the
     /// token's `envelopeBinding` view is this one (R35); the address binding is the client's (`_addrBinding`).
     function test_uaEnvelopeBinding_formula() public view {
         MetaTxLib.UAMetaTransaction memory m = _uam(bob, "");
@@ -193,7 +193,7 @@ contract ZetherUA5cTest is ZetherFixture {
         tok.mtxConfidentialTransferSingle(_zSingle(t.payload, _none()), t.proof); // the same proof as a direct call
     }
 
-    /// The multi-recipient forms and the unshield join the UA allowlist too (CTR-ZTH-51); the unshield here pays a
+    /// The multi-recipient forms and the unshield join the UA allowlist too (CTR-ZTH-0051); the unshield here pays a
     /// derived UA (b).
     function test_uaEnvelope_multiAndUnshieldToUA() public {
         MetaTxLib.UAMetaTransaction memory m = _uam(bob, "");

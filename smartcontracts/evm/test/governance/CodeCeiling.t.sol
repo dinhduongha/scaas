@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 
-/// @notice The ceiling that lets every kind build (CTR-GOV-19, GD-4). forge 1.8.5 applies no code size limit in tests
+/// @notice The ceiling that lets every kind build (CTR-GOV-0019, GD-4). forge 1.8.5 applies no code size limit in tests
 ///         (measured: 131,073 B deploys), so every kind above 64 KiB runs in forge as it is; `code_size_limit = 131072` in
 ///         `foundry.toml` would make every suite whose test contract's init code exceeds 2 x 131,072 B fail `setUp` (this
 ///         one: 423,447 B), so it is not set and the 131,072 B ceiling is held by `scripts/size_gate.py` and by the chain.

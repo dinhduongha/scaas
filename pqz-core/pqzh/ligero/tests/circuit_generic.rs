@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Ligero generic over the circuit (pqz-pool L0 Task 7, PQP-52): PQZH's proofs unchanged byte for byte through the
+//! Ligero generic over the circuit (pqz-pool L0 Task 7, PQP-0052): PQZH's proofs unchanged byte for byte through the
 //! generic path, the pool's transcript seed, and the length as the generic verifier's first check. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 mod common;

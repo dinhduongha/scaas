@@ -151,7 +151,7 @@ abstract contract MandateFixture is V2Fixture {
     }
 }
 
-/// CTR-ACC-06, CTR-ACC-07 on `UAMetaTxBase` (ua-mtx-merge Q6): every limit of a delegated payment, the epoch-bound signed
+/// CTR-ACC-0006, CTR-ACC-0007 on `UAMetaTxBase` (ua-mtx-merge Q6): every limit of a delegated payment, the epoch-bound signed
 /// revoke, the owner's calls, the named entries and their lanes, the allowlist; ported from the built tests
 /// (`legacy/p4/test/MandateWallet.t.sol`, then `legacy/ua-mtx-merge/test/wallet/MandateWallet.t.sol`).
 contract MandateWalletTest is MandateFixture {
@@ -345,7 +345,7 @@ contract MandateWalletTest is MandateFixture {
         w.mtxPayUnderMandate(e, address(t), _id(npp), 10, _ref(keccak256("old")), 1, a, _meta(keccak256("old")));
     }
 
-    // ------------------------------------------------------------------ revocation (CTR-ACC-07)
+    // ------------------------------------------------------------------ revocation (CTR-ACC-0007)
 
     function _revokeSig(uint64 ep) internal view returns (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory a) {
         e.from = _id(delegate);
@@ -407,7 +407,7 @@ contract MandateWalletTest is MandateFixture {
         w.mtxDelegateRevoke(e, address(t), 1, a);
     }
 
-    /// The replay CTR-ACC-07 closes: a public revoke signature cannot delete a mandate the owner re-established.
+    /// The replay CTR-ACC-0007 closes: a public revoke signature cannot delete a mandate the owner re-established.
     function test_revoke_signature_is_bound_to_its_epoch() public {
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory a) = _revokeSig(1);
         (MetaTxLib.UAMetaTransaction memory m, IUARegistry.UASig memory ga) = _revokeM(1);
@@ -620,7 +620,7 @@ contract MandateWalletTest is MandateFixture {
     function test_owner_still_pays_manually_through_meta_tx() public {
         bytes32 ref = keccak256("manual");
         MetaTxLib.UAMetaTransfer memory x = _tr(address(w), npp, 50, ref, t.payLane(ref), RR);
-        // the owner signs the token's `UAMetaTransfer` nested in ERC-7739 `TypedDataSign` (CTR-ACC-02)
+        // the owner signs the token's `UAMetaTransfer` nested in ERC-7739 `TypedDataSign` (CTR-ACC-0002)
         bytes memory sig = _sig7739(OWNER_PK, x);
         vm.prank(relayer);
         t.mtxExecuteTransfer(x, _nativeSig(sig));
@@ -656,7 +656,7 @@ contract MandateWalletTest is MandateFixture {
         }
     }
 
-    // ------------------------------------------------------------------ the base (CTR-MTX-19/21/22, MT-4)
+    // ------------------------------------------------------------------ the base (CTR-MTX-0019/0021/0022, MT-4)
 
     function test_allowlistPinned() public view {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = w.mtxSelectors();
@@ -772,7 +772,7 @@ contract MandateWalletTest is MandateFixture {
     }
 }
 
-/// NET-HED-03 through `IS_HEDERA` (ua-mtx-merge T3b): any native signer without code and a 64-byte signature (an
+/// NET-HED-0003 through `IS_HEDERA` (ua-mtx-merge T3b): any native signer without code and a 64-byte signature (an
 /// ED25519 owner or delegate) goes through HIP-632 over the entry's digest and lane, on every entry; the delegate may be
 /// ECDSA or ED25519; a signer with code never takes HIP-632; ERC-1271 for the owner stays ECDSA.
 contract HederaMandateWalletTest is MandateFixture {

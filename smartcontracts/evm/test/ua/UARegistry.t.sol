@@ -621,7 +621,7 @@ contract UARegistryTest is UARegistryBase {
         s[1].sig = _sig(_key(0x0100), UAKinds.uaMessage(f.kinds[1], UAKinds.PURPOSE_MEMBER, md));
         _expectUnauthorized(ua, UAKinds.PURPOSE_METATX, DIGEST, _msigAuth(d, s));
         // no MemberSig carries key data: a native member's (R12), and a registered member's — not even its own key, the
-        // registry reads it from the member's record (CTR-UA-33)
+        // registry reads it from the member's record (CTR-UA-0033)
         for (uint256 i; i < 4; ++i) {
             s = _sigs(d, f, md, i == 3 ? 0x9 : 0x7);
             for (uint256 j; j < s.length; ++j) {
@@ -861,7 +861,7 @@ contract UARegistryTest is UARegistryBase {
         _expectUnauthorizedOn(rh, hua, UAKinds.PURPOSE_METATX, DIGEST, sig);
     }
 
-    /// CTR-UA-24 as amended by owner ruling D1 (2026-10-30, "an EOA must really sign, no delegation"): a 7702-delegated
+    /// CTR-UA-0024 as amended by owner ruling D1 (2026-10-30, "an EOA must really sign, no delegation"): a 7702-delegated
     /// EOA signs with its base key only; the delegate's 1271 is never asked, even for a signature it accepts.
     function test_T_AUTH_3_eip7702() public {
         address eoa = vm.addr(PK_A);

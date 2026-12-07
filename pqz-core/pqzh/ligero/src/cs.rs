@@ -7,7 +7,7 @@
 //!   R_REG  pk = A s + e
 //!   R_TX   rows 1-7: pk_f = A s_f + e_f; u = A^T r + e1; v_x = pk_x^T r + e2_x + Delta digit_x (x = t, f, a; digits
 //!          d, d', d); u_T^T s_f + Delta M + e_T = v_T; M_i + c_{i-1} - d'_i - d_i - 16 c_i = fee_i, c_15 = 0
-//!   R_TX0  R_TX without the auditor (CTR-PQZ-24, plan D8): rows 1-4, 6, 7, legs t and f only (no pk_a, v_a, e2_a)
+//!   R_TX0  R_TX without the auditor (CTR-PQZ-0024, plan D8): rows 1-4, 6, 7, legs t and f only (no pk_a, v_a, e2_a)
 //!   R_BURN R_TX rows 1, 2, 4, 6, 7 with d public (one leg: pk_f, v_f, e2_f, d')
 //!   R_DS   u = A^T r + e1; pk^T r + e2 = v - Delta d (k < 16)
 //!   R_DR   pk = A s + e; u^T s + e' = v - Delta d (k < 16), e' + 2^(EBITS-1) in EBITS bits (n2048-kmax1024: + 2^24 in 25)
@@ -21,8 +21,8 @@
 //! BETA_2 = 64 for e2) and the bit ranges of the parameter set (M_i < 2^MBITS, c_i + 64 < 2^CBITS, e_T + 2^(EBITS-1) <
 //! 2^EBITS: n2048-kmax1024 14 / 11 / 25, n2304-kmax4096 16 / 13 / 27; `crate::set`). R_TXM
 //! bounds every e2 vector by 64 (legs, v_f, auditor copies), as R_TX's legs: the owner's rule for op 7 (2026-10-15,
-//! decisions.md CTR-PQZ-03, pre-review X-1; the plan's first draft had one block bound 64 sqrt(M), which this implies).
-//! Honest encryptions (CTR-PQZ-19 resamples each e2 to <= 64) meet it.
+//! decisions.md CTR-PQZ-0003, pre-review X-1; the plan's first draft had one block bound 64 sqrt(M), which this implies).
+//! Honest encryptions (CTR-PQZ-0019 resamples each e2 to <= 64) meet it.
 //!
 //! Layout (§3.3). Rows have l slots. A big group (N = k d values of one short vector, n2048-kmax1024 2048) has value rows, slot-aligned square
 //! rows and one row per bit of x + off (off = 2^(bits-1)); the bit decomposition covers every slot of the group's rows
@@ -216,7 +216,7 @@ impl Layout {
                 Rel::Form(Form::DiscloseReceiver | Form::DiscloseAuditor) => {
                     (se.to_vec(), [vec![et], sl.to_vec()].concat(), 1)
                 }
-                // K3-4: the split transfer is PQZL_SPLIT_ID's (PQZL only, OFFCHAIN tokens); form_of never yields it and
+                // K3-0004: the split transfer is PQZL_SPLIT_ID's (PQZL only, OFFCHAIN tokens); form_of never yields it and
                 // pqz-stmt refuses it under PQZH_ID
                 Rel::Form(Form::TransferSplit | Form::TransferSplit0) => {
                     panic!("PQZH has no split transfer (K3-4)")
@@ -593,7 +593,7 @@ fn l2(v: &[i64]) -> i64 {
 
 // Review P-B: the honest prover's checks run on secret values, so each is a 0 / 1 (or nonzero) word without a branch,
 // OR-ed into one verdict per error, declassified there (`ct::verdict`: the error goes to the prover's caller, the key
-// holder; ARCH-POS-13 keeps it there, `crate::prove`).
+// holder; ARCH-POS-0013 keeps it there, `crate::prove`).
 
 /// The one error of every prover failure that depends on a decryption under the witness's key (review 3w u2-3): a
 /// debit whose balance T does not decrypt to digits, carries and e_T in range, and R_DR whose ciphertext is not an

@@ -1,4 +1,4 @@
-// CTR-MTX-26 (pay-meta-tax spec §3, T41; plan T83, owner 2026-11-09): `PayMeta {salt, payNo, save, schema, body}`, the last
+// CTR-MTX-0026 (pay-meta-tax spec §3, T41; plan T83, owner 2026-11-09): `PayMeta {salt, payNo, save, schema, body}`, the last
 // parameter of every pay entry, and its commitment under `scaas.pay.meta.v3`; `payNo` 32 bytes (recommended a right-aligned
 // UUIDv7). `paymeta.json` and `payrecords.json` are written by forge (test/metatx/PayMeta.t.sol, PayRecords.t.sol); clientkeys
 // rebuilds every row, the bodies from named fields, and the pay entries' calldata. The non-EVM families read the old file

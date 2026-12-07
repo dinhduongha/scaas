@@ -4,7 +4,7 @@
 **Scope:**
 - `smartcontracts/evm/src/zether/` (all 14 files): [`ZetherSafety.sol`](smartcontracts/evm/src/zether/ZetherSafety.sol), [`ZetherTypes.sol`](smartcontracts/evm/src/zether/ZetherTypes.sol), [`IZetherVerifier.sol`](smartcontracts/evm/src/zether/IZetherVerifier.sol), [`ITransferDisclosure.sol`](smartcontracts/evm/src/zether/ITransferDisclosure.sol), [`IZetherToken.sol`](smartcontracts/evm/src/zether/IZetherToken.sol), [`ZetherCurves.sol`](smartcontracts/evm/src/zether/ZetherCurves.sol), [`ZetherTranscript.sol`](smartcontracts/evm/src/zether/ZetherTranscript.sol), [`ZetherStatements.sol`](smartcontracts/evm/src/zether/ZetherStatements.sol), [`ZetherVerifier.sol`](smartcontracts/evm/src/zether/ZetherVerifier.sol), [`ZetherLib.sol`](smartcontracts/evm/src/zether/ZetherLib.sol), [`ZetherLayer.sol`](smartcontracts/evm/src/zether/ZetherLayer.sol), [`NoUnderlyingZetherToken.sol`](smartcontracts/evm/src/zether/NoUnderlyingZetherToken.sol), [`UnderlyingZetherToken.sol`](smartcontracts/evm/src/zether/UnderlyingZetherToken.sol), [`ZetherDisclosure.sol`](smartcontracts/evm/src/zether/ZetherDisclosure.sol)
 - `smartcontracts/evm/src/common/` (2 files): [`Bls12381.sol`](smartcontracts/evm/src/common/Bls12381.sol), [`HashToCurve.sol`](smartcontracts/evm/src/common/HashToCurve.sol)
-- **Specifications & Decisions:** [`docs/contracts/zether.md`](docs/contracts/zether.md), [`docs/decisions.md`](docs/decisions.md) (CTR-ZTH-01 through CTR-ZTH-51).
+- **Specifications & Decisions:** [`docs/contracts/zether.md`](docs/contracts/zether.md), [`docs/decisions.md`](docs/decisions.md) (CTR-ZTH-0001 through CTR-ZTH-0051).
 
 ---
 

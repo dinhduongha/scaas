@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The precompile's pool path (pqz-pool L1 Task 22; PQP-50, PQP-51, PQP-119): ops 8-12 and 14 through `verify_input`'s
+//! The precompile's pool path (pqz-pool L1 Task 22; PQP-0050, PQP-0051, PQP-0119): ops 8-12 and 14 through `verify_input`'s
 //! pre-checks (the `opTag` belongs to the op, the id is one of this set's pool ids, the length is the variant's, every
 //! field word `< q`, `1 <= len(proof) <= MAX_PROOF_PQZH`), then the one pool verify; op 13 exactly `u8(13) ‖ be32(0)`
 //! answers the pool self-test digest. Ops 1-7 refuse a pool id, ops 8-12 and 14 every other id. Each negative has its
@@ -186,7 +186,7 @@ fn forced_circuit_refused() {
     }
 }
 
-/// PQP-53: the variants that share `(op, stmtLen)` each answer `…01` with their own proof. Where the set stores no
+/// PQP-0053: the variants that share `(op, stmtLen)` each answer `…01` with their own proof. Where the set stores no
 /// such pair (n2048-kmax1024, n2560-kmax16384 store 14 proofs, review cx L-2 = E-6), the test proves
 /// `RAGEQUIT-PUB A0C1L0U0 mds` (honest fixture), the length of the stored `RAGEQUIT-PUB A0C0L0U0 mds`.
 #[test]
@@ -233,7 +233,7 @@ fn shared_length_pairs_positive() {
     }
 }
 
-/// the pre-checks (PQP-50), each the decoder's own refusal
+/// the pre-checks (PQP-0050), each the decoder's own refusal
 #[test]
 fn tag_of_other_op() {
     if !HAS_POOL {
@@ -320,7 +320,7 @@ fn json_str<'a>(s: &'a str, key: &str) -> &'a str {
     &s[at..at + s[at..].find('"').unwrap()]
 }
 
-/// op 13 (PQP-51): exactly `[13, 0, 0, 0, 0]` answers selftest.json's digest; one byte more or another length `…00`
+/// op 13 (PQP-0051): exactly `[13, 0, 0, 0, 0]` answers selftest.json's digest; one byte more or another length `…00`
 #[test]
 fn selftest_exact_input() {
     if !HAS_POOL {
@@ -361,7 +361,7 @@ fn n2816_pool_ops_zero() {
     assert_eq!(answer(&[13, 0, 0, 0, 0]), INVALID);
 }
 
-/// PQP-119 kind (a): every negatives.json byte mutation answers `…00` through the precompile
+/// PQP-0119 kind (a): every negatives.json byte mutation answers `…00` through the precompile
 #[test]
 fn negatives_answer_zero() {
     if !HAS_POOL {

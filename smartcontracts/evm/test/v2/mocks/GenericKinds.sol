@@ -57,7 +57,7 @@ abstract contract GenericKindBase {
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external pure {}
 
-    /// No body module (CTR-TOK-30: every class's release answers `modules()`; an empty list is allowed).
+    /// No body module (CTR-TOK-0030: every class's release answers `modules()`; an empty list is allowed).
     function modules() external view virtual returns (address[] memory) {}
 
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory) {
@@ -128,7 +128,7 @@ contract BadKind is GenericKindBase, INoteKind {
     uint8 internal constant OTHER_CHAIN_AFTER_INIT = 15;
     uint8 internal constant NESTED = 16;
     uint8 internal constant OTHER_VERSION_AFTER_INIT = 17;
-    // modes of the body-module check at release deployment (CTR-TOK-30, owner 2026-11-10)
+    // modes of the body-module check at release deployment (CTR-TOK-0030, owner 2026-11-10)
     uint8 internal constant FOREIGN_MODULE = 18;
     uint8 internal constant NO_MODULES = 19;
     /// The module `FOREIGN_MODULE` names (a test gives it code and pins it in the env, or not).

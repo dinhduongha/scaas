@@ -480,7 +480,7 @@ impl MatrixTransport for Http {
 }
 
 /// A client that serves only a room's last `n` events from its history (the server's retention reached: no page before),
-/// every other call the inner client's (CLI-PQC-14's long chain).
+/// every other call the inner client's (CLI-PQC-0014's long chain).
 pub struct LastN {
     pub inner: std::sync::Arc<Http>,
     pub n: usize,

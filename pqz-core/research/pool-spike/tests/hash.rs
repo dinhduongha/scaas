@@ -103,7 +103,7 @@ fn nullifier_is_the_creators_to_compute() {
     assert_ne!(a.nf(&p, 7), b.nf(&p, 7));
 }
 
-/// hash review F-9: the frontier insert refuses index 2^32 (PQP-7 `TreeFull()`); 2^32 - 1, the last leaf, is accepted
+/// hash review F-9: the frontier insert refuses index 2^32 (PQP-0007 `TreeFull()`); 2^32 - 1, the last leaf, is accepted
 #[test]
 fn tree_full_at_depth_32() {
     use pool_spike::hash::{insert_frontier, zeros, TreeFull, DEPTH};

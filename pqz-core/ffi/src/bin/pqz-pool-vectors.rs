@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! pqz-pool-vectors (pqz-pool L0 Task 18, PQP-119): the pool vector stages written by pqz-core, at this build's set
+//! pqz-pool-vectors (pqz-pool L0 Task 18, PQP-0119): the pool vector stages written by pqz-core, at this build's set
 //! (pqz-ffi feature `set-<set>`). Stage `notes` writes `<dir>/<set>/notes.json` from the reference hash
 //! (`pqzh_ligero::pool`) and ring (`ring::encrypt`) under fixed test secrets (each the 8 words `expand(<name>, 8)` of
 //! its name, `pool::fixture::w8`): the key chain `ask → ak → o → a_k` with two addresses of one key set, precommitments,
@@ -148,7 +148,7 @@ fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 11]) {
     let pi2 = h::pool_dom(&CHAIN, &TOKEN2);
     let (ask, nk, nk2, d1, d2) = (w8("ask"), w8("nk"), w8("nk2"), w8("d_k"), w8("d_k2"));
     let (rho, rho_b) = (w8("rho"), w8("rho_b"));
-    // the key chain (PQP-11): two addresses of one key set
+    // the key chain (PQP-0011): two addresses of one key set
     let ak = h::sponge(m, h::TAG_SPEND, &z6, &ask);
     let o = h::tcompress(m, h::TAG_IVK, &z6, &ak, &nk);
     let a1 = h::tcompress(m, h::TAG_ADDR, &z6, &o, &d1);
@@ -336,25 +336,25 @@ fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 11]) {
     ]));
 }
 
-/// a digest as `PqzPoolDigest` (PQP-8): `w0 = e0 << 192 | … | e3`, `w1` the same for `e4 … e7`, 0x 32-byte words
+/// a digest as `PqzPoolDigest` (PQP-0008): `w0 = e0 << 192 | … | e3`, `w1` the same for `e4 … e7`, 0x 32-byte words
 fn digest(x: &[u64; 8]) -> String {
     let w = |h: &[u64]| hex(&h.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>());
     format!("{{\"w0\":\"{}\",\"w1\":\"{}\"}}", w(&x[..4]), w(&x[4..]))
 }
 
-/// `vMemo`'s digest: lanes 0 and 1 the memo, lanes 2-7 zero (PQP-26, Fable re-review R-7)
+/// `vMemo`'s digest: lanes 0 and 1 the memo, lanes 2-7 zero (PQP-0026, Fable re-review R-7)
 fn memo_digest(m: &[u64; 2]) -> String {
     digest(&[m[0], m[1], 0, 0, 0, 0, 0, 0])
 }
 
-/// the struct's `bytes16 salt` whose two statement words are `SALT` (PQP-8: `be64(salt[0:8]) mod q`, `be64(salt[8:16])
+/// the struct's `bytes16 salt` whose two statement words are `SALT` (PQP-0008: `be64(salt[0:8]) mod q`, `be64(salt[8:16])
 /// mod q`; each half of `SALT16` above `q`, L0 review Fable X-1)
 fn salt16() -> String {
     hex(&SALT16)
 }
 
 /// the honest fixture of every variant (pool::fixture::honest, the proofs stage's statements): the statement's digest
-/// and amount words by the name of the entry struct's field each fills (PQP-109), for clientkeys' `ctx` rows (Task 19,
+/// and amount words by the name of the entry struct's field each fills (PQP-0109), for clientkeys' `ctx` rows (Task 19,
 /// controller call A); no ciphertext or key
 fn fixture_rows() -> Vec<String> {
     let mut rows = Vec::new();
@@ -432,7 +432,7 @@ fn fixture_rows() -> Vec<String> {
                 Body::Link(l) => {
                     r.push(("linkCommit", digest(&l.link_commit)));
                     r.push(("depositNo", N_DEP.to_string()));
-                    // the link ciphertext `PqzPoolLink { bytes u; bytes v; }` (PQP-29: 8N + 128 bytes, the statement's
+                    // the link ciphertext `PqzPoolLink { bytes u; bytes v; }` (PQP-0029: 8N + 128 bytes, the statement's
                     // be64 words), for clientkeys' `linkHash = keccak256(abi.encode(link))` (L0+L1 review cx V-1)
                     let be = |w: &[u64]| {
                         hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>())
@@ -448,7 +448,7 @@ fn fixture_rows() -> Vec<String> {
 }
 
 /// notes.json's text (inputs from `dir`)
-/// the step-1 ciphertext (PQP-20): VALUE's digits under the chain's `pk_pool` (`key`, canonical), the op-8 fixture's
+/// the step-1 ciphertext (PQP-0020): VALUE's digits under the chain's `pk_pool` (`key`, canonical), the op-8 fixture's
 /// r, e1, e2
 fn step1_ct(key: &[u64]) -> (Vec<Poly>, Vec<Poly>) {
     let pk = polys(&key.iter().map(|&c| centre(c)).collect::<Vec<_>>());
@@ -472,7 +472,7 @@ fn notes(dir: &Path) -> Result<String, String> {
         inputs.push(format!("\"{f}\":\"{}\"", sha256(&read(f)?)));
     }
     let derive = String::from_utf8(read("derive.json")?).map_err(|_| "derive.json: not UTF-8")?;
-    // the chain's pk_pool (PQP-5)
+    // the chain's pk_pool (PQP-0005)
     let seed = sink_seed(&CHAIN);
     let key: Vec<u64> = h::expand(&seed, N).iter().map(|f| f.0).collect();
     derive_agrees(&derive, &h::pool_dom(&CHAIN, &TOKEN), &kk(&key))?;
@@ -651,7 +651,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             let fl = flags_name(f);
             let mut x = honest(n, f, m);
             x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
-            // op 8 (L0 review group 10; PQP-5): the chain's sink key and notes.json's step-1 ciphertext under it
+            // op 8 (L0 review group 10; PQP-0005): the chain's sink key and notes.json's step-1 ciphertext under it
             if let Body::NoteIn(b) = &x.stmt.body {
                 let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
                     .iter()
@@ -730,7 +730,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
                         "the self-test's invalid statement: not canonical, or accepted".into(),
                     );
                 }
-                // op 13's results (PQP-51): the valid pair verifies, the flipped one does not, MDS first
+                // op 13's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
                 self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
                 self_res.push(false);
                 for (valid, s) in [(true, &st), (false, &bad)] {
@@ -820,7 +820,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             &pf,
         ));
     }
-    // cheat.json (n2304-kmax4096 only, PQP-119): every case of the relation tests' cheats, refused by the verifier
+    // cheat.json (n2304-kmax4096 only, PQP-0119): every case of the relation tests' cheats, refused by the verifier
     if SET == "n2304-kmax4096" {
         let p = pqzh_ligero::Params::proven();
         let mut crow = Vec::new();
@@ -884,7 +884,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         "max-proof-len.json".into(),
         doc(head("max-proof-len"), vec![section("rows", &maxes)]),
     ));
-    // op 13's digest (PQP-51, Task 21): pool_kat ‖ the two pool ids ‖ the four results, as selftest::pool_digest
+    // op 13's digest (PQP-0051, Task 21): pool_kat ‖ the two pool ids ‖ the four results, as selftest::pool_digest
     let results: [bool; 4] = self_res
         .try_into()
         .map_err(|_| "selftest: not one pair per pool id".to_string())?;
@@ -911,7 +911,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             ],
         ),
     ));
-    // negatives.json (PQP-119 kind (a)): named byte mutations of every positive that stores its proof
+    // negatives.json (PQP-0119 kind (a)): named byte mutations of every positive that stores its proof
     let mut nrows = Vec::new();
     for (n, fl, mname, op, st, pf) in &pos {
         for (what, edits) in mutations(*op, st, pf) {
@@ -967,7 +967,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
     Ok(files)
 }
 
-// ------------------------------------------------------------------ step1.json (Task 20d, PQP-20)
+// ------------------------------------------------------------------ step1.json (Task 20d, PQP-0020)
 
 /// one row of a pqz vector file (`"form": "<form>"` up to the next row's `"form"`), as text
 fn pqz_row<'a>(txt: &'a str, form: &str) -> Result<&'a str, String> {
@@ -1028,7 +1028,7 @@ fn op1_enc(pks: &[&[u8]], values: &[u64], seed: &[u8; 32]) -> Vec<u8> {
     out
 }
 
-/// step 1 of a hidden deposit (PQP-20) per op-1 class: the class's op-1 statement row of the set's pqz vectors (pqz_dir)
+/// step 1 of a hidden deposit (PQP-0020) per op-1 class: the class's op-1 statement row of the set's pqz vectors (pqz_dir)
 /// (statement_transfer.json's TRANSFER / TRANSFER0, proof_pqzl_split.json's TRANSFER-SPLIT) with `toUA = POOL_SINK`,
 /// `chainUid` the pool chain's (0x07..07), `pk_t = pk_pool` of that chain, the outputs re-encrypted to it from the row's
 /// seeds, and the `memoHash` word typed.json's fold row 0 (clientkeys: m1, the commitment, the empty delivery); PQZH op 1
@@ -1066,7 +1066,7 @@ fn step1(dir: &Path, typed: &str) -> Result<String, String> {
         let row = pqz_row(&st_t, form)?;
         let aud = form == "TRANSFER";
         let mut st = unhexv(pqz_str(row, "\"stmt_bytes\"", "stmt"));
-        // the fold's m1 is the base row's own memoHash word (PQP-20; L0 review V-5)
+        // the fold's m1 is the base row's own memoHash word (PQP-0020; L0 review V-5)
         if hex(&st[32 * H_MEMO_HASH..32 * H_MEMO_HASH + 32]) != m1 {
             return Err(format!(
                 "step1 {form}: typed.json's fold m1 is not the row's memoHash"
@@ -1211,7 +1211,7 @@ fn step1(dir: &Path, typed: &str) -> Result<String, String> {
     ))
 }
 
-/// one named byte mutation of PQP-119's kind (a), in negative.json's edit vocabulary
+/// one named byte mutation of PQP-0119's kind (a), in negative.json's edit vocabulary
 enum Edit {
     Op(u8),
     StmtSet(usize, Vec<u8>),
@@ -1247,7 +1247,7 @@ impl Edit {
 /// the pool ops, in order
 const POOL_OPS: [u8; 6] = [8, 9, 10, 11, 12, 14];
 
-/// the kind (a) mutations of one positive: dispatch (PQP-119), the pre-checks (PQP-50) and the transcript binding
+/// the kind (a) mutations of one positive: dispatch (PQP-0119), the pre-checks (PQP-0050) and the transcript binding
 fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
     use pqz_stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
     let next = POOL_OPS[(POOL_OPS.iter().position(|&o| o == op).unwrap() + 1) % POOL_OPS.len()];
@@ -1311,7 +1311,7 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
         ),
         e("proof bit flipped", vec![Edit::ProofFlip(pf.len() / 2, 0)]),
     ];
-    // PQP-52's decoder rules, one named row each where the layout carries the field (L0 review Fable V-1, Codex E-15)
+    // PQP-0052's decoder rules, one named row each where the layout carries the field (L0 review Fable V-1, Codex E-15)
     let (n, f) = pqz_stmt::pool::from_op_tag(op, st[..32].try_into().unwrap()).unwrap();
     let mut at = 0;
     let offs: Vec<(&str, usize)> = pqz_stmt::pool::layout(n, f)
@@ -1485,7 +1485,7 @@ fn main() -> ExitCode {
             let mut bad = check(&dir);
             let mut done = vec!["notes.json"];
             // stage proofs: a full --check reads every stage, so typed.json (clientkeys' stage typed) is required; `--check
-            // notes` checks the notes stage alone (L0 review V-6, Fable V-4; PQP-119, controller call 5)
+            // notes` checks the notes stage alone (L0 review V-6, Fable V-4; PQP-0119, controller call 5)
             if only != Some("notes") && !dir.join("typed.json").exists() {
                 bad.push("MISSING typed.json (a full --check reads every stage; `--check notes` the notes stage)".into());
             }

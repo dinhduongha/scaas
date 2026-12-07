@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The wallet module (pqz-core/ffi/wallet-wasm, TODO 3zf; CLI-SGN-51) through its loader src/pqzopenWasm.js: opening.json's rows
+// The wallet module (pqz-core/ffi/wallet-wasm, TODO 3zf; CLI-SGN-0051) through its loader src/pqzopenWasm.js: opening.json's rows
 // rebuilt natively (wallet-wasm/cases.rs) and checked field by field against the vectors, every case's outcome in wasm equal
 // to pqz-ffi's native outcome, the raw ABI's one outcome on malformed frames, the loader's on malformed inputs, and
 // `pqzKeyHandle.check(credit, wallet)` on real credits. Needs the built modules and cases: PQZ_WALLET_DIR (wallet-wasm/run.sh

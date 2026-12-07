@@ -6,9 +6,9 @@ edition = "2021"
 rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
-description = "SCaaS network crate: endpoint lists (ARCH-POS-15), failover and strict-majority reads, bounded transport, the scaas-node client. No keys, no signing (CLI-RPC-01). UNAUDITED."
+description = "SCaaS network crate: endpoint lists (ARCH-POS-0015), failover and strict-majority reads, bounded transport, the scaas-node client. No keys, no signing (CLI-RPC-0001). UNAUDITED."
 
-# docs/clients/scaas-rpc.md (CLI-RPC-01..12), spec docs/superpowers/specs/2026-11-17-scaas-rpc.md §3.
+# docs/clients/scaas-rpc.md (CLI-RPC-0001..0012), spec docs/superpowers/specs/2026-11-17-scaas-rpc.md §3.
 [features]
 default = ["evm", "node-client"]
 evm = ["dep:alloy", "dep:tower"]
@@ -21,12 +21,12 @@ aptos = []
 sui = []
 cosmos = []
 ton = []
-# plan T32's read part (CLI-SDK-32's Change of 2026-11-22): Substrate JSON-RPC, Polkadot Hub's Substrate side and the relay chain
+# plan T32's read part (CLI-SDK-0032's Change of 2026-11-22): Substrate JSON-RPC, Polkadot Hub's Substrate side and the relay chain
 substrate = []
-# SDK plan T36 (decisions CLI-SDK-33 (32)): Esplora REST and Bitcoin Core JSON-RPC reads, the cross-check
+# SDK plan T36 (decisions CLI-SDK-0033 (32)): Esplora REST and Bitcoin Core JSON-RPC reads, the cross-check
 bitcoin = []
 node-client = []
-# chains-arweave plan T19 (T41.arweave): the gateway reader and the bundler uploader (CLI-RPC-13, CLI-RPC-14); the data item's
+# chains-arweave plan T19 (T41.arweave): the gateway reader and the bundler uploader (CLI-RPC-0013, CLI-RPC-0014); the data item's
 # verifying parser and the object's sizes are scaas-ua's (`fam-arweave`, no wallet)
 arweave = ["scaas-ua/fam-arweave"]
 # the node's raw reads (`raw_read`, `raw_read_at`, `connect_shared`); never enabled by the SDK (F15, F23)
@@ -42,7 +42,7 @@ futures = "0.3"
 url = "2"
 web-time = "1"
 zeroize = "1"
-# NODE-GW-02's HMAC of a gateway endpoint (its nonce from the OS, base64url)
+# NODE-GW-0002's HMAC of a gateway endpoint (its nonce from the OS, base64url)
 hmac = "0.13"
 sha2 = "0.11"
 base64 = "0.23"
@@ -66,7 +66,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1"
 
-# wasm32: the fetch backend; `stream` there only (its `bytes_stream` reads a body chunk by chunk, CLI-RPC-07; `chunk()` needs
+# wasm32: the fetch backend; `stream` there only (its `bytes_stream` reads a body chunk by chunk, CLI-RPC-0007; `chunk()` needs
 # none natively), which pulls wasm-streams, pinned exactly (owner 2026-11-23, decisions (169); restated at 0.5.0, the line
 # reqwest 0.13 takes, 2026-11-29)
 [target.'cfg(target_arch = "wasm32")'.dependencies]

@@ -38,22 +38,22 @@ not anonymous: bidder identities are public at commit).
 ## 2. Rules
 
 <a id="deposit-commitment"></a>
-<a id="CTR-TND-01"></a>**CTR-TND-01** — **Deposit and commitment are one signature: the deposit token's own payment
-`MetaTransfer`** ([CTR-MTX-01](metatx.md#CTR-MTX-01)): `to = tender`, `value = minDeposit`, `entryRef = depositRef`,
+<a id="CTR-TND-0001"></a>**CTR-TND-0001** — **Deposit and commitment are one signature: the deposit token's own payment
+`MetaTransfer`** ([CTR-MTX-0001](metatx.md#CTR-MTX-0001)): `to = tender`, `value = minDeposit`, `entryRef = depositRef`,
 fee `NONE`, `MODE_RESTRICT_RELAYER` with `relayer = tender`, `depositRef = keccak256(abi.encode(DEPOSIT_TAG,
 block.chainid, tender, tenderId, commitment))`. Anyone submits `commitBid(tenderId, commitment, proof, t, sig)`; the
 tender recomputes `depositRef`, checks the shape, calls `token.mtxExecuteTransfer(t, sig)`
-([CTR-MTX-23](metatx.md#CTR-MTX-23)) and records the bid. **Transitional (BUILT):** the deposit is the single struct's
+([CTR-MTX-0023](metatx.md#CTR-MTX-0023)) and records the bid. **Transitional (BUILT):** the deposit is the single struct's
 `data = pay(depositRef)` shape through `executeMetaTransaction`. The
 payment reference binds the deposit to this commitment: no tender-level signature, no allowance, and nobody lands the
 deposit outside `commitBid` (every entry point checks the relayer first). Bidders reconcile it as a payment
 (`entryRef = depositRef`). Cost: wallets show "pay 1000 to <tender>" rather than "bid". **Change (2026-11-09, group 3i,
-SPECIFIED):** the deposit is an instance of the service pull ([CTR-MTX-32](metatx.md#CTR-MTX-32)): a `UAMetaTransfer` with a
+SPECIFIED):** the deposit is an instance of the service pull ([CTR-MTX-0032](metatx.md#CTR-MTX-0032)): a `UAMetaTransfer` with a
 `UASig`, and `depositRef` becomes the EIP-712 digest of the tender's `Deposit` operation in the tender's domain. Nothing
 moves: the tender is not built.
 
 <a id="commitment-format"></a>
-<a id="CTR-TND-02"></a>**CTR-TND-02** — **Commitment** `= keccak256(abi.encode(BID_TAG, block.chainid, address(this),
+<a id="CTR-TND-0002"></a>**CTR-TND-0002** — **Commitment** `= keccak256(abi.encode(BID_TAG, block.chainid, address(this),
 tenderId, bidder, price, salt))`, `BID_TAG = keccak256("scaas.tender.bid.v1")`, `DEPOSIT_TAG =
 keccak256("scaas.tender.deposit.v1")`, `price` `uint128` in base units of the price unit named in the tender
 documents, `salt` 32 bytes from a CSPRNG or derived (below). `abi.encode`, never `encodePacked`. Binding chain,
@@ -61,7 +61,7 @@ contract, tender and bidder stops copying a commitment into another tender or on
 new `BID_TAG`.
 
 <a id="reveal-withdraw"></a>
-<a id="CTR-TND-03"></a>**CTR-TND-03** — **Reveal and withdraw are permissionless; no replacement in v1.**
+<a id="CTR-TND-0003"></a>**CTR-TND-0003** — **Reveal and withdraw are permissionless; no replacement in v1.**
 `revealBid(tenderId, bidder, price, salt)` and `withdrawDeposit(tenderId, bidder)` take no signature: the commitment
 binds the bidder, and payouts go only to the destination the rules fix. The tender contract verifies no signature at
 all, every bidder action needs at most the one deposit signature, and any node or keeper can run reveals and refunds. A
@@ -70,7 +70,7 @@ nonce, KAT, a Hedera child — for a small benefit); a v1 bidder who must change
 tender v2 may add `replaceBid`.
 
 <a id="forfeits"></a>
-<a id="CTR-TND-04"></a>**CTR-TND-04** — **Forfeited deposits go to `slashSink`**, fixed at creation, immutable,
+<a id="CTR-TND-0004"></a>**CTR-TND-0004** — **Forfeited deposits go to `slashSink`**, fixed at creation, immutable,
 `∉ {0, tender}`, never a bidder. Client default: the buyer organization's tender-security account; not burned, not
 redistributed. The buyer is the party harmed by a non-reveal; burning only destroys value; redistribution breaks I1.
 This is acceptable **only because every bidder has a commit and reveal path the buyer does not control** (the
@@ -78,14 +78,14 @@ independent path below); otherwise a sponsoring or relaying buyer could withhold
 deposit. If that does not hold, name a neutral sink.
 
 <a id="reserve-tiebreak"></a>
-<a id="CTR-TND-05"></a>**CTR-TND-05** — **Public reserve only.** `[minPrice, maxPrice]` (inclusive, `maxPrice = 0` ⇒
+<a id="CTR-TND-0005"></a>**CTR-TND-0005** — **Public reserve only.** `[minPrice, maxPrice]` (inclusive, `maxPrice = 0` ⇒
 unbounded) is published; a reveal outside it is **invalid** and forfeits. No sealed reserve in v1 (it would be a
 price-informed abort); forfeiting out-of-range reveals closes the "reveal garbage to exit" escape. **Tie-break =
 earliest commit `seq`** (a per-tender counter at commit): deterministic, not manipulable after reveals; commit order is
 decided by submitters and block producers, so a bidder that cares commits through its own path.
 
 <a id="cancel-disqualify"></a>
-<a id="CTR-TND-06"></a>**CTR-TND-06** — **Cancel until `commitDeadline` only**, by the buyer, with a `reasonRef` (a
+<a id="CTR-TND-0006"></a>**CTR-TND-0006** — **Cancel until `commitDeadline` only**, by the buyer, with a `reasonRef` (a
 salted commitment); every deposit then refunds 100 %; prices are still hidden, so a cancel cannot be price-informed.
 `minBidders ≥ 1` valid reveals (disqualified ones included) else `FAILED`: valid revealers refunded, others forfeit.
 **Award window and disqualification** (owner). During reveals the contract keeps the **top `k = maxDisqualifications
@@ -104,8 +104,8 @@ fails due diligence; leader-only, a short window, a public reason, a cap and the
 discretion. A tender that wants no discretion sets `dqWindow = 0`.
 
 <a id="deposit-token"></a>
-<a id="CTR-TND-07"></a>**CTR-TND-07** — **Deposit token** = a token deployed by the chain's one `OpenFactory`
-([CTR-TOK-03](token-wrappers.md#CTR-TOK-03)) as kind `NORMAL` or `WRAPPED` (regulated = flags 5–9)
+<a id="CTR-TND-0007"></a>**CTR-TND-0007** — **Deposit token** = a token deployed by the chain's one `OpenFactory`
+([CTR-TOK-0003](token-wrappers.md#CTR-TOK-0003)) as kind `NORMAL` or `WRAPPED` (regulated = flags 5–9)
 through a **registered, non-deprecated** implementation (unregistered clones have version 0 ⇒
 `implementationOf == 0` ⇒ refused; Zether kinds refused), checked at `createTender`. `versionOf` is decoded with the
 factory's one `TokenKind` enum. **Transitional (BUILT):** two factories exist (`OpenFactory` and the v1 `OpenFactoryV1` with kind `META`, with enums that
@@ -114,7 +114,7 @@ balance delta equals `minDeposit` (redundant for META tokens, kept as defence). 
 an attacker-chosen "token" could fake `mtxExecuteTransfer`. Other tokens are wrapped first.
 
 <a id="windows-bonds"></a>
-<a id="CTR-TND-08"></a>**CTR-TND-08** — **Windows, bonds, no admin.** `revealDeadline − commitDeadline ∈ [1 h, 30 d]`
+<a id="CTR-TND-0008"></a>**CTR-TND-0008** — **Windows, bonds, no admin.** `revealDeadline − commitDeadline ∈ [1 h, 30 d]`
 (client default 24 h); `commitDeadline ≤ createdAt + 365 d`; bond policies `RETURN_ON_AWARD` | `HOLD_UNTIL_RELEASE`:
 under HOLD the winner's deposit is the bond, released by the buyer or by anyone after `bondReleaseTime`
 (`≤ revealDeadline + 730 d`), or claimed by the buyer to `slashSink` before then with a `reasonRef` (a standard
@@ -137,7 +137,7 @@ refuses the chain; there is no storage-guard fallback.
 | Award window | `minBidders` valid reveals else `FAILED`; for `dqWindow` (≤ 7 d) the buyer may disqualify only the current leader, only while a next valid bid exists, with a public `reasonRef`, at most 2 times; buyer settles any time after reveals, anyone after the window; no `awardDeadline` |
 | Deposit token | a registered, non-deprecated tier kind from the one factory; Zether refused; balance delta checked |
 | Windows, bonds, admin | reveal window 1 h–30 d; `RETURN_ON_AWARD` or `HOLD_UNTIL_RELEASE`; one immutable contract per chain, no owner, pause or upgrade; `bidder ≠ buyer` |
-| Families | EVM and Hedera first (same bytecode); others PLANNED ([NET-ALL-18](../networks/README.md#NET-ALL-18)) |
+| Families | EVM and Hedera first (same bytecode); others PLANNED ([NET-ALL-0018](../networks/README.md#NET-ALL-0018)) |
 
 ## 3. Roles and lifecycle
 
@@ -183,7 +183,7 @@ Stored states: `OPEN`, `SETTLED`, `FAILED`, `CANCELLED`; `REVEAL` and `AWARDABLE
 5. Emit `BidCommitted(tenderId, bidder, commitment, seq)`.
 
 The batch/nonce of `m` is the bidder's choice; clients SHOULD use `payLane(depositRef)`, nonce 0 (the pay-lane
-convention, [CTR-MTX-03](metatx.md#CTR-MTX-03)). A commit and a cancel in the same block at `now == commitDeadline`
+convention, [CTR-MTX-0003](metatx.md#CTR-MTX-0003)). A commit and a cancel in the same block at `now == commitDeadline`
 are both valid; their order decides (a cancel after the commit refunds it).
 
 ### 3.2 Reveal, disqualify, settle
@@ -380,7 +380,7 @@ sequenceDiagram
 4. After `commitDeadline`: submit `revealBid` (no signature) through the independent path, or hand `(price, salt)` to
    the portal **and** verify `BidRevealed` before `revealDeadline − margin`, falling back to the independent path. The
    independent path is a namespace other than the portal's: live-call dedupe is per namespace
-   ([NODE-JOB-13](../node/job-api.md#NODE-JOB-13)), so a portal's queued, paused or under-capped copy of the same reveal
+   ([NODE-JOB-0013](../node/job-api.md#NODE-JOB-0013)), so a portal's queued, paused or under-capped copy of the same reveal
    never blocks it. On its own namespace a `409 DUPLICATE_CALL {uid}` names the bidder's own live job: follow it, or
    cancel it (never published) and re-push.
 5. After settlement: the refund arrives through any keeper's `withdrawDeposit`; the bidder books it from
@@ -388,7 +388,7 @@ sequenceDiagram
 
 Gas: bidder steps are relayed `call` jobs, so a bidder needs no native coin **if** its independent path pays gas (its
 own node, or a neutral sponsor). A buyer may additionally sponsor its tender's `commitBid`/`revealBid`/`withdrawDeposit`/
-`settleTender` selectors (a sponsorship policy with `job_kind = call`, [NODE-SPN-01](../node/sponsorship.md#NODE-SPN-01)).
+`settleTender` selectors (a sponsorship policy with `job_kind = call`, [NODE-SPN-0001](../node/sponsorship.md#NODE-SPN-0001)).
 Sponsors size `max_cost_per_tx` for ERC-1271 bidders (gas table below).
 
 Salt generation and backup: a lost salt means a forfeited deposit. Either (a) 32 CSPRNG bytes, with an encrypted
@@ -404,16 +404,16 @@ unless the signer is proven deterministic (passkeys are not). The salt is never 
 |---|---|
 | Node store | a `chain_contract` row (`kind = tender`) registers the tender per chain; admin routes manage it |
 | Node indexer | indexes the tender's events like token events; a namespace receives them when the contract is in its token subset |
-| Node submit | `call` jobs to a registered tender: simulation as usual; no batching; live duplicates in the same namespace refused with the live `uid`; `commitBid` jobs pass the registered-token rule because the inner token is registered. The permissionless selectors `commitBid`, `revealBid`, `withdrawDeposit`, `settleTender` are rows of the call table with target rule `chain_contract.kind = tender`; role-restricted calls (`createTender`, `disqualifyWinner`, bond calls) go through the buyer's own account contract ([NODE-JOB-01](../node/job-api.md#NODE-JOB-01)), so tender jobs are no longer refused with `CALL_TARGET_REFUSED` |
+| Node submit | `call` jobs to a registered tender: simulation as usual; no batching; live duplicates in the same namespace refused with the live `uid`; `commitBid` jobs pass the registered-token rule because the inner token is registered. The permissionless selectors `commitBid`, `revealBid`, `withdrawDeposit`, `settleTender` are rows of the call table with target rule `chain_contract.kind = tender`; role-restricted calls (`createTender`, `disqualifyWinner`, bond calls) go through the buyer's own account contract ([NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001)), so tender jobs are no longer refused with `CALL_TARGET_REFUSED` |
 | Clients | bidder view: compute commitment and salt in the client, sign the deposit intent, reveal reminder at `commitDeadline`; buyer: tender and bid records with the secret fields kept server-side only; handlers for the ten events; the independent-path check before signing |
 
 ## 8. Security
 
 | Threat | Defence |
 |---|---|
-| Copying a commitment to another tender/chain, or pairing a deposit with another commitment | commitment binding ([CTR-TND-02](#CTR-TND-02)); `depositRef` inside the signed `pay` data |
+| Copying a commitment to another tender/chain, or pairing a deposit with another commitment | commitment binding ([CTR-TND-0002](#CTR-TND-0002)); `depositRef` inside the signed `pay` data |
 | Landing the deposit outside `commitBid` (stranded funds) | relayer bound to the tender (I6) |
-| Fake token implementing a no-op `mtxExecuteTransfer` | factory provenance + balance delta ([CTR-TND-07](#CTR-TND-07)) |
+| Fake token implementing a no-op `mtxExecuteTransfer` | factory provenance + balance delta ([CTR-TND-0007](#CTR-TND-0007)) |
 | Fee taken from the deposit intent to the tender (`feeRecipient` unbound ⇒ `msg.sender` = tender) | fee mode `NONE` required |
 | Last-revealer exit after seeing others | possible at the cost of `minDeposit` (forfeit); an out-of-range reveal is also forfeit |
 | Selective reveal by a multi-identity bidder | each unrevealed identity forfeits `minDeposit`; the buyer sizes `minDeposit` ≥ the expected surplus at risk; allowlist |
@@ -424,7 +424,7 @@ unless the signer is proven deterministic (passkeys are not). The salt is never 
 | Buyer cherry-picks the winner by disqualifying | leader only, inside `dqWindow`, cap ≤ 2, public `reasonRef` and event; residual risk below |
 | Buyer seizes deposits with false violation claims | only classes declared at creation; the reason is committed and openable in a dispute; residual risk below |
 | Sybil fills the tender to lock out real bidders | no bid cap; each bid costs `minDeposit` and is refunded only to the bidder |
-| Deposits locked by extreme windows | window caps ([CTR-TND-08](#CTR-TND-08)) |
+| Deposits locked by extreme windows | window caps ([CTR-TND-0008](#CTR-TND-0008)) |
 | Reentrancy via token | registered META code + transient guard + checks-effects-interactions |
 | Censorship near deadlines on a public chain | bidders commit early; reveal window ≥ 1 h floor (24 h default) |
 | Buyer controls inclusion or timestamps (own PoA/private chain) | not defended on chain; the buyer system refuses or warns (buyer flow step 2) |
@@ -488,7 +488,7 @@ probe refuses a chain without EIP-1153.
 | EVM | **SPECIFIED** | this file |
 | Hedera | **SPECIFIED** | the same bytecode on HSCS (no child: the tender checks no signature); deposit token = a Hedera v2 meta token; gas limit tight (HSCS charges ≥ 80 % of the limit); EIP-1153 as for the Hedera token children |
 | Cosmos (CosmWasm) | PLANNED | the contract holds the deposit; commit = the meta token's signed `Relay` op with a `pay` memo = `depositRef`, executed by the tender via submessage; commitment over `(chain_id, contract, tender, bidder, price, salt)` with SHA-256 |
-| Soroban | PLANNED | `require_auth` entries of the bidder for `commit_bid` (the deposit = SCaaS `pay` / `ua_pay` with `pay_ref` = the operation's digest as a sub-invocation in the same auth tree, not a SEP-41 `transfer`; [NET-ALL-85](../networks/README.md#NET-ALL-85)); reveal/withdraw permissionless |
+| Soroban | PLANNED | `require_auth` entries of the bidder for `commit_bid` (the deposit = SCaaS `pay` / `ua_pay` with `pay_ref` = the operation's digest as a sub-invocation in the same auth tree, not a SEP-41 `transfer`; [NET-ALL-0085](../networks/README.md#NET-ALL-0085)); reveal/withdraw permissionless |
 | Sui / Aptos | PLANNED | tender object / resource; the deposit coin moved by the relayer-submitted PTB / entry function under the bidder's signed op; time from `Clock` / `timestamp`; not possible on today's packages (Sui binds the relayer to `ctx.sender()`, Aptos's `relay_pay` is a `package entry fun`): a token change in their rounds (group 3i) |
 | GRAM | PLANNED | async: the deposit arrives as a jetton `transfer_notification` with `(tenderId, commitment)` bound through the operation digest in `pay_ref`, not in `forward_payload` (group 3i); reveal/withdraw are internal messages; bounce handling on refunds |
 | Solana | PLANNED | program + PDA vault per tender; deposit via the token program CPI under the bidder's Ed25519-precompile-verified op |

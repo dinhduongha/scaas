@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CTR-CHAT-27 (spec 2026-11-23-pqchat-treekem §8, §15; C37; fable-r3-6, codex-r3-12; plan T4): the node's whole-set guard of a
+//! CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §8, §15; C37; fable-r3-6, codex-r3-12; plan T4): the node's whole-set guard of a
 //! tree commit and the order it sends the set in. Pure: the hashes, the admission check, what to send next from what is in
 //! state; `crate::submit` reads the state and sends. UNAUDITED.
 //!
 //! A tree commit travels as one `commit` job holding every piece its record signs: the list, the node keys, every path
 //! ciphertext, every Welcome wrap. Before anything is sent each piece must hash to its signed hash and every node key pass the
 //! admission check (C19, C32), else [`TREE_SET_REFUSED`] and zero sends. The set leaves in the order of C37: the whole commit as
-//! one transaction when it fits; else the record, then the list page by page in order (ARCH-POS-33), then the node keys, each
+//! one transaction when it fits; else the record, then the list page by page in order (ARCH-POS-0033), then the node keys, each
 //! final before the next, then the other
 //! ciphertexts and the wraps, and one piece held back (the last ciphertext, else the last wrap) sent alone, last, as the job's
 //! own transaction, once everything else is final. A piece job on its own (`addPathList`, `addPathKeys`, `addPath`, a tree
@@ -117,7 +117,7 @@ pub fn page_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
     )
 }
 
-/// The pages of a list of `n` entries (ARCH-POS-33).
+/// The pages of a list of `n` entries (ARCH-POS-0033).
 pub fn pages_of(n: usize) -> usize {
     n.div_ceil(PATH_PAGE)
 }
@@ -139,7 +139,7 @@ pub fn hash_pages(pages: &[B256]) -> B256 {
     keccak256(pages.iter().flat_map(|h| h.0).collect::<Vec<u8>>())
 }
 
-/// `PqChatTypes.hashPathPages`: a whole list's `ctListHash`, the keccak of its page hashes (ARCH-POS-33).
+/// `PqChatTypes.hashPathPages`: a whole list's `ctListHash`, the keccak of its page hashes (ARCH-POS-0033).
 pub fn list_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
     page_hashes(ct_targets, ct_hashes).map(|p| hash_pages(&p))
 }
@@ -149,7 +149,7 @@ pub fn list_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
 pub struct Set {
     pub eid: B256,
     pub args: Value,
-    /// The list's page hashes (ARCH-POS-33), in order; `ctListHash` is their keccak.
+    /// The list's page hashes (ARCH-POS-0033), in order; `ctListHash` is their keccak.
     pub pages: Vec<B256>,
     pub cts: usize,
     pub keys: usize,
@@ -248,7 +248,7 @@ pub fn whole(args: &Value) -> Result<Set, String> {
     })
 }
 
-/// What of a set is in state at one block; `pages`: the list's pages landed (in order, so a count, ARCH-POS-33); `signed`:
+/// What of a set is in state at one block; `pages`: the list's pages landed (in order, so a count, ARCH-POS-0033); `signed`:
 /// the stored record's `treeHash` and `ctListHash`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Landed {
@@ -288,7 +288,7 @@ impl Landed {
 pub enum Step {
     /// Nothing in state: the whole commit as the job's own transaction when it fits, else [`record_alone`] first.
     Whole,
-    /// Nothing in state and a list of more than one page, which `commit` does not take inline (ARCH-POS-33: the contract
+    /// Nothing in state and a list of more than one page, which `commit` does not take inline (ARCH-POS-0033: the contract
     /// lands an inline list as page 0 and refuses a longer one, `PqChatPathList`): [`record_alone`] first, never the whole.
     Record,
     /// Send these parts (`(entry, args)`) now; the job waits.
@@ -330,7 +330,7 @@ fn wraps_op(s: &Set, a: usize, b: usize) -> Value {
     json!({"epochId": format!("{:#x}", s.eid), "first": a.to_string(), "wraps": arr(&s.args["wraps"])[a..b]})
 }
 
-/// Page `p` of the list (ARCH-POS-33): its entries, its position and every page hash, the job the contract checks it by.
+/// Page `p` of the list (ARCH-POS-0033): its entries, its position and every page hash, the job the contract checks it by.
 fn page_op(s: &Set, p: usize) -> Value {
     let (a, b) = (p * PATH_PAGE, ((p + 1) * PATH_PAGE).min(s.cts));
     let hashes: Vec<String> = s.pages.iter().map(|h| format!("{h:#x}")).collect();
@@ -349,7 +349,7 @@ pub fn record_alone(s: &Set) -> Value {
     json!({"c": s.args["c"], "ctTargets": [], "ctHashes": [], "nodeKeys": [], "cts": [], "wraps": [], "sig": s.args["sig"]})
 }
 
-/// C37: the record, then the list's pages in order (ARCH-POS-33), then the node keys, each final before the next; then the
+/// C37: the record, then the list's pages in order (ARCH-POS-0033), then the node keys, each final before the next; then the
 /// other ciphertexts and the wraps; then the held piece alone once every other piece is final. A part landed but not final
 /// is waited for, never sent again; a page is sent only once the one before it is final.
 pub fn step(s: &Set, latest: &Landed, fin: &Landed) -> Step {
@@ -482,7 +482,7 @@ pub fn piece(
     have.cts.resize(r.cts, false);
     have.wraps.resize(r.wrap_hashes.len(), false);
     match entry {
-        // ARCH-POS-33: one page, as `PqChatTree._landPage` checks it: the page hashes the record's, the page its hash, its
+        // ARCH-POS-0033: one page, as `PqChatTree._landPage` checks it: the page hashes the record's, the page its hash, its
         // position's size; in order, once
         "addPathList" => {
             let n = pages_of(r.cts);
@@ -553,7 +553,7 @@ pub fn piece(
                     r.cts
                 ));
             }
-            // A-4, ARCH-POS-33: a ciphertext before its list page waits for the page (another sender may land it)
+            // A-4, ARCH-POS-0033: a ciphertext before its list page waits for the page (another sender may land it)
             if end > ct_hashes.len() {
                 return Ok(Some(format!(
                     "{TREE_SET_WAITING}: the list page of ciphertext {} is not stored yet",
@@ -771,7 +771,7 @@ pub(crate) mod tests {
     /// ciphertext"; mutant: the node keys sent last).
     #[test]
     fn c37_order_to_the_end() {
-        // ARCH-POS-33: 300 ciphertexts, a list of three pages (128, 128, 44)
+        // ARCH-POS-0033: 300 ciphertexts, a list of three pages (128, 128, 44)
         for (cts, keys, adds) in [
             (5, 3, 2),
             (1, 1, 0),
@@ -958,7 +958,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// ARCH-POS-33: the node's list hash is the contract's, on `tree.json`'s `pagedList` row (300 entries, three pages): each
+    /// ARCH-POS-0033: the node's list hash is the contract's, on `tree.json`'s `pagedList` row (300 entries, three pages): each
     /// page's `PathList` hash, the `ctListHash` their keccak; no entry hashes to `emptyPathList` (`keccak256("")`).
     #[test]
     fn the_list_hash_is_the_pages() {
@@ -1012,7 +1012,7 @@ pub(crate) mod tests {
         a
     }
 
-    /// ARCH-POS-33: a set of three pages is a whole set (positive control), its pages the list's; an entry of the second page
+    /// ARCH-POS-0033: a set of three pages is a whole set (positive control), its pages the list's; an entry of the second page
     /// changed is refused as the list (the record signs only the keccak of the page hashes).
     #[test]
     fn a_paged_set_is_whole() {
@@ -1026,7 +1026,7 @@ pub(crate) mod tests {
         assert!(e.contains("the list does not hash to ctListHash"), "{e}");
     }
 
-    /// ARCH-POS-33, a page job on its own, the contract's `_landPage` rules: a page in order passes; a page whose predecessor
+    /// ARCH-POS-0033, a page job on its own, the contract's `_landPage` rules: a page in order passes; a page whose predecessor
     /// has not landed waits (never sent out of order); a page already landed, past the list, of the wrong size, not its hash,
     /// or under page hashes that are not the record's is refused by name; a ciphertext before its page waits, past `ctCount`
     /// is refused; the last page that completes the record is relayed.

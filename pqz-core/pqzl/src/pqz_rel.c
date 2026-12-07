@@ -14,7 +14,7 @@
  * Rows 1, 2 are R_q-linear equations (quadeqs with no quadratic part); rows 3-7 are Z_q-linear equations
  * on single coefficients: ct(X^-i * (...)) = 0 (tbox evaleqs). Norms: 7 exact l2 proofs, 1 binary proof.
  *
- * R_TX0 = R_TX without the auditor (CTR-PQZ-24: no pk_a / v_a, row 5 skipped; m1 = 162 + Z = 6), op 1 with the
+ * R_TX0 = R_TX without the auditor (CTR-PQZ-0024: no pk_a / v_a, row 5 skipped; m1 = 162 + Z = 6), op 1 with the
  *   74,752-byte statement, the same bit layout as R_TX:
  *   0..35 s_f | 36..71 e_f | 72..107 r | 108..143 e1 | 144 e2_t | 145 e2_f | 146..161 bits
  *   Op 1 is R_TX or R_TX0 by the statement length; the auditorOn header word must be 1 / 0 (P6e plan R6).
@@ -29,7 +29,7 @@
  * R_DR (RECEIVER_X, AUDITOR): pk = A s + e (R_q rows), (u^T s)_i + (e'_i + 2^26) - 2^26 + Delta d_i - v_i = 0
  *   (evaleqs), d public; s1 = 0..35 s | 36..71 e | 72..78 bits (m1 = 79 + Z = 2), e'_i + 2^26: 27i+b.
  */
-#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-0042) */
 #include "lazer.h"
 #include "lnp-tbox.h"
 #include "memory.h"
@@ -796,7 +796,7 @@ build_debit (sys_t *S, txst_t *T, const uint8_t *stmt, rel_t *R)
       acc_zero (acc, nbin);
       for (b = 0; b < 4; b++)
         add_bit (acc, SLOT (H.dp, 4, i, b), DELTA << b);
-      /* v_f under group 0, or on R_TXS / R_TXS0 under the sender's own group 1 (r_f, e1_f): CTR-PQZ-04's row 4' */
+      /* v_f under group 0, or on R_TXS / R_TXS0 under the sender's own group 1 (r_f, e1_f): CTR-PQZ-0004's row 4' */
       evaleq (S, e++, T->pkf, 2 * K + 2 * K * H.split, i, i, (int)H.e2f, acc, -cval (T->vf, i));
       for (j = 0; j < A * M; j++)
         {
@@ -1035,7 +1035,7 @@ set_upsilon (const lnp_tbox_params_struct *P, polyvec_t s1, const unsigned *star
   return 1;
 }
 
-/* Hedged prover seeds (pq-zero-knowledge.md CTR-PQZ-19; P6e D6): ex[0..32) seeds the commitment randomness s2, ex[32..64)
+/* Hedged prover seeds (pq-zero-knowledge.md CTR-PQZ-0019; P6e D6): ex[0..32) seeds the commitment randomness s2, ex[32..64)
    every mask of lnp_tbox_prove; each = SHAKE128(tag || rnd32 || wh || hash0) with tag "SCAAS-PQZ-PROVER-RND-V2" /
    "...-SUB-V2" and wh = SHAKE128("SCAAS-PQZ-PROVER-WIT-V2" || wit)[0..32). A repeated or weak rnd32 for two witnesses
    or two statements still gives unrelated masks (V1 hashed rnd32 alone). Not static: the tests check it directly. */

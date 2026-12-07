@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool relations' cheat witnesses (test-hooks only, never in a production build; PQP-52, Q3). A cheat changes
+//! The pool relations' cheat witnesses (test-hooks only, never in a production build; PQP-0052, Q3). A cheat changes
 //! only a witness value the builder places, never a constraint: the circuit stays the verifier's, so a refused cheat
 //! shows that constraint holds, and the mutant that drops it accepts the same proof. A cheat that a gadget's inputs
 //! already express (a value passed in) has no variant: the test passes the value. UNAUDITED.

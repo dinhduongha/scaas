@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool statements' builder and canonical decoder (core §7, PQP-40, PQP-52; pqz-pool L0 Task 6): a fixture per
+//! The pool statements' builder and canonical decoder (core §7, PQP-0040, PQP-0052; pqz-pool L0 Task 6): a fixture per
 //! `(name, flags)` round-trips at `stmt_len` bytes, and one negative per decoder rule (review P-6), each beside its
 //! positive control. Offsets come from the generated layout (`pool::layout`). UNAUDITED.
 

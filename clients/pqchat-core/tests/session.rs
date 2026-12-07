@@ -410,7 +410,7 @@ async fn removed_member_dropped_and_authors_nothing() {
     );
 }
 
-/// E-1 / D2-8 (the builder): dropping a removed member is a plain rekey (CTR-CHAT-20), so a member who is no admin rekeys after
+/// E-1 / D2-8 (the builder): dropping a removed member is a plain rekey (CTR-CHAT-0020), so a member who is no admin rekeys after
 /// a removal; twin: dropping carol unflagged is a membership change (`NotAdmin`).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_non_admin_drops_a_removed_member() {
@@ -948,7 +948,7 @@ async fn msig_seat_expanded() {
     assert_eq!(code(e), "MembersInvalid");
 }
 
-/// A record whose author is an `msig`: refused before any read (`MsigAuthorPlanned`, CLI-PQC-02).
+/// A record whose author is an `msig`: refused before any read (`MsigAuthorPlanned`, CLI-PQC-0002).
 #[tokio::test(flavor = "multi_thread")]
 async fn msig_author_planned() {
     let _one = ONE.lock().await;
@@ -979,7 +979,7 @@ async fn msig_author_planned() {
     assert_eq!((w.net.reads.lock().unwrap().len(), w.net.writes()), (0, 0));
 }
 
-/// CLI-SDK-36 (owner 2026-11-27): a session, an epoch, a leave and a removal are each built for the review with no signing
+/// CLI-SDK-0036 (owner 2026-11-27): a session, an epoch, a leave and a removal are each built for the review with no signing
 /// call and nothing sent (their quotes asked with the signature empty); a review dropped signs nothing, binds no room and
 /// accepts no session; each confirm makes exactly one signing call. The control of each: its confirmed twin.
 #[tokio::test(flavor = "multi_thread")]

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Four defects of uniffi-bindgen-java 0.4.2's output, fixed after each generation by runs/2026-11-17-scaas-sdk-gen.sh (plan
-T20e2; decisions CLI-SDK-30, T20e2 change). Its config renames cannot reach an item outside the crate root, so a rename cannot.
+T20e2; decisions CLI-SDK-0030, T20e2 change). Its config renames cannot reach an item outside the crate root, so a rename cannot.
 
 1. A tuple variant's object field is closed as `this.` with no name; the record names its components `v1`, `v2`, ….
 2. A variant field named `value` is bound in a converter's `case` over the method's own parameter `value`: bound as `value_`.

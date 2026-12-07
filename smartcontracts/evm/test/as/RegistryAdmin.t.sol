@@ -41,7 +41,7 @@ interface IRegistryAdmin {
     error LengthMismatch();
     error EligibleContractAdminOnly();
     error AdminWrittenSlot(bytes32 account);
-    /// CTR-GOV-27: the constructor's chain word 0; `transferAdmin`'s word not the registry's.
+    /// CTR-GOV-0027: the constructor's chain word 0; `transferAdmin`'s word not the registry's.
     error ChainUidZero();
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     /// `RegulatedLib.init` (spec §5.3, Fable P1-1).
@@ -105,7 +105,7 @@ contract RegistryTestRouter {
 
 /// Shared by the two suites: the registry by CREATE (a refused constructor returns its revert data) and the calls.
 abstract contract RegistryCalls {
-    /// The registries' chain word (CTR-GOV-27) and a sibling's (the same chain id, another word).
+    /// The registries' chain word (CTR-GOV-0027) and a sibling's (the same chain id, another word).
     bytes32 internal constant REG_UID = bytes32(uint256(0x5EC0));
     bytes32 internal constant REG_SIB = bytes32(uint256(0x5EC1));
 
@@ -142,7 +142,7 @@ abstract contract RegistryCalls {
     }
 }
 
-/// `ComplianceRegistry`'s UA admin and its KYC providers (round 3r, CTR-GOV-23; spec §5.1, §5.3, §5.3.1, §8): the constructor
+/// `ComplianceRegistry`'s UA admin and its KYC providers (round 3r, CTR-GOV-0023; spec §5.1, §5.3, §5.3.1, §8): the constructor
 /// (`AdminZero`, `AdminUnreachable`, `RouterNotContract`; any UA, an EOA too), the admin and the router written once, every
 /// admin op `onlyAdmin` (direct as the native id, or the registry's router's `subject()`), the two-step transfer, no
 /// renounce; the KYC provider a UA id, `setCompliance` by the admin (id 0) or an enabled provider (its id), at most 256 rows;
@@ -396,10 +396,10 @@ contract RegistryAdminTest is UARegistryBase, RegistryCalls {
 
     /// The selectors and topics of spec §4.2 / §4.3 (recomputed there with `cast`), on this test's declarations.
     function test_selectorsAreTheSpecs() public pure {
-        assertEq(IRegistryAdmin.setKycProvider.selector, bytes4(0x55939605)); // CTR-GOV-28 (+ chainUid_; was 0x105b99c7)
+        assertEq(IRegistryAdmin.setKycProvider.selector, bytes4(0x55939605)); // CTR-GOV-0028 (+ chainUid_; was 0x105b99c7)
         assertEq(IRegistryAdmin.kycProviderId.selector, bytes4(0x2d4138d7));
         assertEq(IRegistryAdmin.kycProviderEnabled.selector, bytes4(0xbbc8fe54));
-        assertEq(IRegistryAdmin.setCompliance.selector, bytes4(0x2f2e024a)); // CTR-GOV-28 (+ chainUid_; was 0x7fa569a5)
+        assertEq(IRegistryAdmin.setCompliance.selector, bytes4(0x2f2e024a)); // CTR-GOV-0028 (+ chainUid_; was 0x7fa569a5)
         assertEq(IRegistryAdmin.complianceOf.selector, bytes4(0x996ee3f2));
         assertEq(IRegistryAdmin.NotKycProvider.selector, bytes4(0x3f153a68));
         assertEq(IRegistryAdmin.KycProviderZero.selector, bytes4(0x42a1ea7f));
@@ -451,7 +451,7 @@ contract RegistryAdminTest is UARegistryBase, RegistryCalls {
         assertEq(c.chainUid(), REG_UID, "the constructor's chain word");
     }
 
-    /// CTR-GOV-27: the chain word 0 is refused (`ChainUidZero`) after its control (any other word is taken).
+    /// CTR-GOV-0027: the chain word 0 is refused (`ChainUidZero`) after its control (any other word is taken).
     function test_constructor_chainUidZero() public {
         (address a, bytes memory err) = _create(nid(admin), address(0), bytes32(0));
         assertEq(a, address(0));
@@ -460,7 +460,7 @@ contract RegistryAdminTest is UARegistryBase, RegistryCalls {
         assertEq(IRegistryAdmin(a).chainUid(), REG_SIB);
     }
 
-    /// CTR-GOV-27: `transferAdmin` made for a sibling registry (another chain word) is refused by name, directly and through
+    /// CTR-GOV-0027: `transferAdmin` made for a sibling registry (another chain word) is refused by name, directly and through
     /// the router, nothing written; a stranger meets `NotAdmin` first (the admin before the word); the same call with the
     /// registry's own word is the control.
     function test_transferAdmin_siblingWordRefused() public {
@@ -481,7 +481,7 @@ contract RegistryAdminTest is UARegistryBase, RegistryCalls {
         assertEq(c.pendingAdmin(), nid(next));
     }
 
-    /// CTR-GOV-28 (owner 2026-11-13): `setKycProvider` and `setCompliance` made for a sibling registry (another chain word)
+    /// CTR-GOV-0028 (owner 2026-11-13): `setKycProvider` and `setCompliance` made for a sibling registry (another chain word)
     /// are refused by name, nothing written; `setKycProvider` refuses a stranger `NotAdmin` first, `setCompliance` a subject
     /// that is neither the admin nor an enabled provider `NotKycProvider` first (the caller before the word); an enabled
     /// provider's row with a sibling's word is refused too; the old selectors have no entry; the same calls with the
@@ -844,7 +844,7 @@ contract RegistryAdminTest is UARegistryBase, RegistryCalls {
         assertTrue(c.hasFlags(ACC, KYC, 0), "enabled again");
     }
 
-    /// The row rules (owner 2026-11-06, CTR-AS-16): a provider over an admin row `AdminWrittenSlot`; `ELIGIBLE_CONTRACT`
+    /// The row rules (owner 2026-11-06, CTR-AS-0016): a provider over an admin row `AdminWrittenSlot`; `ELIGIBLE_CONTRACT`
     /// only by the admin with `validUntil` max, else `EligibleContractAdminOnly`; lengths checked.
     function test_kycProvider_rowRules() public {
         IRegistryAdmin c = _reg(nid(admin), address(0));

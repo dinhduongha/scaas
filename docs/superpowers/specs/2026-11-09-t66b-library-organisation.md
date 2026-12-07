@@ -13,7 +13,7 @@ measured at `7d653925` (the later commits up to T82 move no size). Measurements:
 at `937b454f`; its tools rerun here at the tip). **Everything cryptographic here is UNAUDITED.** Tags: [measured] a build or a
 forge run of this step; [estimate] arithmetic over measured figures; [inference] follows from the EVM's rules.
 
-**Owner rulings this spec applies, not reopens (2026-11-07, CTR-GOV-19's Change):** every deployed contract, libraries
+**Owner rulings this spec applies, not reopens (2026-11-07, CTR-GOV-0019's Change):** every deployed contract, libraries
 included, fits one transaction of **60 M** on T10's formula, `asked = (regular + state) × 1.05`, EIP-8037 inclusion (regular +
 state within the limit, never a block's `gas_used`), and regular × 1.05 < 2^24; **lever L in its forward form** (every body but
 the ERC-20 core in `DELEGATECALL` body modules, typed stubs and the one guard kept); **per-kind modules and their release cost
@@ -21,7 +21,7 @@ accepted**; **the registry pair rebalanced first** (3g's R4: if both still miss 
 (+0.2 % to +4.8 %) accepted; **lever D deprecated**; the owner's 2026-11-01 ruling of one registry library. The owner's
 suggestions (split `TradeLib`, a payable library, the shared parts on their own, reduce each kind) are evaluated in §7, not taken
 as rulings. Repository rules kept: explicit parameters, every state-changing `mtx*` relayable, no EIP-7702, one rule on every
-chain, nothing deployed upgraded, backup to `legacy/`, chain-neutral releases (CTR-TOK-29, proposed). Names after T82: the relay
+chain, nothing deployed upgraded, backup to `legacy/`, chain-neutral releases (CTR-TOK-0029, proposed). Names after T82: the relay
 fee router is `RelayFeeRouter`, its executor `RelayFeeExecutor`.
 
 ## 1. Step 1: where the tip stands — SPECIFIED (measured inputs)
@@ -82,7 +82,7 @@ waits for its own code-size fork; T66b follows 60 M only.
 - **The size window closes:** no contract above 65,536 B; `_above64KiB` and its pin check leave `size-baseline.json` and
   `scripts/size_gate.py`; `size-baseline.json` rows move old → new with the reason. The gate's stop line becomes T-1's line per
   form, so each contract's row names its form (`release`, `module`, `library`, `plain`): release 35,386 B, module 35,570 B,
-  library 35,694 B, plain by its own fitted line (the registry ≈ 35,286 B), an error above it; T-2's line a notice. CTR-GOV-19's
+  library 35,694 B, plain by its own fitted line (the registry ≈ 35,286 B), an error above it; T-2's line a notice. CTR-GOV-0019's
   ceiling (131,072 B / 262,144 B) stays above everything.
 
 ## 3. The measured map at the tip — SPECIFIED (measured inputs)
@@ -229,10 +229,10 @@ module. Per-kind release gas (token + modules, each transaction ≤ 60 M): ≈ 9
 | **S** PQZ state (5, 13; built as Q2, renamed S by the owner 2026-11-10, group id 8) | pqz | Q's split (the rule below): the PQZ state, the four setters and every `view` / `pure` PQZ entry but `verifyTransferAmount` (32–33) | — | the PQZ libraries |
 | **D** the DEX's admin (owner 2026-11-09) | `SCaaSDex`'s governance | its 22 governance entries | — | `GovernanceLib` |
 
-**Amended (owner 2026-11-10, CTR-TOK-30's Change):** the modules are split by function on every kind, letters A admin, P
+**Amended (owner 2026-11-10, CTR-TOK-0030's Change):** the modules are split by function on every kind, letters A admin, P
 pipeline / pay, T trade, W wrap only, R regulated only, Z Zether, Q PQZ, S the PQZ state (was Q2); kinds 8, 10, 12 rename
 their W to R, kinds 9, 11, 13 split their W into W and R (one more module each: 58 token modules), kinds 5 and 13 rename Q2 to
-S. Built in `script/modules/gen_faces.py` (`R_ENTRIES`, `S_SETTERS`); sizes and deploy gas in CTR-TOK-30's table.
+S. Built in `script/modules/gen_faces.py` (`R_ENTRIES`, `S_SETTERS`); sizes and deploy gas in CTR-TOK-0030's table.
 
 **Modules per kind** after the expected splits: 3 (kind 0), 4 (1, 2, 4, 8, 9), 5 (3, 10), 6 (5, 11), 6–7 (12), 7 (13): 58–59 for
 the twelve kinds; D for the DEX (≈ 5–9 KB [estimate]; the DEX 33,202 B, ≈ 56.3 M, T-2 met). On the normal regulated kinds (8, 10, 12)
@@ -507,7 +507,7 @@ in (rule 4, the gas-neutral form); the registry's 57 M (R4); per-kind modules (a
 | 4.3 | Tests and mutants of §10 | 5–6 |
 | 4.4 | Gates: forge per directory, the four PQZ sets (pass criterion of §10), size gate (per-form rows, `_above64KiB` removed), `size-baseline.json` and the stop line (§2), gas pins old → new, the deploy-gas table of every contract against 60 M; the T65 e2e with kind 13 | 2–2.5 |
 | 4.5 | **Re-measure `ROLL_MAX` at the four sets** after the split: the figures go to the owner, no bound moves without the owner | 0.5 |
-| 4.6 | Docs: a `decisions.md` entry (the body-module rule, proposed CTR-TOK-30; `docs_check.py` reports it unknown today) and CTR-GOV-19's Change (the stop line, the window closed), contracts docs (the entry → module table), the research note's status line, an operator note (module rows in `releases.json`, the deploy order, the relayer's gas share) | 1 |
+| 4.6 | Docs: a `decisions.md` entry (the body-module rule, proposed CTR-TOK-0030; `docs_check.py` reports it unknown today) and CTR-GOV-0019's Change (the stop line, the window closed), contracts docs (the entry → module table), the research note's status line, an operator note (module rows in `releases.json`, the deploy order, the relayer's gas share) | 1 |
 | 5 | **Step 5, the full deploy on the SCaaS testnet** (plan `d2a06143`, `16659cb0`, `56fb0f3b`; after Step 4): chain 7622 through its RPC only (no container, config or port of the live stack changed); the controller confirms with the owner right before the first transaction. First the node's PQZ precompile answers `OP_SELFTEST` for the release's set; then `DeployBase` and every release of the split (kinds 0–13, their modules and libraries, the DEX and D, the registry pair, the factory), each transaction within 60 M asked and the chain's own limits; after it each deployed code hash equals the build's, and a smoke of one relayed transfer, one relay-fee call (`RelayFeeRouter`) and one PQZ op 1; addresses, tx hashes and gas in a runs note (no key, no absolute path) | 1–1.5 |
 | | **Part 3 + part 4 (3.1–4.6)** | **19.5–24** |
 | | **With Step 5** | **20.5–25.5** |

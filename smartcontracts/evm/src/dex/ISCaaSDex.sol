@@ -4,16 +4,16 @@ pragma solidity ^0.8.24;
 import {ITradeToken} from "../trade/ITradeToken.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title The DEX side of `TradeOrder` and `UATradeOrder` (CTR-DEX-16, -17, -11, -03, -24, -18, -22, -08, -20, -21,
+/// @title The DEX side of `TradeOrder` and `UATradeOrder` (CTR-DEX-0016, -0017, -0011, -0003, -0024, -0018, -0022, -0008, -0020, -0021,
 ///        -23, -26): one taker against many makers per settlement, or a plan of orders against AMM routes (the exchange
 ///        path); every leg pulled into the DEX (a SCaaS token's `UATradeOrder` through its `mtxTrade`, an outside
 ///        token's `TradeOrder` through the `DexPuller` against a `DexOrder`), every party, fee share, surplus and refund paid in the same
 ///        call (a derived UA by `transferToUA`), and the DEX's balance of every token unchanged at the end.
 interface ISCaaSDex {
-    /// @notice Written once by `initialize` (CTR-DEX-24). `relayerSharePpm` of every fee goes to the submitter, the
-    ///         rest to `treasury`. `listedOnly`: every exchange target or executor must be listed (CTR-DEX-23).
+    /// @notice Written once by `initialize` (CTR-DEX-0024). `relayerSharePpm` of every fee goes to the submitter, the
+    ///         rest to `treasury`. `listedOnly`: every exchange target or executor must be listed (CTR-DEX-0023).
     ///         `grantDelay`: the admin's two calls (spec §1.6), at most 30 days. `rescueTo`: the `DexPuller`'s rescue
-    ///         destination (spec §6.2), immutable, 0 = `RescueLib.SCAAS_DEV_RESCUE` (CTR-GOV-25); the DEX's own `rescue`
+    ///         destination (spec §6.2), immutable, 0 = `RescueLib.SCAAS_DEV_RESCUE` (CTR-GOV-0025); the DEX's own `rescue`
     ///         sends a stray there too (Fable D P3-5). `features`: the optional bits set at creation, today bit 29
     ///         `CLOSED_MARKETS` (owner 2026-11-12; 0 = open markets; `LISTING` and `FEE_ROUTING` are always set);
     ///         `lockedFeatures`: set bits the admin can never disable.
@@ -29,7 +29,7 @@ interface ISCaaSDex {
     }
 
     /// @notice One order in one settlement; `fill` = its `sellFill` in this call (Path B: the matched part). Tagged
-    ///         (CTR-DEX-26; ua-mtx-merge T6, R12): `shape` 0 = an outside token's `TradeOrder` in `order`, signed as
+    ///         (CTR-DEX-0026; ua-mtx-merge T6, R12): `shape` 0 = an outside token's `TradeOrder` in `order`, signed as
     ///         `DexOrder` in `sig`; 1 = a SCaaS token's `UATradeOrder` in `uaOrder`, authorized in `auth` (a derived
     ///         signer's registry auth, a native id's own signature in `auth.signature`). The members of the other shape
     ///         stay zero; nothing reads them (Appendix X row 20).
@@ -43,7 +43,7 @@ interface ISCaaSDex {
         uint256 fill;
     }
 
-    /// @notice An outside-token order (CTR-DEX-18): the same `TradeOrder`, signed in the DEX's domain as
+    /// @notice An outside-token order (CTR-DEX-0018): the same `TradeOrder`, signed in the DEX's domain as
     ///         `DexOrder(address sellToken,TradeOrder order)`, `order.dex` = this DEX.
     struct DexOrder {
         address sellToken;
@@ -57,9 +57,9 @@ interface ISCaaSDex {
         DexLeg[] makers;
     }
 
-    /// @notice One order on the exchange path (CTR-DEX-20): `sellFill` of its sell token in this call (Path B: the
+    /// @notice One order on the exchange path (CTR-DEX-0020): `sellFill` of its sell token in this call (Path B: the
     ///         matched part), `receiveFill` the floor the submitter commits to; the order gets the floor plus its share
-    ///         of the surplus (CTR-DEX-21).
+    ///         of the surplus (CTR-DEX-0021).
     struct ExchangeLeg {
         address sellToken;
         uint8 shape;
@@ -99,7 +99,7 @@ interface ISCaaSDex {
         address[] extraTokens;
     }
 
-    /// @notice A signed liquidity order and how this call executes it (CTR-DEX-30, spec 2026-11-10-dex-liquidity.md §4.1).
+    /// @notice A signed liquidity order and how this call executes it (CTR-DEX-0030, spec 2026-11-10-dex-liquidity.md §4.1).
     ///         `auth`: a derived signer's registry auth, a native signer's signature in `auth.signature`; `pull[i]` the
     ///         amount of input `i` pulled (`0 < pull[i] <= order.inputs[i].amount`); `positionId` the received position's
     ///         id, 0 iff none is received; `extraTokens` intermediate hop tokens (<= 8, distinct, disjoint from the order's
@@ -129,7 +129,7 @@ interface ISCaaSDex {
         uint256 relayerShare,
         uint256 treasuryShare
     );
-    /// @notice `LegSettled` of a shape-1 leg, every SCaaS leg (CTR-DEX-26, R18): ids, a native signer zero-padded;
+    /// @notice `LegSettled` of a shape-1 leg, every SCaaS leg (CTR-DEX-0026, R18): ids, a native signer zero-padded;
     ///         `destination` is where `received` went. `LegSettled` is an outside leg's.
     event UALegSettled(
         bytes32 indexed ref,
@@ -170,7 +170,7 @@ interface ISCaaSDex {
         uint256 refund,
         uint256 limitReceive
     );
-    /// @notice `ExchangeLegSettled` of a shape-1 leg (CTR-DEX-26).
+    /// @notice `ExchangeLegSettled` of a shape-1 leg (CTR-DEX-0026).
     event UAExchangeLegSettled(
         bytes32 indexed ref,
         bytes32 indexed orderHash,
@@ -193,7 +193,7 @@ interface ISCaaSDex {
     error WrongRelayer(address submitter);
     error DexMismatch(address dex);
     error TokenMismatch();
-    /// @notice Over ids: a native order and its zero-padded id are one party (CTR-DEX-26).
+    /// @notice Over ids: a native order and its zero-padded id are one party (CTR-DEX-0026).
     error SelfTrade(bytes32 from);
     /// @notice A leg tag other than 0 (`TradeOrder`, an outside token) or 1 (`UATradeOrder`, a SCaaS token), or a
     ///         shape-0 leg selling a SCaaS token (R12).
@@ -229,12 +229,12 @@ interface ISCaaSDex {
     error RestoreExceedsPull(bytes32 orderHash);
     error MinNonceNotIncreasing(uint256 current, uint256 requested);
     error MinNonceAboveCap(uint256 requested);
-    /// @notice `SigCheck`'s: the submitter left too little gas for a capped ERC-1271 call (CTR-DEX-08); it reverts the
+    /// @notice `SigCheck`'s: the submitter left too little gas for a capped ERC-1271 call (CTR-DEX-0008); it reverts the
     ///         whole `mtxSettle` or `mtxExchangeBatch`, never only one item. The registry's `UAVerifyGas()` (a UA
-    ///         leg's verify could not get its cap) does the same (CTR-DEX-26).
+    ///         leg's verify could not get its cap) does the same (CTR-DEX-0026).
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
     error UAVerifyGas();
-    /// @notice A path (a) interaction failed (CTR-DEX-20): its position, target and at most 256 bytes of its revert
+    /// @notice A path (a) interaction failed (CTR-DEX-0020): its position, target and at most 256 bytes of its revert
     ///         data, so a target cannot forge `SigCheckGasStarved` / `UAVerifyGas` or return a bomb.
     error InteractionFailed(uint256 index, address target, bytes reason);
     error FillMismatch(uint256 expected, uint256 got);
@@ -243,7 +243,7 @@ interface ISCaaSDex {
     error PriceLimit(bytes32 orderHash);
     error Overfill(bytes32 orderHash);
     error ConservationBroken(address token);
-    /// @notice Exchange path (CTR-DEX-20, -21, -23).
+    /// @notice Exchange path (CTR-DEX-0020, -0021, -0023).
     error NoLegs();
     error TokenNotKnown(address token);
     error ForbiddenTarget(address target);
@@ -252,7 +252,7 @@ interface ISCaaSDex {
     error InsufficientOutput(address token);
     /// @notice A pull took more from the seller than it signed to sell (owner 2026-11-12).
     error SellerOverDebited(bytes32 orderHash);
-    /// @notice Liquidity (CTR-DEX-30, -31): `code` 1 no input or no output, 2 more than eight, 3 a zero, repeated or shared
+    /// @notice Liquidity (CTR-DEX-0030, -0031): `code` 1 no input or no output, 2 more than eight, 3 a zero, repeated or shared
     ///         token or a zero maximum, 4 the position fields disagree, 5 a recipient that is the DEX, its puller, a plan
     ///         token or the manager; 6 is a token's (not exactly one input).
     error LiquidityShape(uint8 code);
@@ -263,7 +263,7 @@ interface ISCaaSDex {
     error PositionNotDelivered(uint256 id);
     error PositionUnreadable(address reader);
 
-    /// @notice A liquidity order executed (CTR-DEX-30 step 9): per input what was pulled and refunded (a refund may exceed
+    /// @notice A liquidity order executed (CTR-DEX-0030 step 9): per input what was pulled and refunded (a refund may exceed
     ///         its pull: fees a position collected), per output what reached the DEX net of the fee and the fee; the
     ///         received position and its liquidity (0, 0 when none).
     event LiquiditySettled(
@@ -285,10 +285,10 @@ interface ISCaaSDex {
     function setMarket(address base, address quote, bool listed, bytes32 chainUid_) external;
     function setFeeSplit(uint32 relayerSharePpm, address treasury, bytes32 chainUid_) external;
     function mtxSettle(Settlement[] calldata s) external returns (bool[] memory ok);
-    /// @notice Outside-token orders (CTR-DEX-18, CTR-DEX-02): closed or bad-signature items are skipped.
+    /// @notice Outside-token orders (CTR-DEX-0018, CTR-DEX-0002): closed or bad-signature items are skipped.
     function mtxCancelOrders(DexOrder[] calldata orders, bytes[] calldata sigs) external;
     function mtxInvalidateNonces(address from, uint256 batch, uint256 newMin, bytes calldata sig) external;
-    /// @notice Exchange path (a): the DEX makes each interaction itself (CTR-DEX-20, -23).
+    /// @notice Exchange path (a): the DEX makes each interaction itself (CTR-DEX-0020, -0023).
     function mtxExchange(ExchangePlan calldata p, Interaction[] calldata interactions) external;
     /// @notice Exchange path (b): the pulled sell fills go to `executor`, which pays the DEX back in its callback.
     function mtxExchangeVia(ExchangePlan calldata p, address executor, bytes calldata data) external;
@@ -310,9 +310,9 @@ interface ISCaaSDex {
     /// @notice Hybrid path (b): `outsideSell` of A goes to `executor`, which must pay at least `outsideFloor` of B to
     ///         the DEX in `exchangeCallback(ref, [A], [outsideSell], [B], [outsideFloor], data)`.
     function mtxHybridVia(HybridPlan calldata p, address executor, bytes calldata data) external;
-    /// @notice Liquidity (CTR-DEX-30): one signed `LiquidityOrder`, atomic: check, snapshot, pull (SCaaS inputs through each
+    /// @notice Liquidity (CTR-DEX-0030): one signed `LiquidityOrder`, atomic: check, snapshot, pull (SCaaS inputs through each
     ///         token's `mtxLiquidityPull`, outside inputs and a given position through the puller), the interactions
-    ///         (CTR-DEX-23), the received position against its listed reader, the outputs at their minima at the DEX after
+    ///         (CTR-DEX-0023), the received position against its listed reader, the outputs at their minima at the DEX after
     ///         the fee and at the recipient, the refunds, conservation. Forwarded to the liquidity module under the guard.
     function mtxLiquidity(LiquidityPlan calldata p, Interaction[] calldata interactions) external;
     /// @notice `h` of a liquidity order in this DEX's domain; no guard (a token's capability check reads it mid-plan).
@@ -327,9 +327,9 @@ interface ISCaaSDex {
     /// @notice Fill state of outside-token orders, kept by the DEX (`h` = the `DexOrder` digest).
     function pulled(bytes32 orderHash) external view returns (uint256);
     function minNonce(address from, uint256 batch) external view returns (uint256);
-    /// @notice The `DexPuller` holders of outside tokens approve (CTR-DEX-22), deployed by `initialize`.
+    /// @notice The `DexPuller` holders of outside tokens approve (CTR-DEX-0022), deployed by `initialize`.
     function puller() external view returns (address);
-    /// @notice Anyone: the DEX's whole balance of `token` to the puller's `rescueTo` (never 0, CTR-GOV-25), the puller's rule
+    /// @notice Anyone: the DEX's whole balance of `token` to the puller's `rescueTo` (never 0, CTR-GOV-0025), the puller's rule
     ///         (Fable D P3-5); under the entry guard, so never inside a running settlement or plan.
     function rescue(address token) external;
 
@@ -346,7 +346,7 @@ interface ISCaaSDex {
     function chainUid() external view returns (bytes32);
 }
 
-/// @notice An executor of `mtxExchangeVia` (CTR-DEX-20 (b)): it has received `amountsOut` of `tokensOut` and must
+/// @notice An executor of `mtxExchangeVia` (CTR-DEX-0020 (b)): it has received `amountsOut` of `tokensOut` and must
 ///         transfer at least `amountsIn` of `tokensIn` (the floors) to the DEX before it returns; anything more is
 ///         surplus for the signers.
 interface IExchangeExecutor {

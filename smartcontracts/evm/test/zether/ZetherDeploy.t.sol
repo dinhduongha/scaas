@@ -51,7 +51,7 @@ contract ZetherDeployTest is Test {
     }
 
     /// The BLS12-381 canonical set in the factory and the JSON, and its two releases (version 1; the bn254 line is in
-    /// `legacy/ua6/`, CTR-ZTH-32); returns its transfer verifier.
+    /// `legacy/ua6/`, CTR-ZTH-0032); returns its transfer verifier.
     function _checkCurve(OpenFactory f, DeployHarness h, string memory json) internal view returns (address tv) {
         string memory key = "bls12381";
         uint16 c = 0; // version c + 1
@@ -102,7 +102,7 @@ contract ZetherDeployTest is Test {
         NormalZetherToken none = NormalZetherToken(f.implementationOf(IOpenFactory.TokenKind.NORMAL_ZETHER, 1));
         WrappedZetherToken und =
             WrappedZetherToken(payable(f.implementationOf(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1)));
-        // CTR-ZTH-20: one release per kind on the canonical verifiers, the curve an attribute of the release (`curve()`)
+        // CTR-ZTH-0020: one release per kind on the canonical verifiers, the curve an attribute of the release (`curve()`)
         address tv = _checkCurve(f, h, json);
         assertEq(none.kind(), TokenStore.KIND_NORMAL_ZETHER);
         assertEq(und.kind(), TokenStore.KIND_WRAPPED_ZETHER);
@@ -146,7 +146,7 @@ contract ZetherDeployTest is Test {
         );
     }
 
-    /// Q4 (CTR-MTX-30, R40), ua-mtx-merge T10: on a chain that declares the public gate the two Zether releases are each
+    /// Q4 (CTR-MTX-0030, R40), ua-mtx-merge T10: on a chain that declares the public gate the two Zether releases are each
     /// measured as their own transaction through `deployTokenImplementation` and asked below their testnet formula.
     function test_publicGateMeasuresBothZetherReleases() public {
         DeployHarness h = new DeployHarness();
@@ -165,7 +165,7 @@ contract ZetherDeployTest is Test {
     }
 
     /// Without `DEPLOY_ZETHER` no chain gets the stack (a plain anvil deploys as before P3); with it the SCaaS testnet
-    /// 22779 and the mainnet 22777 get it (owner ruling 2026-10-31, CTR-ZTH-02 superseded, `test_testnetAndMainnet_…`)
+    /// 22779 and the mainnet 22777 get it (owner ruling 2026-10-31, CTR-ZTH-0002 superseded, `test_testnetAndMainnet_…`)
     /// and Hedera refuses `DEPLOY_ZETHER`. One deploy per test: a `DeployHarness` (about 700 KB of runtime) costs over a
     /// billion gas to create at Amsterdam, and five in one test passed the 2^33 test gas limit.
     function _defaultNoZether(uint256 id) internal {
@@ -277,7 +277,7 @@ contract ZetherDeployTest is Test {
             assertLt(
                 txGas * 105 * 105 / 10_000, TX_GAS_CAP, "regular gas fits EIP-7825 with --gas-estimate-multiplier 105"
             );
-            // C5-1: regular + state gas against the budget of the deploy gate (NET-EVM-06): runtime x 1,530 + 2^24
+            // C5-1: regular + state gas against the budget of the deploy gate (NET-EVM-0006): runtime x 1,530 + 2^24
             assertLe(
                 txGas + uint256(int256(vg.gasStateUsed)),
                 vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedZetherToken") * 1530 + TX_GAS_CAP,

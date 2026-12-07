@@ -72,10 +72,10 @@ pub struct SorobanAdapter {
     quorum: usize,
     relay_fee: RelayFeePolicy,
     /// `params.max_deposit_per_job` (stroops; absent = 0): the most resource fee a job that restores archived entries
-    /// may declare (NODE-LANE-18, spec §7).
+    /// may declare (NODE-LANE-0018, spec §7).
     max_deposit: u64,
     /// `params.max_resource_fee_per_job` (stroops; absent = 0, every job refused, and a chain with lanes does not start): the most
-    /// resource fee, margin included, any job may declare (NET-SOR-22).
+    /// resource fee, margin included, any job may declare (NET-SOR-0022).
     max_resource_fee: u64,
     hashes: Mutex<HashMap<u64, String>>,
     /// The last `tx_max_size_bytes` the network answered, used while a later read fails.
@@ -193,7 +193,7 @@ fn auth_entries(v: &Value) -> Result<Vec<SorobanAuthorizationEntry>> {
 }
 
 /// The host call and auth entries of a `signed_op`: the call is the invocation the subject signed; `extra.auth` adds
-/// co-signers' entries (NET-SOR-07). The call never comes from the job (`HEX_ARGS_REFUSED`, `job_tx`).
+/// co-signers' entries (NET-SOR-0007). The call never comes from the job (`HEX_ARGS_REFUSED`, `job_tx`).
 pub fn host_call(op: &Value) -> Result<(InvokeContractArgs, Vec<SorobanAuthorizationEntry>)> {
     let (main, call) = auth_entry(op)?;
     let contract = op["contract"]
@@ -310,7 +310,7 @@ pub fn decode_event(ev: &Value) -> Option<Value> {
             out["from"] = json!(scval_addr(topics.get(1)?)?);
             out["digest"] = json!(scval_b32(&value)?);
         }
-        // CTR-MTX-26 / -27: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
+        // CTR-MTX-0026 / -0027: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
         "PaymentMeta" => {
             let ScVal::Bytes(meta) = &value else {
                 return None;
@@ -437,7 +437,7 @@ impl SorobanAdapter {
         Ok(self.net.call(0, method, params).await?)
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T15b): `build`'s simulations and views, failed over: the first endpoint, then each next
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T15b): `build`'s simulations and views, failed over: the first endpoint, then each next
     /// one of this network (`getNetwork`'s passphrase) not behind the ledger endpoint 0 last showed. Any error answer is the
     /// endpoint's failure, as the first endpoint's was; what a failover endpoint's answer refuses `build` requeues.
     async fn read(&self, method: &str, params: Value) -> Result<Value> {
@@ -649,7 +649,7 @@ impl SorobanAdapter {
         Ok(value.filter(|_| !restore))
     }
 
-    /// NET-SOR-12 for a `signed_op`: the host writes the nonce entry of `op.from` (`ContractData{contract: from, key:
+    /// NET-SOR-0012 for a `signed_op`: the host writes the nonce entry of `op.from` (`ContractData{contract: from, key:
     /// LedgerKeyNonce{nonce}, Temporary}`) when anyone submits the auth entry, so present ⇒ consumed; a token `pay`, `pay_to_ua` or
     /// `pay_meta` root (its ref `meta_pay_id(salt, meta)`) whose payer is the entry's signer also reads `ref_used(from, pay_ref)` on a
     /// token of the chain (the same payer paid or cancelled that ref under another signature); a `relay` root on the configured router
@@ -979,7 +979,7 @@ impl SorobanAdapter {
         }
     }
 
-    /// CTR-ACC-07: a delegate's `mtx_revoke` / `mtx_mandate_pay` refused `StaleEpoch` (the mandate's error #13): the
+    /// CTR-ACC-0007: a delegate's `mtx_revoke` / `mtx_mandate_pay` refused `StaleEpoch` (the mandate's error #13): the
     /// reason names `epoch(token)`, re-read now, so the client re-signs (EVM: the revert names `StaleEpoch(current,
     /// signed)`). `None` = not that refusal.
     async fn stale_epoch(&self, call: &InvokeContractArgs, err: &str) -> Option<String> {
@@ -1179,14 +1179,14 @@ impl ChainAdapter for SorobanAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
         st
     }
 
-    /// NET-SOR-14: `feeCharged` of a transaction that landed, `SUCCESS` or `FAILED`. Under a fee bump the outer result, the fee
+    /// NET-SOR-0014: `feeCharged` of a transaction that landed, `SUCCESS` or `FAILED`. Under a fee bump the outer result, the fee
     /// that left the fee account (`ua_portable_spend_stop` compares both with the balances). What this cannot read is an `Err`, never 0.
     async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
         let r = self
@@ -1207,7 +1207,7 @@ impl ChainAdapter for SorobanAdapter {
         ))
     }
 
-    /// NET-SOR-14 (owner ruling I-1): the native balance of the account that pays, the lane's own or under a fee bump the fee
+    /// NET-SOR-0014 (owner ruling I-1): the native balance of the account that pays, the lane's own or under a fee bump the fee
     /// account alone. An account that does not exist holds 0, which is an answer (the RPC still names its `latestLedger`); a failed
     /// read is an `Err`, and the last balance stands.
     async fn lane_balance(&self, lane: usize) -> Result<Option<u128>> {
@@ -1335,7 +1335,7 @@ impl ChainAdapter for SorobanAdapter {
         Ok(())
     }
 
-    /// R80 for `ua_metatx` jobs (spec §9.3, NET-SOR-12): a pay ref spent (`ua_ref_used(ua, pay_ref)` on the token; the
+    /// R80 for `ua_metatx` jobs (spec §9.3, NET-SOR-0012): a pay ref spent (`ua_ref_used(ua, pay_ref)` on the token; the
     /// mandate's `paid(pay_ref)`), or the UA's lane past the job's nonce (`ua_nonce(ua, lane) > nonce`; a mandate owner
     /// entry reads `owner()` first), or a slot accepted (`member_accepted`). A view that needs a restore or that the host refuses, a
     /// native signer, or a job without a lane is unknown.
@@ -1536,7 +1536,7 @@ fn events_params(filter: &Value, from: u64, to: u64, cursor: Option<&str>) -> Va
     }
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the token's `meta_pay_id`.
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the token's `meta_pay_id`.
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> [u8; 32] {
     let mut b = b"scaas.pay.meta".to_vec();
     b.extend_from_slice(salt);
@@ -1544,7 +1544,7 @@ pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> [u8; 32] {
     alloy::primitives::keccak256(b).0
 }
 
-/// CTR-MTX-27 `ref` (the router's `relay_ref`): `keccak256("scaas.relayfee" ‖ network id ‖ xdr(target) ‖
+/// CTR-MTX-0027 `ref` (the router's `relay_ref`): `keccak256("scaas.relayfee" ‖ network id ‖ xdr(target) ‖
 /// keccak256(xdr((func, args))) ‖ salt)`, `xdr((func, args))` the ScVal `Vec[Symbol(func), Vec(args)]`. The
 /// function symbol is hashed as received (any bytes), never re-encoded.
 pub fn relay_ref(
@@ -1786,7 +1786,7 @@ fn runs_as_read(op: &Value, call: &InvokeContractArgs, policy: &RelayFeePolicy) 
     }
 }
 
-/// CTR-MTX-27: a call that pays (or approves for later pays) the router or its executor: a token `pay` / `pay_meta` /
+/// CTR-MTX-0027: a call that pays (or approves for later pays) the router or its executor: a token `pay` / `pay_meta` /
 /// `transfer` to either (argument 1), `approve` to either as spender (argument 1; an amount 0 withdraws, allowed),
 /// `transfer_from` with either as spender or `to` (arguments 0, 2), a `Holder::Addr` of either as the `to` / payee
 /// (argument 1) of `ua_pay` / `ua_pay_meta` / `ua_transfer` (outside `ua_relay`), `mtx_mandate_pay`, `mtx_withdraw`,
@@ -1886,7 +1886,7 @@ pub fn relay_fee_job(
     if !policy.token(token) {
         bail!("token is not registered on this chain");
     }
-    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-0037, PLANNED)
     let _: u128 = scval_i128(&call.args[7])
         .and_then(|a| u128::try_from(a).ok())
         .ok_or_else(|| anyhow!("amount argument malformed or negative"))?;
@@ -2012,7 +2012,7 @@ fn bounded_deadline(op: &Value) -> Result<u64> {
     Ok(valid_until)
 }
 
-/// The `valid_until` argument a `signed_op`'s root signs, where it has one (NET-SOR-15): the token's `pay` and `pay_to_ua` (4) and
+/// The `valid_until` argument a `signed_op`'s root signs, where it has one (NET-SOR-0015): the token's `pay` and `pay_to_ua` (4) and
 /// `pay_meta` (5), the router's `relay` (7), a mandate entry by `UA_FNS`. `None`: the root signs no deadline (`transfer`, `settle`,
 /// `cancel`), or the argument is no `u64`, which the host refuses.
 fn signed_valid_until(root: &InvokeContractArgs) -> Option<u64> {
@@ -2037,8 +2037,8 @@ fn max_valid_for() -> u64 {
     crate::mesh::accept::MeshParams::default().max_valid_for_secs
 }
 
-/// The transaction's `max_time` (NET-SOR-15): never past, or `txTOO_LATE` puts the job back in the queue on every claim, and at most
-/// `max_valid_for()` from now whatever the client signed, since a lost transaction holds its lane to this deadline. NODE-LANE-16 lets
+/// The transaction's `max_time` (NET-SOR-0015): never past, or `txTOO_LATE` puts the job back in the queue on every claim, and at most
+/// `max_valid_for()` from now whatever the client signed, since a lost transaction holds its lane to this deadline. NODE-LANE-0016 lets
 /// the bound narrow; a later claim builds a new transaction while the signed deadline lasts.
 fn tx_deadline(signed: u64) -> Result<u64> {
     let now = crate::submit::now();
@@ -2107,7 +2107,7 @@ const fn uf(
 
 const ID: &str = "BytesN<32>";
 const OPT: &str = "Option<Address>";
-/// CTR-UA-37: a member's acceptance, the one `ua_metatx` of `Class::Registry`: its signature is the member's and over no call, so it carries
+/// CTR-UA-0037: a member's acceptance, the one `ua_metatx` of `Class::Registry`: its signature is the member's and over no call, so it carries
 /// no deadline, no op digest and no `auth` argument.
 const ACCEPT: &str = "accept_membership";
 
@@ -2411,7 +2411,7 @@ fn field<'a>(v: &'a ScVal, k: &str) -> Option<&'a ScVal> {
         .map(|e| &e.val)
 }
 
-/// A `ua_metatx` call's deadline from its signed arguments (NET-SOR-15): `valid_until`, or the orders' earliest
+/// A `ua_metatx` call's deadline from its signed arguments (NET-SOR-0015): `valid_until`, or the orders' earliest
 /// `expiry` (`settle`, `ua_cancel`).
 pub fn ua_valid_until(call: &InvokeContractArgs) -> Result<u64> {
     let f = UA_FNS
@@ -2433,7 +2433,7 @@ pub fn ua_valid_until(call: &InvokeContractArgs) -> Result<u64> {
     }
 }
 
-/// NET-SOR-16's op digest (`scaas_ua_common::op_digest`): `sha256(xdr(Vec[Symbol("scaas_metaop_v1"), Bytes(network id),
+/// NET-SOR-0016's op digest (`scaas_ua_common::op_digest`): `sha256(xdr(Vec[Symbol("scaas_metaop_v1"), Bytes(network id),
 /// Address(contract), Symbol(fn), Vec(args)]))`, the arguments without `auth`.
 pub fn op_digest(
     network: &[u8; 32],
@@ -2471,7 +2471,7 @@ fn call_digest(
     Ok(Sha256::digest(ScVal::Vec(Some(ScVec(v.try_into()?))).to_xdr(Limits::none())?).into())
 }
 
-/// `ua_relay(payer, target, func, args, salt, …)`'s `ref` (CTR-MTX-27), the inner `ua_pay`'s `pay_ref`.
+/// `ua_relay(payer, target, func, args, salt, …)`'s `ref` (CTR-MTX-0027), the inner `ua_pay`'s `pay_ref`.
 fn ua_relay_ref(network: &[u8; 32], a: &[ScVal]) -> Result<[u8; 32]> {
     let (Some(ScVal::Address(target)), Some(ScVal::Symbol(func)), Some(ScVal::Vec(Some(inner)))) =
         (a.get(1), a.get(2), a.get(3))
@@ -2540,7 +2540,7 @@ fn ua_relay_policy(
     if policy.executor.get().is_some_and(|x| *to == holder_addr(x)) {
         bail!("the fee is bound to the router's executor (BadPayee)");
     }
-    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-0037, PLANNED)
     let _: u128 = scval_i128(&a[7])
         .and_then(|v| u128::try_from(v).ok())
         .ok_or_else(|| anyhow!("amount argument malformed or negative"))?;
@@ -2714,7 +2714,7 @@ fn largest_data_write(sim: &Value) -> Option<usize> {
 }
 
 /// The simulation's transaction data, resource fee plus the margin. An archived footprint (Protocol 23 auto-restore,
-/// NET-SOR-11) is accepted only when that declared fee is ≤ `max_deposit` stroops (`params.max_deposit_per_job`;
+/// NET-SOR-0011) is accepted only when that declared fee is ≤ `max_deposit` stroops (`params.max_deposit_per_job`;
 /// absent = 0 = none); a legacy `restorePreamble` stays a revert.
 fn sim_data(
     sim: &Value,
@@ -2889,8 +2889,8 @@ fn attrs_of(v: &Value) -> Result<UAAttrs> {
     })
 }
 
-/// Soroban's `MemberSig{index, key_data, sig}`, flat until its round: `key_data` is always empty (CTR-UA-33), so a job that fills it is
-/// refused here, as the contract refuses it; there is no list, the registry refuses an `msig` member (NET-SOR-18).
+/// Soroban's `MemberSig{index, key_data, sig}`, flat until its round: `key_data` is always empty (CTR-UA-0033), so a job that fills it is
+/// refused here, as the contract refuses it; there is no list, the registry refuses an `msig` member (NET-SOR-0018).
 fn member_sig_of(v: &Value) -> Result<MemberSig> {
     let [index, key_data, sig] = named(v, "member signature", ["index", "key_data", "sig"])?;
     if !hex_of(key_data)?.is_empty() {
@@ -3871,7 +3871,7 @@ mod tests {
     }
 
     /// U8S-D8's `Chain` kinds are the Soroban registry's own register gate (`ua-registry` `register_record`), both directions;
-    /// `mldsa87` (0x0134, CTR-UA-39) is one since its Soroban round (owner 2026-12-03, ARCH-POS-18: `verify_sig_ml_dsa_87`).
+    /// `mldsa87` (0x0134, CTR-UA-0039) is one since its Soroban round (owner 2026-12-03, ARCH-POS-0018: `verify_sig_ml_dsa_87`).
     #[test]
     fn chain_kind_is_the_registry_gate() {
         let registry = [0x0100, 0x0101, 0x0102, 0x0108, MSIG, 0x0130, 0x0131, 0x0134];
@@ -3880,7 +3880,7 @@ mod tests {
         }
     }
 
-    /// `fndsa1024` (0x0135, CTR-UA-40) stays out of the Soroban gate too until its Soroban round (EVM first): a record of it fails
+    /// `fndsa1024` (0x0135, CTR-UA-0040) stays out of the Soroban gate too until its Soroban round (EVM first): a record of it fails
     /// closed through `check_*`, while `fndsa512`'s neighbours keep their verdicts.
     #[test]
     fn chain_kind_is_the_registry_gate_without_fndsa1024() {
@@ -4149,7 +4149,7 @@ mod tests {
         assert!(out[0]["relay_payee"].is_null());
     }
 
-    // ------------------------------------------------------------ metatx-split T10 (CTR-MTX-26 / 27)
+    // ------------------------------------------------------------ metatx-split T10 (CTR-MTX-0026 / 0027)
 
     use stellar_xdr::{Hash, HashIdPreimage, HashIdPreimageSorobanAuthorization};
 
@@ -4579,7 +4579,7 @@ mod tests {
             ..policy()
         };
         assert!(relay_fee_job(&NET7, &ok, &lane, &no_token).is_err());
-        // NODE-JOB-37: no `min_amount` floor today (PLANNED)
+        // NODE-JOB-0037: no `min_amount` floor today (PLANNED)
         assert!(relay_fee_job(&NET7, &ok, &lane, &policy()).is_ok());
     }
 
@@ -6032,7 +6032,7 @@ mod tests {
                 .to_string()
                 .contains("relayer")
         );
-        // valid_until comes from the signed arguments (NET-SOR-15): settle's earlier order expiry
+        // valid_until comes from the signed arguments (NET-SOR-0015): settle's earlier order expiry
         let (_, _, settle) = ua_ops(ScVal::Void).pop().unwrap();
         let (call, _, _) =
             ua_metatx_job(&NET7, &ua_op(DEX, "settle", settle), &lane(), &p).unwrap();
@@ -6205,7 +6205,7 @@ mod tests {
         }
     }
 
-    /// CTR-MTX-27: outside `ua_relay`, a UA pay to the router (or its executor) strands the coins: refused.
+    /// CTR-MTX-0027: outside `ua_relay`, a UA pay to the router (or its executor) strands the coins: refused.
     #[test]
     fn pays_router_covers_ua_pay() {
         let p = policy();
@@ -6523,7 +6523,7 @@ mod tests {
         assert!(e.contains("executor"), "{e}");
     }
 
-    /// NET-SOR-15 / NODE-LANE-16: a `signed_op`'s deadline is `op.valid_until`, required, after now and at most 3,600 s later; where
+    /// NET-SOR-0015 / NODE-LANE-0016: a `signed_op`'s deadline is `op.valid_until`, required, after now and at most 3,600 s later; where
     /// its root signs a `valid_until` argument (`pay` 4, `pay_meta` 5, the router's `relay` 7, a mandate entry by `UA_FNS`), the JSON
     /// copy may narrow it, never pass it (`BAD_PAYLOAD`). A root with no such argument (`transfer`) has `op.valid_until` alone.
     #[test]
@@ -6606,7 +6606,7 @@ mod tests {
         assert_eq!(vu(&transfer), Ok(now + 600));
     }
 
-    /// NODE-LANE-16 (Fable re-check R-1): every refusal of a JSON copy that differs from the signed field starts `BAD_PAYLOAD`,
+    /// NODE-LANE-0016 (Fable re-check R-1): every refusal of a JSON copy that differs from the signed field starts `BAD_PAYLOAD`,
     /// as `op.contract` (B-2) and `op.valid_until` do: `op.salt` / `op.meta` and `op.pay_ref` of a `pay_meta`, `op.ref` of a relay.
     #[test]
     fn json_copy_mismatch_is_bad_payload() {
@@ -6723,7 +6723,7 @@ mod tests {
         d.to_xdr_base64(Limits::none()).unwrap()
     }
 
-    /// NET-SOR-11 (node half): a Protocol 23 simulation that restores archived entries is paid within
+    /// NET-SOR-0011 (node half): a Protocol 23 simulation that restores archived entries is paid within
     /// `params.max_deposit_per_job` (stroops, the declared resource fee with its margin); over it, or with the cap absent
     /// (0), refused; a simulation without archived entries never needs the cap.
     #[test]
@@ -6845,7 +6845,7 @@ mod tests {
             (e["event"].as_str(), e["ua"].as_str(), e["kind"].as_u64()),
             (Some("UaRegistered"), Some(ua.as_str()), Some(0x0102))
         );
-        // CTR-UA-33.A on Soroban: `key_data` empty when too large is the same row, the id being the topic
+        // CTR-UA-0033.A on Soroban: `key_data` empty when too large is the same row, the id being the topic
         let record = |d: &[u8]| {
             vecv(vec![
                 ScVal::Map(Some(ScMap(
@@ -7007,7 +7007,7 @@ mod tests {
         passphrase: &'static str,
         /// `getTransaction` asks (scaas-rpc T15b).
         tx_reads: u32,
-        /// The host's nonce entries that exist, each `(address, nonce)` (NET-SOR-12).
+        /// The host's nonce entries that exist, each `(address, nonce)` (NET-SOR-0012).
         nonces: Vec<(ScAddress, i64)>,
     }
 
@@ -7388,7 +7388,7 @@ mod tests {
         );
     }
 
-    /// NET-SOR-12 for a `signed_op`: the host's nonce entry of `op.from` at the payload's nonce present ⇒ consumed, by anyone; a token
+    /// NET-SOR-0012 for a `signed_op`: the host's nonce entry of `op.from` at the payload's nonce present ⇒ consumed, by anyone; a token
     /// `pay` root also reads `ref_used(from, pay_ref)` on a registered token. So an auth entry already submitted by someone else makes the
     /// refused job `consumed` (`revert_verdict`), not `dead`. A failed read is an `Err` (fail closed); a job that does not parse is unknown.
     #[tokio::test]
@@ -7514,7 +7514,7 @@ mod tests {
         assert_eq!(a.op_consumed(&bad).await.unwrap(), None);
     }
 
-    /// NET-SOR-15 through the adapter's real `build` (Fable B-5): both halves of the rule, a JSON deadline past the signed one
+    /// NET-SOR-0015 through the adapter's real `build` (Fable B-5): both halves of the rule, a JSON deadline past the signed one
     /// and an `op.contract` other than the signed call's (B-2), are a `Revert` that starts `BAD_PAYLOAD`, the code `/v1/ops`
     /// keeps; any later `.context()` on `job_tx` would turn it into `SIMULATION_REVERT`.
     #[tokio::test]
@@ -7540,7 +7540,7 @@ mod tests {
         }
     }
 
-    /// CTR-ACC-07: a delegate job refused `StaleEpoch` (mandate error #13) names the current `epoch(token)`, re-read
+    /// CTR-ACC-0007: a delegate job refused `StaleEpoch` (mandate error #13) names the current `epoch(token)`, re-read
     /// by the node, so the client re-signs; another #13-free error stays as the RPC gave it.
     #[tokio::test]
     async fn stale_epoch_names_the_current_epoch() {
@@ -8048,7 +8048,7 @@ mod tests {
             Err(UAError::Pop)
         );
 
-        // CTR-UA-32 (plan T66a): an msig holds no KEM key: portable.json's `msig-kem-record` (the fndsa512 v1 row with the msig's
+        // CTR-UA-0032 (plan T66a): an msig holds no KEM key: portable.json's `msig-kem-record` (the fndsa512 v1 row with the msig's
         // `ua` and its members' valid signature) is `KemHolder` before any signature, as the registry refuses it
         let neg = portable()["negatives"]
             .as_array()
@@ -9050,7 +9050,7 @@ mod tests {
         assert_eq!(logged(&calls), ["register", "SEND"], "read once");
     }
 
-    // -- CTR-UA-37: `accept_membership`, a `ua_metatx` job on the registry
+    // -- CTR-UA-0037: `accept_membership`, a `ua_metatx` job on the registry
 
     /// A `portable.json` `memberships` row as a job names it.
     fn accept_op(r: &Value, relayer: &Value) -> Value {
@@ -9309,7 +9309,7 @@ mod tests {
         );
     }
 
-    /// CTR-UA-34's open item, on this job: `derive_ua` refuses an `msig` with a `G…` member, so a relayer-checked slot beside one fails closed
+    /// CTR-UA-0034's open item, on this job: `derive_ua` refuses an `msig` with a `G…` member, so a relayer-checked slot beside one fails closed
     /// here, before simulation; the `G…` slot of the same structure, which the chain checks, needs no off-chain check and goes on.
     #[tokio::test]
     async fn accept_job_a_marked_slot_beside_a_g_member_fails_closed() {
@@ -9597,7 +9597,7 @@ mod tests {
         );
     }
 
-    // ---- the spend stop (NET-SOR-14)
+    // ---- the spend stop (NET-SOR-0014)
 
     /// `resultXdr` as the real host answers it (Protocol 30 quickstart, `ua_portable_spend_stop`, whose `FEE` lines compare each
     /// `feeCharged` with what left the payer's balance): SUCCESS, FAILED, and both under a fee bump.
@@ -10387,7 +10387,7 @@ mod tests {
     }
 
     /// The limit of the legacy pull path, pinned: the client clamps `relay_poll` at 50, so a payment behind 50 stopped `call` jobs is
-    /// not seen on this path, across windows while the backlog lasts. The node's own queue claims by kind (NODE-JOB-21).
+    /// not seen on this path, across windows while the backlog lasts. The node's own queue claims by kind (NODE-JOB-0021).
     #[tokio::test]
     async fn a_backlog_over_the_read_hides_a_payment_on_the_pull_path() {
         let (a, _, _) = spend_adapter(registry(vec![], vec![]), Net::default(), false).await;
@@ -10769,7 +10769,7 @@ mod tests {
         }
     }
 
-    /// NET-SOR-22's cap: what the job declares, margin included, up to the cap and not a stroop past it; on a restore as well. Unset, nothing goes.
+    /// NET-SOR-0022's cap: what the job declares, margin included, up to the cap and not a stroop past it; on a restore as well. Unset, nothing goes.
     #[tokio::test]
     async fn a_job_over_the_resource_fee_cap_is_refused_unsent() {
         const AT_CAP: i64 = 869_565_218; // 15 % on top is the test chain's cap, 1,000,000,000
@@ -10937,7 +10937,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T15b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T15b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -11028,7 +11028,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 4, "control");
     }
 
-    /// ARCH-POS-15: `build`'s simulation and views fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1
+    /// ARCH-POS-0015: `build`'s simulation and views fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1
     /// of another network is dropped (nothing built). A refusal endpoint 1 answers is no verdict: transport, the job requeued
     /// (`FAILOVER_ANSWER`); the same refusal from endpoint 0 is the job's (`Revert`).
     #[tokio::test]
@@ -11069,7 +11069,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at ledger 20 (or its head there), endpoint 1, at ledger 10, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn soroban_a_mined_status_and_the_head_raise_the_floor() {
@@ -11135,7 +11135,7 @@ mod tests {
         assert_eq!(a.entry_max_size().await, Some(ENTRY_MAX as usize));
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (another passphrase) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (another passphrase) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn soroban_endpoint_0_of_another_network_answers_no_read() {

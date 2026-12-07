@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T9 on the SDK's fake chain and the fake Matrix server (CLI-PQC-08, CLI-PQC-09, CLI-PQC-10, CLI-PQC-13, K11, K18,
+//! Plan T9 on the SDK's fake chain and the fake Matrix server (CLI-PQC-0008, CLI-PQC-0009, CLI-PQC-0010, CLI-PQC-0013, K11, K18,
 //! K25): a fresh store finds every session from the factory's index and `sessionsOf` on each listed instance, de-duplicated,
 //! with progress; a session shown only when its home is listed, holds the equal record and has epochs; a pending session
 //! makes no store read, join, receipt or write and its wrap is opened only on the user's look; after acceptance the latest
@@ -391,7 +391,7 @@ async fn accepted_reads_the_stores_and_the_room() {
     assert_eq!(c.calls_of("join"), [room]);
 }
 
-/// Reviews A-1, D-3, E-2 (CLI-PQC-06: the session stays readable from the stores it can read): a `chainstore` entry this app
+/// Reviews A-1, D-3, E-2 (CLI-PQC-0006: the session stays readable from the stores it can read): a `chainstore` entry this app
 /// cannot serve (a chain id no served chain has) is skipped with its code, the room joined and its history read.
 #[tokio::test(flavor = "multi_thread")]
 async fn open_skips_an_unservable_chain_store() {
@@ -426,7 +426,7 @@ async fn open_skips_an_unservable_chain_store() {
     assert_eq!(o.skipped, [(1, "InstanceUnlisted".to_string())]);
 }
 
-/// Review E-3 (CLI-PQC-06: a store the user has not seen is neither joined nor read until the user confirms it): a member's
+/// Review E-3 (CLI-PQC-0006: a store the user has not seen is neither joined nor read until the user confirms it): a member's
 /// rekey adding a chain store is not confirmed by the next open: that store is skipped as `StoreUnconfirmed`, nothing read
 /// there; the store confirmed at the first open is read (the control).
 #[tokio::test(flavor = "multi_thread")]
@@ -495,7 +495,7 @@ fn nothing_at(w: &World, contract: &str, k: &Arc<scaas_sdk::app_core::AppKey>) {
     );
 }
 
-/// Review R-1 (CLI-PQC-06: the acceptance confirms the list the user saw): bob previews the session at epoch 0 (one chain
+/// Review R-1 (CLI-PQC-0006: the acceptance confirms the list the user saw): bob previews the session at epoch 0 (one chain
 /// store), a member's rekey adds REPLICA before bob accepts; the first open reads the previewed store and skips REPLICA
 /// (`StoreUnconfirmed`), and a send writes the previewed store only (REPLICA `Unconfirmed`).
 #[tokio::test(flavor = "multi_thread")]
@@ -895,7 +895,7 @@ async fn locked_events_kept_and_read_at_unlock() {
     assert_eq!(w.net.writes(), 0);
 }
 
-/// A trusted read (`latestEpoch`) is never answered by a discovered endpoint alone (CLI-PQC-13): with a named one beside
+/// A trusted read (`latestEpoch`) is never answered by a discovered endpoint alone (CLI-PQC-0013): with a named one beside
 /// it, the named one's answer; with the discovered one alone, refused; a plain read (`sessionCount`) is served by it.
 #[tokio::test(flavor = "multi_thread")]
 async fn stale_latest_epoch_from_a_discovered_endpoint_refused() {
@@ -1002,7 +1002,7 @@ impl pqchat_core::PqChatStore for Rolling {
     }
 }
 
-/// Controller 2026-11-29 call 5 (CLI-PQC-09, state-only recovery): a rolled-back `sessions` (the store's `ProfileRollback`) is
+/// Controller 2026-11-29 call 5 (CLI-PQC-0009, state-only recovery): a rolled-back `sessions` (the store's `ProfileRollback`) is
 /// deleted unread, the app told (`ItemReset` with no session), read as absent, and rebuilt from the chain by recovery as on a
 /// fresh device: the session found again and pending (asked again), never the rolled-back consent. A rolled-back
 /// `prefs/<session>` read at the session's open is deleted unread, the app told (`ItemReset` with the session), the defaults

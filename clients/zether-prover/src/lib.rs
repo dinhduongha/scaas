@@ -6,7 +6,7 @@
 // (statement, proof, witness) tuples are the API shape; a type alias per curve adds nothing.
 #![allow(clippy::type_complexity)]
 
-/// ARCH-POS-13 (ua-rs-sign T15c2, Codex C3; spec no-decryption-oracle §4.7): a helper that decrypts or opens a ciphertext,
+/// ARCH-POS-0013 (ua-rs-sign T15c2, Codex C3; spec no-decryption-oracle §4.7): a helper that decrypts or opens a ciphertext,
 /// entry or memo the caller hands over is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the crate's own code,
 /// the dispatcher behind [`api::HAZMAT`] and the vector generator keep it), so no in-process caller bypasses the gate.
 macro_rules! hazmat_pub {

@@ -2,9 +2,9 @@
 //! pqzl/rust/src/bin/ct.rs): `ct [rels] [nprove]` proves with the witness and rnd32 marked secret (`ct::secret`) at
 //! THE preset; memcheck reports every branch or address that depends on them, after the declassification points
 //! (`ct::public` / the verdicts in the crate). `rels`: bit i = RELS[i] (0..6: R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0),
-//! then the op 7 shapes of `multi_rels()` (bits 6..12), then the pool relations of PQP-41's table in `PoolName::ALL`
+//! then the op 7 shapes of `multi_rels()` (bits 6..12), then the pool relations of PQP-0041's table in `PoolName::ALL`
 //! order (bits 12..20: NOTE-IN, WITHDRAW, WITHDRAW-COMMIT, WITHDRAW-HIDDEN, NOTE-OUT, RAGEQUIT-PUB, RAGEQUIT-HID, LINK;
-//! pqz-pool L1 Task 26a, PQP-111's clarification of 2026-12-06), each its fixtures (`pool::fixture::honest`): `C0` and
+//! pqz-pool L1 Task 26a, PQP-0111's clarification of 2026-12-06), each its fixtures (`pool::fixture::honest`): `C0` and
 //! `C1` where the name varies on `C` (controller call 37: the `C0` owner holds `ask` / `nk`), every other letter it
 //! varies on set, over both matrices (MDS, P2), one proof each; every witness value marked secret (`mark`). Default
 //! 4095 = the twelve PQZH relations; 1048575 = all twenty. A mask bit with no relation is refused (exit 2). Proof j uses

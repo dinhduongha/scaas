@@ -76,7 +76,7 @@ for (const name of Object.keys(PQ_KINDS)) {
   ];
   if (name === "mldsa87") cases.push(["sig[40] ^ 0x01 (c~, its second word)", kp.publicKey, flip(sig, 40), ua]);
   if (PQ_KINDS[name].pq) {
-    // valid signatures under a non-empty context: the transitional form CTR-UA-23 dropped
+    // valid signatures under a non-empty context: the transitional form CTR-UA-0023 dropped
     const ctx = { context: utf8ToBytes(PQ_KINDS[name].tag), extraEntropy: false };
     cases.push(["ctx = kind_tag, over pq_msg", kp.publicKey, PQ_KINDS[name].alg.sign(msg, kp.secretKey, ctx), ua]);
     cases.push(["ctx = kind_tag, over ua_msg", kp.publicKey, PQ_KINDS[name].alg.sign(ua, kp.secretKey, ctx), ua]);
@@ -103,13 +103,13 @@ for (const name of Object.keys(PQ_KINDS)) {
     mutations,
   };
   if (name.startsWith("mldsa")) {
-    if (name !== "mldsa87") k.expanded_key = hex(mldsaExpandedKey(name, kp.publicKey)); // no cache for mldsa87 (CTR-UA-39 Q1)
+    if (name !== "mldsa87") k.expanded_key = hex(mldsaExpandedKey(name, kp.publicKey)); // no cache for mldsa87 (CTR-UA-0039 Q1)
     k.eip8355_probe_valid = hex(concatBytes(kp.publicKey, sig, msg));
     k.eip8355_probe_invalid = hex(concatBytes(kp.publicKey, flip(sig, 0), msg));
   }
   out.kinds[name] = k;
 }
-// group 3g (C8, CTR-PQZ-13): a single-key holder's PQZ key seed of (account 0, index 0) at versions 0, 1, 2; version 0 is the
+// group 3g (C8, CTR-PQZ-0013): a single-key holder's PQZ key seed of (account 0, index 0) at versions 0, 1, 2; version 0 is the
 // `info` without a suffix (today's), v ≥ 1 appends be64(v)
 out.pqzSeeds = [0, 1, 2].map((version) => ({
   account: 0,
@@ -164,11 +164,11 @@ out.memoHash = [
   ["bundle", "0x"],
   ["burn", "0x"],
 ].map(([form, m]) => ({ form, memo: m, ownTag: tag0, memoHash: pqzMemoHash(m, tag0) }));
-// the three-key model (spec 2026-11-13 pqz-three-keys K3-2, CLI-SGN-50): the scoped key seeds of (account 0, index 0), class
+// the three-key model (spec 2026-11-13 pqz-three-keys K3-0002, CLI-SGN-0050): the scoped key seeds of (account 0, index 0), class
 // offchain-shared on two chains and offchain-token for two tokens, versions 0 and 1 (pairwise distinct from each other and from
 // `pqzSeeds`); the opening KEM seeds and the sealed openings are pqz-ffi's KAT (smartcontracts/vectors/pqz/opening.json)
 const CHAINS = [hex(kat("chain A")), hex(kat("chain B"))];
-// the generator's own K3-2 derivation (the library keeps scoped seeds inside pqzKeyHandle, Fable P1-1): account 0, index 0
+// the generator's own K3-0002 derivation (the library keeps scoped seeds inside pqzKeyHandle, Fable P1-1): account 0, index 0
 const be = (n, v) => {
   const b = new Uint8Array(n);
   let x = BigInt(v);
@@ -207,7 +207,7 @@ out.pqzScopedSeeds = CHAINS.flatMap((chainUid) =>
     })),
   ),
 );
-// CTR-PQZ-40: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`, filler openings of 1,648 B
+// CTR-PQZ-0040: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`, filler openings of 1,648 B
 const op = (i) =>
   concatBytes(
     ...Array.from({ length: 52 }, (_, j) => keccak_256(utf8ToBytes(`scaas three-keys opening ${i} ${j}`))),

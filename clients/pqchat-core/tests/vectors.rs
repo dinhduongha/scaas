@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T3 (CLI-PQC-11): the rows of `smartcontracts/vectors/pqchat/` that cross the SDK boundary, produced or checked through
+//! Plan T3 (CLI-PQC-0011): the rows of `smartcontracts/vectors/pqchat/` that cross the SDK boundary, produced or checked through
 //! the crate's own code and the SDK's surface (its vectors build: key import, fixed randomness): the Matrix event (its padded
 //! base64 exactly), the payload, the envelope and its record, the message content, its id, the wrap hashes, the P14 refusals
 //! by the crate's name, `sealedInfo`, the hint, a message sealed with the crate's `parents`, V1 over the record and topic
@@ -78,7 +78,7 @@ async fn app() -> (Arc<AppCore>, String, Fake) {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: uid_of(&genesis), // the word block 0 derives (NET-ALL-22)
+        chain_uid: uid_of(&genesis), // the word block 0 derives (NET-ALL-0022)
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -258,7 +258,7 @@ async fn message_rows() {
         )
     };
     assert!(v1("PqChatMessage", &rec["message"]).await.unwrap());
-    // CTR-CHAT-23: the control-plane rows are signed, as an `sstore2` home keeps them (CLI-PQC-15)
+    // CTR-CHAT-0023: the control-plane rows are signed, as an `sstore2` home keeps them (CLI-PQC-0015)
     for (name, row) in [
         ("PqChatSession", "session"),
         ("PqChatEpoch", "epoch"),
@@ -524,7 +524,7 @@ async fn file_rows() {
     drop(seed);
 }
 
-/// G5 (CTR-CHAT-31): the `contentHash` a `ref` pins, rebuilt through the SDK from a version's fields, is each topic row's
+/// G5 (CTR-CHAT-0031): the `contentHash` a `ref` pins, rebuilt through the SDK from a version's fields, is each topic row's
 /// `typed`: the post's and the reply's `PqTopicEntry`, the edit's `PqTopicEdit`; the reply's `ref` pins the post's.
 #[tokio::test(flavor = "multi_thread")]
 async fn content_hash_rows() {

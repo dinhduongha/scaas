@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-20); at-set.sh calls this. UNAUDITED tooling.
+# Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-0020); at-set.sh calls this. UNAUDITED tooling.
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] <set|others> [sensitive|list|modules|forge args ...]
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants <command ...>
 # A lane is scratchpad/lanes/<set>/ (LANES_DIR overrides): smartcontracts/evm, smartcontracts/vectors, pqz-core/params/sets
@@ -226,7 +226,7 @@ if [ "$S" != mutants ]; then
     # cp only on a change: an unchanged mtime keeps the lane's cache valid
     cmp -s "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol" ||
         cp "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol"
-    # the set's pool hash libraries with it (PQP-10; gen_pool_hash.py writes them at every set, a stub without the hash)
+    # the set's pool hash libraries with it (PQP-0010; gen_pool_hash.py writes them at every set, a stub without the hash)
     mkdir -p "$LE/src/pqz/pool"
     for f in PqzPoolPermMds.sol PqzPoolPermP2.sol; do
         cmp -s "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f" ||

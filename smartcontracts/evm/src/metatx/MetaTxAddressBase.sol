@@ -35,7 +35,7 @@ abstract contract MetaTxAddressBase is MetaTxBase, IMetaTxAddress {
         return _execute(m, signature);
     }
 
-    /// @notice Atomic: items run in order, each with a fresh ticket; any failure reverts all (CTR-MTX-11).
+    /// @notice Atomic: items run in order, each with a fresh ticket; any failure reverts all (CTR-MTX-0011).
     function mtxBatch(MetaTxLib.MetaTransaction[] calldata ms, bytes[] calldata signatures)
         external
         nonReentrant

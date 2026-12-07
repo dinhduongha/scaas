@@ -210,7 +210,7 @@ contract GovAttackV2Test is Test {
 
     // ------------------------------------------------------------------ delay (B-01, B-02)
 
-    /// B-01, fixed (spec §1.6, CTR-GOV-04's Change): with a `grantDelay`, `setGrant` that makes a holder takes the owner's
+    /// B-01, fixed (spec §1.6, CTR-GOV-0004's Change): with a `grantDelay`, `setGrant` that makes a holder takes the owner's
     /// two calls, as `grantRole` does; the first proposes, the confirm in the window applies.
     function test_fixed_setGrantMakesAnUnboundedHolderInOneCall() public {
         IFactoryToken.TokenConfig memory c = _config(0, OWNER);
@@ -261,7 +261,7 @@ contract GovAttackV2Test is Test {
 
     // ------------------------------------------------------------------ the factory enum (B-03)
 
-    /// B-03, fixed (CTR-GOV-16): kind 8 is a real member. It decodes on this factory and is refused by name until a release
+    /// B-03, fixed (CTR-GOV-0016): kind 8 is a real member. It decodes on this factory and is refused by name until a release
     /// is published, and the registrar can enable it, so a frozen factory can still make it.
     function test_fixed_aReservedKindDecodes() public {
         bytes memory cfg = abi.encode(_config(0, OWNER));
@@ -550,7 +550,7 @@ contract GovAttackV2Test is Test {
 
     // ------------------------------------------------------------------ the holder sketch (B-14, refuted R-*)
 
-    // The sketch gave way to the real `GovernanceRouter` (plan T11, CTR-GOV-15 Change): B-14 is
+    // The sketch gave way to the real `GovernanceRouter` (plan T11, CTR-GOV-0015 Change): B-14 is
     // `test_fixed_theRoutersOpIsNotReachableAsABytesBlob`, R-02 `test_refuted_replayAcrossRoutersAndChains` and
     // `test_refuted_relayerAltersTheTarget`, R-03 `test_refuted_formerOwnersEnvelope`, R-04
     // `test_refuted_targetReentersTheRouter`, in `GovRouter.t.sol`.
@@ -585,7 +585,7 @@ contract GovAttackV2Test is Test {
     }
 
     /// B-16: a revoked rate admin's proposal outlives it. Wrap stays paused, and the owner has no way to cancel but to grant a
-    /// canceller, which CTR-GOV-04 will delay.
+    /// canceller, which CTR-GOV-0004 will delay.
     function test_attack_revokedRateAdminsProposalOutlivesIt() public {
         MockERC20 usd = new MockERC20("USD", "USD", 6);
         address admin = address(usd); // anything with code

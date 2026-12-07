@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool relations' gadgets on the constraint builder (PQP-11, core §7; the spike's `rel.rs` helpers with the
+//! The pool relations' gadgets on the constraint builder (PQP-0011, core §7; the spike's `rel.rs` helpers with the
 //! spec's precommitment `p` and flag `β`): the hash modes, the key chain `ak = H_13(ask)`, `o = C_14(ak, nk)`,
 //! `a = C_3(o, d_k)` (owner 2026-12-02), the precommitment, the leaf, both nullifiers, the depth-32 path, the
 //! limb conservation with its exact carry, the payout digits `δ` and the encryption at op 1's bounds. Each gadget
@@ -36,7 +36,7 @@ pub fn eq8(b: &mut B, x: &[V; 8], y: &[V; 8]) {
     }
 }
 
-/// `H_tag(dom; msg)` (PQP-11): capacity word 8 the tag, 9 the length, 10-15 `IV + dom`; rate 8 by addition
+/// `H_tag(dom; msg)` (PQP-0011): capacity word 8 the tag, 9 the length, 10-15 `IV + dom`; rate 8 by addition
 pub fn sponge(b: &mut B, m: PoolMatrix, tag: u64, dom: &[V; 6], msg: &[V]) -> [V; 8] {
     assert!(
         !msg.is_empty() && msg.len() <= MAX_SPONGE,

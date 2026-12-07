@@ -7,7 +7,7 @@ publish = false
 description = "SCaaS Universal Account identity layer: kind table, ids, keyHash, ua_msg, popDigest, UAAuth, key-data validation. UNAUDITED."
 
 [dependencies]
-# rustcrypto-next (owner 2026-11-26, ARCH-POS-25): the RustCrypto next generation (digest 0.11, hybrid-array) for every
+# rustcrypto-next (owner 2026-11-26, ARCH-POS-0025): the RustCrypto next generation (digest 0.11, hybrid-array) for every
 # direct use; SHAKE from `shake` (sha3 0.12 moved it there), the versions ml-kem 0.3.4 / ml-dsa 0.1.2 take
 sha3 = { version = "0.12.0", default-features = false }
 shake = { version = "0.1.0", default-features = false }
@@ -18,13 +18,13 @@ k256 = { version = "0.14.0", default-features = false, features = ["arithmetic",
 p256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
 sha2 = "0.11"
 # ark-ff's `DefaultFieldHasher` (BLS12-381 hash to curve, src/verify.rs) takes a digest 0.10 hasher: SHA-256 of
-# sha2 0.10 there only (the version ed25519-dalek 2 / frost-secp256k1 / schnorrkel keep in the lock). ARCH-POS-30 exception:
+# sha2 0.10 there only (the version ed25519-dalek 2 / frost-secp256k1 / schnorrkel keep in the lock). ARCH-POS-0030 exception:
 # held by ark-ff 0.6.0 (digest ^0.10, its newest release); ends with an ark-ff release on digest 0.11; review by 2027-02-28
 sha2-for-ark = { package = "sha2", version = "0.10.9" }
 # the three-key model's HKDF-SHA256 (src/pqz3k.rs; the version already in the lockfile); feature `wallet` uses it too (SLIP-10,
 # EIP-2333, the PQ seeds), so it is no longer optional there
 hmac = "0.13.0"
-# ARCH-POS-30 exception (ARCH-POS-25): curve25519-dalek 5.0.0 / ed25519-dalek 3.0.0 are out; held by schnorrkel 0.11.5 (its
+# ARCH-POS-0030 exception (ARCH-POS-0025): curve25519-dalek 5.0.0 / ed25519-dalek 3.0.0 are out; held by schnorrkel 0.11.5 (its
 # newest release, curve25519-dalek ^4.1.3; `fam-dot`) and deny.toml's one curve25519-dalek; ends with a schnorrkel release on
 # curve25519-dalek 5; review by 2027-02-28
 curve25519-dalek = "4"
@@ -36,11 +36,11 @@ ark-bls12-381 = "0.6"
 # feature `signers`: BIP-327 MuSig2 (+ the bn254 port) and RFC 9591 FROST with the DKG (ZF frost-core), for groups.json
 frost-core = { version = "3.0.0", default-features = false, optional = true }
 frost-secp256k1 = { version = "3.0.0", default-features = false, optional = true }
-# ARCH-POS-30 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by frost-core =3.0.0 (rand_core
+# ARCH-POS-0030 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by frost-core =3.0.0 (rand_core
 # ^0.6, its newest release) and ark-std 0.6.0 (rand ^0.8); ends with releases of both on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", optional = true }
 rand_chacha = { version = "0.3.1", optional = true }
-# feature `pq` (owner 2026-11-26 CLI-UAL-66; owner 2026-11-28 ARCH-POS-30): Falcon-padded-512 / -1024 key pairs, signatures and
+# feature `pq` (owner 2026-11-26 CLI-UAL-0066; owner 2026-11-28 ARCH-POS-0030): Falcon-padded-512 / -1024 key pairs, signatures and
 # verification on every target through falcon-rs 0.4.0 feature `round3`, which re-exports the published falcon-rs 0.3.1 (the
 # round-3 port the Fable read covers), both vendored in vendor/ at the repository root (scripts/vendor.sh; their VENDORED.md),
 # in src/falcon/soft.rs. `fpemu` (controller 2026-11-26): integer IEEE-754 emulation instead of hardware f64 + libm::sqrt,
@@ -54,17 +54,17 @@ falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, f
 # this crate (the pairing kinds' keys and signatures, MuSig2-bn254 nonces, FROST-BN254 through its element newtype)
 scaas-ct = { path = "../scaas-ct", optional = true }
 # feature `json`: the registry's explicit arguments as JSON string calls (src/json.rs), for ua-c, ua-cxx, ua-qt, ua-dart-frb
-# (1.0.154, CLI-UAL-67: the highest release at least 14 days old; scaas-matrix's matrix-sdk needs ^1.0.151)
+# (1.0.154, CLI-UAL-0067: the highest release at least 14 days old; scaas-matrix's matrix-sdk needs ^1.0.151)
 serde_json = { version = "1.0.154", optional = true }
 # feature `pq`: the off-chain verifier's PQ kinds (src/pq.rs): the relayer's and the node's only check of what Soroban stores unverified.
-# Falcon: falcon-rs above (CLI-UAL-66); the PQClean C of ua-rs-sign T3b (MD-8) left on 2026-11-29 (legacy/pqclean-falcon-seeded/);
+# Falcon: falcon-rs above (CLI-UAL-0066); the PQClean C of ua-rs-sign T3b (MD-8) left on 2026-11-29 (legacy/pqclean-falcon-seeded/);
 # pqcrypto-falcon =0.4.1 / pqcrypto-traits =0.3.5 left the graph before (RUSTSEC-2026-0162/-0163/-0165).
 ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"], optional = true }
-# ARCH-POS-30 exception (ruling NET-SOR-17): slh-dsa stays on the =0.2.0-rc.5 pre-release (no stable release above 0.1.0); ends
+# ARCH-POS-0030 exception (ruling NET-SOR-0017): slh-dsa stays on the =0.2.0-rc.5 pre-release (no stable release above 0.1.0); ends
 # with slh-dsa 0.2.0 stable; review by 2027-02-28
 slh-dsa = { version = "=0.2.0-rc.5", default-features = false, optional = true }
 # feature `wallet` (ua-rs-sign T2): BIP-39, BIP-32, HKDF / HMAC (SLIP-10, EIP-2333, the PQ seeds), zeroize; pins of T0, bip39
-# 2.2.2 -> 3.0.0 (ARCH-POS-30) (runs/2026-11-05-ua-rs-sign-t0.md)
+# 2.2.2 -> 3.0.0 (ARCH-POS-0030) (runs/2026-11-05-ua-rs-sign-t0.md)
 bip39 = { version = "3.0.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
 bip32 = { version = "0.6.0", default-features = false, features = ["alloc", "secp256k1"], optional = true }
 hkdf = { version = "0.13.0", optional = true }
@@ -86,7 +86,7 @@ ml-kem = { version = "0.3.4", default-features = false, features = ["zeroize"], 
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
 aes-gcm-siv = { version = "0.12.1", default-features = false, features = ["aes", "alloc"], optional = true }
 base64ct = { version = "1.8.3", default-features = false, features = ["alloc"], optional = true }
-# ua-rs-sign T9: the clientkeys vault v1 pin envelope (spec §8.1, CLI-SGN-02: scrypt N = 2^17, r = 8, p = 1), pin of T0; no
+# ua-rs-sign T9: the clientkeys vault v1 pin envelope (spec §8.1, CLI-SGN-0002: scrypt N = 2^17, r = 8, p = 1), pin of T0; no
 # `simple` / `std` (password-hash is not taken): salsa20 0.11.0, pbkdf2 0.13.0 (MIT OR Apache-2.0)
 scrypt = { version = "0.12.0", default-features = false, optional = true }
 # scaas-sdk T6 (spec §6.6, §25 Q-K4; owner 2026-11-17): feature `roots`, the Argon2id of roots (c) and (d). RustCrypto argon2
@@ -105,7 +105,7 @@ zether-prover = { path = "../zether-prover", default-features = false, optional 
 # ua-rs-sign T15: feature `pqz` (spec §10.2): the PQZ prover side of pqz-core (`pqz-ffi` feature `prove`, the Rust PQZL backend
 # `pqzl-rust`, no C core; PQZH (Ligero) at every set that has it). Every proof, statement, transcript and encryption stays there;
 # ua-rs adds key custody (the PQZ leaf `seed32` in the wallet's arena) and the ABI. The parameter set: `pqz-set-<set>` -> `set-<set>`.
-# `hazmat` (CLI-UAL-42): the private decrypt path (`pqzl::dec`, `dec_win`); scripts/check_test_features.py allows this one
+# `hazmat` (CLI-UAL-0042): the private decrypt path (`pqzl::dec`, `dec_win`); scripts/check_test_features.py allows this one
 pqz-ffi = { path = "../../pqz-core/ffi", default-features = false, features = [
   "prove",
   "pqzl-rust",
@@ -120,7 +120,7 @@ subtle = { version = "2.6.1", default-features = false, optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = { version = "0.2", optional = true }
 
-# wasm32-unknown-unknown: `rand_core` 0.6's `OsRng` through getrandom 0.2's JS backend (T0: features only, no --cfg). ARCH-POS-30
+# wasm32-unknown-unknown: `rand_core` 0.6's `OsRng` through getrandom 0.2's JS backend (T0: features only, no --cfg). ARCH-POS-0030
 # exception: getrandom 0.4.3 is out; held with rand_core 0.6 (see `rand_core` above: frost-core =3.0.0, ark-std 0.6.0)
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2.17", features = ["js"], optional = true }
@@ -131,7 +131,7 @@ js-sys = { version = "0.3.107", optional = true }
 # MD-5 (owner: the facades on by default). `--no-default-features` keeps the verify-only identity layer (+ `pq` / `json` /
 # `signers` as before). `zether` (T14: zether-prover) and `pqz` (T15: pqz-ffi) imply `wallet`; `pqz-set-*`: exactly one
 # with `pqz` (src/facade/pqz.rs refuses to compile otherwise). `vectors`: test-only entry points (secrets through hooks), never in a release build.
-# `vectors` also keeps the facades' raw decrypt commands and zether-prover's `hazmat` (ARCH-POS-13, T15c: never in a release build).
+# `vectors` also keeps the facades' raw decrypt commands and zether-prover's `hazmat` (ARCH-POS-0013, T15c: never in a release build).
 # `mlock` on by default for native builds (owner 2026-11-06, superseding MD-5's list); off Unix it compiles out (no libc).
 default = [
   "wallet",
@@ -214,7 +214,7 @@ user-profile = ["key-handles"]
 # user-profiles spec §7.5: the test-only KDF set (8 MiB / 1 / 4), the forced out-of-memory hook and the Argon2id run counter;
 # never in a release build
 test-hooks = ["user-profile"]
-# PqVault plan V1 (spec §6.5, CLI-PQV-10; owner 2026-11-21, O8): the vault passphrase's Argon2id set 1 (64 MiB / 3 / 4), the same
+# PqVault plan V1 (spec §6.5, CLI-PQV-0010; owner 2026-11-21, O8): the vault passphrase's Argon2id set 1 (64 MiB / 3 / 4), the same
 # `argon2` 0.6.0 pin as `roots` (MIT OR Apache-2.0, `alloc` + `zeroize`, no `password-hash`; its blake2 0.11.0 is ua-rs's), so no
 # second version enters the lock. Today only tests/pqvault_pass.rs reads it (the reproducer of vectors/pqvault/pass.json); the key
 # handle over it is the SDK's app-core task (plan V9 / scaas-sdk T21). `unicode-normalization` (the wallet's pin, in the lock): the
@@ -222,7 +222,7 @@ test-hooks = ["user-profile"]
 pqvault = ["dep:argon2", "dep:unicode-normalization"]
 signers = ["dep:frost-core", "dep:frost-secp256k1", "dep:rand_core", "dep:rand_chacha", "dep:scaas-ct", "dep:zeroize"]
 json = ["dep:serde_json"]
-# plan T42 (owner 2026-11-22, decisions CLI-SDK-32; controller call CLI-SDK-33 (31)): one feature per row of chain-support,
+# plan T42 (owner 2026-11-22, decisions CLI-SDK-0032; controller call CLI-SDK-0033 (31)): one feature per row of chain-support,
 # each holding only that chain's transaction format; every UA-kind algorithm, BIP-39 / BIP-32 / BIP-44 / SLIP-10 / SLIP-44,
 # BIP-85, BIP-340 / BIP-327 / FROST (`signers`), ML-KEM, EIP-712, keccak, HKDF, AEAD and the KDFs stay in the core (`wallet`).
 # A network of a family that is off is `Error::FeatureMissing` (the network list stays one list); `tests/feature_tree.rs`
@@ -265,7 +265,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 [target.'cfg(unix)'.dev-dependencies]
 libc = "0.2"
 
-# T21 L11 (CLI-UAL-02): the groups.json generator signs with fixed randomness, the test-only entry points of `vectors`
+# T21 L11 (CLI-UAL-0002): the groups.json generator signs with fixed randomness, the test-only entry points of `vectors`
 [[test]]
 name = "groups"
 required-features = ["vectors"]
@@ -451,7 +451,7 @@ required-features = ["pqz"]
 name = "wallet_external"
 required-features = ["vectors"]
 
-# ua-rs-sign T15m (ARCH-POS-13, spec no-decryption-oracle §4.2): the PQZ reference reading layer, a binary beside the library
+# ua-rs-sign T15m (ARCH-POS-0013, spec no-decryption-oracle §4.2): the PQZ reference reading layer, a binary beside the library
 # (never in it; a production artifact, check_test_features.py), and its anvil test
 [[bin]]
 name = "pqz-read"
@@ -551,7 +551,7 @@ required-features = ["fam-arweave"]
 name = "arweave_rows"
 required-features = ["app-core", "fam-arweave", "vectors"]
 
-# the core's generic file seal: a build without fam-arweave seals and opens a file (decisions CLI-SDK-33 (35))
+# the core's generic file seal: a build without fam-arweave seals and opens a file (decisions CLI-SDK-0033 (35))
 [[test]]
 name = "file_seal"
 required-features = ["app-core"]

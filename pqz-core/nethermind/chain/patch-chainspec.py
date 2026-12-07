@@ -20,15 +20,15 @@ old history). It also sets the genesis gasLimit to 200,000,000 (0xbebc200, TODO 
 plan fs3 Task 13): under Amsterdam (EIP-8037) a transaction's gas limit (regular + state) must fit the block gas limit,
 and from the old 0x1000000 the 1/1024-per-block ramp took ~2.5 h to reach the 110 M a 64 KiB deploy needs. This changes
 the genesis header, so the genesis hash (smartcontracts/evm/chain-uids.json's genesisHash, and the chainUid derived from it,
-NET-ALL-22) changes with the reset. It sets
+NET-ALL-0022) changes with the reset. It sets
 maxCodeSize 0x20000 (131,072 B) and removes eip7954TransitionTimestamp from params, every other Amsterdam key kept (owner
-2026-11-03, CTR-GOV-19, NET-EVM-06's Change): with EIP-7954 active the code limit is 65,536 B whatever maxCodeSize says,
+2026-11-03, CTR-GOV-0019, NET-EVM-0006's Change): with EIP-7954 active the code limit is 65,536 B whatever maxCodeSize says,
 without it maxCodeSize carries the code and the init code limit is 2 x maxCodeSize (pqz-core/nethermind/runs/
 2026-11-03-code-size-probe.txt, arms C and D). Neither changes the genesis header. A
 genesis that already has engine.Pqz (the live chainspec) gets it replaced, on a reset only. --testnet-reset refuses any
 chain but the SCaaS testnet (params.chainId 0x58fb = 22779; never 22777, the future mainnet).
 
---rescue-vault-alloc <alloc.json> (NET-EVM-14, owner 2026-11-14; with --testnet-reset only) adds one genesis account, the
+--rescue-vault-alloc <alloc.json> (NET-EVM-0014, owner 2026-11-14; with --testnet-reset only) adds one genesis account, the
 RescueVault at RescueLib.SCAAS_DEV_RESCUE with its runtime code and test-key storage, from
 smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json (made by test_testnetGenesisAlloc). Only test networks
 get it: a genesis with chain id 22777 (scaas-mainnet) or an alloc file whose chain key ends in -mainnet is refused with
@@ -48,7 +48,7 @@ ADDR = [
     "000000000000000000000000000000005caa0012",
     "000000000000000000000000000000005caa0013",
     "000000000000000000000000000000005caa0014",
-]  # 0014: MLDSA87, CTR-UA-39
+]  # 0014: MLDSA87, CTR-UA-0039
 RESET = {
     "eip4895TransitionTimestamp": 1,
     "maximumExtraDataSize": "0xffff",
@@ -56,13 +56,13 @@ RESET = {
     "maxCodeSize": "0x20000",
 }
 RESET_REMOVE = (
-    "eip7954TransitionTimestamp"  # the one key a reset removes (CTR-GOV-19): EIP-7954 caps the code at 65,536 B
+    "eip7954TransitionTimestamp"  # the one key a reset removes (CTR-GOV-0019): EIP-7954 caps the code at 65,536 B
 )
 TESTNET = 22779  # the only chain --testnet-reset may touch (owner 2026-10-15; 22777 is the future mainnet)
 RESET_GAS_LIMIT = "0xbebc200"  # 200,000,000 = config.json Blocks.TargetBlockGasLimit: no ramp after the reset
 # The Amsterdam keys of the SCaaS testnet (runs/2026-10-21-testnet-reset-2.2.0.sh); the self-check's chainspec carries them
 AMSTERDAM = [2780, 7708, 7778, 7928, 7954, 7976, 7981, 8024, 8037, 8038, 8246]
-MAINNET = 22777  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-14)
+MAINNET = 22777  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-0014)
 RESCUE_VAULT = "ea6267e8e26fee29babcd5da1aeedaa02168d099"  # RescueLib.SCAAS_DEV_RESCUE
 RESCUE_ALLOC = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -71,7 +71,7 @@ RESCUE_ALLOC = os.path.join(
 
 
 def rescue_alloc(g, path, reset):
-    """NET-EVM-14: the RescueVault genesis account from <path>, for a test network only. The mainnet guard runs first."""
+    """NET-EVM-0014: the RescueVault genesis account from <path>, for a test network only. The mainnet guard runs first."""
     v = json.load(open(path))
     cid, key = int(str(g["params"].get("chainId", "0")), 0), str(v.get("chain", ""))
     if cid == MAINNET or key.endswith("-mainnet"):
@@ -198,7 +198,7 @@ def check():
             assert "not the SCaaS testnet's 22779" in str(e.code), e.code
             print(f"  refused (chainId 22777, --testnet-reset): {e.code}")
         main(src2, eng, str(now + 3601), out)
-        # CTR-GOV-19: a reset of an Amsterdam chainspec sets maxCodeSize 0x20000 and removes eip7954TransitionTimestamp, and
+        # CTR-GOV-0019: a reset of an Amsterdam chainspec sets maxCodeSize 0x20000 and removes eip7954TransitionTimestamp, and
         # nothing else of the Amsterdam keys; without --testnet-reset both stay as they are
         ams = os.path.join(d, "ams.json")
         g = json.load(open(src))
@@ -224,7 +224,7 @@ def check():
         except SystemExit as e:
             assert "not the SCaaS testnet's 22779" in str(e.code), e.code
             print(f"  refused (chainId 22777, Amsterdam chainspec, --testnet-reset): {e.code}")
-        # NET-EVM-14: the RescueVault alloc on the SCaaS testnet adds exactly that account; a mainnet is refused by name,
+        # NET-EVM-0014: the RescueVault alloc on the SCaaS testnet adds exactly that account; a mainnet is refused by name,
         # first (chain id 22777 would otherwise meet --testnet-reset's chain refusal; a -mainnet key would otherwise pass)
         main(src, eng, "0", out, "--testnet-reset", "--rescue-vault-alloc", RESCUE_ALLOC)
         acc = json.load(open(out))["accounts"]

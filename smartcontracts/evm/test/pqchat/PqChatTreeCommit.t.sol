@@ -29,7 +29,7 @@ contract TreeHasher {
         return PqChatTypes.typed(PqChatTypes.hashTreeRemove(r));
     }
 
-    /// A whole list's `ctListHash` (ARCH-POS-33: `keccak256` of its page hashes).
+    /// A whole list's `ctListHash` (ARCH-POS-0033: `keccak256` of its page hashes).
     function pathList(uint32[] calldata t, bytes32[] calldata h) external pure returns (bytes32) {
         return PqChatTypes.hashPathPages(t, h);
     }
@@ -77,7 +77,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
     mapping(string => bytes32) internal person;
     /// The kind of a keyless admin registered by `_keyless` (0: an ML-DSA-65 person or member).
     mapping(bytes32 => uint16) internal kindOf;
-    /// An `msig` admin's row in `.signers` (its `versions`, CTR-UA-74), set by `_keyless`.
+    /// An `msig` admin's row in `.signers` (its `versions`, CTR-UA-0074), set by `_keyless`.
     mapping(bytes32 => string) internal signerKey;
 
     function setUp() public virtual override {
@@ -552,7 +552,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
         return _sig(c.author, th2.commit(c));
     }
 
-    /// ARCH-POS-33: the page hashes of a whole list, computed here (no call: `vm.expectRevert` names the next call).
+    /// ARCH-POS-0033: the page hashes of a whole list, computed here (no call: `vm.expectRevert` names the next call).
     function _pages(uint32[] memory t, bytes32[] memory h) internal pure returns (bytes32[] memory p) {
         uint256 per = PqChatTypes.PATH_PAGE;
         p = new bytes32[]((t.length + per - 1) / per);
@@ -662,7 +662,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
     }
 }
 
-/// CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3b): every commit scenario of `tree-secrets.json` landed on chain from its
+/// CTR-CHAT-0027 (plan 2026-11-23-pqchat-treekem T3b): every commit scenario of `tree-secrets.json` landed on chain from its
 /// vector rows, its signed records, pieces and `treeLeave` / `treeRemove` steps, each completion's stored root equal to the
 /// row's `treeHash`; whole in one transaction, and chunked through the piece entries by a third party in another order.
 /// **UNAUDITED.**
@@ -737,13 +737,13 @@ contract PqChatTreeScenarioTest is PqChatTreeWorld {
         }
         // the path-less delta (C42, C43; C41 for the genesis): PqChatCommit 0xce1e681e…23fd4d -> 0x871e8239…d62a01 (`bool
         // pathless`, `bytes32 confirmTag` after `sealedInfo`); TreeGenesis 0xb3b1ba63…e7337d -> 0xbdb75e71…fdc0ae
-        // (`uint32 pathRefreshBound` after `groupMode`); ARCH-POS-33 (owner 2026-11-30, `uint16 treeLeaves` last, as the
+        // (`uint32 pathRefreshBound` after `groupMode`); ARCH-POS-0033 (owner 2026-11-30, `uint16 treeLeaves` last, as the
         // session record): TreeGenesis -> 0x4ee8ba22…2d96b6
         assertEq(PqChatTypes.COMMIT_TYPEHASH, 0x871e8239f743e42defe7cdfeaeefb9df9dc72f76b294214408868ef0e6d62a01);
         assertEq(PqChatTypes.TREE_GENESIS_TYPEHASH, 0x4ee8ba22457cf9e0b376bd3cac1b5b0b19b0f0d0bb770cde17eb48eba52d96b6);
         bytes32 empty = th2.pathList(new uint32[](0), new bytes32[](0));
         assertEq(empty, vm.parseJsonBytes32(tj, ".digests.emptyPathList"));
-        // ARCH-POS-33: `ctListHash` = keccak256 of the page hashes; the empty list's 0x314f8c45…f605da -> keccak256("")
+        // ARCH-POS-0033: `ctListHash` = keccak256 of the page hashes; the empty list's 0x314f8c45…f605da -> keccak256("")
         _pagedListIsTheVectors(tj);
         assertEq(
             empty, 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470, "PqChatTree.EMPTY_PATH_LIST"

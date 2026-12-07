@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet and
-//! testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-32; and the chains-arweave plan's T2 and
+//! testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032; and the chains-arweave plan's T2 and
 //! T11: Avalanche C-Chain and Fuji, the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22), Moonbeam and Moonbase Alpha) as release data: the row's chain id
 //! and `chain_uid`, the `chain-profile.json` finality, per-transaction cap, transaction type, L1 fee model and disabled kinds. Each
 //! chain profile loads; a native send's type follows the chain's base fee; a kind the chain profile disables is `KindDisabled` before
@@ -58,7 +58,7 @@ fn json(path: &str) -> Value {
 }
 
 /// The `genesisHash` (block 0) of `key`'s chain-uids.json row: what its fake node serves; the chain profile pins the derived
-/// `chainUid` (NET-ALL-22).
+/// `chainUid` (NET-ALL-0022).
 fn genesis(key: &str) -> String {
     json(&format!("{EVM}/chain-uids.json"))["chains"]
         .as_array()
@@ -269,7 +269,7 @@ async fn a_native_send_type_follows_the_base_fee() {
     }
 }
 
-/// Owner 2026-11-22 (decisions ARCH-POS-20 (2), wired into the SDK the same day): Moonbeam's and Moonbase's `pinnedReads` false
+/// Owner 2026-11-22 (decisions ARCH-POS-0020 (2), wired into the SDK the same day): Moonbeam's and Moonbase's `pinnedReads` false
 /// reaches the pool, so a pinned read (a balance at one block) is `PinnedReadsUntrusted` by name while a plain read (a native
 /// send's quote) works; the twin with `pinned_reads` true on the same chain profile reads the balance; every other chain profile states
 /// none and is trusted.
@@ -320,7 +320,7 @@ async fn pinned_reads_follow_the_profile() {
     assert_eq!(untrusted, 2, "control: Moonbeam and Moonbase were read");
 }
 
-/// The owner's ruling of 2026-11-22 (decisions CLI-SDK-32): on OP and Arbitrum the kinds whose largest transaction is above the
+/// The owner's ruling of 2026-11-22 (decisions CLI-SDK-0032): on OP and Arbitrum the kinds whose largest transaction is above the
 /// chain's limit are disabled in the chain profile (`mldsa44`, `mldsa65`, `mldsa87`, `pqz`) and every other chain profile disables none; a
 /// registration of a disabled kind is `KindDisabled` before anything is read or signed. Twins: a kind that fits on the same
 /// chain profile (`fndsa512`), and the disabled kind on a chain profile where it fits (Ethereum), pass the check to the next step (no
@@ -329,7 +329,7 @@ async fn pinned_reads_follow_the_profile() {
 async fn a_disabled_kind_is_refused_before_signing() {
     for key in KEYS {
         let (p, _, _) = chain_profile(key, "http://127.0.0.1:9");
-        // owner 2026-11-22: OP and Arbitrum (decisions CLI-SDK-32); Avalanche Fuji's 32 M block (ARCH-POS-20)
+        // owner 2026-11-22: OP and Arbitrum (decisions CLI-SDK-0032); Avalanche Fuji's 32 M block (ARCH-POS-0020)
         let off =
             key.starts_with("op-") || key.starts_with("arbitrum-") || key == "avalanche-testnet";
         let want: Vec<String> = if off {

@@ -32,24 +32,24 @@ when mainnet 22777 launches, which only the owner may touch.
 4. `docs/history/`. 5. `docs/research/`, background only.
 
 A difference between code and an owner ruling is a bug in the code. Read the rule before changing behaviour: each has an id
-(`CTR-UA-07`, `NODE-JOB-21`) defined once at an anchor. Old ids in comments resolve with `python3 scripts/docs_check.py resolve <id>`.
+(`CTR-UA-0007`, `NODE-JOB-0021`) defined once at an anchor. Old ids in comments resolve with `python3 scripts/docs_check.py resolve <id>`.
 Follow a stated rule as stated; do not add assumptions or reopen it with options.
 
 ## Rules that do not bend
 
 - **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state. Never only a hash plus calldata or events.
-- **Never a decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and lets them learn anything
+- **Never a decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and lets them learn anything
   about the result: plaintext, error, timing or a later action. PQZ is IND-CPA; 288 crafted queries recover the key.
 - **Explicit parameters.** Named, typed parameters and typed EIP-712, one entry point per operation, named fields in node JSON. No packed
   `bytes` holding several fields, no hex bundles. Only one crypto object stays `bytes`: a proof, a ciphertext, a key, a signature.
 - **Every state-changing `mtx*` is relayable**, with a fee of 0 too.
 - **No EIP-7702.** An EOA signs with its own key and runs no code.
 - **No assumptions about a chain:** no gas price 0, no block limit of ours. The precompile may ship to customer chains.
-- **Maximal support** ([ARCH-POS-18](docs/decisions.md#ARCH-POS-18)): a missing precompile or host function never disables a kind;
+- **Maximal support** ([ARCH-POS-0018](docs/decisions/ARCH-POS-0018.md)): a missing precompile or host function never disables a kind;
   run the check in software, same checks and caps. A hard limit it cannot fit goes to the owner with numbers; disabling a kind
   on a chain needs the owner's explicit confirmation.
 - **One rule on every chain.** Never split a rule by L1, L2 or chain kind.
-- **Every RPC consumer takes a list of nodes** ([ARCH-POS-15](docs/decisions.md#ARCH-POS-15)): named, default or discovered; reads
+- **Every RPC consumer takes a list of nodes** ([ARCH-POS-0015](docs/decisions/ARCH-POS-0015.md)): named, default or discovered; reads
   fail over by default, never mixing nodes; an option asks a strict majority to agree; writes send the same signed bytes; a read that
   feeds a decryption uses a discovered node only under the majority option with at least three nodes.
 - **The node is open.** A guarantee of the node belongs in the node and its spec, never in one consumer. No consumer or client-specific
@@ -64,7 +64,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
 - **Repo public.** Before any push: scan the outgoing diff for secrets, including JSON and `runs/`, read the hits, then push as a separate
   step, by explicit SHA. No gitleaks in CI. A pushed secret is burned: rotate it, do not just delete it.
 - Never commit `.env`, keys, keystores, mnemonics, passwords, machine paths or email addresses. No built binaries on GitHub
-  ([ARCH-POS-27](docs/decisions.md#ARCH-POS-27)): source, build and verify scripts only; CI publishes text and JSON. Stores and
+  ([ARCH-POS-0027](docs/decisions/ARCH-POS-0027.md)): source, build and verify scripts only; CI publishes text and JSON. Stores and
   channels outside GitHub are allowed.
 - No `/tmp` path or other machine path in a committed file: scripts make temp dirs at run time (`mktemp -d`, `tempfile`),
   logs and notes write `<tmp>`. CI refuses a temp path outside `legacy/` and `docs/history/`.
@@ -73,11 +73,11 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
 - Authorization lives in contracts. Off-chain checks are extra and never the only guard. The node never holds subject funds or keys; a lane key
   holds gas only and never a contract role.
 - Fail closed: a refusal, a named error, zero sends. Reports must not overstate: cryptographic code is `UNAUDITED` unless an AI audit round
-  ([ARCH-POS-14](docs/decisions.md#ARCH-POS-14)) covers it at its current commit; then it is `AI-AUDITED (<models of the round>)`,
+  ([ARCH-POS-0014](docs/decisions/ARCH-POS-0014.md)) covers it at its current commit; then it is `AI-AUDITED (<models of the round>)`,
   naming the models the round's ledger records (e.g. "Fable, Opus, GPT-6.2-astra, Gemini 4 Argon"). Code changed after its round is `UNAUDITED` again. Never "independent" or "external".
 - A green gate is not evidence of soundness. Three P0s here sat behind green tests. A negative test must be able to fail: positive control, one
   change at a time, mutants.
-- Mutant runners go through `scripts/mutant_guard.py` ([ARCH-POS-23](docs/decisions.md#ARCH-POS-23)): a deadline per mutant, the
+- Mutant runners go through `scripts/mutant_guard.py` ([ARCH-POS-0023](docs/decisions/ARCH-POS-0023.md)): a deadline per mutant, the
   restore on every exit, a dirty target refused.
 - Fixing a transcript, statement or signature bug: check the same class everywhere (C, Rust, wasm32, generic and specialised verifiers). The
   first fix of one P0 missed the same class.
@@ -92,7 +92,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
     `script/pqz/at-set.sh others sensitive` (the list is computed from the tests that read the set; `at-set.sh others list` prints it),
     then `script/pqz/at-set.sh others modules`, both without an outer `capped` (test/modules needs its pre-split side built at each set).
     Do not rerun whole directories at every set for such a change; do not skip the other sets either (a missed per-set pin hid a red).
-  - The sets run in parallel, one fixed lane each ([ARCH-POS-21](docs/decisions.md#ARCH-POS-21)): `at-set.sh` builds in
+  - The sets run in parallel, one fixed lane each ([ARCH-POS-0021](docs/decisions/ARCH-POS-0021.md)): `at-set.sh` builds in
     `scratchpad/lanes/<set>/` and never touches the work tree's `src/pqz/PqzSet.sol`; `others` starts as many lanes as memory
     allows, the rest wait. One writer per lane (a busy lane is refused). `--clean` (`at-set.sh --clean others sensitive`) for the
     round's final matrix and every pre-merge gate; incremental lanes for task-level runs. `src/pqz/PqzSet.sol` is generated by
@@ -100,7 +100,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
 - `lib/` is not committed: `smartcontracts/evm/lib/<name>` are links into `vendor/` that `scripts/vendor.sh install` (or `link`)
   writes, then `check` (commit, sha256 and tree pins; `scripts/evm_libs.sh` wraps it).
 - **Size gate** (`scripts/size_gate.py`, `size-baseline.json`): a ratchet; the ceiling is 131,072 B runtime and 262,144 B init on the reset
-  chain (CTR-GOV-19, NET-EVM-06). No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
+  chain (CTR-GOV-0019, NET-EVM-0006). No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
   `docs/research/evm-size-levers.md`.
 - **Gas pins move only with old → new figures in the commit.** A set-parameter change is the owner's.
 - **Storage layout is pinned** (`test/v2/layout/`); so are typehashes (`*TypehashIsPinned`).
@@ -109,7 +109,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
   (owner 2026-11-17). PR CI still runs everything. A format-only commit to a family contract (Rust) runs that family's own
   tests: panic locations move its wasm, so its bytes cannot be compared.
 - A library split is not free: check DELEGATECALL storage, `this`, `msg.sender`, return data, reentrancy guards and `LinkClosure` release pins.
-- **No `fallback()` routing** ([ARCH-POS-29](docs/decisions.md#ARCH-POS-29)): every callable entry is declared in the contract's ABI;
+- **No `fallback()` routing** ([ARCH-POS-0029](docs/decisions/ARCH-POS-0029.md)): every callable entry is declared in the contract's ABI;
   a size split is a linked external library first, a body module only behind declared forwarders.
 - **EIP-8037:** a transaction fits only if regular + state gas fits the block limit. `gas_used = max(...)` is accounting, not inclusion. Do not
   conclude from it that a large deploy fits.
@@ -119,7 +119,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
 
 - Do not hand-edit `params/sets/*/PqzSet.sol`, generated headers or vectors. Change `set.toml` or the generator and regenerate.
 - Any change to a transcript or relation means a new `proofSystemId`, new vectors in every client, and a full gate.
-- Full gate: the CI workflow `pqz-gate.yml` (every step at the four sets, [ARCH-POS-26](docs/decisions.md#ARCH-POS-26); push the
+- Full gate: the CI workflow `pqz-gate.yml` (every step at the four sets, [ARCH-POS-0026](docs/decisions/ARCH-POS-0026.md); push the
   commit to `pqz-gate/<name>`, or run it by hand), only when `pqzl`, `pqzh/ligero/src`, `stmt`, `ffi/src` or set parameters change
   (code compiled only under feature `test-hooks` excepted: its affected steps, owner 2026-11-16). It is a post-check: it blocks no
   merge and nothing waits for it; the affected steps and CI's `pqz` job do. A red run is a finding, fixed after. Record its table
@@ -161,11 +161,11 @@ Code, comments, commits and docs are in **English**. One rule, one place, linked
 BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or changed rule needs its entry in `docs/decisions.md`. Research
 notes start with the research banner. Prefer Mermaid for flows; SVG overviews where a picture helps.
 
-**Who writes what** ([ARCH-POS-36](docs/decisions.md#ARCH-POS-36)): Fable writes every spec and every fix or rewrite of
+**Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes every spec and every fix or rewrite of
 one; Opus does inventories, fact-gathering research, plans from a settled spec, well-defined code fixes and code from a
 plan. The reviewer is never the
 writer (a fresh Fable agent; then Codex for cryptography). Plans state an interface's required properties and their tests,
-never hand-written signatures. **A finding is verified before it is fixed** ([ARCH-POS-37](docs/decisions.md#ARCH-POS-37)):
+never hand-written signatures. **A finding is verified before it is fixed** ([ARCH-POS-0037](docs/decisions/ARCH-POS-0037.md)):
 a fresh Fable agent, neither writer nor reporter, rules each P0–P2 confirmed, wording (fix the text only) or rejected.
 
 ## Verify
@@ -182,13 +182,13 @@ State what you ran and its result. Report a failure with its output; do not edit
 test, the touched gates. Multi-step gates log per step and resume. Full output stays in git-ignored `.log` files; commit one
 `step | commit | rc | counts` summary and short evidence a doc quotes, with no absolute paths.
 A review (spec or code, any reviewer, the audit rounds) follows the skill `scaas-review` or `scaas-audit` and covers every dimension of [docs/review.md](docs/review.md), with one area
-per layer touched, a cross-layer area, a cryptography area and an adversarial area ([ARCH-POS-22](docs/review.md#ARCH-POS-22)).
+per layer touched, a cross-layer area, a cryptography area and an adversarial area ([ARCH-POS-0022](docs/review.md#ARCH-POS-0022)).
 A round of several tasks on one branch (owner 2026-11-18): each task runs its own suites at the default set, its mutants and
 every pin it moves (old → new); the full matrix (every forge directory, the set-sensitive tests at the four sets, node and e2e,
 clients, vectors) runs once at the round's end, before the merge, on the final tree. The rules above still decide what that
 matrix holds. It runs on CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f full=ci-full`);
 the machine runs only what CI does not: Docker + Synapse e2e, family localnet e2e, opt-in anvil tests
-([ARCH-POS-32](docs/decisions.md#ARCH-POS-32)).
+([ARCH-POS-0032](docs/decisions/ARCH-POS-0032.md)).
 
 ## Git
 
@@ -214,7 +214,7 @@ Oversized jobs get the terminal killed by `systemd-oomd`, and every agent with i
 - After `capped dotnet …`, run `dotnet build-server shutdown`: VBCSCompiler keeps the lock and later jobs wait silently.
 - Never wait with `until`, `sleep` loops or `pgrep -f`: such a loop matches itself and hangs. Leave no background shell or `anvil`.
 - Rust 1.100.1 (an exact patch) from the root `rust-toolchain.toml` for every crate; override with `RUSTUP_TOOLCHAIN` (CI:
-  `RUST_TOOLCHAIN`). Going above it needs a NEAR check first (cargo-near build, wasm features, sandbox gas; ARCH-POS-12).
+  `RUST_TOOLCHAIN`). Going above it needs a NEAR check first (cargo-near build, wasm features, sandbox gas; ARCH-POS-0012).
 - A fresh worktree takes `vendor/` by `scripts/vendor.sh link <main checkout> core kat research`, then `check`: each package
   whose pin equals the main checkout's becomes a link to it, any other (a branch that moves a pin) a real copy here; `check`
   reads through the links, `install` never writes through one. Every crate over `ua-rs` and forge need it

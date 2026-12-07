@@ -112,7 +112,7 @@ contract ChunkHarness {
 /// Real verifiers for every kind except `mldsa65`, which runs on its precompile path with the precompile mocked per
 /// exact input (`pk ‖ sig ‖ pq_msg` of each vector signature: any other byte is refused), so a PQ-eligible `msig` of two
 /// `mldsa65` members fits the PQZ holder bound, and `mldsa87`, on a stand-in EIP-8355 precompile that answers the vectors' exact inputs
-/// (CTR-UA-39: no verifier without one); the `0x0142` slot is empty (PQZ keys unproven) unless a test sets the
+/// (CTR-UA-0039: no verifier without one); the `0x0142` slot is empty (PQZ keys unproven) unless a test sets the
 /// stand-in, which accepts exactly the row's `R_REG` message.
 contract UARegistryUaPortableTest is UARegistryBase {
     struct Row {
@@ -147,8 +147,8 @@ contract UARegistryUaPortableTest is UARegistryBase {
     uint64 internal constant CAP_MLDSA44 = 4_250_000;
     uint64 internal constant CAP_FNDSA = 2_500_000;
     uint64 internal constant CAP_SLHDSA = 1_400_000;
-    uint64 internal constant CAP_MLDSA87 = 250_000; // CTR-UA-39: the precompile path, provisional
-    uint64 internal constant CAP_FNDSA1024 = 5_250_000; // CTR-UA-40, provisional
+    uint64 internal constant CAP_MLDSA87 = 250_000; // CTR-UA-0039: the precompile path, provisional
+    uint64 internal constant CAP_FNDSA1024 = 5_250_000; // CTR-UA-0040, provisional
     // the row indexes of portable.json `registrations` (asserted by name where used)
     uint256 internal constant P256_ROW = 1;
     uint256 internal constant SECP_ROW = 4;
@@ -156,7 +156,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     uint256 internal constant FNDSA_ROW = 17;
     uint256 internal constant SLH_ROW = 18;
     uint256 internal constant MSIG_NATIVE_ROW = 24;
-    uint256 internal constant ML87_ROW = 25; // the level-V holders after every older row (CTR-UA-39 / -40)
+    uint256 internal constant ML87_ROW = 25; // the level-V holders after every older row (CTR-UA-0039 / -0040)
     uint256 internal constant FNDSA1024_ROW = 26;
 
     bytes32 internal chainUidB;
@@ -553,7 +553,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         assert(IUARegistry.storePqzPop.selector == bytes4(0x9f7be2a3)); // group 3g: 0x7fac161a -> versioned
         assert(IUARegistry.setPqzKey.selector == bytes4(0xbd97b6a1)); // group 3g: 0x0052c1b5 -> versioned
         assert(IUARegistry.acceptMembership.selector == bytes4(0x2c1ac986));
-        assert(IUARegistry.updateMsig.selector == bytes4(0x533f2d73)); // CTR-UA-44 (TODO 3ze)
+        assert(IUARegistry.updateMsig.selector == bytes4(0x533f2d73)); // CTR-UA-0044 (TODO 3ze)
         assert(IUARegistry.requireAuthorized.selector == bytes4(0x9600639d));
     }
 
@@ -567,7 +567,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
             uint16 kind = uint16(vm.parseJsonUint(j, string.concat(p, ".kind")));
             assertEq(a.kindName(kind), vm.parseJsonString(j, string.concat(p, ".name")));
         }
-        assertEq(n, 35); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121, spec 2026-11-19), icp-principal (0x0019)
+        assertEq(n, 35); // + mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040), bls12381-multi (0x0121, spec 2026-11-19), icp-principal (0x0019)
         assertEq(a.kindName(uint16(vm.parseJsonUint(j, ".schemes[0].kind"))), vm.parseJsonString(j, ".schemes[0].name"));
         assertFalse(a.kindEnabled(0x0011));
         assertEq(a.kindName(0x0011), "stellar-account");
@@ -904,7 +904,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         _acceptSlot(a, rows, d, ua, 0, 0); // the `pop` signer is accepted, the weight-1 slot accepts: the rule under test decides
     }
 
-    /// Slot `index` of `d` accepts (CTR-UA-37), `sk` for a native member.
+    /// Slot `index` of `d` accepts (CTR-UA-0037), `sk` for a native member.
     function _acceptSlot(UARegistry a, Row[] memory rows, bytes memory d, bytes32 ua, uint256 index, uint256 sk)
         internal
     {
@@ -956,7 +956,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         assertEq(UACall.register(a, UAKinds.MSIG, m.keyData, m.attrs, abi.encode(two), ""), m.ua);
     }
 
-    /// CTR-UA-32 (plan T66a): the same `msig`'s KEM record is `UAKemHolder` whatever its slots, the minimal one included, before the
+    /// CTR-UA-0032 (plan T66a): the same `msig`'s KEM record is `UAKemHolder` whatever its slots, the minimal one included, before the
     /// signature. meaning: was the minimal rule on a KEM record (both slots `UAUnauthorized`, the weight-2 slot landing); the rule
     /// stays on the PQZ key record below and on `requirePortable` (`test_requirePortable_msigNotMinimal`).
     function test_msigKemSigNotMinimalRefused() public {
@@ -1025,7 +1025,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         assertEq(UACall.register(a, UAKinds.MSIG, d, _none(), pop, ""), ua);
     }
 
-    /// CTR-UA-37: every `memberships` row of portable.json by its real verifier: the digests against the contract's, then the
+    /// CTR-UA-0037: every `memberships` row of portable.json by its real verifier: the digests against the contract's, then the
     /// signature accepted on a registry where the `msig` is registered without a `pop`-signed slot of that member. `msig-pq-native`
     /// is PQ-eligible and its `pop` accepts both slots, so its rows are checked at the member's own verify and read accepted.
     function test_membershipVectors() public {
@@ -1093,7 +1093,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         UACall.register(a, p.kind, p.keyData, p.attrs, p.pop, hex"01");
     }
 
-    /// CTR-UA-32: portable.json's scheme negatives (no scheme byte, reserved scheme 2, unknown id) are `UAKemScheme`.
+    /// CTR-UA-0032: portable.json's scheme negatives (no scheme byte, reserved scheme 2, unknown id) are `UAKemScheme`.
     function test_ua_portable_kemSchemeRefused() public {
         assertEq(_runNegatives(_errs("UAKemScheme", "", "", "")), 3);
     }
@@ -1101,7 +1101,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     /// Only the PQ holders carry a PQZ key or a KEM record (UA-6 U3, UA8-D12): portable.json's holder negatives, and
     /// `slhdsa128s` with a KEM record.
     function test_ua_portable_nonHolderAttrsRefused() public {
-        assertEq(_runNegatives(_errs("UAPqzHolder", "UAKemHolder", "", "")), 10); // + msig-with-kem at four sets (CTR-UA-32, T66a)
+        assertEq(_runNegatives(_errs("UAPqzHolder", "UAKemHolder", "", "")), 10); // + msig-with-kem at four sets (CTR-UA-0032, T66a)
         Row[] memory rows = _rows();
         UARegistry a =
             _deploy(address(0x5ce61), chainUidA, address(0), false, BUDGET, address(0), true, _vcfg(0, false));
@@ -2740,7 +2740,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         _assertKemOf(a, x.ua, 0, "", "");
     }
 
-    /// P7 / CTR-UA-32: the KEM key is 1,601 bytes (`UAKemKeyLength`, before the signature): 1,600, 1,602 and 0 are
+    /// P7 / CTR-UA-0032: the KEM key is 1,601 bytes (`UAKemKeyLength`, before the signature): 1,600, 1,602 and 0 are
     /// refused; scheme 1 only: scheme 0, the reserved scheme 2 and an unknown id are `UAKemScheme`.
     function test_ua_portable_kemLengthRefused() public {
         Row[] memory rows = _rows();
@@ -2786,7 +2786,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         a.setKemKey(none, 1, UACall.kem(pk), UACall.sig(""));
     }
 
-    /// CTR-UA-32 (owner 2026-11-05, confirmed 2026-11-07; plan T66a): an `msig` holds no KEM key. portable.json's `msig-kem-record`
+    /// CTR-UA-0032 (owner 2026-11-05, confirmed 2026-11-07; plan T66a): an `msig` holds no KEM key. portable.json's `msig-kem-record`
     /// (the registered 2-of-2 `msig-pq` and its members' valid signature over the record), a 2-of-3 PQ-eligible `msig` with a native
     /// member signing the typed `UAKemRecord` digest, and the hash-commit form at `register` are `UAKemHolder`, nothing stored; both
     /// `msig`s still hold a PQZ key (the row's `register` stored it). meaning: was `test_ua_portable_kemMsigMofN`, the m-of-n KEM record landing
@@ -2945,7 +2945,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         KemRec[] memory ks = _kemRecs();
         UARegistry a = _regA(false);
         _kemSetup(a, rows, ks);
-        string[4] memory ids = [string("fndsa512/v2"), "mldsa65/v2", "mldsa87/v2", "fndsa1024/v2"]; // CTR-UA-32: no msig record
+        string[4] memory ids = [string("fndsa512/v2"), "mldsa65/v2", "mldsa87/v2", "fndsa1024/v2"]; // CTR-UA-0032: no msig record
         for (uint256 i; i < 4; ++i) {
             KemRec memory k = _kemRec(ks, ids[i]);
             vm.recordLogs();
@@ -2987,7 +2987,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         UARegistry g1 = _regA(false);
         _members(g1, rows);
         UARegistry g2 = _gen2Pqz(address(0x5cebe), g1);
-        string[1] memory ids = [string("fndsa512/v2")]; // CTR-UA-32 (T66a): the msig-pq/v2 case went with the msig KEM record
+        string[1] memory ids = [string("fndsa512/v2")]; // CTR-UA-0032 (T66a): the msig-pq/v2 case went with the msig KEM record
         for (uint256 i; i < 1; ++i) {
             KemRec memory k = _kemRec(ks, ids[i]);
             Row memory base = _kemBase(rows, k);
@@ -3062,7 +3062,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     function _noSig() internal pure returns (IUARegistry.UASig memory) {}
 
     /// TS-D10: every `msig` row registers through `registerMsig` with its typed structure and `MemberSig[]` pop; the id
-    /// is the packed CTR-UA-09 key data's (`uaOf(0x0120, keyData)`, the structure round-trips those bytes), and
+    /// is the packed CTR-UA-0009 key data's (`uaOf(0x0120, keyData)`, the structure round-trips those bytes), and
     /// `register(0x0120, …)` is refused (`UAKeyData(0x0120)`: one accepted form).
     function test_registerMsigTypedMembersSameId() public {
         Row[] memory rows = _rows();
@@ -3112,7 +3112,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     }
 
     /// TS-D10 / TS-D11: `registrationOf` returns the key data and pop bytes exactly as the packed ABI took them (an
-    /// `msig`: the CTR-UA-09 bytes and, owner 2026-11-03, `keccak256(abi.encode(MemberSig[]))` as 32 bytes, "" without a pop) and the
+    /// `msig`: the CTR-UA-0009 bytes and, owner 2026-11-03, `keccak256(abi.encode(MemberSig[]))` as 32 bytes, "" without a pop) and the
     /// attributes typed, the KEM key assembling back to the row's `kemPk`; `popOf` the same pop bytes.
     function test_registrationOfUnchangedBytes() public {
         Row[] memory rows = _rows();
@@ -3263,7 +3263,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         assertEq(commits, 7, "fndsa512, mldsa65 at four sets, mldsa87, fndsa1024 (CTR-UA-32: no msig KEM key)");
     }
 
-    /// The KEM holder rows of this build: fndsa512, mldsa65/<set> (members registered; CTR-UA-32, T66a: no msig).
+    /// The KEM holder rows of this build: fndsa512, mldsa65/<set> (members registered; CTR-UA-0032, T66a: no msig).
     function _kemHolders(UARegistry a, Row[] memory rows) internal returns (Row[2] memory h) {
         _allowAll(rows);
         _members(a, rows);
@@ -3278,7 +3278,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     /// `kemKeyOf` / `kemKeyAt(ua, 0)` return nothing, `checkedOf` kem is NONE. Anyone then fills version 0 with
     /// `setKemKey(ua, 0, key, UASig())` (no signature): the key reads back, kem is CHAIN, `UAKemKeySet(ua, 0, …, "")`,
     /// and `registrationOf` still returns the committed `register` arguments. A single key and `mldsa65` with a PQZ key
-    /// (T66a: the PQ-eligible `msig` row left, CTR-UA-32).
+    /// (T66a: the PQ-eligible `msig` row left, CTR-UA-0032).
     function test_kemHashCommitThenFill() public {
         Row[] memory rows = _rows();
         UARegistry a = _regA(false);
@@ -3308,7 +3308,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
 
     /// PRV L7, `_kemHash`'s commit branch for a record here: `storePqzPop` after a hash-committed `register` proves over the
     /// row's own `pqzRegMessage` (the committed record is the same record), the `mldsa65` key not filled yet, then (from the
-    /// same state) filled (T66a: the filled case was the PQ-eligible `msig`'s, CTR-UA-32). The stand-in accepts exactly that message.
+    /// same state) filled (T66a: the filled case was the PQ-eligible `msig`'s, CTR-UA-0032). The stand-in accepts exactly that message.
     function test_storePqzPopAfterKemHashCommit() public {
         Row[] memory rows = _rows();
         UARegistry a = _regA(true);
@@ -3326,7 +3326,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
 
     /// PRV L7, `_kemHash`'s commit branch on a gen-2 host: gen 2 proves a gen-1 record's hash-committed `register` key, the
     /// commit read from gen 1's `registrationOf`, `mldsa65` unfilled, then (from the same state) filled there (T66a: the filled case
-    /// was the PQ-eligible `msig`'s, CTR-UA-32).
+    /// was the PQ-eligible `msig`'s, CTR-UA-0032).
     function test_storePqzPopAfterKemHashCommitGen2Host() public {
         Row[] memory rows = _rows();
         UARegistry g1 = _regA(false);
@@ -3628,9 +3628,9 @@ contract UARegistryUaPortableTest is UARegistryBase {
     // 3g T51 (the versioned PQZ key records: the key marker and `PqzVersions` slots, dispatch; `runs/…-t51-gas-pins.txt`) and by T66b
     // R-1 (seven `pure` entries in `UARegistryLib`'s dispatch; `runs/2026-11-09-ua-mtx-merge-t66b-build/ua8-pins-r1.txt`) and by T66b 3.1b (the reads `popOf`, `registrationOf` behind
     // the libraries' DELEGATECALL; `ua8-pins-3.1b.txt` there) and by fix3 (the row "registrationOf msig-pq on gen 2 (gen 1
-    // record)" at n2048, n2560, n2816 +44, the shift of fix2's CTR-GOV-27 / CTR-MTX-86 that only n2304's run re-pinned;
+    // record)" at n2048, n2560, n2816 +44, the shift of fix2's CTR-GOV-0027 / CTR-MTX-0086 that only n2304's run re-pinned;
     // `runs/2026-11-13-fix3-chainuid/ua8-pins.txt`) (old -> new
-    // in their commit messages); by CTR-UA-74 (owner 2026-11-25: `register msig-classical` 202,275 -> 202,778, `register msig-pq-native` 362,682 -> 363,185, `setKemKey
+    // in their commit messages); by CTR-UA-0074 (owner 2026-11-25: `register msig-classical` 202,275 -> 202,778, `register msig-pq-native` 362,682 -> 363,185, `setKemKey
     // fndsa512/v2` 2,524,867 -> 2,524,889 at the four sets, the registry's and the Aux library's dispatch). Regular gas = `gasTotalUsed`, EIP-8037 state gas = `gasStateUsed`
     // (the log `runs/2026-10-30-ua8-gas.txt` has the table). The `mldsa65` precompile is the exact-input mock, so its
     // verify gas is the mock's, and the 0x0142 verifier is the `rreg` stand-in: both verifies are not real figures.
@@ -3659,13 +3659,13 @@ contract UARegistryUaPortableTest is UARegistryBase {
         // multi-gen-verify Task 15 (the round's registry: the hard bound's reads at registration, the holderOf walk, the PQZ home walk;
         // n2304-kmax4096 measured, the other sets by the same delta, re-measured by at-set in the round gate): register msig-classical: 177,879 -> 202,275; register msig-pq-native: 347,865 -> 362,682; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,511 -> 17,528; popOf unregistered (view baseline): 10,913 -> 11,371; popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 146,805 -> 152,730; registrationOf msig-pq on gen 1 n2304-kmax4096: 100,291 -> 103,898; popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 136,429 -> 142,354; registrationOf msig-pq on gen 1 n2048-kmax1024: 93,641 -> 97,248; popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 157,636 -> 163,561; registrationOf msig-pq on gen 1 n2560-kmax16384: 107,208 -> 110,815; popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 177,144 -> 183,069; registrationOf msig-pq on gen 1 n2816-kmax65536: 122,421 -> 126,028
         // bls-multi (owner 2026-11-19: the registry library split, UARegistryRegLib, one nested DELEGATECALL for the step-6 PoP; Task 7 / Task 8: 0x0121's dispatch arms, the fourth appended word; n2304-kmax4096, the other sets by at-set): register webauthn-p256: 182,197 -> 190,627; register p256: 164,813 -> 172,888; register ed25519: 324,313 -> 332,379; register bip340: 161,606 -> 169,668; register secp256k1: 160,625 -> 168,728; register schnorr-bn254: 176,010 -> 184,040; register schnorr-bls12381: 203,145 -> 211,272; register bls12381-minsig: 339,025 -> 347,257; register bls-bn254-minsig: 353,799 -> 361,890; register zether-bls12381: 215,867 -> 224,031; register mldsa44: 4,349,431 -> 4,360,664; register fndsa512: 2,747,020 -> 2,756,408; register slhdsa128s: 1,123,594 -> 1,138,973; register msig-classical: 169,998 -> 177,750; register msig-pq-native: 333,373 -> 347,822; popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096: 20,229 -> 20,298; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,767 -> 2,524,867; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,772 -> 17,841; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,439 -> 17,511; popOf unregistered (view baseline): 10,819 -> 10,913; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 146,516 -> 146,805; registrationOf msig-pq on gen 1 n2304-kmax4096: 100,137 -> 100,291; at-set: popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024: 20,229 -> 20,298; setKemKey fndsa512/v2 n2048-kmax1024: 2,524,767 -> 2,524,867; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,772 -> 17,841; registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 136,136 -> 136,429; registrationOf msig-pq on gen 1 n2048-kmax1024: 93,483 -> 93,641; popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384: 20,229 -> 20,298; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,767 -> 2,524,867; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,772 -> 17,841; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 157,343 -> 157,636; registrationOf msig-pq on gen 1 n2560-kmax16384: 107,050 -> 107,208; popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536: 20,229 -> 20,298; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,767 -> 2,524,867; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,772 -> 17,841; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 176,851 -> 177,144; registrationOf msig-pq on gen 1 n2816-kmax65536: 122,263 -> 122,421
-        // pqvault R1 (CTR-UA-46: `_single` split out of `_sigOk`, one more selector in `UARegistryCoreLib`'s dispatch; the rows of the other sets by at-set): setKemKey fndsa512/v2 n2304-kmax4096: 2,524,662 -> 2,524,767; n2048-kmax1024, n2560-kmax16384, n2816-kmax65536: 2,524,650 -> 2,524,767
+        // pqvault R1 (CTR-UA-0046: `_single` split out of `_sigOk`, one more selector in `UARegistryCoreLib`'s dispatch; the rows of the other sets by at-set): setKemKey fndsa512/v2 n2304-kmax4096: 2,524,662 -> 2,524,767; n2048-kmax1024, n2560-kmax16384, n2816-kmax65536: 2,524,650 -> 2,524,767
         // D1 at n2816-kmax65536 (owner 2026-11-15: `registrationOf` from `UARegistryCoreLib` to `UARegistryAuxLib`; at-set on 967576671): registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 176,607 -> 176,851; registrationOf msig-pq on gen 1 n2816-kmax65536: 122,189 -> 122,263
         // D1 at n2560-kmax16384 (owner 2026-11-15: `registrationOf` from `UARegistryCoreLib` to `UARegistryAuxLib`; at-set on 967576671): registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 157,099 -> 157,343; registrationOf msig-pq on gen 1 n2560-kmax16384: 106,976 -> 107,050
         // D1 at n2048-kmax1024 (owner 2026-11-15: `registrationOf` from `UARegistryCoreLib` to `UARegistryAuxLib`; at-set on 967576671): registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 135,892 -> 136,136; registrationOf msig-pq on gen 1 n2048-kmax1024: 93,409 -> 93,483
         // D1 (owner 2026-11-15: `registrationOf` from `UARegistryCoreLib` to `UARegistryAuxLib`, the dispatch and library code layout; n2304-kmax4096, the other sets by at-set): register p256: 164,739 -> 164,813; register ed25519: 324,239 -> 324,313; register bip340: 161,532 -> 161,606; register secp256k1: 160,551 -> 160,625; register schnorr-bn254: 175,936 -> 176,010; register schnorr-bls12381: 203,071 -> 203,145; register bls12381-minsig: 338,951 -> 339,025; register bls-bn254-minsig: 353,725 -> 353,799; register zether-bls12381: 215,793 -> 215,867; register mldsa44: 4,349,357 -> 4,349,431; register fndsa512: 2,746,940 -> 2,747,020; register slhdsa128s: 1,123,520 -> 1,123,594; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 146,268 -> 146,516; registrationOf msig-pq on gen 1 n2304-kmax4096: 100,059 -> 100,137
         // 3zh (owner 2026-11-15: `_consent` / `requirePortable` ask `UAKeyNotCached` on a refused check; `UAStore.expanded` reads up to three part pointers; n2304-kmax4096, the other sets by at-set): register webauthn-p256: 182,158 -> 182,197; register p256: 164,700 -> 164,739; register ed25519: 324,200 -> 324,239; register bip340: 161,494 -> 161,532; register secp256k1: 160,513 -> 160,551; register schnorr-bn254: 175,898 -> 175,936; register schnorr-bls12381: 203,033 -> 203,071; register bls12381-minsig: 338,913 -> 338,951; register bls-bn254-minsig: 353,687 -> 353,725; register zether-bls12381: 215,754 -> 215,793; register mldsa44: 4,348,778 -> 4,349,357; register fndsa512: 2,746,904 -> 2,746,940; register slhdsa128s: 1,123,486 -> 1,123,520; register msig-classical: 169,945 -> 169,998; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,650 -> 2,524,662
-        // CTR-UA-44 (TODO 3ze: updateMsig, msigStateOf in the dispatch; `registration(ua, Record)`; the bound walks enabled slots; at
+        // CTR-UA-0044 (TODO 3ze: updateMsig, msigStateOf in the dispatch; `registration(ua, Record)`; the bound walks enabled slots; at
         // n2304-kmax4096, the other sets by at-set): register webauthn-p256: 182,139 -> 182,158; register p256: 164,635 -> 164,700; register ed25519: 324,135 -> 324,200; register bip340: 161,429 -> 161,494; register secp256k1: 160,448 -> 160,513; register schnorr-bn254: 175,833 -> 175,898; register schnorr-bls12381: 202,968 -> 203,033; register bls12381-minsig: 338,848 -> 338,913; register bls-bn254-minsig: 353,626 -> 353,687; register zether-bls12381: 215,689 -> 215,754; register mldsa44: 4,348,713 -> 4,348,778; register fndsa512: 2,746,837 -> 2,746,904; register slhdsa128s: 1,123,421 -> 1,123,486; register msig-classical: 166,449 -> 169,945; register msig-pq-native: 331,080 -> 333,373; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 145,981 -> 146,268; registrationOf msig-pq on gen 1 n2304-kmax4096: 99,640 -> 100,059; at-set: setKemKey fndsa512/v2 n2048-kmax1024: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 135,605 -> 135,892; registrationOf msig-pq on gen 1 n2048-kmax1024: 92,990 -> 93,409; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 156,812 -> 157,099; registrationOf msig-pq on gen 1 n2560-kmax16384: 106,557 -> 106,976; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 176,320 -> 176,607; registrationOf msig-pq on gen 1 n2816-kmax65536: 121,770 -> 122,189
         if (h == keccak256("register webauthn-p256")) return (190627, 1702890);
         if (h == keccak256("register p256")) return (172888, 1164330);
@@ -3681,10 +3681,10 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register mldsa65#1")) return (387992, 9232020);
         if (h == keccak256("register mldsa65#2")) return (387992, 9134100);
         if (h == keccak256("register mldsa65/n2048-kmax1024")) return (3341208, 81415890);
-        // pqz-three-keys step 3 (K3-3, the scoped records; the registry and Aux dispatchers carry eleven more selectors): register fndsa512 2,746,835 -> 2,746,837; popOf 20,118 -> 20,229; register msig-classical: 166,225 -> 166,449; register msig-pq-native: 330,779 -> 331,080; setKemKey fndsa512/v2 n2048-kmax1024: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,661 -> 17,772; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,328 -> 17,439; popOf unregistered (view baseline): 10,784 -> 10,819; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,661 -> 17,772; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,661 -> 17,772; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,661 -> 17,772 (the rows of the other sets by the same delta, re-measured by at-set)
+        // pqz-three-keys step 3 (K3-0003, the scoped records; the registry and Aux dispatchers carry eleven more selectors): register fndsa512 2,746,835 -> 2,746,837; popOf 20,118 -> 20,229; register msig-classical: 166,225 -> 166,449; register msig-pq-native: 330,779 -> 331,080; setKemKey fndsa512/v2 n2048-kmax1024: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,661 -> 17,772; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,328 -> 17,439; popOf unregistered (view baseline): 10,784 -> 10,819; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,661 -> 17,772; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,661 -> 17,772; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,661 -> 17,772 (the rows of the other sets by the same delta, re-measured by at-set)
         if (h == keccak256("register fndsa512")) return (2756408, 6384690);
         if (h == keccak256("register slhdsa128s")) return (1138973, 13246740);
-        // CTR-UA-74 (owner 2026-11-25): 202,275 -> 202,778 (+503: the version tag's check on the step-6 path, the moved dispatch)
+        // CTR-UA-0074 (owner 2026-11-25): 202,275 -> 202,778 (+503: the version tag's check on the step-6 path, the moved dispatch)
         // ICP T1 (one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every derived
         // tag(), +29 a tag; each later native kind adds 29 again): register msig-classical 202,778 -> 202,807; register
         // msig-pq-native 363,185 -> 363,272; setKemKey fndsa512/v2 2,524,889 -> 2,524,918 at each of the four sets
@@ -3770,7 +3770,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
                 Row memory x = rows[i];
                 bool here = bytes(x.set).length == 0 || _eq(x.set, _setName());
                 if (!here || (x.kind == UAKinds.MSIG) != (pass == 1)) continue;
-                // mldsa87 / fndsa1024 (CTR-UA-39 / -40): no pin yet; their gas figures are T-GAS's, which waits for the owner's word
+                // mldsa87 / fndsa1024 (CTR-UA-0039 / -0040): no pin yet; their gas figures are T-GAS's, which waits for the owner's word
                 // (no gas calibration without asking). Their rows register in test_ua_portable_everyKindFromVectors and the copy tests.
                 if (x.kind == UAKinds.MLDSA87 || x.kind == UAKinds.FNDSA1024) continue;
                 if (x.kind == UAKinds.MLDSA44 && r.expandedKeyOf(x.ua)[0] == address(0)) {
@@ -3831,7 +3831,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         _repinSkip();
     }
 
-    // ----- CTR-UA-33 Change 2026-11-08 (owner; plan T66a): the `pop` slot bitmap and `popSlotsOf` -----
+    // ----- CTR-UA-0033 Change 2026-11-08 (owner; plan T66a): the `pop` slot bitmap and `popSlotsOf` -----
 
     /// `popSlotsOf(ua)` of every registered row: an `msig` row's `popSigners` with its `memberSigHashes` (each = `memberSigHashOf`), empty
     /// for an `msig` with an empty `pop` (msig-classical), for every single key and for an unregistered id; a gen 2 forwards a gen-1 record.
@@ -3946,7 +3946,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         KemRec[] memory ks = _kemRecs();
         UARegistry a = _regA(false);
         _kemSetup(a, rows, ks);
-        string[2] memory ids = ["mldsa65/v2", "fndsa512/v2"]; // CTR-UA-32 (T66a): no msig KEM record
+        string[2] memory ids = ["mldsa65/v2", "fndsa512/v2"]; // CTR-UA-0032 (T66a): no msig KEM record
         for (uint256 i; i < 2; ++i) {
             KemRec memory k = _kemRec(ks, ids[i]);
             a.setKemKey(k.ua, 2, UACall.kem(k.kemPk), UACall.sig(k.sig));
@@ -3983,7 +3983,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         bytes memory d = _msigKey(12, m12); // threshold 12: the KEM signature is as large as the pop (calldata-floor bound)
         bytes32 ua = UACall.register(big, UAKinds.MSIG, d, _none(), abi.encode(s), "");
         emit log_named_uint("msig 12 x slhdsa128s pop bytes", abi.encode(s).length);
-        // T66a (CTR-UA-32): an msig's KEM record is refused before the blob is read; the row "setKemKey msig-12-slhdsa128s" left
+        // T66a (CTR-UA-0032): an msig's KEM record is refused before the blob is read; the row "setKemKey msig-12-slhdsa128s" left
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKemHolder.selector, ua));
         big.setKemKey(ua, 1, UACall.kem(_kemPk(12)), UACall.sig(abi.encode(s)));
         big.popOf(ua);

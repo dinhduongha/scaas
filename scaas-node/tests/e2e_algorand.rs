@@ -1804,7 +1804,7 @@ async fn algorand_pay_relay_finalize() {
     let _ = g;
 }
 
-/// CTR-MTX-26 pay-meta by an ed25519 UA payer (its record opened lazily): `pay_ref = metaPayId(salt, meta)`, `lane =
+/// CTR-MTX-0026 pay-meta by an ed25519 UA payer (its record opened lazily): `pay_ref = metaPayId(salt, meta)`, `lane =
 /// payLane`, nonce 0 ⇒ `mtx_pay_meta`, the PaymentSettled row carries `meta`; a pay-meta whose `pay_ref` does not commit to
 /// it dies before simulation and costs the lane nothing.
 #[tokio::test]

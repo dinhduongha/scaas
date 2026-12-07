@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! L0 review group 3 (Codex C-4, R-4, E-2; Fable R-4, R-5, E-3; PQP-52, review P-D): when a pool verifier buffer cannot
+//! L0 review group 3 (Codex C-4, R-4, E-2; Fable R-4, R-5, E-3; PQP-0052, review P-D): when a pool verifier buffer cannot
 //! be reserved, `pool::verify` reports `Err(NodeFault)` instead of aborting the process, and never a verdict. A global
 //! allocator refuses every allocation of at least LIMIT bytes while armed (pqzh-ligero's tests/oom.rs); unarmed, it
 //! records a circuit build's peak live bytes (L0+L1 review cx E-1: the sum it holds at once), which the verifier's

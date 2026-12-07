@@ -14,22 +14,22 @@ Tags: **[measured]** a figure this repository measured (file named), **[cited]**
 computed here from stated assumptions. Repository figures are read at `origin/dev` `c301e18fb`; §1–§10 ran no probe
 (2026-11-28). The spike of 2026-11-30 (§11) measured the withdraw: where its figures replace an estimate below, the
 estimate is kept and marked "§11". The spike's review (2026-11-30, areas F, A, E) and its fix round moved the §11
-figures; the owner's rulings of 2026-11-30 (ARCH-POS-31 Change) are written where the note stated the old position.
+figures; the owner's rulings of 2026-11-30 (ARCH-POS-0031 Change) are written where the note stated the old position.
 
 ## 1. Result
 
 1. **The hidden-amount deposit is easy in-group.** A Zether transfer whose receiver key is a NUMS point `H_pool` (no
    known discrete log) outputs `C_out = [v]G + [s]H_pool`, a Pedersen commitment to the hidden debit `v`, proven by the
-   **existing** transfer relation (E1–E8, CTR-ZTH-18) and verifier (≈ 3.0 M gas [measured]). No new Σ-protocol is
+   **existing** transfer relation (E1–E8, CTR-ZTH-0018) and verifier (≈ 3.0 M gas [measured]). No new Σ-protocol is
    needed for "the hidden debit equals the note value" on the Zether side.
 2. **The hard part is the link from that G1 commitment to a SNARK-friendly leaf.** A Groth16 / PLONK circuit over
    BLS12-381 works in the scalar field `Fr`, but G1 points have coordinates in the 381-bit base field, so opening
    `C_out` inside the circuit is non-native and expensive. A commit-carrying SNARK (LegoGroth16, LegoSNARK, Campanelli,
    Fiore, Querol, CCS 2019) outputs a Pedersen commitment to its witness in the same G1; one small Σ-proof of equal
-   representation links it to `C_out` at the deposit. Zether's amounts (≤ 2^54, CTR-ZTH-26) are native in `Fr`.
+   representation links it to `C_out` at the deposit. Zether's amounts (≤ 2^54, CTR-ZTH-0026) are native in `Fr`.
 3. **Withdraw proofs: classical is cheap and consistent with Zether.** Groth16 over BLS12-381 with EIP-2537 is
    ≈ 0.17 M gas for the pairing check plus the public-input MSM [estimate from the EIP-2537 prices]; a whole withdraw
-   ≈ 1–2.5 M [estimate], against ≈ 12 M for a `pqzh` withdraw on PQZ. **§11 (ARCH-POS-31: PLONK / KZG):** the PLONK
+   ≈ 1–2.5 M [estimate], against ≈ 12 M for a `pqzh` withdraw on PQZ. **§11 (ARCH-POS-0031: PLONK / KZG):** the PLONK
    verify is 487,432 gas as its own transaction and the **pool part** of a withdraw 3,176,735 regular + 195,840 state
    gas [measured, §11.2]: the depth-32 Poseidon insert (≈ 2.69 M, of which 2.21 M the 32 permutations), not the proof,
    dominates. The token leg, the change note's delivery record and the relay envelope come on top (§11.2).
@@ -40,26 +40,26 @@ figures; the owner's rulings of 2026-11-30 (ARCH-POS-31 Change) are written wher
 5. **The trusted setup is the open issue.** Groth16 needs a circuit-specific ceremony and PLONK/KZG a universal one;
    both are a dependency on the ceremony's participants for soundness, which touches the owner's "no outside group"
    constraint. Transparent in-group proofs (Bulletproofs R1CS, IPA) are over 2^24 on chain at a useful tree depth
-   [estimate, §5]. **Ruled 2026-11-30** (ARCH-POS-31 Change): the withdraw's reference string is the EIP-4844 KZG
+   [estimate, §5]. **Ruled 2026-11-30** (ARCH-POS-0031 Change): the withdraw's reference string is the EIP-4844 KZG
    transcript of 2^15 G1 powers, extended by our own contribution and open to further contributors (§11.4).
-6. **Maximal support.** Zether itself needs EIP-2537 today (CTR-ZTH-52); a software BLS12-381 Zether transfer verify is
+6. **Maximal support.** Zether itself needs EIP-2537 today (CTR-ZTH-0052); a software BLS12-381 Zether transfer verify is
    ≈ 50–130 M gas [estimate], over 2^24, so a Zether pool is meaningful only where Zether runs. A BN254 Groth16 pool
    (EIP-196/197) would run everywhere but uses a weaker curve than the Zether line chose. **Ruled 2026-11-30**
-   (ARCH-POS-31 Change, NET-EVM-06 Change): every EVM target has EIP-2537, so no software Zether verify on EVM; Zether
+   (ARCH-POS-0031 Change, NET-EVM-0006 Change): every EVM target has EIP-2537, so no software Zether verify on EVM; Zether
    and its pool run wherever EIP-2537 is.
 
 ## 2. What Zether hides today
 
 Amounts and balances (lifted ElGamal on BLS12-381 G1); sender and receiver UAs are public; the multi-recipient
-transfer (CTR-ZTH-37) hides the real receiver among M listed recipients with decoys at 0. A pool hides the link between
+transfer (CTR-ZTH-0037) hides the real receiver among M listed recipients with decoys at 0. A pool hides the link between
 a deposit and a withdraw among the association set.
 
 ## 3. What the repository gives
 
 | Item | Value | Source |
 |---|---|---|
-| Curve | BLS12-381 (the bn254 line is legacy, CTR-ZTH-32); scalar field `r ≈ 2^254.9` | zether.md §1, CTR-ZTH-18 |
-| Amounts | `n_v = n_b = 64` range bits; every balance ≤ `totalShielded` ≤ 2^54 | zether.md §2, CTR-ZTH-26 |
+| Curve | BLS12-381 (the bn254 line is legacy, CTR-ZTH-0032); scalar field `r ≈ 2^254.9` | zether.md §1, CTR-ZTH-0018 |
+| Amounts | `n_v = n_b = 64` range bits; every balance ≤ `totalShielded` ≤ 2^54 | zether.md §2, CTR-ZTH-0026 |
 | NUMS generators | specified for the Bulletproofs | zether.md §4 |
 | `verifyTransfer` with the auditor | 3,004,284 gas | [measured] zether.md §19 |
 | Transfer BUNDLE, M = 1, auditor on | 3,976,535 gas (execution, 6,948 B calldata) | [measured] zether.md §19 (a) |
@@ -68,7 +68,7 @@ a deposit and a withdraw among the association set.
 | EIP-2537 G1MSM | ≈ 6,230 gas per point at k ≥ 128 | [cited] zether.md §19 (derived from the EIP-2537 prices) |
 | Software BLS12-381 | ≈ 150–400 gas per Fp multiplication; a pairing-based verify with 2 Miller loops ≈ 3–12 M | [estimate] `superpowers/specs/2026-11-19-bls12381-multi.md` §8.5 |
 | State gas (EIP-8037) | 97,920 per new slot; SSTORE2 ≈ 1,530 per byte | [measured] `pqz-pack.md` |
-| Hybrid KEM | ML-KEM-1024 + X25519, ciphertext 1,600 B | accounts.md CTR-UA-32 |
+| Hybrid KEM | ML-KEM-1024 + X25519, ciphertext 1,600 B | accounts.md CTR-UA-0032 |
 
 ## 4. The Zether pool
 
@@ -98,7 +98,7 @@ rolled, never spent), so never-lose-ciphertext holds and `totalShielded` is unch
 | Withdraw to | Proof | Reveals | Gas |
 |---|---|---|---|
 | public address (ERC-20 leg) or a Zether UA as a public credit (`mtxShield`'s path) | Groth16: membership, `nf`, change leaf, `w + fee + change = v` (64-bit range checks), context word | recipient, `w`, fee, time | Groth16 BLS12-381 ≈ 0.17 M pairing (37,700 + 32,600 · 4) + ≈ 0.05–0.1 M public-input MSM + insert ≈ 0.65–1.3 M + nullifier slot ⇒ ≈ 1–1.6 M [estimate] |
-| a Zether UA, hidden amount | LegoGroth16 as above with `D′_cp` committing to `w`; a Σ-proof that a fresh ElGamal credit `([w]G + [t]Y_R, [t]G)` and its auditor copy `[w]G + [t]Y_a` (CTR-ZTH-09) hide the same `w` | recipient UA, time, fee; `w` hidden | ≈ 1.5–2.5 M [estimate] |
+| a Zether UA, hidden amount | LegoGroth16 as above with `D′_cp` committing to `w`; a Σ-proof that a fresh ElGamal credit `([w]G + [t]Y_R, [t]G)` and its auditor copy `[w]G + [t]Y_a` (CTR-ZTH-0009) hide the same `w` | recipient UA, time, fee; `w` hidden | ≈ 1.5–2.5 M [estimate] |
 
 The withdraw fee for the relayer is the public scalar of the PQZ note's §4.3. As the circuit takes it (§11.2), the
 recipient receives `w` and the relayer `fee`, **both out of the note**: `change = v − w − fee` (not `w − fee` to the
@@ -125,8 +125,8 @@ equal blinders and no zero knowledge: the spike's fixtures use one, marked).
 | System | Setup | PQ | Proof / verify on chain | Fits |
 |---|---|---|---|---|
 | Groth16 over BLS12-381 (EIP-2537) | circuit-specific ceremony | no | 2 G1 + 1 G2 (≈ 192 B compressed, 512 B in EIP-2537 encoding); ≈ 0.2–0.3 M gas [estimate] | yes; consistent with Zether's curve |
-| Groth16 over BN254 (EIP-196/197) | ceremony | no | ≈ 0.23 M gas (45,000 + 34,000 · 4 pairing, EIP-1108, + 8 inputs × 6,150) [estimate] | yes, on every EVM chain incl. those without EIP-2537; ≈ 100-bit curve, below the BLS12-381 line (CTR-ZTH-32) |
-| PLONK / KZG over BLS12-381 | universal ceremony; the Ethereum KZG ceremony's 4,096 G1 powers are too few for a ≈ 10–20 k-gate circuit [estimate]; §11: 8,185 gates need 8,195 G1 powers [measured]; **ruled 2026-11-30**: the EIP-4844 2^15 transcript extended by our contribution (§11.4) | no | ≈ 0.3–0.5 M gas [estimate]; §11: 1,984 B, 487,432 gas as its own transaction [measured] | yes; the owner's choice (ARCH-POS-31), built in §11 |
+| Groth16 over BN254 (EIP-196/197) | ceremony | no | ≈ 0.23 M gas (45,000 + 34,000 · 4 pairing, EIP-1108, + 8 inputs × 6,150) [estimate] | yes, on every EVM chain incl. those without EIP-2537; ≈ 100-bit curve, below the BLS12-381 line (CTR-ZTH-0032) |
+| PLONK / KZG over BLS12-381 | universal ceremony; the Ethereum KZG ceremony's 4,096 G1 powers are too few for a ≈ 10–20 k-gate circuit [estimate]; §11: 8,185 gates need 8,195 G1 powers [measured]; **ruled 2026-11-30**: the EIP-4844 2^15 transcript extended by our contribution (§11.4) | no | ≈ 0.3–0.5 M gas [estimate]; §11: 1,984 B, 487,432 gas as its own transaction [measured] | yes; the owner's choice (ARCH-POS-0031), built in §11 |
 | Bulletproofs R1CS / IPA (transparent, Zether's own style) | none | no | verifier MSM ≈ 2 · 2^14 points for a ≈ 10 k-constraint circuit ⇒ ≈ 100–200 M gas at ≈ 6,230 per point [estimate] | **no** |
 | One-out-of-many over ElGamal notes (Groth–Kohlweiss / Lelantus style) | none | no | log-size proof, verifier linear in the set N: N = 256 ⇒ ≈ 1.6 M+, N = 4,096 ⇒ ≈ 25 M [estimate] | only with a bounded window of recent notes (N ≲ 1,000) |
 | `pqzh` (Ligero over `F_q`) | none | yes (soundness) | ≈ 190 KB, ≈ 12.2 M gas, needs the PQZ precompile [estimate, PQZ note §6] | public amounts only (Z-c); hidden amounts impossible (G1 relations are not over `F_q`) |
@@ -147,13 +147,13 @@ equal blinders and no zero knowledge: the spike's fixtures use one, marked).
 
 | Rule | Zether pool |
 |---|---|
-| ARCH-POS-13 | the sink `H_pool` has no known discrete log, so nobody decrypts deposits; withdraw credits are proven; delivery records are IND-CCA KEM ciphertexts, dropped silently when malformed; the auditor decrypts only proven `C_aud` in state, CTR-ZTH-09's ordinary flow |
+| ARCH-POS-0013 | the sink `H_pool` has no known discrete log, so nobody decrypts deposits; withdraw credits are proven; delivery records are IND-CCA KEM ciphertexts, dropped silently when malformed; the auditor decrypts only proven `C_aud` in state, CTR-ZTH-0009's ordinary flow |
 | Never lose ciphertext | the sink credit and every withdraw credit stay in state (Zether `pending` / BUNDLE); delivery records in SSTORE2 (≈ 2.66 M state gas each [estimate]) |
 | Explicit parameters | the PQZ note's §4.5 entry shapes, with `bytes proof` the Groth16 proof and the Σ-proof as named fields (scalars and points), never a packed blob |
 | Every `mtx*` relayable | yes; the withdraw fee comes from the note beside `w` (§4.3) and is bound by the context word |
 | The subject signs every valuable write | deposit and ragequit: the depositor UA; withdraw: the proof of `nk` alone (deviation, owner question) |
 | EIP-7825 / EIP-8037 | every form ≤ ≈ 6 M regular [estimate]; state gas: nullifier, leaves, optional delivery record |
-| Maximal support | **ruled 2026-11-30**: every EVM target has EIP-2537 (NET-EVM-06 Change), so no software Zether verify on EVM; the text below is the earlier sizing. With EIP-2537 as today; without it a software Zether verify is ≈ 330 MSM points × ≈ 1,000 Fp multiplications (windowed MSM) × 150–400 gas ≈ 50–130 M [estimate], over 2^24: a matter for the owner under ARCH-POS-18 for Zether as a whole, not for the pool alone; a software BLS12-381 Groth16 verify ≈ 4 Miller loops + 1 final exponentiation ≈ 31,500 Fp multiplications ≈ 4.7–12.6 M [estimate] would fit at the low end |
+| Maximal support | **ruled 2026-11-30**: every EVM target has EIP-2537 (NET-EVM-0006 Change), so no software Zether verify on EVM; the text below is the earlier sizing. With EIP-2537 as today; without it a software Zether verify is ≈ 330 MSM points × ≈ 1,000 Fp multiplications (windowed MSM) × 150–400 gas ≈ 50–130 M [estimate], over 2^24: a matter for the owner under ARCH-POS-0018 for Zether as a whole, not for the pool alone; a software BLS12-381 Groth16 verify ≈ 4 Miller loops + 1 final exponentiation ≈ 31,500 Fp multiplications ≈ 4.7–12.6 M [estimate] would fit at the low end |
 | One rule on every chain | nothing chain-specific |
 
 **Auditor and regulated kinds.** Z-a's deposit is a Zether transfer with `C_aud`: on an auditor token the auditor reads
@@ -183,12 +183,12 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
    sets) or Z-pqzh (public amounts, precompile chains).
 2. If a setup is acceptable: a research spike of Z-c with Groth16 over BLS12-381 (circuit: depth-32 Poseidon tree,
    nullifier, change leaf, context word) measured in forge (verify gas, insert gas, state gas), then Z-a's LegoGroth16 +
-   Σ link as a second spike. No product code before a spec. (Done 2026-11-30 under ARCH-POS-31 with PLONK / KZG: §11.)
+   Σ link as a second spike. No product code before a spec. (Done 2026-11-30 under ARCH-POS-0031 with PLONK / KZG: §11.)
 
 ## 9. Open questions for the owner (Zether)
 
 **Answered 2026-11-29:** the owner's answers to every question below are recorded in
-[ARCH-POS-31](../decisions.md#ARCH-POS-31); the questions stay as asked.
+[ARCH-POS-0031](../decisions/ARCH-POS-0031.md); the questions stay as asked.
 
 1. **Trusted setup**: accept a Groth16 ceremony (circuit-specific) or a PLONK/KZG universal ceremony for a Zether pool,
    and if so whose (our own multi-party ceremony, which keeps the "no outside group" rule only if we run it)?
@@ -201,7 +201,7 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
    study, given the owner's exclusion of ring signatures (it is a membership proof, not a ring signature, but the set is
    similarly small)?
 8. **Chains without EIP-2537**: Zether's own software path is over 2^24 (§6); confirm that a Zether pool follows
-   wherever Zether is enabled and nowhere else. (Answered again 2026-11-30: every EVM target has EIP-2537, NET-EVM-06
+   wherever Zether is enabled and nowhere else. (Answered again 2026-11-30: every EVM target has EIP-2537, NET-EVM-0006
    Change; no software Zether verify on EVM.)
 
 ## 10. Sources
@@ -214,12 +214,12 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
 - Grassi, Khovratovich, Rechberger, Roy, Schofnegger, *Poseidon*, USENIX Security 2021.
 - EIP-1108, EIP-196 / EIP-197, EIP-2537 (gas prices).
 - Privacy Pools paper, 0xbow repository and the legal sources: see the PQZ note's §16.
-- Repository: `docs/contracts/zether.md` (§1, §2, §4, §19, CTR-ZTH-09, -18, -26, -32, -37, -52),
-  `docs/superpowers/specs/2026-11-19-bls12381-multi.md` §8.5, `docs/decisions.md` (ARCH-POS-13, ARCH-POS-18).
+- Repository: `docs/contracts/zether.md` (§1, §2, §4, §19, CTR-ZTH-0009, -0018, -0026, -0032, -0037, -0052),
+  `docs/superpowers/specs/2026-11-19-bls12381-multi.md` §8.5, `docs/decisions.md` (ARCH-POS-0013, ARCH-POS-0018).
 
 ## 11. Spike, 2026-11-30
 
-The research spike of §8 under ARCH-POS-31 (plan `docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md`): the
+The research spike of §8 under ARCH-POS-0031 (plan `docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md`): the
 withdraw of grade Z-c in PLONK / KZG over BLS12-381, measured; the hidden-amount deposit Z-a sized; the trusted-setup facts
 the owner asked for on 2026-11-30. Code: `clients/zether-prover/research/anonymity/` (Rust: circuit, prover, generator) and
 `smartcontracts/evm/test/research/zether-anonymity/` (Solidity verifier on EIP-2537, pool harness, forge gas). Research
@@ -243,7 +243,7 @@ Surveyed 2026-11-30 from crates.io, the repositories and the audit reports named
 over BLS12-381 that is maintained, permissive (passes `cargo deny`'s licence list) and has a transcript a Solidity verifier
 reproduces with the `keccak256` opcode; its verifier algorithm (PLONK paper §8.3) is the one a Solidity verifier of the
 same library was audited against (on BN254). Costs: git-only dependencies (cargo deny `sources` must allow the Jellyfish
-repository), arkworks 0.5 (an ARCH-POS-30 exception, held by Jellyfish; zether-prover is on 0.6), the Rust library itself
+repository), arkworks 0.5 (an ARCH-POS-0030 exception, held by Jellyfish; zether-prover is on 0.6), the Rust library itself
 unaudited, and the BLS12-381 Solidity verifier is new code here. `dusk-plonk` is the runner-up and fails on its licence and
 its Merlin transcript. LegoGroth16 is §11.3's subject (Z-a), not built this round.
 
@@ -351,7 +351,7 @@ gas rows). Mutants 33 / 33 killed, each by its named test (15 Rust, 18 Solidity:
 `runs/2026-11-30-zether-anonymity-fix-{rs,sol}-{1,2,3}-mutants.txt`; one transcript row was equivalent and is replaced,
 recorded in `-fix-rs-2`; the Z2c records `-z2c-*` are the reviewed tree's). The subgroup refusal is EIP-2537's own
 check: no mutant in the harness. The withdraw needs no subject signature: its authority is the proof of `nk`
-(ARCH-POS-31); a relayer can refuse or delay but not change recipient, amount, relayer or fee (ctx).
+(ARCH-POS-0031); a relayer can refuse or delay but not change recipient, amount, relayer or fee (ctx).
 
 ### 11.3 The hidden-amount deposit Z-a, sized (not built this round)
 
@@ -359,7 +359,7 @@ Not built: a commit-carrying proof plus the Σ link is a second circuit, a secon
 extension of Jellyfish, and a new Σ-protocol with its own transcript; that is more than this round (the plan's fallback),
 so Z-a is a sized design. Every figure below is [estimate] unless tagged.
 
-**Flow.** (1) The depositor UA sends an ordinary Zether transfer (CTR-ZTH-18, the existing verifier) to the pool sink, a
+**Flow.** (1) The depositor UA sends an ordinary Zether transfer (CTR-ZTH-0018, the existing verifier) to the pool sink, a
 token-held account whose key is a NUMS point `H_pool`: `C_out = [v]G + [s]H_pool`, `D_out = [s]G`, `C_aud` as usual;
 3,976,535 gas for M = 1 with the auditor, 6,948 B calldata [measured, zether.md §19 (a)]; the credit stays in the sink's
 state. (2) The deposit entry carries the leaf `cm`, a proof that `cm = leaf(v, label, a, ρ)` for the `v` inside a
@@ -394,7 +394,7 @@ from the proof system's setup, so the link is as sound as that setup. Its size d
 
 **Option 1: LegoGroth16** (the note's baseline of §4.2). LegoGroth16 is Groth16 with a commitment to part of the witness
 (LegoSNARK, Campanelli, Fiore, Querol, CCS 2019). **It is Groth16-based, so the deposit circuit needs its own
-circuit-specific phase-2 ceremony** on top of a phase 1 (powers of tau); ARCH-POS-31's universal PLONK / KZG ceremony is
+circuit-specific phase-2 ceremony** on top of a phase 1 (powers of tau); ARCH-POS-0031's universal PLONK / KZG ceremony is
 named for the withdraw and does not cover it.
 
 | | LegoGroth16 + its phase 2 | Commit-and-prove PLONK / KZG on the one universal SRS |
@@ -408,7 +408,7 @@ named for the withdraw and does not cover it.
 | Setup | a phase 1 with Groth16's terms (`τ^i` in G1 and G2, `ατ^i`, `βτ^i`) of ≥ 2^10 and a **phase 2 for this circuit**, rerun when the circuit changes; the EIP-4844 transcript does not serve (65 G2 powers, no `α`, `β` terms) [inference]; Zcash's Powers of Tau does (2^21 G2 powers) | **none beyond the withdraw's universal SRS** (§11.4): the deposit circuit is far smaller than the withdraw's |
 | Implementation maturity | `legogroth16` 0.18.0 (docknetwork, MIT / Apache-2.0, arkworks 0.4, no audit found, no Solidity verifier) [cited §11.1] | no Rust implementation found: Jellyfish has no commit-and-prove; gnark (Go, audited PLONK and its Solidity verifier on BN254) has BSB22 commitments; building it on Jellyfish is new code here [inference] |
 
-**Ruled 2026-11-30** (ARCH-POS-31 Change): both, chosen at token creation; commit-and-prove PLONK / KZG on the
+**Ruled 2026-11-30** (ARCH-POS-0031 Change): both, chosen at token creation; commit-and-prove PLONK / KZG on the
 withdraw's reference string is the **default**, LegoGroth16 with its own phase-2 ceremony (over a phase 1 large enough
 for it) the alternative; the Σ link is the same protocol for both (one more base on the commit-and-prove side, above).
 Option 1 keeps the smallest deposit proof and an existing Rust crate, at the cost of a second, circuit-specific
@@ -434,7 +434,7 @@ checks of consistency); the result is sound if **one** participant of the whole 
 honest and destroyed its share [cited: the Zcash Powers of Tau README, "Only one participant needs to do this
 successfully"; Filecoin's "trusted setup complete" post: sound if the transcript is fully verifiable and at least one
 participant did not leak its randomness]. A contribution of our own, open to others, is the multi-party ceremony
-ARCH-POS-31 asks for, started from an existing chain instead of from `τ = 1`.
+ARCH-POS-0031 asks for, started from an existing chain instead of from `τ = 1`.
 
 **Existing BLS12-381 transcripts:**
 
@@ -465,7 +465,7 @@ The "3 powers short" rows are Jellyfish's: a PLONK variant whose masking fits th
 gates smaller, changes them [inference]. Under the 2^15 transcript the largest domain is therefore 2^14 (16,384 gates;
 the budget in §11.2).
 
-**Ruled 2026-11-30** (ARCH-POS-31 Change): option 1 below with the EIP-4844 2^15 transcript, extended by our own
+**Ruled 2026-11-30** (ARCH-POS-0031 Change): option 1 below with the EIP-4844 2^15 transcript, extended by our own
 contribution and open to further contributors, replacing the fresh universal ceremony; a circuit over 2^15 needs a new
 ceremony. For the spec (review F, setup): the published security proofs of updatable setups without a final random
 beacon are in the algebraic group model with a random oracle, and the last contributor can bias the string but not
@@ -511,7 +511,7 @@ at all). The owner's two values:
    `CHAIN_DERIVED` an excluded label then freezes it). Accept that limit, let the note's creator ragequit instead of
    the depositor UA, or allow only one hop?
 
-**The 30-root window's liveness** (review E-3; ARCH-POS-31 not reopened). A withdraw lands only if at most 29 inserts
+**The 30-root window's liveness** (review E-3; ARCH-POS-0031 not reopened). A withdraw lands only if at most 29 inserts
 happen between the root it proved and its inclusion (`test_acceptsRootAtWindowEdge`, `test_rejectsStaleRoot`). One
 note suffices to expire every proof in flight: 30 zero-value withdraws to oneself (≈ 30 × 3.18 M ≈ 95 M regular and
 ≈ 5.9 M state gas) or, where enabled, 30 public deposits (≈ 81 M + 2.9 M) [estimate from the measured rows]; whether
@@ -523,7 +523,7 @@ verify, so a failure costs little); whether a zero-value withdraw is an allowed 
 **The value path** (review E-4). The recipient receives `w` and the relayer `fee`, both out of the note (§4.3). The
 sink is never debited, so a withdraw credit is new balance on the Zether side: on the public-credit leg it must not
 pull units or raise `totalShielded` as `mtxShield` does; on the ERC-20 leg `totalShielded` falls while the sink's
-balance does not, so CTR-ZTH-26's "every balance ≤ `totalShielded`" must except the sink (it never proves; a view
+balance does not, so CTR-ZTH-0026's "every balance ≤ `totalShielded`" must except the sink (it never proves; a view
 summing balances is off by the pool's volume). The circuit's amounts are 64-bit while Zether's are ≤ 2^54: safe
 through the deposit's bound (a leaf's `v` comes from a deposit; `change < v`). The first value-moving harness tests
 deposits = withdraws + fees + live notes.

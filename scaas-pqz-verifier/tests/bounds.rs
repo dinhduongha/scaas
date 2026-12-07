@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! scaas-rpc plan T8: the verifier's reads run on the crate's bounded transport (CLI-RPC-07, F5): an answer above 16 MiB is that
+//! scaas-rpc plan T8: the verifier's reads run on the crate's bounded transport (CLI-RPC-0007, F5): an answer above 16 MiB is that
 //! node's failure (`ChainError::Rpc`, the request fails over); a redirect is not followed. Controls beside each.
 use alloy::primitives::{Address, Bytes};
 use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};

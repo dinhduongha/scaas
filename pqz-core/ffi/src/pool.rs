@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The anonymity pool's one dispatch (pqz-pool L0 Task 16; PQP-52, review X-4): [`verify`] is the single pool verify
+//! The anonymity pool's one dispatch (pqz-pool L0 Task 16; PQP-0052, review X-4): [`verify`] is the single pool verify
 //! that the precompile's `verify_input` and `pqz-offchain`'s `verify_offchain` both call (L1 Tasks 22, 23), so the two
 //! paths cannot diverge. The relation is the statement's opTag and the matrix its pool id, never its length;
 //! `pqzh_ligero::pool::rel::try_verify` owns the one decode (`pqz_stmt::pool::decode_pool`) and checks
@@ -15,7 +15,7 @@ use pqz_stmt::Word;
 
 use crate::NodeFault;
 
-/// one row of the pool's length table (PQP-51's schedule key): `(op, poolId, stmtLen)`
+/// one row of the pool's length table (PQP-0051's schedule key): `(op, poolId, stmtLen)`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PoolRow {
     pub op: u8,
@@ -36,7 +36,7 @@ pub use pqzh_ligero::pool::rel::Wit;
 
 /// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14) whose proof Q2's verifier
 /// accepts within the relation's `max_proof_len`. The statement's `π` is not checked against its `chainUid` and `token`
-/// (PQP-5's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
+/// (PQP-0005's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
 #[cfg(feature = "pqzh")]
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
     // the pool circuit cache: no verdict while the cached circuits' provider has no shape (a node fault, never a verdict at another cost)
@@ -119,9 +119,9 @@ fn bound(_op: u8, _op_tag: &Word, _psid: &Word) -> Option<usize> {
     None
 }
 
-/// Q1 (PQP-52): a proof of the pool statement `stmt` (op `op`) with the witness `wit`; the 32 bytes of randomness are
-/// drawn from the OS here and hedged with the statement and the witness as PQZH's (CTR-PQZ-19); the caller passes none.
-/// ARCH-POS-13: a proof whose success depends on a decryption goes to the key holder only. Panics are caught on native
+/// Q1 (PQP-0052): a proof of the pool statement `stmt` (op `op`) with the witness `wit`; the 32 bytes of randomness are
+/// drawn from the OS here and hedged with the statement and the witness as PQZH's (CTR-PQZ-0019); the caller passes none.
+/// ARCH-POS-0013: a proof whose success depends on a decryption goes to the key holder only. Panics are caught on native
 /// builds (as [`crate::prove`]). Native targets only: a wasm32 build draws no OS randomness (the wallet module's loader
 /// refuses imports; L0 review group 15, Fable V-2); there [`prove_with_host_randomness`] takes the host's.
 #[cfg(all(feature = "prove", feature = "pqzh", not(target_arch = "wasm32")))]
@@ -141,10 +141,10 @@ pub const HOST_RANDOMNESS_ZERO: &str = "host randomness all zero";
 
 /// wasm32 (owner 2026-12-07): [`prove`] for a browser or wallet module, which draws no OS randomness itself. `source`
 /// fills the buffer with 32 fresh bytes of the host's CSPRNG (`crypto.getRandomValues`); it is called once per proof,
-/// before any proving, and the bytes are hedged with the statement and the witness as [`prove`]'s (CTR-PQZ-19). Its
+/// before any proving, and the bytes are hedged with the statement and the witness as [`prove`]'s (CTR-PQZ-0019). Its
 /// error is `Pqzh(`[`HOST_RANDOMNESS_FAILED`]`)`; a buffer all zero after its success (a source that never wrote) is
 /// `Pqzh(`[`HOST_RANDOMNESS_ZERO`]`)`. Not caught: a source that writes a fixed, reused or predictable non-zero value;
-/// the same bytes with the same statement and witness give the same proof. ARCH-POS-13 as [`prove`]. UNAUDITED
+/// the same bytes with the same statement and witness give the same proof. ARCH-POS-0013 as [`prove`]. UNAUDITED
 #[cfg(all(feature = "prove", feature = "pqzh", target_arch = "wasm32"))]
 pub fn prove_with_host_randomness<E>(
     op: u8,

@@ -1,12 +1,12 @@
 # Chain-neutral releases: the same factory, release and instance addresses on every chain
 
-**Status:** **Built (T19, 2026-11-10):** §2–§4 and §6.1 (T71, T72), §6.2 (T73), §6.3–§6.4 (T74), §4.4 (T76) BUILT on branch `ua-mtx-merge`, UNAUDITED; rule CTR-TOK-29. SPECIFIED, **approved by the owner 2026-11-07 (option I); Fable review applied** (decisions A and B; the eight
+**Status:** **Built (T19, 2026-11-10):** §2–§4 and §6.1 (T71, T72), §6.2 (T73), §6.3–§6.4 (T74), §4.4 (T76) BUILT on branch `ua-mtx-merge`, UNAUDITED; rule CTR-TOK-0029. SPECIFIED, **approved by the owner 2026-11-07 (option I); Fable review applied** (decisions A and B; the eight
 questions of §10.3 answered as recommended, then question 5 overridden by option I: `ChainEnv` appended to each clone's code,
 §2; the Fable review's findings, no P0, applied as listed in §11). Nothing is built. Companion of the factory index spec
 [`2026-11-07-factory-contract-index.md`](2026-11-07-factory-contract-index.md) (index §1–§7 and extension §8 approved; S3's
 `creatorId` written into it): this spec changes its creation paths (§8.4 step 3, `predictAddress`) and every factory-made kind.
-Branch `ua-mtx-merge`. Proposed rule **CTR-TOK-29** (`docs_check.py resolve` reports it unknown; CTR-TOK-28 is §8's) and a
-change of [NET-ALL-22](../../networks/README.md#NET-ALL-22) (draft in §9). **Everything cryptographic here is UNAUDITED.**
+Branch `ua-mtx-merge`. Proposed rule **CTR-TOK-0029** (`docs_check.py resolve` reports it unknown; CTR-TOK-0028 is §8's) and a
+change of [NET-ALL-0022](../../networks/README.md#NET-ALL-0022) (draft in §9). **Everything cryptographic here is UNAUDITED.**
 
 **Owner, 2026-11-07:**
 
@@ -24,9 +24,9 @@ change of [NET-ALL-22](../../networks/README.md#NET-ALL-22) (draft in §9). **Ev
   `EXTCODECOPY(address(this))`. No `initEnv`, no storage slot, no lock, no re-initialization window, no layout pin: immutable by
   construction. The clone's code hash differs per chain (allowed).
 
-**Rules this spec applies, not reopens:** nothing deployed is upgraded ([CTR-GEN-02](../../contracts/README.md#CTR-GEN-02)); one
+**Rules this spec applies, not reopens:** nothing deployed is upgraded ([CTR-GEN-0002](../../contracts/README.md#CTR-GEN-0002)); one
 rule on every chain; explicit parameters; every state-changing `mtx*` relayable at fee 0; `salt = chain_uid` in every domain
-([CTR-GEN-05](../../contracts/README.md#CTR-GEN-05)); size and gas pins move only with old → new.
+([CTR-GEN-0005](../../contracts/README.md#CTR-GEN-0005)); size and gas pins move only with old → new.
 
 ## 1. Where chain-specific values live today (read at `HEAD`)
 
@@ -48,7 +48,7 @@ constructor argument and the implementation's address and code hash differ per c
 | `noticePeriod` | `OpenFactory` immutable | **yes** (7622: minutes; a mainnet: ≥ 3 days, `DeployBase._checkedNotice`) | `deployTokenImplementation`, `deployImplementation` |
 
 Unchanged and out of scope (not factory-made; their constructors keep `chain_uid` as an immutable, so they keep a per-chain
-address, NET-ALL-22 as today): `UARegistry`, `GovernanceRouter`, `SmartKeyAccountFactory` and accounts, `MandateWallet`,
+address, NET-ALL-0022 as today): `UARegistry`, `GovernanceRouter`, `SmartKeyAccountFactory` and accounts, `MandateWallet`,
 `MtxRelayFee` (stateless, no `chain_uid`), the verifiers. Their addresses are **values** an instance carries (§2), not code, so
 they do not break A or B (§10.3 Q6).
 
@@ -57,7 +57,7 @@ they do not break A or B (§10.3 Q6).
 ### 2.1 What leaves the constructor, and where it goes
 
 ```solidity
-/// The chain values of one instance (CTR-TOK-29). The factory composes it and appends it to the clone's runtime code;
+/// The chain values of one instance (CTR-TOK-0029). The factory composes it and appends it to the clone's runtime code;
 /// it is never a parameter of an entry a caller reaches.
 struct ChainEnv {
     bytes32 chainUid;            // the factory's own (§3), never the creator's or the registrar's
@@ -125,7 +125,7 @@ read their deps (`ZetherLib`'s copy of the transfer verifier into its own storag
 `_SMART_KEY_CLONE_CODEHASH` is recomputed from `smartKeyAccountImpl` when used (a 45 B `keccak256`, ≈ 50 gas, only on the
 ERC-1271 path). Every view that answers an immutable today (`chainUid()`, `eip712Domain()`, `verifier()`, `burnVerifier()`,
 `IS_HEDERA`, `GOV_ROUTER`, `FACTORY`) keeps its selector and answer on a clone. On the implementation `chainUid()` answers 0 (a
-view, no revert); the node's guard ([NODE-GW-07](../../node/gateway.md#NODE-GW-07)) refuses a target whose `chainUid()` is not the
+view, no revert); the node's guard ([NODE-GW-0007](../../node/gateway.md#NODE-GW-0007)) refuses a target whose `chainUid()` is not the
 chain's.
 
 ### 2.3 Four placements, compared (I chosen by the owner; S, F, P rejected)
@@ -196,7 +196,7 @@ unvetted as today: what they report as their domain salt is the factory's.
 
 - **Same as today in substance.** Today the deploy script reads the genesis hash from the RPC and passes it as a constructor
   argument; the deploy gate and the node check every `chainUid()` against the RPC and the chain profile
-  ([NET-EVM-05](../../networks/evm.md#NET-EVM-05), [NODE-GW-07](../../node/gateway.md#NODE-GW-07)). After B the registrar's
+  ([NET-EVM-0005](../../networks/evm.md#NET-EVM-0005), [NODE-GW-0007](../../node/gateway.md#NODE-GW-0007)). After B the registrar's
   transaction carries the same value, the same gate and node checks apply, plus the on-chain proofs of §3.1.
 - **Replay between two chains with one chain id** (Fable P1-1). EIP-155 binds a transaction to a chain id, not to a chain: the
   registrar's `configureChain` on chain X is a valid transaction on a sibling Y with the same chain id (7622-style collisions,
@@ -210,7 +210,7 @@ unvetted as today: what they report as their domain salt is the factory's.
 - **A wrong value is permanent** for the canonical factory address on that chain: today a mistaken constructor argument means a
   new factory at a new address; after A the canonical address is taken and cannot be redeployed (CREATE2 collision). The gate
   dry-runs `configureChain` by `eth_call`, compares with ≥ the profile's RPC quorum and `chain-uids.json`, and only then sends it.
-- **What a wrong value does** (unchanged from NET-ALL-22): correct signatures fail; it is unsafe only if it equals another
+- **What a wrong value does** (unchanged from NET-ALL-0022): correct signatures fail; it is unsafe only if it equals another
   chain's `chain_uid` (the replay case above), which the gate's cross-profile check and the reference block exclude.
 - **Front-running.** Anyone can deploy the factory's init code through the deterministic deployer on any chain; that is the same
   contract with the same registrar, so it is harmless. Only the registrar can `configureChain`; until it does, the factory
@@ -271,7 +271,7 @@ copy say so wherever the shared address is shown.
 ### 4.4 Creator identity (S3): the signing UA
 
 **Owner 2026-11-07: the UA that signed** (as recommended; T76 is in). `creatorId` is a `bytes32` UA id
-([CTR-UA-03](../../contracts/accounts.md#CTR-UA-03)): a native caller is `pad(msg.sender)`; a derived UA (a PQ key, an `msig`) is
+([CTR-UA-0003](../../contracts/accounts.md#CTR-UA-0003)): a native caller is `pad(msg.sender)`; a derived UA (a PQ key, an `msig`) is
 its registered id. The factory learns it two ways only:
 
 1. **Direct call:** `creatorId = bytes32(uint256(uint160(msg.sender)))`.
@@ -289,7 +289,7 @@ names its subject only to its live target, the factory, and the factory does not
 
 Why not the submitter: a relayer, a backend or a smart account would own the customer's address on every chain and could take it
 first on a chain the customer has not used yet. Why the UA id is right for A: a native EOA and a derived UA are bound to keys, and
-the UA id is chain-independent ([CTR-UA-07](../../contracts/accounts.md#CTR-UA-07)), so the same signer gets the same address
+the UA id is chain-independent ([CTR-UA-0007](../../contracts/accounts.md#CTR-UA-0007)), so the same signer gets the same address
 everywhere. **Limit:** a contract creator (a smart account, a multisig) calling directly is `pad(contract)`; that address may
 belong to someone else on another chain (§3.4), who can then create at "its" addresses there. Stated, not prevented: refusing
 contract creators would break smart accounts.
@@ -403,7 +403,7 @@ code hash (§3.4).
   `bytes32 creatorId`. The router's create ops get `typed.rs` rows only when relaying creations is decided (index §8.11 Q11:
   not now; anyone submits them, fee 0).
 - **Operator note** (AGENTS.md: job shape changes need one): any feed, job field or export that carries a factory creator changes
-  from a 20-byte address to a 32-byte UA id in canonical form (a native id still written in its 20-byte form, CTR-UA-03); a
+  from a 20-byte address to a 32-byte UA id in canonical form (a native id still written in its 20-byte form, CTR-UA-0003); a
   consumer on the old shape sees derived creators as missing.
 
 ### 6.4 Vectors and clients
@@ -432,7 +432,7 @@ code hash (§3.4).
 - **Kinds 10–13** (Fable P2-6) put the reader and `validateEnv`'s body in their linked libraries. **Kind 13**
   (`WrappedPqzRegulatedToken`) is 64,522 B in `size-baseline.json` at `HEAD` (64,969 B in the local build of 3g in progress),
   already over the 64,512 B stop line: with the library placement it lands at ≈ 64.7–65.5 KB [estimate]. It deploys on the SCaaS
-  testnet (131,072 B, CTR-GOV-19) and stays inside the size window, pinned in `_above64KiB` ("owner 2026-11-07, removed by
+  testnet (131,072 B, CTR-GOV-0019) and stays inside the size window, pinned in `_above64KiB` ("owner 2026-11-07, removed by
   T66b"); T66b's target includes this growth. **A chain at EIP-7954's 65,536 B cannot take kind 13 until T66b.**
 - **`OpenFactory`:** `configureChain`, `Create3`, the clone-with-env encoder, `creatorId`, the router path ≈ +1.5–2 KB on top of the
   index spec's ≈ 22–25 KB.
@@ -457,7 +457,7 @@ stays far below any block limit (inclusion is regular + state, EIP-8037).
 
 **Two chains** (`test/v2/ChainNeutral.t.sol` with forge forks, and a script test on two `anvil`s, which carry `0x4e59…956c`
 by default): chain A id 31901, chain B id 31902 with another genesis timestamp (different genesis hash), and chain C with id
-31901 and a third genesis (the NET-ALL-22 case: one chain id, two chains). On each: the libraries, the factory, `configureChain`
+31901 and a third genesis (the NET-ALL-0022 case: one chain id, two chains). On each: the libraries, the factory, `configureChain`
 with that chain's genesis and a reference block, the registry and router, envs, releases of every kind and the DEX, and one
 instance per path.
 
@@ -506,16 +506,16 @@ instance per path.
   `tx.origin`; the router subject accepted from any caller or read after `initialize`; `validateEnv` skipped at release deploy;
   `eip712Domain()` reporting another salt than the digest uses; `publishEnv` without the registry `chainUid()` check.
 
-## 9. NET-ALL-22: draft of the new text (owner rule; lands with the docs task)
+## 9. NET-ALL-0022: draft of the new text (owner rule; lands with the docs task)
 
 Written for `docs/networks/README.md`; links are left out of the draft and restored when it lands.
 
-> **NET-ALL-22** — **A chain is identified by `(chain_key, chain_uid)`, never by its chain id alone, and `chain_uid` is the
+> **NET-ALL-0022** — **A chain is identified by `(chain_key, chain_uid)`, never by its chain id alone, and `chain_uid` is the
 > `salt` of every SCaaS signing domain.** `chain_uid` (`bytes32`, `≠ 0`) is the chain's genesis block hash as its RPC reports
 > it (EVM, Hedera). On EVM and Hedera every SCaaS contract that checks a signature or binds a digest to a chain exposes it as
 > `chainUid()`, from one of two sources, the same on every chain:
 >
-> - **Factory-made contracts and the factory** are chain-neutral bytecode at the same address on every chain (CTR-TOK-29). The
+> - **Factory-made contracts and the factory** are chain-neutral bytecode at the same address on every chain (CTR-TOK-0029). The
 >   factory's `chain_uid` is written once by its registrar after the deterministic deploy and must equal the genesis hash
 >   whenever the EVM can still prove it (`BLOCKHASH(0)`, EIP-2935), in a transaction tied to this chain by a reference block
 >   hash whenever the chain can answer for it; every token, DEX and generic instance carries the factory's value in its own
@@ -528,7 +528,7 @@ Written for `docs/networks/README.md`; links are left out of the draft and resto
 > `0x1f`, and is bound into the `metatx-cancel` digest and the confidential token's non-EIP-712 digests beside `chainId`. The
 > EVM cannot read its genesis hash after block 256 (8,191 with EIP-2935), so a contract cannot always *prove* `chain_uid`: the
 > deploy script reads it from the RPC quorum and `chain-uids.json`, and the deploy gate and the node require every `chainUid()`
-> = the RPC's genesis hash = the chain profile (NODE-GW-07, NET-EVM-05). On a chain id shared by several live chains the factory
+> = the RPC's genesis hash = the chain profile (NODE-GW-0007, NET-EVM-0005). On a chain id shared by several live chains the factory
 > is configured on each of them before any other registrar transaction there, so a replayed configuration cannot bind one to the
 > other's `chain_uid`. A wrong value makes correct signatures fail; it is unsafe only if it equals another chain's `chain_uid`,
 > which those checks exclude; on the factory it is permanent for the canonical address on that chain, so the gate dry-runs it
@@ -537,15 +537,15 @@ Written for `docs/networks/README.md`; links are left out of the draft and resto
 > **Addresses.** An instance's address depends only on the factory, the creator's UA id, the class, the kind and the salt
 > (CREATE3), so a creator has the same token, DEX or instance address on every chain; the address says nothing about the version,
 > the code or the configuration on a given chain, which are read per chain. Safety does not rest on the address: the salt is in
-> every digest. Limit: a genesis hash does not separate the two branches of a fork (NET-ALL-25). Non-EVM families unchanged (…,
+> every digest. Limit: a genesis hash does not separate the two branches of a fork (NET-ALL-0025). Non-EVM families unchanged (…,
 > as today). Why: chain ids are a registry convention, not unique (…, as today).
 
-Also changed in the docs task: [NET-EVM-05](../../networks/evm.md#NET-EVM-05) (the deterministic deployer a requirement of every
+Also changed in the docs task: [NET-EVM-0005](../../networks/evm.md#NET-EVM-0005) (the deterministic deployer a requirement of every
 chain, 22776's genesis alloc included; the factory, libraries and releases at the same address everywhere; contracts with a
-`chain_uid` constructor per chain; the release list and the gate's checks), [CTR-TOK-03](../../contracts/token-wrappers.md#CTR-TOK-03)
-(constructor, `configureChain`), [CTR-TOK-25](../../contracts/token-wrappers.md#CTR-TOK-25) (creation order, the env in the clone's
-code, CREATE3, `predictAddress`), [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05) (the separator's source), the new CTR-TOK-29
-(this spec §2–§5), `decisions.md` entries for NET-ALL-22 (Change, owner yes 2026-11-07) and CTR-TOK-29, and the integration
+`chain_uid` constructor per chain; the release list and the gate's checks), [CTR-TOK-0003](../../contracts/token-wrappers.md#CTR-TOK-0003)
+(constructor, `configureChain`), [CTR-TOK-0025](../../contracts/token-wrappers.md#CTR-TOK-0025) (creation order, the env in the clone's
+code, CREATE3, `predictAddress`), [CTR-GEN-0005](../../contracts/README.md#CTR-GEN-0005) (the separator's source), the new CTR-TOK-0029
+(this spec §2–§5), `decisions.md` entries for NET-ALL-0022 (Change, owner yes 2026-11-07) and CTR-TOK-0029, and the integration
 guides' lines that say the factory's constructor takes `chain_uid`.
 
 ## 10. Order, tasks, questions
@@ -569,7 +569,7 @@ T68 (mutants, with this spec's), **T75** beside (docs, lands with T19).
 | T74 | the two-chain tests (§8) on forks and two `anvil`s, the replay test, the Hedera local-node check; `create3_kat.json` and its readers in Solidity, `clientkeys`, `ua-rs`; the §6.3 ABI in `clientkeys` and every `ua-*` binding, the node's `abi.rs` and indexer, `selector_audit.json` rows; the nine KATs checked and the moved ones regenerated; the operator note | 3 |
 | T76 | (S3) the router's `mtxCreateToken` / `mtxCreateDex` / `mtxCreateInstance`, the factory's router path (`subject()` once at entry), typed vector rows; tests: native and derived creators, replay on another chain refused, the reentrant `initialize` | 1.5 |
 | T68 | + this spec's mutants (§8) | +0.5 |
-| T75 | docs: NET-ALL-22 (§9), NET-EVM-05, CTR-TOK-03 / -25 / -29, CTR-GEN-05, `decisions.md`, integration guides | 1 |
+| T75 | docs: NET-ALL-0022 (§9), NET-EVM-0005, CTR-TOK-0003 / -0025 / -0029, CTR-GEN-0005, `decisions.md`, integration guides | 1 |
 | | **Total** | **13.5** |
 
 Against the storage design's 11 days: option I drops `initEnv`, its lock and the layout pin (−0.5 in T72), and the Fable

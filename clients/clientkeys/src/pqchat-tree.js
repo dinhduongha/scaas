@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// PqChat TreeKEM modes (`groupMode` 1, and 2 with path-less Adds: ARCH-POS-33), T1a of docs/superpowers/plans/2026-11-23-pqchat-treekem.md; spec
+// PqChat TreeKEM modes (`groupMode` 1, and 2 with path-less Adds: ARCH-POS-0033), T1a of docs/superpowers/plans/2026-11-23-pqchat-treekem.md; spec
 // docs/superpowers/specs/2026-11-23-pqchat-treekem.md §4, §6, §8: the tree math of RFC 9420 Appendix C, resolution, the
 // filtered path, ctTargets and the target that covers a leaf, `th`, applying a commit's Removes, Adds and path with the
 // contract's refusals (the no-return sets included). The byte formats of smartcontracts/vectors/pqchat/tree.json. UNAUDITED.
@@ -8,21 +8,21 @@ import { encodeType, hashStruct } from "./evm.js";
 import { uaMessage } from "./ua.js";
 import { PqChatError, TYPE_STRINGS, DS_C, PURPOSE_PQCHAT, structHash, checkKemPk } from "./pqchat.js";
 
-/** The sizes a tree session signs in `treeLeaves` (ARCH-POS-33, owner 2026-11-30: 512, depth 9; 1,024, depth 10);
+/** The sizes a tree session signs in `treeLeaves` (ARCH-POS-0033, owner 2026-11-30: 512, depth 9; 1,024, depth 10);
  *  `used ≤ treeLeaves ≤ TREE_LEAVES_MAX` (owner, R-ruling of 2026-11-23; R8: 256 -> 512, owner 2026-11-25). */
 export const TREE_SIZES = [512, 1024];
 export const TREE_LEAVES_MAX = 1024;
 /** The contract's other bounds of a commit (C10, C24; `PqGroupBase`, `PqGroupTree._treeBounds`): Adds plus Removes, the admin
  *  list, the live leaves of one UA after the commit (D-5). */
 export const TREE_CHANGES_MAX = 20; // C10: 32 -> 20 (owner 2026-11-25), a session of 512
-/** ARCH-POS-33: a session of 1,024 takes 8 changes a commit (the controller call of plan gas-8037 T2 step 3b). */
+/** ARCH-POS-0033: a session of 1,024 takes 8 changes a commit (the controller call of plan gas-8037 T2 step 3b). */
 export const TREE_CHANGES_MAX_1024 = 8;
 export const changesMax = (size) => (size > 512 ? TREE_CHANGES_MAX_1024 : TREE_CHANGES_MAX);
 export const TREE_ADMINS_MAX = 32;
 export const KEYS_PER_UA_MAX = 8;
 /** The largest `pathRefreshBound` that can bind in a session of `size` (C41, the path-less delta §3.1): `size − 2`. */
 export const pathRefreshBoundMax = (size) => size - 2;
-/** ARCH-POS-33: the registry kind a session of 1,024 refuses as the signer of its tree records (ML-DSA-87). */
+/** ARCH-POS-0033: the registry kind a session of 1,024 refuses as the signer of its tree records (ML-DSA-87). */
 export const KIND_MLDSA87 = 0x0134;
 /** 0x-hex, lower case, of bytes or of a hex string. */
 const hex = (v) => (typeof v === "string" ? v.toLowerCase() : hexOf(v));
@@ -114,7 +114,7 @@ const clone = (t) => ({
   // (the path-less review's C-9)
   sincePath: counter(t.sincePath),
   pathBound: counter(t.pathBound),
-  // ARCH-POS-33: the session's mode (path-less Adds or not) and size, fixed at creation, always there likewise
+  // ARCH-POS-0033: the session's mode (path-less Adds or not) and size, fixed at creation, always there likewise
   pathlessAdds: flag(t.pathlessAdds),
   size: sizeOf(t.size),
 });
@@ -139,7 +139,7 @@ const live = (t) => t.nodes.filter((n, x) => n && x % 2 === 0);
 
 /** The cold tree of a session (§8): leaf `i` = `members[i]` with its registry `kemHash`, every parent blank; `pathBound` the
  *  session's `pathRefreshBound` (the path-less delta §5.3), `sincePath` 0; `pathlessAdds` its `groupMode` 2, `size` its
- *  `treeLeaves` (ARCH-POS-33). */
+ *  `treeLeaves` (ARCH-POS-0033). */
 export function coldTree(members, pathBound = 0, pathlessAdds = false, size = 512) {
   if (!TREE_SIZES.includes(size) || members.length > size) refuse("PqChatShape");
   const leaves = sizeFor(members.length);
@@ -315,7 +315,7 @@ export const filteredPathAfter = (tree, leaf, changes = {}) => {
  *  author's filtered path keyed by `nodeKeyHashes` (its length the walk's, `PqChatTreeTargets`), the rest of its direct path
  *  blanked, `th` recomputed along every changed path. Returns `{ tree, ctTargets, treeHash }`. */
 export function applyCommit(tree, c) {
-  // ARCH-POS-33: a path-less commit in a session without path-less Adds (`groupMode` 1)
+  // ARCH-POS-0033: a path-less commit in a session without path-less Adds (`groupMode` 1)
   if (c.pathless === true && !tree.pathlessAdds) refuse("PqChatTreePathRequired");
   // the path-less shape exactly when `pathless` is true (the delta §5.1 item 2, C42)
   if (c.pathless === true && (!(c.adds?.length > 0) || c.nodeKeyHashes.length !== 0)) refuse("PqChatShape");
@@ -410,13 +410,13 @@ export const TREE_TYPEHASH = Object.freeze(
 );
 
 export const treeStructHash = (name, s) => hashStruct(TREE_TYPES, name, s);
-/** `typed(s) = keccak256(0x1901 ‖ DS_C ‖ hashStruct(s))`, as every PqChat record (CTR-CHAT-03). */
+/** `typed(s) = keccak256(0x1901 ‖ DS_C ‖ hashStruct(s))`, as every PqChat record (CTR-CHAT-0003). */
 export const treeTyped = (name, s) => keccak_256(concatBytes(Uint8Array.of(0x19, 0x01), DS_C, treeStructHash(name, s)));
 /** What the signer signs: `uaMessage(kind, PURPOSE_PQCHAT, typed(s))`. */
 export const treeSignedDigest = (kind, name, s) => uaMessage(kind, PURPOSE_PQCHAT, treeTyped(name, s));
 /** The EIP-712 hash of an array of structs: keccak256 of their struct hashes (`hash(removes)`, `hash(adds)`, §5). */
 export const arrayHash = (name, items) => keccak_256(concatBytes(...items.map((x) => treeStructHash(name, x))));
-/** ARCH-POS-33 (owner 2026-11-30): a commit's list lands in pages of `PATH_PAGE` entries, the last fewer. */
+/** ARCH-POS-0033 (owner 2026-11-30): a commit's list lands in pages of `PATH_PAGE` entries, the last fewer. */
 export const PATH_PAGE = 128;
 /** Each page's `hashStruct(PathList)`, page `p` the entries `p * PATH_PAGE..` (`addPathList`'s `pageHashes`). */
 export function pathPageHashes(ctTargets, ctHashes) {

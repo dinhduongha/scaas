@@ -117,11 +117,11 @@ a different order is out of the group.
 
 **[F]** PqChat's home instance already is that service for epochs: an epoch names its parent, its number is the parent's plus
 one, and in the session's home instance the first child of a parent to complete takes `childOf(parent)`; no other child lands
-there ([CTR-CHAT-08](../contracts/pqchat.md#CTR-CHAT-08); `PqGroupBase._parentOf`, `_slotFree`, `_land`). The earlier research
+there ([CTR-CHAT-0008](../contracts/pqchat.md#CTR-CHAT-0008); `PqGroupBase._parentOf`, `_slotFree`, `_land`). The earlier research
 states the same ([pqchat-architecture.md](pqchat-architecture.md), "the chain acting as the MLS Delivery Service").
 
 **[I]** A chain is a better delivery service than MLS assumes: the order is final and public, every commit stays readable, and
-a client checks it against several nodes (ARCH-POS-15). Forks then exist only as records the home refused, and in replicas,
+a client checks it against several nodes (ARCH-POS-0015). Forks then exist only as records the home refused, and in replicas,
 which order nothing; a client follows the home's `epochsOf`. What a chain adds as a cost is that every commit byte is state.
 
 ## 3. The PQ state of MLS; MLS itself or a TreeKEM of our own
@@ -137,7 +137,7 @@ which order nothing; a client follows the home's `epochsOf`. What a chain adds a
 | mls-rs (Rust, AWS Labs) | README lists the RFC 9420 suites 1–7 only and states the library "has not yet received a full security audit by a 3rd party" | classical only, as documented |
 
 **[F]** No draft suite is ML-KEM-1024 + X25519, which is SCaaS's scheme 1 (`kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32)`, combiner
-`SHA3-256(ss_M ‖ ss_X ‖ E ‖ pk_X ‖ "scaas.kem.1")`; `clients/ua-rs/src/wallet/kem.rs`, CTR-UA-32).
+`SHA3-256(ss_M ‖ ss_X ‖ E ‖ pk_X ‖ "scaas.kem.1")`; `clients/ua-rs/src/wallet/kem.rs`, CTR-UA-0032).
 
 ### 3.2 MLS itself, or TreeKEM over scheme 1
 
@@ -145,7 +145,7 @@ which order nothing; a client follows the home's `epochsOf`. What a chain adds a
 |---|---|---|
 | Interoperability | none to gain: no other MLS client reads a PqChat contract; the suite would be private-use anyway (no scheme-1 suite exists) | none, and none needed |
 | Signing | MLS signs TLS-encoded `FramedContent` and `LeafNode` with a raw signature key. A UA signs `uaMessage(kind, purpose, typed(record))` and the registry checks it (`requirePortable`); an `msig` author has no raw key. The contract could not check an MLS signature without an MLS parser in Solidity | typed EIP-712 records, the registry's check, as every PqChat record |
-| One signer, one crypto home (CLI-UAL-01) | the library brings its own KEM, HPKE, HKDF and AEAD (libcrux or RustCrypto) beside `ua-rs`; a provider shim over `ua-rs` is possible but the HPKE and key-schedule code stays the library's | KEM, AEAD and HKDF stay in `ua-rs`; the tree code is pure logic above them |
+| One signer, one crypto home (CLI-UAL-0001) | the library brings its own KEM, HPKE, HKDF and AEAD (libcrux or RustCrypto) beside `ua-rs`; a provider shim over `ua-rs` is possible but the HPKE and key-schedule code stays the library's | KEM, AEAD and HKDF stay in `ua-rs`; the tree code is pure logic above them |
 | Explicit parameters | commits are opaque TLS blobs on chain | named, typed fields; one crypto object per `bytes` |
 | Audit | a large codebase (credentials, extensions, external commits, PSKs, ReInit) of which a chain-ordered group uses a part; a draft suite list that still moves | a small protocol of our own: **UNAUDITED** until an AI audit round covers it; the published analyses of TreeKEM (§10) apply only where we keep RFC 9420's structure |
 | Byte formats | the IETF's, final only for the classical suites | ours: new vectors in every client at once |
@@ -210,7 +210,7 @@ Bytes of key material, and state gas with the fixed part (**[E]**):
 
 ### 4.4 Block-limit fit (EIP-8037, EIP-7825)
 
-A transaction fits when `(regular + state) × 1.05` is within the block limit and its regular gas is under 2^24 (CTR-TOK-30).
+A transaction fits when `(regular + state) × 1.05` is within the block limit and its regular gas is under 2^24 (CTR-TOK-0030).
 With an ML-DSA-65 author on an `sstore2` home (signature kept 5.4 M state, verified in software about 5.8 M regular) **[E]**:
 
 | | 60 M block | 200 M block (the SCaaS testnet) |
@@ -223,7 +223,7 @@ With an ML-DSA-65 author on an `sstore2` home (signature kept 5.4 M state, verif
 | Warm tree commit, 1,000 keys | 2 chunks (asks about 71 M) | 1 |
 
 Regular gas is never the binding figure: a warm 1,000-key commit is about 34 KB of calldata, about 2.2 M regular at the 60 gas
-per byte the wrap rows show, plus the signature check. A tree commit must still land in chunks like wraps do (CTR-CHAT-07): no
+per byte the wrap rows show, plus the signature check. A tree commit must still land in chunks like wraps do (CTR-CHAT-0007): no
 block-limit assumption.
 
 ## 5. The two modes: choice, binding, switching
@@ -232,7 +232,7 @@ block-limit assumption.
 chat wants flat while a large group wants a tree, so a setting per instance would split instances by mode for no gain.
 
 **Binding and downgrade.** **[F]** `sessionId = keccak256(tag, creator, nonce)` does not commit to the record, so the mode is
-bound by the creator's signature over the `PqChatSession` record the home keeps. On an `sstore2` home (CTR-CHAT-23) the client
+bound by the creator's signature over the `PqChatSession` record the home keeps. On an `sstore2` home (CTR-CHAT-0023) the client
 verifies that signature itself and pins the mode per session, as it pins the instance's signature-storage setting; on a `none`
 home the record is a trusted read like every other. An endpoint that misreports the mode gains nothing a refusal to answer
 would not give it: a tree session read as flat finds no wrap for later epochs and opens nothing. The signature-storage setting
@@ -265,9 +265,9 @@ A sketch for the later release, so the hook question can be judged; the spec dec
 
 | Duty | How |
 |---|---|
-| Order commits | unchanged: one child per parent in the home instance (CTR-CHAT-08). A commit is an epoch |
+| Order commits | unchanged: one child per parent in the home instance (CTR-CHAT-0008). A commit is an epoch |
 | Keep what recovery needs in state | the commit record, every new node key and every path ciphertext in SSTORE2 blobs, landed in chunks against signed hashes as wraps are; a slot per tree node naming its live key. No log-only data |
-| Authorize | unchanged rights: a commit with no membership change by any member that has not left or been removed, an Add or Remove by a live admin (CTR-CHAT-09); `PqChatRemove` and `PqChatLeave` stay as they are and act as RFC 9420's Remove proposals: the next commit must blank those leaves, as `_noneRemoved` forces today |
+| Authorize | unchanged rights: a commit with no membership change by any member that has not left or been removed, an Add or Remove by a live admin (CTR-CHAT-0009); `PqChatRemove` and `PqChatLeave` stay as they are and act as RFC 9420's Remove proposals: the next commit must blank those leaves, as `_noneRemoved` forces today |
 | Check what it can | the signature and nonce; the author's leaf; the path length (tree math); the ciphertext count of each path node against the resolution it computes from its blank and unmerged state; each field's size; each landed piece against its signed hash. It can keep a running tree hash: `d` hashes and `d` slot overwrites per commit, about 55 k regular gas at 1,000 keys **[E]** |
 | Cannot check | that a node key derives from its path secret, or that a ciphertext opens to the right secret. Only the addressed member can, each for its own ciphertext; RFC 9420 has the same limit. A flat wrap has it too |
 | Signature storage | a tree session needs an `sstore2` home or agreed reads (below) |
@@ -275,8 +275,8 @@ A sketch for the later release, so the hook question can be judged; the spec dec
 **Why the signature bytes matter more in tree mode. [I]** A committer encrypts path secrets to node keys it read from the
 contract. A lying endpoint that substitutes a node key receives the path secret. Registry KEM keys are protected by the
 registry's own checks; a tree node key is vouched for only by the signature of the commit that set it. So the client verifies
-that signature before it encrypts to the node (possible on an `sstore2` home, CTR-CHAT-23) or reads under strict majority
-(CLI-RPC-05). The later release may refuse tree sessions on a `none` home; that is its rule and needs nothing now.
+that signature before it encrypts to the node (possible on an `sstore2` home, CTR-CHAT-0023) or reads under strict majority
+(CLI-RPC-0005). The later release may refuse tree sessions on a `none` home; that is its rule and needs nothing now.
 
 ```mermaid
 sequenceDiagram
@@ -304,7 +304,7 @@ sequenceDiagram
   recovers everything, as today), or add a self-wrap of 1,648 B to each commit. The first matches today's recovery promise.
 - **Tree validation.** Verify the signature of each commit whose node keys are live; recompute the tree hash and the parent
   hashes from state; after decapsulation compare every derived public key with the stored one; then the confirmation tag.
-- **A bad ciphertext and ARCH-POS-13.** A committer can address garbage to one member; that member is then out until re-added.
+- **A bad ciphertext and ARCH-POS-0013.** A committer can address garbage to one member; that member is then out until re-added.
   It must not react in a way the committer can observe as a result of the decryption: no automatic complaint, re-join or
   rekey. The existing rule already says so for wraps (UA-7 spec P12), and the no-loss frame's point 5 repeats it. ML-KEM is
   IND-CCA with implicit rejection, so this is not PQZ's key-recovery case, but the rule holds regardless.
@@ -312,7 +312,7 @@ sequenceDiagram
 - **Per-device leaves (M).** A leaf is a `(ua, keyId)` entry; a UA with three devices has three leaves, adjacent in the sorted
   list, hence under one small subtree. Rights, `leave` and `remove` stay per UA: removing a UA blanks all its leaves. A device
   key that is random and never leaves the device makes that device's commits unrecoverable from the seed, by design.
-- **ARCH-POS-15.** Tree reads feed both an encryption and a decryption: the node list, failover without mixing nodes, and the
+- **ARCH-POS-0015.** Tree reads feed both an encryption and a decryption: the node list, failover without mixing nodes, and the
   discovered-node rule (strict majority, at least three) apply as written.
 
 ### 6.3 The high-forward-secrecy frame
@@ -358,7 +358,7 @@ it implements the mode.
 |---|---|---|
 | A cipher-suite or tree-KEM id in the session | 32 B, +48,960 state per session | **Not needed**, if `groupMode` is defined as a protocol id: 1 names the tree rules **and** the node KEM (scheme 1); another node KEM (ML-KEM-768) or another tree rule is 2, 3, … Leaf keys already carry their scheme byte in the registry's `kemPk`. This needs one sentence in the rule, no byte |
 | An initial tree commitment in the session | 32 B, +48,960 state per session, flat ones too | **Not needed.** A tree session starts cold: leaf `i` is `members[i]`'s registry key, every parent blank; the tree and its hash follow from the signed member list. Epoch 0 is the Welcome, one 48-B sealed `K` per member, exactly the flat record. A creator-filled path (RFC 9420's first commit) only halves the first commits' cost, and a later release can take it as a creator-signed record of its own |
-| `groupMode` in `PqChatEpoch` | 32 B per epoch | **Not needed.** The mode is fixed per session; the contract reads it from the session it stores (as `PqVault` reads `modes[vaultId]`, CTR-PQV-17) and a client from the creator-signed session record. A tree commit is a new struct of the later release; `PqChatEpoch` stays the flat record |
+| `groupMode` in `PqChatEpoch` | 32 B per epoch | **Not needed.** The mode is fixed per session; the contract reads it from the session it stores (as `PqVault` reads `modes[vaultId]`, CTR-PQV-0017) and a client from the creator-signed session record. A tree commit is a new struct of the later release; `PqChatEpoch` stays the flat record |
 | `groupMode` in the `sessionId` preimage | every id in every vector moves | **No.** The creator's signature over the record already binds it (§5) |
 | A change to `MemberKey` or `Wrap` | typehashes | **Not needed.** A leaf's identity is `(ua, keyId)` already; `Wrap`'s crypto fields are `bytes`, and the Welcome fits today's 1,568-B and 48-B rules |
 | A generic ordered "commit" entry | a new signed write, its typehash, rights and tests | **Exists.** `postMessage` stores a member's signed bytes in the session's order, in state, refused once the epoch has a child. A tree commit with no membership change fits it: 34,080 B at 1,000 keys against a 65,535-B blob, or about 32 keys on a 24,576-B chain with an ML-DSA-65 signature kept. A client-only tree for **Updates** inside a flat chain epoch can therefore be built after the freeze with no contract change; Add and Remove stay flat rekeys there |

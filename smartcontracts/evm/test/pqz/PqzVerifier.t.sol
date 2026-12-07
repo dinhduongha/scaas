@@ -19,7 +19,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {PQZ_UID} from "./helpers/PqzRegistryBase.sol";
 
-/// Group 3f, T44 (PQZ verifier mode spec §4; CTR-PQZ-28 draft): the verifier UA's kinds (registered, spec §4.1's table),
+/// Group 3f, T44 (PQZ verifier mode spec §4; CTR-PQZ-0028 draft): the verifier UA's kinds (registered, spec §4.1's table),
 /// its frozen shape, the owner's transfer with the factory's notice period (proposer, owner generation, `[eta, eta +
 /// notice]`), the cancel and the immediate revocation; fixed means none of them. UNAUDITED.
 contract PqzVerifierTest is PqzOffchainBase {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Recovery from contract state alone (CLI-PQC-09, CTR-CHAT-14): on each chain the app serves, the factory's index pages the
+//! Recovery from contract state alone (CLI-PQC-0009, CTR-CHAT-0014): on each chain the app serves, the factory's index pages the
 //! `PqChat` instances (class 3, version ≠ 0, trusted reads); each listed instance's `sessionCount` / `sessionsOf` (plain
 //! discovery reads, paged) give the account's session ids, de-duplicated; a session is shown only when its home is listed and
 //! reachable, holds the equal record and has `epochCount > 0` (K25), its latest epoch read at home (`latestEpoch`, trusted,
 //! at the final block). No event is read and no own wrap of a pending session is opened. And after the seed's unlock
 //! ([`PqChat::resume`]): every accepted session's latest epoch opened again, the events kept while locked processed in order,
-//! a room whose bound was passed read again from its history (CLI-PQC-10).
+//! a room whose bound was passed read again from its history (CLI-PQC-0010).
 use crate::consent::{Consent, Known};
 use crate::model::{at, h, list, num, ZERO32};
 use crate::reads::SessionRef;
@@ -154,7 +154,7 @@ impl PqChat {
             home: home.clone(),
             session_id: sid.to_ascii_lowercase(),
         };
-        // CLI-PQC-15: the home's record with its kept signature verified (`sstore2`), else not shown
+        // CLI-PQC-0015: the home's record with its kept signature verified (`sstore2`), else not shown
         let Ok(at_home) = self.record_kept_at(&s.chain, &home, sid, sid).await else {
             return Ok(None);
         };
@@ -244,7 +244,7 @@ impl PqChat {
         }))
     }
 
-    /// After the seed's unlock (CLI-PQC-10): the crate takes envelopes again; every accepted session's latest epoch is
+    /// After the seed's unlock (CLI-PQC-0010): the crate takes envelopes again; every accepted session's latest epoch is
     /// opened for `me` and put to use (a session that does not open is skipped, counted by its reason), then the events
     /// kept while locked are processed in their order, those of rooms no accepted session binds dropped, and each room whose
     /// bound was passed is read again from its history. How many messages were shown.

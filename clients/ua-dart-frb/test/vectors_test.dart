@@ -84,7 +84,7 @@ void main() {
     expect(
       rows(k, 'purposes').length,
       18,
-    ); // 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-44; auditor-consent: CTR-PQZ-43), `pop` has v1 and v2
+    ); // 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043), `pop` has v1 and v2
     for (final r in rows(k, 'purposes')) {
       expect(hx(purposeTagV(purpose: r['purpose'], version: r['version'])), r['purposeTag']);
       if (r['version'] == 1) expect(hx(purposeTag(purpose: r['purpose'])), r['purposeTag']);
@@ -397,7 +397,7 @@ void main() {
     }
     expect(n, regs.length);
     expect(withPqz > 0 && msigs > 0, isTrue);
-    // mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in the record tests: a registration with its KEM register
+    // mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in the record tests: a registration with its KEM register
     // key, KEM records v1-v3, PQZ key records at the four sets
     for (final k in [0x0134, 0x0135]) {
       expect(
@@ -432,7 +432,7 @@ void main() {
       expect(r['kind'], isNot(0x0120), reason: '${r['id']}: CTR-UA-32, an msig holds no KEM key');
     }
     expect(rows(pv, 'kemRecords'), hasLength(12));
-    // CTR-UA-32 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+    // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     final mq = b32(byKey(regs, 'name', 'msig-pq/n2048-kmax1024')['ua']);
     expect(
       errCode(() => kemRecordMessage(kind: 0x0120, ua: mq, version: BigInt.one, kemPk: _kem(1601))),
@@ -619,7 +619,7 @@ void main() {
         );
         run++;
       } else if (entry == 'setKemKey' && err == 'UAKemHolder') {
-        // CTR-UA-32 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
+        // CTR-UA-0032 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
         final k = byKey(rows(pv, 'kemRecords'), 'id', m['row']);
         final t = byKey(regs, 'ua', set['ua']);
         expect(t['kind'], m['kind'], reason: '$name');
@@ -708,7 +708,7 @@ void main() {
     expect(errCode(() => holder(kind: 0x0130, kemPk: _kem(1600))), 'UAKemKeyLength');
     expect(errCode(() => holder(kind: 0x0130, kemPk: _kem(1601, 0))), 'UAKemScheme');
     expect(errCode(() => holder(kind: 0x0101, kemPk: _kem(1601))), 'UAKemHolder');
-    // a PQ-eligible msig holds no KEM key (CTR-UA-32)
+    // a PQ-eligible msig holds no KEM key (CTR-UA-0032)
     expect(
       errCode(
         () => holder(
@@ -792,7 +792,7 @@ void main() {
     expect(
       [rows(n, 'kemRecords').length, rows(n, 'pqzKeyRecords').length],
       [0, 4],
-    ); // CTR-UA-32: an msig has no KEM record
+    ); // CTR-UA-0032: an msig has no KEM record
     final pq = regs.firstWhere((r) => r['name'] == 'msig-nested-pq');
     expect(
       errCode(() => kemRecordMessage(kind: 0x0120, ua: b32(pq['ua']), version: BigInt.one, kemPk: _kem(1601))),
@@ -861,7 +861,7 @@ void main() {
       );
     }
     expect(rows(n, 'authorizations').length, 5);
-    final k = rows(n, 'pqzKeyRecords').first as Map; // (was kemRecords.first: CTR-UA-32, an msig has no KEM record)
+    final k = rows(n, 'pqzKeyRecords').first as Map; // (was kemRecords.first: CTR-UA-0032, an msig has no KEM record)
     for (final a in rows(n, 'authorizations').cast<Map>()) {
       final name = a['name'] as String;
       final md = memberDigest(
@@ -909,7 +909,7 @@ void main() {
     }
   });
 
-  // The With forms with inner ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-32), every eligibility row
+  // The With forms with inner ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-0032), every eligibility row
   // and every nested PQZ key record reproduce; without inner they stay UAMemberUnknown, so does a third level. Every memberships row's
   // stored bytes turn back into its slot through replayedMemberSig.
   test('nested inner', () {
@@ -922,7 +922,7 @@ void main() {
       ...regs,
       ...(n['afterAcceptance'] as List).cast<Map<String, dynamic>>(),
     ].where((r) => r['attrs']['kemPk'] != '0x' || r['attrs']['pqzKey'] != '0x').toList();
-    expect(holders, isEmpty); // CTR-UA-32 (T66a): msig-nested-pq registers without a KEM key (was the one row)
+    expect(holders, isEmpty); // CTR-UA-0032 (T66a): msig-nested-pq registers without a KEM key (was the one row)
     {
       final r = regs.firstWhere((r) => r['name'] == 'msig-nested-pq');
       final name = r['name'] as String, ua = b32(r['ua']), d = bytes(r['keyData']);
@@ -1171,8 +1171,8 @@ void main() {
       commits++;
     }
     expect(commits, regs.where((r) => (r as Map).containsKey('kemCommit')).length);
-    expect(commits, 7); // CTR-UA-32: msig-pq/<set> registers without a KEM key
-    // CTR-UA-32 (T66a): a PQ-eligible msig holds no KEM key, in either form
+    expect(commits, 7); // CTR-UA-0032: msig-pq/<set> registers without a KEM key
+    // CTR-UA-0032 (T66a): a PQ-eligible msig holds no KEM key, in either form
     final mq = byKey(regs, 'name', 'msig-pq/n2048-kmax1024');
     for (final commit in [
       {'kemCommit': true},
@@ -1231,7 +1231,7 @@ void main() {
 
   test('set key args', () {
     final kems = rows(pv, 'kemRecords'), pqz = rows(pv, 'pqzKeyRecords');
-    expect(kems, hasLength(12)); // + v1-v3 of mldsa87, fndsa1024; no msig (CTR-UA-32)
+    expect(kems, hasLength(12)); // + v1-v3 of mldsa87, fndsa1024; no msig (CTR-UA-0032)
     for (final k in kems) {
       final i = {'ua': k['ua'], 'version': k['version'], 'kemPk': k['kemPk'], 'sig': recordSig(k)};
       expect(jsonDecode(setKemKeyArgs(input: jsonEncode(i))), k['args'], reason: k['id']);
@@ -1263,7 +1263,7 @@ void main() {
   test('governance bits rows', () {
     final v = jsonDecode(File('$vectors/../governance/governance_bits.json').readAsStringSync()) as Map;
     final rows = v['bits'] as List;
-    expect(rows.length, 33); // round 3s: bit 28 KYC; CTR-DEX-32: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-31: bit 32 AUDITOR
+    expect(rows.length, 33); // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
     for (final r in rows) {
       expect(jsonDecode(governanceBit(bit: r['bit'] as int)), r, reason: 'bit ${r['bit']}');
     }
@@ -1324,7 +1324,7 @@ void main() {
     ) as Map;
     expect(got['digest'], r['digest']);
     expect(got['structHash'], r['structHash']);
-    // T80 (CLI-SGN-48): servicepull.json's Note row through servicePull: entryRef, digest, calldata, job, the relay-fee wrap
+    // T80 (CLI-SGN-0048): servicepull.json's Note row through servicePull: entryRef, digest, calldata, job, the relay-fee wrap
     final sp = (jsonDecode(File('$vectors/../metatx/servicepull.json').readAsStringSync()) as Map)['rows'] as List;
     final n = sp.firstWhere((x) => x['name'] == 'note_native') as Map;
     final t = n['t'] as Map, f = n['relayFee'] as Map;

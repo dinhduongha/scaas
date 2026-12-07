@@ -4,9 +4,9 @@
 row a controller proposal, owner may override; the plan follows without owner review
 (`docs/superpowers/plans/2026-10-30-dex-round.md`). **Built on branch `dex-round`** (tasks T1–T14 done and reviewed
 2026-10-30, docs in T15 / T16; merge and push wait for the owner's go); the built rules are
-[CTR-DEX-14](../../contracts/dex.md#CTR-DEX-14), [CTR-DEX-27](../../contracts/dex.md#CTR-DEX-27),
-[CTR-DEX-28](../../contracts/dex.md#CTR-DEX-28), [CTR-DEX-29](../../contracts/dex.md#CTR-DEX-29),
-[NODE-DEX-15](../../node/dex-venue.md#NODE-DEX-15) and [CLI-SGN-35](../../clients/signers-clientkeys.md#CLI-SGN-35).
+[CTR-DEX-0014](../../contracts/dex.md#CTR-DEX-0014), [CTR-DEX-0027](../../contracts/dex.md#CTR-DEX-0027),
+[CTR-DEX-0028](../../contracts/dex.md#CTR-DEX-0028), [CTR-DEX-0029](../../contracts/dex.md#CTR-DEX-0029),
+[NODE-DEX-0015](../../node/dex-venue.md#NODE-DEX-0015) and [CLI-SGN-0035](../../clients/signers-clientkeys.md#CLI-SGN-0035).
 Written 2026-10-30 on branch `spec-dex` from
 `main` `cc07fced` (after the token-family rename: `NormalToken` / `WrappedToken`, `TokenKind.NORMAL` / `WRAPPED`).
 Rules are cited by ID, not restated.
@@ -16,21 +16,21 @@ stale or contradicting a later ruling: (1) §4.2 step 6 said "the token cannot b
 follow-up of the same day (DX7, capacity restored) replaced it by `restorePulled` (owner 2026-10-30). (2) §9 said every
 `tokensOut` balance must be zero (`Leftover`); the executor now returns unspent `tokensOut`, the taker's unsold sell
 token included, to its DEX and raises `Leftover` for intermediate hop tokens only (controller ruling at T7, because DX7's
-refund post-dates that line; owner may override). (3) §5 / NODE-DEX-04: a gas-burning target's out-of-gas inside a plan
+refund post-dates that line; owner may override). (3) §5 / NODE-DEX-0004: a gas-burning target's out-of-gas inside a plan
 reads `InteractionFailed(i, target, "")` (not an empty reason); the node's classifier (`revert_name` →
 `guard::reason_is_out_of_gas`) reads both shapes as `out_of_gas`, the `ExchangeFailed` watcher is SPECIFIED (T5 minor,
 T12 fix). Each is marked "(amended 2026-10-30)" at its place. Every row of §0 marked **controller proposal** is the controller's and the owner
 may override it; the rows marked **owner** rest on a recorded ruling (the owner answers of 2026-10-29 are research note
-`docs/research/dex-matching-modes.md` §8, the minimum-fill ruling is CTR-DEX-14, the EIP-7702 rulings are D1–D5 of
-2026-10-30 in [accounts.md](../../contracts/accounts.md#CTR-UA-24)).
+`docs/research/dex-matching-modes.md` §8, the minimum-fill ruling is CTR-DEX-0014, the EIP-7702 rulings are D1–D5 of
+2026-10-30 in [accounts.md](../../contracts/accounts.md#CTR-UA-0024)).
 
 **Work item.** TODO "Now (order)" step 3 — "EVM contracts: **DEX, one round**" — and the "Recorded, not scheduled"
 item "DEX: drop the 50 % minimum-fill floor + four matching modes" (owner 2026-10-29). After this round: step 6's
 TradeEngine EVM stream (the planner of §7.2 is built there) in parallel with non-EVM 1 × N.
 
 **Inputs.** Research note `docs/research/dex-matching-modes.md` (§1–§8, the owner answers in §8);
-[contracts/dex.md](../../contracts/dex.md) (CTR-DEX-13 … -26); [node/dex-venue.md](../../node/dex-venue.md)
-(NODE-DEX-01 … -18); [signers-clientkeys.md](../../clients/signers-clientkeys.md#CLI-SGN-35) CLI-SGN-35;
+[contracts/dex.md](../../contracts/dex.md) (CTR-DEX-0013 … -0026); [node/dex-venue.md](../../node/dex-venue.md)
+(NODE-DEX-0001 … -0018); [signers-clientkeys.md](../../clients/signers-clientkeys.md#CLI-SGN-0035) CLI-SGN-0035;
 [decisions.md](../../decisions.md) CTR-DEX entries; the code read on `main`: `smartcontracts/evm/src/dex/`
 (`SCaaSDex.sol`, `ISCaaSDex.sol`, `DexPuller.sol`, `TokenCall.sol`), `src/trade/TradeLib.sol`,
 `scaas-node/src/dex.rs`, `dex/venue.rs`, `abi.rs`, `guard.rs`, `clients/clientkeys/src/evm.js`. Template: the
@@ -42,20 +42,20 @@ Each row: the decision, the options weighed, the choice and why, the cost if it 
 
 | # | Decision | Options | Choice and why | Cost if wrong | Who |
 |---|---|---|---|---|---|
-| DX1 | Minimum fill | keep the 50 % floor / the signer's `minFill` only | **`minFill` only**, exactly as already specified: [CTR-DEX-14](../../contracts/dex.md#CTR-DEX-14), [NODE-DEX-15](../../node/dex-venue.md#NODE-DEX-15), [CLI-SGN-35](../../clients/signers-clientkeys.md#CLI-SGN-35). This round only builds it (§2); nothing is re-decided | recorded in decisions.md CTR-DEX-14 | owner 2026-10-29 |
+| DX1 | Minimum fill | keep the 50 % floor / the signer's `minFill` only | **`minFill` only**, exactly as already specified: [CTR-DEX-0014](../../contracts/dex.md#CTR-DEX-0014), [NODE-DEX-0015](../../node/dex-venue.md#NODE-DEX-0015), [CLI-SGN-0035](../../clients/signers-clientkeys.md#CLI-SGN-0035). This round only builds it (§2); nothing is re-decided | recorded in decisions.md CTR-DEX-0014 | owner 2026-10-29 |
 | DX2 | Hybrid (mode 3) on chain | (a) `mtxExchange` plans only (research §4); (b) a new entry only; (c) both | **(c) both**: `mtxExchange` plans (tests only, no ABI change) **and** `mtxHybrid` / `mtxHybridVia`, where the contract computes each maker's price as `mtxSettle` does and the surplus goes to the taker only. The planner uses `mtxHybrid` for mode 3 on a listed market, `mtxExchange` plans for mode 4 and every other shape | — | owner 2026-10-29 (research §8.1) |
-| DX3 | CoW / ring clearing price | per-leg floors chosen freely / one uniform price | **AMM marginal price when a pool exists, else the midpoint of the two limits**, applied by the planner through the floors (§3.4); the contract is unchanged (CTR-DEX-21) | — | owner 2026-10-29 (research §8.2) |
+| DX3 | CoW / ring clearing price | per-leg floors chosen freely / one uniform price | **AMM marginal price when a pool exists, else the midpoint of the two limits**, applied by the planner through the floors (§3.4); the contract is unchanged (CTR-DEX-0021) | — | owner 2026-10-29 (research §8.2) |
 | DX4 | `mtxExchangeBatch` | later / now | **now**, in this round with `mtxHybrid` and the mode 3 / 4 tests: one self-call per plan, a failing plan emits `ExchangeFailed(ref, reason)`, the gas-starvation errors re-raised as in `mtxSettle` (§5) | — | owner 2026-10-29 (research §7.2, §8.3) |
 | DX5 | `HybridPlan` shape | the research sketch `{ref, taker, makers[], outsideSell, outsideFloor}` / plus `extraTokens` | **the sketch plus `address[] extraTokens`** (intermediate hop tokens that pass through the DEX, snapshotted, as `ExchangePlan`); `makers` may be empty (a listed-market taker routed only outside), `outsideSell` may be 0 (book only; the planner then uses `mtxSettle`, which is cheaper). No new error for either | an `extraTokens` nobody uses costs one empty array word | controller proposal |
-| DX6 | Events of a hybrid | a new `HybridSettled` event / reuse | **reuse**: each maker `LegSettled` / `UALegSettled` (owner sketch); the taker `ExchangeLegSettled` / `UAExchangeLegSettled` with `receivedFloor = Σ maker sold + outsideFloor`, `surplus` = the outside output above `outsideFloor`, `limitReceive` as today. The watcher and indexer already know both shapes (NODE-DEX-04; `ExchangeLegSettled` with P7) | an indexer that wants `outsideFloor` alone derives it (`receivedFloor − Σ maker sold`) | controller proposal |
-| DX7 | A route that leaves part of `outsideSell` in the DEX | give it to the makers pro rata (CTR-DEX-21) / refund the taker / revert | **refund the taker, only if what it really sold still satisfies its signed order** (owner answer and clarification 2026-10-30): `leftover` of A goes back to the taker's `from`, fee-free; the taker's sold part `sold = taker.fill − leftover` must be > 0 (`ZeroFill`), ≥ its `minFill` (`BelowMinFill`; CTR-DEX-14) and at a price no worse than its limit (`PriceLimit`), else the whole hybrid reverts — there is no partial refund path. Makers never receive the leftover, each maker's own `minFill` / limit holds as in `mtxSettle`. `leftover > outsideSell` (A from nowhere) or A below its expected balance stays `ConservationBroken(A)`. Observable in the taker's `ExchangeLegSettled`: `sold` is the sold part, `refund` includes the leftover (§4.2) **Capacity restored** (owner 2026-10-30, follow-up): the refunded `leftover` is fillable again under the same signed order. After paying the refund the DEX calls the sell token's new `restorePulled(TradeOrder o, uint256 amount)` (`UATradeOrder` overload for a UA taker): the token checks `msg.sender == o.dex` and `amount ≤` the amount this DEX pulled for `h` **in this transaction** (a transient per-`h` counter `TradeLib` keeps on every pull, EIP-1153), then lowers `pulled[h]` by `amount` and the transient counter alike; error `RestoreExceedsPull(h)`; event `PullRestored(h, amount)`. A remainder that was below `minFill` before the fill stays closable by the remainder clause (CTR-DEX-14). Controller design, owner may override. | one more token entry point (only the DEX calls it; both selectors forbidden in interactions); tokens before the release lack it | owner 2026-10-30 |
+| DX6 | Events of a hybrid | a new `HybridSettled` event / reuse | **reuse**: each maker `LegSettled` / `UALegSettled` (owner sketch); the taker `ExchangeLegSettled` / `UAExchangeLegSettled` with `receivedFloor = Σ maker sold + outsideFloor`, `surplus` = the outside output above `outsideFloor`, `limitReceive` as today. The watcher and indexer already know both shapes (NODE-DEX-0004; `ExchangeLegSettled` with P7) | an indexer that wants `outsideFloor` alone derives it (`receivedFloor − Σ maker sold`) | controller proposal |
+| DX7 | A route that leaves part of `outsideSell` in the DEX | give it to the makers pro rata (CTR-DEX-0021) / refund the taker / revert | **refund the taker, only if what it really sold still satisfies its signed order** (owner answer and clarification 2026-10-30): `leftover` of A goes back to the taker's `from`, fee-free; the taker's sold part `sold = taker.fill − leftover` must be > 0 (`ZeroFill`), ≥ its `minFill` (`BelowMinFill`; CTR-DEX-0014) and at a price no worse than its limit (`PriceLimit`), else the whole hybrid reverts — there is no partial refund path. Makers never receive the leftover, each maker's own `minFill` / limit holds as in `mtxSettle`. `leftover > outsideSell` (A from nowhere) or A below its expected balance stays `ConservationBroken(A)`. Observable in the taker's `ExchangeLegSettled`: `sold` is the sold part, `refund` includes the leftover (§4.2) **Capacity restored** (owner 2026-10-30, follow-up): the refunded `leftover` is fillable again under the same signed order. After paying the refund the DEX calls the sell token's new `restorePulled(TradeOrder o, uint256 amount)` (`UATradeOrder` overload for a UA taker): the token checks `msg.sender == o.dex` and `amount ≤` the amount this DEX pulled for `h` **in this transaction** (a transient per-`h` counter `TradeLib` keeps on every pull, EIP-1153), then lowers `pulled[h]` by `amount` and the transient counter alike; error `RestoreExceedsPull(h)`; event `PullRestored(h, amount)`. A remainder that was below `minFill` before the fill stays closable by the remainder clause (CTR-DEX-0014). Controller design, owner may override. | one more token entry point (only the DEX calls it; both selectors forbidden in interactions); tokens before the release lack it | owner 2026-10-30 |
 | DX8 | Self-trade and `LISTED_POOLS` in a hybrid | the exchange path's rules / `mtxSettle`'s | **`mtxSettle`'s self-trade rule** (no maker's `from` equals the taker's; makers may share a signer), because it is a book settlement plus a route. `LISTED_POOLS` is read from the **taker** only (or the admin's `listedOnly`): the route cannot change what a maker gets | a maker that wants listed pools only cannot force it in a hybrid (it gets its exact price anyway) | controller proposal |
-| DX9 | Fees of a hybrid | as `mtxSettle` / as the exchange path | **makers as `mtxSettle`** (`ceil(recv · fee / 10⁶)` on their exact receive); **taker once on its floor** (`Σ maker sold + outsideFloor`), surplus fee-free (CTR-DEX-21); relayer share to `msg.sender` (CTR-DEX-17) | — | controller proposal (follows CTR-DEX-17 / -21) |
+| DX9 | Fees of a hybrid | as `mtxSettle` / as the exchange path | **makers as `mtxSettle`** (`ceil(recv · fee / 10⁶)` on their exact receive); **taker once on its floor** (`Σ maker sold + outsideFloor`), surplus fee-free (CTR-DEX-0021); relayer share to `msg.sender` (CTR-DEX-0017) | — | controller proposal (follows CTR-DEX-0017 / -0021) |
 | DX10 | `mtxExchangeBatch` form | path (a) only / (a) and (b) items; parallel arrays / an item struct | **path (a) only, parallel arrays** `mtxExchangeBatch(ExchangePlan[] ps, Interaction[][] xs) returns (bool[] ok)` (owner sketch), `LengthMismatch` on unequal lengths, `NothingSettled` when no plan succeeds; no `mtxHybridBatch` and no executor items (add when the planner shows the need) | one transaction per executor plan or hybrid until then | controller proposal |
-| DX11 | A failing interaction | bubble its revert data (built) / wrap it | **wrap**: every path (a) entry (`mtxExchange`, `mtxHybrid`, the batch) reverts `InteractionFailed(uint256 index, address target, bytes reason)` with at most 256 bytes of the target's revert data, and copies no return data on success. Needed so that a hostile target cannot forge `SigCheckGasStarved` / `UAVerifyGas` and take a whole batch down, and so a returnbomb cannot drain a plan's frame. It changes CTR-DEX-20 step (4)'s wording "a failure reverts with its data" | debugging reads one more ABI layer | controller proposal |
+| DX11 | A failing interaction | bubble its revert data (built) / wrap it | **wrap**: every path (a) entry (`mtxExchange`, `mtxHybrid`, the batch) reverts `InteractionFailed(uint256 index, address target, bytes reason)` with at most 256 bytes of the target's revert data, and copies no return data on success. Needed so that a hostile target cannot forge `SigCheckGasStarved` / `UAVerifyGas` and take a whole batch down, and so a returnbomb cannot drain a plan's frame. It changes CTR-DEX-0020 step (4)'s wording "a failure reverts with its data" | debugging reads one more ABI layer | controller proposal |
 | DX12 | Typed data | a new signed struct for hybrid / batch plans / none | **none**: plans are submitter-built over the existing signed `TradeOrder` / `UATradeOrder` / `DexOrder` (owner 2026-10-29: no extra signature, research §6.1); `trade_kat.json` and `uatrade_kat.json` do not move | — | owner (research §6.1) |
-| DX13 | Planner order per tick | research §6 (mode 4 first) / NODE-DEX-17 (book first) | **book first for listed-market orders** (NODE-DEX-17, owner 2026-10-08): mode 1 when the book absorbs the order, else mode 3 in **one** plan; **CoW / ring among exchange-only orders** (mode 4), then mode 2 for what is left; a listed-market order's outside remainder is netted with exchange-only counterparts only inside one `mtxExchange` plan. One atomic plan per matching event of an order; never `mtxSettle` then an AMM transaction for the same incoming order (§7.2) | a CoW counterpart that could have improved a listed-market taker is used one tick later | owner (NODE-DEX-17, research §8.1) + controller (the merge rule) |
-| DX14 | What this round builds in the node | the whole TradeEngine / the minimum the contracts need | **the minimum**: `min_fill` = `minFill`, the `depth` / `ticker` `min_fill` bucket (NODE-DEX-15), the ABI and call-table rows of the three new entries pinned against the KAT, NODE-DEX-17 rewritten in docs (§7.2). The planner, quoter, routes, jobs and `GET /v1/dex/exchanges/{ref}` are built in TODO step 6 (TradeEngine EVM), as ordered | none: the contracts are usable by tests and the reference executor without the planner | TODO order (owner 2026-10-29) + controller |
+| DX13 | Planner order per tick | research §6 (mode 4 first) / NODE-DEX-0017 (book first) | **book first for listed-market orders** (NODE-DEX-0017, owner 2026-10-08): mode 1 when the book absorbs the order, else mode 3 in **one** plan; **CoW / ring among exchange-only orders** (mode 4), then mode 2 for what is left; a listed-market order's outside remainder is netted with exchange-only counterparts only inside one `mtxExchange` plan. One atomic plan per matching event of an order; never `mtxSettle` then an AMM transaction for the same incoming order (§7.2) | a CoW counterpart that could have improved a listed-market taker is used one tick later | owner (NODE-DEX-0017, research §8.1) + controller (the merge rule) |
+| DX14 | What this round builds in the node | the whole TradeEngine / the minimum the contracts need | **the minimum**: `min_fill` = `minFill`, the `depth` / `ticker` `min_fill` bucket (NODE-DEX-0015), the ABI and call-table rows of the three new entries pinned against the KAT, NODE-DEX-0017 rewritten in docs (§7.2). The planner, quoter, routes, jobs and `GET /v1/dex/exchanges/{ref}` are built in TODO step 6 (TradeEngine EVM), as ordered | none: the contracts are usable by tests and the reference executor without the planner | TODO order (owner 2026-10-29) + controller |
 | DX15 | Reference executor | none / one per Uniswap version / one contract | **one contract, `UniswapExecutor`**: v3 pool callback and v4 `unlock` hops, exact-input, the whole balance of a hop's input token spent, holds nothing after a call, callable only by its DEX, no admin, no upgrade (§9). v2 and v3 routers stay on path (a). Not deployed on 7622 (no Uniswap there) | more hop kinds (flash swaps, solver inventory) are later executors | controller proposal |
 | DX16 | Uniswap fork test | CI against a public RPC / opt-in by an environment URL / local Uniswap compiled from source | **opt-in**: Ethereum mainnet forked at a block pinned in the test, the RPC URL only from `SCAAS_FORK_RPC_URL` (never in the repo or a run log), skipped when unset; CI never runs it; foundry's fork cache makes re-runs offline (§10). Real Uniswap bytecode is the point of the test, and CI cannot depend on a paid RPC | CI never touches real Uniswap: the mocks of `DexExchange.t.sol` and the executor's unit tests stay the CI coverage | controller proposal (owner constraint: no paid RPC in CI, no secrets) |
 | DX17 | Code size | size work / none | **none**: no micro-optimisation, no `via_ir` switch (it would move every CREATE2-derived KAT); `SCaaSDex` gets a `size-baseline.json` entry at its measured size (ratchet); ceiling 65,536 B (§13) | — | owner 2026-10-11 / 2026-10-21 |
@@ -74,19 +74,19 @@ Each row: the decision, the options weighed, the choice and why, the cost if it 
    `ISCaaSDex`.
 3. Tests that prove modes 3 and 4 on the existing entry points and on the new ones (§12).
 4. `UniswapExecutor` (§9) and the Uniswap fork test (§10).
-5. Node: the ABI, call-table and KAT pins of the new entries; the NODE-DEX-17 rewrite in docs (§7).
+5. Node: the ABI, call-table and KAT pins of the new entries; the NODE-DEX-0017 rewrite in docs (§7).
 6. `dex_order_kat.json` regenerated with three new keys (§11); docs and decisions updated by the build (§16).
 
 **Non-goals.** The TradeEngine planner, quoter, router search, jobs, `GET /v1/dex/exchanges/{ref}` (TODO step 6);
 non-EVM 1 × N and any non-EVM exchange path (§15); a `mtxCow` entry (research §7.4: CoW / ring go through
 `mtxExchange` plans); native-coin interactions (`value`; pools with ETH go through WETH, research §3); Permit2 routers
-on path (a) (refused on purpose, CTR-DEX-23); `mtxHybridBatch` and executor items in the batch (DX10); a
-per-settlement or per-plan gas field (CTR-DEX-16's ruling stands).
+on path (a) (refused on purpose, CTR-DEX-0023); `mtxHybridBatch` and executor items in the batch (DX10); a
+per-settlement or per-plan gas field (CTR-DEX-0016's ruling stands).
 
-## 2. The minimum fill (part a): build CTR-DEX-14
+## 2. The minimum fill (part a): build CTR-DEX-0014
 
-The rule is [CTR-DEX-14](../../contracts/dex.md#CTR-DEX-14) (contract), [NODE-DEX-15](../../node/dex-venue.md#NODE-DEX-15)
-(venue: junk fills are policy, the `min_fill` bucket) and [CLI-SGN-35](../../clients/signers-clientkeys.md#CLI-SGN-35)
+The rule is [CTR-DEX-0014](../../contracts/dex.md#CTR-DEX-0014) (contract), [NODE-DEX-0015](../../node/dex-venue.md#NODE-DEX-0015)
+(venue: junk fills are policy, the `min_fill` bucket) and [CLI-SGN-0035](../../clients/signers-clientkeys.md#CLI-SGN-0035)
 (clients: default `minFill`, a bid's minimum in base). This round moves each from SPECIFIED to BUILT:
 
 | Where | Today | After |
@@ -95,11 +95,11 @@ The rule is [CTR-DEX-14](../../contracts/dex.md#CTR-DEX-14) (contract), [NODE-DE
 | `SCaaSDex._calc` Path B (`SCaaSDex.sol:392-394`, `mtxSettle` and the exchange path) | the same two halves on the matched part | `sold != amount && sold < minFill` ⇒ `BelowMinFill` (`p == 0` on Path B, so `amount` is the remainder) |
 | `test_minFillPpm_halvingEncodesIt` and the half cases in `Trade.t.sol`, `Dex.t.sol`, `DexOutside.t.sol`, `UATrade.t.sol` | pin the floor | replaced by: a fill below half settles; `minFill = 0` takes any fill > 0 (`ZeroFill` still refuses 0); the remainder closes below `minFill`; FOK `minFill = amount`; Path B below `minFill` refused; `minFill > amount` refused |
 | node `min_fill` (`dex.rs:295`) and its tests (`dex.rs:1061-1062`) | `max(minFill, ceil(amount / 2))` | `minFill`; the matcher's remainder clause (close only with no fill unmined) unchanged |
-| node `depth` / `ticker` | every resting order in best bid / ask | an order whose minimum in base units exceeds the market's `min_base_amount` is in a separate `min_fill` bucket (NODE-DEX-15) |
-| clientkeys `checkTradeOrder` (`evm.js:724`) | returns `max(minFill, ceil(amount / 2))` | returns `minFill`; two helpers per CLI-SGN-35: a bid's `minFill` from a base minimum (`ceil(minBase · amount / receiveAmount)`, refused above `amount`) and the shown base minimum (`ceil(minFill · receiveAmount / amount)`) |
+| node `depth` / `ticker` | every resting order in best bid / ask | an order whose minimum in base units exceeds the market's `min_base_amount` is in a separate `min_fill` bucket (NODE-DEX-0015) |
+| clientkeys `checkTradeOrder` (`evm.js:724`) | returns `max(minFill, ceil(amount / 2))` | returns `minFill`; two helpers per CLI-SGN-0035: a bid's `minFill` from a base minimum (`ceil(minBase · amount / receiveAmount)`, refused above `amount`) and the shown base minimum (`ceil(minFill · receiveAmount / amount)`) |
 
-Nothing else moves: overfill, price limit, fee round-up (CTR-DEX-11), dust (NODE-DEX-05), FOK (CTR-DEX-05), IOC
-(CTR-DEX-04). No other client library has DEX order code (only clientkeys reads `minFill`). Parity rows keep their
+Nothing else moves: overfill, price limit, fee round-up (CTR-DEX-0011), dust (NODE-DEX-0005), FOK (CTR-DEX-0005), IOC
+(CTR-DEX-0004). No other client library has DEX order code (only clientkeys reads `minFill`). Parity rows keep their
 outcomes: `metatx-parity.json`'s `err_belowMinFill` signs `minFill = amount`, `ok_partialFill` fills 3,000 of 5,000
 with `minFill = 2,500` and then closes the remainder.
 
@@ -123,16 +123,16 @@ flowchart LR
 
 ### 3.1 Mode 1 — book (`mtxSettle`, unchanged)
 
-Who submits: the venue's lane (orders bind `relayer` to it; anyone for `relayer = 0`). On chain: CTR-DEX-16 (market
+Who submits: the venue's lane (orders bind `relayer` to it; anyone for `relayer = 0`). On chain: CTR-DEX-0016 (market
 listed, maker prices `⌈fill · receiveAmount / amount⌉`, every order's `minFill` per §2, conservation). Atomic per
-settlement; one call carries several (`MatchFailed` isolates). Fees: CTR-DEX-17 (taker once on the aggregate). Surplus:
+settlement; one call carries several (`MatchFailed` isolates). Fees: CTR-DEX-0017 (taker once on the aggregate). Surplus:
 all price improvement to the taker. Failure: a stale maker fails its settlement only; gas is the relayer's; the node
-attributes by evidence (NODE-DEX-02). Change in this round: only the floor (§2).
+attributes by evidence (NODE-DEX-0002). Change in this round: only the floor (§2).
 
 ### 3.2 Mode 2 — outside liquidity (`mtxExchange` / `mtxExchangeVia`, unchanged but for DX11)
 
-Who submits: the venue's TradeEngine (step 6), or anyone for `relayer = 0` orders. On chain: CTR-DEX-20 … -23.
-Atomic per plan. Fees on the floor; surplus pro rata per receive token (CTR-DEX-21). Failure: a reverting or
+Who submits: the venue's TradeEngine (step 6), or anyone for `relayer = 0` orders. On chain: CTR-DEX-0020 … -0023.
+Atomic per plan. Fees on the floor; surplus pro rata per receive token (CTR-DEX-0021). Failure: a reverting or
 gas-burning target, an executor paying short (`InsufficientOutput`) or a stale order revert the plan; with DX11 a
 target's revert reads `InteractionFailed(i, target, reason)`.
 
@@ -153,12 +153,12 @@ Two executions, both one transaction (DX2):
 IOC and FOK takers work in both, because the taker is pulled once. A maker that cancels or empties its balance between
 the node's simulation and inclusion reverts the **whole** plan (no per-maker isolation inside a plan); the relayer
 pays that gas, the revert carries the maker's `orderHash` (token and DEX errors), and the node drops it and re-plans
-(NODE-DEX-02 extends to plans). Fees: DX9.
+(NODE-DEX-0002 extends to plans). Fees: DX9.
 
 ### 3.4 Mode 4 — CoW / ring (`mtxExchange` plans, with or without interactions)
 
 Who submits: the venue's TradeEngine (step 6); several independent plans of one tick go in one `mtxExchangeBatch`
-(§5). On chain: unchanged CTR-DEX-20 / -21 — each order is one leg; floors summed per receive token; conservation per
+(§5). On chain: unchanged CTR-DEX-0020 / -0021 — each order is one leg; floors summed per receive token; conservation per
 token; the excess of a token goes to the legs receiving it, pro rata of their floors, the last one taking the
 rounding remainder. The four layers of research §5.2 make partial coincidences settle:
 
@@ -176,7 +176,7 @@ rounding remainder. The four layers of research §5.2 make partial coincidences 
 for the pair exists, else the midpoint of the two crossing limits. Each leg's floor is `floor(sellFill · P)` in its
 receive token (for the internal part) plus `quote(net part) · (1 − buffer)` for the part routed outside, never below
 the signed limit (a leg that cannot meet its limit at `P` is left out of the plan). Surplus above the floors is
-distributed by CTR-DEX-21. With no pool, a plan with no interactions is a pure CoW: in a ring A→B→C→A each token is
+distributed by CTR-DEX-0021. With no pool, a plan with no interactions is a pure CoW: in a ring A→B→C→A each token is
 sold by one leg and received by one, so the plan balances whenever every floor is at most the corresponding sold
 amount, and the receiver of each token takes its whole excess.
 
@@ -200,7 +200,7 @@ function mtxHybrid(HybridPlan calldata p, Interaction[] calldata interactions) e
 function mtxHybridVia(HybridPlan calldata p, address executor, bytes calldata data) external nonReentrant;     // (b)
 ```
 
-`Leg`, `Interaction`, `IExchangeExecutor` are the existing types (CTR-DEX-16, -20, -26): shape 0 and shape 1 legs,
+`Leg`, `Interaction`, `IExchangeExecutor` are the existing types (CTR-DEX-0016, -0020, -0026): shape 0 and shape 1 legs,
 SCaaS Path A / Path B and outside-token (`DexOrder`) legs all work as in `mtxSettle`. No new signed struct (DX12).
 
 ### 4.2 Steps
@@ -216,7 +216,7 @@ SCaaS Path A / Path B and outside-token (`DexOrder`) legs all work as in `mtxSet
 3. **Pull** the taker and every maker exactly as `mtxSettle` (`mtxTrade` / `uaTrade` / the puller); the token checks
    Path A bounds — for the taker this is its price limit over `Σ fill_i + outsideFloor`, its `minFill`, its fee bound.
    Each pulled token's balance must have risen by exactly what was pulled (`ConservationBroken`).
-4. **Route.** (a) each interaction under CTR-DEX-23 (`ForbiddenTarget`, `ForbiddenSelector`, `TargetNotListed`), a
+4. **Route.** (a) each interaction under CTR-DEX-0023 (`ForbiddenTarget`, `ForbiddenSelector`, `TargetNotListed`), a
    failure reverts `InteractionFailed` (DX11), `approve` allowances reset to 0 after the last one; (b) `transfer`
    `outsideSell` of A to `executor` (listed if `onlyListed`, `TargetNotListed`) and call
    `exchangeCallback(ref, [A], [outsideSell], [B], [outsideFloor], data)`.
@@ -250,7 +250,7 @@ SCaaS Path A / Path B and outside-token (`DexOrder`) legs all work as in `mtxSet
 
 Implementation note: steps 2–7 are the exchange path's `_exchangeIn` / `_exchangeOut` with the makers' floors computed
 on chain and the excess of A, instead of being distributed, refunded to the taker under step 5's checks (B has one
-receiver, the taker, so CTR-DEX-21 gives it the whole excess unchanged); only the check step, step 5.2–5.3 and the
+receiver, the taker, so CTR-DEX-0021 gives it the whole excess unchanged); only the check step, step 5.2–5.3 and the
 makers' event differ. The internal helpers take `submitter` as a parameter
 (they read `msg.sender` today), which §5 needs too. If the stack limit bites (`mtxExchangeVia` is at it, via_ir off),
 the locals move into a memory struct; `via_ir` stays off (DX17).
@@ -283,7 +283,7 @@ already is; the batch exists to isolate failures (owner, research §7.2).
 1. `ps.length == xs.length` (`LengthMismatch`).
 2. For each `i`: a low-level self-call `exchangeOne(ps[i], xs[i], msg.sender)` with all remaining gas, the revert data
    copied at most 256 bytes (as `mtxSettle`, `MAX_REASON`). Success ⇒ `ok[i] = true`. `SigCheckGasStarved` or
-   `UAVerifyGas` ⇒ the whole call reverts with it (the submitter's gas failed, not the order: CTR-DEX-08, -26).
+   `UAVerifyGas` ⇒ the whole call reverts with it (the submitter's gas failed, not the order: CTR-DEX-0008, -0026).
    Anything else ⇒ `ExchangeFailed(ps[i].ref, reason)`, and the next plan runs.
 3. No plan succeeded ⇒ `NothingSettled` (the relayer's simulation catches it).
 
@@ -302,14 +302,14 @@ returnbomb on the plan's frame. One rule on every path (a) entry, so `mtxExchang
 Hedera 15 M). Each plan gets 63/64 of what is left; a gas-burning target exhausts its plan and leaves 1/64 for the
 rest, so later plans fail `ExchangeFailed(ref, "")` or, when the burn was inside a target call,
 `ExchangeFailed(ref, InteractionFailed(i, target, ""))` (amended 2026-10-30; the node's classifier reads both as `out_of_gas`,
-NODE-DEX-04; the `ExchangeFailed` watcher is SPECIFIED) — at the relayer's cost only. The node
-packs plans from the simulation's per-plan gas plus each leg kind's verify cap (CTR-DEX-26's table), keeps the sum
+NODE-DEX-0004; the `ExchangeFailed` watcher is SPECIFIED) — at the relayer's cost only. The node
+packs plans from the simulation's per-plan gas plus each leg kind's verify cap (CTR-DEX-0026's table), keeps the sum
 under the cap with its ordinary margin, puts plans with untried targets last, and uses listed targets where the
-chain's operator requires it (`setListedOnly`). A per-plan gas field is not added (DX10, CTR-DEX-16's ruling).
+chain's operator requires it (`setListedOnly`). A per-plan gas field is not added (DX10, CTR-DEX-0016's ruling).
 
 ## 6. Owner rules the new entries follow
 
-### 6.1 EIP-7702 (rulings D1–D5, CTR-UA-24)
+### 6.1 EIP-7702 (rulings D1–D5, CTR-UA-0024)
 
 - **D1 (a designator signs with its own key only).** No new signature path: every leg is verified where it is today —
   a SCaaS leg by its token's pipeline, an outside leg by `SigCheck.isValid` (designator ⇒ ECDSA by its own key, never
@@ -320,7 +320,7 @@ chain's operator requires it (`setListedOnly`). A per-plan gas field is not adde
   the order `relayer` binding compares `o.relayer == msg.sender` (the batch: `submitter`) **without** a designator
   check, exactly as `mtxSettle` / `mtxExchange`.
 - **D4 (solver-chosen targets unguarded).** Interaction targets and the executor of the new entries are not checked
-  for code or delegation; conservation and the floors bound them (CTR-DEX-23).
+  for code or delegation; conservation and the floors bound them (CTR-DEX-0023).
 - **D5 (deploy-time dependencies must be contracts).** No new DEX dependency. `UniswapExecutor`'s constructor
   refuses a `dex`, a v3 factory or a v4 pool manager that is not a contract (`SigCheck.isContract`; 0 = that hop kind
   off) (§9).
@@ -328,10 +328,10 @@ chain's operator requires it (`setListedOnly`). A per-plan gas field is not adde
 ### 6.2 Relayable, fee may be 0; no zero-gas assumption
 
 The three entries are relayer entries over user-signed orders: a user never sends a transaction, the order is its
-signature, and the relayer is paid only by its share of each signed `fee` (CTR-DEX-17), which may be 0 (`fee = 0` or
+signature, and the relayer is paid only by its share of each signed `fee` (CTR-DEX-0017), which may be 0 (`fee = 0` or
 `relayerSharePpm = 0`); there is no outer relay fee, as for `mtxSettle`. `exchangeOne` is a self-call, not an entry.
 Nothing assumes gas price 0 or a chain's own block limit: the bound is EIP-7825 per transaction; the node's
-junk-fill rule ("no settlement worth less than its gas", NODE-DEX-15) applies to plans and hybrids on every chain
+junk-fill rule ("no settlement worth less than its gas", NODE-DEX-0015) applies to plans and hybrids on every chain
 (customer chains included); the fork test runs at mainnet base fee.
 
 ## 7. Node
@@ -340,14 +340,14 @@ junk-fill rule ("no settlement worth less than its gas", NODE-DEX-15) applies to
 
 | File | Change |
 |---|---|
-| `dex.rs` | `min_fill` = `minFill` and its tests (§2); `depth` / `ticker` `min_fill` bucket (NODE-DEX-15) |
+| `dex.rs` | `min_fill` = `minFill` and its tests (§2); `depth` / `ticker` `min_fill` bucket (NODE-DEX-0015) |
 | `abi.rs` | `HybridPlan`, `mtxHybrid`, `mtxHybridVia`, `mtxExchangeBatch`, `exchangeOne`, `ExchangeFailed`, `InteractionFailed` |
-| `guard.rs` | `CALL_TABLE` 16 → 19 rows: `SCaaSDex.mtxHybrid`, `SCaaSDex.mtxHybridVia`, `SCaaSDex.mtxExchangeBatch`, each `Rule::Dex` (only a listed DEX, NODE-DEX-16); the selectors and an encode / decode round-trip pinned against the three new KAT keys, as the exchange rows are (review C6-2) |
+| `guard.rs` | `CALL_TABLE` 16 → 19 rows: `SCaaSDex.mtxHybrid`, `SCaaSDex.mtxHybridVia`, `SCaaSDex.mtxExchangeBatch`, each `Rule::Dex` (only a listed DEX, NODE-DEX-0016); the selectors and an encode / decode round-trip pinned against the three new KAT keys, as the exchange rows are (review C6-2) |
 | `dex/venue.rs` | none beyond `min_fill`'s callers: the venue keeps sending `mtxSettle`; a maker of its book filled by someone else's `mtxHybrid` (an unbound market) arrives as `LegSettled`, which the watcher already reads |
 
-### 7.2 NODE-DEX-17 rewritten (text for the build; the planner is built in TODO step 6)
+### 7.2 NODE-DEX-0017 rewritten (text for the build; the planner is built in TODO step 6)
 
-> **NODE-DEX-17 — The TradeEngine plans each order in one atomic call: book, hybrid, CoW / ring, outside.** Off unless
+> **NODE-DEX-0017 — The TradeEngine plans each order in one atomic call: book, hybrid, CoW / ring, outside.** Off unless
 > the chain enables it (`trade_engine.enabled`). Intake: an order on a listed market enters the book; one whose pair is
 > no listed market, or whose `receiveToken` is its sell token (a cycle), is exchange-only — never in the book, both
 > tokens known, else `TOKEN_NOT_SERVED`. Each tick (`trade_engine.tick`; also the CoW window):
@@ -363,23 +363,23 @@ junk-fill rule ("no settlement worth less than its gas", NODE-DEX-15) applies to
 >    routed outside in the same plan (mode 4). What is left takes a route (mode 2): at most `max_hops` (3) hops,
 >    splits, cycles for X→X; path (a) when routers suffice, (b) through the listed executor for callbacks.
 > 3. A listed-market order's outside remainder may be netted with exchange-only counterparts only inside one
->    `mtxExchange` plan (makers then at node-set floors ≥ their limits, CTR-DEX-21).
+>    `mtxExchange` plan (makers then at node-set floors ≥ their limits, CTR-DEX-0021).
 > 4. Floors never below the signed limit; the buffer costs the signer nothing (the surplus comes back). Independent
 >    plans of a tick go in one `mtxExchangeBatch` (a failing plan only `ExchangeFailed`); hybrids and executor plans
 >    one per transaction. Simulate, submit as a `call` job, watch the final events (`LegSettled`,
->    `ExchangeLegSettled`, `ExchangeFailed`), attribute failures by the `orderHash` in the revert (NODE-DEX-02).
+>    `ExchangeLegSettled`, `ExchangeFailed`), attribute failures by the `orderHash` in the revert (NODE-DEX-0002).
 >
 > Fees by role: an exchange-only order and a hybrid taker pay `taker_fee_ppm`, a maker (book or hybrid) and a resting
 > order filled through a route `maker_fee_ppm` (below ⇒ `FEE_TOO_LOW` / not selected). MEV: a private relay where one
 > exists; floors bound any loss to surplus; netted flows never reach a pool. Config: `enabled`, `amm`
 > (`{kind: univ2|univ3|univ4, factory, quoter, router}`), `max_hops`, `executor`, `tick`, `buffer`. EVM only.
 
-NODE-DEX-18 (no surplus kept) is unchanged and covers hybrids: every route output goes to the DEX.
+NODE-DEX-0018 (no surplus kept) is unchanged and covers hybrids: every route output goes to the DEX.
 
 ## 8. clientkeys
 
 `checkTradeOrder` returns the signed `minFill` as the effective minimum (the "shown as half" Transitional of
-CLI-SGN-35 goes); two exported helpers for a bid's minimum in base (§2); tests `evm.test.js:427-430` rewritten (a
+CLI-SGN-0035 goes); two exported helpers for a bid's minimum in base (§2); tests `evm.test.js:427-430` rewritten (a
 `minFill` below half is shown as itself; `minFill = 0`). clientkeys builds no settlement or plan calldata, so the new
 entries need nothing there; its DEX KAT test reads `dex_order_kat.json` and follows the regeneration (§11).
 
@@ -439,7 +439,7 @@ made by a mock factory through CREATE2 (its own init-code hash) and a mock `Pool
   `mtxExchangeVia` through `UniswapExecutor`, a two-hop v3 route and one v4 hop of a two-ERC-20 pool. (3) mode 3:
   `mtxHybrid` with two makers and the remainder through v3; makers at their exact price, the taker gets all output
   above `outsideFloor`; the same through `mtxHybridVia`. (4) a SCaaS-token leg sold into its real v2 pair (the DEX
-  approves the router: the DEX is a contract, CTR-TOK-01). (5) mode 4: a partial CoW of two outside orders, the net
+  approves the router: the DEX is a contract, CTR-TOK-0001). (5) mode 4: a partial CoW of two outside orders, the net
   imbalance through v3. (6) Universal Router via Permit2 refused on path (a) (`ForbiddenSelector`). (7) every plan
   ends with the DEX and the executor holding 0 of every token and no allowance.
 
@@ -505,11 +505,11 @@ each logged per step under `runs/` with resume (per-step logs, skip done); forge
 
 | Call | Estimate | Basis |
 |---|---|---|
-| `mtxSettle`, 1 × 1 shape 0 | 354,530 (measured) | CTR-DEX-26 |
+| `mtxSettle`, 1 × 1 shape 0 | 354,530 (measured) | CTR-DEX-0026 |
 | `mtxHybrid`, 1 taker × 1 maker + one v2 / v3 hop | ≈ 0.50–0.60 M | settle + four balance reads + one `approve` and its reset + the hop (≈ 0.10–0.15 M) |
-| each further classical maker | ≈ +0.10–0.18 M | CTR-DEX-26: > 90 classical legs per 2^24 |
+| each further classical maker | ≈ +0.10–0.18 M | CTR-DEX-0026: > 90 classical legs per 2^24 |
 | `mtxExchangeBatch` overhead per plan | ≈ +15–30 k | the self-call, the plan's re-encoding, the reason copy |
-| a PQ leg | its kind's verify cap on top (`mldsa65` 5.95 M) | CTR-DEX-26 table: a hybrid with a PQ taker and two `mldsa65` makers does not fit one transaction; the node splits |
+| a PQ leg | its kind's verify cap on top (`mldsa65` 5.95 M) | CTR-DEX-0026 table: a hybrid with a PQ taker and two `mldsa65` makers does not fit one transaction; the node splits |
 
 **Size.** `SCaaSDex` today ≈ 23,056 B runtime, 24,716 B init (the forge artifact of `main` on 2026-10-30; it has no
 `size-baseline.json` entry today). Expected growth: `mtxHybrid` / `Via` ≈ +2.0–2.5 KB (the check step and the makers'
@@ -523,17 +523,17 @@ line (ratchet). `TradeLib` shrinks slightly; the token kinds do not move (`Trade
 
 | Threat | Bound |
 |---|---|
-| The submitter picks floors in `mtxExchange` plans (maker floors, surplus split) | each signer still gets ≥ its limit (token / DEX checks); `relayer` defaults to the venue (CTR-DEX-17, CLI-SGN-35); `mtxHybrid` removes the maker-floor choice for mode 3 |
-| An open submitter (`relayer = 0`) routes outside output away from the DEX | invisible to the contract (CTR-DEX-21); the taker still gets ≥ its limit; NODE-DEX-18 and the default binding |
-| Sandwich / MEV on the routed part | floors bound the loss to surplus; private relay (NODE-DEX-17); netted CoW flows never reach a pool |
+| The submitter picks floors in `mtxExchange` plans (maker floors, surplus split) | each signer still gets ≥ its limit (token / DEX checks); `relayer` defaults to the venue (CTR-DEX-0017, CLI-SGN-0035); `mtxHybrid` removes the maker-floor choice for mode 3 |
+| An open submitter (`relayer = 0`) routes outside output away from the DEX | invisible to the contract (CTR-DEX-0021); the taker still gets ≥ its limit; NODE-DEX-0018 and the default binding |
+| Sandwich / MEV on the routed part | floors bound the loss to surplus; private relay (NODE-DEX-0017); netted CoW flows never reach a pool |
 | A hostile target or executor | `ForbiddenTarget` / `ForbiddenSelector`, `nonReentrant`, conservation, allowance reset; DX11 stops forged starvation and returnbombs; a gas-burner fails its own plan; in a batch later plans may run out of gas — the relayer's cost, simulated first |
-| A maker griefs a hybrid (cancels, spends) after simulation | the whole plan reverts at the relayer's gas; the revert names the order; the node drops it (NODE-DEX-02) |
-| Dust fills now that the floor is gone | CTR-DEX-14's accepted cost: the submitter pays gas, the maker gets its price, the fee rounds up; node policy (NODE-DEX-15) |
-| A fake wall with a large signed `minFill` | the node's `min_fill` bucket keeps it out of best bid / ask (NODE-DEX-15) |
+| A maker griefs a hybrid (cancels, spends) after simulation | the whole plan reverts at the relayer's gas; the revert names the order; the node drops it (NODE-DEX-0002) |
+| Dust fills now that the floor is gone | CTR-DEX-0014's accepted cost: the submitter pays gas, the maker gets its price, the fee rounds up; node policy (NODE-DEX-0015) |
+| A fake wall with a large signed `minFill` | the node's `min_fill` bucket keeps it out of best bid / ask (NODE-DEX-0015) |
 | A batch item replays an order an earlier item filled | the token's fill accounting (`pulled`) refuses it (`OrderClosed` / `Overfill`); that plan only |
 | A leftover of the taker's sell token in a hybrid (DX7) | refunded to the taker only if its sold part is > 0, ≥ its `minFill` and within its limit, else the hybrid reverts; never paid to a maker; no fee on it. A planner cannot sell a taker below its own bounds this way. The refunded part is restored to the order's capacity (`restorePulled`, DX7), so a submitter cannot close a GTC taker's order by refunding most of it; `restorePulled` is bounded by what that DEX pulled for `h` in the same transaction. |
-| A receive-only outside token with a transfer fee | unchanged residual (CTR-DEX-21, review C6-4): list exact-transfer tokens only |
-| A stray balance in the DEX | the sweep rule (CTR-DEX-20) is unchanged; the new entries snapshot their tokens the same way |
+| A receive-only outside token with a transfer fee | unchanged residual (CTR-DEX-0021, review C6-4): list exact-transfer tokens only |
+| A stray balance in the DEX | the sweep rule (CTR-DEX-0020) is unchanged; the new entries snapshot their tokens the same way |
 | The executor's pool callback called by a non-pool | CREATE2 pool check (`NotPool`); v4 only from the pool manager; the executor holds nothing between calls |
 | EIP-7702 delegated signer or submitter | §6.1 (D1–D5) |
 | Tokens made before the new release keep the 50 % floor | test-only chains, redeployed (DX22); a client meeting an old token sees fills refused below half, never a loss |
@@ -555,15 +555,15 @@ Unchanged in this round. Per family:
 
 ## 16. Docs the build changes
 
-- `contracts/dex.md`: CTR-DEX-14 Transitional removed, status BUILT; CTR-DEX-18 row "effective minimum" → "minimum
-  fill"; CTR-DEX-20 step (4) per DX11 and the batch; new rules for `mtxHybrid` / `Via` and for `mtxExchangeBatch`
-  (next free ids after CTR-DEX-26) and for the reference executor; §14 Conformance (modes 3 / 4, batch, executor,
-  fork test, invariant suite); CTR-DEX-26's stale size line.
-- `node/dex-venue.md`: NODE-DEX-15 Transitional removed and its stale "partial fills below half an order are
-  impossible"; NODE-DEX-17 per §7.2; NODE-DEX-04 lists `ExchangeFailed`.
-- `clients/signers-clientkeys.md`: CLI-SGN-35 Transitional removed, BUILT.
-- `decisions.md`: CTR-DEX-14 Change line (built, commit); entries for the new rules and the §0 controller proposals
-  with status; NODE-DEX-17 Change line.
+- `contracts/dex.md`: CTR-DEX-0014 Transitional removed, status BUILT; CTR-DEX-0018 row "effective minimum" → "minimum
+  fill"; CTR-DEX-0020 step (4) per DX11 and the batch; new rules for `mtxHybrid` / `Via` and for `mtxExchangeBatch`
+  (next free ids after CTR-DEX-0026) and for the reference executor; §14 Conformance (modes 3 / 4, batch, executor,
+  fork test, invariant suite); CTR-DEX-0026's stale size line.
+- `node/dex-venue.md`: NODE-DEX-0015 Transitional removed and its stale "partial fills below half an order are
+  impossible"; NODE-DEX-0017 per §7.2; NODE-DEX-0004 lists `ExchangeFailed`.
+- `clients/signers-clientkeys.md`: CLI-SGN-0035 Transitional removed, BUILT.
+- `decisions.md`: CTR-DEX-0014 Change line (built, commit); entries for the new rules and the §0 controller proposals
+  with status; NODE-DEX-0017 Change line.
 - TODO: the step-3 line, the "Recorded, not scheduled" item.
 
 ## 17. Open questions for the owner
@@ -576,11 +576,11 @@ accepted. Owner 2026-10-30: the refunded part is restored to the order's capacit
 
 1. Research §0 / §1 ("modes 3 and 4 need no new entry") is superseded by the owner's §8.1 (a new `mtxHybrid`
    entry as well); this spec follows §8.1.
-2. Research §6 puts mode 4 first in each tick; NODE-DEX-17 (owner 2026-10-08) puts the book first. DX13 keeps the
+2. Research §6 puts mode 4 first in each tick; NODE-DEX-0017 (owner 2026-10-08) puts the book first. DX13 keeps the
    book first for listed-market orders and runs mode 4 among exchange-only orders, so both hold.
 3. Research §7.2b's `HybridPlan` sketch has no `extraTokens` and names no taker event; DX5 / DX6 add them.
-4. CTR-DEX-20 step (4) says a failing interaction "reverts with its data"; DX11 changes that (controller proposal).
-5. `node/dex-venue.md` NODE-DEX-15's "Cost: … partial fills below half an order are impossible" contradicts the
-   SPECIFIED CTR-DEX-14; CTR-DEX-26's "`SCaaSDex` is 23,493 B" is stale (≈ 23,056 B now). Both fixed by the build.
+4. CTR-DEX-0020 step (4) says a failing interaction "reverts with its data"; DX11 changes that (controller proposal).
+5. `node/dex-venue.md` NODE-DEX-0015's "Cost: … partial fills below half an order are impossible" contradicts the
+   SPECIFIED CTR-DEX-0014; CTR-DEX-0026's "`SCaaSDex` is 23,493 B" is stale (≈ 23,056 B now). Both fixed by the build.
 6. The TODO's "Recorded, not scheduled" order reads "minFill code → EVM contract spec + code"; step 3 makes it one
    round. This spec keeps one round, with the minFill change as its first task.

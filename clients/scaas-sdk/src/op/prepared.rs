@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Prepare and review (spec §13.1, CLI-SDK-08): the typed data and its check built by `scaas-ua` from a module's named fields,
+//! Prepare and review (spec §13.1, CLI-SDK-0008): the typed data and its check built by `scaas-ua` from a module's named fields,
 //! kept in the SDK's table as an opaque [`Prepared`]; nothing is signed here.
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
@@ -95,7 +95,7 @@ pub(crate) struct Typed {
     /// an order row's closing fact: the contract, the event and the order hash (plan T17)
     pub fact: Option<([u8; 20], &'static str, [u8; 32])>,
     /// an `OFFCHAIN` PQZ debit's verdict request (`PqzVerdictRequest` as JSON), asked by `submit` after the write ahead
-    /// (CTR-PQZ-81, CLI-SDK-10); `None` on every other operation
+    /// (CTR-PQZ-0081, CLI-SDK-0010); `None` on every other operation
     pub verdict: Option<Value>,
     /// a decrypting operation's review-quote inputs, read before the decryption (core-l0 G-1); `None` on every other
     pub quote: Option<super::quote::QuoteInputs>,
@@ -173,7 +173,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
         "mtxCancelNonce",
         &["token", "zether", "pqz", "wallet", "gov_router", "account"],
     ),
-    // CTR-GOV-33's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas.json)
+    // CTR-GOV-0033's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas.json)
     ("mtxCancelNonceFor", &["gov_router"]),
     ("mtxBurn", TOKEN_KINDS),
     ("mtxWrap", TOKEN_KINDS),
@@ -382,7 +382,7 @@ impl Prepared {
     }
 }
 
-/// What `prepare` reads from the chain (CLI-SDK-10's order; core-l0 T5a): the lane's next nonce where the message names none,
+/// What `prepare` reads from the chain (CLI-SDK-0010's order; core-l0 T5a): the lane's next nonce where the message names none,
 /// and the chain's time. A decrypting operation takes it before the facade's prove call ([`Op::reads`]) and builds offline after
 /// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
 pub(crate) struct Reads {
@@ -399,7 +399,7 @@ impl Reads {
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
     /// With a decrypting operation's review-quote inputs ([`super::quote::quote_inputs`]), read before its decryption (core-l0
-    /// G-1, ARCH-POS-13): its quote then makes no request.
+    /// G-1, ARCH-POS-0013): its quote then makes no request.
     pub(crate) async fn with_quote(
         mut self,
         sdk: &Sdk,
@@ -451,7 +451,7 @@ impl Op {
         Op::build(sdk, d, signed, r, None)
     }
 
-    /// The read half of `prepare` (CLI-SDK-10's order): the chain profile's refusals of the kind and the signer, a locked seed,
+    /// The read half of `prepare` (CLI-SDK-0010's order): the chain profile's refusals of the kind and the signer, a locked seed,
     /// then the lane's next nonce (when `lane` names one) and the chain's time. Nothing of it depends on a decryption.
     pub(crate) async fn reads(
         sdk: &Arc<Sdk>,
@@ -488,7 +488,7 @@ impl Op {
 
     /// The offline half of `prepare` (spec §13.1): the typed data and its check built by `scaas-ua` from the draft and the read
     /// half's values `r`, every field listed for review; no request. `verdict`: an `OFFCHAIN` PQZ debit's verdict request,
-    /// asked by `submit` (CTR-PQZ-81). `Argument`: a field the struct refuses.
+    /// asked by `submit` (CTR-PQZ-0081). `Argument`: a field the struct refuses.
     pub(crate) fn build(
         sdk: &Arc<Sdk>,
         d: Draft,

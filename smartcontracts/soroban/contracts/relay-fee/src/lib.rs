@@ -1,4 +1,4 @@
-//! CTR-MTX-27 trên Soroban: trả phí token cho một lời gọi không có phí riêng (không owner; chỉ lưu `executor`).
+//! CTR-MTX-0027 trên Soroban: trả phí token cho một lời gọi không có phí riêng (không owner; chỉ lưu `executor`).
 //!
 //! `payer.require_auth_for_args((target, func, args, salt, token, to, amount, valid_until))` — auth entry của payer có
 //! gốc là chính lời gọi `relay`, với `token.pay` là sub-invocation duy nhất của khoản trả: chữ ký không cho phép

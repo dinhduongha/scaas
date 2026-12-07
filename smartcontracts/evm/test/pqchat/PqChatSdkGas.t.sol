@@ -12,7 +12,7 @@ import {SdkGasMeter} from "../gas/SdkGasMeter.sol";
 /// floor, which hides their execution gas in the transaction's total): the call by `SdkGasMeter`, itself the isolated
 /// top-level call, less `SG_METER_CALL` (3,038, held by `SdkGasMetered._meterControl`), regular and EIP-8037 state gas apart
 /// (the SDK adds the transaction row: 21,000 and 64 gas a calldata byte). The record's verifier is the stand-in (`MockVerifier`); the quote
-/// adds the signer kind's verify row. The rows' kind is `app_3`, PqChat's factory class (CTR-CHAT-02; wave-2 review B-3: an
+/// adds the signer kind's verify row. The rows' kind is `app_3`, PqChat's factory class (CTR-CHAT-0002; wave-2 review B-3: an
 /// app row is keyed by the contract's class, never by the entry's name alone). Keys, pinned in `test/vectors/sdk_gas.json`
 /// (`SDK_GAS_WRITE=true` writes them):
 /// - `createSession` (flat, `groupMode` 0) counted by `members` and, apart, by the `wraps` it carries (wave-2 review B-2: a

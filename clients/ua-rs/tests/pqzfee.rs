@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Round 3t (CTR-PQZ-36): `scaas_ua::pqzfee` against the files clientkeys and the forge writer produce: the router's
+//! Round 3t (CTR-PQZ-0036): `scaas_ua::pqzfee` against the files clientkeys and the forge writer produce: the router's
 //! `UASetVerifierFee` row of `typed/typed_ops.json` (type string, struct hash, digest; a non-zero unbound `relayer` and
 //! `feeRecipient` hashed as 0, the row's mode 0) and the fee word of every row of `pqz/verifier_fee.json`.
 use scaas_ua::pqzfee::{digest, pqz_fee_word, set_verifier_fee_struct_hash, set_verifier_fee_type};

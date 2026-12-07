@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool hash in pqzh (PQP-10, PQP-11, PQP-7; pqz-pool L0 Task 2) against the generator's hash rows
-//! (smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json, PQP-119 row 1). UNAUDITED.
+//! The pool hash in pqzh (PQP-0010, PQP-0011, PQP-0007; pqz-pool L0 Task 2) against the generator's hash rows
+//! (smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json, PQP-0119 row 1). UNAUDITED.
 mod common;
 
 use common::{pool_vectors, J};
@@ -193,7 +193,7 @@ fn nf_lineage_shift() {
     }
 }
 
-/// PQP-11's key chain (O4): `ak = H_13(ask)` a sponge, `o = C_14(ak, nk)` and `a_k = C_3(o, d_k)` tagged
+/// PQP-0011's key chain (O4): `ak = H_13(ask)` a sponge, `o = C_14(ak, nk)` and `a_k = C_3(o, d_k)` tagged
 /// compressions; the rows found by the constants exist in their mode's section and reproduce
 #[test]
 fn key_chain_tags_have_rows() {

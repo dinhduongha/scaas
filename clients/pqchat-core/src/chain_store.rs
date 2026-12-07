@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The `PqChat` chain stores (UA-7 P29, P16, CTR-CHAT-05): `storeMessage(1, hint, env)` writes an envelope under the epoch's
+//! The `PqChat` chain stores (UA-7 P29, P16, CTR-CHAT-0005): `storeMessage(1, hint, env)` writes an envelope under the epoch's
 //! hint; a reader pages `storedRange(hint, offset, 16)` (trusted reads) from its kept position, each payload decoded by the SDK
-//! (V2, bounded) and checked as any message (CLI-PQC-07): anyone may write under a known hint, so a stranger's or an empty
+//! (V2, bounded) and checked as any message (CLI-PQC-0007): anyone may write under a known hint, so a stranger's or an empty
 //! envelope is dropped and paged past. `postMessage` posts the envelope's own record and signature at the home instance.
-//! A `chainstore` entry (a `PqChatStore`, CTR-CHAT-22: `PqChat`'s store selectors, event and error; owner 2026-11-28) takes the
-//! same path at the store's own address, after its own identity check (CLI-PQC-02): no factory lists it.
+//! A `chainstore` entry (a `PqChatStore`, CTR-CHAT-0022: `PqChat`'s store selectors, event and error; owner 2026-11-28) takes the
+//! same path at the store's own address, after its own identity check (CLI-PQC-0002): no factory lists it.
 use crate::message::{OpenEpoch, Outgoing};
 use crate::model::{at, bytes, hex};
 use crate::reads::SessionRef;
@@ -26,7 +26,7 @@ pub const READ_PAGES: usize = 64;
 /// shrinks) is no store's.
 pub const STORED_MAX: u64 = 1 << 40;
 
-/// The largest `env` a `PqChatStore` takes (CTR-CHAT-22: a blob of at most 24,576 B, so `env` at most 24,416 B): the
+/// The largest `env` a `PqChatStore` takes (CTR-CHAT-0022: a blob of at most 24,576 B, so `env` at most 24,416 B): the
 /// smallest-bound rule of spec 2026-11-21 §5.5 for a `chainstore` entry.
 pub const ENV_MAX: usize = 24_416;
 
@@ -50,8 +50,8 @@ pub(crate) struct StoreRead {
 pub const IPQCHATSTORE_ID: &str = "0xf33ad180";
 
 impl PqChat {
-    /// Whether `c` is the chain an entry names by `(chainId, chainUid)` (UA-7 §4.2 O3 (a), NET-ALL-25: C-Chain and Fuji share
-    /// `chain_uid`): its SDK chain profile's pair (the one the chain profile's endpoints are checked against, CLI-RPC-03), the
+    /// Whether `c` is the chain an entry names by `(chainId, chainUid)` (UA-7 §4.2 O3 (a), NET-ALL-0025: C-Chain and Fuji share
+    /// `chain_uid`): its SDK chain profile's pair (the one the chain profile's endpoints are checked against, CLI-RPC-0003), the
     /// chain id in decimal, equal to the entry's, and `c.chain_uid` equal to the chain profile's (a mis-set copy serves
     /// nothing). A chain without a chain profile names no entry.
     pub(crate) fn serves(&self, c: &ChainConf, chain_id: &str, chain_uid: &str) -> bool {
@@ -187,7 +187,7 @@ impl PqChat {
     /// One read of the chain store `e` for `ep`: `storedCount` (above [`STORED_MAX`]: `InstanceUnlisted`; below the kept
     /// position, or a page shorter than it promises: `StoreBehind`, a lagging endpoint), then `storedRange` paged, [`PAGE`] at a
     /// time and at most [`READ_PAGES`] pages, from the kept position (by chain id, `chain_uid`, contract and hint); each payload
-    /// checked (CLI-PQC-07), one that does not decode or names another hint dropped (`decode`). An RPC failure while checking a
+    /// checked (CLI-PQC-0007), one that does not decode or names another hint dropped (`decode`). An RPC failure while checking a
     /// payload's signature stops the read at that payload (the position kept there); the [`CHECK_TRIES`]th read failing at the
     /// same payload drops it (`signature`) and goes on. A store fault while checking a payload stops the read there by the
     /// store's code, the position kept, nothing counted and no try spent (review C-3). Only a store of `ep`'s list the user confirmed (`StoreUnconfirmed`).

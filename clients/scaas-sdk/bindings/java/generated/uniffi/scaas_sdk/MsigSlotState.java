@@ -9,7 +9,7 @@ public class MsigSlotState {
     private short weight;
     private boolean enabled;
     /**
-     * accepted (CTR-UA-37; never cleared, whether enabled or not)
+     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
      */
     private boolean accepted;
     /**

@@ -7,7 +7,7 @@ import {PqChatCore} from "./PqChatCore.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
 /// @title `PqChatTreeMembers`: the body module of the exits, `treeLeave` and `treeRemove` of a tree session (spec §9, C9; owner
-///        2026-11-24, the pre-approved split out of `PqChatTree`) and mode 0's `leave` and `remove` (CTR-CHAT-10, CTR-CHAT-20;
+///        2026-11-24, the pre-approved split out of `PqChatTree`) and mode 0's `leave` and `remove` (CTR-CHAT-0010, CTR-CHAT-0020;
 ///        owner 2026-11-25, moved out of `PqChat` when E-3 took it over its size line).
 /// @notice `PqChat` forwards the four entries here by `DELEGATECALL`, in the clone's context, so it reads and writes PqChat's state
 ///         and env through the same hooks as `PqChatTree`; called directly it has no env (`PqChatEnv`). No `this`,
@@ -86,7 +86,7 @@ contract PqChatTreeMembers is PqChatCore {
             _treeGo(r.sessionId, r.members[i], 2, at);
             head.removedOf[r.members[i]] = true;
         }
-        // C24 read with C38 (CTR-CHAT-27 Change 2026-11-24): refused only while a member that is not gone keeps a leaf
+        // C24 read with C38 (CTR-CHAT-0027 Change 2026-11-24): refused only while a member that is not gone keeps a leaf
         if (leafy && !_treeLeafyAdmin(t) && _treeHasMember(t)) revert IPqChat.PqChatTreeAdmins();
         _s().removals[hid].push(_put(_blob(abi.encode(r), sig), limit));
         emit IPqChat.PqChatRemoved(r.sessionId, hid, r.admin, r.members);
@@ -97,7 +97,7 @@ contract PqChatTreeMembers is PqChatCore {
     /// @dev `PqChat.REMOVE_MAX` (P48), which stays the public bound.
     uint256 internal constant REMOVE_MAX = 16;
 
-    /// @notice P12, CTR-CHAT-10: a member leaves; the next epoch may drop it as a plain rekey (3C-D8). At home it names the
+    /// @notice P12, CTR-CHAT-0010: a member leaves; the next epoch may drop it as a plain rekey (3C-D8). At home it names the
     ///         head or a complete ancestor within `EXIT_LAG_MAX` of which it is a member too (E-2) and applies at the head (C9,
     ///         E-3); a member already flagged at the head is refused (sc-E-5). In a replica it flags the epoch it names, a
     ///         repeat included (A-16: a flag only allows there).
@@ -122,7 +122,7 @@ contract PqChatTreeMembers is PqChatCore {
         emit IPqChat.PqChatLeft(l.sessionId, at, l.member);
     }
 
-    /// @notice P48 (owner 2026-11-10), CTR-CHAT-20: an admin removes 1..REMOVE_MAX members, strictly sorted. At home it names
+    /// @notice P48 (owner 2026-11-10), CTR-CHAT-0020: an admin removes 1..REMOVE_MAX members, strictly sorted. At home it names
     ///         the head or a complete ancestor within `EXIT_LAG_MAX` and is checked and applied at the head (C9, E-3), the
     ///         admin and each UA named also in the epoch named's lists (E-2); a UA already removed at the head is refused
     ///         (A-4). In a replica it flags the complete epoch it names, a repeat included (A-16). The record and its

@@ -15,7 +15,7 @@ abstract contract PoolTreeBase {
     uint256[2][DEPTH] internal filled;
     uint256[2][ROOTS] internal roots;
 
-    /// PQP-7: an insert at index 2^32
+    /// PQP-0007: an insert at index 2^32
     error TreeFull();
 
     /// the empty tree's root z_32 is the ring's first root, so `root()` before any insert is the empty root (F-2)
@@ -177,7 +177,7 @@ abstract contract PoolHashGasBase is Test {
             }
         }
         // hash review F-1, F-7: the tagged compressions C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom))
-        // Codex ALL-25: exactly the spec's tags 7, 9, 10, 11, 12 (PQP-11), in that order: a dropped row fails
+        // Codex ALL-25: exactly the spec's tags 7, 9, 10, 11, 12 (PQP-0011), in that order: a dropped row fails
         uint256 nt = _rows(".tcompress");
         assertEq(nt, 5, "tagged compression rows");
         uint8[5] memory tags = [7, 9, 10, 11, 12];
@@ -267,7 +267,7 @@ abstract contract PoolHashGasBase is Test {
         this.spongeOf(m, cap);
     }
 
-    /// hash review F-9: the insert at index 2^32 - 1 (the last leaf) lands, the next reverts TreeFull (PQP-7)
+    /// hash review F-9: the insert at index 2^32 - 1 (the last leaf) lands, the next reverts TreeFull (PQP-0007)
     function test_treeFullAtDepth32() public {
         vm.store(address(h), bytes32(uint256(0)), bytes32(uint256(2 ** 32 - 1)));
         uint256[8] memory leaf = _arr8(".tree.leaves[0]");

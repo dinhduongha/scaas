@@ -5,7 +5,7 @@
 Research of 2026-11-27 for the owner, who asked what the Public Topics UI of PqChat should be in scaas-app's four
 front-ends (Qt, Flutter, Dioxus, Tauri with React, the last also as a web page and a browser extension) and in scaas-tui.
 Nothing here is built, specified or ruled; every recommendation is a proposal. PqChat and `pqchat-core` are **UNAUDITED**
-([ARCH-POS-14](../decisions.md#ARCH-POS-14)). Other apps were learned from their source code and documentation, never from
+([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). Other apps were learned from their source code and documentation, never from
 screenshots; no code is copied. Gas figures marked *(estimate)* are computed from the EIP-8037 prices of the topics spec §6,
 not measured.
 
@@ -40,17 +40,17 @@ after the user's confirm.
 ## 1. Ground truth: what the contract and `pqchat-core` give a UI
 
 From the topics spec ([2026-11-07-pqchat-public-topics.md](../superpowers/specs/2026-11-07-pqchat-public-topics.md), P33–P46,
-D18–D22), [CTR-CHAT-15](../contracts/pqchat.md#CTR-CHAT-15) to [CTR-CHAT-18](../contracts/pqchat.md#CTR-CHAT-18),
+D18–D22), [CTR-CHAT-0015](../contracts/pqchat.md#CTR-CHAT-0015) to [CTR-CHAT-0018](../contracts/pqchat.md#CTR-CHAT-0018),
 `smartcontracts/evm/src/pqchat/IPqChat.sol`, `PqChatCore.sol` and `clients/pqchat-core/src/topics.rs` (read 2026-11-27):
 
 - **Records** (all signed by a UA, typed EIP-712 in the portable domain, relayable by anyone, fee 0 too): `PqTopic`
   (create), `PqTopicUpdate` (name, `about`, `openReplies` at `seq + 1`), `PqTopicWriter` (grant or revoke at `seq + 1`),
   `PqTopicEntry` (a post when `parentId` is zero, else a reply; optional `ref`), `PqTopicEdit` (version `count + 1`),
   `PqTopicVote` (+1, −1, 0 at `seq + 1`).
-- **Rights** (P37): posts by the topic's admin (CTR-GOV-23 renamed `owner` to `admin`) and granted writers; replies by any
+- **Rights** (P37): posts by the topic's admin (CTR-GOV-0023 renamed `owner` to `admin`) and granted writers; replies by any
   registered UA while `openReplies` is true (the default, D19), else by the admin and writers; edits by the author only;
   votes by any registered UA. No hide flag, no moderator, no ban list (D18); the instance's owner UA has no power (Q2).
-- **Views** (P42, CTR-CHAT-18): `topicOf` (latest values and `seq`; earlier names and `about` texts have no pointer, so topic
+- **Views** (P42, CTR-CHAT-0018): `topicOf` (latest values and `seq`; earlier names and `about` texts have no pointer, so topic
   history is not readable), `entryOf` (`topicId`, `author`, `parentId`, `depth`, `ref`, `mediaType`, latest `body`,
   `sigHash`, `versionCount`), `versionAt(entryId, v)`, `writerOf`, `scoreOf` (`up`, `down`), `voteOf(entry, ua)`, and six
   append-only lists paged as `(ids, total)`: `topics`, `topicsByAdmin`, `writersOf`, `posts(topicId)`, `replies(parentId)`,
@@ -193,7 +193,7 @@ over a window (§6), not for Hot, Active, Scaled or a time window.
 ## 3. Principles carried into the UI
 
 1. **State is the answer.** Every row the UI draws is read from a view of the topic's home instance through the user's
-   list of nodes ([ARCH-POS-15](../decisions.md#ARCH-POS-15)): failover by default, a strict majority on request. No event
+   list of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)): failover by default, a strict majority on request. No event
    log is read for content (P42), and the app runs no indexer of its own. The node's open indexer (P45: "may mirror topics
    for full-text search and feeds") may later feed search, and then every mirrored row names `(chain_uid, instance, list,
    index)` and is re-read from state before it is drawn as fact.
@@ -335,7 +335,7 @@ events, states. Every id is lower-case `0x` hex; `at` is `{chain, instance}` as 
 
 | Kind | Content |
 |---|---|
-| Model `review` | `contract` (instance and its factory listing), `entry` (e.g. `IPqChat.postEntry`), the record's typed fields in order with their display strings (CLI-APP-09: rendered from the decoded record, strings sanitised), `recordId` (topic or entry id), `bodyText` (inert), `publicNotice`, `linkNotice` (P34) |
+| Model `review` | `contract` (instance and its factory listing), `entry` (e.g. `IPqChat.postEntry`), the record's typed fields in order with their display strings (CLI-APP-0009: rendered from the decoded record, strings sanitised), `recordId` (topic or entry id), `bodyText` (inert), `publicNotice`, `linkNotice` (P34) |
 | Model `cost` | `path` ∈ {`self` (the payer's transaction), `relayed`}, `payer`, `estimateGas`, `maxCost` (native unit), `feeToRelayer` (0 shown as 0), `quoteSource` (`gas_from`: measured rows, module table, reference table), `boundExceeded` |
 | Actions | `choosePath(path)`, `choosePayer(keyRef)`, `confirm()`, `back()`, `cancel()` |
 | Events | `signed(recordId)`, `simulated(ok, code)`, `submitted(txHash or jobId)`, `included(blockRef)`, `failed(code)` |
@@ -435,7 +435,7 @@ with a "show more". `name` (1–512 B) and `about` follow the same rule; `name` 
 
 ### 7.3 Spam: filtered by the client, always visibly
 
-The owner's rulings leave spam to the client (D18; [CTR-CHAT-15](../contracts/pqchat.md#CTR-CHAT-15): "A client may
+The owner's rulings leave spam to the client (D18; [CTR-CHAT-0015](../contracts/pqchat.md#CTR-CHAT-0015): "A client may
 filter locally"). Proposals, all local and per profile:
 
 1. **Mute a UA** (S8, S10): its entries fold into a "hidden by your filter · show" row; its replies' subtrees fold with it.
@@ -454,7 +454,7 @@ A node's answer is untrusted until checked: a page longer than asked is refused 
 and stops at a row cap (1,024 in the TUI); `depth` from `entryOf` is shown, never used to allocate; a body over the render
 cap is cut for display; every decode is bounded by length and depth (the node's rule, AGENTS.md, applied here too: a
 Markdown nesting limit, `maxNesting` or its equal). Reads go through the list of nodes; a user who wants it asks a strict
-majority (ARCH-POS-15). No read here feeds a decryption, so the discovered-node limit of ARCH-POS-15 does not apply.
+majority (ARCH-POS-0015). No read here feeds a decryption, so the discovered-node limit of ARCH-POS-0015 does not apply.
 
 ### 7.5 scaas-tui: inert text
 
@@ -470,13 +470,13 @@ dropped.
 |---|---|---|---|---|
 | G1 | No time on an entry or a version: no Hot, no Active, no "2 h ago", no edit time | contract | `postedAt` (`uint64` `block.timestamp`) packed into the `Entry` slot (192 of 256 bits used today); `editedAt` beside each `versions` pointer (an `address[]` today, one slot per element with 96 bits free); returned by `entryOf` and `versionAt` | **no new slot**: ≈ 0 state gas, a few hundred regular gas *(estimate)*; a new `PqChat` release, the layout pin and the gas pins move; record typehashes and vectors unchanged |
 | G2 | A feed page costs ≈ 65 calls (§6) and a Top window of 256 ≈ 308 | contract (view only) | `entryRows(bytes32[] ids, bytes32 viewer)` returning per id: `EntryView` without `body`, `bodyLength`, `up`, `down`, the viewer's vote, the direct reply count; `body` stays in `entryOf` | view only, no state; bytecode in `PqChatTopics` (16,396 B today) |
-| G3 | Topic writes go only by the payer's own transaction (`topic_write` prepares a `NativeQuote`; CLI-TUI-31 (d)); a UA with no gas cannot post | `pqchat-core`, SDK | a gateway path for the six topic records over the node's PqChat rows (PT6, [job-api](../node/job-api.md)), fee 0 or a `RelayFeeRouter` fee ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)) | crate and SDK work, no contract change |
+| G3 | Topic writes go only by the payer's own transaction (`topic_write` prepares a `NativeQuote`; CLI-TUI-31 (d)); a UA with no gas cannot post | `pqchat-core`, SDK | a gateway path for the six topic records over the node's PqChat rows (PT6, [job-api](../node/job-api.md)), fee 0 or a `RelayFeeRouter` fee ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)) | crate and SDK work, no contract change |
 | G4 | No total reply count or last activity of a thread | contract | optional: `rootId` per reply (a new slot) and a `(descendants, lastActivityAt)` slot on the post, updated per reply | ≈ 0.098 M state gas per reply (+5 % of a 256-B reply) and one slot update *(estimate)*; **not proposed now**: direct counts suffice for the UI |
 | G5 | A pinned `contentHash` of a `ref` cannot be checked (`HashUnchecked`): no version's nonce in any view | contract (view only) | return `nonce` in `entryOf` (latest version) and `versionAt` | view only |
 | G6 | The record is signed before the user confirms (T13 finding) | `pqchat-core`, SDK | a quote from the record's sizes and the SDK's gas rows before signing; sign after the confirm; simulate after | crate and SDK work |
 | G7 | No batched or newest-first page helper; no `my vote` batch | `pqchat-core` | `page_newest(list, before, count)`; rows over G2 when present | crate work |
 | G8 | No local follows, drafts, filters, seen counts | app, profile settings | in the profile's one settings struct (CLI-UPR, spec 2026-11-27) | app work |
-| G9 | An `msig` author is `MsigAuthorPlanned` | `pqchat-core` | as planned (CLI-PQC-02 Change of 2026-11-17) | — |
+| G9 | An `msig` author is `MsigAuthorPlanned` | `pqchat-core` | as planned (CLI-PQC-0002 Change of 2026-11-17) | — |
 
 Not proposed: an **on-chain sort index** (a sorted structure costs writes per vote and still needs time for Hot; the client
 sorts a window), an on-chain **reply count of a whole thread** (G4 above, deferred), and any **hide or report** state (D18).
@@ -520,7 +520,7 @@ Each further KiB of body ≈ 1.57 M state gas. S5's byte counter turns that into
 
 Repository (read 2026-11-27): the topics spec and `contracts/pqchat.md` as linked; `smartcontracts/evm/src/pqchat/IPqChat.sol`,
 `PqChatCore.sol`, `PqChatTopics.sol`; `clients/pqchat-core/src/topics.rs`; `clients/scaas-sdk/src/app_core.rs` (`AppCall`),
-`src/op/quote.rs` (`SubmitQuote`); [clients/app.md](../clients/app.md) CLI-APP-09; branch `scaas-tui` at `de993fd74`
+`src/op/quote.rs` (`SubmitQuote`); [clients/app.md](../clients/app.md) CLI-APP-0009; branch `scaas-tui` at `de993fd74`
 (`docs/decisions.md` CLI-TUI-31 and its Change; the round's local architecture notes, section "State after T14c"); the TUI
 round's local T13 findings; scaas-app `app-common/viewmodel/README.md`.
 

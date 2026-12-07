@@ -6,10 +6,10 @@
 #                            (default the RPC); TX_GAS_CAP is the book's owner-set value, used only where no cap is found, else
 #                            it must equal the probe's), UA_GEN_BOOK? (a later UARegistry generation over that book's
 #                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL), REGISTRAR?, DEMO_SUPPLY?,
-#                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-22; it must equal
+#                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
 #                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
 #                            FOUNDRY_PROFILE=scaas-testnet|gnosis|celo|bsc|polygon|base (all osaka). Needs the deterministic
-#                            CREATE2 deployer on the chain (NET-EVM-05). Writes evm/deployments/<key>.json (NET-EVM-13:
+#                            CREATE2 deployer on the chain (NET-EVM-0005). Writes evm/deployments/<key>.json (NET-EVM-0013:
 #                            the key from evm/chain-uids.json by the derived word of the RPC's chain id and block 0 hash; a chain not in it needs
 #                            DEPLOY_NAME=<name>-testnet | <name>-mainnet, else DEPLOY_NAME_REQUIRED before anything is
 #                            sent; the book's header first; the previous file is put back if the broadcast fails). Every chain gets the UA registry
@@ -20,7 +20,7 @@
 #                            exceeds EIP-170 since the UA ledger (UA-4; owner: wait for Glamsterdam), so the chain needs
 #                            64 KiB code (anvil --code-size-limit 65536, the SCaaS testnet's maxCodeSize 0x10000 until the 2026-10-31 reset);
 #                            a chain at 24,576 refuses the deploy. CHAIN_CODE_LIMIT? (default 65,536, EIP-7954): the chain's
-#                            declared code limit, a release above it refused by name before anything is sent (CTR-GOV-19,
+#                            declared code limit, a release above it refused by name before anything is sent (CTR-GOV-0019,
 #                            GD-4); the SCaaS testnet after the reset of pqz-core/nethermind/chain/RUNBOOK.md ("Code size
 #                            128 KiB"): 131072. DEPLOY_WRAPPED=1 adds the WRAPPED release (GD-12); DEPLOY_REGULATED=1 the regulated releases 8, 9, enabled (10, 11 come with
 #                            DEPLOY_ZETHER, 12, 13 with script/pqz/e2e.py) and the canonical ComplianceRegistry by CREATE2, its
@@ -29,7 +29,7 @@
 #                            COMPLIANCE_REGISTRY_CODEHASH). The admin then writes each DEX venue (createDex) and its puller()
 #                            ELIGIBLE_CONTRACT (setCompliance), validUntil
 #                            2^64-1, before an ALLOWLIST token trades there: its own call, this script holds no admin key.
-#                            Two forge runs (NET-EVM-11): Deploy.s.sol simulated on the RPC's fork, nothing sent, then
+#                            Two forge runs (NET-EVM-0011): Deploy.s.sol simulated on the RPC's fork, nothing sent, then
 #                            script/DeploySend.s.sol sends its plan (forge's dry-run file, the linked libraries first)
 #                            in order, each transaction with an explicit gas limit, (regular + state) x 1.05 measured on
 #                            the fork, capped at the RPC's block gas limit; one that needs more than that limit refuses
@@ -44,7 +44,7 @@
 #                            on the registry's expanded-key cache. MLDSA_PRECOMPILE=off (owner 2026-11-15): every ML-DSA kind
 #                            on the cache, as a chain without a precompile (the deploy JSON's mldsa<x>_path says which). DEPLOY_PQZ=1 publishes the PQZ releases 4, 5, 12, 13 on this factory (on for the SCaaS
 #                            testnet; script/pqz/e2e.py keeps its own factory for its harness runs).
-#                            Batches (NET-EVM-11 Change, owner 2026-11-15): DeploySend sends the plan in batches of
+#                            Batches (NET-EVM-0011 Change, owner 2026-11-15): DeploySend sends the plan in batches of
 #                            DEPLOY_BATCH (default 16) transactions, one forge run each without --slow
 #                            (`run(string,uint256,uint256)`: each transaction measured on the fork of the chain as the
 #                            batches before left it), receipts awaited up to DEPLOY_TX_TIMEOUT (600 s), the batch bounded by
@@ -86,7 +86,7 @@
 #                            DEX's D), each its own CREATE2 transaction through the deterministic deployer with DEPLOY_SALT
 #                            (the same address on every chain) and its own gate, pinned in the release's env after the
 #                            libraries and named in its implArgs; releases.json gets a row per module (class 0, its kind).
-#                            RELEASE_GAS_GATE? (Q4 of CTR-MTX-30, NET-EVM-06; declared, never derived from a chain id):
+#                            RELEASE_GAS_GATE? (Q4 of CTR-MTX-0030, NET-EVM-0006; declared, never derived from a chain id):
 #                            testnet (default, the SCaaS testnet's gate: runtime x 1,530 + 2^24 within the block gas
 #                            limit) or public (a public chain: each release transaction, the UA registry and its library
 #                            run once in the simulation on the RPC's fork, (regular + state) x 1.05 within the block gas
@@ -94,9 +94,9 @@
 #                            script's "release gas |" log lines). Any other value refuses.
 #   hedera  <relay-url>      same, script/hedera/DeployHedera.s.sol --slow (writes deployments/<key>.json: a Hedera chain's only deploy)
 #   aptos   <cli-profile>    aptos move deploy-object --address-name scaas; Move.toml upgrade_policy = "immutable"
-#                            (NET-APT-20, owner ruling 2026-10-28): check the package registry reports policy 2
+#                            (NET-APT-0020, owner ruling 2026-10-28): check the package registry reports policy 2
 #   sui     <client-env>     sui client --client.env <env> publish, then in the same run
-#                            0x2::package::make_immutable(UpgradeCap) (NET-SUI-15, owner ruling 2026-10-28): the cap
+#                            0x2::package::make_immutable(UpgradeCap) (NET-SUI-0015, owner ruling 2026-10-28): the cap
 #                            object is gone afterwards; the script stops if it cannot find or destroy it
 #   soroban <network> <contract>   stellar contract deploy of scaas_<contract>.wasm (build.sh soroban first); STELLAR_BIN overrides the CLI
 #                            constructor args after `--`; the token: --admin --decimals --name --symbol [--registry '"C…"']
@@ -143,11 +143,11 @@ case "$FAMILY" in
         export FOUNDRY_GAS_LIMIT="${FOUNDRY_GAS_LIMIT:-68719476736}"
         C="$(cast chain-id --rpc-url "$NET")"
         S="$(cast wallet address --private-key "$PRIVATE_KEY")"
-        # NET-EVM-13: the book by the chain's key (DEPLOY_NAME for a chain not in chain-uids.json), a named fail first
+        # NET-EVM-0013: the book by the chain's key (DEPLOY_NAME for a chain not in chain-uids.json), a named fail first
         G0="$(cast block 0 --field hash --rpc-url "$NET")"
         K="$(python3 -I script/deploybook.py key "$C" "$G0")"
-        UID0="$(python3 -I script/deploybook.py chain-uid "$G0" "$C")" # the chain's word (NET-ALL-22), the books' chainUid
-        # NET-EVM-06 / NET-EVM-18: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
+        UID0="$(python3 -I script/deploybook.py chain-uid "$G0" "$C")" # the chain's word (NET-ALL-0022), the books' chainUid
+        # NET-EVM-0006 / NET-EVM-0018: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
         # whole SCaaS set, refused by name before anything is sent; a single contract deploys there through
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
         # chain and a local anvil (local-…-testnet)
@@ -174,7 +174,7 @@ case "$FAMILY" in
                 exit 1
             }
         [ -f "$J" ] && cp "$J" "$J.prev"
-        # NET-EVM-11: Deploy.s.sol simulated on the RPC's fork, nothing sent (the JSON, the release list, the plan in
+        # NET-EVM-0011: Deploy.s.sol simulated on the RPC's fork, nothing sent (the JSON, the release list, the plan in
         # forge's dry-run file), then DeploySend.s.sol sends that plan, each transaction with an explicit gas limit
         P="broadcast/$DSCRIPT/$C/dry-run/run-latest.json" B="broadcast/DeploySend.s.sol/$C/run-latest.json"
         Q="broadcast/$DSCRIPT/$C/dry-run/send-plan.json" # DeploySend.plan's arrays, written from $P
@@ -248,7 +248,7 @@ t = [x["transaction"] for x in json.load(open(sys.argv[1]))["transactions"]]
 json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 20 for x in t],
            "value": [x.get("value") or "0x0" for x in t], "input": [x.get("input") or "0x" for x in t]}, open(sys.argv[2], "w"))' "$P" "$Q" ||
             fail plan $?
-        # NET-EVM-11 Change (owner 2026-11-15): the plan in batches of DEPLOY_BATCH (16) without --slow, one forge run each
+        # NET-EVM-0011 Change (owner 2026-11-15): the plan in batches of DEPLOY_BATCH (16) without --slow, one forge run each
         # (DeploySend.run(string,uint256,uint256): measured on the fork of the chain as the batches before left it, then
         # sent at once); after each batch one line per transaction from its receipts, every status 1 checked before the
         # next batch, a named stop at the first failure
@@ -299,7 +299,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         python3 -I script/deploybook.py add "$JW" "$TXR" && rm -f "$TXR"
         [ -n "${KEEP:-}" ] || rm -f "$J.prev"
         say "ok $(python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["receipts"]))' "$AL" 2>/dev/null || echo 0) txs $((SECONDS - T0))s book $J"
-        # NET-EVM-12: a remote deploy is source-verified on the chain's explorer, VERIFY_TARGET naming its config
+        # NET-EVM-0012: a remote deploy is source-verified on the chain's explorer, VERIFY_TARGET naming its config
         # (scaas-testnet, or VERIFY_EXPLORER / VERIFY_URL / VERIFY_API_KEY_ENV); chain 31337 or VERIFY_TARGET=local
         # is local; VERIFY=none needs VERIFY_REASON; an unconfigured target fails VERIFY_NOT_CONFIGURED (exit 1)
         if [ "$C" = 31337 ] || [ "${VERIFY_TARGET:-}" = local ]; then

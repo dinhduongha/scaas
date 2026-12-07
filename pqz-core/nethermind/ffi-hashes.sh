@@ -19,7 +19,7 @@ REV=$(git -C "$ROOT" rev-parse "${1:-HEAD}^{commit}")
 SETS=${*:-n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 n2816-kmax65536}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-# op 13's pairs (ffi/build.rs, PQP-51): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
+# op 13's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
 # before the pool (L0 review V-1)
 POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$REV" -- smartcontracts/vectors/pqz-pool |
     grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)

@@ -44,7 +44,7 @@ const ENV: [&str; 7] = [
     "feeRecipient",
 ];
 const E_FIELDS: &str = "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
-/// Bounds of an untrusted list: an `msig` level holds at most 16 slots (CTR-UA-09), anything else at most 256.
+/// Bounds of an untrusted list: an `msig` level holds at most 16 slots (CTR-UA-0009), anything else at most 256.
 const MSIG_MAX_SLOTS: usize = 16;
 const MAX_LIST: usize = 256;
 /// A `bytes` / `string` value, and a `PayMeta` body, at most this long.
@@ -1033,7 +1033,7 @@ fn pay_meta_json(v: &Value) -> Result<Value> {
     Ok(out)
 }
 
-// --- the relay fee (CTR-MTX-27; pay-meta-tax spec §4) ---
+// --- the relay fee (CTR-MTX-0027; pay-meta-tax spec §4) ---
 
 /// `RelayFeeRouter.relayRef(target, callData) = keccak256("scaas.relayfee" ‖ uint256 chainId ‖ target ‖ keccak256(callData))`.
 pub fn relay_ref(chain_id: u64, target: &[u8; 20], call_data: &[u8]) -> [u8; 32] {

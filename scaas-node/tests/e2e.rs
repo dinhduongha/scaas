@@ -1,12 +1,12 @@
 //! cargo test --test e2e -- --ignored --nocapture
 //!
-//! Cần `anvil` và `forge` trong PATH. Chứng minh trên EVM thật với contract thật, on the merged entries (CTR-MTX-30,
+//! Cần `anvil` và `forge` trong PATH. Chứng minh trên EVM thật với contract thật, on the merged entries (CTR-MTX-0030,
 //! ua-mtx-merge T18): every token, router and mandate-wallet job is a `ua_metatx` job (`UAMetaTransfer` / a named `UA<Op>` on
 //! `bytes32` ids, `auth` a `UASig`); an EOA signs with its own key, no registry call (registry 0 too), fee 0 relayable.
 //! 1. job outbox (giả ExternalPull) → simulate → ký → `signed` trước khi gửi → broadcast → receipt → the chain's UA events
 //!    (`UAPaymentSettled`, `UAMetaTransactionExecuted`, never the address ones, R18) → indexer gửi `PaymentSettled` +
 //!    `MetaTransactionExecuted` vùng final (the client's row names for both shapes);
-//! 2. DEX (R35, NODE-DEX-15) on a `SCaaSDex` clone: a SCaaS sell token's `UATradeOrder` in its domain (`auth`), an outside
+//! 2. DEX (R35, NODE-DEX-0015) on a `SCaaSDex` clone: a SCaaS sell token's `UATradeOrder` in its domain (`auth`), an outside
 //!    token's `DexOrder` in the DEX's domain, through the gateway → one settlement per taker → `mtxSettle` job through
 //!    the outbox (fake ExternalPull) → balances, fees, relayer share; restart ⇒ same book; the UA cancels on the token (`ua_metatx`
 //!    entry jobs) and on the DEX; the watcher brings final events back (`UALegSettled` for a SCaaS leg). No signer holds a wei
@@ -74,7 +74,7 @@ fn now() -> u64 {
         .as_secs()
 }
 
-/// The block gas limit is the SCaaS testnet's (genesis 200 M, NET-EVM-06): a creation's forge estimate (x1.30 here, no
+/// The block gas limit is the SCaaS testnet's (genesis 200 M, NET-EVM-0006): a creation's forge estimate (x1.30 here, no
 /// `--gas-estimate-multiplier`) must fit it.
 async fn start_anvil(chain_id: u64, port: u16) -> (Anvil, String) {
     let child = Command::new("anvil")
@@ -111,7 +111,7 @@ fn sc() -> &'static str {
     concat!(env!("CARGO_MANIFEST_DIR"), "/../smartcontracts/evm")
 }
 
-/// The anvil's `DEPLOY_NAME` (NET-EVM-13: a chain not in `chain-uids.json`), its book `deployments/<name>.json`.
+/// The anvil's `DEPLOY_NAME` (NET-EVM-0013: a chain not in `chain-uids.json`), its book `deployments/<name>.json`.
 fn book_name(chain_id: u64) -> String {
     format!("local-{chain_id}-testnet")
 }
@@ -484,7 +484,7 @@ fn ua_payment(
     })
 }
 
-/// An outbox `ua_metatx` job as the client stores it: `struct` names the signed struct (CTR-MTX-15), `auth` its `UASig`.
+/// An outbox `ua_metatx` job as the client stores it: `struct` names the signed struct (CTR-MTX-0015), `auth` its `UASig`.
 fn job(id: i64, token: Address, m: &UaMtx, digest: &str, auth: Value) -> Value {
     let (kind, wire) = m.to_wire();
     json!({"id": id, "kind": "ua_metatx", "token": format!("{token:#x}"), "digest": digest, "auth": auth, "struct": kind, "m": wire})
@@ -947,7 +947,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
     );
     assert_eq!(paid["meta_save"], true);
 
-    // T17 (CTR-MTX-27) on the real router: a fee-less `cancelNonce(77)` of the payer, its fee of 10 in open mode; the
+    // T17 (CTR-MTX-0027) on the real router: a fee-less `cancelNonce(77)` of the payer, its fee of 10 in open mode; the
     // node relays `relay` (call-table row RelayFeeRouter.relay, the `UARelayFee` of the payer's padded id), the fee reaches the
     // lane, the indexer joins RelayFeePaid
     let router: Address = dep["relay_fee_router"]
@@ -1114,7 +1114,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
         fee: U256::ZERO,
         feeRecipient: Address::ZERO,
     });
-    // B P3-2 (CTR-ACC-02): the account answers ERC-1271 by ERC-7739 only, over the token's `UAMetaTransaction`
+    // B P3-2 (CTR-ACC-0002): the account answers ERC-1271 by ERC-7739 only, over the token's `UAMetaTransaction`
     let typ = <UAMetaTransaction as alloy::sol_types::SolStruct>::eip712_encode_type();
     let sig = sign_7739(&rpc, &owner, acct, token, &typ, m.struct_hash()).await;
     let data = m.calldata(UASig {
@@ -1212,9 +1212,9 @@ fn plain_rows_match_the_forge_abi() {
                 "account" => "SmartKeyAccount",
                 // T93 (UA-7 P17, topics P45): the twelve `PqChat` writes
                 "pqchat" => "IPqChat",
-                // PqVault plan V8 (CTR-PQV-11): the eight `PqVault` writes
+                // PqVault plan V8 (CTR-PQV-0011): the eight `PqVault` writes
                 "pqvault" => "IPqVault",
-                // chains-arweave T9 (CTR-CHAT-22): `PqChatStore`'s one write, `storeMessage`
+                // chains-arweave T9 (CTR-CHAT-0022): `PqChatStore`'s one write, `storeMessage`
                 "pqchatstore" => "IPqChatStore",
                 other => panic!("a plain row on {other}: {}", r.entry),
             };
@@ -1327,10 +1327,10 @@ async fn drain(s: &mut Submitter, rx: &mut mpsc::Receiver<Work>) {
 }
 
 alloy::sol! {
-    // `owner` a UA id (CTR-GOV-01 Change): a native account's is its address padded to 32 bytes
+    // `owner` a UA id (CTR-GOV-0001 Change): a native account's is its address padded to 32 bytes
     struct DexConfig { bytes32 owner; uint32 relayerSharePpm; address treasury; bool listedOnly; uint64 grantDelay; address rescueTo; uint256 features; uint256 lockedFeatures; }
     function createDex(uint64 version, bytes initArgs, bytes32 salt) external returns (address dex);
-    // the Change of CTR-GOV-28 in round 3zb + 3zc (O6): bit 11's direct entry takes the DEX's chain word last
+    // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): bit 11's direct entry takes the DEX's chain word last
     function setMarket(address base, address quote, bool listed, bytes32 chainUid_) external;
     function approve(address spender, uint256 value) external returns (bool);
     function mint(address to, uint256 value) external; // `MockERC20`'s (an outside token), not a SCaaS token's
@@ -1389,7 +1389,7 @@ async fn deploy_outside_token(rpc: &str, from: &PrivateKeySigner) -> Address {
         .unwrap()
 }
 
-/// The node's book on the merged DEX leg (§3.4, CTR-DEX-26, T17 on a chain): a SCaaS sell token's order is a `UATradeOrder` in
+/// The node's book on the merged DEX leg (§3.4, CTR-DEX-0026, T17 on a chain): a SCaaS sell token's order is a `UATradeOrder` in
 /// its token's domain with `auth`, an outside token's a `DexOrder`; partial fills, persistence across a restart, the UA cancel
 /// and cancel-all as `ua_metatx` jobs on the token, an outside leg against a SCaaS one; a `TradeOrder` for a SCaaS leg is
 /// refused `LEG_SHAPE`.
@@ -1593,7 +1593,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         (U256::from(1_000u64), U256::ZERO)
     );
 
-    // SCaaS orders are `UATradeOrder`s signed in their sell token's salted domain: no allowance anywhere (CTR-TOK-01).
+    // SCaaS orders are `UATradeOrder`s signed in their sell token's salted domain: no allowance anywhere (CTR-TOK-0001).
     let hash = |sell: Address, o: &TradeOrder| {
         trade_order_hash(&domain("SCaaS MetaToken", chain_id, sell, uid), &canon(o))
     };
@@ -1626,7 +1626,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         "{st} {body}"
     );
 
-    // 2. Not home-bound (RS5-9) or another DEX (NODE-DEX-16) ⇒ refused at the door.
+    // 2. Not home-bound (RS5-9) or another DEX (NODE-DEX-0016) ⇒ refused at the door.
     let (st, _) = place(
         token_a,
         order(
@@ -1660,7 +1660,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     .await;
     assert_eq!(st, 400);
 
-    // 3. The ask rests; a bid is the taker of one settlement (NODE-DEX-15).
+    // 3. The ask rests; a bid is the taker of one settlement (NODE-DEX-0015).
     let ask = order(
         &alice,
         token_b,
@@ -1925,7 +1925,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         .unwrap();
     assert_eq!(U256::abi_decode(&out).unwrap(), U256::from(21));
 
-    // 11. An outside token (CTR-DEX-18, -22): dave's USDC order is a `DexOrder` in the DEX's domain, pulled through
+    // 11. An outside token (CTR-DEX-0018, -0022): dave's USDC order is a `DexOrder` in the DEX's domain, pulled through
     //     the `DexPuller` he approved (never the DEX); alice's A order takes it.
     let pull = {
         let out = p
@@ -2511,7 +2511,7 @@ async fn evm_adapter_runs_the_generic_lane_runner_on_two_mnemonic_lanes() {
 }
 
 alloy::sol! {
-    // the typed registration (IUARegistry; accounts.md CTR-UA-07 / CTR-UA-31)
+    // the typed registration (IUARegistry; accounts.md CTR-UA-0007 / CTR-UA-0031)
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
     struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
     function register(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
@@ -2692,7 +2692,7 @@ fn quote_covers(sent: &[(u64, u128)], spent: U256, what: &str) -> u128 {
 /// `ua_metatx` (job-api.md) on the real token: a derived secp256k1 UA, registered and funded on the UA ledger, pays
 /// (1) a pay-meta job (`mtxPayMeta` on ids), and (2) a relay fee for a fee-less call through `RelayFeeRouter.relay` (`UARelayFee`,
 /// open mode: the fee reaches the lane); the node's quote covers the lane's real ETH cost of each, a fee worth less than
-/// the quote at the token's `rate` (`convert = true`, NODE-JOB-37) is refused before any signature, and the indexer gives the UA payments (ids) their meta
+/// the quote at the token's `rate` (`convert = true`, NODE-JOB-0037) is refused before any signature, and the indexer gives the UA payments (ids) their meta
 /// and relay fee.
 #[tokio::test]
 #[ignore]
@@ -3099,7 +3099,7 @@ async fn router_op_signed_by_an_eoa() {
         &owner,
         json!({"entry": "mtxSetListedOnly", "contract": "gov_router", "token": format!("{router:#x}"),
         "args": {"target": format!("{dex:#x}"), "on": true,
-            "chainUid": format!("{:#x}", view(&rpc, dex, pqz3f::chainUidCall {}).await)}, // the DEX's chain word (CTR-GOV-28 Change)
+            "chainUid": format!("{:#x}", view(&rpc, dex, pqz3f::chainUidCall {}).await)}, // the DEX's chain word (CTR-GOV-0028 Change)
         "envelope": envelope(owner.address(), U256::from_be_slice(dex.as_slice()), 0)}),
         chain_id,
         uid,
@@ -3190,7 +3190,7 @@ alloy::sol! {
     function isToken(address token) external view returns (bool);
     /// `PqChat`'s owner (class 3, kind 0): 0 or its creator.
     function owner() external view returns (bytes32);
-    /// `PqChat`'s signature-storage setting (CTR-CHAT-23): 0 `none`, 2 `sstore2`.
+    /// `PqChat`'s signature-storage setting (CTR-CHAT-0023): 0 `none`, 2 `sstore2`.
     function sigStore() external view returns (uint8);
 }
 
@@ -3348,7 +3348,7 @@ async fn router_creations_signed_by_an_eoa() {
 /// Owner 2026-11-12 (`mtxCreateInstance`: both the generic row and the per-class ones): an EOA with no gas signs two `PqChat`
 /// creations (class 3, kind 0) on the chain's `GovernanceRouter`, relayed at fee 0: one names its `init_call` bytes
 /// (`initialize(0, 0)`: owner 0, the setting `none`), the other the class's named config `{owner: <creator>}`, which the node builds
-/// into the call with the default setting `sstore2` (CTR-CHAT-23); both instances stand at the creator's predicted addresses with
+/// into the call with the default setting `sstore2` (CTR-CHAT-0023); both instances stand at the creator's predicted addresses with
 /// their owners and settings. The negatives, `dead` with nothing sent (the lane's nonce does
 /// not move): both forms in one job, an owner that is not the creator, an unpublished release (`RELEASE_UNKNOWN`, read from the
 /// factory before the simulation).
@@ -3523,9 +3523,9 @@ async fn router_instance_creations_signed_by_an_eoa() {
 // ------------------------------------------------------------------ the merged entries on anvil (ua-mtx-merge T18)
 
 alloy::sol! {
-    // `IFactoryToken` (CTR-TOK-25) and the release calls of `OpenFactory` (plan 5g-Z2); `TokenKind` as its `uint8`
+    // `IFactoryToken` (CTR-TOK-0025) and the release calls of `OpenFactory` (plan 5g-Z2); `TokenKind` as its `uint8`
     #[derive(Default)]
-    // round 3zb (CTR-GOV-29): + `burner`, the sixth seat
+    // round 3zb (CTR-GOV-0029): + `burner`, the sixth seat
     struct Roles { bytes32 minter; bytes32 rateAdmin; bytes32 guardian; bytes32 issuer; bytes32 compliance; bytes32 burner; }
     #[derive(Default)]
     struct Leg { address underlying; uint256 num; uint256 den; }
@@ -3536,8 +3536,8 @@ alloy::sol! {
     // group 3h T60 (pqz-proof-path spec §4.1): `proofStore` (0 NONE, 1 LOG; 0 for every other kind)
     struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee; uint8 disclosureMode;
         uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA; bool pqzVerifierFixed; uint8 proofStore;
-        uint64 verifierFee; uint64 verifierFeeMax; // round 3t (CTR-PQZ-36): the verifier fee and its cap (0 off)
-        bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-37): the key class (false, false off PQZ)
+        uint64 verifierFee; uint64 verifierFeeMax; // round 3t (CTR-PQZ-0036): the verifier fee and its cap (0 off)
+        bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-0037): the key class (false, false off PQZ)
     /// Regulated-kinds spec §2.4 (plan T25): the regulated kinds' (8-13) only; a plain kind refuses any set field.
     #[derive(Default)]
     struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;
@@ -3545,8 +3545,8 @@ alloy::sol! {
     #[derive(Default)]
     struct TokenConfig { string name; string symbol; uint8 decimals; uint256 features; uint256 lockedFeatures; bytes32 owner; Roles roles;
         uint256 initialSupply; address initialHolder; Leg[] legs; RateConfig rate; ConfidentialConfig conf; uint64 grantDelay;
-        address rescueTo; uint256 maxSupply; uint256 maxWrapSupply; RegulatedParams reg; } // round 3zc (CTR-GOV-30): + maxWrapSupply
-    // chain-neutral releases (CTR-TOK-29, plan T71 / T74): the factory fills its own `chainUid` and router; `params` the
+        address rescueTo; uint256 maxSupply; uint256 maxWrapSupply; RegulatedParams reg; } // round 3zc (CTR-GOV-0030): + maxWrapSupply
+    // chain-neutral releases (CTR-TOK-0029, plan T71 / T74): the factory fills its own `chainUid` and router; `params` the
     // class's chain values
     struct FactoryEnv { address registry; address smartKeyAccountImpl; bool hedera; address[] deps; bytes32[] params;
         address[] libs; bytes32[] libCodeHashes; }
@@ -3556,7 +3556,7 @@ alloy::sol! {
     function createToken(uint8 kind, uint64 version, bytes initArgs, bytes32 salt) external returns (address);
     function registry() external view returns (address);
     function epoch(address token) external view returns (uint64);
-    // T66b §4.5 (CTR-TOK-30): a token release names its body modules in `implArgs`, one named struct; `modules()` lists them
+    // T66b §4.5 (CTR-TOK-0030): a token release names its body modules in `implArgs`, one named struct; `modules()` lists them
     struct ImplArgs { address[] modules; }
     function implementationOf(uint8 kind, uint64 version) external view returns (address);
     function modules() external view returns (address[]);
@@ -3600,7 +3600,7 @@ fn linked(chain_id: u64, file: &str, name: &str) -> Vec<u8> {
     alloy::hex::decode(code).unwrap()
 }
 
-/// A `NORMAL` token whose `registry()` is 0 (the UA path off: CTR-UA-18 at registry 0): the deploy's env 1 with `registry` 0 as
+/// A `NORMAL` token whose `registry()` is 0 (the UA path off: CTR-UA-0018 at registry 0): the deploy's env 1 with `registry` 0 as
 /// env 2, a `NormalToken` release on it (version 2) and a clone holding `supply` for `holder`, all through the factory.
 async fn registry_zero_token(
     rpc: &str,
@@ -3626,7 +3626,7 @@ async fn registry_zero_token(
         "the deploy's NORMAL release is on the registry"
     );
     env.registry = Address::ZERO;
-    let chain_uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap(); // the factory's word (CTR-GOV-27)
+    let chain_uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap(); // the factory's word (CTR-GOV-0027)
     send(
         rpc,
         &deployer,
@@ -4208,7 +4208,7 @@ async fn gateway_doors_end_to_end() {
     );
 }
 
-/// Q6 (MD-11), CTR-ACC-12 on a chain: a `MandateWallet` of an EOA owner with no registry (`registry_ = 0`); the owner sets the
+/// Q6 (MD-11), CTR-ACC-0012 on a chain: a `MandateWallet` of an EOA owner with no registry (`registry_ = 0`); the owner sets the
 /// mandate and the payee through the wallet's merged entries, and the delegate, an EOA with no gas, pays through
 /// `mtxPayUnderMandate(UAEnvelope, …, UASig)` on `mandatePayLane(entryRef)`, each a `ua_metatx` job at fee 0. The flat builder
 /// (`mtxExecuteAsOwnerRaw`, MD-11 (a)) is refused by name, nothing sent.
@@ -4429,7 +4429,7 @@ fn zether_cli(cmd: &str, req: &Value) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-/// CTR-ZTH-51 (R35) through the node: a classical Zether unshield proof bound to the UA binding of an EOA's envelope
+/// CTR-ZTH-0051 (R35) through the node: a classical Zether unshield proof bound to the UA binding of an EOA's envelope
 /// (`SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the payer's padded id), relayed as the named merged entry `mtxUnshield(UAEnvelope, …,
 /// UASig)` (`UAZetherUnshield`) in a `ua_metatx` job at fee 0: the payer signs with its own key, the proof is the Zether UA's.
 /// The binding the client computes equals the token's `envelopeBinding`; the node's digest equals `zether-cli namedCall`'s.
@@ -4687,7 +4687,7 @@ alloy::sol! {
 }
 
 /// The deploy with the regulated releases and the canonical `ComplianceRegistry` (`DEPLOY_REGULATED`, its admin a UA id since
-/// round 3r, CTR-GOV-23: `COMPLIANCE_ADMIN` the native id of a contract, code set by `anvil_setCode`), a `SmartKeyAccount` of
+/// round 3r, CTR-GOV-0023: `COMPLIANCE_ADMIN` the native id of a contract, code set by `anvil_setCode`), a `SmartKeyAccount` of
 /// `issuer_key` as the `issuer` (bit 5 is contract-only), and a kind-8 token with `FREEZE` whose supply is `holder`'s. No list
 /// is on: no registry read.
 async fn regulated_token(
@@ -4817,7 +4817,7 @@ async fn separator(rpc: &str, c: Address) -> B256 {
 }
 
 /// The router's `mtxFreeze` (`mtx<Op>`, op `UA<Op>`), or another of the eight, signed by the issuer account through ERC-1271, on the
-/// target's lane. A `SmartKeyAccount` answers ERC-1271 by ERC-7739 only (B P3-2, CTR-ACC-02): its owner key signs
+/// target's lane. A `SmartKeyAccount` answers ERC-1271 by ERC-7739 only (B P3-2, CTR-ACC-0002): its owner key signs
 /// `TypedDataSign{contents: the router's struct, the account's domain}` under the router's separator, in the account's
 /// `(keyIndex, proof, sig)` form, then `app ‖ contents ‖ contentsDescription ‖ uint16(len)` (the router's type string).
 #[allow(clippy::too_many_arguments)]
@@ -4831,7 +4831,7 @@ async fn issuer_op(
     token: Address,
     nonce: u64,
 ) -> Value {
-    // the target's chain word, every role holder's op's last field (CTR-GOV-28 Change, round 3zb + 3zc)
+    // the target's chain word, every role holder's op's last field (CTR-GOV-0028 Change, round 3zb + 3zc)
     let mut args = args;
     args["chainUid"] = json!(format!(
         "{:#x}",
@@ -4855,7 +4855,7 @@ async fn issuer_op(
 }
 
 /// A `SmartKeyAccount`'s (key 0, secp256k1 `owner`) ERC-7739 signature for the struct `contents` of type `typ` in `app`'s domain
-/// (B P3-2, CTR-ACC-02): `owner` signs `0x1901 ‖ app ‖ hashStruct(TypedDataSign{contents, the account's domain})` in the account's
+/// (B P3-2, CTR-ACC-0002): `owner` signs `0x1901 ‖ app ‖ hashStruct(TypedDataSign{contents, the account's domain})` in the account's
 /// `(keyIndex, proof, sig)` form, then `app ‖ contents ‖ typ ‖ uint16(len)` (implicit contents description).
 async fn sign_7739(
     rpc: &str,
@@ -5270,18 +5270,18 @@ async fn pqz_rotation_on_anvil() {
 
 mod pqz3f {
     alloy::sol! {
-        // group 3h (T59): `ownTag` after `salt`; the three-key model (CTR-PQZ-40): `uFrom` after `vAuditor`, the two openings last
+        // group 3h (T59): `ownTag` after `salt`; the three-key model (CTR-PQZ-0040): `uFrom` after `vAuditor`, the two openings last
         #[derive(Default)]
         struct PqzOpening { bytes mlkemCt; bytes32 x25519Eph; bytes sealedSeed; }
         struct PqzTransferArgs { uint64 p; uint256 validUntilBlock; uint256 shieldIn; bytes32 fromUA; uint64 keyVersion; bytes32 toUA;
             bytes32 beneficiaryUA; bytes16 salt; bytes32 ownTag; bytes u; bytes vTo; bytes vFrom; bytes vAuditor; bytes uFrom;
             bytes sealedMemo; PqzOpening openingTo; PqzOpening openingAuditor; }
-        // K3-3 (CTR-UA-43): what a scoped key record signs (`setPqzScopedKey` / `storePqzScopedPop`: the node's `IUARegistry`)
+        // K3-0003 (CTR-UA-0043): what a scoped key record signs (`setPqzScopedKey` / `storePqzScopedPop`: the node's `IUARegistry`)
         function pqzScopedKeyRecordDigest(bytes32 ua, uint8 keyClass, bytes32 chainUid, address token, uint64 version,
             bytes32 pqzKeyHash, bytes32 pqzPopHash, bytes32 openKemHash, uint64 validUntilBlock) external pure returns (bytes32);
         function chainUid() external view returns (bytes32);
         function transferSingleStatement(PqzTransferArgs t, bytes32 binding) external view returns (bytes);
-        function pqzRevokeVerifier(bytes32 chainUid_) external; // CTR-GOV-28: the token's chain word
+        function pqzRevokeVerifier(bytes32 chainUid_) external; // CTR-GOV-0028: the token's chain word
         function setTokenKindEnabled(uint8 kind, bool on, bytes32 chainUid) external;
         function latestTokenEnvVersion(uint8 kind) external view returns (uint16);
         function latestVersion(uint8 kind) external view returns (uint64);
@@ -5564,7 +5564,7 @@ impl PqHolder {
         me
     }
 
-    /// K3-3: its scoped version 0 for `scope` (class 3, the token; the opening off: no KEM key), signed under
+    /// K3-0003: its scoped version 0 for `scope` (class 3, the token; the opening off: no KEM key), signed under
     /// `PURPOSE_PQZ_SCOPED_KEY` over the registry's `pqzScopedKeyRecordDigest`, then the proof bytes stored.
     async fn register_scoped(
         &self,
@@ -5668,7 +5668,7 @@ impl PqHolder {
             .to_vec()
     }
 
-    /// Its `UASig`: a stored kind's carries the signature only (CTR-UA-17: `keyData` empty, the key from the record).
+    /// Its `UASig`: a stored kind's carries the signature only (CTR-UA-0017: `keyData` empty, the key from the record).
     async fn auth(&self, rpc: &str, registry: Address, purpose: &[u8], digest: B256) -> Value {
         let sig = self.sign(rpc, registry, purpose, digest).await;
         json!({"keyData": "0x", "signature": format!("0x{}", alloy::hex::encode(sig)), "members": []})
@@ -5697,7 +5697,7 @@ async fn offchain_stack(chain_id: u64) -> OffchainStack {
     offchain_stack_vf(chain_id, 0).await
 }
 
-/// Round 3t (CTR-PQZ-36): the stack with `verifierFee = verifierFeeMax = vf`.
+/// Round 3t (CTR-PQZ-0036): the stack with `verifierFee = verifierFeeMax = vf`.
 async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     let deployer = key(DEPLOYER);
     let (anvil, rpc) = start_anvil(chain_id, chain_id as u16).await;
@@ -5806,7 +5806,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
             verifierFeeMax: vf,
             pqzOwnKey: true,
             ..Default::default()
-        }, // class 3 (CTR-PQZ-37), the opening off: the holders' records scoped to the token
+        }, // class 3 (CTR-PQZ-0037), the opening off: the holders' records scoped to the token
         ..Default::default()
     };
     let token = create(
@@ -5880,13 +5880,13 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         hexb(&row("pqzKeyRecords", &format!("mldsa87/{name}"))["pqzKey"]),
     );
     let to = PqHolder::register(&rpc, registry, &deployer, key_b.clone(), pop.clone()).await;
-    // class 3 (K3-3): each holder's version 0 scoped to the token, the other's portable key (a key is unique per UA, `pqzKeyUsed`;
+    // class 3 (K3-0003): each holder's version 0 scoped to the token, the other's portable key (a key is unique per UA, `pqzKeyUsed`;
     // pk_f != pk_t, KV-9), the proof bytes stored unchecked (no 0x0142 verifier on anvil)
     from.register_scoped(&rpc, registry, &deployer, token, key_b, pop.clone())
         .await;
     to.register_scoped(&rpc, registry, &deployer, token, key_a, pop)
         .await;
-    // NET-ALL-22: the word derived from block 0's hash and the chain id, the one the registry and the token hold
+    // NET-ALL-0022: the word derived from block 0's hash and the chain id, the one the registry and the token hold
     let g = pr
         .get_block_by_number(0.into())
         .await
@@ -5910,7 +5910,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     }
 }
 
-/// The empty `PqzOpening` (a token with the opening off; CTR-PQZ-40).
+/// The empty `PqzOpening` (a token with the opening off; CTR-PQZ-0040).
 fn no_opening() -> Value {
     json!({"mlkemCt": "0x", "x25519Eph": format!("{:#x}", B256::ZERO), "sealedSeed": "0x"})
 }
@@ -6002,7 +6002,7 @@ impl OffchainStack {
         let envelope = json!({"from": format!("{:#x}", self.from.ua), "batch": "0", "nonce": nonce.to_string(), "validUntil": until.to_string(),
             "mode": 0, "relayer": format!("{:#x}", Address::ZERO), "fee": "0", "feeRecipient": format!("{:#x}", Address::ZERO)});
         let mut op = json!({"entry": "mtxConfidentialTransferSingle", "contract": "pqz", "token": format!("{:#x}", self.token),
-            // round 3t (CTR-PQZ-36): an OFFCHAIN debit names its proved fee word, word 256 of the statement the token built
+            // round 3t (CTR-PQZ-0036): an OFFCHAIN debit names its proved fee word, word 256 of the statement the token built
             "envelope": envelope, "args": {"args": args, "proof": h(&proof), "pqzAuth": pqz_auth, "accHint": "0x",
                 "pqz_fee": U256::from_be_slice(&stmt[256..288]).to_string()},
             "auth": {"keyData": "0x", "signature": "0x", "members": []}});
@@ -6161,7 +6161,7 @@ async fn fake_pqz_verifier(stack: &OffchainStack) -> (String, Arc<Mutex<Vec<Valu
 /// configured endpoint, whose request carries the statement and proof the node rebuilt. The node rebuilds each `PqzVerdict`, the
 /// token accepts it (`PqzVerified` over exactly `keccak256(statement)`, `keccak256(proof)`), and the indexer joins it to the
 /// `ConfidentialTransfer` of the same transaction with its position. The node signs nothing and never reads the precompile.
-/// Round 3t (CTR-PQZ-36, spec §15 (10)): the token charges `verifierFee = 3`, so the holder shields first (the fee leaves
+/// Round 3t (CTR-PQZ-0036, spec §15 (10)): the token charges `verifierFee = 3`, so the holder shields first (the fee leaves
 /// `totalShielded`: at 0 the debit underflows); each job names `pqz_fee` = word 256 = 3 (no beneficiary), the verifier EOA's
 /// ERC-20 balance grows by 3 per op and `totalShielded` falls by 3. UNAUDITED.
 #[tokio::test]
@@ -6900,7 +6900,7 @@ async fn liquidity_pre_checks_on_a_chain() {
         "{r2}"
     );
 
-    // a token of an earlier release as a SCaaS input: the DEX's factory still answers a version for it (CTR-DEX-32: the shape the
+    // a token of an earlier release as a SCaaS input: the DEX's factory still answers a version for it (CTR-DEX-0032: the shape the
     // guard reads), its code answers no ILiquidityPullToken
     let earlier = format!(
         "0x{}",
@@ -7131,7 +7131,7 @@ impl VaultMember {
     }
 }
 
-/// PqVault plan V8 (CTR-PQV-11, CTR-PQV-13, CTR-PQV-10; spec §11 "Node"): `DEPLOY_PQVAULT` registers class 4 and one instance;
+/// PqVault plan V8 (CTR-PQV-0011, CTR-PQV-0013, CTR-PQV-0010; spec §11 "Node"): `DEPLOY_PQVAULT` registers class 4 and one instance;
 /// two derived UAs with a KEM key (stand-in key bytes, stand-in wraps and ciphertexts: the contract checks shapes, hashes and
 /// signatures, never decrypts) create a chain-bound vault (mode 1: `DS_B(instance)`, `requireAuthorized` under `P_V`), write an
 /// item, edit it, write a batch of two, each a `call` job of named fields relayed at fee 0; then every byte is read back from
@@ -7440,7 +7440,7 @@ async fn pqvault_flow(mode: u8, chain_id: u64) {
     );
 }
 
-/// CTR-UA-65 (plan 2026-11-19-registry-verify-only-kinds Task 16): a registry line of two generations on anvil, generation 2 deployed
+/// CTR-UA-0065 (plan 2026-11-19-registry-verify-only-kinds Task 16): a registry line of two generations on anvil, generation 2 deployed
 /// over the book by `script/DeployUAGen.s.sol` (spec §9). The node's start check orders `[gen2, gen1]` by the links and refuses
 /// generation 2 alone (`UA_LINE_ROOT`); a `register` of `fndsa512` sent to generation 2 is `dead` `UA_VERIFY_ONLY` naming
 /// generation 1 (`kindHome`), nothing sent; on generation 1 it lands; a key write for that record on generation 2 is `dead`

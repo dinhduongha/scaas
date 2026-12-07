@@ -66,7 +66,7 @@ fn nested_eligibility_rows() {
     }
     let outer = row(&n, &"msig-nested-pq".into());
     let third = bytes(&n["structures"][0]["keyData"]);
-    // CTR-UA-44 MM-14: a member's own msig slot is classical weight, never followed; registration still refuses a third level (structures)
+    // CTR-UA-0044 MM-14: a member's own msig slot is classical weight, never followed; registration still refuses a third level (structures)
     assert_eq!(
         msig_pqz_eligible_with(&third, &|_| Some(bytes(&outer["keyData"]))),
         Ok(true),
@@ -233,7 +233,7 @@ fn nested_minimal_at_both_levels() {
     assert_eq!(registration_args(&input).unwrap_err(), UAError::Pop);
 }
 
-/// CTR-UA-37: the bytes of `UAMemberSig`, which hash to `memberSigHashOf` (`storedHash`), give back the slot, an `msig` slot its
+/// CTR-UA-0037: the bytes of `UAMemberSig`, which hash to `memberSigHashOf` (`storedHash`), give back the slot, an `msig` slot its
 /// list, with no new signature.
 #[test]
 fn nested_replay_rows() {
@@ -322,7 +322,7 @@ mod verdicts {
             kem_pk_hash: [0; 32],
         }
     }
-    /// The accepted bits (CTR-UA-37): what each `msig` row's `pop` accepted as it registered.
+    /// The accepted bits (CTR-UA-0037): what each `msig` row's `pop` accepted as it registered.
     fn popped(n: &Value, id: [u8; 32], i: u16) -> bool {
         rows(n, "registrations").iter().any(|r| {
             b32(&r["ua"]) == id
@@ -435,7 +435,7 @@ mod verdicts {
         let keys = |id| key_of(&n, id);
         let (at, all): (&Accepted, &Accepted) =
             (&|id, i| popped(&n, id, i), &|id, i| after(&n, id, i));
-        // CTR-UA-32 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused before its signature
+        // CTR-UA-0032 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused before its signature
         assert!(rows(&n, "kemRecords").is_empty());
         let pq = row(&n, &"msig-nested-pq".into());
         let (ua, d) = (b32(&pq["ua"]), bytes(&pq["keyData"]));
@@ -496,7 +496,7 @@ mod verdicts {
         assert_eq!(lists, 1);
     }
 
-    /// CTR-UA-37 one level down: the inner bits read through `accepted` always, unchecked (`NotVerifiable`) without it, a `pop` accepting the
+    /// CTR-UA-0037 one level down: the inner bits read through `accepted` always, unchecked (`NotVerifiable`) without it, a `pop` accepting the
     /// slots of its own record only; a record's own bits outside its `pop` read when `accepted` comes.
     #[test]
     fn nested_check_inner_acceptance() {
@@ -549,7 +549,7 @@ mod verdicts {
             check_on(&n, after_row, &pop, Some(&|id, i| after(&n, id, i))),
             Ok(())
         );
-        // the record's own bits (setPqzKey; CTR-UA-32: an msig has no KEM record)
+        // the record's own bits (setPqzKey; CTR-UA-0032: an msig has no KEM record)
         let p = &rows(&n, "pqzKeyRecords")[0];
         let (ua, d) = (b32(&p["ua"]), key_of(&n, b32(&p["ua"])).unwrap().1);
         let pqz = |acc: Option<&Accepted>| {

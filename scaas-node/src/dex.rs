@@ -1,6 +1,6 @@
-//! DEX order book (NODE-DEX-01, NODE-DEX-15): role-free orders settled by `SCaaSDex.mtxSettle` (contracts/dex.md), one book
+//! DEX order book (NODE-DEX-0001, NODE-DEX-0015): role-free orders settled by `SCaaSDex.mtxSettle` (contracts/dex.md), one book
 //! per market, price-time priority, partial fills, IOC, fill-or-kill (`minFill = amount`). ua-mtx-merge T17 (spec §3.4, R12,
-//! CTR-DEX-26): a SCaaS sell token's order is a `UATradeOrder` signed in `auth` (a `UASig`, shape 1), an outside token's a
+//! CTR-DEX-0026): a SCaaS sell token's order is a `UATradeOrder` signed in `auth` (a `UASig`, shape 1), an outside token's a
 //! `TradeOrder` signed in `signature` (shape 0); the book holds both in the one form the DEX decodes a leg to (`UATradeOrder`,
 //! a `TradeOrder`'s ids zero-padded), so a self-trade is the same `bytes32 from` as on chain.
 //! An incoming order that crosses is the taker of ONE settlement against the resting orders it crosses (its makers);
@@ -27,16 +27,16 @@ use crate::metatx::{addr, b32, uint};
 pub const FLAG_IOC: u8 = 1;
 /// Path B (escrow + refund): not built by this venue, refused at intake.
 pub const FLAG_ESCROW: u8 = 2;
-/// Read only on the exchange path (CTR-DEX-23); a book order may carry it.
+/// Read only on the exchange path (CTR-DEX-0023); a book order may carry it.
 pub const FLAG_LISTED_POOLS: u8 = 4;
 /// The venue's leg shape of a token, from the factory ([`kind_by_factory`]; no longer the DEX's `tokenKind` values): 1 = SCaaS
 /// (shape 1, the token checks the order), 2 = outside (shape 0, a `DexOrder` pulled through the `DexPuller`).
 pub const KIND_SCAAS: u8 = 1;
 pub const KIND_OUTSIDE: u8 = 2;
-/// CTR-DEX-32: bit 29 of the DEX's `features()`; set, the DEX takes listed pairs and known tokens only.
+/// CTR-DEX-0032: bit 29 of the DEX's `features()`; set, the DEX takes listed pairs and known tokens only.
 pub const CLOSED_MARKETS: u8 = 29;
 
-/// The DEX's market rule now (CTR-DEX-32): `true` when bit 29 `CLOSED_MARKETS` is set. Unreadable is the caller's error, never
+/// The DEX's market rule now (CTR-DEX-0032): `true` when bit 29 `CLOSED_MARKETS` is set. Unreadable is the caller's error, never
 /// "open" (fail closed).
 pub async fn dex_closed(
     chain: &crate::chain::Chain,
@@ -46,7 +46,7 @@ pub async fn dex_closed(
     Ok(f.bit(CLOSED_MARKETS as usize))
 }
 
-/// A token's leg shape by the factory (CTR-DEX-18, CTR-DEX-32): SCaaS (shape 1) iff the factory made it from a registered
+/// A token's leg shape by the factory (CTR-DEX-0018, CTR-DEX-0032): SCaaS (shape 1) iff the factory made it from a registered
 /// release, `versionOf(token).version != 0`; else outside (shape 0). Never the DEX's `tokenKind` (0 for a pair never listed)
 /// and never a release's deprecation.
 pub async fn kind_by_factory(
@@ -92,7 +92,7 @@ pub fn trade_order_hash(token_domain: &Eip712Domain, o: &UATradeOrder) -> B256 {
 }
 
 /// An outside sell token's order hash: `DexOrder(sellToken, order)` in the DEX's domain (`dexOrderDigest`).
-/// `h` of a liquidity order (CTR-DEX-30, spec 2026-11-10-dex-liquidity.md §4.3): the DEX's salted domain (`"SCaaS Dex"`), the
+/// `h` of a liquidity order (CTR-DEX-0030, spec 2026-11-10-dex-liquidity.md §4.3): the DEX's salted domain (`"SCaaS Dex"`), the
 /// order's `hashStruct` with `LiquidityToken` nested; the pre-check compares it with the DEX's `liquidityOrderDigest`.
 pub fn liquidity_order_hash(dex_domain: &Eip712Domain, o: &crate::abi::LiquidityOrder) -> B256 {
     o.eip712_signing_hash(dex_domain)
@@ -181,7 +181,7 @@ pub fn trade_of(o: &UATradeOrder) -> TradeOrder {
     }
 }
 
-/// How a leg is signed, which is its shape (CTR-DEX-26): 0 an outside token's `TradeOrder` (`sig`, checked by the DEX), 1 a
+/// How a leg is signed, which is its shape (CTR-DEX-0026): 0 an outside token's `TradeOrder` (`sig`, checked by the DEX), 1 a
 /// SCaaS token's `UATradeOrder` (`auth`, checked by the token under the purpose `trade`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Auth {
@@ -189,7 +189,7 @@ pub enum Auth {
     Ua(UASig),
 }
 
-/// The signature in its leg's form (CTR-DEX-26, R12): a SCaaS sell token takes `auth` only, an outside token `signature` only;
+/// The signature in its leg's form (CTR-DEX-0026, R12): a SCaaS sell token takes `auth` only, an outside token `signature` only;
 /// the other form is refused by name, never converted. `kind` is the DEX's listing of the sell token.
 pub fn auth_of(kind: u8, signature: Option<&str>, auth: Option<&Value>) -> Result<Auth> {
     match (kind, signature, auth) {
@@ -330,7 +330,7 @@ pub fn hex_of(b: &[u8]) -> String {
 // ---------------------------------------------------------------------------------- markets
 
 /// A market as the client configures it (`dex_markets`): venue policy only. The DEX itself holds the listing
-/// (`marketListed`) and each token's kind; the fee is each order's signed rate (NODE-DEX-15).
+/// (`marketListed`) and each token's kind; the fee is each order's signed rate (NODE-DEX-0015).
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct MarketCfg {
     pub id: i64,
@@ -449,7 +449,7 @@ pub struct PlannedSettlement {
 
 impl PlannedSettlement {
     pub fn to_settlement(&self) -> Settlement {
-        // the shape of how the order came in (CTR-DEX-26): every word from the parsed order, the other shape's pair zero
+        // the shape of how the order came in (CTR-DEX-0026): every word from the parsed order, the other shape's pair zero
         // (`SCaaSDex` reads the pair of the shape)
         let leg = |r: &Resting, fill: U256| match &r.auth {
             Auth::Ua(a) => DexLeg {
@@ -523,7 +523,7 @@ pub struct Placement {
     /// The remainder cancelled: IOC, or a remainder that would rest crossed (it cannot meet a crossing order's
     /// minimum fill, so it would sit there locked).
     pub dropped: U256,
-    /// Makers taken off the book as dust (NODE-DEX-05): they cannot receive one unit for their remainder.
+    /// Makers taken off the book as dust (NODE-DEX-0005): they cannot receive one unit for their remainder.
     pub dust: Vec<Resting>,
     /// Time priority given to this order, rested or not.
     pub seq: u64,
@@ -706,7 +706,7 @@ impl Book {
         out
     }
 
-    /// NODE-DEX-20: the markets of `other` (loaded as at start) served from now on, with their rows and unmined fills; one
+    /// NODE-DEX-0020: the markets of `other` (loaded as at start) served from now on, with their rows and unmined fills; one
     /// already served is left as it is.
     pub fn add_markets(&mut self, other: Book) {
         self.next_seq = self.next_seq.max(other.next_seq);
@@ -758,7 +758,7 @@ impl Book {
         v
     }
 
-    /// Σ of `sell` the open orders of `from` can still pull (NODE-DEX-07; the fee is on the received side).
+    /// Σ of `sell` the open orders of `from` can still pull (NODE-DEX-0007; the fee is on the received side).
     pub fn committed(&self, from: B256, sell: Address) -> U256 {
         self.all()
             .filter(|r| r.order.from == from && r.sell == sell)
@@ -851,7 +851,7 @@ impl Book {
         hs.iter().filter_map(|h| self.remove(*h)).collect()
     }
 
-    /// Pure intake checks (NODE-DEX-15, intake section). `remaining` = `amount − pulled` on chain, `fundable` = the
+    /// Pure intake checks (NODE-DEX-0015, intake section). `remaining` = `amount − pulled` on chain, `fundable` = the
     /// balance (outside token: `min(balance, allowance to the puller)`). The book is unchanged.
     #[allow(clippy::too_many_arguments)]
     pub fn admit(
@@ -887,7 +887,7 @@ impl Book {
         if o.minFill > o.amount {
             bail!("minFill above amount");
         }
-        // NODE-DEX-16: only the DEX this venue runs; home-bound (RS5-9): only this relayer settles a book order.
+        // NODE-DEX-0016: only the DEX this venue runs; home-bound (RS5-9): only this relayer settles a book order.
         if o.dex != dex {
             bail!("DEX_NOT_LISTED: order.dex must be {dex:#x}");
         }
@@ -906,7 +906,7 @@ impl Book {
         if o.fee > U256::from(MAX_FEE_PPM) {
             bail!("fee above 1 %");
         }
-        // A fee below a role's rate is never selected in that role (NODE-DEX-15): an IOC order only takes; a GTC order
+        // A fee below a role's rate is never selected in that role (NODE-DEX-0015): an IOC order only takes; a GTC order
         // rests and makes, and takes when it crosses on arrival.
         let rests = o.flags & FLAG_IOC == 0;
         let (maker_ok, taker_ok) = (
@@ -942,7 +942,7 @@ impl Book {
         if rests && self.len() >= MAX_RESTING {
             bail!("order book full");
         }
-        // Committed balance (NODE-DEX-07): every open order of the signer pulls from the same balance.
+        // Committed balance (NODE-DEX-0007): every open order of the signer pulls from the same balance.
         let need = self.committed(o.from, sell) + remaining;
         if need > fundable {
             bail!("balance {fundable} below what open orders commit ({need})");
@@ -1023,7 +1023,7 @@ impl Book {
                 if maker_receives(&r.order, r.remaining).is_zero()
                     || mul(r.remaining, r.order.receiveAmount) < U512::from(r.order.amount)
                 {
-                    out.dust.push(r.clone()); // NODE-DEX-05: cannot receive one unit for its whole remainder
+                    out.dust.push(r.clone()); // NODE-DEX-0005: cannot receive one unit for its whole remainder
                     continue;
                 }
                 let left = t.remaining - taken;
@@ -1034,7 +1034,7 @@ impl Book {
                     break; // the taker's rest buys less than one unit here
                 }
                 let y = maker_receives(&r.order, x);
-                // the maker's minimum per settlement, and a leg under the market's `min_base_amount` (NODE-DEX-15),
+                // the maker's minimum per settlement, and a leg under the market's `min_base_amount` (NODE-DEX-0015),
                 // unless this fill closes it ON CHAIN (nothing of it still unmined: `amount − pulled` counts only
                 // mined fills); a deeper maker may still fit
                 let leg_base = if r.sell == base { x } else { y };
@@ -1498,7 +1498,7 @@ mod tests {
         assert_eq!(ua_sig(&ua_sig_json(&m)).unwrap(), m);
     }
 
-    /// CTR-DEX-26 (R12): a SCaaS sell token takes a `UATradeOrder` signed in `auth`; the shape-0 form (a `TradeOrder` with
+    /// CTR-DEX-0026 (R12): a SCaaS sell token takes a `UATradeOrder` signed in `auth`; the shape-0 form (a `TradeOrder` with
     /// `signature`, or an address `from`) is refused by name, never converted.
     #[test]
     fn book_refuses_shape_zero_for_a_scaas_leg() {
@@ -1701,7 +1701,7 @@ mod tests {
         assert!(p.rested.is_none());
     }
 
-    /// NODE-DEX-15: every order fills at least its signed `minFill` per settlement unless it closes.
+    /// NODE-DEX-0015: every order fills at least its signed `minFill` per settlement unless it closes.
     #[test]
     fn the_minimum_fill_binds_makers_and_takers() {
         let mut b = Book::new(vec![market()]);
@@ -2402,7 +2402,7 @@ mod tests {
         );
     }
 
-    /// A SCaaS leg goes as it came in (CTR-DEX-26): shape 1, `uaOrder` + `auth`, the `TradeOrder` and `sig` zero.
+    /// A SCaaS leg goes as it came in (CTR-DEX-0026): shape 1, `uaOrder` + `auth`, the `TradeOrder` and `sig` zero.
     #[test]
     fn a_planned_settlement_encodes_as_the_dex_reads_it() {
         let mut b = Book::new(vec![market()]);

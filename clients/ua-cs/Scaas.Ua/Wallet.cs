@@ -562,7 +562,7 @@ public static unsafe class UaLib
         return OutStr(1024, (o, ref n) => Native.scaas_ua_pqz_set(o, ref n));
     }
 
-    /// <summary>P6h (3), CLI-SGN-55 (clientkeys <c>openPqKey</c>): the PQZ key of a leaf vault of <see cref="Wallet.SealPqKey"/>,
+    /// <summary>P6h (3), CLI-SGN-0055 (clientkeys <c>openPqKey</c>): the PQZ key of a leaf vault of <see cref="Wallet.SealPqKey"/>,
     /// with no wallet: exactly one of the passphrase and prf32; every refusal of the vault is UAVaultOpen.</summary>
     public static PqzKey PqzOpenLeaf(string vaultJson, uint account, uint index, ulong version = 0, byte[]? passphrase = null, byte[]? prf32 = null)
     {
@@ -771,7 +771,7 @@ public sealed unsafe class Wallet : IDisposable
         return new PqzKey(k);
     }
 
-    /// <summary>P6h (3), CLI-SGN-55 (clientkeys <c>sealPqKey</c>): the PQZ leaf of account / index / version sealed as a vault
+    /// <summary>P6h (3), CLI-SGN-0055 (clientkeys <c>sealPqKey</c>): the PQZ leaf of account / index / version sealed as a vault
     /// v2 JSON of label <c>pqz:registry:&lt;account&gt;:&lt;index&gt;:&lt;version&gt;</c> (a new vault each call).</summary>
     public string SealPqKey(uint account, uint index, ulong version, byte[] passphrase)
     {
@@ -811,7 +811,7 @@ public sealed unsafe class Wallet : IDisposable
 
     /// <summary>The wallet a backup container carries, or null when <paramref name="current"/> holds that generation already (an older one
     /// is UABackupRollback). <paramref name="msigCurrent"/>: <c>{"&lt;msig id&gt;": {msig, enabled}}</c>, the current structure of an
-    /// updated msig (CTR-UA-44); null = none updated.</summary>
+    /// updated msig (CTR-UA-0044); null = none updated.</summary>
     public static Wallet? RestoreBackup(KemKey kk, string container, string expect, string? members = null, string? accepted = null,
         string? msigCurrent = null, Wallet? current = null, byte[]? bip39Passphrase = null) =>
         Restore(false, kk, container, expect, members, accepted, msigCurrent, current, bip39Passphrase);

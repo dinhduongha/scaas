@@ -7,7 +7,7 @@ import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 
-/// Three-key spec §14 items 5 and 20 (K3-8, CTR-PQZ-41), step 9: invariants M1-M5 over `PqzMarkHandler`'s credits, signed
+/// Three-key spec §14 items 5 and 20 (K3-0008, CTR-PQZ-0041), step 9: invariants M1-M5 over `PqzMarkHandler`'s credits, signed
 /// rollovers with marks, refreshes (un-rolls included) and passing blocks, on an `offchain-shared` token with the opening.
 /// M1 a mark is never cleared, and no slot is marked that the holder did not name; M2 no slot or ciphertext is deleted or
 /// changed (the slot's mark bit apart); M3 `acc` equals the wallet's model (the base plus every unmarked entry rolled since:

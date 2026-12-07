@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // User profiles (spec docs/superpowers/specs/2026-11-27-user-profiles.md §4, §6, §7.1, §7.2, §10.1; plan
-// docs/superpowers/plans/2026-11-27-user-profiles.md "Pinned formats"; CLI-UPR-09, CLI-UPR-19, CLI-UPR-28): the profile id
+// docs/superpowers/plans/2026-11-27-user-profiles.md "Pinned formats"; CLI-UPR-0009, CLI-UPR-0019, CLI-UPR-0028): the profile id
 // (UUIDv7), the name helper, the envelope (Argon2id, the key derivations, the wraps and their AD, the label), the sealed store's
 // items, HMAC file names, manifests and anchor, and the export file. The byte formats of smartcontracts/vectors/profile/. Every
 // seal takes its nonce as an input (the generator fixes them; the SDK draws them in ua-rs). UNAUDITED.
@@ -274,7 +274,7 @@ export function anchorJson(a) {
     .map((k) => `${JSON.stringify(k)}:${rs(a.parts[k])}`);
   return `{"gen":${JSON.stringify(a.gen)},"envelope":${rs(a.envelope)},"parts":{${parts.join(",")}}}`;
 }
-/** CLI-UPR-28: what is stored on disk against the anchor: `same`, `follow` (a value ahead: the anchor follows) or `rollback`. */
+/** CLI-UPR-0028: what is stored on disk against the anchor: `same`, `follow` (a value ahead: the anchor follows) or `rollback`. */
 export function anchorCompare(stored, anchor) {
   const cmp = (s, a) => {
     if (!s) return "rollback";

@@ -48,7 +48,7 @@ Honest proofs: seeds 0 and 1 of the crate's test inputs (`runs/c8b-a-kat.jsonl`)
 | R_TXM op 7 M = 1 / 2 / 4, no auditor | 124 / 124 / 125 | 251,608 / 251,608 / 252,328 | 246,792–249,384 | 74,752 / 93,312 / 130,432 | 326,365 / 344,925 / 382,765 |
 | R_TXM op 7 M = 8, auditor / no auditor (not a PQZH shape; with the auditor G = 3 since the R0 review fix, was G = 2: 187 rows, 296,968 / 242,560 / 539,533) | — / 186 | 340,168 / 296,248 [not built; `../README.md` PQZH table] | — | 260,992 / 223,104 | 601,165 / 519,357 |
 
-- `MAX_PROOF_PQZH` = 327,680 (owner 2026-10-25, decisions CTR-PQZ-10: the R0-1 audited R_TXM M = 4 with G = 2 has the
+- `MAX_PROOF_PQZH` = 327,680 (owner 2026-10-25, decisions CTR-PQZ-0010: the R0-1 audited R_TXM M = 4 with G = 2 has the
   bound 296,248, above the 262,144 kept until then): **every built form fits**, the largest bound by 31,432 B. With
   G = 1 preset B kept every debit bound 9,096–10,536 B under 262,144 (THE preset's were 1,640–3,092 B above it; see
   "Fallbacks").
@@ -133,4 +133,4 @@ set-specific preset); neither is in a production build. Analysis, numbers and th
   ≥ 265,236 (the op 7 M = 4 auditor bound) as a per-set constant (pqz-stmt, the precompile, the node, the docs that
   quote 262,144). Against the owner's 2026-10-21 ruling that the limit stays, so only when neither B nor A is
   acceptable. Since overtaken in part: on 2026-10-25 the owner raised the limit at this set to 327,680 for the R0-1
-  audited R_TXM M = 4, with preset B kept (decisions CTR-PQZ-10). Inputs: op 7 M = 4 auditor 414,617 B (above `n2048-kmax1024`'s `MAX_INPUT` 393,216; fits 512 KiB).
+  audited R_TXM M = 4, with preset B kept (decisions CTR-PQZ-0010). Inputs: op 7 M = 4 auditor 414,617 B (above `n2048-kmax1024`'s `MAX_INPUT` 393,216; fits 512 KiB).

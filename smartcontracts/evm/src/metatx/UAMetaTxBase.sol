@@ -10,8 +10,8 @@ import {MtxPipelineLib} from "./MtxPipelineLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
 /// @title The UA-signed call path on `MetaTxBase` (owner ruling 2026-11-01), for tokens and for contracts that are not.
-/// @notice The one signed generic path of tokens, the router and the mandate wallets (ua-mtx-merge, CTR-MTX-30; Q6): `mtxExecute`, `mtxBatch`,
-///         `mtxCancelNonce` on `bytes32` ids through `MtxPipelineLib` (CTR-MTX-17 on an id, CTR-UA-26). A native id signs
+/// @notice The one signed generic path of tokens, the router and the mandate wallets (ua-mtx-merge, CTR-MTX-0030; Q6): `mtxExecute`, `mtxBatch`,
+///         `mtxCancelNonce` on `bytes32` ids through `MtxPipelineLib` (CTR-MTX-0017 on an id, CTR-UA-0026). A native id signs
 ///         with its own key in `auth.signature` and reads `_mtxRule` (B); a derived UA is authorized by the registry and
 ///         reads `_uaAllowed` only, since inside the self-call it is `UA_POOL`; a registry is needed only for a derived
 ///         side (C). A contract without a ledger runs at fee mode `NONE` (`supportedModes()`), still relayable;
@@ -31,13 +31,13 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
     bytes32 private constant _UA_STORAGE = 0x9e2def943e5a7ec3982e5d00524104579a6b98ce8b31343ac0092718cc04e900;
 
     /// @notice The UA registry of this chain (a constructor immutable; 0 = the UA path is off). A factory-made contract
-    ///         passes 0 and reads its clone's code instead (`_registry`, `_hedera`, `_mtxCtx`; CTR-TOK-29).
+    ///         passes 0 and reads its clone's code instead (`_registry`, `_hedera`, `_mtxCtx`; CTR-TOK-0029).
     address private immutable _REGISTRY;
     /// @notice The EIP-1167 clone code hash of the chain's `SmartKeyAccount` implementation (0 = none): such a signer
     ///         gets 400k gas for ERC-1271, every other contract wallet 50k.
     bytes32 private immutable _SMART_KEY_CLONE_CODEHASH;
 
-    /// @notice Set on contracts deployed for Hedera (CTR-TOK-23): 64-byte signatures from accounts without code take the
+    /// @notice Set on contracts deployed for Hedera (CTR-TOK-0023): 64-byte signatures from accounts without code take the
     ///         HIP-632 path.
     bool private immutable _IS_HEDERA;
 
@@ -63,7 +63,7 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
         return _registry();
     }
 
-    /// @notice CTR-TOK-23: the Hedera flag (the name of the immutable it was).
+    /// @notice CTR-TOK-0023: the Hedera flag (the name of the immutable it was).
     function _IS_HEDERABody() internal view returns (bool) {
         return _hedera();
     }
@@ -76,7 +76,7 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
         return _IS_HEDERA;
     }
 
-    /// @notice The one nonce map (CTR-UA-26), keyed by id: a native address zero-padded, a derived UA as itself.
+    /// @notice The one nonce map (CTR-UA-0026), keyed by id: a native address zero-padded, a derived UA as itself.
     function _mtxNonceBody(bytes32 from, uint256 batch) internal view virtual returns (uint256) {
         return _nonce(from, batch);
     }
@@ -96,7 +96,7 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
         return _uaExecute(m, auth);
     }
 
-    /// @notice Atomic: items run in order, each with a fresh ticket; any failure reverts all (CTR-MTX-11).
+    /// @notice Atomic: items run in order, each with a fresh ticket; any failure reverts all (CTR-MTX-0011).
     function _mtxBatchBody(MetaTxLib.UAMetaTransaction[] calldata ms, IUARegistry.UASig[] calldata auths)
         internal
         virtual
@@ -300,7 +300,7 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
         if (s == 0) s = MetaTxLib.pad(_msgSender());
     }
 
-    /// @dev The generic pipeline on ids (CTR-MTX-17 on a `bytes32` signer) on the library: `preCallUA` runs 1 envelope,
+    /// @dev The generic pipeline on ids (CTR-MTX-0017 on a `bytes32` signer) on the library: `preCallUA` runs 1 envelope,
     ///      2 authorization, 3 the allowlist (`_uaAllowed` for a derived id, `MetaTxUnknownOp`; `_mtxRule` for every id),
     ///      shape, fee class and the fee amount, 4 nonce; then 5 self-call under the id, 6 the fee hook, 7 event.
     function _uaExecute(MetaTxLib.UAMetaTransaction memory m, IUARegistry.UASig calldata auth)
@@ -395,21 +395,21 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
         MtxPipelineLib.requireSignature(_mtxCtx(), from, digest, sig);
     }
 
-    /// @notice Step 6, fee ≠ 0 only: no ledger to charge => refused, as `_chargeFee` on the address path (CTR-MTX-22).
+    /// @notice Step 6, fee ≠ 0 only: no ledger to charge => refused, as `_chargeFee` on the address path (CTR-MTX-0022).
     ///         Reached only by a contract whose `supportedModes()` claims a fee mode.
     function _uaChargeFee(MetaTxLib.UAMetaTransaction memory m, address, uint256) internal virtual {
         revert IMetaTx.MetaTxUnknownMode(m.mode);
     }
 
-    /// @notice The envelope binding a proof inside the UA path's self-call carries (CTR-PQZ-15, P6g plan D4,
-    ///         CTR-ZTH-51): 0 by default; the confidential layers return their own (tags `SCAAS-PQZ-UA-ENVELOPE-V1`,
+    /// @notice The envelope binding a proof inside the UA path's self-call carries (CTR-PQZ-0015, P6g plan D4,
+    ///         CTR-ZTH-0051): 0 by default; the confidential layers return their own (tags `SCAAS-PQZ-UA-ENVELOPE-V1`,
     ///         `SCAAS-ZETHER-UA-ENVELOPE-V1`), never 0, so step 5 writes it on every envelope of theirs (the address
     ///         path's `_envelopeBinding` rule).
     function _uaEnvelopeBinding(MetaTxLib.UAMetaTransaction memory) internal view virtual returns (bytes32) {
         return bytes32(0);
     }
 
-    /// @notice The UA allowlist (CTR-UA-26): selectors a `UAMetaTransaction` may call; none on the base, `NORMAL` adds
+    /// @notice The UA allowlist (CTR-UA-0026): selectors a `UAMetaTransaction` may call; none on the base, `NORMAL` adds
     ///         `burn`, the wrapper kinds their `unwrap`s and `unwrapToUA`. `approve`, `trade`, transfers and the dedicated
     ///         `…ToUA` functions are never on it (`MetaTxUnknownOp`).
     function _uaAllowed(bytes4) internal view virtual returns (bool) {
@@ -418,7 +418,7 @@ abstract contract UAMetaTxBaseCore is MetaTxBaseCore {
 
     // ------------------------------------------------------------------ regulated hooks (regulated-kinds spec §2.2)
 
-    /// @notice Empty here, so a plain kind and the router read nothing more (CTR-GOV-11, "+0" pinned by
+    /// @notice Empty here, so a plain kind and the router read nothing more (CTR-GOV-0011, "+0" pinned by
     ///         `test/governance/PlusZero.t.sol`); only a regulated kind overrides. Arguments are raw values the caller
     ///         already holds (F-10). Before `MtxPipelineLib.pre*` on `_uaExecute`, `_namedCallUA`, `mtxCancelNonce`,
     ///         `_execute`, `_namedCall` (`from` padded), `_uaExecuteTransfer` (`sel` 0): `sel` the inner op's selector,

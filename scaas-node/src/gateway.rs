@@ -30,7 +30,7 @@ pub struct GwChain {
     pub breaker: Option<Arc<Mutex<Breaker>>>,
     /// `[[chains]] fee_recipient` (R84): đích của phí khi người ký không ràng buộc `feeRecipient`.
     pub fee_recipient: Option<Address>,
-    /// The lanes' guard (PAY-FIX2, NODE-GW-07, NODE-JOB-20), run before the simulation (review P5 m2).
+    /// The lanes' guard (PAY-FIX2, NODE-GW-0007, NODE-JOB-0020), run before the simulation (review P5 m2).
     pub guard: Arc<crate::guard::Guard>,
 }
 
@@ -54,7 +54,7 @@ pub struct AppState {
 }
 
 /// `POST /v1/metatx {chain, token, contract?, m, signature}`: an address `MetaTransfer`. No token and no mandate wallet has that
-/// entry left (CTR-MTX-30, Q6): refused by name, the rest of the body never read (legacy/ua-mtx-merge/gateway.rs built it).
+/// entry left (CTR-MTX-0030, Q6): refused by name, the rest of the body never read (legacy/ua-mtx-merge/gateway.rs built it).
 #[derive(Deserialize)]
 pub struct SignedReq {
     pub chain: u64,
@@ -91,7 +91,7 @@ pub struct OpsReq {
     pub op: Value,
 }
 
-/// `POST /v1/dex/orders`: the order and its sell token, in the leg's form (CTR-DEX-26, ua-mtx-merge T17): a SCaaS sell
+/// `POST /v1/dex/orders`: the order and its sell token, in the leg's form (CTR-DEX-0026, ua-mtx-merge T17): a SCaaS sell
 /// token's `UATradeOrder` (`from`, `destination` ids) with `auth` (a `UASig`, the token's domain, purpose `trade`); an
 /// outside token's `TradeOrder` with `signature` (a `DexOrder` in the DEX's domain).
 #[derive(Deserialize)]
@@ -161,7 +161,7 @@ fn bad(msg: impl ToString) -> Reply {
 /// such a job queued (a decrease may restore the word); another rule 400, the chain 503.
 fn fill_reply(e: crate::guard::Refusal) -> Reply {
     match e {
-        // NODE-JOB-22: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
+        // NODE-JOB-0022: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
         crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -184,7 +184,7 @@ fn unavailable(msg: impl ToString) -> Reply {
 /// The body cap of every gateway route but `/v1/op`.
 pub const BODY_MAX: usize = 64 * 1024;
 
-/// NODE-GW-08: the body cap of a job submission (`POST /v1/op`), on every chain: the largest PQZ debit as JSON with headroom.
+/// NODE-GW-0008: the body cap of a job submission (`POST /v1/op`), on every chain: the largest PQZ debit as JSON with headroom.
 /// A debit's proof and ciphertexts are at most pqz-stmt's `MAX_INPUT` (524,288 B, every set: 5 + statement + proof), 1,048,576
 /// hex characters; with the largest single-key `auth` and `pqzAuth` (7,872 B each, 31,488 hex) and the named fields the body is
 /// under 1,088,000 B. 1.25 MiB leaves ≈ 20 % above that. The decode stays bounded: this length, and serde_json's nesting limit
@@ -319,7 +319,7 @@ async fn post_metatx(State(s): State<AppState>, Json(r): Json<SignedReq>) -> Rep
         Ok(c) => c,
         Err(e) => return e,
     };
-    // R43 / R44 (CTR-MTX-30): the address `mtxExecuteTransfer(MetaTransfer, bytes)` is no token's and no mandate wallet's entry
+    // R43 / R44 (CTR-MTX-0030): the address `mtxExecuteTransfer(MetaTransfer, bytes)` is no token's and no mandate wallet's entry
     if r.contract.as_deref() == Some("wallet")
         || c.tokens
             .read()
@@ -344,7 +344,7 @@ async fn post_ua_metatx(State(s): State<AppState>, Json(r): Json<UaReq>) -> Repl
     }
 }
 
-/// NODE-GW-09: the six signed `PqChat` topic records door A takes besides a token's entries (CLI-PQC-18 F3: a topic write is
+/// NODE-GW-0009: the six signed `PqChat` topic records door A takes besides a token's entries (CLI-PQC-0018 F3: a topic write is
 /// relayed by default, fee 0 allowed). Every other `PqChat` write stays a job of a namespace with the grant.
 pub const PQCHAT_TOPIC_ENTRIES: [&str; 6] = [
     "createTopic",
@@ -372,8 +372,8 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
         Ok(x) => x,
         Err(e) => return bad(format!("{e:#}")),
     };
-    // door A: a registered token (NODE-GW-01, NODE-GW-03), its merged entries (`auth` a `UASig`, R44) and the address ones left;
-    // and a `PqChat` topic record (NODE-GW-09, CLI-PQC-18 F3), its instance judged by the guard (a class-3 factory listing).
+    // door A: a registered token (NODE-GW-0001, NODE-GW-0003), its merged entries (`auth` a `UASig`, R44) and the address ones left;
+    // and a `PqChat` topic record (NODE-GW-0009, CLI-PQC-0018 F3), its instance judged by the guard (a class-3 factory listing).
     // A deploy, a registry write, a DEX settlement, a wallet, a relay fee or a router op goes as a job of a namespace with the grant
     let topic = pqchat_topic(&r.op);
     if !topic {
@@ -388,7 +388,7 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
     if let Err(e) = fresh(U256::from(w.valid_until)) {
         return e;
     }
-    // NODE-GW-09: the operator's switch, the signing key's hourly bucket, a call taken this hour answered as queued
+    // NODE-GW-0009: the operator's switch, the signing key's hourly bucket, a call taken this hour answered as queued
     if topic {
         match c.guard.topic_intake(&r.op, &w.data, now(), false) {
             Ok(true) => {}
@@ -406,7 +406,7 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
 
 // ------------------------------------------------------------------- `/v1/ops` (plan T28, gateway.md)
 
-/// NODE-GW-06's error contract: `{error, code, detail}`, `error` the code, the detail bounded and free of endpoint URLs.
+/// NODE-GW-0006's error contract: `{error, code, detail}`, `error` the code, the detail bounded and free of endpoint URLs.
 fn refuse(status: StatusCode, code: &str, detail: impl ToString) -> Reply {
     let d: String = crate::chain::redact_urls(&detail.to_string())
         .chars()
@@ -447,7 +447,7 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         );
     }
     let family = c.adapter.family();
-    // NET-TON-14 (blocking): no gateway path reaches a GRAM lane until the node half of the forward cap is in code
+    // NET-TON-0014 (blocking): no gateway path reaches a GRAM lane until the node half of the forward cap is in code
     if family == Family::Ton {
         return refuse(
             StatusCode::BAD_REQUEST,
@@ -511,7 +511,7 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         );
     }
     // 6.–8. the family's verify, the bound relayer and the simulation: the lane's own build (a signature the node cannot check
-    // is the simulation's to judge, NET-ALL-14), on lane 0
+    // is the simulation's to judge, NET-ALL-0014), on lane 0
     let built = c.adapter.build(&job, 0).await;
     match built {
         Ok(_) => {}
@@ -832,7 +832,7 @@ mod tests {
             fill_reply(Refusal::Policy("BAD_PAYLOAD: no pqz_fee".into())).0,
             StatusCode::BAD_REQUEST
         );
-        // NODE-JOB-22: no source configured, 400 (the lane's job waits); a configured source that gives none, 503
+        // NODE-JOB-0022: no source configured, 400 (the lane's job waits); a configured source that gives none, 503
         let none = format!(
             "PQZ_VERDICT_MISSING: the job names no pqz_verdict; {}",
             crate::pqz::NO_SOURCE
@@ -864,7 +864,7 @@ mod tests {
         b
     }
 
-    /// NODE-GW-08: `/v1/op` takes a body of `OP_BODY_MAX` bytes (read and decoded: here an unknown chain, 400) and refuses one
+    /// NODE-GW-0008: `/v1/op` takes a body of `OP_BODY_MAX` bytes (read and decoded: here an unknown chain, 400) and refuses one
     /// byte more unread (413); every other route keeps `BODY_MAX`; a body nested past serde_json's depth limit is a 4xx, not a
     /// crash.
     #[tokio::test]
@@ -990,7 +990,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec![url],
-            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-22)
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-0022)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1055,7 +1055,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec!["http://127.0.0.1:9".into(), url],
-            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-22)
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-0022)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1469,7 +1469,7 @@ mod tests {
     }
 
     /// The old `/v1/metatx` request (an address `MetaTransfer` on a registered token): no token has that entry left
-    /// (CTR-MTX-30), refused by name toward `/v1/ua-metatx`, before any chain read, nothing queued.
+    /// (CTR-MTX-0030), refused by name toward `/v1/ua-metatx`, before any chain read, nothing queued.
     #[tokio::test]
     async fn metatx_door_refuses_a_token_by_name() {
         let (chain, token, _, _) = served();
@@ -1490,7 +1490,7 @@ mod tests {
 
     /// Q6: a mandate wallet has no address entry left either: refused by name, no chain read. The control, one change: the same
     /// body claiming a `SmartKeyAccount` is not a merged-entry refusal; this door serves no account (its named entries are
-    /// `metatx` op jobs of the job API, NODE-GW-03), so it is not served.
+    /// `metatx` op jobs of the job API, NODE-GW-0003), so it is not served.
     #[tokio::test]
     async fn metatx_door_refuses_a_mandate_wallet_by_name() {
         let (chain, token, _, _) = served();
@@ -1512,7 +1512,7 @@ mod tests {
         }
     }
 
-    /// NODE-GW-09 (CLI-PQC-18 F3): door A takes the six signed `PqChat` topic records on an instance the chain's factory lists
+    /// NODE-GW-0009 (CLI-PQC-0018 F3): door A takes the six signed `PqChat` topic records on an instance the chain's factory lists
     /// as class 3, fee 0, through the guard and the simulation, and queues them; the body the SDK's `relay_app_call` posts
     /// (its test's literal: an `int8` as a JSON number, a `uint64` as a string, `sig.members` empty) is taken; every other
     /// `PqChat` write stays a namespace's job ("token not served", nothing read); a topic record on an address the factory
@@ -1532,7 +1532,7 @@ mod tests {
         let door = |cfg: &crate::config::ChainCfg| {
             let (tx, rx) = mpsc::channel(16);
             let gw = GwChain {
-                // vector-pinned fixture (`guard::tests::factory_rpc`): the chain by its checkpoint (NET-ALL-22)
+                // vector-pinned fixture (`guard::tests::factory_rpc`): the chain by its checkpoint (NET-ALL-0022)
                 chain: Arc::new(
                     crate::chain::tests::pinned_chain(
                         cfg,
@@ -2141,7 +2141,7 @@ mod ops_tests {
         }
     }
 
-    /// NET-TON-14 (blocking): a GRAM chain is served but refused by name, before anything is read; every other family's
+    /// NET-TON-0014 (blocking): a GRAM chain is served but refused by name, before anything is read; every other family's
     /// control passes.
     #[tokio::test]
     async fn ton_is_refused_by_name() {

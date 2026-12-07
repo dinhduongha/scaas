@@ -5,8 +5,8 @@
 
 **Status (2026-11-27):** executed the same day, T0 to T9, on branch `scaas-matrix` (gate rows
 `clients/scaas-matrix/runs/2026-11-27-scaas-matrix-summary.txt`); T1 to T7 landed as one commit. Spec: [`2026-11-27-scaas-matrix.md`](../specs/2026-11-27-scaas-matrix.md).
-Rules: [clients/scaas-matrix.md](../../clients/scaas-matrix.md) CLI-MTX-01 to CLI-MTX-12; owner rulings CLI-PQC-19, CLI-PQC-20,
-CLI-UPR-29. UNAUDITED.
+Rules: [clients/scaas-matrix.md](../../clients/scaas-matrix.md) CLI-MTX-0001 to CLI-MTX-0012; owner rulings CLI-PQC-0019, CLI-PQC-0020,
+CLI-UPR-0029. UNAUDITED.
 
 **Branch** `scaas-matrix` from `dev` at `d0b3f7f34`, worktree `.claude/worktrees/scaas-matrix`. Commits `scaas-matrix T<n>: <what>`,
 staged by explicit path with `git commit --only -- <paths>`, the session's attribution lines, no `Signed-off-by`. **No push, no
@@ -14,7 +14,7 @@ merge.**
 
 **Goal:** `clients/pqchat-transport` holds the transport trait and its conformance, `pqchat-core` re-exports it unchanged for its
 callers; `clients/scaas-matrix` logs in, restores, syncs, lists rooms by kind, reads and sends E2EE messages, verifies devices by SAS,
-keeps CLI-PQC-19's defaults and implements the trait; an e2e against Synapse in Docker proves it, and the policy code's mutants are
+keeps CLI-PQC-0019's defaults and implements the trait; an e2e against Synapse in Docker proves it, and the policy code's mutants are
 each killed by a named test.
 
 ## Global constraints
@@ -50,7 +50,7 @@ each killed by a named test.
   the normal graph; `matrix-sdk` present; positive control: each forbidden name in an added line is seen). `cargo deny check` and
   `cargo audit` green or each exception named with its reason. Record the tree size.
 
-### T2 — Profiles, store key, session (CLI-MTX-02 to CLI-MTX-04)
+### T2 — Profiles, store key, session (CLI-MTX-0002 to CLI-MTX-0004)
 
 - [x] `StoreKey` (no `Debug` of bytes, `Zeroizing`), the directory lock, `open` / `close`, the session record in the encrypted state
   store, `restore`, the URL rule. Offline tests: a second open refused `MatrixProfileBusy`, open again after `close`; the key's bytes,
@@ -58,7 +58,7 @@ each killed by a named test.
   found); a wrong key `MatrixStore`; no record `MatrixSession`; `http://localhost` and `http://10.0.0.1` refused, `http://127.0.0.1`
   and `https://` accepted.
 
-### T3 — Policy: privacy defaults and room kinds (CLI-MTX-05, CLI-MTX-06)
+### T3 — Policy: privacy defaults and room kinds (CLI-MTX-0005, CLI-MTX-0006)
 
 - [x] `src/policy.rs`: the settings with their defaults, the receipt type, typing, the kind filter, the refusals in a PqChat room, the
   mark set with its bound; persisted in the encrypted store. Unit tests per rule and its opt-in.

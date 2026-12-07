@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed
@@ -43,22 +43,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -94,29 +94,29 @@ a library or a module (DELEGATECALL) must keep behaviour; say so when it does no
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 /
   70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
@@ -141,38 +141,38 @@ chain. Not in scope: `*/legacy/`, `test/` except to read what a test claims.
 
 **Specifications and rules to read first:**
 - `T/docs/review.md` §1 dimension 4 (the rules that do not bend) and §2 (the adversarial area); `T/AGENTS.md` "Rules that do
-  not bend"; `T/docs/node/threat-model.md` (NODE-SEC-01); the threat sections of the specs: PqChat TreeKEM §14, PqVault §10,
+  not bend"; `T/docs/node/threat-model.md` (NODE-SEC-0001); the threat sections of the specs: PqChat TreeKEM §14, PqVault §10,
   pqchat-core §9, the three-key spec, the proof-path spec
-- decisions ARCH-POS-13, -15, -17, -18, CTR-UA-24 (no EIP-7702), CTR-UA-74, CTR-GOV-33, CTR-CHAT-09, -14, -20, -26, -27, CTR-PQV-03 to -17, CTR-PQZ-07,
-  -08, -37, CTR-ZTH-16, -36, -42, CTR-GOV-20, -25, -28 to -30, CTR-DEX-19, NODE-LANE-03, -09, -12, NODE-JOB-07, -11, -24
+- decisions ARCH-POS-0013, -0015, -0017, -0018, CTR-UA-0024 (no EIP-7702), CTR-UA-0074, CTR-GOV-0033, CTR-CHAT-0009, -0014, -0020, -0026, -0027, CTR-PQV-0003 to -0017, CTR-PQZ-0007,
+  -0008, -0037, CTR-ZTH-0016, -0036, -0042, CTR-GOV-0020, -0025, -0028 to -0030, CTR-DEX-0019, NODE-LANE-0003, -0009, -0012, NODE-JOB-0007, -0011, -0024
 
 **Roles (each one a section of your report; for each, try every rule of section 5 and recovery from state alone):**
 
 a. **A malicious subject, holder or member.** Replays a signed record to another chain, `chainUid`, generation, token,
    session, epoch, vault, kind, purpose or nonce lane; races two entries for one intent; registers another UA's public KEM or
-   PQZ key as its own (PqChat tree: the no-return sets, the lending residual accepted in CTR-CHAT-26); stages a record that no
+   PQZ key as its own (PqChat tree: the no-return sets, the lending residual accepted in CTR-CHAT-0026); stages a record that no
    piece can complete (PqChat tree commit, PqVault batch) so that others cannot move on; floods pending credits, wraps,
    topics or messages to grief a recipient (state gas accepted for open topics); takes the home child slot first (accepted,
-   CTR-CHAT-09 O2); sends a crafted ciphertext to make another holder's client or a verifier decrypt it (ARCH-POS-13).
+   CTR-CHAT-0009 O2); sends a crafted ciphertext to make another holder's client or a verifier decrypt it (ARCH-POS-0013).
 b. **A malicious admin or role holder.** Exceeds a grant's terms (min / max / total / per window / uses / valid until /
    delegable narrower); bypasses `grantDelay`; re-enables a disabled feature; keeps a removed member in `admins`
    (`PqChatRemovedKept`, `PqVaultRemovedKept`); a regulator control (FREEZE, FORCE, DENYLIST) that decrypts, reveals or
-   moves confidential value; a `WHOLE` holder (unbounded by design, CTR-GOV-20: skip); a rescue that moves anything but the
+   moves confidential value; a `WHOLE` holder (unbounded by design, CTR-GOV-0020: skip); a rescue that moves anything but the
    stated asset to the constant.
 c. **A relayer that refuses, delays or reorders.** It may refuse or delay, never forge or alter: try to alter a fee, a
    recipient, a floor or an unbound field; reorder two signed records of one signer into a different outcome (nonce scopes,
    PqChat pieces, PqVault batches, PQZ rollover halves); delay past a deadline to force a refund or a `dead` report; make the
-   node report `dead` while the transaction may still land (NODE-LANE-09, the cancel one nonce ahead); hold back the last
+   node report `dead` while the transaction may still land (NODE-LANE-0009, the cancel one nonce ahead); hold back the last
    piece of a multi-transaction flow. Stop a replica from copying the home's exits (E-2, A-16) or an `msig` author's
-   records (CTR-UA-74, A-1).
+   records (CTR-UA-0074, A-1).
 d. **A lying RPC node, below and above the strict-majority option.** Below it (failover, one endpoint answers): what a lying
    endpoint can make a client sign, show or decrypt (a balance, a KEM key, a recipient, an epoch, a decoy set, a gas quote, a
    finality answer); the rule that a read feeding a decryption uses the majority option with at least three nodes and a
-   discovered node only then (ARCH-POS-15, CLI-RPC-06). Above it (a strict majority of the configured nodes lies): what
+   discovered node only then (ARCH-POS-0015, CLI-RPC-0006). Above it (a strict majority of the configured nodes lies): what
    remains guarded by the contracts alone, and what a client then signs; name every read that feeds a decryption or a key
    choice and say which purpose it runs under. A mix of two endpoints inside one read; a stale head; a forked chain with the
-   same chain id but another `chainUid` (NET-ALL-25). An endpoint that serves an earlier `msig` structure (`msigAt`,
-   `msigStateOf`) or hides an `updateMsig`: what CTR-UA-74 says it can still do, and whether step 6 holds everywhere.
+   same chain id but another `chainUid` (NET-ALL-0025). An endpoint that serves an earlier `msig` structure (`msigAt`,
+   `msigStateOf`) or hides an `updateMsig`: what CTR-UA-0074 says it can still do, and whether step 6 holds everywhere.
 e. **A front-runner.** Front-runs `initialize` on a clone or a deploy at a CREATE2 / CREATE3 address; a registration with other
    `pop` bytes; a DEX fill against a signed floor; a PqChat or PqVault child slot; a PQZ rollover against a debit; a grant
    change against its use; an exit against the lag (complete 17 epochs, each signed, to strand a signed leave or removal:
@@ -187,13 +187,13 @@ g. **The roles added 2026-11-28.** A member who signs one path-less record with 
    device warn and fail closed?); a removed party that reads path-less epochs until the next path commit; a member who
    exceeds `pathRefreshBound` by splitting Adds across commits. A Matrix homeserver or user against `scaas-matrix` (room kinds
    mixed, ephemeral signals forced, a flood); a front-end that signs before the confirm or after a quote that changed
-   (CLI-SDK-36, CLI-PQV-18); a spammer of relayed topic writes against the node's door A at fee 0
-   (NODE-GW-09's bucket and switch). **Pending landing:** a local attacker against the user profiles (rollback, a lowered
+   (CLI-SDK-0036, CLI-PQV-0018); a spammer of relayed topic writes against the node's door A at fee 0
+   (NODE-GW-0009's bucket and switch). **Pending landing:** a local attacker against the user profiles (rollback, a lowered
    KDF cost, a hidden profile's existence, a crafted export; `user-profiles`); text controlled by others against the TUI's
-   review (`scaas-tui`); a caller that reaches a `PqChat` module by a selector not in its ABI (ARCH-POS-29,
+   review (`scaas-tui`); a caller that reaches a `PqChat` module by a selector not in its ABI (ARCH-POS-0029,
    `pqchat-no-fallback`).
 
-**Recovery from state alone** (CTR-CHAT-14, CTR-PQV-10, the PQZ proof path, Zether rollover): for each role, say whether an
+**Recovery from state alone** (CTR-CHAT-0014, CTR-PQV-0010, the PQZ proof path, Zether rollover): for each role, say whether an
 honest party can still recover its balance, keys, sessions or vaults from contract state alone after the attack, with no
 event log and no local list.
 
@@ -221,7 +221,7 @@ event log and no local list.
 **Also accepted for this unit:** section 7 in full; an attack that needs the owner's own keys or the SCaaS testnet's
 operator is out of scope; the SCaaS testnet's RPC exposure is not a finding.
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
@@ -276,5 +276,5 @@ security
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

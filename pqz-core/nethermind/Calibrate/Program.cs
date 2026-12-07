@@ -14,7 +14,7 @@ using Nethermind.Pqz;
 //   Calibrate run <corpus.jsonl> <fresh.jsonl> <ua vectors dir> <out dir> [--n 1000] [--cold 200] [--label L] [--ops 7] [--keys a-b]
 // --ops: only the rows of these ops (comma list; P6-ANON S8 calibrates op 7 alone, the other rows stay as calibrated).
 // --keys a-b: only rows a..b of the sorted row list (after --ops); a > b: no row (fs3 Task 13: slices of one run).
-// Pool rows (L1 plan Task 29, PQP-53): with no --ops or an --ops naming a pool op (8 .. 14), one row per row of the
+// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 14), one row per row of the
 // library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl sharing its (op, id, stmtLen),
 // or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
 // process' peak resident memory over the row's calls (the absolute VmHWM after /proc/self/clear_refs 5, review U-2) and

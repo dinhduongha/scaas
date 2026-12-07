@@ -1,13 +1,13 @@
 #!/bin/sh
 # P6e Task 11, the vectors (plan R4, D9, D13), pqz-ffi's pqz-vectors binary: one job under scripts/capped:
 #   scripts/capped pqz-core/ffi/vectors/run.sh <label> [write]     -> ffi/vectors/runs/<label>-*.txt
-#   PQZL=rust|c ...: the PQZL backend (CTR-PQZ-09) explicitly, alone (as ../run.sh); default: Cargo.toml's
+#   PQZL=rust|c ...: the PQZL backend (CTR-PQZ-0009) explicitly, alone (as ../run.sh); default: Cargo.toml's
 # write: regenerate smartcontracts/vectors/pqz/*.json, then rebuild (the self-test compiles in the REGISTER proofs).
 # Then: pqz-vectors --check (a second generation, byte for byte; every proof and negative input through
 # pqz_precompile, the generic PQZL verifier agreeing), pqz_kat.py --check (independent Python), tamper.py (each
 # checker catches changed leaves), pqz-ffi's tests (selftest_vectors: the compiled-in proofs), pqz-offchain's tests
 # (offchain/), the wasm32 replay (same proof bytes, valid). At a set with a pool (gen_set.has_pool; pqz-pool L1 Task 26,
-# PQP-111) also the pool's rows of smartcontracts/vectors/pqz-pool/<set>/: pqz-pool-vectors --check (every stage
+# PQP-0111) also the pool's rows of smartcontracts/vectors/pqz-pool/<set>/: pqz-pool-vectors --check (every stage
 # regenerated, byte for byte), pqz_kat.py --check --pool (independent Python), the offchain test pool and the wasm32
 # replay's pool section; each one's result line must be present. Exit 1 if any step fails.
 set -u
@@ -70,13 +70,13 @@ step check sh -c "/usr/bin/time -v $TD/release/pqz-vectors --check > $R-check.tx
 step pqz_kat sh -c "/usr/bin/time -f '%M KB' python3 -I ../../smartcontracts/vectors/pqz/pqz_kat.py --check > $R-pqz-kat.txt 2>&1"
 step tamper sh -c "python3 -I vectors/tamper.py > $R-tamper.txt 2>&1"
 step ffi-test sh -c "cargo test --release --offline $BF --features prove,test-hooks -- --test-threads 4 > $R-ffi-test.txt 2>&1"
-# the pool's rows (PQP-111): the stage binary at ffi-test's features (no second pqz-ffi build), its --check, pqz_kat.py's
+# the pool's rows (PQP-0111): the stage binary at ffi-test's features (no second pqz-ffi build), its --check, pqz_kat.py's
 if [ "$POOL" = True ]; then
     step pool-build sh -c "cargo build --release --offline $BF --features prove,test-hooks,pqzh --bin pqz-pool-vectors >> $R-build.txt 2>&1"
     step pool-check sh -c "/usr/bin/time -v $TD/release/pqz-pool-vectors --check > $R-pool-check.txt 2>&1"
     step pool-kat sh -c "python3 -I ../../smartcontracts/vectors/pqz/pqz_kat.py --check --pool $S > $R-pool-kat.txt 2>&1"
 fi
-# pqz-offchain (three-key spec K3-4): the off-chain verifier's entry, its own crate (the plugin's library stays pqz-ffi's);
+# pqz-offchain (three-key spec K3-0004): the off-chain verifier's entry, its own crate (the plugin's library stays pqz-ffi's);
 # its tests read the set's vectors (split inputs, cross-id re-labelling)
 if [ -z "$BF" ]; then OBF=; else OBF="--no-default-features --features pqz-ffi/pqzl-${PQZL:-rust},pqz-ffi/set-$S"; fi
 # its own cargo target (<target>-offchain): pqz-ffi is a path crate with a cdylib, so cargo names its rlib
@@ -94,7 +94,7 @@ tail -1 "$R-tamper.txt"
 grep -h -e "^test result" -e FAILED "$R-ffi-test.txt"
 grep -h -e "^test result" -e FAILED -e "cross_id" "$R-offchain-test.txt"
 tail -1 "$R-wasm.txt"
-# the pool's result lines (pqz-pool L1 Task 26, PQP-111): at a set with a pool each is present, so a step that silently
+# the pool's result lines (pqz-pool L1 Task 26, PQP-0111): at a set with a pool each is present, so a step that silently
 # ran nothing fails here (Fable FP-5)
 if [ "$POOL" = True ]; then
     for x in "pool-check:pqz-pool-vectors --check: $S: " "pool-kat:pqz_kat: " \

@@ -65,7 +65,7 @@ contract TreeHarness is PqGroupTree {
 }
 
 /// The base layer's own rules (review A-6, F-5), apart from PqChat: a group's size at most `TREE_LEAVES_LIMIT` = 1,024
-/// leaf positions (owner R8 2026-11-25, was 256; ARCH-POS-33, owner 2026-11-30: 512 -> 1,024 with the size per group), its
+/// leaf positions (owner R8 2026-11-25, was 256; ARCH-POS-0033, owner 2026-11-30: 512 -> 1,024 with the size per group), its
 /// `used` at most its size, an Add at position `size` refused; and a one-leaf tree's commit root is its leaf's `th`, as
 /// `_treeHash` gives it (was 0). Each with its positive control. **UNAUDITED.**
 contract PqGroupTreeBaseTest is Test {
@@ -99,7 +99,7 @@ contract PqGroupTreeBaseTest is Test {
         h.check(reg, _plain(1, bytes32(0)));
     }
 
-    /// A-6, ARCH-POS-33: `_treeOpen` refuses a size of 2,048 (above the base's 1,024) and `used` above the size (513 in 512,
+    /// A-6, ARCH-POS-0033: `_treeOpen` refuses a size of 2,048 (above the base's 1,024) and `used` above the size (513 in 512,
     /// 1,025 in 1,024); `used` = the size opens (the controls).
     function test_a6_openAboveTheSizeRefused() public {
         vm.expectRevert(_fail(0, 0, 0)); // T_SHAPE
@@ -112,7 +112,7 @@ contract PqGroupTreeBaseTest is Test {
         h.open(reg, 1024, 1024, U, admins);
     }
 
-    /// A-6, ARCH-POS-33: an Add at position `size` of a full tree is `T_LEAF(size)`, at 512 and at 1,024; the same commit
+    /// A-6, ARCH-POS-0033: an Add at position `size` of a full tree is `T_LEAF(size)`, at 512 and at 1,024; the same commit
     /// without it is accepted (the control).
     function test_a6_addAtTheSizeRefused() public {
         uint32[2] memory sizes = [uint32(512), 1024];
@@ -128,7 +128,7 @@ contract PqGroupTreeBaseTest is Test {
         }
     }
 
-    /// ARCH-POS-33: a group of 1,024 walks a path of 10 parents (depth 10, `TREE_DEPTH_LIMIT`): leaf 0's copath children
+    /// ARCH-POS-0033: a group of 1,024 walks a path of 10 parents (depth 10, `TREE_DEPTH_LIMIT`): leaf 0's copath children
     /// at every level hold a live leaf (positions 1, 2, 4, ..., 512), so the walk finds 10 path nodes and 10 targets; 9
     /// node keys are `T_TARGETS(10)`, 10 pass the walk to the root's check (`T_HASH` of the signed 0).
     function test_aDepth10Path() public {
@@ -151,7 +151,7 @@ contract PqGroupTreeBaseTest is Test {
         h.check(reg, d);
     }
 
-    /// ARCH-POS-33: in a group of 1,024 an Add at position 600 of a tree of 600 positions passes the leaf check (the size,
+    /// ARCH-POS-0033: in a group of 1,024 an Add at position 600 of a tree of 600 positions passes the leaf check (the size,
     /// not the base's old 512) and stops at its key (the stub's key hash is not the Add's 0: `T_KEM_KEY`); the same Add at
     /// 512 in a group of 512 is `T_LEAF` (the control).
     function test_addAbove512InAGroupOf1024() public {

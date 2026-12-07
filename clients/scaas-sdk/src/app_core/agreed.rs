@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The agreed app read (CTR-CHAT-23 option d, owner 2026-11-23): an app core asks strict majority (CLI-RPC-05) for the reads it
+//! The agreed app read (CTR-CHAT-0023 option d, owner 2026-11-23): an app core asks strict majority (CLI-RPC-0005) for the reads it
 //! chooses, whatever its chain's list policy; never forced on the list or on another read.
 use super::{AppCore, By};
 use crate::SdkError;
@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 impl AppCore {
     /// [`AppCore::read_app`] as an agreed read: the same complete answer at one block from ⌊n/2⌋ + 1 of the chain's endpoints
-    /// (CLI-RPC-05, with CLI-RPC-06: always a read that feeds a decryption, as `read_app`, T26 B-17). The list needs two endpoints or more and a pinned `chain_uid` (`Argument`);
+    /// (CLI-RPC-0005, with CLI-RPC-0006: always a read that feeds a decryption, as `read_app`, T26 B-17). The list needs two endpoints or more and a pinned `chain_uid` (`Argument`);
     /// no majority is `EndpointNoMajority`.
     pub async fn read_app_agreed(
         self: &Arc<Self>,
@@ -72,7 +72,7 @@ impl AppCore {
     /// The keccak-256 of `contract`'s runtime code on `chain` at the chain profile's final block (`eth_getCode`), `0x` + 64 hex: an app
     /// core's check of a contract it trusts by the code hash its release data pins (pqchat-core's `PqChatStore`, spec
     /// 2026-11-21-avax-polkadot-arweave §5.5 C4); an address without code answers the empty code's hash. Always a read that feeds
-    /// a decryption, as [`AppCore::read_app`] (ARCH-POS-15); `agreed`: the same answer from a strict majority, as
+    /// a decryption, as [`AppCore::read_app`] (ARCH-POS-0015); `agreed`: the same answer from a strict majority, as
     /// [`AppCore::read_app_agreed`].
     pub async fn code_hash_app(
         self: &Arc<Self>,
@@ -103,7 +103,7 @@ impl AppCore {
     }
 
     /// The pair `(chain id, chain_uid)` of `chain`'s chain profile, the one its node list checks every endpoint against
-    /// (CLI-RPC-03: `eth_chainId` and block 0), read from the chain profile alone (no node list needed), so an app core names a
+    /// (CLI-RPC-0003: `eth_chainId` and block 0), read from the chain profile alone (no node list needed), so an app core names a
     /// chain by it without keeping a copy (pqchat-core's `chainstore` and `chain` entries). `ChainUnknown` for no such chain
     /// profile; `Argument` for a chain profile without an EVM chain id.
     pub fn chain_pair(&self, chain: &str) -> Result<(u64, String), SdkError> {

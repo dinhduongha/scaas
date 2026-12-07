@@ -2,7 +2,7 @@
 """PQZ E-S0 parameter spike (P6b): security estimates and per-round Fiat-Shamir soundness.
 
 Run inside SageMath with lattice-estimator (commit 53da598) on PYTHONPATH; run.sh does that in a pinned container
-and its stdout is estimator.txt. Every parameter comes from docs/contracts/pq-zero-knowledge.md (CTR-PQZ-03, -04, section 5)
+and its stdout is estimator.txt. Every parameter comes from docs/contracts/pq-zero-knowledge.md (CTR-PQZ-0003, -0004, section 5)
 or from a derivation printed next to it; docs/research/pqz-parameters-e-s0.md explains each step.
 """
 
@@ -26,9 +26,9 @@ MODELS = {"classical": RC.ADPS16, "quantum": ADPS16(mode="quantum")}
 # takes ~30 min per n = 2048 run, so it runs once (PQZ key, classical) as the record and is skipped elsewhere.
 DENY_ALL = ("arora-gb", "bkw")
 DENY = DENY_ALL + ("bdd_mitm_hybrid",)
-TARGET_BETA = 450  # CTR-PQZ-03 "in block-size terms beta >= 450"
+TARGET_BETA = 450  # CTR-PQZ-0003 "in block-size terms beta >= 450"
 
-# ---- CTR-PQZ-03 -------------------------------------------------------------------------------------------------
+# ---- CTR-PQZ-0003 -------------------------------------------------------------------------------------------------
 d, k = 64, 32
 q = 2**42 - 215
 l = 4
@@ -92,7 +92,7 @@ key = LWEParameters(n=d * k, q=q, Xs=CBD1, Xe=CBD20, m=d * k, tag="PQZ key  pk =
 # u = A^T r + e1 together with the three v rows (16 coefficients each for v_t, v_f, v_a) once pk is replaced by
 # uniform under the key instance: n = 2048, m = 2048 + 48, errors CBD(20).
 enc_u = LWEParameters(n=d * k, q=q, Xs=CBD1, Xe=CBD20, m=d * k + 3 * 16, tag="PQZ enc  (u, v_t, v_f, v_a)")
-# CTR-PQZ-04 approximation: 32 perfect hints on r = 32 secret dimensions removed (checked against DBDD in part 2).
+# CTR-PQZ-0004 approximation: 32 perfect hints on r = 32 secret dimensions removed (checked against DBDD in part 2).
 enc_h = LWEParameters(n=d * k - 32, q=q, Xs=CBD1, Xe=CBD20, m=d * k + 3 * 16, tag="PQZ enc  32 hints (n - 32)")
 lwe_rows = {}
 deny_of = {kyber.tag: (DENY_ALL, DENY_ALL), key.tag: (DENY_ALL, DENY)}
@@ -175,7 +175,7 @@ KAPPA = min(kk for kk, v in chal.items() if v[2] - 1 >= 128)
 ETA, _, LOGC = chal[KAPPA]
 print(f"=> kappa = {KAPPA}, eta = {ETA} (smallest kappa with 2/|C| <= 2^-128)")
 
-# R_TX witness s1 (ring elements of R_q, CTR-PQZ-03 norms): s_f, e_f, r, e1 (32 each), e2_t/f/a (1 each), the 917
+# R_TX witness s1 (ring elements of R_q, CTR-PQZ-0003 norms): s_f, e_f, r, e1 (32 each), e2_t/f/a (1 each), the 917
 # binary digits of the integer rows (15 polys) and the slack bits of 7 exact l2 proofs (7 x 16 bits = 2 polys).
 M1 = 4 * k + 3 + math.ceil(917 / d) + math.ceil(7 * 16 / d)
 ALPHA = sqrt(2 * BETA_S**2 + 2 * BETA_E**2 + 3 * BETA_2**2 + 917 + 7 * 16)

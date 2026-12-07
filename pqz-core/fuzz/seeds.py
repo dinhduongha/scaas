@@ -10,7 +10,7 @@ proof_pqzh.json's 8 (every built (id, M, auditorOn), statements from statement_t
 disclosures of both ids (R0-1, statement_transfer_multi.json `disclosures`), then the files of
 regress/valid/ (valid inputs from outside the vectors, see README.md). <out>/seeds/precompile/: those inputs, the
 self-test inputs (op 6, op 13) and every row of negative.json's rows (input rebuilt by pqz_kat.py's apply_edits); the split transfer
-(three-key spec K3-4, PQZL_SPLIT_ID, which the precompile never serves) goes to the target offchain only:
+(three-key spec K3-0004, PQZL_SPLIT_ID, which the precompile never serves) goes to the target offchain only:
 <out>/honest_split.bin, proof_pqzl_split.json's honest inputs (the set's own file, at every set), and
 <out>/seeds/offchain/: the honest inputs, the honest split inputs and negative.json's split_rows; seeds/mutate/,
 seeds/codec/: one empty edit script per honest input and mode / codec and selector.

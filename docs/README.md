@@ -46,17 +46,17 @@ suite and the confidential layer. The node (`scaas-node`). Clients: signers, wal
 
 - **Kinds.** A token has one of six kinds: `NORMAL` (a plain issuer token), `WRAPPED` (a wrapper of one to eight
   legs, each an ERC-20 or the native coin), the same two with classical Zether, `NORMAL_ZETHER` and
-  `WRAPPED_ZETHER`, and the same two with PQZ, `NORMAL_PQZ` and `WRAPPED_PQZ` ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21)). The confidential kinds are built and unaudited, PQZ on the SCaaS testnet; the
+  `WRAPPED_ZETHER`, and the same two with PQZ, `NORMAL_PQZ` and `WRAPPED_PQZ` ([CTR-TOK-0021](contracts/token-wrappers.md#CTR-TOK-0021)). The confidential kinds are built and unaudited, PQZ on the SCaaS testnet; the
   combined kinds 6 and 7 were dropped ([pq-zero-knowledge.md](contracts/pq-zero-knowledge.md)).
 - **Signing is not a kind.** Every token accepts the same intents from an EOA, a `SmartKeyAccount` (ERC-1271) or a
   Universal Account of any signing kind, post-quantum included, through the UA ledger in the token base
-  ([CTR-UA-18](contracts/accounts.md#CTR-UA-18), [CTR-UA-23](contracts/accounts.md#CTR-UA-23)).
+  ([CTR-UA-0018](contracts/accounts.md#CTR-UA-0018), [CTR-UA-0023](contracts/accounts.md#CTR-UA-0023)).
 - **Features** are chosen at creation and never set later (disableable flags can be cleared): `PAYABLE`, `MINTABLE`,
   `BURNABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE`, and for regulated tokens `FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`;
-  SPECIFIED for build 3zb + 3zc: `BURNER` (only a role holder burns its own units, [CTR-GOV-29](decisions.md#CTR-GOV-29)) and
-  `SUPPLY_CAP_ADJUSTABLE` (wrapped supply caps, [CTR-GOV-30](decisions.md#CTR-GOV-30)).
+  SPECIFIED for build 3zb + 3zc: `BURNER` (only a role holder burns its own units, [CTR-GOV-0029](decisions/CTR-GOV-0029.md)) and
+  `SUPPLY_CAP_ADJUSTABLE` (wrapped supply caps, [CTR-GOV-0030](decisions/CTR-GOV-0030.md)).
 - **Owner.** One owner administers a token, grants roles and may renounce
-  ([CTR-TOK-22](contracts/token-wrappers.md#CTR-TOK-22)). An open factory creates tokens and DEX clones. One governance layer, `GovernanceBase`, holds owner, bits, holders, grants and the delay on every token kind and the DEX; every identity is a UA id, and a UA governs through the chain's `GovernanceRouter` (BUILT on branch `governance`, EVM; [contracts/README.md](contracts/README.md#governance), [CTR-GOV-01](decisions.md#ctr-gov-01--governancebase-on-every-token-kind-and-the-dex)).
+  ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)). An open factory creates tokens and DEX clones. One governance layer, `GovernanceBase`, holds owner, bits, holders, grants and the delay on every token kind and the DEX; every identity is a UA id, and a UA governs through the chain's `GovernanceRouter` (BUILT on branch `governance`, EVM; [contracts/README.md](contracts/README.md#governance), [CTR-GOV-0001](decisions/CTR-GOV-0001.md)).
 
 ## 2. Who it is for
 
@@ -85,7 +85,7 @@ suite and the confidential layer. The node (`scaas-node`). Clients: signers, wal
 | Procurement | Sealed-bid tenders with deposits, commit/reveal and refunds | [contracts/tender.md](contracts/tender.md) |
 | Asset tokenization | Regulated tokens, vesting and streaming, distributions, corporate actions, templates | [contracts/asset-suite.md](contracts/asset-suite.md) |
 | Confidential amounts | Zether: identities visible, amounts and balances hidden; shield, multi-recipient transfer with decoys, unshield; disclosure to an auditor through four openings. PQZ, the post-quantum line, is built and runs on the SCaaS testnet; a public chain needs its lattice precompile. Both are unaudited and on EVM only | [contracts/zether.md](contracts/zether.md), [contracts/pq-zero-knowledge.md](contracts/pq-zero-knowledge.md) |
-| Many chains | Eight families — EVM (in three tiers, [NET-EVM-20](networks/evm.md#NET-EVM-20)), Cosmos, Soroban (Stellar, Pi Network), Move (Aptos, Sui), GRAM, Solana, NEAR, Algorand — with one relaying model; the depth differs per family, see the root [README](../README.md#3-contracts-what-is-built-on-what) | [networks/README.md](networks/README.md) |
+| Many chains | Eight families — EVM (in three tiers, [NET-EVM-0020](networks/evm.md#NET-EVM-0020)), Cosmos, Soroban (Stellar, Pi Network), Move (Aptos, Sui), GRAM, Solana, NEAR, Algorand — with one relaying model; the depth differs per family, see the root [README](../README.md#3-contracts-what-is-built-on-what) | [networks/README.md](networks/README.md) |
 | The node | Job API for server-side clients, a public gateway, finality-gated event feeds, gas breakers, sponsorship policies, an admin API with built-in users or OIDC | [node/README.md](node/README.md) |
 | Relayer mesh | Relayers that share intents with admitted partners or an open gossip network; private chains never leave the admitted set | [node/mesh.md](node/mesh.md), [node/gossip.md](node/gossip.md) |
 | Operations | SLOs, metrics and alerts, FinOps usage reports, incident runbooks, backup and disaster recovery | [node/ops.md](node/ops.md), [node/runbooks.md](node/runbooks.md) |
@@ -119,7 +119,7 @@ See [architecture.md](architecture.md#chain-profiles).
 
 3. **Check the status tags** — every section says whether it is BUILT, SPECIFIED or PLANNED
    ([status tags](#status-tags)). Confidential-amount contracts stay behind their production gate until an
-   AI audit round covers them ([ARCH-POS-14](decisions.md#ARCH-POS-14)). The built code still has some older lines; the component docs mark them **Transitional (BUILT)**.
+   AI audit round covers them ([ARCH-POS-0014](decisions/ARCH-POS-0014.md)). The built code still has some older lines; the component docs mark them **Transitional (BUILT)**.
 4. **Look up why** — every rule links to its entry in [decisions.md](decisions.md), with the reason and the cost of
    getting it wrong.
 5. **Build and test** — `smartcontracts/scripts/{build,test}.sh <family>`; docs check:
@@ -147,8 +147,8 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 |---|---|
 | [architecture.md](architecture.md) | How the parts fit and why: contract layer, node roles, topology, sequence diagrams, trust model |
 | [decisions.md](decisions.md) | The register: every ruling, its old ids, owner flag and rationale; `ARCH-POS` system-wide positions; `CTR-GOV` governance: BUILT on branch `governance` (EVM), the regulated implementations SPECIFIED, other families PLANNED |
-| [review.md](review.md) | How a spec or code review is run: the thirteen dimensions every brief covers, the areas (per layer, cross-layer, cryptography, adversarial), brief and report format ([ARCH-POS-22](review.md#ARCH-POS-22)) |
-| [audit/](audit/README.md) | The pre-freeze AI audit ([ARCH-POS-14](decisions.md#ARCH-POS-14)): the plan, the 35 units and their dimension coverage, the self-contained prompts anyone can rerun on the tag (results and the ledger stay local) |
+| [review.md](review.md) | How a spec or code review is run: the thirteen dimensions every brief covers, the areas (per layer, cross-layer, cryptography, adversarial), brief and report format ([ARCH-POS-0022](review.md#ARCH-POS-0022)) |
+| [audit/](audit/README.md) | The pre-freeze AI audit ([ARCH-POS-0014](decisions/ARCH-POS-0014.md)): the plan, the 35 units and their dimension coverage, the self-contained prompts anyone can rerun on the tag (results and the ledger stay local) |
 
 ### Contracts (`CTR-*`)
 
@@ -210,8 +210,8 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 | [scaas-cli.md](clients/scaas-cli.md) | The command line `scaas` over `scaas-sdk`: one command per SDK call, confirm before signing or submitting, secrets by descriptor or terminal, pinned profiles, JSON output and exit codes (BUILT; user profiles and `SignReview` PLANNED) |
 | [scaas-tui.md](clients/scaas-tui.md) | The terminal front-end over `scaas-sdk`: review before signing, terminal secret handling, endpoints, accessibility (SPECIFIED) |
 | [pqchat-core.md](clients/pqchat-core.md) | The PqChat client core, an app core above `scaas-sdk`: key handles only, PqChat records through the SDK's named entries, the app's Matrix client as its store, recovery from contract state (SPECIFIED) |
-| [pqvault-core.md](clients/pqvault-core.md) | The PqVault client core, an app core above `scaas-sdk`: its API, items typed by one secret table (`Plain` / `Secret` fields), every write signed only after the user's confirm, and the PqVault client rules CLI-PQV-01 to CLI-PQV-12 (BUILT, UNAUDITED) |
-| [QR payloads (spec)](superpowers/specs/2026-11-28-qr-payloads.md) | QR codes in every client through one crate, `scaas-qr`: receive and payment requests, signed operations handed to the party that pays the gas, device links; one typed canonical form and a `scaas:` URI, the split by meaning (info QR, signature parts, pinned bulk), PNG / SVG / APNG / text exports, safety on scan; rules CLI-QR-01 to 08 (SPECIFIED, nothing built) |
+| [pqvault-core.md](clients/pqvault-core.md) | The PqVault client core, an app core above `scaas-sdk`: its API, items typed by one secret table (`Plain` / `Secret` fields), every write signed only after the user's confirm, and the PqVault client rules CLI-PQV-0001 to CLI-PQV-0012 (BUILT, UNAUDITED) |
+| [QR payloads (spec)](superpowers/specs/2026-11-28-qr-payloads.md) | QR codes in every client through one crate, `scaas-qr`: receive and payment requests, signed operations handed to the party that pays the gas, device links; one typed canonical form and a `scaas:` URI, the split by meaning (info QR, signature parts, pinned bulk), PNG / SVG / APNG / text exports, safety on scan; rules CLI-QR-0001 to 0008 (SPECIFIED, nothing built) |
 | [scaas-matrix.md](clients/scaas-matrix.md) | The Matrix client crate for every chat front-end: one client per open user profile, the store key from the profile, private defaults, Matrix rooms and PqChat rooms apart, the PqChat transport over the same client (BUILT; UNAUDITED) |
 | [integration.md](integration.md) | Connecting any ERP or back office |
 | [integration-odoo-example.md](integration-odoo-example.md) | One worked ERP connector (example only) |
@@ -225,7 +225,7 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 
 ## <a id="precedence"></a>8. Precedence
 
-When two sources disagree, the higher one wins ([ARCH-POS-01](decisions.md#ARCH-POS-01)):
+When two sources disagree, the higher one wins ([ARCH-POS-0001](decisions/ARCH-POS-0001.md)):
 
 1. **Owner rulings** — entries of [decisions.md](decisions.md) with `owner: yes`. They override everything below,
    including code that has not caught up.
@@ -253,7 +253,7 @@ from the target, a short **Transitional (BUILT)** paragraph says what runs today
 ## 10. Ids, aliases and history
 
 - Each rule is defined once, at an HTML anchor carrying its id in its component doc; other docs link it
-  (`node/job-api.md#NODE-JOB-04`) and never restate it. Ids are `<AREA>-<TOPIC>-<NN>`, never renumbered.
+  (`node/job-api.md#NODE-JOB-0004`) and never restate it. Ids are `<AREA>-<TOPIC>-<NN>`, never renumbered.
 - Ids used before 2026-10-07 still appear in code comments. They resolve through the alias index at the end of
   [decisions.md](decisions.md#alias-index), or from a shell (old id in, new id, status and link out):
   ```bash

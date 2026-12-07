@@ -404,7 +404,7 @@ pub fn pay_tx(
     tx_data(&inputs, &[auth_new, relay], sender, gas, price, budget)
 }
 
-/// CTR-MTX-26: `[auth::new, meta::relay_pay_meta<T>(account, to, amount, salt, meta, valid_until, relayer, extra, auth,
+/// CTR-MTX-0026: `[auth::new, meta::relay_pay_meta<T>(account, to, amount, salt, meta, valid_until, relayer, extra, auth,
 /// clock)]`; `pay_ref`, `lane`, `nonce` are derived on chain.
 #[allow(clippy::too_many_arguments)]
 pub fn pay_meta_tx(
@@ -455,7 +455,7 @@ pub fn pay_meta_tx(
     tx_data(&inputs, &[auth_new, relay], sender, gas, price, budget)
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 / -27 (spec §6.2, §7.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
 const ORDER_DOMAIN: &[u8] = b"scaas.order.v1";
 
@@ -463,7 +463,7 @@ fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (`meta::meta_pay_id`).
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (`meta::meta_pay_id`).
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
@@ -722,7 +722,7 @@ pub struct FeeObjects {
     pub mandate_tag: Option<Vec<u8>>,
 }
 
-/// CTR-MTX-27: `[auth::new (payment), auth::new (call), (dex::new_order), relayfee::relay_<entry>]`. Inputs 0..2 the
+/// CTR-MTX-0027: `[auth::new (payment), auth::new (call), (dex::new_order), relayfee::relay_<entry>]`. Inputs 0..2 the
 /// payer's `Auth`, 3..5 the call's, 6 the router, 7 the paying account, 8 `to`, 9 `amount`, 10 `valid_until`, 11 `extra`,
 /// 12 the clock, then the entry's own.
 #[allow(clippy::too_many_arguments)]
@@ -902,7 +902,7 @@ fn hex_field(v: &Value, what: &str) -> Result<Vec<u8>> {
 /// names the paying account where the wrapper uses one account for both, and the payment commits to exactly this
 /// call: `pay_ref == ref`, `lane == payLane(ref)`, `nonce == 0`, `relayer == router`. No `op.kind` is `relay_pay`; any other kind is refused.
 /// A plain pay or pay-meta to the router marker is refused: the `RelayFee` object has no `receive`, so the coins would
-/// be stranded (CTR-MTX-27: never pay the marker; the router's open mode pays the submitter instead).
+/// be stranded (CTR-MTX-0027: never pay the marker; the router's open mode pays the submitter instead).
 pub fn entry(package: &Addr, policy: &RelayFeePolicy, op: &MetaOp, o: &Value) -> Result<Entry> {
     let kind = crate::adapter::op_kind(o, &crate::adapter::PAY_KINDS)?;
     if kind != Some("relay_fee") && policy.router == Some(op.to) {
@@ -1090,7 +1090,7 @@ pub fn normalize(
             out["from"] = json!(canon(p.get("from")?)?);
             out["digest"] = json!(b32("digest")?);
         }
-        // CTR-MTX-26 / -27: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
+        // CTR-MTX-0026 / -0027: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
         ("meta", "PaymentMeta") => {
             out["event"] = json!("PaymentMeta");
             out["entry_ref"] = json!(b32("pay_id")?);
@@ -1320,7 +1320,7 @@ impl SuiAdapter {
             .map_err(anyhow::Error::from)
     }
 
-    /// A call: `build`'s fail over, any other is endpoint 0's (F3). ARCH-POS-15 (CLI-RPC-04, scaas-rpc T20b): endpoint 0,
+    /// A call: `build`'s fail over, any other is endpoint 0's (F3). ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T20b): endpoint 0,
     /// then each next endpoint of this network (`sui_getChainIdentifier` equal to the first endpoint's) not behind the
     /// checkpoint endpoint 0 last showed. An error answer is endpoint 0's to classify as before, a later endpoint's no verdict
     /// (the next is asked); every endpoint failing is a transport error without a later endpoint's error text; what a
@@ -1795,7 +1795,7 @@ impl ChainAdapter for SuiAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -2318,7 +2318,7 @@ mod tests {
             .contains("lane_journal"));
     }
 
-    // ---------------------------------------------------------------- CTR-MTX-26 / -27 (spec §6.2, §7.2)
+    // ---------------------------------------------------------------- CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
     /// The Move suite's vectors (`smartcontracts/move/sui/tests/vectors.move`, `gen_vectors.py`): the first `x"…"` or
     /// `@0x…` of `public fun <name>()`. Only ed25519 (deterministic) signatures are read.
@@ -3123,7 +3123,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T20b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T20b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -3209,7 +3209,7 @@ mod tests {
         );
     }
 
-    /// ARCH-POS-15: `build`'s reads (the account's version, the gas price and coin, the dry run) fail over: endpoint 0 down,
+    /// ARCH-POS-0015: `build`'s reads (the account's version, the gas price and coin, the dry run) fail over: endpoint 0 down,
     /// endpoint 1 builds. A dry run refused there is no verdict (FAILOVER_ANSWER, requeued); the same on endpoint 0 is the
     /// job's. The lane journal's status read and its re-send inside `build` stay endpoint 0's.
     #[tokio::test]
@@ -3284,7 +3284,7 @@ mod tests {
         assert!(a.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at checkpoint 20 (or its head there), endpoint 1, at checkpoint 9, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn sui_a_mined_status_and_the_head_raise_the_floor() {
@@ -3317,7 +3317,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (here its chain identifier unreadable) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (here its chain identifier unreadable) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn sui_endpoint_0_of_another_network_answers_no_read() {

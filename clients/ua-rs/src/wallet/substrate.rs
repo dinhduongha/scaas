@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Polkadot sr25519 (ua-rs-native spec §7; CLI-SGN-53, CLI-UAL-46): the `substrate-bip39` mini-secret from the BIP-39 entropy and
+//! Polkadot sr25519 (ua-rs-native spec §7; CLI-SGN-0053, CLI-UAL-0046): the `substrate-bip39` mini-secret from the BIP-39 entropy and
 //! the passphrase as given (computed at open, kept in the arena), schnorrkel 0.11's Ed25519-mode expansion (the bare account),
 //! the junction path grammar and chain codes of `sp-core` / polkadot.js with the refusals of §7.3, SS58, and signing with context
 //! `substrate` over a one-shot RNG fed by `os_aux()`: an OS-RNG failure is `Error::Rng`, never a panic inside merlin, and every

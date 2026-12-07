@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The circuit-cache-file provider's file of this build's set (the pool circuit cache, owner 2026-12-07; `src/pool/circuit_cache.rs`): every pool
 //! variant's cached circuit in `circuit_cache::serialise`'s bytes, written to `<out>`, its keccak256 and size printed (the pin
-//! `circuit_cache::FILE_DIGEST` takes). Generated, never committed (ARCH-POS-27):
+//! `circuit_cache::FILE_DIGEST` takes). Generated, never committed (ARCH-POS-0027):
 //!   cargo run --release --features set-<set> --bin pool_circuit_file -- <out>
 //! UNAUDITED.
 

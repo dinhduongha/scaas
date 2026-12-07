@@ -87,7 +87,7 @@ pub struct MetaRef {
     /// The subject's nonce is `mtxNonce(address, batch)` (`SmartKeyAccount`, `IMetaTxAddress`); else `mtxNonce(bytes32, batch)`
     /// (tokens, the router, the mandate wallets: one nonce map on ids, ua-mtx-merge plan T14).
     pub addr_nonce: bool,
-    /// A router op's `target` (G1, CTR-GOV-33): a derived subject's nonce is `mtxNonceFor(target, from, batch)` on the router,
+    /// A router op's `target` (G1, CTR-GOV-0033): a derived subject's nonce is `mtxNonceFor(target, from, batch)` on the router,
     /// keyed by the registry the router checks it on; `None` elsewhere and for a router's `UACancelNonce` (no target).
     pub gov_target: Option<Address>,
 }
@@ -271,7 +271,7 @@ struct Sent {
     reserve: u128,
 }
 
-/// T21 L81 (owner O7): the EVM lane's `call` share: a cache part (NODE-JOB-29), the lane's own or a producer's named job.
+/// T21 L81 (owner O7): the EVM lane's `call` share: a cache part (NODE-JOB-0029), the lane's own or a producer's named job.
 fn in_call_share(w: &Work) -> bool {
     use alloy::sol_types::SolCall;
     w.meta.is_none()
@@ -279,10 +279,10 @@ fn in_call_share(w: &Work) -> bool {
 }
 
 /// T21 L63b (owner O8, 2026-11-16): the node store's namespace of the lane's own jobs, the ML-DSA cache parts it sends for a
-/// `register` (NODE-JOB-29): each has a journal row of its own, so after a restart the lane tracks and bumps its nonce.
+/// `register` (NODE-JOB-0029): each has a journal row of its own, so after a restart the lane tracks and bumps its nonce.
 pub const OWN_NAMESPACE: &str = "~node";
 
-/// NODE-JOB-29: a cache part whose simulation reads "over the 2^24 regular gas of a transaction or the RPC gas cap" this many times
+/// NODE-JOB-0029: a cache part whose simulation reads "over the 2^24 regular gas of a transaction or the RPC gas cap" this many times
 /// in a row is taken as the chain's limit (Nethermind answers EIP-7825's cap with the RPC cap's words): the registration is `dead`.
 pub const PART_CAP_WAITS: u32 = 3;
 
@@ -290,7 +290,7 @@ pub const PART_CAP_WAITS: u32 = 3;
 const CALL_SHARE_SPENT: &str = "the call share of this hour's gas budget is spent (breaker.call_budget_pct; the parts in flight count at \
     their gas limit x max fee)";
 
-/// CTR-MTX-86, one rule on every family (the EVM lanes here, the other adapters' `step_once`): a job carrying `receiver_fee`
+/// CTR-MTX-0086, one rule on every family (the EVM lanes here, the other adapters' `step_once`): a job carrying `receiver_fee`
 /// (the old name) or `payee_fee` is refused by name, never relayed without the payee's fee authorization. The node builds no
 /// payee fee: it goes as the named EVM entry `mtxPayWithPayeeFee` (an `op`); the other families have no such entry.
 pub fn refuse_payee_fee_fields(job: &Job) -> Result<()> {
@@ -305,14 +305,14 @@ pub fn refuse_payee_fee_fields(job: &Job) -> Result<()> {
     Ok(())
 }
 
-/// One job, one `Work` (job-api.md): a named `op`, or a transfer struct. NODE-LANE-10 (R84): the unbound `relayer` /
+/// One job, one `Work` (job-api.md): a named `op`, or a transfer struct. NODE-LANE-0010 (R84): the unbound `relayer` /
 /// `feeRecipient` are normalized here (`fee_recipient` = `[[chains]] fee_recipient`), never relayed as the job carries them.
 /// The dedup key is the typed digest of what is built here (`guard::fill_digest`), never the job's `digest` field.
 pub fn work_from_job(job: &Job, fee_recipient: Option<Address>) -> Result<Work> {
     work_from_job_with(job, fee_recipient, &crate::service::Types::default())
 }
 
-/// [`work_from_job`] with the chain's services (`Guard::work`): a `service` job (proposed NODE-JOB-25) is built only here.
+/// [`work_from_job`] with the chain's services (`Guard::work`): a `service` job (proposed NODE-JOB-0025) is built only here.
 pub fn work_from_job_with(
     job: &Job,
     fee_recipient: Option<Address>,
@@ -347,7 +347,7 @@ pub fn work_from_job_with(
         return ua_work(job, fee_recipient);
     }
     if job.metatx.is_some() {
-        // R43 / CTR-MTX-30: an address `MetaTransfer` names the token's `mtxExecuteTransfer(MetaTransfer, bytes)` (or the address
+        // R43 / CTR-MTX-0030: an address `MetaTransfer` names the token's `mtxExecuteTransfer(MetaTransfer, bytes)` (or the address
         // `mtxPayMeta`), which no token has left; refused by name, never relayed to a revert (legacy/ua-mtx-merge/submit.rs)
         anyhow::bail!("OP_KIND_MISMATCH: a metatx job's MetaTransfer names the address mtxExecuteTransfer, no token entry since the \
             merged entries: send ua_metatx with m (UAMetaTransfer, from / to bytes32 ids) and auth (UASig)");
@@ -413,7 +413,7 @@ fn op_work(
 }
 
 /// `(work, a ua* entry)`, one [`Op::parse`]: the job path and the gateway.
-/// CTR-CHAT-27: the tree entry `data` calls on `PqChat` (`commit` and its pieces, `addWraps`), from the node's rows.
+/// CTR-CHAT-0027: the tree entry `data` calls on `PqChat` (`commit` and its pieces, `addWraps`), from the node's rows.
 fn tree_entry(data: &[u8]) -> Option<&'static str> {
     const TREE: [&str; 5] = [
         "commit",
@@ -503,7 +503,7 @@ fn work_of_op_with(
     ))
 }
 
-/// A `ua_metatx` struct job (job-api.md, CTR-UA-26, CTR-MTX-30): `{token, m, auth}`, relayed as `mtxExecuteTransfer` of the
+/// A `ua_metatx` struct job (job-api.md, CTR-UA-0026, CTR-MTX-0030): `{token, m, auth}`, relayed as `mtxExecuteTransfer` of the
 /// normalized struct on ids (pay-meta-tax O12: the generic path, any `entryRef`, no metadata); `auth` the `UASig` object. A
 /// pay with its `PayMeta` is the named entry `mtxPay` (`{op}`, spec §7.1): the old `salt` + hex `meta` form is refused
 /// `HEX_ARGS_REFUSED` (`legacy/ua-mtx-merge/3e/submit.rs`). A native `from` and `to` run at `registry() == 0` (R9); a derived
@@ -585,19 +585,19 @@ pub struct Submitter {
     breaker: Arc<Mutex<Breaker>>,
     sampled: Option<Instant>,
     tripped: Option<&'static str>,
-    /// PAY-FIX2, NODE-GW-07, NODE-JOB-20: checked before every simulation.
+    /// PAY-FIX2, NODE-GW-0007, NODE-JOB-0020: checked before every simulation.
     guard: Guard,
     /// Fable recheck 4 R4-1: [`Chain::failover_answers`] when the job in hand started ([`Submitter::submit`]); [`Submitter::fail`]
     /// requeues when it moved.
     failover_mark: u64,
     /// T21 L63b: the node store and this lane's label in it, the journal of the lane's own jobs ([`OWN_NAMESPACE`]); `None`: none.
     journal: Option<(Store, String)>,
-    /// NODE-JOB-29: [`guard::rpc_cap`] refusals in a row per cache part (its call key), bounded by [`PART_CAP_WAITS`].
+    /// NODE-JOB-0029: [`guard::rpc_cap`] refusals in a row per cache part (its call key), bounded by [`PART_CAP_WAITS`].
     cap_waits: HashMap<B256, u32>,
     /// A-2 of the TreeKEM T4-T9 review: tree commit jobs tracked after a restart, never re-signed from their payload (their
     /// transaction may be a part of the set): their receipt or gap-fill puts them back in the queue, never a verdict.
     tree_orphans: std::collections::HashSet<i64>,
-    /// cx B-1 (NODE-JOB-22): PQZ debits tracked after a restart without a verdict to re-sign with, and the verdict's reason:
+    /// cx B-1 (NODE-JOB-0022): PQZ debits tracked after a restart without a verdict to re-sign with, and the verdict's reason:
     /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`.
     pqz_orphans: HashMap<i64, String>,
 }
@@ -631,9 +631,9 @@ impl Submitter {
                 Some(node_id.clone()),
             )
             .await?;
-        // NODE-GW-07: a lane of a chain whose block 0 does not derive the configured chain_uid (NET-ALL-22) never starts.
+        // NODE-GW-0007: a lane of a chain whose block 0 does not derive the configured chain_uid (NET-ALL-0022) never starts.
         let uid = chain.uid().await?;
-        // NET-ALL-25 over the resolved word: an `evm` lane starts here, never through an adapter's `start_check` (review E-1)
+        // NET-ALL-0025 over the resolved word: an `evm` lane starts here, never through an adapter's `start_check` (review E-1)
         crate::config::check_resolved_pair(&cfg.chain_key(), cfg.evm_chain_number, uid)?;
         let pending = chain.pending_nonce().await?;
         let jobs: Vec<Inflight> = nc
@@ -663,7 +663,7 @@ impl Submitter {
                 .collect(),
         );
         let guard = Guard::new(&cfg, Arc::new(tokens))?;
-        // proposed NODE-JOB-25: a configured service whose entries or domain are not the contract's stops the lane
+        // proposed NODE-JOB-0025: a configured service whose entries or domain are not the contract's stops the lane
         guard.load_services(&chain).await?;
         let mut me = Self {
             chain,
@@ -980,7 +980,7 @@ impl Submitter {
         Ok(())
     }
 
-    /// The guard first (PAY-FIX2, NODE-GW-07: before any read of the target, simulation or signature), then the typed
+    /// The guard first (PAY-FIX2, NODE-GW-0007: before any read of the target, simulation or signature), then the typed
     /// digest, computed here; G2: a digest or the same bytes with a live transaction on another path (another lane, the
     /// gateway) is not signed twice.
     pub async fn submit(&mut self, w: Work) {
@@ -1098,14 +1098,14 @@ impl Submitter {
             },
         };
         let guard = self.digests.with_hold(guard, hold);
-        // CTR-CHAT-27 (plan T4, fable-r3-6, C37): a tree commit's whole set, or a tree piece on its own
+        // CTR-CHAT-0027 (plan T4, fable-r3-6, C37): a tree commit's whole set, or a tree piece on its own
         if let Some(entry) = tree_entry(&w.data) {
             return self.tree(w, guard, entry).await;
         }
         self.send(w, guard).await
     }
 
-    /// CTR-CHAT-27 (spec 2026-11-23-pqchat-treekem §8, §15; C37; plan T4): a `commit` job is a tree commit's whole set, checked
+    /// CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §8, §15; C37; plan T4): a `commit` job is a tree commit's whole set, checked
     /// whole ([`crate::tree_set::whole`]) and sent in C37's order; a piece on its own is relayed only when it completes its
     /// stored record ([`crate::tree_set::piece`]). Every refusal before a send is named and sends nothing.
     async fn tree(&mut self, w: Work, guard: Option<InflightGuard>, entry: &'static str) {
@@ -1170,7 +1170,7 @@ impl Submitter {
                 }
             }
             Step::Wait(why) => self.requeue(&w, sending(why)).await,
-            // ARCH-POS-33: a list of more than one page is no part of `commit`'s calldata: the record alone first
+            // ARCH-POS-0033: a list of more than one page is no part of `commit`'s calldata: the record alone first
             Step::Record => {
                 let why = format!("its list of {} entries goes by pages", s.cts);
                 self.tree_record(&w, &s, why).await
@@ -1397,7 +1397,7 @@ impl Submitter {
             SimError::Revert(_) if fin => Ok(false),
             SimError::Revert(e) | SimError::Transport(e) => Err(e),
         };
-        // ARCH-POS-33: `pathListOf` answers the landed pages, in order: their count
+        // ARCH-POS-0033: `pathListOf` answers the landed pages, in order: their count
         if cts > 0 {
             l.pages = match rd!(pathListOfCall { epochId: eid }) {
                 Ok(v) => crate::tree_set::pages_of(v.ctTargets.len()),
@@ -1459,7 +1459,7 @@ impl Submitter {
                             todo.push(hi);
                             todo.push(lo);
                         }
-                        // A-3 (NODE-JOB-29's rule): a piece over this lane's own cap, or the RPC's (bounded), waits: another
+                        // A-3 (NODE-JOB-0029's rule): a piece over this lane's own cap, or the RPC's (bounded), waits: another
                         // sender may land it; only the chain's own limit refuses the set
                         None if guard::lane_cap(&r) => {
                             let key = p.call_key();
@@ -1516,12 +1516,12 @@ impl Submitter {
         .await
         {
             Ok(g) => g,
-            // NODE-JOB-29: an ML-DSA registration on a registry without the precompile needs its cache parts first
+            // NODE-JOB-0029: an ML-DSA registration on a registry without the precompile needs its cache parts first
             Err(SimError::Revert(reason)) if reason.starts_with("UAKeyNotCached") => {
                 if let (None, Some((kind, pk))) = (&w.meta, guard::mldsa_register(&w.data)) {
                     return self.cache_parts(w, kind, pk, reason).await;
                 }
-                // NODE-JOB-29 (CTR-UA-65): through a later generation, the parts belong in the holding generation; the job waits
+                // NODE-JOB-0029 (CTR-UA-0065): through a later generation, the parts belong in the holding generation; the job waits
                 let at = self.cache_holder(&reason).await;
                 return self
                     .requeue(
@@ -1541,7 +1541,7 @@ impl Submitter {
         self.dispatch(w, guard, gas, None).await;
     }
 
-    /// NODE-JOB-29 (CTR-UA-65): the generation whose cache a `UAKeyNotCached(ua)` waits for: `holderOf(ua)` through the line's
+    /// NODE-JOB-0029 (CTR-UA-0065): the generation whose cache a `UAKeyNotCached(ua)` waits for: `holderOf(ua)` through the line's
     /// newest generation; unread, "the holding generation".
     async fn cache_holder(&self, reason: &str) -> String {
         let ua = reason
@@ -1564,8 +1564,8 @@ impl Submitter {
         }
     }
 
-    /// NODE-JOB-29: the `register` of an ML-DSA key whose simulation reverted `UAKeyNotCached` (the registry reverts it only when
-    /// its verifier of the kind has no precompile, CTR-UA-23). Each part `expandedKeyOf` shows missing is sent as the node's own
+    /// NODE-JOB-0029: the `register` of an ML-DSA key whose simulation reverted `UAKeyNotCached` (the registry reverts it only when
+    /// its verifier of the kind has no precompile, CTR-UA-0023). Each part `expandedKeyOf` shows missing is sent as the node's own
     /// `cacheExpandedKey` job (named fields, explicit gas, once node-wide while in flight); the `register` waits `queued` under
     /// `UA_KEY_NOT_CACHED` and is sent only once its simulation passes, i.e. after every part landed. A part the chain refuses
     /// (it can never land) makes the registration `dead` by name.
@@ -1666,8 +1666,8 @@ impl Submitter {
                     return self.fail(&w, format!("{}: part {part} refused: {}: {PART_CAP_WAITS} simulations in a row over the 2^24 \
                         regular gas of a transaction or the RPC gas cap ({r}); {reason}", guard::UA_KEY_NOT_CACHED, guard::TX_EXCEEDS_CHAIN_LIMIT)).await;
                 }
-                // owner O8: anyone may still send the part; NODE-JOB-24's precedent (`PROOF_STORE_OVER_LANE_CAP`)
-                // CTR-UA-65: the holding generation refuses the cache (its verifier has a precompile): never completes
+                // owner O8: anyone may still send the part; NODE-JOB-0024's precedent (`PROOF_STORE_OVER_LANE_CAP`)
+                // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): never completes
                 Err(SimError::Revert(r)) if r.starts_with("UAKeyCache") => {
                     return self
                         .fail(
@@ -2134,7 +2134,7 @@ impl Submitter {
             .fold(0, u128::saturating_add)
     }
 
-    /// NODE-LANE-24: a slot below `max_inflight` is free.
+    /// NODE-LANE-0024: a slot below `max_inflight` is free.
     fn room(&self) -> bool {
         self.inflight.len() < self.cfg.max_inflight
     }
@@ -2435,7 +2435,7 @@ impl Submitter {
                     );
                     return self.requeue(&w, why).await;
                 }
-                // NODE-JOB-29: an ML-DSA registration that reverted for its cache (a part dropped by a reorg) waits for the parts
+                // NODE-JOB-0029: an ML-DSA registration that reverted for its cache (a part dropped by a reorg) waits for the parts
                 // T21 batch G: unread, or passing now (mined before its last part), it may still land: back in the queue too
                 if guard::mldsa_register(&w.data).is_some() {
                     let why = match self.chain.simulate(w.to, w.data.clone()).await {
@@ -2453,7 +2453,7 @@ impl Submitter {
                             .await;
                     }
                 }
-                // Review Focus 5 (CTR-UA-68, N13): a registry-checked job whose check starved at the gas it was sent with
+                // Review Focus 5 (CTR-UA-0068, N13): a registry-checked job whose check starved at the gas it was sent with
                 // (`UAVerifyGas` replayed at that limit): its nonce is unspent and a resend with a fresh estimate may land, so it
                 // waits, never `reverted`; unread, it may land too
                 let registry_checked = w
@@ -2500,7 +2500,7 @@ impl Submitter {
             }
         };
         for job in jobs {
-            // NODE-LANE-24: the lane is full; the rest stays queued, unclaimed
+            // NODE-LANE-0024: the lane is full; the rest stays queued, unclaimed
             if !self.room() {
                 break;
             }
@@ -2551,7 +2551,7 @@ pub async fn run(mut s: Submitter, mut rx: mpsc::Receiver<Work>, poll: Duration)
                 s.submit(w).await;
             }
         }
-        // NODE-LANE-24: a full lane takes no gateway work either (it waits in the channel)
+        // NODE-LANE-0024: a full lane takes no gateway work either (it waits in the channel)
         let accepting = accepting && s.room();
         s.track().await;
         tokio::select! {
@@ -2577,7 +2577,7 @@ pub(crate) mod tests {
     use crate::abi::{IToken, MetaTransfer, UAMetaTransfer};
     use crate::adapter::tests::{fake_external_pull, Fake, Shared};
 
-    /// Proposed NODE-JOB-25: a service pull's `UAMetaTransactionExecuted` names the service as relayer (it called the token);
+    /// Proposed NODE-JOB-0025: a service pull's `UAMetaTransactionExecuted` names the service as relayer (it called the token);
     /// any other meta-transaction is ours only from this lane.
     #[test]
     fn a_service_pull_lands_with_the_service_as_relayer() {
@@ -2698,21 +2698,21 @@ pub(crate) mod tests {
         stmt_fee: Option<u64>,
         /// The statement views revert (the token refuses the op).
         stmt_revert: bool,
-        /// NODE-JOB-28: `pqzVerifyConfig()`'s `pqzOwnKey` and `pqzOpening` (the key class, CTR-PQZ-37).
+        /// NODE-JOB-0028: `pqzVerifyConfig()`'s `pqzOwnKey` and `pqzOpening` (the key class, CTR-PQZ-0037).
         pqz_own_key: bool,
         pqz_opening: bool,
-        /// NODE-JOB-28: `pqzScopedKeyOf` answers no record (the auditor has no key of the token's scope).
+        /// NODE-JOB-0028: `pqzScopedKeyOf` answers no record (the auditor has no key of the token's scope).
         scoped_none: bool,
         /// The scopes `pqzScopedKeyOf` / `pqzScopedKeyLatest` / `pqzScopedKeyAt` were asked for, in order.
         scopes_asked: Vec<Address>,
-        /// NODE-JOB-29: a registry whose ML-DSA verifiers have no precompile, with these cache parts stored (`expandedKeyOf`):
+        /// NODE-JOB-0029: a registry whose ML-DSA verifiers have no precompile, with these cache parts stored (`expandedKeyOf`):
         /// `register` reverts `UAKeyNotCached` until its kind's parts are all stored. `None`: the precompile path (no cache).
         ek: Option<[bool; 3]>,
         /// `cacheExpandedKey` reverts (the chain refuses the part).
         ek_refuse: bool,
-        /// CTR-UA-65: `cacheExpandedKey` reverts `UAKeyCache(kind)` (the holding generation's verifier has a precompile).
+        /// CTR-UA-0065: `cacheExpandedKey` reverts `UAKeyCache(kind)` (the holding generation's verifier has a precompile).
         ek_uncacheable: bool,
-        /// CTR-UA-65: `holderOf(ua)` answers `(holder, 0x0131, 0)` (`None`: it reverts).
+        /// CTR-UA-0065: `holderOf(ua)` answers `(holder, 0x0131, 0)` (`None`: it reverts).
         holder: Option<Address>,
         /// `eth_feeHistory` fails (a transport error): no fee, nothing signed.
         fees_down: bool,
@@ -2732,7 +2732,7 @@ pub(crate) mod tests {
         /// The whole commit (any ciphertext in it) estimates above 2^24: it does not fit one transaction.
         whole_over: bool,
         record: bool,
-        /// the list's pages landed (ARCH-POS-33)
+        /// the list's pages landed (ARCH-POS-0033)
         pages: usize,
         keys: bool,
         cts: Vec<bool>,
@@ -2939,7 +2939,7 @@ pub(crate) mod tests {
                     let data = crate::abi::IPqChatErrors::PqChatNonceUsed { scope: B256::ZERO, nonce: 0 }.abi_encode();
                     Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
                 }
-                // ARCH-POS-33: `commit` takes its list inline as one page only (the contract's `PqChatPathList`)
+                // ARCH-POS-0033: `commit` takes its list inline as one page only (the contract's `PqChatPathList`)
                 "eth_estimateGas" if e.tree.is_some() && {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
                     tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, a)| {
@@ -3158,7 +3158,7 @@ pub(crate) mod tests {
                         Err(err(3, "execution reverted", Some("0x".into()))) // no address view on a token
                     } else {
                         match e.sim {
-                            // NODE-JOB-29 / Review Focus 5: a registry check through a later generation, an uncached key; a starved check
+                            // NODE-JOB-0029 / Review Focus 5: a registry check through a later generation, an uncached key; a starved check
                             Some("not_cached") => {
                                 let data = crate::abi::IUARegistry::UAKeyNotCached { ua: B256::repeat_byte(0xab) };
                                 Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
@@ -3345,7 +3345,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// Review E-1 (NET-ALL-25, NODE-GW-07): an `evm` lane resolves its word in `Submitter::start_with`, never through an
+    /// Review E-1 (NET-ALL-0025, NODE-GW-0007): an `evm` lane resolves its word in `Submitter::start_with`, never through an
     /// adapter's `start_check`, so the pair check runs there too. A profile without `chain_uid` on the SCaaS testnet's genesis
     /// under another chain id is `CHAIN_UID_PRIVATE` and the lane does not start; the same genesis under 22779 starts.
     #[tokio::test]
@@ -3428,7 +3428,7 @@ pub(crate) mod tests {
         (s, rpc, o, set)
     }
 
-    /// Plan T8 (CTR-CHAT-27, C37 at the submit level, a fake chain): a tree commit job whose whole set does not fit one
+    /// Plan T8 (CTR-CHAT-0027, C37 at the submit level, a fake chain): a tree commit job whose whole set does not fit one
     /// transaction goes as the record alone, then the list, then the node keys, then the other ciphertexts and wraps, then
     /// the held ciphertext alone, each only once the state shows the one before; then `consumed`, nothing `dead`. Control:
     /// the same job that fits goes whole, one transaction.
@@ -3527,7 +3527,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// ARCH-POS-33 at the submit level (a fake chain that refuses an inline list over one page, as the contract): a set of
+    /// ARCH-POS-0033 at the submit level (a fake chain that refuses an inline list over one page, as the contract): a set of
     /// three list pages goes as the record alone (whether or not the whole would fit: never the whole commit), then pages 0,
     /// 1, 2 in order, each alone once the one before is in state (the fake asserts each lands in order), then the node keys,
     /// the ciphertexts and wraps, the held ciphertext last; `consumed`. With another sender landing each page first (A-1): no
@@ -3789,7 +3789,7 @@ pub(crate) mod tests {
             .collect()
     }
 
-    /// NODE-LANE-24 (chains-arweave T3): a lane keeps at most `max_inflight` transactions in flight; a job beyond it stays
+    /// NODE-LANE-0024 (chains-arweave T3): a lane keeps at most `max_inflight` transactions in flight; a job beyond it stays
     /// queued, unclaimed; a receipt frees the slot. Control: the default (16) takes both jobs of one poll.
     #[tokio::test]
     async fn a_lane_keeps_at_most_max_inflight_in_flight() {
@@ -4029,7 +4029,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// Fable E N-1 (NODE-LANE-09, one rule on every chain): the generic lane runner of a Hedera chain classifies a refused
+    /// Fable E N-1 (NODE-LANE-0009, one rule on every chain): the generic lane runner of a Hedera chain classifies a refused
     /// simulation with the `Submitter`'s one classifier: `Frozen` is `REGULATED_REFUSED`, back in the queue, never `dead`; a spent
     /// subject nonce `consumed`; a revert of no class stays `dead`; nothing is sent.
     #[tokio::test]
@@ -4431,7 +4431,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// Set-auditor (spec §8, CTR-GOV-31): a bit-32 confirm sent before its proposal's `eta` (`AuditorNotReady(eta)`) is
+    /// Set-auditor (spec §8, CTR-GOV-0031): a bit-32 confirm sent before its proposal's `eta` (`AuditorNotReady(eta)`) is
     /// `AUDITOR_NOT_READY`, back in the queue (the clock lifts it); every other auditor refusal of the job's own op is `dead` by
     /// name (the struct, the consent or the state is wrong, no wait changes it). Both router rows, vector jobs.
     #[tokio::test]
@@ -4839,7 +4839,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// PAY-FIX2 / NODE-GW-07 / MT-8, wired into the submitter: refusals come before any simulation or signature.
+    /// PAY-FIX2 / NODE-GW-0007 / MT-8, wired into the submitter: refusals come before any simulation or signature.
     #[tokio::test]
     async fn the_guard_runs_before_simulation_and_signing() {
         let run = |e: Evm, jobs: Vec<Value>, dex: Option<Address>| async move {
@@ -5112,7 +5112,7 @@ pub(crate) mod tests {
         assert!(!set.contains(&want), "released on a transient error");
     }
 
-    /// NODE-LANE-10 for every origin (review T2 I1): an outbox job's unbound `feeRecipient`/`relayer` never reach the
+    /// NODE-LANE-0010 for every origin (review T2 I1): an outbox job's unbound `feeRecipient`/`relayer` never reach the
     /// chain as the job carries them; payee fee is refused, not dropped (m5); the in-flight key is the token's
     /// digest, never the job's `digest` (m6).
     #[tokio::test]
@@ -5163,7 +5163,7 @@ pub(crate) mod tests {
             e.starts_with("PAYEE_FEE_REFUSED"),
             "payee fee is not built: {e}"
         );
-        // owner 2026-11-12 (CTR-MTX-86): the old field name is refused by name, whichever field the job also carries
+        // owner 2026-11-12 (CTR-MTX-0086): the old field name is refused by name, whichever field the job also carries
         for keep in [true, false] {
             let mut old = if keep { rf.clone() } else { raw(&t) };
             old["receiver_fee"] = rf["payee_fee"].clone();
@@ -5407,7 +5407,7 @@ pub(crate) mod tests {
                 let (env, mut args, sig) = op_from_calldata(row, &w.data);
                 let off: &[&str] = match row.name {
                     "ZetherRollOver" | "ZetherSetRollOverMode" => &["accSeq", "modeNonce"],
-                    "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-41: the token reads them
+                    "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-0041: the token reads them
                     _ => &[],
                 };
                 for k in off {
@@ -5448,11 +5448,11 @@ pub(crate) mod tests {
         // plan T34 added the router's eight regulated control rows to typed_ops.json (97 -> 105); pay-meta-tax T41: -> 110
         // (UAPayWithTax's three domains, the router's two tax ops); group 3f T46 / T47: -> 113, the router's three verifier ops
         // group 3h T61: -> 114, the router's `UASetProofStore`; group 3l: -> 116, the router's two wrap-limit ops
-        // round 3r (CTR-GOV-23): -> 127, the router's eleven admin rows; round 3s: -> 130, the router's three list / enable rows
+        // round 3r (CTR-GOV-0023): -> 127, the router's eleven admin rows; round 3s: -> 130, the router's three list / enable rows
         // round 3t: -> 131, the router's `UASetVerifierFee`; owner 2026-11-12: -> 132, the router's `UACreateInstance`
-        // the three-key model (CTR-PQZ-41): -> 133, `PqzRollOver`; round 3zc (CTR-GOV-30): -> 135, the router's
-        // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-31): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
-        // CTR-GOV-33 Change: -> 138, the router's `UACancelNonceFor`
+        // the three-key model (CTR-PQZ-0041): -> 133, `PqzRollOver`; round 3zc (CTR-GOV-0030): -> 135, the router's
+        // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
+        // CTR-GOV-0033 Change: -> 138, the router's `UACancelNonceFor`
         assert_eq!(
             n, 138,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
@@ -5936,7 +5936,7 @@ pub(crate) mod tests {
             ("dead", 0),
             "{r:?}"
         );
-        // ARCH-POS-33 (owner 2026-11-30): a settlement job draws at most `DEX_SETTLE_STATE_GAS` of state gas beyond the
+        // ARCH-POS-0033 (owner 2026-11-30): a settlement job draws at most `DEX_SETTLE_STATE_GAS` of state gas beyond the
         // 2^24 regular, whatever max_gas_per_tx and the block allow: a settlement that settles only above it is refused,
         // nothing sent (a hostile token's reservoir draw, TokenCall); one that settles at it is sent within it
         let allowed = guard::MAX_TX_GAS + guard::DEX_SETTLE_STATE_GAS;
@@ -6217,7 +6217,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-GW-07: a lane whose RPC block 0 does not derive the pinned chain_uid never starts (review T4 I3).
+    /// NODE-GW-0007: a lane whose RPC block 0 does not derive the pinned chain_uid never starts (review T4 I3).
     #[tokio::test]
     async fn a_lane_never_starts_on_a_chain_whose_block_zero_is_not_the_pin() {
         let (url, _) = fake_evm(Evm {
@@ -6596,7 +6596,7 @@ pub(crate) mod tests {
         );
     }
 
-    // ------------------------------------------------------------------ CTR-MTX-26 / -27 on EVM (T17)
+    // ------------------------------------------------------------------ CTR-MTX-0026 / -0027 on EVM (T17)
 
     /// A pay job (pay-meta-tax spec §7.1): `{op: {entry: "mtxPay", token, args: {t, meta}, auth}}`, `meta` named per schema; the
     /// payment's `entryRef` the commitment of that `meta` (`tweak` edits the payment, `meta` the meta).
@@ -6768,7 +6768,7 @@ pub(crate) mod tests {
         use crate::abi::IUARegistry::*;
         let ua = B256::repeat_byte(0x11);
         let b = |n: usize, v: u8| Bytes::from(vec![v; n]);
-        // scheme 1 key: 0x01 ‖ ek (1,568 B) ‖ x25519 (CTR-UA-32, TS-D11)
+        // scheme 1 key: 0x01 ‖ ek (1,568 B) ‖ x25519 (CTR-UA-0032, TS-D11)
         let kem = |v: u8| KemKey {
             scheme: 1,
             mlkemEk: b(1568, v),
@@ -6857,7 +6857,7 @@ pub(crate) mod tests {
                 sig: sig(3309, 11),
             }
             .abi_encode(),
-            // CTR-UA-37: an `msig` member accepts its place; anyone submits, so the member needs no gas
+            // CTR-UA-0037: an `msig` member accepts its place; anyone submits, so the member needs no gas
             acceptMembershipCall {
                 ua,
                 memberSig: crate::abi::MemberSig {
@@ -6877,7 +6877,7 @@ pub(crate) mod tests {
                 pqzPop: b(pqz_pop, 12),
             }
             .abi_encode(),
-            // CTR-UA-44: a structure update, anyone submits (fee 0)
+            // CTR-UA-0044: a structure update, anyone submits (fee 0)
             updateMsigCall {
                 ua,
                 version: 1,
@@ -6962,7 +6962,7 @@ pub(crate) mod tests {
             "acceptMembership(bytes32,(uint16,(uint16,bytes)[],bytes))"
         );
         assert_eq!(acceptMembershipCall::SELECTOR, [0x2c, 0x1a, 0xc9, 0x86]);
-        // CTR-UA-44: forge `test_msigUpdateTypehashesPinned` pins the same selector
+        // CTR-UA-0044: forge `test_msigUpdateTypehashesPinned` pins the same selector
         assert_eq!(updateMsigCall::SIGNATURE,
             "updateMsig(bytes32,uint64,(uint16,(uint16,bytes32,uint16)[]),uint256,uint64,(uint16,(uint16,bytes)[],bytes)[],bytes32)");
         assert_eq!(updateMsigCall::SELECTOR, [0x53, 0x3f, 0x2d, 0x73]);
@@ -7131,9 +7131,9 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-JOB-29: an ML-DSA-65 `register` (portable.json's `mldsa65#1`: 1,952-byte key, a valid `pop`) on a registry without the precompile, its
+    /// NODE-JOB-0029: an ML-DSA-65 `register` (portable.json's `mldsa65#1`: 1,952-byte key, a valid `pop`) on a registry without the precompile, its
     /// cache empty: the lane sends both parts first, as the named `cacheExpandedKey` op's calldata, each at its estimate × 1.05
-    /// (NET-EVM-11), and the `register` waits `queued` under `UA_KEY_NOT_CACHED`; the parts in flight are not sent again; once
+    /// (NET-EVM-0011), and the `register` waits `queued` under `UA_KEY_NOT_CACHED`; the parts in flight are not sent again; once
     /// both landed the `register` goes.
     #[tokio::test]
     async fn mldsa_register_sends_its_cache_parts_first() {
@@ -7223,7 +7223,7 @@ pub(crate) mod tests {
         assert_eq!(states(&o)[2..], ["signed", "broadcast"]);
     }
 
-    /// NODE-JOB-29, one change at a time against the positive above: a part already stored is skipped; a `UAKeyNotCached` of a call
+    /// NODE-JOB-0029, one change at a time against the positive above: a part already stored is skipped; a `UAKeyNotCached` of a call
     /// the node cannot cache (a key of the wrong length) waits by name and sends nothing; a part the chain refuses makes the
     /// registration `dead` by name; on a precompile registry (no `UAKeyNotCached`) the register goes at once with no part; a cache
     /// part over the block is refused `TX_EXCEEDS_CHAIN_LIMIT`.
@@ -7383,7 +7383,7 @@ pub(crate) mod tests {
         .abi_encode()
     }
 
-    /// NODE-JOB-29 (owner O7, 2026-11-16): before the first part the lane checks the register's `pop` off chain (`ua_portable::check_registration`,
+    /// NODE-JOB-0029 (owner O7, 2026-11-16): before the first part the lane checks the register's `pop` off chain (`ua_portable::check_registration`,
     /// the registry's own check once the key is cached); a `pop` that does not verify is `dead` by name and no part is sent. The positive:
     /// the same register with its valid `pop` gets its parts.
     #[tokio::test]
@@ -7438,7 +7438,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-JOB-29 (T21 batch G): the register's status names only the parts the lane sent: a part whose send gave up (here the fee
+    /// NODE-JOB-0029 (T21 batch G): the register's status names only the parts the lane sent: a part whose send gave up (here the fee
     /// read) is not listed, and one skipped while it is in flight is listed as such.
     #[tokio::test]
     async fn mldsa_cache_part_status_names_only_parts_sent() {
@@ -7841,7 +7841,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// NODE-JOB-29 (owner O8, 2026-11-16): a part over this lane's `max_gas_per_tx` or its RPC's gas cap may still land from another
+    /// NODE-JOB-0029 (owner O8, 2026-11-16): a part over this lane's `max_gas_per_tx` or its RPC's gas cap may still land from another
     /// sender (the row is PERMISSIONLESS): the register waits `queued` by name, nothing sent, never `dead`. Only the part's own revert
     /// and the chain's limit are `dead` (`mldsa_register_cache_refusals_by_name`).
     #[tokio::test]
@@ -7904,7 +7904,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-JOB-29 (O8; coordinator 2026-11-16): Nethermind answers EIP-7825's 2^24 cap with the same "gas required exceeds
+    /// NODE-JOB-0029 (O8; coordinator 2026-11-16): Nethermind answers EIP-7825's 2^24 cap with the same "gas required exceeds
     /// allowance" as an RPC gas cap, so that answer requeues only [`PART_CAP_WAITS`] times in a row; then the registration is `dead`
     /// as the chain's limit (`TX_EXCEEDS_CHAIN_LIMIT`), nothing sent. A `max_gas_per_tx` refusal (the lane's own, unambiguous) keeps
     /// waiting to the job's deadline.
@@ -7965,7 +7965,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-29 (owner O7): the lane's cache parts are the `call` share of the EVM spend breaker: past `call_budget_pct` of the
+    /// NODE-JOB-0029 (owner O7): the lane's cache parts are the `call` share of the EVM spend breaker: past `call_budget_pct` of the
     /// hour's `gas_budget_per_hour` no part is sent and the register waits by name; under it a part goes. Payments run to the whole budget.
     /// T21 L81: the first part in flight counts (its 42 M x max fee is past the 100 wei budget's share), so the second waits (old
     /// assertion: both parts at spent 49).
@@ -8173,7 +8173,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-29: a registration whose receipt reverted while its cache is incomplete (a part dropped by a reorg) waits `queued`
+    /// NODE-JOB-0029: a registration whose receipt reverted while its cache is incomplete (a part dropped by a reorg) waits `queued`
     /// under `UA_KEY_NOT_CACHED`, never `reverted`; so does one whose re-simulation cannot be read, or now passes (it was mined before
     /// its last part: the same bytes land now; T21 batch G). Only another revert of the re-simulation leaves it `reverted`.
     #[tokio::test]
@@ -8307,7 +8307,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-JOB-24 (group 3h, spec §10): a PQZ debit whose estimate under the token's `proofStore()` is above the lane's cap is
+    /// NODE-JOB-0024 (group 3h, spec §10): a PQZ debit whose estimate under the token's `proofStore()` is above the lane's cap is
     /// refused `PROOF_STORE_OVER_LANE_CAP` before sending, back in the queue under `LOG` (a holder of bit 24 may switch to `NONE`);
     /// under `NONE`, or on a release without the view, it is the plain cap refusal.
     #[tokio::test]
@@ -8338,7 +8338,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-24: never `dead` while the job may land: refused under `LOG`, the same job lands once the token is back on `NONE`
+    /// NODE-JOB-0024: never `dead` while the job may land: refused under `LOG`, the same job lands once the token is back on `NONE`
     /// and its estimate fits.
     #[tokio::test]
     async fn proof_store_over_cap_not_dead() {
@@ -8418,7 +8418,7 @@ pub(crate) mod tests {
             "envelope": env, "args": args, "auth": sig.unwrap()}})
     }
 
-    /// NODE-JOB-28 (spec 2026-11-13-pqz-three-keys §14 item 22): the public rollover on a token with the opening on is refused
+    /// NODE-JOB-0028 (spec 2026-11-13-pqz-three-keys §14 item 22): the public rollover on a token with the opening on is refused
     /// `ROLLOVER_SIGNED_ONLY`, `dead`, zero sends, nothing simulated; the same job on a token without the opening, `OFFCHAIN` or
     /// `PRECOMPILE`, goes.
     #[tokio::test]
@@ -8458,9 +8458,9 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-28: an `OFFCHAIN` debit with auditor copies whose auditor has no key of the token's scope (class 3: the token,
+    /// NODE-JOB-0028: an `OFFCHAIN` debit with auditor copies whose auditor has no key of the token's scope (class 3: the token,
     /// class 2: 0) is `AUDITOR_KEY_MISSING`, back in the queue (the auditor may register), zero sends; with the key it goes on to the
-    /// verdict. The key reads of the token (the parties' too, `no_pending_party`) all ask the token's scope (CTR-UA-43).
+    /// verdict. The key reads of the token (the parties' too, `no_pending_party`) all ask the token's scope (CTR-UA-0043).
     #[tokio::test]
     async fn auditor_without_a_scoped_key_is_named() {
         let mut j = with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e));
@@ -8502,7 +8502,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().scopes_asked.iter().all(|s| *s == TOKEN));
     }
 
-    /// NODE-JOB-28 (CTR-UA-43): on a class-3 token the pending-version check reads the scoped records of the token, never the
+    /// NODE-JOB-0028 (CTR-UA-0043): on a class-3 token the pending-version check reads the scoped records of the token, never the
     /// registry key: a receiver with a scoped version stored above current is `PQZ_KEY_ROTATION_PENDING`.
     #[tokio::test]
     async fn rotation_pending_reads_the_tokens_scope() {
@@ -8644,7 +8644,7 @@ pub(crate) mod tests {
         c.params.insert("relay_fee".into(), toml::Value::Table(t));
     }
 
-    /// `TOKEN`'s fee table (NODE-JOB-37) converting at `rate` wei per base unit.
+    /// `TOKEN`'s fee table (NODE-JOB-0037) converting at `rate` wei per base unit.
     fn rate_table(rate: &str) -> (String, toml::Value) {
         let t: toml::Table =
             toml::from_str(&format!("charge = true\nconvert = true\nrate = \"{rate}\"")).unwrap();
@@ -8684,7 +8684,7 @@ pub(crate) mod tests {
             .address()
     }
 
-    /// CTR-MTX-27 call-table row: only `relay` on the configured router, for a registered token's payment bound to
+    /// CTR-MTX-0027 call-table row: only `relay` on the configured router, for a registered token's payment bound to
     /// exactly this call (the router's shape, checked before any gas is spent); never a plain pay to the router or its
     /// executor; a router that is not an address is a startup error.
     #[tokio::test]
@@ -8856,10 +8856,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// CTR-MTX-27 on the lane: the whole `relay` is simulated and sent only when the fee reaches this lane (open mode,
+    /// CTR-MTX-0027 on the lane: the whole `relay` is simulated and sent only when the fee reaches this lane (open mode,
     /// or bound to it; no token price feed, no gas price or block limit assumed); a fee bound elsewhere only with
     /// `relay_bound_payee` (sponsored); the inner target must be bound to this chain. No fee table: no floor
-    /// (`min_amount` enforcement is PLANNED, NODE-JOB-37).
+    /// (`min_amount` enforcement is PLANNED, NODE-JOB-0037).
     #[tokio::test]
     async fn relay_fee_submits_only_when_fee_covers_gas() {
         let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>, e: Evm| async move {
@@ -8923,11 +8923,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    // ------------------------------------------------------------------ ua_metatx (job-api.md, CTR-UA-26)
+    // ------------------------------------------------------------------ ua_metatx (job-api.md, CTR-UA-0026)
 
     const UA: B256 = B256::repeat_byte(0xaa);
 
-    /// R43 (CTR-MTX-30, plan T14): a merged entry is a `ua_metatx` job and an address entry a `metatx` one; a job naming an entry its kind's
+    /// R43 (CTR-MTX-0030, plan T14): a merged entry is a `ua_metatx` job and an address entry a `metatx` one; a job naming an entry its kind's
     /// call table does not list is refused by name, never built. The address `MetaTransfer` struct job names the token's address
     /// `mtxExecuteTransfer(MetaTransfer, bytes)`, which no token has left: refused by name too.
     #[test]
@@ -8998,7 +8998,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// `ua_metatx` (job-api.md): `{token, struct, m, auth}` with `from: bytes32` relays `uaExecute` /
-    /// `uaExecuteTransfer` (or `uaPayMeta` with `salt` / `meta`, CTR-MTX-26) of the normalized struct; the work's
+    /// `uaExecuteTransfer` (or `uaPayMeta` with `salt` / `meta`, CTR-MTX-0026) of the normalized struct; the work's
     /// subject is the id on the UA nonce map. Any other payload shape is refused.
     #[test]
     fn ua_metatx_jobs_build_the_ua_entry_points() {
@@ -9194,11 +9194,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         .abi_encode()
     }
 
-    /// CTR-MTX-27 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
+    /// CTR-MTX-0027 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
     /// the executor's id); the lane's cost is known only after the simulation (a UA verify costs what its kind costs,
-    /// millions of gas for a PQ kind), so on a token whose fee-file table sets `convert = true` (NODE-JOB-37) the fee must be
+    /// millions of gas for a PQ kind), so on a token whose fee-file table sets `convert = true` (NODE-JOB-0037) the fee must be
     /// worth, at its `rate`, at least the quote = the gas limit × the max fee per gas the lane signs with. A token that
-    /// does not convert: a native payer is relayed, a derived payer refused (NODE-JOB-37 (8)).
+    /// does not convert: a native payer is relayed, a derived payer refused (NODE-JOB-0037 (8)).
     #[tokio::test]
     async fn ua_relay_fee_converts_through_the_fee_table() {
         let sig = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
@@ -9233,7 +9233,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         .abi_encode();
         assert!(check(&other).unwrap_err().starts_with("TOKEN_NOT_SERVED"));
         // on the lane: a derived payer whose token does not convert (no fee file, a `default` without a rate, a rate with
-        // convert = false) is refused before any signature (owner 2026-12-04, NODE-JOB-37 (8)); then exactly the quote
+        // convert = false) is refused before any signature (owner 2026-12-04, NODE-JOB-0037 (8)); then exactly the quote
         // passes, one wei less does not
         let price = |p: u128| vec![rate_table(&p.to_string())];
         let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>| async move {
@@ -9326,7 +9326,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// NODE-JOB-37 on EVM: a token's `rate` is an integer or decimal string (wei per base unit) or `"<wei>/<10^k>"`; the
+    /// NODE-JOB-0037 on EVM: a token's `rate` is an integer or decimal string (wei per base unit) or `"<wei>/<10^k>"`; the
     /// conversion is exact; tables without a router, one token under two spellings or a key that is no address are startup
     /// errors.
     #[test]
@@ -9879,7 +9879,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// with named fields: the token, the chain, the job's named op, the statement and proof the node rebuilt, the epoch); the
     /// first answer decoded with the bounded `UASig` decoder is used. None answers (refused, too long, a `UASig` past the bound, a
     /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `PQZ_VERDICT_MISSING` back in the
-    /// queue too, nothing asked: it waits to its deadline (NODE-JOB-22, owner 2026-12-03).
+    /// queue too, nothing asked: it waits to its deadline (NODE-JOB-0022, owner 2026-12-03).
     #[tokio::test]
     async fn offchain_job_without_pqz_verdict_fetches_or_waits() {
         let until = now() + 600;
@@ -10088,7 +10088,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// Round 3t (CTR-PQZ-36, spec §10; N1): the fee pre-check before the verdict fetch, one source (the statement view's word
+    /// Round 3t (CTR-PQZ-0036, spec §10; N1): the fee pre-check before the verdict fetch, one source (the statement view's word
     /// 256): an `OFFCHAIN` job without `pqz_fee` is `dead` `BAD_PAYLOAD: no pqz_fee`; a wrong one `PQZ_FEE_MISMATCH`, back in the
     /// queue, never `dead` (a decrease may restore the word), zero sends and no endpoint asked; on a `PRECOMPILE` token a named
     /// wrong one is the same, an absent one passes (the control: the right word is sent).
@@ -10249,7 +10249,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(rpc.lock().unwrap().sent.is_empty() && ver.lock().unwrap().reqs.is_empty());
     }
 
-    /// Round 3t (CTR-PQZ-36, spec §10; N3): a PQZ debit's simulation reverting `AuthRejected()` or `PqzVerdictMismatch(3)` after
+    /// Round 3t (CTR-PQZ-0036, spec §10; N3): a PQZ debit's simulation reverting `AuthRejected()` or `PqzVerdictMismatch(3)` after
     /// an indexed `VerifierFeeSet` of its token is `PQZ_FEE_MISMATCH`, back in the queue, never `dead`, zero sends; the controls:
     /// `AuthRejected` without the event is `dead`, `PqzVerdictMismatch` without it the plain `PQZ_VERDICT_REFUSED`.
     #[tokio::test]
@@ -10450,7 +10450,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// NODE-JOB-22 (owner 2026-12-03): on a node with no verdict source an `OFFCHAIN` debit without a usable verdict waits,
+    /// NODE-JOB-0022 (owner 2026-12-03): on a node with no verdict source an `OFFCHAIN` debit without a usable verdict waits,
     /// `queued` with zero sends, to its envelope's deadline; polled again and again, no attempt ends it. Past the deadline it is
     /// `dead` "expired before submit", or `consumed` if it landed. A job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`.
     #[tokio::test]
@@ -10619,7 +10619,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// cx B-2 (NODE-JOB-22): the envelope's deadline is inclusive, as the contract's (`block.timestamp > validUntil` refuses,
+    /// cx B-2 (NODE-JOB-0022): the envelope's deadline is inclusive, as the contract's (`block.timestamp > validUntil` refuses,
     /// `MtxPipelineLib`): at `T`, nonce unused, a PQZ job reaches its fill (here `PQZ_FEE_MISMATCH`, queued) and a plain job is
     /// sent; at `T + 1` both are `dead` "expired before submit", nothing sent.
     #[tokio::test]
@@ -10684,7 +10684,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// cx B-1 (NODE-JOB-22, owner Q1): a PQZ debit tracked after a restart whose verdict cannot be had (no source) is only
+    /// cx B-1 (NODE-JOB-0022, owner Q1): a PQZ debit tracked after a restart whose verdict cannot be had (no source) is only
     /// gap-filled; the gap-fill winning its lane nonce leaves the subject's nonce unused, so the job is back in the queue with
     /// its verdict reason (the next pass checks consumption and the deadline), never `dead`. Control: its own transaction lands,
     /// `mined`.
@@ -10739,7 +10739,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// cx B-3 (NODE-JOB-22, NODE-LANE-09): the generic runner (Hedera) checks the subject's nonce on a verdict wait before it
+    /// cx B-3 (NODE-JOB-0022, NODE-LANE-0009): the generic runner (Hedera) checks the subject's nonce on a verdict wait before it
     /// reports: spent ⇒ `consumed`; unused ⇒ `queued` under the verdict's own name, never `rpc:`; nothing sent.
     #[tokio::test]
     async fn hedera_checks_the_nonce_on_a_verdict_wait() {
@@ -11049,7 +11049,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// NODE-JOB-29 (CTR-UA-65): a job whose check through a later generation reverts `UAKeyNotCached(ua)` waits `queued`, its
+    /// NODE-JOB-0029 (CTR-UA-0065): a job whose check through a later generation reverts `UAKeyNotCached(ua)` waits `queued`, its
     /// reason naming the holding generation (`holderOf(ua)` through the line's newest generation) where the parts belong; unread,
     /// "the holding generation". A cache part the holding generation refuses (`UAKeyCache`) makes the registration `dead`
     /// `UA_KEY_NOT_CACHEABLE`, nothing sent.

@@ -41,7 +41,7 @@ contract MockGovRouter {
     }
 }
 
-/// @notice Identity by UA (owner 2026-11-04; CTR-GOV-01 Change; spec `2026-11-04-governance-ua-identity.md` §1, §2, §4; plan
+/// @notice Identity by UA (owner 2026-11-04; CTR-GOV-0001 Change; spec `2026-11-04-governance-ua-identity.md` §1, §2, §4; plan
 ///         T10b). Every governance identity is a `bytes32`; `_govSubject()` is the native id of a direct caller, or, from the
 ///         release's `GOV_ROUTER`, the UA the router names for that call. `NORMAL`, `WRAPPED` (the test plays the factory) and
 ///         the DEX (a clone of its implementation, the test as its factory).

@@ -80,7 +80,7 @@ const TYPES = {
     "UAMembership(bytes32 ua,bytes32 member)",
     "0x2ffb61cab130ef54f9af88d7255ca81c570651b2562c2c368286a1f43bfe5cb4",
   ],
-  // CTR-UA-44 (TODO 3ze): the contract's pins (test/ua/UARegistryMsigUpdate.t.sol)
+  // CTR-UA-0044 (TODO 3ze): the contract's pins (test/ua/UARegistryMsigUpdate.t.sol)
   UAMsigUpdate: [
     "UAMsigUpdate(bytes32 ua,bytes32 chainUid,address registry,uint64 version,uint16 threshold,UAMsigMember[] members,uint256 enabled,uint64 validUntilBlock)" +
       "UAMsigMember(uint16 kind,bytes32 id,uint16 weight)",
@@ -291,9 +291,9 @@ test("portable PoP has no chain context", () => {
     assert.equal(hex(ua.deriveUA(x.kind, B(x.keyData))), x.ua, x.name);
     assert.equal(x.kindName, ua.kindInfo(x.kind).name, x.name);
   }
-  // CTR-UA-44: the one record whose struct names a chain and a registry is `UAMsigUpdate` (one update per registry, in the portable domain);
+  // CTR-UA-0044: the one record whose struct names a chain and a registry is `UAMsigUpdate` (one update per registry, in the portable domain);
   // every other row and type stays chain-free
-  // and the scoped PQZ key records of an updated msig (K3-3: a scoped record names its chain word)
+  // and the scoped PQZ key records of an updated msig (K3-0003: a scoped record names its chain word)
   const {
     msigUpdates,
     msigUpdated,
@@ -359,8 +359,8 @@ test("registration digest covers the proof hash", () => {
 });
 
 test("kem record digest matches the hand-built words", () => {
-  // mldsa87 (CTR-UA-39 Q2), fndsa1024 (CTR-UA-40 Q2): holders, fndsa512's rows each
-  // CTR-UA-32 (T66a): the single PQ kinds only, an msig holds no KEM key (its refusal: negatives msig-with-kem/<set>, msig-kem-record)
+  // mldsa87 (CTR-UA-0039 Q2), fndsa1024 (CTR-UA-0040 Q2): holders, fndsa512's rows each
+  // CTR-UA-0032 (T66a): the single PQ kinds only, an msig holds no KEM key (its refusal: negatives msig-with-kem/<set>, msig-kem-record)
   assert.deepEqual([...new Set(P.kemRecords.map((k) => k.name))], ["mldsa65", "fndsa512", "mldsa87", "fndsa1024"]);
   for (const k of P.kemRecords) {
     const sh = kemHand(k.ua, k.version, B(k.kemPk)[0], hex(keccak_256(B(k.kemPk))));
@@ -442,7 +442,7 @@ test("holder refusals", () => {
   assert.throws(() => ua.holderPopMessage(0x0133, withPqz(row("slhdsa128s"))), code("UAPqzHolder"));
   assert.throws(() => ua.holderPopMessage(0x0133, withKem(row("slhdsa128s"))), code("UAKemHolder"));
   assert.throws(() => ua.holderPopMessage(0x0120, withKem(row("msig-classical"))), code("UAKemHolder"));
-  // CTR-UA-32 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key, in every builder
+  // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key, in every builder
   const mq = row("msig-pq/n2048-kmax1024");
   assert.ok(ua.isKeyHolder(0x0120, B(mq.keyData)) && !ua.isKemHolder(0x0120), "a PQZ holder, no KEM holder");
   assert.throws(() => ua.holderPopMessage(0x0120, withKem(mq)), code("UAKemHolder"));
@@ -473,7 +473,7 @@ test("holder refusals", () => {
   );
   assert.throws(() => ua.kemRecordDigest({ ua: kem.ua, version: 2n ** 64n, kemPk: kem.kemPk }), code("UAKemVersion"));
   // the shared KATs (review part 2 I-C1): the mesh chain key and the top byte of the 8-byte KEM version word; the KEM key is
-  // scheme 1 with a zero key (0x01 ‖ 1,600 zero bytes, CTR-UA-32)
+  // scheme 1 with a zero key (0x01 ‖ 1,600 zero bytes, CTR-UA-0032)
   const KAT_KEM_PK = new Uint8Array(1601).fill(1, 0, 1);
   assert.equal(
     hex(ua.chainKeyHash(2n ** 40n + 7n)),
@@ -638,7 +638,7 @@ test("holder refusals", () => {
         assert.equal(ok, false, n.name);
       }
     } else {
-      // requireAuthorized: a personal_sign member signature under a non-portable purpose (UAAuth there, CTR-MTX-14)
+      // requireAuthorized: a personal_sign member signature under a non-portable purpose (UAAuth there, CTR-MTX-0014)
       const r = row(n.mutation.row);
       assert.deepEqual([n.entry, n.error], ["requireAuthorized", "UAUnauthorized"], n.name);
       assert.equal(ua.isPortablePurpose(set.purposeTag), false, n.name);
@@ -1329,7 +1329,7 @@ const pqzRow = (k, over = {}) => ({ ua: k.ua, pqzKey: k.pqzKey, pqzPopHash: k.pq
 
 test("verifyRegistration accepts every row and refuses every negative", () => {
   const [n, commits] = [P.registrations.length, P.registrations.filter((r) => r.kemCommit).length];
-  assert.deepEqual([n, commits], [27, 7]); // + mldsa87, fndsa1024 (CTR-UA-39 / -40); msig-pq/<set> without a KEM key (CTR-UA-32)
+  assert.deepEqual([n, commits], [27, 7]); // + mldsa87, fndsa1024 (CTR-UA-0039 / -0040); msig-pq/<set> without a KEM key (CTR-UA-0032)
   for (const r of P.registrations) {
     verifyRegistration(r, keysOf);
     verifyRegistration({ ...r, pqzPop: "0x" }, keysOf); // the proof bytes are optional
@@ -1553,7 +1553,7 @@ test("verifyKemRecord accepts every row and refuses a flipped byte", () => {
       k.id,
     );
   }
-  assert.equal(flips, 3 * 12); // 3 per signature: 12 single keys (CTR-UA-32: no msig KEM record)
+  assert.equal(flips, 3 * 12); // 3 per signature: 12 single keys (CTR-UA-0032: no msig KEM record)
   const s = row("slhdsa128s");
   refuses(
     () => verifyKemRecord(kemRow(P.kemRecords[0], { ua: s.ua, sig: s.pop }), keysOf),
@@ -1851,7 +1851,7 @@ test("verifyRegistration refuses every kinds.json invalid key by its error; vali
   assert.equal(K.invalid.length, 225); // bls-multi T4: 207 + the 18 0x0121 refusal rows
 });
 
-// The group kinds (src/ua-group.js, ARCH-POS-18): every groups.json registration verifies, every register negative is refused by its
+// The group kinds (src/ua-group.js, ARCH-POS-0018): every groups.json registration verifies, every register negative is refused by its
 // error, as ua-rs (tests/groups_verify.rs) and the registry refuse it.
 test("the group kinds' registrations: every groups.json group accepted, every register negative refused by its error", () => {
   const G = JSON.parse(readFileSync(new URL("groups.json", dir), "utf8"));

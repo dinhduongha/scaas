@@ -308,7 +308,7 @@ impl qobject::UaWallet {
     }
     pub fn ua_sig(self: Pin<&mut Self>, request_json: &QString, ids_json: &QString) -> QString {
         self.text(|| {
-            // T21 L78 (CLI-UAL-03): the ids through the bounded reader (4 KiB, one flat array), at most `IDS_MAX`, before any key
+            // T21 L78 (CLI-UAL-0003): the ids through the bounded reader (4 KiB, one flat array), at most `IDS_MAX`, before any key
             let ids = wallet(uw::bounded::json(
                 String::from(ids_json).as_bytes(),
                 IDS_JSON_MAX,

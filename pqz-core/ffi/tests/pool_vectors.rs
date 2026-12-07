@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool vector generator's stage `notes` (pqz-pool L0 Task 18, PQP-119): a fresh `notes.json` passes `--check`,
+//! The pool vector generator's stage `notes` (pqz-pool L0 Task 18, PQP-0119): a fresh `notes.json` passes `--check`,
 //! the committed one too; a changed `derive.json` is `STALE_INPUT derive.json`; Rust's `π` equals clientkeys'
 //! (`derive.json`, every chain and token). Mutants `POOL_TASK=18`. UNAUDITED.
 
@@ -66,7 +66,7 @@ fn notes_recompute() {
     assert!(committed.status.success(), "{}", text(&committed));
 }
 
-/// L0 review V-6 / Fable V-4 (PQP-119, controller call 5): a full `--check` reads every stage, so a directory without
+/// L0 review V-6 / Fable V-4 (PQP-0119, controller call 5): a full `--check` reads every stage, so a directory without
 /// `typed.json` is refused; `--check notes` checks the notes stage alone (the control)
 #[test]
 fn full_check_refuses_missing_typed() {
@@ -146,7 +146,7 @@ fn stored_proof(line: &str) -> Option<Vec<u8>> {
     Some(unhex(&j[at..at + j[at..].find('"').unwrap()]))
 }
 
-/// PQP-51's exported length table (`pqz_pool_rows`' bytes, the plugin's schedule key) is the set of
+/// PQP-0051's exported length table (`pqz_pool_rows`' bytes, the plugin's schedule key) is the set of
 /// `(op, proofSystemId, stmtLen)` of stmts.json, row for row (L0+L1 review Fable X-6: a `rows()` that drops or
 /// mis-sizes a variant agreed with every test of the export)
 #[test]
@@ -184,7 +184,7 @@ fn proofs_check() {
     assert!(text(&c).contains("stmts.json"), "{}", text(&c));
 }
 
-/// PQP-53's shared lengths: every `(op, stmtLen)` that two variants share (the ragequit's C0 / C1, NOTE-IN's C0 / C1,
+/// PQP-0053's shared lengths: every `(op, stmtLen)` that two variants share (the ragequit's C0 / C1, NOTE-IN's C0 / C1,
 /// op 9's WITHDRAW A1 / WITHDRAW-COMMIT A0 at each (C, L)) has both rows, each verifying where its proof is stored
 #[test]
 fn shared_length_pairs_both_positive() {
@@ -347,7 +347,7 @@ fn cheat_variants() -> Vec<String> {
         .collect()
 }
 
-/// PQP-119's cheat rows (n2304-kmax4096 only), the generator's rows in order: each refused by the verifier with its stored proof (keccak256 its
+/// PQP-0119's cheat rows (n2304-kmax4096 only), the generator's rows in order: each refused by the verifier with its stored proof (keccak256 its
 /// row's); one row per `cheat_*` test of the relation tests (its first case), the withdraw tests' four key-chain cheats
 /// two (`WITHDRAW` and `WITHDRAW-COMMIT`, as §15 names each; controller call on the rows' size), and every `Cheat`
 /// variant of a production relation in a killing row (`PathSel` is Task 9's isolated gadget; `CarryM`'s only row,
@@ -430,7 +430,7 @@ fn cheats_refused() {
     );
 }
 
-/// PQP-119 kind (a): every positive that stores its proof has the sixteen named byte mutations; each edited input is
+/// PQP-0119 kind (a): every positive that stores its proof has the sixteen named byte mutations; each edited input is
 /// the row's (length, SHA3-256) and refused by the pool verifier, its unedited input accepted (the positive control)
 #[test]
 fn negatives_refused() {
@@ -443,7 +443,7 @@ fn negatives_refused() {
         .filter(|r| r.contains("\"proofFile\":"))
         .collect();
     // sixteen mutations per positive, and one named row per decoder rule its layout carries (L0 review Fable V-1,
-    // Codex E-15; PQP-52): the token word's leading bytes, a ragequit's idx, a coefficient, a salt word
+    // Codex E-15; PQP-0052): the token word's leading bytes, a ragequit's idx, a coefficient, a salt word
     let want: usize = positives
         .iter()
         .map(|p| 16 + decoder_rules(num(p, "op") as u8, &unhex(field(p, "stmt"))).len())
@@ -512,7 +512,7 @@ fn negatives_refused() {
     assert_eq!(checked.len(), positives.len());
 }
 
-/// PQP-52's decoder rules a pool statement's layout carries, each with the named negative row's name and its reason
+/// PQP-0052's decoder rules a pool statement's layout carries, each with the named negative row's name and its reason
 fn decoder_rules(op: u8, st: &[u8]) -> Vec<(&'static str, pqz_stmt::Reject)> {
     use pqz_stmt::pool::{from_op_tag, layout};
     use pqz_stmt::Reject;
@@ -541,7 +541,7 @@ fn pqz_stmt_of(txt: &str, form: &str) -> Vec<u8> {
     unhex(&format!("0x{}", &r[at..at + r[at..].find('"').unwrap()]))
 }
 
-/// step1.json (Task 20d, PQP-20): op 1 per class, each parsing as op 1, with `to = POOL_SINK`, `chainUid` the pool
+/// step1.json (Task 20d, PQP-0020): op 1 per class, each parsing as op 1, with `to = POOL_SINK`, `chainUid` the pool
 /// chain's, `pk_t = pk_pool` (derive.json's sink row digest) and `memoHash` typed.json's fold row 0; R_TX / R_TX0 equal
 /// statement_transfer.json's rows in every other header word, pk_f, pk_a and T, their outputs re-encrypted; R_TXS is
 /// R_TX's prefix under PQZL_SPLIT_ID at the split length; PQZH op 1 is R_TX under PQZH_ID
@@ -610,7 +610,7 @@ fn step1_rows() {
         let (x, b) = (&st[i].1, pqz_stmt_of(&base, form));
         let pre = HB + if i == 0 { 4 } else { 3 } * PK + V_BYTES;
         assert_eq!(x.len(), b.len(), "{form}");
-        // L0 review V-5 (PQP-20): the fold's m1 is the base row's own memoHash word
+        // L0 review V-5 (PQP-0020): the fold's m1 is the base row's own memoHash word
         assert_eq!(
             field(fold, "m1"),
             hex_of(&w(&b, H_MEMO_HASH)),
@@ -634,7 +634,7 @@ fn step1_rows() {
     assert_eq!((&h[..32], &h[64..]), (&tx[..32], &tx[64..]));
 }
 
-/// L0 review group 10 (Codex C-5, V-3; PQP-5, PQP-119): every positive op-8 statement carries the chain's sink key
+/// L0 review group 10 (Codex C-5, V-3; PQP-0005, PQP-0119): every positive op-8 statement carries the chain's sink key
 /// `pk_pool` (derive.json's sink row, notes.json's step-1 row) and the step-1 ciphertext `u`, `v_t` under it
 #[test]
 fn note_in_rows_use_the_sink_key() {
@@ -686,7 +686,7 @@ fn note_in_rows_use_the_sink_key() {
     assert_eq!(n, 4, "every NOTE-IN variant under both matrices");
 }
 
-/// L0 review Fable X-1 (PQP-8): every `C1` statement's salt words are typed.json's `bytes16 salt` reduced
+/// L0 review Fable X-1 (PQP-0008): every `C1` statement's salt words are typed.json's `bytes16 salt` reduced
 /// (`be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`), and the fixture's halves are above `q`, so a reader that
 /// forgets the reduction fails
 #[test]
@@ -741,7 +741,7 @@ fn c1_salt_words_are_reduced() {
     );
 }
 
-/// forced.json (Task 15; L0 review Codex E-14, PQP-52): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag stops at
+/// forced.json (Task 15; L0 review Codex E-14, PQP-0052): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag stops at
 /// the target's proof length (the specified direction); the control, WITHDRAW-COMMIT A0's circuit over WITHDRAW A1's
 /// opTag at the equal length, fits the target's bound and is refused by the circuit verification; per matrix
 #[test]

@@ -54,7 +54,7 @@ test("check refuses stale input", () => {
   }
 });
 
-// L0 review V-6 (PQP-119, controller call 5): a full --check reads every pool set (PqzSet.sol HAS_POOL) and every stage;
+// L0 review V-6 (PQP-0119, controller call 5): a full --check reads every pool set (PqzSet.sol HAS_POOL) and every stage;
 // `--check derive` and `--set` narrow it explicitly
 test("a full check refuses a missing set or stage", () => {
   const t = mkdtempSync(join(tmpdir(), "pqz-pool-"));
@@ -187,7 +187,7 @@ test("a hash row file's modulus, tree depth and expand count are bounded", () =>
     assert.notDeepEqual(checkHashRows({ ...j, [k]: [] }), [], `${k} emptied`);
     assert.notDeepEqual(checkHashRows({ ...j, [k]: j[k].slice(1) }), [], `${k} one row short`);
   }
-  // L0 review V-13 (PQP-7): the index rows' bounds, one field at a time
+  // L0 review V-13 (PQP-0007): the index rows' bounds, one field at a time
   const ix = (x) => checkHashRows({ ...j, index: { ...j.index, ...x } });
   const last = j.index.last;
   assert.deepEqual(ix({ last: { ...last, idx: 0 } }), ["last index row"], "last idx 0");

@@ -50,7 +50,7 @@ library UAStore {
         mapping(uint16 kind => uint256) uaCount; // 4: per-kind list length (single-key kinds)
         mapping(uint16 kind => mapping(uint256 i => bytes32 ua)) uaAt; // 5
         /// 6. The registration blob (UA8-D7): `abi.encode(bytes keyRest, bytes pop)`, `keyRest` = the key data after the
-        /// stored kinds' `keyPtr` prefix (all of it for the other kinds; an `msig`'s assembled CTR-UA-09 bytes), `pop` as
+        /// stored kinds' `keyPtr` prefix (all of it for the other kinds; an `msig`'s assembled CTR-UA-0009 bytes), `pop` as
         /// `registrationOf` returns it (an `msig`: the 32 bytes of `keccak256(abi.encode(MemberSig[]))`, owner 2026-11-03, its slots
         /// in `UAMemberSig`; "" for none). `keyData` = `SSTORE2.read(keyPtr) ‖
         /// keyRest`: stored once. (Before typed-signing R1 a third word, the KEM version, always 0.)
@@ -65,10 +65,10 @@ library UAStore {
         /// that 15 and 16 keep their numbers.
         mapping(bytes32 ua => address) retiredRegPqzKey;
         mapping(bytes32 ua => bytes32) retiredRegPqzPopHash;
-        /// 15. CTR-UA-37: an `msig`'s accepted slots, bit `i` = member slot `i`: the slots of its `pop`, written at
+        /// 15. CTR-UA-0037: an `msig`'s accepted slots, bit `i` = member slot `i`: the slots of its `pop`, written at
         /// registration, then `acceptMembership`. It lives with the record (gen 2 reads gen 1's).
         mapping(bytes32 ua => uint256) accepted;
-        /// 16. CTR-UA-33 / CTR-UA-37 (owner 2026-11-03): `keccak256` of the signature object of an `msig`'s slot `index`, the slot's `sig` or
+        /// 16. CTR-UA-0033 / CTR-UA-0037 (owner 2026-11-03): `keccak256` of the signature object of an `msig`'s slot `index`, the slot's `sig` or
         /// an `msig` member's `abi.encode(InnerSig[])`, written once with its bit: at registration for each slot of the `pop`, by
         /// `acceptMembership` for a slot that accepts later. The bytes are in that slot's `UAMemberSig`.
         mapping(bytes32 ua => mapping(uint256 index => bytes32)) memberSigHash;
@@ -77,11 +77,11 @@ library UAStore {
         /// 18. Group 3g (KV-1, Codex #1): some version of the UA stores this key (proven or not): no two versions of one UA
         /// hold the same key bytes, on any registry kind. Per UA, so nobody squats another UA's key with it.
         mapping(bytes32 ua => mapping(bytes32 pqzKeyHash => bool)) pqzKeyUsed;
-        /// 19. CTR-UA-33 Change 2026-11-08 (plan T66a): an `msig`'s `pop` slots, bit `i` = member slot `i` signed its `pop`, written once
+        /// 19. CTR-UA-0033 Change 2026-11-08 (plan T66a): an `msig`'s `pop` slots, bit `i` = member slot `i` signed its `pop`, written once
         /// at registration and never again (0: an empty `pop`, or any other kind). `accepted` (15) adds the later acceptances; their
         /// difference is what accepted later (`popSlotsOf`). It lives with the record (gen 2 forwards gen 1's).
         mapping(bytes32 ua => uint256) popSlots;
-        /// 20–26. The PQZ three-key model (spec 2026-11-13-pqz-three-keys K3-3): the scoped PQZ key records `(ua, scope,
+        /// 20–26. The PQZ three-key model (spec 2026-11-13-pqz-three-keys K3-0003): the scoped PQZ key records `(ua, scope,
         /// version)`, `scope` 0 for class `offchain-shared`, the token for class `offchain-token`, beside the unchanged class-1
         /// records (2, 7, 8, 17); each written once. 20 the key (`ptr`, `proven`; `added` unused), 21 its proof hash, 22 its
         /// `R_REG` proof bytes, 23 its opening KEM key `kemPk` (SSTORE2, 0 = none), 24 `latest` / `current` / `listed` per
@@ -136,13 +136,13 @@ library UAStore {
         return uint160(cfg) != 0 && cfg >> 224 & 1 == 0;
     }
 
-    /// PQ weight in an `msig` (CTR-PQZ-12): 0x0130–0x0135, `mldsa87` and `fndsa1024` since owner 2026-11-04 (CTR-UA-39 / -40 Q3).
+    /// PQ weight in an `msig` (CTR-PQZ-0012): 0x0130–0x0135, `mldsa87` and `fndsa1024` since owner 2026-11-04 (CTR-UA-0039 / -0040 Q3).
     /// Not the registry's config slot map (`UARegistry._slot`).
     function isPq(uint16 kind) internal pure returns (bool) {
         return kind >= UAKinds.MLDSA44 && kind <= UAKinds.FNDSA1024;
     }
 
-    /// Length of the stored `vk` of a stored kind (CTR-UA-17), 0 otherwise: `Q` / `Y` SEC1 compressed (secp256k1) or
+    /// Length of the stored `vk` of a stored kind (CTR-UA-0017), 0 otherwise: `Q` / `Y` SEC1 compressed (secp256k1) or
     /// EIP-196 uncompressed (bn254), the first bytes of the key data; Zether `Y` (128) and the PQ `pk` (ML-DSA
     /// 1,312 / 1,952 / 2,592, FN-DSA 897 / 1,793, SLH-DSA 32), the whole key data. (The PQZ key has its own pointer, `pqzKey`.) The
     /// rest of the key data is in the registration blob (`reg`), so `keyData` is stored once (UA8-D7). `bls12381-multi` (spec
@@ -169,7 +169,7 @@ library UAStore {
     // ----- records held here -----
 
     /// The registration blob of the record `r` held here: `keyData` (`keyPtr` prefix ‖ the rest), `pop`. A kind with no stored
-    /// `vk` has no prefix: an `msig`'s `keyPtr` is its current structure's (CTR-UA-44 MM-10), never part of its key data.
+    /// `vk` has no prefix: an `msig`'s `keyPtr` is its current structure's (CTR-UA-0044 MM-10), never part of its key data.
     function registration(bytes32 ua, IUARegistry.Record memory r)
         internal
         view
@@ -194,12 +194,12 @@ library UAStore {
         return SSTORE2.read(p, 0x60, uint256(bytes32(SSTORE2.read(p, 0x40, 32))));
     }
 
-    // ----- an `msig`'s current structure (CTR-UA-44, MM-6 … MM-9) -----
+    // ----- an `msig`'s current structure (CTR-UA-0044, MM-6 … MM-9) -----
 
     /// The current structure of the `msig` `ua` held here, `ptr` its record's `keyPtr` (MM-7): 0 = never updated, the
-    /// registration's CTR-UA-09 bytes (every slot enabled, version 0); else the `updateMsig` blob `u16 threshold ‖ u16 count ‖
-    /// count × (u16 kind ‖ id ‖ u16 weight) ‖ u256 enabled ‖ u64 version ‖ address prev` (MM-6; CTR-UA-74: `prev` the blob of the
-    /// version before, 0 for version 0's registration bytes), whose first `4 + 36·count` bytes are the CTR-UA-09 form, so every
+    /// registration's CTR-UA-0009 bytes (every slot enabled, version 0); else the `updateMsig` blob `u16 threshold ‖ u16 count ‖
+    /// count × (u16 kind ‖ id ‖ u16 weight) ‖ u256 enabled ‖ u64 version ‖ address prev` (MM-6; CTR-UA-0074: `prev` the blob of the
+    /// version before, 0 for version 0's registration bytes), whose first `4 + 36·count` bytes are the CTR-UA-0009 form, so every
     /// reader that indexes `4 + 36·i` keeps its offsets.
     function msig(bytes32 ua, address ptr) internal view returns (bytes memory) {
         return ptr == address(0) ? keyRest(ua) : SSTORE2.read(ptr);
@@ -219,7 +219,7 @@ library UAStore {
         return d.length > o ? uint64(word(d, o) >> 192) : 0;
     }
 
-    /// CTR-UA-74: is `tag` the version tag of the structure `d`: empty at version 0, else its 8 bytes big-endian. What rides beside an
+    /// CTR-UA-0074: is `tag` the version tag of the structure `d`: empty at version 0, else its 8 bytes big-endian. What rides beside an
     /// `msig`'s member signatures (`UASig.signature`, an `msig` slot's `MemberSig.sig`): only the current version is accepted, so the
     /// bytes a consumer keeps name the structure the record was accepted under. Not signed (a member signs the record, not the tag).
     function verOk(bytes memory tag, bytes memory d) internal pure returns (bool) {
@@ -234,13 +234,13 @@ library UAStore {
         (enabled, version) = (word(t, 0), uint64(word(t, 32) >> 192));
     }
 
-    /// CTR-UA-74: the blob of the version before the blob `ptr`'s (its last 20 bytes; 0: version 0, the registration's bytes).
+    /// CTR-UA-0074: the blob of the version before the blob `ptr`'s (its last 20 bytes; 0: version 0, the registration's bytes).
     function prevOf(address ptr) internal view returns (address) {
         return address(bytes20(SSTORE2.read(ptr, ptr.code.length - 21, 20)));
     }
 
     /// The blob of the structure `s` with its trailer (MM-6), in one allocation for any count (P2-4: never `bytes.concat` in a
-    /// loop): what `updateMsig` stores (`prev`: the blob it replaces, CTR-UA-74), and the form a gen-1 structure takes here (`msigOf`
+    /// loop): what `updateMsig` stores (`prev`: the blob it replaces, CTR-UA-0074), and the form a gen-1 structure takes here (`msigOf`
     /// + `msigStateOf`, `prev` 0).
     function blob(IUARegistry.MsigStructure memory s, uint256 enabled, uint64 version, address prev)
         internal
@@ -314,7 +314,7 @@ library UAStore {
         }
     }
 
-    /// CTR-UA-23 (owner 2026-11-15): true iff the ML-DSA kind's verifier `v` reports no precompile (`MldsaVerifier.PRECOMPILE()`
+    /// CTR-UA-0023 (owner 2026-11-15): true iff the ML-DSA kind's verifier `v` reports no precompile (`MldsaVerifier.PRECOMPILE()`
     /// = 0): there the registry verifies on the complete expanded-key cache only (the caller checked the kind is ML-DSA). A
     /// verifier without that getter (a test stand-in) keeps its own verdict.
     function noPrecompile(address v) internal view returns (bool r) {
@@ -403,7 +403,7 @@ library UAStore {
         }
     }
 
-    /// Spec 2026-11-19-registry-verify-only-kinds §5 (CTR-UA-68; P2, M7): a verify-only verifier's call, `capped`'s gas rule (the cap,
+    /// Spec 2026-11-19-registry-verify-only-kinds §5 (CTR-UA-0068; P2, M7): a verify-only verifier's call, `capped`'s gas rule (the cap,
     /// the hold, `UAVerifyGas`), read in three states: 1 exactly one word 1 (accept), 0 exactly one word 0 (refuse), 2 anything else
     /// (any revert, `PqNoAnswer` or out of gas, an empty, longer or other return): no answer, the caller falls back to the holder.
     function voCall(address target, uint256 cap, bytes memory data) internal view returns (uint256 r) {

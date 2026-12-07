@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-UAL-66: tests/fndsa/rows.rs (every FN-DSA row, `pq::verify_raw`) and tests/fndsa/sign.rs (the wallet's Falcon keys and
+//! CLI-UAL-0066: tests/fndsa/rows.rs (every FN-DSA row, `pq::verify_raw`) and tests/fndsa/sign.rs (the wallet's Falcon keys and
 //! fixed-randomness signatures, their digest against PQClean's) in wasm32, where ua-rs runs falcon-rs. The vector files are
 //! compiled in; and the key pairs of tests/fndsa/sign.rs `keys_digest` (1,000 seeds per degree, Fable audit FR-5) against
 //! PQClean's digest. `run` returns `ok …` or `FAIL …`; run.cjs prints it and exits non-zero on `FAIL`. `timing` is

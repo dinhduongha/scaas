@@ -14,7 +14,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 
-/// @notice Group `pqzwallet` (spec 2026-11-13-pqz-three-keys §15.2, the wallet-side rows; CLI-SGN-51): real ciphertexts and sealed
+/// @notice Group `pqzwallet` (spec 2026-11-13-pqz-three-keys §15.2, the wallet-side rows; CLI-SGN-0051): real ciphertexts and sealed
 ///         openings on two opening tokens of the pqzkeys group's factory, class 2 (`offchain-shared`) and class 3 with the
 ///         opening, each with an auditor (`erin`, `OPTIONAL`). The wallet is `script/pqz/wallet` (`pqz-wallet-sim`, through
 ///         `vm.ffi`): the sender side by pqz-ffi (split randomness, the openings, planted bad credits); the holder side ALL through
@@ -27,7 +27,7 @@ import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 ///         (`n = 0`), opens the window (the balance decrypted = the accepted amounts), refreshes; the auditor tool's outcomes;
 ///         on the class-3 token a modified wallet refreshes past an unreadable entry unmarked: `unreadable, taken`.
 ///         Reads: the matrix's chain is one anvil node with instant finality, so the wallet's reads are that node's at the
-///         latest block, given to the handle as finalized and strict-majority (the rule of CLI-SGN-51 for one node of one).
+///         latest block, given to the handle as finalized and strict-majority (the rule of CLI-SGN-0051 for one node of one).
 ///         Test keys and seeds only. UNAUDITED.
 abstract contract PqzWalletKit is PqzKeysKit {
     string internal constant TOOL = "script/pqz/wallet/target/release/pqz-wallet-sim";

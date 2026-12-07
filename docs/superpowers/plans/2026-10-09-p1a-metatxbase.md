@@ -13,15 +13,15 @@ unchanged and green. The v1/v2 code is kept for reference (tag + `legacy/`).
 `ZetherMetaTx`) only swap their signature check for `SigCheck`; `MetaTxLib` gains the v3 struct under its normative
 name and the built 11-field struct becomes `LegacyMetaTransaction` (mechanical rename, no hash change). No token
 inherits `MetaTxBase` yet (P1b moves the token base onto it). `MetaTxBase` keeps its nonces in the ERC-7201
-namespace `scaas.metatx` and its sender/ticket in the transient slots of CTR-MTX-18.
+namespace `scaas.metatx` and its sender/ticket in the transient slots of CTR-MTX-0018.
 
 **Tech Stack:** Solidity 0.8.28, Foundry (forge 1.3.5), OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `cast` for
 the independent KAT cross-check; Rust (`scaas-node`) and Node (`clients/clientkeys`) only for a path rename.
 
 **Spec:** `docs/history/specs/2026-10-08-token-tree-design.md` (T1, T7, T10, §3, §4 "Signature check", §9 P1);
-normative rules in `docs/contracts/metatx.md` (CTR-MTX-02, -07, -11, -13…-25, Interfaces, Security, Conformance,
-Transitional (BUILT)) and `docs/contracts/README.md` (CTR-GEN-05, build pins); register entries in
-`docs/decisions.md` (CTR-MTX-15…25, CTR-GEN-05, CTR-TOK-24); TODO.md §00 (P1 start checklist).
+normative rules in `docs/contracts/metatx.md` (CTR-MTX-0002, -0007, -0011, -0013…-0025, Interfaces, Security, Conformance,
+Transitional (BUILT)) and `docs/contracts/README.md` (CTR-GEN-0005, build pins); register entries in
+`docs/decisions.md` (CTR-MTX-0015…0025, CTR-GEN-0005, CTR-TOK-0024); TODO.md §00 (P1 start checklist).
 
 ## Global Constraints
 
@@ -31,15 +31,15 @@ Transitional (BUILT)) and `docs/contracts/README.md` (CTR-GEN-05, build pins); r
   machine-wide"): `../../scripts/capped forge build`, `../../scripts/capped forge test …`, `../scripts/capped cargo …`.
   Never two capped commands in parallel. `forge test` also rewrites the vectors its KAT writers own — run
   `git status --short` before each commit.
-- Build pins (foundry.toml / CTR-GEN-01, unchanged): `solc_version = "0.8.28"`, `optimizer = true`,
+- Build pins (foundry.toml / CTR-GEN-0001, unchanged): `solc_version = "0.8.28"`, `optimizer = true`,
   `optimizer_runs = 200`, `via_ir = false`; OpenZeppelin `v5.2.0`, forge-std `v1.16.2`; forge 1.3.5 default EVM
   `prague` (TSTORE/TLOAD needed). New files use `pragma solidity ^0.8.24;` (transient opcodes in assembly).
 - Typehashes (verbatim, pinned by tests):
   - v3: `MetaTransaction(address from,bytes data,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)` = `0xd22ba5c345e95dfd17f7410a3bebe235f90d2f4e7c3f571b493aa2c8c07dc888`
   - built (renamed `LEGACY_METATX_TYPEHASH`, string unchanged): `MetaTransaction(address from,address to,uint256 value,bytes data,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)`
   - domain: `EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)`; version
-    always `"1"`; `eip712Domain()` fields `0x1f` (CTR-GEN-05, CTR-MTX-02).
-- Transient slots (CTR-MTX-18): `keccak256("scaas.mtx.guard")` = `0xf92fce36488cd980109789c37ce44669ca2ec8fc93bcd6d944c3a5544f9ce252`,
+    always `"1"`; `eip712Domain()` fields `0x1f` (CTR-GEN-0005, CTR-MTX-0002).
+- Transient slots (CTR-MTX-0018): `keccak256("scaas.mtx.guard")` = `0xf92fce36488cd980109789c37ce44669ca2ec8fc93bcd6d944c3a5544f9ce252`,
   `keccak256("scaas.mtx.sender")` = `0x6f8cf97d962f34e862325b04dcb64b0eb0b06cf30b06b61c33210ec760df0f0b`,
   `keccak256("scaas.mtx.ticket")` = `0xdea51947149e025e6ed748bbba150c788d4bf051fa2851715a58709dbd31a816`.
   ERC-7201 `scaas.metatx` = `0x06b01547c739946503c06c80685cc72ae2fec5074fd602f84cd2fa888722ac00` (`cast index-erc7201 scaas.metatx`).
@@ -51,10 +51,10 @@ Transitional (BUILT)) and `docs/contracts/README.md` (CTR-GEN-05, build pins); r
   `MetaTransactionExecuted(address indexed from, address indexed relayer, uint256 indexed batch, uint256 nonce, bytes32 digest, address feeRecipient, uint256 fee)`,
   `MetaNonceCancelled(address indexed from, uint256 indexed batch, uint256 newNonce)`. New in this plan (not named
   by the docs): `SigCheck.SigCheckGasStarved(uint256 cap, uint256 gasLeft)`.
-- Signature rule (CTR-MTX-14, -25, CTR-ACC-05, CTR-DEX-08): EOA = OZ `ECDSA.tryRecover`, 65 bytes, low-s; contract =
+- Signature rule (CTR-MTX-0014, -0025, CTR-ACC-0005, CTR-DEX-0008): EOA = OZ `ECDSA.tryRecover`, 65 bytes, low-s; contract =
   ERC-1271 `staticcall` capped at 50 000 gas (400 000 only for `SmartKeyAccount` clones, by override), ≤ 32 bytes of
   returndata, caller must hold `cap·64/63 + margin`; an EIP-7702 designator (`0xef0100‖address`, 23 bytes) is an EOA.
-- Size budget (CTR-TOK-24): each token implementation ≤ **20,480 B** runtime; each library and every contract ≤
+- Size budget (CTR-TOK-0024): each token implementation ≤ **20,480 B** runtime; each library and every contract ≤
   24,576 B (EIP-170). Built baseline: `ZetherToken` is already 28,939 B (over EIP-170, removed in P3), so
   `forge build --sizes` exits non-zero before and after this plan; the gate of Task 9 is stated there.
 - Chain constants used by tests: chain id `7622`, `chain_uid` =
@@ -83,7 +83,7 @@ Transitional (BUILT)) and `docs/contracts/README.md` (CTR-GEN-05, build pins); r
   readers (Task 8). The Odoo reader (`bamboo-dms/dms_blockchain/tests/test_eip712.py`, other repo) goes red until it
   is repointed — report it to the owner.
 - **"`MetaTxBase` by `git mv` of `MetaTxCore`".** `MetaTxCore` is still the base of the built v2 tokens that must stay
-  green, and CTR-MTX-07 names `ERC20MetaTx` as "the built `MetaTxCore`, renamed". Ruling: `MetaTxBase` is a new file
+  green, and CTR-MTX-0007 names `ERC20MetaTx` as "the built `MetaTxCore`, renamed". Ruling: `MetaTxBase` is a new file
   whose pipeline is lifted from `MetaTxCore`; `MetaTxCore` keeps its history and is `git mv`'d to `ERC20MetaTx.sol`
   in P1b (after the v1 `ERC20MetaTx.sol` is deleted).
 - **Size gate.** `forge build --sizes` already fails on `ZetherToken`; Task 9 gates "only `ZetherToken` over
@@ -139,7 +139,7 @@ Expected: `ZetherToken` (only).
 
 ```bash
 cd <repo>
-git tag -a ref/pre-token-tree -m "Last commit before P1 of the token tree: v1/v2 token lines and the old ZetherToken, kept for reference (CTR-MTX-07)"
+git tag -a ref/pre-token-tree -m "Last commit before P1 of the token tree: v1/v2 token lines and the old ZetherToken, kept for reference (CTR-MTX-0007)"
 test "$(git rev-parse 'ref/pre-token-tree^{commit}')" = "$(git rev-parse HEAD)" && echo tag-ok
 git switch -c p1a-metatxbase
 ```
@@ -181,7 +181,7 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
 - **Not compiled.** Foundry builds only `src/`, `test/` and `script/` (`foundry.toml`); nothing imports this tree.
 - **Not tested, not maintained, never deployed.** Relative imports point at their old neighbours and may not resolve.
 - The authoritative copy is the tag: `git show ref/pre-token-tree:smartcontracts/evm/src/<path>`.
-- Why it exists: owner decision of 2026-10-08 (CTR-MTX-07; TODO.md §00, P1 start checklist).
+- Why it exists: owner decision of 2026-10-08 (CTR-MTX-0007; TODO.md §00, P1 start checklist).
 ```
 
 - [ ] **Step 5: Prove forge ignores `legacy/`**
@@ -267,7 +267,7 @@ contract SigCheckHarness {
     }
 }
 
-/// CTR-MTX-25: EOA low-s, ERC-1271 with the gas-cap rule, EIP-7702 designator = EOA.
+/// CTR-MTX-0025: EOA low-s, ERC-1271 with the gas-cap rule, EIP-7702 designator = EOA.
 contract SigCheckTest is Test {
     uint256 internal constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
     uint256 internal constant PK = 0xA11CE;
@@ -363,14 +363,14 @@ pragma solidity ^0.8.24;
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
 
-/// @title The one signature check of every SCaaS contract (CTR-MTX-25).
-/// @notice EOA ⇒ OpenZeppelin `ECDSA.tryRecover` (65 bytes, low-s, CTR-MTX-14). Contract ⇒ ERC-1271
+/// @title The one signature check of every SCaaS contract (CTR-MTX-0025).
+/// @notice EOA ⇒ OpenZeppelin `ECDSA.tryRecover` (65 bytes, low-s, CTR-MTX-0014). Contract ⇒ ERC-1271
 ///         `isValidSignature` by `staticcall` with a per-signer gas cap (50 000 by default; 400 000 only for
-///         `SmartKeyAccount` clones, CTR-ACC-05), at most 32 bytes of returndata read, and the EIP-150 rule of
-///         CTR-DEX-08: the caller must hold `cap·64/63 + GAS_MARGIN` gas, so a relayer cannot starve the call to
+///         `SmartKeyAccount` clones, CTR-ACC-0005), at most 32 bytes of returndata read, and the EIP-150 rule of
+///         CTR-DEX-0008: the caller must hold `cap·64/63 + GAS_MARGIN` gas, so a relayer cannot starve the call to
 ///         turn a valid signature into an invalid one. "Contract" excludes an EIP-7702 delegated EOA
 ///         (`0xef0100‖address`): its key still signs.
-/// @dev HIP-632 hook (P1c, CTR-TOK-23): `isValid` gains a `bool hedera` argument (the implementation's
+/// @dev HIP-632 hook (P1c, CTR-TOK-0023): `isValid` gains a `bool hedera` argument (the implementation's
 ///      `IS_HEDERA`); when it is set, `sig.length == 64` and `signer` has no code, the answer is HIP-632
 ///      `isAuthorizedRaw(signer, digest, sig)` (built: `HederaAccountAuth.asView()`; moved into `HederaLib` in
 ///      P1c) and nothing below runs. Every other signature on Hedera takes the EVM path unchanged. P1a has no
@@ -379,7 +379,7 @@ library SigCheck {
     uint256 internal constant ERC1271_GAS = 50_000;
     uint256 internal constant GAS_MARGIN = 5_000;
 
-    /// @notice The caller holds too little gas to give an ERC-1271 wallet its cap (EIP-150, CTR-DEX-08).
+    /// @notice The caller holds too little gas to give an ERC-1271 wallet its cap (EIP-150, CTR-DEX-0008).
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
 
     function isContract(address a) internal view returns (bool) {
@@ -510,7 +510,7 @@ In `src/metatx/MetaTxCore.sol` replace
 with
 
 ```solidity
-    /// @dev `SigCheck` (CTR-MTX-25). `virtual`: Hedera thêm HIP-632 (R63, R144).
+    /// @dev `SigCheck` (CTR-MTX-0025). `virtual`: Hedera thêm HIP-632 (R63, R144).
     function _requireValidSignature(address from, bytes32 digest, bytes calldata sig) internal view virtual {
         if (!SigCheck.isValid(from, digest, sig, _erc1271Gas(from))) revert MetaTxBadSignature();
     }
@@ -569,10 +569,10 @@ git add src/common/SigCheck.sol test/metatx/SigCheck.t.sol src/metatx/ERC20MetaT
         src/zether/ZetherMetaTx.sol src/common/AuthScheme.sol src/common/MultiSig.sol
 git status --short   # expected: only the files above staged, SigLib.sol deleted
 git commit -m "$(cat <<'EOF'
-feat(evm): SigCheck, the one signature check (CTR-MTX-25); delete SigLib
+feat(evm): SigCheck, the one signature check (CTR-MTX-0025); delete SigLib
 
 ECDSA low-s, ERC-1271 with a per-signer gas cap, <=32 bytes of returndata and
-the EIP-150 starvation guard (CTR-DEX-08); the HIP-632 hook point is documented
+the EIP-150 starvation guard (CTR-DEX-0008); the HIP-632 hook point is documented
 for P1c. ERC20MetaTx (v1), MetaTxCore and ZetherMetaTx delegate to it.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -582,7 +582,7 @@ EOF
 
 ---
 
-### Task 3: `SaltedEIP712` — salted, clone-safe EIP-712 domain (CTR-GEN-05)
+### Task 3: `SaltedEIP712` — salted, clone-safe EIP-712 domain (CTR-GEN-0005)
 
 **Files:**
 - Create: `smartcontracts/evm/src/common/SaltedEIP712.sol`
@@ -627,7 +627,7 @@ contract SaltedHarness is SaltedEIP712 {
     }
 }
 
-/// CTR-GEN-05: domain (name, version, chainId, verifyingContract, salt = chain_uid), fields 0x1f, clone-safe.
+/// CTR-GEN-0005: domain (name, version, chainId, verifyingContract, salt = chain_uid), fields 0x1f, clone-safe.
 contract SaltedEIP712Test is Test {
     bytes32 internal constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
     SaltedHarness internal h;
@@ -700,7 +700,7 @@ import {IERC5267} from "@openzeppelin/contracts/interfaces/IERC5267.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {ShortString, ShortStrings} from "@openzeppelin/contracts/utils/ShortStrings.sol";
 
-/// @title EIP-712 domain with `salt = chain_uid` (CTR-GEN-05) — OpenZeppelin `EIP712` has no salt.
+/// @title EIP-712 domain with `salt = chain_uid` (CTR-GEN-0005) — OpenZeppelin `EIP712` has no salt.
 /// @notice Domain `(name, version, chainId, verifyingContract = address(this), salt = chain_uid)`;
 ///         `eip712Domain()` (ERC-5267) reports fields `0x1f`. Everything is an immutable of the implementation, so
 ///         an EIP-1167 clone (which runs this code by `DELEGATECALL`) uses the same name, version and `chain_uid`
@@ -714,7 +714,7 @@ abstract contract SaltedEIP712 is IERC5267 {
         "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
     );
 
-    /// @notice The chain's genesis block hash (NET-ALL-22), fixed by the implementation's constructor.
+    /// @notice The chain's genesis block hash (NET-ALL-0022), fixed by the implementation's constructor.
     bytes32 internal immutable CHAIN_UID;
 
     ShortString private immutable _name;
@@ -774,7 +774,7 @@ Expected: `Suite result: ok. 5 passed; 0 failed; 0 skipped`.
 ```bash
 git add src/common/SaltedEIP712.sol test/metatx/SaltedEIP712.t.sol
 git commit -m "$(cat <<'EOF'
-feat(evm): SaltedEIP712, the salted clone-safe EIP-712 domain (CTR-GEN-05)
+feat(evm): SaltedEIP712, the salted clone-safe EIP-712 domain (CTR-GEN-0005)
 
 Domain (name, version, chainId, verifyingContract, salt = chain_uid),
 eip712Domain() fields 0x1f, separator rebuilt when address(this) or the chain
@@ -826,7 +826,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
-/// CTR-MTX-15: the generic `MetaTransaction` and its pinned typehash; canonical zeroing; `data` hashed.
+/// CTR-MTX-0015: the generic `MetaTransaction` and its pinned typehash; canonical zeroing; `data` hashed.
 contract MetaTxLibTest is Test {
     using MetaTxLib for MetaTxLib.MetaTransaction;
 
@@ -909,7 +909,7 @@ Then replace the line just renamed
 with the block below, which ends with that same line (the eleven built field lines after it stay as they are):
 
 ```solidity
-    /// @notice v3 (CTR-MTX-15): the signed call of one of THIS contract's allowlisted functions.
+    /// @notice v3 (CTR-MTX-0015): the signed call of one of THIS contract's allowlisted functions.
     struct MetaTransaction {
         address from;           // signer; the authority the call runs under
         bytes   data;           // a call of THIS contract, allowlisted selector
@@ -968,7 +968,7 @@ git commit -m "$(cat <<'EOF'
 feat(evm): v3 MetaTransaction in MetaTxLib; built struct renamed LegacyMetaTransaction
 
 MetaTransaction{from, data, batch, nonce, validUntil, mode, relayer, fee,
-feeRecipient} with its pinned typehash (CTR-MTX-15). The built 11-field struct
+feeRecipient} with its pinned typehash (CTR-MTX-0015). The built 11-field struct
 keeps its typehash string as LegacyMetaTransaction/LEGACY_METATX_TYPEHASH until
 P1b/P3 delete its users (mechanical rename, no digest change).
 
@@ -1042,10 +1042,10 @@ pragma solidity ^0.8.24;
 import {MetaTxBase} from "../../src/metatx/MetaTxBase.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 
-/// A registry-like contract on `MetaTxBase` (the "family-tree registry" of CTR-MTX-22): fee `NONE` only.
+/// A registry-like contract on `MetaTxBase` (the "family-tree registry" of CTR-MTX-0022): fee `NONE` only.
 /// Allowlist: `cancelNonce(uint256)` (base), `setName(string)` (dynamic, ABSOLUTE), `bump(uint256)` (static 36,
 /// AMOUNT(0)), `poke(address,bytes)` (dynamic, ABSOLUTE): a test-only probe that calls out from inside the
-/// self-call. A real allowlist never forwards calldata (CTR-MTX-16).
+/// self-call. A real allowlist never forwards calldata (CTR-MTX-0016).
 contract MtxRegistryMock is MetaTxBase {
     error ZeroBump();
 
@@ -1164,7 +1164,7 @@ import {MetaTxBase} from "../../src/metatx/MetaTxBase.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
-/// CTR-MTX-16…19, CTR-MTX-22: the generic pipeline of `MetaTxBase` on a registry-like contract.
+/// CTR-MTX-0016…0019, CTR-MTX-0022: the generic pipeline of `MetaTxBase` on a registry-like contract.
 contract MetaTxBaseTest is MtxFixture {
     using MetaTxLib for MetaTxLib.MetaTransaction;
 
@@ -1292,7 +1292,7 @@ contract MetaTxBaseTest is MtxFixture {
         assertEq(reg.nameOf(alice), "a");
     }
 
-    /// Flags off ⇒ `relayer`/`feeRecipient` are hashed as 0: a submitter may rewrite them (NODE-LANE-10).
+    /// Flags off ⇒ `relayer`/`feeRecipient` are hashed as 0: a submitter may rewrite them (NODE-LANE-0010).
     function test_unboundFieldsAreNotSigned() public {
         MetaTxLib.MetaTransaction memory m = _m(alice, _setName("a"), 1, 0);
         bytes memory sig = _sign(ALICE_PK, m);
@@ -1374,7 +1374,7 @@ contract MetaTxBaseTest is MtxFixture {
         assertEq(reg.mtxNonce(alice, 1), 0);
     }
 
-    // ---------------------------------------------------------------- ticket and _msgSender (CTR-MTX-18)
+    // ---------------------------------------------------------------- ticket and _msgSender (CTR-MTX-0018)
 
     function test_msgSender_outsideTheSelfCall_isTheCaller() public {
         vm.prank(bob);
@@ -1411,7 +1411,7 @@ contract MetaTxBaseTest is MtxFixture {
         _run(m, sig);
     }
 
-    /// Every allowlisted function is `nonReentrant` (CTR-MTX-18): re-entered with the ticket spent, each reverts.
+    /// Every allowlisted function is `nonReentrant` (CTR-MTX-0018): re-entered with the ticket spent, each reverts.
     function test_everyAllowlistedSelectorIsNonReentrant() public {
         (bytes4[] memory s,,) = reg.mtxSelectors();
         for (uint256 i; i < s.length; ++i) {
@@ -1516,18 +1516,18 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {SaltedEIP712} from "../common/SaltedEIP712.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 
-/// @title The generic meta-transaction base of every SCaaS contract (CTR-MTX-22).
-/// @notice The subject signs a `MetaTransaction` (CTR-MTX-15) whose `data` is one call of one of THIS contract's
+/// @title The generic meta-transaction base of every SCaaS contract (CTR-MTX-0022).
+/// @notice The subject signs a `MetaTransaction` (CTR-MTX-0015) whose `data` is one call of one of THIS contract's
 ///         allowlisted functions; anyone submits it through `mtxExecute`, and the contract runs it on itself
-///         (CTR-MTX-16, CTR-MTX-17). The signer travels in a transient slot and one ticket admits exactly one
-///         self-call (CTR-MTX-18). The allowlist is fixed per implementation (CTR-MTX-19): an implementation
+///         (CTR-MTX-0016, CTR-MTX-0017). The signer travels in a transient slot and one ticket admits exactly one
+///         self-call (CTR-MTX-0018). The allowlist is fixed per implementation (CTR-MTX-0019): an implementation
 ///         overrides `_mtxRule` (ending in `return super._mtxRule(sel);`) and `mtxSelectors` (the base entry
 ///         `cancelNonce` first). A contract that holds no charged balance accepts fee mode `NONE` only
-///         (`supportedModes() = 0x03`, CTR-MTX-22).
+///         (`supportedModes() = 0x03`, CTR-MTX-0022).
 abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
     using MetaTxLib for MetaTxLib.MetaTransaction;
 
-    /// @notice Fee classes published by `mtxSelectors()` (CTR-MTX-20). 0 = not allowlisted.
+    /// @notice Fee classes published by `mtxSelectors()` (CTR-MTX-0020). 0 = not allowlisted.
     uint8 internal constant FEE_CLASS_ABSOLUTE = 1;
     uint8 internal constant FEE_CLASS_AMOUNT = 2;
 
@@ -1540,7 +1540,7 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
         uint32 staticLen;
     }
 
-    // Transient slots (CTR-MTX-18), written as literals: assembly takes no keccak256 constant.
+    // Transient slots (CTR-MTX-0018), written as literals: assembly takes no keccak256 constant.
     bytes32 private constant _GUARD = 0xf92fce36488cd980109789c37ce44669ca2ec8fc93bcd6d944c3a5544f9ce252; // keccak256("scaas.mtx.guard")
     bytes32 private constant _SENDER = 0x6f8cf97d962f34e862325b04dcb64b0eb0b06cf30b06b61c33210ec760df0f0b; // keccak256("scaas.mtx.sender")
     bytes32 private constant _TICKET = 0xdea51947149e025e6ed748bbba150c788d4bf051fa2851715a58709dbd31a816; // keccak256("scaas.mtx.ticket")
@@ -1553,8 +1553,8 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
     // keccak256(abi.encode(uint256(keccak256("scaas.metatx")) - 1)) & ~bytes32(uint256(0xff))
     bytes32 private constant _STORAGE = 0x06b01547c739946503c06c80685cc72ae2fec5074fd602f84cd2fa888722ac00;
 
-    /// @param domainName "SCaaS <Contract>" (CTR-MTX-02); the domain version is always "1".
-    /// @param chainUid_  the chain's genesis block hash (CTR-GEN-05)
+    /// @param domainName "SCaaS <Contract>" (CTR-MTX-0002); the domain version is always "1".
+    /// @param chainUid_  the chain's genesis block hash (CTR-GEN-0005)
     constructor(string memory domainName, bytes32 chainUid_) SaltedEIP712(domainName, "1", chainUid_) {}
 
     /// @notice One contract-wide guard; the one self-call of step 5 may enter once and consumes the ticket.
@@ -1589,7 +1589,7 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
         return MetaTxLib.MODE_RESTRICT_RELAYER | MetaTxLib.MODE_RESTRICT_FEE_RECIPIENT;
     }
 
-    /// @notice The allowlist (CTR-MTX-19). An override returns the base entry first, then its own.
+    /// @notice The allowlist (CTR-MTX-0019). An override returns the base entry first, then its own.
     function mtxSelectors()
         public view virtual returns (bytes4[] memory selectors, uint8[] memory feeClass, uint8[] memory amountArg)
     {
@@ -1608,7 +1608,7 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
         return _execute(m, signature);
     }
 
-    /// @notice EIP-1776 alias of `mtxExecute` (CTR-MTX-17); returns `true`.
+    /// @notice EIP-1776 alias of `mtxExecute` (CTR-MTX-0017); returns `true`.
     function executeMetaTransaction(MetaTxLib.MetaTransaction calldata m, bytes calldata signature)
         external nonReentrant returns (bool)
     {
@@ -1624,7 +1624,7 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
         emit MetaNonceCancelled(from, batch, n);
     }
 
-    // ------------------------------------------------------------------ pipeline (CTR-MTX-17)
+    // ------------------------------------------------------------------ pipeline (CTR-MTX-0017)
 
     /// @dev Every entry (generic, alias, batch, later the named builders) goes through here.
     function _execute(MetaTxLib.MetaTransaction memory m, bytes calldata signature)
@@ -1684,7 +1684,7 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
         if (sel == IMetaTx.cancelNonce.selector) r = MtxRule(FEE_CLASS_ABSOLUTE, 0, 36);
     }
 
-    /// @notice EOA, ERC-1271 or (P1c) HIP-632, through `SigCheck` (CTR-MTX-25).
+    /// @notice EOA, ERC-1271 or (P1c) HIP-632, through `SigCheck` (CTR-MTX-0025).
     function _requireValidSignature(address from, bytes32 digest, bytes calldata sig) internal view virtual {
         if (!SigCheck.isValid(from, digest, sig, _erc1271Gas(from))) revert MetaTxBadSignature();
     }
@@ -1694,13 +1694,13 @@ abstract contract MetaTxBase is Context, SaltedEIP712, IMetaTx {
         return SigCheck.ERC1271_GAS;
     }
 
-    /// @notice The signer inside the one self-call of step 5 (live ticket), else `msg.sender` (CTR-MTX-18).
+    /// @notice The signer inside the one self-call of step 5 (live ticket), else `msg.sender` (CTR-MTX-0018).
     function _msgSender() internal view virtual override returns (address) {
         if (msg.sender == address(this) && _tload(_TICKET) != 0) return address(uint160(_tload(_SENDER)));
         return msg.sender;
     }
 
-    /// @dev `m.feeRecipient`, or `msg.sender` when 0 (CTR-MTX-13).
+    /// @dev `m.feeRecipient`, or `msg.sender` when 0 (CTR-MTX-0013).
     function _feeRecipientOf(MetaTxLib.MetaTransaction memory m) internal view returns (address) {
         return m.feeRecipient == address(0) ? msg.sender : m.feeRecipient;
     }
@@ -1743,7 +1743,7 @@ Expected: `Ran 54 test suites …: 681 tests passed, 0 failed, 0 skipped (681 to
 git add src/metatx/IMetaTx.sol src/metatx/MetaTxBase.sol test/helpers/MtxRegistryMock.sol test/helpers/MtxFixture.sol \
         test/metatx/MetaTxBase.t.sol
 git commit -m "$(cat <<'EOF'
-feat(evm): MetaTxBase, the generic meta-tx base (CTR-MTX-17/18/19/22)
+feat(evm): MetaTxBase, the generic meta-tx base (CTR-MTX-0017/0018/0019/0022)
 
 mtxExecute (+ executeMetaTransaction alias) runs an allowlisted self-call
 under a transient sender with a one-shot ticket; 2D lanes in the ERC-7201
@@ -1757,7 +1757,7 @@ EOF
 
 ---
 
-### Task 6: `mtxBatch` — atomic batch of `MetaTransaction`s (CTR-MTX-11)
+### Task 6: `mtxBatch` — atomic batch of `MetaTransaction`s (CTR-MTX-0011)
 
 **Files:**
 - Modify: `smartcontracts/evm/src/metatx/IMetaTx.sol`, `smartcontracts/evm/src/metatx/MetaTxBase.sol`
@@ -1784,7 +1784,7 @@ import {MtxRegistryMock} from "../helpers/MtxRegistryMock.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
-/// CTR-MTX-11: `mtxBatch` is atomic, runs items in order, a fresh ticket per item.
+/// CTR-MTX-0011: `mtxBatch` is atomic, runs items in order, a fresh ticket per item.
 contract MetaTxBaseBatchTest is MtxFixture {
     function _batch(MetaTxLib.MetaTransaction[] memory ms, bytes[] memory sigs) internal {
         vm.prank(relayer);
@@ -1890,7 +1890,7 @@ with
 In `src/metatx/MetaTxBase.sol` insert, directly before `/// @notice Direct, or signed through \`mtxExecute\``:
 
 ```solidity
-    /// @notice Atomic: items run in order, each with a fresh ticket; any failure reverts all (CTR-MTX-11).
+    /// @notice Atomic: items run in order, each with a fresh ticket; any failure reverts all (CTR-MTX-0011).
     function mtxBatch(MetaTxLib.MetaTransaction[] calldata ms, bytes[] calldata signatures)
         external nonReentrant returns (bool)
     {
@@ -1925,7 +1925,7 @@ EOF
 
 ---
 
-### Task 7: Fee classes and `_chargeFee` — `NONE` only unless overridden (CTR-MTX-20, CTR-MTX-22)
+### Task 7: Fee classes and `_chargeFee` — `NONE` only unless overridden (CTR-MTX-0020, CTR-MTX-0022)
 
 **Files:**
 - Modify: `smartcontracts/evm/src/metatx/MetaTxBase.sol`
@@ -1988,7 +1988,7 @@ contract FeeProbe is MtxRegistryMock {
     }
 }
 
-/// CTR-MTX-20, CTR-MTX-22: fee classes; a contract without a fee override accepts fee mode NONE only.
+/// CTR-MTX-0020, CTR-MTX-0022: fee classes; a contract without a fee override accepts fee mode NONE only.
 contract MetaTxBaseFeeTest is MtxFixture {
     function _modeRun(MetaTxLib.MetaTransaction memory m, uint32 mode, bytes memory err) internal {
         m.mode = mode;
@@ -2158,7 +2158,7 @@ with
 Insert, directly before `/// @notice EOA, ERC-1271 or (P1c) HIP-632`:
 
 ```solidity
-    /// @notice Step 6, after the call. Default: no balance to charge ⇒ every mode but `NONE` reverts (CTR-MTX-22).
+    /// @notice Step 6, after the call. Default: no balance to charge ⇒ every mode but `NONE` reverts (CTR-MTX-0022).
     ///         A token overrides it to charge `fee` in this token (P1b, `ERC20MetaTx`).
     function _chargeFee(address, uint256, MetaTxLib.MetaTransaction memory m) internal virtual returns (uint256) {
         if (MetaTxLib.feeModeOf(m.mode) != FeeMode.NONE) revert MetaTxUnknownMode(m.mode);
@@ -2180,7 +2180,7 @@ Expected: `5 passed`; full suite `Ran 56 test suites …: 691 tests passed, 0 fa
 ```bash
 git add src/metatx/MetaTxBase.sol test/metatx/MetaTxBaseFee.t.sol
 git commit -m "$(cat <<'EOF'
-feat(evm): fee classes and _chargeFee on MetaTxBase (CTR-MTX-20/22)
+feat(evm): fee classes and _chargeFee on MetaTxBase (CTR-MTX-0020/0022)
 
 ABSOLUTE refuses PERCENT (MtxFeeClass); supportedModes() = 0x03 refuses every
 fee mode on a contract without a fee override; _chargeFee runs after the call
@@ -2440,7 +2440,7 @@ grew; `SigCheck` shrinks the bases by ≈ 100 B each).
 Replace the "Signature checks" bullet
 
 ```markdown
-- **Signature checks** ([CTR-MTX-25](#CTR-MTX-25)). Built: the check is repeated in `ERC20MetaTx`, `MetaTxCore`,
+- **Signature checks** ([CTR-MTX-0025](#CTR-MTX-0025)). Built: the check is repeated in `ERC20MetaTx`, `MetaTxCore`,
   `ZetherMetaTx`, `OrderBookDex`, `MandateWallet` and `SmartKeyAccount`, the HIP-632 override four times, and `SigLib` has
   no importer; one `SigCheck` replaces them in P1.
 ```
@@ -2448,7 +2448,7 @@ Replace the "Signature checks" bullet
 with
 
 ```markdown
-- **Signature checks** ([CTR-MTX-25](#CTR-MTX-25)). Built (P1a): `SigCheck` serves `MetaTxBase` and the built bases
+- **Signature checks** ([CTR-MTX-0025](#CTR-MTX-0025)). Built (P1a): `SigCheck` serves `MetaTxBase` and the built bases
   `ERC20MetaTx`, `MetaTxCore`, `ZetherMetaTx`; `SigLib` is deleted. `OrderBookDex`, `MandateWallet` and
   `SmartKeyAccount` keep their own checks until P2/P4, and the HIP-632 override stays in the four Hedera children
   until P1c.

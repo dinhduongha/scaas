@@ -4,7 +4,7 @@
 task T10b (`ac29de05`), the `GovernanceRouter` of §3 by T11 (governance spec §3, `src/governance/GovernanceRouter*.sol`);
 the clients' rows by T12 (`clientkeys`, `smartcontracts/vectors/typed/typed_ops.json`, run on a real router by
 `TypedOps.t.sol`); the node rows by T15 (`scaas-node` `typed.rs`, `guard.rs`, config `governance_routers`). Changes `docs/superpowers/specs/2026-11-02-governance.md`
-(accepted 2026-11-03) §1.4, §2, §3, §3.6, §8, recorded as Changes on CTR-GOV-01 and CTR-GOV-15.
+(accepted 2026-11-03) §1.4, §2, §3, §3.6, §8, recorded as Changes on CTR-GOV-0001 and CTR-GOV-0015.
 
 **Owner, 2026-11-04:** use UA, the same on every chain — every governance identity is a UA, the same id on
 every family; agreed with the controller's design below, Change spec first.
@@ -17,7 +17,7 @@ event and view. A native account's identity is its native id (on EVM `bytes32(ui
 native space of `UAKinds.inNativeSpace`); a derived UA (any registered kind: PQ, `msig`, MuSig2, FROST, WebAuthn, …) is
 its registered id. One rule on every family: each family stores the same `bytes32` and maps its own caller to it.
 
-**Unchanged:** the bits and bands (CTR-GOV-10), `features` / `lockedFeatures`, the Grant terms and every rule of §1.5-§1.7,
+**Unchanged:** the bits and bands (CTR-GOV-0010), `features` / `lockedFeatures`, the Grant terms and every rule of §1.5-§1.7,
 the two-call delay, the masks, "+0" (a transfer reads no governance slot). **Payout destinations stay native addresses**
 (`rescueTo`, the DEX `treasury`): they receive assets, which live in native accounts on each chain.
 
@@ -51,7 +51,7 @@ predictable address, no owner, holds nothing.
 - **What goes away:** the per-operator clone factory, `operator`, `proposeOperator` / `acceptOperator`, `generation`.
   Changing who controls a power is the governed contract's own rule: the owner grants or revokes the new UA (two calls when
   widening, §1.6); ownership moves by `transferOwnership(bytes32)` + `acceptOwnership` signed by the new UA through the
-  router. An `msig`'s members cannot change (CTR-UA-37): a new `msig` takes over by these same calls.
+  router. An `msig`'s members cannot change (CTR-UA-0037): a new `msig` takes over by these same calls.
 - **Gas bounds of spec §3.5 stand** (the registry's `verifyBudget`, 2^24 per transaction, one lane per target).
 
 **Alternative (not recommended):** keep one `GovernanceHolder` clone per UA, salted by the UA, and resolve the subject by
@@ -80,7 +80,7 @@ issuer, and rotation would move powers away from the UA they were granted to, wh
 The stored identity is the same `bytes32`; the family maps its caller: Soroban `Address::require_auth()` → the native id
 of that address, or its router's subject; Solana the signer's pubkey as native id, or its router program; NEAR the
 predecessor account's native id, or its router; and so on per family round (Part D7 and later). Bits keep the 0-255 width
-(CTR-GOV-10).
+(CTR-GOV-0010).
 
 ## 6. What it costs in the work done
 
@@ -91,7 +91,7 @@ predecessor account's native id, or its router; and so on per family round (Part
 | Size | estimate +0.2 to +0.5 KB per governed contract (the router branch, wider ABI words); measured at the task |
 | T11-T13 | T11 builds `GovernanceRouter` instead of `GovernanceHolder` (smaller: no clone factory, no rotation); T12's `typed_ops.json` rows and T13's selector audit follow the new ABI |
 | Node | NODE-JOB rows for the router (T15) instead of the holder; the gateway's governance views read `bytes32` |
-| Docs | CTR-GOV-01 Change (identity by UA), CTR-GOV-15 Change (router, no operator rotation), spec §1.4, §2, §3, §3.6, §7, §8, §12; `accounts.md` cross-reference |
+| Docs | CTR-GOV-0001 Change (identity by UA), CTR-GOV-0015 Change (router, no operator rotation), spec §1.4, §2, §3, §3.6, §7, §8, §12; `accounts.md` cross-reference |
 
 **Plan:** a new task **T10b** right after T10 (done) and before T11: identity by UA on every governed contract, with its
 tests, mutants, pins and gates; then T11 as the router.

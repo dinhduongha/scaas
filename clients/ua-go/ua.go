@@ -49,7 +49,7 @@ var Kinds = []Kind{
 	{0x0016, "ton-wallet", true, []int{32}, ""},
 	{0x0017, "near-account", true, []int{32}, ""},
 	{0x0018, "algorand-address", true, []int{32}, ""},
-	// NET-ICP-05: a principal of 1 to 29 bytes
+	// NET-ICP-0005: a principal of 1 to 29 bytes
 	{0x0019, "icp-principal", true, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29}, ""},
 	{0x0100, "webauthn-p256", false, []int{96}, "p256"},
 	{0x0101, "p256", false, []int{64}, "p256"},
@@ -70,8 +70,8 @@ var Kinds = []Kind{
 	{0x0133, "slhdsa128s", false, []int{32}, "slhdsa128s"},
 	{0x0141, "zether-bls12381", false, []int{128}, "bls12381-g1"},
 	{0x0108, "secp256k1", false, []int{64}, "secp256k1"},   // 2026-10-17, appended as in kinds.json
-	{0x0134, "mldsa87", false, []int{2592}, "mldsa87"},     // CTR-UA-39, 2026-11-04, appended as in kinds.json
-	{0x0135, "fndsa1024", false, []int{1793}, "fndsa1024"}, // CTR-UA-40, 2026-11-04, appended as in kinds.json
+	{0x0134, "mldsa87", false, []int{2592}, "mldsa87"},     // CTR-UA-0039, 2026-11-04, appended as in kinds.json
+	{0x0135, "fndsa1024", false, []int{1793}, "fndsa1024"}, // CTR-UA-0040, 2026-11-04, appended as in kinds.json
 	{0x0121, "bls12381-multi", false, nil, ""},             // spec 2026-11-19-bls12381-multi, appended as in kinds.json; no keyHash
 }
 
@@ -118,13 +118,13 @@ var GovernanceBits = []GovernanceBit{
 	{"ENABLE_KIND", "power"}, {"MODERATE", "power"}, {"OPERATOR_TRANSFER", "power"}, {"TAX", "power"}, {"PQZ_PROOF", "power"},
 	// group 3l (wrap limits spec 2026-11-10 §2): the hybrids' wrap controls
 	{"WRAP_LIMIT", "capability"}, {"WRAP_LIST", "power"}, {"REDEEMER", "power"},
-	// round 3s (CTR-GOV-24): 8, 9 the token's lists (powers), 28 the compliance registry check
+	// round 3s (CTR-GOV-0024): 8, 9 the token's lists (powers), 28 the compliance registry check
 	{"KYC", "capability"},
-	// CTR-DEX-32 (owner 2026-11-12): the DEX's closed markets
+	// CTR-DEX-0032 (owner 2026-11-12): the DEX's closed markets
 	{"CLOSED_MARKETS", "capability"},
-	// round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): the Normal kinds' burner role, the wrapped kinds' adjustable caps
+	// round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): the Normal kinds' burner role, the wrapped kinds' adjustable caps
 	{"BURNER", "power"}, {"SUPPLY_CAP_ADJUSTABLE", "capability"},
-	// the setAuditor round (CTR-GOV-31): the confidential kinds' auditor replacement
+	// the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
 	{"AUDITOR", "power"},
 }
 
@@ -176,7 +176,7 @@ func IsSigning(kind uint16) bool {
 // HasSurplusForm: the kinds whose signatures have a surplus form (spec 2026-11-19-bls12381-multi §5.3): bls12381-multi only.
 func HasSurplusForm(kind uint16) bool { return kind == 0x0121 }
 
-// IsPqzHolder: kinds that may hold a PQZ key attribute, mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-39 / -40; an msig per
+// IsPqzHolder: kinds that may hold a PQZ key attribute, mldsa44, mldsa65, fndsa512, mldsa87, fndsa1024 (CTR-UA-0039 / -0040; an msig per
 // MsigPqzEligible).
 func IsPqzHolder(kind uint16) bool {
 	return (kind >= 0x0130 && kind <= 0x0132) || kind == 0x0134 || kind == 0x0135
@@ -200,7 +200,7 @@ func (e *TargetError) Error() string {
 	return fmt.Sprintf("%s: kind 0x%04x kindHome 0x%x", e.Code, e.Kind, e.KindHome)
 }
 
-// RegistrationTargetOk is CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of
+// RegistrationTargetOk is CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of
 // kind is sent to registry only where kindHome (the registry's kindHome(kind), read by the caller: no RPC here) equals it.
 func RegistrationTargetOk(kind uint16, registry, kindHome [20]byte) error {
 	if kindHome == ([20]byte{}) {
@@ -278,7 +278,7 @@ func InNativeSpace(id [32]byte) bool {
 	return true
 }
 
-// DeriveUA validates, derives, and refuses an id whose top 96 bits are zero (CTR-UA-03).
+// DeriveUA validates, derives, and refuses an id whose top 96 bits are zero (CTR-UA-0003).
 func DeriveUA(kind uint16, keyData []byte, hederaNative bool) ([32]byte, error) {
 	if err := ValidateKeyData(kind, keyData, hederaNative); err != nil {
 		return [32]byte{}, err
@@ -305,7 +305,7 @@ func NativeID(kind uint16, raw []byte) (id [32]byte, err error) {
 	for _, n := range k.Lengths {
 		if n == len(raw) {
 			copy(id[32-n:], raw)
-			if kind == 0x0019 { // icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal
+			if kind == 0x0019 { // icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal
 				if n == 1 && raw[0] == 0x04 {
 					return [32]byte{}, keyDataErr("anonymous principal")
 				}
@@ -374,7 +374,7 @@ var (
 	msigUpdatePurpose, _ = PurposeTag("msig-update")
 )
 
-// KemSchemeMlkem1024X25519 is kemPk[0] of the one enabled KEM scheme (CTR-UA-32); 2 (ML-KEM-1024 + HQC + X25519, after
+// KemSchemeMlkem1024X25519 is kemPk[0] of the one enabled KEM scheme (CTR-UA-0032); 2 (ML-KEM-1024 + HQC + X25519, after
 // FIPS 207) is reserved and refused (UAKemScheme).
 const KemSchemeMlkem1024X25519 = 1
 
@@ -382,7 +382,7 @@ const KemSchemeMlkem1024X25519 = 1
 const KemPkLength = 1601
 
 // The portable EIP-712 domain (typed-signing TS-D1): name and version only, no chainId / verifyingContract / salt (the
-// records register a UA on every chain, CTR-UA-07).
+// records register a UA on every chain, CTR-UA-0007).
 const (
 	PortableDomainType    = "EIP712Domain(string name,string version)"
 	PortableDomainName    = "SCaaS UA Portable"
@@ -412,7 +412,7 @@ var (
 		"UAPqzKeyVersion":       pqzKeyVersionType,
 		"UAPqzKeyVersionRecord": "UAPqzKeyVersionRecord(UAPqzKeyVersion key,bytes32 pqzPopHash)" + pqzKeyVersionType,
 		"UAMembership":          "UAMembership(bytes32 ua,bytes32 member)",
-		// CTR-UA-44 (TODO 3ze): an msig's structure update on one registry
+		// CTR-UA-0044 (TODO 3ze): an msig's structure update on one registry
 		"UAMsigUpdate": "UAMsigUpdate(bytes32 ua,bytes32 chainUid,address registry,uint64 version,uint16 threshold,UAMsigMember[] members," +
 			"uint256 enabled,uint64 validUntilBlock)" + msigMemberType,
 		"UAMsigMember": msigMemberType,
@@ -503,7 +503,7 @@ func KemRecordMessage(kind uint16, ua [32]byte, version uint64, kemPk []byte) ([
 	return UAMessage(kind, kemPurpose, d)
 }
 
-// IsKemHolder: a KEM key holder (CTR-UA-32, T66a) is a single PQ kind only; an msig holds no KEM key (UAKemHolder, as the registry).
+// IsKemHolder: a KEM key holder (CTR-UA-0032, T66a) is a single PQ kind only; an msig holds no KEM key (UAKemHolder, as the registry).
 func IsKemHolder(kind uint16) bool { return IsPqzHolder(kind) }
 
 // holds: a PQZ key holder is a single-key PQ kind, or an msig whose key data is PQ-eligible (malformed key data is UAKeyData).
@@ -650,7 +650,7 @@ func PqzKeyRecordDigest(ua, pqzKeyHash, pqzPopHash [32]byte) [32]byte {
 	return typed(HashStruct("UAPqzKeyRecord", HashStruct("UAPqzKey", ua, pqzKeyHash), pqzPopHash))
 }
 
-// MembershipDigest is the typed UAMembership{ua, member}: what member signs to accept its slot in the msig ua (CTR-UA-37): a
+// MembershipDigest is the typed UAMembership{ua, member}: what member signs to accept its slot in the msig ua (CTR-UA-0037): a
 // native member this digest itself, a derived member MemberDigest(ua, UAMessage(MSIG, PURPOSE_MEMBERSHIP, ·)) under member.
 func MembershipDigest(ua, member [32]byte) [32]byte {
 	return typed(HashStruct("UAMembership", ua, member))
@@ -658,7 +658,7 @@ func MembershipDigest(ua, member [32]byte) [32]byte {
 
 const msigMemberType = "UAMsigMember(uint16 kind,bytes32 id,uint16 weight)"
 
-// MsigUpdateDigest (CTR-UA-44) is the typed UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled,
+// MsigUpdateDigest (CTR-UA-0044) is the typed UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled,
 // validUntilBlock}, members an EIP-712 array of UAMsigMember{kind, id, weight}, enabled the uint256 bitmap (bit i = slot i): what a
 // quorum of the stored structure of the msig ua signs for updateMsig on that one registry, under UAMessage(MSIG, PURPOSE_MSIG_UPDATE, ·)
 // (a native member this digest itself).
@@ -811,7 +811,7 @@ func PqzKeyRecordMessageWith(kind uint16, ua [32]byte, keyData, pqzKey, pqzPop, 
 
 // IsPortablePurpose: POP_V2, KEM, PQZ_KEY, MEMBERSHIP are the only purposes where a code-less native msig member signs the record's typed
 // digest itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other
-// purpose stays UAAuth (CTR-MTX-14).
+// purpose stays UAAuth (CTR-MTX-0014).
 func IsPortablePurpose(tag [32]byte) bool {
 	return tag == PopV2Tag || tag == kemPurpose || tag == pqzKeyPurpose || tag == membershipPurpose
 }
@@ -831,7 +831,7 @@ func UAAuthDomainSeparator(d Domain) [32]byte {
 
 // UAAuthDigest is the EIP-712 digest of UAAuth(ua, purpose, digest): what native signers behind the registry sign, except
 // that under the portable purposes (IsPortablePurpose) a code-less native msig member signs the record's typed digest
-// instead (CTR-MTX-14, TS-D4).
+// instead (CTR-MTX-0014, TS-D4).
 func UAAuthDigest(d Domain, ua, purpose, digest [32]byte) [32]byte {
 	t := Keccak256([]byte(UAAuthType))
 	s := Keccak256(t[:], ua[:], purpose[:], digest[:])
@@ -858,7 +858,7 @@ func CanonicalID(text string) (string, error) {
 }
 
 // IDDisplay is how a client shows a bytes32 id before the user signs (ua-mtx-merge spec §6, MD-9): the EIP-55 address of an id
-// in the native space (top 96 bits zero, CTR-UA-03), else the URN "urn:scaas:ua:v1:<kind name>:<hex32>" (NET-ALL-21) under kind,
+// in the native space (top 96 bits zero, CTR-UA-0003), else the URN "urn:scaas:ua:v1:<kind name>:<hex32>" (NET-ALL-0021) under kind,
 // the id's registry kind (0 = none known: refused, never an address). id is "0x" + 64 hex digits.
 func IDDisplay(id string, kind uint16) (string, error) {
 	h, ok := strings.CutPrefix(id, "0x")
@@ -889,7 +889,7 @@ func IDDisplay(id string, kind uint16) (string, error) {
 // Inner gives an msig member's key data by its id, nil if unknown.
 type Inner func(id [32]byte) []byte
 
-// MsigPqzEligible: the weight of an msig's classical members is below the threshold (CTR-PQZ-12). The key data alone does not show an
+// MsigPqzEligible: the weight of an msig's classical members is below the threshold (CTR-PQZ-0012). The key data alone does not show an
 // msig member, so one is UAMemberUnknown here: MsigPqzEligibleWith reads its record.
 func MsigPqzEligible(keyData []byte) (bool, error) { return MsigPqzEligibleWith(keyData, nil) }
 

@@ -1,4 +1,4 @@
-# No decryption oracle: bringing the client libraries in line with ARCH-POS-13 — fix spec
+# No decryption oracle: bringing the client libraries in line with ARCH-POS-0013 — fix spec
 
 **Status:** built on `ua-rs-sign` (T15b … T15k, the fix wave T15l after the Fable review of 2026-11-07); the reading layer
 outside this repository SPECIFIED; the PQZ reference reading layer `pqz-read` built (plan task T15m, owner-approved 2026-11-07).
@@ -7,10 +7,10 @@ the controller), then by **owner rulings 2026-11-06**: `ua-rs` contains no light
 that words are real chain state belongs to the layer that reads the chain (the wallet layer and the app, as `ua-rs-sign` spec
 §10.2 already places chain reading); `ua-rs` keeps the library duties of §4.3. The owner then decided Q1, Q1b and Q3 as
 recommended and recorded Q2 as moot for `ua-rs` (2026-11-06, §7). Revised again after independent Fable and Codex reviews
-(2026-11-06 / 07, all items accepted, §9). Fix spec for owner ruling ARCH-POS-13 "Never a
+(2026-11-06 / 07, all items accepted, §9). Fix spec for owner ruling ARCH-POS-0013 "Never a
 decryption oracle" (`docs/decisions.md` on branch `ua-mtx-merge`, commit `62adb3d7`; on this branch since T19, the same text; also in
 `AGENTS.md`). The owner's ruling: **no oracle**, absolute, no exception, no opt-in. Plan tasks: appended to
-[`plans/2026-11-05-ua-rs-sign.md`](../plans/2026-11-05-ua-rs-sign.md) (section "ARCH-POS-13 rework"). Inputs: the read-only code
+[`plans/2026-11-05-ua-rs-sign.md`](../plans/2026-11-05-ua-rs-sign.md) (section "ARCH-POS-0013 rework"). Inputs: the read-only code
 audit of decrypt entry points (2026-11-06, findings F1 to F9 below) and the research note
 `docs/research/pqz-threshold-decrypt-prove.md` §12.1 / §12.5 (branch `ua-mtx-merge`). Everything here is **UNAUDITED**. Zether
 and PQZ are separate schemes, modules and handles; each section names the one it is about.
@@ -23,7 +23,7 @@ row (B), §4.2's R5, §4.10, §4.12, §4.13, §5, §6 and §8 carry Change notes
 
 ## 1. The rule, and what counts as an oracle
 
-ARCH-POS-13, in short: no part of SCaaS decrypts, opens or test-decrypts a ciphertext **chosen by anyone other than the key
+ARCH-POS-0013, in short: no part of SCaaS decrypts, opens or test-decrypts a ciphertext **chosen by anyone other than the key
 holder** and lets that party learn anything about the result (plaintext, success or failure, an error code, timing, or a
 later action that depends on it). A result reaches only the key holder or a viewer the holder names. A ciphertext that
 arrives from outside (an RPC or indexer response, a disclosure bundle, a peer message) gives that source nothing.
@@ -37,7 +37,7 @@ the rule is one rule for every scheme.
 
 1. **Contract state is always well-formed.** Every ciphertext enters PQZ state with a proof of exact norms (T4), the only
    trivial term is built by the contract, and the noise budget is worst case over proven norms plus `K_MAX`, enforced at
-   credit and at debit (§4.3, CTR-PQZ-03, T5): "an accepted state never decrypts wrongly or fails". So decrypting a
+   credit and at debit (§4.3, CTR-PQZ-0003, T5): "an accepted state never decrypts wrongly or fails". So decrypting a
    ciphertext that **is** contract state gives its value and nothing else: no rounding near `Δ/2`, no information on `s`.
 2. **A ciphertext's bytes say nothing about whether they are state.** A crafted `(u, v)` and a real one have the same form.
    Only an outside check can tell them apart, and that check must use **public data only**: a check that uses `s` (a
@@ -53,11 +53,11 @@ the rule is one rule for every scheme.
 | F2 | P1 | same file, `proveDisclose {stmt}` (~392, ~673) | the whole op 5 statement is the caller's; proof or refusal is a 1-bit oracle (≤ 2n queries) | §4.6 |
 | F3 | P2 | same file, `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti` (~348–372, ~655–667, `rest` ~709) | decrypt the caller's `T`; the success bit reaches a malicious RPC or relayer | §4.5 |
 | F4 | P3 | `pqz-core`: C `pqz.h` ~156–193, `pqz_keys.c` ~229–252; Rust `pqzl/rust/src/lib.rs` ~389–406 (`decrypt_raw`); `pqz-core/ffi/src/pqzl/{rust,c}.rs` (`dec`, `dec_win`) | return digits and noise / raw `w` to any in-process caller; [M] T6 says "noise never leaves `pqz_dec`" (`pq-zero-knowledge.md` ~2435) | §4.8 |
-| F5 | P2 | [M] `docs/clients/signers-clientkeys.md` ~81–88 (CLI-SGN-31), [M] `docs/research/07-custody-providers.md` ~111 (PLANNED) | `zk_mul_by_x(points, ctx)` is a static-DH oracle that bypasses `ChainWitness` | §4.9 |
+| F5 | P2 | [M] `docs/clients/signers-clientkeys.md` ~81–88 (CLI-SGN-0031), [M] `docs/research/07-custody-providers.md` ~111 (PLANNED) | `zk_mul_by_x(points, ctx)` is a static-DH oracle that bypasses `ChainWitness` | §4.9 |
 | F6 | P3 | `clients/zether-prover/src/api.rs` ~685–708 (`decrypt`, `decryptPending`, `checkBalance`); `clients/ua-rs/src/facade/zether.rs` | caller `(C, D)`: no key recovery, but plaintext and timing leak; variable-time `D·x` on an attacker's `D` | §4.7 |
 | F7 | P3 | `zether-prover` binary `zether-read-balance --rpc` | decrypts what an RPC hands it | §4.7 |
 | F8 | P3 | `openMemo` in both facades (PQZ: `pqz_ffi::memo::open`, a keystream without MAC) | a crafted memo with a real memo's header and salt returns the keystream, which opens the real memo (no key recovery) | §4.3, §4.6, §4.7 |
-| F9 | — | docs: PQZ CTR-PQZ-03 / -14 / T6; Zether `zether.md` says nothing; NODE-LANE-03 and CLI-SGN-31 cover only the server oracle; `docs/clients/ua-libraries.md` says nothing | the rule is not stated where implementers read | §6 |
+| F9 | — | docs: PQZ CTR-PQZ-0003 / -0014 / T6; Zether `zether.md` says nothing; NODE-LANE-0003 and CLI-SGN-0031 cover only the server oracle; `docs/clients/ua-libraries.md` says nothing | the rule is not stated where implementers read | §6 |
 | F10 | P2 | `pqz.rs` `multi` (~803): `memoHash = keccak(memo)` always | the contract fills `memoHash` only in HASH mode (`PqzCore._parseMulti`, ~430) and leaves 0 in BUNDLE; an op 7 BUNDLE proof from the facade is refused | §4.10 |
 
 F10 is not an oracle; it is a correctness bug in the same facade, found by the T16a agent (2026-11-06), fixed with this rework.
@@ -66,7 +66,7 @@ F10 is not an oracle; it is a correctness bug in the same facade, found by the T
 
 | Construction | Removes the oracle? | Why / why not |
 |---|---|---|
-| **(A) Proven state**: every ciphertext is assembled from words that are real contract state of a catalogued token, read from a source the holder trusts | **yes**, up to that source (§4.12) | the only check that tells "on chain" from "forged"; whoever reads the chain makes it; works from state alone (CTR-PQZ-07 keeps holding) |
+| **(A) Proven state**: every ciphertext is assembled from words that are real contract state of a catalogued token, read from a source the holder trusts | **yes**, up to that source (§4.12) | the only check that tells "on chain" from "forged"; whoever reads the chain makes it; works from state alone (CTR-PQZ-0007 keeps holding) |
 | (B) Well-formedness certificates: verify the proof that admitted each ciphertext | no (not buildable) | a PQZ credit's proof is the sender's debit proof, whose statement contains the **sender's** `T` at that block (`Debit.t`), which is not in state (materialised `acc` is overwritten, window slots are deleted); proofs live in calldata (history expiry); an op 4 `SENDER_S` proof would certify a credit without `T` but needs the sender's cooperation, and a keeper's rollover of an uncertified credit would strand the account. Zether has the same shape. Even where available, a forged but well-formed composition still leaks the real balance through the holder's later actions |
 | (C) Containment: results never leave the device, failures never signalled | no | a debit proof leaves the device by design; whether one was produced is the oracle bit (fact 3) |
 | (D) Noise-bound or digit-range filter before use | no | the refusal is the oracle: the same 8·K queries, moved to the filter's edge |
@@ -91,23 +91,23 @@ parts); the holder's own `v_f` is checked by `ownTag`, burns and refreshes inclu
 
 ### 4.1 Who is responsible for what
 
-| Layer | Duty under ARCH-POS-13 |
+| Layer | Duty under ARCH-POS-0013 |
 |---|---|
 | The layer that reads the chain (wallet layer, app; outside this repository) | reads from one source the holder trusts; guarantees the words are chain state of a catalogued token on a known chain, and that the selected leg belongs to the handle's key (R1 to R7, §4.2); never reports anything about a decryption to the source |
 | `ua-rs` (facades and every binding) | no bare ciphertext, statement or `T` API in a production artifact, and no way for a dependency to switch one back on (§4.8); decrypting commands take named location fields and the **raw** storage words; the facade alone parses them and rebuilds `T`, `p`, entries and the op 5 statement exactly as the contract; one refusal status; nothing about a decryption returned to anyone but its caller (§4.3) |
-| The enclave of CLI-SGN-31 (PLANNED) | as `ua-rs`, and whole operations only (§4.9); the layer feeding it bears R1 to R7 |
+| The enclave of CLI-SGN-0031 (PLANNED) | as `ua-rs`, and whole operations only (§4.9); the layer feeding it bears R1 to R7 |
 
 ### 4.2 Requirements on the layer that reads the chain (normative; not `ua-rs` code)
 
-These bind the wallet layer and the app under ARCH-POS-13: reading the words from an untrusted RPC or indexer and passing them
+These bind the wallet layer and the app under ARCH-POS-0013: reading the words from an untrusted RPC or indexer and passing them
 to `ua-rs` is an oracle, and the fault is that layer's. Each requirement has a checkable assertion (EVM; another family states
 its own equivalent before its layout parser lands).
 
 | Id | Requirement | Checkable assertion |
 |---|---|---|
-| R1 | **Trusted sources, one or several** (owner decision Q1, 2026-11-06, §7; Change owner 2026-11-08, ARCH-POS-15): every source is an RPC endpoint the holder **named** (their own node or one they configured), a **default** in the release's own reviewed list (from public RPC information, trusted like a named one), a **discovered** endpoint (found at run time), or a verifying light client in the reading layer. A layer may take several (a wallet layer and the app may; the reference readers do, named only: `--rpc` repeated, `--rpc-agree`): by default **failover** in the order given, every word of a request from the one source that answered the whole read and the next source from scratch after a failure, never a mix; with the **agreement option** a **strict majority** of the sources (⌊n/2⌋ + 1) must return the same complete read at one block, counted per source over the whole read, else the read is refused. A discovered endpoint serves a read that feeds a decryption only under the agreement option with at least three sources. | the request's words are one source's (failover) or the identical read of a strict majority (agreement); a discovered source alone, or under agreement with fewer than three sources, is refused by the reading layer |
-| R2 | **Known chain.** `(chainId, chain_uid)` from the holder's configuration (genesis hashes as pinned in `smartcontracts/evm/chain-uids.json`, [NET-ALL-22](../../networks/README.md#NET-ALL-22)). | `eth_chainId` and `eth_getBlockByNumber("0x0").hash` equal the configured pair |
-| R3 | **One final block.** All words from one block that is final by the chain's rule, or at the holder's configured confirmation depth where the chain has no finality (a single-signer chain, [NET-EVM-04](../../networks/evm.md#NET-EVM-04)). | every read names the same block number and hash; `head − block ≥ depth` or the block is at or below the chain's finalized tag |
+| R1 | **Trusted sources, one or several** (owner decision Q1, 2026-11-06, §7; Change owner 2026-11-08, ARCH-POS-0015): every source is an RPC endpoint the holder **named** (their own node or one they configured), a **default** in the release's own reviewed list (from public RPC information, trusted like a named one), a **discovered** endpoint (found at run time), or a verifying light client in the reading layer. A layer may take several (a wallet layer and the app may; the reference readers do, named only: `--rpc` repeated, `--rpc-agree`): by default **failover** in the order given, every word of a request from the one source that answered the whole read and the next source from scratch after a failure, never a mix; with the **agreement option** a **strict majority** of the sources (⌊n/2⌋ + 1) must return the same complete read at one block, counted per source over the whole read, else the read is refused. A discovered endpoint serves a read that feeds a decryption only under the agreement option with at least three sources. | the request's words are one source's (failover) or the identical read of a strict majority (agreement); a discovered source alone, or under agreement with fewer than three sources, is refused by the reading layer |
+| R2 | **Known chain.** `(chainId, chain_uid)` from the holder's configuration (genesis hashes as pinned in `smartcontracts/evm/chain-uids.json`, [NET-ALL-0022](../../networks/README.md#NET-ALL-0022)). | `eth_chainId` and `eth_getBlockByNumber("0x0").hash` equal the configured pair |
+| R3 | **One final block.** All words from one block that is final by the chain's rule, or at the holder's configured confirmation depth where the chain has no finality (a single-signer chain, [NET-EVM-0004](../../networks/evm.md#NET-EVM-0004)). | every read names the same block number and hash; `head − block ≥ depth` or the block is at or below the chain's finalized tag |
 | R4 | **Real storage, not views.** Storage words by `eth_getStorageAt` / `eth_getProof` at that block; blob and key code by `eth_getCode`, whose `keccak256` equals the account's `codeHash` (proven where the source is a light client). `eth_call` views only from R1's own or configured node, never as the sole source of a word a light client verifies. | `keccak256(code) == codeHash` for each pointer; the storage method and block recorded per word |
 | R5 | **Catalogued token.** The token is catalogued by that chain's `OpenFactory` (its configured address) with a PQZ kind for the PQZ facade, a Zether kind for the Zether facade. **Change (owner 2026-11-09):** a PQZ token is of release 3h or later (it answers `proofStore()`, proof-path spec C9); an earlier release is refused by name, since the facade parses 3h's layout only (§4.14.1). | `_info[token]` read as storage: `exists` set and `kind` in the facade's kinds; PQZ: `proofStore()` answers at the read block from R1's node |
 | R6 | **The selected leg belongs to the handle.** For the leg the command reads: its recipient UA's registered key equals the handle's key (PQZ: `pqzKeyOf(ua)` with `proven` set and `keccak256(GROUP("pqz-mlwe") ‖ pk)` equal to the handle's; Zether: the registered `Y`). For an auditor read: the account is the token's `auditorUA`, the token's `auditorMode` is not NONE, and the entry actually holds an auditor copy for that leg (an entry without one is refused); for a disclosure kind, the token's `disclosureMode` allows it. | the registry and token words read as storage at the same block; the comparisons above |
@@ -164,7 +164,7 @@ the holder's chosen trust, stated in `zether.md` and `pq-zero-knowledge.md` (T19
 - `acc`: a reference → the blob's `u_0 ‖ v_f` at its offsets; materialised (`flags & 1`) → `not()` of each `accWords` slot,
   unpacked, checked against `accHash`; never debited → `Trivial(0)`. Pending `[rolled, p)`: a credit → `u ‖ v` at `uOff` /
   `vOff` of its blob; a TRIVIAL entry → `Trivial(digits(amount))`. `T = acc ± Σ pending[window) + Trivial(shieldIn)` exactly
-  as `PqzCore`, `unitsOf(T) ≤ K_MAX`; **the facade chooses `p`** by CTR-PQZ-06. An entry `(entryRef, leg)`: `entryPtr` → blob →
+  as `PqzCore`, `unitsOf(T) ≤ K_MAX`; **the facade chooses `p`** by CTR-PQZ-0006. An entry `(entryRef, leg)`: `entryPtr` → blob →
   the leg's `u_g`, `v_j` (or the auditor copy `v_{a,j}` at window `w`).
 - **Vectors** are versioned by contract commit: a forge writer over the built token dumps the raw words with the contract's
   own `T` and entry ciphertexts (from its statement views); the facade reproduces them byte for byte.
@@ -185,16 +185,16 @@ ciphertext; `value()` keeps wiping the noise.
 
 - `proveDisclose {chainUid, token, entryRef, fromUA, sendCounter, leg, kind, block, psid, words}`, `kind ∈ {RECEIVER_X,
   AUDITOR}`: `entryRef` recomputed (§4.3), the leg rebuilt from the entry blob, decrypted, the op 5 statement built inside
-  (CTR-PQZ-14 layout, `pk` = the handle's) and proven; the output goes to the viewer the holder names. On chain,
+  (CTR-PQZ-0014 layout, `pk` = the handle's) and proven; the output goes to the viewer the holder names. On chain,
   `verifyTransferAmount` reads the entry and the registry key itself.
 - `proveDiscloseSender {chainUid, token, entryRef, fromUA, sendCounter, entryPtr, leg, registry, block, psid, words,
   legKeyRecord}` (op 4 `SENDER_S`, on the **sender's** handle; T15l, Fable P2-1): `keyRecord` is `fromUA`'s and must be the
   handle's key, `legKeyRecord` the registry's `pqzKey[UA_j]` (with its code), the statement's `pk`; `entryRef` recomputed
   (§4.3), the leg `u_g`, `v_j` rebuilt from the entry blob and the salt read from it. The facade re-derives `r, e1, e2_j` from
-  CTR-PQZ-19's `seed_enc` by encrypting zero to the leg owner's key (an `M = 1` entry has op 1's and op 7's shape alike: both
+  CTR-PQZ-0019's `seed_enc` by encrypting zero to the leg owner's key (an `M = 1` entry has op 1's and op 7's shape alike: both
   re-derivations are made, the matching one used), reads the **amount from the entry itself** (each `(v_j − v0) mod q` is
   `Δ·digit`, the digits counted branch-free) and requires `u_g` and `v_j` to equal the re-derivation at that amount (constant
-  time); then it builds the op 4 statement (CTR-PQZ-14 layout) and proves it: `{stmt, proof, amount}`. No request field
+  time); then it builds the op 4 statement (CTR-PQZ-0014 layout) and proves it: `{stmt, proof, amount}`. No request field
   carries an amount or a statement, so no caller can test a guess against the holder's sent amounts (the previous form took a
   caller's statement: success or `Argument` was a plaintext-equality test, no key recovery). The statement form stays only
   under `vectors` (`rawProveDiscloseSender`, the vector rows). On chain, `verifyTransferAmount` reads the entry and the leg
@@ -233,7 +233,7 @@ ciphertext; `value()` keeps wiping the noise.
   `checkBalance` take the holder's own **sealed balance-cache box** `{iv, ct}` (`cacheBox`; clientkeys `sealBalanceCache`),
   never a number (T15l, Fable P3-1): the box is opened inside under the handle's key (`HKDF-SHA256(x,
   "scaas-zether-balance-cache-v1")`, AAD `zether-cache:bls12381`), its entry `<UA>:<token>` (the built key; the chain-bound key of
-  [CTR-ZTH-24](../../contracts/zether.md#CTR-ZTH-24) is not built, scheduled separately by the owner, 2026-12-02) is used only at the words'
+  [CTR-ZTH-0024](../../contracts/zether.md#CTR-ZTH-0024) is not built, scheduled separately by the owner, 2026-12-02) is used only at the words'
   `accSeq` and checked against the rebuilt `acc` (`[b]G == C − [x]D`); a stale entry falls back to BSGS of the rebuilt `acc`.
   No one without the key can make a box that opens, so the rule "the hint comes from the holder's own box" is code, not a duty
   of the caller. Residual: fabricated words with the holder's real box are still a balance-equality test (§4.12). A box that
@@ -264,14 +264,14 @@ ciphertext; `value()` keeps wiping the noise.
   path, so it is in every `ua-rs` + `pqz` binary; the name follows the RustCrypto convention and is not a security boundary;
   the command set is.
 
-### 4.9 Server key oracle (CLI-SGN-31, PLANNED; F5)
+### 4.9 Server key oracle (CLI-SGN-0031, PLANNED; F5)
 
 The enclave interface loses `zk_mul_by_x(points, ctx)` (a static-DH oracle on `x`), `zk_nonce_commit` / `zk_response` as
 separate calls (a response to a caller-chosen challenge is a proof or signature oracle) and the raw `elgamal_decrypt(C, D,
 ChainWitness)`. **Whole operations inside the enclave** (group B': balance, transfer, burn, disclosure), each taking location
 fields and raw words and rebuilding as `ua-rs` does; the layer that feeds it meets R1 to R7. Results go to the tenant (the key
-holder), never to the relayer or the broker's logs. The planned threshold auditor key (CTR-ZTH-41, `y_audit` 3-of-5) is a
-quorum decryption: ARCH-POS-13 covers it, and it stays blocked on research §12.5's open question.
+holder), never to the relayer or the broker's logs. The planned threshold auditor key (CTR-ZTH-0041, `y_audit` 3-of-5) is a
+quorum decryption: ARCH-POS-0013 covers it, and it stays blocked on research §12.5's open question.
 
 ### 4.10 Op 7 `memoHash` per mode (F10; owner decision 2026-11-06)
 
@@ -302,7 +302,7 @@ byte-format change (T19c adds layout pins and tests only). `ua-rs` stays I/O-fre
   oracle of §1 exists for any app that breaks the reading-layer requirements R1 to R7** (8·K fabricated `balance` requests
   recover `s`; `auditRead` and `proveDisclose` give the same at their windows). The library makes the bare-ciphertext path
   impossible and the location explicit, and every word check refuses a careless caller; none makes words authentic. The
-  residual control of §5 (`no_oracle.rs`) shows this on purpose. ARCH-POS-13 then binds the app.
+  residual control of §5 (`no_oracle.rs`) shows this on purpose. ARCH-POS-0013 then binds the app.
 - **Path (B) (2026-11-09, §4.14) closes that residual for what it decrypts:** a fabricated part has no valid P and no tag, so
   the 8·K requests are refused whatever the reading layer hands over. What stays for path (B): the composition (a wrong
   balance, and a balance bit through an outward action, hence a debit's R1 words, §4.14.6); availability (a P gone from history
@@ -311,7 +311,7 @@ byte-format change (T19c adds layout pins and tests only). `ua-rs` stays I/O-fre
 - **Reference reading layers.** Zether has one: `zether-read-balance --rpc` (R1 to R7, T14b). PQZ has `pqz-read` (a binary of
   the `ua-rs` package, T15m, owner-approved 2026-11-07): `balance` and `auditRead` only; its residuals (hand-copied
   `OpenFactory._info` offsets until the factory index pins them, the registry's `pqzKey` slot hand-copied and `--registry`
-  unchecked against the token's immutable, no `codeHash` check) in `docs/clients/ua-libraries.md#CLI-UAL-40`. An app
+  unchecked against the token's immutable, no `codeHash` check) in `docs/clients/ua-libraries.md#CLI-UAL-0040`. An app
   reading PQZ state for another command builds its own reading layer under the R1 to R7 assertions of §4.2.
 - **The reading layer's source:** see §4.2 (owner decision Q1b).
 - A stale read shows an old balance; a debit over it is refused on chain (T8 retry), revealing nothing about `s`.
@@ -336,7 +336,7 @@ without an API change; the HKDF label `PQZ/owntag/v1` is reserved for an own-out
 **Source:** the contract interface of the proof-path spec on `ua-mtx-merge` ([`2026-11-06-pqz-proof-path.md`](2026-11-06-pqz-proof-path.md)
 §9, built there by T58–T65 and merged here at plan T20b milestone 4) and its client items (§13.3, C-PP-1 … C-PP-10); research
 [`pqz-leg-proof-option.md`](../../research/pqz-leg-proof-option.md) §3, §4, §8–§10, §15 and §15A (the owner's agreed design);
-the owner rulings of 2026-11-09 (§7, items 5–12). Plan task T20d (T20d0 is this section). [CLI-UAL-60](../../decisions.md#CLI-UAL-60).
+the owner rulings of 2026-11-09 (§7, items 5–12). Plan task T20d (T20d0 is this section). [CLI-UAL-0060](../../decisions/CLI-UAL-0060.md).
 Revised 2026-11-09 after the Fable review of the delta (approve with fixes: P1-1, P2-1 … P2-3, P3-1 … P3-6, all applied; §7
 items 10–12 the owner's rulings on its questions). Built by plan T20d4 (2026-11-09: `provenOpen`, `provenAdd`, `provenCancel`,
 `balanceProven`; three details fixed while building, each recorded where it applies: `provenAdd`'s `blobs` per request rather
@@ -393,7 +393,7 @@ handle's states give `KeyRevoked`.
 | `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` | `session` and the debit fields of `proveTransfer`, `proveTransferMulti`, `proveBurn`, `proveRefresh` (`chainId`, `registry`, `beneficiaryUA`, `fee`, `validUntilBlock`, `shieldIn`, `envelopeBinding`; `toUA`, `pkT`, `pkA`, `legs`, `amount`, `recipient`, `mode` by form) | path (A)'s output (`{stmt, proof}`, `memo` on HASH) plus `ownTag`; closes the session |
 | `checkProven` (no handle: `scaas_ua_pqz_check`) | §4.14.8 | `{parts, sum}` |
 
-- `p` is the facade's choice as in §4.4 (CTR-PQZ-06, `forOp7`); `p_last` is `lastRecord`'s `p` (0 when never debited). A
+- `p` is the facade's choice as in §4.4 (CTR-PQZ-0006, `forOp7`); `p_last` is `lastRecord`'s `p` (0 when never debited). A
   session's parts are the own `v_f` (in `accBlob`, the blob of the account's last debit, proof-path spec C2) and every entry of
   `[p_last, p)`; `need` lists the indexes there that are not TRIVIAL (the own part's `index` in `parts` is `null`). **`need` is that slot range, fixed by `provenOpen`, never
   the set accepted so far** (the contract's `T` sums every pending slot of the window): `balanceProven` and the debits refuse
@@ -418,7 +418,7 @@ handle's states give `KeyRevoked`.
 |---|---|---|
 | own `v_f` (`lastDebit > 0`) | `accBlob`'s tail `… ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` parses through one `rOf` twin; `ownTag` equals `HMAC-SHA256(K_v, chainUid ‖ token ‖ ua ‖ be32(lastDebit − 1) ‖ keccak256(P(u) ‖ P(v_f)))`, `K_v = HKDF-SHA256(seed_v, "", "PQZ/owntag/v1", 32)` from the handle's seed, compared in constant time; `u` is `u_0` after the 16-byte salt (op 1, op 7) or `u′` at 0 (burn, refresh, unwrap), told apart by `R`'s length as `e2e.py` `acc_of`; `P(·)` the stored form as the contract hashes it (clientkeys `pqzOwnTag` and the KAT are the reference) | `K_v` (independent of `s`) |
 | credit (an op 1 or op 7 leg to `ua`) | the sender's statement rebuilt as §4.14.4 with the handle's own `pk` at the leg; `pqz_ffi::precompile(op ‖ statement ‖ proof)` answers `…01` | the handle's `pk`; the leg's bytes, which are the bytes summed; the pairing `(u_{g(j)}, v_j)` the relation defines |
-| migration credit (`fromUA == ua`, the sender's version below `v`) | re-encryption (3g KV-11): `r, e1, e2` from `seed_enc` of the debited version's seed (CTR-PQZ-19: chain, token, `fromUA`, the sender's counter, the blob's salt), then `u == Aᵀr + e1` and `v − pkᵀr − e2 ∈ Δ·[0, 16)^16` byte for byte, constant time, the amount read from the digits; the old version's seed comes from the handle's own store (a derived handle: `(account, index, v_old)`; an installed one: that version's key hash); **when the store holds no such seed, the credit is checked by its P like any credit** (owner ruling 2026-11-09, §7 item 12; Fable P3-2): it is an op 1 leg to the handle's own `pk` | the seeds, or the P |
+| migration credit (`fromUA == ua`, the sender's version below `v`) | re-encryption (3g KV-11): `r, e1, e2` from `seed_enc` of the debited version's seed (CTR-PQZ-0019: chain, token, `fromUA`, the sender's counter, the blob's salt), then `u == Aᵀr + e1` and `v − pkᵀr − e2 ∈ Δ·[0, 16)^16` byte for byte, constant time, the amount read from the digits; the old version's seed comes from the handle's own store (a derived handle: `(account, index, v_old)`; an installed one: that version's key hash); **when the store holds no such seed, the credit is checked by its P like any credit** (owner ruling 2026-11-09, §7 item 12; Fable P3-2): it is an op 1 leg to the handle's own `pk` | the seeds, or the P |
 | TRIVIAL (`vOff == 0`) | `Trivial(digits(amount))` from the word's low 64 bits | public |
 
 - The sum `v_f + Σ parts + Trivial(shieldIn)` is built exactly as `PqzCore` builds `T` (mod `q`, `unitsOf ≤ K_MAX`); for a debit
@@ -501,10 +501,10 @@ chose, Fable P2-3). Any other word a source gets wrong fails the verification (l
 
 Every debit command of path (A) and path (B) (op 1, op 7, burn, refresh, unwrap, a migration), after it builds `u` (`u_0` or `u′`)
 and `v_f`: `ownTag` as PP-3 with the debited version's seed and its `sendCounter` (the full 32-byte statement word, no width
-conversion and no bound, as `seed_enc`: owner 2026-12-02, final, [CTR-PQZ-19's Change](../../decisions.md#ctr-pqz-19--message-bound-derived-encryption-randomness); this spec first said `be32`
+conversion and no bound, as `seed_enc`: owner 2026-12-02, final, [CTR-PQZ-0019's Change](../../decisions/CTR-PQZ-0019.md); this spec first said `be32`
 with a counter at or above 2^32 `Argument`); `memoHash = keccak256(memo ‖ ownTag)`, `memo = salt ‖ sealedMemo` on HASH and empty on BUNDLE, burn,
 refresh and unwrap (proof-path spec C3). The output carries `ownTag`; the caller puts it in the payload (`PqzTransferArgs` and
-`PqzMultiArgs` after `salt`, `PqzBurnArgs` after `beneficiaryUA`; a node job's `args.ownTag`, NODE-JOB-24's job shape). The
+`PqzMultiArgs` after `salt`, `PqzBurnArgs` after `beneficiaryUA`; a node job's `args.ownTag`, NODE-JOB-0024's job shape). The
 shared KAT is `smartcontracts/vectors/ua/pq_kat.json` `ownTag` and `memoHash` (proof-path spec C4). Changes §4.10 and T15k: their
 pre-3h formulas move to `clients/ua-rs/legacy/ua-rs-sign/` (owner ruling §7 item 8).
 
@@ -661,26 +661,26 @@ for "the wallet layer that reads the chain" (R1 to R7 with their assertions; cur
 `decisions.md` entries at build (T19).
 **Change (2026-11-09, plan T20d11):** `docs/clients/ua-libraries.md` gains path (B) beside path (A) (§4.14: the commands, the
 3h-only rule, `ownTag` in the output and a node job's `args.ownTag`, `PROOF_STORE_OVER_LANE_CAP` linked to the node docs on
-`ua-mtx-merge`, the residuals); [CLI-UAL-60](../../decisions.md#CLI-UAL-60) records the owner rulings now and its status at build.
+`ua-mtx-merge`, the residuals); [CLI-UAL-0060](../../decisions/CLI-UAL-0060.md) records the owner rulings now and its status at build.
 
 On `ua-mtx-merge` (tasks T19b docs, T19c layout pins; not edited from here):
 
 | File | Change |
 |---|---|
 | `smartcontracts/evm/test/v2/layout/namespaces.json`, `test/v2/Layout.t.sol` (T19c) | `scaas.pqz` and `scaas.zether`: every account-struct and storage field pinned (namespace slot, slot in struct, byte in word), tested by a write and `vm.load` as the existing pins; no contract code change |
-| `docs/contracts/pq-zero-knowledge.md` | T6: "noise never leaves `pqz_dec`" → decryption only of ciphertexts rebuilt from raw words a trusted reading layer supplies, the core's raw decrypt is `hazmat`; CTR-PQZ-14 and §4.2's owner-only `Dec` point at ARCH-POS-13; §7.8 "Restore from state alone" → from state read from a trusted source (views only from R1's node); the source-trust residual linked to NET-EVM-04 |
-| `docs/contracts/zether.md` | a rule (new id) pointing at ARCH-POS-13: the same split; `zether-read-balance` (line ~252) is a reading layer under R1 to R7, raw `--ct` under `hazmat`; the residual linked to NET-EVM-04; CTR-ZTH-41's threshold key blocked on §12.5 |
-| `docs/clients/signers-clientkeys.md` | CLI-SGN-31 group B per §4.9; the `y_audit` note; the clientkeys `zether.js` wording; a link to R1 to R7 |
+| `docs/contracts/pq-zero-knowledge.md` | T6: "noise never leaves `pqz_dec`" → decryption only of ciphertexts rebuilt from raw words a trusted reading layer supplies, the core's raw decrypt is `hazmat`; CTR-PQZ-0014 and §4.2's owner-only `Dec` point at ARCH-POS-0013; §7.8 "Restore from state alone" → from state read from a trusted source (views only from R1's node); the source-trust residual linked to NET-EVM-0004 |
+| `docs/contracts/zether.md` | a rule (new id) pointing at ARCH-POS-0013: the same split; `zether-read-balance` (line ~252) is a reading layer under R1 to R7, raw `--ct` under `hazmat`; the residual linked to NET-EVM-0004; CTR-ZTH-0041's threshold key blocked on §12.5 |
+| `docs/clients/signers-clientkeys.md` | CLI-SGN-0031 group B per §4.9; the `y_audit` note; the clientkeys `zether.js` wording; a link to R1 to R7 |
 | `docs/integration.md` | confidential payments: an integrator reading PQZ or Zether state for a holder is a reading layer under R1 to R7 |
-| `docs/research/07-custody-providers.md` | a dated note at ~111: the group B sketch is superseded by ARCH-POS-13 / CLI-SGN-31 |
-| `docs/node/submit-lanes.md`, `docs/node/gateway.md` | NODE-LANE-03: the node never decrypts; a reading layer uses a node only as R1 allows (no new node guarantee) |
-| `docs/decisions.md` | ARCH-POS-13's source: the audit done, this spec; entries for the owner rulings and decisions of 2026-11-06 (no verifier in `ua-rs`; the reading layer's duty; Q1, Q1b, Q3), the library input rule, R1 to R7, the production-artifact rule, CLI-SGN-31 and the Zether rule, each in full |
+| `docs/research/07-custody-providers.md` | a dated note at ~111: the group B sketch is superseded by ARCH-POS-0013 / CLI-SGN-0031 |
+| `docs/node/submit-lanes.md`, `docs/node/gateway.md` | NODE-LANE-0003: the node never decrypts; a reading layer uses a node only as R1 allows (no new node guarantee) |
+| `docs/decisions.md` | ARCH-POS-0013's source: the audit done, this spec; entries for the owner rulings and decisions of 2026-11-06 (no verifier in `ua-rs`; the reading layer's duty; Q1, Q1b, Q3), the library input rule, R1 to R7, the production-artifact rule, CLI-SGN-0031 and the Zether rule, each in full |
 | `docs/research/pqz-threshold-decrypt-prove.md` | §12.5: a link to this spec's §3; the quorum question stays open |
 
 ## 7. Owner decisions (2026-11-06 and 2026-11-09; formerly the open questions)
 
 1. **Q1 — decided (owner 2026-11-06): R1's trusted source** is the holder's own node, a node the holder configured
-   explicitly, or a verifying light client in the reading layer. **Changed (owner 2026-11-08, ARCH-POS-15):** several sources
+   explicitly, or a verifying light client in the reading layer. **Changed (owner 2026-11-08, ARCH-POS-0015):** several sources
    allowed (failover by default, a strict majority under the agreement option); named, default (the release's reviewed list)
    and discovered endpoints allowed, a discovered one feeding a decryption only under the agreement option with three or more.
 2. **Q1b — decided (owner 2026-11-06): the residual of the chosen source** (a light client trusts the chain's sealing keys;

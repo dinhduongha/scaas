@@ -20,8 +20,8 @@
 #                             MATRIX_DEPLOY=1
 # DEPLOY_SET: the deploy set of a book with sets (owner 2026-11-16: one chain, two deploy sets), default the book's default
 # set mldsa-off; DEPLOY_SET_UNKNOWN / DEPLOY_SET_MISSING stop the target.
-# Books by the chain's key (NET-EVM-13, script/deploybook.py: chain-uids.json by the chain_uid derived from block 0 and the
-# chain id, NET-ALL-22; a chain not in
+# Books by the chain's key (NET-EVM-0013, script/deploybook.py: chain-uids.json by the chain_uid derived from block 0 and the
+# chain id, NET-ALL-0022; a chain not in
 # it needs DEPLOY_NAME), DEPLOY_JSON = deployments/<key>.json, RELEASES_JSON = deployments/<key>-releases.json; a book
 # still named by chain id stops the target (BOOK_OLD_NAME: rename it).
 # ONCHAIN_PQZ: precompile (the node answers OP_SELFTEST), offchain (only the OFFCHAIN group), off (no PQ group).
@@ -256,7 +256,7 @@ case $tgt in
 esac
 CHAIN=$(cast chain-id --rpc-url "$RPC" 2>>"$LOG") || fail "the RPC does not answer"
 G=$(cast block 0 --field hash --rpc-url "$RPC" 2>>"$LOG") || fail "the RPC gives no block 0"
-# the target's books by its key (NET-EVM-13): DEPLOY_NAME_REQUIRED, BOOK_OLD_NAME, … stop it here
+# the target's books by its key (NET-EVM-0013): DEPLOY_NAME_REQUIRED, BOOK_OLD_NAME, … stop it here
 rs=-releases.json
 [ "$tgt" != scaas-testnet ] || rs=-t66b-releases.json
 DEPLOY_JSON=$(python3 -I script/deploybook.py path "$CHAIN" "$G" 2>&1) || fail "$DEPLOY_JSON"
@@ -431,7 +431,7 @@ group() {
             if [ "$PQZ" = off ] || { [ "$PQZ" = offchain ] && [ $g = pq ]; } || [ -z "$PQ_RPC" ]; then
                 res="not run"
             else
-                # e2e.py's own book on the PQ node (NET-EVM-13): the local copy is its own chain, not the anvil
+                # e2e.py's own book on the PQ node (NET-EVM-0013): the local copy is its own chain, not the anvil
                 dn=${DEPLOY_NAME:-}
                 [ "$tgt" != local ] || dn=local-pq-testnet
                 step "/$g" "$PQ_RPC" "$PQ_ADDRS" env EVM_OUT="${EVM_OUT:-out/t66b-e2e}" ${dn:+DEPLOY_NAME=$dn} \
@@ -449,11 +449,11 @@ group() {
             step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" \
                 sh script/onchain/mldsaalt.sh || r=1
             ;;
-        # the RescueVault (CTR-GOV-25): its admin and rescuer test keys, by anvil_setStorageAt (local) or the genesis alloc
-        # (scaas-testnet, NET-EVM-14); elsewhere its admin is the real dev admin (rescue.sh)
+        # the RescueVault (CTR-GOV-0025): its admin and rescuer test keys, by anvil_setStorageAt (local) or the genesis alloc
+        # (scaas-testnet, NET-EVM-0014); elsewhere its admin is the real dev admin (rescue.sh)
         rescue)
             if [ "$tgt" != local ] && [ "$tgt" != scaas-testnet ]; then
-                res="not run" why="local and scaas-testnet only: elsewhere the vault's admin is the real dev admin (NET-EVM-14)"
+                res="not run" why="local and scaas-testnet only: elsewhere the vault's admin is the real dev admin (NET-EVM-0014)"
             else
                 step "/$g" "$RPC" "$ADDRS" env ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" sh script/onchain/rescue.sh "$tgt" || r=1
             fi

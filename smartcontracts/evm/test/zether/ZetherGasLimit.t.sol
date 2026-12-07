@@ -22,7 +22,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {T_G1, T_LEG, T_MULTI, typedDigest, multiJson, hexJson} from "./ZetherTyped.t.sol";
 
-/// @notice EIP-7825 (zether.md §19, CTR-ZTH-38, CTR-ZTH-34): under Amsterdam a transaction's REGULAR gas (intrinsic, the
+/// @notice EIP-7825 (zether.md §19, CTR-ZTH-0038, CTR-ZTH-0034): under Amsterdam a transaction's REGULAR gas (intrinsic, the
 ///         calldata floor, execution) is capped at 2^24; EIP-8037 state gas (new slots, SSTORE2 code) comes on top out of the
 ///         limit above the cap. Every call below runs isolated (inline `isolate`): forge executes it as its own transaction,
 ///         accounts and slots cold; `vm.lastCallGas()` reports its regular gas (`gasTotalUsed`, with the 21,000 and the
@@ -229,7 +229,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
         _edge(3);
     }
 
-    /// @dev Set-auditor A2 (spec §7, CTR-ZTH-95): a token with bit 32 whose auditor was replaced once (epoch 1, delay 0), so each
+    /// @dev Set-auditor A2 (spec §7, CTR-ZTH-0095): a token with bit 32 whose auditor was replaced once (epoch 1, delay 0), so each
     ///      audited transfer also writes its `entryAuditorEpoch` row; alice funded on it as in `setUp`.
     function _epoch1() internal {
         IFactoryToken.TokenConfig memory c = _cfg(true, uint256(1) << 40);

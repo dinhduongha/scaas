@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool's constraint builder (PQP-52; moved from the spike's `pool-spike/src/cs.rs` onto the crate's generic Ligero,
+//! The pool's constraint builder (PQP-0052; moved from the spike's `pool-spike/src/cs.rs` onto the crate's generic Ligero,
 //! `ligero::Circuit`). UNAUDITED.
 //!
 //! Slots live in row groups whose rows are tied by product triples, so a value placed in a group's column gets that
@@ -127,7 +127,7 @@ pub struct Ring {
     pub rhs: Vec<Fq>,
 }
 
-/// The layout of the encryption's `N`-value short vectors (ARCH-POS-31 Change 2026-11-30): L3 in every build; L0-L2
+/// The layout of the encryption's `N`-value short vectors (ARCH-POS-0031 Change 2026-11-30): L3 in every build; L0-L2
 /// only under `pool-layouts` (measurement)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
@@ -498,7 +498,7 @@ impl B {
 
     // ---- the pool hash ----
 
-    /// the pool permutation of matrix `m` on 16 linear forms (PQP-10): x^3 per S-box as a Cube column
+    /// the pool permutation of matrix `m` on 16 linear forms (PQP-0010): x^3 per S-box as a Cube column
     pub fn perm(&mut self, m: PoolMatrix, s: [V; 16]) -> [V; 16] {
         let c = consts(m);
         let me = |s: &[V; 16]| -> [V; 16] {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool gadgets (pqz-pool L0 Task 9, PQP-11, core §7): one honest proof per gadget against the reference of
+//! The pool gadgets (pqz-pool L0 Task 9, PQP-0011, core §7): one honest proof per gadget against the reference of
 //! `pool::hash`, and per constraint a cheat witness the intact circuit refuses, each beside its accepted control. The
 //! cheats are proved without the prover's checks (`prove_circuit(.., check = false)`) and verified against the same
 //! circuit. UNAUDITED.

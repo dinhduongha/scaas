@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pool constraint builder (pqz-pool L0 Task 8, PQP-52) on the crate's generic Ligero: the permutation gadget
+//! The pool constraint builder (pqz-pool L0 Task 8, PQP-0052) on the crate's generic Ligero: the permutation gadget
 //! against the reference, the range's bound, the layouts of the build and PQH-4's class on a pool circuit. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 

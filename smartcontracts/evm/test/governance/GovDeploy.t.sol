@@ -68,14 +68,14 @@ contract Mldsa87VerifierStandIn {
     address public constant PRECOMPILE = 0x000000000000000000000000000000005caA0014;
 }
 
-/// @notice Plan T16 (CTR-GOV-19, GD-12; spec S0, S8, §12.10): every kind has a deploy path, the chain's `GovernanceRouter` is
+/// @notice Plan T16 (CTR-GOV-0019, GD-12; spec S0, S8, §12.10): every kind has a deploy path, the chain's `GovernanceRouter` is
 ///         deployed before the releases and gated, and every kind's release fits a 200 M block (the SCaaS testnet's,
-///         NET-EVM-06), by the deploy gate's formula and by forge's EIP-8037 figures. Forge gas is deterministic: no calibration.
+///         NET-EVM-0006), by the deploy gate's formula and by forge's EIP-8037 figures. Forge gas is deterministic: no calibration.
 contract GovDeployTest is Test {
     uint256 constant BLOCK = 200_000_000;
     uint256 constant TX_GAS_CAP = 1 << 24;
     address ska = new SmartKeyAccountFactory(ZUID).IMPLEMENTATION();
-    address[] zdeps; // the Zether kinds' env deps: transfer, burn, inner-product verifier, disclosure (CTR-ZTH-20)
+    address[] zdeps; // the Zether kinds' env deps: transfer, burn, inner-product verifier, disclosure (CTR-ZTH-0020)
 
     /// GD-12: `DEPLOY_WRAPPED` deploys the `WRAPPED` release (version 1, env 1, the kind's link closure pinned, on the UA
     /// registry and the router), gated by `chainUid()`, JSON `implementation_wrapped`; without it none.
@@ -176,7 +176,7 @@ contract GovDeployTest is Test {
         address views = vm.parseJsonAddress(json, ".pqchat_tree_views");
         assertEq(e.libs.length, 5);
         {
-            // CTR-CHAT-32 (owner 2026-11-28): the linked library first (the release's link closure), then the modules
+            // CTR-CHAT-0032 (owner 2026-11-28): the linked library first (the release's link closure), then the modules
             address lib = vm.parseJsonAddress(json, ".pqchat_record_lib");
             assertEq(lib, address(PqChatLib), "the linked library");
             assertEq(e.libs[0], lib, "the linked library pinned in libs");
@@ -218,7 +218,7 @@ contract GovDeployTest is Test {
         assertFalse(p.classKindEnabled(3, 0));
     }
 
-    /// PqVault plan V7 (CTR-PQV-02, CTR-PQV-13): `DEPLOY_PQVAULT` registers `PqVault` on the factory's generic path: the class env
+    /// PqVault plan V7 (CTR-PQV-0002, CTR-PQV-0013): `DEPLOY_PQVAULT` registers `PqVault` on the factory's generic path: the class env
     /// 1 of `(4, 0)` (the UA registry, `params[0]` the declared code limit, no body module), release 1 from the chain-neutral init
     /// code with empty `implArgs`, the `(4, 0)` switch on, and with a notice period of 0 one instance owned by no UA (JSON
     /// `pqvault_implementation`, `pqvault_instance`), listed by `contractsPage(4, …)`; the release's code holds no SELFDESTRUCT,
@@ -509,7 +509,7 @@ contract GovDeployTest is Test {
         assertEq(GovernanceBase(w).GOV_ROUTER(), address(0), "a release carries no env");
     }
 
-    /// Plan T33 (regulated-kinds spec §6.1, F-21; CTR-AS-07, CTR-AS-16): `DEPLOY_REGULATED` puts up one canonical
+    /// Plan T33 (regulated-kinds spec §6.1, F-21; CTR-AS-0007, CTR-AS-0016): `DEPLOY_REGULATED` puts up one canonical
     /// `ComplianceRegistry` by CREATE2, its admin the native id of `COMPLIANCE_ADMIN` (any account, round 3r; none refused by
     /// the registry's constructor, `AdminZero`) and its router this deploy's (spec §5.3), its code the regulated releases' pin
     /// whatever the admin and router; JSON `compliance_registry`, `compliance_registry_codehash`. The
@@ -614,7 +614,7 @@ contract GovDeployTest is Test {
         r.setCompliance(a, fl, vu, EnvKit.regUidOf(address(r)));
     }
 
-    /// The `WRAPPED` release is gated as every release (NET-EVM-06, GD-4): one gas below its own need, by name, and nothing of
+    /// The `WRAPPED` release is gated as every release (NET-EVM-0006, GD-4): one gas below its own need, by name, and nothing of
     /// the release sent; the releases before it (NORMAL, the DEX) pass that limit.
     function test_wrappedReleaseIsGated() public {
         DeployHarness h = new DeployHarness();
@@ -649,9 +649,9 @@ contract GovDeployTest is Test {
         // modules): 45,522 -> 17,808 B, under the registry's 28,165, so the code limit is checked on the release by name;
         // group 3l: 17,808 -> 19,366 B (the five wrap-limit stubs); merge3k (+ ua-mtx-liquidity's `mtxLiquidityPull` stub):
         // 19,366 -> 19,532 B; Fable review fixes 2026-11-11 (B P3-1, B P2-1 in the ERC-20 core): 19,532 -> 19,626 B;
-        // fix2 CTR-GOV-27's Change (`transferAdmin(bytes32,bytes32)`'s stub in the dispatcher): 19,626 -> 19,652 B; fix3
-        // CTR-GOV-28 (the five admin stubs take `chainUid_`): 19,652 -> 19,743 B; round 3zb + 3zc (the six supply-cap stubs,
-        // the holder entries' chain word, CTR-GOV-28 Change / -30): 19,743 -> 19,988 B; code-format F2 (`bytecode_hash =
+        // fix2 CTR-GOV-0027's Change (`transferAdmin(bytes32,bytes32)`'s stub in the dispatcher): 19,626 -> 19,652 B; fix3
+        // CTR-GOV-0028 (the five admin stubs take `chainUid_`): 19,652 -> 19,743 B; round 3zb + 3zc (the six supply-cap stubs,
+        // the holder entries' chain word, CTR-GOV-0028 Change / -30): 19,743 -> 19,988 B; code-format F2 (`bytecode_hash =
         // "none"`, the metadata hash leaves the code): 19,988 -> 19,947 B; bls-multi Task 5 (kind 0x0121 joins SIGNING and
         // MEMBER, +16 B on every token: the inlined kind-set test): 19,947 -> 19,963 B
         h.limitCode(19_962);
@@ -679,7 +679,7 @@ contract GovDeployTest is Test {
         );
     }
 
-    /// NET-EVM-06, C5-1: the deploy gate's need, `runtime x 1,530 + 2^24` from `size-baseline.json`, fits 200 M for every
+    /// NET-EVM-0006, C5-1: the deploy gate's need, `runtime x 1,530 + 2^24` from `size-baseline.json`, fits 200 M for every
     /// release (the six kinds, the DEX); one gas below the need is refused by name (the control).
     function test_everyKindsReleaseFitsTwoHundredMillion() public {
         DeployHarness h = new DeployHarness();
@@ -806,7 +806,7 @@ contract GovDeployTest is Test {
         }
     }
 
-    /// Q4 (CTR-MTX-30, R40), ua-mtx-merge T10: a chain that declares the public gate (`RELEASE_GAS_GATE=public`) gates each
+    /// Q4 (CTR-MTX-0030, R40), ua-mtx-merge T10: a chain that declares the public gate (`RELEASE_GAS_GATE=public`) gates each
     /// release on its own transaction, measured: (regular x 64/63 + EIP-8037 state) x 1.05 within the block gas limit, not
     /// `runtime x 1,530 + 2^24`. One gas below the first release's ask is refused by name before it is sent; at the largest
     /// ask the deploy goes through, below every token release's testnet formula. (Here the releases are calls inside the
@@ -983,16 +983,16 @@ contract GovDeployTest is Test {
         // 0xd981282EC3f2F979B953BDE7c7c3c4100caDfe89; Fable review fixes 2026-11-11 (the metadata hash: `MetaTxLib` loses
         // `hashStruct` / `validateMode`, B P3-3; its code unchanged): -> 0x43E08564FE056f53014bb2c40C4f845E550Eb8Cf;
         // re-check C6 (the metadata hash: `ModeUnknownBits` leaves `MetaTxLib`): 0xa3097e517E91B9e0f807815f92052212AD53a454;
-        // fix2 CTR-GOV-26 (its `rescue(asset)` to the constant dev address, under the entry guard):
-        // 0x92CF546e4F32C23859255BC207B33af34F584A2A; CTR-GOV-25 Change (the constant is the one-owner `RescueVault`):
-        // 0xd96A3154BD20B4082D430E792e8245910c12F1FD; CTR-GOV-25 Change (the two-role `RescueVault`, admin + rescuer):
+        // fix2 CTR-GOV-0026 (its `rescue(asset)` to the constant dev address, under the entry guard):
+        // 0x92CF546e4F32C23859255BC207B33af34F584A2A; CTR-GOV-0025 Change (the constant is the one-owner `RescueVault`):
+        // 0xd96A3154BD20B4082D430E792e8245910c12F1FD; CTR-GOV-0025 Change (the two-role `RescueVault`, admin + rescuer):
         // 0xcc4746baCAFfD3605D7745AB8fE18CA44501f445; Fable fix2 V-1 (the vault's ERC-5267 fields 0x0b moved the constant):
         // 0xBbc8A5561C5d1877a3Cb0Bac6Ca80446BA100F5F; pqz-three-keys step 3 (the metadata hash: `IUARegistry` gains the
-        // scoped PQZ key records, K3-3; its code unchanged): 0x7f00524c2b24014C7db703d89c1b16B49B3aEfeF; CTR-UA-44 (TODO 3ze; the
+        // scoped PQZ key records, K3-0003; its code unchanged): 0x7f00524c2b24014C7db703d89c1b16B49B3aEfeF; CTR-UA-0044 (TODO 3ze; the
         // metadata hash: `IUARegistry` gains `updateMsig`, `msigStateOf`; its code unchanged): 0x3a77CAC88eeFa96E89CA64154D20dc8efcaE082C;
         // 3zh-mldsa (the metadata hash: `IUARegistry`'s `UAKeyNotCached` and `expandedKeyOf` returning `address[3]`, owner
         // 2026-11-15; its code unchanged): 0x93690B9A678b7D37221D41625563fe3f2939c1be; pqvault R1 (the metadata hash: `IUARegistry`
-        // gains `requirePortableApp`, CTR-UA-46; its code unchanged): 0x4321eD19C728Ad11767c4514a5f089E876D7De73; code-format F2
+        // gains `requirePortableApp`, CTR-UA-0046; its code unchanged): 0x4321eD19C728Ad11767c4514a5f089E876D7De73; code-format F2
         // (`bytecode_hash = "none"`: the metadata hash leaves the creation code; its code unchanged):
         // 0x0426BdbC5334305366A944b80dC739809e24CF3E; contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0,
         // the rebuilt `RescueVault`'s `SCAAS_DEV_RESCUE`): 0xE7364F2Cd8C4feADF00711C259FC5f412cCA8b75; the vault rebuilt with
@@ -1024,10 +1024,10 @@ contract GovDeployTest is Test {
         // (owner 2026-11-10; the metadata hash: `IOpenFactory`'s `deployTokenImplementation` / `deployImplementation`, its
         // code unchanged): -> 0x9084894b49299A2b1DFdB271e2C5Fd8D4f9bA904; group 3l (`mtxSetWrapLimits`, `mtxSetWrapMember`,
         // their typehashes; 0x7F3b13D20e51EA69BBEeF32394a76db36013FEE3 on its branch), merged (merge3k): ->
-        // 0x1b8ae68e34f2710b8ba48b33fD53942F3b1a47A0; group 3p (owner 2026-11-10, CTR-UA-41; the metadata hash: the comment of
+        // 0x1b8ae68e34f2710b8ba48b33fD53942F3b1a47A0; group 3p (owner 2026-11-10, CTR-UA-0041; the metadata hash: the comment of
         // `IFactoryToken` naming `PqzKeyVerifier`, was `UAPqzVerifier`): -> 0xe3E535A28d5aBCa856dE18bdc46AaD334ab71f42; the
         // directories renamed (owner 2026-11-10; the metadata hash: `UAMetaTxBase`'s comment names script/modules/gen_faces.py,
-        // was script/t66b/): -> 0xb0E39bCa5EA2C70840e28Ba356606f607F54a1D3; round 3r T2 / T7a (CTR-GOV-23: `IGovernance is IAdmin`
+        // was script/t66b/): -> 0xb0E39bCa5EA2C70840e28Ba356606f607F54a1D3; round 3r T2 / T7a (CTR-GOV-0023: `IGovernance is IAdmin`
         // and its admin names, the three ops `mtxTransferAdmin`, `mtxAcceptAdmin`, `mtxRenounceAdmin` and their typehashes): ->
         // 0x62505351CB1f44c078fcC44C8ec9531B145C93E3; round 3r T4 (R1; the metadata hash: `IOpenFactory` without the owner in
         // `Created`, the events and `FactoryInfo`, no `contractsOfOwner`): -> 0x349b10f51bCA434cd4C3609EA8C327c755b4fA97;
@@ -1037,50 +1037,50 @@ contract GovDeployTest is Test {
         // 0xcA8b1b01BB32b807Fc7848CE3a28EfA727A28BBf; round 3r T15 (the router's view `smartKeyCloneHash()`, +52 B; the
         // metadata hash: `IOpenFactory`'s directory, spec §13): -> 0x27D74283541a0bEfd3281ADa6609dfC3221d1836; round 3r T7 (the fifteen
         // admin ops of the factory and a compliance registry, spec §5.4; owner naming 2026-11-11): ->
-        // 0x668B713392eEcF586D1BAbF16be677b94a71E8f0; round 3s T4 (CTR-GOV-24: `mtxSetAllowed`, `mtxSetDenied`,
-        // `mtxEnableFeature`) and round 3t (CTR-PQZ-36: `mtxSetVerifierFee`), both in (merge 0d6bc40c; 3t alone was
+        // 0x668B713392eEcF586D1BAbF16be677b94a71E8f0; round 3s T4 (CTR-GOV-0024: `mtxSetAllowed`, `mtxSetDenied`,
+        // `mtxEnableFeature`) and round 3t (CTR-PQZ-0036: `mtxSetVerifierFee`), both in (merge 0d6bc40c; 3t alone was
         // 0xA978FEFC6E60Bb1Bfe66F55b5A877b3C44094C3a): -> 0xf6cEa6aB1eF258779F44546EE3BD596aD2576EFe; Fable review fixes
         // 2026-11-11 (`MtxPipelineLib._callFee`'s refusals, B P3-4; the metadata hash: `MetaTxLib`, `GovernanceLib`):
         // 0xc1F97DFA09Ee3D51D370542dbD2c0f5024d8C880; re-check C1, C2, C4, C6 (the metadata hash: `GovernanceLib._cuts`,
         // `ITradeToken`, `MetaTxLib`): 0xD05a7FF11D301Cd9112Ea2eAb6174f3E84bA7c3A; fix2 D P3-2 (the deprecations and kind
         // switches carry `chainUid`, their typehashes): 0x34C0c8173824aE118c6Ec0E183290280C21530b9; fix2 D P3-5 (the metadata
-        // hash: `ISCaaSDex.rescue`, `SCaaSDex`'s comments): 0xF35EF840Db3c7FD9F63e8cd86e88e2dE9CB46C29; fix2 CTR-GOV-25 (the
+        // hash: `ISCaaSDex.rescue`, `SCaaSDex`'s comments): 0xF35EF840Db3c7FD9F63e8cd86e88e2dE9CB46C29; fix2 CTR-GOV-0025 (the
         // metadata hash: `RescueLib`, `GovernanceLib.init`, `DexPuller`): 0x3B3B1Cda834b39B4541d0861226E7bE4712302AF; fix2
-        // CTR-GOV-26 (its `rescue(asset)` to the constant dev address): 0x1C8CfE54481AA3974F6967FB58d0C6ea93393b0a; fix2
-        // recheck-2 P3-1 (CTR-GOV-27: `mtxRenounceAdmin` and `UARenounceAdmin` carry `chainUid`; the metadata hash:
-        // `IGovernance`, `IOpenFactory`): 0x60B276496DA55AA0dAD11DcbDaf6Eb00e1E2e51B; fix2 CTR-MTX-86 (the payee-fee names; the
+        // CTR-GOV-0026 (its `rescue(asset)` to the constant dev address): 0x1C8CfE54481AA3974F6967FB58d0C6ea93393b0a; fix2
+        // recheck-2 P3-1 (CTR-GOV-0027: `mtxRenounceAdmin` and `UARenounceAdmin` carry `chainUid`; the metadata hash:
+        // `IGovernance`, `IOpenFactory`): 0x60B276496DA55AA0dAD11DcbDaf6Eb00e1E2e51B; fix2 CTR-MTX-0086 (the payee-fee names; the
         // metadata hash: `MtxPipelineLib`, `UAMetaTxBase`, `UAKinds`): 0xAC730941186ffda9664cbAf9C386628a256F6Bd4; fix2
-        // CTR-GOV-27's Change (`mtxTransferAdmin`, the three `mtxPublish*Env`, `mtxRevokeApproval` carry `chainUid`,
+        // CTR-GOV-0027's Change (`mtxTransferAdmin`, the three `mtxPublish*Env`, `mtxRevokeApproval` carry `chainUid`,
         // `mtxSetChainEntries` the nested `ChainEntries`; the metadata hash: `IAdmin`, `IOpenFactory`, `IComplianceRegistry`):
-        // 0x2f014B077cFcaa4a0A6C7239147DeD7FAe23877F. On ua-mtx-fix2-dex from 0x1C8CfE54…: fix2-dex CTR-DEX-32 (the metadata
+        // 0x2f014B077cFcaa4a0A6C7239147DeD7FAe23877F. On ua-mtx-fix2-dex from 0x1C8CfE54…: fix2-dex CTR-DEX-0032 (the metadata
         // hash: `ISCaaSDex.DexConfig` gains `features`, `lockedFeatures`; its code unchanged):
         // 0x442Df70CD12C49b876D5552Fa40b126C5E0E662f; fix2-dex settle outcome rule (the metadata hash:
         // `ISCaaSDex.SellerOverDebited`): 0x51E43059317Bf99D7d615a0334e1781BA62CFFf5. The merge of 8f4b1b64 (both):
-        // 0x34021369121a22e7A94f19778C9704a24A493a05. On ua-mtx-rescue-vault from 0x60B27649…: CTR-GOV-25 Change (the constant
-        // is the one-owner `RescueVault`): 0xcf6aB482462467de132E93aE6471e0A6d9117c9c; CTR-GOV-25 Change (the two-role
+        // 0x34021369121a22e7A94f19778C9704a24A493a05. On ua-mtx-rescue-vault from 0x60B27649…: CTR-GOV-0025 Change (the constant
+        // is the one-owner `RescueVault`): 0xcf6aB482462467de132E93aE6471e0A6d9117c9c; CTR-GOV-0025 Change (the two-role
         // `RescueVault`, admin + rescuer): 0xE8b1c2FFc9E8BC552a266E86e8Bd6046E8E6272A. The merge of e374704f (both):
         // 0xf670956b67F159a1323e12309cD375D28a44d2a3; Fable fix2 V-1 (the vault's ERC-5267 fields 0x0b moved the constant):
         // 0xc18b4D5EA8a7d88ed37Da8F26A4c4e521c38C2BA; Fable fix2 GOV-4 (the metadata hash: `IGovernance.renounceAdmin`'s
-        // NatSpec): 0xB1218049Db73aF164e688b770DBC05d422624A1a; fix3 CTR-GOV-28 (the twelve admin ops sign and forward the
+        // NatSpec): 0xB1218049Db73aF164e688b770DBC05d422624A1a; fix3 CTR-GOV-0028 (the twelve admin ops sign and forward the
         // target's `chainUid`, their typehashes; the metadata hash: `IGovernance`, `IRegulatedToken`, `IPqzToken`,
         // `IComplianceRegistry`): 0x1C62B8aa42b5c800eFa3BE1a97f62925c0d74a47; fix3 owner 2026-11-13 (`mtxRenounceRole` signs
         // and forwards the word, `UARenounceRole`'s typehash; the metadata hash: `IGovernance.renounceRole`):
         // 0xc757ebb994C1c938FF89c948B9b73B4eb0b4c2A0; pqz-three-keys step 3 (the metadata hash: `IUARegistry` gains the
-        // scoped PQZ key records, K3-3; its code unchanged): 0xCA60e74Eadd0F0A40d9A34b35D611e0Ed3fF572f; pqz-three-keys step 4
+        // scoped PQZ key records, K3-0003; its code unchanged): 0xCA60e74Eadd0F0A40d9A34b35D611e0Ed3fF572f; pqz-three-keys step 4
         // (the metadata hash: `IPqzToken` gains the opening fields, `mtxRollOverSigned`, `pqzSkipped`; its code unchanged):
         // 0x454bdF0b754A318ebA96d50689FB14762a255Aeb; burner-wrap-caps (round 3zb + 3zc: the chain word on 25 holder ops,
-        // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply`, CTR-GOV-28 Change, CTR-GOV-30): 0xA243e3F1a8bBc3659ac69b5AE0A571b1CF0a5E1D;
-        // msig-members, CTR-UA-44 (TODO 3ze; the metadata hash: `IUARegistry` gains `updateMsig`, `msigStateOf`; its code
+        // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply`, CTR-GOV-0028 Change, CTR-GOV-0030): 0xA243e3F1a8bBc3659ac69b5AE0A571b1CF0a5E1D;
+        // msig-members, CTR-UA-0044 (TODO 3ze; the metadata hash: `IUARegistry` gains `updateMsig`, `msigStateOf`; its code
         // unchanged): 0x25e38E5af7B8aeF469B92cc357f56F46898FCe70. The merge pre-reset4 (both; the metadata hash):
         // 0xEf29EBaCe18B161338a8a0f8cF34839b233127F9; 3zh-mldsa (the metadata hash: `IUARegistry`, `UAStore`, `PqUA`; owner
         // 2026-11-15; its code unchanged): 0xFf149718D2757d1afD4435AdD5c8bA80A14C2Fa4; pqvault R1 (the metadata hash: `IUARegistry`
-        // gains `requirePortableApp` and `UAKinds` `appPurpose`, CTR-UA-46; its code unchanged):
+        // gains `requirePortableApp` and `UAKinds` `appPurpose`, CTR-UA-0046; its code unchanged):
         // 0x36Ebc0Ab03EB1B67D37b6443FD04C06a4E3AB091; setAuditor A1-A8 (bit 32 AUDITOR: the router's `mtxSetAuditorKey` /
         // `mtxSetAuditorUA` ops and their typehashes) and code-format F2 (`bytecode_hash = "none"`: no metadata hash):
         // 0x7dABB8aA4F869fCC1449eF2f999af56C94058c56; bls-multi Task 5 (kind 0x0121 in `UAKinds`, compiled into `GovernanceLib`, whose address the router's code holds):
-        // 0x49Df7BEb6eb1073e98A9E9A9a1acdD23C088BFe2; router-g1 G1 (CTR-GOV-33: the `factory` constructor argument, 0 here,
+        // 0x49Df7BEb6eb1073e98A9E9A9a1acdD23C088BFe2; router-g1 G1 (CTR-GOV-0033: the `factory` constructor argument, 0 here,
         // `registryFor`, `mtxNonceFor`, the keyed nonces): 0xc9c9D1fCB3143fE165F8a6DcE2A0fB29e157ea1d; router-g1 (the keyed path
-        // asks the registry itself): 0xC38E54fEf338e3428525939040Ddb14BE976F5bb; router-cancel (CTR-GOV-33 Change: the keyed
+        // asks the registry itself): 0xC38E54fEf338e3428525939040Ddb14BE976F5bb; router-cancel (CTR-GOV-0033 Change: the keyed
         // cancel `mtxCancelNonceFor`, the shared `_pre`): 0xe59e41aa13dc0658B7B252106563EbeF931f0501; G-7 of the re-review of
         // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`): 0x7e3FbA18C2E807206A33b61176c87a5314625F87;
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s

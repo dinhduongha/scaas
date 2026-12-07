@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title Rescue of what a token does not owe (CTR-GOV-06, spec §6.2): `RESCUABLE` (17) is always locked; `rescueTo` comes
-///        only with it (0 there: `RescueLib.SCAAS_DEV_RESCUE`, CTR-GOV-25) and has no writer after `init`. Its own
+/// @title Rescue of what a token does not owe (CTR-GOV-0006, spec §6.2): `RESCUABLE` (17) is always locked; `rescueTo` comes
+///        only with it (0 there: `RescueLib.SCAAS_DEV_RESCUE`, CTR-GOV-0025) and has no writer after `init`. Its own
 ///        interface, so `IGovernance`'s id stays one on every contract; a token answers it by ERC-165 while bit 17 is set.
 interface IRescuable {
     event Rescued(address indexed asset, address indexed to, uint256 amount);

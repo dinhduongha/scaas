@@ -61,7 +61,7 @@ struct T {
 }
 
 /// `uid`: a vector row's chain_uid (vector-pinned, chain-uid-derived T6: no block 0, the endpoint names its checkpoint);
-/// `None`: the word the fake's block 0 derives (NET-ALL-22).
+/// `None`: the word the fake's block 0 derives (NET-ALL-0022).
 async fn setup(registry: &str, uid: Option<&str>) -> T {
     setup_auth(registry, uid, None, true).await
 }
@@ -265,11 +265,11 @@ fn tail(calldata: &[u8], i: usize, next: Option<usize>) -> Vec<u8> {
     [word32(32), calldata[4 + off(i)..end].to_vec()].concat()
 }
 
-/// Plan T13 `msig_minimal_sets` (`ua/nested.json`, CTR-UA-07 at both levels): signing as `msig-inner-heavy` (fndsa512 #0 w1,
+/// Plan T13 `msig_minimal_sets` (`ua/nested.json`, CTR-UA-0007 at both levels): signing as `msig-inner-heavy` (fndsa512 #0 w1,
 /// #1 w2, threshold 2) and `msig-nested-heavy-outer` (`msig-inner-pq` w2 over fndsa512 #0, #1; fndsa512 #2 w1; threshold 2), each
 /// structure read from the registry: a minimal set signs and verifies; a set with a slot more, or an inner list short of its
 /// threshold, is `UAPoP` (`scaas-ua`'s refusal before anything is signed); a slot or leaf not accepted on this registry is
-/// `MsigSlotInactive` (CTR-UA-37, M2), its control signing.
+/// `MsigSlotInactive` (CTR-UA-0037, M2), its control signing.
 #[tokio::test(flavor = "multi_thread")]
 async fn msig_minimal_sets() {
     let n = load("nested.json");
@@ -364,7 +364,7 @@ async fn msig_minimal_sets() {
         "UAPoP",
         "an inner list short of its threshold"
     );
-    // not accepted here: an outer slot, then an inner leaf (CTR-UA-37; their own code, M2)
+    // not accepted here: an outer slot, then an inner leaf (CTR-UA-0037; their own code, M2)
     record(&t, REGISTRY, &heavy, &heavy, 0, 0b11, 0b01);
     assert_eq!(
         code(sign(&heavy, vec![member(&t, 1, FNDSA512, 1)]).await),
@@ -387,7 +387,7 @@ async fn msig_minimal_sets() {
     );
 }
 
-/// Plan T13 `update_msig_current` (CTR-UA-44; `ua/portable.json` `msigUpdates` row `disable-append`, `msigUpdated`): the
+/// Plan T13 `update_msig_current` (CTR-UA-0044; `ua/portable.json` `msigUpdates` row `disable-append`, `msigUpdated`): the
 /// SDK's `updateMsig` of the stored structure (native, mldsa65 #1, mldsa65 #2; threshold 2) to the row's target (fndsa512 #0
 /// appended, slot 2 disabled) is the row's call but for the signatures, signed by mldsa65 #1 and #2 over the row's digest
 /// (version = stored + 1, this registry and chain); landed when the registry's version reaches 1. Then, on the updated record
@@ -554,7 +554,7 @@ async fn update_msig_current() {
         .await
         .unwrap();
     let en: [u8; 32] = U256::from(0b1011).to_be_bytes();
-    // CTR-UA-74: `msigAt` of version 1, the one the signature's tag names
+    // CTR-UA-0074: `msigAt` of version 1, the one the signature's tag names
     assert_eq!(s.signature, 1u64.to_be_bytes(), "the tag of version 1");
     let current = |id: [u8; 32], v: Option<u64>| {
         (id == ua && v.is_none_or(|v| v == 1)).then(|| (now.clone(), en, 1))
@@ -598,7 +598,7 @@ async fn update_msig_current() {
     );
 }
 
-/// The three registry writes on the fake chain (spec §7, CTR-UA-37): `registerMsig` of a 2-of-3 over fndsa512 #0-#2 with an
+/// The three registry writes on the fake chain (spec §7, CTR-UA-0037): `registerMsig` of a 2-of-3 over fndsa512 #0-#2 with an
 /// empty `pop` (the call `registry_call` builds from the named arguments) and with the `pop` of two slots (verified by
 /// `check_registration`), landed by `isRegistered`; `acceptMembership` of the third slot, verified by
 /// `check_membership_current`, landed by its accepted bit, not by the payer's receipt; nothing to accept once the bit is set;

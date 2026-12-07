@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CTR-TOK-24 size gate over `forge build src --sizes --json`.
+"""CTR-TOK-0024 size gate over `forge build src --sizes --json`.
 
 Limits: token implementations (TOKENS) 20,480 B, every other contract 24,576 B (EIP-170), init code 49,152 B
 (EIP-3860). A contract named in the baseline may exceed its limit but never its recorded size (a ratchet: it can only
@@ -8,7 +8,7 @@ forge's report leaves out a library with no view function in its ABI, so every l
 artifact (`out/` next to the baseline), known by solc's call protection at the head of its runtime. A library named in the
 baseline keeps that entry as a ratchet even when it fits; the "remove it" note is for the contracts over their limit.
 
-CTR-GOV-19: above every limit and every baseline row sits the ceiling of the SCaaS testnet, `maxCodeSize` 0x20000 with
+CTR-GOV-0019: above every limit and every baseline row sits the ceiling of the SCaaS testnet, `maxCodeSize` 0x20000 with
 EIP-7954 left out: runtime 131,072 B, init code 262,144 B (2 x maxCodeSize, measured without EIP-7954,
 `pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`).
 T66b (spec 2026-11-09-t66b-library-organisation.md §2): the size window is closed (no contract above 65,536 B; the
@@ -165,7 +165,7 @@ if __name__ == "__main__":
         assert check({"L": s(9_000)}, {"L": 9_000}, {"L"}) == ([], [])
         assert check({"L": s(9_001)}, {"L": 9_000}, {"L"})[0]
         assert check({"L": s(9_000)}, {"L": 9_000})[1]
-        # CTR-GOV-19: the ceiling binds with a baseline row too, runtime and init
+        # CTR-GOV-0019: the ceiling binds with a baseline row too, runtime and init
         assert check({"X": s(131_072)}, {"X": 131_072}) == ([], [])
         assert check({"X": s(131_073)}, {"X": 131_073})[0]
         assert check({"A": s(1, 262_144)}, {"A.init": 262_144}) == ([], [])

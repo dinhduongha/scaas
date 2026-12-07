@@ -117,7 +117,7 @@ pub struct Ring {
     pub rhs: Vec<Fq>,
 }
 
-/// The layout of the encryption's N-value short vectors r and e1 (ARCH-POS-31 Change 2026-11-30: every layout measured,
+/// The layout of the encryption's N-value short vectors r and e1 (ARCH-POS-0031 Change 2026-11-30: every layout measured,
 /// the calibration picks one). A build option of the builder, read by `B::new`, so the prover's and the verifier's
 /// circuits are built alike: per thread (`set_layout`), else the environment variable `POOL_LAYOUT` (`L0` ... `L3`), else
 /// L1. L2's column count is a Ligero parameter: `run::params()`.

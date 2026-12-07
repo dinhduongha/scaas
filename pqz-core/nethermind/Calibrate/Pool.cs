@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using Nethermind.Core.Crypto;
 using Nethermind.Pqz;
 
-/// <summary>L1 plan Task 29 (PQP-53): the pool rows of the calibration. One row per row of the library's pool table
+/// <summary>L1 plan Task 29 (PQP-0053): the pool rows of the calibration. One row per row of the library's pool table
 /// (<c>pqz_pool_rows</c>), each priced like a PQZ row (D6: t_row = max(p99 valid, p99 adversarial), gas =
 /// 1000·⌈6000·t_row / t_ecMul / 1000⌉), with the process' peak resident memory over the row's calls (VmHWM after a
 /// clear_refs reset; review U-2) and the row's figure from <c>pool-ceilings.json</c> (controller call 14). Valid
@@ -66,7 +66,7 @@ static class Pool
         if (keys.Distinct().Count() != keys.Count || ceil.Count != keys.Count || keys.Any(k => !ceil.ContainsKey(k)))
             throw new InvalidOperationException($"the library's {keys.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
 
-        // a schedule holding the complete pool row set and poolSelftestGas (PQP-51), so op 13 answers its digest
+        // a schedule holding the complete pool row set and poolSelftestGas (PQP-0051), so op 13 answers its digest
         JsonArray rows = new(keys.Select(k => (JsonNode)new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = 1 }).ToArray());
         PqzSchedule s = Cal.Sched(rows, 1, 6500, 9000, poolSelf: 1);
         new PqzChainSpecEngineParameters { Schedules = [s] }.CheckPool(0, lib, ids);

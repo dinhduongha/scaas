@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The factory's chain-neutral addresses off chain (chain-neutral releases spec §2.1, §4; CTR-TOK-29): the CREATE3 address of
+// The factory's chain-neutral addresses off chain (chain-neutral releases spec §2.1, §4; CTR-TOK-0029): the CREATE3 address of
 // a creation, which depends only on the factory, the creator's UA id, the class, the kind and the salt, and the instance
 // env appended to every clone's code. Against smartcontracts/vectors/factory/create3_kat.json (written by forge,
 // Create3Kat.t.sol). The address says nothing about the version, the code or the configuration on a chain: read
@@ -120,9 +120,9 @@ export function releaseApprovalKey(domain, m) {
   return hex(keccak_256(abiEncode(ts, vs)));
 }
 
-// Fable recheck 3 R3-7 (NODE-JOB-26): a creation's named config as the factory decodes it, field by field in the Solidity
+// Fable recheck 3 R3-7 (NODE-JOB-0026): a creation's named config as the factory decodes it, field by field in the Solidity
 // structs' order (IFactoryToken.TokenConfig, GovernanceLib.Roles, ISCaaSDex.DexConfig); `{ of: T }` is `T[]`.
-// round 3zb (CTR-GOV-29): `burner` the sixth seat; round 3zc (CTR-GOV-30): `maxWrapSupply` after `maxSupply`. A config without
+// round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`. A config without
 // either is refused by name (`config.roles.burner: missing`), never filled with a default.
 const ROLES = [
   ["minter", "bytes32"],
@@ -157,7 +157,7 @@ const CONF = [
   ["verifierFeeMax", "uint64"],
   ["pqzOwnKey", "bool"],
   ["pqzOpening", "bool"],
-]; // the three-key model (CTR-PQZ-37)
+]; // the three-key model (CTR-PQZ-0037)
 const REG = [
   ["complianceRegistry", "address"],
   ["requiredFlags", "uint64"],
@@ -232,7 +232,7 @@ export function creationInitArgs(kind, config) {
 
 /** Owner 2026-11-12 (`mtxCreateInstance`, the per-class named form): the initializer call a known generic class takes from its
  *  named config, the bytes a creation sends as `initCall` (`initHash = keccak256(initCall)`). `PqChat` (class 3, kind 0):
- *  `initialize(bytes32 owner, uint8 sigStore)`, `sigStore` absent = 2 (CTR-CHAT-23); `PqVault` (class 4, kind 0, CTR-PQV-02):
+ *  `initialize(bytes32 owner, uint8 sigStore)`, `sigStore` absent = 2 (CTR-CHAT-0023); `PqVault` (class 4, kind 0, CTR-PQV-0002):
  *  `initialize(bytes32 owner)`; `owner` 0 or the creator. Any other class: send its `initCall` bytes. */
 export function instanceInitCall(contractClass, kind, config) {
   if (![3, 4].includes(Number(contractClass)) || Number(kind) !== 0)
@@ -243,7 +243,7 @@ export function instanceInitCall(contractClass, kind, config) {
   if (config.owner === undefined) throw new Error("config.owner: missing");
   const owner = b32(config.owner, "owner");
   if (!pqchat) return hex(concatBytes(keccak_256(utf8ToBytes("initialize(bytes32)")).subarray(0, 4), owner));
-  // CTR-CHAT-23 (owner 2026-11-23): the signature-storage setting, absent = 2 (sstore2, the default), else 0 (none) or 2
+  // CTR-CHAT-0023 (owner 2026-11-23): the signature-storage setting, absent = 2 (sstore2, the default), else 0 (none) or 2
   const v = config.sigStore === undefined ? 2 : Number(config.sigStore);
   if (v !== 0 && v !== 2) throw new Error(`config.sigStore: 0 or 2, not ${config.sigStore}`);
   const w = new Uint8Array(32);

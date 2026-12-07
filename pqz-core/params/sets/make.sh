@@ -27,7 +27,7 @@
 #   gate    PQZ_SET=<set> pqz-core/gate.sh (run alone; label = the set, an interrupted gate resumes)
 # Environment: PQZ_TOOLS = a directory with the pinned checkouts lk (leaky-LWE-Estimator 0a9caf8), le
 # (lattice-estimator 53da598), lz (LaZer 3330e48) (e_s1, codegen); unset: the vendor/ packages of the same commits
-# (ARCH-POS-24: scripts/vendor.sh install kat research). Either way each must be a clean checkout at its pin or the step is
+# (ARCH-POS-0024: scripts/vendor.sh install kat research). Either way each must be a clean checkout at its pin or the step is
 # refused (the records name the pins; the step prints which checkout it used); PQZ_WORK = a work directory for the KAT build
 # (LaZer / HEXL clones, the static lazer_dump; never committed). Heavy steps run under scripts/capped (never wrap
 # this script in timeout); docker containers carry their own --memory / --cpus. No timing is measured here.
@@ -67,7 +67,7 @@ tool() {
 # the pinned commit of each tool (the records name these: LE_COMMIT / LK_COMMIT of e_s1, codegen.txt's LaZer line)
 pin() { case $1 in lk) echo 0a9caf8bf0f80097724e0c6147194c52c6b90f86 ;; le) echo 53da5982597709ba0fdf94ea37a84d822310fd84 ;;
 lz) echo 3330e487228f633eceb322807b13a596b516770f ;; esac }
-# the tool's checkout, PQZ_TOOLS or vendor/ (core-l0 PQP-5; Fable A-4, cx A-5: the vendor/ packages too, which carry their
+# the tool's checkout, PQZ_TOOLS or vendor/ (core-l0 PQP-0005; Fable A-4, cx A-5: the vendor/ packages too, which carry their
 # one-commit .git): at its pin and clean, else refused, and so is a checkout git cannot read, so a record never names a pin
 # its run did not use; the step's output names the checkout (path-free: its source, the tool and its commit)
 tools() {
@@ -153,7 +153,7 @@ step_codegen() {
         rm -rf "$O"
     elif [ $rc = 0 ]; then
         # the new headers' knowledge-soundness side conditions before they replace the committed ones (core-l0 F-PQP-1);
-        # a failing move fails the step (core-l0 PQP-9)
+        # a failing move fails the step (core-l0 PQP-0009)
         if ! python3 -I "$HERE/ks_check.py" "$O" >"$O/ks_check.txt" 2>&1; then
             cat "$O/ks_check.txt" >&2
             echo "codegen: ks_check fails on the new headers: the committed headers are unchanged; outputs in $O" >&2
@@ -235,7 +235,7 @@ step_sol() {
     [ $rc = 0 ] || return 1
     if [ "${PQZ_SOL_INSTALL:-0}" = 1 ]; then
         cp "$D/PqzSet.sol" "$REPO/smartcontracts/evm/src/pqz/PqzSet.sol" && echo "installed as smartcontracts/evm/src/pqz/PqzSet.sol" &&
-            # the set's pool hash libraries with it, as lanes.sh installs them (PQP-10; L0+L1 review cx V-2)
+            # the set's pool hash libraries with it, as lanes.sh installs them (PQP-0010; L0+L1 review cx V-2)
             for f in PqzPoolPermMds.sol PqzPoolPermP2.sol; do
                 cp "$D/$f" "$REPO/smartcontracts/evm/src/pqz/pool/$f" && echo "installed as smartcontracts/evm/src/pqz/pool/$f" || return 1
             done

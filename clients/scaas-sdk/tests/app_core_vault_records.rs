@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqVault plan V9, part 2 (spec §5.2–§5.4, §6.9; CLI-PQV-12): `smartcontracts/vectors/pqvault/records.json` through the SDK's
+//! PqVault plan V9, part 2 (spec §5.2–§5.4, §6.9; CLI-PQV-0012): `smartcontracts/vectors/pqvault/records.json` through the SDK's
 //! PqVault signing path (owner 2026-11-22: `sign_pqvault_record`, `verify_pqvault_record`; no `scaas-ua` call below the test).
 //! Every record's typed digest in its vault's domain (portable `DS_V` for mode 0, chain-bound `DS_B` for mode 1) as
 //! `sign_pqvault_record` gives it; the two signing paths by the `PQV_ACCOUNT` keys the SDK opens from the vectors' mnemonic;
@@ -219,7 +219,7 @@ async fn on_fake(d: &Value) -> (Arc<AppCore>, String, Fake) {
 async fn open_fake(d: &Value) -> (Arc<Sdk>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    // the chain's word, derived from the fake's block 0 (NET-ALL-22)
+    // the chain's word, derived from the fake's block 0 (NET-ALL-0022)
     let genesis = fake_chain::uid_of(&chain.lock().unwrap().genesis);
     let sdk = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile(url, genesis)],
@@ -348,7 +348,7 @@ async fn typed_digests_in_both_domains() {
         assert_eq!(line, want, "{}", r["name"]);
     }
     assert!(exits >= 2, "a leave and a removal row");
-    // CTR-PQV-18: `createTreeKem`, a create record of groupMode 1 (refused by the contract and pqvault-core), hashes as signed
+    // CTR-PQV-0018: `createTreeKem`, a create record of groupMode 1 (refused by the contract and pqvault-core), hashes as signed
     let tk = &d["createTreeKem"];
     assert_eq!(tk["record"]["groupMode"], 1);
     let t = typed(&d, "PqVaultCreate", &tk["record"], &ds_v(&d));
@@ -469,7 +469,7 @@ async fn verify_app_record_on_the_committed_rows() {
         let t = typed(&d, r["struct"].as_str().unwrap(), &r["record"], &dom);
         assert!(verify(ua, p, t, ua_sig(&r["uaSig"])).await, "{}", r["name"]);
     }
-    // CTR-PQV-18: `createTreeKem` carries its creator's real signature (refused for its groupMode alone, by the contract)
+    // CTR-PQV-0018: `createTreeKem` carries its creator's real signature (refused for its groupMode alone, by the contract)
     let tk = &d["createTreeKem"];
     let t = typed(&d, "PqVaultCreate", &tk["record"], &ds_v(&d));
     let ua = s(&signer(&d, tk["signer"].as_str().unwrap())["ua"]);
@@ -609,7 +609,7 @@ async fn native_member_in_an_msig() {
     )
     .unwrap();
     let ms = st.ua().unwrap();
-    // the registry's key data of the structure (CTR-UA-09): threshold, count, then (kind, id, weight) per slot
+    // the registry's key data of the structure (CTR-UA-0009): threshold, count, then (kind, id, weight) per slot
     let mut kd = [
         st.threshold.to_be_bytes(),
         (st.members.len() as u16).to_be_bytes(),
@@ -670,7 +670,7 @@ async fn native_member_in_an_msig() {
     );
     state(0b11);
     assert!(verify(seat(&nm["mode0"]["signature"])).await);
-    // C-3 (CTR-UA-74 step 6): the versions call names the msig's version on a pass (0: no tag), none on a refusal
+    // C-3 (CTR-UA-0074 step 6): the versions call names the msig's version on a pass (0: no tag), none on a refusal
     let versions = |sig: AppUaSig| {
         let (a, ms, t) = (a.clone(), ms.clone(), t.clone());
         async move {
@@ -809,7 +809,7 @@ async fn pqvault_path_refusals() {
     assert_eq!(code(e), "AppDomainRefused");
 }
 
-/// Controller call 2026-11-22 (CLI-PQV-15, explicit parameters): the registry an `msig` signer's records are read on is named,
+/// Controller call 2026-11-22 (CLI-PQV-0015, explicit parameters): the registry an `msig` signer's records are read on is named,
 /// never searched for. On the portable path an `msig` without `records` is `Argument` (no read made), a single key with one
 /// `Argument` (nothing reads it); on the chain-bound path `records` naming another chain is `Argument`; each beside its control
 /// (the single key's portable signature without `records`, its chain-bound one with the path's own chain).

@@ -1,12 +1,12 @@
 # `scaas-rpc`: the shared network crate
 
 `scaas-rpc` is the one Rust crate through which the node, `scaas-pqz-verifier`, `scaas-sdk`, the CLI and the bindings read chains,
-send signed bytes, and call a scaas-node. It applies [ARCH-POS-15](../decisions.md#ARCH-POS-15) (every RPC consumer takes a list
+send signed bytes, and call a scaas-node. It applies [ARCH-POS-0015](../decisions/ARCH-POS-0015.md) (every RPC consumer takes a list
 of nodes) once, so every consumer has the same rule. Status: **BUILT** on branch `scaas-sdk` where a rule says so, the rest
 SPECIFIED or PLANNED (spec `docs/superpowers/specs/2026-11-17-scaas-rpc.md`, plan `docs/superpowers/plans/2026-11-17-scaas-rpc.md`
 T1–T22, the gates and commits in `clients/scaas-rpc/runs/2026-11-17-scaas-rpc-summary.txt`; the spec reviewed by Fable 2026-11-17,
 the EVM part by Fable in plan T13; the families' review is plan T24, pending). Path: `clients/scaas-rpc` (owner 2026-11-17,
-[CLI-RPC-50](../decisions.md#CLI-RPC-50)). Compiles for wasm32 (CI job), not run there. UNAUDITED.
+[CLI-RPC-0050](../decisions/CLI-RPC-0050.md)). Compiles for wasm32 (CI job), not run there. UNAUDITED.
 
 **Contents**
 
@@ -22,22 +22,22 @@ the EVM part by Fable in plan T13; the families' review is plan T24, pending). P
 
 ## 1. Scope
 
-<a id="CLI-RPC-01"></a>**CLI-RPC-01** — **One network crate; no keys, no signing, no lane sends** (owner 2026-11-11, 2026-11-17;
+<a id="CLI-RPC-0001"></a>**CLI-RPC-0001** — **One network crate; no keys, no signing, no lane sends** (owner 2026-11-11, 2026-11-17;
 BUILT: `clients/scaas-rpc`, plan T1; the node's EVM reads (T5), `scaas-pqz-verifier` (T8) and the node's Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and TON adapters
 (T14–T22) read through it; the SDK is another branch's). `scaas-rpc` holds: the endpoint list and its read and write rules (§2–§4); a reader per chain family, EVM through
 alloy first (§3.1); the scaas-node client (§6). The node's adapters, `scaas-pqz-verifier` and `scaas-sdk` read through it. It holds
 no subject key, no lane key and no signer, and signs nothing: signed bytes come from `ua-rs` (apps) or from the node's lanes. The
 node's lane sends (journal before broadcast, one transaction per nonce, replacement, gap-fill,
-[NODE-GEN-01](../node/README.md#NODE-GEN-01)) and every decision that makes a job `dead` stay in the node; the crate gives the node
+[NODE-GEN-0001](../node/README.md#NODE-GEN-0001)) and every decision that makes a job `dead` stay in the node; the crate gives the node
 its reads and the facts those decisions read. No consumer-specific name appears in the crate. An endpoint's credential (a
 gateway's secret, a provider's API key) is not a chain key; it goes to its own endpoint only and is never logged.
 
 ## 2. Endpoints and the node list
 
-<a id="CLI-RPC-02"></a>**CLI-RPC-02** — **An endpoint is `{url, class, label, auth}`; the list keeps its order** (BUILT, plan T1,
+<a id="CLI-RPC-0002"></a>**CLI-RPC-0002** — **An endpoint is `{url, class, label, auth}`; the list keeps its order** (BUILT, plan T1,
 T2, T13 S12: `an_empty_list_is_refused`, `a_scheme_other_than_http_is_refused`, `equal_parsed_urls_are_refused`,
 `a_label_is_capped_and_stripped`, `the_credential_goes_to_its_endpoint_only`, `a_redirect_is_not_followed`; the
-classes are ARCH-POS-15's). `class` is `named` (given by the operator or holder), `default` (the release's own reviewed list) or
+classes are ARCH-POS-0015's). `class` is `named` (given by the operator or holder), `default` (the release's own reviewed list) or
 `discovered` (found at run time by the caller; the crate discovers nothing). `label` is optional text for logs, at most 64 bytes,
 control characters removed. `auth` is the endpoint's own credential and is sent to that endpoint only; a list has no list-wide
 credential. When the list is built it refuses: no endpoint (`EndpointListEmpty`); a scheme other than `http` / `https`
@@ -46,18 +46,18 @@ is the operator's to judge); a zero timeout (`Argument`); `strict_majority` with
 strings (the node's and the verifier's `rpc_urls`) is a list of `named` endpoints in that order, without credentials. No request
 follows a redirect: a 3xx is the endpoint's HTTP failure. In a browser (wasm32) the fetch follows a redirect before the crate sees it, so there an endpoint with `auth` is refused (`Argument`); a credential in the URL's path or query cannot be told apart and is the caller's to avoid. The URL may carry a credential in its path or query: it never appears in a
 log line, an error or a `Debug` output (§5). A list also names its read policy: `failover` (the default) or `strict_majority`
-([CLI-RPC-05](#CLI-RPC-05)).
+([CLI-RPC-0005](#CLI-RPC-0005)).
 
-<a id="CLI-RPC-03"></a>**CLI-RPC-03** — **An endpoint answers only for the configured chain** (BUILT for EVM and Hedera, plan T3, T4,
+<a id="CLI-RPC-0003"></a>**CLI-RPC-0003** — **An endpoint answers only for the configured chain** (BUILT for EVM and Hedera, plan T3, T4,
 T13 point 6 and S16: `the_first_endpoint_is_identity_checked_too`, `a_wrong_chain_endpoint_is_dropped_for_good`,
 `chain_uid_is_block_zero_and_a_wrong_pin_is_refused`; for Soroban, Solana, NEAR, Algorand, Aptos and Sui by their network id
 (Sui's chain identifier compared with `params.chain_identifier` when configured, every endpoint the first included, else with the first endpoint's: T24.11, owner 2026-11-18), TON's endpoint 0 by the chain profile constant and a later endpoint by its masterchain root hash at the seqno endpoint 0 last showed (T24.6, owner 2026-11-18), plan
 T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per family), Cosmos's REST gateways by `node_info`'s network (T21) and its first CometBFT endpoint by `status`'s `node_info.network`; endpoint 0's own reads, outside the failover, in every family too (T24.8: `<family>_endpoint_0_of_another_network_answers_no_read`); lifted from the node,
-[submit-lanes.md](../node/submit-lanes.md#rpc-failover), and [NET-ALL-22](../networks/README.md#NET-ALL-22)). Before any endpoint,
+[submit-lanes.md](../node/submit-lanes.md#rpc-failover), and [NET-ALL-0022](../networks/README.md#NET-ALL-0022)). Before any endpoint,
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
-`eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
+`eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-0022](../networks/README.md#NET-ALL-0022),
 BUILT 2026-12-02) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
-the RPC exposes it, else the chain profile constant (NET-ALL-22; BUILT 2026-12-03, plan chain-uid-derived T7b, UNAUDITED: two
+the RPC exposes it, else the chain profile constant (NET-ALL-0022; BUILT 2026-12-03, plan chain-uid-derived T7b, UNAUDITED: two
 more identities are read where the endpoint serves them, when the consumer configures the identity (the SDK's chain profile;
 the node configures none in this round): Cosmos the block hash at the chain profile's `initial_height` on both lists, CometBFT
 `block?height=` (hex) and REST `blocks/<initial_height>` (base64), as 32 decoded bytes (`Cosmos::with_genesis`; an endpoint whose answer
@@ -72,12 +72,12 @@ checkpoint (a block number and its hash) that it then matches; it is never trust
 checkpoint path nothing is derived: the pool takes the pin as the `chain_uid`, so a raw block 0 hash pinned there is not
 refused by the pool (the node and the SDK name a checkpoint in tests only; a consumer that builds its own endpoint list
 with a checkpoint pins the derived word itself). `strict_majority` and every
-read that feeds a decryption ([CLI-RPC-06](#CLI-RPC-06)) need a pinned `chain_uid` (`Argument` otherwise).
+read that feeds a decryption ([CLI-RPC-0006](#CLI-RPC-0006)) need a pinned `chain_uid` (`Argument` otherwise).
 
 ## 3. Reads
 
-<a id="CLI-RPC-04"></a>**CLI-RPC-04** — **Failover: one endpoint answers a whole read; status reads stay on the first endpoint**
-(ARCH-POS-15, failover; BUILT in the crate, plan T3: `a_revert_from_the_first_is_final`,
+<a id="CLI-RPC-0004"></a>**CLI-RPC-0004** — **Failover: one endpoint answers a whole read; status reads stay on the first endpoint**
+(ARCH-POS-0015, failover; BUILT in the crate, plan T3: `a_revert_from_the_first_is_final`,
 `a_revert_from_a_later_endpoint_moves_on_and_keeps_its_data`, `a_later_endpoint_behind_the_head_is_skipped`,
 `failover_answers_are_counted`, `answers_are_never_mixed`; in the node's EVM reads, T5,
 [submit-lanes.md](../node/submit-lanes.md#rpc-failover); in the Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and TON adapters, plan T14–T22, each with its
@@ -85,7 +85,7 @@ read that feeds a decryption ([CLI-RPC-06](#CLI-RPC-06)) need a pinned `chain_ui
 endpoints paragraph of its network doc).
 Endpoints are asked in list order. One endpoint answers the whole read; answers of two endpoints are never mixed. The next endpoint
 starts the read from scratch when the current one: fails in transport, times out, answers any HTTP error status or an error that is
-no revert, answers too large, too deep or malformed (§5), is another chain ([CLI-RPC-03](#CLI-RPC-03)), or (an endpoint after the
+no revert, answers too large, too deep or malformed (§5), is another chain ([CLI-RPC-0003](#CLI-RPC-0003)), or (an endpoint after the
 first used) has a head below the highest block seen from the first endpoint. "The first endpoint" is the first one the read uses:
 endpoint 0, or for a read that feeds a decryption the first endpoint that is not `discovered`. A revert is the contract's answer and
 final only from the first endpoint; a later endpoint's revert moves the read on and its data is kept in the final error. Every
@@ -97,7 +97,7 @@ transaction status, whether an operation was consumed, the lane's nonce or seque
 the first endpoint only and never fail over; what fails over is the building of a transaction (simulations and views), under the
 rules above.
 
-**The sticky read** (owner 2026-11-23, decisions CLI-SDK-33 (160); BUILT:
+**The sticky read** (owner 2026-11-23, decisions CLI-SDK-0033 (160); BUILT:
 `EvmPool::read_sticky`, test `a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head` in `tests/evm_chain_profiles.rs`,
 UNAUDITED). On a pool built `with_pinned_reads(false)` (the chain profile's `"pinnedReads": false`: Moonbeam, Moonbase) a logical read
 of several calls cannot be pinned by hash, so every call of it goes to the **same** endpoint at its latest block (each request
@@ -106,9 +106,9 @@ moved, the whole read is retried, at most `STICKY_TRIES` = 3 times, then refused
 over as a plain read; answers of two endpoints are never mixed. A read that feeds a decryption, and a read under `strict_majority`
 (no agreement without a pin), stay `PinnedReadsUntrusted`.
 
-<a id="CLI-RPC-05"></a>**CLI-RPC-05** — **Strict majority: the same complete answer at the same block from ⌊n/2⌋ + 1 of the list**
-(ARCH-POS-15, the agreement option; SPECIFIED). `n` is the length of the list, at least 2, with a pinned `chain_uid`. (1) Every
-endpoint passes CLI-RPC-03 and names its block for the read (`head − depth`, by default depth 1; `latest`; or `finalized`).
+<a id="CLI-RPC-0005"></a>**CLI-RPC-0005** — **Strict majority: the same complete answer at the same block from ⌊n/2⌋ + 1 of the list**
+(ARCH-POS-0015, the agreement option; SPECIFIED). `n` is the length of the list, at least 2, with a pinned `chain_uid`. (1) Every
+endpoint passes CLI-RPC-0003 and names its block for the read (`head − depth`, by default depth 1; `latest`; or `finalized`).
 (2) The read block `b` is the (⌊n/2⌋ + 1)-th highest named number; it may not be below the highest block the list agreed on
 before for the same block choice (one floor per choice; else `BehindHead`, counted as no majority). An endpoint counts at `b` only when `b` is at most `max_lag` below the number it
 named itself (default 4, a list setting; else `BehindHead` for that endpoint), so a liar below ⌊n/2⌋ + 1 honest names cannot choose an
@@ -135,8 +135,8 @@ named form, `EvmPool::read_at_block_agreed_named` (`agree_named`), counts the li
 block and one hash per group as above (the TreeKEM T4-T9 review's D-4; BUILT, UNAUDITED:
 `the_named_agreement_counts_named_endpoints_only`).
 
-<a id="CLI-RPC-06"></a>**CLI-RPC-06** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-15,
-ARCH-POS-13, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,
+<a id="CLI-RPC-0006"></a>**CLI-RPC-0006** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-0015,
+ARCH-POS-0013, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,
 `discovered_with_n_2_under_agreement_is_refused_before_any_request`, `a_read_feeding_a_decryption_skips_a_discovered_endpoint`). Every read whose bytes enter a decryption (PQZ and Zether words, chat ciphertexts read from
 state) is marked so by the caller; a read without that mark cannot be used for one. Under `failover`, `discovered` endpoints are
 skipped for it; none left is `NoTrustedEndpoint`. Under `strict_majority`, a list that holds a `discovered` endpoint serves it only
@@ -153,7 +153,7 @@ transaction's status (`Pending`, `Mined`, `Reverted`, `Unknown`; never `dead`), 
 and a landed transaction's fee. The EVM reader adds calls, storage, code, transactions and receipts, logs over a bounded range,
 simulation and fee data, at a block the caller names, on the crate's bounded transport. Each other family lifts its transport and
 these generic reads from the node's adapter, after the EVM part; parsing of events and of `build`'s family reads stays in the node
-for now, reading through the family's pooled client so CLI-RPC-04 and §5 apply to every read (BUILT for the Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and TON
+for now, reading through the family's pooled client so CLI-RPC-0004 and §5 apply to every read (BUILT for the Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and TON
 adapters, plan T14–T22; Sui's reads over GraphQL too, `sui::SuiGraphql` on `Client::graphql_at`, BUILT, SDK plan rpc
 T24.sui-graphql; TON's getters and account read at one masterchain seqno, `Ton::run_get_at` / `Ton::account_at` on TON
 Center's `/api/v2/` paths, the stack's cells through the bounded `boc` reader, BUILT, SDK plan rpc T24.ton-seqno; Substrate's reads, feature `substrate`,
@@ -162,22 +162,22 @@ through a bounded `AccountInfo` reader (80 bytes exactly), one code path for Pol
 BUILT, SDK plan T32's read part; Bitcoin's reads, feature `bitcoin`, `bitcoin::Esplora` (UTXOs, history pages, a transaction's height,
 fee estimates) and `bitcoin::Core` (`getblockhash`, `gettxout`), two lists with their own credentials, and `cross_check`
 (`BitcoinCrossCheck`: Esplora's tip and every UTXO to spend against Core), BUILT, SDK plan T36's read part). The indexer's event-set quorum
-([NODE-IDX-01](../node/indexer-feeds.md#NODE-IDX-01)) is unchanged; its helper (`agreed`, NEAR and Aptos) is the crate's.
+([NODE-IDX-0001](../node/indexer-feeds.md#NODE-IDX-0001)) is unchanged; its helper (`agreed`, NEAR and Aptos) is the crate's.
 
 ## 4. Writes and transaction state
 
-<a id="CLI-RPC-08"></a>**CLI-RPC-08** — **The same signed bytes to one or more endpoints; outcomes merged, never final**
-(ARCH-POS-15, writes; BUILT for EVM, plan T7: `one_signed_transfer_to_two_anvils_is_sent_then_final`,
+<a id="CLI-RPC-0008"></a>**CLI-RPC-0008** — **The same signed bytes to one or more endpoints; outcomes merged, never final**
+(ARCH-POS-0015, writes; BUILT for EVM, plan T7: `one_signed_transfer_to_two_anvils_is_sent_then_final`,
 `anvils_already_known_answer_is_accepted`, `all_refused_is_rejected_and_not_final`; for scaas-node gateways, T11; for Soroban, SDK plan T30.soroban: `Soroban::send`, `tests/soroban_send.rs`). A send takes the bytes once and posts the same bytes to the first endpoint or to all; nothing is
 signed again per endpoint. The transaction id is computed locally from the bytes (EVM: `keccak256` of the raw transaction; a blob
 transaction in its network form is refused by name); an endpoint that answers another id is counted as not accepting. Per endpoint
 the outcome is `accepted` (an "already known" answer included), `refused` (a well-formed rejection, its reason kept, capped), or
 `unreachable`. The merge is `Sent` when at least one endpoint accepted, else `Rejected` (code `BroadcastRejected`) with every
-endpoint's outcome. Neither is a final verdict on the transaction ([CLI-RPC-09](#CLI-RPC-09)), and no consumer re-sends
-automatically on either (one exception, a controller call of 2026-11-21 ([ARCH-POS-20](../decisions.md#ARCH-POS-20) C20, owner:
-no): the SDK's bounded re-post of the same bytes of an unsettled Arweave item, [CLI-SDK-21](scaas-sdk.md#CLI-SDK-21)). The same rule holds for a signed operation posted to several scaas-node gateways (§6).
+endpoint's outcome. Neither is a final verdict on the transaction ([CLI-RPC-0009](#CLI-RPC-0009)), and no consumer re-sends
+automatically on either (one exception, a controller call of 2026-11-21 ([ARCH-POS-0020](../decisions/ARCH-POS-0020.md) C20, owner:
+no): the SDK's bounded re-post of the same bytes of an unsettled Arweave item, [CLI-SDK-0021](scaas-sdk.md#CLI-SDK-0021)). The same rule holds for a signed operation posted to several scaas-node gateways (§6).
 
-<a id="CLI-RPC-09"></a>**CLI-RPC-09** — **A transaction ends only on facts from a decisive read at a final block** (follows "never
+<a id="CLI-RPC-0009"></a>**CLI-RPC-0009** — **A transaction ends only on facts from a decisive read at a final block** (follows "never
 report `dead` while a transaction may still land"; BUILT for EVM, plan T7, T13 S7: `final_from_an_agreed_read_is_terminal`,
 `final_from_a_discovered_first_endpoint_is_not_terminal`, `replaced_needs_the_transaction_unknown`,
 `replaced_from_a_later_endpoint_is_pending`, `replaced_under_strict_majority_rests_on_the_finalized_block`,
@@ -204,7 +204,7 @@ unreachable node keeps it `InFlight`) ([job-api.md](../node/job-api.md#states)).
 
 ## 5. Bounds and logs
 
-<a id="CLI-RPC-07"></a>**CLI-RPC-07** — **Every answer is bounded by length and depth before it is decoded** (follows the bounded
+<a id="CLI-RPC-0007"></a>**CLI-RPC-0007** — **Every answer is bounded by length and depth before it is decoded** (follows the bounded
 decode rule of every untrusted input; BUILT for EVM, plan T2, T4: `an_announced_length_above_the_cap_is_refused_unread`,
 `a_depth_of_65_is_too_deep_and_64_read`, `an_evm_answer_above_the_cap_is_that_endpoints_failure`; for the Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and TON
 family clients, plan T14–T22, `a_<family>_answer_above_16_mib_is_refused`; a raw answer, Algorand's msgpack, has no JSON scan and
@@ -212,13 +212,13 @@ keeps its reader's depth bound). Every answer, those of the EVM reader's provide
 transport under alloy), is read in chunks up to its call's byte cap (default 16 MiB, lower per call where the answer is small; an
 announced length above the cap stops before reading), then its JSON nesting depth is checked by a flat scan (at most 64), and only
 then parsed, once. Family binary decoders keep their own caps (XDR depth 64, msgpack depth 64, BOC 4096 cells). Too large, too deep
-or malformed is that endpoint's failure ([CLI-RPC-04](#CLI-RPC-04)), never a panic; an answer without the member it is read for
+or malformed is that endpoint's failure ([CLI-RPC-0004](#CLI-RPC-0004)), never a panic; an answer without the member it is read for
 (a CometBFT answer without `result`, an Indexer API answer without `data`) is malformed, never a null value (review T26 B-9, B-10;
-Aptos's indexer also names its network before its first query, `ledger_infos`' `chain_id`, CLI-RPC-03). The requests of one read are bounded too: a log
+Aptos's indexer also names its network before its first query, `ledger_infos`' `chain_id`, CLI-RPC-0003). The requests of one read are bounded too: a log
 range is read in spans, at most about 25 requests per window.
 
-<a id="CLI-RPC-11"></a>**CLI-RPC-11** — **No URL, credential or request body in a log line or an error** (follows the node's
-redaction, [gateway.md](../node/gateway.md#NODE-GW-06); BUILT, plan T1, T2, T13 S4, S5: `debug_and_display_carry_no_url_or_secret`,
+<a id="CLI-RPC-0011"></a>**CLI-RPC-0011** — **No URL, credential or request body in a log line or an error** (follows the node's
+redaction, [gateway.md](../node/gateway.md#NODE-GW-0006); BUILT, plan T1, T2, T13 S4, S5: `debug_and_display_carry_no_url_or_secret`,
 `secrets_never_in_debug`, `a_job_error_carries_no_endpoint_url`). An endpoint is named by its index and label. Every `scheme://…`
 token in an error or a log line becomes `<url>`; text an endpoint sends back (a rejection reason, an error message) is cut to 256
 bytes with control characters, every format character (Cf, as Unicode 16.0 lists it: zero-width, bidirectional marks,
@@ -229,36 +229,36 @@ counters (failover answers, refusals per endpoint) carry no URL.
 
 ## 6. The scaas-node client
 
-<a id="CLI-RPC-10"></a>**CLI-RPC-10** — **The scaas-node client sends named fields and reads the node's error contract by code**
+<a id="CLI-RPC-0010"></a>**CLI-RPC-0010** — **The scaas-node client sends named fields and reads the node's error contract by code**
 (BUILT for the routes the node serves, plan T10, T11, T13 S14: `bodies_are_sent_byte_for_byte`, `a_body_above_64_kib_is_refused_unsent`,
 `an_error_is_read_by_code_else_by_error_string`, `hmac_headers_follow_node_gw_02`, `a_second_gateway_receives_no_credential_of_the_first`;
-the job API client PLANNED). The client covers the gateway routes the node serves ([gateway.md](../node/gateway.md#NODE-GW-05)): `POST /v1/op`,
+the job API client PLANNED). The client covers the gateway routes the node serves ([gateway.md](../node/gateway.md#NODE-GW-0005)): `POST /v1/op`,
 `POST /v1/ua-metatx`, the DEX routes and `POST /v1/ops` (`submit_ops` / `submit_ops_at`, `{chain, op}` with the family's chain
 key, merged as `submit_op`'s; plan T28, test `submit_ops_sends_the_same_bytes_and_merges`), BUILT in the node; `GET /v1/gateway`,
 `POST /v1/ua/register` and the client of `GET /v1/intents/{intent_id}` follow. Bodies are the named-field objects `ua-rs` builds; the client never
 packs fields into hex and never rewrites an operation. A request above the route's body cap is refused before it is sent. An error
 answer is read by its `code` (else the legacy `error` string) with its `detail` and `revert_data`
-([NODE-GW-06](../node/gateway.md#NODE-GW-06)); no logic keys on free text. `api` of `GET /v1/gateway` other than `1` is
-`NodeApiVersion`. Gateway auth `none`, `bearer` or `hmac` ([NODE-GW-02](../node/gateway.md#NODE-GW-02)), per endpoint
-([CLI-RPC-02](#CLI-RPC-02)). Several nodes take the endpoint list and [CLI-RPC-08](#CLI-RPC-08), [CLI-RPC-09](#CLI-RPC-09). A job
-API client (namespaced HMAC keys, [NODE-JOB-05](../node/job-api.md#NODE-JOB-05), the change feeds) comes with its first route the node
+([NODE-GW-0006](../node/gateway.md#NODE-GW-0006)); no logic keys on free text. `api` of `GET /v1/gateway` other than `1` is
+`NodeApiVersion`. Gateway auth `none`, `bearer` or `hmac` ([NODE-GW-0002](../node/gateway.md#NODE-GW-0002)), per endpoint
+([CLI-RPC-0002](#CLI-RPC-0002)). Several nodes take the endpoint list and [CLI-RPC-0008](#CLI-RPC-0008), [CLI-RPC-0009](#CLI-RPC-0009). A job
+API client (namespaced HMAC keys, [NODE-JOB-0005](../node/job-api.md#NODE-JOB-0005), the change feeds) comes with its first route the node
 serves, as a separate feature for server-side clients only, never built into an end-user app
-([NODE-ADM-06](../node/admin-auth.md#NODE-ADM-06)); PLANNED.
+([NODE-ADM-0006](../node/admin-auth.md#NODE-ADM-0006)); PLANNED.
 
 ## 7. The verifier's agreement option
 
-<a id="CLI-RPC-12"></a>**CLI-RPC-12** — **`scaas-pqz-verifier` reads through the crate and gains the agreement option** (owner
+<a id="CLI-RPC-0012"></a>**CLI-RPC-0012** — **`scaas-pqz-verifier` reads through the crate and gains the agreement option** (owner
 2026-11-11; **BUILT** for EVM, branch `scaas-sdk` (plan T8, T9), verified against anvil and a local Nethermind 2.2.0 for EIP-1898
 (plan T0); UNAUDITED). The verifier's `rpc_urls` become a node list on the crate's bounded transport. Under `failover` (the
 default) its request path is unchanged. `rpc_policy = "strict_majority"` (two endpoints or more) makes every chain read of a
-`verdict` or `probe` request one agreed read ([CLI-RPC-05](#CLI-RPC-05)): every read the request makes, in the order of the failover
+`verdict` or `probe` request one agreed read ([CLI-RPC-0005](#CLI-RPC-0005)): every read the request makes, in the order of the failover
 path and pinned by block hash, before the proof is checked, compared whole, then the same checks in the same order on the agreed
 values, so a request gets the same refusal under both policies and no endpoint is asked after the proof is checked; reads per
 request then rise to at most the key count times the reads per key times `n`, bounded by the service's concurrency and rate limits.
 No majority is `RPC_NO_MAJORITY`, nothing signed. Under both policies an error answer is a revert by the crate's rule, its data
-kept as bytes, and a revert is a refusal by name, never a signature (owner 2026-11-17, CLI-RPC-50). Until this is built, every
+kept as bytes, and a revert is a refusal by name, never a signature (owner 2026-11-17, CLI-RPC-0050). Until this is built, every
 `rpc_urls` endpoint of a PQZ verifier must be a node its operator trusts ([ops.md](../node/ops.md#pqz-verifier),
-[CTR-PQZ-29](../contracts/pq-zero-knowledge.md#CTR-PQZ-29)); with it, that holds under `failover`, and under `strict_majority` the
+[CTR-PQZ-0029](../contracts/pq-zero-knowledge.md#CTR-PQZ-0029)); with it, that holds under `failover`, and under `strict_majority` the
 operator trusts that fewer than ⌊n/2⌋ + 1 endpoints lie together (`n = 2` detects one liar and tolerates no failure; tolerance of
 one needs `n ≥ 3`).
 
@@ -274,61 +274,61 @@ Named, stable codes; the names shared with the app's endpoint lists are the same
 | `EndpointNoMajority` | strict majority: no ⌊n/2⌋ + 1 equal complete answers at one block after the fallback round (`n`, `need`, the largest group's size) |
 | `NoTrustedEndpoint` | a read that feeds a decryption with no `named` or `default` endpoint in the list (failover: only discovered endpoints; strict majority: Q6 (b)) |
 | `AgreementNeedsThree` | the same under strict majority with a discovered endpoint and `n < 3` |
-| `PinnedReadsUntrusted` | a pinned read (CLI-RPC-05; a read feeding a decryption included) on a pool built `with_pinned_reads(false)`: the chain profile states `"pinnedReads": false` (Moonbeam, Moonbase: a read pinned by a made-up hash is answered; owner 2026-11-22, [ARCH-POS-20](../decisions.md#ARCH-POS-20)); refused before any request, plain reads and the sticky read ([CLI-RPC-04](#CLI-RPC-04)) still work; BUILT, the SDK reads the line by the sticky read there (decisions CLI-SDK-33 (160)) |
-| `HeadMoving` | a sticky read ([CLI-RPC-04](#CLI-RPC-04)) whose endpoint's head moved during each of its `STICKY_TRIES` = 3 tries; BUILT |
+| `PinnedReadsUntrusted` | a pinned read (CLI-RPC-0005; a read feeding a decryption included) on a pool built `with_pinned_reads(false)`: the chain profile states `"pinnedReads": false` (Moonbeam, Moonbase: a read pinned by a made-up hash is answered; owner 2026-11-22, [ARCH-POS-0020](../decisions/ARCH-POS-0020.md)); refused before any request, plain reads and the sticky read ([CLI-RPC-0004](#CLI-RPC-0004)) still work; BUILT, the SDK reads the line by the sticky read there (decisions CLI-SDK-0033 (160)) |
+| `HeadMoving` | a sticky read ([CLI-RPC-0004](#CLI-RPC-0004)) whose endpoint's head moved during each of its `STICKY_TRIES` = 3 tries; BUILT |
 | `Revert` | the first endpoint's revert (failover), or the agreed revert (strict majority), with its data as bytes |
 | `NodeRefused` | a scaas-node's error contract: `code`, `detail`, `revert_data` |
 | `NodeApiVersion` | a node's `api` this client does not speak |
 | `BodyTooLarge` | a request above the route's body cap, refused before sending |
 | `Argument` | a malformed input or configuration (a duplicate endpoint, `strict_majority` with one endpoint or without a pinned `chain_uid`, a list-wide credential, a blob transaction in network form, an operation that is not a JSON object) |
 
-`BroadcastRejected` is the code of a send's `Rejected` outcome ([CLI-RPC-08](#CLI-RPC-08)), not an error. The failure of one
+`BroadcastRejected` is the code of a send's `Rejected` outcome ([CLI-RPC-0008](#CLI-RPC-0008)), not an error. The failure of one
 endpoint inside `EndpointAllFailed` or `EndpointNoMajority` is one of `Transport`, `Timeout`, `Http`, `AnswerTooLarge`,
 `AnswerTooDeep`, `AnswerMalformed`, `WrongChain`, `IdentityUnread`, `BehindHead`, `BlockChanged`, `FailoverRevert` or
-`AnswerRefused` (an answer that failed the caller's check: an Arweave object whose SHA-256 is not `ctSha256`, CLI-RPC-13's
+`AnswerRefused` (an answer that failed the caller's check: an Arweave object whose SHA-256 is not `ctSha256`, CLI-RPC-0013's
 `EndpointAnswerRefused`).
 
 ## 9. Arweave gateways and bundlers
 
-Status: **SPECIFIED**, nothing built (owner 2026-11-21, [ARCH-POS-19](../decisions.md#ARCH-POS-19) (3) and Q5; the rules below
-controller calls of [ARCH-POS-20](../decisions.md#ARCH-POS-20); the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D). A module `arweave` behind the feature
-`arweave`, under CLI-RPC-01 to CLI-RPC-11: no key, no signing, no payment; compiles for wasm32. The Avalanche and Polkadot EVM
-chain profiles need no new rule here: they are configuration of the EVM reader ([NET-EVM-16](../networks/evm.md#NET-EVM-16),
-[NET-EVM-17](../networks/evm.md#NET-EVM-17)).
+Status: **SPECIFIED**, nothing built (owner 2026-11-21, [ARCH-POS-0019](../decisions/ARCH-POS-0019.md) (3) and Q5; the rules below
+controller calls of [ARCH-POS-0020](../decisions/ARCH-POS-0020.md); the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D). A module `arweave` behind the feature
+`arweave`, under CLI-RPC-0001 to CLI-RPC-0011: no key, no signing, no payment; compiles for wasm32. The Avalanche and Polkadot EVM
+chain profiles need no new rule here: they are configuration of the EVM reader ([NET-EVM-0016](../networks/evm.md#NET-EVM-0016),
+[NET-EVM-0017](../networks/evm.md#NET-EVM-0017)).
 
-<a id="CLI-RPC-13"></a>**CLI-RPC-13** — **Arweave reads go to a list of gateways, streamed within an exact length; every
+<a id="CLI-RPC-0013"></a>**CLI-RPC-0013** — **Arweave reads go to a list of gateways, streamed within an exact length; every
 attachment read feeds a decryption and is accepted only when the caller's check passes; "settled" needs agreement, depth and
-the bytes** (SPECIFIED). The list is [CLI-RPC-02](#CLI-RPC-02)'s: `default` the release's reviewed gateways, `named` the
+the bytes** (SPECIFIED). The list is [CLI-RPC-0002](#CLI-RPC-0002)'s: `default` the release's reviewed gateways, `named` the
 operator's or holder's, `discovered` only as the caller passes them (the crate discovers nothing and follows no redirect); each
 entry names its operator. A gateway answers `GET /info` with the configured `network` or is dropped for the process
-([CLI-RPC-03](#CLI-RPC-03)). `data(id, len, purpose, check)` reads `GET /raw/{id}`: `id` is checked as 43 canonical base64url
+([CLI-RPC-0003](#CLI-RPC-0003)). `data(id, len, purpose, check)` reads `GET /raw/{id}`: `id` is checked as 43 canonical base64url
 characters before any request; `len` above the platform's cap (2^30 + 16 B on 64-bit targets, 2^27 + 16 B on wasm32) is refused
 before any request; an announced length other than `len` is refused unread; the body is streamed, its SHA-256 computed as it
 arrives, into a buffer of at most `len` bytes, and a body longer or shorter than `len` is refused; no `Range` request is sent
 (a range would tell the gateway the size). A body that fails `check` is that gateway's failure (`EndpointAnswerRefused`), so
 failover moves on. Failover by default; under strict majority ⌊n/2⌋ + 1 gateways return bytes with the same SHA-256 that also
 pass `check` (the id fixes the content; no block). Every attachment read is marked as feeding a decryption
-([CLI-RPC-06](#CLI-RPC-06)). `status(id)` reads GraphQL `transactions(ids: [id])` from each gateway, each answer capped at 64 KiB
+([CLI-RPC-0006](#CLI-RPC-0006)). `status(id)` reads GraphQL `transactions(ids: [id])` from each gateway, each answer capped at 64 KiB
 and depth 64, with the tip height. `settled(id, depth, object_sha256)` is true only when (a) a strict majority of at least two
 gateways run by different operators (`default` or `named`; discovered gateways never count) report the item in one block, (b)
 that block is at least `depth` blocks below the tip they report (`depth` a list setting, default 50), and (c) one `data` read
 returns bytes whose SHA-256 is `object_sha256`; with fewer than two such gateways nothing is ever settled. Logs carry ids and
-sizes only ([CLI-RPC-11](#CLI-RPC-11)). **As built** (BUILT, UNAUDITED; feature `arweave`, `src/arweave.rs`, `Http::get_exact`,
-tests `tests/arweave.rs`; decisions CLI-SDK-33 (64)): `Gateways::new(list, operators, network)`, `data`, `status_at`,
+sizes only ([CLI-RPC-0011](#CLI-RPC-0011)). **As built** (BUILT, UNAUDITED; feature `arweave`, `src/arweave.rs`, `Http::get_exact`,
+tests `tests/arweave.rs`; decisions CLI-SDK-0033 (64)): `Gateways::new(list, operators, network)`, `data`, `status_at`,
 `settled`, `settled_item`; the platform cap is `scaas_ua::file::CAP` + 16; a body failing the check is `AnswerRefused`;
 `/info`, GraphQL and receipts capped at 64 KiB, depth 64.
 
-<a id="CLI-RPC-14"></a>**CLI-RPC-14** — **An upload posts the same signed data item to a list of bundlers; a receipt counts only
+<a id="CLI-RPC-0014"></a>**CLI-RPC-0014** — **An upload posts the same signed data item to a list of bundlers; a receipt counts only
 when its id equals the id computed locally; never final** (SPECIFIED). `upload(item, paid_by)` parses the item's header within
 bounds (signature types 2, 3 and 4 only), computes its id (base64url of SHA-256 of the signature), and posts the same bytes
 (`POST /tx`, `application/octet-stream`) to the first or to every bundler of the list (`default` Turbo). Per bundler: `accepted`
 (the receipt kept, capped), `refused` (HTTP 402 as `PaymentRequired`) or `unreachable`; a receipt for another id is `refused`;
-merged `Sent` or `Rejected` as [CLI-RPC-08](#CLI-RPC-08). `paid_by` is the caller's, sent as `x-paid-by` to that bundler only.
-The body cap is the largest single-request object plus 1,024 B. Settlement is read later through [CLI-RPC-13](#CLI-RPC-13)'s
+merged `Sent` or `Rejected` as [CLI-RPC-0008](#CLI-RPC-0008). `paid_by` is the caller's, sent as `x-paid-by` to that bundler only.
+The body cap is the largest single-request object plus 1,024 B. Settlement is read later through [CLI-RPC-0013](#CLI-RPC-0013)'s
 `settled`, never taken from a receipt. The crate re-sends nothing; the SDK's bounded re-post of an unsettled item
-([CLI-SDK-21](scaas-sdk.md#CLI-SDK-21)) is the one exception to CLI-RPC-08's "no automatic re-send". The owner agreed to this exception (2026-11-21).
+([CLI-SDK-0021](scaas-sdk.md#CLI-SDK-0021)) is the one exception to CLI-RPC-0008's "no automatic re-send". The owner agreed to this exception (2026-11-21).
 **As built** (BUILT, UNAUDITED; `Bundlers::upload(item, fanout, paid_by: Option<(bundler, payer)>)`, the item parsed and
 verified by `scaas-ua`'s `DataItem::parse` first; the node's payer route as a client call, `NodeClient::arweave_payer(address,
-signature_type, bucket)` (`POST /v1/arweave/payer`, NODE-SPN-05's named fields, `Ok(None)` when the route is off: 404 or 501),
-tested against a fake of that shape: decisions CLI-SDK-33 (65)).
+signature_type, bucket)` (`POST /v1/arweave/payer`, NODE-SPN-0005's named fields, `Ok(None)` when the route is off: 404 or 501),
+tested against a fake of that shape: decisions CLI-SDK-0033 (65)).
 

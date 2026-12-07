@@ -9,7 +9,7 @@ import {PqVault} from "../../src/pqvault/PqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// PqVault plan V4 (spec §5.6, §5.7, §11; CTR-PQV-07, CTR-PQV-08, CTR-PQV-14): items and versions. A vault of three members in
+/// PqVault plan V4 (spec §5.6, §5.7, §11; CTR-PQV-0007, CTR-PQV-0008, CTR-PQV-0014): items and versions. A vault of three members in
 /// mode 0, `ids[0]` its creator and only admin. Every refusal beside its positive control, one change at a time.
 contract PqVaultItemsTest is PqVaultBase {
     bytes32 internal vid;
@@ -148,7 +148,7 @@ contract PqVaultItemsTest is PqVaultBase {
         assertEq(vault.itemOf(iid).versionCount, 3);
     }
 
-    // ----- write rights (CTR-PQV-07, CTR-PQV-14, O3 (b)) -----
+    // ----- write rights (CTR-PQV-0007, CTR-PQV-0014, O3 (b)) -----
 
     /// A removed member writes nothing under the epoch it was removed from, in each of the three writes; a kept member does.
     function test_removedMemberRefusedInEachWrite() public {
@@ -164,7 +164,7 @@ contract PqVaultItemsTest is PqVaultBase {
         vault.createItems(b, _sig(b.author, h.batch(b, PqVaultTypes.DS_V)));
     }
 
-    /// T11 (C9, CTR-PQV-06, E-3): a removal naming the parent of the head applies at the head, so the removed member's item
+    /// T11 (C9, CTR-PQV-0006, E-3): a removal naming the parent of the head applies at the head, so the removed member's item
     /// write under the head is `PqVaultNotMember`; a kept member's lands there.
     function test_e3_removedAtTheHeadWritesNothing() public {
         (IPqVault.PqVaultEpoch memory e, IPqChat.Wrap[] memory w) =

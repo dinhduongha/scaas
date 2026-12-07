@@ -276,7 +276,7 @@ U8Array32 pqzKeyRecordDigest({
   pqzPopHash: pqzPopHash,
 );
 
-/// typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37): a native member this
+/// typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037): a native member this
 /// digest itself, a derived member `member_digest(ua, ua_message(MSIG, PURPOSE_MEMBERSHIP, ·))` under `member`.
 U8Array32 membershipDigest({
   required U8Array32 ua,
@@ -324,7 +324,7 @@ PqzKeyRecord pqzKeyRecordMessageWith({
   inner: inner,
 );
 
-/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37), as the slot JSON `{index,
+/// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037), as the slot JSON `{index,
 /// members: [{index, sig}], sig}` of a [`registration_args`] `pop` entry: `key_data` the `msig` `ua`'s, `stored` a signing slot's `sig` or
 /// an `msig` slot's `abi.encode(InnerSig[])`, canonical, at most 16 entries. Anything else, or an index past the members, is
 /// `UAUnauthorized`; an index outside u16 `UAArgument`.
@@ -392,7 +392,7 @@ String setKemKeyArgs({required String input}) =>
 String setPqzKeyArgs({required String input}) =>
     ScaasUa.instance.api.crateApiUaSetPqzKeyArgs(input: input);
 
-/// CTR-UA-44 `updateMsig`, JSON in and out. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled,
+/// CTR-UA-0044 `updateMsig`, JSON in and out. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}], enabled,
 /// validUntilBlock, sigs}`. Out: `{digest, message, memberDigest, args}`: what a quorum of the stored structure signs on that one registry.
 String msigUpdate({required String input}) =>
     ScaasUa.instance.api.crateApiUaMsigUpdate(input: input);
@@ -408,7 +408,7 @@ String payDigest({required String input}) =>
 String metaPayId({required String input}) =>
     ScaasUa.instance.api.crateApiUaMetaPayId(input: input);
 
-/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-48), JSON in and out, one call per step: in `{name?, token,
+/// A service pull (spec 2026-11-09-service-pull §10, CLI-SGN-0048), JSON in and out, one call per step: in `{name?, token,
 /// chainId, chainUid, entry, op, from, amount, batch, nonce, validUntil}` (`op` the operation's typed data in the service's domain),
 /// then `auth` (the payer's `UASig` over `digest`) and `relayFee` `{name?, feeToken, router, executor, value, batch, nonce,
 /// validUntil, feeAuth?}`; out `{service, entryRef, typedData, digest, selector, prompt}`, with `auth` `calldata` and `job`, with

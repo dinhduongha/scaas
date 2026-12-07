@@ -31,7 +31,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// Exposes `_uaMint` (accounts.md CTR-UA-28).
+/// Exposes `_uaMint` (accounts.md CTR-UA-0028).
 contract UAMintHarness is NormalToken {
     constructor() NormalToken(msg.sender, kindArgs(0, msg.sender, "")) {} // T66b: its body modules
 
@@ -63,7 +63,7 @@ contract LyingLedgerLeg is MockERC20 {
     }
 }
 
-/// accounts.md CTR-UA-28: a native caller credits a derived UA in one call; a mint into a UA is a UA-ledger move from 0.
+/// accounts.md CTR-UA-0028: a native caller credits a derived UA in one call; a mint into a UA is a UA-ledger move from 0.
 contract UAReceiversTest is UALedgerBase {
     bytes32 internal REF = PayMetaKit.ref("scaas.ua5a.ref"); // pay-meta-tax T37: the commitment of its `PayMeta`
 

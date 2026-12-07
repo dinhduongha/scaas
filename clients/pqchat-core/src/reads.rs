@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Trusted reads, instances and replicas (CLI-PQC-07, CLI-PQC-13): the factory's listing, the control-plane records at an
+//! Trusted reads, instances and replicas (CLI-PQC-0007, CLI-PQC-0013): the factory's listing, the control-plane records at an
 //! instance, a replica against its home, the highest KEM version seen per UA, and an own wrap opened only after its hash check.
 use crate::check::{self, DropReason};
 use crate::model::at;
@@ -86,7 +86,7 @@ impl PqChat {
         }
     }
 
-    /// A-1 (CTR-UA-74, CTR-CHAT-20): [`Self::replica`] when both instances keep signatures (`home_sig`, `rep_sig`): the record
+    /// A-1 (CTR-UA-0074, CTR-CHAT-0020): [`Self::replica`] when both instances keep signatures (`home_sig`, `rep_sig`): the record
     /// equal under the same id and the two kept signatures equal with their `msig` version tags stripped
     /// ([`AppUaSig::without_tags`]), since a copy carries the tag of the replica registry's current version and so another
     /// `sigHash`; the signed content and every other signature byte the home's. Either kept signature absent: [`Self::replica`].
@@ -159,7 +159,7 @@ impl PqChat {
     /// The account's own wrap of `e` at `contract`, read from state (trusted), checked against the signed record's
     /// `wrapHashes[i]` before it enters a decapsulation (`wrap-hash`), then opened by the account's KEM key: the epoch key.
     /// `member` when the account is not a member; `envelope` when no own wrap opens (shown, never answered). A member with
-    /// several keys (CTR-CHAT-24) has one wrap per key: each is tried in order, the first that opens is used (a device key
+    /// several keys (CTR-CHAT-0024) has one wrap per key: each is tried in order, the first that opens is used (a device key
     /// this account does not hold is skipped).
     #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
     pub async fn open_own_wrap(
@@ -241,7 +241,7 @@ pub struct SessionRef {
 impl PqChat {
     /// The epoch `epoch_id` of `s` opened for `account` (UA `me`): the home instance listed (`unlisted`), the record read at
     /// home and checked (`control`: the shapes, and a child against its parent with the parent's leaves and removals; on an
-    /// `sstore2` instance each with its kept signature, `signature`, CLI-PQC-15; a `none` one `unsigned` when required), equal at `replica` when one is named (`replica`), the own wrap checked and opened. Membership
+    /// `sstore2` instance each with its kept signature, `signature`, CLI-PQC-0015; a `none` one `unsigned` when required), equal at `replica` when one is named (`replica`), the own wrap checked and opened. Membership
     /// is the home's record, never a replica's.
     pub async fn open_epoch(
         &self,
@@ -271,7 +271,7 @@ impl PqChat {
         let (home, home_kept) = self.checked_at(s, &s.home, epoch_id, true).await?;
         if let Some(rep) = replica {
             // E-5, D2-2: the replica's record counts only when it equals the home's, judged above (membership is the home's,
-            // CTR-CHAT-14); a replica keeps an exit under the epoch it names, so its parent's exits are not read there. A-1: the
+            // CTR-CHAT-0014); a replica keeps an exit under the epoch it names, so its parent's exits are not read there. A-1: the
             // kept signatures compared without their `msig` version tags
             let (r, rep_kept) = self.checked_at(s, rep, epoch_id, false).await?;
             Self::replica_kept(
@@ -307,7 +307,7 @@ impl PqChat {
         {
             return Err(DropReason::Unlisted);
         }
-        // CLI-PQC-15: on an `sstore2` instance each record counts only with its author's kept signature; a `none` one is
+        // CLI-PQC-0015: on an `sstore2` instance each record counts only with its author's kept signature; a `none` one is
         // refused under `require_signed_records`
         let (e, k) = self.read_at(s, contract, epoch_id).await?;
         if e.session_id != s.session_id.to_ascii_lowercase() {
@@ -346,7 +346,7 @@ impl PqChat {
     /// right comes from the session's creator down. The verified epochs are remembered (id → number, parent and the record's
     /// hash), so a device walks each epoch once; a remembered id read again counts only as the same record (C-1: an author may
     /// sign another record under the same id), else `control`. Each parent read is numbered one below its child (C-2), so a
-    /// record naming itself or a later one ends the walk. CTR-UA-74 step 6 (C-3): along the session, oldest first, no `msig`
+    /// record naming itself or a later one ends the walk. CTR-UA-0074 step 6 (C-3): along the session, oldest first, no `msig`
     /// signs an epoch with a version below the highest one the session's verified records named (kept with the epochs), the
     /// exits kept under an epoch judged order-free against the versions after it; one below is `control`. ponytail: one
     /// store item per session, one entry per epoch; prune when histories grow large.
@@ -459,7 +459,7 @@ impl PqChat {
 }
 
 /// The walk's memory of one session at one instance: per verified epoch id its number, parent and record hash
-/// ([`record_hash`], C-1); per `msig` the highest structure version the session's verified records named (CTR-UA-74 step 6, C-3).
+/// ([`record_hash`], C-1); per `msig` the highest structure version the session's verified records named (CTR-UA-0074 step 6, C-3).
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 struct Walked {
     epochs: BTreeMap<String, (u64, String, String)>,

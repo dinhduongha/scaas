@@ -98,7 +98,7 @@ contract AudMasks13 is WrappedPqzRegulatedToken {
     }
 }
 
-/// The setAuditor round A1 (spec 2026-11-17-set-auditor.md §3, §13 "Bits and masks"; CTR-GOV-31): bit 32 `AUDITOR`, a power
+/// The setAuditor round A1 (spec 2026-11-17-set-auditor.md §3, §13 "Bits and masks"; CTR-GOV-0031): bit 32 `AUDITOR`, a power
 /// of the confidential kinds 2, 3, 4, 5, 10, 11, 12, 13 only; any holder (a native EOA, a single-key UA, an `msig`, a
 /// contract), never contract-only, never delay-relaxed, never delegable (`DelegableRefused(32)`); not enableable, not in
 /// `REGULATED_ROLES` (kinds 8 and 9 refuse it as `NoSuchRole(32)`, never `RoleWithoutFeature(32)`); refused at `init` on a

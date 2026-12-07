@@ -33,7 +33,7 @@ TOOL = os.environ.get("PQZ_WALLET_SIM") or "script/pqz/wallet/target/release/pqz
 def _bind():
     global E, P, K, ACCT
     E, P, K = M.E, M.P, M.E.K
-    ACCT = E.ACCT + ["rollSeq"]  # IPqzToken.AccountState (CTR-PQZ-41: rollSeq last)
+    ACCT = E.ACCT + ["rollSeq"]  # IPqzToken.AccountState (CTR-PQZ-0041: rollSeq last)
 
 
 # ------------------------------------------------------------------ the signatures (explicit where the ABI overloads)
@@ -266,7 +266,7 @@ def kem_of(h, scope, v):
 
 
 def scoped(pq, sd, h, scope, v, kem):
-    """K3-3 (forge `_scoped`) with a REAL key: `h`'s record of `scope` at version `v` signed by its key, then the real R_REG
+    """K3-0003 (forge `_scoped`) with a REAL key: `h`'s record of `scope` at version `v` signed by its key, then the real R_REG
     over `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(...))` (the registry's views) by `storePqzScopedPop`;
     `proven` checked."""
     reg, uid = E.REG[0], E.CTX[1]
@@ -443,7 +443,7 @@ def stmt(t, kind, a, bnd=None):
 
 
 def auth(pq, h, op, st):
-    # every op here sends VPROOF: `PqzAuth.proofHash` binds it (ARCH-POS-33)
+    # every op here sends VPROOF: `PqzAuth.proofHash` binds it (ARCH-POS-0033)
     return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st, VPROOF))
 
 
@@ -989,7 +989,7 @@ def wait_roll(b0, n=None, limit=ROLL_WAIT_S, rpc=None, sleep=time.sleep, clock=t
 
 
 def roll_digest(t, h, n, skip, vb, entries_hash=None):
-    """The holder's `PqzRollOver` digest (CTR-PQZ-41) by clientkeys: `rollSeq`, `rolled` from `pqzAccount`, `entriesHash` over
+    """The holder's `PqzRollOver` digest (CTR-PQZ-0041) by clientkeys: `rollSeq`, `rolled` from `pqzAccount`, `entriesHash` over
     the entries as read from the chain (`pqzEntryHash` of each slot and its blob's code)."""
     st = acct(t, h.ua)
     es = []

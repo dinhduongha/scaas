@@ -4,8 +4,8 @@
 (T7a) and for Sui, Cosmos, Aptos and GRAM (T7b, on recorded answers; the GRAM localnet end-to-end run later, owner 2026-12-03);
 the testnet reset (§11) PLANNED. The section tags below date from
 the design; the component docs carry the status per sentence. Owner rulings of 2026-12-02 (owner: yes), recorded as Changes of
-[NET-ALL-22](../../decisions.md#NET-ALL-22) and [CTR-GEN-05](../../decisions.md#CTR-GEN-05) in `decisions.md`; the normative
-text is [NET-ALL-22](../../networks/README.md#NET-ALL-22) and [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05). Plan:
+[NET-ALL-0022](../../decisions/NET-ALL-0022.md) and [CTR-GEN-0005](../../decisions/CTR-GEN-0005.md) in `decisions.md`; the normative
+text is [NET-ALL-0022](../../networks/README.md#NET-ALL-0022) and [CTR-GEN-0005](../../contracts/README.md#CTR-GEN-0005). Plan:
 [`2026-12-02-chain-uid-derived.md`](../plans/2026-12-02-chain-uid-derived.md). Lands before the SCaaS mainnet (22777) launches;
 every chain is test-only, so there is no migration and no compatibility path. UNAUDITED. Revision 2 (2026-12-02, after the
 Fable review of revision 1 in six areas, and the owner's ruling on Q1): the non-EVM word carries a family label and each
@@ -30,7 +30,7 @@ chain_uid = keccak256( "scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId)
 One 32-byte word identifies an EVM chain. Two chains with one genesis and different chain ids get different words, so the pair
 rule, the `homeChain` exception and the deploy gate's kind lists are no longer needed (§8). What stays: two branches of a fork
 share genesis **and** chain id, so a fork of a chain we run still becomes a new chain with a new chain id
-([NET-ALL-25](../../networks/README.md#NET-ALL-25)); and a contract stores the word it was deployed with, so a fork that changes
+([NET-ALL-0025](../../networks/README.md#NET-ALL-0025)); and a contract stores the word it was deployed with, so a fork that changes
 its chain id and keeps its state is a stated residual (§8).
 
 **Digest formulas do not change.** Every digest, domain, storage key and address formula that takes `chain_uid` takes the same
@@ -62,7 +62,7 @@ change. A site below that the build finds missing is added to the task that owns
 One contract site changes. No other contract reads a genesis hash. `OpenFactory` is 34,974 B at the size gate's `plain` form,
 312 B under that form's error line (35,286 B); the plan measures the change, and above the ratchet or the line the allowed
 lever is the owner's of 2026-12-02: code moved into the linked external library `OpenFactoryLib`, or that library split into a
-further linked external library ([ARCH-POS-29](../../decisions.md#ARCH-POS-29); plan T2). No other lever without the owner.
+further linked external library ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md); plan T2). No other lever without the owner.
 
 ### 2.2 Deploy scripts and the chain table
 
@@ -101,14 +101,14 @@ Paths are under `smartcontracts/evm/` unless they start with `smartcontracts/` o
 | rustdoc and log text that says "`chain_uid` (block 0's hash)": `config.rs` 319–321, `adapter.rs` 179, `chain.rs` 207, `scaas-rpc` `evm.rs` 167, 462, 766, `pool.rs` 318, `scaas-pqz-verifier/src/chain.rs` 92, `lib.rs` 437, `main.rs` 29 | text | the derived word |
 
 Non-EVM adapters bind no `chain_uid`: they compare the family's native identity (`network`) with the RPC
-([NET-ALL-22](../../networks/README.md#NET-ALL-22) per family). Unchanged.
+([NET-ALL-0022](../../networks/README.md#NET-ALL-0022) per family). Unchanged.
 
 ### 2.4 Clients
 
 | Crate | Sites that derive, check or decode | Pass-through |
 |---|---|---|
 | `scaas-rpc` | §2.3 (EVM, Hedera) | the non-EVM identity probes compare native identities, not `chain_uid` |
-| `ua-rs` | `src/bin/pqz-read.rs` `configured` (489–499), CLI-UAL-32 R2: block 0 vs `--chain-uid`; its usage text (5) | `wallet/policy.rs`, `facade/pqz.rs` |
+| `ua-rs` | `src/bin/pqz-read.rs` `configured` (489–499), CLI-UAL-0032 R2: block 0 vs `--chain-uid`; its usage text (5) | `wallet/policy.rs`, `facade/pqz.rs` |
 | `zether-prover` | `src/bin/zether-read-balance.rs` `configured` (366–376), same R2 check; usage text (5, 30: `--chain-uid <genesis hash>`); `src/zether.rs:61` doc comment | the rest |
 | `scaas-sdk` | `src/lib.rs` decodes `chain_uid` into the native identity: NEAR (500, base58), Algorand (513, base64), Solana (562, base58), Sui (603, base58); Soroban (579) checks `sha256(passphrase) == chain_uid`; `src/config.rs` `FamilyParams` (162–262) and `fits` (226); doc comments `lib.rs` 274–293, 551, 572, 595, `config.rs` 72, 163–165, 179–185, `wallet/families/solana.rs` 3, `sui.rs` 3; the test-only opener of §6 "Fixtures" (`src/lib.rs`, feature `test-fixtures`, its `compile_error!`) and the self dev-dependency in `Cargo.toml` | EVM pins handed to `EvmPool` (`lib.rs` 644, `account/restore.rs` 110); `chainUid()`, `eip712Domain` salt, `env.chain_uid` comparisons; `check_gateways` (`wallet/families/mod.rs` 288–307) compares a gateway's announced `chain_uid` with the profile's word, whatever the family |
 | `scaas-pqz-verifier` (repository root) | through `EvmPool::same_chain` | registry `chainUid()` vs config |
@@ -146,16 +146,16 @@ neither derives nor checks (§6).
 
 ### 2.7 Docs that define `chain_uid` as the raw genesis hash
 
-Changed with this spec (§10): `networks/README.md` (NET-ALL-22, NET-ALL-25), `contracts/README.md` (CTR-GEN-05 and the
+Changed with this spec (§10): `networks/README.md` (NET-ALL-0022, NET-ALL-0025), `contracts/README.md` (CTR-GEN-0005 and the
 `CHAIN_UID` sentence of the deploy section), `contracts/accounts.md` (§1.10, the `IUARegistry` comment, threat S26),
-`contracts/token-wrappers.md` (CTR-TOK-29), `contracts/zether.md`, `contracts/pq-zero-knowledge.md`, `contracts/settlement.md`,
-`networks/evm.md` (NET-EVM-05, NET-EVM-13, the transitional deploy paragraph), `networks/hedera.md`, `node/gateway.md`
-(NODE-GW-07 and its "Built" paragraph), `node/store.md`, `node/submit-lanes.md` (the adapter trait comment, the failover
+`contracts/token-wrappers.md` (CTR-TOK-0029), `contracts/zether.md`, `contracts/pq-zero-knowledge.md`, `contracts/settlement.md`,
+`networks/evm.md` (NET-EVM-0005, NET-EVM-0013, the transitional deploy paragraph), `networks/hedera.md`, `node/gateway.md`
+(NODE-GW-0007 and its "Built" paragraph), `node/store.md`, `node/submit-lanes.md` (the adapter trait comment, the failover
 paragraph), `node/ops.md` (the PQZ profile check, one operator note), `node/README.md` (the chain-binding test line),
-`clients/app.md` (CLI-APP-22), `clients/ua-libraries.md` (CLI-UAL-32), `clients/scaas-rpc.md`, `clients/scaas-sdk.md`,
+`clients/app.md` (CLI-APP-0022), `clients/ua-libraries.md` (CLI-UAL-0032), `clients/scaas-rpc.md`, `clients/scaas-sdk.md`,
 `clients/pqchat-core.md`, `architecture.md` (glossary), `integration-odoo-example.md`; in `decisions.md` the two entry titles and
 a pointer line under each entry whose normative sentence moves. Older plans and specs keep their text as history; this spec and
-the decision entry supersede them. Also `networks/solana.md` (NET-SOL-01) and the SDK spec's chain-profile rule (§8.7 rule 2, and
+the decision entry supersede them. Also `networks/solana.md` (NET-SOL-0001) and the SDK spec's chain-profile rule (§8.7 rule 2, and
 its Solana cross-check sentence), for the non-EVM word.
 
 ## 3. The derivation
@@ -296,7 +296,7 @@ Status: SPECIFIED.
   - `CHAIN_PAIR_TAKEN` (name kept): two rows with one `chainUid`;
   - `CHAIN_UID_PRIVATE`: a private row's `genesisHash` is also another row's `genesisHash`, whatever that row's chain id. The
     comparison is on `genesisHash`: on `chainUid` it would never match again, and a second row that repeats our private genesis
-    under another chain id would pass ([NET-ALL-25](../../networks/README.md#NET-ALL-25)).
+    under another chain id would pass ([NET-ALL-0025](../../networks/README.md#NET-ALL-0025)).
 - **Lookup, in both readers** (`resolve` and `_bookKey`, which takes the block 0 hash beside the word). A chain's row is the row
   whose `chainUid` is the derived word (its `chainId` then equals the chain's by construction). A chain with no row whose block 0
   is a private row's `genesisHash` is `CHAIN_UID_PRIVATE`, as today. So the private-genesis rule has four sites, all on
@@ -326,7 +326,7 @@ Status: SPECIFIED.
 
 Status: SPECIFIED.
 
-- **Profile.** `chain_uid` in a chain profile ([NET-ALL-24](../../networks/README.md#NET-ALL-24)) is the derived word. An unset
+- **Profile.** `chain_uid` in a chain profile ([NET-ALL-0024](../../networks/README.md#NET-ALL-0024)) is the derived word. An unset
   `chain_uid` is derived from the RPC's block 0 and the profile's `evm_chain_number`, as an unset one is the RPC's block 0 today
   (the legacy pull path's TOML profile; the store-backed chain row refuses an unset one, SPECIFIED, `docs/node/store.md` §7).
 - **Which chain id.** Everywhere in the node, `scaas-rpc` and the readers the word is derived with **the configured chain id,
@@ -336,18 +336,18 @@ Status: SPECIFIED.
   which the endpoint's block 0 is derived first; and, with neither, endpoint 0's raw block 0, against which the endpoint's raw
   block 0 is compared as today (deriving one side only would drop every failover endpoint of an unpinned pool before `uid`
   ran).
-- **NODE-GW-07.** At chain activation, at every start and on every RPC (re)connect: `eth_chainId` = the profile's chain id (as
+- **NODE-GW-0007.** At chain activation, at every start and on every RPC (re)connect: `eth_chainId` = the profile's chain id (as
   today), and `chain_uid(block 0, that chain id)` = `chain.chain_uid`, block 0 from ≥ `finality_quorum` endpoints; every
   registered contract's `chainUid()` = `chain.chain_uid` (unchanged). The derivation lives in `scaas-rpc`'s `EvmPool` (`uid`,
   `same_chain`), so the node, the SDK and the PQZ verifier share it. A pruned endpoint without block 0 is handled as today (a
   checkpoint, else `ChainIdentityUnreadable`).
 - **A raw pin.** Every existing profile pins the raw hash. `EvmPool::uid`'s refusal names block 0, the chain id, the derived
   word and the pin, and when the pin equals the raw block 0 it adds "the pin is the raw block 0 hash; `chain_uid` is the derived
-  word (NET-ALL-22)". On the pruned path the pool cannot derive and returns the pin, so the node also refuses, at config
+  word (NET-ALL-0022)". On the pruned path the pool cannot derive and returns the pin, so the node also refuses, at config
   validation, a `chain_uid` equal to any `chain-uids.json` row's `genesisHash` (`CHAIN_UID_RAW`, one comparison over the table
   the node embeds); a raw pin on a chain outside the table still fails at the first `chainUid()` comparison, as a wrong pin does
   today.
-- **Start checks** ([NET-ALL-25](../../networks/README.md#NET-ALL-25)): no two profiles share a `chain_uid`
+- **Start checks** ([NET-ALL-0025](../../networks/README.md#NET-ALL-0025)): no two profiles share a `chain_uid`
   (`CHAIN_PAIR_TAKEN`); a profile whose `chain_uid` equals `chain_uid(g, its chain id)` for a private row's `genesisHash` `g` and
   whose **chain id is not that row's `chainId`** is refused (`CHAIN_UID_PRIVATE`). The comparison is by chain id, as today's is:
   the node's chain key is `evm:22779` and the table's is `scaas-testnet`, so a comparison of keys would refuse the SCaaS
@@ -392,9 +392,9 @@ Status: SPECIFIED.
 Status: SPECIFIED.
 
 - **`scaas-rpc`**: §6; every EVM and Hedera consumer (node, SDK, `scaas-pqz-verifier`, `scaas-cli`, app cores) gets the derived
-  check by it. The docs line ([CLI-RPC-03](../../clients/scaas-rpc.md)) says "the block 0 hash, derived with the chain id
-  ([NET-ALL-22](../../networks/README.md#NET-ALL-22))".
-- **Reference readers** (`ua-rs` `pqz-read`, `zether-prover` `zether-read-balance`), [CLI-UAL-32](../../clients/ua-libraries.md#CLI-UAL-32)
+  check by it. The docs line ([CLI-RPC-0003](../../clients/scaas-rpc.md)) says "the block 0 hash, derived with the chain id
+  ([NET-ALL-0022](../../networks/README.md#NET-ALL-0022))".
+- **Reference readers** (`ua-rs` `pqz-read`, `zether-prover` `zether-read-balance`), [CLI-UAL-0032](../../clients/ua-libraries.md#CLI-UAL-0032)
   R2 "known chain": `eth_chainId` = `--chain-id` and `chain_uid(block 0, chain id)` = `--chain-uid`; the error text names the
   derived word; a block 0 hash that is not 32 bytes is refused by R2; the usage text says `--chain-uid <chain_uid>`, not
   `<genesis hash>`.
@@ -424,8 +424,8 @@ Status: SPECIFIED.
     compared as 32 bytes with the profile's `genesis`) and GRAM (the zero-state id, TON Center v2 `getMasterchainInfo` → `init`,
     beside the v2 reads the client already makes; the v3 `masterchainInfo` it reads its head from carries no `init`). The
     identity is optional on the family client: the node's adapters set none and behave as now. Each probe runs "where the RPC exposes it, else the chain
-    profile constant", CLI-RPC-03's existing rule. They change two built sentences ("TON Center names no network", "a TON chain
-    profile has no family params"), so CLI-RPC-03 and NET-TON-11 carry a Change line and `scaas-rpc.md` and `ton.md` a
+    profile constant", CLI-RPC-0003's existing rule. They change two built sentences ("TON Center names no network", "a TON chain
+    profile has no family params"), so CLI-RPC-0003 and NET-TON-0011 carry a Change line and `scaas-rpc.md` and `ton.md` a
     SPECIFIED sentence.
   - `SignedOpBlob.chain_uid` carries the word; the import check "the blob's `chain_uid` and the family's network identity equal
     the chain profile's" is unchanged in form. `check_gateways` is unchanged: it compares with the profile's word, which is now
@@ -441,11 +441,11 @@ Status: SPECIFIED.
 
 Status: SPECIFIED.
 
-- [NET-ALL-22](../../networks/README.md#NET-ALL-22): an EVM chain is identified by its `chain_uid` alone; `(chain_key, chain_uid)`
+- [NET-ALL-0022](../../networks/README.md#NET-ALL-0022): an EVM chain is identified by its `chain_uid` alone; `(chain_key, chain_uid)`
   and `(chainId, chain_uid)` are no longer needed to identify it (the chain key still names a chain profile, and a configuration
   still carries both fields). The sentence "`chain_uid` alone is not unique … a chain is identified by `(chainId, chain_uid)`
   together" goes.
-- [NET-ALL-25](../../networks/README.md#NET-ALL-25): "no two chain profiles share the pair `(chainId, chain_uid)`" becomes "no two
+- [NET-ALL-0025](../../networks/README.md#NET-ALL-0025): "no two chain profiles share the pair `(chainId, chain_uid)`" becomes "no two
   chain profiles share a `chain_uid`" (equivalently, the pair `(chainId, genesisHash)`); public chains with one genesis are told
   apart by the word itself. The fork rule and the private-genesis rule (unique `extraData` nonce; a private chain's genesis hash in
   no other profile and no other row) stay.
@@ -463,7 +463,7 @@ Status: SPECIFIED.
   the ruling neither opens nor closes it. Closing it takes a chain id in those records, which is a change of signed formats and
   is not part of this ruling; this spec adds none.
 - **A chain id change makes a new chain.** After it (in place, or the fork above), `chain_uid(block 0, new id)` is not the word
-  the inherited contracts hold, so `EvmPool` and NODE-GW-07 refuse every one of them (fail closed), and the factory at the
+  the inherited contracts hold, so `EvmPool` and NODE-GW-0007 refuse every one of them (fail closed), and the factory at the
   canonical address answers `ChainAlreadyConfigured` for good: that chain is served only by a fresh deployment under a new
   `DEPLOY_SALT`, with its factory at another address, a new `chain_key` and a new chain profile. This cost is new with the
   derived word.
@@ -500,7 +500,7 @@ The label is the chain profile's family id as the node's configuration and `GET 
 | NEAR (`near`) | genesis hash, base58-decoded | 32 | `status` → `genesis_hash` | the same hash |
 | Algorand (`algorand`) | genesis hash, base64-decoded | 32 | `GET /v2/transactions/params` → `genesis-hash` | the same hash (`global GenesisHash`) |
 | Sui (`sui`) | genesis checkpoint digest, base58-decoded (not `Root.network`, a label an admin sets once) | 32 | checkpoint 0's `digest` (`sui_getCheckpoint("0")`); JSON-RPC's `sui_getChainIdentifier` is its first 4 bytes; the SDK's GraphQL probe already compares the whole digest | `Root.network` (weaker) |
-| Cosmos (`cosmos`) | genesis hash: the block hash of the chain's first block (not `sha256(chain_id)`; a chain id repeats, [NET-COS-07](../../networks/cosmos.md#NET-COS-07)). CometBFT serves the genesis document but no hash of it; the first block's hash is the genesis-level hash a node serves, and it commits to the chain id, the genesis time, the initial validators and the genesis app hash | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST `blocks/<initial_height>` → `block_id.hash` (base64), the same 32 bytes; `initial_height` from the chain profile. NET-COS-07's `genesis_hash` (its `instantiate2` salt) is not defined by this rule: its source stays open | `env.block.chain_id` (weaker) |
+| Cosmos (`cosmos`) | genesis hash: the block hash of the chain's first block (not `sha256(chain_id)`; a chain id repeats, [NET-COS-0007](../../networks/cosmos.md#NET-COS-0007)). CometBFT serves the genesis document but no hash of it; the first block's hash is the genesis-level hash a node serves, and it commits to the chain id, the genesis time, the initial validators and the genesis app hash | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST `blocks/<initial_height>` → `block_id.hash` (base64), the same 32 bytes; `initial_height` from the chain profile. NET-COS-0007's `genesis_hash` (its `instantiate2` salt) is not defined by this rule: its source stays open | `env.block.chain_id` (weaker) |
 | Aptos (`aptos`) | `chain_id`. Aptos exposes no genesis-level hash that every node keeps serving: ledger info carries none, and the genesis transaction (version 0) is gone from a pruned node. The one-byte `chain_id` is the strongest identity available | 1 | `GET /v1` (ledger info) → `chain_id` | the same `chain_id` |
 | GRAM (`ton`) | zero-state hash of the masterchain: root hash, then file hash (not 32 zero bytes) | 64 | `getMasterchainInfo` → `init.root_hash`, `init.file_hash` (a liteserver, and TON Center v2 `/api/v2/getMasterchainInfo`, confirmed at the build, plan T7b; not the v3 call the SDK's probe uses today) | the global id (weaker) |
 
@@ -521,7 +521,7 @@ What the rule gives, and its limits:
   The same holds for Soroban: a test network reset under an unchanged passphrase keeps its network id and so its word.
 - The node neither derives nor checks a non-EVM word in this round (§6); the checks named here are the SDK's.
 - A pruned node that no longer serves the genesis-level read (Cosmos's first block) leaves the identity a chain profile
-  constant, checked only for the profile's own consistency: CLI-RPC-03's existing rule for a family identity the RPC does not
+  constant, checked only for the profile's own consistency: CLI-RPC-0003's existing rule for a family identity the RPC does not
   expose.
 
 **Helper and vectors.** Rust: `scaas_ua::chain_uid_family(label: &str, identity: &[u8]) -> Result<[u8; 32]>`, over
@@ -558,13 +558,13 @@ read that section and assert, with a literal, the number of rows that are not th
 
 ## 10. Docs
 
-Status: SPECIFIED. NET-ALL-22 and CTR-GEN-05 carry the formula, the KAT reference and the SPECIFIED status; the other docs of §2.7
-replace "the genesis hash" by "`chain_uid` ([NET-ALL-22](../../networks/README.md#NET-ALL-22))" or "the RPC's block 0, derived with
+Status: SPECIFIED. NET-ALL-0022 and CTR-GEN-0005 carry the formula, the KAT reference and the SPECIFIED status; the other docs of §2.7
+replace "the genesis hash" by "`chain_uid` ([NET-ALL-0022](../../networks/README.md#NET-ALL-0022))" or "the RPC's block 0, derived with
 the chain id", and keep no copy of the formula (one rule, one place). Each changed sentence carries SPECIFIED until its code
 lands; a sentence that describes built code says "as built". `node/ops.md` carries one operator note: the value of
 `[[chains]] chain_uid`, of the verifier's `chain_uid` and of the gateway's `chain_uid` field changes for every EVM and Hedera
 chain, and a profile that keeps the raw hash is refused by name; a non-EVM profile's `chain_uid` changes too, for SDK profile
-authors and for a node profile that sets one. NET-ALL-22 carries the non-EVM rule and its table (§9), marked
+authors and for a node profile that sets one. NET-ALL-0022 carries the non-EVM rule and its table (§9), marked
 SPECIFIED with the as-built word (the family's raw identity) named beside it.
 
 ## 11. The testnet reset

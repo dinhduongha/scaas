@@ -27,16 +27,16 @@ import {HederaLib} from "../hedera/HederaLib.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Legs, reserve and rates of kind `WRAPPED` (CTR-TOK-24), in the ERC-7201 namespace `scaas.underlying`.
+/// @title Legs, reserve and rates of kind `WRAPPED` (CTR-TOK-0024), in the ERC-7201 namespace `scaas.underlying`.
 /// @notice External library: the core of wrap and unwrap **without a destination** (pull, rate, reserve; pay out),
 ///         rate changes with timelock, `disableWrap`, the hybrid's cap. The token mints and burns (ERC-20 stays inline)
 ///         and emits `Wrapped`/`Unwrapped`/`ReserveAdded`.
 ///
-///         Rate `q = num/den` = wrapped raw units per underlying raw unit (CTR-TOK-04); every output rounds DOWN:
-///         `minted = ⌊in·q⌋`, `out = ⌊w/q⌋`, unwrap burns only `⌈out·q⌉ ≤ w`. Invariant (CTR-TOK-05):
-///         `Σ⌊reserve_i·q_i⌋ ≥ totalSupply()`, not claimed on a hybrid (`maxSupply != 0`, spec §5.3, CTR-GOV-12), whose
+///         Rate `q = num/den` = wrapped raw units per underlying raw unit (CTR-TOK-0004); every output rounds DOWN:
+///         `minted = ⌊in·q⌋`, `out = ⌊w/q⌋`, unwrap burns only `⌈out·q⌉ ≤ w`. Invariant (CTR-TOK-0005):
+///         `Σ⌊reserve_i·q_i⌋ ≥ totalSupply()`, not claimed on a hybrid (`maxSupply != 0`, spec §5.3, CTR-GOV-0012), whose
 ///         invariant is `totalSupply() ≤ maxSupply`; `reserve` changes only through wrap, unwrap, `addReserve`; the raw
-///         balance never prices anything. The native leg (`address(0)`, CTR-TOK-26) reads `address(this).balance`
+///         balance never prices anything. The native leg (`address(0)`, CTR-TOK-0026) reads `address(this).balance`
 ///         where an ERC-20 leg reads `balanceOf(this)`.
 library WrappedLib {
     using SafeERC20 for IERC20;
@@ -64,7 +64,7 @@ library WrappedLib {
         uint56 eta;
     }
 
-    /// @dev Round 3zc (CTR-GOV-30): a proposed cap, live while `eta != 0`, `generation == adminGeneration` and
+    /// @dev Round 3zc (CTR-GOV-0030): a proposed cap, live while `eta != 0`, `generation == adminGeneration` and
     ///      `now <= eta + grantDelay` (the governance layer's `PendingGrant` rule); `value` the cap it applies.
     struct CapChange {
         uint256 value;
@@ -80,8 +80,8 @@ library WrappedLib {
         uint8 legCount;
         uint32 rateDelay;
         uint16 maxRateStepBps;
-        uint256 maxSupply; // spec §5.2: the hybrid's cap, 0 = not a hybrid; changeable under bit 31 (CTR-GOV-30), never to 0
-        uint256 maxWrapSupply; // round 3zc (CTR-GOV-30): the wrap cap, 0 = none
+        uint256 maxSupply; // spec §5.2: the hybrid's cap, 0 = not a hybrid; changeable under bit 31 (CTR-GOV-0030), never to 0
+        uint256 maxWrapSupply; // round 3zc (CTR-GOV-0030): the wrap cap, 0 = none
         uint256 totalWrapped; // the wrapped units outstanding through wraps, all legs: + minted, − burned (saturating)
         CapChange pendingMaxSupply;
         CapChange pendingMaxWrapSupply;
@@ -235,7 +235,7 @@ library WrappedLib {
             s.maxRateStepBps = rate.maxRateStepBps;
         }
         s.maxSupply = c.maxSupply;
-        // CTR-GOV-30: `maxWrapSupply <= maxSupply` when both are non-zero; `totalWrapped` starts at 0
+        // CTR-GOV-0030: `maxWrapSupply <= maxSupply` when both are non-zero; `totalWrapped` starts at 0
         if (c.maxSupply != 0 && c.maxWrapSupply > c.maxSupply) revert IWrappedToken.MaxWrapSupplyInvalid();
         s.maxWrapSupply = c.maxWrapSupply;
         for (uint256 i; i < n; ++i) {
@@ -251,7 +251,7 @@ library WrappedLib {
         } else {
             if (u == address(this) || !SigCheck.isContract(u)) revert IWrappedToken.UnderlyingInvalid(u);
             if (isHedera && !HederaLib.checkAndAssociate(u)) revert IWrappedToken.UnderlyingInvalid(u);
-            // CTR-GOV-05 (spec §6.1, B-15): a leg this factory registered must not carry FORCE or MODERATE. `msg.sender` is
+            // CTR-GOV-0005 (spec §6.1, B-15): a leg this factory registered must not carry FORCE or MODERATE. `msg.sender` is
             // the factory (`initialize` checked it; DELEGATECALL keeps it, GD-20). `isRegisteredToken`, never `isToken`: an
             // unregistered leg or a second factory's token is an outside leg, never read. Features only lose bits.
             if (
@@ -291,7 +291,7 @@ library WrappedLib {
     /// @notice Pull `amount` from `from` (or take `value` on the native leg), price the measured delta; on a hybrid,
     ///         `supply + minted ≤ maxSupply` (`supply`: the token's `totalSupply()`, read only when capped). Group 3l
     ///         (spec §4): the wrapper list on the payer `from` before the pull, the four limits on the payer and the net
-    ///         credit to `receiver` (0: the payer) on the measured `received` after it. Round 3zc (CTR-GOV-30): after the
+    ///         credit to `receiver` (0: the payer) on the measured `received` after it. Round 3zc (CTR-GOV-0030): after the
     ///         hybrid's cap, `totalWrapped + minted <= maxWrapSupply` (0: no wrap cap), and the counter written, before the
     ///         token's mint (no outside call in between).
     function wrap(uint256 i, uint256 amount, address from, uint256 value, uint256 supply, bytes32 receiver)
@@ -318,7 +318,7 @@ library WrappedLib {
         _cap(supply, amount);
     }
 
-    /// @dev The one cap (spec §5.2, CTR-GOV-12): every path that raises `totalSupply()` on a hybrid; shielded value counts,
+    /// @dev The one cap (spec §5.2, CTR-GOV-0012): every path that raises `totalSupply()` on a hybrid; shielded value counts,
     ///      the pool's units being in `totalSupply()`. `MaxSupplyExceeded` names the supply the call would reach.
     function _cap(uint256 supply, uint256 added) private view {
         uint256 max = $().maxSupply;
@@ -326,7 +326,7 @@ library WrappedLib {
         if (next > max) revert IWrappedToken.MaxSupplyExceeded(next, max);
     }
 
-    /// @dev CTR-GOV-30: what `totalWrapped` reaches with `minted` more, refused above a non-zero `maxWrapSupply`
+    /// @dev CTR-GOV-0030: what `totalWrapped` reaches with `minted` more, refused above a non-zero `maxWrapSupply`
     ///      (`MaxWrapSupplyExceeded` names the value the wrap would reach, as `MaxSupplyExceeded`). Cannot overflow:
     ///      `totalWrapped <= totalSupply()`, and the token's mint of `minted` follows.
     function _wrapNext(WrappedStorage storage s, uint256 minted) private view returns (uint256 next) {
@@ -335,7 +335,7 @@ library WrappedLib {
         if (max != 0 && next > max) revert IWrappedToken.MaxWrapSupplyExceeded(next, max);
     }
 
-    /// @dev CTR-GOV-30: an unwrap's burnt units leave `totalWrapped`, saturating at 0 (a hybrid may unwrap minter-minted
+    /// @dev CTR-GOV-0030: an unwrap's burnt units leave `totalWrapped`, saturating at 0 (a hybrid may unwrap minter-minted
     ///      units).
     function _unwrapped(uint256 burned) private {
         WrappedStorage storage s = $();
@@ -343,7 +343,7 @@ library WrappedLib {
         s.totalWrapped = t > burned ? t - burned : 0;
     }
 
-    /// @dev The wrap remainder (owner 2026-12-04, CTR-TOK-04 Change): a wrap pulls only `previewWrap`'s `used`, the least
+    /// @dev The wrap remainder (owner 2026-12-04, CTR-TOK-0004 Change): a wrap pulls only `previewWrap`'s `used`, the least
     ///      amount that mints `⌊amount·num/den⌋` (a multiple of `den` when `num = 1`); the rest stays with the sender.
     ///      `used == 0`: `WrapTooSmall`, before any transfer. An `amount` whose nominal mint does not fit 256 bits is
     ///      refused here, before any transfer (`mulDiv`), even where a fee-on-transfer leg would deliver less (cx C-7).
@@ -381,11 +381,11 @@ library WrappedLib {
         L.reserve = reserve + received;
     }
 
-    /// @notice `mtxWrapOrder` (CTR-TOK-20, UA-5b, R39): the leg must accept a wrap (enabled, no pending change, no
+    /// @notice `mtxWrapOrder` (CTR-TOK-0020, UA-5b, R39): the leg must accept a wrap (enabled, no pending change, no
     ///         shortfall); the underlying's `mtxTrade` takes the holder's `UAWrapOrder` as the `UATradeOrder` with
     ///         `dex == receiveToken == wrappedToken`: it checks the holder, that this token is the puller, the price
     ///         (`minMinted <= minted`), the relayer (`submitter`) and the fee bound, and moves `used` here (the least
-    ///         amount that mints `⌊o.amount·num/den⌋`, at most `o.amount`; CTR-TOK-04 Change). A ledger
+    ///         amount that mints `⌊o.amount·num/den⌋`, at most `o.amount`; CTR-TOK-0004 Change). A ledger
     ///         is asked of the underlying (`IUALedger` by ERC-165, as `payOutToUA`) only for a derived holder (C). A leg
     ///         with no `mtxTrade` (an outside ERC-20) fails closed by name: a leg call that reverts without data is
     ///         `UALegNotLedger` (ua-mtx-merge T6; a native holder asks no registry), any other revert is the leg's own.
@@ -419,7 +419,7 @@ library WrappedLib {
             assembly ("memory-safe") { revert(add(r, 0x20), mload(r)) }
         }
         received = _sigReceived(L, received, fill.sellFill);
-        $().totalWrapped += minted; // CTR-GOV-30: checked in `_sigQuote`, written after the leg's call (spec §3.4)
+        $().totalWrapped += minted; // CTR-GOV-0030: checked in `_sigQuote`, written after the leg's call (spec §3.4)
     }
 
     /// @dev The order the underlying checks: a wrap order is the `UATradeOrder` with `dex == receiveToken == wrappedToken`
@@ -451,7 +451,7 @@ library WrappedLib {
     }
 
     /// @dev `minted = ⌊amount·num/den⌋`, the submitter's `fee = ⌈minted·feePpm/10⁶⌉`; a hybrid's cap on `minted` (the fee is
-    ///      minted too); the wrap cap on it (CTR-GOV-30), checked here, written by `wrapBySigUA` after the leg's call.
+    ///      minted too); the wrap cap on it (CTR-GOV-0030), checked here, written by `wrapBySigUA` after the leg's call.
     function _sigQuote(Leg storage L, uint256 amount, uint256 feePpm, uint256 supply)
         private
         view
@@ -494,7 +494,7 @@ library WrappedLib {
         return _quote(i, wrapped, minOut, holder);
     }
 
-    /// @notice `unwrapToUA` (CTR-UA-28): the checks of `quoteUnwrap` but the recipient's (the leg's `transferToUA`
+    /// @notice `unwrapToUA` (CTR-UA-0028): the checks of `quoteUnwrap` but the recipient's (the leg's `transferToUA`
     ///         checks `to`).
     function quoteUnwrapToUA(uint256 i, uint256 wrapped, uint256 minOut, bytes32 holder)
         public
@@ -522,11 +522,11 @@ library WrappedLib {
     }
 
     /// @notice After the token burned: `reserve -= out`, then the one outside call, under the token's guard (CEI).
-    ///         The balance must drop by EXACTLY `out` (a sender-pays fee reverts, CTR-TOK-11). The native coin goes
+    ///         The balance must drop by EXACTLY `out` (a sender-pays fee reverts, CTR-TOK-0011). The native coin goes
     ///         with all gas; a recipient that refuses it reverts the unwrap, and an EIP-7702 designator recipient is
     ///         refused (`UnwrapRecipientInvalid`: an EOA must not run code, owner ruling 2026-10-30, D4).
     ///         Group 3l (spec §4 step 6): `holder`'s count, checked again and written, before `reserve -= out`. Round 3zc
-    ///         (CTR-GOV-30): `burned`, the units the caller burnt, leave `totalWrapped`.
+    ///         (CTR-GOV-0030): `burned`, the units the caller burnt, leave `totalWrapped`.
     function payOut(uint256 i, address recipient, uint256 out, uint256 burned, bytes32 holder)
         public
         returns (address u)
@@ -548,7 +548,7 @@ library WrappedLib {
         if (sent != out) revert IWrappedToken.UnderlyingTransferMismatch(u, out, sent);
     }
 
-    /// @notice `payOut` into a derived UA (CTR-UA-28): leg `u` pays `to` in its own UA ledger,
+    /// @notice `payOut` into a derived UA (CTR-UA-0028): leg `u` pays `to` in its own UA ledger,
     ///         `IUALedger(u).transferToUA(to, out)`, which checks `to`. A leg that does not report `IUALedger` by ERC-165
     ///         (the native coin, an outside ERC-20 or HTS token, a SCaaS token with the ledger off) reverts
     ///         `UALegNotLedger` before the reserve or the leg moves; the caller's burn before it is unwound by the
@@ -585,10 +585,10 @@ library WrappedLib {
         }
     }
 
-    /// @notice The leg payout of an unshield-unwrap (CTR-ZTH-51, UA-5c) to a recipient id, after the caller burnt
+    /// @notice The leg payout of an unshield-unwrap (CTR-ZTH-0051, UA-5c) to a recipient id, after the caller burnt
     ///         `wrapped`: a native id (its address) by `quoteUnwrap` + `payOut`, a derived UA in leg `i`'s own UA ledger
     ///         by `quoteUnwrapToUA` + `payOutToUA` (`UALegNotLedger` for an outside leg). All of `wrapped` was burnt, so all of
-    ///         it leaves `totalWrapped` (CTR-GOV-30).
+    ///         it leaves `totalWrapped` (CTR-GOV-0030).
     function payOutTo(uint256 i, bytes32 recipient, uint256 wrapped, uint256 minOut, bytes32 holder)
         public
         returns (uint256 out)
@@ -598,7 +598,7 @@ library WrappedLib {
         else payOutToUA(i, recipient, out, wrapped, holder);
     }
 
-    // ------------------------------------------------------------------ rescue (CTR-GOV-06, spec §6.2)
+    // ------------------------------------------------------------------ rescue (CTR-GOV-0006, spec §6.2)
 
     /// @notice `WRAPPED*`: a leg (the native one included) pays only `balance − reserve`, checked before and after the
     ///         transfer (`ReserveShortfall`, never a panic); a foreign asset its whole balance. Either way every other leg's
@@ -651,7 +651,7 @@ library WrappedLib {
         emit IWrappedToken.WrapDisabled(u, caller, reason);
     }
 
-    // ------------------------------------------------------------------ rates (CTR-TOK-06, CTR-TOK-13)
+    // ------------------------------------------------------------------ rates (CTR-TOK-0006, CTR-TOK-0013)
 
     function _onlyRateAdmin(bytes32 caller) private {
         if (!GovernanceLib.hasFeature(GovernanceBits.RATE_ADJUSTABLE)) revert IWrappedToken.RateFixed();
@@ -684,7 +684,7 @@ library WrappedLib {
         _drop(s);
     }
 
-    /// @notice `disableFeature(RATE_ADJUSTABLE)` fixes the rate and cancels a pending change (CTR-TOK-06).
+    /// @notice `disableFeature(RATE_ADJUSTABLE)` fixes the rate and cancels a pending change (CTR-TOK-0006).
     function dropPending() public {
         WrappedStorage storage s = $();
         if (_isPending(s)) _drop(s);
@@ -719,7 +719,7 @@ library WrappedLib {
 
     /// @dev Every leg: `balance ≥ reserve` (no phantom reserve); then `C' ≥ supply` with the new rate, summing with an
     ///      early exit once covered but still checking every leg's balance. Returns "some leg has wrap disabled". On a
-    ///      hybrid (`capped`) no `C' ≥ supply`: a rate fall needs no `addReserve` (spec §5.3, C1, CTR-GOV-12).
+    ///      hybrid (`capped`) no `C' ≥ supply`: a rate fall needs no `addReserve` (spec §5.3, C1, CTR-GOV-0012).
     function _requireCollateral(WrappedStorage storage s, PendingRate memory p, uint256 supply)
         private
         view
@@ -752,7 +752,7 @@ library WrappedLib {
         }
     }
 
-    /// @notice Round 3zc (CTR-GOV-30): `pendingSupplyCaps()`; a pending is shown live only with bit 31 set.
+    /// @notice Round 3zc (CTR-GOV-0030): `pendingSupplyCaps()`; a pending is shown live only with bit 31 set.
     function pendingSupplyCaps()
         public
         view
@@ -766,7 +766,7 @@ library WrappedLib {
         (pws, wsEta, wsLive) = (b.value, b.eta, on && _capLive(b));
     }
 
-    // ------------------------------------------------------------------ the supply caps (round 3zc, CTR-GOV-30)
+    // ------------------------------------------------------------------ the supply caps (round 3zc, CTR-GOV-0030)
 
     /// @notice A hybrid's `maxSupply`, by the admin (`caller`, checked with its chain word by the token before): bit 31,
     ///         the current and the new cap non-zero (`MaxSupplyInvalid`: a hybrid stays a hybrid, a pure wrap has none),
@@ -808,7 +808,7 @@ library WrappedLib {
         emit IWrappedToken.MaxWrapSupplySet(caller, old, v);
     }
 
-    /// @dev The two-call shape of `GovernanceLib._due` with the token's `grantDelay` (CTR-GOV-30 B): 0 applies at once; a
+    /// @dev The two-call shape of `GovernanceLib._due` with the token's `grantDelay` (CTR-GOV-0030 B): 0 applies at once; a
     ///      live pending of the same value applies in `[eta, eta + grantDelay]` (before `eta` `GrantNotReady(31, 0, eta)`)
     ///      and is deleted; anything else (none, dead, another value) proposes, replacing the pending and writing
     ///      `lastProposedAt` (false).

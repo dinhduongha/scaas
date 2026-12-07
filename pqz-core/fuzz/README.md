@@ -1,10 +1,10 @@
 # pqz-core/fuzz
 
 This directory fuzzes the PQZ precompile: it feeds [`pqz-ffi`](../ffi/README.md) millions of random and mutated
-inputs and checks that it never crashes and never accepts an input it should reject (CTR-PQZ-10, "never crash, never
+inputs and checks that it never crashes and never accepts an input it should reject (CTR-PQZ-0010, "never crash, never
 wrong-accept at the boundary"). The precompile runs in its production configuration, so the fuzzing covers the decoder
 (`pqz-stmt`), the PQZL core's specialised verifier (the Rust crate `pqzl`, `pqz-ffi`'s default backend since
-2026-10-18, CTR-PQZ-09; the C core until then) and the PQZH Ligero verifier. The mode `pqzl-diff` links both PQZL cores
+2026-10-18, CTR-PQZ-0009; the C core until then) and the PQZH Ligero verifier. The mode `pqzl-diff` links both PQZL cores
 and compares them on every input (see "Mode `pqzl-diff`"). The long campaigns run locally,
 on the owner's machine; CI runs only a short smoke test (see "Run"). For the terms used here (op, form, SV,
 `proofSystemId`) see the glossary in the [pqz-core README](../README.md).
@@ -113,13 +113,13 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   - at `n2048-kmax1024` only, the files of `regress/valid/`.
 - **The `precompile` seeds:** those inputs, plus `06 00000000`, `0d 00000000` and every row of the set's `negative.json` `rows`. No
   split transfer (`PQZL_SPLIT_ID`, which the precompile never serves).
-- **Target `offchain`** (three-key spec K3-4; UNAUDITED): raw bytes into `pqz_offchain::verify_offchain` (the off-chain
+- **Target `offchain`** (three-key spec K3-0004; UNAUDITED): raw bytes into `pqz_offchain::verify_offchain` (the off-chain
   verifier's entry, `ffi/offchain`) twice; oracle: no panic, no node fault, the same result twice, `true` exactly for
   the honest inputs above or an honest split input. Its honest split inputs: `<build>/honest_split.bin`, the set's
   own `proof_pqzl_split.json` rows (2 at every set; the init checks each is valid off-chain and refused by the
   precompile); its seeds: the honest inputs, the honest split inputs and `negative.json`'s `split_rows`.
   `run.sh offchain <seconds>`.
-- **Targets `pool_op8` … `pool_op14`** (pqz-pool L1 Task 25, PQP-50 / PQP-51; UNAUDITED): one per pool op,
+- **Targets `pool_op8` … `pool_op14`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051; UNAUDITED): one per pool op,
   `targets/pool_op<op>.c` (shared body `targets/pool_op.h`) fixes the op byte and feeds `u8(op) ‖ data` into the
   precompile entry twice; the `precompile` oracle checks it. The pool's honest inputs (`<build>/pool_honest.bin`): every
   stored positive of `smartcontracts/vectors/pqz-pool/<set>/stmts.json` (38 at `n2304-kmax4096`; none at a set without

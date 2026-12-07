@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// CTR-MTX-27 on TON: what the relay-fee router (relayfee.tolk) and its one-shot executor (relay-executor.tolk) share:
+// CTR-MTX-0027 on TON: what the relay-fee router (relayfee.tolk) and its one-shot executor (relay-executor.tolk) share:
 // the relay messages, the fee pricing and the executor's storage (the router derives executor addresses from it).
 // Ported 1:1 from legacy/tact/contracts/relayfee.tact.
 tolk 1.5
@@ -58,7 +58,7 @@ struct (0x5b0a1d34) RelayOutcome {
     ok: bool
 }
 
-/// CTR-MTX-27 event: the escrow went to `payee` (the relayer, open mode). Layout (Tact's split): `ref target token ^[payer payee amount]`.
+/// CTR-MTX-0027 event: the escrow went to `payee` (the relayer, open mode). Layout (Tact's split): `ref target token ^[payer payee amount]`.
 struct (0x9b1c0d05) RelayFeePaid {
     ref: uint256
     target: address

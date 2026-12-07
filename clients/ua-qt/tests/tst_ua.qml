@@ -156,7 +156,7 @@ TestCase {
             }
         }
         verify(withPqz > 0)
-        // mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read above and in test_set_key_args
+        // mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read above and in test_set_key_args
         for (const k of [0x0134, 0x0135])
             compare(["registrations", "kemRecords", "pqzKeyRecords"].map(s => pp[s].filter(r => r.kind === k).length), [1, 3, 4], k)
         // hash-only proof path agrees with the proof bytes
@@ -196,7 +196,7 @@ TestCase {
                 compare(UaKinds.lastError, n.error, n.name)
                 run++
             } else if (n.entry === "setKemKey" && n.error === "UAKemHolder") {
-                // CTR-UA-32 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
+                // CTR-UA-0032 (msig-kem-record): an msig's KEM record is refused by its kind (the target's kind is the row's)
                 const kr = pp.kemRecords.find(r => r.id === m.row)
                 const t = pp.registrations.find(r => r.ua === set.ua)
                 compare(t.kind, m.kind, n.name)
@@ -242,7 +242,7 @@ TestCase {
         compare(UaKinds.lastError, "UAPqzHolder")
         UaKinds.holderPopMessage(0x0101, ua, "0x", "0x", "0x", "0x01" + "00".repeat(1600))
         compare(UaKinds.lastError, "UAKemHolder")
-        const mq = pp.registrations.find(r => r.name === "msig-pq/n2048-kmax1024")  // a PQ-eligible msig holds no KEM key (CTR-UA-32)
+        const mq = pp.registrations.find(r => r.name === "msig-pq/n2048-kmax1024")  // a PQ-eligible msig holds no KEM key (CTR-UA-0032)
         UaKinds.holderPopMessage(0x0120, ua, mq.keyData, "0x", "0x", "0x01" + "00".repeat(1600))
         compare(UaKinds.lastError, "UAKemHolder")
         UaKinds.holderPopMessage(0x0130, ua, "0x", "0x", "0x", "0x00" + "00".repeat(1600))
@@ -332,7 +332,7 @@ TestCase {
         compare(pp.kemRecords.length, 12)
         const ua = "0x" + "01".repeat(32)
         const kem = (n, scheme = "01") => "0x" + scheme + "00".repeat(n - 1) // scheme byte, zeros, n bytes in all
-        // CTR-UA-32 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+        // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
         const mq = pp.registrations.find(r => r.name === "msig-pq/n2048-kmax1024").ua
         compare(UaKinds.kemRecordMessage(0x0120, mq, 1, kem(1601)), "")
         compare(UaKinds.lastError, "UAKemHolder")
@@ -448,7 +448,7 @@ TestCase {
         compare(UaKinds.lastError, "")
     }
 
-    // metatx split T18: CTR-MTX-26 metaPayId / payLane and CTR-MTX-27 relayRef (EVM) against the forge-written vectors
+    // metatx split T18: CTR-MTX-0026 metaPayId / payLane and CTR-MTX-0027 relayRef (EVM) against the forge-written vectors
     property var pm: vectors.load("../metatx/legacy/ua-mtx-merge/paymeta.json")
     property var rr: vectors.load("../metatx/relayref.json")
 
@@ -516,7 +516,7 @@ TestCase {
         return JSON.parse(o)
     }
 
-    // the With forms with inner ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-32), every eligibility
+    // the With forms with inner ({id: keyData}, the JSON calls' form): msig-nested-pq's eligibility and record (no KEM key, CTR-UA-0032), every eligibility
     // row and every nested PQZ key record reproduce; without inner they stay UAMemberUnknown, so does a third level. Every memberships
     // row's stored bytes turn back into its slot through replayedMemberSig
     function test_nested_inner() {
@@ -525,7 +525,7 @@ TestCase {
         for (const r of n.registrations) if (r.kind === 0x0120) inner[r.ua] = r.keyData
         const all = JSON.stringify(inner)
         const holders = n.registrations.concat(n.afterAcceptance).filter(r => r.attrs.kemPk !== "0x" || r.attrs.pqzKey !== "0x")
-        compare(holders.map(r => r.name), [])  // CTR-UA-32 (T66a): msig-nested-pq registers without a KEM key (was the one row)
+        compare(holders.map(r => r.name), [])  // CTR-UA-0032 (T66a): msig-nested-pq registers without a KEM key (was the one row)
         {
             const r = n.registrations.find(x => x.name === "msig-nested-pq")
             verify(UaKinds.msigPqzEligibleWith(r.keyData, all), r.name)
@@ -653,7 +653,7 @@ TestCase {
             for (const x of r.innerDigests || [])
                 compare(UaKinds.memberDigest(x.inner, UaKinds.uaMessage(0x0120, memberTag, md)), x.memberDigest, r.name)
         }
-        compare([n.kemRecords.length, n.pqzKeyRecords.length], [0, 4])  // CTR-UA-32: an msig has no KEM record
+        compare([n.kemRecords.length, n.pqzKeyRecords.length], [0, 4])  // CTR-UA-0032: an msig has no KEM record
         {
             const pq = n.registrations.find(x => x.name === "msig-nested-pq"), kem = "0x01" + "00".repeat(1600)
             compare(UaKinds.kemRecordMessage(0x0120, pq.ua, 1, kem), "")
@@ -684,7 +684,7 @@ TestCase {
             compare([d, msg, UaKinds.memberDigest(m.ua, msg)], [m.digest, m.message, m.memberDigest], m.name)
         }
         compare(n.authorizations.length, 5)
-        const k = n.pqzKeyRecords[0]  // (was kemRecords[0]: CTR-UA-32, an msig has no KEM record)
+        const k = n.pqzKeyRecords[0]  // (was kemRecords[0]: CTR-UA-0032, an msig has no KEM record)
         for (const a of n.authorizations) {
             compare(UaKinds.memberDigest(a.ua, UaKinds.uaMessage(0x0120, a.purposeTag, a.digest)), a.memberDigest, a.name)
             compare(JSON.parse(UaKinds.setPqzKeyArgs(JSON.stringify({ ua: k.ua, pqzKey: k.pqzKey, pqzPopHash: k.pqzPopHash, sig: a.uaSig }))).sig, a.uaSig, a.name)
@@ -760,8 +760,8 @@ TestCase {
             commits++
         }
         compare(commits, pp.registrations.filter(r => r.kemCommit !== undefined).length)
-        compare(commits, 7)  // CTR-UA-32: msig-pq/<set> registers without a KEM key
-        // CTR-UA-32 (T66a): a PQ-eligible msig holds no KEM key, in either form
+        compare(commits, 7)  // CTR-UA-0032: msig-pq/<set> registers without a KEM key
+        // CTR-UA-0032 (T66a): a PQ-eligible msig holds no KEM key, in either form
         const mq = pp.registrations.find(r => r.name === "msig-pq/n2048-kmax1024")
         for (const commit of [{ kemCommit: true }, { kemCommit: false }, {}]) {
             compare(UaKinds.registrationArgs(JSON.stringify(Object.assign(regInput(mq), { kemPk: pp.kemRecords[0].kemPk }, commit))), "")
@@ -800,7 +800,7 @@ TestCase {
 
     function test_set_key_args() {
         const pp = vectors.load("portable.json")
-        compare(pp.kemRecords.length, 12)  // + v1-v3 of mldsa87, fndsa1024; no msig (CTR-UA-32)
+        compare(pp.kemRecords.length, 12)  // + v1-v3 of mldsa87, fndsa1024; no msig (CTR-UA-0032)
         for (const k of pp.kemRecords) {
             const o = UaKinds.setKemKeyArgs(JSON.stringify({ ua: k.ua, version: k.version, kemPk: k.kemPk, sig: recordSig(k) }))
             compare(UaKinds.lastError, "", k.id)
@@ -839,7 +839,7 @@ TestCase {
     // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 32 "" and UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
     function test_governance_bits_rows() {
         const v = vectors.load("../governance/governance_bits.json")
-        compare(v.bits.length, 33) // round 3s: bit 28 KYC; CTR-DEX-32: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-31: bit 32 AUDITOR
+        compare(v.bits.length, 33) // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
         for (const r of v.bits) {
             compare(JSON.parse(UaKinds.governanceBit(r.bit)), r, "bit " + r.bit)
             compare(UaKinds.lastError, "")

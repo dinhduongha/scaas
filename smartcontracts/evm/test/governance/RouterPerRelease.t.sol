@@ -191,7 +191,7 @@ function _regOf(bytes memory implArgs) pure returns (address r) {
     (, r) = abi.decode(implArgs, (bytes32, address));
 }
 
-/// Option R-b: a router **version** as a row of today's generic catalogue (CTR-TOK-28), class 7: `deployImplementation` CREATE2s
+/// Option R-b: a router **version** as a row of today's generic catalogue (CTR-TOK-0028), class 7: `deployImplementation` CREATE2s
 /// it under the registrar's approval (init-code hash and `implArgs` hash bound), `_checkRelease` reads the views below. The
 /// router is used at its catalogue address, never cloned (its kind stays disabled). Test-only. **UNAUDITED.**
 contract CatalogueRouter is ThingRouter {
@@ -536,7 +536,7 @@ contract RouterPerReleaseTest is GovRouterFixture {
 }
 
 /// The owner's addition (2026-11-24): the chain's router and the multi-generation registry line. The line walks **back** only
-/// (`predecessor`), so generation N cannot find a record of N + 1. G1 (CTR-GOV-33, owner 2026-11-24): the router checks a derived
+/// (`predecessor`), so generation N cannot find a record of N + 1. G1 (CTR-GOV-0033, owner 2026-11-24): the router checks a derived
 /// signer on the registry its target's env names when the factory made the target, so a token on a generation-2 env is governed
 /// on generation 2 by the one chain router. Here the fixture plays the factory (`infoOf`), as it is the clones' `FACTORY`.
 /// **UNAUDITED.**
@@ -659,7 +659,7 @@ contract RouterRegistryLineTest is RegistryLineFixture {
     }
 
     /// Q2: a kind only generation 2 has. On a generation-2 env token the chain's router serves it; on a generation-1 env token it
-    /// is refused, `UAUnauthorized`, as on that token's own path (CTR-UA-27 parity).
+    /// is refused, `UAUnauthorized`, as on that token's own path (CTR-UA-0027 parity).
     function test_line_gen2OnlyKind_gen2EnvServed_gen1EnvRefused() public {
         _mintBy(router, address(_token(GEN2, address(router), pq65, true)), pq65);
         _mintRefused(router, address(_token(PREG, address(router), pq65, true)), pq65);
@@ -674,7 +674,7 @@ contract RouterRegistryLineTest is RegistryLineFixture {
     }
 
     /// The chain's router serves both generations' holders on a generation-2 env (the walk back hands the check to the holder,
-    /// CTR-UA-60), as a router bound to generation 2 does; a token on the chain's router still does not listen to that one.
+    /// CTR-UA-0060), as a router bound to generation 2 does; a token on the chain's router still does not listen to that one.
     function test_line_chainRouter_gen2Env_servesBoth() public {
         bytes32[4] memory who = [pq65, msig2, pq, msig];
         for (uint256 i; i < 4; ++i) {
@@ -719,7 +719,7 @@ contract ChainThingKind is ThingKind {
 
 /// G1 on the real router and a real `OpenFactory`, per factory-made form (a token, the DEX, a generic catalogue class), a chain
 /// contract the factory did not make (the factory itself), a clone the factory did not make, the nonce keying by registry
-/// (CTR-GOV-33). Deploy order: the factory, the router naming it, `configureChain`. **UNAUDITED.**
+/// (CTR-GOV-0033). Deploy order: the factory, the router naming it, `configureChain`. **UNAUDITED.**
 contract RouterG1Test is RegistryLineFixture {
     address constant REGISTRAR = address(0x5E6);
     uint16 constant CLS = 6;
@@ -878,7 +878,7 @@ contract RouterG1Test is RegistryLineFixture {
         assertEq(router.registryFor(BOB), PREG, "no code: own");
     }
 
-    // ---- the nonce keying (CTR-GOV-33)
+    // ---- the nonce keying (CTR-GOV-0033)
 
     /// A token whose env names a registry that passes any id: a forged op as a real gen-1 id lands on that token (the env
     /// publication's trust), but it spends that registry's nonce only; the id's nonce at the real registry stays, and its
@@ -1128,7 +1128,7 @@ contract RouterG1Test is RegistryLineFixture {
         assertEq(rf.registryFor(odd), PREG, "the suffix broken: not the clone form");
     }
 
-    // ---- the keyed cancel (CTR-GOV-33 Change, owner 2026-11-24): `mtxCancelNonceFor`
+    // ---- the keyed cancel (CTR-GOV-0033 Change, owner 2026-11-24): `mtxCancelNonceFor`
 
     string constant CANCEL_FOR =
         "UACancelNonceFor(bytes32 from,address target,uint256 lane,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)";
@@ -1174,7 +1174,7 @@ contract RouterG1Test is RegistryLineFixture {
         return bytes.concat(_slice(cd, 0, 4 + 256), abi.encode(t), _slice(cd, 4 + 288, cd.length));
     }
 
-    /// G-7 (the re-review of 2026-11-25; CTR-GOV-33 Replay): a keyed cancel naming an address with no code (a target not
+    /// G-7 (the re-review of 2026-11-25; CTR-GOV-0033 Replay): a keyed cancel naming an address with no code (a target not
     /// created yet) is `TargetHasNoCode`, before anything moves, so one signature cannot run in the router's own map now and
     /// again in the keyed map once the factory creates the target. The control: the same signer's cancel after the creation
     /// runs once, in generation 2's map, and the router's own map is untouched.

@@ -1,7 +1,7 @@
 //! The oracles of the libFuzzer targets (P6e plan Task 10, D12, D15), called from `targets/<target>.c`.
 //!
 //! Every target runs on the precompile's production configuration: the Rust PQZL core (`pqz-ffi`'s default backend
-//! since CTR-PQZ-09, 2026-10-18) with every form's keys and tables built by a warm-up pass, as in a long-running node.
+//! since CTR-PQZ-0009, 2026-10-18) with every form's keys and tables built by a warm-up pass, as in a long-running node.
 //! Mode `pqzl-diff` (feature, `PQZ_FUZZ_MODE=pqzl-diff build.sh`; pqzl-rust plan Task 11) also links the C core (ASan +
 //! UBSan, on the verify-only arena `pqzl::c::ARENA_SMALL`, 512 MiB) and compares the two cores on every input.
 //! On every input each target asserts (a failed assertion aborts: a libFuzzer crash):
@@ -52,7 +52,7 @@ static SELFTEST: OnceLock<Word> = OnceLock::new();
 /// `$PQZ_FUZZ_POOL` from seeds.py; empty at a set without a pool), kept apart from `HONEST` (whose indices the mutate and
 /// codec targets use)
 static POOL_HONEST: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
-/// op 13's answer (PQP-51): `pqz_ffi::selftest::pool_digest()`, the zero word at a set without a pool
+/// op 13's answer (PQP-0051): `pqz_ffi::selftest::pool_digest()`, the zero word at a set without a pool
 static POOL_DIGEST: OnceLock<Word> = OnceLock::new();
 static TARGET: OnceLock<String> = OnceLock::new();
 #[cfg(feature = "pqzl-diff")]
@@ -418,7 +418,7 @@ pub unsafe extern "C" fn pqz_fuzz_check(
     check(inp, (rc1, w(out1)), (rc2, w(out2)));
 }
 
-/// `offchain` target (three-key spec K3-4; `targets/offchain.c`): pqz-offchain's `verify_offchain` twice on the raw
+/// `offchain` target (three-key spec K3-0004; `targets/offchain.c`): pqz-offchain's `verify_offchain` twice on the raw
 /// input. Oracle: no panic (the hook aborts), no node fault, the same result twice, `true` exactly for an unmodified
 /// honest input (the precompile's honest set) or an honest split input.
 ///

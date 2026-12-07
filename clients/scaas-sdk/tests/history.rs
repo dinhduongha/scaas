@@ -167,7 +167,7 @@ async fn events(s: &scaas_sdk::Subscription) -> Vec<Event> {
     out
 }
 
-/// T26 B2-4 (CLI-RPC-07): an endpoint answering logs outside the filter or the range it was asked (another contract, a
+/// T26 B2-4 (CLI-RPC-0007): an endpoint answering logs outside the filter or the range it was asked (another contract, a
 /// block above the final one) fails the read, `AnswerMalformed`, never shows them; the control filters and answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn history_refuses_logs_outside_the_filter() {

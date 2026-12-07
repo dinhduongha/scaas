@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! pqz-read — the PQZ reference reading layer (ARCH-POS-13, "never a decryption oracle"; spec no-decryption-oracle §4.2 R1–R7,
+//! pqz-read — the PQZ reference reading layer (ARCH-POS-0013, "never a decryption oracle"; spec no-decryption-oracle §4.2 R1–R7,
 //! §4.3, §4.12; ua-rs-sign T15m, owner 2026-11-07). The PQZ twin of `zether-read-balance --rpc`. Native only. UNAUDITED.
 //!
 //!   pqz-read --rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <chain_uid> --factory <address>
@@ -20,7 +20,7 @@
 //! This tool reads the raw storage words a `ua-rs` PQZ words command takes and feeds them to `ua-rs` (it never parses a
 //! ciphertext or decrypts itself), as a reading layer meeting R1 to R7:
 //! - **R1** every `--rpc` is a node the holder names here (their own, or one they configured); this tool takes named nodes only,
-//!   no default list and no discovery (ARCH-POS-15: a reader that adds them applies its rule). `--rpc` once or more (owner
+//!   no default list and no discovery (ARCH-POS-0015: a reader that adds them applies its rule). `--rpc` once or more (owner
 //!   2026-11-08), each node distinct: by default the nodes are **failover** in the order given, every word of a result from the
 //!   first node that answers the whole read (R2 to R6, the R3 re-check included), and after any failure the next node from
 //!   scratch, never a mix; with **`--rpc-agree`** every node reads the whole at one block number (the smallest the answering
@@ -28,8 +28,8 @@
 //!   same complete read, compared over the whole read, never word by word; that majority's words are the ones used, and its
 //!   nodes are re-checked (R3) after every read. All failing, or no majority: the refusal. The URL and body go to `curl` on
 //!   its stdin (`--config -`, `-q` first), never in argv.
-//! - **R2** `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must equal `--chain-id` and `--chain-uid` (NET-ALL-22).
-//! - **R3** one block: the chain's `finalized` block (`--finalized`) or `head − depth` (`--depth`, NET-EVM-04); every read
+//! - **R2** `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must equal `--chain-id` and `--chain-uid` (NET-ALL-0022).
+//! - **R3** one block: the chain's `finalized` block (`--finalized`) or `head − depth` (`--depth`, NET-EVM-0004); every read
 //!   names it by hash (EIP-1898, `requireCanonical`); the node must answer the block asked for, and the same number must still
 //!   carry the same hash after the last read (else the read is refused: a reorg or an inconsistent node).
 //! - **R4** storage only: `eth_getStorageAt` and `eth_getCode` at that block; the one view is R5's release probe, at the same
@@ -46,7 +46,7 @@
 //!   must hold this handle's key; `keyVersions` its `pqzVersions[--ua]` (slot 17: `latest ‖ current ‖ listed`, which `ua-rs`
 //!   checks against `--key-version`); for `auditRead` `--ua` must be the entry's auditor, the one of its epoch
 //!   (`entryAuditorEpoch[entryRef]`: `auditorUA` at slot 7 for the token's current `auditorEpoch`, `auditorUAs[epoch]` at 25
-//!   otherwise; CTR-PQZ-43), and `auditorMode` not NONE (`ua-rs` checks those words and the auditor's key version in the entry's
+//!   otherwise; CTR-PQZ-0043), and `auditorMode` not NONE (`ua-rs` checks those words and the auditor's key version in the entry's
 //!   tail); `balanceProven` resolves each audited credit's auditor the same way.
 //! - **R7** every read on every node, the R3 re-checks included, happens before the key is used; nothing after it goes back to
 //!   any node (a failover never follows a key use).
@@ -66,7 +66,7 @@
 //! extension: a viewing's words may come from any source, §4.14.6). Then `provenOpen`, one `provenAdd`, `balanceProven`: a credit
 //! refused is reported (take path (A) under R1–R6, or stop).
 //!
-//! **`decoys`** (CTR-UA-29, owner 2026-11-07; ua-rs-sign T15n): the decoys of an op 7 by `--ua` on `--token`. The candidates are
+//! **`decoys`** (CTR-UA-0029, owner 2026-11-07; ua-rs-sign T15n): the decoys of an op 7 by `--ua` on `--token`. The candidates are
 //! the registry's PQZ-capable list (`uaAt(0x0142, i)`, `i < uaCount(0x0142)`), read from storage (`UAStore.Layout` slots 4
 //! and 5); the list's length is read at the sync point (`--sync-block`, at most the read block; default the read block), so a
 //! UA registered later is never a candidate; everything else is read at the read block. `--ua` and every `--exclude` (the real
@@ -112,7 +112,7 @@ const PQZ_KINDS: [u8; 4] = [4, 5, 12, 13];
 /// pin's (`smartcontracts/evm/test/ua/UAStoreLayout.t.sol`), held to it by `registry_slots_are_the_layout_pin`.
 const REG_PQZ_KEY_SLOT: u64 = 2;
 const REG_PQZ_VERSIONS_SLOT: u64 = 17;
-/// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's `p` rule (CTR-PQZ-06).
+/// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's `p` rule (CTR-PQZ-0006).
 const INLINE_MAX: u64 = 16;
 const INLINE_MAX_PQZH: u64 = 10;
 /// A node's answer is at most this long (a blob's code is far below).
@@ -495,7 +495,7 @@ fn configured(a: &Args, url: &str) -> Result<(), String> {
     let g: Word = unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)?
         .try_into()
         .map_err(|_| "R2: the block 0 hash is not 32 bytes")?;
-    // NET-ALL-22: the chain's word is derived from block 0 and the (already checked) chain id
+    // NET-ALL-0022: the chain's word is derived from block 0 and the (already checked) chain id
     let want = scaas_ua::chain_uid(&g, a.chain_id);
     if want != a.chain_uid {
         return Err(format!(
@@ -719,7 +719,7 @@ fn read(a: &Args, url: &str, block_at: Option<u64>, pk: Option<&[u8]>) -> Result
         } else {
             rolled
         };
-        // the facade's `p` (CTR-PQZ-06): the pending window `[rolled, p)` (path (B): `[p_last, p)`) is read by index only
+        // the facade's `p` (CTR-PQZ-0006): the pending window `[rolled, p)` (path (B): `[p_last, p)`) is read by index only
         let room = (K_MAX as u64)
             .checked_sub(units + 1)
             .ok_or("the account's accUnits are past K_MAX")?;
@@ -793,7 +793,7 @@ fn read(a: &Args, url: &str, block_at: Option<u64>, pk: Option<&[u8]>) -> Result
         if entry_ptr == [0; 32] {
             return Err("no entry of --from-ua at --send-counter on this token".into());
         }
-        // the entry's auditor (CTR-PQZ-43): its epoch (`entryAuditorEpoch[entryRef]`, slot 26), the auditor of that epoch at
+        // the entry's auditor (CTR-PQZ-0043): its epoch (`entryAuditorEpoch[entryRef]`, slot 26), the auditor of that epoch at
         // its slot (7 for the token's current `auditorEpoch`, `auditorUAs[epoch]` at 25 otherwise)
         let mode = tok("auditorMode")?;
         let entry_epoch = r.word(
@@ -1119,7 +1119,7 @@ fn decoys(a: &Args) -> Result<Value, String> {
 const EV_PROOF: &str = "PqzDebitProof(address,bytes32,uint64,bytes,bytes)";
 const EV_CREDITED: &str = "Credited(bytes32,uint64,uint64,bytes32)";
 /// The ABI types of the PQZ transfer entries (`IPqzToken`, `PqzLayer`; `typed_ops.json`'s signatures, group 3h).
-/// `PqzTransferArgs`; the three-key model (CTR-PQZ-38, -40) put `uFrom` before `sealedMemo` and the two `PqzOpening`s last.
+/// `PqzTransferArgs`; the three-key model (CTR-PQZ-0038, -0040) put `uFrom` before `sealedMemo` and the two `PqzOpening`s last.
 const PA: &str =
     "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
 const MA: &str = "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes)";
@@ -1610,7 +1610,7 @@ fn credit(
             keys.push((ua, kv));
         }
     }
-    // the entry's auditor (CTR-PQZ-43, Fable C1): its epoch (`entryAuditorEpoch[entryRef]`), the auditor of that epoch at its
+    // the entry's auditor (CTR-PQZ-0043, Fable C1): its epoch (`entryAuditorEpoch[entryRef]`), the auditor of that epoch at its
     // slot (7 for the token's current `auditorEpoch`, `auditorUAs[epoch]` at 25 otherwise), never the current one for an older entry
     let mut auditor = None;
     if aud {
@@ -1668,7 +1668,7 @@ fn run(a: &Args) -> Result<Value, String> {
             "pipe the key JSON on stdin (pqz-read … < key.json); a terminal would echo it".into(),
         );
     }
-    // T21 L78 (CLI-UAL-03): bounded while read (one byte past the cap is the refusal; the buffer never grows), then the
+    // T21 L78 (CLI-UAL-0003): bounded while read (one byte past the cap is the refusal; the buffer never grows), then the
     // shared length / depth reader: the envelope is one flat object
     let mut input = Zeroizing::new(Vec::with_capacity(KEY_JSON_MAX + 1));
     std::io::stdin()

@@ -210,7 +210,7 @@ fn sep41_basics() {
     assert!(t.try_transfer(&a, &b, &71).is_err());
 }
 
-// ---------------------------------------------------------------- CTR-MTX-26 (pay_meta)
+// ---------------------------------------------------------------- CTR-MTX-0026 (pay_meta)
 
 fn unhex(s: &str) -> std::vec::Vec<u8> {
     let s = s.trim_start_matches("0x");
@@ -374,7 +374,7 @@ fn soroban_pay_meta_mismatch_and_replay() {
 }
 
 /// controller call 2026-10-27: the PayRef set is per payer, so nobody can pre-burn another payer's ref / payId.
-/// Owner 2026-12-03 (NET-SOR-09): a 0-unit `pay` / `pay_meta` settles and consumes the payer's own (from, ref), the
+/// Owner 2026-12-03 (NET-SOR-0009): a 0-unit `pay` / `pay_meta` settles and consumes the payer's own (from, ref), the
 /// normal way to cancel an earlier signed pay: that pay then fails `RefUsed`. Nothing moves.
 #[test]
 fn zero_pay_cancels_an_earlier_signed_pay() {

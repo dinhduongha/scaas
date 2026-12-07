@@ -327,9 +327,9 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
     // ----- the hot path -----
 
     /// `requireAuthorized` at `159d267e`, the last commit where the differential against the pre-split registry compiled (its `after`
-    /// column; `register` state gas in `_stateBefore`). `0`: not a row. Re-pinned on `mldsa87` (CTR-UA-39, kind 0x0134: `vkLength`'s
+    /// column; `register` state gas in `_stateBefore`). `0`: not a row. Re-pinned on `mldsa87` (CTR-UA-0039, kind 0x0134: `vkLength`'s
     /// and `_slot`'s extra arm, the immutable `_CFG12`), old -> new in its commit: 0x0100-0x0107 +84, 0x0108 +116, 0x0141 +86. Re-pinned
-    /// for `fndsa1024` (CTR-UA-40, kind 0x0135: `vkLength`'s and `_slot`'s arm, `_CFG20`, `_cfg`'s slot-19/20 branch), old -> new in its
+    /// for `fndsa1024` (CTR-UA-0040, kind 0x0135: `vkLength`'s and `_slot`'s arm, `_CFG20`, `_cfg`'s slot-19/20 branch), old -> new in its
     /// commit. bls-multi Task 5 (kind 0x0121: `vkLength`'s and `_slot`'s arm, `_CFG21`; owner 2026-11-19), re-pinned after Task 8
     /// (the split and the fourth word leave the hot path as it was): 0x0100-0x0108 +68 (17,045 -> 17,113 … 17,563 -> 17,631).
     /// multi-gen-verify Task 15 (the round's registry: the kind word's flags and their masks, the holderOf walk on the signer path,
@@ -353,11 +353,11 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
         if (kind == 305) return 24275;
         if (kind == 306) return 21275;
         if (kind == 307) return 20563;
-        // mldsa87 (CTR-UA-39), added on its branch (mock verifier). 3zh (owner 2026-11-15): 22,197 -> 24,456, the row now reads its
+        // mldsa87 (CTR-UA-0039), added on its branch (mock verifier). 3zh (owner 2026-11-15): 22,197 -> 24,456, the row now reads its
         // first cache pointer (a cold SLOAD: three parts since 3zh, `UAStore.expanded`); its stand-in a `CacheVerifier` on a
         // precompile, as the 0x0130 / 0x0131 rows'
         if (kind == 308) return 24759;
-        if (kind == 309) return 21876; // fndsa1024 (CTR-UA-40), added on its branch (mock verifier)
+        if (kind == 309) return 21876; // fndsa1024 (CTR-UA-0040), added on its branch (mock verifier)
         if (kind == 321) return 19988;
         if (kind == 289) return 20597; // bls12381-multi (0x0121, mock verifier; its hot path verifies the stored `ua ‖ s`), added
         return 0;
@@ -377,8 +377,8 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
         if (kind == 305) return 4189140;
         if (kind == 306) return 2574990;
         if (kind == 307) return 1251540;
-        if (kind == 308) return 5168340; // mldsa87 (CTR-UA-39), added on its branch
-        if (kind == 309) return 3945870; // fndsa1024 (CTR-UA-40), added on its branch
+        if (kind == 308) return 5168340; // mldsa87 (CTR-UA-0039), added on its branch
+        if (kind == 309) return 3945870; // fndsa1024 (CTR-UA-0040), added on its branch
         if (kind == 321) return 1398420;
         if (kind == 289) return 2047140; // bls12381-multi (0x0121), added: the kinds.json row (n = 2, `ua ‖ s` and the blob)
         return 0;
@@ -430,13 +430,13 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
         bytes32 mu = UARegistry(at).registerMsig(UACall.structure(ds), _none(), new IUARegistry.MemberSig[](0), "");
         uint256 used = vm.lastCallGas().gasTotalUsed;
         emit log_string(string.concat("GAS|registerMsig regular|168197|", vm.toString(used)));
-        // pqz-three-keys step 3 (K3-3): 143,284 -> 143,464 (+180, the registry face dispatches eleven more selectors)
-        // CTR-UA-44 (TODO 3ze): 143,464 -> 145,524 (+2,060: the bound walks the enabled slots, `_signs` per slot, packed arrays)
+        // pqz-three-keys step 3 (K3-0003): 143,284 -> 143,464 (+180, the registry face dispatches eleven more selectors)
+        // CTR-UA-0044 (TODO 3ze): 143,464 -> 145,524 (+2,060: the bound walks the enabled slots, `_signs` per slot, packed arrays)
         // bls-multi (owner 2026-11-19, the registry library split): 145,524 -> 153,387 (+7,863: the step-6 check by one nested
         // DELEGATECALL to `UARegistryCoreLib.portableOk`, which answers an empty `pop` of a classical `msig`)
         // multi-gen-verify Task 7 (the hard bound's reads at registration, `_hard` / `_modes`): 153,387 -> 167,694 (+14,307; measured in
         // Task 15, the test stopped at the first row before)
-        // CTR-UA-74 (owner 2026-11-25): 167,694 -> 168,197 (+503: the version tag's check on the step-6 path, `UAStore.verOk`, and the
+        // CTR-UA-0074 (owner 2026-11-25): 167,694 -> 168,197 (+503: the version tag's check on the step-6 path, `UAStore.verOk`, and the
         // libraries' moved dispatch)
         assertLe(used, 168197 + SLACK, "registerMsig");
         UARegistry(at).acceptMembership(mu, _acceptEoaSig(ds, ALICE));
@@ -448,8 +448,8 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
             _member(ds, alice, _ecdsa(ALICE, UARegistry(at).uaAuthDigest(alice, UAKinds.PURPOSE_MEMBER, md)));
         sm.members[_indexOf(ds, p)] =
             _member(ds, p, _sig(_key(0x0101), UAKinds.uaMessage(0x0101, UAKinds.PURPOSE_MEMBER, md)));
-        // CTR-UA-44 (TODO 3ze): 52,185 -> 52,968 (+783: the current structure's pointer and enabled word, once per level)
-        // CTR-UA-74 (owner 2026-11-25): 53,275 -> 53,915 (+640: the signature's version tag copied and compared with the
+        // CTR-UA-0044 (TODO 3ze): 52,185 -> 52,968 (+783: the current structure's pointer and enabled word, once per level)
+        // CTR-UA-0074 (owner 2026-11-25): 53,275 -> 53,915 (+640: the signature's version tag copied and compared with the
         // structure's version, `UAStore.verOk`, and the moved dispatch)
         _meter(at, mu, sm, "requireAuthorized msig 2-of-2", 53915, SLACK + 2 * MEMBER_LIST_GAS);
     }

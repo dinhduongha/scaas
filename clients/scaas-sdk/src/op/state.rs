@@ -93,7 +93,7 @@ pub(crate) struct Row {
     /// (`UAOrderCancelled`, `OrderCancelled`, `UATradeFilled`); `None`: the executed event of the operation's digest
     #[serde(default)]
     pub fact: Option<(String, String, String)>,
-    /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-81, CLI-SDK-10): `{request, sig, extra, quote}`, the
+    /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-0081, CLI-SDK-0010): `{request, sig, extra, quote}`, the
     /// verdict request, the holder's signatures and the quote of the row's path, kept for the row's life (core-l0 E-1: a
     /// verdict expired or of a past epoch is asked again with no new holder signature); `attached`, the checked verdict the
     /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent

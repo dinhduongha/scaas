@@ -52,7 +52,7 @@ function plainEnv(
     (e.registry, e.smartKeyAccountImpl, e.hedera) = (registry, ska, hedera);
 }
 
-/// @notice A `*_ZETHER` environment: `deps` = transfer, burn, inner-product verifier, disclosure (CTR-ZTH-20).
+/// @notice A `*_ZETHER` environment: `deps` = transfer, burn, inner-product verifier, disclosure (CTR-ZTH-0020).
 function zetherEnv(
     address factory,
     bytes32 uid,
@@ -229,7 +229,7 @@ library Catalogue {
         return dex(f, version, code, ska, address(0));
     }
 
-    /// @dev As above on a DEX env naming `registry` (G1, CTR-GOV-33: a DEX on a later registry generation).
+    /// @dev As above on a DEX env naming `registry` (G1, CTR-GOV-0033: a DEX on a later registry generation).
     function dex(OpenFactory f, uint64 version, bytes memory code, address ska, address registry)
         internal
         returns (address)

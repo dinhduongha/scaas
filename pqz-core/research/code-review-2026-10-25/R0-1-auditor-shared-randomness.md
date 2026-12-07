@@ -14,7 +14,7 @@ v_j[i]     = (pk_jᵀ r_{g(j)})[i] + e2_j[i]     + Δ·d_{j,i}      i < 16, leg 
 v_{a,j}[i] = (pk_aᵀ r_{g(j)})[i] + e2_{a,j}[i] + Δ·d_{j,i}      one auditor copy per leg
 ```
 
-Legs share the encryption randomness `r_g` in groups of up to four (`g(j) = ⌊j / 4⌋`, CTR-PQZ-04). All auditor copies of
+Legs share the encryption randomness `r_g` in groups of up to four (`g(j) = ⌊j / 4⌋`, CTR-PQZ-0004). All auditor copies of
 a group use the **same key `pk_a`, the same `r_g` and the same 16 coefficients**, so for two legs `j, k` of a group
 
 ```
@@ -75,7 +75,7 @@ hints.
    first; results in `pqz-core/pqzl/params/anon/`; choose `s` per set.
 2. Then the fix: relation rows (C `pqz_rel.c`, the specialised verifier `pqz_sv.c`, Rust `rel.rs` / `sv.rs`, PQZH
    `cs.rs`), provers and the auditor's decryption, `s` in `set.toml` / `gen_set`, one proofSystemId bump per set,
-   vectors, full gates at the four sets, Nethermind corpus, a new node image, spec §8.1 / §8.2 and CTR-PQZ-04.
+   vectors, full gates at the four sets, Nethermind corpus, a new node image, spec §8.1 / §8.2 and CTR-PQZ-0004.
 
 ## Hint study (2026-10-25)
 

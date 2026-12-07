@@ -12,7 +12,7 @@ import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
-/// Three-key spec §14 items 5, 20 (K3-8, CTR-PQZ-41): the handler of the skip-mark invariants on an `offchain-shared` token with
+/// Three-key spec §14 items 5, 20 (K3-0008, CTR-PQZ-0041): the handler of the skip-mark invariants on an `offchain-shared` token with
 /// the sealed opening. One holder (`holder`) receives op 1 credits only (no TRIVIAL entry: every pending entry is a credit that
 /// may be marked) from two senders; it marks and rolls by signed rollovers (marks anywhere in `[rolled, pendingCount)`, rolled
 /// or not in the same call), and refreshes at any `p` (an un-roll below `rolled` included); blocks pass. The `zether-auth`

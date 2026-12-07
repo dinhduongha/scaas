@@ -22,11 +22,11 @@ through it. It is served on `[modules] admin_bind` (default `127.0.0.1:9108`), n
 
 ## 1. Modes
 
-<a id="modes"></a><a id="NODE-ADM-02"></a>**NODE-ADM-02** — **Admin authentication has two modes**
+<a id="modes"></a><a id="NODE-ADM-0002"></a>**NODE-ADM-0002** — **Admin authentication has two modes**
 (`[api.admin_auth] modes`, default `["builtin"]`): (1) **built-in users** in the store (`admin_user`: name + Argon2id
 PHC hash + roles); login issues a short-lived node-signed session token ([built-in users](#built-in-users)); (2)
 **OIDC** (optional, [OIDC](#oidc)). The token prefix selects the verifier (`scaas_s1.` session, otherwise a JWT when
-`oidc` is on). **"API key" means only the external-client credentials** of [NODE-JOB-05](job-api.md#NODE-JOB-05) (ERP
+`oidc` is on). **"API key" means only the external-client credentials** of [NODE-JOB-0005](job-api.md#NODE-JOB-0005) (ERP
 backends and other services): namespace-scoped, `submit`/`read` on the job and event API, never admin, and
 **server-side only** (never in browser/mobile/desktop apps or extensions). A node works with no IdP; built-in mode
 makes the node a password store (Argon2id, lockout, [threat-model.md#node](threat-model.md#node) T21). The owner's
@@ -78,7 +78,7 @@ mode is enabled:
 | `scaas_s1.` | built-in session | `user:<name>`, roles of the user row |
 | three base64url segments | OIDC | `oidc:<iss>|<sub>`, mapped roles |
 
-Anything else ⇒ `401`. API keys are never looked at here ([NODE-ADM-06](#NODE-ADM-06)).
+Anything else ⇒ `401`. API keys are never looked at here ([NODE-ADM-0006](#NODE-ADM-0006)).
 
 ```mermaid
 flowchart LR
@@ -88,12 +88,12 @@ flowchart LR
     P -->|anything else| X["401"]
 ```
 
-<a id="credential-separation"></a><a id="NODE-ADM-06"></a>**NODE-ADM-06** — **API keys never reach admin routes, nor
+<a id="credential-separation"></a><a id="NODE-ADM-0006"></a>**NODE-ADM-0006** — **API keys never reach admin routes, nor
 client-side apps; admin credentials never reach the job API**: HMAC API keys are verified only on the job-API
 listener; the admin router accepts only built-in session tokens and (when enabled) OIDC tokens. **Configuration
 automation (CI, Terraform, scripts) has exactly two paths**: an IdP service account using OIDC client credentials whose
 token carries `operator`/`admin` (via `role_claim`, or `scope` on a `machine_only` issuer; audited by `iss`/`sub`), or
-the host CLI ([NODE-ADM-05](#NODE-ADM-05)) on nodes without an IdP — never a built-in user's password and never an API
+the host CLI ([NODE-ADM-0005](#NODE-ADM-0005)) on nodes without an IdP — never a built-in user's password and never an API
 key. **API keys are server-side only** (hard rule): never embedded in browser, mobile or desktop apps or extensions;
 client apps sign user actions with their own keys (`clientkeys`) through the gateway, use built-in/OIDC login for admin
 screens, and read namespace data through their own backend. The job API sends no CORS headers, so a browser cannot
@@ -101,14 +101,14 @@ call it cross-origin even with a leaked key. Structural separation instead of a 
 
 ## <a id="oidc"></a>2. OIDC
 
-<a id="oidc"></a><a id="NODE-ADM-03"></a>**NODE-ADM-03** — **OIDC mode validates JWT access tokens**: discovery with
+<a id="oidc"></a><a id="NODE-ADM-0003"></a>**NODE-ADM-0003** — **OIDC mode validates JWT access tokens**: discovery with
 exact `issuer`, JWKS cached by `(iss, kid)` with rotation, `iss` exact, `aud` contains the node audience, `exp` and
 `iat` required, 60 s skew, lifetime cap; algs RS256/ES256/EdDSA per issuer, JWK `kty/crv/alg` must match; `none`,
 `HS*`, `jku/x5u/jwk/x5c/crit` rejected; no redirects. Any standards-conforming IdP works (e.g. an ASP.NET-style auth
 server with role claim `role`; Keycloak; others). **Several issuers allowed**, selected by exact `iss`; unknown `iss`
 never causes a fetch. Verification uses the node's one crypto library, **`aws-lc-rs`** (ring-compatible `signature`
 API; the crate is already in `Cargo.lock`); no JWT crate. An earlier text said "verification uses `ring`"; it is
-`aws-lc-rs` now (one crypto library, [NODE-GSP-03](gossip.md#NODE-GSP-03)). An IdP that only issues opaque tokens cannot be used. `Config::validate` refuses `audience ∈
+`aws-lc-rs` now (one crypto library, [NODE-GSP-0003](gossip.md#NODE-GSP-0003)). An IdP that only issues opaque tokens cannot be used. `Config::validate` refuses `audience ∈
 client_ids` (an ID token of the app would otherwise be accepted as an access token) and `role_claim = "scope"` unless
 `machine_only = true` or the mapping is marked `scope_for_machines = true`.
 
@@ -136,7 +136,7 @@ every `jwks_refresh_secs`, `GET {issuer}/.well-known/openid-configuration`; its 
 keep the last good set for `jwks_max_stale_secs`, then the issuer fails closed (`/readyz` reason `issuer failed
 closed`). Removed keys disappear on the next successful refresh. `# ponytail: hand-rolled JWS verify (3 algs); a JWT
 crate if a fourth alg or JWE is needed.` The console app logs in with Authorization Code + PKCE `S256`, tokens in
-memory only ([CLI-APP-11](../clients/app.md#CLI-APP-11)).
+memory only ([CLI-APP-0011](../clients/app.md#CLI-APP-0011)).
 
 ## <a id="built-in-users"></a>3. Built-in users
 
@@ -177,13 +177,13 @@ sequenceDiagram
 
 ## 4. Roles
 
-<a id="roles"></a><a id="NODE-ADM-04"></a>**NODE-ADM-04** — **Roles**: `viewer ⊂ operator ⊂ admin`, plus
+<a id="roles"></a><a id="NODE-ADM-0004"></a>**NODE-ADM-0004** — **Roles**: `viewer ⊂ operator ⊂ admin`, plus
 `key_custodian` (not implied by `admin`). **Every admin credential carries roles**: built-in users store them; OIDC maps
 a configurable claim per issuer (scope-based mapping only for machine tokens: `sub == client_id`/`azp`, or
 `machine_only`). Creating, rotating and revoking **external-client API keys** and managing built-in admin users needs
 `key_custodian` (admin API, app or host CLI); a caller can only grant user roles it holds itself (no escalation:
 creating an `admin` user needs `admin` + `key_custodian`); mutating an existing user follows
-[NODE-ADM-08](#NODE-ADM-08). Roles separate look / run / configure / mint credentials; scopes are client permissions,
+[NODE-ADM-0008](#NODE-ADM-0008). Roles separate look / run / configure / mint credentials; scopes are client permissions,
 not user roles. One person doing everything holds all four roles.
 
 | Capability | viewer | operator | admin | key_custodian |
@@ -193,7 +193,7 @@ not user roles. One person doing everything holds all four roles.
 | Change chain parameters, `fee_recipient`, tokens, lanes, namespaces, policy, peers, markets, gossip switches | — | — | ✓ | — |
 | Create/rotate/revoke external-client API keys; manage built-in admin users | — | — | — | ✓ (roles ⊆ caller's) |
 
-<a id="NODE-ADM-08"></a>**NODE-ADM-08** — **Admin-user mutations never exceed the caller.** Besides `key_custodian` on
+<a id="NODE-ADM-0008"></a>**NODE-ADM-0008** — **Admin-user mutations never exceed the caller.** Besides `key_custodian` on
 the route, every API mutation of an existing built-in user (role change, password reset, unlock, disable, delete)
 needs caller roles ⊇ the target's **current** roles ∪ the requested roles: resetting, disabling or deleting an `admin +
 key_custodian` user needs `admin + key_custodian`, or the host CLI. A mutation that would leave **no active built-in
@@ -202,12 +202,12 @@ included); the CLI may do it (break-glass). Each such mutation bumps the target'
 checked by their mapped roles. (A password reset is an account takeover: the session verifier takes roles from the user
 row, so a lone `key_custodian` resetting an admin's password would become admin.)
 
-<a id="NODE-ADM-09"></a>**NODE-ADM-09** (open; default applied) — `LAST_ADMIN` counts built-in users only; OIDC callers
+<a id="NODE-ADM-0009"></a>**NODE-ADM-0009** (open; default applied) — `LAST_ADMIN` counts built-in users only; OIDC callers
 never count as "last".
 
 ## <a id="cli"></a>5. CLI
 
-<a id="cli"></a><a id="NODE-ADM-05"></a>**NODE-ADM-05** — **Bootstrap and break-glass = the host CLI**, which writes
+<a id="cli"></a><a id="NODE-ADM-0005"></a>**NODE-ADM-0005** — **Bootstrap and break-glass = the host CLI**, which writes
 credential rows straight into the store: `scaas-node admin create <name> --role … --config node.toml` (password
 from stdin), `admin passwd`, `admin disable`, `key create|rotate|revoke` (the secret is printed once). The CLI may run while the node runs: it touches only `admin_user`, `api_key`,
 `namespace` and `audit_log` (actor `cli:<uid>`), never jobs, so it needs no owner lock or fencing (it takes the
@@ -234,14 +234,14 @@ credential CLIs above); read-only ones take no lock:
 
 ```bash
 scaas-node store init|restored --config node.toml       # restored: restore_epoch + 1, every chain paused, purge
-scaas-node lane accept-nonce --chain <key> --lane <label> [--confirm <n> [--confirm-winner <nonce>:<hash> …]] --config node.toml  # NODE-RUN-03
-scaas-node index reset --chain <key> --to <block> --confirm <block> --config node.toml          # NODE-OPS-12 (c)
+scaas-node lane accept-nonce --chain <key> --lane <label> [--confirm <n> [--confirm-winner <nonce>:<hash> …]] --config node.toml  # NODE-RUN-0003
+scaas-node index reset --chain <key> --to <block> --confirm <block> --config node.toml          # NODE-OPS-0012 (c)
 scaas-node addresses [--chain <key> --labels] --config node.toml                               # read-only
 scaas-node report usage --from <day> --to <day> [--prices prices.csv] [--format csv|json]      # read-only, ops.md#finops
 scaas-node snapshot verify <file>                       # planned: recompute a root from chain, store not trusted
 ```
 
-`accept-nonce` ([NODE-RUN-03](runbooks.md#NODE-RUN-03), which decides): max `pending` over every endpoint, refuses
+`accept-nonce` ([NODE-RUN-0003](runbooks.md#NODE-RUN-0003), which decides): max `pending` over every endpoint, refuses
 unless `pending − 1 > lane.journal_max` or an unexplained pool winner is listed (then also at `pending − 1 =
 journal_max`), lists `[journal_max + 1, pending)` with digest match, needs `--confirm = pending − 1` and a
 `--confirm-winner <nonce>:<hash>` per listed pool winner, then sets `lane.journal_max` (never lowered) and writes
@@ -299,7 +299,7 @@ Detail:
 | `GET /v1/admin/jobs?namespace=&state=&chain=` (no payload, no counterparties) | viewer | — |
 | `POST /v1/admin/jobs/{uid}/cancel` | operator | — |
 | `GET /v1/admin/audit?since=` (with chain head) | viewer | — |
-| `GET /v1/admin/deny[?address=]`; `POST /v1/admin/deny {chain_key, address, order_ref, document_sha256, valid_until?}`; `POST …/deny/{id}/lift {lift_ref}` ([NODE-OPS-14](ops.md#NODE-OPS-14)) | operator; admin; admin | hot |
+| `GET /v1/admin/deny[?address=]`; `POST /v1/admin/deny {chain_key, address, order_ref, document_sha256, valid_until?}`; `POST …/deny/{id}/lift {lift_ref}` ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) | operator; admin; admin | hot |
 | `GET /v1/admin/sponsorship/policies[/{id}]`; `POST`, `PATCH …/{id}`, `DELETE …/{id}` (`409 POLICY_BUSY` while live jobs reference it — pause instead; write validation failure ⇒ `422 POLICY_INVALID`); `PUT …/{id}/state` (`active`/`paused`) | viewer; admin; operator | hot |
 | `GET /v1/admin/sponsorship/usage?policy=&since=&bucket=day\|hour` | viewer | — |
 | `GET /v1/admin/usage?from=&to=&chain=&namespace=` (`usage_day` rows, no conversion, [ops.md#finops](ops.md#finops)) | viewer | — |
@@ -309,18 +309,18 @@ Detail:
 | `PUT /v1/admin/gossip/peers/{peer_id}/ban` `{until_ms?, reason}`, `DELETE …/ban` | operator | hot (disconnect now) |
 | `GET/PUT/DELETE /v1/admin/gossip/trusted[/{peer_id}]` (`assign`; `dex` = 1 pre-trust / 0 automatic / −1 block) | viewer / admin / admin | hot |
 
-<a id="NODE-ADM-01"></a>**NODE-ADM-01** — **Gossip is administered through the admin API**: the `/v1/admin/gossip/*` routes, `scaas_gossip_*`
-metrics ([NODE-OPS-02](ops.md#NODE-OPS-02)) and
+<a id="NODE-ADM-0001"></a>**NODE-ADM-0001** — **Gossip is administered through the admin API**: the `/v1/admin/gossip/*` routes, `scaas_gossip_*`
+metrics ([NODE-OPS-0002](ops.md#NODE-OPS-0002)) and
 the gossip columns on `chain`, mesh policy and `dex_market` above; bootstrap, listen addresses, external addresses,
-direct peers and the node key stay toml-only ([NODE-STO-03](store.md#NODE-STO-03)). Every mutation is audited. The
+direct peers and the node key stay toml-only ([NODE-STO-0003](store.md#NODE-STO-0003)). Every mutation is audited. The
 console app's gossip screens are requirements in [clients/app.md](../clients/app.md).
 
 `POST /v1/admin/keys` returns `{"key_id", "secret": "<64 hex>", "namespace", "scopes"}` **once**. Write validation:
-mesh policy `submit` only on registered contracts ([NODE-MESH-13](mesh.md#NODE-MESH-13)), `pool_visibility` vs
-profile ([NODE-MESH-06](mesh.md#NODE-MESH-06)), peer pin = 64 lowercase hex. Policy `contract` and token addresses are
+mesh policy `submit` only on registered contracts ([NODE-MESH-0013](mesh.md#NODE-MESH-0013)), `pool_visibility` vs
+profile ([NODE-MESH-0006](mesh.md#NODE-MESH-0006)), peer pin = 64 lowercase hex. Policy `contract` and token addresses are
 stored in the family's canonical form (`addresses.canonical`, KAT `tests/api/addresses.json`); policy selectors in
 lowercase hex. Sponsor policies follow [sponsorship.md#admin](sponsorship.md#admin). Deny rows mirror to the log with
-the address as `***` ([NODE-OPS-10](ops.md#NODE-OPS-10)). Request bodies: chain state `{"state":
+the address as `***` ([NODE-OPS-0010](ops.md#NODE-OPS-0010)). Request bodies: chain state `{"state":
 "active|paused|halted", "reason": "…"}`; breaker reset `{"lane": "<label>|*", "breaker": "<name>|*"}`; chain patch with
 `breaker` merged.
 
@@ -328,7 +328,7 @@ the address as `***` ([NODE-OPS-10](ops.md#NODE-OPS-10)). Request bodies: chain 
 
 <a id="mesh-peer-url"></a>`mesh_peer.url` is a dial target that the admin API may create and change
 (`POST`/`PATCH /v1/admin/mesh/peers`) — the one exception to toml-only dial targets
-([NODE-STO-03](store.md#NODE-STO-03)): **`admin` role only** (never `operator`), every change audited with
+([NODE-STO-0003](store.md#NODE-STO-0003)): **`admin` role only** (never `operator`), every change audited with
 before/after, and an **SSRF guard** applied at write and again at every dial (DNS rebinding):
 
 - scheme `https://` or `quic://` only; `host[:port]`, no userinfo, path, query or fragment; no redirects followed;
@@ -353,13 +353,13 @@ false`, `max_age = 600`. Health/metrics are not CORS-enabled. No cookies are eve
 
 ## 8. Audit
 
-<a id="audit"></a><a id="NODE-ADM-07"></a>**NODE-ADM-07** — **Audit and store loss**: every admin mutation appends a
+<a id="audit"></a><a id="NODE-ADM-0007"></a>**NODE-ADM-0007** — **Audit and store loss**: every admin mutation appends a
 hash-chained `audit_log` row (actor `user:<name>`, `oidc:<iss>|<sub>` or `cli:<uid>`, roles, route, target,
 before/after, result) in the same transaction as the change (`row_hash = sha256(prev_hash ‖ canonical row)`) in the same transaction; head
 exported as `scaas_audit_head_seq`. A client halts sync for a node when `store_id` or
 `restore_epoch` changes, when `head_seq < cursor`, or when after an `incarnation` change the item at its cursor differs
 from the one it applied ([indexer-feeds.md#cursors](indexer-feeds.md#cursors)). Re-pushing to a recreated or restored
-store is an operator action on the client ([INT-ERP-19](../integration.md#INT-ERP-19)): a recreated or rewound store
+store is an operator action on the client ([INT-ERP-0019](../integration.md#INT-ERP-0019)): a recreated or rewound store
 has no record of signed jobs, and a blind re-push can re-sign intents whose old outer txs are still in a mempool (G1
 keeps funds safe, gas is lost). One manual step after disk loss or restore.
 
@@ -367,9 +367,9 @@ Mutation handler: `before = SELECT …`, the change, `after = SELECT …`, `audi
 `row_hash` (`row_hash = sha256(prev_hash ‖ canonical row)`), all in one transaction; a failed write is audited with
 `result = <status>` in its own transaction. The chain head is exported as `scaas_audit_head_seq` (the hash is logged,
 not a label) and logged at every start, so a rewrite needs the logs too. Every row is also mirrored as a `warn` log
-event (`event = "audit"`, [NODE-OPS-10](ops.md#NODE-OPS-10)) for the off-host replay after a restore
-([NODE-RUN-02](runbooks.md#NODE-RUN-02)); the chain is verified from the first row at start and every 24 h
-(`scaas_audit_chain_ok`, `/readyz` reason `audit chain broken`, [NODE-OPS-12](ops.md#NODE-OPS-12)). No secrets in
+event (`event = "audit"`, [NODE-OPS-0010](ops.md#NODE-OPS-0010)) for the off-host replay after a restore
+([NODE-RUN-0002](runbooks.md#NODE-RUN-0002)); the chain is verified from the first row at start and every 24 h
+(`scaas_audit_chain_ok`, `/readyz` reason `audit chain broken`, [NODE-OPS-0012](ops.md#NODE-OPS-0012)). No secrets in
 before/after (`password_hash`, `secret_sha256` are written as `"***"`). Logins (success and failure) and CLI actions
 are audited too. `request_id` echoed as `X-Request-Id`. `# ponytail: audit kept forever; add a retention knob when it
 grows.`
@@ -383,7 +383,7 @@ expired, wrong aud, stale session epoch — the body never says which); `403 NO_
 
 ## <a id="app-serving"></a>10. App serving
 
-<a id="app-serving"></a><a id="NODE-ADM-10"></a>**NODE-ADM-10** — **The node can serve the console app with its
+<a id="app-serving"></a><a id="NODE-ADM-0010"></a>**NODE-ADM-0010** — **The node can serve the console app with its
 security headers.** (The node additions the app needs — gateway info route, gateway CORS, error contract, app
 serving — are ~300 lines of Rust.) When `[app] enabled`, the admin listener serves the built app (static files + CSP with Trusted
 Types), plus `GET /v1/admin/auth-modes`, admin CORS for the static mode and the gateway routes and error contract the
@@ -392,7 +392,7 @@ gateway, admin tokens in memory only (only the OIDC redirect state `{issuer, cod
 returnRoute}` sits in `sessionStorage`, ≤ 10 min), PKCE `S256` public client; roles gate the UI only (the node
 enforces).
 
-<a id="NODE-ADM-11"></a>**NODE-ADM-11** — **Node-served mode serves the app only on the admin listener**, never on the
+<a id="NODE-ADM-0011"></a>**NODE-ADM-0011** — **Node-served mode serves the app only on the admin listener**, never on the
 gateway, job-API or mesh listeners (`nodes[].admin = "self"` in the app config). Same origin removes admin CORS; the
 job API stays browser-unreachable. The admin listener needs TLS in front unless reached on `localhost` (operators
 tunnel to a loopback `admin_bind`).

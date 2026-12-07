@@ -10,12 +10,12 @@ the 64,512 B stop line (levers 1, 3 as two calls, 5, 6 and 8's events applied; l
 T66b (after 3h), kind 13, and any kind 3e, 3g, 3f or 3h pushes up, may exceed the stop line and also 65,536 B: a task that
 crosses 64 KiB pins the kind temporarily in `_above64KiB` with the reason "owner 2026-11-07, removed by T66b", records old -> new
 sizes and continues instead of stopping. The only hard limit is the reset chain's ceiling, 131,072 B runtime and 262,144 B init
-(CTR-GOV-19). This supersedes the "never `_above64KiB`" stop of the 3e spec (O18) and the same stop in 3g, 3f and 3h, for this
+(CTR-GOV-0019). This supersedes the "never `_above64KiB`" stop of the 3e spec (O18) and the same stop in 3g, 3f and 3h, for this
 window only.
 
 **Spec:** [`2026-11-04-ua-mtx-merge.md`](../specs/2026-11-04-ua-mtx-merge.md), **accepted by the owner 2026-11-04** (Q1–Q7, §10);
-rules R1–R47 (§5), invariants 1–7 (§8), measurement (§9). **Ruling:** [CTR-MTX-30](../../contracts/metatx.md#CTR-MTX-30), its Q6 Change, and the Change
-lines it points to (CTR-MTX-09, CTR-MTX-29, CTR-TOK-24, CTR-UA-19, CTR-DEX-25, CTR-ACC-12, CTR-UA-27). Spike: `docs/research/governance/prototype/merge-entries.md`
+rules R1–R47 (§5), invariants 1–7 (§8), measurement (§9). **Ruling:** [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030), its Q6 Change, and the Change
+lines it points to (CTR-MTX-0009, CTR-MTX-0029, CTR-TOK-0024, CTR-UA-0019, CTR-DEX-0025, CTR-ACC-0012, CTR-UA-0027). Spike: `docs/research/governance/prototype/merge-entries.md`
 (branch `token-merge`, reference code only, **never merged**).
 
 **Owner words, at the top:**
@@ -27,9 +27,9 @@ lines it points to (CTR-MTX-09, CTR-MTX-29, CTR-TOK-24, CTR-UA-19, CTR-DEX-25, C
 | Q3: the size levers | Target ruled (60 M and 70 M as deploy gas, total × 1.05); **the final lever choice is the owner's, after T0's report. T9 waits for it**; T1–T8 do not. |
 | Q4: the public-chain deploy gate | Ruled: measured regular + state × 1.05 of the release transaction, regular × 1.05 < 2^24; the SCaaS testnet keeps `runtime × 1,530 + 2^24`. T10. |
 | Q5: real-wallet display test | Ruled: before reset 2, two browser wallets and one hardware wallet. T20, owner-assisted. |
-| Q6: CTR-ACC-12 | **Changed 2026-11-04, after T1.** Old: deferred, the wallets stay address-only and byte-identical. New: `MandateWallet` and `HederaMandateWallet` are built now in the merged form, one `mtx<Op>(UAEnvelope, …, UASig)` per operation, a native signer without a registry, a derived UA through `requireAuthorized`, the address bodies to legacy; CTR-ACC-12's twins are not built; `SmartKeyAccount` stays address-only and byte-identical. T3b, MD-11. |
+| Q6: CTR-ACC-0012 | **Changed 2026-11-04, after T1.** Old: deferred, the wallets stay address-only and byte-identical. New: `MandateWallet` and `HederaMandateWallet` are built now in the merged form, one `mtx<Op>(UAEnvelope, …, UASig)` per operation, a native signer without a registry, a derived UA through `requireAuthorized`, the address bodies to legacy; CTR-ACC-0012's twins are not built; `SmartKeyAccount` stays address-only and byte-identical. T3b, MD-11. |
 | Q7: node doors | Ruled: the gateway's token doors (T15) and the mesh's `evm.ua_meta_tx` (T16) are built in this round. |
-| One PR | Owner: the spec, CTR-MTX-30 and this plan land in the same PR as the build (T23). |
+| One PR | Owner: the spec, CTR-MTX-0030 and this plan land in the same PR as the build (T23). |
 | Merge, push | The owner's word only. `main` is PR-only. |
 
 **Goal:** on EVM, one subject-signed relayed entry per operation on the six token kinds, `MtxRelayFee`, the DEX's SCaaS legs,
@@ -37,7 +37,7 @@ lines it points to (CTR-MTX-09, CTR-MTX-29, CTR-TOK-24, CTR-UA-19, CTR-DEX-25, C
 the `mtx<Op>` name; the cancel per Q2); an EOA relays with no registry
 call and, on `NORMAL` / `WRAPPED`, with no registry at all; the address bodies in `legacy/ua-mtx-merge/`; vectors, clients and
 node move at once; the gateway doors and the mesh body built; the base token size measured and the owner's lever set built;
-docs rewritten and CTR-MTX-30 BUILT.
+docs rewritten and CTR-MTX-0030 BUILT.
 
 **Architecture:** one branch `ua-mtx-merge` (worktree `.claude/worktrees/ua-mtx-merge`, HEAD `5476c76d` at this plan's parent).
 T0 measures on a scratch branch from `main` and reports. Contracts then in this worktree, **sequentially** (T1–T9 share
@@ -55,7 +55,7 @@ rustc 1.90); Node `node --test` (`clients/clientkeys`); `zether-prover`; `ua-rs`
 
 ## Global constraints
 
-- Owner rulings override code; a difference between code and CTR-MTX-30 or the accepted spec is a bug in the code. Follow a
+- Owner rulings override code; a difference between code and CTR-MTX-0030 or the accepted spec is a bug in the code. Follow a
   stated rule as stated; no added assumptions, no option tables. A controller row of the spec stands unless the owner overrides it.
 - **Explicit parameters:** named, typed parameters; `UAEnvelope` first, `UASig auth` last; one entry per operation; no packed
   `bytes` but a proof, a ciphertext, a key, a signature. R47 removes the last packed `bytes auth` from the token side.
@@ -126,7 +126,7 @@ rustc 1.90); Node `node --test` (`clients/clientkeys`); `zether-prover`; `ua-rs`
 - **MD-8 `dex_order_kat.json` regenerates in every task that moves token or DEX bytecode** (`WRITE_KAT=true` of `DexKatTest`), so
   every task ends green; review check: only clone addresses, domains, signatures and the leg shape move.
 - **MD-9 The `bytes32` id display has one vector file:** `smartcontracts/vectors/ua/id_display.json`, written by a `clientkeys`
-  script (padded id → checksummed address, derived id → its URN per NET-ALL-21, invalid ids refused), read by every `ua-*`.
+  script (padded id → checksummed address, derived id → its URN per NET-ALL-0021, invalid ids refused), read by every `ua-*`.
 - **MD-10 Mesh, derived subjects.** R45 / Q7 make the EVM token body the UA structs but do not say how a peer checks a derived
   subject's `UASig` (today's `sig_kind`s are `eoa`, `erc1271`, `hedera_ed25519`, all local). T16 builds native subjects over the
   UA digest with today's `sig_kind`s; a derived `from` is refused by a named code until the controller rules (open item 2).
@@ -136,13 +136,13 @@ rustc 1.90); Node `node --test` (`clients/clientkeys`); `zether-prover`; `ua-rs`
     `mtxRevoke`, `mtxExecuteAsOwner` and Hedera's `mtxExecuteAsOwnerRaw` sign an address `MetaTransaction` for an operation
     that has its named entry (`mtxPayUnderMandate(UAEnvelope, …)`, `mtxDelegateRevoke`, the generic `mtxExecute`), so under
     "exactly one signed entry" they are second entries. `mandate_pay_kat.json` and `mandate_revoke_kat.json` go with them.
-    This reverses the owner's 2026-11-01 keep (CTR-ACC-05's 2026-11-02 Change) by the later ruling; **owner confirmed
+    This reverses the owner's 2026-11-01 keep (CTR-ACC-0005's 2026-11-02 Change) by the later ruling; **owner confirmed
     2026-11-05**. The auto-pay path (mandates.md §1.1) moves to the named UA entries (T14, T19).
   - **(b) `executeMetaTransaction` refuses** on the mandate wallets (`MtxSelectorNotAllowed`, an `_execute` override as in
-    `GovernanceRouterBase`): the EIP-1776 alias is the token's exception (R3, NET-ALL-28); kept, it would be an address
+    `GovernanceRouterBase`): the EIP-1776 alias is the token's exception (R3, NET-ALL-0028); kept, it would be an address
     signed path to every wallet operation.
   - **(c) Base and constructor.** `MandateWallet is UAMetaTxBase, IERC1271` (no longer `WalletExecute`); constructor
-    CTR-ACC-12's `(bytes32 owner, bytes32 chainUid, address registry)` plus `bool hedera_` (`HederaMandateWallet` passes
+    CTR-ACC-0012's `(bytes32 owner, bytes32 chainUid, address registry)` plus `bool hedera_` (`HederaMandateWallet` passes
     `true`); `UAMetaTxBase` gets `smartKeyAccountImpl_ = address(0)`, so every contract signer keeps today's 50 k ERC-1271 gas.
   - **(d) Allow-lists.** `_mtxRule` and `_uaAllowed` both list the six wallet operations (`payUnderMandate`,
     `revoke(address,uint64)`, `setMandate`, `setPayee`, `revoke(address)`, `execute`); `cancelNonce` stays on `_mtxRule` only.
@@ -257,7 +257,7 @@ local branch, never merged (spec Q13).
 
 - [ ] **Step 1: Scratch and harness.** `git worktree add -b ua-mtx-merge-t0 .claude/worktrees/ua-mtx-merge-t0 main`, real `lib/`.
       Port the five scripts: their regexes move to today's names (`ZetherLib` / `ZetherWrappedLib` hold the Zether bodies since
-      CTR-ZTH-94; the router's pairs are new). Each script prints what it changed; a pattern that matches nothing fails.
+      CTR-ZTH-0094; the router's pairs are new). Each script prints what it changed; a pattern that matches nothing fails.
 - [ ] **Step 2: M (MD-2).** `merge_pairs.py`, then by hand the spike's B (`2094aa70`) and C (`5d068cce`) on today's code, Q2's
       ordered cancel, R47, R17. Commit per lever on the scratch. `FOUNDRY_TEST=test/merge ../../scripts/capped forge test -vv`: green;
       the spike's eight mutants red as `merge-entries.md` §4 lists.
@@ -302,7 +302,7 @@ local branch, never merged (spec Q13).
   `legacy/README.md` line, `test/merge/MergedEntry.t.sol` (ported), `test/merge/Invariants.t.sol`
 - Modify: `src/common/MetaTxLib.sol`, `src/metatx/{MetaTxBase,UAMetaTxBase,MtxPipelineLib,IMetaTx,IUALedger}.sol`,
   `src/wallet/WalletExecute.sol` (inherits `MetaTxAddressBase`), `src/ua/UAKinds.sol` (the `uaAuthCall` bridge, used only by the
-  pipeline's `bytes auth` branch, goes to legacy per CTR-MTX-30; `PURPOSE_METATX_CANCEL` stays, MD-5); tests
+  pipeline's `bytes auth` branch, goes to legacy per CTR-MTX-0030; `PURPOSE_METATX_CANCEL` stays, MD-5); tests
   `test/metatx/{MetaTxLib,MsgSenderLint,MtxPipelineLib,MetaTxBase,MetaTxBaseBatch,MetaTxBaseFee,MetaTxBaseLane,UAMetaTxBase}.t.sol`, helpers
   `test/ua/UALedgerBase.sol`, `test/helpers/MtxFixture.sol`, `test/v2/helpers/V2Fixture.sol`,
   `test/metatx/helpers/ERC20MetaTxHarness.sol`, and the generic-path tests the recount names
@@ -400,7 +400,7 @@ moves; the ERC-20 `Transfer` for a native ledger move; direct `payWithFee` keeps
       `PlusZero` re-targets `mtxTransfer` and the old `uaExecuteTransfer` row to the merged entries, every kind.
 - [ ] **Step 3:** `forge test --match-path 'test/{merge,metatx,ua,governance}/*.t.sol'`: FAIL.
 - [ ] **Step 4: Implement.** `TokenKat.t`'s writer re-targets the UA structs (`WRITE_KAT=true`), old files to legacy.
-- [ ] **Step 5:** PASS; whole `forge test`; `PLUS_ZERO_WRITE` only if a slot set moved, which is a finding (CTR-GOV-11: none may);
+- [ ] **Step 5:** PASS; whole `forge test`; `PLUS_ZERO_WRITE` only if a slot set moved, which is a finding (CTR-GOV-0011: none may);
       size gate; MD-8.
 - [ ] **Step 6: Mutants:** `_checkTo` skipped on `mtxPay`; fee taken before the call (invariant 5); `mtxBatchTransfer` length
       check dropped; `relay` reading `from` from calldata unsigned; a native ledger move through `_uaBalance`; `PaymentSettled`
@@ -427,7 +427,7 @@ on `Envelope` + `bytes sig` with `address from`; `_mtxRule` / `_uaAllowed` rows 
 - [ ] **Step 1:** Legacy copies.
 - [ ] **Step 2: Failing tests:** `test_mtxBurn_native_registry0`, `test_mtxUnwrap_{native,derived}`, `test_mtxWrapOrder_eoaLegNoRegistry`
       (C: a ledger asked only for a derived holder), `test_noTwinWrapsStayAddress` (the four entries' selectors and structs
-      unchanged, positive control), `test_wrapOrderCapStillHolds` (CTR-GOV-12 row on the merged entry), fee-0 rows for each.
+      unchanged, positive control), `test_wrapOrderCapStillHolds` (CTR-GOV-0012 row on the merged entry), fee-0 rows for each.
 - [ ] **Step 3:** FAIL. **Step 4: Implement.** **Step 5:** PASS; whole `forge test`; size gate; MD-8.
 - [ ] **Step 6: Mutants:** `IUALedger` asked of every leg in `mtxWrapOrder`; the cap skipped on `mtxWrapOrder`; `mtxUnwrapToUA`
       accepting a native receiver; a no-twin entry moved onto `UAEnvelope`.
@@ -475,7 +475,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {               // MD-11 (c)
     function revoke(address token) external;
     function execute(address target, uint256 value, bytes calldata data) external returns (bytes memory);
     function payUnderMandate(address token, bytes32 payee, uint256 amount, bytes32 entryRef, uint64 epoch_) external;
-        // native payee: payWithFee(address(uint160(uint256(payee))), …); derived: payWithFeeToUA(payee, …) (CTR-UA-28)
+        // native payee: payWithFee(address(uint160(uint256(payee))), …); derived: payWithFeeToUA(payee, …) (CTR-UA-0028)
     function revoke(address token, uint64 epoch_) external;
     // one signed entry per operation, fee mode NONE
     function mtxSetMandate(MetaTxLib.UAEnvelope calldata e, address token, bytes32 delegate, uint128 maxPerPayment,
@@ -495,7 +495,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {               // MD-11 (c)
     function mandatePayLane(bytes32 entryRef) external pure returns (uint256);              // unchanged
     function mandateRevokeLane(address token, uint64 epoch_) external pure returns (uint256); // unchanged
     function isValidSignature(bytes32 hash, bytes calldata sig) external view returns (bytes4);
-        // native owner: ECDSA by address(uint160(uint256(owner))); derived owner: 0xffffffff (CTR-ACC-12)
+        // native owner: ECDSA by address(uint160(uint256(owner))); derived owner: 0xffffffff (CTR-ACC-0012)
 }
 contract HederaMandateWallet is MandateWallet {
     constructor(bytes32 owner_, bytes32 chainUid_, address registry_);   // MandateWallet(…, true): HIP-632 on the native branch
@@ -876,14 +876,14 @@ refuses a token and a mandate wallet by name (no address entry left, Q6) and sti
 **Depends on:** T14. Beside T15, T17.
 
 **Files:** `scaas-node/src/mesh/{digest,accept,envelope}.rs`, `tests/mesh_vectors.rs`, `tests/vectors/mesh-envelope-v1.2.json`
-(regenerated by `cargo test --test mesh_vectors -- --ignored regenerate`; the version per NODE-MESH-09's own rule, open item 3).
+(regenerated by `cargo test --test mesh_vectors -- --ignored regenerate`; the version per NODE-MESH-0009's own rule, open item 3).
 
 **Interfaces:** the EVM and Hedera token body `evm.ua_meta_tx` (the UA structs, camelCase named fields), intent id the UA digest;
 the mandate wallets' body is the UA structs too (Q6), `SmartKeyAccount` keeps the address body; native subjects with today's `sig_kind`s over the UA digest; a derived `from` refused by name
 (MD-10).
 
 - [ ] **Step 1: Failing tests:** every regenerated KAT case through `accept()`; `a_token_address_body_is_refused_by_name`;
-      `an_account_address_body_still_accepted`; `a_mandate_wallet_ua_body_accepted`; `intent_id_is_the_ua_digest`; `unbound_fields_carry_zero` (NODE-LANE-10);
+      `an_account_address_body_still_accepted`; `a_mandate_wallet_ua_body_accepted`; `intent_id_is_the_ua_digest`; `unbound_fields_carry_zero` (NODE-LANE-0010);
       `a_derived_from_is_refused_by_name`.
 - [ ] **Step 2:** FAIL. **Step 3: Implement**, regenerate the KAT. **Step 4:** PASS.
 - [ ] **Step 5: Mutants:** intent id over the address struct; the zero rule for unbound fields dropped; the old body accepted.
@@ -1173,7 +1173,7 @@ roll-over untouched. `ZetherLib` unchanged.
 - [ ] **Step 5: Mutants:** moderated on `_poolMove`; `from` with code accepted; `target` out of a `UA<Op>` digest; a router row on
       the token domain.
 - [ ] **Step 6:** Commit `ua-mtx-merge T32: MODERATE and the eight router control ops`.
-      **Owner 2026-11-05 (CTR-GOV-20):** the transfer power is `operatorTransfer` on bit 22 `OPERATOR_TRANSFER` (any holder,
+      **Owner 2026-11-05 (CTR-GOV-0020):** the transfer power is `operatorTransfer` on bit 22 `OPERATOR_TRANSFER` (any holder,
       kinds 8–13 only, router op `mtxOperatorTransfer`), in place of `moderatedTransfer` on bit 21; bit 21 gets no body.
 
 **Pins, old → new:** router typehashes (+8); `selector_audit.json`; router size and CREATE2 address. **Gates:** whole `forge
@@ -1224,7 +1224,7 @@ relaxation `commit` rows), the forge writer of `regulated_kat.json`, `clients/cl
 
 **Interfaces:** spec §7: kinds 8–13 on their base kind's rows, equality both directions per kind; 8 `gov_router` rows; named
 decode of the §3.1 errors and `NotProposer` as refusals, never `dead` while a tx may land; topics and alerts (`OrderRecorded`,
-`RelaxProposed`, `AccountFrozen`, `Paused`); the NODE-DEX-11 pre-check; a market with a regulated leg halts on `Paused` and
+`RelaxProposed`, `AccountFrozen`, `Paused`); the NODE-DEX-0011 pre-check; a market with a regulated leg halts on `Paused` and
 reopens on `Unpaused` or at `pausedUntil`; `TokenPaused` never grief-scored.
 
 - [ ] **Step 1: Failing tests:** `regulated_kinds_rows_equal_contract_{8..13}` (both directions), `router_control_rows`,
@@ -1264,12 +1264,12 @@ test --match-path 'test/{ua,pqz,as/confidential}/*'` at the four sets (one run p
 positive control first, one change at a time; mutants one at a time on a clean tree, logged `mutant | test that went red | rc`;
 heavy runs through `scripts/capped`, foreground. Legacy copies (MD-4) are the first commit of each task that replaces a body.
 
-### Task T36a: PQZ op 1 memo in op 7's encoding (owner 2026-11-06, CTR-PQZ-23 Change)
+### Task T36a: PQZ op 1 memo in op 7's encoding (owner 2026-11-06, CTR-PQZ-0023 Change)
 
 **Depends on:** T36. **Estimate:** 0.5. **Why:** op 1's memo (57 B, `SEALED = 41`) and op 7's (`18 + 40·M`, M byte, keystream
 label `"PQZ/memo/ks/v1"`) were two encodings, and pqz-core builds only op 7's; the owner made op 1 use op 7's encoding with
 M = 1 and approved both labels. **Files:** `src/pqz/PqzCore.sol` (`SEALED` 41 → 42, i.e. `2 + 40·1`), its tests, the PQZ docs
-(`pq-zero-knowledge.md` CTR-PQZ-23 text), any op 1 memo vector row or `e2e.py` builder. No statement, relation or
+(`pq-zero-knowledge.md` CTR-PQZ-0023 text), any op 1 memo vector row or `e2e.py` builder. No statement, relation or
 `proofSystemId` change (`memoHash` is a header word). - [ ] Red: an op 1 HASH transfer with a 42-byte sealed memo is
 refused today; green after; a 41-byte one refused after. **Mutants:** the old length kept; op 7's length rule applied with
 M = 0. **Gates:** whole `forge test`, the four sets on `test/{ua,pqz,as/confidential}`, size gate. **Commit:** `ua-mtx-merge
@@ -1509,7 +1509,7 @@ Items, each with a failing test first where it is code:
 3. **`e2e.py --zero-dep` still deploys `PqzKeyVerifier`** for the registration proofs: the zero-dependency release must run with no
    PQ verifier on the chain (OFFCHAIN accepts unproven keys its verifier checks): drop the deploy there and register the keys
    unproven; a failing run first.
-4. **ARCH-POS-15:** `scaas-pqz-verifier` takes a list of RPC endpoints (failover; the majority option for its reads).
+4. **ARCH-POS-0015:** `scaas-pqz-verifier` takes a list of RPC endpoints (failover; the majority option for its reads).
 5. `NotProposer` before the owner check on a confirm tells a stranger who the proposer is: no change, `pqzProposer` is a public
    view (controller 2026-11-08).
 6. **A k-of-n `msig` verifier (owner 2026-11-08):** the requester gathers the member signatures: the node's `/v1/pqz-verdict` fetch
@@ -1674,9 +1674,9 @@ the probe signature; logs every signature.
 
 **Depends on:** T44–T49 for BUILT tags (drafts beside them). **Estimate:** 1. Lands inside T19's commit.
 
-**Files:** the spec's §10 Change lines and §13 entries (CTR-PQZ-27…30, NODE-JOB-22; `docs_check.py` confirms they are next-free) in
-`docs/decisions.md`; `pq-zero-knowledge.md` §1, §9 (CTR-PQZ-01, -10, -11 Changes), §12 (the verifier threat row), §14;
-`accounts.md` CTR-UA-16's Change; `docs/networks/evm.md`; `integration.md` (the off-chain disclosure check and the audit replay at
+**Files:** the spec's §10 Change lines and §13 entries (CTR-PQZ-0027…0030, NODE-JOB-0022; `docs_check.py` confirms they are next-free) in
+`docs/decisions.md`; `pq-zero-knowledge.md` §1, §9 (CTR-PQZ-0001, -0010, -0011 Changes), §12 (the verifier threat row), §14;
+`accounts.md` CTR-UA-0016's Change; `docs/networks/evm.md`; `integration.md` (the off-chain disclosure check and the audit replay at
 the exact transaction position); `docs/node/job-api.md`, `ops.md` (the PQZ verifier (off-chain) as a separate trust role, the shield
 switch), `indexer-feeds.md`; the operator note's OFFCHAIN-mode rows.
 
@@ -1839,7 +1839,7 @@ error, never `dead`; the `PqzVerdictMismatch` arm lands in T47); the indexer's v
 **Depends on:** T51–T56 for BUILT tags (drafts beside them). **Estimate:** 1. Lands inside T19's commit.
 
 **Files:** spec §9's docs; the spec's §10 Change lines (R2's Change line on the owner ruling R-cross-set included) and §12 entries
-(CTR-UA-41, CTR-PQZ-31, CTR-PQZ-32, NODE-JOB-23, CLI-SGN-48: CLI-SGN-43 to CLI-SGN-47 are `ua-rs-sign`'s, controller 2026-11-08; `docs_check.py` confirms they are next-free) in `docs/decisions.md`;
+(CTR-UA-0041, CTR-PQZ-0031, CTR-PQZ-0032, NODE-JOB-0023, CLI-SGN-0048: CLI-SGN-0043 to CLI-SGN-0047 are `ua-rs-sign`'s, controller 2026-11-08; `docs_check.py` confirms they are next-free) in `docs/decisions.md`;
 the operator note's rotation runbook.
 
 - [ ] **Step 1:** Write each change; figures quoted from T51–T56 logs; BUILT only where code and tests exist.
@@ -2009,7 +2009,7 @@ moved in T59–T61.
 `TokenConfig` encoder; ignored, anvil); `docs/node/` drafts for T66.
 
 **Interfaces:** spec §10: `own_tag` a named field of the PQZ debit jobs, old shapes refused by name (never `dead`); the
-`UASetProofStore` row and `mtxSetProofStore` selector, allow-lists equal to the contract's both directions; NODE-JOB-24: at submit
+`UASetProofStore` row and `mtxSetProofStore` selector, allow-lists equal to the contract's both directions; NODE-JOB-0024: at submit
 the lane reads `proofStore()`, estimates regular + state for the job's form, and refuses above its cap
 with `PROOF_STORE_OVER_LANE_CAP`, never `dead` while the job may land; the indexer derives `ProofStoreSet` and raises it as an
 alert; no `PqzDebitProof` data indexed, no archive.
@@ -2062,8 +2062,8 @@ client library); `smartcontracts/evm/runs/<date>-ua-mtx-merge-proofpath-e2e/` (p
 
 **Files:** spec §12's files, including the table of unsupported combinations from T60's matrix (refused by the wizard, O13), the MPC quorum's dependence on
 history (spec §9.6) and SSTORE2's drop (spec Appendix A, a one-line note); its five `decisions.md` entries
-(CTR-PQZ-33, CTR-PQZ-34, CTR-PQZ-35, CTR-GOV-22, NODE-JOB-24; `docs_check.py` confirms they are next-free) and Change lines (the plan
-5h deletion entries, CTR-PQZ-07, CTR-PQZ-23 with the HASH `memoHash` preimage, CTR-PQZ-12 for O11's pin; the state
+(CTR-PQZ-0033, CTR-PQZ-0034, CTR-PQZ-0035, CTR-GOV-0022, NODE-JOB-0024; `docs_check.py` confirms they are next-free) and Change lines (the plan
+5h deletion entries, CTR-PQZ-0007, CTR-PQZ-0023 with the HASH `memoHash` preimage, CTR-PQZ-0012 for O11's pin; the state
 spec §5.5 note); the operator note's `own_tag` and `PROOF_STORE_OVER_LANE_CAP` rows; a dated status line in the research note.
 
 - [ ] **Step 1:** Write each change; figures quoted from T58–T65 logs; BUILT only where code and tests exist.
@@ -2112,7 +2112,7 @@ MtxPipelineLib.sol` (`metaPayId`, `_payMeta`), `src/metatx/MetaTokenBase.sol` an
 receiver-fee forms, the direct `payWithFee` forms), the records namespace and views, `IMetaTokenV2`; the layout pin
 (`test/v2/layout/`), typehash pins, gas pins old → new; `scaas-node` (`typed.rs`, `guard.rs`, `indexer.rs`, `submit.rs`: the
 `pay_no` field as 32 bytes); `clients/clientkeys` (the builder, UUIDv7 → `bytes32`, display); `smartcontracts/vectors/` (the
-`paymeta` rows regenerated by their generator; a records row); docs drafts for T19 (CTR-MTX-26, the O15 Change line, a
+`paymeta` rows regenerated by their generator; a records row); docs drafts for T19 (CTR-MTX-0026, the O15 Change line, a
 `decisions.md` entry, the operator note: `pay_no` changes type).
 - [ ] Red first: the commitment row at the v3 tag, a record written per pay entry form with the net amount, `save = false`
       writes nothing, `save = true` with `payNo = 0` refused, two payments of one `payNo` to two `to`, paging, `amount >= 2^192` reverts, a confidential pay writes nothing.
@@ -2138,7 +2138,7 @@ test naming them), `script/DeployBase.sol`, the size baseline key, the node (`sc
 spec). **Unchanged:** the token entry `mtxRelayFee`, `UARelayFee`, `RelayFeePaid`, `relayRef`, the tag `scaas.relayfee`, the
 errors `RelayFeeShape`, `RelayTargetNoCode`, `NotRouter`, and the other families' module names (`relay-fee`, `relayfee`).
 **Not touched (records):** `legacy/`, `runs/`, `broadcast/`, `docs/history/`, `docs/research/`, older specs and plans. A pure
-rename: no legacy copy; a `decisions.md` Change line under CTR-MTX-27 names the old and the new names.
+rename: no legacy copy; a `decisions.md` Change line under CTR-MTX-0027 names the old and the new names.
 
 - [ ] **Step 1:** The rename; the CREATE2 addresses of the router and the executor move (bytecode metadata): every pin and
       vector that holds them regenerated by its generator (a `UARelayFee` digest signed for the router changes with it), old →
@@ -2171,16 +2171,16 @@ rebalance must be measured after every PQZ contract change:
 
 1. **`requirePortable`** (UA-7 O1, spec `2026-10-25-ua7-pq-e2e-sessions.md` on branch `ua7-research`; UA-7 plan T3): the registry's
    portable check view, used by `PqChat`.
-2. **An `msig` has no KEM key** (CTR-UA-32, owner 2026-11-05, confirmed 2026-11-07; MD-11 option (c) of the `ua-rs-sign` plan): the
+2. **An `msig` has no KEM key** (CTR-UA-0032, owner 2026-11-05, confirmed 2026-11-07; MD-11 option (c) of the `ua-rs-sign` plan): the
    registry refuses a KEM record for an `msig`; in the same step `clients/clientkeys/src/ua.js`, `e2e.py` `msig_ua`, the
    `portable.json` `msig-pq` / `kemRecords` rows and the ua-c, ua-cxx, ua-qt, ua-dart-frb vector tests move to refusal rows
    (`ua-rs` `ua8.rs` on `ua-rs-sign`: list what it needs). Senders seal to each accepted member's own KEM key.
 3. **The `UARegistryLib` <-> `UARegistry` rebalance** (was in 3c; 3g's R4: if both still miss 57 M, 60 M is accepted).
 4. **Review every library and fit every deployed contract in 60 M** (owner 2026-11-07, below).
-5. **Review `popSlotsOf` and the `pop` slot bitmap again** (owner 2026-11-08; declined 2026-11-03 in the `msig-nested` round, CTR-UA-33 A /
-   CTR-UA-37): on EVM an `msig` record keeps only hashes (`popOf` = `keccak256(pop)`, `memberSigHashOf(ua, index)`,
-   `memberAccepted`), the bytes only in `UAMemberSig` logs (node keeper NODE-IDX-08), so state alone cannot tell which slots signed
-   the `pop` at `register` and which accepted later; a copier (CTR-UA-31) rebuilds that set from logs. The option: one word per `msig`
+5. **Review `popSlotsOf` and the `pop` slot bitmap again** (owner 2026-11-08; declined 2026-11-03 in the `msig-nested` round, CTR-UA-0033 A /
+   CTR-UA-0037): on EVM an `msig` record keeps only hashes (`popOf` = `keccak256(pop)`, `memberSigHashOf(ua, index)`,
+   `memberAccepted`), the bytes only in `UAMemberSig` logs (node keeper NODE-IDX-0008), so state alone cannot tell which slots signed
+   the `pop` at `register` and which accepted later; a copier (CTR-UA-0031) rebuilds that set from logs. The option: one word per `msig`
    (a bitmap of the `pop` slots, written at `register`) and a typed view `popSlotsOf(ua) → (uint16[] index, bytes32[] hash)`;
    `popOf` unchanged. Weigh with part 3: the registry pair has about 0.9–1.6 KB of room under 60 M (library study), and the word is
    one more state slot per `msig` `register`. **Owner 2026-11-08: build it.** The same rule on every family: Soroban's registry
@@ -2219,7 +2219,7 @@ module is security-relevant).
       `nonReentrant`, `LinkClosure` pins); reviewed before building.
 - [ ] **Step 3: Build** them; target every deployed contract within 60 M **with margin**; remove every temporary
       `_above64KiB` pin of the window; `size-baseline.json` and the size gate's stop line old -> new with the reason; a `decisions.md`
-      entry (CTR-GOV-19's ceiling).
+      entry (CTR-GOV-0019's ceiling).
 - [ ] **Step 4:** whole `forge test`, the four PQZ sets, size gate, gas pins old -> new, deploy-gas table for every contract against
       60 M, mutants of each split.
 - [ ] **Step 5: the full deploy on the SCaaS testnet (owner 2026-11-09: deploying on the SCaaS testnet is the better choice; replaces
@@ -2250,7 +2250,7 @@ module is security-relevant).
 [`2026-10-25-ua7-pq-e2e-sessions.md`](../specs/2026-10-25-ua7-pq-e2e-sessions.md) version 2 (owner 2026-11-04, P1–P32, D1–D22),
 spec [`2026-11-07-pqchat-public-topics.md`](../specs/2026-11-07-pqchat-public-topics.md) (D18–D22, Q1–Q2 answered; tasks PC0,
 PT1–PT8; PF1 dropped), plan [`2026-11-04-ua7-pqchat.md`](2026-11-04-ua7-pqchat.md) (its T4–T10, T15 contract half, T21),
-[CTR-CHAT-01](../../decisions.md#CTR-CHAT-01). **Depends on:** T66b (`cd48e32b`; `requirePortable` from T66a, the generic
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md). **Depends on:** T66b (`cd48e32b`; `requirePortable` from T66a, the generic
 catalogue from T70, `ChainEnv` from T71–T72, `RelayFeeRouter` from T82). **Before:** T19, T21–T23. **Owner 2026-11-05:**
 `PqChat` lands before the EVM freeze, so the main audit covers it. Commits `ua-mtx-merge 3c T8x: …`.
 
@@ -2267,12 +2267,12 @@ what `ua-rs` needs goes in the 3c report.
 rule, in the component doc):
 
 - **3C-D1 — chain values from `ChainEnv`.** The registry, `chain_uid` and the code-size limit are the clone's `ChainEnv`
-  (CTR-TOK-29 as built: `ChainEnvCode`, the limit `params[0]`), as the public-topics spec §11 says ("not immutables of the
+  (CTR-TOK-0029 as built: `ChainEnvCode`, the limit `params[0]`), as the public-topics spec §11 says ("not immutables of the
   release"); the UA-7 plan's T8 wording (release immutables) is superseded by it. `validateEnv` refuses `chainUid` 0, registry 0,
   no `params[0]`, and `params[0] < 24,576` (EIP-170, the smallest EVM code limit; a wrap blob needs 1,689 B).
 - **3C-D2 — `storeMessage` stays in `PqChat`.** P27, P29 and P32 name a chain store as an instance the chain's factory lists as
   class 3; a chain without the factory has no instance either way, so a store split into a second kind buys nothing there.
-  `storeMessage` reads no registry and no epoch. If the release passes the 33,594 B margin line (57 M asked), CTR-TOK-30's
+  `storeMessage` reads no registry and no epoch. If the release passes the 33,594 B margin line (57 M asked), CTR-TOK-0030's
   body-module rule applies (a `DELEGATECALL` module of `PqChat` pinned in the class env's `libs`), not a second kind.
 - **3C-D3 — blobs.** A signed record is stored as `abi.encode(record, sigHash)`, `sigHash = keccak256(abi.encode(UASig))`
   (D11 and P39 for every signed record); a record larger than one blob is chained, each blob led by a flag byte (0 last; 1,
@@ -2293,7 +2293,7 @@ rule, in the component doc):
   has left the parent epoch; `keyId` and `via` may change; its author is a member of the parent. Anything else is a
   membership change, authored by an admin of the parent.
 - **3C-D8 — leave and paging.** A leave is a flag (`leftIn`), its nonce in the epoch scope; a repeated leave is accepted and
-  changes nothing more. Paged views answer `(ids, total)` as the factory's index does (CTR-TOK-27): `count = 0` is the count
+  changes nothing more. Paged views answer `(ids, total)` as the factory's index does (CTR-TOK-0027): `count = 0` is the count
   view of P42.
 - **3C-D9 — client byte choices in the vectors.** Padding's length prefix is 4 bytes big-endian (§6.5); a call key's `callId`
   is 32 bytes and `callEpoch` 4 bytes big-endian (P22). The SFrame KID rows wait for the owner (`S` is not stated, P22); the
@@ -2307,11 +2307,11 @@ rule, in the component doc):
 | T87 | `postMessage`, `storeMessage`, `storedRange` (UA-7 T7, D15; owner 2026-11-10) | `PqChat.sol`, `test/pqchat/PqChatMessages.t.sol` | member posts; non-member, incomplete epoch refused; the same counter on another device accepted, same device refused; nonce 5 before 4; the blob holds the record and `keccak256(sig)`, the event's bytes hash to it; the vector message id; a stranger's `storeMessage` stored, `storedAt` = the vector payload, `v ≠ 1` and an oversize `env` refused (`PqChatShape`); `storedRange` across a page boundary, past the end empty, the limit clamped, each element `storedAt`'s | forge `test/pqchat` | device dimension, membership check, sig-hash write, the stored list key; a page past the end not empty, the clamp dropped, an off-by-one at the boundary | 1 |
 | T88 | Public topics (PT2: tests 1–4, 6–10 of the topics spec §8) | `PqChat.sol`, `PqChatTypes.sol`, `IPqChat.sol`, `test/pqchat/PqTopics.t.sol` | as the topics spec §8 lists | forge `test/pqchat` | §8's writer, `openReplies`, parent-topic, depth, edit-author, version, `seq`, `ref` shape, scope's `topicId`, list key, `byAuthor` on edits | 2.5 |
 | T89 | Votes (PT3: test 5) | same | §8 test 5 | forge `test/pqchat` | old-count decrement, value range | 0.5 |
-| T90 | Size, deploy gas, gas rows (UA-7 T9, PT4) | `test/pqchat/PqChatGas.t.sol` (`--isolate`), `size-baseline.json` (new row) | rows asserted against new pins: wraps, 2 / 10 / 20-member epochs, a 1 KiB message and a 1,024-B `storeMessage` per signer cost (stand-in verifier with each kind's measured cap), the topic writes of §6; runtime and deploy gas against 60 M asked (margin line 33,594 B); CTR-TOK-30 split if it misses | forge `--isolate`; size gate | — | 1 |
+| T90 | Size, deploy gas, gas rows (UA-7 T9, PT4) | `test/pqchat/PqChatGas.t.sol` (`--isolate`), `size-baseline.json` (new row) | rows asserted against new pins: wraps, 2 / 10 / 20-member epochs, a 1 KiB message and a 1,024-B `storeMessage` per signer cost (stand-in verifier with each kind's measured cap), the topic writes of §6; runtime and deploy gas against 60 M asked (margin line 33,594 B); CTR-TOK-0030 split if it misses | forge `--isolate`; size gate | — | 1 |
 | T91 | Mutants (UA-7 T5–T7, PT5) | `runs/2026-11-10-ua-mtx-merge-3c/mutants.txt` (summary committed, logs ignored) | each mutant alone on a clean tree, `mutant \| red tests \| rc`, file restored byte-equal | forge `test/pqchat` | every row above | 1 |
 | T92 | The release on the factory and one instance (UA-7 T8, PC0) — **after the controller's word** | `script/DeployBase.s.sol` (`publishClassEnv(3, 0, …)`, `deployImplementation(ReleaseId(3, 0, 1), …)`, `setClassKindEnabled(3, 0, true)`, one `createInstance`), deploy JSON key, `test/pqchat/PqChatDeploy.t.sol` | release checks through the real factory; two instances independent; `contractsPage(3, …)` after a creation | forge `test/pqchat`, the deploy script's forge test | `initialize` without the factory check, `factoryInfo()` with a wrong class | 0.5 |
 | T93 | Node rows (UA-7 T10, PT6) | `scaas-node/src/{typed,guard,abi}.rs`, `docs/node/job-api.md` call table | the twelve rows equal the release's entries both directions; a target not listed by the factory as class 3 (or version 0) refused `CALL_TARGET_REFUSED`; an unknown `PqChat` selector refused; a hex bundle refused (`HEX_ARGS_REFUSED`); job shapes with named fields; the unsigned `storeMessage` and `addWraps` relayed only through `RelayFeeRouter` or the lane policy (P17) | node call-table and job tests (capped), clippy `-D warnings` | a row missing on one side, the class check | 1.5 |
-| T94 | Docs (UA-7 T15 contract half, PT8) | `docs/contracts/pqchat.md` (new; CTR-CHAT-01's anchor moves there with a Change), `docs/contracts/` factory row for class 3; the rest drafted in `scratchpad/2026-11-10-ua-mtx-merge-3c-docs-draft.md` for T19 | — | `docs_check.py check` | — | 1 |
+| T94 | Docs (UA-7 T15 contract half, PT8) | `docs/contracts/pqchat.md` (new; CTR-CHAT-0001's anchor moves there with a Change), `docs/contracts/` factory row for class 3; the rest drafted in `scratchpad/2026-11-10-ua-mtx-merge-3c-docs-draft.md` for T19 | — | `docs_check.py check` | — | 1 |
 | T96 | Recovery from state alone (owner 2026-11-10; spec P47) | `PqChat.sol`, `IPqChat.sol`, `test/pqchat/PqChatRecovery.t.sol` | `sessionsOf` / `sessionCount`: every member at create, added members only on rekey, a removed member's entry kept, paging, the end, the clamp; `epochsOf` / `epochCount`: the home list equals the `childOf` chain, no incomplete or losing child, the replica's completion order, paging and the clamp; `latestEpoch` the last entry | forge `test/pqchat` | an entry for a kept member on rekey; an incomplete or a losing child appended; a page past the end not empty | 0.5 |
 | T95 | **On-chain matrix (owner 2026-11-10)**, last: every external entry of `PqChat` called at least once on a real node, direct and relayed where the spec allows — `createSession` whole and in chunks, `addWraps`, `rekey`, `leave`, `childOf` and the home-instance slot, `postMessage`, `storeMessage` and its readers, the topic entries and votes, the factory's `createInstance` for class 3; the unsigned `storeMessage` and `addWraps` relayed through `RelayFeeRouter`; key negatives with their named errors (the P9 removal attack, a second complete child at home, a nonce reuse). First on a local copy of the chain, then on the SCaaS testnet (7622) through its RPC only (no container, config or port of the live stack touched; the key only through `SCAAS_TESTNET_MNEMONIC_FILE`, never printed or written); every transaction ≤ 60 M asked and within the chain's limits | the Step 5b framework `script/onchain/` and `coverage.py` (PqChat's slot in `coverage.json`, no fork of the framework); a runs note `runs/2026-11-10-ua-mtx-merge-3c-onchain/` (entries covered / total, tx hashes, gas, status, every entry not run with its reason; no key, no absolute path) | each entry's receipt status and its state read back through the views; each negative's revert data decoded to its named error | the local copy, then 7622 | — | 1.5 |
 | T105 | Content types (owner 2026-11-10; UA-7 §6.4.1, P49), **follow-up, not built now** | `clients/clientkeys/src/pqchat.js` (encode, decode), `scripts/pqchat-vectors.mjs`, `test/pqchat.test.js`; content rows in `smartcontracts/vectors/pqchat/` from the generator; then the `ua-rs` round reads the same rows | every type of the table round-trips byte-equal; an unknown field ignored; an unknown `type`, a missing `type`, a bound broken by one byte and a non-canonical form each `unsupported`, beside a valid control; a `file`'s `sha256` and `ctSha256` mismatch refused | clientkeys `npm test` | the bounds, the `messageId` target, the default `text/plain` | 1.5 |
@@ -2439,12 +2439,12 @@ errors `ClassReserved`, `ReleaseUnknown`, `ReleaseAlreadyRegistered`, `ReleaseDe
 
 **Depends on:** T67, T70, T68 for BUILT tags (drafts beside them). **Estimate:** 1. Lands inside T19's commit.
 
-**Files:** `docs/contracts/token-wrappers.md` §6.1 (the new rule, proposed CTR-TOK-27, with the spec's §2; the CTR-TOK-25
-registry views bullet), `docs/contracts/dex.md` (CTR-DEX-24's Registry bullet: the record), `docs/node/indexer-feeds.md` (one
-PLANNED line: the state is authoritative, a mirror is a cache); `docs/contracts/token-wrappers.md` the proposed CTR-TOK-28
+**Files:** `docs/contracts/token-wrappers.md` §6.1 (the new rule, proposed CTR-TOK-0027, with the spec's §2; the CTR-TOK-0025
+registry views bullet), `docs/contracts/dex.md` (CTR-DEX-0024's Registry bullet: the record), `docs/node/indexer-feeds.md` (one
+PLANNED line: the state is authoritative, a mirror is a cache); `docs/contracts/token-wrappers.md` the proposed CTR-TOK-0028
 (the class table, the generic path, spec §8.5's two lists); `docs/node/job-api.md` (one PLANNED line: the `factory_class`
-guard rule, spec §8.6); `docs/decisions.md` (the CTR-TOK-27 and CTR-TOK-28 entries with the owner's words of 2026-11-07, the
-§6 rulings and the §8.11 answers, Change lines on CTR-TOK-25 and CTR-DEX-24; `docs_check.py` confirms the ids are
+guard rule, spec §8.6); `docs/decisions.md` (the CTR-TOK-0027 and CTR-TOK-0028 entries with the owner's words of 2026-11-07, the
+§6 rulings and the §8.11 answers, Change lines on CTR-TOK-0025 and CTR-DEX-0024; `docs_check.py` confirms the ids are
 next-free); the spec's status line.
 
 - [ ] **Step 1:** Write each change; figures quoted from T67, T70 and T68 logs; BUILT only where code and tests exist.
@@ -2455,31 +2455,31 @@ next-free); the spec's status line.
 **Depends on:** T1–T18, T24–T36, T37–T43, T44–T50, T51–T57, T67–T70 and T58–T66 for BUILT tags (drafts beside T14–T18, T24–T36, T37–T43, T44–T50, T51–T57, T67–T70 and T58–T66). **Estimate:** +0.5 for group 3e; group 3f's share is T50 (1), group 3g's is T57 (1), the factory index's is T69 (1) and group 3h's is T66 (1), committed here.
 
 **Files, each rule rewritten once, linked elsewhere:**
-- `docs/contracts/metatx.md` (CTR-MTX-01, -05, -06, -09, -11, -12, -14, -15, -17, -18, -21, -22, -23, -24, -26, -27, -28, -29), `accounts.md`
-  (CTR-UA-19, -26, -27), `dex.md` (CTR-DEX-13, -15, -25, -26), `zether.md` (CTR-ZTH-06, -34, -51, entry names), `pq-zero-knowledge.md`
-  (CTR-PQZ-21, entry names), `token-wrappers.md` (CTR-TOK-20; the router entries), `settlement.md`, `tender.md` (CTR-TND-01, R33: spec
-  text only, no tender contract is built), `asset-suite.md` (CTR-AS-13, R34: spec text only), `mandates.md` (Q6 changed: CTR-ACC-12 in
-  the merged form, CTR-ACC-06 / -07's entry table, §1.1 the auto-pay path on the named UA entries, the status line; MD-11),
-  `contracts/README.md`; `accounts.md`'s CTR-UA-27 `MandateWallet` row (owner, delegate, payee U through the merged entries).
-- `docs/networks/README.md` (NET-ALL-26, -28 with the one-rule sentence and the EVM alias, -84 the question row), `evm.md` (NET-EVM-06
-  per Q4, the `ua_metatx` relay rows), `hedera.md` (§2 Payload, the DEX row, NET-HED-03's `HederaMandateWallet`); the other network docs only where they cite the EVM struct.
+- `docs/contracts/metatx.md` (CTR-MTX-0001, -0005, -0006, -0009, -0011, -0012, -0014, -0015, -0017, -0018, -0021, -0022, -0023, -0024, -0026, -0027, -0028, -0029), `accounts.md`
+  (CTR-UA-0019, -0026, -0027), `dex.md` (CTR-DEX-0013, -0015, -0025, -0026), `zether.md` (CTR-ZTH-0006, -0034, -0051, entry names), `pq-zero-knowledge.md`
+  (CTR-PQZ-0021, entry names), `token-wrappers.md` (CTR-TOK-0020; the router entries), `settlement.md`, `tender.md` (CTR-TND-0001, R33: spec
+  text only, no tender contract is built), `asset-suite.md` (CTR-AS-0013, R34: spec text only), `mandates.md` (Q6 changed: CTR-ACC-0012 in
+  the merged form, CTR-ACC-0006 / -0007's entry table, §1.1 the auto-pay path on the named UA entries, the status line; MD-11),
+  `contracts/README.md`; `accounts.md`'s CTR-UA-0027 `MandateWallet` row (owner, delegate, payee U through the merged entries).
+- `docs/networks/README.md` (NET-ALL-0026, -0028 with the one-rule sentence and the EVM alias, -84 the question row), `evm.md` (NET-EVM-0006
+  per Q4, the `ua_metatx` relay rows), `hedera.md` (§2 Payload, the DEX row, NET-HED-0003's `HederaMandateWallet`); the other network docs only where they cite the EVM struct.
 - `docs/node/job-api.md` (job shape, step 7a, the error table R43, the call table, the mandate wallet's named entries), `gateway.md` (the three doors BUILT with code and
-  tests), `mesh.md` (NODE-MESH-08, -09, -16), `submit-lanes.md`, `dex-venue.md`, `indexer-feeds.md`, `sponsorship.md`, `ops.md`.
+  tests), `mesh.md` (NODE-MESH-0008, -0009, -0016), `submit-lanes.md`, `dex-venue.md`, `indexer-feeds.md`, `sponsorship.md`, `ops.md`.
 - `docs/clients/signers-clientkeys.md` (the mandate ops, Q6), `app.md`, `ua-libraries.md` (the id display); `docs/architecture.md`, `docs/integration.md` and
   the integration example doc; `assets/settlement-kinds.svg`, `assets/token-tree.svg`; `README.md`; `AGENTS.md` only if a line names
   a merged form.
-- `docs/decisions.md`: CTR-MTX-30 to BUILT with commits (its Q6 Change too); a Change line on every rule R1–R47 rewrote, with its
-  commit; CTR-ACC-12 and CTR-UA-27 to BUILT; CTR-ACC-05 / CTR-ACC-06 for the flat builders (MD-11 (a)); MD-1 to MD-11;
+- `docs/decisions.md`: CTR-MTX-0030 to BUILT with commits (its Q6 Change too); a Change line on every rule R1–R47 rewrote, with its
+  commit; CTR-ACC-0012 and CTR-UA-0027 to BUILT; CTR-ACC-0005 / CTR-ACC-0006 for the flat builders (MD-11 (a)); MD-1 to MD-11;
   `normative:` of each moved rule pointing at its component doc; the size outcome (Q3) and, if a gap remains, the TODO line.
-- **Regulated kinds (T24–T36):** `asset-suite.md` §2 to BUILT (CTR-AS-02…09, -16, -17 with commits), `token-wrappers.md` (kinds
+- **Regulated kinds (T24–T36):** `asset-suite.md` §2 to BUILT (CTR-AS-0002…0009, -0016, -0017 with commits), `token-wrappers.md` (kinds
   8–13, `TokenConfig.reg`), `zether.md` and `pq-zero-knowledge.md` (the confidential sites, apart), `docs/node/dex-venue.md` (the
-  pause halt); `docs/decisions.md`: CTR-GOV-03, -08, -09, -13, -16, -17, -18 to BUILT with commits, the CTR-AS-03 Change
+  pause halt); `docs/decisions.md`: CTR-GOV-0003, -0008, -0009, -0013, -0016, -0017, -0018 to BUILT with commits, the CTR-AS-0003 Change
   (owner 2026-11-05) to BUILT, an entry per rule RK-1…RK-11 of the spec's §13; the operator note carries the spec's §3.6 runbook.
 - **Pay meta and tax (T37–T43, +0.5):** the doc changes of the 3e spec §9 (`architecture.md` §10 and the four-condition test to a
-  recommendation; `metatx.md` CTR-MTX-01, -03, -04, -06, -09, -10, -11, -26, -27; `accounts.md`, `mandates.md`, `asset-suite.md`
+  recommendation; `metatx.md` CTR-MTX-0001, -0003, -0004, -0006, -0009, -0010, -0011, -0026, -0027; `accounts.md`, `mandates.md`, `asset-suite.md`
   §2, `integration.md` with the taxed reconciliation formula, `docs/node/`, `docs/clients/`); `decisions.md`: the Change lines of
-  the spec's §10 and its rules PT-1…PT-7 (CTR-MTX-31, the CTR-MTX-26 / -27 Changes, CTR-AS-18, CTR-AS-19, CTR-GOV-21,
-  ARCH-POS-13), ARCH-POS-04's wording; the operator note's pay, relay-fee and tax rows.
+  the spec's §10 and its rules PT-1…PT-7 (CTR-MTX-0031, the CTR-MTX-0026 / -0027 Changes, CTR-AS-0018, CTR-AS-0019, CTR-GOV-0021,
+  ARCH-POS-0013), ARCH-POS-0004's wording; the operator note's pay, relay-fee and tax rows.
 - **Operator note** (in `docs/node/ops.md` and the release notes section of `job-api.md`): EVM clients of the address token forms move
   to `ua_metatx`; the gateway doors; the public DEX API takes `UATradeOrder` and the UA cancel forms; the mesh body; a derived cancel
   signs the named purpose (MD-5); mandate wallets: new ids, `ua_metatx` jobs, the flat builders gone (Q6, MD-11); an old shape is refused by name, never silently `dead`; new router and `MtxRelayFee` addresses.
@@ -2488,7 +2488,7 @@ next-free); the spec's status line.
 - [ ] **Step 1:** Write each change; figures quoted from T0–T18 logs; status tags BUILT only where code and tests exist.
 - [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 scripts/docs_check.py check && python3 scripts/docs_check.py paths`:
       rc 0, read directly; `docs_check.py resolve` on each moved id.
-- [ ] **Step 3:** Commit `ua-mtx-merge T19: docs, CTR-MTX-30 BUILT, Change lines, operator note`.
+- [ ] **Step 3:** Commit `ua-mtx-merge T19: docs, CTR-MTX-0030 BUILT, Change lines, operator note`.
 
 ### Task T20: the real-wallet display test (Q5, owner-assisted)
 
@@ -2563,7 +2563,7 @@ outside the repo).
 - [ ] **Step 1: Report** to the controller: commits per task; T0's table and the owner's Q3 choice; sizes and deploy gas against
       60 M and 70 M (old → new); whether `WrappedPqzToken` left `_above64KiB`; the regulated releases 8–13 (sizes, deploy gas, the TODO gap line, Q7); R41's figures; the gate summary; the review verdicts
       and the fix wave; T20's findings; what stays open (the 60 M gap if any, recorded in TODO; MD-10).
-- [ ] **Step 2: The PR**, on the owner's go: `ua-mtx-merge` into `main` by PR (`main` is PR-only), carrying **the spec, CTR-MTX-30 and
+- [ ] **Step 2: The PR**, on the owner's go: `ua-mtx-merge` into `main` by PR (`main` is PR-only), carrying **the spec, CTR-MTX-0030 and
       this plan with the build** (owner). Before the push: a secret scan of the outgoing diff (JSON and `runs/` included), the hits
       read; the push a separate step, by explicit SHA. No merge or push without the word.
 - [ ] **Step 3: Next:** TODO item 4, the SCaaS testnet reset 2, deploys the merged code (spec §11: every kind, `DEPLOY_ZETHER=1`,
@@ -2577,7 +2577,7 @@ outside the repo).
 
 1. **`executeMetaTransaction`'s home:** spec §2.5 and R26 disagree; MD-1 resolves it for the build. Owner may override.
 2. **Mesh, derived subjects:** R45 / Q7 do not say how a peer checks a derived `UASig`; MD-10 refuses it by name until ruled.
-3. **Mesh envelope version:** a new body key may need `scaas-intent/1.3` under NODE-MESH-09's versioning; T16 reads that rule.
+3. **Mesh envelope version:** a new body key may need `scaas-intent/1.3` under NODE-MESH-0009's versioning; T16 reads that rule.
 4. **The cancel's purpose:** "through `preNamedUA` like every named op" changes a derived signer's purpose from
    `PURPOSE_METATX_CANCEL` to the named-op purpose (MD-5); the spec does not say it.
 5. **Four sets:** spec §3.3 reads as the whole suite at all four sets; the owner's rule (other three sets `test/{ua,pqz}` only)

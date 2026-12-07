@@ -21,7 +21,7 @@ path = "src/bin/zether-read-balance.rs"
 # bn254 left the contracts in UA-6 (kind 0x0140 gone): the curve, its tests and its vectors build only with this
 # feature (legacy, backup not delete). Default off.
 bn254 = ["dep:ark-bn254"]
-# ARCH-POS-13 (ua-rs-sign T15c): api's raw commands that decrypt or open a caller's ciphertext (`api::HAZMAT`). Off by default and
+# ARCH-POS-0013 (ua-rs-sign T15c): api's raw commands that decrypt or open a caller's ciphertext (`api::HAZMAT`). Off by default and
 # in every wasm build; the tests, the vector / CLI tools of the CI and ua-rs's `vectors` turn it on.
 hazmat = []
 
@@ -33,14 +33,14 @@ ark-std = "0.6"
 ark-bn254 = { version = "0.6", optional = true }
 ark-bls12-381 = "0.6"
 sha2 = "0.11"
-# ark-ff's `DefaultFieldHasher` (hash to curve, `curve.rs`) takes a digest 0.10 hasher: sha2 0.10 there only. ARCH-POS-30
+# ark-ff's `DefaultFieldHasher` (hash to curve, `curve.rs`) takes a digest 0.10 hasher: sha2 0.10 there only. ARCH-POS-0030
 # exception: held by ark-ff 0.6.0 (digest ^0.10, its newest release); ends with an ark-ff release on digest 0.11; review by 2027-02-28
 sha2-for-ark = { package = "sha2", version = "0.10" }
 sha3 = "0.12"
 hmac = "0.13"
 hkdf = "0.13"
 bip39 = { version = "3", default-features = false, features = ["std", "unicode-normalization", "zeroize"] }
-# ARCH-POS-30 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by ark-std 0.6.0 (rand ^0.8) and
+# ARCH-POS-0030 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by ark-std 0.6.0 (rand ^0.8) and
 # scaas-ct's (frost-core =3.0.0 in scaas-ua); ends with an arkworks release on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", features = ["getrandom"] }
 rand_chacha = "0.3"
@@ -49,7 +49,7 @@ hex = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-# ua-rs-sign T14b (ARCH-POS-13, Codex C6): every multiplication of a supplied point by `x` (or a nonce over it) through
+# ua-rs-sign T14b (ARCH-POS-0013, Codex C6): every multiplication of a supplied point by `x` (or a nonce over it) through
 # `secret_mul` (`curve::secret_mul`); the crate shared with scaas-ua (owner 2026-11-05, option (c))
 scaas-ct = { path = "../scaas-ct" }
 # ua-rs-sign T14b (spec no-decryption-oracle §4.7, Fable P3-4): `zether-read-balance --cache-box` opens the holder's own
@@ -58,7 +58,7 @@ aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "al
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
-# ARCH-POS-30 exception: getrandom 0.4.3 is out; held with rand_core 0.6 (above); review by 2027-02-28
+# ARCH-POS-0030 exception: getrandom 0.4.3 is out; held with rand_core 0.6 (above); review by 2027-02-28
 getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]

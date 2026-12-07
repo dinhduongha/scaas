@@ -9,10 +9,10 @@ using Nethermind.Logging;
 namespace Nethermind.Pqz;
 
 /// <summary>
-/// The one <c>PQZ</c> precompile (pq-zero-knowledge.md §9.1, CTR-PQZ-10) at <see cref="PqzAddresses.Pqz"/>: both proof systems
+/// The one <c>PQZ</c> precompile (pq-zero-knowledge.md §9.1, CTR-PQZ-0010) at <see cref="PqzAddresses.Pqz"/>: both proof systems
 /// through <c>pqz_precompile</c>. Gas (P6f D6) = the active schedule's row (op, id, stmtLen) + 3·⌈len/32⌉, a miss at
 /// the smallest row (and <c>…00</c> without calling pqz-ffi: the rows are the allowlist), op 6 at the fixed
-/// <c>selftestGas</c>, op 13 (PQP-51) at <c>poolSelftestGas</c> under a schedule with the complete pool row set
+/// <c>selftestGas</c>, op 13 (PQP-0051) at <c>poolSelftestGas</c> under a schedule with the complete pool row set
 /// (<see cref="PqzSchedule.PoolComplete"/>), else a miss. Statuses (D4): 0 ⇒ the 32 bytes; 1 ⇒ failed call (all gas); 3 ⇒ <c>…00</c> + Warn
 /// <c>PQZ-INPUT-PANIC</c>; anything else ⇒ <c>PQZ-NODE-FAULT</c> and exit 120 (never a verdict).
 /// </summary>
@@ -39,7 +39,7 @@ public sealed class PqzPrecompile : IPrecompile<PqzPrecompile>
     {
         if (s is null) return ulong.MaxValue;
         if (input.Length > 0 && input[0] == 6) return (ulong)s.SelftestGas;
-        // PQP-51: op 13 at its fixed price only under a schedule with the complete pool row set, a wrong input included;
+        // PQP-0051: op 13 at its fixed price only under a schedule with the complete pool row set, a wrong input included;
         // otherwise a miss (no row has op 13)
         if (input.Length > 0 && input[0] == PqzSchedule.OpPoolSelftest && s.PoolComplete) return (ulong)s.PoolSelftestGas!.Value;
         return (ulong)((s.RowGas(input) ?? s.MinGas) + 3L * ((input.Length + 31L) / 32));

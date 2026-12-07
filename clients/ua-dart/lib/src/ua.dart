@@ -54,7 +54,7 @@ Uint8List purposeTag(String purpose, [int version = 1]) {
 /// PURPOSE_POP_V2: the portable proof of possession (UA-8 P1).
 final Uint8List popV2Tag = purposeTag('pop', 2);
 
-/// `kemPk[0]` of the one enabled KEM scheme (CTR-UA-32); 2 (ML-KEM-1024 + HQC + X25519, after FIPS 207) is reserved (`UAKemScheme`).
+/// `kemPk[0]` of the one enabled KEM scheme (CTR-UA-0032); 2 (ML-KEM-1024 + HQC + X25519, after FIPS 207) is reserved (`UAKemScheme`).
 const kemSchemeMlkem1024X25519 = 1;
 
 /// `0x01 ‖` ML-KEM-1024 ek ‖ X25519 pk (X-Wing order): the only KEM key the registry stores (UA-8 P7).
@@ -76,7 +76,7 @@ class TargetError extends UAError {
     : super(code, 'kind 0x${kind.toRadixString(16).padLeft(4, '0')} kindHome 0x${_hex(kindHome)}');
 }
 
-/// CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of [kind] is sent to
+/// CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12 "Clients"): a registration of [kind] is sent to
 /// [registry] only where [kindHome] (the registry's `kindHome(kind)`, read by the caller: no RPC here) equals it. Addresses:
 /// Uint8List or hex String in any case, 20 bytes. Throws [TargetError].
 void registrationTargetOk(int kind, Object? registry, Object? kindHome) {
@@ -99,7 +99,7 @@ bool inNativeSpace(Uint8List id) {
   return true;
 }
 
-/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03).
+/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003).
 Uint8List deriveUA(int kind, Object? keyData, {bool hederaNative = false}) {
   validateKeyData(kind, keyData, hederaNative: hederaNative);
   final ua = uaOf(kind, keyData);
@@ -116,7 +116,7 @@ Uint8List nativeId(int kind, Object? raw) {
   final id = Uint8List(32);
   id.setRange(32 - r.length, 32, r);
   if (kind == 0x0019) {
-    // icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
+    // icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
     if (r.length == 1 && r[0] == 0x04) throw UAError('UAKeyData', 'anonymous principal');
     id[0] = r.length;
   }
@@ -178,7 +178,7 @@ bool _same(Uint8List a, Uint8List b) {
 String _kindHex(int kind) => '0x${kind.toRadixString(16).padLeft(4, '0')}';
 
 /// The portable EIP-712 domain (typed-signing TS-D1): name and version only, no chainId / verifyingContract / salt (the
-/// records register a UA on every chain, CTR-UA-07).
+/// records register a UA on every chain, CTR-UA-0007).
 const portableDomainType = 'EIP712Domain(string name,string version)';
 const portableDomainName = 'SCaaS UA Portable';
 const portableDomainVersion = '1';
@@ -203,7 +203,7 @@ const portableTypes = {
   'UAPqzKeyVersion': _pqzKeyVersionType,
   'UAPqzKeyVersionRecord': 'UAPqzKeyVersionRecord(UAPqzKeyVersion key,bytes32 pqzPopHash)' + _pqzKeyVersionType,
   'UAMembership': 'UAMembership(bytes32 ua,bytes32 member)',
-  // CTR-UA-44 (TODO 3ze): an msig's structure update on one registry
+  // CTR-UA-0044 (TODO 3ze): an msig's structure update on one registry
   'UAMsigUpdate':
       'UAMsigUpdate(bytes32 ua,bytes32 chainUid,address registry,uint64 version,uint16 threshold,UAMsigMember[] members,'
       'uint256 enabled,uint64 validUntilBlock)UAMsigMember(uint16 kind,bytes32 id,uint16 weight)',
@@ -283,7 +283,7 @@ Uint8List kemRecordMessage(int kind, Uint8List ua, BigInt version, Uint8List kem
 /// The register KEM key's record: always version 0 (owner 2026-10-31); `null` / empty = the zero record.
 Uint8List _kemHash(Uint8List ua, Uint8List? kemPk) => kemRecordHash(ua, BigInt.zero, kemPk ?? Uint8List(0));
 
-/// A KEM key holder (CTR-UA-32, T66a): a single PQ kind only; an `msig` holds no KEM key (UAKemHolder, as the registry).
+/// A KEM key holder (CTR-UA-0032, T66a): a single PQ kind only; an `msig` holds no KEM key (UAKemHolder, as the registry).
 bool isKemHolder(int kind) => isPqzHolder(kind);
 
 /// A PQZ key holder: a single-key PQ kind, or an `msig` whose key data is PQ-eligible (malformed key data is UAKeyData).
@@ -386,11 +386,11 @@ Uint8List pqzKeyRecordDigest(Uint8List ua, Uint8List pqzKeyHash, Uint8List pqzPo
   ]),
 );
 
-/// The typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37): a native member
+/// The typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037): a native member
 /// this digest itself, a derived member `memberDigest(ua, uaMessage(MSIG, PURPOSE_MEMBERSHIP, ·))` under `member`.
 Uint8List membershipDigest(Uint8List ua, Uint8List member) => _typed(hashStruct('UAMembership', [ua, member]));
 
-/// CTR-UA-44: the typed `UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}`, [members]
+/// CTR-UA-0044: the typed `UAMsigUpdate{ua, chainUid, registry, version, threshold, members, enabled, validUntilBlock}`, [members]
 /// `(kind, id, weight)` records hashed as an EIP-712 array of `UAMsigMember`, [enabled] the uint256 bitmap (bit i = slot i): what a quorum
 /// of the stored structure signs for `updateMsig` on that one registry, under `uaMessage(MSIG, PURPOSE_MSIG_UPDATE, ·)`.
 Uint8List msigUpdateDigest(
@@ -533,11 +533,11 @@ PqzKeyVersionRecord pqzKeyVersionRecordMessage(
 
 /// POP_V2, KEM, PQZ_KEY: the only purposes where a code-less native `msig` member signs the record's typed digest itself
 /// (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other purpose stays
-/// UAAuth (CTR-MTX-14).
+/// UAAuth (CTR-MTX-0014).
 bool isPortablePurpose(Uint8List tag) =>
     [popV2Tag, purposeTag('kem'), purposeTag('pqz-key'), purposeTag('membership')].any((t) => _same(t, tag));
 
-/// True when the classical members of an msig weigh less than its threshold (CTR-PQZ-12): a member is PQ if its kind is in 0x0130-0x0135, or it is
+/// True when the classical members of an msig weigh less than its threshold (CTR-PQZ-0012): a member is PQ if its kind is in 0x0130-0x0135, or it is
 /// an msig that is PQ-eligible itself. [inner]: an msig member's key data by its id, the record's; none, or an inner that holds an msig (two levels
 /// only), is UAMemberUnknown: the key data alone does not show it.
 bool msigPqzEligible(Object? keyData, [Uint8List? Function(Uint8List id)? inner]) {
@@ -577,7 +577,7 @@ Uint8List uaAuthDomainSeparator(Domain d) => _k([
 
 /// EIP-712 digest of UAAuth(ua, purpose, digest): what native signers behind the registry sign, except that
 /// under the portable purposes ([isPortablePurpose]) a code-less native msig member signs the record's typed digest
-/// instead (CTR-MTX-14, TS-D4).
+/// instead (CTR-MTX-0014, TS-D4).
 Uint8List uaAuthDigest(Domain d, Uint8List ua, Uint8List purpose, Uint8List digest) => _k([
   Uint8List.fromList([0x19, 0x01]),
   uaAuthDomainSeparator(d),
@@ -599,7 +599,7 @@ Uint8List memberDigest(Uint8List structureUa, Uint8List uaMsg) =>
 
 final _idPattern = RegExp(r'^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$');
 
-/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03).
+/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003).
 String canonicalId(String text) {
   // `$` in Dart matches only at the end (not before a trailing \n) unless multiLine is set.
   final m = _idPattern.firstMatch(text);
@@ -611,7 +611,7 @@ String canonicalId(String text) {
 final _id32Pattern = RegExp(r'^0x([0-9a-fA-F]{64})$');
 
 /// How a client shows a bytes32 id before the user signs (ua-mtx-merge spec §6, MD-9): the EIP-55 address of an id in the native
-/// space (top 96 bits zero, CTR-UA-03), else the URN `urn:scaas:ua:v1:<kind name>:<hex32>` (NET-ALL-21) under [kind], the id's
+/// space (top 96 bits zero, CTR-UA-0003), else the URN `urn:scaas:ua:v1:<kind name>:<hex32>` (NET-ALL-0021) under [kind], the id's
 /// registry kind (0 = none known: refused, never an address). [id] is `0x` + 64 hex digits.
 String idDisplay(String id, int kind) {
   final m = _id32Pattern.firstMatch(id);
@@ -678,7 +678,7 @@ Map<String, Object?> kemKeyOf(Uint8List? kemPk) {
   };
 }
 
-/// CTR-UA-09 key data as `MsigStructure{threshold, members: MsigMember{kind, id, weight}[]}` (TS-D10).
+/// CTR-UA-0009 key data as `MsigStructure{threshold, members: MsigMember{kind, id, weight}[]}` (TS-D10).
 Map<String, Object?> msigStructure(Object? keyData) {
   final d = keyBytes(keyData);
   _lengthIs(d.length >= 4 && d.length == 4 + 36 * _be16(d, 2));
@@ -765,15 +765,15 @@ Uint8List encodeInnerSigs(List<(int, Uint8List)> members) {
   return Uint8List.fromList(heads + tails);
 }
 
-/// The slot a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37): an msig slot's stored bytes are
-/// `abi.encode(InnerSig[])`, canonical, at most 16, followed by that member's version tag (CTR-UA-74: 8 bytes big-endian, >= 1, when the length
+/// The slot a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037): an msig slot's stored bytes are
+/// `abi.encode(InnerSig[])`, canonical, at most 16, followed by that member's version tag (CTR-UA-0074: 8 bytes big-endian, >= 1, when the length
 /// is 8 mod 32), which comes back as its sig; a signing slot's its sig. UAUnauthorized otherwise.
 MemberSig replayedMemberSig(Object? keyData, int index, Uint8List stored) {
   final slots = msigStructure(keyData)['members'] as List;
   final refused = UAError('UAUnauthorized', 'slot $index');
   if (index < 0 || index >= slots.length) throw refused;
   if ((slots[index] as Map)['kind'] != 0x0120) return (index, const [], stored);
-  // CTR-UA-74: the list followed by the member's version tag (8 bytes big-endian, >= 1) when the length is 8 mod 32
+  // CTR-UA-0074: the list followed by the member's version tag (8 bytes big-endian, >= 1) when the length is 8 mod 32
   var tag = Uint8List(0);
   if (stored.length % 32 == 8) {
     tag = stored.sublist(stored.length - 8);
