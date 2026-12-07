@@ -148,6 +148,8 @@ fn same_answers_as_precompile() {
     if !HAS_POOL {
         return;
     }
+    // the start-up call (builds the pool circuit cache); before it a pool input is a node fault (tests/pool_start.rs)
+    pool_selftest_digest().expect("the start-up");
     let (mut valid, mut ops) = (0, std::collections::BTreeSet::new());
     for (name, x) in inputs() {
         let pc = precompile(&x).expect("a 32-byte answer") == VALID;
