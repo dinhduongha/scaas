@@ -503,9 +503,10 @@ the job object as PWR-14 documents it (the target in `op.token`, the job's own `
   NODE-JOB-29's cache parts; the send count is read from the store, never held in memory; the job is `queued`
   under `PUBLIC_WRAPS_PENDING` between its sends, ends `consumed` at completion (also with nothing sent), ends
   `dead` with the decoded error and its sends' hashes in the three error cases, and is never `signed`,
-  `broadcast` or `mined` itself. **A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt, and every terminal
-  end of a job that has made a send (`dead` by an error case, expiry, the attempt cap or a deny entry;
-  `cancelled`) waits until its sends are settled**, then steps 1 and 2 decide `consumed` or that end. No state, no
+  `broadcast` or `mined` itself. **A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt, and every `dead` of a
+  job that has made a send (by an error case, expiry, the attempt cap or a deny entry) waits until its sends are
+  settled**, then steps 1 and 2 decide `consumed` or that end. **A cancel while any send is unsettled is refused
+  `409 TOO_LATE`**, the job unchanged; once every send is settled, cancel works as for any job. No state, no
   edge, no change of `tests/api/transitions.json`.
 
 The relay-fee form is an ordinary relay job whose inner target passes the `open_factory` guard (step 5) — **nothing
@@ -528,8 +529,9 @@ never a literal.
   never `mined` at a receipt, then `consumed` with the three; **a restart after the first receipt:** the lane reads
   one send from the store, makes at most two more, and the job's state is the one before the restart; a restart
   after the third send makes no fourth; **a restart with the third send in flight:** `queued` under
-  `PUBLIC_WRAPS_PENDING`, not `dead` before that send's receipt; **expiry, and a cancel, with a send in flight:**
-  not `dead` or `cancelled` before the receipt, `consumed` if the send completed the wraps; four put-backs under
+  `PUBLIC_WRAPS_PENDING`, not `dead` before that send's receipt; **expiry with a send in flight:** not `dead`
+  before the receipt, `consumed` if the send completed the wraps; **a cancel with a send unsettled:** `409
+  TOO_LATE`, the job unchanged, and accepted once every send is settled; four put-backs under
   `PUBLIC_WRAPS_PENDING` are not `ATTEMPTS_EXHAUSTED`; a simulated `VersionNotYetUsable` after one send: `dead`
   with that error and the send's hash; the second read on the simulation's endpoint and block (a second read one
   block behind is not answered as zeros); a cap under one reserve: refused with the simulated `PublicWrapGasLow`,
@@ -538,8 +540,8 @@ never a literal.
   `tests/api/transitions.json`, which the task does not edit.
 - [ ] **Step 2:** G-node. Mutants, after the commit: **M17** (with the form "the target check skipped for a relay
   inner call", killed by the row above), **M35** (with the spec's forms of 2026-12-07: the first read's places answered, the send count in memory, the
-  job `mined` at its first receipt, the job `dead` or `cancelled` while one of its sends is `signed` or
-  `broadcast`, a put-back counted as an attempt), **M40** (its estimate half). Docs: `job-api.md` call table row, the refusal
+  job `mined` at its first receipt, the job `dead` while one of its sends is `signed` or `broadcast`, a
+  cancel accepted while a send is unsettled, a put-back counted as an attempt), **M40** (its estimate half). Docs: `job-api.md` call table row, the refusal
   `PUBLIC_WRAP_ADDRESS_MISMATCH`, the waiting reason `PUBLIC_WRAPS_PENDING` and the direct job's states, the
   `open_factory` kind; `submit-lanes.md` the third exception to NODE-LANE-23's form;
   `ops.md` the operators' note of PWR-14 (flag, cap sizing, the relay-fee note); `node.example.toml` the flag (no secret).

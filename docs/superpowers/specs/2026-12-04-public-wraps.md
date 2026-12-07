@@ -1048,13 +1048,15 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      - **It ends `dead`** (`leased → dead`) with the decoded error and the hashes of the sends it made, in three
        cases: step 3's two, and step 2's refusal (a simulated revert other than `PublicWrapsComplete`), which can
        come after one or two sends, e.g. a newer release's notice opening between them.
-     - **Every terminal end of a job that has made a send waits until its sends are settled.** That holds for
-       `dead` by any cause (the three above, expiry at `validUntil`, the attempt cap, a deny entry) and for
-       `cancelled`: the job is "before submit" for its whole life in the table's terms, so without this rule those
-       edges would end it with a transaction that may still land. Settled means: each row `mined` or `reverted` by
-       its receipt, or `dead` by its gap-fill's receipt; none `signed` or `broadcast`. Until then the job stays
-       `queued` under `PUBLIC_WRAPS_PENDING`; then steps 1 and 2 run once more and decide: `consumed` if they find
-       it complete, else that end.
+     - **Every `dead` of a job that has made a send waits until its sends are settled,** whatever the cause (the
+       three above, expiry at `validUntil`, the attempt cap, a deny entry): the job is "before submit" for its
+       whole life in the table's terms, so without this rule those edges would end it with a transaction that may
+       still land. Settled means: each row `mined` or `reverted` by its receipt, or `dead` by its gap-fill's
+       receipt; none `signed` or `broadcast`. Until then the job stays `queued` under `PUBLIC_WRAPS_PENDING`; then
+       steps 1 and 2 run once more and decide: `consumed` if they find it complete, else that end.
+     - **A cancel while any send of the job is unsettled is refused `409 TOO_LATE`,** the answer a broadcast job
+       gets, and the job is unchanged; there is no waiting cancel. Once every send is settled, cancel works as for
+       any job.
   5. **The relay-fee form is an ordinary relay job,** one send per job: steps 2 to 4 are the direct row's alone.
      `relay` returns nothing, so the places created come from the receipt's `TokenCreated` logs; the repeat is the
      client's, with a new signature.
@@ -1409,9 +1411,10 @@ fail); a mismatch answer leaves the job `queued`; a job on a lane whose cap hold
 `consumed` with the three, `queued` under `PUBLIC_WRAPS_PENDING` between its sends and never `mined` at a receipt;
 **a restart after the first receipt:** the lane reads one send from the store, makes at most two more, and a job
 restarted after its third send makes no fourth; a job restarted while its third send is in flight stays `queued`
-under `PUBLIC_WRAPS_PENDING` and is not `dead` before that send's receipt; **a job whose `validUntil` passes, and
-one that is cancelled, with a send in flight** is not `dead` or `cancelled` before that send's receipt, and ends
-`consumed` if the send completed the wraps; a job put back four times under `PUBLIC_WRAPS_PENDING` is not
+under `PUBLIC_WRAPS_PENDING` and is not `dead` before that send's receipt; **a job whose `validUntil` passes with a
+send in flight** is not `dead` before that send's receipt, and ends `consumed` if the send completed the wraps; **a
+cancel with a send unsettled** is refused `409 TOO_LATE` and the job is unchanged, and the same cancel after every
+send is settled is accepted; a job put back four times under `PUBLIC_WRAPS_PENDING` is not
 `ATTEMPTS_EXHAUSTED`; a simulated `VersionNotYetUsable` after one send ends the job `dead` with that error and the
 send's hash; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
@@ -1488,7 +1491,7 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M32 | pool eligibility: the set condition dropped (`DEFAULT` resolves on where `HAS_POOL` is false); the `OFFCHAIN` condition dropped; op 13's answer not compared with `POOL_SELFTEST` | 19, 21 |
 | M33 | a failed op 13 call, or a starved or failed `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep, with its positive control) |
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`, or over the lower ceiling (through `relay`) with the pin still green; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13 (the last arm by its unknown-name row); 10f under 2^24 |
-| M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` or `cancelled` while one of its sends is `signed` or `broadcast` (by an error case, by expiry or by a cancel); a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
+| M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` while one of its sends is `signed` or `broadcast` (by an error case or by expiry); a cancel accepted while a send is unsettled; a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; the first read's places returned after that simulation; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
 | M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on) | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
@@ -1582,8 +1585,9 @@ the owner.
     `poolOn()`, `DecimalsUnreadable` for a code-less underlying, the hook as a preview, test 13's address-bound
     views, test 10 at the set without a pool, the stand-in's exact op 13 input, the symbol probe's copy bound, the
     unknown-set row of M34, the size ratchet's file, the factory ahead of the pool with the five-dependency cap.
-    **Re-review of these fixes, 2026-12-07** (Fable, verified by a fresh Fable; controller rulings): every terminal
-    end of a direct job waits for its sends, and a put-back counts no attempt (PWR-14); the agreed deciding call
+    **Re-review of these fixes, 2026-12-07** (Fable, verified by a fresh Fable; controller rulings): every `dead`
+    of a direct job waits for its sends, a cancel with a send unsettled is `409 TOO_LATE`, and a put-back counts no
+    attempt (PWR-14); the agreed deciding call
     names its gas limit and sender and compares "success, or the revert's data" (PWR-15); the simulation and the
     second read are one logical read (PWR-5, PWR-14, PWR-15).
     Rejected: a check of the schedule's op 1 row (the chain's PQZ schedule breaks every `PRECOMPILE` PQZ token
