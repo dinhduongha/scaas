@@ -45,7 +45,7 @@
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; cargo test --release (stmt, pqzh/ligero, ffi; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; cargo test --release (stmt, pqzh/ligero, ffi; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op14
 #                  run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
@@ -1012,6 +1012,8 @@ jobs:
           (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET")
           # the pool relations' and the generic circuit's tests need the deterministic provers of feature test-hooks
           (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET,test-hooks" --test 'pool_*' --test circuit_generic)
+          # the pool circuit for wasm32, the browser prover's target (VIRT = 2^48 did not compile there, 2026-12-07)
+          (cd pqzh/ligero && cargo check --release --target wasm32-unknown-unknown --features "set-$PQZ_SET")
           (cd ffi && cargo test --release --features prove,test-hooks -- --test-threads 2)
           # the off-chain entry over the pool's vector rows (PQP-111: the same answers as the precompile)
           (cd ffi/offchain && cargo test --release --test pool)

@@ -208,9 +208,11 @@ pub struct B {
     pub virt: Vec<Vec<(usize, Fq)>>,
 }
 
-/// the first virtual slot of a factored build ([`B::factor`]): above every real slot (`m l` stays far below 2^48),
-/// so a form's virtual terms sort after its real ones; [`CachedCircuit::new`] moves them to `m l + x`
-pub const VIRT: usize = 1 << 48;
+/// the first virtual slot of a factored build ([`B::factor`]): above every real slot (`m l` is below 2^18 at every
+/// set; [`CachedCircuit::new`] refuses a build that reaches it), so a form's virtual terms sort after its real ones;
+/// [`CachedCircuit::new`] moves them to `m l + x`. 2^30: a wasm32 `usize` holds it (it was 2^48, which does not
+/// compile there)
+pub const VIRT: usize = 1 << 30;
 
 /// review P-C: the witness rows and the ring forms' values are cleared on every exit (`lib.rs` `Wipe`)
 impl Wipe for B {
@@ -853,6 +855,9 @@ impl CachedCircuit {
         let terms = |v: &[V]| v.iter().map(|x| x.t.clone()).collect::<Vec<_>>();
         // a virtual slot VIRT + x moved to m l + x (above every real slot: the terms' order is kept)
         let top = base.m() * base.ell;
+        if top > VIRT {
+            return None;
+        }
         let re = |s: usize| if s >= VIRT { top + (s - VIRT) } else { s };
         let form =
             |t: &[(usize, Fq)]| intern(&t.iter().map(|&(s, c)| (re(s), c)).collect::<Vec<_>>());

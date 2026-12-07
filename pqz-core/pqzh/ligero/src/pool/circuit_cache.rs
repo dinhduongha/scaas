@@ -578,6 +578,19 @@ pub fn load_pinned(bytes: &[u8], ell: usize, pin: &[u8; 32]) -> Result<usize, Ci
 mod tests {
     use super::*;
 
+    /// a build whose real slots reach the virtual ones' base is refused; the last `m l` below it is not
+    #[test]
+    fn real_slots_stay_below_virt() {
+        use crate::pool::cs::{Layout, VIRT};
+        let mut b = B::new(1, Layout::L3);
+        b.frees(&[Fq::ZERO, Fq::ZERO]);
+        assert_eq!(b.m(), 2);
+        b.ell = VIRT / 2;
+        assert!(CachedCircuit::new(&b, None).is_some(), "m l = VIRT");
+        b.ell += 1;
+        assert!(CachedCircuit::new(&b, None).is_none(), "m l > VIRT");
+    }
+
     /// the format round-trips a variant with a salt and ring blocks, and refuses a cut, a longer file and a bad slot
     #[test]
     fn serialise_round_trips_and_refuses() {
