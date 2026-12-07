@@ -1,0 +1,74 @@
+# pqz-pool L1 T30: the pool prover's cost at n2304-kmax4096, native and wasm32 (owner 2026-12-07). UNAUDITED.
+
+Scope: the dearest pool rows (ops 8, 9 x2, 10, 11, 12 x2, 14; both matrices, Mds and P2) and the R_TX comparators (op 1
+Transfer, PQZL and PQZH), each proved n = 30 times after one checked proof, one case per process (native) or a fresh
+wasm instance per case (wasm32). Rows are prove-cost's cases (flags a c l u in that order).
+
+Tree: 0c4a83c71 (code = cf809c018 + 12603ca4d: spike C port and path factoring) with these uncommitted edits, not yet
+reviewed or committed:
+  - pqz-core/ffi/src/pool.rs: `prove_with_host_randomness` (wasm32 only): the same `prove_rnd` as the native `prove`,
+    the 32 bytes from the host's CSPRNG for every proof (no fixed seed outside test features)
+  - pqz-core/pqzh/ligero/src/pool/cs.rs: VIRT 2^48 -> 2^30 (2^48 does not compile for wasm32; m l < 2^18 at every set),
+    `CachedCircuit::new` refuses a build whose m l exceeds it. The prover never uses the factored build
+  - pqz-core/research/prove-cost/ (untracked harness): native and wasm32 through pqz-ffi's product entries
+    (`pool::prove`: OS randomness; wasm32 `pool::prove_with_host_randomness`: crypto.getRandomValues per proof; ops 1-7
+    `pqz_ffi::prove` with 32 fresh bytes)
+Build: prove-cost release (lto fat, codegen-units 1), rustc 1.100.1, x86_64; wasm32-unknown-unknown release under
+Node 26.8.1. Each run under scripts/capped (3 GB), foreground.
+
+Measures:
+  - prove p50 / p99: wall clock of one prove call (randomness drawn outside the clock), n = 30 per case
+  - native peak: the process's VmHWM after the case (the fixture's build included: one case per process)
+  - wasm32 peak: the instance's linear memory after the proofs (wasm memory only grows: the case's high water mark,
+    the fixture included); "after fixture" is the memory before the first proof
+  - a phone browser: wasm32 peak against ~1 GiB of linear memory a mobile tab can be expected to get
+
+Cross-check: every wasm32 proof of the 18 rows (one per case, randomness from crypto.getRandomValues) verified
+natively through pqz_ffi::precompile (research/pool-gap --dry --input): rows 18, not valid 0.
+
+Load (1-minute, at each case's start): native 2.0 to 3.8, wasm32 1.7 to 3.6. A first attempt stopped part-way when
+another process's filesystem scan took the load to 8.7; its five finished native cases (taken at load 2.6 to 5.4)
+are discarded and kept below only as a comparison.
+
+| case | row | stmt B | native proof B | native p50 ms | native p99 ms | native peak MiB (VmHWM) | wasm32 proof B | wasm32 p50 ms | wasm32 p99 ms | wasm32 peak MiB | wasm32 peak vs 1 GiB |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2 | op 8 NoteIn false true false false Mds | 37424 | 202952 | 585.2 | 676.3 | 44.4 | 203368 | 1714.6 | 1900.2 | 61.0 | 6.0 % |
+| 3 | op 8 NoteIn false true false false P2 | 37424 | 205816 | 605.2 | 677.3 | 46.6 | 205688 | 1721.7 | 2092.4 | 63.0 | 6.2 % |
+| 4 | op 9 Withdraw false false false false Mds | 448 | 185644 | 443.5 | 496.9 | 41.1 | 187256 | 1247.8 | 1676.1 | 52.3 | 5.1 % |
+| 5 | op 9 Withdraw false false false false P2 | 448 | 193000 | 507.9 | 638.5 | 45.9 | 192936 | 1379.0 | 1615.6 | 58.5 | 5.7 % |
+| 34 | op 9 WithdrawCommit true true true false Mds | 680 | 206696 | 632.1 | 753.1 | 60.8 | 205960 | 1829.7 | 1972.8 | 76.7 | 7.5 % |
+| 35 | op 9 WithdrawCommit true true true false P2 | 680 | 219208 | 747.2 | 819.1 | 70.4 | 218318 | 2244.2 | 2467.1 | 89.6 | 8.8 % |
+| 42 | op 10 WithdrawHidden false true false true Mds | 56024 | 228008 | 822.8 | 892.9 | 69.0 | 227304 | 2370.8 | 2537.2 | 90.3 | 8.8 % |
+| 43 | op 10 WithdrawHidden false true false true P2 | 56024 | 236104 | 907.5 | 998.5 | 75.1 | 236328 | 2607.0 | 2818.9 | 98.8 | 9.6 % |
+| 46 | op 11 NoteOut false false false true Mds | 55856 | 202696 | 571.4 | 649.3 | 45.0 | 202792 | 1664.6 | 1916.5 | 61.0 | 6.0 % |
+| 47 | op 11 NoteOut false false false true P2 | 55856 | 203688 | 572.0 | 753.2 | 44.3 | 203720 | 1669.7 | 1829.9 | 61.0 | 6.0 % |
+| 50 | op 12 RagequitPub false true false false Mds | 480 | 165176 | 200.2 | 352.2 | 19.7 | 164888 | 564.5 | 795.9 | 49.1 | 4.8 % |
+| 51 | op 12 RagequitPub false true false false P2 | 480 | 165400 | 200.1 | 409.1 | 20.2 | 164472 | 554.3 | 694.1 | 49.3 | 4.8 % |
+| 54 | op 12 RagequitHid false false false true Mds | 56024 | 204720 | 614.3 | 771.9 | 47.4 | 205168 | 1693.9 | 2293.0 | 63.4 | 6.2 % |
+| 55 | op 12 RagequitHid false false false true P2 | 56024 | 207688 | 607.0 | 672.2 | 48.9 | 207816 | 1772.8 | 1947.4 | 65.4 | 6.4 % |
+| 60 | op 14 Link false false false false Mds | 37296 | 203272 | 567.3 | 697.5 | 45.1 | 203208 | 1646.8 | 1899.4 | 60.7 | 5.9 % |
+| 61 | op 14 Link false false false false P2 | 37296 | 203048 | 579.4 | 684.4 | 44.7 | 203048 | 1660.7 | 1996.2 | 60.8 | 5.9 % |
+| 62 | op 1 pqzl Transfer | 93312 | 46624 | 778.4 | 3005.0 | 78.5 | 46669 | 3390.4 | 15456.2 | 84.4 | 8.2 % |
+| 78 | op 1 pqzh Transfer | 93312 | 248344 | 885.1 | 959.9 | 65.1 | 248216 | 2432.1 | 3441.5 | 70.8 | 6.9 % |
+
+Wasm32 memory after the fixture (before any proof): 8.8 to 9.6 MiB on the pool rows, 11.8 (PQZL) and 12.9 (PQZH) MiB on op 1.
+
+Reading:
+  - Native: pool rows 200 to 908 ms p50; the dearest is op 10 P2 (908 / 999 ms, 75 MiB), then op 10 Mds and op 9
+    WITHDRAW-COMMIT P2. op 1 PQZH Transfer 885 ms p50 is in the same range; PQZL's p99 (3,005 ms) is its rejection
+    sampling's tail.
+  - wasm32 is 2.7 to 3.0 x native on the pool rows: 554 to 2,607 ms p50, at most 2,819 ms p99 (op 10 P2).
+  - A phone browser: the largest wasm32 peak is 98.8 MiB (op 10 P2), 9.6 % of 1 GiB; every pool row stays under 100
+    MiB, so memory is not the limit there. Time is: a phone's core is slower than this machine's, so its seconds are
+    a multiple of the wasm32 column (not measured here).
+
+Discarded first attempt (native, n = 30, load at start): op 8 Mds 607.0 / 678.3 ms 44.9 MiB (2.6); op 8 P2 644.5 /
+785.1 ms 47.2 MiB (4.3); op 9 Withdraw Mds 465.9 / 615.3 ms 41.2 MiB (5.0); op 9 Withdraw P2 499.5 / 610.9 ms 45.9 MiB
+(5.4); op 9 WithdrawCommit Mds 741.5 / 864.2 ms 60.5 MiB (5.1).
+
+Commands (from pqz-core/research/prove-cost; <tmp> a mktemp directory):
+  cargo build --release --offline -j2; cargo build --release --offline -j2 --target wasm32-unknown-unknown --lib
+  node run_wasm.mjs target/wasm32-unknown-unknown/release/prove_cost.wasm --dry --cases <list> --emit <tmp>
+  (research/pool-gap) cargo run --release --offline -- --dearest <empty corpus> 30 --dry --input <tmp>/case<i>.bin ...
+  per case: ./target/release/prove-cost --n 30 --from <i> --to <i>
+  per case: node run_wasm.mjs target/wasm32-unknown-unknown/release/prove_cost.wasm --n 30 --cases <i>
