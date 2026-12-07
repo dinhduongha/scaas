@@ -215,5 +215,10 @@ required-features = ["prove"]
 [profile.release]
 debug = 1
 panic = "unwind"
+# gap fix A (owner 2026-12-07): the node library at fat LTO and one codegen unit. `cargo test --release` builds under
+# this profile too, so the tests run the code so built. It moves the bytes of libpqz_ffi.so: the pins per set
+# (nethermind/Nethermind.Pqz/SelfTest.cs ExpectedLibrarySha256) are not moved yet (the pqz-pool plan's Task 28)
+lto = "fat"
+codegen-units = 1
 
 [workspace]
