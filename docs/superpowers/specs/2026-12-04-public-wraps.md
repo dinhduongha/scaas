@@ -1037,8 +1037,12 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      - **It ends `consumed`** (`leased → consumed`: the chain shows the job's effect, whoever sent it) when step 2
        finds it complete, with the places of step 2's second read and the hashes of its own sends. A job that finds
        nothing to send ends the same way, with no send.
-     - **It ends `dead`** (`leased → dead`) with the decoded error in step 3's two error cases, and never while one
-       of its sends may still land.
+     - **It ends `dead`** (`leased → dead`) with the decoded error in step 3's two error cases, and **only once
+       every send of the job is settled**: each of its rows `mined` or `reverted` by a receipt, none `signed` or
+       `broadcast`, and none gap-filled while its original may still land. In either error case a send still in
+       flight comes first (after a restart, or a third send not yet included): the job waits `queued` under
+       `PUBLIC_WRAPS_PENDING`, then runs steps 1 and 2 again, and is `dead` only if they still do not find it
+       complete.
   5. **The relay-fee form is an ordinary relay job,** one send per job: steps 2 to 4 are the direct row's alone.
      `relay` returns nothing, so the places created come from the receipt's `TokenCreated` logs; the repeat is the
      client's, with a new signature.
@@ -1387,7 +1391,8 @@ in one send, at the direct-send limit** (a limit taken from `eth_estimateGas` ma
 fail); a mismatch answer leaves the job `queued`; a job on a lane whose cap holds one creation sends three times and ends
 `consumed` with the three, `queued` under `PUBLIC_WRAPS_PENDING` between its sends and never `mined` at a receipt;
 **a restart after the first receipt:** the lane reads one send from the store, makes at most two more, and a job
-restarted after its third send makes no fourth; a lane cap under
+restarted after its third send makes no fourth; a job restarted while its third send is in flight stays `queued`
+under `PUBLIC_WRAPS_PENDING` and is not `dead` before that send's receipt; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
 ends `consumed` although that send reverted; a send that reverted for another reason is not resent and the job ends
 `dead` with that error; every state the job passes through is an edge of the shared transition vector, which is unchanged; one send in flight under concurrency; an `mtxCreateToken` job whose

@@ -2398,10 +2398,10 @@ Codex review unless marked) it came from.
   size-gate row, before or with the contract layer.
 - **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-50, PQP-53) in a Nethermind plugin release
   whose start-up id check knows the pool ids (PQP-51); a pool is on only where op 13's self-test passes: `CUSTOM` is
-  refused elsewhere, `DEFAULT` resolves to off (PQP-2). **Publish order** (public-wraps spec, PWR-16): the pool release
-  of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
-  block (op 13 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-5 is stored; anyone with a live
-  approval publishes, so the order is bound to the approval, and the deploy script repeats both checks.
+  refused elsewhere, `DEFAULT` resolves to off (PQP-2). **Publish order:** the rule is [PWR-16](2026-12-04-public-wraps.md#PWR-16) of the public-wraps
+  spec and is not restated here. It binds a pool release's approval to that chain's active pool schedule and stored
+  sink pointer, with its scope by the release's env (the op 13 condition only where the env names a
+  `PqzKeyVerifier`) and the kind 5 condition of one proven PQZ key; the deploy script repeats its checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
 - **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–14 (PQP-62).

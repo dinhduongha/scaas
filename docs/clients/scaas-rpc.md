@@ -134,6 +134,12 @@ named form, `EvmPool::read_at_block_agreed_named` (`agree_named`), counts the li
 (`AgreementNeedsThree` before any request), `need` = ⌊m/2⌋ + 1 of the m named, discovered and default endpoints never asked, one
 block and one hash per group as above (the TreeKEM T4-T9 review's D-4; BUILT, UNAUDITED:
 `the_named_agreement_counts_named_endpoints_only`).
+Change (2026-12-07, controller ruling on the Codex review of the public-wraps spec, row X-12; owner: no; status:
+SPECIFIED): **a call whose answer decides a client's choice of confidentiality mode is an agreed read under the
+majority option**, not a simulation in the sense above: the `eth_call` of `createPublicWraps` by which the SDK picks
+its default wrap kind ([PWR-15](../superpowers/specs/2026-12-04-public-wraps.md#PWR-15)) runs at the agreed block,
+its revert compared as a value, and a transport failure or `EndpointNoMajority` is returned with no choice made.
+Ordinary simulations before a send, and gas estimates, stay failover.
 
 <a id="CLI-RPC-06"></a>**CLI-RPC-06** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-15,
 ARCH-POS-13, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,
