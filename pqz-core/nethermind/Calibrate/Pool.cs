@@ -9,12 +9,13 @@ using Nethermind.Pqz;
 
 /// <summary>L1 plan Task 29 (PQP-53): the pool rows of the calibration. One row per row of the library's pool table
 /// (<c>pqz_pool_rows</c>), each priced like a PQZ row (D6: t_row = max(p99 valid, p99 adversarial), gas =
-/// 1000·⌈6000·t_row / t_ecMul / 1000⌉), with the verifier's peak memory (review U-2) and the row's figure from
-/// <c>pool-ceilings.json</c> (controller call 14). Valid inputs: every proved variant of the pool corpus sharing the
-/// row's (op, id, stmtLen), the dearest variant sharing it among them (plan: one row per key at the dearest variant
-/// sharing it); a row none of whose variants has its own proof is timed on its (op, id)'s dearest variant (item 12),
-/// an upper bound, marked "via dearest". Adversarial: one-bit proof flips of the valid inputs, the corpus' negative,
-/// forced and cheat rows of the key, and the statement's last word flipped. Dry: each input verified once, no clock.</summary>
+/// 1000·⌈6000·t_row / t_ecMul / 1000⌉), with the process' peak resident memory over the row's calls (VmHWM after a
+/// clear_refs reset; review U-2) and the row's figure from <c>pool-ceilings.json</c> (controller call 14). Valid
+/// inputs: every proved variant of the pool corpus sharing the row's (op, id, stmtLen), the dearest variant sharing it
+/// among them (plan: one row per key at the dearest variant sharing it); a row none of whose variants has its own
+/// proof is timed on its (op, id)'s dearest variant (item 12), an upper bound, marked "via dearest". Adversarial:
+/// one-bit proof flips of the valid inputs, the corpus' negative, forced and cheat rows of the key, and the statement's
+/// last word flipped. Dry: each input verified once, no clock.</summary>
 static class Pool
 {
     sealed record In(string Kind, string Name, string Id, string Form, byte[] Input, string Expect, bool Dearest);
@@ -32,15 +33,18 @@ static class Pool
         throw new InvalidOperationException($"/proc/self/status: no {field}");
     }
 
-    /// <summary>Runs <paramref name="f"/> and returns the peak resident memory it added, in MiB: VmHWM reset to the
-    /// current RSS (clear_refs 5), then VmHWM after less VmRSS before. A reset the kernel refuses throws.</summary>
+    /// <summary>Runs <paramref name="f"/> and returns the process' peak resident memory during it, in MiB: VmHWM
+    /// reset to the current RSS (clear_refs 5), then the absolute VmHWM after the call (controller 2026-12-07; was
+    /// VmHWM less the VmRSS read after the reset, below zero on calls adding < 1 MiB: both kernel readings are
+    /// approximate per-CPU counters). A reset the kernel refuses throws; so does a value not above zero.</summary>
     static double PeakMiB(Action f)
     {
         GC.Collect();
         File.WriteAllText("/proc/self/clear_refs", "5");
-        long before = Kb("VmRSS");
         f();
-        return (Kb("VmHWM") - before) / 1024.0;
+        long hwm = Kb("VmHWM");
+        if (hwm <= 0) throw new InvalidOperationException($"peak VmHWM {hwm} kB after the reset: not above zero");
+        return hwm / 1024.0;
     }
 
     public static int Run(string corpusPath, string ceilPath, bool dry, double tEc, int n, Random rng, Action<string> w,

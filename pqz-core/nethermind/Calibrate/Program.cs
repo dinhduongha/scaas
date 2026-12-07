@@ -17,8 +17,9 @@ using Nethermind.Pqz;
 // Pool rows (L1 plan Task 29, PQP-53): with no --ops or an --ops naming a pool op (8 .. 14), one row per row of the
 // library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl sharing its (op, id, stmtLen),
 // or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
-// verifier's peak memory (VmHWM over VmRSS before, /proc/self/clear_refs 5, review U-2) and the row's figure from
-// pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas (controller call 39).
+// process' peak resident memory over the row's calls (the absolute VmHWM after /proc/self/clear_refs 5, review U-2) and
+// the row's figure from pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas
+// (controller call 39).
 //   --pool <corpus-pool.jsonl> --ceilings <pool-ceilings.json>   default: beside the corpus
 //   --dry   the pool rows only: every pool input decoded and verified once against its expected answer and op 13's
 //           digest checked; no clock read (no ecMul, no timing), no price written; rc 1 on any wrong answer

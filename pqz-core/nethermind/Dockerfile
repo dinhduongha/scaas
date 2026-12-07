@@ -73,7 +73,10 @@ COPY --from=ffi /out/ /
 FROM rust AS fresh
 COPY pqz-core/nethermind/fresh-proofs pqz-core/nethermind/fresh-proofs
 ARG FRESH=20
-RUN cd pqz-core/nethermind/fresh-proofs && cargo build --release --locked -j 2 \
+# the set's proofs (pqz-fresh-proofs' set-<set> feature, as the ffi stage's library)
+ARG PQZ_SET
+RUN cd pqz-core/nethermind/fresh-proofs \
+ && cargo build --release --locked -j 2 --no-default-features --features set-${PQZ_SET} \
  && mkdir /out && ./target/release/pqz-fresh-proofs ${FRESH} > /out/fresh.jsonl
 
 FROM ${SDK} AS plugin
@@ -89,8 +92,10 @@ RUN dotnet build Nethermind.Pqz/Nethermind.Pqz.csproj -c Release -m:2 -p:PqzSet=
  && ls -la /out
 
 FROM plugin AS calibtool
+ARG PQZ_SET
 COPY pqz-core/nethermind/Calibrate Calibrate
-RUN dotnet build Calibrate/Calibrate.csproj -c Release -m:2 -o /opt/pqz-calibrate
+# the plugin it references at the set (without -p:PqzSet it would rebuild the default set's)
+RUN dotnet build Calibrate/Calibrate.csproj -c Release -m:2 -p:PqzSet=${PQZ_SET} -o /opt/pqz-calibrate
 
 FROM ${BASE} AS node
 ARG COMMIT=unknown
@@ -112,10 +117,12 @@ LABEL scaas.pqz.commit="${COMMIT}" \
       org.opencontainers.image.description="Nethermind 2.2.0 + the SCaaS PQZ / ML-DSA precompile plugin (local only, never pushed)"
 
 FROM node AS calib
+# the set's corpus and pool corpus (build-image.sh with CALIB=1 writes bin/calib-<set>/)
+ARG PQZ_SET
 COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
 COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
-COPY pqz-core/nethermind/bin/corpus.jsonl /opt/pqz-calibrate/data/
-COPY pqz-core/nethermind/bin/corpus-pool.jsonl pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
+COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus-pool.jsonl \
+     pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
 COPY smartcontracts/vectors/ua/pq_external.json /opt/pqz-calibrate/data/ua/
 RUN cp /nethermind/plugins/libpqz_ffi.so /opt/pqz-calibrate/
 ENTRYPOINT ["dotnet", "/opt/pqz-calibrate/Calibrate.dll"]

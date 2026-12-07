@@ -17,9 +17,9 @@
 !pqz-core/nethermind/Nethermind.Pqz
 !pqz-core/nethermind/Calibrate
 !pqz-core/nethermind/NOTICE-pqz.txt
-!pqz-core/nethermind/bin/corpus.jsonl
-# the calibration's pool rows (L1 plan Task 29): the pool corpus and the ceilings
-!pqz-core/nethermind/bin/corpus-pool.jsonl
+# the calib target's corpus and pool corpus per set (L1 plan Task 29 / 30; build-image.sh with CALIB=1), the ceilings
+!pqz-core/nethermind/bin/calib-*/corpus.jsonl
+!pqz-core/nethermind/bin/calib-*/corpus-pool.jsonl
 !pqz-core/nethermind/pool-ceilings.json
 !smartcontracts/vectors/pqz/proof_pqzl.json
 !smartcontracts/vectors/pqz/proof_pqzh.json

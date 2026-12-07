@@ -6,8 +6,15 @@ publish = false
 
 # P6f Task 6 (D7): N fresh honest proofs per form and id (pqz-ffi's prove feature and fixtures), as precompile inputs
 # for the calibration. Built into the image's calib target only, never the node image.
+# The parameter set: set-<set> (default the default set), as pqz-ffi's.
 [dependencies]
-pqz-ffi = { path = "../../ffi", features = ["prove"] }
+pqz-ffi = { path = "../../ffi", default-features = false, features = ["prove", "pqzl-rust"] }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqz-ffi/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
 
 [profile.release]
 panic = "unwind"
