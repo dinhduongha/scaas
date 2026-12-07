@@ -1,0 +1,38 @@
+[package]
+name = "prove-cost"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../LICENSE"
+publish = false
+
+# Research (owner 2026-12-07, core.md's and PQP-52's wasm32 prover memory, "not done"): the prover's time and peak memory
+# per relation, native and wasm32, one case per pool variant (ops 8-14, both matrices) and per op 1-7 form and op 7
+# shape of both ids. The pool witnesses are pqzh-ligero's honest fixtures (feature test-hooks: its cheats compiled in,
+# every one off); the cached circuits' provider is off (no verifier memory in a prover's figures). Research code,
+# UNAUDITED, never linked by a product crate.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "prove-cost"
+path = "src/main.rs"
+
+[dependencies]
+pqz-ffi = { path = "../../ffi", default-features = false, features = ["prove", "pqzl-rust", "pool-circuit-cache-off"] }
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false, features = ["test-hooks"] }
+pqz-stmt = { path = "../../stmt" }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqz-ffi/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
+
+# the library's release profile (gap fix A)
+[profile.release]
+debug = 1
+panic = "unwind"
+lto = "fat"
+codegen-units = 1
+
+[workspace]

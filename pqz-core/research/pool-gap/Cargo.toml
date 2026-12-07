@@ -11,16 +11,20 @@ publish = false
 # product crate.
 [dependencies]
 pqz-ffi = { path = "../../ffi", default-features = false, features = ["pqzl-rust"] }
-pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false, features = ["stage-clock"] }
 pqz-stmt = { path = "../../stmt" }
 
 [features]
 default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqz-ffi/set-n2048-kmax1024"]
 set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
 
 # pqz-ffi's release profile (the image's library)
 [profile.release]
 debug = 1
 panic = "unwind"
+lto = "fat"
+codegen-units = 1
 
 [workspace]
