@@ -858,7 +858,7 @@ container needs 4 GB to compile kind 13's modules (OOM-killed at 768 MiB and at 
 
 ## Chain id 22779 at the reset before the pre-freeze tag (prepared 2026-11-26)
 
-**The decision** (owner 2026-11-26, [NET-EVM-0021](../../../docs/decisions.md#NET-EVM-0021)): 22777 for the mainnet, 22779 for the
+**The decision** (owner 2026-11-26, [NET-EVM-0021](../../../docs/decisions/NET-EVM-0021.md)): 22777 for the mainnet, 22779 for the
 testnet. The SCaaS testnet moves from chain id 7622 (`0x1dc6`) to **22779** (`0x58fb`) at the full reset before the
 pre-freeze tag; the SCaaS mainnet's documented id is **22777** (`0x58f9`; public chain lists give 22776 to MAP Protocol).
 Nothing here touches the live stack before that reset; the mainnet stays the owner's.

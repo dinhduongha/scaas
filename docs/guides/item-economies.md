@@ -87,7 +87,7 @@ Each item kind is one token created through `OpenFactory.createToken` (`NORMAL` 
 | Field | Value | Why |
 |---|---|---|
 | `decimals` | `0` | one unit is one item |
-| `features` | `MINTABLE` and `BURNABLE` | any item can be produced and consumed by some recipe; set both for every kind, even one that is only an input today, so you can add recipes later without new tokens. If players must not destroy items themselves, use `BURNER` (bit 30) instead of `BURNABLE`, with the recipe contract as `roles.burner`: only a holder of the role burns, and only what it holds ([CTR-GOV-0029](../decisions.md#CTR-GOV-0029); BUILT, build 3zb + 3zc) |
+| `features` | `MINTABLE` and `BURNABLE` | any item can be produced and consumed by some recipe; set both for every kind, even one that is only an input today, so you can add recipes later without new tokens. If players must not destroy items themselves, use `BURNER` (bit 30) instead of `BURNABLE`, with the recipe contract as `roles.burner`: only a holder of the role burns, and only what it holds ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md); BUILT, build 3zb + 3zc) |
 | `lockedFeatures` | your choice | lock a flag to promise players it can never be removed |
 | `owner` | the game's admin account, as a UA id (a plain account's address, or a post-quantum key or `msig` that acts through the chain's `GovernanceRouter`) | it grants and revokes the minter role |
 | `roles.minter` | the recipe contract (or your admin first) | more minters can be added later with `grantRole(MINTABLE, …)` — the role is a set, not a single holder |

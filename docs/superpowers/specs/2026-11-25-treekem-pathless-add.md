@@ -1,7 +1,7 @@
 # PqChat TreeKEM mode 1: path-less Add commits (delta spec)
 
 **Status:** SPECIFIED; nothing is built. **UNAUDITED**: a change to a new cryptographic protocol; every construction below
-is a design, not a reviewed protocol ([ARCH-POS-0014](../../decisions.md#ARCH-POS-0014)). A **delta** to the mode-1 spec
+is a design, not a reviewed protocol ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). A **delta** to the mode-1 spec
 [`2026-11-23-pqchat-treekem.md`](2026-11-23-pqchat-treekem.md) ("spec §n", its rulings R1–R16 and calls C1–C40, with R8 at
 512 leaves and C10's `TREE_CHANGES_MAX` at 20 as on branch `review-fix-contract`); whatever this file does not change stays
 as the spec says. Research: [`2026-11-25-treekem-pathless-add.md`](../../research/2026-11-25-treekem-pathless-add.md)
@@ -9,7 +9,7 @@ as the spec says. Research: [`2026-11-25-treekem-pathless-add.md`](../../researc
 CTR-CHAT-0025, CTR-CHAT-0026, CTR-CHAT-0027. Plan of mode 1: [`2026-11-23-pqchat-treekem.md`](../plans/2026-11-23-pqchat-treekem.md).
 RFC 9420 §8 (key schedule), §12.4 (a commit without a path, "partial"), §6.1 (the confirmation tag).
 
-**Change (owner 2026-11-30, [ARCH-POS-0033](../../decisions.md#ARCH-POS-0033)):** the path-less Adds below are `groupMode` 2's
+**Change (owner 2026-11-30, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)):** the path-less Adds below are `groupMode` 2's
 (mode 1 plus path-less Adds); in mode 1 every commit carries its path and a path-less commit is `PqChatTreePathRequired()`.
 Read "mode 1" in this file's path-less rules as "mode 2". The session's size (`treeLeaves`, 512 or 1,024) bounds
 `pathRefreshBound` at `treeLeaves - 2`. Status of what this file specifies: BUILT ([pqchat.md](../../contracts/pqchat.md#CTR-CHAT-0026)).

@@ -9,7 +9,7 @@ now**: spec → Fable review → fixes → code task by task ([plan](../plans/20
 finding applied, mapped in §18). Rule ids introduced here (SPECIFIED, defined once in the component docs):
 [CLI-SGN-0052, CLI-SGN-0053, CLI-SGN-0054](../../clients/signers-clientkeys.md#92-native-networks-of-an-apps-native-backend-built),
 [CLI-UAL-0044 to CLI-UAL-0047](../../clients/ua-libraries.md#native-networks-of-the-apps-backend-built), the records
-[CLI-UAL-0062](../../decisions.md#CLI-UAL-0062) (owner rulings) and [CLI-UAL-0063](../../decisions.md#CLI-UAL-0063) (controller calls).
+[CLI-UAL-0062](../../decisions/CLI-UAL-0062.md) (owner rulings) and [CLI-UAL-0063](../../decisions/CLI-UAL-0063.md) (controller calls).
 Rows marked **follows** apply a stated rule; rows marked **proposal** are the controller's and the owner may override them
 (collected in §15). UNAUDITED.
 
@@ -20,7 +20,7 @@ All settled, with the place each one is recorded.
 | # | Date | Ruling | Where |
 |---|---|---|---|
 | R1 | 2026-11-17 | The rule that `ua-rs` is the only signer counts from `scaas-sdk` down: an end-user app above `scaas-sdk` may sign other chains' native transactions with its own library | CLI-UAL-0001 Scope, `decisions.md` CLI-UAL-0001 Change (`d823d61f0`) |
-| R2 | 2026-11-17 | `ua-rs` lacks Bitcoin, NEAR and Polkadot, so they are added: the gaps (1)–(6) of TODO 8c | TODO 8c, [CLI-UAL-0062](../../decisions.md#CLI-UAL-0062) |
+| R2 | 2026-11-17 | `ua-rs` lacks Bitcoin, NEAR and Polkadot, so they are added: the gaps (1)–(6) of TODO 8c | TODO 8c, [CLI-UAL-0062](../../decisions/CLI-UAL-0062.md) |
 | R3 | 2026-11-17 | Polkadot option (b): sr25519 with `substrate-bip39` derivation like polkadot.js, in every backend of the app | TODO 8c (3), CLI-UAL-0062 |
 | R4 | 2026-11-17 | Junctions as proposed: the account is the bare mnemonic (no junction, polkadot.js default); junctions an optional per-account setting | TODO 8c (3), CLI-UAL-0062 |
 | R5 | 2026-11-17 | Coded now, without waiting for P6h | CLI-UAL-0062; plan header |

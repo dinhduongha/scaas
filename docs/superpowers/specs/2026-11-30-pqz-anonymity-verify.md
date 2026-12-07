@@ -4,7 +4,7 @@
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-0062, PQP-0063, PQP-0095) and the vectors. Rule ids and section numbers are the
 design's, unchanged. PQZ ≠ Zether. The verifier service is a side service beside the node, not part of L1
-([ARCH-POS-0039](../../decisions.md#ARCH-POS-0039), owner 2026-12-05).
+([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md), owner 2026-12-05).
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-0022's list: the mathematics is below the contract): L0 core
 → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores → L6 CLI and bindings → L7 clients; the node
 a side service.

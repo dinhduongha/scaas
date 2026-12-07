@@ -4,7 +4,7 @@
 
 Research of 2026-11-25 for the owner, who noted that SCaaS, like Farcaster, keeps identities and keys in an on-chain
 registry, and asked to study Farcaster further. Nothing here is built, specified or ruled; every lesson in §8 is a
-**proposal**. Any SCaaS cryptographic design it names is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+**proposal**. Any SCaaS cryptographic design it names is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
 It is read beside two notes of the same week: the off-chain ledger direction
 [`2026-11-24-offchain-ledger-backends.md`](2026-11-24-offchain-ledger-backends.md) ("ledger note §n"; the owner's direction of
@@ -301,7 +301,7 @@ and availability, not for encryption [I].
 | Storage lending | sponsor policy rows with budgets ([NODE-SPN-0001](../node/sponsorship.md#NODE-SPN-0001)) | similar intent |
 | Snapchain validators (order) | the chain today; the **ledger service** tomorrow (ledger note §11.2), its order one service plus witnesses and anchors | the open question of the TreeKEM note: who orders commits in `groupMode = 2` |
 | Snapchain read nodes | `scaas-node` (open relayer and indexer), a ledger replica | a read node relays and serves; so does `scaas-node` |
-| validation against OP registries | the ledger service checking UA signatures against the registry read from a list of nodes ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)) | §8, lesson 4 |
+| validation against OP registries | the ledger service checking UA signatures against the registry read from a list of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) | §8, lesson 4 |
 | `SnapchainConfigRegistry` on L1 | the ledger's `info` (witness list, quorum, rule set) and the anchor contract (ledger note §6.4, §11.2) | §8, lesson 3 |
 | shard 0 for shared state | the UA registry and the KEM directory as the shared state every app reads | §8, lesson 7 |
 | daily snapshots, commit certificates | C2SP checkpoints and tiles, cosigned (ledger note §11.2) | similar |
@@ -325,7 +325,7 @@ and availability, not for encryption [I].
    same UA everywhere ([CTR-UA-0004](../contracts/accounts.md#CTR-UA-0004)).
 5. **Never lose ciphertext; state-only recovery.** Farcaster prunes by design. SCaaS keeps every ciphertext in contract state
    and lets a client rebuild from state alone.
-6. **No decryption oracle** ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)). Not a Farcaster concern (no encryption).
+6. **No decryption oracle** ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)). Not a Farcaster concern (no encryption).
 7. **Explicit typed records.** Farcaster messages are typed protobufs with named fields too [F]; the difference is the signature
    domain: SCaaS signs EIP-712 typed data under a kind and purpose tag ([CTR-UA-0010](../contracts/accounts.md#CTR-UA-0010)).
 8. **No admin key.** Farcaster's registries can be paused, its storage owner sets prices and credits units, and its node set is

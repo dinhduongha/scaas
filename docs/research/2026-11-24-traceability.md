@@ -5,7 +5,7 @@
 Research of 2026-11-24 for the owner's request on traceability. It is a companion to
 [2026-11-24-nft-multi-token.md](2026-11-24-nft-multi-token.md), the NFT note. Nothing here is built, specified or ruled.
 Every design below is a proposal. All SCaaS code named here is **UNAUDITED**
-([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
 The owner added two hints:
 - The ERP can follow an MRP model such as Odoo's to manage
@@ -187,7 +187,7 @@ The resolver is one more untrusted server. The page verifies on chain itself (§
 - Commitments use `commitment = keccak256(abi.encode(REC_TAG, salt, SHA-256(JCS(payload))))`, leaves `keccak256(0x00 ‖
   commitment)`, nodes over sorted pairs ([INT-ERP-0023](../integration.md#INT-ERP-0023)).
 - "Anchoring contracts and batch scheduling are out of scope" there ([integration.md](../integration.md#data-protection)).
-- [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) makes Arweave a store of **ciphertext only**, for PqChat and PqVault files.
+- [ARCH-POS-0019](../decisions/ARCH-POS-0019.md) makes Arweave a store of **ciphertext only**, for PqChat and PqVault files.
   Encrypted traceability documents would be a new use (Q4).
 - "Never lose ciphertext" covers PQZ and Zether ciphertexts (AGENTS.md), not a document sealed by KEM.
 
@@ -228,7 +228,7 @@ Suppliers do not want volumes, prices and partners public.
 - The Zama note's §7a seals a bid to the buyer's KEM key with "the scheme-1 seal of PqChat and PqVault"
   ([2026-11-24-zama-lessons.md](2026-11-24-zama-lessons.md#7a-sealed-bids-where-losers-need-not-open)).
 - ARCH-POS-0013's Change of 2026-11-13 puts the hybrid KEM (ML-KEM-1024 + X25519, [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032))
-  outside the no-oracle rule ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+  outside the no-oracle rule ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 So [I]:
 - A document shared to a counterparty is a share-box item or a KEM-sealed file.
@@ -298,7 +298,7 @@ sequenceDiagram
   ([CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037), [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)).
 - A mandate pays under caps without an allowance ([CTR-ACC-0006](../contracts/mandates.md#CTR-ACC-0006)).
 - A service takes custody by the payer's one signed transfer ([CTR-MTX-0032](../contracts/metatx.md#CTR-MTX-0032)).
-- Roles carry `WHOLE` or `LIMITED` grants with a delay for widening ([CTR-GOV-0004](../decisions.md#ctr-gov-0004--two-call-grantdelay-and-holdercount),
+- Roles carry `WHOLE` or `LIMITED` grants with a delay for widening ([CTR-GOV-0004](../decisions/CTR-GOV-0004.md),
   [CTR-TOK-0022](../contracts/token-wrappers.md#CTR-TOK-0022)).
 
 Per-company signing [I]:
@@ -323,7 +323,7 @@ Per-company signing [I]:
 - **Certifiers.** Trust lists per network or market operator, as signed JSON whose hash may be anchored
   ([accounts.md §1.11](../contracts/accounts.md#credentials)).
 - **A directory of companies** (UA → legal name, tax id).
-  - [ARCH-POS-0017](../decisions.md#ARCH-POS-0017) [F]: business identifiers in clear on chain are "not recommended and never
+  - [ARCH-POS-0017](../decisions/ARCH-POS-0017.md) [F]: business identifiers in clear on chain are "not recommended and never
     refused"; wallets warn; a clear identifier is "publicly searchable forever".
   - Proposal: an off-chain directory signed by its operator, plus VCs presented to counterparties.
   - An on-chain directory makes the supply graph of §5 readable by name.
@@ -444,7 +444,7 @@ The connector pushes signed events through the job API only. The node never sees
 
 [F]:
 - Every RPC consumer takes a list of nodes: reads fail over by default, never mixing nodes, and an option asks a strict
-  majority to agree ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)).
+  majority to agree ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)).
 - `scaas-rpc` is the reader (ARCH-POS-0019 item 3 names its profiles).
 
 [I] The page:

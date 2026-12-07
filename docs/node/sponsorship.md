@@ -291,7 +291,7 @@ default: it approves Turbo credits to one upload address for one object, only fo
 within per-credential and per-IP budgets; no request carries a UA or its signature** (owner 2026-11-21: the payer as a node
 service and anonymous requests, O1 (a) and O2 (a) of the
 [Avalanche, Polkadot and Arweave spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §12, recorded in
-[ARCH-POS-0020](../decisions.md#ARCH-POS-0020)'s Change line; the conditions below controller calls, ARCH-POS-0020 C21, owner: no).
+[ARCH-POS-0020](../decisions/ARCH-POS-0020.md)'s Change line; the conditions below controller calls, ARCH-POS-0020 C21, owner: no).
 The guarantee is the node's, so every consumer gets the same service ([CLI-SDK-0021](../clients/scaas-sdk.md#CLI-SDK-0021) is one).
 
 - **Off by default.** The route answers only when the operator enables it in configuration; disabled, a client's upload above

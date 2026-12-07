@@ -3,7 +3,7 @@
 # Governance: research index
 
 **State, 2026-11-04.** The owner's decisions are in the register: CTR-GOV-0001 to -0019, in
-[decisions.md](../../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex). The model is BUILT on branch `governance`, EVM, UNAUDITED: `GovernanceBase` on the six token kinds and `SCaaSDex`, the whole `Grant` record, the two-call delay, hybrid underlying, rescue, identity by UA and one `GovernanceRouter` per chain; summary in [contracts/README.md §8](../../contracts/README.md#governance), design in the spec [2026-11-02-governance.md](../../superpowers/specs/2026-11-02-governance.md) and its [UA identity Change](../../superpowers/specs/2026-11-04-governance-ua-identity.md). SPECIFIED: the regulated implementations, `MODERATE`, `_delayedRelaxBits()`; PLANNED: every non-EVM family. The notes below are research and records of the rounds that led there. Everything cryptographic is `UNAUDITED`.
+[decisions.md](../../decisions/CTR-GOV-0001.md). The model is BUILT on branch `governance`, EVM, UNAUDITED: `GovernanceBase` on the six token kinds and `SCaaSDex`, the whole `Grant` record, the two-call delay, hybrid underlying, rescue, identity by UA and one `GovernanceRouter` per chain; summary in [contracts/README.md §8](../../contracts/README.md#governance), design in the spec [2026-11-02-governance.md](../../superpowers/specs/2026-11-02-governance.md) and its [UA identity Change](../../superpowers/specs/2026-11-04-governance-ua-identity.md). SPECIFIED: the regulated implementations, `MODERATE`, `_delayedRelaxBits()`; PLANNED: every non-EVM family. The notes below are research and records of the rounds that led there. Everything cryptographic is `UNAUDITED`.
 
 Read in this order.
 

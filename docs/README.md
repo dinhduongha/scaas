@@ -53,10 +53,10 @@ suite and the confidential layer. The node (`scaas-node`). Clients: signers, wal
   ([CTR-UA-0018](contracts/accounts.md#CTR-UA-0018), [CTR-UA-0023](contracts/accounts.md#CTR-UA-0023)).
 - **Features** are chosen at creation and never set later (disableable flags can be cleared): `PAYABLE`, `MINTABLE`,
   `BURNABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE`, and for regulated tokens `FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`;
-  SPECIFIED for build 3zb + 3zc: `BURNER` (only a role holder burns its own units, [CTR-GOV-0029](decisions.md#CTR-GOV-0029)) and
-  `SUPPLY_CAP_ADJUSTABLE` (wrapped supply caps, [CTR-GOV-0030](decisions.md#CTR-GOV-0030)).
+  SPECIFIED for build 3zb + 3zc: `BURNER` (only a role holder burns its own units, [CTR-GOV-0029](decisions/CTR-GOV-0029.md)) and
+  `SUPPLY_CAP_ADJUSTABLE` (wrapped supply caps, [CTR-GOV-0030](decisions/CTR-GOV-0030.md)).
 - **Owner.** One owner administers a token, grants roles and may renounce
-  ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)). An open factory creates tokens and DEX clones. One governance layer, `GovernanceBase`, holds owner, bits, holders, grants and the delay on every token kind and the DEX; every identity is a UA id, and a UA governs through the chain's `GovernanceRouter` (BUILT on branch `governance`, EVM; [contracts/README.md](contracts/README.md#governance), [CTR-GOV-0001](decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)).
+  ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)). An open factory creates tokens and DEX clones. One governance layer, `GovernanceBase`, holds owner, bits, holders, grants and the delay on every token kind and the DEX; every identity is a UA id, and a UA governs through the chain's `GovernanceRouter` (BUILT on branch `governance`, EVM; [contracts/README.md](contracts/README.md#governance), [CTR-GOV-0001](decisions/CTR-GOV-0001.md)).
 
 ## 2. Who it is for
 
@@ -119,8 +119,8 @@ See [architecture.md](architecture.md#chain-profiles).
 
 3. **Check the status tags** — every section says whether it is BUILT, SPECIFIED or PLANNED
    ([status tags](#status-tags)). Confidential-amount contracts stay behind their production gate until an
-   AI audit round covers them ([ARCH-POS-0014](decisions.md#ARCH-POS-0014)). The built code still has some older lines; the component docs mark them **Transitional (BUILT)**.
-4. **Look up why** — every rule links to its entry in [decisions.md](decisions.md), with the reason and the cost of
+   AI audit round covers them ([ARCH-POS-0014](decisions/ARCH-POS-0014.md)). The built code still has some older lines; the component docs mark them **Transitional (BUILT)**.
+4. **Look up why** — every rule links to its entry, the file `decisions/<ID>.md` listed in [decisions.md](decisions.md), with the reason and the cost of
    getting it wrong.
 5. **Build and test** — `smartcontracts/scripts/{build,test}.sh <family>`; docs check:
    `python3 scripts/docs_check.py check`.
@@ -148,7 +148,7 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 | [architecture.md](architecture.md) | How the parts fit and why: contract layer, node roles, topology, sequence diagrams, trust model |
 | [decisions.md](decisions.md) | The register: every ruling, its old ids, owner flag and rationale; `ARCH-POS` system-wide positions; `CTR-GOV` governance: BUILT on branch `governance` (EVM), the regulated implementations SPECIFIED, other families PLANNED |
 | [review.md](review.md) | How a spec or code review is run: the thirteen dimensions every brief covers, the areas (per layer, cross-layer, cryptography, adversarial), brief and report format ([ARCH-POS-0022](review.md#ARCH-POS-0022)) |
-| [audit/](audit/README.md) | The pre-freeze AI audit ([ARCH-POS-0014](decisions.md#ARCH-POS-0014)): the plan, the 35 units and their dimension coverage, the self-contained prompts anyone can rerun on the tag (results and the ledger stay local) |
+| [audit/](audit/README.md) | The pre-freeze AI audit ([ARCH-POS-0014](decisions/ARCH-POS-0014.md)): the plan, the 35 units and their dimension coverage, the self-contained prompts anyone can rerun on the tag (results and the ledger stay local) |
 
 ### Contracts (`CTR-*`)
 
@@ -225,9 +225,9 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 
 ## <a id="precedence"></a>8. Precedence
 
-When two sources disagree, the higher one wins ([ARCH-POS-0001](decisions.md#ARCH-POS-0001)):
+When two sources disagree, the higher one wins ([ARCH-POS-0001](decisions/ARCH-POS-0001.md)):
 
-1. **Owner rulings** — entries of [decisions.md](decisions.md) with `owner: yes`. They override everything below,
+1. **Owner rulings** — entries of [decisions/](decisions.md) (one file per rule, listed in the index) with `owner: yes`. They override everything below,
    including code that has not caught up.
 2. **Component docs** — `node/`, `contracts/`, `networks/`, `clients/`, `integration.md`, each for its own subject.
 3. **Code** — for pinned byte formats only (typehashes, KAT and conformance vectors). A difference between code and an

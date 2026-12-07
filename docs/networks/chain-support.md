@@ -49,7 +49,7 @@ Status: SPECIFIED.
 | `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22) |
 | `T<n>` | task T<n> of the SDK plan (`docs/superpowers/plans/2026-11-17-scaas-sdk.md`); `rpc T24.<x>` its `scaas-rpc` tasks |
 | `CA-T<n>` | task T<n> of the chains-arweave plan (`docs/superpowers/plans/2026-11-21-avax-polkadot-arweave.md`) |
-| `ARCH-POS-0018` | a software path to measure, or a disablement for the owner to confirm ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)) |
+| `ARCH-POS-0018` | a software path to measure, or a disablement for the owner to confirm ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)) |
 | `family round` | the family's own Zether, UA or PQZ round, outside this rule |
 
 Columns: **Contract** the SCaaS contracts for the chain; **Relay** and **Index** the node's submit lanes and indexer; **Signing**
@@ -110,7 +110,7 @@ with sdk-binding), a `ChainProfile` field `pinned_reads` through every binding.
 Soroban's Self-relay and Native cells ran on a local Protocol 30 network too (plan T39: a hand-off landed by the payee, the blob
 then `ImportConsumed`, an own op self-relayed from another key of the same seed, a native XLM send); a self-relay paid by the
 op's own subject key is open for the Soroban round (the simulation's `SourceAccount` auth entry, refused by `scaas-rpc`).
-`pqvault-core` (merged at b0ee76349; [CLI-PQV-0014](../decisions.md#CLI-PQV-0014), [CLI-PQV-0015](../decisions.md#CLI-PQV-0015)) is
+`pqvault-core` (merged at b0ee76349; [CLI-PQV-0014](../decisions/CLI-PQV-0014.md), [CLI-PQV-0015](../decisions/CLI-PQV-0015.md)) is
 an app core above the SDK, not a column: it reaches chains only through the SDK's EVM calls (`read_app`, the PqVault signing
 calls, the KEM wrap, the generic KEM key rotation `Account::prepare_set_kem_key`), tested on anvil with a two-generation
 registry line, so it adds no cell and moves none; on the other families it waits for their SDK writes (after the freeze).
@@ -152,7 +152,7 @@ Status: SPECIFIED.
   built; the rest held), and one sample of every probe (T12; `clients/scaas-rpc/runs/2026-11-22-evm-probes-summary.txt`).
   Relay, Index, rpc and SDK are the chain-neutral EVM code on these chain profiles, tested against fakes answering each chain profile's
   identity, no deploy: every chain profile stays `draft` until NET-EVM-0019's windows pass. The owner's answers of 2026-11-22
-  ([ARCH-POS-0020](../decisions.md#ARCH-POS-0020)): Hub's identity is its Substrate genesis (its eth-rpc serves no block 0 on
+  ([ARCH-POS-0020](../decisions/ARCH-POS-0020.md)): Hub's identity is its Substrate genesis (its eth-rpc serves no block 0 on
   mainnet and Paseo, so each endpoint needs a checkpoint); Moonbeam's pinned reads are not trusted (H2: a made-up block hash
   answered), so `scaas-rpc` refuses them there; Westend Hub is dropped; Moonbeam mainnet needs an independent second source
   before any deploy; Fuji disables `mldsa44`, `mldsa65`, `mldsa87` and PQZ (above its 32 M block), C-Chain keeps every kind.

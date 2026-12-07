@@ -15,4 +15,4 @@ L6 CLI and bindings → L7 clients; the node a side service.
 <a id="ZAP-0083"></a>**ZAP-0083 — Clients.** Clients show ZAP-0075's terms on their signing screens
 ([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002) for the TUI) and the note states of ZAP-0078 (a revocable note never as
 settled money, ZAP-0059). scaas-app's default build has no SCaaS and so no design; its `scaas` flag adds it through the
-SDK. The browser build is PLANNED with [CLI-SDK-0037](../../decisions.md#CLI-SDK-0037).
+SDK. The browser build is PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).

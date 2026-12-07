@@ -1,0 +1,10 @@
+### CLI-TUI-0030 — Owner rulings of the TUI spec, 2026-11-09 to 2026-11-17
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: decisions/CLI-TUI-0030.md#CLI-TUI-0030 · superseded-by: —
+
+**Rule.** The owner's rulings as stated (on the Source line), with the rule that carries each. (1) 2026-11-09, as recommended: a terminal client `clients/scaas-tui` (Ratatui + Crossterm), a thin layer over the same library API as the CLI and the app, one binary, works over SSH (CLI-TUI-0001); no secret on screen, in scrollback, the clipboard or a log (CLI-TUI-0004); the signing screen shows every named field, with a test (CLI-TUI-0002). (2) 2026-11-17: the TUI spec and plan after the SDK spec, over `scaas-sdk`, the view-model contract of scaas-app as its fourth front-end, SCaaS only: no native-chain app core, no Trust Wallet Core (CLI-TUI-0001). (3) 2026-11-17: app cores, `pqchat-core` and `pqvault-core` too, sit above the SDK; whether the TUI links them is an open point (spec Q-T2), not a ruling. (4) 2026-11-17: the spec is a frame; what depends on unsettled SDK parts is marked. Read together: (1)'s "linked directly" to `ua-rs` is replaced by (2), and (1)'s chat is narrowed by (3).
+**Status.** SPECIFIED. UNAUDITED.
+**Why.** One place for the rulings, each with the rule that carries it.
+**Cost if wrong.** A ruling restated from memory with a changed meaning.
+**Source.** TODO 8b, 11; owner 2026-11-09, as recommended: a terminal UI for wallet and chat; owner 2026-11-17: as proposed, write the TUI after the SDK; agreed to reverse the dependency direction; pqchat-core reversed the same way too; write the spec anyway, so that a frame is ready; [spec](../superpowers/specs/2026-11-17-scaas-tui.md) §1; owner 2026-11-24: Q-T2, whether the TUI links pqchat-core and pqvault-core: yes; Q-T5, Q-T6, Q-T7 correct (spec §1 O8).
+
+Change (owner 2026-11-24, answers to spec §16, on the Source line; owner: yes; status: SPECIFIED): (O8) Q-T2 yes: the TUI links `pqchat-core` and `pqvault-core` (CLI-TUI-0001, spec §5.10, plan T14); Q-T5, Q-T6 and Q-T7 agreed as recommended (CLI-TUI-0013, CLI-TUI-0014, CLI-TUI-0015, now owner rules). UNAUDITED.

@@ -41,7 +41,7 @@ Status: **BUILT** (EVM contract); the transports and the key schedule are client
 <a id="CTR-CHAT-0001"></a>**CTR-CHAT-0001** — **PqChat: the chain holds identity, the KEM key directory and the control plane;
 messages go to the stores a session lists, and on chain only by the user's choice** (owner 2026-11-04, D1–D13; changed
 2026-11-04 to 2026-11-10, D14–D22 and the rulings of 2026-11-10; every decision in full in its
-[register entry](../decisions.md#ctr-chat-0001--pqchat-ua-7-matrix-carries-messages-the-chain-holds-keys-and-the-control-plane-ordered-epochs-admins-signed-messages-kem-rotation-msig-expansion-devices-metadata-hygiene-calls)).
+[register entry](../decisions/CTR-CHAT-0001.md)).
 In the contract, that means:
 
 - **Control plane on chain** (D2): sessions, admins, members, epochs and the KEM wraps of each epoch key `K` are always
@@ -102,7 +102,7 @@ reads its chain values from its own `ChainEnv`, is initialised once by the facto
 - **The owner UA names the instance and nothing more** (Q2): `owner()` returns it; it has no power over sessions, epochs,
   messages, topics, entries or votes, and no entry reads it. The instance has no pause, no admin and no upgrade.
 - **Introspection**: `factoryInfo()` returns `(factory, chainUid, contractClass = 3, kind = 0, version,
-  initialized)` (CTR-GOV-0023: no owner in it; the instance's `owner()` answers its owner UA); `supportsInterface` answers ERC-165 (`0x01ffc9a7`), `type(IPqChat).interfaceId` (`0x14633dda` since `addPathList` in pages, [ARCH-POS-0033](../decisions.md#ARCH-POS-0033); `0xb069b703` since the session's `treeLeaves`; `0xe9e2068a` since `entryRows`, [CTR-CHAT-0030](#CTR-CHAT-0030); `0x8412b2f1` since the path-less delta's records; `0x7b7acc12` before) and the tree views'
+  initialized)` (CTR-GOV-0023: no owner in it; the instance's `owner()` answers its owner UA); `supportsInterface` answers ERC-165 (`0x01ffc9a7`), `type(IPqChat).interfaceId` (`0x14633dda` since `addPathList` in pages, [ARCH-POS-0033](../decisions/ARCH-POS-0033.md); `0xb069b703` since the session's `treeLeaves`; `0xe9e2068a` since `entryRows`, [CTR-CHAT-0030](#CTR-CHAT-0030); `0x8412b2f1` since the path-less delta's records; `0x7b7acc12` before) and the tree views'
   `type(IPqChatTreeViews).interfaceId` (`0xec42e734`).
 - **The body module** ([CTR-TOK-0030](token-wrappers.md#CTR-TOK-0030), applied by 3C-D2 when the release passed the
   33,594 B line at 34,223 B): `PqChatTopics` holds the bodies of the public topics and votes (§9: the six writes and
@@ -122,7 +122,7 @@ reads its chain values from its own `ChainEnv`, is initialised once by the facto
   in that order: topics, tree, views, members.
 
 <a id="CTR-CHAT-0032"></a>**CTR-CHAT-0032** — **No `fallback`: every entry is in `PqChat`'s ABI; the size split is the linked
-library `PqChatLib`** (owner 2026-11-27/28, [ARCH-POS-0029](../decisions.md#ARCH-POS-0029)). Status: **BUILT**
+library `PqChatLib`** (owner 2026-11-27/28, [ARCH-POS-0029](../decisions/ARCH-POS-0029.md)). Status: **BUILT**
 (`test/pqchat/PqChatTreeViews.t.sol`, `PqChatLib.t.sol`, `PqChat.t.sol`, `test/governance/GovDeploy.t.sol`),
 UNAUDITED.
 
@@ -277,7 +277,7 @@ calls, owner may override).
 `none` or `sstore2`, the default `sstore2`: an `sstore2` instance keeps the signature of every accepted control-plane record and
 posted message in state, read by views; `none` keeps each record's `sigHash` only** (owner 2026-11-23, the pqchat-core spec's O11:
 way 2, with SSTORE2 as the default, plus (d) as an option, recorded in the
-[register](../decisions.md#ctr-chat-0023--every-pqchat-instance-has-a-signature-storage-setting-fixed-at-creation-none-or-sstore2-the-default-sstore2);
+[register](../decisions/CTR-CHAT-0023.md);
 the storage form, the views and the numbering are controller calls, the
 owner may override). Status: **BUILT on branch `pqchat-sigs` (EVM), UNAUDITED** (plan
 [`2026-11-23-pqchat-signatures.md`](../superpowers/plans/2026-11-23-pqchat-signatures.md); `test/pqchat/PqChatSigs.t.sol`,
@@ -344,7 +344,7 @@ figures come first in the gas rows; groups stay correct and tested, and no 1:1 g
 <a id="CTR-CHAT-0025"></a>**CTR-CHAT-0025** — **`PqChatSession` carries `uint8 groupMode`, its last field, fixed at creation: 0 flat
 wraps; this release accepts 0 only and refuses any other value first, `PqChatModeUnsupported(groupMode)`** (owner 2026-11-23,
 the field added now, in pqchat-sigs, recorded in the
-[register](../decisions.md#ctr-chat-0025--pqchatsession-carries-uint8-groupmode-fixed-at-creation-this-release-accepts-0-only);
+[register](../decisions/CTR-CHAT-0025.md);
 its place last, after the TreeKEM research note, a controller call). Status: **BUILT on branch `pqchat-sigs`, UNAUDITED**
 (`test/pqchat/PqChatGroupMode.t.sol`; the vector row `sessionTreeKem`).
 
@@ -352,7 +352,7 @@ its place last, after the TreeKEM research note, a controller call). Status: **B
   variants. Flat (0) is this page: every epoch key wrapped to each member key. Mode 1 is built in this release
   ([CTR-CHAT-0026](#CTR-CHAT-0026), in `PqChatTree`; owner 2026-11-23), with the same struct and typehash, so clients and
   vectors stay stable.
-- **Mode 2 and the reserved values (owner 2026-11-30, [ARCH-POS-0033](../decisions.md#ARCH-POS-0033); BUILT on branch
+- **Mode 2 and the reserved values (owner 2026-11-30, [ARCH-POS-0033](../decisions/ARCH-POS-0033.md); BUILT on branch
   `gas-8037`, UNAUDITED):** `groupMode = 2` is mode 1 plus path-less Adds ([CTR-CHAT-0026](#CTR-CHAT-0026)); the values reserved
   for a possible off-chain deployment (owner 2026-11-25; reserved only, nothing specified, built or scheduled) are `3` (the
   whole group off chain) and `4` (the membership on chain, the KEM bytes off chain). Contracts refuse 3-255 with
@@ -378,7 +378,7 @@ its place last, after the TreeKEM research note, a controller call). Status: **B
 <a id="CTR-CHAT-0024"></a>**CTR-CHAT-0024** — **A member may sit in an epoch with several KEM keys: `members` is strictly sorted
 by `(ua, keyId)`, one or more keys per UA and at most `KEYS_PER_UA_MAX` = 8, one wrap per entry, each a KEM key its UA holds
 here; every other rule stays per UA** (owner 2026-11-23, option (M), optional per member,
-recorded in the [register](../decisions.md#ctr-chat-0024--a-member-may-hold-several-kem-keys-in-an-epoch-members-sorted-by-ua-keyid-at-most-8-per-ua);
+recorded in the [register](../decisions/CTR-CHAT-0024.md);
 the cap of 8 a controller call). Status: **BUILT on branch `pqchat-sigs` in `PqGroupBase` (PqChat and PqVault), UNAUDITED**
 (`test/pqchat/PqChatDevices.t.sol`, `test/pqvault/PqVaultDevices.t.sol`).
 
@@ -781,7 +781,7 @@ Status: **BUILT**. Errors are those of `IPqChat.sol`; "registry" means the bubbl
 | `rekey(e, wraps, sig)` | anyone submits; `e.author` signs | a flat session (a tree session's epochs are commits), parent, number, home slot, shapes, rights, signature, nonce, wraps | `PqChatModeEntry(1)`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatEpochNumber`, `PqChatEpochTaken`, `PqChatShape`, `PqChatKemKey`, `PqChatNotMember`, `PqChatNotAdmin`, registry, `PqChatNonceUsed`, `PqChatWrapHash` |
 | `addWraps(epochId, first, wraps)` | anyone, unsigned | at least one wrap (A-15); epoch known, home slot free, range, hash, shape, landed once; on a tree session (in `PqChatTree`) epoch 0's wraps with their leaves, or a staged commit's Welcome wraps, then the completion | `PqChatUnknown`, `PqChatEpochTaken`, `PqChatShape`, `PqChatWrapHash`, `PqChatWrapStored`; a tree session's also `PqChatKemKey`, `PqChatTreeKeyLive` and the completion's |
 | `commit(c, ctTargets, ctHashes, nodeKeys, cts, wraps, sig)` (in `PqChatTree`) | anyone submits; `c.author` signs | a tree session, its `treeId` and home, the head as parent, its tree hash, signature, nonce, the record's shapes, the walk (spec §8); then the pieces sent with it and the completion when none is missing | `PqChatModeEntry(0)`, `PqChatTreeHome`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatEpochNumber`, `PqChatEpochTaken`, `PqChatTreeParent`, registry, `PqChatNonceUsed`, `PqChatShape`, every `T_*` error of §17, the pieces' |
-| `addPathList(epochId, page, pageHashes, ctTargets, ctHashes)`, `addPathKeys(epochId, nodeKeys)`, `addPath(epochId, firstCt, cts)` (in `PqChatTree`) | anyone, unsigned | a staged commit (not epoch 0) whose slot is free; the list in pages of 128 entries ([ARCH-POS-0033](../decisions.md#ARCH-POS-0033)): page `page` in order, once, `pageHashes` hashing to the signed `ctListHash`, the page to `pageHashes[page]`, the last page with every page's targets the walk's; the node keys whole, once, each hashed as signed and admitted; at least one ciphertext, within the list and after its page, each against its hash, once (C40); then the completion | `PqChatModeEntry(0)`, `PqChatUnknown`, `PqChatEpochTaken`, `PqChatPathList`, `PqChatTreeTargets`, `PqChatShape`, `PqChatPathStored`, `PqChatPathHash`, `PqChatKemKey`, the completion's |
+| `addPathList(epochId, page, pageHashes, ctTargets, ctHashes)`, `addPathKeys(epochId, nodeKeys)`, `addPath(epochId, firstCt, cts)` (in `PqChatTree`) | anyone, unsigned | a staged commit (not epoch 0) whose slot is free; the list in pages of 128 entries ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): page `page` in order, once, `pageHashes` hashing to the signed `ctListHash`, the page to `pageHashes[page]`, the last page with every page's targets the walk's; the node keys whole, once, each hashed as signed and admitted; at least one ciphertext, within the list and after its page, each against its hash, once (C40); then the completion | `PqChatModeEntry(0)`, `PqChatUnknown`, `PqChatEpochTaken`, `PqChatPathList`, `PqChatTreeTargets`, `PqChatShape`, `PqChatPathStored`, `PqChatPathHash`, `PqChatKemKey`, the completion's |
 | `treeLeave(l, sig)` (in `PqChatTreeMembers`) | anyone submits; `l.member` signs | a tree session, its `treeId`; the epoch named complete, of the session, at most `EXIT_LAG_MAX` below the head; the member live at the head (not `gone`); signature, nonce; `gone` from the head's number, the record under the head (C9, E-3) | `PqChatModeEntry(0)`, `PqChatTreeHome`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatExitLag`, `PqChatNotMember`, registry, `PqChatNonceUsed`, `PqChatTreeBacklog` |
 | `treeRemove(r, sig)` (in `PqChatTreeMembers`) | anyone submits; `r.admin` signs | as `treeLeave`, and `nextEpoch` the named epoch's plus one, the signer a live admin of the head, 1 or more strictly sorted UAs each a leaf holder or an admin of the head and not `gone` (A-4); C24 with C38 | `PqChatModeEntry(0)`, `PqChatTreeHome`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatExitLag`, `PqChatEpochNumber`, `PqChatNotAdmin`, `PqChatShape`, `PqChatNotMember`, registry, `PqChatNonceUsed`, `PqChatTreeBacklog`, `PqChatTreeAdmins` |
 | `leave(l, sig)` (in `PqChatTreeMembers` since owner 2026-11-25) | anyone submits; `l.member` signs | a flat session; epoch of that session; at home complete, the head or an ancestor within `EXIT_LAG_MAX`, the member a member of the head not flagged there yet and of the epoch named (in a replica: of the epoch named, a repeat taken); signature, nonce (BUILT, CTR-CHAT-0010) | `PqChatUnknown`, `PqChatIncomplete`, `PqChatExitLag`, `PqChatNotMember`, registry, `PqChatNonceUsed`, `PqChatModeEntry(1)` |
@@ -794,7 +794,7 @@ Status: **BUILT**. Errors are those of `IPqChat.sol`; "registry" means the bubbl
 | `postEntry(e, sig)` | anyone submits; `e.author` signs | topic known, parent in the topic, rights, lengths, `ref` shape, signature, nonce | `PqTopicUnknown`, `PqTopicParent`, `PqTopicNotWriter`, `PqTopicShape`, `PqTopicRef`, registry, `PqChatNonceUsed` |
 | `editEntry(d, sig)` | anyone submits; the original's author signs | original known, author, version, lengths, signature, nonce | `PqTopicUnknown`, `PqTopicNotAuthor`, `PqTopicVersion`, `PqTopicShape`, registry, `PqChatNonceUsed` |
 | `voteEntry(v, sig)` | anyone submits; `v.voter` signs | entry known, value, `seq`, signature | `PqTopicUnknown`, `PqTopicVoteValue`, `PqTopicSeq`, registry |
-| `rescue(asset)` | anyone, unsigned | none: the whole balance of `asset` (`address(0)`: the native coin) to the constant dev address ([CTR-GOV-0026](../decisions.md#CTR-GOV-0026)) | `RescueAssetInvalid` (native to a designator) |
+| `rescue(asset)` | anyone, unsigned | none: the whole balance of `asset` (`address(0)`: the native coin) to the constant dev address ([CTR-GOV-0026](../decisions/CTR-GOV-0026.md)) | `RescueAssetInvalid` (native to a designator) |
 | `owner()`, `factoryInfo()`, `supportsInterface(id)`, `chainEnv()`, `FACTORY()`, `modules()` (the four body modules) | view | — | — |
 | the tree views of `IPqChatTreeViews` (§16): `treeOf`, `treeLeaves`, `treeNodes`, `treeNodeKey`, `commitOf`, `pathListOf`, `pathKeys`, `pathCtAt`, `goneOf`, `goneKeyOf`, `goneOwnKeyOf`, `TREE_RANGE_MAX()`, `TREE_LEAF_PAGE_MAX()` | view, declared ([CTR-CHAT-0032](#CTR-CHAT-0032)); the 11 views run in `PqChatTreeViews` (it writes nothing) | the module's | the module's |
 | any other selector | no `fallback`, no `receive` ([CTR-CHAT-0032](#CTR-CHAT-0032)) | — | reverts with empty data; value refused |
@@ -975,9 +975,9 @@ T10, on the owner's word (the [spec](../superpowers/specs/2026-11-21-avax-polkad
 
 <a id="CTR-CHAT-0022"></a>**CTR-CHAT-0022** — **`PqChatStore` is a standalone contract with exactly the store part of `PqChat`:
 it keeps each payload in state as one SSTORE2 blob of at most 24,576 B, and has no owner, admin, constructor argument or
-signature check** (owner 2026-11-21, [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) Q1: Avalanche serves now as a message and text
+signature check** (owner 2026-11-21, [ARCH-POS-0019](../decisions/ARCH-POS-0019.md) Q1: Avalanche serves now as a message and text
 store path, as HCS does on Hedera; the contract, its state storage and its bound controller calls of
-[ARCH-POS-0020](../decisions.md#ARCH-POS-0020)).
+[ARCH-POS-0020](../decisions/ARCH-POS-0020.md)).
 
 - **Why a new contract.** `PqChat` (29,111 B) and `OpenFactory` (34,999 B) are above the 24,576-B runtime cap of Avalanche
   C-Chain, Fuji and Polkadot Hub, and `storeMessage` lives in `PqChat` ([CTR-CHAT-0013](#CTR-CHAT-0013)), so no split store exists
@@ -1017,7 +1017,7 @@ the signature-storage setting per home, several `keyId`s per member UA, and `gro
 <a id="CTR-CHAT-0026"></a>**CTR-CHAT-0026** — **A session with `groupMode = 1` is a TreeKEM session: RFC 9420's tree rules over KEM
 scheme 1, in minimal scope (a commit with an UpdatePath, Adds and Removes, Welcome by wraps), in a DELEGATECALL body module
 `PqChatTree`; `PqVault` accepts only 0** (owner 2026-11-23, in the
-[register](../decisions.md#ctr-chat-0026--pqchats-treekem-mode-groupmode--1-is-built-now-in-minimal-scope-in-a-body-module)).
+[register](../decisions/CTR-CHAT-0026.md)).
 
 - **The protocol id.** `groupMode` 0 = flat wraps; 1 = RFC 9420 tree rules over KEM scheme 1 (ML-KEM-1024 + X25519), every
   commit with its path; 2 = mode 1 plus path-less Adds (ARCH-POS-0033, owner 2026-11-30: a Remove, a refresh and a leave carry
@@ -1061,7 +1061,7 @@ scheme 1, in minimal scope (a commit with an UpdatePath, Adds and Removes, Welco
   the last path commit is refused, every path-less leaf counted; the client default 20 and, with 0, the admins warned after
   20. Removals, exits, admin changes and refreshes keep a path. Mode 0 and `PqVault` do not change.
 - **Two layers (owner 2026-11-23: agreed, the shared base also serving other systems that use a tree; recorded in
-  the [register](../decisions.md#ctr-chat-0026--pqchats-treekem-mode-groupmode--1-is-built-now-in-minimal-scope-in-a-body-module)).** The tree
+  the [register](../decisions/CTR-CHAT-0026.md)).** The tree
   is built as `PqGroupBase` and `PqChat` are: `src/pqgroup/PqGroupTree.sol`, an abstract base with no app domain, record
   type or error of its own, for any contract that keeps a group tree (another first-party contract, a later `PqVaultTree`, a
   third-party app, [CTR-UA-0045](accounts.md#CTR-UA-0045)), holds the tree math, the tree hash, the key admission check, the tree
@@ -1091,7 +1091,7 @@ scheme-1 node keys that pass the admission check, leaves by reference to registr
 signed `treeHash`, counts and removed UAs compared with what the contract computes when a commit's record is accepted**
 (controller calls C1–C38 of the spec's §2, revision 3, the owner may override; C1, C2, C4, C5, C6, C8, the cap, C7's check at
 acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
-[register](../decisions.md#ctr-chat-0027--the-tree-modes-checks-and-bounds-controller-calls)).
+[register](../decisions/CTR-CHAT-0027.md)).
 
 - **Where.** `createSession` with `groupMode = 1` is `PqChatTreeSigStore()` on a home whose signature-storage setting is `none`,
   and `PqChatTreeHome()` in an instance that is not the session's home. `rekey`, `leave` and `remove` on a tree session and
@@ -1107,7 +1107,7 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
   hash (the spec's §4); there is no parent hash.
 - **Pieces.** The record signs `ctCount` and `ctListHash`; the list of targets and ciphertext hashes, the node keys, each
   ciphertext and each Welcome wrap land as pieces, each checked when it lands. The list lands in pages of 128 entries
-  (`PqChatTypes.PATH_PAGE`, the last fewer; [ARCH-POS-0033](../decisions.md#ARCH-POS-0033), BUILT on branch `gas-8037`):
+  (`PqChatTypes.PATH_PAGE`, the last fewer; [ARCH-POS-0033](../decisions/ARCH-POS-0033.md), BUILT on branch `gas-8037`):
   `ctListHash` is `keccak256` of the pages' `hashStruct(PathList)` (`keccak256("")` when `ctCount` is 0), each page lands
   in order, once, checked against its own hash, and the list counts as one piece when its last page lands; `commit` may
   carry a list of one page inline. A page is about 0.56 M regular + 7.4 M state gas, so a cold list of 1,023 targets fits any
@@ -1204,7 +1204,7 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
 
 <a id="CTR-CHAT-0028"></a>**CTR-CHAT-0028** — **The tree is app-agnostic: its labels and the app's scope are parameters, PqChat is one
 instance** (owner 2026-11-23, in the
-[register](../decisions.md#ctr-chat-0028--the-tree-is-app-agnostic-its-labels-and-app-scope-are-parameters-pqchat-is-one-instance)).
+[register](../decisions/CTR-CHAT-0028.md)).
 Status: clientkeys and `ua-rs` **BUILT**, the contract's cold tree **BUILT** (`PqGroupTree`, [§17](#17-pqgrouptree-the-group-tree-for-inheritors)), its commits **BUILT**, **UNAUDITED**.
 
 - **Labels.** Every tree label is `<prefix>/<name>` (`path`, `node`, `commit`, `ct`, `joiner`, `epoch`, `key`, `wrap`, and the

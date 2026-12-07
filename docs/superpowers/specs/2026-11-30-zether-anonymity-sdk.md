@@ -297,7 +297,7 @@ spec's §17, Codex L0 C-2): under `CREATOR` a delivered note whose leaf carries 
 ZAP-0033). A view handle issues payment requests (ZAP-0053's checks on it) and refuses
 every call that proves, signs or seals for another party (ZAP-0077's last row names them), `AnonTierRefused` with zero
 sends. **Reads** go through `scaas-rpc` with its node list
-([ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)): every read that feeds a decryption, an acceptance or a recovery under the
+([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)): every read that feeds a decryption, an acceptance or a recovery under the
 decryption-read rule ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), ZAP-0056) at a final block, the proof's root
 alone at the head (controller call 66), whole ordered pages, and reads of nothing secret of another UA (public data
 keyed by another UA may be read: a payee's published request and `kemPk`, a watched UA's `paymentKemVersions`, read
@@ -308,7 +308,7 @@ again for another (ZAP-0059). **The reference string** (review X-4, controller c
 final transcript of ZAP-0041 (`srs/eip4844-2p15.json`: 32,768 G1 and 65 G2 points, 3,552,323 bytes; the extracted file, not the published `transcript.json` of 253,714,449 bytes ≈ 254 MB) once per release and hands it to the facade, which
 checks it against `POOL_TRANSCRIPT_SHA256` (ZAP-0009) and derives the powers it proves with from it (ZAP-0074); there is no
 second pin and no truncated download. **Quotes** take the chain profile's gas rows for the entry and variant of ZAP-0080
-(regular and state apart, [ARCH-POS-0033](../../decisions.md#ARCH-POS-0033)) by CLI-SDK-0009's gas-table rule; with no
+(regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table rule; with no
 measured row, CLI-SDK-0009's estimate rule, never a figure in SDK code, the quote naming its source. **The row's key**
 (review X-7): a pool row is keyed by the entry and its `variant`, the string of ZAP-0080's columns for that entry in that
 table's order, each named by its value, beside CLI-SDK-0009's key (a direct pool call takes its domain kind from the token

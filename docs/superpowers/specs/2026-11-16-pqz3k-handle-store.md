@@ -5,7 +5,7 @@ Status: **BUILT** (branch `pqz3k-handle`; gates `smartcontracts/evm/runs/2026-11
 
 Owner 2026-11-16, T21 O5 (b), as proposed (TODO, ua-rs-sign line "Before the freeze (O5 (b))"). Rules this note
 implements, not reopens: [CLI-SGN-0051](../../clients/signers-clientkeys.md#CLI-SGN-0051) (K3-0007, the key handle, the marks),
-[ARCH-POS-0013](../../decisions.md#ARCH-POS-0013) (never a decryption oracle), spec
+[ARCH-POS-0013](../../decisions/ARCH-POS-0013.md) (never a decryption oracle), spec
 [2026-11-13-pqz-three-keys.md](2026-11-13-pqz-three-keys.md) §6 / §14.1 / §14.18 / §14.19, signer spec §8.2 (lock revokes every
 handle), T21 L82 (read lease). Ledger rows closed: L39 (handle outside the store), L43 (empty-window bypass), L47 (`Accepted`
 names no token), L66a (ua-rs runs no `opening.json` `rejects` row).

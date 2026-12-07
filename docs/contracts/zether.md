@@ -1147,7 +1147,7 @@ empty under FULL or OPTIONAL and never set under NONE.
 
 **Change (owner 2026-11-17; BUILT: [CTR-ZTH-0095](#CTR-ZTH-0095), `test/zether/ZetherAuditor.t.sol`).** Re-sharing the threshold key off chain, `Y_a` unchanged, stays the way to change
 the auditing parties without a new key. A new key is set on chain only under bit 32 `AUDITOR` ([CTR-ZTH-0095](#CTR-ZTH-0095));
-the "no setter" Change of the same day ([decisions.md](../decisions.md#ctr-zth-0041--auditor-key-should-be-a-k-of-n-threshold-key)) is replaced.
+the "no setter" Change of the same day ([decisions.md](../decisions/CTR-ZTH-0041.md)) is replaced.
 
 <a id="sender-randomness"></a>
 <a id="CTR-ZTH-0030"></a>**CTR-ZTH-0030** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, built in P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 bytes per build, hedged like the proof nonces (owner 2026-12-02, early audit CZT-2): `salt = SHA-512("ZETHER-SALT-v1" ‖ be8(|x ‖ ctx|) ‖ x ‖ ctx ‖ rng16 ‖ be8(i))[..16]`, `x` = `be32(x)`, `ctx` the build as the prover holds it before the salt (binding tag and word, `be8` of `chainId`, `sendCounter`, `accSeq`, `fee`, `validUntilBlock`, `beneficiary`, `acc`'s `C ‖ D`, `Y_a`, then `Y_tj ‖ be8(v_j)` per leg), `rng16` 16 fresh random bytes and `i` the draw (prover `salt_context`, `draw_salt`), so a stuck or repeated RNG repeats a salt (and `s`, every `t_j`, the memo key) only for a byte-identical build; published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract (beyond the memo's copy, [CTR-ZTH-0050](#CTR-ZTH-0050)); the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-0050](#CTR-ZTH-0050)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) `seed_zether` is the account's confidential key `x` (the IKM is `be32(x)`, 32 bytes big-endian, and HKDF-Extract runs without a salt, i.e. 32 zero bytes, here and for the memo key of [CTR-ZTH-0050](#CTR-ZTH-0050); controller ruling, pending the owner); `clients/zether-prover/src/zether.rs` `derive_s`.
@@ -1167,7 +1167,7 @@ The single format keeps its one auditor copy under `s` (one leg, no cross-leg di
 ### <a id="auditor-replacement"></a>14.1 Replacing the auditor key (bit 32 `AUDITOR`)
 
 Status: **BUILT** (owner 2026-11-17; spec [2026-11-17-set-auditor.md](../superpowers/specs/2026-11-17-set-auditor.md));
-`eb05597c8`, matrix rows `db10fdd09`. **UNAUDITED.** The bit itself (kinds, holder, revoke): [CTR-GOV-0031](../decisions.md#CTR-GOV-0031); the PQZ
+`eb05597c8`, matrix rows `db10fdd09`. **UNAUDITED.** The bit itself (kinds, holder, revoke): [CTR-GOV-0031](../decisions/CTR-GOV-0031.md); the PQZ
 twin: [CTR-PQZ-0043](pq-zero-knowledge.md#CTR-PQZ-0043).
 
 <a id="CTR-ZTH-0095"></a>**CTR-ZTH-0095** — **A holder of bit 32 replaces the auditor key with the new auditor's proof of
@@ -1196,7 +1196,7 @@ with admin 0, CTR-GOV-0031):
   holder's key without its consent, is never named. `newKey` is a valid point of the token's curve, not `O`, of the encoded
   length (`AuditorKeyInvalid()`). A proof of possession is not withdrawn on chain: within its epoch any holder of the bit may
   reuse it after a cancel or an expired window (owner 2026-11-18, accepted residual,
-  [CTR-GOV-0031's Change on the consent's reuse](../decisions.md#CTR-GOV-0031)).
+  [CTR-GOV-0031's Change on the consent's reuse](../decisions/CTR-GOV-0031.md)).
 - **Apply.** The outgoing key is kept as `auditorKeys[epoch]` (written once, never rewritten), `auditorKey` becomes the new
   key and `auditorEpoch` (a `uint32` in slot 0's free bytes, read with `auditorMode` on every transfer) grows by one:
   `AuditorKeySet(epoch, previousKey, newKey)`. A transfer reads `auditorKey` as before; no relation, statement or
@@ -1208,7 +1208,7 @@ with admin 0, CTR-GOV-0031):
 - **Disclosure and readers.** `ZetherDisclosure` checks an `AUDITOR` opening against `auditorKeyOf(entryRef)`
   ([CTR-ZTH-0043](#CTR-ZTH-0043)'s Change); `K = Y_a` of that epoch is in the challenge, so no opening verifies across epochs. The
   sender's recovery uses the entry's key; an auditor's reader refuses an entry of another epoch before it applies its secret
-  ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 No retroactive reading either way: earlier transfers stay readable by their epoch's key only, and the new key reads from its
 epoch on. Threat and residual (spec §11): any holder of the bit, one single key included, can move the readability of every
@@ -1238,7 +1238,7 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-0026](token-w
   `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` (plan 5h: shielded value is held in the pool, not burned, so `totalSupply()`
   is the true total). Held by construction (a wrap-shield mints whole units to the pool, an unshield-unwrap burns from the pool
   and pays at most what it removes) and checked by `executeRate` on `totalSupply()` alone. `totalShielded()` is a view. A hybrid
-  (`maxSupply ≠ 0`, [CTR-GOV-0012](../decisions.md#ctr-gov-0012--hybrid-underlying-wrap-and-issuer-mint-on-one-token-the-reserve-can-run-out)) claims none: `totalSupply() ≤ maxSupply` holds instead, `balanceOf_i ≥ reserve_i` stays, a mint
+  (`maxSupply ≠ 0`, [CTR-GOV-0012](../decisions/CTR-GOV-0012.md)) claims none: `totalSupply() ≤ maxSupply` holds instead, `balanceOf_i ≥ reserve_i` stays, a mint
   adds no reserve, and `executeRate` skips only the supply comparison (BUILT on branch `governance`, T9 `20620a1e`).
 - **The minter never mints shielded.** `MINTABLE` on `NORMAL_ZETHER` mints public balance only; shielded value exists only
   through `mtxShield` / `mtxWrapShield`, which take public units or an underlying deposit.
@@ -1353,7 +1353,7 @@ Zether token (its own confidential account is classical by nature). Since typed-
   SCaaS ledger leg through `transferToUA` (`UALegNotLedger` otherwise). The prover takes the recipient as 32 bytes; the statement layout does
   not change. PQZ takes a `bytes32` recipient the same way.
 - **Invariant.** `totalSupply` counts `UA_POOL` and `SHIELD_POOL`, so the reserve invariant of `WRAPPED_ZETHER` ([CTR-ZTH-0044](#CTR-ZTH-0044))
-  is `reserve ≥ totalSupply()`, on a non-hybrid; a hybrid claims none ([CTR-GOV-0012](../decisions.md#ctr-gov-0012--hybrid-underlying-wrap-and-issuer-mint-on-one-token-the-reserve-can-run-out)).
+  is `reserve ≥ totalSupply()`, on a non-hybrid; a hybrid claims none ([CTR-GOV-0012](../decisions/CTR-GOV-0012.md)).
 - **Unchanged:** a one-call `mtxWrapShield` from a UA source (a UA wrap-shields in two signed steps, `uaWrap` then
   `uaExecute(mtxShield)`; owner 2026-10-13); the roll-over functions; the Zether UA as the confidential account.
 
@@ -1377,13 +1377,13 @@ valid on `NORMAL_ZETHER` / `WRAPPED_ZETHER` are `PAYABLE`, `RESCUABLE`; `MINTABL
 `MINTABLE` as a hybrid, `RATE_ADJUSTABLE` / `WRAP_DISABLEABLE`, `SUPPLY_CAP_ADJUSTABLE` (`WRAPPED_ZETHER`) ([CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022);
 bits 30 `BURNER` and 31 `SUPPLY_CAP_ADJUSTABLE` BUILT, build 3zb + 3zc, branch `burner-wrap-caps`). The
 `ZetherBurn` unshield (`mtxUnshield`, and the refresh) is **not a burn**: it moves units from `SHIELD_POOL` to a recipient,
-`totalSupply()` does not move, and it is not gated by `BURNER` (owner O1, [CTR-GOV-0029](../decisions.md#CTR-GOV-0029)); a shielded
+`totalSupply()` does not move, and it is not gated by `BURNER` (owner O1, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md)); a shielded
 holder that wants to destroy units unshields to itself and burns under the role check. `mtxWrapShield` and
 `mtxUnshieldUnwrap` move `totalWrapped()` like any wrap and unwrap ([supply caps](token-wrappers.md#supply-caps)). The regulated
 flags 5–9 (`FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`, `DENYLIST`) are refused at creation (`FeatureInvalidForKind`; the token
 validates, not the factory) ([CTR-AS-0017](asset-suite.md#CTR-AS-0017)). This is the built state, not a permanent rule: the
 regulated confidential kinds (enum ids 10 `NORMAL_ZETHER_REGULATED`, 11 `WRAPPED_ZETHER_REGULATED`, off until published)
-follow [CTR-GOV-0017](../decisions.md#ctr-gov-0017--regulated-confidential-kinds-the-rules); BUILT (`src/regulated/NormalZetherRegulatedToken.sol`, `WrappedZetherRegulatedToken.sol`; `test/as/confidential/Zether*.t.sol`).
+follow [CTR-GOV-0017](../decisions/CTR-GOV-0017.md); BUILT (`src/regulated/NormalZetherRegulatedToken.sol`, `WrappedZetherRegulatedToken.sol`; `test/as/confidential/Zether*.t.sol`).
 
 <a id="precompile-gas"></a>
 <a id="CTR-ZTH-0015"></a>**CTR-ZTH-0015** — **The verifier forwards `gas()` to the precompiles** (it does not pin the
@@ -1497,7 +1497,7 @@ Only when the difference also exceeds the bound does the wallet ask for `zether-
 `--table-bits` default 24, 20–27, refuses without enough RAM; the key only through a piped stdin, a terminal is refused,
 it never leaves the machine). It decrypts only a ciphertext it rebuilt itself from storage words it read as a reading
 layer meeting the requirements of §4.2 of the spec linked below, or reads the holder's own sealed balance-cache box
-(`--cache-box`). `--rpc` takes the nodes the holder names ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)): failover in the order given by default, or with `--rpc-agree`
+(`--cache-box`). `--rpc` takes the nodes the holder names ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)): failover in the order given by default, or with `--rpc-agree`
 a strict majority returning the same complete read at one block; the URL and body go to curl on its stdin. With `--rpc`
 as well, the cached balance is used only when it checks against the rebuilt `acc` (`accSeq` and `[b]G == C − [x]D`),
 else the rebuilt `acc` is searched by BSGS. A pasted ciphertext (`--ct`) exists only in a build with the test feature

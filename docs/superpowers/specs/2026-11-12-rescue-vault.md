@@ -1,7 +1,7 @@
 # RescueVault: the dev rescue destination becomes a two-role contract wallet — design
 
 **Status:** BUILT on branch `ua-mtx-rescue-vault` (from `ua-mtx-fix2-contracts` at `202a05a9`), **UNAUDITED**. Recorded in
-`decisions.md` as a Change of [CTR-GOV-0025](../../decisions.md#CTR-GOV-0025) (owner: yes). Code `smartcontracts/evm/src/governance/RescueVault.sol`,
+`decisions.md` as a Change of [CTR-GOV-0025](../../decisions/CTR-GOV-0025.md) (owner: yes). Code `smartcontracts/evm/src/governance/RescueVault.sol`,
 tests `smartcontracts/evm/test/governance/RescueVault.t.sol`, deploy `smartcontracts/evm/script/DeployRescueVault.s.sol`.
 
 ## 1. Owner rulings (2026-11-12)
@@ -130,7 +130,7 @@ two constructor arguments; keccak `0x98109de3…c37bc9c0`; before 2026-12-03 `0x
 2026-11-29 init code is kept as `smartcontracts/evm/legacy/rescue-vault-admin/rescue-vault-init.f687.hex`), and the deploy script sends those bytes, never a fresh compile: a later
 compiler, OpenZeppelin commit or setting cannot move the address. The committed artifact is the deployed vault; it was built
 with the Solidity metadata hash. The repository's `bytecode_hash = "none"` (code-format F2, 2026-11-18) applies to today's
-compile only (owner 2026-11-19, [CTR-GOV-0025](../../decisions.md#CTR-GOV-0025)'s Change, option (a)): `test_addressIsTheConstant`
+compile only (owner 2026-11-19, [CTR-GOV-0025](../../decisions/CTR-GOV-0025.md)'s Change, option (a)): `test_addressIsTheConstant`
 pins the artifact's keccak and its CREATE2 address against `RescueLib.SCAAS_DEV_RESCUE` and deploys it;
 `test_artifactIsTheSource` compares the deployed runtime with today's compiled runtime with the trailing CBOR metadata removed,
 exact on every other byte (`test_artifactCompareCatchesOneByte`: one changed opcode byte fails it), so every behaviour test of

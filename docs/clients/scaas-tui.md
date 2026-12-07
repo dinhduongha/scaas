@@ -32,13 +32,13 @@ own rules hold in the TUI as in any app: every signature and key operation goes 
 ([CLI-PQC-0003](pqchat-core.md#CLI-PQC-0003), [CLI-PQC-0004](pqchat-core.md#CLI-PQC-0004), [CLI-PQV-0012](pqvault-core.md#CLI-PQV-0012)).
 
 **Chat over Matrix and PqChat** (owner 2026-11-27; SPECIFIED): the TUI chats over plain Matrix too, its list holding Matrix rooms and
-PqChat sessions as two row kinds that never mix ([CLI-PQC-0019](../decisions.md#CLI-PQC-0019)). Its Matrix client is the crate
-`scaas-matrix` of this repository (PLANNED, [CLI-PQC-0020](../decisions.md#CLI-PQC-0020)), with Matrix end-to-end encryption, device
+PqChat sessions as two row kinds that never mix ([CLI-PQC-0019](../decisions/CLI-PQC-0019.md)). Its Matrix client is the crate
+`scaas-matrix` of this repository (PLANNED, [CLI-PQC-0020](../decisions/CLI-PQC-0020.md)), with Matrix end-to-end encryption, device
 verification and recovery, every secret in a secret field; it replaces the spec's dependency on scaas-app's `app-matrix`. Each user
 profile has its own Matrix: one `scaas-matrix` client per open profile, closed at a profile switch before the other opens.
 
 **The view-model link** (owner 2026-11-27; SPECIFIED): the TUI pins a scaas-app commit of the view-model contract and replays its
-flow fixtures in its tests, with no dependency on scaas-app: [CLI-TUI-0019](../decisions.md#CLI-TUI-0019).
+flow fixtures in its tests, with no dependency on scaas-app: [CLI-TUI-0019](../decisions/CLI-TUI-0019.md).
 
 <a id="CLI-TUI-0017"></a>**CLI-TUI-0017** — **The build and the process hold the TUI to the SDK's surface** (controller call; SPECIFIED).
 The TUI links `scaas-sdk` as a crate and is its own one Rust library ([CLI-SDK-0012](scaas-sdk.md#CLI-SDK-0012)). It holds no
@@ -137,7 +137,7 @@ beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `
 [CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011)): the lowered caps live in the profile's settings, not `tui.toml`.
 
 <a id="CLI-TUI-0006"></a>**CLI-TUI-0006** — **The user may add named endpoints; the TUI discovers none and shows no full URL** (follows
-[ARCH-POS-0015](../decisions.md#ARCH-POS-0015); the no-discovery narrowing is a proposal, owner may override; SPECIFIED). A local overlay,
+[ARCH-POS-0015](../decisions/ARCH-POS-0015.md); the no-discovery narrowing is a proposal, owner may override; SPECIFIED). A local overlay,
 one file for the CLI and the TUI (spec Q-T8), holds separate RPC and gateway lists of `named` endpoints, appended to a profile's list
 unless an endpoint is marked `first`, which the endpoints screen shows as "decides" ([CLI-RPC-0004](scaas-rpc.md#CLI-RPC-0004)). The
 overlay may strengthen a profile's policy (`failover` to `strict_majority`, [CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005)), never weaken it,

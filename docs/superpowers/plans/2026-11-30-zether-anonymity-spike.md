@@ -8,7 +8,7 @@
 no `Signed-off-by`. **No push, no merge.** Research only: no rule, no spec, no product contract code. UNAUDITED.
 
 **Goal:** measure the Zether pool's withdraw (grade Z-c, public amount) under the owner's direction of
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) (PLONK / KZG over BLS12-381, tree depth 32, last 30 roots, withdraw authority =
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) (PLONK / KZG over BLS12-381, tree depth 32, last 30 roots, withdraw authority =
 proof of `nk` alone), size the hidden-amount deposit Z-a, and write the trusted-setup facts the owner asked for on
 2026-11-30 ("can we reuse someone's existing trusted setup, e.g. Tornado Cash's?").
 

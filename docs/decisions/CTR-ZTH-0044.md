@@ -1,0 +1,8 @@
+### CTR-ZTH-0044 — Zether is a layer over the public balance; no underlying of its own
+- old: — · status: current · owner: yes · date: 2026-10-08 · normative: contracts/zether.md#CTR-ZTH-0044 · superseded-by: —
+
+**Rule.** `ZetherLayer` (storage `scaas.zether`, stubs) plus `ZetherLib` (logic) sit on `MetaTokenBase`; shielded value is taken from the public balance (`zetherShield`) or from an underlying leg through `WrappedLib` (`zetherWrapShield`), and `WRAPPED_ZETHER` keeps `Σ_i ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply() + totalShielded·shieldScale`. The minter never mints shielded value. A leg may be the native coin (CTR-TOK-0026).
+**Why.** One base, one underlying implementation and one invariant instead of a second escrow inside `ZetherToken`; a Zether token is an ordinary token whose balance can also be shielded.
+**Cost if wrong.** A layer-owned underlying duplicates `WrappedLib` and its audit surface, and the supply and reserve checks diverge.
+**Source.** `history/specs/2026-10-08-token-tree-design.md` T4, T5, §6.1, §6.3.
+Change (2026-10-27): **review C3-8 (controller proposal, owner may override)**: since plan 5h D19 the shielded value is held in `SHIELD_POOL` and counted in `totalSupply()`, so the reserve invariant is `Σ_i ⌊reserve_i · num_i / den_i⌋ ≥ totalSupply()` (zether.md and `WrappedLib` already say so); the rule's `+ totalShielded · shieldScale` double-counts the pool. The entry points are `mtxShield` / `mtxWrapShield` (CTR-ZTH-0045 change of 2026-10-20), not `zetherShield` / `zetherWrapShield`. `gov-inventory.md` (the rate step's collateral check) is corrected the same way. Status: **done** (review2 T8, branch `review2-fix`; documentation only).

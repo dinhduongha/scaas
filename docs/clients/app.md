@@ -50,7 +50,7 @@ Non-goals:
 
 | Not in the app | Why / where instead |
 |---|---|
-| Any ERP call | the node is independent of any ERP ([ARCH-POS-0005](../decisions.md#ARCH-POS-0005)) |
+| Any ERP call | the node is independent of any ERP ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md)) |
 | A backend of its own; the job API (`/v1/jobs`, `/v1/events`) | a machine key would sit in the bundle ([NODE-ADM-0006](../node/admin-auth.md#NODE-ADM-0006)) |
 | Admin API keys (`scaas_ak1.`) | the admin API has none |
 | Mandates, tender bidding, vesting, distributions, credential presentation, an "Approvers" wizard beyond the minimum | their own designs; the app shows them only where the availability matrix says so |
@@ -523,7 +523,7 @@ the implementation's allowlist ([CLI-SGN-0034](signers-clientkeys.md#CLI-SGN-003
 
 <a id="CLI-APP-0028"></a>**CLI-APP-0028** — **Confidential balances: the app is a layer that reads the chain.** SPECIFIED. Before anything
 decrypts a Zether balance (and a PQZ one once the app carries PQZ), the app meets the requirements on the wallet layer that
-reads the chain ([CLI-UAL-0030](ua-libraries.md#CLI-UAL-0030), owner ruling [ARCH-POS-0013](../decisions.md#ARCH-POS-0013), 2026-11-06). The
+reads the chain ([CLI-UAL-0030](ua-libraries.md#CLI-UAL-0030), owner ruling [ARCH-POS-0013](../decisions/ARCH-POS-0013.md), 2026-11-06). The
 words come from one source the holder chose (requirement 1): `config.json`'s `chains[].rpc` is an app default, so it serves a
 decryption only once the holder has selected that node explicitly; until then the balance comes from the holder's own sealed
 balance cache and no word from it is decrypted. Every word of one balance comes from one final block of the configured chain,
@@ -540,7 +540,7 @@ wizards build Safe transactions the same way. From build 3zb + 3zc (SPECIFIED) e
 
 <a id="burn-and-caps"></a>**Burn button and supply caps** (BUILT, build 3zb + 3zc, branch `burner-wrap-caps`). **Burn:** the app shows a burn action when bit 2 `BURNABLE` is set; else when bit 30 `BURNER` is set and
 `hasRole(30, id)` is true for the signing id; never on bit 2 alone, because a `BURNER` token whose bit 30 was disabled answers
-`FeatureNotSet(2)` though it never had bit 2 ([CTR-GOV-0029](../decisions.md#CTR-GOV-0029)). A `LIMITED` burner sees its grant
+`FeatureNotSet(2)` though it never had bit 2 ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md)). A `LIMITED` burner sees its grant
 (`grantOf(30, id)`) before signing. **Caps:** on a wrapped token the app reads `maxSupply()`, `maxWrapSupply()`,
 `totalWrapped()`, `reserveValue()` and `pendingSupplyCaps()`; the disclosure sentences come from `governance_bits.json`, where
 the wrap-cap sentence (`sentences.wrapCap`) is selected by `maxWrapSupply() != 0`, not by a bit, as the hybrid sentence is
@@ -573,7 +573,7 @@ fee ("no relief if the verifier is frozen or loses its KYC").
 `pqzVerifyConfig()`, names the class (`registry`, `offchain-shared`, `offchain-token` with or without the sealed opening) and
 shows, before the holder registers a key or shields:
 1. **`offchain-token` without the sealed opening**, before the key for that token is registered (registration is the holder's
-   acceptance), [ARCH-POS-0013](../decisions.md#ARCH-POS-0013)'s Change's loss sentence word for word: "The loss is the
+   acceptance), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)'s Change's loss sentence word for word: "The loss is the
    confidentiality, past and future and across key versions, of every amount encrypted to that key in that token: the holder's
    balance and credits, hence what its counterparties paid it; for the token's auditor key, every audited amount of every holder
    of that token. Rotating the key does not end the exposure."

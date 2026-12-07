@@ -6,7 +6,7 @@ Research of 2026-11-27 for the owner, who asked (1) for a key-scheme comparison 
 recommendation on three items from their lists: Sui's zkLogin, Cellframe's Chipmunk and ChipmunkRing, and Kyber / NewHope for
 asymmetric encryption. The comparison table itself is [networks/key-schemes.md](../networks/key-schemes.md); this note does not
 repeat it. Nothing here is built, specified or ruled: every "recommendation" is a proposal for the owner. The SCaaS cryptography
-named here is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)) unless the audit ledger says otherwise.
+named here is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)) unless the audit ledger says otherwise.
 
 Method: the primary sources of §6, each read on 2026-11-27 (Sui docs and blog, the DAP SDK source through the GitHub API, the
 ChipmunkRing and zkLogin papers, NIST IR 8309, the CFRG hybrid-KEM draft); SCaaS facts from the component docs and
@@ -72,7 +72,7 @@ service can link both.
   write power over every zkLogin account's validity, which the SCaaS model avoids: contracts check everything themselves, hold no
   admin and are never upgraded *(inference from [CTR-GEN-0002](../contracts/README.md#CTR-GEN-0002) and the "nothing deployed is
   upgraded" rule)*. A fixed JWK set at deploy fails at the providers' next key rotation.
-- **One rule on every chain, maximal support ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)):** the kind would have to run on every
+- **One rule on every chain, maximal support ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)):** the kind would have to run on every
   family, in software where a BN254 pairing is not callable; whether each family exposes one was not checked here, and a software
   pairing in a contract is the kind of cost that goes to the owner with numbers. On EVM the bn254 precompiles make a Groth16
   verify a few hundred thousand gas *(estimate, not measured)*.
@@ -193,7 +193,7 @@ NewHope is never better than that of KYBER" (a tight reduction from RLWE to MLWE
 Kyber was slightly faster in most benchmarks and has a category-3 set that NewHope lacks, so NIST "did not select NewHope to
 continue into the third round". It has no FIPS, no maintained standard and no test vectors from NIST. Cellframe's
 `RLWE_NEWHOPE_CPA_KEM` is the CPA variant: a CPA KEM under a long-lived key is open to reaction attacks, the reused-key failure
-SCaaS rules out for its own decryptions ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)) *(inference)*. **Recommendation: never.**
+SCaaS rules out for its own decryptions ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)) *(inference)*. **Recommendation: never.**
 
 ## 4. Anything else worth a look
 

@@ -5,8 +5,8 @@ and §10's answer-size bound (O3, open). Revision 2 the same day applies Fable's
 after merging duplicates, P2 about 25, P3 about 30; §15). UNAUDITED. Rules:
 [`docs/clients/scaas-matrix.md`](../../clients/scaas-matrix.md) (CLI-MTX-0001 to CLI-MTX-0012), register entries of the same ids in
 [decisions.md](../../decisions.md) (controller calls, `owner: no`, the owner may override any) under the owner rulings
-[CLI-PQC-0019](../../decisions.md#CLI-PQC-0019), [CLI-PQC-0020](../../decisions.md#CLI-PQC-0020) and
-[CLI-UPR-0029](../../decisions.md#CLI-UPR-0029). Plan: [`2026-11-27-scaas-matrix.md`](../plans/2026-11-27-scaas-matrix.md). Branch
+[CLI-PQC-0019](../../decisions/CLI-PQC-0019.md), [CLI-PQC-0020](../../decisions/CLI-PQC-0020.md) and
+[CLI-UPR-0029](../../decisions/CLI-UPR-0029.md). Plan: [`2026-11-27-scaas-matrix.md`](../plans/2026-11-27-scaas-matrix.md). Branch
 `scaas-matrix`, made from `dev` at `d0b3f7f34`.
 
 **Read with:** scaas-app's app-core contract §7 (error names) and §11 (chat) and its view-model contract §11 (chat screens), branch

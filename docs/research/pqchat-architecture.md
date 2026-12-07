@@ -172,7 +172,7 @@ What 2 and 3 make the node: **a message server**. The node is open, so the guara
 limits, size limits, deletion) must be written in the node's own spec as a module any operator can run, never as a
 promise to one application. The operator then hosts third parties' ciphertexts (storage abuse, takedown requests),
 needs spam control (Waku uses rate-limiting nullifiers [background]), and still sees IPs and timing. The node never
-calls a client ([ARCH-POS-0005](../decisions.md#ARCH-POS-0005) non-goals: no webhooks), so it cannot push. [inference]
+calls a client ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md) non-goals: no webhooks), so it cannot push. [inference]
 
 | Question | Answer (2 and 3) |
 |---|---|

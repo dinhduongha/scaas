@@ -263,7 +263,7 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 | public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig` (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-0017 |
 | ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs | ZAP-0022 |
 | ASP root | `ZetherPoolAspRoot` | `PURPOSE_ZETHER_POOL` | `aspUA`, a registered UA | ZAP-0026 |
-| exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-0033, [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034); review X-12) | a holder of bit 5 `FREEZE` | ZAP-0025, CTR-GOV-0034 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
+| exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-0033, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md); review X-12) | a holder of bit 5 `FREEZE` | ZAP-0025, CTR-GOV-0034 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
 | payment KEM version | `UAPaymentKemRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage`, a Zether UA's Schnorr included | ZAP-0054 |
 | payment KEM entry at UA registration (owner 2026-12-02) | `UAPaymentKemRecord` with family 1, version 1 (the shared version) | `PURPOSE_PAYMENT_KEM`, its own signature beside the PoP, which does not cover it | the registering UA itself, a single-signature kind; an `msig` and the group-key kinds (MuSig2 `0x0110`, `0x0112`, FROST `0x0111`, `0x0113`, `bls12381-multi` `0x0121`) build none by default and sign their version at first receive on the group's explicit choice, after ZAP-0053's custody terms are shown (controller call 87, review R5-X-3) | ZAP-0054 |
 | published payment request (owner 2026-12-02) | `UAPaymentRequestRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, as the KEM record, after ZAP-0053's same-seed check | ZAP-0054 |
@@ -287,7 +287,7 @@ LegoGroth16 (circuit 19) is specified and not built yet (PLANNED; owner 2026-12-
 facade refuses to prove it, the create-token builder still carries `depositProofSystem` and a creation naming it is
 refused by the contract (`DepositProofSystemNotBuilt`, ZAP-0002), and the pin of its
 proving key (`LEGO_PHASE1_SHA256`, `LEGO_PHASE2_SHA256`, ZAP-0009) is PLANNED with that option. **Arkworks majors**
-([ARCH-POS-0030](../../decisions.md#ARCH-POS-0030); review U-8): the `zether` feature carries two, `zether-prover` on
+([ARCH-POS-0030](../../decisions/ARCH-POS-0030.md); review U-8): the `zether` feature carries two, `zether-prover` on
 arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0.8.0 (git tag `jf-plonk-v0.8.0`, commit
 `b33995b6`; settled 2026-12-02 by `cargo tree` on a scratch crate: every `ark-*` it pulls resolves to 0.5.x, its
 workspace manifest requiring `0.5` for each, no 0.4 and no 0.6), under the ARCH-POS-0030 exception for `ark-*` 0.5 in
@@ -312,7 +312,7 @@ auditor key of that epoch, CTR-ZTH-0095, read in the same words, equal to the ha
 before the key is used (a record of another epoch, or of another auditor key, is a negative; ZAP-0013's R-4). The proof
 was checked first, on chain, before the words were written (the link's Σ, ZAP-0040; the credit's Σ, ZAP-0065; ZAP-0062 (9)),
 so the words are a proven ciphertext in state, read as `auditRead` reads a transfer's (CTR-ZTH-0009's flow,
-[ARCH-POS-0013](../../decisions.md#ARCH-POS-0013)); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
+[ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
 and, for a credit, checks the copy's presence first (under `OPTIONAL` a withdraw may carry none, stored as `(O, O)`,
 ZAP-0062 (7)): absent, it returns an explicit `absent` and decodes nothing; present, `w` from `(C_wa, D_wa)`; never `x_a`
 or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) takes a ragequit's statement, rebuilt

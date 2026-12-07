@@ -322,7 +322,7 @@ No role function (mint, rate administration, guardian) is an entry, so a role ho
 acts through its own contract ([NODE-JOB-0019](#NODE-JOB-0019)), or as a UA through the chain's `GovernanceRouter`, whose typed
 `mtx<Op>` entries (one per operation since the merge) are rows of contract kind `gov_router` ([NODE-JOB-0019](#NODE-JOB-0019)); `GrantTerms` is a nested
 named struct (`NESTED`, one level), and `terms` sent as a blob is `422 BAD_PAYLOAD`. No governance operation of a governed contract
-is a row of any kind: its allow-list (`mtxSelectors()`, `_uaAllowed`) holds none ([CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)). Why: a fixed table is a node release per operation, and hex a
+is a row of any kind: its allow-list (`mtxSelectors()`, `_uaAllowed`) holds none ([CTR-GOV-0015](../decisions/CTR-GOV-0015.md)). Why: a fixed table is a node release per operation, and hex a
 client built is what the lane would sign; the owner chose the release. Not built: pricing by the decoded call, the breaker per
 `(from, selector)`.
 
@@ -523,7 +523,7 @@ node's, for every consumer. **UNAUDITED.**
   of ua-mtx-merge E N-2, recheck R-5). `PRECOMPILE` tokens are never affected.
 - **Rows:** `typed.rs` / `guard.rs` carry the entries with the verdict and the router's `mtxPqzSetVerifier`,
   `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` and (group 3t) `mtxSetVerifierFee` over `UASetVerifierFee` (selector
-  `0x280839e6`; each of the four takes the token's `chainUid` last since [CTR-GOV-0028](../decisions.md#CTR-GOV-0028)) ([call table](#call-table)), equal both directions with the contract's
+  `0x280839e6`; each of the four takes the token's `chainUid` last since [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)) ([call table](#call-table)), equal both directions with the contract's
   `mtxSelectors()` and `selector_audit/`. The token's owner stubs `pqzSetVerifier`, `pqzCancelVerifier`, `pqzRevokeVerifier`
   and `setVerifierFee` are
   no rows (the owner's own call, relayed through the router only), nor is the seven-argument `verifyTransferAmount` (a view). No new
@@ -618,7 +618,7 @@ node's, for every consumer. **UNAUDITED.**
   under the owner's ruling to wait, the owner may override; SPECIFIED, built with the node's own queue: that queue is
   not built without it). G2 is "at most one live outer transaction per intent" (NODE-GEN-0004); a queued job has no
   transaction. A job may now wait to its deadline, and a signed operation may be public
-  ([CTR-PQZ-0081](../decisions.md#CTR-PQZ-0081)): if a queued copy held the digest, any `submit` key could keep an
+  ([CTR-PQZ-0081](../decisions/CTR-PQZ-0081.md)): if a queued copy held the digest, any `submit` key could keep an
   operation off this node with a copy that can never be sent (no verdict, a junk verdict, a junk `auth` or
   `pqzAuth`). **Rule**, for a job of the six signed proof-carrying PQZ entries, known at intake from `op.contract` =
   `pqz` and `op.entry` with no chain read (the Zether rows bear the same entry names and are unchanged):
@@ -752,7 +752,7 @@ and refusals by name** (owner 2026-11-13; spec `2026-11-13-pqz-three-keys.md` §
   without the view, class `registry` with the opening off, as every group-3f check reads it (Fable P3-4 proposed a refusal
   by name; not taken: it would refuse every job on such a release, and the simulation already refuses a public rollover on an
   opening token, `RollOverSignedOnly` → `ROLLOVER_SIGNED_ONLY`, zero sends; a node that lies about the view is
-  [ARCH-POS-0015](../decisions.md#ARCH-POS-0015)'s).
+  [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)'s).
 - **Operators**: the job shape of op 1 and of the rollover changes on opening tokens; a consumer on the old shape gets
   `BAD_PAYLOAD` or `ROLLOVER_SIGNED_ONLY`, never a silent `dead`.
 
@@ -789,7 +789,7 @@ simulation.** Status: **SPECIFIED**.
   | `mtxPoolRagequit` (PQP-0030) | `call`, direct | `poolAuth` in `args` (no nonce in its struct) | `proof`, `pqz_verdict` | `r.validUntilBlock` | `poolNullifier(nf)` |
   | `mtxPoolDepositPublic` (PQP-0024) | `call`, the pool token, direct (no envelope; PQP-0124) | `poolAuth` of `depositor` | none | `d.validUntilBlock` | the UA nonce `(depositor, batch, nonce)` |
   | `mtxPoolPostAspRoot` (PQP-0038) | `call`, the pool token, direct (no envelope; PQP-0124) | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
-  | `mtxPqzPoolExclude` ([CTR-GOV-0034](../decisions.md#CTR-GOV-0034)), forwarding to the token's direct entry `poolExclude` (PQP-0037) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-0019](#NODE-JOB-0019)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
+  | `mtxPqzPoolExclude` ([CTR-GOV-0034](../decisions/CTR-GOV-0034.md)), forwarding to the token's direct entry `poolExclude` (PQP-0037) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-0019](#NODE-JOB-0019)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
 
   The `call` rows need the namespace's `allow_call` ([NODE-JOB-0009](#NODE-JOB-0009)), except the unsigned ones and the Zether signed
   ones, which the gateway's door also takes into `~gateway` ([NODE-GW-0003](gateway.md#NODE-GW-0003), controller calls 65, 69); the pool
@@ -806,7 +806,7 @@ simulation.** Status: **SPECIFIED**.
   | `mtxPoolWithdraw` (ZAP-0020), `mtxPoolWithdrawHidden` (ZAP-0062) | `call`, direct, from any lane (`relayer` is the fee's payee only and binds no sender) | none | `proof` | `w.validUntilBlock` | `poolNullifier(nf)` |
   | `mtxPoolRagequit` (ZAP-0022) | `call`, direct | `auth` of the label's depositor | `proof` | `validUntilBlock` | `poolNullifier(nf)` |
   | `mtxPoolSetAspRoot` (ZAP-0026) | `call`, direct | `auth` of `aspUA` | none | `validUntilBlock` | the pool's `aspSeq` at or past `seq` |
-  | `mtxZetherPoolExclude` ([CTR-GOV-0034](../decisions.md#CTR-GOV-0034)), forwarding to the token's `poolExclude` (ZAP-0025) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-0019](#NODE-JOB-0019)); never a token row | the `FREEZE` holder's router op | none | none (the router op's signed `validUntil` is its time bound) | the router op's nonce |
+  | `mtxZetherPoolExclude` ([CTR-GOV-0034](../decisions/CTR-GOV-0034.md)), forwarding to the token's `poolExclude` (ZAP-0025) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-0019](#NODE-JOB-0019)); never a token row | the `FREEZE` holder's router op | none | none (the router op's signed `validUntil` is its time bound) | the router op's nonce |
 
   What this rule states below applies to these rows as to the PQZ ones where it names no PQZ-only part: bytes, the
   two bounds, admission (a `first_spend` claim by the nullifier for a withdraw and a ragequit), the work budget, the
@@ -913,7 +913,7 @@ simulation.** Status: **SPECIFIED**.
   lane's address and nonce: the first final block whose count passes it and its transaction from the lane at that
   nonce. That read, and the settlement's consumption and `dead`-evidence reads below, each at a final block, are agreed
   as the indexer agrees events ([NODE-IDX-0001](indexer-feeds.md#NODE-IDX-0001)): at least `finality_quorum` endpoints return the same complete
-  answer at the same final block hash ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)'s per-node agreement over the whole
+  answer at the same final block hash ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)'s per-node agreement over the whole
   read), another winning hash or status a disagreement; a disagreement or a failed read settles nothing that round,
   the journal, rows and claim kept. The waiting reason alone is read at the canonical head when the settlement is
   written, as [NODE-JOB-0031](#NODE-JOB-0031) reads it for any queued job; that read failing also settles nothing that
@@ -1867,7 +1867,7 @@ is `422 HEX_ARGS_REFUSED`.
 allow-list part; [CTR-CHAT-0027](../contracts/pqchat.md#CTR-CHAT-0027); UNAUDITED). Six plain rows of kind `pqchat`, under the rule
 and refusal classes above, equal to `IPqChat`'s both directions: the signed `commit(c, ctTargets, ctHashes, nodeKeys, cts, wraps,
 sig)`, `treeLeave(l, sig)` and `treeRemove(r, sig)`; the unsigned pieces `addPathList(epochId, page, pageHashes, ctTargets,
-ctHashes)` (one page of the list, [ARCH-POS-0033](../decisions.md#ARCH-POS-0033)), `addPathKeys(epochId, nodeKeys)` and
+ctHashes)` (one page of the list, [ARCH-POS-0033](../decisions/ARCH-POS-0033.md)), `addPathKeys(epochId, nodeKeys)` and
 `addPath(epochId, firstCt, cts)`, relayed paid or under `relay_unsigned_pqchat` as `addWraps`.
 `c` is a `PqChatCommit`, `l` a `PqChatTreeLeave`, `r` a `PqChatTreeRemove`, each `TreeAdd`, `TreeRemove`, `PathCt` and `Wrap` an
 object of its fields. `createSession` (`groupMode = 1`), `addWraps` and `postMessage` serve both modes unchanged; the module's
@@ -1965,14 +1965,14 @@ ever reaches the node.
 | `VestingGrant.release`; `Distribution.claim`, `claimMany` | runtime code = EIP-1167 clone of the registered asset-suite implementation (codehash checked at lease, cached) | client asset-suite flows ([contracts/asset-suite.md](../contracts/asset-suite.md)) |
 | `ExchangeOffer.exchange(MetaTransaction,bytes)` | EIP-1167 clone of the registered `ExchangeOffer` implementation (like `SCaaSDex.mtxSettle`: the leg carries the holder's own signature) | client corporate actions |
 | `Safe.execTransaction` | a registered role-holder contract (`chain_contract.kind = role_holder`); the owners' signatures are inside the calldata | issuer / compliance / buyer role holders |
-| `GovernanceRouter.mtx<Op>` (the `typed.rs` rows of contract kind `gov_router`, 35 at `26586d2e`; group 3f adds `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` ([NODE-JOB-0022](#NODE-JOB-0022)), group 3h `mtxSetProofStore`, group 3l `mtxSetWrapLimits`, `mtxSetWrapMember`; set-auditor (CTR-GOV-0031, BUILT) `mtxSetAuditorKey` (`UASetAuditorKey(bytes32 from,address target,bytes newKey,uint32 epoch,bytes32 chainUid,…)`, the new key's `pop` a named unsigned field `pop` beside the struct) and `mtxSetAuditorUA` (`UASetAuditorUA(…,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,…)`, the new auditor's `consent` a named `UASig`), fee mode `NONE`; CTR-GOV-0023 adds the eleven admin ops of `OpenFactory` and a `ComplianceRegistry`, `mtxPublishTokenEnv`, `mtxPublishDexEnv`, `mtxPublishClassEnv`, `mtxDeprecateToken`, `mtxDeprecateDex`, `mtxDeprecateRelease`, `mtxSetTokenKindEnabled`, `mtxSetClassKindEnabled`, `mtxSetKycProvider`, `mtxSetCompliance`, `mtxSetChainEntries`, an `Env` at most 4 deps, 2 params and 32 libs with one code hash each, the compliance arrays of one length at most 256; the four release approvals and the three open deploys are no row: release management is not a node job, owner 2026-11-10; owner 2026-11-12 adds the creations `mtxCreateToken`, `mtxCreateDex`, [NODE-JOB-0026](#NODE-JOB-0026), and `mtxCreateInstance`, [NODE-JOB-0027](#NODE-JOB-0027); the five deprecations and kind switches (fix2, Fable D P3-2) and `mtxRenounceAdmin` ([CTR-GOV-0027](../decisions.md#CTR-GOV-0027)), then `mtxTransferAdmin`, the three `mtxPublish*Env` and `mtxSetChainEntries` (CTR-GOV-0027's Change) take a named field `chainUid`, the target's chain word, signed in the struct; a job without it is refused `BAD_PAYLOAD`; `mtxSetChainEntries` takes `args.entries`, a named `ChainEntries` object of nine fields (a blob is refused `BAD_PAYLOAD`), its EIP-712 struct hash the signed word; [CTR-GOV-0028](../decisions.md#CTR-GOV-0028) gives the twelve admin ops of a token, the DEX and a `ComplianceRegistry` the same named `chainUid`, the last op field: `mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxCancelGrant`, `mtxDisableFeature`, `mtxEnableFeature`, `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier`, `mtxSetVerifierFee`, `mtxSetKycProvider`, `mtxSetCompliance`); build 3zb + 3zc adds `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` and gives 25 more ops the named `chainUid` ([below](#holder-chain-word)); CTR-GOV-0033's Change adds the keyed cancel `mtxCancelNonceFor` (`UACancelNonceFor(bytes32 from,address target,uint256 lane,…)`, no chain word)) | `Rule::GovRouter`: one of the chain's `governance_routers` (empty ⇒ refused), bound to this chain | admins and role holders as UAs (a PQ key, an `msig`, a native key), at fee 0. The first call of a delayed `mtxSetWrapLimits` lands and changes nothing (`WrapLimitsProposed`, its `eta`): an operator reads `landed` as proposed, not applied; naming it in the job's result is SPECIFIED, not built. The same holds for `mtxSetMaxSupply` / `mtxSetMaxWrapSupply` under a non-zero `grantDelay` (`MaxSupplyProposed` / `MaxWrapSupplyProposed`, then the same op again in the window: `…Set`) |
+| `GovernanceRouter.mtx<Op>` (the `typed.rs` rows of contract kind `gov_router`, 35 at `26586d2e`; group 3f adds `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` ([NODE-JOB-0022](#NODE-JOB-0022)), group 3h `mtxSetProofStore`, group 3l `mtxSetWrapLimits`, `mtxSetWrapMember`; set-auditor (CTR-GOV-0031, BUILT) `mtxSetAuditorKey` (`UASetAuditorKey(bytes32 from,address target,bytes newKey,uint32 epoch,bytes32 chainUid,…)`, the new key's `pop` a named unsigned field `pop` beside the struct) and `mtxSetAuditorUA` (`UASetAuditorUA(…,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,…)`, the new auditor's `consent` a named `UASig`), fee mode `NONE`; CTR-GOV-0023 adds the eleven admin ops of `OpenFactory` and a `ComplianceRegistry`, `mtxPublishTokenEnv`, `mtxPublishDexEnv`, `mtxPublishClassEnv`, `mtxDeprecateToken`, `mtxDeprecateDex`, `mtxDeprecateRelease`, `mtxSetTokenKindEnabled`, `mtxSetClassKindEnabled`, `mtxSetKycProvider`, `mtxSetCompliance`, `mtxSetChainEntries`, an `Env` at most 4 deps, 2 params and 32 libs with one code hash each, the compliance arrays of one length at most 256; the four release approvals and the three open deploys are no row: release management is not a node job, owner 2026-11-10; owner 2026-11-12 adds the creations `mtxCreateToken`, `mtxCreateDex`, [NODE-JOB-0026](#NODE-JOB-0026), and `mtxCreateInstance`, [NODE-JOB-0027](#NODE-JOB-0027); the five deprecations and kind switches (fix2, Fable D P3-2) and `mtxRenounceAdmin` ([CTR-GOV-0027](../decisions/CTR-GOV-0027.md)), then `mtxTransferAdmin`, the three `mtxPublish*Env` and `mtxSetChainEntries` (CTR-GOV-0027's Change) take a named field `chainUid`, the target's chain word, signed in the struct; a job without it is refused `BAD_PAYLOAD`; `mtxSetChainEntries` takes `args.entries`, a named `ChainEntries` object of nine fields (a blob is refused `BAD_PAYLOAD`), its EIP-712 struct hash the signed word; [CTR-GOV-0028](../decisions/CTR-GOV-0028.md) gives the twelve admin ops of a token, the DEX and a `ComplianceRegistry` the same named `chainUid`, the last op field: `mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxCancelGrant`, `mtxDisableFeature`, `mtxEnableFeature`, `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier`, `mtxSetVerifierFee`, `mtxSetKycProvider`, `mtxSetCompliance`); build 3zb + 3zc adds `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` and gives 25 more ops the named `chainUid` ([below](#holder-chain-word)); CTR-GOV-0033's Change adds the keyed cancel `mtxCancelNonceFor` (`UACancelNonceFor(bytes32 from,address target,uint256 lane,…)`, no chain word)) | `Rule::GovRouter`: one of the chain's `governance_routers` (empty ⇒ refused), bound to this chain | admins and role holders as UAs (a PQ key, an `msig`, a native key), at fee 0. The first call of a delayed `mtxSetWrapLimits` lands and changes nothing (`WrapLimitsProposed`, its `eta`): an operator reads `landed` as proposed, not applied; naming it in the job's result is SPECIFIED, not built. The same holds for `mtxSetMaxSupply` / `mtxSetMaxWrapSupply` under a non-zero `grantDelay` (`MaxSupplyProposed` / `MaxWrapSupplyProposed`, then the same op again in the window: `…Set`) |
 | `PqChat` writes (19, `typed.rs` contract kind `pqchat`, [above](#pqchat-calls)) | `Rule::FactoryClass(3)`: `token_factory`'s `infoOf` lists it as class 3, `version ≠ 0` (unset ⇒ refused); the unsigned `storeMessage`, `addWraps` and the tree's pieces `addPathList`, `addPathKeys`, `addPath` only paid or under `relay_unsigned_pqchat` | PqChat clients (sessions, messages, public topics), any relayer |
 | `PqVault` writes (8, `typed.rs` contract kind `pqvault`, [above](#pqvault-calls)) | `Rule::FactoryClass(4)`: `token_factory`'s `infoOf` lists it as class 4, `version ≠ 0` (unset ⇒ refused); `addVaultWraps` only paid or under `relay_unsigned_pqvault` | PqVault clients (vaults, items), any relayer |
 | `PqChatStore.storeMessage` (contract kind `pqchatstore`, [above](#pqchatstore-calls)) | `Rule::ChatStore`: the release address, its runtime code hash at the final block the release data's, else `CHATSTORE_ADDRESS` / `CHATSTORE_CODE_HASH`; direct only under `relay_unsigned_pqchat`, or paid as a relay fee's call | PqChat clients on a `chainstore` entry |
 | A configured service's declared entries `<op>(<Op>, UAMetaTransfer, UASig)` (contract kind `service`, [NODE-JOB-0025](#NODE-JOB-0025)) | `[[chains.services]]` of this chain, equal to its `servicePullEntries()` both directions; one kind per address | payers of a service pull, any relayer |
 
 <a id="holder-chain-word"></a>**Build 3zb + 3zc: the router ops of role holders sign the chain word; two cap setters** (owner
-2026-11-13, [CTR-GOV-0028](../decisions.md#CTR-GOV-0028)'s Change, [CTR-GOV-0030](../decisions.md#CTR-GOV-0030); SPECIFIED, branch
+2026-11-13, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, [CTR-GOV-0030](../decisions/CTR-GOV-0030.md); SPECIFIED, branch
 `burner-wrap-caps`; the node side in `typed.rs` / `guard.rs` with the contracts). These router ops take
 the named field `chainUid`, the target's chain word, as the last op field before `batch`, signed in the struct and forwarded
 as the entry's trailing argument: the 24 holder ops `mtxMint`, `mtxMintToUA`, `mtxDisableWrap`, `mtxProposeRate`,
@@ -2042,7 +2042,7 @@ lane, `batch` usually the factory's address) and `UASig`:
 (`name, symbol, decimals, features, lockedFeatures, admin, roles{minter, rateAdmin, guardian, issuer, compliance, burner}, initialSupply,
 initialHolder, legs[{underlying, num, den}] (at most 8), rate{rateDelay, maxRateStepBps}, conf{…15 fields, `pqzOwnKey` and `pqzOpening` last}, grantDelay, rescueTo,
 maxSupply, maxWrapSupply, reg{complianceRegistry, requiredFlags, deniedFlags, termsHash, taxRecipient}`; `roles.burner` and
-`maxWrapSupply` since build 3zb + 3zc, SPECIFIED, [CTR-GOV-0029](../decisions.md#CTR-GOV-0029) / [CTR-GOV-0030](../decisions.md#CTR-GOV-0030):
+`maxWrapSupply` since build 3zb + 3zc, SPECIFIED, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md) / [CTR-GOV-0030](../decisions/CTR-GOV-0030.md):
 no default, a job of the old shape is refused by name, `BAD_PAYLOAD: args.config.roles.burner: missing` or
 `…args.config.maxWrapSupply: missing`; 0 is the value for "none") or `ISCaaSDex.DexConfig` (`admin,
 relayerSharePpm, treasury, listedOnly, grantDelay, rescueTo, features, lockedFeatures`; the last two since CTR-DEX-0032, bit 29

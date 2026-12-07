@@ -1,11 +1,11 @@
 # Spec: the PQZ verifier as a service (lean)
 
 2026-12-01. Status of every section: **SPECIFIED** (nothing built beyond today's `scaas-pqz-verifier`). Everything
-cryptographic is **UNAUDITED**. It specifies [CTR-PQZ-0081](../../decisions.md#ctr-pqz-0081--the-pqz-verifier-runs-as-a-service-with-two-transports-direct-and-an-external-store-as-a-mailbox) for the off-chain verifier of
+cryptographic is **UNAUDITED**. It specifies [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md) for the off-chain verifier of
 `OFFCHAIN` PQZ tokens ([CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028),
 [CTR-PQZ-0029](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0029), [CTR-PQZ-0030](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0030),
 [CTR-PQZ-0036](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0036)). **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens;
-the service only ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)): what a client chooses, sends, assembles, retries or keeps
+the service only ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)): what a client chooses, sends, assembles, retries or keeps
 is client side, in the anonymity spec ([PQP-0096](2026-11-30-pqz-anonymity-sdk.md#PQP-0096) … PQP-0105). **No contract change.**
 It relies on `PqzAuth.proofHash` from round `gas-8037`'s release, the only release ever deployed (owner Q9).
 
@@ -353,7 +353,7 @@ Core code names no backend; Cloudflare, Supabase, Arweave or any other is an ada
 `getRequest`) and read result rows (`getResult(writer, requestId)`: a carrier knows the writer, the token's verifier,
 and recomputes the id from the row); credentials on a public store restrict writes and deletes only (VS-0036).
 Nothing in a row is secret; a request row holds an operation's authentication, and what that exposes is stated once,
-in [CTR-PQZ-0081](../../decisions.md#CTR-PQZ-0081)'s Change of 2026-12-03. The service's duties do not change with a
+in [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md)'s Change of 2026-12-03. The service's duties do not change with a
 store's visibility: it verifies and signs exactly as for a direct request (VS-0018), and trusts nothing a store says.
 **No disclosure in a mailbox** (owner 2026-12-03): a signer skips a request row whose `op.entry` is
 `verifyTransferAmount`, as a row it cannot decode: no record, no work, no result row; a single verifier may delete

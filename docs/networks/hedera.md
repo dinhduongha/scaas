@@ -364,7 +364,7 @@ Classical Zether never runs on Hedera: HSCS has the bn254 precompiles (`0x06`–
 and classical Zether is BLS12-381 only ([CTR-ZTH-0032](../contracts/zether.md#CTR-ZTH-0032); the bn254 line is legacy,
 `smartcontracts/evm/legacy/ua6/`). `ZetherLayer` refuses a Hedera env, `DEPLOY_ZETHER` a Hedera deploy, and the Hedera
 registry gets no `zether-bls12381` ([CTR-ZTH-0052](../contracts/zether.md#CTR-ZTH-0052)). `bls12381-multi` (`0x0121`) is **disabled** on Hedera for
-the same reason (owner-confirmed 2026-11-19, [ARCH-POS-0018](../decisions.md#ARCH-POS-0018), Q-SW1: a software BLS12-381 registration
+the same reason (owner-confirmed 2026-11-19, [ARCH-POS-0018](../decisions/ARCH-POS-0018.md), Q-SW1: a software BLS12-381 registration
 would cost 5 to 23 times the 15 M per-transaction limit): the deploy probe fails, the registry gets no `0x0121` verifier and the
 deploy book names the kind's path (`ua_kind_0x0121`), BUILT; [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054). PQZ never runs on Hedera either
 (`PqzLayer` refuses a Hedera env; HSCS has no `PQZ` precompile), in both verifier modes: the refusal is the release flag

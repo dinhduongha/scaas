@@ -14,7 +14,7 @@ a side service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own
   with their transcripts (ZAP-0038 … ZAP-0040, ZAP-0065, ZAP-0067, ZAP-0070) and the verifying keys and CP bases from the setup
   (ZAP-0041 … ZAP-0043, ZAP-0009); the Zether token, transfer verifier and `ZetherLib` (CTR-ZTH-*, with §2's changes); the
   registry's `requireAuthorized` (CTR-UA-*) and the GovernanceRouter (CTR-GOV-0028) with its op `mtxZetherPoolExclude`
-  ([CTR-GOV-0034](../../decisions.md#CTR-GOV-0034)), which must land before or with this layer (owner 2026-12-01: in the
+  ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), which must land before or with this layer (owner 2026-12-01: in the
   contract release before the pre-freeze tag, with the next testnet reset, a new router address, since the factory takes
   its router once); the vectors (ZAP-0079).
 - **Offers (the layers above):** the entries of §5 with named parameters, checks in order and named errors, their
@@ -30,7 +30,7 @@ a side service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own
 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`, 10 `NORMAL_ZETHER_REGULATED` and 11 `WRAPPED_ZETHER_REGULATED`; a non-empty value on
 any other kind reverts `ConfigFieldForOtherKind`. It is read at `initialize`, resolved once (below), stored, and
 immutable (nothing deployed is upgraded; a different pool is a different token). **The pool field has three states**
-(owner 2026-12-04, [ARCH-POS-0038](../../decisions.md#ARCH-POS-0038), one rule with the PQZ design's PQP-0001; it was a `bool
+(owner 2026-12-04, [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md), one rule with the PQZ design's PQP-0001; it was a `bool
 enabled`, off by default): `mode` 0 `DEFAULT`, the all-zero config, **on where the token is eligible** (ZAP-0002) with
 this spec's defaults, off where it is not, with no revert for what the chain cannot verify; 1 `CUSTOM`, on with the creator's own fields, refused where
 it cannot run; 2 `OFF`, no pool. On the plain kinds 2 / 3 `DEFAULT` is on when eligible; on the regulated kinds 10 / 11
@@ -92,7 +92,7 @@ never taken as "no pool verifier set". In `DEFAULT` and in `CUSTOM` alike a prob
 but one word, is `ProbeGasLow`, never "off" and never `VerifierUnsupportedOnThisChain` (today's `ZetherLib` folds a
 failed call into "unsupported"). With the whole gas present, `false` is the chain's answer. **Accepted assumption: the
 chain's precompiles answer correctly; a faulty precompile is outside the threat model** (owner 2026-12-04,
-[ARCH-POS-0038](../../decisions.md#ARCH-POS-0038)): the floor does not give each refusal call (ZAP-0037) its own stipend,
+[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)): the floor does not give each refusal call (ZAP-0037) its own stipend,
 since on a compliant chain a starved refusal call fails exactly as a real refusal does. **A must-succeed call of the
 probe that fails reverts `ProbeGasLow`** (public-wraps review round 4), as op 13 does in the PQZ design: a compliant
 chain that prices EIP-2537 above the bisection's chain would otherwise starve it into `false`. A missing precompile
@@ -121,7 +121,7 @@ the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a tok
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-0002: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
 registered UA; `depositProofSystem > 1`. **A deposit proof system the release does not build fails closed** (owner
-2026-12-06, [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; ZAP-0043): after the field checks above, `depositProofSystem = 1`
+2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; ZAP-0043): after the field checks above, `depositProofSystem = 1`
 (LegoGroth16) on a release whose pool verifier set carries no key for circuit 19 reverts
 `DepositProofSystemNotBuilt()`, a named error of its own, not `PoolConfigInvalid`: the value is valid and specified, its
 verifier is not built yet. The L0 release is such a release. Only `CUSTOM` reaches the check (`DEFAULT` and `OFF` need
@@ -518,7 +518,7 @@ function mtxPoolSetAspRoot(bytes32 root, uint64 seq, uint64 validUntilBlock, IUA
 `FREEZE` (directly or through `GovernanceRouter`; controller call: exclusion is the pool side of a freeze). **Without
 `FREEZE`** (not chosen at creation, or cleared later) nobody holds bit 5, so the token has no exclusion: every admitted
 label stays in the association set (owner 2026-11-30, revised). **Holder and chain word** (Codex ALL-3;
-[CTR-GOV-0028](../../decisions.md#CTR-GOV-0028) and its Change: every direct entry a role holder calls carries the word):
+[CTR-GOV-0028](../../decisions/CTR-GOV-0028.md) and its Change: every direct entry a role holder calls carries the word):
 both checks `freeze` makes, in its order (Codex RR-2; `RegulatedBase._freezeBody` → `RegulatedLib.freeze`):
 `subject = _holderOnChain(FREEZE, chainUid_)`, which checks the trailing word (`IAdmin.ChainUidMismatch(expected,
 got)`) only for a caller with a role entry for bit 5 and lets any other caller through, then `GovernanceUse.use(FREEZE,
@@ -544,7 +544,7 @@ exclusion can be delayed by deposits that keep its association path stale, a sta
 2026-11-30, revised). `poolExclude` checks neither bit's state: it runs paused or not (on a quiet pool the path is not
 raced; call 28), and its authority is `freeze`'s pair of checks above. **Relayed** as every
 governance action is, only by the `GovernanceRouter`'s op `mtxZetherPoolExclude` (owner 2026-12-01,
-[CTR-GOV-0034](../../decisions.md#CTR-GOV-0034), the regulated `freeze` pattern: its parameters, typehash
+[CTR-GOV-0034](../../decisions/CTR-GOV-0034.md), the regulated `freeze` pattern: its parameters, typehash
 `UA_ZETHER_POOL_EXCLUDE` (`UAZetherPoolExclude`), the signed and forwarded words, the node rows and the vectors are the
 router's rule; this design defines no relay path of its own, and the router release carrying the op lands before or
 with this layer). **Pin** (R2-X-2; the router's side is CTR-GOV-0034's): the token's first merge pins
@@ -1086,7 +1086,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   The registry's runtime grows by ≈ 0.5–1 KB (the loop over `setPaymentKemKey`'s path and the family view), held to
   the size gate when built. **The auto-split** (the SDK's registration split of
   [CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009), extended; its threshold is
-  [ARCH-POS-0033](../../decisions.md#ARCH-POS-0033)'s block share, cited here without a figure, which follows ARCH-POS-0033
+  [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)'s block share, cited here without a figure, which follows ARCH-POS-0033
   once branch `register-split-66` merges; review R5-X-4): the SDK quotes the one-transaction form first; when its
   whole gas is above that share or its regular gas above `tx_gas_cap`, the payment KEM entries leave the registration
   first, each in a following `setPaymentKemKey(ua, family, version, kem, sig)` with the same signature; when the
@@ -1173,13 +1173,13 @@ curve's precompiles or host functions ([CTR-ZTH-0052](../../contracts/zether.md#
 | Family | Status | Reason |
 |---|---|---|
 | Soroban | PLANNED with classical Zether's `zether-soroban` round (chain-support row 21: `P`) | that round ports Zether first; it then states this design's verifiers on Soroban's BLS12-381 host functions, its state budget and fee rows |
-| Solana | PLANNED | no classical Zether kind yet, the family not surveyed (row 20: `M family round`); target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) |
-| NEAR | PLANNED | no classical Zether kind yet, the family not surveyed (row 16); target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) |
-| Algorand | PLANNED | no classical Zether kind yet, the family not surveyed (row 17); target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) |
-| Move (Aptos, Sui) | PLANNED | no classical Zether kind yet, the family not surveyed (rows 19, 22); target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) |
-| TON | PLANNED | no classical Zether kind yet, the family not surveyed (row 23); target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) |
-| Cosmos | PLANNED | no classical Zether kind yet, the family not surveyed (row 18); target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) |
+| Solana | PLANNED | no classical Zether kind yet, the family not surveyed (row 20: `M family round`); target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) |
+| NEAR | PLANNED | no classical Zether kind yet, the family not surveyed (row 16); target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) |
+| Algorand | PLANNED | no classical Zether kind yet, the family not surveyed (row 17); target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) |
+| Move (Aptos, Sui) | PLANNED | no classical Zether kind yet, the family not surveyed (rows 19, 22); target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) |
+| TON | PLANNED | no classical Zether kind yet, the family not surveyed (row 23); target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) |
+| Cosmos | PLANNED | no classical Zether kind yet, the family not surveyed (row 18); target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) |
 
 On a non-EVM family a missing host function runs in software where the family can
-([ARCH-POS-0018](../../decisions.md#ARCH-POS-0018)); on EVM there is no software path for this design (ruling 12, ZAP-0080); a limit
+([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)); on EVM there is no software path for this design (ruling 12, ZAP-0080); a limit
 a family cannot fit goes to the owner with numbers.

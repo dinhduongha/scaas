@@ -79,7 +79,7 @@ proposed**.
 
 | # | Topic | Ruling | Where |
 |---|---|---|---|
-| W1 (N1, severity P1) | Member signatures on writes | option (b): member signatures on **write** paths (the registration PoP, `acceptMembership`, `updateMsig`, `setPqzKey` / `setPqzScopedKey` of an `msig`, any signature-authenticated write) are verified by `holderOf(member)`, the generation holding that member's record, never by a verify-only verifier; verify-only runs only on consumer entries. The gas cost is stated (writes pay the holder's path; the treasury example ≈ 2 × 5.95 M), and `msigBound` counts that path against 2^24 (refuse or flag an `msig` whose write path cannot fit, numbers to the owner per [ARCH-POS-0018](../../decisions.md#ARCH-POS-0018)). Test: an accept-all stand-in verifier against each write | **owner**; §3, §4, §14 |
+| W1 (N1, severity P1) | Member signatures on writes | option (b): member signatures on **write** paths (the registration PoP, `acceptMembership`, `updateMsig`, `setPqzKey` / `setPqzScopedKey` of an `msig`, any signature-authenticated write) are verified by `holderOf(member)`, the generation holding that member's record, never by a verify-only verifier; verify-only runs only on consumer entries. The gas cost is stated (writes pay the holder's path; the treasury example ≈ 2 × 5.95 M), and `msigBound` counts that path against 2^24 (refuse or flag an `msig` whose write path cannot fit, numbers to the owner per [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). Test: an accept-all stand-in verifier against each write | **owner**; §3, §4, §14 |
 | W2 (N6) | PQZ host over N generations | do **not** accept that later-generation UAs can never hold a PQZ key. Redesign the PQZ host for N generations: a later generation may host the PQZ attachment of its **own** records (enable `0x0142` for them); the `pqz-mlwe` keyHash group uniqueness is checked across the whole line (walk); the spec states the rule per position (`_pqzHost`, `_host`, `_away`, `_scopedFrom`, `_pqzRecord`, `pqzKeyLatest`, `_kemHash`, the per-kind lists and decoys), with three-generation tests, and marks what changes in today's A5-I1 rule | **owner**; §11.2 (`CTR-UA-0071`) |
 | W3 (N7 i) | Views on every generation | gen 1 carries the new views (`holderOf` returning the kind too, `kindHome`, `verifierOf`, a forwarding `expandedKeyOf`) from now (pre-freeze; the SCaaS testnet redeploys at its next reset); every generation's constructor probes them on its predecessors | **owner**; §11.3 (`CTR-UA-0072`) |
 | W4 (N7 ii) | Frozen interface | the walked selectors are listed and pinned as a frozen interface | **owner**; §11.3 |
@@ -104,7 +104,7 @@ positions: **"approve all 8 as proposed"**. On P9: **"refuse such msigs at regis
 |---|---|---|---|
 | P7 | The PQZ home | the home rule of §11.2 (a record's PQZ home is the oldest generation from its holder to the reader that enables `0x0142`; every PQZ view by §11.2's one rule) and A5-I1's changes (1) – (4), with the fix-check's M1 (the write flag reaches `_single`), M4 (one walk returns `(holder, kind, pqzHome)`), M5 (one `0x0142` list per enabling generation, the SDK concatenates) and M9 (below) | **owner**; §3, §11.1, §11.2 |
 | P8 | The `pqz-mlwe` residual | accepted with the corrected text of M3: not A1-I1's class; a duplicate needs the secret key; the reader-side rule exists on chain. **If a `PqzCore` property relies on one key per UA, the reader-side rule is taken instead** | **owner**; §11.2 Residual |
-| P9 | The hard bound | an `msig` whose write path cannot fit the per-transaction cap is **refused at registration and at `updateMsig`** (not at the write), with the existing named errors `UAKeyData(0x0120)` and `UAMsigSlots(n)`. It is a structure bound, not a disabled kind under [ARCH-POS-0018](../../decisions.md#ARCH-POS-0018) | **owner**; §4 |
+| P9 | The hard bound | an `msig` whose write path cannot fit the per-transaction cap is **refused at registration and at `updateMsig`** (not at the write), with the existing named errors `UAKeyData(0x0120)` and `UAMsigSlots(n)`. It is a structure bound, not a disabled kind under [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) | **owner**; §4 |
 | P10 | Hold on the group kinds' verify-only path | as proposed: hold, ≈ 0.2 M more on that path | **owner**; §5 |
 | P11 | Verify-only verifiers without a working precompile | as proposed: refused by the registry constructor and the deploy; no Solidity-only verify-only verifier | **owner**; §2 |
 | P12 | Single-key registrations | as proposed: no line walk for `UAAlreadyRegistered` and the group's `UAKeyInUse`; this rests on the constructor's "kind and group only here", so on the predecessors' `kindHome` answers (W5's trust) | **owner**; §11.1 |
@@ -193,7 +193,7 @@ generation enable it in full for its own records, never verify-only). `bls12381-
   verify-only verifier whose probe failed (`PRECOMPILE() == 0`) would answer `PqNoAnswer` on every call (§5), so the
   registry constructor refuses it, `UAConfig(kind)`, and the deploy first by name (`GEN_VERIFY_ONLY_NO_PRECOMPILE <kind>`).
   A Solidity-only verify-only verifier is not allowed: it adds a second verifier of the same kind and no capability the
-  holder lacks ([ARCH-POS-0018](../../decisions.md#ARCH-POS-0018) is served by the holder's software path).
+  holder lacks ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) is served by the holder's software path).
 - **Constructor (N4, M6).** For a **single-key** kind (every kind but `msig` `0x0120` and `0x0142`): `UAConfig(kind)`
   unless `verifyOnly ⇔ IUARegistry(predecessor).kindHome(kind) != 0` (`kindHome` answers for the line, `kindEnabled` stays
   local, §3): a verify-only flag on generation 1 or on a kind no predecessor enables is refused; a single-key kind a
@@ -400,7 +400,7 @@ under the holder's hold); when it **answers 0**, the check is refused and there 
   bound covers in full) fails while the precompile gives no answer, and works again when it answers; the check itself
   fails closed with `UAVerifyGas` only when the transaction does not carry the gas.
 - **What it fixes (F6).** A removed, moved or repriced precompile no longer locks a gen-1 UA's funds in gen-2-bound tokens:
-  the holder's software path, which still works, answers ([ARCH-POS-0018](../../decisions.md#ARCH-POS-0018)).
+  the holder's software path, which still works, answers ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
 - **Tests (N5).** Per verify-only verifier: a fuzz test "no caller-chosen `sig`, key or message produces `PqNoAnswer` or a
   revert on a working precompile stand-in" (the empty-on-invalid stand-in of `P256VERIFY` / `ecrecover`, a
   revert-on-malformed stand-in and a **burn-all stand-in** that consumes all forwarded gas on malformed input included, M7),
@@ -509,7 +509,7 @@ review checked this against the code and found it holds):
   constructor (§2, N16). The rows are part of the init code, so of the verifier's CREATE2 address: what the chain probed is
   on chain. The valid row stays in the verifier's code for §5's alive-check.
 - **The deploy's differential probe (F4).** By `eth_call` against the kind's home verifier, through the chain's node list
-  with the strict-majority option ([ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)); the client versions of the nodes are
+  with the strict-majority option ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); the client versions of the nodes are
   recorded in the book. The holder entry per kind, under 2^24 per call:
   - ML-DSA, holder on the cache path: `expandedKeyPart(pk, p)` for each part (each one under 2^24 by design), concatenated,
     then `verifyExpanded(ek, message, sig)` (≈ the cached cost: 4.1 / 5.8 / 8.85 M per row); never `verify` on the FIPS key
@@ -854,7 +854,7 @@ equivalence as §7; nothing is upgraded. EVM now. Soroban (no generations; a new
 [NET-SOR-0017](../../networks/soroban.md#NET-SOR-0017)), Solana, Move, TON, Cosmos: in each family round. NEAR and Algorand have
 no registry (records per token / in the account app): the principle applies to their token or account-app releases.
 
-**Maximal support and "nothing deployed is upgraded".** [ARCH-POS-0018](../../decisions.md#ARCH-POS-0018): the holding generation
+**Maximal support and "nothing deployed is upgraded".** [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md): the holding generation
 keeps its software path for every kind; verify-only adds a faster path and falls back to the holder when it gives no answer
 (§5); nothing is disabled. No deployed registry changes; each later generation is a new immutable deployment with no admin
 and no table, each token release binds its registry at `initialize` ([CTR-UA-0005](../../contracts/accounts.md#CTR-UA-0005),
@@ -965,8 +965,8 @@ enablement, [gen-1 kind gate](../../contracts/accounts.md#gen1-kind-gate)), [CTR
 A6-I1); [2026-11-15-mldsa-precompile-cache.md](2026-11-15-mldsa-precompile-cache.md) (MD-2, MD-10, MD-13, MD-15);
 [2026-11-13-pqz-three-keys.md](2026-11-13-pqz-three-keys.md) (scoped records, U4h-2);
 [2026-11-10-admin-not-owner.md](2026-11-10-admin-not-owner.md) §13.4; [2026-11-19-bls12381-multi.md](2026-11-19-bls12381-multi.md);
-[plan P6f](../plans/2026-10-14-p6f-precompiles.md) (EIP-8355 pin); [ARCH-POS-0015](../../decisions.md#ARCH-POS-0015),
-[ARCH-POS-0018](../../decisions.md#ARCH-POS-0018). Code at `a19151d64`: `smartcontracts/evm/src/ua/UARegistry.sol` (constructor,
+[plan P6f](../plans/2026-10-14-p6f-precompiles.md) (EIP-8355 pin); [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md),
+[ARCH-POS-0018](../../decisions/ARCH-POS-0018.md). Code at `a19151d64`: `smartcontracts/evm/src/ua/UARegistry.sol` (constructor,
 `kindOf`, `keyOwner`, `recordOf`, `_elsewhere`, `_pqzHost`, `pqzKeyOf`, `pqzKeyLatest`, `checkedOf`, `_authorized`,
 `_derived`, `_memberOk`, `_verifierCall`, `_listedHere`, `_groupInPredecessor`, `expandedKeyOf`, `requirePortable`,
 `requirePortableApp`), `UARegistryCoreLib.sol` (`_identify`, `_consent`, `_pqzHolder`, `_msigDebit`, `msigBound`, `_pqzOwn`,

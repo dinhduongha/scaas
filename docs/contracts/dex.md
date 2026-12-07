@@ -159,7 +159,7 @@ the one that closes it; the signer alone decides how small a fill it accepts. `m
 
 **Why an amount, not a percentage** (owner question 2026-10-30): `minFill` is an absolute sell-token amount signed in the order. It means the same in every settlement of a partly filled order (a percentage would have to say "of the original amount" or "of what remains", and the second changes after each fill); it states the signer's real constraint (do not fill me below X tokens: a smaller fill is not worth its fee and gas); the chain checks it with one comparison, no ppm arithmetic or rounding; a wallet that thinks in percent signs `minFill = amount · p`; and it covers fill-or-kill (`minFill = amount`) and any fill (`minFill = 0`). The removed 50 % floor was exactly a protocol-wide percentage.
 
-Why no floor ([decisions.md](../decisions.md#ctr-dex-0014--minimum-fill-the-signers-minfill-for-every-order-in-a-settlement-no-protocol-floor)): the floor was a fixed
+Why no floor ([decisions.md](../decisions/CTR-DEX-0014.md)): the floor was a fixed
 number the signer could not lower. It let a large order at the best price show as liquidity that only takers of half
 its size could take (a cheap fake wall), pushed small takers to worse prices, made users split orders (more signatures
 and verifies, so more on-chain work), locked a Path A order to two fills, and ruled out partial coincidences of wants.
@@ -340,7 +340,7 @@ reason)`); if none succeeds the whole call reverts, so the relayer's simulation 
 5. **Invariant**, asserted at the end of each settlement: the DEX's balance of every token touched is unchanged
    (`ConservationBroken(token)`).
 
-<a id="settle-outcome"></a>**The outcome rule** (owner 2026-11-12, [decisions](../decisions.md#ctr-dex-0016--mtxsettle-everything-through-the-dex-balances-unchanged);
+<a id="settle-outcome"></a>**The outcome rule** (owner 2026-11-12, [decisions](../decisions/CTR-DEX-0016.md);
 BUILT on branch `ua-mtx-fix2-dex`, UNAUDITED). Each signer only cares that it sells what it signed and gets at least
 its price; a token's transfer fee does not stop a match that still meets that. The matching, the fills and the price
 checks above are unchanged, and the contract does not require the submitter to compute transfer fees; the minimum fill
@@ -399,7 +399,7 @@ puller makes into any token (`balanceOf`, `transferFrom`, `transfer`; `TokenCall
 forwarded at most `TOKEN_GAS = 500,000` gas (a transfer into a fresh account is about 130 k, a hook token needs room
 above that); running out inside it is an ordinary failed call with empty return data, so the settlement is `MatchFailed`
 with an empty reason (the node's `out_of_gas`) and the next settlement keeps its gas. Under EIP-8037
-([ARCH-POS-0033](../decisions.md#ARCH-POS-0033), owner 2026-11-30) `TOKEN_GAS` caps the call's **regular** gas only: the
+([ARCH-POS-0033](../decisions/ARCH-POS-0033.md), owner 2026-11-30) `TOKEN_GAS` caps the call's **regular** gas only: the
 callee's state gas comes from the transaction's reservoir first, which no call can cap (measured on anvil 1.9.0 and the
 local Nethermind copy: a token under the cap drew 3,035,520 state gas at `tx.gas` 30 M,
 `smartcontracts/evm/runs/2026-11-30-gas8037-sites-summary.txt`); the total stays bounded by the gas limit the sender sets,
@@ -488,7 +488,7 @@ the typed fields; a shape other than 0 or 1, or shape 0 on a SCaaS sell token, r
 `tokenKind == SCaaS` and `IUALedger(token).registry() ≠ 0`; a derived destination is checked by the receive token's own
 `transferToUA` at the payout, so an unregistered one fails that settlement as `MatchFailed`); `test/ua/UADex.t.sol`,
 `UADexInvariant.t.sol` (conservation with UA handlers, 0 reverts), `UATradeVectors.t.sol`; the P2b suites build their
-legs through `test/helpers/DexLegs.sol`. `SCaaSDex`'s runtime size is its `size-baseline/` row (a ratchet; ceiling 131,072 B, [CTR-GOV-0019](../decisions.md#ctr-gov-0019--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)).
+legs through `test/helpers/DexLegs.sol`. `SCaaSDex`'s runtime size is its `size-baseline/` row (a ratchet; ceiling 131,072 B, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
 
 Measured before the merge (forge, osaka; one taker × one maker, `mtxSettle` execution gas; SCaaS tokens on both sides):
 shape 0 × 0 354,530; shape 1 × 1 with
@@ -531,12 +531,12 @@ their per-fill DEX fee the same way (today a floor: Sui `dex.move:250-251`, Apto
 **SPECIFIED** (EVM: with the rebuild; non-EVM: new program versions).
 
 <a id="admin"></a>
-<a id="CTR-DEX-0003"></a>**CTR-DEX-0003** — The DEX is on `GovernanceBase` ([CTR-GOV-0001](../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)): one `owner`, a UA id (`bytes32`), set at
+<a id="CTR-DEX-0003"></a>**CTR-DEX-0003** — The DEX is on `GovernanceBase` ([CTR-GOV-0001](../decisions/CTR-GOV-0001.md)): one `owner`, a UA id (`bytes32`), set at
 creation ([CTR-DEX-0024](#CTR-DEX-0024)), with a two-step `transferAdmin(newAdmin, chainUid_)` / `acceptAdmin` and a `renounceAdmin(chainUid_)`
 (the DEX's own chain word after the admin check, `ChainUidMismatch`: chain-bound as a token's, [token-wrappers.md](token-wrappers.md#factory),
 owner 2026-11-12, Fable recheck-2 P3-1); in
 production a Safe, a multisig, or a derived UA (a PQ key, an `msig`) acting through the chain's `GovernanceRouter`
-([CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)). Every governance check and every power reads
+([CTR-GOV-0015](../decisions/CTR-GOV-0015.md)). Every governance check and every power reads
 `_govSubject()`: the native id of `msg.sender`, or the router's authenticated subject when `msg.sender` is the release's
 `GOV_ROUTER`. A native caller that is an EIP-7702 designator is refused at every governance entry (`_caller()` reverts
 `CallerDelegated`, owner ruling D2, 2026-10-30): it clears its delegation first. The order
@@ -558,12 +558,12 @@ power: there is nothing to wait for — no signed order can be charged more than
 
 <a id="dex-governance-module"></a>**The four powers: chain word and module** (owner 2026-11-13, O6 and O8; SPECIFIED, round
 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED). Each of the four power entries takes a trailing
-`bytes32 chainUid_`, the DEX's own word ([CTR-GOV-0028](../decisions.md#CTR-GOV-0028)'s Change): a caller without the bit keeps
+`bytes32 chainUid_`, the DEX's own word ([CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change): a caller without the bit keeps
 its refusal by name (`MissingRole`, `FeatureNotSet`), a holder with another word gets `ChainUidMismatch` before any write and
 before a `LIMITED` grant is debited (`_power(bit, chainUid_)` = `GovernanceUse.use(bit, _holderOnChain(bit, chainUid_), 0)`).
 The router ops `mtxSetMarket`, `mtxSetExchangeTarget`, `mtxSetListedOnly`, `mtxSetFeeSplit` sign `bytes32 chainUid` as the last
 op field and forward it. The four bodies and `_power` run in `SCaaSDexGovernanceModule` by DELEGATECALL
-([CTR-TOK-0030](../decisions.md#ctr-tok-0030--body-modules-every-body-but-the-erc-20-core-runs-in-a-delegatecall-module-of-its-kind)'s Change, by the owner's word, not by the size gate); the DEX keeps one explicit stub
+([CTR-TOK-0030](../decisions/CTR-TOK-0030.md)'s Change, by the owner's word, not by the size gate); the DEX keeps one explicit stub
 per entry (`_forward()`: the transient guard's check, the DELEGATECALL, the revert and return data verbatim), so the ABI,
 the selectors the router calls, the events' emitter (the DEX) and the storage (`scaas.dex`, `scaas.governance`, at the DEX's
 slots) are unchanged by the move; the module inherits `SCaaSDexCore` for `_pair`, `_setFeeSplit` and `_classify` (one
@@ -579,14 +579,14 @@ definition for both sides) and refuses a direct call (`NotDelegated`). What stay
 The module's own `moduleGroup()` and `factory()` are not forwarded entries.
 
 <a id="CTR-DEX-0032"></a>**CTR-DEX-0032** — **Markets are open by default; bit 29 `CLOSED_MARKETS` closes them** (owner 2026-11-12,
-[decisions](../decisions.md#ctr-dex-0032--markets-open-by-default-bit-29-closed_markets-closes-them)). Off, the default: `mtxSettle` and the
+[decisions](../decisions/CTR-DEX-0032.md)). Off, the default: `mtxSettle` and the
 hybrids settle any pair, listed or not, and the exchange path takes any token. On: today's rule, a listed pair only
 (`MarketNotListed`) and known tokens only on the exchange path (`TokenNotKnown`). `setMarket` stays: it lists a pair for
 the views (`marketListed`, `tokenKnown`, `tokenKind`) and, on a closed DEX, for trading. The bit is a capability of the
 DEX (no holder) in `DexConfig.features` at creation, lockable by `DexConfig.lockedFeatures`; it is never switched on after
 creation (bit 29 is not one of `enableFeature`'s bits, and the DEX has no `enableFeature`); the admin's
 `disableFeature(29, chainUid_)` opens a closed DEX for good, refused when the bit is locked (`FeatureLocked(29)`), and by
-the DEX's chain word ([CTR-GOV-0028](../decisions.md#CTR-GOV-0028): a native admin's direct call made for a sibling with the same
+the DEX's chain word ([CTR-GOV-0028](../decisions/CTR-GOV-0028.md): a native admin's direct call made for a sibling with the same
 chain id is void, `ChainUidMismatch`; every governance admin entry of the DEX carries the word). The exchange path is
 open by default too: `DexConfig.listedOnly` is false in every script and example, and `setListedOnly` stays for an
 operator who wants it ([CTR-DEX-0023](#CTR-DEX-0023)). The kind of every token is the factory's at use
@@ -636,7 +636,7 @@ by the DEX** (a contract SCaaS does not control cannot verify it):
 
 | Item | Rule |
 |---|---|
-| Classification | read **at use**, on every path (settle, exchange, hybrid, the ledger rule of a derived party, liquidity; fix2-dex 2026-11-12: a pair never passed to `setMarket` has no record, [CTR-DEX-0032](#CTR-DEX-0032); was a snapshot at `setMarket`): **SCaaS** iff the chain's `OpenFactory` reports it made the token from a registered release (`versionOf`, version ≠ 0, as [CTR-TND-0007](tender.md#CTR-TND-0007)), else **outside**; one factory read per decision. **The DEX never reads a release's deprecation** (owner 2026-11-12, [decisions](../decisions.md#ctr-dex-0018--outside-token-legs-the-same-order-checked-by-the-dex)): a SCaaS token's leg is trusted to the token's own verify (`mtxTrade`, `mtxLiquidityPull` verify `h` themselves), deprecated or not; deprecation is the factory's concern (new tokens of that release). `setMarket` still records the kind, for the `tokenKind` view only. Never taken from the leg: a submitter-chosen kind could send a fallback-only "token" down the `mtxTrade` path |
+| Classification | read **at use**, on every path (settle, exchange, hybrid, the ledger rule of a derived party, liquidity; fix2-dex 2026-11-12: a pair never passed to `setMarket` has no record, [CTR-DEX-0032](#CTR-DEX-0032); was a snapshot at `setMarket`): **SCaaS** iff the chain's `OpenFactory` reports it made the token from a registered release (`versionOf`, version ≠ 0, as [CTR-TND-0007](tender.md#CTR-TND-0007)), else **outside**; one factory read per decision. **The DEX never reads a release's deprecation** (owner 2026-11-12, [decisions](../decisions/CTR-DEX-0018.md)): a SCaaS token's leg is trusted to the token's own verify (`mtxTrade`, `mtxLiquidityPull` verify `h` themselves), deprecated or not; deprecation is the factory's concern (new tokens of that release). `setMarket` still records the kind, for the `tokenKind` view only. Never taken from the leg: a submitter-chosen kind could send a fallback-only "token" down the `mtxTrade` path |
 | Signed struct | the same `TradeOrder`, signed in the **DEX's** domain `("SCaaS Dex","1", chainId, DEX, chain_uid)` as `DexOrder(address sellToken,TradeOrder order)TradeOrder(…)`; `o.dex == address(this)` is required (the domain already binds the DEX; a different `dex` field would be a second, conflicting truth) |
 | Fill state | on the DEX: `pulled[h]` and `minNonce[from][batch]`, `h` = the `DexOrder` digest |
 | Checks | the full [CTR-DEX-0015](#CTR-DEX-0015) list, enforced by the DEX: relayer binding, expiry, nonce, flags, zero amounts, `minFill ≤ amount`, fee cap, signature (`SigCheck.isValid` with the ERC-1271 cap, [CTR-DEX-0008](#CTR-DEX-0008)), `p < amount`, `sellFill > 0`, overfill, the signer's minimum fill, price, fee bound |
@@ -688,7 +688,7 @@ exchange-path submitter can sweep it. Clients and the node never send tokens to 
 The liquidity path ([CTR-DEX-0030](#CTR-DEX-0030)) is one such plan too: its tokens need no listing and conservation covers
 only the plan's named tokens. **`SCaaSDex.rescue(token)`** (fix2 2026-11-12, Fable review D P3-5, the owner's call; was a
 documented limit): anyone sends the DEX's whole balance of an ERC-20 `token` to the puller's immutable `rescueTo`
-(`DexConfig.rescueTo`; 0 = the constant dev address `SCAAS_DEV_RESCUE`, a `RescueVault`, [CTR-GOV-0025](../decisions.md#CTR-GOV-0025)), `IRescuable.Rescued`, the puller's rule ([CTR-DEX-0022](#CTR-DEX-0022)),
+(`DexConfig.rescueTo`; 0 = the constant dev address `SCAAS_DEV_RESCUE`, a `RescueVault`, [CTR-GOV-0025](../decisions/CTR-GOV-0025.md)), `IRescuable.Rescued`, the puller's rule ([CTR-DEX-0022](#CTR-DEX-0022)),
 under the DEX's entry guard (`nonReentrant`), so nothing inside a running settlement or plan reaches it. Anyone may
 send a stray there; until then the sweep above stands (the rescue and a submitter's plan race). Tests
 `test_dexRescueWholeBalance`, `test_dexRescueNotReentrant` (`test/governance/GovRescue.t.sol`). Status **BUILT** (branch
@@ -713,8 +713,8 @@ Holders of an **outside** token approve the puller, never the DEX; the DEX calls
 `DexOrder`, for `mtxSettle` and the exchange path alike. Why: an interaction runs as the DEX, so any allowance the DEX
 held could be spent by `outsideToken.transferFrom(victim, attacker, x)`. SCaaS tokens need no allowance at all.
 `DexPuller.rescue(token)`, callable by anyone, sends the puller's whole balance of `token` to its immutable `rescueTo`
-(`DexConfig.rescueTo`; 0 = the constant dev address `SCAAS_DEV_RESCUE`, a `RescueVault`, [CTR-GOV-0025](../decisions.md#CTR-GOV-0025); never `UA_POOL`, `SHIELD_POOL`, the DEX or the puller, `RescueConfigInvalid` at `initialize`); it calls only `balanceOf` and `transfer`, so no allowance is spent
-([CTR-GOV-0006](../decisions.md#ctr-gov-0006--rescue-to-an-immutable-rescueto); BUILT on branch `governance`, T10 `dc9bfde0`). `SCaaSDex.rescue(token)` applies the same rule to a stray at the DEX ([CTR-DEX-0020](#CTR-DEX-0020); fix2 2026-11-12).
+(`DexConfig.rescueTo`; 0 = the constant dev address `SCAAS_DEV_RESCUE`, a `RescueVault`, [CTR-GOV-0025](../decisions/CTR-GOV-0025.md); never `UA_POOL`, `SHIELD_POOL`, the DEX or the puller, `RescueConfigInvalid` at `initialize`); it calls only `balanceOf` and `transfer`, so no allowance is spent
+([CTR-GOV-0006](../decisions/CTR-GOV-0006.md); BUILT on branch `governance`, T10 `dc9bfde0`). `SCaaSDex.rescue(token)` applies the same rule to a stray at the DEX ([CTR-DEX-0020](#CTR-DEX-0020); fix2 2026-11-12).
 Change (2026-11-10, [CTR-DEX-0030](#CTR-DEX-0030)): the puller also pulls a given ERC-721 position by its unchanged `pull(manager, from, id)` (ERC-721 `transferFrom` shares ERC-20's selector); the DEX then checks `ownerOf(id) == DEX`, so the selector's double meaning decides nothing. BUILT.
 
 <a id="CTR-DEX-0023"></a>**CTR-DEX-0023** — **What an interaction may call; listed targets** (owner). (a) refuses an
@@ -834,7 +834,7 @@ assumes gas price 0 or a chain's own block limit — the bound is EIP-7825 per t
 new `SCaaSDex` a new DEX release; tokens made before keep the 50 % floor until redeployed. *Code size*: no
 micro-optimisation and no `via_ir` (it would move every CREATE2-derived vector); `SCaaSDex` has a `size-baseline/`
 entry, its current runtime size (a ratchet; the six token kinds' entries moved +0.7–0.8 KB with the new token
-functions of that round), ceiling 131,072 B ([CTR-GOV-0019](../decisions.md#ctr-gov-0019--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)).
+functions of that round), ceiling 131,072 B ([CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
 
 Why: the owner wanted the hybrid in the contract, not only as an `mtxExchange` plan (research §8.1): the contract
 computes each maker's price as `mtxSettle` does, so a submitter cannot choose the makers' floors, and the whole surplus

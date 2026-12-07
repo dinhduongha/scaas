@@ -611,7 +611,7 @@ The rejected backends' code and runs are kept in `pqzh/stark-backup/` as the rec
 | reproduce the 2026-10-17 freeze (§5 history; the package is stale since plan 5h Task 8a) | `OUT=<dir> scripts/capped pqz-core/artifact/reproduce.sh [--full]` |
 | build / test the node plugin and image | `[PQZ_SET=<set>] scripts/capped pqz-core/nethermind/run-tests.sh`, `[PQZ_SET=<set>] scripts/capped pqz-core/nethermind/build-image.sh pqz<n>` ([nethermind/README.md](nethermind/README.md)) |
 
-**The full gate on CI** ([decisions ARCH-POS-0026](../docs/decisions.md#ARCH-POS-0026)). The full gate (`gate.sh`, every
+**The full gate on CI** ([decisions ARCH-POS-0026](../docs/decisions/ARCH-POS-0026.md)). The full gate (`gate.sh`, every
 step) runs at the four sets in the GitHub Actions workflow [`.github/workflows/pqz-gate.yml`](../.github/workflows/pqz-gate.yml),
 **only when asked**, never on a push to `dev` or `main` or on a pull request. It is a **post-check**: no other job needs it, it
 is no required status, merges and other streams do not wait for it, and a red run is a finding fixed after. What blocks a

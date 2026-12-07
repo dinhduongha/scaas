@@ -1151,7 +1151,7 @@ audit (owner 2026-11-06, pending).
 
 ### 12.6 Who a decryption oracle exposes: every key holder, not only MPC (2026-11-06)
 
-[ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (owner): never a decryption oracle. The oracle is a property of decrypting a
+[ARCH-POS-0013](../decisions/ARCH-POS-0013.md) (owner): never a decryption oracle. The oracle is a property of decrypting a
 ciphertext someone else chose, so it reaches every PQZ key, whoever holds it:
 
 | Holder | Who holds the key | Who can use an oracle | Effect |

@@ -2,7 +2,7 @@
 
 **Status:** SPECIFIED. Nothing here is built. The spike it rests on is research code, **UNAUDITED**, and so is every
 relation, hash and statement below. Written 2026-11-30 on branch `pqz-anonymity` from the owner's rulings in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) and its Change of 2026-11-30 (layout L3, `n2304-kmax4096` the design set,
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) and its Change of 2026-11-30 (layout L3, `n2304-kmax4096` the design set,
 the payment KEM record space, the verification paths), ARCH-POS-0033 on branch `gas-8037` (gas under EIP-8037,
 `PqzAuth.proofHash`), CTR-PQZ-0081 and the verifier-service spec on branch `verifier-service` (its C14, C15, VS-0003; its former VS-0071 and VS-0072 are
 this spec's PQP-0102 and PQP-0103), the research notes
@@ -64,9 +64,9 @@ and the other signers; L4 the SDK; L5 the app cores; L6 the CLI and the bindings
 **Build order (b)** (owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed
 clean, and none while its file is missing: L0, then L1 (its exit gate the price calibration, PQP-0053, scheduled by the owner), then the contract with its
 proof-carrying tests from the start,
-then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-0034](../../decisions.md#CTR-GOV-0034))
+then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md))
 lands before or with the contract layer. The node and the verifier service are each built in its own round against its
-own spec ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)); the vectors (PQP-0119) and operations (PQP-0120) cross every
+own spec ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)); the vectors (PQP-0119) and operations (PQP-0120) cross every
 layer.
 
 **The layers** (one picture, one table; colours by spec status, the second line the review status):
@@ -123,9 +123,9 @@ flowchart BT
 |---|---|---|---|---|---|---|
 | L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-0010 … PQP-0012, PQP-0040, PQP-0041, PQP-0052, PQP-0111 | SPECIFIED | — | first | round 1 fixed, re-review pending |
 | L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-0050, PQP-0051, PQP-0053 | SPECIFIED | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
-| Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-0039](../../decisions.md#ARCH-POS-0039)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-0062, PQP-0063, PQP-0095 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-0035) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
-| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
-| L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions.md#ARCH-POS-0040)) | — | that round | — |
+| Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-0062, PQP-0063, PQP-0095 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-0035) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
+| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
+| L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-0064, PQP-0090, PQP-0112 … PQP-0115, PQP-0126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED; §20 OPEN | L3, L2 (views), node, verifier service | L3 merged | not reviewed |
 | L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121 | FRAME | L4 | L4 merged | not reviewed |
@@ -912,7 +912,7 @@ sequenceDiagram
     the old job then `consumed` (G6), never `dead` for it, the deposit reconciled from the final event; the node spec
     carries the route (Codex R5-4, R6-1, R6-2, R7-3, R7-6; PQP-0091, PQP-0094).
 
-52. Replaced by the owner's ruling of 2026-12-01, [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034): exclusion follows the
+52. Replaced by the owner's ruling of 2026-12-01, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md): exclusion follows the
     regulated `freeze` pattern, the token's direct entry `poolExclude` (PQP-0037, renamed from `mtxPoolExclude`) relayed
     by the GovernanceRouter's op `mtxPqzPoolExclude`, specified in the router's own rules (PQP-0110).
 53. The group custody attestation as a PQZ struct of its own, `PqzPoolCustody`, with ZAP-0053's fields, under
@@ -2051,7 +2051,7 @@ Only what the rulings do not answer:
 ## 19. The node and the verifier service (SPECIFIED, dependency)
 
 The node and the verifier service are side services, specified separately
-([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)): the node in `docs/node/` ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)
+([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)): the node in `docs/node/` ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)
 … [NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036), [NODE-STO-0011](../../node/store.md#NODE-STO-0011)), the verifier service
 in [2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md). This section states what the design requires
 of each (PQP-0062, PQP-0063 for the verifier service, PQP-0094 for the node, PQP-0095's table of where each requirement is
@@ -2062,7 +2062,7 @@ attachment per digest is withdrawn with the path-size levels it rested on. The c
 ### 19.1 The verifier service's duties for the design
 
 <a id="PQP-0062"></a>**PQP-0062 — The verifier's duties** (`scaas-pqz-verifier`; its own spec defines how,
-[ARCH-POS-0035](../../decisions.md#ARCH-POS-0035); this rule states what the design needs and cites the rules that exist,
+[ARCH-POS-0035](../../decisions/ARCH-POS-0035.md); this rule states what the design needs and cites the rules that exist,
 review X-6): serve a pool token only if its release is configured and its pool is on (`poolOn()`, PQP-0001); rebuild the statement through
 the token's view at the pinned block and require it equal, the header, the context word and the fee word inside that
 rebuild ([VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 6; for ops 8–14 the header is PQP-0040's, the chain word
@@ -2285,7 +2285,7 @@ can withdraw first.
 (dependency)**: each row is a requirement on its target spec, to be SPECIFIED there. The node rows are written in the
 node spec (2026-11-30, branch `node-pool-deps`; the Status column names the rule); the verifier-service rows are written
 in the verifier-service spec (2026-12-01, branch `verifier-service`; its Status column names the rule). Owner 2026-12-01
-([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)): the node and the verifier service are specified separately, neither
+([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)): the node and the verifier service are specified separately, neither
 spec defining the other's behaviour; the verifier-service spec holds the service only, and the client behaviour rows
 D-V6, D-V9, D-V10, D-V12 and D-V14 rely on is this spec's PQP-0096 … PQP-0105 (OPEN, not reviewed there); a target
 written `PQP-n` names that section. The
@@ -2340,7 +2340,7 @@ round's realignment to the lean service (2026-12-02), the items below that rest 
 committed part bounds or sealed-result retrieval (`reply_master`, `resultId(w)`) are withdrawn with those mechanisms;
 they stay here as the record of what was proposed. The node
 text this branch carried at commit `3715f6081` and dropped when `docs/node/` returned to `dev`'s (PR #39) text under
-[ARCH-POS-0035](../../decisions.md#ARCH-POS-0035); kept here as proposals for the node's own round, none in force. Each
+[ARCH-POS-0035](../../decisions/ARCH-POS-0035.md); kept here as proposals for the node's own round, none in force. Each
 item names the node rule it would change, its content as it stood, and the review rows (of the verifier-service spec's
 Codex review unless marked) it came from.
 
@@ -2393,7 +2393,7 @@ Codex review unless marked) it came from.
   (§2); `typed_ops.json`, and `selector_audit/` with the `mtxSelectors()` / `_uaAllowed` lists as PQP-0124's table
   gives them.
 - **Registry release:** the payment KEM record space with family 2 (PQP-0080; ZAP-0054's record, one release for both
-  designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions.md#CTR-GOV-0034)), in the contract
+  designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract
   release before the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its
   size-gate row, before or with the contract layer.
 - **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-0050, PQP-0053) in a Nethermind plugin release

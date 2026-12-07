@@ -2250,7 +2250,7 @@ module is security-relevant).
 [`2026-10-25-ua7-pq-e2e-sessions.md`](../specs/2026-10-25-ua7-pq-e2e-sessions.md) version 2 (owner 2026-11-04, P1–P32, D1–D22),
 spec [`2026-11-07-pqchat-public-topics.md`](../specs/2026-11-07-pqchat-public-topics.md) (D18–D22, Q1–Q2 answered; tasks PC0,
 PT1–PT8; PF1 dropped), plan [`2026-11-04-ua7-pqchat.md`](2026-11-04-ua7-pqchat.md) (its T4–T10, T15 contract half, T21),
-[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001). **Depends on:** T66b (`cd48e32b`; `requirePortable` from T66a, the generic
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md). **Depends on:** T66b (`cd48e32b`; `requirePortable` from T66a, the generic
 catalogue from T70, `ChainEnv` from T71–T72, `RelayFeeRouter` from T82). **Before:** T19, T21–T23. **Owner 2026-11-05:**
 `PqChat` lands before the EVM freeze, so the main audit covers it. Commits `ua-mtx-merge 3c T8x: …`.
 

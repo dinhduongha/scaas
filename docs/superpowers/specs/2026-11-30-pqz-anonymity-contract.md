@@ -15,7 +15,7 @@ a side service.
   outputs (PQP-0010, PQP-0011), each statement's layout (§7); the PQZ token and op 1
   ([CTR-PQZ-0007](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0007), CTR-PQZ-0021, CTR-PQZ-0029, CTR-PQZ-0040), the registry's
   `requireAuthorized` and scoped key records ([CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023), CTR-UA-0042, CTR-UA-0043),
-  the GovernanceRouter (CTR-GOV-0028) and its op `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions.md#CTR-GOV-0034)), which
+  the GovernanceRouter (CTR-GOV-0028) and its op `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), which
   must land before or with this layer (owner 2026-12-01: in the contract release before the pre-freeze tag, with the next
   testnet reset, a new router address, since the factory takes its router once); the vectors of §15 (PQP-0119).
 - **Offers (the layers above):** the entries of §6 with named parameters, checks in order and named errors; their
@@ -32,7 +32,7 @@ a side service.
 4 `NORMAL_PQZ`, 5 `WRAPPED_PQZ`, 12 `NORMAL_PQZ_REGULATED`, 13 `WRAPPED_PQZ_REGULATED`; a non-empty value on any other
 kind reverts `ConfigFieldForOtherKind`. Read at `initialize`, resolved once (below), stored, immutable: a different pool
 is a different token. **The pool field has three states** (owner 2026-12-04,
-[ARCH-POS-0038](../../decisions.md#ARCH-POS-0038); it was a `bool enabled`, off by default): `mode` 0 `DEFAULT`, the
+[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md); it was a `bool enabled`, off by default): `mode` 0 `DEFAULT`, the
 all-zero config, **on where the token is eligible** (PQP-0002) with this spec's defaults, off where it is not, with no
 revert for what the chain cannot verify; 1 `CUSTOM`, on with the creator's own fields, refused where it cannot run; 2 `OFF`, no pool. On the plain kinds
 4 / 5 `DEFAULT` is on when eligible; on the regulated kinds 12 / 13 the pool stays opt-in: `DEFAULT` resolves to off
@@ -504,7 +504,7 @@ Codex ALL-6); a free slot for the change (PQP-0007, `TreeFull()`);
 the recipient passes `_regReceiver` (§6; no freeze check, review A-4); the delivery well formed (PQP-0081, `DeliveryMalformed()`); the statement (§7.3) and
 the proof (clarification 2026-12-06, from the L2 plan: the delivery check ran after the proof; it now runs before the
 statement, as in PQP-0020 and PQP-0024, so a malformed delivery is refused before the verification is paid for;
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change of that day). Effects: the nullifier record, the spend log entry (PQP-0009), the change leaf
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day). Effects: the nullifier record, the spend log entry (PQP-0009), the change leaf
 inserted (a zero change too, so a full withdraw looks like a partial one), `amount`
 public units to `recipient` and `fee` to `feeRecipient` out of `SHIELD_POOL` (as `mtxUnshield` pays its `recipient`),
 `totalShielded −= amount + fee`, the delivery. **With the link** (PQP-0036) **nothing is paid here** (Codex ALL-4: a
@@ -779,7 +779,7 @@ one leg (§10): ≈ 14.3 M regular and ≈ 28.5 M state (the 18,560 B ciphertext
 recipient and `feeL` (in the withdraw's conservation, review A-6's pattern) to the link transaction's.
 
 <a id="PQP-0037"></a>**PQP-0037 — Exclusion** (`CHAIN_DERIVED`; kept as specified, owner 2026-12-01; the regulated
-`freeze` pattern, [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034)): the token's direct entry `poolExclude(uint64 depositNo,
+`freeze` pattern, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)): the token's direct entry `poolExclude(uint64 depositNo,
 bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, relayed for a holder that is no native account only by the
 `GovernanceRouter`'s op `mtxPqzPoolExclude` (PQP-0110). Neither `FREEZE` nor `PAUSE` is required on a pool token (owner
 2026-11-30): a token without `FREEZE` has no exclusion; the entry checks neither bit's state. **Checks, in order**,
@@ -881,7 +881,7 @@ anonymous spend, and a bound `relayer` is `msg.sender`.
 **Which round moves the node's rows** (clarification 2026-12-06, from the L2 plan). The node's allow-lists equal
 `selector_audit/` in both directions (AGENTS.md "Node"; the tests of the node's `guard.rs` read its files). So the
 commit that moves `selector_audit/` or `typed_ops.json` adds the node rows those tests read: the `typed.rs`
-`TYPED` / `PLAIN` row and its `guard.rs` rule, as [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034) puts the two
+`TYPED` / `PLAIN` row and its `guard.rs` rule, as [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) puts the two
 `gov_router` rows in the router's release. "The node's round" in the table keeps the rest: the job kinds, the
 relayer's checks and the reads of NODE-JOB-0030 (PQP-0094).
 
@@ -1125,20 +1125,20 @@ change notes need none.
 its rules are the same on every family; none is split by chain or family. Only EVM has PQZ tokens today
 ([chain-support](../../networks/chain-support.md) §3, the PQZ column), so on every other family the design is PLANNED
 with that family's PQZ round, which brings the PQZ kinds first; every family aims at the PQZ kinds and this pool
-([ARCH-POS-0040](../../decisions.md#ARCH-POS-0040)):
+([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)):
 
 | Family | Status | Reason |
 |---|---|---|
-| Soroban | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (chain-support row 21: PQZ `M family round`; the `zether-soroban` part of the Soroban plan keeps PQZ out) |
-| Solana | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (row 20) |
-| NEAR | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (row 16) |
-| Algorand | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (row 17) |
-| Move (Aptos, Sui) | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (rows 19, 22) |
-| TON | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (row 23) |
-| Cosmos | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions.md#ARCH-POS-0040) (row 18) |
+| Soroban | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (chain-support row 21: PQZ `M family round`; the `zether-soroban` part of the Soroban plan keeps PQZ out) |
+| Solana | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (row 20) |
+| NEAR | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (row 16) |
+| Algorand | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (row 17) |
+| Move (Aptos, Sui) | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (rows 19, 22) |
+| TON | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (row 23) |
+| Cosmos | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) (row 18) |
 
 Such a round states for its family how PQP-0060's two verification paths are carried (a host verifier, or the
-`OFFCHAIN` verdict; a missing host function runs in software, [ARCH-POS-0018](../../decisions.md#ARCH-POS-0018)), the state
+`OFFCHAIN` verdict; a missing host function runs in software, [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)), the state
 budget of the trees and records, and the family's gas or fee rows; a limit it cannot fit goes to the owner with numbers.
 
 ## 24. Typed structs and typehashes (SPECIFIED)
@@ -1171,7 +1171,7 @@ order, `pqzAuth`, `auth` and the verdict left out as op 1's twin leaves them out
 enter `ctx` through `openingsHash` and `linkHash`.
 
 <a id="PQP-0110"></a>**PQP-0110 — The exclusion relayed through the GovernanceRouter** (owner 2026-12-01,
-[CTR-GOV-0034](../../decisions.md#CTR-GOV-0034), replacing controller call 52). The regulated `freeze` pattern: all logic
+[CTR-GOV-0034](../../decisions/CTR-GOV-0034.md), replacing controller call 52). The regulated `freeze` pattern: all logic
 and state are the token's direct entry `poolExclude` (PQP-0037); a holder of bit 5 that is no native account relays it only
 by the router's op `mtxPqzPoolExclude`, whose parameters, typehash `UA_PQZ_POOL_EXCLUDE` (`UAPqzPoolExclude`),
 forwarding, node rows and vectors are CTR-GOV-0034's. This layer defines no relay path of its own; `poolExclude` is on no

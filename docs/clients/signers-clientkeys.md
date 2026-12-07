@@ -760,7 +760,7 @@ offer "use this EOA as a passkey/Schnorr/multisig member key".
 
 <a id="group-kind-verifiers"></a>**Group-kind verifiers** (`0x0110`–`0x0113`; **BUILT** 2026-11-26, UNAUDITED). `src/ua-group.js` checks
 the group kinds as the registry does ([accounts.md §1.6.1](../contracts/accounts.md#musig2-and-frost-what-the-registry-checks),
-§1.9; [ARCH-POS-0018](../decisions.md#ARCH-POS-0018): no kind goes unchecked off chain for want of a verifier), mirroring the EVM verifiers
+§1.9; [ARCH-POS-0018](../decisions/ARCH-POS-0018.md): no kind goes unchecked off chain for want of a verifier), mirroring the EVM verifiers
 and ua-rs `groups.rs`: `verify` on the stored vk (the key data's head: 33-byte SEC1 or 64-byte bn254; `musig2-secp256k1` BIP-340 by
 `x(Q)`, `frost-secp256k1` RFC 9591, the bn254 kinds the scaas Schnorr) and `verifyPop` on the key data (validated, then KeyAgg with
 the hints compared by address, or the bn254 port; the DKG PoKs, the repeated or cancelling `C_i0` refused on secp256k1, `Y = Σ C_i0`;
@@ -943,7 +943,7 @@ Networks with no SCaaS family, for an end-user app that signs native chains thro
 ([CLI-UAL-0001](ua-libraries.md#CLI-UAL-0001) Scope). Design and vectors: spec
 [`2026-11-17-ua-rs-native.md`](../superpowers/specs/2026-11-17-ua-rs-native.md); the `ua-rs` side:
 [CLI-UAL-0044 to CLI-UAL-0047](ua-libraries.md#native-networks-of-the-apps-backend-built). The controller's clauses below are
-recorded in [CLI-UAL-0063](../decisions.md#CLI-UAL-0063). Built in clientkeys (`NATIVE_NETWORKS`, `substrate.js`, `native-vectors.mjs`:
+recorded in [CLI-UAL-0063](../decisions/CLI-UAL-0063.md). Built in clientkeys (`NATIVE_NETWORKS`, `substrate.js`, `native-vectors.mjs`:
 T2 `d2089cd69`, T3 `ca2fa2e3b`, T4 `7e752faa2`, T6a `290021791`) and `ua-rs` (T5 to T11c). UNAUDITED.
 
 <a id="CLI-SGN-0052"></a>**CLI-SGN-0052** — **Four native networks, one name per path and scheme.** clientkeys keeps `NETWORKS` (the
@@ -1150,7 +1150,7 @@ the round before the pre-freeze tag). Status: **BUILT** in `clientkeys` (`src/pq
   with no wallet and no seed. The vault must carry exactly the label of the asked `(account, index, version)` and a 32-byte
   payload. A wrong passphrase or PRF output, another leaf's label (account, index or key version), an altered or truncated box
   or JSON, another payload length, another vault version or the tombstone, envelope parameters outside CLI-SGN-0021 (still
-  refused before scrypt runs), an id not a UUID v4: all `VaultOpen`, nothing else ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+  refused before scrypt runs), an id not a UUID v4: all `VaultOpen`, nothing else ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 - `pqz-cli` reads the leaf from stdin as before ([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013)); it is the
   32 bytes `openPqKey` returns.
 
@@ -1280,7 +1280,7 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     trap: a fault of the wallet, never of the credit) is no outcome: the loader re-instantiates the module and throws, never a
     skip; `ua-rs` `PqzKeyHandle::check` refuses it (`Input`) (early audit 2026-12-02, PQH-1). The loader tests the cap on the
     fields' lengths before it decodes or copies one (PQH-6). No error detail or step number leaves
-    ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+    ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
   - **Loader**: `loadPqzWallet(bytes | WebAssembly.Module)` takes what the caller gives and fetches nothing; it refuses a module
     whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form. The module is
     caller-custody code: an application pins the bytes it loads ([CLI-SGN-0051](#CLI-SGN-0051), Change of 2026-12-03).
@@ -1297,14 +1297,14 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
 - **A skip is no reason to mark on one read** (Fable P2-1): a mark is irreversible, and the auditor's key and opening KEM key that
   decide step 9 are bound by nothing the holder signs. A wallet signs a skip mark only for a skip reproduced with the registry
   reads taken at a finalized block from the node list in strict-majority mode
-  ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)) (`pqzMarks` / `PqzKeyHandle::marks` refuse every other skip). Inputs missing or
+  ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) (`pqzMarks` / `PqzKeyHandle::marks` refuse every other skip). Inputs missing or
   malformed locally (no auditor keys for an audited leg, a blob of another length) are an error before the check, never a
   skip. An auditor `kemPk` of an audited leg, and the recipient's own `kemPk`, that are absent or not of the registered
   shape (1,601 bytes with scheme byte 1), and a recipient `pk` that is not the set's `PK` bytes where a client still
   takes it as an input, are such an error (`Input`), in every client and every binding that forwards the handle; a key
   of the right shape that fails later in the check stays a skip. **The auditor's `pk` and `kemPk` of an audited leg are
   read as a mark's reads are: at a finalized block, from the node list in strict-majority mode
-  ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)).** `check` does not confirm that today: it accepts an audited leg on the
+  ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)).** `check` does not confirm that today: it accepts an audited leg on the
   auditor keys it is given, so a caller that passes keys from one unconfirmed read can accept a credit the real auditor
   cannot read (no holder secret is applied to those keys; core-l0 audit XPQZ2-1). Whether `check` refuses an audited
   leg without such reads, as `marks` does, is the owner's decision for the next round. `h(i)` is hashed by the wallet from the bytes it checked (`pqzEntryHash` / `pqz3k::entry_hash`), never taken from a

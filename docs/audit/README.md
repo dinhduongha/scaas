@@ -1,6 +1,6 @@
 # Pre-freeze AI audit: plan
 
-The AI audit of [ARCH-POS-0014](../decisions.md#ARCH-POS-0014) at the pre-freeze tag. This directory holds the plan (this file),
+The AI audit of [ARCH-POS-0014](../decisions/ARCH-POS-0014.md) at the pre-freeze tag. This directory holds the plan (this file),
 the [unit index](INDEX.md) and the 35 self-contained [prompts](prompts/); that is all the repository holds of the audit, except the records of separate audit streams the owner asked to keep in
 [`audited/`](audited/) (owner 2026-11-26: `vendor-falcon-rs` only). The
 results, the run ledger and the closure tables are local and git-ignored, under `scratchpad/ai-audit/` (owner 2026-11-24). The
@@ -143,7 +143,7 @@ fix commit) stay local and git-ignored under `scratchpad/ai-audit/`; none of the
 Each report lists findings P0-P3 / info with file:line, the dimension number, the failure scenario, the fix, the evidence and
 the confidence; a closure table for the earlier findings in its unit; what it checked and found sound; what it did not cover
 (prompt section 9). Then: owner rulings on the findings, a fix round on `main`, the re-audit below, gates at the four sets,
-the [audit-rounds table](../decisions.md#audit-rounds) updated (target and status), and the `AI-AUDITED` relabel of what the round covered.
+the [audit-rounds table](../decisions/ARCH-POS-0015.md#audit-rounds) updated (target and status), and the `AI-AUDITED` relabel of what the round covered.
 
 ## Pending landing
 

@@ -15,7 +15,7 @@ set parameters changes (that would trigger the full gate).
 
 **Tech Stack:** Rust 1.97.1 (root toolchain), Python 3 (stdlib only), Solidity 0.8.38 / Foundry (Amsterdam, `isolate = true`).
 
-**Spec:** none yet. Direction: [decisions.md ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) (owner, 2026-11-29: fixed, not
+**Spec:** none yet. Direction: [decisions.md ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) (owner, 2026-11-29: fixed, not
 reopened here); research: [2026-11-28-pqz-anonymity.md](../../research/2026-11-28-pqz-anonymity.md) §4–§6, §9, §14.
 
 **Status (2026-11-30):** DONE: P `789af8568`, H1 `942aeca1d` (+ `f4fceab84`, the gas evidence under the pinned Foundry

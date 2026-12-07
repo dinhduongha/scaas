@@ -5,7 +5,7 @@
 Research of 2026-11-27 for the owner, who asked (2026-11-27): scaas-app gets a Tauri v2 + React front-end whose React UI also runs
 on the **web** and as a **browser extension** (Manifest V3; Chrome, Firefox, Safari) over the SDK's wasm build. What is the secure
 architecture, and what dApp-connection API does SCaaS offer? Nothing here is built, specified or ruled; every recommendation is a
-proposal for the owner. The SDK, its JS binding and `ua-rs` are **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+proposal for the owner. The SDK, its JS binding and `ua-rs` are **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 External sources were read on 2026-11-27 (each cited with its URL); the wallets' source was read on GitHub at their default branch
 of that day, for ideas only: no code is copied.
 
@@ -360,7 +360,7 @@ should still be reproducible, and its update is the store's channel (a risk stat
 
 - **The list.** Every chain read goes through the SDK's `scaas-rpc` list from the chain profile: failover by default, one endpoint
   answering a whole read; the strict-majority option; a read that feeds a decryption never from a discovered endpoint unless under
-  the majority with at least three ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015),
+  the majority with at least three ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md),
   [CLI-RPC-0006](../clients/scaas-rpc.md#CLI-RPC-0006)); writes send the same signed bytes to the gateways that announce the profile's
   `chain_uid` ([CLI-RPC-0008](../clients/scaas-rpc.md#CLI-RPC-0008)). The JS config already carries the endpoint class and policy
   (`ClassDef`, `PolicyDef` in `wasm.rs`).
@@ -383,7 +383,7 @@ should still be reproducible, and its update is the store's channel (a risk stat
 
 The rule: no wallet decrypts a ciphertext chosen by anyone other than the key holder and lets that party learn anything about the
 result: plaintext, success or failure, an error code, timing, or a later action
-([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)). A dApp is such a party. An attacker can deploy an `OFFCHAIN` token whose own verifier
+([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)). A dApp is such a party. An attacker can deploy an `OFFCHAIN` token whose own verifier
 admits crafted ciphertexts, send one to the user, and then ask the user's wallet, through its dApp, to show or spend that balance.
 
 Proposal:

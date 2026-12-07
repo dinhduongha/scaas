@@ -21,12 +21,12 @@ identity of `T`, the owner decisions on pending slots and keepers), §15 ((b′)
 narrowed by the owner on 2026-11-07 (O9). The research note calls the earlier form "debit-T"; that name and `legProof` are
 historical only (no per-leg proof exists here).
 
-**Rules this spec applies, not reopens:** [ARCH-POS-0013](../../decisions.md#ARCH-POS-0013) (never a decryption oracle);
+**Rules this spec applies, not reopens:** [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md) (never a decryption oracle);
 [CTR-PQZ-0006](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0006), [CTR-PQZ-0007](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0007),
 [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012), [CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019),
 [CTR-PQZ-0023](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0023) and the never-lose-ciphertext rule;
-[CTR-MTX-0029](../../decisions.md#ctr-mtx-0029--every-parameter-is-explicit) (explicit parameters);
-[CTR-GOV-0010](../../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused) (bit bands); the 3e
+[CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit parameters);
+[CTR-GOV-0010](../../decisions/CTR-GOV-0010.md) (bit bands); the 3e
 spec [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) (bit 23 `TAX`, the router-op pattern, O18's 64,512 B stop line);
 the 3f spec [2026-11-06-attested-verify.md](2026-11-06-attested-verify.md) (`pqzVerifyMode` in `ConfidentialConfig` and slot 0 byte
 22); the 3g spec [2026-11-06-pqz-key-versions.md](2026-11-06-pqz-key-versions.md) (`acct[ua][version]`, `sendCounter[ua]`,
@@ -181,7 +181,7 @@ ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ sendCounte
 - **`K` is counter-free on purpose:** one key per seed version; the counter, the location and the ciphertext hash are in the MAC's
   message. `K` is independent of `s`, so a check uses no secret key bit (research §15.3).
 - **Counter width:** the full 32-byte statement word `H_SEND_COUNTER` (big-endian `uint256`) as it stands, no width
-  conversion and no bound, as CTR-PQZ-0019's `info` (owner 2026-12-02, final: [CTR-PQZ-0034's Change](../../decisions.md#ctr-pqz-0034--owntag-and-the-key-version-tail-on-every-own-debit-bound-by-memohash); this spec
+  conversion and no bound, as CTR-PQZ-0019's `info` (owner 2026-12-02, final: [CTR-PQZ-0034's Change](../../decisions/CTR-PQZ-0034.md); this spec
   first said `be32` of a counter below 2^32); the message also covers the ciphertext hash, so two tags never share an input.
 - **What it proves:** authorship, not inclusion. A tag match says the holder's seed wrote these bytes, not that they are the
   current state of the account. A client never treats a tag match as the latest state, and a migration's credit (a credit, not an

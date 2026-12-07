@@ -4,7 +4,7 @@
 
 Written 2026-11-30 for the PQZ anonymity research spike (plan
 [2026-11-30-pqz-anonymity-spike.md](../superpowers/plans/2026-11-30-pqz-anonymity-spike.md), tasks H1 and H2), on the
-owner's direction [ARCH-POS-0031](../decisions.md#ARCH-POS-0031): the pool's tree hash is "an algebraic hash over `F_q`
+owner's direction [ARCH-POS-0031](../decisions/ARCH-POS-0031.md): the pool's tree hash is "an algebraic hash over `F_q`
 (Poseidon2-type, S-box `x^3`), with its own cryptanalysis study and review before a spec", and an SIS (Ajtai) hash as a
 precompile op "is the second choice, which a chain enables or disables". **This is research, not a spec and not a rule;
 nothing is decided here.** The parameters below are a proposal for review; the code is research code and UNAUDITED.

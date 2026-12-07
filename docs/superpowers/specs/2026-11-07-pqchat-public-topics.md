@@ -1,7 +1,7 @@
 # PqChat public topics: communities, posts, threaded replies and votes in contract state
 
 **Status:** SPECIFIED (2026-11-07). The owner ruled the design's choices the same day (D18–D22, §9; a Change on
-[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)); its two remaining questions (§9, Q1–Q2) were answered as recommended
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)); its two remaining questions (§9, Q1–Q2) were answered as recommended
 the same day. **Factory (owner-approved 2026-11-07):** `PqChat` is class 3 on the factory's generic path (factory index spec
 §8, `2026-11-07-factory-contract-index.md` on branch `ua-mtx-merge`); the `PqChat`-specific factory code this spec first
 proposed (`createPqChat`, `deployPqChatImplementation`, `PQCHAT_DOMAIN`, `isPqChat`, task PF1) is replaced by that path,

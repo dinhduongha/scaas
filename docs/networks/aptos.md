@@ -307,7 +307,7 @@ claim*, so the verifier checks `fullMessage` itself.
 |---|---|---|---|---|
 | Move | `bcs::to_bytes` | `aptos_std::aptos_hash::sha3_256` / `std::hash::sha3_256` | `auth::check_envelope` | `ed25519::signature_verify_strict` |
 | Client verifier | byte concatenation per the table above (stdlib) | `hashlib.sha3_256` | the same parse | OpenSSL Ed25519 |
-| Rust adapter | only **decodes** the job payload (proptest) + vectors | crate `sha3` (0.12 since [ARCH-POS-0025](../decisions.md#ARCH-POS-0025); 0.10 when added, already in `Cargo.lock`, a direct dependency — no new crate) | none — bytes passed through | none (simulation decides) |
+| Rust adapter | only **decodes** the job payload (proptest) + vectors | crate `sha3` (0.12 since [ARCH-POS-0025](../decisions/ARCH-POS-0025.md); 0.10 when added, already in `Cargo.lock`, a direct dependency — no new crate) | none — bytes passed through | none (simulation decides) |
 | JS (connector, clientkeys) | none — uses `terms.message` | — | checks the returned `fullMessage` before sending | — |
 
 Cross vectors: `smartcontracts/move/aptos/scripts/gen_vectors.py` generates `tests/vectors.move` (payload, digest,
@@ -760,6 +760,6 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   (TODO.md). Commits: T14 `78c67cff`, fix 1 `d48c51f9`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-aptos` round: the family must support it
-([ARCH-POS-0018](../decisions.md#ARCH-POS-0018), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

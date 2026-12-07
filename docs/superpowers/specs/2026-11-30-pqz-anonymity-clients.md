@@ -16,4 +16,4 @@ L6 CLI and bindings → L7 clients; the node a side service.
 ([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002) for the TUI), the deposit availability on the token's view and the
 deposit screen (§10), and the note states of PQP-0117 (a revocable note never as settled money, PQP-0093). scaas-app's
 default build has no SCaaS and so no design; its `scaas` flag adds it through the SDK. The browser build is PLANNED with
-[CLI-SDK-0037](../../decisions.md#CLI-SDK-0037).
+[CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).

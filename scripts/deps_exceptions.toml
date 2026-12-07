@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Written exceptions of ARCH-POS-0030 (docs/decisions.md#ARCH-POS-0030), read by scripts/deps_current.py. A dependency held
+# Written exceptions of ARCH-POS-0030 (docs/decisions/ARCH-POS-0030.md), read by scripts/deps_current.py. A dependency held
 # below the line has one row here AND a comment beside its pin. Fields (all required except `path`):
 #   name       the row's name as deps_current.py prints it (a glob: p3-*)
 #   ecosystem  cargo, npm, pub, go, pypi, nuget, dotnet, cmake, actions, vendor, toolchain

@@ -46,8 +46,8 @@ allowlisted functions ([CTR-MTX-0017](#CTR-MTX-0017)); on a token, `mtxExecuteTr
 (transfer, payment, [CTR-MTX-0023](#CTR-MTX-0023)); a named entry ([CTR-MTX-0028](#CTR-MTX-0028)) runs one operation the same way, under its own struct. There is no ERC-2771 trusted forwarder (no
 calldata sender suffix, no 63/64 gas rule, no return bomb, no swallow mode), no call **out** to another contract with
 the signer's calldata, and no ERC-4337 bundler/paymaster dependency for token operations. A `GovernanceRouter` calls
-out, by typed entries only, with named parameters the signer signed, each to a `target` it names ([CTR-GOV-0001](../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex),
-[CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)); no generic forwarder exists, there as anywhere.
+out, by typed entries only, with named parameters the signer signed, each to a `target` it names ([CTR-GOV-0001](../decisions/CTR-GOV-0001.md),
+[CTR-GOV-0015](../decisions/CTR-GOV-0015.md)); no generic forwarder exists, there as anywhere.
 
 The signer travels in a
 transient slot, never in calldata ([CTR-MTX-0018](#CTR-MTX-0018)); what may run is a fixed **selector** allowlist per
@@ -92,7 +92,7 @@ The tree is `MetaTxBase → ERC20MetaTx → MetaTokenBase`
 `mtxExecute`/`mtxBatch`/`cancelNonce`; `ERC20MetaTx` holds the ERC-20, `MetaTransfer` (`entryRef`), the fee,
 the approve rule and the UA ledger; `ERC20MetaTx` also holds trade (`TradeLib`: `mtxTrade`, `mtxCancelOrder`, `mtxInvalidateNonces`; [CTR-DEX-0015](dex.md#CTR-DEX-0015); built in P2a, controller ruling, pending the owner), so every kind has it; `MetaTokenBase` holds payee fee (`mtxPayWithPayeeFee`, beside `mtxPay` and
 `payLane`, which it uses), pay behind `PAYABLE`
-(inline: no external `PayLib` built, controller ruling pending the owner), governance (`GovernanceBase`: owner, features, roles, grants in namespace `scaas.governance`, bodies in `GovernanceLib`, [CTR-GOV-0001](../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)), init and provenance.
+(inline: no external `PayLib` built, controller ruling pending the owner), governance (`GovernanceBase`: owner, features, roles, grants in namespace `scaas.governance`, bodies in `GovernanceLib`, [CTR-GOV-0001](../decisions/CTR-GOV-0001.md)), init and provenance.
 
 Pay lives in `MetaTokenBase`, **not** in
 `ERC20MetaTx`; trade lives in `ERC20MetaTx`. The kinds (`NormalToken`, `WrappedToken`, and the two Zether kinds) sit on `MetaTokenBase`;
@@ -407,7 +407,7 @@ modifier nonReentrant() {
 refused** with `CallerDelegated(address caller)` (owner ruling D2 (a), 2026-10-30, [CTR-UA-0024](accounts.md#CTR-UA-0024),
 `6bb05818`; ≈ 313 gas per read for a warm caller, `test_requireNotDelegated_gas`). While delegated, an account acts through
 relayed `mtx*` signed by its own key (the fee may be 0), for an owner or holder operation through the chain's
-`GovernanceRouter` ([CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)), or clears its delegation first. The step-5 ticket branch is
+`GovernanceRouter` ([CTR-GOV-0015](../decisions/CTR-GOV-0015.md)), or clears its delegation first. The step-5 ticket branch is
 unchanged; the ticket is live while it is non-zero (1 before the guarded entry, 2 inside the allowlisted body), so an
 allowlisted body must never call `this` or forward calldata (anything it reaches through `this` sees the signer). The signer is never read from calldata, so no function can be fooled by 20 trailing bytes, and the only
 self-call path is step 5. Every allowlisted function is `nonReentrant` (a test pins it), so the one entry always
@@ -421,7 +421,7 @@ check in `initialize`; the callers that must be the order's DEX: `mtxTrade`'s, `
 ([CTR-DEX-0015](dex.md#CTR-DEX-0015), [CTR-DEX-0025](dex.md#CTR-DEX-0025), [CTR-DEX-0027](dex.md#CTR-DEX-0027),
 [CTR-DEX-0030](dex.md#CTR-DEX-0030)); the relayer of `mtxRelayFee`, which is the router ([CTR-MTX-0027](#CTR-MTX-0027));
 `mtxWrapOrder`'s submitter ([CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020)); and the governance subject and the router's target
-compare ([CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)). A lint test reads the sources
+compare ([CTR-GOV-0015](../decisions/CTR-GOV-0015.md)). A lint test reads the sources
 and pins that set per file (`test/metatx/MsgSenderLint.t.sol` `test_msgSenderReadsArePinned`): `msg.sender` appears 8 times
 in `MetaTxBase` (the guard, the event, `_msgSender()` ×3 with the designator refusal, the fee default, the ticket binding,
 `_ticketSubject`), 5 in `MtxPipelineLib` (the relayer binding ×3 with its designator refusal, the fee default ×2), 5 in
@@ -452,7 +452,7 @@ envelope, `msg.value` bound to the authorization, relayer reimbursed) was the ot
 | Implementation | Self-call selector | Fee class |
 |---|---|---|
 | every token | `cancelNonce(uint256)` | `ABSOLUTE` |
-| `NormalToken` | `burn(uint256)` (gated in the body by the token's burn mode: `BURNABLE`, or under bit 30 `BURNER` only a holder's own balance within its grant, [CTR-GOV-0029](../decisions.md#CTR-GOV-0029); BUILT, build 3zb + 3zc; the selector, `UABurn` and the allow-lists unchanged, no chain word) | `AMOUNT(0)` |
+| `NormalToken` | `burn(uint256)` (gated in the body by the token's burn mode: `BURNABLE`, or under bit 30 `BURNER` only a holder's own balance within its grant, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md); BUILT, build 3zb + 3zc; the selector, `UABurn` and the allow-lists unchanged, no chain word) | `AMOUNT(0)` |
 | `WrappedToken` | `wrap(uint256)` (fee from minted units; reverts `UnderlyingRequired` unless one leg) | `ABSOLUTE` |
 | | `unwrap(uint256,address,uint256)` (reverts `UnderlyingRequired` unless one leg) | `AMOUNT(0)` |
 | | `wrap(address,uint256)` | `ABSOLUTE` |
@@ -473,8 +473,8 @@ allowlisted, so one transfer has one encoding and one digest. `WrappedToken`'s t
 second digest and no `minOut`). **Never allowlisted:**
 `approve` and `transferFrom` (contract accounts approve and spend through their own call path,
 [CTR-TOK-0001](token-wrappers.md#CTR-TOK-0001)); every role function — `mint`, `mintToUA`, the `IGovernance` functions (`grantRole`, `revokeRole`, `renounceRole`, `setGrant`, `cancelGrant`, `disableFeature`, the ownership functions), `proposeRate`,
-`cancelRate`, `executeRate`, `disableWrap`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, and the wrapped kinds' `setMaxSupply` / `setMaxWrapSupply` (build 3zb + 3zc, SPECIFIED; from that round every one of these direct role entries takes a trailing `chainUid_`, [CTR-GOV-0028](../decisions.md#CTR-GOV-0028)'s Change, which moves their selectors but adds no allow-list row) (a governance operation is no allow-list row on a governed contract, pinned by the selector audit `test/vectors/selector_audit/`, governance T13 `d8f2e492`; role holders act through their own
-contract, or a gas-less or derived UA through the chain's `GovernanceRouter`, whose own `mtxSelectors()` is empty ([CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)), [NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001); a signature check would skip a minter contract's caps or a
+`cancelRate`, `executeRate`, `disableWrap`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, and the wrapped kinds' `setMaxSupply` / `setMaxWrapSupply` (build 3zb + 3zc, SPECIFIED; from that round every one of these direct role entries takes a trailing `chainUid_`, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, which moves their selectors but adds no allow-list row) (a governance operation is no allow-list row on a governed contract, pinned by the selector audit `test/vectors/selector_audit/`, governance T13 `d8f2e492`; role holders act through their own
+contract, or a gas-less or derived UA through the chain's `GovernanceRouter`, whose own `mtxSelectors()` is empty ([CTR-GOV-0015](../decisions/CTR-GOV-0015.md)), [NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001); a signature check would skip a minter contract's caps or a
 Safe's guards; the holder still acts gaslessly through its own contract account, [CTR-UA-0027](accounts.md#CTR-UA-0027)); `transfer` and `pay` (they are `MetaTransfer`s); `payWithFee` and `payWithFeeToUA` (they charge their own fee); `mtxExecute`, its alias and every other `mtx…` entry
 (no nesting); `initialize`; views; Zether `mtxRollOverSigned`/`mtxSetRollOverMode` (they carry their
 own signature). For selectors with dynamic arguments (Zether) the contract cannot cheaply pin one encoding: the node
@@ -551,7 +551,7 @@ service contract S follows these rules:
   `relay(target = S, …)` the router runs S first, so with the fee in the pulled token on the pull's lane the pull takes
   nonce `n` and the fee `n + 1`.
 - **Out of scope:** confidential balances (PQZ, Zether: a keeper would be a decryption oracle,
-  [ARCH-POS-0013](../decisions.md#ARCH-POS-0013)), standing authority (one signed pull per charge, or a `MandateWallet`),
+  [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)), standing authority (one signed pull per charge, or a `MandateWallet`),
   several payers or tokens in one entry.
 
 Tests (T77): `test/metatx/ServicePull.t.sol` (a native EOA, a derived single-key UA, an `msig`, a `SmartKeyAccount`, a
@@ -621,7 +621,7 @@ batch    = any lane of the payer                      # convention for one payme
   `issued_valid_until`, and the `PayMeta` preimage.
 - Do **not** derive `entryRef` from business identifiers (`keccak256(company ‖ move ‖ amount ‖ salt)` as in older
   drafts): a random salt needs no management and cannot be brute-forced from known invoice numbers; a business number, if
-  any, goes in `payNo` or the body, not recommended in clear ([ARCH-POS-0017](../decisions.md#ARCH-POS-0017)).
+  any, goes in `payNo` or the body, not recommended in clear ([ARCH-POS-0017](../decisions/ARCH-POS-0017.md)).
 
 ```mermaid
 sequenceDiagram
@@ -866,7 +866,7 @@ The non-EVM families keep their pay-once lane until their own rounds. Tests: `te
 <a id="CTR-MTX-0026"></a>**CTR-MTX-0026** — **Payment metadata: every pay entry takes `PayMeta` last; the payment id commits to
 it; the payer may store the payment's record on chain.** **BUILT** on the EVM (pay-meta-tax T37–T42; plan T83, owner
 2026-11-09; UNAUDITED); the non-EVM families keep the v1 form below until their own round, one rule (decision
-[CTR-MTX-0026](../decisions.md#ctr-mtx-0026--payment-metadata-by-commitment-mtxpaymeta--uapaymeta)).
+[CTR-MTX-0026](../decisions/CTR-MTX-0026.md)).
 
 ```solidity
 struct PayMeta {
@@ -1066,7 +1066,7 @@ their errors are in [dex.md](dex.md#CTR-DEX-0015); the kind functions (wrap, unw
 |---|---|---|---|
 | Sponsored (company relayer) | Subject signs with `MODE_FEE_NONE` + `MODE_RESTRICT_RELAYER` = company lane | Company (OPEX) | **BUILT** (portal default, [INT-ERP-0006](../integration.md#INT-ERP-0006)) |
 | Fee in token | `MODE_FEE_PERCENT`/`FIXED`, fee ≤ 1 % to `feeRecipient` (absolute for `ABSOLUTE` selectors) | Relayer, reimbursed in token | **BUILT** |
-| **Payee self-relay / direct settlement** | Payer signs offline (`fee = 0`, relayer unbound or bound to the payee); hands the signature to the payee by QR, NFC, message or file; the payee's wallet submits it, paying gas itself; `PaymentSettled` identical. The signature is an expiring electronic cheque (`validUntil`) | Payee | **BUILT** at contract level (any `msg.sender` may submit an unbound intent); QR tooling **SPECIFIED** ([CLI-QR-0001](../decisions.md#CLI-QR-0001), the `signed-op` payload; not EIP-681) and a user `cancelNonce` screen **PLANNED** |
+| **Payee self-relay / direct settlement** | Payer signs offline (`fee = 0`, relayer unbound or bound to the payee); hands the signature to the payee by QR, NFC, message or file; the payee's wallet submits it, paying gas itself; `PaymentSettled` identical. The signature is an expiring electronic cheque (`validUntil`) | Payee | **BUILT** at contract level (any `msg.sender` may submit an unbound intent); QR tooling **SPECIFIED** ([CLI-QR-0001](../decisions/CLI-QR-0001.md), the `signed-op` payload; not EIP-681) and a user `cancelNonce` screen **PLANNED** |
 | **Payee fee** | Payer signs `pay` of `N`; payee co-signs a fee authorization (`fee`, `feeRecipient`) from its own balance; relayer submits both in one transaction (payer sends `N`, payee receives `N`, pays `fee`) | Relayer, reimbursed by payee | **BUILT** in the contracts (`mtxPayWithPayeeFee` on ids, the payee co-signs `UAPayeeFee` nesting the payer's `UAMetaTransfer`; [payee fee](#payee-fee)); the node refuses `payee_fee` jobs until its payee fee job is built |
 | Gas sponsorship policy | Node policy: e.g. "inbound to wallet W, value ≥ X ⇒ accept with fee 0, book gas to account Y" | Sponsor (contract outside the chain) | **SPECIFIED** ([NODE-SPN-0001](../node/sponsorship.md#NODE-SPN-0001)); on-chain `SponsorshipPool` **PLANNED** later |
 | `fee = 0` B2B | Company relayer, `MODE_FEE_NONE`; gas is OPEX | Company | **BUILT** |
@@ -1087,7 +1087,7 @@ by a payment, the executor LogicSig sends only the target call with fee 0 ([netw
 The token fee for a fee-less call ([CTR-MTX-0027](#CTR-MTX-0027)) per family: Soroban — the `relay-fee` contract (payer auth rooted at its `relay` call, node adds a `SourceAccount` entry) with the `relay-executor` executor; Solana — static `relay_fee_<entry>` wrappers plus a generic `relay_fee` CPI router; Cosmos — `relayfee` router with the `relayexec` executor, no admin; Sui and Aptos — the `scaas::relayfee` module, one static wrapper per fee-less signed entry; GRAM — an escrow released only on a positive acknowledgment from a known SCaaS target; NEAR — static `relay_fee_<entry>` wrappers in the token plus an escrow router with an executor and a callback; Algorand — the `relayfee` app in one atomic group, the target sent by the executor LogicSig. Each is in the family's network document, section "Pay-meta and relay fee".
 
 <a id="CTR-MTX-0027"></a>**CTR-MTX-0027** — **`RelayFeeRouter`: a token fee to the relayer for a fee-less mtx call.**
-**BUILT** on the EVM and every non-EVM family (owner 2026-10-26; metatx-split T9-T16; node T17, clients T18; decision [CTR-MTX-0027](../decisions.md#ctr-mtx-0027--relayfeerouter-token-fee-for-a-fee-less-call)). NEAR: near-algorand T9-T10, node T16 ([NET-NEAR-0014](../networks/near.md#NET-NEAR-0014), [NET-NEAR-0015](../networks/near.md#NET-NEAR-0015)). Algorand: near-algorand T15, node T17 ([NET-ALG-0012](../networks/algorand.md#NET-ALG-0012)).
+**BUILT** on the EVM and every non-EVM family (owner 2026-10-26; metatx-split T9-T16; node T17, clients T18; decision [CTR-MTX-0027](../decisions/CTR-MTX-0027.md)). NEAR: near-algorand T9-T10, node T16 ([NET-NEAR-0014](../networks/near.md#NET-NEAR-0014), [NET-NEAR-0015](../networks/near.md#NET-NEAR-0015)). Algorand: near-algorand T15, node T17 ([NET-ALG-0012](../networks/algorand.md#NET-ALG-0012)).
 Two payers: the relayer pays the native gas, and the payer pays the relayer, or another payee, in a token, for one call
 that has no fee of its own: a PqChat record, a `UARegistry` write, a `MandateWallet` action, or any SCaaS contract's
 entry with fee `NONE`. The call and its contract are unchanged: no token logic in them, records stay chain-independent
@@ -1103,7 +1103,7 @@ A service pull (a service contract taking the payer's tokens into its custody, [
 pull is the service's own operation, never the router's fee. The two compared (who pulls, what the signature binds, where
 the funds go): [service-pull spec §2.5](../superpowers/specs/2026-11-09-service-pull.md#25-the-relay-fee-and-a-service-pull-compared).
 
-**Deployment.** One stateless contract with no owner, no stored state and no constructor argument; a stray left in it goes to the constant dev address by anyone's `rescue` ([CTR-GOV-0026](../decisions.md#CTR-GOV-0026)), under the `relay` entry guard. `DeployBase`
+**Deployment.** One stateless contract with no owner, no stored state and no constructor argument; a stray left in it goes to the constant dev address by anyone's `rescue` ([CTR-GOV-0026](../decisions/CTR-GOV-0026.md)), under the `relay` entry guard. `DeployBase`
 deploys it through the deterministic CREATE2 deployer, as `UARegistry` and the verifiers, so it has the same address
 on every EVM chain. Its constructor creates its executor (`CREATE`, so the executor's address is fixed too). No token
 and no target needs to know either address: the payer's signature names the router (`relayer = router`).
@@ -1288,7 +1288,7 @@ two events. (The plan's estimate was ≈ +200–230 k on Amsterdam.)
 
 ## <a id="payee-fee"></a>13. Payee fee
 
-The QR formats carry no payee-fee settlement (owner 2026-11-28, [CLI-QR-0002](../decisions.md#CLI-QR-0002)): a payee-fee payment
+The QR formats carry no payee-fee settlement (owner 2026-11-28, [CLI-QR-0002](../decisions/CLI-QR-0002.md)): a payee-fee payment
 goes by the paths of this section, never by a QR `pay-request` or `signed-op`.
 
 <a id="receiver-pays"></a>
@@ -1503,7 +1503,7 @@ was built (P1b–P1d).
   Wrapper tiers `Single`/`Multi` and their Hedera children exceeded EIP-170 until P1d (controller ruling 2026-10-09,
   pending the owner, HANDOFF); the deploy scripts deploy only the `NORMAL` kind (P1e: `OpenFactory` with `NormalToken`).
 - **P1c (BUILT):** `MetaTokenBase` on `AdminLib` (namespace `scaas.token`; `ITokenAdmin` carries the admin functions, events
-  and errors; since the governance build `GovernanceLib` and `IGovernance` in namespace `scaas.governance`, [CTR-GOV-0001](../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)): flags, owner and roles on kind `NORMAL`; `mtxPay`, `payWithFee` and `mtxPayWithPayeeFee` are gated by `PAYABLE`
+  and errors; since the governance build `GovernanceLib` and `IGovernance` in namespace `scaas.governance`, [CTR-GOV-0001](../decisions/CTR-GOV-0001.md)): flags, owner and roles on kind `NORMAL`; `mtxPay`, `payWithFee` and `mtxPayWithPayeeFee` are gated by `PAYABLE`
   and stay inline (no `PayLib`, controller ruling, pending the owner); `MetaTransfer` is never gated; `IS_HEDERA` with
   `HederaLib` replaces the `NORMAL` Hedera child.
 - **P1d (BUILT):** one `WrappedToken` (kind `WRAPPED`) replaces the tiers; its allowlist is six selectors

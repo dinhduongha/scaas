@@ -31,7 +31,7 @@ regulated code that would read as `UARegistry` take `ComplianceRegistry` (§4.1)
 (`src/pqz/PqzCore.sol:725-781`); Zether's account owner (purpose `zether-owner`, `ownerSig`, the owner statements of TS-D19);
 ERC-20 `allowance(owner, spender)`; `"owner 2026-…"` in comments (the person).
 
-**Rules applied, not reopened:** [CTR-GOV-0001](../../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)
+**Rules applied, not reopened:** [CTR-GOV-0001](../../decisions/CTR-GOV-0001.md)
 and its 2026-11-04 Change (every identity a UA id, `_govSubject()`), CTR-GOV-0007 (the non-EVM `set_admin` / `renounce_admin`
 semantics), CTR-GOV-0015's router Change, [CTR-TOK-0027](../../contracts/token-wrappers.md#CTR-TOK-0027),
 [CTR-TOK-0029](../../contracts/token-wrappers.md#CTR-TOK-0029), [CTR-AS-0007](../../contracts/asset-suite.md#CTR-AS-0007),
@@ -675,7 +675,7 @@ Each answer is the owner's; status: decided, SPECIFIED, nothing built.
 
 ## 11. `decisions.md`
 
-Recorded on this branch: [CTR-GOV-0023](../../decisions.md#ctr-gov-0023--one-admin-per-contract-a-ua-named-admin-on-every-contract)
+Recorded on this branch: [CTR-GOV-0023](../../decisions/CTR-GOV-0023.md)
 (owner: yes; status SPECIFIED) with the rulings R1–R3, Q1–Q6 and the directory, and Change lines on CTR-TOK-0027 (R1, Q4),
 CTR-TOK-0029 (the constructor, Q1, the directory), CTR-AS-0007 (Q2, Q5, the registry-router check), CTR-GOV-0001 (the names) and
 NET-EVM-0005 (the deploy order, the first admin's custody) and NET-EVM-0011 (a deploy carries no signature check); the deploy

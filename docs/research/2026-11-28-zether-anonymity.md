@@ -188,7 +188,7 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
 ## 9. Open questions for the owner (Zether)
 
 **Answered 2026-11-29:** the owner's answers to every question below are recorded in
-[ARCH-POS-0031](../decisions.md#ARCH-POS-0031); the questions stay as asked.
+[ARCH-POS-0031](../decisions/ARCH-POS-0031.md); the questions stay as asked.
 
 1. **Trusted setup**: accept a Groth16 ceremony (circuit-specific) or a PLONK/KZG universal ceremony for a Zether pool,
    and if so whose (our own multi-party ceremony, which keeps the "no outside group" rule only if we run it)?
@@ -598,8 +598,8 @@ universal string already ruled (§11.4, ARCH-POS-0031) and no per-circuit ceremo
 **Question for the owner:** build circuit 19 (LegoGroth16) at that cost, or keep CP-PLONK (circuit 18) as the only
 deposit proof system?
 
-Ruled 2026-12-06: CP-PLONK only ([ARCH-POS-0031](../decisions.md#ARCH-POS-0031) Change). Replaced in part later the same
-day ([the next Change](../decisions.md#zether-deposit-lego-planned)): circuit 19 stays specified, status PLANNED, not
+Ruled 2026-12-06: CP-PLONK only ([ARCH-POS-0031](../decisions/ARCH-POS-0031.md) Change). Replaced in part later the same
+day ([the next Change](../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)): circuit 19 stays specified, status PLANNED, not
 built in the L0 round; a creation naming it fails closed until its build round, which settles the items above. One
 fact above has moved: a port of `legogroth16` to arkworks 0.6 exists on the fork `dinhduongha/docknetwork-crypto`,
 branch `ark-0.6`, with outputs byte-identical to the 0.4 crate's [stated by the owner 2026-12-06; not re-run here], so

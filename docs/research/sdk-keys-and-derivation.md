@@ -764,7 +764,7 @@ one deployment's app does not work in another's (decision 7).
 | Compromised RP origin / associated app | PRF roots and passkey signatures | CSP, no third-party scripts, a dedicated signing origin; PRF as unlock not root by default |
 | Provider account takeover (synced passkeys) | passkey keys and PRF roots | a second member (seed key) or guardian; BE/BS warnings |
 | Guardian key leak | recovery attempt; when every daily key is lost, nothing can cancel and the attacker's key is added after 2 days | per-wallet guardians limit the blast radius; watch `RecoveryInitiated` from a second device; the passphrase floor protects (c)-derived guardians; a fresh guardian after each recovery |
-| Lane / node | none on keys | the node never holds subject keys ([NODE-GEN-0001](../node/README.md#NODE-GEN-0001)); the SDK sends only signed bytes, to a node list ([ARCH-POS-0015](../decisions.md#arch-pos-0015--every-rpc-consumer-takes-a-list-of-nodes)) |
+| Lane / node | none on keys | the node never holds subject keys ([NODE-GEN-0001](../node/README.md#NODE-GEN-0001)); the SDK sends only signed bytes, to a node list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) |
 
 ## 12. Standards cited
 

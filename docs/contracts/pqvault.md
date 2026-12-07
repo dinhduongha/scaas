@@ -35,7 +35,7 @@ Status: **BUILT** (`src/pqvault/PqVault.sol`, `test/pqvault/PqVault.t.sol`, `PqV
 <a id="CTR-PQV-0001"></a>**CTR-PQV-0001** — **PqVault is PqChat's group rules with at least one member plus an item model taken
 from PqChat topics: every version of every item in contract state, an edit the next version number, the latest version
 readable from state, nothing removed** (owner 2026-11-17, V1, V4, V5, V7, V12 as recommended; every decision in full in
-its [register entry](../decisions.md#ctr-pqv-0001--pqvault-pqchats-group-rules-with-at-least-one-member-plus-a-topics-style-item-model)).
+its [register entry](../decisions/CTR-PQV-0001.md)).
 
 - A factory kind of its own ([CTR-PQV-0002](#CTR-PQV-0002)), separate from chat: vault traffic never shows in `PqChat`'s
   `sessionsOf`.

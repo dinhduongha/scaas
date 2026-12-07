@@ -28,7 +28,7 @@ was made for this note.
   ~70 k gas per Keccak permutation, is ≈ 46 M. There is no expanded-key cache to move the cost (the work is per
   signature), and multi-transaction verification is rejected ([CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)'s closing
   paragraph). A precompile would work on chains that ship one, but under
-  [ARCH-POS-0018](../decisions.md#ARCH-POS-0018) a kind whose software path cannot fit the hard limit goes to the owner with
+  [ARCH-POS-0018](../decisions/ARCH-POS-0018.md) a kind whose software path cannot fit the hard limit goes to the owner with
   numbers and is disabled elsewhere only on the owner's explicit confirmation. `slhdsa128s` already gives SCaaS a
   symmetric-assumption backup at 0.79–1.32 M gas.
 - **For the anonymity designs**, NAEST's stealth mode is the same shape as our payment request + family-2 KEM delivery
@@ -99,7 +99,7 @@ name its version.
 - **NIST:** one of nine round-3 candidates of the additional digital signatures process, announced 2026-05-14 (NIST
   IR 8610); the round is expected to take about two years. No FIPS draft exists.
 - **Implementations:** the team's reference and AVX2 code (faest.info), Bouncy Castle (Java), a Rust crate `faest`
-  (v2). None is audited for SCaaS; any SCaaS use would be **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+  (v2). None is audited for SCaaS; any SCaaS use would be **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
 ## 2. NAEST
 
@@ -219,7 +219,7 @@ execution is small, e.g. behind a precompile): FAEST-128f 83–331 k, FAEST-128s
 The SCaaS testnet runs ML-DSA precompiles from its own node image (59,000 / 100,000 gas, calibrated 2026-11-15,
 CTR-UA-0023); a FAEST precompile could be added the same way. Its price would follow native time (0.239 ms for 128f on
 AVX2), likely of the order of 10^4–10^5 gas [estimate, to be calibrated on the node as the ML-DSA ones were], with
-calldata (83–331 k) then dominating. But [ARCH-POS-0018](../decisions.md#ARCH-POS-0018) makes the software path the
+calldata (83–331 k) then dominating. But [ARCH-POS-0018](../decisions/ARCH-POS-0018.md) makes the software path the
 baseline: a missing precompile never disables a kind, and where the software path cannot fit a hard limit (here
 EIP-7825's 2^24) the round brings the numbers to the owner, and disabling the kind on a chain needs the owner's explicit
 confirmation per kind and chain. With a FAEST precompile only on SCaaS's own chains, every other EVM chain (and
@@ -234,7 +234,7 @@ Algorand, Move, TON, Cosmos) were not estimated: each would need its own count a
 notebook, 1.2 ms on a phone) and stateless, so the signer side would be easy. The byte format would change everywhere
 at once (contracts, `ua-rs`, `clientkeys`, every `ua-*`, vectors). The message form would be CTR-UA-0023's `pq_msg` (a
 32-byte digest), which FAEST signs as any message. A Rust dependency would fall under the dependency rule
-([ARCH-POS-0030](../decisions.md#ARCH-POS-0030)), and the available crate targets v2.
+([ARCH-POS-0030](../decisions/ARCH-POS-0030.md)), and the available crate targets v2.
 
 ## 4. The anonymity designs: what NAEST's derivations teach
 
@@ -362,6 +362,6 @@ custody, what a viewing key leaks). §4.3's cover records are a smaller question
   Rust crate `faest` (v2): https://docs.rs/faest
 - Press coverage used only to date the post: PANews, Crowdfund Insider, Cryptonews (2026-11-30 / 12-01).
 - In this repository: [CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023), CTR-UA-0039, CTR-UA-0040, CTR-UA-0054,
-  [ARCH-POS-0018](../decisions.md#ARCH-POS-0018), the PQZ and Zether anonymity specs (PQP-0081, PQP-0090, PQP-0092, PQP-0115,
+  [ARCH-POS-0018](../decisions/ARCH-POS-0018.md), the PQZ and Zether anonymity specs (PQP-0081, PQP-0090, PQP-0092, PQP-0115,
   ZAP-0053, ZAP-0054, controller call 64), [fndsa1024-evm-gas.md](fndsa1024-evm-gas.md) (Keccak permutation cost),
   [pq-eips-vs-scaas.md](pq-eips-vs-scaas.md) (calldata convention), [pqz-proof-alternatives.md](pqz-proof-alternatives.md).

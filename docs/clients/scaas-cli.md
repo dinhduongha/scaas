@@ -4,7 +4,7 @@
 logic of its own, and the reference client of the SDK's end-to-end tests. Status: **BUILT** where a section says so (plan T22 of the SDK plan and its gaps of
 2026-11-21; crate `clients/scaas-cli`, binary `scaas`), the rest SPECIFIED or PLANNED. Design, reasons and the owner's
 rulings of 2026-11-27 on its questions: spec [2026-11-27-scaas-cli.md](../superpowers/specs/2026-11-27-scaas-cli.md), whose appendix lists every command;
-the means are the T22 controller calls under [CLI-SDK-0017](../decisions.md#cli-sdk-0017--the-cli-scaas-is-a-thin-client-of-the-sdk)
+the means are the T22 controller calls under [CLI-SDK-0017](../decisions/CLI-SDK-0017.md)
 in decisions.md. UNAUDITED.
 
 **Contents**
@@ -30,7 +30,7 @@ new seed's one reveal. Every command runs inside one user profile of the root it
 serves as the reference client of the SDK's end-to-end tests. Its chain profiles are pinned (owner 2026-11-17): compiled in or digest-pinned in a release build; a chain profile file only in a development build that says so on every run; a profile's settings may add a credential by file and lower caps, never change a `chain_uid`, a contract or an RPC list (the overlay of the same rule is withdrawn into them, plan W6); a release build compiles in the chain profiles of the chains
 [chain-support.md](../networks/chain-support.md) marks for release (owner 2026-11-27). It links the app cores `pqvault-core` and
 `pqchat-core`, each behind its own feature, and `scaas-matrix` for PqChat's Matrix transport (owner 2026-11-27); every app-core
-write is signed only after the confirm ([CLI-SDK-0036](../decisions.md#CLI-SDK-0036)). It shares its call and action names with
+write is signed only after the confirm ([CLI-SDK-0036](../decisions/CLI-SDK-0036.md)). It shares its call and action names with
 `scaas-tui`; neither calls the other.
 
 The interactive front-end over the same SDK is `scaas-tui` ([CLI-TUI-0001](scaas-tui.md#CLI-TUI-0001)); the CLI runs one call per
@@ -88,7 +88,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   confirm reads the terminal (`/dev/tty`), and with no terminal it refuses (`NoTerminal`). Objects never cross processes,
   except the hand-off blob (`op hand-off`, `op import-signed`). An air-gapped signer uses that blob, which the payee imports,
   quotes and submits; the CLI has no other offline format (owner 2026-11-27) than that blob in its JSON form or in the QR forms
-  of [CLI-QR-0006](../decisions.md#CLI-QR-0006) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
+  of [CLI-QR-0006](../decisions/CLI-QR-0006.md) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
 - **The send.** A submitted operation is followed to its state by the SDK's event, at most 30 s; an operation ends only on a
   chain fact ([CLI-SDK-0018](scaas-sdk.md#CLI-SDK-0018)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it, and `op resume` sends a row not yet sent.
   A submit that retries an operation imported with the user profile answers with that operation, sends nothing, and its output
@@ -237,13 +237,13 @@ and what is not covered: the spec's §7.
 ## 8. Not built
 
 - **`SignReview`** (PLANNED, after the pre-freeze tag): the confirm prints the SDK's `SignReview`
-  ([CLI-SDK-0035](../decisions.md#CLI-SDK-0035)) instead of today's review rows.
+  ([CLI-SDK-0035](../decisions/CLI-SDK-0035.md)) instead of today's review rows.
 - **The digest-pinned chain profile file** (SPECIFIED, unbuilt until a packager asks, §5) and **release chain profiles** (SPECIFIED, §5:
   none shipped yet; chain-support.md marks no chain for release).
 - **JSON stability** (SPECIFIED, [CLI-CMD-0002](#CLI-CMD-0002)): the minor of `Sdk::api_version()` and the field-set snapshot test.
 - **Shell completion** (PLANNED, §2).
 - **PqVault and PqChat commands** (PLANNED, §2; owner 2026-11-27): the CLI links `pqvault-core`, `pqchat-core` and
-  `scaas-matrix` (one Matrix client per open user profile, [CLI-PQC-0020](../decisions.md#CLI-PQC-0020),
-  [CLI-UPR-0029](../decisions.md#CLI-UPR-0029)). Order (controller call, the owner may veto): after `pqvault-core`'s
+  `scaas-matrix` (one Matrix client per open user profile, [CLI-PQC-0020](../decisions/CLI-PQC-0020.md),
+  [CLI-UPR-0029](../decisions/CLI-UPR-0029.md)). Order (controller call, the owner may veto): after `pqvault-core`'s
   sign-after-confirm (branch `pqvault-ui-rules`), the `pqchat-core` round (CLI-SDK-0036, G3, F6) and `scaas-matrix` have landed
   on `dev`; built after the pre-freeze tag, before the freeze. Today the CLI exposes the SDK's `AppCore` calls only.

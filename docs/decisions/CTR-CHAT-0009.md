@@ -1,0 +1,8 @@
+### CTR-CHAT-0009 — A `PqChat` plain rekey keeps the parent's members and admins minus those who left, authored by any member who has not left; any other change needs an admin of the parent
+- old: — · status: current · owner: yes · date: 2026-11-04 · normative: contracts/pqchat.md#CTR-CHAT-0009 · superseded-by: —
+
+**Rule.** Owner D4, O2 and O4 of 2026-11-04: a plain rekey (the same members and admins by `ua`, minus entries that left the parent epoch; `keyId` and `via` may change; 3C-D7, controller call, owner may override) may be authored by any member of the parent who has not left it (controller 2026-11-10, Fable review P1-2 fix (a); an admin-signed removal record, fix (b), waits for the owner); adding or dropping anyone else is a membership change, authored by an admin of the parent (`PqChatNotAdmin`). A plain rekey may take the slot before an admin's change, with no precedence rule (O2); with no admin left, membership is frozen and plain rekeys continue (O4).
+**Why.** Any member can refresh the keys; only admins change who reads.
+**Cost if wrong.** A member can take the slot first and make the admin rekey again (accepted, O2).
+**Source.** owner 2026-11-04 (D4, O2, O4); UA-7 spec P10; plan 3c (3C-D7), T86. Status: BUILT on branch `ua-mtx-merge` (EVM, `43dd45f1`), UNAUDITED. Owner 2026-11-24, relayed by the controller, on E-3 of the TreeKEM code review: the same rules hold in mode 0 and in PqVault.
+Change (2026-11-24, with CTR-CHAT-0020's and CTR-CHAT-0010's change of the same day; owner: yes, both modes (Source); status: SPECIFIED): "The limit" narrows to O2 (a member's plain rekey may take the slot before an admin's membership change); an exit applies at the head and is no longer voided by it.

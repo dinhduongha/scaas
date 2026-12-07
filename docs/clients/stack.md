@@ -11,7 +11,7 @@ Status: SPECIFIED. `ua-rs`, `scaas-rpc`, `scaas-sdk`, `pqchat-core`, `pqvault-co
 `scaas-profile` is being built (branch `user-profiles`); `scaas-matrix` and `pqchat-transport` are PLANNED (branch
 `scaas-matrix`); the CLI's links to `pqchat-core`, `pqvault-core` and `scaas-matrix` are PLANNED (owner 2026-11-27,
 [CLI-SDK-0017](scaas-cli.md#CLI-SDK-0017)); `scaas-qr` is SPECIFIED (owner 2026-11-28,
-[CLI-QR-0001](../decisions.md#CLI-QR-0001)); scaas-app's crates are planned in that repository. The SVG above predates `scaas-qr`.
+[CLI-QR-0001](../decisions/CLI-QR-0001.md)); scaas-app's crates are planned in that repository. The SVG above predates `scaas-qr`.
 
 An arrow reads "depends on". A dotted arrow is a data dependency only (a pinned commit, no Rust dependency), except the
 CLI's three arrows labelled "planned", which are Rust dependencies not built yet.
@@ -99,7 +99,7 @@ Status: SPECIFIED.
 9. **Byte formats change everywhere at once:** `ua-rs` and clientkeys read the same vector rows (AGENTS.md "Clients and
    vectors").
 10. **`scaas-qr` is one QR format for every client, and its format core stands alone** (owner 2026-11-28,
-   [CLI-QR-0001](../decisions.md#CLI-QR-0001)): the core depends on no image library, no `scaas-sdk` and no `ua-rs`, and builds for
+   [CLI-QR-0001](../decisions/CLI-QR-0001.md)): the core depends on no image library, no `scaas-sdk` and no `ua-rs`, and builds for
    `wasm32`; `scaas-sdk` depends on the core, never the reverse, and takes no image crate. The image layer is the crate's feature
    `image` (pure Rust, native and `wasm32`), linked by `scaas-tui`, the CLI and scaas-app where they draw or scan a symbol. The
    crate signs, verifies, encrypts and decrypts nothing: digests and signature checks stay `ua-rs`'s, through the SDK (rule 1).

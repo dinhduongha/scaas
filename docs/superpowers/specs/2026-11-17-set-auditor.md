@@ -12,7 +12,7 @@ Rules this spec defines (normative text in the component docs; entries in [`deci
 
 | Id | Where | What |
 |---|---|---|
-| [CTR-GOV-0031](../../decisions.md#CTR-GOV-0031) | `decisions.md` (the governance rules live there) | bit 32 `AUDITOR`: kinds, holder, delay, masks |
+| [CTR-GOV-0031](../../decisions/CTR-GOV-0031.md) | `decisions.md` (the governance rules live there) | bit 32 `AUDITOR`: kinds, holder, delay, masks |
 | [CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095) | `contracts/zether.md` §14.1 | the Zether auditor key: setter, consent, epochs, history, disclosure by the entry's key |
 | [CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043) | `contracts/pq-zero-knowledge.md` §9.7 | the PQZ auditor UA: setter, consent, epochs, history, the three-key model, disclosure by the entry's auditor |
 
@@ -195,7 +195,7 @@ the token's word. The digest `d` is checked at the proposal and again at the app
 **A consent is not withdrawn on chain** (owner ruling 2026-11-18, option (c), no `validUntil`): within one epoch it stays
 valid after a cancel or an expired window, and any holder of bit 32 may reuse it to propose the same auditor again; the auditor
 cannot revoke it. Accepted as governance: the holder is the trusted party; residual in T3, ruling in
-[decisions.md](../../decisions.md#CTR-GOV-0031) (the Change of 2026-11-18 on the consent's reuse).
+[decisions.md](../../decisions/CTR-GOV-0031.md) (the Change of 2026-11-18 on the consent's reuse).
 
 What consent closes: an auditor that never signs can never be named, so a holder cannot point the auditor at another
 holder's key (the targeted freeze through `AuditorKeyAsParty` / `AuditorAsParty`) and, on Zether, cannot name a key nobody

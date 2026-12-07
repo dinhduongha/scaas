@@ -11,15 +11,15 @@ registry generation), so the round's docs (T19), review (T22) and PR (T23) cover
 `payNo` is confirmed (O15); P-1 and P-2 were accepted (O13) and P-3 rejected (O12); every question is answered (O16, O17, §11).
 
 **Rules this spec applies, not reopens:** [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030) (one signed entry per operation, `UASig`
-last, the merged `mtx*` names), [CTR-MTX-0029](../../decisions.md#ctr-mtx-0029--every-parameter-is-explicit) (explicit
+last, the merged `mtx*` names), [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit
 parameters), [CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023) (the typed path `UAMetaTransfer`),
 [CTR-MTX-0013](../../contracts/metatx.md#CTR-MTX-0013) (fee modes, ppm, 1 % cap), [CTR-MTX-0008](../../contracts/metatx.md#CTR-MTX-0008)
 (the fee never goes to the payee), [CTR-MTX-0005](../../contracts/metatx.md#CTR-MTX-0005) / [-06](../../contracts/metatx.md#CTR-MTX-0006)
 (receiver-pays), [CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027) (relay fee); the regulated-kinds spec
 [2026-11-05-regulated-kinds.md](2026-11-05-regulated-kinds.md) (RK-1 … RK-11, the roles `issuer` and `compliance`, the hooks of
-§2.2, the fee-leg rule RK-6, the size method of §6.2); [CTR-GOV-0010](../../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)
-(bit bands), [CTR-GOV-0014](../../decisions.md#ctr-gov-0014--bits-13-and-14-stay-unallocated-a-party-fixed-at-creation-holds-no-bit-no-tender-rescue)
-(bits 13 and 14 never reused), [CTR-GOV-0003](../../decisions.md#ctr-gov-0003--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)
+§2.2, the fee-leg rule RK-6, the size method of §6.2); [CTR-GOV-0010](../../decisions/CTR-GOV-0010.md)
+(bit bands), [CTR-GOV-0014](../../decisions/CTR-GOV-0014.md)
+(bits 13 and 14 never reused), [CTR-GOV-0003](../../decisions/CTR-GOV-0003.md)
 ("+0" on a plain transfer). Where a ruling changes one of these, the change is listed in §10 for a `decisions.md` Change line in
 T19; nothing is resolved silently.
 
@@ -627,8 +627,8 @@ NEAR ≠ Algorand: separate rounds, separate caps. NODE-STO-0001 (`max_valid_for
 | O8 | regulated spec §2.1, §7: "No user-facing entry is added or changes form" on 8–13; "kinds 8–13 take their base kind's token rows unchanged" | `mtxPayWithTax` and `payWithTax` (O13) are added on 8–13; the node rows of 8–13 gain them |
 | O11 | `payWithFee` / `payWithFeeToUA` accept any `entryRef`, 0 included ([CTR-MTX-0008](../../contracts/metatx.md#CTR-MTX-0008)'s entry; [CTR-UA-0028](../../contracts/accounts.md#CTR-UA-0028)) | always a `PayMeta` commitment |
 | O11, C5 | [CTR-ACC-0012](../../contracts/mandates.md#CTR-ACC-0012) / mandates.md: the wallets' pay entries and their KAT | the `PayMeta` tail; new addresses |
-| O5 | `architecture.md` §10 item 1, the four-condition test item 1, [ARCH-POS-0004](../../decisions.md#ARCH-POS-0004)'s "no personal data on chain" | a recommendation (§9) |
-| O7(3) | [CTR-MTX-0029](../../decisions.md#ctr-mtx-0029--every-parameter-is-explicit): "no packed `bytes` holding several fields" | `PayMeta.body` of schemas 2 and 3 (Q7) |
+| O5 | `architecture.md` §10 item 1, the four-condition test item 1, [ARCH-POS-0004](../../decisions/ARCH-POS-0004.md)'s "no personal data on chain" | a recommendation (§9) |
+| O7(3) | [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md): "no packed `bytes` holding several fields" | `PayMeta.body` of schemas 2 and 3 (Q7) |
 | O7(3), Q10 | AGENTS "Clients and vectors": byte formats change everywhere at once | non-EVM families keep the old commitment until their rounds; the versioned tag keeps the two apart (precedent CTR-MTX-0030 R31) |
 | O13 | O6's money flow (payer → payee `amount`, payee → recipient `tax`) | a direct split from the payer (the owner's own ruling replaces it) |
 | O12 | [CTR-MTX-0001](../../contracts/metatx.md#CTR-MTX-0001), [CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023), [CTR-MTX-0024](../../contracts/metatx.md#CTR-MTX-0024), NODE-LANE-0011, [CTR-TND-0001](../../contracts/tender.md#CTR-TND-0001) | unchanged (P-3 rejected); CTR-MTX-0026's Change states that the generic path lands a payment without `PaymentMeta` and that reconciliation is then off chain |

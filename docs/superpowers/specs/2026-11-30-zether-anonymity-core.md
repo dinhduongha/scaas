@@ -100,7 +100,7 @@ included (Fable FZ-1, controller call 245 of the PQZ anonymity spec's §17); and
 ZAP-0035's blinding and quotient masking and ZAP-0038 condition 5's CP blinders, the Σ links and PoKs with ZAP-0068's fresh
 nonces): an honest proof's transcript reveals nothing of its witness beyond its statement (Codex W-17, controller call
 189 of the PQZ anonymity spec's §17); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
-[ARCH-POS-0014](../../decisions.md#ARCH-POS-0014)) each proof system of the pool's entries, the PLONK copy with its CP column and the
+[ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)) each proof system of the pool's entries, the PLONK copy with its CP column and the
 Σ links and PoKs under Fiat–Shamir, is simulation-extractable in the random-oracle model with its whole statement
 absorbed in its transcript (the public inputs with `ctx`, each entry's own typed digest: the withdraws' ZAP-0019 /
 ZAP-0061, the ragequit's ZAP-0022 statement, the deposit's `D`; the CP points; the Σ and PoK `stmt`, ZAP-0070; Fable F14-3): from a prover that has seen
@@ -341,7 +341,7 @@ On a chain that fails it a `CUSTOM` pool is refused (`VerifierUnsupportedOnThisC
 off (ZAP-0002, owner 2026-12-04); a probe without the gas of its declared floor reverts `ProbeGasLow` and is never read
 as a failed check. The refusal calls are a check that the address holds the precompile, not a defence against one
 that answers wrongly: a faulty precompile is outside the threat model (owner 2026-12-04,
-[ARCH-POS-0038](../../decisions.md#ARCH-POS-0038)), and a starved refusal call counts as a refusal.
+[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)), and a starved refusal call counts as a refusal.
 
 ## 7. The Σ links and the commit-and-prove commitment (BUILT)
 
@@ -522,7 +522,7 @@ statement digest (ZAP-0019 or ZAP-0061), `G`, `Y_a`, `keyEpoch`, the bases `B_1`
 `dA` fixes `t`, so the auditor's own knowledge of `x_a` does not weaken binding. `(cA, dA, cCp)` stay in state
 (ZAP-0013). The auditor computes `[label]G = cA − x_a·dA` and matches it against `[label_i]G` of the public labels: a
 proven ciphertext in state, CTR-ZTH-0009's ordinary flow, no decryption oracle. The auditor reads `cA`, `dA` and the
-labels from the ordered pages of ZAP-0056 (`poolSpends`, `poolDeposits`; never by `nf`, Codex ALL-1), under [ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)'s rule for a read that feeds a decryption: named or default
+labels from the ordered pages of ZAP-0056 (`poolSpends`, `poolDeposits`; never by `nf`, Codex ALL-1), under [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)'s rule for a read that feeds a decryption: named or default
 nodes, or a discovered node only under the majority option with at least three nodes (spec review E-3). Every withdraw
 of such a token carries the link, whatever `auditorMode`'s per-transfer choice (controller call).
 
@@ -548,7 +548,7 @@ and the opening PoK, 1,024 B; the credit 5 G1, 640 B [estimate].
 
 <a id="ZAP-0041"></a>**ZAP-0041 — The withdraw and CP-PLONK reference string** (ruling 4). Start: the 2^15 sub-transcript of the EIP-4844 KZG
 ceremony (`ethereum/kzg-ceremony` `transcript.json`, 32,768 G1 and 65 G2 powers, 141,416 contributions, 2023-01-13 to
-2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing. The release's final transcript is that sub-transcript, extracted in this crate's form (`zether-pool-setup extract`: refused unless the published `transcript.json`'s sha256 is `8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes [cited], a provenance constant of the tool cited by ZAP-0042, not a release pin; the output is deterministic). `POOL_TRANSCRIPT_SHA256` is the sha256 of that extracted file, not of the published `transcript.json` (review R5-1), and the keys are generated from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
+2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing. The release's final transcript is that sub-transcript, extracted in this crate's form (`zether-pool-setup extract`: refused unless the published `transcript.json`'s sha256 is `8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes [cited], a provenance constant of the tool cited by ZAP-0042, not a release pin; the output is deterministic). `POOL_TRANSCRIPT_SHA256` is the sha256 of that extracted file, not of the published `transcript.json` (review R5-1), and the keys are generated from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
 power `i` times `s^i`, every G2 power `j` times `s^j`; published with `[s]_2` and the ceremony's update checks
 (`e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)` for the first power and the random-linear-combination check of consecutive powers
 in G1 and G2, as `kzg-ceremony-specs`); `s = 0` and identity points refused; `s` destroyed. Further contributors append
@@ -587,7 +587,7 @@ contributor can bias the string but not break it; sound if one participant was h
 of the EIP-4844 ceremony's).
 
 <a id="ZAP-0043"></a>**ZAP-0043 — LegoGroth16** (the deposit option; **PLANNED**: specified, not built in the L0 round; owner
-2026-12-06, [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change). `depositProofSystem` (ZAP-0001) names the deposit's proof
+2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change). `depositProofSystem` (ZAP-0001) names the deposit's proof
 system: 0, CP-PLONK (ZAP-0038; circuit 18), the default and the one the L0 round builds; 1, LegoGroth16 (circuit 19),
 specified here and built in a round of its own. **Until that round** no release carries circuit 19's key or its
 verifier, a token creation naming LegoGroth16 reverts `DepositProofSystemNotBuilt` (ZAP-0002), the prover refuses circuit
@@ -658,8 +658,8 @@ crate's tests at every target, wasm32 included (its build is a named task, ZAP-0
 reproduced by Rust and Solidity (ZAP-0070); the generator's `--check` against the pinned transcript and the release
 libraries' key bytes (ZAP-0042 (3)); the nonce log and its mutants (ZAP-0068); the quotient-masking check and its mutant
 (ZAP-0035); the CP conditions' tests (ZAP-0038); the gate counts pinned per variant, a crossing of 2^14 stopping for the
-owner (ZAP-0034); mutants per [ARCH-POS-0023](../../decisions.md#ARCH-POS-0023). The circuits, the CP column, the links and the
-verifiers are each an audit unit ([ARCH-POS-0014](../../decisions.md#ARCH-POS-0014)) before the release; the pool
+owner (ZAP-0034); mutants per [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md). The circuits, the CP column, the links and the
+verifiers are each an audit unit ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)) before the release; the pool
 statement and the trees run byte-equal to the Solidity builders, as `zether-cross` does for the plain transfer.
 **Per-constraint negatives** (review Z-3): every constraint of ZAP-0029 … ZAP-0033 and ZAP-0064 has a cheat witness (one
 variable freed, as the spike's `Cheat`) that the circuit must refuse, and a mutant that drops the constraint, killed by

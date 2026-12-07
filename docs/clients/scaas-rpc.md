@@ -1,12 +1,12 @@
 # `scaas-rpc`: the shared network crate
 
 `scaas-rpc` is the one Rust crate through which the node, `scaas-pqz-verifier`, `scaas-sdk`, the CLI and the bindings read chains,
-send signed bytes, and call a scaas-node. It applies [ARCH-POS-0015](../decisions.md#ARCH-POS-0015) (every RPC consumer takes a list
+send signed bytes, and call a scaas-node. It applies [ARCH-POS-0015](../decisions/ARCH-POS-0015.md) (every RPC consumer takes a list
 of nodes) once, so every consumer has the same rule. Status: **BUILT** on branch `scaas-sdk` where a rule says so, the rest
 SPECIFIED or PLANNED (spec `docs/superpowers/specs/2026-11-17-scaas-rpc.md`, plan `docs/superpowers/plans/2026-11-17-scaas-rpc.md`
 T1–T22, the gates and commits in `clients/scaas-rpc/runs/2026-11-17-scaas-rpc-summary.txt`; the spec reviewed by Fable 2026-11-17,
 the EVM part by Fable in plan T13; the families' review is plan T24, pending). Path: `clients/scaas-rpc` (owner 2026-11-17,
-[CLI-RPC-0050](../decisions.md#CLI-RPC-0050)). Compiles for wasm32 (CI job), not run there. UNAUDITED.
+[CLI-RPC-0050](../decisions/CLI-RPC-0050.md)). Compiles for wasm32 (CI job), not run there. UNAUDITED.
 
 **Contents**
 
@@ -174,7 +174,7 @@ transaction in its network form is refused by name); an endpoint that answers an
 the outcome is `accepted` (an "already known" answer included), `refused` (a well-formed rejection, its reason kept, capped), or
 `unreachable`. The merge is `Sent` when at least one endpoint accepted, else `Rejected` (code `BroadcastRejected`) with every
 endpoint's outcome. Neither is a final verdict on the transaction ([CLI-RPC-0009](#CLI-RPC-0009)), and no consumer re-sends
-automatically on either (one exception, a controller call of 2026-11-21 ([ARCH-POS-0020](../decisions.md#ARCH-POS-0020) C20, owner:
+automatically on either (one exception, a controller call of 2026-11-21 ([ARCH-POS-0020](../decisions/ARCH-POS-0020.md) C20, owner:
 no): the SDK's bounded re-post of the same bytes of an unsettled Arweave item, [CLI-SDK-0021](scaas-sdk.md#CLI-SDK-0021)). The same rule holds for a signed operation posted to several scaas-node gateways (§6).
 
 <a id="CLI-RPC-0009"></a>**CLI-RPC-0009** — **A transaction ends only on facts from a decisive read at a final block** (follows "never
@@ -274,7 +274,7 @@ Named, stable codes; the names shared with the app's endpoint lists are the same
 | `EndpointNoMajority` | strict majority: no ⌊n/2⌋ + 1 equal complete answers at one block after the fallback round (`n`, `need`, the largest group's size) |
 | `NoTrustedEndpoint` | a read that feeds a decryption with no `named` or `default` endpoint in the list (failover: only discovered endpoints; strict majority: Q6 (b)) |
 | `AgreementNeedsThree` | the same under strict majority with a discovered endpoint and `n < 3` |
-| `PinnedReadsUntrusted` | a pinned read (CLI-RPC-0005; a read feeding a decryption included) on a pool built `with_pinned_reads(false)`: the chain profile states `"pinnedReads": false` (Moonbeam, Moonbase: a read pinned by a made-up hash is answered; owner 2026-11-22, [ARCH-POS-0020](../decisions.md#ARCH-POS-0020)); refused before any request, plain reads and the sticky read ([CLI-RPC-0004](#CLI-RPC-0004)) still work; BUILT, the SDK reads the line by the sticky read there (decisions CLI-SDK-0033 (160)) |
+| `PinnedReadsUntrusted` | a pinned read (CLI-RPC-0005; a read feeding a decryption included) on a pool built `with_pinned_reads(false)`: the chain profile states `"pinnedReads": false` (Moonbeam, Moonbase: a read pinned by a made-up hash is answered; owner 2026-11-22, [ARCH-POS-0020](../decisions/ARCH-POS-0020.md)); refused before any request, plain reads and the sticky read ([CLI-RPC-0004](#CLI-RPC-0004)) still work; BUILT, the SDK reads the line by the sticky read there (decisions CLI-SDK-0033 (160)) |
 | `HeadMoving` | a sticky read ([CLI-RPC-0004](#CLI-RPC-0004)) whose endpoint's head moved during each of its `STICKY_TRIES` = 3 tries; BUILT |
 | `Revert` | the first endpoint's revert (failover), or the agreed revert (strict majority), with its data as bytes |
 | `NodeRefused` | a scaas-node's error contract: `code`, `detail`, `revert_data` |
@@ -290,8 +290,8 @@ endpoint inside `EndpointAllFailed` or `EndpointNoMajority` is one of `Transport
 
 ## 9. Arweave gateways and bundlers
 
-Status: **SPECIFIED**, nothing built (owner 2026-11-21, [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) (3) and Q5; the rules below
-controller calls of [ARCH-POS-0020](../decisions.md#ARCH-POS-0020); the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D). A module `arweave` behind the feature
+Status: **SPECIFIED**, nothing built (owner 2026-11-21, [ARCH-POS-0019](../decisions/ARCH-POS-0019.md) (3) and Q5; the rules below
+controller calls of [ARCH-POS-0020](../decisions/ARCH-POS-0020.md); the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D). A module `arweave` behind the feature
 `arweave`, under CLI-RPC-0001 to CLI-RPC-0011: no key, no signing, no payment; compiles for wasm32. The Avalanche and Polkadot EVM
 chain profiles need no new rule here: they are configuration of the EVM reader ([NET-EVM-0016](../networks/evm.md#NET-EVM-0016),
 [NET-EVM-0017](../networks/evm.md#NET-EVM-0017)).

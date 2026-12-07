@@ -11,7 +11,7 @@ iOS) protect SCaaS secrets. This note starts from what SCaaS has already specifi
 `Authenticator`, `KeyPolicy`), PqVault's rulings O7 (b) and O8 ([pqvault spec](../superpowers/specs/2026-11-17-pqvault.md) §14),
 and scaas-app's spec §5 (`scaas-app:docs/superpowers/specs/2026-11-17-scaas-app-three-frontends.md`, a path in the scaas-app
 repository). Nothing here is built, specified or ruled; every recommendation is a proposal for the owner. The profile layer and the
-SDK's vault are **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)). External claims carry a source tag; §8 lists the sources,
+SDK's vault are **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). External claims carry a source tag; §8 lists the sources,
 all read on 2026-11-27. Claims marked *(inference)* are this note's reasoning, not a source's.
 
 ## Summary
@@ -282,7 +282,7 @@ already does where the anchor is a file.
    (§7.6) without naming this path.
 3. **A security-level report** at `enable_platform_unlock`: the adapter returns `strongbox`, `tee` or `software` (Android
    `KeyInfo`), the SDK refuses `software` and records the level for the settings screen. *(inference)* This is not a kind
-   disabled under [ARCH-POS-0018](../decisions.md#ARCH-POS-0018): the passphrase path always remains.
+   disabled under [ARCH-POS-0018](../decisions/ARCH-POS-0018.md): the passphrase path always remains.
 4. **No attestation policy** for `K_plat` (§1.3), stated with its reason.
 5. **One `platform` wrap per profile and device is already enough** (the directory is per device and, with §4, never copied by
    the OS); the spec only needs item 2's clean-up for a copy made by hand.

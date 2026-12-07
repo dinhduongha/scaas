@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chain behind a small trait: a list of nodes ([ARCH-POS-0015](../../docs/decisions.md#ARCH-POS-0015)), each read by
+//! The chain behind a small trait: a list of nodes ([ARCH-POS-0015](../../docs/decisions/ARCH-POS-0015.md)), each read by
 //! `eth_call` and `eth_getCode` at a block the caller names. The service reads one request from one node at one block and
 //! fails over in the configured order; the tests answer it with fixed views.
 

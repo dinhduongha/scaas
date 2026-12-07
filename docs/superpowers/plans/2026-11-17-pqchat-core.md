@@ -125,7 +125,7 @@ T5 and T10 may run beside each other; T7 and T8 too. Every other task in order.
 4. merge `origin/ua-rs-sign` into `pqchat-core-impl` and run the reconciliation checks;
 5. only then the rest of T11 over Matrix and the T11 mutants that need the hostile-envelope and reorg fixtures.
 
-**Owner answers of 2026-11-23** (as proposed; [decisions](../../decisions.md#CLI-PQC-0002), CLI-PQC-0002, -0004, -0005, -0012):
+**Owner answers of 2026-11-23** (as proposed; [decisions](../../decisions/CLI-PQC-0002.md), CLI-PQC-0002, -0004, -0005, -0012):
 - T12: `send` takes the content JSON as a `SecretBytes` handle, parsed and validated inside Rust (the crate's content
   rules, P49's bounds); no send entry of the bindings takes a plain string (the bindings check holds it). Built in T12.
 - T10b: PqChat's app purpose joins the refused SCaaS purposes of the generic app signing, as PqVault's did

@@ -33,7 +33,7 @@ arrangement on chain, as an option.
   on: the payer signs a `MetaTransfer` with `to = tender`, `entryRef = keccak256(DEPOSIT_TAG, chainid, tender, tenderId,
   commitment)` and `MODE_RESTRICT_RELAYER` with `relayer = tender`. The tender calls `token.mtxExecuteTransfer(t, sig)`
   inside `commitBid`, so the deposit cannot be spent outside that bid, and the bid cannot be made without the deposit.
-- **No allowance from an EOA** on a SCaaS token ([CLI-SGN-0036](../decisions.md#cli-sgn-0036--no-eoa-approve-of-a-scaas-token-a-scaas-underlying-is-wrapped-by-signature)):
+- **No allowance from an EOA** on a SCaaS token ([CLI-SGN-0036](../decisions/CLI-SGN-0036.md)):
   every payment below is a signed mtx transfer, never `approve` + `transferFrom`.
 
 ## 2. Part A — metadata of a payment id

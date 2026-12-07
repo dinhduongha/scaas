@@ -2,7 +2,7 @@
 
 # Avalanche and Polkadot EVMs, and Arweave as a ciphertext store
 
-Research of 2026-11-21 for the owner (TODO 8i; decision [ARCH-POS-0019](../decisions.md#ARCH-POS-0019)). Nothing here is built,
+Research of 2026-11-21 for the owner (TODO 8i; decision [ARCH-POS-0019](../decisions/ARCH-POS-0019.md)). Nothing here is built,
 specified or decided beyond that entry; every design below is a proposal and **UNAUDITED**. Tags: **[F]** fact, with its source
 (a URL fetched on 2026-11-21, or a repo `file:line` at `2196f81f5`); **[I]** inference; **[E]** estimate. No chain was probed
 with a transaction for this note: live figures come from public explorers' JSON-RPC proxies and the chains' own sources.
@@ -477,7 +477,7 @@ built and measured first. If a transfer does not fit, the numbers go to the owne
 
 ## 8. Open questions for the owner
 
-**Answered 2026-11-21** ([ARCH-POS-0019](../decisions.md#ARCH-POS-0019)): Q1 wait, with Avalanche also a message and text store path like HCS (owner); Q2 Hub first (owner); Q4 `ar://` (owner); Q5 operator payer plus the free tier (owner); Q3, Q6, Q7, Q8 as recommended (controller calls). The table below keeps the questions as asked.
+**Answered 2026-11-21** ([ARCH-POS-0019](../decisions/ARCH-POS-0019.md)): Q1 wait, with Avalanche also a message and text store path like HCS (owner); Q2 Hub first (owner); Q4 `ar://` (owner); Q5 operator payer plus the free tier (owner); Q3, Q6, Q7, Q8 as recommended (controller calls). The table below keeps the questions as asked.
 
 - **Q1 — Avalanche while the C-Chain stays at Cancun.** (a) Draft profile; deploy when the C-Chain adopts EIP-7954 and Amsterdam
   (may be years [I]). (b) A second build target, `cancun`, with every contract split under 24,576 B: against NET-EVM-0006 and a

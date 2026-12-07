@@ -8,7 +8,7 @@ decided** except the owner's corrections of 2026-12-02, marked "owner". A Vietna
 
 **Status (2026-12-04): specified.** The owner's answers below and the rulings of 2026-12-04 are written up as
 [superpowers/specs/2026-12-04-public-wraps.md](../superpowers/specs/2026-12-04-public-wraps.md) (decisions
-[CTR-TOK-0032](../decisions.md#CTR-TOK-0032) and [ARCH-POS-0038](../decisions.md#ARCH-POS-0038)). Where this note and the spec
+[CTR-TOK-0032](../decisions/CTR-TOK-0032.md) and [ARCH-POS-0038](../decisions/ARCH-POS-0038.md)). Where this note and the spec
 differ, the spec stands: the entry is `createPublicWraps(underlying, kind)` in `OpenFactory` (one call, the three
 decimals), the read `publicWraps(underlying)`, the config is built by the token release, the pool field has three
 states and is on by default, and the factory has 574 B left, not 312 B (§6 was measured before the lever of 2026-12-02).
@@ -90,7 +90,7 @@ they are (the community creates the wraps).
 **Kinds.** The entry creates kind 3 `WRAPPED_ZETHER` and kind 5 `WRAPPED_PQZ` only; every other value of `TokenKind`
 (0, 1, 2, 4, 6, 7, 8-13) is refused (`KindNotPublic`). **Class** `CLASS_TOKEN = 1`.
 
-**Bands** ([CTR-GOV-0010](../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)):
+**Bands** ([CTR-GOV-0010](../decisions/CTR-GOV-0010.md)):
 bits 0-127 are SCaaS's, one meaning everywhere (`GovernanceBits.sol`); bits 128-255 belong to each application. The
 public wrap uses **two bits, both in band 0-127: bit 0 `PAYABLE` and bit 17 `RESCUABLE`**; none of band 128-255. Valid
 masks: kind 5 `WRAPPED_BITS | PQZ_KIND_BITS | AUDITOR_BITS` = bits 0, 1, 3, 4, 17, 24, 25, 26, 27, 31, 32
@@ -142,7 +142,7 @@ the reserve, never moves; for any other asset (a stray token sent by mistake, th
 other leg's balance must be unchanged (`RescueTouchedLeg`). The destination is `rescueTo`, written once at init, no
 writer after; `rescueTo = 0` with bit 17 stores `RescueLib.SCAAS_DEV_RESCUE` (`GovernanceLib.sol:128`,
 `RescueLib.sol:20-25`), the `RescueVault` at a fixed CREATE2 address
-([CTR-GOV-0025](../decisions.md#CTR-GOV-0025), [CTR-GOV-0006](../decisions.md#ctr-gov-0006--rescue-to-an-immutable-rescueto)).
+([CTR-GOV-0025](../decisions/CTR-GOV-0025.md), [CTR-GOV-0006](../decisions/CTR-GOV-0006.md)).
 Proposed `rescueTo = 0`.
 
 **Roles** (`GovernanceLib.Roles`, `GovernanceLib.sol:38-45`), all `0`: `minter` (bit 1), `rateAdmin` (bit 3), `guardian`
@@ -341,7 +341,7 @@ is the owner's to approve. Under (B) the factory does not change; `PublicWrapCre
 3. **A chain without the PQZ precompile:** no public PQZ wrap there (only Zether, where EIP-2537 runs), or a public PQZ
    wrap in `OFFCHAIN` mode with a verifier UA fixed for ever? Recommended none: a fixed verifier is an operator the wrap
    can never leave; anyone may still create an `OFFCHAIN` wrap of its own through `createToken`, so the kind stays
-   available on that chain ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)).
+   available on that chain ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
 4. **The CTR-TOK-0016 Change:** accept a lookup that names the public creator's wrap of `(U, kind, d)`? Recommended yes,
    worded as provenance ("the wrap the public creator made"), never as "official".
 

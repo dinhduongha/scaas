@@ -5,7 +5,7 @@
 Research of 2026-11-24 for the owner's request to look at NFTs (multi-NFT).
 Nothing here is built, specified or ruled, except where §8 records an owner answer of 2026-11-24. Every design
 below is a proposal. All SCaaS code named here is **UNAUDITED**
-([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
 Tags:
 - **[F]** a fact with its source: a SCaaS fact cites a repository path or a rule id, an external fact a URL in §9;
@@ -212,7 +212,7 @@ Proposal [I]:
 - **Per-unit state (durability)** belongs in the game's own contract, keyed by (collection, id), not in the NFT kind. The
   kind stays generic and its audit surface small.
 
-**Arweave [F].** [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) makes Arweave "a store of ciphertext only": PqChat messages and
+**Arweave [F].** [ARCH-POS-0019](../decisions/ARCH-POS-0019.md) makes Arweave "a store of ciphertext only": PqChat messages and
 images, and files in messages and vault items, encrypted on the client.
 - Public NFT media on Arweave is **outside that ruling**: owner question Q3.
 - The Arweave credit payer in [sponsorship.md](../node/sponsorship.md) is SPECIFIED, nothing built.
@@ -239,16 +239,16 @@ The kind [I]:
   - one EIP-712 domain per collection.
 - A game may still keep its fungible currencies as `NORMAL` tokens. The guide's one-token-per-kind items stay valid.
 
-**Features and bits** [F for the bit table, `smartcontracts/vectors/governance/governance_bits.json`; [CTR-GOV-0010](../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused);
+**Features and bits** [F for the bit table, `smartcontracts/vectors/governance/governance_bits.json`; [CTR-GOV-0010](../decisions/CTR-GOV-0010.md);
 the rest I]:
 
 | Feature | Bit | Notes |
 |---|---|---|
 | Define ids, mint | 1 `MINTABLE` (power) | minting is by holders of the role. Defining a new id could be the same power or a new one (Q5) |
-| Holder burn / role burn | 2 `BURNABLE` / 30 `BURNER` | exclusive, as on tokens ([CTR-GOV-0029](../decisions.md#CTR-GOV-0029)); the recipe contract holds `BURNER` |
+| Holder burn / role burn | 2 `BURNABLE` / 30 `BURNER` | exclusive, as on tokens ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md)); the recipe contract holds `BURNER` |
 | Supply cap per id | none: an immutable field of the id's definition | cap 1 = unique; cap 0 refused or "uncapped" (Q5) |
 | Non-transferable (soulbound) | **new capability bit**, plus a per-id flag at definition | the contract-wide bit allows the per-id flag. ERC-5192 `locked(id)` is a 721 extension; we would expose the view without claiming the id |
-| Regulated (freeze, pause, allow / deny, KYC) | 5, 7, 8, 9, 28 | only in a regulated variant, as for tokens ([CTR-GOV-0003](../decisions.md#ctr-gov-0003--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)); per-id freeze would be a new meaning of 5, so a separate bit |
+| Regulated (freeze, pause, allow / deny, KYC) | 5, 7, 8, 9, 28 | only in a regulated variant, as for tokens ([CTR-GOV-0003](../decisions/CTR-GOV-0003.md)); per-id freeze would be a new meaning of 5, so a separate bit |
 | Royalties | **new power bit** | `royaltyInfo(id, price)` per ERC-2981, voluntary by the EIP's own words; enforced only by the SCaaS market (§4.7) |
 | Per-id metadata freeze | **new power bit** (set and append versions), its freeze one-way | locked at creation means "metadata frozen at definition" |
 | Recipes | none in the kind | a recipe contract holds `MINTABLE` and `BURNER` (item-economies §6); inside one collection it is one call |
@@ -316,7 +316,7 @@ Inference [I]:
 - PQZ and Zether are separate layers on the token kinds 2–5 and 10–13
   ([CTR-TOK-0021](../contracts/token-wrappers.md#CTR-TOK-0021)).
 - Ciphertexts stay in state (AGENTS.md "Never lose ciphertext").
-- Nothing decrypts a ciphertext someone else chose ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+- Nothing decrypts a ciphertext someone else chose ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 Inference [I]. Later work, in two different problems:
 - **Hidden amounts of a fungible id.** A PQZ layer per (holder, id): one ciphertext per holder per id in state, in the
@@ -845,7 +845,7 @@ a UA only a later generation knows should be able to create instances or hold fa
 | N11 | DEX release with id-aware orders for fungible ids | N6 | 1.5–2 weeks |
 | N12 | Per family: NEAR (NEP-245), Solana (Core or Token-2022), Aptos, Sui, Soroban, Algorand (ARC-72 shape), Cosmos, TON | N3, Q7 | 1–3 weeks each |
 | N13 | Opt-in ERC-721 / 1155 adapter | N6, Q2 | 1–1.5 weeks |
-| N14 | AI audit round for the new release ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)) | N6 | per the audit plan |
+| N14 | AI audit round for the new release ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)) | N6 | per the audit plan |
 | N15 | Confidential ids (PQZ): research note first | Q9 | later |
 
 ## 9. Sources and what could not be verified

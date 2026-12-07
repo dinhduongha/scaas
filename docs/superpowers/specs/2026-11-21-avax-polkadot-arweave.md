@@ -3,13 +3,13 @@
 **Status:** SPECIFIED, nothing built. UNAUDITED: every construction below is a design, not a reviewed protocol. **Revision 2**
 (2026-11-21): Fable's spec review (P0 0, P1 1, P2 11, P3 9, info 5) applied; §14 maps each finding to its fix; the revision's
 controller calls are C5, C7, C8, C10–C14 revised and C15–C23 new (ARCH-POS-0020, owner: no). Branch
-`research-avax-dot-arweave`. Decision [ARCH-POS-0019](../../decisions.md#ARCH-POS-0019) (owner 2026-11-21) and its Change line (the
+`research-avax-dot-arweave`. Decision [ARCH-POS-0019](../../decisions/ARCH-POS-0019.md) (owner 2026-11-21) and its Change line (the
 owner's answers Q1, Q2, Q4, Q5; the controller calls Q3, Q6, Q7, Q8); research
 [`2026-11-21-avax-polkadot-arweave.md`](../../research/2026-11-21-avax-polkadot-arweave.md) (cited "note §n"); plan
 [`2026-11-21-avax-polkadot-arweave.md`](../plans/2026-11-21-avax-polkadot-arweave.md). Rule ids introduced here (SPECIFIED, each
 defined once in its component doc, recorded in [decisions.md](../../decisions.md)): NET-EVM-0016, NET-EVM-0017, NET-EVM-0018,
 CTR-CHAT-0022, CLI-RPC-0013, CLI-RPC-0014, CLI-UAL-0064, CLI-UAL-0065, CLI-SDK-0021, and in revision 2 NET-EVM-0019 and NODE-SPN-0005; this
-spec's controller calls are [ARCH-POS-0020](../../decisions.md#ARCH-POS-0020) (owner: no, the owner may override any); NET-ALL-0025 is
+spec's controller calls are [ARCH-POS-0020](../../decisions/ARCH-POS-0020.md) (owner: no, the owner may override any); NET-ALL-0025 is
 reworded (Q8, then C18). Rows marked **follows** apply a stated rule; rows marked **proposal** are the controller's. Open points
 O1–O5 (§12) are settled by the owner; §12 names the tasks each one gated. Review before code: Fable (design, security, crypto),
 done for revision 1 (§14); Codex only on the owner's request.
@@ -35,7 +35,7 @@ done for revision 1 (§14); Codex only on the owner's request.
 
 | # | Date | Ruling | Where |
 |---|---|---|---|
-| R1 | 2026-11-21 | Avalanche's EVM (C-Chain, Fuji) and Polkadot's EVMs become chain profiles under the EVM family's rules; Arweave joins as a store of ciphertext only (PqChat messages and images, files embedded in a message or a vault item); `scaas-rpc` gains the profiles and an Arweave reader and uploader under CLI-RPC-0001..0011; attachments join the `pqchat-core` round | [ARCH-POS-0019](../../decisions.md#ARCH-POS-0019) |
+| R1 | 2026-11-21 | Avalanche's EVM (C-Chain, Fuji) and Polkadot's EVMs become chain profiles under the EVM family's rules; Arweave joins as a store of ciphertext only (PqChat messages and images, files embedded in a message or a vault item); `scaas-rpc` gains the profiles and an Arweave reader and uploader under CLI-RPC-0001..0011; attachments join the `pqchat-core` round | [ARCH-POS-0019](../../decisions/ARCH-POS-0019.md) |
 | R2 | 2026-11-21 | **Q1**: wait for C-Chain's Amsterdam fork; a draft Avalanche profile and its `scaas-rpc` part now; a contract within the chain's code size deploys earlier, per contract; Avalanche may serve now as a store path for messages and text, as HCS does on Hedera (a store contract within the chain's limits, in PqChat's store list) | ARCH-POS-0019 Change |
 | R3 | 2026-11-21 | **Q2**: Polkadot Hub first, Moonbeam second | ARCH-POS-0019 Change |
 | R4 | 2026-11-21 | **Q4**: UA-7's `url` gains `ar://<id>` | ARCH-POS-0019 Change |
@@ -52,7 +52,7 @@ explicit parameters, bounded decode, one rule on every chain, no assumption abou
 
 ## 2. Controller calls
 
-Recorded as [ARCH-POS-0020](../../decisions.md#ARCH-POS-0020) (owner: no). Each names where it is applied.
+Recorded as [ARCH-POS-0020](../../decisions/ARCH-POS-0020.md) (owner: no). Each names where it is applied.
 
 | Id | Call | Why | Applied in |
 |---|---|---|---|
@@ -604,7 +604,7 @@ has passed the `ctSha256` check, so a vault never names an object nobody can rea
 action (CLI-PQV-0005). Small attachments still live inline in the 16 KiB item bucket.
 
 Status: **BUILT**, UNAUDITED (owner 2026-11-28, before the pre-freeze tag; branch `pqvault-files`): `pqvault-core` `src/file.rs`,
-rule [CLI-PQV-0019](../../clients/pqvault-core.md#CLI-PQV-0019), controller calls [CLI-PQV-0020](../../decisions.md#CLI-PQV-0020) (the
+rule [CLI-PQV-0019](../../clients/pqvault-core.md#CLI-PQV-0019), controller calls [CLI-PQV-0020](../../decisions/CLI-PQV-0020.md) (the
 file key's usage is `File`, the SDK's). O4 stays: no Arweave message store kind.
 
 ### 7.11 Settlement and re-posting (C11, C16, C20)
@@ -713,7 +713,7 @@ caller's digest's.
 | CLI-UAL-0065 | The file object on Arweave: `ar://`, buckets, read checks | [clients/ua-libraries.md](../../clients/ua-libraries.md#CLI-UAL-0065) | SPECIFIED |
 | CLI-SDK-0021 | `seal_for_arweave`, `upload_file`, `fetch_file`, `open_file`, settlement and re-posts, the free tier and the operator payer | [clients/scaas-sdk.md](../../clients/scaas-sdk.md#CLI-SDK-0021) | SPECIFIED |
 | NODE-SPN-0005 | The Arweave credit payer: a node service, off by default (revision 2) | [node/sponsorship.md](../../node/sponsorship.md#NODE-SPN-0005) | SPECIFIED |
-| ARCH-POS-0020 | This spec's controller calls C1–C23 | [decisions.md](../../decisions.md#ARCH-POS-0020) | current |
+| ARCH-POS-0020 | This spec's controller calls C1–C23 | [decisions.md](../../decisions/ARCH-POS-0020.md) | current |
 
 UA-7 changes applied in its spec with a Change note: §4.2 and P27 gain `chainstore`, the smallest-store bound and (O3) `chainId` in
 the `chain` entry; §6.4.1's `url` gains `ar://`, and for an `ar://` file the padding inside the AEAD (C10). The settled open points'
@@ -741,7 +741,7 @@ killed by a named test). Highlights:
 
 ## 12. Open points
 
-**Settled (owner 2026-11-21, the recommendations; [ARCH-POS-0020](../../decisions.md#ARCH-POS-0020)):** O1 (a) a node service, O2 (a) anonymous with budgets per IP and gateway credential, O3 (a) `chainId` in the `chain` entry and shared-genesis homes refused, O4 (a) no Arweave message store kind now, O5 (a) Turbo alone with the signed bytes kept. Uploads above the 2^16-B bucket go through the node's payer once it is built. The text below keeps the options as asked.
+**Settled (owner 2026-11-21, the recommendations; [ARCH-POS-0020](../../decisions/ARCH-POS-0020.md)):** O1 (a) a node service, O2 (a) anonymous with budgets per IP and gateway credential, O3 (a) `chainId` in the `chain` entry and shared-genesis homes refused, O4 (a) no Arweave message store kind now, O5 (a) Turbo alone with the signed bytes kept. Uploads above the 2^16-B bucket go through the node's payer once it is built. The text below keeps the options as asked.
 
 **What each gated, and the conditions of revision 2** (F21; controller calls C18, C21):
 

@@ -37,7 +37,7 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
    - Each row gets a lead area and the change-specific things to hunt.
    - A row may say `N/A: <reason>`; it is never deleted.
    - Rows 2 (cryptography) and 3 (security) are never N/A for contract code.
-6. **List rulings.** Add the owner rulings not to reopen and the accepted risks, from `docs/decisions.md` (`owner: yes`) and the
+6. **List rulings.** Add the owner rulings not to reopen and the accepted risks, from `docs/decisions/` (indexed in `docs/decisions.md`; `owner: yes`) and the
    spec.
 7. **Dispatch.** One reviewer per area, in parallel. The prompt is one line: "Read `<dir>/BRIEF.md`. Your area is `<X>`. Write
    `<dir>/<reviewer>-<X>.md`." Here `<reviewer>` is the tool in lower case (`fable`, `codex`, `agy`) and `<X>` is the area's

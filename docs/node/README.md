@@ -41,7 +41,7 @@ built code differs from the target.
 
 ## 1. Scope
 
-<a id="scope"></a>The node is **independent of any client system** ([ARCH-POS-0005](../decisions.md#ARCH-POS-0005)): it
+<a id="scope"></a>The node is **independent of any client system** ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md)): it
 keeps every durable fact it relies on in its own store, exposes a job API and an event feed, and never opens a
 connection to an ERP or any other client. A client ERP keeps its own transactional outbox (rows written in the
 business transaction) and is one client among others: it pushes jobs, follows the jobs feed and the events feed,
@@ -72,7 +72,7 @@ Non-goals:
 
 | Out | Why / where it goes |
 |---|---|
-| Node sending a client data (data webhooks, callbacks) | [ARCH-POS-0005](../decisions.md#ARCH-POS-0005). The one exception is the content-free doorbell ping ([NODE-IDX-0009](indexer-feeds.md#NODE-IDX-0009)); the data is read from the feeds. |
+| Node sending a client data (data webhooks, callbacks) | [ARCH-POS-0005](../decisions/ARCH-POS-0005.md). The one exception is the content-free doorbell ping ([NODE-IDX-0009](indexer-feeds.md#NODE-IDX-0009)); the data is read from the feeds. |
 | Two nodes owning jobs of one (client, chain), or HA on a shared database | [NODE-JOB-0006](job-api.md#NODE-JOB-0006), [NODE-STO-0006](store.md#NODE-STO-0006). Failover = restore the store on another host ([limitations](#limitations)). |
 | Uploading lane keys, RPC URLs, database URLs, the master key or OIDC issuers through the admin API | [NODE-STO-0003](store.md#NODE-STO-0003): secrets and dial targets stay in `node.toml`/keystores. The one exception is `mesh_peer.url`. |
 | Opaque-token introspection (RFC 7662), DPoP, mTLS-bound tokens | [NODE-ADM-0002](admin-auth.md#NODE-ADM-0002): JWT access tokens only; follow-up. |

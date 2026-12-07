@@ -2,7 +2,7 @@
 
 # The PQZL verifier in software on Soroban (Protocol 30), and its wasm cost elsewhere (measurement, 2026-12-03)
 
-Owner 2026-12-03: measure whether the PQZ verifier runs on Soroban in software ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018),
+Owner 2026-12-03: measure whether the PQZ verifier runs on Soroban in software ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md),
 maximal support) within the Protocol 30 limits; and report family-independent figures of the verifier's wasm so NEAR, ICP
 and CosmWasm can be estimated without a port. Today [NET-SOR-0026](../networks/soroban.md#NET-SOR-0026) says there is no PQZ
 on Soroban (build state, not a ruling); this note changes no rule. Everything here is instruction counting under a

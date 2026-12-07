@@ -68,8 +68,8 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
 | Polygon PoS (tier 2) | 137 | `polygon` (`amsterdam`; runs the Osaka opcode set today; deploy after its Glamsterdam fork) | POL (~250–300 gwei) | `tag finalized` (milestones, ~3–6 s); `safe` unsupported | seeded `draft` |
 | *Base* (tier 3); Base Sepolia (tier 2) | 8453; 84532 | `base` (`amsterdam`; Azul since 2026-05-28; block 40 M on mainnet: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled there, none on Base Sepolia (120 M), owner 2026-11-22, decisions CLI-SDK-0032; deploy after its Glamsterdam fork) | ETH (~0.005 gwei) + L1 data fee | `l1_batch`: `safe` ~90 s, `finalized` ~16 min | seeded `draft` |
 | Avalanche C-Chain (tier 2); *Fuji* (tier 3) | 43114, 43113 | `avalanche-mainnet`, `avalanche-testnet` (`amsterdam`; Cancun today, no Amsterdam; a single contract earlier under [NET-EVM-0018](#NET-EVM-0018)) | AVAX; a transaction pays at least half its gas limit | `tag finalized` (= `safe`, the settled block, ~5 s) | seeded `draft`, [NET-EVM-0016](#NET-EVM-0016) |
-| *Polkadot Hub*; *Paseo* (tier 3) | 420420419; 420420417 | `polkadot-hub-mainnet`, `polkadot-hub-testnet` (`amsterdam`; REVM, 24,576-B runtime cap; Westend Hub dropped by the owner 2026-11-22, [ARCH-POS-0020](../decisions.md#ARCH-POS-0020)) | DOT; gas folds weight and the storage deposit | `tag finalized` (GRANDPA) | seeded `draft`; `enabled` after [NET-EVM-0019](#NET-EVM-0019)'s probes and the measurement, [NET-EVM-0017](#NET-EVM-0017) |
-| Moonbeam; Moonbase Alpha (tier 2) | 1284; 1287 | `moonbeam-mainnet`, `moonbeam-testnet` (second, after Polkadot Hub; pinned reads not trusted, `pinnedReads: false`, [ARCH-POS-0020](../decisions.md#ARCH-POS-0020)) | GLMR; storage-growth gas | `tag finalized` (relay-finalized) | seeded `draft`; `enabled` after [NET-EVM-0019](#NET-EVM-0019)'s probes, [NET-EVM-0017](#NET-EVM-0017) |
+| *Polkadot Hub*; *Paseo* (tier 3) | 420420419; 420420417 | `polkadot-hub-mainnet`, `polkadot-hub-testnet` (`amsterdam`; REVM, 24,576-B runtime cap; Westend Hub dropped by the owner 2026-11-22, [ARCH-POS-0020](../decisions/ARCH-POS-0020.md)) | DOT; gas folds weight and the storage deposit | `tag finalized` (GRANDPA) | seeded `draft`; `enabled` after [NET-EVM-0019](#NET-EVM-0019)'s probes and the measurement, [NET-EVM-0017](#NET-EVM-0017) |
+| Moonbeam; Moonbase Alpha (tier 2) | 1284; 1287 | `moonbeam-mainnet`, `moonbeam-testnet` (second, after Polkadot Hub; pinned reads not trusted, `pinnedReads: false`, [ARCH-POS-0020](../decisions/ARCH-POS-0020.md)) | GLMR; storage-growth gas | `tag finalized` (relay-finalized) | seeded `draft`; `enabled` after [NET-EVM-0019](#NET-EVM-0019)'s probes, [NET-EVM-0017](#NET-EVM-0017) |
 | Ethereum mainnet (tier 2); **Sepolia** (tier 1) | 1; 11155111 | `ethereum-mainnet`, `ethereum-testnet` (`amsterdam`; mainnet `osaka` today, Sepolia at Amsterdam since its fork: runtime 65,536 B created and 65,537 B refused, init 131,072 B accepted and 131,073 B refused; no contract in `src/` above them, the size study `docs/research/2026-11-22-evm-size-64k.md`, decisions CLI-SDK-0032 (3)) | ETH, type 2 | `tag finalized` (gap 61–95 blocks, ~13–19 min, one sample) | seeded `draft` (SDK plan T40; probes H1–H8 first sample 2026-11-22) |
 | *OP Mainnet*; *OP Sepolia* (tier 3) | 10; 11155420 | `op-mainnet`, `op-testnet` (`amsterdam`; `osaka` today, block 40 M; `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled, owner 2026-11-22) | ETH, type 2 + L1 data fee (`l1_fee = "op-stack"`) | `tag finalized` (gap 523–654 blocks, ~19–22 min) | seeded `draft` |
 | *Arbitrum One*; *Arbitrum Sepolia* (tier 3) | 42161; 421614 | `arbitrum-mainnet`, `arbitrum-testnet` (`amsterdam`; `osaka` today; a transaction at most 32,000,000 gas, ArbGasInfo; the header's 2^50 is no block cap; `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled, owner 2026-11-22) | ETH, type 2; the L1 component inside `eth_estimateGas` | `tag finalized` (gap ~3,200 blocks, ~15–18 min) | seeded `draft` |
@@ -108,8 +108,8 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
   `enabled` follows the same operator gate as Gnosis (measured finality p99 over 7 days, RPC quorum, a passing deployment).
 
 - <a id="NET-EVM-0016"></a>**NET-EVM-0016** — **Avalanche C-Chain (43114) and Fuji (43113) are seeded `draft` chain profiles; their
-  lanes and readers follow the chain's facts after Helicon** (owner 2026-11-21, [ARCH-POS-0019](../decisions.md#ARCH-POS-0019)
-  Q1; the facts and lane rules controller calls of [ARCH-POS-0020](../decisions.md#ARCH-POS-0020), owner: no; SPECIFIED, design in the
+  lanes and readers follow the chain's facts after Helicon** (owner 2026-11-21, [ARCH-POS-0019](../decisions/ARCH-POS-0019.md)
+  Q1; the facts and lane rules controller calls of [ARCH-POS-0020](../decisions/ARCH-POS-0020.md), owner: no; SPECIFIED, design in the
   [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part A). Both share the genesis `0x31ced5b9…a96b` and are told apart by the chain id
   ([NET-ALL-0025](README.md#NET-ALL-0025)). The EVM is Cancun (`libevm`) with P-256 at `0x100`; no EIP-2537, EIP-7702, EIP-7825,
   EIP-7954 or EIP-8037; runtime code is capped at 24,576 B and init code at 49,152 B. Finality is `tag finalized` (`finalized` =
@@ -130,11 +130,11 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
   Hub's gas folds `ref_time`, `proof_size` and the storage deposit into one figure with no Ethereum equivalent, so every line
   priced in Ethereum gas is measured again on Paseo, and the chain profile's `max_tx_gas` (Hub gas units) is the gas cap
   [CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005) and the node use there; an op that does not fit goes to the owner with
-  numbers ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)). The storage deposit is part of the gas fee: nothing SCaaS writes there is
+  numbers ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The storage deposit is part of the gas fee: nothing SCaaS writes there is
   ever cleared, so it is never refunded, and a lane's balance alert adds the existential deposit. Moonbeam (Frontier, Ethereum
   gas, EIP-2537 and P-256 present) follows with the same probes and a Moonbase check.
 - <a id="NET-EVM-0019"></a>**NET-EVM-0019** — **Every EVM chain profile passes one probe set before `enabled`: block 0, reads by hash,
-  head stability and finality** (controller call of 2026-11-21, [ARCH-POS-0020](../decisions.md#ARCH-POS-0020) C19, owner: no;
+  head stability and finality** (controller call of 2026-11-21, [ARCH-POS-0020](../decisions/ARCH-POS-0020.md) C19, owner: no;
   one rule on every chain, never a rule for one chain kind; SPECIFIED, the
   [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §6.2). Public reads, no spend, from at least two independent
   RPC providers: **H1** `eth_getBlockByNumber("0x0").hash` equal on both and unchanged over 7 days
@@ -171,7 +171,7 @@ is always the hard value. Gas is never assumed: Zether-sized transactions do not
 client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464` as a fixed
 constant), from which its one word `chain_uid` `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19` is
 derived ([NET-ALL-0022](README.md#NET-ALL-0022)), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
-2026-11-26 ([NET-EVM-0021](../decisions.md#NET-EVM-0021)): the SCaaS testnet is 22779 and the future SCaaS mainnet 22777
+2026-11-26 ([NET-EVM-0021](../decisions/NET-EVM-0021.md)): the SCaaS testnet is 22779 and the future SCaaS mainnet 22777
 (`0x58f9`, `scaas-mainnet`); the name `scaas-testnet` is owner ruling 2026-10-31. Status: the repository is SPECIFIED for
 22779 (chainspec, tools, chain profiles, vectors); the chain moves at the reset before the pre-freeze tag, a new genesis
 ([RUNBOOK](../../pqz-core/nethermind/chain/RUNBOOK.md) "Chain id 22779"). Until then the live chain answers chain id
@@ -202,7 +202,7 @@ Parameters:
 |---|---|
 | Client | Nethermind 2.2.0 |
 | Consensus | Clique PoA, one signer, `period` 5 s, `epoch` 30000 |
-| Forks | live through Fusaka + BPO2, and Amsterdam from block 1 on Nethermind 2.2.0 ([NET-EVM-0006](#NET-EVM-0006)); at the next reset (prepared, not executed; the controller's) Amsterdam from block 1 with EIP-7954 left out (NET-EVM-0006's Change, [CTR-GOV-0019](../decisions.md#ctr-gov-0019--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)); Fusaka: EIP-2537 (BLS12-381), EIP-7951 P-256 at `0x100`, EIP-7825 per-transaction gas cap 16,777,216, EIP-7623, EIP-7934 |
+| Forks | live through Fusaka + BPO2, and Amsterdam from block 1 on Nethermind 2.2.0 ([NET-EVM-0006](#NET-EVM-0006)); at the next reset (prepared, not executed; the controller's) Amsterdam from block 1 with EIP-7954 left out (NET-EVM-0006's Change, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)); Fusaka: EIP-2537 (BLS12-381), EIP-7951 P-256 at `0x100`, EIP-7825 per-transaction gas cap 16,777,216, EIP-7623, EIP-7934 |
 | Base fee | 0 (gas free; `MinGasPrice` 0) |
 | Contract code size | 64 KiB (`maxCodeSize` `0x10000`, `maxCodeSizeTransition` 6432) since 2026-10-11, owner, ahead of Glamsterdam (cf. EIP-7954); 24,576 before. Probed at block 6434: 65,536 B code deploys (13.27 M gas), 65,537 B is refused, a 50,005 B init code is accepted (the init-code limit follows `maxCodeSize`). Public chains keep 24,576. **Since reset 1 (2026-11-04, executed:** `pqz-core/nethermind/chain/RUNBOOK.md` "Code size 128 KiB on the SCaaS testnet: reset 1", `patch-chainspec.py --testnet-reset`; governance T16): `maxCodeSize` `0x20000` (131,072 B) with EIP-7954 left out, since with EIP-7954 active the limit is 65,536 B whatever `maxCodeSize` says. Measured on throwaway copies (`pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`, arms C and D; governance T0 `687afdb3`, T0b `dc14ebbe`): 131,072 B deploys, 131,073 B is refused; the init code limit is 262,144 B (2 × `maxCodeSize`), and about 261,768 B is the largest init that fits under the calldata floor [est.]; the largest `.init` row of `size-baseline/` is 74,825 B (`WrappedPqzToken`) |
 | Block gas limit | 200,000,000 from genesis (`0xbebc200`, reset 2026-10-22, owner; `TargetBlockGasLimit` 200 M); 16,777,216 before. Per tx: regular gas ≤ 2^24 (EIP-7825), node `max_gas_per_tx` 64 M (owner 2026-10-22) |
@@ -333,7 +333,7 @@ siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, 
 <a id="NET-EVM-0014"></a>**NET-EVM-0014** — **Only test networks get the `RescueVault` in the genesis `alloc`; mainnet 22777
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
-`RescueVault` ([CTR-GOV-0025](../decisions.md#CTR-GOV-0025)) at `RescueLib.SCAAS_DEV_RESCUE`
+`RescueVault` ([CTR-GOV-0025](../decisions/CTR-GOV-0025.md)) at `RescueLib.SCAAS_DEV_RESCUE`
 `0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` still carries `0xf687…0e73` until the next reset, the owner's call): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
@@ -370,7 +370,7 @@ EIP-7976 calldata floor, EIP-2780 intrinsic), each re-pin names its EIP in the t
 state gas) exceeds 2^24, up to about 115.7 M simulated for the largest implementation deploy (`WRAPPED_PQZ`, 121.4 M at × 1.05, table below), so the SCaaS testnet runs a 200 M block gas limit
 (genesis `gasLimit` `0xbebc200`, reset 2026-10-22; `TargetBlockGasLimit` 200,000,000).
 
-**Change (owner 2026-11-03, [CTR-GOV-0019](../decisions.md#ctr-gov-0019--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)):** the SCaaS testnet runs every Amsterdam EIP but EIP-7954, by removing `eip7954TransitionTimestamp` from its chainspec, because with EIP-7954 active the code limit is 65,536 B whatever `maxCodeSize` says (`pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`). `maxCodeSize` is `0x20000` (131,072 B); the init code limit is then 262,144 B, measured. The SCaaS mainnet (22777) stays the owner's at launch. Every other chain keeps the rule above. Status: **BUILT, executed 2026-11-04** (SCaaS testnet reset 1, owner's go; `patch-chainspec.py --testnet-reset`, governance T16 `52ef7d22`, `55a97e0e`, refusing every chain but the SCaaS testnet): image `2.2.0-pqz7`, genesis unchanged `0xf1f491ab…3164`; 65,537 B and 119,800 B deploy at a 200 M block, `WrappedPqzToken` (72,160 B) is deployed; `pqz-core/nethermind/chain/RUNBOOK.md` "Code size 128 KiB on the SCaaS testnet: reset 1", `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt`.
+**Change (owner 2026-11-03, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)):** the SCaaS testnet runs every Amsterdam EIP but EIP-7954, by removing `eip7954TransitionTimestamp` from its chainspec, because with EIP-7954 active the code limit is 65,536 B whatever `maxCodeSize` says (`pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`). `maxCodeSize` is `0x20000` (131,072 B); the init code limit is then 262,144 B, measured. The SCaaS mainnet (22777) stays the owner's at launch. Every other chain keeps the rule above. Status: **BUILT, executed 2026-11-04** (SCaaS testnet reset 1, owner's go; `patch-chainspec.py --testnet-reset`, governance T16 `52ef7d22`, `55a97e0e`, refusing every chain but the SCaaS testnet): image `2.2.0-pqz7`, genesis unchanged `0xf1f491ab…3164`; 65,537 B and 119,800 B deploy at a 200 M block, `WrappedPqzToken` (72,160 B) is deployed; `pqz-core/nethermind/chain/RUNBOOK.md` "Code size 128 KiB on the SCaaS testnet: reset 1", `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt`.
 
 **Change (owner 2026-11-30; SPECIFIED):** every EVM chain that runs these contracts has EIP-2537 (the BLS12-381
 precompiles `0x0b`–`0x11`), on top of the Glamsterdam rule above and for a contract deployed under [NET-EVM-0018](#NET-EVM-0018)
@@ -383,13 +383,13 @@ target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
 **Change (owner 2026-12-05; SPECIFIED):** every EVM chain that runs these contracts has the standard precompiles `0x01`–`0x08` (`ecrecover`,
 SHA-256, RIPEMD-160, identity, MODEXP, bn254 add, mul and pairing), which the required Glamsterdam fork carries, as
 well as EIP-2537; a chain without them is not a deployment target, and no software path is built for them
-([ARCH-POS-0018](../decisions.md#ARCH-POS-0018) is met by the requirement, as for EIP-2537). P256VERIFY (`0x100`) stays optional: a
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md) is met by the requirement, as for EIP-2537). P256VERIFY (`0x100`) stays optional: a
 software verifier exists. The deploy probes (`bn254G2` and the BLS12-381 probe of `script/UAPrecompileProbe.sol`) stay
 as safety checks.
 
 <a id="NET-EVM-0018"></a>**NET-EVM-0018** — **On a chain without the Amsterdam fork a contract deploys only when its `amsterdam`
 build fits that chain** (owner 2026-11-21, ARCH-POS-0019 Q1, per contract; the five conditions a controller call of
-[ARCH-POS-0020](../decisions.md#ARCH-POS-0020) C5, revised after the review; the five checks **BUILT** on branch `chains-arweave`
+[ARCH-POS-0020](../decisions/ARCH-POS-0020.md) C5, revised after the review; the five checks **BUILT** on branch `chains-arweave`
 (plan T4: `smartcontracts/evm/script/forkcheck.py`, its test `script/test_forkcheck.py`, the fixtures `test/forkcheck/`, the gate
 step `forkcheck`; their application to `PqChatStore` is SPECIFIED, plan T6). NET-EVM-0006 is unchanged: one compile
 target, `amsterdam`. The deploy script checks before it sends: (1) the runtime and init code are within the chain's caps; (2)
@@ -405,7 +405,7 @@ control is green is void; gas figures at that fork are recorded and never compar
 precompile the contract calls, declared per contract in the release data, answers a known-answer `eth_call` on the chain at
 deploy time. Before a mainnet deploy, the chain's testnet runs a real round trip of the contract (`anvil` is not the chain's
 client). A contract that fails (3) or (5) waits and goes to the owner: a build for an older fork changes NET-EVM-0006, and a missing
-precompile means [ARCH-POS-0018](../decisions.md#ARCH-POS-0018)'s software path, never a disabled kind. A whole
+precompile means [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)'s software path, never a disabled kind. A whole
 SCaaS set still waits for the chain's Amsterdam fork. Design: the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §4.5.
 How it is built (controller calls, ARCH-POS-0020 Change of T4): a chain profile states its fork and caps in
 `smartcontracts/evm/src/chains/<key>/chain-profile.json` (`evmFork`, `codeSizeLimit`, `initCodeSizeLimit`, `txGasCap` (null: none) and
@@ -503,7 +503,7 @@ seconds; owner ruling 2026-10-20: every mainnet — any chain outside `DeployBas
 dev chains, so 22777, Hedera 295 and an unknown chain too — defaults to and may not go below 3 days; the SCaaS testnet defaults to 10
 minutes, the other listed test / dev chains to 0; at most 30 days, the factory's `MAX_NOTICE_PERIOD`; `DEMO_SUPPLY`
 needs 0), first the `GovernanceRouter` (CREATE2, after the UA registry and before every release, JSON `governance_router`;
-every release's `Env.govRouter` names it, [CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder)), and, when
+every release's `Env.govRouter` names it, [CTR-GOV-0015](../decisions/CTR-GOV-0015.md)), and, when
 the deployer is the factory's first admin (`REGISTRAR`, default the deployer), publishes env 1 of `NORMAL` and of the DEX (the factory, `chain_uid`, the UA registry, the
 `SmartKeyAccount` implementation, Hedera, the linked libraries with their code hashes) and has the factory deploy
 (plan 5g-Z2, [CTR-TOK-0003](../contracts/token-wrappers.md#release-env)) `NormalToken` as
@@ -530,7 +530,7 @@ It writes
 `deployments/<key>.json` ([NET-EVM-0013](#NET-EVM-0013): its header first; `token_factory`, `implementation_normal`, `implementation_wrapped` (with `DEPLOY_WRAPPED`), `dex_implementation`, `ua_registry`, `governance_router`, `chain_uid`, `smart_key_account_factory`,
 `smart_key_account_implementation`, `demo_token`, `demo_token_2`; `factory`, `implementation`, `dex`, `scaas_dex` are gone with v1),
 which seeds the client and the node configuration. forge writes it during the simulation, before the broadcast; `deploy.sh` puts the previous file back (or removes the new one) when the broadcast fails.
-**Deploy order and the factory admin ([CTR-GOV-0023](../decisions.md#ctr-gov-0023--one-admin-per-contract-a-ua-named-admin-on-every-contract), NET-EVM-0005). BUILT (T10).**
+**Deploy order and the factory admin ([CTR-GOV-0023](../decisions/CTR-GOV-0023.md), NET-EVM-0005). BUILT (T10).**
 `SmartKeyAccountFactory` → the relay pair (`RelayFeeRouter` and its executor) under the constant `RELAY_SALT =
 keccak256("scaas.deploy.v1")`, reused when its code is there (one address on every chain and stack; `DEPLOY_SALT` moves only
 the rest) → the UA registry → the router → `ComplianceRegistry(COMPLIANCE_ADMIN, router, chainUid)` with `DEPLOY_REGULATED`
@@ -732,7 +732,7 @@ plus a voluntary migration.
 - **`txGasCap`, probed.** Every `UARegistry` (generation 1 included) takes the chain's per-transaction gas cap as a constructor
   argument (`TX_GAS_CAP`, required, no default; 0 refused by name). `deploy.sh evm` runs `script/tx_gas_cap.py` first: `eth_call`
   of a cheap call at `2^24` and `2^24 + 1` gas through the chain's node list (`TX_CAP_NODES`, default the RPC) under strict
-  majority ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)), then, where `2^24 + 1` is accepted, a binary search up to the block gas
+  majority ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)), then, where `2^24 + 1` is accepted, a binary search up to the block gas
   limit; the rows and the nodes' client versions (never a URL) go to the book. No cap found below the block gas limit (a chain
   without EIP-7825) refuses `GEN_TX_CAP_UNKNOWN` until the owner sets `tx_gas_cap` in the book (`--owner-set`); a book value the
   probe contradicts refuses `GEN_TX_CAP_MISMATCH`. Nothing assumes 2^24; a chain that raises its cap later keeps the old bound
@@ -807,7 +807,7 @@ binaries.soliditylang.org, never Blockscout's hosted service) backs the backend,
 every contract on the chain is verified by the step of [NET-EVM-0012](#NET-EVM-0012), `sh script/onchain/verify.sh
 scaas-testnet` (this Blockscout's API `http://127.0.0.1:8548/api` and the RPC `http://127.0.0.1:8545`, both on the host's
 loopback: the earlier LAN address is gone; the whole-chain scan on; the older per-broadcast `verify-blockscout.sh` stays);
-a contract whose linked libraries must show on the explorer ([ARCH-POS-0029](../decisions.md#ARCH-POS-0029); `VERIFY_LIBRARIES`,
+a contract whose linked libraries must show on the explorer ([ARCH-POS-0029](../decisions/ARCH-POS-0029.md); `VERIFY_LIBRARIES`,
 default `PqChat`, owner 2026-11-28) is verified with `--libraries <source>:<name>:<address>` (`vcheck.py` reads each
 address from the deployed code at the artifact's link offset; `verify-blockscout.sh` from the broadcast), and its row
 passes only when Blockscout lists every one of them in the contract's `external_libraries`. With `bytecode_hash = "none"`

@@ -1,0 +1,8 @@
+### CLI-SGN-0053 — A Polkadot account is the bare mnemonic under `substrate-bip39`, as polkadot.js; junctions optional per account
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/signers-clientkeys.md#CLI-SGN-0053 · superseded-by: —
+
+**Rule.** (Summary; normative [signers-clientkeys.md](../clients/signers-clientkeys.md#CLI-SGN-0053).) Mini-secret = the first 32 bytes of PBKDF2-HMAC-SHA512 over the BIP-39 entropy, salt `"mnemonic"` ‖ the passphrase as given, 2048 rounds; schnorrkel `Ed25519` expansion; the bare mnemonic is the account; hard and soft junctions as `sp-core`, with a bounded grammar and one spelling per key; SS58 with a prefix per chain.
+**Status.** BUILT: clientkeys T3 `ca2fa2e3b`; `ua-rs` T8a `1fd30d957`, T8b `940e9b876`. UNAUDITED.
+**Why.** Owner rulings of 2026-11-17: sr25519 with `substrate-bip39` like polkadot.js in every backend of the app, the bare mnemonic as the account and junctions an optional setting. The passphrase is taken as given because `substrate-bip39` and polkadot.js do not normalize it. Controller clause (CLI-UAL-0063): the junction grammar and its bounds, which refuse the forms the two reference tools read differently (`0x…`, `+n`, numbers past `u64`) and the second spelling of one number (`//007`).
+**Cost if wrong.** A non-ASCII passphrase typed in another Unicode form opens another Polkadot account; a junction read differently by two tools gives two accounts.
+**Source.** TODO 8c (3); owner 2026-11-17: Polkadot as proposal (b); junctions as proposed; [native spec](../superpowers/specs/2026-11-17-ua-rs-native.md) §7; Fable review `20261117-11-fable-fable-high-spec.md` (F1–F24, kept outside the repository; spec §18) F8.

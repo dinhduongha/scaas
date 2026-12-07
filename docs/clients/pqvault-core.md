@@ -9,7 +9,7 @@ The protocol it implements is normative elsewhere: the contract [pqvault.md](../
 [`2026-11-17-pqvault.md`](../superpowers/specs/2026-11-17-pqvault.md) (its §6 cryptography, §6.8 the item plaintext and the
 secret table, §7 the crate, §8 the app-facing API); this page holds what the crate adds and the rules every PqVault client
 follows. Status: **BUILT** in `clients/pqvault-core` (plan V10, V10e; the owner rulings of 2026-11-27 for the UI,
-[CLI-PQV-0016](../decisions.md#CLI-PQV-0016) H1–H3 and [CLI-SDK-0036](../decisions.md#CLI-SDK-0036), on branch `pqvault-ui-rules`),
+[CLI-PQV-0016](../decisions/CLI-PQV-0016.md) H1–H3 and [CLI-SDK-0036](../decisions/CLI-SDK-0036.md), on branch `pqvault-ui-rules`),
 except where a section says otherwise. UNAUDITED: test data only ([CLI-PQV-0008](#CLI-PQV-0008)).
 
 **Contents**
@@ -60,7 +60,7 @@ the payer, returns `Prepared<R>` (the wraps in it) and is signed and called by `
 ## 3. Items and the secret table
 
 Status: **BUILT** (`src/item.rs`; `tests/vectors.rs`), except the TOTP code (H4), `ItemSummary` and `reveal` / `copy` as
-calls, **SPECIFIED** ([CLI-PQV-0016](../decisions.md#CLI-PQV-0016) H4 to H10).
+calls, **SPECIFIED** ([CLI-PQV-0016](../decisions/CLI-PQV-0016.md) H4 to H10).
 
 An `Item` is `{ ty, fields, history }`: each field a `Field` of the kind one table gives it, `Plain(value)`,
 `Secret(SecretBytes)` (a text), `Custom([...])` (the custom fields, each declaring itself secret) or `Opaque(bytes)` (a
@@ -72,7 +72,7 @@ and in `item::TABLE`, the one place every front-end reads them from. A draft is 
 before anything is built. What the reader keeps (an unknown field, a table field in a shape this client does not know, a
 `null`, a history of another shape) is written back as it was, itself canonical JSON. The merge compares values by their
 canonical JSON and retypes every value by the merged item's table; a tombstone against an edit keeps the edit
-([CLI-PQV-0017](../decisions.md#CLI-PQV-0017)). A reader opens at most 64 secrets per item. The
+([CLI-PQV-0017](../decisions/CLI-PQV-0017.md)). A reader opens at most 64 secrets per item. The
 canonical JSON is written into a zeroizing buffer of 16,384 B that never reallocates and read from the decrypted plaintext's
 secret buffer in place (a secret's text goes into its `SecretBytes` without a `String` between); `Debug` prints counts
 only. The stored bytes are unchanged: `smartcontracts/vectors/pqvault/items.json`'s plaintexts are read and written
@@ -101,7 +101,7 @@ fresh quote and asks a second confirm, and nothing is sent without one** (owner 
 `Confirmed::within_review()` decides it in `pqvault-core` (`Confirmed.reviewed` holds the quote the user saw): `true`
 sends on the first confirm; `false` (a higher cost, another payer, no payer named, an unquoted review, a failed call, a
 figure that does not parse) asks the second. Tests `tests/devices.rs`
-`a_fresh_quote_within_the_review_needs_no_second_confirm`. The rule is [CLI-SDK-0036](../decisions.md#CLI-SDK-0036); the SDK's side is
+`a_fresh_quote_within_the_review_needs_no_second_confirm`. The rule is [CLI-SDK-0036](../decisions/CLI-SDK-0036.md); the SDK's side is
 [scaas-sdk.md](scaas-sdk.md) ("Sign after confirm").
 
 <a id="CLI-PQV-0019"></a>**CLI-PQV-0019** — **A `file` item's file lives on Arweave; the item naming it is signed only after one
@@ -129,14 +129,14 @@ item. Tests `tests/devices.rs` `a_file_item_is_signed_only_after_its_object_was_
 gateway), `tests/e2e.rs` `file_item_on_arweave` (anvil, an in-process bundler and gateway: the SDK's Arweave test path,
 `scaas-sdk/tests/common/fake_http.rs`; then a rekey and an edit, a delete and a rename kept by `resolve`), `tests/vectors.rs`
 (row `personal1/ui-4`, its file opened under its key by every reader; `a_file_items_bounds`). The calls the code made are
-[CLI-PQV-0020](../decisions.md#CLI-PQV-0020).
+[CLI-PQV-0020](../decisions/CLI-PQV-0020.md).
 
 ## 5. Stores
 
 Status: the crate holds **no store** (BUILT): a vault's state is read whole from the contract's views each time
 ([CLI-PQV-0011](#CLI-PQV-0011)), the epoch keys live as SDK handles in `Unlocked` until `lock`, and the highest version and epoch
 seen this session sit in memory (the rollback check). **SPECIFIED**: offline reads from a cache of verified records and
-ciphertexts inside the profile's sealed store, no offline writes ([CLI-PQV-0016](../decisions.md#CLI-PQV-0016) H9); the local
+ciphertexts inside the profile's sealed store, no offline writes ([CLI-PQV-0016](../decisions/CLI-PQV-0016.md) H9); the local
 search index in memory or the device's encrypted store, dropped at the lock (spec §7 "Local index").
 
 ## 6. Vectors and tests
@@ -158,19 +158,19 @@ first seven state owner rulings, CLI-PQV-0004 and CLI-PQV-0008 to CLI-PQV-0012 c
 <a id="CLI-PQV-0001"></a>**CLI-PQV-0001** — **`pqvault-core`, a Rust crate of its own, builds, encrypts, opens and merges vault
 records as an app core above `scaas-sdk`: it depends on the SDK, the SDK holds no PqVault logic beyond its two signing calls
 `sign_pqvault_record` / `verify_pqvault_record` (all vault logic stays in `pqvault-core`; owner 2026-11-22,
-[CLI-PQV-0013](../decisions.md#CLI-PQV-0013)), and every signature,
+[CLI-PQV-0013](../decisions/CLI-PQV-0013.md)), and every signature,
 KEM, KDF and AEAD still runs in `ua-rs`, reached through the SDK ([CLI-UAL-0001](ua-libraries.md#CLI-UAL-0001)); scaas-app links it in its one
 Rust library `app-core-rust` with the feature `pqvault` (which implies `scaas`; scaas-app's contract section 12)** (owner
 2026-11-17, N2: the dependency reversed, which replaced V11's SDK module `pqvault` the same day). BUILT, UNAUDITED
-(plan V10, V10e: `clients/pqvault-core`; its controller calls [CLI-PQV-0014](../decisions.md#CLI-PQV-0014)): the records, ids
+(plan V10, V10e: `clients/pqvault-core`; its controller calls [CLI-PQV-0014](../decisions/CLI-PQV-0014.md)): the records, ids
 and typed data of both modes, the key schedule on the SDK's handles, the state read from the views alone and the signature
 chain of spec §6.9 verified before an unlock, unlock with the unopenable-epoch and history rules, rekey, leave, remove with
 the affected list, items, edits, merge, batches sized by the chain's limits, recovery from the index vault and the scan,
 the replica check, the migration plan; `tests/vectors.rs` reproduces `smartcontracts/vectors/pqvault/`, `tests/e2e.rs`
 runs the real client on a local `anvil`, a KEM key rotation and an `msig` admin with a native member in both modes included
-(owner 2026-11-22, [CLI-PQV-0015](../decisions.md#CLI-PQV-0015)); the generated passphrase is 6 BIP-39 words drawn in `ua-rs`,
+(owner 2026-11-22, [CLI-PQV-0015](../decisions/CLI-PQV-0015.md)); the generated passphrase is 6 BIP-39 words drawn in `ua-rs`,
 the share box is found among the unlocked vaults; every write built for the review and signed only on the confirm
-([CLI-SDK-0036](../decisions.md#CLI-SDK-0036)), items typed by one secret table ([CLI-PQV-0016](../decisions.md#CLI-PQV-0016) H1–H3).
+([CLI-SDK-0036](../decisions/CLI-SDK-0036.md)), items typed by one secret table ([CLI-PQV-0016](../decisions/CLI-PQV-0016.md) H1–H3).
 Not built yet: the members' kind flags, the migration's run; reads spread
 over the node list (a `scaas-rpc` / SDK follow-up) and the biometric `P_k` (CLI-PQV-0007, scaas-app's) are not this crate's. The SDK's `vault` stays the seed vault; `pqvault-core`'s
 calls are the spec's [§8](../superpowers/specs/2026-11-17-pqvault.md#8-the-app-facing-api-of-pqvault-core).
@@ -197,7 +197,7 @@ a log, crash report, notification, URL or error** (controller call, owner may ov
 depends on whether a version or a passphrase check opened; it reads through an RPC list keeping the highest version seen per
 item; it tells its user that a removed member keeps what it read (and lists the secrets to change) and that a deleted
 item's bytes stay; files go off chain with their key and hashes inside an item, fetched only on the user's action** (owner
-2026-11-17, V5, V7; [ARCH-POS-0013](../decisions.md#ARCH-POS-0013), [ARCH-POS-0015](../decisions.md#ARCH-POS-0015)). SPECIFIED.
+2026-11-17, V5, V7; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md), [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). SPECIFIED.
 
 <a id="CLI-PQV-0006"></a>**CLI-PQV-0006** — **Only a PQ-rooted 24-word (256-bit) seed owns a vault: `pqvault-core` refuses (from the
 seed set's `class` and warnings the SDK reports from its authenticated index), with `SeedNotPqRooted` and before any other work, a classical-rooted seed set (the EOA-signature root, the
@@ -244,7 +244,7 @@ without `prev`; a downgrade is accepted only from a verified admin record; Argon
 set pinned after a measured run; a generated passphrase offered (6 BIP-39 words, owner 2026-11-22), a user-chosen one at least 16 characters with a
 strength meter, nothing more enforced; a shared vault's passphrase never equal to the user's personal one** (controller
 call, owner may override). SPECIFIED. The generated passphrase is 6 BIP-39 English words (about 66 bits) drawn in `ua-rs`
-(owner 2026-11-22, [CLI-PQV-0015](../decisions.md#CLI-PQV-0015)); BUILT. Design: [spec §6.5](../superpowers/specs/2026-11-17-pqvault.md#65-the-vault-passphrase-p2).
+(owner 2026-11-22, [CLI-PQV-0015](../decisions/CLI-PQV-0015.md)); BUILT. Design: [spec §6.5](../superpowers/specs/2026-11-17-pqvault.md#65-the-vault-passphrase-p2).
 
 <a id="CLI-PQV-0012"></a>**CLI-PQV-0012** — **`pqvault-core` holds key handles only and signs only under PqVault's app purpose:
 the KEM-unwrapped epoch key, the passphrase output, the effective key and every key derived from them stay in `ua-rs`
@@ -255,7 +255,7 @@ key (earlier and file keys are sealed); it signs its records only through the SD
 PqVault's structs only), while the SDK's generic app signing call refuses every SCaaS purpose (PqVault's `P_V` included) and
 every SCaaS contract's or the registry's domain by name (PqVault's included); if either cannot be met, the task stops and the
 owner decides** (coordinator conditions, controller calls, owner may override; the dedicated path is the owner's ruling of
-2026-11-22, [CLI-PQV-0013](../decisions.md#CLI-PQV-0013), BUILT, UNAUDITED). App scoping avoids
+2026-11-22, [CLI-PQV-0013](../decisions/CLI-PQV-0013.md), BUILT, UNAUDITED). App scoping avoids
 collisions among the cores an app links; it does not isolate: an app holding the user's unlocked seed set acts for that UA
 in every app namespace, PqVault's included, so only reviewed app cores are linked. SPECIFIED. Design: the spec's
 [§7](../superpowers/specs/2026-11-17-pqvault.md#7-pqvault-core).
@@ -274,7 +274,7 @@ home's when its signature equals the home's with the `msig` version tags strippe
 the replica registry's current version, every other byte the home's). Controller calls 2026-11-26, BUILT in `pqvault-core`
 `vault.rs`, `tests/exits.rs`, UNAUDITED.
 
-**The PqVault UI** (owner 2026-11-27; [CLI-PQV-0016](../decisions.md#CLI-PQV-0016)): the redacting item
+**The PqVault UI** (owner 2026-11-27; [CLI-PQV-0016](../decisions/CLI-PQV-0016.md)): the redacting item
 layer lives in `pqvault-core` (fields typed `Plain`, `Secret(SecretBytes)`, `Custom` or `Opaque`, the canonical JSON in
 zeroizing buffers; BUILT, UNAUDITED: `item.rs`), with the `card` and `identity` fields and the secret table per type pinned
 there and in [spec §6.8](../superpowers/specs/2026-11-17-pqvault.md#68-the-item-plaintext) (BUILT); a note's body plain by default
@@ -283,8 +283,8 @@ with a per-item "hide body" (`hideBody`, BUILT); custom fields declaring themsel
 user's action over the user's own latest versions, padded k-anonymity; "decide later" writes nothing; autofill after v1 (Android
 in-process first, then the extension on the user's action, iOS later); no passkeys in vaults; offline reads from the profile's
 sealed cache, no offline writes; the web build and the extension after the core runs on wasm32 and after the native front-ends.
-Every record is signed only after the user's confirm ([CLI-SDK-0036](../decisions.md#CLI-SDK-0036); BUILT in `pqvault-core`,
+Every record is signed only after the user's confirm ([CLI-SDK-0036](../decisions/CLI-SDK-0036.md); BUILT in `pqvault-core`,
 UNAUDITED: every write a `Prepared` with the SDK's quote before the signature, `PqVault::confirm` its one signing call).
 
-The rules [CLI-PQV-0013](../decisions.md#CLI-PQV-0013) to [CLI-PQV-0016](../decisions.md#CLI-PQV-0016) are owner rulings and
+The rules [CLI-PQV-0013](../decisions/CLI-PQV-0013.md) to [CLI-PQV-0016](../decisions/CLI-PQV-0016.md) are owner rulings and
 controller calls recorded in `decisions.md`; the paragraphs above link them where they apply.

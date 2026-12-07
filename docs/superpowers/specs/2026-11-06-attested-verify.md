@@ -48,8 +48,8 @@ spend), [CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014) (discl
 [CTR-UA-0007](../../contracts/accounts.md#CTR-UA-0007) (portable PoP), [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023) (verify caps,
 the 66 % rule), [CTR-UA-0039](../../contracts/accounts.md#CTR-UA-0039) (`mldsa87` only with a precompile),
 [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030) (one signed entry per operation),
-[CTR-MTX-0029](../../decisions.md#ctr-mtx-0029--every-parameter-is-explicit) (explicit parameters),
-[CTR-GOV-0010](../../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused) (bit bands); the
+[CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit parameters),
+[CTR-GOV-0010](../../decisions/CTR-GOV-0010.md) (bit bands); the
 regulated-kinds spec [2026-11-05-regulated-kinds.md](2026-11-05-regulated-kinds.md) (FREEZE / PAUSE, RK-2's pending, §6.2's size
 method); the 3e spec [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) (Q9: the factory's `noticePeriod()`; O18: the
 64,512 B stop line, reduce, never `_above64KiB`).

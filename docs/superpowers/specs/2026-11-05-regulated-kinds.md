@@ -8,16 +8,16 @@ CTR-AS-0020…CTR-AS-0030 (T19). The section tags below are the design's. Work o
 governance or voting token. The reviews: [Fable](../../research/regulated-kinds-fable-review.md) (0 P0, 5 P1, 14 P2, 18 P3),
 [Codex](../../research/regulated-kinds-codex-review.md) (2 high, 4 medium, 1 low); every finding's outcome is in §15.
 
-**Rules this spec applies, not reopens:** [CTR-GOV-0003](../../decisions.md#ctr-gov-0003--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)
-(one regulated implementation per kind, never per feature), [CTR-GOV-0011](../../decisions.md#ctr-gov-0011--0-on-a-plain-transfer-means-no-new-read)
-("+0" = no new read), [CTR-GOV-0013](../../decisions.md#ctr-gov-0013--moderate-only-on-public-balances),
-[CTR-GOV-0016](../../decisions.md#ctr-gov-0016--regulated-kinds-are-real-enum-members-before-the-factory-freezes),
-[CTR-GOV-0017](../../decisions.md#ctr-gov-0017--regulated-confidential-kinds-the-rules),
-[CTR-GOV-0018](../../decisions.md#ctr-gov-0018--receiver-check-two-feature-bits-allowlist-and-denylist-off-by-default),
-[CTR-GOV-0005](../../decisions.md#ctr-gov-0005--a-wrapped-kind-refuses-a-scaas-leg-with-force-or-moderate),
-[CTR-GOV-0008](../../decisions.md#ctr-gov-0008--moderate-later-with-flags-5-8),
-[CTR-GOV-0009](../../decisions.md#ctr-gov-0009--delayed-relaxing-and-record-later-with-the-asset-suite),
-[CTR-GOV-0019](../../decisions.md#ctr-gov-0019--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later);
+**Rules this spec applies, not reopens:** [CTR-GOV-0003](../../decisions/CTR-GOV-0003.md)
+(one regulated implementation per kind, never per feature), [CTR-GOV-0011](../../decisions/CTR-GOV-0011.md)
+("+0" = no new read), [CTR-GOV-0013](../../decisions/CTR-GOV-0013.md),
+[CTR-GOV-0016](../../decisions/CTR-GOV-0016.md),
+[CTR-GOV-0017](../../decisions/CTR-GOV-0017.md),
+[CTR-GOV-0018](../../decisions/CTR-GOV-0018.md),
+[CTR-GOV-0005](../../decisions/CTR-GOV-0005.md),
+[CTR-GOV-0008](../../decisions/CTR-GOV-0008.md),
+[CTR-GOV-0009](../../decisions/CTR-GOV-0009.md),
+[CTR-GOV-0019](../../decisions/CTR-GOV-0019.md);
 asset-suite [CTR-AS-0002](../../contracts/asset-suite.md#CTR-AS-0002)…[CTR-AS-0009](../../contracts/asset-suite.md#CTR-AS-0009),
 [CTR-AS-0016](../../contracts/asset-suite.md#CTR-AS-0016), [CTR-AS-0017](../../contracts/asset-suite.md#CTR-AS-0017); the governance
 spec [§1.2, §4.2–§4.4, §7.7](2026-11-02-governance.md); the merge spec's entry form and §8
@@ -31,7 +31,7 @@ any chain whose block takes their release transaction (SCaaS testnet, Sepolia at
 beside `WrappedToken`'s. **Owner 2026-11-05 on the reviews:** apply every Fable P1 and every Codex finding in this text;
 Fable P2 as rules or plan tasks; P3 as notes. **F-01 decided (owner 2026-11-05): yes** — a threshold UA (`msig`) counts as a
 contract for the contract-only bits 5–7, 10, 21, on every family
-([CTR-AS-0003 Change](../../decisions.md#ctr-as-0003--issuer-and-compliance-roles-renouncing-relaxes)).
+([CTR-AS-0003 Change](../../decisions/CTR-AS-0003.md)).
 
 **Owner 2026-11-05, the five calls of the revision, accepted:**
 1. The DEX relayer share is an ordinary credit: a frozen relayer still receives it; CTR-AS-0005's "relayer fee" is read as the
@@ -41,7 +41,7 @@ contract for the contract-only bits 5–7, 10, 21, on every family
 4. `mtxCancelNonce` goes through `_regPre` and `_regFeeTo` with no exception (§2.2, RK-8, F-18, F-32).
 5. The `ComplianceRegistry` admin lives in storage, written once by the constructor (§5).
 
-**Owner 2026-11-05, bit 22 `OPERATOR_TRANSFER` ([CTR-GOV-0020](../../decisions.md#ctr-gov-0020--operator_transfer-bit-22-any-holder-the-regulated-kinds)).**
+**Owner 2026-11-05, bit 22 `OPERATOR_TRANSFER` ([CTR-GOV-0020](../../decisions/CTR-GOV-0020.md)).**
 The transfer power this text drafted as `moderatedTransfer` on bit 21 moves to a new bit 22 `OPERATOR_TRANSFER`, entry
 `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref)`, relayed as `mtxOperatorTransfer`, with the
 CTR-GOV-0008 refusals unchanged and public balances only (CTR-GOV-0013). **Any holder** (an EOA, a single-key UA, an `msig`, a

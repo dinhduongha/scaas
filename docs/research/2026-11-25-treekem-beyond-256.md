@@ -5,7 +5,7 @@
 Research of 2026-11-25 for the owner, who asked for research on ways past TreeKEM's limit, for
 example each add or remove bumping a version and members fetching the new key themselves. Nothing here is built, specified or
 ruled. Every design below is a proposal, and all of it is **UNAUDITED** cryptographic design
-([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)). The rules this note works from are the TreeKEM spec
+([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). The rules this note works from are the TreeKEM spec
 [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md) (cited "spec §n", its rulings R1–R16 and
 calls C1–C40) and [`contracts/pqchat.md`](../contracts/pqchat.md) (CTR-CHAT-0005 to -0027). Background on TreeKEM against flat
 wraps is in [`2026-11-23-treekem-pqchat.md`](2026-11-23-treekem-pqchat.md) ("note §n").
@@ -147,7 +147,7 @@ The model per extra level, at 32 changes:
 - **512 holds on paper with the constants and one buffer changed.** The dearest transaction keeps about 5 M of block. One
   row straddles the regular cap: the record at its bounds signed with ML-DSA-87. If the measurement puts it over, the
   lever is the controller's `TREE_CHANGES_MAX` (C10). 24 changes take about 0.8 to 1.6 M off the record and about 3 M
-  off the completion [E]. No kind is disabled for this: ML-DSA-87 stays an author ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)).
+  off the completion [E]. No kind is disabled for this: ML-DSA-87 stays an author ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
 - **Past 512, three things fail together:** the list piece, the completion at 32 changes, and the O(N) part of the
   acceptance. Each has a fix, and all three fixes are option c1.
 - **The change bound has to scale with depth.** At depth 12 with 16 changes the completion has 96 per-Add slots, 143
@@ -208,7 +208,7 @@ and hands it to members it authenticates.
 - **Rejected [I].** The service holds subject keys, which the node never may ("the node never holds subject funds or
   keys"). Its member check becomes the only guard on who reads, against "authorization lives in contracts". `K` is not
   in state, against state-only recovery (CTR-CHAT-0014). And it decrypts and serves on request, the shape that
-  [ARCH-POS-0013](../decisions.md#ARCH-POS-0013) forbids.
+  [ARCH-POS-0013](../decisions/ARCH-POS-0013.md) forbids.
 - **The variant with wraps off chain** (ciphertexts in a store, hashes on chain) breaks "never lose ciphertext"
   (CTR-CHAT-0005).
 

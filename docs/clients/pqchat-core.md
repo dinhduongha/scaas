@@ -33,7 +33,7 @@ Matrix client, and the SDK names no chat** (owner 2026-11-17, the dependency rev
 `scaas-sdk` with the SDK's app-core feature and the feature that carries the SDK's `PqChat` record entries (the SDK spec's App
 cores section, [`2026-11-17-scaas-sdk.md`](../superpowers/specs/2026-11-17-scaas-sdk.md), as rewritten on branch `scaas-sdk`,
 names them `app-core` and `pqchat-records`), and on nothing else that touches a key or a node: no `scaas-ua`, no `scaas-rpc` and no
-Matrix SDK of its own (a `cargo tree` test). It reaches the app's live Matrix client (`scaas-matrix`, [CLI-PQC-0020](../decisions.md#CLI-PQC-0020)) through a small
+Matrix SDK of its own (a `cargo tree` test). It reaches the app's live Matrix client (`scaas-matrix`, [CLI-PQC-0020](../decisions/CLI-PQC-0020.md)) through a small
 transport trait it defines and the app's Matrix crate implements, so the dependency points from the app to `pqchat-core`, never
 into the app's repository. It holds no cryptography: no KEM, KDF, MAC, AEAD, signature, and no writer, hash or decoder of a
 signed or encrypted byte format (typed digests, ids, `sigHash`, wrap hashes, the envelope's inner ABI bytes, padding, the canonical
@@ -51,7 +51,7 @@ transport (`bound`) on each `join_room`, and all of them by `tell_bound_rooms`, 
 crate's normal graph still holds no Matrix crate (`tests/deps.rs`). **Each user profile has its own Matrix**:
 its logins, session, store, crypto keys and device id are sealed in that profile and shared with no other; the app runs one
 `scaas-matrix` client per open profile, not per app, and a profile switch closes it before the other profile's opens. So "the app's
-live Matrix client" below is the open profile's: [CLI-PQC-0020](../decisions.md#CLI-PQC-0020).
+live Matrix client" below is the open profile's: [CLI-PQC-0020](../decisions/CLI-PQC-0020.md).
 
 <a id="CLI-PQC-0002"></a>**CLI-PQC-0002** — **This round's scope: 1:1 sessions first, groups correct; Matrix and chain stores; public
 topics; attachments (owner 2026-11-21); no calls, no HCS, Waku or libp2p, no `msig` author** (owner 2026-11-10: the 2-person chat is the main case;
@@ -70,7 +70,7 @@ controller calls, CLI-PQC-0002's Change in [decisions](../decisions.md)): a sess
 [CTR-CHAT-0022](../contracts/pqchat.md#CTR-CHAT-0022)) sends and reads through it, where the build refused it before
 (`StoreUnsupported`). `PqChatStore` has `PqChat`'s store selectors, event and error, so the crate writes and reads it by the
 path of a `chain` store at the store's own address: `storeMessage(1, hint, env)` (anyone writes, unsigned), `storedRange(hint,
-offset, 16)` paged from the kept position (trusted reads, [ARCH-POS-0015](../decisions.md#ARCH-POS-0015)), each payload checked
+offset, 16)` paged from the kept position (trusted reads, [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)), each payload checked
 as any message (CLI-PQC-0007). No factory lists it, so before each use the crate checks the contract itself:
 the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (with [NET-ALL-0022](../networks/README.md#NET-ALL-0022)'s
 derived word, BUILT 2026-12-02, C-Chain and Fuji have different words and the chain id is redundant; the check stays), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
@@ -151,7 +151,7 @@ SCaaS purpose and domain, `PURPOSE_PQCHAT`, `DS_C` and PqChat's app id and its `
 BUILT, UNAUDITED), while PqChat's own paths (the record entries, the card, the file seal) sign. So the SDK knows PqChat's record formats and none of its logic.
 Messages and leaves are signed by a leaf UA, never by an `msig` (UA-7 P13).
 
-**Sign after confirm** (owner 2026-11-27, [CLI-SDK-0036](../decisions.md#CLI-SDK-0036); BUILT, UNAUDITED, the gap closed on branch
+**Sign after confirm** (owner 2026-11-27, [CLI-SDK-0036](../decisions/CLI-SDK-0036.md); BUILT, UNAUDITED, the gap closed on branch
 `pqchat-core-confirm`): each record entry above is built and quoted for the review and signed only on the user's confirm
 ([CLI-PQC-0021](#CLI-PQC-0021)); the message entry keeps its form (the send is the confirm).
 
@@ -186,7 +186,7 @@ and its chain stores still serve reads.
 **Defaults in the front-ends** (owner 2026-11-27; SPECIFIED): Matrix rooms and PqChat sessions are two row kinds that never mix, in
 `scaas-tui` too; Matrix rooms send private read receipts, no typing notice and no presence by default; PqChat sends no push by
 default (`event_id_only` with a generic text on the user's opt-in) and no typing (the in-session `typing` content off by default);
-chat comes to the web build later and not to the extension: [CLI-PQC-0019](../decisions.md#CLI-PQC-0019).
+chat comes to the web build later and not to the extension: [CLI-PQC-0019](../decisions/CLI-PQC-0019.md).
 
 ## 4. Protocol duties
 
@@ -216,7 +216,7 @@ store it can and skips one it cannot (unserved, unconfirmed, an RPC failure), na
 the room and the other stores are read (review chainstore A-1). The crate creates sessions only with stores it implements, at least one message store.
 
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
-silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions.md#ARCH-POS-0013)
+silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)
 as amended on 2026-11-13; BUILT).
 
 - **A message from a store** counts only when its envelope opens, its record decodes within bounds, its portable signature verifies
@@ -279,7 +279,7 @@ after finality); opens its own wraps; and, after acceptance, reads the latest me
 keyed apart, each with its own revision: the device id and its anchor check, each own sender chain's next counter, the counters seen
 per scope, the highest KEM version seen per UA, accepted and declined session ids, envelopes not yet processed, and read positions.
 It still links sessions to rooms and hints, which the chain does not show, so the app's storage keeps it encrypted at rest under the
-app's own store key (the one its Matrix store uses) and excludes it from backups. That store key is a sealed item of the user profile ([CLI-UPR-0029](../decisions.md#CLI-UPR-0029)). **Device binding:** the app keeps a random anchor
+app's own store key (the one its Matrix store uses) and excludes it from backups. That store key is a sealed item of the user profile ([CLI-UPR-0029](../decisions/CLI-UPR-0029.md)). **Device binding:** the app keeps a random anchor
 for the store in the platform's non-backed-up secret storage; at start a missing or different anchor (a restore, a copied data
 directory, a cloned phone) makes a new device id, and so does a lost store
 ([CTR-CHAT-0012](../contracts/pqchat.md#CTR-CHAT-0012)); a counter is never used twice. **No plaintext** is stored until the
@@ -416,7 +416,7 @@ commits since its Welcome; every tree secret stays in `ua-rs`; a committer's pat
 that cannot follow an epoch shows it and sends nothing by itself** (owner 2026-11-23: our own TreeKEM in `ua-rs` after RFC
 9420's algorithms, no MLS library; seed-derived committer secrets, no self-wrap; spec
 [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md), revision 3, §5, §8, §10, §11, §15; the contract
-side is [CTR-CHAT-0026](../contracts/pqchat.md#CTR-CHAT-0026)). Status: **BUILT** for the crate's core (plan T6a, T6b, branch `treekem-t4-t10`, `src/tree.rs`: the views read by `ua-rs`'s names through the port, the creation in one transaction, a commit built by `ua-rs` and sent in C37's order, the exits, the replay with its pin kept by `treeId`, the epoch opened for messages from the replay's `K`; `tests/chain_tree.rs` on a local chain), with the strict-majority read before a changed info (the TreeKEM spec's ruling 13), an admin's info after a gap, the prepared creation across a restart, the size hint, one snapshot per state and the Add warning's lookup (versions to the highest when it is at most 64, else 0, the highest and the leaves' versions, with what it did not cover), and its suites `tests/tree_scenarios.rs` (every scenario's every device replayed through the crate to the vectors, the hostile reads, the trace test of ARCH-POS-0013, the majority read, the snapshot) and `tests/chain_tree.rs` (a local chain), UNAUDITED; the tree calls are Rust-only in the bindings this round; **the T4-T9 review's fixes (2026-11-26, [CTR-CHAT-0027](../decisions.md#ctr-chat-0027--the-tree-modes-checks-and-bounds-controller-calls)'s Change of the day, UNAUDITED):** the TreeKEM spec's ruling 13 on the sending side (the agreed read over named endpoints only, `treeOf` compared whole, before anything is built), the first pin and the conflict at the pin by the majority (`unconfirmed`, `pin_replaced`), the receiving side never refused, a commit on a moved head refused (`TreeStale`), completion by `epochComplete` at the final block with the record-stored fallback for every plan, the message branch (`tree_open` carries the info in force and the parent; no receipt by default; `tests/chain_tree.rs` sends and receives under a tree epoch), the snapshot checked before each call (a resume never consumed and thrown away), a resume's reads from its pin; **the re-check's fixes (the second Change of the day, UNAUDITED):** `treeOf.owed` tied to the head's exits (ruling 13 covers a hidden exit), `K` handles for every followed epoch the walk opens, a resume below the store's pin (`TreeCheckpoint`) or from a consumed replay (`TreePeriod`) refused, the previous replay's node keys moved only after the pin is stored, `unconfirmed` until a strict majority read of the head agreed (sending on an unconfirmed head is the app's choice), a tree epoch with its author and admins, a record unknown behind a down first endpoint read as not stored; a batch of Adds over the cap split into several commits within the cap less the SDK's margin and within the session's changes per commit (ARCH-POS-0033, round `gas-8037`: at most 8 changes at 1,024 leaves, 20 at 512, and at 512 at most 16 Adds from an ML-DSA-87 author; SDK `adds_cap`) (`tree_commit_plan`, `adds_left`; owner 2026-11-27, the Change of that day); left: the epochs of a resumed state are the new ones only (the app keeps the earlier state for older epochs), and the info in force crosses the SDK as a string (Rust-only);
+side is [CTR-CHAT-0026](../contracts/pqchat.md#CTR-CHAT-0026)). Status: **BUILT** for the crate's core (plan T6a, T6b, branch `treekem-t4-t10`, `src/tree.rs`: the views read by `ua-rs`'s names through the port, the creation in one transaction, a commit built by `ua-rs` and sent in C37's order, the exits, the replay with its pin kept by `treeId`, the epoch opened for messages from the replay's `K`; `tests/chain_tree.rs` on a local chain), with the strict-majority read before a changed info (the TreeKEM spec's ruling 13), an admin's info after a gap, the prepared creation across a restart, the size hint, one snapshot per state and the Add warning's lookup (versions to the highest when it is at most 64, else 0, the highest and the leaves' versions, with what it did not cover), and its suites `tests/tree_scenarios.rs` (every scenario's every device replayed through the crate to the vectors, the hostile reads, the trace test of ARCH-POS-0013, the majority read, the snapshot) and `tests/chain_tree.rs` (a local chain), UNAUDITED; the tree calls are Rust-only in the bindings this round; **the T4-T9 review's fixes (2026-11-26, [CTR-CHAT-0027](../decisions/CTR-CHAT-0027.md)'s Change of the day, UNAUDITED):** the TreeKEM spec's ruling 13 on the sending side (the agreed read over named endpoints only, `treeOf` compared whole, before anything is built), the first pin and the conflict at the pin by the majority (`unconfirmed`, `pin_replaced`), the receiving side never refused, a commit on a moved head refused (`TreeStale`), completion by `epochComplete` at the final block with the record-stored fallback for every plan, the message branch (`tree_open` carries the info in force and the parent; no receipt by default; `tests/chain_tree.rs` sends and receives under a tree epoch), the snapshot checked before each call (a resume never consumed and thrown away), a resume's reads from its pin; **the re-check's fixes (the second Change of the day, UNAUDITED):** `treeOf.owed` tied to the head's exits (ruling 13 covers a hidden exit), `K` handles for every followed epoch the walk opens, a resume below the store's pin (`TreeCheckpoint`) or from a consumed replay (`TreePeriod`) refused, the previous replay's node keys moved only after the pin is stored, `unconfirmed` until a strict majority read of the head agreed (sending on an unconfirmed head is the app's choice), a tree epoch with its author and admins, a record unknown behind a down first endpoint read as not stored; a batch of Adds over the cap split into several commits within the cap less the SDK's margin and within the session's changes per commit (ARCH-POS-0033, round `gas-8037`: at most 8 changes at 1,024 leaves, 20 at 512, and at 512 at most 16 Adds from an ML-DSA-87 author; SDK `adds_cap`) (`tree_commit_plan`, `adds_left`; owner 2026-11-27, the Change of that day); left: the epochs of a resumed state are the new ones only (the app keeps the earlier state for older epochs), and the info in force crosses the SDK as a string (Rust-only);
 **ARCH-POS-0033 (owner 2026-11-30; BUILT on branch `gas-8037`, UNAUDITED):** `CreateTree` names the session's mode
 (`pathless_adds`: `groupMode` 2, Adds may go without refreshing the group's keys; else 1, every commit with its path) and its
 size (`tree_leaves`: 512 by default, or 1,024); in mode 1 the path form is always built (the SDK's `PqPathlessCheck`); a tree
@@ -486,7 +486,7 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
   a full info the user enters or confirms in the signing review, treated as a changed info; the value cached before the
   gap is at most a draft marked "not in force" and is never sealed automatically. **Freshness (owner):** a commit that
   seals a changed info (room and store lists) is built only after the head and the roster were read at a final block under
-  the strict majority over at least 3 named endpoints ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)); with fewer the crate
+  the strict majority over at least 3 named endpoints ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); with fewer the crate
   refuses the change by name.
 - **No return (owner).** The crate leaves and removes by `PqChatTreeLeave` and `PqChatTreeRemove`, whose review says the UA
   cannot come back. A user comes back as a **new UA** with a fresh KEM key, added by an admin: the crate shows it as a new
@@ -506,7 +506,7 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
   encapsulation are random). The crate keeps the signed record and every wrap from before the first send until epoch 0
   completes and finishes from that store after a restart. A device restored without them reads the session as
   incomplete, shows "creation incomplete, cannot be finished", sends nothing and offers a new session.
-- **The order of a commit's pieces.** The record; then the list, page by page ([ARCH-POS-0033](../decisions.md#ARCH-POS-0033):
+- **The order of a commit's pieces.** The record; then the list, page by page ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md):
   pages of 128 targets, one `addPathList` each with every page's hash, each final before the next; a list longer than one
   page never goes inline in `commit`), and the node keys, each final before anything else leaves the device; then
   ciphertexts and Welcome wraps; one ciphertext is held back and sent alone last, because the
@@ -545,11 +545,11 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
 - **What shows that a device followed (owner).** The claim "the same whether a ciphertext opens or not" holds for the replay
   reads and for contract writes. A tree session sends **no automatic receipt**; a send held while a child was not final goes
   back to the user. The store read by the epoch hint stays and is the one inherited signal (one bit per epoch to a watcher of
-  the store; scheme 1 is outside [ARCH-POS-0013](../decisions.md#ARCH-POS-0013) by the owner's change of 2026-11-13).
+  the store; scheme 1 is outside [ARCH-POS-0013](../decisions/ARCH-POS-0013.md) by the owner's change of 2026-11-13).
 - **The home's setting** comes from pinned deployment data or a majority read and is pinned; the mode is pinned with `treeId`.
 - **The size hint.** The crate proposes the tree mode from about 7 keys where several members commit; it enforces nothing.
 
-**Public topics on the client** (owner 2026-11-27, [CLI-PQC-0018](../decisions.md#CLI-PQC-0018)): topic writes go relayed by default
+**Public topics on the client** (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md)): topic writes go relayed by default
 (fee 0 allowed, the payer's own transaction an option), the sorts work over a 256-id window with a visible down-vote fold at the
 user's threshold, and a pinned `contentHash` is checked; BUILT, UNAUDITED ([CLI-PQC-0021](#CLI-PQC-0021)). Drafts stay local in the
 profile's sealed store: `PqChat::{draft, set_draft}` per (topic, parent), `Argument` on a store that is not sealed (BUILT on branch
@@ -590,12 +590,12 @@ under CLI-SDK-0036 and CLI-PQC-0018; the owner may override; BUILT on branch `pq
   table (review C-2-open). A tree creation and each piece of a tree commit (the record, `addPathList`, `addPathKeys`,
   `addPath`, `addWraps`) are quoted from the chain's tree rows' figure, regular and state apart (`pt::creation_gas` for the
   creation, kept beside its record for `tree_resume_create`; the plan's `PqTreeTx::gas` for a piece): `Net::prepare_measured`,
-  the SDK's `prepare_app_call_measured` (owner 2026-12-01, [CLI-PQC-0032](../decisions.md#CLI-PQC-0032)'s Change; BUILT,
+  the SDK's `prepare_app_call_measured` (owner 2026-12-01, [CLI-PQC-0032](../decisions/CLI-PQC-0032.md)'s Change; BUILT,
   UNAUDITED; `tests/chain_tree.rs` on anvil `--enable-tx-gas-limit`). Without rows, or for a signer kind they do not name, the
   estimate, whole. A tree creation's review carries no quote (the flat rows do not describe it, review
   B-3) and reads none: `Net::review`, the SDK's `review_app_call` (review B-3-open: the flat row's refusal stopped a creation
   that fits; `tests/chain_tree.rs` with every quote refused). A flat session on a chain with a per-transaction gas cap holds at
-  most 64 member keys, the measured range of the `app_3 createSession` row ([CLI-PQC-0032](../decisions.md#CLI-PQC-0032), owner
+  most 64 member keys, the measured range of the `app_3 createSession` row ([CLI-PQC-0032](../decisions/CLI-PQC-0032.md), owner
   2026-12-01): above it the SDK refuses the creation with `GasAboveTxCap` before anything is sent; a larger group is a tree
   session, created small and grown by commits. With the reference tree rows (`clients/scaas-sdk/gas/pqchat-tree.json`), on a
   chain with the 2^24 regular cap and no ML-DSA precompile (an ML-DSA-65 creator on the registry's cached path, verify
@@ -606,7 +606,7 @@ under CLI-SDK-0036 and CLI-PQC-0018; the owner may override; BUILT on branch `pq
   record goes alone (the contract takes a record with no wrap) and every wrap by `addWraps` after it, whose own refusal
   stands when not one wrap fits there (2026-12-01: a flat rekey whose record with one wrap is estimated above 2^24, held
   whole for want of a row, which held a flat rekey on a capped chain to 14 member keys). A flat rekey is quoted from the
-  reference table's `app_3 rekey` row ([CLI-PQC-0032](../decisions.md#CLI-PQC-0032), owner 2026-12-01, the fourth re-review's
+  reference table's `app_3 rekey` row ([CLI-PQC-0032](../decisions/CLI-PQC-0032.md), owner 2026-12-01, the fourth re-review's
   C-2, option (a)), derived from forge's pinned rekey rows (`clients/scaas-sdk/gas/inputs.json` `derived`; nothing new
   measured) and counted by member keys and wraps: its regular part the member keys' alone (146,000 + 129,087 a key; a wrap
   adds none), a wrap's state 2,680,560. At 64 member keys the row's regular part is 8,407,568, so with the signer's verify,

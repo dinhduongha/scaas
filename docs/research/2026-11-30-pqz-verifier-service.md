@@ -5,7 +5,7 @@
 Written 2026-11-30 for the owner's ruling CTR-PQZ-0081 (the off-chain PQZ verifier as a service with a direct and an
 external-store transport), before its spec (`docs/superpowers/specs/2026-11-30-pqz-verifier-service.md`). The owner asked
 for careful study first. **This is research, not a spec and not a rule: nothing is decided here.** Every proposal below
-is for the owner to accept or change. Code it names is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+is for the owner to accept or change. Code it names is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 Figures are tagged [measured] (file named), [cited] (source named) or [estimate].
 
 **Contents**
@@ -69,8 +69,8 @@ node. Place: **clear** (a header the store can index), **sealed** (inside the re
 | `recipient` (the verifier UA, or the `msig` member UA) and `recipientKeyVersion` | S, V | clear | which verifier (hence which tokens) gets work, when | a key version it holds in its own signed descriptor (§7 F-4); a member: its slot in `msigOf(verifier)`, enabled and accepted |
 | `expiresAt` (the request's expiry, unix s) | S, V | clear | timing | `now ≤ expiresAt ≤ now + request_max_secs` (local clock) |
 | `family` | V | both, or sealed | the chain family | equal to the process's family; only EVM has `OFFCHAIN` PQZ tokens (pq-zero-knowledge.md §9.6) |
-| `chainId` | S, V, C | both | the chain | the pinned `chain_id`; every RPC endpoint answers it ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015) Changes); statement word 64; the verdict's domain |
-| `chainUid` | S, V, C | both | the chain (a shared genesis, e.g. C-Chain and Fuji, is told apart only with `chainId`, [NET-ALL-0025](../decisions.md#net-all-0025--a-chain-we-run-that-forks-becomes-a-new-chain-no-two-chain-profiles-share-chainid-chain_uid)) | the pinned `chain_uid`; the token's `ChainEnv` in its clone code ([CTR-TOK-0029](../contracts/token-wrappers.md#CTR-TOK-0029)); statement word 512 |
+| `chainId` | S, V, C | both | the chain | the pinned `chain_id`; every RPC endpoint answers it ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md) Changes); statement word 64; the verdict's domain |
+| `chainUid` | S, V, C | both | the chain (a shared genesis, e.g. C-Chain and Fuji, is told apart only with `chainId`, [NET-ALL-0025](../decisions/NET-ALL-0025.md)) | the pinned `chain_uid`; the token's `ChainEnv` in its clone code ([CTR-TOK-0029](../contracts/token-wrappers.md#CTR-TOK-0029)); statement word 512 |
 | `registry` | V | sealed | — | pinned; the token's `ChainEnv`; statement word 128 |
 | `token` | V | sealed | (if clear: which token is used, before inclusion) | statement word 96; an EIP-1167 proxy whose target is a configured release |
 | `release` (the implementation) | V | sealed | the token kind | the proxy's target, read from code, equal to it and listed in the configuration |
@@ -401,7 +401,7 @@ failed-proof bound is removed; an oversized disclosure request is refused by nam
 
 ## 9. Sources
 
-Repository: [CTR-PQZ-0081](../decisions.md#ctr-pqz-0081--the-pqz-verifier-runs-as-a-service-with-two-transports-direct-and-an-external-store-as-a-mailbox); CTR-PQZ-0028 to CTR-PQZ-0030, CTR-PQZ-0036, CTR-PQZ-0042 and §7.7 in
+Repository: [CTR-PQZ-0081](../decisions/CTR-PQZ-0081.md); CTR-PQZ-0028 to CTR-PQZ-0030, CTR-PQZ-0036, CTR-PQZ-0042 and §7.7 in
 [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md); CTR-UA-0032, CTR-UA-0037, CTR-UA-0038, CTR-UA-0044 in
 [accounts.md](../contracts/accounts.md); `smartcontracts/evm/src/ua/UARegistry.sol` (`_msig`, `_memberOk`); spec 3f
 (`superpowers/specs/2026-11-06-attested-verify.md` §2, §11); the three-key spec (`superpowers/specs/2026-11-13-pqz-three-keys.md`

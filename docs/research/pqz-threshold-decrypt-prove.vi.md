@@ -1153,7 +1153,7 @@ riêng (chủ dự án 2026-11-06, đang làm).
 
 ### 12.6 Oracle giải mã ảnh hưởng ai: mọi người giữ khóa, không chỉ MPC (2026-11-06)
 
-[ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (chủ dự án): không bao giờ có oracle giải mã. Oracle là tính chất của việc
+[ARCH-POS-0013](../decisions/ARCH-POS-0013.md) (chủ dự án): không bao giờ có oracle giải mã. Oracle là tính chất của việc
 giải mã ciphertext do người khác chọn, nên nó chạm tới mọi khóa PQZ, bất kể ai giữ:
 
 | Người nắm giữ | Ai giữ khóa | Ai có thể lợi dụng oracle | Hậu quả |

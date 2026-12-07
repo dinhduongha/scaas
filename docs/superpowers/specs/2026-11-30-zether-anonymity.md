@@ -2,7 +2,7 @@
 
 **Status:** SPECIFIED. Nothing here is built; the spike it rests on is research code, **UNAUDITED**, with an insecure test
 SRS. Written 2026-11-30 on branch `zether-anonymity` from the owner's rulings in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) and its Change of 2026-11-30 (on branch `pqz-anonymity`), ARCH-POS-0033 (gas
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) and its Change of 2026-11-30 (on branch `pqz-anonymity`), ARCH-POS-0033 (gas
 under EIP-8037, on branch `gas-8037`), the NET-EVM-0006 Change of 2026-11-30 (EIP-2537 on every EVM target), the research
 note [2026-11-28-zether-anonymity.md](../../research/2026-11-28-zether-anonymity.md) with its §11 spike, the spike's code
 (`clients/zether-prover/research/anonymity/`, `smartcontracts/evm/test/research/zether-anonymity/`), its runs
@@ -37,8 +37,8 @@ file; the Solidity verifiers and key libraries are the contract's); L2 the contr
 L4 the SDK; L5 the app cores; L6 the CLI and the bindings; L7 the clients; the node a side service. **Build order (b)**
 (owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed clean, and none while
 its file is missing: L0, then the contract with its verifying-key libraries and proof-carrying tests from the start,
-then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-0034](../../decisions.md#CTR-GOV-0034))
-lands before or with the contract layer. The node is built in its own round ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035));
+then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md))
+lands before or with the contract layer. The node is built in its own round ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md));
 the vectors (ZAP-0079) and operations (ZAP-0080) cross every layer.
 
 **The layers** (one picture, one table; colours by spec status, the second line the review status):
@@ -91,8 +91,8 @@ flowchart BT
 |---|---|---|---|---|---|---|
 | L0 core mathematics (`zether-prover`) | [core](2026-11-30-zether-anonymity-core.md) | §6, §7, §8, §20: ZAP-0027 … ZAP-0043, ZAP-0064, ZAP-0065, ZAP-0067, ZAP-0068, ZAP-0070, ZAP-0073 | SPECIFIED | — | first | round 1 fixed, re-review pending |
 | L1 verification | — | ruling 12, ZAP-0037 | no file: EIP-2537 on the chain, no precompile of ours and no verifier service; the design adds `0x0f` to the precompiles Zether uses, checked at creation | — | — | nothing to review |
-| L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md) | §3, §4, §5, §9, §10, §13 part, §19: ZAP-0001 … ZAP-0026, ZAP-0044 … ZAP-0048, ZAP-0054, ZAP-0055, ZAP-0061 … ZAP-0063, ZAP-0066, ZAP-0069, ZAP-0072, ZAP-0084, ZAP-0085 | SPECIFIED | L0 (keys, circuits), EIP-2537; the router op of [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034) | L0 merged, the router op with it | round 1 fixed (`e03758e49`), re-review pending |
-| L2 contract: other families | [ZAP-0072](2026-11-30-zether-anonymity-contract.md#ZAP-0072) | ZAP-0072 | PLANNED: Soroban with `zether-soroban`; the other families not surveyed yet, each aims at classical Zether and this pool ([ARCH-POS-0040](../../decisions.md#ARCH-POS-0040)) | — | that round | — |
+| L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md) | §3, §4, §5, §9, §10, §13 part, §19: ZAP-0001 … ZAP-0026, ZAP-0044 … ZAP-0048, ZAP-0054, ZAP-0055, ZAP-0061 … ZAP-0063, ZAP-0066, ZAP-0069, ZAP-0072, ZAP-0084, ZAP-0085 | SPECIFIED | L0 (keys, circuits), EIP-2537; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L0 merged, the router op with it | round 1 fixed (`e03758e49`), re-review pending |
+| L2 contract: other families | [ZAP-0072](2026-11-30-zether-anonymity-contract.md#ZAP-0072) | ZAP-0072 | PLANNED: Soroban with `zether-soroban`; the other families not surveyed yet, each aims at classical Zether and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-0053, ZAP-0074 … ZAP-0076, ZAP-0087 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md) | §12 part, §13 part, §22: ZAP-0052, ZAP-0056, ZAP-0059, ZAP-0060, ZAP-0077, ZAP-0078 | SPECIFIED | L3, L2 (views), node | L3 merged | not reviewed |
 | L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081 | FRAME | L4 | L4 merged | not reviewed |
@@ -239,8 +239,8 @@ ZAP-0022: a CTR-GOV-0017 addition, owner 2026-11-30), [CTR-UA-0032](../../contra
 [CLI-SGN-0043](../../clients/signers-clientkeys.md#CLI-SGN-0043) with [CLI-UAL-0014](../../clients/ua-libraries.md#CLI-UAL-0014):
 today only the PQ signing kinds hold a KEM key, any other kind `KemHolder`; ZAP-0054 lifts that restriction for the
 payment KEM key (any kind that signs `uaMessage`, a Zether UA included) and adds its own seed path (spec review R-8);
-[CTR-GOV-0028](../../decisions.md#CTR-GOV-0028)'s router op list gains `mtxZetherPoolExclude` (ZAP-0025, Codex ALL-3; the op
-itself is the router's rule, [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034)).
+[CTR-GOV-0028](../../decisions/CTR-GOV-0028.md)'s router op list gains `mtxZetherPoolExclude` (ZAP-0025, Codex ALL-3; the op
+itself is the router's rule, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)).
 
 **Shared Zether code this spec changes** (spec review R-2), each its own audit unit, **UNAUDITED** until an ARCH-POS-0014
 round covers it at its commit (the verifier's earlier review does not carry over to changed code):
@@ -294,7 +294,7 @@ round covers it at its commit (the verifier's earlier review does not carry over
 | T26 | An exclusion replayed from a sibling chain | ZAP-0025: the trailing chain word, direct and relayed (CTR-GOV-0028; Codex ALL-3) |
 | T27 | An exclusion by a stranger or an exhausted limited holder | ZAP-0025: `_holderOnChain` then `GovernanceUse.use`, as `freeze` (Codex RR-2) |
 
-<a id="ZAP-0050"></a>**ZAP-0050 — No decryption oracle** ([ARCH-POS-0013](../../decisions.md#ARCH-POS-0013)). The sink has no known secret, so nobody
+<a id="ZAP-0050"></a>**ZAP-0050 — No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The sink has no known secret, so nobody
 decrypts deposits. Delivery records are hybrid KEM ciphertexts (IND-CCA) that the payee decrypts off chain and drops
 silently when malformed; no contract reacts to their content. The auditor decrypts only a proven ciphertext in state
 (ZAP-0040). Nothing decrypts a ciphertext an outsider chose and lets the outsider learn the result.
@@ -385,7 +385,7 @@ for public ones the deposits of that denomination. A small pool or a quick withd
 
 ## 13. The node (part of §13; SPECIFIED as a requirement, the node spec PLANNED)
 
-The node is a side service specified separately ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)): ZAP-0057 and ZAP-0058
+The node is a side service specified separately ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)): ZAP-0057 and ZAP-0058
 state what this design requires of it; the node spec (`docs/node/`) carries no rule of this design yet, and writes them
 in its own round as it wrote the PQZ design's (NODE-JOB-0030). The rest of §13 is in the
 [contract](2026-11-30-zether-anonymity-contract.md) (ZAP-0054, ZAP-0055), [ua-rs](2026-11-30-zether-anonymity-ua-rs.md)
@@ -736,7 +736,7 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
     wording of the Codex C-6 fix).
 
 Controller calls 64–69 (2026-12-02, the L4 SDK review; one call for both designs each, 67 Zether only) are listed once
-in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's
+in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's
 side: 64 the payee's key in the request, nothing secret of a destination read (as restated by the owner 2026-12-02,
 ruling 14: public data keyed by the payee may be read; ZAP-0054, ZAP-0056, ZAP-0076); 65 the gateway
 door for the pool entries (ZAP-0057, ZAP-0077); 66 the proof's root at the head, the rest at a final block (ZAP-0056,
@@ -744,14 +744,14 @@ ZAP-0060); 67 the final transcript, no second pin (ZAP-0048, ZAP-0078); 68 the t
 
 Controller calls 70–72 (2026-12-02, the O4 review's second round; one call for both designs each) and the owner's late
 dedication ruling (2026-12-02; owner: yes; ruling 14) are listed once in the PQZ anonymity spec's §17 and recorded in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 70 the shared and full keys cover the
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 70 the shared and full keys cover the
 versions of the exporting seed, an `msig`'s other members' versions outside them, the import checking the versions the
 root rebuilds (ZAP-0087, ZAP-0075); 71 no request before the dedications are confirmed, the export carrying them (ZAP-0077,
 ZAP-0078, ZAP-0087); 72 the rest of the round as proposed (ZAP-0054's chain-free version, ZAP-0087's re-read and `CREATOR`
 reach, ZAP-0077's rows and tests).
 
 Controller calls 73–78 (2026-12-02, the O4 review's third round, `fable-R3.md`; one call for both designs each) are
-listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change;
+listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change;
 this design's side: 73 `seq` in `UAPaymentRequestRecord`, equal to the token's count, the used-key slot and
 `UAPaymentRequestUsed` dropped (ZAP-0054, its §10 row); 74 no `channel` byte, a dedication is token → version for every
 request of the token, off-chain or published (ZAP-0054, ZAP-0087, ZAP-0077); 75 the `u16` count with the SDK's cap of
@@ -763,7 +763,7 @@ reviews R3-N-1, R3-C-2, R3-X-2 and R3-X-4 as proposed (the node rows, ZAP-0054's
 §12 and the overview's ruling 14).
 
 Controller calls 79–85 (2026-12-02, the O4 review's fourth round, `fable-R4.md`; one call for both designs each) are
-listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change;
+listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change;
 this design's side: 79 a payment by UA alone built only from verified records: `setPaymentRequest` keeps the record's
 signature by SSTORE2 (no new slot, ≈ 1,530 per byte), the payer rebuilds both digests and checks both signatures under
 key data whose hash is the UA, an `msig` at a structure version ≥ 1 only under the majority option with at least three
@@ -779,7 +779,7 @@ enforced by `ua-rs` (ZAP-0087, ZAP-0076, ZAP-0077); 83 role 3 checked against th
 
 Controller calls 86–96 (2026-12-02, the O4 review's fifth round, `fable-R5.md`; 86–92 number the controller choices
 beside the owner's ruling "payment KEM at UA registration", 93–96 the round's other rows; one call for both designs
-each) are listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s
+each) are listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s
 Change; this design's side: 86 the entry outside the PoP (ZAP-0054); 87 an `msig` and the group-key kinds
 (`0x0110`–`0x0113`, `0x0121`) carry no entry by default, registering at first receive on the group's choice after
 ZAP-0053's custody terms are shown, and the contract's `msig` fact corrected (a PQ-eligible `msig`'s `pop` slots may sign
@@ -795,7 +795,7 @@ an ERC-1271 member refused, `UAPaymentSigLength` (withdrawn by call 97) (ZAP-005
 `sponsorship.md`, `job-api.md`); 96 the small rows (ZAP-0087, ZAP-0075, ZAP-0076, ZAP-0079).
 
 Controller calls 97–104 (2026-12-02, the O4 review's sixth round, `fable-R6.md`; one call for both designs each) are
-listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change;
+listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change;
 this design's side: 97 `setPaymentKemKey` and the registration's entries store `kemPk ‖ sig` by `writeChunks`, as
 `setKemKey`, `UAPaymentSigLength` withdrawn, a request signature `SSTORE2.write` cannot store refused
 `SSTORE2WriteFailed` (ZAP-0054, its §10 row); 98 a registry without `paymentKemFamilies()` is no target of this release,
@@ -807,14 +807,14 @@ without `paymentKems` (ZAP-0054, ZAP-0079); 100 the node's `PLAIN` (`REG`) rows,
 (NODE-GW-0003, `sponsorship.md`); 104 the `msig` tests that pin the version tag (ZAP-0054, ZAP-0076, ZAP-0077).
 
 Controller calls 105–108 (2026-12-02, the O4 review's seventh round, `fable-R7.md`; one call for both designs each)
-are listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s
+are listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s
 Change; this design's side: 105 the payer's key data keyed on the kind (an updated `msig`'s `keyPtr` is no key data;
 ZAP-0054, ZAP-0076); 106 the payment KEM record's pointer list read with its length word bounded, and pinned (ZAP-0054,
 ZAP-0077); 107 the request-signature bound's vector built from a valid `msig` (ZAP-0054); 108 a UA registered from a
 registration blob registers at first receive (ZAP-0054, ZAP-0077).
 
 Controller calls 109–117 (2026-12-02, Codex's pass on the L0 changed by O4, `codex-L0.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 110
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 110
 full-line tracking by an incoming key only for a note delivered with `passed = 1`, an unpassed delivery reported by
 the scan, both flags tested (ZAP-0028, ruling 14, §11, §12, ZAP-0087, ZAP-0078); 111 who reads a hidden payout (ZAP-0064,
 §12); 112 the tiers by their handles, `ask` the indispensable spend-secret input (ZAP-0028, ruling 14); 113 a `LINEAGE`
@@ -824,7 +824,7 @@ withdraws only (ZAP-0073, the L0 plan); 116 circuit 7's baseline 14,927 (ZAP-003
 only.
 
 Controller calls 118–125 (2026-12-02, Codex's re-check of the L0 pass, `codex-L0-R2.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 118
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 118
 each tier's power one material-based rule with its consequence table and tests (ZAP-0028), the readers of a hidden
 payout by the current `nsec` and the credit (ZAP-0064), the tier table and the API's refusals apart (ZAP-0087), the export
 confirmation, §11's view-key text and §12's table, ruling 14 annotated; 119 the view-key vectors (both change notes
@@ -835,14 +835,14 @@ and ZAP-0087's "Computes" column are withdrawn, its material rule kept; call 119
 
 Controller calls 126–129 (2026-12-02, Codex's third L0 check and Fable's eighth round, `codex-L0-R3.md`,
 `fable-R8.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 126 the spend tier's material and the
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 126 the spend tier's material and the
 witness's sources by branch (ZAP-0028, ZAP-0087); 127 PQZ's cooperative ragequit made Zether's (ZAP-0022, ZAP-0046 unchanged);
 128 the auditor reads `w` whenever the copy is present (ZAP-0063, ZAP-0064, §12, §14); 129 Task 10's cheats and mutants
 grouped by circuit (the L0 plan).
 
 Controller calls 130–140 (2026-12-02, Codex's fourth L0 check and Fable's ninth round, `codex-L0-R4.md`,
 `fable-R9.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 130 the known-disclosures list as upper
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 130 the known-disclosures list as upper
 bounds (§11, §12, ruling 14 annotated, ZAP-0075); 131 the display states (§11, ZAP-0078, §14); 132 the guarantees' wording
 and tests (ZAP-0028, §14, ZAP-0076's tests); 133 the witness's sources and the seed scope (ZAP-0028); 134 recovery and import
 (ZAP-0053, ZAP-0054); 135 the cooperative exit at a full tree (ZAP-0069) and the owner's approval row (ZAP-0075); 136 the
@@ -851,7 +851,7 @@ handoff (ZAP-0077, §14); 137 ZAP-0023; 138 the auditor reader and `auditorCopy`
 
 Controller calls 141–153 (2026-12-02, Codex's fifth L0 check and Fable's tenth round, `codex-L0-R5.md`,
 `fable-R10.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 141 the known-disclosures list as
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 141 the known-disclosures list as
 unconditional upper bounds (§11, §12, ruling 14's annotation, ZAP-0075); 142 the assumptions paragraph and the secret per
 guarantee (ZAP-0028, §14, the L0 plan's Task 15); 145 the handoff's local verify with ZAP-0036's checks (ZAP-0073, ZAP-0077,
 §14); 146 the outgoing deposit restored by its public identity (ZAP-0053, ZAP-0078, §14); 147 traversal only on handles
@@ -861,14 +861,14 @@ hidden-amount withdraw (ZAP-0077, §14). Calls 143, 144, 151 and 153 are PQZ's o
 (owner: yes, 2026-12-02, Q5 ok).
 
 Controller call 154 (2026-12-02, Fable's eleventh round, `fable-R11.md`) is listed once in the PQZ anonymity spec's
-§17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: the ruling 14
+§17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: the ruling 14
 annotation and §12's view-key row (F11-2); G5's delivery clause and builder, G2's sibling (F11-4, ZAP-0028); the strict
 verify's home (F11-6: ZAP-0073's strict entry, `poolVerifyRagequit` in ZAP-0074 and ZAP-0076, ZAP-0077's `…_sign`, the L0
 plan's Task 13); the outgoing deposit's opening in the vault (F11-7, ZAP-0078); the traversal's seed by mode (F11-8,
 ZAP-0028, ZAP-0053). F11-1, F11-3 and F11-5 are PQZ's only.
 
 Controller calls 155–172 (2026-12-02, Codex's sixth L0 check, `codex-L0-R6.md`) are listed once in the PQZ anonymity
-spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 155 A5 as
+spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 155 A5 as
 knowledge soundness of fresh proofs and the stored leaf's binding, G1 against the honestly generated note it targets
 (ZAP-0028; Codex V-1); 156 G6's secret as the depositor UA's authorization policy, quorum included (ZAP-0028; V-2); 157
 `CREATOR` traversal by the current note's `ρ`, a successor followed when its `ρ′ = hash2(RHO, ρ, 0)` or its opening is
@@ -880,7 +880,7 @@ the PLONK copy compared with masking on (Task 5, ZAP-0035; V-13); 170 the key di
 ZAP-0009; V-16); each owner: no, SPECIFIED. Calls 161–163, 165, 166, 168, 169, 171 and 172 are PQZ's only.
 
 Controller calls 173–192 (2026-12-02, Codex's seventh L0 check, `codex-L0-R7.md`) are listed once in the PQZ anonymity
-spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 173 the rework
+spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 173 the rework
 list's Tasks 4, 5 and 9 (the L0 plan; W-1); 174 ZAP-0073's flag constraints as one group with Task 9's paired kills
 (W-2); 175 G6's threshold wording (ZAP-0028, CTR-UA-0036; W-3); 178 ZAP-0033's depositor, revocability and `PAUSE` claims
 narrowed to notes whose live opening the depositor holds (W-6); 179 the hidden withdraw's points prepared once before
@@ -890,7 +890,7 @@ A5's zero knowledge (ZAP-0028; W-17); each owner: no, SPECIFIED. Calls 176, 177,
 PQZ's only.
 
 Controller calls 193–208 (2026-12-02, Codex's eighth L0 check, `codex-L0-R8.md`) are listed once in the PQZ anonymity
-spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 193 one
+spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 193 one
 consuming proving entry per committing proof, no public CP opening (ZAP-0038 condition 5; the L0 plan's Tasks 5, 6, 12;
 X-1, W-7); 194 the digest's two forms (ZAP-0070, Task 12; X-2); 195 finality and `wMemo` qualified (ZAP-0033, ZAP-0064;
 W-6); 200 decision 8's reproducibility check (W-11); 201 the ragequit's one flag (ZAP-0033; X-8); 204 the CP binding
@@ -898,40 +898,40 @@ test in Task 7 and Task 12 after 10 and 11 (X-3); 205 the 1,984-byte example (ZA
 qualification (R8 lead); each owner: no, SPECIFIED. Calls 196–199, 202, 203, 206 and 207 are PQZ's only.
 
 Controller calls 209–217 (2026-12-02, Codex's ninth L0 check, `codex-L0-R9.md`) are listed once in the PQZ anonymity
-spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 209 the L0
+spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 209 the L0
 plan's proving and verifying properties P1–P6 in place of signatures and struct layouts (Y-1, Y-3, Y-4); 210 the
 digest per statement (ZAP-0070; Y-2); 211 what `nsec` reveals (ZAP-0064; Y-5); 216 the committed-circuit refusal on the
 deposit (Task 7; X-3); 217 freshness per role and one seed per call (Task 12; Y-9, Y-4); each owner: no, SPECIFIED.
 Calls 212–215 are PQZ's only.
 
 Controller calls 218–222 (2026-12-02, Codex's tenth L0 check, `codex-L0-R10.md`) are listed once in the PQZ anonymity
-spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 218 the
+spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 218 the
 deposit's digest `D`, absorbed unreduced by its Σ link and PoK and taken `mod r` by PLONK (plan P1, P2, ZAP-0070; Z-1);
 219 the digest an L0 row carries, by the prover that made it (plan decision 6; Z-2); 221 P1's rule names the CP
 opening (Z-4); each owner: no, SPECIFIED. Calls 220 and 222 are PQZ's only.
 
 Controller calls 223–225 (2026-12-02, the Fable check of the R10 fix, `fable-L0-R10fix.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 223
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 223
 the P1 call computes a committing withdraw's digest and the plain prover takes `ctx` from its caller (plan P2; F10-1);
 225 a test's recompute of a `"call"` digest is encoded in the test itself (plan decision 6; F10-3); each owner: no,
 SPECIFIED. Call 224 is PQZ's only.
 
 Controller calls 226–230 (2026-12-02, Codex's eleventh L0 check, `codex-L0-R11.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 226
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 226
 the condition-4 value-mismatch fixtures are entry-bound, under the digest of their own fields and points (plan
 decision 6, Task 12; AA-1); 229 a task's implementation is committed before its mutants run (AA-4); 230
 `nonce_log_no_repeat` over two fresh calls (Task 12; AA-5); each owner: no, SPECIFIED. Calls 227 and 228 are PQZ's
 only.
 
 Controller calls 231–234 (2026-12-02, the Fable check of the R11 fix, `fable-L0-R11fix.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 232
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 232
 the condition-4 fixtures are stored, seeded rows that Task 15 regenerates (F11-2); 233 a survivor's fix is committed
 before the mutants run again and the last commit holds the record only (F11-3); 234 `nonce_log_no_repeat` names the
 deposit's two calls beside the withdraw's (F11-4); each owner: no, SPECIFIED. Call 231 is PQZ's only, and so are calls 235–237 (2026-12-02, the Fable check of that fix,
 `fable-L0-F11fix.md`), listed and recorded in the same two places.
 
 Controller calls 238–244 (2026-12-02, Codex's twelfth L0 check, `codex-L0-R12.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 238
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 238
 the credit's and the auditor link's condition-4 fixtures recompute their digest in the test (AB-1); 239 the mutant
 list is committed with the implementation (AB-2); 240 ZAP-0028's A5 states the `NODE` hash's collision resistance and
 the path binding it gives (AB-3); 241 Task 17 makes ZAP-0079's product-transcript proof rows, one per circuit (AB-4);
@@ -939,7 +939,7 @@ each owner: no, SPECIFIED. Calls 242–244 are PQZ's only.
 
 Controller calls 245–266 (2026-12-02, two Fable full passes over L0, `fable-L0-full-zether.md` and
 `fable-L0-full-pqz.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side, 245–256: 245 collision resistance under
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side, 245–256: 245 collision resistance under
 `OWNER` and `IVK` in A5 (FZ-1); 246 the observer case of G1 withdrawn and stated as a residual (FZ-2); 247 the
 out-of-span forged proof (FZ-3); 248 cheats and mutants for the constraints ZAP-0073's list lacked (FZ-4); 249 one
 negative and one mutant per Σ equation (FZ-5); 250 Task 8's and Task 9's cheats at every circuit (FZ-6); 251 the PoK's
@@ -948,7 +948,7 @@ every key (FZ-9); 254 `a2` for `o2` (FZ-10); 255 the `β` preimage rows (FZ-11);
 no, SPECIFIED. Calls 257–266 are PQZ's only.
 
 Controller calls 267–274 (2026-12-02, the Fable check of that fix, `fable-L0-FZFPfix.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 267
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 267
 call 246's residual becomes assumption A6 of ZAP-0028 (simulation extractability of the PLONK copy, the Σ links and the
 PoKs; UNAUDITED, for the next audit round), under which G1 holds for an observer of honest proofs and T3 stands, with
 `retarget_refused` per spend kind (F13-1 … F13-3); 269 the Σ equations' list of negatives and mutants (F13-5); 270
@@ -956,7 +956,7 @@ the strict entry's `Encoding` and `Length` checks (F13-6); 273 fixture parameter
 SPECIFIED. Calls 268, 271, 272 and 274 are PQZ's only.
 
 Controller calls 275–285 (2026-12-02, Codex's thirteenth L0 check, `codex-L0-R13.md`) are listed once in the PQZ
-anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 275
+anonymity spec's §17 and recorded in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 275
 A6 scoped to a party without a witness for the new statement (AC-1); 278 what the cited theorem gives (AC-4); 280
 `retarget_refused`'s digest-equality assertion (AC-6); 281 `cp_out_of_span` entry-bound (AC-7); 284 the `passed`
 boolean fixture at circuit 17 (AC-10); each owner: no, SPECIFIED. Calls 276, 277, 279, 282, 283 and 285 are PQZ's
@@ -964,7 +964,7 @@ only.
 
 Controller calls 286–291 (2026-12-02, the Fable check of that fix, `fable-L0-ACfix.md`; the owner closed the L0 review
 loop after this round) are listed once in the PQZ anonymity spec's §17 and recorded in
-[ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change; this design's side: 287 the citation claims nothing specific
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; this design's side: 287 the citation claims nothing specific
 of the cited theorem's conditions (F14-2); 288 `ctx` as each entry's own digest, the deposit and the ragequit included
 (F14-3); 289 call 267 notes call 275's scope (F14-4); 290 `retarget_refused`'s digest assertion on the two `"call"`
 withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
@@ -1073,13 +1073,13 @@ tested so (R2-X-7).
   contribution of ours, owner 2026-12-06), the
   LegoGroth16 phase files where that option ships (PLANNED, ZAP-0043), and CI's generator check (ZAP-0042).
 - **Registry release:** the payment KEM record space (ZAP-0054, one release for both designs). **GovernanceRouter
-  release:** `mtxZetherPoolExclude` ([CTR-GOV-0034](../../decisions.md#CTR-GOV-0034)), in the contract release before
+  release:** `mtxZetherPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract release before
   the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its size-gate row.
 - **Chains:** EIP-2537 on every EVM target (ruling 12); a chain without it is not a deployment target
   ([NET-EVM-0006](../../networks/evm.md#NET-EVM-0006), Changes of 2026-11-30 and 2026-12-05), so no per-chain
   confirmation under ARCH-POS-0018 is asked for the pool. Where the pool verifier set's probe answers `false`, `CUSTOM`
   reverts `VerifierUnsupportedOnThisChain` and `DEFAULT` resolves to off with no revert (ZAP-0002 as changed by
-  [ARCH-POS-0038](../../decisions.md#ARCH-POS-0038)), whatever path the plain Zether token takes there (chain-support §3's
+  [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)), whatever path the plain Zether token takes there (chain-support §3's
   ARCH-POS-0018 entries concern the plain token; review B-16). (Corrected 2026-12-06, from the L2 plan: the sentence
   said "refused at creation" and predated ARCH-POS-0038.)
 - **Node:** the rows of ZAP-0057, in the node's own round.

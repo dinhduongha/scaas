@@ -1,9 +1,9 @@
 # `scaas-matrix`: the Matrix client crate
 
 `scaas-matrix` is the toolkit-free Rust crate that runs the matrix-rust-sdk client for every chat front-end: scaas-app's four
-front-ends, `scaas-tui` and `pqchat-core`'s e2e ([CLI-PQC-0020](../decisions.md#CLI-PQC-0020)). It logs in, restores, syncs, keeps
+front-ends, `scaas-tui` and `pqchat-core`'s e2e ([CLI-PQC-0020](../decisions/CLI-PQC-0020.md)). It logs in, restores, syncs, keeps
 Matrix's own end-to-end encryption (Olm / Megolm, classical) with device verification and recovery, keeps the privacy defaults of
-[CLI-PQC-0019](../decisions.md#CLI-PQC-0019) and implements the PqChat transport trait. It signs nothing of SCaaS and is not part of
+[CLI-PQC-0019](../decisions/CLI-PQC-0019.md) and implements the PqChat transport trait. It signs nothing of SCaaS and is not part of
 `scaas-sdk`. Design: spec [`2026-11-27-scaas-matrix.md`](../superpowers/specs/2026-11-27-scaas-matrix.md), plan
 [`2026-11-27-scaas-matrix.md`](../superpowers/plans/2026-11-27-scaas-matrix.md). Status: **BUILT** in `clients/scaas-matrix` and `clients/pqchat-transport` (plan T0 to T9; gate rows
 `clients/scaas-matrix/runs/2026-11-27-scaas-matrix-summary.txt`), except the wasm32 build ([CLI-MTX-0011](#CLI-MTX-0011)), PLANNED,

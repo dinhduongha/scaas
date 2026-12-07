@@ -812,7 +812,7 @@ GitHub release digest; before the bump round of 2026-11-29: 4.3.0, sha256 `c9728
 shrinks (scaas.so 735,208 -> 695,912 B) and its CU moves; SBPFv3 deployment and execution (feature
 `5cC3foj77CWun58pC51ebHFUWavHWKarWyR5UUik7dnC`, SIMD-0178 / 0189 / 0377) is active on mainnet since epoch 993 and on devnet
 since epoch 1069 (checked 2026-11-29); LiteSVM 0.18.2 runs it; **Anchor 1.2.2** (`anchor-lang`/`anchor-spl` crates; `anchor-spl` with `default-features = false` names `solana-v3`, its default generation, for the token interfaces); **LiteSVM 0.18.2** (`precompiles`), whose Agave 4.3
-crates need **rustc ≥ 1.97.1** for the host test (the root `rust-toolchain.toml`, the repository's one toolchain, [ARCH-POS-0012](../decisions.md#ARCH-POS-0012)); LiteSVM
+crates need **rustc ≥ 1.97.1** for the host test (the root `rust-toolchain.toml`, the repository's one toolchain, [ARCH-POS-0012](../decisions/ARCH-POS-0012.md)); LiteSVM
 includes the secp256r1 precompile (`agave-precompiles` 4.3, feature `enable_secp256r1_precompile` on by default), so passkey
 tests (real vectors, high-S, origin, UV) run in LiteSVM. Builds are memory-heavy: `CARGO_BUILD_JOBS=2`, never in parallel
 with another heavy build. BUILT.
@@ -950,6 +950,6 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - Commits: T11 `b2986c5b`, fixes `ed506b30`, `13251fc7`, `97bd66ec`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-solana` round: the family must support it
-([ARCH-POS-0018](../decisions.md#ARCH-POS-0018), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

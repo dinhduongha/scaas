@@ -254,7 +254,7 @@ longer in the message enum; settle/cancel tests unchanged.
   lane sequence never hangs.
 - **Fees**: the relayer pays in the lane's native denom.
 - Configuration: `rpc_urls = [CometBFT RPC, …]`, `params = {rest = [REST gateway, …], prefix, denom, gas_price, zero_fee?}`:
-  `rest` is a list like `rpc_urls` ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015), owner 2026-11-18; no single-URL form).
+  `rest` is a list like `rpc_urls` ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md), owner 2026-11-18; no single-URL form).
 - Endpoints (BUILT, scaas-rpc T21): both lists are read through the crate's family clients (16 MiB, depth 64, no redirect,
   20 s a request). `build`'s REST reads (the lane's account, the simulate) fail over across `rest`
   ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)): the next gateway must answer `node_info` with the configured chain id and
@@ -385,6 +385,6 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - Commits: T12 `9dfcc559`, fix 1 `47c926d6`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-cosmos` round: the family must support it
-([ARCH-POS-0018](../decisions.md#ARCH-POS-0018), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md), [CTR-UA-0054](../contracts/accounts.md#CTR-UA-0054)): its BLS12-381 host functions where
 present, else software, with the same checks (subgroup, infinity, the minimal form on stored paths) and the 64-member cap; the
 round measures its path and brings infeasibility to the owner with numbers.

@@ -42,7 +42,7 @@ bottom-up: a layer is built once the layer below is merged and reviewed clean
 ([ARCH-POS-0022](../../review.md#ARCH-POS-0022)).
 
 **Side services and the cross-layer rows.** The node and the verifier service are separate services that run outside
-the layered stack, so they sit in their own rows after L7, not in a layer ([ARCH-POS-0039](../../decisions.md#ARCH-POS-0039)).
+the layered stack, so they sit in their own rows after L7, not in a layer ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)).
 The last rows hold what spans every layer: vectors and `clientkeys`, deploy and the catalogue, gas rows.
 
 **Zether ≠ PQZ.** Each row names one of them. "PQZ tokens" and "Zether tokens" are the core; "PQZ pool" and "Zether
@@ -113,7 +113,7 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 | | PQZ pool: clients | [pqz-anonymity-clients](2026-11-30-pqz-anonymity-clients.md) | **no plan yet** | **not reviewed** | Frame |
 | | Zether pool: clients | [zether-anonymity-clients](2026-11-30-zether-anonymity-clients.md) | **no plan yet** | **not reviewed** | Frame |
 | **Node** (side service) | Core | rules only: [node](../../node/README.md); each spec above has its node part | — | — | see node |
-| | PQZ pool and Zether pool | **no spec**: its own round ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)) | **no plan yet** | — | **Not built** |
+| | PQZ pool and Zether pool | **no spec**: its own round ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)) | **no plan yet** | — | **Not built** |
 | **Verifier service** (side service) | PQZ tokens: the `OFFCHAIN` mode, today's `scaas-pqz-verifier` | [attested-verify](2026-11-06-attested-verify.md) | in [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) plan (group 3f) | Fable, Codex (2026-11-06) | Built (dev) |
 | | PQZ tokens and PQZ pool: the lean verifier service | [pqz-verifier-service](2026-11-30-pqz-verifier-service.md) | **no plan yet** | Fable (2026-11-30); Fable, Codex R1–R24 (2026-12-01); the lean spec is merged | **Not built** (today's `scaas-pqz-verifier` only) |
 | **Across every layer** | Vectors and `clientkeys`: the one source of bytes for every language | rules only: [vectors README](../../../smartcontracts/vectors/README.md), [signers-clientkeys](../../clients/signers-clientkeys.md); each spec lists its own vectors | — | — | Built (dev) |
@@ -135,7 +135,7 @@ findings sat where no spec said what the code must do. Written so far: S2, [core
 | S1 | Core L1 index | L1 | As the core L0 index: the PQZ and ML-DSA precompiles, gas schedules, start-up id checks, each with its rule id, status, code, pins and reviews | The L1 rules are spread over several docs and specs |
 | S2 | Core L2 index | L2 | The same for the PQZ and Zether token contracts. First correct the stale status tags (for example [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) §9.6) | Reviews and audits of L2 need one entry point |
 | S3 | Confidential operation lifecycle with a verdict | L4 | A state machine for one operation: prepare, quote, confirm, sign, verdict request, attach, send, resume, resend, hand-off, path change, crash recovery. For each step: what leaves the device, the commitment point, an expired verdict, which payer nonce | About ten P2 findings of the audit came from this gap |
-| S4 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-0013](../../decisions.md#ARCH-POS-0013)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
+| S4 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
 | S5 | One verdict wire format for the SDK, the node and the verifier service | Across every layer (verifier service, node, L4) | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
 | S6 | Refusal parity of the signers | Across every layer (vectors, L3) | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
 | S7 | Cross-layer index | Across every layer | One page for what spans the layers: the vectors (generator, the readers in every language, the expected outcome of each row), `clientkeys`, deploy and the factory catalogue, gas rows; S5 and S6 become sections of it | Today these rules sit in a README, a component doc and each spec |
@@ -146,13 +146,13 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
 
 - **L1 verification.**
   - Zether on a chain without the EIP-2537 precompiles: the software path that
-    [ARCH-POS-0018](../../decisions.md#ARCH-POS-0018) requires is not stated in one place.
+    [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) requires is not stated in one place.
   - PQZ pool L1: the plan exists; its exit gate is the owner's price calibration run (PQP-0053).
 - **L2 contracts.**
   - The pools' L2 plans are unfinished. Before them, one Codex pass on the per-layer L2 specs: Codex has read only
     the earlier single-file pool specs.
   - Chain families: the pools' contract specs are EVM only; every other family is PLANNED and not surveyed yet. Each
-    family aims at Zether, the PQ kinds, PQZ and both pools ([ARCH-POS-0040](../../decisions.md#ARCH-POS-0040), owner
+    family aims at Zether, the PQ kinds, PQZ and both pools ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md), owner
     2026-12-05); a survey per family round decides what fits.
   - Nested `msig` beyond EVM needs a plan.
 - **L3 signers.**
@@ -166,7 +166,7 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
   [pqz-verifier-service](2026-11-30-pqz-verifier-service.md) has no plan and is not built. Today's `scaas-pqz-verifier`
   has no authenticated route (VS-0001, `pqzAuth`). The audit also found VS-0030 and VS-0036 in conflict on who may list rows on
   a public store.
-- **Node.** The pools have no node spec ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)); the pools' SDK relays through
+- **Node.** The pools have no node spec ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)); the pools' SDK relays through
   the node, so that spec comes before the pools' L4 build.
 
 ### Suggested order

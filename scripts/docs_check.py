@@ -237,7 +237,14 @@ Entry = collections.namedtuple("Entry", "new title old status owner date normati
 
 
 def register_files():
-    return [d("decisions.md")] if d("decisions.md").exists() else []
+    """The register: one file per entry in docs/decisions/ (scripts/decisions_split.py), and entries still inline in
+    docs/decisions.md (the index holds none after the split)."""
+    return ([d("decisions.md")] if d("decisions.md").exists() else []) + sorted(d("decisions").glob("*.md"))
+
+
+def is_register(r):
+    """r is a docs-relative path: the index or an entry file."""
+    return r == "decisions.md" or r.startswith("decisions/")
 
 
 def parse_register(files=None):
@@ -292,7 +299,9 @@ def alias_rows(entries):
             m[base].append((e.new, e.status, o[len(base) :]))
     rows = []
     for o in sorted(m, key=natkey):
-        news = ", ".join(f"{n}{c}" for n, _, c in m[o])
+        news = ", ".join(
+            (f"[{n}](decisions/{n}.md){c}" if d("decisions", n + ".md").exists() else n + c) for n, _, c in m[o]
+        )
         st = "/".join(sorted({s for _, s, _ in m[o]}))
         rows.append(f"| {o} | {news} | {st}{' (split)' if len(m[o]) > 1 else ''} |")
     return ["| Old id | New id(s) | Status |", "|---|---|---|"] + rows
@@ -307,7 +316,7 @@ def cmd_write():
     if not p.exists():
         print("pending: docs/decisions.md does not exist yet (Phase 2)")
         return 0
-    entries, _ = parse_register([p])
+    entries, _ = parse_register()
     s = read(p)
     block = AI_BEGIN + "\n" + "\n".join(alias_rows(entries)) + "\n" + AI_END
     s = (
@@ -327,7 +336,7 @@ def cmd_resolve(i):
     hits = [e for e in entries if e.new in cand or any(re.sub(r"\(.*\)$", "", o) in cand for o in e.old)]
     for e in hits:
         print(
-            f"{e.new}  [{e.status}]  old: {', '.join(e.old)}  -> docs/{e.normative or 'decisions.md#' + e.new}"
+            f"{e.new}  [{e.status}]  old: {', '.join(e.old)}  -> docs/{e.normative or 'decisions/' + e.new + '.md'}"
             + (f"  superseded-by: {', '.join(e.sup)}" if e.sup else "")
         )
     if not hits:
@@ -363,9 +372,10 @@ def anchors_of(p, cache={}):
     return cache[p]
 
 
-def example_mask(text):
-    """Lines inside <!-- example:odoo --> ... <!-- /example --> or the alias index are exempt from C9."""
-    mask, on = set(), False
+def example_mask(text, r=""):
+    """Lines inside <!-- example:odoo --> ... <!-- /example --> or the alias index are exempt from C9; so is every
+    line of an INT-ODOO entry file (the example connector's section; its markers stay in the index)."""
+    mask, on = set(), r.startswith("decisions/INT-ODOO-")
     for n, line in enumerate(text.split("\n"), 1):
         if "<!-- example:" in line or AI_BEGIN in line:
             on = True
@@ -493,7 +503,7 @@ def run_checks(area=None):
             errs.append(f"C2 {e.file}:{e.line}: {e.new} status {e.status!r}")
         if e.status in ("current", "open"):
             f = e.normative.split("#")[0]
-            if f == "decisions.md":
+            if f == "decisions.md" or f.startswith("decisions/"):
                 pass  # self-defining entry (ARCH-POS, register policy)
             elif not f or not d(f).exists():
                 errs.append(f"C2 {e.file}:{e.line}: {e.new} normative file {f!r} missing")
@@ -523,17 +533,17 @@ def run_checks(area=None):
     allreg = {e.new: e for e in parse_register()[0]}
     for p in docs:
         r, text = rel(p), read(p)
-        exempt = example_mask(text)
+        exempt = example_mask(text, r)
         for n, line, fence in strip_fences(text):
             if fence:
                 continue
-            meta = r == "decisions.md" and (line.startswith("- old:") or line.startswith("**Source.**"))
+            meta = is_register(r) and (line.startswith("- old:") or line.startswith("**Source.**"))
             for t in NEW_TOK.findall(line):
                 if allreg and t not in allreg:
                     errs.append(f"C3 {r}:{n}: cites unknown id {t}")
-                elif t in allreg and allreg[t].status in ("superseded", "withdrawn") and r != "decisions.md":
+                elif t in allreg and allreg[t].status in ("superseded", "withdrawn") and not is_register(r):
                     errs.append(f"C3 {r}:{n}: cites {allreg[t].status} id {t}")
-            if r != "decisions.md":
+            if not is_register(r):
                 for t in OLD_TOK.findall(line):
                     if t in inv:
                         errs.append(f"C4 {r}:{n}: old id {t}")
@@ -554,11 +564,7 @@ def run_checks(area=None):
                 path, _, frag = target.partition("#")
                 tp = (p.parent / path).resolve() if path else p
                 trel = tp.relative_to(DOCS.resolve()).as_posix() if str(tp).startswith(str(DOCS.resolve())) else None
-                if (
-                    trel
-                    and trel.startswith("research/")
-                    and not (r == "decisions.md" and line.startswith("**Source.**"))
-                ):
+                if trel and trel.startswith("research/") and not (is_register(r) and line.startswith("**Source.**")):
                     errs.append(f"C10 {r}:{n}: link into research/ outside a decisions.md Source line")
                 if not tp.exists():
                     errs.append(f"C6 {r}:{n}: broken link {target}")
@@ -584,7 +590,7 @@ def run_checks(area=None):
     # C5 alias index
     if d("decisions.md").exists() and not area:
         s = read(d("decisions.md"))
-        want = "\n".join(alias_rows(parse_register([d("decisions.md")])[0]))
+        want = "\n".join(alias_rows(parse_register()[0]))
         got = s.split(AI_BEGIN)[1].split(AI_END)[0].strip() if AI_BEGIN in s else None
         if got != want:
             errs.append("C5 alias index stale or missing: run docs_check.py --write")
@@ -1028,7 +1034,9 @@ def cmd_facts_trace(source):
         if kind == "history":
             return f"{word[kind]} ({val})"
         e = reg.get(val)
-        return f"{word.get(kind, kind)}: [{val}](../decisions.md#{val})" + (f" — {e.title}" if e else "")
+        return f"{word.get(kind, kind)}: [{val}](../decisions{'/' + val + '.md' if e else '.md'})" + (
+            f" — {e.title}" if e else ""
+        )
 
     print(
         f"# Requirement trace — {name}.md\n\nGenerated by `python3 scripts/docs_check.py facts trace history/{name}.md`; "

@@ -4,7 +4,7 @@
 (T7a) and for Sui, Cosmos, Aptos and GRAM (T7b, on recorded answers; the GRAM localnet end-to-end run later, owner 2026-12-03);
 the testnet reset (§11) PLANNED. The section tags below date from
 the design; the component docs carry the status per sentence. Owner rulings of 2026-12-02 (owner: yes), recorded as Changes of
-[NET-ALL-0022](../../decisions.md#NET-ALL-0022) and [CTR-GEN-0005](../../decisions.md#CTR-GEN-0005) in `decisions.md`; the normative
+[NET-ALL-0022](../../decisions/NET-ALL-0022.md) and [CTR-GEN-0005](../../decisions/CTR-GEN-0005.md) in `decisions.md`; the normative
 text is [NET-ALL-0022](../../networks/README.md#NET-ALL-0022) and [CTR-GEN-0005](../../contracts/README.md#CTR-GEN-0005). Plan:
 [`2026-12-02-chain-uid-derived.md`](../plans/2026-12-02-chain-uid-derived.md). Lands before the SCaaS mainnet (22777) launches;
 every chain is test-only, so there is no migration and no compatibility path. UNAUDITED. Revision 2 (2026-12-02, after the
@@ -62,7 +62,7 @@ change. A site below that the build finds missing is added to the task that owns
 One contract site changes. No other contract reads a genesis hash. `OpenFactory` is 34,974 B at the size gate's `plain` form,
 312 B under that form's error line (35,286 B); the plan measures the change, and above the ratchet or the line the allowed
 lever is the owner's of 2026-12-02: code moved into the linked external library `OpenFactoryLib`, or that library split into a
-further linked external library ([ARCH-POS-0029](../../decisions.md#ARCH-POS-0029); plan T2). No other lever without the owner.
+further linked external library ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md); plan T2). No other lever without the owner.
 
 ### 2.2 Deploy scripts and the chain table
 

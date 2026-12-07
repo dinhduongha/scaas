@@ -21,7 +21,7 @@ trong state đều có chứng minh. Thư viện của người giữ khoá (`ua
 của tối đa `K_MAX` phần đã được chứng minh, lấy từ bất kỳ nguồn nào, sau khi tự kiểm từng chứng minh; kết quả vẫn chỉ đến
 người giữ khoá.
 
-**Đầu vào coi là đã cho:** [ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (owner: không bao giờ là decryption oracle); oracle
+**Đầu vào coi là đã cho:** [ARCH-POS-0013](../decisions/ARCH-POS-0013.md) (owner: không bao giờ là decryption oracle); oracle
 làm tròn 8·K và oracle trong quorum còn mở của [pqz-threshold-decrypt-prove.md](pqz-threshold-decrypt-prove.md) §12.1,
 §12.5, §12.6; spec sửa lỗi no-oracle (`docs/superpowers/specs/2026-11-06-no-decryption-oracle.md` trên nhánh
 `ua-rs-sign`), đã chọn phương án (A) "state đã chứng minh, kiểm ở tầng đọc chain" với các nghĩa vụ R1 đến R6 của tầng đọc,
@@ -638,7 +638,7 @@ thể đòi người giữ khoá hành động định kỳ (§14, quyết đị
 thế nào, mà không tin bên đọc state của đường (A)?
 
 **Sự đánh đổi** [inference]. Một phép giải mã an toàn về khoá khi mọi phần là bản mã đã chứng minh (§3.1). Hoặc bên đọc bảo
-đảm các phần là state của chain, mà hợp đồng đã chứng minh (đường (A), [ARCH-POS-0013](../decisions.md#ARCH-POS-0013)), hoặc người
+đảm các phần là state của chain, mà hợp đồng đã chứng minh (đường (A), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)), hoặc người
 giữ khoá tự kiểm bằng chứng. Bằng chứng mà người giữ khoá tự kiểm được chỉ có hai loại: một chứng minh, hoặc một giá trị khoá
 theo bí mật của chính mình. Mọi thứ khác (một cờ, một hash hay một bộ đếm trong state) lại là tin vào người đọc state. Mỗi
 phương án dưới đây là một trong ba thứ đó.

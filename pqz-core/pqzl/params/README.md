@@ -180,7 +180,7 @@ PQZH (Ligero), the hash-based proof system, implements the same six relations as
 ## Rerun
 
 This reruns E-S0 (`estimator.txt`). Run from the repository root; it needs docker, and network access only for
-`scripts/vendor.sh install research` (the estimator at `53da598` in `vendor/`, [ARCH-POS-0024](../../../docs/decisions.md#ARCH-POS-0024)).
+`scripts/vendor.sh install research` (the estimator at `53da598` in `vendor/`, [ARCH-POS-0024](../../../docs/decisions/ARCH-POS-0024.md)).
 The other scripts here that take a LaZer or estimator checkout take `vendor/lazer-3330e48` (group `kat`),
 `vendor/lattice-estimator-53da598` and `vendor/leaky-LWE-Estimator-0a9caf8` the same way.
 

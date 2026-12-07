@@ -21,7 +21,7 @@ leg, auditor copy, op 7 legs) comes with a proof that the contract verified, so 
 holder's library (`ua-rs`) or an MPC quorum member then decrypts only sums of at most `K_MAX` proven parts, fetched from
 any source, after checking each proof itself; a result still goes only to the key holder.
 
-**Inputs taken as given:** [ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (owner: never a decryption oracle); the 8·K
+**Inputs taken as given:** [ARCH-POS-0013](../decisions/ARCH-POS-0013.md) (owner: never a decryption oracle); the 8·K
 rounding oracle and the open in-quorum oracle of [pqz-threshold-decrypt-prove.md](pqz-threshold-decrypt-prove.md)
 §12.1, §12.5, §12.6; the no-oracle fix spec (`docs/superpowers/specs/2026-11-06-no-decryption-oracle.md` on branch
 `ua-rs-sign`), which chose option (A) "proven state, checked where the chain is read" with reading-layer duties R1 to R6
@@ -651,7 +651,7 @@ SCaaS nodes do not archive it, and the holder cannot be asked to act periodicall
 debit material come from, or how can the need for it be avoided, without trusting the state reader of path (A)?
 
 **The trade-off** [inference]. A decrypt is key-safe when every part is a proven ciphertext (§3.1). Either the reader
-vouches that the parts are chain state, which the contract proved (path (A), [ARCH-POS-0013](../decisions.md#ARCH-POS-0013)),
+vouches that the parts are chain state, which the contract proved (path (A), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)),
 or the holder checks the evidence itself. Evidence the holder can check alone is of two kinds only: a proof, or a value
 keyed by the holder's own secret. Anything else (a flag, a hash or a counter in state) is again trust in whoever read the
 state. Every option below is one of the three.

@@ -28,7 +28,7 @@ the generation, the chain id, the registry, salt `chainUid`), built locally from
 contract returns is never signed (Fable C-1). A token whose code names another registry or `chainUid` is refused
 (`FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID`).
 
-It verifies public bytes only and decrypts nothing ([ARCH-POS-0013](../docs/decisions.md#ARCH-POS-0013)). A refusal is a
+It verifies public bytes only and decrypts nothing ([ARCH-POS-0013](../docs/decisions/ARCH-POS-0013.md)). A refusal is a
 named JSON error, never a signature. Every signature is logged with the token, `statementHash` and `proofHash`.
 
 ## A separate trust role
@@ -39,7 +39,7 @@ stays keyless and only carries or fetches verdicts. The key is an encrypted JSON
 keystore's path and the environment variable holding its password, never a secret
 ([`pqz-verifier.example.toml`](pqz-verifier.example.toml)).
 
-**Keystore rules at start** ([CTR-PQZ-0028](../docs/decisions.md#ctr-pqz-0028--the-verifier-ua-kinds-frozen-shape-fixed-or-transferable-with-notice-immediate-revocation)'s
+**Keystore rules at start** ([CTR-PQZ-0028](../docs/decisions/CTR-PQZ-0028.md)'s
 Change of 2026-11-28): the verdict key signs with k256 0.14. The keystore must be a v3 JSON file of at most 64 KiB,
 `aes-128-ctr` with a 16-byte `iv`, a 32-byte ciphertext and MAC, `dklen` 32 to 64, and scrypt (`n` a power of two up to
 2^18, `r` ≤ 8, `p` ≤ 4) or PBKDF2-HMAC-SHA256 (`c` ≤ 2^22); anything else is refused by name at start. **A keystore whose
@@ -76,7 +76,7 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
   no token builds it: 27 bytes, while every statement a token hashes is at least 640 bytes, so a real debit's
   `_check` refuses a probe verdict `PqzVerdictMismatch(3)` (`tests/anvil.rs`).
 
-Chain reads ([ARCH-POS-0015](../docs/decisions.md#ARCH-POS-0015)): `rpc_urls` is a list, asked in order; every read of one
+Chain reads ([ARCH-POS-0015](../docs/decisions/ARCH-POS-0015.md)): `rpc_urls` is a list, asked in order; every read of one
 request comes from one node at one block number (its head when the request starts); a node that does not answer within
 10 s (`RPC_TIMEOUT`), or answers with an error that is not a revert (`header not found`, a rate limit), sends the whole
 request to the next one; a revert (revert data, or `execution reverted`) or a refusal is an answer. At start every

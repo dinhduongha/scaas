@@ -11,8 +11,8 @@ Fable's review, its §14 maps findings to fixes). Rules:
 [CLI-RPC-0013](../../clients/scaas-rpc.md#CLI-RPC-0013), [CLI-RPC-0014](../../clients/scaas-rpc.md#CLI-RPC-0014),
 [CLI-UAL-0064](../../clients/ua-libraries.md#CLI-UAL-0064), [CLI-UAL-0065](../../clients/ua-libraries.md#CLI-UAL-0065),
 [CLI-SDK-0021](../../clients/scaas-sdk.md#CLI-SDK-0021), [NET-EVM-0019](../../networks/evm.md#NET-EVM-0019),
-[NODE-SPN-0005](../../node/sponsorship.md#NODE-SPN-0005); owner rulings [ARCH-POS-0019](../../decisions.md#ARCH-POS-0019), controller calls
-[ARCH-POS-0020](../../decisions.md#ARCH-POS-0020).
+[NODE-SPN-0005](../../node/sponsorship.md#NODE-SPN-0005); owner rulings [ARCH-POS-0019](../../decisions/ARCH-POS-0019.md), controller calls
+[ARCH-POS-0020](../../decisions/ARCH-POS-0020.md).
 
 **When it runs:** after Fable's review of the spec (task R0, done: revision 2) and on the owner's go, on a branch `avax-dot-arweave` from `main`,
 in its own worktree. Parts A, B, C and E need nothing beyond `main`. Part D's `ua-rs` and SDK tasks need the app root key
@@ -31,7 +31,7 @@ only `TODO.md`.
 
 ## Run notes
 
-- 2026-11-21, controller call ([ARCH-POS-0020](../../decisions.md#ARCH-POS-0020) Change): delivered in two parts. **Part 1** (to `main` first): T0–T9, T11, T12, T16, T19. **Part 2**: T17, T20, and the owner's-word tasks T10, T13, T15, T18, T21. Each part ends with its own round-end matrix and a Fable code review before its pull request (T22 and T23 per part). Part 1 is self-contained: no rule text claims BUILT for a Part 2 piece; a Part 1 piece with no caller yet keeps a status that names its later user.
+- 2026-11-21, controller call ([ARCH-POS-0020](../../decisions/ARCH-POS-0020.md) Change): delivered in two parts. **Part 1** (to `main` first): T0–T9, T11, T12, T16, T19. **Part 2**: T17, T20, and the owner's-word tasks T10, T13, T15, T18, T21. Each part ends with its own round-end matrix and a Fable code review before its pull request (T22 and T23 per part). Part 1 is self-contained: no rule text claims BUILT for a Part 2 piece; a Part 1 piece with no caller yet keeps a status that names its later user.
 - Part 1 runs on branch `chains-arweave` (commits `chains-arweave T<n>: <what>`), gate runner and logs in `runs/`.
 
 ## Global constraints (read before every task)

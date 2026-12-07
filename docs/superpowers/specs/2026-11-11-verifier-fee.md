@@ -4,7 +4,7 @@
 `ua-mtx-3t` at `7ec69f67` (spec 3r final, mid-build; spec 3s final). It uses 3r's names throughout (`admin`, `adminGeneration`,
 `NotAdmin`; spec `2026-11-10-admin-not-owner.md` §4.1); the build comes after 3s. PQZ kinds 4, 5, 12, 13 in `OFFCHAIN` mode only;
 `PRECOMPILE` tokens and every Zether kind keep today's behaviour (Zether ≠ PQZ). Recorded in `decisions.md` as
-[CTR-PQZ-0036](../../decisions.md#CTR-PQZ-0036) (owner: yes) with Change lines on the rules it moves (§14). The component docs move
+[CTR-PQZ-0036](../../decisions/CTR-PQZ-0036.md) (owner: yes) with Change lines on the rules it moves (§14). The component docs move
 with the build (T11). **Controller calls 2026-11-11** on `727eec7a`, under the owner's leave of 2026-11-10: the three open
 questions take their defaults and the `MetaTxLib.sol` comment leaves 3t; each is applied below, tagged (controller call 1 …), and
 listed in §18. **Fable review 2026-11-11 at `47cf777d`: approve with changes, no P0, 1 P1, 2 P2, 9 P3**
@@ -497,7 +497,7 @@ then the fee restored. `coverage.py gen`; local run only; the SCaaS testnet run 
 
 ## 14. Docs to change
 
-- **`decisions.md`** (this commit): [CTR-PQZ-0036](../../decisions.md#CTR-PQZ-0036), owner: yes, status SPECIFIED, the owner's quote on
+- **`decisions.md`** (this commit): [CTR-PQZ-0036](../../decisions/CTR-PQZ-0036.md), owner: yes, status SPECIFIED, the owner's quote on
   its Source line; Change lines on CTR-PQZ-0006 (a third fee), CTR-PQZ-0017 (the range row), CTR-PQZ-0027 (two config fields, the trust
   model), CTR-PQZ-0029 (a fee change invalidates built statements), CTR-TOK-0025 (the `TokenConfig` encoding moves for every kind),
   CTR-GOV-0015 (the router's closed table gains `mtxSetVerifierFee`), CTR-AS-0025 (the verifier fee leg on 12, 13), NODE-JOB-0022
@@ -507,7 +507,7 @@ then the fee restored. `coverage.py gen`; local run only; the SCaaS testnet run 
   normative text no longer splits a module on its own.
 - **`contracts/pq-zero-knowledge.md`** (T11): §9.5 (the CTR-PQZ-0027 table gains the two fields; the trust model; the rule
   **CTR-PQZ-0036** written after CTR-PQZ-0030 as the normative text, `decisions.md` keeping the ruling, and the entry's `normative:`
-  pointer moved from `decisions.md#CTR-PQZ-0036` to `contracts/pq-zero-knowledge.md#CTR-PQZ-0036` in the same commit, so the rule lives
+  pointer moved from `decisions/CTR-PQZ-0036.md` to `contracts/pq-zero-knowledge.md#CTR-PQZ-0036` in the same commit, so the rule lives
   in one place; Fable P3-7(c)), CTR-PQZ-0006's fee bullet ("two fees" → `txFee`, `verifierFee` on `OFFCHAIN`, `decoyFee`; and its
   "the statement's `fee` word is `txFee + M·d`, so the proof binds `d`" made true as "`txFee + verifierFee + M·d`; the proof binds
   `d` with the envelope's signature relayed and the binding word's `vf` direct", Fable P1-1), CTR-PQZ-0025's direct binding

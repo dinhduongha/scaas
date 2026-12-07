@@ -221,7 +221,7 @@ Further events, same object, same filters (decoders for a new kind ship before t
   `view` one of PQP-0042's ordered pages `poolLeaves`, `poolDeposits`, `poolCompletions`, `poolSpends`, `poolDeliveries`,
   `count ≤ 100`, or a root view `poolRoots`, `poolAssocRoots`, `poolAspRoots`, without `from` / `count`): the node calls
   the view at the block named by `block_hash` (EIP-1898; absent, the head it pins) under its RPC policy
-  ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015) in full: failover by default, never mixing nodes; the strict-majority
+  ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md) in full: failover by default, never mixing nodes; the strict-majority
   option asks a majority to agree; every page feeds a decapsulation, an acceptance or a recovery, PQP-0092, so a
   discovered node only under that option with at least three nodes) and answers `{block_number, block_hash, read_id,
   items}`. One logical read has one source (PQP-0092: one node per read, restarted on failover): a call without `read_id`

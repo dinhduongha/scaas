@@ -1,9 +1,9 @@
 # Public wraps and the pool on by default: design
 
 **Status:** SPECIFIED; nothing built. Owner rulings of 2026-12-02 and 2026-12-04 (owner: yes), recorded in
-`decisions.md` as [CTR-TOK-0032](../../decisions.md#CTR-TOK-0032) (the public wraps), a Change of
-[CTR-TOK-0016](../../decisions.md#ctr-tok-0016--getwrapper-keyed-by-creator-and-underlying) (the read) and
-[ARCH-POS-0038](../../decisions.md#ARCH-POS-0038) (the pool on by default). Background and the field-by-field reasons:
+`decisions.md` as [CTR-TOK-0032](../../decisions/CTR-TOK-0032.md) (the public wraps), a Change of
+[CTR-TOK-0016](../../decisions/CTR-TOK-0016.md) (the read) and
+[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md) (the pool on by default). Background and the field-by-field reasons:
 [research/2026-12-02-public-default-wrap.md](../../research/2026-12-02-public-default-wrap.md) (not normative). The
 pools this spec builds on are SPECIFIED and **UNAUDITED**
 ([PQZ](2026-11-30-pqz-anonymity-contract.md), [Zether](2026-11-30-zether-anonymity-contract.md)); Zether ≠ PQZ
@@ -356,7 +356,7 @@ pool token only if …") now reads `poolOn()`.
 ## 4. The factory (SPECIFIED)
 
 <a id="PWR-0003"></a>**PWR-0003 — The entry and the view**, declared in `IOpenFactory` (no fallback routing,
-[ARCH-POS-0029](../../decisions.md#ARCH-POS-0029)):
+[ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)):
 
 ```solidity
 /// The public wrap kinds, an enum of its own: `TokenKind` 0 is `NORMAL`.
@@ -387,7 +387,7 @@ error PublicWrapsComplete();
 ```
 
 Two named, typed parameters; no `TokenConfig`, no `bytes`, no version, no salt. `underlying = address(0)` is the native
-coin ([CTR-TOK-0026](../../decisions.md#ctr-tok-0026--a-leg-may-be-the-native-coin)). An enum value above 1 fails ABI
+coin ([CTR-TOK-0026](../../decisions/CTR-TOK-0026.md)). An enum value above 1 fails ABI
 decoding. **Two kind numberings, never one name:** the entry's parameter is a `PublicWrapKind` (0 / 1), the errors
 and the address formula carry the `TokenKind` (3 / 5). Outside the ABI the first is always named `wrapKind` /
 `wrap_kind` with the values `zether` / `pqz`, the second `tokenKind` / `token_kind` (PWR-0014, PWR-0015, PWR-0016).
@@ -578,7 +578,7 @@ provenance.
 | `admin`, every role, `grantDelay` | 0 | 0 |
 | `legs` | one: `(U, num = 1, den = 10^(D − d))` | the same |
 | `rate` | `(0, 0)` (bit 3 clear) | the same |
-| `rescueTo` | 0 = the `RescueVault` ([CTR-GOV-0025](../../decisions.md#CTR-GOV-0025)) | the same |
+| `rescueTo` | 0 = the `RescueVault` ([CTR-GOV-0025](../../decisions/CTR-GOV-0025.md)) | the same |
 | `initialSupply`, `initialHolder`, `maxSupply`, `maxWrapSupply`, `reg` | 0 / empty | 0 / empty |
 | `conf.shieldScale` | 1 | 1 |
 | `conf.maxShielded` | `2^54` ([CTR-ZTH-0026](../../contracts/zether.md#CTR-ZTH-0026)) | `2^62` |
@@ -644,7 +644,7 @@ the pool has no hook, a pool release on a chain that cannot run the pool creates
 address of `(underlying, kind, d)` is used once and its config never changes; a wrap created without a pool would hold
 that address for ever, and the owner ruled that the public wrap waits for the pool. A refusal costs nothing lasting:
 the address stays free for the release or chain upgrade that makes the pool possible, and any creator's own wrap of
-the kind is still creatable there with `createToken` ([ARCH-POS-0018](../../decisions.md#ARCH-POS-0018): no kind is
+the kind is still creatable there with `createToken` ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md): no kind is
 disabled). The token's own rule stays as ruled: `DEFAULT` on an ineligible chain is off and no revert for every other
 creator.
 
@@ -737,7 +737,7 @@ With these:
 - **No post-quantum signature precompile is needed** to create a public wrap or to run its default pool: `initialize`
   reads no ML-DSA or Falcon path, and the pool reads one only under `CHAIN_DERIVED`, which `DEFAULT` never is. A PQ
   holder's relayed call verifies its signature in software where the chain has no such precompile
-  ([ARCH-POS-0018](../../decisions.md#ARCH-POS-0018)); its gas is the UA gas rows', not this spec's.
+  ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)); its gas is the UA gas rows', not this spec's.
 - **Per set:** at the three sets with a pool a public PQZ wrap is creatable; at `n2816-kmax65536` none is, with the
   precompile present and healthy, and `publicWraps` keeps zero in places 3–5 (a stated limit of that set, which is for
   customer chains).
@@ -949,7 +949,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
   the lane's gas breaker.
 - **The lane's steps for one job**, the node's own guarantee, whoever the consumer is:
   1. Read `publicWraps(underlying)` through the chain's node list
-     ([ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)), and compute PWR-0004's three addresses of the kind itself. A
+     ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), and compute PWR-0004's three addresses of the kind itself. A
      non-zero answer that differs is refused `PUBLIC_WRAP_ADDRESS_MISMATCH`: nothing is sent, the job is never
      `done` with an address the node did not compute, and it stays `queued` as on a transport error, since it is one
      RPC node's wrong answer and another node of the list may answer rightly. The check proves the address, not the existence: that a wrap
@@ -1002,7 +1002,7 @@ node).
   nothing in them would read a public wrap; the vectors of PWR-0016 are there for the day one of them gains it.
 - **SDK (L4), the read:** `public_wraps(chain, underlying) -> PublicWraps { zether: { d0, d2, d6 }, pqz: { d0, d2, d6
   } }`, each an optional address: named fields, never a positional array. It reads the view through the chain's node
-  list ([ARCH-POS-0015](../../decisions.md#ARCH-POS-0015): failover by default, the majority option on request) and checks
+  list ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): failover by default, the majority option on request) and checks
   every non-zero answer against `public_wrap_address`: an RPC node that answers another address is refused, since the
   address is a pure function of public inputs. The check proves the address, not the existence: a node can answer the
   right address for a wrap never created, so existence rests on the node list, and a wallet that moves value on it
@@ -1051,7 +1051,7 @@ node).
   default moves, once:** when a chain gains its first kind 5 pool release (or the precompile, PWR-0019) every wallet's
   default turns to `pqz`, the Zether public pool of that underlying stops receiving new deposits, and its holders
   withdraw from a set that only shrinks; a wallet keeps showing a holder the wrap it already holds. **The reads that
-  decide the kind follow [ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)** (failover by default; the majority where
+  decide the kind follow [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)** (failover by default; the majority where
   that option is set). Only the majority option keeps one node from turning the choice from the post-quantum kind to
   the classical one (an answer of `SelfTestFailed`); under failover one node can, and what holds in both modes is
   that the kind and its reason are shown. The SDK returns which kind it chose and why, and a wallet shows it.
@@ -1108,7 +1108,7 @@ node).
 - **Other families (PLANNED):** each family's round states its public wraps when its confidential kinds and pool
   exist; the rules that carry over unchanged are one address per `(underlying, kind, d)` under a creator id nobody
   holds, the config and the gas reserve owned by the token code, the provenance-only names, and the pool field's three
-  states with its default ([ARCH-POS-0038](../../decisions.md#ARCH-POS-0038); ZAP-0072 and PQP-0108 take it in each family's
+  states with its default ([ARCH-POS-0038](../../decisions/ARCH-POS-0038.md); ZAP-0072 and PQP-0108 take it in each family's
   pool round).
 
 ## 10. Test plan (SPECIFIED)

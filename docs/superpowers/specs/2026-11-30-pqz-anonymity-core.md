@@ -130,7 +130,7 @@ F-2), so an address has one computable `(ak, nk, d_k)`: a witness extracted for 
 (Fable FP-2, controller call 258); and the honest proofs are honest-verifier zero-knowledge (PQZH's
 Ligero with fresh randomness, PQP-0052): an honest proof's transcript reveals nothing of its witness beyond its statement
 (Codex W-17, controller call 189); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
-[ARCH-POS-0014](../../decisions.md#ARCH-POS-0014)) PQZH's Ligero under the pool transcript, the proof system of every
+[ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)) PQZH's Ligero under the pool transcript, the proof system of every
 pool relation of PQP-0041's table (no pool op uses PQZL), is simulation-extractable in the classical random-oracle model
 with `op`, the length and the whole statement absorbed in its transcript (PQP-0052). The scope is by rule, not by a
 list: every pool op whose entry verifies a pool proof (PQP-0041's table); the proof is the witness holder's
@@ -442,11 +442,11 @@ this rule changes none of them and names their homes.
 Every statement a client proves over is built by `pqz-stmt` from named fields (a wallet never calls a statement view
 with its own values, PQP-0092); the views serve the verifier, the node and the tests, which compare them with the builder
 byte for byte. **Gate:** every change to `pqzh`, `stmt`, `ffi/src` or `ffi/offchain` for these ops runs the full gate (`pqz-gate.yml`,
-every step at the four sets, [ARCH-POS-0026](../../decisions.md#ARCH-POS-0026)), the pool's rows at the three sets that
+every step at the four sets, [ARCH-POS-0026](../../decisions/ARCH-POS-0026.md)), the pool's rows at the three sets that
 have a pool, once, on the final core tree (AGENTS.md). The steps it adds beside `kat … fuzz` of `gate.sh`: the hash
 generator's `--check`; the pool rows of the `vectors` step (statements, proofs, `max_proof_len`, the self-test digest)
 and of `pqz_kat.py --check`; one fuzz target per op 8–14 in `fuzz`; the Nethermind plugin's start-up id check
 (`PqzSetIds`); `ffi/offchain` runs the pool rows of the vectors (positives and every negative) as its own test, and the
 pool rows run in the gate's wasm32 replay and in its native = wasm32 digest step (reviews X-4, X-13). What moves in the gate scripts, in the same edit and before the run: the `vectors` step's pool checks and the fuzz target list; the `fnv` step's 16 relations are the PQZL bench relations and do not move; the plugin's id check runs in the plugin's own CI job, not in `pqz-gate.yml` (Fable FP-5). Code compiled only
 under `test-hooks` (the fixed prover seed) runs its affected steps only. The release then takes an AI audit round
-([ARCH-POS-0014](../../decisions.md#ARCH-POS-0014)), PQP-0052.
+([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)), PQP-0052.

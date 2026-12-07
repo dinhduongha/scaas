@@ -1,7 +1,7 @@
 # `setAuditor` on bit 32 `AUDITOR`: plan
 
 **Status (2026-11-17):** PLANNED, nothing built. Spec: [`specs/2026-11-17-set-auditor.md`](../specs/2026-11-17-set-auditor.md)
-(rules [CTR-GOV-0031](../../decisions.md#CTR-GOV-0031), [CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095),
+(rules [CTR-GOV-0031](../../decisions/CTR-GOV-0031.md), [CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095),
 [CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043)), revised after the Fable review of the same day (spec §16).
 Owner 2026-11-17: build `setAuditor` now, on one bit, bundled with the formatting so the gates run
 once; then: it is done now; on the holder: any UA as usual, contracts and msig included; on the

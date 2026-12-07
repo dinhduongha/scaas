@@ -3,7 +3,7 @@
 # Off-chain ledger backends: SCaaS transactions on a verifiable store instead of a chain
 
 Research of 2026-11-24 for the owner. Nothing here is built, specified or ruled; every design below is a proposal. Any SCaaS
-cryptographic code it names is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)).
+cryptographic code it names is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 
 The owner's request: study pushing SCaaS transactions to a Supabase-style service, to S3, or to some immutable database,
 instead of to a smart-contract chain.
@@ -76,7 +76,7 @@ service [I]:
 
 | Part | On a chain today | Off chain |
 |---|---|---|
-| **Storage** | contract state (SSTORE2 blobs, slots), never only events: PqChat, PqVault and the registry keep every record in state ([CTR-CHAT-0005](../contracts/pqchat.md#CTR-CHAT-0005), [CTR-PQV-0005](../contracts/pqvault.md#CTR-PQV-0005)), because event logs expire with history ([accounts.md §1.4](../contracts/accounts.md#14-registration-and-proof-of-possession), "when logs are gone (history expiry)") [F] | a verifiable log, object storage (S3, with Object Lock), Postgres, Arweave for ciphertext ([ARCH-POS-0019](../decisions.md#ARCH-POS-0019)) |
+| **Storage** | contract state (SSTORE2 blobs, slots), never only events: PqChat, PqVault and the registry keep every record in state ([CTR-CHAT-0005](../contracts/pqchat.md#CTR-CHAT-0005), [CTR-PQV-0005](../contracts/pqvault.md#CTR-PQV-0005)), because event logs expire with history ([accounts.md §1.4](../contracts/accounts.md#14-registration-and-proof-of-possession), "when logs are gone (history expiry)") [F] | a verifiable log, object storage (S3, with Object Lock), Postgres, Arweave for ciphertext ([ARCH-POS-0019](../decisions/ARCH-POS-0019.md)) |
 | **Compute** | the contract runs the checks: signature, nonce, expiry, limits, rights, shapes ([architecture.md §1.1](../architecture.md#authority-model)) | the service runs the same checks in Rust (`ua-rs`, `pqchat-core`), with no gas bound; clients can replay them |
 | **Flexible payment, free included** | relayer gas, fee 0 by default on private chains, sponsorship policies, `RelayFeeRouter` ([NODE-GW-0001](../node/gateway.md#NODE-GW-0001), [NODE-SPN-0001](../node/sponsorship.md#NODE-SPN-0001), [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)) [F] | per-request or per-byte prices, a free tier, sponsor budgets, an operator payer as for Arweave ([NODE-SPN-0005](../node/sponsorship.md#NODE-SPN-0005)) |
 | **Client signatures as authentication** | every valuable write carries the subject's signature; reads are unsigned ([architecture.md §1.1](../architecture.md#authority-model)) [F] | the same: every write is a typed, client-signed intent; reads by a short-lived token obtained by a signature (§1.3) |
@@ -156,7 +156,7 @@ already applies [I].
 | **Ordering and finality** | consensus orders; the node books only after its finality gate and RPC quorum ([NODE-IDX-0002](../node/indexer-feeds.md#NODE-IDX-0002)) [F] | the operator orders; a signed checkpoint fixes the order of what it covers; "final" = cosigned by witnesses, or anchored | **Weaker:** one party orders; forks are detectable, not prevented |
 | **Double-spend prevention** | state plus lane nonces; one transaction per nonce ([CTR-MTX-0015](../contracts/metatx.md#CTR-MTX-0015)) [F] | only the operator's honesty; it can show two histories to two parties (equivocation) | **No.** Witnesses detect it after the fact; nothing prevents it |
 | **Censorship resistance** | a relayer can refuse or delay; another relayer, or the subject itself, submits ([architecture.md §1.1](../architecture.md#authority-model)) [F] | one operator can refuse an entry forever; a second log has no shared order | **No**, unless several independent logs accept the same entry and a reader merges them |
-| **Public verifiability without trusting an operator** | anyone with a list of RPC nodes reads state, with failover or a strict majority ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)) [F] | inclusion and consistency proofs make tampering **evident**; completeness (no entry withheld) and absence are not provable in a plain append-only log | **Partly:** what is shown is provable; what is hidden is not |
+| **Public verifiability without trusting an operator** | anyone with a list of RPC nodes reads state, with failover or a strict majority ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) [F] | inclusion and consistency proofs make tampering **evident**; completeness (no entry withheld) and absence are not provable in a plain append-only log | **Partly:** what is shown is provable; what is hidden is not |
 | **Availability** | every full node keeps state; events may expire with history (§1.1) [F] | the operator's disks; mirrors, object-store replication and Arweave for ciphertext | **Weaker:** depends on how many independent copies exist |
 | **Non-repudiation of the subject** | per-operation signature, publicly verifiable forever [F] | the same | **Yes** |
 | **Time** | block time, bounded by consensus | the operator's clock; an anchor gives an upper bound, a reference block inside the signed entry a lower bound (§7.5) | **Weaker** |
@@ -207,7 +207,7 @@ off-chain store keeps SCaaS's signatures; it gives up SCaaS's executor.
 | Transparent transfers and payments (`UAMetaTransfer`, the pay entries, [CTR-MTX-0031](../contracts/metatx.md#CTR-MTX-0031)) | **never** | balances and double-spend need rule execution without a trusted operator |
 | Mint, burn, wrap, unwrap, reserves, supply caps | **never** | value and supply |
 | DEX settlement (`mtxSettle`) | **never** | value; the order book is **already** off chain (node book, gossip replicas, [dex-venue.md](../node/dex-venue.md)) and settlement is on chain [F] |
-| PQZ and Zether (shield, transfer, unshield, rollover) | **never** | "never lose ciphertext" (ciphertext stays in contract state), double-spend, no decryption oracle ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)) |
+| PQZ and Zether (shield, transfer, unshield, rollover) | **never** | "never lose ciphertext" (ciphertext stays in contract state), double-spend, no decryption oracle ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)) |
 | Mandates, `SmartKeyAccount` key operations, governance grants and roles | **never** | authority over value must be ordered against the value operations it governs |
 | Tender commits, reveals and deposits | **never** | deposits are value; the deadline needs a shared order |
 | UA registration, KEM key records, PQZ key records | **never off chain only**; revised by the owner's direction of 2026-11-24: **off chain only as a key-transparency log** (§11.4) | the key directory every verifier resolves against; an operator that shows a different key to one reader enables a man-in-the-middle on KEM wraps (§5.3) |
@@ -329,7 +329,7 @@ authors' signatures decide what a client accepts, and the contract never reads a
 
 1. **Availability.** The operator can delete or withhold a record, a wrap, a message or an item version. On chain every full node
    keeps state. Answers: at least two independent stores per session or vault (replicas already exist in the design), the
-   client's own cache, and Arweave for the ciphertext pieces, which is what [ARCH-POS-0019](../decisions.md#ARCH-POS-0019) already
+   client's own cache, and Arweave for the ciphertext pieces, which is what [ARCH-POS-0019](../decisions/ARCH-POS-0019.md) already
    allows for messages, images and vault files.
 2. **Ordering.** The operator chooses which racing epoch or edit wins, can show different winners to different members, and can
    delay a removal. The first is the chain's behaviour too ("the first complete child wins"); the second is detectable when
@@ -638,7 +638,7 @@ a choice per deployment behind one service.
   ([CLI-RPC-0013](../clients/scaas-rpc.md#CLI-RPC-0013), [CLI-RPC-0014](../clients/scaas-rpc.md#CLI-RPC-0014)).
 - **Every answer is checked by the caller.** A body that fails the caller's `check` is that gateway's failure, and failover moves
   on; "settled" needs a strict majority of at least two gateways run by different operators, depth, and the bytes
-  (CLI-RPC-0013; [ARCH-POS-0020](../decisions.md#ARCH-POS-0020) C16).
+  (CLI-RPC-0013; [ARCH-POS-0020](../decisions/ARCH-POS-0020.md) C16).
 - **Sealing and signing stay in `ua-rs`.** The upload key is derived and used inside one `ua-rs` call
   ([CLI-UAL-0064](../clients/ua-libraries.md#CLI-UAL-0064)); padding is inside the AEAD
   ([CLI-UAL-0065](../clients/ua-libraries.md#CLI-UAL-0065)).
@@ -714,7 +714,7 @@ app on the open portable namespace ([CTR-UA-0045](../contracts/accounts.md#CTR-U
 signing key is the fourth key class of §7.6 (Q5); a witness key is a fifth.
 
 **How the SDK talks to it [I].** A `ledger` module in `scaas-rpc`, under CLI-RPC-0001 to CLI-RPC-0011 like `arweave`: a list of
-endpoints, each `named`, `default` or `discovered` ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)); **reads** fail over, one endpoint
+endpoints, each `named`, `default` or `discovered` ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)); **reads** fail over, one endpoint
 answering a whole read, and every answer is accepted only when its proof verifies against a checkpoint with the configured witness
 quorum, so a lying endpoint is that endpoint's failure (as CLI-RPC-0013); the **agreement option** asks a strict majority of
 endpoints for the same checkpoint root at the same size; **writes** post the same signed bytes to one or more endpoints, never
@@ -918,7 +918,7 @@ Confidentiality comes from encryption, integrity from signatures and proofs, nev
   public chain.
 - **ARCH-POS-0013** [F, rule; I, application]: the service never decrypts or decapsulates; it checks signatures, hashes, lengths and
   shapes only. Clients decapsulate and open KEM + AEAD content read from a ledger; the KEM and the one-shot AEAD keyed by it are
-  outside the rule by the Change of 2026-11-13 ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)). As CLI-SDK-0021 already does for files,
+  outside the rule by the Change of 2026-11-13 ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)). As CLI-SDK-0021 already does for files,
   a failure is shown on the device only and nothing the client sends depends on it. No PQZ or Zether key ever touches ledger
   data.
 

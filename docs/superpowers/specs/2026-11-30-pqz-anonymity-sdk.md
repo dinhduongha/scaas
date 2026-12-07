@@ -231,7 +231,7 @@ over the admissible lists (the two maxima may come from different lists) and che
   not counted (a single-key verifier so: refused before step 1 with zero sends). **The reads** (review P-5): every chain
   read the fit and the availability use (the token's set, `hashMatrix`, `poolConfig()`, `poolAssocStep()`, the tree's
   emptiness, `pqzVerifyConfig().verifier`, `msigOf` and `memberAccepted`, the block gas limit) is made at one block on
-  the client's RPC list under [ARCH-POS-0015](../../decisions.md#ARCH-POS-0015) (failover by default, never mixing nodes;
+  the client's RPC list under [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md) (failover by default, never mixing nodes;
   under the strict-majority option, the agreed answer of the whole read); a read that cannot be made refuses the deposit
   `AnonDepositUnavailable` with zero sends. Pin: under the majority option with three nodes, one answering a
   three-member verifier that fits and two answering the cap-crossing verifier above: refused before step 1 with zero
@@ -344,7 +344,7 @@ chain word or token; review R3-C-2); such a request is note-only, and the node s
 owner accepts. A lying node can then only withhold the request or serve an earlier genuine one of that UA and token,
 which pays the payee's own address (ZAP-0054's stated residue). **Reads** (review E-6, A-22): delivery records, leaves, roots,
 deposit and nullifier records feed a decapsulation, an acceptance or a recovery, so they follow
-[ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)'s rule for reads that feed a decryption (named or default nodes, or
+[ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)'s rule for reads that feed a decryption (named or default nodes, or
 discovered nodes only under the majority option with at least three); leaves are downloaded in whole pages in order from
 the wallet's last position (never the pages around its own index), the root recomputed and accepted only against a root
 of `poolRoots()` read that way; one node per path build, failover between builds, never mixing pages of two nodes.
@@ -522,7 +522,7 @@ payout to another UA offers only those exits). A self-relay of any spend follows
 
 <a id="PQP-0096"></a>**PQP-0096 — What a client does toward the verifier service.** **Status: SPECIFIED**, rewritten on
 2026-12-02 against the lean verifier-service spec (review P-1, X-9); re-reviewed in this form (L4 review, area P rounds 2–3). Owner
-2026-12-01 ([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)): the node and the verifier service are specified
+2026-12-01 ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)): the node and the verifier service are specified
 separately; the verifier-service spec ([2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md)) holds
 the service only, its API the wire protocol every client calls; the client behaviour the pool needs is here
 ([PQP-0097](#PQP-0097) … [PQP-0105](#PQP-0105), each naming its former `VS-n`). In this section `VS-n` names a rule of that
@@ -576,7 +576,7 @@ The holder need not be online.
 <a id="PQP-0097"></a>**PQP-0097 (was VS-0026) — Where a client finds a signer; the reads that choose it.** **Keys come from
 the chain:** the token's `pqzVerifyConfig().verifier` and, for an `msig` verifier, its structure, version and accepted
 slots (`msigOf`, `memberAccepted`), read at one block on the client's RPC list under
-[ARCH-POS-0015](../../decisions.md#ARCH-POS-0015) (failover by default, never mixing nodes; the strict-majority option where
+[ARCH-POS-0015](../../decisions/ARCH-POS-0015.md) (failover by default, never mixing nodes; the strict-majority option where
 the client sets it), as §10's admission reads; a read that cannot be made sends nothing (`RECIPIENT_UNVERIFIED`).
 **Paths come from configuration:** per chain and verifier or member UA, the client's configuration names the signer's
 endpoints (the chain profile's verifier list, [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), asked in order
@@ -670,7 +670,7 @@ assembly of PQP-0099; nothing is encrypted to a verifier (VS-0062; PQP-0113). cl
 vectors.
 
 <a id="PQP-0102"></a>**PQP-0102 (was VS-0071) — The node and relayers.** The node is specified separately in `docs/node/`
-([ARCH-POS-0035](../../decisions.md#ARCH-POS-0035)); this is the client-side view of a relayer or the node as a caller of
+([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)); this is the client-side view of a relayer or the node as a caller of
 the service's API: (a) its verdict fetch (NODE-JOB-0022) moves to `POST /v1/pqz-verify`; for the requests it authorizes
 with the job's own `pqzAuth` / `poolAuth` (a debit, step 1, a ragequit) and for its own `poolNoteOut` requests it
 builds the request from the job and chooses `verdictValidUntil` and `expiresAt` itself (PQP-0105); no new job field is
@@ -877,7 +877,7 @@ note would show at its old value; Codex S-14). **An unpassed delivery** (control
 note whose opening has `β = 0` (a public deposit's `passed = 0`) is accepted, and every tier's scan shows it as
 "unpassed" (its kept change takes a free `ρ′`, PQP-0033). A view handle issues payment requests (PQP-0090's checks on it) and refuses every call that
 proves, signs or seals for another party (PQP-0116's last row names them), `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
-([ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)): every read that feeds a decapsulation, an acceptance or a recovery under
+([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)): every read that feeds a decapsulation, an acceptance or a recovery under
 the decryption-read rule ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), PQP-0092) at a final block, the proof's
 root alone at the head (controller call 66), whole ordered pages, and reads of nothing secret of another UA (public
 data keyed by another UA may be read: a payee's published request and `kemPk`, a watched UA's `paymentKemVersions`,
@@ -888,7 +888,7 @@ and is built again for another (PQP-0093); verifier requests follow §20. Events
 continuation pending or landed, a note received, revoked or excluded, a job waiting with its reason.
 
 <a id="PQP-0118"></a>**PQP-0118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
-variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions.md#ARCH-POS-0033)) by CLI-SDK-0009's gas-table
+variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table
 rule; with no measured row, CLI-SDK-0009's estimate rule (the app's figure and the margin), never a figure in SDK code,
 the quote naming its source. **The row's key** (review X-7): a pool row is keyed by the entry and its `variant`, the
 string of PQP-0120's columns for that entry in that table's order, each named by its value (e.g. `mtxPoolWithdraw` with

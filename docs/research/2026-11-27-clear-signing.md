@@ -28,8 +28,8 @@ carry a source tag [Sn] (§9, all read 2026-11-27); SCaaS facts cite the rule or
   *generated* from the same source later.
 - **Simulation is supporting evidence, never the basis.** An `eth_call` shows "this calldata did not revert on these nodes at
   block B", nothing about later blocks or a lying node. A simulated line carries its basis: one endpoint, or the strict
-  majority of [ARCH-POS-0015](../decisions.md#ARCH-POS-0015). No line is computed from decrypting a ciphertext someone else chose
-  ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+  majority of [ARCH-POS-0015](../decisions/ARCH-POS-0015.md). No line is computed from decrypting a ciphertext someone else chose
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 - **Cost (estimate):** about 4–6 weeks of one engineer for the SDK model, the descriptors for every struct, the warnings moved
   from CLI-APP-0009, bindings and vectors. Then about 3–5 days per front-end to render it. No contract change and no gate.
 
@@ -200,7 +200,7 @@ Every state-changing `mtx*` is relayable, and a fee of 0 is accepted and never r
   token the auditor reads `v_a` from its opening, and its outcomes per credit are public (CTR-PQZ-0024's three-key Change).
 - **The rule for any line derived from a decryption.** A balance after the operation is computed from the holder's own
   decrypted balance. It is shown to the key holder only, never sent anywhere, and no automatic action depends on it
-  ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 ### 3.5 PqChat and PqVault records
 
@@ -336,7 +336,7 @@ at block B, with this gas and these logs.
   is not evidence. An app may add one as its own extra line, off by default, never for a confidential operation.
 - **Never a decryption oracle.** No simulation and no review line decrypts a ciphertext from a node or a peer and reports
   anything back to them. A line computed from the holder's own decryption is `LocalOnly`. It never changes what is sent, never
-  requests a simulation and never triggers an action a node can observe ([ARCH-POS-0013](../decisions.md#ARCH-POS-0013)).
+  requests a simulation and never triggers an action a node can observe ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 ## 6. Proposal: the review model the SDK emits (`SignReview`)
 

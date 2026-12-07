@@ -25,7 +25,7 @@ Columns: **Kinds** the kind numbers and names of [accounts.md §1.6](../contract
 verifier on EVM chains (the chains where a kind fits or is disabled: [chain-support.md](chain-support.md)); **Clients** signing in
 `ua-rs` (every `KINDS` row) and the `clientkeys` reference; **Other families** what the non-EVM families verify. The subject
 signatures each non-EVM family verifies today are the table of [networks README §1](README.md#families-and-chains); PQ kinds and
-`bls12381-multi` on those families belong to each family's `ua-<family>` round ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018): a
+`bls12381-multi` on those families belong to each family's `ua-<family>` round ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md): a
 missing host function means a software path, not a disabled kind).
 
 | Scheme | Kinds | Key (B) | EVM | Clients | Other families |

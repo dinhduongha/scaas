@@ -8,7 +8,7 @@ Viết ngày 2026-12-02 theo ý tưởng của owner cùng ngày. **Đây là ng
 
 **Trạng thái (2026-12-04): đã có spec.** Các câu trả lời của owner ở cuối và các quyết định ngày 2026-12-04 được viết
 thành [superpowers/specs/2026-12-04-public-wraps.md](../superpowers/specs/2026-12-04-public-wraps.md) (decisions
-[CTR-TOK-0032](../decisions.md#CTR-TOK-0032) và [ARCH-POS-0038](../decisions.md#ARCH-POS-0038)). Chỗ nào ghi chú này khác spec
+[CTR-TOK-0032](../decisions/CTR-TOK-0032.md) và [ARCH-POS-0038](../decisions/ARCH-POS-0038.md)). Chỗ nào ghi chú này khác spec
 thì theo spec: entry là `createPublicWraps(underlying, kind)` trong `OpenFactory` (một lần gọi, ba số decimal), hàm đọc
 là `publicWraps(underlying)`, config do release của token dựng, trường pool có ba trạng thái và mặc định bật, và factory
 còn 574 B chứ không phải 312 B (§6 đo trước lever ngày 2026-12-02).
@@ -90,7 +90,7 @@ nguồn gốc, không phải sự bảo chứng; CTR-TOK-0017 và CTR-TOK-0015 g
 **Kind.** Entry chỉ tạo kind 3 `WRAPPED_ZETHER` và kind 5 `WRAPPED_PQZ`; mọi giá trị khác của `TokenKind` (0, 1, 2, 4, 6,
 7, 8 đến 13) bị từ chối (`KindNotPublic`). **Class** `CLASS_TOKEN = 1`.
 
-**Dải bit** ([CTR-GOV-0010](../decisions.md#ctr-gov-0010--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)):
+**Dải bit** ([CTR-GOV-0010](../decisions/CTR-GOV-0010.md)):
 bit 0 đến 127 là của SCaaS, một nghĩa ở mọi nơi (`GovernanceBits.sol`); bit 128 đến 255 thuộc từng ứng dụng. Wrap công
 khai dùng **hai bit, cả hai trong dải 0 đến 127: bit 0 `PAYABLE` và bit 17 `RESCUABLE`**; không dùng bit nào của dải 128
 đến 255. Mask hợp lệ: kind 5 là `WRAPPED_BITS | PQZ_KIND_BITS | AUDITOR_BITS` = bit 0, 1, 3, 4, 17, 24, 25, 26, 27, 31, 32
@@ -141,8 +141,8 @@ leg chỉ trả `balance − reserve` (token gửi nhầm, rebase dương, quà 
 bảo chứng, tức reserve, không bao giờ di chuyển; với tài sản khác (token lạ gửi nhầm, coin native) trả toàn bộ số dư; số
 dư của mọi leg khác phải không đổi (`RescueTouchedLeg`). Đích là `rescueTo`, ghi một lần lúc init, sau đó không ai ghi;
 `rescueTo = 0` kèm bit 17 lưu `RescueLib.SCAAS_DEV_RESCUE` (`GovernanceLib.sol:128`, `RescueLib.sol:20-25`), tức
-`RescueVault` ở một địa chỉ CREATE2 cố định ([CTR-GOV-0025](../decisions.md#CTR-GOV-0025),
-[CTR-GOV-0006](../decisions.md#ctr-gov-0006--rescue-to-an-immutable-rescueto)). Đề xuất `rescueTo = 0`.
+`RescueVault` ở một địa chỉ CREATE2 cố định ([CTR-GOV-0025](../decisions/CTR-GOV-0025.md),
+[CTR-GOV-0006](../decisions/CTR-GOV-0006.md)). Đề xuất `rescueTo = 0`.
 
 **Role** (`GovernanceLib.Roles`, `GovernanceLib.sol:38-45`), tất cả bằng `0`: `minter` (bit 1), `rateAdmin` (bit 3),
 `guardian` (bit 4), `issuer` (bit 5 đến 9, 23, 24), `compliance` (bit 10), `burner` (bit 30). Không thể thêm holder về
@@ -339,7 +339,7 @@ Một entry đọc underlying, dựng và encode một `TokenConfig` lồng nhau
 3. **Chain không có precompile PQZ:** không có wrap PQZ công khai ở đó (chỉ Zether, nơi EIP-2537 chạy), hay một wrap PQZ công
    khai ở mode `OFFCHAIN` với verifier UA cố định mãi? Khuyến nghị không có: verifier cố định là một người vận hành mà wrap
    không bao giờ rời được; ai cũng vẫn tạo được wrap `OFFCHAIN` của riêng mình qua `createToken`, nên kind vẫn có trên chain
-   đó ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)).
+   đó ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
 4. **Change của CTR-TOK-0016:** chấp nhận một phép tra cứu chỉ ra wrap của creator công khai cho `(U, kind, d)`? Khuyến nghị
    có, diễn đạt như nguồn gốc ("bản wrap mà creator công khai đã tạo"), không bao giờ là "chính thức".
 

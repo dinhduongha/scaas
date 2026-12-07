@@ -682,7 +682,7 @@ What it would cost and buy:
 
 - **Gas is not saved.** The calldata floor is per byte, so two proofs cost about the same in one transaction as in two
   (one base cost of 15,000 less, the formula's base; review A-8). The gain is atomicity, which the SDK's single operation and the seed recovery of a
-  pending step-1 credit already give ([ARCH-POS-0031](../decisions.md#ARCH-POS-0031)).
+  pending step-1 credit already give ([ARCH-POS-0031](../decisions/ARCH-POS-0031.md)).
 - **The two-transaction path stays everywhere.** Ethereum and most chains keep 2^24; the rules "no assumption about a
   chain" and "one rule on every chain" keep the split path on every chain. A one-transaction path would be an extra
   entry chosen by the SDK from the chain's measured cap (as the PQ registration split chooses by the block limit), with
@@ -787,7 +787,7 @@ A research spike, no product code:
 ## 15. Open questions for the owner
 
 **Answered 2026-11-29:** the owner's answers to every question below are recorded in
-[ARCH-POS-0031](../decisions.md#ARCH-POS-0031); the questions stay as asked.
+[ARCH-POS-0031](../decisions/ARCH-POS-0031.md); the questions stay as asked.
 
 1. **Hash**: accept a new algebraic hash over `F_q` (with a cryptanalysis study and review), or an SIS hash with a
    precompile op and no software path (§5)?

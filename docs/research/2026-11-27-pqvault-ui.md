@@ -5,7 +5,7 @@
 Research of 2026-11-27 for the owner, who asked what the PqVault UI should be on scaas-app's four front-ends (Qt, Flutter,
 Dioxus, Tauri with a React UI, the last also as a web app and a browser extension) and on `scaas-tui`. Nothing here is built,
 specified or ruled; every recommendation is a proposal for the owner. PqVault's contract, `pqvault-core` and the `ua-rs` paths
-they use are **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)); so is everything proposed here. Gas figures are the
+they use are **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)); so is everything proposed here. Gas figures are the
 spec's estimates [E], not measured; build effort is an estimate *(estimate)*.
 
 **Method.** SCaaS facts come from this repository and are cited by path and rule id: the PqVault spec

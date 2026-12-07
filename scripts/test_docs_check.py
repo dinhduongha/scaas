@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Self-test for docs_check.py: a temp docs tree with one entry, one doc, one alias (plan §3.4)."""
 
-import subprocess, sys, tempfile
+import shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "docs_check.py"
 ENTRY = """# Decisions
+
+## 1. Node — Job API
 
 ### NODE-JOB-0001 — Idempotency key
 - old: R91 · status: current · owner: no · date: 2026-10-06 · normative: node/job-api.md#NODE-JOB-0001 · superseded-by: —
@@ -59,6 +61,25 @@ def main():
     (root / "audit" / "README.md").write_text("The old rule R91.\n")
     r = check(root)
     assert r.returncode == 1 and "C4 audit/README.md" in r.stdout and "prompts" not in r.stdout, r.stdout
+    # the split register (scripts/decisions_split.py): entries in decisions/<ID>.md, the index holds tables
+    top = Path(tempfile.mkdtemp())
+    shutil.copytree(tree(), top / "docs")
+    (top / "docs" / "node" / "job-api.md").write_text(
+        DOC.replace("../decisions.md#node-job-0001--idempotency-key", "../decisions.md#NODE-JOB-0001")
+    )
+    split = subprocess.run(
+        [sys.executable, str(SCRIPT.parent / "decisions_split.py"), "--root", str(top)], capture_output=True, text=True
+    )
+    assert split.returncode == 0, split.stdout + split.stderr
+    assert (top / "docs" / "decisions" / "NODE-JOB-0001.md").exists()
+    r = run(top / "docs", "--write")
+    r = check(top / "docs")
+    assert r.returncode == 0, r.stdout
+    assert "NODE-JOB-0001" in run(top / "docs", "resolve", "R91").stdout
+    (top / "docs" / "decisions" / "NODE-JOB-0001.md").write_text(
+        ENTRY.replace("R91", "R91 nonsense").replace("status: current", "status: bogus")
+    )
+    assert check(top / "docs").returncode == 1
     root = tree()
     assert "NODE-JOB-0001" in run(root, "resolve", "R91").stdout
     assert "NODE-JOB-0001" in run(root, "resolve", "NODE-JOB-01").stdout  # an id written before the four-digit rule

@@ -27,15 +27,15 @@ PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-008
 layers below ([L0 core](../specs/2026-11-30-pqz-anonymity-core.md),
 [L1 verify](../specs/2026-11-30-pqz-anonymity-verify.md)),
 the [public wraps spec](../specs/2026-12-04-public-wraps.md) (PWR-0001, PWR-0002, PWR-0011, PWR-0016, PWR-0019 edit the pool
-contracts), rulings [ARCH-POS-0038](../../decisions.md#ARCH-POS-0038), [ARCH-POS-0039](../../decisions.md#ARCH-POS-0039),
-[CTR-GOV-0034](../../decisions.md#CTR-GOV-0034), [ARCH-POS-0029](../../decisions.md#ARCH-POS-0029). The spec is not reopened
+contracts), rulings [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md), [ARCH-POS-0039](../../decisions/ARCH-POS-0039.md),
+[CTR-GOV-0034](../../decisions/CTR-GOV-0034.md), [ARCH-POS-0029](../../decisions/ARCH-POS-0029.md). The spec is not reopened
 here: a task cites a rule by its id and restates only the values a test asserts.
 
 **Status:** PLAN, not started (2026-12-05; revised 2026-12-06 after the Fable review of the two pool L2 plans, areas
 A and X, and the owner's ruling on the registry size). The spec is SPECIFIED; nothing of L2 is built. Every relation,
 hash,
 statement and contract this plan builds is **UNAUDITED**; the pool release is an audit unit
-([ARCH-POS-0014](../../decisions.md#ARCH-POS-0014)). PQZ ≠ Zether: the Zether pool has its own L2 plan.
+([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: the Zether pool has its own L2 plan.
 
 **Branches:** two, each its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`, then
 `check`): `pool-shared` for Part S (the pieces both pool designs share), merged into `dev` on its own; `pqz-pool-l2`
@@ -78,7 +78,7 @@ lines are the record, and Task 0 checks it in the merged code):
 the full gate (owner 2026-11-16). The stage calls `pqz-stmt`'s builder and `pqz-ffi`'s prove as they are and edits no
 file compiled without `test-hooks`.
 
-The verifier service is a side service, not L1 ([ARCH-POS-0039](../../decisions.md#ARCH-POS-0039)): L2 does not wait for
+The verifier service is a side service, not L1 ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)): L2 does not wait for
 it. An `OFFCHAIN` pool token is tested with a test verifier UA that signs verdicts (the existing `PqzOffchainBase`
 pattern); the service's own build is its own round.
 
@@ -155,7 +155,7 @@ owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated libr
   background shell or `anvil` left behind. `at-set.sh` takes no outer `capped`. Docker only with `--memory`.
 - Mutants: one runner for the plan, `runs/2026-12-05-pqz-pool-l2-mutants.py`, on `runs/mutants_lib.py` (so
   `scripts/mutant_guard.py`: a deadline per mutant, the restore on every exit, a dirty target refused;
-  [ARCH-POS-0023](../../decisions.md#ARCH-POS-0023)), a list per task selected by `POOL_TASK=<n>`, run in the mutants lane
+  [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), a list per task selected by `POOL_TASK=<n>`, run in the mutants lane
   (`smartcontracts/evm/script/pqz/at-set.sh mutants <command>`), record `runs/2026-12-05-pqz-pool-l2-<n>-mutants.txt`.
   Each mutant names the test that must kill it and that test's failure text; "killed elsewhere" counts as a survivor.
 - **Order of Steps 5 and 6 in every task** (the guard refuses a target that differs from `HEAD`): Step 6's commit
@@ -315,7 +315,7 @@ checks over the whole.
    Task 1 measures every face and every module with the pool rows in each candidate group and stops with the
    numbers. The group of each row is then a controller call taken from those numbers and written into this list with
    them. The owner allowed it (2026-12-06, recorded as a Change under
-   [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031): the controller picks the best option by the measured numbers).
+   [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md): the controller picks the best option by the measured numbers).
    Preference, in order: a grouping that keeps
    every face and every existing module under its line with no new module; among those, the one with the largest
    smallest margin. A grouping that needs a new module, or leaves any row over its line, is not taken: stop and ask.
@@ -1714,7 +1714,7 @@ the report names.
 - [ ] **Step 4: Review:** a `scaas-review` round over the branch (one area per layer touched: the contract and the
   node rows; a cross-layer, a cryptography and an adversarial area, ARCH-POS-0022), looped until no P0 – P2 is open;
   each fix is a commit. The code stays **UNAUDITED** until an AI audit round covers it at its commit (ARCH-POS-0014).
-- [ ] **Step 5: The matrix on CI, last, on the final tree** ([ARCH-POS-0032](../../decisions.md#ARCH-POS-0032)): after
+- [ ] **Step 5: The matrix on CI, last, on the final tree** ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)): after
   the last commit of Steps 2–4, the secret scan, then the push, as two steps (AGENTS.md "Security"), on the owner's
   word; then `gh workflow run ci.yml --ref pqz-pool-l2 -f full=ci-full`. A red caused by the runner is rerun; any
   other red is fixed, and **any commit after the dispatch restarts this step** (and Step 1's `modules` run where the
@@ -1810,7 +1810,7 @@ round-end matrix.
 
 Every question below is answered in the table under the list, by its number. Kinds: **(a)** a clarification written
 into the spec at the rule named, marked "clarification 2026-12-06, from the L2 plan" (those that move a rule's text
-are listed in [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031)'s Change of 2026-12-06; controller, the owner may override);
+are listed in [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-06; controller, the owner may override);
 **(b)** the owner's, still open, the spec unchanged; **(c)** answered by a ruling made after this plan was written. A
 task follows the spec as it now reads.
 
@@ -1870,8 +1870,8 @@ task follows the spec as it now reads.
 
 | # | Kind | Answer | Where | Tasks |
 |---|---|---|---|---|
-| 1 | (c) | Ruled (owner 2026-12-06): Task 1's sketch and stop is accepted as the measurement the overview's §2 asks for before a plan | [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) Change of 2026-12-06 (owner); overview §2 | 1 |
-| 2 | (c) | This plan moves both pool fields of `ConfidentialConfig` in every layer, in Task 3's one commit (owner 2026-12-05: the shared pieces are built by the PQZ contract layer first). The public-wraps plan's B1 is left with its tests on the built release and B2 with the SDK's request naming, the warning and the SDK's read of `poolOn()` (the node's `mode: missing` refusal lands in Task 3; review X-7); B2 waits for Task 3's commit; that plan is edited on its own branch | [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) Change of 2026-12-05; [PQP-0001](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0001) | 3 |
+| 1 | (c) | Ruled (owner 2026-12-06): Task 1's sketch and stop is accepted as the measurement the overview's §2 asks for before a plan | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) Change of 2026-12-06 (owner); overview §2 | 1 |
+| 2 | (c) | This plan moves both pool fields of `ConfidentialConfig` in every layer, in Task 3's one commit (owner 2026-12-05: the shared pieces are built by the PQZ contract layer first). The public-wraps plan's B1 is left with its tests on the built release and B2 with the SDK's request naming, the warning and the SDK's read of `poolOn()` (the node's `mode: missing` refusal lands in Task 3; review X-7); B2 waits for Task 3's commit; that plan is edited on its own branch | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) Change of 2026-12-05; [PQP-0001](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0001) | 3 |
 | 3 | (c) | This plan builds all three: both pool fields (Task 3), the router release with both exclusion ops (Task 2) and the payment KEM record (Task 25). The Zether L2 plan consumes them. "If it is not in `dev` at Task 0" no longer decides who builds. They are Part S: their own branch, gate and merge ahead of Task 0, and that merge is the Zether plan's prerequisite (review X-1) | the same Change | 2, 3, 25 |
 | 4 | (a) | One read of `HAS_POOL`; the ids are not compared. "A release without the pool ids" is the release that carries the field without building the pool | [PQP-0002](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0002) | 6 |
 | 5 | (a) | `ConfigFieldForOtherKind(4)` in every case: the number is `TokenConfig`'s group, and 4 is `conf` | [PQP-0001](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0001) | 3, 6 |
@@ -1884,7 +1884,7 @@ task follows the spec as it now reads.
 | 12 | (a) | No other marker: a deposit's delivery reads its leaf from the deposit record (`status`, `leafIndex`); only a change's delivery (`depositNo = 2^64 − 1`) carries its own leaf index, `2^32 − 1` included | [PQP-0009](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0009) | 10–13, 21 |
 | 13 | (a) | Changed: the delivery check runs before the statement and the proof, as in PQP-0020 and PQP-0024 | [PQP-0026](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0026), ARCH-POS-0031's Change of 2026-12-06 | 13 |
 | 14 | (a) | Confirmed: both hash libraries of the set in each kind's link closure, deployed once per set and shared by the four kinds | [PQP-0004](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0004) | 4, 6, 27 |
-| 15 | (c) | Ruled (owner 2026-12-06, after the sketch): a fourth registry library is allowed (a Change to the trio ruling); the registry code is rearranged and optimised so that `UARegistry` and its libraries fit their current lines, no line raised; `paymentKems` stays at registration, the full set, no field dropped. The views are not merged (a spec change ZAP-0054 does not allow) | `decisions.md`, the Change of 2026-12-06 under the registry-trio ruling (CTR-TOK-0024's entry); [ARCH-POS-0031](../../decisions.md#ARCH-POS-0031) | 25 |
+| 15 | (c) | Ruled (owner 2026-12-06, after the sketch): a fourth registry library is allowed (a Change to the trio ruling); the registry code is rearranged and optimised so that `UARegistry` and its libraries fit their current lines, no line raised; `paymentKems` stays at registration, the full set, no field dropped. The views are not merged (a spec change ZAP-0054 does not allow) | `decisions.md`, the Change of 2026-12-06 under the registry-trio ruling (CTR-TOK-0024's entry); [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) | 25 |
 | 16 | (b → controller) | Not chosen in the plan: Task 1 measures every face and module per candidate grouping and stops with the numbers; the group is then taken from them (controller call 9; the owner allowed the best option by the numbers, 2026-12-06), preferring one that keeps every row under its line with no new module | controller call 9; CTR-TOK-0030 | 1, 6 … 22 |
 
 **Nothing is left open with the owner.** Two stops remain in the tasks and go to the owner only with numbers: Task

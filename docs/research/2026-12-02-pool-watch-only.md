@@ -263,7 +263,7 @@ domain. On chain the PLONK / KZG verify on EIP-2537 depends on the domain only t
   and a new deposit (public, linkable by time and amount); under `CREATOR` one pass to a new own address, once.
 - **Incoming views** show the deposit number of each received note, so the depositor UA (public in the deposit record)
   is linked to the payee for the viewer.
-- **ARCH-POS-0013** ([decisions](../decisions.md#ARCH-POS-0013)): a watch device decapsulates the hybrid KEM (outside the
+- **ARCH-POS-0013** ([decisions](../decisions/ARCH-POS-0013.md)): a watch device decapsulates the hybrid KEM (outside the
   rule, its Change of 2026-11-13), computes hashes, and recovers hidden amounts by re-derived randomness and comparison
   or by memo pads; it never decrypts a PQZ or Zether ciphertext with a PQZ or Zether key, drops a bad record silently and
   sends nothing back to its source. The rule's "viewer the key holder names" is the watch device; what it forwards to a
@@ -312,7 +312,7 @@ domain. On chain the PLONK / KZG verify on EIP-2537 depends on the domain only t
   ZAP-0028, ZAP-0030, ZAP-0031, ZAP-0033, ZAP-0034, ZAP-0053, ZAP-0054, ZAP-0056, ZAP-0064, ZAP-0079), all at this branch's head;
   [2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §1 and §6 (slots, rows, proof bytes);
   [2026-11-30-pqz-pool-hash.md](2026-11-30-pqz-pool-hash.md) §4 (slots per permutation);
-  [2026-12-02-naest-faest.md](2026-12-02-naest-faest.md) §2, §4.2; [ARCH-POS-0013](../decisions.md#ARCH-POS-0013);
+  [2026-12-02-naest-faest.md](2026-12-02-naest-faest.md) §2, §4.2; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md);
   [CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019), [CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030),
   [CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014).
 - Zcash Protocol Specification, §4.2.2 (Sapling key components) and §4.2.3 (Orchard key components):

@@ -144,7 +144,7 @@ form `plain`), 312 B under that form's error line of 35,286 B (notice line 33,51
 runtime is above the ratchet or the line, the task applies the one lever the owner allowed (owner 2026-12-02), as a named step
 of its own commit with its size figures old → new for `OpenFactory` and for each library: the genesis comparison (or other
 `configureChain` code) moves into the linked external library `OpenFactoryLib`, which exists, or `OpenFactoryLib` is split into
-a further linked external library. [ARCH-POS-0029](../../decisions.md#ARCH-POS-0029) holds: every entry stays declared in the
+a further linked external library. [ARCH-POS-0029](../../decisions/ARCH-POS-0029.md) holds: every entry stays declared in the
 ABI, no `fallback()` routing, no body module. The step checks what a library move can change: `DELEGATECALL` storage (the
 library writes the factory's slots only through the factory's layout, the layout pins do not move), `msg.sender` and `this`
 inside the moved code, `BLOCKHASH` and `block.chainid` read in the factory's context, return data and the revert's bubbling

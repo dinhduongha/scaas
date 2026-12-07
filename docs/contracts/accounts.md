@@ -939,7 +939,7 @@ Derived kinds (registered; `d` = key data):
 | `0x0142` | `pqz-mlwe` | `pk` (`PqzCt.PK`, per set: 16,384 / 18,432 / 20,480 / 22,528 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, PURPOSE_POP_V2, portableRecordDigest(ua, kind, pqzKeyHash, kemRecordHash))` ([CTR-UA-0007](#CTR-UA-0007); `PURPOSE_PQZ_KEY` for a key added by `setPqzKey`), optional in `register`, `storePqzPop` later | `PqzKeyVerifier` → PQZ precompile `0x…0F01` op 3 (the cap is per chain and set: it must cover the precompile's register row + 3 per input word + the verifier; PQZL 3.62–3.67 M at the four sets, which is all a registry needs: a PQZH `R_REG` is refused since [CTR-UA-0043](#CTR-UA-0043)'s Change of 2026-12-03 (before it, PQZH ≥ 5.1 M); 4,500,000 in `e2e.py`, and 3,000,000 refused every PQZ key registration) | SCaaS testnet only ([CTR-PQZ-0001](pq-zero-knowledge.md#CTR-PQZ-0001)); stored as SSTORE2 beside the record, never as a `keyPtr` |
 
 <a id="CTR-UA-0041"></a>**CTR-UA-0041** — **A UA verifier contract is named for its scheme, without a `UA` prefix** (owner 2026-11-10;
-[decisions.md](../decisions.md#ctr-ua-0041--a-ua-verifier-contract-is-named-for-its-scheme-without-a-ua-prefix); **BUILT** on branch
+[decisions.md](../decisions/CTR-UA-0041.md); **BUILT** on branch
 `ua-mtx-3p`; a rename only: no selector, error, event or check moves). The verifiers of `IUAPopVerifier` are
 `MldsaVerifier` (`src/ua/MlDsa.sol`), `FndsaVerifier` (`FnDsa.sol`), `SlhdsaVerifier` (`SlhDsa.sol`),
 `FrostSecp256k1Verifier` (`src/ua/verifiers/FrostSecp256k1Verifier.sol`), beside `Secp256k1Verifier`, `Ed25519Verifier`
@@ -967,7 +967,7 @@ subdomains, WebAuthn related origins) can request a signature. Deployment rule: 
 the app's origins, and no untrusted content is served under it (an ERP portal origin under it is part of the trusted
 computing base). The verifier still enforces the clientDataJSON grammar (type, challenge, `crossOrigin` absent or false)
 but compares no origin. A sorted origins root was rejected: origins are fixed at id creation, so a later origin would
-still need a new UA. **Accepted residual** (owner 2026-11-27, [CLI-SDK-0037](../decisions.md#CLI-SDK-0037) (I6)): any browser
+still need a new UA. **Accepted residual** (owner 2026-11-27, [CLI-SDK-0037](../decisions/CLI-SDK-0037.md) (I6)): any browser
 extension with host permissions over the `rpId`'s domain can ask the authenticator for an assertion over a challenge it chose, and
 the platform prompt shows the `rpId`, not the operation; the deployment rule does not cover it. An origin-bound passkey kind may be
 revisited later.
@@ -1235,7 +1235,7 @@ vectors (`kinds.json` key-data rows from clientkeys; `groups.json` `blsMulti`, `
 ua-rs; `portable.json` registration rows), the node's typed rows and scaas-sdk change together; each language reads the same
 rows.
 
-<a id="CTR-UA-0054"></a>**CTR-UA-0054** — **Families: every family must support the kind** ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)):
+<a id="CTR-UA-0054"></a>**CTR-UA-0054** — **Families: every family must support the kind** ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)):
 host functions or precompiles where present, else a software BLS12-381 with the same checks and the same cap. EVM: the deploy
 probe (EIP-2537 incl. G2ADD) chooses the path; `0x0121` is **disabled on Hedera** (owner-confirmed 2026-11-19); on any other EVM
 chain without EIP-2537 the deploy refuses `0x0121`, names it in the deploy book (`ua_kind_0x0121`), and the case goes to the owner.
@@ -1305,8 +1305,8 @@ the UA ledger ([CTR-UA-0028](#CTR-UA-0028)). Rules for every UA form:
 - **No allowance.** A UA never grants or holds an allowance, as an EOA ([CTR-TOK-0001](token-wrappers.md#CTR-TOK-0001));
   a contract moves a UA's funds only against a signed, named intent (`UATradeOrder` for the DEX and `uaWrap`, a
   mandate in the payer's own `MandateWallet`); `approve` stays refused on every `ua*` function.
-- **Governance by UA, not on the token's `ua*` path** ([CTR-GOV-0001](../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex),
-  [CTR-GOV-0015](../decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder); BUILT on branch `governance`, T10b
+- **Governance by UA, not on the token's `ua*` path** ([CTR-GOV-0001](../decisions/CTR-GOV-0001.md),
+  [CTR-GOV-0015](../decisions/CTR-GOV-0015.md); BUILT on branch `governance`, T10b
   `ac29de05`, T11 `ea9f4e9d`): the token owner and role holders (`mint` role, rate admin, guardian, the `IGovernance`
   functions), the DEX `owner` and its holders of `LISTING` and `FEE_ROUTING`, and `TokenConfig.owner` / `roles` are UA
   ids (`bytes32`): a native account is its padded address, a derived UA (a PQ key, an `msig`) its registered id. The
@@ -1738,7 +1738,7 @@ the registry check where an account opens for a derived owner. Every non-EVM own
 
 <a id="monotonic-registry"></a>
 <a id="CTR-UA-0015"></a>**CTR-UA-0015** — **The registry is monotonic and admin-free**: no unregister, no freeze, no status,
-no owner, non-upgradeable, holds no value (a stray goes to the constant dev address by anyone's `rescue`, [CTR-GOV-0026](../decisions.md#CTR-GOV-0026)). A record never changes after `register`; the only later writes **add** an attribute
+no owner, non-upgradeable, holds no value (a stray goes to the constant dev address by anyone's `rescue`, [CTR-GOV-0026](../decisions/CTR-GOV-0026.md)). A record never changes after `register`; the only later writes **add** an attribute
 that was absent and never change or remove one: the PQZ proof of a key version (`storePqzPop`), PQZ key versions (`setPqzKey`, each `(ua, version)` once,
 [CTR-UA-0042](#CTR-UA-0042))
 and KEM versions (`setKemKey`, each once, [CTR-UA-0032](#CTR-UA-0032)). Tokens may then rely on a record
@@ -1871,7 +1871,7 @@ UNAUDITED. **EVM: BUILT** (contract side; the client readers are a follow-up, li
   and keeps its bytes or hash. An endpoint that serves false state and holds a quorum of keys of an **earlier** version can present a
   record under that version only where the reader cannot place it after the update: before the reader's pin it contradicts the pin
   (step 6); for a reader with no pin it is the same fork an endpoint could already serve by hiding the update, bounded by
-  [ARCH-POS-0015](../decisions.md#ARCH-POS-0015)'s majority option. It can never present a record under an earlier version *after* a record
+  [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)'s majority option. It can never present a record under an earlier version *after* a record
   of a later one in the same chain. Residual, stated: a slot appended at version `v` that accepted later verifies for records of `v`
   from before its acceptance too (acceptance has no version); that slot is a member the quorum itself appended.
 - **Rejected.** A storage slot per version (`mapping(ua ⇒ mapping(version ⇒ pointer))`): O(1), but +128,718 gas an update (regular and
@@ -2324,7 +2324,7 @@ the kind word and checked by the constructor** (owner rulings of spec §0.2 – 
   generation's), `UAConfig(kind)`; the deploy first by name, `GEN_KEY_FORM_IMPOSSIBLE <kind>`. A later generation never caches.
 - **A working precompile.** A verify-only verifier whose constructor probe found no precompile (`PRECOMPILE() == 0`) is refused,
   `UAConfig(kind)` (deploy: `GEN_VERIFY_ONLY_NO_PRECOMPILE <kind>`); there is no Solidity-only verify-only verifier: the holder's
-  software path serves [ARCH-POS-0018](../decisions.md#ARCH-POS-0018).
+  software path serves [ARCH-POS-0018](../decisions/ARCH-POS-0018.md).
 - **Constructor.** For a single-key kind, `verifyOnly ⇔ predecessor.kindHome(kind) != 0`, else `UAConfig(kind)` (a flag on
   generation 1 or on a kind no predecessor enables is refused, and so is an unflagged predecessor kind); `msig` and `0x0142` are
   never flagged and never refused for a predecessor enabling them. The keyHash group check runs over the whole line
@@ -2471,7 +2471,7 @@ addresses of the libraries it links, and library code cannot change), `GEN_TX_CA
 `GEN_PQZ_OMITTED` (`0x0142` is carried, with the home's verifier and cap, wherever a predecessor enables it; overridable only by
 the owner, recorded), `GEN_KEY_FORM_IMPOSSIBLE`, `GEN_VERIFY_ONLY_NO_PRECOMPILE`, `GEN_PQZ_DEBIT_BOUND` (per verify-only kind) and
 the 75 % rule; the deploy's **differential probe** (by `eth_call` through the chain's node list under strict majority,
-[ARCH-POS-0015](../decisions.md#ARCH-POS-0015)) runs every KAT row on the holder's entry (on the cache: `expandedKeyPart` per part, then
+[ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) runs every KAT row on the holder's entry (on the cache: `expandedKeyPart` per part, then
 `verifyExpanded`) and on the verify-only verifier, any difference `GEN_DIFFERENTIAL_MISMATCH` with the rows (to the owner, [CTR-UA-0062](#CTR-UA-0062)).
 The probe is **re-run after every client upgrade** on the chain as an operations check (a precompile is client code). The book
 records the generation, predecessor, code hash, libraries and their code hashes, `tx_gas_cap` with its probe rows and the nodes'
@@ -2646,7 +2646,7 @@ of spec §0.2 – §0.4, W2 and P19 among them; node BUILT, `d019be659`, `e6268a
 its own verifier, records an earlier deployment holds for the same kind, reading them and writing nothing** (controller proposal;
 EVM BUILT as above; every other family PLANNED in its round, [networks/README.md](../networks/README.md#registry-line-families)).
 Equivalence as [CTR-UA-0062](#CTR-UA-0062); nothing deployed is upgraded; the holding deployment keeps its software path
-([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)).
+([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
 
 ### 1.9 Verifiers
 

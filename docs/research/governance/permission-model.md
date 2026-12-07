@@ -161,8 +161,8 @@ there are no clones.
 
 > **Changed after this note** (governance build, 2026-11-04): the table below is the **built** allocation, `GovernanceBits.sol`
 > and `smartcontracts/vectors/governance/governance_bits.json` (plan T14), which are the authority. Against this note's first
-> proposal: bit 9 is `DENYLIST` ([CTR-GOV-0018](../../decisions.md#ctr-gov-0018--receiver-check-two-feature-bits-allowlist-and-denylist-off-by-default)),
-> `MODERATE` moved from 9 to 21 ([CTR-GOV-0008](../../decisions.md#ctr-gov-0008--moderate-later-with-flags-5-8)); 13 `DISQUALIFY`
+> proposal: bit 9 is `DENYLIST` ([CTR-GOV-0018](../../decisions/CTR-GOV-0018.md)),
+> `MODERATE` moved from 9 to 21 ([CTR-GOV-0008](../../decisions/CTR-GOV-0008.md)); 13 `DISQUALIFY`
 > and 14 `REVOKE_GRANT` were never allocated and stay unused for ever; 15 `ARBITRATE` and 16 `CORRECT` are reserved names with
 > no spec; the SCaaS band is 0–127 and 128–255 the application's (CTR-GOV-0010's Change). Where the rest of this note says
 > "bit 9" for `MODERATE` or "flags 5–8", read bit 21 and flags 5–9.
@@ -215,7 +215,7 @@ derived from the same mask, so a wallet prints "anyone may `<name>`" for a capab
 | 18 | `PUBLISH` | a holder adds a release to a catalogue | power | no | no | name taken; the deployed factory is immutable: later |
 | 19 | `DEPRECATE` | a holder marks a release unusable for new instances, never undone | power | yes | no | same |
 | 20 | `ENABLE_KIND` | a holder turns a catalogue kind on or off | power | no | no | same |
-| 21 | `MODERATE` | a holder moves public units out of any account, no record ([CTR-GOV-0008](../../decisions.md#ctr-gov-0008--moderate-later-with-flags-5-8), [CTR-GOV-0013](../../decisions.md#ctr-gov-0013--moderate-only-on-public-balances)) | power | no | yes | regulated implementations, later; SPECIFIED |
+| 21 | `MODERATE` | a holder moves public units out of any account, no record ([CTR-GOV-0008](../../decisions/CTR-GOV-0008.md), [CTR-GOV-0013](../../decisions/CTR-GOV-0013.md)) | power | no | yes | regulated implementations, later; SPECIFIED |
 | 22–127 | free (SCaaS band) | | | | | |
 | 128–255 | application band, labelled by `bitLabel(bit)` | | | | | |
 

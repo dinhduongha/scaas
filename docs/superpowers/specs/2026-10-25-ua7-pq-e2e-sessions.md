@@ -9,7 +9,7 @@ many instances, owner 2026-11-07, D22, §2.1; public topics in each instance the
 owner's answers of that day) is in this file's git history. Status: the EVM contract is **BUILT on branch `ua-mtx-merge`**
 (plan 3c; normative text [`contracts/pqchat.md`](../../contracts/pqchat.md)); clients **PLANNED**. Version 2 applies the owner's thirteen
 decisions of 2026-11-04 (D1–D13) and of 2026-11-05 (D14–D17) (§15, register entry
-[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)) and the corrections of the architecture study
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)) and the corrections of the architecture study
 (`docs/research/pqchat-architecture.md` §9; the two-page summary is `docs/research/pqchat-overview.md`). The build plan
 is [`2026-11-04-ua7-pqchat.md`](../plans/2026-11-04-ua7-pqchat.md). Queued after plan 5h and UA-8 (owner 2026-10-25).
 UNAUDITED: every cryptographic construction below is a design, not a reviewed protocol.
@@ -520,7 +520,7 @@ the contract, the record and the envelope do not change.
   user's action for that file, because the fetch shows the reader's network address to the host the sender chose (a
   `store` fetch shows it to that store's server, for Matrix media the homeserver, P20); `text/markdown` renders with no
   remote fetch at all (no image, no preview; a link opens only when the user follows it, marked as external).
-- **No decryption oracle** ([ARCH-POS-0013](../../decisions.md#ARCH-POS-0013)). A client sends nothing back that depends on
+- **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). A client sends nothing back that depends on
   whether a content it did not expect opened, parsed or checked: no receipt, reaction, error, retry request or other write
   for a message that did not open, failed a check of P25, or is unsupported; a `callKey` is acted on only for a call its
   user joined or is joining, and a wrap that does not open is treated as no key, silently; a file that fails its hashes is
@@ -938,7 +938,7 @@ for 1:1 (D6): later. Per-device KEM keys (D9): later. A libp2p message store (D1
 
 Version 2 left seven items and the round name to the owner, each with a proposal.
 **Owner 2026-11-04: all as proposed**, except O6's KEM rotation, withdrawn the same day
-(recorded in a Change on [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)):
+(recorded in a Change on [CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)):
 
 1. **O1 — Portable signature check.** `requireAuthorized` verifies the chain-bound `UAAuth` digest; `PqChat` records are
    portable, and the registry verifies portable signatures (`pop`, `kem`, `pqz-key`) only internally. **Answer:** the
@@ -985,7 +985,7 @@ Version 2 left seven items and the round name to the owner, each with a proposal
 7. Nonce: signature first, then the scoped nonce; message nonce scoped by its session — **kept**; the scope adds the epoch
    and the device (**refined by D9**).
 
-**Decisions of 2026-11-04** (owner, all as the study recommended; [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)):
+**Decisions of 2026-11-04** (owner, all as the study recommended; [CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)):
 D1 Matrix primary, chain fallback (changed by D14 and D15: a per-session store list, Matrix optional; by D16: libp2p for call signalling; by D17: Waku as a store), P2P for 1:1 calls, the node relays only; D2 control plane always on chain, messages on
 chain by choice; D3 `epoch = parent + 1`, one child per parent, first landed on the home chain wins; D4 admins change
 membership, self-leave and plain rekeys open to all; D5 consent in clients now, the public link stays until C10; D6 a
@@ -1008,7 +1008,7 @@ user id optional); family rounds named
 `pqchat-<family>`.
 
 **Decision of 2026-11-05** (owner: HCS added as transport 3 to the spec; a Change on
-[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D14** — the Hedera Consensus Service is the third transport, between
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)): **D14** — the Hedera Consensus Service is the third transport, between
 Matrix and the chain (P2): one immutable topic per session (no admin key, no submit key, no custom fee, empty memo), its
 id only inside `sealedInfo`; the payload is the same signed record in the P15 envelope with the signature's full bytes;
 the receiving client checks it as on Matrix and dedupes by `messageId`; the topic's order is for display only, epochs stay
@@ -1018,7 +1018,7 @@ without running a homeserver. Cost: Hedera only, retention as long as mirror nod
 of a session's messages.
 
 **Decision of 2026-11-05** (owner: all three as recommended; a Change on
-[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D15** — (1) a session lists its stores inside `sealedInfo`, any subset,
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)): **D15** — (1) a session lists its stores inside `sealedInfo`, any subset,
 at least one, of a Matrix room, an HCS topic and chains by `chain_uid` with `PqChat`; the client sends every message to
 every listed store and readers dedupe by `messageId`; the list changes at a rekey; Matrix is optional, the default when
 listed; a testnet store can be retired with its data (P27, §4.2). (2) `storeMessage(uint8 v, bytes8 hint, bytes env)`
@@ -1030,7 +1030,7 @@ replication of stores, possibly without Matrix. Cost: each listed chain pays ≈
 a chain store keeps an epoch's 8-byte hint public and linkable across chains (P20); a session without Matrix or HCS has no
 call signalling (closed by D16 when it lists libp2p); a testnet store may lose its data.
 
-**Decision of 2026-11-05** (owner: as recommended; a Change on [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)):
+**Decision of 2026-11-05** (owner: as recommended; a Change on [CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)):
 **D16** — libp2p carries call signalling (SDP, ICE candidates, call-key events, join and leave) peer to peer, one more
 transport beside Matrix (MatrixRTC) and HCS, as the P15 envelope, nothing new in the clear; no stored messages (a libp2p
 or Waku message store later, not specified). Rendezvous under a DHT key derived from the epoch key, `rdvKey`; members
@@ -1044,7 +1044,7 @@ keys, no browser client, a small ecosystem. Cost: DHT nodes, relays and peers se
 for a call (a circuit relay hides the IP); bootstrap and relay nodes must exist; on mobile, background limits and battery
 mean a call rings only while the app is active or through a push the user brings.
 
-**Decision of 2026-11-05** (owner; a Change on [CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D17** — Waku is a
+**Decision of 2026-11-05** (owner; a Change on [CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)): **D17** — Waku is a
 message store kind, `{"kind": "waku", "contentTopic": …}` in the store list, the content topic built from the epoch's
 `hint` (`/scaas-pqchat/1/<hex(hint)>/abi`), the payload the HCS payload's bytes; Relay for live delivery, Store for
 history, Light Push and Filter for mobile, RLN where the network uses it; clients check as for HCS and dedupe by
@@ -1057,7 +1057,7 @@ default (P17; the job rule in the node's spec, PLANNED); the O7 contact card's M
 Matrix homeserver works, public or self-hosted, SCaaS runs none, with the costs of a public one stated in P15.
 
 **Decisions of 2026-11-07** (owner; a Change on
-[CTR-CHAT-0001](../../decisions.md#CTR-CHAT-0001)): **D22** — `PqChat` is a factory kind: `OpenFactory` creates instances
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)): **D22** — `PqChat` is a factory kind: `OpenFactory` creates instances
 freely from catalogued releases (EIP-1167 clones, versions in the catalogue, nothing deployed upgraded), each with its own
 owner UA, sessions and public topics; the home of a session is an instance `(homeChain, homeChatContract)`, a chain store
 names an instance (§2.1, P32). **D18–D21** — public topics in each instance: no hiding and no moderation on chain;

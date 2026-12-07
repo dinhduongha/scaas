@@ -336,7 +336,7 @@ without an API change; the HKDF label `PQZ/owntag/v1` is reserved for an own-out
 **Source:** the contract interface of the proof-path spec on `ua-mtx-merge` ([`2026-11-06-pqz-proof-path.md`](2026-11-06-pqz-proof-path.md)
 §9, built there by T58–T65 and merged here at plan T20b milestone 4) and its client items (§13.3, C-PP-1 … C-PP-10); research
 [`pqz-leg-proof-option.md`](../../research/pqz-leg-proof-option.md) §3, §4, §8–§10, §15 and §15A (the owner's agreed design);
-the owner rulings of 2026-11-09 (§7, items 5–12). Plan task T20d (T20d0 is this section). [CLI-UAL-0060](../../decisions.md#CLI-UAL-0060).
+the owner rulings of 2026-11-09 (§7, items 5–12). Plan task T20d (T20d0 is this section). [CLI-UAL-0060](../../decisions/CLI-UAL-0060.md).
 Revised 2026-11-09 after the Fable review of the delta (approve with fixes: P1-1, P2-1 … P2-3, P3-1 … P3-6, all applied; §7
 items 10–12 the owner's rulings on its questions). Built by plan T20d4 (2026-11-09: `provenOpen`, `provenAdd`, `provenCancel`,
 `balanceProven`; three details fixed while building, each recorded where it applies: `provenAdd`'s `blobs` per request rather
@@ -501,7 +501,7 @@ chose, Fable P2-3). Any other word a source gets wrong fails the verification (l
 
 Every debit command of path (A) and path (B) (op 1, op 7, burn, refresh, unwrap, a migration), after it builds `u` (`u_0` or `u′`)
 and `v_f`: `ownTag` as PP-3 with the debited version's seed and its `sendCounter` (the full 32-byte statement word, no width
-conversion and no bound, as `seed_enc`: owner 2026-12-02, final, [CTR-PQZ-0019's Change](../../decisions.md#ctr-pqz-0019--message-bound-derived-encryption-randomness); this spec first said `be32`
+conversion and no bound, as `seed_enc`: owner 2026-12-02, final, [CTR-PQZ-0019's Change](../../decisions/CTR-PQZ-0019.md); this spec first said `be32`
 with a counter at or above 2^32 `Argument`); `memoHash = keccak256(memo ‖ ownTag)`, `memo = salt ‖ sealedMemo` on HASH and empty on BUNDLE, burn,
 refresh and unwrap (proof-path spec C3). The output carries `ownTag`; the caller puts it in the payload (`PqzTransferArgs` and
 `PqzMultiArgs` after `salt`, `PqzBurnArgs` after `beneficiaryUA`; a node job's `args.ownTag`, NODE-JOB-0024's job shape). The
@@ -661,7 +661,7 @@ for "the wallet layer that reads the chain" (R1 to R7 with their assertions; cur
 `decisions.md` entries at build (T19).
 **Change (2026-11-09, plan T20d11):** `docs/clients/ua-libraries.md` gains path (B) beside path (A) (§4.14: the commands, the
 3h-only rule, `ownTag` in the output and a node job's `args.ownTag`, `PROOF_STORE_OVER_LANE_CAP` linked to the node docs on
-`ua-mtx-merge`, the residuals); [CLI-UAL-0060](../../decisions.md#CLI-UAL-0060) records the owner rulings now and its status at build.
+`ua-mtx-merge`, the residuals); [CLI-UAL-0060](../../decisions/CLI-UAL-0060.md) records the owner rulings now and its status at build.
 
 On `ua-mtx-merge` (tasks T19b docs, T19c layout pins; not edited from here):
 

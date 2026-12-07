@@ -109,7 +109,7 @@ does with it.
   `versionOf(token).version != 0` on `factory()`, else outside (shape 0); never from the order, the client, the DEX's
   `tokenKind` (0 for a pair never listed) or a release's deprecation.
 - <a id="closed-markets"></a><a id="NODE-DEX-0020"></a>**NODE-DEX-0020** — **Which markets are served: bit 29**
-  ([CTR-DEX-0032](../decisions.md#ctr-dex-0032--markets-open-by-default-bit-29-closed_markets-closes-them)). The venue
+  ([CTR-DEX-0032](../decisions/CTR-DEX-0032.md)). The venue
   reads the DEX's `features()` at start: bit 29 `CLOSED_MARKETS` set, a client market is served only when the DEX lists
   the pair (`marketListed(base, quote)`), the others wait; clear, every client market is served (open markets, the
   default). An unread bit serves nothing (fail closed). A market whose own check is unread at start (a transport error on
@@ -191,7 +191,7 @@ the defence off chain — clients refuse to sign for an unlisted `dex` ([CLI-SGN
 and the node never carries such an order. Cost: a new DEX needs a chain-profile entry before the venue serves it.
 
 <a id="NODE-DEX-0083"></a>**NODE-DEX-0083** — **A settlement job's state gas is bounded: under Amsterdam its gas limit is at most
-2^24 + `DEX_SETTLE_STATE_GAS` (2^24)** ([ARCH-POS-0033](../decisions.md#ARCH-POS-0033) (1), owner 2026-11-30; the allowance's
+2^24 + `DEX_SETTLE_STATE_GAS` (2^24)** ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md) (1), owner 2026-11-30; the allowance's
 value a controller call). `TokenCall`'s `TOKEN_GAS` caps an outside-token call's regular gas only
 ([dex.md](../contracts/dex.md)): under EIP-8037 the callee draws state gas from the transaction's reservoir, which no call
 caps, and the reservoir is the gas limit above 2^24. So `mtxSettle`'s sizing ([NODE-LANE-0023](submit-lanes.md#NODE-LANE-0023):

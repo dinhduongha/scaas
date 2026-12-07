@@ -22,12 +22,12 @@ escrow, staking, bonds, subscriptions. The path may differ from `RelayFeeRouter`
 - [CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023): the typed path.
 - [CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027): `RelayFeeRouter`. Its doc text lags the code; the code follows pay-meta-tax
   §4 O4: one `relay` on ids with `batch` / `nonce`.
-- [CTR-MTX-0029](../../decisions.md#ctr-mtx-0029--every-parameter-is-explicit): explicit parameters.
+- [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md): explicit parameters.
 - [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030): the merge, one form on ids with `UASig`.
 - The 3e spec's O12 ([2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) §2.3): `mtxExecuteTransfer` takes any `entryRef`
   and is never gated.
 - [CTR-TND-0001](../../contracts/tender.md#CTR-TND-0001): the tender's deposit, the first instance of this pattern.
-- [ARCH-POS-0013](../../decisions.md#ARCH-POS-0013): never a decryption oracle.
+- [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md): never a decryption oracle.
 - No EIP-7702.
 - [CTR-AS-0016](../../contracts/asset-suite.md#CTR-AS-0016): eligible contracts.
 - The lessons of [CTR-DEX-0019](../../contracts/dex.md#CTR-DEX-0019) and [CTR-DEX-0022](../../contracts/dex.md#CTR-DEX-0022).

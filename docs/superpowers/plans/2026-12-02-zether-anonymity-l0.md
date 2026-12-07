@@ -28,9 +28,9 @@ calls 109–291) is already in the tasks below. Three later changes touch these 
 
 | Spec rows changed after `af3dc0a9a` | What changed | Effect on this plan |
 |---|---|---|
-| ZAP-0001, ZAP-0002, ZAP-0009, ZAP-0066 (contract; [ARCH-POS-0038](../../decisions.md#ARCH-POS-0038), owner 2026-12-04) | `ZetherPoolConfig.enabled` became `mode` (`DEFAULT`, `CUSTOM`, `OFF`), the pool on by default where eligible; view `poolOn()` | none: L2's (the token, its creation vectors) |
+| ZAP-0001, ZAP-0002, ZAP-0009, ZAP-0066 (contract; [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md), owner 2026-12-04) | `ZetherPoolConfig.enabled` became `mode` (`DEFAULT`, `CUSTOM`, `OFF`), the pool on by default where eligible; view `poolOn()` | none: L2's (the token, its creation vectors) |
 | ZAP-0037's support check (core; the same ruling) | the probe never answers `false` for gas, `ProbeGasLow`, `probeGas()`, the caps of the refusal calls | none: ZAP-0037's handling and tests are L2's (controller call 19) |
-| ZAP-0072 and the overview's layer table ([ARCH-POS-0040](../../decisions.md#ARCH-POS-0040), owner 2026-12-05) | the other families aim at classical Zether and this pool | none: this layer is the Rust core, family ports are their rounds |
+| ZAP-0072 and the overview's layer table ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md), owner 2026-12-05) | the other families aim at classical Zether and this pool | none: this layer is the Rust core, family ports are their rounds |
 
 **Verdict per task.** "Valid" = the task's text below meets the current spec. No task is obsolete.
 
@@ -94,7 +94,7 @@ owner may override:
    the same opening at `ζ`, which only a prover that sees `ζ` first can make)?
 
 **Not done by this reconciliation:** no code changed beyond the merge; no mutant ran; no timing; the round's full
-matrix on CI ([ARCH-POS-0032](../../decisions.md#ARCH-POS-0032)) is for the round's end.
+matrix on CI ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)) is for the round's end.
 
 ---
 
@@ -298,7 +298,7 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
    verification of the whole EIP-4844 chain and the release keys from `POOL_TRANSCRIPT_SHA256` are owner / operator
    steps (Task 17); no contribution of ours (owner 2026-12-06, ARCH-POS-0031's Change; review Z-32, Codex X-14).
 9. **Circuit 19 (LegoGroth16) is out of this round; this plan builds the CP-PLONK deposit (circuit 18)** (owner
-   2026-12-06, [ARCH-POS-0031](../../decisions.md#zether-deposit-lego-planned)'s later Change of that day; ZAP-0043). The option is
+   2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)'s later Change of that day; ZAP-0043). The option is
    not dropped: it is specified, status PLANNED, and gets a build round of its own, because its phase 2 over `δ` and
    `η` has no existing tool and its crate and serializer are not pinned yet. This round therefore produces 19 keys
    (`circuitId` 0–18), the prover refuses circuit 19, and the pool config keeps `depositProofSystem`, a creation with
@@ -714,7 +714,7 @@ ZAP-0036's fixtures only: ZAP-0037 has no Rust fixture, its tests are L2's (cont
 **Files:** Modify `docs/research/2026-11-28-zether-anonymity.md` (one new section, research banner kept)
 
 - [x] **Step 1:** the finding written as the research note's §11.6.
-- [x] **Step 2:** closed by the owner's ruling of 2026-12-06 ([ARCH-POS-0031](../../decisions.md#zether-deposit-lego-planned)'s later
+- [x] **Step 2:** closed by the owner's ruling of 2026-12-06 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)'s later
   Change of that day; ZAP-0043): circuit 19 stays specified, PLANNED, and is built in a round of its own, not in this plan.
 
 ### Task 17: Owner and operator steps — **no agent runs timing or the ceremony**

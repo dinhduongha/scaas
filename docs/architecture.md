@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Not normative.** This page explains how the parts of SCaaS fit together and why. It defines no rules: every rule
 > it mentions is defined once in a component doc (linked) and its rationale is in [decisions.md](decisions.md).
-> Where this page and a component doc disagree, the component doc wins ([ARCH-POS-0001](decisions.md#ARCH-POS-0001)).
+> Where this page and a component doc disagree, the component doc wins ([ARCH-POS-0001](decisions/ARCH-POS-0001.md)).
 > For the product introduction, the doc map and reading order see [README.md](README.md).
 
 **Contents**
@@ -56,11 +56,11 @@ product; everything else is a way to reach them:
   ([clients/app.md](clients/app.md)).
 
 SCaaS depends on no ERP. Every ERP is one client of the node's job API, and every node is "standalone"
-([ARCH-POS-0005](decisions.md#ARCH-POS-0005), [integration.md](integration.md)).
+([ARCH-POS-0005](decisions/ARCH-POS-0005.md), [integration.md](integration.md)).
 
 <a id="use-cases"></a>**Use cases.** Loyalty and rewards, B2B settlement between a brand and its distributors or
 suppliers, and end-user payments — all three configurable from the first deployment; the technical focus is
-meta-transactions, confidential amounts and stablecoins ([ARCH-POS-0006](decisions.md#ARCH-POS-0006)).
+meta-transactions, confidential amounts and stablecoins ([ARCH-POS-0006](decisions/ARCH-POS-0006.md)).
 
 <a id="authority-model"></a>
 ### 1.1 Authority model
@@ -93,7 +93,7 @@ back. The three columns below:
 each power is public, set at creation or bounded, and none moves a subject's balance except the regulated class's
 forced transfer against a recorded order. Among them:
 
-- a token's optional `owner`, a UA id in `GovernanceBase` ([CTR-GOV-0001](decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)), who only administers (grants and revokes the
+- a token's optional `owner`, a UA id in `GovernanceBase` ([CTR-GOV-0001](decisions/CTR-GOV-0001.md)), who only administers (grants and revokes the
   roles of the flags chosen at creation, under `grantDelay` when it adds or widens, disables a flag that was not locked,
   renounces; [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)), and the role
   holders of those flags, such as the `rateAdmin` (step-capped, timelocked rate changes) and the `guardian` (only
@@ -202,7 +202,7 @@ Three properties distinguish a contract call from an ordinary API call:
 1. **Commitment only.** No plaintext amounts outside value transfers, no account numbers. **Recommended:** commitments
    only; a business document number, tax id or party name in clear is not recommended and never refused by the contracts:
    the payment metadata may carry it (`payNo`, schema 1 or 2) at the payer's choice, with the wallet's warning; schema 4
-   for private data ([ARCH-POS-0017](decisions.md#ARCH-POS-0017), owner O5). Business documents are referenced by an
+   for private data ([ARCH-POS-0017](decisions/ARCH-POS-0017.md), owner O5). Business documents are referenced by an
    unlinkable value: a payment `entryRef` is the commitment of its `PayMeta`, salted with 32 random bytes
    ([CTR-MTX-0003](contracts/metatx.md#CTR-MTX-0003)); other anchored records use a salted commitment such as
    `keccak256(salt ‖ payload)` with a per-record salt (current formats: [INT-ERP-0023](integration.md#INT-ERP-0023)).
@@ -279,7 +279,7 @@ flowchart BT
 | Layer | What it is | Where | Builds on |
 |---|---|---|---|
 | L0 core math | relations and circuits, statement builders, transcripts, hash constants, parameter sets; prove and verify | `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`, `params/sets`), `clients/zether-prover` | — |
-| L1 verification | where a proof or signature is checked on the chain: the precompiles SCaaS ships (`PQZ` in `PRECOMPILE` mode, ML-DSA) and the standard chain precompiles SCaaS requires (`0x01`–`0x08`; EIP-2537 for Zether and the BLS UA kinds) or uses where the chain has it (P256VERIFY, optional); the contracts that call them are L2 ([ARCH-POS-0039](decisions.md#ARCH-POS-0039)) | `pqz-core/nethermind`; the chain's own precompiles | L0's verify |
+| L1 verification | where a proof or signature is checked on the chain: the precompiles SCaaS ships (`PQZ` in `PRECOMPILE` mode, ML-DSA) and the standard chain precompiles SCaaS requires (`0x01`–`0x08`; EIP-2537 for Zether and the BLS UA kinds) or uses where the chain has it (P256VERIFY, optional); the contracts that call them are L2 ([ARCH-POS-0039](decisions/ARCH-POS-0039.md)) | `pqz-core/nethermind`; the chain's own precompiles | L0's verify |
 | L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
 | L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
 | L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |
@@ -287,7 +287,7 @@ flowchart BT
 | L6 CLI and bindings | one CLI command per SDK call; the SDK in every language | `clients/scaas-cli`, the SDK's bindings | L4, L5 |
 | L7 clients | end-user programs | scaas-app, scaas-tui | L6 |
 | node | the open relayer and indexer in front of the contracts | `scaas-node` | L2 (a side service) |
-| verifier service | checks a proof off the chain and signs a verdict the contracts check (`OFFCHAIN` mode); a separate service run outside the stack, like the node ([ARCH-POS-0039](decisions.md#ARCH-POS-0039)) | `scaas-pqz-verifier` | L0's verify; its verdicts are checked by L2 (a side service) |
+| verifier service | checks a proof off the chain and signs a verdict the contracts check (`OFFCHAIN` mode); a separate service run outside the stack, like the node ([ARCH-POS-0039](decisions/ARCH-POS-0039.md)) | `scaas-pqz-verifier` | L0's verify; its verdicts are checked by L2 (a side service) |
 | across every layer | the one source of bytes; how a release ships | `smartcontracts/vectors/` with `clients/clientkeys`; deploy scripts, the factory catalogue, the gas tables | — |
 
 <details>
@@ -423,13 +423,13 @@ registered implementation, initialized in the same call, and answers its own pro
 *Valid features per kind: the "Valid kinds" column of [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022) and
 `validBits()`; `RESCUABLE` is set at creation iff `rescueTo ≠ 0`, `MINTABLE` on a wrapped kind iff `maxSupply ≠ 0`; the bit table and its disclosure sentences are `smartcontracts/vectors/governance/governance_bits.json`.
 Build 3zb + 3zc (BUILT, branch `burner-wrap-caps`): bit 30 `BURNER` on every Normal kind, exclusive
-with `BURNABLE` (only a role holder burns, its own balance, within its grant: [CTR-GOV-0029](decisions.md#CTR-GOV-0029)); bit 31
+with `BURNABLE` (only a role holder burns, its own balance, within its grant: [CTR-GOV-0029](decisions/CTR-GOV-0029.md)); bit 31
 `SUPPLY_CAP_ADJUSTABLE` on every wrapped kind (`maxSupply` and the wrap cap `maxWrapSupply` changeable by the admin after
-`grantDelay`; every wrapped kind counts `totalWrapped()`: [CTR-GOV-0030](decisions.md#CTR-GOV-0030)).
+`grantDelay`; every wrapped kind counts `totalWrapped()`: [CTR-GOV-0030](decisions/CTR-GOV-0030.md)).
 The regulated flags 5–9 live on one regulated implementation per kind, never per feature
-([CTR-GOV-0003](decisions.md#ctr-gov-0003--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature),
+([CTR-GOV-0003](decisions/CTR-GOV-0003.md),
 [CTR-AS-0017](contracts/asset-suite.md#CTR-AS-0017)); the regulated confidential kinds follow
-[CTR-GOV-0017](decisions.md#ctr-gov-0017--regulated-confidential-kinds-the-rules). The PQZ kinds take the same row as their
+[CTR-GOV-0017](decisions/CTR-GOV-0017.md). The PQZ kinds take the same row as their
 Zether counterparts. Governance BUILT on branch `governance` (T3 `7825361b` to T10b `ac29de05`); regulated kinds SPECIFIED.*
 
 **Why kinds are code and features are flags.** EIP-170 caps every implementation at 24,576 bytes, and the built
@@ -590,7 +590,7 @@ transfer is stored is fixed per token (`disclosureMode` BUNDLE or COMPACT, speci
 Verification and disclosure sit **outside** the token: one verifier per curve, the stateless `ZetherDisclosure` and
 `ZetherStatements` serve every Zether token ([CTR-ZTH-0043](contracts/zether.md#CTR-ZTH-0043),
 [CTR-ZTH-0046](contracts/zether.md#CTR-ZTH-0046)). That keeps each token under EIP-170 and gives a checker one canonical
-contract to call. Confidential kinds refuse the regulated flags today ([CTR-ZTH-0047](contracts/zether.md#CTR-ZTH-0047); their regulated forms follow [CTR-GOV-0017](decisions.md#ctr-gov-0017--regulated-confidential-kinds-the-rules)), and
+contract to call. Confidential kinds refuse the regulated flags today ([CTR-ZTH-0047](contracts/zether.md#CTR-ZTH-0047); their regulated forms follow [CTR-GOV-0017](decisions/CTR-GOV-0017.md)), and
 classical Zether is open on every chain with the BLS12-381 precompiles, unaudited, behind the per-chain kind gate ([CTR-ZTH-0052](contracts/zether.md#CTR-ZTH-0052)).
 
 <a id="trading"></a>
@@ -952,11 +952,11 @@ target; the rules are at the linked anchors.
 | Who | Can | Cannot | Rule |
 |---|---|---|---|
 | Factory registrar (multisig before mainnet) | register implementation versions, deprecate a version (marks, never blocks), enable Zether on development chains | touch any token or DEX, change a deployed implementation, stop a token from working | [CTR-TOK-0018](contracts/token-wrappers.md#CTR-TOK-0018), [CTR-TOK-0025](contracts/token-wrappers.md#CTR-TOK-0025) |
-| Token `owner` (optional, a UA id; 0 = none) | grant (two calls under `grantDelay` when adding or widening), limit by a `Grant`, and revoke the roles of the flags set at creation, clear a flag that was not locked, transfer or renounce ownership | set a flag, act on a flag without holding the role, touch a reserve, renounce while an unlocked bit has a live root | [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022), [CTR-GOV-0001](decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex) |
-| Token role holders (`minter`, `rateAdmin`, `guardian`; `issuer`, `compliance` on the regulated implementations, not built; `burner`, SPECIFIED build 3zb + 3zc) | the power of their flag only, within their `Grant`, each direct call with the token's chain word ([CTR-GOV-0028](decisions.md#CTR-GOV-0028)'s Change, SPECIFIED): mint to a public balance (a hybrid's minted units are unbacked, under `maxSupply`), burn its own balance (`BURNER`), a timelocked rate step, disable wrap, and on the regulated implementations freeze, forced transfer against a recorded order, bounded pause; a delegable holder grants narrower leaves | mint into a shielded balance, touch a reserve, move balances outside `FORCE` or `MODERATE` (public balances only), upgrade | [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022), [CTR-AS-0017](contracts/asset-suite.md#CTR-AS-0017) |
+| Token `owner` (optional, a UA id; 0 = none) | grant (two calls under `grantDelay` when adding or widening), limit by a `Grant`, and revoke the roles of the flags set at creation, clear a flag that was not locked, transfer or renounce ownership | set a flag, act on a flag without holding the role, touch a reserve, renounce while an unlocked bit has a live root | [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022), [CTR-GOV-0001](decisions/CTR-GOV-0001.md) |
+| Token role holders (`minter`, `rateAdmin`, `guardian`; `issuer`, `compliance` on the regulated implementations, not built; `burner`, SPECIFIED build 3zb + 3zc) | the power of their flag only, within their `Grant`, each direct call with the token's chain word ([CTR-GOV-0028](decisions/CTR-GOV-0028.md)'s Change, SPECIFIED): mint to a public balance (a hybrid's minted units are unbacked, under `maxSupply`), burn its own balance (`BURNER`), a timelocked rate step, disable wrap, and on the regulated implementations freeze, forced transfer against a recorded order, bounded pause; a delegable holder grants narrower leaves | mint into a shielded balance, touch a reserve, move balances outside `FORCE` or `MODERATE` (public balances only), upgrade | [CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022), [CTR-AS-0017](contracts/asset-suite.md#CTR-AS-0017) |
 | DEX `owner` and holders of `LISTING`, `FEE_ROUTING` | list or delist a market, list exchange targets, switch listed-only mode (`LISTING`); set the fee split (`FEE_ROUTING`) | touch funds, change a signed fee amount, pause the whole DEX | [CTR-DEX-0003](contracts/dex.md#CTR-DEX-0003) |
-| Anyone, `rescue` | move what a token or a `DexPuller` does not owe to its immutable `rescueTo` | choose the destination, touch a leg's reserve | [CTR-GOV-0006](decisions.md#ctr-gov-0006--rescue-to-an-immutable-rescueto) |
-| `GovernanceRouter` (one per chain and UA registry; no owner, holds nothing) | relay a subject's signed owner or holder op (typed `mtx<Op>` / `ua<Op>`, fee 0) to the target it names, naming the subject only for that call | act without the subject's signature, run a generic call, hold a balance | [CTR-GOV-0015](decisions.md#ctr-gov-0015--no-operator-delay-on-a-governance-holder) |
+| Anyone, `rescue` | move what a token or a `DexPuller` does not owe to its immutable `rescueTo` | choose the destination, touch a leg's reserve | [CTR-GOV-0006](decisions/CTR-GOV-0006.md) |
+| `GovernanceRouter` (one per chain and UA registry; no owner, holds nothing) | relay a subject's signed owner or holder op (typed `mtx<Op>` / `ua<Op>`, fee 0) to the target it names, naming the subject only for that call | act without the subject's signature, run a generic call, hold a balance | [CTR-GOV-0015](decisions/CTR-GOV-0015.md) |
 | Auditor (ideally a k-of-n threshold key) | read the per-transfer auditor ciphertext `C_aud` of transfers that include it, give an `AUDITOR` opening | read anyone's balance (`acc`, `pending`), read a transfer whose sender left it out | [CTR-ZTH-0041](contracts/zether.md#CTR-ZTH-0041), [CTR-ZTH-0042](contracts/zether.md#CTR-ZTH-0042) |
 | Relayers and nodes | submit, delay or refuse an intent; choose the fee recipient where the intent leaves it unbound | change any signed field, move funds, sign for a subject | [CTR-MTX-0017](contracts/metatx.md#CTR-MTX-0017), [NODE-LANE-0016](node/submit-lanes.md#NODE-LANE-0016) |
 | `UARegistry`, `ZetherDisclosure`, `ZetherStatements` | nobody administers them | — | [CTR-UA-0015](contracts/accounts.md#CTR-UA-0015), [CTR-ZTH-0043](contracts/zether.md#CTR-ZTH-0043) |
@@ -965,7 +965,7 @@ target; the rules are at the linked anchors.
 ## 8. Families
 
 SCaaS groups chains into six families, each with one contract code base and one node adapter
-([ARCH-POS-0002](decisions.md#ARCH-POS-0002)): `evm` (EVM chains including Hedera), `cosmos`, `soroban` (Stellar, Pi
+([ARCH-POS-0002](decisions/ARCH-POS-0002.md)): `evm` (EVM chains including Hedera), `cosmos`, `soroban` (Stellar, Pi
 Network), `move` (`aptos`, `sui`), `ton` and `solana`. Contract-level meta-transactions are the default on every
 family; open relayers form the mesh. How each family realises the meta-tx, the account, the DEX and confidentiality
 is summarised in [Non-EVM families](#non-evm-families); per-family detail, the head-of-line table and the availability
@@ -994,13 +994,13 @@ enterprises do not reach this early. Hence:
 <a id="data-protection"></a>
 ## 10. Data protection
 
-SCaaS takes no position on any one country's law ([ARCH-POS-0004](decisions.md#ARCH-POS-0004)). Deployments map these
+SCaaS takes no position on any one country's law ([ARCH-POS-0004](decisions/ARCH-POS-0004.md)). Deployments map these
 technical controls to their own regime (GDPR-class: lawful basis, minimization, erasure, retention, cross-border
 transfer, processor agreements):
 
 1. **No personal data on chain, recommended.** On chain go addresses, amounts (or ciphertexts), salted `entryRef`s,
    digests and commitments. Names, document numbers, tax ids, order numbers or free text are not recommended: a warning,
-   not a ban ([ARCH-POS-0017](decisions.md#ARCH-POS-0017), owner O5). A payer may put them in a payment's metadata in clear
+   not a ban ([ARCH-POS-0017](decisions/ARCH-POS-0017.md), owner O5). A payer may put them in a payment's metadata in clear
    (`payNo`, schema 1 or 2), where they are public and searchable forever, and wallets warn before signing; schema 4 (an
    encrypted body) for private data. Factual point: the transaction carries `from` and `to` in clear, so a holder of the
    document who learns something identifying the payment can link the payer's address to the payer. A CI guard on
@@ -1050,7 +1050,7 @@ Crypto-shredding, disclosure for reconciliation and the land gate are in
 | **Mandate** | An on-chain spending authorization held by a subject's wallet contract (`MandateWallet`): delegate, per-payment and per-period caps, payees, expiry, revocation ([CTR-ACC-0006](contracts/mandates.md#CTR-ACC-0006)). |
 | **Kind** | The implementation a token is cloned from, chosen at creation: `NORMAL`, `WRAPPED` (1–8 legs), `NORMAL_ZETHER`, `WRAPPED_ZETHER`; the post-quantum kinds are reserved ([CTR-TOK-0021](contracts/token-wrappers.md#CTR-TOK-0021)). Code, not a setting. |
 | **Feature flag** | A bit of a token's `features`, chosen at creation (`PAYABLE`, `MINTABLE`, `BURNABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE`, `RESCUABLE`, the regulated `FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`, `DENYLIST`; SPECIFIED for build 3zb + 3zc: `BURNER`, `SUPPLY_CAP_ADJUSTABLE`); per flag locked or disableable, never set later ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)). |
-| **Owner** | A token's or a DEX's optional administrator, a UA id: grants and revokes the roles of its flags, may clear an unlocked flag, may renounce for good; it acts on a flag only through a role ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022), [CTR-GOV-0001](decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)). |
+| **Owner** | A token's or a DEX's optional administrator, a UA id: grants and revokes the roles of its flags, may clear an unlocked flag, may renounce for good; it acts on a flag only through a role ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022), [CTR-GOV-0001](decisions/CTR-GOV-0001.md)). |
 | **Role holder** | A UA id granted the role of a flag (`minter`, `rateAdmin`, `guardian`, `issuer`, `compliance`), whole or within a `Grant`; it can use only that flag's power and keeps the role after the owner renounces ([CTR-TOK-0022](contracts/token-wrappers.md#CTR-TOK-0022)). |
 | **Shield / unshield** | Moving value into or out of a confidential token's shielded (encrypted) balance, from or to the public balance (`mtxShield`, `mtxUnshield`) or straight from or to an underlying leg (`mtxWrapShield`, `mtxUnshieldUnwrap`) ([CTR-ZTH-0045](contracts/zether.md#CTR-ZTH-0045)). |
 | **Decoy** | A recipient leg of a confidential transfer that receives an encryption of 0, added by the sender to hide the real recipient ([CTR-ZTH-0037](contracts/zether.md#CTR-ZTH-0037)). |

@@ -3,7 +3,7 @@
 # The governance model against other systems (2026-11-02)
 
 The model compared is the one decided on 2026-11-02: `GovernanceBase`, the bit bands, `Grant`, the two-call delay, the lock, D1-D9
-([CTR-GOV-0001 to -0010](../../decisions.md#ctr-gov-0001--governancebase-on-every-token-kind-and-the-dex)), plus the UA holder and the relay rule of [permission-model-gaps.md](permission-model-gaps.md).
+([CTR-GOV-0001 to -0010](../../decisions/CTR-GOV-0001.md)), plus the UA holder and the relay rule of [permission-model-gaps.md](permission-model-gaps.md).
 **Almost none of it is built.** A prototype of D1 and D2 exists on branch `governance`; what is built on `main` is `features`, `lockedFeatures`, one `owner`
 and flat roles. Everything cryptographic is `UNAUDITED`. Most systems below are live with real value and years of incidents behind them, and SCaaS is
 not. Read every comparison with that in mind.

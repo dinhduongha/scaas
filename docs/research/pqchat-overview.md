@@ -7,7 +7,7 @@ UA-7 ([spec](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md)). Nothing h
 at ETH $2,261.87 and 0.31 gwei (both 2026-11-03).
 
 > Note (2026-11-05): the owner has since added a Hedera Consensus Service topic as the third transport, between Matrix
-> and the chain (spec §7.3, D14; [CTR-CHAT-0001](../decisions.md#CTR-CHAT-0001)). The picture shows it; the rest of this note
+> and the chain (spec §7.3, D14; [CTR-CHAT-0001](../decisions/CTR-CHAT-0001.md)). The picture shows it; the rest of this note
 > is as written on 2026-11-04. The same day (D15) a session lists its stores (Matrix, HCS, chains through
 > `storeMessage`) inside `sealedInfo`, every message goes to each, and Matrix became optional (spec P27–P29). Also the same
 > day (D16), libp2p carries call signalling peer to peer, rendezvous from the epoch key, no stored messages (spec P30); and (D17) Waku became a message store with

@@ -5,7 +5,7 @@
 Research of 2026-11-27 for the owner, who asked what the Public Topics UI of PqChat should be in scaas-app's four
 front-ends (Qt, Flutter, Dioxus, Tauri with React, the last also as a web page and a browser extension) and in scaas-tui.
 Nothing here is built, specified or ruled; every recommendation is a proposal. PqChat and `pqchat-core` are **UNAUDITED**
-([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)). Other apps were learned from their source code and documentation, never from
+([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). Other apps were learned from their source code and documentation, never from
 screenshots; no code is copied. Gas figures marked *(estimate)* are computed from the EIP-8037 prices of the topics spec §6,
 not measured.
 
@@ -193,7 +193,7 @@ over a window (§6), not for Hot, Active, Scaled or a time window.
 ## 3. Principles carried into the UI
 
 1. **State is the answer.** Every row the UI draws is read from a view of the topic's home instance through the user's
-   list of nodes ([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)): failover by default, a strict majority on request. No event
+   list of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)): failover by default, a strict majority on request. No event
    log is read for content (P42), and the app runs no indexer of its own. The node's open indexer (P45: "may mirror topics
    for full-text search and feeds") may later feed search, and then every mirrored row names `(chain_uid, instance, list,
    index)` and is re-read from state before it is drawn as fact.

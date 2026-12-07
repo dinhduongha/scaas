@@ -6,7 +6,7 @@ Research of 2026-11-27 for the owner, who asked what the chat UI should be: plai
 sessions in the `scaas` build, over the same Matrix client, in mode 0 (flat wraps) and mode 1 (TreeKEM), across
 scaas-app's four front-ends (Qt over the Status fork, Flutter, Dioxus, Tauri with a React UI including a web build and a
 browser extension) and `scaas-tui` (plan T14 part B, pending). Nothing here is built, specified or ruled: every screen,
-default and name below is a **proposal**. PqChat's cryptography is **UNAUDITED** ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014));
+default and name below is a **proposal**. PqChat's cryptography is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md));
 this note changes none of it.
 
 Tags: **[F]** a fact with its source (a repo rule by id, a file of this tree, or an external page with its URL and the

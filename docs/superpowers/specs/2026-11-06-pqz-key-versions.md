@@ -16,7 +16,7 @@ replacement is retired by R2), [CTR-UA-0007](../../contracts/accounts.md#CTR-UA-
 [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) (holders; an `msig`'s PQZ key is one view / prove key held by an
 operator), [CTR-PQZ-0013](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0013), [CTR-PQZ-0009](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0009)
 (proof systems, ids, the full-gate trigger), [CTR-PQZ-0007](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0007) and the
-never-lose-ciphertext rule, [CTR-MTX-0029](../../decisions.md#ctr-mtx-0029--every-parameter-is-explicit) (explicit parameters); the 3e
+never-lose-ciphertext rule, [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit parameters); the 3e
 spec [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) (O18: the 64,512 B stop line, reduce, never `_above64KiB`); the 3f
 spec [2026-11-06-attested-verify.md](2026-11-06-attested-verify.md) (R3 / AV-6: OFFCHAIN tokens accept unproven keys). Background:
 [pqz-threshold-decrypt-prove.md](../../research/pqz-threshold-decrypt-prove.md) §7 (research only). Where this design changes an

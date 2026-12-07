@@ -3,7 +3,7 @@
 **Status:** SPECIFIED, nothing built, **UNAUDITED**. Written 2026-11-10 for the owner's rulings of the same day (§1), on branch
 `ua-mtx-3s` at `35843c6a` (round 3r mid-build). It uses 3r's names throughout (`admin`, `kycProvider`, `providerId`,
 `COMPLIANCE_REGISTRY_CODEHASH`, `ComplianceRegistryRouterMismatch`; spec `2026-11-10-admin-not-owner.md` §4.1); the build comes
-after 3r merges. Recorded in `decisions.md` as [CTR-GOV-0024](../../decisions.md#ctr-gov-0024--kyc-bit-28-allowlist-and-denylist-lists-held-in-the-token-enabled-at-once)
+after 3r merges. Recorded in `decisions.md` as [CTR-GOV-0024](../../decisions/CTR-GOV-0024.md)
 (owner: yes) with Change lines on the rules it moves (§11). The component docs move with the build (T11). **Fable review
 2026-11-11: approve with changes, no P0, 2 P1, 5 P2, 8 P3.** The owner let the controller decide the review's calls (2026-11-10:
 proceed automatically, without asking again); every call is applied below, tagged (Fable P1-1 …,
@@ -400,7 +400,7 @@ decoyFee". A wallet prints *enableable* where §5.5's predicate holds and *locke
 
 ## 11. Docs to change
 
-- **`decisions.md`** (this commit): [CTR-GOV-0024](../../decisions.md#ctr-gov-0024--kyc-bit-28-allowlist-and-denylist-lists-held-in-the-token-enabled-at-once),
+- **`decisions.md`** (this commit): [CTR-GOV-0024](../../decisions/CTR-GOV-0024.md),
   owner: yes, status SPECIFIED, with every owner quote of §1 and §5.1; Change lines on CTR-GOV-0018 (bits 8 and 9 change meaning,
   the registry check is bit 28), CTR-GOV-0010 (bit 28 allocated), CTR-TOK-0022 (8, 9, 28 may be added later; locks off; and, apart,
   the relaxed "a role only on a set bit"), CTR-AS-0002 (added later unless locked off), CTR-AS-0007 (the registry check under `KYC`;

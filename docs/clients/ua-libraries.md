@@ -256,8 +256,8 @@ Sizes per target and cell, and the timing still to come: [CLI-UAL-0043](#CLI-UAL
 
 <a id="CLI-UAL-0066"></a>**CLI-UAL-0066** — **The Falcon kinds key, sign and verify through falcon-rs on every target: falcon-rs 0.4.0
 with feature `round3`, the re-export of falcon-rs 0.3.1.** It began on wasm32 (owner 2026-11-26), where PQClean's C lacks a
-libc and a missing primitive never disables a kind ([ARCH-POS-0018](../decisions.md#ARCH-POS-0018)); since 2026-11-29 native builds
-take it too and the vendored PQClean C left (owner 2026-11-28, [ARCH-POS-0030](../decisions.md#ARCH-POS-0030): one pure-Rust Falcon;
+libc and a missing primitive never disables a kind ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)); since 2026-11-29 native builds
+take it too and the vendored PQClean C left (owner 2026-11-28, [ARCH-POS-0030](../decisions/ARCH-POS-0030.md): one pure-Rust Falcon;
 the code kept in `clients/ua-rs/legacy/pqclean-falcon-seeded/`). With feature `pq`, `src/falcon.rs` checks every length, then
 `src/falcon/soft.rs` keys, signs and verifies through falcon-rs 0.4.0's `falcon::round3`, which is `pub use` of the published
 falcon-rs 0.3.1 (MIT, a port of the round-3 reference), unchanged. Both are vendored in the repository's `vendor/` (installed and
@@ -445,7 +445,7 @@ clientkeys check: `Payment`, `PayeeFee` (`ReceiverFee` before [CTR-MTX-0086](../
 non-zero unbound field (`PolicyRefused`), so what the user confirmed is what is hashed (owner 2026-11-05). `Expect::Any(AllowAnyTypedData)`, with its
 own C name `scaas_ua_sign_typed_any`, signs the standard digest of the values as supplied. An unrelated domain's struct with the
 same field names is untouched. Since the merge of `ua-mtx-merge` `aa898cf6` (T20b) the op table and the checks follow its merged-entry rows (`typed/typed_ops.json`, 80 structs; 83 since `4f6d8605`, with the router's `UACreateToken`, `UACreateDex`, `UACreateInstance`; 86 since
-`7558a364`, with 3f's `UAPqzSetVerifier`, `UAPqzCancelVerifier`, `UAPqzRevokeVerifier`, [CLI-UAL-0059](../decisions.md#CLI-UAL-0059)): a payment, a payee fee, a SCaaS sell token's order, a wrap order and their cancels are the `UA` structs between 32-byte ids, `PayMeta` is v2 (`{salt, payNo, schema, body}`), the PQZ debits name `keyVersion` and the PQZ `UARollOver` is its own row (`UAPqzRollOver`). BUILT.
+`7558a364`, with 3f's `UAPqzSetVerifier`, `UAPqzCancelVerifier`, `UAPqzRevokeVerifier`, [CLI-UAL-0059](../decisions/CLI-UAL-0059.md)): a payment, a payee fee, a SCaaS sell token's order, a wrap order and their cancels are the `UA` structs between 32-byte ids, `PayMeta` is v2 (`{salt, payNo, schema, body}`), the PQZ debits name `keyVersion` and the PQZ `UARollOver` is its own row (`UAPqzRollOver`). BUILT.
 
 <a id="CLI-UAL-0014"></a>**CLI-UAL-0014** — **The KEM key comes through the UA key's own store.** `UaKey::kem_key(version)` has no wallet
 argument, so a handle cannot be combined with another wallet's seed and two wallets cannot make a second `(ek, pk_X)` for one
@@ -512,7 +512,7 @@ of [CLI-SGN-0052](signers-clientkeys.md#CLI-SGN-0052) and [CLI-SGN-0053](signers
 sr25519 keys. Encoding stays with the app's backends: `ua-rs` derives, gives addresses and witness programs and signs the digest or
 message it is handed. Spec and plan: [`2026-11-17-ua-rs-native.md`](../superpowers/specs/2026-11-17-ua-rs-native.md),
 [plan](../superpowers/plans/2026-11-17-ua-rs-native.md) (branch `ua-rs-native`); controller calls in
-[CLI-UAL-0063](../decisions.md#CLI-UAL-0063). Built on branch `ua-rs-native` (plan T0 `55f5377af` to T11c `17df72db0`; the gates:
+[CLI-UAL-0063](../decisions/CLI-UAL-0063.md). Built on branch `ua-rs-native` (plan T0 `55f5377af` to T11c `17df72db0`; the gates:
 `smartcontracts/evm/runs/2026-11-17-ua-rs-native-summary.txt`). UNAUDITED.
 
 <a id="CLI-UAL-0044"></a>**CLI-UAL-0044** — **Raw native signing: the marker, native keys only, the scheme's form, a bound.**
@@ -528,7 +528,7 @@ without input. Envelope calls, additive, own network only, behind the marker: `s
 a NEP-461 tagged payload, first u32 at or above 2^30, refused), `sign_sui_transaction` (`blake2b-256(0x000000 ‖ tx)`),
 `sign_stellar_transaction` (`sha256(network_id ‖ 0x00000002 ‖ tx)`), `sign_hedera_transaction` (the body bytes); none for GRAM / TON.
 Which keys and digests reach the raw path beyond this (EVM-address keys, a bare digest) is `scaas-sdk`'s raw entry's rule
-([CLI-UAL-0063](../decisions.md#CLI-UAL-0063) (11) to (15)). The caller's half is [CLI-SGN-0054](signers-clientkeys.md#CLI-SGN-0054). BUILT (T5
+([CLI-UAL-0063](../decisions/CLI-UAL-0063.md) (11) to (15)). The caller's half is [CLI-SGN-0054](signers-clientkeys.md#CLI-SGN-0054). BUILT (T5
 `dc359c317`, T6b `f93f7f762`; C T10 `4624ff61d`; the bindings T11a–f).
 
 <a id="CLI-UAL-0045"></a>**CLI-UAL-0045** — **Bitcoin: `ua-rs` signs the sighash it is given and computes none.** The BIP-143 / BIP-341
@@ -559,7 +559,7 @@ source (the downloads also their sha256). BUILT (T4 `7e752faa2`, appended T6a `2
 
 ## Confidential-token facades: no decryption oracle
 
-[ARCH-POS-0013](../decisions.md#ARCH-POS-0013) (owner 2026-11-06: no part of SCaaS decrypts, opens or test-decrypts a ciphertext
+[ARCH-POS-0013](../decisions/ARCH-POS-0013.md) (owner 2026-11-06: no part of SCaaS decrypts, opens or test-decrypts a ciphertext
 chosen by anyone other than the key holder and lets that party learn anything about the result) splits one duty
 in two: the library makes a bare ciphertext impossible to hand over, and the layer that reads the chain guarantees the words
 it hands over are real chain state. Design, findings and the owner's decisions: the
@@ -632,7 +632,7 @@ The words each command reads are in its rustdoc (`facade::pqz::COMMANDS` and `ST
 carries them through `scaas_ua_pqz_call` and `scaas_ua_zether_call` (no new call or status). A binding test asserts that a
 command is in `COMMANDS`, never that the list equals one, so a later proof path can add commands without breaking them.
 
-***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions.md#CLI-UAL-0060); design in
+***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions/CLI-UAL-0060.md); design in
 the [no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.14, the contract side in the
 [proof-path spec](../superpowers/specs/2026-11-06-pqz-proof-path.md)). Beside path (A) above, `ua-rs` decrypts a PQZ balance over
 parts it checked itself, before the key is used, so path (B)'s words may come from any source for viewing. UNAUDITED.
@@ -827,8 +827,8 @@ chain, since v7 puts its creation time on chain). The Rust client core that does
 
 <a id="arweave-clients"></a>**Arweave data items and file objects** (BUILT in clientkeys and `ua-rs`, UNAUDITED: chains-arweave plan T16
 and T17 as T41.arweave on branch `sdk-arweave`; the network and SDK parts, CLI-RPC-0013, CLI-RPC-0014 and CLI-SDK-0021, as their rules say; owner 2026-11-21,
-[ARCH-POS-0019](../decisions.md#ARCH-POS-0019) (2), Q4; the rules below controller calls of
-[ARCH-POS-0020](../decisions.md#ARCH-POS-0020); design in the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D; UNAUDITED):
+[ARCH-POS-0019](../decisions/ARCH-POS-0019.md) (2), Q4; the rules below controller calls of
+[ARCH-POS-0020](../decisions/ARCH-POS-0020.md); design in the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D; UNAUDITED):
 
 <a id="CLI-UAL-0064"></a>**CLI-UAL-0064** — **`ua-rs` builds, signs and parses ANS-104 data items as `arbundles` builds them, with a
 per-file upload key that is never a UA, wallet or funded key and signs exactly one item; no RSA wallet.** Layout: signature
@@ -887,7 +887,7 @@ usage `KeyUsage::File` (4), a fresh file key per seal, wrapped like any other ke
 `tests/file_seal.rs` (a build without `fam-arweave` seals and opens a file) and the rows of `tests/arweave_rows.rs`; the vectors
 `smartcontracts/vectors/arweave/objects.json` and `smartcontracts/vectors/pqchat/ar-urls.json`.
 
-<a id="pqvault-clients"></a>**PqVault**: the rules every PqVault client follows ([CLI-PQV-0001](pqvault-core.md#CLI-PQV-0001) to CLI-PQV-0012, the PqVault UI of [CLI-PQV-0016](../decisions.md#CLI-PQV-0016)) and the crate `pqvault-core` are on their own page, [pqvault-core.md](pqvault-core.md).
+<a id="pqvault-clients"></a>**PqVault**: the rules every PqVault client follows ([CLI-PQV-0001](pqvault-core.md#CLI-PQV-0001) to CLI-PQV-0012, the PqVault UI of [CLI-PQV-0016](../decisions/CLI-PQV-0016.md)) and the crate `pqvault-core` are on their own page, [pqvault-core.md](pqvault-core.md).
 
 **Not here.** Per-kind derivation and clientkeys' API ([signers-clientkeys](signers-clientkeys.md)), group vectors, the registry contract, the UA ledger.
 Not built yet: the FRB layer as a Flutter plugin and its Android and iOS builds (no web build: `SecretBytes` needs `dart:ffi`), the wasm-bindgen browser binding of `ua-rs` (the library compiles for wasm32), and Qt packaging for Windows and macOS.

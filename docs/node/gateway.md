@@ -192,7 +192,7 @@ feed the EVM submitter's in-memory `mpsc` (Transitional (BUILT): that work is no
 becomes a `~gateway` job).
 
 <a id="NODE-GW-0009"></a>**NODE-GW-0009** — **Door A takes the six signed `PqChat` topic records** (owner 2026-11-27,
-[CLI-PQC-0018](../decisions.md#CLI-PQC-0018) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`
+[CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`
 takes an `op` with `contract: "pqchat"` and the entry `createTopic`, `updateTopic`, `setTopicWriter`, `postEntry`, `editEntry` or
 `voteEntry` (each a record with its `UASig`, the job API's [PqChat call](job-api.md#pqchat-calls) form, `validUntil` required)
 besides a registered token's entries: the intake below, then the guard's `pqchat` rule on the target (a contract the chain's

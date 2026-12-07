@@ -9,7 +9,7 @@ PQZ ≠ Zether.
 L6 CLI and bindings → L7 clients; the node a side service.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-pqz-anonymity-contract.md)'s typed structs and typehashes
-  (PQP-0109) and the router op of [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
+  (PQP-0109) and the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
   payment KEM record (PQP-0080) and the delivery record (PQP-0081); L0's ([core](2026-11-30-pqz-anonymity-core.md))
   `pqz-stmt` builders and `pqz-ffi` `prove` per op 8–14 (PQP-0111); the verifier-service request
   (`PqzVerifyRequest`, VS-0002, VS-0003); the vectors (PQP-0119).
@@ -126,7 +126,7 @@ its own UA, PQP-0092) or from a copy it verified against that record, and issues
 matches the record: its version is the current one, `pqzKeyHash` equal, and on an opening scope `openKemHash` equal, so an opening
 key other than the registered one (which the contract would accept by length, CTR-PQZ-0040) is never issued. **That
 record read feeds a decryption** (every payer seals the recipient's openings to its `openKem`), so it follows
-[ARCH-POS-0015](../../decisions.md#ARCH-POS-0015)'s rule for such reads (named or default nodes, or discovered nodes only
+[ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)'s rule for such reads (named or default nodes, or discovered nodes only
 under the majority option with at least three); nodes that disagree, or a bundle that differs from the record, refuse
 the issuance with nothing issued (review U-5). A group's cosigners approve a
 group deposit, a group KEM version or a group's published request only with the building member's custody attestation (`PqzPoolCustody`,
@@ -273,7 +273,7 @@ struct that binds `proofHash` only after the proof exists.
 | public deposit | `PqzPoolPublicDeposit` | `PURPOSE_PQZ_POOL` | the depositor, a CTR-PQZ-0012 holder | PQP-0024 |
 | ragequit | `PqzPoolRagequitAuth` | `PURPOSE_PQZ_POOL` | the deposit record's depositor, a CTR-PQZ-0012 holder; in the cooperative exit the note's owner proves and the depositor signs | PQP-0030 |
 | ASP root | `PqzPoolAspRoot` | `PURPOSE_PQZ_POOL` | `aspUA`, a CTR-PQZ-0012 holder | PQP-0038 |
-| exclusion, relayed | `UAPqzPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-0033, [CTR-GOV-0034](../../decisions.md#CTR-GOV-0034); review X-12) | a holder of bit 5 `FREEZE`, any kind the registry authorizes | PQP-0037, CTR-GOV-0034 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
+| exclusion, relayed | `UAPqzPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-0033, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md); review X-12) | a holder of bit 5 `FREEZE`, any kind the registry authorizes | PQP-0037, CTR-GOV-0034 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
 | payment KEM version | `UAPaymentKemRecord` with family 2 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage` | PQP-0080 (ZAP-0054) |
 | payment KEM entry at UA registration (owner 2026-12-02) | `UAPaymentKemRecord` with family 2, version 1 (the shared version) | `PURPOSE_PAYMENT_KEM`, its own signature beside the PoP, which does not cover it | the registering UA itself, a single-signature kind; an `msig` and the group-key kinds (MuSig2 `0x0110`, `0x0112`, FROST `0x0111`, `0x0113`, `bls12381-multi` `0x0121`) build none by default and sign their version at first receive on the group's explicit choice, after PQP-0090's custody terms are shown (controller call 87, review R5-X-3) | PQP-0080 (ZAP-0054) |
 | published payment request (owner 2026-12-02) | `UAPaymentRequestRecord` with family 2 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage`, after PQP-0090's same-seed check | PQP-0080 (ZAP-0054) |
@@ -318,7 +318,7 @@ proof under another auditor key is a negative, review R2-2); on an `OFFCHAIN` to
 the statement it rebuilds from those words (`pqz-ffi`'s verifier, used inside and not exposed: the proof path (B)'s
 mechanism, [CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) before the key is used, and a proof that does not
 verify, or none, is one refusal (`Argument`) with the key unused
-([ARCH-POS-0013](../../decisions.md#ARCH-POS-0013)); on a `PRECOMPILE` token the precompile admitted the ciphertext, so
+([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); on a `PRECOMPILE` token the precompile admitted the ciphertext, so
 `proof` and `ctx` are empty and the words are read as `auditRead`'s (CTR-PQZ-0024's flow); it returns the deposit number
 `n`. **A pool payout's location** (review X-3): its nullifier, `entryRef` recomputed as PQP-0027 derives it
 (`keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, no sender UA or `sendCounter`), beside

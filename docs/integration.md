@@ -4,7 +4,7 @@ This guide is for teams connecting an ERP, accounting system or line-of-business
 `scaas-node`. The client keeps its own transactional outbox, **pushes** jobs to the node's job API and **polls** two
 feeds (`/v1/jobs`, `/v1/events`) to learn job states and finalized chain facts. The node never calls the client; the
 node's store is the configuration authority ([NODE-STO-0003](node/store.md#NODE-STO-0003)). The node is independent of any
-ERP ([ARCH-POS-0005](decisions.md#ARCH-POS-0005)); one worked ERP connector is shown at the end as an example.
+ERP ([ARCH-POS-0005](decisions/ARCH-POS-0005.md)); one worked ERP connector is shown at the end as an example.
 
 Status tags: **BUILT**, **SPECIFIED**, **PLANNED**. The job API, the feeds and the admin API are **SPECIFIED**
 ([node/job-api](node/job-api.md), [node/indexer-feeds](node/indexer-feeds.md)); the node that runs today pulls work
@@ -413,7 +413,7 @@ batch    = any lane of the payer                      # convention for one payme
   The UNIQUE constraint on the request stays; the settled sum is the ERP's.
 - `payNo` (`bytes32`, recommended a right-aligned UUIDv7) names the business document, so its payments can be read back with
   `paymentsOf(payNo, …)` when the payer set `save`; a readable document number in clear is not recommended
-  ([ARCH-POS-0017](decisions.md#ARCH-POS-0017)): use schema 4 for private data.
+  ([ARCH-POS-0017](decisions/ARCH-POS-0017.md)): use schema 4 for private data.
 - **Lane horizon** ([CTR-MTX-0004](contracts/metatx.md#CTR-MTX-0004)): on a pruning family (GRAM, Aptos, Solana, Sui) the
   replay guarantee holds only if every signature on a lane has `validUntil ≤ t_first_issue + 30 d`; a signature with
   `valid_until > now + 30 d` gives none after a prune; wallet connectors and `clientkeys` refuse
@@ -675,7 +675,7 @@ period, and (group 3t, [CTR-PQZ-0036](contracts/pq-zero-knowledge.md#CTR-PQZ-003
 as `args.pqz_fee` (required on an `OFFCHAIN` token); after a `VerifierFeeSet` re-prove, since an op built at the old fee
 refuses (`PQZ_FEE_MISMATCH`). On an `OFFCHAIN` token the chain accepts a proof because the token's verifier UA signed it, so a
 client that must not trust that UA checks the proof itself. Both recipes use public bytes only: nothing is decrypted and no ciphertext is sent to
-anyone ([ARCH-POS-0013](decisions.md#ARCH-POS-0013)). **UNAUDITED.**
+anyone ([ARCH-POS-0013](decisions/ARCH-POS-0013.md)). **UNAUDITED.**
 
 *A disclosed amount.* The counterparty hands over `(entryRef, leg, amount, kind, keyVersion, proof)`.
 1. Read `disclosureStatement(entryRef, leg, amount, kind, keyVersion)` from the token at a finalized block; check its length is
@@ -708,7 +708,7 @@ auditor, its outcome `read` says the opening was good. A credit is accepted by t
 ([CLI-SGN-0051](clients/signers-clientkeys.md#CLI-SGN-0051)); the auditor's outcomes `read`, `recipient-unreadable`, `unreadable`
 and `unreadable, taken` are public and named, and `unreadable, taken` (both UAs named) is a compliance event for the issuer.
 An `offchain-token` without the opening keeps the three kinds above and the accepted exposure of its key
-([ARCH-POS-0013](decisions.md#ARCH-POS-0013)'s Change).
+([ARCH-POS-0013](decisions/ARCH-POS-0013.md)'s Change).
 
 ## 11. Procure-to-pay
 
@@ -781,7 +781,7 @@ that several jobs share one `tx_hash`.
 | Door A intake rules | `value == 0` transfer/pay ⇒ `422 ZERO_VALUE`; the `~gateway` `min_fee` floor applies unless a sponsor policy matches (which also caps the spend); `profile = private` keeps fee 0, `profile = public` refuses fee-0 intents without a matching sponsor policy; per-`from` bucket (default 60 per hour); signature checked before simulation ([NODE-GW-0001](node/gateway.md#NODE-GW-0001)) | **SPECIFIED** |
 | Gateway discovery and other families | `GET /v1/gateway` lists served chains (with `chain_uid` where a UA registry is configured; target: on every EVM and Hedera chain, with the DEX list, [NET-ALL-0024](networks/README.md#NET-ALL-0024)), tokens, fee recipient and DEX policy; Hedera intents use `POST /v1/metatx` (64-byte HIP-632 signatures allowed); the six non-EVM families use `POST /v1/ops {chain, op}`; UA intents `POST /v1/ua-metatx`; errors follow the stable contract `{error, code, detail, revert_data?}` ([NODE-GW-0006](node/gateway.md#NODE-GW-0006)) | **SPECIFIED** |
 | Non-EVM inbound | The client builds the `MetaOp`, the payer signs, the client pushes `signed_op` jobs | **BUILT** (via the example outbox); job API **SPECIFIED** |
-| Payee self-relay ("e-cheque") | Payer signs offline with token fee 0 and relayer unbound or bound to the payee's address; the payee (or its node) submits and pays the gas fee; the ERP books from `PaymentSettled` exactly as usual | contract **BUILT**; QR tooling **SPECIFIED** ([CLI-QR-0001](decisions.md#CLI-QR-0001), the `signed-op` payload; not EIP-681) |
+| Payee self-relay ("e-cheque") | Payer signs offline with token fee 0 and relayer unbound or bound to the payee's address; the payee (or its node) submits and pays the gas fee; the ERP books from `PaymentSettled` exactly as usual | contract **BUILT**; QR tooling **SPECIFIED** ([CLI-QR-0001](decisions/CLI-QR-0001.md), the `signed-op` payload; not EIP-681) |
 | Gas sponsorship policy | Node policy rows: e.g. "to wallet W, value ≥ X ⇒ fee 0, gas to account Y" (the fee is the token fee; the gas fee goes to account Y); the client books the gas fee from the job's receipt data. A policy caps a tenant's own spend only with `on_exhausted = reject`; with `unsponsored` an exhausted policy books the job to the namespace and marks it `sponsor_fallback` (the admin must set `fallback_to_namespace`, audited) ([NODE-SPN-0001](node/sponsorship.md#NODE-SPN-0001)) | **SPECIFIED** |
 | Payee fee | Two signatures (payer's `pay`, payee's token-fee authorization); booked as payment N and token fee F | **SPECIFIED** ([CTR-MTX-0005](contracts/metatx.md#CTR-MTX-0005); job field `payee_fee`, event `PayeeFeePaid`) |
 
@@ -792,7 +792,7 @@ books payment `N` received and fee `F` paid from `PaymentSettled` + `UAPayeeFeeP
 (pays `N`, books `N`). **E-cheque flow:** the payee's request names the relayer lane; the payer signs offline with that
 relayer bound and hands the intent to the payee, which co-signs over the digest and pushes it to that node. In a QR
 `pay-request` that relayer is a hint and binding it is the payer's choice (QR spec §3.2). The payee-fee settlement has no QR form
-(owner 2026-11-28, [CLI-QR-0002](decisions.md#CLI-QR-0002), `QrPayeeFeeRefused`): a payee-fee request goes by the paths above.
+(owner 2026-11-28, [CLI-QR-0002](decisions/CLI-QR-0002.md), `QrPayeeFeeRefused`): a payee-fee request goes by the paths above.
 
 Never accept raw subject-signed native transactions (Sui `txBytes`, GRAM BOC from the subject wallet, Stellar envelopes)
 as the integration format: they order operations by the subject's account sequence. Always use the contract-level
@@ -1024,7 +1024,7 @@ factory call plus optional action contracts ([CTR-AS-0014](contracts/asset-suite
 | Internal 1:1 money (tier 2) | `createToken(WRAPPED, version, abi.encode(cfg), salt)` with one leg, `num = den = 1` (built) | Journal per (company, token) for accounting; wrap/unwrap by holders | **BUILT** |
 | Wrapper with a rate, multi-underlying (tiers 2/3, v2) | `createToken(WRAPPED, version, abi.encode(cfg), salt)` with 1–8 `cfg.legs` (built: `WrappedToken`, not yet deployed by the script: over EIP-170) | rates fixed or adjustable (contract rate-role holder), optional guardian | **BUILT** (contracts; client fields SPECIFIED) |
 | Confidential money | `createToken(NORMAL_ZETHER or WRAPPED_ZETHER, version, abi.encode(cfg), salt)` with `cfg.conf` (auditor key; the verifiers are the release's, `shieldScale`, `maxShielded`, `confidentialFee`; on an `OFFCHAIN` PQZ token also `verifierFee` and its cap `verifierFeeMax`, group 3t, 0 everywhere else) on `OpenFactory` (built, P3) | unaudited (no chain lock, kind gate per chain); auditor key custody | **BUILT** |
-| Replacing the auditor | a token created with bit 32 `AUDITOR` ([CTR-GOV-0031](decisions.md#CTR-GOV-0031)): a holder calls `setAuditorKey(newKey, epoch, pop, chainUid)` on Zether ([CTR-ZTH-0095](contracts/zether.md#CTR-ZTH-0095)) or `setAuditorUA(newAuditor, epoch, consent, chainUid)` on PQZ ([CTR-PQZ-0043](contracts/pq-zero-knowledge.md#CTR-PQZ-0043)), directly or through the router (`UASetAuditorKey` / `UASetAuditorUA`), once to propose and again after `max(noticePeriod(), grantDelay)` to apply (at once when 0); the new auditor consents over the token's typed `AuditorConsent`: a Zether key by its proof of possession (`zether-cli auditorPop`, the ua-rs facade's `auditorPop`), a PQZ UA by its signature under `auditor-consent`; readers open an entry with the key of its epoch (`auditorKeyOf` / `auditorUAOf`) | unaudited; any holder can move later readability to a consenting key after the delay (revoke before `eta`) | **BUILT** |
+| Replacing the auditor | a token created with bit 32 `AUDITOR` ([CTR-GOV-0031](decisions/CTR-GOV-0031.md)): a holder calls `setAuditorKey(newKey, epoch, pop, chainUid)` on Zether ([CTR-ZTH-0095](contracts/zether.md#CTR-ZTH-0095)) or `setAuditorUA(newAuditor, epoch, consent, chainUid)` on PQZ ([CTR-PQZ-0043](contracts/pq-zero-knowledge.md#CTR-PQZ-0043)), directly or through the router (`UASetAuditorKey` / `UASetAuditorUA`), once to propose and again after `max(noticePeriod(), grantDelay)` to apply (at once when 0); the new auditor consents over the token's typed `AuditorConsent`: a Zether key by its proof of possession (`zether-cli auditorPop`, the ua-rs facade's `auditorPop`), a PQZ UA by its signature under `auditor-consent`; readers open an entry with the key of its epoch (`auditorKeyOf` / `auditorUAOf`) | unaudited; any holder can move later readability to a consenting key after the delay (revoke before `eta`) | **BUILT** |
 | Regulated tokens (flags 5–8, [CTR-AS-0017](contracts/asset-suite.md#CTR-AS-0017)), vesting (`VestingGrant`), distributions, `ExchangeOffer` | `createToken` with flags 5–8 ([CTR-TOK-0025](contracts/token-wrappers.md#CTR-TOK-0025)); counterfactual clones via `predict*` | issuer/compliance contracts, `ComplianceRegistry`, `termsHash` disclosure | **SPECIFIED** |
 | NFT kinds | — | — | **PLANNED** |
 
@@ -1036,7 +1036,7 @@ the built kinds 0–4; flags 5–8 are fields, [CTR-AS-0017](contracts/asset-sui
 allowlist; role calls such as `mint` stay `call` jobs through the role holder's contract.
 
 <a id="holder-chain-word"></a>**A contract that holds a power passes the token's chain word** (owner 2026-11-13,
-[CTR-GOV-0028](decisions.md#CTR-GOV-0028)'s Change; BUILT, build 3zb + 3zc, branch `burner-wrap-caps`). Every direct entry a role holder calls takes a trailing `bytes32 chainUid_`: `mint(to, amount, chainUid_)`,
+[CTR-GOV-0028](decisions/CTR-GOV-0028.md)'s Change; BUILT, build 3zb + 3zc, branch `burner-wrap-caps`). Every direct entry a role holder calls takes a trailing `bytes32 chainUid_`: `mint(to, amount, chainUid_)`,
 `mintToUA`, `disableWrap`, `proposeRate` / `cancelRate` / `executeRate`, `setWrapMember`, the regulated controls and list
 writes, the tax setters, `setProofStore`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`; the
 admin's `setWrapLimits`, `setMaxSupply` and `setMaxWrapSupply` too. An issuer's minter contract, a rate-admin timelock, a
@@ -1048,7 +1048,7 @@ must be rebuilt. A UA holder signs the router op instead, which carries `chainUi
 
 **Burn and supply caps in an issuer's configuration** (BUILT, build 3zb + 3zc). A `NORMAL*` token chooses its burn mode
 at creation: off, `BURNABLE` (every holder burns its own units) or `BURNER` with `roles.burner` (only a holder of bit 30,
-for example a redemption desk, burns its own units within its grant; [CTR-GOV-0029](decisions.md#CTR-GOV-0029)). A `WRAPPED*`
+for example a redemption desk, burns its own units within its grant; [CTR-GOV-0029](decisions/CTR-GOV-0029.md)). A `WRAPPED*`
 token sets `maxWrapSupply` (0 = none) beside `maxSupply`, and bit 31 if the admin may change either later
 ([supply caps](contracts/token-wrappers.md#supply-caps)); an uncapped hybrid uses `maxSupply = 2^256 − 1`. Reconcile the
 reserve with `reserveValue()` against `totalSupply()` and the wrapped share with `totalWrapped()`. The client's burn button

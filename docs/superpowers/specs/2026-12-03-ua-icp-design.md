@@ -1,10 +1,10 @@
 # Internet Computer (ICP): the UA base and the token family (`ua-icp`): design
 
 **Status:** ruled by the owner 2026-12-03 (all eleven recommendations of §15 accepted; decisions
-[NET-ICP-0020](../../decisions.md#net-icp-0020--icp-the-owners-rulings-of-2026-12-03-on-the-ua-icp-design)), after two
-reviews and their verifications ([ARCH-POS-0037](../../decisions.md#ARCH-POS-0037)): four P1 and fifteen P2 rows fixed by
+[NET-ICP-0020](../../decisions/NET-ICP-0020.md)), after two
+reviews and their verifications ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)): four P1 and fifteen P2 rows fixed by
 narrowing or removing. Not committed, nothing built. Written by the spec
-writer ([ARCH-POS-0036](../../decisions.md#ARCH-POS-0036)) on the owner's word of 2026-12-03: write the ICP spec in
+writer ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)) on the owner's word of 2026-12-03: write the ICP spec in
 parallel; scope = the UA base and the token family, as the first round of every other family; classical Zether and PQZ on
 ICP are later rounds, as on Soroban. Every choice below marked **spec writer** stands inside the owner's rulings of §15; a
 choice an owner ruling decides cites the ruling. The normative text is

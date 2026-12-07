@@ -371,7 +371,7 @@ verifier accepts the same proofs; a wallet (wasm) can check its own proof before
   step); an earlier draft of this note said such proofs could not be built, which no longer holds. The review of the
   checks against `lnp_quad_verify` / `_lnp_tbox_check_z34` done so far covered the C code only, before the Rust port
   and the four sets; the line-by-line norm review at the four sets, C and Rust, is the AI audit's unit `pqz-core-pqzl`,
-  invariant 6 ([ARCH-POS-0014](../decisions.md#ARCH-POS-0014)). Until a round covers the current code it is `UNAUDITED`.
+  invariant 6 ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). Until a round covers the current code it is `UNAUDITED`.
 - **The statement is hard-wired.** The selection blocks, the `R_TX` evaluation equations and the input rows are
   re-stated from `pqz_rel.c` (`build_reg`, `build_debit`, `build_ds`, `build_dr`). A change to a relation must change both files; the
   differential test catches a mismatch on the first honest proof.

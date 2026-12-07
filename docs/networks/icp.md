@@ -75,7 +75,7 @@ mandate and DEX later. (9) The canisters link `scaas-ua`, verify-only. (10) The 
 ICP a certified read with a fresh `/time` counts as ARCH-POS-0015's agreement option, and a discovered endpoint may serve
 a read that feeds a decryption under it; fresh means the certificate's `/time` is no more than 5 minutes behind the
 reader's clock; for plain queries the agreement option is a strict majority returning the same reply bytes
-([NET-ICP-0015](#NET-ICP-0015); the ICP Change of [ARCH-POS-0015](../decisions.md#ARCH-POS-0015)).
+([NET-ICP-0015](#NET-ICP-0015); the ICP Change of [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)).
 
 ## 2. Canisters and immutability
 
@@ -198,7 +198,7 @@ principal.
 
 <a id="NET-ICP-0006"></a>**NET-ICP-0006** — **Every verifier runs in wasm, from the one Rust implementation, and every kind is
 enabled.** ICP offers a canister no signature-verification host function, so by
-[ARCH-POS-0018](../decisions.md#ARCH-POS-0018) each kind is checked in software with the same checks and caps. The registry
+[ARCH-POS-0018](../decisions/ARCH-POS-0018.md) each kind is checked in software with the same checks and caps. The registry
 links `scaas-ua` (`clients/ua-rs`) with `default-features = false, features = ["pq"]`, the crate's verify-only layer (its
 default features bring the wallet, Zether and PQZ, which a canister must not link): `verify`, key-data validation and the
 portable digests are the code `ua-rs` and the node already run, so one implementation is read by a cryptography review
@@ -444,7 +444,7 @@ no ordinary account is ever a spender ([CTR-TOK-0001](../contracts/token-wrapper
 round, a canister principal the only spender allowed. `register` is the CTR-UA-0007 form with named arguments
 ([CTR-UA-0036](../contracts/accounts.md#CTR-UA-0036)); this round accepts only empty `attrs`, the record type has the full
 layout ([§12](#12-limitations-and-later-rounds)). Every entry is declared in the canister's Candid service
-([ARCH-POS-0029](../decisions.md#ARCH-POS-0029)) and takes its argument raw, so it can charge before it decodes
+([ARCH-POS-0029](../decisions/ARCH-POS-0029.md)) and takes its argument raw, so it can charge before it decodes
 ([NET-ICP-0009](#NET-ICP-0009)), under a length cap and Candid's decoding quota. Simulation is two queries, since ICP runs
 an update entry only in an update call and a query cannot call another canister: the token's `*_check` covers the
 token's own checks (expiry, relayer, nonce, metadata, balance, credit), and the registry's `authorize` (or
@@ -493,7 +493,7 @@ through the job API only (not on the mesh in this round):
 <a id="NET-ICP-0015"></a>**NET-ICP-0015** — **Endpoints are a list under ARCH-POS-0015 with its ICP row; a certificate proves
 content, not freshness, so every negative conclusion rests on the time inside the certificate that carries the
 evidence.** `rpc_urls` lists HTTPS API endpoints (boundary nodes), named, default or discovered
-([ARCH-POS-0015](../decisions.md#ARCH-POS-0015)). An endpoint answers for the configured network only if a certificate it
+([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). An endpoint answers for the configured network only if a certificate it
 serves verifies under the chain profile's root key ([CLI-RPC-0003](../clients/scaas-rpc.md#CLI-RPC-0003)); on `icp-local` its
 `status` root key must equal the chain profile's.
 
@@ -578,7 +578,7 @@ PocketIC server 16.1.0 with the `pocket-ic` crate 16.1.0, the server binary fetc
 subnets; its HTTP gateway for the node's end-to-end run), then the public network. ICP has no public test network, so the
 public run is test-only canisters on a 13-node mainnet application subnet, paid in real cycles (approved by the owner
 2026-12-03, [NET-ICP-0020](#NET-ICP-0020)); it is the round's last step and nothing waits for it. Versions were read on 2026-12-03 and are re-checked against
-[ARCH-POS-0030](../decisions.md#ARCH-POS-0030) when the plan is written.
+[ARCH-POS-0030](../decisions/ARCH-POS-0030.md) when the plan is written.
 
 ## 12. Limitations and later rounds
 
