@@ -33,6 +33,9 @@ contract FactoryPreMoveTest is Test {
     /// The commit `premove-build.sh` names (its `PRE`): a fixture of another commit fails the test by name.
     string internal constant PRE = "de29418f10ae2a47d35cbbd2c48d8ca28dda7dd9";
     string internal constant FIXTURE = "cache/test-fixtures/premove/premove.json";
+    /// @dev The one named difference since Task A2 (PWR-17): `_firstVersion` (slot 26, test/v2/layout/OpenFactory.json),
+    ///      written by a kind's first `deployTokenImplementation` on today's factory and absent from the pre-move one.
+    uint256 internal constant FIRST_VERSION_SLOT = 26;
 
     address internal registrar = address(0xF00D);
     address internal alice = address(0xA11CE);
@@ -46,6 +49,7 @@ contract FactoryPreMoveTest is Test {
         bytes32[] logs;
         bytes32[] writes;
         bytes32[] created;
+        uint256 firstVersionWrites; // set aside from `writes`: the named difference above
     }
 
     /// A growable list in memory (`n` used of `x`).
@@ -75,6 +79,9 @@ contract FactoryPreMoveTest is Test {
         assertEq(a.logs, b.logs, "logs");
         assertEq(a.writes, b.writes, "slots written");
         assertEq(a.created, b.created, "contracts created");
+        // NORMAL and WRAPPED each get their first release in the scenario; the refused deploys write nothing
+        assertEq(a.firstVersionWrites, 2, "today's factory: _firstVersion, once per kind");
+        assertEq(b.firstVersionWrites, 0, "the pre-move factory has no _firstVersion");
     }
 
     /// A state-changing library function refuses a call that is not a DELEGATECALL (solc's call guard); a view one
@@ -114,6 +121,10 @@ contract FactoryPreMoveTest is Test {
             VmSafe.StorageAccess[] memory s = acc[i].storageAccesses;
             for (uint256 k; k < s.length; ++k) {
                 if (!s[k].isWrite || s[k].reverted || s[k].account == address(this)) continue;
+                if (s[k].account == address(f) && _isFirstVersionSlot(s[k].slot)) {
+                    r.firstVersionWrites++;
+                    continue;
+                }
                 _push(w, keccak256(abi.encode(s[k].account, s[k].slot, s[k].newValue)));
             }
         }
@@ -124,6 +135,14 @@ contract FactoryPreMoveTest is Test {
             _push(l, keccak256(abi.encode(logs[i].emitter, logs[i].topics, logs[i].data)));
         }
         r.logs = _done(l);
+    }
+
+    /// `_firstVersion[kind]`'s slot for some token kind.
+    function _isFirstVersionSlot(bytes32 slot) internal pure returns (bool) {
+        for (uint256 k; k < 16; ++k) {
+            if (slot == keccak256(abi.encode(k, FIRST_VERSION_SLOT))) return true;
+        }
+        return false;
     }
 
     /// The pre-move factory where `new OpenFactory` would put it: its library etched at the address it was linked to,

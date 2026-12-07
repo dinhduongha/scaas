@@ -41,6 +41,9 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     /// @dev The longest notice period (review 5g-Z2 P2-4): near `2^64` every `deployTokenImplementation` would overflow
     ///      `usableFrom` and brick the catalogue.
     uint64 public constant MAX_NOTICE_PERIOD = 30 days;
+    /// @dev PWR-17: a newer release makes public wraps `min(noticePeriod, PUBLIC_NOTICE)` after its publication, the
+    ///      kind's first release at once (`_checkPublicNotice`). No getter: the spec adds no view.
+    uint64 private constant PUBLIC_NOTICE = 7 days;
     /// @dev The approval key's tag per deploy domain (spec §5.6 table).
     bytes32 private constant _TAG_TOKEN = keccak256("scaas.factory.release.token");
     bytes32 private constant _TAG_DEX = keccak256("scaas.factory.release.dex");
@@ -87,8 +90,11 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     address public complianceRegistry;
     address public smartKeyAccountFactory;
     address public zetherStatements;
-    /// @dev The release approvals (spec §5.6), last of the sequential state.
+    /// @dev The release approvals (spec §5.6).
     mapping(bytes32 => Approval) private _approvals;
+    /// @dev PWR-17: each kind's first release ever deployed here, written once by `deployTokenImplementation` (when the
+    ///      kind has no release yet) and never again; appended last of the sequential state (test/v2/layout/OpenFactory.json).
+    mapping(TokenKind => uint64) private _firstVersion;
     /// @dev EIP-1153: the creator of the generic creation in progress (`creating()`).
     bytes32 private constant _CREATING = 0xfb6648c4edba346670e48ab59d9f85fccdaa57cff45f53cfe24389cb1a67d992; // keccak256("scaas.factory.creating")
 
@@ -480,6 +486,7 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         );
         _checkToken(kind, implementation, envVersion);
         _releases[kind][version] = r;
+        if (_latest[kind] == 0) _firstVersion[kind] = version;
         if (version > _latest[kind]) _latest[kind] = version;
         emit ImplementationDeployed(
             kind,
@@ -1000,6 +1007,18 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     function _requireChainUid(address target, bytes32 expected) private view {
         (bool ok, uint256 got) = _word(target, bytes4(keccak256("chainUid()")));
         if (!ok || bytes32(got) != expected) revert ChainUidMismatch(expected, ok ? bytes32(got) : bytes32(0));
+    }
+
+    /// @dev PWR-17, the public notice of `createPublicWraps` (its only caller; `createToken` keeps `usableFrom`): the
+    ///      kind's first release at once, a newer one at `min(usableFrom, publication + PUBLIC_NOTICE)`, the publication
+    ///      being `usableFrom - noticePeriod` (the deploy's block time: `noticePeriod` is written once, by `configureChain`).
+    ///      `version` is the kind's latest, known to exist.
+    function _checkPublicNotice(TokenKind kind, uint64 version) internal view {
+        if (version == _firstVersion[kind]) return;
+        uint64 usableFrom = _releases[kind][version].usableFrom;
+        uint64 publicFrom = usableFrom - noticePeriod + PUBLIC_NOTICE;
+        if (usableFrom < publicFrom) publicFrom = usableFrom;
+        if (block.timestamp < publicFrom) revert VersionNotYetUsable(kind, version, publicFrom);
     }
 
     /// @dev The creator's UA id (S3): the direct caller, `pad(msg.sender)`; from the chain's router (its one-time

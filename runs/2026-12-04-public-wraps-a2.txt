@@ -1,0 +1,35 @@
+# public wraps Task A2 (plan 2026-12-04-public-wraps, PWR-17): `_firstVersion` and the public notice. UNAUDITED.
+
+## the change
+- src/factory/OpenFactory.sol: `PUBLIC_NOTICE = 7 days` (private constant, no getter: the spec adds no view);
+  `mapping(TokenKind => uint64) _firstVersion` appended after `_approvals` (slot 26), written by
+  `deployTokenImplementation` when `_latest[kind] == 0`, once per kind; `_checkPublicNotice(kind, version)`, internal,
+  no caller until A3 (the entry): the first release at once, a newer one at
+  `min(usableFrom, usableFrom - noticePeriod + PUBLIC_NOTICE)`, `VersionNotYetUsable(kind, version, publicFrom)`.
+- test/v2/PublicWrapsNotice.t.sol (new): a harness exposing the internal check; 6 rows (spec section 10 test 8 rows
+  that need no entry, and the formula rows at 30 days, 3 days and 0).
+- test/v2/layout/OpenFactory.json: `_firstVersion` slot 26 appended, nothing else moved.
+- test/v2/FactoryPreMove.t.sol: the one named difference (controller call 7): `_firstVersion` writes set aside, 2 on
+  today's factory (NORMAL and WRAPPED's first releases), 0 on the pre-move one.
+
+## red (before the change)
+PublicWrapsNotice.t.sol: Error (7576): Undeclared identifier. --> test/v2/PublicWrapsNotice.t.sol:20:9: _checkPublicNotice
+after the change, before the pin: [FAIL: OpenFactory: a variable appended past the pin: 27 >= 27] test_storageLayoutIsPinned()
+FactoryPreMove: "slots written" red until the named difference.
+
+## sizes (forge build src --sizes --json)
+OpenFactory 31,079 / init 31,307 -> 31,238 / init 31,466 (+159 B: the one write; the check has no caller yet)
+size gate: 0 errors, 188 contracts (after the row moved; before it: 1 error, OpenFactory 31238 > baseline 31079).
+
+## gates (default set n2304-kmax4096, work tree; premove fixture of de29418f1 valid)
+dir | rc | counts
+account 0 58 | as 0 361 | common 0 1 | confidential 0 5 | factory 0 2 | fork 0 0 (1 skipped) | forkcheck 0 (no tests)
+gas 0 76 | gas8037 0 11 | governance 0 708 | hedera 0 20 | liquidity 0 88 (1 skipped) | merge 0 125 | metatx 0 408
+p6f 0 4 | pqchat 0 353 (2 skipped) | pqvault 0 105 | pqz 0 522 (4 skipped) | pqzh 0 42 | research 0 172 | ua 0 1003
+vectors 0 (no tests) | wallet 0 100 | wrap 0 117 | zether 0 370 (4 skipped)
+v2 1 718 passed, 1 failed before the size row: Factory.t.sol test_sizes "31238 > 31079" (reads the baseline);
+after it Factory.t.sol 27 passed.
+test/modules at n2304-kmax4096 (at-set.sh n2304-kmax4096 modules): 0, 35 passed.
+gas pins: none moved (gas, pqchat, pqvault, governance and the sdk_gas vector readers green with no edit).
+forge fmt --check on the three touched .sol: clean.
+other sets (at-set.sh others sensitive, others modules): recorded with the mutants, on this commit's tree.
