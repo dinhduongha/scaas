@@ -322,24 +322,32 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     matrices, the overview's rows that carry proof bytes (Codex V-7, controller call 161).
 13. **`pool_calib` is the existing Nethermind `Calibrate`** run with `--ops 8,9,10,11,12,13,14` (as op 7's P6-ANON S8),
     over the pool rows added to its corpus; the spike's relative runner stays research.
-14. **Ceilings** come from `pqz-core/nethermind/pool_ceilings.py` (stdlib), one figure per set and per row of
-    `smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json` (relation, flags, matrix), computed on the real inputs
-    (amended 2026-12-07, Task 29's finding). **Calldata** is `max_proof_len`, the largest proof the contract accepts
-    and never a measured proof's length, padded to 32 B, plus the statement-independent argument bytes of the spike's
-    measured entry. **Execution** is the spike's forge-measured non-precompile gas per entry
-    (`pool-spike/runs/2026-11-30-fix-measure.txt`, `-fix-forge.txt`) until L2 pins its own. With
-    `floor = 15,000 + 64·calldata`, every row carries a figure and the name of its kind:
-    - `7825-margin`, where `floor ≤ 2^24 − 1,000,000`: the ceiling `2^24 − 1,000,000 − 15,000 − 16·calldata −
-      execution`, the price up to which the entry fits EIP-7825's cap with the 1,000,000 margin.
+14. **Ceilings** come from `pqz-core/nethermind/pool_ceilings.py` (stdlib), by PQP-53's per-shape rule (the verify
+    spec's PQP-53, "After the Merkle hash op and the packed wire form" and "The codec before L2 exists"): one figure
+    per set, per row of `smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json` (relation, flags, matrix) and per
+    eligible entry shape of that row (amended 2026-12-07, Task 29's finding; again 2026-12-07, review B-1). **Calldata**
+    `B` is the shape's encoded calldata (the contract spec's §10.1, the ABI bytes, only the legs present) at
+    `max_proof_len`, the largest proof the contract accepts and never a measured proof's length, padded to 32 B.
+    **Execution** `E` holds, each exactly once: the entry's work; each tree write the shape actually makes and its
+    op 15 price; the codec where used; the ragequit's authorization where used; and the proof call's length charge
+    `3·ceil((5 + stmtLen + maxProofLen)/32)`. The figure bounds the shape's key's **scheduled** price `G_op`. With
+    `floor = 15,000 + 64·B`, every shape carries a figure and the name of its kind:
+    - `7825-margin`, where `floor ≤ 2^24 − 1,000,000`: the ceiling `15,777,216 − 15,000 − 16·B − E`, the price up to
+      which the entry fits EIP-7825's cap with the 1,000,000 margin.
     - `floor-bound`, where `2^24 − 1,000,000 < floor ≤ 2^24`: the entry has no 7825-margin ceiling, since its calldata
-      floor alone is inside the margin (the merged hidden withdraw at the design set before op 15; that margin is an
-      open owner question, the overview's §18 Q7). Its figure is the **floor-binding price**, `48·calldata − execution`: the price up to which the standard
-      side stays at or under the floor, so the transaction's regular gas is the floor. This is the quantity PQP-3 and
-      the contract spec's §10 gave as ≈ 6.2 M. It is a hard limit, not a ceiling that moves (Task 30 Step 2).
+      floor alone is inside the margin (the merged hidden withdraw's `CREATOR` pass shapes at the design set; that
+      margin is an open owner question, the overview's §18 Q7). Its figure is the **floor-binding price**, `48·B − E`:
+      the price up to which the standard side stays at or under the floor, so the transaction's regular gas is the
+      floor. It is a hard limit, not a ceiling that moves (Task 30 Step 2).
     - `over-cap`, where `floor > 2^24`: no figure; no price fits.
 
-    A row of a form the set does not take (PQP-3) is computed and reported, and gates nothing. A missing input row is
-    an error, never a default.
+    Every eligible shape is kept under its one schedule key `(op, id, stmtLen)`, with its own kind and figure; no key
+    is reduced to one figure. A row of a form the set does not take (PQP-3) is computed and reported, and gates
+    nothing. A missing required input is an error, never a default. A shape without a defensible execution bound (a
+    measurement made before L2 or a conservative upper bound with its justification, PQP-53) is unresolved: it has
+    not passed. The spike's argument widths (548 B of fields), its forge-measured execution and the Solidity insert
+    (`pool-spike/runs/2026-11-30-fix-measure.txt`, `-fix-forge.txt`) are history: their figures are Task 29's spike
+    history table.
 15. **`POOL_SELFTEST` source:** `gen_set.py` reads `smartcontracts/vectors/pqz-pool/<set>/selftest.json` (zero while it
     is absent, as `SELFTEST` from `selftest.json`), and writes the same value into `PqzSetIds.cs` as `PoolSelftest`.
 16. **(Task 1)** The hash rows' domains use `π` of a fixed test pair (`chainUid` = 32 × `0x76`, `token` = 20 × `0x22`,
@@ -1007,19 +1015,45 @@ commits, mutants after the task's commit (Global Constraints).
 
 ### Task 29: The calibration's inputs, untimed
 
-**Files:** Modify `pqz-core/nethermind/Calibrate/Program.cs` (pool rows: one row per `(op, id, stmtLen)` at the dearest variant sharing it, PQP-53's four op-9 pairs, ragequit and `NOTE-IN` `C0` / `C1`; `poolSelftestGas`, the smallest pool row's gas, computed and not measured (controller call 39); per row the verifier's peak memory beside the time, review U-2), `pqz-core/nethermind/corpus.py` (the pool positives and adversarial inputs from `smartcontracts/vectors/pqz-pool/<set>/`); Create `pqz-core/nethermind/pool_ceilings.py`, `pqz-core/nethermind/test_pool_ceilings.py`, `pqz-core/nethermind/pool-ceilings.json` (generated)
+**Files:** Modify `pqz-core/nethermind/Calibrate/Program.cs` (pool rows: one row per `(op, id, stmtLen)` at the dearest variant sharing it, PQP-53's four op-9 pairs, ragequit and `NOTE-IN` `C0` / `C1`; `poolSelftestGas`, the smallest pool row's gas, computed and not measured (controller call 39); per row the verifier's peak memory beside the time, review U-2), `pqz-core/nethermind/corpus.py` (the pool positives and adversarial inputs from `smartcontracts/vectors/pqz-pool/<set>/`); Modify (they exist on the tree) `pqz-core/nethermind/pool_ceilings.py`, `pqz-core/nethermind/test_pool_ceilings.py`, `pqz-core/nethermind/pool-ceilings.json` (regenerated) and `pqz-core/nethermind/Calibrate/Pool.cs` (the reader of `pool-ceilings.json`: every shape of a key, one disposition per shape)
 
-- [ ] **Step 1: Write the failing test** `test_pool_ceilings.py`: `pinned_figures` (every row of the table below except the two historical rows equals call 14's output for its set: the kind by name and the figure as an integer, **exactly**, with no tolerance; the figures are call 14's on `max-proof-len.json`, so a figure computed from a measured proof's length fails the test); `merged_per_shape` (PQP-53's per-shape figures and dispositions: at the design set the merged withdraw, Cauchy, is emitted per shape with its own kind, the basic `U0` / `U1` shapes `7825-margin` at floors 15,719,320 / 15,772,568 and the `CREATOR` pass `U0` / `U1` shapes `floor-bound` at 15,838,104 / 15,891,352; on the `CREATOR` `U1` key `(10, Cauchy id, 56,024)` with PQP-53's `E` of 435,148 and no codec the scheduled-price figures are exactly 11,360,790 (basic) and 11,445,230 (pass), the length charge 26,886 deducted once; no key is reduced to one figure; and the `n2560-kmax16384` merged row has the kind `over-cap` and no figure); `larger_set_lower` (R2-P-4: for each relation whose kind is `7825-margin` at both sets, the `n2560-kmax16384` ceiling ≤ the design set's, same matrix); `generated_file_current` (the committed `pool-ceilings.json` equals a fresh computation, every row, every pool set); `missing_input_is_error`.
+- [ ] **Step 1: Write the failing test** `test_pool_ceilings.py`: `pinned_figures` (every shape of the current-pins table below equals call 14's output for its set: calldata bytes, floor and kind by name **exactly**, and the figure as an integer **exactly** where the table states one, at its fixture's `E`; no tolerance; the bytes are the counted ABI at `max-proof-len.json`'s bound, so bytes computed from a measured proof's length or from the spike's 548 B of fields fail the test); `merged_per_shape` (PQP-53's per-shape figures and dispositions: at the design set the merged withdraw, Cauchy, is emitted per shape with its own kind, the basic `U0` / `U1` shapes `7825-margin` at floors 15,719,320 / 15,772,568 and the `CREATOR` pass `U0` / `U1` shapes `floor-bound` at 15,838,104 / 15,891,352; on the `CREATOR` `U1` key `(10, Cauchy id, 56,024)` with PQP-53's `E` of 435,148 and no codec the scheduled-price figures are exactly 11,360,790 (basic) and 11,445,230 (pass), the length charge 26,886 deducted once; no key is reduced to one figure; and the `n2560-kmax16384` merged row has the kind `over-cap` and no figure); `regeneration_controls` (PQP-53's three: a link with one ciphertext leg and no tree write in its `E`; an unexcluded stored-node step 2, where `poolAssocStep() = 2`, with one `APPEND` and one `PATH` in its `E`; and a one-leg row against an independent byte count: op 10 Cauchy basic `U0` at the design set is 230,016 + 2,020 + 13,344 = 245,380 B with the production ABI, where the spec's 243,908 B example is on the spike's 548 B of fields); `reader_dispositions` (untimed, no clock read: `Calibrate/Pool.cs`'s check of one scheduled price per key against `pool-ceilings.json`, on the `CREATOR` `U1` key with both shape figures above: at 11,373,114 the basic shape is above its `7825-margin` ceiling by 12,324, its ceiling raised, and the pass shape at or under its `floor-bound` figure by 72,116; at 11,473,114 the basic ceiling is raised by 112,324 and the pass shape is over its figure by 27,884, to the owner with `POOL_MERGED_WITHDRAW` unchanged; both dispositions are reported at each price. The reader on the tree keeps one tuple per key and emits one verdict, so this test fails on it); `larger_set_lower` (R2-P-4: for each comparable shape whose kind is `7825-margin` at both sets, the `n2560-kmax16384` ceiling ≤ the design set's, same matrix); `generated_file_current` (the committed `pool-ceilings.json` equals a fresh computation, every row and shape, every pool set; the count of vector rows asserted apart from the count of emitted shapes); `missing_input_is_error`.
 
-  The pins [computed, controller call 14; Cauchy rows; calldata in bytes]. They replace this step's earlier ≈ 7.13 / 6.88 / 6.73 M and its 0.5 % tolerance: those were the spike's estimates at measured proof lengths, and they assumed the key chain adds 1.0–1.6 KB of proof, while `max_proof_len` is 3.4–5 KB above the measured proof.
+  The current pins [computed, controller call 14 as amended; Cauchy, `PRECOMPILE` (an empty verdict, no opening); calldata `B` in bytes from the contract spec's §10.1: the public withdraw 548 + 512 + 480 = 1,540 B beside the padded proof, step 2 260 + 480 = 740 B (no depositor signature), the merged withdraw 2,020 B plus the padded ciphertext and 1,856 B more for a populated `CREATOR` delivery; `floor = 15,000 + 64·B`]. A figure is stated only where the fixture states every execution input: `E` = 435,148 (PQP-53's illustrative Cauchy single-`APPEND` cost, 100,000 + 247,148 + 88,000, no codec) plus the row's length charge `3·ceil((5 + stmtLen + maxProofLen)/32)`, deducted once. They are test fixtures, not production ceilings: those need a measured cost or a documented conservative bound (PQP-53), and a stored-node completion that also writes the association tree adds its `PATH` cost.
+
+  | Set | Shape | `maxProofLen` | calldata | floor | Kind | Figure at the fixture |
+  |---|---|---|---|---|---|---|
+  | `n2304-kmax4096` | `WITHDRAW` `A0C0L0U0` (public withdraw) | 189,688 | 191,236 | 12,254,104 | `7825-margin` | 12,249,466 (length charge 17,826) |
+  | `n2304-kmax4096` | `WITHDRAW` `A1C0L0U0` (association path) | 206,968 | 208,516 | 13,360,024 | `7825-margin` | 11,971,360 (19,452) |
+  | `n2304-kmax4096` | `NOTE-IN` `A0C0L0U0` (step 2, `ALL`) | 206,248 | 207,012 | 13,263,768 | `7825-margin` | 11,992,031 (22,845) |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `U0`, basic | 230,008 | 245,380 | 15,719,320 | `7825-margin` | — |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `U1`, basic | 230,728 | 246,212 | 15,772,568 | `7825-margin` | 11,360,790 on the `CREATOR` `U1` key (`merged_per_shape`) |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `U0`, `CREATOR` pass delivery | 230,008 | 247,236 | 15,838,104 | `floor-bound` | — |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `U1`, `CREATOR` pass delivery | 230,728 | 248,068 | 15,891,352 | `floor-bound` | 11,445,230 on the same key |
+  | `n2048-kmax1024` | `WITHDRAW` `A0C0L0U0` | 176,664 | 178,212 | 11,420,568 | `7825-margin` | — |
+  | `n2048-kmax1024` | `WITHDRAW` `A1C0L0U0` | 196,266 | 197,828 | 12,675,992 | `7825-margin` | — |
+  | `n2048-kmax1024` | `NOTE-IN` `A0C0L0U0` | 193,362 | 194,116 | 12,438,424 | `7825-margin` | — |
+  | `n2048-kmax1024` | `WITHDRAW-HIDDEN` `U0`, basic | 219,498 | 232,388 | 14,887,832 | `7825-margin` | — |
+  | `n2048-kmax1024` | `WITHDRAW-HIDDEN` `U1`, basic | 219,498 | 232,484 | 14,893,976 | `7825-margin` | — |
+  | `n2048-kmax1024` | `WITHDRAW-HIDDEN` `U0`, `CREATOR` pass delivery | 219,498 | 234,244 | 15,006,616 | `7825-margin` | — |
+  | `n2048-kmax1024` | `WITHDRAW-HIDDEN` `U1`, `CREATOR` pass delivery | 219,498 | 234,340 | 15,012,760 | `7825-margin` | — |
+  | `n2560-kmax16384` | `WITHDRAW` `A0C0L0U0` | 200,932 | 202,500 | — | `7825-margin` | — |
+  | `n2560-kmax16384` | `WITHDRAW` `A1C0L0U0` | 223,990 | 225,540 | — | `7825-margin` | — |
+  | `n2560-kmax16384` | `NOTE-IN` `A0C0L0U0` | 234,238 | 234,980 | — | `7825-margin` | — |
+  | `n2560-kmax16384` | `WITHDRAW-HIDDEN` `A0C0L0U0`, basic (two-step there, PQP-3) | 264,982 | 283,140 | — | `over-cap` | none |
+  | `n2560-kmax16384` | `WITHDRAW-HIDDEN` `A0C0L0U1`, basic (two-step there, PQP-3) | 264,982 | 283,268 | — | `over-cap` | none |
+
+  The basic merged shapes are `LINEAGE`'s and a `CREATOR` withdraw's without a pass (contract spec §10.1). The `n2560-kmax16384` rows (a customer-chain set) pin bytes and kind only, informational.
+
+  **Spike history, not pinned** [computed by call 14 before its amendment of review B-1: calldata the padded proof plus the spike's measured argument bytes (548 B of fields), execution the spike's with the Solidity insert, 5,645,492 at the design set]. These replaced this step's earlier ≈ 7.13 / 6.88 / 6.73 M and its 0.5 % tolerance, the spike's estimates at measured proof lengths; the table above retires them all.
 
   | Set | Row | `maxProofLen` | calldata | Kind | Figure |
   |---|---|---|---|---|---|
   | `n2304-kmax4096` | `WITHDRAW` `A0C0L0U0` (public withdraw) | 189,688 | 190,244 | `7825-margin` | 7,072,820 |
   | `n2304-kmax4096` | `WITHDRAW` `A1C0L0U0` (association path) | 206,968 | 207,524 | `7825-margin` | 6,796,340 |
   | `n2304-kmax4096` | `NOTE-IN` `A0C0L0U0` | 206,248 | 209,841 | `7825-margin` | 6,759,268 |
-  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `A0C0L0U0` (merged; **historical**, not pinned) | 230,008 | 249,252 | `floor-bound` | 6,318,604 |
-  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `A0C0L0U1` (merged; **historical**, not pinned) | 230,728 | 249,988 | `floor-bound` | 6,353,932 |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `A0C0L0U0` (merged, before PQP-54 and the packed wire form) | 230,008 | 249,252 | `floor-bound` | 6,318,604 |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `A0C0L0U1` (the same) | 230,728 | 249,988 | `floor-bound` | 6,353,932 |
   | `n2048-kmax1024` | `WITHDRAW` `A0C0L0U0` | 176,664 | 177,220 | `7825-margin` | 7,389,156 |
   | `n2048-kmax1024` | `WITHDRAW` `A1C0L0U0` | 196,266 | 196,836 | `7825-margin` | 7,075,300 |
   | `n2048-kmax1024` | `NOTE-IN` `A0C0L0U0` | 193,362 | 196,945 | `7825-margin` | 7,073,556 |
@@ -1029,10 +1063,10 @@ commits, mutants after the task's commit (Global Constraints).
   | `n2560-kmax16384` | `NOTE-IN` `A0C0L0U0` | 234,238 | 237,809 | `7825-margin` | 6,203,804 |
   | `n2560-kmax16384` | `WITHDRAW-HIDDEN` `A0C0L0U0`, `A0C0L0U1` (two-step there, PQP-3) | 264,982 | 286,276 | `over-cap` | none |
 
-  The two historical rows are the merged form before PQP-54 and the packed wire form (the Solidity insert in the execution, 5,645,492); `merged_per_shape` replaces them. A pin moves only when a vector or a spike input moves, old → new in the commit.
-- [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pool_ceilings.py`. Expected red: `ModuleNotFoundError: pool_ceilings`.
-- [ ] **Step 3: Implement** the ceilings (controller call 14) and the `Calibrate` rows; a priced run sets `poolSelftestGas` to the smallest pool row's gas and times no op 13 call (controller call 39); `Calibrate` gains `--dry` for the pool rows (every input decoded and verified once, no clock read, no price written, so no `poolSelftestGas` either).
-- [ ] **Step 4: Run** the ceilings test; build the calib image (`build-image.sh` with `CALIB=1`, its docker `--memory`) and `Calibrate run … --ops 8,9,10,11,12,13,14 --dry` inside it. Expected: every pool row listed once, every input verifies to its expected answer, rc 0. No time figure is printed.
+  A pin moves only when a vector, the counted ABI (the contract spec's §10.1), the proof call's length tariff (CTR-PQZ-10) or an execution bound or fixture input moves, old → new in the commit.
+- [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pool_ceilings.py`. The module exists on the tree, so the expected red is a stale-byte assertion (`pinned_figures`: 190,244 B where the pin is 191,236 B) or a missing-shape assertion (`merged_per_shape`: no `CREATOR` pass shape emitted).
+- [ ] **Step 3: Implement** the ceilings by the revised controller call 14 and PQP-53 (per shape; `E` as call 14 lists it; the fixture's `E` given by the test), regenerate `pool-ceilings.json`, and make `Calibrate/Pool.cs` consume every shape of every key, one disposition per shape. The existing pins this updates [line numbers at `6dc1cd719`]: `test_pool_ceilings.py` lines 14–31 (`PINS`) and 44–66 (`test_pinned_figures` with its worked 548 B example, and `test_floor_bound_has_no_ceiling`, which gives both basic merged rows `floor-bound`) by the tables above; lines 68–83 (`test_larger_set_lower`, `test_generated_file_current`) check comparable shapes and count vector rows apart from emitted shapes; lines 85–94 (`test_keys_take_the_lowest_variant`) become an assertion that every eligible shape survives under its key; `pool_ceilings.py` lines 8–18, 81–112, 115–120 and 146–179 take the current inputs and keep the shapes. Then the `Calibrate` rows; a priced run sets `poolSelftestGas` to the smallest pool row's gas and times no op 13 call (controller call 39); `Calibrate` gains `--dry` for the pool rows (every input decoded and verified once, no clock read, no price written, so no `poolSelftestGas` either).
+- [ ] **Step 4: Run** the ceilings test and the reader test; build the calib image (`build-image.sh` with `CALIB=1`, its docker `--memory`) and `Calibrate run … --ops 8,9,10,11,12,13,14 --dry` inside it. Expected: every pool row listed once, every input verifies to its expected answer, one schedule price per key and the complete set of shape results (every eligible shape of every key, under its own kind), rc 0. No time figure is printed.
 - [ ] **Step 5: Commit** `pqz-pool L1 T29: pool rows of the calibration and the ceilings, untimed`.
 
 ### Task 30: The calibration — **owner runs it; no agent runs timing**

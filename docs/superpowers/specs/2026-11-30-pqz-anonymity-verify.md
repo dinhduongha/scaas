@@ -103,7 +103,8 @@ price against its row's figure, computed per set by one rule on the real inputs 
 and calldata floor lower it): calldata at `max_proof_len`, the largest proof the contract accepts, not at a measured
 proof's length, and the spike's execution gas. With `floor = 15,000 + 64·calldata`, a figure has one of three kinds.
 **`7825-margin`** (`floor ≤ 2^24 − 1,000,000`): the ceiling, the price up to which the entry fits 2^24 with 1,000,000
-of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at the design set (Cauchy) the public withdraw
+of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at the design set (Cauchy), as pre-op-15 spike
+figures (historical: the spike's argument widths and execution, the Solidity insert), the public withdraw
 7,072,820, the withdraw with the association path 6,796,340, `R_NOTE_IN` 6,759,268 [computed from
 `smartcontracts/vectors/pqz-pool/n2304-kmax4096/max-proof-len.json` and the spike's
 `runs/2026-11-30-fix-measure.txt`; the earlier ≈ 7.13 M, ≈ 6.88 M and ≈ 6.73 M were the spike's estimates at measured
@@ -114,7 +115,8 @@ wire form: 6,318,604 (`U0`) and 6,353,932 (`U1`) [computed, the same sources; hi
 `48 × 249,988` less the execution with the Solidity insert, 5,645,492], the quantity PQP-3 gave as ≈ 6.2 M; the current
 shapes and figures are below. **`over-cap`** (`floor > 2^24`): no figure, no
 price fits; the merged form at `n2560-kmax16384`, two-step there already (PQP-3). Every other row is in the generated
-`pqz-core/nethermind/pool-ceilings.json` (plan Task 29, which pins these figures exactly).
+`pqz-core/nethermind/pool-ceilings.json`; plan Task 29 pins each shape's current ABI bytes, floor and kind, and the
+figures of its explicit execution fixtures, by the rule below.
 A price above a `7825-margin` ceiling raises that ceiling to the measured price (owner 2026-12-07): old → new figures in
 the commit and a `docs/decisions.md` Change stating the headroom the entry keeps; a price more than 1,000,000 above the
 ceiling does not fit 2^24 and goes to the owner with its numbers instead (ARCH-POS-18). A price above a `floor-bound`
@@ -165,7 +167,7 @@ less the codec [computed]. **Pins of the check**, on that key with that `E` and 
 11,400,000) crosses the basic shape's ceiling and not the pass shape's figure, and both dispositions are recorded (the
 basic ceiling raised by the rule above; the pass shape at or under its figure); 11,473,114 (11,500,000) crosses both,
 with both dispositions recorded (the basic ceiling raised; the pass shape's hard limit to the owner,
-`POOL_MERGED_WITHDRAW` unchanged). The first pin is 14,562 under the figure that omits the length charge (11,387,676), so
+`POOL_MERGED_WITHDRAW` unchanged). The 11,373,114 pin is 14,562 under the figure that omits the length charge (11,387,676), so
 a check that compares the scheduled price without it passes the basic shape and fails the pin.
 
 **The codec before L2 exists.** Each shape's figure bounds the **scheduled** price `G_op` of its key:
