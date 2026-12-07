@@ -125,6 +125,61 @@ pub fn kem_record_message(
     )
 }
 
+/// ZAP-0054 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign.
+pub const PAYMENT_KEM_RECORD_TYPE: &str =
+    "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)";
+/// `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})`
+/// (`UAKinds.paymentKemRecordDigest`'s struct), the key as [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`);
+/// version 0 is a payment KEM version. Which families a registry lists is its own (`paymentKemFamilies()`), not checked here.
+pub fn payment_kem_record_hash(
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    let scheme = match kem_pk.first() {
+        None => return Err(UAError::KemKeyLength),
+        Some(&s @ KEM_SCHEME_MLKEM1024_X25519) => s,
+        Some(_) => return Err(UAError::KemScheme),
+    };
+    if kem_pk.len() != KEM_PK_LENGTH {
+        return Err(UAError::KemKeyLength);
+    }
+    Ok(keccak(&[
+        &keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes()),
+        ua,
+        &word(family as u64),
+        &word(version),
+        &word(scheme as u64),
+        &keccak256(kem_pk),
+    ]))
+}
+/// The payment KEM record's digest under the portable domain.
+pub fn payment_kem_record_digest(
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    Ok(typed(&payment_kem_record_hash(
+        ua, family, version, kem_pk,
+    )?))
+}
+/// What a UA of `kind` signs for its payment KEM record: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
+pub fn payment_kem_record_message(
+    kind: u16,
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    ua_message(
+        kind,
+        &purpose_payment_kem(),
+        &payment_kem_record_digest(ua, family, version, kem_pk)?,
+    )
+}
+
 /// `hashStruct(UAPortableRecord{ua, kind, pqzKeyHash, kem})`, `kem_record_hash` = [`kem_record_hash`] (the zero record's
 /// hash when there is none).
 pub fn portable_record_hash(
@@ -789,15 +844,23 @@ pub fn inner_digest(inner: &[u8; 32], md: &[u8; 32]) -> Result<[u8; 32]> {
 }
 
 /// The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
-/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-0043, `setPqzScopedKey`); `pqchat` joins with its round (PLANNED). One list (T21 L03):
+/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-0043, `setPqzScopedKey`), `payment-kem` (ZAP-0054); `pqchat` joins with its round
+/// (PLANNED). One list (T21 L03):
 /// the signer's role (`Pop`, the BLS PoP domain), the purpose check and a `UASig`'s empty `keyData` read it.
-pub fn portable_record_purposes() -> [[u8; 32]; 4] {
+pub fn portable_record_purposes() -> [[u8; 32]; 5] {
     [
         pop_v2_tag(),
         purpose_tag("kem").expect("kem"),
         purpose_tag("pqz-key").expect("pqz-key"),
         crate::pqz3k::purpose_pqz_scoped_key(),
+        purpose_payment_kem(),
     ]
+}
+
+/// ZAP-0054 / PQP-0080: a payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`), its purpose
+/// `keccak256("scaas.ua.purpose.payment-kem.v1")` (`UAKinds.PURPOSE_PAYMENT_KEM`); a portable record purpose only.
+pub fn purpose_payment_kem() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.payment-kem.v1")
 }
 
 /// CTR-UA-0046: the namespace word of an app's portable purpose, `keccak256("scaas.ua.purpose.app.v1")` (`UAKinds.APP_PURPOSE_NS`);
@@ -815,9 +878,12 @@ pub fn app_purpose(app_id: &[u8; 32]) -> Result<[u8; 32]> {
     Ok(keccak256(&[app_purpose_ns(), *app_id].concat()))
 }
 
-/// The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less or EIP-7702-designator native msig member
-/// signs the record's typed digest itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member
-/// answers ERC-1271 `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014).
+/// The first four portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP). Under these, and under every tag of
+/// [`portable_record_purposes`] (`pqz-scoped-key` and `payment-kem` among them: ZAP-0054's payment KEM record and payment
+/// request) and under `msig-update`, a code-less or EIP-7702-designator native msig member signs the record's typed digest
+/// itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
+/// `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014). `false` here alone does
+/// not mean UAAuth: ask both lists, as the wallet does.
 pub fn is_portable_purpose(tag: &[u8; 32]) -> bool {
     [
         pop_v2_tag(),
@@ -1099,6 +1165,17 @@ pub struct UAAttrs {
     pub pqz_pop_hash: [u8; 32],
     pub kem: KemKey,
     pub kem_pk_hash: [u8; 32],
+    /// ZAP-0054: payment KEM records stored with the registration; clients build it empty (a later plan builds entries), the
+    /// event and `registrationOf` always carry it empty.
+    pub payment_kems: Vec<UAPaymentKemAttr>,
+}
+/// One `UAAttrs.paymentKems` entry (ZAP-0054): `UAPaymentKemAttr{family, version, kem, sig}`, the `setPaymentKemKey` record.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UAPaymentKemAttr {
+    pub family: u8,
+    pub version: u64,
+    pub kem: KemKey,
+    pub sig: UASig,
 }
 /// The typed registration call: `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop,
 /// pqzPop)`, `registerWebAuthn(key, attrs, pop, pqzPop)` (`webauthn-p256`), `registerMuSig2` / `registerFrost(kind, key,
@@ -1163,8 +1240,17 @@ fn tail_len(b: &[u8]) -> usize {
 fn kem_key_len(k: &KemKey) -> usize {
     96 + tail_len(&k.mlkem_ek)
 }
+fn uasig_len(s: &UASig) -> usize {
+    96 + tail_len(&s.key_data) + tail_len(&s.signature) + member_sigs_len(&s.members)
+}
 fn attrs_len(a: &UAAttrs) -> usize {
-    128 + tail_len(&a.pqz_key) + kem_key_len(&a.kem)
+    // heads (pqzKey, pqzPopHash, kem, kemPkHash, paymentKems); paymentKems: length + per entry (offset, 4 heads, kem, sig)
+    let payment_kems: usize = a
+        .payment_kems
+        .iter()
+        .map(|e| 32 + 128 + kem_key_len(&e.kem) + uasig_len(&e.sig))
+        .sum();
+    160 + tail_len(&a.pqz_key) + kem_key_len(&a.kem) + 32 + payment_kems
 }
 fn inner_sigs_len(m: &[InnerSig]) -> usize {
     32 + m.iter().map(|s| 32 + 64 + tail_len(&s.sig)).sum::<usize>()
@@ -1290,12 +1376,7 @@ impl RegisterArgs {
 impl SetKemKeyArgs {
     /// The ABI calldata length, selector included.
     pub fn calldata_len(&self) -> usize {
-        4 + 128
-            + kem_key_len(&self.kem)
-            + 96
-            + tail_len(&self.sig.key_data)
-            + tail_len(&self.sig.signature)
-            + member_sigs_len(&self.sig.members)
+        4 + 128 + kem_key_len(&self.kem) + uasig_len(&self.sig)
     }
 }
 /// The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-0007): both forms of a KEM key sign the
@@ -1362,6 +1443,7 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         pqz_pop_hash,
         kem: kem.clone(),
         kem_pk_hash: [0; 32],
+        payment_kems: vec![],
     };
     // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
     let inner = |id: [u8; 32]| {
@@ -2068,6 +2150,52 @@ pub fn check_kem_record_with(
             &ALL_ENABLED,
             ua,
             &purpose_tag("kem")?,
+            &digest,
+            sig,
+            &cx,
+            &bits,
+        )?,
+        UAError::Unauthorized,
+    )
+}
+
+/// A payment KEM record as `setPaymentKemKey` and a registration's entry check its signature (ZAP-0054, review Codex F-1): `ua`
+/// the id of `key_data`, the key as [`payment_kem_record_hash`] checks it, `sig` in the `pop` format over
+/// [`payment_kem_record_message`]. Any registered kind signs (no holder rule). The family's listing and the version's use are
+/// the registry's state, not checked here. An `msig` (0x0120, classical and PQ-eligible alike) is `NotVerifiable` (review R2
+/// E-5): its record is signed by its current structure version's accepted, enabled, minimal quorum (CTR-UA-0075), chain state
+/// this check does not have; a payer checks an msig's record against the registry.
+#[allow(clippy::too_many_arguments)]
+pub fn check_payment_kem_record(
+    kind: u16,
+    key_data: &[u8],
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+    sig: &[u8],
+    members: &Members,
+) -> Result<()> {
+    if kind == 0x0120 {
+        return Err(UAError::NotVerifiable);
+    }
+    if !is_record_of(kind, key_data, ua)? {
+        return Err(UAError::Unauthorized);
+    }
+    let digest = payment_kem_record_digest(ua, family, version, kem_pk)?;
+    let bits = Bits::new(None);
+    let cx = Cx {
+        members,
+        at: &|_, _| None,
+    };
+    bits.verdict(
+        signature_ok(
+            kind,
+            key_data,
+            key_data,
+            &ALL_ENABLED,
+            ua,
+            &purpose_payment_kem(),
             &digest,
             sig,
             &cx,

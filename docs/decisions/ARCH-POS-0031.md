@@ -9,8 +9,9 @@ provider optional and off by default; ragequit always available). PQZ and Zether
 
 Shared by both pools:
 - **Hidden amounts from the start.** The first spec carries hidden-amount deposits from the confidential balance (PQZ
-  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link),
-  not public denominations first.
+  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link;
+  CP-PLONK is the deposit proof built now and LegoGroth16 is PLANNED, the [later Change of 2026-12-06](#zether-deposit-lego-planned)
+  below), not public denominations first.
 - **Public-amount deposits are an option, off by default**: fixed denominations only, a list set at token creation; no
   variable public amounts.
 - **Withdraw authority is the zero-knowledge proof of `nk` alone**, with no UA signature, as a token property fixed at
@@ -83,7 +84,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   ceremony (the measured withdraw is a 2^13 domain, 8,195 G1 powers; with an association set a 2^14 domain).
 - **Zether hidden-amount deposit (Z-a):** both proof systems, chosen at token creation: (1) a commit-and-prove PLONK /
   KZG on the same reference string, the default; (2) LegoGroth16, which needs a circuit-specific phase-2 ceremony of its
-  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both.
+  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both. **Kept
+  2026-12-06:** both stay; CP-PLONK is built now, LegoGroth16 is PLANNED (the [later Change of that day](#zether-deposit-lego-planned)
+  below, which replaces that day's CP-PLONK-only Change).
 - **PQZ pool hash:** both external-matrix variants, chosen at token creation: the Cauchy MDS matrix in the full rounds,
   and Poseidon2's own matrix with full rounds added to cover the skipped-round attack (ePrint 2026/306). Each needs its
   cryptanalysis review before a spec; the Cauchy MDS variant is the default.
@@ -960,6 +963,92 @@ the L0 review loop after this round):
 - **Records** (call 289; F14-4): call 267 and its bullet note the scope call 275 gave.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](../research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
+Change (owner 2026-12-05; owner: yes; status: PLANNED): the pieces the two pool designs share are built once, by the
+PQZ pool's contract layer (L2) first: both pool fields of `ConfidentialConfig` (PQP-0001, ZAP-0001), the GovernanceRouter
+release with both exclusion ops ([CTR-GOV-0034](CTR-GOV-0034.md)) and the payment KEM record (ZAP-0054, PQP-0080). The Zether
+pool's contract layer consumes them and builds none of the three.
+
+Change (2026-12-06, clarifications from the questions of the two L2 plans; controller, the owner may override;
+owner: no; status: SPECIFIED, nothing built): each is written at its rule, marked "clarification 2026-12-06, from the
+L2 plan". Those that move a rule's text:
+- **PQZ.** PQP-0026: the delivery's well-formedness check runs before the statement and the proof (old: after the
+  proof), as PQP-0020 and PQP-0024 place it. PQP-0003: the merged form's set list is the generated flag
+  `PqzSet.POOL_MERGED_WITHDRAW`, from `set.toml` (old: two set names); `poolAssocStep()` reads
+  `registry.verifierOf(mldsa65)` and that verifier's `PRECOMPILE()`, and answers 0 on a token that is not
+  `CHAIN_DERIVED`. PQP-0005: the sink pointer is `deps[ENV_PQZ_POOL_SINK]`, index 1. PQP-0124: the commit that moves
+  `selector_audit.json` or `typed_ops.json` adds the node rows the node's equality tests read (old: every node row in
+  the node's round). PQP-0119: L0's fixture state need not be reachable through the token's entries;
+  restated after the plans' review (X-6): the entry-bound rows are made in two steps from the token's own state
+  (`entries-fixture.json` by a forge test, `entries.json` by the generator's stage `entries`), old: forge puts the
+  token at L0's fixture state. PQP-0002: eligibility reads `HAS_POOL` once and the two pool ids are not compared (old:
+  five conditions, "the release publishes the pool verifier set" its own; answer 4). PQP-0009: the delivery record's
+  `leafIndex = 2^32 − 1` needs no other marker, a deposit's delivery reads its leaf from the deposit record (old:
+  unstated; answer 12). PQP-0004: both hash libraries of the set are in each kind's link closure, deployed once per set
+  (old: "one hash library per set and `hashMatrix`", the closure unstated; answer 14). PQP-0003, corrected after the
+  review (A-6, A-7): `poolAssocStep()` is 1 iff `verifierOf(mldsa65)` is non-zero and its `PRECOMPILE()` call
+  succeeds with exactly one non-zero word, else 2, `UAStore.noPrecompile` not reused (old: "the registry's own
+  test"); `POOL_MERGED_WITHDRAW` is contract-only, in `SET_DIGEST` and outside the id-digest rows, so a later flip
+  needs no pqz gate (old: unstated).
+- **Zether.** ZAP-0002: `depositProofSystem = 1` on a release without circuit 19 is `PoolConfigInvalid(7)` (old: no
+  error named). ZAP-0015: the transfer's cheap checks run directly before (6). ZAP-0009: the key libraries are linked into
+  the pool verifier set, which serves the key words. ZAP-0080: its chains sentence follows ZAP-0002 as changed by
+  [ARCH-POS-0038](ARCH-POS-0038.md) and NET-EVM-0006's Changes (old: "refused at creation").
+- **Both.** PQP-0124, ZAP-0084: the commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows the
+  node's equality tests read, in the Zether design too (old: ZAP-0084 gave every node row to the node's round); both
+  `gov_router` rows land with the router release ([CTR-GOV-0034](CTR-GOV-0034.md)'s Change of 2026-12-06). PQP-0042, ZAP-0066: a page over 100 reverts the factory's `PageTooLarge(uint256 n)`. PQP-0001, PQP-0002, ZAP-0001,
+  ZAP-0002: the numbers of `ConfigFieldForOtherKind` (4) and `PoolConfigInvalid` (the field's position), the list's
+  order the checks' order.
+Change (owner 2026-12-06; owner: yes; status: current): two answers to the L2 plans' questions. (1) Task 1 of the
+PQZ pool's L2 plan (a sketch of the faces and libraries, then a stop with its numbers) is accepted as the size
+measurement the PQZ overview's §2 asks for before a plan. (2) The `UARegistry` size against the payment KEM record
+(ZAP-0054, PQP-0080): a sketch is run first for real numbers (branch `registry-size-sketch`; **ruled on its numbers the same day: a fourth
+library, the registry rearranged to its lines, `paymentKems` kept at registration, the Change of 2026-12-06 under
+CTR-TOK-0024**); the owner chooses the
+lever on those numbers, and no lever is chosen before. The cap on env dependencies is
+[CTR-TOK-0029](../contracts/token-wrappers.md#CTR-TOK-0029)'s Change of the same day.
+
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-0041): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-0043) is unchanged and waits for the L0 plan's Task 16 finding.
+
+Change (owner 2026-12-06; owner: yes; status: current): **the group of the PQZ pool's `entries.json` rows (kept in
+the face, or a body module of the kind) is the controller's choice by the measured numbers.** Task 1 of the PQZ pool's
+L2 plan measures every face, every body module and every pool library under each candidate grouping and stops with the
+table; the controller then picks the best option by those numbers (the plan's controller call 9) and records it with
+them. Its limits: no new body module and no contract over its size-gate line; if no grouping meets both, the numbers
+go to the owner and nothing is chosen. [CTR-TOK-0030](../contracts/token-wrappers.md#CTR-TOK-0030) is unchanged: the pool's
+bodies are in linked libraries (PQP-0004), so a row's own code is a thin body in either place.
+
+Change (controller, 2026-12-06, the adjudicated Codex pass on the two pool L2 plans, A-18 / B-15; owner: no, the owner
+may override; status: SPECIFIED, nothing built): **the delivery record's third member is `sealedNote`** (old:
+`sealed`), in `PqzPoolDelivery` (PQP-0081, PQP-0109's `D`) and `ZetherPoolDelivery` (ZAP-0055). `sealed` is a reserved word
+of Solidity (solc 0.8.38: "Expected identifier but got reserved keyword 'sealed'"), so the struct as specified did
+not compile. One name in every layer (type string, Solidity, ABI, node JSON, vectors), under the explicit-parameters
+rule, rather than a Solidity-only name beside the typed-data one. **Typehashes that move** (PQZ; each is `keccak256`
+of a type string that names `D`, and none was pinned or built: no pool vector exists in `dev` or on either L0 build
+branch): `PqzPoolDelivery` itself (old `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)`,
+new `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)`), `UAPqzPoolDepositHidden`,
+`PqzPoolPublicDeposit`, `PqzPoolWithdraw`, `PqzPoolWithdrawHidden`, `PqzPoolWithdrawStepA`, and with them every `ctx`
+word and signed digest of those structs. Unmoved: the structs that do not name `D` (`PqzPoolRagequit`,
+`PqzPoolRagequitAuth`, `PqzPoolAspRoot`, `PqzPoolNoteIn`, `PqzPoolWithdrawStepB`, `PqzPoolLinkOpen`), step 1's folded
+`memoHash` and the Zether `deliveryHash` (both over `abi.encode(delivery)`, which carries no member name), every
+length (`|sealedNote|` 133 B, Zether 93 B) and every Zether typehash.
+
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-0041): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that sub-transcript (as extracted, by the sha256 of the extracted file: the [controller's Change below](#zether-release-transcript-pin)) and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-0043) is unchanged and waits for the L0 plan's Task 16 finding (the finding is the research note's §11.6; the option's status is the [Change below](#zether-deposit-lego-planned): kept, PLANNED).
+
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED in ZAP-0001, ZAP-0009 and ZAP-0043; **Replaced in part** the same day by the [next Change](#zether-deposit-lego-planned): the dropping of LegoGroth16 and of the `depositProofSystem` field does not stand; what stays is that CP-PLONK, circuit 18, is the deposit proof system built now and that the pool has 19 keys today): the deposit proof system of the Zether anonymity pool is **CP-PLONK only** (circuit 18, on ZAP-0041's reference string). LegoGroth16 (circuit 19) and the `depositProofSystem` field of `ZetherPoolConfig` are dropped; nothing was deployed, so no token carries either. Reasons: LegoGroth16 needs a per-circuit phase 2 over `δ` and `η` that no existing tool runs; its crate (`legogroth16` 0.18.0) rests on arkworks 0.4, a further major beside the pool's 0.5 and `zether-prover`'s 0.6; no audit of it was found; and the hidden-amount withdraw needs CP-PLONK in any case. The pool now has **19 keys** (16 withdraw, 2 ragequit, 1 deposit; `POOL_KEY_DIGESTS` over `circuitId` 0–18). A later release may reopen LegoGroth16 with measured gas. Source: the owner's answer to the Zether anonymity research note's §11.6 (the L0 plan's Task 16).
+
+<a id="zether-deposit-lego-planned"></a>
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): **LegoGroth16 stays a specified deposit proof system of the Zether anonymity pool; it is not built yet.** This replaces, in the Change above, the dropping of LegoGroth16 and of the `depositProofSystem` field; the rest of that Change and that day's reference-string Change stand.
+- `ZetherPoolConfig` keeps `depositProofSystem` (seven fields, as before the Change above): 0, CP-PLONK (circuit 18, on ZAP-0041's reference string), the default and the one built in the L0 round; 1, LegoGroth16 (circuit 19), status PLANNED, built in a round of its own.
+- **Until circuit 19 is built, a token creation naming LegoGroth16 fails closed** with the named error `DepositProofSystemNotBuilt` (ZAP-0002): nothing is deployed, and no default resolves to it.
+- **The L0 release has 19 keys** (16 withdraw, 2 ragequit, 1 deposit CP-PLONK; `POOL_KEY_DIGESTS` over `circuitId` 0–18). Circuit 19's key, its digest and its phase pins come with its build round (20 keys then).
+- **What that build round must settle** (open items of the option, not reasons to drop it): the per-circuit phase 2 over `δ` and `η`, which no existing tool runs (protocol, verifier, cryptography review); the crate, `legogroth16` 0.18.0 on arkworks 0.4, or its port to arkworks 0.6 on the fork `dinhduongha/docknetwork-crypto`, branch `ark-0.6`, whose outputs are byte-identical to the 0.4 crate's (stated by the owner; the round repeats that equality as a test), which is `zether-prover`'s major and so needs no further [ARCH-POS-0030](ARCH-POS-0030.md) exception; the key's serializer (ZAP-0009); its audit status (UNAUDITED until an [ARCH-POS-0014](ARCH-POS-0014.md) round covers it); the measured gas.
+- Normative text: ZAP-0001, ZAP-0002 and ZAP-0009 ([contract spec](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009)), ZAP-0043 ([core spec](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0043)). Code comments on the build branch that name CP-PLONK as the only deposit proof system follow this one; the L0 code itself (keys and vectors over `circuitId` 0–18, circuit 19 refused) already matches it.
+
+Source: the owner's correction, later on 2026-12-06, of the Change above: a deposit proof system that is specified and not yet built stays an option, and is refused by name until its build round.
+
+<a id="zether-release-transcript-pin"></a>
+Change (controller 2026-12-06, the L0 review's rounds 5 and 6, R5-1 and R6-4; owner: no; status: BUILT): what the Zether pool's release pin covers. `POOL_TRANSCRIPT_SHA256` is the sha256 of the release's final transcript, the committed file `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`: the EIP-4844 ceremony's 2^15 sub-transcript (32,768 G1 and 65 G2 points), extracted in the pool crate's form by `zether-pool-setup extract` (deterministic; 3,552,323 bytes; sha256 `fcb5f57e…7706`). It is not the sha256 of the published `transcript.json`. That file's sha256 (`8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes ≈ 254 MB) is a provenance constant of the extraction tool, cited by ZAP-0042, never a release pin: `extract` refuses any other input, and `extract --check` (a manual workflow, `pool-transcript.yml`) compares its output with the committed file. Clients fetch exactly the committed file (the pinned download beside a release is that file at the release commit) and check it against `POOL_TRANSCRIPT_SHA256`: one pin, no truncated download. Normative text: ZAP-0041, ZAP-0042 ([core spec](../superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-0041)), ZAP-0009, ZAP-0079.
+
 
 **Change (owner 2026-12-07), the PQZ pool's Merkle hash op, frontier writes and ciphertext wire form** (owner: yes;
 status: SPECIFIED, nothing built; the rules are in the layer specs named below; every gas figure is a spike

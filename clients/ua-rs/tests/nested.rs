@@ -320,6 +320,7 @@ mod verdicts {
             pqz_pop_hash: b32(&a["pqzPopHash"]),
             kem: KemKey::from_kem_pk(&pk).unwrap(),
             kem_pk_hash: [0; 32],
+            payment_kems: vec![],
         }
     }
     /// The accepted bits (CTR-UA-0037): what each `msig` row's `pop` accepted as it registered.

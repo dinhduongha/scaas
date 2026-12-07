@@ -480,14 +480,18 @@ public static partial class UA
             Keccak256(Utf8(d.Generation.ToString(CultureInfo.InvariantCulture))), Word(d.ChainId), AddressWord(d.Registry),
             Sized(d.ChainUid, 32, "chainUid"));
 
-    /// <summary>The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less native msig member signs the record's
-    /// typed digest itself (<c>eth_signTypedData_v4</c>, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4).</summary>
+    /// <summary>POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not
+    /// list (ua-rs <c>portable_record_purposes</c>, clientkeys <c>PORTABLE_RECORD_TAGS</c>: pqz-scoped-key and payment-kem,
+    /// ZAP-0054's payment KEM record and payment request) and under msig-update, a code-less native msig member signs the
+    /// record's typed digest itself (<c>eth_signTypedData_v4</c>, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over
+    /// it; TS-D4). <c>false</c> here alone does not mean UAAuth.</summary>
     public static bool IsPortablePurpose(byte[] tag) =>
         new[] { PopV2Tag, PurposeTag("kem"), PurposeTag("pqz-key"), PurposeTag("membership") }.Any(t => t.AsSpan().SequenceEqual(tag));
 
     /// <summary>EIP-712 digest of <c>UAAuth(ua, purpose, digest)</c>: what native signers behind the registry sign, except that
-    /// under the three portable purposes (<see cref="IsPortablePurpose"/>) a code-less native msig member signs the record's typed
-    /// digest instead (CTR-MTX-0014, TS-D4).</summary>
+    /// under the portable purposes (<see cref="IsPortablePurpose"/>, and the portable record purposes it does not list:
+    /// pqz-scoped-key, payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead
+    /// (CTR-MTX-0014, TS-D4).</summary>
     public static byte[] UAAuthDigest(Domain d, byte[] ua, byte[] purpose, byte[] digest) =>
         Keccak256(new byte[] { 0x19, 0x01 }, UAAuthDomainSeparator(d),
             Keccak256(Keccak256(Utf8(UAAuthType)), Sized(ua, 32, "ua"), Sized(purpose, 32, "purposeTag"), Sized(digest, 32, "digest")));

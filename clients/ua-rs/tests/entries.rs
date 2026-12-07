@@ -19,6 +19,27 @@ fn root(p: &str) -> String {
 fn load(p: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(root(p)).unwrap()).unwrap()
 }
+/// forge's selector audit: `selector_audit/<Contract>.json` merged (ARCH-POS-0041, a key in one file only).
+fn selector_audit() -> Value {
+    let dir = root("smartcontracts/evm/test/vectors/selector_audit");
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    names.sort();
+    let mut m = serde_json::Map::new();
+    for p in names
+        .iter()
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+    {
+        let f: serde_json::Map<String, Value> =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        for (k, v) in f {
+            assert!(m.insert(k.clone(), v).is_none(), "{k} in two files");
+        }
+    }
+    Value::Object(m)
+}
 fn ops() -> Value {
     load("smartcontracts/vectors/typed/typed_ops.json")
 }
@@ -871,8 +892,9 @@ fn entries_router() {
     table_both_ways("gov_router");
     assert_eq!(
         vector_pairs("gov_router"),
-        // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
-        63,
+        // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
+        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`
+        65,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");
@@ -964,10 +986,10 @@ fn entries_transfer_on_ids() {
     let m = &td["message"];
     let sig = json!({"keyData": "0x", "signature": row["auth"], "members": []});
     let b = transfer_on_ids("token", &token, m, &sig).unwrap();
-    // the selector: the contracts' published signature on every token kind (selector_audit.json, from the build)
+    // the selector: the contracts' published signature on every token kind (selector_audit/, from the build)
     let abi = "mtxExecuteTransfer((bytes32,bytes32,uint256,bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     assert_eq!(b.calldata[..4], scaas_ua::keccak256(abi.as_bytes())[..4]);
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit.json");
+    let audit = selector_audit();
     for c in [
         "NormalToken",
         "WrappedToken",
@@ -1127,14 +1149,14 @@ fn pay_meta_of_paymeta_rows() {
 }
 
 /// Part 3b item 7 (owner 2026-11-19): every row names an entry its kinds' contracts have, so a quote or a job never names an
-/// entry the contract lacks. The contracts' entries are `selector_audit.json`'s (every non-view external of each artifact,
+/// entry the contract lacks. The contracts' entries are `selector_audit/`'s (every non-view external of each artifact,
 /// read by `SelectorAudit.t.sol` against the build) for the token kinds (Normal, Wrapped and their regulated variants: a
 /// row holds when one of them has the entry), the router, the DEX and the smart-key account; the mandate wallet (not an
 /// audit artifact) by its source. A row with a vector in `typed_ops.json` is held by its whole ABI signature (the selector),
 /// the others by the entry's name.
 #[test]
 fn rows_name_entries_their_contracts_have() {
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit.json");
+    let audit = selector_audit();
     let vectors = ops();
     let wallet = ["MandateWallet.sol", "WalletExecute.sol"]
         .map(|f| {
@@ -1228,7 +1250,7 @@ fn registry_rows_equal_the_node() {
         let r = registry_rows().into_iter().find(|r| r.entry == e).unwrap();
         hex::encode(&scaas_ua::keccak256(r.signature.as_bytes())[..4])
     };
-    assert_eq!(sel("registerWebAuthn"), "ee03a1fe");
+    assert_eq!(sel("registerWebAuthn"), "4fabfcbe");
     assert_eq!(sel("setKemKey"), "6a3318f9");
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
 }
@@ -1274,4 +1296,69 @@ fn registry_calls_of_portable_rows() {
     assert_eq!(registry_call("register", &extra), Err(Error::Argument));
     assert_eq!(registry_call("registerMsig", a), Err(Error::Argument));
     assert!(registry_call("register", a).is_ok(), "the control");
+}
+
+/// ZAP-0054: a `paymentKems` entry (clients build none yet) encodes as the registry's `UAPaymentKemAttr[]`, and
+/// `RegisterArgs::calldata_len` counts it (an msig member signature with an inner one included).
+#[test]
+fn registry_call_counts_payment_kems() {
+    use scaas_ua::ua_portable::{
+        registration_args, InnerSig, KemKey, MemberSig, RegisterArgs, RegistrationInput,
+        UAPaymentKemAttr, UASig,
+    };
+    use scaas_ua::wallet::entries::registry_call;
+    let v = load("smartcontracts/vectors/ua/portable.json");
+    let r = &v["registrations"][1];
+    let mut a = r["args"].clone();
+    assert_eq!(a["entry"], "register");
+    let mut reg = registration_args(&RegistrationInput {
+        kind: r["kind"].as_u64().unwrap() as u16,
+        key_data: bytes(&r["keyData"]),
+        pqz_key: bytes(&r["attrs"]["pqzKey"]),
+        pqz_pop: bytes(&a["pqzPop"]),
+        kem_pk: bytes(&r["attrs"]["kemPk"]),
+        pop: bytes(&a["pop"]),
+        kem_commit: Some(false),
+        ..Default::default()
+    })
+    .unwrap()
+    .args;
+    let empty = reg.calldata_len();
+    assert_eq!(
+        registry_call("register", &a).unwrap().len(),
+        empty,
+        "the control"
+    );
+    let mut kem_pk = vec![0x5a; 1601];
+    kem_pk[0] = 1;
+    let entry = UAPaymentKemAttr {
+        family: 2,
+        version: 7,
+        kem: KemKey::from_kem_pk(&kem_pk).unwrap(),
+        sig: UASig {
+            key_data: vec![1; 33],
+            signature: vec![2; 65],
+            members: vec![MemberSig {
+                index: 1,
+                members: vec![InnerSig {
+                    index: 0,
+                    sig: vec![3; 64],
+                }],
+                sig: vec![4; 5],
+            }],
+        },
+    };
+    let RegisterArgs::Register { attrs, .. } = &mut reg else {
+        panic!("register")
+    };
+    attrs.payment_kems = vec![entry.clone(), entry];
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let kem = json!({"scheme": 1, "mlkemEk": hx(&kem_pk[1..1569]), "x25519": hx(&kem_pk[1569..])});
+    let sig = json!({"keyData": hx(&[1; 33]), "signature": hx(&[2; 65]),
+        "members": [{"index": 1, "members": [{"index": 0, "sig": hx(&[3; 64])}], "sig": hx(&[4; 5])}]});
+    let one = json!({"family": 2, "version": 7, "kem": kem, "sig": sig});
+    a["attrs"]["paymentKems"] = json!([one.clone(), one]);
+    let cd = registry_call("register", &a).unwrap();
+    assert_eq!(cd.len(), reg.calldata_len());
+    assert!(cd.len() > empty + 2 * 1601, "two entries counted");
 }

@@ -18,7 +18,7 @@ when mainnet 22777 launches, which only the owner may touch.
 | `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.100.1, alloy 2.6 |
 | `pqz-core/` | PQ proofs: `pqzl` (lattice; Rust production, C oracle), `pqzh` (Ligero), `stmt`, `ffi`, Nethermind plugin, `params/sets` | `pqz-core/gate.sh` |
 | `clients/` | `clientkeys` (JS reference), `ua-{rs,c,cxx,qt,cs,py,go,dart,dart-frb}`, `zether-prover` | one per language |
-| `docs/` | Rules by component, `decisions.md`, `research/`, `history/` | `scripts/docs_check.py` |
+| `docs/` | Rules by component, `decisions.md` (index) and `decisions/` (one file per rule), `research/`, `history/` | `scripts/docs_check.py` |
 | `*/legacy/` | Superseded code, not built | do not edit |
 | `vendor/` | Third-party sources, unedited and git-ignored: core `falcon-rs-0.4.0` + `falcon-rs-0.3.1` (`ua-rs`; the PQClean C left for `clients/ua-rs/legacy/`), `openzeppelin-contracts-5.7.0`, `forge-std-1.17.0` (`smartcontracts/evm/lib/<name>` link to them); kat `lazer-3330e48`; research `leaky-LWE-Estimator-0a9caf8`, `lattice-estimator-53da598`; ours beside them tracked (`README.md`, `*.VENDORED.md`, `*.local/`) | `scripts/vendor.sh install [group...]`, then `check`; in a worktree `link <main checkout>`; do not edit; not formatted |
 | `TODO.md`, `COMPLETED.md` | Work order, done work | |
@@ -26,7 +26,7 @@ when mainnet 22777 launches, which only the owner may touch.
 
 ## Which source wins
 
-1. Owner rulings: `docs/decisions.md` entries with `owner: yes`. They override code that has not caught up.
+1. Owner rulings: the entries of `docs/decisions/` (indexed in `docs/decisions.md`) with `owner: yes`. They override code that has not caught up.
 2. Component docs: `docs/{contracts,node,networks,clients}/`, `docs/integration.md`.
 3. Code, for pinned byte formats only.
 4. `docs/history/`. 5. `docs/research/`, background only.
@@ -99,7 +99,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
     `pqz-core/params/sets/gen_set.py`; never edit it.
 - `lib/` is not committed: `smartcontracts/evm/lib/<name>` are links into `vendor/` that `scripts/vendor.sh install` (or `link`)
   writes, then `check` (commit, sha256 and tree pins; `scripts/evm_libs.sh` wraps it).
-- **Size gate** (`scripts/size_gate.py`, `size-baseline.json`): a ratchet; the ceiling is 131,072 B runtime and 262,144 B init on the reset
+- **Size gate** (`scripts/size_gate.py`, `size-baseline/`): a ratchet; the ceiling is 131,072 B runtime and 262,144 B init on the reset
   chain (CTR-GOV-0019, NET-EVM-0006). No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
   `docs/research/evm-size-levers.md`.
 - **Gas pins move only with old → new figures in the commit.** A set-parameter change is the owner's.
@@ -145,7 +145,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
   hex forms with `HEX_ARGS_REFUSED`.
 - Bound every untrusted decode, by length **and depth**: a stack overflow aborts the whole node.
 - Keep allow-lists equal to the contract's, per kind, both directions: `typed.rs` `TYPED` / `PLAIN` rows and `guard.rs`'s per-kind rules
-  against `mtxSelectors`, `_uaAllowed` and `selector_audit.json`.
+  against `mtxSelectors`, `_uaAllowed` and `selector_audit/`.
 - Never report `dead` while a transaction may still land.
 - `node.example.toml` holds no secrets, only names of env vars, files or keystores.
 - Do not touch the live testnet stack, its containers or its RPC port. It lives outside this repo. Testing is local.
@@ -158,7 +158,7 @@ Byte formats change everywhere at once: `clientkeys`, every `ua-*`, `zether-prov
 ## Docs
 
 Code, comments, commits and docs are in **English**. One rule, one place, linked elsewhere. Every section of a component doc has a status tag:
-BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or changed rule needs its entry in `docs/decisions.md`. Research
+BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or changed rule needs its entry, a file `docs/decisions/<ID>.md` (`scripts/decisions_split.py` keeps the index `docs/decisions.md` in step). Research
 notes start with the research banner. Prefer Mermaid for flows; SVG overviews where a picture helps.
 
 **Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes every spec and every fix or rewrite of
@@ -173,7 +173,7 @@ a fresh Fable agent, neither writer nor reporter, rules each P0–P2 confirmed, 
 | Area | Command |
 |---|---|
 | EVM | `cd smartcontracts/evm && forge test` (per set: `script/pqz/at-set.sh`); `forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol'` |
-| Size | `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json` |
+| Size | `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline` |
 | Node | `cd scaas-node && cargo test && cargo clippy --all-targets -- -D warnings`; `cargo test --test e2e -- --ignored` |
 | Docs | `python3 scripts/docs_check.py check`; `python3 scripts/docs_check.py paths`; `python3 scripts/test_docs_check.py` |
 | Other | the header of `.github/workflows/ci.yml` lists every job's commands |
@@ -231,7 +231,7 @@ Oversized jobs get the terminal killed by `systemd-oomd`, and every agent with i
 - Hex forms are not interchangeable: Soroban job leaf bytes need `0x`, and a `u256` takes digits only.
 - `pay_ref`, `signature` and other job fields can go `dead` silently for a consumer on an old shape: job shape changes need a note for operators.
 - Mesh has no Soroban arm (`FAMILY_NOT_SUPPORTED`).
-- `size-baseline.json` is a ratchet, not a target: moving it needs a reason.
+- `size-baseline/` is a ratchet, not a target: moving it needs a reason.
 - A shell hook (rtk) may rewrite git commands: `git add --` with an empty path list once staged every file of a shared
   worktree. Build the path list first and refuse an empty one; commit with `git commit --only -- <explicit paths>` (through
   `rtk proxy git …` where the hook would rewrite it), and check `git diff --cached --name-only` before every commit.

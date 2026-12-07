@@ -4,7 +4,7 @@
 // init chain, K, the tree wrap, the info and the marker) and §10 (replay, not followed, the compromise warning). The tree is
 // app-agnostic (owner 2026-11-23): every label and the app's derivation above K are a scope's (`treeScope`); PqChat's is
 // one instance (`PQCHAT_TREE`). The records are the tree's of src/pqchat-tree.js. The bytes of
-// smartcontracts/vectors/pqchat/tree-secrets.json; clients/ua-rs is held to them (T2).
+// smartcontracts/vectors/pqchat/tree-secrets/; clients/ua-rs is held to them (T2).
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { gcm, gcmsiv } from "@noble/ciphers/aes.js";

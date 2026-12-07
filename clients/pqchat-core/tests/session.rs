@@ -1107,7 +1107,7 @@ async fn a_tree_creation_takes_the_rows_figure() {
             "IUARegistry.registrationOf",
             json!({"ua": a.ua}),
             json!({"kind": kind.to_string(), "keyData": hex(&key_data), "attrs": {"pqzKey": "0x",
-                "pqzPopHash": ZERO32, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO32}, "kemPkHash": ZERO32},
+                "pqzPopHash": ZERO32, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO32}, "kemPkHash": ZERO32, "paymentKems": []},
                 "pop": "0x", "pqzPop": "0x"}),
         );
     }

@@ -5,12 +5,13 @@ import {Vm, VmSafe} from "forge-std/Vm.sol";
 import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
-import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IUARegistry, IUARegistrationRead} from "../../src/ua/IUARegistry.sol";
 import {IUAPopVerifier} from "../../src/ua/IUAVerifier.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {PqUA} from "../../src/ua/PqUA.sol";
@@ -122,6 +123,25 @@ contract UARegistryUaPortableTest is UARegistryBase {
         bytes keyData;
         bytes32 ua;
         IUARegistry.UAAttrs attrs; // the KEM key as `KemKey` (TS-D11)
+        bytes kemPk; // portable.json `attrs.kemPk`: the assembled key bytes
+        bytes pop;
+        bytes pqzPop;
+        bytes32 popMessage;
+        bytes32 pqzRegMessage;
+        uint16[] msIndex; // portable.json `memberSigHashes[].index` (an `msig`)
+        bytes32[] msHash; // `memberSigHashes[].hash`
+    }
+
+    /// `Row` with `attrs` in `IUARegistrationRead`'s shape, for the rows crossing `this.loadRows()` (Task 25c: solc's legacy
+    /// memory decoder of `UAPaymentKemAttr[]` is stack-too-deep). While `paymentKems` is empty, as in every portable.json
+    /// row, both structs have the same memory and ABI layout, so `_cast` reinterprets one as the other.
+    struct RowIn {
+        string name;
+        string set;
+        uint16 kind;
+        bytes keyData;
+        bytes32 ua;
+        IUARegistrationRead.Attrs attrs;
         bytes kemPk; // portable.json `attrs.kemPk`: the assembled key bytes
         bytes pop;
         bytes pqzPop;
@@ -263,7 +283,29 @@ contract UARegistryUaPortableTest is UARegistryBase {
         }
     }
 
-    function loadRows() external view returns (Row[] memory rows) {
+    function loadRows() external view returns (RowIn[] memory out) {
+        Row[] memory rows = _loadRows();
+        for (uint256 i; i < rows.length; ++i) {
+            require(rows[i].attrs.paymentKems.length == 0, "a row with payment KEM entries");
+        }
+        assembly ("memory-safe") {
+            out := rows
+        }
+    }
+
+    function _cast(RowIn[] memory rows) internal pure returns (Row[] memory out) {
+        assembly ("memory-safe") {
+            out := rows
+        }
+    }
+
+    function _cast(RowIn memory row) internal pure returns (Row memory out) {
+        assembly ("memory-safe") {
+            out := row
+        }
+    }
+
+    function _loadRows() internal view returns (Row[] memory rows) {
         string memory j = vm.readFile(PJ);
         uint256 n;
         while (_jx(j, string.concat(".registrations[", vm.toString(n), "]"))) ++n;
@@ -300,7 +342,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     }
 
     function _rows() internal view returns (Row[] memory rows) {
-        rows = this.loadRows();
+        rows = _cast(this.loadRows());
         assertEq(rows.length, 27, "registrations");
         assertEq(rows[P256_ROW].name, "p256");
         assertEq(rows[SECP_ROW].name, "secp256k1");
@@ -485,7 +527,8 @@ contract UARegistryUaPortableTest is UARegistryBase {
     }
 
     function _stored(UARegistry r, bytes32 ua) internal view returns (bytes memory) {
-        (uint16 k, bytes memory d, IUARegistry.UAAttrs memory a, bytes memory p, bytes memory z) = r.registrationOf(ua);
+        (uint16 k, bytes memory d, IUARegistry.UAAttrs memory a, bytes memory p, bytes memory z) =
+            UACall.registrationOf(address(r), ua);
         return abi.encode(k, d, a, p, z);
     }
 
@@ -541,14 +584,15 @@ contract UARegistryUaPortableTest is UARegistryBase {
     /// A11 / UA8-D16: the four UA-8 registry writes keep these selectors; scaas-node's `ua_portable_registry_writes_are_call_jobs`
     /// pins the same literals, so an ABI change fails a test on both sides. typed-signing R1 (TS-D10 … TS-D12): the
     /// explicit ABI moved `register`, `setKemKey`, `setPqzKey` and added `registerMsig`; R1b (TS-D13) added
-    /// `registerWebAuthn`, `registerMuSig2`, `registerFrost`; bls-multi Task 7 `registerBlsMulti`.
+    /// `registerWebAuthn`, `registerMuSig2`, `registerFrost`; bls-multi Task 7 `registerBlsMulti`. ZAP-0054 (Task 25c):
+    /// `UAAttrs.paymentKems` moved the six registration selectors (old values in `PaymentKemRegister.t.sol`).
     function test_ua_portable_writeSelectorsPinned() public pure {
-        assert(IUARegistry.register.selector == bytes4(0x4e229efb));
-        assert(IUARegistry.registerMsig.selector == bytes4(0x61947129));
-        assert(IUARegistry.registerWebAuthn.selector == bytes4(0xee03a1fe));
-        assert(IUARegistry.registerMuSig2.selector == bytes4(0xe1eddcdf));
-        assert(IUARegistry.registerFrost.selector == bytes4(0x7bd63410));
-        assert(IUARegistry.registerBlsMulti.selector == bytes4(0x5f0c0ad6)); // bls12381-multi (spec 2026-11-19)
+        assert(IUARegistry.register.selector == bytes4(0xb0f5a5a1));
+        assert(IUARegistry.registerMsig.selector == bytes4(0x0d379d6f));
+        assert(IUARegistry.registerWebAuthn.selector == bytes4(0x4fabfcbe));
+        assert(IUARegistry.registerMuSig2.selector == bytes4(0x0839f58c));
+        assert(IUARegistry.registerFrost.selector == bytes4(0x58c49db0));
+        assert(IUARegistry.registerBlsMulti.selector == bytes4(0x8af5d800)); // bls12381-multi (spec 2026-11-19)
         assert(IUARegistry.setKemKey.selector == bytes4(0x6a3318f9));
         assert(IUARegistry.storePqzPop.selector == bytes4(0x9f7be2a3)); // group 3g: 0x7fac161a -> versioned
         assert(IUARegistry.setPqzKey.selector == bytes4(0xbd97b6a1)); // group 3g: 0x0052c1b5 -> versioned
@@ -624,7 +668,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         for (uint256 i; i < copied.length; ++i) {
             bytes32 ua = copied[i].ua;
             (uint16 k, bytes memory d, IUARegistry.UAAttrs memory att, bytes memory p, bytes memory z) =
-                a.registrationOf(ua);
+                UACall.registrationOf(address(a), ua);
             if (k == UAKinds.MSIG) p = _popFromLogs(logs, a, ua);
             vm.prank(address(0xC0B1E5), address(0xC0B1E5));
             assertEq(UACall.register(b, k, d, att, p, z), ua);
@@ -870,7 +914,15 @@ contract UARegistryUaPortableTest is UARegistryBase {
     }
 
     /// portable.json `msig-pop-not-minimal`: its full registration under `field`, no mutation of a row.
-    function loadNotMinimal(string memory field) external view returns (Row memory) {
+    function loadNotMinimal(string memory field) external view returns (RowIn memory out) {
+        Row memory row = _loadNotMinimal(field);
+        require(row.attrs.paymentKems.length == 0, "a row with payment KEM entries");
+        assembly ("memory-safe") {
+            out := row
+        }
+    }
+
+    function _loadNotMinimal(string memory field) internal view returns (Row memory) {
         string memory j = vm.readFile(PJ);
         for (uint256 i; _jx(j, string.concat(".negatives[", vm.toString(i), "]")); ++i) {
             string memory p = string.concat(".negatives[", vm.toString(i), "]");
@@ -883,7 +935,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     /// The row's 2-of-(mldsa65#1 w1, mldsa65#2 w2), by lower id first: both slots verify and the old rule passes (1, then
     /// 3 >= 2), but the weight-2 slot alone reaches the threshold. `pop` signs both slots; `d` / `ua` are the structure and its UA.
     function _notMinimal(Row[] memory rows) internal returns (bytes memory d, bytes32 ua, bytes memory pop) {
-        Row memory m = this.loadNotMinimal("registration");
+        Row memory m = _cast(this.loadNotMinimal("registration"));
         _allowMembers(rows, m.keyData, UAKinds.memberDigest(m.ua, m.popMessage), m.pop);
         return (m.keyData, m.ua, m.pop);
     }
@@ -941,7 +993,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     function test_msigPopLightestInMiddleRefused() public {
         Row[] memory rows = _rows();
         _allowAll(rows);
-        Row memory m = this.loadNotMinimal("lightestInMiddle");
+        Row memory m = _cast(this.loadNotMinimal("lightestInMiddle"));
         _allowMembers(rows, m.keyData, UAKinds.memberDigest(m.ua, m.popMessage), m.pop);
         UARegistry a = _regA(false);
         _members(a, rows);
@@ -1334,7 +1386,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         bytes32 ua = UACall.register(r, UAKinds.MSIG, d, _none(), pop, "");
         assertEq(_popFromLogs(vm.getRecordedLogs(), r, ua), pop, "the pop from its events");
         assertEq(r.popOf(ua), abi.encodePacked(keccak256(pop)));
-        (, bytes memory kd,, bytes memory p,) = r.registrationOf(ua);
+        (, bytes memory kd,, bytes memory p,) = UACall.registrationOf(address(r), ua);
         assertEq(kd, d);
         assertEq(p, abi.encodePacked(keccak256(pop)));
         emit log_named_uint(string.concat("msig pop in events, members ", vm.toString(n), ", bytes"), pop.length);
@@ -1509,7 +1561,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
     /// `registrationOf(ua)` on `from` submitted to `to` by a third party (`withProof`: with the stored `pqzPop`).
     function _copy(UARegistry from, UARegistry to, bytes32 ua, bool withProof) internal {
         (uint16 k, bytes memory d, IUARegistry.UAAttrs memory att, bytes memory pop, bytes memory z) =
-            from.registrationOf(ua);
+            UACall.registrationOf(address(from), ua);
         vm.prank(address(0xC0B1E5), address(0xC0B1E5));
         assertEq(UACall.register(to, k, d, att, pop, withProof ? z : bytes("")), ua);
     }
@@ -3124,7 +3176,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
             Row memory x = rows[i];
             if (!_here(x)) continue;
             (uint16 k, bytes memory d, IUARegistry.UAAttrs memory at, bytes memory p, bytes memory z) =
-                a.registrationOf(x.ua);
+                UACall.registrationOf(address(a), x.ua);
             assertEq(k, x.kind, x.name);
             assertEq(d, x.keyData, x.name);
             assertEq(p, _popInState(x.kind, x.pop), x.name);
@@ -3292,7 +3344,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
             _assertKemOf(a, x.ua, 0, "", "");
             _assertKemAt(a, x.ua, 0, "", "");
             _checkedEq(a, x.ua, 1, 0, 0);
-            (,, IUARegistry.UAAttrs memory at,,) = a.registrationOf(x.ua);
+            (,, IUARegistry.UAAttrs memory at,,) = UACall.registrationOf(address(a), x.ua);
             assertEq(abi.encode(at), abi.encode(c), "registrationOf: the committed form");
             vm.expectEmit(true, true, false, true, address(a));
             emit IUARegistry.UAKemKeySet(x.ua, 0, keccak256(x.kemPk), x.attrs.kem, "");
@@ -3301,7 +3353,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
             _assertKemOf(a, x.ua, 0, x.kemPk, "");
             _assertKemAt(a, x.ua, 0, x.kemPk, "");
             _checkedEq(a, x.ua, 1, 0, 1);
-            (,, at,,) = a.registrationOf(x.ua);
+            (,, at,,) = UACall.registrationOf(address(a), x.ua);
             assertEq(abi.encode(at), abi.encode(c), "registrationOf: still the committed form");
         }
     }
@@ -3600,7 +3652,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
             if (
                 acc[i].kind == VmSafe.AccountAccessKind.Create && !acc[i].reverted
                     && acc[i].account != address(UARegistryCoreLib) && acc[i].account != address(UARegistryAuxLib)
-                    && acc[i].account != address(UARegistryRegLib)
+                    && acc[i].account != address(UARegistryRegLib) && acc[i].account != address(UARegistryPayLib)
             ) {
                 ++n;
                 bytes_ += acc[i].deployedCode.length - 1;
@@ -3635,26 +3687,40 @@ contract UARegistryUaPortableTest is UARegistryBase {
     // (the log `runs/2026-10-30-ua8-gas.txt` has the table). The `mldsa65` precompile is the exact-input mock, so its
     // verify gas is the mock's, and the 0x0142 verifier is the `rreg` stand-in: both verifies are not real figures.
 
-    /// One figure: logs it as a `GAS` row and checks both gases against the pin (0 = unset, fails).
+    /// The rows over their pin so far in this test, checked at its end (`_repinSkip`).
+    string internal _gasOver;
+
+    /// One figure: logs it as a `GAS` row and checks both gases against the pin (0 = unset, fails). Review round 2 N-1:
+    /// a row over its pin is collected, not asserted at once, and the test's end asserts the collection, so a run reports
+    /// every row over its pin (an earlier row's failure masked the later rows at n2560 / n2816 on CI run 47653470428).
     function _gas(string memory name) internal {
         Vm.Gas memory g = vm.lastCallGas();
         uint256 st = uint256(int256(g.gasStateUsed));
         emit log_string(string.concat("GAS|", name, "|", vm.toString(g.gasTotalUsed), "|", vm.toString(st)));
         if (vm.envOr("GAS_REPIN", false)) return; // GAS_REPIN=1: only print the GAS| rows to pin from
         (uint256 reg, uint256 state) = _pin(name);
-        assertLe(g.gasTotalUsed, reg, string.concat(name, ": regular gas over the pin"));
-        assertLe(st, state, string.concat(name, ": state gas over the pin"));
+        if (g.gasTotalUsed > reg) {
+            _gasOver = string.concat(
+                _gasOver, "; ", name, ": regular ", vm.toString(g.gasTotalUsed), " > pin ", vm.toString(reg)
+            );
+        }
+        if (st > state) {
+            _gasOver = string.concat(_gasOver, "; ", name, ": state ", vm.toString(st), " > pin ", vm.toString(state));
+        }
     }
 
-    /// GAS_REPIN=1 prints rows without checking pins: end the test FAILED (vm.skip would drop the printed rows), so a
-    /// re-pin run can never read as a checked pass.
+    /// The end of every gas test: GAS_REPIN=1 prints rows without checking pins: end the test FAILED (vm.skip would drop
+    /// the printed rows), so a re-pin run can never read as a checked pass; otherwise the one assert over every row
+    /// `_gas` collected.
     function _repinSkip() internal {
         if (vm.envOr("GAS_REPIN", false)) fail("GAS_REPIN: pins NOT checked");
+        assertEq(bytes(_gasOver).length, 0, string.concat("gas over the pin", _gasOver));
     }
 
     function _pin(string memory name) internal pure returns (uint256, uint256) {
         bytes32 h = keccak256(bytes(name));
         // PINS: name -> (regular gas, state gas); the rows of all four sets (a set's rows carry its name)
+        // ZAP-0054 Task 25c (UAAttrs.paymentKems: the face's deeper calldata checks, `_bare`'s copy of the attrs for UARegistered, the entries' loop; popOf / registrationOf through the face's moved dispatch; GAS_REPIN=1 at n2304-kmax4096): measured (n2304-kmax4096 and the set-free rows): register webauthn-p256: 190,627 -> 191,117; register p256: 172,888 -> 173,837; register ed25519: 332,379 -> 333,340; register bip340: 169,668 -> 170,628; register secp256k1: 168,728 -> 169,672; register schnorr-bn254: 184,040 -> 184,989; register schnorr-bls12381: 211,272 -> 212,224; register bls12381-minsig: 347,257 -> 348,210; register bls-bn254-minsig: 361,890 -> 362,828; register zether-bls12381: 224,031 -> 224,983; register mldsa44: 4,360,664 -> 4,361,693; register mldsa65#1: 387,992 -> 392,088; register mldsa65#2: 387,992 -> 392,088; register mldsa65/n2304-kmax4096: 3,613,592 -> 3,617,688; register fndsa512: 2,756,408 -> 2,757,883; register slhdsa128s: 1,138,973 -> 1,140,038; register msig-classical: 202,807 -> 205,202; register msig-pq/n2304-kmax4096: 3,640,216 -> 3,644,312; register msig-pq-native: 363,272 -> 365,586; popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096: 20,315 -> 20,249; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,858 -> 17,792; popOf unregistered (view baseline): 11,371 -> 11,283; register mldsa65 without pqzPop n2304-kmax4096: 1,667,992 -> 1,672,088; register msig-pq without pqzPop n2304-kmax4096: 1,694,616 -> 1,698,712; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 152,840 -> 154,110; registrationOf msig-pq on gen 1 n2304-kmax4096: 104,052 -> 104,401; setKemKey fndsa512/v2 2,524,918 -> 2,524,938 (every set); register mldsa65 with pqzPop n2304-kmax4096: 3,613,592 -> 3,617,688; estimated by n2304's delta: register mldsa65/n2048-kmax1024: 3,341,208 -> 3,345,304; register mldsa65/n2560-kmax16384: 3,881,880 -> 3,885,976; register mldsa65/n2816-kmax65536: 4,201,368 -> 4,205,464; register msig-pq/n2048-kmax1024: 3,367,832 -> 3,371,928; register msig-pq/n2560-kmax16384: 3,908,504 -> 3,912,600; register msig-pq/n2816-kmax65536: 4,227,992 -> 4,232,088; popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024: 20,315 -> 20,249; popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384: 20,315 -> 20,249; popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536: 20,315 -> 20,249; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,858 -> 17,792; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,858 -> 17,792; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,858 -> 17,792; register mldsa65 without pqzPop n2048-kmax1024: 1,536,920 -> 1,541,016; register mldsa65 without pqzPop n2560-kmax16384: 1,799,064 -> 1,803,160; register mldsa65 without pqzPop n2816-kmax65536: 1,930,136 -> 1,934,232; register msig-pq without pqzPop n2048-kmax1024: 1,563,544 -> 1,567,640; register msig-pq without pqzPop n2560-kmax16384: 1,825,688 -> 1,829,784; register msig-pq without pqzPop n2816-kmax65536: 1,956,760 -> 1,960,856; registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 142,461 -> 143,731; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 163,675 -> 164,945; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 183,188 -> 184,458; registrationOf msig-pq on gen 1 n2048-kmax1024: 97,401 -> 97,750; registrationOf msig-pq on gen 1 n2560-kmax16384: 110,974 -> 111,323; registrationOf msig-pq on gen 1 n2816-kmax65536: 126,184 -> 126,533; register mldsa65 with pqzPop n2048-kmax1024 / n2560-kmax16384 / n2816-kmax65536: 3,341,208 / 3,881,880 / 4,201,368 -> 3,345,304 / 3,885,976 / 4,205,464 (the other sets by n2304's delta, re-measured by CI at each set)
         // multi-gen-verify Task 20 (the round gate's at-set re-measure that Task 15 called for; at 812eeaab1, GAS_REPIN=1 at each set: n2304-kmax4096 equal to its pins; the other sets' rows Task 15 took by n2304's delta are not exact, since registrationOf returns the set-sized PQZ key and proof and memory expansion is quadratic, so the same added reads cost +3 (gen 2) / +1 (gen 1) gas more per set step): registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 142,354 -> 142,351; registrationOf msig-pq on gen 1 n2048-kmax1024: 97,248 -> 97,247; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 163,561 -> 163,564; registrationOf msig-pq on gen 1 n2560-kmax16384: 110,815 -> 110,816; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 183,069 -> 183,075; registrationOf msig-pq on gen 1 n2816-kmax65536: 126,028 -> 126,030
         // multi-gen-verify Task 15 (the round's registry: the hard bound's reads at registration, the holderOf walk, the PQZ home walk;
         // n2304-kmax4096 measured, the other sets by the same delta, re-measured by at-set in the round gate): register msig-classical: 177,879 -> 202,275; register msig-pq-native: 347,865 -> 362,682; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,511 -> 17,528; popOf unregistered (view baseline): 10,913 -> 11,371; popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 146,805 -> 152,730; registrationOf msig-pq on gen 1 n2304-kmax4096: 100,291 -> 103,898; popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 136,429 -> 142,354; registrationOf msig-pq on gen 1 n2048-kmax1024: 93,641 -> 97,248; popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 157,636 -> 163,561; registrationOf msig-pq on gen 1 n2560-kmax16384: 107,208 -> 110,815; popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536: 20,298 -> 20,315; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,841 -> 17,858; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 177,144 -> 183,069; registrationOf msig-pq on gen 1 n2816-kmax65536: 122,421 -> 126,028
@@ -3667,95 +3733,100 @@ contract UARegistryUaPortableTest is UARegistryBase {
         // 3zh (owner 2026-11-15: `_consent` / `requirePortable` ask `UAKeyNotCached` on a refused check; `UAStore.expanded` reads up to three part pointers; n2304-kmax4096, the other sets by at-set): register webauthn-p256: 182,158 -> 182,197; register p256: 164,700 -> 164,739; register ed25519: 324,200 -> 324,239; register bip340: 161,494 -> 161,532; register secp256k1: 160,513 -> 160,551; register schnorr-bn254: 175,898 -> 175,936; register schnorr-bls12381: 203,033 -> 203,071; register bls12381-minsig: 338,913 -> 338,951; register bls-bn254-minsig: 353,687 -> 353,725; register zether-bls12381: 215,754 -> 215,793; register mldsa44: 4,348,778 -> 4,349,357; register fndsa512: 2,746,904 -> 2,746,940; register slhdsa128s: 1,123,486 -> 1,123,520; register msig-classical: 169,945 -> 169,998; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,650 -> 2,524,662
         // CTR-UA-0044 (TODO 3ze: updateMsig, msigStateOf in the dispatch; `registration(ua, Record)`; the bound walks enabled slots; at
         // n2304-kmax4096, the other sets by at-set): register webauthn-p256: 182,139 -> 182,158; register p256: 164,635 -> 164,700; register ed25519: 324,135 -> 324,200; register bip340: 161,429 -> 161,494; register secp256k1: 160,448 -> 160,513; register schnorr-bn254: 175,833 -> 175,898; register schnorr-bls12381: 202,968 -> 203,033; register bls12381-minsig: 338,848 -> 338,913; register bls-bn254-minsig: 353,626 -> 353,687; register zether-bls12381: 215,689 -> 215,754; register mldsa44: 4,348,713 -> 4,348,778; register fndsa512: 2,746,837 -> 2,746,904; register slhdsa128s: 1,123,421 -> 1,123,486; register msig-classical: 166,449 -> 169,945; register msig-pq-native: 331,080 -> 333,373; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096: 145,981 -> 146,268; registrationOf msig-pq on gen 1 n2304-kmax4096: 99,640 -> 100,059; at-set: setKemKey fndsa512/v2 n2048-kmax1024: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024: 135,605 -> 135,892; registrationOf msig-pq on gen 1 n2048-kmax1024: 92,990 -> 93,409; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384: 156,812 -> 157,099; registrationOf msig-pq on gen 1 n2560-kmax16384: 106,557 -> 106,976; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,272 -> 2,524,650; registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536: 176,320 -> 176,607; registrationOf msig-pq on gen 1 n2816-kmax65536: 121,770 -> 122,189
-        if (h == keccak256("register webauthn-p256")) return (190627, 1702890);
-        if (h == keccak256("register p256")) return (172888, 1164330);
-        if (h == keccak256("register ed25519")) return (332379, 1115370);
-        if (h == keccak256("register bip340")) return (169668, 1115370);
-        if (h == keccak256("register secp256k1")) return (168728, 1213290);
-        if (h == keccak256("register schnorr-bn254")) return (184040, 1213290);
-        if (h == keccak256("register schnorr-bls12381")) return (211272, 1409130);
-        if (h == keccak256("register bls12381-minsig")) return (347257, 1556010);
-        if (h == keccak256("register bls-bn254-minsig")) return (361890, 1262250);
-        if (h == keccak256("register zether-bls12381")) return (224031, 1594260);
-        if (h == keccak256("register mldsa44")) return (4360664, 6881940);
-        if (h == keccak256("register mldsa65#1")) return (387992, 9232020);
-        if (h == keccak256("register mldsa65#2")) return (387992, 9134100);
-        if (h == keccak256("register mldsa65/n2048-kmax1024")) return (3341208, 81415890);
+        // ZAP-0054 Task 25b (the face's four more selectors in its dispatch; n2304-kmax4096 measured, the other sets by the
+        // same delta, the dispatch carrying no set-sized data; CI's at-set checks):
+        // registrationOf msig-pq on gen 2 (gen 1 record): n2048-kmax1024 142,351 -> 142,461; n2304-kmax4096 152,730 -> 152,840;
+        // n2560-kmax16384 163,564 -> 163,674; n2816-kmax65536 183,075 -> 183,185
+        // registrationOf msig-pq on gen 1: n2048-kmax1024 97,247 -> 97,401; n2304-kmax4096 103,898 -> 104,052; n2560-kmax16384 110,816 -> 110,970; n2816-kmax65536 126,030 -> 126,184
+        if (h == keccak256("register webauthn-p256")) return (191117, 1702890);
+        if (h == keccak256("register p256")) return (173837, 1164330);
+        if (h == keccak256("register ed25519")) return (333340, 1115370);
+        if (h == keccak256("register bip340")) return (170628, 1115370);
+        if (h == keccak256("register secp256k1")) return (169672, 1213290);
+        if (h == keccak256("register schnorr-bn254")) return (184989, 1213290);
+        if (h == keccak256("register schnorr-bls12381")) return (212224, 1409130);
+        if (h == keccak256("register bls12381-minsig")) return (348210, 1556010);
+        if (h == keccak256("register bls-bn254-minsig")) return (362828, 1262250);
+        if (h == keccak256("register zether-bls12381")) return (224983, 1594260);
+        if (h == keccak256("register mldsa44")) return (4361693, 6881940);
+        if (h == keccak256("register mldsa65#1")) return (392088, 9232020);
+        if (h == keccak256("register mldsa65#2")) return (392088, 9134100);
+        if (h == keccak256("register mldsa65/n2048-kmax1024")) return (3345304, 81415890);
         // pqz-three-keys step 3 (K3-0003, the scoped records; the registry and Aux dispatchers carry eleven more selectors): register fndsa512 2,746,835 -> 2,746,837; popOf 20,118 -> 20,229; register msig-classical: 166,225 -> 166,449; register msig-pq-native: 330,779 -> 331,080; setKemKey fndsa512/v2 n2048-kmax1024: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,661 -> 17,772; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,328 -> 17,439; popOf unregistered (view baseline): 10,784 -> 10,819; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,661 -> 17,772; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,661 -> 17,772; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,661 -> 17,772 (the rows of the other sets by the same delta, re-measured by at-set)
-        if (h == keccak256("register fndsa512")) return (2756408, 6384690);
-        if (h == keccak256("register slhdsa128s")) return (1138973, 13246740);
+        if (h == keccak256("register fndsa512")) return (2757883, 6384690);
+        if (h == keccak256("register slhdsa128s")) return (1140038, 13246740);
         // CTR-UA-0074 (owner 2026-11-25): 202,275 -> 202,778 (+503: the version tag's check on the step-6 path, the moved dispatch)
         // ICP T1 (one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every derived
         // tag(), +29 a tag; each later native kind adds 29 again): register msig-classical 202,778 -> 202,807; register
         // msig-pq-native 363,185 -> 363,272; setKemKey fndsa512/v2 2,524,889 -> 2,524,918 at each of the four sets
-        if (h == keccak256("register msig-classical")) return (202807, 1115370);
-        if (h == keccak256("register msig-pq/n2048-kmax1024")) return (3367832, 70713540);
-        if (h == keccak256("register msig-pq-native")) return (363272, 1360170);
+        if (h == keccak256("register msig-classical")) return (205202, 1115370);
+        if (h == keccak256("register msig-pq/n2048-kmax1024")) return (3371928, 70713540);
+        if (h == keccak256("register msig-pq-native")) return (365586, 1360170);
         if (h == keccak256("setKemKey mldsa65/v2 n2048-kmax1024")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024")) return (20315, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2048-kmax1024")) return (2524918, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024")) return (17858, 0);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024")) return (20249, 0);
+        if (h == keccak256("setKemKey fndsa512/v2 n2048-kmax1024")) return (2524938, 3947400);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024")) return (17792, 0);
         if (
             h
                 == keccak256(
                     "popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop)"
                 )
         ) return (17528, 0);
-        if (h == keccak256("popOf unregistered (view baseline)")) return (11371, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2048-kmax1024")) return (3341208, 81513810);
-        if (h == keccak256("register mldsa65 without pqzPop n2048-kmax1024")) return (1536920, 37608930);
+        if (h == keccak256("popOf unregistered (view baseline)")) return (11283, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2048-kmax1024")) return (3345304, 81513810);
+        if (h == keccak256("register mldsa65 without pqzPop n2048-kmax1024")) return (1541016, 37608930);
         if (h == keccak256("storePqzPop mldsa65 n2048-kmax1024")) return (1827736, 43904880);
         if (h == keccak256("storePqzPop again (no-op) n2048-kmax1024")) return (1827736, 0);
         if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2048-kmax1024")) return (1827736, 44100720);
-        if (h == keccak256("register msig-pq without pqzPop n2048-kmax1024")) return (1563544, 27004500);
+        if (h == keccak256("register msig-pq without pqzPop n2048-kmax1024")) return (1567640, 27004500);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2048-kmax1024")) return (1827736, 43904880);
-        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024")) return (142351, 0);
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2048-kmax1024")) return (97247, 0);
-        if (h == keccak256("register mldsa65/n2304-kmax4096")) return (3613592, 87900030);
-        if (h == keccak256("register msig-pq/n2304-kmax4096")) return (3640216, 77197680);
+        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024")) return (143731, 0);
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2048-kmax1024")) return (97750, 0);
+        if (h == keccak256("register mldsa65/n2304-kmax4096")) return (3617688, 87900030);
+        if (h == keccak256("register msig-pq/n2304-kmax4096")) return (3644312, 77197680);
         if (h == keccak256("setKemKey mldsa65/v2 n2304-kmax4096")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096")) return (20315, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2304-kmax4096")) return (2524918, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096")) return (17858, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2304-kmax4096")) return (3613592, 87997950);
-        if (h == keccak256("register mldsa65 without pqzPop n2304-kmax4096")) return (1667992, 40742370);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096")) return (20249, 0);
+        if (h == keccak256("setKemKey fndsa512/v2 n2304-kmax4096")) return (2524938, 3947400);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096")) return (17792, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2304-kmax4096")) return (3617688, 87997950);
+        if (h == keccak256("register mldsa65 without pqzPop n2304-kmax4096")) return (1672088, 40742370);
         if (h == keccak256("storePqzPop mldsa65 n2304-kmax4096")) return (1969048, 47255580);
         if (h == keccak256("storePqzPop again (no-op) n2304-kmax4096")) return (1969048, 0);
         if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2304-kmax4096")) return (1969048, 47451420);
-        if (h == keccak256("register msig-pq without pqzPop n2304-kmax4096")) return (1694616, 30137940);
+        if (h == keccak256("register msig-pq without pqzPop n2304-kmax4096")) return (1698712, 30137940);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2304-kmax4096")) return (1969048, 47255580);
-        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096")) return (152730, 0);
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2304-kmax4096")) return (103898, 0);
-        if (h == keccak256("register mldsa65/n2560-kmax16384")) return (3881880, 94335210);
-        if (h == keccak256("register msig-pq/n2560-kmax16384")) return (3908504, 83632860);
+        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096")) return (154110, 0);
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2304-kmax4096")) return (104401, 0);
+        if (h == keccak256("register mldsa65/n2560-kmax16384")) return (3885976, 94335210);
+        if (h == keccak256("register msig-pq/n2560-kmax16384")) return (3912600, 83632860);
         if (h == keccak256("setKemKey mldsa65/v2 n2560-kmax16384")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384")) return (20315, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2560-kmax16384")) return (2524918, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384")) return (17858, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2560-kmax16384")) return (3881880, 94433130);
-        if (h == keccak256("register mldsa65 without pqzPop n2560-kmax16384")) return (1799064, 43875810);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384")) return (20249, 0);
+        if (h == keccak256("setKemKey fndsa512/v2 n2560-kmax16384")) return (2524938, 3947400);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384")) return (17792, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2560-kmax16384")) return (3885976, 94433130);
+        if (h == keccak256("register mldsa65 without pqzPop n2560-kmax16384")) return (1803160, 43875810);
         if (h == keccak256("storePqzPop mldsa65 n2560-kmax16384")) return (2106264, 50557320);
         if (h == keccak256("storePqzPop again (no-op) n2560-kmax16384")) return (2106264, 0);
         if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (2106264, 50753160);
-        if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1825688, 33271380);
+        if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1829784, 33271380);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2560-kmax16384")) return (2106264, 50557320);
-        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (163564, 0);
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (110816, 0);
-        if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4201368, 102249900);
-        if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4227992, 91547550);
+        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (164958, 0); // review round 1, CI run 47653470428 (d6aed68c2): 164,945 -> 164,958
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (111327, 0); // measured, CI run 47676715452 (pool-shared final CI, 74c9fb85f): 111,323 -> 111,327
+        if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4205464, 102249900);
+        if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4232088, 91547550);
         if (h == keccak256("setKemKey mldsa65/v2 n2816-kmax65536")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536")) return (20315, 0);
-        if (h == keccak256("setKemKey fndsa512/v2 n2816-kmax65536")) return (2524918, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536")) return (17858, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2816-kmax65536")) return (4201368, 102347820);
-        if (h == keccak256("register mldsa65 without pqzPop n2816-kmax65536")) return (1930136, 47009250);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536")) return (20249, 0);
+        if (h == keccak256("setKemKey fndsa512/v2 n2816-kmax65536")) return (2524938, 3947400);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536")) return (17792, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2816-kmax65536")) return (4205464, 102347820);
+        if (h == keccak256("register mldsa65 without pqzPop n2816-kmax65536")) return (1934232, 47009250);
         if (h == keccak256("storePqzPop mldsa65 n2816-kmax65536")) return (2294680, 55338570);
         if (h == keccak256("storePqzPop again (no-op) n2816-kmax65536")) return (2294680, 0);
         if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (2294680, 55534410);
-        if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1956760, 36404820);
+        if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1960856, 36404820);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2816-kmax65536")) return (2294680, 55338570);
-        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (183075, 0);
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126030, 0);
+        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (184484, 0); // review round 1, CI run 47653470428 (d6aed68c2): 184,458 -> 184,484
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126549, 0); // measured, CI run 47670968701 (e0c07df1b; same figure expected on the final CI): 126,533 -> 126,549
         return (0, 0); // an unpinned name fails its check
     }
 
@@ -3798,7 +3869,10 @@ contract UARegistryUaPortableTest is UARegistryBase {
         uint256 snap = vm.snapshotState();
         UACall.register(r, x.kind, x.keyData, x.attrs, x.pop, x.pqzPop);
         _gas(string.concat("register mldsa65 with pqzPop ", sn));
+        // review R3 fix check N-3: the revert restores this contract's storage too; the rows over their pin so far survive it
+        string memory over = _gasOver;
         vm.revertToState(snap);
+        _gasOver = over;
         UACall.register(r, x.kind, x.keyData, x.attrs, x.pop, "");
         _gas(string.concat("register mldsa65 without pqzPop ", sn));
         vm.prank(address(0x7111D), address(0x7111D));
@@ -3824,9 +3898,9 @@ contract UARegistryUaPortableTest is UARegistryBase {
         solo.storePqzPop(m.ua, 0, m.pqzPop);
         _gas(string.concat("storePqzPop msig-pq on gen 1 ", sn));
         // gen 2 reading gen 1's whole registration (A6 note): the views alone
-        g2.registrationOf(m.ua);
+        UACall.registrationOf(address(g2), m.ua);
         _gas(string.concat("registrationOf msig-pq on gen 2 (gen 1 record) ", sn));
-        solo.registrationOf(m.ua);
+        UACall.registrationOf(address(solo), m.ua);
         _gas(string.concat("registrationOf msig-pq on gen 1 ", sn));
         _repinSkip();
     }

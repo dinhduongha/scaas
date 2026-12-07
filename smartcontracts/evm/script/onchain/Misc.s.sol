@@ -88,6 +88,7 @@ contract Misc is OnchainBase {
         _book(_dep("ua_registry_core_lib"), "UARegistryCoreLib");
         _book(_dep("ua_registry_aux_lib"), "UARegistryAuxLib");
         _book(_dep("ua_registry_reg_lib"), "UARegistryRegLib");
+        if (vm.keyExistsJson(dj, ".ua_registry_pay_lib")) _book(_dep("ua_registry_pay_lib"), "UARegistryPayLib"); // Task 25-0
         _book(address(f5), "OpenFactory");
         if (vm.keyExistsJson(dj, ".open_factory_lib")) _book(_dep("open_factory_lib"), "OpenFactoryLib"); // G-3 on
         _book(_dep("compliance_registry"), "ComplianceRegistry");

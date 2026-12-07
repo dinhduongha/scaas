@@ -5,7 +5,7 @@ import {kindArgs, dexArgs} from "../../script/KindModules.sol";
 
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {UACall} from "../ua/UACall.sol";
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
@@ -38,7 +38,7 @@ import {SubjectKey, KeyKind} from "../../src/account/SmartKeyAccount.sol";
 
 /// governance T13, the selector audit (spec §10.1; CTR-GOV-0011; GD-6). Every external that writes state on the six kinds,
 /// `SCaaSDex`, `DexPuller` and `GovernanceRouter`, read from its ABI in `FOUNDRY_OUT` (else `./out`), is a row of
-/// `test/vectors/selector_audit.json` with one class: `BIT(n)`, `ADMIN`, `HOLDER_OWN`, `OWN_BALANCE`, `SIGNED`, `FACTORY`,
+/// `test/vectors/selector_audit/<Contract>.json` with one class: `BIT(n)`, `ADMIN`, `HOLDER_OWN`, `OWN_BALANCE`, `SIGNED`, `FACTORY`,
 /// `PERMISSIONLESS(reason)`, `APPROVED(reason)` (round 3r: `OpenFactory`'s release deploys). An unclassified or moved selector fails. The sentence it pins: no entry point moves, freezes or
 /// pauses a balance its caller does not own unless gated by a feature bit. Each class is checked by behaviour, a stranger
 /// calling every row with zero arguments on a live instance (features on, owner and holders set, the stranger none of
@@ -47,7 +47,8 @@ import {SubjectKey, KeyKind} from "../../src/account/SmartKeyAccount.sol";
 /// another class goes red, and so does a gate removed. No governance selector is on a governed contract's allow-lists
 /// (`mtxSelectors()`, and `_uaAllowed` by a signed generic call); the router publishes no allow-list at all.
 abstract contract SelectorAuditRows is Test {
-    string internal constant PIN = "test/vectors/selector_audit.json";
+    /// One file per contract (ARCH-POS-0041): `<PIN>/<name>.json` holds `name`'s rows.
+    string internal constant PIN = "test/vectors/selector_audit";
     address internal constant STRANGER = address(0x5742A9E5);
     bytes32 internal constant OWNER_ID = bytes32(uint256(0x0A11));
     uint256 internal constant SA_PK = 0x5E1EC7; // a native key for the allow-list probes, no role anywhere
@@ -62,7 +63,9 @@ abstract contract SelectorAuditRows is Test {
     function _pin(string memory name) internal view returns (AuditRow[] memory) {
         return abi.decode(
             vm.parseJsonTypeArray(
-                vm.readFile(PIN), string.concat(".", name), "AuditRow(string sig,string class,string error)"
+                vm.readFile(string.concat(PIN, "/", name, ".json")),
+                string.concat(".", name),
+                "AuditRow(string sig,string class,string error)"
             ),
             (AuditRow[])
         );
@@ -478,6 +481,36 @@ contract SelectorAuditPlainTest is SelectorAuditRows, UALedgerBase {
             bad += _classified(all[i]);
         }
         assertEq(bad, 0, "every non-view external of the twenty-two has exactly one pinned row");
+        // ARCH-POS-0041: the pin is one file per contract, each holding its own name only, and every file one of the
+        // twenty-two (or `_note.json`, the note): no contract in two files, none no test reads
+        Vm.DirEntry[] memory es = vm.readDir(PIN);
+        uint256 files;
+        for (uint256 i; i < es.length; ++i) {
+            string[] memory keys = vm.parseJsonKeys(vm.readFile(es[i].path), "$");
+            assertEq(keys.length, 1, es[i].path);
+            if (_eq(keys[0], "note")) {
+                assertTrue(_endsWith(es[i].path, "/_note.json"), es[i].path);
+                continue;
+            }
+            assertTrue(_endsWith(es[i].path, string.concat("/", keys[0], ".json")), es[i].path);
+            bool known;
+            for (uint256 j; j < all.length; ++j) {
+                known = known || _eq(all[j], keys[0]);
+            }
+            assertTrue(known, string.concat(keys[0], ": a pin file no test reads"));
+            ++files;
+        }
+        assertEq(files, all.length, "one pin file per audited contract");
+    }
+
+    function _endsWith(string memory s, string memory t) internal pure returns (bool) {
+        bytes memory a = bytes(s);
+        bytes memory b = bytes(t);
+        if (b.length > a.length) return false;
+        for (uint256 i; i < b.length; ++i) {
+            if (a[a.length - b.length + i] != b[i]) return false;
+        }
+        return true;
     }
 
     function test_strangerRevertsOnEveryGatedRow() public {

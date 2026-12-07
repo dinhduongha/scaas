@@ -660,7 +660,7 @@ async fn msig_writes_landed_by_record() {
         .collect();
     let z = hex(&[0; 32]);
     let want = json!({"structure": {"threshold": 2, "members": listed}, "attrs": {"pqzKey": "0x", "pqzPopHash": z,
-        "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z}, "pop": [], "pqzPop": "0x"});
+        "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z, "paymentKems": []}, "pop": [], "pqzPop": "0x"});
     assert_eq!(
         ws[0].calldata,
         registry_call("registerMsig", &want).unwrap()

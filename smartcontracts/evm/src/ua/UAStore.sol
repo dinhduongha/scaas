@@ -93,6 +93,24 @@ library UAStore {
         mapping(bytes32 ua => mapping(address scope => PqzVersions)) scopedVersions;
         mapping(address scope => uint256) scopedCount;
         mapping(address scope => mapping(uint256 i => bytes32 ua)) scopedAt;
+        /// 27 / 28 / 29 (ZAP-0054 / PQP-0080, plan 2026-12-05-pqz-anonymity-l2 Task 25a; a pinned layout: a payer reads these
+        /// words, CLI-SDK-0010): the payment KEM record `kemPk ‖ sig` of `(ua, family, version)` as `kem`'s pointer list, its
+        /// key's hash (0: the version unused), and per `(ua, family)` the versions in publication order, one slot each.
+        mapping(bytes32 ua => mapping(uint8 family => mapping(uint64 version => address[]))) payKem;
+        mapping(bytes32 ua => mapping(uint8 family => mapping(uint64 version => bytes32))) payKemHash;
+        mapping(bytes32 ua => mapping(uint8 family => uint256[])) payKemList;
+        /// 30 (Task 25b; pinned, a payer reads these words): the requests per `(ua, family, token)` in publication order.
+        mapping(bytes32 ua => mapping(uint8 family => mapping(address token => PayReq[]))) payReq;
+    }
+
+    /// A published payment request: one word `sig << 96 | k << 64 | kemVersion` (Solidity's packing: `kemVersion` the low
+    /// 8 bytes, `k` the next 4, `sig` the signature's `SSTORE2.write` pointer the high 20; as a big-endian word, `sig` comes
+    /// first), `aK` in two (family 1 the first only). `seq` is the index.
+    struct PayReq {
+        uint64 kemVersion;
+        uint32 k;
+        address sig;
+        bytes32[2] aK;
     }
 
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;
@@ -273,7 +291,11 @@ library UAStore {
     /// The stored record `scheme ‖ ek ‖ x25519 ‖ sig` of `(ua, version)` as its `KemKey` (scheme 1: the 1,601-byte key)
     /// and `sig`; (none, "") when not stored.
     function kemAt(bytes32 ua, uint64 version) internal view returns (IUARegistry.KemKey memory kem, bytes memory sig) {
-        bytes memory b = SSTORE2.readChunks(layout().kem[ua][version]);
+        return split(SSTORE2.readChunks(layout().kem[ua][version]));
+    }
+
+    /// A stored `kemPk ‖ sig` (a KEM record, or a payment KEM record) as its `KemKey` and `sig`; (none, "") for "".
+    function split(bytes memory b) internal pure returns (IUARegistry.KemKey memory kem, bytes memory sig) {
         if (b.length == 0) return (kem, sig);
         uint256 n = UAKinds.KEM_PK_LENGTH;
         kem.scheme = uint8(b[0]);

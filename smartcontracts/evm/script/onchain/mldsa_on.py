@@ -254,7 +254,7 @@ def g_mldsa(pq, sd, sr, s3):
                         E.cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], kind, pk, p),
                         f"cacheExpandedKey {name} part {p}",
                     )
-            attrs = [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32]
+            attrs = [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32, []]
             sd.send(
                 reg,
                 E.cd(E.REGISTER, E.REGISTER_T, kind, pk, attrs, E.hb(row["pop"]["sig"]), b""),

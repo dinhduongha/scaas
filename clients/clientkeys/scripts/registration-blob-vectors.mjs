@@ -2,7 +2,7 @@
 // Generates smartcontracts/vectors/ua/registration_blobs.json (scaas-sdk spec §7.1, R16; plan T13b): one valid sponsored
 // registration blob per single-key signing kind of ua/portable.json (`register`, `registerWebAuthn`), built by src/ua.js
 // registrationBlob from the row's inputs; a KEM holder's row twice, the full key (`kem` null) and the hash commit (`kem` set).
-// Each full blob's `args` equals the row's `args` (checked before writing).
+// Each full blob's `args` equals the row's `args` but `attrs.paymentKems` (checked before writing).
 //   node scripts/registration-blob-vectors.mjs [outDir]
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,7 +26,10 @@ export function blobRows() {
       pop: r.args.pop,
     };
     const full = registrationBlob({ ...input, kemCommit: false });
-    if (JSON.stringify(full.args) !== JSON.stringify(r.args) || full.ua !== r.ua)
+    // ZAP-0054 (Task 25c): the blob omits the row's (empty) `paymentKems`; the rest is the row's
+    const { paymentKems, ...attrs } = r.args.attrs;
+    if (paymentKems.length !== 0) throw new Error(`${r.name}: a blob row carries no payment KEM entries`);
+    if (JSON.stringify(full.args) !== JSON.stringify({ ...r.args, attrs }) || full.ua !== r.ua)
       throw new Error(`${r.name}: not the row's`);
     rows.push({ name: r.name, blob: full });
     if (r.attrs.kemPk !== "0x")

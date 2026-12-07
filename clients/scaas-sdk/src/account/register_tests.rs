@@ -833,7 +833,7 @@ async fn registration_regular_above_the_cap_refused() {
 /// a row (`musig2`) and a slot of a kind without a verify row (a nested `msig`) give no figure.
 #[test]
 fn reference_rows_cover_every_registry_write() {
-    let t = crate::GasTable::parse(crate::op::gas::REFERENCE_FILE).unwrap();
+    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
     let fig = |rows: &[(&str, &str)], members: u64, signers: &[u16]| {
@@ -1182,7 +1182,7 @@ fn registry_margin_on_the_data_dependent_parts_only() {
 /// transaction at least their sum; and it fits one transaction on a block of 200 M (whole <= 100 M, regular <= 2^24).
 #[test]
 fn registry_quote_never_below_the_m20_receipts() {
-    let t = crate::GasTable::parse(crate::op::gas::REFERENCE_FILE).unwrap();
+    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
     let v: Value = serde_json::from_str(

@@ -896,6 +896,8 @@ const STRUCTS: &[(&str, &str)] = &[
     // the router ops of the wrap limits, the environments and the chain entries (clientkeys `STRUCTS`)
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    // CTR-GOV-0034: the members of the router's `UAPqzPoolExclude.path`
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
     // T21 L40: the DEX's liquidity order (`trade/LiquidityLib.sol`, CTR-DEX-0030, -0031; [`liquidity_order_typed_data`])
@@ -1066,6 +1068,9 @@ const OPS: &[Op] = &[
     op("UASetAllowed", "address target,bytes32[] accounts,bool on,bytes32 chainUid", &[ROUTER], None),
     op("UASetDenied", "address target,bytes32[] accounts,bool on,bytes32 chainUid", &[ROUTER], None),
     op("UAEnableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
+    // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape
+    op("UAPqzPoolExclude", "address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid", &[ROUTER], None),
+    op("UAZetherPoolExclude", "address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid", &[ROUTER], None),
     op("UAPublishTokenEnv", "address target,uint8 kind,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),
     op("UAPublishDexEnv", "address target,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),
     op("UAPublishClassEnv", "address target,uint16 contractClass,uint16 kind,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),

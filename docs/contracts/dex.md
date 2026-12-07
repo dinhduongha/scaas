@@ -488,7 +488,7 @@ the typed fields; a shape other than 0 or 1, or shape 0 on a SCaaS sell token, r
 `tokenKind == SCaaS` and `IUALedger(token).registry() ≠ 0`; a derived destination is checked by the receive token's own
 `transferToUA` at the payout, so an unregistered one fails that settlement as `MatchFailed`); `test/ua/UADex.t.sol`,
 `UADexInvariant.t.sol` (conservation with UA handlers, 0 reverts), `UATradeVectors.t.sol`; the P2b suites build their
-legs through `test/helpers/DexLegs.sol`. `SCaaSDex`'s runtime size is its `size-baseline.json` row (a ratchet; ceiling 131,072 B, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
+legs through `test/helpers/DexLegs.sol`. `SCaaSDex`'s runtime size is its `size-baseline/` row (a ratchet; ceiling 131,072 B, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
 
 Measured before the merge (forge, osaka; one taker × one maker, `mtxSettle` execution gas; SCaaS tokens on both sides):
 shape 0 × 0 354,530; shape 1 × 1 with
@@ -832,7 +832,7 @@ assumes gas price 0 or a chain's own block limit — the bound is EIP-7825 per t
 (none had the floor, none has an exchange path; 1 × N follows with the `OrderRouter`). *Deployment*: redeploy, no migration
 (all chains are test-only): a new `TradeLib` means new token releases (a release pins the library's code hash) and a
 new `SCaaSDex` a new DEX release; tokens made before keep the 50 % floor until redeployed. *Code size*: no
-micro-optimisation and no `via_ir` (it would move every CREATE2-derived vector); `SCaaSDex` has a `size-baseline.json`
+micro-optimisation and no `via_ir` (it would move every CREATE2-derived vector); `SCaaSDex` has a `size-baseline/`
 entry, its current runtime size (a ratchet; the six token kinds' entries moved +0.7–0.8 KB with the new token
 functions of that round), ceiling 131,072 B ([CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
 
@@ -931,7 +931,7 @@ Deployed per chain only where Uniswap exists (a `uniswap_executor` key in `deplo
 not on the SCaaS testnet (no Uniswap there), and **no deploy script yet**: it comes with the first chain that has Uniswap. v2 and v3
 routers stay on path (a). Status **BUILT** (`src/dex/UniswapExecutor.sol`, `src/dex/uniswap/IUniswapV3.sol`,
 `IUniswapV4.sol` — minimal in-repo interfaces, no Uniswap source vendored; 5,536 B runtime, 6,109 B init, no
-`size-baseline.json` entry asked); `test/v2/UniswapExecutor.t.sol` (12 tests with a mock v3 factory that creates pools
+`size-baseline/` entry asked); `test/v2/UniswapExecutor.t.sol` (12 tests with a mock v3 factory that creates pools
 through CREATE2 with its own init-code hash and a mock `PoolManager`).
 
 **The fork test** (`smartcontracts/evm/test/fork/UniswapFork.t.sol`, **BUILT, opt-in**). The RPC URL comes only from
@@ -987,7 +987,7 @@ input token's) or expiry. Status **BUILT** on EVM: `src/dex/SCaaSDexLiquidityMod
 `src/trade/LiquidityLib.sol`; tests `test/liquidity/` (UNAUDITED; the `mldsa65` two-input fit, `DexLiquidityMldsa.t.sol`,
 signs through `vm.ffi` and runs with `--ffi` and `MLDSA_CLIENTKEYS`: 12,143,505 regular gas within 2^24). Size (owner 2026-11-10, spec §9.3's lever (b)): the
 DEX-domain cancels `mtxCancelOrders`, `mtxInvalidateNonces` and their digest views run in the liquidity module too, behind
-typed stubs (the same rules, [CTR-DEX-0018](#CTR-DEX-0018)); `SCaaSDex` 32,809 B (its margin 33,594 B), the module 19,055 B; after fix2 (2026-11-12: `rescue`, the live read) 33,238 B and 19,487 B; after fix2-dex (the kind at use, no deprecation read, bit 29) 33,061 B and 19,158 B (measured at `a18e9464`: 33,222 B and 19,487 B); with the exchange path's recipient-balance check (owner 2026-11-12) `SCaaSDex` 33,461 B; with the settle outcome rule 34,359 B (over its 33,594 B notice line, accepted by the owner); with no measuring of SCaaS tokens and the hybrid's option (b) 34,893 B, its `size-baseline.json` row moved each time.
+typed stubs (the same rules, [CTR-DEX-0018](#CTR-DEX-0018)); `SCaaSDex` 32,809 B (its margin 33,594 B), the module 19,055 B; after fix2 (2026-11-12: `rescue`, the live read) 33,238 B and 19,487 B; after fix2-dex (the kind at use, no deprecation read, bit 29) 33,061 B and 19,158 B (measured at `a18e9464`: 33,222 B and 19,487 B); with the exchange path's recipient-balance check (owner 2026-11-12) `SCaaSDex` 33,461 B; with the settle outcome rule 34,359 B (over its 33,594 B notice line, accepted by the owner); with no measuring of SCaaS tokens and the hybrid's option (b) 34,893 B, its `size-baseline/` row moved each time.
 **Deprecation is not the DEX's** (owner 2026-11-12, superseding the live read of Fable review D P3-4, whose code and test
 are in `smartcontracts/evm/legacy/ua-mtx-fix2-dex/`): the kind is the factory's at use ([CTR-DEX-0018](#CTR-DEX-0018)), never
 a release's deprecation. A SCaaS input is pulled by its token's `mtxLiquidityPull`, which verifies `h` itself, deprecated

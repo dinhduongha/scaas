@@ -261,10 +261,19 @@ export const PQZ_VERDICT_TAG = purposeTag("pqz-verdict");
 /** A scoped PQZ key's record (`setPqzScopedKey`, CTR-UA-0043, K3-0003): its purpose (`UAKinds.PURPOSE_PQZ_SCOPED_KEY`). Not in `PURPOSES`
  *  (the kinds.json purpose table): a portable record purpose only. */
 export const PQZ_SCOPED_KEY_TAG = tagHash("scaas.ua.purpose.pqz-scoped-key.v1");
+/** A payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`, ZAP-0054 / PQP-0080): its purpose
+ *  (`UAKinds.PURPOSE_PAYMENT_KEM`). Not in `PURPOSES` (the kinds.json purpose table): a portable record purpose only. */
+export const PAYMENT_KEM_TAG = tagHash("scaas.ua.purpose.payment-kem.v1");
 /** The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
- *  `kem`, `pqz-key`, `pqz-scoped-key`; `pqchat` joins with its round (PLANNED). One list (T21 L03, as ua-rs `portable_record_purposes`):
- *  the signer's role (`pop`, the BLS PoP domain) and the purpose check read it. */
-export const PORTABLE_RECORD_TAGS = Object.freeze([POP_V2_TAG, KEM_TAG, PQZ_KEY_TAG, PQZ_SCOPED_KEY_TAG]);
+ *  `kem`, `pqz-key`, `pqz-scoped-key`, `payment-kem`; `pqchat` joins with its round (PLANNED). One list (T21 L03, as ua-rs
+ *  `portable_record_purposes`): the signer's role (`pop`, the BLS PoP domain) and the purpose check read it. */
+export const PORTABLE_RECORD_TAGS = Object.freeze([
+  POP_V2_TAG,
+  KEM_TAG,
+  PQZ_KEY_TAG,
+  PQZ_SCOPED_KEY_TAG,
+  PAYMENT_KEM_TAG,
+]);
 /** CTR-UA-0046: the namespace word of an app's portable purpose (`UAKinds.APP_PURPOSE_NS`); never a purpose itself. */
 export const APP_PURPOSE_NS = tagHash("scaas.ua.purpose.app.v1");
 /** CTR-UA-0046: app `appId`'s portable purpose `keccak256(abi.encode(APP_PURPOSE_NS, appId))` (`UAKinds.appPurpose`), the purpose the
@@ -829,9 +838,12 @@ export function msigUpdateMessage({ ua, chainUid, registry, version, threshold, 
   };
 }
 
-/** The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less native msig member signs the record's typed
- *  digest itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
- *  `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014). */
+/** The first four portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP). Under these, and under every tag of
+ *  `PORTABLE_RECORD_TAGS` (`PQZ_SCOPED_KEY_TAG` and `PAYMENT_KEM_TAG` among them: ZAP-0054's payment KEM record and payment
+ *  request) and under `MSIG_UPDATE_TAG`, a code-less native msig member signs the record's typed digest itself
+ *  (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
+ *  `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014). `false` here alone does
+ *  not mean UAAuth: ask `PORTABLE_RECORD_TAGS` too. */
 export const isPortablePurpose = (tag) =>
   [POP_V2_TAG, KEM_TAG, PQZ_KEY_TAG, MEMBERSHIP_TAG].some((t) => hex(t) === hex(sized(tag, 32, "purposeTag")));
 
@@ -1013,9 +1025,12 @@ export const REGISTER_CALLDATA_LIMIT = Math.floor(((1 << 24) - 15_000) / 64);
 const pad32 = (n) => Math.ceil(n / 32) * 32;
 const tailLen = (b) => 32 + pad32(bytes(b).length); // a `bytes` tail: length word + padded data
 const kemKeyLen = (k) => 96 + tailLen(k.mlkemEk);
-const attrsLen = (a) => 128 + tailLen(a.pqzKey) + kemKeyLen(a.kem);
 const innerSigsLen = (m) => 32 + m.reduce((n, x) => n + 32 + 64 + tailLen(x.sig), 0);
 const memberSigsLen = (m) => 32 + m.reduce((n, x) => n + 32 + 96 + innerSigsLen(x.members) + tailLen(x.sig), 0);
+const uaSigLen = (s) => 96 + tailLen(s.keyData) + tailLen(s.signature) + memberSigsLen(s.members);
+// ZAP-0054 (Task 25c): `paymentKems` (`UAPaymentKemAttr[]`): per entry an offset, four heads, the kem and sig tails
+const paymentKemsLen = (es) => 32 + (es ?? []).reduce((n, e) => n + 32 + 128 + kemKeyLen(e.kem) + uaSigLen(e.sig), 0);
+const attrsLen = (a) => 160 + tailLen(a.pqzKey) + kemKeyLen(a.kem) + paymentKemsLen(a.paymentKems);
 const bytesArrLen = (xs) => 32 + xs.reduce((n, x) => n + 32 + tailLen(x), 0); // a `bytes[]` tail
 const muSig2Len = (k) => 64 + tailLen(k.aggKey) + bytesArrLen(k.memberKeys);
 const frostLen = (k) =>
@@ -1044,10 +1059,7 @@ export function registryCalldataLength(entry, a) {
       tailLen(a.pqzPop)
     );
   }
-  if (entry === "setKemKey")
-    return (
-      4 + 128 + kemKeyLen(a.kem) + 96 + tailLen(a.sig.keyData) + tailLen(a.sig.signature) + memberSigsLen(a.sig.members)
-    );
+  if (entry === "setKemKey") return 4 + 128 + kemKeyLen(a.kem) + uaSigLen(a.sig);
   throw new Error(`no calldata length for ${entry}`);
 }
 
@@ -1055,7 +1067,7 @@ export function registryCalldataLength(entry, a) {
  * The typed arguments of the registration (TS-D10 … TS-D13): `{ entry, args, kemFill }`, `args` the named JSON of
  * `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop, pqzPop)`, `registerWebAuthn(key, attrs,
  * pop, pqzPop)` (`webauthn-p256`) or `registerMuSig2` / `registerFrost(kind, key, attrs, pop, pqzPop)` (`typedKey`) with
- * `attrs = { pqzKey, pqzPopHash, kem: KemKey, kemPkHash }`. The KEM key is version 0 (owner 2026-10-31) in one of two forms:
+ * `attrs = { pqzKey, pqzPopHash, kem: KemKey, kemPkHash, paymentKems: [] }`. The KEM key is version 0 (owner 2026-10-31) in one of two forms:
  * the full key (`kem`, `kemPkHash` 0) or, only when the full call would not fit one transaction (`registryCalldataLength` over
  * `REGISTER_CALLDATA_LIMIT`; X0: PQZH n2560-kmax16384 with a PQZ key) or when `kemCommit: true`, the hash commit (`kem` =
  * `{scheme, '0x', 0}`, `kemPkHash = keccak256(kemPk)`); then `kemFill` is the second call, `setKemKey(ua, 0, kem, UASig())` (no
@@ -1073,6 +1085,7 @@ export function registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, ke
     pqzPopHash: hex(hasPqz || present(pqzPopHash) ? proofHashOf(pqzPop, pqzPopHash) : Z32),
     kem: kemKeyOf(kemPk),
     kemPkHash: ZW,
+    paymentKems: [], // ZAP-0054 (Task 25c): the payment KEM entries at registration; none built here (their path is L3)
   };
   const msig = k === 0x0120;
   // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
@@ -1105,11 +1118,13 @@ export function registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, ke
 export function registrationBlob({ kind, keyData, pqzKey, pqzPopHash, pqzPop, kemPk, pop, kemCommit, inner } = {}) {
   const r = registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, kemPk, pop, kemCommit, inner });
   const ua = hex(uaOf(Number(kind), keyData));
+  // ZAP-0054 (Task 25c): the blob (`v: 1`) omits `paymentKems`; a copier takes the entries from `paymentKemAt`
+  const { paymentKems: _, ...attrs } = r.args.attrs;
   return {
     v: 1,
     ua,
     kind: Number(kind),
-    args: { entry: r.entry, ...r.args },
+    args: { entry: r.entry, ...r.args, attrs },
     kem: r.kemFill ? { version: 0, kemPk: hex(bytes(kemPk)) } : null,
   };
 }

@@ -113,6 +113,35 @@ interface IFactoryToken {
         /// `offchain-token`). Any other combination: `PqzVerifyConfigInvalid`.
         bool pqzOwnKey;
         bool pqzOpening;
+        /// The two anonymity designs' pool fields (PQP-0001, ZAP-0001; review X-4: `pqzPool` then `zetherPool`), each read by its
+        /// own design's kinds only; the other design's must be empty (`ConfigFieldForOtherKind(4)`). On this release neither
+        /// pool is built: a kind's own field in `DEFAULT` or `OFF` resolves to off, `CUSTOM` is `ConfigFieldForOtherKind(4)`.
+        PqzPoolConfig pqzPool;
+        ZetherPoolConfig zetherPool;
+    }
+
+    /// @notice PQP-0001, verbatim: the PQZ kinds' (4, 5, 12, 13) pool property; `mode` 0 `DEFAULT`, 1 `CUSTOM`, 2 `OFF`.
+    struct PqzPoolConfig {
+        uint8 mode;
+        uint8 hashMatrix;
+        uint8 hashKind;
+        uint8 ragequitMode;
+        uint8 associationMode;
+        bytes32 aspUA;
+        bool auditorLink;
+        uint64[] denominations;
+        uint64 maxFee;
+    }
+
+    /// @notice ZAP-0001, verbatim: the Zether kinds' (2, 3, 10, 11) pool property; `mode` 0 `DEFAULT`, 1 `CUSTOM`, 2 `OFF`.
+    struct ZetherPoolConfig {
+        uint8 mode;
+        uint64[] denominations;
+        uint8 ragequitMode;
+        bool auditorLink;
+        uint8 associationMode;
+        bytes32 aspUA;
+        uint8 depositProofSystem;
     }
 
     /// @notice Regulated-kinds spec §2.4: the regulated kinds' (8-13) only; a plain kind (0-5) refuses any set field
@@ -154,6 +183,9 @@ interface IFactoryToken {
     ///         maxWrapSupply, 6 reg).
     error ConfigFieldForOtherKind(uint8 field);
 
+    /// @notice PQP-0002, ZAP-0002: a pool field refused, `field` its 1-based position in the kind's own pool struct (1 `mode`).
+    error PoolConfigInvalid(uint8 field);
+
     /// @notice Called by the factory only, in the same call as the clone's creation, on a clone carrying its env
     ///         (`EnvMissing`); `creatorId` the creator's UA id (S3); `initArgs` is the creator's, opaque to the factory
     ///         (here `abi.encode(TokenConfig)`), decoded and validated by the implementation.
@@ -172,6 +204,50 @@ interface IFactoryToken {
     /// @notice The kind's checks of an env (the constructor checks before chain-neutral releases): reverts (`BadInit`)
     ///         unless this code can run on `env`. The factory calls it by `staticcall` once per release and chain.
     function validateEnv(ChainEnv calldata env) external view;
+}
+
+/// @dev PQP-0002 / ZAP-0002's rule for the fields after `mode`: the 1-based position of the first one set, 0 when none is.
+function pqzPoolFirstSet(IFactoryToken.PqzPoolConfig memory p) pure returns (uint8) {
+    if (p.hashMatrix != 0) return 2;
+    if (p.hashKind != 0) return 3;
+    if (p.ragequitMode != 0) return 4;
+    if (p.associationMode != 0) return 5;
+    if (p.aspUA != 0) return 6;
+    if (p.auditorLink) return 7;
+    if (p.denominations.length != 0) return 8;
+    if (p.maxFee != 0) return 9;
+    return 0;
+}
+
+/// @dev As `pqzPoolFirstSet`, for `ZetherPoolConfig`'s order (ZAP-0001).
+function zetherPoolFirstSet(IFactoryToken.ZetherPoolConfig memory z) pure returns (uint8) {
+    if (z.denominations.length != 0) return 2;
+    if (z.ragequitMode != 0) return 3;
+    if (z.auditorLink) return 4;
+    if (z.associationMode != 0) return 5;
+    if (z.aspUA != 0) return 6;
+    if (z.depositProofSystem != 0) return 7;
+    return 0;
+}
+
+/// @dev PQP-0001 / ZAP-0001 on a release that carries both pool fields and builds neither pool: the other design's field must be
+///      empty (every field zero, `mode` too; `OFF` there is a set field), `ConfigFieldForOtherKind(4)`; the kind's own field:
+///      `mode > 2` `PoolConfigInvalid(1)`, `CUSTOM` `ConfigFieldForOtherKind(4)`, `DEFAULT` and `OFF` with any other field
+///      set `PoolConfigInvalid(<its position>)`, else accepted and off. `pqz`: the caller is a PQZ kind, else a Zether kind.
+function requirePoolsUnbuilt(IFactoryToken.ConfidentialConfig memory c, bool pqz) pure {
+    (uint8 ownMode, uint8 ownSet, uint8 otherMode, uint8 otherSet) = pqz
+        ? (c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool), c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool))
+        : (c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool), c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool));
+    if (otherMode != 0 || otherSet != 0) revert IFactoryToken.ConfigFieldForOtherKind(4);
+    if (ownMode > 2) revert IFactoryToken.PoolConfigInvalid(1);
+    if (ownMode == 1) revert IFactoryToken.ConfigFieldForOtherKind(4);
+    if (ownSet != 0) revert IFactoryToken.PoolConfigInvalid(ownSet);
+}
+
+/// @dev A kind with no pool design (0, 1, 8, 9): both pool fields empty, `ConfigFieldForOtherKind(4)`.
+function poolsEmpty(IFactoryToken.ConfidentialConfig memory c) pure returns (bool) {
+    return c.pqzPool.mode == 0 && pqzPoolFirstSet(c.pqzPool) == 0 && c.zetherPool.mode == 0
+        && zetherPoolFirstSet(c.zetherPool) == 0;
 }
 
 /// @dev Regulated-kinds spec §2.4: a plain kind (0-5) refuses a set `reg` with `ConfigFieldForOtherKind(6)`; a regulated kind

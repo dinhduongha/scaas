@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan 2026-11-23-pqchat-treekem T6a, T6b (feature `vectors`): the crate's tree mode over a model of the home that answers
 //! the contract's views by their ABI names (`IPqChat`, `IPqChatTreeViews`, `IUARegistry`), built from
-//! `smartcontracts/vectors/pqchat/tree-secrets.json`'s scenarios (the trees by `ua-rs`'s public tree, the records, pieces,
+//! `smartcontracts/vectors/pqchat/tree-secrets/`' scenarios (the trees by `ua-rs`'s public tree, the records, pieces,
 //! signatures and KEM records as the vectors give them). Recovery from state for every scenario's every device (codex-11,
 //! codex-r3-1: the late joiner, the removed and the retired keys), the hostile reads refused before anything opens and with
 //! nothing sent, the trace of a failed open equal to its control's (ARCH-POS-0013), R13's majority read, one snapshot per
@@ -29,11 +29,14 @@ use std::sync::{Arc, Mutex};
 const ZERO: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
 const ALL: &str = "115792089237316195423570985008687907853269984665640564039457584007913129639935";
 
+include!("../../ua-rs/tests/support/tree_secrets.rs");
+
+/// `smartcontracts/vectors/pqchat/tree-secrets/` as one document (ARCH-POS-0041).
 fn vectors() -> Value {
-    serde_json::from_str(include_str!(
-        "../../../smartcontracts/vectors/pqchat/tree-secrets.json"
-    ))
-    .unwrap()
+    tree_secrets_at(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/pqchat/tree-secrets"
+    )))
 }
 fn hx(b: &[u8]) -> String {
     format!("0x{}", alloy::hex::encode(b))
@@ -493,12 +496,12 @@ impl Home {
             "IUARegistry.registrationOf" => match self.signers.get(a["ua"].as_str()?) {
                 Some((kind, kd)) => {
                     json!({"kind": kind.to_string(), "keyData": kd, "attrs": {"pqzKey": "0x",
-                    "pqzPopHash": ZERO, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO},
+                    "pqzPopHash": ZERO, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO, "paymentKems": []},
                     "pop": "0x", "pqzPop": "0x"})
                 }
                 None => {
                     json!({"kind": "0", "keyData": "0x", "attrs": {"pqzKey": "0x", "pqzPopHash": ZERO,
-                    "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO}, "pop": "0x", "pqzPop": "0x"})
+                    "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO, "paymentKems": []}, "pop": "0x", "pqzPop": "0x"})
                 }
             },
             "IUARegistry.msigStateOf" => json!({"version": "0", "enabled": ALL, "accepted": ALL}),

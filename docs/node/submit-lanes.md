@@ -328,7 +328,8 @@ with the job and counted (`scaas_simulation_total`).
 |---|---|
 | ok | journal + send |
 | revert with data, subject nonce consumed | `consumed` ([NODE-LANE-0009](#NODE-LANE-0009)) |
-| revert with data, not consumed | `dead` with decoded error (`MetaTxBadNonce`, `MetaTxExpired`, …) |
+| revert with data, not consumed | `dead` with decoded error (`MetaTxBadNonce`, `MetaTxExpired`, …), except the next row |
+| <a id="payment-write-refusals"></a>any contract revert of a job whose own call is the registry's `setPaymentKemKey` or `setPaymentRequest` (by the job's selector; a router job that relays one of their errors is the row above) | `queued` under the decoded error, zero sends, simulated again each round; `dead` "expired before submit" once the job's `validUntil` ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) has passed. The registry's refusal is never the node's verdict on these two writes: its cause can change (a KEM version, an earlier request, a `register` or an `acceptMembership` still to land; a competing request that does not land), and the node reads no count, version or accepted slot to classify it. Before the deadline such a job is `dead` only by what the node decides without the registry's answer: its intake refusals (`BAD_PAYLOAD`, a malformed or out-of-bound field, `HEX_ARGS_REFUSED`) and the bounds that end any job (the gas rows below, the [state table](job-api.md#states)). Note for operators: a payment write that can never land stays `queued` to its deadline (BUILT, branch `pool-shared`, UNAUDITED; [decisions](../decisions/NODE-LANE-0023.md)) |
 | transport error, timeout, unreadable nonce | `queued` (retry), never `dead` |
 | gas > `max_gas_per_tx` | `dead` |
 | gas > the chain's current block gas limit (read from `latest`, never assumed) | `dead` |

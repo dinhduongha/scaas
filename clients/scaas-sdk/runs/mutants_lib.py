@@ -18,6 +18,7 @@ restored and checked in a `finally`, on SIGINT / SIGTERM too (scripts/mutant_gua
 `name | outcome | commit[ dirty] | test | first failure line`, `dirty` when tracked files other than the runs records differed
 from HEAD. A run of named mutants keeps the record's other rows (each with its own commit). Last line:
 `N mutants, K killed, S survived, L not loaded, O other failure`. Full output in a git-ignored `.log` beside it."""
+
 import os
 import re
 import subprocess
@@ -27,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import mutant_guard as G  # noqa: E402
+
 # the test commands see foundry's tools as the gate runner's steps do (`anvil`, `cast`, `forge` of the e2e tests)
 os.environ["PATH"] = f"{Path.home() / '.foundry' / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"
 RUNS = "clients/scaas-sdk/runs"
@@ -46,7 +48,7 @@ def check(mutants):
     for m in mutants:
         name, edits = m[0], m[1]
         for f, old, _new in edits:
-            n = (ROOT / f).read_text().count(old)
+            n = (ROOT / f).read_text().count(old) if (ROOT / f).is_file() else 0
             if n != 1:
                 bad.append(f"{name}: {f}: the text occurs {n} times")
     return bad
@@ -79,8 +81,18 @@ def stale(task, mutants):
 
 
 # a compile error of any toolchain: the mutant does not load (never a kill)
-COMPILE_ERRORS = ("error[E", "could not compile", "Compiler run failed", "Compilation failed", "SyntaxError:",
-                  "TypeError: Cannot", "ReferenceError:", "Error: Cannot find module", "Error compiling", "compilation error")
+COMPILE_ERRORS = (
+    "error[E",
+    "could not compile",
+    "Compiler run failed",
+    "Compilation failed",
+    "SyntaxError:",
+    "TypeError: Cannot",
+    "ReferenceError:",
+    "Error: Cannot find module",
+    "Error compiling",
+    "compilation error",
+)
 
 
 def intended(cmd, expect=None):
@@ -92,8 +104,12 @@ def intended(cmd, expect=None):
     words = cmd.split()
     # a forge filter is a regex over the signature: `^name\(` names `name` (as `name$` would, which forge never matches)
     last = re.sub(r"^\^|\\\($|\$$", "", words[-1].strip("'\"")) if words else ""
-    if (len(words) >= 2 and words[-2] == "--test") or not re.search(r"[A-Za-z]", last) \
-            or last.startswith("-") or last.endswith((".sh", ".py", ".js", ".mjs")):
+    if (
+        (len(words) >= 2 and words[-2] == "--test")
+        or not re.search(r"[A-Za-z]", last)
+        or last.startswith("-")
+        or last.endswith((".sh", ".py", ".js", ".mjs"))
+    ):
         return None
     return last
 
@@ -105,20 +121,23 @@ def killed_by(text, want):
     check `[gen] FAIL`."""
     lines = text.splitlines()
     # a Rust panic's message is the line after its `panicked at` line
-    fails = [ln for i, ln in enumerate(lines)
-             if re.search(r"\.\.\. FAILED|^\[FAIL|panicked at|^not ok|^FAIL:|^ERROR: |^\s*--- FAIL: |\S \[FAIL\]$|^\s*✖ |AssertionError|^failures:|---- .* stdout ----|^\[gen\] FAIL |: .* \[E\]$", ln)
-             or (i > 0 and "panicked at" in lines[i - 1])]
+    fails = [
+        ln
+        for i, ln in enumerate(lines)
+        if re.search(
+            r"\.\.\. FAILED|^\[FAIL|panicked at|^not ok|^FAIL:|^ERROR: |^\s*--- FAIL: |\S \[FAIL\]$|^\s*✖ |AssertionError|^failures:|---- .* stdout ----|^\[gen\] FAIL |: .* \[E\]$",
+            ln,
+        )
+        or (i > 0 and "panicked at" in lines[i - 1])
+    ]
     if not fails:
         return False
     return want is None or any(want in ln for ln in fails)
 
 
 def ran_nothing(text):
-    """Whether a green run ran no test (a filter that matches none): forge's warning, or cargo's result lines all 0 / 0."""
-    if "no tests match the provided pattern" in text:
-        return True
-    res = re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", text, re.M)
-    return bool(res) and all(p == "0" and f == "0" for p, f in res)
+    """Whether a run ran no test: the shared rule (scripts/mutant_guard.py), each runner's count or its words for none."""
+    return G.ran_nothing(text)
 
 
 def failure_line(text, want=None):
@@ -128,11 +147,24 @@ def failure_line(text, want=None):
     if want:
         lines = text.splitlines()
         for i, ln in enumerate(lines):
-            if want in ln and killed_by("\n".join(lines[max(i - 1, 0):i + 1]), want):
+            if want in ln and killed_by("\n".join(lines[max(i - 1, 0) : i + 1]), want):
                 return _shown(ln)
-    for pat in (r"panicked at [^\n]*", r"assertion[^\n]*failed[^\n]*", r"^test \S+ \.\.\. FAILED", r"^\[FAIL[^\n]*", r"^not ok [^\n]*",
-                r"^\s*✖ [^\n]*", r"AssertionError[^\n]*", r"^FAIL: [^\n]*", r"^ERROR: [^\n]*", r"^\s*--- FAIL: [^\n]*", r"\S+ \[FAIL\]$",
-                r"^\[gen\] FAIL [^\n]*", r"^[^\n]*: [^\n]* \[E\]$", r"(?i)^\S*error[^\n]*"):
+    for pat in (
+        r"panicked at [^\n]*",
+        r"assertion[^\n]*failed[^\n]*",
+        r"^test \S+ \.\.\. FAILED",
+        r"^\[FAIL[^\n]*",
+        r"^not ok [^\n]*",
+        r"^\s*✖ [^\n]*",
+        r"AssertionError[^\n]*",
+        r"^FAIL: [^\n]*",
+        r"^ERROR: [^\n]*",
+        r"^\s*--- FAIL: [^\n]*",
+        r"\S+ \[FAIL\]$",
+        r"^\[gen\] FAIL [^\n]*",
+        r"^[^\n]*: [^\n]* \[E\]$",
+        r"(?i)^\S*error[^\n]*",
+    ):
         m = re.search(pat, text, re.M)
         if m:
             return _shown(m.group(0))
@@ -201,8 +233,14 @@ def run(task, mutants, only=None):
                 print(f"[mutants] {task} {k}/{len(mutants)} {name}: running (deadline {limit} s)", flush=True)
                 p = G.run(cmd, limit, shell=True, cwd=ROOT, capture_output=True, text=True)
                 text = p.stdout + p.stderr
-                lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s"
-                         f"{f' (timeout {p.timeout} s)' if p.timeout else ''}\n{text[-6000:]}\n")
+                lg.write(
+                    f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s"
+                    f"{f' (timeout {p.timeout} s)' if p.timeout else ''}\n{text[-6000:]}\n"
+                )
+                if not p.timeout and p.returncode == 0 and ran_nothing(text):
+                    # as the baseline: a green mutant run of no test proves nothing; a red one goes to the kill rule (FF-1)
+                    print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
+                    return 2
                 by = failure_line(text, expect)
                 if p.timeout:
                     outcome = G.outcome(p, "killed")
@@ -221,15 +259,35 @@ def run(task, mutants, only=None):
             rows.append(f"{name} | {outcome} | {at} | {cmd.split('&&')[-1].strip()} | {by}")
             print(f"[mutants] {task} {name}: {outcome}", flush=True)
     total = sum(counts.values())
-    summary = (f"{total} mutants, {counts['killed']} killed, {counts['survived']} survived, {counts['not loaded']} not loaded, "
-               f"{counts['other failure']} other failure")
-    out.write_text(f"# {task} mutants (name | outcome | commit | test | first failure line)\n" + "\n".join(rows)
-                   + f"\n{summary}\n")
+    summary = (
+        f"{total} mutants, {counts['killed']} killed, {counts['survived']} survived, {counts['not loaded']} not loaded, "
+        f"{counts['other failure']} other failure"
+    )
+    out.write_text(
+        f"# {task} mutants (name | outcome | commit | test | first failure line)\n" + "\n".join(rows) + f"\n{summary}\n"
+    )
     print(summary)
     return 0 if counts["killed"] == total else 1
 
 
+def resolve(mutants):
+    """An edit's file may name a directory of split files (ARCH-POS-41: `gas/reference/`): it is the one file there whose
+    text holds `old` exactly once (the edit is left as it is otherwise, and `check` reports it)."""
+    out = []
+    for m in mutants:
+        edits = []
+        for f, old, new in m[1]:
+            if (ROOT / f).is_dir():
+                hits = [p for p in sorted((ROOT / f).rglob("*.json")) if p.read_text().count(old) == 1]
+                if len(hits) == 1:
+                    f = str(hits[0].relative_to(ROOT))
+            edits.append((f, old, new))
+        out.append((m[0], edits, *m[2:]))
+    return out
+
+
 def main(task, mutants):
+    mutants = resolve(mutants)
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     if mode == "check":
         bad = check(mutants)

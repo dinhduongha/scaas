@@ -14,7 +14,7 @@ typed-signing C8: `pqzAuth` is the typed `PqzAuth` of the statement (`K.auth_dig
 the named entries (`NAMED`: `UAEnvelope` first, the op's explicit parameters, the entry's own typed struct from clientkeys,
 sections 5b and 6b; ua-mtx-merge R1, R47: one merged `mtx<entry>` per op over the `UA` struct for every subject, an EOA by its
 own key in `UASig.signature`, `WrapShield` alone on an address `Envelope`), the generic `mtxExecute(UAMetaTransaction, UASig)`
-of section 5 stays as the path of an op without one (TS-D14); `UARegistryCoreLib`, `UARegistryAuxLib` and `UARegistryRegLib` are linked and deployed with the registry; one PQZ holder is an msig (`registerMsig`, `UASig.members`).
+of section 5 stays as the path of an op without one (TS-D14); `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib` are linked and deployed with the registry; one PQZ holder is an msig (`registerMsig`, `UASig.members`).
 It needs the `PQZ` and ML-DSA precompiles, so a chain run waits for the next reset; `--self-test` is what runs without one.
 
 Plan 5h Task 8d part 2: the parameter set is pqz_kat's (PQZ_SET, default n2304-kmax4096; the contracts must be built at
@@ -188,10 +188,14 @@ MEMBER_S, MEMBER_T = (
     ("t", ["w", ("a", ("t", ["w", "b"])), "b"]),
 )  # MemberSig{index, InnerSig[] members, sig}; this file signs flat, a typed_ops row may hold a list
 UASIG_S, UASIG_T = f"(bytes,bytes,{MEMBER_S}[])", ("t", ["b", "b", ("a", MEMBER_T)])  # keyData, signature, MemberSig[]
+PAYKEM_S, PAYKEM_T = (
+    f"(uint8,uint64,{KEM_S},{UASIG_S})",
+    ("t", ["w", "w", KEM_T, UASIG_T]),
+)  # UAPaymentKemAttr{family, version, kem, sig} (ZAP-0054)
 ATTRS_S, ATTRS_T = (
-    f"(bytes,bytes32,{KEM_S},bytes32)",
-    ("t", ["b", "w", KEM_T, "w"]),
-)  # UAAttrs{pqzKey, pqzPopHash, kem, kemPkHash}
+    f"(bytes,bytes32,{KEM_S},bytes32,{PAYKEM_S}[])",
+    ("t", ["b", "w", KEM_T, "w", ("a", PAYKEM_T)]),
+)  # UAAttrs{pqzKey, pqzPopHash, kem, kemPkHash, paymentKems}
 REGISTER = f"register(uint16,bytes,{ATTRS_S},bytes,bytes)"
 REGISTER_T = ["w", "b", ATTRS_T, "b", "b"]  # kind, keyData, attrs, pop, pqzPop
 REGISTER_MSIG = f"registerMsig((uint16,(uint16,bytes32,uint16)[]),{ATTRS_S},{MEMBER_S}[],bytes)"
@@ -288,7 +292,8 @@ def sig_v(s):
 
 def attrs_v(t):
     """A clientkeys `UAAttrs` JSON as ABI values."""
-    return [hb(t["pqzKey"]), hb(t["pqzPopHash"]), kem_v(t["kem"]), hb(t["kemPkHash"])]
+    entries = [[e["family"], int(e["version"]), kem_v(e["kem"]), sig_v(e["sig"])] for e in t.get("paymentKems", [])]
+    return [hb(t["pqzKey"]), hb(t["pqzPopHash"]), kem_v(t["kem"]), hb(t["kemPkHash"]), entries]
 
 
 def register_cd(a, pqzPop=None):
@@ -655,7 +660,10 @@ UMTX_S = "(bytes32,bytes,uint256,uint256,uint256,uint32,address,uint256,address)
 # the PQZ kinds 4, 5); `owner` and the six `roles` (`burner` last, CTR-GOV-0029) are UA ids (bytes32, a native account's address padded: the same word as
 # the address it was, CTR-GOV-0001 Change)
 # (group 3f: `conf` ends pqzVerifyMode, pqzVerifierUA, pqzVerifierFixed; group 3h T60: then proofStore; round 3t: then
-# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening)
+# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening; PQP-0001, ZAP-0001: then pqzPool, zetherPool)
+POOL_PQZ = ("t", ["w"] * 7 + [("a", "w"), "w"])  # mode .. auditorLink, denominations, maxFee
+POOL_ZETHER = ("t", ["w", ("a", "w")] + ["w"] * 5)  # mode, denominations, ragequitMode .. depositProofSystem
+NO_POOLS = [[0] * 7 + [[], 0], [0, []] + [0] * 5]  # both pools off on this release (every field zero)
 CFG = (
     "t",
     [
@@ -670,7 +678,7 @@ CFG = (
         "w",
         ("a", ("t", ["w", "w", "w"])),
         ("t", ["w", "w"]),
-        ("t", ["b"] + ["w"] * 14),
+        ("t", ["b"] + ["w"] * 14 + [POOL_PQZ, POOL_ZETHER]),
         "w",
         "w",
         "w",
@@ -713,8 +721,20 @@ def ua_binding(tok, at, m):
 # ------------------------------------------------------------------ release deploy gate (C5-1, NET-EVM-0006)
 
 
+def release_runtime(name, base):
+    """`name`'s runtime size in the size baseline `base` (one file a source directory, ARCH-POS-0041), read by the size
+    gate's loader: a row in two files or a directory inside refuses (review X-4); no row, the EIP-170 size."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import size_gate
+
+    raw, _, errs = size_gate.load_baseline(base)
+    if errs:
+        raise SystemExit(f"size baseline {base}: {'; '.join(errs)}")
+    return raw.get(name, 24_576)
+
+
 def require_release_gas(name):
-    """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline.json;
+    """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline/;
     a contract under the EIP-170 limit is priced at 24,576 B), on top of the regular gas that EIP-7825 caps at 2^24.
     Refuses before sending when the chain's actual block gas limit cannot hold it (as DeployBase._requireReleaseGas): the
     SCaaS testnet's gate (Q4 of CTR-MTX-0030, R40). A public chain's gate (`RELEASE_GAS_GATE=public`) takes the release
@@ -726,8 +746,7 @@ def require_release_gas(name):
             f"RELEASE_GAS_GATE={gate}: e2e.py runs the testnet gate only; a public chain deploys through "
             "DeployBase (deploy.sh evm with RELEASE_GAS_GATE=public)"
         )
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "size-baseline.json")) as f:
-        runtime = json.load(f).get(name, 24_576)
+    runtime = release_runtime(name, os.path.join(EVM, "size-baseline"))
     need = runtime * 1530 + (1 << 24)
     limit = int(rpc("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
     if limit < need:
@@ -1480,8 +1499,8 @@ def self_test():
     )
     full = register_cd(g["args"])
     check(
-        full[:4].hex() == "4e229efb" and len(full) == g["length"],
-        f"{r['name']}: register calldata {len(full):,} B = registryCalldataLength, selector 0x4e229efb",
+        full[:4].hex() == "b0f5a5a1" and len(full) == g["length"],
+        f"{r['name']}: register calldata {len(full):,} B = registryCalldataLength, selector 0xb0f5a5a1",
     )
     c = reg_args(
         MLDSA65,
@@ -1558,8 +1577,8 @@ def self_test():
     check(dict(g["args"], entry=g["entry"]) == m["args"], f"{m['name']}: registrationArgs = the row's args")
     data = register_msig_cd(g["args"])
     check(
-        data[:4].hex() == "61947129" and len(data) == g["length"],
-        f"{m['name']}: registerMsig calldata {len(data):,} B = registryCalldataLength, selector 0x61947129",
+        data[:4].hex() == "0d379d6f" and len(data) == g["length"],
+        f"{m['name']}: registerMsig calldata {len(data):,} B = registryCalldataLength, selector 0x0d379d6f",
     )
     # ua-mtx-merge T10 (R36): the UA binding of an EOA's envelope (`from` its address zero-padded; the relayer bound, a non-zero
     # fee recipient unbound and so 0) = the word test/pqz/PqzRelay.t.sol `test_uaBindingOfAnEoaKat` pins from the token's view
@@ -1580,6 +1599,27 @@ def self_test():
     verdict_rows()
     abi_check()
     release_rows()
+    size_baseline_rows()
+
+
+def size_baseline_rows():
+    """Review X-4 (ARCH-POS-0041): the release gate's size row comes through the size gate's own loader, so a row in two
+    files of size-baseline/ refuses the run instead of taking the later file's (the control: one file, its row)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "ua.json"), "w") as f:
+            json.dump({"UARegistry": 35_049}, f)
+        check(release_runtime("UARegistry", d) == 35_049, "release_runtime: the baseline's row (control)")
+        check(release_runtime("Small", d) == 24_576, "release_runtime: no row, the EIP-170 size")
+        with open(os.path.join(d, "zz.json"), "w") as f:
+            json.dump({"UARegistry": 24_576}, f)
+        try:
+            release_runtime("UARegistry", d)
+            refused = False
+        except SystemExit:
+            refused = True
+        check(refused, "release_runtime: a row in two files refused")
 
 
 def main():
@@ -1719,9 +1759,10 @@ def run(kd, kr, ke):
         (SECP256K1, secv, 50_000),
     ]
     require_release_gas("UARegistry")
-    require_release_gas("UARegistryCoreLib")  # D.deploy links all three (D.linked)
+    require_release_gas("UARegistryCoreLib")  # D.deploy links all four (D.linked)
     require_release_gas("UARegistryAuxLib")
     require_release_gas("UARegistryRegLib")
+    require_release_gas("UARegistryPayLib")
     reg = D.deploy(
         "UARegistry",
         encs(
@@ -2104,7 +2145,7 @@ def run(kd, kr, ke):
             holder,
             legs,
             [0, 0],
-            [aud_key, SCALE, MAXS, FEE, dmode, amode, MIN_DECOY] + mode if conf else [b""] + [0] * 14,
+            ([aud_key, SCALE, MAXS, FEE, dmode, amode, MIN_DECOY] + mode if conf else [b""] + [0] * 14) + NO_POOLS,
             0,
             0,
             0,

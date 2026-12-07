@@ -1240,7 +1240,7 @@ fn plain_rows_match_the_forge_abi() {
             n += 1;
         }
     }
-    assert_eq!(n, 52, "52 rows, one contract each (46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
+    assert_eq!(n, 54, "54 rows, one contract each (53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
         30 -> 32: the DEX's mtxLiquidity (CTR-DEX-30) and PqChat's remove (UA-7 P48); 32 -> 34: the registry's setPqzScopedKey, \
         storePqzScopedPop (K3-3); 34 -> 35: the registry's updateMsig (CTR-UA-44); 35 -> 36: the registry's cacheExpandedKey \
         (NODE-JOB-29, TODO 3zh MD-14); 36 -> 37: the registry's registerBlsMulti (bls-multi Task 10)))");
@@ -2513,7 +2513,12 @@ async fn evm_adapter_runs_the_generic_lane_runner_on_two_mnemonic_lanes() {
 alloy::sol! {
     // the typed registration (IUARegistry; accounts.md CTR-UA-0007 / CTR-UA-0031)
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
+    // ZAP-0054's `paymentKems` entry; the `UASig` parts renamed here (the ABI is by shape; `UASig` is imported from the node)
+    struct RegInnerSig { uint16 index; bytes sig; }
+    struct RegMemberSig { uint16 index; RegInnerSig[] members; bytes sig; }
+    struct RegUASig { bytes keyData; bytes signature; RegMemberSig[] members; }
+    struct UAPaymentKemAttr { uint8 family; uint64 version; KemKey kem; RegUASig sig; }
+    struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; UAPaymentKemAttr[] paymentKems; }
     function register(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
     function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
     function kemRecordHash(bytes32 ua, uint64 version, KemKey kem) external pure returns (bytes32);
@@ -2631,6 +2636,7 @@ async fn register_ua(
                 pqzPopHash: B256::ZERO,
                 kem: no_kem,
                 kemPkHash: B256::ZERO,
+                paymentKems: vec![],
             },
             pop: pop.into(),
             pqzPop: Default::default(),
@@ -3223,6 +3229,11 @@ async fn router_creations_signed_by_an_eoa() {
         chain_id,
         uid,
     );
+    // PQP-0001, ZAP-0001: both pools off on this release, every field named (apart: one json! is past the macro's recursion limit)
+    let pqz_pool = json!({"mode": 0, "hashMatrix": 0, "hashKind": 0, "ragequitMode": 0, "associationMode": 0, "aspUA": z(0),
+        "auditorLink": false, "denominations": [], "maxFee": "0"});
+    let zether_pool = json!({"mode": 0, "denominations": [], "ragequitMode": 0, "auditorLink": false, "associationMode": 0,
+        "aspUA": z(0), "depositProofSystem": 0});
     let token_op = signed_op(
         &owner,
         json!({"entry": "mtxCreateToken", "contract": "gov_router", "token": format!("{router:#x}"),
@@ -3232,7 +3243,8 @@ async fn router_creations_signed_by_an_eoa() {
                 "initialSupply": "1000", "initialHolder": format!("{:#x}", owner.address()), "legs": [], "rate": {"rateDelay": 0, "maxRateStepBps": 0},
                 "conf": {"auditorKey": "0x", "shieldScale": "0", "maxShielded": "0", "confidentialFee": "0", "disclosureMode": 0, "auditorMode": 0,
                     "minDecoyFee": "0", "pqzVerifyMode": 0, "pqzVerifierUA": z(0), "pqzVerifierFixed": false, "proofStore": 0, "verifierFee": "0",
-                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false},
+                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false,
+                    "pqzPool": pqz_pool, "zetherPool": zether_pool},
                 "grantDelay": "0", "rescueTo": a(0), "maxSupply": "0", "maxWrapSupply": "0",
                 "reg": {"complianceRegistry": a(0), "requiredFlags": "0", "deniedFlags": "0", "termsHash": z(0), "taxRecipient": z(0)}}},
         "envelope": envelope(owner.address(), lane, 1)}),
@@ -3537,7 +3549,14 @@ alloy::sol! {
     struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee; uint8 disclosureMode;
         uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA; bool pqzVerifierFixed; uint8 proofStore;
         uint64 verifierFee; uint64 verifierFeeMax; // round 3t (CTR-PQZ-0036): the verifier fee and its cap (0 off)
-        bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-0037): the key class (false, false off PQZ)
+        bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037): the key class (false, false off PQZ)
+        PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off until built (all zero)
+    #[derive(Default)]
+    struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode; bytes32 aspUA;
+        bool auditorLink; uint64[] denominations; uint64 maxFee; }
+    #[derive(Default)]
+    struct ZetherPoolConfig { uint8 mode; uint64[] denominations; uint8 ragequitMode; bool auditorLink; uint8 associationMode;
+        bytes32 aspUA; uint8 depositProofSystem; }
     /// Regulated-kinds spec §2.4 (plan T25): the regulated kinds' (8-13) only; a plain kind refuses any set field.
     #[derive(Default)]
     struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;
@@ -4479,6 +4498,7 @@ async fn relayed_zether_proof_under_the_ua_tag() {
                     x25519: B256::ZERO,
                 },
                 kemPkHash: B256::ZERO,
+                paymentKems: vec![],
             },
             pop: hexb(&p["pop"]),
             pqzPop: Bytes::new(),
@@ -5554,6 +5574,7 @@ impl PqHolder {
                     pqzPopHash: ph,
                     kem: no_kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: pop.into(),
                 pqzPop: pqz_pop.into(),
@@ -7096,6 +7117,7 @@ impl VaultMember {
                     pqzPopHash: B256::ZERO,
                     kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: pop.into(),
                 pqzPop: Default::default(),

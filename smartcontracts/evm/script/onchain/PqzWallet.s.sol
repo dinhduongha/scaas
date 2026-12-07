@@ -202,9 +202,25 @@ contract PqzWalletSetup is PqzWalletKit {
         (c.name, c.symbol, c.decimals, c.admin) = (string.concat("Onchain PQZ wallet ", what), "oPQW", 6, _pad(a1));
         c.features = (1 << GovernanceBits.PAYABLE) | (1 << GovernanceBits.PQZ_PROOF);
         (c.initialSupply, c.initialHolder) = (1e15, a1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            abi.encode(erin), 10_000, uint256(1) << 40, 0, 0, 2, 0, 1, vA, false, 0, 0, 3, own, true
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: abi.encode(erin),
+            shieldScale: 10_000,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 2,
+            minDecoyFee: 0,
+            pqzVerifyMode: 1,
+            pqzVerifierUA: vA,
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 3,
+            pqzOwnKey: own,
+            pqzOpening: true,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         vm.broadcast(k1);
         x = fp.createToken(
             IOpenFactory.TokenKind.NORMAL_PQZ, 1, abi.encode(c), _salt(string.concat("pqzwallet-", what))

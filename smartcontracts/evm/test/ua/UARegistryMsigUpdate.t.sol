@@ -453,7 +453,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     /// old one (with the disabled c) on none.
     function test_updateDisableAppend() public {
         bytes32 ua = _eoa3(r);
-        (, bytes memory key0,, bytes memory pop0,) = r.registrationOf(ua);
+        (, bytes memory key0,, bytes memory pop0,) = UACall.registrationOf(address(r), ua);
         Up memory u = _next(r, ua);
         _set(u, c, false);
         _append(u, d, true);
@@ -472,7 +472,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         uint16 ic = _idx(now_, c);
         assertFalse(r.memberAccepted(ua, ic), "a disabled slot does not count");
         assertFalse(r.memberAccepted(ua, 3), "an appended slot has not accepted");
-        (, bytes memory key1,, bytes memory pop1,) = r.registrationOf(ua);
+        (, bytes memory key1,, bytes memory pop1,) = UACall.registrationOf(address(r), ua);
         assertEq(key1, key0, "registrationOf keeps the first structure");
         assertEq(pop1, pop0);
         assertEq(UAKinds.uaOf(UAKinds.MSIG, key1), ua, "MM-1: the id is the first structure's");
@@ -675,7 +675,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     function test_history_msigAtEveryVersion() public {
         assertEq(IUARegistry.msigAt.selector, bytes4(0x7006bbe1));
         bytes32 ua = _eoa3(r);
-        (, bytes memory key0,,,) = r.registrationOf(ua);
+        (, bytes memory key0,,,) = UACall.registrationOf(address(r), ua);
         IUARegistry.MsigStructure memory st0 = UACall.structure(key0);
 
         Up memory u1 = _next(r, ua);

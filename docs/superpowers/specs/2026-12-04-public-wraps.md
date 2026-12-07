@@ -918,7 +918,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
 - **The contract kind `open_factory` is new in the node** (today `OpenFactory` has no node row; the label exists only
   in the audit test). Its `guard.rs` rule: the target equals the chain's configured `token_factory`, bound to this
   chain; unset, or another address, is `CALL_TARGET_REFUSED`. The kind `factory` stays the `SmartKeyAccountFactory`.
-  `selector_audit.json`: `OpenFactory.createPublicWraps` is class `PERMISSIONLESS(unsigned …)`, the allow-list equal to
+  `selector_audit/`: `OpenFactory.createPublicWraps` is class `PERMISSIONLESS(unsigned …)`, the allow-list equal to
   the audit in both directions ([NODE-JOB-0019](../../node/job-api.md#NODE-JOB-0019)). `publicWraps` is a view, no row.
 - **Two ways to relay it, the node's built ones** (owner 2026-12-04: the relay path stays open; round 2's removal is
   reversed). The job is an unsigned write with a free `underlying`.

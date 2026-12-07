@@ -20,7 +20,17 @@ if [ -z "$pin" ] && [ -r "$dir/slot-map" ]; then
     case "$PWD/" in "$p"/*) pin=$n && break ;; esac
   done <"$dir/slot-map"
 fi
-[ -n "$pin" ] && first=$pin last=$pin
+case "$slots" in '' | 0* | *[!0-9]*) echo "[capped] CAPPED_SLOTS must be a positive integer: '$slots'" >&2 && exit 2 ;; esac
+if [ -n "$pin" ]; then
+  # a pin outside 1..slots would open a slot beyond the machine-wide count: refused, never run unpinned
+  ok=$pin
+  case "$pin" in 0* | *[!0-9]*) ok= ;; esac
+  if [ -z "$ok" ] || ((pin > slots)); then
+    echo "[capped] slot pin '$pin' is not in 1..$slots (CAPPED_SLOT or $dir/slot-map)" >&2
+    exit 2
+  fi
+  first=$pin last=$pin
+fi
 said=
 while :; do
   for ((i = first; i <= last; i++)); do

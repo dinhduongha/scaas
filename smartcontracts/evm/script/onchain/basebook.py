@@ -64,6 +64,7 @@ def main():
         ("ua_registry_core_lib", "UARegistryCoreLib"),
         ("ua_registry_aux_lib", "UARegistryAuxLib"),
         ("ua_registry_reg_lib", "UARegistryRegLib"),
+        ("ua_registry_pay_lib", "UARegistryPayLib"),
         ("governance_router", "GovernanceRouter"),
         ("token_factory", "OpenFactory"),
         ("open_factory_lib", "OpenFactoryLib"),

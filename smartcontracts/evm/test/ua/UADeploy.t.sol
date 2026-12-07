@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline, sizeBaselineRow} from "../../script/SizeBaseline.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 import {MldsaKit} from "../helpers/MldsaKit.sol";
@@ -310,21 +311,21 @@ contract UADeployTest is Test {
     }
 
     /// C5-1 (NET-EVM-0006): a release deploys only where the chain's block gas limit covers its state gas (1,530 per byte
-    /// of runtime, size-baseline.json) plus the 2^24 regular-gas cap; the deploy refuses before sending otherwise.
+    /// of runtime, size-baseline/) plus the 2^24 regular-gas cap; the deploy refuses before sending otherwise.
     function test_C5_1_releaseNeedsABlockGasLimit() public {
         DeployHarness h = new DeployHarness();
-        string memory base = vm.readFile("./size-baseline.json");
-        uint256 plain = vm.parseJsonUint(base, ".NormalToken") * 1530 + 16_777_216;
-        uint256 conf = vm.parseJsonUint(base, ".WrappedPqzToken") * 1530 + 16_777_216;
+        uint256 plain = sizeBaseline("NormalToken") * 1530 + 16_777_216;
+        uint256 conf = sizeBaseline("WrappedPqzToken") * 1530 + 16_777_216;
         assertEq(h.gasNeed("NormalToken"), plain);
         assertEq(h.gasNeed("WrappedPqzToken"), conf);
         assertLt(plain, 80_000_000, "plain kinds: about 75 M");
         // T66b (the window closed): WrappedPqzToken's row 62,022 -> 24,314 B, its gate 111.7 M -> 54.0 M: under 60 M
         assertLt(conf, 60_000_000, "confidential kinds: about 54 M");
         // a contract over the EIP-170 limit is priced at its baseline size (SCaaSDex since the DEX round)
-        assertEq(h.gasNeed("SCaaSDex"), vm.parseJsonUint(base, ".SCaaSDex") * 1530 + 16_777_216);
+        assertEq(h.gasNeed("SCaaSDex"), sizeBaseline("SCaaSDex") * 1530 + 16_777_216);
         // a contract under the EIP-170 limit is not in the baseline: priced at 24,576 B
-        assertFalse(vm.keyExistsJson(base, ".UniswapExecutor"));
+        (bool uniRow,) = sizeBaselineRow("UniswapExecutor");
+        assertFalse(uniRow);
         assertEq(h.gasNeed("UniswapExecutor"), uint256(24_576) * 1530 + 16_777_216);
         // T66b: an Ethereum-like 60 M block holds the largest confidential release (it could not before the split); one
         // gas below its need is refused by name
@@ -484,27 +485,33 @@ contract UADeployTest is Test {
     }
 
     /// NET-EVM-0006: the registry and each of its libraries have the gate of a release (typed-signing R2; T66b 3.1b: two
-    /// libraries; owner 2026-11-19: three, `UARegistryRegLib` split from the core): the deploy refuses one below each figure,
-    /// in the deploy's order (the registry, `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib`), and goes through at
+    /// libraries; owner 2026-11-19: three, `UARegistryRegLib` split from the core; owner 2026-12-06: four, + `UARegistryPayLib`):
+    /// the deploy refuses one below each figure, in the deploy's order (the registry, `UARegistryCoreLib`, `UARegistryAuxLib`,
+    /// `UARegistryRegLib`, `UARegistryPayLib`), and goes through at
     /// the largest gate of a plain deploy (the libraries', `NormalToken`'s and the DEX's, whichever is largest).
     function test_registryDeployGate() public {
         DeployHarness h = new DeployHarness();
-        string memory base = vm.readFile("./size-baseline.json");
         uint256 need = h.gasNeed("UARegistry");
         uint256 lib = h.gasNeed("UARegistryCoreLib");
         uint256 key = h.gasNeed("UARegistryAuxLib");
         uint256 rl = h.gasNeed("UARegistryRegLib");
-        assertEq(need, vm.parseJsonUint(base, ".UARegistry") * 1530 + 16_777_216);
-        assertEq(lib, vm.parseJsonUint(base, ".UARegistryCoreLib") * 1530 + 16_777_216);
-        assertEq(key, vm.parseJsonUint(base, ".UARegistryAuxLib") * 1530 + 16_777_216);
-        assertEq(rl, vm.parseJsonUint(base, ".UARegistryRegLib") * 1530 + 16_777_216);
+        uint256 pl = h.gasNeed("UARegistryPayLib");
+        assertEq(need, sizeBaseline("UARegistry") * 1530 + 16_777_216);
+        assertEq(lib, sizeBaseline("UARegistryCoreLib") * 1530 + 16_777_216);
+        assertEq(key, sizeBaseline("UARegistryAuxLib") * 1530 + 16_777_216);
+        assertEq(rl, sizeBaseline("UARegistryRegLib") * 1530 + 16_777_216);
+        assertEq(pl, sizeBaseline("UARegistryPayLib") * 1530 + 16_777_216);
         // multi-gen-verify Task 8 moved the PQZ readers out of the Aux library (35,670 -> 33,858 B): all three libraries (core
         // 23,465, registration 31,665, Aux 33,858 B) are now below the registry (35,166 B), whose gate is checked first, so
         // theirs are implied by it (was, after the split: the Aux library above the registry, the next gate refused)
         // CTR-UA-0074 (owner 2026-11-25): `msigAt` and two `pure` views moved in, the Aux library (35,099 B) is above the registry
         // (35,069 B) again and is the next gate refused, as after the split
         assertLt(lib, need);
-        assertLt(rl, need);
+        // Task 25c: the entries' loop moved the registration library (34,503 B) above the registry (34,346 B); the Aux library,
+        // deployed before it, is still the next gate refused
+        assertGt(rl, need);
+        assertLt(rl, key);
+        assertLt(pl, need); // Task 25-0: the registry 35,049 -> 32,334 B, the Aux library (35,152 B) still above it
         assertGt(key, need);
         _refused(h, need - 1, need, "UARegistry");
         _refused(h, need, key, "UARegistryAuxLib");

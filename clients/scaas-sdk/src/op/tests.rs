@@ -1522,7 +1522,7 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
         let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
         // the reference table's row of the router's cancel on a used lane (the generated file's figure: 55,000 for the old
         // seed pin, regular gas only; since part 3b's measurement regular + state gas)
-        let rows = crate::GasTable::parse(gas::REFERENCE_FILE).unwrap().rows;
+        let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
         let row = rows
             .base
             .iter()
@@ -1576,7 +1576,7 @@ async fn a_newly_measured_entry_quotes_from_the_reference_table() {
         }
         let q = r.unwrap();
         let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-        let rows = crate::GasTable::parse(gas::REFERENCE_FILE).unwrap().rows;
+        let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
         let row = rows
             .base
             .iter()
@@ -3648,7 +3648,7 @@ async fn bls_multi_register_quote_by_n() {
     })
     .await;
     let op = t.sdk.op();
-    let reference = crate::GasTable::parse(gas::REFERENCE_FILE).unwrap();
+    let reference = crate::GasTable::parse(gas::reference_file()).unwrap();
     let row = reference
         .rows
         .base

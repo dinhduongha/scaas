@@ -18,13 +18,17 @@ passes; it turns into a real check as soon as its inputs appear.
 import collections, csv, hashlib, re, subprocess, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import id_pad  # the four-digit id rule (owner 2026-12-06): FAM-N -> FAM-000N
+
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 OLD = r"CR-[A-Z0-9]+-\d+[a-z]?|RS-NV64-\d+|RS\d+-\d+[a-z]?|R\d+-\d+[a-z]?|R\d+[a-z]?"
 DEF = re.compile(
     r"^\s*(?:\|\s*|[-*]\s+)(?:~~)?\*{0,2}(" + OLD + r")(?:\s*\((?:owner|[Ss]uperseded)[^)]*\))?(?:\*\*|\s*\||\s)"
 )
 OLD_TOK = re.compile(r"(?<![A-Za-z0-9-])(" + OLD + r")(?![A-Za-z0-9])")
-NEW = r"(?:ARCH|NODE|CTR|NET|CLI|INT)-[A-Z]{2,4}-\d{2}[a-z]?"
+NEW_FAM = r"(?:ARCH|NODE|CTR|NET|CLI|INT)-[A-Z]{2,4}-"
+NEW = NEW_FAM + r"\d{4}[a-z]?"
 NEW_TOK = re.compile(r"\b(" + NEW + r")\b")
 ANCHOR = re.compile(r'<a id="(' + NEW + r')"></a>')
 QUAL = re.compile(r"^[\w.-]+:\S+$")  # qualified alias: SCaaS:N4, UD:§23, owner:2026-10-06:families
@@ -233,7 +237,14 @@ Entry = collections.namedtuple("Entry", "new title old status owner date normati
 
 
 def register_files():
-    return [d("decisions.md")] if d("decisions.md").exists() else []
+    """The register: one file per entry in docs/decisions/ (scripts/decisions_split.py), and entries still inline in
+    docs/decisions.md (the index holds none after the split)."""
+    return ([d("decisions.md")] if d("decisions.md").exists() else []) + sorted(d("decisions").glob("*.md"))
+
+
+def is_register(r):
+    """r is a docs-relative path: the index or an entry file."""
+    return r == "decisions.md" or r.startswith("decisions/")
 
 
 def parse_register(files=None):
@@ -274,7 +285,10 @@ def load_idmap():
     if not p.exists():
         return []
     with p.open(encoding="utf-8") as fh:
-        return [r for r in csv.DictReader(fh, delimiter="\t") if r.get("old")]
+        rows = [r for r in csv.DictReader(fh, delimiter="\t") if r.get("old")]
+    for r in rows:  # the reorg ledger is history and keeps the two-digit ids it was written with
+        r["new"] = id_pad.pad(r["new"] or "")
+    return rows
 
 
 def alias_rows(entries):
@@ -285,7 +299,9 @@ def alias_rows(entries):
             m[base].append((e.new, e.status, o[len(base) :]))
     rows = []
     for o in sorted(m, key=natkey):
-        news = ", ".join(f"{n}{c}" for n, _, c in m[o])
+        news = ", ".join(
+            (f"[{n}](decisions/{n}.md){c}" if d("decisions", n + ".md").exists() else n + c) for n, _, c in m[o]
+        )
         st = "/".join(sorted({s for _, s, _ in m[o]}))
         rows.append(f"| {o} | {news} | {st}{' (split)' if len(m[o]) > 1 else ''} |")
     return ["| Old id | New id(s) | Status |", "|---|---|---|"] + rows
@@ -300,7 +316,7 @@ def cmd_write():
     if not p.exists():
         print("pending: docs/decisions.md does not exist yet (Phase 2)")
         return 0
-    entries, _ = parse_register([p])
+    entries, _ = parse_register()
     s = read(p)
     block = AI_BEGIN + "\n" + "\n".join(alias_rows(entries)) + "\n" + AI_END
     s = (
@@ -315,15 +331,17 @@ def cmd_write():
 
 def cmd_resolve(i):
     entries, _ = parse_register()
-    hits = [e for e in entries if e.new == i or any(re.sub(r"\(.*\)$", "", o) == i for o in e.old)]
+    # an id written before the four-digit rule (CTR-UA-0007, in a comment of legacy/ or docs/history/) resolves too
+    cand = [i] + ([id_pad.pad(i)] if id_pad.pad(i) != i and re.fullmatch(NEW_FAM + r"\d{1,3}[a-z]?", i) else [])
+    hits = [e for e in entries if e.new in cand or any(re.sub(r"\(.*\)$", "", o) in cand for o in e.old)]
     for e in hits:
         print(
-            f"{e.new}  [{e.status}]  old: {', '.join(e.old)}  -> docs/{e.normative or 'decisions.md#' + e.new}"
+            f"{e.new}  [{e.status}]  old: {', '.join(e.old)}  -> docs/{e.normative or 'decisions/' + e.new + '.md'}"
             + (f"  superseded-by: {', '.join(e.sup)}" if e.sup else "")
         )
     if not hits:
         for r in load_idmap():
-            if i in (r["old"], r["new"]):
+            if r["old"] in cand or r["new"] in cand:
                 print(
                     f"{r['new']}  [{r['status']}]  old: {r['old']}{r['clause']}  target: {r['target']}  (id-map, pre-register)"
                     + (f"  superseded-by: {r['superseded_by']}" if r["superseded_by"] else "")
@@ -354,9 +372,10 @@ def anchors_of(p, cache={}):
     return cache[p]
 
 
-def example_mask(text):
-    """Lines inside <!-- example:odoo --> ... <!-- /example --> or the alias index are exempt from C9."""
-    mask, on = set(), False
+def example_mask(text, r=""):
+    """Lines inside <!-- example:odoo --> ... <!-- /example --> or the alias index are exempt from C9; so is every
+    line of an INT-ODOO entry file (the example connector's section; its markers stay in the index)."""
+    mask, on = set(), r.startswith("decisions/INT-ODOO-")
     for n, line in enumerate(text.split("\n"), 1):
         if "<!-- example:" in line or AI_BEGIN in line:
             on = True
@@ -398,6 +417,10 @@ REV_KEY = re.compile(
 
 def run_checks(area=None):
     errs, warns, notes = [], [], []
+    if (DOCS.parent / ".git").exists() and not area:  # C12: no unpadded anchored id in scope (scripts/id_pad.py)
+        ids, left, _, _, _ = id_pad.run(DOCS.parent, False, None)
+        if left:
+            errs.append(f"C12 {left} file(s) carry an unpadded anchored id of {len(ids)}; run scripts/id_pad.py")
     inv = load_inventory()
     docs = current_docs(area)
     prefixes = AREAS[area][1] if area else None
@@ -455,9 +478,11 @@ def run_checks(area=None):
             for n, s in news.items():
                 if len(s) > 1:
                     errs.append(f"C1 id-map: new id {n} mixes statuses {sorted(s)}")
-                num = int(re.search(r"(\d{2})[a-z]?$", n).group(1))
+                num = int(re.search(r"(\d{4})[a-z]?$", n).group(1))
                 if ("current" in s) != (num < 80):
-                    errs.append(f"C1 id-map: {n} numbering (01-79 current/open, 80-99 superseded/withdrawn/unused)")
+                    errs.append(
+                        f"C1 id-map: {n} numbering (0001-0079 current/open, 0080-0099 superseded/withdrawn/unused)"
+                    )
             notes.append(
                 f"C1 (id-map, pre-register): {len(olds)} old ids -> {len(news)} new ids; {len(inv)} in inventory"
             )
@@ -478,7 +503,7 @@ def run_checks(area=None):
             errs.append(f"C2 {e.file}:{e.line}: {e.new} status {e.status!r}")
         if e.status in ("current", "open"):
             f = e.normative.split("#")[0]
-            if f == "decisions.md":
+            if f == "decisions.md" or f.startswith("decisions/"):
                 pass  # self-defining entry (ARCH-POS, register policy)
             elif not f or not d(f).exists():
                 errs.append(f"C2 {e.file}:{e.line}: {e.new} normative file {f!r} missing")
@@ -508,17 +533,17 @@ def run_checks(area=None):
     allreg = {e.new: e for e in parse_register()[0]}
     for p in docs:
         r, text = rel(p), read(p)
-        exempt = example_mask(text)
+        exempt = example_mask(text, r)
         for n, line, fence in strip_fences(text):
             if fence:
                 continue
-            meta = r == "decisions.md" and (line.startswith("- old:") or line.startswith("**Source.**"))
+            meta = is_register(r) and (line.startswith("- old:") or line.startswith("**Source.**"))
             for t in NEW_TOK.findall(line):
                 if allreg and t not in allreg:
                     errs.append(f"C3 {r}:{n}: cites unknown id {t}")
-                elif t in allreg and allreg[t].status in ("superseded", "withdrawn") and r != "decisions.md":
+                elif t in allreg and allreg[t].status in ("superseded", "withdrawn") and not is_register(r):
                     errs.append(f"C3 {r}:{n}: cites {allreg[t].status} id {t}")
-            if r != "decisions.md":
+            if not is_register(r):
                 for t in OLD_TOK.findall(line):
                     if t in inv:
                         errs.append(f"C4 {r}:{n}: old id {t}")
@@ -539,11 +564,7 @@ def run_checks(area=None):
                 path, _, frag = target.partition("#")
                 tp = (p.parent / path).resolve() if path else p
                 trel = tp.relative_to(DOCS.resolve()).as_posix() if str(tp).startswith(str(DOCS.resolve())) else None
-                if (
-                    trel
-                    and trel.startswith("research/")
-                    and not (r == "decisions.md" and line.startswith("**Source.**"))
-                ):
+                if trel and trel.startswith("research/") and not (is_register(r) and line.startswith("**Source.**")):
                     errs.append(f"C10 {r}:{n}: link into research/ outside a decisions.md Source line")
                 if not tp.exists():
                     errs.append(f"C6 {r}:{n}: broken link {target}")
@@ -569,7 +590,7 @@ def run_checks(area=None):
     # C5 alias index
     if d("decisions.md").exists() and not area:
         s = read(d("decisions.md"))
-        want = "\n".join(alias_rows(parse_register([d("decisions.md")])[0]))
+        want = "\n".join(alias_rows(parse_register()[0]))
         got = s.split(AI_BEGIN)[1].split(AI_END)[0].strip() if AI_BEGIN in s else None
         if got != want:
             errs.append("C5 alias index stale or missing: run docs_check.py --write")
@@ -955,7 +976,9 @@ def cmd_facts_check(area):
                     pend["target file not written yet"] += 1
                     continue
                 if tf not in texts:
-                    texts[tf] = norm_text(read(d(tf)))
+                    # the register's text is the index and its entry files (scripts/decisions_split.py)
+                    src = register_files() if tf == "decisions.md" else [d(tf)]
+                    texts[tf] = norm_text("\n".join(read(p) for p in src))
                 if corpus is None:
                     corpus = norm_text("\n".join(read(p) for p in current_docs()))
                 for k in f["keys"].split(" ¦ "):
@@ -967,7 +990,7 @@ def cmd_facts_check(area):
                     if kk not in texts[tf] and not (k.startswith("`") and kk in corpus):
                         errs.append(f"{f['fact_id']} [{f['section']}] key {k} not in {tf}")
             elif part.startswith("superseded:"):
-                e = entries.get(part[11:])
+                e = entries.get(id_pad.pad(part[11:]))  # the fact ledger is history and keeps the two-digit ids
                 if entries and (not e or e.status != "superseded"):
                     errs.append(f"{f['fact_id']}: {part} is not superseded in the register")
                 elif not entries:
@@ -1009,11 +1032,15 @@ def cmd_facts_trace(source):
         kind, _, val = part.partition(":")
         if kind == "target":
             f, _, a = val.partition("#")
+            a, val = id_pad.pad(a), f + (a and "#" + id_pad.pad(a))
             return f"landed: [{val}](../{f}{'#' + a if a else ''})"
         if kind == "history":
             return f"{word[kind]} ({val})"
+        val = id_pad.pad(val)
         e = reg.get(val)
-        return f"{word.get(kind, kind)}: [{val}](../decisions.md#{val})" + (f" — {e.title}" if e else "")
+        return f"{word.get(kind, kind)}: [{val}](../decisions{'/' + val + '.md' if e else '.md'})" + (
+            f" — {e.title}" if e else ""
+        )
 
     print(
         f"# Requirement trace — {name}.md\n\nGenerated by `python3 scripts/docs_check.py facts trace history/{name}.md`; "

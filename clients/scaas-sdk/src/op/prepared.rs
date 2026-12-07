@@ -160,7 +160,7 @@ impl Prepared {
 }
 
 /// The SCaaS reference table's coverage (owner 2026-11-19, part 3b): each `(entry, domain kinds)` here has a base row on both
-/// lane states (`gas/reference.json`, forge-measured); the SDK's coverage test holds the table to it. [`UNMEASURED`] lists
+/// lane states (`gas/reference/`, forge-measured); the SDK's coverage test holds the table to it. [`UNMEASURED`] lists
 /// what the SDK prepares without a row yet (PLANNED); the two lists are every entry the SDK prepares, none twice.
 #[cfg(test)] // the coverage test's
 pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
@@ -173,7 +173,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
         "mtxCancelNonce",
         &["token", "zether", "pqz", "wallet", "gov_router", "account"],
     ),
-    // CTR-GOV-0033's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas.json)
+    // CTR-GOV-0033's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas/GovernanceRouter.json)
     ("mtxCancelNonceFor", &["gov_router"]),
     ("mtxBurn", TOKEN_KINDS),
     ("mtxWrap", TOKEN_KINDS),
@@ -237,6 +237,8 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxOperatorTransfer", &["gov_router"]),
     ("mtxPause", &["gov_router"]),
     ("mtxPqzCancelVerifier", &["gov_router"]),
+    // CTR-GOV-0034: the router-and-stub floor rows (no SDK entry point yet, `surface::PLANNED`)
+    ("mtxPqzPoolExclude", &["gov_router"]),
     ("mtxPqzRevokeVerifier", &["gov_router"]),
     ("mtxPqzSetVerifier", &["gov_router"]),
     ("mtxProposeRate", &["gov_router"]),
@@ -275,6 +277,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxTransferAdmin", &["gov_router"]),
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
+    ("mtxZetherPoolExclude", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];

@@ -23,6 +23,7 @@ import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ZUID} from "../zether/helpers/ZetherFixture.sol";
@@ -53,6 +54,7 @@ contract LinkClosureTest is Test {
         "UARegistryCoreLib",
         "UARegistryAuxLib",
         "UARegistryRegLib",
+        "UARegistryPayLib",
         "RegulatedLib"
     ];
 
@@ -73,6 +75,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("UARegistryCoreLib")) return address(UARegistryCoreLib);
         if (h == keccak256("UARegistryAuxLib")) return address(UARegistryAuxLib);
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
+        if (h == keccak256("UARegistryPayLib")) return address(UARegistryPayLib);
         if (h == keccak256("RegulatedLib")) return address(RegulatedLib);
         revert(string.concat("unknown library ", n));
     }
@@ -272,7 +275,10 @@ contract LinkClosureTest is Test {
     /// typed-signing R2, T66b 3.1b: the registry's link closure is `UARegistryCoreLib` and `UARegistryAuxLib` (1 -> 2); T66b 3.1c:
     /// the auxiliary library links the core (its shared helpers, by a nested DELEGATECALL), the core links nothing. Owner
     /// 2026-11-19 (the split, candidate (2)): + `UARegistryRegLib` (2 -> 3), which links the core (the step-6 PoP); the
-    /// auxiliary library links both (1 -> 2). The deployed registry
+    /// auxiliary library links both (1 -> 2). Owner 2026-12-06 (plan 2026-12-05-pqz-anonymity-l2 Task 25-0): + `UARegistryPayLib`
+    /// (3 -> 4), which links nothing (its one CoreLib helper is `internal`); Task 25a (ZAP-0054): it links the core (0 -> 1),
+    /// `setPaymentKemKey`'s signature check by `UARegistryCoreLib.portableOk`, one nested DELEGATECALL as the registration
+    /// library's (the registry's closure unchanged: the core is in it). The deployed registry
     /// (through `DeployBase`, CREATE2) holds exactly two DELEGATECALLs, `_lib`'s (to either library, by the entry) and (T66b R-1)
     /// `_libRaw`'s (1 -> 2), and both targets are in its code.
     function test_registryClosure() public {
@@ -300,6 +306,12 @@ contract LinkClosureTest is Test {
         assertTrue(
             _holds(address(UARegistryRegLib).code, address(UARegistryCoreLib)), "the core is in the registration code"
         );
+        string[] memory pay = _closure("UARegistryPayLib", new string[](0));
+        assertEq(pay.length, 1, "UARegistryPayLib links one library");
+        assertEq(_addr(pay[0]), address(UARegistryCoreLib), "UARegistryPayLib links the core");
+        assertTrue(
+            _holds(address(UARegistryPayLib).code, address(UARegistryCoreLib)), "the core is in the payment code"
+        );
 
         DeployHarness h = new DeployHarness();
         (, string memory json) = h.deploy(ZUID, false, new SmartKeyAccountFactory(ZUID).IMPLEMENTATION());
@@ -307,6 +319,7 @@ contract LinkClosureTest is Test {
         assertEq(vm.parseJsonAddress(json, ".ua_registry_aux_lib"), want[0]);
         assertEq(vm.parseJsonAddress(json, ".ua_registry_core_lib"), want[1]);
         assertEq(vm.parseJsonAddress(json, ".ua_registry_reg_lib"), want[2]);
+        assertEq(vm.parseJsonAddress(json, ".ua_registry_pay_lib"), want[3]);
         (uint256 delegates, bool destruct, bool callcode) = _walk(reg.code);
         assertEq(delegates, 2, "UARegistry: DELEGATECALL count");
         assertFalse(destruct, "UARegistry: SELFDESTRUCT");
@@ -314,6 +327,7 @@ contract LinkClosureTest is Test {
         assertTrue(_holds(reg.code, want[0]), "the auxiliary library is in the code");
         assertTrue(_holds(reg.code, want[1]), "the core library is in the code");
         assertTrue(_holds(reg.code, want[2]), "the registration library is in the code");
+        assertTrue(_holds(reg.code, want[3]), "the fourth library is in the code");
     }
 
     /// `code` holds the 20 bytes of `a`.
@@ -335,7 +349,8 @@ contract LinkClosureTest is Test {
     /// in `PqzWrappedLib` (exactly 2, -> `WrappedLib`, `PqzStateLib`, the same) and in `RegulatedLib` (exactly 1, ->
     /// `GovernanceLib.useLimited`, plan T28) and in `UARegistryAuxLib` (exactly 1, -> `UARegistryCoreLib`'s shared helpers,
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
-    /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19).
+    /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
+    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -351,7 +366,10 @@ contract LinkClosureTest is Test {
             uint256 want = h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
                 || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
                 ? 2
-                : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib") ? 1 : 0;
+                : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
+                    || h == keccak256("UARegistryPayLib")
+                    ? 1
+                    : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }

@@ -304,6 +304,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingSeqMismatch(uint256 expected, uint256 got);
+    error PoolConfigInvalid(uint8 field);
     error PriceLimit(bytes32 orderHash);
     error ProofRejected();
     error RateChangeExpired(uint64 eta);

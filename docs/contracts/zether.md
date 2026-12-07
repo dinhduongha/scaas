@@ -1928,7 +1928,7 @@ measurement with `R` passed in).
   (the commitment, the memo + calldata) was the cheaper on-chain check at large `M`; now `R` is one SSTORE2 data contract read with EXTCODECOPY (M = 8: 94.5 k against BUNDLE's 438.8 k). Off chain (`eth_call`) every kind is free.
 
 **Sizes** (`forge build --sizes`, runtime bytes, optimizer 200 runs; the ceiling is 65,536 B under Amsterdam, EIP-7954, with
-`size-baseline.json` as a ratchet):
+`size-baseline/` as a ratchet):
 
 | Contract | Before [CTR-ZTH-0094](#CTR-ZTH-0094) (main `db9f9d86`) | After (branch `zether-lib`) |
 |---|---|---|

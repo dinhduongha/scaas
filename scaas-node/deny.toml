@@ -28,6 +28,7 @@ ignore = [
   # lane key holds gas only (never a contract role, never subject funds). The id covers any parent of elliptic-curve 0.13:
   # re-check this entry on any new one (`cargo tree -i crypto-bigint@0.5.5`). Remove when alloy is on k256 >= 0.14.
   { id = "RUSTSEC-2026-0387", reason = "via alloy 2.6.1 (k256 0.13.4 -> elliptic-curve 0.13.8), still on k256 ^0.13 (crates.io 2026-11-29); lane keys hold gas only; remove when alloy is on k256 >= 0.14; review by 2027-02-28" },
+  { id = "RUSTSEC-2026-0651", reason = "pqcrypto-falcon 0.4.1 (Deserialize of DetachedSignature takes an unbounded length; no patched release, the crate is unmaintained and its repository archived): dev-dependency only (a fresh fndsa512 signer in the soroban adapter tests and tests/e2e*.rs); feature serialization is off (default-features = false, no serde in its Cargo.lock entry), so DetachedSignature derives no Deserialize; the tests only sign (detached_sign, then as_bytes) and never deserialise or verify a DetachedSignature, the contracts' verifiers check the bytes; owner 2026-12-07 (ARCH-POS-0030); review by 2027-02-28" },
   # unmaintained, no vulnerability
   { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of alloy-primitives and ark-ff 0.5 (scaas-ua), build-time only, not in the runtime" },
   { id = "RUSTSEC-2026-0165", reason = "pqcrypto-falcon: dev-dependency only (a fresh fndsa512 signer in the soroban adapter tests)" },

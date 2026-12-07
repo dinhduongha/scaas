@@ -584,8 +584,8 @@ the 0.37 M factory frame; on T0's rows that is about **1,680 gas per runtime byt
 | Area | Rows |
 |---|---|
 | `scaas-node` `typed.rs` `TYPED` | kinds 8–13 take their base kind's token rows unchanged (same `mtxSelectors()`, `_uaAllowed`, `_mtxRule`); `gov_router` gains 8 rows (`UAFreeze`, `UAUnfreeze`, `UAForceTransfer`, `UAPause`, `UAUnpause`, `UARecordOrder`, `UARevokeOrder`, `UAModeratedTransfer`) |
-| `guard.rs` | per kind 8–13 the base kind's rules; equality both directions against `mtxSelectors()`, `_uaAllowed`, `selector_audit.json` (a test per kind, both directions) |
-| `selector_audit.json` | the eight direct control entries in the class the existing powers carry (`mint`, `disableWrap`, …; F-31); the router's `mtxSelectors()` stays empty |
+| `guard.rs` | per kind 8–13 the base kind's rules; equality both directions against `mtxSelectors()`, `_uaAllowed`, `selector_audit/` (a test per kind, both directions) |
+| `selector_audit/` | the eight direct control entries in the class the existing powers carry (`mint`, `disableWrap`, …; F-31); the router's `mtxSelectors()` stays empty |
 | Errors | named decode of the §3.1 errors and `NotProposer`; a revert with `Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved` is a refusal, never `dead` while a tx may land |
 | Indexer, alerts (M-08) | topics of the §3.1 events and `RelaxProposed`; an alert on every `OrderRecorded`, `RelaxProposed`, `AccountFrozen`, `Paused`; the indexer derives "every freeze ended" from `FeatureDisabled(5)`, "every record-backed freeze ended" from `FeatureDisabled(10)`, "holder lost the bit" from `RoleRevoked` |
 | DEX venue | NODE-DEX-0011 pre-check from `isFrozen`, `canReceive`, `regulatedConfig().pausedUntil`, `balanceOf` (reasons 1–3 receiver, 4 frozen, 5 paused, 6 balance); drop a maker's orders on `AccountFrozen`; the grief-score exemption of asset-suite §2.7; **a market with a regulated leg halts on `Paused` and reopens on `Unpaused` or at `pausedUntil`; a settlement revert `TokenPaused` is never grief-scored (F-16)** |
@@ -737,7 +737,7 @@ Each lands in `docs/decisions.md` in T19 with its commit; the CTR-AS-0003 Change
 | F-26 | Family-neutral statements in §1 |
 | F-29 | Bit 21 contract-only: the owner's F-01 ruling names it (CTR-AS-0003 Change), so it is a stated rule, not an addition |
 | F-30 | The hooks never read `features`; they read `counts` when frozen or paused (§2.2) |
-| F-31 | `selector_audit.json` class: the one the existing powers carry (§7) |
+| F-31 | `selector_audit/` class: the one the existing powers carry (§7) |
 | F-34 | The mutants are in §9 (the `extcodehash`-of-a-proxy one is moot: the code is pinned) |
 | F-35 | I0 pins slots and gas (§8) |
 | M-10 | Mandate wallets and `IRegulatedToken` in `supportsInterface` (§2.1, §7) |

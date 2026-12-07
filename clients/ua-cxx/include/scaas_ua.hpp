@@ -74,7 +74,7 @@ std::optional<std::string> groupTagString(const std::string &group);
 Bytes msgTag();
 Bytes purposeTag(const std::string &purpose, uint32_t version = 1); // every purpose is v1; pop is also v2 (UA-8)
 constexpr uint8_t kKemSchemeMlkem1024X25519 =
-    1;                                // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
+    1; // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
 constexpr size_t kKemPkLength = 1601; // 0x01 ‖ ML-KEM-1024 ek ‖ X25519 pk (X-Wing order)
 Bytes uaOf(uint16_t kind, const Bytes &keyData);
 Bytes deriveUA(uint16_t kind, const Bytes &keyData, bool hederaNative);
@@ -153,8 +153,10 @@ PqzKeyRecord pqzKeyRecordMessageWith(uint16_t kind, const Bytes &ua, const Bytes
 // [{index, sig}], sig} of a registrationArgs pop entry: keyData the msig ua's, stored a signing slot's sig or an msig slot's
 // abi.encode(InnerSig[]), canonical, at most 16 entries. Anything else, or an index past the members, is UAUnauthorized.
 std::string replayedMemberSig(const Bytes &keyData, uint16_t index, const Bytes &stored);
-// POP_V2, KEM, PQZ_KEY: the purposes where a native msig member signs the record's typed digest itself (TS-D4); every other
-// purpose stays UAAuth.
+// POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list (ua-rs
+// portable_record_purposes: pqz-scoped-key and payment-kem, ZAP-0054's payment KEM record and payment request) and under
+// msig-update, a native msig member signs the record's typed digest itself (TS-D4); every other purpose stays UAAuth.
+// false alone does not mean UAAuth.
 bool isPortablePurpose(const Bytes &purposeTag);
 Bytes uaAuthDomainSeparator(const Domain &d);
 Bytes uaAuthDigest(const Domain &d, const Bytes &ua, const Bytes &purposeTag, const Bytes &digest);

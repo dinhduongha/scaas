@@ -1,0 +1,9 @@
+{
+ "SmartKeyAccountFactory": [
+  {
+   "sig": "deploy((uint8,bytes32,bytes32,bytes32,bytes32),address)",
+   "class": "PERMISSIONLESS(the account its first key and guardian fix by CREATE2; any caller deploys the same one)",
+   "error": ""
+  }
+ ]
+}

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Test, Vm} from "forge-std/Test.sol";
+import {UACall} from "./UACall.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
@@ -108,7 +109,7 @@ contract UARegistryBlsMultiTest is Test {
     function test_registrationOf_returnsD() public {
         (bytes memory d, bytes32 ua, bytes memory pop) = _group(0);
         reg.register(K, d, _none(), pop, "");
-        (uint16 kind, bytes memory got,, bytes memory gotPop,) = reg.registrationOf(ua);
+        (uint16 kind, bytes memory got,, bytes memory gotPop,) = UACall.registrationOf(address(reg), ua);
         assertEq(kind, K);
         assertEq(got, d);
         assertEq(gotPop, pop);

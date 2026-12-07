@@ -4,7 +4,7 @@
 // env appended to every clone's code. Against smartcontracts/vectors/factory/create3_kat.json (written by forge,
 // Create3Kat.t.sol). The address says nothing about the version, the code or the configuration on a chain: read
 // `infoOf(addr)` and the instance per chain (spec §4.3). UNAUDITED.
-import { hex, fromHex, keccak_256, concatBytes, abiEncode, utf8ToBytes } from "./bytes.js";
+import { hex, fromHex, keccak_256, concatBytes, abiEncode, utf8ToBytes, intOf } from "./bytes.js";
 
 /** `PUSH8 363d3d37363d34f0 RETURNDATASIZE MSTORE PUSH1 8 PUSH1 24 RETURN`: deposits the proxy's runtime. */
 export const PROXY_INITCODE = "0x67363d3d37363d34f03d5260086018f3";
@@ -157,7 +157,34 @@ const CONF = [
   ["verifierFeeMax", "uint64"],
   ["pqzOwnKey", "bool"],
   ["pqzOpening", "bool"],
-]; // the three-key model (CTR-PQZ-0037)
+  // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, `pqzPool` then `zetherPool`, every field named (`mode` too)
+  [
+    "pqzPool",
+    [
+      ["mode", "uint8"],
+      ["hashMatrix", "uint8"],
+      ["hashKind", "uint8"],
+      ["ragequitMode", "uint8"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["auditorLink", "bool"],
+      ["denominations", { of: "uint64" }],
+      ["maxFee", "uint64"],
+    ],
+  ],
+  [
+    "zetherPool",
+    [
+      ["mode", "uint8"],
+      ["denominations", { of: "uint64" }],
+      ["ragequitMode", "uint8"],
+      ["auditorLink", "bool"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["depositProofSystem", "uint8"],
+    ],
+  ],
+]; // the three-key model (CTR-PQZ-0037); the pool fields (PQP-0001, ZAP-0001)
 const REG = [
   ["complianceRegistry", "address"],
   ["requiredFlags", "uint64"],
@@ -212,7 +239,9 @@ function valueOf(t, v, path) {
     return t.map(([n, x]) => valueOf(x, v[n], `${path}.${n}`));
   }
   if (t.startsWith("uint")) {
-    const n = BigInt(v);
+    // review R2 E-9: an integer as given (a bigint, a safe integer, decimal digits); `BigInt("")` / `BigInt(false)` are 0,
+    // which would sign a pool's DEFAULT from a malformed mode
+    const n = intOf(v, path);
     if (n < 0n || n >= 1n << BigInt(t.slice(4))) throw new Error(`${path}: out of ${t}`);
     return n;
   }

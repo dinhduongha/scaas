@@ -174,6 +174,10 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
+        // CTR-GOV-0034: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
+        if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router")) {
+            continue;
+        }
         let m = &row["message"];
         let mut x = r.get("extra").cloned().unwrap_or(json!({}));
         if let Some(c) = x.get("initCall").cloned() {

@@ -46,6 +46,10 @@ wherever the kind's own field exists** (public-wraps review round 2): on a relea
 building the PQZ pool, `DEFAULT` and `OFF` are both accepted and resolve to off, and only `CUSTOM` is refused
 (`ConfigFieldForOtherKind`; public-wraps review round 3); "must be
 empty" below is about the other design's kinds.
+**The error's number** (clarification 2026-12-06, from the L2 plan): `ConfigFieldForOtherKind(uint8 field)` numbers the groups of `TokenConfig`
+(`IFactoryToken`: 4 is `conf`), and both pool fields are inside `conf`, so every case of this rule is
+`ConfigFieldForOtherKind(4)`: `pqzPool` non-empty on another kind, `mode = 2` in `zetherPool` on a PQZ kind, and
+`CUSTOM` on a release that does not build the pool.
 **Field order** (review X-4): the two anonymity designs' fields are appended after `pqzOpening`, `pqzPool` then
 `zetherPool` (the Zether design's ZAP-0001), both present from the first release that carries either; the field of a design
 that release does not build must be empty (`ConfigFieldForOtherKind`). The struct's rows move once, with that release:
@@ -127,6 +131,19 @@ precompile (`SelfTestFailed`, the token's own refusal); `DEFAULT` with a wrong s
 on the four kinds; `OFF` on a release that does not build the PQZ pool (accepted, off); `OFF` written in `zetherPool` on a PQZ kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
 field refused; `mode = 3` refused; every `CUSTOM` refusal above. Mutants: the set condition dropped, the `OFFCHAIN`
 condition dropped, op 13's answer not compared with `POOL_SELFTEST`.
+**One read decides the set and the release** (clarification 2026-12-06, from the L2 plan). `gen_set.py` writes the pool constants together
+(PQP-0051): at a set with a pool `HAS_POOL` is true and both pool ids are non-zero; at a set without one `HAS_POOL` is
+false and they are zero. So in a release that builds the pool, "the release publishes the pool verifier set" cannot be
+false where `HAS_POOL` is true: the token reads `HAS_POOL` alone and does not compare the two ids. "A release without
+the pool ids" is PQP-0001's release that carries the field without building the PQZ pool; it has no pool code and answers
+`DEFAULT` and `OFF` with off and `CUSTOM` with `ConfigFieldForOtherKind(4)`.
+**The field numbers of `PoolConfigInvalid`** (clarification 2026-12-06, from the L2 plan): 1 `mode`, 2 `hashMatrix`, 3 `hashKind`,
+4 `ragequitMode`, 5 `associationMode`, 6 `aspUA`, 7 `auditorLink`, 8 `denominations`, 9 `maxFee`. A refusal reports the
+field it reads: `CHAIN_DERIVED` on kinds 4 / 5 is 5, each `aspUA` case 6, `auditorLink` with `auditorMode = NONE` 7,
+each `denominations` case 8, `maxFee` zero on kinds 12 / 13 9. The two stated exceptions stay: `CHAIN_DERIVED` with
+`LINEAGE` is 4, and `CHAIN_DERIVED` with the Cauchy matrix where `poolAssocStep()` is 2 is 2. The order of the list is
+the order of the checks, pinned by two-fault rows: `CHAIN_DERIVED` with `LINEAGE` on kind 4 reports 5, the earlier
+check. `OFF` and `DEFAULT` report "the first non-zero one" by the same numbers.
 
 <a id="PQP-0003"></a>**PQP-0003 — Fixed at `initialize`:** the pool constant `π` (PQP-0006), the sink key's shared pointer, checked against the expansion (PQP-0005), the
 pool's proof-system id `poolPsid` (the set's id for `hashMatrix`, PQP-0051), the empty-tree root pushed into the root
@@ -156,6 +173,26 @@ merged form (`POOL_MERGED_WITHDRAW` true); a price above a `floor-bound` shape's
 to raise: it goes to the owner with its numbers (ARCH-POS-0018), and the set's `POOL_MERGED_WITHDRAW` keeps its value
 until the owner rules (ARCH-POS-0031, layout L3). The headroom the merged form keeps at the design set is an open owner
 question (the overview's §18 Q7).
+**How the form's set list is read** (clarification 2026-12-06, from the L2 plan): a generated constant of `PqzSet`, `bool
+POOL_MERGED_WITHDRAW`, written by `gen_set.py` from the set's `set.toml` beside the pool constants of PQP-0051 (true at
+`n2304-kmax4096` and `n2048-kmax1024`, false at the other sets). The token reads the flag, never the set's name, as
+for `HAS_POOL` (PQP-0002). It is added in L0's `gen_set.py` change, which moves `SET_DIGEST` already (PQP-0051), so it
+needs no gate of its own. **It is a contract-only constant** (review of the L2 plan, A-7): written into `PqzSet.sol`
+alone, so inside `SET_DIGEST` (which hashes every constant of that file), and **outside the id-digest rows** of
+PQP-0051 (`id-digests.json`'s preimages) and outside the Rust and C# outputs: it is a policy bit of the contract, no
+parameter of a proof system. A set the calibration removes from the list is that set's `set.toml` value, the owner's
+change with the calibration (PQP-0053), made before the first build of this layer; that flip, coming after L0 and L1
+are gated, needs `gen_set.py --all --check` and the forge matrix, and neither a version bump of an id nor the pqz
+gate.
+**The read behind `poolAssocStep()`** (clarification 2026-12-06, from the L2 plan): `registry.verifierOf(mldsa65)` (kind `0x0131`, the
+default holder kind of CTR-PQZ-0012), then that verifier's `PRECOMPILE()` (the getter CTR-UA-0023's verifiers carry). **The
+answer is 1 iff `verifierOf` returns a non-zero address and the `PRECOMPILE()` call to it succeeds and returns exactly
+one word that is non-zero; every other outcome is 2** (the form that always fits): no verifier, a verifier without the
+getter, a failed call, an answer of another length, the zero word. The registry's own helper `UAStore.noPrecompile`
+is not this read and is not reused for it: it is true only for a successful zero word, so it reads every non-answer
+as "precompile present" (corrected 2026-12-06, review of the L2 plan, A-6). One precompile serves every ML-DSA kind of
+a chain, so one kind is read. On a token that is not `CHAIN_DERIVED` nothing is read and `poolAssocStep()`
+answers 0: it has no association insert.
 
 **Re-evaluated with the Merkle hash op, lazy frontier writes and the packed wire form** (owner 2026-12-07, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-07). **The
 conditions above do not change; the two-step form stays the fallback form.** The arithmetic is §10's and the rows are
@@ -224,6 +261,10 @@ its values.
 `scaas.pqz.pool` (pinned in `test/v2/layout/`), beside `scaas.pqz`. Nothing of it is a UA record. The pool bodies and the
 hash live in linked external libraries, the state in the token (owner, §18 Q4); each library is a `LinkClosure` release
 pin.
+**Hash libraries per kind** (clarification 2026-12-06, from the L2 plan): a build is one set and `hashMatrix` is a creation option
+(PQP-0001), so each pool kind's link closure holds both hash libraries of its set, Cauchy and Poseidon2 (the overview's
+§2: two hash libraries per set); a token calls the one its `hashMatrix` names. Both are deployed once per set and
+shared by the four kinds: each closure has two hash pins, and no kind's runtime holds hash code.
 
 <a id="PQP-0005"></a>**PQP-0005 — The sink.** `POOL_SINK = keccak256("scaas.pqz.pool.sink.v1")`, a reserved `bytes32` that no
 UA id equals (no known preimage), used as `toUA` of a step-1 transfer. Its key `pk_pool` (`N` coefficients, `PqzCt.PK`
@@ -232,7 +273,10 @@ from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, k
 set's own name, e.g. `n2304-kmax4096`; never `SET_DIGEST`, which moves with gas pins and self-test constants; owner
 2026-12-01, review X-3): 8-byte big-endian words of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each masked to the set's `LOG2Q`
 bits and accepted below `q` (the spike's `expand`, PQP-0006's method), and stored once per chain and set by SSTORE2 by the release's deploy
-script (PQP-0120), its pointer in the release's environment, read by every pool token of that set. **The token checks
+script (PQP-0120), its pointer in the release's environment, read by every pool token of that set. **The slot** (clarification 2026-12-06, from the L2 plan): the pointer is the env dependency `deps[ENV_PQZ_POOL_SINK]`, index 1, after
+`ENV_PQZ_VERIFIER` (index 0). The PQZ kinds' `validateEnv` accepts one dependency (a release that builds no pool, or
+whose set has none) or two; the token's own check below is what refuses a missing or wrong pointer. The PQZ
+kinds use two dependencies, under the cap; the cap's move to 5 is the Zether pool's (ZAP-0009, owner 2026-12-06). **The token checks
 the pointer** (review R2-A-1, controller call 57): `initialize` expands the key from the seed with its own `chainUid`
 and `PqzSet.NAME` and compares `keccak256` of the expansion with `keccak256` of the pointer's data (the SSTORE2 code
 past its leading zero byte); a pointer with no code or with other bytes reverts `PoolSinkKeyMismatch()`, so no pool
@@ -353,6 +397,12 @@ statement as two field words `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`.
 | association (`CHAIN_DERIVED`) | — | a second depth-32 tree of `H_5(label)` at index `depositNo`, `assocRoots[30]`, `assocEpoch`; where `poolAssocStep() = 1` a frontier (deposits land in `depositNo` order; PQP-0007's insert, the op's `APPEND` mode and the rule that only the entries at the set bits of the tree's next index are current), where 2 (its path hashed by the op's `PATH` mode with every sibling read from storage, PQP-0007) every node on an inserted leaf's path **level 0 (the leaf) included** (two slots each, keyed by level and index): one rule `nodeAt(h, i)` = the stored node, or the empty subtree `z_h` when unwritten, for inserts and exclusions alike (Codex ALL-11: two adjacent deposits completing out of order need the first one's leaf as the second's level-0 sibling), since step 2s land in any order; where 1 the leaves are derivable from the deposit records (inserted iff admitted and not excluded) | step 1 (1) or step 2 (2), public deposit, exclusion |
 | association (`NAMED_ASP`) | — | `aspRoots[30]`, `aspSeq` | `mtxPoolPostAspRoot` |
 | auditor link | `keccak256(nf)` | `linkCommit`, `feeL uint64`, `auditorEpoch uint32` (fixed at the withdraw / step A), `linked bool`, the link ciphertext's op blob pointer and the auditor's key version it is encrypted to (PQP-0036; Codex ALL-3, ALL-14: a state-only reader selects its key from the record) | a withdraw / step A with the link writes the commitment and the epoch; `mtxPoolLink` the rest |
+
+**The delivery's leaf index** (clarification 2026-12-06, from the L2 plan). `2^32 − 1` in a delivery record is never read as a marker
+on its own. A delivery with `depositNo ≠ 2^64 − 1` is a deposit's: its reader takes the leaf from the deposit record
+(`status` 1: in the sink, no leaf yet; `status` 2: `leafIndex`). For a hidden deposit that is always so, since step 2
+writes the deposit record and not the delivery record. A delivery with `depositNo = 2^64 − 1` is a withdraw's change,
+and its `leafIndex` is the leaf, `2^32 − 1` included (the tree's last leaf, PQP-0007). No other marker is needed.
 
 **Accounting** (Codex ALL-18). Amounts are in shielded units; a public move is that amount `· shieldScale` public units
 (`d`, `amount`, `fee`, `feeB`, `feeL`, a ragequit's `v`). `totalShielded` per transition: step 1 as op 1
@@ -580,8 +630,10 @@ Codex ALL-6); a free slot for the change (PQP-0007, `TreeFull()`);
 `root` known
 (`UnknownRoot()`); under `CHAIN_DERIVED` / `NAMED_ASP` `aspRoot` in the association window of the current epoch
 (`UnknownAspRoot()`), else zero (`PoolNotCanonical()`); the nullifier unspent (`NullifierSpent()`); on kinds 12 / 13
-the recipient passes `_regReceiver` (§6; no freeze check, review A-4); the statement (§7.3) and
-the proof; the delivery well formed. Effects: the nullifier record, the spend log entry (PQP-0009), the change leaf
+the recipient passes `_regReceiver` (§6; no freeze check, review A-4); the delivery well formed (PQP-0081, `DeliveryMalformed()`); the statement (§7.3) and
+the proof (clarification 2026-12-06, from the L2 plan: the delivery check ran after the proof; it now runs before the
+statement, as in PQP-0020 and PQP-0024, so a malformed delivery is refused before the verification is paid for;
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day). Effects: the nullifier record, the spend log entry (PQP-0009), the change leaf
 inserted (a zero change too, so a full withdraw looks like a partial one), `amount`
 public units to `recipient` and `fee` to `feeRecipient` out of `SHIELD_POOL` (as `mtxUnshield` pays its `recipient`),
 `totalShielded −= amount + fee`, the delivery. **With the link** (PQP-0036) **nothing is paid here** (Codex ALL-4: a
@@ -988,6 +1040,10 @@ feeB)`, `PoolStepB(nf, recipient, feeB)`, `PoolLinked(nf)`, `PoolFeeRedirected(n
 `PoolRagequit`, `PoolExcluded`, `PoolAspRoot(root, seq)`, `PoolDelivery(index,
 leafIndex)`; a hidden payout also emits op 1's `Credited`. Events are for indexing only: every read that matters is a
 view over state (PQP-0094).
+**The page bound** (clarification 2026-12-06, from the Zether L2 plan's question on ZAP-0066; one rule for both
+designs): a paged view with `count > 100` reverts `PageTooLarge(uint256 n)`, the factory's error and selector
+(`OpenFactory.MAX_PAGE`); it never clamps. A `from` at or past the end answers an empty page, and a page that crosses
+the end the records that exist.
 
 ### 6.7 Relay paths per entry
 
@@ -996,7 +1052,7 @@ view over state (PQP-0094).
 (`MtxNotBatchable`). An unsigned entry stays off the generic self-call so that no envelope signer is published beside an
 anonymous spend, and a bound `relayer` is `msg.sender`.
 
-| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | Node row |
+| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit/` class | Node row |
 |---|---|---|---|---|
 | step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-0021; the outer fee from the signer's public balance, 0 allowed), `auth` over `UAPqzPoolDepositHidden` (PQP-0109) | the direct overload, as op 1's | both overloads `SIGNED`, as op 1's | `ua_metatx`, `typed.rs` row `UAPqzPoolDepositHidden` (the node's round) |
 | step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | `PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)` | `call` |
@@ -1004,6 +1060,13 @@ anonymous spend, and a bound `relayer` is `msg.sender`.
 | `mtxPoolRagequit` | a direct call by anyone (`poolAuth` in its arguments) | no | `SIGNED` (`poolAuth`, the depositor) | `call` |
 | `mtxPoolDepositPublic`, `mtxPoolPostAspRoot` | a direct call by anyone, the signature in its arguments, its signed struct carrying `batch` and `nonce` (the UA ledger's nonce map); no envelope (controller call 61, review R2-X-4) | no | `SIGNED` (`poolAuth` / `auth`) | `call` |
 | `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-0034) | no | `BIT(5)`, error `MissingRole(uint8,bytes32)` as `freeze` | the router's `gov_router` row |
+
+**Which round moves the node's rows** (clarification 2026-12-06, from the L2 plan). The node's allow-lists equal
+`selector_audit/` in both directions (AGENTS.md "Node"; the tests of the node's `guard.rs` read its files). So the
+commit that moves `selector_audit/` or `typed_ops.json` adds the node rows those tests read: the `typed.rs`
+`TYPED` / `PLAIN` row and its `guard.rs` rule, as [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) puts the two
+`gov_router` rows in the router's release. "The node's round" in the table keeps the rest: the job kinds, the
+relayer's checks and the reads of NODE-JOB-0030 (PQP-0094).
 
 ## 9. The `OFFCHAIN` path (SPECIFIED)
 
@@ -1057,7 +1120,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | a withdraw's named struct beyond its 548 B (offsets, salt, every named field; the verdict apart) [computed, §10.1] | 512 public, 608 step A, 992 merged (with `out`'s heads) | +32,768; +38,912; +63,488 |
 | a ragequit's struct, `out` and `poolAuth` against `RQ_FIELDS` (its signature already counted; the verdict apart) [computed] | +1,011 | +64,704 |
 | step 2's struct (`PqzPoolNoteIn`, 260 B with selector and proof offsets) against `NOTE_IN_FIELDS` (no signature) [computed] | −3,309 | −211,776 |
-| a delivery (`kemCt` 1,600, `sealed` 133, `creatorMemo` 81, ABI) beyond the empty one [computed] | 1,856 | +118,784 |
+| a delivery (`kemCt` 1,600, `sealedNote` 133, `creatorMemo` 81, ABI) beyond the empty one [computed] | 1,856 | +118,784 |
 | openings `O_t ‖ O_a` (opening token, CTR-PQZ-0040), 1,632 B of ABI each [computed] | 3,264 | +208,896 |
 | a filled verdict with a single-key `mldsa65` verifier signature (`OFFCHAIN`); a versioned flat `msig` of `k` members `32 + 3,520·k` [computed] | +3,328 | +212,992 |
 | an association path (`A1`) | 15,696 of proof [measured, (b) − (a)] | +1.00 M |
@@ -1218,8 +1281,8 @@ the SDK admits that hidden payout (the SDK file's §10).
   release's environment, checks it against the expansion (PQP-0005, under 1 M regular [estimate]) and must fit the chain's
   block, measured in the build.
 
-Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference.json`,
-`sdk_gas.json` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
+Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference/`,
+`sdk_gas/` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
 
 ### 10.1 After the Merkle hash op, lazy frontier writes and the packed wire form (SPECIFIED; figures [estimate] until the build measures)
 
@@ -1450,8 +1513,11 @@ wallet's default (both families on, the user may switch one off; a group UA none
 for both families.
 
 <a id="PQP-0081"></a>**PQP-0081 — The delivery record** (the PQZ anonymity spec's own plaintext and layout, ZAP-0054's KDF).
-`struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealed; bytes creatorMemo; }`: all empty, or `kemScheme ==
-1`, `|kemCt| = 1,600`, `|sealed| = 133`, `|creatorMemo| = 81` (`DeliveryMalformed()`). The payer encapsulates to the
+(**the third member is `sealedNote`**, renamed 2026-12-06 from `sealed`, a reserved word of Solidity that solc 0.8.38
+refuses as an identifier; one name in every layer: the type string `D` of PQP-0109, the Solidity member, the ABI
+component, the node's JSON field and the vectors; controller call, the owner may override)
+`struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }`: all empty, or `kemScheme ==
+1`, `|kemCt| = 1,600`, `|sealedNote| = 133`, `|creatorMemo| = 81` (`DeliveryMalformed()`). The payer encapsulates to the
 recipient's family-2 key (`kemSecret`), takes `deliveryKey(2, kemSecret, chainUid, token, leaf)` with **the pqz-pool
 leaf encoding = the record's anchor** (8 × `be8`, 64 B), and ZAP-0054's AAD (`u8(2) ‖ chainUid ‖ token ‖ anchor`), and
 seals
@@ -1507,7 +1573,7 @@ budget of the trees and records, and the family's gas or fee rows; a limit it ca
 <a id="PQP-0109"></a>**PQP-0109 — The type strings.** Each struct of §6 is hashed by EIP-712 in the token's domain (§6):
 its type string lists the struct's fields in declaration order, followed by every referenced type sorted by name; the
 token pins each typehash (`*TypehashIsPinned`), and every client takes these strings from here and the vectors
-(PQP-0119), never its own. `D` = `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)`, `G` =
+(PQP-0119), never its own. `D` = `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)`, `G` =
 `PqzPoolDigest(uint256 w0,uint256 w1)`, appended in that order where referenced:
 
 | Struct | Role | Type string |

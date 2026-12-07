@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {NormalToken} from "../../src/metatx/NormalToken.sol";
 
 import {Test, Vm} from "forge-std/Test.sol";
@@ -127,8 +128,25 @@ contract ZetherDeployTest is Test {
         // a token from the deployed catalogue, on the deployed verifier
         IFactoryToken.TokenConfig memory c;
         (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
-        c.conf =
-            IFactoryToken.ConfidentialConfig("", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 1,
+            maxShielded: 1 << 40,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         NormalZetherToken t =
             NormalZetherToken(f.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "z"));
         assertEq(address(t.verifier()), tv);
@@ -213,9 +231,25 @@ contract ZetherDeployTest is Test {
             assertTrue(IUARegistry(vm.parseJsonAddress(json, ".ua_registry")).kindEnabled(UAKinds.ZETHER_BLS12381));
             IFactoryToken.TokenConfig memory c;
             (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 1,
+                maxShielded: 1 << 40,
+                confidentialFee: 0,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: bytes32(0),
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
             assertTrue(f.isRegisteredToken(f.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "z")));
         }
     }
@@ -280,7 +314,7 @@ contract ZetherDeployTest is Test {
             // C5-1: regular + state gas against the budget of the deploy gate (NET-EVM-0006): runtime x 1,530 + 2^24
             assertLe(
                 txGas + uint256(int256(vg.gasStateUsed)),
-                vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedZetherToken") * 1530 + TX_GAS_CAP,
+                sizeBaseline("WrappedZetherToken") * 1530 + TX_GAS_CAP,
                 "regular + state gas fits the deploy gate's budget"
             );
         }

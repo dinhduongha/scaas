@@ -870,7 +870,8 @@ test("portable record purposes follow the contract", async () => {
   const kinds = sol("UAKinds.sol");
   const body = core.slice(core.indexOf("function _portablePurpose")).split("revert")[0];
   const names = [...body.matchAll(/UAKinds\.(PURPOSE_[A-Z0-9_]+)/g)].map((m) => m[1]);
-  assert.equal(names.length, 5, names.join());
+  // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 5 -> 6, PURPOSE_PAYMENT_KEM
+  assert.equal(names.length, 6, names.join());
   const tag = (n) =>
     hex(keccak_256(new TextEncoder().encode(kinds.match(new RegExp(`constant ${n} = keccak256\\("([^"]+)"\\)`))[1])));
   const theirs = names

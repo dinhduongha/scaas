@@ -1,0 +1,4 @@
+# parts mutants (name | outcome | commit | test | first failure line)
+regular-fit-skipped | killed | ea0eff02e | { python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log || { echo 'FAIL: sdk_gas check --seen'; exit 1; }; } | FAIL: sdk_gas check --seen
+part-slope-dropped | killed | ea0eff02e | ${CAPPED:-../../scripts/capped} forge test --match-path test/gas/SdkGasOrder.t.sol --match-test test_sdkGas_order_dex | [FAIL: dex_mtxCancelOrders_fresh_dex_regular: 244491 != 10947] test_sdkGas_order_dex() (gas: 5183469)
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

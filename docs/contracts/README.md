@@ -225,7 +225,7 @@ with the local toolchain versions; `contract-evm` runs the whole forge suite at 
 | EVM profiles | every profile is `amsterdam` ([NET-EVM-0006](../networks/evm.md#NET-EVM-0006), owner 2026-10-21): `scaas-testnet` (the SCaaS testnet, [NET-EVM-0002](../networks/evm.md#NET-EVM-0002)), `zether`, `gnosis`, `celo`, `bsc`, `polygon`, `base`; test chains run anvil `--hardfork amsterdam --gas-limit 200000000 --code-size-limit 65536` (`scripts/e2e-zether.sh`: 131072, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)) |
 | Invariant runs | `[invariant] runs = 64, depth = 32, fail_on_revert = true` |
 | Storage layout | `extra_output = ["storageLayout"]`; the v2 layout is pinned by `test_storageLayoutIsPinned` against committed JSON |
-| Size | CI runs `scripts/size_gate.py` ([CTR-TOK-0024](token-wrappers.md#CTR-TOK-0024)): token implementations ≤ 20,480 B, other contracts ≤ 24,576 B (EIP-170), init code ≤ 49,152 B (EIP-3860); a contract in `size-baseline.json` may not exceed its recorded size; above every limit and row the ceiling of [CTR-GOV-0019](../decisions/CTR-GOV-0019.md), 131,072 B runtime and 262,144 B init, and the contracts above 65,536 B are a pinned list, `_above64KiB` (today `WrappedPqzToken`), an error when it differs in either direction |
+| Size | CI runs `scripts/size_gate.py` ([CTR-TOK-0024](token-wrappers.md#CTR-TOK-0024)): token implementations ≤ 20,480 B, other contracts ≤ 24,576 B (EIP-170), init code ≤ 49,152 B (EIP-3860); a contract in `size-baseline/` may not exceed its recorded size; above every limit and row the ceiling of [CTR-GOV-0019](../decisions/CTR-GOV-0019.md), 131,072 B runtime and 262,144 B init, and the contracts above 65,536 B are a pinned list, `_above64KiB` (today `WrappedPqzToken`), an error when it differs in either direction |
 | EIP-1153 | `TLOAD`/`TSTORE` is a prerequisite of every token (transient reentrancy guard); a chain without it cannot hold an eligible token |
 
 <a id="deploy"></a>Deploy (EVM): `script/Deploy.s.sol` (forge script; env `PRIVATE_KEY` = deployer and default registrar,
@@ -321,7 +321,7 @@ transfer reads no governance slot (CTR-GOV-0011, pinned on every kind).
 |---|---|
 | `GovernanceBase` | abstract, inherited by every governed contract: the `IGovernance` ABI as one-line wrappers, the masks per kind (`_validBits`, `_roleBits`, `_contractOnlyBits`, `_scalarBits`, `_scopeBits`), `_govSubject()`, the immutable `GOV_ROUTER`; `use(bit, holder, scalar)` (`GovernanceUse`) guards every power |
 | `GovernanceLib` | external library, DELEGATECALL, one body: `init`, `grantRole`, `setGrant`, `cancelGrant`, `revokeRole`, `renounceRole`, `disableFeature`, the ownership entries, `useLimited`, rescue; storage `erc7201:scaas.governance` |
-| `GovernanceRouter` | one per chain and UA registry, CREATE2 (the PQZ e2e stack's own registry has its own), no owner, no state, holds nothing: its ops are typed `mtx<Op>` entries (since the ua/mtx merge one per operation, signed by any registered UA kind or a native signer), fee mode `NONE`, relayable at fee 0; no generic path (`mtxSelectors()` empty); two more SPECIFIED, the pool tokens' exclusions `mtxPqzPoolExclude` and `mtxZetherPoolExclude` ([CTR-GOV-0034](../decisions/CTR-GOV-0034.md)) |
+| `GovernanceRouter` | one per chain and UA registry, CREATE2 (the PQZ e2e stack's own registry has its own), no owner, no state, holds nothing: its ops are typed `mtx<Op>` entries (since the ua/mtx merge one per operation, signed by any registered UA kind or a native signer), fee mode `NONE`, relayable at fee 0; no generic path (`mtxSelectors()` empty); among them the pool tokens' exclusions `mtxPqzPoolExclude` and `mtxZetherPoolExclude` (BUILT on the router, UNAUDITED; the tokens' `poolExclude` they forward to is SPECIFIED; [CTR-GOV-0034](../decisions/CTR-GOV-0034.md)) |
 | `UARegistry` | verifies a UA's authorization for the router (`requireAuthorized`, `PURPOSE_METATX`): a PQ key, an `msig` up to its accepted threshold, every registered kind |
 
 ```mermaid
@@ -338,7 +338,7 @@ flowchart LR
 A native caller is its own subject (`_govSubject()` is its padded address, arithmetic only). A call from `GOV_ROUTER`
 takes the subject the router authenticated, and only while that call is live (0 otherwise, refused). No signature is
 verified in the governed contract, and no governance operation is on a governed contract's `mtx*` or `ua*` allow-list
-(the relay rule; `test/vectors/selector_audit.json` classifies every non-view entry). Who controls a power changes only
+(the relay rule; `test/vectors/selector_audit/` classifies every non-view entry). Who controls a power changes only
 by the governed contract's own rule: the admin grants or revokes, and the admin role moves by `transferAdmin` and
 `acceptAdmin`, both signed by the UA through the router when it is no native account. The node relays the router's
 rows as contract kind `gov_router`, config `governance_routers` ([NODE-JOB-0019](../node/job-api.md#NODE-JOB-0019)).

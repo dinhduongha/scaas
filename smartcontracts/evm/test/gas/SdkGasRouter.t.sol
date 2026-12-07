@@ -18,8 +18,11 @@ import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {SdkGasRouterFix} from "./SdkGasFixtures.sol";
+import {SdkGasMetered} from "./SdkGasMeter.sol";
 import {MockWallet} from "../ua/UARegistryBase.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
+import {PqzPoolDigest} from "../../src/pqz/pool/PqzPoolTypes.sol";
+import {PoolExcludeGasStub} from "../governance/PoolExcludeStub.sol";
 
 /// The `gov_router` domain kind's base rows (owner 2026-11-19, part 3b): each router entry signed for its target, on the
 /// router of `GovRouterFixture` (its targets clones of the real kinds, this test their factory), the variant the target's
@@ -590,5 +593,85 @@ contract SdkGasRouterHybridTest is SdkGasRouterBase {
             t,
             abi.encode(uint256(500), u)
         );
+    }
+}
+
+/// CTR-GOV-0034: the two pool exclusions (variant `stub`) on a stub that records its arguments as one word
+/// (`PoolExcludeGasStub`): the router's pipeline and the holder's signature, a 32-digest `path` and the 32 `siblings`, a
+/// floor of the relayed exclusion and never a quote for it (no token's exclusion is in the figure). The relayed exclusion on a
+/// real token replaces each row old (stub) -> new where the token exists (the PQZ pool's gas task; the Zether pool's).
+contract SdkGasRouterPoolTest is SdkGasRouterBase, SdkGasMetered {
+    function _grStub() internal returns (address t) {
+        t = address(new PoolExcludeGasStub());
+        grT = t;
+    }
+
+    /// The rows of one exclusion: the call carries a 32-member array (2 KiB of digests, 1 KiB of siblings), so its transaction
+    /// sits on EIP-7976's calldata floor and is measured inside the transaction (`SdkGasMetered`): a fresh lane and a used one
+    /// (native `eoa`), or the derived signer's row (`_grUaRun`).
+    function _grPoolRow(string memory entry, function(address, uint256) internal view returns (bytes memory) build)
+        internal
+    {
+        grWho = eoa;
+        address r = address(router);
+        uint256 s = vm.snapshotState();
+        if (sgUaRun) {
+            _measureMetered(_k("gov_router", entry, "ua", "stub"), r, build(r, 0));
+            vm.revertToState(s);
+            return;
+        }
+        _measureMetered(_k("gov_router", entry, "fresh", "stub"), r, build(r, 0));
+        vm.revertToState(s);
+        _setNonce(r, eoa, SG_LANE, 1);
+        _measureMetered(_k("gov_router", entry, "used", "stub"), r, build(r, 1));
+        vm.revertToState(s);
+    }
+
+    function _grPqzExclude(address, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory e = _grE(nonce);
+        PqzPoolDigest[] memory path = new PqzPoolDigest[](32);
+        bytes32[] memory h = new bytes32[](32);
+        for (uint256 i; i < 32; ++i) {
+            path[i] = PqzPoolDigest(
+                uint256(keccak256(abi.encode("w0", i))) >> 4, uint256(keccak256(abi.encode("w1", i))) >> 4
+            );
+            h[i] = keccak256(abi.encode(T.PQZ_POOL_DIGEST_TYPEHASH, path[i].w0, path[i].w1));
+        }
+        (uint64 dn, bytes32 ref, bytes32 u) = (uint64(nonce + 1), bytes32(uint256(0x5EF)), EnvKit.codeUidOf(grT));
+        bytes32 d = _grD(T.UA_PQZ_POOL_EXCLUDE, grT, abi.encode(dn, ref, keccak256(abi.encodePacked(h)), u), e);
+        return abi.encodeCall(router.mtxPqzPoolExclude, (e, grT, dn, ref, path, u, _auth(grWho, d)));
+    }
+
+    function _grZetherExclude(address, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory e = _grE(nonce);
+        bytes32[32] memory sib;
+        for (uint256 i; i < 32; ++i) {
+            sib[i] = keccak256(abi.encode("sibling", i));
+        }
+        (bytes32 label, bytes32 ref, bytes32 u) =
+            (keccak256(abi.encode("label", nonce)), bytes32(uint256(0x5EF)), EnvKit.codeUidOf(grT));
+        bytes32 d = _grD(T.UA_ZETHER_POOL_EXCLUDE, grT, abi.encode(label, ref, keccak256(abi.encodePacked(sib)), u), e);
+        return abi.encodeCall(router.mtxZetherPoolExclude, (e, grT, label, ref, sib, u, _auth(grWho, d)));
+    }
+
+    function test_gas_mtxPqzPoolExclude_routerAndStub() public {
+        _grStub();
+        _grPoolRow("mtxPqzPoolExclude", _grPqzExclude);
+    }
+
+    function test_gas_mtxZetherPoolExclude_routerAndStub() public {
+        _grStub();
+        _grPoolRow("mtxZetherPoolExclude", _grZetherExclude);
+    }
+
+    /// G2: the same rows by a derived identity (`_grUaRun`).
+    function test_gas_mtxPqzPoolExclude_routerAndStub_ua() public {
+        _grUaRun();
+        test_gas_mtxPqzPoolExclude_routerAndStub();
+    }
+
+    function test_gas_mtxZetherPoolExclude_routerAndStub_ua() public {
+        _grUaRun();
+        test_gas_mtxZetherPoolExclude_routerAndStub();
     }
 }

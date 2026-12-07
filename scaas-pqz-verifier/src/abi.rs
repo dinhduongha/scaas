@@ -133,11 +133,41 @@ alloy::sol! {
     }
 
     #[derive(Debug)]
+    struct InnerSig {
+        uint16 index;
+        bytes sig;
+    }
+
+    #[derive(Debug)]
+    struct MemberSig {
+        uint16 index;
+        InnerSig[] members;
+        bytes sig;
+    }
+
+    #[derive(Debug)]
+    struct UASig {
+        bytes keyData;
+        bytes signature;
+        MemberSig[] members;
+    }
+
+    /// ZAP-0054: a payment KEM entry of `UAAttrs` (`registrationOf` returns the list empty in every case)
+    #[derive(Debug)]
+    struct UAPaymentKemAttr {
+        uint8 family;
+        uint64 version;
+        KemKey kem;
+        UASig sig;
+    }
+
+    #[derive(Debug)]
     struct UAAttrs {
         bytes pqzKey;
         bytes32 pqzPopHash;
         KemKey kem;
         bytes32 kemPkHash;
+        UAPaymentKemAttr[] paymentKems;
     }
 
     interface IPqzToken {

@@ -392,7 +392,7 @@ hidden PQZ-account payout, `bundle`: `scope` (`u8`: 1 `registry`, 2 `offchain-sh
 `version` (`u64`), `pqzKey` (the set's key length) and `openKem` (1,601 B on an opening scope, absent otherwise). A
 resend (PQP-0039): `chainUid`, `token`, `depositNo` (`u64`, `2^64 − 1` for a record not written by a deposit),
 `leafIndex` (`u32`, `2^32 − 1` while a hidden deposit is still in the sink, as the delivery record's `uint32`; review R2-4), `kemVersion` (`u64`, the request's),
-`kemCt` (1,600 B), `sealed` (133 B). A published request (ZAP-0054) read from the registry as storage words at the pinned
+`kemCt` (1,600 B), `sealedNote` (133 B). A published request (ZAP-0054) read from the registry as storage words at the pinned
 layout (review R3-C-2): the payer builds the request form above with `chainUid` the word of the registry it read,
 `token` the one it asked, the record's `kemVersion`, `k`, `a_k` and that version's key (`bundle` absent), and runs the
 same checks (`a_k` words `< q`, `kemPk` against the stored `kemPkHash`); the chain-word and token check is the built

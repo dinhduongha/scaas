@@ -1131,12 +1131,12 @@ func TestRegistrationHashCommitWhenOverLimit(t *testing.T) {
 	x, no := input("n2560-kmax16384", 20480), false
 	x.KemCommit = &no
 	full, fill, err := RegistrationArgs(x)
-	if err != nil || fill != nil || full.CalldataLength() != 262_116 {
+	if err != nil || fill != nil || full.CalldataLength() != 262_180 {
 		t.Fatal(err, fill, full.CalldataLength())
 	}
 	x.KemCommit = nil
 	auto, fill, err := RegistrationArgs(x)
-	if err != nil || fill == nil || auto.CalldataLength() != 260_548 || fill.CalldataLength() != 2020 {
+	if err != nil || fill == nil || auto.CalldataLength() != 260_612 || fill.CalldataLength() != 2020 {
 		t.Fatal(err, fill)
 	}
 	id, _ := UAOf(0x0131, x.KeyData)
@@ -1159,11 +1159,11 @@ func TestRegistrationArgsTypedKeys(t *testing.T) {
 		size := 0
 		switch kind(v["kind"]) {
 		case 0x0100:
-			entry, size = "registerWebAuthn", 580
+			entry, size = "registerWebAuthn", 644
 		case 0x0110, 0x0112:
-			entry, size = "registerMuSig2", 1124
+			entry, size = "registerMuSig2", 1188
 		case 0x0111, 0x0113:
-			entry, size = "registerFrost", 2308
+			entry, size = "registerFrost", 2372
 		default:
 			continue
 		}
@@ -1171,6 +1171,14 @@ func TestRegistrationArgsTypedKeys(t *testing.T) {
 		a, _, err := RegistrationArgs(RegistrationInput{Kind: kind(v["kind"]), KeyData: d, Pop: make([]byte, 32)})
 		if err != nil || a.Entry != entry || a.CalldataLength() != size {
 			t.Fatal(v["name"], err, a.CalldataLength())
+		}
+		if entry == "registerWebAuthn" { // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+			ms := []MemberSig{{Index: 2, Members: []InnerSig{{Index: 3, Sig: Hex{0x66}}}, Sig: Hex{0x77}}}
+			kem := KemKey{Scheme: 1, MlkemEk: Hex{0x11, 0x22}, X25519: make(Hex, 32)}
+			a.Attrs.PaymentKems = []UAPaymentKemAttr{{1, 7, kem, NewUASig([]byte{0x33}, []byte{0x44, 0x55}, ms)}}
+			if a.CalldataLength() != 1604 {
+				t.Fatal("paymentKems", a.CalldataLength())
+			}
 		}
 		var packed []byte
 		switch key := a.Key.(type) {
@@ -1611,7 +1619,7 @@ func TestBlsMulti(t *testing.T) {
 		}
 		sameJSON(t, name, args, row["args"])
 		m := len(args.Key.(*BlsMultiKey).Members)
-		if args.CalldataLength() != 4+128+96+288+32+384*m+288+160+32 { // empty attrs, a 128-byte pop, no pqzPop
+		if args.CalldataLength() != 4+128+96+288+32+384*m+352+160+32 { // empty attrs, a 128-byte pop, no pqzPop
 			t.Fatal(name, args.CalldataLength())
 		}
 	}

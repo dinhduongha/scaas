@@ -233,3 +233,94 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
     let bad_y = json!({"curve": "bls12381", "Y": "0x".to_string() + &"11".repeat(64), "amount": 1});
     assert!(zether_prover::api::call("shieldCalldata", &bad_y.to_string()).is_err());
 }
+
+/// ZAP-0079: the pool rows this crate generates (`smartcontracts/vectors/zether-pool/`: `derive.json` with `poolId`,
+/// `H_pool` and labels; `transfer_pool.json`, the transfer under both pool opTags) equal a fresh regeneration, and each
+/// pool transfer verifies under its pool decoder and is refused by the plain one.
+#[test]
+fn committed_pool_vectors_are_current_and_verify() {
+    use zether_prover::bulletproofs::Gens;
+    use zether_prover::curve::Bls12381;
+    use zether_prover::zether::{
+        verify_transfer_multi, MultiTransferProof, MultiTransferStatement,
+    };
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether-pool"
+    );
+    let mut n = 0;
+    for (name, v) in zether_prover::vectors::pool() {
+        let on_disk: Value = serde_json::from_str(
+            &std::fs::read_to_string(format!("{dir}/{name}")).unwrap_or_else(|_| {
+                panic!("{name} missing: run `cargo run --bin zether-cli pool-vectors ../../smartcontracts/vectors/zether-pool`")
+            }),
+        )
+        .unwrap();
+        assert_eq!(on_disk, v, "{name} drifted: run `zether-cli pool-vectors`");
+        for row in v["transfers"].as_array().into_iter().flatten() {
+            let h = |k: &str| hex::decode(&row[k].as_str().unwrap()[2..]).unwrap();
+            let st = MultiTransferStatement::<Bls12381>::decode_pool(&h("statement")).unwrap();
+            let p = MultiTransferProof::<Bls12381>::decode(&h("proof"), 1).unwrap();
+            verify_transfer_multi(&Gens::<Bls12381>::new(), &st, &p).unwrap();
+            assert!(MultiTransferStatement::<Bls12381>::decode(&h("statement")).is_err());
+            n += 1;
+        }
+    }
+    assert_eq!(n, 2);
+}
+
+/// Review Z-18 (Codex X-6): no number in the pool rows this crate writes is above JavaScript's safe integer (2^53 − 1);
+/// a larger value (a label's nonce up to `u64::MAX`) is a decimal string, so a `clientkeys` reader parses it exactly.
+#[test]
+fn pool_vectors_numbers_are_js_safe() {
+    fn walk(v: &Value, at: &str) {
+        match v {
+            Value::Number(n) => assert!(
+                n.as_u64().is_some_and(|x| x < 1 << 53),
+                "{at}: {n} is not a JS-safe integer; write it as a decimal string"
+            ),
+            Value::Array(a) => a
+                .iter()
+                .enumerate()
+                .for_each(|(i, x)| walk(x, &format!("{at}[{i}]"))),
+            Value::Object(m) => m.iter().for_each(|(k, x)| walk(x, &format!("{at}.{k}"))),
+            _ => {}
+        }
+    }
+    for (name, v) in zether_prover::vectors::pool() {
+        walk(&v, &name);
+    }
+}
+
+/// Review CX3 X-1 (Codex round 3): `zether-cli pool-vectors` writes a regular file or nothing at each name, never
+/// through a link (a benign link to a scratch file here); the link's target stays unchanged.
+#[cfg(unix)]
+#[test]
+fn pool_vectors_refuse_a_linked_output() {
+    // a fresh directory of its own (create_dir fails on an existing name), the only one removed (review CX4 A-2)
+    let t = (0..)
+        .map(|i| {
+            std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pool-vectors-link-{i}"))
+        })
+        .find(|t| match std::fs::create_dir(t) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(e) => panic!("{e}"),
+        })
+        .unwrap();
+    std::fs::write(t.join("elsewhere.json"), b"{}").unwrap();
+    std::os::unix::fs::symlink(t.join("elsewhere.json"), t.join("derive.json")).unwrap();
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_zether-cli"))
+        .arg("pool-vectors")
+        .arg(&t)
+        .output()
+        .expect("zether-cli runs");
+    assert!(!o.status.success(), "wrote through a linked output");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("NOT_A_FILE"));
+    assert_eq!(
+        std::fs::read(t.join("elsewhere.json")).unwrap(),
+        b"{}",
+        "the link's target changed"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
+}

@@ -325,7 +325,7 @@ _check(o, buf, proof, authSig, pqzVerdict, pqzVerdictSig):
 - **One transaction, nothing stored:** no book, no record, no epoch machinery beyond one counter, no ordering, no orphan, no second
   payer. A failed op reverts the event with it.
 - The library entry points (`PqzTransferLib.transfer` / `transferMulti`, `PqzBurnLib`) gain the two parameters; `mtxSelectors()`,
-  `selector_audit.json` and the node rows move.
+  `selector_audit/` and the node rows move.
 
 ### 5.4 Disclosure (`verifyTransferAmount`)
 
@@ -485,7 +485,7 @@ verdicts it is given or fetches, it never signs one. The guarantees below are th
 | Fetching (optional) | an OFFCHAIN job without `pqz_verdict` is sent to the operator's configured verifier endpoints (`[pqz_verifier] endpoints`, in order); the response is decoded with the existing bounded `UASig` decoder (two levels, 16 slots), a size limit and a timeout; none answers ⇒ refused `PQZ_VERDICT_MISSING`, zero sends |
 | Pre-checks | `pqzVerifyConfig()`: mode, verifier, epoch, revoked; `pqzVerifierEpoch` equal; `validUntil` beyond the expected inclusion plus the operator's margin; simulation of the whole entry (the signature, the shape, the hashes) |
 | Health signal (C8, Fable P2-7) | the indexer keeps per OFFCHAIN token `pqzLastVerdictAt` (the last `PqzVerified`), the current epoch and revoked state, and the probed health of the configured endpoints; exposed in the token feed. With `[pqz_verifier] refuse_shield_when_unserved = true` (off by default) the node refuses shield and wrap-shield jobs into a token whose verifier is revoked or unreachable, `PQZ_VERIFIER_UNREACHABLE`, so no relayer of that node adds value to a pool nobody serves; the same rule for every consumer |
-| `typed.rs`, `guard.rs` | the twelve entries' rows with the two parameters, the seven-argument view, the three stubs per kind, three router rows; equality both directions with `mtxSelectors()` and `selector_audit.json` |
+| `typed.rs`, `guard.rs` | the twelve entries' rows with the two parameters, the seven-argument view, the three stubs per kind, three router rows; equality both directions with `mtxSelectors()` and `selector_audit/` |
 | Errors | named decode of `PqzVerdictMismatch(field)`, `PqzVerdictRejected`, `PqzVerifierRevoked`, `PqzVerifierChanged`, `PqzVerifierFixed`, `PqzVerifierNotReady`, `PqzVerifierPending`, `PqzVerifierSame`, `PqzVerifierUnregistered`, `PqzVerifierKind`, `PqzVerdictRequired`, `PqzVerifyModeInvalid`, `PqzVerifyConfigInvalid`: refusals, never `dead` while a transaction may land; an epoch change makes the node re-fetch once |
 | Indexer, feeds | `PqzVerified` joined to the op's `ConfidentialTransfer*` / `Unshielded` by transaction, with the transaction position (for the audit replay, Codex #10); `PqzVerifierProposed` an **alert** with `eta`; `…Set`, `…Cancelled`, `…Revoked` (an alert) |
 | Mesh | unchanged: PQZ ops are never on the mesh (CTR-PQZ-0015) |
@@ -513,7 +513,7 @@ module (C7). The repository ships a reference implementation (`scaas-pqz-verifie
 | App, wallets | show the mode, the verifier, fixed or transferable, its epoch, a pending transfer with `eta`, a revocation, and AV-1's sentences with the maximum loss before a shield into an OFFCHAIN token; ask the verifier whether a payee key is usable before a send |
 | new `smartcontracts/vectors/pqz/verdict.json` | `PqzVerdict` digests in the token domain; `statementHash` / `proofHash` of the existing `pqz/statement_*.json` rows; written by a forge test, read by `clientkeys`, `ua-rs`, the node, `scaas-pqz-verifier` |
 | `smartcontracts/vectors/typed/typed_ops.json` | the three router rows |
-| `smartcontracts/evm/test/vectors/selector_audit.json` | the twelve entries' new selectors, the view, the stubs, per kind 4, 5, 12, 13 |
+| `smartcontracts/evm/test/vectors/selector_audit/` | the twelve entries' new selectors, the view, the stubs, per kind 4, 5, 12, 13 |
 | Unchanged | every statement, proof, `R_REG`, `portable.json` and every Zether vector |
 
 ## 12. Open questions
@@ -608,7 +608,7 @@ a body is replaced. Heavy runs through `scripts/capped`, foreground.
 | Task | Content | Depends on | Estimate (agent-days) |
 |---|---|---|---|
 | T44 | Core: `ConfidentialConfig` fields and `TokenConfig` ripple; `PqzLayer` constructor and `_init` (zero dep), `PqzStateLib.init` (OFFCHAIN init, the auditor rule); `PqzCore._check` OFFCHAIN branch, `_keyPtr` / `_creditKey`; the verifier storage, shape, transfer, revocation bodies; events, errors; `PqzVerdict` typehash pin, `PURPOSE_PQZ_VERDICT`; `script/pqz/e2e.py` zero-dep form | T57 | 2 |
-| T45 | Entries: the two parameters on the proof-carrying entries of 4, 5, 12, 13 (twelve on 5, 13; ten on 4, 12) (the struct fallback if the stack needs it); the seven-argument `verifyTransferAmount` and `PqzVerdictRequired`; the three stubs, `pqzVerifyConfig()`, the three router ops; `mtxSelectors()`, `selector_audit.json`; layout and gas pins old → new; **kind 13 measured first**, stop rule and levers (§9), then every kind; the four sets; the tests of §15 | T44 | 2.5 |
+| T45 | Entries: the two parameters on the proof-carrying entries of 4, 5, 12, 13 (twelve on 5, 13; ten on 4, 12) (the struct fallback if the stack needs it); the seven-argument `verifyTransferAmount` and `PqzVerdictRequired`; the three stubs, `pqzVerifyConfig()`, the three router ops; `mtxSelectors()`, `selector_audit/`; layout and gas pins old → new; **kind 13 measured first**, stop rule and levers (§9), then every kind; the four sets; the tests of §15 | T44 | 2.5 |
 | T46 | Vectors and clients: `pqz/verdict.json`, `typed_ops.json` rows, `clientkeys` builders and digests, `ua-rs` and wrappers, the creation fields in the wizard and clients; generators re-run, `git diff --exit-code` | T45 | 1 |
 | T47 | Node: the `pqz_verdict` sub-object, rebuilding `PqzVerdict`, fetching with bounds, pre-checks, rows, errors, indexer joins and alerts, the health signal and the opt-in shield refusal, operator-note draft; `CAPPED_MEM=6G` whole suite alone, clippy, e2e on anvil in both modes | T46 | 1.5 |
 | T48 | `scaas-pqz-verifier`: the reference PQZ verifier (off-chain) (separate crate and binary, its own keystore config, bounded request, `pqz-ffi` verdict, statement rebuild from state, §6's key checks and cache, set binding, probe); tests with tampered statements, keys without stored proofs, oversized and deep bodies | T45; beside T46–T47 | 1 |

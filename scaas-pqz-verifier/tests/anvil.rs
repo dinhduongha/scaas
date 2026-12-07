@@ -54,7 +54,14 @@ mod t {
         struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee;
             uint8 disclosureMode; uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA;
             bool pqzVerifierFixed; uint8 proofStore; uint64 verifierFee; uint64 verifierFeeMax;
-            bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-0037)
+            bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037)
+            PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off (all zero)
+        #[derive(Default)]
+        struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
+            bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
+        #[derive(Default)]
+        struct ZetherPoolConfig { uint8 mode; uint64[] denominations; uint8 ragequitMode; bool auditorLink; uint8 associationMode;
+            bytes32 aspUA; uint8 depositProofSystem; }
         #[derive(Default)]
         struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;
             bytes32 taxRecipient; }
@@ -76,7 +83,8 @@ mod t {
 
         struct KemKeyT { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
         function register(uint16 kind, bytes keyData, UAAttrsT attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
-        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttrT { uint8 family; uint64 version; KemKeyT kem; UASig sig; }
+        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; UAPaymentKemAttrT[] paymentKems; }
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function keyHashOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function registrationDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash, bytes32 pqzPopHash)
@@ -415,6 +423,7 @@ impl Holder {
                     pqzPopHash: ph,
                     kem: no_kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: sig.into(),
                 pqzPop: pop.into(),

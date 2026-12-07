@@ -83,7 +83,7 @@ proptest = "1"
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 # adapters::soroban tests: a fresh `fndsa512` signer for an msig slot of a kind the chain cannot verify (no vector row has one).
 # Kept on PQClean (not falcon-rs) as an independent cross-check: a second implementation signs fresh keys that the node's
-# falcon-rs pre-check (scaas-ua) and the contracts' Falcon verifiers check; its advisories are unmaintained-only, dev-only
+# falcon-rs pre-check (scaas-ua) and the contracts' Falcon verifiers check; its advisories are dev-only
 # (deny.toml); review by 2027-02-28
 pqcrypto-falcon = { version = "=0.4.1", default-features = false }
 pqcrypto-traits = { version = "=0.3.5", default-features = false }

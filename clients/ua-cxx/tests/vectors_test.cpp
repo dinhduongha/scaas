@@ -955,7 +955,7 @@ static void registration_args() {
             continue;
         json a = regArgs({{"kind", n}, {"keyData", v["keyData"]}, {"pop", hexOf("00", 32)}});
         CHECK(a["args"]["entry"] == entry, entry);
-        CHECK(a["calldataLength"] == (n == 0x0100 ? 580 : entry == "registerMuSig2" ? 1124 : 2308), entry);
+        CHECK(a["calldataLength"] == (n == 0x0100 ? 644 : entry == "registerMuSig2" ? 1188 : 2372), entry);
         ++typed;
     }
     CHECK(typed == 6, "typed key rows");
@@ -970,9 +970,9 @@ static void registration_args() {
               {"pop", hexOf("5a", 3309)}};
     json full = x;
     full["kemCommit"] = false;
-    CHECK(regArgs(full)["calldataLength"] == 262116, "full");
+    CHECK(regArgs(full)["calldataLength"] == 262180, "full");
     json aut = regArgs(x);
-    CHECK(aut["calldataLength"] == 260548 && aut["kemFillCalldataLength"] == 2020 && aut["kemFill"]["version"] == 0,
+    CHECK(aut["calldataLength"] == 260612 && aut["kemFillCalldataLength"] == 2020 && aut["kemFill"]["version"] == 0,
           "auto");
     for (auto &bad : std::vector<std::pair<std::string, std::string>>{
              {"not json", "UAArgument"},

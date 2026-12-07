@@ -1379,7 +1379,11 @@ fn member_sigs_json(m: &[MemberSig]) -> Value {
     Value::Array(m.iter().map(|s| serde_json::json!({ "index": s.index, "members": inner(&s.members), "sig": hx(&s.sig) })).collect())
 }
 fn attrs_json(a: &UAAttrs) -> Value {
-    serde_json::json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash) })
+    assert!(
+        a.payment_kems.is_empty(),
+        "a registration builds no payment KEM entry"
+    );
+    serde_json::json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash), "paymentKems": [] })
 }
 fn args_json(r: &RegisterArgs) -> Value {
     match r {
@@ -1613,9 +1617,9 @@ fn registration_hash_commit_when_over_limit() {
         ..x.clone()
     })
     .unwrap();
-    assert_eq!(full.args.calldata_len(), 262_116);
+    assert_eq!(full.args.calldata_len(), 262_180);
     let auto = registration_args(&x).unwrap();
-    assert_eq!(auto.args.calldata_len(), 260_548);
+    assert_eq!(auto.args.calldata_len(), 260_612);
     let fill = auto.kem_fill.expect("over the limit: the hash commit");
     assert_eq!(fill.calldata_len(), 2020);
     assert_eq!(fill.kem.kem_pk(), kem_pk);
@@ -1698,9 +1702,9 @@ fn registration_args_typed_keys() {
     for v in arr(&k, "valid") {
         let kind = num(&v["kind"]) as u16;
         let (entry, len) = match kind {
-            0x0100 => ("registerWebAuthn", 580),
-            0x0110 | 0x0112 => ("registerMuSig2", 1124),
-            0x0111 | 0x0113 => ("registerFrost", 2308),
+            0x0100 => ("registerWebAuthn", 644),
+            0x0110 | 0x0112 => ("registerMuSig2", 1188),
+            0x0111 | 0x0113 => ("registerFrost", 2372),
             _ => continue,
         };
         let d = bytes(&v["keyData"]);
@@ -1777,6 +1781,7 @@ fn attrs_of(r: &Value) -> UAAttrs {
         pqz_pop_hash: b32(&a["pqzPopHash"]),
         kem: kem_fields(&bytes(&a["kemPk"])),
         kem_pk_hash: [0; 32],
+        payment_kems: vec![],
     }
 }
 /// The registered keys: what a node reads from the registry.
@@ -3310,4 +3315,129 @@ fn bls_multi_registrations() {
             "{name}"
         );
     }
+}
+
+/// Review C-1: `payment_request.json`'s `UAPaymentKemRecord` rows (clientkeys', landed by forge `PaymentRequest.t.sol`):
+/// hashStruct, digest and message per family; another scheme and another length refused.
+#[test]
+fn payment_kem_record_rows() {
+    let v = load("payment_request.json");
+    assert_eq!(
+        v["kemRecordType"].as_str().unwrap(),
+        PAYMENT_KEM_RECORD_TYPE
+    );
+    assert_eq!(
+        b32(&v["kemRecordTypehash"]),
+        keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes())
+    );
+    let kind = v["signer"]["kind"].as_u64().unwrap() as u16;
+    let rows = v["kemRecords"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for r in rows {
+        let c = &r["record"];
+        let (ua, f, ver, pk) = (
+            b32(&c["ua"]),
+            num(&c["family"]) as u8,
+            num(&c["version"]),
+            bytes(&c["kemPk"]),
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &pk).unwrap(),
+            b32(&r["hashStruct"])
+        );
+        assert_eq!(
+            payment_kem_record_digest(&ua, f, ver, &pk).unwrap(),
+            b32(&r["digest"])
+        );
+        assert_eq!(
+            payment_kem_record_message(kind, &ua, f, ver, &pk).unwrap(),
+            b32(&r["message"])
+        );
+        assert_ne!(
+            payment_kem_record_hash(&ua, f, ver + 1, &pk).unwrap(),
+            b32(&r["hashStruct"])
+        );
+        let mut s2 = pk.clone();
+        s2[0] = 2;
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &s2),
+            Err(UAError::KemScheme)
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &pk[..1600]),
+            Err(UAError::KemKeyLength)
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &[]),
+            Err(UAError::KemKeyLength)
+        );
+    }
+}
+
+/// Review R2 E-5: an `msig` payment KEM record is never verified off-chain: the structure version and the accepted, enabled
+/// slots its quorum needs are chain state, so both arms of the kind (classical, PQ-eligible) refuse `NotVerifiable`, an
+/// empty signature (a classical msig's registration PoP form) and a non-empty one alike.
+#[test]
+fn payment_kem_record_msig_not_verifiable() {
+    let p = load("portable.json");
+    let pk = bytes(&load("payment_request.json")["kemRecords"][0]["record"]["kemPk"]);
+    let none = |_: [u8; 32]| None;
+    let mut seen = 0;
+    for r in arr(&p, "registrations") {
+        if !matches!(
+            r["name"].as_str(),
+            Some("msig-classical" | "msig-pq-native")
+        ) {
+            continue;
+        }
+        let (kind, key, ua) = (num(&r["kind"]) as u16, bytes(&r["keyData"]), b32(&r["ua"]));
+        for sig in [vec![], vec![1u8; 65]] {
+            assert_eq!(
+                check_payment_kem_record(kind, &key, &ua, 1, 1, &pk, &sig, &none),
+                Err(UAError::NotVerifiable),
+                "{} {}",
+                r["name"],
+                sig.len()
+            );
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 2);
+}
+
+/// Review Codex F-1: the ML-DSA-65 registration row's entry passes `check_payment_kem_record`; its `pop` in the entry's place,
+/// another version, another UA: `Unauthorized`.
+#[cfg(feature = "pq")] // the ML-DSA-65 verify (verify-only and user-profile builds have no `pq`)
+#[test]
+fn payment_kem_record_mldsa_entry() {
+    let v = load("payment_request.json");
+    let g = &v["mldsaRegistration"];
+    let (kind, key) = (g["kind"].as_u64().unwrap() as u16, bytes(&g["keyData"]));
+    let ua = b32(&g["ua"]);
+    let e = &g["attrs"]["paymentKems"][0];
+    let (f, ver) = (num(&e["family"]) as u8, num(&e["version"]));
+    let pk = bytes(&v["kemRecords"][1]["record"]["kemPk"]);
+    let sig = bytes(&e["sig"]["signature"]);
+    assert_eq!(
+        payment_kem_record_digest(&ua, f, ver, &pk).unwrap(),
+        b32(&g["entryDigest"])
+    );
+    let none = |_: [u8; 32]| None;
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver, &pk, &sig, &none),
+        Ok(())
+    );
+    let pop = bytes(&g["pop"]);
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver, &pk, &pop, &none),
+        Err(UAError::Unauthorized)
+    );
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver + 1, &pk, &sig, &none),
+        Err(UAError::Unauthorized)
+    );
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &[7; 32], f, ver, &pk, &sig, &none),
+        Err(UAError::Unauthorized)
+    );
 }

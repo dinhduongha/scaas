@@ -61,8 +61,8 @@ M = [
     (
         "blob-forgets-the-one-before",
         AUX,
-        "version, UAStore.layout().records[ua].keyPtr); // CTR-UA-74",
-        "version, address(0)); // CTR-UA-74",
+        "version, UAStore.layout().records[ua].keyPtr);",
+        "version, address(0));",
     ),
     ("prev-read-off-by-one", STORE, "ptr.code.length - 21, 20", "ptr.code.length - 22, 20"),
     ("trailer-read-at-the-old-place", STORE, "ptr.code.length - 61, 40", "ptr.code.length - 41, 40"),

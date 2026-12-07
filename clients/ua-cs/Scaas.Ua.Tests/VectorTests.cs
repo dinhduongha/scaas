@@ -969,7 +969,7 @@ public class VectorTests
             Assert.Null(fill);
             SameJson(args, r.GetProperty("args"));
             var m = ((UA.BlsMultiKey)args.Key!).Members.Length;
-            Assert.Equal(4 + 128 + 96 + 288 + 32 + 384 * m + 288 + 160 + 32, args.CalldataLength()); // empty attrs, a 128-byte pop
+            Assert.Equal(4 + 128 + 96 + 288 + 32 + 384 * m + 352 + 160 + 32, args.CalldataLength()); // empty attrs, a 128-byte pop
         }
     }
 
@@ -1030,10 +1030,10 @@ public class VectorTests
             UA.RegistrationArgs(0x0131, X5a(1952), X5a(n), null, X5a(Proof(set)), kemPk, X5a(3309), null, commit);
         Assert.Equal(261_909, UA.RegisterCalldataLimit);
         var (full, none) = Call("n2560-kmax16384", 20480, false);
-        Assert.Equal(262_116, full.CalldataLength());
+        Assert.Equal(262_180, full.CalldataLength());
         Assert.Null(none);
         var (auto, fill) = Call("n2560-kmax16384", 20480, null);
-        Assert.Equal(260_548, auto.CalldataLength());
+        Assert.Equal(260_612, auto.CalldataLength());
         Assert.Equal(2020, fill!.CalldataLength());
         Assert.Equal(Hx(UA.UAOf(0x0131, X5a(1952))), Hx(fill.UA));
         Assert.Equal(UA.RegistryJson(UA.KemKeyOf(kemPk)), UA.RegistryJson(fill.Kem));
@@ -1052,15 +1052,23 @@ public class VectorTests
         {
             var (entry, size) = Kind(v) switch
             {
-                0x0100 => ("registerWebAuthn", 580),
-                0x0110 or 0x0112 => ("registerMuSig2", 1124),
-                0x0111 or 0x0113 => ("registerFrost", 2308),
+                0x0100 => ("registerWebAuthn", 644),
+                0x0110 or 0x0112 => ("registerMuSig2", 1188),
+                0x0111 or 0x0113 => ("registerFrost", 2372),
                 _ => ("", 0),
             };
             if (size == 0) continue;
             var d = B(v.GetProperty("keyData"));
             var (a, _) = UA.RegistrationArgs(Kind(v), d, pop: new byte[32]);
             Assert.Equal((entry, size), (a.Entry, a.CalldataLength()));
+            if (entry == "registerWebAuthn")
+            {
+                // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+                var ms = new UA.MemberSig(2, [new UA.InnerSig(3, [0x66])], [0x77]);
+                var sig = new UA.UASig([0x33], [0x44, 0x55], [ms]);
+                var e = new UA.UAPaymentKemAttr(1, 7, new UA.KemKey(1, [0x11, 0x22], new byte[32]), sig);
+                Assert.Equal(1604, (a with { Attrs = a.Attrs with { PaymentKems = [e] } }).CalldataLength());
+            }
             var packed = a.Key switch
             {
                 UA.WebAuthnKey k => k.X.Concat(k.Y).Concat(k.RpIdHash),

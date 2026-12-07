@@ -111,8 +111,11 @@ From ARCH-POS-0031 (2026-11-29) and its Change (2026-11-30), as they bind Zether
    sink, a commit-carrying proof, a Σ link). **Public deposits are an option, off by default**, fixed denominations only.
 3. Z-a's proof system is chosen at creation: **commit-and-prove PLONK / KZG on the withdraw's reference string, the
    default**, or **LegoGroth16** with its own phase-2 ceremony over a large enough phase 1; the Σ link is the same.
+   CP-PLONK is the one built now; LegoGroth16 is PLANNED, not built in the L0 round, and a creation naming it fails
+   closed until its build round (owner 2026-12-06, ARCH-POS-0031's Change; ZAP-0002, ZAP-0043).
 4. The withdraw proof is **PLONK / KZG over BLS12-381**; its reference string is the **EIP-4844 KZG transcript of 2^15 G1
-   powers extended by our own contribution**, open to further contributors; a circuit over 2^15 needs a new ceremony.
+   powers as published, with no contribution of ours** (owner 2026-12-06, ARCH-POS-0031's Change; ZAP-0041; a contribution
+   stays an option for a later release); a circuit over 2^15 needs a new ceremony.
 5. **Withdraw authority is the zero-knowledge proof of the spend secret alone** (owner 2026-12-02, ruling 14's Q2, was
    "of `nk`"), no UA signature; deposit and ragequit are signed by
    the depositor UA; the context word binds recipient, amount, relayer and fee.
@@ -267,7 +270,7 @@ round covers it at its commit (the verifier's earlier review does not carry over
 | T2 | One sink credit replayed into two leaves (`2v` out of `v`) | ZAP-0016: the credit and its leaf in one transaction; the Σ transcript and the deposit proof bind the entry |
 | T3 | Relayer redirects or re-prices a withdraw | ZAP-0019: `ctx` binds every field; a front-runner can only submit the same effect (under assumption A6 of ZAP-0028: the proof systems' non-malleability, UNAUDITED) |
 | T4 | Replay across chains, tokens, pools | EIP-712 domain + `chainUid`; `poolId` in every nullifier |
-| T5 | A forged proof from a known setup trapdoor | ZAP-0041: one honest contributor, ours included; the LegoGroth16 option adds its phase 2 |
+| T5 | A forged proof from a known setup trapdoor | ZAP-0041: one honest contributor, ours included; the LegoGroth16 option (PLANNED, ZAP-0043) adds its phase 2 |
 | T6 | Missing precompile read as zeros | ZAP-0037 `PrecompileMissing` |
 | T7 | Non-subgroup or off-curve points | ZAP-0036's per-element table: every G1 point by G1MSM or the pairing check, LegoGroth16's G2 `B` by the pairing check (EIP-2537 checks both), the identity refused where not named |
 | T8 | Two leaves with one opening share a nullifier (one unspendable) | ZAP-0028: the index in the nullifier |
@@ -449,7 +452,7 @@ these two (ZAP-0028's G6); `view_key_fields_by_tier` (ZAP-0028's G2): the exact 
 per-version incoming (`ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and the full export,
 each equal to its value computed independently from the derivation rows, none a value of a higher tier or scope or a
 signing key, the spend handle issuing each as the positive control (Codex T-11, Fable F9-3); each refusal with its positive control on the spend handle; proofs per circuit variant (all 19 built circuits: the 16 withdraw keys, the two ragequits and the deposit, ZAP-0009) under the product transcript and under a test
-SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
+SRS marked insecure; the forged `+ r` proofs; the transcript update check (a contribution's, the tool kept for a later release) and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
 deposit record packings; `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash`; both digests of every entry (the
@@ -507,7 +510,13 @@ against the release libraries' key bytes (RR-9); the off-subgroup fixture agains
 Added by the Codex second re-review's fix round (R2-n): a change-note
 ragequit from the live note's index and opening, paid its remaining value (R2-2); the substituted member name and the
 custody attestation's negatives (R2-3); a valid, a wrong, a spent and a duplicate replacement opening imported (R2-4);
-the LegoGroth16 preimage reproduced by a second tool before circuit 19's digest is accepted (R2-6).
+the LegoGroth16 preimage reproduced by a second tool before circuit 19's digest is accepted (R2-6; with that option's
+build round, ZAP-0043).
+Added by the owner's ruling of 2026-12-06 (LegoGroth16 kept, PLANNED): every LegoGroth16 row of this section (the G2 `B`
+fixtures, the key from another phase-2 output, `circuitId` 19's proof length, the `LEGO-V1` preimage) runs with that
+option's build round; until then its row is a `CUSTOM` creation with `depositProofSystem = 1` refused
+`DepositProofSystemNotBuilt`, nothing deployed, beside the same config at 0 accepted (ZAP-0002), and a mutant that drops
+the check is killed by it.
 Added by the contract-layer review's fix round (2026-12-01): a public-source ragequit with the invariant
 `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` held after it (B-1); a ragequit sent directly at fee 0 under
 `PAUSE` and for a frozen depositor (B-2); each entry refused through `mtxExecute` / `uaExecute` (not on the lists,
@@ -527,21 +536,22 @@ too) (R2-B-1 / R2-X-5); a frozen relayer at `fee = 0`
 accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each proof's length (withdraws, ragequits, deposits; ids 16–19 included, review R3-B-2) per
 `circuitId` (§10's table) accepted and one 32 B longer or shorter refused `BadProof` (R2-X-3); `poolExclude.selector`
 pinned against the router release's constant and CTR-GOV-0034's relayed vectors run against the real token (R2-X-2).
-Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-0054): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-0023.
+Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-0054): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit/` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-0023.
 
 <a id="ZAP-0079"></a>**ZAP-0079 — Vectors and `clientkeys`: rows, generators, readers.** The rows above are generated once and
 every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 
 | Rows (under `smartcontracts/vectors/zether-pool/`) | Generator | Readers |
 |---|---|---|
-| Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
+| Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `gen_poseidon.py` (the Grain regeneration, `--reference`) and `zether-pool-vectors` (the KAT and every other row; `clients/zether-prover/pool`) | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-0053's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-0087 by tier and scope (with its dedication entries) and its malformed forms, ZAP-0054's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-0054; owner 2026-12-02) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | ABI calldata, no typehash (ZAP-0054, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that carries `args.attrs`, regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest` and `popMessage` unchanged; the SDK's registration blob `v: 1` omits `paymentKems`, so `registration_blobs.json` is unchanged; review R6-X-2) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for both files) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table, `PLAIN` (`REG`) rows and `guard.rs`'s registry rule; review R6-N-1), forge |
-| the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
-| transcripts (ZAP-0070: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
-| proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), the forged `+ r` proofs, the per-element point fixtures | `zether-prover` | the Solidity verifiers (forge), `zether-prover` |
-| verifying keys, CP bases and the key-digest preimages per proof system | the key generator of ZAP-0042 (3) | the deploy scripts, forge, CI |
+| the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-cli pool-vectors` (`zether-prover`'s `src/vectors.rs`: `derive.json`, with `(Y, UA)` rows of Zether keys the pool crate's UA must equal (CTR-UA-0022; review R2-4), `transfer_pool.json`) | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
+| transcripts (ZAP-0070: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-pool-vectors` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
+| proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), each circuit's proof a byte short and a byte long (reviews Z-23, CX2 X-2), the forged `+ r` proofs, the per-element point fixtures | `zether-pool-vectors` | the Solidity verifiers (forge), `zether-prover` |
+| verifying keys, CP bases and the key-digest preimages per proof system | the key generator of ZAP-0042 (3) (`keys::keys`; rows by `zether-pool-vectors`, release rows by `zether-pool-setup keys`) | the deploy scripts, forge, CI |
+| the release: its final transcript `srs/eip4844-2p15.json` (ZAP-0041, the file `POOL_TRANSCRIPT_SHA256` names), its key rows `keys-release.json` (each digest `POOL_KEY_DIGESTS[circuitId]`) and one proof per circuit under them, `proofs-release.json` | `zether-pool-setup extract` and `keys`; `zether-pool-vectors release` | the deploy scripts, the SDK and `ua-rs` key libraries, the verifier tests (forge), CI |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; payment requests and the off-chain resend in ZAP-0076's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
@@ -624,7 +634,7 @@ sequenceDiagram
 9. The pool verifier forwards `gas()` (CTR-ZTH-0015) instead of the spike's fixed bounds (ZAP-0037).
 10. The auditor link on every withdraw once on (ZAP-0040); zero-value withdraws allowed (ZAP-0021).
 11. The payment KEM key as its own registry record space (ZAP-0054); the delivery record's layout (ZAP-0055).
-12. LegoGroth16's phase 1 from the Zcash Powers of Tau (ZAP-0043).
+12. LegoGroth16's phase 1 from the Zcash Powers of Tau (ZAP-0043; the option is PLANNED, owner 2026-12-06).
 13. No `decisions.md` entry of its own: `ZAP-` ids are not register ids and `docs_check` does not require one. The
     owner's answers (Q1–Q4, calls 21 and 23, the opening PoK) are recorded in ARCH-POS-0031's Change, "Zether anonymity spec
     answers" (branch `pqz-anonymity`); the controller calls are listed there once the build starts (spec review A-17,
@@ -1057,22 +1067,27 @@ withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
   `zetherPool` in `ConfidentialConfig` (ZAP-0001); the pool body library and the Poseidon library, linked, with their
   `LinkClosure` pins (§17 Q1); the verifying-key libraries with `POOL_KEY_DIGESTS` and the transcript pins (ZAP-0009); a
   release of the transfer verifier and `ZetherLib` carrying §2's changes; the layout pin of `scaas.zether.pool`; the
-  size-gate rows; `typed_ops.json` and `selector_audit.json`; `mtxSelectors()` and `_uaAllowed` unchanged (ZAP-0084),
+  size-gate rows; `typed_ops.json` and `selector_audit/`; `mtxSelectors()` and `_uaAllowed` unchanged (ZAP-0084),
 tested so (R2-X-7).
-- **Setup:** our contribution's statement and the final transcript published beside the release (ZAP-0041), the
-  LegoGroth16 phase files where that option ships (ZAP-0043), and CI's generator check (ZAP-0042).
+- **Setup:** the pinned sha256 of the EIP-4844 2^15 sub-transcript as published, beside the release (ZAP-0041; no
+  contribution of ours, owner 2026-12-06), the
+  LegoGroth16 phase files where that option ships (PLANNED, ZAP-0043), and CI's generator check (ZAP-0042).
 - **Registry release:** the payment KEM record space (ZAP-0054, one release for both designs). **GovernanceRouter
   release:** `mtxZetherPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract release before
   the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its size-gate row.
-- **Chains:** EIP-2537 on every EVM target (ruling 12). On a chain without it the pool property is refused at
-  creation (`VerifierUnsupportedOnThisChain`), whatever path the plain Zether token takes there (chain-support §3's
-  ARCH-POS-0018 entries concern the plain token; review B-16).
+- **Chains:** EIP-2537 on every EVM target (ruling 12); a chain without it is not a deployment target
+  ([NET-EVM-0006](../../networks/evm.md#NET-EVM-0006), Changes of 2026-11-30 and 2026-12-05), so no per-chain
+  confirmation under ARCH-POS-0018 is asked for the pool. Where the pool verifier set's probe answers `false`, `CUSTOM`
+  reverts `VerifierUnsupportedOnThisChain` and `DEFAULT` resolves to off with no revert (ZAP-0002 as changed by
+  [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)), whatever path the plain Zether token takes there (chain-support §3's
+  ARCH-POS-0018 entries concern the plain token; review B-16). (Corrected 2026-12-06, from the L2 plan: the sentence
+  said "refused at creation" and predated ARCH-POS-0038.)
 - **Node:** the rows of ZAP-0057, in the node's own round.
 - **Deploy scripts** deploy and link the libraries, refuse a key library whose digest is not the release's (ZAP-0009),
   check that the token's creation and the largest entry fit the chain's block (ZAP-0048), and Blockscout-verify every
   deployed contract, the libraries included.
-- **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference.json` and
-  `sdk_gas.json`, ZAP-0048), one row per entry and per variant that changes its cost:
+- **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference/` and
+  `sdk_gas/`, ZAP-0048), one row per entry and per variant that changes its cost:
 
   | Entry | Variants with a row of their own |
   |---|---|

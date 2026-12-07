@@ -1100,7 +1100,8 @@ fn memo_roundtrip() {
         generator::<Bls12381>() * Fr::<Bls12381>::from(3u64),
         generator::<Bls12381>(),
     );
-    let memo = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &[(y1, 1200u64), (y2, 0)]);
+    let memo =
+        seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &[(y1, 1200u64), (y2, 0)]).unwrap();
     assert_eq!(memo.len(), memo_len(2));
     assert_eq!(memo.len(), 17 + 2 * 40);
     assert_eq!(&memo[..16], &salt, "the salt in clear");
@@ -1136,13 +1137,38 @@ fn memo_roundtrip() {
     let legs16: Vec<_> = (1..=16u64)
         .map(|i| (generator::<Bls12381>() * Fr::<Bls12381>::from(i), i))
         .collect();
-    let long = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &legs16);
+    let long = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &legs16).unwrap();
     assert_eq!(long.len(), 657);
     assert_eq!(
         open_memo::<Bls12381>(&x, &header(0), &ua, &long).unwrap().2[15].amount,
         16
     );
-    let off = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, false, &[(y1, 1200u64)]);
+    // review CX2 A-2 (Codex round 2): more legs than MAX_RECIPIENTS refused before any buffer grows or a keystream
+    // is drawn, and a memo longer than the longest refused by length
+    let legs17: Vec<_> = (1..=17u64)
+        .map(|i| (generator::<Bls12381>() * Fr::<Bls12381>::from(i), i))
+        .collect();
+    assert!(
+        seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &legs17).is_err(),
+        "17 legs sealed"
+    );
+    assert!(
+        seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &[]).is_err(),
+        "no leg sealed"
+    );
+    let mut longer = long.clone();
+    longer.extend([0u8; 40]);
+    assert!(
+        open_memo::<Bls12381>(&x, &header(0), &ua, &longer).is_err(),
+        "a memo of 17 legs opened"
+    );
+    let huge = vec![0u8; 17 + 40 * 300_000];
+    assert!(
+        std::panic::catch_unwind(|| open_memo::<Bls12381>(&x, &header(0), &ua, &huge).is_err())
+            .unwrap_or(false),
+        "a memo past the keystream's limit not refused"
+    );
+    let off = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, false, &[(y1, 1200u64)]).unwrap();
     assert!(
         !open_memo::<Bls12381>(&x, &header(0), &ua, &off).unwrap().1,
         "the auditor flag"

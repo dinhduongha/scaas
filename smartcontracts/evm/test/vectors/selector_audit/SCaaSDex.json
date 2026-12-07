@@ -1,0 +1,134 @@
+{
+ "SCaaSDex": [
+  {
+   "sig": "acceptAdmin()",
+   "class": "HOLDER_OWN",
+   "error": "NotPendingAdmin(bytes32)"
+  },
+  {
+   "sig": "cancelGrant(uint8,bytes32,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "disableFeature(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "exchangeOne((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256,uint256)[],address[]),(address,bytes)[],address)",
+   "class": "SIGNED",
+   "error": "NotSelf()"
+  },
+  {
+   "sig": "grantRole(uint8,bytes32,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "initialize(bytes32,uint64,bytes)",
+   "class": "FACTORY",
+   "error": "NotFactory()"
+  },
+  {
+   "sig": "mtxCancelOrders((address,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256))[],bytes[])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxExchange((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256,uint256)[],address[]),(address,bytes)[])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxExchangeBatch((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256,uint256)[],address[])[],(address,bytes)[][])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxExchangeVia((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256,uint256)[],address[]),address,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxHybrid((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256),(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256)[],uint256,uint256,address[]),(address,bytes)[])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxHybridVia((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256),(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256)[],uint256,uint256,address[]),address,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxInvalidateNonces(address,uint256,uint256,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxLiquidity((bytes32,(bytes32,(address,uint256)[],(address,uint256)[],address,address,uint256,bytes32,int24,int24,uint128,bytes32,uint256,address,uint8,uint256,uint256,uint256),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256[],uint256,address[]),(address,bytes)[])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxSettle((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256),(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256)[])[])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "renounceAdmin(bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "renounceRole(uint8,bytes32)",
+   "class": "HOLDER_OWN",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "rescue(address)",
+   "class": "PERMISSIONLESS(a stray's whole balance to the puller's immutable rescueTo, under the entry guard; no user fund rests at the DEX, Fable D P3-5)",
+   "error": ""
+  },
+  {
+   "sig": "revokeRole(uint8,bytes32,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "setExchangeTarget(address,bool,bytes32)",
+   "class": "BIT(11)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setFeeSplit(uint32,address,bytes32)",
+   "class": "BIT(12)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setGrant(uint8,bytes32,(uint128,uint128,uint128,uint128,uint32,uint64,uint32,bool,bytes32),bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "setListedOnly(bool,bytes32)",
+   "class": "BIT(11)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setMarket(address,address,bool,bytes32)",
+   "class": "BIT(11)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "settleOne((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256),(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256)[]),address)",
+   "class": "SIGNED",
+   "error": "NotSelf()"
+  },
+  {
+   "sig": "transferAdmin(bytes32,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  }
+ ]
+}

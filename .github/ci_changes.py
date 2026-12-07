@@ -48,7 +48,8 @@ UARS = (
 # reads it
 PROFILE = ["clients/scaas-profile/"]
 JOBS = {
-    "contract-evm": ["smartcontracts/evm/"]
+    # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2)
+    "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/"]
     + SC
     + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
     + VENDOR,
@@ -122,6 +123,13 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows) and the rule table the
+        # reference generator splits by (gas/generate.py --check, ARCH-POS-0041)
+        "smartcontracts/evm/test/vectors/sdk_gas/",
+        "smartcontracts/evm/test/vectors/sdk_gas_map.json",
+        # the forge files whose `_row(...)` pins generate.py --check reads (inputs.json `forge`; follow-up FC-2)
+        "smartcontracts/evm/test/pqchat/PqChatGas.t.sol",
+        "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",
     ]
     + PROFILE
     + UARS,
@@ -198,11 +206,11 @@ GROUPS = {
 def diff_paths(base, cwd=None):
     """The paths changed from `base` to HEAD, or None (run everything): a failed diff or a change under .github/. A moved
     file counts at both paths (--no-renames: with rename detection `--name-only` names only the new one)."""
-    cmd = ["git", "diff", "--no-renames", "--name-only", base, "HEAD"]
+    cmd = ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"]  # -z: a non-ASCII name comes unquoted
     r = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         return None
-    paths = [p for p in r.stdout.splitlines() if p]
+    paths = [p for p in r.stdout.split("\0") if p]
     return None if any(p.startswith(".github/") for p in paths) else paths
 
 
@@ -436,6 +444,15 @@ if __name__ == "__main__":
         "pqchat-core",
     }, sdk
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
+    # ARCH-POS-0041 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
+    for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
+        assert needed([p])["scaas-sdk"], p
+    # follow-up FF-2: contract-evm's e2e.py --self-test builds its messages through clients/clientkeys
+    assert needed(["clients/clientkeys/src/ua.js"])["contract-evm"], "clients/clientkeys/src/ua.js"
+    assert needed(["clients/clientkeys/package-lock.json"])["contract-evm"], "clients/clientkeys/package-lock.json"
+    # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)
+    for p in ("smartcontracts/evm/test/pqchat/PqChatGas.t.sol", "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol"):
+        assert needed([p])["scaas-sdk"], p
     # owner 2026-11-27: the profile store starts its own job and every job over the SDK; the SDK alone does not start its job
     prof = {j for j, r in needed(["clients/scaas-profile/src/store.rs"]).items() if r}
     assert prof >= {"scaas-profile"} | sdk and not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-profile"], prof
@@ -535,6 +552,8 @@ if __name__ == "__main__":
         assert all(needed([p])[j] for j in ("ua-py", "ua-go", "ua-cs", "ua-deps")), p
     assert not any(needed(["pqz-core/fuzz/run.sh"])[j] for j in over)  # a directory only the pqz job reads
     assert needed(["clients/scaas-ct/src/lib.rs"])["zether-prover"] and needed(["scaas-node/Cargo.lock"])["ua-deps"]
+    # the pool prover's own crate (zether-pool, plan 2026-12-02-zether-anonymity-l0 T1) runs in the zether-prover job, its deny in ua-deps
+    assert all(needed(["clients/zether-prover/pool/src/lib.rs"])[j] for j in ("zether-prover", "ua-deps"))
     assert {j for j, r in needed(["clients/scaas-ct/src/lib.rs"]).items() if r} >= {
         "scaas-ct",
         "ua-rs",
@@ -647,6 +666,8 @@ if __name__ == "__main__":
         assert {j for j in fams if r[j]} == {"contract-evm", "contract-soroban", "contract-near", "contract-ton"}, r
         for bad in ("no-such-ref", "origin/no-such-branch", "--output=x", ""):
             assert auto_paths(bad, t) is None, bad  # unresolved: every job
-        put(".github/x.yml")
-        assert auto_paths("dev", t) is None  # a change under .github/: every job
+        put("smartcontracts/ton/\u00e9.rs")  # git quotes a non-ASCII name unless -z: the path must keep its prefix
+        assert "smartcontracts/ton/\u00e9.rs" in auto_paths("dev", t)
+        put(".github/\u00e9.yml")
+        assert auto_paths("dev", t) is None  # a change under .github/, even a quoted name: every job
     main()

@@ -2886,6 +2886,8 @@ fn attrs_of(v: &Value) -> Result<UAAttrs> {
         pqz_pop_hash: b32_of(pqz_pop_hash)?,
         kem: kem_of(kem)?,
         kem_pk_hash: b32_of(kem_pk_hash)?,
+        // ZAP-0054: Soroban has no payment KEM record (its job shape keeps four fields)
+        payment_kems: vec![],
     })
 }
 
@@ -7658,9 +7660,17 @@ mod tests {
                         })
                         .collect()
                 };
+                // ZAP-0054: Soroban has no payment KEM record; an EVM row's empty `attrs.paymentKems` drops, a non-empty one is refused
+                if let Some(p) = m.get("paymentKems") {
+                    assert_eq!(
+                        p,
+                        &json!([]),
+                        "a Soroban registration carries no payment KEM entry"
+                    );
+                }
                 Value::Object(
                     m.iter()
-                        .filter(|(k, _)| *k != "entry")
+                        .filter(|(k, _)| *k != "entry" && *k != "paymentKems")
                         .map(|(k, x)| (name(k), snake(x)))
                         .collect(),
                 )

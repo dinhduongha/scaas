@@ -107,11 +107,22 @@ reason = "upstream jf-plonk 0.8.0 (git tag jf-plonk-v0.8.0, Jellyfish's newest; 
 ends = "a Jellyfish release on arkworks 0.6"
 review = "2027-02-28"
 
+# The same hold for the pool prover (plan 2026-12-02-zether-anonymity-l0, controller call 1); a second row because `path` is
+# one prefix (deps_current.py load_exceptions)
+[[exception]]
+name = "ark-*"
+ecosystem = "cargo"
+line = "0.5"
+path = "clients/zether-prover/pool/"
+reason = "upstream jf-plonk 0.8.0 (git tag jf-plonk-v0.8.0, Jellyfish's newest; not on crates.io) is on arkworks 0.5; the Zether pool prover crate (zether-pool) builds on it"
+ends = "a Jellyfish release on arkworks 0.6"
+review = "2027-02-28"
+
 [[exception]]
 name = "rand_chacha"
 ecosystem = "cargo"
 line = "0.3"
-reason = "the rand_core 0.6 generation: upstream frost-core 3.0.0 and ark-std 0.6.0"
+reason = "the rand_core 0.6 generation: upstream frost-core 3.0.0, ark-std 0.6.0, and ark-std 0.5.0 (zether-pool)"
 ends = "releases of frost-core and ark-std on rand_core >= 0.9"
 review = "2027-02-28"
 
@@ -119,7 +130,7 @@ review = "2027-02-28"
 name = "getrandom"
 ecosystem = "cargo"
 line = "0.2"
-reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0 and alloy 2.6.1 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it; pqz-ffi's pool prover draws its OS randomness from it (feature `prove`, controller call 2026-12-06)"
+reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0, ark-std 0.5.0 (zether-pool) and alloy 2.6.1 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it; pqz-ffi's pool prover draws its OS randomness from it (feature `prove`, controller call 2026-12-06)"
 ends = "releases of frost-core, ark-std and alloy on rand_core >= 0.9"
 review = "2027-02-28"
 

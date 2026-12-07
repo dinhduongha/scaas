@@ -303,3 +303,19 @@ the `avx512ifma` / `avx512vl` target features, which nothing in the repository s
 every `deny.toml` and `.cargo/audit.toml` that runs in CI (scaas-profile gets its first `.cargo/audit.toml`). Review
 2026-12-13: `scaas-matrix` moves to 5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
 move to 5.x.
+
+Change (owner: yes, 2026-12-07; status: BUILT on branch `id-pad4`): **a release that fixes a RustSec advisory is exempt from
+the 14-day line.** When an advisory fails `cargo deny` or `cargo audit` on a committed lock and a patched release exists, that
+release is taken at once, whatever its age. First use: `serde_json` 1.0.154 → 1.0.157 (released 2026-12-07, the newest) for
+RUSTSEC-2026-0649 (a `RawValue` deserialised from a `Map` skips JSON validation) and RUSTSEC-2026-0650 (parsing a `Value` from
+untrusted input can overflow the stack; patched from 1.0.157), in every tracked lock outside `legacy/` that a CI job or
+`deps-weekly.yml` reads (30 locks; only `serde_json` moves in each), and the exact pins of `clients/ua-rs/fuzz`,
+`clients/ua-rs/tests/fndsa/wasm` and `smartcontracts/evm/script/pqz/wallet` (`=1.0.154` → `=1.0.157`). The run-record and
+spike locks under `runs/`, `smartcontracts/soroban/spike` and `smartcontracts/soroban/research/pqz-measure` stay: no CI job
+reads them. Where no patched release exists the advisory is accepted with its reason and a review date: RUSTSEC-2026-0651
+(`pqcrypto-falcon` 0.4.1: with feature `serialization`, `DetachedSignature` derives `Deserialize` with an unbounded length
+field, and `verify_detached_signature` then reads out of bounds; no patched release, the crate is unmaintained and its
+repository archived) is ignored in `deny.toml` and `.cargo/audit.toml` of `scaas-pqz-verifier` and `scaas-node`. There
+`pqcrypto-falcon` is a dev-dependency only, kept on PQClean as an independent cross-check of the contracts' Falcon verifiers
+beside the clients' `falcon-rs`; `serialization` is off (no `serde` in its lock entry); the tests only sign (`detached_sign`,
+then `as_bytes`) and never deserialise or verify a `DetachedSignature`. Review 2027-02-28, with the crate's other entries.

@@ -1176,8 +1176,11 @@ pub extern "C" fn scaas_ua_replayed_member_sig(
     })
 }
 
-/// `*out = true` iff the 32-byte purpose tag is POP_V2, KEM or PQZ_KEY: the only ones where a code-less or EIP-7702-designator
-/// native `msig` member signs the record's typed digest itself (`eth_signTypedData_v4`, TS-D4); every other purpose stays UAAuth.
+/// `*out = true` iff the 32-byte purpose tag is POP_V2, KEM, PQZ_KEY or MEMBERSHIP. Under these, and under the portable record
+/// purposes this predicate does not list (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-0054's payment
+/// KEM record and payment request) and under msig-update, a code-less or EIP-7702-designator native `msig` member signs the
+/// record's typed digest itself (`eth_signTypedData_v4`, TS-D4); every other purpose stays UAAuth. `false` alone does not mean
+/// UAAuth.
 #[no_mangle]
 pub extern "C" fn scaas_ua_is_portable_purpose(tag32: *const u8, out: *mut bool) -> ScaasUaStatus {
     run(|| put(out, ua::ua_portable::is_portable_purpose(arr(tag32)?)))

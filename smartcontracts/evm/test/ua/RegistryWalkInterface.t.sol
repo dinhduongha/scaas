@@ -35,7 +35,7 @@ contract RegistryWalkInterfaceIsPinned is Test {
         "webAuthnKeyOf(bytes32)((bytes32,bytes32,bytes32))",
         "muSig2KeyOf(bytes32)((bytes,bytes[]))",
         "frostKeyOf(bytes32)((bytes,uint16,(bytes[],bytes,bytes32)[]))",
-        "registrationOf(bytes32)(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+        "registrationOf(bytes32)(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)",
         "popOf(bytes32)(bytes)",
         "popSlotsOf(bytes32)(uint16[],bytes32[])",
         "expandedKeyOf(bytes32)(address[3])",
@@ -72,7 +72,7 @@ contract RegistryWalkInterfaceIsPinned is Test {
         "lineReaches(address)(bool)"
     ];
 
-    bytes32 internal constant LIST_HASH = 0xaee91dbf4ed9aca8fba7135130c99b8d80674711be3ee21ed0baacf6f8d0ec7c; // Task 21 P3-5 (lineReaches): 0x9b671c72… -> 0x3b34c54d…; CTR-UA-0074 (msigAt, owner 2026-11-25): 0x3b34c54d… -> 0xaee91dbf…
+    bytes32 internal constant LIST_HASH = 0x1ca0d7736cbac19d6e0bdc71b23d95f436fb9842f2528347ff30967d3b786085; // Task 21 P3-5 (lineReaches): 0x9b671c72… -> 0x3b34c54d…; CTR-UA-0074 (msigAt, owner 2026-11-25): 0x3b34c54d… -> 0xaee91dbf…; CTR-UA-0075 (registrationOf's attrs gain paymentKems, owner 2026-12-02, ZAP-0054 controller call 88): 0xaee91dbf… -> 0x1ca0d773…
 
     function test_walkInterface_signaturesSelectorsAndHash() public view {
         bytes4[55] memory sel = [

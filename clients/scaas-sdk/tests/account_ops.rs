@@ -169,22 +169,30 @@ fn registry(t: &T, ua: &str, registered: bool, kem_pk_hash: &str, kem_stored: bo
             w(0)
         ),
     ));
-    // `(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop)`: `attrs` at 0xc0 after an empty `keyData`
+    // `(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop)`: `attrs` at 0xc0 after an empty `keyData`, its
+    // head `(pqzKey, pqzPopHash, kem, kemPkHash, paymentKems)`, then an empty `pqzKey`, no KEM key, no payment KEM entry
     c.answers.push((
         REGISTRY.into(),
         format!("{}{ua}", sel("registrationOf(bytes32)")),
         format!(
-            "0x{}{}{}{}{}{}{}{}{}{}{}{}",
+            "0x{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             w(1),
             w(0xa0),
             w(0xc0),
-            w(0x1c0),
-            w(0x1e0),
-            w(0),
-            w(0x80),
+            w(0x220),
+            w(0x240),
             w(0),
             w(0xa0),
+            w(0),
+            w(0xc0),
             &kem_pk_hash[2..],
+            w(0x140),
+            w(0),
+            w(0),
+            w(0x60),
+            w(0),
+            w(0),
+            w(0),
             w(0),
             w(0)
         ),
@@ -398,6 +406,7 @@ async fn registration_with_pqz_key() {
                 Default::default()
             },
             kem_pk_hash: [0; 32],
+            payment_kems: vec![],
         };
         let pop = alloy::hex::decode(&f("args.pop")[2..]).unwrap();
         scaas_ua::ua_portable::check_registration(
@@ -565,7 +574,11 @@ async fn registration_blob_is_clientkeys_form() {
     assert_eq!(keys, ["args", "kem", "kind", "ua", "v"]);
     assert_eq!(b["ua"], json!(ua));
     assert_eq!(b["args"]["entry"], "register");
-    assert_eq!(b["args"], args, "the arguments are scaas-ua's");
+    // scaas-ua's arguments, less `attrs.paymentKems`: the blob (v: 1) omits the list, empty (ZAP-0054)
+    let mut want = args.clone();
+    let dropped = want["attrs"].as_object_mut().unwrap().remove("paymentKems");
+    assert_eq!(dropped, Some(json!([])));
+    assert_eq!(b["args"], want, "the arguments are scaas-ua's");
     assert!(b["kem"].is_null());
     registry(&t, &ua, false, &hx(&[0; 32]), false);
     kind_enabled(&t, ED25519, true);

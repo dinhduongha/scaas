@@ -5,7 +5,7 @@ use zether_prover::api::call;
 
 /// Rows of the vector the Zether prover does not build, each with its reason: another contract kind's domain (the row has no
 /// `zether` domain), so a Zether key never signs it. Any other row without a `zether` domain fails the test.
-const NOT_ZETHER: [&str; 86] = [
+const NOT_ZETHER: [&str; 88] = [
     // the token kind's own (non-Zether) accounts: UA prepare is a NormalToken / WrappedToken entry
     "UAPrepareAcc",
     // SmartKeyAccount: signed by its owner's keys, not by a Zether key
@@ -111,6 +111,10 @@ const NOT_ZETHER: [&str; 86] = [
     // beside them; on Zether its proof of possession, `auditorPop`)
     "UASetAuditorKey",
     "UASetAuditorUA",
+    // CTR-GOV-0034 (the PQZ pool L2 plan, Part S Task 2): the router's two pool exclusions, signed by the ASP's key through the
+    // router; no Zether key signs them (the Zether pool's own entries are its L2 plan's)
+    "UAPqzPoolExclude",
+    "UAZetherPoolExclude",
 ];
 
 fn vector() -> Value {

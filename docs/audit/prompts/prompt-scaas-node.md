@@ -135,7 +135,7 @@ venue and one adapter per family. Every input is untrusted (section 6). The node
   `adapters/{evm,hedera,soroban,cosmos,near,algorand,aptos,solana,sui,ton}.rs`
 - `scaas-node/migrations/`, `scaas-node/node.example.toml`, `Cargo.toml`, `Cargo.lock`; `scaas-node/tests/` and the in-file
   `mod tests` (read for what a test can and cannot fail)
-- read-only, as the other side of a check: `T/smartcontracts/evm/test/vectors/selector_audit.json`, the contracts'
+- read-only, as the other side of a check: `T/smartcontracts/evm/test/vectors/selector_audit/`, the contracts'
   `mtxSelectors()` and `_uaAllowed` (`T/smartcontracts/evm/src/`), each non-EVM family contract's entry list
   (`T/smartcontracts/<family>/`), `T/clients/scaas-rpc/src/pool.rs` (the node's indexer quorum is `scaas_rpc::pool::quorum_ok`)
 - not in scope: `scaas-node/legacy/`, `scaas-pqz-verifier` (read only for the answer shape the node parses), the SCaaS testnet
@@ -156,11 +156,11 @@ covered the shared paths: `gateway.rs` / `gwauth.rs` → `typed.rs` / `guard.rs`
 **Invariants to check (beyond section 5; each a finding when it fails):**
 
 a. **Allow-lists equal the contracts', per kind, in both directions.** `typed.rs` `TYPED` / `PLAIN` rows and `guard.rs`'s
-   per-kind rules (`Rule::*`, `NOT_ROWS`) against each kind's `mtxSelectors()`, `_uaAllowed` and `selector_audit.json` (its
+   per-kind rules (`Rule::*`, `NOT_ROWS`) against each kind's `mtxSelectors()`, `_uaAllowed` and `selector_audit/` (its
    `SIGNED`, unsigned-write and `GUARDIAN` classes). A node row the contract lacks, or a contract entry the node lacks, is a
    finding. Check that the tests that claim this (`allow_lists_equal_the_selector_audit_both_directions`,
    `pqvault_rows_equal_the_contract_both_directions`, `pqchat_rows_equal_the_contract_both_directions`, `service.rs`
-   `entries_equal_both_directions`, the PQZ kind test) compare both directions and can fail, and that `selector_audit.json` is
+   `entries_equal_both_directions`, the PQZ kind test) compare both directions and can fail, and that `selector_audit/` is
    generated from the contracts, not hand-kept. Non-EVM: a `signed_op` naming another function is `SELECTOR_NOT_ALLOWED`
    (NET-ALL-0027); compare each family adapter's accepted functions with that family's contract. Rules: NODE-JOB-0001, NODE-JOB-0019,
    NODE-JOB-0020, NODE-JOB-0026, NODE-JOB-0027, NODE-GW-0003.
@@ -258,7 +258,7 @@ o. **Door A takes the six signed `PqChat` topic records** (NODE-GW-0009, CLI-PQC
    the node operator's deployment profile, `private` (fee 0 kept) or `public` (fee 0 refused without a sponsor policy), not
    a chain kind, so every chain gets the same rule and the operator picks the profile; the hourly bucket per signing key
    `PQCHAT_TOPICS_RATE`; a repeat in the hour answered `queued` without a second queueing) bounded in memory; the allow-list
-   equal to the contract's both ways (`typed.rs`, `selector_audit.json`); the bytes sent are the signed record rebuilt from
+   equal to the contract's both ways (`typed.rs`, `selector_audit/`); the bytes sent are the signed record rebuilt from
    named fields, nothing else.
 
 **Prior reports (do not re-report what they list as fixed; give the closure table):**
@@ -320,7 +320,7 @@ number (section 9).
 | 5 | Secrets and privacy | No lane key, mnemonic, keystore passphrase, gateway secret or RPC credential in a log, metric, error or reply (`redact_urls`, `boot_audit`); `node.example.toml` holds names only. |
 | 6 | Robustness and denial of service | Every untrusted decode bounded by length and depth (invariant b); lane drain and billed failures; `max_inflight`; queue backlog; the in-memory EVM door queue across a restart. |
 | 7 | Failure handling | Never `dead` while a transaction may land (invariant d, the cancel one nonce ahead); restart recovery; reorgs and finality (invariant i); the job state machine with no transition out of a final state (invariant k). |
-| 8 | Consistency across languages and layers | Allow-lists equal to the contracts' (`typed.rs`, `guard.rs`, `selector_audit.json`, `mtxSelectors()`, `_uaAllowed`) and each family adapter's accepted functions equal its contract; the job API JSON shape equal to the SDK's `NodeClient`. |
+| 8 | Consistency across languages and layers | Allow-lists equal to the contracts' (`typed.rs`, `guard.rs`, `selector_audit/`, `mtxSelectors()`, `_uaAllowed`) and each family adapter's accepted functions equal its contract; the job API JSON shape equal to the SDK's `NodeClient`. |
 | 9 | Contract specifics | N/A: no contract code (the contracts are the other side of invariant a). |
 | 10 | Performance and cost | Lane gas per job and who pays; RPC round trips per job; store growth (pruned rounds, tombstones). |
 | 11 | Interfaces and misuse | The job API and gateway errors (`{error, code, detail}`, NODE-GW-0006) stable; a job shape change carries an operator note. |

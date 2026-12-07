@@ -506,8 +506,8 @@ contract UARegistryLineTest is UARegistryBase {
         assertEq(g[2].popOf(p), g[0].popOf(p));
         assertEq(g[2].uaIndex(p), g[0].uaIndex(p));
         assertEq(keccak256(abi.encode(g[2].webAuthnKeyOf(p))), keccak256(abi.encode(g[0].webAuthnKeyOf(p))));
-        (uint16 k1, bytes memory d1,,,) = g[2].registrationOf(p);
-        (uint16 k0, bytes memory d0,,,) = g[0].registrationOf(p);
+        (uint16 k1, bytes memory d1,,,) = UACall.registrationOf(address(g[2]), p);
+        (uint16 k0, bytes memory d0,,,) = UACall.registrationOf(address(g[0]), p);
         assertEq(k1, k0);
         assertEq(d1, d0);
         (uint64 v2, uint256 e2, uint256 a2) = g[2].msigStateOf(m);

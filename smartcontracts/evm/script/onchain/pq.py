@@ -253,7 +253,7 @@ def create_cfg(sd, fac, kind, name, sym, legs, feat, salt, conf=None, reg=None, 
         0,
         legs,
         [0, 0],
-        conf or [b""] + [0] * 14,
+        (conf or [b""] + [0] * 14) + E.NO_POOLS,  # PQP-0001, ZAP-0001: both pools off
         0,
         0,
         0,

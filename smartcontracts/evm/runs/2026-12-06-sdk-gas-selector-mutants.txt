@@ -1,0 +1,4 @@
+# selector mutants (name | outcome | commit | test | first failure line)
+forge-one-file | killed | 41d154409 dirty | ${CAPPED:-../../scripts/capped} forge test --match-path test/governance/SelectorAudit.t.sol --match-test test_everySelectorIsClassified | [FAIL: vm.parseJsonTypeArray: path ".WrappedToken" must return exactly one JSON value] test_everySelectorIsClassified() (gas: 106343103)
+node-first-file-only | killed | 41d154409 dirty | ${CAPPED:-../scripts/capped} cargo test --locked --offline -j2 --lib guard::tests::allow_lists_equal_the_selector_audit_both_directions | test guard::tests::allow_lists_equal_the_selector_audit_both_directions ... FAILED
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

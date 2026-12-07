@@ -57,7 +57,8 @@ struct ZetherPoolConfig {
     bool auditorLink;             // false by default (ZAP-0040)
     uint8 associationMode;        // 0 ALL (default), 1 CHAIN_DERIVED, 2 NAMED_ASP (ZAP-0044)
     bytes32 aspUA;                // NAMED_ASP only, else 0
-    uint8 depositProofSystem;     // 0 CP_PLONK_KZG (default), 1 LEGOGROTH16 (ZAP-0029, ZAP-0038)
+    uint8 depositProofSystem;     // 0 CP_PLONK_KZG (default; circuit 18), 1 LEGOGROTH16 (circuit 19; PLANNED, refused
+                                  // `DepositProofSystemNotBuilt` until its build round; ZAP-0002, ZAP-0043)
 }
 ```
 
@@ -111,13 +112,20 @@ support probe starved (`ProbeGasLow`); `DEFAULT` on kinds 10 / 11 (accepted, off
 accepted; `OFF` on a release that does not build the Zether pool (accepted, off); `DEFAULT` with a failed probe call
 (`ProbeGasLow`); `CUSTOM` with the support probe starved (`ProbeGasLow`); `CUSTOM` on a release that does not build the
 Zether pool (`ConfigFieldForOtherKind`); `OFF` written in `pqzPool` on a Zether kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
-field refused; `mode = 3` refused.
+field refused; `mode = 3` refused; `CUSTOM` with `depositProofSystem = 1` on a release without circuit 19's key refused
+`DepositProofSystemNotBuilt`, nothing deployed, the same config with `depositProofSystem = 0` accepted as its positive
+control; `depositProofSystem = 2` refused `PoolConfigInvalid(7)`.
 **`CUSTOM`** (`mode == 1`, the creator's own fields, with the refusals this rule had for `enabled = true`): `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-0002: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
-registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
+registered UA; `depositProofSystem > 1`. **A deposit proof system the release does not build fails closed** (owner
+2026-12-06, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change; ZAP-0043): after the field checks above, `depositProofSystem = 1`
+(LegoGroth16) on a release whose pool verifier set carries no key for circuit 19 reverts
+`DepositProofSystemNotBuilt()`, a named error of its own, not `PoolConfigInvalid`: the value is valid and specified, its
+verifier is not built yet. The L0 release is such a release. Only `CUSTOM` reaches the check (`DEFAULT` and `OFF` need
+the field zero), so it changes neither of them. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
 them lacks is stated in ZAP-0025. A `CUSTOM` pool needs the release's pool verifiers for every chosen option (ZAP-0009);
 the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-0037:
@@ -162,22 +170,24 @@ ordered pages (`poolSpends`, ZAP-0066) without naming a nullifier (ZAP-0056).
 <a id="ZAP-0009"></a>**ZAP-0009 — Verifying keys.** The pool verifiers are the release's, one canonical set fixed at deployment
 ([CTR-ZTH-0020](../../contracts/zether.md#CTR-ZTH-0020)); the creator never names one. One key per circuit variant: the
 withdraw for each `amount (public / hidden) × ragequitMode × (association on / off) × auditorLink` (16 keys), the
-ragequit for each `ragequitMode` (2), the deposit for each `depositProofSystem` (2): 20 keys. The keys live in linked
-key libraries (§17 Q1), grouped so each library stays under the form line: 20 keys of ≈ 2.5–3 KB are ≈ 50–60 KB
-[estimate], so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
+ragequit for each `ragequitMode` (2), the deposit for each `depositProofSystem` (2): 20 keys specified. **19 are built** (16 withdraw, 2 ragequit, the CP-PLONK
+deposit, circuit 18); circuit 19's key (LegoGroth16) is PLANNED and comes with that option's build round (ZAP-0043; owner
+2026-12-06), so the L0 release carries 19 keys and `POOL_KEY_DIGESTS` over `circuitId` 0–18. The keys live in linked
+key libraries (§17 Q1), grouped so each library stays under the form line: 19 keys of ≈ 2.5–3 KB are ≈ 48–57 KB
+[estimate] (20 keys ≈ 50–60 KB), so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
 **Key binding, per proof system and circuit (spec review A-10; Codex ALL-2).** A release pins each proof system's
-ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the final transcript of ZAP-0041, the source of the 16 withdraw keys, the 2
+ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the sha256 of the release's final transcript of ZAP-0041, `srs/eip4844-2p15.json`, the EIP-4844 2^15 sub-transcript extracted in the pool crate's form, not of the published `transcript.json`; the source of the 16 withdraw keys, the 2
 ragequit keys, the CP-PLONK deposit key and the CP bases) and, for the LegoGroth16 option, `LEGO_PHASE1_SHA256` (ZAP-0043's
 extended phase 1) and `LEGO_PHASE2_SHA256` (the deposit circuit's final phase-2 transcript, its whole contribution
-chain); and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
-with its commitment bases where it has them, one entry for each of the 20 keys. Each key library reports `(circuitId,
+chain), both PLANNED and pinned first by the release that builds circuit 19; and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
+with its commitment bases where it has them, one entry for each key the release carries (19 until circuit 19 is built, then 20). Each key library reports `(circuitId,
 keyDigest)` per key; the deploy script and the token's `initialize` refuse a library whose digest is not the release's
 for that circuit (`PoolKeyDigest`). The digest is the library's own report, so this is a guard against accident; the
 binding check, that each pinned digest comes from its proof system's pinned artefacts and the circuit, is the CI
 generator of ZAP-0042 (3) and ZAP-0043. **Circuit ids and the digest preimage** (Codex RR-9; byte names of ZAP-0070).
 `circuitId` is a `u8`: a withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink` (0–15; `hidden` 1 for the
 hidden-amount variant, `association` 1 under `CHAIN_DERIVED` or `NAMED_ASP`), a ragequit `16 + ragequitMode` (16, 17),
-a deposit `18 + depositProofSystem` (18 CP-PLONK, 19 LegoGroth16). `POOL_KEY_DIGESTS[circuitId] = sha256(preimage)`,
+a deposit `18 + depositProofSystem` (18 CP-PLONK, 19 LegoGroth16, PLANNED). `POOL_KEY_DIGESTS[circuitId] = sha256(preimage)`,
 one versioned preimage per proof system, every point in its EVM form (`G1`, 128 B; a G2 point 256 B in EIP-2537's
 encoding, ZAP-0036), never compressed, every scalar `Fr32be`, every list preceded by `u32be(length)`. PLONK:
 `"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain size) ‖ u64be(public input count) ‖` the sigma
@@ -292,7 +302,7 @@ function mtxPoolDepositHidden(
     bytes calldata transferProof,       // Zether's transfer proof (CTR-ZTH-0018), under the pool's opTag (ZAP-0015 (7))
     bytes32 leaf,                       // cm (ZAP-0028)
     ZetherPoolSigma calldata sigma,     // the Σ link (ZAP-0039)
-    bytes calldata depositProof,        // CP-PLONK or LegoGroth16, by the token's option
+    bytes calldata depositProof,        // CP-PLONK, or LegoGroth16 once built (ZAP-0043), by the token's option
     ZetherPoolDelivery calldata delivery, // empty for a self-deposit
     uint64 validUntilBlock,
     IUARegistry.UASig calldata auth     // the depositor Zether UA's Schnorr
@@ -650,7 +660,7 @@ reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-0050), when
 review's B-3, B-4, B-2, X-3). Every pool entry is a direct call; none is on `mtxSelectors()` or `_uaAllowed`, none is
 batchable. The node's rows (ZAP-0057) mirror this table, both directions.
 
-| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | The relayer's pay |
+| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit/` class | The relayer's pay |
 |---|---|---|---|---|
 | `mtxPoolDepositHidden` | anyone, with the depositor's signature | no | `SIGNED` (the depositor's Schnorr; and its proof) | the transfer's inner fee to `t.beneficiaryUA` (CTR-ZTH-0005) |
 | `mtxPoolDepositPublic` | anyone, with the depositor's signature | no | `SIGNED` | none (fee 0) |
@@ -659,7 +669,7 @@ batchable. The node's rows (ZAP-0057) mirror this table, both directions.
 | `mtxPoolSetAspRoot` | anyone, with the ASP's signature | no | `SIGNED` | none (fee 0) |
 | `poolExclude` | a native holder of bit 5; else the router's `mtxZetherPoolExclude` (CTR-GOV-0034) | no | `BIT(5)` | — |
 
-The class column uses `selector_audit.json`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
+The class column uses `selector_audit/`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
 fails an unclassified row; R2-B-3). **`relayer`** (the withdraws' field; R2-X-6) is the fee's payee id only and does
 not bind `msg.sender`: anyone sends the call. This differs from the PQZ design, whose `relayer` is the one address
 allowed to send (its PQP-0026, `PoolNotRelayer()`); the node's Zether rows do not copy that lane binding.
@@ -740,7 +750,7 @@ ZAP-0070: PLONK 1,984 B + 32 B per committed value, LegoGroth16 512 B; any other
 | 9, 11, 13, 15 | hidden withdraw, auditor link | `w`, `label` (`cCpW`, `link.cCp`) | 2,048 B |
 | 16, 17 | ragequit | none | 1,984 B |
 | 18 | deposit, CP-PLONK | `v` (`sigma.cCp`) | 2,016 B |
-| 19 | deposit, LegoGroth16 | none in the proof (`D = sigma.cCp`, ZAP-0070) | 512 B |
+| 19 | deposit, LegoGroth16 (PLANNED, ZAP-0043) | none in the proof (`D = sigma.cCp`, ZAP-0070) | 512 B |
 
 **One column's verify work** (ZAP-0038) [estimate]: one more point in the opening's G1MSM (at most EIP-2537's 12,000 per
 point before its discount), the 32 B evaluation `π_k(ζ)` (its calldata and absorb), and two field operations (`π_k(ζ)`
@@ -781,7 +791,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Entry | Regular | State | Regular + state | Verdict (steady; first insert where it moves it) |
 |---|---|---|---|---|
 | Hidden deposit, CP-PLONK, `ALL`, self (`circuitId` 18, 2,016 B, one column) | transfer 3.98 + Schnorr ≈ 0.15 + verify 0.49 [measured, 1,984 B form] + the `v` column ≈ 0.01 + Σ ≈ 0.08 + opening PoK ≈ 0.06 + insert 2.69 + record and label slot ≈ 0.06 ≈ **7.52 M** | leaf + record + label ≈ 0.49 + `R` ≈ 2.1 ≈ **2.6 M** | ≈ 10.1 M | fits 2^24; block ≥ 10.1 M; the token's first deposit ≈ 13.5 M |
-| … LegoGroth16 (`circuitId` 19, 512 B, no column) | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
+| … LegoGroth16 (`circuitId` 19, 512 B, no column; PLANNED, ZAP-0043) | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
 | … `CHAIN_DERIVED` (association insert) | ≈ 10.21 M | ≈ 2.7 M | ≈ 12.91 M | fits 2^24; block ≥ 12.9 M; the token's first deposit ≈ 19.7 M |
 | … with a delivery record | + ≈ 0.07 M (calldata, SSTORE2 create) | + ≈ 2.69 M (2.77 M `CREATOR`; payload and the record's slot) | | |
 | Largest deposit: `CHAIN_DERIVED`, delivery, BUNDLE | ≈ 10.31 M | ≈ 5.4 M | ≈ 15.71 M (filling ≈ 16.0 M) | fits 2^24; ≈ 16 M; as the token's first deposit ≈ 22.56 M (itemized below the table) |
@@ -797,7 +807,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Exclusion | ≈ 4.7 M (64 permutations: the old root checked and the new one computed, 2 × 2,213,903, + siblings, frontier rewrites; spec review A-12); relayed by `mtxZetherPoolExclude` + the router's pipeline ≈ 0.1 M, the siblings' calldata (1,024 B) and the holder kind's signature (a Zether Schnorr ≈ 0.15 M; an `mldsa65` holder ≈ 0.24 M on the precompile, ≈ 5.81 M cached) [estimate] | ≈ 0 (rewrites); ≈ 0.1 M for the router's nonce slot on first use | ≈ 4.7 M direct; ≈ 5.0 M relayed by a Zether UA, ≈ 10.6 M by a cached `mldsa65` | fits |
 | ASP root | ≈ 0.05 M + the ASP UA kind's signature | ≈ 0.1 M first ring slots | ≈ 0.15 M + signature | fits with a signature that fits |
 | Payment KEM record (`setPaymentKemKey`, ZAP-0054) | ≈ 0.1 M + ≈ 1.6 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M (the key by SSTORE2, a few slots) + ≈ 1,530 a signature byte (the signature stored with the key by `writeChunks`: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M; controller calls 92, 97, reviews R5-P-1, R6-C-1) | ≈ 2.7 M with a 64 B signature; an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all [estimate from measured] | fits with a signature that fits |
-| Payment KEM entry at registration (`register`'s `attrs.paymentKems`, per family; ZAP-0054, owner 2026-12-02) | ≈ 0.1 M + ≈ 1.8 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M + the signature by SSTORE2 (≈ 1,530 a byte: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M) | added to the registration's: an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all per family | ZAP-0054's auto-split, by the regular cap and ARCH-POS-0033's block share [estimate from measured, `clients/scaas-sdk/gas/reference.json` rows `ua-0x0131`, `pqz-pop`, `kem`; review R5-P-1]: an `mldsa65` PQ registration with its proof and both entries is, on the precompile (the SCaaS testnet), ≈ 4.9 M regular and ≈ 105–108 M in all, one transaction or two to three by the block share; on the cached path ≈ 21.6 M regular, above 2^24, so the entries always leave by the regular cap, whatever the block (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey` ≈ 6.2 M regular and ≈ 13.8 M in all, each fitting) |
+| Payment KEM entry at registration (`register`'s `attrs.paymentKems`, per family; ZAP-0054, owner 2026-12-02) | ≈ 0.1 M + ≈ 1.8 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M + the signature by SSTORE2 (≈ 1,530 a byte: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M) | added to the registration's: an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all per family | ZAP-0054's auto-split, by the regular cap and ARCH-POS-0033's block share [estimate from measured, `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop`, `kem`; review R5-P-1]: an `mldsa65` PQ registration with its proof and both entries is, on the precompile (the SCaaS testnet), ≈ 4.9 M regular and ≈ 105–108 M in all, one transaction or two to three by the block share; on the cached path ≈ 21.6 M regular, above 2^24, so the entries always leave by the regular cap, whatever the block (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey` ≈ 6.2 M regular and ≈ 13.8 M in all, each fitting) |
 | Published payment request (`setPaymentRequest`, ZAP-0054) | ≈ 0.05 M + the UA kind's signature | ≈ 0.2–0.4 M (two to four new slots; review R3-C-1) + the signature by SSTORE2, ≈ 1,530 per byte and its code account (its pointer packed, no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M; controller call 79) [estimate] | ≈ 0.35–0.55 M + signature (64 B); ≈ 5.4 M + verify (`mldsa65`) | fits with a signature that fits |
 | Token creation with the property | `H_pool`'s hash to curve, the token's four key digests recomputed (ZAP-0009, a few thousand each), the first ring slots [estimate, measured in the build] | the empty roots and the configuration slots | measured in the build (ZAP-0080's deploy check) | — |
 
@@ -820,13 +830,13 @@ its numbers. The build measures every entry at every option (regular, state, tot
 integrated maximum with a first credit, deliveries, the auditor link and BUNDLE, which sets the pool's minimum block
 limit, Codex RR-10; the token's first hidden deposit with a delivery, and
 a hidden credit to both a `pendC`-only and a fully populated `pending`, Codex R2-5),
-regenerates `reference.json` / `sdk_gas.json` rows, and pins each with old → new in its commit. A worst-case root scan
+regenerates `reference/` / `sdk_gas/` rows, and pins each with old → new in its commit. A worst-case root scan
 (the last ring slot) adds ≈ 54 k (review A-5). Levers allowed when measured, none required: the frontier written only
 where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial rounds with a KAT, the zero subtrees as constants
 (ZAP-0007 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
 wall-clock figure is taken beside other heavy work, and timing runs need the owner's go): proving time and peak memory
 at domains 2^9 (deposit) and 2^14 (every withdraw variant with the key chain of ZAP-0028, ZAP-0034) on desktop, wasm32 and a mobile target, and the wallet's
-reference-string download (the final transcript of ZAP-0041, ≈ 1.6 MB, checked against `POOL_TRANSCRIPT_SHA256`; the
+reference-string download (the final transcript of ZAP-0041, `srs/eip4844-2p15.json`, 3,552,323 bytes, checked against `POOL_TRANSCRIPT_SHA256`; the
 powers derived from it, no second pin, controller call 67); ZAP-0060's ceiling takes them.
 
 ## 13. The payment KEM record and the delivery record (part of §13; SPECIFIED)
@@ -1053,7 +1063,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `0x4ec00da2333d3b261d859c3642549467171fc8e283cc43581d323073c04202da`); it emits `attrs.paymentKems` empty, as
   `registrationOf` returns it, the entries having their own `UAPaymentKemSet` (controller call 101, review R6-C-2);
   and `registrationOf`'s return tuple changes for every reader. What moves with them: the node's call-table and `PLAIN` (`REG`) rows of `typed.rs`, `guard.rs`'s
-  registry rule, NODE-GW-0003 and `selector_audit.json` (equal to the contract both ways; controller call 100, review
+  registry rule, NODE-GW-0003 and `selector_audit/` (equal to the contract both ways; controller call 100, review
   R6-N-1), the node's indexer filter on `UARegistered`
   (`indexer.rs`, `abi.rs`), every client log and `registrationOf` reader (`clientkeys`, `ua-rs`, the SDK), every
   `ua-*` registration builder, and every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that
@@ -1063,7 +1073,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   copier takes the entries from `paymentKemAt`), so `registration_blobs.json` does not move either. **The family list** (controller call 90, review R5-S-1): the registry
   answers `paymentKemFamilies()`, a `uint256` bit mask (bit `f` set when the release lists family `f`); the wallet
   and the node read it before building or checking entries. **Size and gas** [estimate from measured,
-  `clients/scaas-sdk/gas/reference.json` rows `ua-0x0131`, `pqz-pop` and `kem`; controller call 92, review R5-P-1]:
+  `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop` and `kem`; controller call 92, review R5-P-1]:
   per entry ≈ 1.8 KB of calldata plus the signature (64 gas a byte, EIP-7976), `setPaymentKemKey`'s state (≈ 2.5 M,
   plus the signature by SSTORE2 at ≈ 1,530 a byte: a 64 B one ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M) and the kind's
   verify (an `mldsa65` UA ≈ 0.24 M on the precompile, ≈ 5.8 M cached); its row is in §10. An `mldsa65` registration
@@ -1109,7 +1119,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   and with an entry on a registry that lists no family (`PaymentKemFamily`); a classical-dominant `msig`'s entry
   refused `UAUnauthorized` and a PQ-eligible `msig`'s entry signed by its `pop` slots accepted (review R5-C-2); a
   `bls12381-multi` registration with an entry accepted; the six selectors and the event's topic 0 pinned, the node's
-  `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways; a registration front-run without its entries, then repaired by
+  `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit/` equal to them both ways; a registration front-run without its entries, then repaired by
   `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request, the request issued after the record lands; a UA registered from a registration blob read back with no entry, repaired at its first receive (controller call 108, review R7-X-1).
 - **The family-labelled delivery KDF:** `deliveryKey(family, kemSecret, chainUid, token, anchor) = HKDF-SHA256(ikm =
   kemSecret, salt = ∅, info = "SCAAS-POOL-DELIVERY-V1" ‖ u8(family) ‖ chainUid (32) ‖ token (20) ‖ anchor, L = 32)`,

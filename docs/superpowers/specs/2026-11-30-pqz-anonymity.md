@@ -304,11 +304,13 @@ verifier's sink-key check, PQP-0062); [CTR-PQZ-0021](../../contracts/pq-zero-kno
 spec's op map (VS-0003, PQP-0063) and its `poolNoteIn` authentication (a `requestSig`, no `poolAuth`); `TokenConfig`'s
 encoding for every kind (a factory catalogue release; the field order of PQP-0001 with the node's `typed.rs` STRUCTS row,
 `ua-rs`'s create-token `initArgs` builder, the SDK's create-token builder and the create-token vectors, review X-4);
-`typed_ops.json`, `selector_audit.json`, `mtxSelectors` / `_uaAllowed` and the
+`typed_ops.json`, `selector_audit/`, `mtxSelectors` / `_uaAllowed` and the
 node's allow-lists (PQP-0094); the `LinkClosure` release pins of the linked libraries (PQP-0004). Size (A-21): about 12
 entries and 15 views on the PQZ kinds (no contract is above 64 KiB since the body-module split; the size gate's
 ratchet holds; review A-9), and two hash libraries per set; the libraries' and the token face's bytecode are measured
-before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-0029).
+before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-0029). (Clarification
+2026-12-06, owner: Task 1 of the L2 plan, a sketch of the faces and libraries that stops with its numbers before any
+pool logic, is accepted as that measurement.)
 
 ## 12. Security (SPECIFIED)
 
@@ -640,7 +642,7 @@ coefficient changed, one with no code and one of another chain's key each refuse
 (R2-A-1); at the link and at step B a frozen
 and a denied fee recipient paid nothing and the payout's recipient paid the fee beside its payout, `SHIELD_POOL` and
 `totalShielded` reconciled (A-11); `poolExclude`'s vectors of PQP-0037 and CTR-GOV-0034 (X-1, X-6); the relay table of
-PQP-0124 checked against `mtxSelectors()`, `_uaAllowed` and `selector_audit.json` both ways (X-3); the create-token
+PQP-0124 checked against `mtxSelectors()`, `_uaAllowed` and `selector_audit/` both ways (X-3); the create-token
 encoding with both pool fields (X-4). **From the contract-layer re-review (2026-12-02):** at the link and at
 step B a fee recipient refused by each of the four decisions (`FeeRecipientFrozen`, `NotAllowed`, `Denied`,
 `NotEligible`) has its fee redirected and `PoolFeeRedirected(nf, from, to, amount)` emitted, while a gas-starved
@@ -653,8 +655,8 @@ design set reads `poolWithdrawForm() = 1`, the same token with `NAMED_ASP` reads
 typehash pinned, a relayed step 1 whose `auth` signs it lands, and one whose `auth` signs `UAPqzTransferSingle` over
 the same arguments, or omits `commitment` or `delivery`, is refused (R2-X-1); the token's `poolExclude.selector` and
 `PqzPoolDigest` typehash equal to the router's constants, and CTR-GOV-0034's relayed vectors through the router landing
-on the real token (R2-X-2); PQP-0124's table checked against `selector_audit.json` in its classes (`SIGNED`,
-`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-0054): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families (family 2 the PQZ pool's) landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-0023.
+on the real token (R2-X-2); PQP-0124's table checked against `selector_audit/` in its classes (`SIGNED`,
+`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-0054): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit/` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families (family 2 the PQZ pool's) landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-0023.
 
 <a id="PQP-0119"></a>**PQP-0119 — Vectors and `clientkeys`: files, generators, readers.** The rows above are generated once
 and every layer reads the same rows (AGENTS.md: a reproducer alone is a defect); `clientkeys` is the reference for the
@@ -673,6 +675,21 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
+**The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
+statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
+layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and
+the contract tests do not read those rows as entry inputs. A statement reads more than a tree (registry keys and
+versions, the auditor epoch, deposit records, the depositor's op-1 account), so **the entry-bound rows are made in two
+steps from the token's own state**: a forge test creates the fixture tokens and writes
+`smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json` (the chain word, each token's address, domain separator
+and pool config, `π`, `poolPsid`, the sink pointer's hash, the registry key bytes and versions of the test UAs, the
+auditor epochs, the depositors' op-1 counters); `pqz-core`'s generator reads it in a stage `entries` and writes
+`entries.json` (an ordered script of calls per token with each call's named arguments, statement, fixed-seed proof,
+leaf and root). The forge entry tests replay the script through the token's entries, after asserting that their own
+token address and digests equal the row's. The stage is code of `pqz-pool-vectors`, a binary compiled only under `test-hooks`; the contract layer's plan
+writes it under the test-hooks rule (its affected steps and `--check`, no full gate), and it edits no file compiled
+without that feature. The fixture's fields are a schema file beside the rows
+(`smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`), which the forge writer and the stage both check. No L0 row is replaced, and `entries.json` is owned by that stage alone.
 
 **Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated): each
 row is made by the generator the table names, from the rows it reads, and no generator recomputes a row another one
@@ -1127,7 +1144,7 @@ files; the owner's rulings themselves are not reopened):
     `0x8af5d800` beside the five stated, each recomputed as keccak-256 of the canonical signature with every old value
     reproduced first; `UARegistered`'s topic 0 moves (`0x3262…c2bd` → `0x4ec0…02da`, in full in ZAP-0054); the node's
     call-table and `PLAIN` (`REG`) rows (call 100 corrects "`TYPED`"), `guard.rs`'s registry rule,
-    `selector_audit.json`, NODE-GW-0003 and the `job-api.md` rows equal to the contract both ways, the indexer's filter, every log and `registrationOf` reader; `portable.json`'s registration rows regenerated
+    `selector_audit/`, NODE-GW-0003 and the `job-api.md` rows equal to the contract both ways, the indexer's filter, every log and `registrationOf` reader; `portable.json`'s registration rows regenerated
     by their generator; the calldata rows moved from typed data to an ABI row; `0x0121` may carry entries on chain.
 90. The family list has one source (choice 5, completed; review R5-S-1): the registry's `paymentKemFamilies()`, a
     `uint256` bit mask; the SDK builds the registration by the registry's release (a registry without the view:
@@ -1140,7 +1157,7 @@ files; the owner's rulings themselves are not reopened):
     registration with its proof and both entries is ≈ 4.9 M regular and ≈ 105–108 M in all on the precompile, and
     ≈ 21.6 M regular, ≈ 122 M in all on the cached path, so without the precompile it splits by the regular cap (2^24)
     whatever the block, each step fitting (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey`
-    ≈ 6.2 M regular and ≈ 13.8 M in all) [estimate from measured, `clients/scaas-sdk/gas/reference.json` rows
+    ≈ 6.2 M regular and ≈ 13.8 M in all) [estimate from measured, `clients/scaas-sdk/gas/reference/` rows
     `ua-0x0131`, `pqz-pop`, `kem`]; `setPaymentKemKey`'s §10 row is ≈ 2.5 M + ≈ 1,530 a signature byte; the threshold
     is ARCH-POS-0033's block share, cited without a figure: the figure (66 %) is ARCH-POS-0033's Change on branch
     `register-split-66`, not merged here, and these texts follow ARCH-POS-0033 once it merges; the send order is
@@ -1192,7 +1209,7 @@ Zether side in its own files; the owner's rulings are not reopened):
     `ua-portable-vectors.mjs`; the SDK's registration blob (`v: 1`) omits `paymentKems` (a copier takes the entries from
     `paymentKemAt`), so `registration_blobs.json` does not move (ZAP-0054, ZAP-0079, PQP-0119).
 100. The six registration entries are the node's `PLAIN` (`REG`) rows of `typed.rs`, not `TYPED` rows: the pins name
-     those rows, `guard.rs`'s registry rule and `selector_audit.json` (review R6-N-1; ZAP-0054, both overviews' test and
+     those rows, `guard.rs`'s registry rule and `selector_audit/` (review R6-N-1; ZAP-0054, both overviews' test and
      vector rows, NODE-GW-0003).
 101. `UARegistered` emits `attrs.paymentKems` empty, as `registrationOf` returns it; the entries have their own
      `UAPaymentKemSet`; the "same state" vectors add equal `UARegistered` data for the two forms (review R6-C-2;
@@ -2129,7 +2146,7 @@ node's job API (PQP-0094).
 ### 19.2 The node's duties for the design
 
 <a id="PQP-0094"></a>**PQP-0094 — Node** (its own round): `typed.rs` rows and `guard.rs` per-kind rules for every pool entry,
-equal to PQP-0124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit.json` class;
+equal to PQP-0124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit/` class;
 no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is one of the gateway's
 registry writes, [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), review X-8); the withdraw jobs, step 2, step B
 and the link carry no signer:
@@ -2425,7 +2442,7 @@ Codex review unless marked) it came from.
 - **Factory catalogue release** (nothing deployed is upgraded): the token implementations of kinds 4, 5, 12 and 13 with
   `TokenConfig`'s new encoding (PQP-0001); the pool body libraries and one hash library per set and `hashMatrix`, linked,
   with their `LinkClosure` pins (PQP-0004); the layout pin of `scaas.pqz.pool`; the size-gate rows, measured before a plan
-  (§2); `typed_ops.json`, and `selector_audit.json` with the `mtxSelectors()` / `_uaAllowed` lists as PQP-0124's table
+  (§2); `typed_ops.json`, and `selector_audit/` with the `mtxSelectors()` / `_uaAllowed` lists as PQP-0124's table
   gives them.
 - **Registry release:** the payment KEM record space with family 2 (PQP-0080; ZAP-0054's record, one release for both
   designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract
@@ -2448,8 +2465,8 @@ Codex review unless marked) it came from.
   state, §10), checked against the expansion before its pointer is written into the release's environment (PQP-0005; the
   token checks it again at `initialize`); check that the token's creation fits the chain's block; and
   Blockscout-verify every deployed contract, the libraries included.
-- **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference.json` and
-  `sdk_gas.json`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
+- **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference/` and
+  `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
   sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
 
   | Entry | Variants with a row of their own |

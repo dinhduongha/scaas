@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {dexArgs, kindArgs, deployKindModules} from "../../script/KindModules.sol";
 import {envClosure} from "../helpers/ProbeModules.sol";
 
@@ -639,7 +640,7 @@ contract GovDeployTest is Test {
         vm.expectRevert(); // nothing of the release is sent: the deploy refuses before it
         h.deploy(ZUID, false, ska);
         h.limitBlockGas(0);
-        // ua-mtx-merge T1: `size-baseline.json`'s WrappedToken row 52,297 -> 51,436 B, so the control moves with it;
+        // ua-mtx-merge T1: `size-baseline/`'s WrappedToken row 52,297 -> 51,436 B, so the control moves with it;
         // T2: 51,436 -> 46,804 B; T3: 46,804 -> 45,140 B; T6: 45,140 -> 42,669 B; T24: 42,669 -> 42,985 B;
         // T25: 42,985 -> 43,333 B; T26: 43,333 -> 43,552 B; pay-meta-tax T37: 43,552 -> 43,667 B; T38: 43,667 -> 43,714 B;
         // T39: 43,714 -> 43,711 B; T40: 43,711 -> 43,503 B (lever 5: `_payMeta` in `MtxPipelineLib`); chain-neutral T72:
@@ -679,7 +680,7 @@ contract GovDeployTest is Test {
         );
     }
 
-    /// NET-EVM-0006, C5-1: the deploy gate's need, `runtime x 1,530 + 2^24` from `size-baseline.json`, fits 200 M for every
+    /// NET-EVM-0006, C5-1: the deploy gate's need, `runtime x 1,530 + 2^24` from `size-baseline/`, fits 200 M for every
     /// release (the six kinds, the DEX); one gas below the need is refused by name (the control).
     function test_everyKindsReleaseFitsTwoHundredMillion() public {
         DeployHarness h = new DeployHarness();
@@ -700,11 +701,7 @@ contract GovDeployTest is Test {
         ];
         for (uint256 i; i < kinds.length; ++i) {
             uint256 need = h.gasNeed(kinds[i]);
-            assertEq(
-                need,
-                vm.parseJsonUint(vm.readFile("./size-baseline.json"), string.concat(".", kinds[i])) * 1530 + TX_GAS_CAP,
-                kinds[i]
-            );
+            assertEq(need, sizeBaseline(kinds[i]) * 1530 + TX_GAS_CAP, kinds[i]);
             h.checkGas(kinds[i], BLOCK);
             emit log_named_uint(string.concat(kinds[i], " deploy gate need"), need);
             vm.expectRevert(
@@ -827,11 +824,12 @@ contract GovDeployTest is Test {
         h.setWrapped(true);
         h.limitBlockGas(type(uint64).max);
         (OpenFactory f,) = h.deploy(ZUID, false, ska);
-        string[7] memory names = [
+        string[8] memory names = [
             "UARegistry",
             "UARegistryCoreLib",
             "UARegistryAuxLib",
             "UARegistryRegLib",
+            "UARegistryPayLib",
             "NormalToken",
             "SCaaSDex",
             "WrappedToken"
@@ -904,8 +902,7 @@ contract GovDeployTest is Test {
         DeployHarness h = new DeployHarness();
         assertFalse(h.publicGate(), "the default is the testnet gate");
         h.setGate(1);
-        string memory base = vm.readFile("./size-baseline.json");
-        string[11] memory names = [
+        string[12] memory names = [
             "NormalToken",
             "WrappedToken",
             "NormalZetherToken",
@@ -916,12 +913,11 @@ contract GovDeployTest is Test {
             "UARegistry",
             "UARegistryCoreLib",
             "UARegistryAuxLib",
-            "UARegistryRegLib"
+            "UARegistryRegLib",
+            "UARegistryPayLib"
         ];
         for (uint256 i; i < names.length; ++i) {
-            assertEq(
-                h.gasNeed(names[i]), vm.parseJsonUint(base, string.concat(".", names[i])) * 1530 + TX_GAS_CAP, names[i]
-            );
+            assertEq(h.gasNeed(names[i]), sizeBaseline(names[i]) * 1530 + TX_GAS_CAP, names[i]);
         }
         uint256 need = h.gasNeed("UARegistry");
         h.limitBlockGas(need - 1);
@@ -1085,8 +1081,9 @@ contract GovDeployTest is Test {
         // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`): 0x7e3FbA18C2E807206A33b61176c87a5314625F87;
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
         // `SCAAS_DEV_RESCUE`): 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1; the vault rebuilt with a new first admin (owner
-        // 2026-12-03, `SCAAS_DEV_RESCUE`): -> this
-        assertEq(router, 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07, "GovernanceRouter");
+        // 2026-12-03, `SCAAS_DEV_RESCUE`): 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07; CTR-GOV-0034 (the two pool exclusions
+        // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): -> this
+        assertEq(router, 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

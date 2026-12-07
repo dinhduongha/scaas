@@ -418,7 +418,7 @@ fn gas_tables(modules: Vec<GasTable>) -> Result<Vec<GasTable>, SdkError> {
     #[allow(unused_mut)]
     let mut out = modules;
     #[cfg(feature = "evm")]
-    out.push(GasTable::parse(op::gas::REFERENCE_FILE)?);
+    out.push(GasTable::parse(op::gas::reference_file())?);
     Ok(out)
 }
 

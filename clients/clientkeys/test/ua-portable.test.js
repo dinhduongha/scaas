@@ -1195,12 +1195,17 @@ test("register hash-commit only when the full call does not fit (X0: PQZH n2560-
   const len = (a) => ua.registryCalldataLength(a.entry, a.args);
   const x = at("n2560-kmax16384", 20480);
   const full = ua.registrationArgs({ ...x, kemCommit: false });
-  assert.equal(len(full), 262116, "the X0 figure: 175 B over before R1, 207 B over on the explicit ABI");
+  // Task 25c (ZAP-0054): `attrs.paymentKems` adds its head word and the empty list's length word, 64 B: 262,116 -> 262,180
+  assert.equal(
+    len(full),
+    262180,
+    "the X0 figure: 175 B over before R1, 207 B over on the explicit ABI, 271 B with paymentKems",
+  );
   assert.ok(len(full) > ua.REGISTER_CALLDATA_LIMIT);
   assert.equal(ua.REGISTER_CALLDATA_LIMIT, 261909);
   const auto = ua.registrationArgs(x);
   assert.notEqual(auto.kemFill, null, "over the limit: the hash commit is chosen");
-  assert.equal(len(auto), 260548);
+  assert.equal(len(auto), 260612); // 260,548 -> 260,612 (Task 25c)
   assert.equal(ua.registryCalldataLength("setKemKey", auto.kemFill), 2020);
   assert.equal(hex(ua.kemPkOf(auto.kemFill.kem)), hex(kemPk));
   const small = ua.registrationArgs(at("n2304-kmax4096", 18432));
@@ -1268,11 +1273,12 @@ test("register args typed keys (registerWebAuthn / registerMuSig2 / registerFros
             ...a.key.members.flatMap((m) => [...m.commitments.map(B), B(m.r), B(m.z)]),
           );
   const want = {
-    0x0100: ["registerWebAuthn", 580],
-    0x0110: ["registerMuSig2", 1124],
-    0x0112: ["registerMuSig2", 1124],
-    0x0111: ["registerFrost", 2308],
-    0x0113: ["registerFrost", 2308],
+    // Task 25c: +64 B each (`attrs.paymentKems`): 580 -> 644, 1124 -> 1188, 2308 -> 2372
+    0x0100: ["registerWebAuthn", 644],
+    0x0110: ["registerMuSig2", 1188],
+    0x0112: ["registerMuSig2", 1188],
+    0x0111: ["registerFrost", 2372],
+    0x0113: ["registerFrost", 2372],
   };
   let n = 0;
   for (const v of K.valid) {

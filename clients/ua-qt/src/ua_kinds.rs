@@ -286,8 +286,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "membershipDigest"]
         fn membership_digest(self: Pin<&mut Self>, ua: &QString, member: &QString) -> QString;
-        /// True for the portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP), where a native `msig` member signs the record's typed
-        /// digest itself (TS-D4); false (see `lastError`) for a tag that is not 32 bytes.
+        /// True for POP_V2, KEM, PQZ_KEY and MEMBERSHIP. Under these, and under the portable record purposes this predicate does
+        /// not list (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-0054's payment KEM record and payment
+        /// request) and under msig-update, a native `msig` member signs the record's typed digest itself (TS-D4). False for any
+        /// other tag, which alone does not mean UAAuth, and (see `lastError`) for a tag that is not 32 bytes.
         #[qinvokable]
         #[cxx_name = "isPortablePurpose"]
         fn is_portable_purpose(self: Pin<&mut Self>, tag: &QString) -> bool;

@@ -263,7 +263,7 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 | `smartcontracts/evm/src/pqz/pool/PqzPoolPerm{Mds,P2}.sol` | generated, the committed default set's copy (as `src/pqz/PqzSet.sol`) | 1, 3 |
 | `smartcontracts/evm/script/pqz/lanes.sh` | installs the pool hash files with `PqzSet.sol` in each lane | 3 |
 | `smartcontracts/evm/test/pqz/pool/PqzPoolHash.t.sol` | the Solidity outputs against the hash rows | 3 |
-| `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, `POOL_MERGED_WITHDRAW` (a `set.toml` key, `PqzSet.sol` only), C# constants | 4, R2, 4a, 21 |
+| `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, `POOL_MERGED_WITHDRAW` (PQP-0003's clarification of 2026-12-06: a `set.toml` flag, true at `n2304-kmax4096` and `n2048-kmax1024`; `PqzSet.sol` only), C# constants | 4, R2, 4a, 21 |
 | `pqz-core/params/sets/test_gen_set.py` | the set generator's negative controls (`dev`'s), on a copy that holds the pool hash outputs; the two cases in which `gen_set.py` runs the hash check | R0 |
 | `pqz-core/pqzh/ligero/src/bin/ct.rs`, `pqz-core/pqzh/ligero/runs/ct.sh` | the pool relations in the `cth` step's mask | 26a |
 | `pqz-core/stmt/src/pool.rs` | ops, opTags, the length table, the builder, the canonical decoder | 5, 6 |

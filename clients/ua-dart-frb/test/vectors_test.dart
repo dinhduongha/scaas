@@ -81,10 +81,7 @@ void main() {
       expect(hx(groupTag(group: r['group'])!), r['GROUP']);
     }
     expect(groupTag(group: 'nope'), isNull);
-    expect(
-      rows(k, 'purposes').length,
-      18,
-    ); // 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043), `pop` has v1 and v2
+    expect(rows(k, 'purposes').length, 18); // 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043), `pop` has v1 and v2
     for (final r in rows(k, 'purposes')) {
       expect(hx(purposeTagV(purpose: r['purpose'], version: r['version'])), r['purposeTag']);
       if (r['version'] == 1) expect(hx(purposeTag(purpose: r['purpose'])), r['purposeTag']);
@@ -1186,11 +1183,11 @@ void main() {
       );
     }
     const typed = {
-      0x0100: ('registerWebAuthn', 580),
-      0x0110: ('registerMuSig2', 1124),
-      0x0112: ('registerMuSig2', 1124),
-      0x0111: ('registerFrost', 2308),
-      0x0113: ('registerFrost', 2308),
+      0x0100: ('registerWebAuthn', 644),
+      0x0110: ('registerMuSig2', 1188),
+      0x0112: ('registerMuSig2', 1188),
+      0x0111: ('registerFrost', 2372),
+      0x0113: ('registerFrost', 2372),
     };
     final valid = rows(load('kinds.json'), 'valid');
     final keyed = valid.where((v) => typed.containsKey(v['kind'])).toList();
@@ -1210,9 +1207,9 @@ void main() {
       'kemPk': '0x01${'5a' * 1600}',
       'pop': '0x${'5a' * 3309}',
     };
-    expect(regArgs({...x, 'kemCommit': false})['calldataLength'], 262116);
+    expect(regArgs({...x, 'kemCommit': false})['calldataLength'], 262180);
     final auto = regArgs(x);
-    expect([auto['calldataLength'], auto['kemFillCalldataLength'], auto['kemFill']['version']], [260548, 2020, 0]);
+    expect([auto['calldataLength'], auto['kemFillCalldataLength'], auto['kemFill']['version']], [260612, 2020, 0]);
     for (final (bad, code) in [
       ('not json', 'UAArgument'),
       ('{"kind": 65536}', 'UAArgument'),

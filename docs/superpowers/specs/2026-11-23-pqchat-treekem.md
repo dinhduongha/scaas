@@ -1381,7 +1381,7 @@ line in `size-baseline.json`.
 - **Node**: `typed.rs` `TYPED` and `PLAIN` rows and `guard.rs` for `commit`, `treeLeave`, `treeRemove` (signed) and `addPathList`,
   `addPathKeys`, `addPath` (unsigned, relayed under `relay_unsigned_pqchat` as `addWraps`), with the contract's bounds (C24;
   `createSession` with `groupMode = 1` by the tree's bounds at creation: members, admins, `sealedInfo`, D-4; `addPath` with at
-  least one ciphertext, C40), `selector_audit.json`,
+  least one ciphertext, C40), `selector_audit/`,
   equal to the contract's in both directions. **The whole-set guard (fable-r3-6):** the node relays a tree commit's record
   or pieces only when it holds every piece the record signs that is not yet in state (the list, the node keys, every
   ciphertext, every Welcome wrap), each hashing to its signed hash and every node key passing the admission check;

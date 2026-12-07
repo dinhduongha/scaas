@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """gas-8037 T2 (ARCH-POS-0033): the measurement table, every figure as regular, state and regular + state, and per chain
 profile whether it fits (regular <= the transaction cap, regular + state <= the block). Reads the pin file
-smartcontracts/evm/test/vectors/sdk_gas.json, the SDK table clients/scaas-sdk/gas/reference.json, the chain profiles and the
+smartcontracts/evm/test/vectors/sdk_gas/*.json, the SDK table clients/scaas-sdk/gas/reference/, the chain profiles and the
 round's forge logs (git-ignored, smartcontracts/evm/runs/2026-11-30-gas8037-*.log); writes
 clients/scaas-sdk/gas/gas-8037-table.json. Nothing it reads is changed (the pins and reference.json move in plan task 4).
 
@@ -24,6 +24,9 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 EVM = os.path.join(ROOT, "smartcontracts", "evm")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import generate  # the measurement and reference loaders (ARCH-POS-0041)
+
 RUNS = os.path.join(EVM, "runs")
 OUT = os.path.join(ROOT, "clients", "scaas-sdk", "gas", "gas-8037-table.json")
 CAP = 2**24
@@ -68,8 +71,8 @@ def misfit(r, prof):
 
 
 def sdk_rows():
-    with open(os.path.join(EVM, "test", "vectors", "sdk_gas.json")) as fh:
-        m = json.load(fh)
+    # one file per measured contract (ARCH-POS-0041), merged by the generator's loader: a key in two files refused (G-4)
+    m = generate.load_measurements(os.path.join(EVM, "test", "vectors", "sdk_gas"))
     rows = []
     for k in sorted(m):
         if k.endswith(("_regular", "_state")) or k + "_regular" not in m:
@@ -83,8 +86,7 @@ def sdk_rows():
 
 
 def reference_rows():
-    with open(os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference.json")) as fh:
-        ref = json.load(fh)
+    ref = generate.load_table(os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference"))  # ARCH-POS-0041
     rows = []
     for b in ref["base"]:
         if "regular" not in b:

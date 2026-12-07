@@ -19,7 +19,7 @@ import {IMetaTokenV2} from "./IMetaTokenV2.sol";
 import {IUALedger} from "./IUALedger.sol";
 import {ILiquidityPullToken} from "../trade/ITradeToken.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
-import {IFactoryToken, requireRegOfKind} from "../factory/IFactoryToken.sol";
+import {IFactoryToken, requireRegOfKind, poolsEmpty} from "../factory/IFactoryToken.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
@@ -220,7 +220,8 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
                     || c.verifierFee != 0
                     || c.verifierFeeMax != 0
                     || c.pqzOwnKey
-                    || c.pqzOpening)
+                    || c.pqzOpening
+                    || !poolsEmpty(c))
         ) {
             revert IFactoryToken.ConfigFieldForOtherKind(4);
         }

@@ -212,7 +212,8 @@ contract PqChatGasTest is PqTopicsBase {
         // TreeKEM T3a (CTR-CHAT-0027: `rekey` reads the tree namespace to refuse a tree session): regular 373,424 -> 375,895
         // E-3's replica rule (`_rights` reads the session's `home` flag): regular 375,895 -> 376,487
         // CTR-CHAT-0032 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 376,487 -> 384,774
-        _row("rekey 2 members, plain, first epoch list entry", 384_774, 8_131_950);
+        // ZAP-0054 Task 25a (the registry's reads dearer: its face carries the payment KEM selectors in its dispatch; CI run 47617177121): regular 384,774 -> 385,327
+        _row("rekey 2 members, plain, first epoch list entry", 385_327, 8_131_950);
 
         (e, ew) = _epoch(sid, ids[0], 1, 2, e1, s.admins, s.members);
         sig = _sig(e.author, h.epoch(e));
@@ -382,7 +383,8 @@ contract PqChatGasTest is PqTopicsBase {
         // 1,541,381 / 34,570,350 -> 1,542,894 / 34,668,270
         // CTR-CHAT-0032 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 1,542,894 -> 1,568,121
         // ARCH-POS-0033 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 1,568,121 / 34,668,270 -> 1,568,897 / 34,717,230
-        _row("createSession 20 members, first 10 wraps", 1_568_897, 34_717_230);
+        // ZAP-0054 Task 25a (the registry's reads dearer: its face carries the payment KEM selectors in its dispatch; CI run 47617177121): regular 1,568,897 -> 1,571,814
+        _row("createSession 20 members, first 10 wraps", 1_571_814, 34_717_230);
         vm.prank(STRANGER);
         chat.addWraps(sid, 10, _slice(w, 10, 20));
         _row("addWraps 10 wraps, completing 20 members", 1_231_768, 26_990_730);
@@ -420,7 +422,8 @@ contract PqChatGasTest is PqTopicsBase {
         // TreeKEM T3a (the tree-session read in `rekey`): regular 391,869 -> 394,329
         // E-3's replica rule (`_rights`, `_complete` read the session's `home` flag): regular 394,329 -> 394,875
         // CTR-CHAT-0032 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 394,875 -> 403,229
-        _row("rekey dropping the removed member, 2 left", 403_229, 8_034_030);
+        // ZAP-0054 Task 25a (the registry's reads dearer: its face carries the payment KEM selectors in its dispatch; CI run 47617177121): regular 403,229 -> 403,783
+        _row("rekey dropping the removed member, 2 left", 403_783, 8_034_030);
     }
 
     // ----- topics (topics spec §6) -----
@@ -514,7 +517,7 @@ contract PqChatGasTest is PqTopicsBase {
         assertLt(regular * 105 / 100, 1 << 24, "regular gas x 1.05 under 2^24 (EIP-7825)");
         assertLe(asked, 60_000_000, "the release transaction asks at most 60 M");
         if (!vm.envOr("GAS_MEASURE", false)) {
-            assertEq(r.code.length, RUNTIME, "the PqChat runtime (size-baseline.json row)");
+            assertEq(r.code.length, RUNTIME, "the PqChat runtime (size-baseline/ row)");
             assertApproxEqAbs(regular, RELEASE_REGULAR, SLACK, "deployImplementation regular");
             assertEq(state, RELEASE_STATE, "deployImplementation state");
         }
@@ -548,7 +551,7 @@ contract PqChatGasTest is PqTopicsBase {
         assertLt(regular * 105 / 100, 1 << 24, string.concat(name, ": regular gas x 1.05 under 2^24 (EIP-7825)"));
         assertLe(asked, 60_000_000, string.concat(name, ": the module transaction asks at most 60 M"));
         if (!vm.envOr("GAS_MEASURE", false)) {
-            assertEq(m.code.length, rt, string.concat("the ", name, " runtime (size-baseline.json row)"));
+            assertEq(m.code.length, rt, string.concat("the ", name, " runtime (size-baseline/ row)"));
             assertApproxEqAbs(regular, pr, SLACK, string.concat("deploy ", name, " regular"));
             assertEq(state, ps, string.concat("deploy ", name, " state"));
         }

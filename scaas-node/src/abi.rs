@@ -361,7 +361,8 @@ sol! {
     #[derive(Debug)]
     interface IUARegistry {
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-        struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttr { uint8 family; uint64 version; KemKey kem; UASig sig; }
+        struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; UAPaymentKemAttr[] paymentKems; }
         struct MsigMember { uint16 kind; bytes32 id; uint16 weight; }
         struct MsigStructure { uint16 threshold; MsigMember[] members; }
         struct WebAuthnKey { bytes32 x; bytes32 y; bytes32 rpIdHash; }
@@ -381,6 +382,8 @@ sol! {
         function registerFrost(uint16 kind, FrostKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function registerBlsMulti(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function setKemKey(bytes32 ua, uint64 version, KemKey kem, UASig sig) external;
+        function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey kem, UASig sig) external;
+        function setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, uint32 k, bytes aK, UASig sig) external;
         // group 3g (KV-1): the record of a key version; version 0 the key registered later, v >= 1 a rotation
         function storePqzPop(bytes32 ua, uint64 version, bytes pqzPop) external;
         function setPqzKey(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig) external;
@@ -409,7 +412,15 @@ sol! {
         function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32);
         function expandedKeyOf(bytes32 ua) external view returns (address[3] memory);
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
+        /// ZAP-0054: the payment KEM families the registry lists, bit `f` for family `f` (NODE-JOB-0029's entry check).
+        function paymentKemFamilies() external pure returns (uint256);
         error UAKeyNotCached(bytes32 ua);
+        error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
+        error UAPaymentRequestSeq(uint32 seq);
+        error PaymentKemFamily(uint8 family);
+        error UAPaymentRequestChain(bytes32 chainUid);
+        error UAPaymentRequestToken();
+        error UAPaymentRequestLength(uint256 length);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
         /// has a precompile): NODE-JOB-0029's `UA_KEY_NOT_CACHEABLE`.
         error UAKeyCache(uint16 kind);
@@ -1051,6 +1062,49 @@ mod tests {
     use super::*;
     use alloy::primitives::U256;
     use alloy::sol_types::SolError;
+
+    /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
+    /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.
+    #[test]
+    fn registry_payment_refusals_decode_by_name() {
+        use alloy::primitives::{keccak256, B256, U256};
+        let enc = |sig: &str, args: &[B256]| {
+            let mut v = keccak256(sig)[..4].to_vec();
+            for a in args {
+                v.extend_from_slice(a.as_slice());
+            }
+            v
+        };
+        for (sig, args, name, arg) in [
+            (
+                "PaymentKemFamily(uint8)",
+                vec![B256::from(U256::from(3))],
+                "PaymentKemFamily(",
+                "family: 3",
+            ),
+            (
+                "UAPaymentRequestLength(uint256)",
+                vec![B256::from(U256::from(33))],
+                "UAPaymentRequestLength(",
+                "length: 33",
+            ),
+            (
+                "UAPaymentRequestChain(bytes32)",
+                vec![B256::repeat_byte(0x22)],
+                "UAPaymentRequestChain(",
+                "0x2222",
+            ),
+            (
+                "UAPaymentRequestToken()",
+                vec![],
+                "UAPaymentRequestToken",
+                "",
+            ),
+        ] {
+            let got = decode_revert(&enc(sig, &args));
+            assert!(got.starts_with(name) && got.contains(arg), "{sig}: {got}");
+        }
+    }
 
     #[test]
     fn known_errors_are_named() {

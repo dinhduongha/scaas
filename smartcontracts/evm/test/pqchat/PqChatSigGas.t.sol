@@ -115,7 +115,8 @@ contract PqChatSigGasTest is PqChatBase {
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 392,088 / 8,327,790 -> 396,184 / 8,425,710
         // CTR-CHAT-0032 (the linked PqChatLib): rekey regular 392,088 -> 393,605
         // ARCH-POS-0033 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 396,184 / 8,425,710 -> 398,232 / 8,474,670
-        _pair(none_, fn, 666, "none, FN-DSA-512", [uint256(398_232), 8_474_670, 393_605, 8_327_790]);
+        // ZAP-0054 Task 25a (the registry's reads dearer: its face carries the payment KEM selectors in its dispatch; CI run 47617177121): rekey regular 393,605 -> 394,159
+        _pair(none_, fn, 666, "none, FN-DSA-512", [uint256(398_232), 8_474_670, 394_159, 8_327_790]);
     }
 
     function test_gas_sstore2_fndsa512() public {
@@ -123,7 +124,8 @@ contract PqChatSigGasTest is PqChatBase {
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 392,088 / 9,698,670 -> 396,184 / 9,796,590
         // CTR-CHAT-0032 (the linked PqChatLib): rekey regular 392,088 -> 395,729
         // ARCH-POS-0033 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 396,184 / 9,796,590 -> 398,232 / 9,845,550
-        _pair(chat, fn, 666, "sstore2, FN-DSA-512", [uint256(398_232), 9_845_550, 395_729, 9_698_670]);
+        // ZAP-0054 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): rekey regular 395,729 -> 396,309
+        _pair(chat, fn, 666, "sstore2, FN-DSA-512", [uint256(398_232), 9_845_550, 396_309, 9_698_670]);
     }
 
     /// leave, remove and postMessage, ML-DSA-65-sized signatures, at `c`: a 3-member session, a removal, a message, a leave.

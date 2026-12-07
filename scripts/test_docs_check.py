@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Self-test for docs_check.py: a temp docs tree with one entry, one doc, one alias (plan §3.4)."""
 
-import subprocess, sys, tempfile
+import shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "docs_check.py"
 ENTRY = """# Decisions
 
-### NODE-JOB-01 — Idempotency key
-- old: R91 · status: current · owner: no · date: 2026-10-06 · normative: node/job-api.md#NODE-JOB-01 · superseded-by: —
+## 1. Node — Job API
+
+### NODE-JOB-0001 — Idempotency key
+- old: R91 · status: current · owner: no · date: 2026-10-06 · normative: node/job-api.md#NODE-JOB-0001 · superseded-by: —
 
 **Why.** Retries never duplicate.
 """
-DOC = '# Job API\n\n<a id="NODE-JOB-01"></a>**NODE-JOB-01** — Every job carries an idempotency key.\n\nSee [NODE-JOB-01](job-api.md#NODE-JOB-01) and [decisions](../decisions.md#node-job-01--idempotency-key).\n'
+DOC = '# Job API\n\n<a id="NODE-JOB-0001"></a>**NODE-JOB-0001** — Every job carries an idempotency key.\n\nSee [NODE-JOB-0001](job-api.md#NODE-JOB-0001) and [decisions](../decisions.md#node-job-0001--idempotency-key).\n'
 
 
 def tree(doc=DOC):
@@ -37,7 +39,7 @@ def check(root):
 def main():
     r = check(tree())
     assert r.returncode == 0, r.stdout + r.stderr
-    r = check(tree(DOC.replace('<a id="NODE-JOB-01"></a>', "")))
+    r = check(tree(DOC.replace('<a id="NODE-JOB-0001"></a>', "")))
     assert r.returncode == 1 and "C2" in r.stdout, r.stdout
     r = check(tree(DOC + "\nThe old rule R91 said so.\n"))
     assert r.returncode == 1 and "C4" in r.stdout, r.stdout
@@ -59,8 +61,53 @@ def main():
     (root / "audit" / "README.md").write_text("The old rule R91.\n")
     r = check(root)
     assert r.returncode == 1 and "C4 audit/README.md" in r.stdout and "prompts" not in r.stdout, r.stdout
+    # the split register (scripts/decisions_split.py): entries in decisions/<ID>.md, the index holds tables
+    top = Path(tempfile.mkdtemp())
+    shutil.copytree(tree(), top / "docs")
+    (top / "docs" / "node" / "job-api.md").write_text(
+        DOC.replace("../decisions.md#node-job-0001--idempotency-key", "../decisions.md#NODE-JOB-0001")
+    )
+    split = subprocess.run(
+        [sys.executable, str(SCRIPT.parent / "decisions_split.py"), "--root", str(top)], capture_output=True, text=True
+    )
+    assert split.returncode == 0, split.stdout + split.stderr
+    assert (top / "docs" / "decisions" / "NODE-JOB-0001.md").exists()
+    r = run(top / "docs", "--write")
+    r = check(top / "docs")
+    assert r.returncode == 0, r.stdout
+    assert "NODE-JOB-0001" in run(top / "docs", "resolve", "R91").stdout
+    # facts: a key of the register is found in an entry file; the ledger (history) keeps its two-digit ids
+    ledger = top / "docs" / "history" / "reorg" / "facts"
+    ledger.mkdir(parents=True)
+    old = ENTRY.split("\n\n", 2)[2].replace("JOB-0001", "JOB-0081").replace("R91", "—")
+    old = old.replace("status: current", "status: superseded").replace(
+        "superseded-by: —", "superseded-by: NODE-JOB-0001"
+    )
+    (top / "docs" / "decisions" / "NODE-JOB-0081.md").write_text(old)
+    for key, sup, miss in (("duplicate", "81", 0), ("no such key", "81", 1), ("duplicate", "01", 1)):
+        (ledger / "x.tsv").write_text(
+            "fact_id\tsection\tkind\texcerpt\tkeys\tdisposition\thint\n"
+            f"x.md:1\ts\tprose\te\t{key}\ttarget:decisions.md;superseded:NODE-JOB-{sup}\t\n"
+        )
+        r = run(top / "docs", "facts", "check")
+        assert r.returncode == miss and f"{miss} miss(es)" in r.stdout, r.stdout
+    (top / "docs" / "decisions" / "NODE-JOB-0001.md").write_text(
+        ENTRY.replace("R91", "R91 nonsense").replace("status: current", "status: bogus")
+    )
+    assert check(top / "docs").returncode == 1
     root = tree()
-    assert "NODE-JOB-01" in run(root, "resolve", "R91").stdout
+    assert "NODE-JOB-0001" in run(root, "resolve", "R91").stdout
+    assert "NODE-JOB-0001" in run(root, "resolve", "NODE-JOB-01").stdout  # an id written before the four-digit rule
+    # C12: an unpadded anchored id in a git repo's tree fails check; padded passes
+    g = Path(tempfile.mkdtemp())
+    (g / "docs").mkdir()
+    (g / "docs" / "a.md").write_text('<a id="CTR-UA-7"></a>**CTR-UA-7** x\n')
+    subprocess.run(["git", "init", "-q", str(g)], check=True)
+    subprocess.run(["git", "-C", str(g), "add", "docs/a.md"], check=True)
+    r = run(g / "docs", "check")
+    assert r.returncode == 1 and "C12" in r.stdout, r.stdout
+    (g / "docs" / "a.md").write_text('<a id="CTR-UA-0007"></a>**CTR-UA-0007** x\n')
+    assert "C12" not in run(g / "docs", "check").stdout
     # paths: the repo is the parent of --docs; only tracked files count, legacy/ is exempt
     repo = Path(tempfile.mkdtemp())
     (repo / "x" / "legacy").mkdir(parents=True)

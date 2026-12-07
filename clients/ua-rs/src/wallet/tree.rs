@@ -4,7 +4,7 @@
 //! path ciphertext, `genesisCtx`, the epoch schedule without `init`, `K`, the tree wrap (epoch 0's and a Welcome), the info
 //! and the marker (C33), creation in order, building a commit, and the replay of §10 (the joiner, the own-commit
 //! reproduction, the compromise warning, the info in force after a gap). As clientkeys `src/treekem.js`; held to
-//! `smartcontracts/vectors/pqchat/tree-secrets.json`. The tree's signed records (`PqChatCommit`, `PqChatTreeLeave`,
+//! `smartcontracts/vectors/pqchat/tree-secrets/`. The tree's signed records (`PqChatCommit`, `PqChatTreeLeave`,
 //! `PqChatTreeRemove`) are prepared here, reviewed, then signed on PqChat's dedicated path (spec §15): [`PreparedCommit`],
 //! [`TreePrepared`]. Every key an encapsulation takes passed its check first: a registry record ([`KemRecord`]) where no
 //! signed tree hash covers it (spec §8 step 5), the hash that entered the root otherwise, then the admission check.
