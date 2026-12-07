@@ -1,0 +1,26 @@
+[package]
+name = "pool-gap"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../LICENSE"
+publish = false
+
+# Research (2026-12-07, owner: find the cause of the pool calibration's 2-5x gap before any price moves): the pool
+# verify of one input per stage, on the host, through pqz-ffi built as the image's library (no default features,
+# pqzl-rust + set-<set>, no prove, no test-hooks) and its release profile. Research code, UNAUDITED, never linked by a
+# product crate.
+[dependencies]
+pqz-ffi = { path = "../../ffi", default-features = false, features = ["pqzl-rust"] }
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }
+pqz-stmt = { path = "../../stmt" }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
+
+# pqz-ffi's release profile (the image's library)
+[profile.release]
+debug = 1
+panic = "unwind"
+
+[workspace]
