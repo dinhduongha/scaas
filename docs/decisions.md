@@ -4536,10 +4536,11 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
   `sdk_gas/`, the key's file given by `sdk_gas_map.json`.
 - BUILT for the size baseline, `smartcontracts/evm/size-baseline/<dir>.json`: one file per source directory of `src/`,
   each with its rows and their `_forms`, and `_comment.json` for the history. The directory is flat: a nested source
-  directory's file is named with `/` → `-` (`src/ua/verifiers` → `ua-verifiers.json`), one rule for every reader.
-  `scripts/size_gate.py` reads the directory, the ratchet unchanged, and refuses a row in two files, a row outside its
-  contract's directory's file and a directory inside the baseline.
-  `script/SizeBaseline.sol` (`sizeBaseline`, `sizeBaselineRow`) is the forge reader.
+  directory's file is named with `/` → `-` (`src/ua/verifiers` → `ua-verifiers.json`), and a directory or an entry
+  that is not `*.json` inside the baseline is refused. `scripts/size_gate.py` is the one checked loader
+  (`load_baseline`: those two refusals and a row in two files); the gate, its ratchet unchanged, also refuses a row
+  outside its contract's directory's file. `script/pqz/e2e.py` reads through that loader. `script/SizeBaseline.sol`
+  (`sizeBaseline`, `sizeBaselineRow`), the forge reader, looks a row up by its key across the top-level files.
 - BUILT for the selector audit, `smartcontracts/evm/test/vectors/selector_audit/<Contract>.json`: one file per audited
   contract, holding one key (its name), and `_note.json`. `SelectorAudit.t.sol` reads each contract's file and refuses a
   file whose key is not its name or not an audited contract, and a file count other than the audit's; the node

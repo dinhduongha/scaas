@@ -16,6 +16,8 @@ bls-multi `mutants-run.py`, smartcontracts/evm/script/wraplimit/mutants.py) and 
   restore(saved)             every mutated file written back with the signals held off, then checked byte for byte; a file
                              that does not come back stops the whole run loudly (rc 3)
   outcome(r, text), counted  a hang's outcome is `killed (timeout N s)`: the test did not pass, so it counts as killed
+  ran_nothing(text)          a run that ran no test, from each runner's count (cargo, node, forge, unittest, pytest) or its
+                             own words for none: the runners refuse it (rc 2), baseline or mutant
 Importing it takes `--timeout N` out of sys.argv and makes SIGTERM and SIGHUP raise SystemExit (SIGINT already raises), so a
 runner's `finally` restores on every way out. A shell runner uses the command line:
   python3 -I scripts/mutant_guard.py time -- CMD...         the baseline: CMD once (output dropped), its seconds on stdout,
@@ -25,6 +27,7 @@ runner's `finally` restores on every way out. A shell runner uses the command li
 Self-check: python3 -I scripts/mutant_guard.py --self-test"""
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -212,6 +215,32 @@ def restore(saved):
             )
             raise SystemExit(3)
         signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+# each runner's count of tests run: cargo's result lines (passed + failed), node (spec `ℹ tests N`, TAP `# tests N`),
+# forge's summary (`(N total tests)`), unittest (`Ran N tests`), pytest (`collected N items`)
+_COUNTS = (
+    r"^test result: \w+\. (\d+) passed; (\d+) failed",
+    r"^ℹ tests (\d+)",
+    r"^# tests (\d+)",
+    r"\((\d+) total tests?\)",
+    r"^Ran (\d+) tests? in ",
+    r"collected (\d+) items?",
+)
+# a runner's own words for none run: forge (a filter of none, a project of none), pytest / unittest / dart, go
+_NONE = ("no tests match the provided pattern", "no tests found in project", "no tests ran", "no tests to run")
+
+
+def ran_nothing(text):
+    """Whether a run ran no test (follow-up of the sdk-gas-split review): every count a runner printed is 0, or a runner
+    said none ran and no count is above 0. Such a run proves nothing: the runners refuse it (rc 2) for the baseline and
+    for a green mutant run; a red mutant run goes to the kill rule (a binary that aborts leaves only the other binaries'
+    `0 passed` lines, FF-1). Limits: the output is read as one run, so in a compound command (`a && b`) one count above 0
+    hides another runner's none; words without a count (go's `[no tests to run]` beside packages that ran, a script that
+    prints "no tests ran") read as none, which refuses (fail closed)."""
+    counts = [sum(map(int, m)) if isinstance(m, tuple) else int(m) for r in _COUNTS for m in re.findall(r, text, re.M)]
+    low = text.lower()
+    return (bool(counts) and not any(counts)) or (not any(counts) and any(n in low for n in _NONE))
 
 
 def outcome(r, text):
