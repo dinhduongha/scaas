@@ -27287,7 +27287,7 @@ class InFlight(enum.Enum):
     
     IMPORTED = 9
     """
-    imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+    imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
     until the user's word, `Op::follow_imported`
 """
     
