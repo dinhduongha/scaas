@@ -14,7 +14,8 @@ entries), **Why.**, **Cost if wrong.** and **Source.** Superseded entries keep o
 - **Ids** are `<AREA>-<TOPIC>-<NNNN>`: `ARCH-POS` (system-wide), `NODE-*` ([node/](node/README.md)), `CTR-*`
   ([contracts/](contracts/README.md)), `NET-*` ([networks/](networks/README.md)), `CLI-*` ([clients/](clients/app.md)),
   `INT-ERP` / `INT-ODOO` ([integration.md](integration.md)). `0001`–`0079` are current or open, `0080`–`0099` superseded,
-  withdrawn or unused. Ids are never renumbered ([ARCH-POS-0007](decisions/ARCH-POS-0007.md)).
+  withdrawn or unused. Ids are never renumbered ([ARCH-POS-0007](decisions/ARCH-POS-0007.md)). New text writes four digits; an older form with fewer
+  digits (`ARCH-POS-13`) still resolves: `python3 scripts/docs_check.py resolve ARCH-POS-13`.
 - **`open`** = an owner question whose stated default is already applied in the normative text.
 - **`old:`** lists the ids used before the 2026-10-07 reorganization (`R91`, `RS5-9`, `CR-PD-2`, `SCaaS:N4`, …);
   `CR-PD-1(c)` names one clause of a split ruling. The generated [alias index](#alias-index) at the end maps every old

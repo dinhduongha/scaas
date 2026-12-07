@@ -49,6 +49,10 @@ HEADER_EDITS = [
         "`01`–`79` are current or open, `80`–`99` superseded,",
         "`0001`–`0079` are current or open, `0080`–`0099` superseded,",
     ),
+    (
+        "Ids are never renumbered ([ARCH-POS-0007](decisions/ARCH-POS-0007.md)).",
+        "Ids are never renumbered ([ARCH-POS-0007](decisions/ARCH-POS-0007.md)). New text writes four digits; an older form with fewer\n  digits (`ARCH-POS-13`) still resolves: `python3 scripts/docs_check.py resolve ARCH-POS-13`.",
+    ),
     ("(`normative: decisions.md`)", "(`normative: decisions/<ID>.md#<ID>`)"),
 ]
 HEADER_BULLET = (
@@ -300,7 +304,7 @@ def run(root, check):
     out = relink_index(header, ctx)
     htext = "\n".join(out)
     for old, new in HEADER_EDITS:
-        htext = htext.replace(old, new)
+        htext = htext if new in htext else htext.replace(old, new)
     if "decisions_split.py" not in htext:
         htext = re.sub(
             r"(\n- \*\*Source\*\* lines[^\n]*(?:\n  [^\n]*)*)",
@@ -333,7 +337,7 @@ def run(root, check):
         out += block + [""]
     index = "\n".join(out).rstrip("\n") + "\n"
     for old, new in HEADER_EDITS:  # the same wording edits reach a section intro
-        index = index.replace(old, new)
+        index = index if new in index else index.replace(old, new)
     # external links
     pending = 0
     changed = []
