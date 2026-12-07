@@ -999,7 +999,9 @@ written: the rest are stale or do not hold `j` (PQP-0007). Tests, each root comp
 an exclusion and then an append, at `h` = 0 (`N = 1`, `j = 0`: a wrong `frontier[0]` shows only at the next append),
 at a middle `h` and at 31 (a sparse tree, its other leaves `0^8`, reaches the high levels); consecutive exclusions in
 different subtrees, then an append; an exclusion at capacity (`N = 2^32`), with the root and epoch moved and no frontier
-slot written. Mutants: `PATH[h]` in place of `PATH[h − 1]`; `PATH[0]` stored at `h = 0`; `N` narrowed to 32 bits.
+slot written. On the op path these tests run at the level
+[PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054) gives the synthetic scenarios. Mutants: `PATH[h]` in place of
+`PATH[h − 1]`; `PATH[0]` stored at `h = 0`; `N` narrowed to 32 bits.
 
 **An exclusion is permanent:** there is no re-admission entry; after a mistaken
 case the depositor ragequits (under `CHAIN_DERIVED` the token is `CREATOR`, PQP-0002) and deposits again. Ragequit stays

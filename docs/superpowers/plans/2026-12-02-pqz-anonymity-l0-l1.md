@@ -180,7 +180,8 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 - **No timing, no gas calibration by an agent.** Row counts, proof bytes, statement lengths and forge gas under
   `isolate = true` are deterministic and may be reported; every time figure is "not measured" until Task 30.
 - **Gate once, on the final core tree** (AGENTS.md): task-level runs are the affected steps below; the full gate
-  (`pqz-gate.yml`, every step at the four sets) runs once, in Task 28, after the last edit to `pqzh/ligero/src`,
+  (`pqz-gate.yml`, every step at the four sets) runs once in Task 28 and again after op 15, each time after the last
+  edit to `pqzh/ligero/src`,
   `stmt`, `ffi/src`, `ffi/offchain`, the set parameters, the gate scripts and the files they read. It is a post-check:
   nothing waits on it; a red run is a finding, fixed after.
 - **Per-set EVM runs**: a task that changes `PqzSet.sol` or `src/pqz/` runs every forge directory at all four sets:
@@ -1081,9 +1082,11 @@ builds op 15, and Tasks 27 to 29 were built without it. Before Step 1, the op 15
 digest extended by `merkle_kat`; the plugin's four schedule fields with their start-up refusals; the four library pins
 refreshed; op 15 in `Calibrate`'s selector and corpus; per pool set, a calib image rebuilt from that tree, under its
 own tag, whose untimed `--ops 8,9,10,11,12,13,14,15 --dry` run checks both `APPEND` shapes (32 and 31 set bits) and
-`PATH`, at both matrices; then the full gate once, on the final core tree, as the post-check of the global
-constraints above. Only then do Step 1's priced run, Step 2's ceiling regeneration and the schedule's installation
-follow. `calibrate.sh` derives its output label from the date and the ops alone, so same-day runs at two sets write
+`PATH`, at both matrices. Step 1's priced run needs that calib image built from the final core tree, the refreshed
+pins and the green `--dry` run with op 15; Step 2's ceiling regeneration and the schedule's installation follow it.
+The full gate runs again on that final core tree as the post-check of the global constraints above: nothing waits
+on its result (ARCH-POS-0026). `calibrate.sh` derives its output label from the date and the ops alone, so same-day
+runs at two sets write
 the same files: that plan gives each set's run its image tag and a distinct output label or directory, so each price
 table keeps its provenance.
 

@@ -1,8 +1,9 @@
 # PQZ anonymity: L1, verification (the precompile)
 
-**Status:** PQP-0050 and PQP-0051 BUILT, with the code and tests §8 names (as of 2026-12-07; the full gate on the final
-core tree and the plugin's library pins, plan Task 28, are not done); PQP-0053 SPECIFIED: no pool row is priced and
-L1's exit gate has not run; PQP-0054 (the Merkle hash op 15, owner 2026-12-07) SPECIFIED, nothing built;
+**Status:** PQP-0050 and PQP-0051 BUILT, with the code and tests §8 names (as of 2026-12-07); plan Tasks 27 to 29
+built at ops 8 to 14 (`7b06cc0a3`, `0a1a91e0c`, `63299c1b6`), and op 15 reopens the full gate on the final core tree,
+the plugin's library pins and the untimed `--dry` run; PQP-0053 SPECIFIED: no pool row is priced and L1's exit gate
+has not run; PQP-0054 (the Merkle hash op 15, owner 2026-12-07) SPECIFIED, nothing built;
 **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-0062, PQP-0063, PQP-0095) and the vectors. Rule ids and section numbers are the
@@ -33,10 +34,13 @@ test `offchain/tests/pool.rs`), and the plugin's entry (`pqz-core/nethermind/Net
 PQP-0051's ids, digest rows and accept limits in `pqz-core/params/sets/gen_set.py` (test `test_gen_set.py`); op 13 in
 `ffi/src/selftest.rs` (`pool_digest`; a fault is an error, never cached); the schedule check, the start-up refusals
 and the start-up compare in the plugin (`PqzChainSpecEngineParameters.cs`, `PqzPlugin.cs`, `SelfTest.cs`,
-`PqzSetIds.cs`; tests `Nethermind.Pqz.Test/SpecTests.cs`, `PqzPrecompileTests.cs`). **Specified, not built:** a pool
-token's `initialize` compare (PQP-0002, L2); the plugin's library pins for this tree (plan Task 28); all of PQP-0053: the
-calibration's pool rows and ceilings (plan Task 29), the timing run, which is the owner's (plan Task 30), and the
-priced schedule; all of PQP-0054: op 15, its four prices, its known answer in op 13 and its row in the schedule check.
+`PqzSetIds.cs`; tests `Nethermind.Pqz.Test/SpecTests.cs`, `PqzPrecompileTests.cs`). At ops 8 to 14: the full gate
+on the final core tree and the plugin's library pins (plan Task 28, `0a1a91e0c`); PQP-0053's inputs, the
+calibration's pool rows and ceilings (`pool_ceilings.py`, `pool-ceilings.json`) and the untimed `--dry` run at each
+pool set (plan Task 29, `63299c1b6`). **Specified, not built:** a pool token's `initialize` compare (PQP-0002, L2);
+the rest of PQP-0053: the timing run, which is the owner's (plan Task 30), and the priced schedule; all of PQP-0054:
+op 15, its four prices, its known answer in op 13 and its row in the schedule check, and the full gate, the library
+pins and the `--dry` run it reopens.
 Until then no chainspec holds a pool row, so op 13 answers `…00` on a chain (PQP-0051).
 
 <a id="PQP-0050"></a>**PQP-0050 — Ops.** The PQZ precompile gains ops 8 `OP_POOL_NOTE_IN`, 9 `OP_POOL_WITHDRAW` (public and
@@ -301,11 +305,14 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   the spike ran (an empty tree's first 1,000 inserts, a carry across `2^20`, the last three indices); `PATH`'s over
   the same tree's leaves, its root equal to `APPEND`'s for the same tree, with index 0, `2^32 − 1` and a mixed one;
   the contract's scenarios as synthetic trees over chosen leaves and siblings, with the inputs the token's logic sends
-  in them (the contract layer's PQP-0007 and PQP-0037; no entry-bound leaf): a
+  in them (the contract layer's PQP-0007 and PQP-0037; no entry-bound leaf; on the op path these run through the tree
+  library's test harness, which takes the leaf as an argument, the pattern of the
+  [L2 plan's](../plans/2026-12-05-pqz-anonymity-l2.md) Task 5, while an exclusion through the token is a scripted
+  `entries.json` row): a
   path from the replacement leaf `0^8`, two adjacent stored-node writes in either order, a frontier repair at `h` = 0, a
   middle `h` and 31, consecutive exclusions, the exclusion at capacity; the all-`q − 1` compressions above as two positive rows per set
   and matrix, both at `index = 1`: `APPEND` with every lane of the leaf and of the sole frontier node (level 0) equal
-  to `q − 1`, and `PATH` with the same leaf, the level-0 sibling all `q − 1` and siblings 1 to 31 zero digests, so
+  to `q − 1`, and `PATH` with the same leaf, the level-0 sibling all `q − 1` and siblings 1 to 31 `0^8`, so
   that each first compression reaches the bound above; their complete native answers, 128 and 2,048 bytes, pinned;
   one negative per refusal and mode, each with its positive control, the `≥ q` refusal at one lane at a time of the
   leaf, the first supplied node and the last supplied node, with the values `q` and `2^64 − 1`, in both modes
