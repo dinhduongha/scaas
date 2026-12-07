@@ -32,6 +32,12 @@ STEPS=(
     "uagas|smartcontracts/evm|FOUNDRY_TEST=test/ua FOUNDRY_SCRIPT=test/ua $cap forge test -j 1 --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol'"
     "size|smartcontracts/evm|python3 ../../scripts/size_gate.py --self-test && T=\$(mktemp -d); $cap forge build src --sizes --json >\"\$T\"/sizes.json && python3 ../../scripts/size_gate.py \"\$T\"/sizes.json size-baseline; r=\$?; rm -rf \"\$T\"; exit \$r"
 )
+# `others` starts a lane only with LANES_LANE_GB + LANES_RESERVE_GB (10 GB) available; with less (other jobs on the
+# machine) the three sets run one at a time, each its own step, the same scope
+for s in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do
+    STEPS+=("sets-sensitive-$s|smartcontracts/evm|sh script/pqz/at-set.sh $s sensitive")
+    STEPS+=("sets-modules-$s|smartcontracts/evm|sh script/pqz/at-set.sh $s modules")
+done
 for d in $DIRS; do
     pre=
     [[ $d == v2 ]] && pre="sh script/factory/premove-build.sh && "
