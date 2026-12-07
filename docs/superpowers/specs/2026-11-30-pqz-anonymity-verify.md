@@ -99,9 +99,9 @@ calibration of verify per relation (`pool_calib`, on a quiet host, after the bui
 is a mandatory exit gate of L1** (owner 2026-12-01, review P-1): L2 is not built before it; the owner schedules the
 timing run (no other timing, and no agent runs it). It measures, per relation, set and pool id, the verify time and the
 verifier's peak memory (review U-2; the prover's on wasm32 beside it, PQP-52), and sets the prices; it then checks each
-price against its row's figure, computed per set by one rule on the real inputs (review R2-P-4: a larger set's proof
-and calldata floor lower it): calldata at `max_proof_len`, the largest proof the contract accepts, not at a measured
-proof's length, and the spike's execution gas. With `floor = 15,000 + 64·calldata`, a figure has one of three kinds.
+scheduled price against every eligible shape of its key under plan call 14, using the encoded ABI at padded
+`max_proof_len` and the per-shape execution specified below. The historical examples use the spike's argument widths and
+execution gas. With `floor = 15,000 + 64·calldata`, a figure has one of three kinds.
 **`7825-margin`** (`floor ≤ 2^24 − 1,000,000`): the ceiling, the price up to which the entry fits 2^24 with 1,000,000
 of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at the design set (Cauchy), as pre-op-15 spike
 figures (historical: the spike's argument widths and execution, the Solidity insert), the public withdraw
@@ -115,8 +115,8 @@ wire form: 6,318,604 (`U0`) and 6,353,932 (`U1`) [computed, the same sources; hi
 `48 × 249,988` less the execution with the Solidity insert, 5,645,492], the quantity PQP-3 gave as ≈ 6.2 M; the current
 shapes and figures are below. **`over-cap`** (`floor > 2^24`): no figure, no
 price fits; the merged form at `n2560-kmax16384`, two-step there already (PQP-3). Every other row is in the generated
-`pqz-core/nethermind/pool-ceilings.json`; plan Task 29 pins each shape's current ABI bytes, floor and kind, and the
-figures of its explicit execution fixtures, by the rule below.
+`pqz-core/nethermind/pool-ceilings.json`; plan Task 29 pins selected shapes' exact ABI bytes, floors and kinds, and
+exact figures where the fixture specifies execution. Its coverage check requires every eligible shape under its key.
 A price above a `7825-margin` ceiling raises that ceiling to the measured price (owner 2026-12-07): old → new figures in
 the commit and a `docs/decisions.md` Change stating the headroom the entry keeps; a price more than 1,000,000 above the
 ceiling does not fit 2^24 and goes to the owner with its numbers instead (ARCH-POS-18). A price above a `floor-bound`

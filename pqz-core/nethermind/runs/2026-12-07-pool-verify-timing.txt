@@ -13,22 +13,20 @@ Conditions, as reported:
   - 200 calls per row after 3 warm-up calls; load below 4 before every batch
   - n2304 two batches; n2048 and n2560 one batch each, so nothing here shows how their p99 repeats
 
-OPEN: op 10 WITHDRAW-HIDDEN mds at n2304. Its two batches disagree: p99 28.27 ms and 35.55 ms. The disagreement is not
-resolved and the rerun has not been done. It decides whether the row fits a transaction (2^24 = 16,777,216 gas) with
-the batched insert:
+First record, before the rerun. The two op 10 WITHDRAW-HIDDEN Cauchy batches at `n2304-kmax4096` gave p99s of 28.27 and
+35.55 ms. The historical ABI and batched-insert estimate give the following entries against the 16,777,216 gas cap.
 
 | p99 taken | verify price | regular / floor | entry, batched insert | vs 2^24 | vs 2^24 - 1 M |
 |---|---|---|---|---|---|
 | 35.55 ms | 13,260,150 | 17,710,301 / 16,014,232 | 17,710,301 (regular) | +933,085 | +1,933,085 |
 | 28.27 ms | 10,544,710 | 14,994,861 / 16,014,232 | 16,014,232 (floor) | -762,984 | +237,016 |
 
-At 35.55 ms it is over 2^24; at 28.27 ms it is under 2^24 and short of the 1 M margin. The row is undecided until it is
-rerun. The entry.txt table below prices every row at its larger p99, so it shows this row at 35.55 ms. With today's
-insert the row is over 2^24 at either p99 (22,920,450 or 20,205,010).
+The first record's two estimates straddle the cap. The `entry.txt` table below uses the larger p99 for each row. With
+the Solidity insert its estimates for this row are 22,920,450 gas at 35.55 ms and 20,205,010 gas at 28.27 ms.
 
-RESOLVED by the rerun (section "Rerun, 2026-12-07 evening" at the end): five batches, p99 23.06-26.73 ms; 35.55 ms did
-not repeat. The 28.27 ms side holds: with the batched insert the row is floor-bound, 16,014,232, under 2^24 by 762,984
-and short of the 1 M margin by 237,016. The table below is left as it was computed (35.55 ms).
+The requested rerun is complete. The five new batch p99s were 23.06-26.73 ms. The maximum recorded across all seven
+batches remains 35.55 ms. See the evening rerun below. PQP-53 calibration determines each current shape's fit, and the
+merged-withdraw margin at `n2304-kmax4096` remains an open owner question.
 
 Whole call at n2304, ms, the report beside entry.txt:
 
@@ -54,7 +52,8 @@ Whole call at n2304, ms, the report beside entry.txt:
 The p99 ranges agree to the report's rounding. The report gives one p50 per row, and it is batch 1's: batch 2 differs
 most on op 8 mds (13.62 against 12.22 ms), then op 10 mds (21.42 against 20.89).
 
-Entry gas per timed row [estimate] (entry.txt, every row; columns "vs": the batched-insert entry minus the limit):
+Historical entry gas per timed row [estimate, spike ABI and execution] (entry.txt, every row; columns "vs": the
+batched-insert entry minus the limit):
 
 | set | op | row | whole call ms (per batch) | verify price (p99) | calldata | execution today | regular / floor today | entry today | entry, batched insert | vs 2^24 | vs 2^24 - 1 M |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -117,12 +116,12 @@ Conditions [measured]:
   - pqz-ffi as for the image: no default features, pqzl-rust + set-n2304-kmax4096, the pool circuit cache's default
     provider (preload; no provider feature named), pqz-ffi's release profile (fat LTO, 1 codegen unit); spike C and the
     path factoring are in the tree (12603ca4d is an ancestor). research/pool-gap at 245616bfa's form, unchanged
-  - build: (pqz-core/research/pool-gap) scripts/capped cargo build --release --offline (up to date, nothing rebuilt);
-    binary sha256 d20daea5e120c28f489ebaf5b552cd53112bdb0f459710a0df3ae33416539821
+  - build: (pqz-core/research/pool-gap) ../../../scripts/capped cargo build --release --offline (up to date, nothing
+    rebuilt); binary sha256 d20daea5e120c28f489ebaf5b552cd53112bdb0f459710a0df3ae33416539821
   - corpus: bin/calib-n2304-kmax4096/corpus-pool.jsonl of the image build (git-ignored), sha256
     6bdeb9a94605014375a4c5b4506a1b3223aef9dfa70aac12ae3c16523d4ddbc0; --dry first: 12 of 12 dearest rows valid
   - per batch, from pqz-core/nethermind, one after another (20:35:56 to 20:39:43 +07:00):
-      scripts/capped ../research/pool-gap/target/release/pool-gap --dearest bin/calib-n2304-kmax4096/corpus-pool.jsonl 200
+      ../../scripts/capped ../research/pool-gap/target/release/pool-gap --dearest bin/calib-n2304-kmax4096/corpus-pool.jsonl 200
     every dearest row (12: ops 8, 9 WITHDRAW-COMMIT, 10, 11, 12 RAGEQUIT-HID, 14; mds and p2), 200 timed calls per row
     after 3 warm; the 1-minute load read before each batch and the batch started only below 4
   - 8 CPUs; the machine had been rebooted 4 minutes before batch 1: the load came from the desktop starting (browser,
@@ -141,14 +140,14 @@ Whole call, ms, p50 / p99 [measured]; the 1-minute load before -> after each bat
 | 5 | 2.45 -> 2.33 | 21.14 / 24.81 | 26.96 / 33.17 | 23.33 / 27.82 | 22.14 / 25.71 |
 | first record, batches 1, 2 | below 4 | 20.89, 21.42 / 28.27, 35.55 | 26.09, 26.31 / 30.33, 33.36 | 23.48, 23.32 / 26.25, 27.25 | 21.84, 21.87 / 25.16, 27.86 |
 
-The other eight dearest rows (ops 8, 11, 12, 14) were timed in the same batches; their whole-call p99 stayed within
-13.17-17.72 ms, in the first record's range; see the logs.
+The other eight dearest rows had whole-call p99s of 13.17-17.72 ms in the five reruns and 13.59-18.45 ms in the first
+two batches.
 
-Entry gas [estimate], this record's method (verify price = p99 x 373,000 gas per ms; regular = 15,000 + 16 calldata +
-execution + price; floor = 15,000 + 64 calldata; entry = the larger), the same calldata as above, execution with the
-batched insert 100,000 + 247,148 + the insert op's price (88,195 mds / 130,195 p2, op 15 not built: an estimate), i.e.
-435,343 mds / 477,343 p2; today's execution 5,645,492 mds / 4,088,468 p2. Priced at each row's larger and smaller p99 of
-the five batches:
+Historical entry gas [estimate, spike ABI and execution throughout the following table, thresholds and controls] (verify
+price = p99 x 373,000 gas per ms; regular = 15,000 + 16 calldata + execution + price; floor = 15,000 + 64 calldata;
+entry = the larger), the same calldata as above, execution with the batched insert 100,000 + 247,148 + the insert op's
+price (88,195 mds / 130,195 p2, op 15 not built: an estimate), i.e. 435,343 mds / 477,343 p2; today's execution
+5,645,492 mds / 4,088,468 p2. Priced at each row's larger and smaller p99 of the five batches:
 
 | row | calldata | p99 taken | verify price | regular / floor, batched insert | entry, batched insert | vs 2^24 | vs 2^24 - 1 M | entry today |
 |---|---|---|---|---|---|---|---|---|
@@ -166,16 +165,17 @@ The p99 at which a row's entry, batched insert, changes [estimate, same method]:
   - op 9 p2: regular-bound throughout; over 2^24 - 1 M above 31.43 ms; over 2^24 above 34.11 ms
   - op 10 p2: floor-bound up to p99 32.00 ms; over 2^24 above 32.57 ms
 
-Op 10 WITHDRAW-HIDDEN A0C1L0U1 mds: RESOLVED, on the 28.27 ms side. Five batches (1,000 timed calls) gave p99 23.06 to
-26.73 ms, all below 28.27; 35.55 ms did not repeat, and no batch came near the 31.00 ms at which the row leaves its
-calldata floor. With the batched insert the row's entry is its floor, 16,014,232: under 2^24 by 762,984, short of the
-1 M margin by 237,016. That shortfall is calldata (64 x 249,988), not time, so a lower p99 does not remove it. With
-today's insert the row stays over 2^24 (18,261,680-19,630,590).
+For op 10 WITHDRAW-HIDDEN A0C1L0U1 Cauchy, all five reruns reached the historical 16,014,232 gas floor, 762,984 under
+the cap and 237,016 above the one-million-headroom threshold. At the seven-batch maximum of 35.55 ms the same method
+gives 17,710,301 gas, 933,085 over the cap. These estimates use 249,988 calldata bytes and the historical insert charge.
+PQP-53 checks one calibrated price against each current shape's own ABI and execution and reports its headroom to the
+owner.
 
-Op 9 WITHDRAW-COMMIT A1C1L1U0 p2: its p99 moves from batch to batch (28.55-33.17 ms; the first record 30.33, 33.36).
-At the largest p99 of all seven batches (33.36 ms, first record) it fits 2^24 by 279,033; at this rerun's largest
-(33.17 ms) by 349,903. It is regular-bound, so its fit follows the p99: it would cross 2^24 at 34.11 ms, about 0.8 ms
-above the largest p99 seen. Against 2^24 - 1 M it is over in three of five batches (above 31.43 ms).
+Op 9 WITHDRAW-COMMIT A1C1L1U0 p2: its p99 moves from batch to batch (28.55-33.17 ms; the first record 30.33, 33.36). At
+the largest p99 of all seven batches (33.36 ms, first record) it fits 2^24 by 279,033; at this rerun's largest (33.17
+ms) by 349,903. It is regular-bound, so its fit follows the p99: it would cross 2^24 at 34.11 ms, about 0.8 ms above the
+largest p99 seen. Under the historical estimate, two of five reruns exceeded 15,777,216 gas, batch 3 at 32.15 ms and
+batch 5 at 33.17 ms. Batch 4 at 31.06 ms gave 15,640,283 gas, 136,933 below that threshold.
 
 Controls: op 10 p2 is floor-bound at every batch (p99 26.30-29.36 ms, below 32.00): 16,567,192, as the first record.
 Op 9 mds is floor-bound at every batch (13,435,800); the first record priced it regular (27.86 ms, 14,197,323) because
