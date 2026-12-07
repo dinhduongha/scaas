@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SELF = {"scripts/id_pad.py", "scripts/test_id_pad.py"}
-ID_RE = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-(\d{1,3})([a-z]?)")
+ID_RE = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-(\d{1,4})([a-z]?)")
 HEADING_RE = re.compile(r"^### (" + ID_RE.pattern + r") \u2014 ", re.M)  # a register entry of docs/decisions.md
 ANCHOR_RE = re.compile(r'<a id="(' + ID_RE.pattern + r')"></a>')
 # a whole token: not preceded or followed by [A-Za-z0-9-]; the optional letter suffix belongs to the id
