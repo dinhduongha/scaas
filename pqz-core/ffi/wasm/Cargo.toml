@@ -13,7 +13,8 @@ crate-type = ["cdylib"]
 path = "lib.rs"
 
 [dependencies]
-pqz-ffi = { path = "..", default-features = false, features = ["prove"] }
+# the cached circuits' provider (the pool circuit cache): off, the reference path (the replay verifies every variant once)
+pqz-ffi = { path = "..", default-features = false, features = ["prove", "pool-circuit-cache-off"] }
 # the off-chain verifier's entry (verify_offchain: PQZL_SPLIT_ID too), for vectors/replay_wasm.mjs
 pqz-offchain = { path = "../offchain", default-features = false }
 

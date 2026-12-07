@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The pool circuit cache (owner 2026-12-07): the pool verifier over its variants' cached circuits against the path before it (a circuit
+//! built from the zero witness per call). Every statement row of this set's vectors gives the same combination both
+//! ways at two challenges, and every row with a proof (honest, cheat, forced, negative) the same answer, the expected
+//! one. Under each provider (pqz-ffi `pool-circuit-cache-{preload,on-demand,file}`; off compares nothing). UNAUDITED.
+#![cfg(feature = "pqzh")]
+
+mod pool_common;
+
+use std::fs;
+
+use pool_common::{apply_edits, field, num, unhex, vectors};
+use pqz_ffi::pqzh::PARAMS;
+use pqz_stmt::SET;
+use pqzh_ligero::fq::{Fq, F4};
+use pqzh_ligero::pool::rel;
+
+fn lines(file: &str, key: &str) -> Vec<String> {
+    let p = vectors().join(SET).join(file);
+    if !p.exists() {
+        return vec![];
+    }
+    fs::read_to_string(p)
+        .unwrap()
+        .lines()
+        .filter(|l| l.contains(key))
+        .map(str::to_string)
+        .collect()
+}
+
+/// a stored proof file's bytes
+fn proof_file(line: &str) -> Option<Vec<u8>> {
+    let k = "\"proofFile\":\"";
+    let at = line.find(k)? + k.len();
+    let f = &line[at..at + line[at..].find('"').unwrap()];
+    let j = fs::read_to_string(vectors().join(SET).join(f)).unwrap();
+    let k = "\"proof\": \"";
+    let at = j.find(k).unwrap() + k.len();
+    Some(unhex(&j[at..at + j[at..].find('"').unwrap()]))
+}
+
+/// the cached circuits of this build's provider made once (preload: built; file: this set's generator bytes, loaded under
+/// their own digest, as no set pins a file yet; on-demand: made per variant on use). `false` under off (nothing to compare)
+fn make() -> bool {
+    use pqzh_ligero::pool::circuit_cache;
+    static DONE: std::sync::Once = std::sync::Once::new();
+    DONE.call_once(|| {
+        #[cfg(feature = "pool-circuit-cache-file")]
+        {
+            let b = circuit_cache::serialise(
+                &circuit_cache::build_all(PARAMS.ell).unwrap(),
+                PARAMS.ell,
+            );
+            eprintln!("pool_circuit_cache {SET}: file {} bytes", b.len());
+            assert_eq!(
+                circuit_cache::load(&b, PARAMS.ell).err(),
+                Some(circuit_cache::CircuitCacheError::FileUnpinned),
+                "no set pins a file yet"
+            );
+            let mut bad = b.clone();
+            *bad.last_mut().unwrap() ^= 1;
+            assert_eq!(
+                circuit_cache::load_pinned(&bad, PARAMS.ell, &circuit_cache::digest(&b)).err(),
+                Some(circuit_cache::CircuitCacheError::FileDigest)
+            );
+            circuit_cache::load_pinned(&b, PARAMS.ell, &circuit_cache::digest(&b)).unwrap();
+        }
+        #[cfg(not(feature = "pool-circuit-cache-file"))]
+        circuit_cache::init(PARAMS.ell).unwrap();
+    });
+    circuit_cache::MODE != "off"
+}
+
+/// the answer both ways; they must agree
+fn both(name: &str, op: u8, st: &[u8], pf: &[u8]) -> bool {
+    let cached = rel::try_verify(op, st, pf, &PARAMS).unwrap();
+    let old = rel::try_verify_rebuild(op, st, pf, &PARAMS).unwrap();
+    assert_eq!(cached, old, "{name}: cached {cached}, rebuild {old}");
+    cached
+}
+
+#[test]
+fn cached_combination_is_the_full_build() {
+    if !make() {
+        return;
+    }
+    let rows = lines("stmts.json", "\"relation\":");
+    assert!(!rows.is_empty());
+    let rhos = [
+        F4([Fq(3), Fq(5), Fq(7), Fq(11)]),
+        F4([Fq(0x1234_5678_9abc), Fq(1), Fq(0), Fq(0x0fed_cba9_8765)]),
+    ];
+    let mut salted = 0;
+    for r in &rows {
+        let (op, st) = (num(r, "op") as u8, unhex(field(r, "stmt")));
+        let name = format!(
+            "{} {} {}",
+            field(r, "relation"),
+            field(r, "flags"),
+            field(r, "matrix")
+        );
+        for rho in rhos {
+            let (full, cached) = rel::comb_pair(op, &st, PARAMS.ell, rho)
+                .unwrap_or_else(|| panic!("{name}: no pair"));
+            assert!(full == cached, "{name}: the combinations differ");
+        }
+        salted += usize::from(field(r, "flags").contains("C1") && (op == 9 || op == 10));
+    }
+    assert!(salted > 0, "the rows include salted statements");
+}
+
+#[test]
+fn cached_answers_are_the_rebuild_answers() {
+    make();
+    let (mut pos, mut neg) = (0, 0);
+    for r in lines("stmts.json", "\"relation\":") {
+        let Some(pf) = proof_file(&r) else { continue };
+        let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
+        let name = format!(
+            "{} {} {}",
+            field(&r, "relation"),
+            field(&r, "flags"),
+            field(&r, "matrix")
+        );
+        assert!(both(&name, op, &st, &pf), "{name}: the honest proof");
+        pos += 1;
+    }
+    for r in lines("cheat.json", "\"name\":") {
+        let pf = proof_file(&r).unwrap();
+        assert!(!both(
+            field(&r, "name"),
+            num(&r, "op") as u8,
+            &unhex(field(&r, "stmt")),
+            &pf
+        ));
+        neg += 1;
+    }
+    for r in lines("forced.json", "\"circuit\":") {
+        let (op, st, pf) = (
+            num(&r, "op") as u8,
+            unhex(field(&r, "stmt")),
+            unhex(field(&r, "proof")),
+        );
+        assert!(!both(field(&r, "circuit"), op, &st, &pf));
+        neg += 1;
+    }
+    let stmts = lines("stmts.json", "\"relation\":");
+    for r in lines("negatives.json", "\"edits\":") {
+        let key = (
+            field(&r, "relation"),
+            field(&r, "flags"),
+            field(&r, "matrix"),
+        );
+        let p = stmts
+            .iter()
+            .find(|p| {
+                (field(p, "relation"), field(p, "flags"), field(p, "matrix")) == key
+                    && p.contains("\"proofFile\":")
+            })
+            .expect("the row's positive");
+        let (mut op, mut st, mut pf) = (
+            num(p, "op") as u8,
+            unhex(field(p, "stmt")),
+            proof_file(p).unwrap(),
+        );
+        apply_edits(&r, &mut op, &mut st, &mut pf);
+        assert!(!both(field(&r, "name"), op, &st, &pf));
+        neg += 1;
+    }
+    eprintln!(
+        "pool_circuit_cache {SET}: {pos} positives, {neg} refusals, cached and rebuild alike"
+    );
+    assert!(pos > 0 && neg > 0);
+}

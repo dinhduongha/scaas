@@ -298,6 +298,9 @@ pub fn pool_digest() -> Result<Word, NodeFault> {
     }
     #[cfg(feature = "test-hooks")]
     POOL_COMPUTES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // the pool circuit cache: the pool verifier's cached circuits, built here at the node's start (the plugin's op 13 probe), before any
+    // priced call; not built = a node fault (the node does not start)
+    crate::pool::init()?;
     match std::panic::catch_unwind(pool_report) {
         Ok(Ok(r)) => Ok(*POOL_CACHE.get_or_init(|| r.map_or([0; 32], |r| r.digest))),
         _ => Err(NodeFault),

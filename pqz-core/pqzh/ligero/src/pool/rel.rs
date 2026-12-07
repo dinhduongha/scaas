@@ -15,7 +15,8 @@ use pqz_stmt::pool::{
 };
 use pqz_stmt::Word;
 
-use super::cs::{Layout, B, V};
+use super::circuit_cache;
+use super::cs::{CachedCircuit, Layout, B, V};
 use super::gadgets::{addr, ivk, nf_creator, spend_image};
 use super::gadgets::{
     conserve, eq8, eq_pub8, frees8, idx_bits, konst6, leaf, limb, nf_lineage, path32, precommit,
@@ -1051,6 +1052,11 @@ fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
 /// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat,
 /// [`prove`]); `None` also for a witness not of the statement's shape ([`fits`])
 fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
+    build_mode(s, w, ell, honest, false)
+}
+
+/// [`build_with`]; `consts`: the verifier's constants-only pass over a cached circuit ([`B::consts`])
+fn build_mode(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool, consts: bool) -> Option<B> {
     #[cfg(feature = "test-hooks")]
     BUILDS.with(|c| c.set(c.get() + 1));
     let m = matrix(&s.header.psid)?;
@@ -1067,6 +1073,7 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
     };
     let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
+    b.consts = consts;
     let c1 = c_flag(s);
     match (&s.body, w) {
         (Body::Withdraw(x), Wit::Withdraw(w)) => withdraw(&mut b, m, &x.into(), w),
@@ -1302,6 +1309,23 @@ fn rows_slot(n: PoolName, f: Flags, m: PoolMatrix) -> Option<&'static AtomicU64>
     Some(&ROWS[i][(m == PoolMatrix::P2) as usize])
 }
 
+/// the statement's salt words (`C1` of ops 9 and 10), the one statement value that scales a form ([`CachedCircuit`])
+pub(crate) fn salt_mut(s: &mut PoolStmt) -> Option<&mut [u64; 2]> {
+    match &mut s.body {
+        Body::Withdraw(x) => x.v_memo_salt.as_mut().map(|v| &mut v.1),
+        Body::WithdrawHidden(x) => x.v_memo_salt.as_mut().map(|v| &mut v.1),
+        _ => None,
+    }
+}
+
+pub(crate) fn salt_of(s: &PoolStmt) -> Option<[u64; 2]> {
+    match &s.body {
+        Body::Withdraw(x) => x.v_memo_salt.map(|v| v.1),
+        Body::WithdrawHidden(x) => x.v_memo_salt.map(|v| v.1),
+        _ => None,
+    }
+}
+
 /// the variant's row count at `ell` if a circuit of it was built
 fn rows_known(slot: &AtomicU64, ell: usize) -> Option<usize> {
     let v = slot.load(Ordering::Relaxed);
@@ -1327,13 +1351,50 @@ pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
 }
 
 /// Q2 (PQP-52): `Ok(true)` iff `proof` proves the pool statement `stmt` of op `op` under the circuit built from it
-/// alone and the transcript of its bytes. One input (L0 review group 5: Codex C-7, R-6, E-6): the statement is decoded
+/// alone and the transcript of its bytes. The pool circuit cache (owner 2026-12-07): the circuit is its variant's cached circuit ([`circuit_cache::shape`], one
+/// provider per build) under the statement's constants-only pass, the same combination as a build of the statement. One input (L0 review group 5: Codex C-7, R-6, E-6): the statement is decoded
 /// here, once, never taken from the caller beside its bytes. The length first (group 4: Codex C-8, R-5, E-3; Fable
 /// R-4, X-3): an empty proof, or one above `max_len_rows` of the variant's row count once a circuit of it was built,
 /// is refused before any build; a verify builds its circuit once. `Err(Oom)` when a verifier buffer could not be
 /// reserved (a node fault, never an invalid proof; group 3: the combination's buffers fallible, the build behind
 /// [`BUILD_RESERVE`]'s precheck).
 pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool, Oom> {
+    try_verify_with(op, stmt, proof, p, true)
+}
+
+/// test-hooks: [`try_verify`] on the path before the pool circuit cache (a circuit built from the zero witness per call), the
+/// differential test's reference (`ffi/tests/pool_circuit_cache.rs`)
+#[cfg(feature = "test-hooks")]
+pub fn try_verify_rebuild(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool, Oom> {
+    try_verify_with(op, stmt, proof, p, false)
+}
+
+/// test-hooks: the combinations at `rho` of `stmt`'s full build and of its constants-only pass over its variant's cached
+/// circuit (`None`: no pool statement, or the provider has no shape at `ell`: off, or preload / file before init / load)
+#[cfg(feature = "test-hooks")]
+pub fn comb_pair(
+    op: u8,
+    stmt: &[u8],
+    ell: usize,
+    rho: crate::fq::F4,
+) -> Option<(crate::cs::Comb, crate::cs::Comb)> {
+    let s = decode_pool(op, stmt).ok()?;
+    let ((n, f), m) = from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid))?;
+    let k = circuit_cache::shape(n, f, m, ell).ok()??;
+    let full = build(&s, None, ell)?.comb(rho).ok()?;
+    let b = build_mode(&s, None, ell, false, true)?;
+    same_shape(&b, k);
+    let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
+    Some((full, b.comb_with(Some((k, salt)), rho).ok()?))
+}
+
+fn try_verify_with(
+    op: u8,
+    stmt: &[u8],
+    proof: &[u8],
+    p: &Params,
+    cached: bool,
+) -> Result<bool, Oom> {
     // the PQZH verifier's test hook, here too: pqz-ffi's op 13 under a panic (L0+L1 review cx R-3)
     #[cfg(feature = "test-hooks")]
     if crate::ligero::TEST_PANIC.load(std::sync::atomic::Ordering::Relaxed) {
@@ -1345,12 +1406,24 @@ pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool,
     let Ok(s) = decode_pool(op, stmt) else {
         return Ok(false);
     };
-    let Some(slot) = from_op_tag(op, &s.header.op_tag)
-        .zip(matrix(&s.header.psid))
-        .and_then(|((n, f), m)| rows_slot(n, f, m))
-    else {
+    let Some(((n, f), m)) = from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid)) else {
         return Ok(false);
     };
+    let Some(slot) = rows_slot(n, f, m) else {
+        return Ok(false);
+    };
+    // the variant's cached circuit (`circuit_cache.rs`; pqz-ffi refuses a pool verify while its provider has no shape: preload / file
+    // before init / load), else the per-call build (`circuit-cache-off`, the reference)
+    #[cfg(feature = "stage-clock")]
+    let t0 = std::time::Instant::now();
+    let k = cached
+        .then(|| circuit_cache::shape(n, f, m, p.ell).ok().flatten())
+        .flatten();
+    #[cfg(feature = "stage-clock")]
+    super::clock::add(0, t0);
+    if let Some(k) = k {
+        return verify_cached(op, stmt, proof, p, &s, k);
+    }
     if rows_known(slot, p.ell).is_some_and(|r| proof.len() > p.max_len_rows(r)) {
         return Ok(false);
     }
@@ -1362,6 +1435,65 @@ pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool,
     let c = b.circuit();
     let ok = verify_circuit(&c, Seed::Pool, op, stmt, proof, p)?.is_none();
     Ok(ok)
+}
+
+/// [`try_verify`] over the variant's cached circuits: the length against its rows, the statement's constants-only pass, and
+/// the combination over the cached circuits; the pass must give the cached circuit (a mismatch panics: a node fault, never a
+/// verdict)
+fn verify_cached(
+    op: u8,
+    stmt: &[u8],
+    proof: &[u8],
+    p: &Params,
+    s: &PoolStmt,
+    k: &CachedCircuit,
+) -> Result<bool, Oom> {
+    if proof.len() > p.max_len_rows(k.m) {
+        return Ok(false);
+    }
+    drop(crate::try_vec::<u8>(BUILD_RESERVE)?);
+    #[cfg(feature = "stage-clock")]
+    let t0 = std::time::Instant::now();
+    let Some(b) = build_mode(s, None, p.ell, false, true) else {
+        return Ok(false);
+    };
+    #[cfg(feature = "stage-clock")]
+    super::clock::add(1, t0);
+    same_shape(&b, k);
+    let salt = salt_of(s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
+    let c = crate::ligero::Circuit {
+        m: k.m,
+        triples: &k.triples,
+        comb: Box::new(|rho| {
+            #[cfg(feature = "stage-clock")]
+            let t0 = std::time::Instant::now();
+            let r = b.comb_with(Some((k, salt)), rho);
+            #[cfg(feature = "stage-clock")]
+            super::clock::add(2, t0);
+            r
+        }),
+    };
+    #[cfg(feature = "stage-clock")]
+    let t0 = std::time::Instant::now();
+    let ok = verify_circuit(&c, Seed::Pool, op, stmt, proof, p)?.is_none();
+    #[cfg(feature = "stage-clock")]
+    super::clock::add(4, t0);
+    Ok(ok)
+}
+
+/// the constants-only pass of a statement has its variant's cached circuit (a mismatch panics: a node fault)
+fn same_shape(b: &B, k: &CachedCircuit) {
+    assert!(
+        b.m() == k.m
+            && b.triples == k.triples
+            && b.lin.len() == k.lin.len()
+            && b.rings.len() == k.rings.len()
+            && b.rings
+                .iter()
+                .zip(&k.rings)
+                .all(|(r, (x, e))| r.x.len() == x.len() && r.extra.len() == e.len()),
+        "pool: the statement's pass is not its variant's cached circuit"
+    );
 }
 
 /// the circuit's row count for `stmt`'s variant (Q4, recorded per variant)

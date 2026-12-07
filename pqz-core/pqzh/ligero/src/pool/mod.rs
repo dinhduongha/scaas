@@ -22,7 +22,38 @@ macro_rules! cheat {
     }};
 }
 
+pub mod circuit_cache;
 pub mod cs;
+
+/// RESEARCH (feature `stage-clock`, never in a product build; research/pool-gap): the pool verify's stages on this
+/// thread, nanoseconds summed since the last [`clock::take`]
+#[cfg(feature = "stage-clock")]
+pub mod clock {
+    use std::cell::Cell;
+    /// the stages: the cached circuit's lookup, the statement's constants-only pass, the whole combination, its ring
+    /// part, and Ligero's `verify_circuit` (the combination inside it)
+    pub const NAMES: [&str; 5] = [
+        "shape lookup",
+        "constants pass",
+        "comb",
+        "comb ring part",
+        "verify_circuit",
+    ];
+    thread_local! {
+        static NS: Cell<[u64; 5]> = const { Cell::new([0; 5]) };
+    }
+    pub fn add(i: usize, t: std::time::Instant) {
+        let d = t.elapsed().as_nanos() as u64;
+        NS.with(|c| {
+            let mut v = c.get();
+            v[i] += d;
+            c.set(v)
+        });
+    }
+    pub fn take() -> [u64; 5] {
+        NS.with(|c| c.replace([0; 5]))
+    }
+}
 // the honest fixtures also under `ctgrind` (L0+L1 review cx R-11 + Fable C-2: the cth binary is built without
 // `test-hooks`, so it measures the shipped witness generation, every `cheat!` the constant false); the cheat
 // builders and the hooks stay `test-hooks`

@@ -35,6 +35,8 @@ mod with_pool {
         // the bound from a build of its own (rows_of records nothing): the verify alone must record the row count
         let p = pqzh_ligero::Params::proven();
         let max = p.max_len_rows(rel::rows_of(x.op, &st, &p).expect("a pool relation"));
+        // the cached circuits (the pool circuit cache) are built once per process, outside any verify: here before the count
+        pqzh_ligero::pool::circuit_cache::init(p.ell).expect("the cached circuits");
         let b0 = builds();
         assert!(
             pool::verify(x.op, &st, &pf).unwrap(),

@@ -39,7 +39,60 @@ pub use pqzh_ligero::pool::rel::Wit;
 /// (PQP-5's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
 #[cfg(feature = "pqzh")]
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
+    // the pool circuit cache: no verdict while the cached circuits' provider has no shape (a node fault, never a verdict at another cost)
+    if !ready() {
+        return Err(NodeFault);
+    }
     pqzh_ligero::pool::rel::try_verify(op, stmt, proof, &crate::pqzh::PARAMS).map_err(|_| NodeFault)
+}
+
+/// The pool circuit cache (owner 2026-12-07): makes the pool verifier's cached circuits once per process
+/// (`pqzh_ligero::pool::circuit_cache`, its provider chosen by pqz-ffi's feature `pool-circuit-cache-{preload,on-demand,file,off}`, preload when
+/// none is named): preload builds all 62 (56 to 58 MiB resident at the sets with a pool); file loads them from the file
+/// named by the environment variable `PQZ_POOL_CIRCUIT_FILE` (its keccak256 pinned per set in the library); on-demand and off
+/// make nothing here. Called by op 13 ([`crate::selftest::pool_digest`], the node plugin's start-up probe), so a node
+/// holds them before any priced call. `Err(NodeFault)` if they could not be made: the pool verify then refuses every
+/// input ([`ready`])
+#[cfg(feature = "pqzh")]
+pub fn init() -> Result<usize, NodeFault> {
+    use pqzh_ligero::pool::circuit_cache;
+    let ell = crate::pqzh::PARAMS.ell;
+    if circuit_cache::MODE == "file" {
+        let path = std::env::var_os("PQZ_POOL_CIRCUIT_FILE").ok_or(NodeFault)?;
+        let bytes = std::fs::read(path).map_err(|_| NodeFault)?;
+        return circuit_cache::load(&bytes, ell).map_err(|_| NodeFault);
+    }
+    circuit_cache::init(ell).map_err(|_| NodeFault)
+}
+
+#[cfg(not(feature = "pqzh"))]
+pub fn init() -> Result<usize, NodeFault> {
+    Ok(0)
+}
+
+/// test-hooks: the pool verify no longer makes the cached circuits on first use (`tests/pool_init.rs`: the production
+/// refusal before [`init`])
+#[cfg(feature = "test-hooks")]
+pub static NO_INIT_ON_FIRST_USE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// the pool verify may run: the cached circuits' provider answers every variant (preload, file: after [`init`]; on-demand, off:
+/// always; a build without PQZH: nothing to verify). A test-hooks build makes them here on first use (unless
+/// [`NO_INIT_ON_FIRST_USE`]); a production one never: its cost must not depend on a first call
+pub fn ready() -> bool {
+    #[cfg(feature = "pqzh")]
+    {
+        if pqzh_ligero::pool::circuit_cache::ready(crate::pqzh::PARAMS.ell) {
+            return true;
+        }
+        #[cfg(feature = "test-hooks")]
+        if !NO_INIT_ON_FIRST_USE.load(std::sync::atomic::Ordering::Relaxed) {
+            return init().is_ok();
+        }
+        false
+    }
+    #[cfg(not(feature = "pqzh"))]
+    true
 }
 
 /// No pool in this build (a set without PQZH): every pool input is invalid

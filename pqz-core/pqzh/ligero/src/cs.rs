@@ -890,6 +890,7 @@ pub fn rows(lay: &Layout, w: &Wit) -> Vec<Vec<Fq>> {
 
 // ---- linear test: combination vectors ----
 
+#[cfg_attr(feature = "test-hooks", derive(Debug, PartialEq))]
 pub struct Comb {
     /// per row: own vector (length l) or none
     pub own: Vec<Option<Vec<F4>>>,

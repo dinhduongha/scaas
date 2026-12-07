@@ -195,6 +195,11 @@ pub struct B {
     /// false only for a test-hooks cheat witness: a range takes an out-of-range value (its bits wrap, the constraint
     /// fails) instead of panicking
     pub honest: bool,
+    /// the verifier's per-call pass over a cached circuit (the pool circuit cache, 2026-12-07): every slot's form carries no term, so
+    /// the forms carry their constants and values only; the constraints' right-hand sides, the ring rows' matrices and
+    /// constants, the triples and the big groups come out as a full build's, the terms come from the variant's
+    /// [`CachedCircuit`]
+    pub consts: bool,
 }
 
 /// review P-C: the witness rows and the ring forms' values are cleared on every exit (`lib.rs` `Wipe`)
@@ -226,6 +231,7 @@ impl B {
             bigs: vec![],
             layout,
             honest: true,
+            consts: false,
         }
     }
     pub fn m(&self) -> usize {
@@ -262,9 +268,26 @@ impl B {
         self.vals[row][c] = v;
         row * self.ell + c
     }
+    /// slot `s`'s form: its term, none in a constants-only pass ([`B::consts`])
+    fn sv(&self, s: usize, v: Fq) -> V {
+        if self.consts {
+            V {
+                t: vec![],
+                k: Fq::ZERO,
+                v,
+            }
+        } else {
+            V::slot(s, v)
+        }
+    }
     pub fn free(&mut self, v: Fq) -> V {
+        self.free_at(v).0
+    }
+    /// [`B::free`] and its slot
+    fn free_at(&mut self, v: Fq) -> (V, usize) {
         let (r, c) = self.col(G::Free);
-        V::slot(self.put(r, c, v), v)
+        let s = self.put(r, c, v);
+        (self.sv(s, v), s)
     }
     pub fn frees(&mut self, v: &[Fq]) -> Vec<V> {
         v.iter().map(|&x| self.free(x)).collect()
@@ -272,7 +295,8 @@ impl B {
     /// a slot under `x x = x` (boolean)
     pub fn bit(&mut self, v: Fq) -> V {
         let (r, c) = self.col(G::Bit);
-        V::slot(self.put(r, c, v), v)
+        let s = self.put(r, c, v);
+        self.sv(s, v)
     }
     /// `a = b` as linear forms
     pub fn eq(&mut self, a: &V, b: &V) {
@@ -286,29 +310,39 @@ impl B {
     /// `x y` as a new slot (`x`, `y` copied into the Mul column)
     pub fn mul(&mut self, x: &V, y: &V) -> V {
         let (r, c) = self.col(G::Mul);
-        let sx = V::slot(self.put(r, c, x.v), x.v);
-        let sy = V::slot(self.put(r + 1, c, y.v), y.v);
+        let s = self.put(r, c, x.v);
+        let sx = self.sv(s, x.v);
+        let s = self.put(r + 1, c, y.v);
+        let sy = self.sv(s, y.v);
         self.eq(&sx, x);
         self.eq(&sy, y);
         let z = x.v * y.v;
-        V::slot(self.put(r + 2, c, z), z)
+        let s = self.put(r + 2, c, z);
+        self.sv(s, z)
     }
     /// `x^3` as a new slot
     pub fn cube(&mut self, x: &V) -> V {
         let (r, c) = self.col(G::Cube);
-        let a = V::slot(self.put(r, c, x.v), x.v);
+        let s = self.put(r, c, x.v);
+        let a = self.sv(s, x.v);
         self.eq(&a, x);
         self.put(r + 1, c, x.v * x.v);
         let z = x.v * x.v * x.v;
-        V::slot(self.put(r + 2, c, z), z)
+        let s = self.put(r + 2, c, z);
+        self.sv(s, z)
     }
     /// `(x, x^2)` committed in a Sq column: `x`'s own slot is the value
     pub fn sq(&mut self, v: Fq) -> (V, V) {
+        let (x, z, _) = self.sq_at(v);
+        (x, z)
+    }
+    /// [`B::sq`] and the square's slot
+    fn sq_at(&mut self, v: Fq) -> (V, V, usize) {
         let (r, c) = self.col(G::Sq);
-        (
-            V::slot(self.put(r, c, v), v),
-            V::slot(self.put(r + 1, c, v * v), v * v),
-        )
+        let s = self.put(r, c, v);
+        let x = self.sv(s, v);
+        let sz = self.put(r + 1, c, v * v);
+        (x, self.sv(sz, v * v), sz)
     }
     /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. The honest builder panics `RangeOverflow` on a value
     /// outside; with `honest` false the bits wrap and the sum constraint fails
@@ -346,15 +380,21 @@ impl B {
         self.eq_pub(&s, Fq(b2 as u64));
     }
     pub(crate) fn sparse(&mut self, xs: &[i64], bound: usize) -> (Vec<V>, Vec<V>) {
+        let (vs, sq, _) = self.sparse_at(xs, bound);
+        (vs, sq)
+    }
+    /// [`B::sparse`] and the squares' slots
+    fn sparse_at(&mut self, xs: &[i64], bound: usize) -> (Vec<V>, Vec<V>, Vec<usize>) {
         let (bits, off) = range_of(bound);
-        let (mut vs, mut sq) = (vec![], vec![]);
+        let (mut vs, mut sq, mut at) = (vec![], vec![], vec![]);
         for &x in xs {
-            let (v, z) = self.sq(Fq::from_i64(x));
+            let (v, z, s) = self.sq_at(Fq::from_i64(x));
             self.range_off(&v, bits, off);
             vs.push(v);
             sq.push(z);
+            at.push(s);
         }
-        (vs, sq)
+        (vs, sq, at)
     }
 
     /// one of the encryption's `N`-value short vectors (`r`, `e1`) in the builder's layout
@@ -405,20 +445,20 @@ impl B {
                 }
             }
         }
-        let (rest, rsq) = self.sparse(&xs[n..], bound);
+        let (rest, _, rsq) = self.sparse_at(&xs[n..], bound);
         // a cheat (test-hooks): the slack from the full rows alone, the remainder over the norm
         let l2 = xs[..if cheat!(L3Rest) { n } else { xs.len() }]
             .iter()
             .fold(Fq::ZERO, |a, &x| a + Fq::from_i64(x) * Fq::from_i64(x));
-        let slack = self.free(Fq::from_i64(g.b2) - l2);
+        let (slack, slack_at) = self.free_at(Fq::from_i64(g.b2) - l2);
         self.range_off(&slack, blen(g.b2 as usize), 0);
         let vs = (0..n)
-            .map(|i| V::slot(g.vrow(i / ell) * ell + i % ell, Fq::from_i64(xs[i])))
+            .map(|i| self.sv(g.vrow(i / ell) * ell + i % ell, Fq::from_i64(xs[i])))
             .chain(rest)
             .collect();
         self.bigs.push(Big {
-            slack: slack.t[0].0,
-            rest: rsq.iter().map(|z| z.t[0].0).collect(),
+            slack: slack_at,
+            rest: rsq,
             ..g
         });
         vs
@@ -545,6 +585,17 @@ impl B {
     /// then the big groups' range and norm forms; review PQH-4: no exponent 0). Its relation-sized buffers are reserved
     /// fallibly (L0 review group 3: `Err(Oom)`, pqz-ffi's `NodeFault`, never an abort)
     pub fn comb(&self, rho: F4) -> Result<Comb, Oom> {
+        self.comb_with(None, rho)
+    }
+
+    /// [`B::comb`] of a constants-only pass ([`B::consts`]) over the variant's cached circuits and the statement's salt
+    /// words: the same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). `None`: this
+    /// builder's own terms
+    pub fn comb_with(
+        &self,
+        cache: Option<(&CachedCircuit, [Fq; 2])>,
+        rho: F4,
+    ) -> Result<Comb, Oom> {
         let (m, ell) = (self.m(), self.ell);
         fn filled<T: Clone>(n: usize, x: T) -> Result<Vec<T>, Oom> {
             let mut v = try_vec(n)?;
@@ -562,12 +613,24 @@ impl B {
             }
             *rhs += w * (b - k);
         };
-        for (t, b) in &self.lin {
+        let mut at = [0usize; 2];
+        for (e, (t, b)) in self.lin.iter().enumerate() {
+            let t = cache.map_or(&t[..], |(kp, _)| &kp.lin[e][..]);
             add(&mut acc, t, Fq::ZERO, *b, w, &mut rhs);
+            if let Some((kp, salt)) = cache {
+                for i in 0..2 {
+                    while let Some(&(_, s, c)) = kp.salt[i].get(at[i]).filter(|x| x.0 == e) {
+                        acc[s].add(&w, salt[i] * c);
+                        at[i] += 1;
+                    }
+                }
+            }
             w = w * rho;
             n += 1;
         }
-        for r in &self.rings {
+        #[cfg(feature = "stage-clock")]
+        let t_ring = std::time::Instant::now();
+        for (ri, r) in self.rings.iter().enumerate() {
             for (o, row) in r.mat.iter().enumerate() {
                 let ws: Vec<F4> = (0..r.kk)
                     .map(|_| {
@@ -579,7 +642,8 @@ impl B {
                     .collect();
                 for k in 0..r.kk {
                     let e = &r.extra[o * r.kk + k];
-                    add(&mut acc, &e.t, e.k, r.rhs[o * r.kk + k], ws[k], &mut rhs);
+                    let t = cache.map_or(&e.t[..], |(kp, _)| &kp.rings[ri].1[o * r.kk + k][..]);
+                    add(&mut acc, t, e.k, r.rhs[o * r.kk + k], ws[k], &mut rhs);
                 }
                 for (j, p) in row.iter().enumerate() {
                     for mm in 0..D {
@@ -589,7 +653,8 @@ impl B {
                         }
                         let g = a.get();
                         let x = &r.x[j * D + mm];
-                        for &(s, c) in &x.t {
+                        let t = cache.map_or(&x.t[..], |(kp, _)| &kp.rings[ri].0[j * D + mm][..]);
+                        for &(s, c) in t {
                             acc[s].add(&g, c);
                         }
                         rhs -= g * x.k;
@@ -597,6 +662,8 @@ impl B {
                 }
             }
         }
+        #[cfg(feature = "stage-clock")]
+        super::clock::add(3, t_ring);
         let (mut beta, mut ones) = (filled(m, F4::ZERO)?, filled(m, F4::ZERO)?);
         if !self.bigs.is_empty() {
             let mut sum_beta = F4::ZERO;
@@ -647,6 +714,117 @@ impl B {
             rhs,
             nweights: n,
         })
+    }
+}
+
+/// A variant's cached circuits (the pool circuit cache, 2026-12-07): the terms of its zero statement's linear constraints and ring forms,
+/// and per statement salt word the terms it multiplies (`creator_change`'s `x salt`, the only statement value that
+/// scales a form; every other one enters a constant, a right-hand side or a ring matrix). The terms of any statement
+/// of the variant are these plus `salt_i` times the salt's: [`CachedCircuit::new`] checks the rest of the shape is the same
+pub struct CachedCircuit {
+    pub m: usize,
+    pub triples: Vec<(usize, usize, usize)>,
+    /// per linear constraint its terms, a [`Form`] shared with every equal one ([`intern`])
+    pub lin: Vec<Form>,
+    /// per salt word: `(constraint, slot, coefficient)`, constraints ascending
+    pub salt: [Vec<(usize, usize, Fq)>; 2],
+    /// per ring block: its `x` forms' and `extra` forms' terms
+    pub rings: Vec<(Vec<Form>, Vec<Form>)>,
+}
+
+/// one linear form's terms `(slot, coefficient)`, stored once per process for every equal form of every variant (the
+/// exact dedup, owner 2026-12-07: 28.3 M terms in 637 k constraints are 2.84 M terms in 66 k distinct forms)
+pub type Form = std::sync::Arc<[(usize, Fq)]>;
+
+/// the forms cached in this process, each once
+static FORMS: std::sync::Mutex<Option<std::collections::HashSet<Form>>> =
+    std::sync::Mutex::new(None);
+
+/// `t` as the process' one [`Form`] equal to it
+pub fn intern(t: &[(usize, Fq)]) -> Form {
+    let mut g = FORMS.lock().unwrap_or_else(|e| e.into_inner());
+    let set = g.get_or_insert_with(Default::default);
+    if let Some(f) = set.get(t) {
+        return f.clone();
+    }
+    let f: Form = t.into();
+    set.insert(f.clone());
+    f
+}
+
+/// the distinct forms cached in this process and the bytes of their terms
+pub fn interned() -> (usize, usize) {
+    let g = FORMS.lock().unwrap_or_else(|e| e.into_inner());
+    let n = g.as_ref().map_or(0, |s| s.len());
+    let t = g
+        .as_ref()
+        .map_or(0, |s| s.iter().map(|f| f.len()).sum::<usize>());
+    (n, t * std::mem::size_of::<(usize, Fq)>() + n * 16)
+}
+
+impl CachedCircuit {
+    /// the cached circuits of `base` (the zero statement's build) and `unit` (its builds with salt word `i` 1, the variant
+    /// has a salt); `None` if a unit build differs from `base` in anything but its linear terms
+    pub fn new(base: &B, unit: Option<[B; 2]>) -> Option<CachedCircuit> {
+        let terms = |v: &[V]| v.iter().map(|x| x.t.clone()).collect::<Vec<_>>();
+        let forms = |v: &[V]| v.iter().map(|x| intern(&x.t)).collect::<Vec<_>>();
+        let mut salt = [vec![], vec![]];
+        for (i, u) in unit.iter().flatten().enumerate() {
+            let same = u.m() == base.m()
+                && u.triples == base.triples
+                && u.lin.len() == base.lin.len()
+                && u.rings.len() == base.rings.len()
+                && u.rings
+                    .iter()
+                    .zip(&base.rings)
+                    .all(|(a, b)| terms(&a.x) == terms(&b.x) && terms(&a.extra) == terms(&b.extra));
+            if !same {
+                return None;
+            }
+            for (e, (a, b)) in u.lin.iter().zip(&base.lin).enumerate() {
+                let f = |t: &[(usize, Fq)]| V {
+                    t: t.to_vec(),
+                    k: Fq::ZERO,
+                    v: Fq::ZERO,
+                };
+                salt[i].extend(f(&a.0).sub(&f(&b.0)).t.into_iter().map(|(s, c)| (e, s, c)));
+            }
+        }
+        Some(CachedCircuit {
+            m: base.m(),
+            triples: base.triples.clone(),
+            lin: base.lin.iter().map(|x| intern(&x.0)).collect(),
+            salt,
+            rings: base
+                .rings
+                .iter()
+                .map(|r| (forms(&r.x), forms(&r.extra)))
+                .collect(),
+        })
+    }
+
+    /// the resident bytes of this shape without its forms' terms: its form references, triples and salt terms (the
+    /// terms are [`interned`]'s, once per process)
+    pub fn bytes(&self) -> usize {
+        16 * (self.lin.len()
+            + self
+                .rings
+                .iter()
+                .map(|(x, e)| x.len() + e.len())
+                .sum::<usize>())
+            + self.triples.len() * 24
+            + self.salt.iter().map(|x| x.len() * 24).sum::<usize>()
+    }
+
+    /// the bytes of this shape's distinct forms' terms, as if no other shape shared them (on-demand's cost of one variant)
+    pub fn form_bytes(&self) -> usize {
+        let mut seen = std::collections::HashSet::new();
+        self.lin
+            .iter()
+            .chain(self.rings.iter().flat_map(|(x, e)| x.iter().chain(e)))
+            .filter(|f| seen.insert(std::sync::Arc::as_ptr(f) as *const u8))
+            .map(|f| f.len() * std::mem::size_of::<(usize, Fq)>() + 16)
+            .sum()
     }
 }
 

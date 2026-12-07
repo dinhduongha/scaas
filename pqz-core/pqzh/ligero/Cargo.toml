@@ -35,6 +35,14 @@ set-n2560-kmax16384 = ["pqz-stmt/set-n2560-kmax16384"]
 bench = []
 # fault-injection hook (ligero::TEST_PANIC): pqz-ffi's test-hooks forwards it; tests only, never in a production build
 test-hooks = []
+# the pool verifier's cached circuits (the pool circuit cache, owner 2026-12-07; src/pool/circuit_cache.rs): at most one provider; no feature named =
+# circuit-cache-preload (the node precompile's and a verifier service's default). Compile-time only, never a runtime choice
+circuit-cache-preload = []
+circuit-cache-on-demand = []
+circuit-cache-file = []
+circuit-cache-off = []
+# RESEARCH (research/pool-gap, never in a product build): the pool verify's stages timed per thread (src/pool/mod.rs `clock`)
+stage-clock = []
 # measurement only (controller call 8): the pool builder's layouts L0-L2 beside L3; never forwarded by pqz-ffi
 pool-layouts = []
 # bench only (P6-ANON plan, global constraints): op 7 also at M = 8, 16 (pqz-stmt's `oversize`), proofs above
@@ -68,6 +76,11 @@ required-features = ["bench"]
 name = "spike_count"
 path = "src/bin/spike_count.rs"
 required-features = ["spike-count"]
+
+# the circuit-cache-file provider's file of the set (the pool circuit cache): cargo run --release --features set-<set> --bin pool_circuit_file -- <out>
+[[bin]]
+name = "pool_circuit_file"
+path = "src/bin/pool_circuit_file.rs"
 
 [[bin]]
 name = "ct"
