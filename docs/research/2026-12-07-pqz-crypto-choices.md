@@ -30,7 +30,7 @@ decides nothing. Where a source does not say why an alternative was not chosen, 
 | **[inference]** | a conclusion drawn in the source |
 | **[published]** | a figure published by others (source named in the cited note) |
 | **[computed]** | a figure computed from a stated formula |
-| no tag | the cited source gives the figure without saying how it was obtained |
+| no tag | a parameter, a size or a rule, or a figure whose source does not say how it was obtained |
 
 ## In short: what was chosen and why
 
@@ -45,8 +45,9 @@ decides nothing. Where a source does not say why an alternative was not chosen, 
    proven regime) as the second `proofSystemId`, so soundness does not rest on lattices alone.
 4. **Anonymity, ops 8–14.** A note-tree pool modelled on Privacy Pools, proved with `pqzh` and hashed with a
    Poseidon2-type permutation over `F_q`. Ligero proven meets every requirement of §4.2 (post-quantum, zero knowledge, proven
-   128-bit soundness, proof of at most about 256 KB, a mobile prover, the same `q`). On 2026-12-07 ops 9 and 10 still
-   did not fit 2^24 gas (§4.4).
+   128-bit soundness, proof of at most about 256 KB, a mobile prover, the same `q`). With today's
+   tree insert in Solidity, ops 9 (WITHDRAW-COMMIT) and 10 do not fit 2^24 gas (§4.3, §4.4). With the tree hash in the
+   precompile, specified and not built, op 9 is estimated to fit; op 10 with the default matrix is undecided (§4.3).
 
 ## Glossary
 
@@ -54,12 +55,12 @@ decides nothing. Where a source does not say why an alternative was not chosen, 
 |---|---|
 | UA | Universal Account. Each key of an account has a *kind* (a signature scheme with an id such as `0x0130`). |
 | PQ | post-quantum: believed safe against quantum computers. |
-| PQZ | SCaaS's post-quantum confidential token. Not Zether, which is classical and pairing-based. |
+| PQZ | SCaaS's post-quantum confidential token. Not Zether, which is classical (not post-quantum). |
 | MLWE, MSIS, SIS | lattice problems. MLWE (module learning with errors) is what encryption and zero knowledge rest on. MSIS / SIS (short integer solution) is what signature and proof soundness rest on. |
 | β, core-SVP | β is the block size of the best known lattice attack; core-SVP turns it into a cost. A larger β is harder to attack. "β ≥ 450" is the floor of the design (as hard as Kyber-512). |
 | hints | extra partial information about the secret that an attacker may get. Security figures are also given "with 80 hints"; DDGR20 and "dual hybrid" are two ways to estimate the attack. |
 | precompile | a verifier built into the chain host, priced in gas. Used only where a probe proves it exists. |
-| 2^24, EIP-7825 | the gas limit for one transaction. "Over 2^24" means a transaction cannot run on chain. |
+| 2^24, EIP-7825 | the limit on one transaction's regular gas: 16,777,216. "Over 2^24" means the transaction cannot run on chain. State gas does not count here; it counts against the block's limit. |
 | regular gas, state gas | EIP-8037 splits cost into regular gas and state gas. Storing data in contract state costs state gas (≈ 1,530 gas per byte). |
 | calldata floor | the minimum gas a transaction pays for its calldata bytes, before any code runs. |
 | p99 | the time within which 99 % of the measured calls finished. |
@@ -114,8 +115,8 @@ From [CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023) and the owner rulings i
 ### 1.2 Chosen
 
 Six PQ kinds ([accounts.md §1.6](../contracts/accounts.md#kinds); sizes from the inventory §4, gas from CTR-UA-0023,
-[CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039), [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)). All gas
-figures in the table are [measured].
+[CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039), [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)). The verify
+gas figures are [measured]; the caps are set values.
 
 | No. | Kind | Scheme, assumption | pk / sig | Verify gas, pure Solidity | Cap without a precompile |
 |---|---|---|---|---|---|
@@ -262,11 +263,11 @@ frozen first set, not recommended.
 | 2-b | CKKS | ≈ 110 KB per ciphertext at N = 2^12, ≈ 170 M state gas [estimate] | `pq-fhe.md` §10.1 |
 | 2-c | TFHE / FHEW (tfhe-rs, fhEVM) | tens of KB per `euint64` [estimate]; bootstrapping ≈ 10–12 ms on a 192-core CPU [published, Zama] | `pq-fhe.md` §10.2, §6; pq-zero-knowledge.md §3 |
 | 2-d | A full BFV / BGV stack (OpenFHE, SEAL, Lattigo, fhe.rs) | hundreds of KB and up [estimate] | `pq-fhe.md` §10.2; CTR-PQZ-0002; ePrint 2024/127 |
-| 2-e | ML-KEM (FIPS 203) as-is | `q` = 3,329 | — |
+| 2-e | ML-KEM (FIPS 203) as-is | `q` = 3,329 | pq-zero-knowledge.md §3 |
 | 2-f | Paillier | ≈ 512 B at a 2,048-bit modulus [estimate] | `pq-fhe.md` §10.2 |
 | 2-g | Class groups (Castagnos–Laguillaumie) | a few hundred B [estimate] | `pq-fhe.md` §10.2 |
 | 2-h | Homomorphic commitments (lattice BDLOP / Ajtai) | small | `pq-fhe.md` §10.2 |
-| 2-i | Exponential ElGamal (classical Zether, one-line contrast) | ≈ 64 B | — |
+| 2-i | Exponential ElGamal (classical Zether, one-line contrast) | ≈ 64 B | `pq-fhe.md` §10.2; pq-zero-knowledge.md §3 |
 
 Why each was not chosen:
 
@@ -404,9 +405,9 @@ plus state gas (79.0–79.7 M at `n2304-kmax4096`).
 | 3-i | LNS20 integer relations | — | pq-zero-knowledge.md §3 |
 | 3-j | Other hash-based IOPs (Aurora, Fractal, Brakedown / Orion, Binius) | — | `pqzh-design.md` (Binius); `pqz-proof-alternatives.md` §3 |
 | 3-k | MPC-in-the-head, VOLE-in-the-head (ZKBoo, KKW, Limbo, FAEST-style) | MB-class proofs for `R_TX` [inference] | `pqz-proof-alternatives.md` §3 |
-| 3-l | Designated-verifier VOLE ZK (Wolverine, QuickSilver, Mac'n'Cheese) | — | — |
-| 3-m | Pairing SNARK around a PQ statement (Groth16, PLONK) | small proofs, cheap on chain | — |
-| 3-n | Lattice SNARKs with a preprocessed CRS | — | — |
+| 3-l | Designated-verifier VOLE ZK (Wolverine, QuickSilver, Mac'n'Cheese) | — | `pqz-proof-alternatives.md` §3 |
+| 3-m | Pairing SNARK around a PQ statement (Groth16, PLONK) | small proofs, cheap on chain | `pqz-proof-alternatives.md` §3 |
+| 3-n | Lattice SNARKs with a preprocessed CRS | — | `pqz-proof-alternatives.md` §3 |
 
 Why each was not chosen:
 
@@ -626,7 +627,19 @@ is not a calibration; no schedule price is set from it.
   native tree hash (not built): at 35.55 ms the entry is 17,710,301 gas, +933,085 over 2^24; at 28.27 ms it is
   16,014,232 (the calldata floor), −762,984 under 2^24 but short of the 1 M margin (+237,016 over 2^24 − 1 M). With
   today's Solidity insert the row is over 2^24 at either p99 (22,920,450 or 20,205,010) [estimate].
-- Spike C (§4.4) timed the same row earlier the same day at p99 28.1 ms (p2) and 24.6 ms (mds). This later record
+- **The other op 9 and op 10 rows at n2304**, same record, each at its larger p99 [estimate]:
+
+| Op, row | Matrix | Entry gas, today's Solidity insert | Entry gas, batched insert (not built) | Batched, against 2^24 |
+|---|---|---|---|---|
+| 9 WITHDRAW-COMMIT | mds | 19,407,472 | 14,197,323 | fits, 1 M margin kept |
+| 9 WITHDRAW-COMMIT | p2 | 20,109,308 | 16,498,183 | fits by 279,033; misses the 1 M margin by 720,967 |
+| 9 WITHDRAW | mds | 15,500,456 | 12,190,616 | fits, 1 M margin kept |
+| 9 WITHDRAW | p2 | 14,129,428 | 12,606,360 | fits, 1 M margin kept |
+| 10 WITHDRAW-HIDDEN | p2 | 18,405,766 | 16,567,192 (the calldata floor) | fits by 210,024; misses the 1 M margin by 789,976 |
+
+- These entry figures use the calldata of `pool-ceilings.json`, before the packed output ciphertext and the counted ABI
+  of §4.6.
+- Spike C (§4.4) timed op 10 WITHDRAW-HIDDEN earlier the same day at p99 28.1 ms (p2) and 24.6 ms (mds). This later record
   gives 26.25–27.25 ms (p2) and the undecided 28.27 / 35.55 ms (mds). Other rows also differ from the spike's table
   (for example op 9 WITHDRAW-COMMIT p99 25.3 / 21.6 ms there against 30.33–33.36 / 25.16–27.86 ms here, p2 / mds).
   They are different batches and builds, and both are kept; the record gives no reason for the differences.
@@ -751,16 +764,16 @@ branch `pqz-anonymity-build`; UNAUDITED; none of them changes a transcript, stat
 | Id | System | Figures | Source |
 |---|---|---|---|
 | 4-f | Ligero, conjectured regime | 92,072 B; verify p99 3.5 ms [measured] | `pqzh-backend-comparison.md` §1–§2 |
-| 4-g | LNP22 (`pqzl`, used for ops 1–7) | membership of depth 20 ≈ 0.7 MB [estimate] | `pqz-proof-alternatives.md` §3–§4 |
+| 4-g | LNP22 (`pqzl`, used for ops 1–7) | membership of depth 20 ≈ 0.7 MB [estimate] | `2026-11-28-pqz-anonymity.md` §6 |
 | 4-h | FRI + ZK STARK, Goldilocks⁵ | 340–622 KB; prove 20 s, 2.82 GB [measured] | `pqzh-backend-comparison.md` §1–§2 |
 | 4-i | ZK WHIR, Goldilocks⁵ | 1,948,901 B; prove 43 s, 2.42 GB [measured] | same |
 | 4-j | LaBRADOR / Greyhound (lattice, recursive) | ≈ 50 KB floor [estimate] | `pqz-proof-alternatives.md` §3–§4 |
-| 4-k | SMILE / MatRiCT / MatRiCT+ (lattice RingCT) | SMILE ≈ 30 KB for 2-in / 2-out with a ring of 2^15 [published] | `2026-11-28-pqz-anonymity.md` §6 |
+| 4-k | SMILE / MatRiCT / MatRiCT+ (lattice RingCT) | SMILE ≈ 30 KB for 2-in / 2-out with a ring of 2^15 [published] | `pqz-proof-alternatives.md` §3 |
 | 4-l | MPC-in-the-head, VOLE-in-the-head (ZKBoo, KKW, Limbo, FAEST-style) | proof linear in the circuit [inference] | `pqz-proof-alternatives.md` §3 |
 | 4-m | Designated-verifier VOLE ZK (Wolverine, QuickSilver, Mac'n'Cheese) | — | same |
 | 4-n | Binius | — | `pqzh-design.md` |
-| 4-o | Lattice SNARKs with a preprocessed CRS | — | same table sources |
-| 4-p | Groth16 / PLONK (pairing) | ≈ 2 KB; ≈ 0.5 M gas | same table sources |
+| 4-o | Lattice SNARKs with a preprocessed CRS | — | `pqz-proof-alternatives.md` §3 |
+| 4-p | Groth16 / PLONK (pairing) | ≈ 2 KB; ≈ 0.5 M gas | `pqz-proof-alternatives.md` §3 (the reason; no source recorded for the figures) |
 
 Sources of this table: [pqzh-backend-comparison.md](pqzh-backend-comparison.md) §1–§2 (2026-10-14),
 [pqz-proof-alternatives.md](pqz-proof-alternatives.md) §3–§4, [2026-11-28-pqz-anonymity.md](2026-11-28-pqz-anonymity.md) §6,
