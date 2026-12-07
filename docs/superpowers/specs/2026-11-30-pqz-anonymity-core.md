@@ -415,20 +415,26 @@ Body: `π` (state), `linkCommit` (8, the link record), `pk_a` (`N`, state), `u_l
 Aᵀr_l + e1_l`, `v_l = pk_aᵀ r_l + e2_l + Δ·d` (one leg). Layout L3. The shape of `R_NOTE_OUT` `U0` with `C_12` in
 place of `H_4`.
 
-## 8. Statement and prover code (part of §8; BUILT; the wasm32 product prover SPECIFIED)
+## 8. Statement and prover code (part of §8; BUILT; the byte witness and a shipped wasm32 caller SPECIFIED)
 
 **Built:** `pqz-stmt`'s part as §7 names it; `pqzh`'s pool circuit builder, transcript, prover and fallible verifier
 (`pqzh/ligero/src/pool/rel.rs`; tests as §7, and `ffi/tests/pool_oom.rs`); `max_proof_len`
 (`pqzh/ligero/src/pool/mod.rs`, the `max-proof-len.json` rows); `pqz-ffi`'s one dispatch, `verify`, the native
-`prove`, the length table and its C export (`ffi/src/pool.rs`, `ffi/src/lib.rs`; tests `ffi/tests/pool.rs`,
-`pool_vectors.rs`, `pool_precompile.rs`, `ffi.rs`); the self-test pairs and the op-13 digest
+`prove`, its wasm32 counterpart `prove_with_host_randomness` (PQP-52), the length table and its C export
+(`ffi/src/pool.rs`, `ffi/src/lib.rs`; tests `ffi/tests/pool.rs`, `pool_vectors.rs`, `pool_precompile.rs`, `ffi.rs`, and
+`host_tests` in `ffi/src/pool.rs`, which run the wasm32 entry's body natively); the self-test pairs and the op-13 digest
 (`ffi/src/selftest.rs`), which `pqz-offchain` exposes (`ffi/offchain/src/lib.rs`; test `offchain/tests/pool.rs`); one
-fuzz target per op 8–14 (`pqz-core/fuzz/targets/`). **Specified, not built:** a wasm32 product pool prover and the
-byte witness for C and wasm32. `pool::prove` is native only; a wasm32 build has a pool prover only under
-`test-hooks`. The first layer that ships a wasm32 caller of `pool::prove` (L3 or later) builds both and pays its own
-full gate (the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 38); this rule asks no
-wasm32 product prover at L1. Also not done: the wasm32 prover's peak-memory figure, which the calibration takes on
-a `test-hooks` build (PQP-53); the full gate on the final core tree (plan Task 28); the AI audit round.
+fuzz target per op 8–14 (`pqz-core/fuzz/targets/`). **Specified, not built:** the byte witness for C and wasm32
+(both `prove` entries are Rust functions that take the typed witness), and a wallet module that calls the wasm32 entry:
+the one in `ffi/wallet-wasm` has no pool call, and only a research harness
+(`pqz-core/research/prove-cost`) calls it. The first layer that ships a wasm32 caller (L3 or later) builds both and
+pays its own full gate (the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 38, as the
+controller Change of 2026-12-07 in [ARCH-POS-31](../../decisions.md#ARCH-POS-31) leaves it). **The wasm32 prover's peak
+memory** is measured at `n2304-kmax4096` only, on the dearest rows of ops 8–12 and 14 under both matrices: at most
+98.8 MiB, op 10 with Poseidon2 (`pqz-core/nethermind/runs/2026-12-07-pool-prove-cost-n2304.txt`, taken through the
+entry's first form, which took the 32 bytes as an argument, in a harness with `test-hooks` compiled in for its
+fixtures). Not done: that figure at `n2048-kmax1024` and
+`n2560-kmax16384`; the full gate on the final core tree (plan Task 28); the AI audit round. The code is UNAUDITED.
 
 <a id="PQP-52"></a>**PQP-52 — `pqz-stmt`, `pqzh` and `pqz-ffi` additions.** `pqz-stmt`: the op and opTag constants (PQP-41), the
 per-set length table of §7.7 (exported, so the schedule check of PQP-51 reads it), the builder and the canonical
@@ -442,6 +448,10 @@ from the statement alone (the spike's `Rel` / `build`; depth fixed at 32), layou
 stay measurement options behind a feature), the transcript `keccak256("SCAAS-PQZH-POOL-LIGERO-V1" ‖ u8(op) ‖ be32(len)
 ‖ stmt)` then the Fiat–Shamir chain of the set's `PQZH_ID` named by its label in the pool id's digest row (reviews X-11, R2-X-2), prover randomness from fresh OS
 randomness hedged as PQZH's (a fixed seed only under `test-hooks`), fallible buffers as `pqzh_ligero::try_verify`.
+**On wasm32**, where the library draws no OS randomness, the prover takes the host's: a fallible source, called once per
+proof and before any proving, writes 32 bytes of the host's CSPRNG, hedged the same way. A source that reports an error
+and a buffer still all zero after a reported success are each a named error and no proof. A fixed, reused or
+predictable non-zero value is not caught: the host's source must be a CSPRNG. Native builds have no such entry.
 **`max_proof_len(relation, set, matrix)`** is the verifier's `max_len_exact` from the relation's row count and the
 set's preset, the verifier's first check (`1 ≤ len(proof) ≤ max_proof_len`), the inner tier beside the precompile's
 outer `MAX_PROOF_PQZH` (PQP-50; review X-11). **Stated limit of that check** (L0 review group 4; L0+L1 review Codex

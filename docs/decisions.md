@@ -2086,6 +2086,19 @@ measurement or an estimate until the calibration and the contract build):
 `pqz-core/research/pool-insert-spike/RESULTS.md` (branch `pqz-pool-ring-spike`) and on two Codex reports on the gas
 of pool ops 9 and 10; applied in the PQZ anonymity design's verify, contract, core, SDK and overview files.
 
+Change (controller, 2026-12-07, the PQZ pool's wasm32 prove entry; the owner may override; owner: no; status: the Rust
+entry BUILT, UNAUDITED, the full gate not run on this tree; no byte format, relation or contract check moves):
+- **The entry.** `pqz-ffi` gains `pool::prove_with_host_randomness`, wasm32 only, under feature `prove`. A wasm32 build
+  draws no OS randomness, so the entry takes a fallible source of the host's CSPRNG bytes, called once per proof before
+  any proving; a source error and an all-zero buffer are refused, a fixed or reused non-zero value is not caught
+  ([PQP-52](superpowers/specs/2026-11-30-pqz-anonymity-core.md#PQP-52)).
+- **What it changes.** On wasm32 only, the Change of 2026-12-02 (calls 179-182) under which the pool's `prove` draws its
+  randomness inside and takes the caller's only under `test-hooks`; native is unchanged. Of the L0/L1 plan's controller
+  call 38, the Rust prover for wasm32 exists before its first shipped caller, and its peak memory was measured through
+  this entry (the harness compiles `test-hooks` in for its fixtures only). The rest of call 38 stands: the byte witness
+  for C and wasm32 and a wallet
+  module that calls the entry are not built, and the layer that ships that caller builds them and pays its full gate.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
