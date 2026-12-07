@@ -11,13 +11,13 @@ namespace Nethermind.Pqz;
 public static class SelfTest
 {
 #if PQZ_SET_N2048_KMAX1024
-    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7";
+    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394";
 #elif PQZ_SET_N2304_KMAX4096
-    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148";
+    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea";
 #elif PQZ_SET_N2560_KMAX16384
-    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018";
+    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222";
 #elif PQZ_SET_N2816_KMAX65536
-    public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7";
+    public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a";
 #else
 #error "unknown PqzSet (MSBuild -p:PqzSet=<set>, a directory of pqz-core/params/sets)"
 #endif
@@ -26,7 +26,11 @@ public static class SelfTest
     // the set's reviewed libpqz_ffi.so, the Dockerfile's `ffi` stage with --build-arg PQZ_SET=<set> (a reproducible
     // build: features pqzl-rust + set-<set>, no prove, no test-hooks). The plugin refuses to start with any other
     // library; build-image.sh reads the set's line and refuses an image whose freshly built library differs. A library
-    // change = a reviewed new value here. The values above: the core-l0 tree (PQZL /v7, split-v2; the full pqz gate PASSED on
+    // change = a reviewed new value here. The values above: the pool L0+L1 tree (pqz-pool L1 Task 28; the full pqz gate
+    // PASSED on commit 2174db87f, CI run 47695781208, the repository's runs/2026-12-07-pqz-gate-all-summary.txt),
+    // built by ffi-hashes.sh from the archives of 2174db87f and feb0d6770 (the same library inputs) without the build
+    // cache, rustc 1.100.1, toolchain digest 11b2fb3f…, the same four values (runs/2026-12-07-pins-pool-l0-l1.txt);
+    // before them the core-l0 tree (PQZL /v7, split-v2; the full pqz gate PASSED on
     // it, the repository's runs/2026-12-04-pqz-gate-all-summary.txt), built by ffi-hashes.sh from commit 8f508d2d2's archive without the build
     // cache (runs/2026-12-04-pins-core-l0.txt); before them the dev tree 45bd7d47c built on rust:1.100.0-trixie with rustc
     // 1.100.1 and clang 19.1.7 (deps round 2026-11-29, two builds each, the same hash; runs/2026-11-29-rust-1.100.1-pins.txt,
