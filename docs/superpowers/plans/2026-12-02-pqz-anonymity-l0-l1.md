@@ -332,8 +332,8 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     - `7825-margin`, where `floor ≤ 2^24 − 1,000,000`: the ceiling `2^24 − 1,000,000 − 15,000 − 16·calldata −
       execution`, the price up to which the entry fits EIP-7825's cap with the 1,000,000 margin.
     - `floor-bound`, where `2^24 − 1,000,000 < floor ≤ 2^24`: the entry has no 7825-margin ceiling, since its calldata
-      floor alone is inside the margin (accepted for the merged hidden withdraw at the design set, the overview's §18
-      Q7). Its figure is the **floor-binding price**, `48·calldata − execution`: the price up to which the standard
+      floor alone is inside the margin (the merged hidden withdraw at the design set before op 15; that margin is an
+      open owner question, the overview's §18 Q7). Its figure is the **floor-binding price**, `48·calldata − execution`: the price up to which the standard
       side stays at or under the floor, so the transaction's regular gas is the floor. This is the quantity PQP-3 and
       the contract spec's §10 gave as ≈ 6.2 M. It is a hard limit, not a ceiling that moves (Task 30 Step 2).
     - `over-cap`, where `floor > 2^24`: no figure; no price fits.

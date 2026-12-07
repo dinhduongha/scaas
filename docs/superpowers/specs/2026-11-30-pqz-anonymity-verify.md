@@ -109,16 +109,21 @@ of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at 
 `runs/2026-11-30-fix-measure.txt`; the earlier ≈ 7.13 M, ≈ 6.88 M and ≈ 6.73 M were the spike's estimates at measured
 proof lengths]. **`floor-bound`** (`2^24 − 1,000,000 < floor ≤ 2^24`): the entry has no such ceiling, its calldata
 floor alone being inside the headroom; its figure is the floor-binding price, `48·calldata − execution`, the price up
-to which its regular gas stays at the floor. That is the merged form at the design set, 6,318,604 (`U0`) and 6,353,932
-(`U1`) [computed, the same sources], the quantity PQP-3 gave as ≈ 6.2 M. **`over-cap`** (`floor > 2^24`): no figure, no
+to which its regular gas stays at the floor. That was the merged form at the design set before PQP-54 and the packed
+wire form: 6,318,604 (`U0`) and 6,353,932 (`U1`) [computed, the same sources; historical: `48 × 249,252` and
+`48 × 249,988` less the execution with the Solidity insert, 5,645,492], the quantity PQP-3 gave as ≈ 6.2 M; the current
+shapes and figures are below. **`over-cap`** (`floor > 2^24`): no figure, no
 price fits; the merged form at `n2560-kmax16384`, two-step there already (PQP-3). Every other row is in the generated
 `pqz-core/nethermind/pool-ceilings.json` (plan Task 29, which pins these figures exactly).
 A price above a `7825-margin` ceiling raises that ceiling to the measured price (owner 2026-12-07): old → new figures in
 the commit and a `docs/decisions.md` Change stating the headroom the entry keeps; a price more than 1,000,000 above the
 ceiling does not fit 2^24 and goes to the owner with its numbers instead (ARCH-POS-18). A price above a `floor-bound`
-figure is a hard limit, not a ceiling to raise: the entry would no longer fit 2^24 with the headroom the overview's §18
-Q7 accepted, so the numbers go to the owner (ARCH-POS-18) and the set's `POOL_MERGED_WITHDRAW` keeps its value until
-the owner rules; at or under it the set keeps the merged form (PQP-3). **Shared lengths**
+figure is a hard limit, not a ceiling to raise: the entry's regular gas would rise above its calldata floor, which is
+already inside the 1,000,000 margin, so the numbers go to the owner (ARCH-POS-18) and the set's `POOL_MERGED_WITHDRAW`
+keeps its value until the owner rules; at or under it the set keeps the merged form (PQP-3). The headroom the merged
+form keeps under 2^24 at the design set is an open owner question (the overview's §18 Q7; owner 2026-12-07: not
+accepted, not decided), so the calibration reports each merged shape's headroom at the calibrated price, whatever its
+disposition. **Shared lengths**
 (reviews P-9, X-10): a row's key carries no opTag, so `pool_calib` emits one row per `(op, id, stmtLen)` at the dearest
 variant sharing it: the ragequit's `C0` / `C1` (both payouts), `NOTE-IN`'s `C0` / `C1`, and op 9's `WITHDRAW` `A1` /
 `WITHDRAW-COMMIT` `A0` at each `(C, L)` (four pairs). **Op 13's price**, `poolSelftestGas`, is the smallest
@@ -141,20 +146,36 @@ from what the entry does and carries:
   that takes a packed ciphertext (ops 10, 11, 14 and the hidden ragequit) gains the wire codec, not measured.
 - **Calldata:** the encoded ABI of each shape a token can submit (the contract layer's §10.1, the ABI bytes) at the
   padded `max_proof_len`, with the packed widths and only the legs present: one `v` without the auditor copy, and one
-  in a link whatever its flags read. A row's key is shared by several shapes, so each shape's figure is computed
-  first and the row takes the lowest.
+  in a link whatever its flags read. A row's key is shared by several shapes (op 10's `CREATOR` basic withdraw and its
+  pass delivery have one `(op, id, stmtLen)`), and the key keeps **one** scheduled price: the calibration checks that
+  price against each eligible shape's figure under that shape's own kind and keeps every shape's disposition. It never
+  reduces the shapes to one figure: the lowest figure can carry the other kind's rule.
 - **Pins of the regeneration:** a row without an insert (the link), a row with an `APPEND` and a `PATH` (step 2 where
   `poolAssocStep() = 2`), and a one-leg row against an independent byte count (on the spike's 548 B of fields op 10
   Cauchy `U0` is 230,016 + 548 + 13,248 + 96 = 243,908 B, a floor of 15,625,112).
 
 The merged form at the design set (Cauchy) then has both kinds: the basic shapes are `7825-margin` (floors 15,719,320
-`U0` and 15,772,568 `U1`, the latter by 4,648) and the shapes with a `CREATOR` pass delivery are `floor-bound`
-(15,838,104 and 15,891,352). Their figures for the verify price are ≈ 11.39–11.47 M less the codec, at the spike's
-`APPEND` figure of 88,000.
+`U0` and 15,772,568 `U1`, the latter 4,648 under `2^24 − 1,000,000`) and the shapes with a `CREATOR` pass delivery are
+`floor-bound` (15,838,104 and 15,891,352, the latter 114,136 over it) [computed]. At the spike's execution (`E` =
+100,000 + 247,148 + 88,000 = 435,148, the `APPEND` price at the spike's 88,000, before the codec) the `CREATOR` `U1` key
+`(10, Cauchy id, 56,024)` has two figures for the proof call's whole charge: 11,387,676 (basic, `7825-margin`) and
+11,472,116 (pass, `floor-bound`). The proof call's length charge on that key (the frame 5 + 56,024 + 230,728 =
+286,757 B, 8,962 words) is 26,886, so the figures for its **scheduled** price are 11,360,790 and 11,445,230, each
+less the codec [computed]. **Pins of the check**, on that key with that `E` and no codec: a scheduled price of 11,373,114 (a whole charge of
+11,400,000) crosses the basic shape's ceiling and not the pass shape's figure, and both dispositions are recorded (the
+basic ceiling raised by the rule above; the pass shape at or under its figure); 11,473,114 (11,500,000) crosses both,
+with both dispositions recorded (the basic ceiling raised; the pass shape's hard limit to the owner,
+`POOL_MERGED_WITHDRAW` unchanged). The first pin is 14,562 under the figure that omits the length charge (11,387,676), so
+a check that compares the scheduled price without it passes the basic shape and fails the pin.
 
-**The codec before L2 exists.** A row's permitted verify price is `2^24 − 1,000,000 − 15,000 − 16·B − E`
-(`7825-margin`) or `48·B − E` (`floor-bound`), with `B` its encoded calldata and `E` its execution and every other
-precompile charge; the rules above for a price over its row's figure apply unchanged. The codec is in `E`, and the
+**The codec before L2 exists.** Each shape's figure bounds the **scheduled** price `G_op` of its key:
+`2^24 − 1,000,000 − 15,000 − 16·B − E` (`7825-margin`) or `48·B − E` (`floor-bound`), with `B` the shape's encoded
+calldata and `E` everything else its transaction executes, each counted once: the entry's execution; the proof call's
+length charge `3·ceil(len/32)` on the expanded frame `5 + stmtLen + proof` at `max_proof_len` (CTR-PQZ-10's tariff,
+which the plugin adds to `G_op`); every op 15 price; the codec; and on a ragequit the depositor's authorization
+(`requireAuthorized`, whose cost depends on the signer's kind and verification path: the spike's 100,000 and 200,000
+allowances cover the nullifier and payout work, and its calldata counts only the signature's bytes). The rules above
+for a price over its row's figure apply unchanged. The codec is in `E`, and the
 contract that runs it is L2's. So L1's exit check uses, for the
 codec's net gas and for every other execution cost that replaces a spike figure, a measurement made before L2 or a
 conservative upper bound with its justification, recorded with the check; no such figure exists yet. A row without a

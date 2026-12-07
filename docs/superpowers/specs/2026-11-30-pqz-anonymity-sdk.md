@@ -60,11 +60,15 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   (R2-1): a funded step 1 is debited at once, and its `R_NOTE_IN` must reach `status = 2` before the note can be
   withdrawn or ragequit, so the SDK prices step 2 for the token's actual set, `hashMatrix`, verification path and
   verifier, and the slots step 2 can create wherever it lands (the contract file's
-  [fresh slots](2026-11-30-pqz-anonymity-contract.md#fresh-slots): 3, or 71 where `poolAssocStep() = 2`), before it
-  sends step 1; step B and the link are priced by the same rule. Pins, each with a block limit between the
-  continuation's totals without and with the one slot: next index 62 (level 6's first use at 63), completion log
-  position 7 (a new slot at 8), spend log position 31 (a new slot at 32): refused before the first irreversible step
-  with zero sends. **Step B before step A:** the block
+  [fresh slots](2026-11-30-pqz-anonymity-contract.md#fresh-slots): at most 3, or 71 where `poolAssocStep() = 2`,
+  counted for the known state by that section's admission rule), before it sends step 1; step B and the link are
+  priced by the same rule, step B's auditor-epoch word included where that section charges it. Refusal pins, each with
+  a block limit between the continuation's totals without and with the one slot: next index 62 (level 6's first use at
+  63), completion log position 7 (a new slot at 8), spend log position 31 (a new slot at 32), and, on a token created
+  with bit 32 at auditor epoch 0, a replacement applied between the preflight and step A (the limit between step B's
+  epoch-zero and epoch-one totals): refused before the first irreversible step with zero sends. Admission pin, with a
+  block limit between its step 2's totals with and without the two frontier words: a step 1 taking the last
+  reservation (next index `2^32 − 1`, none outstanding) is admitted, its step 2 charged no frontier word. **Step B before step A:** the block
   check takes the complete payout blob of the token's layout (the contract file's
   [§10.1](2026-11-30-pqz-anonymity-contract.md#payout-blob)), not its ciphertext alone; so does a hidden ragequit, when
   it is chosen. **The proof budget** (R3-1): a Ligero proof's length varies per build with the transcript's query

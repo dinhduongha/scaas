@@ -1242,10 +1242,11 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   moves to step 2, and a `CHAIN_DERIVED` token on such a chain takes the Poseidon2-matrix hash variant (step 2 ≈ 14.8 M
   [estimate]); still two transactions, the association index stays `depositNo`. With the auditor link on, the payout
   is released only by the link transaction, so the link cannot be skipped (measured first): a public withdraw is two
-  transactions, a hidden withdraw three (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). The merged hidden withdraw's headroom on the real calldata (≈ 0.92 M down to ≈ 0.32 M in the worst
-  `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets (the hidden
-  ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are
-  restricted there, measured first.
+  transactions, a hidden withdraw three (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). The merged hidden withdraw's headroom on the real calldata at `n2304-kmax4096` (≈ 0.92 M down to ≈ 0.32 M in the worst
+  `CREATOR` case [estimate]) is not decided: an open owner question (corrected by the owner's clarification of
+  2026-12-07, ARCH-POS-31's Change of that day, with the current figures); the cases that do not fit at the other sets
+  (the hidden ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value
+  token) are restricted there, measured first.
 - **PQZ pool, a deferred payout's receiver (owner 2026-11-30, spec §18 Q8):** a payout that lands after the withdraw
   (by the link or step B) rechecks the receiver at payout (CTR-AS-07, no exception); a refused receiver makes the payout
   revert with nothing consumed, and it lands once the receiver is allowed again or frozen. An issuer that never acts
@@ -1434,8 +1435,12 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   PQP-114, PQP-116, PQP-126; both overviews' rulings 17 and 14).
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
-  after the chain [estimate; corrected 2026-12-07 with the packed wire form and the counted ABI: 23,656 and 25,704
-  under with the Cauchy matrix under `LINEAGE`, the Poseidon2 matrix under `LINEAGE` open (the contract spec's §10)]:
+  after the chain [estimate; corrected 2026-12-07 with the packed wire form and the counted ABI, per shape in the
+  contract spec's [table](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#ragequit-n2560), an ML-DSA-65
+  depositor with the auditor copy: Cauchy `LINEAGE` 23,656 under with two openings and an EOA verdict and 25,704 under
+  with no opening and a single-key `mldsa65` verdict; Poseidon2 `LINEAGE` over in both shapes (16,919,448 and
+  16,917,400); two openings with an `mldsa65` verdict over in every matrix and `C` (16,796,568 under `CREATOR` up to 17,126,296
+  for Poseidon2 `LINEAGE`); an over shape pays publicly]:
   a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
   2^14 (≈ 15.5 k gates at most [estimate]).
 
@@ -2080,10 +2085,21 @@ measurement or an estimate until the calibration and the contract build):
   [the payout blob](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#payout-blob)): a hidden payout's blob holds
   the ciphertext in the stored form inside op 1's complete layout: with the auditor at `n2304-kmax4096` 13,621 B, or
   30,165 B on an opening token, 20,840,130 and 46,152,450 of state gas for those bytes, before the records (corrected
-  after review: the first text counted the ciphertext's 13,432 B alone); the link's ciphertext, 13,340 B, is ≈ 20.4 M,
+  after review: the first text counted the ciphertext's 13,432 B alone); the link's ciphertext, 13,340 B, is ≈ 20.4 M
+  of payload alone (at least 20,693,250 for the transaction with its account, `STOP` byte and `spendKey`, PQP-36),
   where the spec had priced its 64-bit-lane size at ≈ 28.5 M. State gas counts against the block limit only
   ([ARCH-POS-33](#ARCH-POS-33)).
 
+- **The merged hidden withdraw's margin at `n2304-kmax4096` is open** (owner clarification, 2026-12-07). The owner
+  accepted the leaf precommitment (2026-11-30) and keeps `poolWithdrawForm()`'s selection, merged for the Cauchy
+  `PRECOMPILE` form at this set; the headroom that form leaves under 2^24 has not been accepted or decided. The texts
+  that recorded it as accepted (this entry's "PQZ pool spec, after its fix round" bullet, the overview's §18 Q1 and
+  Q7, the verify spec's PQP-53, the contract spec's §10) now state it as an open owner question, and no rule rests on
+  an acceptance. The current figures, Cauchy, `PRECOMPILE`, the calldata floor at `max_proof_len` with the packed wire
+  form and the counted ABI [computed]: basic 15,719,320 `U0` and 15,772,568 `U1` (1,057,896 and 1,004,648 under), a
+  `CREATOR` pass delivery 15,838,104 and 15,891,352 (939,112 and 885,864 under). The calibration
+  ([PQP-53](superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-53)) checks the op-10 price per shape and puts
+  each shape's measured headroom before the owner; `POOL_MERGED_WITHDRAW` keeps its value until the owner rules.
 - **Gas levers not taken** (on the gas of pool ops 9 and 10):
   - **No further split.** No pool operation is split into more transactions to save gas. The two-step hidden
     withdraw already specified stays, as the fallback form for the configurations whose merged form does not fit;
