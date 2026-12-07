@@ -2914,7 +2914,7 @@ def abi_bytes(b):
 def fold_memo(row):
     """PQP-0020's fold: keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))"""
     dl = row["delivery"]
-    parts = [abi_bytes(bytes.fromhex(dl[k][2:])) for k in ("kemCt", "sealed", "creatorMemo")]
+    parts = [abi_bytes(bytes.fromhex(dl[k][2:])) for k in ("kemCt", "sealedNote", "creatorMemo")]
     offs = [128, 128 + len(parts[0]), 128 + len(parts[0]) + len(parts[1])]
     dd = keccak256(word(32) + word(dl["kemScheme"]) + b"".join(word(o) for o in offs) + b"".join(parts))
     cm = row["commitment"]

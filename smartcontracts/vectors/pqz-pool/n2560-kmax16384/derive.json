@@ -1,7 +1,7 @@
 {
   "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs derive",
   "status": "UNAUDITED",
-  "inputs": {"hash-mds.json":"dae129e1577ed59f0ee53e5ecf0d46cc51ac1881f9ffed40590297149063e058","hash-p2.json":"f1e9bfd23d5a746f6269f30ac510001853f10e8c8fbe0870087df3da062137da"},
+  "inputs": {"hash-mds.json":"b0fa71fbee097fd1b2cfb65129c5bac44b79a0c8e963aa4a300d581640aeadda","hash-p2.json":"da1bb720883367edc22a015584b828a55124bbaa224c2a112ab2331d5ecb27d5"},
   "set": "n2560-kmax16384",
   "q": "1125899864532089",
   "pi": [

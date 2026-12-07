@@ -159,7 +159,7 @@ function linkHash(uHex, vHex) {
 const DELIVERY = {
   kemScheme: 1,
   kemCt: hex(Uint8Array.from({ length: 48 }, (_, i) => i + 1)),
-  sealed: hex(Uint8Array.from({ length: 70 }, (_, i) => (0xf0 - i) & 0xff)),
+  sealedNote: hex(Uint8Array.from({ length: 70 }, (_, i) => (0xf0 - i) & 0xff)),
   creatorMemo: hex(Uint8Array.of(0xaa, 0xbb, 0xcc)),
 };
 

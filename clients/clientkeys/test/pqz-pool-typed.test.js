@@ -23,7 +23,7 @@ const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "u
 /// PQP-0109's table, read from the spec: struct name -> its full type string, `D` and `G` expanded in place
 function specTable() {
   const s = readFileSync(SPEC, "utf8");
-  const sec = s.slice(s.indexOf('<a id="PQP-109">'), s.indexOf('<a id="PQP-110">'));
+  const sec = s.slice(s.indexOf('<a id="PQP-0109">'), s.indexOf('<a id="PQP-0110">'));
   const def = (k) => new RegExp("`" + k + "`\\s*=\\s*`([^`]+)`").exec(sec)[1];
   const abbr = { D: def("D"), G: def("G") };
   const out = {};
@@ -38,6 +38,11 @@ function specTable() {
 test("typehashes pinned", () => {
   const want = specTable();
   assert.equal(Object.keys(want).length, 11);
+  // ARCH-POS-0031 (2026-12-06): the delivery's third member is `sealedNote` (`sealed` is a reserved word of Solidity)
+  assert.equal(
+    P.typeString("PqzPoolDelivery"),
+    "PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)",
+  );
   assert.deepEqual(Object.keys(P.POOL_TYPES).sort(), Object.keys(want).sort());
   for (const [name, str] of Object.entries(want)) {
     assert.equal(P.POOL_TYPES[name], str, name);
@@ -70,7 +75,7 @@ test("ctx nonzero unbound fields", () => {
 const delivery = {
   kemScheme: 2,
   kemCt: Uint8Array.from({ length: 40 }, (_, i) => i + 1),
-  sealed: Uint8Array.from({ length: 33 }, (_, i) => 0xf0 - i),
+  sealedNote: Uint8Array.from({ length: 33 }, (_, i) => 0xf0 - i),
   creatorMemo: Uint8Array.of(0xaa, 0xbb),
 };
 const m1 = B32(0x5c);
@@ -96,7 +101,7 @@ test("fold pinned", () => {
   ];
   const t1 = 0x80;
   const t2 = t1 + 32 + Math.ceil(delivery.kemCt.length / 32) * 32;
-  const t3 = t2 + 32 + Math.ceil(delivery.sealed.length / 32) * 32;
+  const t3 = t2 + 32 + Math.ceil(delivery.sealedNote.length / 32) * 32;
   const enc = [
     W(0x20),
     W(2),
@@ -104,7 +109,7 @@ test("fold pinned", () => {
     W(t2),
     W(t3),
     ...bytesTail(delivery.kemCt),
-    ...bytesTail(delivery.sealed),
+    ...bytesTail(delivery.sealedNote),
     ...bytesTail(delivery.creatorMemo),
   ];
   const cat = (ws) => concatBytes(...ws.map((w) => Uint8Array.from(Buffer.from(w.slice(2), "hex"))));
