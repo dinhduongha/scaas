@@ -31,6 +31,7 @@ import { recordId } from "../src/regulated.js";
 import { releaseApprovalKey } from "../src/factory.js";
 import { ecdsa, nativeSk, nativeAddr, nativeUa, be, secretOf, SECP_N, SCHEMES } from "./ua-signers.mjs";
 import * as ua from "../src/ua.js";
+import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
 
 const VECTORS = fileURLToPath(new URL("../../../smartcontracts/vectors/", import.meta.url));
 const OUT = process.argv[2] ?? join(VECTORS, "typed");
@@ -459,6 +460,27 @@ for (const n of [
   ROW[n] = { ...ROW[n], chainUid: contexts.A.chainUid };
 }
 
+// ZAP-17 (zether-pool L2 Task 17): a public deposit of 1,000 with a well-formed `LINEAGE` delivery (ML-KEM, no creator memo);
+// `deliveryHash` is the delivery's (ZAP-55), which the call takes unsigned (`extra.delivery`); `rightPair` a field element
+const POOL_DELIVERY = {
+  kemScheme: 1,
+  kemCt: filler("delivery.kemCt", 1600),
+  sealedNote: filler("delivery.sealedNote", 93),
+  creatorMemo: "0x",
+};
+ROW.ZetherPoolDepositPublic = {
+  chainUid: contexts.A.chainUid,
+  denomination: 1000,
+  rightPair: hex(be(0x5eedn, 32)),
+  nonce: 0,
+  deliveryHash: deliveryHash({
+    ...POOL_DELIVERY,
+    kemCt: fromHex(POOL_DELIVERY.kemCt),
+    sealedNote: fromHex(POOL_DELIVERY.sealedNote),
+    creatorMemo: fromHex(POOL_DELIVERY.creatorMemo),
+  }),
+};
+
 function sample(name, op) {
   const own = {};
   for (const f of op.fields) own[f.name] = fill(f.type, `${name}.${f.name}`, op.types);
@@ -507,6 +529,7 @@ function extraOf(name, td, at) {
   if (base === "CreateToken" || base === "CreateDex") return { initArgs: INIT_ARGS };
   if (base === "CreateInstance") return { initCall: INIT_CALL };
   if (base === "SetAuditorKey") return { pop: filler("pop", 160) };
+  if (base === "ZetherPoolDepositPublic") return { delivery: POOL_DELIVERY };
   if (base === "SetAuditorUA") return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
   return undefined;
 }
@@ -596,7 +619,8 @@ const out = {
     "`AccountSig{0, [], signature}` on the account's own entries. An unbound `relayer` / `feeRecipient` is 0 in the message, " +
     "as the contract hashes it. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
     "proofs or ciphertexts. `extra`: what the entry takes unsigned (`meta`: the `PayMeta` a pay entry takes last, pay-meta-tax T41; " +
-    "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f). " +
+    "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f; `delivery`: the `ZetherPoolDelivery` " +
+    "`mtxPoolDepositPublic` takes, its hash the signed `deliveryHash`, ZAP-55). " +
     '`release: "3h"` (group 3h, pqz-proof-path spec §9.3, C9): a row of a format 3h moved (the six PQZ debits gain `ownTag`); those rows ' +
     'leave the relayer and the fee recipient unbound at fee 0 (mode 0), 0 in the message and the calldata. `release: "three-keys"` ' +
     "(spec 2026-11-13 pqz-three-keys, CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two `PqzOpening`s (the two single " +

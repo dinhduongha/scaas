@@ -133,6 +133,7 @@ const purposes = <String>[
   'msig-update',
   'pqz-verdict',
   'auditor-consent',
+  'zether-pool',
 ];
 
 /// The governance bits 0-32 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the app

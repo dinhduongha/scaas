@@ -44,6 +44,30 @@ ROWS = [
         "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
     ),
     row("7f98440f", "poolDeliveryCount", "view", "", [], "uint64 _p0"),
+    # Task 17: the public deposit (ZAP-17, ZAP-18) and the deposit and tree views (ZAP-66)
+    row(
+        "fb4a3796",
+        "mtxPoolDepositPublic",
+        "nonpayable",
+        "nonReentrant",
+        [
+            "bytes32 depositor",
+            "uint64 denomination",
+            "bytes32 rightPair",
+            "bytes16 salt",
+            "uint64 nonce",
+            "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+            "uint64 validUntilBlock",
+            "IUARegistry.UASig calldata auth",
+        ],
+        "bytes32 _p0",
+    ),
+    row("29077565", "poolDeposit", "view", "", ["bytes32 label"], "ZetherPoolTypes.ZetherPoolDepositRecord memory _p0"),
+    row("b2669655", "poolNonce", "view", "", ["bytes32 ua"], "uint64 _p0"),
+    row("20010585", "poolLeaves", "view", "", ["uint32 from", "uint32 n"], "bytes32[] memory _p0"),
+    row("6fba79ed", "poolNextIndex", "view", "", [], "uint64 _p0"),
+    row("f92b660e", "poolRoots", "view", "", [], "bytes32[30] memory _p0, uint64 _p1"),
+    row("50ff3426", "poolDepositCount", "view", "", [], "uint64 _p0"),
 ]
 # The kinds 10 / 11 only rows (ZAP-25: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -56,13 +80,41 @@ def er(name, *inputs):
     return {"inputs": list(inputs), "name": name, "type": "error"}
 
 
-# what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15)
+# what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
+# deposit's (Task 17)
 ERRORS = [
     er("DeliveryMalformed"),
+    er("DenominationUnknown"),
     er("DepositProofSystemNotBuilt"),
+    er("Expired", U256("validUntilBlock")),
+    er("LabelTaken"),
+    er("NotAField"),
     er("PoolDisabled"),
     er("PoolKeyDigest", U8("circuitId")),
+    er("PoolNonce"),
     er("ProbeGasLow", U256("gasLeft")),
+    er("PublicDepositsOff"),
+]
+
+
+def ev(name, *inputs):
+    return {"anonymous": False, "inputs": list(inputs), "name": name, "type": "event"}
+
+
+def arg(t, n, indexed):
+    return {"indexed": indexed, "internalType": t, "name": n, "type": t}
+
+
+# the pool's events (Task 17: ZAP-16, ZAP-18)
+EVENTS = [
+    ev(
+        "PoolDeposited",
+        arg("bytes32", "label", True),
+        arg("bytes32", "depositor", True),
+        arg("uint32", "leafIndex", False),
+        arg("uint8", "source", False),
+        arg("bytes32", "entryRef", False),
+    ),
 ]
 
 
@@ -82,4 +134,6 @@ A = json.load(open("script/modules/face_abi.json"))
 for k in ZETHER:
     for e in ERRORS:
         put(A["kinds"][k]["error"], dict(e), "name")
+    for e in EVENTS:
+        put(A["kinds"][k]["event"], dict(e), "name")
 open("script/modules/face_abi.json", "w").write(json.dumps(A, indent=1))

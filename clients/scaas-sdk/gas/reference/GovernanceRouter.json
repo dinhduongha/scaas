@@ -1369,7 +1369,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_fresh_zether",
       "ua_extra": {
         "gas": 1000,
-        "measured": 608,
+        "measured": 588,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_ua_zether-gov_router_mtxSetAuditorKey_fresh_zether-verify_0x0108_delta"
       },
       "regular": {
@@ -1387,7 +1387,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_used_zether",
       "ua_extra": {
         "gas": 1000,
-        "measured": 608,
+        "measured": 588,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_ua_zether-gov_router_mtxSetAuditorKey_fresh_zether-verify_0x0108_delta"
       },
       "regular": {

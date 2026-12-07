@@ -85,6 +85,9 @@ interface IWrappedZetherTokenAbi {
         address feeRecipient,
         bytes32 indexed entryRef
     );
+    event PoolDeposited(
+        bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RateChangeCancelled(address indexed underlying);
     event RateChangeProposed(
@@ -185,12 +188,14 @@ interface IWrappedZetherTokenAbi {
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
     error DeliveryMalformed();
+    error DenominationUnknown();
     error DepositProofSystemNotBuilt();
     error DexNotContract(address dex);
     error DuplicateRecipient(ZetherTypes.UA recipient);
     error DuplicateUnderlying(address u);
     error EnvMissing();
     error EscrowFillShape(bytes32 orderHash);
+    error Expired(uint256 validUntilBlock);
     error FailedCall();
     error FeatureInvalidForKind(uint8 bit);
     error FeatureLocked(uint8 bit);
@@ -217,6 +222,7 @@ interface IWrappedZetherTokenAbi {
     error InsufficientBalance(uint256 balance, uint256 needed);
     error InsufficientReserve(address u, uint256 out, uint256 reserve);
     error InvalidShortString();
+    error LabelTaken();
     error LiquidityShape(uint8 code);
     error LockedNotSubset();
     error MaxSupplyExceeded(uint256 supply, uint256 maxSupply);
@@ -244,6 +250,7 @@ interface IWrappedZetherTokenAbi {
     error NoSuchRole(uint8 bit);
     error NonceAboveCap(bytes32 orderHash);
     error NonceInvalidated(bytes32 orderHash);
+    error NotAField();
     error NotAdmin(bytes32 caller);
     error NotDex(address caller);
     error NotGuardian();
@@ -264,9 +271,11 @@ interface IWrappedZetherTokenAbi {
     error PoolConfigInvalid(uint8 field);
     error PoolDisabled();
     error PoolKeyDigest(uint8 circuitId);
+    error PoolNonce();
     error PriceLimit(bytes32 orderHash);
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
+    error PublicDepositsOff();
     error RateChangeExpired(uint64 eta);
     error RateChangeNotReady(uint64 eta);
     error RateChangePending();
@@ -744,6 +753,19 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         _forward(_MP);
     }
 
+    function mtxPoolDepositPublic(
+        bytes32,
+        uint64,
+        bytes32,
+        bytes16,
+        uint64,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -1036,11 +1058,35 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         _forwardView(_MO);
     }
 
+    function poolDeposit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
     function poolId() external view returns (uint256 _p0) {
         _forwardView(_MO);
     }
 
+    function poolLeaves(uint32, uint32) external view returns (bytes32[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNextIndex() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
     function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
         _forwardView(_MO);
     }
 

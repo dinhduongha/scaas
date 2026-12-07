@@ -72,6 +72,7 @@ library ZetherPoolLib {
     uint8 internal constant MODE_OFF = 2;
     uint8 internal constant CHAIN_DERIVED = 1; // ZAP-44: 0 ALL, 1 CHAIN_DERIVED, 2 NAMED_ASP
     uint8 internal constant NAMED_ASP = 2;
+    uint8 internal constant RAGEQUIT_CREATOR = 1; // ZAP-55: 0 LINEAGE, 1 CREATOR
     uint256 internal constant MAX_DENOMINATIONS = 8; // ZAP-2
     // ZAP-55: a populated delivery's scheme and lengths
     uint8 internal constant KEM_SCHEME_MLKEM = 1;
@@ -221,6 +222,120 @@ library ZetherPoolLib {
     /// ZAP-66: the number of delivery records.
     function poolDeliveryCount() public view returns (uint64) {
         return ZetherPoolStore.$().deliveryCount;
+    }
+
+    /// ZAP-10, ZAP-66: the record of `label` by named fields (all zero when none).
+    function poolDeposit(bytes32 label) public view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory r) {
+        ZetherPoolStore.Deposit storage d = ZetherPoolStore.$().deposits[label];
+        (r.depositor, r.leafIndex, r.depositIndex, r.source, r.excluded) =
+        (d.depositor, d.leafIndex, d.depositIndex, d.source, d.excluded);
+        if (d.source == ZetherPoolTypes.SOURCE_PUBLIC) {
+            (r.denomination, r.salt) = (uint64(uint256(d.ref) >> 192), bytes16(d.ref << 64));
+        } else {
+            r.entryRef = d.ref;
+        }
+    }
+
+    /// ZAP-17: the next public-deposit nonce of `ua`.
+    function poolNonce(bytes32 ua) public view returns (uint64) {
+        return ZetherPoolStore.$().poolNonce[ua];
+    }
+
+    /// ZAP-7, ZAP-66: the note leaves `from` .. `from + n` (n ≤ 100, else `PageTooLarge`); a page past the end is short
+    /// or empty.
+    function poolLeaves(uint32 from, uint32 n) public view returns (bytes32[] memory r) {
+        if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        uint256 count = l.nextIndex;
+        uint256 m = from >= count ? 0 : count - from < n ? count - from : n;
+        r = new bytes32[](m);
+        for (uint256 i; i < m; ++i) {
+            r[i] = l.leaves[from + i];
+        }
+    }
+
+    /// ZAP-7: the note tree's next index.
+    function poolNextIndex() public view returns (uint64) {
+        return ZetherPoolStore.$().nextIndex;
+    }
+
+    /// ZAP-7: the ring of the last 30 note roots and the number pushed.
+    function poolRoots() public view returns (bytes32[30] memory roots, uint64 rootCount) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        return (l.roots, l.rootCount);
+    }
+
+    /// ZAP-12: the number of deposits.
+    function poolDepositCount() public view returns (uint64) {
+        return uint64(ZetherPoolStore.$().depositLabels.length);
+    }
+
+    // ------------------------------------------------------------------ the public deposit (ZAP-17, ZAP-18), module O
+
+    /// ZAP-17's first checks: the pool on (`PoolDisabled`), the entry's expiry (`Expired`), denominations listed
+    /// (`PublicDepositsOff`). The token's `PAUSE` follows.
+    function depositPublicOpen(uint64 validUntilBlock) public view {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        if (!l.poolOn) revert IZetherPool.PoolDisabled();
+        if (block.number > validUntilBlock) revert IZetherPool.Expired(validUntilBlock);
+        if (l.denominations.length == 0) revert IZetherPool.PublicDepositsOff();
+    }
+
+    /// ZAP-17's checks after `PAUSE`, in order: `denomination` listed (`DenominationUnknown`); within the room the
+    /// cap leaves (`AmountOutOfRange(denomination, room)`, as `ZetherLib.shield`); `rightPair < r` (`NotAField`);
+    /// `nonce == poolNonce[depositor]` (`PoolNonce`); the delivery (ZAP-55); the label (ZAP-24, `source` public, the
+    /// nonce) computed and absent (`LabelTaken`). Returns the label.
+    function depositPublicCheck(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) public view returns (bytes32 label) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        uint64[] storage ds = l.denominations;
+        uint256 i;
+        while (i < ds.length && ds[i] != denomination) ++i;
+        if (i == ds.length) revert IZetherPool.DenominationUnknown();
+        ZetherLib.ZetherStorage storage z = ZetherLib.$();
+        uint256 room = z.maxShielded - z.totalShielded;
+        if (denomination > room) revert IZetherToken.AmountOutOfRange(denomination, room);
+        if (uint256(rightPair) >= R) revert IZetherPool.NotAField();
+        if (nonce != l.poolNonce[depositor]) revert IZetherPool.PoolNonce();
+        _checkDelivery(delivery, l.ragequitMode == RAGEQUIT_CREATOR);
+        label = _label(ChainEnvCode.chainUid(), address(this), depositor, ZetherPoolTypes.SOURCE_PUBLIC, nonce);
+        if (l.deposits[label].source != 0) revert IZetherPool.LabelTaken();
+    }
+
+    /// ZAP-18 (the units moved by the token first, `_poolMove`): `poolNonce[depositor]++`, `totalShielded +=
+    /// denomination`, the leaf `hash2(LEAF, hash2(PAIR, denomination, label), rightPair)` computed here and inserted,
+    /// the record (source public, `ref = denomination ‖ salt`), `depositLabels` appended, the association leaf under
+    /// `CHAIN_DERIVED`, the delivery record, `PoolDeposited`.
+    function depositPublicEffects(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        bytes32 label,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) public {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        ++l.poolNonce[depositor];
+        ZetherLib.$().totalShielded += denomination;
+        bytes32 leaf = bytes32(
+            PoseidonBls.hash2(
+                PoseidonBls.LEAF, PoseidonBls.hash2(PoseidonBls.PAIR, denomination, uint256(label)), uint256(rightPair)
+            )
+        );
+        uint32 leafIndex = _insert(leaf);
+        bytes32 ref = bytes32((uint256(denomination) << 192) | (uint256(uint128(salt)) << 64));
+        l.deposits[label] = ZetherPoolStore.Deposit(
+            depositor, ref, leafIndex, uint32(l.depositLabels.length), ZetherPoolTypes.SOURCE_PUBLIC, false
+        );
+        l.depositLabels.push(label);
+        if (l.associationMode == CHAIN_DERIVED) _assocInsert(label);
+        _storeDelivery(leafIndex, delivery);
+        emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_PUBLIC, bytes32(0));
     }
 
     /// ZAP-55: the one empty form, `kemScheme` 0 with every field empty.

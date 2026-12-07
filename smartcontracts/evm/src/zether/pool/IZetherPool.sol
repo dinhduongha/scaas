@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
+import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
 import {ZetherPoolTypes} from "./ZetherPoolTypes.sol";
 
@@ -26,6 +27,36 @@ interface IZetherPool {
     error DepositProofSystemNotBuilt();
     /// A pool entry on a token whose pool is off (ZAP-1).
     error PoolDisabled();
+    /// §5's common check: `block.number > validUntilBlock` (the PQZ tokens' error and selector).
+    error Expired(uint256 validUntilBlock);
+    /// ZAP-17: a public deposit on a pool without denominations.
+    error PublicDepositsOff();
+    /// ZAP-17: a denomination not in the pool's list.
+    error DenominationUnknown();
+    /// ZAP-17: `nonce` is not the depositor's `poolNonce`.
+    error PoolNonce();
+    /// ZAP-10: the computed label has a record already.
+    error LabelTaken();
+    /// A pool word not below the BLS12-381 group order `r` (`PoseidonBls`'s error and selector).
+    error NotAField();
+
+    /// ZAP-16, ZAP-18: a deposit landed; `source` 1 hidden (`entryRef` the transfer's), 2 public (`entryRef` 0).
+    event PoolDeposited(
+        bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
+    );
+
+    /// ZAP-17, ZAP-18 (§5.2): a public deposit of `denomination` by `depositor`, signed by it over
+    /// `ZetherPoolDepositPublic`; returns the label (ZAP-24).
+    function mtxPoolDepositPublic(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) external returns (bytes32 label);
     /// PWR-2: a probe without the gas of its whole price (the factory's signature and selector, one error).
     error ProbeGasLow(uint256 gasLeft);
 
@@ -44,4 +75,16 @@ interface IZetherPool {
         returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory);
     /// ZAP-66: the number of delivery records.
     function poolDeliveryCount() external view returns (uint64);
+    /// ZAP-10, ZAP-66: the record of `label` (all zero when none).
+    function poolDeposit(bytes32 label) external view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory);
+    /// ZAP-17: the next public-deposit nonce of `ua`.
+    function poolNonce(bytes32 ua) external view returns (uint64);
+    /// ZAP-7, ZAP-66: the note leaves `from` .. `from + n` (n ≤ 100, else `PageTooLarge`).
+    function poolLeaves(uint32 from, uint32 n) external view returns (bytes32[] memory);
+    /// ZAP-7: the note tree's next index.
+    function poolNextIndex() external view returns (uint64);
+    /// ZAP-7: the ring of the last 30 note roots (slot `k mod 30` holds the k-th pushed) and the number pushed.
+    function poolRoots() external view returns (bytes32[30] memory roots, uint64 rootCount);
+    /// ZAP-12, ZAP-66: the number of deposits (`depositLabels.length`).
+    function poolDepositCount() external view returns (uint64);
 }

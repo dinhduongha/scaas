@@ -3077,10 +3077,10 @@ pub(crate) mod tests {
         // round 3zc (CTR-GOV-30): -> (135, 3, 135), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-31): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
         // CTR-GOV-33 Change: -> (138, 3, 138), the router's `UACancelNonceFor`; CTR-GOV-34: -> (140, 3, 140), the router's two
-        // pool exclusions
+        // pool exclusions; zether-pool T17 (ZAP-84): -> (141, 3, 141), `ZetherPoolDepositPublic` (`mtxPoolDepositPublic`)
         assert_eq!(
             (sent, relayed, refused),
-            (140, 3, 140),
+            (141, 3, 141),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3099,10 +3099,11 @@ pub(crate) mod tests {
         // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27): 157 -> 163, `PqChat`'s six tree writes
         // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-34: -> 166, the router's two pool exclusions;
         // ZAP-54 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
+        // zether-pool T17 (ZAP-84): 168 -> 169, `ZetherPoolDepositPublic`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            168,
-            "table rows: 114 typed with an entry, 54 plain"
+            169,
+            "table rows: 115 typed with an entry, 54 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -5090,8 +5091,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-33 Change: -> 311, the router's
     // `mtxCancelNonceFor` (SIGNED); CTR-GOV-34: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED);
     // ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED);
-    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED)
-    const ROWED: usize = 315;
+    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); zether-pool T17 (ZAP-84): 315 -> 319,
+    // `mtxPoolDepositPublic` on the four Zether kinds (SIGNED)
+    const ROWED: usize = 319;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;

@@ -161,6 +161,11 @@
    "error": ""
   },
   {
+   "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,(uint8,bytes,bytes,bytes),uint64,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
    "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""

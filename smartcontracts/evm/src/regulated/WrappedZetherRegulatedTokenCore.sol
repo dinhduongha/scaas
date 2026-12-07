@@ -98,6 +98,11 @@ abstract contract WrappedZetherRegulatedTokenCore is WrappedZetherTokenCore, Reg
         _regSender(ZetherTypes.UA.unwrap(ZetherLib.uaOf(yFrom)));
     }
 
+    /// @dev ZAP-17, ZAP-45: the pool deposits' `PAUSE` step.
+    function _regPoolPause() internal view override {
+        _notPaused();
+    }
+
     function _regFeeTo(bytes32 feeTo, uint256 fee) internal view override(RegulatedBase, UAMetaTxBaseCore) {
         super._regFeeTo(feeTo, fee);
     }

@@ -258,6 +258,20 @@ const OTHER = {
   // CTR-PQZ-41: the call takes the signed n and skip; `rollSeq`, `rolled`, `entriesHash` and `chainUid` the contract reads
   PqzRollOver: (m, s) => [m.ua, m.keyVersion, m.n, m.skip, m.validUntilBlock, ["0x", s, []]],
   ZetherSetRollOverMode: (m, s) => [m.ua, m.mode, m.validUntilBlock, ["0x", s, []]],
+  // ZAP-17: the call takes the delivery (`extra.delivery`), never `chainUid` or `deliveryHash`
+  ZetherPoolDepositPublic: (m, s, d) => {
+    const x = d.extra.delivery;
+    return [
+      m.depositor,
+      m.denomination,
+      m.rightPair,
+      m.salt,
+      m.nonce,
+      [x.kemScheme, x.kemCt, x.sealedNote, x.creatorMemo],
+      m.validUntilBlock,
+      ["0x", s, []],
+    ];
+  },
 };
 const ACCOUNT = new Set(["AddKey", "RemoveKey", "RotateKey", "SetGuardian", "CancelRecovery"]);
 

@@ -127,8 +127,9 @@ contract UAKindsTest is Test {
         }
         // every purpose at v1 (kem, pqz-key: UA-8; membership: CTR-UA-37; msig-update: CTR-UA-44; pqz-verdict: group 3f), then pop v2
         // (UA-8 P1)
-        // set-auditor (CTR-PQZ-43, spec §5.2, O10): + the PQZ auditor consent's purpose, the string form of the others
-        bytes32[18] memory p = [
+        // set-auditor (CTR-PQZ-43, spec §5.2, O10): + the PQZ auditor consent's purpose, the string form of the others; zether-pool
+        // L2 Task 17 (anonymity contract spec §5): + the Zether pool's purpose
+        bytes32[19] memory p = [
             UAKinds.PURPOSE_POP,
             UAKinds.PURPOSE_METATX,
             UAKinds.PURPOSE_METATX_CANCEL,
@@ -146,11 +147,13 @@ contract UAKindsTest is Test {
             UAKinds.PURPOSE_MSIG_UPDATE,
             UAKinds.PURPOSE_PQZ_VERDICT,
             UAKinds.PURPOSE_AUDITOR_CONSENT,
+            UAKinds.PURPOSE_ZETHER_POOL,
             UAKinds.PURPOSE_POP_V2
         ];
         assertEq(UAKinds.PURPOSE_AUDITOR_CONSENT, keccak256("scaas.ua.purpose.auditor-consent.v1"));
-        assertEq(_count(j, "purposes"), 18);
-        for (uint256 i; i < 18; ++i) {
+        assertEq(UAKinds.PURPOSE_ZETHER_POOL, keccak256("scaas.ua.purpose.zether-pool.v1"));
+        assertEq(_count(j, "purposes"), 19);
+        for (uint256 i; i < 19; ++i) {
             assertEq(p[i], vm.parseJsonBytes32(j, _at("purposes", i, "purposeTag")));
         }
         assertEq(UAKinds.MSG_TAG, vm.parseJsonBytes32(j, ".constants.MSG_TAG"));

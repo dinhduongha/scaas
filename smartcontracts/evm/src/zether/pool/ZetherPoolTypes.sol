@@ -3,13 +3,14 @@ pragma solidity ^0.8.24;
 
 import {IZetherToken} from "../IZetherToken.sol";
 import {PoseidonBls} from "./PoseidonBls.sol";
+import {UAKinds} from "../../ua/UAKinds.sol";
 
 /// @title The Zether pool's constants and the Σ structs (anonymity contract spec ZAP-5, ZAP-6, ZAP-24, §5). UNAUDITED.
 library ZetherPoolTypes {
     /// The BLS12-381 group order: every pool word is a field element below it (`NotAField`).
     uint256 internal constant R = PoseidonBls.R;
     /// §5: the pool signatures' purpose in `registry.requireAuthorized`.
-    bytes32 internal constant PURPOSE_ZETHER_POOL = keccak256("scaas.ua.purpose.zether-pool.v1");
+    bytes32 internal constant PURPOSE_ZETHER_POOL = UAKinds.PURPOSE_ZETHER_POOL;
     /// ZAP-5: `H_pool`'s DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.
     bytes internal constant SINK_DST = "SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_";
     bytes32 internal constant POOL_ID_TAG = keccak256("SCAAS-ZETHER-POOL-ID-V1"); // ZAP-6
@@ -32,6 +33,19 @@ library ZetherPoolTypes {
     struct ZetherPoolDeliveryRecord {
         uint32 leafIndex;
         ZetherPoolDelivery delivery;
+    }
+
+    /// ZAP-10, ZAP-66 (review B-10): a deposit record by named fields, as `poolDeposit` returns it; `ref` read as
+    /// `entryRef` on a hidden deposit (source 1), as `denomination` and `salt` on a public one (source 2).
+    struct ZetherPoolDepositRecord {
+        bytes32 depositor;
+        bytes32 entryRef;
+        uint64 denomination;
+        bytes16 salt;
+        uint32 leafIndex;
+        uint32 depositIndex;
+        uint8 source;
+        bool excluded;
     }
 
     /// ZAP-67: the opening PoK of a commit-and-prove commitment, 224 B.

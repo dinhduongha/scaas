@@ -15,6 +15,7 @@ import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
+import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
@@ -65,7 +66,8 @@ contract LinkClosureTest is Test {
         "ZetherPoolKeysPart0",
         "ZetherPoolKeysPart1",
         "ZetherPoolKeysPart2",
-        "ZetherPoolLib"
+        "ZetherPoolLib",
+        "PoseidonBls"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -92,6 +94,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
         if (h == keccak256("ZetherPoolKeysPart2")) return address(ZetherPoolKeysPart2);
         if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
+        if (h == keccak256("PoseidonBls")) return address(PoseidonBls);
         revert(string.concat("unknown library ", n));
     }
 
@@ -380,7 +383,8 @@ contract LinkClosureTest is Test {
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
     /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
     /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `ZetherLib` (exactly 1, -> `ZetherPoolLib.init`, zether-pool L2
-    /// Task 14: 0 -> 1).
+    /// Task 14: 0 -> 1) and in `ZetherPoolLib` (exactly 4, -> `PoseidonBls.hash2`, external: the public deposit's leaf and
+    /// the association leaf, reached since zether-pool L2 Task 17: 0 -> 4).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -394,14 +398,16 @@ contract LinkClosureTest is Test {
             // its only DELEGATECALL (0 -> 1; its link reference, already in every regulated kind's closure); round 3s:
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
-            uint256 want = h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
-                || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
-                ? 2
-                : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
-                    || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
-                    || h == keccak256("ZetherLib")
-                    ? 1
-                    : 0;
+            uint256 want = h == keccak256("ZetherPoolLib")
+                ? 4
+                : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
+                    || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
+                    ? 2
+                    : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
+                        || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
+                        || h == keccak256("ZetherLib")
+                        ? 1
+                        : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }

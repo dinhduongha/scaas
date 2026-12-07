@@ -815,6 +815,12 @@
       "purposeTag": "0xde3d73bc40ce8f4675cb286da7c990d6eebbf6710714b26831b743a83d8fc24d"
     },
     {
+      "purpose": "zether-pool",
+      "version": 1,
+      "tag": "scaas.ua.purpose.zether-pool.v1",
+      "purposeTag": "0x4ee5e649a21b8449bd24a79016990ff659dbeb7a7a44f3b6729c0e993482d97a"
+    },
+    {
       "purpose": "pop",
       "version": 2,
       "tag": "scaas.ua.purpose.pop.v2",
@@ -3511,6 +3517,14 @@
       "purposeTag": "0xde3d73bc40ce8f4675cb286da7c990d6eebbf6710714b26831b743a83d8fc24d",
       "digest": "0xad66503cebdd9341697249795f4c068a98fc92a57a828eec7ff59ee24a6124a1",
       "uaMsg": "0x2fbc0473e3590937111897cade61303d3bb1e54a0c7a2456950b62ddd552455a"
+    },
+    {
+      "kind": 256,
+      "purpose": "zether-pool",
+      "version": 1,
+      "purposeTag": "0x4ee5e649a21b8449bd24a79016990ff659dbeb7a7a44f3b6729c0e993482d97a",
+      "digest": "0xad66503cebdd9341697249795f4c068a98fc92a57a828eec7ff59ee24a6124a1",
+      "uaMsg": "0xbd803e03c7086c1224d2eac8ecde2f67f7ee1b9c9557b98e012992cc3788d2a3"
     }
   ],
   "canonicalIds": [

@@ -31,6 +31,7 @@ pub const SCAAS_PURPOSES: &[(&str, &str)] = &[
         "PURPOSE_AUDITOR_CONSENT",
         "scaas.ua.purpose.auditor-consent.v1",
     ),
+    ("PURPOSE_ZETHER_POOL", "scaas.ua.purpose.zether-pool.v1"),
     ("APP_PURPOSE_NS", "scaas.ua.purpose.app.v1"),
 ];
 

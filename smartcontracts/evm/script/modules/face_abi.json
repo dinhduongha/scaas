@@ -10994,6 +10994,11 @@
     },
     {
      "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "DepositProofSystemNotBuilt",
      "type": "error"
     },
@@ -11033,6 +11038,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -11355,6 +11371,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -11605,6 +11626,11 @@
       }
      ],
      "name": "NonceInvalidated",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "NotAField",
      "type": "error"
     },
     {
@@ -11911,6 +11937,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -11935,6 +11966,11 @@
     {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -13243,6 +13279,43 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
       },
@@ -14078,6 +14151,11 @@
     },
     {
      "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "DepositProofSystemNotBuilt",
      "type": "error"
     },
@@ -14117,6 +14195,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -14384,6 +14473,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -14637,6 +14731,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NotAField",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -14847,6 +14946,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -14871,6 +14975,11 @@
     {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -15826,6 +15935,43 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
      "type": "event"
     },
     {
@@ -30060,6 +30206,11 @@
     },
     {
      "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "DepositProofSystemNotBuilt",
      "type": "error"
     },
@@ -30110,6 +30261,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -30490,6 +30652,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -30787,6 +30954,11 @@
       }
      ],
      "name": "NonceInvalidated",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "NotAField",
      "type": "error"
     },
     {
@@ -31103,6 +31275,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -31127,6 +31304,11 @@
     {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -32680,6 +32862,43 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
       },
@@ -33816,6 +34035,11 @@
     },
     {
      "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "DepositProofSystemNotBuilt",
      "type": "error"
     },
@@ -33866,6 +34090,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -34191,6 +34426,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -34491,6 +34731,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NotAField",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -34711,6 +34956,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -34735,6 +34985,11 @@
     {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -35935,6 +36190,43 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
      "type": "event"
     },
     {

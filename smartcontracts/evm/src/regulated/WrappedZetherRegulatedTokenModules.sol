@@ -1314,6 +1314,21 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         return 13;
     }
 
+    function mtxPoolDepositPublic(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositPublicBody(
+            depositor, denomination, rightPair, salt, nonce, delivery, validUntilBlock, auth
+        );
+    }
+
     function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
         return _poolConfigBody();
     }
@@ -1331,12 +1346,41 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         return _poolDeliveryCountBody();
     }
 
+    function poolDeposit(bytes32 label)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolDepositRecord memory _p0)
+    {
+        return _poolDepositBody(label);
+    }
+
+    function poolDepositCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositCountBody();
+    }
+
     function poolId() external view onlyDelegated returns (uint256 _p0) {
         return _poolIdBody();
     }
 
+    function poolLeaves(uint32 from, uint32 n) external view onlyDelegated returns (bytes32[] memory _p0) {
+        return _poolLeavesBody(from, n);
+    }
+
+    function poolNextIndex() external view onlyDelegated returns (uint64 _p0) {
+        return _poolNextIndexBody();
+    }
+
+    function poolNonce(bytes32 ua) external view onlyDelegated returns (uint64 _p0) {
+        return _poolNonceBody(ua);
+    }
+
     function poolOn() external view onlyDelegated returns (bool _p0) {
         return _poolOnBody();
+    }
+
+    function poolRoots() external view onlyDelegated returns (bytes32[30] memory _p0, uint64 _p1) {
+        return _poolRootsBody();
     }
 
     function poolSink() external view onlyDelegated returns (IZetherToken.G1 memory _p0) {

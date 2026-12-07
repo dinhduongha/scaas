@@ -85,6 +85,8 @@ const PLAN = {
   PqzRollOver: "0x1517899d…625c41cb",
   // set-auditor (spec §5.2): the new auditor's consent, AuditorRules.AUDITOR_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
   AuditorConsent: "0x74198684…7494ca32",
+  // ZAP-17 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
+  ZetherPoolDepositPublic: "0xa88ffedc…5752dc2f",
   UACancelNonce: "0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54",
   UASetMandate: "0x77cac4912d9b5ea899e4894cd527290f239809543c0a3604b89ef74796d88492",
   UASetPayee: "0xf0fb362dece88eadf659a55ed5c2606877293dbd69f9bb7eba806da921a77dc4",
@@ -296,7 +298,8 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // set-auditor (CTR-GOV-31): + the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw `AuditorConsent`: 114, 102
   // CTR-GOV-33 Change (owner 2026-11-24): + the router's keyed cancel `UACancelNonceFor`: 115, 103
   // CTR-GOV-34: + the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`: 117, 105
-  assert.equal(Object.keys(TYPED_OPS).length, 117);
+  // zether-pool L2 Task 17 (ZAP-84): + the raw `ZetherPoolDepositPublic` (its own `UASig`, no envelope): 118, 105
+  assert.equal(Object.keys(TYPED_OPS).length, 118);
   assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 105);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);

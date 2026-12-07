@@ -123,6 +123,7 @@ PURPOSES = (
     "msig-update",
     "pqz-verdict",
     "auditor-consent",
+    "zether-pool",
 )
 
 

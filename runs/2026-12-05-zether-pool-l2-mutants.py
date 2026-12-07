@@ -44,6 +44,8 @@ T13 = "test/zether/pool/PoolEnvCap.t.sol"
 T14 = "test/zether/pool/PoolCreate.t.sol"
 T15 = "test/zether/pool/PoolDelivery.t.sol"
 T16 = "test/zether/pool/PoolTyped.t.sol"
+T17 = "test/zether/pool/PoolDepositPublic.t.sol"
+ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
 TGRP = "test/modules/Groups.t.sol"
 TMOD = "test/modules/Modules.t.sol"
 CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
@@ -60,6 +62,23 @@ def cargo(crate, args):
 
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
+
+# Task 17: the public deposit's admission hooks and the depositor's signature check, as ZetherLayer writes them
+SND17 = "        _regSender(depositor);\n"
+RCV17 = "        _regReceiver(depositor);\n"
+REQ17 = (
+    "        IUARegistry(_registry())\n"
+    "            .requireAuthorized(\n"
+    "                depositor,\n"
+    "                ZetherPoolTypes.PURPOSE_ZETHER_POOL,\n"
+    "                _depositPublicDigest(depositor, denomination, rightPair, salt, nonce, delivery, validUntilBlock),\n"
+    "                auth\n"
+    "            );\n"
+)
+HOOKS17 = SND17 + RCV17 + REQ17
+AFTER17 = REQ17 + SND17 + RCV17
+NOREC17 = SND17 + REQ17
+
 
 TASKS = {
     "2": [
@@ -449,6 +468,13 @@ TASKS = {
         ("typ-ctx-unreduced", [(PLIB, "        return uint256(statementDigest) % R;", "        return uint256(statementDigest);")], forge(T16, "test_ctxIsDigestModR"), "test_ctxIsDigestModR"),
         ("typ-link-hash-includes-responses", [(PLIB, "return on ? keccak256(abi.encode(link.cA, link.dA, link.cCp)) : bytes32(0);", "return on ? keccak256(abi.encode(link)) : bytes32(0);")], forge(T16, "test_digestsEqualVector"), "test_digestsEqualVector"),
         ("typ-chainuid-from-calldata", [(PLIB, "abi.encode(TH_RAGEQUIT_STATEMENT, d.chainUid, label, leafIndex", "abi.encode(TH_RAGEQUIT_STATEMENT, label, label, leafIndex")], forge(T16, "test_digestsEqualVector"), "test_digestsEqualVector"),
+    ],
+    "17": [
+        ("dp-nonce-not-bumped", [(PLIB, "        ++l.poolNonce[depositor];\n", "")], forge(T17, "test_acceptedDeposit"), "test_acceptedDeposit"),
+        ("dp-no-room-check", [(PLIB, "        if (denomination > room) revert IZetherToken.AmountOutOfRange(denomination, room);\n", "")], forge(T17, "test_roomExactAndOneOver"), "test_roomExactAndOneOver"),
+        ("dp-total-not-raised", [(PLIB, "        ZetherLib.$().totalShielded += denomination;\n", "")], forge(T17, "test_roomExactAndOneOver"), "test_roomExactAndOneOver"),
+        ("dp-admission-after-signature", [(ZL, HOOKS17, AFTER17)], forge(T17, "test_admissionBeforeSignature"), "test_admissionBeforeSignature"),
+        ("dp-receiver-hook-skipped", [(ZL, HOOKS17, NOREC17)], forge(T17, "test_regReceiverOnDepositor"), "test_regReceiverOnDepositor"),
     ],
 }
 

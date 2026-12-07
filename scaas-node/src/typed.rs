@@ -144,6 +144,8 @@ const NESTED: &[(&str, &str)] = &[
     // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
     ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
     ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
+    // ZAP-55: a pool entry's delivery, an unsigned argument; the token hashes it into the signed `deliveryHash` (0 for the empty form)
+    ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -259,6 +261,9 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // `rollSeq`, `rolled`, `entriesHash` and `chainUid` itself
     ("PqzRollOver", "mtxRollOverSigned", P, "bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid", "ua keyVersion n skip validUntilBlock @ua"),
     ("ZetherSetRollOverMode", "mtxSetRollOverMode", Z, "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock", "ua mode validUntilBlock @ua"),
+    // ZAP-17, ZAP-84 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the call takes
+    // the delivery, the token reads `chainUid` and hashes the delivery into `deliveryHash` itself
+    ("ZetherPoolDepositPublic", "mtxPoolDepositPublic", Z, "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock", "depositor denomination rightPair salt nonce delivery:ZetherPoolDelivery validUntilBlock @ua"),
     // set-auditor (spec §5.2): the new auditor's `AuditorConsent` in a confidential token's domain, no entry (the node relays the
     // consent a client built beside the holder's op, it never builds one)
     ("AuditorConsent", "", ZP, "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", ""),
@@ -3285,9 +3290,10 @@ mod tests {
         // set-auditor (CTR-GOV-31): -> (108, 143, 140), the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw
         // `AuditorConsent` (two token domains, no entry); CTR-GOV-33 Change: -> (109, 144, 141), the router's `UACancelNonceFor`
         // CTR-GOV-34: -> (111, 146, 143), the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`
+        // zether-pool T17 (ZAP-84): -> (112, 147, 144), `ZetherPoolDepositPublic` (one Zether domain in the vectors)
         assert_eq!(
             (structs, domains, calldata),
-            (111, 146, 143),
+            (112, 147, 144),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3301,11 +3307,12 @@ mod tests {
         // owner 2026-11-12: -> 107, `UACreateInstance`
         // the three-key model (CTR-PQZ-41): -> 108, `PqzRollOver`; round 3zc (CTR-GOV-30): -> 110, `UASetMaxSupply`,
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-31): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
-        // CTR-GOV-33 Change: -> 114, `UACancelNonceFor`; CTR-GOV-34: -> 116, the two pool exclusions
+        // CTR-GOV-33 Change: -> 114, `UACancelNonceFor`; CTR-GOV-34: -> 116, the two pool exclusions; zether-pool T17 (ZAP-84):
+        // -> 117, `ZetherPoolDepositPublic`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            116,
-            "111 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            117,
+            "112 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-30)
@@ -4149,9 +4156,12 @@ mod tests {
                 assert_eq!(env.as_ref(), op.get("envelope"), "{name}");
                 let mut back = args.as_object().unwrap().clone();
                 // signed, not on the wire (the token reads them): Zether's `accSeq` / `modeNonce`; the PQZ rollover's `rollSeq`,
-                // `rolled`, `entriesHash`, `chainUid` (CTR-PQZ-41)
+                // `rolled`, `entriesHash`, `chainUid` (CTR-PQZ-41); the pool's public deposit's `chainUid` and `deliveryHash` (the
+                // token hashes the delivery on the wire; ZAP-84)
                 let off = if name == "PqzRollOver" {
                     &["rollSeq", "rolled", "entriesHash", "chainUid"][..]
+                } else if name == "ZetherPoolDepositPublic" {
+                    &["chainUid", "deliveryHash"][..]
                 } else {
                     &["accSeq", "modeNonce"][..]
                 };
@@ -4189,10 +4199,14 @@ mod tests {
                     // a nudge the parser refuses (a mode bit) sends nothing
                     let Ok(m) = moved else { continue };
                     walked += 1;
-                    // signed, not on the wire: the token reads them (Zether's sequence words; the PQZ rollover's, CTR-PQZ-41)
+                    // signed, not on the wire: the token reads them (Zether's sequence words; the PQZ rollover's, CTR-PQZ-41; the
+                    // pool's public deposit's `chainUid`, ZAP-84)
                     let digest_only = matches!(
                         row.name,
-                        "ZetherRollOver" | "ZetherSetRollOverMode" | "PqzRollOver"
+                        "ZetherRollOver"
+                            | "ZetherSetRollOverMode"
+                            | "PqzRollOver"
+                            | "ZetherPoolDepositPublic"
                     ) && m.data == base.data;
                     assert!(
                         digest_only

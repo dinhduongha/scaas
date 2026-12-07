@@ -214,7 +214,9 @@ contract ProofPathInvariantsTest is PqzFixture {
     /// 0x0019, in `UAKinds.name()`'s if chain before the derived kinds, run by every derived `tag()`: +29 a registry call;
     /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902; ZAP-54 Task 25b (the
     /// registry face's four payment-request selectors, -22 a registry call; CI run 47633975563) 139,867 / 139,902 -> 139,845 /
-    /// 139,880; ZAP-54 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902.
+    /// 139,880; ZAP-54 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902;
+    /// zether-pool L2 Task 17 (the public deposit and its six views in each Zether face's dispatch) mtxTransfer 83,759 /
+    /// 83,824 -> 83,737 / 83,802, transfer 46,417 / 46,528 -> 46,484 / 46,506.
     /// The test keeps P7's claim as: these rows are the pins.
     function test_P7_zetherPinsUnchanged() public view {
         string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/plus_zero_gas.json"));
@@ -228,7 +230,7 @@ contract ProofPathInvariantsTest is PqzFixture {
             "uaExecuteTransfer_normalZether",
             "uaExecuteTransfer_wrappedZether"
         ];
-        uint256[8] memory at7558 = [uint256(83759), 83824, 69343, 69321, 46417, 46528, 139867, 139902]; // + B P3-1, CTR-GOV-26, -27, -28, CTR-MTX-86, K3-3, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-54 25b, 25c, zether-pool L2 T14 + T15 (module O)
+        uint256[8] memory at7558 = [uint256(83737), 83802, 69343, 69321, 46484, 46506, 139867, 139902]; // + B P3-1, CTR-GOV-26, -27, -28, CTR-MTX-86, K3-3, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-54 25b, 25c, zether-pool L2 T14 + T15 (module O), T17
         for (uint256 i; i < 8; ++i) {
             assertEq(vm.parseJsonUint(j, string.concat(".", k[i])), at7558[i], k[i]);
         }

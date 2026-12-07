@@ -237,7 +237,9 @@ export const PURPOSES = Object.freeze([
   "msig-update",
   "pqz-verdict",
   "auditor-consent",
-]); // set-auditor (CTR-PQZ-43): the PQZ auditor's consent, `UAKinds.PURPOSE_AUDITOR_CONSENT`
+  "zether-pool",
+]); // set-auditor (CTR-PQZ-43): the PQZ auditor's consent, `UAKinds.PURPOSE_AUDITOR_CONSENT`; zether-pool L2 Task 17 (§5):
+// the Zether pool's signatures, `UAKinds.PURPOSE_ZETHER_POOL`
 /** `keccak256("scaas.ua.purpose.<p>.v<version>")`; every purpose has v1, `pop` also v2 (the portable PoP, UA-8 P1). */
 export const purposeTagString = (p, version = 1) => {
   if (!PURPOSES.includes(p) || !(version === 1 || (version === 2 && p === "pop")))

@@ -108,6 +108,9 @@ interface INormalZetherRegulatedTokenAbi {
         uint256 tax,
         bytes32 digest
     );
+    event PoolDeposited(
+        bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
     event Rescued(address indexed asset, address indexed to, uint256 amount);
@@ -183,11 +186,13 @@ interface INormalZetherRegulatedTokenAbi {
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
     error DeliveryMalformed();
+    error DenominationUnknown();
     error DepositProofSystemNotBuilt();
     error DexNotContract(address dex);
     error DuplicateRecipient(ZetherTypes.UA recipient);
     error EnvMissing();
     error EscrowFillShape(bytes32 orderHash);
+    error Expired(uint256 validUntilBlock);
     error FeatureInvalidForKind(uint8 bit);
     error FeatureLocked(uint8 bit);
     error FeatureNeedsAdmin(uint8 bit);
@@ -215,6 +220,7 @@ interface INormalZetherRegulatedTokenAbi {
     error GrantWindowInUse(uint8 bit, bytes32 holder);
     error GrantWordRefused(uint8 bit, uint8 field);
     error InvalidShortString();
+    error LabelTaken();
     error LiquidityShape(uint8 code);
     error LockedNotSubset();
     error MetaTxBadNonce(uint256 expected, uint256 got);
@@ -237,6 +243,7 @@ interface INormalZetherRegulatedTokenAbi {
     error NoSuchRole(uint8 bit);
     error NonceAboveCap(bytes32 orderHash);
     error NonceInvalidated(bytes32 orderHash);
+    error NotAField();
     error NotAdmin(bytes32 caller);
     error NotDex(address caller);
     error NotFrozen(bytes32 account);
@@ -264,9 +271,11 @@ interface INormalZetherRegulatedTokenAbi {
     error PoolConfigInvalid(uint8 field);
     error PoolDisabled();
     error PoolKeyDigest(uint8 circuitId);
+    error PoolNonce();
     error PriceLimit(bytes32 orderHash);
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
+    error PublicDepositsOff();
     error RecordFreezeShorter(uint64 until);
     error RefRequired();
     error RescueAssetInvalid(address asset);
@@ -723,6 +732,19 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         _forward(_MP);
     }
 
+    function mtxPoolDepositPublic(
+        bytes32,
+        uint64,
+        bytes32,
+        bytes16,
+        uint64,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -936,11 +958,35 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         _forwardView(_MO);
     }
 
+    function poolDeposit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
     function poolId() external view returns (uint256 _p0) {
         _forwardView(_MO);
     }
 
+    function poolLeaves(uint32, uint32) external view returns (bytes32[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNextIndex() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
     function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
         _forwardView(_MO);
     }
 

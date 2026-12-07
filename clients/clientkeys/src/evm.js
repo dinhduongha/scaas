@@ -360,6 +360,8 @@ const STRUCTS = Object.fromEntries(
     PqzVerdict:
       "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil",
     PqzSignedVerdict: "PqzVerdict pqzVerdict,UASig sig",
+    // ZAP-55: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash` (0 for the empty form)
+    ZetherPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
   }).map(([name, list]) => [name, fields(list)]),
 );
 
@@ -720,6 +722,25 @@ const OPS = {
     call: (m, sig) => [
       ["bytes32", m.ua],
       ["uint64", m.expectedPendingSeq],
+      ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-17, ZAP-84 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the token
+  // reads `chainUid` and hashes `x.delivery` into `deliveryHash` itself; the call takes neither word
+  ZetherPoolDepositPublic: {
+    raw:
+      "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash," +
+      "uint64 validUntilBlock",
+    on: ZETHER,
+    entry: "mtxPoolDepositPublic",
+    call: (m, sig, x) => [
+      ["bytes32", m.depositor],
+      ["uint64", m.denomination],
+      ["bytes32", m.rightPair],
+      ["bytes16", m.salt],
+      ["uint64", m.nonce],
+      ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
       ["uint64", m.validUntilBlock],
       ["UASig", uaSigOf(sig)],
     ],

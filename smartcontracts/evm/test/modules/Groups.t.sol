@@ -99,8 +99,23 @@ contract GroupsTest is Test {
 
     /// O on 2, 3, 10, 11 (CTR-TOK-30's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
     /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
-    /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution.
-    string[6] internal oNames = ["poolOn", "poolConfig", "poolSink", "poolId", "poolDeliveries", "poolDeliveryCount"];
+    /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
+    /// six views.
+    string[13] internal oNames = [
+        "poolOn",
+        "poolConfig",
+        "poolSink",
+        "poolId",
+        "poolDeliveries",
+        "poolDeliveryCount",
+        "mtxPoolDepositPublic",
+        "poolDeposit",
+        "poolNonce",
+        "poolLeaves",
+        "poolNextIndex",
+        "poolRoots",
+        "poolDepositCount"
+    ];
     string[] internal oRegNames;
 
     function create(bytes memory init) external returns (address a) {

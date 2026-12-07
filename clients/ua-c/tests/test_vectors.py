@@ -362,8 +362,8 @@ class Vectors(unittest.TestCase):
         self.assertIsNone(opt32(L.group_tag, b"nope"))
         self.assertIsNone(opt_text(L.group_tag_string, b"nope"))
         self.assertEqual(
-            len(K["purposes"]), 18
-        )  # 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-44; auditor-consent: CTR-PQZ-43), `pop` has v1 and v2
+            len(K["purposes"]), 19
+        )  # 18 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-44; auditor-consent: CTR-PQZ-43; zether-pool: §5), `pop` has v1 and v2
         for r in K["purposes"]:
             self.assertEqual(
                 hx(out32(L.purpose_tag_v, r["purpose"].encode(), r["version"])), r["purposeTag"], r["purpose"]

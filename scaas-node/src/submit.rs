@@ -5686,6 +5686,7 @@ pub(crate) mod tests {
                 let off: &[&str] = match row.name {
                     "ZetherRollOver" | "ZetherSetRollOverMode" => &["accSeq", "modeNonce"],
                     "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-41: the token reads them
+                    "ZetherPoolDepositPublic" => &["chainUid", "deliveryHash"], // ZAP-84: the token reads / hashes them
                     _ => &[],
                 };
                 for k in off {
@@ -5731,8 +5732,9 @@ pub(crate) mod tests {
         // the three-key model (CTR-PQZ-41): -> 133, `PqzRollOver`; round 3zc (CTR-GOV-30): -> 135, the router's
         // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-31): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
         // CTR-GOV-33 Change: -> 138, the router's `UACancelNonceFor`; CTR-GOV-34: -> 140, the router's two pool exclusions
+        // zether-pool T17 (ZAP-84): -> 141, `ZetherPoolDepositPublic`
         assert_eq!(
-            n, 140,
+            n, 141,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }

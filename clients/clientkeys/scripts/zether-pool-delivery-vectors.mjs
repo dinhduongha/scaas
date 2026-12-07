@@ -57,7 +57,11 @@ export function deliveryRows() {
     ["scheme2", true, { ...full, kemScheme: 2, creatorMemo: cm.slice(0, CREATOR_MEMO) }],
     ["kemCt-1", true, { ...full, kemCt: ct.slice(0, KEM_CT - 1), creatorMemo: cm.slice(0, CREATOR_MEMO) }],
     ["kemCt+1", true, { ...full, kemCt: ct, creatorMemo: cm.slice(0, CREATOR_MEMO) }],
-    ["sealedNote-1", true, { ...full, sealedNote: sn.slice(0, SEALED_NOTE - 1), creatorMemo: cm.slice(0, CREATOR_MEMO) }],
+    [
+      "sealedNote-1",
+      true,
+      { ...full, sealedNote: sn.slice(0, SEALED_NOTE - 1), creatorMemo: cm.slice(0, CREATOR_MEMO) },
+    ],
     ["sealedNote+1", true, { ...full, sealedNote: sn, creatorMemo: cm.slice(0, CREATOR_MEMO) }],
     ["creatorMemo-1", true, { ...full, creatorMemo: cm.slice(0, CREATOR_MEMO - 1) }],
     ["creatorMemo+1", true, { ...full, creatorMemo: cm }],

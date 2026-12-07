@@ -672,7 +672,8 @@ fn entries_zether() {
     table_both_ways("zether");
     assert_eq!(
         vector_pairs("zether"),
-        28,
+        // zether-pool L2 Task 17 (ZAP-84): 28 -> 29, `ZetherPoolDepositPublic`
+        29,
         "every zether pair of typed_ops.json"
     );
     canon_unbound("zether");

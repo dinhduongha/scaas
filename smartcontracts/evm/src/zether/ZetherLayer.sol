@@ -126,6 +126,84 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolDeliveryCount();
     }
 
+    function _poolDepositBody(bytes32 label) internal view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory) {
+        return ZetherPoolLib.poolDeposit(label);
+    }
+
+    function _poolNonceBody(bytes32 ua) internal view returns (uint64) {
+        return ZetherPoolLib.poolNonce(ua);
+    }
+
+    function _poolLeavesBody(uint32 from, uint32 n) internal view returns (bytes32[] memory) {
+        return ZetherPoolLib.poolLeaves(from, n);
+    }
+
+    function _poolNextIndexBody() internal view returns (uint64) {
+        return ZetherPoolLib.poolNextIndex();
+    }
+
+    function _poolRootsBody() internal view returns (bytes32[30] memory, uint64) {
+        return ZetherPoolLib.poolRoots();
+    }
+
+    function _poolDepositCountBody() internal view returns (uint64) {
+        return ZetherPoolLib.poolDepositCount();
+    }
+
+    /// @notice ZAP-17, ZAP-18 (§5.2): a public deposit. The checks in ZAP-17's order: the pool, the expiry and the
+    ///         denominations (the library), `PAUSE` (`_regPoolPause`), the library's checks to the label, the
+    ///         depositor's admission on kinds 10 / 11 (`_regSender`, then `_regReceiver`, before the signature, ZAP-45),
+    ///         the depositor's signature over `ZetherPoolDepositPublic` (any UA, `PURPOSE_ZETHER_POOL`). Effects: the
+    ///         units `depositor → SHIELD_POOL` by `_poolMove` (no hooks), then the library's.
+    function _mtxPoolDepositPublicBody(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32 label) {
+        ZetherPoolLib.depositPublicOpen(validUntilBlock);
+        _regPoolPause();
+        label = ZetherPoolLib.depositPublicCheck(depositor, denomination, rightPair, nonce, delivery);
+        _regSender(depositor);
+        _regReceiver(depositor);
+        IUARegistry(_registry())
+            .requireAuthorized(
+                depositor,
+                ZetherPoolTypes.PURPOSE_ZETHER_POOL,
+                _depositPublicDigest(depositor, denomination, rightPair, salt, nonce, delivery, validUntilBlock),
+                auth
+            );
+        _poolMove(depositor, MetaTxLib.pad(MetaTxLib.SHIELD_POOL), denomination * ZetherLib.$().shieldScale);
+        ZetherPoolLib.depositPublicEffects(depositor, denomination, rightPair, salt, label, delivery);
+    }
+
+    /// §5.2: the signed digest under the token's domain, `chainUid` the token's own.
+    function _depositPublicDigest(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock
+    ) private view returns (bytes32) {
+        bytes32 uid = ChainEnvCode.chainUid();
+        return ZetherPoolLib._depositPublicDigest(
+            ZetherPoolLib.Typed(_separator(uid), uid),
+            depositor,
+            denomination,
+            rightPair,
+            salt,
+            nonce,
+            delivery,
+            validUntilBlock
+        );
+    }
+
     function _maxDecryptableShieldedBody() internal view returns (uint256) {
         return ZetherLib.$().maxShielded;
     }
@@ -609,6 +687,9 @@ abstract contract ZetherLayer is MetaTokenBase {
         internal
         view
         virtual {}
+
+    /// @notice Regulated hook, empty here: the pool deposits' `PAUSE` step (ZAP-15 (1), ZAP-17), the kind's error.
+    function _regPoolPause() internal view virtual {}
 
     function _zetherBinding(MetaTxLib.MetaTransaction memory m) internal view returns (bytes32) {
         (address r, address f) = MetaTxLib.canon(m);
