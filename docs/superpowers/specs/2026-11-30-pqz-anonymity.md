@@ -275,7 +275,8 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     [PQP-54](2026-11-30-pqz-anonymity-verify.md#PQP-54), the contract layer's PQP-7); an insert writes only the
     frontier node at the lowest zero bit of its index, and a frontier entry is current only at a set bit of the next
     index (PQP-7); a pool entry's output ciphertext travels in the token's stored form, as named fields, the token
-    rebuilding the `be8` statement, so no statement, proof or pool id moves (the contract layer's PQP-27); the
+    rebuilding the `be8` statement, so no relation, statement layout or pool id moves, and of the statements only the
+    link's changes, in its `ctx` (the contract layer's PQP-27); the
     Poseidon2 matrix stays a creation option; the two-step hidden withdraw stays the fallback form and
     `poolWithdrawForm()`'s conditions are unchanged (PQP-3's re-evaluation, the contract layer's §10.1 with the
     figures and the open items).
@@ -295,10 +296,11 @@ sink record, not a pending slot, PQP-5; op 1's opening writer, whose `openingTo`
 verdict carries the pool's PQZH id, PQP-61); [CTR-PQZ-30](../../contracts/pq-zero-knowledge.md#CTR-PQZ-30) (the
 verifier's sink-key check, PQP-62); [CTR-PQZ-21](../../contracts/pq-zero-knowledge.md#CTR-PQZ-21) /
 [CTR-PQZ-22](../../contracts/pq-zero-knowledge.md#CTR-PQZ-22) (new entries, relay allow-lists); the precompile table of
-§9.1 there (ops 8–14, PQP-50); `accounts.md` (the payment KEM record space, PQP-80); the verifier-service spec's op map
-(VS-3, PQP-63) and its `poolNoteIn` authentication (a `requestSig`, no `poolAuth`); `TokenConfig`'s encoding for every
-kind (a factory catalogue release; the field order of PQP-1 with the node's `typed.rs` STRUCTS row, `ua-rs`'s
-create-token `initArgs` builder, the SDK's create-token builder and the create-token vectors, review X-4); `typed_ops.json`, `selector_audit.json`, `mtxSelectors` / `_uaAllowed` and the
+§9.1 there (ops 8–14, PQP-50; op 15, PQP-54); `accounts.md` (the payment KEM record space, PQP-80); the verifier-service
+spec's op map (VS-3, PQP-63) and its `poolNoteIn` authentication (a `requestSig`, no `poolAuth`); `TokenConfig`'s
+encoding for every kind (a factory catalogue release; the field order of PQP-1 with the node's `typed.rs` STRUCTS row,
+`ua-rs`'s create-token `initArgs` builder, the SDK's create-token builder and the create-token vectors, review X-4);
+`typed_ops.json`, `selector_audit.json`, `mtxSelectors` / `_uaAllowed` and the
 node's allow-lists (PQP-94); the `LinkClosure` release pins of the linked libraries (PQP-4). Size (A-21): about 12
 entries and 15 views on the PQZ kinds (no contract is above 64 KiB since the body-module split; the size gate's
 ratchet holds; review A-9), and two hash libraries per set; the libraries' and the token face's bytecode are measured
@@ -2022,10 +2024,9 @@ Only what the rulings do not answer:
   refuses a spend whose step B or link would not fit under the quorum configured before the first spend (§10,
   controller call 41). `pqzSetVerifier` can still raise the quorum while a step A or a linked withdraw waits; if the new
   verdict shape pushes the continuation over 2^24, it cannot land until a fitting quorum is configured again (nothing
-  is lost: the obligation stays in state, inside `totalShielded`). Numbers [estimate, §10]: at `n2560-kmax16384` on an
-  opening token step B ≈ 16.47 / 16.68 / 16.89 M with one / two / three `mldsa65` verdict signatures (over from three),
-  the link ≈ 16.05 M + ≈ 0.21 M per signature (over from four); at the design set over from eleven (step B, opening
-  token) and from twelve (the link). Options: **(a)** a stated limit: the issuer, which already controls
+  is lost: the obligation stays in state, inside `totalShielded`). Numbers: the SDK file's §10 examples at
+  `n2560-kmax16384` (a three-member `mldsa65` quorum puts step B over with both openings, a four-member one the link).
+  Options: **(a)** a stated limit: the issuer, which already controls
   `pqzSetVerifier` and holds T27's trust, configures a fitting quorum again; cost none. **(b)** the token refuses a
   `pqzSetVerifier` while a committed obligation is pending whose continuation would no longer fit: a per-token count of
   pending step-A and linked obligations (a slot written by each first spend and cleared by its continuation, ≈ 5–20 k
@@ -2398,8 +2399,10 @@ Codex review unless marked) it came from.
   size-gate row, before or with the contract layer.
 - **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-50, PQP-53), with the Merkle hash op 15
   and its four prices (PQP-54), in a Nethermind plugin release
-  whose start-up id check knows the pool ids (PQP-51); a pool is on only where op 13's self-test passes: `CUSTOM` is
-  refused elsewhere, `DEFAULT` resolves to off (PQP-2). **Publish order** (public-wraps spec, PWR-16): the pool release
+  whose start-up id check knows the pool ids (PQP-51). A `PRECOMPILE` token has a pool only where op 13's self-test
+  passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-2). An `OFFCHAIN` token makes no op 13 call:
+  `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
+  (PQP-2, PQP-60). **Publish order** (public-wraps spec, PWR-16): the pool release
   of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
   block (op 13 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-5 is stored; anyone with a live
   approval publishes, so the order is bound to the approval, and the deploy script repeats both checks.
@@ -2418,7 +2421,7 @@ Codex review unless marked) it came from.
   | Entry | Variants with a row of their own |
   |---|---|
   | `mtxPoolDepositHidden` and its `UAEnvelope` twin | op-1 class (PQZL, split PQZL, PQZH value), auditor leg, delivery empty or populated, `poolAssocStep()` 1 under `CHAIN_DERIVED`, depositor key class |
-  | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, the first insert, verification path and verifier shape |
+  | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, a fresh frontier level at any index (the first insert is one case; the contract layer's §10), verification path and verifier shape |
   | `mtxPoolDepositPublic` | `CHAIN_DERIVED`, delivery, depositor key class |
   | `mtxPoolWithdraw` | flags `A`, `C`, `L` |
   | `mtxPoolWithdrawHidden` | `C`, `U`, opening token |

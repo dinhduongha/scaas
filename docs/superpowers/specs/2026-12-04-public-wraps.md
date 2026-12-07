@@ -272,8 +272,9 @@ tokens (PWR-11 declares the token side).
   any other word (e.g. `…00` from a schedule without the pool rows) is off under `DEFAULT` and
   `PoolUnsupportedOnThisChain` under `CUSTOM`. A call that fails, or returns anything but one word, reverts
   `ProbeGasLow` in both modes, never "off" and never "unsupported" (the price is the chain's schedule, so the token
-  names no figure). **This rests on the precompile:** ours answers an input it has no row for with 32 zero bytes and
-  fails only when out of gas. A release for another precompile (PWR-19) must keep that: its adapter answers op 13's
+  names no figure). **This rests on the precompile:** ours answers an input it has no row for with 32 zero bytes and,
+  for an input within `MAX_INPUT` as op 13's 5 bytes are, fails only when out of gas. A release for another precompile
+  (PWR-19) must keep that: its adapter answers op 13's
   place with one word and never fails for a reason other than gas, or every `DEFAULT` creation there reverts
   `ProbeGasLow` at any gas.
 - **Zether.** The pool verifier set declares its probe floor as a constant view, `probeGas()`: the least gas with

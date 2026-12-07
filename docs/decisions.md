@@ -2054,26 +2054,33 @@ measurement or an estimate until the calibration and the contract build):
   form, every coefficient in `LOG2Q` bits (46 at `n2304-kmax4096`, 50 at `n2560-kmax16384`), in place of the
   64-bit-lane form; each stays its own named field, none holds two components. The contract refuses a coefficient
   `≥ q` and a non-zero padding bit, and rebuilds the exact 64-bit-lane statement bytes for the precompile, so the
-  statement, the proof and the `proofSystemId` do not change. The whole ciphertext stays in state, as before
-  ([CTR-PQZ-07](contracts/pq-zero-knowledge.md#CTR-PQZ-07)). At `n2304-kmax4096` op 10 loses 5,248 B of calldata, 335,872 gas at the floor
-  ([PQP-27](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-27)). Clients, the node, the vectors and every encoder change with the contract.
+  relations, the statement layouts and the `proofSystemId` do not change. For the same ciphertext the statements and
+  proofs of ops 10, 11 and 12 do not change either; the link's (op 14) do, in the 32-byte `ctx` word, which hashes the
+  packed fields (corrected after review: the first text said no statement changes). The whole ciphertext stays in state,
+  as before ([CTR-PQZ-07](contracts/pq-zero-knowledge.md#CTR-PQZ-07)). At `n2304-kmax4096` op 10 loses 5,248 B of
+  calldata, 335,872 gas at the floor ([PQP-27](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-27)). Clients,
+  the node, the vectors and every encoder change with the contract.
 - **The Poseidon2 matrix** (`hashMatrix = 1`) stays a token-creation option; the op serves both matrices in both modes.
 - **The two-step hidden withdraw stays the fallback form**, and `poolWithdrawForm()`'s conditions are unchanged
   ([PQP-3](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-3), re-evaluated with the figures above). At `n2304-kmax4096`, at the calldata floor, which
-  binds [estimate]: the merged form with the Cauchy matrix is 15,678,360 on the spike's argument bytes, 15,805,080
-  with the basic ABI and 16,139,544 with a delivery and openings, and stays merged; with the Poseidon2 matrix it is
-  16,231,320, 16,358,040 and 16,692,504, inside 2^24 by 84,712 gas in the last case, and stays two-step until the
-  final ABI's bytes, the calibrated price and the wire codec's gas are measured; an association path, the auditor
-  link, an `OFFCHAIN` token and `n2560-kmax16384` stay two-step. `PATH` does not move the association form: its
-  cost is 15,696 B of proof at the calldata floor (16,809,624 with the basic ABI, over 2^24), not contract hashing.
+  binds [estimate; the ABI figures corrected after review, counted from the specified structs]: the merged form with
+  the Cauchy matrix is 15,678,360 on the spike's argument bytes, 15,772,568 with the counted ABI and 15,891,352 with a
+  `CREATOR` pass delivery, the dearest case (a `PRECOMPILE` token has no openings), and stays merged; with the
+  Poseidon2 matrix it is 16,231,320, 16,325,528 and 16,444,312, inside 2^24 by 332,904 gas in the last case, and
+  stays two-step until the final ABI's bytes, the calibrated price and the wire codec's gas are measured; an
+  association path, the auditor link, an `OFFCHAIN` token and `n2560-kmax16384` stay two-step. `PATH` does not move
+  the association form: a withdraw writes no association node, and no merged relation with an association path exists.
   `PATH` lowers the association tree's writes [estimate]: the exclusion from ≈ 9.2 M to ≈ 0.3 M on a frontier tree
   and from ≈ 4.4 M to ≈ 1.5 M on a stored-node tree, and the stored-node write from ≈ 4.4 M to ≈ 1.5 M. The rules
   that rest on the Solidity cost of those writes (`poolAssocStep()`, and its Poseidon2 requirement where it is 2)
   stay as they are until the contract build measures them.
-- **State gas of the stored ciphertext, corrected** (contract spec §10): a hidden payout's blob holds the ciphertext
-  in the stored form, 13,432 B with two `v` legs at `n2304-kmax4096` (its 64-bit-lane size is 18,688 B), ≈ 21 M of
-  state gas with its records; the link's ciphertext, 13,340 B, is ≈ 20.4 M, where the spec had priced its
-  64-bit-lane size at ≈ 28.5 M. State gas counts against the block limit only ([ARCH-POS-33](#ARCH-POS-33)).
+- **State gas of the stored ciphertext, corrected** (contract spec,
+  [the payout blob](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#payout-blob)): a hidden payout's blob holds
+  the ciphertext in the stored form inside op 1's complete layout: with the auditor at `n2304-kmax4096` 13,621 B, or
+  30,165 B on an opening token, 20,840,130 and 46,152,450 of state gas for those bytes, before the records (corrected
+  after review: the first text counted the ciphertext's 13,432 B alone); the link's ciphertext, 13,340 B, is ≈ 20.4 M,
+  where the spec had priced its 64-bit-lane size at ≈ 28.5 M. State gas counts against the block limit only
+  ([ARCH-POS-33](#ARCH-POS-33)).
 
 **Source.** The Change of 2026-12-07: owner rulings on the research spike
 `pqz-core/research/pool-insert-spike/RESULTS.md` (branch `pqz-pool-ring-spike`) and on two Codex reports on the gas

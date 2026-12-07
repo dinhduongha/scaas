@@ -59,22 +59,26 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   refuses **before the first irreversible step** when one does not fit, with zero sends. **Step 2 before step 1**
   (R2-1): a funded step 1 is debited at once, and its `R_NOTE_IN` must reach `status = 2` before the note can be
   withdrawn or ragequit, so the SDK prices step 2 for the token's actual set, `hashMatrix`, verification path and
-  verifier, and the tree writes step 2 will make (the note insert, a new frontier level's two slots when the next
-  index is `2^t − 1` (the contract layer's PQP-7, lazy frontier writes, owner 2026-12-07), and where `poolAssocStep() = 2` the full 66-slot association path), before it sends step 1. **The proof
-  budget** (R3-1): a Ligero proof's length varies per build with the transcript's query indices, and the SDK learns
-  `depositNo` and proves step 2 only after the debit, so no measured proof decides admission: every continuation is
-  priced at the **verifier's maximum proof length** for its final relation at the token's set and `hashMatrix`, the
-  bound the verifier itself enforces (`1 ≤ len(proof) ≤ max_proof_len(rel)`, the `pqzh_ligero` verifier's first
-  check, `= max_len_exact`, from the relation's row count and the set's preset; the spike's `lig::max_len`), generated
-  per `(relation, set, matrix)` into the vectors (§15); no proof the verifier accepts is longer, and the prover's
-  output never is (its first attempt meets that limit by construction), so no retry policy is needed. Spike figures for
-  `R_NOTE_IN`, L3, Cauchy matrix: 193,362 B at `n2048-kmax1024`, 206,248 B at `n2304-kmax4096`, 234,238 B at
-  `n2560-kmax16384` (measured proofs 189,970 / 203,080 / 230,686 B) [computed, `lig::max_len` at the rows of
-  `runs/2026-11-30-layouts.txt`]; the Poseidon2 matrix and the final relations take their own generated bounds. At
-  those bounds, with the full step-2 ABI and a versioned flat `msig` verifier of `mldsa65` members, step-2 calldata is
-  `772 + pad32(proof) + 3,520 × members` bytes (772 B of selector, struct, verdict, framing and version word; the proof
-  padded to 32 B, so the bytes beside the raw proof differ per set; Codex R3-1, R4-8), and the calldata floor gives
-  [computed]:
+  verifier, and the tree writes step 2 can make (the note insert with one fresh frontier level's two slots whatever
+  index is next, since step 1 fixes no index, and where `poolAssocStep() = 2` the full 66-slot association path: the
+  contract file's §10, "First inserts"), before it sends step 1. Pin: next index 62 and a block limit between step 2's
+  totals without and with the fresh level: refused before step 1 with zero sends. **Step B before step A:** the block
+  check takes the complete payout blob of the token's layout (the contract file's
+  [§10.1](2026-11-30-pqz-anonymity-contract.md#payout-blob)), not its ciphertext alone; so does a hidden ragequit, when
+  it is chosen. **The proof budget** (R3-1): a Ligero proof's length varies per build with the transcript's query
+  indices, and the SDK learns `depositNo` and proves step 2 only after the debit, so no measured proof decides
+  admission: every continuation is priced at the **verifier's maximum proof length** for its final relation at the
+  token's set and `hashMatrix`, the bound the verifier itself enforces (`1 ≤ len(proof) ≤ max_proof_len(rel)`, the
+  `pqzh_ligero` verifier's first check, `= max_len_exact`, from the relation's row count and the set's preset; the
+  spike's `lig::max_len`), generated per `(relation, set, matrix)` into the vectors (§15); no proof the verifier accepts
+  is longer, and the prover's output never is (its first attempt meets that limit by construction), so no retry policy
+  is needed. Spike figures for `R_NOTE_IN`, L3, Cauchy matrix: 193,362 B at `n2048-kmax1024`, 206,248 B at
+  `n2304-kmax4096`, 234,238 B at `n2560-kmax16384` (measured proofs 189,970 / 203,080 / 230,686 B) [computed,
+  `lig::max_len` at the rows of `runs/2026-11-30-layouts.txt`]; the Poseidon2 matrix and the final relations take their
+  own generated bounds. At those bounds, with the full step-2 ABI and a versioned flat `msig` verifier of `mldsa65`
+  members, step-2 calldata is `772 + pad32(proof) + 3,520 × members` bytes (772 B of selector, struct, verdict, framing
+  and version word; the proof padded to 32 B, so the bytes beside the raw proof differ per set; Codex R3-1, R4-8), and
+  the calldata floor gives [computed]:
 
   | Set, Cauchy L3 | Maximum proof | Calldata-only ceiling (floor at it; one more) | Attainable quorum |
   |---|---:|---|---|
@@ -229,21 +233,21 @@ over the admissible lists (the two maxima may come from different lists) and che
   though its `part`-shaped size would fit) and selected in ABI (33,472 B), the deposit admitted with its requests in
   ABI, and at 32,320 B counted in JSON (65,498 B); a signer with no endpoint or store in the client's configuration
   not counted (a single-key verifier so: refused before step 1 with zero sends). **The reads** (review P-5): every chain
-  read the fit and the availability use (the token's set, `hashMatrix`, `poolConfig()`, `poolAssocStep()`, the tree's
-  emptiness, `pqzVerifyConfig().verifier`, `msigOf` and `memberAccepted`, the block gas limit) is made at one block on
+  read the fit and the availability use (the token's set, `hashMatrix`, `poolConfig()`, `poolAssocStep()`,
+  `pqzVerifyConfig().verifier`, `msigOf` and `memberAccepted`, the block gas limit) is made at one block on
   the client's RPC list under [ARCH-POS-15](../../decisions.md#ARCH-POS-15) (failover by default, never mixing nodes;
   under the strict-majority option, the agreed answer of the whole read); a read that cannot be made refuses the deposit
   `AnonDepositUnavailable` with zero sends. Pin: under the majority option with three nodes, one answering a
   three-member verifier that fits and two answering the cap-crossing verifier above: refused before step 1 with zero
   sends; the three agreeing on the fitting verifier: admitted (the positive control). The ragequits, which are exits rather
-  than continuations, are priced with the depositor's key class and the quorum when chosen. Routes known unfit
-  [estimate, ≈ 0.21 M per `mldsa65` verdict signature at the floor; the build prices the budget and the shape as
-  above]: at `n2560-kmax16384` step B on an opening `OFFCHAIN` token is ≈ 16.47 M with one `mldsa65` verdict
-  signature, ≈ 16.68 M with two and ≈ 16.89 M with three (over), so such a token's hidden withdraw is refused there
-  from three signatures (a public withdraw instead: the owner's Q7 restriction); the link there is ≈ 16.05 M plus
-  ≈ 0.21 M per signature (≈ 16.68 M at three, over from four); at the design set step B on an opening token is
-  ≈ 14.48 M plus 0.21 M per signature (over from eleven) and the link ≈ 14.3 M (over from twelve); these rows use
-  measured proofs and move to the generated bounds in the build. A verifier change after the first spend
+  than continuations, are priced with the depositor's key class and the quorum when chosen. **No count of signatures
+  decides a route:** step B and the link are admitted or refused by the checks above (the maximum proof, the actual
+  layout, the admissible lists, both gas sides, the block), and where step B does not fit the SDK offers a public
+  withdraw instead (the owner's Q7 restriction). Examples at `n2560-kmax16384` with a versioned flat `msig` verdict of
+  `mldsa65` members, the calldata floor alone, the standard side checked apart [computed at the maximum proof, with
+  the packed wire form]: step B on an opening token with three members is 16,749,464 with the recipient's opening only
+  (27,752 under) and 16,862,104 with the auditor's too (84,888 over); the link is 16,614,296 with three members
+  (162,920 under) and 16,839,576 with four (62,360 over). A verifier change after the first spend
   (`pqzSetVerifier` raising the quorum) can push a committed step 2, step B or link over: **§18 Q9 = (a), a stated
   limit**: the obligation stays in state and waits until the issuer sets a quorum that fits (PQP-28, PQP-94).
 

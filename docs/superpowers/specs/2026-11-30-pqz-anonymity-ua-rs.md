@@ -291,7 +291,10 @@ withholding it is the API's restriction, not a limit of an exported key's bytes,
 **Proving** runs in `ua-rs`'s `pqz` facade (`pqz-ffi` with `prove`, as op 1 today): the caller names the op,
 the token, the note or deposit by its public position and the payout; the facade derives the witness (`ask`, `nk`, `d_k`, `ρ`, `ρ′`,
 `ρ_w`, `ρ_l`, the encryption randomness) itself, on the spend handle only (PQP-126) and returns the proof, the statement and the public outputs, never a
-secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 hold for every new decrypting or recovering
+secret; an output or link ciphertext is returned as its named fields in the packed wire form the entry takes (the
+contract layer's PQP-27), beside the statement, which holds it expanded
+([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) …
+CLI-UAL-26 hold for every new decrypting or recovering
 call: a named location, the leg bound to the handle, one refusal before the key). **The salt** (PQP-90's 16 bytes;
 review U-4): the facade draws it from the OS RNG for every deposit, withdraw, step A and ragequit, as op 1's facade
 draws its own, and returns it as a public output; it takes a salt from a record's words only for step B and the link
