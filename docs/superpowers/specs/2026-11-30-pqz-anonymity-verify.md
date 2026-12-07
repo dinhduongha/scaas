@@ -161,7 +161,7 @@ The merged form at the design set (Cauchy) then has both kinds: the basic shapes
 `(10, Cauchy id, 56,024)` has two figures for the proof call's whole charge: 11,387,676 (basic, `7825-margin`) and
 11,472,116 (pass, `floor-bound`). The proof call's length charge on that key (the frame 5 + 56,024 + 230,728 =
 286,757 B, 8,962 words) is 26,886, so the figures for its **scheduled** price are 11,360,790 and 11,445,230, each
-less the codec [computed]. **Pins of the check**, on that key with that `E` and no codec: a scheduled price of 11,373,114 (a whole charge of
+less the codec [computed]. **Pins of the check**, on that key with that `E` and no codec: the generated figures are exactly 11,360,790 (basic) and 11,445,230 (pass); a scheduled price of 11,350,000 passes both shapes, and is 16,096 over the basic figure with the length charge deducted twice (11,333,904), so a double deduction fails it; a scheduled price of 11,373,114 (a whole charge of
 11,400,000) crosses the basic shape's ceiling and not the pass shape's figure, and both dispositions are recorded (the
 basic ceiling raised by the rule above; the pass shape at or under its figure); 11,473,114 (11,500,000) crosses both,
 with both dispositions recorded (the basic ceiling raised; the pass shape's hard limit to the owner,

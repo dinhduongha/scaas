@@ -1440,7 +1440,9 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   depositor with the auditor copy: Cauchy `LINEAGE` 23,656 under with two openings and an EOA verdict and 25,704 under
   with no opening and a single-key `mldsa65` verdict; Poseidon2 `LINEAGE` over in both shapes (16,919,448 and
   16,917,400); two openings with an `mldsa65` verdict over in every matrix and `C` (16,796,568 under `CREATOR` up to 17,126,296
-  for Poseidon2 `LINEAGE`); an over shape pays publicly]:
+  for Poseidon2 `LINEAGE`). The listed hidden shape exceeds the budget at maximum proof length. If the chosen exit
+  fails its applicable fit check, the SDK returns `AnonExitUnfit` with zero sends. A public ragequit requires a separate
+  choice, fit check, proof and depositor authorization]:
   a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
   2^14 (≈ 15.5 k gates at most [estimate]).
 

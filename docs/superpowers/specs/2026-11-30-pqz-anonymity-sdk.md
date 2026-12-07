@@ -66,9 +66,14 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   a block limit between the continuation's totals without and with the one slot: next index 62 (level 6's first use at
   63), completion log position 7 (a new slot at 8), spend log position 31 (a new slot at 32), and, on a token created
   with bit 32 at auditor epoch 0, a replacement applied between the preflight and step A (the limit between step B's
-  epoch-zero and epoch-one totals): refused before the first irreversible step with zero sends. Admission pin, with a
-  block limit between its step 2's totals with and without the two frontier words: a step 1 taking the last
-  reservation (next index `2^32 − 1`, none outstanding) is admitted, its step 2 charged no frontier word. **Step B before step A:** the block
+  epoch-zero and epoch-one totals): refused before the first irreversible step with zero sends. Admission pins: at that
+  same limit, a token created with bit 32 that disabled replacement for good at auditor epoch 0 (CTR-GOV-31) is
+  admitted, its step B charged no epoch word; and, on a fixture whose step 1 fits the block, with a block limit between
+  its step 2's totals with and without the two frontier words, a step 1 taking the last reservation (next index
+  `2^32 − 1`, none outstanding) is admitted, its step 2 charged no frontier word. On the published design-set `ALL`
+  figures step 1 does not fit such a limit (≈ 31.3 M of regular and state gas against a step-2 boundary of
+  ≈ 13.76–13.96 M [estimate, the contract file's §10]), so a pin on those figures asserts the continuation budget's
+  result directly (195,840 less). **Step B before step A:** the block
   check takes the complete payout blob of the token's layout (the contract file's
   [§10.1](2026-11-30-pqz-anonymity-contract.md#payout-blob)), not its ciphertext alone; so does a hidden ragequit, when
   it is chosen. **The proof budget** (R3-1): a Ligero proof's length varies per build with the transcript's query

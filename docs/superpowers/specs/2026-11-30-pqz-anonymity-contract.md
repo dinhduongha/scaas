@@ -1069,8 +1069,8 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 |---|---|---|---|---|---|
 | Step 1, op 1 to the sink, `ALL` | op 1 with auditor 9.17 M / 21.44 M state [measured, pq-zero-knowledge.md §9.3] | ≈ 9.3 M (+ commitment, records; a delivery + 0.03 M) | ≈ 7.4 M | ≈ 22.0 M; + ≈ 2.9 M with a delivery | standard |
 | Step 1, `CHAIN_DERIVED`, `poolAssocStep() = 1` (the ML-DSA precompile) | — | ≈ 14.9 M (+ the association insert, 5,545,511 [measured, `runs/2026-11-30-hashfix.txt`]) | ≈ 1.9 M | ≈ 22.0 M (+ delivery) | standard |
-| Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | 13,263,768 (Poseidon2 13,400,984) | 3,513,448 | ≈ 0.4 M, plus the slots it may create wherever it lands, budgeted for every step 2 ([fresh slots](#fresh-slots): 293,760); the first note-tree insert was ≈ 6.7 M before the lazy rule | floor |
-| Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.6 M | ≈ 0.9 M, plus the slots it may create wherever it lands, budgeted for every such step 2 ([fresh slots](#fresh-slots): 6,952,320, the association path's 66 among them, Codex RR-16); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
+| Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | 13,263,768 (Poseidon2 13,400,984) | 3,513,448 | ≈ 0.4 M, plus the slots it may create wherever it lands: maximum additional state gas 293,760 ([fresh slots](#fresh-slots)), less the known-state deductions of the [admission rule](#admission); the first note-tree insert was ≈ 6.7 M before the lazy rule | floor |
+| Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.6 M | ≈ 0.9 M, plus the slots it may create wherever it lands: maximum additional state gas 6,952,320 ([fresh slots](#fresh-slots), the association path's 66 among them, Codex RR-16), less the known-state deductions of the [admission rule](#admission); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
 | Public deposit | — | ≈ 6.4 M (insert + 4 permutations + signature); `CHAIN_DERIVED` ≈ 12.1 M | ≥ 4.7 M | ≈ 0.6 M (+ delivery) | standard |
 | Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | 12,254,104; a `CREATOR` pass 12,372,888 | 4,523,112 | ≈ 0.4 M | floor (with op 15) |
 | Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | 13,360,024; a `CREATOR` pass 13,478,808 | 3,417,192 | ≈ 0.4 M | floor |
@@ -1125,8 +1125,9 @@ class and verification path are separate properties, Fable re-review R-7]:
 | Cauchy `C0`, `U1` | 2 | `OFFCHAIN`, single-key `mldsa65` | 16,960,408 | **183,192 over** |
 | Poseidon2 `C0`, `U1` | 2 | `OFFCHAIN`, single-key `mldsa65` | 17,126,296 | **349,080 over** |
 
-A shape whose floor at the maximum proof length is over 2^24 is over budget: its hidden payout does not fit and its
-ragequit pays publicly (§18 Q7). A floor under 2^24 is not yet a fit: the standard side (the verify price or the
+The listed hidden shape exceeds the budget at maximum proof length. If the chosen exit fails its applicable fit
+check, the SDK returns `AnonExitUnfit` with zero sends. A public ragequit requires a separate choice, fit check, proof
+and depositor authorization. A floor under 2^24 is not yet a fit: the standard side (the verify price or the
 verdict's checks, and the depositor's authorization, PQP-53) and the block (the payout blob, §10.1) are checked before
 the SDK admits that hidden payout (the SDK file's §10).
 
@@ -1187,7 +1188,7 @@ the SDK admits that hidden payout (the SDK file's §10).
   | the spend log's `spendEvent` bytes | every withdraw and ragequit, step A, the link, step B | 1 | 32 to a slot; step A's and the link's own entries move step B's position |
   | the recipient's queue header (`acct[ua][keyVersion]`, its `pendingCount` slot) | the merged withdraw, step B, the hidden ragequit | 1 | the first credit under a key version; the recipient can rotate its key after step A |
   | each public balance paid | fees and public payouts | 1 per recipient, and 1 for `UA_POOL`'s ERC-20 balance when a recipient is a UA-ledger account | a balance can be emptied before the entry lands, and a deferred entry's fee recipient is named when it is sent |
-  | `entryAuditorEpoch[entryRef]`, priced before step A | step B with the auditor leg, on a token created with bit 32 (auditor replacement, CTR-PQZ-43) | 1 (97,920), charged once | step A's struct binds no epoch: a replacement can apply between the preflight and step A, which then lands and records epoch one, and step B writes the word; after step A the recorded epoch prices it (0: no word). Without bit 32 the epoch stays 0 and the word is never written |
+  | `entryAuditorEpoch[entryRef]` | step B with the auditor leg | 1 (97,920), charged once: before step A exactly when a successful landing of step A can record a non-zero epoch; after step A when its recorded epoch is non-zero (0: no word) | step A's struct binds no epoch: on a token created with bit 32 (auditor replacement, CTR-PQZ-43) a replacement can apply between the preflight and step A, which then lands and records epoch one, and step B writes the word. A token that disabled replacement for good at epoch 0 (CTR-GOV-31) records 0 in every step A; one that disabled it after a replacement applied keeps its non-zero epoch and the charge. Without bit 32 the epoch stays 0 and the word is never written |
 
   The deferred entries' **profile maxima** [computed, 97,920 a slot]: step 2 293,760 (3 slots), 6,952,320 where
   `poolAssocStep() = 2` (71); step B 195,840 (2), 391,680 with `feeB > 0` (4), each + 97,920 for the epoch word where
@@ -1196,7 +1197,7 @@ the SDK admits that hidden payout (the SDK file's §10).
   [computed, 64 × 97,920]: the spike measures 6,658,560 → 587,520 of state at index 0 on its harness (68 → 6 slots).
   Nothing is pre-initialised at creation, whose own creation must fit first.
 
-  **Admission counts what the known state allows** (Codex re-review A-2, E-2). A maximum is not a ground for refusal by
+  <a id="admission"></a>**Admission counts what the known state allows** (Codex re-review A-2, E-2). A maximum is not a ground for refusal by
   itself. For each deferred transaction the SDK's admission check counts the distinct physical words that can go from
   zero to non-zero in a successful landing, given the token's immutable configuration, the committed amounts, the
   mandatory predecessors (a continuation lands only after its parent) and the known terminal or excluded state; the

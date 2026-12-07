@@ -365,7 +365,8 @@ column) and `ones` (a norm over a row) forms cost one product each. The builder 
 The hash rows stay as they are: a cube's input and output rows carry the round's linear layer, a cross-column form
 (the crate has no hash). The big groups cost padding: 2,304 values fill 3 × 831 columns per row type, so (c), (d) and
 (e) gained 5–6 rows (≈ +3.8 KB, ≈ +0.24 M where the floor binds: (e) 15.79 M at the reviewed tree, 16.00 M now, 0.77 M
-under 2^24, below the ≈ 1 M headroom accepted at 0.99 M). The trade pays only if the calibrated price of these
+under 2^24, below the ≈ 1 M headroom; 0.99 M was the historical estimate, and the margin is an open owner question,
+owner 2026-12-07). The trade pays only if the calibrated price of these
 circuits rises above their tolerance; which way it goes is the calibration's question. The price stays [estimate] until
 then; the column "tolerance" says how far it may rise before the standard side binds, and `fix-measure.txt` prints the
 price up to which each row still fits with the headroom ((a) 7.13 M, (b) 6.88 M, (c) 6.73 M, (d) 11.94 M at the
@@ -513,7 +514,8 @@ L0 is kept as a reference only: it is never cheaper than L3 unless the calibrati
 the two are equal. `pool_calib` times every layout's verify in its one run (`--dry` checked: 32 verifies, 8 relations ×
 4 layouts; **not run**).
 
-**Gas-model notes** (review A-8; the 0.99 M of the owner's ruling is not reopened): the measured insert is a whole
+**Gas-model notes** (review A-8; the 0.99 M is the historical estimate, and the margin is an open owner question,
+owner 2026-12-07): the measured insert is a whole
 isolated call (its intrinsic gas and calldata included) and the formula adds 15,000 and the calldata again: ≈ 21 k
 counted twice, on the safe side; calldata is charged 16 per byte for every byte, also on the safe side; a withdraw
 relayed through `uaExecute` with an ML-DSA-65 fee UA adds ≈ 3,360 B, ≈ 215 k gas at the floor; packing the output
@@ -698,7 +700,8 @@ Owner ruling 2026-11-29: the SCaaS testnet keeps 2^24. The research spike measur
 deposit, one-circuit hidden withdraw); a switchable 32 M cap on the testnet is reconsidered on those measurements.
 
 Measured 2026-11-30, per set (§6): the merged hidden withdraw was 15.79 M at the default set `n2304-kmax4096`, under 2^24
-by 0.99 M, right at the ≈ 1 M headroom ARCH-POS-31 asks for (the owner accepted it: one transaction there); after the
+by 0.99 M, right at the ≈ 1 M headroom ARCH-POS-31 asks for (a historical estimate; the owner kept the one-transaction
+form there, and its margin is an open owner question, owner 2026-12-07); after the
 review fix round it is 16.00 M, 0.77 M under (the encryption's short vectors in the crate's `beta` / `ones` forms cut the
 verifier's dense work 2.4× and cost 5 rows, §6; an owner question with the calibration); in the padding-free layout L3
 of the layouts round 15.78 M, 0.996 M under (§6, "Layouts"). 14.91 M at `n2048-kmax1024`
