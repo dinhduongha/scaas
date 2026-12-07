@@ -1,0 +1,7 @@
+# 17 mutants at commit 38d418f0c (name | outcome | test)
+dp-nonce-not-bumped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_acceptedDeposit'
+dp-no-room-check | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_roomExactAndOneOver'
+dp-total-not-raised | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_roomExactAndOneOver'
+dp-admission-after-signature | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_admissionBeforeSignature'
+dp-receiver-hook-skipped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositPublic.t.sol' --match-test 'test_regReceiverOnDepositor'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
