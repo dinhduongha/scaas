@@ -1077,7 +1077,7 @@ commits, mutants after the task's commit (Global Constraints).
 
 L1's exit gate (PQP-0053). L2 is not built before it passes.
 
-**Prerequisite: the op 15 plan** (amended 2026-12-08; the verify spec's PQP-0051, PQP-0054). No task of this plan
+**Prerequisite: the [op 15 plan](2026-12-08-pqz-op15.md)** (amended 2026-12-08; the verify spec's PQP-0051, PQP-0054). No task of this plan
 builds op 15, and Tasks 27 to 29 were built without it. Before Step 1, the op 15 plan delivers: the op and op 13's
 digest extended by `merkle_kat`; the plugin's four schedule fields with their start-up refusals; the four library pins
 refreshed; op 15 in `Calibrate`'s selector and corpus; per pool set, a calib image rebuilt from that tree, under its

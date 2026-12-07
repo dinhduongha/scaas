@@ -25,6 +25,8 @@
 > `PATH` through the real token and plugin, each root compared with one rebuilt from the leaves; the artefacts table
 > below gains op 15, its four prices and `merkle-op.json`. Revise a task's
 > acceptance criteria from those rules before executing it; where the plan and the spec differ, the spec wins.
+> The [op 15 plan](2026-12-08-pqz-op15.md) builds op 15, `merkle-op.json` and the link's packed L0 rows; it takes none
+> of these tasks, which stay here for this plan's fix round (its section "What this plan takes of the L2 plan").
 
 **Goal:** build layer L2 of the PQZ anonymity design on EVM: the pool property of the PQZ token kinds 4, 5, 12 and 13,
 its state, its entries (§6), its views, its typed structs, the router op that relays the exclusion, the payment KEM
