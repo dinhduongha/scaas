@@ -531,8 +531,10 @@ never a literal.
   after the third send makes no fourth; **a restart with the third send in flight:** `queued` under
   `PUBLIC_WRAPS_PENDING`, not `dead` before that send's receipt; **expiry with a send in flight:** not `dead`
   before the receipt, `consumed` if the send completed the wraps; **a cancel with a send unsettled:** `409
-  TOO_LATE`, the job unchanged, and accepted once every send is settled; four put-backs under
-  `PUBLIC_WRAPS_PENDING` are not `ATTEMPTS_EXHAUSTED`; a simulated `VersionNotYetUsable` after one send: `dead`
+  TOO_LATE`, the job unchanged, and accepted once every send is settled; six put-backs under
+  `PUBLIC_WRAPS_PENDING` at the default `max_attempts`: `queued`, not `ATTEMPTS_EXHAUSTED`; **a cancel racing a
+  send's journal:** either `cancelled` with zero sends, or the row journaled and the cancel `409 TOO_LATE` (a send
+  row is journaled only for a job `leased` in the same store transaction); a simulated `VersionNotYetUsable` after one send: `dead`
   with that error and the send's hash; the second read on the simulation's endpoint and block (a second read one
   block behind is not answered as zeros); a cap under one reserve: refused with the simulated `PublicWrapGasLow`,
   nothing sent; a race lost: `consumed` although the send reverted; another revert not resent, the job `dead` with
@@ -541,9 +543,12 @@ never a literal.
 - [ ] **Step 2:** G-node. Mutants, after the commit: **M17** (with the form "the target check skipped for a relay
   inner call", killed by the row above), **M35** (with the spec's forms of 2026-12-07: the first read's places answered, the send count in memory, the
   job `mined` at its first receipt, the job `dead` while one of its sends is `signed` or `broadcast`, a
-  cancel accepted while a send is unsettled, a put-back counted as an attempt), **M40** (its estimate half). Docs: `job-api.md` call table row, the refusal
-  `PUBLIC_WRAP_ADDRESS_MISMATCH`, the waiting reason `PUBLIC_WRAPS_PENDING` and the direct job's states, the
-  `open_factory` kind; `submit-lanes.md` the third exception to NODE-LANE-23's form;
+  cancel accepted while a send is unsettled, a send row journaled for a job not `leased`, the second read not tied
+  to the simulation's endpoint and block, a put-back counted as an attempt), **M40** (its estimate half). Docs:
+  `job-api.md` call table row, the refusal `PUBLIC_WRAP_ADDRESS_MISMATCH`, the waiting reason
+  `PUBLIC_WRAPS_PENDING` and the direct job's states, **NODE-JOB-07's cancel table** (the `409 TOO_LATE` row of a
+  direct job with a send unsettled) and the states table's expiry and attempt rows (the wait past `validUntil`,
+  the put-back that counts no attempt), the `open_factory` kind; `submit-lanes.md` the third exception to NODE-LANE-23's form;
   `ops.md` the operators' note of PWR-14 (flag, cap sizing, the relay-fee note); `node.example.toml` the flag (no secret).
   Each section BUILT only where code and tests exist. Commit.
 
@@ -563,10 +568,10 @@ return `not_now(relay_limit)`"); the per-`d` results table with each mapping, `n
 confirmed at ample gas (`no_key_kind` for either kind: `0x0141`, `0x0142`); after a simulated
 `PublicWrapsComplete` the places of a second read; the default `d`; the default `wrap_kind`, decided with `d` as a
 pair, with its reason; under the majority option the two deciding reads as agreed reads at one block (CLI-RPC-05),
-the deciding call sent to every endpoint with one explicit gas limit (PWR-13's direct-send limit) and one fixed
-sender, its compared value "success, or the revert's data"; a read with no answer of the chain (a transport
+the deciding call sent to every endpoint with one explicit gas limit (2^24, or the chain's `tx_gas_cap` or block gas limit where lower; never a lane's cap, a balance or a caller's choice) and one fixed sender (a constant of the SDK, the zero address, never the user's
+account), its compared value "success, or the revert's data"; a read with no answer of the chain (a transport
 failure, `EndpointNoMajority`) returned as its error with no default kind; the simulation and the second read as
-one logical read; the facts a wallet shows; the warnings `RELEASE_DEPRECATED`, `RATE_MISMATCH`; the one refusal
+one logical read, which rests on the simulation's endpoint under the majority option too; the facts a wallet shows; the warnings `RELEASE_DEPRECATED`, `RATE_MISMATCH`; the one refusal
 `UNDERLYING_FEE_ON_TOP`; the label rule; the wording. No gas figure in SDK code (the reserve is
 read from the release). The binding surface: the two calls added to `binding_list.rs`, which `binding.rs` (UniFFI)
 and `wasm/js.rs` read, with `tests/binding.rs` holding that list equal to the exported calls. **The Dart surface is
@@ -580,7 +585,9 @@ SDK's names.
   the red list is explicit (the spec's rows of 2026-12-07): **the second read** (three zeros read first, the wraps
   completed before the simulation: three `exists`, no `not_possible(decimals)`); **no majority, no default** (two
   endpoints, one failing or one answering `SelfTestFailed` against the other's creation: `EndpointNoMajority` and
-  no default kind, never `zether`; two honest endpoints with different `eth_call` gas caps agree); **the pair** (only the PQZ `d = 0` wrap made, a newer kind 5 release inside its
+  no default kind, never `zether`; two honest endpoints with different `eth_call` gas caps, each holding one
+  creation, agree); **the second read's block** (a second read answered one block behind the simulation is not
+  returned as zeros); **the pair** (only the PQZ `d = 0` wrap made, a newer kind 5 release inside its
   notice, an 18-decimal underlying: `(zether, 6)`); **the refusal** (an underlying recorded as charging a fee on
   top: `UNDERLYING_FEE_ON_TOP`, nothing built; the same underlying without the record proceeds).
 - [ ] **Step 2:** G-sdk, the bindings' checks. Mutants, after the commit: **M36, M37** (without its
