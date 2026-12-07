@@ -1,0 +1,104 @@
+# pqz-pool L1 T30: the pool verify's time, two batches at n2304-kmax4096, one each at n2048-kmax1024 and n2560-kmax16384 (2026-12-07). UNAUDITED.
+
+THE RAW OUTPUT WAS NOT KEPT. This record has two sources: `entry.txt`, the table computed from the raw pool-gap output
+(per batch the whole call's p50 and p99, and the entry gas), copied below; and the builder's report of 2026-12-07 (the
+conditions, and n2304's figures rounded to 0.1 ms). Not recoverable: the per-stage times, the single calls, the exact
+commands, each batch's load figure and the exact commit. Where the two sources differ, both are shown.
+
+Scope: the dearest pool row per op and matrix (research/pool-gap --dearest; Mds and P2); n2304 also op 9 WITHDRAW and
+op 12 RAGEQUIT-PUB. Not a calibration: no schedule price is set from it.
+
+Conditions, as reported:
+  - pqz-ffi built as for the image (the circuit cache's preload provider, fat LTO), with spike C and the path factoring
+  - 200 calls per row after 3 warm-up calls; load below 4 before every batch
+  - n2304 two batches; n2048 and n2560 one batch each, so nothing here shows how their p99 repeats
+
+OPEN: op 10 WITHDRAW-HIDDEN mds at n2304. Its two batches disagree: p99 28.27 ms and 35.55 ms. The disagreement is not
+resolved and the rerun has not been done. It decides whether the row fits a transaction (2^24 = 16,777,216 gas) with
+the batched insert:
+
+| p99 taken | verify price | regular / floor | entry, batched insert | vs 2^24 | vs 2^24 - 1 M |
+|---|---|---|---|---|---|
+| 35.55 ms | 13,260,150 | 17,710,301 / 16,014,232 | 17,710,301 (regular) | +933,085 | +1,933,085 |
+| 28.27 ms | 10,544,710 | 14,994,861 / 16,014,232 | 16,014,232 (floor) | -762,984 | +237,016 |
+
+At 35.55 ms it is over 2^24; at 28.27 ms it is under 2^24 and short of the 1 M margin. The row is undecided until it is
+rerun. The entry.txt table below prices every row at its larger p99, so it shows this row at 35.55 ms. With today's
+insert the row is over 2^24 at either p99 (22,920,450 or 20,205,010).
+
+Whole call at n2304, ms, the report beside entry.txt:
+
+| op | row | report: p50 / p99 | entry.txt: p50 batch 1, 2 | entry.txt: p99 batch 1, 2 |
+|---|---|---|---|---|
+| 8 | NOTE-IN A0C1L0U0 mds | 12.2 / 16.7-17.8 | 12.22, 13.62 | 16.68, 17.76 |
+| 8 | NOTE-IN A0C1L0U0 p2 | 12.4 / 14.5-15.7 | 12.41, 12.37 | 14.52, 15.71 |
+| 9 | WITHDRAW-COMMIT A1C1L1U0 mds | 21.8 / 25.2-27.9 | 21.84, 21.87 | 25.16, 27.86 |
+| 9 | WITHDRAW-COMMIT A1C1L1U0 p2 | 26.1 / 30.3-33.4 | 26.09, 26.31 | 30.33, 33.36 |
+| 9 | WITHDRAW A0C0L0U0 mds | 13.9 / 17.5-18.2 | 13.94, 13.71 | 17.53, 18.22 |
+| 9 | WITHDRAW A0C0L0U0 p2 | 15.9 / 18.4 | 15.94, 16.07 | 18.44, 18.40 |
+| 10 | WITHDRAW-HIDDEN A0C1L0U1 mds | 20.9 / 28.3-35.6 | 20.89, 21.42 | 28.27, 35.55 |
+| 10 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 23.5 / 26.3-27.3 | 23.48, 23.32 | 26.25, 27.25 |
+| 11 | NOTE-OUT A0C0L0U1 mds | 12.0 / 14.6-15.0 | 11.95, 12.05 | 14.64, 15.01 |
+| 11 | NOTE-OUT A0C0L0U1 p2 | 12.0 / 13.6-15.1 | 11.99, 12.01 | 13.59, 15.12 |
+| 12 | RAGEQUIT-HID A0C0L0U1 mds | 13.4 / 16.3-16.5 | 13.44, 13.33 | 16.25, 16.50 |
+| 12 | RAGEQUIT-HID A0C0L0U1 p2 | 13.7 / 17.8-18.5 | 13.67, 13.73 | 18.45, 17.82 |
+| 12 | RAGEQUIT-PUB A0C1L0U0 mds | 5.9 / 7.2 | 5.92, 5.98 | 7.19, 7.24 |
+| 12 | RAGEQUIT-PUB A0C1L0U0 p2 | 6.1 / 6.9-7.5 | 6.11, 6.14 | 7.49, 6.89 |
+| 14 | LINK A0C0L0U0 mds | 11.7 / 13.7-15.8 | 11.73, 11.53 | 15.78, 13.73 |
+| 14 | LINK A0C0L0U0 p2 | 11.5 / 15.0-15.1 | 11.53, 11.53 | 15.01, 15.09 |
+
+The p99 ranges agree to the report's rounding. The report gives one p50 per row, and it is batch 1's: batch 2 differs
+most on op 8 mds (13.62 against 12.22 ms), then op 10 mds (21.42 against 20.89).
+
+Entry gas per timed row [estimate] (entry.txt, every row; columns "vs": the batched-insert entry minus the limit):
+
+| set | op | row | whole call ms (per batch) | verify price (p99) | calldata | execution today | regular / floor today | entry today | entry, batched insert | vs 2^24 | vs 2^24 - 1 M |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| n2304-kmax4096 | 8 | NOTE-IN A0C1L0U0 mds | p50 12.22 / 13.62; p99 16.68, 17.76 | 6,624,480 | 209,841 | 5,645,492 | 15,642,428 / 13,444,824 | 15,642,428 | 13,444,824 (floor) | -3,332,392 | -2,332,392 |
+| n2304-kmax4096 | 9 | WITHDRAW A0C0L0U0 mds | p50 13.94 / 13.71; p99 17.53, 18.22 | 6,796,060 | 190,244 | 5,645,492 | 15,500,456 / 12,190,616 | 15,500,456 | 12,190,616 (floor) | -4,586,600 | -3,586,600 |
+| n2304-kmax4096 | 9 | WITHDRAW-COMMIT A1C1L1U0 mds | p50 21.84 / 21.87; p99 25.16, 27.86 | 10,391,780 | 209,700 | 5,645,492 | 19,407,472 / 13,435,800 | 19,407,472 | 14,197,323 (regular) | -2,579,893 | -1,579,893 |
+| n2304-kmax4096 | 10 | WITHDRAW-HIDDEN A0C1L0U1 mds | p50 20.89 / 21.42; p99 28.27, 35.55 | 13,260,150 | 249,988 | 5,645,492 | 22,920,450 / 16,014,232 | 22,920,450 | 17,710,301 (regular) | +933,085 | +1,933,085 |
+| n2304-kmax4096 | 11 | NOTE-OUT A0C0L0U1 mds | p50 11.95 / 12.05; p99 14.64, 15.01 | 5,598,730 | 225,156 | 200,000 | 9,416,226 / 14,424,984 | 14,424,984 | 14,424,984 (no insert) (floor) | -2,352,232 | -1,352,232 |
+| n2304-kmax4096 | 12 | RAGEQUIT-PUB A0C1L0U0 mds | p50 5.92 / 5.98; p99 7.19, 7.24 | 2,700,520 | 171,729 | 100,000 | 5,563,184 / 11,005,656 | 11,005,656 | 11,005,656 (no insert) (floor) | -5,771,560 | -4,771,560 |
+| n2304-kmax4096 | 12 | RAGEQUIT-HID A0C0L0U1 mds | p50 13.44 / 13.33; p99 16.25, 16.50 | 6,154,500 | 230,737 | 200,000 | 10,061,292 / 14,782,168 | 14,782,168 | 14,782,168 (no insert) (floor) | -1,995,048 | -995,048 |
+| n2304-kmax4096 | 14 | LINK A0C0L0U0 mds | p50 11.73 / 11.53; p99 15.78, 13.73 | 5,885,940 | 225,156 | 200,000 | 9,703,436 / 14,424,984 | 14,424,984 | 14,424,984 (no insert) (floor) | -2,352,232 | -1,352,232 |
+| n2304-kmax4096 | 8 | NOTE-IN A0C1L0U0 p2 | p50 12.41 / 12.37; p99 14.52, 15.71 | 5,859,830 | 211,985 | 4,088,468 | 13,355,058 / 13,582,040 | 13,582,040 | 13,582,040 (floor) | -3,195,176 | -2,195,176 |
+| n2304-kmax4096 | 9 | WITHDRAW-COMMIT A1C1L1U0 p2 | p50 26.09 / 26.31; p99 30.33, 33.36 | 12,443,280 | 222,660 | 4,088,468 | 20,109,308 / 14,265,240 | 20,109,308 | 16,498,183 (regular) | -279,033 | +720,967 |
+| n2304-kmax4096 | 10 | WITHDRAW-HIDDEN A0C1L0U1 p2 | p50 23.48 / 23.32; p99 26.25, 27.25 | 10,164,250 | 258,628 | 4,088,468 | 18,405,766 / 16,567,192 | 18,405,766 | 16,567,192 (floor) | -210,024 | +789,976 |
+| n2304-kmax4096 | 11 | NOTE-OUT A0C0L0U1 p2 | p50 11.99 / 12.01; p99 13.59, 15.12 | 5,639,760 | 225,156 | 200,000 | 9,457,256 / 14,424,984 | 14,424,984 | 14,424,984 (no insert) (floor) | -2,352,232 | -1,352,232 |
+| n2304-kmax4096 | 12 | RAGEQUIT-HID A0C0L0U1 p2 | p50 13.67 / 13.73; p99 18.45, 17.82 | 6,881,850 | 232,913 | 200,000 | 10,823,458 / 14,921,432 | 14,921,432 | 14,921,432 (no insert) (floor) | -1,855,784 | -855,784 |
+| n2304-kmax4096 | 14 | LINK A0C0L0U0 p2 | p50 11.53 / 11.53; p99 15.01, 15.09 | 5,628,570 | 225,156 | 200,000 | 9,446,066 / 14,424,984 | 14,424,984 | 14,424,984 (no insert) (floor) | -2,352,232 | -1,352,232 |
+| n2304-kmax4096 | 9 | WITHDRAW A0C0L0U0 p2 | p50 15.94 / 16.07; p99 18.44, 18.40 | 6,878,120 | 196,740 | 4,088,468 | 14,129,428 / 12,606,360 | 14,129,428 | 12,606,360 (floor) | -4,170,856 | -3,170,856 |
+| n2304-kmax4096 | 12 | RAGEQUIT-PUB A0C1L0U0 p2 | p50 6.11 / 6.14; p99 7.49, 6.89 | 2,793,770 | 171,729 | 100,000 | 5,656,434 / 11,005,656 | 11,005,656 | 11,005,656 (no insert) (floor) | -5,771,560 | -4,771,560 |
+| n2048-kmax1024 | 8 | NOTE-IN A0C1L0U0 mds | p50 11.03; p99 13.15 | 4,904,950 | 196,945 | 5,537,540 | 13,608,610 / 12,619,480 | 13,608,610 | 12,619,480 (floor) | -4,157,736 | -3,157,736 |
+| n2048-kmax1024 | 9 | WITHDRAW-COMMIT A1C1L1U0 mds | p50 20.55; p99 22.97 | 8,567,810 | 199,748 | 5,537,540 | 17,316,318 / 12,798,872 | 17,316,318 | 12,798,872 (floor) | -3,978,344 | -2,978,344 |
+| n2048-kmax1024 | 10 | WITHDRAW-HIDDEN A0C1L0U1 mds | p50 19.72; p99 23.24 | 8,668,520 | 236,708 | 5,537,540 | 18,008,388 / 15,164,312 | 18,008,388 | 15,164,312 (floor) | -1,612,904 | -612,904 |
+| n2048-kmax1024 | 11 | NOTE-OUT A0C0L0U1 mds | p50 11.14; p99 12.78 | 4,766,940 | 208,036 | 200,000 | 8,310,516 / 13,329,304 | 13,329,304 | 13,329,304 (no insert) (floor) | -3,447,912 | -2,447,912 |
+| n2048-kmax1024 | 12 | RAGEQUIT-HID A0C0L0U1 mds | p50 14.42; p99 16.89 | 6,299,970 | 215,825 | 200,000 | 9,968,170 / 13,827,800 | 13,827,800 | 13,827,800 (no insert) (floor) | -2,949,416 | -1,949,416 |
+| n2048-kmax1024 | 14 | LINK A0C0L0U0 mds | p50 10.59; p99 14.66 | 5,468,180 | 208,036 | 200,000 | 9,011,756 / 13,329,304 | 13,329,304 | 13,329,304 (no insert) (floor) | -3,447,912 | -2,447,912 |
+| n2048-kmax1024 | 8 | NOTE-IN A0C1L0U0 p2 | p50 11.30; p99 13.03 | 4,860,190 | 196,945 | 3,980,516 | 12,006,826 / 12,619,480 | 12,619,480 | 12,619,480 (floor) | -4,157,736 | -3,157,736 |
+| n2048-kmax1024 | 9 | WITHDRAW-COMMIT A1C1L1U0 p2 | p50 25.20; p99 29.64 | 11,055,720 | 217,156 | 3,980,516 | 18,525,732 / 13,912,984 | 18,525,732 | 14,995,559 (regular) | -1,781,657 | -781,657 |
+| n2048-kmax1024 | 10 | WITHDRAW-HIDDEN A0C1L0U1 p2 | p50 22.54; p99 25.30 | 9,436,900 | 245,412 | 3,980,516 | 17,359,008 / 15,721,368 | 17,359,008 | 15,721,368 (floor) | -1,055,848 | -55,848 |
+| n2048-kmax1024 | 11 | NOTE-OUT A0C0L0U1 p2 | p50 11.23; p99 13.82 | 5,154,860 | 208,036 | 200,000 | 8,698,436 / 13,329,304 | 13,329,304 | 13,329,304 (no insert) (floor) | -3,447,912 | -2,447,912 |
+| n2048-kmax1024 | 12 | RAGEQUIT-HID A0C0L0U1 p2 | p50 12.90; p99 17.80 | 6,639,400 | 215,825 | 200,000 | 10,307,600 / 13,827,800 | 13,827,800 | 13,827,800 (no insert) (floor) | -2,949,416 | -1,949,416 |
+| n2048-kmax1024 | 14 | LINK A0C0L0U0 p2 | p50 10.89; p99 13.16 | 4,908,680 | 208,036 | 200,000 | 8,452,256 / 13,329,304 | 13,329,304 | 13,329,304 (no insert) (floor) | -3,447,912 | -2,447,912 |
+| n2560-kmax16384 | 8 | NOTE-IN A0C1L0U0 mds | p50 11.95; p99 15.48 | 5,774,040 | 237,809 | 5,753,468 | 15,347,452 / 15,234,776 | 15,347,452 | 15,234,776 (floor) | -1,542,440 | -542,440 |
+| n2560-kmax16384 | 9 | WITHDRAW-COMMIT A1C1L1U0 mds | p50 22.43; p99 27.44 | 10,235,120 | 230,532 | 5,753,468 | 19,692,100 / 14,769,048 | 19,692,100 | 14,769,048 (floor) | -2,008,168 | -1,008,168 |
+| n2560-kmax16384 | 10 | WITHDRAW-HIDDEN A0C1L0U1 mds | p50 21.00; p99 28.02 | 10,451,460 | 288,836 | 5,753,468 | 20,841,304 / 18,500,504 | 20,841,304 | 18,500,504 (floor) | +1,723,288 | +2,723,288 |
+| n2560-kmax16384 | 11 | NOTE-OUT A0C0L0U1 mds | p50 11.40; p99 14.36 | 5,356,280 | 252,612 | 200,000 | 9,613,072 / 16,182,168 | 16,182,168 | 16,182,168 (no insert) (floor) | -595,048 | +404,952 |
+| n2560-kmax16384 | 12 | RAGEQUIT-HID A0C0L0U1 mds | p50 13.09; p99 16.93 | 6,314,890 | 261,169 | 200,000 | 10,708,594 / 16,729,816 | 16,729,816 | 16,729,816 (no insert) (floor) | -47,400 | +952,600 |
+| n2560-kmax16384 | 14 | LINK A0C0L0U0 mds | p50 10.97; p99 15.04 | 5,609,920 | 252,612 | 200,000 | 9,866,712 / 16,182,168 | 16,182,168 | 16,182,168 (no insert) (floor) | -595,048 | +404,952 |
+| n2560-kmax16384 | 8 | NOTE-IN A0C1L0U0 p2 | p50 11.61; p99 13.95 | 5,203,350 | 237,809 | 4,196,444 | 13,219,738 / 15,234,776 | 15,234,776 | 15,234,776 (floor) | -1,542,440 | -542,440 |
+| n2560-kmax16384 | 9 | WITHDRAW-COMMIT A1C1L1U0 p2 | p50 27.12; p99 31.52 | 11,756,960 | 251,012 | 4,196,444 | 19,984,596 / 16,079,768 | 19,984,596 | 16,233,495 (regular) | -543,721 | +456,279 |
+| n2560-kmax16384 | 10 | WITHDRAW-HIDDEN A0C1L0U1 p2 | p50 23.32; p99 28.33 | 10,567,090 | 299,076 | 4,196,444 | 19,563,750 / 19,155,864 | 19,563,750 | 19,155,864 (floor) | +2,378,648 | +3,378,648 |
+| n2560-kmax16384 | 11 | NOTE-OUT A0C0L0U1 p2 | p50 11.33; p99 13.90 | 5,184,700 | 252,612 | 200,000 | 9,441,492 / 16,182,168 | 16,182,168 | 16,182,168 (no insert) (floor) | -595,048 | +404,952 |
+| n2560-kmax16384 | 12 | RAGEQUIT-HID A0C0L0U1 p2 | p50 13.42; p99 15.94 | 5,945,620 | 263,761 | 200,000 | 10,380,796 / 16,895,704 | 16,895,704 | 16,895,704 (no insert) (floor) | +118,488 | +1,118,488 |
+| n2560-kmax16384 | 14 | LINK A0C0L0U0 p2 | p50 10.84; p99 12.51 | 4,666,230 | 252,612 | 200,000 | 8,923,022 / 16,182,168 | 16,182,168 | 16,182,168 (no insert) (floor) | -595,048 | +404,952 |
+
+How the gas columns follow (recomputed from the p99 column and pool-ceilings.json's calldata and execution: 40 of 40
+rows equal):
+  - verify price = p99 x 373,000 gas per ms, at the larger p99 of the row's batches
+  - regular = 15,000 + 16 calldata + execution + verify price; floor = 15,000 + 64 calldata; entry = the larger
+  - batched insert (ops 8, 9, 10): execution = 100,000 + 247,148 (the EVM side) + the insert op's price,
+    1000 ceil(373 p99_ms) + 195, at the p99 the research spike measured for it (pool insert spike, a049caed7: n2304
+    0.235 mds / 0.346 p2; n2048 0.210 / 0.275; n2560 0.220 / 0.261 ms). That op (op 15) is not built: an estimate
