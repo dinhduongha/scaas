@@ -1,0 +1,6 @@
+# A2 mutants at commit 1c3d639a5 (name | outcome | test)
+M19-from-usableFrom | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PublicWrapsNotice.t.sol --match-test test_notice30Days_publicationPlus7Days
+M19-max-for-min | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PublicWrapsNotice.t.sol --match-test test_notice3Days_usableFrom
+M19-first-overwritten | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PublicWrapsNotice.t.sol --match-test test_firstVersion_writtenOncePerKind
+M19-first-never-written | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PublicWrapsNotice.t.sol --match-test test_firstVersion_higherNumberedFirstStaysFirst
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

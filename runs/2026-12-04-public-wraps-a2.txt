@@ -32,4 +32,16 @@ after it Factory.t.sol 27 passed.
 test/modules at n2304-kmax4096 (at-set.sh n2304-kmax4096 modules): 0, 35 passed.
 gas pins: none moved (gas, pqchat, pqvault, governance and the sdk_gas vector readers green with no edit).
 forge fmt --check on the three touched .sol: clean.
-other sets (at-set.sh others sensitive, others modules): recorded with the mutants, on this commit's tree.
+other sets: see "other sets" below (on this commit's tree).
+
+## mutants (at 1c3d639a5)
+runs/2026-12-04-public-wraps-A2-mutants.txt: M19 four forms, 4 of 4 killed, 0 survived, 0 not loaded.
+
+## other sets (at-set.sh others sensitive, on 1c3d639a5's tree; stopped by the owner 2026-12-07)
+set | step | rc | counts
+n2048-kmax1024 | sensitive | 0 | 246 suites, 2,308 passed, 0 failed, 6 skipped (37m08s)
+n2816-kmax65536 | sensitive | 0 | 246 suites, 2,289 passed, 0 failed, 25 skipped (53m26s)
+n2560-kmax16384 | sensitive | NOT RUN | stopped by the owner while it waited for its capped slot (no test ran)
+n2048-kmax1024, n2560-kmax16384, n2816-kmax65536 | modules | NOT RUN | stopped by the owner
+Still owed before A2 counts as gated at every set: n2560-kmax16384 sensitive, and others modules at the three sets
+(or the same cells of CI's dispatch).
