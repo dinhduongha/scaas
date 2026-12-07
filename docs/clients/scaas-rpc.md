@@ -138,11 +138,11 @@ Change (2026-12-07, controller ruling on the Codex review of the public-wraps sp
 SPECIFIED): **a call whose answer decides a client's choice of confidentiality mode is an agreed read under the
 majority option**, not a simulation in the sense above: the `eth_call` of `createPublicWraps` by which the SDK picks
 its default wrap kind ([PWR-15](../superpowers/specs/2026-12-04-public-wraps.md#PWR-15)) runs at the agreed block,
-as the same request to every endpoint, with one explicit gas limit (the direct-send limit of that spec's PWR-13) and
-one fixed sender: without a gas field each endpoint would run it at its own call cap, and honest endpoints would
+as the same request to every endpoint, with one explicit gas limit (2^24, or the chain's `tx_gas_cap` or block gas limit where lower; never a lane's cap, a balance or a caller's choice) and one fixed sender, a constant of the SDK (the zero address), never the user's account: without a gas field each endpoint would run it at its own call cap, and honest endpoints would
 differ. The value compared under (4) is "success, or the revert's data", nothing else of the answer. A transport
 failure or `EndpointNoMajority` is returned with no choice made.
-Ordinary simulations before a send, and gas estimates, stay failover.
+Ordinary simulations before a send, and gas estimates, stay failover, and a read tied to a simulation as one logical
+read (that spec's second `publicWraps` read) follows the simulation's endpoint.
 
 <a id="CLI-RPC-06"></a>**CLI-RPC-06** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-15,
 ARCH-POS-13, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,

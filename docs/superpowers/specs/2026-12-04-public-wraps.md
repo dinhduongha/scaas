@@ -1015,8 +1015,10 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      reads `publicWraps` again, as in step 1 with its address check, and answers the places of that read.
      **The simulation and that read are one logical read:** both on one endpoint pinned to one block hash, or as
      the sticky read where the chain profile has no pinned reads
-     ([scaas-rpc](../../clients/scaas-rpc.md#CLI-RPC-05), "The sticky read"); a second read answered a block behind
-     the simulation would end the job `consumed` with zeros. The places
+     ([scaas-rpc](../../clients/scaas-rpc.md#CLI-RPC-04), "The sticky read"; its `HeadMoving` is a transient
+     put-back at the lane, as a transport error); a second read answered a block behind the simulation would end
+     the job `consumed` with zeros. The read follows the simulation's endpoint whatever the list's policy
+     (PWR-15's action says why). The places
      of the first read are not the result: wraps completed by another sender between that read and the simulation
      would be answered as three zeros. Any other simulated revert is the job's refusal, with the decoded error, as
      for any plain job whose simulation reverts.
@@ -1040,7 +1042,9 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        flight. **A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt:** the lease incremented `attempt_count`
        and the put-back writes `attempt_count − 1` in its own state write, as the verdict put-back of
        [job-api](../../node/job-api.md#NODE-JOB-22) does, so the attempt cap
-       ([NODE-LANE-14](../../node/submit-lanes.md#NODE-LANE-14)) never ends a job between its sends. The job itself is never `signed`, `broadcast`, `mined` or `reverted`: those are its sends' states, so a
+       ([NODE-LANE-14](../../node/submit-lanes.md#NODE-LANE-14)) never ends a job between its sends. The wait
+       cannot loop for ever: every send row settles, by its receipt or its gap-fill's, and each round before that
+       ends before any simulation or send. The job itself is never `signed`, `broadcast`, `mined` or `reverted`: those are its sends' states, so a
        client that follows the status feed never takes the first receipt for the job's end.
      - **It ends `consumed`** (`leased → consumed`: the chain shows the job's effect, whoever sent it) when step 2
        finds it complete, with the places of step 2's second read and the hashes of its own sends. A job that finds
@@ -1053,10 +1057,16 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        whole life in the table's terms, so without this rule those edges would end it with a transaction that may
        still land. Settled means: each row `mined` or `reverted` by its receipt, or `dead` by its gap-fill's
        receipt; none `signed` or `broadcast`. Until then the job stays `queued` under `PUBLIC_WRAPS_PENDING`; then
-       steps 1 and 2 run once more and decide: `consumed` if they find it complete, else that end.
+       steps 1 and 2 run once more and decide: `consumed` if they find it complete, else that end, which carries
+       the hashes of the sends made as the three error cases do.
      - **A cancel while any send of the job is unsettled is refused `409 TOO_LATE`,** the answer a broadcast job
-       gets, and the job is unchanged; there is no waiting cancel. Once every send is settled, cancel works as for
-       any job.
+       gets (its body `{state}`, as the last row of NODE-JOB-07's table), and the job is unchanged; there is no
+       waiting cancel. Once every send is settled, cancel works as for any job.
+     - **A send row is journaled only for a job that is `leased` in the same store transaction,** and a deny entry
+       is ordered the same way. The job row makes no `leased → signed` step, the write that orders a cancel against
+       a send for every other job, so this property takes its place: a cancel that races a send's journal ends
+       either `cancelled` with zero sends from then on, or the row journaled and the cancel `409 TOO_LATE`, never
+       `cancelled` with a send that lands.
   5. **The relay-fee form is an ordinary relay job,** one send per job: steps 2 to 4 are the direct row's alone.
      `relay` returns nothing, so the places created come from the receipt's `TokenCreated` logs; the repeat is the
      client's, with a new signature.
@@ -1066,7 +1076,10 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
 class row, and the parameter `relay_unsigned_public_wraps` (default off). No job shape of an existing entry changes.
 Also new, written into `job-api.md` with the build: the refusal code `PUBLIC_WRAP_ADDRESS_MISMATCH` (the job stays
 `queued`) and the waiting reason `PUBLIC_WRAPS_PENDING` (a direct job `queued` between its sends). A direct job ends
-`consumed`, never `mined`: its sends are the lane's own journaled rows (PWR-14 step 4).
+`consumed`, never `mined`: its sends are the lane's own journaled rows (PWR-14 step 4). Two things a consumer sees
+that differ from another never-published job: a cancel while one of its sends is unsettled answers `409 TOO_LATE`
+where NODE-JOB-07's table answers `cancelled`; and the job can stay `queued` under `PUBLIC_WRAPS_PENDING` past its
+`validUntil` until its sends are settled.
 **The flag closes the direct row only:** an operator that serves relay fees also serves `createPublicWraps` as a
 relay fee's inner call, under its relay-fee settings. That inner call runs the code of an underlying the client
 names, at the lane's gas, so a send can end at its limit with no fee; the bounds are the namespace's grant, the gas
@@ -1102,7 +1115,9 @@ node).
 - **SDK, the action:** `create_public_wraps(chain, underlying, wrap_kind)` is PWR-5's loop: read; simulate; on a
   simulated `PublicWrapsComplete` read `publicWraps` again (with the address check) and return the places of that
   read, the simulation and that read being one logical read (one endpoint pinned to one block hash, or the sticky
-  read, as the lane's step 2); with the three places set, return; else send; read again; three sends at most. A
+  read, as the lane's step 2). **Under the majority option the action's result still rests on the simulation's
+  endpoint,** as the simulation does: the read is tied to it and is not an agreed read. It moves no value;
+  existence, for a wallet, is the agreed `public_wraps` read and the facts read below; with the three places set, return; else send; read again; three sends at most. A
   send is one of: the plain job to the node (the direct row, PWR-14); the transaction itself, with a native account
   and the caller's word; or a relay-fee job. The gas rules are PWR-13's and are not repeated here. **With a relay
   fee** the SDK follows its generic relay-fee flow (§1 item 11): it names a `gas_limit`, takes the fee from the node
@@ -1157,10 +1172,10 @@ node).
   option both of them, the `publicWraps` read and the `createPublicWraps` call, are **agreed reads at one block**
   ([CLI-RPC-05](../../clients/scaas-rpc.md#CLI-RPC-05): an `eth_call` whose revert is a value, compared by its data).
   The call is here a read of the chain's state, not the simulation before a send, which stays failover. **It is the
-  same request to every endpoint:** one explicit gas limit, the direct-send limit of PWR-13's rule 1, and one fixed
-  sender; a request with no gas field would run at each endpoint's own call cap, and two honest endpoints would
+  same request to every endpoint:** one explicit gas limit (2^24, or the chain's `tx_gas_cap` or block gas limit where lower; never a lane's cap, a balance or a caller's choice) and one fixed sender, a constant of the SDK, the zero address, never the user's account
+  (the entry reads no `msg.sender`: the creator id is the factory's, PWR-4); a request with no gas field would run at each endpoint's own call cap, and two honest endpoints would
   return a different number of places. **Its compared value is "success, or the revert's data"** and nothing else
-  of the answer: the decision reads no more, and endpoints that clamp the limit differently still agree. Only the
+  of the answer: the decision reads no more, and endpoints that clamp the limit differently still agree while each limit holds one creation. Only the
   majority option keeps one node from turning the choice from the post-quantum kind to the classical one (by an
   answer of `SelfTestFailed`, or by no answer); under failover one node's answer can, and what holds in both modes is
   that the kind and its reason are shown. The SDK returns which kind it chose and why, and a wallet shows it.
@@ -1414,8 +1429,10 @@ restarted after its third send makes no fourth; a job restarted while its third 
 under `PUBLIC_WRAPS_PENDING` and is not `dead` before that send's receipt; **a job whose `validUntil` passes with a
 send in flight** is not `dead` before that send's receipt, and ends `consumed` if the send completed the wraps; **a
 cancel with a send unsettled** is refused `409 TOO_LATE` and the job is unchanged, and the same cancel after every
-send is settled is accepted; a job put back four times under `PUBLIC_WRAPS_PENDING` is not
-`ATTEMPTS_EXHAUSTED`; a simulated `VersionNotYetUsable` after one send ends the job `dead` with that error and the
+send is settled is accepted; a job put back six times under `PUBLIC_WRAPS_PENDING` at the default `max_attempts` is
+`queued`, not `ATTEMPTS_EXHAUSTED`; **a cancel racing a send's journal** ends either `cancelled` with zero sends, or
+the row journaled and the cancel `409 TOO_LATE`; a second read answered one block behind the simulation is not
+answered as zeros (the read is on the simulation's endpoint and block); a simulated `VersionNotYetUsable` after one send ends the job `dead` with that error and the
 send's hash; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
 ends `consumed` although that send reverted; a send that reverted for another reason is not resent and the job ends
@@ -1426,7 +1443,7 @@ ends `consumed` although that send reverted; a send that reverted for another re
 places; `create_public_wraps` sends nothing when the simulation reverts `PublicWrapsComplete` (the three exist; 2
 decimals with two), and after that simulation it returns the places of a second `publicWraps` read: with three
 zeros read first and the wraps completed by another sender before the simulation, the three are `exists`, none
-`not_possible(decimals)`; a direct send goes out at the direct-send limit of PWR-13, a balance that covers less lowers it, and its step-down (an out-of-gas
+`not_possible(decimals)`; a second read answered one block behind the simulation is not returned as zeros; a direct send goes out at the direct-send limit of PWR-13, a balance that covers less lowers it, and its step-down (an out-of-gas
 simulation lowers the limit by one reserve, at most 3 tries, a named revert returned without a step) is never applied to a relay; an empty revert in that simulation counts as out of gas; with a relay fee, a signed
 `relay` whose simulation at its `gas_limit` does not succeed is not handed over and gives `not_now(relay_limit)`
 (the rest of the relay flow is the SDK plan's); `no_key_kind` is not reported from a starved read; `SelfTestFailed(address(0))`
@@ -1436,7 +1453,7 @@ the default `d` exists or a creation is possible now; **the pair:** with only th
 kind 5 release inside its notice, the default for an 18-decimal underlying is `(zether, 6)`; under the majority
 option one node's answer does not turn the default kind, and **with two endpoints** one that fails, or one that
 answers `SelfTestFailed` against the other's creation, gives the error (`EndpointNoMajority`) and no default kind,
-never `zether`; two honest endpoints with different `eth_call` gas caps agree (the request names its gas limit and
+never `zether`; two honest endpoints with different `eth_call` gas caps, each holding one creation, agree (the request names its gas limit and
 sender, and only "success, or the revert's data" is compared); a transport failure under failover gives its error
 and no default kind; the chosen kind and its
 reason are returned; an underlying recorded as charging a fee on top is refused `UNDERLYING_FEE_ON_TOP` with nothing
@@ -1491,8 +1508,8 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M32 | pool eligibility: the set condition dropped (`DEFAULT` resolves on where `HAS_POOL` is false); the `OFFCHAIN` condition dropped; op 13's answer not compared with `POOL_SELFTEST` | 19, 21 |
 | M33 | a failed op 13 call, or a starved or failed `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep, with its positive control) |
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`, or over the lower ceiling (through `relay`) with the pin still green; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13 (the last arm by its unknown-name row); 10f under 2^24 |
-| M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` while one of its sends is `signed` or `broadcast` (by an error case or by expiry); a cancel accepted while a send is unsettled; a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
-| M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; the first read's places returned after that simulation; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
+| M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` while one of its sends is `signed` or `broadcast` (by an error case or by expiry); a cancel accepted while a send is unsettled; a send row journaled for a job not `leased` in that transaction; the second read not tied to the simulation's endpoint and block; a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
+| M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; the first read's places returned after that simulation; the second read not tied to the simulation's endpoint and block; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
 | M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on) | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
 | M39 | the reserve read, or the release's state, per `d` instead of once per call | 10h |
