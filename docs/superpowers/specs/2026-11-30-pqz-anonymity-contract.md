@@ -10,7 +10,7 @@ unchanged. PQZ ≠ Zether.
 a side service.
 
 - **Consumes (the layers below):** L1 ([verify](2026-11-30-pqz-anonymity-verify.md)): on a `PRECOMPILE` token the
-  precompile's ops 8–14, ids, opTags and lengths (PQP-50, PQP-51, PQP-53) and its tree insert op 15
+  precompile's ops 8–14, ids, opTags and lengths (PQP-50, PQP-51, PQP-53) and its Merkle hash op 15
   ([PQP-54](2026-11-30-pqz-anonymity-verify.md#PQP-54)), on an `OFFCHAIN` token a verifier UA's verdict
   (PQP-60); L0 ([core](2026-11-30-pqz-anonymity-core.md)): the hash and the note (§5) with the generator's Solidity
   outputs (PQP-10, PQP-11), each statement's layout (§7); the PQZ token and op 1
@@ -154,7 +154,7 @@ under it: the set keeps the merged form (`POOL_MERGED_WITHDRAW` true). A price a
 to raise: it goes to the owner with its numbers (ARCH-POS-18), and the set's `POOL_MERGED_WITHDRAW` keeps its value
 until the owner rules (ARCH-POS-31, layout L3).
 
-**Re-evaluated with the insert op, lazy frontier writes and the packed wire form** (owner 2026-12-07, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07). **The
+**Re-evaluated with the Merkle hash op, lazy frontier writes and the packed wire form** (owner 2026-12-07, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07). **The
 conditions above do not change; the two-step form stays the fallback form.** The arithmetic is §10's and the rows are
 §10.1's; every figure is an [estimate]: the calldata is `pool-ceilings.json`'s at `max_proof_len`, the insert is the
 insert spike's, the verify times are the ring spike's p99 after its port and the path factoring (not calibrated
@@ -168,25 +168,43 @@ floor, which binds every one of them:
 | the same at `n2048-kmax1024` | 14,799,768 | 14,926,488 | 15,260,952 | fits: **merged**, as before |
 | Poseidon2 matrix, `n2304-kmax4096` | 16,231,320 | 16,358,040 | 16,692,504 | fits by 545,896 … 84,712: **two-step** until measured (below) |
 | Poseidon2 matrix, `n2048-kmax1024` | 15,356,824 | 15,483,544 | 15,818,008 | the floor fits; no verify time is measured at this set: **two-step** until the calibration |
-| an association path (+15,696 B of proof), Cauchy, `n2304-kmax4096` | 16,682,904 | 16,809,624 | 17,144,088 | over 2^24 with the basic ABI: **two-step** |
+| an association path (+15,696 B of proof), Cauchy, `n2304-kmax4096` | 16,682,904 | 16,809,624 | 17,144,088 | over 2^24 with the basic ABI, with or without `PATH` (below): **two-step** |
 | the auditor link | — | — | — | no merged relation carries the link, and its payout waits for the link transaction (PQP-36): **two-step**, not a gas question |
 | `OFFCHAIN` (a filled verdict, +211,200 per `mldsa65` signature) | — | 16,016,280 (one signature) | 16,773,144 (three) | the quorum can be raised after creation, so no bound holds: **two-step** |
 | `n2560-kmax16384` (Cauchy) | 18,049,944 … 18,213,784 | — | — | the floor alone is over 2^24: **two-step** |
 
 - **The Cauchy merged form.** With the Solidity insert the same row at the measured verify time (24.6 ms, 9.18 M at
-  0.373 M per ms) is 18,836,100, over 2^24; the insert op takes ≈ 5.30 M of regular gas off its standard side
+  0.373 M per ms) is 18,836,100, over 2^24; the op's `APPEND` mode takes ≈ 5.30 M of regular gas off its standard side
   (5,545,534 → at most 247,148 plus the op's price), which then sits ≈ 2 M under the floor. So the form fits at
   the measured verify time, and the verify price up to which the entry stays at its floor rises from 6,353,932 to
-  ≈ 11.4 M (with the basic ABI, at the spike's insert price, less the wire codec's gas, not measured).
-- **The Poseidon2 matrix** stays a creation option (`hashMatrix = 1`), served by the insert op as the Cauchy matrix
+  ≈ 11.4 M (with the basic ABI, at the spike's `APPEND` figure, less the wire codec's gas, not measured).
+- **The Poseidon2 matrix** stays a creation option (`hashMatrix = 1`), served by the Merkle hash op as the Cauchy matrix
   is. Its merged form fits 2^24 on these estimates, by 84,712 gas (1,323 B of calldata) in the dearest case. That
   depends on three numbers not measured, so the form stays two-step. What decides it: (1) the encoded bytes of this
   layer's final ABI at `max_proof_len` for the `CREATOR` row with a pass delivery and openings, which must be at most
   261,909 B (the estimate is 260,586 B); (2) the calibrated op 10 price under the Poseidon2 id, which must be at most
   the price up to which the entry stays at its floor (≈ 11.8 M with the basic ABI, less the codec; the spike's
   28.1 ms is 10.48 M); (3) the wire codec's gas (PQP-27). At `n2048-kmax1024` only (2) is open.
-- **On the software path** (no insert op: an `OFFCHAIN` token, PQP-7) the lazy Solidity insert is at most 4,893,409
+- **On the software path** (no Merkle hash op: an `OFFCHAIN` token, PQP-7) the lazy Solidity insert is at most 4,893,409
   (Cauchy) and 3,336,385 (Poseidon2) of regular gas, against 5,545,534 and 3,988,498 before.
+
+- **The association form and the op's `PATH` mode** (owner 2026-12-07). A merged withdraw with an association path
+  is over 2^24 by its calldata alone: the path is 15,696 B of proof inside the circuit, 1,004,544 gas at the floor,
+  and `PATH` hashes on the contract's side, where this form spends nothing on the association tree (the root is read
+  from the window). `PATH` therefore does not move the row, and it stays two-step. On the spike's 548 B the row is
+  94,312 under 2^24, so it would fit only if the final ABI added at most 1,473 B to them (the estimate is 1,980 B,
+  before a delivery or openings) and a merged relation with an association path existed; none does, and its proof
+  length is not measured.
+- **What `PATH` does move: the association tree's writes** [estimate, §10.1]. The stored-node write of
+  `poolAssocStep() = 2` falls from ≈ 4.4 M to ≈ 1.5 M, so step 2 there becomes floor-bound at ≈ 13.2 M (≈ 15.2 M
+  before); the exclusion falls from ≈ 9.2 M to ≈ 0.3 M where `poolAssocStep() = 1` and from ≈ 4.4 M to ≈ 1.5 M
+  where 2. Two conditions rest on the Solidity cost of those writes and **stay as they are until measured**:
+  `poolAssocStep() = 2` requiring `hashMatrix = 1` (PQP-2: with `PATH` a Cauchy step 2 there is ≈ 8.6 M on its
+  standard side, under its floor of ≈ 13.1 M), and `poolAssocStep()` itself (with `APPEND` a step 1 carrying the
+  association insert without the ML-DSA precompile is ≈ 15.2 M with ML-DSA-65). What decides both: the EVM side of
+  the stored-node write (64 slot reads and 66 slot writes around one `PATH` call, estimated at ≈ 1.4 M and never
+  measured apart from the hash) and of step 1 with the association `APPEND`, in this layer's build, and the
+  calibrated prices.
 
 A change of any condition is a later ruling on those measurements (§10.1, open items); `POOL_MERGED_WITHDRAW` keeps
 its values.
@@ -260,8 +278,9 @@ tree resumes from the set-bit entries only). No view returns the frontier (PQP-4
 `poolLeaves`. Level `t`'s two slots are first written at `n = 2^t − 1`, so a tree of `N` leaves holds
 `2·⌈log2(N + 1)⌉` frontier slots, not 64.
 
-**Two paths, one storage.** A `PRECOMPILE` pool token computes the insert by the precompile's op 15
-([PQP-54](2026-11-30-pqz-anonymity-verify.md#PQP-54)): its `initialize` passed op 13, which covers the op and its prices. Every other pool token
+**Two paths, one storage.** A `PRECOMPILE` pool token computes the insert's hashes by the precompile's op 15 in its
+`APPEND` mode ([PQP-54](2026-11-30-pqz-anonymity-verify.md#PQP-54)): its `initialize` passed op 13, which covers the op and its prices. The op
+computes hashes only; the token reads every input and writes all state. Every other pool token
 (`OFFCHAIN`) computes it by the Solidity hash library (PQP-4), the software path of
 [ARCH-POS-18](../../decisions.md#ARCH-POS-18). The path follows from `pqzVerifyMode`, fixed at creation; an entry
 never falls back from the op to the Solidity hash inside a call, so a sender's gas chooses nothing. Both paths follow
@@ -272,16 +291,36 @@ three indices, comparing every slot after each insert, at both matrices.
 **The token's own checks on the op path**, in order: `TreeFull()` before the call (the op takes a 32-bit index);
 every lane of the leaf `< q` (`PoolNotCanonical()`, PQP-8) before it is sent; the index and every node read from the
 token's own storage, never from an argument; the call succeeds and returns exactly 128 bytes (64 at `n = 2^32 − 1`),
-else `PoolInsertFailed()`, which covers the precompile's refusal (its 32-byte zero word) and a call that ran out of
+else `PoolMerkleHashFailed()`, which covers the precompile's refusal (its 32-byte zero word) and a call that ran out of
 gas alike. The returned root and node are stored as returned. The op checks only the form of its input (PQP-54), so
 these checks are what binds the stored node to the tree: the node the token stores is the one computed from the
 leaf it checked and the nodes it stored itself.
 
-**Scope.** The rule and the op serve every frontier insert: the note tree (step 2, the public deposit, every
-withdraw's and step A's change) and the association tree where `poolAssocStep() = 1` (PQP-9). The stored-node
-association write (`poolAssocStep() = 2`) and the exclusion's path are not frontier inserts and keep the Solidity
-hash. Mutants: the node written at another zero bit; an entry at a zero bit read; the returned length not checked;
-the leaf's canonical check dropped; `TreeFull()` checked after the call.
+**Scope of `APPEND`.** The rule and the mode serve every frontier insert: the note tree (step 2, the public deposit,
+every withdraw's and step A's change) and the association tree where `poolAssocStep() = 1` (PQP-9). Mutants: the
+node written at another zero bit; an entry at a zero bit read; the returned length not checked; the leaf's canonical
+check dropped; `TreeFull()` checked after the call.
+
+**The `PATH` mode and where each sibling comes from** (owner 2026-12-07; PQP-54). The association tree's two other
+updates hash one leaf's path, 32 compressions, by the op's `PATH` mode on a `PRECOMPILE` token and by the Solidity
+library otherwise, with byte-identical storage and the same order of checks. The op cannot tell a tree's sibling
+from any other digest, so **a sibling is never taken from a caller unchecked**:
+
+| Use | Leaf and index | The 32 siblings | Calls | What the token writes |
+|---|---|---|---|---|
+| the stored-node association write (`poolAssocStep() = 2`: step 2, PQP-21, and the public deposit, PQP-24) | `H_5(label)` at `depositNo`, both from the deposit record | **read from the token's storage** by `nodeAt(h, i)` (PQP-9: the stored node, or the constant `z_h` where unwritten); no argument carries one | one | the leaf and the 32 returned nodes as PQP-9 keeps them, the root pushed |
+| the exclusion where `poolAssocStep() = 2` (PQP-37) | `0^8` at the record's `depositNo` | **read from storage** by `nodeAt`, as above; `path` must be empty | one | the level-0 node and the 32 returned nodes, the new root |
+| the exclusion where `poolAssocStep() = 1` (PQP-37; a frontier keeps no siblings) | first `H_5(label)`, then `0^8`, at the record's `depositNo` | **from the argument `path`, checked against a stored root:** the first call's last node must equal the current association root in storage (`PoolPathMismatch()`), before anything is written; the second call takes the same 32 digests from the same memory | two | the new root and the one frontier entry on the path (PQP-37), from the second call |
+
+In the third use the compression's collision resistance (the core's §5) is what binds the 32 siblings to the stored
+root; the leaf of the first call is computed by the token from the record, never supplied. In every use the token
+checks each digest canonical before the call (`PoolNotCanonical()`) and requires the call's success and exactly
+2,048 bytes back (`PoolMerkleHashFailed()`). Tests: both paths (op and Solidity) leave the same slots after a
+stored-node write into an empty subtree and into a written one, after two adjacent deposits completing out of
+order, and after an exclusion in each `poolAssocStep()`; an exclusion with one sibling changed reverts
+`PoolPathMismatch()` with nothing written. Mutants: the first call's root not compared; the second call given
+other siblings than the first; a sibling taken from `path` where `poolAssocStep() = 2`; a returned node written at
+the wrong level.
 
 <a id="PQP-8"></a>**PQP-8 — Digests.** A digest is 8 field words. On chain it is `struct PqzPoolDigest { uint256 w0;
 uint256 w1; }`, `w0 = e0 << 192 | e1 << 128 | e2 << 64 | e3`, `w1` the same for `e4 … e7`: one canonical packing; a lane
@@ -300,7 +339,7 @@ statement as two field words `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`.
 | completion log | position `completionCount` (from 0) | `completedDeposit[i]`, the `depositNo` of the `i`-th step 2 to land (`uint32`, packed 8 to a slot), so every reader learns in one append-only order which deposits completed, the association insert behind its cursor included (Codex R2-9; PQP-92) | step 2 |
 | spend log | position `spendCount` (from 0) | `spendKey[i]`, the full nullifier key `keccak256(abi.encode(nf))` (one slot), and `spendEvent[i]`, one byte per entry packed 32 to a slot (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed), so a wallet follows its own spends in ordered pages and `poolSpends` reads each entry's records by its key (Codex ALL-7; RR-6: a 31-byte prefix does not name the mapping slot; PQP-92) | every withdraw, ragequit, step A, link and step B |
 | delivery | `deliveryCount` | `leafIndex uint32` (`2^32 − 1` while a hidden deposit is in the sink: then the deposit record's), `depositNo uint64` (the token's for a deposit; `2^64 − 1` for a withdraw's change), `pointer address` (SSTORE2 of the record, PQP-81) | step 1, the public deposit, withdraws (no on-chain resend, PQP-39) |
-| association (`CHAIN_DERIVED`) | — | a second depth-32 tree of `H_5(label)` at index `depositNo`, `assocRoots[30]`, `assocEpoch`; where `poolAssocStep() = 1` a frontier (deposits land in `depositNo` order; PQP-7's insert, its op and its rule that only the entries at the set bits of the tree's next index are current), where 2 every node on an inserted leaf's path **level 0 (the leaf) included** (two slots each, keyed by level and index): one rule `nodeAt(h, i)` = the stored node, or the empty subtree `z_h` when unwritten, for inserts and exclusions alike (Codex ALL-11: two adjacent deposits completing out of order need the first one's leaf as the second's level-0 sibling), since step 2s land in any order; where 1 the leaves are derivable from the deposit records (inserted iff admitted and not excluded) | step 1 (1) or step 2 (2), public deposit, exclusion |
+| association (`CHAIN_DERIVED`) | — | a second depth-32 tree of `H_5(label)` at index `depositNo`, `assocRoots[30]`, `assocEpoch`; where `poolAssocStep() = 1` a frontier (deposits land in `depositNo` order; PQP-7's insert, the op's `APPEND` mode and the rule that only the entries at the set bits of the tree's next index are current), where 2 (its path hashed by the op's `PATH` mode with every sibling read from storage, PQP-7) every node on an inserted leaf's path **level 0 (the leaf) included** (two slots each, keyed by level and index): one rule `nodeAt(h, i)` = the stored node, or the empty subtree `z_h` when unwritten, for inserts and exclusions alike (Codex ALL-11: two adjacent deposits completing out of order need the first one's leaf as the second's level-0 sibling), since step 2s land in any order; where 1 the leaves are derivable from the deposit records (inserted iff admitted and not excluded) | step 1 (1) or step 2 (2), public deposit, exclusion |
 | association (`NAMED_ASP`) | — | `aspRoots[30]`, `aspSeq` | `mtxPoolPostAspRoot` |
 | auditor link | `keccak256(nf)` | `linkCommit`, `feeL uint64`, `auditorEpoch uint32` (fixed at the withdraw / step A), `linked bool`, the link ciphertext's op blob pointer and the auditor's key version it is encrypted to (PQP-36; Codex ALL-3, ALL-14: a state-only reader selects its key from the record) | a withdraw / step A with the link writes the commitment and the epoch; `mtxPoolLink` the rest |
 
@@ -841,7 +880,8 @@ every later refusal reverts the debit with the call. Then: the pool enabled (`Po
 (`PoolFieldForMode()`); `ref ≠ 0` (`IRegulatedToken.RefRequired()`, as `freeze`); `depositNo < depositCount`
 (`PoolCreditUnknown(depositNo)`, review A-6); the record not excluded (`PoolAlreadyExcluded()`); every `path` digest
 canonical (`PoolNotCanonical()`); where `poolAssocStep() = 1`, `path` has 32 siblings and reproduces the current
-association root from `H_5(label)` at index `depositNo` (`PoolPathMismatch()`); where 2, `path` is empty (the token
+association root from `H_5(label)` at index `depositNo` (`PoolPathMismatch()`; the hashing and the rule that binds
+`path` to the stored root are PQP-7's `PATH` table); where 2, `path` is empty (the token
 reads its stored nodes, so no step 2 landing in between can void it, under `PAUSE` too; else `PoolPathMismatch()`).
 **Effects:** a record whose association leaf is in the tree (inserted at step 1 where `poolAssocStep() = 1`, or by its
 landed step 2): the leaf set to `0^8` (where 2, the stored level-0 node, by `nodeAt`, PQP-9), the new root and every
@@ -1069,7 +1109,7 @@ transactions (PQP-28).
 Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference.json`,
 `sdk_gas.json` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
 
-### 10.1 After the insert op, lazy frontier writes and the packed wire form (SPECIFIED; figures [estimate] until the build measures)
+### 10.1 After the Merkle hash op, lazy frontier writes and the packed wire form (SPECIFIED; figures [estimate] until the build measures)
 
 Owner 2026-12-07 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07). The table of §10 was computed with the Solidity insert that writes every zero-bit node and
 with `be8` ciphertexts in calldata; its regular figures stay as the record of that state until this layer's build
@@ -1083,7 +1123,7 @@ packing and stores no leaf; research code]:
 |---|---|---|---|
 | Solidity, every zero-bit node written (before) | 5,545,534 Cauchy / 3,988,498 Poseidon2, at index 0 | the same + 6,658,560 state (68 slots) | 5,379,350 |
 | Solidity, lazy: the software path (PQP-7) | 4,893,409 / 3,336,385, at index `2^32 − 3` | 4,690,878 + 587,520 state (6 slots) | 4,745,294 |
-| op 15, lazy: the EVM side, before the op's price | 247,148, both matrices, at index `2^32 − 3` (2 cold reads per set bit) | 103,204 + 587,520 state | 140,976 |
+| op 15 `APPEND`, lazy: the EVM side, before the op's price | 247,148, both matrices, at index `2^32 − 3` (2 cold reads per set bit) | 103,204 + 587,520 state | 140,976 |
 
 The lazy rule alone saves 854,656 regular and 6,071,040 state at index 0 and 634,056 regular at index 999 on the
 Solidity path; the saving falls to zero as the index fills. The op path saves 5.30 M (Cauchy) and 3.74 M
@@ -1108,7 +1148,7 @@ the statement; that codec's gas is not measured.
 columns, then this subsection's bytes; verify at the ring spike's p99, 21.6 / 25.3 ms for op 9 and 24.6 / 28.1 ms
 for op 10, not calibrated prices]:
 
-| Entry | Matrix | Before (Solidity insert) | With op 15 | + packed wire | + basic ABI (1,500 B of fields, 480 B verdict) | + a delivery (1,930 B) and, for op 10, openings (3,296 B) |
+| Entry | Matrix | Before (Solidity insert) | With op 15 (`APPEND`) | + packed wire | + basic ABI (1,500 B of fields, 480 B verdict) | + a delivery (1,930 B) and, for op 10, openings (3,296 B) |
 |---|---|---|---|---|---|---|
 | op 9, `WITHDRAW-COMMIT` `A1C1L1U0` | Cauchy | 17,072,492 | 13,435,800 | — | 13,562,520 | 13,686,040 |
 | op 9, the same | Poseidon2 | 17,102,928 | 14,265,240 | — | 14,391,960 | 14,515,480 |
@@ -1129,15 +1169,30 @@ link lose the packed form's bytes at their floor (≈ 0.33 M at the design set).
 ragequit's Poseidon2 `C0` row, `over-cap` in `pool-ceilings.json` at 263,761 B, becomes 259,281 B, a floor of
 16,608,984, inside 2^24.
 
+**The association tree's writes with `PATH`** (PQP-7) [estimate; `PATH` is not measured: its price is taken as
+`APPEND`'s spike figure at the design set, 88,000 Cauchy and 130,000 Poseidon2, and the EVM side of a stored-node
+write as the ≈ 1.4 M that §10's ≈ 4.4 M leaves after its 32 Poseidon2 compressions at 93,766]:
+
+| Entry | Before (§10) | With `PATH` | Note |
+|---|---|---|---|
+| the stored-node association write alone (`poolAssocStep() = 2`) | ≈ 4.4 M (Poseidon2) | ≈ 1.5 M, either matrix | 64 slot reads, 66 slot writes, one call |
+| step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` | ≈ 15.2 M, standard | ≈ 13.2 M, floor-bound | the standard side ≈ 8.7 M: ≈ 12.35 M less the Cauchy insert, plus the note `APPEND` ≈ 0.4 M and the write ≈ 1.5 M |
+| the `CHAIN_DERIVED` public deposit | ≈ 12.1 M; ≈ 14.8 M | ≈ 1.5 M where `poolAssocStep() = 1` (two `APPEND`s; ≈ 12.1 M before); ≈ 8.3 M where 2 (≈ 14.8 M before) | where 2 the chain has no ML-DSA precompile: the ML-DSA-65 signature by the Solidity verifier, ≈ 5.81 M, remains |
+| exclusion, `poolAssocStep() = 1` | ≈ 9.2 M (64 Solidity compressions) | ≈ 0.3 M | two calls, ≈ 0.1 M of entry and writes |
+| exclusion, `poolAssocStep() = 2` | ≈ 4.4 M | ≈ 1.5 M | one call, the stored nodes rewritten |
+| exclusion, relayed (CTR-GOV-34) | ≈ 9.6 M; ≈ 10.4 M | ≈ 0.7 M where 1; ≈ 7.5 M where 2 | where 2 the chain has no ML-DSA precompile, so the holder's signature (≈ 5.81 M) is what remains |
+
+An `OFFCHAIN` token keeps the "before" column (the software path). State gas does not move with `PATH`.
+
 **Open items** (follow-ups for the plans; none is a code change of this spec):
 
-1. **L0 / L1, before the full gate on the final core tree:** op 15, the optimised compression with its differential
-   test, op 13's new preimage and `POOL_SELFTEST`, the two schedule prices and the schedule check, the op's vector
+1. **L0 / L1, before the full gate on the final core tree:** op 15 in both modes, the optimised compression with its differential
+   test, op 13's new preimage and `POOL_SELFTEST`, the four schedule prices and the schedule check, the op's vector
    rows (PQP-54).
-2. **The calibration** (the owner's timing run, PQP-53): the two insert prices beside the verify prices; then
+2. **The calibration** (the owner's timing run, PQP-53): the op's four prices beside the verify prices (`PATH`'s native time has no measurement yet); then
    `pool_ceilings` regenerated with the insert replaced, the packed widths and this layer's encoded ABI bytes (the
    548 B allowance leaves out ≈ 1,980 B of every withdraw, and a delivery and openings where they apply).
-3. **This layer's build measures:** the insert's EVM side at the three sets in its own layout (PQP-8's digests, the
+3. **This layer's build measures:** the `APPEND` insert's EVM side at the three sets in its own layout (PQP-8's digests, the
    leaf stored); the cold or warm call; the wire codec; ops 8, 11, 12 and 14 with all three changes; the pins that
    move, old → new.
 4. **The packed wire form lands in every layer at once:** the contract's ABI and its tests; the encoders of `ua-rs`
@@ -1148,12 +1203,14 @@ ragequit's Poseidon2 `C0` row, `over-cap` in `pool-ceilings.json` at 263,761 B, 
 5. **Forms a measurement decides** (PQP-3): the Poseidon2 merged form at `n2304-kmax4096` (the final ABI's bytes,
    the calibrated price, the codec) and at `n2048-kmax1024` (the calibrated price). A change of form is the
    owner's.
-6. **`poolAssocStep()`** (PQP-3): with op 15 a step 1 that carries the association insert without the ML-DSA
-   precompile is ≈ 15.2 M with ML-DSA-65 [estimate: ≈ 20.4 M less the Solidity insert, plus the op path]; the rule
-   stays as it is until that is measured and the owner rules.
-7. **Not served by op 15:** the stored-node association write and the exclusion (32 and 64 compressions in
-   Solidity). An op for them would be a new ruling.
-8. **A structured Poseidon2 product in the native code** (it would lower the Poseidon2 insert price); not built.
+6. **`poolAssocStep()` and its `hashMatrix = 1` requirement** (PQP-2, PQP-3): with `APPEND` a step 1 that carries
+   the association insert without the ML-DSA precompile is ≈ 15.2 M with ML-DSA-65 [estimate: ≈ 20.4 M less the
+   Solidity insert, plus the op path], and with `PATH` a Cauchy step 2 where `poolAssocStep() = 2` is under its
+   floor [estimate]. Both rules stay as they are until this layer's build measures the stored-node write's EVM side
+   and step 1 with the association `APPEND`, and the owner rules.
+7. **`PATH` is unmeasured:** its native time, its EVM side in each of the three uses of PQP-7, and the exclusion's
+   two-call cost; the rows of the table above are replaced by the build's.
+8. **A structured Poseidon2 product in the native code** (it would lower the Poseidon2 prices of both modes); not built.
 
 ## 11. Regulated kinds and `CHAIN_DERIVED` (SPECIFIED)
 

@@ -125,7 +125,7 @@ flowchart BT
 | Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
 |---|---|---|---|---|---|---|
 | L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | BUILT, per section in the core spec; SPECIFIED: PQP-11's tier handles, the wasm32 product pool prover (the L0/L1 plan's controller call 38), the full-gate run; PQP-12 PLANNED | — | first | round 1 fixed, re-review pending |
-| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53, PQP-54 | BUILT: PQP-50, PQP-51 (library and plugin); SPECIFIED: PQP-53 (no pool row priced; the calibration, L1's exit gate, has not run), PQP-54 (the tree insert op 15, owner 2026-12-07; nothing built) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
+| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53, PQP-54 | BUILT: PQP-50, PQP-51 (library and plugin); SPECIFIED: PQP-53 (no pool row priced; the calibration, L1's exit gate, has not run), PQP-54 (the Merkle hash op 15, owner 2026-12-07; nothing built) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
 | Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-39](../../decisions.md#ARCH-POS-39)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, PQP-70, PQP-71, PQP-80, PQP-81, PQP-108 … PQP-110, PQP-124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-40](../../decisions.md#ARCH-POS-40)) | — | that round | — |
@@ -267,9 +267,11 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     family, never per token. Private receiving is on by default: the wallet registers both families at registration,
     whatever tokens the chain has; the user may switch it off. A UA registered without it (a UA registered from a registration blob among them, controller call 108), or an older UA, registers at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
     choice; per-token published requests stay `setPaymentRequest` (ZAP-54, PQP-80, PQP-112, PQP-114, PQP-116).
-    **The tree insert, the frontier and the wire form** (owner 2026-12-07; owner: yes; [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07): every frontier
-    insert of the pool is one precompile op with the token's hash, both matrices, the Solidity insert staying as the
-    software path with the same storage (the verify layer's
+    **The Merkle hash op, the frontier and the wire form** (owner 2026-12-07; owner: yes; [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-07): the pool
+    trees' hashes are computed by one precompile op, `OP_POOL_MERKLE_HASH`, with the token's hash, both matrices,
+    in two modes: `APPEND` for every frontier insert and `PATH` for the association tree's stored-node write and
+    the exclusion; the op hashes only and the contract writes all state, the Solidity hash staying as the software
+    path with the same storage (the verify layer's
     [PQP-54](2026-11-30-pqz-anonymity-verify.md#PQP-54), the contract layer's PQP-7); an insert writes only the
     frontier node at the lowest zero bit of its index, and a frontier entry is current only at a set bit of the next
     index (PQP-7); a pool entry's output ciphertext travels in the token's stored form, as named fields, the token
@@ -2394,8 +2396,8 @@ Codex review unless marked) it came from.
   designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), in the contract
   release before the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its
   size-gate row, before or with the contract layer.
-- **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-50, PQP-53), with the tree insert op 15
-  and its two prices (PQP-54), in a Nethermind plugin release
+- **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-50, PQP-53), with the Merkle hash op 15
+  and its four prices (PQP-54), in a Nethermind plugin release
   whose start-up id check knows the pool ids (PQP-51); a pool is on only where op 13's self-test passes: `CUSTOM` is
   refused elsewhere, `DEFAULT` resolves to off (PQP-2). **Publish order** (public-wraps spec, PWR-16): the pool release
   of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
