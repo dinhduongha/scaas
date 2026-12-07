@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
 use zether_pool::circuit::ragequit;
-use zether_pool::circuit::withdraw::{self, Variant, WithdrawWit};
+use zether_pool::circuit::withdraw::{self, WithdrawWit};
 use zether_pool::forged::{self, Alias};
 use zether_pool::keys::{self, KeyRow};
 use zether_pool::note;
@@ -32,7 +32,9 @@ use zether_pool::sigma::{
 use zether_pool::strict::{self, Check};
 use zether_pool::tree::Tree;
 
-use zether_pool::kat::{ragequit_case, SRS_SEED};
+use zether_pool::kat::{
+    domain, dstmt, ragequit_case, var, withdraw_wit, wstmt, D, SRS_SEED, V, W, X_S,
+};
 const SRS: &str = "test-insecure";
 
 fn hx(b: &[u8]) -> String {
@@ -53,15 +55,6 @@ fn f(x: u64) -> Fr {
 
 fn sha(b: &[u8]) -> String {
     hex::encode(Sha256::digest(b))
-}
-
-fn var(id: u8) -> Variant {
-    Variant {
-        hidden: id & 8 != 0,
-        creator: id & 4 != 0,
-        association: id & 2 != 0,
-        link: id & 1 != 0,
-    }
 }
 
 // ---- the files, in the order they are made; each names the files it reads ----
@@ -97,14 +90,6 @@ impl Gen {
             .insert(name, serde_json::to_string_pretty(&o).unwrap() + "\n");
         eprintln!("[vectors] {name}: made");
         self.order.push(name);
-    }
-}
-
-fn domain() -> Domain {
-    Domain {
-        chain_uid: [0x24; 32],
-        chain_id: 22_779,
-        token: [0x5f; 20],
     }
 }
 
@@ -260,74 +245,6 @@ fn association_body() -> Value {
 
 // ---- witnesses ----
 
-const V: u64 = 1_000;
-const W: u64 = 600;
-const FEE: u64 = 15;
-
-/// An honest note for withdraw variant `id` (the tests' case): `LINEAGE` or `CREATOR` (not passed on, kept), its
-/// label's association leaf at index 1.
-fn withdraw_wit(id: u8) -> WithdrawWit {
-    let v = var(id);
-    let (ask, d, nk, rho, label) = (f(0xa5c), f(0xd1), f(0x5eed), f(7), f(0x1abe1));
-    let a = note::owner(note::ivk(note::ak(ask), nk), d);
-    let mut t = Tree::new();
-    for i in 0..5u64 {
-        t.insert(if i == 2 {
-            note::leaf(V, label, note::pair_right(false, a, rho))
-        } else {
-            f(100 + i)
-        })
-        .unwrap();
-    }
-    let mut at = Tree::new();
-    for i in 0..3u64 {
-        at.insert(if i == 1 {
-            note::assoc_leaf(label)
-        } else {
-            f(200 + i)
-        })
-        .unwrap();
-    }
-    let _ = v;
-    WithdrawWit {
-        v: V,
-        w: W,
-        label,
-        ask,
-        d,
-        nk,
-        rho,
-        rho2: f(8),
-        path: t.path(2).unwrap().0,
-        index: 2,
-        asp_path: at.path(1).unwrap().0,
-        asp_index: 1,
-        rho2_free: f(9),
-        a2: f(0xa2),
-        ..WithdrawWit::default()
-    }
-}
-
-fn wstmt(valid_until: u64) -> WithdrawStmt {
-    WithdrawStmt {
-        domain: domain(),
-        pool_id: f(0x9001),
-        leg: 2,
-        recipient: sigma::zether_ua(&(G1Affine::generator() * f(0x7ecf)).into_affine()),
-        relayer: [0x22; 32],
-        fee: FEE,
-        valid_until,
-        delivery_hash: [0; 32],
-        y_rcpt: (G1Affine::generator() * f(0x7ecf)).into_affine(),
-        y_a: Some((G1Affine::generator() * f(0xa0d1)).into_affine()),
-        key_epoch: 3,
-        credit_copy: true,
-    }
-}
-
-const X_S: u64 = 0x5_0005;
-const D: [u8; 32] = [0xd5; 32];
-
 /// `refusedAt`'s link and equation (`"credit 5 cCpW"` → `(Credit, 5)`).
 fn refused_at(eq: &str) -> sigma::Skip {
     let mut w = eq.split(' ');
@@ -374,21 +291,6 @@ fn isolated_withdraw(
         "{eq}: not isolated"
     );
     json!(format!("{e:?}"))
-}
-
-fn dstmt(v: u64) -> DepositStmt {
-    let g = G1Affine::generator();
-    let h = (g * f(0x4a11)).into_affine();
-    DepositStmt {
-        domain: domain(),
-        digest: D,
-        h_pool: h,
-        c_out: (g * f(v) + h * f(X_S)).into_affine(),
-        d_out: (g * f(X_S)).into_affine(),
-        label: f(0x1abe1),
-        depositor: [0x33; 32],
-        entry_ref: [0x44; 32],
-    }
 }
 
 // ---- the JSON of the calls' outputs ----
@@ -515,7 +417,7 @@ impl Gen {
         let mut proofs = vec![];
         let mut wrong = vec![];
         for id in 0..16u8 {
-            let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
+            let (st, o, _) = self.withdraw(id, withdraw_wit(), 40 + id, Forge::default());
             assert_eq!(
                 sigma::verify_withdraw(self.vk(id), var(id), &st, &o),
                 Ok(())
@@ -650,7 +552,7 @@ impl Gen {
             ki, json!({"rows": proofs, "wrongLength": wrong}), dir);
 
         // Σ links and PoKs: honest per role, a negative per equation, condition 4 per link
-        let (wst, wo, wt) = self.withdraw(9, withdraw_wit(9), 60, Forge::default());
+        let (wst, wo, wt) = self.withdraw(9, withdraw_wit(), 60, Forge::default());
         // the hidden credit without the auditor's copy (review Z-32, Codex A-17): cWa = dWa = a3 = a4 = O, zT = 0
         let nst = WithdrawStmt {
             credit_copy: false,
@@ -660,7 +562,7 @@ impl Gen {
             self.pk(8),
             var(8),
             &nst,
-            withdraw_wit(8),
+            withdraw_wit(),
             Some([74; 32]),
             Forge::default(),
         )
@@ -682,7 +584,7 @@ impl Gen {
             Ok(())
         );
         let neg = |g: &Gen, id: u8, seed: u8, forge: Forge, name: &str, eq: &str| {
-            let (st, o, _) = g.withdraw(id, withdraw_wit(id), seed, forge);
+            let (st, o, _) = g.withdraw(id, withdraw_wit(), seed, forge);
             let err = isolated_withdraw(g.vk(id), id, &st, &o, eq);
             let mut v = withdraw_json(id, &st, &o, seed);
             v["name"] = json!(name);
@@ -710,7 +612,7 @@ impl Gen {
         dmis["error"] = err;
         dmis["name"] = json!("cp_value_mismatch_deposit");
         dmis["refusedAt"] = json!("deposit 2 cCp");
-        let mut w2 = withdraw_wit(8);
+        let mut w2 = withdraw_wit();
         w2.w = W - 9;
         let mut credit_mis = {
             let (st, o, _) = self.withdraw(
@@ -729,7 +631,7 @@ impl Gen {
         };
         credit_mis["name"] = json!("cp_value_mismatch_credit");
         credit_mis["refusedAt"] = json!("credit 5 cCpW");
-        let mut w3 = withdraw_wit(1);
+        let mut w3 = withdraw_wit();
         w3.label = f(0x1abe2);
         let mut audit_mis = {
             let (st, o, _) = self.withdraw(
@@ -911,8 +813,8 @@ impl Gen {
         };
         // aliasNullifier under withdraw keys too (review Z-29): circuit 0 and the hidden circuit 8, `nf` at input 1
         let walias = |g: &Gen, id: u8, seed: u8| {
-            let (_, o, _) = g.withdraw(id, withdraw_wit(id), seed, Forge::default());
-            let (c, cm) = withdraw::build(var(id), &o.public, Some(withdraw_wit(id))).unwrap();
+            let (_, o, _) = g.withdraw(id, withdraw_wit(), seed, Forge::default());
+            let (c, cm) = withdraw::build(var(id), &o.public, Some(withdraw_wit())).unwrap();
             let x = forged::alias(g.pk(id), &c, &cm, Alias::Public(1), [seed; 32]).unwrap();
             assert_eq!(x.stmt[32..64], forged::plus_r(&o.public.nf));
             fx(g, x, Alias::Public(1), "aliasNullifier", id)
@@ -936,7 +838,7 @@ impl Gen {
         .unwrap();
         let (st1, o1, _) = self.withdraw(
             1,
-            withdraw_wit(1),
+            withdraw_wit(),
             71,
             Forge {
                 cp_on_nf: Some(f(0xde17a)),

@@ -1,22 +1,127 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Test only (feature `test-hooks`): the known-answer cases shared by the vector generator and the wasm32 smoke. Over
-//! the INSECURE seeded test string (ZAP-35). UNAUDITED.
+//! Test only (feature `test-hooks`): the known-answer cases shared by the vector generator, the wasm32 smoke and the
+//! prove-cost harness (`bench`). Over the INSECURE seeded test string (ZAP-35). UNAUDITED.
 
 use crate::circuit::ragequit::{self, RagequitPublic, RagequitWit};
+use crate::circuit::withdraw::{Variant, WithdrawWit};
 use crate::keys::{preimage_plonk, preprocess_id};
 use crate::note;
 use crate::plonk;
 use crate::setup::Powers;
-use ark_bls12_381::Fr;
+use crate::sigma::{self, DepositStmt, Domain, WithdrawStmt};
+use crate::tree::Tree;
+use ark_bls12_381::{Fr, G1Affine};
+use ark_ec::{AffineRepr, CurveGroup};
 use sha2::{Digest, Sha256};
 
 /// The test string's seed (`keys.json`'s `srsSeed`).
 pub const SRS_SEED: u64 = 1;
 /// The note's value.
 pub const V: u64 = 1_000;
+/// The withdrawn amount and the fee of the withdraw case.
+pub const W: u64 = 600;
+pub const FEE: u64 = 15;
+/// The deposit's transfer opening `s` and its digest `D`.
+pub const X_S: u64 = 0x5_0005;
+pub const D: [u8; 32] = [0xd5; 32];
 
 fn f(x: u64) -> Fr {
     Fr::from(x)
+}
+
+/// The withdraw variant of `circuitId` `id` (0–15).
+pub fn var(id: u8) -> Variant {
+    Variant {
+        hidden: id & 8 != 0,
+        creator: id & 4 != 0,
+        association: id & 2 != 0,
+        link: id & 1 != 0,
+    }
+}
+
+/// The test chain's domain.
+pub fn domain() -> Domain {
+    Domain {
+        chain_uid: [0x24; 32],
+        chain_id: 22_779,
+        token: [0x5f; 20],
+    }
+}
+
+/// An honest note for every withdraw variant (the tests' case): not passed on, its leaf at index 2, its label's
+/// association leaf at index 1.
+pub fn withdraw_wit() -> WithdrawWit {
+    let (ask, d, nk, rho, label) = (f(0xa5c), f(0xd1), f(0x5eed), f(7), f(0x1abe1));
+    let a = note::owner(note::ivk(note::ak(ask), nk), d);
+    let mut t = Tree::new();
+    for i in 0..5u64 {
+        t.insert(if i == 2 {
+            note::leaf(V, label, note::pair_right(false, a, rho))
+        } else {
+            f(100 + i)
+        })
+        .unwrap();
+    }
+    let mut at = Tree::new();
+    for i in 0..3u64 {
+        at.insert(if i == 1 {
+            note::assoc_leaf(label)
+        } else {
+            f(200 + i)
+        })
+        .unwrap();
+    }
+    WithdrawWit {
+        v: V,
+        w: W,
+        label,
+        ask,
+        d,
+        nk,
+        rho,
+        rho2: f(8),
+        path: t.path(2).unwrap().0,
+        index: 2,
+        asp_path: at.path(1).unwrap().0,
+        asp_index: 1,
+        rho2_free: f(9),
+        a2: f(0xa2),
+        ..WithdrawWit::default()
+    }
+}
+
+/// The withdraw statement of the withdraw case.
+pub fn wstmt(valid_until: u64) -> WithdrawStmt {
+    WithdrawStmt {
+        domain: domain(),
+        pool_id: f(0x9001),
+        leg: 2,
+        recipient: sigma::zether_ua(&(G1Affine::generator() * f(0x7ecf)).into_affine()),
+        relayer: [0x22; 32],
+        fee: FEE,
+        valid_until,
+        delivery_hash: [0; 32],
+        y_rcpt: (G1Affine::generator() * f(0x7ecf)).into_affine(),
+        y_a: Some((G1Affine::generator() * f(0xa0d1)).into_affine()),
+        key_epoch: 3,
+        credit_copy: true,
+    }
+}
+
+/// The deposit statement opening `v` under `(X_S, H_pool)`.
+pub fn dstmt(v: u64) -> DepositStmt {
+    let g = G1Affine::generator();
+    let h = (g * f(0x4a11)).into_affine();
+    DepositStmt {
+        domain: domain(),
+        digest: D,
+        h_pool: h,
+        c_out: (g * f(v) + h * f(X_S)).into_affine(),
+        d_out: (g * f(X_S)).into_affine(),
+        label: f(0x1abe1),
+        depositor: [0x33; 32],
+        entry_ref: [0x44; 32],
+    }
 }
 
 /// The ragequit case of `proofs.json` (`LINEAGE` without `creator`, `CREATOR` with), its note at index 2.

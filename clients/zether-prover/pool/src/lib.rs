@@ -17,6 +17,8 @@
 //! `s`, `t`, the amounts), and whatever a caller keeps.
 //! Arithmetic on secrets is variable-time (the core spec's ZAP-68 stated limit).
 
+#[cfg(feature = "test-hooks")]
+pub mod bench;
 pub mod circuit;
 #[cfg(feature = "test-hooks")]
 pub mod forged;
@@ -48,6 +50,50 @@ mod wasm {
     pub fn ragequit17_js() -> Result<Vec<String>, String> {
         let (d, p) = crate::kat::ragequit17()?;
         Ok(vec![hex::encode(d), hex::encode(p)])
+    }
+
+    /// Test only (`test-hooks`): the prove-cost harness's case on wasm32 (`smoke/bench.cjs`; ZAP-34): one circuit's
+    /// keys, a proof by the product entry from fresh randomness, and the last proof verified here with its bytes
+    /// `[public, cCp, proof]` as hex, for the native check (`zether-pool-bench --check`).
+    #[cfg(feature = "test-hooks")]
+    #[wasm_bindgen]
+    pub struct BenchCase(crate::bench::Case);
+
+    #[cfg(feature = "test-hooks")]
+    #[wasm_bindgen]
+    impl BenchCase {
+        #[wasm_bindgen(constructor)]
+        pub fn new(id: u8) -> Result<BenchCase, String> {
+            crate::bench::Case::new(id).map(BenchCase)
+        }
+
+        pub fn gates(&self) -> u32 {
+            self.0.gates() as u32
+        }
+
+        pub fn domain(&self) -> u32 {
+            self.0.domain() as u32
+        }
+
+        pub fn prove(&mut self) -> Result<(), String> {
+            self.0.prove()
+        }
+
+        pub fn verify(&self) -> Result<Vec<String>, String> {
+            let m = self.0.verify()?;
+            Ok(vec![
+                hex::encode(m.public),
+                hex::encode(m.ccp),
+                hex::encode(m.proof),
+            ])
+        }
+    }
+
+    /// Test only (`test-hooks`): the linear memory's size in bytes, its peak (wasm memory never shrinks).
+    #[cfg(feature = "test-hooks")]
+    #[wasm_bindgen(js_name = wasmMemoryBytes)]
+    pub fn wasm_memory_bytes() -> f64 {
+        (core::arch::wasm32::memory_size(0) * 65_536) as f64
     }
 
     /// `version()` for the Node smoke (wasm-smoke.sh).

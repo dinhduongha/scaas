@@ -64,6 +64,11 @@ name = "zether-pool-setup"
 name = "zether-pool-vectors"
 required-features = ["test-hooks"]
 
+# the prove-cost harness (ZAP-34; src/bench.rs, bench.sh): the test string, so test-hooks only
+[[bin]]
+name = "zether-pool-bench"
+required-features = ["test-hooks"]
+
 [features]
 # Test only (controller call 3), never in a product build: the seeded insecure SRS (`test-srs`), and in later tasks the
 # fixed prover seed, the nonce log, the cheat witnesses and the forged-fixture builders. Proofs made with it are not
