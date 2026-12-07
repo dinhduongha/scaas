@@ -976,7 +976,9 @@ def cmd_facts_check(area):
                     pend["target file not written yet"] += 1
                     continue
                 if tf not in texts:
-                    texts[tf] = norm_text(read(d(tf)))
+                    # the register's text is the index and its entry files (scripts/decisions_split.py)
+                    src = register_files() if tf == "decisions.md" else [d(tf)]
+                    texts[tf] = norm_text("\n".join(read(p) for p in src))
                 if corpus is None:
                     corpus = norm_text("\n".join(read(p) for p in current_docs()))
                 for k in f["keys"].split(" ¦ "):
@@ -988,7 +990,7 @@ def cmd_facts_check(area):
                     if kk not in texts[tf] and not (k.startswith("`") and kk in corpus):
                         errs.append(f"{f['fact_id']} [{f['section']}] key {k} not in {tf}")
             elif part.startswith("superseded:"):
-                e = entries.get(part[11:])
+                e = entries.get(id_pad.pad(part[11:]))  # the fact ledger is history and keeps the two-digit ids
                 if entries and (not e or e.status != "superseded"):
                     errs.append(f"{f['fact_id']}: {part} is not superseded in the register")
                 elif not entries:
@@ -1030,9 +1032,11 @@ def cmd_facts_trace(source):
         kind, _, val = part.partition(":")
         if kind == "target":
             f, _, a = val.partition("#")
+            a, val = id_pad.pad(a), f + (a and "#" + id_pad.pad(a))
             return f"landed: [{val}](../{f}{'#' + a if a else ''})"
         if kind == "history":
             return f"{word[kind]} ({val})"
+        val = id_pad.pad(val)
         e = reg.get(val)
         return f"{word.get(kind, kind)}: [{val}](../decisions{'/' + val + '.md' if e else '.md'})" + (
             f" — {e.title}" if e else ""

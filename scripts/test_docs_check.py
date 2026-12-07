@@ -76,6 +76,21 @@ def main():
     r = check(top / "docs")
     assert r.returncode == 0, r.stdout
     assert "NODE-JOB-0001" in run(top / "docs", "resolve", "R91").stdout
+    # facts: a key of the register is found in an entry file; the ledger (history) keeps its two-digit ids
+    ledger = top / "docs" / "history" / "reorg" / "facts"
+    ledger.mkdir(parents=True)
+    old = ENTRY.split("\n\n", 2)[2].replace("JOB-0001", "JOB-0081").replace("R91", "—")
+    old = old.replace("status: current", "status: superseded").replace(
+        "superseded-by: —", "superseded-by: NODE-JOB-0001"
+    )
+    (top / "docs" / "decisions" / "NODE-JOB-0081.md").write_text(old)
+    for key, sup, miss in (("duplicate", "81", 0), ("no such key", "81", 1), ("duplicate", "01", 1)):
+        (ledger / "x.tsv").write_text(
+            "fact_id\tsection\tkind\texcerpt\tkeys\tdisposition\thint\n"
+            f"x.md:1\ts\tprose\te\t{key}\ttarget:decisions.md;superseded:NODE-JOB-{sup}\t\n"
+        )
+        r = run(top / "docs", "facts", "check")
+        assert r.returncode == miss and f"{miss} miss(es)" in r.stdout, r.stdout
     (top / "docs" / "decisions" / "NODE-JOB-0001.md").write_text(
         ENTRY.replace("R91", "R91 nonsense").replace("status: current", "status: bogus")
     )
