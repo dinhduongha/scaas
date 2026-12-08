@@ -115,7 +115,7 @@ each pool's L6 removes its own pool's exception.
 |---|---|---|
 | the display rows: PQP-0114's row per signature, the terms checked before each | 11, 20 | 5–10 (the review's lines are the SDK's) |
 | the view key's wire form by tier and scope, the carried dedications; the export only after PQP-0114's row is confirmed | 3 | 9 |
-| every signer wrapper's pool builders, digests and signing calls, each with its readers of PQP-0119's rows (owner 2026-12-09, Q3: all eight; `ua-dart` in Dart) | 23 | 14 |
+| every signer wrapper's pool builders, digests and signing calls, each with its readers of PQP-0119's rows (owner 2026-12-09, Q3: all eight; `ua-dart` in Dart) | 23, 23b | 14 |
 | L3's lines of the refusal table | 25 | 15 |
 
 ### Already in `dev`, read and not rebuilt
@@ -603,7 +603,7 @@ first); every language of `bindings/langs` is regenerated and its `--check` is g
 
 **Files:** Create `runs/2026-12-09-pqz-pool-l6-wrappers.txt`. Code only as a finding returned to L3 Task 23.
 
-**Waits for:** L3 Task 23, merged.
+**Waits for:** L3 Task 23 and, for `ua-dart`, its Task 23b (added by the L3 plan's revision of 2026-12-09), merged.
 
 **Required properties:** the wrappers' pool code is L3 Task 23's, not rebuilt here. §28.12's question 5 is
 answered (owner 2026-12-09, Q3; PQP-0115's Change): every wrapper carries the full pool surface, and `ua-dart`
