@@ -292,6 +292,11 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
    for Task 11's image, and the owner's run times the precompiles, not the contracts. "Task 14 after 12 and 9g" in the
    Execution notes reads "after 12" for this round.
 
+16. **Group ends for the gates** (owner 2026-12-09, ARCH-POS-0043). Each task: red first, its own checks at the
+   default set (`n2304-kmax4096`), the build, format. Group 1 is Tasks 8, 9, 9a and 9b: their mutants run together
+   after 9b and before Task 10, whose full gate covers the four sets. Group 2 is Tasks 11, 11a and 12: their mutants run
+   after Task 12. A task's "Mutants" and "at the four sets" steps move to its group's end; their lists are unchanged.
+
 ## Resolved questions (owner 2026-12-08)
 
 1. **The `PATH` rows over the 1,000-insert tree are a fixed sample of 32 leaves**, per set and matrix, not one row per
