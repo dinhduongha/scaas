@@ -94,7 +94,7 @@ failed call into "unsupported"). With the whole gas present, `false` is the chai
 chain's precompiles answer correctly; a faulty precompile is outside the threat model** (owner 2026-12-04,
 [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)): the floor does not give each refusal call (ZAP-0037) its own stipend,
 since on a compliant chain a starved refusal call fails exactly as a real refusal does. **A must-succeed call of the
-probe that fails reverts `ProbeGasLow`** (public-wraps review round 4), as op 13 does in the PQZ design: a compliant
+probe that fails reverts `ProbeGasLow`** (public-wraps review round 4), as op 15 does in the PQZ design: a compliant
 chain that prices EIP-2537 above the bisection's chain would otherwise starve it into `false`. A missing precompile
 still answers `false` (the call succeeds with no data). The must-succeed calls (G1ADD, the two valid G1MSM, the two
 pairing answers) forward all their gas, so more gas cures a `ProbeGasLow` there; a chain where one fails for a reason

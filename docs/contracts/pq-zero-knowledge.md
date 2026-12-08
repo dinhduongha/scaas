@@ -2013,7 +2013,7 @@ at the v3 roll-out. Retired, never deployed: PQZL `…/v1` (2026-10-13) and the 
 input = u8(op) ‖ be4(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)     (be4: 4 bytes, a 5-byte frame head)
 ```
 
-Op 15, the pool's Merkle hash (SPECIFIED, not built), is not framed so: after item 1, an input whose byte 0 is 15 goes
+Op 13, the pool's Merkle hash (SPECIFIED, not built), is not framed so: after item 1, an input whose byte 0 is 13 goes
 to its own price selection and decoder ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)), which
 also gives its result lengths and how the library reports them. Items 2–7 and the output below are the framed ops'.
 
@@ -2323,7 +2323,7 @@ Address `0x000000000000000000000000000000005caa0f01` ([CTR-PQZ-0010](#CTR-PQZ-00
 Input `u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof`; output 32 bytes, `…01` valid, `…00` otherwise; never reverts on
 cryptographic failure; reverts (consumes all gas) only on input `> MAX_INPUT` bytes, the set's limit `pqz_max_input()`:
 524,288 at every set since the R0 review fix (`n2048-kmax1024` was 393,216; [serialization v1](#serialization) item 1;
-plan 5h Task 8d: the node reads the library's limit). The cap applies to every op. Op 15, the pool's Merkle hash
+plan 5h Task 8d: the node reads the library's limit). The cap applies to every op. Op 13, the pool's Merkle hash
 (SPECIFIED, not built), is not framed so and takes no statement and no proof: after the cap its decoder and lengths
 are [PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s (a `PATH` input of 2,144 B; a 32-byte
 result for a refusal within the cap, 64 or 128 B for a successful `APPEND`, 2,048 B for a successful `PATH`).
@@ -2337,8 +2337,8 @@ result for a refusal within the cap, 64 or 128 B for a successful `APPEND`, 2,04
 | 5 | `OP_DISCLOSE_RECEIVER` | [disclosure](#disclosure) (also auditor: `opTag` differs) |
 | 6 | `OP_SELFTEST` | empty: the whole input is exactly `u8(6) ‖ be4(0)`, anything else ⇒ `0` at the same price; computed at the first call in a process and cached for the process's life (same binary ⇒ same output, so caching keeps determinism and turns repeated calls into a lookup); the first call recomputes the fixed KATs (matrix digest, keygen, enc/dec, one PQZH FFT round trip) **and** verifies two pairs of compiled-in `R_REG` vectors, one valid and one invalid per `proofSystemId` (PQZL, PQZH); returns `keccak256(kat_digest ‖ u8(pqzl_valid) ‖ u8(pqzl_invalid) ‖ u8(pqzh_valid) ‖ u8(pqzh_invalid))` (P6e D13, `pqz-core/ffi/src/selftest.rs`) |
 
-For **every proof-verification op** (every op except the self-tests, 6 here and the pool's 13, whose input and result
-rules are their own, and op 15 above) the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
+For **every proof-verification op** (every op except the self-tests, 6 here and the pool's 15, whose input and result
+rules are their own, and op 13 above) the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
 belongs to `op` and a `proofSystemId` it implements, that the total length is one of the op's fixed lengths, every
 canonical rule of [serialization v1](#serialization), and `1 ≤ len(proof) ≤ MAX_PROOF(id)` (98,304 B PQZL; the set's
 `MAX_PROOF_PQZH`, 327,680 B at the three PQZH sets, none at `n2816-kmax65536`); anything else returns `0`. It then dispatches on the `proofSystemId`. `pqz-core` does not repeat these checks: it reads only the
@@ -2490,7 +2490,7 @@ median of valid KATs; `t_ecMul` = median of `0x07` (priced 6,000) on the same ho
 to work the chain already meters. With `t_ecMul ≈ 50 µs` (to be measured) that is ≈ 0.12 M gas per ms. Inputs rejected
 by the decoder or the prefix check cost the same formula (gas never depends on validity). **The rows are the
 allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active schedule; an input with no row (short,
-unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 15's four
+unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
 fixed prices (SPECIFIED, not built) are no such rows
 ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). `OP_SELFTEST`
 has a **fixed** price `G_6` = `selftestGas` (no length term) = the smallest row's gas, not the cold price: the plugin

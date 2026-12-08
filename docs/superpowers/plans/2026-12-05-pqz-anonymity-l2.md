@@ -4,8 +4,8 @@
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 > **Superseded in part (owner 2026-12-07, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day).**
-> This plan predates the Merkle hash op 15, the lazy frontier writes and the packed wire form. The contract spec's
-> [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) (op 15's `APPEND` and `PATH`, one frontier entry
+> This plan predates the Merkle hash op (op 13), the lazy frontier writes and the packed wire form. The contract spec's
+> [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) (op 13's `APPEND` and `PATH`, one frontier entry
 > per insert, `PoolMerkleHashFailed()`, the replayed op answers in forge),
 > [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) (the packed output fields),
 > [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the exclusion by `PATH`, the frontier repair)
@@ -14,8 +14,8 @@
 > 15 answer); the association writes and the exclusion (Task 18's `assocInsertFrontier`, `assocWriteNode` /
 > `nodeAt`, `assocExclude`); the payout and link fixtures (Tasks 14 to 17: the `out` and link fields' widths and
 > length tests); the gas pins (Task 26: "the frontier's 64 slots" and the first-insert rows). Also moved (review of
-> 2026-12-08, D-3): Task 9's `entries` stage records each scripted entry's op 15 calls with full input, native status,
-> returned length and bytes, and the stand-in answers op 15 from both sources of the overview's
+> 2026-12-08, D-3): Task 9's `entries` stage records each scripted entry's op 13 calls with full input, native status,
+> returned length and bytes, and the stand-in answers op 13 from both sources of the overview's
 > [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119) (`<set>/merkle-op.json`, `entries.json`), an input in
 > neither failing the test; Tasks 14 to 17 check, at the four views that take a packed field, its errors and the
 > successful view's bytes against the independent builder (the contract spec's
@@ -23,10 +23,14 @@
 > charges the selected mode and matrix price once, with no length surcharge and no fixture-lookup overhead in a pin
 > (the verify spec's [PQP-0054](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)); Task 28 drives `APPEND` and
 > `PATH` through the real token and plugin, each root compared with one rebuilt from the leaves; the artefacts table
-> below gains op 15, its four prices and `merkle-op.json`. Revise a task's
+> below gains op 13, its four prices and `merkle-op.json`. Revise a task's
 > acceptance criteria from those rules before executing it; where the plan and the spec differ, the spec wins.
-> The [op 15 plan](2026-12-08-pqz-op15.md) builds op 15, `merkle-op.json` and the link's packed L0 rows; it takes none
+> The [Merkle hash plan](2026-12-08-pqz-merkle-hash.md) builds op 13, `merkle-op.json` and the link's packed L0 rows; it takes none
 > of these tasks, which stay here for this plan's fix round (its section "What this plan takes of the L2 plan").
+
+> **Op numbers (owner 2026-12-08, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day).** The
+> Merkle hash op is op 13 and the pool self-test op 15 (it was op 13; the Merkle hash was specified as op 15). The tasks below keep the old numbers until this plan's fix round renumbers them.
+> The [Merkle hash plan](2026-12-08-pqz-merkle-hash.md)'s Task 0 moves the built self-test.
 
 **Goal:** build layer L2 of the PQZ anonymity design on EVM: the pool property of the PQZ token kinds 4, 5, 12 and 13,
 its state, its entries (§6), its views, its typed structs, the router op that relays the exclusion, the payment KEM
@@ -144,9 +148,9 @@ pattern); the service's own build is its own round.
 | the priced rows and `poolSelftestGas` in `chain/engine-pqz.json` (T30; PQP-0053) | the price per `(op, id, stmtLen)` | Tasks 6, 26, 28 |
 | `pqz-core/nethermind/pool_ceilings.py`, `pool-ceilings.json` (T29) | the per-relation ceilings | Tasks 0, 26 |
 | `pqz_prove` / `pqz-ffi` prove for ops 8–12, 14 (T16) | real proofs for the e2e | Task 28 |
-| op 15 `OP_POOL_MERKLE_HASH`, `APPEND` and `PATH` (the op 15 plan; PQP-0054; SPECIFIED, not built) | 128 / 64 / 2,048 bytes of nodes on success, the 32-byte zero word on a refusal | Tasks 5, 18 (stand-in), Task 28 (real) |
-| `vectors/pqz-pool/<set>/merkle-op.json` (the op 15 plan; PQP-0119's op 15 row, source 1) | op 15's fixture-independent rows per set and matrix: sequences, boundaries, synthetic tree scenarios, refusals, each with full input, status, returned length and bytes | Tasks 5, 18, 26 (the stand-in's replay, beside `entries.json`'s op 15 calls written by Task 9) |
-| the four op 15 prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` in `chain/engine-pqz.json` (T30 after the op 15 plan; PQP-0051, PQP-0054) | one fixed price per mode and `hashMatrix`, part of the complete pool schedule | Tasks 26, 28 |
+| op 13 `OP_POOL_MERKLE_HASH`, `APPEND` and `PATH` (the Merkle hash plan; PQP-0054; SPECIFIED, not built) | 128 / 64 / 2,048 bytes of nodes on success, the 32-byte zero word on a refusal | Tasks 5, 18 (stand-in), Task 28 (real) |
+| `vectors/pqz-pool/<set>/merkle-op.json` (the Merkle hash plan; PQP-0119's op 13 row, source 1) | op 13's fixture-independent rows per set and matrix: sequences, boundaries, synthetic tree scenarios, refusals, each with full input, status, returned length and bytes | Tasks 5, 18, 26 (the stand-in's replay, beside `entries.json`'s op 13 calls written by Task 9) |
+| the four op 13 prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` in `chain/engine-pqz.json` (T30 after the Merkle hash plan; PQP-0051, PQP-0054) | one fixed price per mode and `hashMatrix`, part of the complete pool schedule | Tasks 26, 28 |
 
 A row L2 needs and L0 does not hold is requested from its generator (PQP-0119: no generator recomputes a row another
 owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated library is hand-edited.

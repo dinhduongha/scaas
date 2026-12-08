@@ -10,7 +10,7 @@ unchanged. PQZ ≠ Zether.
 a side service.
 
 - **Consumes (the layers below):** L1 ([verify](2026-11-30-pqz-anonymity-verify.md)): on a `PRECOMPILE` token the
-  precompile's ops 8–14, ids, opTags and lengths (PQP-0050, PQP-0051, PQP-0053) and its Merkle hash op 15
+  precompile's ops 8–12, 14 and 15, ids, opTags and lengths (PQP-0050, PQP-0051, PQP-0053) and its Merkle hash op 13
   ([PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)), on an `OFFCHAIN` token a verifier UA's verdict
   (PQP-0060); L0 ([core](2026-11-30-pqz-anonymity-core.md)): the hash and the note (§5) with the generator's Solidity
   outputs (PQP-0010, PQP-0011), each statement's layout (§7); the PQZ token and op 1
@@ -78,16 +78,16 @@ check, and the token has no pool. **`DEFAULT` (0):** every other field zero or e
 is **eligible** iff all of: its kind is 4 or 5; its `pqzVerifyMode` is `PRECOMPILE`; its set has a pool
 (`PqzSet.HAS_POOL`, PQP-0051: false at `n2816-kmax65536` only; the flag is read, never the set's name); the release
 publishes the pool verifier set (the set's pool ids of PQP-0051 in its `PqzSet`, which every release from the pool
-release on carries); and the precompile's pool self-test (op 13, PQP-0051) answers `PqzSet.POOL_SELFTEST` on this chain.
+release on carries); and the precompile's pool self-test (op 15, PQP-0051) answers `PqzSet.POOL_SELFTEST` on this chain.
 An eligible token gets the pool with the all-zero fields, which are this spec's defaults (`hashMatrix` 0 Cauchy,
 `hashKind` 0, `ragequitMode` `LINEAGE`, `associationMode` `ALL`, no ASP, no auditor link, no denominations, `maxFee`
 0), and the form of PQP-0003 those give; it builds that pool as `CUSTOM` would, so PQP-0005's `PoolSinkKeyMismatch()` still
 reverts on an env whose sink pointer is missing or wrong (a broken environment fails closed). A token that is not
 eligible gets no pool: `DEFAULT` resolves to off and **adds no revert of its own**, on every chain alike. The
 ineligible cases: an `OFFCHAIN` token; kinds 12 / 13; a set without a pool; a release without the pool ids; and a chain
-whose precompile passes op 6 and answers op 13 with another word, e.g. `…00` because the schedule in force has no pool
+whose precompile passes op 6 and answers op 15 with another word, e.g. `…00` because the schedule in force has no pool
 rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among them: it reverts `SelfTestFailed`
-whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 13 call is made. **The last
+whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 15 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
 activation has no pool for ever, with no error; the pool release is therefore published on a chain only after that
 chain's pool schedule is in force, and its approval is created only then
@@ -95,17 +95,17 @@ chain's pool schedule is in force, and its approval is created only then
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-0002](2026-12-04-public-wraps.md#PWR-0002)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a
-signed `mtxCreateToken`, a gas estimator converging on the cheaper pool-off path). So the op 13 call decides only by a
+signed `mtxCreateToken`, a gas estimator converging on the cheaper pool-off path). So the op 15 call decides only by a
 32-byte answer, **in `DEFAULT` and in `CUSTOM` alike** (review round 2): `POOL_SELFTEST` is on; any other word is off
 under `DEFAULT` and `PoolUnsupportedOnThisChain()` under `CUSTOM`. A call that fails, or returns anything but one
 word, is out of gas and reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) in both modes, never
 "off" and never "unsupported" (the price is the chain's schedule, so the token names no figure). This rests on the
-precompile: ours answers an input it has no row for with 32 zero bytes and, for an input within `MAX_INPUT` as op 13's 5
+precompile: ours answers an input it has no row for with 32 zero bytes and, for an input within `MAX_INPUT` as op 15's 5
 bytes are, fails only when out of gas; a release for
 another precompile keeps that form ([PWR-0019](2026-12-04-public-wraps.md#PWR-0019)). The tests run on a stand-in etched
 at the precompile's address that burns the schedule's price (a `vm.mockCall` cannot run out of gas). Test: over every gas limit, a `DEFAULT` creation on an eligible chain reverts or gives `poolOn() = true`,
 directly and relayed; mutant: a failed call read as "off". **Cost** (the same review): every `PRECOMPILE` kind 4 / 5
-creation that leaves the field alone pays one op 13 call, `poolSelftestGas` where the schedule has the pool rows and
+creation that leaves the field alone pays one op 15 call, `poolSelftestGas` where the schedule has the pool rows and
 the smallest row's price where it has not; the kind 4 / 5 creation gas pins move with the pool release, old → new.
 **An auditor on the token does not change the
 resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
@@ -120,17 +120,17 @@ kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA
 CTR-PQZ-0012 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
 increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-0051, PQP-0060): a `PRECOMPILE` token whose
-precompile's pool self-test (op 13, PQP-0051) answers another word than `POOL_SELFTEST` reverts
+precompile's pool self-test (op 15, PQP-0051) answers another word than `POOL_SELFTEST` reverts
 `PoolUnsupportedOnThisChain()`, and one whose call fails or returns no word reverts `ProbeGasLow` (above); a
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-0003) reverts `PoolConfigInvalid(2)` (owner
 2026-11-30: such a token takes the Poseidon2-matrix variant). An `OFFCHAIN` token takes the pool under `CUSTOM` only
 (PQP-0060). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
-above (accepted, `poolOn()` false), among them "op 6 passes, op 13 answers `…00`"; `DEFAULT` on a chain without the
+above (accepted, `poolOn()` false), among them "op 6 passes, op 15 answers `…00`"; `DEFAULT` on a chain without the
 precompile (`SelfTestFailed`, the token's own refusal); `DEFAULT` with a wrong sink pointer (`PoolSinkKeyMismatch`);
-`DEFAULT` and `CUSTOM` with the op 13 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF`
+`DEFAULT` and `CUSTOM` with the op 15 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF`
 on the four kinds; `OFF` on a release that does not build the PQZ pool (accepted, off); `OFF` written in `zetherPool` on a PQZ kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
 field refused; `mode = 3` refused; every `CUSTOM` refusal above. Mutants: the set condition dropped, the `OFFCHAIN`
-condition dropped, op 13's answer not compared with `POOL_SELFTEST`.
+condition dropped, op 15's answer not compared with `POOL_SELFTEST`.
 **One read decides the set and the release** (clarification 2026-12-06, from the L2 plan). `gen_set.py` writes the pool constants together
 (PQP-0051): at a set with a pool `HAS_POOL` is true and both pool ids are non-zero; at a set without one `HAS_POOL` is
 false and they are zero. So in a release that builds the pool, "the release publishes the pool verifier set" cannot be
@@ -335,8 +335,8 @@ tree resumes from the set-bit entries only). No view returns the frontier (PQP-0
 `2·popcount(N mod 2^32)` of them are current. Neither number says which slots are non-zero: an exclusion can clear
 level 0's two (PQP-0037). State gas follows the zero-to-non-zero writes an insert actually makes (§10).
 
-**Two paths, one storage.** A `PRECOMPILE` pool token computes the insert's hashes by the precompile's op 15 in its
-`APPEND` mode ([PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)): its `initialize` passed op 13, which covers the op and its prices. The op
+**Two paths, one storage.** A `PRECOMPILE` pool token computes the insert's hashes by the precompile's op 13 in its
+`APPEND` mode ([PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)): its `initialize` passed op 15, which covers the op and its prices. The op
 computes hashes only; the token reads every input and writes all state. Every other pool token
 (`OFFCHAIN`) computes it by the Solidity hash library (PQP-0004), the software path of
 [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md). The path follows from `pqzVerifyMode`, fixed at creation; an entry
@@ -346,7 +346,7 @@ Test: a differential run of both paths over an empty tree's first 1,000 inserts,
 three indices, comparing every slot after each insert, at both matrices. **The op side of every such differential**
 is the native op's answer, replayed: forge has no PQZ precompile, so the stand-in at the precompile's address matches
 a call's whole input against a row of either source the overview's [PQP-0119](2026-11-30-pqz-anonymity.md#PQP-0119)
-names for op 15 (`<set>/merkle-op.json` for the fixture-independent rows, among them PQP-0054's synthetic scenarios
+names for op 13 (`<set>/merkle-op.json` for the fixture-independent rows, among them PQP-0054's synthetic scenarios
 of this layer; `entries.json` for the calls a scripted entry makes) and returns that row's status and bytes. It never
 recomputes the hash in Solidity, which would compare the library with itself; an input found in neither source fails
 the test, outside a negative the test configures (PQP-0119 holds the rule). The real token meets the
@@ -1161,7 +1161,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | 13,263,768 (Poseidon2 13,400,984) | 3,513,448 | ≈ 0.4 M, plus the slots it may create wherever it lands: maximum additional state gas 293,760 ([fresh slots](#fresh-slots)), less the known-state deductions of the [admission rule](#admission); the first note-tree insert was ≈ 6.7 M before the lazy rule | floor |
 | Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.4 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M, the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) and the leaf `H_5(H_6(π; n))` in Solidity, 2 × 89,490: 12,350,000 − 5,545,534 + 3,988,498 + 4,400,000 + 178,980 = 15,371,944 [estimate; the spike's 12.35 M itemises neither hash, the statement's `H_6` and the write's `H_5` are each charged once; Fable's ≈ 14.8 M counts two frontier inserts]; the floor 13,400,984 | ≈ 1.4 M | ≈ 0.9 M, plus the slots it may create wherever it lands: maximum additional state gas 6,952,320 ([fresh slots](#fresh-slots), the association path's 66 among them, Codex RR-16), less the known-state deductions of the [admission rule](#admission); the first deposit was ≈ 13.6 M before the lazy rule took 62 note-frontier slots, 6,071,040, off it | standard |
 | Public deposit | — | ≈ 6.4 M (insert + 4 permutations + signature); `CHAIN_DERIVED` ≈ 12.1 M | ≥ 4.7 M | ≈ 0.6 M (+ delivery) | standard |
-| Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | 12,254,104; a `CREATOR` pass 12,372,888 | 4,523,112 | ≈ 0.4 M | floor (with op 15) |
+| Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | 12,254,104; a `CREATOR` pass 12,372,888 | 4,523,112 | ≈ 0.4 M | floor (with op 13) |
 | Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | 13,360,024; a `CREATOR` pass 13,478,808 | 3,417,192 | ≈ 0.4 M | floor |
 | Withdraw, public, + link commitment (PQP-0036; with the key chain) | — | `ALL` 12,254,104 (`LINEAGE`), 12,393,368 (`CREATOR`); association 13,360,024, 13,499,288 | 4,383,848; 3,277,928 | ≈ 0.5 M | floor |
 | The link transaction (PQP-0029, op 14) | `R_NOTE_OUT`'s shape, 202,856 B, 14.21 M | 14,132,120 (one leg, no openings); a single-key `mldsa65` verdict 14,345,112 | 2,645,096 | the ciphertext payload only: 20,410,200 (13,340 B as stored; ≈ 28.5 M before priced its 18,560 B `be8` size); with the SSTORE2 account (183,600), its `STOP` byte (1,530) and the `spendKey` (97,920) at least 20,693,250, before the link record, the spend event and the payments ([fresh slots](#fresh-slots)) | floor |
@@ -1325,7 +1325,7 @@ packing and stores no leaf; research code]:
 |---|---|---|---|
 | Solidity, every zero-bit node written (before) | 5,545,534 Cauchy / 3,988,498 Poseidon2, at index 0 | the same + 6,658,560 state (68 slots) | 5,379,350 |
 | Solidity, lazy: the software path (PQP-0007) | 4,893,409 / 3,336,385, at index `2^32 − 3` | 4,690,878 + 587,520 state (6 slots) | 4,745,294 |
-| op 15 `APPEND`, lazy: the EVM side, before the op's price | 247,148, both matrices, at index `2^32 − 3` (2 cold reads per set bit) | 103,204 + 587,520 state | 140,976 |
+| op 13 `APPEND`, lazy: the EVM side, before the op's price | 247,148, both matrices, at index `2^32 − 3` (2 cold reads per set bit) | 103,204 + 587,520 state | 140,976 |
 
 The lazy rule alone saves 854,656 regular and 6,071,040 state at index 0 and 634,056 regular at index 999 on the
 Solidity path; the saving falls to zero as the index fills. The op path saves 5.30 M (Cauchy) and 3.74 M
@@ -1379,14 +1379,14 @@ and the rest of PQP-0036's transaction total.
 columns, then this subsection's bytes; verify at the ring spike's p99, 21.6 / 25.3 ms for op 9 and 24.6 / 28.1 ms
 for op 10, not calibrated prices]:
 
-| Entry | Matrix | Before (Solidity insert) | With op 15 (`APPEND`) | + packed wire | with the counted ABI, basic | + a `CREATOR` pass delivery |
+| Entry | Matrix | Before (Solidity insert) | With op 13 (`APPEND`) | + packed wire | with the counted ABI, basic | + a `CREATOR` pass delivery |
 |---|---|---|---|---|---|---|
 | op 9, `WITHDRAW-COMMIT` `A1C1L1U0` | Cauchy | 17,072,492 | 13,435,800 | — | 13,505,432 | 13,624,216 |
 | op 9, the same | Poseidon2 | 17,102,928 | 14,265,240 | — | 14,334,872 | 14,453,656 |
 | op 10, `WITHDRAW-HIDDEN` `A0C1L0U1` | Cauchy | 18,836,100 | 16,014,232 | 15,678,360 | 15,772,568 | 15,891,352 |
 | op 10, the same | Poseidon2 | 18,722,816 | 16,567,192 | 16,231,320 | 16,325,528 | 16,444,312 |
 
-From "with op 15" on, every cell is the calldata floor, which binds: the standard side sits 0.6–2.5 M under it, so
+From "with op 13" on, every cell is the calldata floor, which binds: the standard side sits 0.6–2.5 M under it, so
 neither the op's price nor the codec moves an entry unless it exceeds that. Under 2^24 (16,777,216), op 10 Cauchy
 keeps 1,098,856, 1,004,648 and 885,864; op 10 Poseidon2 keeps 545,896, 451,688 and 332,904, a form that is two-step
 (PQP-0003). Without the op (the software path at the same verify price) op 9 is 16,420,367 / 16,450,815 and op 10 is
@@ -1438,8 +1438,9 @@ packed widths where it carries an output ciphertext. State gas does not move wit
 
 **Open items** (follow-ups for the plans; none is a code change of this spec):
 
-1. **L0 / L1, before the full gate on the final core tree:** op 15 in both modes, the optimised compression with its differential
-   test, op 13's new preimage, `POOL_SELFTEST` and the `SET_DIGEST` that follows, the four schedule prices and the
+1. **L0 / L1, before the full gate on the final core tree:** the self-test's move from op 13 to op 15 (owner
+   2026-12-08), op 13 in both modes, the optimised compression with its differential
+   test, op 15's new preimage, `POOL_SELFTEST` and the `SET_DIGEST` that follows, the four schedule prices and the
    schedule check, the native boundary's result length, the op's vector rows (PQP-0054) and its fuzz target (PQP-0111);
    and the part of the packed wire form the gate reads: the link's packed inputs in the vector generator, `clientkeys`'
    and `pqz_kat.py`'s own packing of them, the typed `ctx`, the link's statements, proofs and proof hashes, and the

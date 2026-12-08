@@ -114,20 +114,20 @@ reading the underlying's `decimals()` and `symbol()`: under 0.1 M regular, no st
 
 **What the fixture leaves out: the precompile's self-tests** (review round 1). On a chain every kind 5 `initialize` in
 `PRECOMPILE` mode pays the op 6 self-test at the schedule's fixed price (`PqzSafety.requirePqz`), which the stand-in
-does not charge, and a pool-on creation pays the pool's self-test, op 13, as well:
+does not charge, and a pool-on creation pays the pool's self-test, op 15, as well:
 
 | Per PQZ creation, regular gas | Figure | Source |
 |---|---:|---|
 | op 6 `OP_SELFTEST` | 2,012,000 | `selftestGas`, `pqz-core/nethermind/chain/engine-pqz.json` (the SCaaS testnet schedule) |
 | | 2,567,000 | `docs/contracts/pq-zero-knowledge.md` §9 |
 | | 3,337,000 | the provisional schedules, `pqz-core/nethermind/chain/engine-pqz-provisional-n*.json` |
-| op 13 `OP_POOL_SELFTEST` | **not priced yet** | `poolSelftestGas` (PQP-0051, PQP-0053): the pool release must pin it |
+| op 15 `OP_POOL_SELFTEST` | **not priced yet** | `poolSelftestGas` (PQP-0051, PQP-0053): the pool release must pin it |
 | the sink check of PQP-0005 | under 1 M [estimate] | PQP-0005 |
 | the pool's `initialize` writes | about 22,100 regular and 97,920 state per new slot [estimate: 8 slots] | PQP-0003 |
 
 Three PQZ creations in one transaction, regular gas, from the measured 1.33 M:
 
-| op 6 price | + 3 × op 6 | + 3 × op 13 at the same price [assumption] |
+| op 6 price | + 3 × op 6 | + 3 × op 15 at the same price [assumption] |
 |---:|---:|---:|
 | 2,012,000 | 7.36 M | 13.40 M |
 | 2,567,000 | 9.03 M | 16.73 M |
@@ -146,7 +146,7 @@ normally creates the three.
   regular + state today (the first wrap of an underlying), more with the pool. The factory itself deploys in one
   transaction of about 53 M state gas (34,712 B × 1,530), so every chain that can hold the factory includes a creation
   several times over; no block limit of ours is assumed.
-- **Not measured: the pool,** and op 13's price. PWR-0013 turns both into a pinned figure of the pool release, the
+- **Not measured: the pool,** and op 15's price. PWR-0013 turns both into a pinned figure of the pool release, the
   reserve.
 
 **Size of `OpenFactory`** (`forge build src --sizes`, `scripts/size_gate.py`: 0 errors):
@@ -254,9 +254,9 @@ accepted wherever the kind's own field exists: on a release that carries the fie
 <a id="PWR-0002"></a>**PWR-0002 — Eligibility, resolved once.** At `initialize`, for `DEFAULT` only:
 - **PQZ (kinds 4 / 5):** `pqzVerifyMode = PRECOMPILE`; the release's set has a pool (`PqzSet.HAS_POOL`, PQP-0051: false
   at `n2816-kmax65536` only, read from the flag and never from the set's name); the release publishes the pool verifier
-  set (its `PqzSet` carries the set's pool ids, PQP-0051); the precompile's pool self-test (op 13) answers
+  set (its `PqzSet` carries the set's pool ids, PQP-0051); the precompile's pool self-test (op 15) answers
   `PqzSet.POOL_SELFTEST` on this chain. An `OFFCHAIN` token is not eligible: its pool is `CUSTOM` only (PQP-0060). Where
-  `HAS_POOL` is false, or the token is `OFFCHAIN`, no op 13 call is made.
+  `HAS_POOL` is false, or the token is `OFFCHAIN`, no op 15 call is made.
 - **Zether (kinds 2 / 3):** the release publishes its pool verifier set (ZAP-0009) and that set's
   `isSupportedOnThisChain()` is true (ZAP-0037). The token exists only where Zether runs
   ([CTR-ZTH-0052](../../contracts/zether.md#CTR-ZTH-0052)).
@@ -268,13 +268,13 @@ with the pool off for the token's life, chosen by whoever sets the gas limit: th
 symbol probe: each eligibility probe runs only with the gas for its whole price, and reverts `ProbeGasLow` otherwise.
 The error is the factory's `ProbeGasLow(uint256 gasLeft)`, one signature and one selector on the factory and on the
 tokens (PWR-0011 declares the token side).
-- **PQZ.** The op 13 call decides only by a 32-byte answer, in `DEFAULT` and in `CUSTOM` alike: `POOL_SELFTEST` is on;
+- **PQZ.** The op 15 call decides only by a 32-byte answer, in `DEFAULT` and in `CUSTOM` alike: `POOL_SELFTEST` is on;
   any other word (e.g. `…00` from a schedule without the pool rows) is off under `DEFAULT` and
   `PoolUnsupportedOnThisChain` under `CUSTOM`. A call that fails, or returns anything but one word, reverts
   `ProbeGasLow` in both modes, never "off" and never "unsupported" (the price is the chain's schedule, so the token
   names no figure). **This rests on the precompile:** ours answers an input it has no row for with 32 zero bytes and,
-  for an input within `MAX_INPUT` as op 13's 5 bytes are, fails only when out of gas. A release for another precompile
-  (PWR-0019) must keep that: its adapter answers op 13's
+  for an input within `MAX_INPUT` as op 15's 5 bytes are, fails only when out of gas. A release for another precompile
+  (PWR-0019) must keep that: its adapter answers op 15's
   place with one word and never fails for a reason other than gas, or every `DEFAULT` creation there reverts
   `ProbeGasLow` at any gas.
 - **Zether.** The pool verifier set declares its probe floor as a constant view, `probeGas()`: the least gas with
@@ -287,20 +287,20 @@ tokens (PWR-0011 declares the token side).
   folds a failed call into "unsupported"), and the pool verifier set's probe has no low-gas `return false` (today's
   `ZetherVerifier` has one, `gasleft() < 3 · PROBE_GAS`): with the floor present, `false` is the chain's answer, off
   under `DEFAULT` and `VerifierUnsupportedOnThisChain` under `CUSTOM`. **Inside the probe a must-succeed call that
-  fails reverts `ProbeGasLow`,** as op 13 does (review round 4): the floor is bisected at one chain's EIP-2537 prices,
+  fails reverts `ProbeGasLow`,** as op 15 does (review round 4): the floor is bisected at one chain's EIP-2537 prices,
   and a compliant chain that prices those calls higher would starve a call that must succeed, which read as `false`
   would turn the pool off by the sender's gas. A missing precompile still answers `false`: a call to an empty address
   succeeds with no data. The must-succeed calls are G1ADD, the two valid G1MSM and the two pairing answers; they
   forward all their gas (a valid input does not burn what it is given), so `ProbeGasLow` there is cured by more gas.
   The refusal calls keep a cap (G1MSM as built; the `0x0f` ones a cap of the same form, ZAP-0037), and there is no floor
-  per call. **What it costs, as for op 13:** a chain where a must-succeed call fails for a reason other than gas
+  per call. **What it costs, as for op 15:** a chain where a must-succeed call fails for a reason other than gas
   reverts every `DEFAULT` creation of kinds 2 / 3 with `ProbeGasLow` at any gas; a creator there writes `OFF`.
 - **Accepted assumption: the chain's precompiles answer correctly; a faulty precompile is outside the threat model**
   (owner 2026-12-04). A chain whose precompile answers wrongly breaks everything else as well, so no rule here guards
   against one. Review round 3 asked for a floor computed per refusal call (`stipend · 64 / 63`), so that a starved
   refusal call (a bad point the precompile must reject) could not pass for a refusal on a chain whose precompile
   accepts the bad point; the owner rejected it: on a compliant chain a starved refusal call fails exactly as a real
-  refusal does, so the answer is right. The guards that stay cover a missing precompile and gas: the op 6 and op 13
+  refusal does, so the answer is right. The guards that stay cover a missing precompile and gas: the op 6 and op 15
   words, the positive probes, `ProbeGasLow`.
 
 The rule is written in PQP-0002 and ZAP-0002.
@@ -311,7 +311,7 @@ probe (`ProbeGasLow`), and wherever the token itself is refused (a `PRECOMPILE` 
 reverts `SelfTestFailed` before the pool is looked at, PWR-0011). And an eligible token builds its pool as `CUSTOM` would,
 so a broken environment still fails closed: `PoolSinkKeyMismatch()` when the env's sink pointer has no code or other
 bytes (PQP-0005), a key digest that does not match (ZAP-0009). **The silent case** is a precompile that passes op 6 and
-answers op 13 with `…00` because the schedule in force has no pool rows yet: every `DEFAULT` token created then has no
+answers op 15 with `…00` because the schedule in force has no pool rows yet: every `DEFAULT` token created then has no
 pool for ever, with no error. The pool release of kinds 4 / 5 is therefore published on a chain only after that chain's
 pool schedule is in force (PWR-0016).
 
@@ -325,7 +325,7 @@ spends it, and value that passes through the pool leaves its view. A creator who
 and sets `auditorLink` (PQP-0036, ZAP-0040), or `OFF`.
 
 **What default-on costs** (review round 1; recorded in ARCH-POS-0038). Every plain kind 4 / 5 `PRECOMPILE` `createToken`
-that leaves the pool field alone pays one op 13 call more than today: `poolSelftestGas` where the schedule has the
+that leaves the pool field alone pays one op 15 call more than today: `poolSelftestGas` where the schedule has the
 pool rows, and the smallest row's price (2,012,000 on the SCaaS testnet schedule) where it has not and the answer is
 `…00`, i.e. for a token that then gets no pool. The kind 4 / 5 creation gas pins and the per-chain gas rows of the
 release data move with the pool release, old → new. And every default-pool token's whole shielded total rests on the
@@ -712,9 +712,9 @@ of a Zether token is a classical BLS12-381 key by nature, and the wallet says so
 | op 6 passes; the release's verifier carries the set's PQZH id at a set without `PQZH_VALUE` | `PqzhValueUnsupported()` |
 | op 6 passes; the release's verifier carries the PQZH id at a set with `PQZH_VALUE`, which is `n2048-kmax1024` only (the proof system is not PQZL) | `PublicWrapNeedsPqzl()` |
 | op 6 passes; the env's registry has no home for key kind `0x0142`, or its `0x0142` verifier is not of the release's set | `PublicWrapNeedsKeyKind(0x0142)` |
-| op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: `n2816-kmax65536`) | `PublicWrapNeedsPool()`; no op 13 call |
-| op 6 passes; op 13 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force does not price every pool row (ops 8–14 and `poolSelftestGas`, PQP-0051) | `PublicWrapNeedsPool()` |
-| the op 13 call fails or returns no word (gas) | `ProbeGasLow(gasLeft)` |
+| op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: `n2816-kmax65536`) | `PublicWrapNeedsPool()`; no op 15 call |
+| op 6 passes; op 15 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force does not price every pool row (ops 8–12 and 14 and `poolSelftestGas`, PQP-0051) | `PublicWrapNeedsPool()` |
+| the op 15 call fails or returns no word (gas) | `ProbeGasLow(gasLeft)` |
 | the pool builds; the env's sink pointer has no code or other bytes | `PoolSinkKeyMismatch()` (PQP-0005) |
 | all present | the wrap is created, pool on |
 
@@ -766,7 +766,7 @@ does not run today). Checked against the code at `dev` `d067a93aa`:
   (a new `proofSystemId` and vectors if the transcript or relation differs, UNAUDITED until its round), and it gets
   public wraps only if that precompile also verifies the pool's statements, else PWR-0011 refuses them. Op 6 is one
   word for the whole set, so a precompile that covers only part of a set (PQZL without PQZH) needs a release built for
-  a `PqzSet` whose `SELFTEST` it answers. An adapter keeps the self-tests' form: one word for op 6's and op 13's place,
+  a `PqzSet` whose `SELFTEST` it answers. An adapter keeps the self-tests' form: one word for op 6's and op 15's place,
   and no failure but out of gas (PWR-0002's rule rests on it).
 - **The contrast with `UARegistry`, and one thing the entry does not remove.** The registry fixes its kind table at
   construction, so a chain change there takes a new registry generation
@@ -804,7 +804,7 @@ caller repeats (§2).
     and the `GAS` opcode cannot see it; at or under 2^24, and on a chain without EIP-8037, a creation takes its state
     gas from `gasleft()` (kind 3 before the pool: 0.75 M regular, about 3.3 M state). It is the regime forge runs;
   - in its dearest case: the hook and the `symbol()` probe; the clone, the record and the index writes with nothing
-    indexed; `initialize` with every check it runs (kind 5: op 6, op 13, the sink check of PQP-0005, the pool's first
+    indexed; `initialize` with every check it runs (kind 5: op 6, op 15, the sink check of PQP-0005, the pool's first
     writes; kind 3: the pool verifier set's probe, the key digests of ZAP-0009, the pool's first writes);
   - for kind 5 on the priced stand-in of §10, at the costliest recorded schedule of the release's set; on the
     reference underlying, a plain ERC-20 without a proxy (`_addLeg` forwards all its gas to `decimals()`, so an
@@ -818,17 +818,17 @@ caller repeats (§2).
   `PublicWrapGasLow`. At `n2816-kmax65536` (no pool) the literal is the measured gas that reaches
   `PublicWrapNeedsPool`, times 1.25. Kind 3: one constant.
 - **The pin is one forge test per release, kind and set:** it measures one creation (the reference underlying with
-  one possible place, `D = 0`) and asserts the bound. **Op 13 is not priced yet:** the pool release pins
+  one possible place, `D = 0`) and asserts the bound. **Op 15 is not priced yet:** the pool release pins
   `poolSelftestGas` (PQP-0053) before the reserve.
 - **The ceiling, two of them.** `gasleft()` is regular gas and never exceeds the chain's `tx_gas_cap` (2^24 =
   16,777,216 under EIP-7825). In a direct call the entry sees that less its cost before the check, about 16.7 M;
   through `relay` it sits under two more calls and sees about 16.2 M (`× (63/64)²`, less the router's code). The
   check passes only if the reserve is under the bound, and **the lower one is the trigger**. Direct: a measured
-  creation of at most about 13.35 M under 25 % (15.2 M under 10 %); through `relay` about 12.95 M. At the recorded prices with op 13 priced as op 6, one kind 5 creation is about 12.4 M at the 3,337,000
+  creation of at most about 13.35 M under 25 % (15.2 M under 10 %); through `relay` about 12.95 M. At the recorded prices with op 15 priced as op 6, one kind 5 creation is about 12.4 M at the 3,337,000
   schedule, its reserve about 15.5 M: about 0.7 M under the lower bound [computed, not measured]; at the 2,012,000 schedule
-  about 9.8 M and 12.2 M. An op 13 above about 3.85 M at the 3,337,000 schedule puts the reserve over the lower
+  about 9.8 M and 12.2 M. An op 15 above about 3.85 M at the 3,337,000 schedule puts the reserve over the lower
   bound (no relayed public PQZ creation), above about 4.3 M over the direct one (none at all), by the check alone.
-  The pool release measures op 13; **if the reserve exceeds the lower bound, the numbers go to the owner before the
+  The pool release measures op 15; **if the reserve exceeds the lower bound, the numbers go to the owner before the
   release is published** (nothing changes now), and the pin test asserts the reserve is under it.
 - **A reserve that is wrong for a chain.** Too small (a dearer schedule, an underlying dearer than the margin): a
   creation can run out of gas, which reverts the whole call with the creations it had made; nothing is half-made, no
@@ -1095,9 +1095,9 @@ node).
   schedule is in force, meaning active at the head block and not merely present in the chainspec (every pool row and
   `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that every `DEFAULT` token would be created
   without a pool, silently and for ever (PWR-0002). **The order is bound to the approval, not to a script:** anyone with a
-  live approval publishes (PWR-0017), so the approval of a kind 4 / 5 pool release is created on a chain only after op 13
+  live approval publishes (PWR-0017), so the approval of a kind 4 / 5 pool release is created on a chain only after op 15
   has answered `POOL_SELFTEST` there in a mined block and the sink pointer's data equals PQP-0005's expansion. The deploy
-  script makes the same two checks, op 13's answer and the sink pointer, as the second guard, and refuses to publish
+  script makes the same two checks, op 15's answer and the sink pointer, as the second guard, and refuses to publish
   otherwise.
 - **Catalogue:** nothing new is published. Which release makes the next public wrap is the catalogue's own state
   (`latestVersion` of kinds 3 and 5); a release's hook and reserve are its code, pinned by the release's approval hash
@@ -1226,7 +1226,7 @@ test stated per set):**
     through `createToken` succeed), `PqzhValueUnsupported` at `n2304-kmax4096` and `n2560-kmax16384`, `NotPqz` at
     `n2816-kmax65536`; the reserve read starved (`ProbeGasLow`) and the gas under the reserve
     (`PublicWrapGasLow`); no key kind, and a `0x0142` verifier of another set (`PublicWrapNeedsKeyKind`); a set
-    without a pool; op 13 answering `…00` (`PublicWrapNeedsPool`); op 13 starved on the priced stand-in
+    without a pool; op 15 answering `…00` (`PublicWrapNeedsPool`); op 15 starved on the priced stand-in
     (`ProbeGasLow`); a wrong sink pointer (`PoolSinkKeyMismatch`); all present. The order: one state with two faults
     (no key kind and a set without a pool) gives `PublicWrapNeedsKeyKind`.
     **Per set:** at `n2048-kmax1024`, `n2304-kmax4096` and `n2560-kmax16384` tests 1, 13, 14, 15 and 20 create kind-5
@@ -1241,11 +1241,11 @@ test stated per set):**
     ineligible case, each `CUSTOM` refusal unchanged, `DEFAULT` with an auditor (pool on, `auditorLink` off), "off"
     written in the other design's field refused (`ConfigFieldForOtherKind`), `OFF` in the kind's own field accepted on
     a release that does not build that kind's pool and `CUSTOM` refused there by name
-    (`ConfigFieldForOtherKind`), a starved op 13 under `CUSTOM` (`ProbeGasLow`, not
-    `PoolUnsupportedOnThisChain`) and a starved Zether probe under `CUSTOM` (`ProbeGasLow`), no op 13 call where `HAS_POOL` is false or the token is `OFFCHAIN`. **The gas sweep, both designs:** `createToken` with `DEFAULT` on an eligible chain,
+    (`ConfigFieldForOtherKind`), a starved op 15 under `CUSTOM` (`ProbeGasLow`, not
+    `PoolUnsupportedOnThisChain`) and a starved Zether probe under `CUSTOM` (`ProbeGasLow`), no op 15 call where `HAS_POOL` is false or the token is `OFFCHAIN`. **The gas sweep, both designs:** `createToken` with `DEFAULT` on an eligible chain,
     over every gas limit from too little to ample, directly and through a relayed `mtxCreateToken`: each limit gives a
     revert or a token with `poolOn() = true`; none gives success with `poolOn() = false`. The PQZ half runs on the
-    priced stand-in, with M33's **positive control**: with the mutant applied and op 13's price above 64 × the measured
+    priced stand-in, with M33's **positive control**: with the mutant applied and op 15's price above 64 × the measured
     cost of what follows the probe, one limit of the sweep gives a created token with `poolOn() = false`; without the
     mutant none does. **The Zether half, on the test twin** (review rounds 5 and 6): with a must-succeed G1MSM priced
     above `probeGas()` itself (the test contract returns what it does not use), ample gas creates with the pool on:
@@ -1329,8 +1329,8 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M29 | the existence check hoisted before the loop | 11 |
 | M30 | the bound `D − d > 28` moved to 27 or 29 | 4 |
 | M31 | `PublicWrapNeedsKeyKind` dropped, or applied to every creator; the `0x0142` verifier's set not compared | 18, 19 |
-| M32 | pool eligibility: the set condition dropped (`DEFAULT` resolves on where `HAS_POOL` is false); the `OFFCHAIN` condition dropped; op 13's answer not compared with `POOL_SELFTEST` | 19, 21 |
-| M33 | a failed op 13 call, or a starved or failed `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep, with its positive control) |
+| M32 | pool eligibility: the set condition dropped (`DEFAULT` resolves on where `HAS_POOL` is false); the `OFFCHAIN` condition dropped; op 15's answer not compared with `POOL_SELFTEST` | 19, 21 |
+| M33 | a failed op 15 call, or a starved or failed `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep, with its positive control) |
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`, or over the lower ceiling (through `relay`) with the pin still green; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13; 10f under 2^24 |
 | M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; `done` decided by "the three are set" alone; a fourth send; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
@@ -1429,5 +1429,5 @@ a token with an auditor, kept as specified with the blind spot stated (PWR-0002)
 many creations as the gas allows, with a reserve read from the release (§1 item 7, PWR-0013); and, on review round 2's
 relay row, a call that creates nothing reverts and the relay path stays open (§1 item 8).
 
-Left to the builds, with their owner named in the rule: op 13's price (`poolSelftestGas`, the pool release, PQP-0053);
+Left to the builds, with their owner named in the rule: op 15's price (`poolSelftestGas`, the pool release, PQP-0053);
 the reserve's figure per release and kind (PWR-0013's pin); the factory's size with the gas rule (PWR-0018).

@@ -1166,3 +1166,20 @@ fixed sample of 32 leaves per set and matrix, not one row per leaf
 ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The execution bounds the pool's price
 ceilings need before L2 exists come from a forge harness and are recorded as conservative bounds
 ([PQP-0053](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053)).
+
+Change (owner 2026-12-08; owner: yes; status: SPECIFIED, the self-test's move not built): the pool's op numbers swap.
+The Merkle hash op ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)) takes op 13 and the
+pool self-test (`OP_POOL_SELFTEST`, [PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)) moves
+to op 15; the link stays op 14 and the proof ops stay 8–12 and 14.
+
+| Op | Before | After |
+|---|---|---|
+| 13 | `OP_POOL_SELFTEST` (built on the branch, unreleased) | `OP_POOL_MERKLE_HASH` (SPECIFIED, not built) |
+| 14 | `OP_POOL_LINK` | `OP_POOL_LINK` |
+| 15 | `OP_POOL_MERKLE_HASH` (SPECIFIED, not built) | `OP_POOL_SELFTEST`, input exactly `u8(15) ‖ be4(0)` |
+
+No proof, statement, pool id or vector moves: neither op has a transcript (the pool seed binds the op byte only for
+ops 8–12 and 14), and neither the self-test's preimage nor the pool id rule holds an op number. The self-test's input
+and its dispatch move; the earlier Change entries above keep the numbers of their day (op 15 there is the Merkle hash, op 13 the self-test).
+The move is Task 0 of the [Merkle hash plan](../superpowers/plans/2026-12-08-pqz-merkle-hash.md); nothing is deployed
+with value, so no compatibility step is needed.

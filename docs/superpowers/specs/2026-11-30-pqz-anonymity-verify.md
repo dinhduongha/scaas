@@ -1,9 +1,11 @@
 # PQZ anonymity: L1, verification (the precompile)
 
 **Status:** PQP-0050 and PQP-0051 BUILT, with the code and tests §8 names (as of 2026-12-07); plan Tasks 27 to 29
-built at ops 8 to 14 (`7b06cc0a3`, `0a1a91e0c`, `63299c1b6`), and op 15 reopens the full gate on the final core tree,
-the plugin's library pins and the untimed `--dry` run; PQP-0053 SPECIFIED: no pool row is priced and L1's exit gate
-has not run; PQP-0054 (the Merkle hash op 15, owner 2026-12-07) SPECIFIED, nothing built;
+built at ops 8 to 14 (`7b06cc0a3`, `0a1a91e0c`, `63299c1b6`; the self-test built as op 13 is op 15 since the owner's
+ruling of 2026-12-08, moved by the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s Task 0), and op 13 reopens the full gate on
+the final core tree, the plugin's library pins and the untimed `--dry` run; PQP-0053 SPECIFIED: no pool row is priced
+and L1's exit gate has not run; PQP-0054 (the Merkle hash op 13, owner 2026-12-07 and 2026-12-08) SPECIFIED, nothing
+built;
 **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-0062, PQP-0063, PQP-0095) and the vectors. Rule ids and section numbers are the
@@ -13,14 +15,14 @@ design's, unchanged. PQZ ≠ Zether. The verifier service is a side service besi
 → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores → L6 CLI and bindings → L7 clients; the node
 a side service.
 
-- **Consumes (L0, [core](2026-11-30-pqz-anonymity-core.md)):** `pqz-ffi`'s `verify` per op 8–14 and its dispatch, the
+- **Consumes (L0, [core](2026-11-30-pqz-anonymity-core.md)):** `pqz-ffi`'s `verify` per op 8–12 and 14, the self-test op 15 and the dispatch, the
   pool ids, opTags and statement lengths (PQP-0051, PQP-0052, §7.7), the self-test pairs, the vectors (PQP-0119);
-  for op 15 (PQP-0054, SPECIFIED) [PQP-0011](2026-11-30-pqz-anonymity-core.md#PQP-0011)'s reference compression and
+  for op 13 (PQP-0054, SPECIFIED) [PQP-0011](2026-11-30-pqz-anonymity-core.md#PQP-0011)'s reference compression and
   PQP-0054's equivalent optimised compression in `pqzh`'s pool hash, for both matrices (a full-gate path,
   [PQP-0111](2026-11-30-pqz-anonymity-core.md#PQP-0111)).
 - **Offers (L2, the [contract](2026-11-30-pqz-anonymity-contract.md)):** on a `PRECOMPILE` token the chain-side
-  precompile (`pqz-core/nethermind` through `pqz-ffi`) with ops 8–14 (PQP-0050), the self-test op 13 and its digest
-  (PQP-0051), a price per `(op, id, length)` (PQP-0053), and the Merkle hash op 15 with its four prices (PQP-0054); on an
+  precompile (`pqz-core/nethermind` through `pqz-ffi`) with ops 8–12 and 14 (PQP-0050), the self-test op 15 and its
+  digest (PQP-0051), a price per `(op, id, length)` (PQP-0053), and the Merkle hash op 13 with its four prices (PQP-0054); on an
   `OFFCHAIN` token the verifier service's verdicts
   ([the verifier-service spec](2026-11-30-pqz-verifier-service.md), its own spec under ARCH-POS-0035; what the design needs
   of it: the overview's PQP-0062, PQP-0063), both over L0's verify.
@@ -31,25 +33,27 @@ a side service.
 **Built:** PQP-0050's ops and pre-checks in `pqz-core/ffi/src/lib.rs` (`verify_input`) over the one dispatch of
 `ffi/src/pool.rs` (test `ffi/tests/pool_precompile.rs`), the same answers from `pqz-offchain` (`ffi/offchain/src/lib.rs`;
 test `offchain/tests/pool.rs`), and the plugin's entry (`pqz-core/nethermind/Nethermind.Pqz/PqzPrecompile.cs`).
-PQP-0051's ids, digest rows and accept limits in `pqz-core/params/sets/gen_set.py` (test `test_gen_set.py`); op 13 in
-`ffi/src/selftest.rs` (`pool_digest`; a fault is an error, never cached); the schedule check, the start-up refusals
+PQP-0051's ids, digest rows and accept limits in `pqz-core/params/sets/gen_set.py` (test `test_gen_set.py`); the self-test (built as op 13; op 15 from the
+[Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s Task 0) in `ffi/src/selftest.rs` (`pool_digest`; a fault is an error, never cached); the schedule check, the start-up refusals
 and the start-up compare in the plugin (`PqzChainSpecEngineParameters.cs`, `PqzPlugin.cs`, `SelfTest.cs`,
-`PqzSetIds.cs`; tests `Nethermind.Pqz.Test/SpecTests.cs`, `PqzPrecompileTests.cs`). At ops 8 to 14: the full gate
+`PqzSetIds.cs`; tests `Nethermind.Pqz.Test/SpecTests.cs`, `PqzPrecompileTests.cs`). At ops 8 to 12, 14 and the
+self-test: the full gate
 on the final core tree and the plugin's library pins (plan Task 28, `0a1a91e0c`); PQP-0053's inputs, the
 calibration's pool rows and ceilings (`pool_ceilings.py`, `pool-ceilings.json`) and the untimed `--dry` run at each
 pool set (plan Task 29, `63299c1b6`). **Specified, not built:** a pool token's `initialize` compare (PQP-0002, L2);
 the rest of PQP-0053: the timing run, which is the owner's (plan Task 30), and the priced schedule; all of PQP-0054:
-op 15, its four prices, its known answer in op 13 and its row in the schedule check, and the full gate, the library
-pins and the `--dry` run it reopens.
-Until then no chainspec holds a pool row, so op 13 answers `…00` on a chain (PQP-0051).
+the self-test's move from op 13 to op 15; op 13, its four prices, its known answer in the self-test and its row in
+the schedule check, and the full gate, the library pins and the `--dry` run it reopens.
+Until then no chainspec holds a pool row, so the self-test answers `…00` on a chain (PQP-0051).
 
 <a id="PQP-0050"></a>**PQP-0050 — Ops.** The PQZ precompile gains ops 8 `OP_POOL_NOTE_IN`, 9 `OP_POOL_WITHDRAW` (public and
-step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQUIT`, 13 `OP_POOL_SELFTEST` and 14
-`OP_POOL_LINK` (PQP-0029); input,
+step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQUIT`, 14
+`OP_POOL_LINK` (PQP-0029) and 15 `OP_POOL_SELFTEST` (op 13 until the owner's ruling of 2026-12-08, which gave 13 to
+PQP-0054's Merkle hash op: [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day); input,
 output and failure rules as §9.1 there (`…01` valid, `…00` otherwise, never a revert on cryptographic failure). Before
 any cryptography it checks the `opTag` belongs to the op, the `proofSystemId` is a pool id it implements, the length is
 one of that `(op, opTag)`'s fixed lengths at the set, every field word `< q`, `1 ≤ len(proof) ≤ MAX_PROOF_PQZH` (the outer tier; the verifier's own `max_proof_len` is
-the inner, PQP-0052). A pool id serves only ops 8–12 and 14 (op 13 takes no id), and no other id serves them: ops 1–7
+the inner, PQP-0052). A pool id serves only ops 8–12 and 14 (op 15 takes no id), and no other id serves them: ops 1–7
 refuse a pool id and ops 8–12 and 14 every other id, in the precompile and in `pqz-offchain` alike (review X-16).
 
 <a id="PQP-0051"></a>**PQP-0051 — Ids, the self-test and the schedule check.** **Ids:** per PQZH set and `hashMatrix`, one pool id
@@ -76,11 +80,11 @@ with a forgotten label bump and consistently regenerated vectors is caught only 
 the O4 key chain included; what exists under it before, on the unmerged `pqz-anonymity-build` branch (the hash rows,
 their KATs and the assigned ids), is hash rows, not relation-proof vectors. The process above applies to every
 relation edit after that first implementation (the L0/L1 plan's rework entry). At a set without a pool (`n2816-kmax65536`) the pool constants are zero and `PqzSet.HAS_POOL` is false
-(review X-9); there op 13 answers `…00`, a schedule holding `poolSelftestGas` is refused at start-up, and the start-up
+(review X-9); there op 15 answers `…00`, a schedule holding `poolSelftestGas` is refused at start-up, and the start-up
 compare is skipped (review R2-P-3). Adding the pool constants moves `SET_DIGEST` for every PQZ token of the release (`ModuleMismatch`, a
 payment request's `setDigest`), which needs no migration while every chain is test-only; op 6's `SELFTEST` does not
-move. **`OP_POOL_SELFTEST`** (op 13; reviews A-16, P-2, X-2), in op 6's form (`pq-zero-knowledge.md` §9.1): input
-exactly `u8(13) ‖ be4(0)` (five bytes), anything else `0` at the same price; computed at the first call in a process and cached
+move. **`OP_POOL_SELFTEST`** (op 15; reviews A-16, P-2, X-2), in op 6's form (`pq-zero-knowledge.md` §9.1): input
+exactly `u8(15) ‖ be4(0)` (five bytes), anything else `0` at the same price; computed at the first call in a process and cached
 for its life; output `keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖ u8(p2_valid) ‖ u8(p2_invalid))` with
 `pool_kat = keccak256(P_mds(0, 1, …, 15) ‖ P_p2(0, 1, …, 15))` (each permutation's 16 output words as `be8`), the
 four results the verify path on the `RAGEQUIT-PUB` `C0` row of the vectors under each pool id (MDS first), valid, and
@@ -90,9 +94,9 @@ start-up beside `SelfTest.ExpectedHash`; its price is the schedule's fixed `pool
 **With the Merkle hash op** (PQP-0054; SPECIFIED, not built): the preimage gains `merkle_kat` directly after `pool_kat`, so
 `POOL_SELFTEST` moves and `SET_DIGEST` with it, once, before any schedule holds a pool row. **Without the pool
 rows** (clarification 2026-12-06, the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 27): under a schedule that does not hold the complete pool row set, which has
-no `poolSelftestGas`, op 13 answers `…00` at the precompile's price of any input without a row (the miss of PQP-0054),
+no `poolSelftestGas`, op 15 answers `…00` at the precompile's price of any input without a row (the miss of PQP-0054),
 and an input within `MAX_INPUT` fails only when out of gas, as the contract layer's PQP-0002 reads it. **The schedule
-check** (reviews X-1, P-3): the plugin answers op 13 only when the schedule in force holds a price row for every `(op,
+check** (reviews X-1, P-3): the plugin answers op 15 only when the schedule in force holds a price row for every `(op,
 id, stmtLen)` of `pqz-stmt`'s pool length table (PQP-0052, exported by `pqz-ffi`), else `…00`; and at start-up it refuses
 (`PQZ-REFUSE`) a schedule, current or later, that holds any pool row or `poolSelftestGas` without the complete row set, a complete set being every exported `(op, id, stmtLen)` row **and** a valid `poolSelftestGas`
 (Codex C-4; the negative: the price field alone deleted),
@@ -103,13 +107,13 @@ schedule **mentions the pool** when it holds any pool proof row, `poolSelftestGa
 **complete** when it holds every exported `(op, id, stmtLen)` row, a positive `poolSelftestGas` and all four prices,
 each positive. The start-up refusals above apply with "mentions the pool" for "holds any pool row or
 `poolSelftestGas`": a schedule that mentions the pool and is not complete; one that mentions it at a set without a pool;
-one later than a complete schedule that is not complete itself. Op 15 is reserved: no ordinary `(op, id, stmtLen)` row
-names it, and its prices are in neither `MinGas` nor op 13's price (PQP-0053). An ordinary `(op, id, stmtLen)` row
-with `op = 15` causes `PQZ-REFUSE` at start-up, even if the schedule is otherwise complete. Negatives, each beside a complete
+one later than a complete schedule that is not complete itself. Op 13 is reserved: no ordinary `(op, id, stmtLen)` row
+names it, and its prices are in neither `MinGas` nor op 15's price (PQP-0053). An ordinary `(op, id, stmtLen)` row
+with `op = 13` causes `PQZ-REFUSE` at start-up, even if the schedule is otherwise complete. Negatives, each beside a complete
 schedule and a pool-free one as controls: one of the four prices alone (no proof row, no `poolSelftestGas`, no earlier
 complete schedule); each of the four missing from an otherwise complete schedule; a price of zero; a price at a set
-without a pool; a later schedule that drops one; an ordinary row naming op 15. So a token whose
-`initialize` passes op 13 is on a chain that prices every pool proof it will need, and no node takes a later schedule
+without a pool; a later schedule that drops one; an ordinary row naming op 13. So a token whose
+`initialize` passes op 15 is on a chain that prices every pool proof it will need, and no node takes a later schedule
 that drops one. The plugin's start-up id check (`PqzSetIds`) learns the pool ids.
 
 <a id="PQP-0053"></a>**PQP-0053 — Prices, and the exit gate of L1.** One chainspec row per `(op, id, stmtLen)` from the one
@@ -121,7 +125,7 @@ scheduled price against every eligible shape of its key under plan call 14, usin
 `max_proof_len` and the per-shape execution specified below. The historical examples use the spike's argument widths and
 execution gas. With `floor = 15,000 + 64·calldata`, a figure has one of three kinds.
 **`7825-margin`** (`floor ≤ 2^24 − 1,000,000`): the ceiling, the price up to which the entry fits 2^24 with 1,000,000
-of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at the design set (Cauchy), as pre-op-15 spike
+of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at the design set (Cauchy), as pre-Merkle-op spike
 figures (historical: the spike's argument widths and execution, the Solidity insert), the public withdraw
 7,072,820, the withdraw with the association path 6,796,340, `R_NOTE_IN` 6,759,268 [computed from
 `smartcontracts/vectors/pqz-pool/n2304-kmax4096/max-proof-len.json` and the spike's
@@ -146,9 +150,9 @@ accepted, not decided), so the calibration reports each merged shape's headroom 
 disposition. **Shared lengths**
 (reviews P-9, X-10): a row's key carries no opTag, so `pool_calib` emits one row per `(op, id, stmtLen)` at the dearest
 variant sharing it: the ragequit's `C0` / `C1` (both payouts), `NOTE-IN`'s `C0` / `C1`, and op 9's `WITHDRAW` `A1` /
-`WITHDRAW-COMMIT` `A0` at each `(C, L)` (four pairs). **Op 13's price**, `poolSelftestGas`, is the smallest
-gas among the same schedule's proof rows, ops 8–12 and 14 under the set's pool ids (never an op 15 price), fixed and
-with no length term, and not a measured time of op 13: the cached answer costs far
+`WITHDRAW-COMMIT` `A0` at each `(C, L)` (four pairs). **Op 15's price**, `poolSelftestGas`, is the smallest
+gas among the same schedule's proof rows, ops 8–12 and 14 under the set's pool ids (never an op 13 price), fixed and
+with no length term, and not a measured time of op 15: the cached answer costs far
 less and the first computation in a process, or one after a fault, verifies four pairs, so the price is the order of
 one pool verify, the rule of op 6's `selftestGas` (`pq-zero-knowledge.md` §9.1; the plan's controller call 39). Until
 the calibration every figure here uses the `R_REG` PQZH row,
@@ -194,7 +198,7 @@ a check that compares the scheduled price without it passes the basic shape and 
 `2^24 − 1,000,000 − 15,000 − 16·B − E` (`7825-margin`) or `48·B − E` (`floor-bound`), with `B` the shape's encoded
 calldata and `E` everything else its transaction executes, each counted once: the entry's execution; the proof call's
 length charge `3·ceil(len/32)` on the expanded frame `5 + stmtLen + proof` at `max_proof_len` (CTR-PQZ-0010's tariff,
-which the plugin adds to `G_op`); every op 15 price; the codec; and on a ragequit the depositor's authorization
+which the plugin adds to `G_op`); every op 13 price; the codec; and on a ragequit the depositor's authorization
 (`requireAuthorized`, whose cost depends on the signer's kind and verification path: the spike's 100,000 and 200,000
 allowances cover the nullifier and payout work, and its calldata counts only the signature's bytes). The rules above
 for a price over its row's figure apply unchanged. The codec is in `E`, and the
@@ -205,17 +209,17 @@ defensible bound stays unresolved: it has not passed. L2's build replaces the bo
 
 <a id="PQP-0054"></a>**PQP-0054 — The Merkle hash op** (SPECIFIED, nothing built; owner 2026-12-07,
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day; its `APPEND` mode measured in the research spike
-`pqz-core/research/pool-insert-spike/RESULTS.md`, research code, UNAUDITED; its `PATH` mode not measured). Op 15
-`OP_POOL_MERKLE_HASH` computes the hashes of one update of a depth-32 pool tree with the token's hash: the same
+`pqz-core/research/pool-insert-spike/RESULTS.md`, research code, UNAUDITED; its `PATH` mode not measured; numbered 13 by the owner
+2026-12-08). Op 13 `OP_POOL_MERKLE_HASH` computes the hashes of one update of a depth-32 pool tree with the token's hash: the same
 compression `C` as PQP-0011, natively, in place of 32 compressions in Solidity. **It computes hashes only: it reads no
 state and writes none; the contract reads every input and writes every result** (the contract layer's PQP-0007). It
 verifies no proof, takes no `proofSystemId` and no `opTag`, changes no relation, statement or transcript, and so
 moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two modes.
 
-- **Dispatch:** byte 0 equal to 15 selects this form, after the global cap and before any other byte is read as a
-  frame ([serialization v1](../../contracts/pq-zero-knowledge.md#serialization), "Precompile input"): op 15 has no
+- **Dispatch:** byte 0 equal to 13 selects this form, after the global cap and before any other byte is read as a
+  frame ([serialization v1](../../contracts/pq-zero-knowledge.md#serialization), "Precompile input"): op 13 has no
   `be4(L)`, statement or proof.
-- **Header**, 32 bytes, both modes: `u8(15) ‖ u8(hashMatrix) ‖ u8(mode) ‖ 25 zero bytes ‖ be4(index)`, the index a
+- **Header**, 32 bytes, both modes: `u8(13) ‖ u8(hashMatrix) ‖ u8(mode) ‖ 25 zero bytes ‖ be4(index)`, the index a
   big-endian `uint32` at byte offsets 28 to 31; `hashMatrix` 0 Cauchy MDS, 1 Poseidon2 (the contract layer's
   PQP-0002); `mode` 0 `APPEND`, 1 `PATH`. A digest is 64 bytes, the 8 `be8` words of the contract layer's PQP-0008 (its `w0 ‖ w1`). The
   spike's own mode byte (lazy or eager output) is measurement only and is not this one.
@@ -246,7 +250,7 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   input it refuses: the call succeeds with one zero word (32 bytes). The 32-byte answer is no valid output length of
   either mode, so the caller tells a refusal from a result by the length alone. The call fails, with no result, in two
   cases only: out of gas, and an input over the global `MAX_INPUT`, which is refused before the op is looked at, as for
-  every op. With enough gas, 524,288 B of op 15 input is a refusal (a wrong length) and 524,289 B a failed call.
+  every op. With enough gas, 524,288 B of op 13 input is a refusal (a wrong length) and 524,289 B a failed call.
 - **The native boundary** (`pqz-ffi` to the plugin) reports a call's status and the number of bytes it wrote, apart
   from the capacity it was given, and on success the plugin returns exactly those bytes: 32 for a refusal, 64 or 128
   for `APPEND`, 2,048 for `PATH`. A refused `PATH` is therefore 32 bytes to the caller whatever the size of the
@@ -280,26 +284,26 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   matrix, plus the larger output's encoding, not measured. Poseidon2 is the dearer one natively because both
   matrices are multiplied as dense 16 × 16 here; a structured Poseidon2 product was not built.
 - **Which price an input pays** is read from its first three bytes. Under a schedule with the complete pool row set
-  (PQP-0051), `u8(15)`, a `hashMatrix ≤ 1` and a `mode ≤ 1` select that fixed price, charged once; the rest of the input
+  (PQP-0051), `u8(13)`, a `hashMatrix ≤ 1` and a `mode ≤ 1` select that fixed price, charged once; the rest of the input
   is checked apart, and a refusal costs the selected price. An input too short to hold the three bytes, an unknown
-  matrix or mode, and any op 15 input under a schedule without the complete set are the precompile's existing miss:
+  matrix or mode, and any op 13 input under a schedule without the complete set are the precompile's existing miss:
   the zero word, no native call, at `MinGas + 3·⌈len/32⌉`. `MinGas` is the smallest gas among the schedule's
   `(op, id, stmtLen)` rows, as today; the four prices here are not among them, so they reprice no other miss.
 - **The self-test** (PQP-0051) covers both modes: `merkle_kat = keccak256(append_mds ‖ append_p2 ‖ path_mds ‖
   path_p2)`. Each `append` is the 128-byte output at `index = 5` with the leaf words `0 … 7`, the level-0 node
   words `8 … 15` and the level-2 node words `16 … 23`; each `path` is the 2,048-byte output at `index = 5` with the
-  leaf words `0 … 7` and the level-`i` sibling words `8(i + 1) … 8(i + 1) + 7`. It enters op 13's preimage after
+  leaf words `0 … 7` and the level-`i` sibling words `8(i + 1) … 8(i + 1) + 7`. It enters op 15's preimage after
   `pool_kat`.
 - **The schedule check** (PQP-0051): the four prices belong to the complete pool row set, so a chain that prices any
-  pool proof prices the op, and a `PRECOMPILE` pool token whose `initialize` passes op 13 always has both modes. A
+  pool proof prices the op, and a `PRECOMPILE` pool token whose `initialize` passes op 15 always has both modes. A
   token that does not call the precompile (`OFFCHAIN`) hashes by the Solidity library, the software path of
   [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md), with the same storage (PQP-0007).
 - **Homes and gate:** `pqz-ffi`'s precompile entry and the plugin; the optimised compression beside the reference in
   `pqzh`'s pool hash. Both are in the full gate's paths (the core spec's PQP-0111), so the op is built before the gate
   on the final core tree. Vector rows: the overview's
-  [PQP-0119](2026-11-30-pqz-anonymity.md#PQP-0119) op 15 row holds the rule, with two sources (its generators,
+  [PQP-0119](2026-11-30-pqz-anonymity.md#PQP-0119) op 13 row holds the rule, with two sources (its generators,
   checks and readers): `<set>/merkle-op.json` for the fixture-independent rows listed here, and `entries.json` for
-  the op 15 calls the token's scripted entries make, whose leaves are entry-bound and exist only after the forge
+  the op 13 calls the token's scripted entries make, whose leaves are entry-bound and exist only after the forge
   fixture. `<set>/merkle-op.json`, per set and matrix, each row with its full input, status, returned length and bytes:
   `APPEND`'s input and output over the sequences
   the spike ran (an empty tree's first 1,000 inserts, a carry across `2^20`, the last three indices); `PATH`'s over

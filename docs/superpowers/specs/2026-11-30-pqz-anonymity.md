@@ -125,7 +125,7 @@ flowchart BT
 | Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
 |---|---|---|---|---|---|---|
 | L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-0010 … PQP-0012, PQP-0040, PQP-0041, PQP-0052, PQP-0111 | BUILT, per section in the core spec; SPECIFIED: PQP-0011's tier handles, the byte witness for C and wasm32 and a wallet module that calls the wasm32 pool prover (the L0/L1 plan's controller call 38), the full-gate run; PQP-0012 PLANNED | — | first | round 1 fixed, re-review pending |
-| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-0050, PQP-0051, PQP-0053, PQP-0054 | BUILT: PQP-0050, PQP-0051 (library and plugin); SPECIFIED: PQP-0053 (no pool row priced; the calibration, L1's exit gate, has not run), PQP-0054 (the Merkle hash op 15, owner 2026-12-07; nothing built) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
+| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-0050, PQP-0051, PQP-0053, PQP-0054 | BUILT: PQP-0050, PQP-0051 (library and plugin); SPECIFIED: PQP-0053 (no pool row priced; the calibration, L1's exit gate, has not run), PQP-0054 (the Merkle hash op 13, owner 2026-12-07 and 2026-12-08; nothing built) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
 | Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-0062, PQP-0063, PQP-0095 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-0035) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
@@ -300,7 +300,7 @@ sink record, not a pending slot, PQP-0005; op 1's opening writer, whose `opening
 verdict carries the pool's PQZH id, PQP-0061); [CTR-PQZ-0030](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0030) (the
 verifier's sink-key check, PQP-0062); [CTR-PQZ-0021](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0021) /
 [CTR-PQZ-0022](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0022) (new entries, relay allow-lists); the precompile table of
-§9.1 there (ops 8–14, PQP-0050; op 15, PQP-0054); `accounts.md` (the payment KEM record space, PQP-0080); the verifier-service
+§9.1 there (ops 8–12, 14 and 15, PQP-0050; op 13, PQP-0054); `accounts.md` (the payment KEM record space, PQP-0080); the verifier-service
 spec's op map (VS-0003, PQP-0063) and its `poolNoteIn` authentication (a `requestSig`, no `poolAuth`); `TokenConfig`'s
 encoding for every kind (a factory catalogue release; the field order of PQP-0001 with the node's `typed.rs` STRUCTS row,
 `ua-rs`'s create-token `initArgs` builder, the SDK's create-token builder and the create-token vectors, review X-4);
@@ -458,7 +458,7 @@ varied row beside the row recomputed with the original secret as the equality co
 and as negatives the re-review's pairs: R-1's row restated for the key chain (a `LINEAGE` nullifier under the old argument order `C_10(nk, ρ)`, the shift on the payer's `ρ`, which differs from the row's; the crafted `ρ = κ_3 − κ_10` lost its meaning once `H_3(nk)` was retired, since no public word is a one-block hash of `nk`; review X-5),
 and R-2's `ρ` shifted by the index difference, whose nullifier differs; the spike's `lineage` vector section), commitment `c`, `H_8`, the pad and `vMemo` (a repeated `ρ` with two nullifiers, two salts);
 the folded `memoHash` of step 1; every typed struct's typehash and digest and every `ctx` (with a non-zero relayer,
-fee recipient, recipient and salt); `PqzPoolDigest` packing and a lane `≥ q` refused; the op-13 digest's preimage with both pool ids, changing when either does (controller call 123); each relation's statement bytes per
+fee recipient, recipient and salt); `PqzPoolDigest` packing and a lane `≥ q` refused; the pool self-test digest's preimage with both pool ids, changing when either does (controller call 123); each relation's statement bytes per
 set and variant with a proof (fixed prover seed under `test-hooks`, marked not zero knowledge) and a negative per binding
 (the spike's mutants: root, association leaf, the `aspRoot` equality, nullifier, index, limbs, carry, the low-limb
 equation, high limb, bits, selection, owner, leaf, the `v` row of each encryption, encryption ranges, the L3 remainder); **one negative and one mutant each for the new constraints** (review F-10): the
@@ -669,7 +669,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | typed data: every type string, typehash and digest of PQP-0109 and of ZAP-0054's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-0112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | ABI calldata, no typehash (ZAP-0054, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that carries `args.attrs`, regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest` and `popMessage` unchanged; the SDK's registration blob `v: 1` omits `paymentKems`, so `registration_blobs.json` is unchanged; review R6-X-2) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for both files) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table, `PLAIN` (`REG`) rows and `guard.rs`'s registry rule; review R6-N-1), forge |
 | the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d_k`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-0051) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
-| op 15 `OP_POOL_MERKLE_HASH` (SPECIFIED, not built), **two sources, one rule**. (1) The fixture-independent rows: `<set>/merkle-op.json`, per set and matrix, every row of [PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s list (the sequences, the boundaries, the synthetic tree scenarios of PQP-0007 and PQP-0037 over chosen leaves and siblings, the all-`q − 1` compressions, the refusals), each with its full input, status, returned length and bytes; an L0 row, final before the full gate. (2) The entry-bound rows: every op 15 call a scripted entry of `entries.json` makes (the note leaf is the row's `cm`, the association leaf `H_5(H_6(π; n))` takes the fixture token's `π`), recorded in that entry's row in call order, each with its full input, native status, returned length and bytes; they exist only after the forge fixture, so they are never rows of `merkle-op.json` | (1) `pqz-core`'s vector generator (`pqz-pool-vectors`), recomputed independently by `pqz_kat.py --check` in Python from the hash generator's reference permutation and the tree rules of PQP-0007 and PQP-0054; (2) the same binary's stage `entries` (below), whose `--check` regenerates those answers from the fixture; outside the L0 Python check | (1) `pqz-ffi`'s test, the plugin's test, the fuzz target's seed corpus (PQP-0111), the gate's wasm32 precompile replay (`ffi/vectors/replay_wasm.mjs`: status, returned length and bytes, the 32-byte refusals and the 64-, 128- and 2,048-byte results); (1) and (2): forge, where the stand-in at the precompile's address matches a call's whole input against a row of either source and replays that row's status and bytes; an input found in neither fails the test, outside a negative the test configures. The Solidity path's storage differential and the deploy e2e's root comparison through the real plugin stay as PQP-0007 states them |
+| op 13 `OP_POOL_MERKLE_HASH` (SPECIFIED, not built), **two sources, one rule**. (1) The fixture-independent rows: `<set>/merkle-op.json`, per set and matrix, every row of [PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s list (the sequences, the boundaries, the synthetic tree scenarios of PQP-0007 and PQP-0037 over chosen leaves and siblings, the all-`q − 1` compressions, the refusals), each with its full input, status, returned length and bytes; an L0 row, final before the full gate. (2) The entry-bound rows: every op 13 call a scripted entry of `entries.json` makes (the note leaf is the row's `cm`, the association leaf `H_5(H_6(π; n))` takes the fixture token's `π`), recorded in that entry's row in call order, each with its full input, native status, returned length and bytes; they exist only after the forge fixture, so they are never rows of `merkle-op.json` | (1) `pqz-core`'s vector generator (`pqz-pool-vectors`), recomputed independently by `pqz_kat.py --check` in Python from the hash generator's reference permutation and the tree rules of PQP-0007 and PQP-0054; (2) the same binary's stage `entries` (below), whose `--check` regenerates those answers from the fixture; outside the L0 Python check | (1) `pqz-ffi`'s test, the plugin's test, the fuzz target's seed corpus (PQP-0111), the gate's wasm32 precompile replay (`ffi/vectors/replay_wasm.mjs`: status, returned length and bytes, the 32-byte refusals and the 64-, 128- and 2,048-byte results); (1) and (2): forge, where the stand-in at the precompile's address matches a call's whole input against a row of either source and replays that row's status and bytes; an input found in neither fails the test, outside a negative the test configures. The Solidity path's storage differential and the deploy e2e's root comparison through the real plugin stay as PQP-0007 states them |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-0115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
 
@@ -686,7 +686,7 @@ steps from the token's own state**: a forge test creates the fixture tokens and 
 and pool config, `π`, `poolPsid`, the sink pointer's hash, the registry key bytes and versions of the test UAs, the
 auditor epochs, the depositors' op-1 counters); `pqz-core`'s generator reads it in a stage `entries` and writes
 `entries.json` (an ordered script of calls per token with each call's named arguments, statement, fixed-seed proof,
-leaf and root, and the op 15 calls the entry makes with their native answers, the op 15 row's source (2) above). The forge entry tests replay the script through the token's entries, after asserting that their own
+leaf and root, and the op 13 calls the entry makes with their native answers, the op 13 row's source (2) above). The forge entry tests replay the script through the token's entries, after asserting that their own
 token address and digests equal the row's. The stage is code of `pqz-pool-vectors`, a binary compiled only under `test-hooks`; the contract layer's plan
 writes it under the test-hooks rule (its affected steps and `--check`, no full gate), and it edits no file compiled
 without that feature. The fixture's fields are a schema file beside the rows
@@ -816,7 +816,7 @@ sequenceDiagram
 21. The withdraw form a constant derived at `initialize` (merged only with `ALL`, no link, at `n2304` / `n2048`), so
     `NAMED_ASP` takes the two-step form as `CHAIN_DERIVED` does (PQP-0003); narrowed by item 27.
 22. `maxFee` as a creation field, required non-zero on kinds 12 / 13 (PQP-0001, PQP-0002).
-23. `OP_POOL_SELFTEST` as op 13 with its own digest, so the PQZL self-test of tokens without the property does not move
+23. `OP_POOL_SELFTEST` as op 15 (op 13 until the owner's ruling of 2026-12-08) with its own digest, so the PQZL self-test of tokens without the property does not move
     (PQP-0051).
 24. `verifierFee` 0 on every pool entry but step 1 (PQP-0061).
 25. A creator memo on every non-empty delivery, in both modes (PQP-0081).
@@ -1978,7 +1978,7 @@ Only what the rulings do not answer:
   the precommitment accepted.** The margin it leaves is not part of that answer: it is Q7, open (owner clarification
   2026-12-07). With the tagged compression (owner 2026-11-30) the precommitment costs one permutation and the
   `LINEAGE` nullifier one fewer, so the merged withdraw is ≈ 15.86 M with the byte table (§10); 15,772,568 since
-  2026-12-07 [computed], with op 15, the packed wire form and the counted ABI.
+  2026-12-07 [computed], with the Merkle hash op, the packed wire form and the counted ABI.
 - **Q2 — The auditor link's cost.** **Answered (owner 2026-11-30): the separate group; with the link the hidden
   withdraw is two transactions.** The figures it was answered on left out the link ciphertext (review A-3); Q6 has the
   corrected ones.
@@ -1995,7 +1995,7 @@ Only what the rulings do not answer:
   creation check (PQP-0002), step 2's write (PQP-0021), the exclusion (PQP-0037), admission (PQP-0070). Fable's R-4 points as
   they bear on this answer: out-of-order step 2s at index `depositNo` need a tree that is not a frontier, so the
   association tree there stores its path nodes (≈ 15.2 M for step 2 [estimate at the time, historical: the contract
-  spec's §10 now counts the leaf's two permutations, ≈ 15.4 M, and with op 15's `PATH` the step is floor-bound at
+  spec's §10 now counts the leaf's two permutations, ≈ 15.4 M, and with the Merkle hash op's `PATH` the step is floor-bound at
   ≈ 13.4 M], ≈ 0.4 M above the ≈ 14.8 M that counted a frontier insert; §17 item 3, a controller call); step 2 inserts nothing for a record excluded after step 1 and
   repeats no compliance read; the exclusion reads the stored nodes, so a step 2 landing under `PAUSE` cannot void it.
   Measured in the build first.
@@ -2450,18 +2450,18 @@ Codex review unless marked) it came from.
   designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract
   release before the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its
   size-gate row, before or with the contract layer.
-- **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-0050, PQP-0053), with the Merkle hash op 15
+- **Chains:** the precompile's ops 8–12, 14 and 15 and their chainspec price rows (PQP-0050, PQP-0053), with the Merkle hash op 13
   and its four prices (PQP-0054), in a Nethermind plugin release
-  whose start-up id check knows the pool ids (PQP-0051). A `PRECOMPILE` token has a pool only where op 13's self-test
-  passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 13 call:
+  whose start-up id check knows the pool ids (PQP-0051). A `PRECOMPILE` token has a pool only where op 15's self-test
+  passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 15 call:
   `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
   (PQP-0002, PQP-0060). **Publish order** (public-wraps spec, PWR-0016): the pool release
   of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
-  block (op 13 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-0005 is stored; anyone with a live
+  block (op 15 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-0005 is stored; anyone with a live
   approval publishes, so the order is bound to the approval, and the deploy script repeats both checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
-- **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–14 (PQP-0062).
+- **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–12, 14 and 15 (PQP-0062).
 - **Node:** the rows of PQP-0094 ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)).
 - **Deploy scripts** deploy and link the libraries; store the sink key once per chain and set by SSTORE2 (≈ 28 M of
   state, §10), checked against the expansion before its pointer is written into the release's environment (PQP-0005; the

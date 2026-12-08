@@ -1,21 +1,21 @@
-# PQZ pool op 15 `OP_POOL_MERKLE_HASH` Implementation Plan
+# PQZ pool op 13 `OP_POOL_MERKLE_HASH` Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-08). The spec is SPECIFIED; nothing of op 15 is built. Everything this plan
+**Status:** PLAN, not started (2026-12-08). The spec is SPECIFIED; nothing of op 13 is built. Everything this plan
 builds is **UNAUDITED**. Written by Fable ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)); it takes a Codex review by
 `scaas-review` (owner 2026-12-08), looped until no P0 to P2 is open, before execution.
 
-**Goal:** build the PQZ precompile's Merkle hash op 15 in `pqz-core` and the Nethermind plugin, with its vectors, its
-known answer in op 13, its four schedule prices and its place in the calibration, so that the owner's timed run (the
+**Goal:** build the PQZ precompile's Merkle hash op 13 in `pqz-core` and the Nethermind plugin, with its vectors, its
+known answer in op 15, its four schedule prices and its place in the calibration, so that the owner's timed run (the
 [L0/L1 plan](2026-12-02-pqz-anonymity-l0-l1.md)'s Task 30) can start.
 
 **Architecture:** the op is a pure function of its input bytes: a 32-byte header, digests, 32 compressions, a result
 of 64, 128 or 2,048 bytes, or a 32-byte zero word for a refusal. The compression is an optimised form beside the
 reference one in `pqzh`'s pool hash, equal to it on every vector. `pqz-ffi`'s one precompile entry dispatches on byte
 0 and reports the bytes it wrote; the plugin selects one of four fixed prices from the first three bytes and returns
-exactly those bytes. No relation, statement, transcript or pool id moves. Op 13's digest gains `merkle_kat`, so
+exactly those bytes. No relation, statement, transcript or pool id moves. Op 15's digest gains `merkle_kat`, so
 `POOL_SELFTEST` and `SET_DIGEST` move once.
 
 **Tech Stack:** Rust 1.100.1 (`pqzh-ligero`, `pqz-stmt`, `pqz-ffi`, the fuzz crate), Python 3 stdlib (`gen_set.py`,
@@ -26,11 +26,11 @@ Foundry 1.9.0 only for the per-set runs a moved `PqzSet.sol` asks for.
 
 | Spec | Rules this plan implements |
 |---|---|
-| [L1 verify](../specs/2026-11-30-pqz-anonymity-verify.md) | [PQP-0054](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054) whole; [PQP-0051](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051): `merkle_kat` in op 13, the four fields, "mentions the pool", "complete", the start-up refusals; [PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053): op 13's price never an op 15 price, the regeneration of `pool_ceilings` |
-| [L0 core](../specs/2026-11-30-pqz-anonymity-core.md) | [PQP-0011](../specs/2026-11-30-pqz-anonymity-core.md#PQP-0011) (the compression `C`); [PQP-0111](../specs/2026-11-30-pqz-anonymity-core.md#PQP-0111): op 15's row of homes, the fuzz target, the wasm32 replay, the pre-gate edit list |
-| [overview](../specs/2026-11-30-pqz-anonymity.md) | [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119): the op 15 row, source (1) `<set>/merkle-op.json` |
+| [L1 verify](../specs/2026-11-30-pqz-anonymity-verify.md) | [PQP-0054](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054) whole; [PQP-0051](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051): `merkle_kat` in op 15, the four fields, "mentions the pool", "complete", the start-up refusals; [PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053): op 15's price never an op 13 price, the regeneration of `pool_ceilings` |
+| [L0 core](../specs/2026-11-30-pqz-anonymity-core.md) | [PQP-0011](../specs/2026-11-30-pqz-anonymity-core.md#PQP-0011) (the compression `C`); [PQP-0111](../specs/2026-11-30-pqz-anonymity-core.md#PQP-0111): op 13's row of homes, the fuzz target, the wasm32 replay, the pre-gate edit list |
+| [overview](../specs/2026-11-30-pqz-anonymity.md) | [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119): the op 13 row, source (1) `<set>/merkle-op.json` |
 | [L2 contract](../specs/2026-11-30-pqz-anonymity-contract.md) | read for the rows this plan generates: [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) and [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the synthetic scenarios), [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) to PQP-0030 (the link's packed fields, op 14 only), §10.1's open items 1, 2 and 9. No contract code is built here ("What this plan takes of the L2 plan") |
-| [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) | the Change of 2026-12-07 |
+| [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) | the Change of 2026-12-07; the two Changes of 2026-12-08 (the `PATH` sample and the execution bounds; the op numbers: the Merkle hash op 13, the self-test op 15) |
 
 **Prior art:** the research spike `pqz-core/research/pool-insert-spike/` (`src/main.rs`: an unreduced external layer,
 an op over a frontier; `sol/InsertSpike.t.sol`: the replay pattern; `RESULTS.md`). Research code: read it, do not link
@@ -44,17 +44,17 @@ mutants against that SHA, then a commit that holds the mutant record only), gene
 machine or temp path in a committed file. In addition:
 
 - **Sets:** pool sets `n2048-kmax1024`, `n2304-kmax4096` (the design and default set), `n2560-kmax16384`;
-  `n2816-kmax65536` has no pool: op 15 has no price there, `merkle_kat` is not computed and op 13 stays the zero word.
+  `n2816-kmax65536` has no pool: op 13 has no price there, `merkle_kat` is not computed and op 15 stays the zero word.
 - **`n2560-kmax16384` is a customer set:** it gets the op, its vector rows and its four prices as every pool set, and
   **no per-shape ceiling table**: its `pool-ceilings.json` rows keep bytes and kind only, informational, as today.
-- **No timing by an agent.** Every time or price of op 15 is "not measured" until the owner's run. The spike's figures
+- **No timing by an agent.** Every time or price of op 13 is "not measured" until the owner's run. The spike's figures
   are not prices and no test pins one.
-- **Gate once, on the final core tree.** Tasks 1 to 8 hold every edit to `pqzh/ligero/src`, `stmt`, `ffi/src`,
+- **Gate once, on the final core tree.** Tasks 0 to 8 hold every edit to `pqzh/ligero/src`, `stmt`, `ffi/src`,
   `ffi/offchain`, the gate scripts and the files their steps read. The full gate (Task 10) runs after Task 8 and is a
   post-check: nothing waits for its result. An edit to those paths after Task 8 restarts it.
 - **Suites, sized per AGENTS.md.** A task runs its red test, its affected crate at `n2304-kmax4096`, its mutants and
   every pin it moves, old → new in the commit. A test whose answer differs per set (the accumulator bound, the vector
-  rows, the digest) also runs at the two other pool sets. The task that moves `PqzSet.sol` (Task 5 only) runs, at
+  rows, the digest) also runs at the two other pool sets. The task that moves `PqzSet.sol` (Task 5 only; Task 0 changes its generated comment alone, checked by bytecode identity) runs, at
   each of the four sets, one set at a time and with no outer `capped`, `smartcontracts/evm/script/pqz/at-set.sh <set>
   sensitive` and then `… at-set.sh <set> modules`, then the size gate. A bare `at-set.sh <set> test` is not used: its one
   compile exceeds the memory cap (the L0/L1 plan's controller call 24) and it does not build the pre-split releases at
@@ -63,8 +63,8 @@ machine or temp path in a committed file. In addition:
   once at the round's end on CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f
   full=ci-full`; the owner's word, agents do not push).
 - **Mutants:** the L0/L1 plan's runner, `runs/2026-12-02-pqz-pool-l0-l1-mutants.py`, with one new definition file per
-  task, `runs/mutants/pqz-pool-l0-l1/op15-<n>.py`, selected by `POOL_TASK=op15-<n>`; record
-  `runs/2026-12-02-pqz-pool-op15-<n>-mutants.txt`. Each mutant names the test that kills it and that test's failure
+  task, `runs/mutants/pqz-pool-l0-l1/merkle-<n>.py`, selected by `POOL_TASK=merkle-<n>`; record
+  `runs/2026-12-02-pqz-pool-merkle-<n>-mutants.txt`. Each mutant names the test that kills it and that test's failure
   text; killed elsewhere is a survivor.
 - **Interfaces are stated as properties.** A task names a function or a file where one exists on the tree; a new
   interface is described by what it must do and the tests that show it. The implementer chooses its shape and writes
@@ -76,34 +76,35 @@ machine or temp path in a committed file. In addition:
 
 1. **A refused `PATH` read as a result.** The caller hands a 2,048-byte buffer and gets a refusal: the answer must be
    32 bytes, never the buffer's size. Tests: Task 3 (`refused_path_is_32_bytes`), Task 9
-   (`Op15_refused_path_returns_32_bytes`).
+   (`MerkleHash_refused_path_returns_32_bytes`).
 2. **`index = 2^32 − 1`.** `APPEND` takes 2,144 bytes and returns 64 (the root alone); `PATH` at that index takes the
    leaf as a right child at every level. Tests: Task 2 (`append_last_index_64_bytes`), Task 4's boundary rows.
 3. **A word `≥ q` past the leaf.** `q` and `2^64 − 1` in one lane of the first, an interior and the last supplied
    node, in both modes; a check on the leaf alone passes every leaf negative. Tests: Task 2
-   (`refuses_noncanonical_each_position`), mutant `m15-canon-leaf-only`.
+   (`refuses_noncanonical_each_position`), mutant `m-merkle-canon-leaf-only`.
 4. **The external layer's sum over 64 bits.** Only the Cauchy rows with every input word `q − 1` reach it; the
-   Poseidon2 sums fit 64 bits. Tests: Task 1 (`opt_equals_reference_all_q_minus_1`), mutant `h15-acc-u64`.
-5. **An op 15 input the schedule does not price.** A header of one or two bytes, an unknown matrix or mode, any op 15
+   Poseidon2 sums fit 64 bits. Tests: Task 1 (`opt_equals_reference_all_q_minus_1`), mutant `h-merkle-acc-u64`.
+5. **An op 13 input the schedule does not price.** A header of one or two bytes, an unknown matrix or mode, any op 13
    input under a schedule without the complete pool set: the zero word, no native call, the price of a miss. Tests:
-   Task 9 (`Op15_miss_cases_price_and_no_native_call`).
+   Task 9 (`MerkleHash_miss_cases_price_and_no_native_call`).
 
 ## File Structure
 
 | Path | Responsibility | Task |
 |---|---|---|
+| `pqz-core/stmt/src/pool.rs`, `pqz-core/ffi/src/lib.rs`, `pqz-core/ffi/src/selftest.rs`, the self-test's tests and fuzz target, `pqz-core/nethermind/` (plugin, `Calibrate`, `corpus.py`), `gen_set.py`'s comment and the five `PqzSet.sol` (Task 0's list) | the self-test moved from op 13 to op 15 | 0 |
 | `pqz-core/pqzh/ligero/src/pool/hash.rs`; test `pqz-core/pqzh/ligero/tests/pool_hash.rs` | the optimised compression beside the reference; the `z_i` table per matrix | 1 |
-| `pqz-core/stmt/src/pool.rs`, `pqz-core/stmt/src/lib.rs` | the op's number; byte 0 = 15 leaves the frame decoder | 2 |
+| `pqz-core/stmt/src/pool.rs`, `pqz-core/stmt/src/lib.rs` | the op's number; byte 0 = 13 leaves the frame decoder | 2 |
 | `pqz-core/ffi/src/` (a module for the op), `pqz-core/ffi/src/lib.rs`; test `pqz-core/ffi/tests/pool_merkle.rs` (new) | the op, both modes, its refusals; the dispatch | 2 |
 | `pqz-core/ffi/src/lib.rs`, `pqz-core/ffi/pqz_ffi.h`, `pqz-core/ffi/tests/c_abi.c`, `pqz-core/ffi/wasm/lib.rs`, `pqz-core/ffi/run.sh`, and the callers the chosen ABI moves (Task 3's list) | the native boundary: status and bytes written | 3 |
 | `pqz-core/ffi/src/bin/pqz-pool-vectors.rs`, `smartcontracts/vectors/pqz/pqz_kat.py`, `smartcontracts/vectors/pqz-pool/<set>/merkle-op.json` (new, generated); test `pqz-core/ffi/tests/pool_vectors.rs` | the fixture-independent rows, their independent Python check, their first reader | 4 |
 | `pqz-core/ffi/src/selftest.rs`, `pqz-core/params/sets/gen_set.py`, `pqz-core/params/sets/test_gen_set.py`, the five `PqzSet.sol`, `PqzSetIds.cs`, `smartcontracts/vectors/pqz-pool/<set>/selftest.json`, `pqz-core/nethermind/run-tests.sh` | `merkle_kat`; `POOL_SELFTEST` and `SET_DIGEST`, once; the plugin test runner's exit status | 5 |
 | `pqz-core/ffi/src/bin/pqz-pool-vectors.rs`, `clients/clientkeys/scripts/pqz-pool-vectors.mjs`, `smartcontracts/vectors/pqz/pqz_kat.py`, the regenerated rows | the link's packed fields in the rows the gate reads (op 14 only) | 6 |
-| `pqz-core/fuzz/targets/pool_op15.c` (new), `pqz-core/fuzz/targets/precompile.c`, `pqz-core/fuzz/src/lib.rs`, `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`, `pqz-core/fuzz/README.md` | the fuzz target | 7 |
-| `pqz-core/gate.sh`, `pqz-core/gate-controls.sh`, `pqz-core/ffi/vectors/run.sh`, `pqz-core/ffi/vectors/replay_wasm.mjs`, `.github/workflows/ci.yml`, `.github/ci_changes.py` | the gate's steps for op 15 | 8 |
+| `pqz-core/fuzz/targets/pool_merkle.c` (new), `pqz-core/fuzz/targets/precompile.c`, `pqz-core/fuzz/src/lib.rs`, `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`, `pqz-core/fuzz/README.md` | the fuzz target | 7 |
+| `pqz-core/gate.sh`, `pqz-core/gate-controls.sh`, `pqz-core/ffi/vectors/run.sh`, `pqz-core/ffi/vectors/replay_wasm.mjs`, `.github/workflows/ci.yml`, `.github/ci_changes.py` | the gate's steps for op 13 | 8 |
 | `pqz-core/nethermind/Nethermind.Pqz/{PqzChainSpecEngineParameters,PqzPrecompile,Native}.cs`, `Nethermind.Pqz.Test/{SpecTests,PqzPrecompileTests}.cs` | the four fields, the schedule check, the price selection, the returned length | 9 |
 | `runs/<date>-pqz-gate-<sets>-summary.txt`, `pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs`, `pqz-core/nethermind/runs/` | the gate's record; the library pins | 10 |
-| `pqz-core/nethermind/Calibrate/{Program,Pool}.cs`, `pqz-core/nethermind/corpus.py`, `pqz-core/nethermind/Dockerfile`, `Dockerfile.dockerignore`, `pqz-core/nethermind/calibrate.sh`, `pqz-core/nethermind/pool_ceilings.py`, `test_pool_ceilings.py`, `pool-ceilings.json` | op 15 in the calibration; the per-shape ceilings; the `--dry` rerun | 11, 13 |
+| `pqz-core/nethermind/Calibrate/{Program,Pool}.cs`, `pqz-core/nethermind/corpus.py`, `pqz-core/nethermind/Dockerfile`, `Dockerfile.dockerignore`, `pqz-core/nethermind/calibrate.sh`, `pqz-core/nethermind/pool_ceilings.py`, `test_pool_ceilings.py`, `pool-ceilings.json` | op 13 in the calibration; the per-shape ceilings; the `--dry` rerun | 11, 13 |
 | `pqz-core/nethermind/pool-evm-bounds/` (new: a forge project of its own, its README and result file), `pqz-core/nethermind/pool_ceilings.py`, `test_pool_ceilings.py` | the EVM-side execution bounds the ceilings need before L2 exists | 12 |
 
 ## What this plan takes of the L2 plan
@@ -117,8 +118,8 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 | L2 plan item | Home | What this plan delivers to it |
 |---|---|---|
 | Task 5: the note tree (lazy insert, the op path and the Solidity path, the token's checks in order, `PoolMerkleHashFailed()`, the differential over both paths) | L2, revised | the op (Tasks 1 to 3); `merkle-op.json` with the insert sequences and each scenario replayable from the file alone (Task 4) |
-| Controller call 4: the forge stand-in, which gains op 15 from both sources | L2, revised | source (1), `merkle-op.json`; the rule that a refusal is 32 bytes and a result 64, 128 or 2,048 |
-| Controller call 5 and Task 9: the stage `entries` records each scripted entry's op 15 calls (source 2, `entries.json`) | L2, revised; code under `test-hooks` only, its affected steps, no full gate | the precompile entry the stage calls for the native answer, usable with no edit to a file compiled without `test-hooks` (Task 3's property) |
+| Controller call 4: the forge stand-in, which gains op 13 from both sources | L2, revised | source (1), `merkle-op.json`; the rule that a refusal is 32 bytes and a result 64, 128 or 2,048 |
+| Controller call 5 and Task 9: the stage `entries` records each scripted entry's op 13 calls (source 2, `entries.json`) | L2, revised; code under `test-hooks` only, its affected steps, no full gate | the precompile entry the stage calls for the native answer, usable with no edit to a file compiled without `test-hooks` (Task 3's property) |
 | Tasks 14 to 17: the packed `out` and link fields, their length and canonical tests, the four statement views | L2, revised | the link's packed rows that L0's generators own (Task 6); the contract's decoder, its ABI and every other encoder stay L2's and the other layers' (§10.1 open item 4) |
 | Task 18: the association tree by `APPEND` and `PATH`, the exclusion, the frontier repair | L2, revised | the `PATH` mode; the synthetic scenarios of PQP-0007 and PQP-0037 as rows (Task 4) |
 | Task 26: the gas pins and the stand-in's charge (the selected price once, no length term) | L2, revised | the four prices, after the owner's run |
@@ -129,18 +130,19 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 1. **The file and the stage.** `merkle-op.json` is written by a stage `merkle` of `pqz-pool-vectors`, which reads no
    other stage's rows; `--check` regenerates it byte for byte. It carries `"inputs"` as every stage file does
    (the L0/L1 plan's call 5), holding the hash rows it compares the empty root with.
-2. **`selftest.json` carries `merkleKat` and the four op 15 answers** it hashes, beside `poolKat`; `gen_set.py` checks
+2. **`selftest.json` carries `merkleKat` and the four op 13 answers** it hashes, beside `poolKat`; `gen_set.py` checks
    them as it checks the ids today.
-3. **The tests that named op 15 as an unknown op move to op 16** (`pqz-core/ffi/tests/common/mod.rs`, the row
-   `"op 15"`), in Task 2's commit.
+3. **The tests that name ops 13 and 15 as unknown ops** (`pqz-core/ffi/tests/common/mod.rs`, the rows `"op 13"` and
+   `"op 15"`): Task 0 moves the `"op 15"` row to op 16 (op 15 is then the self-test); Task 2 drops the `"op 13"` row
+   (op 13 then answers by its own rule, tested in `pool_merkle.rs`).
 4. **Refused inputs are timed as separate controls** in the owner's run, never inside a valid input's p99: PQP-0054
    allows that or a proof that the refusal path is bounded by the priced work, and the control is the simpler one.
 5. **The per-shape ceilings are built here, from the L0/L1 plan's Task 29 as revised.** The tree at `5aa62d0e6` holds
    the earlier `pool_ceilings.py` (one figure per key; `test_pool_ceilings.py` has none of the revised tests). Task 11
    executes that task's revised Steps 1 to 5 unchanged but for `larger_set_lower` at the customer set (Global
-   Constraints; Task 11) and adds only op 15's parts; the L0/L1 plan is not edited for it.
-6. **At a set without a pool the native op refuses every op 15 input** (the 32-byte zero word), as ops 8 to 14 answer
-   `…00` there. PQP-0054 states the plugin's side only (no price at such a set, so the input is a miss and never
+   Constraints; Task 11) and adds only op 13's parts; the L0/L1 plan is not edited for it.
+6. **At a set without a pool the native op refuses every op 13 input** (the 32-byte zero word), as ops 8 to 12, 14 and
+   15 answer `…00` there. PQP-0054 states the plugin's side only (no price at such a set, so the input is a miss and never
    reaches the library); this is the fail-closed answer for a direct caller of the library.
 
 ## Resolved questions (owner 2026-12-08)
@@ -157,6 +159,61 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 
 ## Part A: the core, before the gate
 
+### Task 0: The pool self-test moves from op 13 to op 15
+
+The owner's ruling of 2026-12-08 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day): the Merkle
+hash op takes op 13 and the self-test, built as op 13 on this branch and never released, moves to op 15. No proof,
+statement, pool id, digest or vector row moves: the self-test's preimage and the pool id rule hold no op number, and
+the pool transcript seed binds the op byte of ops 8–12 and 14 only.
+
+**Files** (the inventory on the tree at this plan's commit; the implementer re-runs it first, `grep` for `13, 0, 0, 0`,
+`OP_POOL_SELFTEST`, `OpPoolSelftest`, `pool_op13` and "op 13" under `pqz-core/` outside `research/` and `legacy/`,
+and adds any site it finds to the commit body): Modify `pqz-core/stmt/src/pool.rs` (`OP_POOL_SELFTEST` and its pin
+test), `pqz-core/ffi/src/lib.rs` (the dispatch), `pqz-core/ffi/src/selftest.rs` and `pqz-core/ffi/Cargo.toml`
+(comments), `pqz-core/ffi/tests/{pool_init,pool_precompile,pool_fault}.rs`, `pqz-core/ffi/tests/common/mod.rs`
+(controller call 3), `pqz-core/ffi/offchain/tests/pool.rs`, `pqz-core/ffi/vectors/replay_wasm.mjs`,
+`pqz-core/fuzz/src/lib.rs`, `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/README.md`,
+`pqz-core/gate.sh`, `pqz-core/gate-controls.sh`, `pqz-core/nethermind/Nethermind.Pqz/{PqzChainSpecEngineParameters,
+PqzPrecompile,SelfTest}.cs`, `pqz-core/nethermind/Nethermind.Pqz.Test/PqzPrecompileTests.cs`,
+`pqz-core/nethermind/Calibrate/Pool.cs`, `pqz-core/nethermind/corpus.py`, `pqz-core/params/sets/gen_set.py` (the
+comment it writes) and the five `PqzSet.sol` it regenerates; Rename `pqz-core/fuzz/targets/pool_op13.c` to
+`pool_op15.c`. Research code (`pqz-core/research/`) keeps its numbers.
+
+**Required properties:**
+- The self-test answers exactly the five bytes `0f 00000000`, with the same digest, price (`poolSelftestGas`), caching,
+  fault handling and schedule gating as before, in `pqz-ffi`, `pqz-offchain`, the wasm32 entry, the fuzz oracle and
+  the plugin.
+- `0d 00000000` is no longer the self-test: until Task 2 it is an unknown op (`…00` from the library; a miss in the
+  plugin, no native call), and no pool path treats byte 0 = 13 as a frame of ops 8–12 or 14.
+- The plugin's start-up check refuses an ordinary row naming op 15 (the self-test has no row), as it refused op 13;
+  its message names 6 and 15.
+- `POOL_SELFTEST`, `SET_DIGEST`, every `selftest.json` and every vector row are byte-identical before and after.
+- The five `PqzSet.sol` differ in the generated comment only: rebuild `smartcontracts/evm` `src` before and after,
+  every contract's runtime and init bytecode byte-identical (`bytecode_hash = "none"`), then the size gate; no forge
+  suite for it.
+
+- [ ] **Step 1: Write the failing tests**, each beside a positive control: in `pool_precompile.rs`, `[15, 0, 0, 0, 0]`
+  answers `selftest.json`'s digest and `[15, 0, 0, 0, 1]`, `[15, 0, 0, 0, 0, 0]` and `[15, 0, 0, 0]` answer `…00`;
+  `[13, 0, 0, 0, 0]` answers `…00` (`selftest_moved_to_op15`); the same pair in `offchain/tests/pool.rs` and the fuzz
+  oracle's `op15_expectation_exact` (renamed from `op13_expectation_exact`); in `PqzPrecompileTests.cs`, op 15 at
+  `poolSelftestGas` under a complete schedule, `[13, 0, 0, 0, 0]` a miss with no native call, and
+  `Ordinary_row_naming_selftest_op_refused` for `op = 15`; the `stmt` pin `(OP_POOL_SELFTEST, OP_POOL_LINK) == (15, 14)`.
+- [ ] **Step 2: Run** R-ffi `--test pool_precompile` at `n2304-kmax4096`. Expected red: the op 15 assertion
+  (`left: [0, …]` against the digest).
+- [ ] **Step 3: Implement**, the inventory above; `git mv` the fuzz target; regenerate the five `PqzSet.sol` with
+  `gen_set.py` (never by hand).
+- [ ] **Step 4: Run** R-stmt, R-ffi (`pool_init`, `pool_precompile`, `pool_fault`, `common`) and R-ck `offchain` at the
+  three pool sets and at `n2816-kmax65536` (the zero word); `gen_set.py --check` and `pqz-pool-vectors --check`,
+  byte-identical; the fuzz crate's tests and `fuzz/build.sh`; the plugin tests through `scripts/capped
+  pqz-core/nethermind/run-tests.sh`; the wasm32 replay; the EVM bytecode comparison and the size gate above. Expected:
+  PASS, no vector or digest moved.
+- [ ] **Step 5: Commit** `pqz-pool merkle T0: the pool self-test moves from op 13 to op 15 (owner 2026-12-08)`.
+- [ ] **Step 6: Mutants** (`POOL_TASK=merkle-0`): `sel-still-13` (the library still answers the self-test at op 13
+  and not at 15) killed by `selftest_moved_to_op15`; `sel-both` (it answers at 13 and 15) killed by the same test's
+  `[13, 0, 0, 0, 0]` row; `sel-plugin-13` (the plugin's `OpPoolSelftest` left at 13) killed by
+  `PqzPrecompileTests`' op 15 price case; `sel-row-15-accepted` (the start-up check refuses op 13 rows, not op 15)
+  killed by `Ordinary_row_naming_selftest_op_refused`.
+
 ### Task 1: The optimised compression and the `z_i` table
 
 **Files:** Modify `pqz-core/pqzh/ligero/src/pool/hash.rs`; Test `pqz-core/pqzh/ligero/tests/pool_hash.rs`
@@ -167,8 +224,8 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 - The external layer sums its 16 products unreduced and reduces once per output word; the accumulator holds
   `(q − 1)·Σ_j M[i][j]` at every set (88, 95 and 104 bits for Cauchy MDS at the three pool sets).
 - The empty subtrees `z_0 … z_32` of **both** matrices are ready before any priced call, so no call's work holds their
-  construction: generated constants, or tables built once per process by the start-up probe (op 13, Task 5), never by
-  the first op 15 call of a matrix. `zeros` keeps its meaning as the independent recurrence. The commit body says which;
+  construction: generated constants, or tables built once per process by the start-up probe (op 15, Task 5), never by
+  the first op 13 call of a matrix. `zeros` keeps its meaning as the independent recurrence. The commit body says which;
   for tables built at run time Task 5 holds the fresh-process check.
 - No secret is involved: the op hashes public tree nodes. The `cth` step's mask does not change.
 
@@ -182,11 +239,11 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-ligero `--test pool_hash` at the three pool sets (the bound differs per set), and R-lint on
   `pqzh/ligero`. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-1`): `h15-acc-u64` (a 64-bit accumulator) killed by
-  `opt_equals_reference_all_q_minus_1` on the Cauchy matrix; `h15-matrix-swapped` (the optimised path takes the other
-  matrix's constants) killed by `opt_equals_reference_kat`; `h15-z-level-shift` (the table one level off) killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-1`): `h-merkle-acc-u64` (a 64-bit accumulator) killed by
+  `opt_equals_reference_all_q_minus_1` on the Cauchy matrix; `h-merkle-matrix-swapped` (the optimised path takes the other
+  matrix's constants) killed by `opt_equals_reference_kat`; `h-merkle-z-level-shift` (the table one level off) killed by
   `z_table_matches_recurrence`.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T1: optimised pool compression and the empty-subtree table`.
+- [ ] **Step 6: Commit** `pqz-pool merkle T1: optimised pool compression and the empty-subtree table`.
 
 ### Task 2: The op in `pqz-ffi`, both modes
 
@@ -199,15 +256,15 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 
 **Required properties** (PQP-0054):
 - A pure function from an input to either a result or a refusal; it reads and writes no state and takes no pool id.
-- **Dispatch:** byte 0 equal to 15 selects it after the global `MAX_INPUT` cap and before any other byte is read as a
-  frame; `decode_input` never sees an op 15 input as a statement.
-- **Header**, 32 bytes: `u8(15) ‖ u8(hashMatrix) ‖ u8(mode) ‖ 25 zero bytes ‖ be4(index)`; a digest is 8 `be8` words.
+- **Dispatch:** byte 0 equal to 13 selects it after the global `MAX_INPUT` cap and before any other byte is read as a
+  frame; `decode_input` never sees an op 13 input as a statement.
+- **Header**, 32 bytes: `u8(13) ‖ u8(hashMatrix) ‖ u8(mode) ‖ 25 zero bytes ‖ be4(index)`; a digest is 8 `be8` words.
 - **`APPEND`:** input `96 + 64·popcount(index)` bytes; 32 compressions as PQP-0054 writes them; output the root, then
   the value of `cur` before the step at the lowest zero bit of `index`: 128 bytes, or 64 at `index = 2^32 − 1`.
 - **`PATH`:** input exactly 2,144 bytes; output exactly 2,048: the 32 values of `cur`, levels 1 to 32, the root last.
 - **Refusals**, before any hashing: a length other than the mode's, a non-zero pad byte, `hashMatrix > 1`,
   `mode > 1`, any word `≥ q` in any digest. A refusal is the 32-byte zero word.
-- `pqz-offchain`'s `verify_offchain` answers an op 15 input `Ok(false)`. At a set without a pool: controller call 6.
+- `pqz-offchain`'s `verify_offchain` answers an op 13 input `Ok(false)`. At a set without a pool: controller call 6.
 
 - [ ] **Step 1: Write the failing tests** in `pool_merkle.rs`, both matrices, each negative beside its positive
   control: `append_matches_reference_tree` (an empty tree's first 64 inserts and the indices `2^20 − 1`, `2^20`: the
@@ -222,22 +279,22 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
   one-change refusal of the four tests before it (length, pad byte, matrix and mode, a word `≥ q` in each position,
   the interior one included), both modes: a pad check after the fold answers the zero word and fails here; the counter
   is compiled under `test-hooks` only, the thread-local pattern of `pool/rel.rs`); `refusal_is_32_zero_bytes`;
-  `no_pool_set_refuses` (at `n2816-kmax65536`). In `offchain/tests/pool.rs`: `op15_is_not_a_verdict`.
+  `no_pool_set_refuses` (at `n2816-kmax65536`). In `offchain/tests/pool.rs`: `merkle_hash_is_not_a_verdict`.
 - [ ] **Step 2: Run** R-ffi `--test pool_merkle`. Expected red: the test file does not compile (no op).
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-ffi `--test pool_merkle` at the three pool sets and at `n2816-kmax65536`; R-ffi (whole crate)
   and R-stmt at `n2304-kmax4096`; the offchain test (the L0/L1 plan's Task 23 command); R-lint on `stmt` and
   `ffi`; for `ffi/offchain`, which declares no set feature, `CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo clippy
   --manifest-path pqz-core/ffi/offchain/Cargo.toml --release --offline -j2 --all-targets -- -D warnings`. Expected: PASS, the existing tests unchanged but for controller call 3's row.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-2`): `m15-append-bit` and `m15-path-bit` (a wrong index bit, one per mode)
-  killed by `append_matches_reference_tree` and `path_matches_root_of`; `m15-matrix-swapped` killed by
-  `append_matches_reference_tree` on the other matrix; `m15-append-other-zero-bit` (the node taken at the second zero
-  bit) killed by the same test's node assertion; `m15-path-swap-one-level` killed by `path_matches_root_of`;
-  `m15-path-node-level` (a node written one slot off) killed by its per-node assertion; `m15-canon-leaf-only` killed
-  by `refuses_noncanonical_each_position` on a node case; `m15-len-prefix-only` (a longer input accepted) killed by
-  `refuses_wrong_length`; `m15-canon-while-hashing` (each node checked as its level is hashed) killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-2`): `m-merkle-append-bit` and `m-merkle-path-bit` (a wrong index bit, one per mode)
+  killed by `append_matches_reference_tree` and `path_matches_root_of`; `m-merkle-matrix-swapped` killed by
+  `append_matches_reference_tree` on the other matrix; `m-merkle-append-other-zero-bit` (the node taken at the second zero
+  bit) killed by the same test's node assertion; `m-merkle-path-swap-one-level` killed by `path_matches_root_of`;
+  `m-merkle-path-node-level` (a node written one slot off) killed by its per-node assertion; `m-merkle-canon-leaf-only` killed
+  by `refuses_noncanonical_each_position` on a node case; `m-merkle-len-prefix-only` (a longer input accepted) killed by
+  `refuses_wrong_length`; `m-merkle-canon-while-hashing` (each node checked as its level is hashed) killed by
   `refusal_hashes_nothing`.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T2: OP_POOL_MERKLE_HASH, APPEND and PATH (pqz-ffi)`.
+- [ ] **Step 6: Commit** `pqz-pool merkle T2: OP_POOL_MERKLE_HASH, APPEND and PATH (pqz-ffi)`.
 
 ### Task 3: The native boundary
 
@@ -257,7 +314,7 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
   **in this commit**:
   - *widened:* both calls in `pqz-core/ffi/src/bin/pqz-vectors.rs`, each reading its word only on success with a
     reported count of 32 (the distinct revert return and the op 6 digest comparison kept; a count ignored would read
-    the zeroed buffer as a refusal), the four-argument op 13 call in `ffi/vectors/replay_wasm.mjs`,
+    the zeroed buffer as a refusal), the four-argument op 15 call in `ffi/vectors/replay_wasm.mjs`,
     `ffi/examples/ffi_bench.rs`, the direct calls in `ffi/tests/common/mod.rs`, `fault.rs`, `pool_fault.rs` and `ffi.rs`
     (its argument cases and the C declaration it pins), `pqz-core/fuzz/src/lib.rs` and the C targets, the P/Invoke in
     `Nethermind.Pqz/Native.cs`, `nethermind/fault-hooks/src/lib.rs`;
@@ -275,20 +332,20 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
   written; an input over the cap: the revert status, 32 zero bytes, the count equal to what was written, the tail
   untouched. The existing over-cap case in `ffi.rs` advertises 64 bytes over a 32-byte buffer: it gets a 64-byte
   sentinel buffer and passes its real length); `max_input_boundary` (524,288 bytes of
-  op 15 input is a refusal, 524,289 the revert status); `ops_1_to_14_unchanged` (every row of the existing positive
+  op 13 input is a refusal, 524,289 the revert status); `ops_1_to_14_unchanged` (every row of the existing positive
   and negative lists gives the same status and word as before); the C smoke test calls the entry for one `PATH`.
 - [ ] **Step 2: Run** R-ffi `result_lengths`. Expected red: the entry reports no length.
 - [ ] **Step 3: Implement**; update the header, the symbol scan and the wasm module's export.
-- [ ] **Step 4: Run** `CAPPED_MEM=3G scripts/capped pqz-core/ffi/run.sh op15-t3` at `n2304-kmax4096` (tests, symbol
-  scans, the C smoke test, the wasm32 builds, the digest diff); `sh pqz-core/gate-controls.sh`; the existing op 13 wasm32
-  replay (`pqz-core/ffi/vectors/run.sh op15-t3`); the callers' own
+- [ ] **Step 4: Run** `CAPPED_MEM=3G scripts/capped pqz-core/ffi/run.sh merkle-t3` at `n2304-kmax4096` (tests, symbol
+  scans, the C smoke test, the wasm32 builds, the digest diff); `sh pqz-core/gate-controls.sh`; the existing op 15 wasm32
+  replay (`pqz-core/ffi/vectors/run.sh merkle-t3`); the callers' own
   suites that the change reaches (`clients/ua-rs`: the `facade_pqz*` and `pqz_*` tests; `scaas-pqz-verifier`: its
   `service` test), each through `scripts/capped`. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-3`): `b15-len-is-capacity` (the reported length is the buffer's) killed by
-  `refused_path_is_32_bytes`; `b15-partial-on-small` (a short buffer filled) killed by
-  `capacity_too_small_writes_nothing`; `b15-path-needs-2048` (every `PATH` header asks for 2,048 bytes) killed by
-  `result_lengths`' malformed `PATH`; `b15-stale-count` (the count not set on a fault) killed by `count_on_fault_exits`.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T3: the precompile entry reports the bytes it wrote`.
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-3`): `b-merkle-len-is-capacity` (the reported length is the buffer's) killed by
+  `refused_path_is_32_bytes`; `b-merkle-partial-on-small` (a short buffer filled) killed by
+  `capacity_too_small_writes_nothing`; `b-merkle-path-needs-2048` (every `PATH` header asks for 2,048 bytes) killed by
+  `result_lengths`' malformed `PATH`; `b-merkle-stale-count` (the count not set on a fault) killed by `count_on_fault_exits`.
+- [ ] **Step 6: Commit** `pqz-pool merkle T3: the precompile entry reports the bytes it wrote`.
 
 ### Task 4: The fixture-independent vector rows, `<set>/merkle-op.json`
 
@@ -338,19 +395,19 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
 - [ ] **Step 4: Run** `pqz-pool-vectors --check` and `python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool
   <set>` at the three pool sets; R-ffi `--test pool_vectors`. Then the negative control, by hand, restored after: one
   byte of one row's output changed makes both checks fail and name the row. Expected: PASS; the control fails.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-4`): `v15-kat-skips-path` (the Python check passes over `PATH` rows) killed
-  by `pqz_kat.py`'s count per class and mode; `v15-stage-drops-neg` (the stage writes no negatives) killed by
-  `merkle_op_coverage`; `v15-sample-duplicate` (one sampled index written twice) killed by
-  `path_sample_is_the_ruled_one`; `v15-sample-earlier-tree` (one sampled path, of an existing leaf such as index 0, taken
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-4`): `v-merkle-kat-skips-path` (the Python check passes over `PATH` rows) killed
+  by `pqz_kat.py`'s count per class and mode; `v-merkle-stage-drops-neg` (the stage writes no negatives) killed by
+  `merkle_op_coverage`; `v-merkle-sample-duplicate` (one sampled index written twice) killed by
+  `path_sample_is_the_ruled_one`; `v-merkle-sample-earlier-tree` (one sampled path, of an existing leaf such as index 0, taken
   from the 999-leaf tree; the indices, the 1,000th `APPEND` and the other paths unchanged, and the 1,000th leaf not
   `0^8`, so its insert moves the root) killed by `path_sample_is_the_ruled_one`'s root assertion after a generation
   that succeeds. Each runs its killer by name; a stale-file message is not the kill. Then the whole existing list 20,
   run and not only checked, so its record keeps all six rows: `POOL_TASK=20 python3 -I
   runs/2026-12-02-pqz-pool-l0-l1-mutants.py run`, 6 killed, 0 survived, 0 not loaded.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T4: merkle-op.json per pool set, generator and Python check`, with the row
+- [ ] **Step 6: Commit** `pqz-pool merkle T4: merkle-op.json per pool set, generator and Python check`, with the row
   counts per set and class in the body.
 
-### Task 5: Op 13's preimage, `POOL_SELFTEST` and `SET_DIGEST`, once
+### Task 5: Op 15's preimage, `POOL_SELFTEST` and `SET_DIGEST`, once
 
 **Files:** Modify `pqz-core/ffi/src/selftest.rs`, `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (`selftest.json`'s
 fields, controller call 2), `pqz-core/params/sets/gen_set.py`, `pqz-core/params/sets/test_gen_set.py`,
@@ -360,9 +417,9 @@ fields, controller call 2), `pqz-core/params/sets/gen_set.py`, `pqz-core/params/
 `runs/mutants/pqz-pool-l0-l1/27.py` (its command)
 
 **Required properties** (PQP-0051, PQP-0054 "The self-test"):
-- Op 13 **computes** the four answers with the same `APPEND` and `PATH` code the dispatcher runs, on the inputs below; it
+- Op 15 **computes** the four answers with the same `APPEND` and `PATH` code the dispatcher runs, on the inputs below; it
   holds no stored answer and takes no reference path, so a regression of a mode moves the digest the plugin compares.
-- After a successful op 13 both matrices' `z_i` tables are ready (Task 1).
+- After a successful op 15 both matrices' `z_i` tables are ready (Task 1).
 - `run-tests.sh` exits with the status of `dotnet test`, a build failure included, fails when a filter executed no test,
   and prints the failed tests' lines of **its own** log. Today it returns success either way. List 27's command then runs
   it directly and keeps its exit status: today that command discards the status and reads the newest
@@ -375,7 +432,7 @@ fields, controller call 2), `pqz-core/params/sets/gen_set.py`, `pqz-core/params/
   `index = 5` with the leaf words `0 … 7`, the level-0 node words `8 … 15` and the level-2 node words `16 … 23`; each
   `path` the 2,048-byte output at `index = 5` with the leaf words `0 … 7` and the level-`i` sibling words
   `8(i + 1) … 8(i + 1) + 7`.
-- Op 13's preimage is `pool_kat ‖ merkle_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖` the four result bytes: 132 bytes.
+- Op 15's preimage is `pool_kat ‖ merkle_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖` the four result bytes: 132 bytes.
   Computed once per process and cached; a fault is an error and is not cached, as today.
 - `gen_set.py` checks the 132-byte preimage, its digest, the two ids at their new offsets and `merkleKat` against the
   four recorded answers; a set with a pool and a stale `selftest.json` fails `--check`.
@@ -391,7 +448,7 @@ fields, controller call 2), `pqz-core/params/sets/gen_set.py`, `pqz-core/params/
 | the four `pqz-core/params/sets/<set>/PqzSet.sol` and `smartcontracts/evm/src/pqz/PqzSet.sol` | `POOL_SELFTEST` at the three pool sets, `SET_DIGEST` at those three; `n2816-kmax65536` unchanged |
 | `pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs` | `PoolSelftest` per set (generated) |
 | `pqz-core/ffi/tests/ffi.rs` (`pool_selftest_vector`, `pool_selftest_binds_ids`) | the preimage's shape; a new `pool_selftest_binds_merkle_kat` |
-| readers of the value, by name and unedited unless a test pins a length: `ffi/src/lib.rs` (op 13's dispatch), `ffi/src/fixture.rs`, `ffi/offchain/src/lib.rs` and its tests `pool.rs`, `pool_start.rs`, `ffi/tests/{pool_once,pool_fault,pool_oom}.rs`, `ffi/vectors/replay_wasm.mjs`, `fuzz/src/lib.rs`, `nethermind/corpus.py`, `nethermind/Calibrate/Pool.cs`, the plugin's `SelfTest.cs`, `PqzPlugin.cs`, `PqzPrecompile.cs` and their tests | each is run in Step 4; none holds the value as a literal |
+| readers of the value, by name and unedited unless a test pins a length: `ffi/src/lib.rs` (op 15's dispatch), `ffi/src/fixture.rs`, `ffi/offchain/src/lib.rs` and its tests `pool.rs`, `pool_start.rs`, `ffi/tests/{pool_once,pool_fault,pool_oom}.rs`, `ffi/vectors/replay_wasm.mjs`, `fuzz/src/lib.rs`, `nethermind/corpus.py`, `nethermind/Calibrate/Pool.cs`, the plugin's `SelfTest.cs`, `PqzPlugin.cs`, `PqzPrecompile.cs` and their tests | each is run in Step 4; none holds the value as a literal |
 | `SET_DIGEST`'s readers: `smartcontracts/evm/src/pqz/PqzLayer.sol`, the four PQZ token kinds (`NormalPqzToken`, `WrappedPqzToken`, `NormalPqzRegulatedToken`, `WrappedPqzRegulatedToken`), `script/modules/gen_faces.py`, `test/modules/Modules.t.sol` | no source edit; their bytecode moves, and with it every pin over it |
 | the mutant definitions that patch these lines: `runs/mutants/pqz-pool-l0-l1/{21,27,rv14,rxe5,rxrep,_common}.py` | `check` must still apply each; a definition that no longer applies is updated here |
 
@@ -403,12 +460,12 @@ are history and are not edited.
 - [ ] **Step 1: Write the failing tests** in `ffi/tests/ffi.rs`: `pool_selftest_vector` extended (the 132-byte
   preimage, `merkleKat` at bytes 32 to 63); `pool_selftest_binds_merkle_kat` (first the equality: the four answers
   decoded from the committed `selftest.json`, hashed raw in the order `append_mds, append_p2, path_mds, path_p2`,
-  equal the production `merkle_kat` in op 13's preimage, built by hand as `pool_selftest_binds_ids` builds its own;
+  equal the production `merkle_kat` in op 15's preimage, built by hand as `pool_selftest_binds_ids` builds its own;
   then the digest recomputed with one byte of `merkle_kat` changed differs, and with `append_p2` and `path_mds`
   exchanged in the hash it differs);
   `merkle_kat_inputs_are_the_specified_ones` (the four inputs built from the word numbers above give the recorded
   answers); for tables built at run time, a test binary of its own in the pattern of `pool_init.rs`:
-  `z_tables_ready_after_op13` (in a fresh process, after op 13 and before any op 15 call both tables are ready, observed
+  `z_tables_ready_after_selftest` (in a fresh process, after op 15 and before any op 13 call both tables are ready, observed
   without building them; then a first and a repeated `APPEND` of each matrix that needs empty roots make exactly 32
   optimised compressions **and no run of the empty-root recurrence**, counted under `test-hooks` inside the recurrence
   itself, `zeros` included, so a rebuild that is thrown away is seen too). In `gen_set.py`'s selfcheck
@@ -425,7 +482,7 @@ are history and are not edited.
 - [ ] **Step 4: Run** R-gen; R-ffi (whole crate) at the three pool sets and `n2816-kmax65536`;
   `python3 -I pqz-core/params/sets/test_gen_set.py`; `python3 -I pqz-core/params/sets/gen_set.py --all --check` (its
   selfcheck); the search of the old and new values over the tracked tree (each old value: no hit outside history; each
-  new value: the generated files only); `ffi/run.sh op15-t5` at `n2304-kmax4096` (op 13's digest equal native and
+  new value: the generated files only); `ffi/run.sh merkle-t5` at `n2304-kmax4096` (op 15's digest equal native and
   wasm32); the plugin's `run-tests.sh` with `PQZ_TEST_FILTER=Name~Pool` at each set, with that set's artifacts;
   `POOL_TASK=27` run, its mutants still killed; then the forge runs of a moved `PqzSet.sol`: `at-set.sh <set>
   sensitive` and `at-set.sh <set> modules` at each of the four sets, in turn (Global Constraints), and the size gate
@@ -435,13 +492,13 @@ are history and are not edited.
   the old values are those of `eb0356815` and of the tree); every forge pin over a PQZ kind's bytecode that the runs
   show moved (release and `LinkClosure` code hashes, the modules' digest check, deploy gas), each at each set where it
   moves. A pin that moves for another reason is a finding, not an edit.
-- [ ] **Step 6: Mutants** (`POOL_TASK=op15-5`): `st15-drop-merkle-kat` (the preimage without it) killed by
-  `pool_selftest_vector`; `st15-merkle-after-ids` (appended last) killed by the same test's offset assertion;
-  `st15-path-before-append` killed by `pool_selftest_binds_merkle_kat`'s equality; `st15-mode-regressed` (Task 2's
-  `m15-path-swap-one-level` applied to the production mode) killed by op 13's own word against the unchanged
-  `POOL_SELFTEST`, in a fresh process; for tables built at run time, `st15-zeros-per-call` (each `APPEND` calls `zeros`)
-  killed by `z_tables_ready_after_op13`. Also `POOL_TASK=21 … check`.
-- [ ] **Step 7: Commit** `pqz-pool op 15 T5: merkle_kat in op 13; POOL_SELFTEST and SET_DIGEST per set`.
+- [ ] **Step 6: Mutants** (`POOL_TASK=merkle-5`): `st-merkle-drop-merkle-kat` (the preimage without it) killed by
+  `pool_selftest_vector`; `st-merkle-merkle-after-ids` (appended last) killed by the same test's offset assertion;
+  `st-merkle-path-before-append` killed by `pool_selftest_binds_merkle_kat`'s equality; `st-merkle-mode-regressed` (Task 2's
+  `m-merkle-path-swap-one-level` applied to the production mode) killed by op 15's own word against the unchanged
+  `POOL_SELFTEST`, in a fresh process; for tables built at run time, `st-merkle-zeros-per-call` (each `APPEND` calls `zeros`)
+  killed by `z_tables_ready_after_selftest`. Also `POOL_TASK=21 … check`.
+- [ ] **Step 7: Commit** `pqz-pool merkle T5: merkle_kat in op 15; POOL_SELFTEST and SET_DIGEST per set`.
 
 ### Task 6: The link's packed fields in the rows the gate reads (op 14 only)
 
@@ -486,17 +543,17 @@ regenerated rows under `smartcontracts/vectors/pqz-pool/<set>/`
   Then the scope check, once, its result in the task's run file: against the rows of the commit before this task
   (`git show <sha>:<file>`), every statement and proof hash of ops 8 to 12 is equal, and each op 14 statement differs
   in bytes `[160, 192)` only.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-6`): `lk-pack-be8` (`clientkeys` hashes the `be8` form) killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-6`): `lk-pack-be8` (`clientkeys` hashes the `be8` form) killed by
   `link_hash_over_packed_fields`; `lk-notes-packed` (the Rust stage writes packed `linkU` / `linkV`), run through
   `kat_pool("notes")` so the mutated stage's output is what is checked, killed by `pqz_kat.py`'s comparison of `linkU` /
   `linkV` with the statement; `lk-pack-width` (`pqz_kat.py` packs at 64 bits) killed by its comparison with
   `typed.json`.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T6: the link's packed fields in the L0 rows (op 14)`, with the moved files
+- [ ] **Step 6: Commit** `pqz-pool merkle T6: the link's packed fields in the L0 rows (op 14)`, with the moved files
   and the count of moved rows per set in the body.
 
 ### Task 7: The fuzz target
 
-**Files:** Create `pqz-core/fuzz/targets/pool_op15.c`; Modify `pqz-core/fuzz/src/lib.rs` (the oracles),
+**Files:** Create `pqz-core/fuzz/targets/pool_merkle.c`; Modify `pqz-core/fuzz/src/lib.rs` (the oracles),
 `pqz-core/fuzz/targets/precompile.c` (if its buffer grows),
 `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`, `pqz-core/fuzz/README.md`
 
@@ -507,27 +564,27 @@ regenerated rows under `smartcontracts/vectors/pqz-pool/<set>/`
 - Coverage by construction: both modes, `APPEND`'s 64-byte last result, refusals within `MAX_INPUT`.
 - Seeds: every row of the set's `merkle-op.json`, without the op byte.
 - **The generic `precompile` target** gives the entry 32 bytes and its oracle expects a word for every input under the
-  cap. It knows op 15: a valid input takes the capacity status with nothing written (the buffer prefilled with a
+  cap. It knows op 13: a valid input takes the capacity status with nothing written (the buffer prefilled with a
   non-zero sentinel, so a zero write is seen; or, with a larger buffer, the dedicated target's oracle), a malformed one
-  the zero word. One valid op 15 row is among its seeds, whole, with its op byte.
+  the zero word. One valid op 13 row is among its seeds, whole, with its op byte.
 
-- [ ] **Step 1: Write the failing check:** add `pool_op15` to `build.sh`'s and `run.sh`'s lists, and the valid op 15 seed
+- [ ] **Step 1: Write the failing check:** add `pool_merkle` to `build.sh`'s and `run.sh`'s lists, and the valid op 13 seed
   to the `precompile` target; a check of `seeds.py`'s output: the dedicated seed files equal the set's `merkle-op.json`
-  row inputs without the op byte, as a multiset (each row as often as the file holds it), and the generic target's op 15
+  row inputs without the op byte, as a multiset (each row as often as the file holds it), and the generic target's op 13
   seed equals a row's whole input.
 - [ ] **Step 2: Run** `PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G scripts/capped pqz-core/fuzz/build.sh`. Expected red: the build
-  names the missing `targets/pool_op15.c`.
+  names the missing `targets/pool_merkle.c`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the build again, then `PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G scripts/capped pqz-core/fuzz/run.sh
-  pool_op15 10 op15-smoke` and the same for `precompile` (`run.sh <target> <seconds> <label>` runs the binary that was
+  pool_merkle 10 merkle-smoke` and the same for `precompile` (`run.sh <target> <seconds> <label>` runs the binary that was
   built last and builds nothing), and Step 1's seed check. Expected: rc 0, no sanitizer or oracle finding, the seed
   check passes, the seed corpus loads, and the oracle's count of valid results per mode is above zero. The runner
   disables leak detection: claim nothing about leaks. At `n2816-kmax65536` the count that must be above zero is the
   refusals'.
-- [ ] **Step 5: Mutants:** a control in place of a list, under the guard: with Task 2's `m15-path-swap-one-level` applied,
+- [ ] **Step 5: Mutants:** a control in place of a list, under the guard: with Task 2's `m-merkle-path-swap-one-level` applied,
   **build and then run**, its own label; the run must fail on a seed with the oracle's mismatch (recorded in the task's
   run file). Rebuild clean before any later run counts.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T7: fuzz target for op 15`.
+- [ ] **Step 6: Commit** `pqz-pool merkle T7: fuzz target for op 13`.
 
 ### Task 8: The gate scripts and CI; the core tree is final
 
@@ -540,23 +597,23 @@ outside its pool selection)
 - The `vectors` step fails when `merkle-op.json`'s result line is absent at a set with a pool.
 - The wasm32 replay runs every row of `merkle-op.json` on the wasm32 build's precompile entry and checks status,
   actual returned length and bytes: the 32-byte refusals and the 64-, 128- and 2,048-byte results, beside its fixed
-  32-byte op 13 read. A row counts only after those three are compared, each row of the file exactly once by its
+  32-byte op 15 read. A row counts only after those three are compared, each row of the file exactly once by its
   position, and the result line reports rows completed against rows expected: a run that replays row 0 as often as
-  the file has rows fails. The no-pool branch stays. Op 13's extended digest is equal native and wasm32.
-- `ffi/offchain`'s pool test does not run op 15's rows as verdict rows.
+  the file has rows fails. The no-pool branch stays. Op 15's extended digest is equal native and wasm32.
+- `ffi/offchain`'s pool test does not run op 13's rows as verdict rows.
 - The `fnv` step's relation count and the plugin's id check do not move.
 
 - [ ] **Step 1: Write the failing check:** `sh -n` on each script; `PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G scripts/capped
-  pqz-core/ffi/vectors/run.sh op15-t8-n2304-kmax4096` asserts the presence of the `merkle-op` line and of a wasm32
-  replay line whose op 15 rows completed equal the rows expected, at least one. Expected red: neither line is printed.
+  pqz-core/ffi/vectors/run.sh merkle-t8-n2304-kmax4096` asserts the presence of the `merkle-op` line and of a wasm32
+  replay line whose op 13 rows completed equal the rows expected, at least one. Expected red: neither line is printed.
 - [ ] **Step 2: Implement**; `scripts/format.sh --check` (every language, the workflow lint included).
-- [ ] **Step 3: Run** `ffi/vectors/run.sh op15-t8-<set>` at the three pool sets and at `n2816-kmax65536` (no pool: the
+- [ ] **Step 3: Run** `ffi/vectors/run.sh merkle-t8-<set>` at the three pool sets and at `n2816-kmax65536` (no pool: the
   line says so), the set in the label, since the label alone names the logs; Task 7 Step 4's build and two runs; `sh pqz-core/gate-controls.sh`. Expected: PASS.
 - [ ] **Step 4: Walk Tasks 9 to 13** and every open follow-up of §10.1 for an edit to a full-gate path or a file a
   gate step reads, and pull it forward. Expected: none (Task 9 is C#; Tasks 11 to 13 are the calibration; the L2
   plan's stage `entries` is `test-hooks` code). The structured Poseidon2 product (§10.1 open item 8) is not built by
   this plan; built later, it restarts the gate and the timed run.
-- [ ] **Step 5: Commit** `pqz-pool op 15 T8: gate steps for op 15`. **The core tree is final from here.**
+- [ ] **Step 5: Commit** `pqz-pool merkle T8: gate steps for op 13`. **The core tree is final from here.**
 
 ---
 
@@ -577,50 +634,50 @@ that takes another field's price shows), `PqzPrecompileTests.cs`
 - A schedule **mentions the pool** when it holds any pool proof row, `poolSelftestGas` or any one of the four. It is
   **complete** when it holds every exported row, a positive `poolSelftestGas` and all four, each positive.
 - `PQZ-REFUSE` at start-up: a schedule that mentions the pool and is not complete; one that mentions it at a set
-  without a pool; one later than a complete schedule that is not complete itself; an ordinary row with `op = 15`,
+  without a pool; one later than a complete schedule that is not complete itself; an ordinary row with `op = 13`,
   even in an otherwise complete schedule.
-- Op 13 answers only under a complete schedule, as today with the wider meaning of complete.
-- **Price:** under a complete schedule, `u8(15)`, a `hashMatrix ≤ 1` and a `mode ≤ 1` select that fixed price, charged
+- Op 15 answers only under a complete schedule, as today with the wider meaning of complete.
+- **Price:** under a complete schedule, `u8(13)`, a `hashMatrix ≤ 1` and a `mode ≤ 1` select that fixed price, charged
   once, with no length term; a refusal costs the selected price. An input too short for the three bytes, an unknown
-  matrix or mode, and any op 15 input under a schedule that is not complete: the zero word, **no native call**, at
-  `MinGas + 3·⌈len/32⌉`. `MinGas` and `poolSelftestGas` never take an op 15 price.
+  matrix or mode, and any op 13 input under a schedule that is not complete: the zero word, **no native call**, at
+  `MinGas + 3·⌈len/32⌉`. `MinGas` and `poolSelftestGas` never take an op 13 price.
 - **Result:** on success the plugin returns exactly the bytes the native call reports. A capacity below the result is
   the plugin's error, with no partial result. An input over `MAX_INPUT` fails the call, as for every op.
 
 - [ ] **Step 1: Write the failing tests**, the complete schedule and a pool-free one first as controls:
-  `Complete_pool_schedule_with_op15_prices_starts`; `One_op15_price_alone_refused` (`Schedule(T1)`'s ordinary rows,
-  which `CheckPool` accepts as the control; a copy with one positive op 15 field added, no pool proof row, no
+  `Complete_pool_schedule_with_merkle_hash_prices_starts`; `One_merkle_hash_price_alone_refused` (`Schedule(T1)`'s ordinary rows,
+  which `CheckPool` accepts as the control; a copy with one positive op 13 field added, no pool proof row, no
   `poolSelftestGas` and no earlier complete schedule: refused with the incomplete-pool diagnostic, not by `no pqz rows`
-  or another check); `Each_op15_price_missing_refused` (four cases); `Op15_price_not_positive_refused` (each of the
+  or another check); `Each_merkle_hash_price_missing_refused` (four cases); `MerkleHash_price_not_positive_refused` (each of the
   four fields in turn, the others positive in a complete schedule: `0`, then `−1`, each refused at start-up naming that
-  field; a representation that refuses `−1` at load, naming the field, passes); `Op15_price_at_no_pool_set_refused` (at
-  `n2816-kmax65536`, the same ordinary-only fixture accepted, then with one op 15 field refused with the no-pool
-  diagnostic); `Later_schedule_dropping_an_op15_price_refused`; `Ordinary_row_naming_op15_refused`;
-  `Op15_vector_rows_through_plugin` (from the set's `merkle-op.json`, through the real library under a complete schedule:
+  field; a representation that refuses `−1` at load, naming the field, passes); `MerkleHash_price_at_no_pool_set_refused` (at
+  `n2816-kmax65536`, the same ordinary-only fixture accepted, then with one op 13 field refused with the no-pool
+  diagnostic); `Later_schedule_dropping_a_merkle_hash_price_refused`; `Ordinary_row_naming_merkle_hash_refused`;
+  `MerkleHash_vector_rows_through_plugin` (from the set's `merkle-op.json`, through the real library under a complete schedule:
   rows of each result length, 32, 64, 128 and 2,048, per matrix, a valid and a refused `PATH` among them; the call's
   success, its returned length and **every byte** equal the row's; a missing file or row class fails);
-  `Op15_refused_path_returns_32_bytes`; `Op15_max_input_boundary` (524,288 B: success, 32 bytes; 524,289 B: a failed
-  call); `Op15_selected_price_good_and_bad_body` (the four literal cases `(matrix, mode, expected gas)` over
+  `MerkleHash_refused_path_returns_32_bytes`; `MerkleHash_max_input_boundary` (524,288 B: success, 32 bytes; 524,289 B: a failed
+  call); `MerkleHash_selected_price_good_and_bad_body` (the four literal cases `(matrix, mode, expected gas)` over
   `WithPool`'s distinct prices; in each, a valid body and a refused, priceable body behind the same three bytes, gas
-  and result each; the gas is that field's value exactly); `Op15_miss_cases_price_and_no_native_call` (a one- and a
+  and result each; the gas is that field's value exactly); `MerkleHash_miss_cases_price_and_no_native_call` (a one- and a
   two-byte header, matrix 2, mode 2, an incomplete schedule: the zero word, the miss's gas, the native call counter
-  unchanged); `MinGas_and_selftest_price_ignore_op15` (the same four prices, below every proof row: `MinGas` equals the
-  smallest ordinary or pool proof row's gas, and op 13 charges the configured `poolSelftestGas`).
+  unchanged); `MinGas_and_selftest_price_ignore_merkle_hash` (the same four prices, below every proof row: `MinGas` equals the
+  smallest ordinary or pool proof row's gas, and op 15 charges the configured `poolSelftestGas`).
 - [ ] **Step 2: Run** `CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh` with
-  `PQZ_TEST_FILTER=Name~Op15`. Expected red: a non-zero exit (Task 5's runner) and, in its log, a build error on the first
+  `PQZ_TEST_FILTER=Name~MerkleHash`. Expected red: a non-zero exit (Task 5's runner) and, in its log, a build error on the first
   of the four fields.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the filtered suite (`Name~Op15` and `Name~Pool`) at the four sets, each with its own artifacts
+- [ ] **Step 4: Run** the filtered suite (`Name~MerkleHash` and `Name~Pool`) at the four sets, each with its own artifacts
   (Task 5), then the whole suite at
   `n2304-kmax4096`; `scripts/format.sh --check cs`. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-9`, list 27's command as Task 5 repaired it): `pl15-complete-without-op15` (complete
-  ignores the four) killed by `Each_op15_price_missing_refused`; `pl15-mentions-without-op15` (under it the same
-  one-price schedule starts) killed by `One_op15_price_alone_refused`; `pl15-row-op15-allowed` killed by
-  `Ordinary_row_naming_op15_refused`; `pl15-length-term` (the price plus `3·⌈len/32⌉`) killed by `Op15_selected_price_good_and_bad_body`;
-  `pl15-miss-calls-native` killed by `Op15_miss_cases_price_and_no_native_call`; `pl15-return-buffer` (the whole
-  buffer returned) killed by `Op15_refused_path_returns_32_bytes`; `pl15-mingas-takes-op15` killed by
-  `MinGas_and_selftest_price_ignore_op15`.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T9: plugin op 15 prices, schedule check and result length`.
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-9`, list 27's command as Task 5 repaired it): `pl-merkle-complete-without-merkle` (complete
+  ignores the four) killed by `Each_merkle_hash_price_missing_refused`; `pl-merkle-mentions-without-merkle` (under it the same
+  one-price schedule starts) killed by `One_merkle_hash_price_alone_refused`; `pl-merkle-row-merkle-allowed` killed by
+  `Ordinary_row_naming_merkle_hash_refused`; `pl-merkle-length-term` (the price plus `3·⌈len/32⌉`) killed by `MerkleHash_selected_price_good_and_bad_body`;
+  `pl-merkle-miss-calls-native` killed by `MerkleHash_miss_cases_price_and_no_native_call`; `pl-merkle-return-buffer` (the whole
+  buffer returned) killed by `MerkleHash_refused_path_returns_32_bytes`; `pl-merkle-mingas-takes-merkle` killed by
+  `MinGas_and_selftest_price_ignore_merkle_hash`.
+- [ ] **Step 6: Commit** `pqz-pool merkle T9: plugin op 13 prices, schedule check and result length`.
 
 ### Task 10: The full gate on the final core tree; library pins
 
@@ -628,7 +685,7 @@ that takes another field's price shows), `PqzPrecompileTests.cs`
 a pins record under `pqz-core/nethermind/runs/`; Modify `pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs`
 (`ExpectedLibrarySha256` per set)
 
-- [ ] **Step 1:** Ask the owner to run `pqz-gate.yml` on the head after Task 8 (a push to `pqz-gate/pool-op15` or a
+- [ ] **Step 1:** Ask the owner to run `pqz-gate.yml` on the head after Task 8 (a push to `pqz-gate/pool-merkle` or a
   manual dispatch; agents do not push). It also covers the core edits made since the L0/L1 plan's Task 28 (the pool
   circuit cache, the wasm32 prove entry). Fallback, on the owner's word: `PQZ_SET=<set> scripts/capped
   pqz-core/gate.sh` per set, one at a time, with **no label** (the default is the set's name; one shared label would
@@ -640,12 +697,12 @@ a pins record under `pqz-core/nethermind/runs/`; Modify `pqz-core/nethermind/Net
   (`cmp`) and hash to the printed value. Then the four `ExpectedLibrarySha256` values old → new with the commit and toolchain in `SelfTest.cs`'s
   note and in the pins record; `PQZ_EXPECT_PINNED=1 CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh` at
   each set, unfiltered, `PQZ_FFI_DIR` the first run's library of that set, its own corpus and hooks (Task 5).
-- [ ] **Step 3: Commit** `pqz-pool op 15 T10: library pins on the final core tree`. Task 11 consumes this commit.
+- [ ] **Step 3: Commit** `pqz-pool merkle T10: library pins on the final core tree`. Task 11 consumes this commit.
 - [ ] **Step 4: When CI finishes,** record its table, URL and the gated SHA in the summary file (`step | commit | rc |
-  counts`) and commit it alone: `pqz-pool op 15 T10: full gate summary`. A red step is a finding, fixed after in its own
+  counts`) and commit it alone: `pqz-pool merkle T10: full gate summary`. A red step is a finding, fixed after in its own
   commit; a fix inside a gate path restarts the gate and Step 2.
 
-### Task 11: The calibration's inputs with op 15, untimed; the `--dry` rerun
+### Task 11: The calibration's inputs with op 13, untimed; the `--dry` rerun
 
 **Files:** Modify `pqz-core/nethermind/Calibrate/Program.cs`, `Calibrate/Pool.cs`, `pqz-core/nethermind/corpus.py`,
 `pqz-core/nethermind/Dockerfile` (the `calib` stage), `Dockerfile.dockerignore`, `pqz-core/nethermind/calibrate.sh`,
@@ -660,7 +717,7 @@ a run record under `pqz-core/nethermind/runs/`
   unchanged: its tests, its pins table, its mutants. `n2560-kmax16384` keeps bytes and kind only, so `larger_set_lower`
   there asserts each shape's bytes and kind and the absence of a numeric ceiling, and its price comparison and count
   of 36 are dropped for that set; no ceiling is added to satisfy it.
-- **The selector:** `--ops` accepts 15; a run that names a pool op and not op 15, or op 15 and no pool op, says so in
+- **The selector:** `--ops` accepts 15; a run that names a pool op and not op 13, or op 13 and no pool op, says so in
   its output and writes no schedule, decided before the first clock read or schedule write.
 - **The selection is production code a test reaches:** the selector decision and the per-mode p99 selection are code
   `Calibrate` runs and a test project builds (where, the implementer's choice, in the commit body).
@@ -679,40 +736,40 @@ a run record under `pqz-core/nethermind/runs/`
   write the same files.
 
 - [ ] **Step 1: Write the failing tests:** the L0/L1 plan's Task 29 Step 1 list, and in `test_pool_ceilings.py`
-  `op15_prices_are_inputs` (the four prices are read per matrix and mode from the generator's price input; none is a
+  `merkle_hash_prices_are_inputs` (the four prices are read per matrix and mode from the generator's price input; none is a
   literal of the module) and, in `reader_dispositions`, the third price of PQP-0053's pins: at 11,350,000 both
   `CREATOR` `U1` shapes pass (`E` = 435,148, no codec), where a length charge deducted twice fails the basic one;
   `larger_set_lower` as the property above states it for `n2560-kmax16384`; a `corpus.py` self-check
-  `pool_corpus_holds_op15_shapes` (both `APPEND` shapes and `PATH` per matrix, the controls marked); a script check
+  `pool_corpus_holds_merkle_hash_shapes` (both `APPEND` shapes and `PATH` per matrix, the controls marked); a script check
   that `calibrate.sh`'s output label differs for two image labels on one date; in C#, through the selection code
-  `Calibrate` runs and with no clock: `Op15_selector_incomplete_writes_nothing` (the selections `8,…,14` and `15`: the
+  `Calibrate` runs and with no clock: `MerkleHash_selector_incomplete_writes_nothing` (the selections `8,…,12, 14, 15` and `13`: the
   missing-group diagnostic and no write, decided before the first clock read) and
-  `Op15_price_selection_over_fixed_samples` (the two valid `APPEND` shapes at constant samples 2 and 7, enough controls
+  `MerkleHash_price_selection_over_fixed_samples` (the two valid `APPEND` shapes at constant samples 2 and 7, enough controls
   at 101 that including them would move a p99, `PATH` at another value: the `APPEND` price is 7, again 7 with the
   dearer shape exchanged, and `PATH` its own).
 - [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pool_ceilings.py`. Expected red: that task's Step 2.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the ceilings test and Step 1's two C# tests (through `scripts/capped`), then **commit the
-  sources** `pqz-pool op 15 T11: op 15 in the calibration, per-shape ceilings`: an image built before it is labelled
+  sources** `pqz-pool merkle T11: op 13 in the calibration, per-shape ceilings`: an image built before it is labelled
   with the previous commit and `-dirty`.
-- [ ] **Step 5: Mutants:** `POOL_TASK=29` as that task's Step 5; `POOL_TASK=op15-11`: `cal15-append-smaller-shape`
-  (the `APPEND` price takes the smaller p99) and `cal15-control-in-p99`, each killed by
-  `Op15_price_selection_over_fixed_samples`, rebuilt under the mutation (a Python repetition of the rule, or an image
+- [ ] **Step 5: Mutants:** `POOL_TASK=29` as that task's Step 5; `POOL_TASK=merkle-11`: `cal-merkle-append-smaller-shape`
+  (the `APPEND` price takes the smaller p99) and `cal-merkle-control-in-p99`, each killed by
+  `MerkleHash_price_selection_over_fixed_samples`, rebuilt under the mutation (a Python repetition of the rule, or an image
   built before the mutation, is not the kill).
 - [ ] **Step 6: Images and `--dry`,** from that clean commit, per pool set: `PQZ_SET=<set> FFI_REV=<the core SHA Task 10
-  pinned> CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh op15-<set>` (it compares the library with
-  `ExpectedLibrarySha256`), then `scripts/capped pqz-core/nethermind/calibrate.sh op15-<set> --ops 8,9,10,11,12,13,14,15
-  --dry`. Expected: rc 0 at each set, op 13 answering the new digest, the four op 15 cases checked with both `APPEND`
-  shapes. Under the same image, `--ops 8,9,10,11,12,13,14 --dry` and `--ops 15 --dry`: each prints its missing-group
-  diagnostic. Then the negative control per set: a copy of the image's op 15 calibration input placed in
+  pinned> CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh merkle-<set>` (it compares the library with
+  `ExpectedLibrarySha256`), then `scripts/capped pqz-core/nethermind/calibrate.sh merkle-<set> --ops 8,9,10,11,12,13,14,15
+  --dry`. Expected: rc 0 at each set, op 15 answering the new digest, the four op 13 cases checked with both `APPEND`
+  shapes. Under the same image, `--ops 8,9,10,11,12,14,15 --dry` and `--ops 13 --dry`: each prints its missing-group
+  diagnostic. Then the negative control per set: a copy of the image's op 13 calibration input placed in
   `pqz-core/nethermind/runs/` (mounted at `/out`), one valid row's expected bytes changed (its length, input and class
-  kept), the same image pointed at the copy (for the combined pool corpus, `--pool /out/op15-negative.jsonl`): one
+  kept), the same image pointed at the copy (for the combined pool corpus, `--pool /out/merkle-negative.jsonl`): one
   `WRONG` naming that row, rc 1, the positive run's result kept apart; the copy is removed after and not committed (a
   checkout edit after the build does not reach the image).
   Record both revisions, the id of the image the owner will run (`docker image inspect` on the **`-calib`** tag;
-  `build-image.sh` prints the node image's) and the table (`set | dry rc | rows | inputs | wrong | op 13 | op 15 cases |
+  `build-image.sh` prints the node image's) and the table (`set | dry rc | rows | inputs | wrong | op 15 | op 13 cases |
   incomplete selections | negative control | rc`).
-- [ ] **Step 7: Commit** the run record: `pqz-pool op 15 T11: --dry at the pool sets`. A fix to a source of the image
+- [ ] **Step 7: Commit** the run record: `pqz-pool merkle T11: --dry at the pool sets`. A fix to a source of the image
   after Step 4 is a commit of its own and repeats Step 6.
 
 **After Task 11 the L0/L1 plan's Task 30 Step 1 can start. It is the owner's timed run; this plan does not schedule
@@ -766,20 +823,20 @@ gate path and no contract code: the harness is not imported by `smartcontracts/e
   revert); in `test_pool_ceilings.py`, `evm_bounds_are_inputs` (each bound is read from the result file and enters its
   shapes' `E` once) and `missing_bound_is_unresolved`.
 - [ ] **Step 2: Run** both. Expected red: the harness has no subject; `pool_ceilings.py` reads no result file.
-- [ ] **Step 3: Implement, and commit the harness** `pqz-pool op 15 T12: harness of the EVM-side bounds`, so the result
+- [ ] **Step 3: Implement, and commit the harness** `pqz-pool merkle T12: harness of the EVM-side bounds`, so the result
   names a commit that holds its producer.
 - [ ] **Step 4: Run** the harness at the two sets through `scripts/capped` from that commit, each named test listed as
   passed; write the result file with its SHA and regenerate `pool-ceilings.json`; `python3 -I
   pqz-core/nethermind/test_pool_ceilings.py`, `scripts/format.sh --check`. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=op15-12`): `eb15-codec-no-canonical` (the `< q` check dropped, a cheaper codec)
-  killed by `test_codec_roundtrip`; `eb15-append-skips-leaf` (the leaf not stored) and `eb15-append-skips-counter` killed
-  by `test_append_storage_equals_reference`; `eb15-bound-twice` (a bound counted twice in `E`) killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-12`): `eb-merkle-codec-no-canonical` (the `< q` check dropped, a cheaper codec)
+  killed by `test_codec_roundtrip`; `eb-merkle-append-skips-leaf` (the leaf not stored) and `eb-merkle-append-skips-counter` killed
+  by `test_append_storage_equals_reference`; `eb-merkle-bound-twice` (a bound counted twice in `E`) killed by
   `evm_bounds_are_inputs`.
-- [ ] **Step 6: Commit** `pqz-pool op 15 T12: EVM-side execution bounds before L2`, the bounds in the body.
+- [ ] **Step 6: Commit** `pqz-pool merkle T12: EVM-side execution bounds before L2`, the bounds in the body.
 
 ### Task 13: After the owner's run: `pool_ceilings` regenerated with the four prices
 
-This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states only what op 15 adds to it.
+This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states only what op 13 adds to it.
 
 **Files:** Modify `pqz-core/nethermind/pool-ceilings.json` (regenerated),
 `pqz-core/nethermind/chain/engine-pqz.json` (the one new schedule), `pqz-core/nethermind/chain/check-provisional-ids.py`,
@@ -800,7 +857,7 @@ This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states
 - [ ] **Step 2:** Write the failing test first, in `SpecTests.cs`: `Installed_schedule_starts_with_pool` loads the design
   set's actual `chain/engine-pqz.json`, takes the new schedule at its activation and runs the two production checks with
   the arguments `PqzPlugin.cs` gives them: `CheckIds` with the PQZL, the PQZH and both pool ids; `CheckPool` with the
-  library's exported rows and **the two pool ids only**. It requires a complete schedule, op 13's pinned answer,
+  library's exported rows and **the two pool ids only**. It requires a complete schedule, op 15's pinned answer,
   `poolSelftestGas` equal to the smallest pool proof price, each of the four fields equal to the saved price of that name,
   and, since `CheckPool` compares keys and not gas, **every price of the installed schedule**: the pool proof rows, as a
   map from `(op, id, stmtLen)` to gas, equal the saved run's map (same keys, same values), and the ordinary rows equal the
@@ -825,7 +882,7 @@ This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states
 ### Task 14: Status and component docs
 
 **Files:** Modify the status lines and "Built" paragraphs of the four spec files this plan implements,
-`docs/contracts/pq-zero-knowledge.md` (op 15's status in §9.1 **and** in serialization v1, "Precompile input"), `pqz-core/README.md` (the op table),
+`docs/contracts/pq-zero-knowledge.md` (op 13's status in §9.1 **and** in serialization v1, "Precompile input"), `pqz-core/README.md` (the op table),
 `pqz-core/ffi/README.md`, `pqz-core/fuzz/README.md`
 
 - [ ] **Step 1:** After Tasks 1 to 12 are committed and their suites green, a Fable agent (ARCH-POS-0036) moves each
@@ -833,7 +890,7 @@ This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states
   owner's run. Every text keeps **UNAUDITED**.
 - [ ] **Step 2: Run** `python3 scripts/docs_check.py check`, `python3 scripts/docs_check.py paths`,
   `python3 scripts/id_pad.py --check`. Expected: 0 errors each.
-- [ ] **Step 3: Commit** `pqz-pool op 15: status after the build`.
+- [ ] **Step 3: Commit** `pqz-pool merkle: status after the build`.
 
 ---
 
