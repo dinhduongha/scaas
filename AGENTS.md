@@ -162,8 +162,8 @@ BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or 
 notes start with the research banner. Prefer Mermaid for flows; SVG overviews where a picture helps.
 
 **Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes every spec and every fix or rewrite of
-one; Opus does inventories, fact-gathering research, plans from a settled spec, well-defined code fixes and code from a
-plan. The reviewer is never the
+one and the plans for L3 to L7, the node and the verifier service; Opus does inventories, fact-gathering research, the
+other plans from a settled spec, well-defined code fixes and code from a plan. The reviewer is never the
 writer (a fresh Fable agent; then Codex for cryptography). Plans state an interface's required properties and their tests,
 never hand-written signatures. **A finding is verified before it is fixed** ([ARCH-POS-0037](docs/decisions/ARCH-POS-0037.md)):
 a fresh Fable agent, neither writer nor reporter, rules each P0–P2 confirmed, wording (fix the text only) or rejected.
