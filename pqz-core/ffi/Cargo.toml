@@ -167,6 +167,12 @@ required-features = ["prove", "test-hooks"]
 name = "fndsa_vectors"
 required-features = ["prove"]
 
+# the Falcon verify export (fndsa-precompile FP-3; the Merkle hash plan's Task 7b): the wire rows through the C ABI, the
+# test-hooks seam (library calls counted, return codes and a panic forced)
+[[test]]
+name = "fndsa"
+required-features = ["test-hooks"]
+
 [[test]]
 name = "ffi"
 required-features = ["prove", "test-hooks"]

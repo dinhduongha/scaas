@@ -70,6 +70,7 @@ macro_rules! hazmat_pub {
 
 #[cfg(feature = "prove")]
 pub mod fixture;
+pub mod fndsa;
 #[cfg(feature = "prove")]
 pub mod memo;
 pub mod merkle;
@@ -298,6 +299,27 @@ pub unsafe extern "C" fn pqz_precompile(
 #[no_mangle]
 pub extern "C" fn pqz_max_input() -> usize {
     MAX_INPUT
+}
+
+/// C ABI for the node (fndsa-precompile spec FP-3; the Merkle hash plan's Task 7b): the Falcon precompile's verdict on
+/// FP-2's raw input `pk ‖ sig ‖ msg` at degree `2^logn` (9: `fndsa512`, 10: `fndsa1024`), one of
+/// [`fndsa::PQZ_FNDSA_VERDICT_0`], [`fndsa::PQZ_FNDSA_VERDICT_1`] and [`fndsa::PQZ_FNDSA_FAULT`] (an unknown degree,
+/// `input` null with `len > 0`, a library return code other than success, FORMAT or BADSIG, a caught panic); see
+/// [`fndsa`]. Beside the precompile entry, not an op of it. Reads no state, writes nothing; thread-safe; never unwinds.
+///
+/// # Safety
+/// `input` must point to `len` readable bytes (or be null with `len == 0`).
+#[no_mangle]
+pub unsafe extern "C" fn pqz_fndsa_verify(logn: u32, input: *const u8, len: usize) -> i32 {
+    if input.is_null() && len > 0 {
+        return fndsa::PQZ_FNDSA_FAULT;
+    }
+    let inp = if len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(input, len)
+    };
+    fndsa::verify(logn, inp)
 }
 
 /// This build's pool length table (PQP-0051's schedule key, [`pool::rows`] in its order) as the C ABI writes it: per row

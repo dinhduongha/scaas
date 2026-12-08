@@ -52,6 +52,15 @@ capacity and the count dropped.
 | 4 | node fault: a fault of this node, not of the input (see "Faults" below) | untouched, no result | stops block processing; never records the input as invalid |
 | 5 | capacity: the result is longer than the capacity given (an op 13 result) | nothing written, count 0, no partial result | the caller's error: calls again with room for the result |
 
+**The Falcon export** `pqz_fndsa_verify(logn, input, len)` (fndsa-precompile spec FP-3; the Merkle hash plan's Task 7b;
+UNAUDITED) has its own three statuses (controller call 8), any other value illegal:
+
+| Status | Meaning | What the node does |
+|---|---|---|
+| 0 (`PQZ_FNDSA_VERDICT_0`) | the word 0: a frame shorter than `PK + SIG`, `pk[0] ≠ logn`, `sig[0] ≠ 0x30 + logn` (no library call), or falcon-rs's `FALCON_ERR_FORMAT` / `FALCON_ERR_BADSIG` | answers the word 0 |
+| 1 (`PQZ_FNDSA_VERDICT_1`) | the word 1: falcon-rs's padded `falcon_verify` returned 0 | answers the word 1 |
+| 2 (`PQZ_FNDSA_FAULT`) | never a word: a degree other than 9 / 10, `input` NULL with `len` > 0, any other falcon-rs code (`SIZE`, `BADARG`, `INTERNAL`, `RANDOM`, unknown) or a caught panic | stops block processing |
+
 The function is thread-safe. Natively it never unwinds or aborts. The wasm32 build is `panic = abort`, but it is for
 clients only; a native build with `panic = abort` is a compile error.
 
@@ -61,6 +70,7 @@ clients only; a native build with `panic = abort` is a compile error.
 |---|---|
 | `pqz_precompile(input, len, out, out_len) -> int` (`pqz_ffi.h`) | the C ABI the node calls (P/Invoke); status codes in the table above |
 | `pqz_precompile_bytes(input, len, out, cap, written) -> int` (`pqz_ffi.h`) | the counted entry: the same dispatch, the count of the bytes written in `*written` (op 13's results are longer than a word); status 5 when `cap` is below the result's length |
+| `pqz_fndsa_verify(logn, input, len) -> int` (`pqz_ffi.h`) | the Falcon precompile's verdict (fndsa-precompile FP-2, FP-3): `logn` 9 (`fndsa512`, pk 897 B, padded sig 666 B) or 10 (`fndsa1024`, 1,793 B, 1,280 B), `input` = `pk ‖ sig ‖ msg`; falcon-rs 0.4.0 `round3` (the vendored 0.3.1 tree, the signer ua-rs's code, features `round3` + `fpemu` as ua-rs's) behind the export's own length and header checks; statuses above. Rust: `fndsa::verify(logn, &[u8]) -> i32`. Feature `test-hooks`: `fndsa::hooks` counts library calls and forces a return code or a panic. Tests: `tests/fndsa.rs` (every `wire` row of `smartcontracts/vectors/fndsa/verify.json`), `tests/fndsa_vectors.rs` (the vector file, falcon-rs's resolved features) |
 | `pqz_max_input() -> size_t` (`pqz_ffi.h`) | the build's input limit (`MAX_INPUT` of its parameter set); the node's limit (Nethermind `PqzNative.MaxInput`), so it is never a second literal (plan 5h Task 8d) |
 | `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`, `Error::Capacity` (an op 13 result, longer than a word); a caught input-caused panic gives `…00` |
 | `precompile_bytes(&[u8]) -> Result<Vec<u8>, Error>` | the one dispatch's whole answer in Rust (a word, or an op 13 result) |

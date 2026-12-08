@@ -467,6 +467,28 @@ fn header_matches() {
     assert!(h.contains(
         "int pqz_precompile_bytes (const uint8_t *input, size_t len, uint8_t *out, size_t cap, size_t *written);"
     ));
+    // the Falcon verify export (fndsa-precompile FP-3; controller call 8): its three statuses and its prototype
+    assert_eq!(
+        def("PQZ_FNDSA_VERDICT_0"),
+        pqz_ffi::fndsa::PQZ_FNDSA_VERDICT_0 as i64
+    );
+    assert_eq!(
+        def("PQZ_FNDSA_VERDICT_1"),
+        pqz_ffi::fndsa::PQZ_FNDSA_VERDICT_1 as i64
+    );
+    assert_eq!(
+        def("PQZ_FNDSA_FAULT"),
+        pqz_ffi::fndsa::PQZ_FNDSA_FAULT as i64
+    );
+    assert_eq!(
+        (
+            def("PQZ_FNDSA_VERDICT_0"),
+            def("PQZ_FNDSA_VERDICT_1"),
+            def("PQZ_FNDSA_FAULT")
+        ),
+        (0, 1, 2)
+    );
+    assert!(h.contains("int pqz_fndsa_verify (uint32_t logn, const uint8_t *input, size_t len);"));
     // review R4-C7: the decoder's MAX_PROOF_PQZL = the backends' buffers = the C core's PQZ_MAX_PROOF (the Rust core's
     // ::pqzl::MAX_PROOF is const-asserted in src/pqzl/rust.rs)
     let c = include_str!("../../pqzl/src/pqz.h");

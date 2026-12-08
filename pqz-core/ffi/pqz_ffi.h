@@ -38,6 +38,12 @@
 
 #define PQZ_FFI_OUT_BYTES 32
 
+/* pqz_fndsa_verify's statuses (fndsa-precompile FP-3, controller call 8); any other value is illegal (a fault) */
+#define PQZ_FNDSA_VERDICT_0 0 /* the word 0: a frame shorter than PK + SIG, a wrong header, or falcon-rs's FORMAT / BADSIG */
+#define PQZ_FNDSA_VERDICT_1 1 /* the word 1: the signature verifies */
+#define PQZ_FNDSA_FAULT 2     /* never a word: an unknown degree, input NULL with len > 0, any other falcon-rs code
+                                 (SIZE, BADARG, INTERNAL, RANDOM, unknown) or a caught panic; abort block processing */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -62,6 +68,12 @@ size_t pqz_max_input (void);
    returns the bytes written; out NULL or cap below the table's size: nothing written, returns -(the size needed);
    0 at a parameter set without a pool. */
 ptrdiff_t pqz_pool_rows (uint8_t *out, size_t cap);
+
+/* the Falcon precompile's verdict (fndsa-precompile FP-2, FP-3), beside the PQZ precompile and not an op of it: logn 9
+   (fndsa512: pk 897 bytes, padded sig 666) or 10 (fndsa1024: 1,793, 1,280); input = pk || sig || msg, split at those
+   lengths, msg every byte after (empty included). Returns one of the three PQZ_FNDSA_* statuses; reads no state,
+   writes nothing; thread-safe; never unwinds. */
+int pqz_fndsa_verify (uint32_t logn, const uint8_t *input, size_t len);
 
 #ifdef __cplusplus
 }

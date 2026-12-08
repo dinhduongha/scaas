@@ -1,6 +1,7 @@
 /* C smoke test of pqz_ffi.h against libpqz_ffi.so (run.sh): the input limit, argument errors, revert, an invalid input, the
-   self-test (printed: it must equal the Rust test's hash), the pool rows, one op 13 PATH through the counted entry.
-   Exit 0 = ok. */
+   self-test (printed: it must equal the Rust test's hash), the pool rows, one op 13 PATH through the counted entry, the
+   Falcon export per kind (a header-valid frame of zero bytes reaches falcon-rs and is refused: verdict 0; an unknown
+   degree and NULL with a length: the fault status). Exit 0 = ok. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +56,23 @@ int main(void) {
     }
     free(path);
     free(res);
+    /* the Falcon export (fndsa-precompile FP-3): per kind pk 897 / 1,793 and sig 666 / 1,280 bytes, then a 3-byte msg */
+    const size_t pkl[2] = {897, 1793}, sigl[2] = {666, 1280};
+    for (int k = 0; k < 2; k++) {
+        const uint32_t logn = 9 + (uint32_t)k;
+        const size_t n = pkl[k] + sigl[k] + 3;
+        uint8_t *fr = calloc(n, 1);
+        fails += fr == NULL;
+        if (fr != NULL) {
+            fr[0] = (uint8_t)logn, fr[pkl[k]] = (uint8_t)(0x30 + logn);
+            fails += pqz_fndsa_verify(logn, fr, n) != PQZ_FNDSA_VERDICT_0;
+            fails += pqz_fndsa_verify(logn, fr, pkl[k] + sigl[k] - 1) != PQZ_FNDSA_VERDICT_0;
+            fails += pqz_fndsa_verify(logn + 2, fr, n) != PQZ_FNDSA_FAULT;
+            printf("\nc_abi: fndsa logn %u zero frame %d", logn, pqz_fndsa_verify(logn, fr, n));
+        }
+        free(fr);
+    }
+    fails += pqz_fndsa_verify(9, NULL, 1) != PQZ_FNDSA_FAULT;
     printf("\nc_abi: %s (%d failures)\n", fails ? "FAIL" : "ok", fails);
     return fails != 0;
 }
