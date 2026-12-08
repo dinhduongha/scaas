@@ -53,7 +53,7 @@ GEN20 = (
 
 def kat_pool(stage, s="n2304-kmax4096"):
     return (
-        f'T=$(mktemp -d) && mkdir -p "$T/pqz-pool/{s}" && for f in hash-mds hash-p2 derive notes typed stmts step1; do'
+        f'T=$(mktemp -d) && mkdir -p "$T/pqz-pool/{s}" && for f in hash-mds hash-p2 derive notes typed stmts step1 merkle-op; do'
         f' cp "smartcontracts/vectors/pqz-pool/{s}/$f.json" "$T/pqz-pool/{s}/" || exit 1; done'
         f' && ln -s "$PWD/smartcontracts/vectors/pqz" "$T/pqz" && {GEN20} {stage} --dir "$T/pqz-pool"'
         f' && python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool {s} --dir "$T/pqz-pool/{s}";'

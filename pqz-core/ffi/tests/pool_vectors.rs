@@ -786,3 +786,685 @@ fn forced_rows() {
         .collect();
     assert_eq!(seen, want);
 }
+
+/// Op 13's fixture-independent rows, `<set>/merkle-op.json` (the Merkle hash plan, Task 4; PQP-0054 "Homes and gate",
+/// PQP-0119 source 1; controller call 1). `merkle_op_rows` replays the committed file through the precompile's counted
+/// entry; `merkle_op_coverage` and `path_sample_is_the_ruled_one` read the stage's **fresh** output, written into a
+/// temp directory, so a generator mutant reaches them; `merkle_op_check` holds `--check merkle`. Mutants
+/// `POOL_TASK=merkle-4`. UNAUDITED.
+mod merkle_op {
+    use super::{hex_of, run, text, Tmp};
+    use crate::pool_common::{field, num, unhex, vectors};
+    use pqz_stmt::SET;
+    use pqzh_ligero::fq::{Fq, Q};
+    use pqzh_ligero::merkle::keccak;
+    use pqzh_ligero::pool::{compress, zeros, PoolMatrix, D8, DEPTH};
+    use std::collections::BTreeMap;
+    use std::fs;
+
+    const FILE: &str = "merkle-op.json";
+    const BOTH: [(&str, u8, PoolMatrix); 2] =
+        [("mds", 0, PoolMatrix::Mds), ("p2", 1, PoolMatrix::P2)];
+    const ZERO8: D8 = [Fq::ZERO; 8];
+    /// the contract's scenarios (PQP-0007, PQP-0037), by name
+    const SCENARIOS: [&str; 8] = [
+        "stored-deposits-ascending",
+        "stored-deposits-descending",
+        "stored-exclusion",
+        "frontier-exclusion-h0",
+        "frontier-exclusion-h16",
+        "frontier-exclusion-h31",
+        "frontier-exclusions-consecutive",
+        "frontier-exclusion-capacity",
+    ];
+    const CLASSES: [&str; 10] = [
+        "append-seq",
+        "path-sample",
+        "append-carry",
+        "append-terminal",
+        "append-31",
+        "path-terminal",
+        "bound",
+        "control",
+        "refusal",
+        "scenario",
+    ];
+
+    struct Row {
+        matrix: String,
+        class: String,
+        name: String,
+        input: Vec<u8>,
+        status: usize,
+        len: usize,
+        output: Vec<u8>,
+    }
+
+    fn rows(t: &str) -> Vec<Row> {
+        t.lines()
+            .filter(|l| l.contains("\"class\":"))
+            .map(|l| Row {
+                matrix: field(l, "matrix").into(),
+                class: field(l, "class").into(),
+                name: field(l, "name").into(),
+                input: unhex(field(l, "input")),
+                status: num(l, "status"),
+                len: num(l, "len"),
+                output: unhex(field(l, "output")),
+            })
+            .collect()
+    }
+
+    fn row<'a>(rs: &'a [Row], mn: &str, name: &str) -> &'a Row {
+        rs.iter()
+            .find(|r| r.matrix == mn && r.name == name)
+            .unwrap_or_else(|| panic!("{mn}: no row {name}"))
+    }
+
+    fn of<'a>(rs: &'a [Row], mn: &str, class: &str) -> Vec<&'a Row> {
+        rs.iter()
+            .filter(|r| r.matrix == mn && r.class == class)
+            .collect()
+    }
+
+    /// the stage's fresh output, written into a temp copy of the set's inputs
+    fn fresh(tag: &str) -> String {
+        let t = Tmp::new(tag);
+        let w = run(&["merkle", "--dir", t.dir()]);
+        assert!(w.status.success(), "{}", text(&w));
+        fs::read_to_string(t.0.join(SET).join(FILE)).unwrap()
+    }
+
+    /// the precompile's counted entry at a capacity of 2,048 bytes, the destination prefilled: status, count, bytes;
+    /// the bytes past the count untouched
+    fn answer(inp: &[u8]) -> (usize, usize, Vec<u8>) {
+        let mut out = vec![0xa5u8; 2048];
+        let mut n = usize::MAX;
+        // SAFETY: `inp`, `out` and `n` are valid for the lengths passed
+        let rc = unsafe {
+            pqz_ffi::pqz_precompile_bytes(inp.as_ptr(), inp.len(), out.as_mut_ptr(), 2048, &mut n)
+        };
+        assert!(n <= 2048, "count {n}");
+        assert!(
+            out[n..].iter().all(|&b| b == 0xa5),
+            "a byte past the count written"
+        );
+        out.truncate(n);
+        (rc as usize, n, out)
+    }
+
+    fn enc(d: &D8) -> Vec<u8> {
+        d.iter().flat_map(|w| w.0.to_be_bytes()).collect()
+    }
+
+    fn dec(b: &[u8]) -> D8 {
+        std::array::from_fn(|i| Fq(u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().unwrap())))
+    }
+
+    fn hx(d: &D8) -> String {
+        hex_of(&enc(d))
+    }
+
+    fn header(mx: u8, mode: u8, idx: u32) -> Vec<u8> {
+        let mut h = vec![13, mx, mode];
+        h.extend([0u8; 25]);
+        h.extend(idx.to_be_bytes());
+        h
+    }
+
+    fn idx_of(inp: &[u8]) -> u32 {
+        u32::from_be_bytes(inp[28..32].try_into().unwrap())
+    }
+
+    fn indices(rs: &[&Row]) -> Vec<u64> {
+        rs.iter().map(|r| u64::from(idx_of(&r.input))).collect()
+    }
+
+    /// `APPEND`'s input: the leaf, then `front(i)` at each set bit `i` of `idx`, ascending
+    fn append_in(mx: u8, idx: u32, leaf: &D8, front: impl Fn(usize) -> D8) -> Vec<u8> {
+        let mut b = header(mx, 0, idx);
+        b.extend(enc(leaf));
+        for i in (0..DEPTH).filter(|i| (idx >> i) & 1 == 1) {
+            b.extend(enc(&front(i)));
+        }
+        b
+    }
+
+    fn path_in(mx: u8, idx: u32, leaf: &D8, sib: &[D8; DEPTH]) -> Vec<u8> {
+        let mut b = header(mx, 1, idx);
+        b.extend(enc(leaf));
+        sib.iter().for_each(|s| b.extend(enc(s)));
+        b
+    }
+
+    /// a JSON list of one line, `"key":[a,b]`, its items unquoted
+    fn list(line: &str, key: &str) -> Vec<String> {
+        let k = format!("\"{key}\":[");
+        let at = line.find(&k).unwrap_or_else(|| panic!("no list {key}")) + k.len();
+        let s = &line[at..at + line[at..].find(']').unwrap()];
+        if s.is_empty() {
+            return vec![];
+        }
+        s.split(',')
+            .map(|x| x.trim_matches('"').to_string())
+            .collect()
+    }
+
+    fn nums(line: &str, key: &str) -> Vec<u64> {
+        list(line, key).iter().map(|x| x.parse().unwrap()).collect()
+    }
+
+    fn digests(line: &str, key: &str) -> Vec<D8> {
+        list(line, key).iter().map(|x| dec(&unhex(x))).collect()
+    }
+
+    /// a depth-32 tree by its chosen leaves, every other leaf `0^8`, by the reference compression
+    struct Sparse {
+        m: PoolMatrix,
+        z: [D8; DEPTH + 1],
+        leaves: BTreeMap<u64, D8>,
+    }
+
+    impl Sparse {
+        fn node(&self, l: usize, i: u64) -> D8 {
+            if self.leaves.range(i << l..(i + 1) << l).next().is_none() {
+                return self.z[l];
+            }
+            if l == 0 {
+                return self.leaves[&i];
+            }
+            compress(
+                self.m,
+                &self.node(l - 1, 2 * i),
+                &self.node(l - 1, 2 * i + 1),
+            )
+        }
+        fn leaf(&self, j: u64) -> D8 {
+            self.leaves.get(&j).copied().unwrap_or(ZERO8)
+        }
+        fn siblings(&self, j: u64) -> [D8; DEPTH] {
+            std::array::from_fn(|i| self.node(i, (j >> i) ^ 1))
+        }
+        fn root(&self) -> D8 {
+            self.node(DEPTH, 0)
+        }
+    }
+
+    /// a scenario's recorded calls, consumed in order against the derived inputs
+    struct Replay<'a> {
+        name: String,
+        calls: Vec<String>,
+        k: usize,
+        rows: Vec<&'a Row>,
+    }
+
+    impl Replay<'_> {
+        /// the derived sequence needs one more call: the scenario must record it
+        fn need(&self) {
+            assert!(
+                self.k < self.calls.len(),
+                "{}: ends before call {} ({} recorded)",
+                self.name,
+                self.k,
+                self.calls.len()
+            );
+        }
+
+        /// the next recorded call: its input the derived one, its answer the op's
+        fn step(&mut self, inp: Vec<u8>) -> Vec<u8> {
+            self.need();
+            let n = &self.name;
+            let r = self
+                .rows
+                .iter()
+                .find(|r| r.name == self.calls[self.k])
+                .unwrap_or_else(|| panic!("{n}: no row {}", self.calls[self.k]));
+            assert_eq!(r.class, "scenario", "{n}: {}", r.name);
+            assert!(
+                r.input == inp,
+                "{n}: call {} ({}) is not the derived input",
+                self.k,
+                r.name
+            );
+            let (rc, c, out) = answer(&inp);
+            assert_eq!((rc, c), (r.status, r.len), "{n}: {}", r.name);
+            assert!(
+                out == r.output,
+                "{n}: {}: the recorded answer is not the op's",
+                r.name
+            );
+            self.k += 1;
+            out
+        }
+    }
+
+    /// one scenario (PQP-0007, PQP-0037): the call sequence derived from its kind over the tree rebuilt from its chosen
+    /// leaves; every derived input equal to the recorded call's, every answer the op's and the tree's
+    fn scenario(l: &str, mn: &str, mx: u8, m: PoolMatrix, rs: &[Row]) -> usize {
+        let name = field(l, "name").to_string();
+        let kind = field(l, "kind");
+        let next = num(l, "next") as u64;
+        let mut t = Sparse {
+            m,
+            z: zeros(m),
+            leaves: nums(l, "leafIndex")
+                .into_iter()
+                .zip(digests(l, "leafValue"))
+                .collect(),
+        };
+        assert!(
+            t.leaves.keys().all(|&j| j < next),
+            "{name}: a leaf at or past next"
+        );
+        let mut rp = Replay {
+            name: name.clone(),
+            calls: list(l, "calls"),
+            k: 0,
+            rows: of(rs, mn, "scenario"),
+        };
+        let hs: Vec<usize>;
+        match kind {
+            "stored-deposits" | "stored-exclusion" => {
+                assert!(
+                    !l.contains("\"repairH\"") && !l.contains("\"append\""),
+                    "{name}: a stored-node scenario with a frontier repair or an APPEND"
+                );
+                let (js, lv) = if kind == "stored-deposits" {
+                    (nums(l, "deposits"), digests(l, "depositLeaves"))
+                } else {
+                    let js = nums(l, "exclude");
+                    let n = js.len();
+                    (js, vec![ZERO8; n])
+                };
+                assert!(!js.is_empty(), "{name}: no write");
+                for (j, lf) in js.iter().zip(&lv) {
+                    let sib = t.siblings(*j);
+                    let out = rp.step(path_in(mx, *j as u32, lf, &sib));
+                    t.leaves.insert(*j, *lf);
+                    for i in 0..DEPTH {
+                        assert_eq!(
+                            dec(&out[64 * i..]),
+                            t.node(i + 1, j >> (i + 1)),
+                            "{name}: level {}",
+                            i + 1
+                        );
+                    }
+                }
+                hs = vec![];
+                if kind == "stored-deposits" {
+                    assert_eq!(js.len(), 2, "{name}: two adjacent writes");
+                    let (a, b) = (js[0], js[1]);
+                    assert!(
+                        a.abs_diff(b) == 1 && a.min(b) % 2 == 0,
+                        "{name}: {a}, {b} not adjacent"
+                    );
+                    let asc = name.ends_with("-ascending");
+                    assert_eq!(a < b, asc, "{name}: the order its name says");
+                }
+            }
+            "frontier-exclusion" => {
+                let (ex, rh, rn) = (
+                    nums(l, "exclude"),
+                    list(l, "repairH"),
+                    list(l, "repairNode"),
+                );
+                assert!(
+                    !ex.is_empty() && rh.len() == ex.len() && rn.len() == ex.len(),
+                    "{name}"
+                );
+                let mut got_h = vec![];
+                for (e, &j) in ex.iter().enumerate() {
+                    let sib = t.siblings(j);
+                    let root = t.root();
+                    let o1 = rp.step(path_in(mx, j as u32, &t.leaf(j), &sib));
+                    assert_eq!(
+                        dec(&o1[64 * 31..]),
+                        root,
+                        "{name}: the first PATH reproduces the old root"
+                    );
+                    let o2 = rp.step(path_in(mx, j as u32, &ZERO8, &sib));
+                    t.leaves.insert(j, ZERO8);
+                    assert_eq!(dec(&o2[64 * 31..]), t.root(), "{name}: the new root");
+                    // the frontier repair (PQP-0037): h = floor(log2(N XOR j)), N not narrowed to 32 bits
+                    let h = 63 - (next ^ j).leading_zeros() as usize;
+                    let node = match h {
+                        0 => Some(ZERO8),
+                        1..=31 => Some(dec(&o2[64 * (h - 1)..])),
+                        _ => None,
+                    };
+                    assert_eq!(rh[e], h.to_string(), "{name}: repair {e}");
+                    assert_eq!(
+                        rn[e],
+                        node.map_or("none".into(), |d| hx(&d)),
+                        "{name}: repair {e}"
+                    );
+                    if let Some(d) = node {
+                        assert_eq!(d, t.node(h, j >> h), "{name}: the repaired entry");
+                    }
+                    got_h.push(h);
+                }
+                let ap = field(l, "append");
+                if next < 1 << 32 {
+                    // the APPEND after the repair: required before its recorded leaf is read
+                    rp.need();
+                    let leaf = dec(&unhex(ap));
+                    let out = rp.step(append_in(mx, next as u32, &leaf, |i| {
+                        t.node(i, (next >> i) - 1)
+                    }));
+                    t.leaves.insert(next, leaf);
+                    assert_eq!(dec(&out), t.root(), "{name}: the APPEND after the repair");
+                } else {
+                    assert_eq!(ap, "none", "{name}: an APPEND at capacity");
+                }
+                hs = got_h;
+            }
+            k => panic!("{name}: unknown kind {k}"),
+        }
+        assert_eq!(
+            rp.k,
+            rp.calls.len(),
+            "{name}: calls past the derived sequence"
+        );
+        assert_eq!(field(l, "root"), hx(&t.root()), "{name}: the final root");
+        // what each name promises
+        let want_kind = match name.as_str() {
+            "stored-exclusion" => "stored-exclusion",
+            x if x.starts_with("stored-deposits") => "stored-deposits",
+            _ => "frontier-exclusion",
+        };
+        assert_eq!(kind, want_kind, "{name}");
+        match name.as_str() {
+            "frontier-exclusion-h0" => assert_eq!((next, &hs[..]), (1, &[0][..]), "{name}"),
+            "frontier-exclusion-h16" => assert_eq!(hs, [16], "{name}"),
+            "frontier-exclusion-h31" => assert_eq!(hs, [31], "{name}"),
+            "frontier-exclusion-capacity" => {
+                assert_eq!((next, &hs[..]), (1 << 32, &[32][..]), "{name}")
+            }
+            "frontier-exclusions-consecutive" => {
+                assert!(
+                    hs.len() >= 2 && hs[0] != hs[1],
+                    "{name}: two exclusions in different subtrees: {hs:?}"
+                )
+            }
+            _ => {}
+        }
+        rp.calls.len()
+    }
+
+    /// the refusal rows a control promises, by name: one change each (PQP-0054's refusals)
+    fn negatives(mode: u8, c: &[u8]) -> Vec<(String, Vec<u8>)> {
+        let mut v = vec![
+            ("short".to_string(), c[..c.len() - 1].to_vec()),
+            ("long".to_string(), [c, &[0]].concat()),
+        ];
+        if mode == 0 {
+            v.push(("extra-node".into(), [c, &[0u8; 64]].concat()));
+        }
+        for (k, at, b) in [
+            ("pad-first", 3, 1),
+            ("pad-last", 27, 1),
+            ("matrix-2", 1, 2),
+            ("matrix-255", 1, 255),
+            ("mode-2", 2, 2),
+            ("mode-255", 2, 255),
+        ] {
+            let mut x = c.to_vec();
+            x[at] = b;
+            v.push((k.into(), x));
+        }
+        for (pos, off, lane) in [("leaf", 32, 0), ("first", 96, 3), ("last", c.len() - 64, 7)] {
+            for (vn, w) in [("q", Q), ("max", u64::MAX)] {
+                let mut x = c.to_vec();
+                x[off + 8 * lane..off + 8 * lane + 8].copy_from_slice(&w.to_be_bytes());
+                v.push((format!("{pos}-{vn}"), x));
+            }
+        }
+        v
+    }
+
+    /// every row of the committed file through the counted entry: status, count and bytes equal the row's
+    #[test]
+    fn merkle_op_rows() {
+        let t = fs::read_to_string(vectors().join(SET).join(FILE))
+            .expect("merkle-op.json at a pool set");
+        let rs = rows(&t);
+        assert!(rs.len() > 2 * 1000, "{} rows", rs.len());
+        for r in &rs {
+            let (rc, n, out) = answer(&r.input);
+            assert_eq!((rc, n), (r.status, r.len), "{} {}", r.matrix, r.name);
+            assert!(
+                out == r.output,
+                "{} {}: the answer differs",
+                r.matrix,
+                r.name
+            );
+        }
+    }
+
+    /// `--check merkle`: a missing file is `MISSING merkle-op.json`; the fresh file passes, the committed one too; one
+    /// changed byte of a row's output is `merkle-op.json differs`; a changed hash row file `STALE_INPUT hash-mds.json`
+    #[test]
+    fn merkle_op_check() {
+        let t = Tmp::new("merkle-check");
+        let check = || run(&["--check", "merkle", "--dir", t.dir()]);
+        let miss = check();
+        assert_eq!(miss.status.code(), Some(1), "{}", text(&miss));
+        assert!(
+            text(&miss).contains("MISSING merkle-op.json"),
+            "{}",
+            text(&miss)
+        );
+        assert!(run(&["merkle", "--dir", t.dir()]).status.success());
+        let ok = check();
+        assert!(ok.status.success(), "the positive control: {}", text(&ok));
+        let committed = run(&["--check", "merkle"]);
+        assert!(committed.status.success(), "{}", text(&committed));
+        let p = t.0.join(SET).join(FILE);
+        let s = fs::read_to_string(&p).unwrap();
+        let at = s.find("\"output\":\"0x").unwrap() + 12;
+        let flipped = if s.as_bytes()[at] == b'1' { '2' } else { '1' };
+        fs::write(&p, format!("{}{flipped}{}", &s[..at], &s[at + 1..])).unwrap();
+        let bad = check();
+        assert_eq!(bad.status.code(), Some(1), "{}", text(&bad));
+        assert!(
+            text(&bad).contains("merkle-op.json differs"),
+            "{}",
+            text(&bad)
+        );
+        fs::write(&p, s).unwrap();
+        assert!(check().status.success());
+        let hp = t.0.join(SET).join("hash-mds.json");
+        let mut hb = fs::read(&hp).unwrap();
+        hb.push(b'\n');
+        fs::write(&hp, hb).unwrap();
+        let stale = check();
+        assert_eq!(stale.status.code(), Some(1), "{}", text(&stale));
+        assert!(
+            text(&stale).contains("STALE_INPUT hash-mds.json"),
+            "{}",
+            text(&stale)
+        );
+    }
+
+    /// the stage's fresh output holds each row class of PQP-0054 for both matrices, and what each name promises, read
+    /// from the inputs; each scenario's calls are the ones derived from its kind
+    #[test]
+    fn merkle_op_coverage() {
+        let t = fresh("merkle-cov");
+        let rs = rows(&t);
+        let scs: Vec<&str> = t.lines().filter(|l| l.contains("\"kind\":")).collect();
+        let top = [Fq(Q - 1); 8];
+        for (mn, mx, m) in BOTH {
+            let z = zeros(m);
+            for c in CLASSES {
+                assert!(!of(&rs, mn, c).is_empty(), "{mn}: no row of class {c}");
+            }
+            // an empty tree's first 1,000 inserts, each index once and in order
+            let seq = of(&rs, mn, "append-seq");
+            assert_eq!(
+                indices(&seq),
+                (0..1000).collect::<Vec<u64>>(),
+                "{mn}: the empty tree's inserts"
+            );
+            assert!(
+                seq.iter()
+                    .all(|r| r.input[2] == 0 && r.len == 128 && r.status == 0),
+                "{mn}"
+            );
+            // the carry across 2^20, the last three indices, the first write of level 31
+            let carry = of(&rs, mn, "append-carry");
+            assert_eq!(
+                indices(&carry),
+                ((1 << 20) - 5..(1 << 20) + 5).collect::<Vec<u64>>(),
+                "{mn}: the carry"
+            );
+            let term = of(&rs, mn, "append-terminal");
+            assert_eq!(
+                indices(&term),
+                ((1u64 << 32) - 3..1 << 32).collect::<Vec<u64>>(),
+                "{mn}: the terminal"
+            );
+            assert_eq!(
+                term.iter().map(|r| r.len).collect::<Vec<_>>(),
+                [128, 128, 64],
+                "{mn}"
+            );
+            assert!(
+                term[0].input[96..]
+                    == (0..DEPTH)
+                        .filter(|&i| i != 1)
+                        .flat_map(|i| enc(&z[i]))
+                        .collect::<Vec<u8>>(),
+                "{mn}: the terminal sequence starts on the sparse tree (every earlier leaf 0^8)"
+            );
+            let a31 = of(&rs, mn, "append-31");
+            assert_eq!(a31.len(), 1, "{mn}");
+            assert_eq!(
+                (a31[0].input[2], idx_of(&a31[0].input), a31[0].len),
+                (0, (1 << 31) - 1, 128),
+                "{mn}"
+            );
+            // the terminal PATH: at 2^32 - 1, the root the last terminal APPEND's
+            let pt = of(&rs, mn, "path-terminal");
+            assert_eq!(pt.len(), 1, "{mn}");
+            assert_eq!(
+                (pt[0].input[2], idx_of(&pt[0].input), pt[0].len),
+                (1, u32::MAX, 2048),
+                "{mn}"
+            );
+            assert!(
+                pt[0].output[64 * 31..] == term[2].output[..64],
+                "{mn}: the terminal PATH's root"
+            );
+            // the all-(q - 1) positives at index 1 (PQP-0054's lane values)
+            let ba = row(&rs, mn, "bound-append");
+            assert!(
+                ba.input == append_in(mx, 1, &top, |_| top),
+                "{mn}: bound-append's input"
+            );
+            let mut sib = [ZERO8; DEPTH];
+            sib[0] = top;
+            let bp = row(&rs, mn, "bound-path");
+            assert!(
+                bp.input == path_in(mx, 1, &top, &sib),
+                "{mn}: bound-path's input"
+            );
+            assert_eq!((ba.len, bp.len), (128, 2048), "{mn}");
+            assert_eq!(of(&rs, mn, "bound").len(), 2, "{mn}");
+            // one negative per refusal and mode, each beside its positive control
+            let mut nneg = 0;
+            for (mode, mo, full) in [("append", 0u8, 128usize), ("path", 1, 2048)] {
+                let c = row(&rs, mn, &format!("neg-{mode}-control"));
+                assert_eq!(
+                    (c.input[2], idx_of(&c.input), c.len),
+                    (mo, 0b1011, full),
+                    "{mn}: {}",
+                    c.name
+                );
+                for (k, want) in negatives(mo, &c.input) {
+                    let r = row(&rs, mn, &format!("neg-{mode}-{k}"));
+                    assert_eq!(r.class, "refusal", "{mn}: {}", r.name);
+                    assert!(
+                        r.input == want,
+                        "{mn}: {} is not its one change of the control",
+                        r.name
+                    );
+                    assert_eq!((r.status, r.len), (0, 32), "{mn}: {}", r.name);
+                    assert!(
+                        r.output == [0u8; 32],
+                        "{mn}: {}: a refusal is the zero word",
+                        r.name
+                    );
+                    nneg += 1;
+                }
+            }
+            assert_eq!(
+                of(&rs, mn, "refusal").len(),
+                nneg,
+                "{mn}: a refusal row no control names"
+            );
+            // the contract's scenarios
+            let mut ncalls = 0;
+            for name in SCENARIOS {
+                let l = scs
+                    .iter()
+                    .find(|l| field(l, "matrix") == mn && field(l, "name") == name)
+                    .unwrap_or_else(|| panic!("{mn}: no scenario {name}"));
+                ncalls += scenario(l, mn, mx, m, &rs);
+            }
+            assert_eq!(
+                scs.iter().filter(|l| field(l, "matrix") == mn).count(),
+                SCENARIOS.len(),
+                "{mn}: a scenario of no required name"
+            );
+            assert_eq!(
+                of(&rs, mn, "scenario").len(),
+                ncalls,
+                "{mn}: a scenario row no scenario calls"
+            );
+        }
+    }
+
+    /// the 32 `PATH` rows over the 1,000-leaf tree: per matrix, the indices of their headers distinct and exactly the
+    /// ruled sample (PQP-0054, owner 2026-12-08), the 12 drawn by the rule from the file's seed; each root the one the
+    /// 1,000th `APPEND` returned
+    #[test]
+    fn path_sample_is_the_ruled_one() {
+        let t = fresh("merkle-sample");
+        let rs = rows(&t);
+        let seed = unhex(field(&t, "seed"));
+        let mut want: Vec<u32> = vec![0, 999];
+        for k in 1..=9 {
+            want.extend([(1 << k) - 1, 1 << k]);
+        }
+        let mut ctr = 0u32;
+        while want.len() < 32 {
+            let d = keccak(&[&seed, &ctr.to_be_bytes()]);
+            let i = u32::from_be_bytes(d[..4].try_into().unwrap()) % 1000;
+            if !want.contains(&i) {
+                want.push(i);
+            }
+            ctr += 1;
+        }
+        want.sort_unstable();
+        for (mn, _, _) in BOTH {
+            let ps = of(&rs, mn, "path-sample");
+            assert_eq!(ps.len(), 32, "{mn}");
+            let mut got: Vec<u32> = ps.iter().map(|r| idx_of(&r.input)).collect();
+            got.sort_unstable();
+            let n = got.len();
+            got.dedup();
+            assert_eq!(got.len(), n, "{mn}: a sampled index twice");
+            assert_eq!(got, want, "{mn}: the sample");
+            let root = &row(&rs, mn, "append-seq-999").output[..64];
+            for r in ps {
+                assert_eq!((r.input[2], r.len), (1, 2048), "{mn}: {}", r.name);
+                assert!(
+                    &r.output[64 * 31..] == root,
+                    "{mn}: {}: not the 1,000-leaf tree's root",
+                    r.name
+                );
+            }
+        }
+    }
+}

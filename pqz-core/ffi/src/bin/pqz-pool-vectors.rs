@@ -15,8 +15,13 @@
 //! `hash-p2.json` and `derive.json`. UNAUDITED.
 //!
 //!   pqz-pool-vectors notes [--dir DIR]   write DIR/<set>/notes.json (DIR: ../../smartcontracts/vectors/pqz-pool)
+//!   pqz-pool-vectors merkle [--dir DIR]  write DIR/<set>/merkle-op.json: op 13's fixture-independent rows (the Merkle
+//!                                        hash plan, Task 4; PQP-0054, PQP-0119 source 1), from hash-mds.json and
+//!                                        hash-p2.json only
 //!   pqz-pool-vectors --check [--dir DIR] every input's sha256 equal to notes.json's "inputs" (else STALE_INPUT <file>),
-//!                                        then notes.json regenerated in memory, byte for byte; exit 1 on a difference
+//!                                        then notes.json regenerated in memory, byte for byte; exit 1 on a difference;
+//!                                        the same for merkle-op.json and the proofs stage's files (`--check notes`,
+//!                                        `--check merkle`: that stage alone)
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -29,7 +34,7 @@ use pqzh_ligero::pool::fixture::{
     canon, digits_of, honest, leaf, msg, out, sink_seed, small, v16, w8, CHANGE, IDX, N_DEP, N_IN,
     SALT, SALT16, VALUE, W,
 };
-use pqzh_ligero::pool::hash::{self as h, PoolMatrix, Tree, D8};
+use pqzh_ligero::pool::hash::{self as h, empty_subtrees, PoolMatrix, Tree, D8, DEPTH};
 use pqzh_ligero::ring::{centre, encrypt, polys, Poly, N};
 use sha2::{Digest, Sha256};
 use sha3::Sha3_256;
@@ -562,6 +567,696 @@ fn check(dir: &Path) -> Vec<String> {
     match notes(dir) {
         Ok(s) if s == have => {}
         Ok(_) => bad.push("notes.json differs".into()),
+        Err(e) => bad.push(e),
+    }
+    bad
+}
+
+// ------------------------------------------------------------------ stage merkle (the Merkle hash plan, Task 4)
+//
+// merkle-op.json (PQP-0054 "Homes and gate", PQP-0119 source 1, controller call 1): op 13's fixture-independent rows,
+// per hashMatrix, each with its full input and the precompile's answer through its counted entry (status, the count
+// of bytes written, the bytes); the contract's scenarios (PQP-0007, PQP-0037) as synthetic trees over chosen leaves,
+// with the inputs the token's logic sends, in call order. It reads no other stage's rows: only hash-mds.json and
+// hash-p2.json, whose emptyRoot it compares with the op's z_32 ("inputs").
+
+const MERKLE_INPUTS: [&str; 2] = ["hash-mds.json", "hash-p2.json"];
+/// the `PATH` sample's seed (owner 2026-12-08), recorded in the file with its rule
+const SAMPLE_SEED: &[u8] = b"SCAAS-PQZ-POOL-MERKLE-PATH-SAMPLE-V1";
+const SAMPLE_RULE: &str = "0, 999, 2^k - 1 and 2^k for k = 1..9; then for ctr = 0, 1, ...: \
+    be4(keccak256(seed || be4(ctr))[0..4]) mod 1000, kept when not yet in the sample, until 32 indices";
+/// the empty tree's inserts
+const SEQ: u32 = 1000;
+/// the refusal rows' controls: index bits 0, 1 and 3 (`APPEND` supplies three nodes)
+const NEG_IDX: u32 = 0b1011;
+const ZERO8: D8 = [Fq::ZERO; 8];
+
+/// splitmix64 field words below q (fixed seeds)
+struct Rng(u64);
+
+impl Rng {
+    fn fq(&mut self) -> Fq {
+        loop {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^= z >> 31;
+            let v = z >> (Q - 1).leading_zeros();
+            if v < Q {
+                return Fq(v);
+            }
+        }
+    }
+    fn d8(&mut self) -> D8 {
+        std::array::from_fn(|_| self.fq())
+    }
+}
+
+fn enc8(d: &D8) -> Vec<u8> {
+    d.iter().flat_map(|w| w.0.to_be_bytes()).collect()
+}
+
+fn dec8(b: &[u8]) -> D8 {
+    std::array::from_fn(|i| Fq(u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().unwrap())))
+}
+
+fn mheader(mx: u8, mode: u8, idx: u32) -> Vec<u8> {
+    let mut h = vec![13, mx, mode];
+    h.extend([0u8; 25]);
+    h.extend(idx.to_be_bytes());
+    h
+}
+
+/// `APPEND`'s input: the leaf, then `front[i]` at each set bit `i` of `idx`, ascending
+fn append_in(mx: u8, idx: u32, leaf: &D8, front: &[D8; DEPTH]) -> Vec<u8> {
+    let mut b = mheader(mx, 0, idx);
+    b.extend(enc8(leaf));
+    for (i, f) in front.iter().enumerate() {
+        if (idx >> i) & 1 == 1 {
+            b.extend(enc8(f));
+        }
+    }
+    b
+}
+
+/// `PATH`'s input: the leaf, then its 32 siblings, level 0 first
+fn path_in(mx: u8, idx: u32, leaf: &D8, sib: &[D8; DEPTH]) -> Vec<u8> {
+    let mut b = mheader(mx, 1, idx);
+    b.extend(enc8(leaf));
+    sib.iter().for_each(|s| b.extend(enc8(s)));
+    b
+}
+
+/// the precompile's answer through its counted entry at a capacity of 2,048 bytes: status, the bytes written
+fn answer(inp: &[u8]) -> (i32, Vec<u8>) {
+    let mut out = vec![0u8; 2048];
+    let mut n = 0usize;
+    // SAFETY: `inp`, `out` and `n` are valid for the lengths passed
+    let rc = unsafe {
+        pqz_ffi::pqz_precompile_bytes(inp.as_ptr(), inp.len(), out.as_mut_ptr(), out.len(), &mut n)
+    };
+    out.truncate(n);
+    (rc, out)
+}
+
+/// the `PATH` sample of the 1,000-leaf tree (PQP-0054, owner 2026-12-08): `SAMPLE_RULE` over `SAMPLE_SEED`, ascending
+fn path_sample() -> Vec<u32> {
+    let mut s: Vec<u32> = vec![0, SEQ - 1];
+    for k in 1..=9 {
+        s.extend([(1 << k) - 1, 1 << k]);
+    }
+    let mut ctr = 0u32;
+    while s.len() < 32 {
+        let d = keccak(&[SAMPLE_SEED, &ctr.to_be_bytes()]);
+        let i = u32::from_be_bytes(d[..4].try_into().unwrap()) % SEQ;
+        if !s.contains(&i) {
+            s.push(i);
+        }
+        ctr += 1;
+    }
+    s.sort_unstable();
+    s
+}
+
+/// a depth-32 tree by its chosen leaves, every other leaf `0^8`, by the reference compression (a wallet's view)
+struct Sparse {
+    m: PoolMatrix,
+    z: [D8; DEPTH + 1],
+    leaves: std::collections::BTreeMap<u64, D8>,
+}
+
+impl Sparse {
+    fn new(m: PoolMatrix, leaves: &[(u64, D8)]) -> Sparse {
+        Sparse {
+            m,
+            z: h::zeros(m),
+            leaves: leaves.iter().copied().collect(),
+        }
+    }
+    fn node(&self, l: usize, i: u64) -> D8 {
+        if self.leaves.range(i << l..(i + 1) << l).next().is_none() {
+            return self.z[l];
+        }
+        if l == 0 {
+            return self.leaves[&i];
+        }
+        h::compress(
+            self.m,
+            &self.node(l - 1, 2 * i),
+            &self.node(l - 1, 2 * i + 1),
+        )
+    }
+    fn leaf(&self, j: u64) -> D8 {
+        self.leaves.get(&j).copied().unwrap_or(ZERO8)
+    }
+    fn siblings(&self, j: u64) -> [D8; DEPTH] {
+        std::array::from_fn(|i| self.node(i, (j >> i) ^ 1))
+    }
+}
+
+/// the rows of one matrix
+struct Mx {
+    mx: u8,
+    name: &'static str,
+    rows: Vec<String>,
+    scenarios: Vec<String>,
+}
+
+impl Mx {
+    /// one row: its input and the precompile's answer; the answer's bytes
+    fn row(&mut self, class: &str, name: &str, inp: &[u8], extra: &[(&str, String)]) -> Vec<u8> {
+        let (rc, out) = answer(inp);
+        let mut f = vec![
+            ("matrix", q(self.name)),
+            ("class", q(class)),
+            ("name", q(name)),
+        ];
+        f.extend(extra.iter().map(|(k, v)| (*k, v.clone())));
+        f.extend([
+            ("input", q(&hex(inp))),
+            ("status", rc.to_string()),
+            ("len", out.len().to_string()),
+            ("output", q(&hex(&out))),
+        ]);
+        self.rows.push(obj(&f));
+        out
+    }
+
+    /// `n` inserts from index `start` over the frontier `front` (the lazy rule, PQP-0007: the returned node stored at
+    /// the lowest zero bit); `each` sees every leaf and root
+    fn appends(
+        &mut self,
+        class: &str,
+        start: u64,
+        n: u64,
+        front: &mut [D8; DEPTH],
+        rng: &mut Rng,
+        mut each: impl FnMut(&D8, &D8),
+    ) {
+        for k in start..start + n {
+            let idx = k as u32;
+            let leaf = rng.d8();
+            let out = self.row(
+                class,
+                &format!("{class}-{k}"),
+                &append_in(self.mx, idx, &leaf, front),
+                &[],
+            );
+            let t = (!idx).trailing_zeros() as usize;
+            if t < DEPTH {
+                front[t] = dec8(&out[64..]);
+            }
+            each(&leaf, &dec8(&out));
+        }
+    }
+
+    /// a scenario call row
+    fn call(&mut self, sc: &str, calls: &mut Vec<String>, role: &str, inp: &[u8]) -> Vec<u8> {
+        let n = format!("{sc}.{}.{role}", calls.len());
+        let out = self.row("scenario", &n, inp, &[("scenario", q(sc))]);
+        calls.push(n);
+        out
+    }
+
+    /// a stored-node association tree (`poolAssocStep() = 2`, PQP-0007, PQP-0009) holding the leaves `pre`, then the
+    /// writes `writes` in that order (a deposit's leaf, or `0^8` for the exclusion, PQP-0037): one `PATH` each, its 32
+    /// siblings read from storage (`nodeAt`: the stored node, else `z_h`), its 32 nodes stored; no frontier repair
+    fn stored(
+        &mut self,
+        m: PoolMatrix,
+        sc: &str,
+        kind: &str,
+        next: u64,
+        pre: &[(u64, D8)],
+        writes: &[(u64, D8)],
+    ) {
+        let z = h::zeros(m);
+        let t = Sparse::new(m, pre);
+        let mut store = std::collections::HashMap::new();
+        for &(j, lf) in pre {
+            store.insert((0, j), lf);
+            for l in 1..=DEPTH {
+                store.insert((l, j >> l), t.node(l, j >> l));
+            }
+        }
+        let mut calls = vec![];
+        for &(j, lf) in writes {
+            let sib: [D8; DEPTH] =
+                std::array::from_fn(|i| *store.get(&(i, (j >> i) ^ 1)).unwrap_or(&z[i]));
+            let out = self.call(
+                sc,
+                &mut calls,
+                "path",
+                &path_in(self.mx, j as u32, &lf, &sib),
+            );
+            store.insert((0, j), lf);
+            for i in 0..DEPTH {
+                store.insert((i + 1, j >> (i + 1)), dec8(&out[64 * i..]));
+            }
+        }
+        let js: Vec<String> = writes.iter().map(|(j, _)| j.to_string()).collect();
+        let mut stored = vec![
+            ("matrix", q(self.name)),
+            ("name", q(sc)),
+            ("kind", q(kind)),
+            ("next", next.to_string()),
+            (
+                "leafIndex",
+                format!(
+                    "[{}]",
+                    pre.iter()
+                        .map(|(j, _)| j.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            ),
+            (
+                "leafValue",
+                format!(
+                    "[{}]",
+                    pre.iter()
+                        .map(|(_, l)| q(&hex(&enc8(l))))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            ),
+        ];
+        if kind == "stored-deposits" {
+            stored.push(("deposits", format!("[{}]", js.join(","))));
+            stored.push((
+                "depositLeaves",
+                format!(
+                    "[{}]",
+                    writes
+                        .iter()
+                        .map(|(_, l)| q(&hex(&enc8(l))))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            ));
+        } else {
+            stored.push(("exclude", format!("[{}]", js.join(","))));
+        }
+        stored.extend([
+            (
+                "calls",
+                format!(
+                    "[{}]",
+                    calls.iter().map(|c| q(c)).collect::<Vec<_>>().join(",")
+                ),
+            ),
+            ("root", q(&hex(&enc8(&store[&(DEPTH, 0)])))),
+        ]);
+        self.scenarios.push(obj(&stored));
+    }
+
+    /// a frontier association tree (`poolAssocStep() = 1`) of `next` leaves, the chosen ones `leaves` and the others
+    /// `0^8`; each exclusion of `exclude` in order (PQP-0037: a `PATH` from the leaf with the 32 siblings, its last node
+    /// the stored root, then a `PATH` from `0^8` with the same siblings, then the frontier repair at
+    /// `h = floor(log2(N XOR j))`); then below capacity the following `APPEND`, which reads the repaired frontier
+    #[allow(clippy::too_many_arguments)]
+    fn frontier(
+        &mut self,
+        m: PoolMatrix,
+        sc: &str,
+        next: u64,
+        leaves: &[(u64, D8)],
+        exclude: &[u64],
+        rng: &mut Rng,
+    ) {
+        let mut t = Sparse::new(m, leaves);
+        // the token's frontier: current at the set bits of next only
+        let mut front: [D8; DEPTH] = std::array::from_fn(|i| {
+            if (next >> i) & 1 == 1 {
+                t.node(i, (next >> i) - 1)
+            } else {
+                ZERO8
+            }
+        });
+        let mut root = t.node(DEPTH, 0);
+        let (mut calls, mut rh, mut rn) = (vec![], vec![], vec![]);
+        for &j in exclude {
+            let sib = t.siblings(j);
+            let o1 = self.call(
+                sc,
+                &mut calls,
+                "path-old",
+                &path_in(self.mx, j as u32, &t.leaf(j), &sib),
+            );
+            assert_eq!(
+                dec8(&o1[64 * 31..]),
+                root,
+                "{sc}: the first PATH reproduces the stored root"
+            );
+            let o2 = self.call(
+                sc,
+                &mut calls,
+                "path-new",
+                &path_in(self.mx, j as u32, &ZERO8, &sib),
+            );
+            let h = 63 - (next ^ j).leading_zeros() as usize;
+            rh.push(h.to_string());
+            rn.push(match h {
+                0 => {
+                    front[0] = ZERO8;
+                    q(&hex(&enc8(&ZERO8)))
+                }
+                1..=31 => {
+                    front[h] = dec8(&o2[64 * (h - 1)..]);
+                    q(&hex(&enc8(&front[h])))
+                }
+                _ => q("none"),
+            });
+            root = dec8(&o2[64 * 31..]);
+            t.leaves.insert(j, ZERO8);
+        }
+        let append = if next < 1 << 32 {
+            let leaf = rng.d8();
+            let out = self.call(
+                sc,
+                &mut calls,
+                "append",
+                &append_in(self.mx, next as u32, &leaf, &front),
+            );
+            root = dec8(&out);
+            q(&hex(&enc8(&leaf)))
+        } else {
+            q("none")
+        };
+        let list = |v: &[String]| format!("[{}]", v.join(","));
+        self.scenarios.push(obj(&[
+            ("matrix", q(self.name)),
+            ("name", q(sc)),
+            ("kind", q("frontier-exclusion")),
+            ("next", next.to_string()),
+            (
+                "leafIndex",
+                list(
+                    &leaves
+                        .iter()
+                        .map(|(j, _)| j.to_string())
+                        .collect::<Vec<_>>(),
+                ),
+            ),
+            (
+                "leafValue",
+                list(
+                    &leaves
+                        .iter()
+                        .map(|(_, l)| q(&hex(&enc8(l))))
+                        .collect::<Vec<_>>(),
+                ),
+            ),
+            (
+                "exclude",
+                list(&exclude.iter().map(|j| j.to_string()).collect::<Vec<_>>()),
+            ),
+            ("repairH", list(&rh)),
+            ("repairNode", list(&rn)),
+            ("append", append),
+            (
+                "calls",
+                list(&calls.iter().map(|c| q(c)).collect::<Vec<_>>()),
+            ),
+            ("root", q(&hex(&enc8(&root)))),
+        ]));
+    }
+}
+
+/// the rows and scenarios of one matrix
+fn merkle_matrix(m: PoolMatrix, mx: u8, name: &'static str) -> Mx {
+    let mut x = Mx {
+        mx,
+        name,
+        rows: vec![],
+        scenarios: vec![],
+    };
+    let mut rng = Rng(0x6d65_726b_6c65_0000 + u64::from(mx));
+    let z = h::zeros(m);
+    // APPEND over an empty tree's first 1,000 inserts, each root against the reference tree
+    let mut tree = Tree::new(m);
+    let mut front = [ZERO8; DEPTH];
+    x.appends(
+        "append-seq",
+        0,
+        u64::from(SEQ),
+        &mut front,
+        &mut rng,
+        |leaf, root| {
+            tree.insert(*leaf).expect("below 2^32");
+            assert_eq!(
+                *root,
+                tree.root(),
+                "op 13's root differs from the reference tree's"
+            );
+        },
+    );
+    // PATH over the ruled sample of 32 leaves of that tree in its final state
+    for i in path_sample() {
+        let sib = tree.path(i);
+        x.row(
+            "path-sample",
+            &format!("path-sample-{i}"),
+            &path_in(mx, i, &tree.leaf(i), &sib),
+            &[],
+        );
+    }
+    // a carry across 2^20 (the spike's: a frontier of seeded digests at 2^20 - 5, ten inserts)
+    let mut front: [D8; DEPTH] = std::array::from_fn(|_| rng.d8());
+    x.appends(
+        "append-carry",
+        (1 << 20) - 5,
+        10,
+        &mut front,
+        &mut rng,
+        |_, _| {},
+    );
+    // the last three indices on the sparse tree whose earlier leaves are all 0^8 (its frontier the z_i), and PATH at
+    // 2^32 - 1 on it: level 0 the leaf at 2^32 - 2, level 1 C(0^8, the leaf at 2^32 - 3), above z_i
+    let mut front: [D8; DEPTH] = std::array::from_fn(|i| z[i]);
+    let mut last = vec![];
+    x.appends(
+        "append-terminal",
+        (1 << 32) - 3,
+        3,
+        &mut front,
+        &mut rng,
+        |leaf, _| last.push(*leaf),
+    );
+    let mut sib: [D8; DEPTH] = std::array::from_fn(|i| z[i]);
+    sib[0] = last[1];
+    sib[1] = h::compress(m, &z[0], &last[0]);
+    x.row(
+        "path-terminal",
+        "path-terminal",
+        &path_in(mx, u32::MAX, &last[2], &sib),
+        &[],
+    );
+    // index 2^31 - 1 (31 set bits: the first write of the level-31 entry), seeded nodes
+    let front: [D8; DEPTH] = std::array::from_fn(|_| rng.d8());
+    let leaf = rng.d8();
+    x.row(
+        "append-31",
+        "append-31",
+        &append_in(mx, (1 << 31) - 1, &leaf, &front),
+        &[],
+    );
+    // the all-(q - 1) compressions at index 1: every lane of the leaf and of the level-0 node (APPEND) or sibling
+    // (PATH, siblings 1 to 31 0^8) q - 1, so each first compression reaches the external layer's largest sum
+    let top = [Fq(Q - 1); 8];
+    let mut f = [ZERO8; DEPTH];
+    f[0] = top;
+    x.row("bound", "bound-append", &append_in(mx, 1, &top, &f), &[]);
+    x.row("bound", "bound-path", &path_in(mx, 1, &top, &f), &[]);
+    // one negative per refusal and mode, each one change of its positive control
+    for (mode, mn) in [(0u8, "append"), (1, "path")] {
+        let leaf = rng.d8();
+        let nodes: [D8; DEPTH] = std::array::from_fn(|_| rng.d8());
+        let c = if mode == 0 {
+            append_in(mx, NEG_IDX, &leaf, &nodes)
+        } else {
+            path_in(mx, NEG_IDX, &leaf, &nodes)
+        };
+        let cn = format!("neg-{mn}-control");
+        x.row("control", &cn, &c, &[]);
+        let mut negs = vec![
+            ("short".to_string(), c[..c.len() - 1].to_vec()),
+            ("long".to_string(), [&c[..], &[0]].concat()),
+        ];
+        if mode == 0 {
+            // one node too many for its index
+            negs.push(("extra-node".into(), [&c[..], &[0u8; 64]].concat()));
+        }
+        for (k, at, b) in [
+            ("pad-first", 3, 1),
+            ("pad-last", 27, 1),
+            ("matrix-2", 1, 2),
+            ("matrix-255", 1, 255),
+            ("mode-2", 2, 2),
+            ("mode-255", 2, 255),
+        ] {
+            let mut v = c.clone();
+            v[at] = b;
+            negs.push((k.into(), v));
+        }
+        // a word >= q in one lane of the leaf, the first and the last supplied node
+        for (pos, off, lane) in [("leaf", 32, 0), ("first", 96, 3), ("last", c.len() - 64, 7)] {
+            for (vn, w) in [("q", Q), ("max", u64::MAX)] {
+                let mut v = c.clone();
+                v[off + 8 * lane..off + 8 * lane + 8].copy_from_slice(&w.to_be_bytes());
+                negs.push((format!("{pos}-{vn}"), v));
+            }
+        }
+        for (k, v) in negs {
+            x.row(
+                "refusal",
+                &format!("neg-{mn}-{k}"),
+                &v,
+                &[("control", q(&cn))],
+            );
+        }
+    }
+    // the contract's scenarios (PQP-0007, PQP-0037): stored-node writes, then the frontier exclusions
+    let pre: Vec<(u64, D8)> = (0..4).map(|j| (j, rng.d8())).collect();
+    let (d4, d5) = (rng.d8(), rng.d8());
+    x.stored(
+        m,
+        "stored-deposits-ascending",
+        "stored-deposits",
+        6,
+        &pre,
+        &[(4, d4), (5, d5)],
+    );
+    x.stored(
+        m,
+        "stored-deposits-descending",
+        "stored-deposits",
+        6,
+        &pre,
+        &[(5, d5), (4, d4)],
+    );
+    let six: Vec<(u64, D8)> = (0..6).map(|j| (j, rng.d8())).collect();
+    x.stored(
+        m,
+        "stored-exclusion",
+        "stored-exclusion",
+        6,
+        &six,
+        &[(2, ZERO8)],
+    );
+    let mut lv = |js: &[u64]| -> Vec<(u64, D8)> { js.iter().map(|&j| (j, rng.d8())).collect() };
+    let (l0, l16, l31) = (lv(&[0]), lv(&[7, (1 << 16) + 2]), lv(&[5, 1 << 31]));
+    let (l12, lcap) = (lv(&(0..12).collect::<Vec<_>>()), lv(&[3, (1 << 32) - 1]));
+    x.frontier(m, "frontier-exclusion-h0", 1, &l0, &[0], &mut rng);
+    x.frontier(
+        m,
+        "frontier-exclusion-h16",
+        (1 << 16) + 3,
+        &l16,
+        &[7],
+        &mut rng,
+    );
+    x.frontier(
+        m,
+        "frontier-exclusion-h31",
+        (1 << 31) + 1,
+        &l31,
+        &[5],
+        &mut rng,
+    );
+    x.frontier(
+        m,
+        "frontier-exclusions-consecutive",
+        12,
+        &l12,
+        &[2, 9],
+        &mut rng,
+    );
+    x.frontier(
+        m,
+        "frontier-exclusion-capacity",
+        1 << 32,
+        &lcap,
+        &[3],
+        &mut rng,
+    );
+    x
+}
+
+/// a hash row file's `"emptyRoot"`
+fn empty_root(json: &str) -> Option<Vec<u64>> {
+    let at = json.find("\"emptyRoot\": [")? + 14;
+    json[at..at + json[at..].find(']')?]
+        .split(',')
+        .map(|x| x.trim().parse().ok())
+        .collect()
+}
+
+fn merkle(dir: &Path) -> Result<String, String> {
+    let mut inputs = Vec::new();
+    for (f, (m, _)) in MERKLE_INPUTS.iter().zip(MATRICES) {
+        let b = fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"))?;
+        inputs.push(format!("\"{f}\":\"{}\"", sha256(&b)));
+        let want: Vec<u64> = empty_subtrees(m)[DEPTH].iter().map(|w| w.0).collect();
+        if empty_root(&String::from_utf8_lossy(&b)) != Some(want) {
+            return Err(format!("{f}: emptyRoot differs from op 13's z_32"));
+        }
+    }
+    let (mut rows, mut scs) = (vec![], vec![]);
+    for (mx, (m, name)) in MATRICES.into_iter().enumerate() {
+        let x = merkle_matrix(m, mx as u8, name);
+        rows.extend(x.rows);
+        scs.extend(x.scenarios);
+    }
+    let out = [
+        "  \"generator\": \"pqz-core/ffi/src/bin/pqz-pool-vectors.rs merkle\"".to_string(),
+        "  \"status\": \"UNAUDITED; op 13's fixture-independent rows (PQP-0054, PQP-0119 source 1): each row's full input \
+         and the precompile's answer through its counted entry (status, len = the bytes written, output)\""
+            .into(),
+        format!("  \"inputs\": {{{}}}", inputs.join(",")),
+        format!("  \"set\": \"{SET}\""),
+        format!("  \"q\": \"{Q}\""),
+        format!(
+            "  \"sample\": {}",
+            obj(&[("seed", q(&hex(SAMPLE_SEED))), ("rule", q(SAMPLE_RULE))])
+        ),
+        section("rows", &rows),
+        section("scenarios", &scs),
+    ];
+    Ok(format!("{{\n{}\n}}\n", out.join(",\n")))
+}
+
+/// the problems of `dir`'s merkle-op.json, [] if none (its inputs' sha256 first: STALE_INPUT)
+fn check_merkle(dir: &Path) -> Vec<String> {
+    let Ok(have) = fs::read_to_string(dir.join("merkle-op.json")) else {
+        return vec!["MISSING merkle-op.json".into()];
+    };
+    let mut bad = Vec::new();
+    for f in MERKLE_INPUTS {
+        let want = field(&have, f).unwrap_or("");
+        match fs::read(dir.join(f)) {
+            Ok(b) if sha256(&b) == want => {}
+            _ => bad.push(format!("STALE_INPUT {f}")),
+        }
+    }
+    if !bad.is_empty() {
+        return bad;
+    }
+    match merkle(dir) {
+        Ok(s) if s == have => {}
+        Ok(s) => {
+            // the first line that differs, named by its row or scenario
+            let at = s.lines().zip(have.lines()).find(|(a, b)| a != b);
+            let at = at.map_or("its length".to_string(), |(a, _)| {
+                format!(
+                    "{} {}",
+                    field(a, "matrix").unwrap_or("-"),
+                    field(a, "name").unwrap_or("a header line")
+                )
+            });
+            bad.push(format!("merkle-op.json differs at {at}"));
+        }
         Err(e) => bad.push(e),
     }
     bad
@@ -1447,6 +2142,17 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("merkle") => match merkle(&dir) {
+            Ok(s) => {
+                fs::write(dir.join("merkle-op.json"), s).expect("write merkle-op.json");
+                println!("pqz-pool-vectors merkle: wrote {SET}/merkle-op.json");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                println!("pqz-pool-vectors merkle: {e}");
+                ExitCode::FAILURE
+            }
+        },
         Some("dearest") => {
             // item 12's selection as this generator makes it (proof_rows_follow_selection compares it)
             for (m, mname) in MATRICES {
@@ -1482,14 +2188,23 @@ fn main() -> ExitCode {
                 .get(1)
                 .map(String::as_str)
                 .filter(|a| !a.starts_with("--"));
-            let mut bad = check(&dir);
-            let mut done = vec!["notes.json"];
+            // `--check notes` and `--check merkle` check that stage alone; any other `--check` every stage
+            let full = !matches!(only, Some("notes" | "merkle"));
+            let (mut bad, mut done) = (vec![], vec![]);
+            if only != Some("merkle") {
+                bad.extend(check(&dir));
+                done.push("notes.json");
+            }
+            if only != Some("notes") {
+                bad.extend(check_merkle(&dir));
+                done.push("merkle-op.json");
+            }
             // stage proofs: a full --check reads every stage, so typed.json (clientkeys' stage typed) is required; `--check
             // notes` checks the notes stage alone (L0 review V-6, Fable V-4; PQP-0119, controller call 5)
-            if only != Some("notes") && !dir.join("typed.json").exists() {
+            if full && !dir.join("typed.json").exists() {
                 bad.push("MISSING typed.json (a full --check reads every stage; `--check notes` the notes stage)".into());
             }
-            if only != Some("notes") && bad.is_empty() {
+            if full && bad.is_empty() {
                 bad.extend(check_proofs(&dir));
                 done.extend([
                     "stmts.json",
@@ -1517,7 +2232,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "usage: pqz-pool-vectors notes | proofs | dearest | --check [notes] [--dir DIR]"
+                "usage: pqz-pool-vectors notes | merkle | proofs | dearest | --check [notes | merkle] [--dir DIR]"
             );
             ExitCode::from(2)
         }
