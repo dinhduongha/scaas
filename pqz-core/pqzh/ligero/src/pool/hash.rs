@@ -7,7 +7,7 @@
 //! PQP-0011's shift rule), the pool constant `π` (PQP-0006), and the depth-32 note tree (PQP-0007: `TreeFull` at 2^32).
 //! UNAUDITED.
 
-use crate::fq::{Fq, L, Q};
+use crate::fq::{csub, redx, Fq, L, Q};
 use crate::merkle::keccak;
 
 #[cfg(not(any(feature = "set-n2304-kmax4096", feature = "set-n2560-kmax16384")))]
@@ -95,7 +95,7 @@ pub(crate) fn consts(m: PoolMatrix) -> K {
     k(m)
 }
 
-fn k(m: PoolMatrix) -> K {
+const fn k(m: PoolMatrix) -> K {
     match m {
         PoolMatrix::Mds => K {
             rf: mds::RF,
@@ -154,6 +154,126 @@ pub fn compress(m: PoolMatrix, l: &D8, r: &D8) -> D8 {
     let mut s: St = std::array::from_fn(|i| if i < 8 { l[i] } else { r[i - 8] });
     permute(m, &mut s);
     std::array::from_fn(|i| s[i] + l[i])
+}
+
+// ---- the Merkle hash op's compression (PQP-0054 "Implementation"; the Merkle hash plan, Task 1) ----
+//
+// The same permutation as `permute`, beside it: the reference `compress` stays the one the circuits and every other
+// caller use. Each external-layer output word sums its 16 products unreduced in a u128 and reduces once: a product is
+// below 2^(2 LOG2Q), the row's largest sum `(q − 1)·Σ_j M[i][j]` (88, 95 and 104 bits for Cauchy MDS, 49, 53 and 57
+// for Poseidon2 at the three pool sets) below 2^(2 LOG2Q + 4), `redx`'s bound. The partial rounds' word sum is lazy
+// too (16 words below 2^(LOG2Q + 4)). `const fn`, so the empty subtrees below are compile-time constants. No secret is
+// involved: the op hashes public tree nodes. Inputs are canonical (the op refuses a word `>= q` before any hashing).
+
+const fn cube_c(x: u64) -> u64 {
+    let x2 = redx(x as u128 * x as u128);
+    redx(x2 as u128 * x as u128)
+}
+
+/// the external layer: per output word one u128 sum of the 16 products, reduced once
+const fn ext_opt(me: &[[u64; 16]; 16], s: &[u64; 16]) -> [u64; 16] {
+    let mut o = [0u64; 16];
+    let mut i = 0;
+    while i < 16 {
+        let mut acc: u128 = 0;
+        let mut j = 0;
+        while j < 16 {
+            acc += me[i][j] as u128 * s[j] as u128;
+            j += 1;
+        }
+        o[i] = redx(acc);
+        i += 1;
+    }
+    o
+}
+
+const fn full_c(rc: &[u64; 16], me: &[[u64; 16]; 16], s: &mut [u64; 16]) {
+    let mut i = 0;
+    while i < 16 {
+        s[i] = cube_c(csub(s[i] + rc[i]));
+        i += 1;
+    }
+    *s = ext_opt(me, s);
+}
+
+const fn compress_c(m: PoolMatrix, l: &D8, r: &D8) -> D8 {
+    let c = k(m);
+    let mut s = [0u64; 16];
+    let mut i = 0;
+    while i < 8 {
+        s[i] = l[i].0;
+        s[i + 8] = r[i].0;
+        i += 1;
+    }
+    s = ext_opt(c.me, &s);
+    let mut rd = 0;
+    while rd < c.rf / 2 {
+        full_c(&c.rc_full[rd], c.me, &mut s);
+        rd += 1;
+    }
+    let mut p = 0;
+    while p < c.rc_part.len() {
+        s[0] = cube_c(csub(s[0] + c.rc_part[p]));
+        let mut sum = 0u64;
+        let mut j = 0;
+        while j < 16 {
+            sum += s[j];
+            j += 1;
+        }
+        j = 0;
+        while j < 16 {
+            s[j] = redx(c.mu[j] as u128 * s[j] as u128 + sum as u128);
+            j += 1;
+        }
+        p += 1;
+    }
+    while rd < c.rf {
+        full_c(&c.rc_full[rd], c.me, &mut s);
+        rd += 1;
+    }
+    let mut out = [Fq::ZERO; 8];
+    i = 0;
+    while i < 8 {
+        out[i] = Fq(csub(s[i] + l[i].0));
+        i += 1;
+    }
+    out
+}
+
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    /// test-hooks: the optimised compressions this thread ran (the Merkle hash op's refusals hash nothing)
+    pub static OPT_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// the tree node `C(l, r)`, optimised (PQP-0054): equal to [`compress`] on canonical inputs; the Merkle hash op's
+pub fn compress_opt(m: PoolMatrix, l: &D8, r: &D8) -> D8 {
+    #[cfg(feature = "test-hooks")]
+    OPT_CALLS.with(|c| c.set(c.get() + 1));
+    compress_c(m, l, r)
+}
+
+const fn ztable(m: PoolMatrix) -> [D8; DEPTH + 1] {
+    let mut z = [[Fq::ZERO; 8]; DEPTH + 1];
+    let mut h = 0;
+    while h < DEPTH {
+        z[h + 1] = compress_c(m, &z[h], &z[h]);
+        h += 1;
+    }
+    z
+}
+
+/// the empty subtrees of each matrix, computed at compile time: no call builds them
+static Z_MDS: [D8; DEPTH + 1] = ztable(PoolMatrix::Mds);
+static Z_P2: [D8; DEPTH + 1] = ztable(PoolMatrix::P2);
+
+/// the empty subtrees `z_0 = 0^8`, `z_(i+1) = C(z_i, z_i)` of `m` (PQP-0007), the Merkle hash op's compile-time table;
+/// [`zeros`] is the independent recurrence
+pub fn empty_subtrees(m: PoolMatrix) -> &'static [D8; DEPTH + 1] {
+    match m {
+        PoolMatrix::Mds => &Z_MDS,
+        PoolMatrix::P2 => &Z_P2,
+    }
 }
 
 /// the capacity of `H_tag` / `C_tag`: tag, input length, `IV + dom`. The tag is a word below q (panics otherwise: a

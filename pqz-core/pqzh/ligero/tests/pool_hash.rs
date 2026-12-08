@@ -318,3 +318,113 @@ fn leaf_past_the_end_named() {
     t.insert([Fq::ZERO; 8]).unwrap();
     t.leaf(1);
 }
+
+// ---- the Merkle hash op's optimised compression (the Merkle hash plan, Task 1; PQP-0054 "Implementation") ----
+
+const BOTH: [PoolMatrix; 2] = [PoolMatrix::Mds, PoolMatrix::P2];
+
+/// every compression row of `hash-<m>.json`: the optimised compression equals the reference and the row
+#[test]
+fn opt_equals_reference_kat() {
+    use pqzh_ligero::pool::compress_opt;
+    for m in BOTH {
+        let rows = pool_vectors(matrix(m));
+        let rows = rows.get("compress").arr();
+        assert!(!rows.is_empty(), "the control: compression rows exist");
+        for r in rows {
+            let (l, rt): (D8, D8) = (r.get("left").fq(), r.get("right").fq());
+            assert_eq!(compress_opt(m, &l, &rt), compress(m, &l, &rt), "{m:?}");
+            assert_eq!(
+                compress_opt(m, &l, &rt),
+                r.get("output").fq::<8>(),
+                "{m:?} row"
+            );
+        }
+    }
+}
+
+/// 10,000 pairs from a fixed seed (splitmix64, words masked to LOG2Q bits, accepted below q)
+#[test]
+fn opt_equals_reference_random() {
+    use pqzh_ligero::fq::Q;
+    use pqzh_ligero::pool::compress_opt;
+    let mut s = 0x5eed_6d65_726b_6c65u64;
+    let mut word = || loop {
+        s = s.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = s;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^= z >> 31;
+        let v = z & ((1u64 << (64 - (Q - 1).leading_zeros())) - 1);
+        if v < Q {
+            return Fq(v);
+        }
+    };
+    for m in BOTH {
+        for _ in 0..10_000 {
+            let l: D8 = std::array::from_fn(|_| word());
+            let r: D8 = std::array::from_fn(|_| word());
+            assert_eq!(compress_opt(m, &l, &r), compress(m, &l, &r), "{m:?}");
+        }
+    }
+}
+
+/// both inputs all `q − 1`: the external layer applies to those words first, so every row reaches its largest sum
+/// `(q − 1)·Σ_j M[i][j]`, which has PQP-0054's bit length at this set: above 64 bits for Cauchy MDS (a 64-bit
+/// accumulator fails here), at most 2·LOG2Q + 4 bits for both
+#[test]
+fn opt_equals_reference_all_q_minus_1() {
+    use pqzh_ligero::fq::Q;
+    use pqzh_ligero::pool::{compress_opt, mds, p2};
+    let bits = |me: &[[u64; 16]; 16]| -> u32 {
+        let max = me
+            .iter()
+            .map(|row| u128::from(Q - 1) * row.iter().map(|&x| u128::from(x)).sum::<u128>())
+            .max()
+            .unwrap();
+        128 - max.leading_zeros()
+    };
+    let want = match pqzh_ligero::set::NAME {
+        "n2048-kmax1024" => (88, 49),
+        "n2304-kmax4096" => (95, 53),
+        "n2560-kmax16384" => (104, 57),
+        s => panic!("no pool bound at {s}"),
+    };
+    assert_eq!(
+        (bits(&mds::ME), bits(&p2::ME)),
+        want,
+        "the largest row sum's bits"
+    );
+    let log2q = 64 - (Q - 1).leading_zeros();
+    assert!(
+        want.0 > 64 && want.0 <= 2 * log2q + 4,
+        "Cauchy MDS needs more than 64 bits, and the sum fits redx (below 2^(2 LOG2Q + 4))"
+    );
+    let x = [Fq(Q - 1); 8];
+    for m in BOTH {
+        assert_eq!(compress_opt(m, &x, &x), compress(m, &x, &x), "{m:?}");
+    }
+}
+
+/// the empty subtrees `z_0 … z_32` of both matrices: each level equals `C(z_i, z_i)` by the reference (`zeros`, the
+/// independent recurrence) and `z_32` the hash rows' empty root
+#[test]
+fn z_table_matches_recurrence() {
+    use pqzh_ligero::pool::empty_subtrees;
+    for m in BOTH {
+        let z = empty_subtrees(m);
+        assert_eq!(z[0], [Fq::ZERO; 8], "{m:?} z_0");
+        for h in 0..32 {
+            assert_eq!(z[h + 1], compress(m, &z[h], &z[h]), "{m:?} level {}", h + 1);
+        }
+        assert_eq!(*z, zeros(m), "{m:?} zeros");
+        assert_eq!(
+            z[32],
+            pool_vectors(matrix(m))
+                .get("tree")
+                .get("emptyRoot")
+                .fq::<8>(),
+            "{m:?} the published empty root"
+        );
+    }
+}

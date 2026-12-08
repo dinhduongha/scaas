@@ -46,14 +46,14 @@ pub(crate) fn cnt(_k: u64) {
 /// x - q if x >= q, else x (x < 2^63), by a mask instead of a branch (review P-B: the prover's arithmetic runs on
 /// secret values)
 #[inline(always)]
-fn csub(x: u64) -> u64 {
+pub(crate) const fn csub(x: u64) -> u64 {
     let y = x.wrapping_sub(Q);
     y.wrapping_add(Q & (y >> 63).wrapping_neg())
 }
 
 /// r < 3q -> r mod q
 #[inline(always)]
-fn red3q(r: u64) -> u64 {
+const fn red3q(r: u64) -> u64 {
     let t = r.wrapping_sub(2 * Q);
     csub(t.wrapping_add((2 * Q) & (t >> 63).wrapping_neg()))
 }
@@ -61,7 +61,7 @@ fn red3q(r: u64) -> u64 {
 /// x < 2^X -> x mod q (Barrett, PQZL's `redx`): qh = floor(floor(x / 2^(L-1)) MUX / 2^(X-L+1)) is at most 2 below
 /// floor(x / q), so x - qh q < 3q
 #[inline(always)]
-fn redx(x: u128) -> u64 {
+pub(crate) const fn redx(x: u128) -> u64 {
     let qh = (((x >> (L - 1)) * set::MUX as u128) >> (X - L + 1)) as u64;
     red3q((x as u64).wrapping_sub(qh.wrapping_mul(Q)))
 }
