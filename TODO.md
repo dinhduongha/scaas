@@ -704,6 +704,14 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   S4F, mesh, A2 — review the current component doc of each area (map in `docs/README.md`), not the frozen spec; all
   already have a Claude review. Command and output paths in COMPLETED.md.
 
+- [ ] **Rule indexes by domain and layer ([ARCH-POS-0042](docs/decisions/ARCH-POS-0042.md), owner 2026-12-09; not
+  started, after the pool plans and their review):** Fable writes the missing cells (domain × layer) in the form of the
+  core L0 index: the shared base, plain tokens, regulated tokens, the DEX, PqChat, PqVault at L2 to L7, the node and the
+  verifier service; the PQZ-token and Zether-token cells at L3 to L7; S7 (cross-layer). `core-l0/l1/l2` keep their
+  files, with titles and scope lines renamed to their domain. Each cell reads its domain's design specs once and lists
+  spec-only rules and spec/code status mismatches in its "Open items". Then the specs README's layer table: one row per
+  domain per layer, a link and a one-word status, review details moved into the cells.
+
 ## 1. Code streams (after §0)
 
 **Fix first (bugs found in BUILT code by the 2026-10-07 reviews):**
