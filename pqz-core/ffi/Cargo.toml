@@ -19,6 +19,14 @@ pqz-stmt = { path = "../stmt", default-features = false }
 # set.toml says pqzh, which also forwards the set to pqzh-ligero (gen_set.py writes the set lines below)
 pqzh-ligero = { path = "../pqzh/ligero", default-features = false, optional = true }
 sha3 = { version = "0.12.0", default-features = false }
+# the Falcon verify export (fndsa-precompile spec FP-3; the Merkle hash plan's Tasks 7a, 7b): the vendored falcon-rs 0.4.0
+# with exactly the signer's features (clients/ua-rs: `round3`, the re-exported falcon-rs 0.3.1 tree, and `fpemu`; no
+# `std`), so the verify code is the code ua-rs's tests exercise. tests/fndsa_vectors.rs `falcon_rs_features_pinned`
+# reads the resolved set. vendor/falcon-rs-0.4.0.VENDORED.md; scripts/vendor.sh install core, then check
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = [
+  "round3",
+  "fpemu",
+] }
 # feature `pqzl-rust`: the PQZL core in Rust (pqz-core/pqzl/rust), byte-for-byte equal to the C core. Parameter set
 # (owner 2026-10-21: one per build): the feature `set-<set>` below, forwarded to pqz-stmt and pqzl (build.rs compiles
 # the C core with the same set)
@@ -132,6 +140,13 @@ name = "pqz-vectors"
 path = "src/bin/pqz-vectors.rs"
 required-features = ["prove", "hazmat"]
 
+# the Falcon vector file smartcontracts/vectors/fndsa/verify.json (fndsa-precompile FP-7; the Merkle hash plan's Task 7a,
+# controller call 7): falcon-rs keys and signatures from fixed seeds, the synthetic-key rows, sha256 of its inputs
+[[bin]]
+name = "fndsa-vectors"
+path = "src/bin/fndsa-vectors.rs"
+required-features = ["prove"]
+
 # the pool vector stages (pqz-pool L0 Task 18): fixed test secrets and the test-hooks fixtures, a set with PQZH
 [[bin]]
 name = "pqz-pool-vectors"
@@ -145,6 +160,12 @@ required-features = ["prove"]
 [[example]]
 name = "ffi_bench"
 required-features = ["prove", "test-hooks"]
+
+# the Falcon vector file (fndsa-precompile FP-7; the Merkle hash plan's Task 7a): fresh generator output, --check,
+# falcon-rs's resolved features
+[[test]]
+name = "fndsa_vectors"
+required-features = ["prove"]
 
 [[test]]
 name = "ffi"

@@ -1947,6 +1947,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "falcon-rs"
+version = "0.3.1"
+dependencies = [
+ "libm",
+ "zeroize",
+]
+
+[[package]]
+name = "falcon-rs"
+version = "0.4.0"
+dependencies = [
+ "falcon-rs 0.3.1",
+ "zeroize",
+]
+
+[[package]]
 name = "fastrlp"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3228,6 +3244,7 @@ checksum = "94e851c7654eed9e68d7d27164c454961a616cf8c203d500607ef22c737b51bb"
 name = "pqz-ffi"
 version = "0.1.0"
 dependencies = [
+ "falcon-rs 0.4.0",
  "pqz-stmt",
  "pqzh-ligero",
  "pqzl",

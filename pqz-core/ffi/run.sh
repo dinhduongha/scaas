@@ -72,6 +72,15 @@ ffi_native() {
         echo "# verify-only build (no prove, no test-hooks): libpqz_ffi.so, and the C core archive if build.rs compiled one"
         OUT cargo build --release --offline $BF || f=1
         ZERO "test hooks in the production cdylib (must be 0)" "$(strings -a $TD/release/libpqz_ffi.so | grep -cE 'TEST_ARENA|TEST_FAIL_WORKER')" || f=1
+        # fndsa-precompile FP-3 (the Merkle hash plan's Task 7a): falcon-rs's resolved features, every pqz-ffi feature on,
+        # are the signer's (ua-rs: 0.4.0 round3 + fpemu, so 0.3.1 fpemu; no std); the test is tests/fndsa_vectors.rs
+        # falcon_rs_features_pinned, this line its record
+        FR=$(cargo tree --offline --locked --all-features -e normal,build -f '{p}|{f}' --prefix none | grep '^falcon-rs v' | sed 's/ (.*)|/|/' | sort -u)
+        echo "falcon-rs resolved features: $(echo $FR)"
+        [ "$FR" = "$(printf 'falcon-rs v0.3.1|fpemu\nfalcon-rs v0.4.0|fpemu,round3')" ] || {
+            echo "falcon-rs features are not the signer's [rc=1]"
+            f=1
+        }
         # positive check (fails closed): the C core is in the build exactly when pqz-ffi's feature pqzl-c is on
         F=$(cargo tree --offline $BF -e features -i pqz-ffi --prefix none) || {
             echo "cargo tree -e features -i pqz-ffi: [rc=1]"

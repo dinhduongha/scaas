@@ -1302,6 +1302,7 @@ dependencies = [
  "aes",
  "aes-gcm",
  "curve25519-dalek",
+ "falcon-rs 0.4.0",
  "getrandom 0.2.17",
  "ghash",
  "hkdf",
