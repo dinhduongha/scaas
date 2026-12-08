@@ -9,7 +9,10 @@
 # (offchain/), the wasm32 replay (same proof bytes, valid). At a set with a pool (gen_set.has_pool; pqz-pool L1 Task 26,
 # PQP-0111) also the pool's rows of smartcontracts/vectors/pqz-pool/<set>/: pqz-pool-vectors --check (every stage
 # regenerated, byte for byte), pqz_kat.py --check --pool (independent Python), the offchain test pool and the wasm32
-# replay's pool section; each one's result line must be present. Exit 1 if any step fails.
+# replay's pool section, op 13's merkle-op.json among them (the Merkle hash plan's Task 8: every row through the wasm32
+# counted entry); each one's result line must be present. At every set the Falcon vector file (fndsa-precompile FP-7):
+# fndsa-vectors --check and smartcontracts/vectors/fndsa/check.py, each one's result line present. Exit 1 if any step
+# fails.
 set -u
 cd "$(dirname "$0")/.."
 . ../resume.sh # under gate.sh: a check that passed at this tree is skipped; builds always run (owner 2026-10-23)
@@ -53,7 +56,7 @@ echo "set $S, vectors $V; PQZL backend: ${PQZL:-the default feature} (cargo flag
 step() {
     name=$1
     shift
-    case $name in build | rebuild | wasm-build | pool-build) "$@" ;; *) part "vectors/$name" "$@" ;; esac || {
+    case $name in build | rebuild | wasm-build | pool-build | fndsa-build) "$@" ;; *) part "vectors/$name" "$@" ;; esac || {
         echo "FAILED: $name (rc=$?)"
         fail=1
     }
@@ -76,6 +79,11 @@ if [ "$POOL" = True ]; then
     step pool-check sh -c "/usr/bin/time -v $TD/release/pqz-pool-vectors --check > $R-pool-check.txt 2>&1"
     step pool-kat sh -c "python3 -I ../../smartcontracts/vectors/pqz/pqz_kat.py --check --pool $S > $R-pool-kat.txt 2>&1"
 fi
+# the Falcon vector file (fndsa-precompile FP-7), the same at every set: its generator at ffi-test's features (no second
+# pqz-ffi build), its --check (a second generation, byte for byte; the inputs' digests) and the independent Python check
+step fndsa-build sh -c "cargo build --release --offline $BF --features prove,test-hooks --bin fndsa-vectors >> $R-build.txt 2>&1"
+step fndsa-check sh -c "$TD/release/fndsa-vectors --check > $R-fndsa-check.txt 2>&1"
+step fndsa-py sh -c "python3 -I ../../smartcontracts/vectors/fndsa/check.py > $R-fndsa-py.txt 2>&1"
 # pqz-offchain (three-key spec K3-0004): the off-chain verifier's entry, its own crate (the plugin's library stays pqz-ffi's);
 # its tests read the set's vectors (split inputs, cross-id re-labelling)
 if [ -z "$BF" ]; then OBF=; else OBF="--no-default-features --features pqz-ffi/pqzl-${PQZL:-rust},pqz-ffi/set-$S"; fi
@@ -105,11 +113,33 @@ if [ "$POOL" = True ]; then
             fail=1
         }
     done
+    # op 13's rows (the Merkle hash plan, Task 8; PQP-0111): merkle-op.json byte-identical in the generator's --check and
+    # recomputed by pqz_kat.py, and the wasm32 replay's line: every row completed (status, count written and bytes
+    # compared), as many as the file holds, at least one, the inputs replayed in the file's order
+    for x in "pool-check:^pqz-pool-vectors --check: $S: .*merkle-op\.json.* byte-identical" \
+        "pool-kat:^ok   pool $S merkle-op\.json: recomputed [^n]" \
+        'wasm:^\{"merkle":\{"rows":([1-9][0-9]*),"expected":\1,"inputs_equal":true,"fails":0\}\}$'; do
+        f=$R-${x%%:*}.txt l=${x#*:}
+        grep -hE -- "$l" "$f" 2>/dev/null || {
+            printf "MISSING in %s: %s\n" "$f" "$l"
+            fail=1
+        }
+    done
     # the wasm32 replay's pool line with at least one row (cx V-7: rows 0 ran nothing)
     grep -hE -- '^\{"pool":\{"rows":[1-9]' "$R-wasm.txt" 2>/dev/null || {
         echo "MISSING in $R-wasm.txt: {\"pool\":{\"rows\":<at least 1>"
         fail=1
     }
-else echo "pool rows: none at $S (gen_set.has_pool)"; fi
+else echo "pool rows: none at $S (gen_set.has_pool); merkle-op.json: none (no op 13 rows without a pool)"; fi
+# the Falcon vector file (fndsa-precompile FP-7; the Merkle hash plan, Task 8), at every set: the generator's --check
+# and the independent Python check, each one's result line present
+for x in "fndsa-check:^fndsa-vectors --check: fndsa/verify\.json OK$" \
+    "fndsa-py:^fndsa check\.py: [1-9][0-9]* rows, 0 failed$"; do
+    f=$R-${x%%:*}.txt l=${x#*:}
+    grep -hE -- "$l" "$f" 2>/dev/null || {
+        printf "MISSING in %s: %s\n" "$f" "$l"
+        fail=1
+    }
+done
 echo "run.sh $1: $([ $fail = 0 ] && echo ok || echo FAILED)"
 exit $fail

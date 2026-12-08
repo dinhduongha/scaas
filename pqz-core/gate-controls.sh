@@ -15,8 +15,8 @@ NODE=$(command -v node) # the real one (the controls' PATH has a stub node first
 T=$(mktemp -d)
 trap 'rm -rf "$T" ffi/target/ctl ffi/target/ctl-wasm build/fuzz-ctl; rm -f ffi/runs/ctl-* fuzz/runs/ctl-*' EXIT
 mkdir -p "$T/bin"
-# cargo: `build` makes the cdylib and the wasm32 module, `test` with PQZ_FFI_DIGESTS writes the native digests, `tree` names the backend;
-# CTL_CARGO_FAIL=<subcommand> makes that one exit 1
+# cargo: `build` makes the cdylib and the wasm32 module, `test` with PQZ_FFI_DIGESTS writes the native digests, `tree` names the backend
+# and falcon-rs's resolved features, the signer's (CTL_FALCON_STD=1: `std` on 0.4.0); CTL_CARGO_FAIL=<subcommand> makes that one exit 1
 cat >"$T/bin/cargo" <<'EOF'
 #!/bin/sh
 for a; do case $a in build | test | tree | clippy | run) c=$a; break ;; esac; done
@@ -24,7 +24,9 @@ case $c in
   build) W=$CARGO_TARGET_DIR/wasm32-unknown-unknown/release
     mkdir -p "$CARGO_TARGET_DIR/release" "$W" && : > "$CARGO_TARGET_DIR/release/libpqz_ffi.so" && : > "$W/pqz_ffi_wasm.wasm" ;;
   test) [ -n "${PQZ_FFI_DIGESTS:-}" ] && echo '{"d": 1}' > "$PQZ_FFI_DIGESTS" ;;
-  tree) echo 'pqz-ffi feature "pqzl-rust"' ;;
+  tree) echo 'pqz-ffi feature "pqzl-rust"'
+    echo 'falcon-rs v0.3.1 (vendor)|fpemu'
+    [ "${CTL_FALCON_STD:-0}" = 1 ] && echo 'falcon-rs v0.4.0 (vendor)|fpemu,round3,std' || echo 'falcon-rs v0.4.0 (vendor)|fpemu,round3' ;;
 esac
 [ "${CTL_CARGO_FAIL:-}" != "$c" ]
 EOF
@@ -35,10 +37,11 @@ printf '#!/bin/sh\n[ "${CTL_HOOKS:-0}" = 1 ] && echo TEST_ARENA_MB\nexit 0\n' >"
 # clang: an executable that exits 0
 printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "#!/bin/sh\\nexit 0\\n" > "$2" && chmod +x "$2"\n' >"$T/bin/clang"
 for t in readelf llvm-nm-18; do printf '#!/bin/sh\nexit 0\n' >"$T/bin/$t"; done
-# nm: the cdylib's C ABI exports (CTL_SYMS=1: pqz_pool_rows missing)
+# nm: the cdylib's C ABI exports, pqz_ffi.h's five (CTL_SYMS=1: pqz_pool_rows missing)
 cat >"$T/bin/nm" <<'EOF'
 #!/bin/sh
 case "$*" in *--defined-only*)
+  echo "0000000000000f00 T pqz_fndsa_verify"
   echo "0000000000001000 T pqz_max_input"
   [ "${CTL_SYMS:-0}" = 1 ] || echo "0000000000001100 T pqz_pool_rows"
   echo "0000000000001200 T pqz_precompile"
@@ -69,18 +72,20 @@ ctl 1 "ffi/run.sh, clippy fails (part ffi/native)" CTL_CARGO_FAIL=clippy sh $F c
 ctl 1 "ffi/run.sh, test hooks in the production cdylib" CTL_HOOKS=1 sh $F ctl
 ctl 1 "ffi/run.sh, native != wasm32" CTL_WASM_DIFF=1 sh $F ctl
 ctl 1 "ffi/run.sh, a C ABI export missing (part ffi/native)" CTL_SYMS=1 sh $F ctl
+ctl 1 "ffi/run.sh, falcon-rs features not the signer's (part ffi/native)" CTL_FALCON_STD=1 sh $F ctl
 ctl 1 "ffi/run.sh, the bench fails (part ffi/bench)" CTL_CARGO_FAIL=run sh $F ctl
 # fuzz/run.sh: a stub fuzz binary (CTL_FUZZ_RC: its status; CTL_FINDING=1: an oracle's FINDING line) and seeds.py's
 # honest input file
 B=build/fuzz-ctl
 mkdir -p $B
 # the same stub under every target name that run.sh takes (pqz-pool L1 Task 25: one per pool op, 8 ... 12 and 14, and
-# the pool self-test's pool_op15, op 13 until the owner's numbering of 2026-12-08). With PQZ_FUZZ_OBSERVE (run.sh's
+# the pool self-test's pool_op15, op 13 until the owner's numbering of 2026-12-08; the Merkle hash plan's Task 8: op 13's
+# pool_merkle and the Falcon export's fndsa, Tasks 7 and 7c). With PQZ_FUZZ_OBSERVE (run.sh's
 # pool_op15_seed_digest replay) the stub reports what the real callback would: the input 0f00000000, two PQZ_FFI_OK
 # statuses and two copies of the design set's digest (CTL_NO_OBS=1: it exits 0 and reports nothing)
-POOL_TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15"
+TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa"
 D=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['digest'][2:])" ../smartcontracts/vectors/pqz-pool/n2304-kmax4096/selftest.json)
-for t in precompile $POOL_TARGETS; do
+for t in precompile $TARGETS; do
     cat >$B/$t <<EOF
 #!/bin/sh
 [ "\${CTL_FINDING:-0}" = 1 ] && echo "pqz-fuzz FINDING ($t): control" >&2
@@ -100,7 +105,7 @@ chmod +x "$T/bin/python3"
 ctl 0 "fuzz/run.sh, a clean run" sh ${CTL_FUZZ:-fuzz/run.sh} precompile 1 ctl
 ctl 1 "fuzz/run.sh, the fuzz binary exits 77" CTL_FUZZ_RC=77 sh ${CTL_FUZZ:-fuzz/run.sh} precompile 1 ctl
 ctl 1 "fuzz/run.sh, a pqz-fuzz FINDING line" CTL_FINDING=1 sh ${CTL_FUZZ:-fuzz/run.sh} precompile 1 ctl
-for t in $POOL_TARGETS; do
+for t in $TARGETS; do
     ctl 0 "fuzz/run.sh $t, a clean run" sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
     ctl 1 "fuzz/run.sh $t, a pqz-fuzz FINDING line" CTL_FINDING=1 sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
     ctl 1 "fuzz/run.sh $t, the fuzz binary exits 77" CTL_FUZZ_RC=77 sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl

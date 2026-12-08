@@ -42,16 +42,17 @@
 #                  cargo test --locked --features evm --test anvil -- --ignored (three anvils, foundry's);
 #                  cargo check --locked --target wasm32-unknown-unknown --no-default-features --features evm,node-client,arweave (compiles for
 #                  wasm32, not run); ! git grep -n 'tokio::time' -- src (no tokio timer in the crate, F18)
-#   pqz:           in pqz-core: params/sets/gen_set.py --all --check, pqzl/params/to_rust.py --check (generated files in sync);
+#   pqz:           first scripts/vendor.sh install core kat research, then check (core: pqz-ffi's falcon-rs, fndsa-precompile FP-15);
+#                  every cargo command --locked; in pqz-core: params/sets/gen_set.py --all --check, pqzl/params/to_rust.py --check (generated files in sync);
 #                  params/sets/ks_check.py --all (the headers' knowledge-soundness side conditions, per set);
 #                  scripts/test_retired_ids_check.py, scripts/retired_ids_check.py (no tracked copy of a retired proofSystemId);
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; cargo test --release (stmt, pqzh/ligero, ffi; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py (FP-7); cargo test --release (stmt, pqzh/ligero, ffi, tests/fndsa.rs and fndsa_vectors.rs included; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first);
-#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15
-#                  run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
+#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
+#                  pool_merkle (op 13) and the Falcon export's fndsa run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
 #   docs:          python3 scripts/test_docs_check.py; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
@@ -988,6 +989,15 @@ jobs:
         working-directory: pqz-core
     steps:
       - uses: actions/checkout@v7
+      # before the first cargo command (rust-cache's included): group core holds falcon-rs 0.4.0 and the 0.3.1 it
+      # re-exports, pqz-ffi's path dependency (the Falcon export, fndsa-precompile FP-15: git holds no vendor/ tree, a
+      # tampered one stops the job here); kat (the upstream LaZer of the KAT scripts) and research (the lattice estimators
+      # of the parameter scripts, ARCH-POS-0024) are fetched and checked only, nothing here builds or runs them
+      - name: vendor/ groups core, kat and research at their pins
+        working-directory: .
+        run: |
+          scripts/vendor.sh install core kat research
+          scripts/vendor.sh check core kat research
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -1009,13 +1019,6 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 lld-18 libclang-rt-18-dev
           echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
           /usr/lib/llvm-18/bin/clang --version | grep -q 'clang version 18\.'
-      # the upstream LaZer of the KAT scripts and the lattice estimators of the parameter scripts (ARCH-POS-0024): fetched
-      # and checked only, nothing here builds or runs them
-      - name: vendor/ groups kat and research at their pins
-        working-directory: .
-        run: |
-          scripts/vendor.sh install kat research
-          scripts/vendor.sh check kat research
       - name: generated files in sync (gen_set.py --all --check, to_rust.py --check), ks_check.py --all
         run: |
           python3 -I params/sets/gen_set.py --all --check && python3 -I pqzl/params/to_rust.py --check
@@ -1033,29 +1036,34 @@ jobs:
           python3 -I kat/check.py "../params/sets/$PQZ_SET/lazer-3330e48-kat.json" build/native/kat-pqz.json
       - name: tbox and SV fix checks
         run: (cd pqzl && ./check_tbox_fixes.sh && sv/check_sv_fixes.sh)
-      - name: pqz-vectors --check, pqz_kat.py --check, tamper; the pool rows (pqz-pool-vectors --check, pqz_kat.py --check --pool)
+      # every cargo command --locked (fndsa-precompile FP-15: the committed lockfiles, falcon-rs's included)
+      - name: pqz-vectors --check, pqz_kat.py --check, tamper; the pool rows (pqz-pool-vectors --check, pqz_kat.py --check --pool); the Falcon vectors (fndsa-vectors --check, check.py)
         run: |
-          (cd ffi && cargo build --release --features prove,hazmat --bin pqz-vectors && target/release/pqz-vectors --check)
+          (cd ffi && cargo build --locked --release --features prove,hazmat --bin pqz-vectors --bin fndsa-vectors && target/release/pqz-vectors --check)
           python3 -I ../smartcontracts/vectors/pqz/pqz_kat.py --check
           (cd ffi && python3 -I vectors/tamper.py)
-          (cd ffi && cargo build --release --features prove,test-hooks,pqzh --bin pqz-pool-vectors && target/release/pqz-pool-vectors --check)
+          (cd ffi && cargo build --locked --release --features prove,test-hooks,pqzh --bin pqz-pool-vectors && target/release/pqz-pool-vectors --check)
           python3 -I ../smartcontracts/vectors/pqz/pqz_kat.py --check --pool "$PQZ_SET"
+          # fndsa-precompile FP-7: the Falcon vector file regenerated byte for byte, and its independent Python check
+          ffi/target/release/fndsa-vectors --check
+          python3 -I ../smartcontracts/vectors/fndsa/check.py
       - name: cargo test (pqz-stmt, Ligero, pqz-ffi)
         run: |
-          (cd stmt && cargo test --release --features "set-$PQZ_SET")
-          (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET")
+          (cd stmt && cargo test --locked --release --features "set-$PQZ_SET")
+          (cd pqzh/ligero && cargo test --locked --release --features "set-$PQZ_SET")
           # the pool relations' and the generic circuit's tests need the deterministic provers of feature test-hooks
-          (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET,test-hooks" --test 'pool_*' --test circuit_generic)
+          (cd pqzh/ligero && cargo test --locked --release --features "set-$PQZ_SET,test-hooks" --test 'pool_*' --test circuit_generic)
           # the pool circuit for wasm32, the browser prover's target (VIRT = 2^48 did not compile there, 2026-12-07)
-          (cd pqzh/ligero && cargo check --release --target wasm32-unknown-unknown --features "set-$PQZ_SET")
-          (cd ffi && cargo test --release --features prove,test-hooks -- --test-threads 2)
+          (cd pqzh/ligero && cargo check --locked --release --target wasm32-unknown-unknown --features "set-$PQZ_SET")
+          # every test target, tests/fndsa.rs and tests/fndsa_vectors.rs (the Falcon export, FP-3, FP-7) among them
+          (cd ffi && cargo test --locked --release --features prove,test-hooks -- --test-threads 2)
           # the off-chain entry over the pool's vector rows (PQP-0111: the same answers as the precompile)
-          (cd ffi/offchain && cargo test --release --test pool)
+          (cd ffi/offchain && cargo test --locked --release --test pool)
           # PQZL=c (ffi/run.sh's C-only configuration) compiles every test target: build only (L0 review group 9, Codex R-13)
-          (cd ffi && cargo test --release --no-default-features --features "pqzl-c,set-$PQZ_SET,prove,test-hooks" --tests --no-run)
+          (cd ffi && cargo test --locked --release --no-default-features --features "pqzl-c,set-$PQZ_SET,prove,test-hooks" --tests --no-run)
           # CLI-UAL-0042: the raw decryption is not nameable without hazmat (compile_fail doctests)
-          (cd ffi && cargo test --release --doc)
-          (cd pqzl/rust && cargo test --release --doc)
+          (cd ffi && cargo test --locked --release --doc)
+          (cd pqzl/rust && cargo test --locked --release --doc)
       # the browser wallet's module (L0 review group 15, Fable V-2: a P1 unseen from L0 Task 16 on): built at the job's
       # set, no import (its loader refuses any), then its run.sh (wasm = native over opening.json, the raw ABI, the loader)
       - uses: actions/setup-node@v7
@@ -1066,15 +1074,16 @@ jobs:
         run: npm ci --ignore-scripts
       - name: wallet-wasm (no import; run.sh at the job's set)
         run: |
-          cargo fetch --manifest-path ffi/wallet-wasm/Cargo.toml
+          cargo fetch --locked --manifest-path ffi/wallet-wasm/Cargo.toml
           ffi/wallet-wasm/build.sh
           node -e 'const f=process.argv[1],m=new WebAssembly.Module(require("fs").readFileSync(f)),i=WebAssembly.Module.imports(m);console.log(f,"imports",JSON.stringify(i));process.exit(i.length?1:0)' "ffi/wallet-wasm/target/out/pqz_wallet_$PQZ_SET.wasm"
           ffi/wallet-wasm/run.sh "$PQZ_SET" || { tail -n 40 ffi/wallet-wasm/target/out/*.log; exit 1; }
       - name: fuzz smoke (60 s per target, committed corpora)
         run: |
-          sed -i 's/--offline //' fuzz/build.sh
+          sed -i 's/--offline /--locked /' fuzz/build.sh
           fuzz/build.sh
-          # the pool targets pool_op8 .. pool_op12, pool_op14 and pool_op15 run in gate.sh's fuzz step (pqz-gate.yml, the four sets; controller call 36)
+          # the pool targets pool_op8 .. pool_op12, pool_op14, pool_op15 and pool_merkle, and fndsa (the Falcon export), run in gate.sh's
+          # fuzz step (pqz-gate.yml, the four sets; controller call 36)
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
           # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)
           (cd fuzz && cargo test --release)

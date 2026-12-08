@@ -17,9 +17,11 @@
 # relation, and the wasm32 division count; at a set with PQZH), ub (the C core under UBSan + ASan,
 # pqzl/test/ub_test.sh, parts a .. h), the PQZL differential (SV vs generic, z21), C = Rust = wasm32 on the bench proofs (fnv), the vectors job (pqz-vectors --check,
 # pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay; at a set with a pool its rows: pqz-pool-vectors
-# --check, pqz_kat.py --check --pool, the offchain and wasm32 pool rows), the pqz-ffi job (tests, symbol scans, native =
+# --check, pqz_kat.py --check --pool, the offchain and wasm32 pool rows, op 13's merkle-op.json among them; at every set
+# the Falcon vector file: fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py), the pqz-ffi job (tests, symbol scans, native =
 # wasm32 digests), cargo test of pqz-stmt and Ligero, the PQZH cross-checks (C = Rust statement / witness bytes: the
-# STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (one per pool op too; build, then
+# STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (one per pool op, op 13 included, and
+# the Falcon export's; build, then
 # <fuzz-seconds> per target, default 60), and the Rust PQZL core pqzl/rust (step rust: its tests with the C oracle and
 # the cheating fixtures, to_rust.py --check, gen_set.py --all --check). Every step runs at the set: its vectors are
 # smartcontracts/vectors/pqz/ (n2048-kmax1024) or smartcontracts/vectors/pqz/<set>/ (pqz-vectors, pqz_kat.py, fuzz
@@ -231,8 +233,10 @@ xcheck() {
 # a smoke run is too short to merge into the committed corpora (the 2 h campaigns'): with PQZ_BUILD_TAG, run.sh merges
 # into build/fuzz-<set>/corpus/ and only reads fuzz/corpus/
 # pqz-pool L1 Task 26 (PQP-0111): the seven pool targets pool_op8 ... pool_op12, pool_op14 and pool_op15 at every set
-# (op 15's answer, the pool self-test's since the owner's numbering of 2026-12-08, is checked where there is no pool too)
-fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
+# (op 15's answer, the pool self-test's since the owner's numbering of 2026-12-08, is checked where there is no pool too);
+# the Merkle hash plan's Task 8: pool_merkle (op 13, PQP-0111; without a pool its fixed seed's zero word) and fndsa (the
+# Falcon export, fndsa-precompile FP-8; run.sh gives it its own -max_len) at every set
+fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
 
 say "set $PQZ_SET"
 step kat kat

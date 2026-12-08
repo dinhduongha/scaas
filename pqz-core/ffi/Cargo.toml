@@ -23,10 +23,7 @@ sha3 = { version = "0.12.0", default-features = false }
 # with exactly the signer's features (clients/ua-rs: `round3`, the re-exported falcon-rs 0.3.1 tree, and `fpemu`; no
 # `std`), so the verify code is the code ua-rs's tests exercise. tests/fndsa_vectors.rs `falcon_rs_features_pinned`
 # reads the resolved set. vendor/falcon-rs-0.4.0.VENDORED.md; scripts/vendor.sh install core, then check
-falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = [
-  "round3",
-  "fpemu",
-] }
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3", "fpemu"] }
 # feature `pqzl-rust`: the PQZL core in Rust (pqz-core/pqzl/rust), byte-for-byte equal to the C core. Parameter set
 # (owner 2026-10-21: one per build): the feature `set-<set>` below, forwarded to pqz-stmt and pqzl (build.rs compiles
 # the C core with the same set)

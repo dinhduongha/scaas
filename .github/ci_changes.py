@@ -18,6 +18,7 @@ env DISPATCH_BASE (default `origin/dev`, fetched from origin if absent) and HEAD
 base that does not resolve runs every job.
 """
 
+import fnmatch
 import json
 import os
 import subprocess
@@ -81,6 +82,8 @@ JOBS = {
         "pqz-core/fuzz/",
         "pqz-core/gate-controls.sh",
         "smartcontracts/vectors/pqz/",
+        # the Falcon vector file (fndsa-precompile FP-7): fndsa-vectors --check, check.py and pqz-ffi's tests read it
+        "smartcontracts/vectors/fndsa/",
     ]
     + VENDOR
     + RT,
@@ -271,10 +274,19 @@ VECTORS_READ = {
 }
 
 
+# Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
+# core group the pqz job installs and checks; matched before the Markdown rule
+MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"]}
+
+
 def readers(p):
-    """The jobs a path names exactly (RUNS_READ, VECTORS_READ; () for a path no test reads), or None: the prefix rule."""
+    """The jobs a path names exactly (RUNS_READ, MD_READ, VECTORS_READ; () for a path no test reads), or None: the prefix
+    rule."""
     if p in RUNS_READ:
         return RUNS_READ[p]
+    md = next((js for pat, js in MD_READ.items() if fnmatch.fnmatchcase(p, pat)), None)
+    if md is not None:
+        return md
     if not read_by_tests(p):
         return ()
     return next((js for d, js in VECTORS_READ.items() if p.startswith(d)), None)
@@ -363,6 +375,19 @@ def main():
 if __name__ == "__main__":
     assert all(needed(None).values())
     assert needed(["pqz-core/fuzz/run.sh"]) == {j: j in ("pqz", "docs") for j in JOBS}
+    # fndsa-precompile FP-15 (the Merkle hash plan, Task 8): the Falcon vectors, falcon-rs's vendoring records and the
+    # vendor script start the pqz job; another vendoring record and vendor/README.md only docs
+    for p in (
+        "smartcontracts/vectors/fndsa/verify.json",
+        "smartcontracts/vectors/fndsa/check.py",
+        "vendor/falcon-rs-0.4.0.VENDORED.md",
+        "vendor/falcon-rs-0.3.1.VENDORED.md",
+        "scripts/vendor.sh",
+    ):
+        assert needed([p])["pqz"], p
+    assert needed(["vendor/falcon-rs-0.4.0.VENDORED.md"]) == {j: j in ("pqz", "docs") for j in JOBS}
+    for p in ("vendor/forge-std-1.17.0.VENDORED.md", "vendor/README.md"):
+        assert needed([p]) == {j: j == "docs" for j in JOBS}, p
     for p in (
         "pqz-core/ffi/src/x.rs",
         "pqz-core/stmt/src/x.rs",

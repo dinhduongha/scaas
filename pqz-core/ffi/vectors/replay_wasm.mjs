@@ -10,7 +10,8 @@
 // its per-set limit in wasm32 (pqzl::WASM_PQZL_MAX_LEGS = C_WASM_MAX_LEGS, 1 or 2; one 512 MiB arena): there the native
 // proof is verified through the wasm32 precompile and the prover must refuse (proof length 0). The Rust backend
 // (default) proves M = 8 too (port plan Task 12). The module's pqzl_max_legs() gives the limit (review 3w Codex u3-2).
-// The pool's vector rows (pqz-pool L1 Task 24): smartcontracts/vectors/pqz-pool/<set>/ through the same module.
+// The pool's vector rows (pqz-pool L1 Task 24): smartcontracts/vectors/pqz-pool/<set>/ through the same module; op 13's
+// rows (merkle-op.json, the Merkle hash plan's Task 8) through the counted entry pqz_precompile_bytes.
 // Prints JSON lines; exit 1 on any difference.
 //   [PQZ_SET=<set>] node replay_wasm.mjs <pqz_ffi_wasm.wasm> [vector dir]
 // default dir: the set's vectors, PQZ_SET default n2304-kmax4096 (the builds' default, plan 5h Task 8d; n2048-kmax1024:
@@ -206,7 +207,11 @@ fails += negFails;
 // refused by both, every cheat.json row (n2304-kmax4096) refused by both (L0+L1 review cx L-10), op 15's exact input
 // answered by the C ABI pqz_precompile with status 0 and selftest.json's digest (cx L-8). The vector directory decides
 // whether the set has a pool (cx L-9): with stmts.json the module's pool table (pqz_pool_rows) must hold rows, without
-// it the table must be empty.
+// it the table must be empty. Op 13's rows (the Merkle hash plan, Task 8; PQP-0111): every row of merkle-op.json, by its
+// position, through the counted entry pqz_precompile_bytes with room for 2,048 bytes (and a 16-byte tail, all prefilled
+// with 0xee): its status, the count written and the bytes against the row's, and nothing past the count written. A row
+// counts once the three are compared; the inputs replayed are hashed in order against the file's (hashed beforehand),
+// so a harness that replays one row for every position fails: {"merkle": rows completed, rows expected}.
 const POOL = new URL(`../../../smartcontracts/vectors/pqz-pool/${SET}/`, import.meta.url).pathname;
 const poolRows = -x.pqz_pool_rows(0, 0) / 37;
 const pool = { rows: poolRows, positives: 0, forced: 0, negatives: 0, cheats: 0, fails: 0 };
@@ -312,6 +317,42 @@ if (hasPool !== poolRows > 0) {
       out({ pool_cheats: `${pool.cheats} replayed of ${rows.length}` });
     }
   }
+  const M = P("merkle-op.json").rows;
+  const wantIn = createHash("sha256");
+  for (const r of M) wantIn.update(h0(r.input));
+  const seenIn = createHash("sha256");
+  const merkle = { rows: 0, expected: M.length, inputs_equal: false, fails: 0 };
+  const CAP = 2048;
+  const mo = x.alloc(CAP + 16);
+  const mw = x.alloc(4);
+  for (let i = 0; i < M.length; i++) {
+    const r = M[i];
+    const inp = h0(r.input);
+    seenIn.update(inp);
+    new Uint8Array(x.memory.buffer, mo, CAP + 16).fill(0xee);
+    const st = x.pqz_precompile_bytes(put(inp), inp.length, mo, CAP, mw);
+    const n = new DataView(x.memory.buffer).getUint32(mw, true);
+    const buf = new Uint8Array(x.memory.buffer, mo, CAP + 16);
+    const got = "0x" + Buffer.from(buf.subarray(0, Math.min(n, CAP))).toString("hex");
+    const ok =
+      st === Number(r.status) && n === Number(r.len) && got === r.output && buf.subarray(n).every((b) => b === 0xee);
+    merkle.rows++;
+    if (!ok) {
+      merkle.fails++;
+      out({
+        merkle_row: i,
+        name: `${r.matrix} ${r.name}`,
+        status: st,
+        written: n,
+        want_len: Number(r.len),
+        bytes_equal: got === r.output,
+      });
+    }
+  }
+  merkle.inputs_equal = seenIn.digest("hex") === wantIn.digest("hex");
+  if (!merkle.inputs_equal || merkle.rows !== merkle.expected || merkle.expected === 0) merkle.fails++;
+  pool.fails += merkle.fails;
+  out({ merkle });
   const o = x.alloc(32);
   const st = x.pqz_precompile(put(Uint8Array.from([15, 0, 0, 0, 0])), 5, o, 32);
   const word = "0x" + Buffer.from(new Uint8Array(x.memory.buffer, o, 32)).toString("hex");
