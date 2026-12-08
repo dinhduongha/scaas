@@ -149,7 +149,8 @@ for the same check (`UAPoP`, `UAKeyData`, `UAPqzPopHash`), else the signer's nam
 `VaultOpen`). A language whose native error is a number, an exception class or a status maps it to the code in one
 table of its own, and its reader compares the code. A row never holds a message text of ours, and a
 reader never matches one. Where two signers must refuse the same input with different codes because the refusal
-sits at different entry points (for example a facade's `PqzSetMismatch` and a pure function's `Input`), the row names both entry points under
+sits at different entry points (for example a facade's `PqzSetMismatch` and a pure function's `Input`), the row
+names both entry points under
 RFP-0001; it never records "either". Two namespaces of codes exist today and a list uses one of them: the wallet
 surface's own names (`Argument`, `VaultOpen`; `ua-rs`' `Error::code`) and the UA library's names, which follow the
 contract's errors and carry the `UA` prefix (`UAArgument`, `UAPoP`;
