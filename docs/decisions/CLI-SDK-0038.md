@@ -48,3 +48,8 @@ not confirmed; the plaintext amount; one new entry or a Change of CLI-SDK-0010).
 points on 2026-12-08, recorded in the spec's §9 and carried above: the standing word, and the watch paused on wasm32
 for the whole preview. The entry as a whole is not ruled. Core L0 audit, findings Codex G-1
 and D-1 with Fable G-1, adjudicated 2026-12-05.
+
+**Change (owner 2026-12-09): which pool operations are in scope, ruled.** Every pool `prepare` that proves over a note
+the wallet received (a withdraw, a ragequit, the hidden deposit) is an operation "whose `prepare` decrypts"
+([OPL-0007](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0007)'s Change of the same day). This
+sentence binds now; the entry as a whole stays open.

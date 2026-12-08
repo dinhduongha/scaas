@@ -247,6 +247,17 @@ signed roll-over) names its states from §3 and adds its columns to §4 and its 
 no private state beside the row and no call that sends outside §5. A class that needs a state §3 does not have
 changes this page first.
 
+**Change (owner 2026-12-09): a pool operation's rows.** A pool operation is not one row. Each attempt (each signed
+build; for an unsigned pool entry, each proved build with its relayer, fee and block bound) and each transaction of
+the operation is one row, in a state of §3 as it stands. The rows of one operation carry the same group id, a public
+field of the row; that field is all this page gains, and no state is added. An unsigned pool entry has no lane: it
+is Ready once proved and written ahead, and its lane, nonce, `drop_unsent` and cancel cells are "—"
+([PQP-0116](2026-11-30-pqz-anonymity-sdk.md#PQP-0116): a direct call, no lane nonce of the user's, no cancel; the
+controller's reading of the ruling). The one to three transactions of a PQZ pool operation,
+and both attempts of the Zether pool's relayer failover (ZAP-0059), are rows of one group. A second step that waits
+for a chain fact is signed only once that fact is final (ZAP-0077's Change of the same day), so no row is signed and
+held.
+
 <a id="OPL-0002"></a>**OPL-0002 — A call in a state that has no cell is refused by name.** A call on an operation in
 a state for which §5 shows "—" answers a named error and writes and sends nothing. The table is the test: one test
 per cell that is not "—", and one per "—" cell that a caller can reach, each asserting the outcome and the number of
@@ -264,6 +275,8 @@ a verdict the contract refuses, and one that is ahead no longer asks for a new v
 time comes from the chain profile's endpoints ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); one that lies
 about it can make the SDK send a verdict the contract refuses (a cost) or ask for a new one without need, never
 make an operation land that should not.
+
+**Change (owner 2026-12-09):** the margin's default is 180 s.
 
 <a id="OPL-0004"></a>**OPL-0004 — The payer's nonce, one rule per step.** The payer's transaction of a self-relay
 takes its nonce at these points and no other:
@@ -318,6 +331,12 @@ is that each class of §2 that decrypts is a row of both, so the two other PQZ d
 today is a covered and an uncovered debit; once [BCF-0003](2026-12-08-before-confirmation.md#BCF-0003) is ruled, the
 set of outcomes compared is that rule's (each refusal of the facade), stated there and not here. CLI-SDK-0010 still says the Zether multi-recipient transfer
 "has no such paired comparison yet": that sentence is behind the code and is corrected with this rule.
+
+**Change (owner 2026-12-09): which pool operations decrypt in `prepare`.** Every pool `prepare` that proves over a
+note the wallet received is a class "that decrypts" for this rule and for
+[BCF-0001](2026-12-08-before-confirmation.md#BCF-0001): a withdraw of either form and each of its steps, a ragequit
+and the cooperative exit's proof, and the hidden deposit. Each takes §2's order, the request-free quote and the
+paired traces at both steps. A pool wallet's scan stays outside, as S4's §7 puts it.
 
 <a id="OPL-0008"></a>**OPL-0008 — What the holder sees in each state.** The operation's public state carries, for a
 Pending row: that nothing that can land it has left (its statement and proof went to the verifier asked), the

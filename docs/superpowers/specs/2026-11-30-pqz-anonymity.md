@@ -650,6 +650,13 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
+
+**Change (owner 2026-12-09).** (a) `PqzVerifyRequest`'s rows per pool class are written at L3, the layer that signs
+them, by `clientkeys` under `pqz-pool/`; they do not wait for the verifier-service round. `requestId`'s encoding
+(VS-0002, VS-0007) has its first implementation there, in `clientkeys` and `ua-rs`. VS-0080's file stays the
+verifier-service round's. (b) Every signer wrapper reads every row above, `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
+`ua-dart` included ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)'s Change of the same day).
+
 **The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
 statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
 layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and

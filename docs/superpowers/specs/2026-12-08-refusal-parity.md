@@ -364,4 +364,6 @@ reader of `pqz/opening.json` `rejects` must fail on the three `auditor pk …` r
    key code. RFP-0004 then gives them no reader for `pqz/opening.json`. PQP-0125 and ZAP-0086 (kept by the owner on
    2026-12-05) say every signer wrapper adds the pool builders and reads the pool vectors. Whether the same holds for
    the core tokens' refusal lists in the wrappers is not stated anywhere; this spec assumes "only where the wrapper
-   offers the entry point".
+   offers the entry point". **Ruled for the pool lists (owner 2026-12-09):** every signer wrapper offers every pool
+   entry point (PQP-0115's and ZAP-0076's Changes of that day), so each has a reader for every pool refusal list.
+   The core tokens' lists stay as assumed here.

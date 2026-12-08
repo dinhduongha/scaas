@@ -119,6 +119,10 @@ for every operation whose `prepare` decrypts with a PQZ or a Zether key: the tok
 the pools' operations when they are built. "Every layer" is the `ua-rs` facades (which make no request at all), the
 SDK, the app cores, the CLI, each binding and the application that links it, and the clients.
 
+**Change (owner 2026-12-09), ruled and binding now:** among the pools' operations, every `prepare` that proves over a
+note the wallet received (a withdraw, a ragequit, the hidden deposit) is such an operation;
+[OPL-0007](2026-12-08-confidential-op-lifecycle.md#OPL-0007)'s Change of the same day lists them.
+
 <a id="BCF-0002"></a>**BCF-0002 — What may leave before the confirmation.** Only these, and each is fixed before the
 preview starts:
 

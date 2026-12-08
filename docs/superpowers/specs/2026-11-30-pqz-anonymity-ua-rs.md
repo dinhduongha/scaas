@@ -324,6 +324,13 @@ verify, or none, is one refusal (`Argument`) with the key unused
 (`keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, no sender UA or `sendCounter`), beside
 CLI-UAL-0021's sender form; `facade_pqz_state.rs` gains a state row that reproduces a pool payout's ciphertext from it.
 
+**Change (owner 2026-12-09): where a kept `ρ`, `seedLeg` and a replacement opening rest.** `ua-rs` stays I/O-free
+([CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) and has no store that outlives the process. The facade
+seals the kept entries, keyed `(pool, leafIndex)`, into a box under a key of the handle, in the way of
+`seal_balance_cache`, and returns the box; the caller (the SDK, PQP-0117) stores it and passes it back as a named input
+of the calls that need an entry. "`ua-rs`'s vault" above, in PQP-0092's import and in PQP-0117 reads as this box. No
+entry of it is returned in clear.
+
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
 `PURPOSE_PQZ_VERIFY_REQUEST` for the classes VS-0003 authenticates by `requestSig`, after PQP-0104's check before a
@@ -430,3 +437,11 @@ FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI-UAL-0066)). Every 
 cryptography, [CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)) and reads PQP-0119's typed, derivation and
 delivery rows in its test. An app does not bind `ua-rs` directly: it reaches these calls through the SDK's generated
 bindings (UniFFI, `flutter_rust_bridge`, [CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012); PQP-0125).
+
+**Change (owner 2026-12-09): every wrapper carries the full pool surface.** `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
+`ua-dart` each offer every pool call of this rule, as `ua-c`, `ua-cxx` and `ua-dart-frb` do. No wrapper answers "no
+entry point" for a pool list, so each reads every pool row of PQP-0119, the refusal lists included
+([RFP-0004](2026-12-08-refusal-parity.md#RFP-0004)). `ua-dart`, which links no native code, implements the signing,
+the derivations and the delivery in Dart: cryptography in a wrapper, the owner's exception to the clause above for
+this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
+mutants.

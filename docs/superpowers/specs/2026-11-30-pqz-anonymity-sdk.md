@@ -16,7 +16,9 @@ L6 CLI and bindings → L7 clients; the node a side service.
   and the verifier service's API (the verifier-service spec), as their client.
 - **Offers (the layers above):** the calls of PQP-0116 with their named refusals, the note states and records of
   PQP-0117, quotes priced by PQP-0118, events by subscription; the client behaviour of §20.
-- **Build when:** the `ua-rs` layer is merged (PQP-0107).
+- **Build when:** the `ua-rs` layer is merged (PQP-0107). **Change (owner 2026-12-09):** §20's client
+  (PQP-0096 … PQP-0105) and every `OFFCHAIN` step of an operation are built after the verifier-service round; the
+  `PRECOMPILE` steps do not wait for it.
 
 ## 10. Gas: the SDK's pricing before sending (part of §10; SPECIFIED)
 
@@ -490,6 +492,11 @@ PQP-0117; Codex T-3), and merges by `(pool, leafIndex)` with what the scan and t
 any balance is shown; it keeps the opening in the device vault, outside seed-only recovery (a stated limit). Failures
 stay local: dropped, no read keyed by the note, nothing sent back.
 
+**Change (owner 2026-12-09): the dedication point's log read.** After a restore the wallet may read its own UA's
+`UAPaymentKemSet` log, filtered by that UA, through `scaas-rpc`, for the dedication point of PQP-0117. It is a read
+keyed by the reader's own UA, inside the Privacy rule above. The point stays display data, absent when the logs are
+not served.
+
 <a id="PQP-0093"></a>**PQP-0093 — Wallet.** Shows what each step reveals (§13) before signing; sends a withdraw through a relayer (any open node) by default; a self-relay (the user's own account as sender: a withdraw,
 a merged hidden withdraw or a step A, the generic `resend` of [CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)
 included; its `relayer` the user's own address, fee 0) is allowed on the user's explicit choice, after the display
@@ -849,6 +856,12 @@ a final block's number with the record absent. **No pool operation has a cancel*
 relayer stays live until it lands, is consumed or expires, so the wallet shows it as live until then and never as
 cancelled. Step 1 keeps CLI-SDK-0018's facts (its envelope's event and UA nonce).
 
+**Change (owner 2026-12-09).** (a) **A withdraw's relayer and fee.** The quote of `pqz_anon_withdraw` reads them from
+the announce of each gateway of the SDK's list ([PQP-0128](2026-12-08-pqz-anonymity-node.md#PQP-0128): `relayers`,
+`fee_min`, the chain's `fee_recipient`, `release_margin_blocks`) and shows them; the caller confirms them or overrides
+them with its own inputs. (b) **Registration with a family whose signer the build lacks** follows ZAP-0077's Change
+of the same day (`FeatureMissing`; the shared row built once, by whichever pool's SDK round comes first).
+
 <a id="PQP-0117"></a>**PQP-0117 — Records, scanning and reads.** **Kept** in the open profile's sealed store, never in
 clear: each own deposit (deposit number, salt, step state, the step-2 proof's `proofHash` with its statement), each
 outgoing deposit for another owner (deposit number, value, leaf index, the payee's UA and request; its opening in `ua-rs`'s vault,
@@ -893,6 +906,12 @@ read again at each scan by a shared or full view handle, PQP-0126; controller ca
 send the same signed bytes to every gateway chosen, except a relayer-bound pool entry, which goes to its relayer only
 and is built again for another (PQP-0093); verifier requests follow §20. Events by subscription ([CLI-SDK-0011](../../clients/scaas-sdk.md#CLI-SDK-0011)): a deposit landed or completed, a
 continuation pending or landed, a note received, revoked or excluded, a job waiting with its reason.
+
+**Change (owner 2026-12-09): the sealed store needs no user profile.** What a pool wallet keeps between calls (a
+note's opening, `ρ` and `seedLeg`, a replacement opening, the sealed records above) is sealed by `ua-rs` into a box
+under a key of the handle (PQP-0112's Change of the same day); the SDK stores that box as an item of the `SecureStore`
+it was opened over, whichever it is, and hands it back to `ua-rs`. No pool call needs feature `user-profile`.
+"`ua-rs`'s vault", "the vault" and "the device vault" (PQP-0092) read as that box.
 
 <a id="PQP-0118"></a>**PQP-0118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
 variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table

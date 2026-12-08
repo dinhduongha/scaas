@@ -32,6 +32,13 @@ it undoes the hop. Stated leaks: the relayer sees recipient, leg, amount and the
 else; a delivery record present or absent marks a deposit as a payment or a self-deposit (a self-deposit may carry a
 dummy record at ≈ 2.7 M state gas, payload and its slot, a wallet option, not a rule).
 
+**Change (owner 2026-12-09).** (a) **Expiry:** the set of `validUntilBlock` offsets is a value of the SDK's
+configuration (`Limits`), not a constant of this spec; the SDK takes `validUntilBlock` from that set only. Its default
+is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
+withdraw and takes the amount the caller gives; it neither rounds nor splits, and the choice is the caller's.
+(c) **The dummy delivery record:** both deposit calls of ZAP-0077 take a named input the caller sets; when it is set
+on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule.
+
 ## 13. Scanning and the wallet (part of §13; SPECIFIED)
 
 <a id="ZAP-0056"></a>**ZAP-0056 — Scanning and reads** (wallet and auditor). **Integrity** (spec review E-3, A-14): delivery records, leaves,
@@ -262,6 +269,15 @@ ZAP-0059's relayer failover (the first relayer refusing: a second build bound to
 live until one lands); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
 proof, the next relayer; the root gone: one re-prove).
 
+**Change (owner 2026-12-09).** (a) **A second step that waits for a chain fact** (a token's republication under a new
+KEM version; the first receive's request after version 1's `setPaymentKemKey`): the second step is prepared and
+signed only after the record it waits for has landed at a final block. No signed transaction is held back, and the
+operation lifecycle gains no state for it ([OPL-0001](2026-12-08-confidential-op-lifecycle.md#OPL-0001)); until the
+second step is sent, the display shows it as pending. (b) **Registration with a family whose signer the build lacks**
+(`payment_kem.zether_pool` or `payment_kem.pqz_pool` on, in a build without that pool's signer): refused
+`FeatureMissing`, zero sends; nothing is left out silently. The registration row is one for both families and is built
+once, by whichever pool's SDK round comes first.
+
 <a id="ZAP-0078"></a>**ZAP-0078 — Records, reads and quotes.** **Kept** in the open profile's sealed store, never in clear:
 each note with its line (ZAP-0053's recovery), each outgoing deposit for another owner (label, value, leaf index, the
 payee's UA, request and address; its opening in `ua-rs`'s vault, by position; Fable F10-3, F11-7), the labels and deposit records it holds, the checkpoints of ZAP-0056,
@@ -318,3 +334,13 @@ takes the dearest row of the entry over that column (review Z-10). The key field
 key outside the format is `GasFieldUnknown`), added with the pool's gas rows. Events by subscription
 ([CLI-SDK-0011](../../clients/scaas-sdk.md#CLI-SDK-0011)): a deposit landed, a note received, revoked or excluded, a withdraw
 landed, consumed, expired or re-proved after `POOL_ROOT_STALE` (ZAP-0060, ZAP-0077).
+
+**Change (owner 2026-12-09).** (a) **The sealed store needs no user profile.** What a pool wallet keeps between calls
+(a note's opening and `ρ`, a replacement opening, the sealed records above) is sealed by `ua-rs` into a box under a
+key of the handle (ZAP-0074's Change of the same day); the SDK stores that box as an item of the `SecureStore` it was
+opened over, whichever it is, and hands it back to `ua-rs`. Feature `zether-anon` does not take `user-profile`.
+"`ua-rs`'s vault" and "the vault" above read as that box. (b) **The reference string's source.** The chain profile
+names where the release's transcript file is; the SDK fetches it through `scaas-rpc`'s node list
+([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), then checks its sha256 against the release's row
+(`POOL_TRANSCRIPT_SHA256`) before it hands the bytes to the facade, which checks them again (ZAP-0074). A file whose
+hash differs is refused and never handed on.

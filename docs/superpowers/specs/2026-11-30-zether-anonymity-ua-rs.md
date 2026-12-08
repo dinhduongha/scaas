@@ -293,7 +293,7 @@ arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0
 workspace manifest requiring `0.5` for each, no 0.4 and no 0.6), under the ARCH-POS-0030 exception for `ark-*` 0.5 in
 `scripts/deps_exceptions.toml` with its `path` extended to the pool crate (the L0 plan's call 1: ends with a Jellyfish
 release on arkworks 0.6, review 2027-02-28). The two crates exchange bytes only, so no arkworks type crosses between
-them or into the facade's key types (CLI-UAL-0024); a LegoGroth16 crate on arkworks 0.4 would be a third major; a port on 0.6 would not (ZAP-0043).
+them or into the facade's key types ([CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006); citation corrected 2026-12-09, it read CLI-UAL-0024, the balance hint's rule); a LegoGroth16 crate on arkworks 0.4 would be a third major; a port on 0.6 would not (ZAP-0043).
 
 **The reading calls** (review U-3), each over a named location and raw words (CLI-UAL-0021), each returning public
 outputs only: **`poolScan`** (ZAP-0056's scan: the decapsulation with each own family-1 version, the open, the leaf
@@ -319,6 +319,13 @@ or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) 
 by the caller from the typed operation and the stored leaf, and its proof bytes, and returns accept or one refusal from
 the pool crate's strict entry (ZAP-0073: the key bound to the `circuitId`, the length, ZAP-0036's canonical and
 per-element checks, then the reference verifier); ZAP-0077's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
+
+**Change (owner 2026-12-09): where a kept `ρ` and a replacement opening rest.** `ua-rs` stays I/O-free
+([CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) and has no store that outlives the process. The facade
+seals the kept entries, keyed `(pool, leafIndex)`, into a box under a key of the handle, in the way of
+`seal_balance_cache`, and returns the box; the caller (the SDK, ZAP-0078) stores it and passes it back as a named input
+of the calls that need an entry. "`ua-rs`'s vault" above, in ZAP-0054's import and in ZAP-0078 reads as this box. No
+entry of it is returned in clear.
 
 <a id="ZAP-0075"></a>**ZAP-0075 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-0027](../../clients/signers-clientkeys.md#CLI-SGN-0027); every named field decoded, the nested transfer included,
@@ -406,3 +413,11 @@ the harness of the FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI
 Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006))
 and reads ZAP-0079's typed, derivation and delivery rows in its test. An app reaches these calls through the SDK's
 generated bindings ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012); ZAP-0086).
+
+**Change (owner 2026-12-09): every wrapper carries the full pool surface.** `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
+`ua-dart` each offer every pool call of this rule, as `ua-c`, `ua-cxx` and `ua-dart-frb` do. No wrapper answers "no
+entry point" for a pool list, so each reads every pool row of ZAP-0079, the refusal lists included
+([RFP-0004](2026-12-08-refusal-parity.md#RFP-0004)). `ua-dart`, which links no native code, implements the signing,
+the derivations and the delivery in Dart: cryptography in a wrapper, the owner's exception to the clause above for
+this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
+mutants.
