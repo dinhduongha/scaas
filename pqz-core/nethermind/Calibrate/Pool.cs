@@ -66,7 +66,7 @@ static class Pool
         if (keys.Distinct().Count() != keys.Count || ceil.Count != keys.Count || keys.Any(k => !ceil.ContainsKey(k)))
             throw new InvalidOperationException($"the library's {keys.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
 
-        // a schedule holding the complete pool row set and poolSelftestGas (PQP-0051), so op 13 answers its digest
+        // a schedule holding the complete pool row set and poolSelftestGas (PQP-0051), so op 15 answers its digest
         JsonArray rows = new(keys.Select(k => (JsonNode)new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = 1 }).ToArray());
         PqzSchedule s = Cal.Sched(rows, 1, 6500, 9000, poolSelf: 1);
         new PqzChainSpecEngineParameters { Schedules = [s] }.CheckPool(0, lib, ids);
@@ -163,11 +163,11 @@ static class Pool
             w("corpus inputs checked once: " + string.Join(", ", by.OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Value.n} ({x.Value.wrong} wrong)")));
         }
 
-        // op 13: the corpus' input and digest, which must be the plugin's PqzSetIds.PoolSelftest
+        // op 15: the corpus' input and digest, which must be the plugin's PqzSetIds.PoolSelftest
         In st = corpus.Single(r => r.Kind == "selftest");
-        bool stOk = st.Expect == PqzSetIds.PoolSelftest && Is(st.Input, Convert.FromHexString(st.Expect)) && Is([13, 0, 0, 0, 1], Zero);
+        bool stOk = st.Expect == PqzSetIds.PoolSelftest && Is(st.Input, Convert.FromHexString(st.Expect)) && Is([15, 0, 0, 0, 1], Zero);
         if (!stOk) bad++;
-        w($"op 13: {(stOk ? "the set's digest" : "WRONG")} ({st.Expect[..16]}…, PqzSetIds.PoolSelftest {PqzSetIds.PoolSelftest[..Math.Min(16, PqzSetIds.PoolSelftest.Length)]}…)");
+        w($"op 15: {(stOk ? "the set's digest" : "WRONG")} ({st.Expect[..16]}…, PqzSetIds.PoolSelftest {PqzSetIds.PoolSelftest[..Math.Min(16, PqzSetIds.PoolSelftest.Length)]}…)");
         int checkedN = corpus.Count;
         w(dry ? $"pool dry: {keys.Count} rows, {checkedN} corpus inputs, wrong answers {bad}, rc {(bad == 0 ? 0 : 1)}" : $"pool rows {keys.Count}; smallest {minGas:N0}");
         return bad == 0 ? 0 : 1;

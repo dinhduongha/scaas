@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0 */
 /*
- * The libFuzzer targets `pool_op8` … `pool_op14` (pqz-pool L1 Task 25; PQP-0050, PQP-0051): each fixes the op byte
+ * The libFuzzer targets `pool_op8` … `pool_op12`, `pool_op14` and `pool_op15` (pqz-pool L1 Task 25; PQP-0050, PQP-0051;
+ * op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): each fixes the op byte
  * POOL_OP and feeds `u8(POOL_OP) || data` into the C ABI pqz_precompile (pqz_ffi.h) twice; src/lib.rs's precompile
  * oracle checks the two results (status, determinism, the verdict: `...01` exactly for the unmodified honest inputs,
- * the pool's stored positives among them; op 13's digest exactly for `0d 00000000`; `...00` otherwise).
+ * the pool's stored positives among them; op 15's digest exactly for `0f 00000000`; `...00` otherwise).
  * Seeds (seeds.py, at run time): the op's stored positives and named negatives of smartcontracts/vectors/pqz-pool/<set>/
- * without their op byte; op 13: its exact input and two neighbours. -max_len as precompile's.
+ * without their op byte; op 15: its exact input and two neighbours. -max_len as precompile's.
  */
 #include <stdlib.h>
 #include <string.h>

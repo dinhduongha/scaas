@@ -439,7 +439,7 @@ fn enc_multi_refuses_equal_keys() {
     }
 }
 
-// ---------------------------------------------------------------- op 13: the pool self-test (pqz-pool L0 Task 21)
+// ---------------------------------------------------------------- op 15: the pool self-test (pqz-pool L0 Task 21)
 // PQP-0051: pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
 // u8(p2_valid) ‖ u8(p2_invalid)), pool_kat = keccak256(P_mds(0, …, 15) ‖ P_p2(0, …, 15)); the pairs are
 // smartcontracts/vectors/pqz-pool/<set>/selftest.json's source rows, compiled in by build.rs.

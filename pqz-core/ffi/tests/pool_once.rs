@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Op 13's first calls at once (L0+L1 review cx L-5 = E-4): eight threads miss the empty cache together; the digest is
+//! Op 15's first calls at once (L0+L1 review cx L-5 = E-4): eight threads miss the empty cache together; the digest is
 //! computed once (`selftest::POOL_COMPUTES`), every caller gets it. A process of its own (an empty cache). UNAUDITED.
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Barrier};

@@ -22,7 +22,7 @@ namespace Nethermind.Pqz;
 /// precompile providers; at start-up (R3) checks that both registrations won, that .NET's ML-DSA is supported and
 /// gives the compiled-in known answers (review R4-C4, <see cref="MlDsaKat"/>), that the library's SHA-256 equals the
 /// reviewed one (review W-G), that <c>OP_SELFTEST</c> equals the compiled-in hash, that the library accepts the set's
-/// <c>R_REG</c> vector under <see cref="PqzSetIds"/>' ids and refuses it flipped (core-l0 CPZ-1, <see cref="SelfTest.Probe(SelfTest.Precompile)"/>), that op 13 answers
+/// <c>R_REG</c> vector under <see cref="PqzSetIds"/>' ids and refuses it flipped (core-l0 CPZ-1, <see cref="SelfTest.Probe(SelfTest.Precompile)"/>), that op 15 answers
 /// <see cref="PqzSetIds.PoolSelftest"/> and that the schedules' pool rows are the library's complete pool table or none
 /// (PQP-0051, <see cref="PqzChainSpecEngineParameters.CheckPool"/>), and that the schedule in force and
 /// every later one (from the block tree head on) carry only the library's proofSystemIds (review R4-C3, <see cref="PqzSetIds"/>), then logs

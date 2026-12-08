@@ -7,7 +7,7 @@ use std::panic::catch_unwind;
 use pqz_ffi::stmt::{Stmt, PQZL_SPLIT_ID};
 use pqz_ffi::{decode, pqzh, pqzl, NodeFault, PQZH_ID, PQZL_ID};
 
-/// op 13's answer (PQP-0051), for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0052): pqz-ffi's
+/// op 15's answer (PQP-0051), for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0052): pqz-ffi's
 /// `selftest::pool_digest`, the zero word at a set without a pool; a failing fixed computation is `Err(NodeFault)`
 /// (L0 review group 6), never a panic. It is also the start-up call: it builds the pool circuit cache
 /// (`pqz_ffi::pool::init`, owner 2026-12-07); a caller makes it once and checks its `Ok` before it serves a pool input

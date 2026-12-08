@@ -244,10 +244,11 @@ pub fn negatives(h: &Honest) -> Vec<(String, Vec<u8>, Option<Reject>)> {
     let mut v: Vec<(String, Vec<u8>, Option<Reject>)> = vec![
         ("op 0".into(), inp(0, st, pf), Some(Reject::Op)),
         // ops 8-12 and 14 are the pool's since pqz-pool L1 Task 22 (PQP-0050): a PQZ statement there fails the pool
-        // decoder's first check, the opTag of the op (was `Op` while op 8 was unknown); 13 and 15 stay unknown ops
+        // decoder's first check, the opTag of the op (was `Op` while op 8 was unknown); 13, 15 and 16 stay unknown ops
+        // to the decoder (op 15, the pool self-test, is pqz-ffi's exact input; 15 moved to 16 here, owner 2026-12-08)
         ("op 8".into(), inp(8, st, pf), Some(Reject::OpTag)),
         ("op 13".into(), inp(13, st, pf), Some(Reject::Op)),
-        ("op 15".into(), inp(15, st, pf), Some(Reject::Op)),
+        ("op 16".into(), inp(16, st, pf), Some(Reject::Op)),
         (
             "op 1 <-> op 7".into(),
             inp(

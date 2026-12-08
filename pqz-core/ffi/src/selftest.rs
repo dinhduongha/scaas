@@ -154,7 +154,8 @@ pub fn selftest() -> Result<Word, crate::NodeFault> {
     }
 }
 
-// ---------------------------------------------------------------- op 13: the pool self-test (PQP-0051; pqz-pool L0 Task 21)
+// ---------------------------------------------------------------- op 15: the pool self-test (PQP-0051; pqz-pool L0 Task 21)
+// (op 13 until the owner's numbering of 2026-12-08: the Merkle hash takes op 13; no byte of the digest holds the op)
 // `pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
 // u8(p2_valid) ‖ u8(p2_invalid))` (PQP-0051's order, controller call 123), `pool_kat = keccak256(P_mds(0, 1, …, 15) ‖
 // P_p2(0, 1, …, 15))` (16 `be8` words each). The pairs: per pool id the `RAGEQUIT-PUB` C0 statement and its proof,
@@ -283,7 +284,7 @@ pub static POOL_COMPUTES: std::sync::atomic::AtomicUsize = std::sync::atomic::At
 /// one computation at a time (L0+L1 review cx L-5 = E-4): callers that miss the cache together wait, then read it
 static POOL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// op 13's output (PQP-0051): the zero word at a set without a pool. Its inputs are fixed, so a failing computation is
+/// op 15's output (PQP-0051): the zero word at a set without a pool. Its inputs are fixed, so a failing computation is
 /// a node fault (`Err(NodeFault)`, never the caller's input and never a panic: a panic in it is caught, as op 6's
 /// [`selftest`], L0+L1 review cx R-3); only a success is cached, once per process, so a fault is retried by the next
 /// call (L0 review group 6: Codex R-9). The computation runs under a lock, the cache read again under it.
@@ -298,7 +299,7 @@ pub fn pool_digest() -> Result<Word, NodeFault> {
     }
     #[cfg(feature = "test-hooks")]
     POOL_COMPUTES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    // the pool circuit cache: the pool verifier's cached circuits, built here at the node's start (the plugin's op 13 probe), before any
+    // the pool circuit cache: the pool verifier's cached circuits, built here at the node's start (the plugin's op 15 probe), before any
     // priced call; not built = a node fault (the node does not start)
     crate::pool::init()?;
     match std::panic::catch_unwind(pool_report) {

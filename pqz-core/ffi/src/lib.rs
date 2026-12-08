@@ -125,7 +125,7 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
 
 /// Decode and verify one input of op 1..5, 7, 8..12 or 14: true only for a canonical input whose proof the id's
 /// verifier accepts; a pool statement (ops 8-12, 14) after the decoder's pre-checks (PQP-0050) goes to the one pool
-/// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 6 and op 13 (the self-tests)
+/// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 6 and op 15 (the self-tests)
 /// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
 pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
     let Ok(inp) = decode(input) else {
@@ -156,8 +156,9 @@ fn run(input: &[u8]) -> Outcome {
     match catch_unwind(|| {
         if input == [6, 0, 0, 0, 0] {
             selftest::selftest()
-        } else if input == [13, 0, 0, 0, 0] {
-            // the pool self-test (PQP-0051): exactly this input; any other op-13 input decodes to nothing (`…00`)
+        } else if input == [15, 0, 0, 0, 0] {
+            // the pool self-test (PQP-0051; op 15 since the owner's numbering of 2026-12-08, op 13 before): exactly this
+            // input; any other op-15 input decodes to nothing (`…00`), and so does op 13 until the Merkle hash is built
             selftest::pool_digest()
         } else {
             verify_input(input).map(|ok| if ok { VALID } else { INVALID })

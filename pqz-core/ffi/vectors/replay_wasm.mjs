@@ -203,7 +203,7 @@ for (const r of NEG) {
 fails += negFails;
 // the pool's rows (pqz-pool L1 Task 24, PQP-0119): every stored positive of the set's stmts.json valid through the wasm32
 // precompile and the off-chain entry, every forced row and negatives.json row (its input_bytes / input_sha3 checked)
-// refused by both, every cheat.json row (n2304-kmax4096) refused by both (L0+L1 review cx L-10), op 13's exact input
+// refused by both, every cheat.json row (n2304-kmax4096) refused by both (L0+L1 review cx L-10), op 15's exact input
 // answered by the C ABI pqz_precompile with status 0 and selftest.json's digest (cx L-8). The vector directory decides
 // whether the set has a pool (cx L-9): with stmts.json the module's pool table (pqz_pool_rows) must hold rows, without
 // it the table must be empty.
@@ -313,7 +313,7 @@ if (hasPool !== poolRows > 0) {
     }
   }
   const o = x.alloc(32);
-  const st = x.pqz_precompile(put(Uint8Array.from([13, 0, 0, 0, 0])), 5, o, 32);
+  const st = x.pqz_precompile(put(Uint8Array.from([15, 0, 0, 0, 0])), 5, o, 32);
   const word = "0x" + Buffer.from(new Uint8Array(x.memory.buffer, o, 32)).toString("hex");
   const digest = P("selftest.json").digest;
   if (st !== 0 || word !== digest) {

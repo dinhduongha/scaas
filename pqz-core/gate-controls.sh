@@ -73,15 +73,26 @@ ctl 1 "ffi/run.sh, the bench fails (part ffi/bench)" CTL_CARGO_FAIL=run sh $F ct
 # honest input file
 B=build/fuzz-ctl
 mkdir -p $B
-# the same stub under every target name that run.sh takes (pqz-pool L1 Task 25: pool_op8 ... pool_op14)
-POOL_TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op13 pool_op14"
+# the same stub under every target name that run.sh takes (pqz-pool L1 Task 25: one per pool op, 8 ... 12 and 14, and
+# the pool self-test's pool_op15, op 13 until the owner's numbering of 2026-12-08). With PQZ_FUZZ_OBSERVE (run.sh's
+# pool_op15_seed_digest replay) the stub reports what the real callback would: the input 0f00000000, two PQZ_FFI_OK
+# statuses and two copies of the design set's digest (CTL_NO_OBS=1: it exits 0 and reports nothing)
+POOL_TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15"
+D=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['digest'][2:])" ../smartcontracts/vectors/pqz-pool/n2304-kmax4096/selftest.json)
 for t in precompile $POOL_TARGETS; do
-    printf '#!/bin/sh\n[ "${CTL_FINDING:-0}" = 1 ] && echo "pqz-fuzz FINDING (%s): control" >&2\nexit ${CTL_FUZZ_RC:-0}\n' "$t" >$B/$t
+    cat >$B/$t <<EOF
+#!/bin/sh
+[ "\${CTL_FINDING:-0}" = 1 ] && echo "pqz-fuzz FINDING ($t): control" >&2
+[ -n "\${PQZ_FUZZ_OBSERVE:-}" ] && [ "\${CTL_NO_OBS:-0}" != 1 ] && echo "0f00000000 0 0 $D $D" >>"\$PQZ_FUZZ_OBSERVE"
+exit \${CTL_FUZZ_RC:-0}
+EOF
     chmod +x $B/$t
 done
+# seeds.py's stub: the honest input files and pool_op15's four-zero-byte seed
 cat >"$T/bin/python3" <<EOF
 #!/bin/sh
-case "\$*" in *seeds.py*) : > "$(pwd)/$B/honest.bin"; : > "$(pwd)/$B/pool_honest.bin"; exit 0 ;; esac
+case "\$*" in *seeds.py*) : > "$(pwd)/$B/honest.bin"; : > "$(pwd)/$B/pool_honest.bin"
+  mkdir -p "$(pwd)/$B/seeds/pool_op15" && printf '\\000\\000\\000\\000' > "$(pwd)/$B/seeds/pool_op15/vec-000"; exit 0 ;; esac
 exec $(command -v python3) "\$@"
 EOF
 chmod +x "$T/bin/python3"
@@ -93,6 +104,8 @@ for t in $POOL_TARGETS; do
     ctl 1 "fuzz/run.sh $t, a pqz-fuzz FINDING line" CTL_FINDING=1 sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
     ctl 1 "fuzz/run.sh $t, the fuzz binary exits 77" CTL_FUZZ_RC=77 sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
 done
+# pool_op15_seed_digest (pqz-pool Merkle hash plan Task 0): the same seed, the binary exits 0, no observation
+ctl 1 "fuzz/run.sh pool_op15, the replay's observation suppressed" CTL_NO_OBS=1 sh ${CTL_FUZZ:-fuzz/run.sh} pool_op15 1 ctl
 # pqz_kat.py: another writer's file passes as such, an unknown file still fails
 V=../smartcontracts/vectors/pqz
 echo '{}' >"$T/verdict.json"

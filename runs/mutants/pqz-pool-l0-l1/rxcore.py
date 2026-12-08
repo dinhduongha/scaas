@@ -46,11 +46,11 @@ MUTANTS = [
         "pool_seed_pinned",
     ),
     (
-        # cx R-3: op 13's panic not caught
+        # cx R-3: op 15's panic not caught (the pool self-test, op 13 before the owner's numbering of 2026-12-08)
         "rx-r3-no-catch",
         [(SELF, "    match std::panic::catch_unwind(pool_report) {", "    match Ok::<_, ()>(pool_report()) {")],
         FFI + " --test pool_fault",
-        "op13_panic_is_a_node_fault",
+        "op15_panic_is_a_node_fault",
     ),
     (
         # cx L-5: the cache not read again under the lock (every waiter computes)

@@ -920,7 +920,7 @@ def pool_selftest_file(name):
 
 
 def pool_selftest(name, f=None):
-    """op 13's answer at the set (PQP-0051; pqz-pool L0 Task 21): smartcontracts/vectors/pqz-pool/<set>/selftest.json's
+    """op 15's answer at the set (PQP-0051; pqz-pool L0 Task 21; op 13 until the owner's numbering of 2026-12-08): smartcontracts/vectors/pqz-pool/<set>/selftest.json's
     digest, written by pqz-pool-vectors proofs as selftest::pool_digest computes it (keccak256 of its preimage: pool_kat,
     the set's two pool ids, the four results); the zero word at a set without a pool. A set with a pool whose file has
     no digest yet, or whose preimage carries other pool ids (vectors of an older preset: regenerate them), is stale:
@@ -1152,7 +1152,7 @@ def sol_text(name):
             f"    bytes32 internal constant PQZH_POOL_ID_{m.upper()} = 0x{h.hex()};"
         )
     out.append(
-        "    /// the precompile's op 13 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/\n"
+        "    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/\n"
         "    /// selftest.json's digest; 0 at a set without a pool)\n"
         f"    bytes32 internal constant POOL_SELFTEST = 0x{pool_selftest(name).hex()};"
     )

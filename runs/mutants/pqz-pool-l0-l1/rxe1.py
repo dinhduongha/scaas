@@ -17,7 +17,7 @@ MUTANTS = [
         "pool_verifier_out_of_memory_is_a_fault",
     ),
     (
-        # cx R-4: op 13's framed input reserved infallibly (an abort under a refusing allocator)
+        # cx R-4: op 15 (op 13 before 2026-12-08)'s framed input reserved infallibly (an abort under a refusing allocator)
         "rx-r4-frame-infallible",
         [
             (

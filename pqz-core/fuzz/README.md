@@ -119,15 +119,19 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   own `proof_pqzl_split.json` rows (2 at every set; the init checks each is valid off-chain and refused by the
   precompile); its seeds: the honest inputs, the honest split inputs and `negative.json`'s `split_rows`.
   `run.sh offchain <seconds>`.
-- **Targets `pool_op8` … `pool_op14`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051; UNAUDITED): one per pool op,
+- **Targets `pool_op8` … `pool_op12`, `pool_op14` and `pool_op15`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
+  UNAUDITED; op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): one per pool op,
   `targets/pool_op<op>.c` (shared body `targets/pool_op.h`) fixes the op byte and feeds `u8(op) ‖ data` into the
   precompile entry twice; the `precompile` oracle checks it. The pool's honest inputs (`<build>/pool_honest.bin`): every
   stored positive of `smartcontracts/vectors/pqz-pool/<set>/stmts.json` (38 at `n2304-kmax4096`; none at a set without
   a pool, which the init checks against `HAS_POOL`), each checked valid through the precompile and off-chain at init;
-  op 13 answers `pqz_ffi::selftest::pool_digest()` for exactly `0d 00000000` and `…00` for every other input (the
-  oracle's `expect`, test `op13_expectation_exact`). Seeds (without the op byte): the op's positives, its `forced.json`
+  op 15 answers `pqz_ffi::selftest::pool_digest()` for exactly `0f 00000000` and `…00` for every other input (the
+  oracle's `expect`, test `op15_expectation_exact`). Seeds (without the op byte): the op's positives, its `forced.json`
   rows and the `negatives.json` rows whose rebuilt input (its `inputBytes` / `inputSha3` checked) has that op byte;
-  `pool_op13`: `00000000` and two neighbours. `run.sh pool_op<op> <seconds>`.
+  `pool_op15`: `00000000` and two neighbours. `run.sh pool_op<op> <seconds>`. `run.sh pool_op15` first replays the
+  four-zero-byte seed once at a set with a pool (`pool_op15_seed_digest`): the callback reports what it saw through
+  `PQZ_FUZZ_OBSERVE`, and the runner requires the input `0f00000000`, both statuses `PQZ_FFI_OK` and both words equal
+  to `selftest.json`'s non-zero digest; no observation fails.
 
 `regress/valid/` holds valid inputs from outside the vectors, which the oracle must know as honest. Today it holds one
 file, `fixture-disclose-receiver-rnd33`:

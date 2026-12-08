@@ -730,7 +730,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
                         "the self-test's invalid statement: not canonical, or accepted".into(),
                     );
                 }
-                // op 13's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
+                // op 15's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
                 self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
                 self_res.push(false);
                 for (valid, s) in [(true, &st), (false, &bad)] {
@@ -884,7 +884,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         "max-proof-len.json".into(),
         doc(head("max-proof-len"), vec![section("rows", &maxes)]),
     ));
-    // op 13's digest (PQP-0051, Task 21): pool_kat ‖ the two pool ids ‖ the four results, as selftest::pool_digest
+    // op 15's digest (PQP-0051, Task 21): pool_kat ‖ the two pool ids ‖ the four results, as selftest::pool_digest
     let results: [bool; 4] = self_res
         .try_into()
         .map_err(|_| "selftest: not one pair per pool id".to_string())?;

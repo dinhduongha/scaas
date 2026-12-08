@@ -1,5 +1,5 @@
 # Build context = the repository root; only what the package reads (allowlist): pqz-core/, the PQZ vectors and
-# pqz_kat.py (pqzh/xcheck/kat_stmt.py, stmt/xcheck.py), the pool vectors (ffi/build.rs: op 13's pairs, PQP-0051; L0+L1
+# pqz_kat.py (pqzh/xcheck/kat_stmt.py, stmt/xcheck.py), the pool vectors (ffi/build.rs: op 15's pairs, PQP-0051; L0+L1
 # review cx V-3), the PQZH EVM fixtures (the Ligero crate's evm_fixtures test)
 *
 !pqz-core

@@ -75,7 +75,7 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
     /// whose id is not a pool id, or another op's row with a pool id (review X-16); at a set without a pool, a pool row
     /// or <c>poolSelftestGas</c>; a schedule holding any pool row or <c>poolSelftestGas</c> without the complete row set
     /// (every library row and <c>poolSelftestGas</c>); a schedule later than one holding the complete set that does not
-    /// hold it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (op 13's gating).</summary>
+    /// hold it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (op 15's gating).</summary>
     public void CheckPool(ulong head, IReadOnlyCollection<PoolRow> library, string[] poolIds)
     {
         Validate();
@@ -154,19 +154,20 @@ public class PqzSchedule
     public required long MlDsa65Gas { get; init; }
     /// <summary>Optional (CTR-UA-0039 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
     public long? MlDsa87Gas { get; init; }
-    /// <summary>Optional (PQP-0051): op 13's fixed price under a schedule holding the complete pool row set
+    /// <summary>Optional (PQP-0051): op 15's fixed price under a schedule holding the complete pool row set
     /// (<see cref="PoolComplete"/>); the start-up check refuses it without that set.</summary>
     public long? PoolSelftestGas { get; init; }
 
-    /// <summary>The pool ops with rows (PQP-0051: op 13, the pool self-test, has none; it is priced by
-    /// <see cref="PoolSelftestGas"/>).</summary>
-    public static bool IsPoolOp(int op) => op is >= 8 and <= 14 and not OpPoolSelftest;
+    /// <summary>The pool proof ops with rows: exactly 8 .. 12 and 14, as <c>stmt</c>'s <c>is_pool_op</c> (PQP-0051: op 15,
+    /// the pool self-test, has none, it is priced by <see cref="PoolSelftestGas"/>; op 13 is the Merkle hash, owner
+    /// 2026-12-08).</summary>
+    public static bool IsPoolOp(int op) => op is 8 or 9 or 10 or 11 or 12 or 14;
 
-    /// <summary>PQP-0051's pool self-test op.</summary>
-    public const int OpPoolSelftest = 13;
+    /// <summary>PQP-0051's pool self-test op (op 13 until the owner's numbering of 2026-12-08).</summary>
+    public const int OpPoolSelftest = 15;
 
     /// <summary>Whether this schedule holds every row of the library's pool table and <see cref="PoolSelftestGas"/>
-    /// (set by <see cref="PqzChainSpecEngineParameters.CheckPool"/> at start-up; false until then): op 13 answers
+    /// (set by <see cref="PqzChainSpecEngineParameters.CheckPool"/> at start-up; false until then): op 15 answers
     /// only then, else <c>…00</c> at a miss's price.</summary>
     [JsonIgnore] public bool PoolComplete { get; internal set; }
 
@@ -182,7 +183,7 @@ public class PqzSchedule
         foreach (PqzRow r in Pqz)
         {
             if (r is null) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: null row");
-            if (r.Op is < 1 or > 255 || r.Op == 6 || r.Op == OpPoolSelftest) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: op {r.Op} (1..255, not 6 or 13)");
+            if (r.Op is < 1 or > 255 || r.Op == 6 || r.Op == OpPoolSelftest) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: op {r.Op} (1..255, not 6 or {OpPoolSelftest})");
             if (r.Id is null || r.Id.Length != 32) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: id must be 32 bytes");
             if (r.StmtLen <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: stmtLen {r.StmtLen}");
             if (r.Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: gas {r.Gas}");

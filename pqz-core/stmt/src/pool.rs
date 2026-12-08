@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The anonymity pool's statements (core section 7, PQP-0040, PQP-0041, PQP-0051). UNAUDITED.
 //!
-//! Ops 8-14, the four flag letters `A<0|1>C<0|1>L<0|1>U<0|1>` (association proof, `CREATOR`, auditor link, auditor
-//! copy; a letter an op does not vary on is 0, whatever the token's options), the 31 opTags
-//! `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-<flags>-V1")` (generated with the layouts by gen_set.py into the set's
-//! `rust/set.rs`, `POOL_OP_TAGS`), the statement lengths of section 7.7 (header 192 bytes; `π` 48; a digest 64; `be8`
-//! 8; an `N`-vector `8N`; a `v` 128) and the rows `(op, poolId, stmtLen)` the precompile's schedule is keyed by (PQP-0051).
+//! Ops 8-12 and 14 (op 15 is the pool self-test, pqz-ffi's; op 13 the Merkle hash; owner 2026-12-08), the four flag
+//! letters `A<0|1>C<0|1>L<0|1>U<0|1>` (association proof, `CREATOR`, auditor link, auditor copy; a letter an op does
+//! not vary on is 0, whatever the token's options), the 31 opTags `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-<flags>-V1")`
+//! (generated with the layouts by gen_set.py into the set's `rust/set.rs`, `POOL_OP_TAGS`), the statement lengths of
+//! section 7.7 (header 192 bytes; `π` 48; a digest 64; `be8` 8; an `N`-vector `8N`; a `v` 128) and the rows
+//! `(op, poolId, stmtLen)` the precompile's schedule is keyed by (PQP-0051).
 
 use crate::{set, Reject, Word};
 use alloc::string::String;
@@ -16,10 +17,10 @@ pub const OP_POOL_WITHDRAW: u8 = 9;
 pub const OP_POOL_WITHDRAW_HIDDEN: u8 = 10;
 pub const OP_POOL_NOTE_OUT: u8 = 11;
 pub const OP_POOL_RAGEQUIT: u8 = 12;
-pub const OP_POOL_SELFTEST: u8 = 13;
+pub const OP_POOL_SELFTEST: u8 = 15;
 pub const OP_POOL_LINK: u8 = 14;
 
-/// whether `op` carries a pool statement (8-12, 14; op 13, the pool self-test, has none)
+/// whether `op` carries a pool statement (8-12, 14; op 15, the pool self-test, has none, nor op 13, the Merkle hash)
 pub fn is_pool_op(op: u8) -> bool {
     matches!(op, 8..=12 | 14)
 }
@@ -887,7 +888,7 @@ mod tests {
             ],
             [8, 9, 10, 11, 12]
         );
-        assert_eq!((OP_POOL_SELFTEST, OP_POOL_LINK), (13, 14));
+        assert_eq!((OP_POOL_SELFTEST, OP_POOL_LINK), (15, 14));
     }
 
     /// core section 7.7 at this build's N

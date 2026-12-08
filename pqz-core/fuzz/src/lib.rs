@@ -10,8 +10,9 @@
 //!   `MAX_INPUT`;
 //! - the same input twice gives the same status and output;
 //! - the verdict: `…01` exactly for the unmodified honest inputs (the pool's stored positives among them), the
-//!   self-test hash for `06 00000000`, the pool self-test digest for `0d 00000000` (and for no other input; pqz-pool
-//!   L1 Task 25), `…00` for everything else (a modified input that verifies is a wrong accept or a malleable encoding);
+//!   self-test hash for `06 00000000`, the pool self-test digest for `0f 00000000` (and for no other input; pqz-pool
+//!   L1 Task 25; op 15 since the owner's numbering of 2026-12-08, op 13 before), `…00` for everything else (a
+//!   modified input that verifies is a wrong accept or a malleable encoding);
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
 //!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 341 MiB (the
@@ -52,7 +53,7 @@ static SELFTEST: OnceLock<Word> = OnceLock::new();
 /// `$PQZ_FUZZ_POOL` from seeds.py; empty at a set without a pool), kept apart from `HONEST` (whose indices the mutate and
 /// codec targets use)
 static POOL_HONEST: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
-/// op 13's answer (PQP-0051): `pqz_ffi::selftest::pool_digest()`, the zero word at a set without a pool
+/// op 15's answer (PQP-0051): `pqz_ffi::selftest::pool_digest()`, the zero word at a set without a pool
 static POOL_DIGEST: OnceLock<Word> = OnceLock::new();
 static TARGET: OnceLock<String> = OnceLock::new();
 #[cfg(feature = "pqzl-diff")]
@@ -93,12 +94,12 @@ fn is_honest(inp: &[u8]) -> bool {
             .is_some_and(|p| p.iter().any(|x| x == inp))
 }
 
-/// the precompile's expected answer on `inp` (module doc): op 6's hash for exactly `06 00000000`, op 13's digest for
-/// exactly `0d 00000000`, `…01` for an honest input, `…00` otherwise
+/// the precompile's expected answer on `inp` (module doc): op 6's hash for exactly `06 00000000`, op 15's digest for
+/// exactly `0f 00000000`, `…01` for an honest input, `…00` otherwise
 fn expect(inp: &[u8]) -> Word {
     if inp == [6, 0, 0, 0, 0] {
         *SELFTEST.get().unwrap()
-    } else if inp == [13, 0, 0, 0, 0] {
+    } else if inp == [15, 0, 0, 0, 0] {
         *POOL_DIGEST.get().unwrap()
     } else if is_honest(inp) {
         VALID
@@ -338,10 +339,10 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
         die("self-test status");
     }
     SELFTEST.set(st.1).ok();
-    // the pool (pqz-pool L1 Task 25): op 13's digest from the library's own computation, its honest inputs valid
+    // the pool (pqz-pool L1 Task 25): op 15's digest from the library's own computation, its honest inputs valid
     let pd = pqz_ffi::selftest::pool_digest().unwrap_or_else(|_| die("pool self-test: node fault"));
-    if call(&[13, 0, 0, 0, 0]) != (PQZ_FFI_OK, pd) {
-        die("op 13 does not answer the pool self-test digest");
+    if call(&[15, 0, 0, 0, 0]) != (PQZ_FFI_OK, pd) {
+        die("op 15 does not answer the pool self-test digest");
     }
     POOL_DIGEST.set(pd).ok();
     let path = std::env::var("PQZ_FUZZ_POOL").unwrap_or_else(|_| "pool_honest.bin".into());
@@ -415,7 +416,26 @@ pub unsafe extern "C" fn pqz_fuzz_check(
         std::slice::from_raw_parts(data, len)
     };
     let w = |p: *const u8| -> Word { std::slice::from_raw_parts(p, 32).try_into().unwrap() };
+    observe(inp, (rc1, w(out1)), (rc2, w(out2)));
     check(inp, (rc1, w(out1)), (rc2, w(out2)));
+}
+
+/// the runner's replay (run.sh's `pool_op15_seed_digest`, pqz-pool Merkle hash plan Task 0): with `PQZ_FUZZ_OBSERVE`
+/// naming a file, each call appends what the callback saw, `<input hex> <rc1> <rc2> <out1 hex> <out2 hex>`; unset (a
+/// campaign), nothing
+fn observe(inp: &[u8], a: (i32, Word), b: (i32, Word)) {
+    static PATH: OnceLock<Option<std::ffi::OsString>> = OnceLock::new();
+    let Some(path) = PATH.get_or_init(|| std::env::var_os("PQZ_FUZZ_OBSERVE")) else {
+        return;
+    };
+    use std::io::Write;
+    let line = format!("{} {} {} {} {}\n", hex(inp), a.0, b.0, hex(&a.1), hex(&b.1));
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut f| f.write_all(line.as_bytes()))
+        .unwrap_or_else(|e| die(&format!("PQZ_FUZZ_OBSERVE: {e}")));
 }
 
 /// `offchain` target (three-key spec K3-0004; `targets/offchain.c`): pqz-offchain's `verify_offchain` twice on the raw
@@ -697,36 +717,38 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
     arena_check();
 }
 
-/// pqz-pool L1 Task 25: the oracle's expectation on op 13 is the digest for exactly `0d 00000000` and nothing wider; a
+/// pqz-pool L1 Task 25: the oracle's expectation on op 15 (the pool self-test; op 13 until the owner's numbering of
+/// 2026-12-08) is the digest for exactly `0f 00000000` and nothing wider, and `…00` for the old probe `0d 00000000`; a
 /// wrong digest there is still a finding (`check` dies when the answer differs from `expect`)
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn op13_expectation_exact() {
+    fn op15_expectation_exact() {
         HONEST.set(Vec::new()).ok();
         SELFTEST.set([6; 32]).ok();
         let d = [0xd1; 32];
         POOL_DIGEST.set(d).ok();
-        assert_eq!(expect(&[13, 0, 0, 0, 0]), d);
+        assert_eq!(expect(&[15, 0, 0, 0, 0]), d);
         let mut wrong = d;
         wrong[31] ^= 1;
         assert_ne!(
-            expect(&[13, 0, 0, 0, 0]),
+            expect(&[15, 0, 0, 0, 0]),
             wrong,
             "a wrong digest is flagged"
         );
         assert_ne!(
-            expect(&[13, 0, 0, 0, 0]),
+            expect(&[15, 0, 0, 0, 0]),
             INVALID,
             "…00 for the exact input is flagged"
         );
         for x in [
-            &[13, 0, 0, 0, 0, 0][..],
-            &[13, 0, 0, 0, 1],
-            &[13, 0, 0, 0],
-            &[6, 0, 0, 0, 0, 13],
+            &[15, 0, 0, 0, 0, 0][..],
+            &[15, 0, 0, 0, 1],
+            &[15, 0, 0, 0],
+            &[6, 0, 0, 0, 0, 15],
+            &[13, 0, 0, 0, 0],
         ] {
             assert_eq!(expect(x), INVALID, "{x:?}");
         }

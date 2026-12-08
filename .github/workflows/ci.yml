@@ -50,7 +50,7 @@
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
 #                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; cargo test --release (stmt, pqzh/ligero, ffi; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first);
-#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op14
+#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15
 #                  run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
@@ -1074,9 +1074,9 @@ jobs:
         run: |
           sed -i 's/--offline //' fuzz/build.sh
           fuzz/build.sh
-          # the pool targets pool_op8 .. pool_op14 run in gate.sh's fuzz step (pqz-gate.yml, the four sets; controller call 36)
+          # the pool targets pool_op8 .. pool_op12, pool_op14 and pool_op15 run in gate.sh's fuzz step (pqz-gate.yml, the four sets; controller call 36)
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
-          # the oracle's unit tests (op13_expectation_exact: op 13's digest for exactly 0d 00000000)
+          # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)
           (cd fuzz && cargo test --release)
 
   scaas-ct:

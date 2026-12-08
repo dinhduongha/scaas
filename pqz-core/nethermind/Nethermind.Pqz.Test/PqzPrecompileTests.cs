@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Nethermind.Core;
 using Nethermind.Serialization.Json;
@@ -384,48 +385,95 @@ public class PqzPrecompileTests
         Assert.That(outp.Result, Does.Contain("word " + new string('0', 64)));
     }
 
-    // ---- PQP-0051 (pqz-pool L1 Task 27): op 13, the pool self-test ----
+    // ---- PQP-0051 (pqz-pool L1 Task 27): op 15, the pool self-test (op 13 until the owner's numbering of 2026-12-08:
+    // the Merkle hash takes op 13, the self-test op 15) ----
 
+    private static readonly byte[] Op15 = [15, 0, 0, 0, 0];
+    /// <summary>the self-test's input before 2026-12-08: no longer the self-test, a miss until op 13 is built</summary>
     private static readonly byte[] Op13 = [13, 0, 0, 0, 0];
 
-    /// <summary>A schedule without the complete pool row set: op 13 answers <c>…00</c>, a successful call, at a miss's
-    /// price (D6: <c>MinGas + 3·⌈len/32⌉</c>), without calling the library.</summary>
+    /// <summary>A schedule without the complete pool row set: op 15 answers <c>…00</c>, a successful call, at a miss's
+    /// price (D6: <c>MinGas + 3·⌈len/32⌉</c>), without calling the library; the old probe op 13 alike.</summary>
     [Test]
-    public void Op13_zero_with_incomplete_schedule()
+    public void Op15_zero_with_incomplete_schedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
         p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
         PqzSchedule s = p.Schedules[0];
         Assert.That(s.PoolComplete, Is.False);
         long before = PqzPrecompile.FfiCalls;
-        foreach (byte[] i in new byte[][] { Op13, [13, 0, 0, 0, 1] })
+        foreach (byte[] i in new byte[][] { Op15, [15, 0, 0, 0, 1], Op13 })
         {
             Result<byte[]> r = PqzPrecompile.Run(i, s);
-            Assert.That(r.IsSuccess, Is.True, "op 13 never fails");
+            Assert.That(r.IsSuccess, Is.True, "op 15 never fails");
             Assert.That(r.Data, Is.EqualTo(Zero));
             Assert.That(PqzPrecompile.Gas(i, s), Is.EqualTo((ulong)(s.MinGas + 3 * ((i.Length + 31) / 32))), "a miss's price");
         }
-        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "no FFI call for op 13 without the pool rows");
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "no FFI call for op 15 without the pool rows");
     }
 
-    /// <summary>A schedule with the complete pool row set: op 13 costs exactly <c>poolSelftestGas</c> (op 6's fixed
-    /// form), the exact input and a wrong one alike; the exact input answers the set's digest, the wrong one <c>…00</c>.</summary>
+    /// <summary>A schedule with the complete pool row set: op 15 costs exactly <c>poolSelftestGas</c> (op 6's fixed
+    /// form), the exact input and a wrong one alike; the exact input answers the set's digest, the wrong one <c>…00</c>.
+    /// The old probe <c>0d 00000000</c> is a miss there: <c>MinGas + 3</c>, <c>…00</c>, no native call.</summary>
     [Test]
-    public void Op13_digest_with_complete_schedule()
+    public void Op15_digest_with_complete_schedule()
     {
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
         p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
         PqzSchedule s = p.Schedules[0];
         Assert.That(s.PoolComplete);
-        Assert.That(PqzPrecompile.Gas(Op13, s), Is.EqualTo(123_456UL));
-        Assert.That(PqzPrecompile.Gas([13, 0, 0, 0, 1], s), Is.EqualTo(123_456UL));
-        Assert.That(Show(PqzPrecompile.Run(Op13, s)), Is.EqualTo(PqzSetIds.PoolSelftest));
-        Assert.That(PqzPrecompile.Run([13, 0, 0, 0, 1], s).Data, Is.EqualTo(Zero));
+        Assert.That(PqzPrecompile.Gas(Op15, s), Is.EqualTo(123_456UL));
+        Assert.That(PqzPrecompile.Gas([15, 0, 0, 0, 1], s), Is.EqualTo(123_456UL));
+        Assert.That(Show(PqzPrecompile.Run(Op15, s)), Is.EqualTo(PqzSetIds.PoolSelftest));
+        Assert.That(PqzPrecompile.Run([15, 0, 0, 0, 1], s).Data, Is.EqualTo(Zero));
+        Assert.That(PqzPrecompile.Gas(Op13, s), Is.EqualTo((ulong)(s.MinGas + 3)), "op 13: a miss's price");
+        long before = PqzPrecompile.FfiCalls;
+        Result<byte[]> r13 = PqzPrecompile.Run(Op13, s);
+        Assert.That(r13.IsSuccess && r13.Data!.AsSpan().SequenceEqual(Zero), "op 13: …00");
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "op 13: no native call");
     }
 
-    /// <summary>The start-up probe of op 13 (<see cref="SelfTest.PoolProbe"/>, inside <see cref="SelfTest.CheckLibrary"/>):
-    /// a library whose op 13 answers another digest is refused; the library itself passes.</summary>
+    /// <summary>An ordinary (non-pool id) row naming the self-test's op, 15, is refused at start-up, as op 6's: the
+    /// self-test is priced by <c>poolSelftestGas</c>, never by a row.</summary>
+    [Test]
+    public void Ordinary_row_naming_selftest_op_refused()
+    {
+        Assert.DoesNotThrow(() => SpecTests.Params(SpecTests.Schedule(1)).Validate(), "control: the schedule without the row");
+        JsonObject s = SpecTests.Schedule(1);
+        s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 15, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
+        Exception? e = Assert.Catch<Exception>(() => SpecTests.Params(s).Validate());
+        Assert.That(e!.ToString(), Does.Contain("op 15 (1..255, not 6 or 15)"));
+    }
+
+    /// <summary>The plugin's pool proof rows are exactly ops 8 to 12 and 14 (<c>stmt</c>'s <c>is_pool_op</c>), never
+    /// "8 to 14 but the self-test": under an otherwise complete schedule an extra row at op 13 or op 15 with a legitimate
+    /// pool id is refused at start-up and never counted as a pool row; op 14's rows count.</summary>
+    [Test]
+    public void Pool_proof_rows_are_exactly_8_to_12_and_14()
+    {
+        for (int op = 0; op < 256; op++)
+            Assert.That(PqzSchedule.IsPoolOp(op), Is.EqualTo(op is (>= 8 and <= 12) or 14), $"IsPoolOp({op})");
+        if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+        PoolRow[] lib = PqzNative.PoolRows();
+        Assert.That(lib.Select(r => r.Op).Distinct().OrderBy(o => o), Is.EqualTo(new[] { 8, 9, 10, 11, 12, 14 }), "the library's pool ops");
+        PqzChainSpecEngineParameters ok = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1)));
+        Assert.DoesNotThrow(() => ok.CheckPool(1, lib, SpecTests.PoolIds), "control: the complete schedule");
+        Assert.That(ok.Schedules[0].PoolComplete);
+        int at14 = Array.FindIndex(lib, r => r.Op == 14);
+        Exception? e = Assert.Throws<ArgumentException>(() => SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), skip: at14)).CheckPool(1, lib, SpecTests.PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"), "an op 14 row is counted");
+        foreach (int op in new[] { 13, 15 })
+            foreach (string id in SpecTests.PoolIds)
+            {
+                JsonObject s = SpecTests.WithPool(SpecTests.Schedule(1));
+                s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = op, ["id"] = "0x" + id, ["stmtLen"] = lib[0].StmtLen, ["gas"] = 2_000_000 });
+                Assert.Catch<Exception>(() => SpecTests.Params(s).CheckPool(1, lib, SpecTests.PoolIds), $"an op {op} row under pool id {id[..8]}");
+            }
+    }
+
+    /// <summary>The start-up probe of op 15 (<see cref="SelfTest.PoolProbe"/>, inside <see cref="SelfTest.CheckLibrary"/>):
+    /// a library whose op 15 answers another digest is refused; the library itself passes.</summary>
     [Test]
     public void Pool_selftest_mismatch_refused()
     {
@@ -434,13 +482,47 @@ public class PqzPrecompileTests
         SelfTest.Precompile wrong = (i, o) =>
         {
             int st = PqzNative.Call(i, o);
-            if (i.Length > 0 && i[0] == 13) o[31] ^= 1;
+            if (i.Length > 0 && i[0] == 15) o[31] ^= 1;
             return st;
         };
         Exception? e = Assert.Throws<InvalidOperationException>(() => SelfTest.PoolProbe(wrong));
-        Assert.That(e!.Message, Does.StartWith("op 13 (the pool self-test)"));
+        Assert.That(e!.Message, Does.StartWith("op 15 (the pool self-test)"));
         string own = SelfTest.LibrarySha256();
         Assert.Throws<InvalidOperationException>(() => SelfTest.CheckLibrary(wrong, own), "CheckLibrary runs the probe");
     }
 }
 
+/// <summary>The calibration's selection (owner 2026-12-08): <c>--ops 15 --dry</c> alone enters the pool dry run, the
+/// production entry <c>Cal.Exec</c> on the set's library, its main corpus and its pool corpus (<c>corpus.py --pool</c>,
+/// beside the main corpus or <c>PQZ_POOL_CORPUS</c>). The start-up probe runs before the selection, so its success
+/// alone proves nothing: the test requires the pool dry run's op 15 line, a positive row count and no wrong answer.</summary>
+public class CalibrateTests
+{
+    [Test]
+    public void Calibrate_singleton_15_runs_pool_dry()
+    {
+        if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+        string pool = Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS")
+            ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl");
+        string ceil = Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json");
+        string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
+        try
+        {
+            string fresh = Path.Combine(tmp, "fresh.jsonl");
+            File.WriteAllText(fresh, "");
+            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--ops", "15", "--dry", "--label", "dry", "--pool", pool, "--ceilings", ceil]);
+            string log = File.ReadAllText(Path.Combine(tmp, "dry.txt"));
+            TestContext.Progress.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.StartsWith("op 15") || l.StartsWith("pool dry") || l.StartsWith("WRONG"))));
+            Assert.That(log, Does.Contain("op 15: the set's digest"), "the pool dry run's op 15 line");
+            Match m = Regex.Match(log, @"pool dry: (\d+) rows, (\d+) corpus inputs, wrong answers (\d+)");
+            Assert.That(m.Success, "the pool dry run's summary");
+            Assert.That(int.Parse(m.Groups[1].Value), Is.GreaterThan(0), "pool rows");
+            Assert.That(int.Parse(m.Groups[3].Value), Is.EqualTo(0), "wrong answers");
+            Assert.That(rc, Is.EqualTo(0));
+        }
+        finally
+        {
+            Directory.Delete(tmp, true);
+        }
+    }
+}

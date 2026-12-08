@@ -1174,8 +1174,8 @@ pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
 
 /// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12 and 14 as
 /// `pool::decode_pool`, PQP-0050: the opTag of the op, a pool id of this set, the variant's length, every word canonical),
-/// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 13, the pool's, is pqz-ffi's: exactly
-/// `0d 00000000`, refused here as an unknown op).
+/// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 15, the pool's, is pqz-ffi's: exactly
+/// `0f 00000000`, refused here as an unknown op).
 pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     if b.len() < 5 || b.len() > MAX_INPUT {
         return Err(Reject::Input);

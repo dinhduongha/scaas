@@ -10,7 +10,7 @@ C = (
 T_ID = C + " --test ffi pool_pairs_checked_by_id"
 T_OOM = C + " --test pool_oom pool_digest_fault_not_cached"
 
-# L0 review group 6: op 13 tests each matrix once, under its slot's id; a fault is NodeFault, only a success cached
+# L0 review group 6: op 15 (op 13 before 2026-12-08) tests each matrix once, under its slot's id; a fault is NodeFault, only a success cached
 # (Codex R-9, R-10, E-1)
 MUTANTS = [
     (

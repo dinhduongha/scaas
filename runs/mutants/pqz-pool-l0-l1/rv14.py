@@ -8,7 +8,7 @@ T = (
     " --test ffi pool_selftest_paths_and_hex_refused"
 )
 
-# L0 review group 14 and Fable V-6: op 13's loader reads only its matrix's regular proof file, strict hex (Codex E-9)
+# L0 review group 14 and Fable V-6: op 15 (op 13 before 2026-12-08)'s loader reads only its matrix's regular proof file, strict hex (Codex E-9)
 MUTANTS = [
     (
         "rv14-any-proof-name",

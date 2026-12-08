@@ -1409,7 +1409,7 @@ fn try_verify_with(
     p: &Params,
     cached: bool,
 ) -> Result<bool, Oom> {
-    // the PQZH verifier's test hook, here too: pqz-ffi's op 13 under a panic (L0+L1 review cx R-3)
+    // the PQZH verifier's test hook, here too: pqz-ffi's op 15 under a panic (L0+L1 review cx R-3)
     #[cfg(feature = "test-hooks")]
     if crate::ligero::TEST_PANIC.load(std::sync::atomic::Ordering::Relaxed) {
         panic!("pqzh-ligero test hook TEST_PANIC (pool)");

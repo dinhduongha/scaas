@@ -20,7 +20,7 @@ pub struct Tr {
 pub enum Seed {
     /// `SCAAS-PQZH-LIGERO-V1`: ops 1-7
     Pqzh,
-    /// `SCAAS-PQZH-POOL-LIGERO-V1`: the pool's ops 8-14
+    /// `SCAAS-PQZH-POOL-LIGERO-V1`: the pool's proof ops 8-12 and 14
     Pool,
 }
 

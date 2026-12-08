@@ -1,21 +1,14 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The pool L0 / L1 mutants of task 27 (runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory)."""
 
+from _common import run_tests
+
 SPEC = "pqz-core/nethermind/Nethermind.Pqz/PqzChainSpecEngineParameters.cs"
 PRE = "pqz-core/nethermind/Nethermind.Pqz/PqzPrecompile.cs"
 
 
-def run_tests(name):
-    """the plugin's suite (run-tests.sh, the pinned SDK image) filtered to one test; exit 0 only on the suite's rc=0;
-    the failed tests' lines are printed, so the kill names the test"""
-    return (
-        f"out=$(CAPPED_MEM=3G PQZ_TEST_FILTER='Name~{name}' ${{CAPPED:-scripts/capped}} pqz-core/nethermind/run-tests.sh);"
-        ' echo "$out"; L=$(ls -t pqz-core/nethermind/runs/*-test-filtered.txt | head -n 1);'
-        ' grep -h "^  Failed \\\\|^Failed " "$L" | head -n 5; rm -f "$L"; echo "$out" | grep -qx "rc=0"'
-    )
-
-
-# L1 Task 27 (PQP-51): the plugin's pool rows, op 13's gating and price
+# L1 Task 27 (PQP-51): the plugin's pool rows, the pool self-test's gating and price (op 15 since the owner's numbering
+# of 2026-12-08; the run records of earlier commits keep the names pl-op13-*)
 MUTANTS = [
     (
         "pl-later-not-checked",
@@ -30,7 +23,7 @@ MUTANTS = [
         "Later_schedule_dropping_pool_rows_refused",
     ),
     (
-        "pl-op13-always",
+        "pl-op15-always",
         [
             (
                 PRE,
@@ -38,11 +31,11 @@ MUTANTS = [
                 "(input[0] == 6 || input[0] == PqzSchedule.OpPoolSelftest);",
             )
         ],
-        run_tests("Op13_zero_with_incomplete_schedule"),
-        "Op13_zero_with_incomplete_schedule",
+        run_tests("Op15_zero_with_incomplete_schedule"),
+        "Op15_zero_with_incomplete_schedule",
     ),
     (
-        "pl-op13-miss-price",
+        "pl-op15-miss-price",
         [
             (
                 PRE,
@@ -50,7 +43,7 @@ MUTANTS = [
                 "input[0] == PqzSchedule.OpPoolSelftest) return (ulong)(s.PoolSelftestGas ?? 0);",
             )
         ],
-        run_tests("Op13_zero_with_incomplete_schedule"),
-        "Op13_zero_with_incomplete_schedule",
+        run_tests("Op15_zero_with_incomplete_schedule"),
+        "Op15_zero_with_incomplete_schedule",
     ),
 ]

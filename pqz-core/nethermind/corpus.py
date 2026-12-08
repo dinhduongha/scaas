@@ -10,7 +10,8 @@ the main corpus (whose consumers build their schedule from its honest rows and h
 line as below, id = the pool id (0x hex), form = "<relation> <flags> <matrix>", and dearest (item 12's dearest variant
 of its op and matrix): honest = stmts.json's proved rows (expect "1"); negative = negatives.json's rows through their
 edits, each checked against its inputBytes / inputSha3; forced = forced.json; cheat = cheat.json (where present); the
-three expect "0"; selftest = op 13's input 0d 00000000 and selftest.json's digest.
+three expect "0"; selftest = op 15's input 0f 00000000 (the pool self-test; op 13 until the owner's numbering of
+2026-12-08) and selftest.json's digest.
 
 PQZ_SET: the set (default n2304-kmax4096, pqz-ffi's default build, the library the node loads; plan 5h Task 8d), its
 vectors smartcontracts/vectors/pqz/<set>/ (n2048-kmax1024: smartcontracts/vectors/pqz/).
@@ -116,7 +117,7 @@ def pool_main(out):
                 K.precompile_input(r["op"], st, h(load(r["proofFile"])["proof"])),
                 "0",
             )
-    add("selftest", "POOL_SELFTEST", "-", "POOL-SELFTEST", bytes([13, 0, 0, 0, 0]), load("selftest.json")["digest"][2:])
+    add("selftest", "POOL_SELFTEST", "-", "POOL-SELFTEST", bytes([15, 0, 0, 0, 0]), load("selftest.json")["digest"][2:])
     with open(out, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")

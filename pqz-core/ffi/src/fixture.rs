@@ -416,7 +416,7 @@ pub fn digest_lines(id: &Word, wasm_view: bool) -> String {
     s
 }
 
-/// The pool length table's line (pqz-pool L1 Task 24): its row count and keccak256, and op 13's answer (`pool_digest`,
+/// The pool length table's line (pqz-pool L1 Task 24): its row count and keccak256, and op 15's answer (`pool_digest`,
 /// zero without a pool; L0+L1 review cx V-6), native = wasm32 (run.sh's digest diff)
 pub fn pool_rows_line() -> String {
     let b = crate::pool_rows_bytes();

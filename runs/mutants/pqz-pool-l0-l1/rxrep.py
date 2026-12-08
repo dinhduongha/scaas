@@ -16,7 +16,7 @@ REPLAY = (
 )
 
 MUTANTS = [
-    # cx L-8: op 13's word one bit off (status 0 still): the old `precompile_v === 2` passed it
+    # cx L-8: op 15 (op 13 before 2026-12-08)'s word one bit off (status 0 still): the old `precompile_v === 2` passed it
     (
         "rx-l8-digest-bit",
         [

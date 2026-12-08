@@ -53,15 +53,17 @@ MUTANTS = [
         "op7_under_each_pool_id",
     ),
     (
-        "pc-op13-prefix-only",
+        # the pool self-test's exact input matched as a prefix (op 15 since the owner's numbering of 2026-12-08; the run
+        # records of earlier commits keep the name pc-op13-prefix-only)
+        "pc-op15-prefix-only",
         [
             (
                 FFI,
-                "        } else if input == [13, 0, 0, 0, 0] {",
-                "        } else if input.starts_with(&[13, 0, 0, 0, 0]) {",
+                "        } else if input == [15, 0, 0, 0, 0] {",
+                "        } else if input.starts_with(&[15, 0, 0, 0, 0]) {",
             )
         ],
-        T22 + " selftest_exact_input",
-        "selftest_exact_input",
+        T22 + " selftest_moved_to_op15",
+        "selftest_moved_to_op15",
     ),
 ]

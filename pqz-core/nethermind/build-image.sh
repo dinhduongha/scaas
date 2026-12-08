@@ -41,7 +41,7 @@ echo "set $SET"
 CTX=
 if [ -n "${FFI_REV:-}" ]; then
     rm -rf bin/ffi-src && mkdir -p bin/ffi-src
-    # op 13's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
+    # op 15's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
     # before the pool (L0 review V-1)
     POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- smartcontracts/vectors/pqz-pool |
         grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)

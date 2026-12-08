@@ -58,7 +58,7 @@ COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
 # the self-test's compiled-in REGISTER proofs (ffi/build.rs): every set's proof_<sys>.json (the context's allowlist,
 # Dockerfile.dockerignore; n2048-kmax1024's at the top of smartcontracts/vectors/pqz/)
 COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
-# op 13's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its two RAGEQUIT-PUB proofs (L0 review V-1)
+# op 15's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its two RAGEQUIT-PUB proofs (L0 review V-1)
 COPY --from=ffisrc /smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
 
 FROM rust AS ffi

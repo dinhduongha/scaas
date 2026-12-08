@@ -76,7 +76,7 @@ library PqzSet {
     bytes32 internal constant PQZH_POOL_ID_MDS = 0x0000000000000000000000000000000000000000000000000000000000000000;
     /// the pool id of hashMatrix p2: none at this set
     bytes32 internal constant PQZH_POOL_ID_P2 = 0x0000000000000000000000000000000000000000000000000000000000000000;
-    /// the precompile's op 13 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
+    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
     /// selftest.json's digest; 0 at a set without a pool)
     bytes32 internal constant POOL_SELFTEST = 0x0000000000000000000000000000000000000000000000000000000000000000;
     /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS (19,116 zero bytes: a new account's `acc`, P46)

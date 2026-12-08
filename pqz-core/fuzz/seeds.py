@@ -9,7 +9,7 @@ the first 16 being PQZL then PQZH in FORMS order), then the op 7 R_TXM rows (P6-
 proof_pqzh.json's 8 (every built (id, M, auditorOn), statements from statement_transfer_multi.json), then the op 7
 disclosures of both ids (R0-1, statement_transfer_multi.json `disclosures`), then the files of
 regress/valid/ (valid inputs from outside the vectors, see README.md). <out>/seeds/precompile/: those inputs, the
-self-test inputs (op 6, op 13) and every row of negative.json's rows (input rebuilt by pqz_kat.py's apply_edits); the split transfer
+self-test inputs (op 6, op 15) and every row of negative.json's rows (input rebuilt by pqz_kat.py's apply_edits); the split transfer
 (three-key spec K3-0004, PQZL_SPLIT_ID, which the precompile never serves) goes to the target offchain only:
 <out>/honest_split.bin, proof_pqzl_split.json's honest inputs (the set's own file, at every set), and
 <out>/seeds/offchain/: the honest inputs, the honest split inputs and negative.json's split_rows; seeds/mutate/,
@@ -17,11 +17,11 @@ seeds/codec/: one empty edit script per honest input and mode / codec and select
 
 The pool (pqz-pool L1 Task 25; smartcontracts/vectors/pqz-pool/<set>/, absent at a set without a pool):
 <out>/pool_honest.bin, every stored positive of stmts.json (op, stmt, its proof file's proof) as be32(len) || input
-records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..14, without the op byte (the target adds it): the
-op's positives, its forced.json rows and every negatives.json row whose input (rebuilt from its edits, its inputBytes
-and inputSha3 checked) has that op byte; pool_op13: the exact input `00000000` and two neighbours, at every set;
-seeds/offchain/pool-*: every one of those pool inputs; seeds/precompile/pool-*: the rows whose op byte is outside
-8 ... 14 (L0+L1 review cx L-11).
+records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..12, 14 and 15, without the op byte (the target adds
+it): the op's positives, its forced.json rows and every negatives.json row whose input (rebuilt from its edits, its
+inputBytes and inputSha3 checked) has that op byte; pool_op15 (the pool self-test, op 13 until the owner's numbering of
+2026-12-08): the exact input `00000000` and two neighbours, at every set; seeds/offchain/pool-*: every one of those
+pool inputs; seeds/precompile/pool-*: the rows whose op byte is none of those keys (L0+L1 review cx L-11).
 """
 
 import hashlib
@@ -99,7 +99,7 @@ sneg = [
 ]
 d = os.path.join(out, "seeds", "precompile")
 os.makedirs(d, exist_ok=True)
-for i, b in enumerate(honest + [bytes([6, 0, 0, 0, 0]), bytes([13, 0, 0, 0, 0])] + neg):
+for i, b in enumerate(honest + [bytes([6, 0, 0, 0, 0]), bytes([15, 0, 0, 0, 0])] + neg):
     with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
         f.write(b)
 d = os.path.join(out, "seeds", "offchain")
@@ -133,7 +133,7 @@ def pin(op, s, p):
     return bytes([op]) + len(s).to_bytes(4, "big") + s + p
 
 
-ppos, pall, pseeds = [], [], {op: [] for op in range(8, 15)}
+ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15)}
 if os.path.exists(os.path.join(PD, "stmts.json")):
     pos = {}
     for r in pool_json("stmts.json")["rows"]:
@@ -171,9 +171,10 @@ if os.path.exists(os.path.join(PD, "stmts.json")):
     for b in pall:
         if b[0] in pseeds:
             pseeds[b[0]].append(b[1:])
-# op 13's exact input and two neighbours at every set: without a pool op 13 is a miss (L0+L1 review cx L-11)
-pseeds[13] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
-# every pool input to the off-chain entry, and a row whose op edit leaves 8 ... 14 to the precompile target (cx L-11)
+# op 15's exact input and two neighbours at every set: without a pool op 15 is a miss (L0+L1 review cx L-11)
+pseeds[15] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
+# every pool input to the off-chain entry, and a row whose op edit leaves the dedicated keys to the precompile target
+# (cx L-11)
 for t, seeds in (("offchain", pall), ("precompile", [b for b in pall if b[0] not in pseeds])):
     for i, b in enumerate(seeds):
         with open(os.path.join(out, "seeds", t, f"pool-{i:03}"), "wb") as f:

@@ -46,13 +46,13 @@ MUTANTS = [
     ),
 ]
 
-# the pool verify's readiness check dropped: a pool input before op 13 verifies (at the cost of a first build)
+# the pool verify's readiness check dropped: a pool input before op 15 (the pool self-test) verifies (at the cost of a first build)
 MUTANTS.append(
     (
         "circuit-cache-no-ready-check",
         [("pqz-core/ffi/src/pool.rs", "    if !ready() {\n        return Err(NodeFault);", "    if false {\n        return Err(NodeFault);")],
         T.replace("--test pool_circuit_cache", "--test pool_init"),
-        "a pool input before op 13",
+        "a pool input before op 15",
     )
 )
 

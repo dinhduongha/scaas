@@ -113,3 +113,11 @@ TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 TGS = "pqz-core/params/sets/test_gen_set.py"
 TGS_RUN = "python3 -I pqz-core/params/sets/test_gen_set.py"
 TJS = "cd clients/clientkeys && node --test test/pqz-pool.test.js"
+
+
+def run_tests(name):
+    """the plugin's suite (pqz-core/nethermind/run-tests.sh, the pinned SDK image) filtered to one test, run directly:
+    its exit status is dotnet test's (a build failure included; 1 when the filter ran no test) and it prints the failed
+    tests' lines of its own log, so the kill names the test (pqz-pool Merkle hash plan Task 0: the helper of list 27
+    read the newest *-test-filtered.txt, another run's log once PQZ_SET is exported); the design set's artifacts"""
+    return f"CAPPED_MEM=3G PQZ_TEST_FILTER='Name~{name}' ${{CAPPED:-scripts/capped}} pqz-core/nethermind/run-tests.sh"

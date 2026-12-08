@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `verify_offchain` on the anonymity pool (pqz-pool L1 Task 23; PQP-0050, PQP-0052): the pool ids are not OFFCHAIN-only, so
 //! every pool input gets the precompile's answer (the one dispatch, `pqz_ffi::pool::verify`, after the one decode);
-//! `pool_selftest_digest` is op 13's answer for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0051).
+//! `pool_selftest_digest` is op 15's answer (op 13 until the owner's numbering of 2026-12-08) for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0051).
 //! Mutants `POOL_TASK=23`. UNAUDITED.
 use pqz_ffi::stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
 use pqz_ffi::stmt::{self as st, PQZL_SPLIT_ID};
@@ -62,7 +62,7 @@ fn positives() -> Vec<Pos> {
 }
 
 /// Task 22's inputs: every stored positive, each under every other op byte and every other id, the pre-check
-/// negatives, the forced rows, op 13's inputs and every negatives.json row
+/// negatives, the forced rows, op 15's inputs (and op 13's former one) and every negatives.json row
 fn inputs() -> Vec<(String, Vec<u8>)> {
     let ps = positives();
     let mut v = Vec::new();
@@ -110,9 +110,10 @@ fn inputs() -> Vec<(String, Vec<u8>)> {
         ));
     }
     for inp in [
-        &[13, 0, 0, 0, 0][..],
-        &[13, 0, 0, 0, 1],
-        &[13, 0, 0, 0, 0, 0],
+        &[15, 0, 0, 0, 0][..],
+        &[15, 0, 0, 0, 1],
+        &[15, 0, 0, 0, 0, 0],
+        &[13, 0, 0, 0, 0],
     ] {
         v.push((format!("{inp:?}"), inp.to_vec()));
     }
@@ -167,13 +168,21 @@ fn same_answers_as_precompile() {
     assert_eq!(ops.into_iter().collect::<Vec<_>>(), [8, 9, 10, 11, 12, 14]);
 }
 
+/// op 15 (owner 2026-12-08: the self-test moved from op 13): `pool_selftest_digest()` is the native word for
+/// `0f00000000`, the fixture digest at a pool set and the zero word without a pool; `0d00000000` answers the zero word;
+/// the off-chain entry answers `Ok(false)` for both probes
 #[test]
 fn selftest_digest_exposed() {
     let d = pool_selftest_digest().expect("the pool self-test");
-    assert_eq!(precompile(&[13, 0, 0, 0, 0]), Ok(d));
+    assert_eq!(precompile(&[15, 0, 0, 0, 0]), Ok(d));
     if HAS_POOL {
         assert_eq!(d.to_vec(), unhex(&json("selftest.json")["digest"]));
+        assert_ne!(d, [0; 32]);
     } else {
         assert_eq!(d, [0; 32]);
+    }
+    assert_eq!(precompile(&[13, 0, 0, 0, 0]), Ok([0; 32]));
+    for probe in [[15u8, 0, 0, 0, 0], [13, 0, 0, 0, 0]] {
+        assert_eq!(verify_offchain(&probe), Ok(false), "{probe:?}");
     }
 }

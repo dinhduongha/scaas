@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The pool circuit cache (owner 2026-12-07): the precompile verifies no pool input before the cached circuits are built (the node's
-//! start, op 13): a node fault, never a verdict at the cost of a first build; after op 13 the same input is valid. A
+//! start, op 15): a node fault, never a verdict at the cost of a first build; after op 15 the same input is valid. A
 //! process of its own (the cached circuits are per process). UNAUDITED.
 #![cfg(feature = "pqzh")]
 
@@ -32,12 +32,12 @@ fn pool_input_before_init_is_a_node_fault() {
     assert_eq!(
         precompile(&inp),
         Err(Error::NodeFault),
-        "a pool input before op 13"
+        "a pool input before op 15"
     );
     assert!(
-        precompile(&[13, 0, 0, 0, 0]).is_ok(),
-        "op 13 builds the cached circuits"
+        precompile(&[15, 0, 0, 0, 0]).is_ok(),
+        "op 15 builds the cached circuits"
     );
     assert!(pqz_ffi::pool::ready());
-    assert_eq!(precompile(&inp), Ok(VALID), "the same input after op 13");
+    assert_eq!(precompile(&inp), Ok(VALID), "the same input after op 15");
 }

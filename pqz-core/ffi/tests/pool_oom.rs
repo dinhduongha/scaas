@@ -242,7 +242,7 @@ fn pool_comb_after_precheck_is_a_fault() {
     assert_eq!(pool::verify(x.op, &st, &pf), Ok(true), "disarmed");
 }
 
-/// L0 review group 6 (Codex R-9): op 13's digest under a verifier fault is `Err(NodeFault)`, never a panic, and only a
+/// L0 review group 6 (Codex R-9): op 15's digest under a verifier fault is `Err(NodeFault)`, never a panic, and only a
 /// success is cached: the same call unarmed then answers the digest
 #[test]
 fn pool_digest_fault_not_cached() {

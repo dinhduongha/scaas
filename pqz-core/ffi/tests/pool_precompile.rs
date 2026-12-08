@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The precompile's pool path (pqz-pool L1 Task 22; PQP-0050, PQP-0051, PQP-0119): ops 8-12 and 14 through `verify_input`'s
 //! pre-checks (the `opTag` belongs to the op, the id is one of this set's pool ids, the length is the variant's, every
-//! field word `< q`, `1 <= len(proof) <= MAX_PROOF_PQZH`), then the one pool verify; op 13 exactly `u8(13) ‖ be32(0)`
-//! answers the pool self-test digest. Ops 1-7 refuse a pool id, ops 8-12 and 14 every other id. Each negative has its
+//! field word `< q`, `1 <= len(proof) <= MAX_PROOF_PQZH`), then the one pool verify; op 15 exactly `u8(15) ‖ be32(0)`
+//! answers the pool self-test digest (op 13 until the owner's numbering of 2026-12-08). Ops 1-7 refuse a pool id, ops 8-12 and 14 every other id. Each negative has its
 //! positive control first. Mutants `POOL_TASK=22`. UNAUDITED.
 
 mod pool_common;
@@ -68,7 +68,7 @@ fn pool_valid_rows() {
     }
 }
 
-/// another op byte (1-14) over a positive: `…00`, refused by the decoder before any verify
+/// another op byte (1-15) over a positive: `…00`, refused by the decoder before any verify
 #[test]
 fn op_byte_changed() {
     if !HAS_POOL {
@@ -77,7 +77,7 @@ fn op_byte_changed() {
     for (name, op, st, pf) in positives() {
         let ok = input(op, &st, &pf);
         assert_eq!(answer(&ok), VALID, "{name}: the positive control");
-        for o in (1..=14u8).filter(|&o| o != op) {
+        for o in (1..=15u8).filter(|&o| o != op) {
             let inp = input(o, &st, &pf);
             assert_eq!(answer(&inp), INVALID, "{name} as op {o}");
             assert!(decode(&inp).is_err(), "{name} as op {o} decodes");
@@ -320,27 +320,31 @@ fn json_str<'a>(s: &'a str, key: &str) -> &'a str {
     &s[at..at + s[at..].find('"').unwrap()]
 }
 
-/// op 13 (PQP-0051): exactly `[13, 0, 0, 0, 0]` answers selftest.json's digest; one byte more or another length `…00`
+/// op 15 (PQP-0051; owner 2026-12-08: the self-test moved from op 13, which the Merkle hash takes): exactly
+/// `[15, 0, 0, 0, 0]` answers selftest.json's digest; one byte more or another length `…00`; `[13, 0, 0, 0, 0]` is no
+/// longer the self-test (`…00` until op 13 is built)
 #[test]
-fn selftest_exact_input() {
+fn selftest_moved_to_op15() {
     if !HAS_POOL {
         return;
     }
     let s = std::fs::read_to_string(vectors().join(SET).join("selftest.json")).unwrap();
     let want = unhex(json_str(&s, "digest"));
-    assert_eq!(answer(&[13, 0, 0, 0, 0]).to_vec(), want);
+    assert_ne!(want, [0; 32], "the fixture digest is not the zero word");
+    assert_eq!(answer(&[15, 0, 0, 0, 0]).to_vec(), want, "op 15 answers the digest");
     for inp in [
-        &[13, 0, 0, 0, 1][..],
-        &[13, 0, 0, 0, 0, 0],
-        &[13, 0, 0, 0, 1, 0],
-        &[13, 0, 0, 0],
-        &[13],
+        &[15, 0, 0, 0, 1][..],
+        &[15, 0, 0, 0, 0, 0],
+        &[15, 0, 0, 0, 1, 0],
+        &[15, 0, 0, 0],
+        &[15],
+        &[13, 0, 0, 0, 0],
     ] {
         assert_eq!(answer(inp), INVALID, "{inp:?}");
     }
 }
 
-/// a set without a pool (`n2816-kmax65536`): ops 8-14 answer `…00`, op 13 the zero word too; the inputs are
+/// a set without a pool (`n2816-kmax65536`): ops 8-12 and 14 answer `…00`, op 15 the zero word too; the inputs are
 /// n2304-kmax4096's positives (this set has no pool vectors). At a pool set the test has nothing to check.
 #[test]
 fn n2816_pool_ops_zero() {
@@ -358,6 +362,7 @@ fn n2816_pool_ops_zero() {
         assert_eq!(answer(&input(op, &unhex(field(&r, "stmt")), &pf)), INVALID);
     }
     assert_eq!(ops.into_iter().collect::<Vec<_>>(), [8, 9, 10, 11, 12, 14]);
+    assert_eq!(answer(&[15, 0, 0, 0, 0]), INVALID);
     assert_eq!(answer(&[13, 0, 0, 0, 0]), INVALID);
 }
 

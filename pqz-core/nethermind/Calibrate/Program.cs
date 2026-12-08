@@ -14,16 +14,16 @@ using Nethermind.Pqz;
 //   Calibrate run <corpus.jsonl> <fresh.jsonl> <ua vectors dir> <out dir> [--n 1000] [--cold 200] [--label L] [--ops 7] [--keys a-b]
 // --ops: only the rows of these ops (comma list; P6-ANON S8 calibrates op 7 alone, the other rows stay as calibrated).
 // --keys a-b: only rows a..b of the sorted row list (after --ops); a > b: no row (fs3 Task 13: slices of one run).
-// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 14), one row per row of the
-// library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl sharing its (op, id, stmtLen),
-// or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
+// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 12, 14, or the pool self-test
+// 15), one row per row of the library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl
+// sharing its (op, id, stmtLen), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
 // process' peak resident memory over the row's calls (the absolute VmHWM after /proc/self/clear_refs 5, review U-2) and
 // the row's figure from pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas
 // (controller call 39).
 //   --pool <corpus-pool.jsonl> --ceilings <pool-ceilings.json>   default: beside the corpus
 //   --dry   every input of the selected ops answered once against its expected answer: ops 0 .. 7 every corpus.jsonl
 //           input (its row by key, or "no row": op 0, the op 6 self-test) and every fresh proof; the pool inputs
-//           decoded and verified once and op 13's digest checked; no clock read (no ecMul, no timing), no price written;
+//           decoded and verified once and op 15's digest checked; no clock read (no ecMul, no timing), no price written;
 //           rc 1 on any wrong answer or an op 1 .. 7 selection without a row
 //   Calibrate cold                         (child: one cold OP_SELFTEST, prints its milliseconds)
 // t_ecMul = median of Nethermind's own BN254MulPrecompile.Run (EIP-196 vector, same process and JIT; after 2 s warm-up,
@@ -83,13 +83,15 @@ static class Cal
         string label = Array.IndexOf(a, "--label") is var li and >= 0 ? a[li + 1] : "calib";
         HashSet<int>? ops = Array.IndexOf(a, "--ops") is var oi and >= 0 ? a[oi + 1].Split(',').Select(int.Parse).ToHashSet() : null;
         Directory.CreateDirectory(outDir);
-        // the pool circuit cache (owner 2026-12-07): the plugin's start-up op 13 probe, which builds the pool verifier's cached circuits
+        // the pool circuit cache (owner 2026-12-07): the plugin's start-up op 15 probe, which builds the pool verifier's cached circuits
         // before any timed call, as at a node's start (a pool input before it is a node fault)
         SelfTest.PoolProbe(PqzNative.Call);
         string Opt(string name, string def) => Array.IndexOf(a, name) is var i and >= 0 ? a[i + 1] : def;
         string dataDir = Path.GetDirectoryName(Path.GetFullPath(corpusPath))!;
         string poolPath = Opt("--pool", Path.Combine(dataDir, "corpus-pool.jsonl")), ceilPath = Opt("--ceilings", Path.Combine(dataDir, "pool-ceilings.json"));
-        bool poolOps = ops is null || ops.Any(o => o is >= 8 and <= 14);
+        // the pool group: the proof ops 8 .. 12 and 14 and the pool self-test 15 (owner 2026-12-08: op 13, the Merkle hash,
+        // is not yet a row of this run; a selection of op 15 alone still enters the pool dry run)
+        bool poolOps = ops is null || ops.Any(o => o is (>= 8 and <= 12) or 14 or 15);
         var corpus = File.ReadLines(corpusPath).Select(l => JsonNode.Parse(l)!.AsObject()).Select(o =>
             (kind: (string)o["kind"]!, name: (string)o["name"]!, id: (string)o["id"]!, form: (string)o["form"]!, input: Convert.FromHexString((string)o["input"]!), expect: (string)o["expect"]!)).ToList();
         var fresh = File.ReadLines(freshPath).Select(l => JsonNode.Parse(l)!.AsObject())

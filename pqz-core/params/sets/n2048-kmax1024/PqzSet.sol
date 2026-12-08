@@ -76,7 +76,7 @@ library PqzSet {
     bytes32 internal constant PQZH_POOL_ID_MDS = 0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21;
     /// the pool id of hashMatrix p2: keccak256("scaas/pqz/pqzh-pool/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1")
     bytes32 internal constant PQZH_POOL_ID_P2 = 0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d;
-    /// the precompile's op 13 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
+    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
     /// selftest.json's digest; 0 at a set without a pool)
     bytes32 internal constant POOL_SELFTEST = 0xaeb6c2d11f55a725ad9fa860e2a8e7c0dc94d4c999997aaf61f554f720eb8a1d;
     /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS (10,836 zero bytes: a new account's `acc`, P46)
