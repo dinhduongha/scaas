@@ -1,8 +1,8 @@
 # PQZ anonymity: the node (a side service)
 
 2026-12-08. **Status:** SPECIFIED; nothing here is built (the one built part is named in §2). Everything cryptographic is
-**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed twice by Fable (2026-12-08); revision 3 is
-not reviewed again. The overview,
+**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed three times by Fable (2026-12-08); revision 4
+goes to Codex review. The overview,
 [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the pool's rulings and its table of every layer. PQZ ≠
 Zether: the Zether pool's node part is its own spec,
 [2026-12-08-zether-anonymity-node.md](2026-12-08-zether-anonymity-node.md).
@@ -44,6 +44,10 @@ now ruled, §8 item 6). No rule id is added.
 for every `OFFCHAIN` pool token served), R2-4 (PQP-0128: an entry that is no fee token announces no minimum; PQP-0135
 cites the resolution, no list), R2-5 (PQP-0133: a signer reached only through stores), R2-7 (PQP-0128: the `/v1/info`
 amendment named; the pin). §8's questions 7 and 8 leave as controller calls. No rule id is added.
+
+**Revision 4 (2026-12-08).** After the third Fable review and its verification (ARCH-POS-0037). Rows fixed: R3-1
+(PQP-0135: revision 3's refusal at validation is replaced by one read at the announce and the intake), R3-7 (PQP-0128:
+the wallet binds the native id of `fee_recipient`). No rule id is added.
 
 ## 0. Rulings applied
 
@@ -128,7 +132,8 @@ per chain, under `pool_tokens`, one object per pool token the gateway serves:
 | `release_margin_blocks` | number | `pool_release_margin_blocks` ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)) |
 | `fee0_entries` | array of string | the fee-0 entries this gateway takes (step 2), as NODE-GW-0003 already lists them |
 
-The chain's `fee_recipient` is the field the announce already has. `GET /v1/info` answers the same values:
+The chain's `fee_recipient` is the field the announce already has; a wallet binds its native id (the address
+left-zero-padded to 32 bytes, [accounts.md](../../contracts/accounts.md)) as `feeRecipient`. `GET /v1/info` answers the same values:
 [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) lists there the three minimum fees and the release margin only, so
 this rule amends it too, with `relayers` and `fee0_entries`. Both read one source. The announce is what the intake applies when
 it answers, not a promise: a job is priced at its intake and at each later check NODE-JOB-0030 names. Nothing
@@ -290,9 +295,11 @@ configuration authority already ruled ([NODE-STO-0003](../../node/store.md#NODE-
 
 The pool entries resolve as every function does (NODE-JOB-0037's resolution). The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED
 there). The configuration is validated at start and by the admin route as every other row is: a chain serving a pool token without
-`pool_release_margin_blocks` is refused, never defaulted. A chain whose fee file charges a pool entry of a pool token it
-serves, with `fee_recipient` unset, is refused the same way: the pool token pays no fee to recipient 0
-(`PoolFeeRecipient()`), and the node names no lane in its place.
+`pool_release_margin_blocks` is refused, never defaulted. A pool entry that resolves to a charge on a chain whose `fee_recipient` is
+unset is not taken: no `fee_min` is announced for it and the intake refuses it `POOL_FEE_BELOW_QUOTE`, zero sends: the
+pool token pays no fee to recipient 0 (`PoolFeeRecipient()`), and the node names no lane in its place.
+Pin: `default` `charge = true`, `fee_recipient` unset, the pool token registered after start: no `fee_min` for the
+entry, the withdraw refused `POOL_FEE_BELOW_QUOTE` before the simulation, zero sends.
 
 ## 6. Operations and threats
 
