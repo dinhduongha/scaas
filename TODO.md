@@ -711,6 +711,10 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   files, with titles and scope lines renamed to their domain. Each cell reads its domain's design specs once and lists
   spec-only rules and spec/code status mismatches in its "Open items". Then the specs README's layer table: one row per
   domain per layer, a link and a one-word status, review details moved into the cells.
+  - **The AI audit follows the cells (owner 2026-12-09):** units stay cut by code; `docs/audit/INDEX.md` gains a
+    column naming the cells each unit covers, and each unit's prompt points to those cells' indexes (rule ids, pins,
+    "Open items" fed in as things to check first). The `scaas-audit` skill's step 4 becomes: every cell has at least
+    one unit; a cell with none goes to the owner before the round starts.
 
 ## 1. Code streams (after §0)
 

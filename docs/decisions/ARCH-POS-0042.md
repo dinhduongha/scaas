@@ -23,6 +23,9 @@ domains it relies on in a "Depends on" table.
   and a status in a spec that disagrees with the code.
 - **The pools' per-layer specs** define their rules (PQP, ZAP) until the build moves them into component docs; a pool
   cell points to its spec until then.
+- **The AI audit follows the cells.** Audit units ([ARCH-POS-0014](ARCH-POS-0014.md)) stay cut by code;
+  `docs/audit/INDEX.md` names the cells each unit covers, and a unit's prompt points to those cells' indexes. The
+  coverage step before a round requires at least one unit for every cell; a cell with none goes to the owner first.
 - Who writes the indexes: Fable ([ARCH-POS-0036](ARCH-POS-0036.md)).
 
 **Status.** Current as a rule; the missing cells are PLANNED (TODO §0), after the pool plans and their review.
