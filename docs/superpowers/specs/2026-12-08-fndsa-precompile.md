@@ -4,7 +4,8 @@
 written by Opus (§0 item 3, the owner's exception to [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec);
 revisions 7 to 9 are written by Fable, as ARCH-POS-0036 states. The revisions, all of the same day, apply the Codex
 review rounds 1 to 7 (round 5 in two parts), two Fable rounds and, from revision 8, the owner's ruling on the deploy
-direction (§0 item 7). §7 names each round's reviewer; the findings are verified under
+direction (§0 item 7). Revision 9 is final: the owner closed the review after round 7 (2026-12-08); it is not
+reviewed again. §7 names each round's reviewer; the findings are verified under
 [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md) by a fresh Codex session or a fresh Fable agent, as §7 records per
 round. The spec also carries the fixes to the built ML-DSA verify deploy (FP-13) and the refusal of its Draft and
 verify-only paths (FP-16). Rule ids here are local (`FP-n`); the build turns them into Changes of
