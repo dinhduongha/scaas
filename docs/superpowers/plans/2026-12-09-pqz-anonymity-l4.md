@@ -83,7 +83,7 @@ for L0, L1 and the calibration. Task 0 checks each line below in the merged code
 | the proving commands for ops 1 (to the sink), 8, 9, 10, 11, 12, 14; the salt rule | **L3** Tasks 12 … 15 | Tasks 27, 28, 30, 32 |
 | `poolScan`, `poolRecover`, `poolImport`, `poolLinkRead`, the pool payout's location | **L3** Tasks 16 … 19 | Tasks 10 … 12, 28, 33 |
 | the `PqzVerifyRequest` signature after PQP-0104's check; PQP-0099's assembly as a pure function | **L3** Task 21 | Tasks 22, 24 |
-| where a received note's `ρ` and `seedLeg` are kept | **L3**, its open point 4 | Tasks 6, 12 |
+| the sealed box holding a received note's `ρ` and `seedLeg` and the replacement openings (PQP-0112's Change of 2026-12-09) | **L3** Tasks 16, 18 | Tasks 6, 12 |
 | PQP-0042's views, ordered pages and events; the layout of `scaas.pqz.pool` | **L2** Tasks 5, 21 | Tasks 7 … 11 |
 | the entries and their ABI, `poolWithdrawForm()`, `poolAssocStep()`, the delivery record's stored form | **L2** Tasks 7, 10 … 17, 12 | Tasks 26 … 32 |
 | the exclusion and `NAMED_ASP` entries; the router's `mtxPqzPoolExclude` (Part S Task 2, in `dev`) | **L2** Tasks 18, 19 | Tasks 10, 29 |
@@ -94,16 +94,22 @@ for L0, L1 and the calibration. Task 0 checks each line below in the merged code
 | the deploy scripts and the local deploy e2e | **L2** Tasks 27, 28 | Task 36 |
 | `vectors/pqz-pool/<set>/max-proof-len.json`, `stmts.json`, `proofs/`, `notes.json` | L0 Tasks 18, 20 | Tasks 19, 24, 35 |
 | `smartcontracts/vectors/pqz/verdict_wire.json` with today's route (VWF-0001 … VWF-0005) | the verifier service (no plan yet) | Task 1 |
-| the lean service's routes, both encodings, a store adapter, and their rows in the same file (VWF-0012, VS-0001, VS-0007, VS-0010, VS-0020, VS-0036) | the verifier-service round (no plan yet) | Tasks 21 … 25 (open point 2) |
+| the lean service's routes, both encodings, a store adapter, and their rows in the same file (VWF-0012, VS-0001, VS-0007, VS-0010, VS-0020, VS-0036) | the verifier-service round (no plan yet) | Tasks 21 … 25 and every `OFFCHAIN` step of Part G, which wait for that round (ruling 14) |
 | the durable door, the announce's `pool_tokens`, the door-A identity, the second post, the status `reason` (PQP-0128 … PQP-0131) | the PQZ node's round | the relay steps of Tasks 27, 28, 30, 31 |
 | the precompile's ops 8 … 14 on a local Nethermind copy | L1 | Task 36 |
 
-**Which tasks consume no pool output.** Part B (Tasks 1 … 5) works on the built core code of `scaas-sdk` and
-`scaas-rpc`: it consumes nothing of L0 … L3's pool work; Task 1 waits only for S5's file. Whether Part B may start
-before L3 is merged is the owner's (open point 1); as written, this plan starts at Task 0 after L3.
+**No early start** (owner 2026-12-09, ruling 1): no task of this plan starts before L3 is merged into `dev` and
+reviewed clean, Part B included, whatever it consumes; the plan starts at Task 0 after L3. The owner's rulings of
+2026-12-09 on this plan's open points are applied ([§ Rulings applied](#rulings-applied-owner-2026-12-09)); the
+specs are read with their Changes of that day (branch `specs-l2-l7` at `11fbe1b27`).
+
+**What waits for the verifier-service round** (ruling 14; the L4 spec's "Build when", Change of 2026-12-09): Part F
+(Tasks 21 … 25) and every `OFFCHAIN` step of Part G. The `PRECOMPILE` steps do not wait: L4 closes on `PRECOMPILE`
+tokens first and on `OFFCHAIN` tokens after that round.
 
 **The relay tasks and the node** (the node spec's "Build when": its round "runs beside L3 and L4 and ends before the
-L4 build's relay tasks"): every step marked **(door)** waits for the node's round. Until then the same task's other
+L4 build's relay tasks"): L4 builds its client against the fake gateway (controller call 10); every step marked
+**(door)** is a run against a built node and waits for the node's round. Until then the same task's other
 steps run against the SDK's fake gateway (`tests/common/fake_http.rs`), which answers only what
 [docs/node/gateway.md](../../node/gateway.md) and the node spec state.
 
@@ -113,8 +119,8 @@ steps run against the SDK's fake gateway (`tests/common/fake_http.rs`), which an
 
 | Spec | In `scaas-sdk` and `scaas-rpc` | Left to its layer |
 |---|---|---|
-| S3 operation lifecycle | OPL-0002 … OPL-0004, OPL-0005 (a), OPL-0006 … OPL-0009 on the classes of S3's §2 (Tasks 2 … 5); OPL-0005 (b), the state Committed, with the authenticated request (Task 25); OPL-0001 for the pool's classes (Task 26, open point 3) | the node's handling of a job |
-| S4 before confirmation | what binds today: §2's built rules stay green; §9 ruling 2, the wasm32 pause of the watch (Task 5); §9 ruling 1 asks no code of the SDK. The paired traces of the pool's operations (Task 34) by the rules §2 already holds. BCF-0001 … BCF-0005 beyond §2 are PROPOSED: not built until CLI-SDK-0038 is ruled (open point 4) | the CLI's trace test, the app cores' and clients' (L5 … L7) |
+| S3 operation lifecycle | OPL-0002 … OPL-0004, OPL-0005 (a), OPL-0006 … OPL-0009 on the classes of S3's §2 (Tasks 2 … 5); OPL-0005 (b), the state Committed, with the authenticated request (Task 25); OPL-0001 for the pool's classes with its Change of 2026-12-09 (Task 26, ruling 5) | the node's handling of a job |
+| S4 before confirmation | what binds today: §2's built rules stay green; §9 ruling 2, the wasm32 pause of the watch (Task 5); §9 ruling 1 asks no code of the SDK. The paired traces of the pool's operations (Task 34) by the rules §2 already holds. The classes compared are ruling 7's (OPL-0007's Change of 2026-12-09). Of what is PROPOSED, only BCF-0005's SDK test is built, as a test of today's behaviour (ruling 13); the rest of BCF-0001 … BCF-0005 beyond §2 waits for the owner's ruling of CLI-SDK-0038 | the CLI's trace test, the app cores' and clients' (L5 … L7) |
 | S5 verdict wire fixture | VWF-0006, VWF-0007, VWF-0008: the SDK's request equals a request row, its reader yields every answer row's values, its fake verifier answers from the file (Task 1); VWF-0012's rows of the lean routes read the same way (Task 21) | the file and its generator (VWF-0001 … VWF-0005, the service); the node's readers (VWF-0009, VWF-0010) |
 | S6 refusal parity | the reader's side, wherever an SDK test reads a refusal list (Tasks 1, 35): every row, the list's count asserted, the outcome taken from the row, no outcome table in the test (RFP-0004, RFP-0005). Controller call 5 for the table's lines | `scripts/vector_refusals.py`, the lists' outcome fields: S6's round |
 
@@ -265,9 +271,21 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
    path in `scaas-rpc`'s (VWF-0008 names both). It holds no shape of its own: every body is a row of S5's file
    with only the values a test must vary replaced.
 7. **The call that ends a preview** (BCF-0006: "the plan names it"): `Op::end_preview`. Properties in Task 5.
-8. **The default of the verdict margin** (OPL-0003: "the plan fixes its default"): 60 s, a `Limits` value; the
-   contract compares with the block's time and a request's times are multiples of 60 (PQP-0105).
-9. **Committed's row detail** (S3's §3: "the plan names the detail"): `VerdictCommitted`.
+8. **The default of the verdict margin** is 180 s (owner 2026-12-09, ruling 17; OPL-0003's Change of that day; this
+   plan had 60 s as a controller call), a `Limits` value; the contract compares with the block's time and a
+   request's times are multiples of 60 (PQP-0105).
+9. **Committed's row detail** (S3's §3: "the plan names the detail"): `VerdictCommitted`. Calls 7 and 9 stand as
+   named (owner 2026-12-09, ruling 17).
+10. **The node's door: L4 builds against the fake gateway** (`tests/common/fake_http.rs`) serving the fields of
+    PQP-0128 … PQP-0131; a run against a built node (the steps marked **(door)**) is done by the round that lands
+    second (2026-12-09).
+11. **The verdict-only rules of S3 are this plan's** (OPL-0003 … OPL-0006, OPL-0008, OPL-0009; Part B and Task 25):
+    the Zether pool has no verdict and its L4 plan builds none of them (2026-12-09).
+12. **The named call is the prepare.** `pqz_anon_withdraw` and its siblings are the prepare of their class and
+    answer the prepared value, which is reviewed, quoted and submitted as every operation (2026-12-09).
+13. **The registration carries both KEM families by default** (PQP-0115's "both by default"), the row built once
+    (controller call 2) (2026-12-09).
+14. **The group id's name** (OPL-0001's Change of 2026-12-09) is this plan's, a public field of the row.
 
 ## Part A — entry
 
@@ -284,8 +302,8 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
   (b) whether the gas format carries `variant` (controller call 4), and where the reference table lives (the L2
   plan names `gas/reference.json`; the tree has `gas/reference/<Contract>.json` and `table.json`); (c) whether
   `scripts/vector_refusals.py` exists (controller call 5); (d) which of S3's §7 rows already have a test (S3 was
-  written at `ff4fe85ce`); (e) the answers to open points 1 … 7, each recorded as ruled or open; (f) how L3
-  answered its open point 4 (where `ρ` and `seedLeg` are kept); (g) each set's `HAS_POOL`, `POOL_MERGED_WITHDRAW`.
+  written at `ff4fe85ce`); (e) the open points still open, each recorded as ruled or open; (f) the form of L3's
+  sealed box (L3 Tasks 16, 18), as built; (g) each set's `HAS_POOL`, `POOL_MERGED_WITHDRAW`.
 - [ ] **Step 4:** the baseline: G-op, G-rpc, G-gas, G-tree and G-feat green on the base, their counts recorded.
 - [ ] **Step 5: Commit** `pqz-pool L4 T0: entry record`.
 
@@ -345,7 +363,7 @@ reader is found wrong.
 ### Task 3: Deadlines by the chain, the payer's transaction (OPL-0003, OPL-0004)
 
 **Files:** Modify `src/op/submit.rs`, `src/confidential/verdict.rs`, `src/config.rs` (`Limits`: the verdict
-margin, controller call 8), `T/confidential_pqz.rs`.
+margin, default 180 s, controller call 8), `T/confidential_pqz.rs`.
 
 **Interfaces:**
 - Produces: an attached verdict holds while `validUntil ≥ head time + margin`, the head's time the one read for
@@ -422,20 +440,30 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 **Files:** Create `P/mod.rs`, `P/records.rs`, `T/pqz_pool_records.rs`; Modify `src/confidential/mod.rs`.
 
 **Interfaces:**
-- Consumes: the open profile's sealed store (CLI-UPR-0019); L3's answer to its open point 4.
+- Consumes: the `SecureStore` the SDK was opened over, a profile's or any other (ruling 2; PQP-0117's Change of
+  2026-12-09); L3's sealed box (L3 Tasks 16, 18).
 - Produces: each kind of PQP-0117's list kept as a sealed item, never in clear: own deposits (deposit number,
   salt, step state, the step-2 `proofHash` with its statement), outgoing deposits for another owner, notes with
   their lines, pending obligations with what re-proving needs, verifier requests with their verified parts,
   the auditor's link evidence, checkpoints and caches, unrequested notes apart, the dedication entries with their
-  display data, pending `setPaymentRequest` records, approved role-2 attestations. Property: a restore from the
+  display data, pending `setPaymentRequest` records, approved role-2 attestations. The sealing is `ua-rs`'s: the
+  SDK holds no sealing key of its own, stores each box `ua-rs` returns as an item, and hands it back; the box of
+  openings (`ρ`, `seedLeg`, replacement openings) is stored the same way and never opened by the SDK. No pool call
+  needs feature `user-profile`. Property: a restore from the
   seed alone holds none of the items the spec puts outside seed-only recovery, and says so by state, not by error.
 
 - [ ] **Step 1: Write the failing tests:** `each_kind_round_trips_sealed`, `nothing_in_clear_in_the_profile_directory`
   (a byte scan for a known deposit number and salt), `two_handles_of_one_profile_see_one_record_set`,
-  `seed_only_restore_has_no_vault_only_items`, `a_closed_profile_refuses_every_record_call`.
+  `seed_only_restore_has_no_vault_only_items`, `a_closed_profile_refuses_every_record_call`,
+  `pool_records_without_user_profile` (an `Sdk` over a plain `SecureStore`, built without `user-profile`: every
+  kind and the openings' box written, reopened, read back; the same over a profile's store),
+  `openings_box_survives_reopen` (a note scanned, the `Sdk` reopened, the record withheld by the fake chain: a
+  proving call still finds the entry).
 - [ ] **Steps 2–4:** red; implement; G-sdk, G-tree.
 - [ ] **Step 5: Mutants** (`POOL_TASK=6`): `records-written-plain` killed by the byte scan;
-  `unrequested-merged-with-notes` killed by `each_kind_round_trips_sealed`'s apartness assertion.
+  `unrequested-merged-with-notes` killed by `each_kind_round_trips_sealed`'s apartness assertion;
+  `box-not-written-back` killed by `openings_box_survives_reopen`; `store-needs-profile` killed by
+  `pool_records_without_user_profile`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T6: pool records in the sealed store (PQP-0117)`.
 
 ### Task 7: The page reads: order, block, bounds (PQP-0092 "Reads", "Which block", "Bounds", "Privacy")
@@ -573,7 +601,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 **Files:** Create `P/wallet.rs`, `T/pqz_pool_wallet.rs`; Modify `src/error.rs` (`OpeningRefused`).
 
 **Interfaces:**
-- Consumes: `poolImport`; the resend's wire form (L3 Task 5); the delivery's seal.
+- Consumes: `poolImport`; the resend's wire form (L3 Task 5); the delivery's seal; Task 6's stored box (an import
+  returns the box with the entry added, written back before the note is shown).
 - Produces: a received `CREATOR` note shown revocable by its label's named depositor until it has left the pool;
   an unrequested note held apart and never swept with others; on a handle that returns nullifiers, a received
   note whose nullifier equals that of any own note, spent or not, kept apart with the reason and not shown as
@@ -605,9 +634,14 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   record; the refusals `KemKeyNotOwn`, `PayoutBundleNotCurrent`, `KemVersionDedicated` (both directions),
   `KemDedicationsUnconfirmed` (a wallet restored from the seed, and any handle under a version first seen outside
   its sealed store's versions); the confirm call showing the entries, adding them for versions not yet confirmed,
-  an empty list valid, its `Argument` cases as PQP-0116 lists them (at most 1,024 entries).
+  an empty list valid, its `Argument` cases as PQP-0116 lists them (at most 1,024 entries). The dedication point
+  after a restore (ruling 16; PQP-0092's Change of 2026-12-09): the wallet reads its own UA's `UAPaymentKemSet`
+  log, filtered by that UA, through `scaas-rpc`'s existing log read; display data only, absent when the logs are
+  not served, and nothing is refused for its absence; no log query names another UA.
 
-- [ ] **Step 1: Write the failing tests:** one negative beside its control per refusal, as PQP-0118's Tests name
+- [ ] **Step 1: Write the failing tests:** `dedication_point_read_from_own_ua_log_after_restore`,
+  `dedication_point_absent_when_logs_not_served` (no refusal), `dedication_log_query_names_only_the_own_ua` (the
+  request trace); one negative beside its control per refusal, as PQP-0118's Tests name
   them (`KemKeyNotOwn`: a `kemPkHash` of another seed; `PayoutBundleNotCurrent`: a superseded version;
   `KemVersionDedicated`: another pool under a dedicated version, the dedicated pool under another version;
   `KemDedicationsUnconfirmed`: zero requests before the confirm, one after, an empty list accepted; a shared view
@@ -616,7 +650,9 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   `request_a_k_differs_per_hash_matrix`.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=13`): one per refusal's guard removed, each killed by that refusal's
-  negative; `confirm-accepts-1025` killed by its case.
+  negative; `confirm-accepts-1025` killed by its case; `dedication-log-unfiltered` killed by
+  `dedication_log_query_names_only_the_own_ua`; `missing-logs-refuse` killed by
+  `dedication_point_absent_when_logs_not_served`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T13: payment request and dedications (PQP-0116)`.
 
 ### Task 14: Publishing a KEM version and a request; paying by UA (`pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_published_request`)
@@ -628,8 +664,9 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   gateway's registry writes (NODE-GW-0003), fee 0 allowed.
 - Produces: each publication an operation of `src/op/`; a signed `setPaymentRequest` kept pending until it lands
   or is dead (the token's count passed its `seq`), its display saying anyone may land it; after a dedication of a
-  pool with a published or pending request, its republication under the version, confirmed by the user, sent only
-  once the version's record has landed (final), shown pending until then, and when declined or failed the display
+  pool with a published or pending request, its republication under the version, confirmed by the user, signed and
+  sent only once the version's record has landed (final; ruling 6, ZAP-0077's Change of 2026-12-09: no signed
+  republication is held, and it is a row of its own in the same group), shown pending until then, and when declined or failed the display
   keeping that payers by UA pay under the earlier version. The read: the payee's published request and key read
   as storage words and SSTORE2 code under the decryption-read rule, the pointer list's length word bounded before
   any piece is read, both records verified by L3's check, an `msig` payee only under the majority option with at
@@ -639,11 +676,12 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
   honest read as its control; `AnonRequestNone` for a hidden and for a public deposit; a published request for
   token A refused when paying token B; `older_genuine_request_pays_the_payees_own_address` (the stated residue);
-  the late dedication's sequence (version 1 → 2; the republication only after version 2's record landed; a pending
+  the late dedication's sequence (version 1 → 2; the republication signed and sent only after version 2's record
+  landed, no signature for it in the store before; a pending
   never-landed request dead once the republication lands); `pending_request_survives_restart`.
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=14`): `msig-payee-read-from-one-node`, `length-word-read-after-pieces`,
-  `republication-sent-before-the-record-landed`, `published-request-token-not-compared` each killed by its test.
+  `republication-sent-before-the-record-landed`, `republication-signed-at-confirm`, `published-request-token-not-compared` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T14: KEM and request publication, paying by UA (PQP-0092, PQP-0116)`.
 
 ### Task 15: The payment KEM at registration; first receive (PQP-0116's two rows; ZAP-0077's row)
@@ -657,8 +695,12 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   ARCH-POS-0033's block share, else `register`, `storePqzPop`, then one `setPaymentKemKey` per entry, a restart
   between the steps resumed, both forms leaving the same state; a registry without the view refused
   `RegistryReleaseUnsupported` with zero sends; a `PaymentKemFamily` simulation refusal registered without the
-  entries; a registration blob `v: 1` carrying none. First receive: on a UA with `paymentKemCount(ua, 2) == 0`,
-  version 1's `setPaymentKemKey` first, the request only after the record has landed (final); for an `msig` or a
+  entries; a registration blob `v: 1` carrying none; a family left on whose pool signer the build lacks refused
+  `FeatureMissing`, zero sends, never left out silently (ruling 8; the row built once, by whichever L4 round comes
+  first, controller calls 2 and 13). First receive: on a UA with `paymentKemCount(ua, 2) == 0`,
+  version 1's `setPaymentKemKey` first, the request prepared and signed only after the record has landed (final;
+  ruling 6: nothing signed waits, the second step is a row of its own in the same group, and with the key locked
+  it stays pending until the next unlock); for an `msig` or a
   group-key UA only on the group's explicit choice with the custody terms shown first; on a view handle
   `AnonTierRefused`, zero sends.
 
@@ -667,10 +709,14 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   `restart_between_split_steps_resumes`, `cached_mldsa65_splits_on_a_200m_block`, `registry_without_the_view_refused`,
   `payment_kem_family_refusal_registers_without_entries`, `frost_registration_carries_none`,
   `switched_off_family_registered_at_first_request`, `blob_registration_repaired_at_first_receive`,
-  `front_run_registration_repaired`), `first_receive_on_a_view_handle_refused`.
+  `front_run_registration_repaired`), `first_receive_on_a_view_handle_refused`,
+  `first_receive_holds_nothing_signed` (between the steps the store searched: no signature and no row for the
+  second step), `registration_with_a_family_without_its_signer_refused` (a build without the Zether pool's signer:
+  the default registration `FeatureMissing` with zero sends; `zether_pool` off: sent with family 2 alone).
 - [ ] **Steps 2–4:** red; implement; G-sdk, `--lib account`, `--test account --test account_ops`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=15`): `request-issued-before-the-record-landed`,
-  `group-ua-gets-entries-by-default`, `old-registry-sends-anyway` each killed by its test.
+  `group-ua-gets-entries-by-default`, `old-registry-sends-anyway`, `second-step-signed-at-confirm`,
+  `missing-signer-family-dropped` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T15: payment KEM at registration, first receive (PQP-0116)`.
 
 ### Task 16: View keys and the tier gate (`pqz_anon_view_key_export`, `pqz_anon_view_key_import`; PQP-0116's last row)
@@ -798,7 +844,8 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
 
 ## Part F — the client of the verifier service (§20)
 
-**Waits for** the lean service's rows in S5's file (VWF-0012) and a store adapter to test against: open point 2.
+**Waits for the verifier-service round** (ruling 14): the lean service's rows in S5's file (VWF-0012) and a store
+adapter to test against. No test double is written from the service's spec in its place (VWF-0008).
 Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answering rows.
 
 ### Task 21: The lean routes, stores and bounds in `scaas-rpc` (PQP-0097's paths, PQP-0101 "Reading a result", PQP-0102 (c))
@@ -933,11 +980,14 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
 
 ## Part G — the operations
 
-Waits for L2 Tasks 10 … 22, 24 and L3 Tasks 11 … 15, 20. Steps marked **(door)** wait for the node's round.
+Waits for L2 Tasks 10 … 22, 24 and L3 Tasks 11 … 15, 20. Steps marked **(door)** wait for the node's round. Every
+`OFFCHAIN` step of Tasks 27 … 33 and 36 waits for the verifier-service round and Part F (ruling 14); the
+`PRECOMPILE` steps run first and do not wait.
 
 ### Task 26: The pool's classes in the one machine; when an operation ends (OPL-0001; PQP-0116 "When an operation ends")
 
-**Waits for open point 3.** OPL-0001: a new class "names its states from §3 and adds its columns to §4 and its row
+**Ruling 5 and its controller reading** (OPL-0001's Change of 2026-12-09) say how the pool sits in the machine;
+Step 1 writes the rows. OPL-0001: a new class "names its states from §3 and adds its columns to §4 and its row
 to §2 before it is built". Step 1 is therefore a spec change, written by Fable and reviewed by a fresh Fable agent
 ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)), not code.
 
@@ -945,25 +995,33 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 `T/pqz_pool_ops.rs`; Modify `src/op/{state,follow}.rs`.
 
 **Interfaces:**
-- Produces: every pool operation in exactly one state of S3's §3, every public call on it a cell of §5, no
-  private state beside the row and no call that sends outside §5; a multi-transaction step one operation that ends
-  only on chain facts; the terminal facts read from the ordered pages the wallet already reads at a final block,
+- Produces: each transaction and each attempt (each signed build; each proved build of an unsigned entry) of a
+  pool operation is one row, in a state of S3's §3 as it stands; the one to three transactions of an operation,
+  and its attempts, share a group id, a public field; S3 gains that field and no state. An unsigned, lane-less
+  entry is Ready once proved and written ahead; its lane, nonce, `drop_unsent` and cancel cells are "—". Every
+  public call on a row is a cell of §5, with no private state beside the rows and no call that sends outside §5;
+  a multi-transaction step is one operation, read over its group, that ends only on chain facts; the terminal facts read from the ordered pages the wallet already reads at a final block,
   never by a read keyed by the note: landed (the record the operation writes is there with its own values, per
   entry as PQP-0116 lists), consumed (that record written by another operation), expired (`validUntilBlock` below
   a final block's number with the record absent); no pool operation has a cancel: an unsigned entry handed to a
   relayer is shown live until it lands, is consumed or expires; step 1 keeps CLI-SDK-0018's facts.
 
-- [ ] **Step 1:** the pool classes' row of §2, columns of §4 and cells of §5 written into the S3 page as the
-  owner ruled open point 3; reviewed; G-docs.
+- [ ] **Step 1:** the pool classes' row of §2 (each saying whether its `prepare` decrypts, ruling 7), columns of §4
+  and cells of §5 written into the S3 page under OPL-0001's Change of 2026-12-09; reviewed; G-docs.
 - [ ] **Step 2: Write the failing tests:** `pool_cell_<call>_<state>` per cell Step 1 wrote;
   `landed_only_with_the_records_own_values` per entry (a withdraw: its nullifier with event 1 and the change leaf
   it proved; step B and the link: events 5 and 4; step 2: the completion entry and its leaf; a ragequit: event 2);
   `creator_withdraw_consumed_by_the_depositors_ragequit_shown_revoked_never_landed`;
   `withdraw_past_its_block_bound_shown_expired_never_cancelled`; `terminal_fact_not_from_a_gateway_status`;
-  `terminal_read_is_a_page_read`; `multi_transaction_step_is_one_operation`.
+  `terminal_read_is_a_page_read`; `multi_transaction_step_is_one_operation`;
+  `transactions_and_attempts_are_rows_of_one_group` (a two-step withdraw: one row per transaction, one group id;
+  an unrelated operation in another group; the id holding nothing of the note);
+  `unsigned_entry_is_ready_once_proved_and_written`; `drop_unsent_and_cancel_on_a_pool_row_answer_argument`;
+  `restart_between_two_transactions_resumes_both_rows`.
 - [ ] **Steps 3–4:** red; implement; G-sdk, G-op.
 - [ ] **Step 5: Mutants** (`POOL_TASK=26`): `landed-on-gateway-status`, `landed-on-nullifier-alone` (the change
-  leaf not compared), `expired-shown-cancelled`, `terminal-read-by-nullifier-view` each killed by its test.
+  leaf not compared), `expired-shown-cancelled`, `terminal-read-by-nullifier-view`, `second-transaction-overwrites-the-row`,
+  `continuation-in-another-group`, `drop-unsent-accepts-a-pool-row` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T26: pool operation classes and terminal facts (OPL-0001, PQP-0116)`.
 
 ### Task 27: The hidden deposit as one operation (PQP-0091; §10's Q7 rule; `pqz_anon_deposit_hidden`)
@@ -1071,13 +1129,17 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 **Files:** Create `P/relay.rs`, `T/pqz_pool_relay.rs`; Modify `R/node.rs`.
 
 **Interfaces:**
-- Produces: a withdraw sent through a relayer by default; a self-relay (a withdraw, a merged hidden withdraw, a
+- Produces: the relayer and the fee of a withdraw (ruling 15; PQP-0116's Change of 2026-12-09): the quote reads
+  PQP-0128's announce of each gateway of the SDK's list (`relayers`, `fee_min`, the chain's `fee_recipient`,
+  `release_margin_blocks`), shows them, and the caller confirms them or overrides them with its own inputs; an
+  announce that lacks the pool token offers no relayer from that gateway; the read is a public read made before
+  the facade is called. A withdraw sent through a relayer by default; a self-relay (a withdraw, a merged hidden withdraw, a
   step A, the generic `resend` included) only on the user's explicit choice after the display names what it
   links, its `relayer` the user's own address, fee 0; a relayer-bound entry sent to its relayer only, never the
   same bytes to another gateway; on a refusal or a timeout a new build for the next relayer of the list (a fresh
   salt, `ctx` bound to it, a new proof), each new fee shown and confirmed again unless the first confirmation
-  covered the whole list at one fee, both attempts kept as one operation until one lands or each expires, the
-  earlier shown still live; the state "committed fee below every quote" shown by name with the exits PQP-0093
+  covered the whole list at one fee, each attempt a row of its own in the operation's group (Task 26) until one
+  lands or each expires, the earlier shown still live; the state "committed fee below every quote" shown by name with the exits PQP-0093
   lists (`relayer = 0` and a send from the recipient's own account or an account the user names, after the
   display; on `OFFCHAIN` only the exits that state names), never sent unasked; a job's waiting reason shown from
   the gateway's status as a hint, never as an end.
@@ -1087,11 +1149,14 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   `first_relayer_refuses_second_build_bound_to_the_second_both_live`; `relayer_bound_bytes_never_sent_to_another_gateway`;
   `new_fee_confirmed_again_unless_the_list_was_confirmed`; `every_quote_above_feeb_names_the_state_and_offers_the_exits`;
   `recipients_own_send_of_step_b_never_unasked`; `offchain_payout_to_another_ua_offers_only_those_exits`;
-  `waiting_reason_shown_never_terminal`. **(door)** the relayer and fee read from the announce
-  (open point 5) and `POOL_FEE_BELOW_QUOTE` against the node.
+  `waiting_reason_shown_never_terminal`; against the fake gateway: `relayer_and_fee_come_from_the_announce`,
+  `announced_terms_shown_before_the_confirmation`, `caller_override_replaces_the_announced_terms` (the proof binds
+  the caller's), `gateway_without_the_pool_token_offers_no_relayer`, `announce_read_before_the_facade_call` (the
+  trace). **(door)** the same read and `POOL_FEE_BELOW_QUOTE` against the node.
 - [ ] **Steps 2–4:** red; implement; G-sdk, G-rpc.
 - [ ] **Step 5: Mutants** (`POOL_TASK=31`): `self-relay-without-confirmation`, `same-bytes-to-the-next-gateway`,
-  `earlier-attempt-shown-dead`, `committed-fee-exit-sent-unasked` each killed by its test.
+  `earlier-attempt-shown-dead`, `committed-fee-exit-sent-unasked`, `announced-fee-not-shown`,
+  `override-ignored`, `announce-read-after-the-proof` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T31: relayers (PQP-0093)`.
 
 ### Task 32: The ragequit and the cooperative exit (`pqz_anon_ragequit`, `…_prove`, `…_sign`)
@@ -1135,24 +1200,30 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 
 ### Task 34: Events; the request trace of the pool's operations (PQP-0117 "Events"; CLI-SDK-0010; OPL-0007)
 
-**Waits for open point 4** for the set of operations and outcomes compared; as written it covers the hidden
-deposit's step 1, the one pool operation whose `prepare` decrypts a balance with the PQZ key.
+**The classes compared** are ruling 7's (OPL-0007's Change of 2026-12-09): every pool `prepare` that proves over a
+note the wallet received (a withdraw of each form, step A, step B, the link, a ragequit, the cooperative exit's
+proof) and the hidden deposit's step 1. **The outcomes compared** are what binds today (ruling 13): a covered and
+an uncovered debit for step 1, a note that proves and one the facade refuses for the others; BCF-0005's SDK test
+is built as a test of today's behaviour; BCF-0003's wider outcome set waits for CLI-SDK-0038.
 
 **Files:** Modify `src/events.rs`, `P/mod.rs`; Create `T/pqz_pool_events.rs`, `T/pqz_pool_trace.rs`.
 
 **Interfaces:**
 - Produces: events by subscription (a deposit landed or completed, a continuation pending or landed, a note
   received, revoked or excluded, a job waiting with its reason), each from the SDK's state, none for a record
-  that did not open; for step 1, `prepare` and the review quote make the same requests for a covered and an
-  uncovered debit, and nothing after the facade's prove call; the source scan of `confidential/mod.rs` (`order`)
+  that did not open; for each class above, `prepare` and the review quote make the same requests for both
+  outcomes, and nothing after the facade's prove call; a prepared pool value never submitted leaves no row, no
+  sealed record and nothing in an export (BCF-0005's SDK row); the source scan of `confidential/mod.rs` (`order`)
   extended to `P/`.
 
 - [ ] **Step 1: Write the failing tests:** one `event_<name>` per event; `no_event_for_an_unopenable_record`;
-  `pool_step1_prepare_requests_equal_for_every_outcome`, `pool_step1_review_quote_requests_equal_for_every_outcome`;
+  `pool_<class>_prepare_requests_equal_for_every_outcome` and
+  `pool_<class>_review_quote_requests_equal_for_every_outcome` per class; `cancelled_pool_preview_leaves_nothing`
+  (stores and an export searched after a cancelled preview, beside a submitted one as control);
   `no_request_after_a_decrypting_facade_call_in_p` (the scan).
 - [ ] **Steps 2–4:** red; implement; G-sdk, G-op.
-- [ ] **Step 5: Mutants** (`POOL_TASK=34`): `one-request-after-a-successful-step1-proof` killed by the trace
-  tests; `event-names-a-dropped-record` killed by its test.
+- [ ] **Step 5: Mutants** (`POOL_TASK=34`): `one-request-after-a-successful-proof`, once per class, killed by
+  that class's trace tests; `draft-written-at-prepare` killed by `cancelled_pool_preview_leaves_nothing`; `event-names-a-dropped-record` killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T34: pool events and request traces`.
 
 ## Part H — the surface, the landing, the round end
@@ -1241,17 +1312,18 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
 
 ## Execution notes
 
-- **Order.** Task 0 first. Part B: 1 alone (it waits for S5's file); 2 → 3 → 4 (one file, `src/op/submit.rs`); 5
+- **Order.** Nothing starts before L3 is merged and reviewed clean (ruling 1). Task 0 first. Part B: 1 alone (it waits for S5's file); 2 → 3 → 4 (one file, `src/op/submit.rs`); 5
   after 4. Part C: 6 → 7 → 8 → 9 → 10 → 11 → 12. Part D: 13 → 14; 15 after 14; 16 after 13; 17 after 6. Part E:
   18 → 19 → 20. Part F: 21 → 22 → 23 → 24 → 25 (one file, `P/verifier.rs`); 22 needs 20. Part G: 26 first; 27
   needs 14, 19, 20 and, on `OFFCHAIN`, 22 … 24; 28 after 27; 29 after 26; 30 after 26 and 19; 31 after 30; 32
   after 26; 33 after 11; 34 after 27. Part H last.
-- **In parallel** (separate agents, one worktree each or `git commit --only` in one): Part B beside everything
-  else; {7 → … → 12} beside {13 → 14 → 15} beside {18 → 19 → 20} once 6 is in; {29}, {32}, {33} beside
+- **In parallel** (separate agents, one worktree each or `git commit --only` in one), all after Task 0: Part B
+  beside everything else; {7 → … → 12} beside {13 → 14 → 15} beside {18 → 19 → 20} once 6 is in; {29}, {32}, {33} beside
   {27 → 28} and {30 → 31} once 26 is in. Two tasks that edit `src/error.rs` or `src/config.rs` append only and
   rebase on each other; two tasks that edit `src/op/submit.rs` do not run in parallel.
 - **On a PRECOMPILE token nothing of Part F is needed:** Tasks 27 … 32 run their `PRECOMPILE` steps first, so the
-  operations do not wait for the verifier-service round; their `OFFCHAIN` steps wait for Part F.
+  operations do not wait for the verifier-service round; their `OFFCHAIN` steps wait for Part F, which waits
+  for that round (ruling 14).
 - **One capped slot per work tree**; the set cells of G-sets run one after another in a work tree.
 - A task that finds a spec rule it cannot follow as stated stops and adds it to the open points; it does not
   choose. A task that needs a change in `ua-rs`, a contract, the node or the service stops likewise.
@@ -1264,7 +1336,7 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
 | the service's side of S5 (the file, its generator, the service's tests), the lean service itself | the verifier-service round; this plan reads the file |
 | the node's rows, door, jobs, waiting reasons, the announce (PQP-0094, PQP-0127 … PQP-0137; VWF-0009, VWF-0010) | the node's round |
 | `scripts/vector_refusals.py`, the outcome fields of today's lists | S6's round |
-| BCF-0001 … BCF-0005 beyond what CLI-SDK-0010 already rules; the CLI's and the upper layers' trace tests | PROPOSED until CLI-SDK-0038 is ruled; L5 … L7 |
+| BCF-0001 … BCF-0005 beyond what CLI-SDK-0010 already rules, but BCF-0005's SDK test (Task 34, ruling 13); the CLI's and the upper layers' trace tests | PROPOSED until CLI-SDK-0038 is ruled; L5 … L7 |
 | OPL's open points (a limit of the SDK's own on a Pending row's age; a same-nonce replacement) | S3's §9: not proposed there |
 | the CLI's pool commands, the generated bindings | L6 (PQP-0122, PQP-0125) |
 | app cores, clients, the signing screens | L5, L7 (PQP-0121, PQP-0123) |
@@ -1274,56 +1346,44 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
 | a disclosure call | the SDK has none (CLI-SDK-0010); PQP-0096 states only that its request never goes to a store |
 | a `bls12381-multi` group or an `msig` as the holder of a confidential debit | PLANNED in CLI-SDK-0009, CLI-SDK-0010; step 1's depositor follows what those rules allow when built |
 
+## Rulings applied (owner 2026-12-09)
+
+The open points this plan listed, as ruled; each is applied in the tasks named. The numbers are the rulings'.
+
+- **Ruling 1, build order (was open point 1).** No early start: no task starts before L3 is merged and reviewed
+  clean, Part B included (PQP-0107 as written). Applied: § Prerequisites, Execution notes.
+- **Ruling 2, a received note's secrets (was open point 7).** `ua-rs` returns a sealed box; the SDK stores it in
+  any `SecureStore`; no user profile is required. Applied: Tasks 6, 12.
+- **Ruling 5, the pool's operations in S3's machine (was open point 3).** One S3 row per attempt (each signed
+  build); the rows of one operation share a group id; S3 gains only that field. With the controller's reading of
+  it: each pool transaction or attempt is one row in §3's existing states; an unsigned, lane-less entry is Ready
+  once proved and written ahead; its lane, nonce, `drop_unsent` and cancel cells are "—"; the one to three
+  transactions of an operation share the group id; no new state. Applied: Tasks 26, 31.
+- **Ruling 6, a second step that waits for a chain fact.** Signed only after the record has landed; no signed
+  transaction is held; no new S3 state. Applied: Tasks 14, 15.
+- **Ruling 7, which pool operations decrypt in `prepare` (was open point 4).** Every `prepare` that proves over a
+  received note, and the hidden deposit. Applied: Tasks 26, 34.
+- **Ruling 8, registration without the other pool's signer.** Refused `FeatureMissing`; the shared row is built
+  once, by whichever L4 round comes first. Applied: Task 15.
+- **Ruling 13, CLI-SDK-0038 (the second half of open point 4).** Build only what binds today plus BCF-0005's SDK
+  test; the rest waits for the owner's ruling of that entry. Applied: Task 34.
+- **Ruling 14, the verifier service (was open point 2).** Part F and the `OFFCHAIN` steps wait for the
+  verifier-service round; the `PRECOMPILE` steps do not. Applied: § Prerequisites, Parts F and G, Execution notes.
+- **Ruling 15, a withdraw's relayer and fee (was open point 5).** The SDK's quote reads them from the gateway's
+  announce (PQP-0128), shows them; the caller confirms and may override. Applied: Task 31.
+- **Ruling 16, the dedication point's read (was open point 6).** The wallet may read its own UA's
+  `UAPaymentKemSet` log after a restore. Applied: Task 13.
+- **Ruling 17, the verdict margin.** Its default is 180 s; `Op::end_preview` and `VerdictCommitted` stay as named.
+  Applied: controller calls 7 … 9, Task 3.
+
+Controller calls added with them (grounded in existing rules; the owner may override each): 10 (the node's door),
+11 (the verdict-only rules of S3 are this plan's), 12 (the named call is the prepare), 13 (both KEM families at
+registration), 14 (the group id's name).
+
 ## Open points for the owner
 
-1. **Starting before L3 (PQP-0107; the L4 spec's "Build when").** The rule: "each layer built once the layer below
-   is merged and reviewed clean"; the L4 spec: "Build when: the `ua-rs` layer is merged". Reading (a): no task
-   starts before L3 is merged. Reading (b), after the precedent of the L2 plan's Part S: Part B (Tasks 1 … 5),
-   which consumes no pool output and repairs rules of the built core, starts now; Parts C … H wait for L3. Task
-   0's Step 1 is the only line that changes.
-2. **§20 against a service that has no plan (PQP-0096 … PQP-0105; VWF-0008, VWF-0012).** §20 is written against
-   the lean service (`POST /v1/pqz-verify`, both encodings, stores); only today's `POST /v1/pqz-verdict` is built,
-   and the lean service has a spec and no plan. VWF-0008: "No test writes an answer's shape by hand"; VWF-0012:
-   the lean routes' rows are written by the service's generator "when [they] are built". Reading (a): Part F and
-   the `OFFCHAIN` steps of Part G wait for the verifier-service round; L4 closes on `PRECOMPILE` tokens first and
-   on `OFFCHAIN` tokens after. Reading (b): Part F is built against a test double written from the service spec's
-   VS-0001, VS-0007, VS-0010 and VS-0020, replaced by the file's rows when the service exists, which is what
-   VWF-0008 forbids for today's route.
-3. **The pool's operations in S3's machine (OPL-0001 against PQP-0116).** OPL-0001 asks a new class to take its
-   states from S3's §3 and to write its row and columns into that page first. S3's states are those of one signed
-   envelope on a lane and nonce (`Pending` and `Ready` are "signed and written ahead"; OPL-0005 is about the
-   lane's nonce; §5 has a cancel of the lane's nonce). PQP-0116: every pool entry but step 1 is "a direct call,
-   with no executed event and no lane nonce of the user's", "no pool operation has a cancel", and one operation
-   runs over one to three transactions. Reading (a): a pool operation is one row in §3's states as they are (an
-   unsigned entry is Ready once proved and written ahead; its `drop_unsent`, cancel and lane cells are "—"), and
-   its continuations are that row's detail. Reading (b): the page gains what the pool needs (a state or a
-   per-transaction detail for a continuation that is pending, renewed or re-proved), by a revision of S3, which
-   was closed as final. Task 26's Step 1 writes whichever is ruled.
-4. **Which pool operations "decrypt in `prepare`" (BCF-0001, OPL-0007; CLI-SDK-0038 open).** BCF-0001 names "the
-   pools' operations when they are built" among the operations whose `prepare` decrypts with a PQZ or a Zether
-   key. S4's §7 puts a pool wallet's scan and every KEM decapsulation outside. Reading (a): only the hidden
-   deposit's step 1 (an op-1 debit, which decrypts the balance) is such an operation, and Task 34's traces cover
-   it. Reading (b): every pool `prepare` that proves over a note the wallet received (a withdraw, a step A, a
-   ragequit: their notes came from deliveries another party chose) is treated the same, and Task 34 compares their
-   traces for every refusal of the facade too. Beside it: BCF-0003 … BCF-0005 are built only after CLI-SDK-0038
-   is ruled; this plan builds none of them.
-5. **Where a withdraw's relayer and fee come from (PQP-0116, PQP-0093 against PQP-0128).** PQP-0116 gives
-   `pqz_anon_withdraw` the inputs "relayer and fee schedule"; the L4 spec names no source for them. The node spec
-   offers one (PQP-0128: the announce's `relayers`, `fee_min`, `fee_recipient`, `release_margin_blocks`).
-   Reading (a): they are the caller's inputs and the SDK reads no announce for them. Reading (b): the SDK's quote
-   reads PQP-0128's announce of each gateway of its list and fills them, the caller confirming. Task 31's
-   **(door)** step is written for (b) and falls away under (a).
-6. **The dedication point's read (PQP-0117 against PQP-0092's privacy rule).** PQP-0117: a restored wallet
-   "re-reads [the dedication point] from the `UAPaymentKemSet` event (display data, absent when the logs are not
-   served)". PQP-0092's list of a wallet's pool reads holds whole ordered pages and reads keyed by the reader's
-   own UA, and names no log query. Reading (a): a log query filtered by the wallet's own UA is a read "keyed by
-   the reader's own UA" and Task 13 makes it through `scaas-rpc`'s existing log read. Reading (b): the pool
-   wallet makes views and page reads only, and the display datum stays absent on a restored wallet.
-7. **A received note's secrets and PQP-0117's "vault" (L3's open point 4).** PQP-0117 keeps a note's opening "in
-   `ua-rs`'s vault, by position" and replacement openings in "the device vault"; the L3 plan found `ua-rs` has no
-   keyed store that outlives the process. Reading (a), L3's (a): `ua-rs` seals the entries into a box and the SDK
-   stores the box as a sealed item (Task 6 holds it). Reading (b): `ua-rs` gains a store of its own and Task 6
-   holds only positions. Tasks 6 and 12 are written so that either holds; the files differ.
+None is left from this plan's list. A task that finds a spec rule it cannot follow as stated adds it here and
+stops.
 
 ## Appendix: every rule of the L4 spec, and its task
 
