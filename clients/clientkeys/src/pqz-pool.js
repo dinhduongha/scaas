@@ -4,7 +4,7 @@
 // a hash row file smartcontracts/vectors/pqz-pool/<set>/hash-<matrix>.json (its `constants`, controller call on Task 17:
 // one generator, every language reads the same rows); nothing is derived here. UNAUDITED.
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { utf8ToBytes, hex, abiEncode } from "./bytes.js";
+import { utf8ToBytes, hex, fromHex, abiEncode } from "./bytes.js";
 import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE } from "./evm.js";
 
 const T = 16;
@@ -280,6 +280,39 @@ export const ctxOf = (name, value) => poolHashStruct(name, value);
 
 export const POOL_DEPOSIT_TAG = hex(keccak_256(utf8ToBytes("SCAAS-PQZ-POOL-DEPOSIT-V1")));
 export const EMPTY_DELIVERY = Object.freeze({ kemScheme: 0, kemCt: "0x", sealedNote: "0x", creatorMemo: "0x" });
+
+/// The stored form of a ciphertext field (PQP-0027 "The output ciphertext's wire form", P46; pqz-ffi `opening::pack`):
+/// each `be8` lane (a coefficient `< q`) as `packBits = ceil(log2 q)` bits, big-endian, coefficient 0 first. `lanes`: hex
+/// or bytes, a whole number of lanes whose bit count is a whole number of bytes.
+export function poolPack(lanes, packBits) {
+  const b = typeof lanes === "string" ? fromHex(lanes) : Uint8Array.from(lanes);
+  const n = b.length / 8;
+  if (!Number.isInteger(n) || (n * packBits) % 8 !== 0) throw new Error("poolPack: whole lanes and bytes");
+  const out = new Uint8Array((n * packBits) / 8);
+  const mask = (1n << BigInt(packBits)) - 1n;
+  let acc = 0n;
+  let bits = 0;
+  let o = 0;
+  for (let i = 0; i < n; i++) {
+    let x = 0n;
+    for (let k = 0; k < 8; k++) x = (x << 8n) | BigInt(b[8 * i + k]);
+    acc = (acc << BigInt(packBits)) | (x & mask);
+    bits += packBits;
+    while (bits >= 8) {
+      bits -= 8;
+      out[o++] = Number((acc >> BigInt(bits)) & 0xffn);
+    }
+    acc &= (1n << BigInt(bits)) - 1n;
+  }
+  return out;
+}
+
+/// PQP-0029's `linkHash = keccak256(abi.encode(link))`, `link = PqzPoolLink { bytes u; bytes v; }`, each field in its
+/// stored form ([`poolPack`], PQP-0027; the Merkle hash plan's Task 6): `u` of `N` lanes, `v` of 16, given expanded (`be8`)
+export function poolLinkHash(uLanes, vLanes, packBits) {
+  const [u, v] = [uLanes, vLanes].map((x) => hex(poolPack(x, packBits)));
+  return hex(keccak_256(abiEncode(["(bytes,bytes)"], [[u, v]])));
+}
 
 /// step 1's `memoHash` word (PQP-0020): `keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))`
 export function foldMemoHash(m1, commitment, delivery) {

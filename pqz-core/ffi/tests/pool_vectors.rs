@@ -1468,3 +1468,99 @@ mod merkle_op {
         }
     }
 }
+
+/// The Merkle hash plan's Task 6 (PQP-0027 "The output ciphertext's wire form", PQP-0029): the link's `u` and `v`,
+/// packed by pqz-core's own packer (`opening::pack`, the stored form the PQZ token's blob uses) from the LINK fixture's
+/// coefficients, are the per-set pinned fields (length and sha256; the same values clientkeys' `poolPack` and
+/// pqz_kat.py's `pack_stored` give), and `linkHash = keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` over them
+/// is the pinned value, which typed.json's LINK row carries
+#[test]
+fn link_fields_packed_by_opening_pack() {
+    use pqz_stmt::pool::{Body, Flags, PoolName};
+    use pqzh_ligero::pool::{fixture::honest, PoolMatrix};
+    use sha2::{Digest, Sha256};
+    // (u: length, sha256), (v: length, sha256), linkHash
+    let (pu, pv, plh): ((usize, &str), (usize, &str), &str) = match SET {
+        "n2048-kmax1024" => (
+            (
+                10752,
+                "5e5da1529777f67a9353c09f1b6da83fc55ec72afd3104cda60a3de84c990fe4",
+            ),
+            (
+                84,
+                "3ed84deff9e8c0cdb5423258408b58b6502fe0e631d91922692fa78edca186d7",
+            ),
+            "0xc9490a10faf2bb41a723bc10b18fbaf157633d4e5ebbf537a327321f442615b2",
+        ),
+        "n2304-kmax4096" => (
+            (
+                13248,
+                "27e213b7194b05871f2fdfc90e745960ba2d8c6ef0e9a577fc2b21bab5bd9fd1",
+            ),
+            (
+                92,
+                "04a0cdf9f3fa225448d87e0d06af452c56f9f8f96894cf0fa790ad4ea55b4fa9",
+            ),
+            "0x0d9e1e5fda82a7e8b231751653bcae711ce0e25b2917ce501a875a27035af938",
+        ),
+        "n2560-kmax16384" => (
+            (
+                16000,
+                "d769505993575b25a7947a71cd713e25da876db10b7cda854137244d490f3a8d",
+            ),
+            (
+                100,
+                "3dc175d1dfd41e03b8ce1a13a7c2620a6c74372d2ce0febe46f35c5d22a7c5f1",
+            ),
+            "0x8c2fd8b3ddb2c8eb684b5eb984c91db2789be016dbd99b052837a3879ae09ba9",
+        ),
+        s => panic!("no pinned link fields for {s}"),
+    };
+    let hex = |b: &[u8]| -> String { b.iter().map(|x| format!("{x:02x}")).collect() };
+    let be = |w: &[u64]| -> Vec<u8> { w.iter().flat_map(|e| e.to_be_bytes()).collect() };
+    let word = |n: usize| -> Vec<u8> {
+        let mut w = vec![0u8; 32];
+        w[24..].copy_from_slice(&(n as u64).to_be_bytes());
+        w
+    };
+    let abi = |b: &[u8]| -> Vec<u8> {
+        [word(b.len()), b.to_vec(), vec![0; (32 - b.len() % 32) % 32]].concat()
+    };
+    let flags = Flags {
+        a: false,
+        c: false,
+        l: false,
+        u: false,
+    };
+    for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+        let fx = honest(PoolName::Link, flags, m);
+        let Body::Link(l) = &fx.stmt.body else {
+            panic!("the LINK fixture's body")
+        };
+        let u = pqz_ffi::opening::pack(&be(&l.u_l));
+        let v = pqz_ffi::opening::pack(&be(&l.v_l));
+        assert_eq!(
+            (u.len(), hex(&Sha256::digest(&u))),
+            (pu.0, pu.1.to_string()),
+            "{m:?}: the packed u"
+        );
+        assert_eq!(
+            (v.len(), hex(&Sha256::digest(&v))),
+            (pv.0, pv.1.to_string()),
+            "{m:?}: the packed v"
+        );
+        let (au, av) = (abi(&u), abi(&v));
+        let enc = [word(32), word(64), word(64 + au.len()), au, av].concat();
+        let lh = format!("0x{}", hex(&pqzh_ligero::merkle::keccak(&[&enc])));
+        assert_eq!(lh, plh, "{m:?}: linkHash over the packed fields");
+    }
+    // typed.json's LINK rows carry it (clientkeys' stage typed)
+    let typed = fs::read_to_string(vectors().join(SET).join("typed.json")).unwrap();
+    let n = typed.matches(&format!("\"linkHash\":\"{plh}\"")).count();
+    assert!(n > 0, "typed.json carries the pinned linkHash");
+    assert_eq!(
+        typed.matches("\"linkHash\":").count(),
+        n,
+        "every linkHash of typed.json is the pinned one"
+    );
+}

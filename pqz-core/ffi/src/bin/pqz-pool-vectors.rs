@@ -494,8 +494,10 @@ fn fixture_rows() -> Vec<String> {
                 Body::Link(l) => {
                     r.push(("linkCommit", digest(&l.link_commit)));
                     r.push(("depositNo", N_DEP.to_string()));
-                    // the link ciphertext `PqzPoolLink { bytes u; bytes v; }` (PQP-0029: 8N + 128 bytes, the statement's
-                    // be64 words), for clientkeys' `linkHash = keccak256(abi.encode(link))` (L0+L1 review cx V-1)
+                    // the link ciphertext's fields expanded, the statement's be64 words (8N + 128 bytes); clientkeys packs
+                    // them itself to the stored form (PACK_BITS a coefficient, PQP-0027) for `linkHash =
+                    // keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` (PQP-0029; L0+L1 review cx V-1; the Merkle
+                    // hash plan's Task 6: never packed here)
                     let be = |w: &[u64]| {
                         hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>())
                     };

@@ -2764,6 +2764,22 @@ POOL_FIELD_WORDS = {
     "salt",
 }
 POOL_KEYS = ("pk_", "u", "v_")
+# the Merkle hash plan's Task 6: sha256 of the LINK fixture's u_l and v_l in the stored form (pack_stored; the same
+# fields pqz-core's opening::pack and clientkeys' poolPack give), per pool set
+POOL_LINK_PACKED = {
+    "n2048-kmax1024": (
+        "5e5da1529777f67a9353c09f1b6da83fc55ec72afd3104cda60a3de84c990fe4",
+        "3ed84deff9e8c0cdb5423258408b58b6502fe0e631d91922692fa78edca186d7",
+    ),
+    "n2304-kmax4096": (
+        "27e213b7194b05871f2fdfc90e745960ba2d8c6ef0e9a577fc2b21bab5bd9fd1",
+        "04a0cdf9f3fa225448d87e0d06af452c56f9f8f96894cf0fa790ad4ea55b4fa9",
+    ),
+    "n2560-kmax16384": (
+        "d769505993575b25a7947a71cd713e25da876db10b7cda854137244d490f3a8d",
+        "3dc175d1dfd41e03b8ce1a13a7c2620a6c74372d2ce0febe46f35c5d22a7c5f1",
+    ),
+}
 # notes.json fixture name -> statement field
 POOL_FIX_FIELD = {
     "leaf": "cm",
@@ -2875,10 +2891,28 @@ def check_pool_stmts(j, d):
                     be64s(fv["salt"]),
                     [x % Q for x in be64s(bytes.fromhex(c["value"]["salt"][2:]))],
                 )
-            # PQP-0029: linkHash = keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; })) (L0+L1 review cx V-1)
+            # PQP-0029: linkHash = keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; })) (L0+L1 review cx V-1), each
+            # field in its stored form (PQP-0027; the Merkle hash plan's Task 6), packed here by pack_stored from op 14's
+            # statement fields, its lengths and sha256 compared with the per-set pins before the hash
             if rel == "LINK":
-                link = abi_bytes(fv["u_l"]) + abi_bytes(fv["v_l"])
-                lh = keccak256(word(32) + word(64) + word(64 + len(abi_bytes(fv["u_l"]))) + link)
+                pu, pv = pack_stored(fv["u_l"]), pack_stored(fv["v_l"])
+                pin = POOL_LINK_PACKED.get(SET)
+                if pin is None:
+                    bad.append(f"{tag}: no pinned packed link fields for {SET}")
+                else:
+                    cmp(
+                        bad,
+                        f"{tag} packed u_l (length, sha256)",
+                        (len(pu), hashlib.sha256(pu).hexdigest()),
+                        (PKP, pin[0]),
+                    )
+                    cmp(
+                        bad,
+                        f"{tag} packed v_l (length, sha256)",
+                        (len(pv), hashlib.sha256(pv).hexdigest()),
+                        (VP, pin[1]),
+                    )
+                lh = keccak256(word(32) + word(64) + word(64 + len(abi_bytes(pu))) + abi_bytes(pu) + abi_bytes(pv))
                 cmp(bad, f"{tag} linkHash = typed.json's", lh.hex(), c["value"]["linkHash"][2:])
         words = {nm: be64s(fv[nm]) for nm, _, _ in fs if nm in POOL_FIELD_WORDS or nm.startswith(POOL_KEYS)}
         for nm, ws in words.items():

@@ -17,7 +17,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { poolHash, poolDom, poolLabel, checkHashRows, expand } from "../src/pqz-pool.js";
+import { poolHash, poolDom, poolLabel, checkHashRows, expand, poolPack, poolLinkHash } from "../src/pqz-pool.js";
+import { createHash } from "node:crypto";
 
 const DIR = fileURLToPath(new URL("../../../smartcontracts/vectors/pqz-pool", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../scripts/pqz-pool-vectors.mjs", import.meta.url));
@@ -198,4 +199,54 @@ test("a hash row file's modulus, tree depth and expand count are bounded", () =>
   assert.equal(expand(seed, 6, 61275424977257n).length, 6, "the positive control");
   for (const q of [0n, 1n, -3n]) assert.throws(() => expand(seed, 1, q), RangeError, `expand q = ${q}`);
   for (const n of [-1, 1.5, 2 ** 20]) assert.throws(() => expand(seed, n, 61275424977257n), RangeError, `n = ${n}`);
+});
+
+/// the Merkle hash plan's Task 6 (PQP-0027, PQP-0029): the link's fields in the stored form, packed by clientkeys itself
+/// from notes.json's expanded LINK fixture; pinned per set (the same values pqz-core's opening::pack and pqz_kat.py's
+/// pack_stored give): each field's length (u: N * PACK_BITS / 8, v: 2 * PACK_BITS) and sha256, then linkHash, which is
+/// not the hash over the be8 form
+const LINK_PINS = {
+  "n2048-kmax1024": {
+    bits: 42,
+    u: [10752, "5e5da1529777f67a9353c09f1b6da83fc55ec72afd3104cda60a3de84c990fe4"],
+    v: [84, "3ed84deff9e8c0cdb5423258408b58b6502fe0e631d91922692fa78edca186d7"],
+    linkHash: "0xc9490a10faf2bb41a723bc10b18fbaf157633d4e5ebbf537a327321f442615b2",
+  },
+  "n2304-kmax4096": {
+    bits: 46,
+    u: [13248, "27e213b7194b05871f2fdfc90e745960ba2d8c6ef0e9a577fc2b21bab5bd9fd1"],
+    v: [92, "04a0cdf9f3fa225448d87e0d06af452c56f9f8f96894cf0fa790ad4ea55b4fa9"],
+    linkHash: "0x0d9e1e5fda82a7e8b231751653bcae711ce0e25b2917ce501a875a27035af938",
+  },
+  "n2560-kmax16384": {
+    bits: 50,
+    u: [16000, "d769505993575b25a7947a71cd713e25da876db10b7cda854137244d490f3a8d"],
+    v: [100, "3dc175d1dfd41e03b8ce1a13a7c2620a6c74372d2ce0febe46f35c5d22a7c5f1"],
+    linkHash: "0x8c2fd8b3ddb2c8eb684b5eb984c91db2789be016dbd99b052837a3879ae09ba9",
+  },
+};
+
+test("link_hash_over_packed_fields", () => {
+  const sha = (b) => createHash("sha256").update(b).digest("hex");
+  assert.deepEqual(Object.keys(LINK_PINS), SETS.sort());
+  for (const s of SETS) {
+    const pin = LINK_PINS[s];
+    const q = BigInt(
+      /^q\s*=\s*(\d+)/m.exec(readFileSync(join(DIR, "../../../pqz-core/params/sets", s, "set.toml"), "utf8"))[1],
+    );
+    assert.equal((q - 1n).toString(2).length, pin.bits, `${s}: PACK_BITS`);
+    const links = JSON.parse(readFileSync(join(DIR, s, "notes.json"), "utf8")).fixtures.filter(
+      (r) => r.relation === "LINK",
+    );
+    assert.ok(links.length > 0, `${s}: a LINK fixture`);
+    for (const x of links) {
+      const [u, v] = [x.linkU, x.linkV].map((f) => poolPack(f, pin.bits));
+      assert.deepEqual([u.length, sha(u)], pin.u, `${s} ${x.matrix}: the packed u`);
+      assert.deepEqual([v.length, sha(v)], pin.v, `${s} ${x.matrix}: the packed v`);
+      const lh = poolLinkHash(x.linkU, x.linkV, pin.bits);
+      assert.equal(lh, pin.linkHash, `${s} ${x.matrix}: linkHash over the packed fields`);
+      // the be8 form (64 bits a lane: the identity) gives another hash
+      assert.notEqual(poolLinkHash(x.linkU, x.linkV, 64), lh, `${s} ${x.matrix}: the be8 form's hash differs`);
+    }
+  }
 });

@@ -27,6 +27,7 @@ import {
   EMPTY_DELIVERY,
   POOL_SINK,
   poolTypedDigest,
+  poolLinkHash,
 } from "../src/pqz-pool.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -138,22 +139,13 @@ const T = {
 };
 const Z = { w0: hex(fill(32, 0)), w1: hex(fill(32, 0)) };
 
-/// PQP-0029's `linkHash = keccak256(abi.encode(link))`, `link = PqzPoolLink { bytes u; bytes v; }` from the notes stage's
-/// LINK fixture (L0+L1 review cx V-1: the real hash of the statement's ciphertext, not a fixed value). abi.encode of a
-/// dynamic struct: the tuple's offset (0x20), then the tuple: u's and v's offsets, each a length word and its bytes
-/// right-padded to 32
-function linkHash(uHex, vHex) {
+/// PQP-0029's `linkHash` (src/pqz-pool.js poolLinkHash) over the notes stage's LINK fixture (L0+L1 review cx V-1: the
+/// real hash of the statement's ciphertext): notes.json keeps `linkU` / `linkV` expanded (`be8`) and clientkeys packs
+/// them itself to the stored form at the set's `PACK_BITS = ceil(log2 q)` (the Merkle hash plan's Task 6)
+function linkHash(uHex, vHex, packBits) {
   if (typeof uHex !== "string" || typeof vHex !== "string")
     throw new Error("pqz-pool-vectors typed: LINK without linkU / linkV");
-  const [u, v] = [uHex, vHex].map((h) => Buffer.from(h.replace(/^0x/, ""), "hex"));
-  const word = (n) => {
-    const w = Buffer.alloc(32);
-    w.writeBigUInt64BE(BigInt(n), 24);
-    return w;
-  };
-  const padded = (b) => Buffer.concat([word(b.length), b, Buffer.alloc((32 - (b.length % 32)) % 32)]);
-  const pu = padded(u);
-  return hex(keccak_256(Buffer.concat([word(0x20), word(0x40), word(0x40 + pu.length), pu, padded(v)])));
+  return poolLinkHash(uHex, vHex, packBits);
 }
 /// a populated test delivery: fixed bytes, no KEM
 const DELIVERY = {
@@ -164,7 +156,7 @@ const DELIVERY = {
 };
 
 /// the entry struct and its value of one fixture row (`all`: the set's rows, for step B's and the link's nullifier)
-function entry(x, all) {
+function entry(x, all, packBits) {
   const { chainUid, token, relayer, feeRecipient, recipient, validUntilBlock } = T;
   const c1 = x.flags[3] === "1";
   const delivery = c1 ? DELIVERY : EMPTY_DELIVERY;
@@ -275,7 +267,7 @@ function entry(x, all) {
           chainUid,
           token,
           nullifier: nfOf("WITHDRAW", "A0C0L1U0"),
-          linkHash: linkHash(x.linkU, x.linkV),
+          linkHash: linkHash(x.linkU, x.linkV, packBits),
           relayer,
           feeRecipient,
           validUntilBlock,
@@ -365,13 +357,15 @@ function signed(fx) {
 function typed(set) {
   const files = ["notes.json", "derive.json"];
   const notes = JSON.parse(readFileSync(`${DIR}/${set}/notes.json`, "utf8"));
+  // PACK_BITS = ceil(log2 q) of the set (P46, PqzSet.PACK_BITS): the stored form the link's fields are hashed in
+  const packBits = (setQ(set) - 1n).toString(2).length;
   const typehashes = Object.keys(POOL_TYPES).map((name) => ({
     name,
     typeString: typeString(name),
     typehash: typehash(name),
   }));
   const ctx = notes.fixtures.map((x) => {
-    const [struct, value] = entry(x, notes.fixtures);
+    const [struct, value] = entry(x, notes.fixtures, packBits);
     return { relation: x.relation, flags: x.flags, matrix: x.matrix, struct, value, ctx: ctxOf(struct, value) };
   });
   const noteIn = notes.fixtures.find((r) => r.relation === "NOTE-IN" && r.matrix === "mds");

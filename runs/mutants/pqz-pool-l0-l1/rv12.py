@@ -12,7 +12,7 @@ T_KAT = "python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-k
 MUTANTS = [
     (
         "rv12-rust-typed-optional",
-        [(VBIN, 'if only != Some("notes") && !dir.join("typed.json").exists() {', "if false {")],
+        [(VBIN, 'if full && !dir.join("typed.json").exists() {', "if false {")],
         T18,
         "full_check_refuses_missing_typed",
     ),
