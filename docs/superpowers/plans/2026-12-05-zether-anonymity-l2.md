@@ -1307,6 +1307,49 @@ the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/ac
   `initialize` and first writes, on the test-SRS harness; controller call 9, review X-8); its B2 takes Part S's Task
   3, not a commit of this plan. L3 (`ua-rs`) starts once this layer is merged and reviewed clean (ZAP-0071).
 
+### Task 35: The inner fee's beneficiary takes any UA (CTR-ZTH-0005's Change of 2026-12-08)
+
+Listed last, **run before Task 31**: it moves `ZetherLib`'s bytecode, so the release pins of Task 31 and the gas rows
+of Task 32 are made after it. No statement, transcript, relation or typed struct moves: no vector and no
+`proofSystemId` changes, and no client changes.
+
+**Files:** Modify `src/zether/ZetherLib.sol` (the inner fee: the check that the beneficiary is registered as
+`zether-bls12381` leaves, with the comment that belonged to the confidential credit of before plan 5h); Test
+`test/zether/ZetherFeeBeneficiary.t.sol` (name free); every existing test that pins `AccountNotRegistered` for a
+beneficiary states the new behaviour in the same commit.
+
+**Required properties** (on every transfer format that names a beneficiary: single, multi, and the hidden deposit
+where Task 18 is built):
+- A beneficiary that is the native id of an address receives exactly `fee · shieldScale` on its public balance,
+  from `SHIELD_POOL`; so does a derived UA of another kind, on the UA ledger (`UATransfer`). `totalShielded` falls by
+  `fee`, and `balanceOf(SHIELD_POOL) == totalShielded · shieldScale` holds after the call.
+- A registered Zether UA is paid as before (the positive control; its figures do not move except by gas).
+- A zero beneficiary pays nothing: no move out of `SHIELD_POOL`, `totalShielded` unchanged by a fee, and the sender's
+  debit is `v` alone.
+- The fee is no registration: after a fee to a native id or to an unregistered id, the registry holds no new record.
+- The ledger's own refusals are unchanged and are not this task's to add to: the test states what the ledger does
+  today for a beneficiary equal to the token itself, to `UA_POOL` and to `SHIELD_POOL`. **Stop rule:** a beneficiary
+  for which the pool invariant above does not hold after the call (the candidate is `SHIELD_POOL` itself: debited from
+  `totalShielded`, paid from the pool to the pool) goes to the owner with the case; no refusal is added on the
+  controller's own call.
+
+- [ ] **Step 1: tests** of the properties above, each negative beside its positive control.
+- [ ] **Step 2: red:** the native-id test fails with `AccountNotRegistered(beneficiary)`; the zero-beneficiary and
+  registered-UA tests pass before and after.
+- [ ] **Step 3:** drop the check. `_requireRegistered` stays for the sender and the receivers.
+- [ ] **Step 4:** G-default (the code every Zether token reaches: every forge directory at the default set, one
+  directory per call, then `script/pqz/at-set.sh others sensitive` and `others modules`), G-size, G-docs. Every gas
+  pin and size row that moves, old → new, in the commit body, at each set where it moves; `ZetherLib`'s `LinkClosure`
+  pin with them.
+- [ ] **Step 5: Mutant** (`ZPL2_TASK=35`): `fee-beneficiary-registered-check-restored` (the check put back) killed by
+  the native-id test with `AccountNotRegistered`; `fee-zero-beneficiary-pays` (the zero branch returns the fee) killed
+  by the zero-beneficiary test.
+- [ ] **Step 6: Commit** `zether-pool L2 T35: the inner fee's beneficiary takes any UA`; then `docs/contracts/zether.md`
+  (CTR-ZTH-0005's Change and §7's fee paragraph) and `docs/decisions/CTR-ZTH-0005.md` say BUILT with the commit, and
+  ZAP-0016's note loses its "until then".
+
+**Closes:** CTR-ZTH-0005's Change of 2026-12-08 (owner).
+
 ---
 
 ## Execution notes
@@ -1314,7 +1357,7 @@ the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/ac
 - **Order.** 1 → 2. Then Part B (3 → 4 → 5) and Part C (6 → 7 → 8 → 9 Steps 1–6 → 10; 11 any time after 7) may run
   side by side; none of Tasks 1–12 waits for Part S. **Part S merged**, then 13 → 14 (14 also after 5, 9, 11).
   Entries: 15, 16 → 17 → 18 → 19 → 20; 21 and 22 after 19; 23 and 24 after 19; 25 after 24; 26 after 22 and 24; 27
-  after 26. 28–30 (the check) any time after Part S. 9 Step 7 and 31 after Prerequisite 4; 32 after 31; 33; 34 last.
+  after 26. 28–30 (the check) any time after Part S. 9 Step 7 and 31 after Prerequisite 4; 35 any time after 2 and before 31; 32 after 31; 33; 34 last.
   Task 12 has no work.
 - **Gate once on the final tree:** the full matrix runs at Task 34 only; each task runs the gates its Step 4 names
   ("Gate recipes"), its mutants and every pin it moves, in its own commit.
@@ -1442,3 +1485,4 @@ Also written with these answers, one rule with the PQZ design: every `ConfigFiel
 | ZAP-0079 (this layer's rows) | 14, 15, 16, 18–22 | `typed`, `create`, `entries`, `delivery`; the router op's and the registry's rows: Part S; the derivation and wallet rows: L3, L4 |
 | ZAP-0080 | 31, 32 | the setup: keys generated from the published EIP-4844 transcript, pinned by `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, ARCH-POS-0031's Change, no contribution of ours); the generation is L0 Task 17 Step 3, the controller's |
 | Overview §2 shared code | 2 | |
+| CTR-ZTH-0005's Change of 2026-12-08 (the fee's beneficiary) | 35 | owner ruling; no ZAP row |

@@ -417,8 +417,9 @@ in [Multi-recipient transfer](#multi-recipient).
 
 `fee = confidentialFee()` if `beneficiary ≠ 0`, else `0` (a fixed fee per token, never a function of `v`). Since plan 5h the beneficiary
 fee is **not** a confidential credit (before, the effect was `pend_ben.C += [fee]G`, `pendingSeq_ben++`): the library returns the `fee` it debited from `totalShielded` and the token pays exactly that
-from `SHIELD_POOL` to the beneficiary's public UA-ledger balance (spendable at once, visible on `UATransfer`); a fee needs a
-registered, UA-ledger-enabled beneficiary. The relation is unchanged (`fee` was already public in the statement). This is the
+from `SHIELD_POOL` to the beneficiary's public UA-ledger balance (spendable at once, visible on `UATransfer`); as built a fee needs a
+registered, UA-ledger-enabled beneficiary, a check that leaves with
+[CTR-ZTH-0005](#CTR-ZTH-0005)'s Change of 2026-12-08. The relation is unchanged (`fee` was already public in the statement). This is the
 `txFee` of [CTR-PQZ-0006](pq-zero-knowledge.md#CTR-PQZ-0006). The multi-recipient format adds the sender's per-leg
 **`decoyFee`** `d` (owner 2026-10-20, as PQZ op 7; built in the 5h final fix wave): there `fee = txFee + M · d` (§ CTR-ZTH-0037);
 the single format never pays one.
@@ -913,6 +914,15 @@ subtracted homomorphically `C_acc − [fee]G` and paid, since plan 5h, from `SHI
 **outer** fee is paid from the token's **public** ERC-20 balance (`wrap`/`unwrap` the underlying 1:1). Three
 combinations serve different cases: inner only (a relayer that holds a confidential account), outer only (a relayer
 paid in the public balance), or a direct call with neither.
+
+**Change (owner 2026-12-08; SPECIFIED, built by the Zether pool L2 plan's Task 35).** The beneficiary of the inner fee is
+**any non-zero UA, the native id of an address included**. The fee has been a payment from `SHIELD_POOL` to a public
+UA-ledger balance since plan 5h, and the public side of a Zether token may be any UA
+([CTR-ZTH-0051](#CTR-ZTH-0051)); the check that the beneficiary is registered as `zether-bls12381`
+(`AccountNotRegistered`) guarded the confidential credit of before 5h, which no longer exists, and leaves. Nothing
+else moves: a zero beneficiary pays no fee, `fee` stays `confidentialFee()` and public in the statement, the
+relation, the statement bytes and the `proofSystemId`s are unchanged. Until Task 35 is built the code still refuses a
+beneficiary that is not a registered Zether UA.
 
 <a id="fixed-fee"></a>
 <a id="CTR-ZTH-0007"></a>**CTR-ZTH-0007** — **Fees are flexible for public tokens and fixed for confidential ones** (owner).
