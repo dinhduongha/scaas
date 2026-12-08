@@ -78,7 +78,7 @@ library PqzSet {
     bytes32 internal constant PQZH_POOL_ID_P2 = 0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d;
     /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
     /// selftest.json's digest; 0 at a set without a pool)
-    bytes32 internal constant POOL_SELFTEST = 0xaeb6c2d11f55a725ad9fa860e2a8e7c0dc94d4c999997aaf61f554f720eb8a1d;
+    bytes32 internal constant POOL_SELFTEST = 0x30d5bbd49efb1fc1aa6c5bdbb90e4e7cfb5d60a5dd2d2346f4943e06f2944a26;
     /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS (10,836 zero bytes: a new account's `acc`, P46)
     bytes32 internal constant ZERO_HASH = 0x1f6df2124f23e486a7a49fa2b618393f03edacce43c3f4a67fed3700704b83a5;
     /// the precompile's OP_SELFTEST answer at this set (smartcontracts/vectors/pqz/selftest.json hash; 0: no vectors yet)
@@ -90,7 +90,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0xe95da09c69ba5c813eb52349f08dd1551ad85c9c54aa17802e3536897b008b8e;
+    bytes32 internal constant SET_DIGEST = 0xe203a623dea6a4b4f0b1195948f77aef04905fc4523579558296d39f016787eb;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

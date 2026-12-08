@@ -114,6 +114,63 @@ fn section(name: &str, rows: &[String]) -> String {
     format!("  \"{name}\": [\n    {}\n  ]", rows.join(",\n    "))
 }
 
+/// op 15's four op 13 answers (PQP-0054 "The self-test"; the Merkle hash plan's Task 5), recomputed here from the
+/// reference compression and the tree rules on `selftest::merkle_kat_inputs()`, and required equal to what op 13 (the
+/// library's `merkle::hash`, which op 15 hashes) answers; `APPEND` MDS, `APPEND` Poseidon2, `PATH` MDS, `PATH` Poseidon2
+fn merkle_kat_reference() -> Result<[Vec<u8>; 4], String> {
+    let inputs = pqz_ffi::selftest::merkle_kat_inputs();
+    let mut out: [Vec<u8>; 4] = Default::default();
+    for (k, inp) in inputs.iter().enumerate() {
+        let m = if inp[1] == 0 {
+            PoolMatrix::Mds
+        } else {
+            PoolMatrix::P2
+        };
+        let idx = u32::from_be_bytes(inp[28..32].try_into().unwrap());
+        let d: Vec<D8> = inp[32..].chunks(64).map(dec8).collect();
+        let z = h::zeros(m);
+        let want: Vec<u8> = if inp[2] == 0 {
+            // APPEND: the frontier node of each set bit, ascending; z_i at each zero bit; the root, then `cur` before
+            // the step at the lowest zero bit
+            let low = (!idx).trailing_zeros() as usize;
+            let (mut cur, mut used, mut node) = (d[0], 1, None);
+            for i in 0..DEPTH {
+                if i == low {
+                    node = Some(cur);
+                }
+                cur = if (idx >> i) & 1 == 1 {
+                    used += 1;
+                    h::compress(m, &d[used - 1], &cur)
+                } else {
+                    h::compress(m, &cur, &z[i])
+                };
+            }
+            [enc8(&cur), node.map_or(vec![], |n| enc8(&n))].concat()
+        } else {
+            // PATH: the 32 values of `cur`, levels 1 to 32
+            let mut cur = d[0];
+            (0..DEPTH)
+                .flat_map(|i| {
+                    cur = if (idx >> i) & 1 == 1 {
+                        h::compress(m, &d[1 + i], &cur)
+                    } else {
+                        h::compress(m, &cur, &d[1 + i])
+                    };
+                    enc8(&cur)
+                })
+                .collect()
+        };
+        let (rc, got) = answer(inp);
+        if rc != pqz_ffi::PQZ_FFI_OK || got != want {
+            return Err(format!(
+                "selftest: op 13 on merkle_kat input {k} is not the reference answer"
+            ));
+        }
+        out[k] = want;
+    }
+    Ok(out)
+}
+
 /// a `"key":"value"` string field of one JSON line
 fn field<'a>(line: &'a str, key: &str) -> Option<&'a str> {
     let k = format!("\"{key}\":\"");
@@ -1579,13 +1636,20 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         "max-proof-len.json".into(),
         doc(head("max-proof-len"), vec![section("rows", &maxes)]),
     ));
-    // op 15's digest (PQP-0051, Task 21): pool_kat ‖ the two pool ids ‖ the four results, as selftest::pool_digest
+    // op 15's digest (PQP-0051, Task 21): pool_kat ‖ merkle_kat ‖ the two pool ids ‖ the four results, as
+    // selftest::pool_digest (merkle_kat since the Merkle hash plan's Task 5, PQP-0054 "The self-test")
     let results: [bool; 4] = self_res
         .try_into()
         .map_err(|_| "selftest: not one pair per pool id".to_string())?;
     let kat = pqz_ffi::selftest::pool_kat();
+    let answers = merkle_kat_reference()?;
+    let mkat = pqz_ffi::selftest::merkle_kat();
+    if keccak(&[&answers[0], &answers[1], &answers[2], &answers[3]]) != mkat {
+        return Err("selftest: merkle_kat is not keccak256 of the four reference answers".into());
+    }
     let pre = pqz_ffi::selftest::pool_preimage(
         &kat,
+        &mkat,
         [
             &pqz_stmt::pool::PQZH_POOL_ID_MDS,
             &pqz_stmt::pool::PQZH_POOL_ID_P2,
@@ -1600,6 +1664,16 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             vec![
                 section("sources", &self_rows),
                 format!("  \"poolKat\": \"{}\"", hex(&kat)),
+                format!("  \"merkleKat\": \"{}\"", hex(&mkat)),
+                format!(
+                    "  \"merkleAnswers\": {}",
+                    obj(&[
+                        ("appendMds", q(&hex(&answers[0]))),
+                        ("appendP2", q(&hex(&answers[1]))),
+                        ("pathMds", q(&hex(&answers[2]))),
+                        ("pathP2", q(&hex(&answers[3]))),
+                    ])
+                ),
                 format!("  \"results\": [{}]", res.join(",")),
                 format!("  \"preimage\": \"{}\"", hex(&pre)),
                 format!("  \"digest\": \"{}\"", hex(&keccak(&[pre.as_slice()]))),

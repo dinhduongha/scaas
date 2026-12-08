@@ -241,6 +241,17 @@ def pool_row_absent(t):
     pool_edit(t)
 
 
+def drop_merkle_kat(t):
+    """the Merkle hash plan, Task 5: S2's pool selftest.json of the shape before merkle_kat (no merkleKat, no op 13
+    answers)"""
+    p = os.path.join(t, os.path.relpath(g.pool_selftest_file(S2), REPO))
+    with open(p, encoding="utf-8") as f:
+        d = json.load(f)
+    del d["merkleKat"], d["merkleAnswers"]
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+
+
 def write_refused_unchanged(t):
     """gen_set.py --all on the copy; a changed id-digests.json turns a refusal into a pass of nothing"""
     p = os.path.join(t, os.path.relpath(g.DIGESTS, REPO))
@@ -295,6 +306,14 @@ def main():
         lambda t: gen(t, S2)[0] == 0 and gen(t, S2, "--check") or (1, "the write failed"),
         1,
         "no pool self-test digest",
+    )
+    # PQP-0051 / PQP-0054 (the Merkle hash plan, Task 5): a pool set's selftest.json without merkle_kat: --check fails
+    case(
+        "PQP-54: a pool selftest.json without merkleKat: --check fails",
+        drop_merkle_kat,
+        lambda t: gen(t, S2, "--check"),
+        1,
+        "op 13 answers",
     )
     # PQP-0004: an unknown flag is refused, and writes nothing
     case("PQP-4: gen_set.py --chekc refused", nothing, lambda t: gen(t, "--chekc"), 1, "unknown")

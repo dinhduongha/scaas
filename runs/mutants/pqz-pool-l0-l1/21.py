@@ -12,7 +12,8 @@ MUTANTS = [
     ),
     (
         "st-drop-ids",
-        [(SELF, "    [&pool_kat[..], ids[0], ids[1], &results.map(u8::from)].concat()", "    [&pool_kat[..], &results.map(u8::from)].concat()")],
+        # the Merkle hash plan's Task 5: the preimage's array is one element per line (merkle_kat after pool_kat)
+        [(SELF, "        merkle_kat,\n        ids[0],\n        ids[1],\n", "        merkle_kat,\n")],
         T21,
         "pool_selftest_binds_ids",
     ),

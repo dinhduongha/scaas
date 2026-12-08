@@ -555,7 +555,8 @@ fn pool_unhex(h: &str) -> Vec<u8> {
         .collect()
 }
 
-/// `pool_digest()` equals selftest.json's digest, the four results are 1, 0, 1, 0; the zero word without a pool
+/// `pool_digest()` equals selftest.json's digest, the four results are 1, 0, 1, 0; the preimage is 132 bytes with
+/// `merkle_kat` at bytes 32 to 63 (the Merkle hash plan's Task 5); the zero word without a pool
 #[test]
 fn pool_selftest_vector() {
     if !stmt::pool::HAS_POOL {
@@ -567,11 +568,114 @@ fn pool_selftest_vector() {
         .expect("no node fault")
         .expect("the pool self-test computes");
     assert_eq!(r.results, [true, false, true, false]);
+    // the shape first (the Merkle hash plan's Task 5), then the recorded values
+    assert_eq!(r.preimage.len(), 132, "op 15's preimage: 132 bytes");
+    assert_eq!(
+        &r.preimage[..32],
+        &r.pool_kat[..],
+        "pool_kat at bytes 0 to 31"
+    );
+    assert_eq!(
+        &r.preimage[32..64],
+        &selftest::merkle_kat()[..],
+        "merkle_kat at bytes 32 to 63"
+    );
     assert_eq!(
         pool_hex(&selftest::pool_digest().expect("no node fault")),
         pool_field(&j, "digest")
     );
     assert_eq!(pool_hex(&r.digest), pool_field(&j, "digest"));
+    assert_eq!(pool_hex(&r.merkle_kat), pool_field(&j, "merkleKat"));
+    assert_eq!(pool_hex(&r.preimage), pool_field(&j, "preimage"));
+}
+
+/// the four op 13 answers selftest.json records, in its order
+fn merkle_answers(j: &str) -> [Vec<u8>; 4] {
+    ["appendMds", "appendP2", "pathMds", "pathP2"].map(|k| pool_unhex(&pool_field(j, k)))
+}
+
+/// PQP-0054 "The self-test": the four recorded answers, hashed raw in the order `append_mds, append_p2, path_mds,
+/// path_p2`, are the production `merkle_kat` in op 15's preimage (built by hand); one byte of `merkle_kat` changed, or
+/// `append_p2` and `path_mds` exchanged in the hash, moves the digest
+#[test]
+fn pool_selftest_binds_merkle_kat() {
+    use stmt::pool::{PQZH_POOL_ID_MDS as MDS, PQZH_POOL_ID_P2 as P2};
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let r = selftest::pool_report()
+        .expect("no node fault")
+        .expect("the pool self-test computes");
+    let a = merkle_answers(&j);
+    assert_eq!(
+        a.iter().map(Vec::len).collect::<Vec<_>>(),
+        [128, 128, 2048, 2048]
+    );
+    let mk = selftest::keccak(&[&a[0], &a[1], &a[2], &a[3]]);
+    let hand = [&r.pool_kat[..], &mk, &MDS, &P2, &[1, 0, 1, 0]].concat();
+    assert_eq!(
+        hand, r.preimage,
+        "the recorded answers' hash is op 15's merkle_kat"
+    );
+    let pinned = pool_unhex(&pool_field(&j, "digest"));
+    assert_eq!(selftest::keccak(&[&hand]).to_vec(), pinned);
+    let mut m = mk;
+    m[7] ^= 1;
+    let d = selftest::keccak(&[&selftest::pool_preimage(
+        &r.pool_kat,
+        &m,
+        [&MDS, &P2],
+        r.results,
+    )]);
+    assert_ne!(d.to_vec(), pinned, "merkle_kat changed, digest unchanged");
+    let swapped = selftest::keccak(&[&a[0], &a[2], &a[1], &a[3]]);
+    let d = selftest::keccak(&[&selftest::pool_preimage(
+        &r.pool_kat,
+        &swapped,
+        [&MDS, &P2],
+        r.results,
+    )]);
+    assert_ne!(
+        d.to_vec(),
+        pinned,
+        "append_p2 and path_mds exchanged, digest unchanged"
+    );
+}
+
+/// PQP-0054 "The self-test": the four inputs, built here from the word numbers of the rule (`index = 5`; the leaf words
+/// `0 … 7`; `APPEND`'s level-0 node `8 … 15` and level-2 node `16 … 23`; `PATH`'s level-`i` sibling `8(i + 1) … 8(i + 1) +
+/// 7`), are the library's, and op 13 answers them with selftest.json's recorded answers
+#[test]
+fn merkle_kat_inputs_are_the_specified_ones() {
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let words = |r: std::ops::Range<u64>| -> Vec<u8> { r.flat_map(u64::to_be_bytes).collect() };
+    let header = |mx: u8, mode: u8| -> Vec<u8> {
+        let mut h = vec![13, mx, mode];
+        h.extend([0u8; 25]);
+        h.extend(5u32.to_be_bytes());
+        h
+    };
+    let append = |mx| [header(mx, 0), words(0..8), words(8..16), words(16..24)].concat();
+    let path = |mx| {
+        let mut b = [header(mx, 1), words(0..8)].concat();
+        (0..32u64).for_each(|i| b.extend(words(8 * (i + 1)..8 * (i + 1) + 8)));
+        b
+    };
+    let want = [append(0), append(1), path(0), path(1)];
+    assert_eq!(selftest::merkle_kat_inputs(), want);
+    let rec = merkle_answers(&j);
+    for (k, x) in want.iter().enumerate() {
+        let mut out = vec![0xa5u8; 2048];
+        let mut n = 0usize;
+        let rc = unsafe {
+            pqz_precompile_bytes(x.as_ptr(), x.len(), out.as_mut_ptr(), out.len(), &mut n)
+        };
+        assert_eq!((rc, &out[..n]), (PQZ_FFI_OK, &rec[k][..]), "input {k}");
+    }
 }
 
 /// L0 review group 6 (Codex R-10, E-1): each compiled self-test pair is RAGEQUIT-PUB C0 under its own slot's pool id;
@@ -781,10 +885,10 @@ fn pool_selftest_binds_ids() {
     let r = selftest::pool_report()
         .expect("no node fault")
         .expect("the pool self-test computes");
-    let hand = [&r.pool_kat[..], &MDS, &P2, &[1, 0, 1, 0]].concat();
+    let hand = [&r.pool_kat[..], &r.merkle_kat, &MDS, &P2, &[1, 0, 1, 0]].concat();
     assert_eq!(pool_hex(&hand), pool_field(&j, "preimage"));
     assert_eq!(
-        selftest::pool_preimage(&r.pool_kat, [&MDS, &P2], r.results),
+        selftest::pool_preimage(&r.pool_kat, &r.merkle_kat, [&MDS, &P2], r.results),
         hand
     );
     let pinned = pool_unhex(&pool_field(&j, "digest"));
@@ -795,7 +899,12 @@ fn pool_selftest_binds_ids() {
         } else {
             p[7] ^= 1;
         }
-        let d = selftest::keccak(&[&selftest::pool_preimage(&r.pool_kat, [&m, &p], r.results)]);
+        let d = selftest::keccak(&[&selftest::pool_preimage(
+            &r.pool_kat,
+            &r.merkle_kat,
+            [&m, &p],
+            r.results,
+        )]);
         assert_ne!(d.to_vec(), pinned, "id {k} changed, digest unchanged");
     }
 }

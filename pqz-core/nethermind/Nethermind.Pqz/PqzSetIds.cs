@@ -10,15 +10,15 @@ public static class PqzSetIds
 #if PQZ_SET_N2048_KMAX1024
     public const string PqzlId = "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e", PqzhId = "3cf01f8334f4a200471100233fa0d85944e60830d1dc8873577a31d4dff58439";
     public const string PoolIdMds = "0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21", PoolIdP2 = "3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d";
-    public const string PoolSelftest = "aeb6c2d11f55a725ad9fa860e2a8e7c0dc94d4c999997aaf61f554f720eb8a1d";
+    public const string PoolSelftest = "30d5bbd49efb1fc1aa6c5bdbb90e4e7cfb5d60a5dd2d2346f4943e06f2944a26";
 #elif PQZ_SET_N2304_KMAX4096
     public const string PqzlId = "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2", PqzhId = "13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6";
     public const string PoolIdMds = "1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749", PoolIdP2 = "0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa";
-    public const string PoolSelftest = "cf619d0858f7c7fb79b510c0e21cc8f546017ac4c35f6831c0e9e40217e6474c";
+    public const string PoolSelftest = "8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3";
 #elif PQZ_SET_N2560_KMAX16384
     public const string PqzlId = "38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931", PqzhId = "4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7";
     public const string PoolIdMds = "cbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520", PoolIdP2 = "9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d";
-    public const string PoolSelftest = "e0af274cff519c5a68990da5b28f645939ad97f70a082b40c9f9c2d4ad74d004";
+    public const string PoolSelftest = "f89ec1ab75fae6f77ad846cf287669715177980b6b149889eaa0f6d61989051c";
 #elif PQZ_SET_N2816_KMAX65536
     public const string PqzlId = "5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526", PqzhId = "";
     public const string PoolIdMds = "", PoolIdP2 = "";

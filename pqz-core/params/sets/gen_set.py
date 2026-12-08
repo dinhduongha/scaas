@@ -921,8 +921,9 @@ def pool_selftest_file(name):
 
 def pool_selftest(name, f=None):
     """op 15's answer at the set (PQP-0051; pqz-pool L0 Task 21; op 13 until the owner's numbering of 2026-12-08): smartcontracts/vectors/pqz-pool/<set>/selftest.json's
-    digest, written by pqz-pool-vectors proofs as selftest::pool_digest computes it (keccak256 of its preimage: pool_kat,
-    the set's two pool ids, the four results); the zero word at a set without a pool. A set with a pool whose file has
+    digest, written by pqz-pool-vectors proofs as selftest::pool_digest computes it (keccak256 of its 132-byte preimage:
+    pool_kat, merkle_kat, the set's two pool ids, the four results; merkle_kat = keccak256 of the four op 13 answers
+    the file records, PQP-0054, the Merkle hash plan's Task 5); the zero word at a set without a pool. A set with a pool whose file has
     no digest yet, or whose preimage carries other pool ids (vectors of an older preset: regenerate them), is stale:
     zero, a warning, and --check fails. A digest that is not keccak256 of its preimage, or a preimage of another
     length, is refused."""
@@ -947,13 +948,21 @@ def pool_selftest(name, f=None):
     pre, d = bytes.fromhex(j["preimage"][2:]), bytes.fromhex(j["digest"][2:])
     ids_ = pool_ids(name)
     assert keccak256(pre) == d, f"{name}: selftest.json's digest is not keccak256 of its preimage"
-    assert len(pre) == 100, f"{name}: selftest.json's preimage is not 100 bytes (PQP-51)"
-    if pre[32:64] != ids_["mds"][1] or pre[64:96] != ids_["p2"][1]:
+    assert len(pre) == 132, f"{name}: selftest.json's preimage is not 132 bytes (PQP-51, PQP-54)"
+    if pre[64:96] != ids_["mds"][1] or pre[96:128] != ids_["p2"][1]:
         return stale("a pool self-test of other pool ids (PQP-51)")
-    # L0 review V-9: the pin a correct verifier answers: poolKat, the two ids, the results 1, 0, 1, 0, each as stated
+    # PQP-0054 "The self-test": merkleKat is keccak256 of the four recorded op 13 answers, in this order
+    a = j.get("merkleAnswers", {})
+    ans = [bytes.fromhex(a.get(k, "0x")[2:]) for k in ("appendMds", "appendP2", "pathMds", "pathP2")]
+    assert [len(x) for x in ans] == [128, 128, 2048, 2048], f"{name}: selftest.json's op 13 answers' lengths (PQP-54)"
+    mk = bytes.fromhex(j["merkleKat"][2:])
+    assert keccak256(b"".join(ans)) == mk, (
+        f"{name}: selftest.json's merkleKat is not keccak256 of its four op 13 answers (PQP-54)"
+    )
+    # L0 review V-9: the pin a correct verifier answers: poolKat, merkleKat, the two ids, the results 1, 0, 1, 0
     assert j.get("results") == [1, 0, 1, 0], f"{name}: selftest.json's results are not [1,0,1,0] (PQP-51)"
-    want = bytes.fromhex(j["poolKat"][2:]) + ids_["mds"][1] + ids_["p2"][1] + bytes([1, 0, 1, 0])
-    assert pre == want, f"{name}: selftest.json's preimage is not poolKat, the pool ids and 1,0,1,0 (PQP-51)"
+    want = bytes.fromhex(j["poolKat"][2:]) + mk + ids_["mds"][1] + ids_["p2"][1] + bytes([1, 0, 1, 0])
+    assert pre == want, f"{name}: selftest.json's preimage is not poolKat, merkleKat, the pool ids and 1,0,1,0 (PQP-51)"
     return d
 
 
@@ -1638,8 +1647,9 @@ def merged_contract_only():
 
 def pool_selftest_from_vectors():
     """Task 21: POOL_SELFTEST (and the plugin's PoolSelftest) is selftest.json's digest at each set with a pool, the zero
-    word elsewhere; on a temporary copy, a digest that is not keccak256 of its preimage and a preimage with one byte of
-    a pool id changed are refused, and the untouched copy (the control) reads the same digest"""
+    word elsewhere; on a temporary copy, a digest that is not keccak256 of its preimage, a preimage with one byte of
+    a pool id changed and (the Merkle hash plan's Task 5) one byte of a recorded op 13 answer changed are refused, and
+    the untouched copy (the control) reads the same digest"""
     import tempfile
 
     for s in sets():
@@ -1666,7 +1676,7 @@ def pool_selftest_from_vectors():
             put(j)
             assert pool_selftest(s, f) == d, f"pool_selftest_from_vectors: {s}: the control copy reads another digest"
             pre = bytearray.fromhex(j["preimage"][2:])
-            pre[40] ^= 1  # a byte of PQZH_POOL_ID_MDS
+            pre[72] ^= 1  # a byte of PQZH_POOL_ID_MDS
             put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
             assert pool_selftest(s, f) == bytes(32) and s in POOL_STALE, (
                 f"pool_selftest_from_vectors: {s}: a preimage with another pool id not stale"
@@ -1680,7 +1690,7 @@ def pool_selftest_from_vectors():
                 pass
             # L0 review V-9: the last result byte 0 -> 1 with the digest recomputed (results left [1,0,1,0]): refused
             pre = bytearray.fromhex(j["preimage"][2:])
-            pre[99] ^= 1
+            pre[131] ^= 1
             put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
             try:
                 pool_selftest(s, f)
@@ -1689,6 +1699,17 @@ def pool_selftest_from_vectors():
                 )
             except AssertionError:
                 pass
+            # Task 5: one byte of one recorded op 13 answer changed, merkleKat, the preimage and the digest as they are:
+            # refused by the four-answer hash check, by name
+            a = dict(j["merkleAnswers"])
+            x = bytearray.fromhex(a["pathP2"][2:])
+            x[0] ^= 1
+            put({**j, "merkleAnswers": {**a, "pathP2": "0x" + x.hex()}})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(f"pool_selftest_from_vectors: {s}: a changed op 13 answer accepted")
+            except AssertionError as e:
+                assert "keccak256 of its four op 13 answers" in str(e), f"pool_selftest_from_vectors: {s}: {e}"
 
 
 def selfcheck():

@@ -156,9 +156,11 @@ pub fn selftest() -> Result<Word, crate::NodeFault> {
 
 // ---------------------------------------------------------------- op 15: the pool self-test (PQP-0051; pqz-pool L0 Task 21)
 // (op 13 until the owner's numbering of 2026-12-08: the Merkle hash takes op 13; no byte of the digest holds the op)
-// `pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
-// u8(p2_valid) ‖ u8(p2_invalid))` (PQP-0051's order, controller call 123), `pool_kat = keccak256(P_mds(0, 1, …, 15) ‖
-// P_p2(0, 1, …, 15))` (16 `be8` words each). The pairs: per pool id the `RAGEQUIT-PUB` C0 statement and its proof,
+// `pool_digest = keccak256(pool_kat ‖ merkle_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖
+// u8(mds_invalid) ‖ u8(p2_valid) ‖ u8(p2_invalid))` (PQP-0051's order, controller call 123; `merkle_kat` since the
+// Merkle hash plan's Task 5, 132 bytes), `pool_kat = keccak256(P_mds(0, 1, …, 15) ‖ P_p2(0, 1, …, 15))` (16 `be8` words
+// each), `merkle_kat = keccak256(append_mds ‖ append_p2 ‖ path_mds ‖ path_p2)` (PQP-0054 "The self-test": op 13's
+// answers, computed by the dispatcher's own code, `merkle::hash`). The pairs: per pool id the `RAGEQUIT-PUB` C0 statement and its proof,
 // from smartcontracts/vectors/pqz-pool/<set>/selftest.json's source rows (build.rs, D9: no copy); invalid = the same
 // proof under the statement with its last byte (the amount's) flipped. At a set without a pool: the zero word.
 
@@ -179,15 +181,60 @@ pub fn pool_pairs() -> [(&'static [u8], &'static [u8]); 2] {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PoolReport {
     pub pool_kat: Word,
+    pub merkle_kat: Word,
     /// mds valid, mds invalid, p2 valid, p2 invalid
     pub results: [bool; 4],
     pub preimage: Vec<u8>,
     pub digest: Word,
 }
 
-/// PQP-0051's preimage: `pool_kat ‖ id_mds ‖ id_p2 ‖ the four results as bytes`.
-pub fn pool_preimage(pool_kat: &Word, ids: [&Word; 2], results: [bool; 4]) -> Vec<u8> {
-    [&pool_kat[..], ids[0], ids[1], &results.map(u8::from)].concat()
+/// PQP-0051's preimage: `pool_kat ‖ merkle_kat ‖ id_mds ‖ id_p2 ‖ the four results as bytes` (132 bytes).
+pub fn pool_preimage(
+    pool_kat: &Word,
+    merkle_kat: &Word,
+    ids: [&Word; 2],
+    results: [bool; 4],
+) -> Vec<u8> {
+    [
+        &pool_kat[..],
+        merkle_kat,
+        ids[0],
+        ids[1],
+        &results.map(u8::from),
+    ]
+    .concat()
+}
+
+/// Op 13's self-test inputs (PQP-0054 "The self-test"), in `merkle_kat`'s order: `APPEND` MDS, `APPEND` Poseidon2,
+/// `PATH` MDS, `PATH` Poseidon2, each at `index = 5`. The leaf is the words `0 … 7`; `APPEND`'s level-0 node the words
+/// `8 … 15` and its level-2 node `16 … 23`; `PATH`'s level-`i` sibling the words `8(i + 1) … 8(i + 1) + 7`.
+pub fn merkle_kat_inputs() -> [Vec<u8>; 4] {
+    let words = |n: u64| -> Vec<u8> { (0..n).flat_map(u64::to_be_bytes).collect() };
+    let input = |mx: u8, mode: u8, n: u64| {
+        let mut b = vec![13, mx, mode];
+        b.extend([0u8; 25]);
+        b.extend(5u32.to_be_bytes());
+        b.extend(words(n));
+        b
+    };
+    [
+        input(0, 0, 24),
+        input(1, 0, 24),
+        input(0, 1, 8 * 33),
+        input(1, 1, 8 * 33),
+    ]
+}
+
+/// Op 13's answers to [`merkle_kat_inputs`], computed by the code the dispatcher runs ([`crate::merkle::hash`]; a
+/// refusal is the precompile's zero word), so a regression of a mode moves op 15's digest
+pub fn merkle_kat_answers() -> [Vec<u8>; 4] {
+    merkle_kat_inputs().map(|i| crate::merkle::hash(&i).unwrap_or_else(|| vec![0; 32]))
+}
+
+/// `merkle_kat = keccak256(append_mds ‖ append_p2 ‖ path_mds ‖ path_p2)` (PQP-0054 "The self-test")
+pub fn merkle_kat() -> Word {
+    let a = merkle_kat_answers();
+    keccak(&[&a[0], &a[1], &a[2], &a[3]])
 }
 
 /// `keccak256(P_mds(0, …, 15) ‖ P_p2(0, …, 15))`
@@ -236,6 +283,7 @@ pub fn pool_report_of(pairs: [(&[u8], &[u8]); 2]) -> Result<Option<PoolReport>, 
         return Ok(None);
     }
     let pool_kat = pool_kat();
+    let merkle_kat = merkle_kat();
     let mut results = [false; 4];
     for (i, (stmt, proof)) in pairs.into_iter().enumerate() {
         if !pool_pair_ok(i, stmt) {
@@ -262,10 +310,16 @@ pub fn pool_report_of(pairs: [(&[u8], &[u8]); 2]) -> Result<Option<PoolReport>, 
         *last ^= 1;
         results[2 * i + 1] = crate::verify_input(&inp)?;
     }
-    let preimage = pool_preimage(&pool_kat, [&PQZH_POOL_ID_MDS, &PQZH_POOL_ID_P2], results);
+    let preimage = pool_preimage(
+        &pool_kat,
+        &merkle_kat,
+        [&PQZH_POOL_ID_MDS, &PQZH_POOL_ID_P2],
+        results,
+    );
     let digest = keccak(&[&preimage]);
     Ok(Some(PoolReport {
         pool_kat,
+        merkle_kat,
         results,
         preimage,
         digest,
