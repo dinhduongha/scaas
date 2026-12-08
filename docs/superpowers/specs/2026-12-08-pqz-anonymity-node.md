@@ -1,7 +1,8 @@
 # PQZ anonymity: the node (a side service)
 
 2026-12-08. **Status:** SPECIFIED; nothing here is built (the one built part is named in §2). Everything cryptographic is
-**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Not reviewed. The overview,
+**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed once by Fable (2026-12-08); revision 2 is
+not reviewed again. The overview,
 [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the pool's rulings and its table of every layer. PQZ ≠
 Zether: the Zether pool's node part is its own spec,
 [2026-12-08-zether-anonymity-node.md](2026-12-08-zether-anonymity-node.md).
@@ -20,13 +21,23 @@ Zether: the Zether pool's node part is its own spec,
 - **Offers:** to a wallet's SDK the gateway door and its announce (§3); to a server-side client the job API, the
   attachment route, the pool read route and the feeds (§2).
 - **Build when:** the pool's contract layer is merged and reviewed clean (the bytes, selectors and views are then
-  fixed). The round runs beside L3 and L4 and ends before the L4 build's relay tasks (PQP-0107).
+  fixed), and the durable EVM door is built (`/v1/op` items as `~gateway` jobs,
+  [gateway.md](../../node/gateway.md#NODE-GW-0003)'s Transitional note: today that door is not journaled). The round runs beside L3 and L4 and ends before the L4 build's relay tasks (PQP-0107).
 
 **Contents.** [0 Rulings](#0-rulings-applied) · [1 Where the rules live](#1-where-the-rules-live) ·
 [2 The rules, by area](#2-the-rules-by-area) · [3 The door of a wallet](#3-the-door-of-a-wallet) ·
 [4 Verdicts](#4-verdicts-against-the-lean-verifier-service) · [5 Settings](#5-settings) ·
 [6 Operations and threats](#6-operations-and-threats) · [7 Build order and tests](#7-build-order-and-tests) ·
-[8 Open, for the owner](#8-open-for-the-owner)
+[8 Owner rulings and what stays open](#8-owner-rulings-2026-12-08-and-what-stays-open)
+
+**Revision 2 (2026-12-08).** After the Fable review of the pool's node, L5, L6 and L7 specs and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: N-1 (the durable EVM door, in "Build when" and §7),
+N-2, N-3 and N-6 (PQP-0133: where the refusal sits, what the announce keeps, a configuration change), N-4 (PQP-0133:
+the bound is per element), N-5 (PQP-0128, PQP-0135: `fee_min` by the entry's state), N-7 (PQP-0130 names the rules it
+amends), N-8 (§4: the citations that move), N-9 (PQP-0133, PQP-0135: `[pqz_verifier]` in the toml-only list, `sig_max`
+dropped), N-11 (b) (PQP-0136: the finality time), E-1 (PQP-0134: a refusal from a store), E-2 and E-3 (PQP-0137's
+rows), F-1 (a) and (b) (PQP-0129), D-1 (§8: a required change to L4), D-3 (the Contents link, the controller calls
+now ruled, §8 item 6). No rule id is added.
 
 ## 0. Rulings applied
 
@@ -52,8 +63,8 @@ Applied, not reopened:
 - Owner rulings 2026-12-04: a relay fee is an operator rate in a fee file
   ([NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037)).
 
-Controller calls this spec makes (the owner may override; each is one of §8's questions): 1 the identity of a door-A
-pool job (PQP-0129); 2 a fresh verdict posted again at door A (PQP-0130); 3 a verifier the node's configuration cannot
+Controller calls this spec made, each ruled by the owner on 2026-12-08 as proposed (§8): the identity of a door-A
+pool job (PQP-0129); a fresh verdict posted again at door A (PQP-0130); a verifier the node's configuration cannot
 reach (PQP-0133).
 
 ## 1. Where the rules live
@@ -95,7 +106,8 @@ What remains of them is §4: PQP-0131 to PQP-0134 replace that record for the no
 ## 3. The door of a wallet
 
 What `docs/node/` leaves open for a wallet that submits at door A. Each rule amends
-[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003) or [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005).
+[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003) or [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005); PQP-0130 names
+the others it amends.
 
 <a id="PQP-0128"></a>**PQP-0128 — The announce names what a wallet must bind.** Status: **SPECIFIED**. A withdraw's
 proof binds its `relayer` and its fee (PQP-0026), so a wallet needs both before it proves. `GET /v1/gateway` lists them
@@ -106,7 +118,7 @@ per chain, under `pool_tokens`, one object per pool token the gateway serves:
 | `token` | address | the pool token |
 | `design` | string | `"pqz"` |
 | `relayers` | array of address | this chain's lane addresses; a relayer-bound entry names one of them, and the node sends the job from that lane ([NODE-JOB-0008](../../node/job-api.md#NODE-JOB-0008)) |
-| `fee_min` | object | `{"fee", "feeB", "feeL"}`, decimal strings in token units: the least the intake takes for each, from the fee file's rate for the token ([NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037)) |
+| `fee_min` | object | `{"fee", "feeB", "feeL"}`, decimal strings in token units: the least the intake takes for each, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves |
 | `release_margin_blocks` | number | `pool_release_margin_blocks` ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)) |
 | `fee0_entries` | array of string | the fee-0 entries this gateway takes (step 2), as NODE-GW-0003 already lists them |
 
@@ -114,19 +126,21 @@ The chain's `fee_recipient` is the field the announce already has. `GET /v1/info
 ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); both read one source. The announce is what the intake applies when
 it answers, not a promise: a job is priced at its intake and at each later check NODE-JOB-0030 names. Nothing
 authenticates the announce beyond the gateway's transport, and nothing needs to: a wrong one costs the wallet a refused
-job, never funds (the token pays only the `relayer` and the recipient the proof binds).
+job, never funds (the token pays only the `relayer` and the recipient the proof binds). An unsigned job at fee 0 stays
+under [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule.
 Pins: a pool token listed with every field; a withdraw bound to a listed lane at `fee_min.fee` queued; the same after
 the fee file's rate was raised refused `POOL_FEE_BELOW_QUOTE`, the announce showing the new rate.
 
-<a id="PQP-0129"></a>**PQP-0129 — The identity of a door-A pool job.** Status: **SPECIFIED** (controller call 1). An
+<a id="PQP-0129"></a>**PQP-0129 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). An
 unsigned pool entry is a `call` job, and a `call` job has no node digest
 ([NODE-JOB-0013](../../node/job-api.md#NODE-JOB-0013)), so door A's `intent_id` is undefined for it today. For a pool
 entry posted at door A:
 
 `intent_id = keccak256(abi.encode(chainUid, token, keccak256(calldata)))`
 
-with `calldata` the call the node builds from the entry's named fields, its verdict argument (`pqzVerdict`) zero-valued:
-every field zero, every `bytes` empty. The node
+with `calldata` the call the node builds from the entry's named fields, its verdict argument (`pqzVerdict`, a `PqzSignedVerdict`, the last argument of every proof-carrying entry)
+zero-valued: every field zero, every `bytes` empty, on a `PRECOMPILE` token as on an `OFFCHAIN` one. The id has no type
+tag: it differs from a signed entry's typed digest only by its preimage's length (96 B against 66 B). The node
 computes it; a client value that differs is `400 BAD_PAYLOAD`. So: the id is known to the wallet before it posts; a
 verdict renewed over the same proof keeps the id; two proofs of one operation have two ids, and the claim of
 NODE-JOB-0030 still lets only one of them be live. The id is the job's origin key in `~gateway`. A post whose id names a
@@ -136,10 +150,12 @@ A dependent group answers one `intent_id` per member, in chain order. Step 1 kee
 (NODE-JOB-0030's row): this rule is for the entries that carry no signer.
 Pins: one withdraw posted twice, `202` then `200` with one job; the same proof with another verdict, the same id; a
 second proof of the same nullifier, another id, refused `POOL_NOT_ADMITTED: pending` while the first is live; a client
-`intent_id` that differs refused.
+`intent_id` that differs refused; the id of an entry on a `PRECOMPILE` token (the empty verdict) pinned too.
 
 <a id="PQP-0130"></a>**PQP-0130 — A step 2 at door A takes a fresh verdict by a second post.** Status: **SPECIFIED**
-(controller call 2). On an `OFFCHAIN` token the node never renews a step 2's verdict (it holds no key of the
+(owner 2026-12-08, §8 item 3). Amends NODE-GW-0003 and, with it, [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)
+(what `POOL_REQUEST_AUTH` waits for), [NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034) (how a waiting step 2
+resumes) and the answers by state of [NODE-JOB-0030](../../node/job-api.md#pool-settlement). On an `OFFCHAIN` token the node never renews a step 2's verdict (it holds no key of the
 depositor), and no namespace of the wallet exists to attach a request
 ([NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035)); NODE-GW-0003 says the SDK posts again, and does not say what the
 node does with the row it holds. The rule: a post whose `intent_id` names a `~gateway` step 2 that is `queued` under
@@ -166,7 +182,9 @@ Pin: a queued withdraw under `POOL_ROOT_STALE` read with that reason; a `dead` o
 [NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034) to [NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036) and
 [NODE-STO-0011](../../node/store.md#NODE-STO-0011) were written against the verifier service's first form. Its lean
 rewrite (owner 2026-12-01) dropped the sealed form, the reply secrets, the signed descriptor and the `retryable` mark;
-those rules still name them. This section realigns them. What they say about classes, renewal by class, the
+those rules still name them. This section realigns them. Where they cite a `VS-` rule the service spec now marks
+"Outside this spec" (VS-0070 to VS-0074) or has dropped, the citation moves to the rule the service spec points to;
+NODE-JOB-0035's "from their descriptors" leaves with the descriptor. What they say about classes, renewal by class, the
 proof-system id by entry, the gas fit, the waiting reasons and the settlement is unchanged.
 
 <a id="PQP-0132"></a>**PQP-0132 — Plain requests, two transports, one id.** Status: **SPECIFIED**. Amends NODE-JOB-0034
@@ -191,29 +209,36 @@ arrival, the verdict assembled from `(writer, requestId)` rows); a result whose 
 recomputed one dropped; a store returning a refusal row and then a valid part: the part used.
 
 <a id="PQP-0133"></a>**PQP-0133 — Signers from the chain, paths from the configuration.** Status: **SPECIFIED**
-(controller call 3). Amends NODE-JOB-0034 ("Transport") and NODE-JOB-0035 ("Checks").
+(owner 2026-12-08, §8 item 4). Amends NODE-JOB-0034 ("Transport") and NODE-JOB-0035 ("Checks").
 
 - **Who signs** comes from the chain at the block the node reads: the token's `pqzVerifyConfig().verifier` and, for an
   `msig` verifier, its structure, version and accepted slots.
 - **Where to ask** comes from `node.toml` only ([NODE-STO-0003](../../node/store.md#NODE-STO-0003)): `[pqz_verifier]`
-  names, per verifier or member UA, its `endpoints` and `stores` and its caps `request_max_secs`, `valid_max_secs` and
-  `sig_max`. Today's `[pqz_verifier] endpoints` (BUILT) stays the path of a single-signer verifier. No URL read from
+  names, per verifier or member UA, its `endpoints` and `stores` and its caps `request_max_secs` and `valid_max_secs`. The
+  amendment adds `[pqz_verifier]`, paths and caps, to NODE-STO-0003's toml-only list. Today's `[pqz_verifier] endpoints`
+  (BUILT) stays the path of a single-signer verifier, and its `max_response_bytes` the bound of the debits' route only. No URL read from
   the chain, from a job or from an answer is ever dialled, and no redirect is followed. The sentence of NODE-JOB-0034
   about descriptor URLs from the chain leaves with the descriptor.
-- **Bounds.** A result body is read within 66,560 B (the service's 64 KiB result plus 1 KiB of framing) and JSON depth
-  6, checked on the raw bytes before any parse; a longer or deeper body is an answer that did not arrive.
+- **Bounds.** A result is read within 66,560 B (the service's 64 KiB result plus 1 KiB of framing) and JSON depth
+  6, checked on the raw bytes before any parse; a longer or deeper one is an answer that did not arrive. The bound is
+  per element: a store reply of several rows is read as [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s store
+  reply is. The amendment goes into NODE-JOB-0034.
 - **The times of an attached request** (NODE-JOB-0035's `TIME_BEYOND_SIGNER_LIMIT`) are checked against the configured
   caps of every signer the node will ask. A signer with no configured cap is asked without that check; its own refusal
   (`REQUEST_EXPIRED`, `VALID_UNTIL_RANGE`) then makes the attachment unusable at that signer.
 - **A verifier the configuration cannot reach.** When the configured paths reach signers below the verifier's
   threshold, the node cannot obtain a verdict. A pool job that needs one from the node (every `OFFCHAIN` entry but a
-  step 2 that carries a usable verdict) is refused at intake `422 PQZ_VERIFIER_UNREACHABLE`, zero sends. A job already
-  queued when a rotation makes its verifier unreachable waits and is retried as for a verifier that is down; it is
-  never `dead` for it. The announce lists no `OFFCHAIN` pool token whose verifier it cannot reach.
+  step 2 that carries a usable verdict) is refused at intake `422 PQZ_VERIFIER_UNREACHABLE`, zero sends. The refusal
+  is a check of a new insertion only, in the intake's step 8: an identical retry is answered first with its job and
+  `uid` ([NODE-JOB-0004](../../node/job-api.md#NODE-JOB-0004)). It reads the token's verifier configuration the node
+  already holds (reread at each new block, NODE-JOB-0034), never a fresh RPC at the job API's intake; at door A it sits
+  before the simulation. A job already queued when a rotation or a configuration change makes its verifier unreachable
+  waits and is retried as for a verifier that is down; it is never `dead` for it. Such a token stays in the announce
+  with its `fee0_entries`, and with empty `relayers` and no `fee_min`.
 
 Pins: an `msig` verifier of threshold 2 with one member configured: a withdraw refused at intake, and with the second
 member configured, taken (the positive control); a member URL present only in chain data never dialled; a body of
-66,561 B dropped unparsed.
+66,561 B dropped unparsed; a store reply of two rows, one of them junk: the valid part used.
 
 <a id="PQP-0134"></a>**PQP-0134 — What the node does with each answer.** Status: **SPECIFIED**. Amends NODE-JOB-0036
 ("Delivery and holding"), which named `retryable`. The node's own table, by what the answer shows:
@@ -231,8 +256,10 @@ member configured, taken (the positive control); a member URL present only in ch
 The node asks a signer for nothing the token refuses by itself, and no answer of the service ends a job: a job ends by
 its bounds, its consumption or final chain evidence ([NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)). Through a
 store, a missing result row is no answer: where none appears within 60 s of the put and the signer has an endpoint, the
-same request goes to that endpoint.
-Pins: NODE-JOB-0036's pins with "a kept refusal marked `retryable`" read as the sixth row; a signer answering
+same request goes to that endpoint. A refusal read from a store selects no row of the table and is a missing result
+row; only a refusal on the direct transport of a configured endpoint selects the last five rows.
+Pins: a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
+endpoint, the job sent; NODE-JOB-0036's pins with "a kept refusal marked `retryable`" read as the sixth row; a signer answering
 `VERDICT_ZERO` for a proof the token accepts and a second member signing: the verdict assembled, the job sent; every
 member refusing: the job waiting, never `dead`, ended by its block bound at a final block.
 
@@ -241,18 +268,19 @@ member refusing: the job waiting, never `dead`, ended by its block bound at a fi
 <a id="PQP-0135"></a>**PQP-0135 — The pool's settings and their authority.** Status: **SPECIFIED**. The pool rules name
 settings that [store.md](../../node/store.md)'s schema and configuration tables do not hold yet. Each follows the
 configuration authority already ruled ([NODE-STO-0003](../../node/store.md#NODE-STO-0003)): dial targets and secrets in
-`node.toml`, the rest in the store through the admin API.
+`node.toml`, a signer's caps beside its paths (PQP-0133), the rest in the store through the admin API.
 
 | Setting | Where | Default | Rule that reads it |
 |---|---|---|---|
 | `pool_max_valid_for_secs` | the chain's row | 2,592,000 | [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) |
 | `pool_work_per_minute` | the namespace's row, `~gateway`'s included | 6 | NODE-JOB-0030 |
 | `pool_release_margin_blocks` | the chain's row | none: a chain with a pool token must set it | [NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032) |
-| the rates behind `fee_min` | the fee file, the token's `functions` entries for the pool's withdraw, step B and link | none: a pool token with no rate takes no fee-paying pool job | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) |
+| the rates behind `fee_min` | the fee file, the token's `functions` entries for the pool's withdraw, step B and link | — | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) |
 | the signers' paths and caps | `node.toml` `[pqz_verifier]` | — | PQP-0133 |
 
-The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED there). The
-configuration is validated at start and by the admin route as every other row is: a chain serving a pool token without
+The pool entries resolve as every function does (NODE-JOB-0037: the function's entry, the token's table, `default`,
+the built-in rule). The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED
+there). The configuration is validated at start and by the admin route as every other row is: a chain serving a pool token without
 `pool_release_margin_blocks` is refused, never defaulted.
 
 ## 6. Operations and threats
@@ -261,7 +289,8 @@ configuration is validated at start and by the admin route as every other row is
 endpoint ([ops.md](../../node/ops.md#metrics)), labelled by chain and token, never by a nullifier, a deposit number or a
 UA: pool jobs by state and waiting reason; claims held; work units spent and jobs held back for the budget; verdict
 requests by outcome class (PQP-0134's rows); journaled pool nonces awaiting settlement, and the oldest one's age. Alerts:
-a journaled pool nonce unsettled for longer than the chain's finality time plus `stuck_after_secs`; a lane not leasing
+a journaled pool nonce unsettled for longer than the chain's finality time (no setting: what its finality rule,
+`finality_mode` and `finality_depth`, takes at the chain's block time) plus `stuck_after_secs`; a lane not leasing
 for an unexplained winner; any job under `POOL_QUORUM_UNFIT`. Logs carry the job's `uid` and `intent_id`, never a proof,
 a verdict signature or a request signature.
 
@@ -270,11 +299,11 @@ a verdict signature or a request signature.
 
 | Threat | Control |
 |---|---|
-| Junk proofs at an unauthenticated door | the namespace's work budget, reserved before any verify; the fee and relayer checks first, which cost no proof work (NODE-GW-0003's order) |
+| Junk proofs at an unauthenticated door | the namespace's work budget, reserved before any verify; the fee and relayer checks first, which cost no proof work (NODE-GW-0003's order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-IP limit and by the wallet's next relayer (PQP-0093) |
 | A stranger's job blocking a holder's | one live job holds a first spend's claim: door A simulates a job before it inserts it, and the job API takes it from a keyed namespace only; a continuation claims nothing at intake, so a junk one never blocks a valid one (NODE-JOB-0030) |
 | A lying or slow verifier | a verdict is checked against the rebuilt `PqzVerdict` and the registry; the token checks it again; a refusal is a hint (PQP-0132, PQP-0134) |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
-| The node as an observer | it sees a withdraw's recipient, amount and the sender's network address before the chain does; it learns nothing the transaction will not publish, and holds no key (PQP-0093's stated leaks) |
+| The node as an observer | it sees a withdraw's recipient, amount and the sender's network address before the chain does; it learns nothing the transaction will not publish, and holds no key (PQP-0093's stated leaks). A request row put into a store (PQP-0132) shows the statement and proof to that store's readers before the transaction exists; the operator chooses the stores (PQP-0133) |
 | The node withholding or delaying | it can; it cannot alter or forge: every unsigned entry is bound by its proof, every signed one by its signature. A wallet builds again for another relayer (PQP-0093) |
 | A decryption oracle | none exists: the node decrypts nothing and its answers depend on public state only ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)) |
 | Server-side request forgery through verifier paths | no URL from the chain, a job or an answer is dialled (PQP-0133) |
@@ -298,9 +327,12 @@ Required properties and their tests; a plan turns them into tasks. Nothing merge
 6. **Dependent groups and key checks** (NODE-JOB-0032, NODE-JOB-0033).
 7. **Verdicts** (NODE-JOB-0034 to NODE-JOB-0036 as amended by §4) against a local verifier service; until the lean
    service is built, against a test double that speaks its wire format from the service's own fixture.
-8. **Door A** (NODE-GW-0003, PQP-0128 to PQP-0131) and the read route and feed rows.
-9. **Operations** (PQP-0135, PQP-0136); the runbook steps of RB-04 exercised on a local chain.
-10. **End to end**, local only: a hidden deposit with its step 2, a public withdraw, a two-step withdraw with its link,
+8. **The durable EVM door:** `/v1/op` items as journaled `~gateway` jobs with their origin key, `intent_id` and
+   `GET /v1/intents/{id}` row (gateway.md's Transitional note). It is `docs/node/`'s to specify; door A's pool rules
+   rest on it.
+9. **Door A** (NODE-GW-0003, PQP-0128 to PQP-0131) and the read route and feed rows.
+10. **Operations** (PQP-0135, PQP-0136); the runbook steps of RB-04 exercised on a local chain.
+11. **End to end**, local only: a hidden deposit with its step 2, a public withdraw, a two-step withdraw with its link,
     a ragequit, on a `PRECOMPILE` token and on an `OFFCHAIN` one, through door A and through the job API.
 
 The verdict wire format is read from one fixture generated from the service, the same file the SDK reads; a node test
@@ -316,8 +348,20 @@ Ruled by the owner on 2026-12-08, as proposed:
 4. **A verifier the node cannot reach** (PQP-0133): refused at intake as `PQZ_VERIFIER_UNREACHABLE`, no new waiting
    reason.
 
+Required below, before the L4 plan:
+- **PQP-0091 (L4) gains the door-A renewal path.** PQP-0091 has one renewal path, a fresh request returned to a
+  submitter that attaches it. At door A there is none: under `POOL_REQUEST_AUTH` the wallet obtains a verdict itself
+  (PQP-0101) and posts the same entry again (PQP-0130), reading the `reason` of PQP-0131 (PQP-0117). The L4 spec does
+  not say so yet; it is written there, not here.
+
 Still open:
 5. **The withheld exclusion** stays PLANNED (PQP-0094: a submit option that keeps a governance exclusion from gossip
    until it is included). It is not in this round unless the owner puts it there.
 6. **The Codex pass.** This spec depends on the contract spec, whose Codex pass is pending; a change there to an entry,
-   a view or an error moves §2's rows and the node rules behind them.
+   a view or an error moves §2's rows and the node rules behind them. PQP-0129's definition does not move: the id is
+   over the call's bytes, whatever its fields.
+7. **The door's availability.** One gateway's door can be held at `QUOTA` by junk at no cost to the sender
+   (PQP-0137's first row). Is the wallet's next relayer enough, or is a stronger guarantee wanted for one gateway?
+8. **An attachment while the verifier is unreachable.** A depositor's request attached to a waiting step 2
+   (NODE-JOB-0035) is accepted while the configured paths are below the threshold, and expires unused. Refuse it by
+   name at the attach, or leave it as for a verifier that is down?

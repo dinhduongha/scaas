@@ -2,10 +2,10 @@
 
 **Status:** SPECIFIED; §28.8 says what is BUILT today, without the pool; nothing of the pool is built. Written
 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's two rules (owner
-2026-12-08): this file adds no rule id. Not reviewed. Everything cryptographic is **UNAUDITED**
+2026-12-08): this file adds no rule id. Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's, unchanged; this file's
-subsections continue §28 after L5's. PQZ ≠ Zether: the Zether pool's L6 is
+subsections continue §28 after L5's (L5 ends at §28.4; L6 is §28.8 to §28.12). PQZ ≠ Zether: the Zether pool's L6 is
 [2026-11-30-zether-anonymity-cli-bindings.md](2026-11-30-zether-anonymity-cli-bindings.md).
 **Layer order** (owner 2026-12-01): L0 core → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
 L6 CLI and bindings → L7 clients; the node a side service.
@@ -24,6 +24,11 @@ This spec closes only after L4 is reviewed clean.
 - **Takes from below:** the [SDK](2026-11-30-pqz-anonymity-sdk.md)'s calls (PQP-0116) and their named refusals.
 - **Offers above:** the `scaas` CLI's commands and the generated bindings every client links.
 - **Build when:** L4, the SDK layer, is merged (PQP-0107).
+
+**Revision 2 (2026-12-08).** After the Fable review of the pool's node, L5, L6 and L7 specs and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: U-1 (§28.11: a pool command's class comes from a two-sided list in the test), U-2 (§28.9: the two
+limits as facts, and `EXCLUDED` until question 3 is answered), U-3 (§28.12: what is built while questions 1 and 4
+are open), D-3 (the subsection numbers), D-4 (the languages by CLI-SDK-0012). No rule id is added.
 
 ## 28. CLI and bindings (part of §28)
 
@@ -52,12 +57,18 @@ line; the view-key export writes its bytes to a file the user names, created own
 and the import reads a file or stdin (PQP-0126's custody; review X-6); a call the CLI does not offer is listed in its
 excluded list, as for every SDK call ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
 
+Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
+at most 1 MiB (`OutputTooLarge`, nothing printed). A handoff with one proof at the design set is 186,808 to 202,856 B,
+373,616 to 405,712 hex characters; a three-job group's is 1,185,040 hex characters
+([job-api.md](../../node/job-api.md#NODE-JOB-0032)). Until question 3 of §28.12 is answered, a call whose input or
+output cannot pass them is an `EXCLUDED` row.
+
 How the CLI's existing rules read for the pool's commands; none of this is new:
 
 | Existing rule | For a pool command |
 |---|---|
 | The name: the group is the SDK's module, the command the call's name with `-` for `_` (CLI-SDK-0017, scaas-cli §2) | `Confidential::pqz_anon_withdraw` is `confidential pqz-anon-withdraw`; the issuer's and the ASP's calls sit in `admin` |
-| The confirm classes (scaas-cli §2): a command whose call returns an operation quotes it, prints the review and the quote, asks, then submits; one that signs asks before the SDK call | every pool command that proves, signs, seals or sends has its confirm; the review it prints is the SDK's, with PQP-0114's row. `confirm_class` reads the call's name (`prepare_*`, `sign_*`) today, so the pool's calls get their rows in that rule when they are added (§28.12, question 2) |
+| The confirm classes (scaas-cli §2): a command whose call returns an operation quotes it, prints the review and the quote, asks, then submits; one that signs asks before the SDK call | every pool command that proves, signs, seals or sends has its confirm; the review it prints is the SDK's, with PQP-0114's row. `confirm_class` reads the call's name (`prepare_*`, `sign_*`) today and classes no pool name, so §28.11's test takes a pool call's class from its own list |
 | Secrets come from a descriptor or the terminal, never from a flag's value or the environment; one descriptor per secret (scaas-cli §4, [CLI-UPR-0016](../../clients/scaas-sdk.md#CLI-UPR-0016)) | the view key's import; `no_secret_flag_exists` covers the pool's flags. A payment request, a replacement opening as it travels and a handoff hold no secret and are ordinary values |
 | A file a command reads is bounded and refused by name (`FileTooLarge`, `FileUnreadable`); a credential file readable by group or others is refused (scaas-cli §3, §5) | the view key's import file |
 | The send: the command waits at most 30 s for the SDK's state and prints it; an operation ends only on a chain fact; `op state` and `op resume` follow it (scaas-cli §2, [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) | a pool operation ends on PQP-0116's facts and has no cancel; the command prints the SDK's state, never "failed" for a row that may still land |
@@ -66,8 +77,7 @@ How the CLI's existing rules read for the pool's commands; none of this is new:
 ### 28.10 Bindings (SPECIFIED)
 
 <a id="PQP-0125"></a>**PQP-0125 — Bindings** (split from PQP-0123, 2026-12-01). Every call of PQP-0116 is bound by the
-SDK's generated bindings (`flutter_rust_bridge` for Dart, UniFFI for Python, Kotlin, Swift, Go, C#, Java;
-`wasm-bindgen` for the browser; [CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012)) or named in
+SDK's generated bindings ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012)) or named in
 `clients/scaas-sdk/tests/binding.rs`'s Rust-only list, which that test enforces.
 
 What CLI-SDK-0012 already fixes holds for the pool's calls unchanged: named records, secrets only as `SecretBytes`
@@ -86,7 +96,7 @@ Each negative has its positive control and is run once with its guard removed, t
 | Test | Where | Fails when |
 |---|---|---|
 | One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of PQP-0116 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call |
-| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | a pool command that proves, signs, seals or sends is listed without a confirm, or a reading one with one |
+| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one. It holds whichever names question 2 settles |
 | Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is proved, signed or sent; `y` as the control |
 | The view key's file | `tests/cli.rs` | the export's bytes appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
@@ -95,7 +105,9 @@ Each negative has its positive control and is run once with its guard removed, t
 
 ### 28.12 Open, for the owner
 
-Questions only; none is a rule of this spec.
+Questions only; none is a rule of this spec. Questions 1 and 4 are answered before the L6 plan: left open, the
+built behaviour is today's, `--yes` answering every confirm but a seed's reveal and a create that leaves an existing
+file's mode.
 
 1. **`--yes`.** The CLI's `--yes` answers a confirm for a script (never a seed's reveal). Should it answer the
    view-key export (PQP-0126: it cannot be revoked), a self-relay's confirmation that names the link, and a rebuild
@@ -104,8 +116,8 @@ Questions only; none is a rule of this spec.
    `prepare_*` and returns a prepared value that `Op` submits, and the CLI's `confirm_class` is keyed on that name.
    Do the pool's calls keep PQP-0116's names or take the `prepare_*` form? It is L4's to settle in its plan.
 3. **Values longer than one argument.** A handoff with its proof (the cooperative ragequit's, the submitter's), an ASP
-   root's leaf list and 1,024 dedication entries can exceed one command-line argument, and a handoff printed in hex
-   can pass the CLI's 1 MiB output bound. The CLI has no file form for a public value today. Add one?
+   root's leaf list and 1,024 dedication entries can fail §28.9's two limits, and a call whose value does is an
+   `EXCLUDED` row until this is answered. The CLI has no file form for a public value today. Add one?
 4. **The view key's file**: the frame says "created owner-only". Also refuse an existing path and a symlink?
 5. **The wrappers without PQZ key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
    `ua-cs` and `ua-dart` hold no PQZ key code today. PQP-0115 says every wrapper adds the pool's builders, digests

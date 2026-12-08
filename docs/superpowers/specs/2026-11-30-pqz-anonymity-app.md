@@ -1,7 +1,7 @@
 # PQZ anonymity: L5, app cores
 
 **Status:** SPECIFIED; a payment request carried as a PqChat message or a QR payload is a later spec (PLANNED); nothing built. Written 2026-12-08 from the frame of
-2026-12-01 (owner 2026-12-01: one file per layer). Not reviewed. Everything cryptographic is **UNAUDITED**
+2026-12-01 (owner 2026-12-01: one file per layer). Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's. PQZ ≠ Zether: the
 Zether pool's L5 is [2026-11-30-zether-anonymity-app.md](2026-11-30-zether-anonymity-app.md).
@@ -20,7 +20,11 @@ L6 CLI and bindings → L7 clients; the node a side service.
   through its app-core surface.
 - **Offers above:** nothing new to the layers above: no app core holds this design's state. A client reaches the pool
   through the SDK's bindings (L6), not through an app core.
-- **Build when:** L4, the SDK layer, is merged (PQP-0107). What L5 builds is tests (§28.6); it adds no crate.
+- **Build when:** L4, the SDK layer, is merged (PQP-0107). What L5 builds is tests (§28.3); it adds no crate.
+
+**Revision 2 (2026-12-08).** After the Fable review of the pool's node, L5, L6 and L7 specs and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: U-4 (§28.3: the store test is dropped until an app core makes a pool call; what has no test is
+said), D-3 (the section the header names). No rule id is added.
 
 ## 28. App cores (part of §28)
 
@@ -58,15 +62,16 @@ one.
 
 ### 28.3 Tests (SPECIFIED)
 
-L5's build is these tests, in the crates that exist:
+L5's build is this test, in the crates that exist:
 
 | Test | Where | Fails when |
 |---|---|---|
 | No app core below the SDK, none named by it | `clients/scaas-sdk/tests/app_core.rs` (`no_app_core_below_the_sdk`), `clients/pqchat-core/tests/deps.rs`; the same dependency check added to `pqvault-core` | an app core depends on `ua-rs`'s pool module, `pqz-core` or `scaas-rpc` directly, or the SDK names an app core (PQP-0138, PQP-0141) |
-| No pool record in an app core's stores | each app core's store tests | a type of the SDK's pool records appears in a stored or sent structure of the app core (PQP-0139): a compile-time check where the types allow it, else a test that walks the store's schema |
 
-Each negative test has its positive control, and each is run once with the rule's guard removed (a mutant) to show it
-can fail (AGENTS.md "Security").
+It has its positive control and is run once with its guard removed (a mutant) to show it can fail (AGENTS.md
+"Security"). PQP-0139 and PQP-0141's "no keyed read" have no test and are held by review: no app core makes a pool call
+today, and the SDK's app-core reads take any contract and any view, so the dependency test cannot see a keyed pool
+read. A store test for PQP-0139 comes with the first app core that makes a pool call.
 
 ### 28.4 Owner rulings (2026-12-08)
 

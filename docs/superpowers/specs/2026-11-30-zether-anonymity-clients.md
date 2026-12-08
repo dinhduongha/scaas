@@ -2,7 +2,7 @@
 
 **Status:** SPECIFIED; scaas-app's screens and the browser are PLANNED (§23.13); nothing of the pool is built in any
 client. Written 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's
-one rule (owner 2026-12-08): this file adds no rule id. Not reviewed. Everything cryptographic is **UNAUDITED**
+one rule (owner 2026-12-08): this file adds no rule id. Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md),
 holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's, unchanged; this file's
 subsections continue §23 after L6's. Zether ≠ PQZ: the PQZ pool's L7 is
@@ -26,6 +26,9 @@ This spec closes only after L4 and L6 are reviewed clean.
   signing display of [`ua-rs`](2026-11-30-zether-anonymity-ua-rs.md) (ZAP-0075).
 - **Offers above:** the user's screens (scaas-app, the TUI).
 - **Build when:** L6 is merged (ZAP-0071).
+
+**Revision 2 (2026-12-08).** After the Fable review of the pool's node, L5, L6 and L7 specs and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Row fixed: U-5 (§23.16: what holds while questions 2 to 5 are open). No rule id is added.
 
 ## 23. Clients (part of §23)
 
@@ -71,7 +74,8 @@ In `clients/scaas-tui` once its branch is merged; each negative with its positiv
 
 ### 23.16 Open, for the owner
 
-Questions only; none is a rule of this spec.
+Questions only; none is a rule of this spec. While questions 2 to 5 are open, §23.14's row holds for them: a client
+does nothing that another party can observe because of what a scan, an imported opening or a decrypted value gave.
 
 1. **The screens.** The TUI's screen map has one "Confidential" screen, an addition to scaas-app's view-model
    contract (the TUI spec's Q-T3). Which pool screens are wanted (receive, deposit, withdraw, exit, watching, the

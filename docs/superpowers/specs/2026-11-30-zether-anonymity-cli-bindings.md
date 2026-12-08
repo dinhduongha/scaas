@@ -2,10 +2,10 @@
 
 **Status:** SPECIFIED; §23.8 says what is BUILT today, without the pool; nothing of the pool is built. Written
 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's two rules (owner
-2026-12-08): this file adds no rule id. Not reviewed. Everything cryptographic is **UNAUDITED**
+2026-12-08): this file adds no rule id. Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings and §0's table of every layer. Rule
-ids and section numbers are the design's, unchanged; this file's subsections continue §23 after L5's. Zether ≠ PQZ:
+ids and section numbers are the design's, unchanged; this file's subsections continue §23 after L5's (L5 ends at §23.4; L6 is §23.8 to §23.12). Zether ≠ PQZ:
 the PQZ pool's L6 is [2026-11-30-pqz-anonymity-cli-bindings.md](2026-11-30-pqz-anonymity-cli-bindings.md).
 **Layer order** (owner 2026-12-01): L0 core → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
 L6 CLI and bindings → L7 clients; the node a side service.
@@ -24,6 +24,11 @@ This spec closes only after L4 is reviewed clean.
 - **Takes from below:** the [SDK](2026-11-30-zether-anonymity-sdk.md)'s calls (ZAP-0077) and their named refusals.
 - **Offers above:** the `scaas` CLI's commands and the generated bindings every client links.
 - **Build when:** L4, the SDK layer, is merged (ZAP-0071).
+
+**Revision 2 (2026-12-08).** After the Fable review of the pool's node, L5, L6 and L7 specs and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: U-1 (§23.11: a pool command's class comes from a two-sided list in the test), U-2 (§23.9: the two
+limits as facts, and `EXCLUDED` until question 4 is answered), U-3 (§23.12: what is built while questions 1 and 5
+are open), D-3 (the subsection numbers). No rule id is added.
 
 ## 23. CLI and bindings (part of §23)
 
@@ -53,12 +58,16 @@ line; the view-key export writes its bytes to a file the user names, created own
 and the import reads a file or stdin (ZAP-0087's custody; review X-6); a call the CLI does not offer is listed in its
 excluded list ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
 
+Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
+at most 1 MiB (`OutputTooLarge`, nothing printed). Until question 4 of §23.12 is answered, a call whose input or
+output cannot pass them is an `EXCLUDED` row.
+
 How the CLI's existing rules read for the pool's commands; none of this is new:
 
 | Existing rule | For a pool command |
 |---|---|
 | The name: the group is the SDK's module, the command the call's name with `-` for `_` (CLI-SDK-0017, scaas-cli §2) | `Confidential::zether_anon_withdraw` is `confidential zether-anon-withdraw`; the issuer's and the ASP's calls sit in `admin` |
-| The confirm classes (scaas-cli §2): a command whose call returns an operation quotes it, prints the review and the quote, asks, then submits; one that signs asks before the SDK call | every pool command that proves, signs, seals or sends has its confirm; the review it prints is the SDK's, with ZAP-0075's row, the fee in token units among its lines. `confirm_class` reads the call's name (`prepare_*`, `sign_*`) today, so the pool's calls get their rows in that rule when they are added (§23.12, question 2) |
+| The confirm classes (scaas-cli §2): a command whose call returns an operation quotes it, prints the review and the quote, asks, then submits; one that signs asks before the SDK call | every pool command that proves, signs, seals or sends has its confirm; the review it prints is the SDK's, with ZAP-0075's row, the fee in token units among its lines. `confirm_class` reads the call's name (`prepare_*`, `sign_*`) today and classes no pool name, so §23.11's test takes a pool call's class from its own list |
 | Secrets come from a descriptor or the terminal, never from a flag's value or the environment; one descriptor per secret (scaas-cli §4, [CLI-UPR-0016](../../clients/scaas-sdk.md#CLI-UPR-0016)) | the view key's import; `no_secret_flag_exists` covers the pool's flags. A payment request, a replacement opening as it travels, the recipient's key `Y_rcpt` and a handoff hold no secret and are ordinary values |
 | A file a command reads is bounded and refused by name (`FileTooLarge`, `FileUnreadable`); a credential file readable by group or others is refused (scaas-cli §3, §5) | the view key's import file |
 | The send: the command waits at most 30 s for the SDK's state and prints it; an operation ends only on a chain fact; `op state` and `op resume` follow it (scaas-cli §2, [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) | a pool operation ends on ZAP-0077's facts and has no cancel; the command prints the SDK's state, never "failed" for a row that may still land |
@@ -87,7 +96,7 @@ Each negative has its positive control and is run once with its guard removed, t
 | Test | Where | Fails when |
 |---|---|---|
 | One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of ZAP-0077 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call |
-| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | a pool command that proves, signs, seals or sends is listed without a confirm, or a reading one with one |
+| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one. It holds whichever names question 2 settles |
 | Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is proved, signed or sent; `y` as the control |
 | The view key's file | `tests/cli.rs` | the export's bytes appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
@@ -97,7 +106,9 @@ Each negative has its positive control and is run once with its guard removed, t
 
 ### 23.12 Open, for the owner
 
-Questions only; none is a rule of this spec.
+Questions only; none is a rule of this spec. Questions 1 and 5 are answered before the L6 plan: left open, the
+built behaviour is today's, `--yes` answering every confirm but a seed's reveal and a create that leaves an existing
+file's mode.
 
 1. **`--yes`.** The CLI's `--yes` answers a confirm for a script (never a seed's reveal). Should it answer the
    view-key export (ZAP-0087: it cannot be revoked), a self-relay's confirmation that names the link, and a rebuild
@@ -108,7 +119,8 @@ Questions only; none is a rule of this spec.
 3. **A token fee under `--yes`.** ZAP-0077 says no SDK rule caps a pool fee in token units and the confirmation row
    is its only guard. Under `--yes` nobody reads that row. Should a script have to name the fee, or is that accepted?
 4. **Values longer than one argument.** An ASP root's leaf list and 1,024 dedication entries can exceed one
-   command-line argument. The CLI has no file form for a public value today. Add one?
+   command-line argument (§23.9's limits), and a call whose value does is an `EXCLUDED` row until this is answered.
+   The CLI has no file form for a public value today. Add one?
 5. **The view key's file**: the frame says "created owner-only". Also refuse an existing path and a symlink?
 6. **The reference string without a network** (ZAP-0078): the SDK downloads it. Should the CLI take it from a file
    for an air-gapped machine?
