@@ -3,7 +3,7 @@
 2026-12-08. Each section and rule names its status: **BUILT** where code and tests exist on `dev` at `ff4fe85ce`
 (checked by path and test name; no test was run to write this page), else **SPECIFIED**. Everything cryptographic is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S3 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed twice by Fable (2026-12-08); revision 3 is not
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed three times by Fable (2026-12-08); revision 4 is not
 reviewed again. Zether ≠ PQZ: every row says which one it is about.
 
 **Layer.** L4, the SDK (`clients/scaas-sdk`, through `clients/scaas-rpc` and the `ua-rs` facades).
@@ -41,7 +41,7 @@ the core L0 audit found about ten P2 faults in the transitions between those rul
 **Contents.** [1 Why](#1-why) · [2 Scope](#2-scope) · [3 States](#3-states) · [4 Steps](#4-steps) ·
 [5 Calls by state](#5-calls-by-state) · [6 Rules the machine lacks](#6-rules-the-machine-lacks) ·
 [7 Tests that can fail](#7-tests-that-can-fail) · [8 Out of scope](#8-out-of-scope) ·
-[9 Open, for the owner](#9-open-for-the-owner)
+[9 Open, for the owner](#9-open-for-the-owner) · [10 Owner rulings](#10-owner-rulings)
 
 **Revision 2 (2026-12-08).** After the Fable review of S3 to S6 and its verification
 ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: B-2 (OPL-0005: a Pending row is not sent while
@@ -57,6 +57,12 @@ the code), D-2 (OPL-0007 takes BCF-0003's set of outcomes once that is ruled).
 submission: the later row of a lane and nonce wins, the earlier one is held, also when both are Pending; its §7
 row), R2-B-2 (the held row's clause in §5's `resume` and `resend` cells; `resend` answers `Argument`), R2-B-3
 (OPL-0009's title says Pending; its closing sentence, untrue of a row refused at simulation, is removed).
+
+**Revision 4 (2026-12-08).** After the third Fable review, its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)) and an owner ruling of 2026-12-08 (§10). Row fixed: R3-B-2. The
+hold of OPL-0005 (a) and its order record are removed: the `submit` that writes a row removes the Pending rows of
+its lane and nonce in the same write, and a removed row is never sent. §5's `submit` cell and §7's two rows follow;
+the "Held" clauses of §5 and revision 3's two §7 rows are gone.
 
 ## 1. Why
 
@@ -184,10 +190,10 @@ in code font is the error answered, with nothing written or sent.
 | Call | Prepared | Pending | Ready | Refused at simulation | Sent | Ended |
 |---|---|---|---|---|---|---|
 | `quote` | a quote | — | — | — | — | — |
-| `submit` | signs, writes, goes on | `PreparedUnknown` (the prepared value was taken) | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
+| `submit` | signs, writes, goes on; the Pending rows of its lane and nonce are removed in that write (OPL-0005 (a), SPECIFIED) | `PreparedUnknown` (the prepared value was taken) | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
 | `hand_off` | `Argument`: a confidential kind is never handed off | — | — | — | — | — |
-| `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending. Held (OPL-0005 (a), SPECIFIED): passed by, nothing asked or sent | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
-| `resend`, same path | — | asks again; still none: `VerdictRefused`. Held (OPL-0005 (a), SPECIFIED): `Argument`, nothing asked or sent | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
+| `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
+| `resend`, same path | — | asks again; still none: `VerdictRefused` | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
 | `drop_unsent` | — | the row is removed; nothing is sent then or later | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
@@ -275,15 +281,12 @@ the signed operation. The operation lands at most once: the lane's nonce is the 
 an operation's commitment point until a chain fact ends it, the SDK prepares no other operation on its lane and nonce
 (CLI-SDK-0010 states this as a controller call, SPECIFIED). This rule adds the two edges. (a) Before the point, a
 Pending `at-send` row holds nothing: `drop_unsent` ends it, and the holder may prepare another operation on that lane
-and nonce while it is Pending; the contract's lane nonce then lets at most one of the two land, and the SDK shows
-both rows until a chain fact ends each. Of two such rows the later submission wins, since the holder who submitted
-the second has moved on from the first: `resume` and `resend` ask no verdict for and do not send a Pending row while
-a row of its lane and nonce that was submitted after it is in any state but Ended. The held row stays Pending and can
-be dropped; `resend` answers `Argument` for it. The plan names how a row records the order of submission. (b) An
-`at-request` row is never
-Pending. `commitment` is decided in `prepare` from the configuration alone, so the row is written ahead at step 7
-already in the state Committed (§3), before the authenticated request leaves; no interruption then leaves a
-droppable row for an operation a verifier or a store can land.
+and nonce while it is Pending; the `submit` that writes that operation's row removes the Pending rows of its lane and
+nonce in the same write, as `drop_unsent` does, and a removed row is never sent: a call that held it in memory writes
+and sends it only if it is still in the store. Two Pending rows of one lane and nonce never exist. (b) An
+`at-request` row is never Pending. `commitment` is decided in `prepare` from the configuration alone, so the row is
+written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
+interruption then leaves a droppable row for an operation a verifier or a store can land.
 
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
@@ -338,8 +341,8 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | one request is added after a successful proof of the Zether multi-recipient transfer | OPL-0007 |
 | `resume` after a stop between the attach and the write sends without asking | OPL-0006 |
 | a `prepare` on the lane and nonce of a row past its commitment point succeeds | OPL-0005 |
-| of two Pending rows of one lane and nonce, `resume` sends the one submitted first | OPL-0005 (a) |
-| `resume` sends a Pending row while a row of its lane and nonce submitted after it is Sent | OPL-0005 (a) |
+| a `submit` on a lane and nonce leaves an earlier Pending row of it | OPL-0005 (a) |
+| a `resume` holding a Pending row writes or sends it after a `submit` removed it | OPL-0005 (a) |
 | an `at-request` row is written Pending at step 7 | OPL-0005 (b), OPL-0006: `drop_unsent` removes it |
 | an export keeps a Pending row | OPL-0009 |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
@@ -369,3 +372,17 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
    payer's cost). The alternative is to sign the replacement at the same payer nonce with a higher fee when the row
    is Sent, so only one of the two can be mined, and the replacement does not wait behind an underpriced earlier
    transaction as it does today (OPL-0004); it adds a fee rule this spec does not propose.
+
+## 10. Owner rulings
+
+Owner, 2026-12-08, on OPL-0005 (a). It binds now; SPECIFIED, not built.
+
+1. **A `submit` on a lane and nonce that holds a Pending row drops that row.** When the holder submits an operation B
+   on a lane and nonce that holds a Pending row A, A is removed in the write that stores B's row, and A is never
+   sent.
+
+What follows from the code today, and is no new rule: `prepare` takes the lane's nonce from the contract's view and
+reads no row of the SDK, and `batch` is a field of the caller's request. So while A is Pending, a second debit on the
+same `batch` is prepared at A's nonce, and its `submit` drops A; only another `batch` is another lane. The operation
+list shows it: A's row is gone and B's is there. A retry of the same message is unchanged: it answers A's id and
+writes nothing.

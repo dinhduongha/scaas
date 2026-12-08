@@ -1,10 +1,11 @@
 # Spec: what may leave the device before the holder confirms a confidential operation
 
 2026-12-08. **A proposal for the owner to rule. It is not a ruling.** Each part names its status: **BUILT** where an
-owner ruling and code exist on `dev` at `ff4fe85ce` (§2), **PROPOSED** for what this spec adds (§4). Everything
+owner ruling and code exist on `dev` at `ff4fe85ce` (§2), **SPECIFIED** for the two owner rulings of §9,
+**PROPOSED** for the rest of what this spec adds (§4). Everything
 cryptographic is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S4 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed twice by Fable (2026-12-08); revision 3 is not
-reviewed again. The rule is one for Zether and for PQZ; where a
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed three times by Fable (2026-12-08); revision 4 is
+not reviewed again. The rule is one for Zether and for PQZ; where a
 row is about one of them it says which.
 
 **Layer.** L4, the SDK, and every layer above it that stands between a preview and the holder's confirmation: the app
@@ -43,6 +44,12 @@ close what revision 2 listed as §8 points 6 and 7: a standing word is the holde
 decrypting operations; on wasm32 the watch is paused for the whole preview. §3, BCF-0002 item 3, BCF-0006 and §6
 follow them (§6 gains the wasm32 fake-clock test). [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) is aligned: its
 point 2 and its standing-word sentence carry the two rulings; the entry itself stays open, with §8's five points.
+
+**Revision 4 (2026-12-08).** After the third Fable review and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: R3-B-1 (BCF-0006 names the calls that end the
+wasm32 pause; §6's wasm32 row asserts its three cases), R3-B-3 (§9 point 1 loses a clause the ruling does not
+hold), R3-B-4 (the statuses in the header and at §4; [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) says which of
+its sentences are owner rulings), R3-B-5 (BCF-0006 points at BCF-0004 for a layer's own timers).
 
 ## 1. Why
 
@@ -100,7 +107,8 @@ CLI's own level (`clients/scaas-cli/tests/`); §6 asks for one.
 
 ## 4. The proposal
 
-All **PROPOSED**; the draft ruling is [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md). BCF-0001 and BCF-0003 say for
+**PROPOSED**, but for BCF-0006's wasm32 sentences (SPECIFIED, §9 point 2); the draft ruling is
+[CLI-SDK-0038](../../decisions/CLI-SDK-0038.md). BCF-0001 and BCF-0003 say for
 every layer what §2 already rules for the SDK's `prepare` and quote. BCF-0002, BCF-0004, BCF-0005 and BCF-0006 go
 beyond the words of §2's rules; §8 lists exactly where.
 
@@ -152,7 +160,11 @@ executor (`spawn_blocking` in the SDK's `heavy`); §6 asks for the test. On wasm
 thread, which also drives the watch (`heavy` calls the job in place), so a read due during a successful preview
 would be late and one during a refused preview would not. There the watch is paused for the whole preview, whatever
 its outcome, until the holder confirms or cancels, so the read schedule depends only on the holder's action; no
-worker is required (owner 2026-12-08, §9 point 2; SPECIFIED, not built).
+worker is required (owner 2026-12-08, §9 point 2; SPECIFIED, not built). The pause ends only at a call the
+application makes on the holder's act: `submit`, or one call that ends a preview without sending, which also
+acknowledges a refused preview (the plan names it). It never ends at `prepare`'s return, at the prepared value's
+expiry or on a timer. A layer above the SDK that runs timer-driven requests of its own on that thread is bound by
+BCF-0004 ("delays").
 
 <a id="BCF-0007"></a>**BCF-0007 — After the confirmation.** What `submit` sends has the send's own standing: it
 happens only for an operation the holder confirmed and tells a party no more than the send that follows, that an
@@ -184,7 +196,7 @@ For a decrypting operation. Steps as in the [operation lifecycle](2026-12-08-con
 | An app core or a client that calls `prepare` for a decrypting operation | the same paired traces at that layer's own boundary, every outward client of the layer replaced by a recorder | PROPOSED; written with the layer (L5 to L7 are frames today) |
 | BCF-0005 | after a cancelled preview, the profile's stores and every export hold nothing of it | PROPOSED |
 | BCF-0006, SDK | on a fake clock, a watch read that falls due inside a successful preview is issued at its scheduled time, as it is inside a refused one | PROPOSED (native) |
-| BCF-0006, SDK on wasm32 | on a fake clock, with watch reads falling due throughout: no watch read is issued from the start of the preview until the holder confirms or cancels, for a refused and for a successful preview alike. It fails when the wasm32 watch reads during a preview | SPECIFIED (owner 2026-12-08, §9 point 2); not built |
+| BCF-0006, SDK on wasm32 | on a fake clock, with watch reads falling due throughout: three cases. A refused preview not acknowledged and a successful preview not answered: no watch read is issued in either, past the prepared value's expiry. Then each acknowledged: the reads resume. It fails when the wasm32 watch reads during a preview, or resumes at `prepare`'s return, at the expiry or on a timer | SPECIFIED (owner 2026-12-08, §9 point 2); not built |
 
 Each proposed test is shown red once, through `scripts/mutant_guard.py`
 ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)): one request added after a successful preview at that layer (a
@@ -237,8 +249,7 @@ PROPOSED until the owner rules [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) i
 
 1. **A standing word is the holder's confirmation.** A standing word (the CLI's `--yes`, which answers the confirm
    for a script; a program that calls `submit` after each successful preview) is the holder's confirmation given
-   ahead. It is accepted for decrypting operations: no layer refuses an automatic confirmation. The send that
-   follows has the standing BCF-0007 states.
+   ahead. It is accepted for decrypting operations. The send that follows has the standing BCF-0007 states.
 2. **On wasm32 the watch is paused for the whole preview.** From the start of the preview until the holder confirms
    or cancels, the wasm32 build issues no watch read, whatever the preview's outcome. The read schedule then depends
    only on the holder's action, never on the decryption's result. The wasm32 build is not required to prove in a

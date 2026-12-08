@@ -2,7 +2,9 @@
 ### CLI-SDK-0038 — Proposal, not ruled: before the holder confirms a confidential operation, no request in any layer depends on the preview
 - old: — · status: open · owner: no · date: 2026-12-08 · normative: decisions/CLI-SDK-0038.md#CLI-SDK-0038 · superseded-by: —
 
-**Draft for the owner to rule. Not a ruling: nothing here binds until the owner accepts it.** What binds today is
+**Draft for the owner to rule. Not a ruling, but for the two sentences marked "(owner 2026-12-08)": those are owner
+rulings, recorded in the spec's §9, and bind now; nothing else here binds until the owner accepts it.** What else
+binds today is
 [ARCH-POS-0013](ARCH-POS-0013.md), [CLI-UAL-0037](../clients/ua-libraries.md#CLI-UAL-0037) and
 [CLI-SDK-0010](CLI-SDK-0010.md) with its Changes of 2026-12-03 and 2026-12-05; the part of this draft those already
 rule is built in the SDK, the rest is built nowhere.
@@ -28,7 +30,7 @@ SDK, the app cores, the CLI, each binding and the application that links it, the
 After the confirmation, what `submit` sends keeps the standing CLI-SDK-0010 gives it. A standing word (the CLI's
 `--yes`; a program that calls `submit` after each successful preview) is the holder's confirmation given ahead, and
 is accepted for decrypting operations (owner 2026-12-08).
-**Status.** OPEN: a proposal of 2026-12-08, written with its spec; not reviewed. BUILT today, under CLI-SDK-0010, for
+**Status.** OPEN: a proposal of 2026-12-08, written and reviewed with its spec. BUILT today, under CLI-SDK-0010, for
 the SDK's `prepare` and review quote (the paired request-trace tests of `clients/scaas-sdk/tests/confidential_pqz.rs`
 and `tests/confidential.rs`); the layers above the SDK and points 3 and 4: nothing built. UNAUDITED.
 **Why.** The core L0 audit (2026-12-05, Codex G-1 and D-1) found the review quote of a successful preview making

@@ -2,7 +2,7 @@
 
 2026-12-08. Status of every rule: **SPECIFIED** unless its line says BUILT. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S6 of the [specs README](README.md#specs-still-to-write-l1-to-l4);
-reviewed twice by Fable (2026-12-08); revision 3 is not
+reviewed three times by Fable (2026-12-08); revision 4 is not
 reviewed again.
 
 **Layer.** Across every layer: the vectors (`smartcontracts/vectors/`) and L3, the signers (`clients/ua-rs`,
@@ -46,6 +46,10 @@ object" and "a status number"; `ua/groups.json`'s string `"false"` is regenerate
 `governance/regulated_kat.json` `freeze` joins §5.2), R2-A-3 (the class "not a refusal list" for a name the tripwire
 catches, so the check is not red on today's `ua/uatrade_kat.json`), R2-A-4 (RFP-0004 covers mixed lists; item 2
 asserts the outcome in the list's vocabulary; item 3 binds refusal outcomes only).
+
+**Revision 4 (2026-12-08).** After the third Fable review. Rows fixed: R3-A-1 (wording after the error-object
+vocabulary: the keys a reader compares, RFP-0004 item 2, the four BIP-327 paths, 11 arrays of 3 members), R3-A-2
+(RFP-0008: a list whose readers are not signers names them on its line).
 
 ## 1. Why
 
@@ -134,7 +138,7 @@ of these it uses:
 | accepted, in a mixed list | one marker the table names for the list: `true`, `null`, the empty string or the field absent | `metatx/paytax.json` (`refused: ""`), `ua/seal.json` `acceptance` (`error: null`) |
 | a result that is not a refusal | a closed set of words the table names for the list | `pqz/opening.json` `rejects`: `recipient: "skip"`, `auditor: "unreadable"` / `"recipient-unreadable"` (what the marking answers); `pqz/negative.json`: `expect: "0"` (the precompile's verdict), `"revert"` |
 | an object of the above | one member per entry point or step | `pqchat/tree-secrets/lies/*.json` (`expect: {replay, prepare}`, `null` for accepted) |
-| an error object | the object its source writes, with the keys the table names for the list | `governance/regulated_kat.json` `freeze` (`error: {sig, args, data}`, the contract's revert); `ua/groups.json` `bip327.official.*.error_test_cases` (upstream's `error` object) |
+| an error object | the object its source writes, with the keys the table names for the list | `governance/regulated_kat.json` `freeze` (`error: {sig, args, data}`, the contract's revert); `ua/groups.json` `bip327.official.key_agg_vectors.error_test_cases`, `.nonce_agg_vectors.error_test_cases`, `.sign_verify_vectors.sign_error_test_cases` and `.sign_verify_vectors.verify_error_test_cases` (upstream's `error` object: the keys compared are `type`, `signer`, `contrib`; `message` is upstream's text and never compared) |
 | a status number | an HTTP status, beside the answering service's code | the request refusals of the [verdict wire fixture](2026-12-08-verdict-wire-fixture.md) (not written yet) |
 
 SPECIFIED.
@@ -143,9 +147,9 @@ SPECIFIED.
 a row is the name the signers already share for that refusal: the contract's custom error where the contract has one
 for the same check (`UAPoP`, `UAKeyData`, `UAPqzPopHash`), else the signer's name (`Argument`, `Input`, `Aead`,
 `VaultOpen`). A language whose native error is a number, an exception class or a status maps it to the code in one
-table of its own, and its reader compares the code. A row never holds a message text, and a reader never matches one.
-Where two signers must refuse the same input with different codes because the refusal sits at different entry points
-(for example a facade's `PqzSetMismatch` and a pure function's `Input`), the row names both entry points under
+table of its own, and its reader compares the code. A row never holds a message text of ours, and a
+reader never matches one. Where two signers must refuse the same input with different codes because the refusal
+sits at different entry points (for example a facade's `PqzSetMismatch` and a pure function's `Input`), the row names both entry points under
 RFP-0001; it never records "either". Two namespaces of codes exist today and a list uses one of them: the wallet
 surface's own names (`Argument`, `VaultOpen`; `ua-rs`' `Error::code`) and the UA library's names, which follow the
 contract's errors and carry the `UA` prefix (`UAArgument`, `UAPoP`;
@@ -168,6 +172,7 @@ outcome.** For each refusal list and each mixed list, each signer that offers th
    the reader does not know cannot be skipped in silence;
 2. asserts the row's outcome exactly, in its list's vocabulary (RFP-0001): the code equal; the verification's answer
    `false` with no error; an accepted row accepted; a result that is not a refusal (`skip`) answered as that word;
+   an error object equal in the keys the table names; a status number equal;
 3. for a refusal outcome, asserts nothing was produced: no signature, no key, no plaintext, no partial output.
 
 A signer that does not offer the entry point has no reader for the list. The list's line in RFP-0008's table
@@ -199,7 +204,8 @@ and wrong-answer list under `smartcontracts/vectors/` outside `legacy/`, with th
 its class (refusal, mixed, wrong-answer, or "not a refusal list" for a name the tripwire catches), its outcome
 field or fields, the vocabulary of RFP-0001 each field uses (with the closed set of words, the keys or the accepted
 marker where the vocabulary has one) and, for a refusal list or a mixed list, one column per signer: its reader
-test or "no entry point" (RFP-0004). It is the one table of the lists: the
+test or "no entry point" (RFP-0004). A list whose readers are not signers names them on its line in the same form,
+and point 4 checks those names. It is the one table of the lists: the
 [vectors README](../../../smartcontracts/vectors/README.md) links the script and repeats none of it. The check
 fails when:
 
@@ -290,7 +296,7 @@ says "refused" by a boolean needs nothing more where the entry point is a verifi
 | `zether-pool/pok.json` `negatives` | 4 | `name`, `role` |
 | `ua/signatures.json` `derived[].negatives`, `native.negatives` | 104 | `name`; the list's name is the outcome |
 | `ua/pq_signatures.json` `kinds[].negatives` | 50 | the same |
-| `ua/groups.json` `bip327.official.sign_verify_vectors.verify_fail_test_cases` | 3 | upstream's rows, no outcome; the other `bip327.official.*.error_test_cases` (16 rows) carry upstream's `error` object, which the table declares under the error-object vocabulary (RFP-0001) |
+| `ua/groups.json` `bip327.official.sign_verify_vectors.verify_fail_test_cases` | 3 | upstream's rows, no outcome; the other four lists, `bip327.official.key_agg_vectors.error_test_cases`, `.nonce_agg_vectors.error_test_cases`, `.sign_verify_vectors.sign_error_test_cases` and `.sign_verify_vectors.verify_error_test_cases` (16 rows), carry upstream's `error` object, which the table declares under the error-object vocabulary (RFP-0001) |
 | `ua/sign.json` `typed.refusals`, `tx.refusals`, `chainSeparation.refusals` | 5, 15, 6 | `id` or `what` only |
 | `ua/sign.json` `policy` | 14 of 24 | `refused` holds the message shown to the user, not a code (RFP-0002) |
 | `ua/zether.json` `cacheRefusals` | 4 | `id` only |
@@ -314,7 +320,7 @@ assert inequality. The table of RFP-0008 declares them as wrong-answer lists and
 outcome in them.
 
 Not a refusal list, and caught by the tripwire today (its key contains `invalid`): `ua/uatrade_kat.json`
-`rows[].invalidate.types.UAInvalidateNonces`, 33 arrays of typed-data type members. The table declares it as such
+`rows[].invalidate.types.UAInvalidateNonces`, 11 arrays of 3 typed-data type members. The table declares it as such
 (RFP-0008 point 3).
 
 ## 6. Tests that can fail
