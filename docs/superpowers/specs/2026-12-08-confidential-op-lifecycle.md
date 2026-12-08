@@ -3,8 +3,8 @@
 2026-12-08. Each section and rule names its status: **BUILT** where code and tests exist on `dev` at `ff4fe85ce`
 (checked by path and test name; no test was run to write this page), else **SPECIFIED**. Everything cryptographic is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S3 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed three times by Fable (2026-12-08); revision 4 is not
-reviewed again. Zether ≠ PQZ: every row says which one it is about.
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed four times by Fable; revision 5 goes to Codex
+review. Zether ≠ PQZ: every row says which one it is about.
 
 **Layer.** L4, the SDK (`clients/scaas-sdk`, through `clients/scaas-rpc` and the `ua-rs` facades).
 
@@ -63,6 +63,13 @@ row), R2-B-2 (the held row's clause in §5's `resume` and `resend` cells; `resen
 hold of OPL-0005 (a) and its order record are removed: the `submit` that writes a row removes the Pending rows of
 its lane and nonce in the same write, and a removed row is never sent. §5's `submit` cell and §7's two rows follow;
 the "Held" clauses of §5 and revision 3's two §7 rows are gone.
+
+**Revision 5 (2026-12-08).** After the fourth Fable review and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: R4-B-1 (OPL-0005 (a) says what a lane is; §10's
+sentence and one §7 control row follow), R4-B-2 (§5's `drop_unsent` cell says the guard against a call in flight is
+not built; its §7 row covers `drop_unsent`), R4-B-5 (§6's opening sentence; the diagram's second exit of Pending),
+R4-B-6 (a controller call: the ruling of §10 covers `hand_off` too; §10 states what happens to an operation submitted
+after the Pending row was sent).
 
 ## 1. Why
 
@@ -123,6 +130,7 @@ stateDiagram-v2
   Pending --> Ready: verdict asked, checked, attached
   Pending --> Pending: verdict refused or unreachable
   Pending --> [*]: drop_unsent (row removed)
+  Pending --> [*]: a later submit or hand_off on its lane and nonce (row removed, SPECIFIED)
   Ready --> Sent: send
   Ready --> RefusedAtSimulation: self-relay simulation refused
   RefusedAtSimulation --> Sent: resend, simulation passes
@@ -195,7 +203,7 @@ in code font is the error answered, with nothing written or sent.
 | `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
 | `resend`, same path | — | asks again; still none: `VerdictRefused` | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
-| `drop_unsent` | — | the row is removed; nothing is sent then or later | `Argument` | `Argument` | `Argument` | `Argument` |
+| `drop_unsent` | — | the row is removed (BUILT); a call that held it in memory does not write or send it afterwards (OPL-0005 (a), SPECIFIED: not built, a `resume`, `resend` or `submit` in flight can today write it again and send it) | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
 
 Tests: `pending_verdict_path_change_refused`, `path_change_persists_the_quote`,
@@ -230,7 +238,8 @@ their own (OPL-0006).
 
 ## 6. Rules the machine lacks
 
-All **SPECIFIED**: none is built, and none is an owner ruling. They are this spec's proposals for the next change.
+All **SPECIFIED**: none is built, and none is an owner ruling but OPL-0005 (a) (§10). They are this spec's proposals
+for the next change.
 
 <a id="OPL-0001"></a>**OPL-0001 — One machine for every confidential operation.** Every confidential operation of
 the SDK is in exactly one state of §3, and every public call on it is a cell of §5. A new operation class (the pool
@@ -281,9 +290,11 @@ the signed operation. The operation lands at most once: the lane's nonce is the 
 an operation's commitment point until a chain fact ends it, the SDK prepares no other operation on its lane and nonce
 (CLI-SDK-0010 states this as a controller call, SPECIFIED). This rule adds the two edges. (a) Before the point, a
 Pending `at-send` row holds nothing: `drop_unsent` ends it, and the holder may prepare another operation on that lane
-and nonce while it is Pending; the `submit` that writes that operation's row removes the Pending rows of its lane and
-nonce in the same write, as `drop_unsent` does, and a removed row is never sent: a call that held it in memory writes
-and sends it only if it is still in the store. Two Pending rows of one lane and nonce never exist. (b) An
+and nonce while it is Pending. A lane is what the nonce view is read with: the chain, the contract, `from` and `batch`
+(and `target`, where the view takes one); an operation without a lane removes no row. The call that writes that
+operation's row (`submit`, or `hand_off` of a public operation) removes the Pending rows of its lane and nonce in the
+same write, as `drop_unsent` does, and a removed row is never sent: a call that held it in memory writes and sends it
+only if it is still in the store. Two Pending rows of one lane and nonce never exist. (b) An
 `at-request` row is never Pending. `commitment` is decided in `prepare` from the configuration alone, so the row is
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
@@ -341,8 +352,9 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | one request is added after a successful proof of the Zether multi-recipient transfer | OPL-0007 |
 | `resume` after a stop between the attach and the write sends without asking | OPL-0006 |
 | a `prepare` on the lane and nonce of a row past its commitment point succeeds | OPL-0005 |
-| a `submit` on a lane and nonce leaves an earlier Pending row of it | OPL-0005 (a) |
-| a `resume` holding a Pending row writes or sends it after a `submit` removed it | OPL-0005 (a) |
+| a `submit` or a `hand_off` on a lane and nonce leaves an earlier Pending row of it | OPL-0005 (a) |
+| a `submit` removes a Pending row of another chain or contract with equal `from`, `batch` and `nonce` | OPL-0005 (a) |
+| a `resume` holding a Pending row writes or sends it after a `submit` or a `drop_unsent` removed it | OPL-0005 (a) |
 | an `at-request` row is written Pending at step 7 | OPL-0005 (b), OPL-0006: `drop_unsent` removes it |
 | an export keeps a Pending row | OPL-0009 |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
@@ -381,8 +393,13 @@ Owner, 2026-12-08, on OPL-0005 (a). It binds now; SPECIFIED, not built.
    on a lane and nonce that holds a Pending row A, A is removed in the write that stores B's row, and A is never
    sent.
 
+Controller call, 2026-12-08 (the owner may override it): the ruling covers every call that writes a new row on a lane
+and nonce, `submit` and `hand_off`.
+
 What follows from the code today, and is no new rule: `prepare` takes the lane's nonce from the contract's view and
 reads no row of the SDK, and `batch` is a field of the caller's request. So while A is Pending, a second debit on the
-same `batch` is prepared at A's nonce, and its `submit` drops A; only another `batch` is another lane. The operation
-list shows it: A's row is gone and B's is there. A retry of the same message is unchanged: it answers A's id and
-writes nothing.
+same `batch` is prepared at A's nonce, and its `submit` drops A; on the same chain and contract, only another `batch`
+is another lane. The operation list shows it: A's row is gone and B's is there. A retry of the same message is
+unchanged: it answers A's id and writes nothing. When B is prepared while A is Pending and submitted after A was
+sent, nothing is removed and both are sent: one lands, the other ends `consumed`, a self-relay's payer pays for the
+failed transaction, and no funds are lost.

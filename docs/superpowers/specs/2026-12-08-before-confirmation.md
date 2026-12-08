@@ -4,8 +4,8 @@
 owner ruling and code exist on `dev` at `ff4fe85ce` (§2), **SPECIFIED** for the two owner rulings of §9,
 **PROPOSED** for the rest of what this spec adds (§4). Everything
 cryptographic is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S4 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed three times by Fable (2026-12-08); revision 4 is
-not reviewed again. The rule is one for Zether and for PQZ; where a
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed four times by Fable; revision 5 goes to
+Codex review. The rule is one for Zether and for PQZ; where a
 row is about one of them it says which.
 
 **Layer.** L4, the SDK, and every layer above it that stands between a preview and the holder's confirmation: the app
@@ -50,6 +50,9 @@ point 2 and its standing-word sentence carry the two rulings; the entry itself s
 wasm32 pause; §6's wasm32 row asserts its three cases), R3-B-3 (§9 point 1 loses a clause the ruling does not
 hold), R3-B-4 (the statuses in the header and at §4; [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) says which of
 its sentences are owner rulings), R3-B-5 (BCF-0006 points at BCF-0004 for a layer's own timers).
+
+**Revision 5 (2026-12-08).** After the fourth Fable review. Rows fixed: R4-B-3 (§6's mutant for a pause that ends at
+`prepare`'s return), R4-B-4 (BCF-0006: the call that ends a preview does nothing when none is paused).
 
 ## 1. Why
 
@@ -162,7 +165,8 @@ would be late and one during a refused preview would not. There the watch is pau
 its outcome, until the holder confirms or cancels, so the read schedule depends only on the holder's action; no
 worker is required (owner 2026-12-08, §9 point 2; SPECIFIED, not built). The pause ends only at a call the
 application makes on the holder's act: `submit`, or one call that ends a preview without sending, which also
-acknowledges a refused preview (the plan names it). It never ends at `prepare`'s return, at the prepared value's
+acknowledges a refused preview (the plan names it); that call does nothing when no preview is paused, so an
+application makes it after every `prepare` error. It never ends at `prepare`'s return, at the prepared value's
 expiry or on a timer. A layer above the SDK that runs timer-driven requests of its own on that thread is bound by
 BCF-0004 ("delays").
 
@@ -200,7 +204,8 @@ For a decrypting operation. Steps as in the [operation lifecycle](2026-12-08-con
 
 Each proposed test is shown red once, through `scripts/mutant_guard.py`
 ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)): one request added after a successful preview at that layer (a
-price lookup, a log line to a recorder, a draft written to a syncing store); for the wasm32 row, the pause removed.
+price lookup, a log line to a recorder, a draft written to a syncing store); for the wasm32 row, the pause removed, and
+the pause ended at `prepare`'s return for a refused preview.
 The positive control for the class is
 the audit's own: the quote's `fresh` read made again for a decrypting operation
 (`runs/2026-12-05-core-l0-afix-mutants.txt`, the G-1 rows).
