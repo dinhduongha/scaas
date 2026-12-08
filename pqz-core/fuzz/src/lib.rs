@@ -20,6 +20,10 @@
 //!   the 32-byte zero word for a refusal, the rest of the buffer untouched; above `MAX_INPUT` the revert. Target
 //!   `precompile` (32 bytes): a valid op 13 input is `PQZ_FFI_CAPACITY` with nothing written (the sentinel stays), a
 //!   refusal the zero word;
+//! - target `fndsa` (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c): the Falcon export
+//!   `pqz_fndsa_verify` twice on one frame (the first input byte's low bit selects the degree): a verdict 0 or 1 both
+//!   times, the same one (the fault status or any other value is a finding), and a verdict 1 only on a frame that
+//!   passes the length and header checks; the summary counts per kind the verdicts 1 and the refusals after those checks;
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
 //!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 341 MiB (the
@@ -85,6 +89,10 @@ static MULTI_DIFFS: AtomicU64 = AtomicU64::new(0);
 static MERKLE_OK: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 static MERKLE_REFUSED: AtomicU64 = AtomicU64::new(0);
 static MERKLE_CAPACITY: AtomicU64 = AtomicU64::new(0);
+/// target `fndsa` (fndsa-precompile spec FP-8; the Merkle hash plan's Task 7c): per kind (`fndsa512`, `fndsa1024`) the
+/// verdict-1 answers and the refusals after the length and header checks (inputs that passed both and answered 0)
+static FNDSA_ONE: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+static FNDSA_LATE: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 
 fn die(msg: &str) -> ! {
     eprintln!(
@@ -308,7 +316,8 @@ extern "C" fn summary() {
     eprintln!(
         "pqz-fuzz summary ({}): {} inputs checked, {} decoded ({} op 7), {} valid (= unmodified honest; mutate skips those), \
          {} differential SV = generic ({} op 7), {} PQZL proof re-encodings equal; op 13: {} APPEND (128 B), {} APPEND \
-         (64 B), {} PATH results, {} refusals, {} capacity answers{diff}",
+         (64 B), {} PATH results, {} refusals, {} capacity answers; fndsa: fndsa512 {} verdict 1, {} refused after the \
+         header checks, fndsa1024 {} verdict 1, {} refused after the header checks{diff}",
         TARGET.get().map_or("?", |s| s.as_str()),
         INPUTS.load(Relaxed),
         DECODED.load(Relaxed),
@@ -322,6 +331,10 @@ extern "C" fn summary() {
         MERKLE_OK[2].load(Relaxed),
         MERKLE_REFUSED.load(Relaxed),
         MERKLE_CAPACITY.load(Relaxed),
+        FNDSA_ONE[0].load(Relaxed),
+        FNDSA_LATE[0].load(Relaxed),
+        FNDSA_ONE[1].load(Relaxed),
+        FNDSA_LATE[1].load(Relaxed),
     );
 }
 
@@ -888,6 +901,51 @@ pub unsafe extern "C" fn pqz_fuzz_merkle(
         None => MERKLE_REFUSED.fetch_add(1, Relaxed),
     };
     VALIDS.fetch_add(want.is_some() as u64, Relaxed);
+}
+
+/// `fndsa` target (`targets/fndsa.c`): the Falcon export twice on one frame at degree `2^logn`. Oracle (FP-8): both
+/// calls a verdict (0 or 1; the fault status or any other value is a finding), the same one; a verdict 1 only on a frame
+/// of at least `PK + SIG` bytes with both headers right (the export's own checks, with the lengths written here, not
+/// read from the export's table).
+///
+/// # Safety
+/// `frame` points to `len` bytes (or is null with `len == 0`).
+#[no_mangle]
+pub unsafe extern "C" fn pqz_fuzz_fndsa(
+    frame: *const u8,
+    len: usize,
+    logn: u32,
+    rc1: i32,
+    rc2: i32,
+) {
+    INPUTS.fetch_add(1, Relaxed);
+    if rc1 != rc2 {
+        die(&format!(
+            "fndsa not deterministic: status {rc1} / {rc2} (logn {logn}, {len} B)"
+        ));
+    }
+    if rc1 != 0 && rc1 != 1 {
+        die(&format!(
+            "fndsa: status {rc1}, not a verdict (logn {logn}, {len} B)"
+        ));
+    }
+    let f = if len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(frame, len)
+    };
+    let (k, pk, sig) = match logn {
+        9 => (0, 897, 666),
+        10 => (1, 1793, 1280),
+        _ => die(&format!("fndsa: the target passed degree {logn}")),
+    };
+    let checked = f.len() >= pk + sig && u32::from(f[0]) == logn && u32::from(f[pk]) == 0x30 + logn;
+    match (rc1, checked) {
+        (1, false) => die(&format!("fndsa: verdict 1 on a frame its length and header checks refuse (logn {logn}, {len} B)")),
+        (1, true) => FNDSA_ONE[k].fetch_add(1, Relaxed),
+        (_, true) => FNDSA_LATE[k].fetch_add(1, Relaxed),
+        _ => 0,
+    };
 }
 
 /// pqz-pool L1 Task 25: the oracle's expectation on op 15 (the pool self-test; op 13 until the owner's numbering of

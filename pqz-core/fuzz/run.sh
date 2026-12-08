@@ -3,7 +3,8 @@
 #   scripts/capped pqz-core/fuzz/run.sh <target> <seconds> [label]
 #     (target: precompile | mutate | codec | offchain | pool_op8 … pool_op12, pool_op14, pool_op15, one per pool op:
 #     pqz-pool L1 Task 25; pool_op15 the pool self-test, op 13 until the owner's numbering of 2026-12-08 | pool_merkle,
-#     op 13 OP_POOL_MERKLE_HASH through the counted entry, the Merkle hash plan's Task 7)
+#     op 13 OP_POOL_MERKLE_HASH through the counted entry, the Merkle hash plan's Task 7 | fndsa, the Falcon export
+#     pqz_fndsa_verify, the Merkle hash plan's Task 7c)
 #   PQZ_FUZZ_MODE=pqzl-diff ...: the mode's binaries (build.sh with the same variable): Rust core = C core
 # Fuzzes pqz-core/build/fuzz/<target> on a work corpus plus the committed corpus/<target>/, the regression inputs
 # regress/<target>/ and the run-time seeds (seeds.py, from the frozen vectors smartcontracts/vectors/pqz/), then
@@ -41,7 +42,8 @@ MI=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['max_in
     echo "fuzz/run.sh: no max_input in set.json of $PQZ_SET" >&2
     exit 2
 } # 8c2 re-review N1
-case $T in precompile | offchain | pool_op* | pool_merkle) ML=$((MI + 4096)) ;; *) ML=512 ;; esac
+# fndsa (fndsa-precompile FP-8): 8,192 covers the selector byte and the longest full frame, 1,793 + 1,280 + 4,096 bytes
+case $T in precompile | offchain | pool_op* | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=8192 ;; *) ML=512 ;; esac
 # memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 512 MiB; the C generic verifier's ARENA_BIG = 1 GiB is one
 # malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
 LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"

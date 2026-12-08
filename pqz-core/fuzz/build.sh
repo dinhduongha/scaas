@@ -32,7 +32,8 @@ export RUSTFLAGS="-C passes=sancov-module -C llvm-args=-sanitizer-coverage-level
 -C llvm-args=-sanitizer-coverage-trace-compares"
 cargo build --release --offline --target $TRIPLE $F
 LIB=$CARGO_TARGET_DIR/$TRIPLE/release/libpqz_fuzz.a
-for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle; do
+# fndsa: the Falcon export pqz_fndsa_verify (fndsa-precompile FP-8, the Merkle hash plan's Task 7c), at every set
+for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa; do
     clang-18 -g -O1 -fsanitize=fuzzer,address,undefined -o "$B/$t$S" "targets/$t.c" "$LIB" -lpthread -ldl -lm -lrt -lgcc_s
 done
-ls -l "$B/precompile$S" "$B/mutate$S" "$B/codec$S" "$B/offchain$S" "$B/pool_op"*"$S" "$B/pool_merkle$S"
+ls -l "$B/precompile$S" "$B/mutate$S" "$B/codec$S" "$B/offchain$S" "$B/pool_op"*"$S" "$B/pool_merkle$S" "$B/fndsa$S"

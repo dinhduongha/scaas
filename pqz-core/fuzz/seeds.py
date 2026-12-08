@@ -27,6 +27,10 @@ Op 13 (the Merkle hash plan's Task 7): <out>/seeds/pool_merkle/, every row of th
 byte; seeds/precompile/merkle-000, the first row whose answer is a result (status 0; 64, 128 or 2,048 bytes), whole. At
 a set without merkle-op.json (no pool): the one fixed input 0x0d then 95 zero bytes (the dedicated target's seed its
 95-byte suffix). check_seeds then reads both back from disk and fails the run on any difference.
+
+The Falcon export (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c): <out>/seeds/fndsa/, every `wire` row of
+smartcontracts/vectors/fndsa/verify.json behind its degree selector byte (0 fndsa512, 1 fndsa1024), at every set;
+check_fndsa_seeds reads them back and compares them with the file as a multiset.
 """
 
 import hashlib
@@ -263,5 +267,40 @@ def write_merkle_seeds(out):
         f.write(gen)
 
 
+# The Falcon export (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c): <out>/seeds/fndsa/, every `wire` row of
+# smartcontracts/vectors/fndsa/verify.json behind its degree selector (targets/fndsa.c: the first byte's low bit, 0 =
+# fndsa512, 1 = fndsa1024). check_fndsa_seeds reads them back from disk and compares them with the file, as a multiset.
+FNDSA = os.path.join(HERE, "../../smartcontracts/vectors/fndsa/verify.json")
+FNDSA_SELECT = {"fndsa512": b"\x00", "fndsa1024": b"\x01"}
+
+
+def fndsa_seeds():
+    with open(FNDSA) as f:
+        return [FNDSA_SELECT[r["kind"]] + bytes.fromhex(r["input"][2:]) for r in json.load(f)["wire"]]
+
+
+def write_fndsa_seeds(out):
+    d = os.path.join(out, "seeds", "fndsa")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    for i, b in enumerate(fndsa_seeds()):
+        with open(os.path.join(d, f"wire-{i:04}"), "wb") as f:
+            f.write(b)
+
+
+def check_fndsa_seeds(out):
+    d = os.path.join(out, "seeds", "fndsa")
+    got = sorted(open(os.path.join(d, f), "rb").read() for f in os.listdir(d)) if os.path.isdir(d) else []
+    with open(FNDSA) as f:  # the file read again, the selector spelled apart from the writer's table
+        want = sorted(bytes([r["kind"] == "fndsa1024"]) + bytes.fromhex(r["input"][2:]) for r in json.load(f)["wire"])
+    if got != want or not want:
+        sys.exit(
+            f"seeds.py check: seeds/fndsa/: {len(got)} inputs, not verify.json's {len(want)} wire rows with their selector"
+        )
+    print(f"seeds.py check: fndsa seeds ok ({len(got)} wire rows)")
+
+
 write_merkle_seeds(out)
 check_seeds(out)
+write_fndsa_seeds(out)
+check_fndsa_seeds(out)

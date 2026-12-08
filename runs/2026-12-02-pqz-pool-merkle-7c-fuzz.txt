@@ -1,0 +1,19 @@
+# pqz-pool Merkle hash plan Task 7c: the fndsa fuzz smoke run (PQZ_SET=n2304-kmax4096 pqz-core/fuzz/run.sh fndsa 10 fndsa-smoke,
+# after build.sh), the lines run.sh prints plus seeds.py's checks, without libFuzzer's timing lines (no timing is
+# reported); full log local. Leak detection is off in the runner: nothing is claimed about leaks. UNAUDITED.
+
+## fndsa-smoke-fndsa
+seeds.py check: op 13 seeds ok (2202 pool_merkle, 1 precompile)
+seeds.py check: fndsa seeds ok (102 wire rows)
+# fuzz fndsa (binary fndsa), 10 s, commit 5797f00f5, Ubuntu clang version 18.1.3 (1ubuntu1), rustc 1.100.1 (20ddd0171 2026-11-25)
+pqz-fuzz init (fndsa): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+stat::number_of_executed_units: 145865
+stat::new_units_added:          118
+pqz-fuzz summary (fndsa): 145864 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers; fndsa: fndsa512 224 verdict 1, 44897 refused after the header checks, fndsa1024 54 verdict 1, 15406 refused after the header checks, PQZL core: Rust
+[fuzz rc=0]
+pqz-fuzz init (fndsa): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+pqz-fuzz init (fndsa): 53 honest inputs valid, 38 pool inputs valid, 0 split inputs, self-test d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d, pool self-test 8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3, PQZL core: Rust
+pqz-fuzz summary (fndsa): 76 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers; fndsa: fndsa512 0 verdict 1, 34 refused after the header checks, fndsa1024 0 verdict 1, 17 refused after the header checks, PQZL core: Rust
+pqz-fuzz summary (fndsa): 0 inputs checked, 0 decoded (0 op 7), 0 valid (= unmodified honest; mutate skips those), 0 differential SV = generic (0 op 7), 0 PQZL proof re-encodings equal; op 13: 0 APPEND (128 B), 0 APPEND (64 B), 0 PATH results, 0 refusals, 0 capacity answers; fndsa: fndsa512 0 verdict 1, 0 refused after the header checks, fndsa1024 0 verdict 1, 0 refused after the header checks, PQZL core: Rust
+[merge rc=0]
+corpus/fndsa: (merged set, not committed), 2 B (merged set 40 inputs, 95800 B)
