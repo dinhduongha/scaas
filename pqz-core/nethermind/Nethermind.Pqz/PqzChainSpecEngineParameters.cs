@@ -68,14 +68,15 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
                     throw new ArgumentException($"engine.Pqz schedule {Schedules[i].Timestamp}: row op {r.Op} id {Convert.ToHexStringLower(r.Id)} is not the library's ({string.Join(", ", ids)})");
     }
 
-    /// <summary>PQP-0051 (pqz-pool L1 Task 27), the start-up checks of the pool rows against <paramref name="library"/> (the
-    /// library's pool length table, <see cref="PqzNative.PoolRows"/>) and <paramref name="poolIds"/> (the set's pool ids,
-    /// lower-case hex; empty at a set without a pool), each an exception (the plugin's PQZ-REFUSE), over the schedule in
-    /// force at <paramref name="head"/> + 1 and every later one (as <see cref="CheckIds"/>): a pool-op row (8 .. 12, 14)
-    /// whose id is not a pool id, or another op's row with a pool id (review X-16); at a set without a pool, a pool row
-    /// or <c>poolSelftestGas</c>; a schedule holding any pool row or <c>poolSelftestGas</c> without the complete row set
-    /// (every library row and <c>poolSelftestGas</c>); a schedule later than one holding the complete set that does not
-    /// hold it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (op 15's gating).</summary>
+    /// <summary>PQP-0051 (pqz-pool L1 Task 27; with PQP-0054, the Merkle hash plan's Task 9), the start-up checks of the
+    /// pool rows against <paramref name="library"/> (the library's pool length table, <see cref="PqzNative.PoolRows"/>) and
+    /// <paramref name="poolIds"/> (the set's pool ids, lower-case hex; empty at a set without a pool), each an exception
+    /// (the plugin's PQZ-REFUSE), over the schedule in force at <paramref name="head"/> + 1 and every later one (as
+    /// <see cref="CheckIds"/>): a pool-op row (8 .. 12, 14) whose id is not a pool id, or another op's row with a pool id
+    /// (review X-16); at a set without a pool, a schedule that mentions the pool (any pool row, <c>poolSelftestGas</c> or
+    /// one of op 13's four prices); a schedule that mentions the pool without the complete set (every library row,
+    /// <c>poolSelftestGas</c> and the four prices); a schedule later than one holding the complete set that does not hold
+    /// it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (the gating of ops 13 and 15).</summary>
     public void CheckPool(ulong head, IReadOnlyCollection<PoolRow> library, string[] poolIds)
     {
         Validate();
@@ -88,7 +89,7 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
             PqzSchedule s = Schedules[i];
             HashSet<(int, string, int)> rows = s.Pqz.Where(r => PqzSchedule.IsPoolOp(r.Op))
                 .Select(r => (r.Op, Convert.ToHexStringLower(r.Id), r.StmtLen)).ToHashSet();
-            bool complete = poolIds.Length > 0 && lib.Count > 0 && s.PoolSelftestGas is not null && lib.IsSubsetOf(rows);
+            bool complete = poolIds.Length > 0 && lib.Count > 0 && s.PoolSelftestGas is not null && s.MerklePrices.All(p => p is not null) && lib.IsSubsetOf(rows);
             s.PoolComplete = complete;
             if (i >= first)
             {
@@ -96,11 +97,12 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
                 foreach (PqzRow r in s.Pqz)
                     if (PqzSchedule.IsPoolOp(r.Op) != (Array.IndexOf(poolIds, Convert.ToHexStringLower(r.Id)) >= 0))
                         throw new ArgumentException($"{at}: row op {r.Op} id {Convert.ToHexStringLower(r.Id)}: a pool op (8 .. 12, 14) takes exactly the pool ids ({string.Join(", ", poolIds)})");
-                bool holds = rows.Count > 0 || s.PoolSelftestGas is not null;
+                // PQP-0051 with PQP-0054: the schedule mentions the pool
+                bool holds = rows.Count > 0 || s.PoolSelftestGas is not null || s.MerklePrices.Any(p => p is not null);
                 if (poolIds.Length == 0 && holds)
-                    throw new ArgumentException($"{at}: pool rows or poolSelftestGas at a set without a pool");
+                    throw new ArgumentException($"{at}: pool rows, poolSelftestGas or an op 13 price at a set without a pool");
                 if (holds && !complete)
-                    throw new ArgumentException($"{at}: pool rows or poolSelftestGas without the complete row set ({rows.Count} of the library's {lib.Count} rows, poolSelftestGas {s.PoolSelftestGas?.ToString() ?? "absent"})");
+                    throw new ArgumentException($"{at}: pool rows, poolSelftestGas or an op 13 price without the complete row set ({rows.Count} of the library's {lib.Count} rows, poolSelftestGas {s.PoolSelftestGas?.ToString() ?? "absent"}, {string.Join(", ", PqzSchedule.MerkleFields.Zip(s.MerklePrices, (f, p) => $"{f} {p?.ToString() ?? "absent"}"))})");
                 if (held && !complete)
                     throw new ArgumentException($"{at}: drops the pool rows an earlier schedule holds (R2-X-1)");
             }
@@ -157,6 +159,25 @@ public class PqzSchedule
     /// <summary>Optional (PQP-0051): op 15's fixed price under a schedule holding the complete pool row set
     /// (<see cref="PoolComplete"/>); the start-up check refuses it without that set.</summary>
     public long? PoolSelftestGas { get; init; }
+    /// <summary>Optional (PQP-0051 with PQP-0054): op 13's four fixed prices, one per mode and <c>hashMatrix</c>, outside the
+    /// row table; each positive; all four belong to the complete pool set (<see cref="PoolComplete"/>).</summary>
+    public long? PoolAppendMdsGas { get; init; }
+    public long? PoolAppendP2Gas { get; init; }
+    public long? PoolPathMdsGas { get; init; }
+    public long? PoolPathP2Gas { get; init; }
+
+    /// <summary>The four op 13 price fields' chainspec names, in the order of <see cref="MerklePrices"/>.</summary>
+    public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];
+
+    /// <summary>Op 13's four prices, index <c>2·mode + hashMatrix</c>.</summary>
+    [JsonIgnore] public long?[] MerklePrices => [PoolAppendMdsGas, PoolAppendP2Gas, PoolPathMdsGas, PoolPathP2Gas];
+
+    /// <summary>PQP-0054, which price an input pays: under a schedule with the complete pool set, <c>u8(13)</c>, a
+    /// <c>hashMatrix ≤ 1</c> and a <c>mode ≤ 1</c> select that fixed price; anything else (a shorter input, an unknown
+    /// matrix or mode, an incomplete schedule) null, the precompile's miss. Reads the first three bytes only.</summary>
+    public long? MerkleGas(ReadOnlySpan<byte> input) =>
+        PoolComplete && input.Length >= 3 && input[0] == OpPoolMerkleHash && input[1] <= 1 && input[2] <= 1
+            ? MerklePrices[2 * input[2] + input[1]] : null;
 
     /// <summary>The pool proof ops with rows: exactly 8 .. 12 and 14, as <c>stmt</c>'s <c>is_pool_op</c> (PQP-0051: op 15,
     /// the pool self-test, has none, it is priced by <see cref="PoolSelftestGas"/>; op 13 is the Merkle hash, owner
@@ -165,6 +186,10 @@ public class PqzSchedule
 
     /// <summary>PQP-0051's pool self-test op (op 13 until the owner's numbering of 2026-12-08).</summary>
     public const int OpPoolSelftest = 15;
+
+    /// <summary>PQP-0054's Merkle hash op <c>OP_POOL_MERKLE_HASH</c> (owner 2026-12-08): priced by its four fields, never
+    /// by a row.</summary>
+    public const int OpPoolMerkleHash = 13;
 
     /// <summary>Whether this schedule holds every row of the library's pool table and <see cref="PoolSelftestGas"/>
     /// (set by <see cref="PqzChainSpecEngineParameters.CheckPool"/> at start-up; false until then): op 15 answers
@@ -183,7 +208,7 @@ public class PqzSchedule
         foreach (PqzRow r in Pqz)
         {
             if (r is null) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: null row");
-            if (r.Op is < 1 or > 255 || r.Op == 6 || r.Op == OpPoolSelftest) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: op {r.Op} (1..255, not 6 or {OpPoolSelftest})");
+            if (r.Op is < 1 or > 255 || r.Op == OpPoolMerkleHash || r.Op == 6 || r.Op == OpPoolSelftest) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: op {r.Op} (1..255, not 6, {OpPoolMerkleHash} or {OpPoolSelftest})");
             if (r.Id is null || r.Id.Length != 32) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: id must be 32 bytes");
             if (r.StmtLen <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: stmtLen {r.StmtLen}");
             if (r.Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: gas {r.Gas}");
@@ -196,6 +221,8 @@ public class PqzSchedule
         }
         if (SelftestGas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: selftestGas {SelftestGas}");
         if (PoolSelftestGas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: poolSelftestGas {PoolSelftestGas}");
+        for (int i = 0; i < MerkleFields.Length; i++)
+            if (MerklePrices[i] <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: {MerkleFields[i]} {MerklePrices[i]} (positive)");
         if (MlDsa44Gas < MlDsa.Base44) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa44Gas {MlDsa44Gas} < EIP-8355's {MlDsa.Base44}");
         if (MlDsa65Gas < MlDsa.Base65) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa65Gas {MlDsa65Gas} < EIP-8355's {MlDsa.Base65}");
         if (MlDsa87Gas < MlDsa.Base87) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa87Gas {MlDsa87Gas} < EIP-8355's {MlDsa.Base87}");
@@ -236,7 +263,7 @@ public class PqzSchedule
     }
 
     public override string ToString() =>
-        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}}}";
+        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}{(MerklePrices.Any(p => p is not null) ? $", op13 [{string.Join(", ", MerklePrices.Select(p => p?.ToString() ?? "-"))}]" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}}}";
 }
 
 /// <summary>One row of the library's pool length table (<c>pqz_pool_rows</c>, pqz_ffi.h): op, id, statement length.</summary>

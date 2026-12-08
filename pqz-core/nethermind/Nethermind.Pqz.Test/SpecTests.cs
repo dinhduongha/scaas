@@ -386,8 +386,16 @@ public class SpecTests
     /// <summary>The set's pool ids (empty at a set without a pool).</summary>
     public static string[] PoolIds => PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
 
-    /// <summary><paramref name="s"/> with the library's pool rows (every row but index <paramref name="skip"/>) and
-    /// <c>poolSelftestGas</c> (none when null).</summary>
+    /// <summary>Op 13's four price fields (PQP-0051 with PQP-0054) in their order: (mode, hashMatrix) = (APPEND, MDS),
+    /// (APPEND, Poseidon2), (PATH, MDS), (PATH, Poseidon2).</summary>
+    public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];
+
+    /// <summary><see cref="WithPool"/>'s op 13 prices, pairwise distinct fixture values (not prices), so a selector that
+    /// takes another field's price shows; below every proof row.</summary>
+    public static readonly long[] MerklePrices = [101, 103, 107, 109];
+
+    /// <summary><paramref name="s"/> with the library's pool rows (every row but index <paramref name="skip"/>),
+    /// <c>poolSelftestGas</c> (none when null) and op 13's four prices (<see cref="MerklePrices"/>).</summary>
     public static JsonObject WithPool(JsonObject s, int skip = -1, long? poolSelftestGas = 120_000)
     {
         JsonArray rows = s["pqz"]!.AsArray();
@@ -396,6 +404,7 @@ public class SpecTests
             if (i != skip)
                 rows.Add(new JsonObject { ["op"] = lib[i].Op, ["id"] = "0x" + Convert.ToHexStringLower(lib[i].Id), ["stmtLen"] = lib[i].StmtLen, ["gas"] = 2_000_000 });
         if (poolSelftestGas is { } g) s["poolSelftestGas"] = g;
+        for (int i = 0; i < MerkleFields.Length; i++) s[MerkleFields[i]] = MerklePrices[i];
         return s;
     }
 
@@ -488,6 +497,113 @@ public class SpecTests
             Assert.That(PqzNative.PoolRows(), Is.Empty, "no pool table at " + SelfTest.Set);
             Assert.That(PqzSetIds.PoolSelftest, Is.Empty);
         }
+    }
+
+    // ---- PQP-0051 with PQP-0054 (the Merkle hash plan's Task 9): op 13's four prices in the schedule check ----
+
+    private static void CheckPool(JsonObject[] s, ulong head = T1) => Params(s).CheckPool(head, PqzNative.PoolRows(), PoolIds);
+
+    [Test]
+    public void Complete_pool_schedule_with_merkle_hash_prices_starts()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([Schedule(T1)]), "control: a pool-free schedule");
+        PqzChainSpecEngineParameters p = Params(Schedule(T1), WithPool(Schedule(T2)));
+        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(p.Schedules.Select(x => x.PoolComplete), Is.EqualTo(new[] { false, true }));
+        PqzSchedule s = p.Schedules[1];
+        Assert.That(new[] { s.PoolAppendMdsGas, s.PoolAppendP2Gas, s.PoolPathMdsGas, s.PoolPathP2Gas }, Is.EqualTo(MerklePrices.Select(x => (long?)x)), "the four fields in order");
+    }
+
+    /// <summary>Any one of the four prices mentions the pool: alone (no pool proof row, no <c>poolSelftestGas</c>, no
+    /// earlier complete schedule) it is refused by the incomplete-pool diagnostic.</summary>
+    [Test]
+    public void One_merkle_hash_price_alone_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([Schedule(T1)]), "control: the ordinary rows alone");
+        foreach (string f in MerkleFields)
+        {
+            JsonObject s = Schedule(T1);
+            s[f] = 101;
+            Exception? e = Assert.Throws<ArgumentException>(() => CheckPool([s]), f);
+            Assert.That(e!.Message, Does.Contain("without the complete row set"), f);
+        }
+    }
+
+    [Test]
+    public void Each_merkle_hash_price_missing_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "control: complete");
+        foreach (string f in MerkleFields)
+        {
+            JsonObject s = WithPool(Schedule(T1));
+            s.Remove(f);
+            Exception? e = Assert.Throws<ArgumentException>(() => CheckPool([s]), f);
+            Assert.That(e!.Message, Does.Contain("without the complete row set"), f);
+            Assert.That(e.Message, Does.Contain(f + " absent"), f);
+        }
+    }
+
+    [Test]
+    public void MerkleHash_price_not_positive_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "control: complete");
+        foreach (string f in MerkleFields)
+            foreach (long v in new long[] { 0, -1 })
+            {
+                JsonObject s = WithPool(Schedule(T1));
+                s[f] = v;
+                Exception? e = Assert.Catch<Exception>(() => CheckPool([s]), $"{f} {v}");
+                Assert.That(e!.ToString(), Does.Contain(f), $"{f} {v}: the field named");
+                Assert.That(e.ToString(), Does.Not.Contain("without the complete row set"), $"{f} {v}: refused by its value");
+            }
+    }
+
+    /// <summary>At a set without a pool (simulated at every set: no pool ids, no table): the ordinary-only schedule is
+    /// accepted, and one op 13 price refused with the no-pool diagnostic.</summary>
+    [Test]
+    public void MerkleHash_price_at_no_pool_set_refused()
+    {
+        string[] none = [];
+        PoolRow[] noRows = [];
+        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none), "control: no pool");
+        foreach (string f in MerkleFields)
+        {
+            JsonObject s = Schedule(T1);
+            s[f] = 101;
+            Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none), f);
+            Assert.That(e!.Message, Does.Contain("at a set without a pool"), f);
+        }
+    }
+
+    [Test]
+    public void Later_schedule_dropping_a_merkle_hash_price_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1)), WithPool(Schedule(T2))]), "control");
+        foreach (string f in MerkleFields)
+            foreach (ulong head in new[] { T1, T2 + 5 })
+            {
+                JsonObject later = WithPool(Schedule(T2));
+                later.Remove(f);
+                Assert.Throws<ArgumentException>(() => CheckPool([WithPool(Schedule(T1)), later], head), $"{f} dropped, head {head}");
+            }
+    }
+
+    /// <summary>Op 13 is reserved: an ordinary <c>(op, id, stmtLen)</c> row naming it is refused, even in an otherwise
+    /// complete schedule.</summary>
+    [Test]
+    public void Ordinary_row_naming_merkle_hash_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "control: complete");
+        JsonObject s = WithPool(Schedule(T1));
+        s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 13, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
+        Exception? e = Assert.Catch<Exception>(() => CheckPool([s]));
+        Assert.That(e!.ToString(), Does.Contain("op 13 (1..255, not 6, 13 or 15)"));
     }
 }
 

@@ -298,8 +298,8 @@ public class PqzPrecompileTests
     {
         string h = File.ReadAllText(Repo.Path_("pqz-core", "ffi", "pqz_ffi.h"));
         int Def(string n) => int.Parse(System.Text.RegularExpressions.Regex.Match(h, $@"^#define {n} (\d+)", System.Text.RegularExpressions.RegexOptions.Multiline) is { Success: true } m ? m.Groups[1].Value : throw new AssertionException(n));
-        Assert.That((Def("PQZ_FFI_OK"), Def("PQZ_FFI_REVERT"), Def("PQZ_FFI_BAD_ARGS"), Def("PQZ_FFI_INTERNAL"), Def("PQZ_FFI_NODE_FAULT")),
-            Is.EqualTo((PqzNative.Ok, PqzNative.Revert, PqzNative.BadArgs, PqzNative.InputPanic, PqzNative.NodeFault)));
+        Assert.That((Def("PQZ_FFI_OK"), Def("PQZ_FFI_REVERT"), Def("PQZ_FFI_BAD_ARGS"), Def("PQZ_FFI_INTERNAL"), Def("PQZ_FFI_NODE_FAULT"), Def("PQZ_FFI_CAPACITY")),
+            Is.EqualTo((PqzNative.Ok, PqzNative.Revert, PqzNative.BadArgs, PqzNative.InputPanic, PqzNative.NodeFault, PqzNative.Capacity)));
         Assert.That(Def("PQZ_FFI_OUT_BYTES"), Is.EqualTo(32));
     }
 
@@ -414,7 +414,7 @@ public class PqzPrecompileTests
 
     /// <summary>A schedule with the complete pool row set: op 15 costs exactly <c>poolSelftestGas</c> (op 6's fixed
     /// form), the exact input and a wrong one alike; the exact input answers the set's digest, the wrong one <c>…00</c>.
-    /// The old probe <c>0d 00000000</c> is a miss there: <c>MinGas + 3</c>, <c>…00</c>, no native call.</summary>
+    /// (The old probe <c>0d 00000000</c>: <see cref="Old_selftest_probe_is_a_merkle_input"/>.)</summary>
     [Test]
     public void Op15_digest_with_complete_schedule()
     {
@@ -427,11 +427,6 @@ public class PqzPrecompileTests
         Assert.That(PqzPrecompile.Gas([15, 0, 0, 0, 1], s), Is.EqualTo(123_456UL));
         Assert.That(Show(PqzPrecompile.Run(Op15, s)), Is.EqualTo(PqzSetIds.PoolSelftest));
         Assert.That(PqzPrecompile.Run([15, 0, 0, 0, 1], s).Data, Is.EqualTo(Zero));
-        Assert.That(PqzPrecompile.Gas(Op13, s), Is.EqualTo((ulong)(s.MinGas + 3)), "op 13: a miss's price");
-        long before = PqzPrecompile.FfiCalls;
-        Result<byte[]> r13 = PqzPrecompile.Run(Op13, s);
-        Assert.That(r13.IsSuccess && r13.Data!.AsSpan().SequenceEqual(Zero), "op 13: …00");
-        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "op 13: no native call");
     }
 
     /// <summary>An ordinary (non-pool id) row naming the self-test's op, 15, is refused at start-up, as op 6's: the
@@ -443,7 +438,7 @@ public class PqzPrecompileTests
         JsonObject s = SpecTests.Schedule(1);
         s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 15, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
         Exception? e = Assert.Catch<Exception>(() => SpecTests.Params(s).Validate());
-        Assert.That(e!.ToString(), Does.Contain("op 15 (1..255, not 6 or 15)"));
+        Assert.That(e!.ToString(), Does.Contain("op 15 (1..255, not 6, 13 or 15)"));
     }
 
     /// <summary>The plugin's pool proof rows are exactly ops 8 to 12 and 14 (<c>stmt</c>'s <c>is_pool_op</c>), never
@@ -489,6 +484,188 @@ public class PqzPrecompileTests
         Assert.That(e!.Message, Does.StartWith("op 15 (the pool self-test)"));
         string own = SelfTest.LibrarySha256();
         Assert.Throws<InvalidOperationException>(() => SelfTest.CheckLibrary(wrong, own), "CheckLibrary runs the probe");
+    }
+
+    // ---- PQP-0054 (the Merkle hash plan's Task 9): op 13's price, its miss and its returned length ----
+
+    /// <summary>One row of the set's <c>merkle-op.json</c> (Task 4: the precompile's counted answer).</summary>
+    public sealed record MerkleRow(string Class, string Name, int Matrix, byte[] Input, int Status, int Len, byte[] Output);
+
+    /// <summary>The set's <c>smartcontracts/vectors/pqz-pool/&lt;set&gt;/merkle-op.json</c>; a missing file fails.</summary>
+    public static List<MerkleRow> MerkleRows() =>
+        JsonNode.Parse(File.ReadAllText(Repo.Path_("smartcontracts", "vectors", "pqz-pool", Repo.Set, "merkle-op.json")))!["rows"]!.AsArray()
+            .Select(r => new MerkleRow((string)r!["class"]!, (string)r["name"]!, (string)r["matrix"]! == "mds" ? 0 : 1, Hex.B((string)r["input"]!),
+                (int)r["status"]!, (int)r["len"]!, Hex.B((string)r["output"]!))).ToList();
+
+    /// <summary>A schedule with the complete pool row set and <see cref="SpecTests.MerklePrices"/> (start-up check run).</summary>
+    private static PqzSchedule CompleteSchedule()
+    {
+        PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        Assert.That(p.Schedules[0].PoolComplete, "the complete schedule");
+        return p.Schedules[0];
+    }
+
+    /// <summary>A schedule without any pool field (start-up check run): op 13 is a miss there.</summary>
+    private static PqzSchedule PoolFreeSchedule()
+    {
+        PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        Assert.That(p.Schedules[0].PoolComplete, Is.False);
+        return p.Schedules[0];
+    }
+
+    private static void NeedPool()
+    {
+        if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+    }
+
+    private static ulong Miss(PqzSchedule s, int len) => (ulong)(s.MinGas + 3L * ((len + 31) / 32));
+
+    /// <summary>Every row of <c>merkle-op.json</c> through the plugin and the real library under a complete schedule:
+    /// success, the returned length and every byte equal the row's; each result length (32, 64, 128, 2,048) per matrix,
+    /// a valid and a refused <c>PATH</c> among them.</summary>
+    [Test]
+    public void MerkleHash_vector_rows_through_plugin()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule();
+        List<MerkleRow> rows = MerkleRows();
+        List<string> bad = [];
+        HashSet<(int, int)> lens = [];
+        HashSet<int> refusedPath = [], validPath = [];
+        foreach (MerkleRow r in rows)
+        {
+            Assert.That(r.Status, Is.EqualTo(PqzNative.Ok), r.Name);
+            Result<byte[]> got = PqzPrecompile.Run(r.Input, s);
+            if (!got.IsSuccess || got.Data!.Length != r.Len || !got.Data.AsSpan().SequenceEqual(r.Output))
+                bad.Add($"{r.Name}: {(got.IsSuccess ? $"{got.Data!.Length} bytes" : "fail " + got.Error)}, want {r.Len}");
+            lens.Add((r.Matrix, r.Len));
+            if (r.Input.Length > 2 && r.Input[2] == 1) (r.Len == 32 ? refusedPath : validPath).Add(r.Matrix);
+        }
+        TestContext.Progress.WriteLine($"merkle-op.json through PqzPrecompile.Run: {rows.Count} rows, {bad.Count} wrong");
+        Assert.That(bad, Is.Empty);
+        foreach (int m in new[] { 0, 1 })
+        {
+            foreach (int len in new[] { 32, 64, 128, 2048 }) Assert.That(lens, Does.Contain((m, len)), $"matrix {m}: a row of {len} bytes");
+            Assert.That(refusedPath, Does.Contain(m), $"matrix {m}: a refused PATH");
+            Assert.That(validPath, Does.Contain(m), $"matrix {m}: a valid PATH");
+        }
+    }
+
+    /// <summary>Review Focus 1: a refused <c>PATH</c> behind a 2,048-byte buffer is 32 bytes, never the buffer.</summary>
+    [Test]
+    public void MerkleHash_refused_path_returns_32_bytes()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule();
+        MerkleRow valid = MerkleRows().First(r => r.Input[2] == 1 && r.Len == 2048);
+        Assert.That(PqzPrecompile.Run(valid.Input, s).Data, Is.EqualTo(valid.Output), "control: a valid PATH, 2,048 bytes");
+        byte[] bad = (byte[])valid.Input.Clone();
+        bad[3] = 1; // a non-zero header pad byte
+        Result<byte[]> r = PqzPrecompile.Run(bad, s);
+        Assert.That(r.IsSuccess, "a refusal is a successful call");
+        Assert.That(r.Data, Is.EqualTo(Zero), "exactly the 32-byte zero word");
+        MerkleRow refused = MerkleRows().First(x => x.Input.Length > 2 && x.Input[2] == 1 && x.Input[1] <= 1 && x.Len == 32);
+        Assert.That(PqzPrecompile.Run(refused.Input, s).Data, Is.EqualTo(Zero), refused.Name);
+    }
+
+    /// <summary>With enough gas, 524,288 B of op 13 input is a refusal (a wrong length: 32 bytes) and 524,289 B a failed
+    /// call, as for every op.</summary>
+    [Test]
+    public void MerkleHash_max_input_boundary()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule();
+        byte[] max = new byte[PqzNative.MaxInput];
+        max[0] = 13;
+        max[2] = 1;
+        Assert.That(PqzPrecompile.Gas(max, s), Is.EqualTo(107UL), "the PATH / MDS price, no length term");
+        Result<byte[]> r = PqzPrecompile.Run(max, s);
+        Assert.That(r.IsSuccess && r.Data!.Length == 32 && r.Data.AsSpan().SequenceEqual(Zero), "MAX_INPUT: success, the zero word");
+        byte[] over = new byte[PqzNative.MaxInput + 1];
+        over[0] = 13;
+        over[2] = 1;
+        Assert.That(PqzPrecompile.Run(over, s).IsError, "MAX_INPUT + 1: a failed call");
+    }
+
+    /// <summary>The four (matrix, mode) cases: the gas is that field's fixed price exactly, charged once with no length
+    /// term, for a valid body and for a refused, priceable body behind the same three bytes.</summary>
+    [TestCase(0, 0, 101UL)]
+    [TestCase(1, 0, 103UL)]
+    [TestCase(0, 1, 107UL)]
+    [TestCase(1, 1, 109UL)]
+    public void MerkleHash_selected_price_good_and_bad_body(int matrix, int mode, ulong gas)
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule();
+        MerkleRow good = MerkleRows().First(r => r.Input[1] == matrix && r.Input[2] == mode && r.Len != 32);
+        Assert.That(PqzPrecompile.Gas(good.Input, s), Is.EqualTo(gas), good.Name);
+        Assert.That(PqzPrecompile.Run(good.Input, s).Data, Is.EqualTo(good.Output), good.Name);
+        byte[] bad = (byte[])good.Input.Clone();
+        bad[3] = 1;
+        Assert.That(PqzPrecompile.Gas(bad, s), Is.EqualTo(gas), "a refused body pays the selected price");
+        Assert.That(PqzPrecompile.Run(bad, s).Data, Is.EqualTo(Zero), "a refused body: the zero word");
+        byte[] shortBody = good.Input[..40];
+        Assert.That(PqzPrecompile.Gas(shortBody, s), Is.EqualTo(gas), "a short body: the same price");
+        Assert.That(PqzPrecompile.Run(shortBody, s).Data, Is.EqualTo(Zero));
+    }
+
+    /// <summary>The miss: a one- or two-byte header, matrix 2, mode 2, and a valid input under a schedule without the
+    /// complete pool set: the zero word, <c>MinGas + 3·⌈len/32⌉</c>, no native call.</summary>
+    [Test]
+    public void MerkleHash_miss_cases_price_and_no_native_call()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule(), free = PoolFreeSchedule();
+        byte[] valid = MerkleRows().First(r => r.Len == 128).Input;
+        long b0 = PqzPrecompile.FfiCalls;
+        Assert.That(PqzPrecompile.Run(valid, s).Data!.Length, Is.EqualTo(128), "control: the valid input under the complete schedule");
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(b0 + 1), "control: one native call");
+        byte[] m2 = (byte[])valid.Clone();
+        m2[1] = 2;
+        byte[] mode2 = (byte[])valid.Clone();
+        mode2[2] = 2;
+        foreach ((string name, byte[] x, PqzSchedule sch) in new[] { ("one byte", new byte[] { 13 }, s), ("two bytes", new byte[] { 13, 0 }, s), ("matrix 2", m2, s), ("mode 2", mode2, s), ("incomplete schedule", valid, free) })
+        {
+            long before = PqzPrecompile.FfiCalls;
+            Assert.That(PqzPrecompile.Gas(x, sch), Is.EqualTo(Miss(sch, x.Length)), name + ": a miss's price");
+            Result<byte[]> r = PqzPrecompile.Run(x, sch);
+            Assert.That(r.IsSuccess && r.Data!.AsSpan().SequenceEqual(Zero), name + ": the zero word");
+            Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), name + ": no native call");
+        }
+    }
+
+    /// <summary>The four prices (below every proof row) are in neither <c>MinGas</c> nor op 15's price.</summary>
+    [Test]
+    public void MinGas_and_selftest_price_ignore_merkle_hash()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule();
+        Assert.That(s.MinGas, Is.EqualTo(s.Pqz.Min(r => r.Gas)), "MinGas: the smallest (op, id, stmtLen) row");
+        Assert.That(s.MinGas, Is.GreaterThan(SpecTests.MerklePrices.Max()), "the fixture: every op 13 price below every row");
+        Assert.That(PqzPrecompile.Gas([15, 0, 0, 0, 0], s), Is.EqualTo(123_456UL), "op 15: poolSelftestGas");
+        Assert.That(PqzPrecompile.Gas([1, 0, 0], s), Is.EqualTo(Miss(s, 3)), "another miss: MinGas + 3");
+    }
+
+    /// <summary>The self-test's input before 2026-12-08, <c>0d 00000000</c>: under the complete schedule an op 13 input
+    /// (matrix 0, <c>APPEND</c>) at exactly <c>poolAppendMdsGas</c>, its body short, so the zero word; under the pool-free
+    /// schedule a miss: <c>MinGas + 3</c>, the zero word, no native call.</summary>
+    [Test]
+    public void Old_selftest_probe_is_a_merkle_input()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule(), free = PoolFreeSchedule();
+        Assert.That(PqzPrecompile.Gas(Op13, s), Is.EqualTo(101UL), "poolAppendMdsGas");
+        long before = PqzPrecompile.FfiCalls;
+        Result<byte[]> r = PqzPrecompile.Run(Op13, s);
+        Assert.That(r.IsSuccess && r.Data!.AsSpan().SequenceEqual(Zero), "the zero word");
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before + 1), "priced: the native call refuses it");
+        Assert.That(PqzPrecompile.Gas(Op13, free), Is.EqualTo((ulong)(free.MinGas + 3)), "pool-free: a miss's price");
+        before = PqzPrecompile.FfiCalls;
+        r = PqzPrecompile.Run(Op13, free);
+        Assert.That(r.IsSuccess && r.Data!.AsSpan().SequenceEqual(Zero), "pool-free: the zero word");
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "pool-free: no native call");
     }
 }
 

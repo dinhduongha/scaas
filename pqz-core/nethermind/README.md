@@ -64,7 +64,7 @@ was the literal 393,216 of `n2048-kmax1024`).
 
 | Address | Name | What it checks | Gas |
 |---|---|---|---|
-| `0x000000000000000000000000000000005caa0f01` | `PQZ` | a proof of either proof system (PQZL or PQZH), through `pqz-ffi`'s C function `pqz_precompile` (P/Invoke into `libpqz_ffi.so`) | the active schedule's row `(op, id, stmtLen)` — the multi-recipient transfer (op 7) also `(M, auditorOn)` from header words 320 / 448 — + 3·⌈len/32⌉; a miss = the smallest row (and `…00`, no FFI call); op 6 = `selftestGas` |
+| `0x000000000000000000000000000000005caa0f01` | `PQZ` | a proof of either proof system (PQZL or PQZH), through `pqz-ffi`'s C function `pqz_precompile` (P/Invoke into `libpqz_ffi.so`) | the active schedule's row `(op, id, stmtLen)` — the multi-recipient transfer (op 7) also `(M, auditorOn)` from header words 320 / 448 — + 3·⌈len/32⌉; a miss = the smallest row (and `…00`, no FFI call); op 6 = `selftestGas`; op 15 (the pool self-test) = `poolSelftestGas` and op 13 (the Merkle hash, PQP-0054) = one of `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` by its bytes 1 (`hashMatrix`) and 2 (`mode`), charged once with no length term, both only under a schedule with the complete pool set (every pool row of the library, `poolSelftestGas` and the four op 13 prices; otherwise a miss) |
 | `0x000000000000000000000000000000005caa0012` | `MLDSA44` | an ML-DSA-44 signature; EIP-8355 input layout `pk ‖ sig ‖ msg`, empty context; .NET 10 `MLDsa` (OpenSSL 3.5 of the base image); never reverts: a short input or a `CryptographicException` from .NET is `…00` (review W-R); any other exception in the call is `PQZ-NODE-FAULT` and exit 120, as a managed exception in a `PQZ` call (D4, review 3w T-16) | `mldsa44Gas` (≥ 6,500; calibrated 59,000 on 2026-11-15, `MlDsa.Calibrated44Gas`; was 49,000) + 6·⌈max(0, L − 3,732)/32⌉ |
 | `0x000000000000000000000000000000005caa0013` | `MLDSA65` | the same for ML-DSA-65 | `mldsa65Gas` (≥ 9,000; calibrated 100,000 on 2026-11-15, `MlDsa.Calibrated65Gas`, TODO 3zg; was 68,000) + 6·⌈max(0, L − 5,261)/32⌉ |
 | `0x000000000000000000000000000000005caa0014` | `MLDSA87` | the same for ML-DSA-87 (CTR-UA-0039, owner 2026-11-04); active only under a schedule that carries `mldsa87Gas` | `mldsa87Gas` (optional per schedule, ≥ 13,500; **135,000**, `MlDsa.Calibrated87Gas`, calibrated 2026-11-15, `runs/2026-11-15-mldsa87-calib.txt`; reset 1's schedule 1 carries the provisional 102,000) + 6·⌈max(0, L − 7,219)/32⌉ |
@@ -91,6 +91,11 @@ flowchart LR
   FFI -->|"status 3: input caused a panic"| W["…00, log PQZ-INPUT-PANIC"]
   FFI -->|"status 2 (bad arguments) or 4 (fault in the node)"| X["log PQZ-NODE-FAULT,<br/>node exits with code 120"]
 ```
+
+The library is called through its counted entry `pqz_precompile_bytes`, and the call returns exactly the bytes the
+library reports written: 32 for a word or any refusal, 64 or 128 for an op 13 `APPEND`, 2,048 for an op 13 `PATH` (a
+refused `PATH` is 32 bytes, never the 2,048-byte buffer behind it; PQP-0054). A capacity below the result (status 5)
+would be the plugin's own error: a node fault, no partial result.
 
 A node fault never becomes a verdict: the node stops before it seals the block, and a restart re-processes that block
 (see the health checks in the [runbook](chain/RUNBOOK.md)).

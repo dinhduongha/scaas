@@ -178,7 +178,7 @@ static class Fault
             case "stderr": Console.SetError(new ThrowingWriter()); break;
             case "message":
                 Console.WriteLine("fault child (message): the call seam throws MessageThrows");
-                PqzPrecompile.Run(input, s, (_, _) => throw new MessageThrows());
+                PqzPrecompile.Run(input, s, (ReadOnlySpan<byte> _, Span<byte> _, out int _) => throw new MessageThrows());
                 Console.WriteLine("fault child: returned (must not happen)");
                 return 1;
             case "panic-logger": PqzPrecompile.Log = new ILogger(new ThrowingLogger()); break;

@@ -16,7 +16,11 @@ public static unsafe partial class PqzNative
     /// the library was built for: 524,288 at the default <c>n2304-kmax4096</c>; plan 5h Task 8d: read from the library,
     /// no literal here). The first read loads the library (set <see cref="LibraryDirectory"/> before it).</summary>
     public static int MaxInput => _maxInput != 0 ? _maxInput : (_maxInput = checked((int)pqz_max_input()));
-    public const int Ok = 0, Revert = 1, BadArgs = 2, InputPanic = 3, NodeFault = 4;
+    public const int Ok = 0, Revert = 1, BadArgs = 2, InputPanic = 3, NodeFault = 4, Capacity = 5;
+
+    /// <summary>The longest result the library writes (PQP-0054: op 13's <c>PATH</c>, 2,048 bytes); the capacity the
+    /// plugin gives a priced op 13 call.</summary>
+    public const int MaxOutput = 2048;
 
     /// <summary>Set before the first call (tests, harness); the node uses the default.</summary>
     public static string LibraryDirectory { get; set; } = Path.GetDirectoryName(typeof(PqzNative).Assembly.Location)!;
@@ -111,6 +115,9 @@ public static unsafe partial class PqzNative
     private static partial int pqz_precompile(byte* input, nuint len, byte* output, nuint outLen);
 
     [LibraryImport("pqz_ffi")]
+    private static partial int pqz_precompile_bytes(byte* input, nuint len, byte* output, nuint cap, nuint* written);
+
+    [LibraryImport("pqz_ffi")]
     private static partial nuint pqz_max_input();
 
     [LibraryImport("pqz_ffi")]
@@ -131,6 +138,19 @@ public static unsafe partial class PqzNative
             rows[i] = new PoolRow(b[i * 37], b.AsSpan(i * 37 + 1, 32).ToArray(),
                 checked((int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(i * 37 + 33, 4))));
         return rows;
+    }
+
+    /// <summary>The counted entry (<c>pqz_precompile_bytes</c>, PQP-0054 "The native boundary"): the status, and in
+    /// <paramref name="written"/> the bytes written to <paramref name="output"/> (its length is the capacity).</summary>
+    public static int CallBytes(ReadOnlySpan<byte> input, Span<byte> output, out int written)
+    {
+        nuint n = 0;
+        int st;
+        fixed (byte* i = input)
+        fixed (byte* o = output)
+            st = pqz_precompile_bytes(i, (nuint)input.Length, o, (nuint)output.Length, &n);
+        written = checked((int)n);
+        return st;
     }
 
     /// <summary>One call; <paramref name="output"/> must hold 32 bytes. The input is pinned for the call (an empty span

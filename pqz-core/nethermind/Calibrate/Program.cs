@@ -329,7 +329,12 @@ static class Cal
     internal static PqzSchedule Sched(JsonArray rows, long self, long m44, long m65, long? poolSelf = null)
     {
         JsonObject s = new() { ["timestamp"] = 1, ["pqz"] = rows.DeepClone(), ["selftestGas"] = self, ["mldsa44Gas"] = m44, ["mldsa65Gas"] = m65 };
-        if (poolSelf is { } ps) s["poolSelftestGas"] = ps;
+        if (poolSelf is { } ps)
+        {
+            s["poolSelftestGas"] = ps;
+            // PQP-0054: op 13's four prices belong to the complete pool set (fixture values, not prices; Task 11 times them)
+            foreach (string f in PqzSchedule.MerkleFields) s[f] = 1;
+        }
         PqzSchedule p = new Nethermind.Serialization.Json.EthereumJsonSerializer().Deserialize<PqzSchedule>(s.ToJsonString())!;
         p.Validate();
         return p;
