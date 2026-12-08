@@ -235,13 +235,16 @@ are built; each pool has its own rows, tests and end-to-end runs.
    ragequit, an ASP root, an exclusion through the router, through door A and through the job API; a relayer failover
    (the first gateway refusing, the wallet's second build landing at the second).
 
-## 8. Open, for the owner
+## 8. Owner rulings (2026-12-08) and what stays open
 
-1. **Amending `docs/node/`.** ZAP-0088 leaves the merged node text in force until this spec is reviewed, then amends
-   it. Confirm that order, or rule that the amendments are written into `docs/node/` now.
-2. **The door-A identity** (ZAP-0090, controller call 1): the entry's typed digest. Confirm.
-3. **The keyed views** (ZAP-0092, controller call 2): not served by the node, as for the PQZ pool. Confirm, or rule
-   that a server-side client may read `poolNullifier` through the node.
+Ruled by the owner on 2026-12-08, as proposed:
+1. **Amending `docs/node/`** (ZAP-0088): the merged node text stays in force until this spec is reviewed clean; the
+   amendments are then written into `docs/node/`, with their `docs/decisions/` entries, as the round's first task.
+2. **The door-A identity** (ZAP-0090): the entry's typed digest.
+3. **The keyed views** (ZAP-0092): not served by the node, as for the PQZ pool (ZAP-0057's "the keyed records" read
+   narrowly).
+
+Still open:
 4. **Private submission of an exclusion** stays PLANNED (ZAP-0058). It is not in this round unless the owner puts it
    there.
 5. **The Codex pass.** This spec depends on the contract spec, whose Codex pass is pending; a change there to an entry,

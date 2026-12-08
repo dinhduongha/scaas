@@ -151,10 +151,9 @@ L5's build is these tests, in the crates that exist:
 Each negative test has its positive control, and each is run once with the rule's guard removed (a mutant) to show it
 can fail (AGENTS.md "Security").
 
-### 28.7 Open, for the owner
+### 28.7 Owner rulings (2026-12-08)
 
-1. **The carried form** (PQP-0146): written now, with the QR format's spec, or left PLANNED until the QR crate is
-   built? PQP-0144's pay-by-UA path needs none.
-2. **A difference between a request's recipient and the chat sender** (PQP-0145) is shown, not refused. Confirm.
-3. **PQP-0142** forbids every automatic trace of a pool operation in a chat or a vault, a "paid" note included.
-   Confirm that no opt-in is wanted.
+Ruled by the owner on 2026-12-08, as proposed:
+1. **The carried form** (PQP-0146) stays PLANNED until the QR crate is built; PQP-0144's pay-by-UA path needs none.
+2. **A difference between a request's recipient and the chat sender** (PQP-0145) is shown, not refused.
+3. **PQP-0142** forbids every automatic trace of a pool operation in a chat or a vault, a "paid" note included; no opt-in.

@@ -306,15 +306,17 @@ Required properties and their tests; a plan turns them into tasks. Nothing merge
 The verdict wire format is read from one fixture generated from the service, the same file the SDK reads; a node test
 that hand-writes a verdict body is a defect.
 
-## 8. Open, for the owner
+## 8. Owner rulings (2026-12-08) and what stays open
 
-1. **Amending `docs/node/`.** PQP-0127 leaves the merged node text in force until this spec is reviewed, then amends
-   it. Confirm that order, or rule that the amendments are written into `docs/node/` now.
-2. **The door-A identity** (PQP-0129, controller call 1): the id over the call without its verdict. Confirm.
-3. **A fresh verdict by a second post** (PQP-0130, controller call 2): the door takes a verdict, never a request
-   authorization, from a wallet. Confirm, or rule that door A does not take step 2 on an `OFFCHAIN` token.
-4. **A verifier the node cannot reach** (PQP-0133, controller call 3): refused at intake by an existing error name, no
-   new waiting reason. Confirm.
+Ruled by the owner on 2026-12-08, as proposed:
+1. **Amending `docs/node/`** (PQP-0127): the merged node text stays in force until this spec is reviewed clean; the
+   amendments are then written into `docs/node/`, with their `docs/decisions/` entries, as the round's first task.
+2. **The door-A identity** (PQP-0129): the id over the call without its verdict.
+3. **A fresh verdict by a second post** (PQP-0130): door A takes a verdict, never a request authorization, from a wallet.
+4. **A verifier the node cannot reach** (PQP-0133): refused at intake as `PQZ_VERIFIER_UNREACHABLE`, no new waiting
+   reason.
+
+Still open:
 5. **The withheld exclusion** stays PLANNED (PQP-0094: a submit option that keeps a governance exclusion from gossip
    until it is included). It is not in this round unless the owner puts it there.
 6. **The Codex pass.** This spec depends on the contract spec, whose Codex pass is pending; a change there to an entry,
