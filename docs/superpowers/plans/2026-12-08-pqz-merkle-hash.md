@@ -664,12 +664,14 @@ regenerated rows under `smartcontracts/vectors/pqz-pool/<set>/`
 - **The generic `precompile` target** gives the entry 32 bytes and its oracle expects a word for every input under the
   cap. It knows op 13: a valid input takes the capacity status with nothing written (the buffer prefilled with a
   non-zero sentinel, so a zero write is seen; or, with a larger buffer, the dedicated target's oracle), a malformed one
-  the zero word. One valid op 13 row is among its seeds, whole, with its op byte.
+  the zero word. One valid op 13 row (a 64-, 128- or 2,048-byte result, never a refusal) is among its seeds, whole, with its op
+  byte.
 
 - [ ] **Step 1: Write the failing check:** add `pool_merkle` to `build.sh`'s and `run.sh`'s lists, and the valid op 13 seed
   to the `precompile` target; a check of `seeds.py`'s output: the dedicated seed files equal the set's `merkle-op.json`
   row inputs without the op byte, as a multiset (each row as often as the file holds it), and the generic target's op 13
-  seed equals a row's whole input, at each pool set; at `n2816-kmax65536` both targets' seed is the fixed input above.
+  seed equals a row's whole input whose recorded status is `PQZ_FFI_OK` with a result length of 64, 128 or 2,048 bytes
+  (a 32-byte refusal row fails the check), at each pool set; at `n2816-kmax65536` both targets' seed is the fixed input above.
 - [ ] **Step 2: Run** `PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G scripts/capped pqz-core/fuzz/build.sh`. Expected red: the build
   names the missing `targets/pool_merkle.c`.
 - [ ] **Step 3: Implement.**
