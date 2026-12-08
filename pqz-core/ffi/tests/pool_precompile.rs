@@ -331,7 +331,11 @@ fn selftest_moved_to_op15() {
     let s = std::fs::read_to_string(vectors().join(SET).join("selftest.json")).unwrap();
     let want = unhex(json_str(&s, "digest"));
     assert_ne!(want, [0; 32], "the fixture digest is not the zero word");
-    assert_eq!(answer(&[15, 0, 0, 0, 0]).to_vec(), want, "op 15 answers the digest");
+    assert_eq!(
+        answer(&[15, 0, 0, 0, 0]).to_vec(),
+        want,
+        "op 15 answers the digest"
+    );
     for inp in [
         &[15, 0, 0, 0, 1][..],
         &[15, 0, 0, 0, 0, 0],
