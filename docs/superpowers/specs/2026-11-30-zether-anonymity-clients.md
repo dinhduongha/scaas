@@ -1,18 +1,90 @@
 # Zether anonymity: L7, clients
 
-**Status:** FRAME (owner 2026-12-01: one file per layer; a frame says what exists and what it calls, a build plan of
-this layer writes the rest). The overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings and §0's table of every layer. Rule ids and
-section numbers are the design's, unchanged. Zether ≠ PQZ.
+**Status:** SPECIFIED; scaas-app's screens and the browser are PLANNED (§23.13); nothing of the pool is built in any
+client. Written 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's
+one rule (owner 2026-12-08): this file adds no rule id. Not reviewed. Everything cryptographic is **UNAUDITED**
+([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md),
+holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's, unchanged; this file's
+subsections continue §23 after L6's. Zether ≠ PQZ: the PQZ pool's L7 is
+[2026-11-30-pqz-anonymity-clients.md](2026-11-30-pqz-anonymity-clients.md).
 **Layer order** (owner 2026-12-01): L0 core → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
 L6 CLI and bindings → L7 clients; the node a side service.
 
-- **Takes from below:** L6's bindings and CLI; the [SDK](2026-11-30-zether-anonymity-sdk.md)'s note states (ZAP-0078); the signing display of [`ua-rs`](2026-11-30-zether-anonymity-ua-rs.md) (ZAP-0075).
+**Depends on** (bottom-up, [ARCH-POS-0022](../../review.md#ARCH-POS-0022)):
+
+| Spec | What this one takes from it | Review state |
+|---|---|---|
+| [zether-anonymity-cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) (L6) | the bindings a client links (ZAP-0086) | written 2026-12-08; **review pending** |
+| [zether-anonymity-sdk](2026-11-30-zether-anonymity-sdk.md) (L4) | the calls (ZAP-0077), the note states and the tiers' displays (ZAP-0078), the wallet rules (ZAP-0052, ZAP-0059) | Fable clean 2026-12-02; **not reviewed by Codex (review pending)** |
+| [zether-anonymity-ua-rs](2026-11-30-zether-anonymity-ua-rs.md) (L3) | what is shown before each signature (ZAP-0075), the view key's custody (ZAP-0087) | Fable clean 2026-12-02; **not reviewed by Codex (review pending)** |
+| [scaas-tui](../../clients/scaas-tui.md), spec [2026-11-17-scaas-tui.md](2026-11-17-scaas-tui.md) | the review, the terminal's secret rules, the operation states | Fable (2026-11-17); built on branch `scaas-tui`, **not merged** |
+| scaas-app (a separate repository; [stack](../../clients/stack.md)) | its builds and its view-model contract ([CLI-TUI-0019](../../decisions/CLI-TUI-0019.md)) | specified in that repository; not checked here |
+
+This spec closes only after L4 and L6 are reviewed clean.
+
+- **Takes from below:** L6's bindings and CLI; the [SDK](2026-11-30-zether-anonymity-sdk.md)'s note states (ZAP-0078); the
+  signing display of [`ua-rs`](2026-11-30-zether-anonymity-ua-rs.md) (ZAP-0075).
 - **Offers above:** the user's screens (scaas-app, the TUI).
 - **Build when:** L6 is merged (ZAP-0071).
 
-## 23. Clients (part of §23; FRAME)
+## 23. Clients (part of §23)
+
+### 23.13 The clients (SPECIFIED; two rows PLANNED)
+
+| Client | Where | The pool in it |
+|---|---|---|
+| `scaas-tui` | this repository, branch `scaas-tui` (not merged); it links `scaas-sdk` as a crate and holds no cryptography, transport or byte format ([CLI-TUI-0017](../../clients/scaas-tui.md#CLI-TUI-0017)) | SPECIFIED: ZAP-0083, with the SDK's `zether-anon` feature |
+| scaas-app, feature `scaas` | a separate repository; its one Rust library holds the SDK ([CLI-SDK-0019](../../clients/scaas-sdk.md#CLI-SDK-0019)) | PLANNED there; ZAP-0083 binds it |
+| scaas-app, default build | the same | none: the default build links no SDK and no SCaaS signing code ([stack](../../clients/stack.md) rule 2) |
+| scaas-app in the browser | the same, over the JS binding | PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md) |
+
+### 23.14 The rule (SPECIFIED)
 
 <a id="ZAP-0083"></a>**ZAP-0083 — Clients.** Clients show ZAP-0075's terms on their signing screens
-([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002) for the TUI) and the note states of ZAP-0078 (a revocable note never as
-settled money, ZAP-0059). scaas-app's default build has no SCaaS and so no design; its `scaas` flag adds it through the
-SDK. The browser build is PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
+([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002) for the TUI) and the note states of ZAP-0078 (a
+revocable note never as settled money, ZAP-0059). scaas-app's default build has no SCaaS and so no design; its `scaas`
+flag adds it through the SDK. The browser build is PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
+
+How the rules that exist read for a pool screen; none of this is new:
+
+| Existing rule | For the pool |
+|---|---|
+| The signing screen shows every named field and the quote before anything is signed, and confirm counts only after each line was drawn ([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002), [CLI-TUI-0008](../../clients/scaas-tui.md#CLI-TUI-0008)) | the lines are the SDK's review with ZAP-0075's row for the step, its warnings included; the withdraws and the cooperative ragequit's owner proof are approved, not signed, and pass the same screen (ZAP-0075) |
+| The SDK names each note's state and what each tier shows (ZAP-0078) | a client draws the SDK's state under its name: a revocable note with its depositor, never as settled money; on a view handle "watched" (full) or "received; this handle does not report spend status" (incoming), never a balance; `unknown` and `unverified` as those words |
+| Operation states and their ends are the SDK's; nothing is sent, resent or cancelled by a timer, an event or a decrypted value ([CLI-TUI-0003](../../clients/scaas-tui.md#CLI-TUI-0003)) | a pool operation has no cancel (ZAP-0077) and is shown as live until it lands, is consumed or expires; a row consumed by the depositor's ragequit is the payee's note revoked, never paid |
+| No secret on screen, in scrollback, on the clipboard or in a log ([CLI-TUI-0004](../../clients/scaas-tui.md#CLI-TUI-0004)); no QR payload carries a secret ([qr-payloads](2026-11-28-qr-payloads.md) §3.5) | a view key's bytes (ZAP-0087: a secret, never to a node, never logged) go from the export to the place the user names and are never drawn, copied or shown as a code |
+| Text the client did not write passes its filter; a refusal is shown by its code ([CLI-TUI-0005](../../clients/scaas-tui.md#CLI-TUI-0005), [CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)) | the pool's refusals (`AnonTierRefused`, `AnonRequestNone`, `GasAboveTxCap`, the contract's) by their names |
+| Nothing decrypts for another party and lets it learn the result ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md), [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)) | a client does nothing that another party can observe because of what a scan, an imported opening or a decrypted value gave |
+| The wallet's warnings and the paused token's line are the SDK's (ZAP-0052, ZAP-0059) | a full public withdraw of a known value, a recipient linked to the depositor, and "the depositor can still revoke it and the payee cannot withdraw" while the token is paused are lines of the review or of the note, as the SDK gives them |
+
+### 23.15 Tests (SPECIFIED)
+
+In `clients/scaas-tui` once its branch is merged; each negative with its positive control and one mutant run through
+`scripts/mutant_guard.py`. scaas-app's tests are its repository's.
+
+| Test | Fails when |
+|---|---|
+| Every row on screen | a field of a pool struct or a line of ZAP-0075's row is missing from the drawn review, or confirm is live before the last line was drawn (CLI-TUI-0002's test, for each pool operation) |
+| A revocable note is not money | a revocable note is drawn as settled or added into a balance; a spendable note as the control |
+| The states' names | a view handle's notes are drawn as a balance; `unknown` is drawn as a number; a row that may still land is drawn as failed or cancelled |
+| The view key | its bytes appear in a drawn frame, an OSC 52 sequence or the log |
+
+### 23.16 Open, for the owner
+
+Questions only; none is a rule of this spec.
+
+1. **The screens.** The TUI's screen map has one "Confidential" screen, an addition to scaas-app's view-model
+   contract (the TUI spec's Q-T3). Which pool screens are wanted (receive, deposit, withdraw, exit, watching, the
+   view-key export, group custody), and are they written into that contract now or after the L4 build?
+2. **What is summed.** ZAP-0078 names the states but not which of them a client may add into one figure. Only
+   `spendable` notes, shown apart from the token's public balance and its Zether account balance?
+3. **Notifications.** May a client notify about a pool event (a note received), through a push service or locally,
+   and with which fields?
+4. **Scans.** When does a client scan: on the user's action only, on a fixed interval while the profile is open, or
+   also in the background on mobile?
+5. **The view key on a device with no file picker of its own** (a phone): which target is allowed, and is a
+   synchronised folder warned about or refused?
+6. **The console and dApp** ([app.md](../../clients/app.md)) signs with the `clientkeys` key worker, and the pool's
+   secrets are `ua-rs`'s alone (ZAP-0074). Confirm that it offers no pool operation.
+7. **The reference string** (ZAP-0078: 3,552,323 bytes, once per release). When does a client let the SDK fetch it,
+   and does it show the download?
