@@ -19,8 +19,8 @@ use ark_bls12_381::{Fr, G1Affine};
 use ark_ff::PrimeField;
 
 enum Proved {
-    Withdraw(WithdrawStmt, WithdrawProof),
-    Deposit(DepositStmt, DepositProof),
+    Withdraw(WithdrawStmt, Box<WithdrawProof>),
+    Deposit(DepositStmt, Box<DepositProof>),
     Ragequit(RagequitPublic, Proof),
 }
 
@@ -82,7 +82,7 @@ impl Case {
             0..=15 => {
                 let (st, wit) = (wstmt(1_000_000), withdraw_wit());
                 let o = sigma::prove_withdraw(pk, var(self.id), &st, wit).map_err(e)?;
-                Proved::Withdraw(st, o)
+                Proved::Withdraw(st, Box::new(o))
             }
             16 | 17 => {
                 let (p, w) = ragequit_case(self.id == 17);
@@ -100,7 +100,7 @@ impl Case {
                     },
                 );
                 let o = sigma::prove_deposit(pk, &st, wit, Fr::from(X_S)).map_err(e)?;
-                Proved::Deposit(st, o)
+                Proved::Deposit(st, Box::new(o))
             }
         });
         Ok(())
@@ -146,7 +146,7 @@ fn made(public: &[Fr], ccp: impl Iterator<Item = G1Affine>, proof: &Proof) -> Ma
 /// A proof made anywhere, verified here from its bytes under `vk`: the strict byte checks, then the reference
 /// verifier, whose transcript hashes this target's verifying-key header (ZAP-0035).
 pub fn check_bytes(vk: &VerifyingKey, m: &Made) -> Result<(), String> {
-    if m.ccp.len() % 128 != 0 {
+    if !m.ccp.len().is_multiple_of(128) {
         return Err("cCp: not 128-byte points".into());
     }
     let ccp = m
