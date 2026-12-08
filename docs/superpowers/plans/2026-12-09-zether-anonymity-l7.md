@@ -1,0 +1,508 @@
+# Zether anonymity, L7 (clients) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Status:** PLAN, not started (2026-12-09), and **its `scaas-tui` tasks (Part B) do not start now** (owner
+2026-12-08: no `scaas-tui` work now): they start only when the owner resumes the TUI **and** branch `scaas-tui` is
+merged into `dev`. The plan is written now so the layer's frame is complete. The spec is SPECIFIED, scaas-app's
+screens and the browser PLANNED; nothing of the pool is built in any client. No review round of this plan has run
+(owner 2026-12-08: every pool plan is written first). Everything cryptographic below this layer is **UNAUDITED**
+([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool; the PQZ
+pool's L7 has its own plan.
+
+**Goal:** build layer L7 of the Zether anonymity design in this repository: for `scaas-tui`, the pool's screens
+under ZAP-0083 with the four tests of §23.15 (every row on screen, a revocable note is not money, the states'
+names, the view key) and S4's trace test at the client's boundary; for scaas-app, which is another repository,
+only what this repository holds of it: what its view-model contract must carry for a pool screen, as a list.
+
+**What it does not build:** nothing in scaas-app's repository (its screens, its tests, its contract's files: PLANNED
+there); nothing for the browser (PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md)); nothing in
+scaas-app's default build (it links no SDK); no pool operation in the console and dApp (§23.16 question 6); no
+notification, no background scan, no summed figure and no download display until §23.16's questions are answered;
+nothing for a payment request carried as a PqChat message or a QR payload (PLANNED); no cryptography, transport or
+byte format in a client ([CLI-TUI-0017](../../clients/scaas-tui.md#CLI-TUI-0017)); nothing of the PQZ pool.
+
+**Architecture:** `scaas-tui` links `scaas-sdk` as a crate and draws what the SDK gives: a prepared value's review
+fields on the review screen behind the confirm gate (`src/vm/review.rs`, `src/ui/review.rs`; tests
+`tests/review.rs`: `review_shows_every_field`, `review_complete_both_ways`, `confirm_needs_every_line`), the
+operations in flight on the activity list (`src/vm/activity.rs`; `tests/activity.rs`), the confidential families
+each as its own view (`src/vm/confidential.rs`, `src/ui/confidential.rs`; `tests/confidential.rs`), errors by
+their code (`tests/errors.rs`), text it did not write through the inert filter (`tests/text.rs`), secrets through
+the secret field's means (`src/input/secret.rs`; `tests/seeds.rs`), the clipboard by OSC 52 for public values only
+(`src/term.rs`), its features passed through to the SDK's and held by `tests/feature_tree.rs`. All of it is on
+branch `scaas-tui` (read with `git show scaas-tui:<path>`), not in `dev`. The pool adds views and rows to these;
+it adds no second review, gate, filter or state.
+
+**Tech stack:** Rust 1.100.1, ratatui and crossterm at the TUI's pins; Python 3 stdlib (the mutant runner).
+
+**Spec (the authority):** [L7 clients](../specs/2026-11-30-zether-anonymity-clients.md) (ZAP-0083; §23.13 … §23.16;
+revision 2). Read with it: the [overview](../specs/2026-11-30-zether-anonymity.md) (ZAP-0071), the
+[L6 spec](../specs/2026-11-30-zether-anonymity-cli-bindings.md) (ZAP-0086), the
+[L4 SDK spec](../specs/2026-11-30-zether-anonymity-sdk.md) (ZAP-0052, ZAP-0059, ZAP-0077, ZAP-0078), the
+[L3 spec](../specs/2026-11-30-zether-anonymity-ua-rs.md) (ZAP-0075, ZAP-0087), the plans
+[L6](2026-12-09-zether-anonymity-l6.md), [L4](2026-12-09-zether-anonymity-l4.md) and
+[L3](2026-12-09-zether-anonymity-l3.md), the component doc [scaas-tui.md](../../clients/scaas-tui.md) (CLI-TUI-0002,
+-0003, -0004, -0005, -0008, -0014, -0016, -0017) with its spec
+[2026-11-17-scaas-tui.md](../specs/2026-11-17-scaas-tui.md) (Q-T3), the view-model link [CLI-TUI-0019](../../decisions/CLI-TUI-0019.md), the [stack](../../clients/stack.md),
+and the cross-layer specs, final: [before the confirmation](../specs/2026-12-08-before-confirmation.md) (S4, with
+the draft [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md)),
+[the operation lifecycle](../specs/2026-12-08-confidential-op-lifecycle.md) (S3),
+[refusal parity](../specs/2026-12-08-refusal-parity.md) (S6). The specs are not reopened here. §23.16's seven
+questions are the spec's own: this plan lists them and decides none.
+
+**Branch:** `zether-pool-l7`, its own worktree from `dev` once L6 **and** `scaas-tui` are in it
+(`scripts/vendor.sh link <main checkout> core kat research`, then `check`). Commits local, staged by explicit path,
+`git commit --only -- <paths>` after `git diff --cached --name-only`, the session's attribution lines, no
+`Signed-off-by`. No push, no merge: the owner says so.
+
+## Prerequisites: what L7 waits for
+
+The spec's "Build when": L6 is merged (ZAP-0071); "this spec closes only after L4 and L6 are reviewed clean". Part
+B waits for three more things, each the owner's: the word that the TUI resumes, the merge of branch `scaas-tui`,
+and §23.16's question 1 (which pool screens exist).
+
+| Lower-layer output | From | Read here by |
+|---|---|---|
+| feature `zether-anon` of `scaas-sdk`, its bit; the 13 refusal codes of ZAP-0077 by name | L4 Task 1 | 2, 7 |
+| the pool's operation classes in S3's machine: which decrypt in `prepare`, their states, no cancel | L4 Task 2 | 5, 8 |
+| `zether_anon_scan`, `zether_anon_notes`; each note's state by name and what each tier shows (ZAP-0078) | L4 Tasks 7, 16 | 4, 8 |
+| the prepared values of the deposits, the withdraws, the ragequit and its cooperative form, the KEM version, the published request, the exclusion and the ASP root, each with its review fields | L4 Tasks 11, 14, 20–24, 26 | 3 |
+| the wallet's warnings and the paused token's line as items of the review or of the note (ZAP-0052, ZAP-0059) | L4 Tasks 7, 22 | 3, 4 |
+| the self-relay's confirmation that names the link; the rebuild for another relayer at a new fee | L4 Tasks 22, 28 | 3, 5 |
+| the terminal facts (landed, consumed, expired); two attempts live | L4 Tasks 25, 28 | 5 |
+| `zether_anon_view_key_export`, `zether_anon_view_key_import`; `AnonTierRefused` | L4 Task 16 | 6 |
+| the pool's events | L4 Task 31 | 5, 8 |
+| the paired traces at the SDK; the call that ends a preview without sending | L4 Tasks 29, 30 | 8 |
+| the display check: ZAP-0075's row per step | L3 Task 19 | 3 |
+| the bindings every client links (ZAP-0086); the view key's bytes as `SecretBytes` only | L6 Task 13 | 1 (the TUI links the crate, not a binding) |
+| the SDK tests' fake chain with the pool token and its request record | L4 Task 4 and after | 8, 10 |
+| L6 merged into `dev`; L4 and L6 reviewed clean | L6 Task 18 | every task |
+
+**From branch `scaas-tui`** (not merged; `b5c5c1fa3` when this plan was written): everything under
+"Architecture", the TUI's gate runner (`clients/scaas-tui/runs/2026-11-17-scaas-tui-gates.sh`), its golden frames
+(`tests/golden/`) and its headless App driver. If the branch changes these before it merges, the tasks follow the
+merged tree; a name above that no longer exists is replaced by what holds its role.
+
+**From scaas-app's repository:** its view-model contract (`app-common/viewmodel/`) and its flow fixtures, which the
+TUI pins and replays (CLI-TUI-0019, SPECIFIED, nothing built). Not readable from this repository; Task 1 hands a
+list over and Task 9 waits for what comes back.
+
+## Global Constraints
+
+- AGENTS.md in full; "Security", "Machine" and "Verify" above all.
+- Heavy commands (`cargo`) through `scripts/capped`, foreground, never inside `timeout`; no background shell, no
+  `sleep` loop, no `anvil` left running.
+- **A client draws; it decides nothing.** A state, a warning, a review line, a refusal's code are the SDK's and are
+  drawn under the SDK's name (ZAP-0083's table). A check, a default, a retry, a read or a timer a screen would add
+  is refused in review (CLI-TUI-0003, CLI-TUI-0017).
+- **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md),
+  [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): a client does nothing that another party can observe
+  because of what a scan, an imported opening or a decrypted value gave. While §23.16's questions 2 to 5 are open
+  this is what holds for them (§23.16's first paragraph): no notification, no scan the user did not start, no
+  request after a scan's result.
+- **No secret on screen, in scrollback, on the clipboard or in a log** (CLI-TUI-0004): a view key's bytes are a
+  secret (ZAP-0087) and are never drawn, copied, logged or shown as a code.
+- **A revocable note is never money** (ZAP-0059, ZAP-0083): never drawn as settled, never added into a figure.
+- **Never "failed" or "cancelled" for a row that may still land** (ZAP-0077; OPL-0008); no cancel is offered for a
+  pool operation.
+- **No client or consumer name in the SDK, the node or current docs.** What Task 1 writes about scaas-app's
+  contract names it as the component docs already do (the stack, CLI-TUI-0019) and nothing else.
+- Zether ≠ PQZ on every screen and in every test: the pool's views sit with the Zether family, apart from PQZ's.
+- New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`. No machine or temp path in a
+  committed file. Full output in git-ignored `.log`; committed summaries are `step | commit | rc | counts`.
+- **Red first:** each test is written and run before its code and must fail with the failure the task names; each
+  negative has a positive control beside it and changes one thing.
+- **Mutants:** one runner, `clients/scaas-tui/runs/2026-12-09-zether-pool-l7-mutants.py`, as the TUI's own runners
+  are, through `scripts/mutant_guard.py` ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), a list per task
+  chosen by `ZPL7_TASK=<n>`, record beside it. Each mutant names its killing test and that test's failure text;
+  "killed elsewhere" is a survivor. The guard refuses a target that differs from `HEAD`: the task's commit first,
+  the mutants against that SHA, the last commit the record only.
+- **Plans state properties, not signatures** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)): screen names,
+  key bindings, wording beyond the SDK's names, test and file names are the build's.
+- Every report on this code says **UNAUDITED**.
+
+### Gate recipes
+
+Sized per AGENTS.md "Verify": a task runs its own suites, its mutants and the golden frames it moves; the matrix
+runs once at the round end.
+
+- **G-tui** (every Part B task), from `clients/scaas-tui`: `../../scripts/capped cargo test --locked --features
+  <the pool cell> --test <the task's tests>`, the same in the default cell where the task edits a shared file, and
+  `../../scripts/capped cargo clippy --locked --all-targets --features <the pool cell> -- -D warnings`. A golden
+  frame that moves is regenerated by the TUI's own means and named old → new in the commit.
+- **G-tree** (Task 2): `--test feature_tree`, `--test term`.
+- **G-docs:** `python3 scripts/docs_check.py check`, `python3 scripts/docs_check.py paths`. **G-fmt:**
+  `scripts/format.sh --check` over every language.
+- **G-round:** Task 12.
+
+## Review Focus
+
+1. **A note drawn as money.** A revocable note in a total, a view handle's notes as a balance, `unknown` as 0
+   (Task 4).
+2. **Confirm live before the last line.** A pool review whose ZAP-0075 row or a warning is below the fold when the
+   gate opens; an approval (a withdraw, the cooperative proof) that skips the screen because nothing is signed
+   (Task 3).
+3. **Something another party can see because of a scan.** A read, a notification, a chat message, a log line that
+   leaves, a timer started by a note found (Task 8).
+4. **The view key on the terminal.** In a frame, in scrollback after the alternate screen closes, in an OSC 52
+   sequence, in the log, in an error's detail (Task 6).
+5. **A pool row with a cancel.** The activity list offers wait, resend and cancel for a lane's operation; a pool
+   row offered the same (Task 5).
+
+## File Structure
+
+Roles are the spec's; names are controller call 1.
+
+| Path | Responsibility | Task |
+|---|---|---|
+| `docs/superpowers/specs/2026-11-30-zether-anonymity-clients.md` (a new subsection after §23.16) | what a view-model contract must carry for a pool screen, as a list for scaas-app's repository | 1 |
+| `clients/scaas-tui/Cargo.toml`, `Cargo.lock`, `tests/feature_tree.rs`, `tests/term.rs`, `tests/review.rs` (`review_complete_both_ways`) | feature `zether-anon` passed through; the SDK's pool entries offered or named | 2 |
+| `clients/scaas-tui/src/vm/` and `src/ui/` (the pool's views beside the Zether family's; the review, the activity list and the error table only where a pool row needs a line) | the screens | 3–7 |
+| `clients/scaas-tui/tests/` (new files beside `confidential.rs`, `review.rs`, `activity.rs`, `errors.rs`), `tests/golden/` | §23.15's four tests; the trace test; the frames | 3–8 |
+| `clients/scaas-tui/tests/e2e.rs` | the local e2e (ignored tests) | 10 |
+| `docs/clients/scaas-tui.md`, the L7 spec's status line, `docs/superpowers/specs/README.md` | status tags | 11 |
+| `clients/scaas-tui/runs/2026-12-09-zether-pool-l7-*` | the mutant runner, its records, the summary | 2–12 |
+
+## Controller calls (the owner may override each)
+
+1. **Names and wording.** Screen and file names, keys, test names. The words the spec fixes are drawn as written:
+   "watched", "received; this handle does not report spend status", `unknown`, `unverified`, the SDK's state names,
+   the refusal codes.
+2. **Where the list for the contract is written.** As a subsection of the L7 spec (a spec edit, written by a fresh
+   Fable agent per [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)), not as a new doc: it is ZAP-0083 read for a
+   contract, and it adds no rule id.
+3. **The pool's views sit with the Zether family** in the TUI (`vm::confidential`'s `Family::Zether`), under the
+   TUI's own feature `zether-anon`, which takes its `zether` and passes the SDK's. Whether that feature is in the
+   TUI's default set is open point 1.
+
+---
+
+## Part A — the view-model contract (this repository's part)
+
+### Task 1: What a view-model contract must carry for a pool screen (ZAP-0083; CLI-TUI-0019; Q-T3)
+
+**Files:** Modify `docs/superpowers/specs/2026-11-30-zether-anonymity-clients.md` (a new subsection, SPECIFIED). A
+spec edit: written by a fresh Fable agent, reviewed by another. No code. No file of scaas-app's repository.
+
+**Waits for:** §23.16 question 1 (which pool screens are wanted, and whether they enter the contract now or after
+the L4 build). May run before Part B and before the TUI resumes.
+
+**Required properties of the subsection:** it is a list of properties, not of screens (the screens are question
+1's answer, added as the answer gives them); each item points at the rule it reads, and none is new: a pool
+review's view-model carries every review field of the SDK's prepared value and each line of ZAP-0075's row, with
+"every line drawn" as state the gate reads (as Q-T3 hands the signing-safety state); an approval that signs
+nothing passes the same view-model; a note's view-model carries the SDK's state name and, for a revocable note,
+its depositor, and has no field a front-end could sum it through before question 2 is answered; a view handle's
+view-model has the tier's display words and no balance field; an operation's view-model has the SDK's states and
+no cancel action for a pool class; the view-key export's view-model has a target the user names and **no field
+that holds the key's bytes**; a refusal is its code; no view-model has a field that a scan's result, an imported
+opening or a decrypted value fills and that a service outside the device reads. It says which parts are scaas-app's
+alone (its screens, its tests, question 5's phone target) and that the browser is PLANNED.
+
+- [ ] **Step 1:** write the subsection from ZAP-0083's table, row by row.
+- [ ] **Step 2:** G-docs; commit `specs L7: what a view-model contract carries for the Zether pool`. A review of
+  the edit follows the skill `scaas-review`; the reviewer is not the writer. The list is then handed to scaas-app's
+  owner as Q-T3 says such lists are; this repository tracks nothing of that repository's work.
+
+**Closes:** this repository's part of §23.13's scaas-app row.
+
+## Part B — `scaas-tui` (starts only when the owner resumes the TUI and its branch is merged)
+
+Every task of this part **waits for** the three conditions of § Prerequisites and for L6's merge; they are not
+repeated per task.
+
+### Task 2: Baseline: the feature and the entries offered (§23.13's first row; CLI-TUI-0017)
+
+**Files:** Modify `clients/scaas-tui/Cargo.toml`, `Cargo.lock`, `tests/feature_tree.rs`, `tests/term.rs`,
+`tests/review.rs`
+
+**Required properties:** the TUI has the pool only in a build with its feature `zether-anon`, which takes the
+TUI's `zether` and passes the SDK's; a build without it has no pool view, form or row (`feature_tree`'s check, with
+its scratch-manifest control); the start check's feature bits ask for the pool's bit only in that build;
+`review_complete_both_ways` holds with the pool built in: every pool entry of the SDK's entry list is either
+offered by a task of this part or named with why it is not (the issuer's and the ASP's entries: the TUI's `admin`
+feature, or not offered), and no row is left unassigned.
+
+- [ ] **Step 1: tests:** the feature's rows in `feature_tree`; the pool's rows in `review_complete_both_ways`.
+  Red: the feature does not exist; the pool's entries are unassigned.
+- [ ] **Steps 2–4:** the feature and the assignments; green; G-tui, G-tree.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=2`): `tui-anon-without-zether` (the feature no longer takes `zether`),
+  `tui-pool-entry-unassigned` (one pool entry dropped from the table), each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L7 T2: the TUI's zether-anon feature and the pool's entries`.
+
+### Task 3: Every row on screen (§23.15 row 1; ZAP-0083's first row; CLI-TUI-0002, CLI-TUI-0008; ZAP-0075)
+
+**Files:** Modify `src/vm/` and `src/ui/` (the pool's forms; the review only where a pool line needs it); Test a
+new file beside `tests/review.rs`
+
+**Required properties:** for **each** pool operation the TUI offers (both deposits, both withdraws, the ragequit,
+the cooperative exit's owner proof and the depositor's signature, the KEM version, the published request, and the
+issuer's and ASP's entries if Task 2 offers them): every field of the pool struct and every line of ZAP-0075's row
+for the step, the SDK's warnings among them (a full public withdraw of a known value; a recipient linked to the
+depositor), is drawn before the confirm key is live, and the key is dead until the last line was drawn
+(CLI-TUI-0002's test, run per pool operation over the review fields the SDK's prepare gives, as data); the
+withdraws and the cooperative ragequit's owner proof are approved, not signed, and pass the same screen and gate;
+the self-relay's confirmation that names the link, and a rebuild for another relayer at a new fee, are each a
+review of their own through the same gate, never a prompt beside it; while a proof runs the form says so and takes
+no key, as the Zether family's forms do.
+
+- [ ] **Step 1: tests:** per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
+  `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
+  through the gate; the rebuilt fee asked again. Red: no pool form exists.
+- [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=3`): `pool-review-line-dropped` (one ZAP-0075 line filtered out of the
+  document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
+  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L7 T3: the pool's reviews`.
+
+**Closes:** §23.15 row 1.
+
+### Task 4: The notes and their states (§23.15 rows 2 and 3; ZAP-0078; ZAP-0059)
+
+**Files:** Modify `src/vm/` and `src/ui/` (the notes view); Test a new file beside `tests/confidential.rs`
+
+**Waits also for:** §23.16 question 2 for any summed figure (planned: none is drawn).
+
+**Required properties:** each note is drawn with the SDK's state under its name; a revocable note is drawn with
+its depositor and as revocable, never as settled and never added into any figure, a spendable note beside it as
+the control; on a view handle the notes are drawn as "watched" (full) or "received; this handle does not report
+spend status" (incoming), never as a balance; `unknown` and `unverified` are drawn as those words, never as a
+number or a blank; the paused token's line ("the depositor can still revoke it and the payee cannot withdraw") is
+drawn on the note as the SDK gives it; an excluded or revoked note is drawn as that state; until question 2 is
+answered the view draws no sum of notes at all, so nothing is added into the token's public balance or its Zether
+account balance; the notes are read from the SDK each time the view opens and kept as the Zether family's
+decrypted balances are (forgotten at the seed's lock, read by nothing the TUI does).
+
+- [ ] **Step 1: tests** (§23.15): `a_revocable_note_is_not_money` (searched in every figure the frame draws;
+  the spendable control); the view handle's two displays and no balance; `unknown` never a digit; a frame with
+  mixed states holds no total. Red: no notes view exists.
+- [ ] **Steps 2–4:** the view; green; G-tui; golden frames.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=4`): `revocable-in-total` (a total drawn that includes it),
+  `view-handle-as-balance`, `unknown-as-zero`, `state-renamed` (a state drawn under a word of the TUI's), each
+  killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L7 T4: the pool's notes and their states`.
+
+**Closes:** §23.15 rows 2 and 3 (the notes' half).
+
+### Task 5: Pool operations on the activity list (§23.15 row 3; ZAP-0083's third row; CLI-TUI-0003; S3)
+
+**Files:** Modify `src/vm/activity.rs`, `src/ui/activity.rs` only where a pool row needs a line; Test a new file
+beside `tests/activity.rs`
+
+**Required properties:** a pool operation is drawn in the SDK's state, live until it lands, is consumed or
+expires; a row that may still land is never drawn as failed or cancelled, whatever its send answered and however
+long it waits; a withdraw consumed by the depositor's ragequit is drawn as the payee's note revoked, never paid;
+two attempts of one withdraw are both drawn live until one lands; the list offers no cancel for a pool row (the
+actions it offers for a lane's operation are absent, and the key does nothing), with a lane's operation as the
+control; nothing is sent, resent or dropped by a timer, an event or a decrypted value: a pool event only redraws.
+
+- [ ] **Step 1: tests** on the headless App with fixed states: one per terminal fact; the live row past its wait;
+  the two attempts; the cancel key on a pool row and on the control; an event that changes no command. Red where
+  the list offers its usual actions.
+- [ ] **Steps 2–4:** fix; green; G-tui.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=5`): `pool-row-cancel-offered`, `consumed-as-paid`, `live-as-failed`,
+  `event-resends`, each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L7 T5: pool operations in the activity list`.
+
+**Closes:** §23.15 row 3 (the operations' half); OPL-0008's wording at the TUI.
+
+### Task 6: The view key (§23.15 row 4; ZAP-0083's fourth row; ZAP-0087; CLI-TUI-0004, CLI-TUI-0016)
+
+**Files:** Modify `src/vm/` and `src/ui/` (the export and import dialogs); Test a new file beside `tests/seeds.rs`
+
+**Required properties:** the export shows ZAP-0075's row through the review's gate, then the bytes go from the SDK
+to the place the user names and to nothing else; the key's bytes never appear in a drawn frame, in an OSC 52
+sequence (the clipboard on or off), in the log or in an error's detail, at any size and in scrollback after the
+alternate screen closes; the import takes a place the user names, never typed or pasted key text shown on screen;
+`AnonTierRefused` is drawn by its code for a tier or scope above the handle's; the import display lists every
+registered version with its status as the SDK gives it. A phone's target is scaas-app's (§23.16 question 5).
+
+- [ ] **Step 1: tests:** a known key under the test's fixed seed searched in every frame the App drew, in every
+  byte the terminal writer was given (OSC 52 among them, the clipboard turned on) and in the log; the export
+  before the gate refused; the control: a public id copied with the clipboard on is found. Red: no dialog exists.
+- [ ] **Steps 2–4:** the dialogs; green; G-tui.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=6`): `viewkey-drawn` (the bytes shown as a code), `viewkey-osc52`,
+  `viewkey-logged`, `viewkey-export-before-gate`, each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L7 T6: the view key's export and import`.
+
+**Closes:** §23.15 row 4.
+
+### Task 7: The pool's refusals by their codes (ZAP-0083's fifth row; CLI-TUI-0005; CLI-SDK-0013)
+
+**Files:** Modify the TUI's error table; Test `tests/errors.rs`
+
+**Required properties:** each of the 13 codes of ZAP-0077's last column, `GasAboveTxCap`, and a contract error of
+the pool under its own name are drawn by their code with a message, an unknown code as itself; text the TUI did
+not write (a detail, a depositor's or an ASP's name) passes the inert filter; no pool refusal ends the session.
+The TUI reads no refusal list (S6: no table line of RFP-0008 is its).
+
+- [ ] **Step 1: test:** `errors_by_code` over the pool's codes, each named; the control: a code the table lacks is
+  drawn as itself. Red: the pool's codes have no message.
+- [ ] **Steps 2–4:** the rows; green; G-tui.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=7`): `pool-code-renamed` (one code drawn under another name), killed by the
+  test.
+- [ ] **Step 6: Commit** `zether-pool L7 T7: the pool's refusals by code`.
+
+### Task 8: Nothing another party can observe: scans, previews, the trace (ZAP-0083's sixth row; §23.16; S4 §6)
+
+**Files:** Test a new file; code only where a test goes red
+
+**Waits also for:** the L4 plan's open points 4 and 7; §23.16 questions 3 and 4 (planned below: what holds while
+they are open).
+
+**Required properties:** with every outward client of the TUI replaced by a recorder (the SDK's endpoints and
+gateways on the fake chain, the Matrix stack under `pqchat`, any other socket the process opens): **(a)** for each
+pool class L4 Task 2 marked as decrypting in `prepare`, the multiset of requests is the same for a refused
+preview, a successful preview cancelled at the gate, a successful preview never answered (the review left open
+past the prepared value's expiry; the App closed) and a successful preview whose quote was shown and cancelled;
+after each, the profile's stores, an export and the log hold nothing of the preview (BCF-0005); a refused preview
+is shown on the device only; **(b)** a scan runs only on the user's action (while question 4 is open: no interval,
+no scan at open), and the requests after a scan that accepted a note equal those after a scan that accepted none,
+as do the requests after a merged and a refused import of an opening; **(c)** no notification of any kind is made
+for a pool event (while question 3 is open), and a pool event starts no request. What binds today is CLI-SDK-0010,
+ARCH-POS-0013 and §23.16's first paragraph; BCF-0004's wider words bind when CLI-SDK-0038 is ruled, and the test
+is written so that ruling adds outcomes, not a second recorder.
+
+- [ ] **Step 1: tests:** (a) the paired traces per decrypting class, with a submitted operation as the control
+  (its trace differs: the send); (b) the two scan traces and the two import traces; a clock advanced past any
+  interval with the notes view open: no scan; (c) the recorder empty after a note-received event. Red only where
+  the TUI adds a request; if green at once, the mutants are the proof it can fail.
+- [ ] **Steps 2–4:** fix what is red; G-tui in the pool cell and with `pqchat`.
+- [ ] **Step 5: Mutants** (`ZPL7_TASK=8`), S4 §6's and the spec's: one request added after a successful preview
+  (a balance read when the review opens); a draft of the prepared value written to the profile at the gate; a
+  re-scan started by a note-received event; a scan on a timer; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L7 T8: pool scans and previews leave one trace at the TUI`.
+
+**Closes:** S4 §6's client row for the Zether pool at the TUI; ZAP-0083's sixth row.
+
+### Task 9: The contract's pool fixtures replayed (CLI-TUI-0019 B1)
+
+**Files:** the TUI's pin and replay, where they exist by then
+
+**Waits also for:** Task 1's list taken into scaas-app's contract, with flow fixtures for the pool; and the TUI's
+replay of that contract existing at all (CLI-TUI-0019 is SPECIFIED, nothing built: building the replay itself is
+the TUI's own plan, not this one).
+
+**Required properties:** the TUI's pin moves to a scaas-app commit whose fixtures hold the pool's flows; the
+replay runs them and the TUI's pool views pass; this repository gains no dependency on scaas-app. If the replay
+does not exist when Part B ends, this task is recorded as waiting and does not hold the round.
+
+- [ ] **Step 1:** move the pin; run the replay; G-tui. Commit `zether-pool L7 T9: the contract's pool fixtures`.
+
+### Task 10: The local end-to-end (what CI does not run)
+
+**Files:** Modify `clients/scaas-tui/tests/e2e.rs` (ignored tests, as today's)
+
+**Waits also for:** L4 Task 34 (its anvil token).
+
+**Required properties:** the App and the Runner over a real `Sdk` on anvil with the pool token: a public deposit
+through its review and gate to its chain fact, the payee's scan on the user's action and its note drawn with its
+state, a withdraw drawn live then landed. No timing is read from the run.
+
+- [ ] **Step 1:** write the ignored tests; run them alone (ask the owner before the run if other sessions are
+  busy); record `step | commit | rc | counts`; commit `zether-pool L7 T10: local e2e`.
+
+### Task 11: Component docs and status tags
+
+**Files:** Modify `docs/clients/scaas-tui.md` (the pool's views under the rules that exist; no new rule id), the L7
+spec's status line and §23.13's table, the overview's layer table, `docs/superpowers/specs/README.md`
+
+- [ ] **Step 1:** BUILT only where code and tests exist, with the commit; scaas-app's rows and the browser stay
+  PLANNED; §23.16's open questions stay listed as open.
+- [ ] **Step 2:** G-docs, `python3 scripts/test_docs_check.py`; commit `zether-pool L7 T11: docs`.
+
+### Task 12: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
+
+- [ ] **Step 1:** on the final tree: G-fmt over every language; the TUI's gate runner's rows for the pool cell;
+  the whole mutant list once more (`ZPL7_TASK=all`), the summary committed.
+- [ ] **Step 2:** the full matrix on CI, dispatched by hand on the branch after the owner's word to push (secret
+  scan of the outgoing diff first, `runs/` and the golden frames included, read the hits, then push by explicit
+  SHA): `gh workflow run ci.yml --ref zether-pool-l7 -f full=ci-full` (the TUI's job as the merge of `scaas-tui`
+  left it, with the pool cell added in this round and its header line; `scaas-sdk`, `scaas-cli`, the docs job).
+- [ ] **Step 3:** what CI does not run, on the machine: Task 10, and the TUI's PTY tests if its job leaves them
+  local.
+- [ ] **Step 4:** record `clients/scaas-tui/runs/2026-12-09-zether-pool-l7-summary.txt` (`step | commit | rc |
+  counts`, the CI run's URL). Any edit after it restarts it.
+- [ ] **Step 5:** a `scaas-review` round (skill `scaas-review`; every dimension of `docs/review.md`; one area for
+  the client layer, a cross-layer area (L4 ↔ L7: each state, warning and review line against what is drawn; L6 ↔
+  L7), a cryptography area (the view key's custody on a terminal; nothing else new) and an adversarial area: a
+  depositor who revokes after the payee saw the note, a payer who chose the delivery and watches for a reaction,
+  a hostile terminal and its scrollback), looped until no P0, P1 or P2 is open; each P0–P2 verified before it is
+  fixed ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Until an AI audit round covers it: **UNAUDITED**.
+- [ ] **Step 6:** report and hand-off, **only if** `gh run view <run id> --json headSha,conclusion` shows
+  `conclusion = success` and `headSha` equal to `git rev-parse HEAD` of the branch; otherwise back to Step 2. No
+  merge by an agent: the owner merges into `dev`.
+
+---
+
+## Execution notes
+
+- **Two parts, two clocks.** Task 1 needs only question 1's answer and may run at once after it. Tasks 2–12 start
+  only on the owner's word that the TUI resumes, after `scaas-tui` and L6 are merged; until then no worktree, no
+  branch and no file of the TUI is touched for this plan.
+- **Order of Part B.** 2 first; 3, 4 and 6 side by side (their own views); 5 after 3; 7 beside them; 8 after 3
+  and 4; 9 when its inputs exist; 10, 11, 12 last.
+- **Re-read the branch at the start.** This plan read `scaas-tui` at `b5c5c1fa3`; the first step of Task 2 is to
+  read the merged tree and correct every path above that moved, in the plan's own commit.
+- **A state, a line or a warning the TUI needs and the SDK does not give** is an L4 finding: it goes back with its
+  property and test; the TUI computes none (CLI-TUI-0017).
+- **Gate once on the final tree:** the matrix runs at Task 12 only.
+- **No PQZ gate, no forge suite, no vector moves.**
+
+## Open points for the owner
+
+**The spec's questions (§23.16), unchanged; this plan decides none.** While 2 to 5 are open, §23.14's row holds
+for them, and the tasks build exactly that.
+
+- **Q1 the screens:** which pool screens (receive, deposit, withdraw, exit, watching, the view-key export, group
+  custody), and whether they enter scaas-app's view-model contract now or after the L4 build. Tasks 1 and 3–6
+  wait; Task 3's list of operations is "each the TUI offers", whichever the answer gives.
+- **Q2 what is summed:** only `spendable` notes, apart from the public and the Zether account balance? Until
+  answered Task 4 draws no sum.
+- **Q3 notifications:** may a client notify about a pool event, by push or locally, with which fields? Until
+  answered Task 8 pins none.
+- **Q4 scans:** on the user's action only, on an interval while the profile is open, or in the background on
+  mobile? Until answered Task 8 pins the user's action only.
+- **Q5 the view key on a device with no file picker:** which target, and a synchronised folder warned or refused?
+  scaas-app's; nothing here.
+- **Q6 the console and dApp:** confirm that it offers no pool operation. No task here.
+- **Q7 the reference string:** when a client lets the SDK fetch it, and whether it shows the download. Nothing is
+  built for it here (the L4 plan's open point 8 names the source first).
+
+**Points this plan found:**
+
+1. **§23.13 "with the SDK's `zether-anon` feature": in the TUI's default build or not.** The TUI's default set is
+   `zether`, `pqz`, one set and `dex`. Reading A: `zether-anon` joins the default set (the pool is a token
+   operation, ZAP-0096). Reading B: it is a feature the builder turns on, as `admin` is. Task 2 waits.
+2. **"While questions 2 to 5 are open, §23.14's row holds" as a build rule.** Reading A (planned, Tasks 4 and 8):
+   the most a client may do under that row is built now (no sum, no notification, scans on the user's action) and
+   the answers widen it later. Reading B: Part B waits for the answers, so no screen is built twice.
+3. **ZAP-0083's first row against CLI-TUI-0009 for the two-step pool flows.** The self-relay's link confirmation
+   and a rebuild at a new fee (ZAP-0059) are a second confirmation of one operation; CLI-TUI-0009 says that after
+   confirm there are two outcomes only, nothing signed or an activity row. Reading A (planned, Task 3): each is a
+   review of its own through the same gate, and the first confirm's outcome is the activity row. Reading B: one
+   review carries both terms, which needs the SDK to give them in one prepared value.
+4. **The issuer's and the ASP's entries in the TUI.** ZAP-0083 speaks of signing screens and note states; the TUI
+   has an `admin` feature. Reading A (planned, Task 2): the two entries are named "not offered" in
+   `review_complete_both_ways` unless question 1's answer asks for them. Reading B: offered under `admin`.
+5. **The owner's hold on the TUI against "Build when: L6 is merged".** Reading A (as the owner said 2026-12-08,
+   planned): L7's TUI part waits for the owner's word, whatever L6's state; the design's layer table then shows L7
+   as waiting, not late. Reading B: none; listed so the layer table says it.
+
+## Appendix — rule → task
+
+| Rule | Covered by | Note |
+|---|---|---|
+| ZAP-0083 signing screens (ZAP-0075's terms) | 3 | per pool operation |
+| ZAP-0083 note states; a revocable note never settled money | 4 | Q2 |
+| ZAP-0083 scaas-app: default build none, `scaas` flag through the SDK | 1 | that repository's work is its own |
+| ZAP-0083 the browser | — | PLANNED with CLI-SDK-0037 |
+| §23.14 rows 1–7 | 3, 4, 5, 6, 7, 8, 3 and 4 | in the table's order |
+| §23.15 rows 1–4 | 3, 4, 4 and 5, 6 | each with its control and mutants |
+| §23.16 | — | listed, not decided |
+| CLI-TUI-0019 | 1, 9 | the replay itself: the TUI's own plan |
+| S3 (states, no cancel) at the TUI | 5 | the machine: L4 Tasks 2, 28 |
+| S4 BCF-0001, -0003, -0005 at a client | 8 | CLI-SDK-0038 open |
+| S4 BCF-0006 | — | the TUI is native; the wasm32 pause is a browser client's |
+| S6 | 7 | the TUI reads no refusal list |
