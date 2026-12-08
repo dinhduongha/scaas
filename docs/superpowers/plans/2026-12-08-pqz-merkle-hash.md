@@ -282,6 +282,16 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
    block-zero hash is not used) and a mutant (`dp-profile-any-genesis`); Task 9g applies the same rule in
    `script/pqz/e2e.py`.
 
+15. **Part C leaves this round** (owner 2026-12-09). Tasks 9c to 9g are layer L2 of the UA-kinds domain (the shared
+   base, ARCH-POS-0042): verifier constructors, `legacy/` moves, `DeployBase`, the
+   chain step, deploy sets, gas rows and the e2e runs. Bottom-up ([ARCH-POS-0022](../../review.md#ARCH-POS-0022)) builds
+   them only after this plan's L0/L1 work, Task 9a's Falcon precompile included, is reviewed clean and merged. This
+   round builds Tasks 8, 9, 9a, 9b, 10, 11, 11a, 12 and Task 14's L0/L1 docs, then stops (Task 13 waits for the owner's
+   run). Tasks 9c to 9g and Task 14's contract and deploy docs run in a later round, with their text unchanged; no
+   ruling of the Falcon spec's §0 is reopened. Nothing kept here consumes them: Task 9g's real-node runs already wait
+   for Task 11's image, and the owner's run times the precompiles, not the contracts. "Task 14 after 12 and 9g" in the
+   Execution notes reads "after 12" for this round.
+
 ## Resolved questions (owner 2026-12-08)
 
 1. **The `PATH` rows over the 1,000-insert tree are a fixed sample of 32 leaves**, per set and matrix, not one row per
