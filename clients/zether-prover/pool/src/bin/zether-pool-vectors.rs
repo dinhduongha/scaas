@@ -1161,6 +1161,149 @@ fn entries(check: bool, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// zether-pool L2 Task 19 (the L2 plan's controller call 18): the public-amount withdraw rows bound to the entry. Reads
+/// `withdraw-fixture.json` (the forge fixture: each row's chain words, pool constant, tree leaves, note and withdraw
+/// fields) and proves each under its key (0 `LINEAGE`, 4 `CREATOR`; the test string, one seed per call) for the owner of
+/// `kat::withdraw_wit`'s keys (`ask`, `nk`, `d`), the note not passed on with the row's `ρ` (its leaf checked against the
+/// row's tree first). Every row verified by the reference verifier. Writes or checks `withdraw-entries.json`.
+fn withdraws(check: bool, dir: &Path) -> Result<(), String> {
+    let fix_b = read_in(dir, "withdraw-fixture.json")?;
+    let fix: Value =
+        serde_json::from_slice(&fix_b).map_err(|_| "MISMATCH withdraw-fixture.json")?;
+    let b32 = |v: &Value, k: &str| -> Result<[u8; 32], String> {
+        let h = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 32 bytes"))
+    };
+    let fr_word = |h: &str| -> Result<Fr, String> {
+        let b: [u8; 32] = hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{h}: not 32 bytes"))?;
+        zether_pool::poseidon::fr_from_be32(&b).ok_or(format!("{h}: not below r"))
+    };
+    let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
+    let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
+        .srs()
+        .map_err(|e| format!("{e:?}"))?;
+    let mut keyset = BTreeMap::new();
+    let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
+    let a = note::owner(note::ivk(note::ak(ask), nk), d);
+    let fixed = fix["rows"].as_array().ok_or("rows")?;
+    let mut rows = vec![];
+    for r in fixed {
+        let name = r["name"].as_str().ok_or("name")?;
+        let id = num(r, "circuitId")? as u8;
+        if id != 0 && id != 4 {
+            return Err(format!(
+                "{name}: circuit {id} is not a public-amount withdraw under ALL"
+            ));
+        }
+        if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
+            e.insert(keys::preprocess_id(&srs, id).map_err(|x| format!("{x:?}"))?);
+        }
+        let (pk, vk, _) = &keyset[&id];
+        let mut tree = Tree::new();
+        let leaves = r["leaves"].as_array().ok_or("leaves")?;
+        for l in leaves {
+            tree.insert(fr_word(l.as_str().ok_or("leaf")?)?)
+                .map_err(|_| "tree full")?;
+        }
+        let index = num(r, "index")? as u32;
+        let (v, rho, label) = (
+            num(r, "v")?,
+            f(num(r, "rho")?),
+            fr_word(r["label"].as_str().ok_or("label")?)?,
+        );
+        let at = leaves
+            .get(index as usize)
+            .and_then(Value::as_str)
+            .ok_or("index")?;
+        if note::leaf(v, label, note::pair_right(false, a, rho)) != fr_word(at)? {
+            return Err(format!("{name}: the row's leaf is not the owner's note"));
+        }
+        let mut token = [0u8; 20];
+        token.copy_from_slice(
+            &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
+                .map_err(|_| "token")?,
+        );
+        let st = WithdrawStmt {
+            domain: Domain {
+                chain_uid: b32(r, "chainUid")?,
+                chain_id: num(r, "chainId")?,
+                token,
+            },
+            pool_id: fr_word(r["poolId"].as_str().ok_or("poolId")?)?,
+            leg: num(r, "leg")? as u8,
+            recipient: b32(r, "recipient")?,
+            relayer: b32(r, "relayer")?,
+            fee: num(r, "fee")?,
+            valid_until: num(r, "validUntilBlock")?,
+            delivery_hash: b32(r, "deliveryHash")?,
+            y_rcpt: G1Affine::generator(),
+            y_a: None,
+            key_epoch: 0,
+            credit_copy: false,
+        };
+        let wit = WithdrawWit {
+            v,
+            w: num(r, "amount")?,
+            label,
+            ask,
+            d,
+            nk,
+            rho,
+            rho2: rho + f(0x100),
+            path: tree.path(index).ok_or("path")?.0,
+            index,
+            rho2_free: rho + f(0x200),
+            a2: f(0xa2),
+            ..WithdrawWit::default()
+        };
+        let seed = num(r, "seed")? as u8;
+        let (o, _) =
+            sigma::prove_withdraw_traced(pk, var(id), &st, wit, Some([seed; 32]), Forge::default())
+                .map_err(|e| format!("{name}: {e:?}"))?;
+        sigma::verify_withdraw(vk, var(id), &st, &o).map_err(|e| format!("{name}: {e:?}"))?;
+        let p = &o.public;
+        if p.root != tree.root() {
+            return Err(format!("{name}: the proof's root is not the tree's"));
+        }
+        rows.push(json!({
+            "name": name, "circuitId": id, "seed": seed, "srs": SRS, "ctxSource": "call",
+            "token": r["token"].clone(),
+            "w": {"chainUid": hx(&st.domain.chain_uid), "root": fr(&p.root), "aspRoot": hx(&[0u8; 32]),
+                "nullifier": fr(&p.nf), "changeLeaf": fr(&p.change_leaf), "leg": st.leg,
+                "recipient": hx(&st.recipient), "amount": num(r, "amount")?, "relayer": hx(&st.relayer),
+                "fee": st.fee, "validUntilBlock": st.valid_until},
+            "deliveryHash": hx(&st.delivery_hash), "digest": hx(&o.digest), "ctx": fr(&p.ctx),
+            "proof": hx(&o.proof.to_bytes()),
+        }));
+        eprintln!("[vectors] withdraws: {name}");
+    }
+    let o = json!({
+        "comment": "Generated by zether-pool-vectors withdraws, do not edit. zether-pool L2 Task 19: the public-amount withdraw rows bound to the entry (the L2 plan's controller call 18): each row's proof under key 0 (LINEAGE) or 4 (CREATOR) of the test string (srs test-insecure) over the statement digest of the fixture's withdraw. Test keys only. UNAUDITED.",
+        "inputs": {"withdraw-fixture.json": sha(&fix_b)},
+        "rows": rows,
+    });
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, "withdraw-entries.json")? != text.as_bytes() {
+            return Err("MISMATCH withdraw-entries.json".into());
+        }
+        println!("zether-pool withdraws: {} rows current", fixed.len());
+    } else {
+        write_in(dir, "withdraw-entries.json", text.as_bytes())?;
+        println!(
+            "zether-pool withdraws: withdraw-entries.json written ({} rows)",
+            fixed.len()
+        );
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("release") {
@@ -1180,6 +1323,22 @@ fn main() {
         };
         let dir = rest.get(1).map(PathBuf::from).unwrap_or_else(default_dir);
         if let Err(e) = release(check, Path::new(t), &dir) {
+            println!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args.first().map(String::as_str) == Some("withdraws") {
+        let check = match args.get(1).map(String::as_str) {
+            Some("--check") => true,
+            Some("write") => false,
+            _ => {
+                eprintln!("usage: zether-pool-vectors withdraws write|--check [dir]");
+                std::process::exit(2);
+            }
+        };
+        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
+        if let Err(e) = withdraws(check, &dir) {
             println!("{e}");
             std::process::exit(1);
         }

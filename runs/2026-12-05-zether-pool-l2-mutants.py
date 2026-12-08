@@ -55,6 +55,13 @@ COPY18 = (
 )
 AUTH18 = "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
 ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
+T19 = "test/zether/pool/PoolWithdraw.t.sol"
+NF19 = (
+    "        l.nullifiers[w.nullifier] = ZetherPoolTypes.SPEND_WITHDRAW | (uint256(changeIndex) << 8)\n"
+    "            | (uint256(w.amount) << 40) | (uint256(w.fee) << 104);\n"
+)
+SEP19 = "ZetherPoolLib.withdrawFinish.selector,\n            abi.encode(_separator(ChainEnvCode.chainUid()))"
+CHK19 = '        _lib(address(ZetherPoolLib), ZetherPoolLib.withdrawChecks.selector, "");\n'
 TGRP = "test/modules/Groups.t.sol"
 TMOD = "test/modules/Modules.t.sol"
 CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
@@ -503,6 +510,18 @@ TASKS = {
         ("dh-verify-before-counters", [(PLIB, PRE18, "")], forge(T18, "test_staleCountersCostNoVerify"), "test_staleCountersCostNoVerify"),
         ("dh-own-counter-copy", [(PLIB, PRE18, COPY18)], forge(T18, "test_staleCountersCostNoVerify"), "test_staleCountersCostNoVerify"),
         ("z2-sink-credits-pending", [(LIB, "        if (!pool) _creditLegs(s, pp.to, t.legs, dOut);", "        _creditLegs(s, pp.to, t.legs, dOut);")], forge(T18, "test_sinkNeverCredited"), "test_sinkNeverCredited"),
+    ],
+    # Task 19: the public-amount withdraw (ZAP-0019 to ZAP-0021, ZAP-0047); run after Task 27 with the batched gates
+    # (controller call 21)
+    "19": [
+        ("wd-nullifier-not-written", [(PLIB, NF19, "")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
+        ("wd-nf-range-skipped", [(PLIB, "if (uint256(w.nullifier) >= R || uint256(w.changeLeaf) >= R)", "if (uint256(w.changeLeaf) >= R)")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
+        ("wd-fee-not-subtracted", [(PLIB, "z.totalShielded -= uint256(w.amount) + w.fee;", "z.totalShielded -= uint256(w.amount);")], forge(T19, "test_bothLegsAccepted"), "test_bothLegsAccepted"),
+        ("wd-payee-shield-pool-ok", [(ZL, "return a == MetaTxLib.pad(MetaTxLib.SHIELD_POOL) || a == MetaTxLib.pad(MetaTxLib.UA_POOL);", "return a == MetaTxLib.pad(MetaTxLib.UA_POOL);")], forge(T19, "test_payeeVectors"), "test_payeeVectors"),
+        ("wd-zero-change-not-inserted", [(PLIB, "        _insert(w.changeLeaf);\n", "")], forge(T19, "test_zeroChangeInserted"), "test_zeroChangeInserted"),
+        ("wd-ctx-without-chainuid", [(ZL, SEP19, SEP19.replace("ChainEnvCode.chainUid()", "bytes32(0)"))], forge(T19, "test_foreignChainUid"), "test_foreignChainUid"),
+        ("wd-verify-before-root-scan", [(ZL, CHK19, ""), (ZL, "        if (pub) _fromPool(", CHK19 + "        if (pub) _fromPool(")], forge(T19, "test_staleRootCostsNoVerify"), "test_staleRootCostsNoVerify"),
+        ("wd-regfeeto-skipped", [(ZL, "        _regFeeTo(w.relayer, w.fee);\n", "")], forge(T19, "test_frozenRelayerRefused"), "test_frozenRelayerRefused"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

@@ -3101,11 +3101,11 @@ pub(crate) mod tests {
         // CTR-GOV-0033 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 166, the router's two pool exclusions;
         // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
         // zether-pool T17 (ZAP-0084): 168 -> 169, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): 169 -> 170,
-        // `ZetherPoolDepositHidden`
+        // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            170,
-            "table rows: 116 typed with an entry, 54 plain"
+            171,
+            "table rows: 116 typed with an entry, 55 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4132,7 +4132,8 @@ pub(crate) mod tests {
                 .filter(|r| r["class"] == "SIGNED")
                 .map(|r| sel(r["sig"].as_str().unwrap()))
                 .collect();
-            let open_rows = matches!(kind, "registry" | "factory");
+            // zether-pool T19 (controller call 17): the Zether kinds' PERMISSIONLESS `mtxPoolWithdraw` is a row too
+            let open_rows = matches!(kind, "registry" | "factory" | "zether");
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
@@ -5095,8 +5096,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED);
     // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); zether-pool T17 (ZAP-0084): 315 -> 319,
     // `mtxPoolDepositPublic` on the four Zether kinds (SIGNED); zether-pool T18 (ZAP-0084): 319 -> 323, `mtxPoolDepositHidden` on
-    // the four Zether kinds (SIGNED)
-    const ROWED: usize = 323;
+    // the four Zether kinds (SIGNED); zether-pool T19 (ZAP-0084, controller call 17): 323 -> 327, `mtxPoolWithdraw` on the four
+    // Zether kinds (PERMISSIONLESS, rowed: the Zether kinds' open rows)
+    const ROWED: usize = 327;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;

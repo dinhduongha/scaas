@@ -308,6 +308,23 @@ release checks over the whole.
     digest the token checked at creation.
 17. **One task per run for Tasks 18–20** (2026-12-09; controller call): Task 18 is committed and reported alone; the node
     `guard.rs` `open_rows` extension for the permissionless withdraw row is Task 19's.
+18. **The withdraw's proof rows are the pool crate's, from a forge fixture of their own** (2026-12-09, Task 19; controller
+    call, the owner may override): `PoolWithdrawFixture.t.sol` (`WITHDRAW_FIXTURE=1`) writes `withdraw-fixture.json`
+    (three tokens W0 kind 2 `LINEAGE`, W1 kind 2 `CREATOR`, W2 kind 10 `LINEAGE`, all `ALL`; public deposits whose right
+    pair is the pool crate's test owner's note), and `zether-pool-vectors withdraws` proves each row under key 0 or 4
+    into `withdraw-entries.json` (`withdraws --check` in CI). The alias row is the honest row with `nullifier = nf + r`:
+    `NotAField` precedes every read and the verify, so no second proof is needed (the verifier's own alias refusal is
+    L0's `forged.json` row).
+19. **Task 19 checks `aspRoot` under every mode** (2026-12-09, Task 19; controller call, the owner may override):
+    ZAP-0020 (4) whole, `UnknownAspRoot` declared now: under `CHAIN_DERIVED` the association window, under `NAMED_ASP` the
+    first `min(aspSeq, 30)` slots of `aspRoots` (Task 23 writes them; until then nothing is known, fail closed), and with
+    association `aspRoot` the eighth public input. Tasks 23 and 24 add the writers and their tests.
+20. **A relayer outside the pool ids takes the `PUBLIC` recipient rule's own error** (2026-12-09, Task 19; controller
+    call, the owner may override): `PoolPayee` for `SHIELD_POOL`, `UA_POOL` and the token; an unregistered or
+    non-SIGNING derived relayer reverts as `mtxUnshield`'s recipient would (`UANotRegistered`, `UAKindNotAccepted`).
+21. **Gates batched after Task 27** (owner 2026-12-09): per task, red first, its own tests, build and size gate; the
+    mutants of Tasks 19–27, every forge directory, every gas pin and the other three sets run once after Task 27;
+    Tasks 31–33 run their own tests; the full matrix runs at Task 34 on CI.
 
 ---
 
@@ -938,7 +955,11 @@ faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entr
 
 ### Task 19: `mtxPoolWithdraw`, public amount (ZAP-0019, ZAP-0020, ZAP-0021, ZAP-0008, ZAP-0047)
 
-**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolWithdraw.t.sol`
+**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `ZetherPoolTypes.sol`, `ZetherLayer.sol`, `ZetherLib.sol`
+(`_credit` internal), the faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`withdraws`,
+controller call 18), `scaas-node/src/{typed,guard}.rs`; Create
+`smartcontracts/vectors/zether-pool/{withdraw-fixture,withdraw-entries}.json`; Test
+`test/zether/pool/PoolWithdraw.t.sol`, `harness/PoolWithdrawFixture.t.sol`
 
 **Interfaces:**
 - Consumes (L0): Tasks 8, 9 (circuits 0 and 4, their public-input order, ZAP-0030 / ZAP-0033); entry-bound proof rows by

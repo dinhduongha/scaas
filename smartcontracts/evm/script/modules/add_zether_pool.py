@@ -86,6 +86,23 @@ ROWS = [
     row("6fba79ed", "poolNextIndex", "view", "", [], "uint64 _p0"),
     row("f92b660e", "poolRoots", "view", "", [], "bytes32[30] memory _p0, uint64 _p1"),
     row("50ff3426", "poolDepositCount", "view", "", [], "uint64 _p0"),
+    # Task 19: the withdraw, public amount (ZAP-0019 to ZAP-0021), unsigned; the nullifier record (ZAP-0008, ZAP-0066)
+    row(
+        "f69aeb82",
+        "mtxPoolWithdraw",
+        "nonpayable",
+        "nonReentrant",
+        [
+            "ZetherPoolTypes.ZetherPoolWithdraw calldata w",
+            "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+            "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+            "bytes calldata proof",
+        ],
+        "",
+    ),
+    row(
+        "6aa20f69", "poolNullifier", "view", "", ["bytes32 nf"], "ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0"
+    ),
 ]
 # The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -99,8 +116,18 @@ def er(name, *inputs):
 
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
-# deposit's (Task 17), the hidden deposit's (Task 18)
+# deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19)
 ERRORS = [
+    er("AspRootForbidden"),
+    er("AuditorLinkForbidden"),
+    er("DeliveryForbidden"),
+    er("FeeWithoutRelayer"),
+    er("NullifierSpent"),
+    er("PoolLeg"),
+    er("PoolPayee"),
+    er("TreeFull"),
+    er("UnknownAspRoot"),
+    er("UnknownRoot"),
     er("DeliveryMalformed"),
     er("DenominationUnknown"),
     er("DepositProofSystemNotBuilt"),
@@ -124,8 +151,18 @@ def arg(t, n, indexed):
     return {"indexed": indexed, "internalType": t, "name": n, "type": t}
 
 
-# the pool's events (Task 17: ZAP-0016, ZAP-0018)
+# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021)
 EVENTS = [
+    ev(
+        "PoolWithdrawn",
+        arg("bytes32", "nullifier", True),
+        arg("uint8", "leg", False),
+        arg("bytes32", "recipient", True),
+        arg("uint64", "amount", False),
+        arg("bytes32", "relayer", False),
+        arg("uint64", "fee", False),
+        arg("uint32", "changeIndex", False),
+    ),
     ev(
         "PoolDeposited",
         arg("bytes32", "label", True),

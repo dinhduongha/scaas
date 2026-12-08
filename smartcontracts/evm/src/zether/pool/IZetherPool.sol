@@ -73,6 +73,49 @@ interface IZetherPool {
         uint64 validUntilBlock,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32 label);
+    /// ZAP-0020 (2): a withdraw's `leg` neither 1 (`PUBLIC`) nor 2 (`ZETHER`).
+    error PoolLeg();
+    /// ZAP-0020 (2): a withdraw's recipient zero, `SHIELD_POOL`, `UA_POOL` or the token; its relayer `SHIELD_POOL`,
+    /// `UA_POOL` or the token.
+    error PoolPayee();
+    /// ZAP-0020 (2): a fee without a relayer to receive it.
+    error FeeWithoutRelayer();
+    /// ZAP-0020 (3), ZAP-0069: the note tree's `2^32` leaves are taken (`PoseidonBls`'s error and selector).
+    error TreeFull();
+    /// ZAP-0020 (4): `root` is not one of the last 30 note roots (ZAP-0007).
+    error UnknownRoot();
+    /// ZAP-0020 (4): a non-zero `aspRoot` under `associationMode = ALL`.
+    error AspRootForbidden();
+    /// ZAP-0020 (4): `aspRoot` in neither the association window (`CHAIN_DERIVED`) nor the ASP's (`NAMED_ASP`).
+    error UnknownAspRoot();
+    /// ZAP-0020 (5): the nullifier is spent.
+    error NullifierSpent();
+    /// ZAP-0020 (6): a non-empty delivery under `ragequitMode = LINEAGE`.
+    error DeliveryForbidden();
+    /// ZAP-0020 (6): an auditor link that is not the all-zero form where the token takes none.
+    error AuditorLinkForbidden();
+
+    /// ZAP-0021: a withdraw landed; `changeIndex` the change leaf's position.
+    event PoolWithdrawn(
+        bytes32 indexed nullifier,
+        uint8 leg,
+        bytes32 indexed recipient,
+        uint64 amount,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex
+    );
+
+    /// ZAP-0019 to ZAP-0021 (§5.3): a withdraw of a public `amount` on leg `w.leg` (1 `PUBLIC`: `amount · shieldScale`
+    /// public units from `SHIELD_POOL` to `w.recipient`; 2 `ZETHER`: `[amount]G` into the recipient's pending), `w.fee`
+    /// to `w.relayer`, the change leaf inserted. Unsigned and sent by anyone: the proof of the spend secret under the
+    /// token's withdraw key, over `ctx` (ZAP-0019), is the authority (ruling 5).
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external;
     /// PWR-0002: a probe without the gas of its whole price (the factory's signature and selector, one error).
     error ProbeGasLow(uint256 gasLeft);
 
@@ -103,4 +146,6 @@ interface IZetherPool {
     function poolRoots() external view returns (bytes32[30] memory roots, uint64 rootCount);
     /// ZAP-0012, ZAP-0066: the number of deposits (`depositLabels.length`).
     function poolDepositCount() external view returns (uint64);
+    /// ZAP-0008, ZAP-0066: the record of `nf` and its `withdrawMemos` word (all zero when unspent).
+    function poolNullifier(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory);
 }

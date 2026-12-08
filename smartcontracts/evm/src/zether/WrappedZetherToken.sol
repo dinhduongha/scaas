@@ -88,6 +88,15 @@ interface IWrappedZetherTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolWithdrawn(
+        bytes32 indexed nullifier,
+        uint8 leg,
+        bytes32 indexed recipient,
+        uint64 amount,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RateChangeCancelled(address indexed underlying);
     event RateChangeProposed(
@@ -163,6 +172,7 @@ interface IWrappedZetherTokenAbi {
     error AdminHasHolders(uint8 bit);
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
     error AmountOutOfRange(uint256 amount, uint256 max);
+    error AspRootForbidden();
     error AssociateFailed(int64 responseCode);
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
@@ -170,6 +180,7 @@ interface IWrappedZetherTokenAbi {
     error AuditorKeyAsParty();
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
+    error AuditorLinkForbidden();
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
@@ -187,6 +198,7 @@ interface IWrappedZetherTokenAbi {
     error DecimalsUnreadable(address u);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryForbidden();
     error DeliveryMalformed();
     error DenominationUnknown();
     error DepositProofSystemNotBuilt();
@@ -208,6 +220,7 @@ interface IWrappedZetherTokenAbi {
     error FeeExceedsCap(uint256 feeAmount, uint256 cap);
     error FeeRecipientIsPayee();
     error FeeRecipientRequired();
+    error FeeWithoutRelayer();
     error GrantBarred(uint8 bit, bytes32 account);
     error GrantBudgetRequired(uint8 bit);
     error GrantDelayTooLong(uint64 delay);
@@ -258,6 +271,7 @@ interface IWrappedZetherTokenAbi {
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
     error NotRateAdmin();
+    error NullifierSpent();
     error OrderClosed(bytes32 orderHash);
     error OrderExpired(bytes32 orderHash);
     error Overfill(bytes32 orderHash);
@@ -272,7 +286,9 @@ interface IWrappedZetherTokenAbi {
     error PoolDecoyFee();
     error PoolDisabled();
     error PoolKeyDigest(uint8 circuitId);
+    error PoolLeg();
     error PoolNonce();
+    error PoolPayee();
     error PriceLimit(bytes32 orderHash);
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
@@ -308,12 +324,15 @@ interface IWrappedZetherTokenAbi {
     error StaleSendCounter(uint256 expected, uint256 got);
     error TransferEntryDisabled(uint8 disclosureMode);
     error TransferExpired(uint256 validUntilBlock);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
     error UnderlyingInvalid(address u);
     error UnderlyingRequired();
     error UnderlyingTransferMismatch(address u, uint256 expected, uint256 actual);
+    error UnknownAspRoot();
+    error UnknownRoot();
     error UnknownUnderlying(address u);
     error UnwrapBelowMin(uint256 out, uint256 minOut);
     error UnwrapRecipientInvalid(address recipient);
@@ -780,6 +799,15 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         _forward(_MO);
     }
 
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -1093,6 +1121,10 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     }
 
     function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNullifier(bytes32) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0) {
         _forwardView(_MO);
     }
 

@@ -18,6 +18,11 @@ library ZetherPoolTypes {
     /// ZAP-0010: a deposit's source.
     uint8 internal constant SOURCE_HIDDEN = 1;
     uint8 internal constant SOURCE_PUBLIC = 2;
+    /// §5.3: a withdraw's leg.
+    uint8 internal constant LEG_PUBLIC = 1;
+    uint8 internal constant LEG_ZETHER = 2;
+    /// ZAP-0008: a spend's kind in its nullifier record.
+    uint8 internal constant SPEND_WITHDRAW = 1;
 
     /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field
@@ -46,6 +51,16 @@ library ZetherPoolTypes {
         uint32 depositIndex;
         uint8 source;
         bool excluded;
+    }
+
+    /// ZAP-0008, ZAP-0066 (review B-10): a nullifier's record by named fields, as `poolNullifier` returns it: `kind` 0
+    /// (unspent), 1 withdraw, 2 ragequit, 3 hidden-amount withdraw; `withdrawMemo` the kind-3 spend's `wMemo`.
+    struct ZetherPoolNullifierRecord {
+        uint8 kind;
+        uint32 changeIndex;
+        uint64 amount;
+        uint64 fee;
+        bytes32 withdrawMemo;
     }
 
     /// ZAP-0067: the opening PoK of a commit-and-prove commitment, 224 B.

@@ -1146,7 +1146,8 @@ library ZetherLib {
         a.accD = c.ver.g1Sub(_pt(a.accD, c.p), dOut);
     }
 
-    function _credit(ZetherStorage storage s, ZetherTypes.UA ua, bytes memory cPt, bytes memory dPt) private {
+    /// @dev `pending[ua] += (cPt, dPt)`, `pendingSeq + 1`; internal for the pool's `ZETHER` leg (ZAP-0021).
+    function _credit(ZetherStorage storage s, ZetherTypes.UA ua, bytes memory cPt, bytes memory dPt) internal {
         Account storage a = s.acct[ua];
         uint256 p = s.p;
         IZetherVerifier v = _ver();

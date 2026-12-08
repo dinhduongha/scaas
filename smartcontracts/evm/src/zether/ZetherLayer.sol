@@ -13,6 +13,7 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
+import {IZetherPool} from "./pool/IZetherPool.sol";
 import {ZetherPoolTypes} from "./pool/ZetherPoolTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
@@ -150,6 +151,10 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolDepositCount();
     }
 
+    function _poolNullifierBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory) {
+        return ZetherPoolLib.poolNullifier(nf);
+    }
+
     /// @notice ZAP-0017, ZAP-0018 (§5.2): a public deposit. The checks in ZAP-0017's order: the pool, the expiry and the
     ///         denominations (the library), `PAUSE` (`_regPoolPause`), the library's checks to the label, the
     ///         depositor's admission on kinds 10 / 11 (`_regSender`, then `_regReceiver`, before the signature, ZAP-0045),
@@ -237,6 +242,61 @@ abstract contract ZetherLayer is MetaTokenBase {
             (bytes32, ZetherLib.Paid)
         );
         _fromPool(ZetherTypes.UA.wrap(beneficiary), f.txFee);
+    }
+
+    /// @notice ZAP-0019 to ZAP-0021 (§5.3): the withdraw, unsigned (any sender; `relayer` is the fee's payee only), in
+    ///         ZAP-0020's order: (1) `PoolDisabled`, `ChainUidMismatch`, `Expired` (the library), the regulated kinds'
+    ///         `PAUSE`; (2) the payees (`_withdrawPayees`); (3) to (6) in the library; (7) `_regReceiver` on a `PUBLIC`
+    ///         recipient, `_regFeeTo` on the relayer's fee (a frozen recipient still receives, ZAP-0047); (8) the proof
+    ///         and the pool's effects in the library (its tail: the token's domain separator); then the payouts from
+    ///         `SHIELD_POOL` by `_poolMove` (no hooks): `amount` to a `PUBLIC` recipient, `fee` to the relayer.
+    function _mtxPoolWithdrawBody(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) internal {
+        (delivery, link, proof);
+        ZetherPoolLib.withdrawOpen(w.chainUid, w.validUntilBlock);
+        _regPoolPause();
+        _withdrawPayees(w.leg, w.recipient, w.relayer, w.fee);
+        _lib(address(ZetherPoolLib), ZetherPoolLib.withdrawChecks.selector, "");
+        bool pub = w.leg == ZetherPoolTypes.LEG_PUBLIC;
+        if (pub) _regReceiver(w.recipient);
+        _regFeeTo(w.relayer, w.fee);
+        _lib(
+            address(ZetherPoolLib),
+            ZetherPoolLib.withdrawFinish.selector,
+            abi.encode(_separator(ChainEnvCode.chainUid()))
+        );
+        if (pub) _fromPool(ZetherTypes.UA.wrap(w.recipient), w.amount);
+        _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
+    }
+
+    /// ZAP-0020 (2), in order: `leg` 1 or 2 (`PoolLeg`); `recipient` neither zero nor a pool id (`PoolPayee`); a
+    /// `PUBLIC` recipient under `mtxUnshield`'s rule (CTR-ZTH-0051, `_requireRecipient`), a `ZETHER` one a registered
+    /// Zether UA (`AccountNotRegistered`); neither the token (`PoolPayee`); `fee` only with a relayer
+    /// (`FeeWithoutRelayer`); a relayer neither a pool id (`PoolPayee`) and under the `PUBLIC` recipient's rule.
+    function _withdrawPayees(uint8 leg, bytes32 recipient, bytes32 relayer, uint64 fee) private view {
+        if (leg != ZetherPoolTypes.LEG_PUBLIC && leg != ZetherPoolTypes.LEG_ZETHER) revert IZetherPool.PoolLeg();
+        if (recipient == 0 || _isPoolId(recipient)) revert IZetherPool.PoolPayee();
+        if (leg == ZetherPoolTypes.LEG_PUBLIC) {
+            _requireRecipient(recipient);
+        } else if (!ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(recipient))) {
+            revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(recipient));
+        }
+        bytes32 self = MetaTxLib.pad(address(this));
+        if (recipient == self || relayer == self) revert IZetherPool.PoolPayee();
+        if (relayer == 0) {
+            if (fee != 0) revert IZetherPool.FeeWithoutRelayer();
+            return;
+        }
+        if (_isPoolId(relayer)) revert IZetherPool.PoolPayee();
+        _requireRecipient(relayer);
+    }
+
+    function _isPoolId(bytes32 a) private pure returns (bool) {
+        return a == MetaTxLib.pad(MetaTxLib.SHIELD_POOL) || a == MetaTxLib.pad(MetaTxLib.UA_POOL);
     }
 
     /// §5.2: the signed digest under the token's domain, `chainUid` the token's own.

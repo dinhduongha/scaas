@@ -111,6 +111,15 @@ interface INormalZetherRegulatedTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolWithdrawn(
+        bytes32 indexed nullifier,
+        uint8 leg,
+        bytes32 indexed recipient,
+        uint64 amount,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
     event Rescued(address indexed asset, address indexed to, uint256 amount);
@@ -162,12 +171,14 @@ interface INormalZetherRegulatedTokenAbi {
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
     error AmountOutOfRange(uint256 amount, uint256 max);
     error AmountZero();
+    error AspRootForbidden();
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
     error AuditorKeyAsParty();
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
+    error AuditorLinkForbidden();
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
@@ -185,6 +196,7 @@ interface INormalZetherRegulatedTokenAbi {
     error ConfigFieldForOtherKind(uint8 field);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryForbidden();
     error DeliveryMalformed();
     error DenominationUnknown();
     error DepositProofSystemNotBuilt();
@@ -205,6 +217,7 @@ interface INormalZetherRegulatedTokenAbi {
     error FeeRecipientFrozen(bytes32 account);
     error FeeRecipientIsPayee();
     error FeeRecipientRequired();
+    error FeeWithoutRelayer();
     error ForceTargetRefused(bytes32 account);
     error FreezeCooldown(uint64 until);
     error FreezeTargetRefused(bytes32 account);
@@ -251,6 +264,7 @@ interface INormalZetherRegulatedTokenAbi {
     error NotPaused();
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
+    error NullifierSpent();
     error OperatorTargetRefused(bytes32 account);
     error OrderClosed(bytes32 orderHash);
     error OrderExceeded(uint256 remaining);
@@ -272,7 +286,9 @@ interface INormalZetherRegulatedTokenAbi {
     error PoolDecoyFee();
     error PoolDisabled();
     error PoolKeyDigest(uint8 circuitId);
+    error PoolLeg();
     error PoolNonce();
+    error PoolPayee();
     error PriceLimit(bytes32 orderHash);
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
@@ -306,9 +322,12 @@ interface INormalZetherRegulatedTokenAbi {
     error TaxRecipientIsPayee();
     error TransferEntryDisabled(uint8 disclosureMode);
     error TransferExpired(uint256 validUntilBlock);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
+    error UnknownAspRoot();
+    error UnknownRoot();
     error VerifierUnsupportedOnThisChain(address verifier, string curve);
     error WrongRelayer(bytes32 orderHash, address submitter);
     error ZeroAmount(bytes32 orderHash);
@@ -759,6 +778,15 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         _forward(_MO);
     }
 
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -993,6 +1021,10 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
     }
 
     function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNullifier(bytes32) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0) {
         _forwardView(_MO);
     }
 

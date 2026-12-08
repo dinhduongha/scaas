@@ -87,6 +87,15 @@ interface INormalZetherTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolWithdrawn(
+        bytes32 indexed nullifier,
+        uint8 leg,
+        bytes32 indexed recipient,
+        uint64 amount,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
     event Rescued(address indexed asset, address indexed to, uint256 amount);
@@ -131,12 +140,14 @@ interface INormalZetherTokenAbi {
     error AdminHasHolders(uint8 bit);
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
     error AmountOutOfRange(uint256 amount, uint256 max);
+    error AspRootForbidden();
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
     error AuditorKeyAsParty();
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
+    error AuditorLinkForbidden();
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
@@ -153,6 +164,7 @@ interface INormalZetherTokenAbi {
     error ConfigFieldForOtherKind(uint8 field);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryForbidden();
     error DeliveryMalformed();
     error DenominationUnknown();
     error DepositProofSystemNotBuilt();
@@ -172,6 +184,7 @@ interface INormalZetherTokenAbi {
     error FeeExceedsCap(uint256 feeAmount, uint256 cap);
     error FeeRecipientIsPayee();
     error FeeRecipientRequired();
+    error FeeWithoutRelayer();
     error GrantBarred(uint8 bit, bytes32 account);
     error GrantBudgetRequired(uint8 bit);
     error GrantDelayTooLong(uint64 delay);
@@ -212,6 +225,7 @@ interface INormalZetherTokenAbi {
     error NotLiquidityDex(address caller);
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
+    error NullifierSpent();
     error OrderClosed(bytes32 orderHash);
     error OrderExpired(bytes32 orderHash);
     error Overfill(bytes32 orderHash);
@@ -226,7 +240,9 @@ interface INormalZetherTokenAbi {
     error PoolDecoyFee();
     error PoolDisabled();
     error PoolKeyDigest(uint8 circuitId);
+    error PoolLeg();
     error PoolNonce();
+    error PoolPayee();
     error PriceLimit(bytes32 orderHash);
     error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
@@ -251,9 +267,12 @@ interface INormalZetherTokenAbi {
     error StaleSendCounter(uint256 expected, uint256 got);
     error TransferEntryDisabled(uint8 disclosureMode);
     error TransferExpired(uint256 validUntilBlock);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
+    error UnknownAspRoot();
+    error UnknownRoot();
     error VerifierUnsupportedOnThisChain(address verifier, string curve);
     error WrongRelayer(bytes32 orderHash, address submitter);
     error ZeroAmount(bytes32 orderHash);
@@ -655,6 +674,15 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         _forward(_MO);
     }
 
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -870,6 +898,10 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     }
 
     function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNullifier(bytes32) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0) {
         _forwardView(_MO);
     }
 

@@ -1050,6 +1050,15 @@ contract NormalZetherRegulatedTokenO is NormalZetherRegulatedTokenCore {
         );
     }
 
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolWithdrawBody(w, delivery, link, proof);
+    }
+
     function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
         return _poolConfigBody();
     }
@@ -1094,6 +1103,15 @@ contract NormalZetherRegulatedTokenO is NormalZetherRegulatedTokenCore {
 
     function poolNonce(bytes32 ua) external view onlyDelegated returns (uint64 _p0) {
         return _poolNonceBody(ua);
+    }
+
+    function poolNullifier(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0)
+    {
+        return _poolNullifierBody(nf);
     }
 
     function poolOn() external view onlyDelegated returns (bool _p0) {

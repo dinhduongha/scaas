@@ -7,6 +7,7 @@ import {SSTORE2} from "../../common/SSTORE2.sol";
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {IFactoryToken, ENV_ZETHER_POOL, pqzPoolFirstSet, zetherPoolFirstSet} from "../../factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../factory/IOpenFactory.sol";
+import {IAdmin} from "../../governance/IAdmin.sol";
 import {TokenStore} from "../../metatx/TokenStore.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
@@ -514,6 +515,124 @@ library ZetherPoolLib {
         if (l.associationMode == CHAIN_DERIVED) _assocInsert(label);
         _storeDelivery(leafIndex, delivery);
         emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_HIDDEN, entryRef);
+    }
+
+    // ------------------------------------------------------------------ the withdraw (ZAP-0019 to ZAP-0021), module O
+    // `withdrawChecks` and `withdrawFinish` are forwarded by the token (CTR-ZTH-0094): they read `mtxPoolWithdraw`'s own
+    // arguments and, the second, a tail word the token appends (its domain separator).
+
+    /// ZAP-0020 (1)'s pool checks (§5's common checks): the pool on (`PoolDisabled`), `chainUid_` the token's
+    /// (`IAdmin.ChainUidMismatch(expected, got)`), the entry's expiry (`Expired`). The token's `PAUSE` follows.
+    function withdrawOpen(bytes32 chainUid_, uint64 validUntilBlock) public view {
+        if (!ZetherPoolStore.$().poolOn) revert IZetherPool.PoolDisabled();
+        bytes32 u = ChainEnvCode.chainUid();
+        if (chainUid_ != u) revert IAdmin.ChainUidMismatch(u, chainUid_);
+        if (block.number > validUntilBlock) revert IZetherPool.Expired(validUntilBlock);
+    }
+
+    /// ZAP-0020 (3) to (6), in order, after the payees the token checked: `nullifier` and `changeLeaf` below `r`
+    /// (`NotAField`); a free slot for the change (`TreeFull`, ZAP-0069); `root` in the window (`UnknownRoot`); `aspRoot`
+    /// zero under `ALL` (`AspRootForbidden`), else in the association window (`CHAIN_DERIVED`) or the ASP's (`NAMED_ASP`)
+    /// (`UnknownAspRoot`); `nullifier` unspent (`NullifierSpent`); a delivery only under `CREATOR` (`DeliveryForbidden`),
+    /// well formed (ZAP-0055); the auditor link the all-zero form (`AuditorLinkForbidden`; the linked tokens' check is
+    /// Task 21's). Every read before the verify, so a stale proof costs no pairing.
+    function withdrawChecks(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata
+    ) public view {
+        if (uint256(w.nullifier) >= R || uint256(w.changeLeaf) >= R) revert IZetherPool.NotAField();
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        if (l.nextIndex >> DEPTH != 0) revert IZetherPool.TreeFull();
+        if (!_rootKnown(w.root)) revert IZetherPool.UnknownRoot();
+        _checkAspRoot(l, w.aspRoot);
+        if (l.nullifiers[w.nullifier] != 0) revert IZetherPool.NullifierSpent();
+        bool creator = l.ragequitMode == RAGEQUIT_CREATOR;
+        if (!creator && !_deliveryEmpty(delivery)) revert IZetherPool.DeliveryForbidden();
+        _checkDelivery(delivery, creator);
+        if (!_linkEmpty(link)) revert IZetherPool.AuditorLinkForbidden();
+    }
+
+    /// ZAP-0020 (8) and ZAP-0021's pool effects: the proof under the token's withdraw key over `(root, nullifier,
+    /// changeLeaf, amount, fee, ctx, poolId)` and, with association, `aspRoot` (`BadProof`, `PrecompileMissing`), `ctx`
+    /// from the statement digest (ZAP-0019) under the tail's domain separator; then the nullifier's record (kind 1) and
+    /// the spend log, the change leaf (a zero change too), the delivery of the change, on `ZETHER` `[amount]G` into the
+    /// recipient's pending, `totalShielded` lowered by what leaves the shielded side (`amount + fee` on `PUBLIC`, `fee`
+    /// on `ZETHER`, ZAP-0014), `PoolWithdrawn`. The token moves the public units after.
+    function withdrawFinish(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) public {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        _withdrawVerify(l, w, _ctx(_withdrawCtxDigest(_tailWord(), w, delivery, link, l.auditorLink)), proof);
+        _withdrawEffects(l, w, delivery);
+    }
+
+    /// ZAP-0008, ZAP-0066: the record of `nf` by named fields and its `withdrawMemos` word.
+    function poolNullifier(bytes32 nf) public view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory r) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        uint256 x = l.nullifiers[nf];
+        (r.kind, r.changeIndex, r.amount, r.fee) = (uint8(x), uint32(x >> 8), uint64(x >> 40), uint64(x >> 104));
+        r.withdrawMemo = l.withdrawMemos[nf];
+    }
+
+    function _checkAspRoot(ZetherPoolStore.Layout storage l, bytes32 aspRoot) private view {
+        uint8 m = l.associationMode;
+        if (m == 0) {
+            if (aspRoot != 0) revert IZetherPool.AspRootForbidden();
+        } else if (m == CHAIN_DERIVED
+                ? !_inWindow(l.assocRoots, l.assocWindow, aspRoot)
+                : !_inWindow(l.aspRoots, l.aspSeq, aspRoot)) {
+            revert IZetherPool.UnknownAspRoot();
+        }
+    }
+
+    /// ZAP-0020 (6): the absent link is its one canonical form, every one of its 35 static words zero.
+    function _linkEmpty(ZetherPoolTypes.ZetherPoolAuditorLink calldata link) private pure returns (bool e) {
+        assembly ("memory-safe") {
+            let acc := 0
+            for { let i := 0 } lt(i, 35) { i := add(i, 1) } { acc := or(acc, calldataload(add(link, mul(i, 32)))) }
+            e := iszero(acc)
+        }
+    }
+
+    function _withdrawVerify(
+        ZetherPoolStore.Layout storage l,
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        uint256 ctx,
+        bytes calldata proof
+    ) private view {
+        bool assoc = l.associationMode != 0;
+        uint256[] memory x = new uint256[](assoc ? 8 : 7);
+        (x[0], x[1], x[2], x[3], x[4], x[5], x[6]) =
+        (uint256(w.root), uint256(w.nullifier), uint256(w.changeLeaf), w.amount, w.fee, ctx, l.poolId);
+        if (assoc) x[7] = uint256(w.aspRoot);
+        IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL))
+            .verify(_withdrawId(false), x, new IZetherToken.G1[](0), proof);
+    }
+
+    function _withdrawEffects(
+        ZetherPoolStore.Layout storage l,
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) private {
+        uint32 changeIndex = uint32(l.nextIndex);
+        l.nullifiers[w.nullifier] = ZetherPoolTypes.SPEND_WITHDRAW | (uint256(changeIndex) << 8)
+            | (uint256(w.amount) << 40) | (uint256(w.fee) << 104);
+        l.spends[l.spendCount++] = w.nullifier;
+        _insert(w.changeLeaf);
+        _storeDelivery(changeIndex, delivery);
+        ZetherLib.ZetherStorage storage z = ZetherLib.$();
+        if (w.leg == ZetherPoolTypes.LEG_PUBLIC) {
+            z.totalShielded -= uint256(w.amount) + w.fee;
+        } else {
+            z.totalShielded -= w.fee;
+            ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), ZetherLib._ver().g1MulBase(w.amount), "");
+        }
+        emit IZetherPool.PoolWithdrawn(w.nullifier, w.leg, w.recipient, w.amount, w.relayer, w.fee, changeIndex);
     }
 
     /// ZAP-0055: the one empty form, `kemScheme` 0 with every field empty.

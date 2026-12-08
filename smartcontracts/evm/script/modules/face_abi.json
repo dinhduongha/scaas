@@ -10781,6 +10781,11 @@
     },
     {
      "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -10818,6 +10823,11 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
      "type": "error"
     },
     {
@@ -10985,6 +10995,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryForbidden",
      "type": "error"
     },
     {
@@ -11174,6 +11189,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -11715,6 +11735,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -11943,7 +11968,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
      "type": "error"
     },
     {
@@ -12309,6 +12344,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -12337,6 +12377,16 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -13321,6 +13371,55 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
       },
@@ -13959,6 +14058,11 @@
     },
     {
      "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -13996,6 +14100,11 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
      "type": "error"
     },
     {
@@ -14147,6 +14256,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryForbidden",
      "type": "error"
     },
     {
@@ -14325,6 +14439,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -14806,6 +14925,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -14957,7 +15081,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
      "type": "error"
     },
     {
@@ -15226,6 +15360,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -15254,6 +15393,16 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -15982,6 +16131,55 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
      "type": "event"
     },
     {
@@ -29980,6 +30178,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "int64",
@@ -30029,6 +30232,11 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
      "type": "error"
     },
     {
@@ -30207,6 +30415,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryForbidden",
      "type": "error"
     },
     {
@@ -30412,6 +30625,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -31063,6 +31281,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -31291,7 +31514,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
      "type": "error"
     },
     {
@@ -31768,6 +32001,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -31833,6 +32071,16 @@
       }
      ],
      "name": "UnderlyingTransferMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -32914,6 +33162,55 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
       },
@@ -33830,6 +34127,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "int64",
@@ -33879,6 +34181,11 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
      "type": "error"
     },
     {
@@ -34041,6 +34348,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryForbidden",
      "type": "error"
     },
     {
@@ -34235,6 +34547,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -34826,6 +35143,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -34977,7 +35299,17 @@
     },
     {
      "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
      "type": "error"
     },
     {
@@ -35357,6 +35689,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -35422,6 +35759,16 @@
       }
      ],
      "name": "UnderlyingTransferMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -36247,6 +36594,55 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
      "type": "event"
     },
     {
