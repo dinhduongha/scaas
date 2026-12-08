@@ -10,7 +10,8 @@
 # The rustc and toolchain-digest columns come from the rust stage's build log: a run served from the build cache says so
 # instead (NC=1 rebuilds it).
 # Docker bypasses scripts/capped: BuildKit is capped at 3 GiB (scripts/capped's cap) and the cargo build at 2 jobs (the
-# Dockerfile).
+# Dockerfile). The vendored crates (fndsa-precompile FP-15): scripts/vendor.sh install core (falcon-rs from the cargo cache,
+# else static.crates.io; the forge libraries from GitHub, by commit), then check core, into the archive before docker.
 set -eu
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
@@ -23,8 +24,21 @@ trap 'rm -rf "$T"' EXIT
 # before the pool (L0 review V-1)
 POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$REV" -- smartcontracts/vectors/pqz-pool |
     grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)
+# falcon-rs (fndsa-precompile FP-15): the archive holds no vendor/ tree, so scripts/vendor.sh (and vendor/'s tracked
+# notes) come with it and install the core group into it, checked, before any build; the Dockerfile's rust stage checks
+# the copy it is given again before cargo. A commit without scripts/vendor.sh in its tree builds without falcon-rs.
 # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
-git -C "$ROOT" archive "$REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST | tar -x -C "$T"
+git -C "$ROOT" archive "$REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST \
+    $(git -C "$ROOT" ls-tree -r --name-only "$REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json) |
+    tar -x -C "$T"
+if [ -f "$T/scripts/vendor.sh" ]; then
+    { sh "$T/scripts/vendor.sh" install core && sh "$T/scripts/vendor.sh" check core; } >"$T/vendor.log" 2>&1 || {
+        tail -n 20 "$T/vendor.log"
+        echo "# ffi-hashes: VENDOR-FAILED (scripts/vendor.sh install core, check core)"
+        exit 1
+    }
+    echo "# vendor core installed and checked: $(grep -o 'falcon-rs-[0-9.]* OK (tree [0-9a-f]*)' "$T/vendor.log" | sort -u | tr '\n' ' ')"
+fi
 SELF=$T/pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs
 echo "# ffi-hashes commit $REV$([ -n "${NC:-}" ] && echo ', no build cache for rust,ffi'), $(date -u +%FT%TZ)"
 echo "set | built sha256 | SelfTest.cs at the commit | equal"

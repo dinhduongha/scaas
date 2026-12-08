@@ -28,6 +28,16 @@
 !smartcontracts/vectors/pqz/statement_register.json
 !smartcontracts/vectors/pqz/*/statement_register.json
 !smartcontracts/vectors/ua/pq_external.json
+# falcon-rs (fndsa-precompile FP-15): scripts/vendor.sh and the core group it installed into the context (the rust stage
+# checks it), the forge libraries' links; the Falcon vector file (FP-7) for the plugin
+!scripts/vendor.sh
+!vendor/falcon-rs-0.3.1
+!vendor/falcon-rs-0.4.0
+!vendor/openzeppelin-contracts-5.7.0
+!vendor/forge-std-1.17.0
+!smartcontracts/evm/lib/openzeppelin-contracts
+!smartcontracts/evm/lib/forge-std
+!smartcontracts/vectors/fndsa/verify.json
 # op 15's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and the two proofs it names (L0 review V-1)
 !smartcontracts/vectors/pqz-pool/*/selftest.json
 !smartcontracts/vectors/pqz-pool/*/proofs/RAGEQUIT-PUB-A0C0L0U0-*.bin.json

@@ -45,8 +45,19 @@ if [ -n "${FFI_REV:-}" ]; then
     # before the pool (L0 review V-1)
     POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- smartcontracts/vectors/pqz-pool |
         grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)
+    # falcon-rs (fndsa-precompile FP-15): the archive holds no vendor/ tree; scripts/vendor.sh comes with it and installs
+    # the core group into it, checked, before any build (the Dockerfile's rust stage checks it again before cargo)
     # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
-    git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST | tar -x -C bin/ffi-src
+    git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST \
+        $(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json) |
+        tar -x -C bin/ffi-src
+    if [ -f bin/ffi-src/scripts/vendor.sh ]; then
+        run sh bin/ffi-src/scripts/vendor.sh install core
+        sh bin/ffi-src/scripts/vendor.sh check core || {
+            echo "FAIL the archive's vendor core group fails its check (scripts/vendor.sh check core)"
+            exit 1
+        }
+    fi
     # the Dockerfile copies this directory: present, empty, at a commit before the pool (L0+L1 review cx V-4)
     mkdir -p bin/ffi-src/smartcontracts/vectors/pqz-pool
     CTX="--build-context ffisrc=bin/ffi-src"
@@ -108,5 +119,31 @@ echo "\$ readelf -d $SO | grep NEEDED"
 readelf -d $SO | grep NEEDED
 echo "\$ nm -D --defined-only $SO | grep ' T '"
 nm -D --defined-only $SO | grep ' T '
+# the image check (fndsa-precompile FP-15): the licence notices and the library at the pin, in the node image and (CALIB=1)
+# the calib image. The PQZ-START line's FnDsaKat digest is checked once the plugin carries FnDsaKat (the Merkle hash
+# plan's Task 9a).
+for I in "$TAG" $([ "${CALIB:-0}" = 1 ] && echo "$TAG-calib"); do
+    Y=bin/image-check-files
+    rm -rf $Y && mkdir -p $Y
+    C=$(docker create "$I")
+    docker cp -q "$C":/nethermind/plugins/. $Y/
+    docker rm "$C" >/dev/null
+    for n in NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt; do
+        [ -s "$Y/$n" ] || {
+            echo "FAIL $I: no /nethermind/plugins/$n"
+            exit 1
+        }
+    done
+    cmp -s "$Y/LICENSE-falcon-rs.txt" "$ROOT/vendor/falcon-rs-0.4.0/LICENSE" || {
+        echo "FAIL $I: LICENSE-falcon-rs.txt is not vendor/falcon-rs-0.4.0/LICENSE"
+        exit 1
+    }
+    G=$(sha256sum $Y/libpqz_ffi.so | cut -d' ' -f1)
+    [ "$G" = "$EXP" ] || {
+        echo "FAIL $I: libpqz_ffi.so sha256 $G, pin $EXP"
+        exit 1
+    }
+    echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin $EXP"
+done
 run docker run --rm "$TAG" --version
 echo "build-image: ok"

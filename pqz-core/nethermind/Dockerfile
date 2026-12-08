@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # (the frontend pinned by digest like every image below, review S-3; the 1.29 the pinned builds resolved. Review by 2026-12-31.)
 # P6f D13: scaas/nethermind-pqz:2.2.0-pqz<n> = the pinned Nethermind 2.2.0 image + /nethermind/plugins/{Nethermind.Pqz.dll,
-# libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
+# libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt, LICENSE-falcon-rs.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
 #   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET, no prove, no test-hooks)
 # ARG PQZ_SET (default n2304-kmax4096, pqz-ffi's default set): the parameter set of the library and of the plugin
 # (-p:PqzSet; SelfTest.cs holds each set's reviewed library hash; review R4-C3 / part b of the R0 review fix)
@@ -60,11 +60,23 @@ COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
 COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
 # op 15's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its two RAGEQUIT-PUB proofs (L0 review V-1)
 COPY --from=ffisrc /smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
+# falcon-rs (pqz-ffi's Falcon export, fndsa-precompile FP-15): git archive holds no vendor/ tree, so the script that makes
+# the context (ffi-hashes.sh, build-image.sh with FFI_REV) installs scripts/vendor.sh's core group into it and checks it,
+# and this stage checks the copy it was given again, before any cargo command: a tree that is not its pin (a changed
+# byte included) stops the build here. The core group's forge libraries and their links come too: `check core` reads
+# every package of the group.
+COPY --from=ffisrc /scripts/vendor.sh scripts/
+COPY --from=ffisrc /vendor vendor
+COPY --from=ffisrc /smartcontracts/evm/lib smartcontracts/evm/lib
+RUN sh scripts/vendor.sh check core
 
 FROM rust AS ffi
 ARG PQZ_SET
+# the falcon-rs licence ships beside the library (vendor/falcon-rs-0.4.0/LICENSE = vendor/falcon-rs-0.3.1/LICENSE, MIT)
 RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET} \
  && mkdir /out && cp target/release/libpqz_ffi.so /out/ \
+ && cmp /src/vendor/falcon-rs-0.4.0/LICENSE /src/vendor/falcon-rs-0.3.1/LICENSE \
+ && cp /src/vendor/falcon-rs-0.4.0/LICENSE /out/LICENSE-falcon-rs.txt \
  && sha256sum /out/libpqz_ffi.so
 
 FROM scratch AS ffi-export
@@ -88,6 +100,8 @@ COPY pqz-core/nethermind/Nethermind.Pqz Nethermind.Pqz
 # the start-up R_REG probe (core-l0 CPZ-1): the csproj reads the set's statement_register.json and the REGISTER rows of
 # its proof_<sys>.json in place (the context's allowlist, Dockerfile.dockerignore)
 COPY smartcontracts/vectors/pqz /src/smartcontracts/vectors/pqz
+# the Falcon vector file (fndsa-precompile FP-7): the plugin compiles its start-up rows in (the Merkle hash plan's Task 9a)
+COPY smartcontracts/vectors/fndsa/verify.json /src/smartcontracts/vectors/fndsa/
 RUN dotnet build Nethermind.Pqz/Nethermind.Pqz.csproj -c Release -m:2 -p:PqzSet=${PQZ_SET} -o /out \
  && ls -la /out
 
@@ -108,6 +122,7 @@ COPY --from=ffi /out/libpqz_ffi.so /nethermind/plugins/
 COPY pqz-core/nethermind/NOTICE-pqz.txt /nethermind/plugins/
 COPY pqz-core/NOTICE /nethermind/plugins/NOTICE-pqz-core.txt
 COPY pqz-core/pqzl/lazer/LICENSE /nethermind/plugins/LICENSE-lazer.txt
+COPY --from=ffi /out/LICENSE-falcon-rs.txt /nethermind/plugins/
 RUN echo "${FFI_SHA256}  /nethermind/plugins/libpqz_ffi.so" | sha256sum -c -
 RUN echo "${SELFTEST}" | grep -Eqx '[0-9a-f]{64}' || { echo "SELFTEST build arg missing or not 64 hex digits" >&2; exit 1; }
 LABEL scaas.pqz.commit="${COMMIT}" \
