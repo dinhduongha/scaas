@@ -1,0 +1,3 @@
+# merkle-7 mutants at commit 689c04eb6 (name | outcome | test)
+fz-merkle-path-swap-one-level | killed | PQZ_SET=n2304-kmax4096 PQZ_BUILD_TAG=merkle-t7-mutant CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh pool_merkle 10 merkle-t7-mutant
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
