@@ -45,10 +45,12 @@ branch `zether-pool-l2` until that branch merges), and three cross-layer specs, 
 [the operation lifecycle](../specs/2026-12-08-confidential-op-lifecycle.md) (S3) and
 [before the confirmation](../specs/2026-12-08-before-confirmation.md) (S4). The specs are not reopened here: a task
 cites a rule by id and does not restate it. Where a spec is silent or contradicts code the plan lists the point
-([§ Open points for the owner](#open-points-for-the-owner)) and decides nothing.
+([§ Open points for the owner](#open-points-for-the-owner)) and decides nothing. The owner's rulings of 2026-12-09
+on the first list are applied ([§ Rulings applied](#rulings-applied-owner-2026-12-09)).
 
-**Spec revisions it follows:** the L3 spec and the overview as on branch `specs-l2-l7` at `a7e2fd984` (the O4
-watch-only ruling of 2026-12-02 and the fix rounds through review R7; LegoGroth16 PLANNED, owner 2026-12-06); S3
+**Spec revisions it follows:** the L3 spec and the overview as on branch `specs-l2-l7` at `11fbe1b27` (the O4
+watch-only ruling of 2026-12-02 and the fix rounds through review R7; LegoGroth16 PLANNED, owner 2026-12-06; the
+Changes of 2026-12-09 to ZAP-0074 and ZAP-0076); S3
 revision 5, S4 with the owner rulings of 2026-12-08, S6 revision 4; `docs/contracts/zether.md` CTR-ZTH-0005's Change
 of 2026-12-08 as on `zether-pool-l2` at `e5723d018`.
 
@@ -61,8 +63,8 @@ no `Signed-off-by`. No push, no merge: the owner says so.
 
 ZAP-0071's build order (b): this layer is built once L2 is merged and reviewed clean. State on 2026-12-09: L2 Tasks
 1–11 and 13–17 are done on `zether-pool-l2`, Tasks 18–35 pending. The table names each L2 output this plan reads and
-the tasks here that read it; the last column says what a task needs **technically**, not that it may start (open
-point 1).
+the tasks here that read it. **No task starts before L2 is merged into `dev` and reviewed clean** (owner
+2026-12-09, ruling 1); the last column says what each task reads, for the entry check.
 
 | L2 output | L2 task | State | Read here by | Needs |
 |---|---|---|---|---|
@@ -78,7 +80,7 @@ point 1).
 | the release key libraries and `POOL_TRANSCRIPT_SHA256` as the deployed constants (the release rows `keys-release.json`, `proofs-release.json` and `srs/eip4844-2p15.json` are L0's and are in the tree) | 31 | pending | 15 (the constant compared with the release's) | L0's rows suffice for the task; the equality with the deployed constant waits |
 | the inner fee's beneficiary under CTR-ZTH-0051's rule | 35 | in progress | 16, 19 | the L2 task |
 | component docs with BUILT tags | 33 | pending | 27 | the L2 task |
-| L2 merged into `dev` and reviewed clean | 34 | pending | every task (build order (b)) | open point 1 |
+| L2 merged into `dev` and reviewed clean | 34 | pending | every task (build order (b)) | the entry condition of every task (ruling 1) |
 
 Already in `dev` (Part S of the PQZ pool's L2 plan), read and not rebuilt: the registry's payment KEM record and
 published request (`setPaymentKemKey`, `setPaymentRequest`, `paymentKems` at registration), `ua-rs`'s
@@ -86,9 +88,8 @@ published request (`setPaymentKemKey`, `setPaymentRequest`, `paymentKems` at reg
 (`src/ua_portable.rs`, which builds `payment_kems` empty today), `clientkeys`' `src/payment-request.js` and
 `smartcontracts/vectors/ua/payment_request.json`, the router's `UAZetherPoolExclude` op with its `typed_ops.json` rows.
 
-**Tasks that read no pending L2 output:** 1, 2, 3, 5, 8, 9, 13, 14, 15 (L0 and Part S only), and 4, 6, 7, 10, 11, 12
-(L2 Tasks 15–17, done). **Tasks that wait for pending L2 tasks:** 16 (L2 18, 35), 17 (L2 19, 21, 22), 18 (L2 20), 19
-(L2 23, 24, 35), 20–23 (L2 19–22, 24, 26), 24–28 after them.
+**Entry.** Task 1's first step records L2's merge SHA in `dev` and its clean review; without both, the plan does
+not start.
 
 ## Global Constraints
 
@@ -164,7 +165,7 @@ pin it moves; the full matrix runs once, at the round's end. No PQZ gate applies
   default and `--features hazmat`, and `./wasm-smoke.sh`.
 - **G-ck** (Tasks 5–7): `cd clients/clientkeys && ../../scripts/capped npm test`; each generator run twice into a
   `mktemp -d` directory and compared with the committed file.
-- **G-wrap** (Task 25): each wrapper's commands from the header of `.github/workflows/ci.yml`.
+- **G-wrap** (Tasks 25, 25b): each wrapper's commands from the header of `.github/workflows/ci.yml`.
 - **G-deps** (Task 1, and any task that moves a lock): `cargo tree --locked -e normal` and `cargo deny --locked
   --all-features check` for `ua-rs` and each crate over it whose lock moves; `python3 scripts/deps_current.py`;
   `python3 scripts/check_test_features.py`.
@@ -172,7 +173,7 @@ pin it moves; the full matrix runs once, at the round's end. No PQZ gate applies
   'test/zether/pool/**'`. The writer is a test file: no `src` bytecode moves, so no size gate and no per-set run.
 - **G-docs:** `python3 scripts/docs_check.py check`, `python3 scripts/docs_check.py paths`. **G-fmt:**
   `scripts/format.sh --check` over every language. **G-refusals:** `python3 scripts/vector_refusals.py --check` once
-  that script exists (open point 5).
+  that script exists (controller call 8).
 - **G-round:** Task 28.
 
 ## Review Focus
@@ -207,8 +208,9 @@ Roles are the spec's; names and homes are controller call 1.
 | `clients/zether-prover/pool/src/` | byte-level entries the facade calls, where the crate has only typed ones (no circuit, transcript or relation edit) | 2, 3, 15–18 |
 | `clients/clientkeys/src/` (a Poseidon reader, the pool's derivations, the delivery), `scripts/zether-pool-derive-vectors.mjs` (new), `scripts/zether-pool-delivery-vectors.mjs` and `scripts/zether-pool-typed-vectors.mjs` (L2's, extended), `test/` | the reference and the generators of this layer's rows | 5, 6, 7 |
 | `smartcontracts/vectors/zether-pool/derivations.json` (new; not `derive.json`, which is L0's `H_pool` / `poolId` / label file), `delivery.json` and `typed.json` (new lists appended, L2's lists byte-identical) | ZAP-0079's derivation, delivery and typed rows of this layer | 5, 6, 7 |
-| `smartcontracts/vectors/zether-pool/state.json` (new) and its writer under `smartcontracts/evm/test/zether/pool/` | the pool's storage-word rows the reading calls are held to (open point 2) | 20 |
-| `clients/{ua-c,ua-cxx,ua-qt,ua-cs,ua-py,ua-go,ua-dart,ua-dart-frb}/` | ZAP-0076's last paragraph | 25 |
+| `smartcontracts/vectors/zether-pool/state.json` (new) and its writer under `smartcontracts/evm/test/zether/pool/` | the pool's storage-word rows the reading calls are held to (controller call 6) | 20 |
+| `clients/{ua-c,ua-cxx,ua-qt,ua-cs,ua-py,ua-go,ua-dart-frb}/` | ZAP-0076's last paragraph: every pool call and every row | 25 |
+| `clients/ua-dart/` | the pool's signing, derivations and delivery in Dart, their row readers (ZAP-0076's Change of 2026-12-09) | 25b |
 | `scripts/vector_refusals.py` (its table lines, when it exists) | RFP-0008 | 26 |
 | `docs/clients/{ua-libraries,signers-clientkeys}.md`, `docs/contracts/accounts.md`, `docs/decisions/` | the rules written in, status tags | 27 |
 | `runs/2026-12-09-zether-pool-l3-*` | the mutant runner, its records, the baseline, the summary | every task |
@@ -231,6 +233,22 @@ Roles are the spec's; names and homes are controller call 1.
    not export (a tree call, a prove entry returning the proof and public outputs as bytes), the task adds it in
    `clients/zether-prover/pool/src/` with no change to a circuit, a transcript or a relation; `zether-pool-vectors
    --check` must stay byte-identical, else the task stops.
+6. **The pool's storage-word rows are written here,** by a test-only forge writer on the merged L2 tree (Task 20),
+   as `ZetherStateVectors.t.sol` writes the classical facade's. ZAP-0079 names no generator for them and L2 writes
+   none (2026-12-09).
+7. **`clientkeys` gains a Poseidon `hash2`** and computes the key chain of its own derived keys, checked against
+   L0's rows (Task 5): byte formats change everywhere at once, and `clientkeys` is a named reader of those rows
+   (2026-12-09).
+8. **S6's retrofit of L0's lists is S6's own round.** This plan's new lists follow RFP-0001 … RFP-0006 from their
+   first commit; their table lines are added when `scripts/vector_refusals.py` exists; `proofs.json` `wrongLength`
+   and `pok.json` `negatives` are not touched here (2026-12-09).
+9. **The fee's beneficiary gets no display line of its own.** It is shown as a decoded named field (CLI-SDK-0008;
+   CLI-TUI-0002 shows every named field), Task 16 (2026-12-09).
+10. **ZAP-0074's citation of CLI-UAL-0024 was a wording fault,** corrected in the spec at `11fbe1b27`; Tasks 1 and
+    24 follow the sentence's content, as before.
+11. **The four wrappers without native key code today reach the pool through `ua-c`.** `ua-py`, `ua-go`, `ua-cs`
+    and `ua-qt` get the pool commands by new C entries of `ua-c` over the facade's command door (Task 25); only
+    `ua-dart` carries implementations of its own (Task 25b), as the ruling names it alone.
 
 ---
 
@@ -246,7 +264,8 @@ feature (`test-hooks`) in a product build; a build without `zether` links neithe
 `cargo tree` under `zether` and no third; every `ua-rs` cell and target of CI's `ua-rs` and `ua-rs-targets` jobs still
 builds.
 
-- [ ] **Step 1:** record, before the change, for the `zether` cell: `cargo tree --locked -e normal` (the `ark-*`
+- [ ] **Step 1:** record L2's merge SHA in `dev` and its clean review (ruling 1: without both the plan stops
+  here); then, before the change, for the `zether` cell: `cargo tree --locked -e normal` (the `ark-*`
   lines), the release size of `runs/fam-sizes.sh`'s probe and the wasm32 `--lib` build's size.
 - [ ] **Step 2: test** `pool_crate_linked_without_test_hooks` (a `tests/` file: under `zether` the pool crate's
   version call answers; `scripts/check_test_features.py` extended by the `zether-pool` `test-hooks` name with its
@@ -344,7 +363,7 @@ need and no wallet.
 `scripts/zether-pool-derive-vectors.mjs`, its test, `smartcontracts/vectors/zether-pool/derivations.json`
 
 **Required properties of the rows:** `clientkeys`' `hash2` equals `poseidon.json`, `hash2.json` and `notes.json`'s
-key chain (it is a reader of those rows, ZAP-0079; open point 3). From fixed BIP-39 seeds: `poolSeed`; `F_s` with the
+key chain (it is a reader of those rows, ZAP-0079; controller call 7). From fixed BIP-39 seeds: `poolSeed`; `F_s` with the
 64-byte expansion and a re-draw (a row whose first draw is 0 cannot be found by search, so the re-draw is shown
 through the function with an injected first output, marked so in the row); `fvkSeed`, `ivkSeed`, `ivkSeed_v`; `ask`,
 `nk`, `d_0`, `d_k`; the chain `ak`, `o`, `a_0`, `a_k` for two addresses of one UA and two KEM versions; a deposit's
@@ -479,20 +498,28 @@ L4's.
 from inside the worker, encapsulates with fresh randomness (fixed only under `vectors`), and returns the delivery's
 three byte fields; the open decapsulates with the handle's own family-1 version, rebuilds the leaf with `a_k` of the
 sealed `k` and accepts only when it equals the leaf given; it returns the public outputs ZAP-0074 lists and never
-`ρ`; a received note's `ρ` is kept sealed, keyed `(pool, leafIndex)`, or re-opened from the record (open point 6 for
-where the sealed bytes rest); the creator memo opens only for its leaf; every failure is one local refusal with
-nothing returned.
+`ρ`; a received note's `ρ` is kept sealed, keyed `(pool, leafIndex)`, or re-opened from the record. **Where it
+rests** (ZAP-0074's Change of 2026-12-09): the facade seals the kept entries into one box under a key of the handle,
+in the way of `seal_balance_cache`, returns the box, and takes it back as a named input of every call that needs an
+entry; `ua-rs` writes nothing and no entry leaves in clear; a box sealed under another handle, or altered, is
+refused before any entry is used, with nothing returned. The creator memo opens only for its leaf; every failure is
+one local refusal with nothing returned.
 
 - [ ] **Step 1: tests:** every seal and open row of `delivery.json`; `open_returns_no_rho`; a note for `a_k`
   delivered under another version dropped (R-6); under `CREATOR` a `passed = 0` delivery reported unpassed
-  (controller call 110); `seal_refuses_unchecked_request`; the refusal rows through the reader of RFP-0004.
+  (controller call 110); `seal_refuses_unchecked_request`; the refusal rows through the reader of RFP-0004; the
+  box: `kept_box_round_trips` (an entry kept by one call is used by the next from the returned box alone, with the
+  record withheld), `kept_box_holds_no_clear_entry` (no `ρ` of the fixture in the box's bytes), `kept_box_of_another_handle_refused`,
+  `kept_box_one_byte_off_refused`, each beside the accepted box.
 - [ ] **Steps 2–4:** red, implement (AES-256-GCM-SIV is in the lock), green; G-ua, G-oracle, G-wasm.
-- [ ] **Step 5: Mutants** (`ZPL3_TASK=10`): `open-skip-leaf-rebuild` killed by the wrong-leaf row;
+- [ ] **Step 5: Mutants** (`ZPL3_TASK=10`): `box-unsealed` killed by `kept_box_holds_no_clear_entry`;
+  `box-key-not-of-handle` killed by `kept_box_of_another_handle_refused`; `open-skip-leaf-rebuild` killed by the wrong-leaf row;
   `open-returns-rho` killed by `open_returns_no_rho`; `seal-nonce-from-caller` killed by a test that the product seal
   has no randomness input; `memo-aad-without-leaf` killed by the memo row.
 - [ ] **Step 6: Commit** `zether-pool L3 T10: delivery seal and open`.
 
-**Closes:** ZAP-0055's request, KEM and sealing (the signer's side); ZAP-0074 "a received note's `ρ`".
+**Closes:** ZAP-0055's request, KEM and sealing (the signer's side); ZAP-0074 "a received note's `ρ`" with its
+Change of 2026-12-09 (the box).
 
 ### Task 11: Wire forms, the payer's checks and the published-request check (ZAP-0076, ZAP-0054)
 
@@ -720,13 +747,13 @@ layer checks the terms and returns the decoded fields.
 
 ## Part E — the reading calls
 
-### Task 20: The pool's storage-word rows (CLI-UAL-0021; open point 2)
+### Task 20: The pool's storage-word rows (CLI-UAL-0021; controller call 6)
 
 **Files:** Create a test-only writer under `smartcontracts/evm/test/zether/pool/` (as
 `test/zether/ZetherStateVectors.t.sol` writes `smartcontracts/vectors/zether/state.json`) and
 `smartcontracts/vectors/zether-pool/state.json`
 
-**Waits for:** L2 Tasks 19–22, 24, 26; the owner's answer to open point 2. No file under `src/` is edited.
+**Reads:** L2 Tasks 19–22, 24, 26. No file under `src/` is edited.
 
 **Required properties of the rows:** from one fixed history on a BUNDLE and on a COMPACT token (ZAP-0053's recovery
 list: a hidden and a public self-deposit, two partial withdraws, one hidden-amount, a ragequit, a received note, a
@@ -751,13 +778,16 @@ calls take: leaves, deliveries (SSTORE2 code), `poolDeposits`, `poolSpends` with
 the decapsulation with each own family-1 version, the open, the leaf rebuild with `a_k`; per accepted note its
 position, `v`, `label`, `passed`, `k` and its nullifier, the one secret-derived value returned; none on an incoming
 handle, in both modes. `poolImport`: a resend in ZAP-0076's form, the leaf rebuilt and required equal to
-`leaves[leafIndex]` of this pool in the words given, kept sealed, its position and `v` returned; a failure is local:
+`leaves[leafIndex]` of this pool in the words given, kept in Task 10's box (the box given is returned with the entry
+added), its position and `v` returned; a failure is local:
 dropped, nothing returned that depends on the opening.
 
 - [ ] **Step 1: tests:** the received notes of `state.json` found; a record for another UA skipped with no output;
   an incoming handle's scan with no nullifier; a valid, a wrong (amount; position), a spent and a duplicate
   replacement opening (R2-4); the scan and an import of one note merged to one by `(pool, leafIndex)` as far as this
-  layer answers (the same position returned); three sparse versions, a payment to the middle one found.
+  layer answers (the same position returned); three sparse versions, a payment to the middle one found; an import
+  whose box is then handed to a proving call that needs the entry, with the record withheld (the entry is found),
+  and a refused import returning the box unchanged.
 - [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=21`): `scan-nullifier-on-incoming`; `scan-accept-without-leaf-equality`;
   `imp-leaf-unchecked`; `imp-other-pool-accepted`; each killed by its test.
@@ -841,28 +871,61 @@ FN-DSA gate's harness.
 
 **Closes:** ZAP-0076's first paragraph and its wasm32 sentence; S4 at this layer (nothing else of S4 is L3's).
 
-### Task 25: The signer wrappers (ZAP-0076's last paragraph)
+### Task 25: The signer wrappers (ZAP-0076's last paragraph and its Change of 2026-12-09)
 
-**Files:** Modify `clients/{ua-c,ua-cxx,ua-qt,ua-cs,ua-py,ua-go,ua-dart,ua-dart-frb}/`, each beside its Zether calls
+**Files:** Modify `clients/{ua-c,ua-cxx,ua-qt,ua-cs,ua-py,ua-go,ua-dart-frb}/`, each beside its Zether calls
 
-**Waits for:** open point 4 for the wrappers that hold no Zether key code.
+**Required properties:** every one of the seven wrappers offers **every pool call** of ZAP-0076 (the builders and
+digests, the signing calls, the derivations, the delivery's seal and open, the proving calls, the reading calls, the
+view-key calls), with custody and the ABI only and no cryptography of its own
+([CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)); `ua-py`, `ua-go`, `ua-cs` and `ua-qt` reach them
+through `ua-c` (controller call 11). No wrapper answers "no entry point" for a pool list: each reads ZAP-0079's
+typed, derivation and delivery rows and every pool refusal list in its own test, by RFP-0004 and RFP-0005 (every
+row, the count, the exact code through the language's one code table, nothing produced); a secret never crosses a
+binding's codec (the existing rule of `ua-dart-frb`'s own Rust tests); a binding refuses to load a library built
+with `vectors`.
 
-**Required properties:** every wrapper adds the builders, digests and signing calls beside its Zether calls, with
-custody and the ABI only and no cryptography of its own
-([CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)); each reads ZAP-0079's typed, derivation and delivery
-rows in its own test; each reader of a refusal list follows RFP-0004 and RFP-0005 (every row, the count, the exact
-code through the language's one code table, nothing produced); a secret never crosses a binding's codec (the
-existing rule of `ua-dart-frb`'s own Rust tests); a binding refuses to load a library built with `vectors`.
-
-- [ ] **Step 1: tests,** per wrapper: the typed rows' digests; the derivation rows through the wrapper's call path
-  where it has one; the delivery rows; the refusal lists.
+- [ ] **Step 1: tests,** per wrapper: the typed rows' digests; every derivation row and every delivery row through
+  the wrapper's call; one proving and one reading call end to end against an `entries.json` row; every refusal
+  list; `surface_is_full` (the wrapper's pool commands equal the facade's command list, read from Task 24's list,
+  not written by hand).
 - [ ] **Steps 2–4:** red per wrapper (the row reader fails on the missing call), implement, green; G-wrap, one
   wrapper per commit; after the `dotnet` run, `dotnet build-server shutdown`.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=25`), per wrapper: one row's outcome replaced by another valid code in a
-  scratch copy of the list (S6 §6): the wrapper's reader must go red.
-- [ ] **Step 6: Commits** `zether-pool L3 T25: <wrapper> pool builders and rows`.
+  scratch copy of the list (S6 §6): the wrapper's reader must go red; one pool command dropped from the wrapper:
+  `surface_is_full` red.
+- [ ] **Step 6: Commits** `zether-pool L3 T25: <wrapper> pool calls and rows`.
 
-**Closes:** ZAP-0076's wrapper paragraph. The SDK's generated bindings are L6's (ZAP-0086).
+**Closes:** ZAP-0076's wrapper paragraph for seven wrappers. The SDK's generated bindings are L6's (ZAP-0086).
+
+### Task 25b: `ua-dart`: the pool's signing, derivations and delivery in Dart (ZAP-0076's Change of 2026-12-09)
+
+**Files:** Modify `clients/ua-dart/` (its library and tests); no native code is linked
+
+**Required properties:** `ua-dart` implements in Dart, and offers under its pool calls: the builders and both
+digests of every pool struct; the signing calls of ZAP-0074 for the kinds `ua-dart` signs today; every derivation
+of ZAP-0053 and ZAP-0087 (with the Poseidon `hash2` they need, held to L0's rows); ZAP-0054's payment KEM key of
+family 1; the delivery's seal and open and the creator memo (ZAP-0055); the wire forms' length checks. Each is held
+to the same rows as `ua-rs` through a reader of its own (it is cryptography in a wrapper, the owner's exception for
+this wrapper alone, so nothing is taken on trust from another reader): every row of `derivations.json`,
+`delivery.json` and the typed lists, every refusal row with its exact code and nothing produced, each list's count
+asserted. A secret-dependent step keeps the constant-time rules the package already states for its signers; where
+Dart gives none, the residual is written in the package's README, not hidden. The proving and reading calls are
+open point 1.
+
+- [ ] **Step 1: red first.** One reader test per list, written before any implementation and shown failing on the
+  missing call (the failing output kept in the task's record): the typed rows; every derivation row; every seal and
+  open row; the wire forms' malformed rows; the refusal lists.
+- [ ] **Step 2:** implement, one primitive per commit (the hash, the derivations, the KEM, the seal and open, the
+  signing calls), each turning its rows green and no other.
+- [ ] **Step 3:** green; G-wrap's `ua-dart` commands; G-fmt for Dart.
+- [ ] **Step 4: Mutants** (`ZPL3_TASK=25b`, through `scripts/mutant_guard.py`), in the Dart source: one domain tag
+  of a derivation changed; the re-draw of `F_s` dropped; the leaf rebuild of the open skipped; the AEAD's
+  associated data without the leaf; a length check of one wire form widened by one; one typehash's field order
+  swapped; each killed by a named row, and one row's outcome replaced in a scratch copy of a list (the reader red).
+- [ ] **Step 5: Commits** `zether-pool L3 T25b: ua-dart <primitive>`.
+
+**Closes:** ZAP-0076's Change of 2026-12-09 for `ua-dart`.
 
 ### Task 26: Refusal parity over this layer's lists (S6)
 
@@ -870,8 +933,9 @@ existing rule of `ua-dart-frb`'s own Rust tests); a binding refuses to load a li
 
 **Required properties:** every refusal list and mixed list this plan added (`derivations.json`, `delivery.json`,
 `typed.json`'s custody list, `ua/payment_request.json`'s published-request list, `state.json` if it holds one) has
-its line: the file, the list's path, its class, its outcome field and vocabulary, and per signer its reader test or
-"no entry point" (RFP-0008); every boundary row has its twin (RFP-0006).
+its line: the file, the list's path, its class, its outcome field and vocabulary, and per signer its reader test
+(RFP-0008; for a pool list no signer is "no entry point", ZAP-0076's Change of 2026-12-09, but `ua-dart` on the
+lists of calls open point 1 leaves it without); every boundary row has its twin (RFP-0006).
 
 - [ ] **Step 1:** list this plan's lists with their readers from the tree (not from this plan's text).
 - [ ] **Step 2:** S6 §6's rows for one list of each file, through the mutant runner: one outcome replaced (every
@@ -880,7 +944,7 @@ its line: the file, the list's path, its class, its outcome field and vocabulary
 - [ ] **Step 3:** G-refusals; commit `zether-pool L3 T26: refusal parity of the pool lists`.
 
 **Closes:** RFP-0001 … RFP-0006 and RFP-0009 for this layer's lists; RFP-0008's lines. Retrofitting L0's lists
-without an outcome (`proofs.json` `wrongLength`, `pok.json` `negatives`; S6 §5.3) is S6's own round (open point 5).
+without an outcome (`proofs.json` `wrongLength`, `pok.json` `negatives`; S6 §5.3) is S6's own round (controller call 8).
 
 ### Task 27: Component docs and status tags
 
@@ -921,10 +985,10 @@ row; a `docs/decisions/<ID>.md` entry for each rule that moves from the spec int
 
 ## Execution notes
 
-- **Order.** 1 first. Then three lines side by side: Part A (2, 3, 4), Part B (5 → 6 → 7), and, after 5, Part C
+- **Order.** Nothing starts before L2 is merged and reviewed clean (ruling 1). Then 1 first. Then three lines side by side: Part A (2, 3, 4), Part B (5 → 6 → 7), and, after 5, Part C
   (8 → 9 → 10; 11 after 6 and 7; 12 after 9 and 11; 13 after 7; 14 after 8 and 9). Part D: 15 after 1; 16 after 4, 10,
   11, 15; 17 after 16; 18 after 17 and 3; 19 after 13, 14, 16, 18. Part E: 20 after the L2 tasks it names; 21 after
-  10, 14, 20; 22 after 17, 21; 23 after 20. Part F: 24 after 23; 25 after 24; 26 after 25; 27; 28 last.
+  10, 14, 20; 22 after 17, 21; 23 after 20. Part F: 24 after 23; 25 and 25b after 24, side by side; 26 after both; 27; 28 last.
 - **Gate once on the final tree:** the full matrix runs at Task 28 only; each task runs the gates its Step 4 names,
   its mutants and every pin it moves, in its own commit.
 - **No full PQZ gate and no `pqz-gate.yml` run:** nothing under `pqzl`, `pqzh`, `stmt`, `ffi` or the set parameters
@@ -956,49 +1020,31 @@ Named so that no task above grows into it; none of it is built here.
 - From S6 (refusal parity): the readers above L3 (the SDK, the app cores, forge, the node) where they read a refusal
   row, and the script's own build with its retrofit of today's lists.
 
+## Rulings applied (owner 2026-12-09)
+
+The open points this plan listed, as ruled; each is applied in the tasks named. The numbers are the rulings'.
+
+- **Ruling 1, build order (was open point 1).** No early start: no task of this plan starts before L2 is merged
+  and reviewed clean (ZAP-0071 as written). Applied: § Prerequisites, Execution notes.
+- **Ruling 2, where the sealed openings rest (was open point 6).** `ua-rs` returns a sealed box, in the way of
+  `seal_balance_cache`; the caller stores it; no user profile is needed (ZAP-0074's and ZAP-0078's Changes).
+  Applied: Tasks 10, 21.
+- **Ruling 3, the wrappers (was open point 4).** `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and `ua-dart` all get the full
+  pool calls; `ua-dart` implements signing, derivation and delivery in Dart (ZAP-0076's Change). Applied: Task 25,
+  the new Task 25b, Task 26.
+
+Answered by controller calls (grounded in existing rules; the owner may override each): the storage-word rows'
+writer (was open point 2; controller call 6), `clientkeys`' Poseidon `hash2` (was 3; call 7), S6's retrofit (was 5;
+call 8), the beneficiary's display (was 8; call 9), ZAP-0074's citation (was 7; call 10, fixed in the spec).
+
 ## Open points for the owner
 
-Each is a spec point this plan does not decide. Until answered, the task named waits or follows the reading marked
-"planned", which the answer may undo.
-
-1. **ZAP-0071, build order (b): may tasks start before L2 is merged and reviewed clean?** Reading A: no task starts
-   before the merge (the rule as written). Reading B: as the owner ruled for L2 on 2026-12-06 (its Tasks 1–12 before
-   L0's merge, the redo risk accepted), the tasks that read no pending L2 output (§ Prerequisites) start now on a
-   branch from `zether-pool-l2`. The plan lists which tasks could; it assumes neither.
-2. **ZAP-0079 names no generator for the pool's storage-word rows.** CLI-UAL-0021 has the reading calls take raw
-   words at the pinned layout, "compared through the forge state rows"; ZAP-0079 lists the recovery rows (A-6, A-7)
-   and the record packings but no file or generator, and the L2 plan writes none. Reading A (planned, Task 20): a
-   test-only forge writer on the merged L2 tree, as `ZetherStateVectors.t.sol` for the classical facade, written by
-   this plan. Reading B: an L2 output, owed before L2 merges.
-3. **ZAP-0079's first row, "the key chain … from fixed test `ask`, `nk`, `d`, which the derivations row's seed →
-   chain rows reuse".** Reading A (planned, Task 5): `clientkeys`, a named reader of the Poseidon rows, gets a
-   `hash2` and computes the chain of its own derived keys, checked against L0's rows. Reading B: the derivation rows
-   stop at `ask`, `nk`, `d_k` and the chain step is recomputed by `zether-pool-vectors` over them, so `clientkeys`
-   holds no Poseidon.
-4. **ZAP-0076 against S6 §8 point 2: the wrappers without Zether key code.** ZAP-0076 (kept by the owner 2026-12-05
-   through ZAP-0086): every wrapper adds the builders, digests and signing calls and reads the typed, derivation and
-   delivery rows. S6: `ua-py`, `ua-go`, `ua-cs` and `ua-dart` hold no Zether key code, and RFP-0004 gives a signer
-   without the entry point no reader ("no entry point"). Reading A: those four read the typed rows through their own
-   digest code and reach the derivation and delivery rows through `ua-c` (new C entries for the pool commands).
-   Reading B: they read the typed rows only, and their lines for the derivation and delivery lists say "no entry
-   point". `ua-qt` wraps neither facade today: the same question.
-5. **S6 is not built: `scripts/vector_refusals.py` does not exist, and two L0 lists this layer reads carry no
-   outcome** (`zether-pool/proofs.json` `wrongLength`, `pok.json` `negatives`; S6 §5.3). Reading A (planned): this
-   plan's new lists follow RFP-0001 … RFP-0006 from their first commit, their table lines are added when the script
-   exists, and the two L0 lists are S6's round (they move an L0 generator). Reading B: S6's script and the retrofit
-   of the pool's lists are a prerequisite of this plan, or a task of it.
-6. **ZAP-0074 and ZAP-0078, "kept in `ua-rs`'s vault keyed `(pool, leafIndex)`", against CLI-UAL-0027 (`ua-rs` is
-   I/O-free).** Where do the sealed openings rest? Reading A: in the wallet's own vault payload, rewritten through
-   the existing `Vault::reseal_data` and persisted by the caller as it persists the vault. Reading B: as separate
-   sealed items the facade returns for the caller's store and takes back as input, the key staying in the worker.
-   Task 10 fixes the property (sealed, never returned in clear, keyed by position) and waits for the container.
-7. **Wording, ZAP-0074:** "no arkworks type crosses … into the facade's key types (CLI-UAL-0024)". CLI-UAL-0024 in
-   `docs/clients/ua-libraries.md` is the Zether balance hint's rule and says nothing of arkworks types. The plan
-   follows the sentence's content (Task 1, Task 24's closed surface); the reference needs the spec's edit.
-8. **ZAP-0075 and the beneficiary** (CTR-ZTH-0005's Change of 2026-12-08). The hidden deposit's row shows "the
-   amount and the transfer's fee" and, by CLI-SDK-0008, every decoded named field, so the beneficiary is shown as a
-   field. Now that it may be any UA, is a line of its own wanted (who is paid the fee, on which ledger)? Reading A
-   (planned, Task 16): no new line; the field as decoded. Reading B: a named term of the display check.
+1. **`ua-dart` and the proving and reading calls.** Ruling 3 gives every wrapper "the full pool calls" and names,
+   for `ua-dart`, signing, derivation and delivery in Dart. The proving calls (PLONK over BLS12-381, the Σ links)
+   and the reading calls that need them are not named. Reading A: `ua-dart` proves in Dart too (a second prover
+   implementation, held to `entries.json`). Reading B: `ua-dart` offers the three named groups and the scan's
+   open, and its line for the proof lists says "no entry point"; an app that proves uses `ua-dart-frb`. Task 25b
+   builds the named groups and waits for this on the rest.
 
 ## Appendix — rule → task
 
@@ -1015,12 +1061,12 @@ Each is a spec point this plan does not decide. Until answered, the task named w
 | ZAP-0074 reading calls | 3, 21, 22, 23 | |
 | ZAP-0075 | 14, 16, 18, 19 | the withdraw confirmation: L4 |
 | ZAP-0076 surface, wire forms, tree calls, tests | 2, 4, 9, 11, 24 | |
-| ZAP-0076 wasm32, wrappers | 24, 25 | |
+| ZAP-0076 wasm32, wrappers | 24, 25, 25b | `ua-dart`'s proving and reading calls: open point 1 |
 | ZAP-0054 (signer's side) | 5, 9, 11 | the registry: Part S, in `dev`; the wallet rule: L4 |
 | ZAP-0055 (signer's side) | 6, 10, 11 | the contract's checks: L2 Task 15 |
 | ZAP-0079 (this layer's rows) | 5, 6, 7, 20 | L0's and L2's rows are read, not regenerated |
 | ZAP-0028 G2, G6 at this layer | 14, 18 | |
 | CTR-ZTH-0005's Change of 2026-12-08 | 16, 19 | no kind check on the beneficiary |
-| S6 RFP-0001 … RFP-0009 | every task's rows; 25, 26 | the script and the retrofit: S6's round |
+| S6 RFP-0001 … RFP-0009 | every task's rows; 25, 25b, 26 | the script and the retrofit: S6's round |
 | S4 BCF-0001 | 24 | the rest: L4 and above |
 | S3 | — | L4 |
