@@ -13,6 +13,13 @@
 //!   self-test hash for `06 00000000`, the pool self-test digest for `0f 00000000` (and for no other input; pqz-pool
 //!   L1 Task 25; op 15 since the owner's numbering of 2026-12-08, op 13 before), `…00` for everything else (a
 //!   modified input that verifies is a wrong accept or a malleable encoding);
+//! - op 13 (`OP_POOL_MERKLE_HASH`, the Merkle hash plan's Task 7, PQP-0111): the expected answer is computed here from
+//!   the reference compression (`pqzh_ligero::pool::hash::compress`, never the op's optimised one) and the tree rules,
+//!   feature `pool` (build.sh sets it at a set with PQZH; without it every op 13 input is a refusal). Target
+//!   `pool_merkle` (the counted entry, a 2,048-byte buffer): `PQZ_FFI_OK` with the 64-, 128- or 2,048-byte result, or
+//!   the 32-byte zero word for a refusal, the rest of the buffer untouched; above `MAX_INPUT` the revert. Target
+//!   `precompile` (32 bytes): a valid op 13 input is `PQZ_FFI_CAPACITY` with nothing written (the sentinel stays), a
+//!   refusal the zero word;
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
 //!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 341 MiB (the
@@ -73,6 +80,11 @@ static PQZL_INPUTS: AtomicU64 = AtomicU64::new(0);
 /// differentials on op 7
 static MULTI: AtomicU64 = AtomicU64::new(0);
 static MULTI_DIFFS: AtomicU64 = AtomicU64::new(0);
+/// op 13 (module doc): valid results by kind (`APPEND` 128 bytes, `APPEND` 64 bytes, `PATH`), refusals, and the
+/// generic target's capacity answers
+static MERKLE_OK: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static MERKLE_REFUSED: AtomicU64 = AtomicU64::new(0);
+static MERKLE_CAPACITY: AtomicU64 = AtomicU64::new(0);
 
 fn die(msg: &str) -> ! {
     eprintln!(
@@ -205,6 +217,22 @@ fn check(inp: &[u8], a: (i32, Word), b: (i32, Word)) -> bool {
         ));
     }
     let over = inp.len() > MAX_INPUT;
+    // op 13 in a 32-byte buffer (targets/precompile.c prefills 0xEE): a valid input's result does not fit
+    if !over && inp.first() == Some(&13) {
+        if let Some(r) = merkle_ref(inp) {
+            if a != (PQZ_FFI_CAPACITY, [0xEE; 32]) {
+                die(&format!(
+                    "op 13: a {}-byte result in 32 bytes answered status {} with {} (capacity, nothing written, expected)",
+                    r.len(),
+                    a.0,
+                    hex(&a.1)
+                ));
+            }
+            MERKLE_CAPACITY.fetch_add(1, Relaxed);
+            return false;
+        }
+        MERKLE_REFUSED.fetch_add(1, Relaxed);
+    }
     match a.0 {
         PQZ_FFI_REVERT if over && a.1 == INVALID => return false,
         PQZ_FFI_OK if !over => {}
@@ -279,7 +307,8 @@ extern "C" fn summary() {
     let diff = ", PQZL core: Rust";
     eprintln!(
         "pqz-fuzz summary ({}): {} inputs checked, {} decoded ({} op 7), {} valid (= unmodified honest; mutate skips those), \
-         {} differential SV = generic ({} op 7), {} PQZL proof re-encodings equal{diff}",
+         {} differential SV = generic ({} op 7), {} PQZL proof re-encodings equal; op 13: {} APPEND (128 B), {} APPEND \
+         (64 B), {} PATH results, {} refusals, {} capacity answers{diff}",
         TARGET.get().map_or("?", |s| s.as_str()),
         INPUTS.load(Relaxed),
         DECODED.load(Relaxed),
@@ -288,6 +317,11 @@ extern "C" fn summary() {
         DIFFS.load(Relaxed),
         MULTI_DIFFS.load(Relaxed),
         CANON.load(Relaxed),
+        MERKLE_OK[0].load(Relaxed),
+        MERKLE_OK[1].load(Relaxed),
+        MERKLE_OK[2].load(Relaxed),
+        MERKLE_REFUSED.load(Relaxed),
+        MERKLE_CAPACITY.load(Relaxed),
     );
 }
 
@@ -717,6 +751,145 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
     arena_check();
 }
 
+/// op 13's expected answer (module doc; PQP-0054): `Some(result)` or `None`, a refusal. From the reference compression
+/// and the tree rules alone: header `13 ‖ hashMatrix ‖ mode ‖ 25 zero bytes ‖ be4(index)`, digests of 8 `be8` words each
+/// `< q`; `APPEND` (mode 0): the leaf, then the node of each set bit of `index` ascending, `z_i` at each zero bit; the
+/// root, then the running node before the step at the lowest zero bit (none at `2^32 − 1`); `PATH` (mode 1): the leaf
+/// and 32 siblings, the 32 running nodes
+#[cfg(feature = "pool")]
+fn merkle_ref(inp: &[u8]) -> Option<Vec<u8>> {
+    use pqzh_ligero::fq::{Fq, Q};
+    use pqzh_ligero::pool::hash::{compress, zeros, PoolMatrix, D8, DEPTH};
+    static Z: OnceLock<[[D8; DEPTH + 1]; 2]> = OnceLock::new();
+    if inp.len() < 32 || inp[0] != 13 || inp[3..28].iter().any(|&b| b != 0) {
+        return None;
+    }
+    let (mi, m) = match inp[1] {
+        0 => (0, PoolMatrix::Mds),
+        1 => (1, PoolMatrix::P2),
+        _ => return None,
+    };
+    let idx = u32::from_be_bytes(inp[28..32].try_into().unwrap());
+    let nodes = match inp[2] {
+        0 => idx.count_ones() as usize,
+        1 => DEPTH,
+        _ => return None,
+    };
+    if inp.len() != 32 + 64 * (1 + nodes) {
+        return None;
+    }
+    let mut d = Vec::with_capacity(1 + nodes);
+    for c in inp[32..].chunks(64) {
+        let mut x = [Fq(0); 8];
+        for (i, w) in c.chunks(8).enumerate() {
+            let v = u64::from_be_bytes(w.try_into().unwrap());
+            if v >= Q {
+                return None;
+            }
+            x[i] = Fq(v);
+        }
+        d.push(x);
+    }
+    let z = &Z.get_or_init(|| [zeros(PoolMatrix::Mds), zeros(PoolMatrix::P2)])[mi];
+    let enc = |x: &D8| -> Vec<u8> { x.iter().flat_map(|w| w.0.to_be_bytes()).collect() };
+    let mut cur = d[0];
+    if inp[2] == 0 {
+        let low = (!idx).trailing_zeros() as usize;
+        let (mut used, mut node) = (1, None);
+        for (i, zi) in z.iter().enumerate().take(DEPTH) {
+            if i == low {
+                node = Some(cur);
+            }
+            cur = if (idx >> i) & 1 == 1 {
+                used += 1;
+                compress(m, &d[used - 1], &cur)
+            } else {
+                compress(m, &cur, zi)
+            };
+        }
+        Some([enc(&cur), node.map_or(Vec::new(), |n| enc(&n))].concat())
+    } else {
+        let mut out = Vec::with_capacity(64 * DEPTH);
+        for (i, s) in d[1..].iter().enumerate() {
+            cur = if (idx >> i) & 1 == 1 {
+                compress(m, s, &cur)
+            } else {
+                compress(m, &cur, s)
+            };
+            out.extend(enc(&cur));
+        }
+        Some(out)
+    }
+}
+
+/// At a set without PQZH (feature `pool` off): every op 13 input is refused (controller call 6)
+#[cfg(not(feature = "pool"))]
+fn merkle_ref(_inp: &[u8]) -> Option<Vec<u8>> {
+    None
+}
+
+/// `pool_merkle` target (`targets/pool_merkle.c`): the counted entry twice on `13 ‖ data`, each into a `cap`-byte buffer
+/// prefilled with 0xA5. Oracle (module doc): both calls the same status, count and bytes; above `MAX_INPUT` the revert
+/// (the zero word, count 32); else `PQZ_FFI_OK` with [`merkle_ref`]'s result, or the zero word, count 32, for a refusal;
+/// the buffer past the count untouched.
+///
+/// # Safety
+/// `data` points to `len` bytes, `out1` / `out2` to `cap` bytes each.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn pqz_fuzz_merkle(
+    data: *const u8,
+    len: usize,
+    rc1: i32,
+    out1: *const u8,
+    n1: usize,
+    rc2: i32,
+    out2: *const u8,
+    n2: usize,
+    cap: usize,
+) {
+    INPUTS.fetch_add(1, Relaxed);
+    let inp = std::slice::from_raw_parts(data, len);
+    let (o1, o2) = (
+        std::slice::from_raw_parts(out1, cap),
+        std::slice::from_raw_parts(out2, cap),
+    );
+    if (rc1, n1) != (rc2, n2) || n1 > cap || o1 != o2 {
+        die(&format!(
+            "op 13 not deterministic: status {rc1} / {rc2}, count {n1} / {n2} ({} B)",
+            len
+        ));
+    }
+    if o1[n1..].iter().any(|&b| b != 0xA5) {
+        die(&format!("op 13: bytes written past the count {n1}"));
+    }
+    let got = &o1[..n1];
+    if len > MAX_INPUT {
+        if (rc1, got) != (PQZ_FFI_REVERT, &INVALID[..]) {
+            die(&format!("op 13 above MAX_INPUT: status {rc1}, count {n1}"));
+        }
+        return;
+    }
+    let want = merkle_ref(inp);
+    let w = want.as_deref().unwrap_or(&INVALID[..]);
+    if rc1 != PQZ_FFI_OK || got != w {
+        die(&format!(
+            "op 13: status {rc1}, {n1} bytes {}..., expected status 0, {} bytes {}... ({} B input)",
+            hex(&got[..got.len().min(16)]),
+            w.len(),
+            hex(&w[..w.len().min(16)]),
+            len
+        ));
+    }
+    match want.as_ref().map(|r| r.len()) {
+        Some(128) => MERKLE_OK[0].fetch_add(1, Relaxed),
+        Some(64) => MERKLE_OK[1].fetch_add(1, Relaxed),
+        Some(_) => MERKLE_OK[2].fetch_add(1, Relaxed),
+        None => MERKLE_REFUSED.fetch_add(1, Relaxed),
+    };
+    VALIDS.fetch_add(want.is_some() as u64, Relaxed);
+}
+
 /// pqz-pool L1 Task 25: the oracle's expectation on op 15 (the pool self-test; op 13 until the owner's numbering of
 /// 2026-12-08) is the digest for exactly `0f 00000000` and nothing wider, and `…00` for the old probe `0d 00000000`; a
 /// wrong digest there is still a finding (`check` dies when the answer differs from `expect`)
@@ -753,5 +926,45 @@ mod tests {
             assert_eq!(expect(x), INVALID, "{x:?}");
         }
         assert_eq!(expect(&[6, 0, 0, 0, 0]), [6; 32]);
+    }
+
+    /// the Merkle hash plan's Task 7: the oracle's reference answer is every row of the set's merkle-op.json (a 32-byte
+    /// row a refusal, `None`); feature `pool`, a set with PQZH (`PQZ_SET` names it, n2304-kmax4096 by default)
+    #[cfg(feature = "pool")]
+    #[test]
+    fn merkle_ref_reproduces_the_rows() {
+        let set = std::env::var("PQZ_SET").unwrap_or_else(|_| "n2304-kmax4096".into());
+        let p = format!(
+            "{}/../../smartcontracts/vectors/pqz-pool/{set}/merkle-op.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+        let unhex = |h: &str| -> Vec<u8> {
+            (2..h.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+                .collect()
+        };
+        let field = |line: &str, k: &str| -> Option<String> {
+            let at = line.find(&format!("\"{k}\":\""))? + k.len() + 4;
+            Some(line[at..at + line[at..].find('"')?].to_string())
+        };
+        let (mut rows, mut valid) = (0, 0);
+        for line in text.lines().filter(|l| l.contains("\"input\":\"0x0d")) {
+            let (Some(i), Some(o)) = (field(line, "input"), field(line, "output")) else {
+                continue;
+            };
+            let (i, o) = (unhex(&i), unhex(&o));
+            let want = if o.len() == 32 { None } else { Some(o) };
+            valid += want.is_some() as usize;
+            assert_eq!(
+                merkle_ref(&i),
+                want,
+                "{}",
+                field(line, "name").unwrap_or_default()
+            );
+            rows += 1;
+        }
+        assert!(rows > 2000 && valid > 2000, "{rows} rows, {valid} valid");
     }
 }

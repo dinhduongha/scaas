@@ -111,8 +111,11 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
     is never built;
   - the op 7 disclosures of both ids (R0 review fix: `statement_transfer_multi.json` `disclosures`);
   - at `n2048-kmax1024` only, the files of `regress/valid/`.
-- **The `precompile` seeds:** those inputs, plus `06 00000000`, `0d 00000000` and every row of the set's `negative.json` `rows`. No
-  split transfer (`PQZL_SPLIT_ID`, which the precompile never serves).
+- **The `precompile` seeds:** those inputs, plus `06 00000000`, `0f 00000000`, every row of the set's `negative.json`
+  `rows` and one valid op 13 input whole (`merkle-000`, below). No split transfer (`PQZL_SPLIT_ID`, which the
+  precompile never serves). The target's 32-byte buffers are prefilled with a non-zero sentinel: a valid op 13 input
+  (its result is 64, 128 or 2,048 bytes) must answer `PQZ_FFI_CAPACITY` with nothing written, a malformed one the zero
+  word.
 - **Target `offchain`** (three-key spec K3-0004; UNAUDITED): raw bytes into `pqz_offchain::verify_offchain` (the off-chain
   verifier's entry, `ffi/offchain`) twice; oracle: no panic, no node fault, the same result twice, `true` exactly for
   the honest inputs above or an honest split input. Its honest split inputs: `<build>/honest_split.bin`, the set's
@@ -132,6 +135,20 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   four-zero-byte seed once at a set with a pool (`pool_op15_seed_digest`): the callback reports what it saw through
   `PQZ_FUZZ_OBSERVE`, and the runner requires the input `0f00000000`, both statuses `PQZ_FFI_OK` and both words equal
   to `selftest.json`'s non-zero digest; no observation fails.
+- **Target `pool_merkle`** (the Merkle hash plan's Task 7, PQP-0054 / PQP-0111; UNAUDITED): op 13
+  `OP_POOL_MERKLE_HASH`. `targets/pool_merkle.c` feeds `u8(13) ‖ data` into the counted entry `pqz_precompile_bytes`
+  twice, each time with a 2,048-byte buffer prefilled with a sentinel. Oracle (`pqz_fuzz_merkle`, `merkle_ref`): both
+  calls give the same status, count and bytes, and nothing is written past the count. Within `MAX_INPUT` the answer is
+  `PQZ_FFI_OK` with either the result `merkle_ref` computes from the **reference** compression
+  (`pqzh_ligero::pool::hash::compress`, the empty subtrees `zeros`) and the tree rules, or the 32-byte zero word for a
+  refusal; above `MAX_INPUT` it is the revert. Feature `pool` (`build.sh` sets it at every set with `pqzh = true`;
+  without it every op 13 input is a refusal); test `merkle_ref_reproduces_the_rows` (every row of `merkle-op.json`).
+  The summary line counts `APPEND` (128 B), `APPEND` (64 B) and `PATH` results and refusals. Seeds: every row of
+  `smartcontracts/vectors/pqz-pool/<set>/merkle-op.json` without its op byte (2,202 at `n2304-kmax4096`); at a set
+  without the file (`n2816-kmax65536`), the fixed input `0x0d` then 95 zero bytes (here its 95-byte suffix), answered
+  `PQZ_FFI_OK` with the zero word. `seeds.py` then reads both targets' op 13 seeds back from disk and fails the run if
+  they differ from the file (a multiset, each row as often as the file holds it; the generic seed must be a non-refusal
+  row). `run.sh pool_merkle <seconds>`.
 
 `regress/valid/` holds valid inputs from outside the vectors, which the oracle must know as honest. Today it holds one
 file, `fixture-disclose-receiver-rnd33`:

@@ -22,6 +22,11 @@ it): the op's positives, its forced.json rows and every negatives.json row whose
 inputBytes and inputSha3 checked) has that op byte; pool_op15 (the pool self-test, op 13 until the owner's numbering of
 2026-12-08): the exact input `00000000` and two neighbours, at every set; seeds/offchain/pool-*: every one of those
 pool inputs; seeds/precompile/pool-*: the rows whose op byte is none of those keys (L0+L1 review cx L-11).
+
+Op 13 (the Merkle hash plan's Task 7): <out>/seeds/pool_merkle/, every row of the set's merkle-op.json without its op
+byte; seeds/precompile/merkle-000, the first row whose answer is a result (status 0; 64, 128 or 2,048 bytes), whole. At
+a set without merkle-op.json (no pool): the one fixed input 0x0d then 95 zero bytes (the dedicated target's seed its
+95-byte suffix). check_seeds then reads both back from disk and fails the run on any difference.
 """
 
 import hashlib
@@ -202,3 +207,61 @@ print(
     f"seeds.py: {len(split)} honest split inputs -> honest_split.bin; {len(honest) + len(split) + len(sneg)} offchain seeds "
     f"({len(sneg)} negative.json split_rows)"
 )
+
+
+# op 13, OP_POOL_MERKLE_HASH (the Merkle hash plan's Task 7, PQP-0111). The check reads the written seeds back from disk
+# and compares them with merkle-op.json on its own: seeds/pool_merkle/ holds every row's input without the op byte, as a
+# multiset; the generic target's one op 13 seed (seeds/precompile/merkle-*) is a row's whole input whose recorded status
+# is PQZ_FFI_OK (0) and whose output is 64, 128 or 2,048 bytes (never a 32-byte refusal). A set without merkle-op.json
+# (no pool, controller call 6): the one fixed input, index-zero MDS APPEND, 0x0d then 95 zero bytes (the dedicated target
+# takes the 95-byte suffix, the generic one all 96).
+MERKLE_FIXED = bytes([13]) + bytes(95)
+
+
+def merkle_rows():
+    return pool_json("merkle-op.json")["rows"] if os.path.exists(os.path.join(PD, "merkle-op.json")) else None
+
+
+def check_seeds(out):
+    bad = []
+    rows = merkle_rows()
+
+    def files(t, prefix):
+        d = os.path.join(out, "seeds", t)
+        names = sorted(f for f in os.listdir(d) if f.startswith(prefix)) if os.path.isdir(d) else []
+        return [open(os.path.join(d, f), "rb").read() for f in names]
+
+    ded, gen = files("pool_merkle", ""), files("precompile", "merkle-")
+    if rows is None:
+        want, allowed = [MERKLE_FIXED[1:]], {MERKLE_FIXED}
+    else:
+        want = [h0(r["input"])[1:] for r in rows]
+        allowed = {h0(r["input"]) for r in rows if r["status"] == 0 and len(h0(r["output"])) in (64, 128, 2048)}
+    if sorted(ded) != sorted(want):
+        bad.append(f"seeds/pool_merkle/: {len(ded)} inputs, not merkle-op.json's {len(want)} rows without the op byte")
+    if len(gen) != 1 or gen[0] not in allowed:
+        bad.append(f"seeds/precompile/merkle-*: {len(gen)} inputs, not one valid op 13 row's whole input")
+    if bad:
+        sys.exit("seeds.py check: " + "; ".join(bad))
+    print(f"seeds.py check: op 13 seeds ok ({len(ded)} pool_merkle, 1 precompile)")
+
+
+def write_merkle_seeds(out):
+    rows = merkle_rows()
+    if rows is None:
+        ded, gen = [MERKLE_FIXED[1:]], MERKLE_FIXED
+    else:
+        ded = [h0(r["input"])[1:] for r in rows]
+        # the first row with a non-refusal result, whole (op byte included)
+        gen = next(h0(r["input"]) for r in rows if r["status"] == 0 and len(h0(r["output"])) in (64, 128, 2048))
+    d = os.path.join(out, "seeds", "pool_merkle")
+    os.makedirs(d, exist_ok=True)
+    for i, b in enumerate(ded):
+        with open(os.path.join(d, f"vec-{i:04}"), "wb") as f:
+            f.write(b)
+    with open(os.path.join(out, "seeds", "precompile", "merkle-000"), "wb") as f:
+        f.write(gen)
+
+
+write_merkle_seeds(out)
+check_seeds(out)

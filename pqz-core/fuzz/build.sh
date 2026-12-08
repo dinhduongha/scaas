@@ -23,6 +23,8 @@ esac
 # PQZ_SET: the parameter set (default n2304-kmax4096, pqz-ffi's; run.sh / seeds.py take the same variable)
 export PQZ_SET=${PQZ_SET:-n2304-kmax4096}
 [ "$PQZ_SET" = n2304-kmax4096 ] || F="$F --no-default-features --features set-$PQZ_SET"
+# op 13's reference oracle (src/lib.rs, the Merkle hash plan's Task 7) at every set with PQZH
+grep -q '^pqzh = true' "../params/sets/$PQZ_SET/set.toml" && F="$F --features pool"
 mkdir -p "$B"
 export CC=clang-18 CARGO_TARGET_DIR="$B/target$S"
 export RUSTFLAGS="-C passes=sancov-module -C llvm-args=-sanitizer-coverage-level=4 \
@@ -30,7 +32,7 @@ export RUSTFLAGS="-C passes=sancov-module -C llvm-args=-sanitizer-coverage-level
 -C llvm-args=-sanitizer-coverage-trace-compares"
 cargo build --release --offline --target $TRIPLE $F
 LIB=$CARGO_TARGET_DIR/$TRIPLE/release/libpqz_fuzz.a
-for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15; do
+for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle; do
     clang-18 -g -O1 -fsanitize=fuzzer,address,undefined -o "$B/$t$S" "targets/$t.c" "$LIB" -lpthread -ldl -lm -lrt -lgcc_s
 done
-ls -l "$B/precompile$S" "$B/mutate$S" "$B/codec$S" "$B/offchain$S" "$B/pool_op"*"$S"
+ls -l "$B/precompile$S" "$B/mutate$S" "$B/codec$S" "$B/offchain$S" "$B/pool_op"*"$S" "$B/pool_merkle$S"

@@ -129,6 +129,7 @@ version = "0.1.0"
 dependencies = [
  "pqz-ffi",
  "pqz-offchain",
+ "pqzh-ligero",
 ]
 
 [[package]]
