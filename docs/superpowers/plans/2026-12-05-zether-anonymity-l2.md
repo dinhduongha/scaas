@@ -1314,41 +1314,43 @@ of Task 32 are made after it. No statement, transcript, relation or typed struct
 `proofSystemId` changes, and no client changes.
 
 **Files:** Modify `src/zether/ZetherLib.sol` (the inner fee: the check that the beneficiary is registered as
-`zether-bls12381` leaves, with the comment that belonged to the confidential credit of before plan 5h); Test
-`test/zether/ZetherFeeBeneficiary.t.sol` (name free); every existing test that pins `AccountNotRegistered` for a
-beneficiary states the new behaviour in the same commit.
+`zether-bls12381` leaves, with the comment that belonged to the confidential credit of before plan 5h) and
+`src/zether/ZetherLayer.sol` (the beneficiary under the unshield's existing recipient check, CTR-ZTH-0051; no new
+check and no new error); Test `test/zether/ZetherFeeBeneficiary.t.sol` (name free); every existing test that pins
+`AccountNotRegistered` for a beneficiary states the new behaviour in the same commit.
 
-**Required properties** (on every transfer format that names a beneficiary: single, multi, and the hidden deposit
-where Task 18 is built):
-- A beneficiary that is the native id of an address receives exactly `fee · shieldScale` on its public balance,
-  from `SHIELD_POOL`; so does a derived UA of another kind, on the UA ledger (`UATransfer`). `totalShielded` falls by
-  `fee`, and `balanceOf(SHIELD_POOL) == totalShielded · shieldScale` holds after the call.
-- A registered Zether UA is paid as before (the positive control; its figures do not move except by gas).
-- A zero beneficiary pays nothing: no move out of `SHIELD_POOL`, `totalShielded` unchanged by a fee, and the sender's
-  debit is `v` alone.
-- The fee is no registration: after a fee to a native id or to an unregistered id, the registry holds no new record.
-- The ledger's own refusals are unchanged and are not this task's to add to: the test states what the ledger does
-  today for a beneficiary equal to the token itself, to `UA_POOL` and to `SHIELD_POOL`. **Stop rule:** a beneficiary
-  for which the pool invariant above does not hold after the call (the candidate is `SHIELD_POOL` itself: debited from
-  `totalShielded`, paid from the pool to the pool) goes to the owner with the case; no refusal is added on the
-  controller's own call.
+**Required properties** (on every entry that names a beneficiary: the transfer formats, the unshields, and the hidden
+deposit where Task 18 is built):
+- **Paid:** a beneficiary that is the native id of an address receives exactly `fee · shieldScale` on its public
+  balance, from `SHIELD_POOL`; so does a registered SIGNING derived UA of another kind, on the UA ledger
+  (`UATransfer`). A registered Zether UA is paid as before (the positive control). `totalShielded` falls by `fee`, and
+  `balanceOf(SHIELD_POOL) == totalShielded · shieldScale` holds after the call.
+- **Refused, with the error an unshield to the same recipient gives** (each test runs that unshield beside it and
+  compares the error): `SHIELD_POOL` (`ShieldPoolNotPayable`), `UA_POOL` (`UAPoolNotPayable`), the token itself, a
+  derived UA that is not registered. A refused call changes no state.
+- **Zero** pays nothing: no move out of `SHIELD_POOL`, `totalShielded` unchanged by a fee, the sender's debit is `v`
+  alone.
+- The fee is no registration: after a fee to a native id the registry holds no new record.
 
 - [ ] **Step 1: tests** of the properties above, each negative beside its positive control.
-- [ ] **Step 2: red:** the native-id test fails with `AccountNotRegistered(beneficiary)`; the zero-beneficiary and
-  registered-UA tests pass before and after.
-- [ ] **Step 3:** drop the check. `_requireRegistered` stays for the sender and the receivers.
+- [ ] **Step 2: red:** the native-id and SIGNING-UA tests fail with `AccountNotRegistered(beneficiary)`; the
+  `SHIELD_POOL` and `UA_POOL` tests fail on the error name (`AccountNotRegistered` in place of the unshield's); the
+  zero-beneficiary and registered-Zether-UA tests pass before and after.
+- [ ] **Step 3:** drop the zether-kind check; put the beneficiary under the unshield's recipient check.
+  `_requireRegistered` stays for the sender and the receivers.
 - [ ] **Step 4:** G-default (the code every Zether token reaches: every forge directory at the default set, one
   directory per call, then `script/pqz/at-set.sh others sensitive` and `others modules`), G-size, G-docs. Every gas
   pin and size row that moves, old → new, in the commit body, at each set where it moves; `ZetherLib`'s `LinkClosure`
-  pin with them.
-- [ ] **Step 5: Mutant** (`ZPL2_TASK=35`): `fee-beneficiary-registered-check-restored` (the check put back) killed by
-  the native-id test with `AccountNotRegistered`; `fee-zero-beneficiary-pays` (the zero branch returns the fee) killed
-  by the zero-beneficiary test.
+  pin with them. A face or module over its line: stop for the owner with the numbers (controller call 10).
+- [ ] **Step 5: Mutants** (`ZPL2_TASK=35`): `fee-beneficiary-zether-check-restored` (the zether-kind check put back)
+  killed by the native-id test with `AccountNotRegistered`; `fee-beneficiary-payee-check-dropped` (the recipient
+  check removed) killed by the `SHIELD_POOL` test (no revert; the pool invariant fails) and by the unregistered
+  derived UA test; `fee-zero-beneficiary-pays` (the zero branch returns the fee) killed by the zero-beneficiary test.
 - [ ] **Step 6: Commit** `zether-pool L2 T35: the inner fee's beneficiary takes any UA`; then `docs/contracts/zether.md`
   (CTR-ZTH-0005's Change and §7's fee paragraph) and `docs/decisions/CTR-ZTH-0005.md` say BUILT with the commit, and
   ZAP-0016's note loses its "until then".
 
-**Closes:** CTR-ZTH-0005's Change of 2026-12-08 (owner).
+**Closes:** CTR-ZTH-0005's Change of 2026-12-08 (owner; the recipient rule: controller call).
 
 ---
 

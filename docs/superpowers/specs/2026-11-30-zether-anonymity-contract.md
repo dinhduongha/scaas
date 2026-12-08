@@ -381,8 +381,8 @@ on the same `cCp`.
 
 <a id="ZAP-0016"></a>**ZAP-0016 — Effects.** The transfer's effects with the sink in place of `pending_t`: `acc_f` debited (the
 credit `(C_out, D_out)` kept in `R` only), `sendCounter_f++`, the record `R` (and memo) stored under `entryRef`, the inner fee to
-`t.beneficiaryUA` (the relayer's pay, CTR-ZTH-0005; any non-zero UA, a native id included, by that rule's Change of
-2026-12-08, which the L2 plan's Task 35 builds: until then a registered Zether UA); the deposit record (ZAP-0010, source hidden); `leaf` inserted;
+`t.beneficiaryUA` (the relayer's pay, CTR-ZTH-0005; a native id or a registered SIGNING derived UA, under an unshield's recipient rule, by that
+rule's Change of 2026-12-08, which the L2 plan's Task 35 builds: until then a registered Zether UA); the deposit record (ZAP-0010, source hidden); `leaf` inserted;
 `depositLabels` appended; under `CHAIN_DERIVED` the association leaf inserted (admission, ZAP-0045); the delivery record if any;
 event `PoolDeposited(label, depositor, leafIndex, source, entryRef)`. One transfer credit makes exactly one leaf, in the
 same transaction (review F-4): no entry names a past sink credit.

@@ -915,14 +915,17 @@ subtracted homomorphically `C_acc − [fee]G` and paid, since plan 5h, from `SHI
 combinations serve different cases: inner only (a relayer that holds a confidential account), outer only (a relayer
 paid in the public balance), or a direct call with neither.
 
-**Change (owner 2026-12-08; SPECIFIED, built by the Zether pool L2 plan's Task 35).** The beneficiary of the inner fee is
-**any non-zero UA, the native id of an address included**. The fee has been a payment from `SHIELD_POOL` to a public
-UA-ledger balance since plan 5h, and the public side of a Zether token may be any UA
-([CTR-ZTH-0051](#CTR-ZTH-0051)); the check that the beneficiary is registered as `zether-bls12381`
-(`AccountNotRegistered`) guarded the confidential credit of before 5h, which no longer exists, and leaves. Nothing
-else moves: a zero beneficiary pays no fee, `fee` stays `confidentialFee()` and public in the statement, the
-relation, the statement bytes and the `proofSystemId`s are unchanged. Until Task 35 is built the code still refuses a
-beneficiary that is not a registered Zether UA.
+**Change (owner 2026-12-08; SPECIFIED, built by the Zether pool L2 plan's Task 35).** The beneficiary of the inner fee
+takes **any UA, the native id of an address included**, under the recipient rule of an unshield
+([CTR-ZTH-0051](#CTR-ZTH-0051); controller call 2026-12-08, the owner may override: the existing rule, no new one). A
+zero beneficiary pays no fee. A padded address that is neither pool, or a registered SIGNING derived UA, is paid
+`fee · shieldScale` from `SHIELD_POOL` on its public balance; a registered Zether UA is such a UA, so it is paid as
+before. Anything else is refused with the unshield's own errors: `SHIELD_POOL` `ShieldPoolNotPayable`, `UA_POOL`
+`UAPoolNotPayable`, the token itself by the move, a derived UA that is not a registered SIGNING UA by the ledger's
+one receiver rule. The check that the beneficiary is registered as `zether-bls12381` (`AccountNotRegistered`)
+guarded the confidential credit of before plan 5h, which no longer exists, and leaves. Nothing else moves: `fee`
+stays `confidentialFee()` and public in the statement; the relation, the statement bytes and the `proofSystemId`s
+are unchanged. Until Task 35 is built the code still refuses a beneficiary that is not a registered Zether UA.
 
 <a id="fixed-fee"></a>
 <a id="CTR-ZTH-0007"></a>**CTR-ZTH-0007** — **Fees are flexible for public tokens and fixed for confidential ones** (owner).
