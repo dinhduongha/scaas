@@ -95,7 +95,7 @@ flowchart BT
 | L2 contract: other families | [ZAP-0072](2026-11-30-zether-anonymity-contract.md#ZAP-0072) | ZAP-0072 | PLANNED: Soroban with `zether-soroban`; the other families not surveyed yet, each aims at classical Zether and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-0053, ZAP-0074 … ZAP-0076, ZAP-0087 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md) | §12 part, §13 part, §22: ZAP-0052, ZAP-0056, ZAP-0059, ZAP-0060, ZAP-0077, ZAP-0078 | SPECIFIED | L3, L2 (views), node | L3 merged | not reviewed |
-| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096 … ZAP-0104 | SPECIFIED (2026-12-08); the carried request's bytes PLANNED | L4 | L4 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-0082, ZAP-0086 | FRAME | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-0083 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | [node](2026-12-08-zether-anonymity-node.md) (ZAP-0088 … ZAP-0095, 2026-12-08); §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement and in the node's rules ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); ZAP-0058 PLANNED | L2 | its own round | not reviewed |
