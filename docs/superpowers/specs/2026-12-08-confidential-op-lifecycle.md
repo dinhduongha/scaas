@@ -3,7 +3,8 @@
 2026-12-08. Each section and rule names its status: **BUILT** where code and tests exist on `dev` at `ff4fe85ce`
 (checked by path and test name; no test was run to write this page), else **SPECIFIED**. Everything cryptographic is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S3 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); not reviewed. Zether ≠ PQZ: every row says which one it is about.
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed once by Fable (2026-12-08); revision 2 is not
+reviewed again. Zether ≠ PQZ: every row says which one it is about.
 
 **Layer.** L4, the SDK (`clients/scaas-sdk`, through `clients/scaas-rpc` and the `ua-rs` facades).
 
@@ -42,6 +43,16 @@ the core L0 audit found about ten P2 faults in the transitions between those rul
 [7 Tests that can fail](#7-tests-that-can-fail) · [8 Out of scope](#8-out-of-scope) ·
 [9 Open, for the owner](#9-open-for-the-owner)
 
+**Revision 2 (2026-12-08).** After the Fable review of S3 to S6 and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: B-2 (OPL-0005: a Pending row is not sent while
+another row of its lane and nonce is committed), B-3 (the state Committed for an `at-request` row, written not
+droppable at step 7; its crash row), B-4 (the state Imported; OPL-0009 for a Pending row at an export), B-5 (a Ready
+row whose new verdict is refused: its cell, and its reason in OPL-0008), B-6 (OPL-0008: what has left for a Pending
+row), B-7 (OPL-0004 and §9 point 3: the replacement waits behind the earlier payer transaction), B-9 (OPL-0003: the
+inequality, and what a lying head can cause), B-10 (the third cause of Pending), B-11 (only a Pending row can be
+dropped), B-12 (OPL-0007: the classes the review-quote tests run), D-1 (CLI-SDK-0010's "next `submit`" is behind
+the code), D-2 (OPL-0007 takes BCF-0003's set of outcomes once that is ruled).
+
 ## 1. Why
 
 The core L0 audit of 2026-12-05 (Fable and Codex, areas D, E and G) found these in the SDK's handling of one `OFFCHAIN`
@@ -78,16 +89,18 @@ The other chain families (PLANNED). A disclosure (`verifyTransferAmount`): the S
 
 ## 3. States
 
-**BUILT** (`clients/scaas-sdk/src/op/state.rs` `Row`, `src/events.rs` `InFlight`, `src/op/submit.rs`). An operation
-is in exactly one of these. "Row" is the operation's row in the SDK's state item `sdk.state` (public data only).
+**BUILT** (`clients/scaas-sdk/src/op/state.rs` `Row`, `src/events.rs` `InFlight`, `src/op/submit.rs`, `src/op/follow.rs`), except the state Committed, which is SPECIFIED. An operation is in exactly
+one of these. "Row" is the operation's row in the SDK's state item `sdk.state` (public data only).
 
 | State | Where it lives | Row `state` / detail | Means |
 |---|---|---|---|
 | **Prepared** | the SDK's table, in memory | no row | built, reviewable, quotable; nothing signed |
-| **Pending** | row | `signed` / `VerdictPending` | `OFFCHAIN` debit only: signed and written ahead, no verdict attached. No signed byte has left the SDK |
+| **Pending** | row | `signed` / `VerdictPending` | `OFFCHAIN` debit, `at-send` only: signed and written ahead, no verdict attached. No signed byte has left the SDK |
+| **Committed** (SPECIFIED, [OPL-0005](#OPL-0005)) | row | the plan names the detail | `OFFCHAIN` debit, `at-request` only: signed and written ahead, no verdict attached; the authenticated request (it carries `pqzAuth`) has left or is about to. Past its commitment point: never dropped |
 | **Ready** | row | `signed` / `Signed` | signed and written ahead; for an `OFFCHAIN` debit its checked verdict is attached. Not known to be sent |
 | **Refused at simulation** | row | `signed` / `SimRefused` | a self-relay whose simulation refused it; never broadcast by this SDK |
 | **Sent** | row | `sent` / `Queued`, `Sent`, `TxIncluded`, `GivenUpByEveryNode`, `BroadcastRejected`, `TxFinalFailed`, `TxReplaced` | the signed bytes went to a gateway or an endpoint at least once |
+| **Imported** | row | `imported` / `Imported` | came with an imported profile ([CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018)): every row of the export that was not Ended. Its stored state only: never read on the chain or sent until the holder's word, `Op::follow_imported`, which makes it Sent |
 | **Ended** | row, kept for the retention time | `landed`, `reverted`, `consumed`, `expired` | a chain fact ended it ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) |
 
 ```mermaid
@@ -104,6 +117,11 @@ stateDiagram-v2
   RefusedAtSimulation --> Sent: resend, simulation passes
   Sent --> Sent: resend (same operation)
   Ready --> Ready: verdict expired or of a past epoch, asked and attached again
+  Ready --> Ready: verdict expired, the new request refused (not sent)
+  Prepared --> Committed: submit, at-request (SPECIFIED)
+  Committed --> Ready: verdict asked, checked, attached
+  Committed --> Ended: chain fact
+  Imported --> Sent: follow_imported (the holder's word)
   Sent --> Ended: chain fact
   Ready --> Ended: chain fact
   Pending --> Ended: chain fact (expired, or the lane's nonce spent)
@@ -132,7 +150,9 @@ step and who receives it. The pointers are to [scaas-sdk.md](../../clients/scaas
 
 **The verdict refused or unreachable at step 8 or 9.** `submit` still answers the row's id; the row is **Pending**;
 `Op::refusal` names why; nothing was sent to a node (`verdict_unreachable_sends_nothing`,
-`refused_verdict_answers_the_row_and_drops`).
+`refused_verdict_answers_the_row_and_drops`). A third cause gives the same state: the payer's transaction refused at
+the attach (`PreparedStale`: the quote's fee cap is below the chain's base fee). Each `resume` then asks a verdict
+and stops at the same point; the exit is a `resend` on the same path with a new quote.
 
 **An expired verdict.** Before every send of a row that holds a verdict request, the SDK checks that the attached
 verdict still holds: its `validUntil` not past and its epoch equal to the token's at the final block. If not, it asks
@@ -146,9 +166,9 @@ never the verdict (`expired_verdict_fetched_again_gateway`, `expired_verdict_fet
 | `commitment` | Transport of the verdict request | The point | Status |
 |---|---|---|---|
 | `at-send` | today's request, without `pqzAuth` | step 10 | BUILT |
-| `at-request` | the authenticated request (it carries `pqzAuth`), direct or on a store | step 8 | SPECIFIED |
+| `at-request` | the authenticated request (it carries `pqzAuth`), direct or on a store | step 8; the row is written Committed at step 7, before the request leaves ([OPL-0005](#OPL-0005)) | SPECIFIED |
 
-Before the point a row can be dropped (§5). After it, a refused verdict does not mean the operation cannot land: the
+Before the point a Pending row can be dropped (§5); a Ready row cannot (it is not known to be unsent). After it, a refused verdict does not mean the operation cannot land: the
 row stays in flight until a chain fact ends it.
 
 ## 5. Calls by state
@@ -161,8 +181,8 @@ in code font is the error answered, with nothing written or sent.
 | `quote` | a quote | — | — | — | — | — |
 | `submit` | signs, writes, goes on | `PreparedUnknown` (the prepared value was taken) | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
 | `hand_off` | `Argument`: a confidential kind is never handed off | — | — | — | — | — |
-| `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending | sent (its verdict checked first) | not sent | not sent | — |
-| `resend`, same path | — | asks again; still none: `VerdictRefused` | sent (its verdict checked first) | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
+| `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
+| `resend`, same path | — | asks again; still none: `VerdictRefused` | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
 | `drop_unsent` | — | the row is removed; nothing is sent then or later | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
@@ -172,6 +192,18 @@ Tests: `pending_verdict_path_change_refused`, `path_change_persists_the_quote`,
 `refused_verdict_answers_the_row_and_drops`. `resume` is the app's call (the CLI's `op resume`); the SDK runs no
 loop of its own.
 
+Two states have no column of their own:
+
+- **Imported** (BUILT): `follow_imported` makes the row Sent and reads and sends nothing; before it, `resend` and
+  `drop_unsent` answer `Argument` and `resume` passes the row by. After
+  `follow_imported` the row is in the Sent column, with one difference: a `resend` that self-relays a gateway
+  operation needs `Op::resend_imported` (`ConfirmationMissing` otherwise).
+- **Committed** (SPECIFIED, OPL-0005): every cell is Pending's, except `drop_unsent`: `Argument`.
+
+CLI-SDK-0010 says a refused or unreachable verdict "is asked again at the next `submit` or resume". That sentence is
+behind the code: a second `submit` of the prepared value is `PreparedUnknown`; only `resume` and `resend` ask again.
+It is corrected when these rules move into [scaas-sdk.md](../../clients/scaas-sdk.md).
+
 **Crash recovery.** **BUILT** for the rows marked with a test; the others follow from the code and have no test of
 their own (OPL-0006).
 
@@ -179,6 +211,7 @@ their own (OPL-0006).
 |---|---|---|
 | before the write ahead (steps 5, 6) | nothing | nothing: the prepared value and its signature are gone; nothing left the SDK |
 | after the write, before the verdict is asked or answered | Pending | asks the verdict; attaches; sends |
+| the same, an `at-request` row (SPECIFIED) | Committed | asks the verdict, the same request; attaches; sends. `drop_unsent` refuses it whether or not the request had left |
 | after the attach in memory, before the row is written again | Pending | asks again, the same request; attaches; sends |
 | after the attached row is written, before the send | Ready | checks the verdict still holds, else asks again; sends (Codex G-4) |
 | after a send, before the row is written `sent` | Ready | sends the same bytes once more |
@@ -204,9 +237,14 @@ requests made (zero for a refusal).
 `validUntilBlock` are already judged by the chain's head (`fresh`, `live`; Codex D-5). The attached verdict's
 `validUntil` is not: `verdict_holds` and the attach's check compare it with the SDK's clock
 (`clients/scaas-sdk/src/op/submit.rs`, `src/confidential/verdict.rs`). The contract compares it with the block's
-time. The SDK judges a verdict's `validUntil` against the head's timestamp it read for that step, less a margin from
-its configuration (a `Limits` value; the plan fixes its default; never a figure read from the answering endpoint). A device clock that is behind then no longer sends a verdict the contract refuses, and one that
-is ahead no longer asks for a new verdict it does not need.
+time. The SDK judges a verdict's `validUntil` against the head's timestamp it read for that step: the verdict holds while
+`validUntil ≥ head time + margin`, the margin from its configuration (a `Limits` value; the plan fixes its default;
+never a figure read from the answering endpoint). The block that includes the transaction is later than the head,
+so the margin is added to the head's time, never taken from it. A device clock that is behind then no longer sends
+a verdict the contract refuses, and one that is ahead no longer asks for a new verdict it does not need. The head's
+time comes from the chain profile's endpoints ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); one that lies
+about it can make the SDK send a verdict the contract refuses (a cost) or ask for a new one without need, never
+make an operation land that should not.
 
 <a id="OPL-0004"></a>**OPL-0004 — The payer's nonce, one rule per step.** The payer's transaction of a self-relay
 takes its nonce at these points and no other:
@@ -222,38 +260,62 @@ These are today's behaviours, gathered ([CLI-SDK-0009](../../clients/scaas-sdk.m
 the last; the module doc of `submit.rs` the others). The rule added: **a row never keeps a payer transaction whose
 calldata is not the row's calldata.** After every attach the stored transaction is the one signed over the attached
 calldata, and the previous one is not sent again by this SDK. **Known cost:** a previous transaction already
-broadcast with an expired verdict may still be mined; it reverts and its payer pays its gas. The operation lands at
-most once: the lane's nonce is the contract's.
+broadcast with an expired verdict may still be mined; it reverts and its payer pays its gas. And the order: every
+attach takes the payer's **pending** nonce, so while the previous transaction (payer nonce N) is still in the pool
+the replacement is signed at N+1 and cannot be mined before N is mined or replaced; with N underpriced it waits
+behind it. The operation is not lost by that: the row can be resent on the other path (§5), and any relayer may land
+the signed operation. The operation lands at most once: the lane's nonce is the contract's.
 
 <a id="OPL-0005"></a>**OPL-0005 — After the commitment point, the lane's nonce is held; before it, nothing is.** From
 an operation's commitment point until a chain fact ends it, the SDK prepares no other operation on its lane and nonce
 (CLI-SDK-0010 states this as a controller call, SPECIFIED). This rule adds the two edges. (a) Before the point, a
 Pending `at-send` row holds nothing: `drop_unsent` ends it, and the holder may prepare another operation on that lane
 and nonce while it is Pending; the contract's lane nonce then lets at most one of the two land, and the SDK shows
-both rows until a chain fact ends each. (b) An `at-request` row is never Pending in the sense of §5's `drop_unsent`:
-from the moment the authenticated request left, its column is Ready's, whatever the verifier answered.
+both rows until a chain fact ends each. But the holder who submitted the second has moved on from the first:
+`resume` and `resend` do not send a Pending row while another row of its lane and nonce is past its commitment
+point. It stays Pending and can be dropped. (b) An `at-request` row is never
+Pending. `commitment` is decided in `prepare` from the configuration alone, so the row is written ahead at step 7
+already in the state Committed (§3), before the authenticated request leaves; no interruption then leaves a
+droppable row for an operation a verifier or a store can land.
 
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
 `resume`, and asserts the requests made and the row's state. The built tests cover a row cut before its send and a
 Pending row; the rows "after the attach in memory" and "after a send, before the row is written `sent`" have none.
+The `at-request` row's test comes with its build: stopped after the write ahead, the row is Committed and
+`drop_unsent` answers `Argument`.
 
 <a id="OPL-0007"></a>**OPL-0007 — The request trace is equal for every outcome, per class and per step.** The paired
 trace comparison (a covered and an uncovered debit make the same requests) is required for every class of §2 that
 decrypts, at both steps that could tell: `prepare` (step 1) and the review quote (step 3). For `prepare` it exists
 for the PQZ debits and for the Zether transfer, multi-recipient transfer and unwrap forms
 (`prepare_requests_equal_for_every_outcome`, `zether_prepare_requests_equal_for_every_outcome`; the multi-recipient
-and unwrap rows were added at `afb013dca`, `runs/2026-12-05-core-l0-afix-mutants.txt`). For the review quote this
-page did not check which classes `review_quote_requests_equal_for_every_outcome` and its Zether twin run; the rule
-is that each class of §2 that decrypts is a row of both. CLI-SDK-0010 still says the Zether multi-recipient transfer
+and unwrap rows were added at `afb013dca`, `runs/2026-12-05-core-l0-afix-mutants.txt`). For the review quote,
+`zether_review_quote_requests_equal_for_every_outcome` runs the four Zether debits (transfer, unshield,
+unshield-unwrap, multi-recipient transfer), and `review_quote_requests_equal_for_every_outcome` runs four of the six
+PQZ debits (op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token); the rule
+is that each class of §2 that decrypts is a row of both, so the two other PQZ debits are missing. The pair compared
+today is a covered and an uncovered debit; once [BCF-0003](2026-12-08-before-confirmation.md#BCF-0003) is ruled, the
+set of outcomes compared is that rule's (each refusal of the facade), stated there and not here. CLI-SDK-0010 still says the Zether multi-recipient transfer
 "has no such paired comparison yet": that sentence is behind the code and is corrected with this rule.
 
 <a id="OPL-0008"></a>**OPL-0008 — What the holder sees in each state.** The operation's public state carries, for a
-Pending row: that nothing has left, the reason's code (`Op::refusal`), the deadline by which it expires, and that
-`drop_unsent` ends it. For a row past its commitment point: that it may still land until its deadline or until its
+Pending row: that nothing that can land it has left (its statement and proof went to the verifier asked), the
+reason's code (`Op::refusal`), the deadline by which it expires, and that `drop_unsent` ends it. For a Ready row
+whose attached verdict expired and whose new request was refused: the reason's code, recorded at `resume` as it is
+for a Pending row (today `resume` records nothing for it and the row reads as signed, with no reason); the row stays
+Ready. For a row past its commitment point: that it may still land until its deadline or until its
 nonce is spent, whatever a verifier or a node answered. Every front-end shows these from the SDK's state and adds no
 wording of its own that says "failed" for a row that is not Ended
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009): "no caller reads a send error as not paid").
+
+<a id="OPL-0009"></a>**OPL-0009 — An export carries no row that awaits its verdict.** A Pending row is not written
+into a profile export ([CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018) rules what an export holds). Today
+the export marks it `imported` with its verdict request; on the other device `follow_imported` makes it Sent although
+no signed byte ever left, `drop_unsent` then refuses it, and a `resend` sends it for the first time, also after the
+first device dropped it. Each of those steps needs the holder's word on the second device, so nothing is sent
+unattended; the fault is that the row's state there is false. With this rule an Imported row is always one whose
+bytes may have left.
 
 ## 7. Tests that can fail
 
@@ -270,6 +332,10 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | one request is added after a successful proof of the Zether multi-recipient transfer | OPL-0007 |
 | `resume` after a stop between the attach and the write sends without asking | OPL-0006 |
 | a `prepare` on the lane and nonce of a row past its commitment point succeeds | OPL-0005 |
+| `resume` sends a Pending row while another row of its lane and nonce is Sent | OPL-0005 (a) |
+| an `at-request` row is written Pending at step 7 | OPL-0005 (b), OPL-0006: `drop_unsent` removes it |
+| an export keeps a Pending row | OPL-0009 |
+| `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
 
 ## 8. Out of scope
 
@@ -294,4 +360,5 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
    explicit `resend`).
 3. **The known cost of OPL-0004** (a broadcast transaction with an expired verdict may be mined and revert, at the
    payer's cost). The alternative is to sign the replacement at the same payer nonce with a higher fee when the row
-   is Sent, so only one of the two can be mined; it adds a fee rule this spec does not propose.
+   is Sent, so only one of the two can be mined, and the replacement does not wait behind an underpriced earlier
+   transaction as it does today (OPL-0004); it adds a fee rule this spec does not propose.
