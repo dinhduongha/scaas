@@ -328,7 +328,7 @@ library ZetherPoolKeys {{
     for (n, (lo, hi)) in KEY_PARTS.iter().enumerate() {
         let mut p = head("import {ZetherPoolKeys} from \"./ZetherPoolKeys.sol\";\n".into())
             + &format!(
-                "\n/// @title The Zether pool's keys of circuits {lo}-{} (ZAP-9), served through `ZetherPoolKeys`.
+                "\n/// @title The Zether pool's keys of circuits {lo}-{} (ZAP-0009), served through `ZetherPoolKeys`.
 library ZetherPoolKeysPart{n} {{
     function key(uint8 circuitId) external pure returns (bytes memory preimage, bytes32 digest) {{\n",
                 hi - 1
