@@ -1160,3 +1160,9 @@ entry BUILT, UNAUDITED, the full gate not run on this tree; no byte format, rela
   this entry (the harness compiles `test-hooks` in for its fixtures only). The rest of call 38 stands: the byte witness
   for C and wasm32 and a wallet
   module that calls the entry are not built, and the layer that ships that caller builds them and pays its full gate.
+
+Change (owner 2026-12-08; owner: yes; status: SPECIFIED): the rows of op 15's `PATH` mode over the 1,000-insert tree are a
+fixed sample of 32 leaves per set and matrix, not one row per leaf
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The execution bounds the pool's price
+ceilings need before L2 exists come from a forge harness and are recorded as conservative bounds
+([PQP-0053](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053)).

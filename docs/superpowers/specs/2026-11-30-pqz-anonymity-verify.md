@@ -303,7 +303,9 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
   fixture. `<set>/merkle-op.json`, per set and matrix, each row with its full input, status, returned length and bytes:
   `APPEND`'s input and output over the sequences
   the spike ran (an empty tree's first 1,000 inserts, a carry across `2^20`, the last three indices); `PATH`'s over
-  the same tree's leaves, its root equal to `APPEND`'s for the same tree, with index 0, `2^32 − 1` and a mixed one;
+  a fixed sample of 32 leaves of the 1,000-insert tree in its final state, each root equal to `APPEND`'s for that tree:
+  the indices 0 and 999, `2^k − 1` and `2^k` for `k = 1 … 9`, and 12 further distinct indices drawn from a fixed seed
+  (owner 2026-12-08; the file records the seed); and at `2^32 − 1` on the sparse tree of the last three indices;
   the contract's scenarios as synthetic trees over chosen leaves and siblings, with the inputs the token's logic sends
   in them (the contract layer's PQP-0007 and PQP-0037; no entry-bound leaf; on the op path these run through the tree
   library's test harness, which takes the leaf as an argument, the pattern of the
