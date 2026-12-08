@@ -101,6 +101,10 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
     // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash`
     ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // ZAP-0015, ZAP-0084: the hidden deposit's signed statement, its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067)
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
+    ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -782,6 +786,22 @@ fn build(
             .map(|f| f.0.clone())
             .ok_or(Error::Argument)
     };
+    // a plan field, a dotted `a.b` (ZAP-0084) member `b` of the struct field `a`: its type and value
+    let field = |n: &str| -> Result<(String, Val)> {
+        let mut parts = n.split('.');
+        let head = parts.next().ok_or(Error::Argument)?;
+        let (mut ty, mut v) = (ty_of(head)?, get(head)?);
+        for k in parts {
+            let f = fields_of(nested(&ty).ok_or(Error::Argument)?)?;
+            let i = f.iter().position(|x| x.1 == k).ok_or(Error::Argument)?;
+            let Val::Tuple(t) = v else {
+                return Err(Error::Argument);
+            };
+            v = t.get(i).cloned().ok_or(Error::Argument)?;
+            ty = f.get(i).map(|x| x.0.clone()).ok_or(Error::Argument)?;
+        }
+        Ok((ty, v))
+    };
     let mut tys = Vec::new();
     let mut args = Vec::new();
     for t in &r.plan {
@@ -801,7 +821,7 @@ fn build(
                     Val::Tuple(e),
                 )
             }
-            Tok::Field(n) => (ty_of(n)?, get(n)?),
+            Tok::Field(n) => field(n)?,
             Tok::Extra(n, ty) => (ty.clone(), get(n)?),
             Tok::Group(g) => {
                 let t: Vec<String> = g.iter().map(|n| ty_of(n)).collect::<Result<_>>()?;

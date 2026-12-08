@@ -62,6 +62,24 @@ ROWS = [
         ],
         "bytes32 _p0",
     ),
+    # Task 18: the hidden deposit (ZAP-0015, ZAP-0016)
+    row(
+        "0eec98a1",
+        "mtxPoolDepositHidden",
+        "nonpayable",
+        "nonReentrant",
+        [
+            "IZetherToken.ZetherMulti calldata t",
+            "bytes calldata transferProof",
+            "bytes32 leaf",
+            "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+            "bytes calldata depositProof",
+            "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+            "uint64 validUntilBlock",
+            "IUARegistry.UASig calldata auth",
+        ],
+        "bytes32 _p0",
+    ),
     row("29077565", "poolDeposit", "view", "", ["bytes32 label"], "ZetherPoolTypes.ZetherPoolDepositRecord memory _p0"),
     row("b2669655", "poolNonce", "view", "", ["bytes32 ua"], "uint64 _p0"),
     row("20010585", "poolLeaves", "view", "", ["uint32 from", "uint32 n"], "bytes32[] memory _p0"),
@@ -81,7 +99,7 @@ def er(name, *inputs):
 
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
-# deposit's (Task 17)
+# deposit's (Task 17), the hidden deposit's (Task 18)
 ERRORS = [
     er("DeliveryMalformed"),
     er("DenominationUnknown"),
@@ -89,6 +107,7 @@ ERRORS = [
     er("Expired", U256("validUntilBlock")),
     er("LabelTaken"),
     er("NotAField"),
+    er("PoolDecoyFee"),
     er("PoolDisabled"),
     er("PoolKeyDigest", U8("circuitId")),
     er("PoolNonce"),

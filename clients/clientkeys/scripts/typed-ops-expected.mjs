@@ -272,6 +272,34 @@ const OTHER = {
       ["0x", s, []],
     ];
   },
+  // ZAP-0015: the call takes `statement.transfer`, `statement.leaf`, `statement.validUntilBlock` and, unsigned, the two proofs,
+  // the Σ link and the delivery (`extra`); never `chainUid`, `depositor`, `label` or the four signed hashes
+  ZetherPoolDepositHidden: (m, s, d) => {
+    const t = m.statement.transfer;
+    const { transferProof, sigma: g, depositProof, delivery: x } = d.extra;
+    return [
+      [
+        t.accSeq,
+        t.sendCounter,
+        t.validUntilBlock,
+        t.salt,
+        t.beneficiaryUA,
+        t.decoyFee,
+        G(t.yFrom),
+        G(t.dOut),
+        G(t.cDeb),
+        t.legs.map((l) => [G(l.yTo), G(l.cOut), G(l.cAud), G(l.dAud)]),
+        t.sealedMemo,
+      ],
+      transferProof,
+      m.statement.leaf,
+      [G(g.cCp), G(g.a1), G(g.a2), g.zV, g.zS, g.zR0, g.zR1, [G(g.pok.a), g.pok.zV, g.pok.zR0, g.pok.zR1]],
+      depositProof,
+      [x.kemScheme, x.kemCt, x.sealedNote, x.creatorMemo],
+      m.statement.validUntilBlock,
+      ["0x", s, []],
+    ];
+  },
 };
 const ACCOUNT = new Set(["AddKey", "RemoveKey", "RotateKey", "SetGuardian", "CancelRecovery"]);
 

@@ -1016,6 +1016,151 @@ fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// zether-pool L2 Task 18 (the L2 plan's controller call 6, its call of 2026-12-09): the hidden deposit rows bound to the
+/// entry. Reads `entries-fixture.json` (the forge fixture: each row's chain words, token, label, leaf, `entryRef`, `p`,
+/// the witness value and the statement digest `D` the library's typed builder gave) and `entries-transfer.json`
+/// (zether-cli: zether-prover's transfer under the pool opTag over `D`, its opening `s`); makes each row's deposit proof,
+/// Σ link and opening PoK under key 18 (one seed per call, `ctxSource` "call"), every honest row verified and the forged
+/// one (`wv != v`, `cp_value_mismatch_deposit`) refused at "deposit 2 cCp" alone. Writes or checks `entries.json`.
+fn entries(check: bool, dir: &Path) -> Result<(), String> {
+    let fix_b = read_in(dir, "entries-fixture.json")?;
+    let xfer_b = read_in(dir, "entries-transfer.json")?;
+    let fix: Value = serde_json::from_slice(&fix_b).map_err(|_| "MISMATCH entries-fixture.json")?;
+    let xfer: Value =
+        serde_json::from_slice(&xfer_b).map_err(|_| "MISMATCH entries-transfer.json")?;
+    let b32 = |v: &Value, k: &str| -> Result<[u8; 32], String> {
+        let h = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 32 bytes"))
+    };
+    let fr_of = |v: &Value, k: &str| -> Result<Fr, String> {
+        zether_pool::poseidon::fr_from_be32(&b32(v, k)?).ok_or(format!("{k}: not below r"))
+    };
+    let pt = |b: &[u8], at: usize| -> Result<G1Affine, String> {
+        let a: [u8; 128] = b.get(at..at + 128).ok_or("short")?.try_into().unwrap();
+        plonk::g1_from_bytes(&a).map_err(|e| format!("point at {at}: {e:?}"))
+    };
+    let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
+    let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
+        .srs()
+        .map_err(|e| format!("{e:?}"))?;
+    let (pk, vk, _) = keys::preprocess_id(&srs, 18).map_err(|e| format!("{e:?}"))?;
+    let fixed = fix["rows"].as_array().ok_or("rows")?;
+    let proved = xfer["rows"].as_array().ok_or("rows")?;
+    if fixed.len() != proved.len() {
+        return Err("ROWS entries-fixture.json / entries-transfer.json".into());
+    }
+    let mut rows = vec![];
+    for (i, (r, x)) in fixed.iter().zip(proved).enumerate() {
+        let name = r["name"].as_str().ok_or("name")?;
+        if x["name"].as_str() != Some(name) {
+            return Err(format!("ORDER {name}"));
+        }
+        let d = b32(r, "D")?;
+        if b32(x, "D")? != d {
+            return Err(format!("{name}: the transfer was proved over another D"));
+        }
+        let mut token = [0u8; 20];
+        token.copy_from_slice(
+            &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
+                .map_err(|_| "token")?,
+        );
+        let domain = Domain {
+            chain_uid: b32(r, "chainUid")?,
+            chain_id: num(r, "chainId")?,
+            token,
+        };
+        let stm = hex::decode(
+            x["statement"]
+                .as_str()
+                .ok_or("statement")?
+                .trim_start_matches("0x"),
+        )
+        .map_err(|_| "statement")?;
+        // zether.md §7: the 512-byte header, then Y_f ‖ Y_a ‖ C_acc ‖ D_acc ‖ D_out ‖ C_deb ‖ M ‖ (Y_t ‖ C_out ‖ …)
+        let (h, p) = (512, 128);
+        let h_pool_b = hex::decode(r["hPool"].as_str().ok_or("hPool")?.trim_start_matches("0x"))
+            .map_err(|_| "hPool")?;
+        let st = DepositStmt {
+            domain,
+            digest: d,
+            h_pool: pt(&h_pool_b, 0)?,
+            c_out: pt(&stm, h + 6 * p + 32 + p)?,
+            d_out: pt(&stm, h + 4 * p)?,
+            label: fr_of(r, "label")?,
+            depositor: b32(r, "depositor")?,
+            entry_ref: b32(r, "entryRef")?,
+        };
+        if g1_bytes(&st.h_pool)[..] != stm[h + 6 * p + 32..h + 7 * p + 32] {
+            return Err(format!("{name}: the leg's key is not H_pool"));
+        }
+        let (v, wv) = (num(r, "v")?, num(r, "wv")?);
+        let seed = 100 + i as u8;
+        let forge = if wv == v {
+            Forge::default()
+        } else {
+            Forge {
+                sigma_value: Some(f(v)),
+                ..Forge::default()
+            }
+        };
+        let (o, _) = sigma::prove_deposit_traced(
+            &pk,
+            &st,
+            DepositWit {
+                v: wv,
+                p: fr_of(r, "p")?,
+            },
+            fr_of(x, "s")?,
+            Some([seed; 32]),
+            forge,
+        )
+        .map_err(|e| format!("{name}: {e:?}"))?;
+        if o.leaf != fr_of(r, "leaf")? {
+            return Err(format!("{name}: the proof's leaf is not the fixture's"));
+        }
+        let mut row = deposit_json(&st, &o, seed);
+        if wv == v {
+            sigma::verify_deposit(&vk, &st, &o).map_err(|e| format!("{name}: {e:?}"))?;
+        } else {
+            row["error"] = isolated_deposit(&vk, &st, &o, "deposit 2 cCp");
+            row["refusedAt"] = json!("deposit 2 cCp");
+        }
+        row["name"] = json!(name);
+        row["ctxSource"] = json!("call");
+        row["token"] = r["token"].clone();
+        row["entryRef"] = r["entryRef"].clone();
+        row["statement"] = x["statement"].clone();
+        row["memo"] = x["memo"].clone();
+        row["transferProof"] = x["proof"].clone();
+        row["depositProof"] = row["proof"].take();
+        row.as_object_mut().unwrap().remove("proof");
+        rows.push(row);
+        eprintln!("[vectors] entries: {name}");
+    }
+    let o = json!({
+        "comment": "Generated by zether-pool-vectors entries, do not edit. zether-pool L2 Task 18: the hidden deposit rows bound to the entry (the L2 plan's controller call 6): zether-prover's transfer under the pool opTag over the statement digest D (entries-transfer.json), the deposit proof, Σ link and opening PoK under key 18 of the test string (srs test-insecure). Test keys only. UNAUDITED.",
+        "inputs": {"entries-fixture.json": sha(&fix_b), "entries-transfer.json": sha(&xfer_b)},
+        "rows": rows,
+    });
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, "entries.json")? != text.as_bytes() {
+            return Err("MISMATCH entries.json".into());
+        }
+        println!("zether-pool entries: {} rows current", fixed.len());
+    } else {
+        write_in(dir, "entries.json", text.as_bytes())?;
+        println!(
+            "zether-pool entries: entries.json written ({} rows)",
+            fixed.len()
+        );
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("release") {
@@ -1035,6 +1180,22 @@ fn main() {
         };
         let dir = rest.get(1).map(PathBuf::from).unwrap_or_else(default_dir);
         if let Err(e) = release(check, Path::new(t), &dir) {
+            println!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args.first().map(String::as_str) == Some("entries") {
+        let check = match args.get(1).map(String::as_str) {
+            Some("--check") => true,
+            Some("write") => false,
+            _ => {
+                eprintln!("usage: zether-pool-vectors entries write|--check [dir]");
+                std::process::exit(2);
+            }
+        };
+        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
+        if let Err(e) = entries(check, &dir) {
             println!("{e}");
             std::process::exit(1);
         }

@@ -5687,13 +5687,10 @@ pub(crate) mod tests {
                     "ZetherRollOver" | "ZetherSetRollOverMode" => &["accSeq", "modeNonce"],
                     "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-0041: the token reads them
                     "ZetherPoolDepositPublic" => &["chainUid", "deliveryHash"], // ZAP-0084: the token reads / hashes them
+                    "ZetherPoolDepositHidden" => &crate::typed::testkit::DEPOSIT_HIDDEN_OFF, // ZAP-0084: the token reads / derives / hashes them
                     _ => &[],
                 };
-                for k in off {
-                    if let Some(x) = op["args"].get(*k) {
-                        args[*k] = x.clone();
-                    }
-                }
+                crate::typed::testkit::with_off(&mut args, &op, off);
                 assert_eq!(env.as_ref(), op.get("envelope"), "{name}");
                 assert_eq!(
                     args.to_string().to_lowercase(),
@@ -5732,9 +5729,9 @@ pub(crate) mod tests {
         // the three-key model (CTR-PQZ-0041): -> 133, `PqzRollOver`; round 3zc (CTR-GOV-0030): -> 135, the router's
         // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
         // CTR-GOV-0033 Change: -> 138, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 140, the router's two pool exclusions
-        // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`
+        // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
         assert_eq!(
-            n, 141,
+            n, 142,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }

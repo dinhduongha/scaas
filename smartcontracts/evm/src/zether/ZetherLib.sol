@@ -30,6 +30,7 @@ import {SSTORE2} from "../common/SSTORE2.sol";
 import {AuditorRules} from "../confidential/AuditorRules.sol";
 import {ZetherTranscript} from "./ZetherTranscript.sol";
 import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
+import {ZetherPoolStore} from "./pool/ZetherPoolStore.sol";
 
 /// @dev What the Zether env check reads from a transfer / burn verifier besides `IZetherVerifierCommon`.
 interface IInnerProductBound {
@@ -502,6 +503,19 @@ library ZetherLib {
         (ZetherTypes.TransferMode mode, Env memory e) =
             abi.decode(msg.data[msg.data.length - 32 - ENV_BYTES:], (ZetherTypes.TransferMode, Env));
         return transferMultiWith(t, proof, mode, e, PoolLeg(false, "", 0));
+    }
+
+    /// @notice The pool's hidden deposit (ZAP-0015 (7), ZAP-0016): `transferMultiWith` with the pool leg on, its key the
+    ///         token's sink `H_pool` (`ZetherPoolStore.sinkKey`) and its binding the deposit's statement digest. Forwarded
+    ///         (CTR-ZTH-0094) from module O: `mtxPoolDepositHidden`'s arguments as the token got them (`t` and the transfer
+    ///         proof its first two), then `abi.encode(mode, Env, statementDigest)`. Declared, no fallback (ARCH-POS-0029).
+    function transferPool(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
+        public
+        returns (bytes32, Paid memory)
+    {
+        (ZetherTypes.TransferMode mode, Env memory e, bytes32 digest) =
+            abi.decode(msg.data[msg.data.length - 64 - ENV_BYTES:], (ZetherTypes.TransferMode, Env, bytes32));
+        return transferMultiWith(t, proof, mode, e, PoolLeg(true, ZetherPoolStore.$().sinkKey, digest));
     }
 
     /// @notice The multi-recipient transfer with its pool leg (`PoolLeg`): off for both transfer entries, on for the pool

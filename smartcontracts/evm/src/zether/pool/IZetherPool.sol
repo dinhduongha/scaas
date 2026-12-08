@@ -57,6 +57,22 @@ interface IZetherPool {
         uint64 validUntilBlock,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32 label);
+    /// ZAP-0015 (2): a hidden deposit's transfer with a decoy fee (one leg, no decoy).
+    error PoolDecoyFee();
+
+    /// ZAP-0015, ZAP-0016 (§5.1): a hidden deposit, the transfer `t` (one leg, to the sink `H_pool`, under the pool
+    /// `opTag`, its binding the statement digest) and the note's leaf with its deposit proof, Σ link and opening PoK,
+    /// signed by the depositor Zether UA over `ZetherPoolDepositHidden`; returns the label (ZAP-0024).
+    function mtxPoolDepositHidden(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata transferProof,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) external returns (bytes32 label);
     /// PWR-0002: a probe without the gas of its whole price (the factory's signature and selector, one error).
     error ProbeGasLow(uint256 gasLeft);
 

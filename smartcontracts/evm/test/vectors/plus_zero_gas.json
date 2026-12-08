@@ -3,10 +3,10 @@
   "mtxMint_router": 105605,
   "mtxTransfer_normal": 83760,
   "mtxTransfer_normalPqz": 83781,
-  "mtxTransfer_normalZether": 83737,
+  "mtxTransfer_normalZether": 83759,
   "mtxTransfer_wrapped": 83770,
   "mtxTransfer_wrappedPqz": 83846,
-  "mtxTransfer_wrappedZether": 83802,
+  "mtxTransfer_wrappedZether": 83824,
   "transferToUA_normal": 69497,
   "transferToUA_normalPqz": 69572,
   "transferToUA_normalZether": 69343,
@@ -21,8 +21,8 @@
   "transfer_wrappedZether": 46506,
   "uaExecuteTransfer_normal": 98395,
   "uaExecuteTransfer_normalPqz": 265112,
-  "uaExecuteTransfer_normalZether": 139867,
+  "uaExecuteTransfer_normalZether": 139889,
   "uaExecuteTransfer_wrapped": 98471,
   "uaExecuteTransfer_wrappedPqz": 265112,
-  "uaExecuteTransfer_wrappedZether": 139902
+  "uaExecuteTransfer_wrappedZether": 139924
 }

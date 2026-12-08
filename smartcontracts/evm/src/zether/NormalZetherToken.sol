@@ -223,6 +223,7 @@ interface INormalZetherTokenAbi {
     error PayeeFeeShape();
     error PendingSeqMismatch(uint256 expected, uint256 got);
     error PoolConfigInvalid(uint8 field);
+    error PoolDecoyFee();
     error PoolDisabled();
     error PoolKeyDigest(uint8 circuitId);
     error PoolNonce();
@@ -626,6 +627,19 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         MetaTxLib.PayMeta calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+    }
+
+    function mtxPoolDepositHidden(
+        IZetherToken.ZetherMulti calldata,
+        bytes calldata,
+        bytes32,
+        ZetherPoolTypes.ZetherPoolSigma calldata,
+        bytes calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
     }
 
     function mtxPoolDepositPublic(

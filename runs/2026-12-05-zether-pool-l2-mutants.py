@@ -45,6 +45,15 @@ T14 = "test/zether/pool/PoolCreate.t.sol"
 T15 = "test/zether/pool/PoolDelivery.t.sol"
 T16 = "test/zether/pool/PoolTyped.t.sol"
 T17 = "test/zether/pool/PoolDepositPublic.t.sol"
+T18 = "test/zether/pool/PoolDepositHidden.t.sol"
+PRE18 = "        ZetherLib.preTransfer(ZetherLib.acct(z.acct[from], z.p), t);\n"
+# controller call 13's refused shape: the cheap checks by a copy in ZetherPoolLib, without the transfer's expiry
+COPY18 = (
+    "        ZetherLib.Acct memory a = ZetherLib.acct(z.acct[from], z.p);\n"
+    "        if (t.accSeq != a.accSeq) revert IZetherToken.StaleAccSeq(a.accSeq, t.accSeq);\n"
+    "        if (t.sendCounter != a.sendCounter) revert IZetherToken.StaleSendCounter(a.sendCounter, t.sendCounter);\n"
+)
+AUTH18 = "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
 ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
 TGRP = "test/modules/Groups.t.sol"
 TMOD = "test/modules/Modules.t.sol"
@@ -480,6 +489,20 @@ TASKS = {
         ("dp-total-not-raised", [(PLIB, "        ZetherLib.$().totalShielded += denomination;\n", "")], forge(T17, "test_roomExactAndOneOver"), "test_roomExactAndOneOver"),
         ("dp-admission-after-signature", [(ZL, HOOKS17, AFTER17)], forge(T17, "test_admissionBeforeSignature"), "test_admissionBeforeSignature"),
         ("dp-receiver-hook-skipped", [(ZL, HOOKS17, NOREC17)], forge(T17, "test_regReceiverOnDepositor"), "test_regReceiverOnDepositor"),
+    ],
+    # Task 18: the hidden deposit (ZAP-0015, ZAP-0016); Task 2's `z2-sink-credits-pending` is listed here (plan, Task 2 step 5)
+    "18": [
+        ("dh-skip-sigma", [(PLIB, "        _verifyDepositSigma(d, w.digest, p, b, s);\n", "")], forge(T18, "test_valueMismatchRefusedBySigma"), "test_valueMismatchRefusedBySigma"),
+        ("dh-skip-pok", [(PLIB, "        _verifyOpeningPok(d, w.digest, 1, keccak256(depositProof), b, s.cCp, s.pok);\n", "")], forge(T18, "test_check10_BadOpeningPok"), "test_check10_BadOpeningPok"),
+        ("dh-pok-on-other-point", [(PLIB, "keccak256(depositProof), b, s.cCp, s.pok);", "keccak256(depositProof), b, s.a1, s.pok);")], forge(T18, "test_check10_BadOpeningPok"), "test_check10_BadOpeningPok"),
+        # D replaced by the signed digest once the signature is checked: the deposit proof's ctx (and the transfer's binding)
+        ("dh-ctx-from-signed-digest", [(ZL, AUTH18, AUTH18 + "        digest = signed;\n")], forge(T18, "test_acceptedDeposit"), "test_acceptedDeposit"),
+        ("dh-sink-key-unchecked", [(PLIB, "        if (keccak256(abi.encode(t.legs[0].yTo)) != keccak256(ZetherPoolStore.$().sinkKey)) {\n            revert IZetherToken.PoolSinkKey();\n        }\n", "")], forge(T18, "test_check2_PoolSinkKey"), "test_check2_PoolSinkKey"),
+        ("dh-legs-two", [(PLIB, "        if (t.legs.length != 1) revert IZetherToken.PoolDepositLegs();", "        if (t.legs.length > 2) revert IZetherToken.PoolDepositLegs();")], forge(T18, "test_check2_PoolDepositLegs"), "test_check2_PoolDepositLegs"),
+        ("dh-decoy-fee-allowed", [(PLIB, "        if (t.decoyFee != 0) revert IZetherPool.PoolDecoyFee();\n", "")], forge(T18, "test_check2_PoolDecoyFee"), "test_check2_PoolDecoyFee"),
+        ("dh-verify-before-counters", [(PLIB, PRE18, "")], forge(T18, "test_staleCountersCostNoVerify"), "test_staleCountersCostNoVerify"),
+        ("dh-own-counter-copy", [(PLIB, PRE18, COPY18)], forge(T18, "test_staleCountersCostNoVerify"), "test_staleCountersCostNoVerify"),
+        ("z2-sink-credits-pending", [(LIB, "        if (!pool) _creditLegs(s, pp.to, t.legs, dOut);", "        _creditLegs(s, pp.to, t.legs, dOut);")], forge(T18, "test_sinkNeverCredited"), "test_sinkNeverCredited"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

@@ -146,6 +146,12 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
     // ZAP-0055: a pool entry's delivery, an unsigned argument; the token hashes it into the signed `deliveryHash` (0 for the empty form)
     ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit's signed statement (`transfer` the `ZetherMulti` the
+    // transfer entries sign), its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067); the token hashes the link into the
+    // signed `sigmaHash`
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
+    ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -189,7 +195,8 @@ const NESTED: &[(&str, &str)] = &[
 ];
 
 /// `(struct, entry, contract kinds, fields, plan)`. `E` = the envelope fields. The plan is the entry's arguments in order;
-/// empty = `E`, the fields between `from` and the envelope, the signature. Tokens: `E`; a field; `name:Type`, an argument
+/// empty = `E`, the fields between `from` and the envelope, the signature. Tokens: `E`; a field (`a.b`: member `b` of the struct
+/// field `a`, ZAP-0084); `name:Type`, an argument
 /// that is not signed; `(a,b)`, a tuple of fields; `[x]`, a one-element array; `$`, the whole struct; `wrap!x`, a `UAWrapOrder`
 /// field as the `UATradeOrder` it is cancelled through; `@`, the signature: `UASig` on a merged entry (a `UA*` struct, `auth`),
 /// `AccountSig` on the account's own entries (`auth`), `bytes` on the address entries left (`signature`); `@bytes` / `@ua` where
@@ -264,6 +271,10 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the call takes
     // the delivery, the token reads `chainUid` and hashes the delivery into `deliveryHash` itself
     ("ZetherPoolDepositPublic", "mtxPoolDepositPublic", Z, "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock", "depositor denomination rightPair salt nonce delivery:ZetherPoolDelivery validUntilBlock @ua"),
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor (purpose `zether-pool`); the call
+    // takes three members of the signed statement (`a.b` plan tokens) and, unsigned, the two proofs, the Σ link and the delivery;
+    // the token reads `chainUid`, derives `depositor` and `label`, and hashes the delivery, the proofs and the link itself
+    ("ZetherPoolDepositHidden", "mtxPoolDepositHidden", Z, "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash", "statement.transfer transferProof:bytes statement.leaf sigma:ZetherPoolSigma depositProof:bytes delivery:ZetherPoolDelivery statement.validUntilBlock @ua"),
     // set-auditor (spec §5.2): the new auditor's `AuditorConsent` in a confidential token's domain, no entry (the node relays the
     // consent a client built beside the holder's op, it never builds one)
     ("AuditorConsent", "", ZP, "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", ""),
@@ -605,15 +616,7 @@ fn sig_type(s: Sig) -> &'static str {
 }
 
 fn tok_abi(t: &Tok, fields: &[(String, String)]) -> String {
-    let of = |n: &str| {
-        abi_type(
-            &fields
-                .iter()
-                .find(|f| f.1 == n)
-                .unwrap_or_else(|| panic!("no field {n}"))
-                .0,
-        )
-    };
+    let of = |n: &str| abi_type(&field_type(fields, n).unwrap_or_else(|| panic!("no field {n}")));
     match t {
         Tok::Env => format!(
             "({},uint256,uint256,uint256,uint32,address,uint256,address)",
@@ -808,6 +811,30 @@ fn word(ty: &str, v: &Val) -> B256 {
 
 fn pos(fields: &[(String, String)], n: &str) -> Option<usize> {
     fields.iter().position(|f| f.1 == n)
+}
+
+/// The type of field `n`; a dotted `a.b` (a plan token, ZAP-0084) is member `b` of the struct field `a`.
+fn field_type(fields: &[(String, String)], n: &str) -> Option<String> {
+    let mut parts = n.split('.');
+    let mut ty = &fields[pos(fields, parts.next()?)?].0;
+    for k in parts {
+        let f = nested(ty)?;
+        ty = &f[pos(f, k)?].0;
+    }
+    Some(ty.clone())
+}
+
+/// The value of field `n` among a row's parsed `vals`, a dotted `a.b` as [`field_type`].
+fn field_val(fields: &[(String, String)], vals: &HashMap<String, Val>, n: &str) -> Option<Val> {
+    let mut parts = n.split('.');
+    let head = parts.next()?;
+    let (mut ty, mut v) = (&fields[pos(fields, head)?].0, vals.get(head)?);
+    for k in parts {
+        let f = nested(ty)?;
+        let i = pos(f, k)?;
+        (ty, v) = (&f[i].0, v.as_tuple()?.get(i)?);
+    }
+    Some(v.clone())
 }
 
 /// `hashStruct`: `MetaTxLib.canon` is here, one place for an envelope and a nested payment: a struct with `mode`, `relayer`
@@ -1776,7 +1803,9 @@ fn emit(t: &Tok, row: &Row, a: &Assembled) -> Result<Val> {
             }
             Val::Tuple(e)
         }
-        Tok::Field(n) | Tok::Extra(n, _) => get(n)?,
+        Tok::Field(n) => field_val(&row.fields, &a.vals, n)
+            .ok_or_else(|| anyhow!("BAD_PAYLOAD: {n}: missing"))?,
+        Tok::Extra(n, _) => get(n)?,
         Tok::Group(g) => Val::Tuple(g.iter().map(|n| get(n)).collect::<Result<_>>()?),
         Tok::List(x) => Val::Array(vec![emit(x, row, a)?]),
         Tok::Whole => Val::Tuple(
@@ -2814,7 +2843,7 @@ pub fn verdict_slot(row: &Row) -> Option<usize> {
 /// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field) with its
 /// type.
 pub fn arg_of(row: &Row, vals: &[Val], name: &str) -> Option<(String, Val)> {
-    let ty = |n: &str| row.fields.iter().find(|f| f.1 == n).map(|f| f.0.clone());
+    let ty = |n: &str| field_type(&row.fields, n);
     for (t, v) in row.plan.iter().zip(vals) {
         let at = match t {
             Tok::Field(n) if n == name => return Some((ty(n)?, v.clone())),
@@ -2911,6 +2940,31 @@ pub mod testkit {
         "UAPqzUnshield",
         "UAPqzUnshieldUnwrap",
     ];
+
+    /// ZAP-0084: the hidden deposit's signed words the call does not carry (the token reads `chainUid`, derives `depositor` and
+    /// `label`, hashes the delivery, the two proofs and the Σ link); `a.b` is member `b` of `args.a`.
+    pub const DEPOSIT_HIDDEN_OFF: [&str; 7] = [
+        "statement.chainUid",
+        "statement.depositor",
+        "statement.label",
+        "statement.deliveryHash",
+        "transferProofHash",
+        "sigmaHash",
+        "depositProofHash",
+    ];
+
+    /// `args` given back the `off` words of `op` (signed, not on the wire), each a field or a dotted `a.b`.
+    pub fn with_off(args: &mut Value, op: &Value, off: &[&str]) {
+        for k in off {
+            let ptr = |p: &str| p.split('.').map(|x| format!("/{x}")).collect::<String>();
+            let (parent, leaf) = k
+                .rsplit_once('.')
+                .map_or(("".into(), *k), |(p, l)| (ptr(p), l));
+            if let Some(x) = op["args"].pointer(&ptr(k)) {
+                args.pointer_mut(&parent).expect("the parent object")[leaf] = x.clone();
+            }
+        }
+    }
 
     pub fn vectors() -> Value {
         // ua-mtx-merge T14: the regenerated rows (MD-7 as amended: 68 structs; T34: 76); the old ones are in the vectors' legacy place
@@ -3055,7 +3109,19 @@ pub mod testkit {
                     }
                 }
                 Tok::Field(n) => {
-                    args.insert(n.clone(), to_json(&ty_of(n), x));
+                    // a dotted `a.b` (ZAP-0084) lands in the object `args.a`
+                    let j = to_json(&field_type(&row.fields, n).unwrap(), x);
+                    let mut parts: Vec<&str> = n.split('.').collect();
+                    let last = parts.pop().unwrap();
+                    let mut at = &mut args;
+                    for k in parts {
+                        at = at
+                            .entry(k)
+                            .or_insert_with(|| json!({}))
+                            .as_object_mut()
+                            .unwrap();
+                    }
+                    at.insert(last.into(), j);
                 }
                 Tok::Extra(n, ty) => {
                     args.insert(n.clone(), to_json(ty, x));
@@ -3291,9 +3357,10 @@ mod tests {
         // `AuditorConsent` (two token domains, no entry); CTR-GOV-0033 Change: -> (109, 144, 141), the router's `UACancelNonceFor`
         // CTR-GOV-0034: -> (111, 146, 143), the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`
         // zether-pool T17 (ZAP-0084): -> (112, 147, 144), `ZetherPoolDepositPublic` (one Zether domain in the vectors)
+        // zether-pool T18 (ZAP-0084): -> (113, 148, 145), `ZetherPoolDepositHidden`
         assert_eq!(
             (structs, domains, calldata),
-            (112, 147, 144),
+            (113, 148, 145),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3308,11 +3375,11 @@ mod tests {
         // the three-key model (CTR-PQZ-0041): -> 108, `PqzRollOver`; round 3zc (CTR-GOV-0030): -> 110, `UASetMaxSupply`,
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
         // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`; CTR-GOV-0034: -> 116, the two pool exclusions; zether-pool T17 (ZAP-0084):
-        // -> 117, `ZetherPoolDepositPublic`
+        // -> 117, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 118, `ZetherPoolDepositHidden`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            117,
-            "112 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            118,
+            "113 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -4154,24 +4221,22 @@ mod tests {
                 let base = Op::parse(&op, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
                 let (env, args, sig) = op_from_calldata(row, &base.data);
                 assert_eq!(env.as_ref(), op.get("envelope"), "{name}");
-                let mut back = args.as_object().unwrap().clone();
+                let mut back = args.clone();
                 // signed, not on the wire (the token reads them): Zether's `accSeq` / `modeNonce`; the PQZ rollover's `rollSeq`,
                 // `rolled`, `entriesHash`, `chainUid` (CTR-PQZ-0041); the pool's public deposit's `chainUid` and `deliveryHash` (the
-                // token hashes the delivery on the wire; ZAP-0084)
+                // token hashes the delivery on the wire; ZAP-0084); the hidden deposit's seven (`DEPOSIT_HIDDEN_OFF`, ZAP-0084)
                 let off = if name == "PqzRollOver" {
                     &["rollSeq", "rolled", "entriesHash", "chainUid"][..]
                 } else if name == "ZetherPoolDepositPublic" {
                     &["chainUid", "deliveryHash"][..]
+                } else if name == "ZetherPoolDepositHidden" {
+                    &DEPOSIT_HIDDEN_OFF[..]
                 } else {
                     &["accSeq", "modeNonce"][..]
                 };
-                for (k, x) in op["args"].as_object().unwrap() {
-                    if off.contains(&k.as_str()) {
-                        back.insert(k.clone(), x.clone());
-                    }
-                }
+                with_off(&mut back, &op, off);
                 assert_eq!(
-                    Value::Object(back).to_string().to_lowercase(),
+                    back.to_string().to_lowercase(),
                     op["args"].to_string().to_lowercase(),
                     "{name} args from the bytes"
                 );
@@ -4200,13 +4265,14 @@ mod tests {
                     let Ok(m) = moved else { continue };
                     walked += 1;
                     // signed, not on the wire: the token reads them (Zether's sequence words; the PQZ rollover's, CTR-PQZ-0041; the
-                    // pool's public deposit's `chainUid`, ZAP-0084)
+                    // pool's public deposit's `chainUid`, ZAP-0084; the hidden deposit's `DEPOSIT_HIDDEN_OFF`)
                     let digest_only = matches!(
                         row.name,
                         "ZetherRollOver"
                             | "ZetherSetRollOverMode"
                             | "PqzRollOver"
                             | "ZetherPoolDepositPublic"
+                            | "ZetherPoolDepositHidden"
                     ) && m.data == base.data;
                     assert!(
                         digest_only
@@ -4218,6 +4284,33 @@ mod tests {
             }
         }
         assert!(walked > 1_200, "{walked}"); // 1,238 leaves over the 68 merged rows (ua-mtx-merge T14; 1,500 over the 112 before)
+    }
+
+    /// ZAP-0084: the hidden deposit's plan reads three members of its signed `statement` (`a.b` tokens) into the call, each at
+    /// its place, and a job without one is refused by its path; the signed words the call does not carry are
+    /// `DEPOSIT_HIDDEN_OFF` (`digest_and_calldata_cannot_diverge`, `job_api_explicit_json_roundtrip`).
+    #[test]
+    fn deposit_hidden_plan_reads_statement_members() {
+        let v = vectors();
+        let row = row_of("ZetherPoolDepositHidden", "zether");
+        let op = op_of("ZetherPoolDepositHidden", "zether", &v).unwrap();
+        let vals = call_values(row, &Op::parse(&op, FEE).unwrap().data).unwrap();
+        let st = &op["args"]["statement"];
+        for (i, ty, n) in [
+            (0, "ZetherMulti", "transfer"),
+            (2, "bytes32", "leaf"),
+            (6, "uint64", "validUntilBlock"),
+        ] {
+            assert_eq!(
+                vals[i],
+                parse(ty, &st[n], n).unwrap(),
+                "argument {i}: statement.{n}"
+            );
+            let mut o = op.clone();
+            o["args"]["statement"].as_object_mut().unwrap().remove(n);
+            let e = Op::parse(&o, FEE).unwrap_err().to_string();
+            assert!(e.contains(&format!("args.statement.{n}: missing")), "{e}");
+        }
     }
 
     /// Nested `msig` (spec 2026-11-02-msig-nested): a slot is `{index, members: [{index, sig}], sig}`. The old `keyData` and a list under an

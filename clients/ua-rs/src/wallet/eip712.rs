@@ -892,6 +892,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZAP-0015: the hidden deposit's statement, nested in `ZetherPoolDepositHidden` (`transfer` the transfer entries' `ZetherMulti`)
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
     ("GrantTerms", "uint128 min,uint128 max,uint128 total,uint128 perWindow,uint32 window,uint64 validUntil,uint32 maxUses,bool delegable,bytes32 scope"),
     // the router ops of the wrap limits, the environments and the chain entries (clientkeys `STRUCTS`)
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
@@ -1014,6 +1016,8 @@ const OPS: &[Op] = &[
     raw("ZetherSetRollOverMode", "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock", &[Z]),
     // ZAP-0017 (anonymity contract spec §5.2): the depositor's public deposit, its own struct (no envelope)
     raw("ZetherPoolDepositPublic", "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock", &[Z]),
+    // ZAP-0015 (anonymity contract spec §5.1): the depositor's hidden deposit, its own struct over its statement (no envelope)
+    raw("ZetherPoolDepositHidden", "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash", &[Z]),
     // CTR-GOV-0033 Change (owner 2026-11-24): the keyed cancel, `lane` in the map the router checks for an op on `target`
     op("UACancelNonceFor", "address target,uint256 lane", &[ROUTER], None),
     op("UAGrantRole", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),

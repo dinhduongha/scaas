@@ -362,6 +362,13 @@ const STRUCTS = Object.fromEntries(
     PqzSignedVerdict: "PqzVerdict pqzVerdict,UASig sig",
     // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash` (0 for the empty form)
     ZetherPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit's signed statement (its `transfer` the `ZetherMulti` the
+    // transfer entries sign), and its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067); the token hashes the link into
+    // the signed `sigmaHash`
+    ZetherPoolDepositHiddenStatement:
+      "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock",
+    ZetherPoolOpeningPok: "G1 a,uint256 zV,uint256 zR0,uint256 zR1",
+    ZetherPoolSigma: "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok",
   }).map(([name, list]) => [name, fields(list)]),
 );
 
@@ -742,6 +749,25 @@ const OPS = {
       ["uint64", m.nonce],
       ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
       ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor (purpose `zether-pool`); the call
+  // takes `statement.transfer`, `statement.leaf`, `statement.validUntilBlock` and, unsigned, `x.transferProof`, `x.sigma`,
+  // `x.depositProof`, `x.delivery`; the token reads `chainUid`, derives `depositor` and `label`, and hashes the delivery, the two
+  // proofs and the Σ link into the signed words itself
+  ZetherPoolDepositHidden: {
+    raw: "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash",
+    on: ZETHER,
+    entry: "mtxPoolDepositHidden",
+    call: (m, sig, x) => [
+      ["ZetherMulti", m.statement.transfer],
+      ["bytes", required(x.transferProof, "the transfer proof")],
+      ["bytes32", m.statement.leaf],
+      ["ZetherPoolSigma", required(x.sigma, "the Σ link")],
+      ["bytes", required(x.depositProof, "the deposit proof")],
+      ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
+      ["uint64", m.statement.validUntilBlock],
       ["UASig", uaSigOf(sig)],
     ],
   },

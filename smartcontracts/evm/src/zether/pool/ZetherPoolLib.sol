@@ -12,6 +12,7 @@ import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
 import {ZetherLib} from "../ZetherLib.sol";
 import {ZetherTranscript} from "../ZetherTranscript.sol";
+import {ZetherTypes} from "../ZetherTypes.sol";
 import {IZetherPool} from "./IZetherPool.sol";
 import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 import {PoseidonBls} from "./PoseidonBls.sol";
@@ -336,6 +337,183 @@ library ZetherPoolLib {
         if (l.associationMode == CHAIN_DERIVED) _assocInsert(label);
         _storeDelivery(leafIndex, delivery);
         emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_PUBLIC, bytes32(0));
+    }
+
+    // ------------------------------------------------------------------ the hidden deposit (ZAP-0015, ZAP-0016), module O
+    // `depositHiddenAdmit`, `depositHiddenDigests` and `depositHiddenFinish` are forwarded by the token (CTR-ZTH-0094):
+    // they read `mtxPoolDepositHidden`'s own arguments, a prefix of them by position, and a tail the token appends.
+
+    /// The entries' common checks (§5): the pool on (`PoolDisabled`), the entry's expiry (`Expired`).
+    function poolOpen(uint64 validUntilBlock) public view {
+        if (!ZetherPoolStore.$().poolOn) revert IZetherPool.PoolDisabled();
+        if (block.number > validUntilBlock) revert IZetherPool.Expired(validUntilBlock);
+    }
+
+    /// ZAP-0015 (2) and (3)'s registration: one leg (`PoolDepositLegs`) whose key is the sink (`PoolSinkKey`), no decoy
+    /// fee (`PoolDecoyFee`); the depositor `toUA(t.yFrom)` a registered Zether UA (`AccountNotRegistered`). Returns it; the
+    /// kind's admission hooks follow in the token.
+    function depositHiddenAdmit(IZetherToken.ZetherMulti calldata t) public view returns (bytes32) {
+        if (t.legs.length != 1) revert IZetherToken.PoolDepositLegs();
+        if (keccak256(abi.encode(t.legs[0].yTo)) != keccak256(ZetherPoolStore.$().sinkKey)) {
+            revert IZetherToken.PoolSinkKey();
+        }
+        if (t.decoyFee != 0) revert IZetherPool.PoolDecoyFee();
+        ZetherTypes.UA ua = ZetherLib.uaOf(t.yFrom);
+        if (!ZetherLib.registeredOn(ChainEnvCode.head().registry, ua)) revert IZetherToken.AccountNotRegistered(ua);
+        return ZetherTypes.UA.unwrap(ua);
+    }
+
+    /// ZAP-0015 (4) to (6)'s digests: `leaf < r` (`NotAField`), the delivery (ZAP-0055); the label (ZAP-0024: source
+    /// hidden, the transfer's own `sendCounter`) absent (`LabelTaken`); the transfer's cheap checks by `ZetherLib.preTransfer`
+    /// (controller call 13: `accSeq`, `sendCounter`, `t.validUntilBlock`, directly before (6); no copy here); then the
+    /// statement digest `D` and the signed digest, which the token hands to `requireAuthorized`. Tail: the token's domain
+    /// separator.
+    function depositHiddenDigests(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata transferProof,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock
+    ) public view returns (bytes32 label, bytes32 digest, bytes32 signed) {
+        label = _hiddenLabel(t, leaf, delivery);
+        bytes32 sh;
+        (sh, digest) = _depositHiddenStatement(
+            Typed(_tailWord(), ChainEnvCode.chainUid()),
+            ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.yFrom)),
+            t,
+            leaf,
+            label,
+            delivery,
+            validUntilBlock
+        );
+        signed = _depositHiddenSigned(_tailWord(), sh, transferProof, sigma, depositProof);
+    }
+
+    /// ZAP-0015 (8) to (10) and ZAP-0016's pool effects, after the transfer: the deposit proof under the token's key 18
+    /// with `(leaf, label, ctx = D mod r)` and `sigma.cCp` (`BadProof`, `PrecompileMissing`); the Σ link (`BadSigma`); the
+    /// opening PoK of `sigma.cCp`, role 1 (`BadOpeningPok`); then the record (source hidden, `ref = entryRef`), the leaf,
+    /// `depositLabels`, the association leaf under `CHAIN_DERIVED`, the delivery, `PoolDeposited`. Tail: `(label, D,
+    /// entryRef)`.
+    function depositHiddenFinish(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) public {
+        Tail memory x = abi.decode(msg.data[msg.data.length - 96:], (Tail));
+        IZetherPoolVerifier set = IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL));
+        _depositVerify(set, leaf, x, sigma, depositProof);
+        _depositLinks(set, t, leaf, x, sigma, depositProof);
+        _depositHiddenEffects(t, leaf, x, delivery);
+    }
+
+    /// `depositHiddenFinish`'s tail: the label, the statement digest `D` and the transfer's `entryRef`.
+    struct Tail {
+        bytes32 label;
+        bytes32 digest;
+        bytes32 entryRef;
+    }
+
+    /// The last word of the forwarded calldata (the token's tail).
+    function _tailWord() private pure returns (bytes32) {
+        return bytes32(msg.data[msg.data.length - 32:]);
+    }
+
+    function _hiddenLabel(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) private view returns (bytes32 label) {
+        if (uint256(leaf) >= R) revert IZetherPool.NotAField();
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        _checkDelivery(delivery, l.ragequitMode == RAGEQUIT_CREATOR);
+        ZetherTypes.UA from = ZetherLib.uaOf(t.yFrom);
+        label = _label(
+            ChainEnvCode.chainUid(),
+            address(this),
+            ZetherTypes.UA.unwrap(from),
+            ZetherPoolTypes.SOURCE_HIDDEN,
+            t.sendCounter
+        );
+        if (l.deposits[label].source != 0) revert IZetherPool.LabelTaken();
+        ZetherLib.ZetherStorage storage z = ZetherLib.$();
+        ZetherLib.preTransfer(ZetherLib.acct(z.acct[from], z.p), t);
+    }
+
+    function _depositVerify(
+        IZetherPoolVerifier set,
+        bytes32 leaf,
+        Tail memory w,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata proof
+    ) private view {
+        uint256[] memory x = new uint256[](3);
+        (x[0], x[1], x[2]) = (uint256(leaf), uint256(w.label), _ctx(w.digest));
+        IZetherToken.G1[] memory c = new IZetherToken.G1[](1);
+        c[0] = sigma.cCp;
+        set.verify(_depositId(), x, c, proof);
+    }
+
+    function _depositLinks(
+        IZetherPoolVerifier set,
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 leaf,
+        Tail memory w,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof
+    ) private view {
+        DepositLinkStmt memory p;
+        p.hPool = poolSink();
+        (p.cOut, p.dOut) = (t.legs[0].cOut, t.dOut);
+        (p.leaf, p.label, p.entryRef) = (leaf, w.label, w.entryRef);
+        p.depositor = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.yFrom));
+        Bases memory b = _depositBases(set);
+        Dom memory d = Dom(ChainEnvCode.chainUid(), block.chainid, address(this));
+        ZetherPoolTypes.ZetherPoolSigma memory s = sigma;
+        _verifyDepositSigma(d, w.digest, p, b, s);
+        _verifyOpeningPok(d, w.digest, 1, keccak256(depositProof), b, s.cCp, s.pok);
+    }
+
+    /// ZAP-0009: the deposit key's bases from the tail of its digest preimage, `… ‖ u32be(1) ‖ (u8 role ‖ u32be j ‖ B_1) ‖
+    /// B_2 ‖ B_3` (circuit 18 commits one column); the preimage is the one whose `sha256` the token checked at creation
+    /// (`PoolKeyDigest`), so its layout is the pinned key's.
+    function _depositBases(IZetherPoolVerifier set) private view returns (Bases memory b) {
+        bytes memory k = set.keyBytes(_depositId());
+        uint256 n = k.length;
+        (b.b1, b.b2, b.b3) = (_g1At(k, n - 384), _g1At(k, n - 256), _g1At(k, n - 128));
+    }
+
+    function _g1At(bytes memory k, uint256 o) private pure returns (IZetherToken.G1 memory g) {
+        assembly ("memory-safe") {
+            let p := add(add(k, 32), o)
+            mstore(g, mload(p))
+            mstore(add(g, 32), mload(add(p, 32)))
+            mstore(add(g, 64), mload(add(p, 64)))
+            mstore(add(g, 96), mload(add(p, 96)))
+        }
+    }
+
+    function _depositHiddenEffects(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 leaf,
+        Tail memory w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) private {
+        (bytes32 label, bytes32 entryRef) = (w.label, w.entryRef);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        bytes32 depositor = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.yFrom));
+        uint32 leafIndex = _insert(leaf);
+        l.deposits[label] = ZetherPoolStore.Deposit(
+            depositor, entryRef, leafIndex, uint32(l.depositLabels.length), ZetherPoolTypes.SOURCE_HIDDEN, false
+        );
+        l.depositLabels.push(label);
+        if (l.associationMode == CHAIN_DERIVED) _assocInsert(label);
+        _storeDelivery(leafIndex, delivery);
+        emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_HIDDEN, entryRef);
     }
 
     /// ZAP-0055: the one empty form, `kemScheme` 0 with every field empty.

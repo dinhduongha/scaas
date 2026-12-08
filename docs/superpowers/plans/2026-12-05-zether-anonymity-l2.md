@@ -291,6 +291,23 @@ release checks over the whole.
     and `t.validUntilBlock` are checked by one internal function of `ZetherLib` that the transfer entries and the
     hidden deposit both call; `ZetherPoolLib` holds no copy. Task 2 extracts it with no behaviour change, Task 18
     calls it directly before ZAP-0015 (6).
+14. **The hidden deposit's transfer proof is `zether-prover`'s, made in three passes** (2026-12-09, Task 18; controller
+    call, the owner may override): the forge fixture writes the state (`entries-fixture.json`); `zether-cli
+    pool-entries prepare` runs `prepare_pool_deposit` from each row's seed (statement, memo); the fixture computes
+    `ZetherPoolDepositHiddenStatement`'s digest `D` from that statement with the library's own typed builder and writes
+    it into the fixture; `zether-cli pool-entries prove` proves the same preparation under the pool `opTag` over `D`
+    (`prove_pool_deposit` takes `D` as an input: no EIP-712 code in `zether-prover`) and writes
+    `entries-transfer.json` with the opening `s`; `zether-pool-vectors entries` makes the deposit proof, Σ link and
+    opening PoK from both files. No dependency between the pool crate and `zether-prover` (the L0 plan's call 1).
+15. **`ZetherLib.transferPool`, a public entry of the library** (2026-12-09, Task 18; controller call, the owner may
+    override): module O forwards the hidden deposit's `(t, transferProof)` to it (CTR-ZTH-0094's `_lib`, a declared
+    entry, no fallback routing), and it calls `transferMultiWith` with the pool leg on (the sink key from the pool's
+    store, the binding `D`). +412 B to `ZetherLib`, under its T-1 line (over T-2: a notice).
+16. **The deposit key's bases B_1..B_3 are read from the tail of `keyBytes(18)`** (2026-12-09, Task 18; controller call,
+    the owner may override): ZAP-0009's preimage ends `… ‖ (u8 role ‖ u32be j ‖ B_1) ‖ B_2 ‖ B_3`, the preimage whose
+    digest the token checked at creation.
+17. **One task per run for Tasks 18–20** (2026-12-09; controller call): Task 18 is committed and reported alone; the node
+    `guard.rs` `open_rows` extension for the permissionless withdraw row is Task 19's.
 
 ---
 
@@ -887,8 +904,9 @@ errors `PublicDepositsOff`, `DenominationUnknown`, `PoolNonce`, `LabelTaken`.
 ### Task 18: `mtxPoolDepositHidden` (ZAP-0015, ZAP-0016, ZAP-0005's invariant)
 
 **Files:** Modify `ZetherPoolLib.sol`, `ZetherLayer.sol` (the forward into `ZetherLib` with Task 2's `PoolLeg`), the
-faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entries`, controller call 6); Create
-`smartcontracts/vectors/zether-pool/{entries-fixture,entries}.json`; Test
+faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entries`, controller call 6),
+`clients/zether-prover/src/{vectors.rs,bin/zether-cli.rs}` (`pool-entries`, controller call 14); Create
+`smartcontracts/vectors/zether-pool/{entries-fixture,entries-transfer,entries}.json`; Test
 `test/zether/pool/PoolDepositHidden.t.sol`, `harness/PoolEntryFixture.t.sol`
 
 **Interfaces:**

@@ -6551,6 +6551,42 @@
     "group": "P"
    },
    {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "fb4a3796",
     "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
     "name": "mtxPoolDepositPublic",
@@ -9930,6 +9966,42 @@
     "vis": "external",
     "domain": "pay",
     "group": "P"
+   },
+   {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "fb4a3796",
@@ -28149,6 +28221,42 @@
     "group": "P"
    },
    {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "fb4a3796",
     "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
     "name": "mtxPoolDepositPublic",
@@ -32095,6 +32203,42 @@
     "vis": "external",
     "domain": "pay",
     "group": "P"
+   },
+   {
+    "sel": "0eec98a1",
+    "sig": "mtxPoolDepositHidden(IZetherToken.ZetherMulti,bytes,bytes32,ZetherPoolTypes.ZetherPoolSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,uint64,IUARegistry.UASig)",
+    "name": "mtxPoolDepositHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "bytes calldata transferProof",
+     "bytes32 leaf",
+     "ZetherPoolTypes.ZetherPoolSigma calldata sigma",
+     "bytes calldata depositProof",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "uint64 validUntilBlock",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "t",
+     "transferProof",
+     "leaf",
+     "sigma",
+     "depositProof",
+     "delivery",
+     "validUntilBlock",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "fb4a3796",

@@ -110,6 +110,16 @@ pub(super) const ROWS: &[Def] = &[
         "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock",
         "depositor denomination rightPair salt nonce delivery:ZetherPoolDelivery validUntilBlock @ua",
     ),
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor; the call takes three members
+    // of the signed statement and, unsigned, the two proofs, the Σ link and the delivery; the token reads `chainUid`, derives
+    // `depositor` and `label`, and hashes the delivery, the proofs and the link itself
+    (
+        "ZetherPoolDepositHidden",
+        "mtxPoolDepositHidden",
+        Z,
+        "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash",
+        "statement.transfer transferProof:bytes statement.leaf sigma:ZetherPoolSigma depositProof:bytes delivery:ZetherPoolDelivery statement.validUntilBlock @ua",
+    ),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain, no entry (relayed beside the
     // holder's op, never built here)
     (

@@ -11922,6 +11922,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolDecoyFee",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolDisabled",
      "type": "error"
     },
@@ -14927,6 +14932,11 @@
       }
      ],
      "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDecoyFee",
      "type": "error"
     },
     {
@@ -31260,6 +31270,11 @@
     },
     {
      "inputs": [],
+     "name": "PoolDecoyFee",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "PoolDisabled",
      "type": "error"
     },
@@ -34937,6 +34952,11 @@
       }
      ],
      "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDecoyFee",
      "type": "error"
     },
     {

@@ -1314,6 +1314,19 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         return 13;
     }
 
+    function mtxPoolDepositHidden(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata transferProof,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(t, transferProof, leaf, sigma, depositProof, delivery, validUntilBlock, auth);
+    }
+
     function mtxPoolDepositPublic(
         bytes32 depositor,
         uint64 denomination,

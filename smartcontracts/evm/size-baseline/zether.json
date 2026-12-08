@@ -8,11 +8,11 @@
     "WrappedZetherTokenZ": "module",
     "ZetherLib": "library"
   },
-  "NormalZetherToken": 19701,
+  "NormalZetherToken": 20120,
   "NormalZetherTokenP": 25419,
-  "WrappedZetherToken": 26125,
+  "WrappedZetherToken": 26519,
   "WrappedZetherTokenP": 25966,
   "WrappedZetherTokenW": 27510,
   "WrappedZetherTokenZ": 30571,
-  "ZetherLib": 33722
+  "ZetherLib": 34134
 }

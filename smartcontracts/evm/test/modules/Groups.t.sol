@@ -101,7 +101,7 @@ contract GroupsTest is Test {
     /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
     /// six views.
-    string[13] internal oNames = [
+    string[14] internal oNames = [
         "poolOn",
         "poolConfig",
         "poolSink",
@@ -109,6 +109,7 @@ contract GroupsTest is Test {
         "poolDeliveries",
         "poolDeliveryCount",
         "mtxPoolDepositPublic",
+        "mtxPoolDepositHidden",
         "poolDeposit",
         "poolNonce",
         "poolLeaves",

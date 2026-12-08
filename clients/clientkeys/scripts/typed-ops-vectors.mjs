@@ -32,6 +32,7 @@ import { releaseApprovalKey } from "../src/factory.js";
 import { ecdsa, nativeSk, nativeAddr, nativeUa, be, secretOf, SECP_N, SCHEMES } from "./ua-signers.mjs";
 import * as ua from "../src/ua.js";
 import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
+import { sigmaHash } from "./zether-pool-typed-vectors.mjs";
 
 const VECTORS = fileURLToPath(new URL("../../../smartcontracts/vectors/", import.meta.url));
 const OUT = process.argv[2] ?? join(VECTORS, "typed");
@@ -480,6 +481,34 @@ ROW.ZetherPoolDepositPublic = {
     creatorMemo: fromHex(POOL_DELIVERY.creatorMemo),
   }),
 };
+const field = (f) => ({ type: f.split(" ")[0], name: f.split(" ")[1] });
+// ZAP-0015 (zether-pool L2 Task 18): a hidden deposit with the same delivery; the call takes the two proofs, the Σ link and the
+// delivery unsigned (`extra`), the struct signs their hashes (`sigmaHash` the ABI encoding's, ZAP-0039) and the delivery's
+const POOL_HIDDEN = {
+  transferProof: filler("hidden.transferProof", 160),
+  sigma: fill("ZetherPoolSigma", "hidden.sigma", {
+    G1: TYPED_OPS.ZetherPoolDepositHidden.types.G1,
+    ZetherPoolSigma: [
+      "G1 cCp",
+      "G1 a1",
+      "G1 a2",
+      "uint256 zV",
+      "uint256 zS",
+      "uint256 zR0",
+      "uint256 zR1",
+      "Pok pok",
+    ].map(field),
+    Pok: ["G1 a", "uint256 zV", "uint256 zR0", "uint256 zR1"].map(field),
+  }),
+  depositProof: filler("hidden.depositProof", 96),
+  delivery: POOL_DELIVERY,
+};
+ROW.ZetherPoolDepositHidden = {
+  statement: { chainUid: contexts.A.chainUid, deliveryHash: ROW.ZetherPoolDepositPublic.deliveryHash },
+  transferProofHash: hex(keccak_256(fromHex(POOL_HIDDEN.transferProof))),
+  sigmaHash: sigmaHash(POOL_HIDDEN.sigma),
+  depositProofHash: hex(keccak_256(fromHex(POOL_HIDDEN.depositProof))),
+};
 
 function sample(name, op) {
   const own = {};
@@ -530,6 +559,7 @@ function extraOf(name, td, at) {
   if (base === "CreateInstance") return { initCall: INIT_CALL };
   if (base === "SetAuditorKey") return { pop: filler("pop", 160) };
   if (base === "ZetherPoolDepositPublic") return { delivery: POOL_DELIVERY };
+  if (base === "ZetherPoolDepositHidden") return POOL_HIDDEN;
   if (base === "SetAuditorUA") return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
   return undefined;
 }
@@ -620,7 +650,9 @@ const out = {
     "as the contract hashes it. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
     "proofs or ciphertexts. `extra`: what the entry takes unsigned (`meta`: the `PayMeta` a pay entry takes last, pay-meta-tax T41; " +
     "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f; `delivery`: the `ZetherPoolDelivery` " +
-    "`mtxPoolDepositPublic` takes, its hash the signed `deliveryHash`, ZAP-55). " +
+    "`mtxPoolDepositPublic` and `mtxPoolDepositHidden` take, its hash the signed `deliveryHash`, ZAP-55; `transferProof`, `sigma`, " +
+    "`depositProof`: what `mtxPoolDepositHidden` takes unsigned, their hashes the signed `transferProofHash`, `sigmaHash`, " +
+    "`depositProofHash`, ZAP-15). " +
     '`release: "3h"` (group 3h, pqz-proof-path spec §9.3, C9): a row of a format 3h moved (the six PQZ debits gain `ownTag`); those rows ' +
     'leave the relayer and the fee recipient unbound at fee 0 (mode 0), 0 in the message and the calldata. `release: "three-keys"` ' +
     "(spec 2026-11-13 pqz-three-keys, CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two `PqzOpening`s (the two single " +

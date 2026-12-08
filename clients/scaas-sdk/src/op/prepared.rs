@@ -292,6 +292,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxRollOverSigned", &["pqz"]),
     // zether-pool L2 Task 17 (ZAP-0017): the Zether pool's public deposit, no sdk_gas row yet (no SDK entry point, `surface::PLANNED`)
     ("mtxPoolDepositPublic", &["zether"]),
+    // zether-pool L2 Task 18 (ZAP-0015): the hidden deposit, likewise
+    ("mtxPoolDepositHidden", &["zether"]),
 ];
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";

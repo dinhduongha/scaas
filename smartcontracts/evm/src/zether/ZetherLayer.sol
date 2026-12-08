@@ -181,6 +181,64 @@ abstract contract ZetherLayer is MetaTokenBase {
         ZetherPoolLib.depositPublicEffects(depositor, denomination, rightPair, salt, label, delivery);
     }
 
+    /// @notice ZAP-0015, ZAP-0016 (§5.1): the hidden deposit, in ZAP-0015's order: (1) `PoolDisabled`, `Expired`, the
+    ///         regulated kinds' `PAUSE`; (2), (3)'s registration in the library, then the kind's `_regSender` and
+    ///         `_regReceiver` on the depositor; (4), (5), the transfer's cheap checks and the digests in the library; (6) the
+    ///         depositor's signature (purpose `zether-pool`); (7) the transfer through `ZetherLib.transferPool` (the pool
+    ///         leg, its beneficiary under the unshield's recipient rule before the proof, CTR-ZTH-0005's Change of
+    ///         2026-12-08), its inner fee paid from `SHIELD_POOL`; (8) to (10) and the pool's effects in the library. The
+    ///         transfer's effects precede (8) to (10) in this one call; a later refusal reverts them all.
+    function _mtxPoolDepositHiddenBody(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata transferProof,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32 label) {
+        (transferProof, leaf, sigma, depositProof, delivery);
+        ZetherPoolLib.poolOpen(validUntilBlock);
+        _regPoolPause();
+        bytes32 digest;
+        (label, digest) = _poolDepositAuthorize(auth);
+        bytes32 entryRef = _poolDepositTransfer(t.beneficiaryUA, digest);
+        _lib(address(ZetherPoolLib), ZetherPoolLib.depositHiddenFinish.selector, abi.encode(label, digest, entryRef));
+    }
+
+    /// ZAP-0015 (2) to (6).
+    function _poolDepositAuthorize(IUARegistry.UASig calldata auth) private returns (bytes32 label, bytes32 digest) {
+        bytes32 depositor =
+            abi.decode(_lib(address(ZetherPoolLib), ZetherPoolLib.depositHiddenAdmit.selector, ""), (bytes32));
+        _regSender(depositor);
+        _regReceiver(depositor);
+        bytes32 signed;
+        (label, digest, signed) = abi.decode(
+            _lib(
+                address(ZetherPoolLib),
+                ZetherPoolLib.depositHiddenDigests.selector,
+                abi.encode(_separator(ChainEnvCode.chainUid()))
+            ),
+            (bytes32, bytes32, bytes32)
+        );
+        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
+    }
+
+    /// ZAP-0015 (7): the transfer with the pool leg; the inner fee to the beneficiary.
+    function _poolDepositTransfer(bytes32 beneficiary, bytes32 digest) private returns (bytes32 entryRef) {
+        _regName(beneficiary);
+        _requireBeneficiary(beneficiary);
+        ZetherLib.Paid memory f;
+        (entryRef, f) = abi.decode(
+            _lib(
+                address(ZetherLib), ZetherLib.transferPool.selector, abi.encode(ZetherLib.defaultMode(), _env(), digest)
+            ),
+            (bytes32, ZetherLib.Paid)
+        );
+        _fromPool(ZetherTypes.UA.wrap(beneficiary), f.txFee);
+    }
+
     /// §5.2: the signed digest under the token's domain, `chainUid` the token's own.
     function _depositPublicDigest(
         bytes32 depositor,

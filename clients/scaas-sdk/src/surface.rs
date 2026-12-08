@@ -18,13 +18,14 @@ pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
 /// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are
-/// the anonymity design's layer L4 (PLANNED); so does the Zether pool's public deposit (ZAP-0017, ZAP-0071: its note, delivery and
-/// deposit choice are layer L3's, the entry point L4's).
+/// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits (ZAP-0017, ZAP-0015, ZAP-0071:
+/// their note, delivery and deposit choice are layer L3's, the entry points L4's).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
     ("UAZetherPoolExclude", "gov_router"),
     ("ZetherPoolDepositPublic", "zether"),
+    ("ZetherPoolDepositHidden", "zether"),
 ];
 
 /// Every typed entry point.
