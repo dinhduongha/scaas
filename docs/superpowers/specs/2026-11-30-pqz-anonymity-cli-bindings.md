@@ -2,7 +2,7 @@
 
 **Status:** SPECIFIED; §28.8 says what is BUILT today, without the pool; nothing of the pool is built. Written
 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's two rules (owner
-2026-12-08): this file adds no rule id. Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
+2026-12-08): this file adds no rule id. Reviewed twice by Fable (2026-12-08); revision 3 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's, unchanged; this file's
 subsections continue §28 after L5's (L5 ends at §28.4; L6 is §28.8 to §28.12). PQZ ≠ Zether: the Zether pool's L6 is
@@ -29,6 +29,9 @@ This spec closes only after L4 is reviewed clean.
 ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: U-1 (§28.11: a pool command's class comes from a two-sided list in the test), U-2 (§28.9: the two
 limits as facts, and `EXCLUDED` until question 3 is answered), U-3 (§28.12: what is built while questions 1 and 4
 are open), D-3 (the subsection numbers), D-4 (the languages by CLI-SDK-0012). No rule id is added.
+
+**Revision 3 (2026-12-08).** After the second Fable review. Row fixed: R2-6 (§28.9, §28.12: the test that makes a call
+an `EXCLUDED` row). No rule id is added.
 
 ## 28. CLI and bindings (part of §28)
 
@@ -60,8 +63,9 @@ excluded list, as for every SDK call ([CLI-SDK-0017](../../clients/scaas-cli.md#
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
 at most 1 MiB (`OutputTooLarge`, nothing printed). A handoff with one proof at the design set is 186,808 to 202,856 B,
 373,616 to 405,712 hex characters; a three-job group's is 1,185,040 hex characters
-([job-api.md](../../node/job-api.md#NODE-JOB-0032)). Until question 3 of §28.12 is answered, a call whose input or
-output cannot pass them is an `EXCLUDED` row.
+([job-api.md](../../node/job-api.md#NODE-JOB-0032)). Until question 3 of §28.12 is answered, a call is an `EXCLUDED`
+row when a value its rule allows cannot pass a limit (the handoff calls; the ASP root's leaf list; the dedications),
+so the list is the same in every build.
 
 How the CLI's existing rules read for the pool's commands; none of this is new:
 
@@ -116,8 +120,8 @@ file's mode.
    `prepare_*` and returns a prepared value that `Op` submits, and the CLI's `confirm_class` is keyed on that name.
    Do the pool's calls keep PQP-0116's names or take the `prepare_*` form? It is L4's to settle in its plan.
 3. **Values longer than one argument.** A handoff with its proof (the cooperative ragequit's, the submitter's), an ASP
-   root's leaf list and 1,024 dedication entries can fail §28.9's two limits, and a call whose value does is an
-   `EXCLUDED` row until this is answered. The CLI has no file form for a public value today. Add one?
+   root's leaf list and 1,024 dedication entries can fail §28.9's two limits, and a call whose rule allows such a value
+   is an `EXCLUDED` row until this is answered. The CLI has no file form for a public value today. Add one?
 4. **The view key's file**: the frame says "created owner-only". Also refuse an existing path and a symlink?
 5. **The wrappers without PQZ key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
    `ua-cs` and `ua-dart` hold no PQZ key code today. PQP-0115 says every wrapper adds the pool's builders, digests

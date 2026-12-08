@@ -1,7 +1,7 @@
 # PQZ anonymity: the node (a side service)
 
 2026-12-08. **Status:** SPECIFIED; nothing here is built (the one built part is named in §2). Everything cryptographic is
-**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed once by Fable (2026-12-08); revision 2 is
+**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed twice by Fable (2026-12-08); revision 3 is
 not reviewed again. The overview,
 [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the pool's rulings and its table of every layer. PQZ ≠
 Zether: the Zether pool's node part is its own spec,
@@ -38,6 +38,12 @@ amends), N-8 (§4: the citations that move), N-9 (PQP-0133, PQP-0135: `[pqz_veri
 dropped), N-11 (b) (PQP-0136: the finality time), E-1 (PQP-0134: a refusal from a store), E-2 and E-3 (PQP-0137's
 rows), F-1 (a) and (b) (PQP-0129), D-1 (§8: a required change to L4), D-3 (the Contents link, the controller calls
 now ruled, §8 item 6). No rule id is added.
+
+**Revision 3 (2026-12-08).** After the second Fable review and its verification (ARCH-POS-0037). Rows fixed: R2-1
+(PQP-0135: a pool fee with `fee_recipient` unset is refused at validation), R2-3 (PQP-0133: the configuration is held
+for every `OFFCHAIN` pool token served), R2-4 (PQP-0128: an entry that is no fee token announces no minimum; PQP-0135
+cites the resolution, no list), R2-5 (PQP-0133: a signer reached only through stores), R2-7 (PQP-0128: the `/v1/info`
+amendment named; the pin). §8's questions 7 and 8 leave as controller calls. No rule id is added.
 
 ## 0. Rulings applied
 
@@ -118,17 +124,18 @@ per chain, under `pool_tokens`, one object per pool token the gateway serves:
 | `token` | address | the pool token |
 | `design` | string | `"pqz"` |
 | `relayers` | array of address | this chain's lane addresses; a relayer-bound entry names one of them, and the node sends the job from that lane ([NODE-JOB-0008](../../node/job-api.md#NODE-JOB-0008)) |
-| `fee_min` | object | `{"fee", "feeB", "feeL"}`, decimal strings in token units: the least the intake takes for each, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves |
+| `fee_min` | object | `{"fee", "feeB", "feeL"}`, decimal strings in token units: the least the intake takes for each, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
 | `release_margin_blocks` | number | `pool_release_margin_blocks` ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)) |
 | `fee0_entries` | array of string | the fee-0 entries this gateway takes (step 2), as NODE-GW-0003 already lists them |
 
-The chain's `fee_recipient` is the field the announce already has. `GET /v1/info` answers the same values
-([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); both read one source. The announce is what the intake applies when
+The chain's `fee_recipient` is the field the announce already has. `GET /v1/info` answers the same values:
+[NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) lists there the three minimum fees and the release margin only, so
+this rule amends it too, with `relayers` and `fee0_entries`. Both read one source. The announce is what the intake applies when
 it answers, not a promise: a job is priced at its intake and at each later check NODE-JOB-0030 names. Nothing
 authenticates the announce beyond the gateway's transport, and nothing needs to: a wrong one costs the wallet a refused
 job, never funds (the token pays only the `relayer` and the recipient the proof binds). An unsigned job at fee 0 stays
 under [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule.
-Pins: a pool token listed with every field; a withdraw bound to a listed lane at `fee_min.fee` queued; the same after
+Pins: a pool token listed with every field of a reachable token (PQP-0133); a withdraw bound to a listed lane at `fee_min.fee` queued; the same after
 the fee file's rate was raised refused `POOL_FEE_BELOW_QUOTE`, the announce showing the new rate.
 
 <a id="PQP-0129"></a>**PQP-0129 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). An
@@ -225,13 +232,16 @@ recomputed one dropped; a store returning a refusal row and then a valid part: t
   reply is. The amendment goes into NODE-JOB-0034.
 - **The times of an attached request** (NODE-JOB-0035's `TIME_BEYOND_SIGNER_LIMIT`) are checked against the configured
   caps of every signer the node will ask. A signer with no configured cap is asked without that check; its own refusal
-  (`REQUEST_EXPIRED`, `VALID_UNTIL_RANGE`) then makes the attachment unusable at that signer.
+  (`REQUEST_EXPIRED`, `VALID_UNTIL_RANGE`) then makes the attachment unusable at that signer. A signer reached only
+  through stores returns no refusal the node acts on (PQP-0134): only its configured caps shorten the times, and a
+  request it refuses for its times waits to the job's block bound.
 - **A verifier the configuration cannot reach.** When the configured paths reach signers below the verifier's
   threshold, the node cannot obtain a verdict. A pool job that needs one from the node (every `OFFCHAIN` entry but a
   step 2 that carries a usable verdict) is refused at intake `422 PQZ_VERIFIER_UNREACHABLE`, zero sends. The refusal
   is a check of a new insertion only, in the intake's step 8: an identical retry is answered first with its job and
-  `uid` ([NODE-JOB-0004](../../node/job-api.md#NODE-JOB-0004)). It reads the token's verifier configuration the node
-  already holds (reread at each new block, NODE-JOB-0034), never a fresh RPC at the job API's intake; at door A it sits
+  `uid` ([NODE-JOB-0004](../../node/job-api.md#NODE-JOB-0004)). It reads the token's verifier configuration, which the
+  node holds for every `OFFCHAIN` pool token it serves and rereads at each new block (as NODE-JOB-0034 does for a waiting
+  job), never a fresh RPC at the job API's intake; at door A it sits
   before the simulation. A job already queued when a rotation or a configuration change makes its verifier unreachable
   waits and is retried as for a verifier that is down; it is never `dead` for it. Such a token stays in the announce
   with its `fee0_entries`, and with empty `relayers` and no `fee_min`.
@@ -278,10 +288,11 @@ configuration authority already ruled ([NODE-STO-0003](../../node/store.md#NODE-
 | the rates behind `fee_min` | the fee file, the token's `functions` entries for the pool's withdraw, step B and link | — | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) |
 | the signers' paths and caps | `node.toml` `[pqz_verifier]` | — | PQP-0133 |
 
-The pool entries resolve as every function does (NODE-JOB-0037: the function's entry, the token's table, `default`,
-the built-in rule). The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED
+The pool entries resolve as every function does (NODE-JOB-0037's resolution). The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED
 there). The configuration is validated at start and by the admin route as every other row is: a chain serving a pool token without
-`pool_release_margin_blocks` is refused, never defaulted.
+`pool_release_margin_blocks` is refused, never defaulted. A chain whose fee file charges a pool entry of a pool token it
+serves, with `fee_recipient` unset, is refused the same way: the pool token pays no fee to recipient 0
+(`PoolFeeRecipient()`), and the node names no lane in its place.
 
 ## 6. Operations and threats
 
@@ -360,8 +371,9 @@ Still open:
 6. **The Codex pass.** This spec depends on the contract spec, whose Codex pass is pending; a change there to an entry,
    a view or an error moves §2's rows and the node rules behind them. PQP-0129's definition does not move: the id is
    over the call's bytes, whatever its fields.
-7. **The door's availability.** One gateway's door can be held at `QUOTA` by junk at no cost to the sender
-   (PQP-0137's first row). Is the wallet's next relayer enough, or is a stronger guarantee wanted for one gateway?
-8. **An attachment while the verifier is unreachable.** A depositor's request attached to a waiting step 2
-   (NODE-JOB-0035) is accepted while the configured paths are below the threshold, and expires unused. Refuse it by
-   name at the attach, or leave it as for a verifier that is down?
+
+Controller calls (2026-12-08), made from the rules in force; not owner rulings:
+- **A door held at `QUOTA`** (PQP-0137's first row): no stronger guarantee for one gateway; the wallet's next relayer
+  (PQP-0093) is the answer.
+- **An attachment while the verifier is unreachable** (PQP-0133): accepted, as for a verifier that is down; no refusal
+  at the attach.

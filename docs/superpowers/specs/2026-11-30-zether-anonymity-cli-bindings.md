@@ -2,7 +2,7 @@
 
 **Status:** SPECIFIED; §23.8 says what is BUILT today, without the pool; nothing of the pool is built. Written
 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's two rules (owner
-2026-12-08): this file adds no rule id. Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
+2026-12-08): this file adds no rule id. Reviewed twice by Fable (2026-12-08); revision 3 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings and §0's table of every layer. Rule
 ids and section numbers are the design's, unchanged; this file's subsections continue §23 after L5's (L5 ends at §23.4; L6 is §23.8 to §23.12). Zether ≠ PQZ:
@@ -29,6 +29,9 @@ This spec closes only after L4 is reviewed clean.
 ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: U-1 (§23.11: a pool command's class comes from a two-sided list in the test), U-2 (§23.9: the two
 limits as facts, and `EXCLUDED` until question 4 is answered), U-3 (§23.12: what is built while questions 1 and 5
 are open), D-3 (the subsection numbers). No rule id is added.
+
+**Revision 3 (2026-12-08).** After the second Fable review. Row fixed: R2-6 (§23.9, §23.12: the test that makes a call
+an `EXCLUDED` row). No rule id is added.
 
 ## 23. CLI and bindings (part of §23)
 
@@ -59,8 +62,8 @@ and the import reads a file or stdin (ZAP-0087's custody; review X-6); a call th
 excluded list ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
 
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
-at most 1 MiB (`OutputTooLarge`, nothing printed). Until question 4 of §23.12 is answered, a call whose input or
-output cannot pass them is an `EXCLUDED` row.
+at most 1 MiB (`OutputTooLarge`, nothing printed). Until question 4 of §23.12 is answered, a call is an `EXCLUDED` row when a value its rule allows cannot
+pass a limit (the ASP root's leaf list; the dedications), so the list is the same in every build.
 
 How the CLI's existing rules read for the pool's commands; none of this is new:
 
@@ -119,7 +122,8 @@ file's mode.
 3. **A token fee under `--yes`.** ZAP-0077 says no SDK rule caps a pool fee in token units and the confirmation row
    is its only guard. Under `--yes` nobody reads that row. Should a script have to name the fee, or is that accepted?
 4. **Values longer than one argument.** An ASP root's leaf list and 1,024 dedication entries can exceed one
-   command-line argument (§23.9's limits), and a call whose value does is an `EXCLUDED` row until this is answered.
+   command-line argument (§23.9's limits), and a call whose rule allows such a value is an `EXCLUDED` row until this is
+   answered.
    The CLI has no file form for a public value today. Add one?
 5. **The view key's file**: the frame says "created owner-only". Also refuse an existing path and a symlink?
 6. **The reference string without a network** (ZAP-0078): the SDK downloads it. Should the CLI take it from a file

@@ -1,7 +1,7 @@
 # Zether anonymity: the node (a side service)
 
 2026-12-08. **Status:** SPECIFIED; nothing here is built (the one built part is named in §2). Everything cryptographic is
-**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed once by Fable (2026-12-08); revision 2 is
+**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed twice by Fable (2026-12-08); revision 3 is
 not reviewed again. The overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the pool's rulings and its table of every layer.
 Zether ≠ PQZ: the PQZ pool's node part is its own spec,
@@ -38,6 +38,12 @@ N-5 (ZAP-0089, ZAP-0093: `fee_min` by the entry's state), N-11 (b) (ZAP-0094: th
 mode check, the unkeyed scalars), N-13 (ZAP-0093: `pool_work_per_minute` is the namespace's), E-2 (ZAP-0095's first
 row), F-1 (c) (ZAP-0090: what a withdraw's id covers), D-2 (ZAP-0089: `/v1/info`; §8 item 7), D-3 (the Contents link,
 the controller calls now ruled). No rule id is added.
+
+**Revision 3 (2026-12-08).** After the second Fable review and its verification (ARCH-POS-0037). Rows fixed: R2-1
+(ZAP-0093: a pool fee whose payee is unset is refused at validation), R2-2 as the verifier corrected it (ZAP-0089:
+`relayer` is the native id of `fee_recipient`, a withdraw's payee only), the hidden deposit's payee (ZAP-0089, ZAP-0093:
+its own setting and field, a controller call), R2-4 (ZAP-0089: an entry that is no fee token announces no minimum;
+ZAP-0093 cites the resolution, no list). §8's questions 6 and 7 leave as controller calls. No rule id is added.
 
 ## 0. Rulings applied
 
@@ -79,7 +85,7 @@ Status of every row: **SPECIFIED**, nothing built, except the last row.
 |---|---|---|---|
 | Wire rows | [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030), "Zether pool rows" | six rows: the hidden deposit, the public deposit, the two withdraws, the ragequit, the ASP root, the exclusion through the router; each a direct `call` on the pool token but the last | ZAP-0057, ZAP-0084 |
 | Named fields, the two bounds, admission, work budget, simulation | NODE-JOB-0030 | bytes built from named fields; `HEX_ARGS_REFUSED`; a `first_spend` claim by the nullifier for a withdraw and a ragequit; `POOL_ROOT_STALE` for `UnknownRoot` and `UnknownAspRoot` | ZAP-0057, ZAP-0060 |
-| Payment | NODE-JOB-0030 | a withdraw only when `relayer` is this node's fee recipient and `fee` is at or above its quote; a hidden deposit only when `t.beneficiaryUA` is and the transfer's inner fee is; the other signed rows at fee 0 | ZAP-0057 |
+| Payment | NODE-JOB-0030 | a withdraw only when `relayer` is the native id of this node's `fee_recipient` and `fee` is at or above its quote; a hidden deposit only when `t.beneficiaryUA` is this node's hidden-deposit payee and the transfer's inner fee is (ZAP-0089, which corrects the rule here); the other signed rows at fee 0 | ZAP-0057 |
 | Settlement of a journaled job | [NODE-JOB-0030, settlement](../../node/job-api.md#pool-settlement) | a journaled pool job changes state only when its outer nonce is final | ZAP-0057 ("never `dead` while the transaction may land") |
 | Waiting, `POOL_REPROVE`, consumption | [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031) | only `POOL_ROOT_STALE` and `POOL_WORK_BUDGET` arise; the consumption read of each row (a nullifier, `poolNonce`, `sendCounter`, `aspSeq`) | ZAP-0057, ZAP-0078 |
 | The gateway door | [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | the withdraws and the four signed entries at `POST /v1/op`; the announce | ZAP-0059, ZAP-0077; amended by §3 |
@@ -104,25 +110,34 @@ What `docs/node/` leaves open for a wallet that submits at door A. Each rule ame
 
 <a id="ZAP-0089"></a>**ZAP-0089 — The announce names what a wallet must bind.** Status: **SPECIFIED**. A withdraw's
 context word binds its `relayer` and `fee` (ZAP-0019), and a hidden deposit's transfer pays `t.beneficiaryUA`, so a
-wallet needs the payee and the rates before it proves or signs (ZAP-0059). `GET /v1/gateway` lists them per chain,
+wallet needs both payees and the rates before it proves or signs (ZAP-0059). `GET /v1/gateway` lists them per chain,
 under `pool_tokens`, one object per pool token the gateway serves:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `token` | address | the pool token |
 | `design` | string | `"zether"` |
-| `relayer` | bytes32 | the id this node is paid at: its fee recipient as a UA, the value of a withdraw's `relayer` and of a hidden deposit's `t.beneficiaryUA` |
-| `fee_min` | object | `{"withdraw", "deposit_hidden"}`, decimal strings in token units: the least `fee` of a withdraw and the least inner fee of a hidden deposit's transfer the intake takes, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves |
+| `relayer` | bytes32 | the native id of the chain's `fee_recipient` (the address left-zero-padded to 32 bytes, [accounts.md](../../contracts/accounts.md)): the value of a withdraw's `relayer` |
+| `deposit_hidden_payee` | bytes32 | the chain's `zether_pool_deposit_payee` (ZAP-0093): the value of a hidden deposit's `t.beneficiaryUA`; absent while the setting is unset |
+| `fee_min` | object | `{"withdraw", "deposit_hidden"}`, decimal strings in token units: the least `fee` of a withdraw and the least inner fee of a hidden deposit's transfer the intake takes, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
 | `fee0_entries` | array of string | the fee-0 signed entries this gateway takes (the public deposit, the ragequit, the ASP root), as NODE-GW-0003 already lists them |
 
 `GET /v1/info` answers the same values; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) lists there the PQZ pool's
-names only, so this rule amends it too, with `relayer`, `withdraw` and `deposit_hidden`. Both read one source. The
+names only, so this rule amends it too, with `relayer`, `deposit_hidden_payee`, `withdraw` and `deposit_hidden`. Both
+read one source. The two payees differ because the token's checks do: a withdraw's `relayer` passes as a native id
+(ZAP-0020), while a hidden deposit's named beneficiary must be a registered `zether-bls12381` UA (`AccountNotRegistered`
+otherwise), which no native id is. The round's `docs/node/` amendment therefore corrects
+[NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s payment paragraph (`job-api.md`, lines 852 to 854) and
+[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003) (`gateway.md`, lines 244 to 245), which say "`t.beneficiaryUA` is
+this node's fee recipient". The
 announce is what the intake applies when it answers, not a promise. An unsigned job at fee 0 stays under
 [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule. Nothing authenticates it beyond the gateway's
 transport, and nothing needs to: a wrong one costs the wallet a refused job, never funds (the token pays only the
 `relayer` the proof binds and the beneficiary the depositor signed).
-Pins: a pool token listed with every field; a withdraw naming the listed `relayer` at `fee_min.withdraw` queued and
-sent from any lane; one naming another payee, or a fee below the rate, refused `POOL_FEE_BELOW_QUOTE`, zero sends.
+Pins: a pool token listed with every field, `relayer` equal to the chain's `fee_recipient` left-zero-padded; a withdraw
+naming the listed `relayer` at `fee_min.withdraw` queued and sent from any lane; one naming another payee, or a fee
+below the rate, refused `POOL_FEE_BELOW_QUOTE`, zero sends; a hidden deposit paying the listed `deposit_hidden_payee`
+at `fee_min.deposit_hidden` queued; with the setting unset, the field absent and `fee_min.deposit_hidden` `"0"`.
 
 <a id="ZAP-0090"></a>**ZAP-0090 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). A
 pool entry is a `call` job, and a `call` job has no node digest
@@ -195,13 +210,17 @@ configuration authority already ruled ([NODE-STO-0003](../../node/store.md#NODE-
 |---|---|---|---|
 | `pool_max_valid_for_secs` | the chain's row | 2,592,000 | [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) |
 | `pool_work_per_minute` | the namespace's row, `~gateway`'s included | 6 | NODE-JOB-0030 |
+| `zether_pool_deposit_payee` | the chain's row | unset: no hidden-deposit fee (`fee_min.deposit_hidden` is `"0"`, the entry a fee-0 signed entry under [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)) | ZAP-0089 |
 | the rates behind `fee_min` | the fee file, the token's `functions` entries for the two withdraws and the hidden deposit | — | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) |
 
 The chain's row serves both pools of a chain, which differ only by token; `pool_work_per_minute` is the namespace's,
 one budget for every chain and both pools the namespace uses. The pool entries resolve as every function does
-(NODE-JOB-0037: the function's entry, the token's table, `default`, the built-in rule). The pool round needs
-NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED there). `pool_release_margin_blocks` is the
-PQZ pool's and is not read here.
+(NODE-JOB-0037's resolution). The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries
+(PLANNED there). `pool_release_margin_blocks` is the PQZ pool's and is not read here. `zether_pool_deposit_payee` is
+the registered `zether-bls12381` UA this node is paid at for a hidden deposit; the node registers nothing and holds no
+key for it: it only receives. The configuration is validated at start and by the admin route as every other row is: a
+chain whose fee file charges a pool entry of a Zether pool token it serves, with the payee of that entry unset, is
+refused: `relayer == 0` allows only `fee == 0` (`FeeWithoutRelayer`).
 
 ## 6. Operations and threats
 
@@ -272,8 +291,12 @@ Still open:
 5. **The Codex pass.** This spec depends on the contract spec, whose Codex pass is pending; a change there to an entry,
    a typed struct or a view moves §2's rows and ZAP-0090's digests. What a root view answers on a token of the other
    mode is the contract spec's to state (ZAP-0066); it does not say yet.
-6. **The door's availability.** One gateway's door can be held at `QUOTA` by junk at no cost to the sender
-   (ZAP-0095's first row). Is the wallet's next relayer enough, or is a stronger guarantee wanted for one gateway?
-7. **`relayer` and `fee_recipient`.** The announce has the chain's `fee_recipient` (an address) and ZAP-0089's
-   `relayer` (a UA). Is `relayer` always the native UA of `fee_recipient`, the two then pinned equal, or may an
-   operator be paid at another UA?
+
+Controller calls (2026-12-08), made from the rules in force; not owner rulings:
+- **A door held at `QUOTA`** (ZAP-0095's first row): no stronger guarantee for one gateway; the wallet's next relayer
+  (ZAP-0059) is the answer.
+- **`relayer` and `fee_recipient`** (ZAP-0089): a withdraw's `relayer` is the native id of the chain's `fee_recipient`,
+  the two pinned equal; the token takes a native id there (ZAP-0020) and the node has one payee per chain.
+- **The hidden deposit's payee** (ZAP-0089, ZAP-0093): one optional setting on the chain's row, a registered
+  `zether-bls12381` UA, announced as its own field; unset, the hidden deposit is taken at fee 0. The node registers
+  nothing and holds no key for it.
