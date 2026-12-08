@@ -1,0 +1,8 @@
+# merkle-4 mutants at commit 84d7c00c4 (name | outcome | test)
+v-merkle-kat-skips-path | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096
+v-merkle-stage-drops-neg | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors merkle_op_coverage
+v-merkle-scenario-no-append | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors merkle_op_coverage
+v-merkle-stored-node-repair | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors merkle_op_coverage
+v-merkle-sample-duplicate | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors path_sample_is_the_ruled_one
+v-merkle-sample-earlier-tree | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors path_sample_is_the_ruled_one
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
