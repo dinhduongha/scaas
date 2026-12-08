@@ -41,7 +41,8 @@ cat >"$T/bin/nm" <<'EOF'
 case "$*" in *--defined-only*)
   echo "0000000000001000 T pqz_max_input"
   [ "${CTL_SYMS:-0}" = 1 ] || echo "0000000000001100 T pqz_pool_rows"
-  echo "0000000000001200 T pqz_precompile" ;;
+  echo "0000000000001200 T pqz_precompile"
+  echo "0000000000001300 T pqz_precompile_bytes" ;;
 esac
 exit 0
 EOF

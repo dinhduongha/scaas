@@ -6,7 +6,9 @@
  * input  = u8(op) || be32(len(stmt)) || stmt || proof   (op 1..5 and 7; op 6 = SELFTEST, exactly 06 00000000; at a
  *          set with a pool the pool ops 8..12 and 14, and op 15 = the pool self-test, exactly 0f 00000000, PQP-0050 / 0051)
  * output = 32 bytes: ...01 valid, ...00 anything else (malformed, unknown op / opTag / proofSystemId, wrong length,
- *          non-canonical encoding, failed check), or the self-test hash for op 6 and the pool digest for op 15
+ *          non-canonical encoding, failed check), or the self-test hash for op 6 and the pool digest for op 15;
+ *          op 13 (OP_POOL_MERKLE_HASH, PQP-0054; at a set with a pool) answers 64 or 128 bytes (APPEND) or 2,048 (PATH),
+ *          and its refusal the 32-byte zero word: pqz_precompile_bytes reports the count written
  *
  * Thread-safe (the PQZL core's calls, Rust by default or the C core, are serialised inside, one process-wide lock,
  * and run on one worker thread with its own 16 MiB stack); never unwinds, aborts or exits (native builds;
@@ -20,9 +22,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define PQZ_FFI_OK 0       /* out[0..32] holds the result */
-#define PQZ_FFI_REVERT 1   /* len > pqz_max_input (): the precompile reverts (consumes all gas); out zeroed */
-#define PQZ_FFI_BAD_ARGS 2 /* input NULL with len > 0, out NULL, or out_len < 32: nothing written */
+#define PQZ_FFI_OK 0       /* out[0..n] holds the result: n = 32 for a word, 64 / 128 / 2,048 for an op 13 result */
+#define PQZ_FFI_REVERT 1   /* len > pqz_max_input (): the precompile reverts (consumes all gas); out[0..32] zeroed */
+#define PQZ_FFI_BAD_ARGS 2 /* input NULL with len > 0, out NULL, written NULL, or (pqz_precompile) out_len < 32:
+                              nothing written */
 #define PQZ_FFI_INTERNAL 3 /* a panic in the decode / verify logic was caught: input-caused, the same on every
                               node; out = ...00 (the input is invalid); log it */
 #define PQZ_FFI_NODE_FAULT 4 /* a fault of this node, not of the input (worker or core unavailable; Rust core: out of
@@ -30,6 +33,8 @@
                                 arena exhaustion or reservation failure):
                                 no result, out untouched; abort block processing, never treat the input as invalid
                                 (controller 2026-10-14) */
+#define PQZ_FFI_CAPACITY 5 /* the result is longer than the capacity given (an op 13 result, PQP-0054): the caller's
+                              error; nothing written, no partial result, count 0 */
 
 #define PQZ_FFI_OUT_BYTES 32
 
@@ -37,7 +42,15 @@
 extern "C" {
 #endif
 
+/* the 32-byte entry: pqz_precompile_bytes with out_len as the capacity and the count dropped (out_len < 32:
+   PQZ_FFI_BAD_ARGS); every word op answers in out[0..32] */
 int pqz_precompile (const uint8_t *input, size_t len, uint8_t *out, size_t out_len);
+
+/* the counted entry (PQP-0054 "The native boundary"): the status, and in *written the number of bytes written to out,
+   apart from the capacity cap. A result longer than cap: PQZ_FFI_CAPACITY, nothing written, count 0. Revert: the zero
+   word, count 32 (cap < 32: nothing written, count 0); a caught input panic: the zero word, count 32; a node fault:
+   nothing written, count 0. */
+int pqz_precompile_bytes (const uint8_t *input, size_t len, uint8_t *out, size_t cap, size_t *written);
 
 /* the library's precompile input limit (pqz-stmt MAX_INPUT of the parameter set it was built for, set.toml max_input:
    524,288 at every set since the R0 review fix; n2048-kmax1024 had 393,216). The node takes its

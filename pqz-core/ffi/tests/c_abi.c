@@ -1,5 +1,6 @@
 /* C smoke test of pqz_ffi.h against libpqz_ffi.so (run.sh): the input limit, argument errors, revert, an invalid input, the
-   self-test (printed: it must equal the Rust test's hash). Exit 0 = ok. */
+   self-test (printed: it must equal the Rust test's hash), the pool rows, one op 13 PATH through the counted entry.
+   Exit 0 = ok. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +38,23 @@ int main(void) {
     }
     free(rows);
     printf("\nc_abi: pool rows %td", need / 37);
+    /* the counted entry on one op 13 PATH (PQP-0054): 2,144 bytes of zero digests at index 0; 2,048 bytes back at a
+       set with a pool (one byte less of room: the capacity status, nothing written), the refusal's 32 without one */
+    uint8_t *path = calloc(2144, 1), *res = malloc(2049);
+    size_t wrote = 1;
+    fails += path == NULL || res == NULL;
+    if (path != NULL && res != NULL) {
+        const size_t want = need > 0 ? 2048 : 32;
+        path[0] = 13, path[2] = 1;
+        memset(res, 0xEE, 2049);
+        fails +=
+            pqz_precompile_bytes(path, 2144, res, want - 1, &wrote) != PQZ_FFI_CAPACITY || wrote != 0 || res[0] != 0xEE;
+        fails +=
+            pqz_precompile_bytes(path, 2144, res, 2048, &wrote) != PQZ_FFI_OK || wrote != want || res[2048] != 0xEE;
+        printf("\nc_abi: op 13 PATH %zu bytes", wrote);
+    }
+    free(path);
+    free(res);
     printf("\nc_abi: %s (%d failures)\n", fails ? "FAIL" : "ok", fails);
     return fails != 0;
 }

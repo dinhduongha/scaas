@@ -3,6 +3,7 @@
 //! ABI's argument handling, the 1 MiB caller stack. Abort-freedom and the arena checks run in a fresh verify-only
 //! process: `tests/verify_only.rs`.
 mod common;
+mod pool_common;
 
 use std::sync::OnceLock;
 
@@ -216,19 +217,91 @@ fn c_abi_arguments() {
         assert_eq!(out, [0xEE; 32], "nothing written");
         assert_eq!(pqz_precompile(std::ptr::null(), 0, p, 32), PQZ_FFI_OK);
         assert_eq!(out, INVALID);
+        // over the cap: a 64-byte sentinel buffer given with its real length; the zero word, the rest untouched
         let big = vec![1u8; MAX_INPUT + 1];
-        out = [0xEE; 32];
+        let mut o64 = [0xEEu8; 64];
         assert_eq!(
-            pqz_precompile(big.as_ptr(), big.len(), out.as_mut_ptr(), 64),
+            pqz_precompile(big.as_ptr(), big.len(), o64.as_mut_ptr(), o64.len()),
             PQZ_FFI_REVERT
         );
-        assert_eq!(out, INVALID);
+        assert_eq!(o64[..32], INVALID);
+        assert_eq!(o64[32..], [0xEE; 32]);
         assert_eq!(
             pqz_precompile([6u8, 0, 0, 0, 0].as_ptr(), 5, out.as_mut_ptr(), 32),
             PQZ_FFI_OK
         );
         assert_eq!(out, selftest::report().unwrap().hash);
     }
+}
+
+/// The Merkle hash plan, Task 3 (PQP-0054 "The native boundary"): the counted entry `pqz_precompile_bytes` answers
+/// every word op as the 32-byte `pqz_precompile` does and as after Task 0: every honest input `…01`; every decoder
+/// negative and framing row `…00`; op 6 the self-test hash; op 15 the pool digest (the zero word at a set without a
+/// pool); at a pool set every stored positive `…01` and every negatives.json row `…00`; each status 0 with count 32
+/// and nothing past the word.
+#[test]
+fn word_ops_unchanged() {
+    let both = |inp: &[u8], want: Word, what: &str| {
+        let mut out = [0xEEu8; 64];
+        let mut n = usize::MAX;
+        let rc = unsafe {
+            pqz_precompile_bytes(inp.as_ptr(), inp.len(), out.as_mut_ptr(), out.len(), &mut n)
+        };
+        assert_eq!((rc, n), (PQZ_FFI_OK, 32), "{what}");
+        assert_eq!(out[..32], want, "{what}");
+        assert_eq!(out[32..], [0xEE; 32], "{what}: past the word");
+        assert_eq!(call(inp), (PQZ_FFI_OK, want), "{what}: the 32-byte entry");
+    };
+    let mut k = 0;
+    for h in honest() {
+        both(&h.input(), VALID, &h.name());
+        for (name, input, _) in negatives(h) {
+            both(&input, INVALID, &format!("{} {name}", h.name()));
+            k += 1;
+        }
+        k += 1;
+    }
+    for (name, input) in framing(honest()) {
+        both(&input, INVALID, name);
+        k += 1;
+    }
+    both(&[6, 0, 0, 0, 0], selftest::report().unwrap().hash, "op 6");
+    both(&[15, 0, 0, 0, 0], selftest::pool_digest().unwrap(), "op 15");
+    k += 2;
+    if stmt::pool::HAS_POOL {
+        use pool_common::{
+            apply_edits, field, input, num, rows, stmt_rows_of, stored_proof_of, unhex,
+        };
+        let key = |r: &str| {
+            format!(
+                "{} {} {}",
+                field(r, "relation"),
+                field(r, "flags"),
+                field(r, "matrix")
+            )
+        };
+        let mut pos = Vec::new();
+        for r in stmt_rows_of(stmt::SET) {
+            let Some(pf) = stored_proof_of(stmt::SET, &r) else {
+                continue;
+            };
+            let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
+            both(&input(op, &st, &pf), VALID, &key(&r));
+            pos.push((key(&r), op, st, pf));
+        }
+        let ns = rows(stmt::SET, "negatives.json", "\"edits\":");
+        for r in &ns {
+            let (_, op0, st0, pf0) = pos.iter().find(|p| p.0 == key(r)).expect("its positive");
+            let (mut op, mut st, mut pf) = (*op0, st0.clone(), pf0.clone());
+            apply_edits(r, &mut op, &mut st, &mut pf);
+            both(&input(op, &st, &pf), INVALID, field(r, "name"));
+        }
+        assert!(pos.len() >= 14 && ns.len() >= 16 * pos.len());
+        k += pos.len() + ns.len();
+    }
+    eprintln!(
+        "word ops through the counted entry: {k} inputs, each status 0, count 32, the same word"
+    );
 }
 
 /// pqz_kat.py --check prints "A digest keccak256(A bytes) = f176b313…" (Python, independent of the C core); the v3 set
@@ -381,6 +454,7 @@ fn header_matches() {
     assert_eq!(def("PQZ_FFI_BAD_ARGS"), PQZ_FFI_BAD_ARGS as i64);
     assert_eq!(def("PQZ_FFI_INTERNAL"), PQZ_FFI_INTERNAL as i64);
     assert_eq!(def("PQZ_FFI_NODE_FAULT"), PQZ_FFI_NODE_FAULT as i64);
+    assert_eq!(def("PQZ_FFI_CAPACITY"), PQZ_FFI_CAPACITY as i64);
     assert!(!h.contains("#define PQZ_FFI_MAX_INPUT"));
     assert!(h.contains("size_t pqz_max_input (void);"));
     assert!(h.contains("ptrdiff_t pqz_pool_rows (uint8_t *out, size_t cap);"));
@@ -389,6 +463,9 @@ fn header_matches() {
     assert_eq!(def("PQZ_FFI_OUT_BYTES"), 32);
     assert!(h.contains(
         "int pqz_precompile (const uint8_t *input, size_t len, uint8_t *out, size_t out_len);"
+    ));
+    assert!(h.contains(
+        "int pqz_precompile_bytes (const uint8_t *input, size_t len, uint8_t *out, size_t cap, size_t *written);"
     ));
     // review R4-C7: the decoder's MAX_PROOF_PQZL = the backends' buffers = the C core's PQZ_MAX_PROOF (the Rust core's
     // ::pqzl::MAX_PROOF is const-asserted in src/pqzl/rust.rs)

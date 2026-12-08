@@ -917,7 +917,8 @@ impl Service {
             Ok(Ok(w)) => Ok(w),
             // over MAX_INPUT: the precompile reverts, no …01
             Ok(Err(pqz_ffi::Error::Revert)) => Ok(INVALID),
-            Ok(Err(pqz_ffi::Error::NodeFault)) | Err(_) => {
+            // Capacity: a result longer than a word (op 13, PQP-0054), never an answer of the off-chain entry
+            Ok(Err(pqz_ffi::Error::NodeFault | pqz_ffi::Error::Capacity)) | Err(_) => {
                 Err(refuse("VERIFIER_FAULT", "pqz-ffi gave no result"))
             }
         }

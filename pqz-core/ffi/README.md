@@ -38,15 +38,19 @@ flowchart LR
 ## Status codes
 
 `pqz_precompile` returns a status and, for status 0, writes a 32-byte answer into `out`: `…01` (valid), `…00`
-(invalid) or the self-test hash.
+(invalid) or the self-test hash. `pqz_precompile_bytes` (the counted entry, PQP-0054 "The native boundary") takes a
+capacity `cap` and reports in `*written` the bytes it wrote: 32 for every word (ops 1–12, 14, 15 and an op 13 refusal),
+64 or 128 for op 13's `APPEND` and 2,048 for its `PATH`; `pqz_precompile` is the same call with `out_len` as the
+capacity and the count dropped.
 
 | Status | Meaning | `out` | What the node does |
 |---|---|---|---|
 | 0 | ok | `out[0..32]` holds `…01`, `…00` or the self-test hash | uses the answer |
 | 1 | revert: the input is over the set's `MAX_INPUT` (`pqz_max_input()`: 524,288 B at every set since the R0 review fix, 2026-10-25 (`n2048-kmax1024` had 393,216 B before); largest input at `n2816-kmax65536` 394,117 B, R_TXM M = 8 with the auditor at `MAX_PROOF`); the node takes its limit from the same function (plan 5h Task 8d) | zeroed | the call reverts |
-| 2 | bad arguments (`input` NULL with `len` > 0, `out` NULL, or `out_len` < 32) | nothing written | — |
+| 2 | bad arguments (`input` NULL with `len` > 0, `out` NULL, `written` NULL, or `pqz_precompile`'s `out_len` < 32) | nothing written | — |
 | 3 | a panic in the decode / verify logic was caught. It is caused by the input, so every node hits it on the same input | `…00` (invalid) | treats the input as invalid and logs it |
 | 4 | node fault: a fault of this node, not of the input (see "Faults" below) | untouched, no result | stops block processing; never records the input as invalid |
+| 5 | capacity: the result is longer than the capacity given (an op 13 result) | nothing written, count 0, no partial result | the caller's error: calls again with room for the result |
 
 The function is thread-safe. Natively it never unwinds or aborts. The wasm32 build is `panic = abort`, but it is for
 clients only; a native build with `panic = abort` is a compile error.
@@ -56,8 +60,10 @@ clients only; a native build with `panic = abort` is a compile error.
 | Entry | What it does |
 |---|---|
 | `pqz_precompile(input, len, out, out_len) -> int` (`pqz_ffi.h`) | the C ABI the node calls (P/Invoke); status codes in the table above |
+| `pqz_precompile_bytes(input, len, out, cap, written) -> int` (`pqz_ffi.h`) | the counted entry: the same dispatch, the count of the bytes written in `*written` (op 13's results are longer than a word); status 5 when `cap` is below the result's length |
 | `pqz_max_input() -> size_t` (`pqz_ffi.h`) | the build's input limit (`MAX_INPUT` of its parameter set); the node's limit (Nethermind `PqzNative.MaxInput`), so it is never a second literal (plan 5h Task 8d) |
-| `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`; a caught input-caused panic gives `…00` |
+| `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`, `Error::Capacity` (an op 13 result, longer than a word); a caught input-caused panic gives `…00` |
+| `precompile_bytes(&[u8]) -> Result<Vec<u8>, Error>` | the one dispatch's whole answer in Rust (a word, or an op 13 result) |
 | `decode(&[u8])` | `pqz_stmt::decode_input` (the crate re-exports `pqz_stmt` as `stmt`) |
 | `verify_input(&[u8]) -> Result<bool, NodeFault>` | decode, then run the id's verifier (ops 1–5 and 7) |
 | `pqz_offchain::verify_offchain(&[u8]) -> Result<bool, NodeFault>` (crate `offchain/`) | the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED): `verify_input` plus `PQZL_SPLIT_ID` (the split transfer of opening tokens, `R_TXS` / `R_TXS0`, which the precompile never serves), same decode, same verifiers; an input-caused panic gives `false`. A crate of its own because the plugin's library carries the checksums of this crate's sources in its debug info (an edit here, a comment too, moves `ExpectedLibrarySha256`). Tests: `offchain/tests/offchain.rs`; `vectors/replay_wasm.mjs` (wasm32); `negative.json` `split_rows` |

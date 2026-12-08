@@ -100,11 +100,12 @@ ffi_native() {
         nm -D --undefined-only "$SO"
         echo "\$ nm -D --defined-only $SO | grep ' T '"
         nm -D --defined-only "$SO" | grep ' T '
-        # the C ABI the library exports: exactly pqz_ffi.h's functions (pqz-pool L1 Task 24 adds pqz_pool_rows)
+        # the C ABI the library exports: exactly pqz_ffi.h's functions (pqz-pool L1 Task 24 adds pqz_pool_rows; the Merkle
+        # hash plan's Task 3 pqz_precompile_bytes)
         CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" && $3 ~ /^pqz_/ {print $3}' | sort | tr '\n' ' ')
         echo "C ABI exports: $CABI"
-        [ "$CABI" = "pqz_max_input pqz_pool_rows pqz_precompile " ] || {
-            echo "C ABI exports are not pqz_ffi.h's (pqz_max_input pqz_pool_rows pqz_precompile) [rc=1]"
+        [ "$CABI" = "pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes " ] || {
+            echo "C ABI exports are not pqz_ffi.h's (pqz_max_input pqz_pool_rows pqz_precompile pqz_precompile_bytes) [rc=1]"
             f=1
         }
         echo "# GMP / MPFR / HEXL names or strings (glic/absence.sh's pattern), libm and float imports"

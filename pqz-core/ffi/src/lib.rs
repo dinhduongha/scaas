@@ -202,11 +202,12 @@ pub fn precompile(input: &[u8]) -> Result<Word, Error> {
         .map_err(|_| Error::Capacity)
 }
 
-/// `out[0..32]` holds the result (`…01`, `…00`, or the self-test hash)
+/// `out[0..n]` holds the result: a 32-byte word (`…01`, `…00`, a self-test hash, an op 13 refusal) or an op 13 result
+/// (64, 128 or 2,048 bytes); `n` the count [`pqz_precompile_bytes`] reports
 pub const PQZ_FFI_OK: i32 = 0;
-/// input longer than `MAX_INPUT`: revert; `out` zeroed
+/// input longer than `MAX_INPUT`: revert; `out[0..32]` zeroed
 pub const PQZ_FFI_REVERT: i32 = 1;
-/// `input` null with `len > 0`, `out` null, or `out_len < 32`; nothing written
+/// `input` null with `len > 0`, `out` null, `written` null, or ([`pqz_precompile`]) `out_len < 32`; nothing written
 pub const PQZ_FFI_BAD_ARGS: i32 = 2;
 /// a panic in the decode / verify logic was caught (input-caused, the same on every node); `out` = `…00`
 /// (CTR-PQZ-0010); worth a log line
@@ -215,28 +216,38 @@ pub const PQZ_FFI_INTERNAL: i32 = 3;
 /// `Error::Memory`; PQZH: a verifier buffer not reserved; C core: arena exhaustion or allocation): no result, nothing
 /// written; the host must abort block processing, never treat the input as invalid
 pub const PQZ_FFI_NODE_FAULT: i32 = 4;
-/// the result is longer than `out_len` (an op 13 result, PQP-0054): the caller's error; nothing written, no partial
-/// result
+/// the result is longer than the capacity given (an op 13 result, PQP-0054): the caller's error; nothing written, no
+/// partial result, count 0
 pub const PQZ_FFI_CAPACITY: i32 = 5;
 
-/// C ABI for the node (P6f, P/Invoke): see `pqz_ffi.h`. Thread-safe (PQZL calls are serialised inside); never
-/// unwinds or aborts.
+/// C ABI for the node (P6f, P/Invoke; the Merkle hash plan, Task 3: PQP-0054 "The native boundary"), the precompile's
+/// counted entry: the one dispatch's answer into `out` and the number of bytes written into `*written`, apart from the
+/// capacity `cap`. A result longer than `cap` is [`PQZ_FFI_CAPACITY`]: nothing written, count 0. An input over
+/// `MAX_INPUT` is [`PQZ_FFI_REVERT`] with the zero word (count 32; with `cap < 32` nothing written, count 0); a caught
+/// input panic [`PQZ_FFI_INTERNAL`] with the zero word (count 32); a node fault [`PQZ_FFI_NODE_FAULT`], nothing
+/// written, count 0. Thread-safe; never unwinds or aborts.
 ///
 /// # Safety
-/// `input` must point to `len` readable bytes (or be null with `len == 0`), `out` to `out_len` writable bytes.
+/// `input` must point to `len` readable bytes (or be null with `len == 0`), `out` to `cap` writable bytes, `written` to
+/// a writable `usize`.
 #[no_mangle]
-pub unsafe extern "C" fn pqz_precompile(
+pub unsafe extern "C" fn pqz_precompile_bytes(
     input: *const u8,
     len: usize,
     out: *mut u8,
-    out_len: usize,
+    cap: usize,
+    written: *mut usize,
 ) -> i32 {
-    if (input.is_null() && len > 0) || out.is_null() || out_len < 32 {
+    if (input.is_null() && len > 0) || out.is_null() || written.is_null() {
         return PQZ_FFI_BAD_ARGS;
     }
+    *written = 0;
     if len > MAX_INPUT {
         // revert before any slice is built over the caller's buffer
-        std::ptr::write_bytes(out, 0, 32);
+        if cap >= 32 {
+            std::ptr::write_bytes(out, 0, 32);
+            *written = 32;
+        }
         return PQZ_FFI_REVERT;
     }
     let inp = if len == 0 {
@@ -251,11 +262,33 @@ pub unsafe extern "C" fn pqz_precompile(
         Outcome::Panic => (INVALID.to_vec(), PQZ_FFI_INTERNAL),
         Outcome::NodeFault => return PQZ_FFI_NODE_FAULT,
     };
-    if w.len() > out_len {
+    if w.len() > cap {
         return PQZ_FFI_CAPACITY;
     }
     std::slice::from_raw_parts_mut(out, w.len()).copy_from_slice(&w);
+    *written = w.len();
     rc
+}
+
+/// C ABI for the node (P6f, P/Invoke): see `pqz_ffi.h`. [`pqz_precompile_bytes`] with `out_len` as its capacity and
+/// the count dropped, so a word op (ops 1-12, 14, 15) answers in `out[0..32]` exactly as before the counted entry; an
+/// `out_len` below 32 is [`PQZ_FFI_BAD_ARGS`], an op 13 result longer than `out_len` [`PQZ_FFI_CAPACITY`].
+/// Thread-safe (PQZL calls are serialised inside); never unwinds or aborts.
+///
+/// # Safety
+/// `input` must point to `len` readable bytes (or be null with `len == 0`), `out` to `out_len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn pqz_precompile(
+    input: *const u8,
+    len: usize,
+    out: *mut u8,
+    out_len: usize,
+) -> i32 {
+    if (input.is_null() && len > 0) || out.is_null() || out_len < 32 {
+        return PQZ_FFI_BAD_ARGS;
+    }
+    let mut n = 0;
+    pqz_precompile_bytes(input, len, out, out_len, &mut n)
 }
 
 /// C ABI for the node: this build's precompile input limit, pqz-stmt's `MAX_INPUT` (the parameter set's `set.toml`
