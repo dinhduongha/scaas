@@ -1,0 +1,3 @@
+# merkle-7c mutants at commit a387da308 (name | outcome | test)
+fz-fndsa-skip-length | killed | PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin PQZ_FUZZ_POOL=$B/pool_honest.bin ASAN_OPTIONS=detect_leaks=0 "$B/fndsa" -rss_limit_mb=3072 -artifact_prefix="$B/crash-fndsa-" "$B"/seeds/fndsa/*'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
