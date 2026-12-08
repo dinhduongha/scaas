@@ -649,7 +649,8 @@ regenerated rows under `smartcontracts/vectors/pqz-pool/<set>/`
 ### Task 7: The fuzz target
 
 **Files:** Create `pqz-core/fuzz/targets/pool_merkle.c`; Modify `pqz-core/fuzz/src/lib.rs` (the oracles),
-`pqz-core/fuzz/targets/precompile.c` (if its buffer grows),
+`pqz-core/fuzz/targets/precompile.c` (either choice: at 32 bytes it prefills both destinations with a non-zero
+sentinel and checks them; or a larger buffer),
 `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`, `pqz-core/fuzz/README.md`
 
 **Required properties** (PQP-0111):
