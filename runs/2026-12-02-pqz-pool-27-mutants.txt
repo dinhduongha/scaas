@@ -1,5 +1,5 @@
-# 27 mutants at commit 7b06cc0a3 (name | outcome | test)
-pl-later-not-checked | killed | out=$(CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Later_schedule_dropping_pool_rows_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh); echo "$out"; L=$(ls -t pqz-core/nethermind/runs/*-test-filtered.txt | head -n 1); grep -h "^  Failed \\|^Failed " "$L" | head -n 5; rm -f "$L"; echo "$out" | grep -qx "rc=0"
-pl-op13-always | killed | out=$(CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op13_zero_with_incomplete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh); echo "$out"; L=$(ls -t pqz-core/nethermind/runs/*-test-filtered.txt | head -n 1); grep -h "^  Failed \\|^Failed " "$L" | head -n 5; rm -f "$L"; echo "$out" | grep -qx "rc=0"
-pl-op13-miss-price | killed | out=$(CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op13_zero_with_incomplete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh); echo "$out"; L=$(ls -t pqz-core/nethermind/runs/*-test-filtered.txt | head -n 1); grep -h "^  Failed \\|^Failed " "$L" | head -n 5; rm -f "$L"; echo "$out" | grep -qx "rc=0"
+# 27 mutants at commit 4104281d8 (name | outcome | test)
+pl-later-not-checked | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Later_schedule_dropping_pool_rows_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-op15-always | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op15_zero_with_incomplete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-op15-miss-price | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op15_zero_with_incomplete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,4 +1,4 @@
-# rxcore mutants at commit 3eda7e2c6 (name | outcome | test)
+# rxcore mutants at commit 4104281d8 (name | outcome | test)
 rx-c1-early-exit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/pqzh/ligero/runs/ct.sh mut-rx 131072 1 n2304-kmax4096; rc=$?; grep -m3 -h 'depends on uninitialised\|Use of uninitialised' pqz-core/pqzh/ligero/runs/ct-mut-rx.txt; rm -f pqz-core/pqzh/ligero/runs/ct-mut-rx.txt; exit $rc
 rx-r2-len-le | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test circuit_generic pool_seed_pinned
 rx-r3-no-catch | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_fault
