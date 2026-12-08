@@ -1,0 +1,3 @@
+# merkle-7d mutants at commit 469ca3358 (name | outcome | test)
+cb-vendor-unchecked | killed | sh runs/mutants/pqz-pool-l0-l1/cb_vendor_control.sh n2304-kmax4096
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
