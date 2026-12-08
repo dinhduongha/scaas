@@ -32,7 +32,8 @@ function members(t) {
 }
 /** A decoded value in the syntax `cast calldata` reads: tuples `(…)`, arrays `[…]`. */
 function arg(t, v) {
-  if (t.endsWith("[]")) return `[${v.map((x) => arg(t.slice(0, -2), x)).join(",")}]`;
+  const item = t.replace(/\[\d*\]$/, ""); // `T[]` and `T[32]`
+  if (item !== t) return `[${v.map((x) => arg(item, x)).join(",")}]`;
   if (t.startsWith("("))
     return `(${members(t)
       .map((m, i) => arg(m, v[i]))

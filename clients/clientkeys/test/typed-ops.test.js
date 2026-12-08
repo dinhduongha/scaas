@@ -1577,6 +1577,8 @@ test(
         return spawnSync(process.execPath, [script, f], { encoding: "utf8" });
       };
       assert.equal(run({ UAUnwrap: V.ops.UAUnwrap }).status, 0);
+      // a fixed-size array parameter (`bytes32[32]`)
+      assert.equal(run({ UAZetherPoolExclude: V.ops.UAZetherPoolExclude }).status, 0);
       const swapped = structuredClone(V.ops.UAUnwrap);
       const d = Object.values(swapped.domains)[0];
       const words = d.calldata.slice(10).match(/.{64}/g);
