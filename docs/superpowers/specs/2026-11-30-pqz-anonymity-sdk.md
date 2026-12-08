@@ -266,7 +266,14 @@ request is the depositor's signer's, on the wallet side, PQP-0063, so a step 2 w
 the depositor's wallet, on its next session, takes the retained request inputs from the job's submitter, checks them,
 signs a fresh request over the same proof and returns it to that submitter, which attaches it to the waiting job,
 PQP-0094's submitter handoff, a proof it has no record of verified locally first; a fresh install recovers the credit from the seed and state but cannot rebuild the old
-proof's hash, and without a submitter holding the job proves step 2 afresh; Codex R4-7, R5-3, R5-4, R6-1, R7-3). **Recovery from
+proof's hash, and without a submitter holding the job proves step 2 afresh; Codex R4-7, R5-3, R5-4, R6-1, R7-3). **Change (2026-12-08, the pool-specs review's row D-1;
+the node's half is [PQP-0130](2026-12-08-pqz-anonymity-node.md#PQP-0130)): the renewal at a gateway's door.** The
+path above is the job API's: a submitter holds the job and attaches the request. A step 2 the wallet posted at a
+gateway's door has no submitter and no attachment. There, when the job's status shows `POOL_REQUEST_AUTH` (the `reason`
+of PQP-0117's "waiting with a named node reason", read from the gateway's status of the job,
+[PQP-0131](2026-12-08-pqz-anonymity-node.md#PQP-0131)), the depositor's wallet signs a fresh request over the same
+proof (PQP-0104), obtains the verdict itself (PQP-0101) and posts the same entry again with that verdict; the proof is
+re-proved only as above. Nothing else of this rule changes. **Recovery from
 the seed and state alone** (ruling 2; review A-18), by
 PQP-0092's reads only (ordered whole pages and reads keyed by the wallet's own UA, Codex ALL-7): for each own deposit
 (`poolDepositAt(ua, i)`, keyed by its own UA; its record from the `poolDeposits` pages) still `status = 1`, take its `sendCounter`, key version and salt,

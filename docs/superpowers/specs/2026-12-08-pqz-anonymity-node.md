@@ -365,11 +365,11 @@ Ruled by the owner on 2026-12-08, as proposed:
 4. **A verifier the node cannot reach** (PQP-0133): refused at intake as `PQZ_VERIFIER_UNREACHABLE`, no new waiting
    reason.
 
-Required below, before the L4 plan:
-- **PQP-0091 (L4) gains the door-A renewal path.** PQP-0091 has one renewal path, a fresh request returned to a
+Required below, before the L4 plan (written 2026-12-08):
+- **PQP-0091 (L4) gains the door-A renewal path.** PQP-0091 had one renewal path, a fresh request returned to a
   submitter that attaches it. At door A there is none: under `POOL_REQUEST_AUTH` the wallet obtains a verdict itself
-  (PQP-0101) and posts the same entry again (PQP-0130), reading the `reason` of PQP-0131 (PQP-0117). The L4 spec does
-  not say so yet; it is written there, not here.
+  (PQP-0101) and posts the same entry again (PQP-0130), reading the `reason` of PQP-0131 (PQP-0117). It is written in
+  the L4 spec as [PQP-0091](2026-11-30-pqz-anonymity-sdk.md#PQP-0091)'s Change of 2026-12-08.
 
 Still open:
 5. **The withheld exclusion** stays PLANNED (PQP-0094: a submit option that keeps a governance exclusion from gossip
