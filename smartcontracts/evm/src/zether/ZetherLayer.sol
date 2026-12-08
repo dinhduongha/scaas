@@ -341,6 +341,7 @@ abstract contract ZetherLayer is MetaTokenBase {
         proof;
         _regZetherSender(t.yFrom);
         _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
         return _multi(t.beneficiaryUA, ZetherLib.defaultMode());
     }
 
@@ -351,6 +352,7 @@ abstract contract ZetherLayer is MetaTokenBase {
         proof;
         _regZetherSender(t.yFrom);
         _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
         return _multi(t.beneficiaryUA, ZetherTypes.TransferMode.HASH);
     }
 
@@ -361,6 +363,7 @@ abstract contract ZetherLayer is MetaTokenBase {
         proof;
         _regZetherSender(t.yFrom);
         _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
         (bytes32 ref, uint256 fee) = abi.decode(
             _lib(address(ZetherLib), ZetherLib.transferSingle.selector, abi.encode(_env())), (bytes32, uint256)
         );
@@ -414,6 +417,7 @@ abstract contract ZetherLayer is MetaTokenBase {
         proof;
         _regZetherSender(b.yFrom);
         _regName(b.beneficiaryUA);
+        _requireBeneficiary(b.beneficiaryUA);
         if (amount != 0) _regReceiver(recipient);
         _requireRecipient(recipient);
         uint256 fee = abi.decode(_lib(address(ZetherLib), ZetherLib.unshield.selector, abi.encode(_env())), (uint256));
@@ -509,8 +513,8 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     // ------------------------------------------------------------------ internals
 
-    /// @dev A public payee of an unshield: not `SHIELD_POOL`, not `UA_POOL`; the token is refused by the move and zero by
-    ///      `prepareUnshield` (`ZeroRecipient`).
+    /// @dev A public payee of an unshield or of the inner fee: not `SHIELD_POOL`, not `UA_POOL`; the token is refused by
+    ///      the move and zero by `prepareUnshield` (`ZeroRecipient`; a zero beneficiary pays no fee).
     function _requirePayee(address to) internal pure {
         if (to == MetaTxLib.SHIELD_POOL) revert IUALedger.ShieldPoolNotPayable();
         if (to == MetaTxLib.UA_POOL) revert IUALedger.UAPoolNotPayable();
@@ -521,6 +525,12 @@ abstract contract ZetherLayer is MetaTokenBase {
     function _requireRecipient(bytes32 to) internal view {
         if (UAKinds.inNativeSpace(to)) _requirePayee(address(uint160(uint256(to))));
         else _requireDerivedReceiver(to);
+    }
+
+    /// @dev The inner fee's beneficiary (CTR-ZTH-0005's Change of 2026-12-08): zero pays no fee, any other id is under
+    ///      the unshield's recipient rule (`_requireRecipient`; the token itself is refused by the move).
+    function _requireBeneficiary(bytes32 beneficiary) internal view {
+        if (beneficiary != 0) _requireRecipient(beneficiary);
     }
 
     /// @dev The multi-recipient entry points by stored form `mode`: the library's `txFee` to the beneficiary, then its
@@ -621,7 +631,7 @@ abstract contract ZetherLayer is MetaTokenBase {
     }
 
     /// @dev A fee the library took out of `totalShielded` (D19): `fee · shieldScale` public units (0: nothing) from the
-    ///      pool to the Zether UA's public (UA-ledger) balance: the beneficiary's inner fee, a leg's `decoyFee`.
+    ///      pool to a public balance: the beneficiary's inner fee (`_requireBeneficiary`), a leg's `decoyFee`.
     function _fromPool(ZetherTypes.UA to, uint256 fee) internal {
         if (fee != 0) {
             _poolMove(MetaTxLib.pad(MetaTxLib.SHIELD_POOL), ZetherTypes.UA.unwrap(to), fee * ZetherLib.$().shieldScale);

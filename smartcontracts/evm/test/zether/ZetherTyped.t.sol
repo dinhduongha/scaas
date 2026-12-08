@@ -1400,7 +1400,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                 j.readBytes(_p(op, "proof")),
                 _uaSigOf(op)
             ),
-            IZetherToken.AccountNotRegistered.selector
+            // the row's beneficiary: an unshield's recipient rule, before the proof (CTR-ZTH-0005, 2026-12-08)
+            IUALedger.UANotRegistered.selector
         );
     }
 
@@ -1435,7 +1436,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                     j.readBytes(_p(op, "proof")),
                     _uaSigOf(op)
                 ),
-                IZetherToken.AccountNotRegistered.selector
+                // the row's beneficiary: an unshield's recipient rule, before the proof (CTR-ZTH-0005, 2026-12-08)
+                IUALedger.UANotRegistered.selector
             );
         }
     }
@@ -1508,7 +1510,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                 j.readBytes(_p(op, "proof")),
                 _uaSigOf(op)
             ),
-            bytes4(keccak256("UnknownUnderlying(address)"))
+            // the row's beneficiary, before the leg (CTR-ZTH-0005, 2026-12-08)
+            IUALedger.UANotRegistered.selector
         );
     }
 

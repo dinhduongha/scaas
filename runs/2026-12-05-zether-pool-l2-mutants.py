@@ -79,6 +79,11 @@ HOOKS17 = SND17 + RCV17 + REQ17
 AFTER17 = REQ17 + SND17 + RCV17
 NOREC17 = SND17 + REQ17
 
+# Task 35: ZetherLib's inner fee as built
+T35 = "test/zether/ZetherFeeBeneficiary.t.sol"
+ZERO35 = "        if (ZetherTypes.UA.unwrap(beneficiary) == bytes32(0)) return 0;\n"
+FEE35 = "    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private pure returns (uint256) {\n" + ZERO35
+
 
 TASKS = {
     "2": [
@@ -475,6 +480,27 @@ TASKS = {
         ("dp-total-not-raised", [(PLIB, "        ZetherLib.$().totalShielded += denomination;\n", "")], forge(T17, "test_roomExactAndOneOver"), "test_roomExactAndOneOver"),
         ("dp-admission-after-signature", [(ZL, HOOKS17, AFTER17)], forge(T17, "test_admissionBeforeSignature"), "test_admissionBeforeSignature"),
         ("dp-receiver-hook-skipped", [(ZL, HOOKS17, NOREC17)], forge(T17, "test_regReceiverOnDepositor"), "test_regReceiverOnDepositor"),
+    ],
+    # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
+    "35": [
+        (
+            "fee-beneficiary-zether-check-restored",
+            [(LIB, FEE35, FEE35.replace("private pure", "private view").replace(ZERO35, ZERO35 + "        _requireRegistered(c, beneficiary);\n"))],
+            forge(T35, "test_paid_nativeId_everyEntry"),
+            "AccountNotRegistered",
+        ),
+        (
+            "fee-beneficiary-payee-check-dropped",
+            [(ZL, "        if (beneficiary != 0) _requireRecipient(beneficiary);\n", "        beneficiary;\n")],
+            forge(T35, "test_refused_shieldPool_everyEntry|test_refused_unregisteredDerivedUa_everyEntry"),
+            "the fee to it is refused",
+        ),
+        (
+            "fee-zero-beneficiary-pays",
+            [(LIB, ZERO35, ZERO35.replace("return 0;", "return c.fee;"))],
+            forge(T35, "test_zeroBeneficiary_paysNothing_everyEntry"),
+            "zero beneficiary refused",
+        ),
     ],
 }
 

@@ -1074,10 +1074,10 @@ library ZetherLib {
         return (a.sendCounter, validUntil);
     }
 
-    /// @dev `confidentialFee` when a beneficiary is named; the fee is no back door to register on someone's behalf.
-    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private view returns (uint256) {
+    /// @dev `confidentialFee` when a beneficiary is named: any UA (CTR-ZTH-0005's Change of 2026-12-08), which the token
+    ///      checks under an unshield's recipient rule (`ZetherLayer._requireBeneficiary`).
+    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private pure returns (uint256) {
         if (ZetherTypes.UA.unwrap(beneficiary) == bytes32(0)) return 0;
-        _requireRegistered(c, beneficiary);
         return c.fee;
     }
 
