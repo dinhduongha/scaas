@@ -129,8 +129,8 @@ flowchart BT
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-0064, PQP-0090, PQP-0112 … PQP-0115, PQP-0126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED; §20 OPEN | L3, L2 (views), node, verifier service | L3 merged | not reviewed |
 | L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121, PQP-0138, PQP-0139, PQP-0141 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
-| L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-0122, PQP-0125 | FRAME | L4 | L4 merged | not reviewed |
-| L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-0123 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
+| L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-0122, PQP-0125 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
+| L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-0123 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | [node](2026-12-08-pqz-anonymity-node.md) (PQP-0127 … PQP-0137, 2026-12-08, not reviewed); §19 here; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) … NODE-JOB-0036, [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | PQP-0094, PQP-0095 (D-N rows), PQP-0106 | SPECIFIED in the node spec; PQP-0106 OPEN | L2 | its own round | reviewed in its own round; PQP-0106 not reviewed |
 | cross-layer: vectors + `clientkeys` | §15 here | PQP-0119 | SPECIFIED | every layer | with each layer | not reviewed |
 | cross-layer: operations (deploy, catalogue, gas rows) | §22 here | PQP-0120 | SPECIFIED | every layer | with each layer | not reviewed |
