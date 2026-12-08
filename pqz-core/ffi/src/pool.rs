@@ -76,20 +76,23 @@ pub fn init() -> Result<usize, NodeFault> {
 pub static NO_INIT_ON_FIRST_USE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+#[cfg(all(feature = "pqzh", feature = "test-hooks"))]
+fn init_on_first_use() -> bool {
+    !NO_INIT_ON_FIRST_USE.load(std::sync::atomic::Ordering::Relaxed) && init().is_ok()
+}
+
+#[cfg(all(feature = "pqzh", not(feature = "test-hooks")))]
+fn init_on_first_use() -> bool {
+    false
+}
+
 /// the pool verify may run: the cached circuits' provider answers every variant (preload, file: after [`init`]; on-demand, off:
 /// always; a build without PQZH: nothing to verify). A test-hooks build makes them here on first use (unless
 /// [`NO_INIT_ON_FIRST_USE`]); a production one never: its cost must not depend on a first call
 pub fn ready() -> bool {
     #[cfg(feature = "pqzh")]
     {
-        if pqzh_ligero::pool::circuit_cache::ready(crate::pqzh::PARAMS.ell) {
-            return true;
-        }
-        #[cfg(feature = "test-hooks")]
-        if !NO_INIT_ON_FIRST_USE.load(std::sync::atomic::Ordering::Relaxed) {
-            return init().is_ok();
-        }
-        false
+        pqzh_ligero::pool::circuit_cache::ready(crate::pqzh::PARAMS.ell) || init_on_first_use()
     }
     #[cfg(not(feature = "pqzh"))]
     true

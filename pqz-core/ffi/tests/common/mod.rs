@@ -240,7 +240,7 @@ pub fn negatives(h: &Honest) -> Vec<(String, Vec<u8>, Option<Reject>)> {
     };
     // an op 7 shape that fits MAX_PROOF + 1 within MAX_INPUT (every built shape since the R0 review fix: MAX_INPUT 512 KiB
     // at every set; `multi_limits_and_memo` checks the PQZH (4, on) boundary)
-    let over_fits = 5 + st.len() + max + 1 <= MAX_INPUT;
+    let over_fits = 5 + st.len() + max < MAX_INPUT;
     let mut v: Vec<(String, Vec<u8>, Option<Reject>)> = vec![
         ("op 0".into(), inp(0, st, pf), Some(Reject::Op)),
         // ops 8-12 and 14 are the pool's since pqz-pool L1 Task 22 (PQP-0050): a PQZ statement there fails the pool
