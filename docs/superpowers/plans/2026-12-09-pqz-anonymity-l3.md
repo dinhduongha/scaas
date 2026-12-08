@@ -85,13 +85,12 @@ assumed.
 | the statement views (`pool…Statement`), byte-equal to the Rust builder | **L2** Tasks 10 … 17 | Task 21 |
 | the pool payout's stored ciphertext (a pool `entryRef`, PQP-0027) | **L2** Task 14 | Task 19 |
 | `PqzSet.HAS_POOL`, `POOL_MERGED_WITHDRAW` per set | L0 Task 4, L2 Prerequisites | Tasks 0, 14 |
-| `PqzVerifyRequest`'s typed rows | not L2: the verifier-service round (VS-0080) or this plan (open point 2) | Task 21 |
+| `PqzVerifyRequest`'s typed rows per pool class | this plan: the stage `signed` (ruling 4; PQP-0119's Change of 2026-12-09) | Task 21 |
 
-**Which tasks consume no L2 output.** Tasks 1 … 12 and the L0-row steps of Tasks 13 … 15 consume L0 and Part S
-only (Part S is in `dev`; every one of them sits behind Task 1, whose stage lives in L0's script). Tasks 16 … 21,
-the closing step of Task 11, the entry-bound steps of Tasks 13 … 15, and Parts E and F consume L2. Whether the
-first group may start before L2 is merged is the owner's (open point 1); as written, this plan starts at Task 0
-after L2.
+**No early start** (owner 2026-12-09, ruling 1): no task of this plan starts before L2 is merged into `dev` and
+reviewed clean, whatever it consumes; the plan starts at Task 0 after L2. The owner's rulings of 2026-12-09 on this
+plan's open points are applied ([§ Rulings applied](#rulings-applied-owner-2026-12-09)); the specs are read with
+their Changes of that day (branch `specs-l2-l7` at `11fbe1b27`).
 
 **What waits for this plan:** L4, the SDK (PQP-0107). The node and the verifier service wait for nothing here.
 
@@ -107,7 +106,7 @@ after L2.
 ## Global Constraints
 
 - Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`;
-  `n2816-kmax65536` has no pool (`PqzSet.HAS_POOL` false; open point 5). Hash instances in PQP-0010's order: each
+  `n2816-kmax65536` has no pool (`PqzSet.HAS_POOL` false; controller call 8). Hash instances in PQP-0010's order: each
   pool set, Cauchy then Poseidon2.
 - **`ua-rs` is the one signer** (CLI-UAL-0001). `clientkeys` writes vector rows and holds no production key path of
   the pool; a wrapper adds custody and the ABI, no cryptography (CLI-UAL-0006).
@@ -162,7 +161,7 @@ full matrix runs once at the round's end).
   existing suites those files hold, `--test facade_pqz --test facade_pqz_state --test facade_pqz_proof --test
   no_oracle --test wallet_typed --test entries --test sign_scaas`, default and `vectors`.
 - **G-ck:** `cd clients/clientkeys && node scripts/pqz-pool-vectors.mjs --check && ../../scripts/capped npm test`.
-- **G-wrappers** (Tasks 22, 23): each `ua-*` job's commands as the header of `.github/workflows/ci.yml` lists
+- **G-wrappers** (Tasks 22, 23, 23b): each `ua-*` job's commands as the header of `.github/workflows/ci.yml` lists
   them, each through `scripts/capped`.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
   **G-feat:** `python3 scripts/check_test_features.py`.
@@ -207,7 +206,8 @@ full matrix runs once at the round's end).
 | `T/pqz_pool_*.rs` (one file per task), `T/no_oracle.rs`, `T/facade_pqz_state.rs`, `T/entries.rs`, `T/wallet_typed.rs` | the readers and guards; `no_oracle.rs` gains the pool commands; `facade_pqz_state.rs` gains the pool payout's state row | 1 … 21 |
 | `CK/src/pqz-pool.js`, `CK/scripts/pqz-pool-vectors.mjs`, `CK/test/pqz-pool-{seeds,forms,delivery,signed}.test.js` | the stages `seeds`, `forms`, `delivery`, `signed`, each with its `inputs` and `--check` | 1, 3, 5, 8, 9, 11, 21 |
 | `V/seeds.json`, `V/viewkeys.json`, `V/requests.json`, `V/delivery.json`, `V/typed-signer.json` | the generated rows (controller call 1) | the same |
-| `clients/ua-c/src/lib.rs`, `include/`, `cbindgen.toml`; `clients/ua-{cxx,qt,dart-frb,py,go,cs,dart}` | the commands through the C ABI, the status codes appended, each wrapper's calls and row readers | 22, 23 |
+| `clients/ua-c/src/lib.rs`, `include/`, `cbindgen.toml`; `clients/ua-{cxx,qt,dart-frb,py,go,cs}` | the commands through the C ABI, the status codes appended, each wrapper's calls and row readers | 22, 23 |
+| `clients/ua-dart` | the pool's signing, derivations and delivery in Dart, their row readers (PQP-0115's Change of 2026-12-09) | 23b |
 | `clients/ua-rs/tests/fndsa/wasm/` | the wasm32 run gains the derivation and delivery rows | 24 |
 | `.github/workflows/ci.yml` | the `ua-rs` cells: the pool tests at `n2560-kmax16384`, the wasm run; its header | 24 |
 | `smartcontracts/vectors/README.md`, `docs/clients/ua-libraries.md`, `docs/clients/signers-clientkeys.md`, `docs/decisions/` | the `pqz-pool/` row; the built rules, tagged BUILT, **UNAUDITED** | 25 |
@@ -239,9 +239,18 @@ full matrix runs once at the round's end).
 6. **Shared with the Zether design.** ZAP-0054's seed path, the entry at registration and the published-request
    check are one rule for both families. They are written once, with the family as a named input. If the Zether
    signer layer built one of them first (Task 0 looks), the task here adds family 2's rows and tests and no second
-   implementation. Which family-1 rows exist when this plan lands first is open point 3.
+   implementation. Which family-1 rows exist when this plan lands first is controller call 9.
 7. **The verdict assembly's home** is `F/verdict.rs` although PQP-0099 is not a pool rule: it is the first user
    in `ua-rs`. It takes the structure, its version and the parts as typed values and reads nothing.
+8. **A build at `n2816-kmax65536`** (no pool): every pool command answers `PqzSetMismatch`, the existing rule for a
+   `proofSystemId` the build does not have. The commands exist in the build; no variant by dropped code (Task 22)
+   (2026-12-09).
+9. **"Both by default" holds from this plan on.** `registration_args` carries both KEM families (PQP-0115). If this
+   plan lands before the Zether signer layer, Task 4 builds both families from ZAP-0054's one path and pins family
+   1's root and version-1 seed in a row of `ua/payment_request.json`'s generator, the registry's file, which
+   already carries both families' records (2026-12-09).
+10. **`ua-py`, `ua-go`, `ua-cs` and `ua-qt` reach the pool through `ua-c`'s command door** (controller call 3);
+    only `ua-dart` carries implementations of its own (Task 23b), as the ruling names it alone.
 
 ## Part A — entry
 
@@ -258,7 +267,8 @@ full matrix runs once at the round's end).
   `wallet/entries/pqz.rs` already holds `UAPqzPoolDepositHidden` (L2 Task 10 moves `typed_ops.json`;
   `tests/entries.rs` `table_both_ways("pqz")` reads it); (c) whether `scripts/vector_refusals.py` exists
   (controller call 4); (d) whether the Zether signer layer built a piece of controller call 6; (e) whether
-  `smartcontracts/vectors/pqz/verify_request.json` exists (open point 2); (f) each set's `HAS_POOL` and
+  `smartcontracts/vectors/pqz/verify_request.json` exists (recorded only: Task 21 writes the pool-class rows
+  either way, ruling 4); (f) each set's `HAS_POOL` and
   `POOL_MERGED_WITHDRAW`.
 - [ ] **Step 4:** the baseline: G-facade, G-ck and G-feat green on the base, their counts in the record.
 - [ ] **Step 5: Commit** `pqz-pool L3 T0: entry record`.
@@ -377,16 +387,18 @@ Closes: PQP-0126's calls, wire form, custody and restore; the dedication refusal
   of `ua/payment_request.json` and `ua/portable.json` (Part S); `seeds.json`'s root and per-version seed.
 - Produces: the family-2 payment KEM key of a version from ZAP-0054's path (a root per UA beside `poolSeed`, a seed
   per version), its decapsulation inside the key worker; the signature of `UAPaymentKemRecord` under
-  `PURPOSE_PAYMENT_KEM`; `registration_args` taking the families on (both by default; open point 3) and building
+  `PURPOSE_PAYMENT_KEM`; `registration_args` taking the families on (both by default; controller call 9) and building
   `attrs.paymentKems`, each entry version 1 with its own signature, and the split's `setPaymentKemKey` arguments
-  from the same entry; none by default for an `msig` and the group-key kinds (`0x0110` … `0x0113`, `0x0121`). This
-  task adds no vector row: the registration rows are Part S's.
+  from the same entry; none by default for an `msig` and the group-key kinds (`0x0110` … `0x0113`, `0x0121`). The
+  registration rows are Part S's; the one row this task may add is controller call 9's (family 1's root and
+  version-1 seed in `ua/payment_request.json`'s generator, only when the Zether signer layer has not written it).
 
 - [ ] **Step 1: Write the failing tests:** `payment_kem_key_from_rows` (the key of versions 1 and 7 equals
   `seeds.json`'s); `registration_digest_equal_with_and_without_entries`; `entry_signature_verifies` with
   `entry_for_other_family_or_version_refused` (`UAUnauthorized`, the existing vector's code);
-  `split_arguments_byte_equal_entry`; `frost_registration_default_carries_no_entry` (and one case per group kind
-  and for an `msig`); `family_switched_off_builds_no_entry`; `kem_secret_never_in_answer`.
+  `split_arguments_byte_equal_entry`; `default_registration_carries_both_families` (family 1's entry from the
+  pinned root and version-1 seed, controller call 9); `frost_registration_default_carries_no_entry` (and one case
+  per group kind and for an `msig`); `family_switched_off_builds_no_entry`; `kem_secret_never_in_answer`.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-facade, `--test ua_portable --test json`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=4`): `entry-signed-inside-pop` killed by
   `registration_digest_equal_with_and_without_entries`; `group-kind-builds-entry` killed by
@@ -713,7 +725,10 @@ hand-built fields.
   `a_k`; on a hidden deposit still in the sink the step-1 commitment check; on an opening token the payee's sink
   check with `seedLeg`. It answers per accepted note its position, `v`, `β`, `k`, the deposit number and its
   nullifier; on an incoming handle no nullifier, in both modes. A received note's `ρ` and `seedLeg` are kept
-  keyed `(pool, leafIndex)` and never returned; the kept form waits for open point 4.
+  keyed `(pool, leafIndex)` and never returned. **The kept form** (ruling 2; PQP-0112's Change of 2026-12-09): the
+  facade seals the kept entries into one box under a key of the handle, in the way of `seal_balance_cache`,
+  returns the box and takes it back as a named input of every call that needs an entry; `ua-rs` writes nothing; a
+  box of another handle, or altered, is refused before any entry is used, with nothing returned.
 
 - [ ] **Step 1: Write the failing tests:** `scan_finds_received_notes` (the history's deliveries);
   `scan_incoming_handle_returns_no_nullifier` (both modes; the spend handle as control);
@@ -721,12 +736,16 @@ hand-built fields.
   `sink_check_per_auditor_mode` (`NONE`, `OPTIONAL` with the leg present and absent, `FULL`, each with its
   control); `only_o_a_changed_record_dropped`; `unreadable_auditor_opening_on_creator_pass_dropped`;
   `sealed_k_above_gap_limit_accepted` (no search, no refusal by size); `scan_answer_holds_no_rho`;
+  `kept_box_round_trips` (an entry kept by the scan is used by a proving call from the returned box alone, the
+  record withheld); `kept_box_holds_no_clear_entry` (no `ρ` or `seedLeg` of the fixture in the box's bytes);
+  `kept_box_of_another_handle_refused` and `kept_box_one_byte_off_refused`, each beside the accepted box;
   `scan_refusal_before_key` in `no_oracle.rs` (crafted words: `Argument`, key uses 0).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets, `--test no_oracle`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `scan-skips-leaf-rebuild` killed by
   `note_for_version_v_delivered_under_w_dropped`; `scan-incoming-returns-nullifier` killed by
   `scan_incoming_handle_returns_no_nullifier`; `scan-skips-sink-check` killed by `sink_check_per_auditor_mode`;
-  `scan-key-before-checks` killed by `scan_refusal_before_key`.
+  `scan-key-before-checks` killed by `scan_refusal_before_key`; `box-unsealed` killed by
+  `kept_box_holds_no_clear_entry`; `box-key-not-of-handle` killed by `kept_box_of_another_handle_refused`.
 - [ ] **Step 6: Commit** `pqz-pool L3 T16: poolScan`.
 
 ### Task 17: `poolRecover` (PQP-0112, PQP-0091)
@@ -760,11 +779,13 @@ hand-built fields.
 
 **Interfaces:**
 - Produces: a replacement opening in Task 5's resend form checked as PQP-0092 states (against the leaf at its
-  position), kept as Task 16 keeps a scanned one, answered with its position and `v`. The merge with what the scan
+  position), kept in Task 16's box (the box given is returned with the entry added; a refused import returns it
+  unchanged), answered with its position and `v`. The merge with what the scan
   holds, and whether a spent note is shown, are L4's.
 
 - [ ] **Step 1: Write the failing tests:** `valid_replacement_accepted`; `wrong_amount_refused` and
-  `wrong_position_refused`; `same_opening_twice_one_kept_entry`; `import_on_incoming_handle_receipt_only` (no
+  `wrong_position_refused`; `same_opening_twice_one_kept_entry`; `imported_entry_used_from_the_box` (the box handed to a proving
+  call, the record withheld); `refused_import_leaves_box_unchanged`; `import_on_incoming_handle_receipt_only` (no
   nullifier); `import_resend_for_other_kem_version_refused`; `import_refusal_before_key` in `no_oracle.rs`.
 - [ ] **Steps 2–4:** red; implement; G-ua, `--test no_oracle`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=18`): `import-skips-leaf-check` killed by `wrong_amount_refused`;
@@ -833,14 +854,26 @@ Closes: PQP-0112's envelope and exclusion rows; PQP-0114's remaining signed rows
 
 ### Task 21: The verifier request and the verdict assembly (PQP-0113, PQP-0104's check, PQP-0099)
 
-**Waits for open point 2** (who writes `PqzVerifyRequest`'s rows, and in which file).
+**Builds now** (ruling 4; PQP-0119's Change of 2026-12-09): the pool-class rows of `PqzVerifyRequest` are written
+here, at the layer that signs them, and `requestId` gets its first implementation here, in `clientkeys` and
+`ua-rs`. It waits for nothing of the verifier-service round.
 
-**Files:** Create `F/verdict.rs`, `T/pqz_pool_verify_request.rs`, `T/pqz_pool_verdict_assembly.rs`.
+**Files:** Create `F/verdict.rs`, `T/pqz_pool_verify_request.rs`, `T/pqz_pool_verdict_assembly.rs`; Modify
+`CK/src/pqz-pool.js`, `CK/scripts/pqz-pool-vectors.mjs` (the stage `signed`), `CK/test/pqz-pool-signed.test.js`,
+`V/typed-signer.json`.
 
 **Interfaces:**
 - Consumes: VS-0002's `requestId`, VS-0003's map of entry → class, field and subject; the statement builders;
   `pqz-ffi`'s verifier; `ua_portable`'s `msig` structure and version code; `pqz/<set>/verdict.json`.
-- Produces: the `PqzVerifyRequest` signature under `PURPOSE_PQZ_VERIFY_REQUEST` for the classes VS-0003
+- Produces, rows: in `typed-signer.json`, a list of `PqzVerifyRequest` rows, one per pool class and subject of
+  VS-0003 (`poolNoteIn`, `poolNoteOut` by the relayer, `poolNoteOut` by the recipient), each with the request's
+  named fields, its `requestId` in VS-0002's encoding over VS-0007's canonical form, the struct's `hashStruct`,
+  the digest and the `uaMessage` (controller call 5), written by `clientkeys` from its own code; and a refusal
+  list in S6's form (a request whose `requestId` does not recompute, one whose class does not match its entry),
+  each boundary row with its twin. `requestId` is equal for two copies that differ only in the authentication
+  field and moves with each bound field (`expiresAt`, `verdictValidUntil`, `pqzVerifierEpoch`, `verifier`, a field
+  of `op`); the rows show both.
+- Produces, code: the `PqzVerifyRequest` signature under `PURPOSE_PQZ_VERIFY_REQUEST` for the classes VS-0003
   authenticates by `requestSig` (`poolNoteIn`: the deposit record's depositor; `poolNoteOut`: the struct's
   `relayer` or the recipient, never the note's owner), made only after PQP-0104's check: the statement equals the
   one its own builder rebuilds from the entry's struct, both hashes recompute, the verifier and epoch equal the
@@ -849,7 +882,10 @@ Closes: PQP-0112's envelope and exclusion rows; PQP-0114's remaining signed rows
   (parts at accepted and enabled slots that verify, one per slot, sorted, the shortest prefix reaching the
   threshold, the version tag). The `eth_call` that checks the result is L4's.
 
-- [ ] **Step 1: Write the failing tests:** `verify_request_rows` (per pool class); per check of PQP-0104 one
+- [ ] **Step 1: Write the failing tests:** in `clientkeys`, the stage's own test and its `--check` (run twice,
+  byte-identical); in `ua-rs`: `verify_request_rows` (per pool class: `requestId`, `hashStruct`, digest and
+  message byte-equal to the row); `request_id_ignores_authentication_field`;
+  `request_id_moves_with_each_bound_field` (one field at a time); the refusal list through RFP-0004's reader; per check of PQP-0104 one
   `request_not_signed_when_<check>_fails` beside `request_signed` (the control);
   `handed_proof_with_one_change_and_recomputed_hash_not_signed`; `handoff_naming_other_deposit_or_leaf_refused`;
   `note_owner_is_never_the_subject`; `recipient_signature_shows_the_link_term` (PQP-0114's last row);
@@ -857,13 +893,16 @@ Closes: PQP-0112's envelope and exclusion rows; PQP-0114's remaining signed rows
   `invalid_part_dropped`, `fewer_than_threshold_gives_none`, `version_tag_empty_at_0_else_be8`,
   `parts_of_different_valid_until_never_combine`, `weighted_quorum_threshold_3_two_members_weight_3`.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets, `--test wallet_typed`.
-- [ ] **Step 5: Mutants** (`POOL_TASK=21`): `request-skips-statement-rebuild`, `request-skips-proof-verify`,
+- [ ] **Step 5: Mutants** (`POOL_TASK=21`): `request-id-covers-auth-field` killed by
+  `request_id_ignores_authentication_field`; `request-id-drops-epoch` killed by
+  `request_id_moves_with_each_bound_field`; `request-skips-statement-rebuild`, `request-skips-proof-verify`,
   `request-skips-epoch` each killed by its `request_not_signed_when_…`; `assembly-keeps-duplicates` killed by
   `duplicate_part_counts_once`; `assembly-takes-all-parts` (a member after the threshold) killed by
   `shortest_prefix_reaches_threshold`; `assembly-tag-always-empty` killed by `version_tag_empty_at_0_else_be8`.
 - [ ] **Step 6: Commit** `pqz-pool L3 T21: verifier request signing, verdict assembly (PQP-0113, PQP-0099)`.
 
-Closes: PQP-0113; PQP-0099's function.
+Closes: PQP-0113; PQP-0099's function; PQP-0119's `PqzVerifyRequest` rows per pool class (its Change of
+2026-12-09).
 
 ## Part E — the surface and the wrappers
 
@@ -881,31 +920,73 @@ Closes: PQP-0113; PQP-0099's function.
   test, both ways; an extra command fails); `secret_field_refused_at_any_depth` per command;
   `view_handle_commands_refused_at_the_door` (the tier table of Task 2 through the JSON door: `Argument`);
   `status_numbers_append_only` (the existing table's numbers against `ua-c`'s committed header);
-  `release_build_has_no_vectors_commands`; `ua-c`'s smoke test over one derivation and one delivery row.
+  `release_build_has_no_vectors_commands`; `ua-c`'s smoke test over one derivation and one delivery row;
+  `pool_commands_at_set_without_pool_answer_pqz_set_mismatch` (the `n2816-kmax65536` cell: every pool command of
+  the list answers `PqzSetMismatch` and uses no key; the same commands at a pool set as control; controller call
+  8).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-facade, G-feat, `ua-c`'s commands of the CI header.
 - [ ] **Step 5: Mutants** (`POOL_TASK=22`): `door-allows-ask-field` killed by `secret_field_refused_at_any_depth`;
   `door-proves-on-full-handle` killed by `view_handle_commands_refused_at_the_door`; `door-extra-raw-command`
-  killed by `surface_is_exactly_pqp_0115`.
+  killed by `surface_is_exactly_pqp_0115`; `door-no-pool-set-answers-argument` killed by
+  `pool_commands_at_set_without_pool_answer_pqz_set_mismatch`.
 - [ ] **Step 6: Commit** `pqz-pool L3 T22: pool command door and C ABI`.
 
-### Task 23: Every signer wrapper (PQP-0115's last paragraph, PQP-0119, RFP-0004)
+### Task 23: Every signer wrapper (PQP-0115's last paragraph and its Change of 2026-12-09, PQP-0119, RFP-0004)
 
 **Files:** Modify `clients/ua-cxx`, `clients/ua-qt`, `clients/ua-dart-frb`, `clients/ua-py`, `clients/ua-go`,
-`clients/ua-cs`, `clients/ua-dart` (open point 6), each its library and its vector test.
+`clients/ua-cs`, each its library and its vector test (`ua-c` is Task 22's; `ua-dart` is Task 23b's).
 
 **Interfaces:**
-- Produces, per wrapper: the builders, digests and signing calls beside its PQZ calls (custody and the ABI, no
-  cryptography); a reader of the typed rows (`typed.json`, `typed-signer.json`), the derivation rows
-  (`seeds.json`, `viewkeys.json`) and the delivery rows (`delivery.json`, `requests.json`); each refusal list read
-  as RFP-0004 states (every row, the count, the code through the wrapper's one code table, nothing produced).
+- Produces, per wrapper: **every pool call** of PQP-0115's list beside its PQZ calls (the builders and digests,
+  the signing calls, the derivations, the delivery, the proving and reading calls, the view-key calls, the verdict
+  assembly), with custody and the ABI and no cryptography; `ua-py`, `ua-go`, `ua-cs` and `ua-qt` through `ua-c`'s
+  command door (controller call 10). No wrapper answers "no entry point" for a pool list (ruling 3): each has a
+  reader of the typed rows (`typed.json`, `typed-signer.json`), the derivation rows (`seeds.json`,
+  `viewkeys.json`) and the delivery rows (`delivery.json`, `requests.json`), and reads each refusal list as
+  RFP-0004 states (every row, the count, the code through the wrapper's one code table, nothing produced).
 
 - [ ] **Step 1: Write the failing tests,** per wrapper, in its existing vector and wallet test files: the three
-  row groups; `refusal_rows_with_count`; one view-handle refusal through the wrapper.
-- [ ] **Steps 2–4:** red (the calls are absent); implement, one commit per wrapper; G-wrappers.
+  row groups, each row through the wrapper's call; `refusal_rows_with_count`; one view-handle refusal through the
+  wrapper; one proving and one reading call end to end against an `entries.json` row; `surface_is_full` (the
+  wrapper's pool commands equal Task 22's list, read from it, not written by hand).
+- [ ] **Steps 2–4:** red (the calls are absent); implement, one commit per wrapper; G-wrappers; after the `dotnet`
+  run, `dotnet build-server shutdown`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=23`; RFP's §6, on a scratch copy of the files, not the tree): one row's code
   replaced by another valid code, and one row appended with an unknown shape: each wrapper's reader goes red (the
-  code assertion; the count assertion).
+  code assertion; the count assertion); one pool command dropped from the wrapper: `surface_is_full` red.
 - [ ] **Step 6: Commit** per wrapper `pqz-pool L3 T23: <wrapper> pool calls and rows`.
+
+### Task 23b: `ua-dart`: the pool's signing, derivations and delivery in Dart (PQP-0115's Change of 2026-12-09)
+
+**Files:** Modify `clients/ua-dart` (its library and tests); no native code is linked.
+
+**Interfaces:**
+- Produces, in Dart: the builders and digests of every struct of PQP-0109, of `UAPqzPoolExclude` and of
+  `PqzPoolCustody`; the signing calls of PQP-0112 and PQP-0113 for the kinds `ua-dart` signs today; PQP-0090's
+  derivations and the key chain (with the pool hash they need, per set and matrix, held to the hash rows);
+  ZAP-0054's family-2 payment KEM key; PQP-0081's seal and open and the creator memo; the wire forms' length
+  checks; the tier refusals at its own door. Each is held to the same rows as `ua-rs` through a reader of its own
+  (cryptography in a wrapper, the owner's exception for this wrapper alone, so nothing is taken on trust from
+  another reader): every row of `seeds.json`, `viewkeys.json`, `delivery.json`, `requests.json`, `typed.json` and
+  `typed-signer.json`, every refusal row with its exact code and nothing produced, each list's count asserted,
+  at each pool set. A secret-dependent step keeps the constant-time rules the package already states for its
+  signers; where Dart gives none, the residual is written in the package's README, not hidden. The proving and
+  reading calls are open point 1.
+
+- [ ] **Step 1: red first.** One reader test per list, written before any implementation and shown failing on
+  the missing call (the failing output kept in the task's record): the typed rows; every derivation row; every
+  seal and open row; the wire forms' malformed rows; the refusal lists.
+- [ ] **Step 2:** implement, one primitive per commit (the pool hash, the derivations, the KEM, the seal and open,
+  the signing calls), each turning its rows green and no other.
+- [ ] **Step 3:** green; G-wrappers' `ua-dart` commands, at each pool set's rows; G-fmt for Dart.
+- [ ] **Step 4: Mutants** (`POOL_TASK=23b`, through `scripts/mutant_guard.py`), in the Dart source: one `info`
+  string of a derivation changed; one output width of `W_s` shortened; the leaf rebuild of the open skipped; the
+  AEAD's associated data without the leaf; a length check of one wire form widened by one; one typehash's field
+  order swapped; the hash's matrix taken from the other instance; each killed by a named row; and one row's
+  outcome replaced in a scratch copy of a list (the reader red).
+- [ ] **Step 5: Commit** per primitive `pqz-pool L3 T23b: ua-dart <primitive>`.
+
+Closes: PQP-0115's Change of 2026-12-09 for `ua-dart`.
 
 ### Task 24: wasm32 and the CI cells (PQP-0115; CLI-UAL-0066's harness)
 
@@ -961,11 +1042,11 @@ entries of the rules that move into the component docs; Modify `scripts/vector_r
 
 - **Order.** Task 0 first. Part B: 1 → 2 → 3; 4 after 2; 5 after 1; 6 after 4 and 5; 7 after 6; 8 after 4; 9 and
   10 after 1; 11 after 9 (it shares the stage `signed`). Part C: 12 → 13 → 14 → 15 (one file, `F/prove.rs`).
-  Part D: 16 → 17 → 18 → 19 (one file, `F/read.rs`); 20 after 13; 21 after 15 and open point 2. Part E: 22 after
-  21, 23 after 22, 24 after 23. Part F last.
+  Part D: 16 → 17 → 18 → 19 (one file, `F/read.rs`); 20 after 13; 21 after 15 and 11 (it extends the stage `signed`). Part E: 22 after
+  21, 23 and 23b after 22, 24 after both. Part F last.
 - **In parallel** (separate agents, one worktree each or `git commit --only` in one): {3, 4 → 6 → 7}, {5}, {8},
-  {9 → 11}, {10} once 1 and 2 are in; Part D beside Part C's entry-bound steps; the seven wrappers of Task 23.
-  Two tasks that edit `CK/scripts/pqz-pool-vectors.mjs` (1, 3, 5, 8, 9, 11) do not run in parallel: one writer
+  {9 → 11}, {10} once 1 and 2 are in; Part D beside Part C's entry-bound steps; the six wrappers of Task 23 and Task 23b.
+  Two tasks that edit `CK/scripts/pqz-pool-vectors.mjs` (1, 3, 5, 8, 9, 11, 21) do not run in parallel: one writer
   for the script.
 - **One capped slot per work tree**; the three set cells of G-sets run one after another in a work tree.
 - A task that finds a spec rule it cannot follow as stated stops and adds it to the open points; it does not
@@ -987,45 +1068,33 @@ entries of the rules that move into the component docs; Modify `scripts/vector_r
 | the SDK's generated bindings (UniFFI, `flutter_rust_bridge`) | L6 (PQP-0125) |
 | a fuzz target per pool command | not asked by the spec; the commands sit behind the facade's existing bounded reader |
 
+## Rulings applied (owner 2026-12-09)
+
+The open points this plan listed, as ruled; each is applied in the tasks named. The numbers are the rulings'.
+
+- **Ruling 1, build order (was open point 1).** No early start: no task starts before L2 is merged and reviewed
+  clean (PQP-0107 as written). Applied: § Prerequisites; Task 0's Step 1 stands as written.
+- **Ruling 2, where a received note's `ρ` and `seedLeg` are kept (was open point 4).** `ua-rs` returns a sealed
+  box, in the way of `seal_balance_cache`; the caller stores it; no user profile is needed (PQP-0112's and
+  PQP-0117's Changes). Applied: Tasks 16, 18.
+- **Ruling 3, the wrappers (was open point 6).** `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and `ua-dart` all get the full
+  pool calls; `ua-dart` implements signing, derivation and delivery in Dart (PQP-0115's Change). Applied: Task 23,
+  the new Task 23b.
+- **Ruling 4, `PqzVerifyRequest`'s pool rows (was open point 2).** Written at L3, its signed stage; Task 21 builds
+  now; `requestId`'s first implementation is L3 (PQP-0119's Change). Applied: Task 21, § Prerequisites.
+
+Answered by controller calls (grounded in existing rules; the owner may override each): a build at
+`n2816-kmax65536` answers `PqzSetMismatch` (was open point 5; controller call 8); the registration carries both KEM
+families (was open point 3; controller call 9).
+
 ## Open points for the owner
 
-1. **Starting before L2 (PQP-0107).** The rule: "each layer built once the layer below is merged and reviewed
-   clean"; the L3 spec: "Build when: L2 is merged". Reading (a): no task of this plan starts before L2 is merged.
-   Reading (b), after the precedent of the L2 plan's Part S, which was built ahead because it consumed nothing
-   from below: the tasks that consume no L2 output may start earlier (Tasks 1 … 12 and the L0-row steps of
-   13 … 15, once L0 is merged), and only Parts D … F wait for L2. The plan is written so that either holds; Task
-   0's Step 1 is the only line that changes.
-2. **`PqzVerifyRequest`'s rows (PQP-0119, PQP-0113 against VS-0080).** PQP-0119 gives "`PqzVerifyRequest` per pool
-   class" to `clientkeys`, among the typed rows under `pqz-pool/`. VS-0080 plans
-   `smartcontracts/vectors/pqz/verify_request.json` in the verifier service's round, with `requestId` and
-   "`PqzVerifyRequest` for a withdraw and a disclosure". Neither is built. Reading (a): this plan's stage `signed`
-   writes the pool-class rows into `typed-signer.json` and Task 21 builds now. Reading (b): the rows are the
-   verifier-service round's file, and Task 21 waits for that round. Under (a), `requestId`'s encoding (VS-0002,
-   VS-0007's canonical form) gets its first implementation here, in `clientkeys` and `ua-rs`, before the service.
-3. **Family 1 at registration (PQP-0115, PQP-0080 against "PQZ ≠ Zether").** `registration_args` "takes the
-   families on (both by default)". Family 1 is the Zether pool's payment KEM key; its seed rows belong to the
-   Zether design's vectors. If this plan lands first, reading (a): Task 4 builds both families from ZAP-0054's one
-   path and pins family 1's root and version-1 seed in a row of `ua/payment_request.json`'s generator (the
-   registry's file, which already carries both families' records); reading (b): Task 4 builds family 2 only, and
-   "both by default" becomes true when the Zether signer layer lands.
-4. **Where a received note's `ρ` and `seedLeg` are kept (PQP-0112 against the code).** The spec: "keeps them in
-   `ua-rs`'s vault keyed `(pool, leafIndex)`". `ua-rs` has no keyed store that outlives the process: its vault
-   (`wallet/vault.rs`) is the envelope of the wallet's secret, and its arena is memory. A scanned note can be
-   re-opened from its delivery record; a resend (Task 18) exists nowhere else. Reading (a): `ua-rs` seals the
-   entries into a box under a key of the handle and the caller stores the box, as the balance cache does today
-   (`seal_balance_cache`). Reading (b): `ua-rs` gains a keyed store of its own. The properties and tests of
-   Tasks 16 and 18 are the same under both; the files differ.
-5. **A build at `n2816-kmax65536` (PQP-0115 "per set"; `HAS_POOL` false).** The spec does not say what a pool
-   command answers in a build whose set has no pool. Reading (a): the existing rule for a `proofSystemId` this
-   build does not have, `PqzSetMismatch`, on every pool command. Reading (b): `Argument`, as every other refusal
-   before the key (CLI-UAL-0023). Either way the commands exist in the build (no variant by dropped code).
-6. **`ua-dart` (PQP-0115 against RFP-0004).** PQP-0115: "every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`,
-   `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls … and reads
-   PQP-0119's typed, derivation and delivery rows". `ua-dart` is pure Dart with no wallet and no native code: it
-   can hold the builders and digests and read the typed rows; it has no key path for a signing call, a derivation
-   or a delivery. RFP-0004: "a signer that does not offer the entry point has no reader for the list". Reading
-   (a): `ua-dart` gets the builders, digests and typed rows only, the rest "no entry point". Reading (b): `ua-dart`
-   gains those calls in Dart, which is cryptography in a wrapper (against CLI-UAL-0006).
+1. **`ua-dart` and the proving and reading calls.** Ruling 3 gives every wrapper "the full pool calls" and names,
+   for `ua-dart`, signing, derivation and delivery in Dart. The proving commands (ops 1, 8 … 12, 14: the PQZH
+   prover) and the reading calls that verify a proof (`poolLinkRead` on an `OFFCHAIN` token) are not named.
+   Reading (a): `ua-dart` proves in Dart too, a second prover held to `proofs/` and `entries.json`. Reading (b):
+   `ua-dart` offers the named groups and the scan's open, and its line for the proof lists says "no entry point";
+   an app that proves uses `ua-dart-frb`. Task 23b builds the named groups and waits for this on the rest.
 
 ## Appendix: every rule of the L3 spec, and its task
 
@@ -1047,5 +1116,5 @@ entries of the rules that move into the component docs; Modify `scripts/vector_r
 | PQP-0115 | the public tree calls | 10 |
 | PQP-0115 | the wire forms; the published-request check | 5, 7 |
 | PQP-0115 | the tests of review U-13 | each guard's task, its negative and its mutant |
-| PQP-0115 | wasm32; every wrapper | 24, 23 |
+| PQP-0115 | wasm32; every wrapper | 24, 23, 23b (`ua-dart`'s proving and reading calls: open point 1) |
 | PQP-0119 (overview) | the derivation, delivery and typed rows of this layer | 1, 3, 5, 8, 9, 11, 21 (controller call 1) |
