@@ -1337,7 +1337,7 @@ Codex proposed; the owner's rulings on F-1's `CREATOR` limit, Z-1, published req
      generates the real ledger before R-gen checks it (Codex L0 R-3; PQP-0051, the plan's Tasks 20, 21).
      Withdrawn by owner 2026-12-02, option a: the per-opTag constraint fingerprint is removed; PQP-0051 closes C-1 by
      process (new label, vectors in every client, full gate) and states the residual.
-123. Task 21's op-13 digest takes both pool ids between `pool_kat` and the four result bytes, PQP-0051's order, with a
+123. Task 21's pool self-test digest (built at op 13, moved to op 15 by the Merkle hash plan's Task 0) takes both pool ids between `pool_kat` and the four result bytes, PQP-0051's order, with a
      vector that changes when either id changes (Codex L0 R-10).
 124. Zether's key-chain negatives run over every variant they apply to: the complete wrong-`ask` witness and its
      mutant at all 16 withdraw circuits and the `LINEAGE` ragequit, the nullifier's `nk` at the `LINEAGE` circuits,

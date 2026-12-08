@@ -92,13 +92,13 @@ machine or temp path in a committed file. In addition:
 
 | Path | Responsibility | Task |
 |---|---|---|
-| `pqz-core/stmt/src/pool.rs`, `pqz-core/ffi/src/lib.rs`, `pqz-core/ffi/src/selftest.rs`, the self-test's tests and fuzz target, `pqz-core/nethermind/` (plugin, `Calibrate`, `corpus.py`), `gen_set.py`'s comment and the five `PqzSet.sol` (Task 0's list) | the self-test moved from op 13 to op 15 | 0 |
+| `pqz-core/stmt/src/pool.rs`, `pqz-core/ffi/src/lib.rs`, `pqz-core/ffi/src/selftest.rs`, the self-test's tests and fuzz target, `pqz-core/nethermind/` (plugin, `Calibrate`, `corpus.py`), `gen_set.py`'s comment and the five `PqzSet.sol`, `pqz-core/nethermind/run-tests.sh` and list 27's `run_tests` helper (Task 0's list) | the self-test moved from op 13 to op 15; the plugin test runner's exit status | 0 |
 | `pqz-core/pqzh/ligero/src/pool/hash.rs`; test `pqz-core/pqzh/ligero/tests/pool_hash.rs` | the optimised compression beside the reference; the `z_i` table per matrix | 1 |
 | `pqz-core/stmt/src/pool.rs`, `pqz-core/stmt/src/lib.rs` | the op's number; byte 0 = 13 leaves the frame decoder | 2 |
 | `pqz-core/ffi/src/` (a module for the op), `pqz-core/ffi/src/lib.rs`; test `pqz-core/ffi/tests/pool_merkle.rs` (new) | the op, both modes, its refusals; the dispatch | 2 |
 | `pqz-core/ffi/src/lib.rs`, `pqz-core/ffi/pqz_ffi.h`, `pqz-core/ffi/tests/c_abi.c`, `pqz-core/ffi/wasm/lib.rs`, `pqz-core/ffi/run.sh`, and the callers the chosen ABI moves (Task 3's list) | the native boundary: status and bytes written | 3 |
 | `pqz-core/ffi/src/bin/pqz-pool-vectors.rs`, `smartcontracts/vectors/pqz/pqz_kat.py`, `smartcontracts/vectors/pqz-pool/<set>/merkle-op.json` (new, generated); test `pqz-core/ffi/tests/pool_vectors.rs` | the fixture-independent rows, their independent Python check, their first reader | 4 |
-| `pqz-core/ffi/src/selftest.rs`, `pqz-core/params/sets/gen_set.py`, `pqz-core/params/sets/test_gen_set.py`, the five `PqzSet.sol`, `PqzSetIds.cs`, `smartcontracts/vectors/pqz-pool/<set>/selftest.json`, `pqz-core/nethermind/run-tests.sh` | `merkle_kat`; `POOL_SELFTEST` and `SET_DIGEST`, once; the plugin test runner's exit status | 5 |
+| `pqz-core/ffi/src/selftest.rs`, `pqz-core/params/sets/gen_set.py`, `pqz-core/params/sets/test_gen_set.py`, the five `PqzSet.sol`, `PqzSetIds.cs`, `smartcontracts/vectors/pqz-pool/<set>/selftest.json` | `merkle_kat`; `POOL_SELFTEST` and `SET_DIGEST`, once | 5 |
 | `pqz-core/ffi/src/bin/pqz-pool-vectors.rs`, `clients/clientkeys/scripts/pqz-pool-vectors.mjs`, `smartcontracts/vectors/pqz/pqz_kat.py`, the regenerated rows | the link's packed fields in the rows the gate reads (op 14 only) | 6 |
 | `pqz-core/fuzz/targets/pool_merkle.c` (new), `pqz-core/fuzz/targets/precompile.c`, `pqz-core/fuzz/src/lib.rs`, `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`, `pqz-core/fuzz/README.md` | the fuzz target | 7 |
 | `pqz-core/gate.sh`, `pqz-core/gate-controls.sh`, `pqz-core/ffi/vectors/run.sh`, `pqz-core/ffi/vectors/replay_wasm.mjs`, `.github/workflows/ci.yml`, `.github/ci_changes.py` | the gate's steps for op 13 | 8 |
@@ -170,8 +170,9 @@ the pool transcript seed binds the op byte of ops 8–12 and 14 only. The proof 
 `0d00000000`, `OP_POOL_SELFTEST`, `OpPoolSelftest`, `pool_op13`, `op13`, `op 13`, `8..=14`, `8–14` and `8 to 14` over
 `pqz-core/` (outside `research/` and `legacy/`), `runs/mutants/pqz-pool-l0-l1/` and `.github/workflows/ci.yml`, and
 adds any further site to the commit body):
-- **Code with the byte:** `pqz-core/stmt/src/pool.rs` (`OP_POOL_SELFTEST` and its pin test), `pqz-core/ffi/src/lib.rs`
-  (the dispatch), `pqz-core/fuzz/src/lib.rs` (the oracle), `pqz-core/fuzz/seeds.py` (lines 102, 136, 172–177: the
+- **Code with the byte:** `pqz-core/stmt/src/pool.rs` (`OP_POOL_SELFTEST` and its pin test; the header at lines 4 and 22: "statements and
+  proof rows for ops 8–12 and 14", 15 the self-test), `pqz-core/ffi/src/lib.rs`
+  (the dispatch), `pqz-core/fuzz/src/lib.rs` (the oracle), `pqz-core/fuzz/seeds.py` (its header, lines 12 and 20–24, and lines 102, 136, 172–177: the
   generic seed's probe, the dedicated keys `8–12, 14, 15`, the three unprefixed self-test seeds under 15),
   `pqz-core/fuzz/targets/pool_op13.c` renamed `pool_op15.c` **with `POOL_OP` 15** (the shared header prepends that
   value; a target named `pool_op15` still compiles with 13), `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`,
@@ -195,7 +196,8 @@ adds any further site to the commit body):
   `pqz-core/ffi/tests/{ffi,pool_once,pool_oom}.rs`, `pqz-core/stmt/src/lib.rs`, `pqz-core/pqzh/ligero/src/pool/rel.rs`,
   `pqz-core/pqzh/ligero/src/transcript.rs` ("proof ops 8–12 and 14"), `pqz-core/artifact/Dockerfile.dockerignore`,
   `pqz-core/nethermind/{Dockerfile,Dockerfile.dockerignore,build-image.sh,ffi-hashes.sh}`,
-  `pqz-core/nethermind/Nethermind.Pqz/PqzPlugin.cs`, `.github/workflows/ci.yml` (the oracle test's name),
+  `pqz-core/nethermind/Nethermind.Pqz/PqzPlugin.cs`, `.github/workflows/ci.yml` (lines 53 and 1077–1079: the dedicated targets `pool_op8` to `pool_op12`, `pool_op14`,
+  `pool_op15`; the oracle test `op15_expectation_exact` and `0f00000000`),
   `pqz-core/params/sets/gen_set.py` (its own description and the comment it writes), then the five `PqzSet.sol`.
 - Research code (`pqz-core/research/`) keeps its numbers.
 
@@ -208,7 +210,7 @@ adds any further site to the commit body):
 - The plugin's proof-row set is exactly ops `8–12, 14`: under an otherwise complete schedule an extra row with op 13 or
   op 15 is refused at start-up, never counted as a pool row; an ordinary row naming op 15 is refused as op 13 was.
 - `Calibrate`'s selection treats `8–12, 14, 15` as today's pool group: `--ops 15 --dry` alone enters the pool dry run
-  (and prints the missing-group diagnostic), it never exits 0 having run nothing.
+  and prints its summary; it never exits 0 having run nothing.
 - The renamed fuzz target sends byte 15, and its four-zero-byte seed reaches the self-test at a pool set (the pinned
   non-zero digest).
 - `run-tests.sh` exits with the status of `dotnet test`, a build failure included, fails when a filter executed no test,
@@ -224,23 +226,36 @@ adds any further site to the commit body):
   - `pool_precompile.rs`: `selftest_moved_to_op15`: `[15, 0, 0, 0, 0]` answers `selftest.json`'s digest;
     `[15, 0, 0, 0, 1]`, `[15, 0, 0, 0, 0, 0]` and `[15, 0, 0, 0]` answer `…00`; `[13, 0, 0, 0, 0]` answers `…00`. Its
     negative loops over the other op bytes (lines 71, 80) run `1..=15`; `tests/pool.rs:312`'s no-pool loop `8..=15`.
-  - `pool_fault.rs`: after recovery, the counted C ABI called with `0f00000000` returns success, count 32 and the
-    digest.
+  - `pool_fault.rs`, through its `(status, word)` helper and `0f00000000`: on a fault status 4 with the 32 sentinel
+    bytes untouched; after recovery success and the digest. (The byte count is Task 3's `word_ops_unchanged`.)
   - `offchain/tests/pool.rs`, `selftest_digest_exposed`: `pool_selftest_digest()` equals the native word for
     `0f00000000`, which equals the fixture digest at a pool set and the zero word at `n2816-kmax65536`; the native word
     for `0d00000000` is zero; `verify_offchain` answers `Ok(false)` for both probes.
-  - The fuzz oracle's `op15_expectation_exact` (renamed from `op13_expectation_exact`), with the old probe's zero.
+  - The fuzz oracle's `op15_expectation_exact` (renamed from `op13_expectation_exact`), with the old probe's zero; and
+    `pool_op15_seed_digest` in the fuzz runner: for the target the runner was asked to run, `pool_op15` at the design
+    set replays the generated four-zero-byte seed through the compiled callback and requires the actual input
+    `0f00000000`, both statuses `PQZ_FFI_OK` and both words equal to `selftest.json`'s non-zero digest; no observation
+    fails.
   - `PqzPrecompileTests.cs`: op 15 at `poolSelftestGas` under a complete schedule; `[13, 0, 0, 0, 0]` a miss at
     `MinGas + 3` with no native call; `Ordinary_row_naming_selftest_op_refused` for `op = 15`;
     `Pool_proof_rows_are_exactly_8_to_12_and_14` (an otherwise complete schedule plus one row at op 13, then at op 15,
     each with a legitimate pool id: refused; op 14 counted).
-  - `Calibrate`: through the selection code, with no clock, `--ops 15 --dry` reaches the pool dry run's group check.
+  - `Calibrate_singleton_15_runs_pool_dry`: the production dry entry with `--ops 15 --dry`, the design-set library and
+    regenerated pool corpus: the op 15 digest's success line, a positive pool row count and zero wrong answers (the
+    probe runs before the selection, so its success alone proves nothing). The test project gains a reference to the
+    calibration project; Task 11 changes this test to the missing-group diagnostic with no write before the first
+    clock read.
   - The `stmt` pin `(OP_POOL_SELFTEST, OP_POOL_LINK) == (15, 14)`.
   - For `run-tests.sh`, three controls: a filter matching one passing test (exit 0), a filter naming one deliberately
     failing test, not committed (non-zero, its line printed), a filter that matches none (non-zero).
-- [ ] **Step 2: Run** `PQZ_SET=n2304-kmax4096 PQZ_BUILD_TAG=n2304-kmax4096 CARGO_INCREMENTAL=0 CAPPED_MEM=3G
-  scripts/capped pqz-core/ffi/vectors/run.sh merkle-t0-red`. Expected red: `selftest_moved_to_op15` (the op 15 word
-  is zero, the digest expected).
+- [ ] **Step 2: Run**
+  ```sh
+  CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test \
+    --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 \
+    --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks \
+    --test pool_precompile selftest_moved_to_op15 -- --exact
+  ```
+  Expected red: one test executed, failing on the op 15 probe's zero word where the fixture digest is expected.
 - [ ] **Step 3: Implement** the inventory above; `git mv` the fuzz target; then regenerate, never by hand:
   `python3 -I pqz-core/params/sets/gen_set.py --all`, `PQZ_SOL_INSTALL=1 pqz-core/params/sets/make.sh n2304-kmax4096
   sol` (the installed EVM copy), `python3 -I pqz-core/params/sets/gen_set.py --all --check`.
@@ -259,7 +274,9 @@ adds any further site to the commit body):
   ```
   (`run.sh` runs the eligible `ffi` tests, `common` among them through `--test ffi`, the pool-vector binary at pool sets
   only, `pqz-offchain` with its dependency-qualified features, and the wasm32 replay); `pqz-pool-vectors --check`,
-  byte-identical; the fuzz crate's tests and `fuzz/build.sh`; the three runner controls; the plugin tests at each pool
+  byte-identical; the fuzz crate's tests; `export PQZ_SET=n2304-kmax4096 PQZ_BUILD_TAG=n2304-kmax4096 CAPPED_MEM=3G;
+  scripts/capped pqz-core/fuzz/build.sh && scripts/capped pqz-core/fuzz/run.sh pool_op15 10 merkle-t0`
+  (`pool_op15_seed_digest`); `PQZ_TEST_FILTER='Name=Calibrate_singleton_15_runs_pool_dry'` through the runner; the three runner controls; the plugin tests at each pool
   set (the set's four artifact variables exported, Task 5's rule) with `PQZ_TEST_FILTER='FullyQualifiedName~Nethermind.Pqz.Test.SpecTests|FullyQualifiedName~Nethermind.Pqz.Test.PqzPrecompileTests'
   CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh`; the EVM bytecode comparison and the size gate above.
   Expected: PASS, no vector or digest moved.
@@ -270,7 +287,8 @@ adds any further site to the commit body):
   `PqzPrecompileTests`' op 15 price case; `sel-row-15-accepted` (the start-up check refuses op 13 rows, not op 15)
   killed by `Ordinary_row_naming_selftest_op_refused`; `sel-pool-op-13` (`IsPoolOp` as 8 to 14 minus the self-test)
   killed by `Pool_proof_rows_are_exactly_8_to_12_and_14`; `sel-fuzz-byte-13` (`pool_op15.c` with `POOL_OP` 13) killed
-  by the fuzz seed check. The C# mutants run through the repaired runner and its own exit status. Then the retargeted
+  by `pool_op15_seed_digest`, rebuilt under the mutant (`build.sh` then `run.sh`: `run.sh` runs the binary built last);
+  `sel-cal-14` (`Program.cs`' pool selection left at 14) killed by `Calibrate_singleton_15_runs_pool_dry`. The C# mutants run through the repaired runner and its own exit status. Then the retargeted
   lists, whole, so their records stay complete:
   ```sh
   (

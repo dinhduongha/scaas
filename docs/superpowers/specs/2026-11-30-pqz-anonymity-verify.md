@@ -49,7 +49,8 @@ Until then no chainspec holds a pool row, so the self-test answers `…00` on a 
 <a id="PQP-0050"></a>**PQP-0050 — Ops.** The PQZ precompile gains ops 8 `OP_POOL_NOTE_IN`, 9 `OP_POOL_WITHDRAW` (public and
 step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQUIT`, 14
 `OP_POOL_LINK` (PQP-0029) and 15 `OP_POOL_SELFTEST` (op 13 until the owner's ruling of 2026-12-08, which gave 13 to
-PQP-0054's Merkle hash op: [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day); input,
+PQP-0054's Merkle hash op: [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day); op 15
+takes no statement and no proof and answers its digest ([PQP-0051](#PQP-0051)). For the proof ops 8–12 and 14: input,
 output and failure rules as §9.1 there (`…01` valid, `…00` otherwise, never a revert on cryptographic failure). Before
 any cryptography it checks the `opTag` belongs to the op, the `proofSystemId` is a pool id it implements, the length is
 one of that `(op, opTag)`'s fixed lengths at the set, every field word `< q`, `1 ≤ len(proof) ≤ MAX_PROOF_PQZH` (the outer tier; the verifier's own `max_proof_len` is

@@ -2496,7 +2496,11 @@ by the decoder or the prefix check cost the same formula (gas never depends on v
 allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active schedule; an input with no row (short,
 unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
 fixed prices (SPECIFIED, not built) are no such rows
-([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). `OP_SELFTEST`
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The pool self-test, op 15, is not a row either
+([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
+input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
+digest and any other op 15 input the zero word at that price; under a schedule without the pool it is a miss, the
+zero word at `MinGas + 3` for its five bytes. `OP_SELFTEST`
 has a **fixed** price `G_6` = `selftestGas` (no length term) = the smallest row's gas, not the cold price: the plugin
 computes the self-test at node start-up, so every call in a block is a cache hit; the cold time is measured and recorded
 (P6f D6, amended from "cold p99": priced cold it would be 39.0 M gas, above EIP-7825's per-transaction cap).
