@@ -3,7 +3,7 @@
 2026-12-08. **A proposal for the owner to rule. It is not a ruling.** Each part names its status: **BUILT** where an
 owner ruling and code exist on `dev` at `ff4fe85ce` (§2), **PROPOSED** for what this spec adds (§4). Everything
 cryptographic is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S4 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed once by Fable (2026-12-08); revision 2 is not
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed twice by Fable (2026-12-08); revision 3 is not
 reviewed again. The rule is one for Zether and for PQZ; where a
 row is about one of them it says which.
 
@@ -22,7 +22,7 @@ cores (L5), the CLI and the bindings (L6), the clients (L7).
 | [operation lifecycle](2026-12-08-confidential-op-lifecycle.md) (proposal S3: the steps this spec speaks about) | written 2026-12-08; **review pending** |
 
 **The draft ruling** is [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md), recorded `status: open`, `owner: no`. Until
-the owner rules, only §2 binds. If the owner rules it, the rule moves into
+the owner rules it, only §2 and the two rulings of §9 bind. If the owner rules it, the rule moves into
 [scaas-sdk.md](../../clients/scaas-sdk.md) at that id and the layers above link it.
 
 **Rule ids.** `BCF-n`, local to this spec: the parts of the draft ruling.
@@ -30,13 +30,19 @@ the owner rules, only §2 binds. If the owner rules it, the rule moves into
 **Contents.** [1 Why](#1-why) · [2 What is ruled and built today](#2-what-is-ruled-and-built-today) ·
 [3 Terms](#3-terms) · [4 The proposal](#4-the-proposal) · [5 What leaves, by step](#5-what-leaves-by-step) ·
 [6 Tests that can fail](#6-tests-that-can-fail) · [7 Out of scope](#7-out-of-scope) ·
-[8 Open, for the owner](#8-open-for-the-owner)
+[8 Open, for the owner](#8-open-for-the-owner) · [9 Owner rulings](#9-owner-rulings)
 
 **Revision 2 (2026-12-08).** After the Fable review of S3 to S6 and its verification
 ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: B-1 (§3: a standing word is the holder's
 confirmation given ahead; §8 point 6 names it for the owner), B-8 (BCF-0006 states where its sentence on scheduled
 reads holds; the fake-clock test in §6; the wasm32 fact in §8 point 7), B-13 (§7: a group holder is not modelled).
 [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) is unchanged: its five points are still §8's points 1 to 5.
+
+**Revision 3 (2026-12-08).** After the second Fable review (R2-B-4) and two owner rulings of 2026-12-08 (§9), which
+close what revision 2 listed as §8 points 6 and 7: a standing word is the holder's confirmation, accepted for
+decrypting operations; on wasm32 the watch is paused for the whole preview. §3, BCF-0002 item 3, BCF-0006 and §6
+follow them (§6 gains the wasm32 fake-clock test). [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) is aligned: its
+point 2 and its standing-word sentence carry the two rulings; the entry itself stays open, with §8's five points.
 
 ## 1. Why
 
@@ -79,8 +85,8 @@ CLI's own level (`clients/scaas-cli/tests/`); §6 asks for one.
 - **Confirmation.** The holder's word on the review and the quote shown to it. In the SDK it is the call of `submit`
   with that quote ([operation lifecycle](2026-12-08-confidential-op-lifecycle.md), step 4). A standing word (the
   CLI's `--yes`, which answers the confirm for a script; a program of the holder's that calls `submit` after every
-  successful preview) is the holder's confirmation given ahead: the send that follows has the standing BCF-0007
-  states, and what it adds is repetition with nobody watching (§8 point 6).
+  successful preview) is the holder's confirmation given ahead (owner 2026-12-08, §9 point 1): the send that
+  follows has the standing BCF-0007 states.
 - **Before the confirmation.** From the start of `prepare` until `submit` is called for that prepared value. If it
   is never called (the holder cancels, the review times out, the app closes or crashes, the device restarts), the
   time before the confirmation never ends for that preview.
@@ -111,7 +117,8 @@ preview starts:
 2. public reads chosen from the holder's request and the configuration alone and made before the facade is called:
    the lane's nonce, the head, the review quote's public inputs, the recipients' and the auditor's registered keys,
    the decoy draw's fixed word set;
-3. reads on a fixed schedule that started before the preview and does not change with it (the watch).
+3. reads on a fixed schedule that started before the preview and does not change with its outcome (the watch;
+   BCF-0006).
 
 Never, before the confirmation: a signature; the statement, the proof, a ciphertext the facade built, the calldata,
 or anything computed from them (a size, a hash, a gas estimate asked of an endpoint, an L1 price asked of an
@@ -139,11 +146,13 @@ operation's row only in `submit`; this rule binds the layers above to the same.
 <a id="BCF-0006"></a>**BCF-0006 — Time.** The proof takes seconds when a preview succeeds and a refusal returns at
 once. That difference stays on the device: no request is scheduled relative to the preview's end. A request the
 holder causes next (another `prepare`, a balance read) is the holder's act; a request a program causes next is
-BCF-0004's. Scheduled reads keep their schedule (BCF-0002 item 3): the proof must not hold back a read that falls
-due while it runs. Natively that holds today, since the prove call runs off the executor (`spawn_blocking` in the
-SDK's `heavy`); §6 asks for the test. On wasm32 it does not hold: the proof runs on the page's one thread, which
-also drives the watch, so a watch read due during a successful preview is late and one during a refused preview is
-not (§8 point 7).
+BCF-0004's. Scheduled reads keep a schedule the preview's outcome does not change (BCF-0002 item 3). Natively the
+proof must not hold back a read that falls due while it runs; that holds today, since the prove call runs off the
+executor (`spawn_blocking` in the SDK's `heavy`); §6 asks for the test. On wasm32 the proof runs on the page's one
+thread, which also drives the watch (`heavy` calls the job in place), so a read due during a successful preview
+would be late and one during a refused preview would not. There the watch is paused for the whole preview, whatever
+its outcome, until the holder confirms or cancels, so the read schedule depends only on the holder's action; no
+worker is required (owner 2026-12-08, §9 point 2; SPECIFIED, not built).
 
 <a id="BCF-0007"></a>**BCF-0007 — After the confirmation.** What `submit` sends has the send's own standing: it
 happens only for an operation the holder confirmed and tells a party no more than the send that follows, that an
@@ -174,11 +183,13 @@ For a decrypting operation. Steps as in the [operation lifecycle](2026-12-08-con
 | CLI | the same paired traces through the CLI's commands, answered `n` at the confirm, on the SDK's fake chain | PROPOSED |
 | An app core or a client that calls `prepare` for a decrypting operation | the same paired traces at that layer's own boundary, every outward client of the layer replaced by a recorder | PROPOSED; written with the layer (L5 to L7 are frames today) |
 | BCF-0005 | after a cancelled preview, the profile's stores and every export hold nothing of it | PROPOSED |
-| BCF-0006, SDK | on a fake clock, a watch read that falls due inside a successful preview is issued at its scheduled time, as it is inside a refused one | PROPOSED (native; wasm32 is §8 point 7) |
+| BCF-0006, SDK | on a fake clock, a watch read that falls due inside a successful preview is issued at its scheduled time, as it is inside a refused one | PROPOSED (native) |
+| BCF-0006, SDK on wasm32 | on a fake clock, with watch reads falling due throughout: no watch read is issued from the start of the preview until the holder confirms or cancels, for a refused and for a successful preview alike. It fails when the wasm32 watch reads during a preview | SPECIFIED (owner 2026-12-08, §9 point 2); not built |
 
 Each proposed test is shown red once, through `scripts/mutant_guard.py`
 ([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)): one request added after a successful preview at that layer (a
-price lookup, a log line to a recorder, a draft written to a syncing store). The positive control for the class is
+price lookup, a log line to a recorder, a draft written to a syncing store); for the wasm32 row, the pause removed.
+The positive control for the class is
 the audit's own: the quote's `fresh` read made again for a decrypting operation
 (`runs/2026-12-05-core-l0-afix-mutants.txt`, the G-1 rows).
 
@@ -219,15 +230,16 @@ for the owner to accept, change or strike:
 5. **Whether this is one new entry or a Change of CLI-SDK-0010.** The draft is a new id so the layers above the SDK
    can link one rule. The owner may prefer a further Change inside CLI-SDK-0010.
 
-Two further points, which are not where the draft goes beyond those words:
+## 9. Owner rulings
 
-6. **A standing confirmation.** The CLI's `--yes` and any program that calls `submit` after each successful preview
-   confirm without the holder looking (§3). A source that feeds crafted words then learns one bit per run, "a send
-   followed", with nobody in the loop. The same bit exists when a holder confirms by hand a preview that looks
-   normal; CLI-SDK-0010 gives it the send's standing, and a lying source is CLI-UAL-0038's residual. This spec
-   treats the standing word as the holder's own and adds no rule against it. Does the owner accept that, by name,
-   for unattended callers of decrypting operations?
-7. **Timing on wasm32** (BCF-0006). There the proof runs on the thread that drives the watch (`heavy` calls the job
-   in place on wasm32), so a scheduled read due during a successful preview is late and the source can see it.
-   Either the wasm32 build proves in a worker, a build mechanism no ruling asks for yet, or the wasm32 residual is
-   stated in the rule. Which?
+Owner, 2026-12-08, on the two points revision 2 listed as §8 points 6 and 7. They bind now; the rest of §4 stays
+PROPOSED until the owner rules [CLI-SDK-0038](../../decisions/CLI-SDK-0038.md) itself.
+
+1. **A standing word is the holder's confirmation.** A standing word (the CLI's `--yes`, which answers the confirm
+   for a script; a program that calls `submit` after each successful preview) is the holder's confirmation given
+   ahead. It is accepted for decrypting operations: no layer refuses an automatic confirmation. The send that
+   follows has the standing BCF-0007 states.
+2. **On wasm32 the watch is paused for the whole preview.** From the start of the preview until the holder confirms
+   or cancels, the wasm32 build issues no watch read, whatever the preview's outcome. The read schedule then depends
+   only on the holder's action, never on the decryption's result. The wasm32 build is not required to prove in a
+   worker. SPECIFIED, not built; its test is §6's wasm32 row.

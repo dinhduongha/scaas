@@ -3,7 +3,7 @@
 2026-12-08. Each section and rule names its status: **BUILT** where code and tests exist on `dev` at `ff4fe85ce`
 (checked by path and test name; no test was run to write this page), else **SPECIFIED**. Everything cryptographic is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S3 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed once by Fable (2026-12-08); revision 2 is not
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed twice by Fable (2026-12-08); revision 3 is not
 reviewed again. Zether ≠ PQZ: every row says which one it is about.
 
 **Layer.** L4, the SDK (`clients/scaas-sdk`, through `clients/scaas-rpc` and the `ua-rs` facades).
@@ -52,6 +52,11 @@ row), B-7 (OPL-0004 and §9 point 3: the replacement waits behind the earlier pa
 inequality, and what a lying head can cause), B-10 (the third cause of Pending), B-11 (only a Pending row can be
 dropped), B-12 (OPL-0007: the classes the review-quote tests run), D-1 (CLI-SDK-0010's "next `submit`" is behind
 the code), D-2 (OPL-0007 takes BCF-0003's set of outcomes once that is ruled).
+
+**Revision 3 (2026-12-08).** After the second Fable review. Rows fixed: R2-B-1 (OPL-0005 (a) holds by the order of
+submission: the later row of a lane and nonce wins, the earlier one is held, also when both are Pending; its §7
+row), R2-B-2 (the held row's clause in §5's `resume` and `resend` cells; `resend` answers `Argument`), R2-B-3
+(OPL-0009's title says Pending; its closing sentence, untrue of a row refused at simulation, is removed).
 
 ## 1. Why
 
@@ -181,8 +186,8 @@ in code font is the error answered, with nothing written or sent.
 | `quote` | a quote | — | — | — | — | — |
 | `submit` | signs, writes, goes on | `PreparedUnknown` (the prepared value was taken) | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
 | `hand_off` | `Argument`: a confidential kind is never handed off | — | — | — | — | — |
-| `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
-| `resend`, same path | — | asks again; still none: `VerdictRefused` | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
+| `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending. Held (OPL-0005 (a), SPECIFIED): passed by, nothing asked or sent | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
+| `resend`, same path | — | asks again; still none: `VerdictRefused`. Held (OPL-0005 (a), SPECIFIED): `Argument`, nothing asked or sent | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
 | `drop_unsent` | — | the row is removed; nothing is sent then or later | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
@@ -271,9 +276,11 @@ an operation's commitment point until a chain fact ends it, the SDK prepares no 
 (CLI-SDK-0010 states this as a controller call, SPECIFIED). This rule adds the two edges. (a) Before the point, a
 Pending `at-send` row holds nothing: `drop_unsent` ends it, and the holder may prepare another operation on that lane
 and nonce while it is Pending; the contract's lane nonce then lets at most one of the two land, and the SDK shows
-both rows until a chain fact ends each. But the holder who submitted the second has moved on from the first:
-`resume` and `resend` do not send a Pending row while another row of its lane and nonce is past its commitment
-point. It stays Pending and can be dropped. (b) An `at-request` row is never
+both rows until a chain fact ends each. Of two such rows the later submission wins, since the holder who submitted
+the second has moved on from the first: `resume` and `resend` ask no verdict for and do not send a Pending row while
+a row of its lane and nonce that was submitted after it is in any state but Ended. The held row stays Pending and can
+be dropped; `resend` answers `Argument` for it. The plan names how a row records the order of submission. (b) An
+`at-request` row is never
 Pending. `commitment` is decided in `prepare` from the configuration alone, so the row is written ahead at step 7
 already in the state Committed (§3), before the authenticated request leaves; no interruption then leaves a
 droppable row for an operation a verifier or a store can land.
@@ -309,13 +316,12 @@ nonce is spent, whatever a verifier or a node answered. Every front-end shows th
 wording of its own that says "failed" for a row that is not Ended
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009): "no caller reads a send error as not paid").
 
-<a id="OPL-0009"></a>**OPL-0009 — An export carries no row that awaits its verdict.** A Pending row is not written
+<a id="OPL-0009"></a>**OPL-0009 — An export carries no Pending row.** A Pending row is not written
 into a profile export ([CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018) rules what an export holds). Today
 the export marks it `imported` with its verdict request; on the other device `follow_imported` makes it Sent although
 no signed byte ever left, `drop_unsent` then refuses it, and a `resend` sends it for the first time, also after the
 first device dropped it. Each of those steps needs the holder's word on the second device, so nothing is sent
-unattended; the fault is that the row's state there is false. With this rule an Imported row is always one whose
-bytes may have left.
+unattended; the fault is that the row's state there is false.
 
 ## 7. Tests that can fail
 
@@ -332,7 +338,8 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | one request is added after a successful proof of the Zether multi-recipient transfer | OPL-0007 |
 | `resume` after a stop between the attach and the write sends without asking | OPL-0006 |
 | a `prepare` on the lane and nonce of a row past its commitment point succeeds | OPL-0005 |
-| `resume` sends a Pending row while another row of its lane and nonce is Sent | OPL-0005 (a) |
+| of two Pending rows of one lane and nonce, `resume` sends the one submitted first | OPL-0005 (a) |
+| `resume` sends a Pending row while a row of its lane and nonce submitted after it is Sent | OPL-0005 (a) |
 | an `at-request` row is written Pending at step 7 | OPL-0005 (b), OPL-0006: `drop_unsent` removes it |
 | an export keeps a Pending row | OPL-0009 |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |

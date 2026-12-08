@@ -2,7 +2,7 @@
 
 2026-12-08. Status of every rule: **SPECIFIED**; nothing of it is built. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S5 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed once by Fable (2026-12-08); revision 2 is not
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed twice by Fable (2026-12-08); revision 3 is not
 reviewed again. PQZ only: Zether has no verifier service. The exchange is EVM-shaped today (`token` a 20-byte
 address, `chainId`, `uint256` quantities); the other chain families are PLANNED.
 
@@ -50,6 +50,10 @@ spec and code differ), C-6 (one canonical row per meaning plus VS-0020's alterna
 an answer), D-3 (the file's refusal lists join the refusal-parity table), D-4 (the exchange is EVM-shaped), F-1 (the
 answers' signer is a public test key).
 
+**Revision 3 (2026-12-08).** After the second Fable review. Rows fixed: R2-C-1 (VWF-0001, VWF-0004: `CHAIN_MISMATCH`
+is refused before the entry lookup, not after the decode path; the generator passes over it), R2-C-2 (the
+alternates are no longer "VS-0020's": VWF-0003 names the one alternate row, `binding` absent).
+
 ## 1. Why
 
 Core L0 audit, 2026-12-05, Codex G-3 (the same as its E-2 and E-3; P2, confirmed by a fresh Fable): the SDK and the
@@ -96,11 +100,14 @@ planned vectors ([VS-0080](2026-11-30-pqz-verifier-service.md#VS-0080), `smartco
 `smartcontracts/vectors/pqz/verdict_wire.json`, one file for every parameter set and every configuration. Its rows
 go through the service's decode path only (VWF-0004: the body decode, the entry lookup, the entry's argument
 struct), where no proof is verified, no set-specific length is compared and no configured value is read, so the
-statement and proof fields hold short fixed bytes. What `Service::verdict` refuses after that path and before its
-first chain read is **outside the file**, because it depends on the build's set or on the configuration:
-`CHAIN_MISMATCH` (the configured chain), `STATEMENT_LENGTH` (the set's statement lengths) and
-`STATEMENT_PROOF_SYSTEM` (the set's PQZL id); so is the body-size bound, which is per set (`body_limit()`). A row of
-the file is therefore a body that decodes, not a request the service would answer with a verdict. It is a vectors
+statement and proof fields hold short fixed bytes. Three refusals `Service::verdict` makes before its first chain
+read are **outside the file**, because each depends on the build's set or on the configuration: `CHAIN_MISMATCH`
+(the configured chain), which the service checks after the body decode and **before** the entry lookup, so the
+file's path passes over it; and, after the path, `STATEMENT_LENGTH` (the set's statement lengths) and
+`STATEMENT_PROOF_SYSTEM` (the set's PQZL id). So is the body-size bound, which is per set (`body_limit()`). A row of
+the file is therefore a body that decodes, not a request the service would answer with a verdict; and a
+request-refusal row sent to a running service of another chain answers `CHAIN_MISMATCH`, not the row's code.
+It is a vectors
 file as every other: written by its generator, read in place, never edited by hand
 ([vectors README](../../../smartcontracts/vectors/README.md)). SPECIFIED.
 
@@ -113,10 +120,8 @@ file as every other: written by its generator, read in place, never edited by ha
 | Answers | one answer the service writes | the route; the answer's meaning as named typed values (every `PqzVerdict` field, the signature's `keyData`, `signature`, `members`); the body **as the exact text the service wrote** |
 | Error bodies | one refusal the service writes | the code, the status and the body's keys (`error`, `detail`). `detail` is a string; its text is not in the file and no reader compares it: it is free text (a JSON library's message, a peer's address), and a row never holds a message text ([RFP-0002](2026-12-08-refusal-parity.md#RFP-0002)) |
 
-Several request rows may share one meaning: one canonical row, plus one row for each alternate spelling
-[VS-0020](2026-11-30-pqz-verifier-service.md#VS-0020) names (a field the entry does not name absent, or present as
-zero; an integer the built route takes in more than one form). The set of spellings is VS-0020's, not "every form
-the decoder happens to take".
+Several request rows may share one meaning: one canonical row, plus the alternate rows VWF-0003 names, a closed
+list, not "every form the decoder happens to take".
 
 The answer rows carry the signature of forge's known answers, made with the vectors' published test key under the
 SCaaS testnet's `chainId`. The file is no trust anchor: its `verifierUA` is a test value.
@@ -126,8 +131,8 @@ The file's refusal lists get their lines in the table of
 
 <a id="VWF-0003"></a>**VWF-0003 — What the rows cover.** Every route the service serves; on the verdict route every
 entry of the service's own entry table (each proof-carrying entry, direct and signed form, and
-`verifyTransferAmount`), with the optional members of `op` each present once (`amount` and `recipient`, `unwrap`);
-the probe with and without `proposal`. For answers: the one signer form the service writes today, a native signer
+`verifyTransferAmount`), with the optional members of `op` each present once (`amount` and `recipient`, `unwrap`), and one alternate row:
+`binding` absent (the one member of `Op` the built decoder defaults); the probe with and without `proposal`. For answers: the one signer form the service writes today, a native signer
 with empty `keyData` (`key_data: Bytes::new()` is the only form in code); a key signer's answer joins the file when
 the service writes one. For request refusals: an unknown top-level field, an
 unknown field inside `op`, each integer field of §1 in the form the service does not take, a missing required field,
@@ -140,8 +145,9 @@ file states its own counts per section; a reader asserts them. SPECIFIED.
 `scaas-pqz-verifier` writes `verdict_wire.json` and, with `--check`, regenerates it and compares byte for byte (as
 `pqz-vectors --check` does for `pqz/`). It uses the service's own types and functions and nothing else:
 
-- a request row's body is decoded by the same path the HTTP door runs and no further (the body decode with unknown
-  fields refused, the entry lookup, the entry's argument struct), and the row's named typed values are read back
+- a request row's body is decoded by the steps of the HTTP door's path that read no configuration (the body decode
+  with unknown fields refused, the entry lookup, the entry's argument struct; the chain check that sits between the
+  first two is passed over, VWF-0001), and the row's named typed values are read back
   from the decoded request, never typed in beside it;
 - a request-refusal row's code and status are what that same path answered;
 - an answer row's text is the output of the service's own serializer for a verdict and a signature taken from a row
@@ -241,7 +247,7 @@ round that builds the rule. The two rows of §1 are the positive controls.
 - **What a client does with an answer**: which signer it asks, failover and `strict_majority`, the median
   `validUntil`, retries, expiry, the commitment point. The SDK's rules and the lifecycle spec (proposal S3); for the
   pools, [PQP-0096](2026-11-30-pqz-anonymity-sdk.md#PQP-0096) to PQP-0105.
-- **The service's checks after the decode path**: the chain, statement-length and proof-system refusals and the
+- **The service's checks outside the decode path**: the chain, statement-length and proof-system refusals and the
   body-size bound (VWF-0001), then everything from its first chain read on (the statement rebuild, the keys, the
   proof). The service's own tests.
 - **A client's bound on an answer.** The file holds only what the service writes, so no row makes a client refuse an

@@ -15,15 +15,19 @@ SDK, the app cores, the CLI, each binding and the application that links it, the
    the proof, the ciphertexts or calldata built, their sizes or hashes, or the time the preview took. A refused
    preview, a successful preview that is cancelled and a successful preview never answered give the same requests.
 2. Only this leaves: the reads that feed the decryption and the public reads chosen from the holder's request and
-   the configuration alone, all made before the facade is called; and reads on a schedule that the preview does not
-   change.
+   the configuration alone, all made before the facade is called; and reads on a schedule that the preview's
+   outcome does not change. Natively the proof does not hold a scheduled read back. On wasm32, where the proof runs
+   on the thread that drives the watch, the watch is paused for the whole preview, whatever its outcome, until the
+   holder confirms or cancels (owner 2026-12-08).
 3. Never: a signature; anything built from the preview; the plaintext amount, the balance or the memo, in any form,
    to anyone.
 4. A layer above the SDK adds no request of its own between the preview and the confirmation that the preview's
    return starts, stops, delays or changes. A preview that is not confirmed is dropped and written to no store that
    leaves the device.
 
-After the confirmation, what `submit` sends keeps the standing CLI-SDK-0010 gives it.
+After the confirmation, what `submit` sends keeps the standing CLI-SDK-0010 gives it. A standing word (the CLI's
+`--yes`; a program that calls `submit` after each successful preview) is the holder's confirmation given ahead, and
+is accepted for decrypting operations (owner 2026-12-08).
 **Status.** OPEN: a proposal of 2026-12-08, written with its spec; not reviewed. BUILT today, under CLI-SDK-0010, for
 the SDK's `prepare` and review quote (the paired request-trace tests of `clients/scaas-sdk/tests/confidential_pqz.rs`
 and `tests/confidential.rs`); the layers above the SDK and points 3 and 4: nothing built. UNAUDITED.
@@ -38,5 +42,7 @@ anything after a preview and before the confirmation, and must fetch what it sho
 **Source.** A proposal by the spec's writer, for the owner:
 [spec](../superpowers/specs/2026-12-08-before-confirmation.md), whose §8 lists the five points where this draft goes
 beyond the words of ARCH-POS-0013 and CLI-UAL-0037 (every party and not only the source; every layer; for good when
-not confirmed; the plaintext amount; one new entry or a Change of CLI-SDK-0010). Core L0 audit, findings Codex G-1
+not confirmed; the plaintext amount; one new entry or a Change of CLI-SDK-0010). The owner ruled two further
+points on 2026-12-08, recorded in the spec's §9 and carried above: the standing word, and the watch paused on wasm32
+for the whole preview. The entry as a whole is not ruled. Core L0 audit, findings Codex G-1
 and D-1 with Fable G-1, adjudicated 2026-12-05.

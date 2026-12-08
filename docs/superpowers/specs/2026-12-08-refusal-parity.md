@@ -2,7 +2,8 @@
 
 2026-12-08. Status of every rule: **SPECIFIED** unless its line says BUILT. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S6 of the [specs README](README.md#specs-still-to-write-l1-to-l4);
-reviewed once by Fable (2026-12-08); revision 2 is not reviewed again.
+reviewed twice by Fable (2026-12-08); revision 3 is not
+reviewed again.
 
 **Layer.** Across every layer: the vectors (`smartcontracts/vectors/`) and L3, the signers (`clients/ua-rs`,
 `clients/clientkeys`, the other `clients/ua-*`, `clients/zether-prover`). Readers above L3 (the SDK, the app cores,
@@ -38,6 +39,14 @@ A-6 (§3: the two readers of `opening.json` hold their own expectation today), A
 it binds), A-8 (RFP-0002: the two code namespaces), D-3 (RFP-0008: a file not written yet joins the table with its
 generator). Not taken: A-5 and A-9, which would add a mechanism.
 
+**Revision 3 (2026-12-08).** After the second Fable review. Rows fixed: R2-A-1 (the reader names are columns of
+RFP-0008's one table; the vectors README links the script and holds no table of the lists, so revision 2's "the
+vectors README names each signer's reader test" no longer holds), R2-A-2 (RFP-0001: the vocabularies "an error
+object" and "a status number"; `ua/groups.json`'s string `"false"` is regenerated as the literal;
+`governance/regulated_kat.json` `freeze` joins §5.2), R2-A-3 (the class "not a refusal list" for a name the tripwire
+catches, so the check is not red on today's `ua/uatrade_kat.json`), R2-A-4 (RFP-0004 covers mixed lists; item 2
+asserts the outcome in the list's vocabulary; item 3 binds refusal outcomes only).
+
 ## 1. Why
 
 The core L0 audit of 2026-12-05 found the JavaScript signer and the Rust signer disagreeing on what they refuse, three
@@ -70,7 +79,8 @@ input ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
 - **Refusal names (the tripwire).** A list whose key contains `refus`, `reject`, `negativ`, `invalid`, `fail` or
   `error` (any case; today's `refusals`, `refused`, `negatives`, `rejects`, `invalid`, `<name>Refused`,
   `<name>Refusals`, `nativeInvalid`, `pqzKeyVersionNegatives`, `wrap_refusals`, `error_test_cases`, …). The names
-  only catch a new list that nobody declared (RFP-0008).
+  only catch a new list that nobody declared (RFP-0008); a caught list that is no refusal list is declared as that
+  (today `ua/uatrade_kat.json` `rows[].invalidate.types.UAInvalidateNonces`, the members of a typed-data type).
 - **Outcome.** What the entry point must answer for the row: a **code** (the signer's stable error name, for example
   `Argument`, `Input`, `VaultOpen`, `UAPoP`) or the literal `false` (a verification that answers false and raises
   nothing). RFP-0001 lists the other values a list's outcome field may hold.
@@ -124,6 +134,8 @@ of these it uses:
 | accepted, in a mixed list | one marker the table names for the list: `true`, `null`, the empty string or the field absent | `metatx/paytax.json` (`refused: ""`), `ua/seal.json` `acceptance` (`error: null`) |
 | a result that is not a refusal | a closed set of words the table names for the list | `pqz/opening.json` `rejects`: `recipient: "skip"`, `auditor: "unreadable"` / `"recipient-unreadable"` (what the marking answers); `pqz/negative.json`: `expect: "0"` (the precompile's verdict), `"revert"` |
 | an object of the above | one member per entry point or step | `pqchat/tree-secrets/lies/*.json` (`expect: {replay, prepare}`, `null` for accepted) |
+| an error object | the object its source writes, with the keys the table names for the list | `governance/regulated_kat.json` `freeze` (`error: {sig, args, data}`, the contract's revert); `ua/groups.json` `bip327.official.*.error_test_cases` (upstream's `error` object) |
+| a status number | an HTTP status, beside the answering service's code | the request refusals of the [verdict wire fixture](2026-12-08-verdict-wire-fixture.md) (not written yet) |
 
 SPECIFIED.
 
@@ -150,17 +162,17 @@ old → new in the commit message, as a moved gas pin is, and a generator that h
 generator that regressed is red against the committed file before anything is regenerated. SPECIFIED.
 
 <a id="RFP-0004"></a>**RFP-0004 — Every signer that has the entry point reads the list and asserts every row's
-outcome.** For each refusal list, each signer that offers the entry point has a reader that:
+outcome.** For each refusal list and each mixed list, each signer that offers the entry point has a reader that:
 
 1. runs every row of the list, and asserts the number of rows it ran equals the list's length, so a row of a shape
    the reader does not know cannot be skipped in silence;
-2. asserts the row's outcome exactly: the code equal, or the verification's answer `false` with no error;
-3. asserts nothing was produced: no signature, no key, no plaintext, no partial output.
+2. asserts the row's outcome exactly, in its list's vocabulary (RFP-0001): the code equal; the verification's answer
+   `false` with no error; an accepted row accepted; a result that is not a refusal (`skip`) answered as that word;
+3. for a refusal outcome, asserts nothing was produced: no signature, no key, no plaintext, no partial output.
 
-A signer that does not offer the entry point has no reader for the list. The list's row in the
-[vectors README](../../../smartcontracts/vectors/README.md) carries, for each signer, the name of its reader test or
-the words "no entry point"; RFP-0008's check reads those rows. "Not read yet" is not a state: a signer either reads
-the list or does not have the entry point. SPECIFIED.
+A signer that does not offer the entry point has no reader for the list. The list's line in RFP-0008's table
+carries, for each signer, the name of its reader test or the words "no entry point". "Not read yet" is not a state:
+a signer either reads the list or does not have the entry point. SPECIFIED.
 
 <a id="RFP-0005"></a>**RFP-0005 — A reader never infers the outcome.** A reader takes the expected outcome from the
 row. It holds no table of its own that maps a row's name or case to an outcome, and it has no branch "refused in
@@ -184,18 +196,23 @@ copy) is a row with ordered steps, each step with its outcome. SPECIFIED.
 <a id="RFP-0008"></a>**RFP-0008 — One check finds a list without an outcome.** A stdlib script,
 `scripts/vector_refusals.py --check`, holds one table in its own source: one line for every refusal list, mixed list
 and wrong-answer list under `smartcontracts/vectors/` outside `legacy/`, with the file, the JSON path of the list,
-its class (refusal, mixed, wrong-answer), its outcome field or fields, and the vocabulary of RFP-0001 each field
-uses (with the closed set of words or the accepted marker where the vocabulary has one). The check fails when:
+its class (refusal, mixed, wrong-answer, or "not a refusal list" for a name the tripwire catches), its outcome
+field or fields, the vocabulary of RFP-0001 each field uses (with the closed set of words, the keys or the accepted
+marker where the vocabulary has one) and, for a refusal list or a mixed list, one column per signer: its reader
+test or "no entry point" (RFP-0004). It is the one table of the lists: the
+[vectors README](../../../smartcontracts/vectors/README.md) links the script and repeats none of it. The check
+fails when:
 
 1. a row of a refusal list or a mixed list in the table lacks an outcome field the table names for it, or holds a
    value outside that field's vocabulary (a code is `[A-Za-z][A-Za-z0-9_]*`, optionally with a parenthesised argument
    as `ServicePullShape(2)`);
 2. a list in the table is not in the file;
-3. a list with a refusal name (§2) is not in the table: the tripwire for a new list nobody declared. A list that is
-   not a refusal list and has no such name needs no line, so the tree's other arrays (typed-data `types`, `rows` of
-   known answers) are not classified;
-4. a refusal list or a mixed list has no row in the vectors README (RFP-0004), or a reader test that row names does
-   not occur in that signer's tree.
+3. a list with a refusal name (§2) is not in the table: the tripwire for a new list nobody declared. A caught list
+   that is no refusal list gets a line of the class "not a refusal list", and the check looks for nothing in it. A
+   list that is not a refusal list and has no such name needs no line, so the tree's other arrays (`rows` of known
+   answers) are not classified;
+4. the line of a refusal list or a mixed list names, for a signer, neither a reader test nor "no entry point", or a
+   reader test it names does not occur in that signer's tree.
 
 A refusal list in a file that is not written yet (the lists of the
 [verdict wire fixture](2026-12-08-verdict-wire-fixture.md), whose outcome is the service's code with its HTTP status)
@@ -236,7 +253,8 @@ Under `error` (no change but their line in the table): `ua/vault.json` `refusals
 `manifest_refusals`; `pqvault/items.json` `refusals.rows`; `pqvault/keys.json` `refusals`, `usages`;
 `pqvault/pass.json` `refusals`, `normalization.refusals`; `pqvault/records.json` `modes.refusals`, `modes.flipped`,
 `modes.otherInstance`, `nativeMember.refusals`; `pqchat/tree.json` `treeHash.refused`. `ua/groups.json`
-`groups[].negatives` holds a code or the string `"false"` under `error`.
+`groups[].negatives` holds a code or the string `"false"` under `error` (41 of 98 rows). The code pattern would
+read that string as a code named `false`: the plan regenerates it as the literal (RFP-0003).
 
 Under another field, kept (§8 point 1); the table names the field and its vocabulary:
 
@@ -260,6 +278,7 @@ says "refused" by a boolean needs nothing more where the entry point is a verifi
 | `ok` | `governance/regulated_kat.json` `receiver`, `lists`; `pqchat/ar-urls.json` `urls` |
 | `verify` | `ua/groups.json` `blsMulti.signatures` |
 | `error` or `code`: a code, absent or `null` on an accepted row | `ua/id_display.json` `rows`; `ua/kinds.json` `canonicalIds`; `ua/kem.json` `decaps`; `ua/nested.json` `structures`; `ua/portable.json` `msigUpdates`, `msigScopedKeyRecords.rows`; `ua/seal.json` `acceptance`, `replay`, `imported`; `keystore/keystore.json` `keyLocked`, `backupPayloads`; `profile/ids.json` `check_name`; `profile/envelope.json` `kdf_bounds`; `arweave/objects.json` `frames`, `checks.rows`; `pqchat/messages.json` `fileOpenRefused`; `zether-pool/forged.json` `rows` |
+| `error`: an error object `{sig, args, data}` (the contract's revert), absent on an accepted row | `governance/regulated_kat.json` `freeze` (17 of 34 rows carry it) |
 | `refused`: a code, empty or absent on an accepted row | `metatx/paytax.json` (the file's top-level list; one row has no `refused` field); `ua/sign.json` `msig` |
 
 ### 5.3 Lists with no outcome, or with one that is not a code
@@ -271,7 +290,7 @@ says "refused" by a boolean needs nothing more where the entry point is a verifi
 | `zether-pool/pok.json` `negatives` | 4 | `name`, `role` |
 | `ua/signatures.json` `derived[].negatives`, `native.negatives` | 104 | `name`; the list's name is the outcome |
 | `ua/pq_signatures.json` `kinds[].negatives` | 50 | the same |
-| `ua/groups.json` `bip327.official.sign_verify_vectors.verify_fail_test_cases` | 3 | upstream's rows, no outcome; the other `bip327.official.*.error_test_cases` (16 rows) carry upstream's `error` object, which the table declares as it is |
+| `ua/groups.json` `bip327.official.sign_verify_vectors.verify_fail_test_cases` | 3 | upstream's rows, no outcome; the other `bip327.official.*.error_test_cases` (16 rows) carry upstream's `error` object, which the table declares under the error-object vocabulary (RFP-0001) |
 | `ua/sign.json` `typed.refusals`, `tx.refusals`, `chainSeparation.refusals` | 5, 15, 6 | `id` or `what` only |
 | `ua/sign.json` `policy` | 14 of 24 | `refused` holds the message shown to the user, not a code (RFP-0002) |
 | `ua/zether.json` `cacheRefusals` | 4 | `id` only |
@@ -294,6 +313,10 @@ of §5.3 is under `pqz-core`'s gate inputs, the change follows AGENTS.md "Crypto
 assert inequality. The table of RFP-0008 declares them as wrong-answer lists and the check does not look for an
 outcome in them.
 
+Not a refusal list, and caught by the tripwire today (its key contains `invalid`): `ua/uatrade_kat.json`
+`rows[].invalidate.types.UAInvalidateNonces`, 33 arrays of typed-data type members. The table declares it as such
+(RFP-0008 point 3).
+
 ## 6. Tests that can fail
 
 A reader that asserts nothing passes every row. Each of these must be shown red once, through
@@ -304,7 +327,7 @@ A reader that asserts nothing passes every row. Each of these must be shown red 
 | In a scratch copy of one list, one row's outcome is replaced by another valid code | that list's reader in **every** signer that reads it (RFP-0004 item 2) |
 | In a scratch copy, one row loses its outcome field | `scripts/vector_refusals.py --check` (RFP-0008) and each reader (it has nothing to compare) |
 | In a scratch copy, a list named `mustRefuse` is added without a line in the table | `scripts/vector_refusals.py --check` (RFP-0008 point 3) |
-| In the vectors README, one signer's reader test is renamed to a name that does not exist | `scripts/vector_refusals.py --check` (RFP-0008 point 4) |
+| In the table, one signer's reader test is renamed to a name that does not exist | `scripts/vector_refusals.py --check` (RFP-0008 point 4) |
 | In a scratch copy, one row is appended with a shape the reader does not know | each reader's count assertion (RFP-0004 item 1) |
 | In one signer, the refusal of one row is removed (the input is accepted) | that signer's reader, by the row's name |
 | In one signer, a boundary check is made one step stricter | that signer's reader on the accept twin (RFP-0006) |
