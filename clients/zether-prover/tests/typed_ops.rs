@@ -166,7 +166,7 @@ fn every_zether_row_digest_equals_the_vector() {
         );
         assert_eq!(out["digest"], dom["digest"], "{op} digest");
     }
-    assert_eq!(zether, 29, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent)");
+    assert_eq!(zether, 30, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic)");
     assert_eq!(zether + other.len(), ops.len());
     let mut want = NOT_ZETHER.to_vec();
     want.sort_unstable();

@@ -1,7 +1,7 @@
 //! Typed EIP-712 digests of every Zether op a Zether key signs or relays (typed-signing C7, TS-D14 / TS-D17 / TS-D19): the
 //! struct of a merged entry (`UAZetherTransferSingle`, `UAZetherUnshield`, `UARollOver`, ...; ua-mtx-merge CTR-MTX-0030: one
 //! signed entry per operation, the address forms in legacy/ua-mtx-merge/), the wraps' address structs and the owner statements
-//! (`ZetherRollOver`, `ZetherSetRollOverMode`), hashed in the token's own domain ("SCaaS ZetherToken", "1", chainId, token, chainUid). `args` and `proof` enter the struct
+//! (`ZetherRollOver`, `ZetherSetRollOverMode`, the pool's `ZetherPoolDepositPublic`), hashed in the token's own domain ("SCaaS ZetherToken", "1", chainId, token, chainUid). `args` and `proof` enter the struct
 //! as the contract hashes them: a nested struct by its struct hash, `bytes` by its keccak.
 //!
 //! One table, [`OPS`]: every op's type string, nested types appended as `encodeType` has them. The hashing is generic over a
@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 type R<T> = Result<T, String>;
 
 /// Every typed op the Zether token kinds take (the rows of `typed_ops.json` with a `zether` domain).
-pub const OPS: [(&str, &str); 29] = [
+pub const OPS: [(&str, &str); 30] = [
     // set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
     ("AuditorConsent", "AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)"),
     ("UABurn", "UABurn(bytes32 from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
@@ -50,6 +50,9 @@ pub const OPS: [(&str, &str); 29] = [
     ("UACancelNonce", "UACancelNonce(bytes32 from,uint256 lane,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("ZetherRollOver", "ZetherRollOver(bytes32 ua,uint64 accSeq,uint64 expectedPendingSeq,uint64 validUntilBlock)"),
     ("ZetherSetRollOverMode", "ZetherSetRollOverMode(bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock)"),
+    // zether-pool L2 Task 17 (ZAP-0017, anonymity contract spec §5.2): the pool's public deposit, its own struct (no envelope);
+    // the delivery enters as the signed `deliveryHash`
+    ("ZetherPoolDepositPublic", "ZetherPoolDepositPublic(bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock)"),
 ];
 
 /// `(type, name)` fields of the struct definitions of a type string.
