@@ -38,6 +38,20 @@ the probe outcomes and their binding, `FNDSA_PROBE_ABSENT`, the stale-`none` che
 test-only seam. Review owed: this revision takes the plan's `scaas-review` before Tasks 9a to 9g, 11a and 13 run.
 Open points: "Questions for the controller" at the end.
 
+**Revision 3 (2026-12-08, Opus), after the Fable plan review of revision 2** (approve with fixes; P2 C-1 and X-1, the
+rest P3). **C-1:** controller call 14 (the run-time profile reaches `DeployBase` under FP-13's key rule), built in Task 9d
+with its confinement test and mutant; Task 9g's profile text follows it. **X-1:** Task 9g's real-node runs follow Task 11
+Step 6 (the node image built from Task 11a's commit); its Consumes and the Execution notes say so. **X-2:** Task 9g's
+local e2e answers every `ua` and `typed` row on the deployed Falcon wrappers. **X-3:** Task 9b states the price table's
+property; Task 11a adds `price_table_read_by_add_schedule`. **X-4:** Task 13 writes the new schedule by `add-schedule.py`
+only, the deep-copy route deleted (the script gains the five pool scalar fields). **X-5:** Global Constraints say no
+*committed* schedule. **C-2:** Task 9c's wrong-length and zero-candidate cases for `MldsaVerifier` too, mutant
+`mc-probe-not-exact`. **C-3:** Tasks 9d, 9f and 9g name the local chain's runner, `scripts/capped`, the start and the
+stop; 9g logs per run and resumes. **C-4:** Task 9f runs the tests of `pq_verifiers.py`'s callers. **C-5:** the `legacy/`
+moves go to `smartcontracts/evm/legacy/fndsa-precompile/`. **P-1:** the raise test at the three head positions, mutant
+`ks-rise-after-head-only`. **P-2:** Task 7d's image check reads the `PQZ-START` line's `FnDsaKat` digest. **P-3:** `cargo
+metadata` in a 1 GB scope.
+
 **Goal:** build the PQZ precompile's Merkle hash op 13 in `pqz-core` and the Nethermind plugin, with its vectors, its
 known answer in op 15, its four schedule prices and its place in the calibration, so that the owner's timed run (the
 [L0/L1 plan](2026-12-02-pqz-anonymity-l0-l1.md)'s Task 30) can start.
@@ -119,8 +133,8 @@ machine or temp path in a committed file. In addition:
   tests that read `chain-uids.json` follow its new fields, FP-18); the node's jobs, allow-lists and guards; the UA
   registry's storage, entries and typehashes; the other families. A task that finds it must change one of them stops
   and reports.
-- **No Falcon price before the owner's run.** No schedule carries `fndsa512Gas` or `fndsa1024Gas` before Task 13. Test
-  fixtures use small, pairwise distinct fixture values, never a figure presented as a price.
+- **No Falcon price before the owner's run.** No committed schedule carries `fndsa512Gas` or `fndsa1024Gas` before Task 13.
+  Test fixtures use small, pairwise distinct fixture values, never a figure presented as a price.
 - **Contract runs** (Part C; AGENTS.md "Any other contract change", not a PQZ change): the task's own suites at
   `n2304-kmax4096` (**R-forge**: `cd smartcontracts/evm && CAPPED_MEM=3G ../../scripts/capped forge test --match-path
   '<paths>'`); then, at each of the three other sets, one set at a time and with no outer `capped`,
@@ -135,7 +149,9 @@ machine or temp path in a committed file. In addition:
   fields with the client tests that read it. A figure not known before the run is "measured in the task", then
   recorded old → new.
 - **Backup** (§5, FP-16): the deploy code that leaves the build (the Draft and verify-only paths, the superseded
-  handoff) moves to `smartcontracts/evm/legacy/` with the tests that pin it, not built and not tested; never deleted.
+  handoff) moves to `smartcontracts/evm/legacy/fndsa-precompile/` (this round's subdirectory, as `3zh-mldsa/` and
+  `pqz-three-keys/` are theirs, with its entry in `legacy/README.md` naming the spec, FP-16 and the commit the code stood
+  at) with the tests that pin it, not built and not tested; never deleted.
   `src/ua/MldsaVerifyOnly.sol` stays in `src/` with its own contract tests.
 - **Mutant definitions:** `runs/mutants/pqz-pool-l0-l1/merkle-<task id>.py`, selected by `POOL_TASK=merkle-7a` and so
   on, records `runs/2026-12-02-pqz-pool-merkle-<task id>-mutants.txt`, as above.
@@ -194,9 +210,9 @@ machine or temp path in a committed file. In addition:
 | `pqz-core/nethermind/Nethermind.Pqz/{FnDsaPrecompile,FnDsaKat,Addresses,Native,PqzChainSpecEngineParameters,PqzReleaseSpec,PqzPrecompileProvider,PqzPlugin}.cs`, `Nethermind.Pqz.csproj`; tests `Nethermind.Pqz.Test/FnDsaTests.cs` (new) | the Falcon precompile, its keys and start-up rows | 9a |
 | `PqzChainSpecEngineParameters.cs`, `PqzPlugin.cs`, `pqz-core/nethermind/chain/{patch-chainspec.py,add-schedule.py,provisional-rows.py,check-provisional-ids.py,RUNBOOK.md,engine-pqz.json}`, the four `engine-pqz-provisional-<set>.json`; tests `Nethermind.Pqz.Test/ScheduleRulesTests.cs` (new), `Nethermind.Pqz.Test/SpecTests.cs` (the first-schedule test) | keep, no rise, the genesis guard; the calibrated ML-DSA prices at genesis; the provisional files' optional keys | 9b |
 | `smartcontracts/evm/src/ua/{FnDsa,MlDsa}.sol`, `test/helpers/FndsaTestPrecompile.sol` (new), a metered test backend (new), every caller of either constructor (`script/DeployBase.sol`, `test/helpers/{DeployHarness,MldsaKit}.sol`, `script/pq_verifiers.py`, `pqz-core/nethermind/chain/e2e.py`); tests `test/ua/{FnDsa,FnDsaVectors,MlDsa}.t.sol` | the verifiers' constructors, `probeGas`, the cap in the address (FP-6, FP-13 (g)) | 9c |
-| `smartcontracts/evm/script/DeployBase.sol` (two refusals), `smartcontracts/scripts/deploy.sh` (`evm`: no chain step with `UA_GEN_BOOK`), `test/helpers/DeployHarness.sol`; to `smartcontracts/evm/legacy/`: the Draft and verify-only code of `script/{pq_verifiers.py,DeployBase.sol,DeployUAGen.s.sol}` and the tests that pin it; tests `test/ua/UADeploy.t.sol` | the Draft and verify-only refusals (FP-16) | 9d |
-| `smartcontracts/evm/chain-uids.json`, `script/DeployBase.sol` (the per-kind function, `FNDSA_PRECOMPILE`, the deploy JSON), `smartcontracts/scripts/deploy.sh` (`evm`: the env loop), `test/helpers/DeployHarness.sol`, the client tests that read `chain-uids.json`; to `legacy/`: `_pqPrecompiles`' ML-DSA part, `_mldsaPrecompile`, the handed-in branch of `_mldsaVerifier`, the ML-DSA part of `script/PqPrecompileProbe.sol`, the tests that pin them; tests `test/ua/UADeploy.t.sol`, `test/governance/GovDeploy.t.sol` | `DeployBase` decides each of the five kinds; the profile; the two flags | 9e |
-| `smartcontracts/evm/script/pq_verifiers.py` (reduced to the sender), `smartcontracts/scripts/deploy.sh` (`evm`); to `legacy/`: its probe, candidate and cap-check code with the old `script/test_pq_verifiers.py` cases; tests `script/test_pq_verifiers.py` (the sender's), `test/ua/UADeploy.t.sol` | the chain step as a sender | 9f |
+| `smartcontracts/evm/script/DeployBase.sol` (two refusals; the run-time profile under the key rule, controller call 14), `smartcontracts/scripts/deploy.sh` (`evm`: no chain step with `UA_GEN_BOOK`), `test/helpers/DeployHarness.sol`; to `smartcontracts/evm/legacy/fndsa-precompile/`: the Draft and verify-only code of `script/{pq_verifiers.py,DeployBase.sol,DeployUAGen.s.sol}` and the tests that pin it; tests `test/ua/UADeploy.t.sol` | the Draft and verify-only refusals (FP-16) | 9d |
+| `smartcontracts/evm/chain-uids.json`, `script/DeployBase.sol` (the per-kind function, `FNDSA_PRECOMPILE`, the deploy JSON), `smartcontracts/scripts/deploy.sh` (`evm`: the env loop), `test/helpers/DeployHarness.sol`, the client tests that read `chain-uids.json`; to `legacy/fndsa-precompile/`: `_pqPrecompiles`' ML-DSA part, `_mldsaPrecompile`, the handed-in branch of `_mldsaVerifier`, the ML-DSA part of `script/PqPrecompileProbe.sol`, the tests that pin them; tests `test/ua/UADeploy.t.sol`, `test/governance/GovDeploy.t.sol` | `DeployBase` decides each of the five kinds; the profile; the two flags | 9e |
+| `smartcontracts/evm/script/pq_verifiers.py` (reduced to the sender), `smartcontracts/scripts/deploy.sh` (`evm`); to `legacy/fndsa-precompile/`: its probe, candidate and cap-check code with the old `script/test_pq_verifiers.py` cases; tests `script/test_pq_verifiers.py` (the sender's), `test/ua/UADeploy.t.sol` | the chain step as a sender | 9f |
 | `smartcontracts/evm/script/deploybook.py`, `smartcontracts/scripts/deploy.sh` (the set check), `script/onchain/{mldsaalt.sh,MldsaAlt.s.sol,mldsa_on.py,mldsa_on_local.sh,matrix.sh,verifiers.py}`, the gas-row writer, `script/pqz/e2e.py`, `pqz-core/nethermind/chain/{copy.sh,e2e.py}`; tests `script/test_deploybook.py`, `script/onchain/test_mldsa_on.py` | the deploy sets over both flags, the matrix, the gas rows, the run-time profile and the e2e runs | 9g |
 | `pqz-core/nethermind/Calibrate/{Program,PqVerify}.cs`, `corpus.py`, `calibrate.sh`, `pq_price.py` (new), `test_pq_price.py` (new), the `calib` stage | the Falcon and ML-DSA calibration inputs and the price checker; a pass writes only its run directory | 11a |
 
@@ -258,6 +274,13 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
    holding the spec's §0) is a doc edit by Opus.
 13. **The audit prompt that names the Draft and verify-only paths** (FP-16; revision 2; was question 5) is not tracked
    in the repository: the controller updates it. It is not a plan task.
+14. **The run-time profile in `DeployBase`** (controller call 2026-12-08, revision 3; the Fable plan review's C-1).
+   FP-13's key rule extends to `DeployBase`: a run-time profile, a file named by an environment variable, is read only
+   when its key equals the chain id and the block-zero hash read from the node; otherwise `chain-uids.json` alone. A
+   production chain is never matched by a local copy's key. It is built in Task 9d, before the first `deploy.sh evm` case
+   that needs it, with its confinement test (`runtime_profile_other_genesis_unused`: a profile keyed to another
+   block-zero hash is not used) and a mutant (`dp-profile-any-genesis`); Task 9g applies the same rule in
+   `script/pqz/e2e.py`.
 
 ## Resolved questions (owner 2026-12-08)
 
@@ -816,7 +839,8 @@ sentinel and checks them; or a larger buffer),
 `smartcontracts/vectors/fndsa/verify.json` (generated), `smartcontracts/vectors/fndsa/check.py` (the independent
 check), `smartcontracts/evm/test/ua/FnDsaVectors.t.sol` (controller call 9); Modify `pqz-core/ffi/Cargo.toml` (the
 falcon-rs dependency, the binary), `pqz-core/ffi/Cargo.lock` and every other lockfile whose graph holds `pqz-ffi`
-(found by `git ls-files '*Cargo.lock'` and, per manifest, `cargo metadata` outside `capped`: it compiles nothing),
+(found by `git ls-files '*Cargo.lock'` and, per manifest, `cargo metadata` outside `capped`, in
+`systemd-run --user --scope -p MemoryMax=1G`: it compiles nothing),
 `smartcontracts/vectors/README.md`, `pqz-core/ffi/run.sh` (the check below); Test `pqz-core/ffi/tests/fndsa_vectors.rs`
 
 **Consumes:** Task 3 (the `ffi` tree). Independent of Tasks 4 to 7.
@@ -980,7 +1004,8 @@ build stage, the node image), `pqz-core/nethermind/Dockerfile.dockerignore` (the
 - The falcon-rs licence (the vendored `LICENSE`) ships with the native library's output and in the node image, beside
   the existing notices.
 - **The image check:** after a build, a check reads the final node and calib images' files: the licence notices, the
-  library's SHA-256 against the pin. It can pass only after Task 10 renews the pins (before, `build-image.sh` refuses
+  library's SHA-256 against the pin; and the final node image's `PQZ-START` line carries `FnDsaKat`'s pinned digest
+  (Task 9a's constant; revision 3). It can pass only after Task 10 renews the pins (before, `build-image.sh` refuses
   the library at the old pin, as expected); Task 11 runs it.
 
 - [ ] **Step 1: The red run:** `NC=1 OUT=<a directory of its own> pqz-core/nethermind/ffi-hashes.sh <Task 7b's SHA>` at
@@ -1214,7 +1239,9 @@ non-history script that pins the old genesis figures (found by searching `49000`
   `add-schedule.py` (on a chain spec that already has the engine) and by the plugin at start-up
   (`PQ_ALLOC_RESERVED <address>`), as one at the ML-DSA addresses.
 - **`add-schedule.py`** refuses to write a dropped key, a raised price or a reserved allocation. `--fndsa512` and
-  `--fndsa1024` take their figure from Task 11a's price table (FP-10's output), never a literal or an estimate. Its
+  `--fndsa1024` take their figure from Task 11a's price table (FP-10's output), never a literal or an estimate. The
+  table's required property (revision 3), which Task 11a's `pq_price.py` writes and this task's `--check` reads as a
+  fixture: one positive integer gas figure per Falcon kind, keyed by the kind's name (`fndsa512`, `fndsa1024`). Its
   `--check` no longer expects a rise: its fixture starts at the values it then writes or lower, and it gains the
   refusals above.
 - **The genesis prices** (FP-4 "Where the calibrated prices enter"): the genesis schedule (`0x0`) of
@@ -1244,7 +1271,8 @@ non-history script that pins the old genesis figures (found by searching `49000`
   `Schedule_drops_activated_key_refused` (each of the three optional keys on its own: `PQ_KEY_DROPPED` naming it; with
   the head before and past the transition; on a restart past it); `Schedule_without_required_mldsa_key_refused`
   (`mldsa44Gas`, then `mldsa65Gas`, missing from a later schedule: the required-field failure at deserialization, and
-  no `PQ_KEY_DROPPED` in the output); `Schedule_raises_activated_price_refused` (each of the five keys on its own);
+  no `PQ_KEY_DROPPED` in the output); `Schedule_raises_activated_price_refused` (each of the five keys on its own; with
+  the head before and past the transition; on a restart past it; revision 3);
   `Schedule_lower_price_accepted` (each of the five); `Schedule_rule_broken_anywhere_refused` (a third schedule breaks
   it, the head at genesis); `Genesis_alloc_at_falcon_address_refused` (each address);
   `Scaas_testnet_chainspec_refused_by_name` (the committed `scaas-testnet/genesis.json`: `PQ_PRICE_RAISED` naming an
@@ -1280,7 +1308,8 @@ non-history script that pins the old genesis figures (found by searching `49000`
   by the generator's self-check; `cp-optional-unread` (the check reads row ids only) killed by its lost-key case;
   `cp-last-schedule` (the check compares with the last schedule) killed by its two-schedule case;
   `sp-first-schedule-any-field` (the first-schedule test accepts a fourth changed field) killed by its `selftestGas`
-  control.
+  control; revision 3: `ks-rise-after-head-only` (prices compared only for schedules after the head) killed by
+  `Schedule_raises_activated_price_refused`'s past-the-transition and restart cases.
 
 ---
 
@@ -1325,14 +1354,17 @@ and a metered test backend (its answer costs a set, adjustable amount of gas); T
 
 - [ ] **Step 1: Write the failing tests:** in `FnDsaVectors.t.sol`, `FndsaVerifier` on every `ua` and `typed` row on
   both paths, the test precompile etched at the candidate address: `test_probe_passes_and_fails` (the probe rows, and
-  the twin in place of the positive); `test_wrong_probe_length_reverts` (one byte short and long, each probe);
+  the twin in place of the positive); `test_wrong_probe_length_reverts` (one byte short and long, each probe;
+  `FndsaVerifier` and, in `MlDsa.t.sol`, `MldsaVerifier`, revision 3);
   `test_precompile_path_word`; `test_precompile_answer_reverting_or_wrong_length_is_false` (a reverting stand-in; a
   31- and a 64-byte answer); `test_failed_probe_reverts_then_deploys_after_activation` (`FndsaVerifier` and, in
   `MlDsa.t.sol`, `MldsaVerifier`: the creation at a CREATE2 address reverts while no backend answers, and the same
-  address deploys once the stand-in is etched); `test_zero_candidate_needs_empty_probes_and_zero_gas`;
+  address deploys once the stand-in is etched); `test_zero_candidate_needs_empty_probes_and_zero_gas` (both verifiers,
+  as above);
   `test_cap_property` per kind, five cases (the metered backend at the boundary: the constructor passes and `verify`
   and `verifyPop` at exactly the cap answer 1 and 0; one gas more: the constructor reverts).
-- [ ] **Step 2: Run** R-forge `test/ua/FnDsaVectors.t.sol`. Expected red: the constructor takes one argument.
+- [ ] **Step 2: Run** R-forge `test/ua/FnDsaVectors.t.sol` and `test/ua/MlDsa.t.sol`. Expected red: the constructor
+  takes one argument.
 - [ ] **Step 3: Implement**; the callers; the NatSpec. `chain/e2e.py`'s encoding is compared once with `cast
   abi-encode` of the same five arguments (command and output in the commit body).
 - [ ] **Step 4: Run** R-forge over every forge directory that constructs or deploys either verifier or reads a deploy
@@ -1349,15 +1381,16 @@ and a metered test backend (its answer costs a set, adjustable amount of gas); T
   the precompile path; `fc-callbool-len` (`callBool` takes an answer of another length) killed by
   `test_precompile_answer_reverting_or_wrong_length_is_false`; `fc-probe-gas-unbounded` (the probe's calls without the
   limit) killed by `test_cap_property`'s one-gas-more case; `fc-overhead-zero` (`probeGas` equal to the cap) killed by
-  `test_cap_property`'s `verify` at the cap.
+  `test_cap_property`'s `verify` at the cap; revision 3: `mc-probe-not-exact` (`MldsaVerifier` keeps the wrong length's
+  turn to Solidity) killed by `MlDsa.t.sol`'s `test_wrong_probe_length_reverts`.
 
 ### Task 9d: The Draft candidates and the verify-only carry: code to `legacy/`, two named refusals (FP-16)
 
-**Files:** Move to `smartcontracts/evm/legacy/` (a directory of this round, its README naming the spec and FP-16): the
+**Files:** Move to `smartcontracts/evm/legacy/fndsa-precompile/` (Global Constraints, "Backup"): the
 Draft-probe and verify-only code wherever it lives (found by search: `script/pq_verifiers.py`, with its `verify-only`
 and `differential` subcommands; `script/DeployBase.sol`, the Draft probing and the `gen_verify_only` carry of
 `_deployUARegistryGen`; `script/DeployUAGen.s.sol`) and the tests that pin it; Modify `script/DeployBase.sol` (the two
-refusals), `smartcontracts/scripts/deploy.sh` (`evm`: no chain step with `UA_GEN_BOOK`), `test/helpers/DeployHarness.sol`;
+refusals; the run-time profile, controller call 14), `smartcontracts/scripts/deploy.sh` (`evm`: no chain step with `UA_GEN_BOOK`), `test/helpers/DeployHarness.sol`;
 Test `test/ua/UADeploy.t.sol`
 
 **Required properties** (FP-16, §0 items 6 and 7 (d)):
@@ -1371,6 +1404,15 @@ Test `test/ua/UADeploy.t.sol`
 - A later generation forwards every Falcon and ML-DSA kind a predecessor holds to its holder, also where the chain has
   an eligible own backend; `msig` and `0x0142` keep their own carry. No kind is carried verify-only, Falcon included.
 - No other check: `deploy.sh` holds none of the refusals, and no test-only seam keeps the moved code running.
+- **The run-time profile** (controller call 14; revision 3): `DeployBase` reads a profile from a file named by an
+  environment variable only when the profile's key equals the chain id and the block-zero hash it reads from the node;
+  another key, or no such file, ⇒ `chain-uids.json` alone. A production chain is never matched by a local copy's key.
+  It is built here because this task's `deploy.sh evm` cases need it; Tasks 9e to 9g use it. The variable's name and the
+  means of reading block zero are the implementer's, in the commit body.
+- **The local chain** (ARCH-POS-0032, the machine's run; revision 3): the `deploy.sh evm` cases run on the local copy,
+  `mldsa_on_copy.sh init` and `up` (Docker under the script's `--memory`), each case's `deploy.sh evm` with its own env
+  and the run-time profile keyed to the copy, through `scripts/capped`, foreground; then `mldsa_on_copy.sh down`, also
+  after a failure, so no container is left. One git-ignored log per case.
 
 - [ ] **Step 1: Write the failing tests** (forge harness, and `deploy.sh evm` on a local chain, the machine's run,
   ARCH-POS-0032, a fresh `DEPLOY_SALT` so a wrapper would otherwise be sent): `draft_flag_refused_no_registry_tx`
@@ -1379,7 +1421,9 @@ Test `test/ua/UADeploy.t.sol`
   sender's nonce unchanged); the same deploy without it proceeding and forwarding, on a profile with an eligible own
   backend; a later generation over an ML-DSA holder and over a Falcon holder forwarding to it, `msig` and `0x0142`
   checked unchanged; `gen_book_sends_no_wrapper` (`deploy.sh evm` with `UA_GEN_BOOK`, a valid book and a stale one,
-  `GEN_NOT_LATEST`: zero wrapper sends).
+  `GEN_NOT_LATEST`: zero wrapper sends); revision 3, `runtime_profile_other_genesis_unused` (through the harness and
+  `deploy.sh evm`: a profile with the chain's id and another block-zero hash is not used, `chain-uids.json` alone decides;
+  the control, the same profile keyed to the chain's own hash, is used).
 - [ ] **Step 2: Run** R-forge `test/ua/UADeploy.t.sol`. Expected red: `DRAFT_PROBE_UNCONFIRMED` (the old path answers).
 - [ ] **Step 3: Implement**; the moves.
 - [ ] **Step 4: Run** R-forge `test/ua/UADeploy.t.sol` and the other forge tests that use `DeployHarness.sol`; the
@@ -1391,7 +1435,8 @@ Test `test/ua/UADeploy.t.sol`
   by its no-registry-transaction assertion; `vo-book-ignored` killed by `book_with_gen_verify_only_refused_zero_sends`;
   `vo-forwards-msig` (the forwarding also takes `msig` or `0x0142`) killed by the later-generation case;
   `ds-chain-step-with-gen` (`deploy.sh evm` runs the chain step with `UA_GEN_BOOK`) killed by
-  `gen_book_sends_no_wrapper`.
+  `gen_book_sends_no_wrapper`; revision 3: `dp-profile-any-genesis` (the run-time profile used whatever its block-zero
+  hash) killed by `runtime_profile_other_genesis_unused`.
 
 ### Task 9e: `DeployBase` decides each of the five kinds; the profile; the two flags
 
@@ -1399,7 +1444,7 @@ Test `test/ua/UADeploy.t.sol`
 that activates it; whether the chain keeps its own precompiles), its validator if one exists, `script/DeployBase.sol`
 (one per-kind function for the five kinds; `FNDSA_PRECOMPILE`; the deploy JSON), `smartcontracts/scripts/deploy.sh`
 (`evm`: the verifier env loop keeps `PQZ_KEY_VERIFIER` only), `test/helpers/DeployHarness.sol` (a test precompile and
-its test profile from test code); Move to `smartcontracts/evm/legacy/`: `_pqPrecompiles`' ML-DSA part,
+its test profile from test code); Move to `smartcontracts/evm/legacy/fndsa-precompile/`: `_pqPrecompiles`' ML-DSA part,
 `_mldsaPrecompile`, the handed-in branch of `_mldsaVerifier`, the ML-DSA part of `script/PqPrecompileProbe.sol`, and the
 tests that pin them; the client tests that read `chain-uids.json` (`clients/scaas-rpc/tests/evm_chain_profiles.rs`,
 `clients/scaas-sdk/tests/evm_chain_profiles.rs`, `clients/clientkeys/test/evm.test.js`) follow its fields; Test
@@ -1458,7 +1503,7 @@ tests that pin them; the client tests that read `chain-uids.json` (`clients/scaa
 
 **Files:** Modify `smartcontracts/evm/script/pq_verifiers.py` (reduced to the sender; the `0x0142` step as it is, its
 creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (`evm`); Move to
-`smartcontracts/evm/legacy/`: the probe, candidate and cap-check code left in `pq_verifiers.py` and the old
+`smartcontracts/evm/legacy/fndsa-precompile/`: the probe, candidate and cap-check code left in `pq_verifiers.py` and the old
 `script/test_pq_verifiers.py` cases that pin it; Test `script/test_pq_verifiers.py` (from here the sender's tests),
 `test/ua/UADeploy.t.sol` (the address comparison)
 
@@ -1487,9 +1532,13 @@ creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (
 - [ ] **Step 2: Run** `python3 -I smartcontracts/evm/script/test_pq_verifiers.py`. Expected red: the first new test
   (the step still sends `0x0142` first and probes on its own).
 - [ ] **Step 3: Implement**; the moves.
-- [ ] **Step 4: Run** the Python tests; R-forge `test/ua/UADeploy.t.sol`; `deploy.sh evm` on a local chain with a
-  reverting stand-in, zero sends with the `0x0142` verifier still to create (the machine's run); `scripts/format.sh
-  --check`. Expected: PASS.
+- [ ] **Step 4: Run** the Python tests, the callers' included (revision 3): `script/test_pq_verifiers.py`,
+  `script/test_deploybook.py` and `script/onchain/test_mldsa_on.py`; a caller this task breaks is adapted here, not in
+  9g. R-forge `test/ua/UADeploy.t.sol`. `deploy.sh evm` on a local chain with a reverting stand-in, zero sends with the
+  `0x0142` verifier still to create (the machine's run): a fresh anvil started and stopped by the case's runner as
+  `mldsa_on_local.sh` does (no anvil left, also after a failure), the stand-in at the candidate the run-time profile
+  lists (keyed to that anvil) set by `anvil_setCode`, the deploy through `scripts/capped`, foreground, its log
+  git-ignored. `scripts/format.sh --check`. Expected: PASS.
 - [ ] **Step 5: Commit** `ua deploy: the PQ verify chain step only sends (fndsa-precompile FP-9, FP-13)`.
 - [ ] **Step 6: Mutants** (`POOL_TASK=merkle-9f`): `sd-send-before-all-simulated` killed by
   `revert_refused_zero_sends`; `sd-0142-first` (the `0x0142` creation before the simulations) killed by the same test;
@@ -1507,7 +1556,9 @@ creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (
 writer, `script/pqz/e2e.py`, `pqz-core/nethermind/chain/{copy.sh,e2e.py}`; Test `script/test_deploybook.py`,
 `script/onchain/test_mldsa_on.py`, the matrix's self-check, the e2e scripts' checks
 
-**Consumes:** Tasks 9a to 9f; Task 10's node image (built with its library pin) for every real-node run.
+**Consumes:** Tasks 9a to 9f; for every real-node run (Step 4) the node image Task 11 Step 6 builds from Task 11a's
+commit at Task 10's library pin (revision 3), so Step 4 follows Task 11 Step 6; Steps 1 to 3 need no node and do not
+wait.
 
 **Required properties** (FP-11, "The deploy sets", FP-9's test profiles, FP-13's standalone e2e):
 - **The deploy sets:** a label fixes both flags (`mldsa-off`: both `off`; `mldsa-on`: both `on`); `deploybook.py
@@ -1527,11 +1578,13 @@ writer, `script/pqz/e2e.py`, `pqz-core/nethermind/chain/{copy.sh,e2e.py}`; Test 
   difference refuses the row by name. No row is published from a local run.
 - **The run-time test profile** (FP-9): written at run time outside the repository, keyed to the local copy's chain id
   and block-zero hash, listing the five addresses with their activation. A reader uses it only when its key equals the
-  chain id and block-zero hash read from the node; without it the readers read `chain-uids.json` alone. How it reaches
-  the readers is the implementer's, in the commit body.
+  chain id and block-zero hash read from the node; without it the readers read `chain-uids.json` alone. `DeployBase`
+  takes it by Task 9d's route (controller call 14); `script/pqz/e2e.py` applies the same key rule.
 - **The local e2e** (`copy.sh`, `chain/e2e.py`): the five kinds register and verify on the precompile path after the
-  activating block; on the Solidity path with the listing left out; and in the opposite-mode run. Its chain spec's
-  Falcon keys are run-time fixture values (controller call 11).
+  activating block; on the Solidity path with the listing left out; and in the opposite-mode run. On the precompile
+  path, every `ua` and `typed` row of `verify.json` by `eth_call` on each deployed Falcon wrapper, answering the row's
+  word, its count in the run table (revision 3). Its chain spec's Falcon keys are run-time fixture values (controller
+  call 11).
 - **The standalone PQZ e2e** (`script/pqz/e2e.py`, FP-13): it calls the same sender, then FP-9's per-kind rule through
   the sender's address function: a candidate listed and active with the flag `on` gives the computed address, code
   required there, else `PQ_WRAPPER_MISSING <kind>`; no candidate, a candidate before its activation or the flag `off`
@@ -1550,9 +1603,12 @@ writer, `script/pqz/e2e.py`, `pqz-core/nethermind/chain/{copy.sh,e2e.py}`; Test 
 - [ ] **Step 2: Run** `python3 -I smartcontracts/evm/script/test_deploybook.py` and the matrix self-check. Expected red:
   the set check reads one flag; resolution by position.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the Python tests; the local e2e (Docker capped with `--memory`, ARCH-POS-0032: the machine's run)
-  on Task 10's image in both modes and with the listing left out; `script/pqz/e2e.py` with and without a listing.
-  Record `kind | path | mode | register | verify | image | rc` in the task's run file. Expected: every row passes.
+- [ ] **Step 4: Run** the Python tests; after Task 11 Step 6, the local e2e (`copy.sh` and `chain/e2e.py`, Docker
+  capped with `--memory`, the deploys through `scripts/capped`, foreground; ARCH-POS-0032: the machine's run) on the
+  node image Task 11 Step 6 built, in both modes and with the listing left out; `script/pqz/e2e.py` with and without a
+  listing. Each run writes its own git-ignored log and brings its chain down after, also after a failure (no container
+  left); on resume a run whose pass the run file records is skipped. Record `kind | path | mode | register | verify |
+  ua/typed rows | image | rc` in the task's run file. Expected: every row passes.
 - [ ] **Step 5: Commit** `ua deploy: both flags in the deploy sets; Falcon in the matrix, the gas rows and the e2e runs (fndsa-precompile FP-9, FP-11, FP-13)`.
 - [ ] **Step 6: Mutants** (`POOL_TASK=merkle-9g`): `mx-by-position` killed by the swapped fixture; `sc-one-flag` (the
   set check reads `MLDSA_PRECOMPILE` only) killed by `set_label_either_flag_other_refused`; `alt-one-flag` killed by
@@ -1712,7 +1768,9 @@ it and no agent runs it.** Revision 1: the owner's run also holds the two Falcon
 - [ ] **Step 1: Write the failing tests:** `test_pq_price.py`: `base_covers_every_row_of_both_passes` (a synthetic pair
   of passes whose costliest row differs per pass); `slope_over_6_refused` (a synthetic set that passes the base
   calculation and fails the slope); `repeated_lengths_refused`; `non_finite_refused`; `missing_class_refused`;
-  `one_price_per_kind_all_sets`. In C#, with no clock: `PqVerify_wrong_word_is_wrong` (one row's expected word flipped:
+  `one_price_per_kind_all_sets`; revision 3, `price_table_read_by_add_schedule` (a fixture pair of passes through
+  `pq_price.py`, then `add-schedule.py --fndsa512 --fndsa1024` over a fixture chain spec: the new schedule carries the
+  table's two figures). In C#, with no clock: `PqVerify_wrong_word_is_wrong` (one row's expected word flipped:
   one `WRONG` naming it); `PqVerify_all_zero_backend_writes_no_schedule`; `PqVerify_falcon_rows_are_verify_json_ids`
   (the corpus's ids equal the file's timed ids, none added); `PqVerify_mldsa_rows_empty_context` (each positive verifies
   under the plugin's ML-DSA path with the empty context and each late refusal does not). A script check
@@ -1794,8 +1852,9 @@ This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states
 
 **Files:** Modify `pqz-core/nethermind/pool-ceilings.json` (regenerated),
 `pqz-core/nethermind/chain/engine-pqz.json` (the one new schedule), `pqz-core/nethermind/chain/check-provisional-ids.py`,
-`test_pool_ceilings.py` (pins), `Nethermind.Pqz.Test/SpecTests.cs`; Create a run record; revision 1: the Falcon
-keys in the same new schedule, Task 11a's price table recorded with the run
+`test_pool_ceilings.py` (pins), `Nethermind.Pqz.Test/SpecTests.cs`, `pqz-core/nethermind/chain/add-schedule.py` (the
+five pool scalar fields, revision 3); Create a run record; revision 1: the Falcon keys in the same new schedule, Task
+11a's price table recorded with the run
 
 **Required properties** (PQP-0053, "After the Merkle hash op and the packed wire form"):
 - Each entry's `E` holds each tree write it makes (the contract spec's table of tree writes) at its EVM side plus its
@@ -1809,7 +1868,7 @@ keys in the same new schedule, Task 11a's price table recorded with the run
   from the preceding one, the genesis schedule Task 9b wrote (`mldsa44Gas` 59,000, `mldsa65Gas` 100,000, `mldsa87Gas`
   135,000). It carries `fndsa512Gas` and `fndsa1024Gas` as their **first activation after genesis**, each equal to
   Task 11a's checker output over the owner's two Falcon passes (written by `add-schedule.py --fndsa512 --fndsa1024`
-  from that table, or by the same deep copy plus these two keys, the same figures either way); a Falcon key enters a
+  from that table, FP-4); a Falcon key enters a
   genesis schedule only when a reset is built. A checker refusal (a shortfall, a degenerate fit) goes to the owner with
   the rows before any Falcon key is written (question 1). The installed file passes Task 9b's keep, no-rise and genesis
   checks. The provisional checks compare with the `0x0` schedule, which this task does not touch: they pass unchanged,
@@ -1836,8 +1895,13 @@ keys in the same new schedule, Task 11a's price table recorded with the run
   both pool ids and requires it to pass; `check-provisional-ids.py` adds the design set's `PoolIdMds` and `PoolIdP2`
   (non-empty) to the ids it checks `engine-pqz.json` against, its provisional-file checks unchanged; the `Foreign`
   fixture stays the unknown-id refusal.
-- [ ] **Step 3:** Install the schedule, built from a deep copy of the preceding one: its timestamp changed, the
-  calibrated pool proof rows, the five pool scalar fields and the two Falcon keys added, nothing else; `run-tests.sh` at the four sets,
+- [ ] **Step 3:** Install the schedule by `add-schedule.py`, the spec's append step (it copies the preceding schedule,
+  sets the new timestamp and refuses any other difference): `--ops` the pool proof ops with their rows from the run's
+  calibration output, the five pool scalar fields from the same output, `--fndsa512 --fndsa1024` from Task 11a's price
+  table, nothing else (revision 3: the deep-copy route is gone). Read 2026-12-08: `--ops` carries the pool rows; the
+  script has no flag for the five pool scalar fields, so this task adds one that takes them from the calibration output
+  as `--selftest` takes `selftestGas`, with its `--check` case (each field written as the output holds it). Then
+  `run-tests.sh` at the four sets,
   each with its own artifacts (Task 5); `python3 -I pqz-core/nethermind/chain/check-provisional-ids.py`, its
   `engine-pqz.json` line `ok`. Then a control by hand, restored after: two distinct, non-minimum pool proof prices of
   the real run, or, where the run has no such pair (gas is rounded to 1,000), a temporary copy of the saved table and
@@ -1880,7 +1944,8 @@ status line; `docs/superpowers/specs/README.md`'s Falcon row
 - **Order, revision 1:** Tasks 7a → 7b after Task 3 (they touch files Tasks 4 to 6 do not; in a shared worktree,
   `git commit --only`); 7c after 7 and 7b (the same fuzz files); 7d after 7b; all four before Task 8. Tasks 9a → 9b
   after Task 9; Task 10's Step 2 after 9b. Part C, 9c → 9d → 9e → 9f → 9g, after 9b, beside Tasks 10 to 12; 9g's
-  real-node runs on Task 10's node image (9a's plugin at the new library pin). Task 11a after Task 11's Step 5 and before its Step 6. The owner's run holds the two Falcon
+  real-node runs (its Step 4) after Task 11 Step 6, on the node image built there from Task 11a's commit (9a's plugin
+  at Task 10's library pin; revision 3). Task 11a after Task 11's Step 5 and before its Step 6. The owner's run holds the two Falcon
   passes. Task 13 then installs the Falcon keys with the pool schedule. Task 14 after 12 and 9g.
 - **Review, revision 1:** the code review after Task 12 also covers Tasks 7a to 9g and 11a: a layer area for the
   export and the shell (core, verification), one for the contracts and deploy scripts, a cross-layer area over
