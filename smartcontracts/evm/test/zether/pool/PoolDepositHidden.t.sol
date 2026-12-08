@@ -236,9 +236,16 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         ZetherTypes.UA sink = ZetherTypes.toUA(_hPool(r.t));
         IZetherToken.AccountState memory s0 = NormalZetherToken(r.t).accountState(sink);
         IZetherToken.AccountState memory b0 = NormalZetherToken(r.t).accountState(bob.ua);
+        // the id the transfer's recipient list names for the sink leg (word 0)
+        IZetherToken.AccountState memory z0 = NormalZetherToken(r.t).accountState(ZetherTypes.UA.wrap(0));
         _send(r);
         IZetherToken.AccountState memory s1 = NormalZetherToken(r.t).accountState(sink);
         assertEq(keccak256(abi.encode(s1)), keccak256(abi.encode(s0)), "the sink's account unchanged");
+        assertEq(
+            keccak256(abi.encode(NormalZetherToken(r.t).accountState(ZetherTypes.UA.wrap(0)))),
+            keccak256(abi.encode(z0)),
+            "the recipient word 0's account unchanged"
+        );
         assertEq(
             keccak256(abi.encode(NormalZetherToken(r.t).accountState(bob.ua))), keccak256(abi.encode(b0)), "no other id"
         );
