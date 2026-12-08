@@ -1,4 +1,4 @@
-# 27 mutants at commit 4104281d8 (name | outcome | test)
+# 27 mutants at commit f599fcf52 (name | outcome | test)
 pl-later-not-checked | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Later_schedule_dropping_pool_rows_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 pl-op15-always | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op15_zero_with_incomplete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 pl-op15-miss-price | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op15_zero_with_incomplete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
