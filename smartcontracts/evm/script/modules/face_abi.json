@@ -11396,6 +11396,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -13371,6 +13381,37 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "nullifier",
        "type": "bytes32"
       },
@@ -14599,6 +14640,16 @@
     {
      "inputs": [],
      "name": "LabelTaken",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
      "type": "error"
     },
     {
@@ -16131,6 +16182,37 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
      "type": "event"
     },
     {
@@ -30885,6 +30967,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -33162,6 +33254,37 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "nullifier",
        "type": "bytes32"
       },
@@ -34760,6 +34883,16 @@
     {
      "inputs": [],
      "name": "LabelTaken",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
      "type": "error"
     },
     {
@@ -36594,6 +36727,37 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
      "type": "event"
     },
     {

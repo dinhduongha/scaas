@@ -6623,6 +6623,40 @@
     "group": "O"
    },
    {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "f69aeb82",
     "sig": "mtxPoolWithdraw(ZetherPoolTypes.ZetherPoolWithdraw,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
     "name": "mtxPoolWithdraw",
@@ -10082,6 +10116,40 @@
      "auth"
     ],
     "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
     "ifaces": [
      "IZetherPool"
     ],
@@ -28393,6 +28461,40 @@
     "group": "O"
    },
    {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "f69aeb82",
     "sig": "mtxPoolWithdraw(ZetherPoolTypes.ZetherPoolWithdraw,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
     "name": "mtxPoolWithdraw",
@@ -32419,6 +32521,40 @@
      "auth"
     ],
     "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "34c9c351",
+    "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,IUARegistry.UASig)",
+    "name": "mtxPoolRagequit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 label",
+     "uint32 leafIndex",
+     "uint64 amount",
+     "bytes32 nullifier",
+     "uint64 validUntilBlock",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "label",
+     "leafIndex",
+     "amount",
+     "nullifier",
+     "validUntilBlock",
+     "proof",
+     "auth"
+    ],
+    "returns": "",
     "ifaces": [
      "IZetherPool"
     ],

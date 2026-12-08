@@ -509,6 +509,12 @@ ROW.ZetherPoolDepositHidden = {
   sigmaHash: sigmaHash(POOL_HIDDEN.sigma),
   depositProofHash: hex(keccak_256(fromHex(POOL_HIDDEN.depositProof))),
 };
+// ZAP-0022 (zether-pool L2 Task 20): a ragequit; the call takes the proof unsigned (`extra`), the struct signs its hash
+const POOL_RAGEQUIT = { proof: filler("ragequit.proof", 1984) };
+ROW.ZetherPoolRagequit = {
+  statement: { chainUid: contexts.A.chainUid },
+  proofHash: hex(keccak_256(fromHex(POOL_RAGEQUIT.proof))),
+};
 
 function sample(name, op) {
   const own = {};
@@ -560,6 +566,7 @@ function extraOf(name, td, at) {
   if (base === "SetAuditorKey") return { pop: filler("pop", 160) };
   if (base === "ZetherPoolDepositPublic") return { delivery: POOL_DELIVERY };
   if (base === "ZetherPoolDepositHidden") return POOL_HIDDEN;
+  if (base === "ZetherPoolRagequit") return POOL_RAGEQUIT;
   if (base === "SetAuditorUA") return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
   return undefined;
 }
@@ -652,7 +659,7 @@ const out = {
     "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f; `delivery`: the `ZetherPoolDelivery` " +
     "`mtxPoolDepositPublic` and `mtxPoolDepositHidden` take, its hash the signed `deliveryHash`, ZAP-55; `transferProof`, `sigma`, " +
     "`depositProof`: what `mtxPoolDepositHidden` takes unsigned, their hashes the signed `transferProofHash`, `sigmaHash`, " +
-    "`depositProofHash`, ZAP-15). " +
+    "`depositProofHash`, ZAP-15; `proof`: what `mtxPoolRagequit` takes unsigned, its hash the signed `proofHash`, ZAP-22). " +
     '`release: "3h"` (group 3h, pqz-proof-path spec §9.3, C9): a row of a format 3h moved (the six PQZ debits gain `ownTag`); those rows ' +
     'leave the relayer and the fee recipient unbound at fee 0 (mode 0), 0 in the message and the calldata. `release: "three-keys"` ' +
     "(spec 2026-11-13 pqz-three-keys, CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two `PqzOpening`s (the two single " +

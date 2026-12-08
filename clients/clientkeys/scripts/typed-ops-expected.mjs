@@ -300,6 +300,16 @@ const OTHER = {
       ["0x", s, []],
     ];
   },
+  // ZAP-0022: the call takes five members of `statement` and, unsigned, the proof (`extra`); never `chainUid` or `proofHash`
+  ZetherPoolRagequit: (m, s, d) => [
+    m.statement.label,
+    m.statement.leafIndex,
+    m.statement.amount,
+    m.statement.nullifier,
+    m.statement.validUntilBlock,
+    d.extra.proof,
+    ["0x", s, []],
+  ],
 };
 const ACCOUNT = new Set(["AddKey", "RemoveKey", "RotateKey", "SetGuardian", "CancelRecovery"]);
 

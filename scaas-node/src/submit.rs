@@ -5688,6 +5688,7 @@ pub(crate) mod tests {
                     "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-0041: the token reads them
                     "ZetherPoolDepositPublic" => &["chainUid", "deliveryHash"], // ZAP-0084: the token reads / hashes them
                     "ZetherPoolDepositHidden" => &crate::typed::testkit::DEPOSIT_HIDDEN_OFF, // ZAP-0084: the token reads / derives / hashes them
+                    "ZetherPoolRagequit" => &crate::typed::testkit::RAGEQUIT_OFF, // ZAP-0084: the token reads / hashes them
                     _ => &[],
                 };
                 crate::typed::testkit::with_off(&mut args, &op, off);
@@ -5730,8 +5731,9 @@ pub(crate) mod tests {
         // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
         // CTR-GOV-0033 Change: -> 138, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 140, the router's two pool exclusions
         // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
+        // zether-pool T20 (ZAP-0084): -> 143, `ZetherPoolRagequit`
         assert_eq!(
-            n, 142,
+            n, 143,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }

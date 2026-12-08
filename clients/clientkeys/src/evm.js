@@ -369,6 +369,9 @@ const STRUCTS = Object.fromEntries(
       "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock",
     ZetherPoolOpeningPok: "G1 a,uint256 zV,uint256 zR0,uint256 zR1",
     ZetherPoolSigma: "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok",
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
+    ZetherPoolRagequitStatement:
+      "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock",
   }).map(([name, list]) => [name, fields(list)]),
 );
 
@@ -768,6 +771,23 @@ const OPS = {
       ["bytes", required(x.depositProof, "the deposit proof")],
       ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
       ["uint64", m.statement.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor (purpose `zether-pool`); the
+  // call takes five members of the signed statement and, unsigned, `x.proof`; the token reads `chainUid` and hashes the proof
+  // into the signed `proofHash` itself
+  ZetherPoolRagequit: {
+    raw: "ZetherPoolRagequitStatement statement,bytes32 proofHash",
+    on: ZETHER,
+    entry: "mtxPoolRagequit",
+    call: (m, sig, x) => [
+      ["bytes32", m.statement.label],
+      ["uint32", m.statement.leafIndex],
+      ["uint64", m.statement.amount],
+      ["bytes32", m.statement.nullifier],
+      ["uint64", m.statement.validUntilBlock],
+      ["bytes", required(x.proof, "the proof")],
       ["UASig", uaSigOf(sig)],
     ],
   },

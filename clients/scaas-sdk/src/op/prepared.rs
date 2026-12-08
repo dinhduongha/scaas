@@ -294,6 +294,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolDepositPublic", &["zether"]),
     // zether-pool L2 Task 18 (ZAP-0015): the hidden deposit, likewise
     ("mtxPoolDepositHidden", &["zether"]),
+    // zether-pool L2 Task 20 (ZAP-0022): the ragequit, likewise
+    ("mtxPoolRagequit", &["zether"]),
 ];
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";

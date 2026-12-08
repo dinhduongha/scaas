@@ -1304,6 +1304,144 @@ fn withdraws(check: bool, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// `ZetherPoolRagequitStatement`'s type string (anonymity contract spec §5.4), the digest's struct.
+const RAGEQUIT_STATEMENT_TYPE: &[u8] = b"ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)";
+
+/// zether-pool L2 Task 20 (the L2 plan's controller call 22): the ragequit rows bound to the entry. Reads
+/// `ragequit-fixture.json` (the forge fixture: each row's chain words, pool constant, label, leaf index, note value and
+/// secret `ρ`) and proves each under key 16 (`LINEAGE`, the owner of `kat::withdraw_wit`'s keys `ask`, `nk`, `d`) or 17
+/// (`CREATOR`, the owner's address `a`, not passed on) over the statement digest of `ZetherPoolRagequitStatement`
+/// computed here from the spec's type string (`ctxSource` "call", one seed per call). The leaf is the note's, not read
+/// from a tree: the forge test checks it against the token's state. Every row verified by the reference verifier.
+/// Writes or checks `ragequit-entries.json`.
+fn ragequits(check: bool, dir: &Path) -> Result<(), String> {
+    use zether_pool::circuit::ragequit::{RagequitPublic, RagequitWit};
+    let fix_b = read_in(dir, "ragequit-fixture.json")?;
+    let fix: Value =
+        serde_json::from_slice(&fix_b).map_err(|_| "MISMATCH ragequit-fixture.json")?;
+    let b32 = |v: &Value, k: &str| -> Result<[u8; 32], String> {
+        let h = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(h.trim_start_matches("0x"))
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("{k}: not 32 bytes"))
+    };
+    let fr_of = |v: &Value, k: &str| -> Result<Fr, String> {
+        zether_pool::poseidon::fr_from_be32(&b32(v, k)?).ok_or(format!("{k}: not below r"))
+    };
+    let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
+    let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
+        .srs()
+        .map_err(|e| format!("{e:?}"))?;
+    let mut keyset = BTreeMap::new();
+    let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
+    let a = note::owner(note::ivk(note::ak(ask), nk), d);
+    let fixed = fix["rows"].as_array().ok_or("rows")?;
+    let mut rows = vec![];
+    for r in fixed {
+        let name = r["name"].as_str().ok_or("name")?;
+        let id = num(r, "circuitId")? as u8;
+        if id != 16 && id != 17 {
+            return Err(format!("{name}: circuit {id} is not a ragequit"));
+        }
+        let creator = id == 17;
+        if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
+            e.insert(keys::preprocess_id(&srs, id).map_err(|x| format!("{x:?}"))?);
+        }
+        let (pk, vk, _) = &keyset[&id];
+        let mut token = [0u8; 20];
+        token.copy_from_slice(
+            &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
+                .map_err(|_| "token")?,
+        );
+        let domain = Domain {
+            chain_uid: b32(r, "chainUid")?,
+            chain_id: num(r, "chainId")?,
+            token,
+        };
+        let (index, amount, vub) = (
+            num(r, "leafIndex")? as u32,
+            num(r, "amount")?,
+            num(r, "validUntilBlock")?,
+        );
+        let (label, pool, rho) = (fr_of(r, "label")?, fr_of(r, "poolId")?, f(num(r, "rho")?));
+        let nf = if creator {
+            note::nf_creator(rho, index, pool)
+        } else {
+            note::nf_lineage(nk, index, pool)
+        };
+        let word = |x: u64| {
+            let mut w = [0u8; 32];
+            w[24..].copy_from_slice(&x.to_be_bytes());
+            w
+        };
+        let sh = sha3_keccak(
+            &[
+                &sha3_keccak(RAGEQUIT_STATEMENT_TYPE)[..],
+                &domain.chain_uid,
+                &fr_bytes(&label),
+                &word(index as u64),
+                &word(amount),
+                &fr_bytes(&nf),
+                &word(vub),
+            ]
+            .concat(),
+        );
+        let digest = sha3_keccak(&[&[0x19u8, 0x01][..], &domain.separator(), &sh].concat());
+        let p = RagequitPublic {
+            leaf: note::leaf(amount, label, note::pair_right(false, a, rho)),
+            index: f(index as u64),
+            label,
+            v: f(amount),
+            nf,
+            pool_id: pool,
+            ctx: Fr::from_be_bytes_mod_order(&digest),
+        };
+        let w = RagequitWit {
+            ask,
+            nk,
+            d,
+            rho,
+            a,
+            passed: false,
+        };
+        let c = ragequit::build(creator, &p, Some(w)).map_err(|x| format!("{name}: {x:?}"))?;
+        let seed = num(r, "seed")? as u8;
+        let proof = plonk::prove_seeded(pk, &c, &[], [seed; 32])
+            .map_err(|x| format!("{name}: {x:?}"))?
+            .0;
+        if !plonk::verify(vk, &p.inputs(), &[], &proof) {
+            return Err(format!("{name}: the proof does not verify"));
+        }
+        rows.push(json!({
+            "name": name, "circuitId": id, "seed": seed, "srs": SRS, "ctxSource": "call",
+            "token": r["token"].clone(), "label": fr(&label), "leafIndex": index, "amount": amount,
+            "nullifier": fr(&nf), "validUntilBlock": vub, "leaf": fr(&p.leaf), "digest": hx(&digest),
+            "ctx": fr(&p.ctx), "proof": hx(&proof.to_bytes()),
+        }));
+        eprintln!("[vectors] ragequits: {name}");
+    }
+    let o = json!({
+        "comment": "Generated by zether-pool-vectors ragequits, do not edit. zether-pool L2 Task 20: the ragequit rows bound to the entry (the L2 plan's controller call 22): each row's proof under key 16 (LINEAGE) or 17 (CREATOR) of the test string (srs test-insecure) over the statement digest of the fixture's ragequit. Test keys only. UNAUDITED.",
+        "inputs": {"ragequit-fixture.json": sha(&fix_b)},
+        "rows": rows,
+    });
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, "ragequit-entries.json")? != text.as_bytes() {
+            return Err("MISMATCH ragequit-entries.json".into());
+        }
+        println!("zether-pool ragequits: {} rows current", fixed.len());
+    } else {
+        write_in(dir, "ragequit-entries.json", text.as_bytes())?;
+        println!(
+            "zether-pool ragequits: ragequit-entries.json written ({} rows)",
+            fixed.len()
+        );
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("release") {
@@ -1323,6 +1461,22 @@ fn main() {
         };
         let dir = rest.get(1).map(PathBuf::from).unwrap_or_else(default_dir);
         if let Err(e) = release(check, Path::new(t), &dir) {
+            println!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args.first().map(String::as_str) == Some("ragequits") {
+        let check = match args.get(1).map(String::as_str) {
+            Some("--check") => true,
+            Some("write") => false,
+            _ => {
+                eprintln!("usage: zether-pool-vectors ragequits write|--check [dir]");
+                std::process::exit(2);
+            }
+        };
+        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
+        if let Err(e) = ragequits(check, &dir) {
             println!("{e}");
             std::process::exit(1);
         }

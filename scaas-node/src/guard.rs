@@ -3078,10 +3078,11 @@ pub(crate) mod tests {
         // set-auditor (CTR-GOV-0031): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
         // CTR-GOV-0033 Change: -> (138, 3, 138), the router's `UACancelNonceFor`; CTR-GOV-0034: -> (140, 3, 140), the router's two
         // pool exclusions; zether-pool T17 (ZAP-0084): -> (141, 3, 141), `ZetherPoolDepositPublic` (`mtxPoolDepositPublic`)
-        // zether-pool T18 (ZAP-0084): -> (142, 3, 142), `ZetherPoolDepositHidden` (`mtxPoolDepositHidden`)
+        // zether-pool T18 (ZAP-0084): -> (142, 3, 142), `ZetherPoolDepositHidden` (`mtxPoolDepositHidden`); T20: -> (143, 3, 143),
+        // `ZetherPoolRagequit` (`mtxPoolRagequit`)
         assert_eq!(
             (sent, relayed, refused),
-            (142, 3, 142),
+            (143, 3, 143),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3101,11 +3102,12 @@ pub(crate) mod tests {
         // CTR-GOV-0033 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 166, the router's two pool exclusions;
         // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
         // zether-pool T17 (ZAP-0084): 168 -> 169, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): 169 -> 170,
-        // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`
+        // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`; zether-pool T20
+        // (ZAP-0084): 171 -> 172, `ZetherPoolRagequit`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            171,
-            "table rows: 116 typed with an entry, 55 plain"
+            172,
+            "table rows: 117 typed with an entry, 55 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -5097,8 +5099,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); zether-pool T17 (ZAP-0084): 315 -> 319,
     // `mtxPoolDepositPublic` on the four Zether kinds (SIGNED); zether-pool T18 (ZAP-0084): 319 -> 323, `mtxPoolDepositHidden` on
     // the four Zether kinds (SIGNED); zether-pool T19 (ZAP-0084, controller call 17): 323 -> 327, `mtxPoolWithdraw` on the four
-    // Zether kinds (PERMISSIONLESS, rowed: the Zether kinds' open rows)
-    const ROWED: usize = 327;
+    // Zether kinds (PERMISSIONLESS, rowed: the Zether kinds' open rows); zether-pool T20 (ZAP-0084): 327 -> 331, `mtxPoolRagequit`
+    // on the four Zether kinds (SIGNED)
+    const ROWED: usize = 331;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;

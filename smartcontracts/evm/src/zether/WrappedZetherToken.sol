@@ -88,6 +88,7 @@ interface IWrappedZetherTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
     event PoolWithdrawn(
         bytes32 indexed nullifier,
         uint8 leg,
@@ -236,6 +237,8 @@ interface IWrappedZetherTokenAbi {
     error InsufficientReserve(address u, uint256 out, uint256 reserve);
     error InvalidShortString();
     error LabelTaken();
+    error LabelUnknown();
+    error LeafUnknown();
     error LiquidityShape(uint8 code);
     error LockedNotSubset();
     error MaxSupplyExceeded(uint256 supply, uint256 maxSupply);
@@ -796,6 +799,12 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         uint64,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
+    function mtxPoolRagequit(bytes32, uint32, uint64, bytes32, uint64, bytes calldata, IUARegistry.UASig calldata)
+        external
+    {
         _forward(_MO);
     }
 

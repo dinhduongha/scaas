@@ -579,6 +579,76 @@ library ZetherPoolLib {
         r.withdrawMemo = l.withdrawMemos[nf];
     }
 
+    // ------------------------------------------------------------------ the ragequit (ZAP-0022, ZAP-0023), module O
+    // `ragequitChecks` and `ragequitFinish` are forwarded by the token (CTR-ZTH-0094): they read `mtxPoolRagequit`'s own
+    // arguments, a prefix of them by position, and a tail word the token appends.
+
+    /// ZAP-0022's checks before the signature, in order (no `PAUSE`, no hook): the pool on (`PoolDisabled`), the expiry
+    /// (`Expired`), the label's record (`LabelUnknown`), `leafIndex < nextIndex` (`LeafUnknown`; no `TreeFull`: nothing is
+    /// inserted, ZAP-0069), `nullifier < r` (`NotAField`), unspent (`NullifierSpent`). Returns the recorded depositor, the
+    /// statement digest (tail: the token's domain separator) and the signed digest over it and the proof's hash, which
+    /// the token hands to `requireAuthorized` (the recorded depositor only).
+    function ragequitChecks(
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64 validUntilBlock,
+        bytes calldata proof
+    ) public view returns (bytes32 depositor, bytes32 digest, bytes32 signed) {
+        poolOpen(validUntilBlock);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        depositor = l.deposits[label].depositor;
+        if (l.deposits[label].source == 0) revert IZetherPool.LabelUnknown();
+        if (leafIndex >= l.nextIndex) revert IZetherPool.LeafUnknown();
+        if (uint256(nullifier) >= R) revert IZetherPool.NotAField();
+        if (l.nullifiers[nullifier] != 0) revert IZetherPool.NullifierSpent();
+        bytes32 sh;
+        (sh, digest) = _ragequitStatement(
+            Typed(_tailWord(), ChainEnvCode.chainUid()), label, leafIndex, amount, nullifier, validUntilBlock
+        );
+        signed = _ragequitSigned(_tailWord(), sh, proof);
+    }
+
+    /// ZAP-0022's proof and ZAP-0023's effects: the proof under the ragequit key with `(leaves[leafIndex], leafIndex,
+    /// label, amount, nullifier, poolId, ctx)` (`BadProof`, `PrecompileMissing`), the leaf read from state; then the
+    /// nullifier's record (kind 2, `(2, 0, amount, 0)`), the spend log, nothing inserted; the payout by the label's source:
+    /// hidden `[amount]G` into the depositor's pending, public `totalShielded -= amount` (the token moves the units
+    /// after); `PoolRagequit`. Tail: the statement digest. Returns the label's source.
+    function ragequitFinish(
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64,
+        bytes calldata proof
+    ) public returns (uint8 source) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        uint256[] memory x = new uint256[](7);
+        (x[0], x[1], x[2], x[3], x[4], x[5], x[6]) =
+        (
+            uint256(l.leaves[leafIndex]),
+            leafIndex,
+            uint256(label),
+            amount,
+            uint256(nullifier),
+            l.poolId,
+            _ctx(_tailWord())
+        );
+        IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL)).verify(_ragequitId(), x, new IZetherToken.G1[](0), proof);
+        l.nullifiers[nullifier] = ZetherPoolTypes.SPEND_RAGEQUIT | (uint256(amount) << 40);
+        l.spends[l.spendCount++] = nullifier;
+        ZetherPoolStore.Deposit storage d = l.deposits[label];
+        source = d.source;
+        ZetherLib.ZetherStorage storage z = ZetherLib.$();
+        if (source == ZetherPoolTypes.SOURCE_PUBLIC) {
+            z.totalShielded -= amount;
+        } else {
+            ZetherLib._credit(z, ZetherTypes.UA.wrap(d.depositor), ZetherLib._ver().g1MulBase(amount), "");
+        }
+        emit IZetherPool.PoolRagequit(label, d.depositor, nullifier, amount);
+    }
+
     function _checkAspRoot(ZetherPoolStore.Layout storage l, bytes32 aspRoot) private view {
         uint8 m = l.associationMode;
         if (m == 0) {

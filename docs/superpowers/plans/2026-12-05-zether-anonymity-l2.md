@@ -325,6 +325,17 @@ release checks over the whole.
 21. **Gates batched after Task 27** (owner 2026-12-09): per task, red first, its own tests, build and size gate; the
     mutants of Tasks 19–27, every forge directory, every gas pin and the other three sets run once after Task 27;
     Tasks 31–33 run their own tests; the full matrix runs at Task 34 on CI.
+22. **The ragequit's rows, its hidden-source and excluded tests, and its leaf mutant** (2026-12-09, Task 20; controller
+    call, the owner may override): `PoolRagequitFixture.t.sol` (`RAGEQUIT_FIXTURE=1`) writes `ragequit-fixture.json` over
+    `PoolWithdrawBase`'s scenario (the same tokens and deposits), and `zether-pool-vectors ragequits` proves six rows under
+    key 16 (`LINEAGE`) or 17 (`CREATOR`) into `ragequit-entries.json` (`ragequits --check` in CI). A hidden deposit's
+    note has no known opening in the test rows, so the hidden-source test sets a public label's record to source 1 by
+    `vm.store` (the proof binds neither source nor depositor); `test_excludedLabelAccepted` sets `excluded` by
+    `vm.store` until Task 24 brings `poolExclude`. The plan's `rq-leaf-from-calldata` has no literal form (the entry takes
+    no leaf): its mutant is `rq-leaf-from-record` (the leaf at the label's own `leafIndex`), killed by
+    `test_changeNoteRagequit` (the change at leaf 4 under a label whose deposit is leaf 0); `test_leafReadFromState` stays
+    (a never-inserted note claimed at a filled index: `BadProof`). `Groups.t.sol`'s stub walk runs one call frame per
+    kind (`routeKind`): with the seventeenth O entry the single frame ran out of memory (`MemoryOOG`).
 
 ---
 
@@ -990,7 +1001,10 @@ controller call 18), `scaas-node/src/{typed,guard}.rs`; Create
 
 ### Task 20: `mtxPoolRagequit` (ZAP-0022, ZAP-0023)
 
-**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolRagequit.t.sol`
+**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `ZetherPoolTypes.sol` (`SPEND_RAGEQUIT`), `ZetherLayer.sol`,
+the faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`ragequits`, controller call 22), the
+node, client and SDK rows; Create `smartcontracts/vectors/zether-pool/{ragequit-fixture,ragequit-entries}.json`; Test
+`test/zether/pool/PoolRagequit.t.sol`, `harness/PoolRagequitFixture.t.sol`
 
 **Interfaces:** Consumes (L0 Task 11): circuits 16 and 17, public inputs `(leaves[leafIndex], leafIndex, label,
 amount, nullifier, poolId, ctx)`; entry-bound rows. Produces: the entry of §5.4; event `PoolRagequit`; errors
@@ -1005,8 +1019,8 @@ amount, nullifier, poolId, ctx)`; entry-bound rows. Produces: the entry of §5.4
   `test_nothingInserted`; `test_openAtFullTree` (`nextIndex = 2^32` by `vm.store`).
 - [ ] **Steps 2–4:** red (compile error: `mtxPoolRagequit` not a member), implement, green.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=20`): `rq-pause-checked` killed by `test_openUnderPause`;
-  `rq-freeze-hook-applied` killed by `test_frozenDepositorRagequits`; `rq-leaf-from-calldata` killed by
-  `test_leafReadFromState` (a proof for another leaf at the same index: `BadProof`); `rq-payout-to-sender` killed by
+  `rq-freeze-hook-applied` killed by `test_frozenDepositorRagequits`; `rq-leaf-from-record` (controller call 22, for
+  `rq-leaf-from-calldata`) killed by `test_changeNoteRagequit`; `rq-payout-to-sender` killed by
   `test_cooperativeRagequit`; `rq-public-total-not-lowered` killed by `test_bothSources`; `rq-any-signer` killed by
   `test_onlyRecordedDepositorSigns`.
 - [ ] **Step 6: Commit** `zether-pool L2 T20: mtxPoolRagequit`, gas pins new.

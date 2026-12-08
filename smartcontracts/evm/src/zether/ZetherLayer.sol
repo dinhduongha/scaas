@@ -295,6 +295,36 @@ abstract contract ZetherLayer is MetaTokenBase {
         _requireRecipient(relayer);
     }
 
+    /// @notice ZAP-0022, ZAP-0023 (§5.4): the ragequit, in ZAP-0022's order: the library's checks (`PoolDisabled`,
+    ///         `Expired`, `LabelUnknown`, `LeafUnknown`, `NotAField`, `NullifierSpent`; no `PAUSE`, no freeze or receiver
+    ///         hook, ruling 9 and 10), the recorded depositor's signature over `ZetherPoolRagequit` (purpose `zether-pool`;
+    ///         the proof may be the note owner's, the cooperative ragequit), the proof and the effects in the library (its
+    ///         tail: the statement digest); then a public source's units `SHIELD_POOL → depositor` by `_poolMove` (no hooks).
+    function _mtxPoolRagequitBody(
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64 validUntilBlock,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) internal {
+        (label, leafIndex, nullifier, validUntilBlock, proof);
+        (bytes32 depositor, bytes32 digest, bytes32 signed) = abi.decode(
+            _lib(
+                address(ZetherPoolLib),
+                ZetherPoolLib.ragequitChecks.selector,
+                abi.encode(_separator(ChainEnvCode.chainUid()))
+            ),
+            (bytes32, bytes32, bytes32)
+        );
+        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
+        uint8 source = abi.decode(
+            _lib(address(ZetherPoolLib), ZetherPoolLib.ragequitFinish.selector, abi.encode(digest)), (uint8)
+        );
+        if (source == ZetherPoolTypes.SOURCE_PUBLIC) _fromPool(ZetherTypes.UA.wrap(depositor), amount);
+    }
+
     function _isPoolId(bytes32 a) private pure returns (bool) {
         return a == MetaTxLib.pad(MetaTxLib.SHIELD_POOL) || a == MetaTxLib.pad(MetaTxLib.UA_POOL);
     }

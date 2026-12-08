@@ -103,6 +103,23 @@ ROWS = [
     row(
         "6aa20f69", "poolNullifier", "view", "", ["bytes32 nf"], "ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0"
     ),
+    # Task 20: the ragequit (ZAP-0022, ZAP-0023), signed by the label's depositor
+    row(
+        "34c9c351",
+        "mtxPoolRagequit",
+        "nonpayable",
+        "nonReentrant",
+        [
+            "bytes32 label",
+            "uint32 leafIndex",
+            "uint64 amount",
+            "bytes32 nullifier",
+            "uint64 validUntilBlock",
+            "bytes calldata proof",
+            "IUARegistry.UASig calldata auth",
+        ],
+        "",
+    ),
 ]
 # The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -116,8 +133,10 @@ def er(name, *inputs):
 
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
-# deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19)
+# deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19), the ragequit's (Task 20)
 ERRORS = [
+    er("LabelUnknown"),
+    er("LeafUnknown"),
     er("AspRootForbidden"),
     er("AuditorLinkForbidden"),
     er("DeliveryForbidden"),
@@ -151,8 +170,15 @@ def arg(t, n, indexed):
     return {"indexed": indexed, "internalType": t, "name": n, "type": t}
 
 
-# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021)
+# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023)
 EVENTS = [
+    ev(
+        "PoolRagequit",
+        arg("bytes32", "label", True),
+        arg("bytes32", "depositor", True),
+        arg("bytes32", "nullifier", True),
+        arg("uint64", "amount", False),
+    ),
     ev(
         "PoolWithdrawn",
         arg("bytes32", "nullifier", True),

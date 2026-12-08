@@ -116,6 +116,27 @@ interface IZetherPool {
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
         bytes calldata proof
     ) external;
+    /// ZAP-0022: no deposit record for `label`.
+    error LabelUnknown();
+    /// ZAP-0022: `leafIndex` not below the note tree's `nextIndex`.
+    error LeafUnknown();
+
+    /// ZAP-0023: a ragequit landed; the value returned to the label's depositor by its source.
+    event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
+
+    /// ZAP-0022, ZAP-0023 (§5.4): the note at `leafIndex` of the deposit `label` spent back to the label's recorded
+    /// depositor (hidden source: `[amount]G` into its pending; public: `amount · shieldScale` public units from
+    /// `SHIELD_POOL`), signed by that depositor over `ZetherPoolRagequit` (the statement and the proof's hash); the proof
+    /// may be another party's (the note's owner). Open under `PAUSE`, for a frozen or denied depositor, at a full tree.
+    function mtxPoolRagequit(
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64 validUntilBlock,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external;
     /// PWR-0002: a probe without the gas of its whole price (the factory's signature and selector, one error).
     error ProbeGasLow(uint256 gasLeft);
 

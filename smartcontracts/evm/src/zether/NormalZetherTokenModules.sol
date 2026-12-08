@@ -926,6 +926,18 @@ contract NormalZetherTokenO is NormalZetherTokenCore {
         );
     }
 
+    function mtxPoolRagequit(
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64 validUntilBlock,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated {
+        _mtxPoolRagequitBody(label, leafIndex, amount, nullifier, validUntilBlock, proof, auth);
+    }
+
     function mtxPoolWithdraw(
         ZetherPoolTypes.ZetherPoolWithdraw calldata w,
         ZetherPoolTypes.ZetherPoolDelivery calldata delivery,

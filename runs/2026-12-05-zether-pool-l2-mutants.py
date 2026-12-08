@@ -62,6 +62,12 @@ NF19 = (
 )
 SEP19 = "ZetherPoolLib.withdrawFinish.selector,\n            abi.encode(_separator(ChainEnvCode.chainUid()))"
 CHK19 = '        _lib(address(ZetherPoolLib), ZetherPoolLib.withdrawChecks.selector, "");\n'
+T20 = "test/zether/pool/PoolRagequit.t.sol"
+AUTH20 = (
+    "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
+    "        uint8 source"
+)
+OPEN20 = "        (label, leafIndex, nullifier, validUntilBlock, proof);\n"
 TGRP = "test/modules/Groups.t.sol"
 TMOD = "test/modules/Modules.t.sol"
 CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
@@ -522,6 +528,17 @@ TASKS = {
         ("wd-ctx-without-chainuid", [(ZL, SEP19, SEP19.replace("ChainEnvCode.chainUid()", "bytes32(0)"))], forge(T19, "test_foreignChainUid"), "test_foreignChainUid"),
         ("wd-verify-before-root-scan", [(ZL, CHK19, ""), (ZL, "        if (pub) _fromPool(", CHK19 + "        if (pub) _fromPool(")], forge(T19, "test_staleRootCostsNoVerify"), "test_staleRootCostsNoVerify"),
         ("wd-regfeeto-skipped", [(ZL, "        _regFeeTo(w.relayer, w.fee);\n", "")], forge(T19, "test_frozenRelayerRefused"), "test_frozenRelayerRefused"),
+    ],
+    # Task 20: the ragequit (ZAP-0022, ZAP-0023); run after Task 27 with the batched gates (controller call 21). The plan's
+    # `rq-leaf-from-calldata` has no literal form (the entry takes no leaf): its nearest, the leaf at the record's own
+    # `leafIndex`, is `rq-leaf-from-record` (controller call 22)
+    "20": [
+        ("rq-pause-checked", [(ZL, OPEN20, OPEN20 + "        _regPoolPause();\n")], forge(T20, "test_openUnderPause"), "test_openUnderPause"),
+        ("rq-freeze-hook-applied", [(ZL, AUTH20, "        _regSender(depositor);\n" + AUTH20)], forge(T20, "test_frozenDepositorRagequits"), "test_frozenDepositorRagequits"),
+        ("rq-leaf-from-record", [(PLIB, "uint256(l.leaves[leafIndex]),", "uint256(l.leaves[l.deposits[label].leafIndex]),")], forge(T20, "test_changeNoteRagequit"), "test_changeNoteRagequit"),
+        ("rq-payout-to-sender", [(ZL, "_fromPool(ZetherTypes.UA.wrap(depositor), amount);", "_fromPool(ZetherTypes.UA.wrap(MetaTxLib.pad(msg.sender)), amount);")], forge(T20, "test_cooperativeRagequit"), "test_cooperativeRagequit"),
+        ("rq-public-total-not-lowered", [(PLIB, "            z.totalShielded -= amount;\n", "")], forge(T20, "test_bothSources"), "test_bothSources"),
+        ("rq-any-signer", [(ZL, AUTH20, "        uint8 source")], forge(T20, "test_onlyRecordedDepositorSigns"), "test_onlyRecordedDepositorSigns"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

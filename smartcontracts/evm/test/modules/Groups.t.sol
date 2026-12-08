@@ -100,8 +100,8 @@ contract GroupsTest is Test {
     /// O on 2, 3, 10, 11 (CTR-TOK-0030's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
     /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
-    /// six views. Task 18: the hidden deposit. Task 19: the withdraw and `poolNullifier`.
-    string[16] internal oNames = [
+    /// six views. Task 18: the hidden deposit. Task 19: the withdraw and `poolNullifier`. Task 20: the ragequit.
+    string[17] internal oNames = [
         "poolOn",
         "poolConfig",
         "poolSink",
@@ -117,7 +117,8 @@ contract GroupsTest is Test {
         "poolRoots",
         "poolDepositCount",
         "mtxPoolWithdraw",
-        "poolNullifier"
+        "poolNullifier",
+        "mtxPoolRagequit"
     ];
     string[] internal oRegNames;
 
@@ -281,28 +282,32 @@ contract GroupsTest is Test {
     function test_g_everyStubForwardsToItsModule() public {
         uint256 routed;
         for (uint256 x; x < kinds.length; ++x) {
-            uint8 k = kinds[x];
-            (address[] memory ms,) = deployKindModules(k, F, _core(k));
-            string memory n = faces[k];
-            address impl = this.create(
-                bytes.concat(vm.getCode(string.concat(n, ".sol:", n)), abi.encode(F, kindImplArgs(k, ms, _core(k))))
-            );
-            string[] memory names = kindModuleNames(k);
-            for (uint256 i; i < ms.length; ++i) {
-                vm.etch(ms[i], abi.encodePacked(hex"60", uint8(i + 1), hex"60005260206000f3"));
-            }
-            for (uint256 i; i < ms.length; ++i) {
-                string[] memory sigs = _entries(names[i]);
-                for (uint256 j; j < sigs.length; ++j) {
-                    (bool ok, bytes memory ret) =
-                        impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(2048)));
-                    string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
-                    assertTrue(ok, what);
-                    assertEq(ret, abi.encode(i + 1), what);
-                    ++routed;
-                }
-            }
+            routed += this.routeKind(kinds[x]); // one call frame per kind: its memory (the artifacts read) is freed after it
         }
         emit log_named_uint("T66B-3P | stubs routed to their module", routed);
+    }
+
+    /// Every entry of kind `k`'s modules, called on its face with the modules replaced by stubs answering their position.
+    function routeKind(uint8 k) external returns (uint256 routed) {
+        (address[] memory ms,) = deployKindModules(k, F, _core(k));
+        string memory n = faces[k];
+        address impl = this.create(
+            bytes.concat(vm.getCode(string.concat(n, ".sol:", n)), abi.encode(F, kindImplArgs(k, ms, _core(k))))
+        );
+        string[] memory names = kindModuleNames(k);
+        for (uint256 i; i < ms.length; ++i) {
+            vm.etch(ms[i], abi.encodePacked(hex"60", uint8(i + 1), hex"60005260206000f3"));
+        }
+        for (uint256 i; i < ms.length; ++i) {
+            string[] memory sigs = _entries(names[i]);
+            for (uint256 j; j < sigs.length; ++j) {
+                (bool ok, bytes memory ret) =
+                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(2048)));
+                string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
+                assertTrue(ok, what);
+                assertEq(ret, abi.encode(i + 1), what);
+                ++routed;
+            }
+        }
     }
 }

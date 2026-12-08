@@ -23,6 +23,7 @@ library ZetherPoolTypes {
     uint8 internal constant LEG_ZETHER = 2;
     /// ZAP-0008: a spend's kind in its nullifier record.
     uint8 internal constant SPEND_WITHDRAW = 1;
+    uint8 internal constant SPEND_RAGEQUIT = 2;
 
     /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field

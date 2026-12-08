@@ -120,6 +120,15 @@ pub(super) const ROWS: &[Def] = &[
         "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash",
         "statement.transfer transferProof:bytes statement.leaf sigma:ZetherPoolSigma depositProof:bytes delivery:ZetherPoolDelivery statement.validUntilBlock @ua",
     ),
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor; the call takes five
+    // members of the signed statement and, unsigned, the proof; the token reads `chainUid` and hashes the proof itself
+    (
+        "ZetherPoolRagequit",
+        "mtxPoolRagequit",
+        Z,
+        "ZetherPoolRagequitStatement statement,bytes32 proofHash",
+        "statement.label statement.leafIndex statement.amount statement.nullifier statement.validUntilBlock proof:bytes @ua",
+    ),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain, no entry (relayed beside the
     // holder's op, never built here)
     (
