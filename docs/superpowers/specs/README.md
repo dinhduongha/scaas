@@ -51,18 +51,19 @@ pool" are the anonymity pools.
 **The pools.** Each pool has an overview spec (rulings, build order, diagram):
 [pqz-anonymity](2026-11-30-pqz-anonymity.md) and [zether-anonymity](2026-11-30-zether-anonymity.md). Their research
 spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.md),
-[zether-anonymity-spike](../plans/2026-11-30-zether-anonymity-spike.md). Every pool build waits until branch
-`core-l0-spec` is merged into `dev` (owner 2026-12-02).
+[zether-anonymity-spike](../plans/2026-11-30-zether-anonymity-spike.md). Every pool build waited until branch
+`core-l0-spec` was merged into `dev` (owner 2026-12-02); it is (PR #66). The PQZ pool's precompile ops: proofs 8–12
+and 14, the Merkle hash 13, the self-test 15 (owner 2026-12-08, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)).
 
 | Layer | Item | Spec | Plan | Review | Build |
 |---|---|---|---|---|---|
 | **L0 core math** | PQZ tokens: `pqz-core` | index [core-l0](2026-12-02-core-l0.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6e-relations](../plans/2026-10-14-p6e-relations.md), [pqzl-rust-port](../plans/2026-10-17-pqzl-rust-port.md), [pqzl-fs3](../plans/2026-10-19-pqzl-fs3.md) | Fable, Codex on its sources (2026-12-02). AI audit of the L0 units, a fix round, then the fixes audited by Fable, Codex (2026-12-05) | Built (dev) |
 | | Zether tokens: `zether-prover` | the same index ([its §6](2026-12-02-core-l0.md#6-the-base-zether-zether-prover)). Rules: [zether](../../contracts/zether.md) | in [p3-zether-kinds](../plans/2026-10-11-p3-zether-kinds.md) plan | with the index above | Built (dev) |
-| | PQZ pool: core | [pqz-anonymity-core](2026-11-30-pqz-anonymity-core.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) | Fable rounds 1–4, clean 2026-12-01. O4 revision: Fable to clean, Codex R1–R13; closed 2026-12-03 (`af3dc0a9a`, PR #51) | Built (branch `pqz-anonymity-build`): tasks 1–5, before O4 |
+| | PQZ pool: core | [pqz-anonymity-core](2026-11-30-pqz-anonymity-core.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) | Fable rounds 1–4, clean 2026-12-01. O4 revision: Fable to clean, Codex R1–R13; closed 2026-12-03 (`af3dc0a9a`, PR #51) | Built (branch `pqz-anonymity-build`, not merged): Tasks 1–21, Tasks 1–5 reconciled with O4 (2026-12-06); UNAUDITED |
 | | Zether pool: core | [zether-anonymity-core](2026-11-30-zether-anonymity-core.md) | [zether-anonymity-l0](../plans/2026-12-02-zether-anonymity-l0.md) | as the PQZ pool's core | Built (branch `zether-anonymity-build`): tasks 1–9; the withdraw tasks stopped for O4 |
 | **L1 verification** | PQZ tokens: the precompile (`pqz-core/nethermind`) | index [core-l1](2026-12-05-core-l1.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6f-precompiles](../plans/2026-10-14-p6f-precompiles.md) | see pq-zero-knowledge | Built (dev) |
 | | UA kinds: ML-DSA precompile or expanded-key cache | [mldsa-precompile-cache](2026-11-15-mldsa-precompile-cache.md); the same index ([its §2](2026-12-05-core-l1.md#2-ml-dsa-the-precompiles-or-the-expanded-key-cache)) | **no plan** (built from the spec) | Fable (2026-11-15) | Built (dev) |
-| | PQZ pool: verify | [pqz-anonymity-verify](2026-11-30-pqz-anonymity-verify.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) (L1 part) | Fable with L0, clean 2026-12-01 | **Not built** |
+| | PQZ pool: verify | [pqz-anonymity-verify](2026-11-30-pqz-anonymity-verify.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) (L1 part); op 13: [pqz-merkle-hash](../plans/2026-12-08-pqz-merkle-hash.md) | Fable with L0, clean 2026-12-01. Op 13 (PQP-0054): spec Fable, plan Codex, clean 2026-12-08 | Partly built (branch `pqz-anonymity-build`, not merged): Tasks 22–29, the proof ops and the self-test (still at op 13 until the Merkle hash plan's Task 0 moves it to 15); Task 30, the timed calibration (PQP-0053), stopped by the owner, partial at `n2304-kmax4096`; op 13 **not built**; UNAUDITED |
 | | Zether tokens and Zether pool | none needed: the chain's EIP-2537 precompiles; the Solidity verifiers are L2; what they require of the chain: the same index ([its §3](2026-12-05-core-l1.md#3-zether-on-the-chains-eip-2537-precompiles)) | — | — | — |
 | **L2 contracts** | PQZ tokens: the `*_PQZ` kinds | index [core-l2](2026-12-05-core-l2.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6g-contracts](../plans/2026-10-16-p6g-contracts.md) | see pq-zero-knowledge | Built (dev) |
 | | PQZ tokens: state and credit cap | [pqz-state-redesign](2026-10-20-pqz-state-redesign.md) | [pqz-state-redesign](../plans/2026-10-20-pqz-state-redesign.md) | see pq-zero-knowledge | Part A built (dev); part B replaced by the set `n2304-kmax4096` |
@@ -81,7 +82,7 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 | | UA kinds: `bls12381-multi` | [bls12381-multi](2026-11-19-bls12381-multi.md) | [bls12381-multi](../plans/2026-11-19-bls12381-multi.md) | Fable (2026-11-19) | Built (dev) |
 | | UA registry, generation 2 (verify-only kinds) | [registry-verify-only-kinds](2026-11-19-registry-verify-only-kinds.md) | [registry-verify-only-kinds](../plans/2026-11-19-registry-verify-only-kinds.md) | Fable (2026-11-19) | Built (dev) |
 | | Public wraps (edit both pool contracts) | [public-wraps](2026-12-04-public-wraps.md) | on branch `public-wraps-plan`, **not merged** | Fable rounds 1–8 (2026-12-04); no P0, no P1 after round 1 | **Not built**: paused until the pool release (PWR-0011) |
-| | PQZ pool: contract (PQP) | [pqz-anonymity-contract](2026-11-30-pqz-anonymity-contract.md) | **started, unfinished**, on no branch yet | Fable rounds 1–3, clean 2026-12-02. Codex reviewed only the earlier single-file spec (2026-11-30) | **Not built** |
+| | PQZ pool: contract (PQP) | [pqz-anonymity-contract](2026-11-30-pqz-anonymity-contract.md) | [pqz-anonymity-l2](../plans/2026-12-05-pqz-anonymity-l2.md): Codex fixes 1–20 (2026-12-06); parts stale since the owner's change of 2026-12-07 (its banner), their fix round pending | Fable rounds 1–3, clean 2026-12-02. Codex reviewed only the earlier single-file spec (2026-11-30) | **Not built**: waits for L1 merged with its calibration |
 | | Zether pool: contract (ZAP) | [zether-anonymity-contract](2026-11-30-zether-anonymity-contract.md) | **started, unfinished**, on no branch yet | as the PQZ pool's contract | **Not built** |
 | **L3 signers** | `ua-rs` as the one signer | [ua-rs-sign](2026-11-05-ua-rs-sign.md) | [ua-rs-sign](../plans/2026-11-05-ua-rs-sign.md) | Fable, Codex (2026-11-05) | Built (dev) |
 | | No decryption oracle in the client libraries | [no-decryption-oracle](2026-11-06-no-decryption-oracle.md) | in ua-rs-sign plan (T15b–T15m) | Fable, Codex (2026-11-06) | Built (dev); the reading layer outside this repository is SPECIFIED |
@@ -121,8 +122,9 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 | | Gas rows: measured per chain, read by the SDK | **no spec**: the rules sit in each component doc | [gas-8037](../plans/2026-11-30-gas-8037.md) (done) | — | Built (dev) |
 | | One index of the cross-layer rules | **no spec**: proposal S7 below | — | — | — |
 
-**What is missing, in short.** The pools have no plan above L1 (PQZ) or L0 (Zether); their L2 plans are
-unfinished. The pools' L5 to L7 are frames, not reviewed. No pool layer is merged.
+**What is missing, in short.** The PQZ pool has plans through L2 (the L2 plan partly stale); the pools have no plan
+for L3 to L7. The pools' L3 and L4 specs are reviewed clean; their L5 to L7 are frames, not reviewed. No pool layer is
+merged.
 
 ## Specs still to write, L1 to L4
 
