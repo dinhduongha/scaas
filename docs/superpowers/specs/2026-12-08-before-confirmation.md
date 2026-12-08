@@ -4,8 +4,7 @@
 owner ruling and code exist on `dev` at `ff4fe85ce` (§2), **SPECIFIED** for the two owner rulings of §9,
 **PROPOSED** for the rest of what this spec adds (§4). Everything
 cryptographic is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S4 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed four times by Fable; revision 5 goes to
-Codex review. The rule is one for Zether and for PQZ; where a
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed four times by Fable; revision 5 is final: the owner cancelled the Codex review (2026-12-08). The rule is one for Zether and for PQZ; where a
 row is about one of them it says which.
 
 **Layer.** L4, the SDK, and every layer above it that stands between a preview and the holder's confirmation: the app

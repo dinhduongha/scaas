@@ -1,8 +1,7 @@
 # PQZ anonymity: the node (a side service)
 
 2026-12-08. **Status:** SPECIFIED; nothing here is built (the one built part is named in §2). Everything cryptographic is
-**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed three times by Fable (2026-12-08); revision 4
-goes to Codex review. The overview,
+**UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Reviewed three times by Fable (2026-12-08); revision 4 is final: the owner cancelled the Codex review (2026-12-08). The overview,
 [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the pool's rulings and its table of every layer. PQZ ≠
 Zether: the Zether pool's node part is its own spec,
 [2026-12-08-zether-anonymity-node.md](2026-12-08-zether-anonymity-node.md).

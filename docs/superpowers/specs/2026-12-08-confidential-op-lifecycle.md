@@ -3,8 +3,7 @@
 2026-12-08. Each section and rule names its status: **BUILT** where code and tests exist on `dev` at `ff4fe85ce`
 (checked by path and test name; no test was run to write this page), else **SPECIFIED**. Everything cryptographic is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Proposal S3 of the
-[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed four times by Fable; revision 5 goes to Codex
-review. Zether ≠ PQZ: every row says which one it is about.
+[specs README](README.md#specs-still-to-write-l1-to-l4); reviewed four times by Fable; revision 5 is final: the owner cancelled the Codex review (2026-12-08). Zether ≠ PQZ: every row says which one it is about.
 
 **Layer.** L4, the SDK (`clients/scaas-sdk`, through `clients/scaas-rpc` and the `ua-rs` facades).
 
