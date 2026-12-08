@@ -186,3 +186,24 @@ fn selftest_digest_exposed() {
         assert_eq!(verify_offchain(&probe), Ok(false), "{probe:?}");
     }
 }
+
+/// the Merkle hash plan, Task 2 (PQP-0054): op 13 computes hashes, it is no verdict: `verify_offchain` answers a valid
+/// and a refused op 13 input `Ok(false)`, while the precompile answers the valid one with its result (the control: 128
+/// bytes at a pool set; the zero word without a pool, controller call 6)
+#[test]
+fn merkle_hash_is_not_a_verdict() {
+    let mut valid = vec![13u8, 0, 0];
+    valid.extend([0u8; 93]);
+    let mut refused = valid.clone();
+    refused[3] = 1;
+    let want = if HAS_POOL { 128 } else { 32 };
+    assert_eq!(
+        pqz_ffi::precompile_bytes(&valid).map(|b| b.len()),
+        Ok(want),
+        "the control"
+    );
+    assert_eq!(pqz_ffi::precompile_bytes(&refused), Ok(vec![0; 32]));
+    for inp in [valid, refused] {
+        assert_eq!(verify_offchain(&inp), Ok(false));
+    }
+}

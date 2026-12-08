@@ -1175,12 +1175,16 @@ pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
 /// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12 and 14 as
 /// `pool::decode_pool`, PQP-0050: the opTag of the op, a pool id of this set, the variant's length, every word canonical),
 /// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 15, the pool's, is pqz-ffi's: exactly
-/// `0f 00000000`, refused here as an unknown op).
+/// `0f 00000000`, refused here as an unknown op). Op 13, the Merkle hash (PQP-0054), has no frame: byte 0 = 13 is
+/// refused as an unknown op before any other byte is read (pqz-ffi dispatches it before this decoder).
 pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     if b.len() < 5 || b.len() > MAX_INPUT {
         return Err(Reject::Input);
     }
     let op = b[0];
+    if op == pool::OP_POOL_MERKLE_HASH {
+        return Err(Reject::Op);
+    }
     let n = u32::from_be_bytes([b[1], b[2], b[3], b[4]]) as usize;
     let rest = &b[5..];
     if n > rest.len() {

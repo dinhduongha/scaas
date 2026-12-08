@@ -19,6 +19,8 @@ pub const OP_POOL_NOTE_OUT: u8 = 11;
 pub const OP_POOL_RAGEQUIT: u8 = 12;
 pub const OP_POOL_SELFTEST: u8 = 15;
 pub const OP_POOL_LINK: u8 = 14;
+/// the Merkle hash op (PQP-0054): no statement, no frame; byte 0 = 13 leaves `decode_input` (pqz-ffi's `merkle`)
+pub const OP_POOL_MERKLE_HASH: u8 = 13;
 
 /// whether `op` carries a pool statement (8-12, 14; op 15, the pool self-test, has none, nor op 13, the Merkle hash)
 pub fn is_pool_op(op: u8) -> bool {
@@ -889,6 +891,31 @@ mod tests {
             [8, 9, 10, 11, 12]
         );
         assert_eq!((OP_POOL_SELFTEST, OP_POOL_LINK), (15, 14));
+        assert_eq!(OP_POOL_MERKLE_HASH, 13);
+        assert!(
+            !is_pool_op(OP_POOL_MERKLE_HASH),
+            "op 13 carries no pool statement"
+        );
+    }
+
+    /// the Merkle hash plan, Task 2 (PQP-0054 "Dispatch"): byte 0 = 13 leaves the frame decoder, whatever its length
+    /// field reads (here a frame that would hold an empty statement); op 16 the positive control of an unknown op
+    #[test]
+    fn merkle_hash_op_leaves_the_frame_decoder() {
+        for op in [OP_POOL_MERKLE_HASH, 16] {
+            assert_eq!(
+                crate::decode_input(&[op, 0, 0, 0, 0]).err(),
+                Some(Reject::Op),
+                "op {op}"
+            );
+            let mut b = [0u8; 2144];
+            b[0] = op;
+            assert_eq!(
+                crate::decode_input(&b).err(),
+                Some(Reject::Op),
+                "op {op}, 2,144 bytes"
+            );
+        }
     }
 
     /// core section 7.7 at this build's N

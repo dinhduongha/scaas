@@ -180,6 +180,12 @@ required-features = ["prove", "test-hooks", "pqzh"]
 name = "pool_precompile"
 required-features = ["prove", "test-hooks"]
 
+# op 13 OP_POOL_MERKLE_HASH (the Merkle hash plan, Task 2): APPEND and PATH, the refusals, the test-hooks count of the
+# optimised compression; at the set without a pool every input refused
+[[test]]
+name = "pool_merkle"
+required-features = ["test-hooks"]
+
 [[test]]
 name = "fault"
 required-features = ["prove", "test-hooks"]
