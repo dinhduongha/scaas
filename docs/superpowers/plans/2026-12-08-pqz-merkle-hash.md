@@ -164,55 +164,124 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
 The owner's ruling of 2026-12-08 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day): the Merkle
 hash op takes op 13 and the self-test, built as op 13 on this branch and never released, moves to op 15. No proof,
 statement, pool id, digest or vector row moves: the self-test's preimage and the pool id rule hold no op number, and
-the pool transcript seed binds the op byte of ops 8–12 and 14 only.
+the pool transcript seed binds the op byte of ops 8–12 and 14 only. The proof ops stay exactly 8–12 and 14.
 
-**Files** (the inventory on the tree at this plan's commit; the implementer re-runs it first, `grep` for `13, 0, 0, 0`,
-`OP_POOL_SELFTEST`, `OpPoolSelftest`, `pool_op13` and "op 13" under `pqz-core/` outside `research/` and `legacy/`,
-and adds any site it finds to the commit body): Modify `pqz-core/stmt/src/pool.rs` (`OP_POOL_SELFTEST` and its pin
-test), `pqz-core/ffi/src/lib.rs` (the dispatch), `pqz-core/ffi/src/selftest.rs` and `pqz-core/ffi/Cargo.toml`
-(comments), `pqz-core/ffi/tests/{pool_init,pool_precompile,pool_fault}.rs`, `pqz-core/ffi/tests/common/mod.rs`
-(controller call 3), `pqz-core/ffi/offchain/tests/pool.rs`, `pqz-core/ffi/vectors/replay_wasm.mjs`,
-`pqz-core/fuzz/src/lib.rs`, `pqz-core/fuzz/seeds.py`, `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/README.md`,
-`pqz-core/gate.sh`, `pqz-core/gate-controls.sh`, `pqz-core/nethermind/Nethermind.Pqz/{PqzChainSpecEngineParameters,
-PqzPrecompile,SelfTest}.cs`, `pqz-core/nethermind/Nethermind.Pqz.Test/PqzPrecompileTests.cs`,
-`pqz-core/nethermind/Calibrate/Pool.cs`, `pqz-core/nethermind/corpus.py`, `pqz-core/params/sets/gen_set.py` (the
-comment it writes) and the five `PqzSet.sol` it regenerates; Rename `pqz-core/fuzz/targets/pool_op13.c` to
-`pool_op15.c`. Research code (`pqz-core/research/`) keeps its numbers.
+**Files** (the inventory at this plan's commit; the implementer first re-runs `grep -rn` for `13, 0, 0, 0`,
+`0d00000000`, `OP_POOL_SELFTEST`, `OpPoolSelftest`, `pool_op13`, `op13`, `op 13`, `8..=14`, `8–14` and `8 to 14` over
+`pqz-core/` (outside `research/` and `legacy/`), `runs/mutants/pqz-pool-l0-l1/` and `.github/workflows/ci.yml`, and
+adds any further site to the commit body):
+- **Code with the byte:** `pqz-core/stmt/src/pool.rs` (`OP_POOL_SELFTEST` and its pin test), `pqz-core/ffi/src/lib.rs`
+  (the dispatch), `pqz-core/fuzz/src/lib.rs` (the oracle), `pqz-core/fuzz/seeds.py` (lines 102, 136, 172–177: the
+  generic seed's probe, the dedicated keys `8–12, 14, 15`, the three unprefixed self-test seeds under 15),
+  `pqz-core/fuzz/targets/pool_op13.c` renamed `pool_op15.c` **with `POOL_OP` 15** (the shared header prepends that
+  value; a target named `pool_op15` still compiles with 13), `pqz-core/fuzz/build.sh`, `pqz-core/fuzz/run.sh`,
+  `pqz-core/gate.sh`, `pqz-core/gate-controls.sh`, `pqz-core/nethermind/Nethermind.Pqz/{PqzChainSpecEngineParameters,
+  PqzPrecompile,SelfTest}.cs` (`OpPoolSelftest` 15; `IsPoolOp` exactly `8, 9, 10, 11, 12, 14`, as `stmt` has it, never
+  "8 to 14 but the self-test"; the start-up message names 6 and 15), `pqz-core/nethermind/Calibrate/{Program,Pool}.cs`
+  (`Program.cs`' `poolOps` check stops at 14 today: `--ops 15 --dry` must still enter the pool dry run),
+  `pqz-core/nethermind/corpus.py`, `pqz-core/ffi/vectors/replay_wasm.mjs`.
+- **Tests:** `pqz-core/ffi/tests/{pool_init,pool_precompile,pool_fault}.rs`, `pqz-core/ffi/tests/common/mod.rs`
+  (controller call 3), `pqz-core/ffi/tests/pool.rs`, `pqz-core/ffi/offchain/tests/pool.rs`,
+  `pqz-core/nethermind/Nethermind.Pqz.Test/PqzPrecompileTests.cs`.
+- **The runner:** `pqz-core/nethermind/run-tests.sh` (Task 0 is its first use in this plan; the repair formerly in
+  Task 5) and the mutant helper that calls it.
+- **Mutant definitions** whose patch site, filter or expected failure text names the old byte or test:
+  `runs/mutants/pqz-pool-l0-l1/22.py` (the exact and prefix patch sites of the dispatch), `27.py` (both filters, the
+  expected names), `rxcore.py` (the `pool_fault` failure name), `circuit_cache.py` (the "before op 13" diagnostic);
+  descriptions only in `rv14.py`, `rv6.py`, `rxe1.py`, `rxrep.py`. Run records of earlier commits keep their labels.
+- **Comments and descriptions:** `pqz-core/ffi/src/selftest.rs`, `pqz-core/ffi/Cargo.toml`, `pqz-core/ffi/build.rs`,
+  `pqz-core/ffi/pqz_ffi.h`, `pqz-core/fuzz/targets/pool_op.h`, `pqz-core/fuzz/README.md`, `pqz-core/ffi/offchain/src/lib.rs`,
+  `pqz-core/ffi/src/bin/pqz-pool-vectors.rs`, `pqz-core/ffi/src/fixture.rs`, `pqz-core/ffi/src/pool.rs`,
+  `pqz-core/ffi/tests/{ffi,pool_once,pool_oom}.rs`, `pqz-core/stmt/src/lib.rs`, `pqz-core/pqzh/ligero/src/pool/rel.rs`,
+  `pqz-core/pqzh/ligero/src/transcript.rs` ("proof ops 8–12 and 14"), `pqz-core/artifact/Dockerfile.dockerignore`,
+  `pqz-core/nethermind/{Dockerfile,Dockerfile.dockerignore,build-image.sh,ffi-hashes.sh}`,
+  `pqz-core/nethermind/Nethermind.Pqz/PqzPlugin.cs`, `.github/workflows/ci.yml` (the oracle test's name),
+  `pqz-core/params/sets/gen_set.py` (its own description and the comment it writes), then the five `PqzSet.sol`.
+- Research code (`pqz-core/research/`) keeps its numbers.
 
 **Required properties:**
 - The self-test answers exactly the five bytes `0f 00000000`, with the same digest, price (`poolSelftestGas`), caching,
-  fault handling and schedule gating as before, in `pqz-ffi`, `pqz-offchain`, the wasm32 entry, the fuzz oracle and
-  the plugin.
-- `0d 00000000` is no longer the self-test: until Task 2 it is an unknown op (`…00` from the library; a miss in the
-  plugin, no native call), and no pool path treats byte 0 = 13 as a frame of ops 8–12 or 14.
-- The plugin's start-up check refuses an ordinary row naming op 15 (the self-test has no row), as it refused op 13;
-  its message names 6 and 15.
+  fault handling and schedule gating as before, in `pqz-ffi` (precompile and counted C ABI), `pqz-offchain`'s
+  `pool_selftest_digest()`, the wasm32 entry, the fuzz oracle and the plugin.
+- `0d 00000000` is no longer the self-test: until Task 2 the library answers it `…00`, and the plugin treats it as a
+  miss (`MinGas + 3`, no native call). Task 9 changes the plugin side (its Step 1).
+- The plugin's proof-row set is exactly ops `8–12, 14`: under an otherwise complete schedule an extra row with op 13 or
+  op 15 is refused at start-up, never counted as a pool row; an ordinary row naming op 15 is refused as op 13 was.
+- `Calibrate`'s selection treats `8–12, 14, 15` as today's pool group: `--ops 15 --dry` alone enters the pool dry run
+  (and prints the missing-group diagnostic), it never exits 0 having run nothing.
+- The renamed fuzz target sends byte 15, and its four-zero-byte seed reaches the self-test at a pool set (the pinned
+  non-zero digest).
+- `run-tests.sh` exits with the status of `dotnet test`, a build failure included, fails when a filter executed no test,
+  and prints the failed tests' lines of **its own** log; today it returns success either way. List 27's command runs it
+  directly and keeps its exit status (today it reads the newest `*-test-filtered.txt`, another run's log once
+  `PQZ_SET` is exported).
 - `POOL_SELFTEST`, `SET_DIGEST`, every `selftest.json` and every vector row are byte-identical before and after.
 - The five `PqzSet.sol` differ in the generated comment only: rebuild `smartcontracts/evm` `src` before and after,
   every contract's runtime and init bytecode byte-identical (`bytecode_hash = "none"`), then the size gate; no forge
   suite for it.
 
-- [ ] **Step 1: Write the failing tests**, each beside a positive control: in `pool_precompile.rs`, `[15, 0, 0, 0, 0]`
-  answers `selftest.json`'s digest and `[15, 0, 0, 0, 1]`, `[15, 0, 0, 0, 0, 0]` and `[15, 0, 0, 0]` answer `…00`;
-  `[13, 0, 0, 0, 0]` answers `…00` (`selftest_moved_to_op15`); the same pair in `offchain/tests/pool.rs` and the fuzz
-  oracle's `op15_expectation_exact` (renamed from `op13_expectation_exact`); in `PqzPrecompileTests.cs`, op 15 at
-  `poolSelftestGas` under a complete schedule, `[13, 0, 0, 0, 0]` a miss with no native call, and
-  `Ordinary_row_naming_selftest_op_refused` for `op = 15`; the `stmt` pin `(OP_POOL_SELFTEST, OP_POOL_LINK) == (15, 14)`.
-- [ ] **Step 2: Run** R-ffi `--test pool_precompile` at `n2304-kmax4096`. Expected red: the op 15 assertion
-  (`left: [0, …]` against the digest).
-- [ ] **Step 3: Implement**, the inventory above; `git mv` the fuzz target; regenerate the five `PqzSet.sol` with
-  `gen_set.py` (never by hand).
-- [ ] **Step 4: Run** R-stmt, R-ffi (`pool_init`, `pool_precompile`, `pool_fault`, `common`) and R-ck `offchain` at the
-  three pool sets and at `n2816-kmax65536` (the zero word); `gen_set.py --check` and `pqz-pool-vectors --check`,
-  byte-identical; the fuzz crate's tests and `fuzz/build.sh`; the plugin tests through `scripts/capped
-  pqz-core/nethermind/run-tests.sh`; the wasm32 replay; the EVM bytecode comparison and the size gate above. Expected:
-  PASS, no vector or digest moved.
+- [ ] **Step 1: Write the failing tests**, each beside a positive control:
+  - `pool_precompile.rs`: `selftest_moved_to_op15`: `[15, 0, 0, 0, 0]` answers `selftest.json`'s digest;
+    `[15, 0, 0, 0, 1]`, `[15, 0, 0, 0, 0, 0]` and `[15, 0, 0, 0]` answer `…00`; `[13, 0, 0, 0, 0]` answers `…00`. Its
+    negative loops over the other op bytes (lines 71, 80) run `1..=15`; `tests/pool.rs:312`'s no-pool loop `8..=15`.
+  - `pool_fault.rs`: after recovery, the counted C ABI called with `0f00000000` returns success, count 32 and the
+    digest.
+  - `offchain/tests/pool.rs`, `selftest_digest_exposed`: `pool_selftest_digest()` equals the native word for
+    `0f00000000`, which equals the fixture digest at a pool set and the zero word at `n2816-kmax65536`; the native word
+    for `0d00000000` is zero; `verify_offchain` answers `Ok(false)` for both probes.
+  - The fuzz oracle's `op15_expectation_exact` (renamed from `op13_expectation_exact`), with the old probe's zero.
+  - `PqzPrecompileTests.cs`: op 15 at `poolSelftestGas` under a complete schedule; `[13, 0, 0, 0, 0]` a miss at
+    `MinGas + 3` with no native call; `Ordinary_row_naming_selftest_op_refused` for `op = 15`;
+    `Pool_proof_rows_are_exactly_8_to_12_and_14` (an otherwise complete schedule plus one row at op 13, then at op 15,
+    each with a legitimate pool id: refused; op 14 counted).
+  - `Calibrate`: through the selection code, with no clock, `--ops 15 --dry` reaches the pool dry run's group check.
+  - The `stmt` pin `(OP_POOL_SELFTEST, OP_POOL_LINK) == (15, 14)`.
+  - For `run-tests.sh`, three controls: a filter matching one passing test (exit 0), a filter naming one deliberately
+    failing test, not committed (non-zero, its line printed), a filter that matches none (non-zero).
+- [ ] **Step 2: Run** `PQZ_SET=n2304-kmax4096 PQZ_BUILD_TAG=n2304-kmax4096 CARGO_INCREMENTAL=0 CAPPED_MEM=3G
+  scripts/capped pqz-core/ffi/vectors/run.sh merkle-t0-red`. Expected red: `selftest_moved_to_op15` (the op 15 word
+  is zero, the digest expected).
+- [ ] **Step 3: Implement** the inventory above; `git mv` the fuzz target; then regenerate, never by hand:
+  `python3 -I pqz-core/params/sets/gen_set.py --all`, `PQZ_SOL_INSTALL=1 pqz-core/params/sets/make.sh n2304-kmax4096
+  sol` (the installed EVM copy), `python3 -I pqz-core/params/sets/gen_set.py --all --check`.
+- [ ] **Step 4: Run**, from the worktree root:
+  ```sh
+  (
+    set -e
+    for s in n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 n2816-kmax65536
+    do
+      CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test \
+        --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features "set-$s"
+      PQZ_SET="$s" PQZ_BUILD_TAG="$s" CARGO_INCREMENTAL=0 CAPPED_MEM=3G \
+        scripts/capped pqz-core/ffi/vectors/run.sh "merkle-t0-$s"
+    done
+  )
+  ```
+  (`run.sh` runs the eligible `ffi` tests, `common` among them through `--test ffi`, the pool-vector binary at pool sets
+  only, `pqz-offchain` with its dependency-qualified features, and the wasm32 replay); `pqz-pool-vectors --check`,
+  byte-identical; the fuzz crate's tests and `fuzz/build.sh`; the three runner controls; the plugin tests at each pool
+  set (the set's four artifact variables exported, Task 5's rule) with `PQZ_TEST_FILTER='FullyQualifiedName~Nethermind.Pqz.Test.SpecTests|FullyQualifiedName~Nethermind.Pqz.Test.PqzPrecompileTests'
+  CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh`; the EVM bytecode comparison and the size gate above.
+  Expected: PASS, no vector or digest moved.
 - [ ] **Step 5: Commit** `pqz-pool merkle T0: the pool self-test moves from op 13 to op 15 (owner 2026-12-08)`.
-- [ ] **Step 6: Mutants** (`POOL_TASK=merkle-0`): `sel-still-13` (the library still answers the self-test at op 13
-  and not at 15) killed by `selftest_moved_to_op15`; `sel-both` (it answers at 13 and 15) killed by the same test's
-  `[13, 0, 0, 0, 0]` row; `sel-plugin-13` (the plugin's `OpPoolSelftest` left at 13) killed by
+- [ ] **Step 6: Mutants**, against that commit. New (`POOL_TASK=merkle-0`): `sel-still-13` (the library still answers
+  the self-test at op 13 and not at 15) killed by `selftest_moved_to_op15`; `sel-both` (it answers at 13 and 15) killed
+  by the same test's `[13, 0, 0, 0, 0]` row; `sel-plugin-13` (`OpPoolSelftest` left at 13) killed by
   `PqzPrecompileTests`' op 15 price case; `sel-row-15-accepted` (the start-up check refuses op 13 rows, not op 15)
-  killed by `Ordinary_row_naming_selftest_op_refused`.
+  killed by `Ordinary_row_naming_selftest_op_refused`; `sel-pool-op-13` (`IsPoolOp` as 8 to 14 minus the self-test)
+  killed by `Pool_proof_rows_are_exactly_8_to_12_and_14`; `sel-fuzz-byte-13` (`pool_op15.c` with `POOL_OP` 13) killed
+  by the fuzz seed check. The C# mutants run through the repaired runner and its own exit status. Then the retargeted
+  lists, whole, so their records stay complete:
+  ```sh
+  (
+    set -e
+    for task in 22 27 rxcore circuit_cache merkle-0
+    do
+      POOL_TASK="$task" python3 -I runs/2026-12-02-pqz-pool-l0-l1-mutants.py check
+      POOL_TASK="$task" python3 -I runs/2026-12-02-pqz-pool-l0-l1-mutants.py run
+    done
+  )
+  ```
 
 ### Task 1: The optimised compression and the `z_i` table
 
@@ -252,7 +321,7 @@ comment it writes) and the five `PqzSet.sol` it regenerates; Rename `pqz-core/fu
 `pqz-core/ffi/offchain/tests/pool.rs`; Create the op's module under `pqz-core/ffi/src/` and
 `pqz-core/ffi/tests/pool_merkle.rs`
 
-**Consumes:** Task 1 (the optimised compression, the `z_i` table).
+**Consumes:** Task 0 (op 13 free), Task 1 (the optimised compression, the `z_i` table).
 
 **Required properties** (PQP-0054):
 - A pure function from an input to either a result or a refusal; it reads and writes no state and takes no pool id.
@@ -304,12 +373,12 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
 
 **Required properties** (PQP-0054, "The native boundary"; CTR-PQZ-0010):
 - One precompile entry and one dispatch. A call reports its status **and the number of bytes it wrote**, apart from
-  the capacity it was given: 32 for a word of ops 1 to 14 and for a refusal, 64 or 128 for `APPEND`, 2,048 for `PATH`.
+  the capacity it was given: 32 for a word of ops 1–12, 14 and 15 and for a refusal, 64 or 128 for `APPEND`, 2,048 for `PATH`.
 - A capacity below the result's length is the caller's error: a status of its own, nothing written, no partial result.
 - The outcomes stay apart as today: an input over `MAX_INPUT` (the revert status), a caught input panic (a zero word
   and its status), a node fault (no result).
 - Every existing caller of the entry (the plugin's `Native.cs`, the wasm module, the fuzz targets, the C smoke test,
-  `ua-rs`'s facade, `scaas-pqz-verifier`) gets byte-identical answers for ops 1 to 14. Whether the existing symbol is
+  `ua-rs`'s facade, `scaas-pqz-verifier`) gets byte-identical answers for ops 1–12, 14 and 15 (against the tree after Task 0). Whether the existing symbol is
   widened or a sibling is added is the implementer's choice, recorded in the commit body, and what it moves moves
   **in this commit**:
   - *widened:* both calls in `pqz-core/ffi/src/bin/pqz-vectors.rs`, each reading its word only on success with a
@@ -332,8 +401,9 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
   written; an input over the cap: the revert status, 32 zero bytes, the count equal to what was written, the tail
   untouched. The existing over-cap case in `ffi.rs` advertises 64 bytes over a 32-byte buffer: it gets a 64-byte
   sentinel buffer and passes its real length); `max_input_boundary` (524,288 bytes of
-  op 13 input is a refusal, 524,289 the revert status); `ops_1_to_14_unchanged` (every row of the existing positive
-  and negative lists gives the same status and word as before); the C smoke test calls the entry for one `PATH`.
+  op 13 input is a refusal, 524,289 the revert status); `word_ops_unchanged` (every row of the existing positive
+  and negative lists of ops 1–12, 14 and 15 gives the same status and word as after Task 0; at a pool set the counted
+  entry called with `0f00000000` returns success, count 32 and the digest); the C smoke test calls the entry for one `PATH`.
 - [ ] **Step 2: Run** R-ffi `result_lengths`. Expected red: the entry reports no length.
 - [ ] **Step 3: Implement**; update the header, the symbol scan and the wasm module's export.
 - [ ] **Step 4: Run** `CAPPED_MEM=3G scripts/capped pqz-core/ffi/run.sh merkle-t3` at `n2304-kmax4096` (tests, symbol
@@ -381,9 +451,16 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
   headers are 0 to 999, each once and in order, so one interior row left out fails; the carry headers are
   `2^20 − 5 … 2^20 + 4`, the terminal ones `2^32 − 3 … 2^32 − 1`, and the `2^31 − 1` row is there apart; the terminal
   `PATH`'s root equals the last terminal `APPEND`'s; both all-`q − 1` rows are at index 1 with PQP-0054's lane values,
-  `PATH`'s siblings 1 to 31 `0^8`; each scenario's repair level equals `⌊log2(N XOR j)⌋` of its recorded `N` and `j`
-  (32 at capacity, where `N = 2^32` takes 33 bits), its replacement leaf is `0^8`, and its recorded calls, replayed in
-  their recorded order from its recorded starting state, give its recorded answers); `path_sample_is_the_ruled_one`
+  `PATH`'s siblings 1 to 31 `0^8`; each scenario's call sequence equals the one **derived from its kind**, not
+  read from the file, and its recorded calls, replayed in that order against the tree rebuilt from its chosen leaves,
+  give its recorded answers. By kind (PQP-0007, PQP-0037): adjacent stored-node deposits, both orders, one `PATH` per
+  deposit with its deposit leaf and the siblings left by the preceding write, no frontier repair; a stored-node
+  exclusion, one `PATH` from `0^8`; a frontier exclusion, two `PATH` calls at one index with identical siblings, the
+  first from the original leaf reproducing the old root, the second from `0^8`, then the repair at `h = ⌊log2(N XOR
+  j)⌋` of the recorded `N` and `j` (with `0^8` at `h = 0`, with `PATH[h−1]` at `1 ≤ h ≤ 31`), then the following
+  `APPEND` for `h` = 0, a middle `h` and 31 and after consecutive exclusions in different subtrees; at capacity
+  (`N = 2^32`, 33 bits, `h` = 32) the new root and no frontier write or `APPEND`. A scenario that ends before a
+  required call fails coverage even when every answer it holds is right); `path_sample_is_the_ruled_one`
   (per matrix, the indices decoded from the 32 rows' **headers** are distinct and are exactly 0, 999, `2^k − 1` and `2^k`
   for `k = 1 … 9` and the 12 the recorded seed gives by the sampling rule the file states; the last 64 bytes of each
   answer equal the root the 1,000th `APPEND` row returned). In `pqz_kat.py --check --pool`: the count of rows it
@@ -397,7 +474,9 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
   byte of one row's output changed makes both checks fail and name the row. Expected: PASS; the control fails.
 - [ ] **Step 5: Mutants** (`POOL_TASK=merkle-4`): `v-merkle-kat-skips-path` (the Python check passes over `PATH` rows) killed
   by `pqz_kat.py`'s count per class and mode; `v-merkle-stage-drops-neg` (the stage writes no negatives) killed by
-  `merkle_op_coverage`; `v-merkle-sample-duplicate` (one sampled index written twice) killed by
+  `merkle_op_coverage`; `v-merkle-scenario-no-append` (the frontier-repair scenario at a middle `h` written without its
+  following `APPEND`) and `v-merkle-stored-node-repair` (a stored-node deposit scenario given a frontier repair) killed
+  by `merkle_op_coverage`; `v-merkle-sample-duplicate` (one sampled index written twice) killed by
   `path_sample_is_the_ruled_one`; `v-merkle-sample-earlier-tree` (one sampled path, of an existing leaf such as index 0, taken
   from the 999-leaf tree; the indices, the 1,000th `APPEND` and the other paths unchanged, and the 1,000th leaf not
   `0^8`, so its insert moves the root) killed by `path_sample_is_the_ruled_one`'s root assertion after a generation
@@ -413,17 +492,12 @@ file below that the chosen ABI moves; Test `pqz-core/ffi/tests/ffi.rs`, `pqz-cor
 fields, controller call 2), `pqz-core/params/sets/gen_set.py`, `pqz-core/params/sets/test_gen_set.py`,
 `pqz-core/ffi/tests/ffi.rs`; regenerated: `smartcontracts/vectors/pqz-pool/<set>/selftest.json` (three),
 `pqz-core/params/sets/<set>/PqzSet.sol` (four), `smartcontracts/evm/src/pqz/PqzSet.sol`,
-`pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs`. Also `pqz-core/nethermind/run-tests.sh` (Step 4's first use of it) and
-`runs/mutants/pqz-pool-l0-l1/27.py` (its command)
+`pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs`.
 
 **Required properties** (PQP-0051, PQP-0054 "The self-test"):
 - Op 15 **computes** the four answers with the same `APPEND` and `PATH` code the dispatcher runs, on the inputs below; it
   holds no stored answer and takes no reference path, so a regression of a mode moves the digest the plugin compares.
 - After a successful op 15 both matrices' `z_i` tables are ready (Task 1).
-- `run-tests.sh` exits with the status of `dotnet test`, a build failure included, fails when a filter executed no test,
-  and prints the failed tests' lines of **its own** log. Today it returns success either way. List 27's command then runs
-  it directly and keeps its exit status: today that command discards the status and reads the newest
-  `*-test-filtered.txt`, which is another run's log once `PQZ_SET` is exported.
 - **A plugin run at a set uses that set's artifacts.** `PQZ_SET` alone changes the managed build and leaves the library,
   the corpus and the hooks library at their design-set defaults. Every plugin run of this plan at a set exports
   `PQZ_SET`, `PQZ_FFI_DIR`, `PQZ_CORPUS` and `PQZ_HOOKS_DIR`, built from the current tree by the recipe "Another parameter
@@ -472,8 +546,6 @@ are history and are not edited.
   `pool_selftest_from_vectors`: the untouched copy accepted; one byte of one recorded answer changed, with `merkleKat`,
   the preimage and the digest left as they are, refused by the four-answer hash check by name; its existing flips of a
   pool-id byte and of the last result byte move from offsets 40 and 99 to 72 and 131, the digest recomputed as today.
-  For `run-tests.sh`, two controls whose exit status is non-zero: a filter that names one deliberately failing test,
-  not committed, and a filter that matches none.
 - [ ] **Step 2: Run** R-ffi `selftest`. Expected red: the preimage is 100 bytes.
 - [ ] **Step 3: Implement**; run `pqz-pool-vectors` (its `proofs` stage rewrites `selftest.json` from the stored
   source pairs, no proof row moves, `--check`), then `python3 -I pqz-core/params/sets/gen_set.py --all`, then
@@ -646,9 +718,9 @@ that takes another field's price shows), `PqzPrecompileTests.cs`
 
 - [ ] **Step 1: Write the failing tests**, the complete schedule and a pool-free one first as controls:
   `Complete_pool_schedule_with_merkle_hash_prices_starts`; `One_merkle_hash_price_alone_refused` (`Schedule(T1)`'s ordinary rows,
-  which `CheckPool` accepts as the control; a copy with one positive op 13 field added, no pool proof row, no
-  `poolSelftestGas` and no earlier complete schedule: refused with the incomplete-pool diagnostic, not by `no pqz rows`
-  or another check); `Each_merkle_hash_price_missing_refused` (four cases); `MerkleHash_price_not_positive_refused` (each of the
+  which `CheckPool` accepts as the control; four copies, each adding exactly one of the four fields, positive, and
+  nothing else, no pool proof row, no `poolSelftestGas` and no earlier complete schedule: each refused with the
+  incomplete-pool diagnostic, not by `no pqz rows` or another check, since any one field mentions the pool); `Each_merkle_hash_price_missing_refused` (four cases); `MerkleHash_price_not_positive_refused` (each of the
   four fields in turn, the others positive in a complete schedule: `0`, then `−1`, each refused at start-up naming that
   field; a representation that refuses `−1` at load, naming the field, passes); `MerkleHash_price_at_no_pool_set_refused` (at
   `n2816-kmax65536`, the same ordinary-only fixture accepted, then with one op 13 field refused with the no-pool
@@ -662,15 +734,21 @@ that takes another field's price shows), `PqzPrecompileTests.cs`
   and result each; the gas is that field's value exactly); `MerkleHash_miss_cases_price_and_no_native_call` (a one- and a
   two-byte header, matrix 2, mode 2, an incomplete schedule: the zero word, the miss's gas, the native call counter
   unchanged); `MinGas_and_selftest_price_ignore_merkle_hash` (the same four prices, below every proof row: `MinGas` equals the
-  smallest ordinary or pool proof row's gas, and op 15 charges the configured `poolSelftestGas`).
+  smallest ordinary or pool proof row's gas, and op 15 charges the configured `poolSelftestGas`);
+  `Old_selftest_probe_is_a_merkle_input` (`0d00000000`, Task 0's miss, now under both controls: under the complete
+  schedule it selects `(matrix 0, mode APPEND)`, costs exactly `poolAppendMdsGas` and returns the 32-byte zero word,
+  its body being short; under the pool-free schedule it costs `MinGas + 3`, returns the zero word and makes no native
+  call). Task 0's plugin assertion on `0d00000000` moves into this test.
 - [ ] **Step 2: Run** `CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh` with
-  `PQZ_TEST_FILTER=Name~MerkleHash`. Expected red: a non-zero exit (Task 5's runner) and, in its log, a build error on the first
+  `PQZ_TEST_FILTER=Name~MerkleHash`. Expected red: a non-zero exit (Task 0's runner) and, in its log, a build error on the first
   of the four fields.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the filtered suite (`Name~MerkleHash` and `Name~Pool`) at the four sets, each with its own artifacts
-  (Task 5), then the whole suite at
+- [ ] **Step 4: Run** the two plugin test classes at the four sets, each with its own artifacts (Task 5):
+  `PQZ_TEST_FILTER='FullyQualifiedName~Nethermind.Pqz.Test.SpecTests|FullyQualifiedName~Nethermind.Pqz.Test.PqzPrecompileTests'
+  CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh` (a name filter misses
+  `One_merkle_hash_price_alone_refused` and others), then the whole suite at
   `n2304-kmax4096`; `scripts/format.sh --check cs`. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-9`, list 27's command as Task 5 repaired it): `pl-merkle-complete-without-merkle` (complete
+- [ ] **Step 5: Mutants** (`POOL_TASK=merkle-9`, list 27's command as Task 0 repaired it): `pl-merkle-complete-without-merkle` (complete
   ignores the four) killed by `Each_merkle_hash_price_missing_refused`; `pl-merkle-mentions-without-merkle` (under it the same
   one-price schedule starts) killed by `One_merkle_hash_price_alone_refused`; `pl-merkle-row-merkle-allowed` killed by
   `Ordinary_row_naming_merkle_hash_refused`; `pl-merkle-length-term` (the price plus `3·⌈len/32⌉`) killed by `MerkleHash_selected_price_good_and_bad_body`;
@@ -742,11 +820,13 @@ a run record under `pqz-core/nethermind/runs/`
   `larger_set_lower` as the property above states it for `n2560-kmax16384`; a `corpus.py` self-check
   `pool_corpus_holds_merkle_hash_shapes` (both `APPEND` shapes and `PATH` per matrix, the controls marked); a script check
   that `calibrate.sh`'s output label differs for two image labels on one date; in C#, through the selection code
-  `Calibrate` runs and with no clock: `MerkleHash_selector_incomplete_writes_nothing` (the selections `8,…,12, 14, 15` and `13`: the
-  missing-group diagnostic and no write, decided before the first clock read) and
+  `Calibrate` runs and with no clock: `MerkleHash_selector_incomplete_writes_nothing` (the selections `8,…,12, 14, 15`, `15` alone and `13`: each the
+  missing-group diagnostic and no write, decided before the first clock read; `15` alone guards a selection that
+  reaches no pool branch, which a group holding 8 or 14 would hide) and
   `MerkleHash_price_selection_over_fixed_samples` (the two valid `APPEND` shapes at constant samples 2 and 7, enough controls
-  at 101 that including them would move a p99, `PATH` at another value: the `APPEND` price is 7, again 7 with the
-  dearer shape exchanged, and `PATH` its own).
+  at 101 that including them would move a p99, `PATH` at another value: the selected `APPEND` **p99** is 7, again 7 with the
+  dearer shape exchanged, and `PATH` keeps its own; where the test reads gas, with `tEc = 6` fixed, the production
+  conversion gives 7,000 for 7, 2,000 for 2 and 101,000 for 101, so a literal gas price of 7 is never expected).
 - [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pool_ceilings.py`. Expected red: that task's Step 2.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the ceilings test and Step 1's two C# tests (through `scripts/capped`), then **commit the
@@ -896,7 +976,7 @@ This is the L0/L1 plan's Task 30 Step 2 (the controller's); the task here states
 
 ## Execution notes
 
-- **Order:** Tasks 1 → 2 → 3 → 4 → 5; Task 6 any time before Task 7 (the seeds and corpora read its rows); 7 → 8.
+- **Order:** Task 0 first (it frees op 13); Task 1 beside it; then 2 → 3 → 4 → 5; Task 6 any time before Task 7 (the seeds and corpora read its rows); 7 → 8.
   Task 9 after 5, beside the gate. Task 10 after 8. Task 11 after 9 and Task 10's pins commit. Task 12 after 11; it does not
   hold up the owner's run. Then the owner's run. Then Task 13. Task 14 after 12.
 - **Review:** the code takes a `scaas-review` round after Task 12 (one area per layer touched: core, verification;

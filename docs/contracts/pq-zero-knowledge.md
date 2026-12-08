@@ -2015,7 +2015,11 @@ input = u8(op) ‖ be4(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)    
 
 Op 13, the pool's Merkle hash (SPECIFIED, not built), is not framed so: after item 1, an input whose byte 0 is 13 goes
 to its own price selection and decoder ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)), which
-also gives its result lengths and how the library reports them. Items 2–7 and the output below are the framed ops'.
+also gives its result lengths and how the library reports them. The pool's other ops are framed but leave this list
+after item 2: the pool self-test, op 15, answers exactly `0f 00000000` with its own word
+([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)), and the pool proof ops 8–12 and 14
+go to the pool decoder and verifier ([PQP-0050](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0050)).
+Items 2–7 and the output below are the ordinary framed ops' (1–7).
 
 1. `len(input) > MAX_INPUT` ⇒ revert (the only revert; `pqz-ffi` status 1, nothing parsed). `MAX_INPUT` is the
    parameter set's (`set.toml` `max_input`, exported by the library as `pqz_max_input()`, which the node reads; plan 5h
@@ -2027,7 +2031,7 @@ also gives its result lengths and how the library reports them. Items 2–7 and 
    `pqz-core/params/sets/README.md`).
 2. `len(input) < 5`, or `L > len(input) − 5` ⇒ `0`.
 3. `op = 6`: the input must be exactly `06 00000000` (self-test, below); `op = 6` with any statement or proof byte ⇒ `0`.
-4. `op ∉ {1, …, 5, 7}` ⇒ `0`; op 7 (`R_TXM`) only for a built `(id, M, auditorOn)` ([CTR-PQZ-0026](#CTR-PQZ-0026)).
+4. `op ∉ {1, …, 5, 7}` and not a pool op (above) ⇒ `0`; op 7 (`R_TXM`) only for a built `(id, M, auditorOn)` ([CTR-PQZ-0026](#CTR-PQZ-0026)).
 5. The statement must decode under the rules below: its `opTag` one of the op's, its `proofSystemId` one of the set's
    three that serves the form (above), its length the form's, then the canonical rules of the form; else `0`.
 6. `1 ≤ len(proof) ≤ MAX_PROOF(id)`, else `0`.

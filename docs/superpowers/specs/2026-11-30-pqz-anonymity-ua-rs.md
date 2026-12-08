@@ -11,7 +11,7 @@ L6 CLI and bindings → L7 clients; the node a side service.
 - **Consumes (the layer below):** the [contract](2026-11-30-pqz-anonymity-contract.md)'s typed structs and typehashes
   (PQP-0109) and the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
   payment KEM record (PQP-0080) and the delivery record (PQP-0081); L0's ([core](2026-11-30-pqz-anonymity-core.md))
-  `pqz-stmt` builders and `pqz-ffi` `prove` per op 8–14 (PQP-0111); the verifier-service request
+  `pqz-stmt` builders and `pqz-ffi` `prove` per op 8–12 and 14 (PQP-0111); the verifier-service request
   (`PqzVerifyRequest`, VS-0002, VS-0003); the vectors (PQP-0119).
 - **Offers (the layers above):** the seed derivations of PQP-0090 and PQP-0064 inside the key worker, the view keys of PQP-0126 (three tiers, export, import), proving through its
   `pqz` facade with witnesses that never leave it, the signatures of PQP-0112 and PQP-0113, the sealing and opening of

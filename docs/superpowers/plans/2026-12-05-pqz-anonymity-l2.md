@@ -10,8 +10,8 @@
 > [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) (the packed output fields),
 > [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the exclusion by `PATH`, the frontier repair)
 > and the open items of its §10.1 supersede these parts, which stay stale until the plan's own fix round: the tree
-> and the forge stand-in (Task 5's Solidity-only `PqzPoolTree.insert`; controller call 4's stand-in, which has no op
-> 15 answer); the association writes and the exclusion (Task 18's `assocInsertFrontier`, `assocWriteNode` /
+> and the forge stand-in (Task 5's Solidity-only `PqzPoolTree.insert`; controller call 4's stand-in, which has no
+> Merkle-hash answer); the association writes and the exclusion (Task 18's `assocInsertFrontier`, `assocWriteNode` /
 > `nodeAt`, `assocExclude`); the payout and link fixtures (Tasks 14 to 17: the `out` and link fields' widths and
 > length tests); the gas pins (Task 26: "the frontier's 64 slots" and the first-insert rows). Also moved (review of
 > 2026-12-08, D-3): Task 9's `entries` stage records each scripted entry's op 13 calls with full input, native status,

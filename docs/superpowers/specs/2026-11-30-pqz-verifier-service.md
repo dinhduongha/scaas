@@ -223,7 +223,7 @@ canonical and a reader refuses the result.
 
 **The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the pinned
 values (VS-0018 steps 2 and 3); `proofSystemId` read from the token by entry (VS-0003; D-V13: `proofSystemId()` outside the pool
-and for step 1, `poolPsid()` for ops 8–14); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
+and for step 1, `poolPsid()` for ops 8–12 and 14); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
 keccak256(proof)` of the proof checked at step 8; `pqzVerifierEpoch` and `validUntil = verdictValidUntil` the request's.
 `writer` is the signing UA. **The JSON form is fixed** (D-V8, C20): keys in VS-0007's field order, absent fields omitted,
 separators `", "` and `": "` and no other whitespace, `chainId`, `pqzVerifierEpoch`, `v` and `index` as JSON numbers (no

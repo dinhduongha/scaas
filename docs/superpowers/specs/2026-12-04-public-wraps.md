@@ -828,7 +828,7 @@ caller repeats (§2).
   schedule, its reserve about 15.5 M: about 0.7 M under the lower bound [computed, not measured]; at the 2,012,000 schedule
   about 9.8 M and 12.2 M. An op 15 above about 3.85 M at the 3,337,000 schedule puts the reserve over the lower
   bound (no relayed public PQZ creation), above about 4.3 M over the direct one (none at all), by the check alone.
-  The pool release measures op 15; **if the reserve exceeds the lower bound, the numbers go to the owner before the
+  The pool release pins `poolSelftestGas` and measures the creation at that price; **if the reserve exceeds the lower bound, the numbers go to the owner before the
   release is published** (nothing changes now), and the pin test asserts the reserve is under it.
 - **A reserve that is wrong for a chain.** Too small (a dearer schedule, an underlying dearer than the margin): a
   creation can run out of gas, which reverts the whole call with the creations it had made; nothing is half-made, no
@@ -1120,8 +1120,9 @@ positive control beside it.
 **The stand-in for the PQZ precompile** (review round 2). Every test below that depends on gas (10, 13, 19's starved
 rows, 21's sweep, and the mutants they kill) runs for kind 5 on a **priced stand-in**, never on `vm.mockCall`, which
 costs nothing and cannot run out of gas: code etched at `0x…5caa0f01` that, per op, fails and consumes all its gas when
-given less than the schedule's price `P`, else burns `P` and answers `PqzSet.SELFTEST` at op 6, `POOL_SELFTEST` at op
-13 and 32 zero bytes for an op without a row: a new test contract after the pattern of `RowBurner`
+given less than the schedule's price `P`, else burns `P` and answers `PqzSet.SELFTEST` at op 6, `POOL_SELFTEST` for
+exactly the op 15 input `0f00000000` and 32 zero bytes for any other input without a row (a malformed self-test input
+included): a new test contract after the pattern of `RowBurner`
 (`test/pqz/PqzStateGas.t.sol`, used by `test/research/PqzProofStoreGas.t.sol`), not `RowBurner` itself, which answers
 1 to every input; or the local PQZ Nethermind copy. The reference underlying is a plain ERC-20 without a proxy. The Zether half runs on revm's EIP-2537; its one stand-in is a **test twin of the pool verifier set** whose
 precompile addresses are constructor immutables, so a must-succeed call can be pointed at a priced test contract (a precompile address itself is dispatched before any etched code; test 21).

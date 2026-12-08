@@ -13,7 +13,7 @@ a side service.
   generator's outputs (PQP-0010).
 - **Offers (the layers above):** the hash and the note (§5), every relation and its statement layout (§7), the
   transcripts, `pqz-stmt`'s builders and canonical decoder, `pqzh`'s circuits, `pqz-ffi`'s `prove` and `verify` per op
-  8–14 (PQP-0052), the pool ids and `max_proof_len(relation, set, matrix)` (PQP-0052), the vectors of PQP-0119: to L1
+  8–12 and 14 (PQP-0052), the pool ids and `max_proof_len(relation, set, matrix)` (PQP-0052), the vectors of PQP-0119: to L1
   ([verification](2026-11-30-pqz-anonymity-verify.md)), which verifies through `pqz-ffi`; to L2 (the
   [contract](2026-11-30-pqz-anonymity-contract.md)), which supplies each statement word from its state (PQP-0040); to L3
   ([`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)), which proves through its `pqz` facade over `pqz-ffi`.
@@ -424,7 +424,7 @@ place of `H_4`.
 (`ffi/src/pool.rs`, `ffi/src/lib.rs`; tests `ffi/tests/pool.rs`, `pool_vectors.rs`, `pool_precompile.rs`, `ffi.rs`, and
 `host_tests` in `ffi/src/pool.rs`, which run the wasm32 entry's body natively); the self-test pairs and the pool self-test digest
 (`ffi/src/selftest.rs`; built as op 13, op 15 from the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s Task 0), which `pqz-offchain` exposes (`ffi/offchain/src/lib.rs`; test `offchain/tests/pool.rs`); one
-fuzz target per op 8–14 (`pqz-core/fuzz/targets/`; the self-test's `pool_op13` becomes `pool_op15` in that plan's Task 0). **Specified, not built:** the byte witness for C and wasm32
+fuzz target per op 8–12, 14 and the self-test (`pqz-core/fuzz/targets/`; the self-test's `pool_op13` becomes `pool_op15` in that plan's Task 0). **Specified, not built:** the byte witness for C and wasm32
 (both `prove` entries are Rust functions that take the typed witness), and a wallet module that calls the wasm32 entry:
 the one in `ffi/wallet-wasm` has no pool call, and only a research harness
 (`pqz-core/research/prove-cost`) calls it. The first layer that ships a wasm32 caller (L3 or later) builds both and
@@ -461,7 +461,7 @@ variant's first verify in a process builds its circuit once before the inner len
 checks the length as its first step, before it reads the proof. The verdict is the same on the first call and on
 every later one. The cost is one build per variant and matrix per process, under a price that pays for a full verify;
 the outer tier bounds the input on every call. A fixed row table per set would remove that build; it is not built.
-`pqz-ffi`: **one pool dispatch function** (ops 8–14, by id and opTag)
+`pqz-ffi`: **one pool dispatch function** (ops 8–12 and 14, by id and opTag)
 that both `verify_input` (the precompile) and `pqz-offchain`'s `verify_offchain` call, so the two verify paths cannot
 diverge (review X-4); `prove` for the SDK; the self-test pairs and the op 15 digest (PQP-0051), which `pqz-offchain` also
 exposes so that its callers compare it with `PqzSet.POOL_SELFTEST` at start; the length table's export; the

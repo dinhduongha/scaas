@@ -180,7 +180,7 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 - **No timing, no gas calibration by an agent.** Row counts, proof bytes, statement lengths and forge gas under
   `isolate = true` are deterministic and may be reported; every time figure is "not measured" until Task 30.
 - **Gate once, on the final core tree** (AGENTS.md): task-level runs are the affected steps below; the full gate
-  (`pqz-gate.yml`, every step at the four sets) runs once in Task 28 and again after op 15, each time after the last
+  (`pqz-gate.yml`, every step at the four sets) runs once in Task 28 and again after the Merkle hash build (op 13; op 15 before the owner's numbering of 2026-12-08), each time after the last
   edit to `pqzh/ligero/src`,
   `stmt`, `ffi/src`, `ffi/offchain`, the set parameters, the gate scripts and the files they read. It is a post-check:
   nothing waits on it; a red run is a finding, fixed after.
@@ -322,9 +322,11 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     pairs (`RAGEQUIT-PUB C0` under each pool id) carry their proof bytes at every set with a pool and under both
     matrices, the overview's rows that carry proof bytes (Codex V-7, controller call 161).
 13. **`pool_calib` is the existing Nethermind `Calibrate`** run with `--ops 8,9,10,11,12,13,14,15` (as op 7's P6-ANON S8),
-    over the pool rows added to its corpus; the spike's relative runner stays research. Op 15 (amended 2026-12-08,
-    verify spec PQP-0054): Tasks 27 to 29 were built and the recorded `--dry` run made with ops 8–14 only, and the
-    built selector knows pool ops up to 14; op 15's part is the Merkle hash plan's, before Task 30 (Task 30's prerequisite).
+    over the pool rows added to its corpus; the spike's relative runner stays research. The Merkle hash op (amended 2026-12-08,
+    verify spec PQP-0054; op 13, and the self-test op 15, by the owner's numbering of that day): Tasks 27 to 29 were built
+    and the recorded `--dry` run made with ops 8–14 only (the self-test then at 13), and the built selector knows pool ops
+    up to 14; the Merkle hash op 13 and the self-test's move to op 15 are the Merkle hash plan's, before Task 30 (Task
+    30's prerequisite).
 14. **Ceilings** come from `pqz-core/nethermind/pool_ceilings.py` (stdlib), by PQP-0053's per-shape rule (the verify
     spec's PQP-0053, "After the Merkle hash op and the packed wire form" and "The codec before L2 exists"): one figure
     per set, per row of `smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json` (relation, flags, matrix) and per
@@ -332,7 +334,7 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     `B` is the shape's encoded calldata (the contract spec's §10.1, the ABI bytes, only the legs present) at
     `max_proof_len`, the largest proof the contract accepts and never a measured proof's length, padded to 32 B.
     **Execution** `E` holds, each exactly once: the entry's work; each tree write the shape actually makes and its
-    op 15 price; the codec where used; the ragequit's authorization where used; and the proof call's length charge
+    op 13 price (the Merkle hash; op 15 before 2026-12-08); the codec where used; the ragequit's authorization where used; and the proof call's length charge
     `3·ceil((5 + stmtLen + maxProofLen)/32)`. The figure bounds the shape's key's **scheduled** price `G_op`. With
     `floor = 15,000 + 64·B`, every shape carries a figure and the name of its kind:
     - `7825-margin`, where `floor ≤ 2^24 − 1,000,000`: the ceiling `15,777,216 − 15,000 − 16·B − E`, the price up to
@@ -455,17 +457,17 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     of `pool::prove` (L3 or later), and that layer pays its own full gate. PQP-0052 and PQP-0111 ask no wasm32 product
     prover at L1 (plan Q1 option b and item 9 stand). Task 30 Step 1 measures the wasm32 prover's peak memory on a
     `test-hooks` build, and says so.
-39. **(Tasks 29, 30; controller 2026-12-07)** `poolSelftestGas`, op 13's fixed price, is the smallest pool row's gas
+39. **(Tasks 29, 30; controller 2026-12-07)** `poolSelftestGas`, the self-test's fixed price (op 15 since the owner's numbering of 2026-12-08; op 13 when written), is the smallest pool row's gas
     of the same schedule: the smallest `gas` among the rows of ops 8–12 and 14 under the set's pool ids, as they are
     written to the schedule. It has no length term. `Calibrate` computes it from the pool rows it prices and measures
     nothing for it. Why: the plugin computes the digest at start-up (`SelfTest.PoolProbe`, inside `CheckLibrary`), so
-    in a started node every op 13 call is a cache hit of about 1,000 gas of work. That is not the only path. The
+    in a started node every self-test call is a cache hit of about 1,000 gas of work. That is not the only path. The
     first call in a process that has no digest yet verifies the four pairs, and a faulting computation is not cached
     (`pool_digest` caches a success only), so the next call computes again. A price from the cached path would
     under-price those calls and would make the price depend on the start-up check, which a host of the precompile on
     a customer chain may run differently. The smallest pool row is the order of one pool verify. It is the rule of
     op 6's `selftestGas` (the smallest row, not the cold price; P6f D6, R3), and like it does not price the cold
-    cost of the four pairs. Not chosen: (b) the warm p99 of op 13, the cached path's price; (c) a fixed figure, which
+    cost of the four pairs. Not chosen: (b) the warm p99 of the self-test, the cached path's price; (c) a fixed figure, which
     does not follow the set or the host. PQP-0053 states the rule.
 
 ---
