@@ -3,7 +3,8 @@
 2026-12-08. Status: **SPECIFIED**, nothing built. Everything cryptographic is **UNAUDITED**. Written by Opus (owner
 2026-12-08: Fable is out of credits; this spec is written by Opus and reviewed by Codex, an exception to
 [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec only). Revisions 1 to 3 the same day apply the Codex
-review rounds 1 to 3 (§7); the spec also carries the fixes to the built ML-DSA verify deploy (FP-13, FP-16). Rule ids here are local (`FP-n`); the build turns them into Changes of
+review rounds 1 to 3 and one Fable round (§7; owner 2026-12-08: the findings are verified by Codex, not Fable,
+under [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)); the spec also carries the fixes to the built ML-DSA verify deploy (FP-13, FP-16). Rule ids here are local (`FP-n`); the build turns them into Changes of
 [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023), [CTR-UA-0040](../../contracts/accounts.md#CTR-UA-0040),
 [CTR-UA-0069](../../contracts/accounts.md#CTR-UA-0069), [CTR-PQZ-0010](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0010),
 [CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011), NET-EVM-0006 and
@@ -67,7 +68,9 @@ kind ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
 library the plugin pins, hashes and loads from a sealed anonymous file, `Native.cs`), through one new C ABI export. The
 Rust side:
 - uses the vendored falcon-rs 0.4.0 with feature `round3`, i.e. the falcon-rs 0.3.1 tree it re-exports (the code the
-  signer `ua-rs` uses; `vendor/falcon-rs-0.4.0.VENDORED.md`), and calls its padded-signature verify `falcon_verify`;
+  signer `ua-rs` uses; `vendor/falcon-rs-0.4.0.VENDORED.md`), and calls its padded-signature verify `falcon_verify`. The
+  dependency's features are pinned in `pqz-ffi`'s manifest (`default-features = false` and exactly the features the
+  verify path needs, `round3` among them) and checked by a test that reads the resolved feature set;
 - checks the fixed lengths and the two headers itself, before calling it: such a refusal makes no library call (FP-7's
   seam counts the calls);
 - maps the library's return explicitly: `0` ⇒ the word 1; `FALCON_ERR_FORMAT` and `FALCON_ERR_BADSIG` ⇒ the word 0; every
@@ -98,8 +101,18 @@ start-up otherwise. The keys belong to every set's schedule alike: Falcon does n
   `mldsa44Gas`, `mldsa65Gas`, `mldsa87Gas`, `fndsa512Gas` and `fndsa1024Gas` alike. The plugin refuses a rise at start-up
   (`PQ_PRICE_RAISED <key> <timestamp> <old> <new>`); `add-schedule.py` refuses to write one. A lower price is allowed. No
   inventory of registries is needed: an installed cap that fits a price fits every later one.
-- **Genesis guard.** `patch-chainspec.py` refuses a genesis allocation at `0x…5caa0015` or `0x…5caa0016`, as it refuses one
-  at the ML-DSA addresses: account code there would run before the precompile activates.
+- **Genesis guard.** A genesis allocation at `0x…5caa0015` or `0x…5caa0016` is refused, as one at the ML-DSA addresses:
+  account code there would run before the precompile activates. `patch-chainspec.py` refuses to write it, and the
+  plugin refuses a chain spec holding it at start-up (`PQ_ALLOC_RESERVED <address>`), so a chain spec written by hand is
+  caught too.
+- **What "activated" means.** The rules read the chain spec's schedules in timestamp order, the whole list, whatever the
+  head: a key is activated from the first schedule that carries it; every later schedule is checked against the one
+  before it. A chain spec that breaks a rule anywhere in its list is refused, before and after the transition alike.
+- **Existing chains.** The repository's SCaaS testnet chain spec raises `mldsa44Gas` (49,000 → 59,000) and `mldsa65Gas`
+  (68,000 → 100,000) at its second schedule, so the plugin that enforces these rules cannot start on it. That plugin
+  image is deployed only with a testnet reset the owner approves, whose genesis schedule carries the calibrated ML-DSA
+  prices from the start; the reset recipe (`chain/RUNBOOK.md`) and `add-schedule.py --check`, which today expects that
+  rise, change with it. The live testnet keeps its current image until then.
 
 **FP-5 (start-up and faults).** The start-up order is fixed: the library's SHA-256 pin is checked first
 (`SelfTest.CheckLibrary`), and only then is the Falcon export resolved and called. `FnDsaKat` then runs the start-up rows,
@@ -146,6 +159,9 @@ id, names the entry point it exercises and its expected result:
   and in Solidity.
 - **`typed` rows**: wrong `keyData` or `sig` lengths through `FndsaVerifier.verify` (the caller's field boundaries, which
   the raw precompile cannot see); the raw framing (`L < PK + SIG`, one byte off at each split) as `wire` rows.
+- **Decoder bounds end to end.** On the synthetic key of the norm-bound rows, a signature whose `s2` holds a
+  coefficient of `|v| = 2047` (accepted, with `s1` adjusted to keep the norm in bound) and one encoding `2048` or a "−0"
+  (refused at the decoder), so that removing either decoder check changes a `wire` row's word.
 - **Negatives**, each one change from a positive: each header byte; the public-key check by a coefficient congruent to a
   valid one but `≥ q` (it must fail at the decoder, not at the norm); `|v| = 2047` accepted and `2048` refused at the
   decoder; a "−0"; a set bit after the last coefficient; a non-zero padding byte; a flipped salt byte; a flipped message
@@ -205,8 +221,12 @@ run's evidence shows, per kind, a 1 verdict and a refusal after the header check
 - forge's EVM has no such precompile, so the precompile-backed verifiers are built on the chain (CREATE2 with
   `DEPLOY_SALT`, as for ML-DSA) only after a mined block has activated the kind's key; the step reads the verifier's
   `PRECOMPILE()` before recording anything.
-- **The local e2e** (`pqz-core/nethermind/chain/copy.sh`) has its own genesis, so no checked-in profile matches it: the e2e
-  writes, at run time and outside the repository, a test profile keyed to the copy's block-zero hash and chain id that
+- **A handed-in `none` is checked.** Before broadcast `DeployBase` recomputes, from the profile and its own fork's
+  block, whether the kind has a candidate and whether it is active; a `none` for a candidate active there refuses
+  (`FNDSA_STALE_NONE <kind>`). ML-DSA's own candidates take the same check (FP-13 (d)); FP-16's Draft `skip` stays.
+- **The local e2e** (`pqz-core/nethermind/chain/copy.sh`) has its own genesis, so no checked-in profile matches it. Only
+  this e2e may supply a profile; production deploys read `chain-uids.json` by chain id and block-zero hash and nothing
+  else. The e2e writes, at run time and outside the repository, a test profile keyed to the copy's block-zero hash and chain id that
   lists the two Falcon addresses with their activation, checks the precompile path with it, and checks the Solidity path
   on the same copy with the listing left out.
 - The deploy JSON records `fndsa512_verifier`, `fndsa1024_verifier`, each kind's probe outcome and path
@@ -227,7 +247,11 @@ run's evidence shows, per kind, a 1 verdict and a refusal after the header check
 Until measured, no price exists and no schedule carries the keys. Caps: the Solidity path keeps 2,500,000 / 5,250,000; the
 precompile path keeps the same caps until a measurement on the SCaaS testnet (`FndsaVerifier.verify` through the
 precompile) sets lower ones with the margin policy of the ML-DSA caps (MD-11), each lowering passing FP-9's cap check. A
-cap change moves the PQZ debit bound's figures of MD-13 for a Falcon holder: stated, re-measured, old → new.
+cap change moves the PQZ debit bound's figures of MD-13 for a Falcon holder: stated, re-measured, old → new. A registry
+deployed before the measurement keeps the interim cap for good (its cap is immutable): it pays more gas headroom, never
+fails for it. Inside the registry a verifier call never starves (the registry holds the cap before the call); an outside
+caller that forwards too little gas gets `false` from the precompile path where the Solidity path reverts, which changes
+nothing for a valid signature given enough gas.
 
 **FP-11 (matrix and gas rows).** The matrix resolves each Falcon verifier by its named deploy field (never by position in
 the book), asserts its `KIND()` and `PRECOMPILE()` against the deploy JSON, and asks it on the path the deploy chose. An
@@ -284,7 +308,10 @@ generation is deployed) are fixed in this round; **until each fix lands with its
 - (d) **The verify-only differential, per key form.** The candidate's constructor rows and the differential use the
   entry point and wire layout the registry will use for the holder's key form: form 0 the raw key through `verify`, form
   1 `verifyCached` with the holder's authenticated part pointers, so the wrapper sends the expanded key the holder's
-  cache holds. A form-1 book entry is written only after the production cached path agrees on every row.
+  cache holds. A form-1 book entry is written only after the production cached path agrees on every row. The
+  `MldsaVerifyOnly` constructor takes the one candidate FP-16 (c) selected (not the list), with that form's designated
+  probe rows, and reverts if its probe fails; both init-code builders bind that single selection, so a creation before
+  activation reverts and leaves the CREATE2 address free.
 - (e) **The differential's reads.** The complete differential runs on each node of the list on its own, at one block
   hash; an answer counts only if every call returned valid ABI data and an exact verdict word (an RPC error or malformed
   data is no answer, never a `false`); `differential: ok` needs a strict majority of complete, equal answers
@@ -309,7 +336,20 @@ job of `ci.yml`. Every lockfile that resolves it (`pqz-ffi`'s and any consumer's
 `--locked`) is updated in the same commit. The archived-source build and the locked image build are exercised before the
 Merkle plan's Task 8, because Task 10 pins the four libraries built from Task 8's commit. The Falcon licence notice
 (the vendored `LICENSE`) ships with the native library and in the plugin image, beside the existing notices; a check
-reads the final image's files.
+reads the final image's files. `FnDsaKat`'s rows are compiled into the plugin, so the plugin's build stage, the Docker
+context's allow-list and the `FFI_REV` archive list carry `smartcontracts/vectors/fndsa/verify.json`.
+
+**FP-17 (where the mutants of vendored code run).** The `≤` → `<` mutant and the decoder mutants live in the vendored
+falcon-rs, which is git-ignored and may be a link shared by several work trees, so `mutant_guard.py`'s check against
+`HEAD` cannot see them. They run on a private, disposable copy of the pinned sources: the copy is checked against the
+pin before the mutation, the build points at the copy, and after the run the canonical `vendor/` tree is checked
+against its pin again. The canonical tree is never edited.
+
+**FP-18 (pins that move).** Each commit states old → new for every pin it moves: the CREATE2 addresses of the Falcon and
+ML-DSA verifiers (their constructors change, FP-6, FP-13 (g)), the registry and deploy-book addresses that follow
+them, the size baseline, the gas pins of the verify paths, the library pins (Task 10), `SELFTEST`-style digests of the
+start-up checks, and `chain-uids.json`'s new profile fields (FP-9), which the client tests that read that file follow
+in the same commit.
 
 ## 3. Security
 
@@ -358,7 +398,7 @@ reads the final image's files.
   an illegal status, the per-word term dropped, the KAT before the pin, the keep check skipped.
 - forge: the `wire` adapter on every `wire` row (short frames ⇒ 0 without slicing) and the predicate controls;
   `FndsaVerifier` on every `ua` and `typed` row with a test precompile at the candidate address (a test contract with
-  FP-2's interface over `Falcon.verify`): the probe passes and fails as specified, a wrong probe length ⇒ Solidity, the
+  FP-2's interface over `Falcon.verify`): the probe passes and fails as specified, a wrong probe length ⇒ the constructor reverts, the
   precompile path returns its word, a reverting or wrong-length answer ⇒ false. A non-zero candidate whose probe fails
   reverts (`FndsaVerifier` and `MldsaVerifier`) and the same CREATE2 address deploys after activation. Mutants: the
   probe's exactness, the fallback to Solidity on a failed probe, the fixed split skipped on the precompile path,
@@ -381,9 +421,10 @@ forces ("gate once, on the final core tree"): the Rust export, FP-7's generator 
 included)**, FP-8's target and FP-15's clean-build inputs change `ffi/src` and the files the gate reads, so they land in
 Part A, before its Task 8; the C# shell, the schedule keys, the keep, no-rise and genesis checks and `FnDsaKat` in
 Task 9; Task 11 prepares the calibration's Falcon inputs from FP-7's timed row ids and the two pass outputs, adding no
-row; FP-6, FP-9, FP-11, FP-13 and FP-16's contract and deploy side after Task 9 (FP-16's
-refusals first, its fixes after) (contract suites at the default set and the
-set-sensitive tests at the other three, AGENTS.md); the prices in the owner's run (Task 30, two Falcon passes); docs in
+row, and FP-13 (h)'s ML-DSA timed rows and all-zero check (the calibration's inputs, outside the gated core paths);
+FP-6, FP-9, FP-11, FP-13 and FP-16's contract and deploy side after Task 9 (FP-16's refusals first, then its fixes,
+FP-16 (a)'s Draft corpus among them as a vector file of the contract side), with contract suites at the default set and
+the set-sensitive tests at the other three (AGENTS.md); the prices in the owner's run (Task 30, two Falcon passes); docs in
 Task 14.
 
 Docs the build updates: [core-l1](2026-12-05-core-l1.md) §2 (a Falcon section beside ML-DSA) and §4;
@@ -396,7 +437,8 @@ commitment, the profile's fields); this directory's README (the row under L1 ver
 1. **EIP-8052.** Not followed. It is a draft (2025-10-17), Falcon-512 only, split into a hash-to-point call (input
    `m ‖ salt ‖ compressed s2`, output the 896-byte challenge) and a core call (input the signature, a 896-byte key form and
    the challenge, output 1 on success and no data otherwise; malformed input burns the supplied gas), with a strict `<`
-   bound. FP-2 keeps the reference semantics of `FnDsa.sol` and the ML-DSA precompiles' one-call, 32-byte-word shape.
+   bound; it also carries no header byte on the key or the signature and takes the public key in the NTT domain, so
+   neither FP-2's input nor its key bytes are its input. FP-2 keeps the reference semantics of `FnDsa.sol` and the ML-DSA precompiles' one-call, 32-byte-word shape.
    Support for a finalised EIP-8052 would be an adapter in `FndsaVerifier` over its two calls, after a fresh equivalence
    decision against its final text (the equality row included, which a strict `<` refuses).
 2. **Addresses** `0x…5caa0015` / `0x…5caa0016`: the next free ones in the plugin's range.
@@ -424,7 +466,7 @@ the owner's ruling to keep FP-13 in this round (§0 item 4) and its extension to
 generations and Draft candidates (C-7 → FP-13 (b)), `mldsa87Gas` continuity (P-6 → FP-13 (e)) and the deploy's reads
 (X-8 → FP-9, FP-13 (f)); the keep commitment as a candidate condition and the repricing check (A-9 → FP-4, FP-9); the
 start-up rows, order and digest (P-7 → FP-5); the three legal ABI statuses (P-8 → FP-3, FP-5); the per-row price check
-(A-10 → FP-10, FP-13 (g)); end-to-end norm-bound rows on a synthetic key (K-6 → FP-7); verify-only work assigned to its
+(A-10 → FP-10, FP-13 (h)); end-to-end norm-bound rows on a synthetic key (K-6 → FP-7); verify-only work assigned to its
 owners (C-8, wording → FP-14); the `pqz` CI job and the locked consumers (X-5 → FP-15); all timed rows before Task 8 (X-6,
 wording → FP-7, §5); the local e2e's test profile (X-7 → FP-9); the genesis guard (P-9 → FP-4); P3s: the licence notice
 (P-10 → FP-15), the forge `wire` adapter on short frames (X-9 → FP-7).
@@ -437,3 +479,16 @@ ML-DSA calibration rows for the empty context (P-13 → FP-13 (h)); the standalo
 the Draft corpus per edge class, size-bounded probes, the fold over ordered candidates, the verify-only differential
 per key form and its per-node complete reads, each path refused until fixed (C-9, C-12, C-11, C-10, X-11 → FP-16);
 P3: what is refused before a transaction and what before installation (X-12 → FP-9, §3).
+
+**Revision 4, the Fable round.** One Fable round over revision 3 (owner 2026-12-08), its P1 and P2 verified by Codex.
+Rejected by the verifier: P-2 (CTR-PQZ-0010's panic rule covers the `pqz_precompile` export, not this separate one;
+FP-3's three statuses stay) and P-3 (no measurement settles the per-word cost; FP-10's slope check and its referral to
+the owner stay). Applied: the existing testnet chain spec and the reset that brings the enforcing image (P-1 → FP-4);
+a handed-in `none` rechecked (C-2 → FP-9); only the local e2e supplies a profile (C-3, wording → FP-9); the verify-only
+wrapper's constructor reverts on a failed probe and binds the single selection (C-4 → FP-16 (d)); vendored mutants on a
+private copy (X-1 → FP-17); P3s: the genesis guard in the plugin (P-4), the pinned feature set (P-5), "activated" and
+the whole schedule list (P-6), §4's probe-length line (C-1), the pins that move (C-5 → FP-18), interim caps (C-6), the
+profile fields and their readers (C-7 → FP-18), the verify-only constructor rows (C-8 → FP-16 (d)), §5's placement of
+FP-13 (h) and FP-16 (a) (X-2), the vector file in the plugin build (X-3 → FP-15), §7's cross-reference (X-4), gas
+starvation on the two paths (A-1 → FP-10), the verification note (A-2), decoder bounds end to end (K-1 → FP-7), EIP-8052's
+layout (K-2 → §6).
