@@ -17,14 +17,16 @@ model is the ML-DSA spec [2026-11-15-mldsa-precompile-cache.md](2026-11-15-mldsa
 rules of [CTR-UA-0069](../../contracts/accounts.md#CTR-UA-0069): the same two-path rule, the same probe, the same output
 rule, the same start-up checks. Falcon is simpler: its Solidity verify already fits every EVM chain, so there is no cache.
 
-**Revision 10 (2026-12-09, owner ruling, §0 item 8).** The Falcon precompile's charge per message word is its own
-measured constant, 64, in place of the ML-DSA formula's 6 (FP-2), and FP-10's slope check is one fit over the rows of
-every pass, with the limit 64. Changed: §0 item 8, FP-2, FP-10, FP-13 (h), §3, §4, §5, §6 item 5 and §7. Not changed:
+**Revision 10 (2026-12-09, owner rulings, §0 items 8 and 9).** The Falcon precompile's charge per message word is its
+own measured constant, 64, in place of the ML-DSA formula's 6 (FP-2), and FP-10's slope check is one fit over the rows
+of every pass, with the limit 64. The price checker withholds the price of a kind whose checks fail and still prices
+the others, and the timed rows gain messages of 16 KiB and 64 KiB for the five kinds (FP-7, FP-10, FP-13 (h)).
+Changed: §0 items 8 and 9, FP-2, FP-7, FP-8, FP-10, FP-13 (h), §3, §4, §5, §6 item 5 and §7. Not changed:
 the on/off of the precompile (on a chain the optional schedule keys with the keep rule, FP-4; at deploy the
 `FNDSA_PRECOMPILE` flag, FP-9) and every ML-DSA price and formula. The change is SPECIFIED: the round's code is built
 against revision 9, and its plugin shell and price checker still carry 6 per word (§5). Revision 10 is not reviewed.
 
-## 0. Owner rulings this spec implements (2026-12-08; item 8 2026-12-09)
+## 0. Owner rulings this spec implements (2026-12-08; items 8 and 9 2026-12-09)
 
 1. The PQZ Nethermind plugin gains a Falcon verify precompile **in this round**, at the Merkle hash plan's Task 9
    ([2026-12-08-pqz-merkle-hash.md](../plans/2026-12-08-pqz-merkle-hash.md)). It does not wait for FIPS 206.
@@ -80,6 +82,17 @@ against revision 9, and its plugin shell and price checker still carry 6 per wor
      activation a higher charge per word would be a price rise (item 5).
    - Not changed: the on/off of the precompile, which stays the optional schedule keys with the keep rule on a chain
      (FP-4) and the `FNDSA_PRECOMPILE` flag at deploy (FP-9); and ML-DSA, whose formula keeps 6 per word (§6 item 5).
+9. **The price checker and the measured lengths** (owner 2026-12-09; FP-7, FP-10, FP-13 (h)).
+   - (a) **A refusal is per kind.** A kind whose checks fail (a slope above its limit, missing rows or a missing
+     class, a non-finite figure, a fit that cannot be made) gets no price and is reported to the owner with its
+     rows; every other kind still gets its price. Input that is wrong as a whole (fewer than two passes, passes that
+     hold different kinds, a file that cannot be read) still refuses everything.
+   - (b) **Long messages, not more passes.** The timed rows gain messages of 16 KiB and 64 KiB, for both Falcon
+     degrees and the three ML-DSA levels, in both timed classes, formed as the existing timed rows are, so the cost
+     per word is measured where the message hash dominates the noise of the p99. The slope fit takes every row of at
+     least 1 KiB, the long rows included. The minimum stays two passes.
+   - (c) ML-DSA keeps 6 per word, in its charge and as its slope's limit, until the owner decides on the long rows'
+     figures (§6 item 5).
 
 Not ruled, recorded as the controller's calls (the owner may override each): no SLH-DSA precompile (its Solidity verify
 is 0.79 M, hash-only, already on the SHA-256 precompile `0x02`); the layout of FP-2, not EIP-8052's (§6 item 1); the
@@ -275,11 +288,13 @@ id, names the entry point it exercises and its expected result:
   through a test harness, falcon-rs's norm check as the export calls it, both at the bound and bound + 1) stay as well.
 - **Timed rows**, generated with the rest before the Merkle plan's Task 8 and marked: per degree, valid signatures and
   late refusals at the message lengths of FP-10 (the empty message, 32 bytes, lengths on each side of a SHAKE256 rate
-  boundary for `40 + msg`, and longer ones up to 4 KiB), with signatures whose hash-to-point draws differ. FP-10 times
-  them by id; nothing is added to the file after Task 8.
+  boundary for `40 + msg`, 1 KiB, 2 KiB and 4 KiB, and 16 KiB and 64 KiB), with signatures whose hash-to-point
+  draws differ. FP-10 times them by id. The 16 KiB and 64 KiB rows are revision 10's (§0 item 9 (b)): per degree and
+  timed class one row at each, formed as the other timed rows are, `wire` rows that every reader replays. They are
+  the one addition to the file after Task 8, and the gate rule applies to it (§5).
 
 **FP-8 (fuzz).** A target in `pqz-core/fuzz` over the export: any input, no panic, a 0 or 1 verdict, the same verdict twice.
-Its maximum input length covers the longest full input (1,280 + 1,793 + a message, at least 4 KiB), and its corpus is
+Its maximum input length covers the longest full input of FP-7's rows (1,280 + 1,793 + a 64 KiB message), and its corpus is
 seeded with FP-7's rows, so the runner's default `-max_len=512` (below the 1,563-byte minimum full input) is not used. The
 run's evidence shows, per kind, a 1 verdict and a refusal after the header checks.
 
@@ -344,20 +359,26 @@ codegen): `MLDSA_PRECOMPILE`, as built, for the three ML-DSA kinds and `FNDSA_PR
 
 **FP-10 (prices and caps).** The two prices come from the calibration (the L0/L1 plan's Task 30, the owner's grant of
 2026-12-08 to run it), with the method the ML-DSA prices used (p99 against the `t_ecMul` reference), extended, over
-two or more passes. The checker is given every pass of the calibration, never a selection, and refuses fewer than two:
-- the rows timed are FP-7's timed rows, by id; every timed call checks the exact expected word (1 or 0), not only that the
-  call succeeded;
+two or more passes. The checker is given every pass of the calibration, never a selection. Its refusals are per
+kind (§0 item 9 (a)): a kind that fails a check below gets no price and is reported to the owner with its rows, and
+every other kind is priced; the table it writes holds the priced kinds only, and a consumer that asks it for a
+withheld kind is refused (`add-schedule.py`). Fewer than two passes, passes that hold different kinds and a file
+that cannot be read refuse the whole run, with nothing written:
+- the rows timed are FP-7's timed rows, by id, the 16 KiB and 64 KiB rows included (no length list or cap of the
+  calibration drops a row); every timed call checks the exact expected word (1 or 0), not only that the call
+  succeeded;
 - every row's p99 of every pass (as gas against the reference) is compared with FP-2's charge at that row's exact
   length, `base + 64 · ⌈msg / 32⌉`: the base price is the smallest base that covers every row of every pass, the
   maximum of `gas − 64 · words` over them, rounded up;
 - separately, the marginal cost: per degree and per row class (valid, late refusal), one least-squares slope of p99 gas
-  over message words, fitted on the rows of at least 1 KiB of all passes together, must not exceed 64 per word (the
-  interface accepts messages longer than the corpus). The fit is over all passes because one pass's slope is noise
-  (§0 item 8). A larger slope is a shortfall, reported to the owner with the rows before any price is written. The
-  checker's tests feed it a synthetic timing set that passes the base calculation and must fail the slope check, and
-  a set where one pass alone fits above 64 while the fit over all passes does not, which must give a price. Each
+  over message words, fitted on every row of at least 1 KiB (1 KiB to 64 KiB) of all passes together, must not exceed
+  64 per word (the interface accepts messages longer than the corpus). The fit is over all passes because one pass's
+  slope is noise (§0 item 8), and the long rows are there because at 2,048 words the message hash outweighs that
+  noise (§0 item 9 (b)). A larger slope is a shortfall: the kind gets no price and goes to the owner with its rows.
+  The checker's tests feed it a synthetic timing set that passes the base calculation and must fail the slope check,
+  and a set where one pass alone fits above 64 while the fit over all passes does not, which must give a price. Each
   fitted class (degree or level, row class) holds rows at two or more distinct qualifying word counts; a missing,
-  degenerate or non-finite fit refuses before any price is written (test: repeated lengths only ⇒ refused);
+  degenerate or non-finite fit withholds the kind's price (test: repeated lengths only ⇒ no price for that kind);
 - each Falcon pass has its own output file (a pass id in the name, never overwritten on the same day); the price
   per kind is written into every set's schedule;
 - a calibration pass, with or without arguments, writes only its run directory. `chain/engine-pqz.json` changes only
@@ -415,9 +436,11 @@ binding of a handed-in verifier, the script cap check) leaves the build (§5). T
 - (g) the constructor: `MldsaVerifier` with a non-zero candidate reverts when its probe fails (FP-6);
 - (h) the calibration: the ML-DSA timed rows are wire rows with their exact expected words **for the empty context the
   precompile uses** (the external vectors' validity flags hold for their own non-empty contexts and are not reused); per
-  level a genuine positive and a late refusal; every timed call checks the word; an all-zero backend fails the
-  calibration before any schedule is produced; FP-10's per-row and slope checks apply, with ML-DSA's own 6 per word
-  in the charge and as the slope's limit (not changed by revision 10; §6 item 5).
+  level a genuine positive and a late refusal, at the lengths of its generator and, from revision 10, at 16 KiB and
+  64 KiB (§0 item 9 (b)); every timed call checks the word; an all-zero backend fails the calibration before any
+  schedule is produced; FP-10's per-row and slope checks apply, with ML-DSA's own 6 per word in the charge and as
+  the slope's limit (§0 item 9 (c); §6 item 5), and per kind: an ML-DSA level's shortfall withholds that level's
+  figure and no other kind's.
 
 **FP-16 (ML-DSA, the Draft candidates and the verify-only carry: refused this round; owner 2026-12-08, §0 items 6 and 7
 (d)).** Two built paths of CTR-UA-0069 and CTR-UA-0064 that no chain uses today (no profile sets
@@ -547,11 +570,19 @@ in the same commit.
   refuses such a chain spec at start-up; `add-schedule.py` refuses a dropped key and a raised price; the provisional
   generator and its check with each optional key present and absent (FP-4); a calibration pass leaves a two-schedule
   `chain/engine-pqz.json` byte-identical (FP-10). The price checker (FP-10): the base over every pass, with the
-  costliest row in a third pass; a slope over all passes above the limit ⇒ refused with the rows and no price; one
-  pass alone above 64 under a passing fit over all passes ⇒ a price; a Falcon slope between 6 and 64 ⇒ a price, the
-  same slope on an ML-DSA level ⇒ refused; one pass ⇒ refused; passes holding different kinds or missing a class ⇒
-  refused. Mutants: the slope check skipped, the fit per pass, the base over the first two passes only, 6 for a
-  Falcon kind, 64 for an ML-DSA level. A check compares the SCaaS testnet profile's listed addresses and
+  costliest row in a third pass; a slope over all passes above the limit ⇒ no price for that kind, reported with its
+  rows; an ML-DSA shortfall leaves both Falcon prices written; a Falcon degree's shortfall writes no price for it
+  and writes the other kinds'; a missing class, a non-finite figure and repeated lengths only, each on one kind ⇒
+  that kind withheld, the others priced; `add-schedule.py` asked for a withheld kind ⇒ refused; one pass alone above
+  64 under a passing fit over all passes ⇒ a price; a Falcon slope between 6 and 64 ⇒ a price, the same slope on an
+  ML-DSA level ⇒ withheld; the 16 KiB and 64 KiB rows are in the fit (a set whose slope exceeds the limit only
+  through them ⇒ withheld); one pass, passes holding different kinds, an unreadable file ⇒ everything refused,
+  nothing written. Mutants: the slope check skipped, the fit per pass, the base over the first two passes only, 6
+  for a Falcon kind, 64 for an ML-DSA level, one kind's failure refusing the whole table, a failed kind priced, the
+  fit capped at 4 KiB. The timed rows (FP-7, FP-13 (h)): each generator's file holds, per kind and timed class, a
+  row at 16 KiB and one at 64 KiB with its expected word, and the file's check and every reader replay them; the
+  calibration's row loader times every timed row of both files (count and lengths asserted, a dropped long row
+  fails). A check compares the SCaaS testnet profile's listed addresses and
   first activation timestamps with its chain spec's schedules (an absent key included), so the sender and `DeployBase`
   cannot agree on a stale timestamp.
 - Deploy, `DeployBase` (the five kinds; the harness with a test precompile and its test profile): the wrapper present
@@ -583,7 +614,7 @@ Task 9; Task 11 prepares the calibration's Falcon inputs from FP-7's timed row i
 row, and FP-13 (h)'s ML-DSA timed rows and all-zero check (the calibration's inputs, outside the gated core paths);
 FP-6, FP-9, FP-11, FP-13 and FP-16 on the contract and deploy side after Task 9, with contract suites at the default set
 and the set-sensitive tests at the other three (AGENTS.md), their runs on a real node on the node image built with Task
-10's library pin, whose identity the results record; the prices in the owner's run (Task 30, two Falcon passes); docs in
+10's library pin, whose identity the results record; the prices in the owner's run (Task 30, two or more Falcon passes); docs in
 Task 14.
 
 Deploy files (§0 item 7): `src/ua/{FnDsa,MlDsa}.sol` (the constructors); `script/DeployBase.sol` (one per-kind function
@@ -610,8 +641,20 @@ prices enter" says; this directory's README (the row under L1 verification).
 - `pqz-core/nethermind/Nethermind.Pqz/FnDsaPrecompile.cs`: both degrees' data gas is FP-2's formula with Falcon's own
   constant. Today both call `MlDsa.Gas`, whose 6 stays ML-DSA's. Tests in `Nethermind.Pqz.Test/FnDsaTests.cs`.
 - `pqz-core/nethermind/pq_price.py`: the per-word figure is the kind's own (64 for a Falcon degree, 6 for an ML-DSA
-  level) in the base and as the slope's limit; one fit per kind and class over all passes; any number of passes from
-  two. Tests in `test_pq_price.py`. Its callers and usage text follow (`calibrate.sh`, the plugin README).
+  level) in the base and as the slope's limit; one fit per kind and class over all passes and every row of at least
+  1 KiB; any number of passes from two; a refusal per kind, the table holding the priced kinds only and the output
+  naming each withheld kind with its reason and rows (§0 item 9 (a)). Tests in `test_pq_price.py`. Its callers and
+  usage text follow (`calibrate.sh`, the plugin README); `chain/add-schedule.py` refuses a kind the table lacks.
+- The long rows (§0 item 9 (b)). Falcon: the generator `pqz-core/ffi/src/bin/fndsa-vectors.rs`, whose list of timed
+  lengths ends at 4,096 today, gains 16,384 and 65,536; `smartcontracts/vectors/fndsa/verify.json` is regenerated,
+  never edited; its check (`check.py`) and its readers (Rust, C#, forge) take the new rows, and FP-8's maximum
+  input length follows (`pqz-core/fuzz/run.sh`, 8,192 today). ML-DSA: `pqz-core/nethermind/mldsa_rows.mjs`, whose
+  length list also ends at 4,096, gains the same two, and `mldsa-rows.json` is regenerated. The calibration
+  (`Calibrate/PqVerify.cs`) takes the rows by their mark and carries no length list; the property is that none is
+  dropped. The start-up KAT's embedded rows (`FnDsaKat`) do not change.
+- The gate. The Falcon generator is under `ffi/src` and its file is read by the gate's steps, so this one addition
+  follows the gate rule (AGENTS.md, "Gate once, on the final core tree"): the affected steps before the merge, the
+  full gate as its post-check on the final tree. The export, the native library and its pin do not change.
 - Text: the plugin README's two Falcon rows; the Merkle hash plan's Task 9 formula and Task 11a checker steps.
 - No contract or deploy change: no Solidity file carries the per-word charge, and FP-6's `probeGas` and the caps
   come from the registry cap, not from the price. The native library and its pin do not change; the plugin assembly
@@ -636,9 +679,9 @@ prices enter" says; this directory's README (the row under L1 verification).
    price rise (§0 item 5). The passes of 2026-12-09 do not settle their slope: up to 4 KiB it is inside the noise of
    the p99. The fits over all 16 passes (rows of at least 1 KiB, unrounded) are, valid and late refusal: `mldsa44`
    2.2 and −15.7, `mldsa65` −47.9 and 104.2, `mldsa87` 88.0 and 124.3 gas per word. Under FP-10's check with the limit
-   6, three of these six fits are shortfalls, and the checker then writes no price, Falcon's included, from passes
-   that hold ML-DSA rows. Open: whether ML-DSA keeps 6 (a measurement with longer messages would settle the slope),
-   and how the Falcon prices are written while that is open.
+   6, three of these six fits are shortfalls. They no longer hold back the Falcon prices: a refusal is per kind (§0
+   item 9 (a)). Open: whether ML-DSA keeps 6. The 16 KiB and 64 KiB rows (§0 item 9 (b)) are the measurement that
+   decides it; until the owner rules on their figures, ML-DSA keeps 6 in its charge and as its slope's limit.
 
 ## 7. Revisions (2026-12-08; revision 10 2026-12-09)
 
@@ -782,4 +825,7 @@ revisions 1 to 9 took the ML-DSA formula's 6; FP-10's base is over every pass wi
 is one fit per degree and class over all passes with the limit 64, where revision 9 fitted each pass against 6;
 FP-13 (h) keeps 6 for ML-DSA; §3's denial-of-service entry, §4's price and checker tests and mutants and §5's files
 follow; §6 item 5 records ML-DSA's per-word charge as open. This overrides round 4's rejection of P-3 for Falcon: the
-measurement settled its per-word cost. No rule id is added.
+measurement settled its per-word cost. Then, by the owner's rulings of the same day on the two points this revision
+first left open (§0 item 9): the checker's refusals are per kind, so one kind's shortfall withholds that kind's
+price only (FP-10, FP-13 (h)); and the timed rows gain 16 KiB and 64 KiB messages for the five kinds, in place of a
+higher minimum of passes (FP-7, FP-8, FP-10, FP-13 (h), §4, §5). No rule id is added.
