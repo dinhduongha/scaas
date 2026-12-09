@@ -282,8 +282,7 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
    block-zero hash is not used) and a mutant (`dp-profile-any-genesis`); Task 9g applies the same rule in
    `script/pqz/e2e.py`.
 
-15. **Part C leaves this round** (owner 2026-12-09). Tasks 9c to 9g are layer L2 of the UA-kinds domain (the shared
-   base, ARCH-POS-0042): verifier constructors, `legacy/` moves, `DeployBase`, the
+15. **Part C leaves this round** (owner 2026-12-09). Tasks 9c to 9g are layer L2 of the UA kinds: verifier constructors, `legacy/` moves, `DeployBase`, the
    chain step, deploy sets, gas rows and the e2e runs. Bottom-up ([ARCH-POS-0022](../../review.md#ARCH-POS-0022)) builds
    them only after this plan's L0/L1 work, Task 9a's Falcon precompile included, is reviewed clean and merged. This
    round builds Tasks 8, 9, 9a, 9b, 10, 11, 11a, 12 and Task 14's L0/L1 docs, then stops (Task 13 waits for the owner's
@@ -293,9 +292,9 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
    Execution notes reads "after 12" for this round.
 
 16. **Group ends for the gates** (owner 2026-12-09, ARCH-POS-0043). Each task: red first, its own checks at the
-   default set (`n2304-kmax4096`), the build, format. Group 1 is Tasks 8, 9, 9a and 9b: their mutants run together
-   after 9b and before Task 10, whose full gate covers the four sets. Group 2 is Tasks 11, 11a and 12: their mutants run
-   after Task 12. A task's "Mutants" and "at the four sets" steps move to its group's end; their lists are unchanged.
+   default set (`n2304-kmax4096`), its mutants, the build, format. Group 1 is Tasks 8, 9, 9a and 9b, closed by Task 10's
+   full gate at the four sets. Group 2 is Tasks 11, 11a and 12. A task's "at the four sets" steps move to its group's
+   end.
 
 ## Resolved questions (owner 2026-12-08)
 
