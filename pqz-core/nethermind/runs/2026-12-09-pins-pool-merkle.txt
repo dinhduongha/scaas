@@ -1,0 +1,48 @@
+# The SelfTest library pins of the pool Merkle hash round (plan 2026-12-08-pqz-merkle-hash, Task 10 Steps 2 and 3). Branch
+# pqz-anonymity-build. The library is UNAUDITED. No image pushed; no testnet container, port or genesis touched. No
+# calibration, no timing run. Step 1 (the full pqz gate, pqz-gate.yml on the CI) is the owner's run and is not recorded
+# here; Step 4 records its table later.
+#
+# 1. Tree. The library's inputs (the archive ffi-hashes.sh builds from: LICENSE, pqz-core, smartcontracts/vectors/pqz,
+#    the pool vectors, scripts/vendor.sh, vendor/'s tracked notes, smartcontracts/vectors/fndsa/verify.json) are equal at
+#    Task 8's commit 3149b56d2 and at the head of this commit's parent (the commits between change the plugin, the chain
+#    scripts, CI and runs/ records only: git diff 3149b56d2 -- pqz-core/{ffi,pqzl,stmt,pqzh,params} smartcontracts/vectors
+#    scripts/vendor.sh vendor pqz-core/nethermind/Dockerfile LICENSE is empty).
+#    falcon-rs (fndsa-precompile FP-15): vendor.sh install + check core in both runs: falcon-rs-0.4.0 tree
+#    ce1881a943e0072ba67d67e697b23d5ee08daa40, falcon-rs-0.3.1 tree 315fb462132276c5cdf64dca2ee094f9652c5f85; the notes at
+#    3149b56d2: vendor/falcon-rs-0.4.0.VENDORED.md blob fa3b2974cab073b4f67d252677586e5473fa47a6,
+#    vendor/falcon-rs-0.3.1.VENDORED.md blob 1ad5207da16437eb65cd9ccf2834d87ff05304ae.
+#
+# 2. The four hashes: NC=1 OUT=<own dir> ffi-hashes.sh 3149b56d2, all four sets, no build cache for the rust and ffi
+#    stages, two runs (OUT bin/t10-run1, bin/t10-run2), each set's two libraries byte-identical (cmp) and equal to the
+#    printed value. The third column is the then-pinned value (pool L0+L1, runs/2026-12-07-pins-pool-l0-l1.txt), moved
+#    old -> new in SelfTest.cs here; NO and exit 1 are expected against the old pin.
+# ffi-hashes commit 3149b56d2ac5335a14a1e2d3804fc4da67c6dda0, no build cache for rust,ffi, 2026-12-09T01:21:38Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff | 073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2304-kmax4096 | 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43 | 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2560-kmax16384 | a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99 | ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2816-kmax65536 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | 41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+# ffi-hashes commit 3149b56d2ac5335a14a1e2d3804fc4da67c6dda0, no build cache for rust,ffi, 2026-12-09T01:26:37Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff | 073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2304-kmax4096 | 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43 | 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2560-kmax16384 | a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99 | ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2816-kmax65536 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | 41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+#    cmp bin/t10-run1/<set>/libpqz_ffi.so bin/t10-run2/<set>/libpqz_ffi.so: identical at n2048-kmax1024, n2304-kmax4096,
+#    n2560-kmax16384, n2816-kmax65536. SelfTest.ExpectedHash (OP_SELFTEST) does not move.
+#
+# 3. The plugin suite against each pinned library (run 1's, OUT of ffi-hashes.sh): run-tests.sh (SDK image 10.0.404,
+#    Ubuntu 26.04.1, OpenSSL 3.5.5) with PQZ_EXPECT_PINNED=1, PQZ_SET=<set>, PQZ_FFI_DIR = that library, PQZ_CORPUS =
+#    corpus.py at the set (corpus-pool.jsonl beside it, corpus.py --pool, where the set has a pool), PQZ_HOOKS_DIR =
+#    fault-hooks built at the set, all rebuilt at this tree, the work tree's SelfTest.cs holding the new values; unfiltered
+#    (Tasks 9a and 9b's FnDsa and schedule-rule tests and FnDsaKat at every set). Each run printed "sha256 loaded <the new
+#    pin>, <set> pinned <the same>":
+set | total | passed | skipped | failed | corpus through PqzPrecompile.Run
+n2048-kmax1024 | 128 | 126 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/37c45f 1
+n2304-kmax4096 | 128 | 128 | 0 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 859, negative/revert 4, selftest/d6c01f 1
+n2560-kmax16384 | 128 | 126 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/fb1424 1
+n2816-kmax65536 | 128 | 100 | 28 | 0 | fee0/1 4, flip/0 16, honest/1 24, negative/0 462, negative/revert 2, selftest/1e69e3 1
+# skipped: the two engine-pqz.json tests at the three other sets (the default set's file); at n2816-kmax65536 also the
+# "pqzh rejects" row of Startup_binds_the_library_to_the_plugin_ids (no PQZH) and the 25 pool and Merkle hash tests (no
+# pool at that set).
