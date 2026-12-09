@@ -1,0 +1,8 @@
+# merkle-9a mutants at commit 447715274 (name | outcome | test)
+fp-zero-word-on-fault | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_fault_status_is_node_fault' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fp-zero-word-on-illegal | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_illegal_status_refuses_at_startup_and_faults_at_run_time' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fp-per-word-dropped | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fp-kat-before-pin | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_wrong_library_pin_zero_falcon_calls' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fp-key-zero-accepted | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_key_not_positive_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fp-active-before-key | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_absent_before_activation' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
