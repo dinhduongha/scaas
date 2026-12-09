@@ -42,8 +42,9 @@ MI=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['max_in
     echo "fuzz/run.sh: no max_input in set.json of $PQZ_SET" >&2
     exit 2
 } # 8c2 re-review N1
-# fndsa (fndsa-precompile FP-8): 8,192 covers the selector byte and the longest full frame, 1,793 + 1,280 + 4,096 bytes
-case $T in precompile | offchain | pool_op* | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=8192 ;; *) ML=512 ;; esac
+# fndsa (fndsa-precompile FP-8, revision 10): 68,610 = the selector byte and the longest full frame, 1,280 + 1,793 +
+# 65,536 bytes (the long timed row)
+case $T in precompile | offchain | pool_op* | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=68610 ;; *) ML=512 ;; esac
 # memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 512 MiB; the C generic verifier's ARENA_BIG = 1 GiB is one
 # malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
 LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"
@@ -75,6 +76,14 @@ if [ "$T" = pool_op15 ]; then
             exit 1
         fi
     else echo "pool_op15_seed_digest: no pool at $PQZ_SET (no $SJ)" | tee -a "$LOG"; fi
+fi
+# fndsa (FP-8): a seed longer than -max_len would be truncated, its row never replayed whole: refused
+if [ "$T" = fndsa ]; then
+    big=$(find "$SEEDS" -type f -size +"$ML"c | head -1)
+    [ -z "$big" ] || {
+        echo "fuzz/run.sh fndsa: seed $(basename "$big") is $(wc -c <"$big") B, longer than -max_len=$ML" | tee -a "$LOG"
+        exit 1
+    }
 fi
 # a work corpus from other honest inputs holds valid proofs the oracle does not know (a false "wrong accept"): drop it
 H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
