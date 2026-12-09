@@ -1,0 +1,40 @@
+# public wraps Task A4 (plan 2026-12-04-public-wraps; PWR-0016, spec section 10 "Relay"): the address vector and the relay
+# rows. Gates per ARCH-POS-0043 (red, own tests, mutants, build, size gate); default set n2304-kmax4096. UNAUDITED.
+
+## the change
+- test/v2/PublicWrapsKat.t.sol (new): writes / checks smartcontracts/vectors/factory/public_wraps.json in the CREATE3
+  KAT's form (WRITE_PUBLIC_WRAPS_KAT=true writes, else the file must equal what the contracts give). `rows`: 12, the
+  factory constant 0x5caA...5CAa, an ERC-20 and the native coin (address(0)), both kinds under their two names and
+  numbers (wrap_kind 0 / 1, token_kind 3 / 5), d = 0, 2, 6 -> salt, address. `calls`: per (underlying, wrap_kind) the
+  bytes of abi.encodeCall(createPublicWraps, ...). `answer`: the six words of publicWraps after a partial creation on
+  the test's factory (`[z0, 0, z6, p0, p2, 0]`) with its six named places; `returned`: the three words of one
+  createPublicWraps call that created d = 0, stopped for gas at d = 2 and answered the d = 6 record (`[a0, 0, a6]`), with
+  its three named places. Each non-zero place is asserted equal to PWR-0004's formula on that factory.
+  test_formulaIsTheFactorys: the vector's formula equals predictAddress under the public creator id.
+- test/metatx/PublicWrapsRelay.t.sol (new): createPublicWraps as the inner call of the built RelayFeeRouter.relay (stub
+  release, NORMAL fee token, alice's own-key UARelayFee, open mode): a fee creates the three and pays once; the identical
+  replay and a new signature after completion revert with PublicWrapsComplete inside and move no fee; gas under the
+  reserve reverts with PublicWrapGasLow(R) inside, no fee, nothing created (the same signed relay then runs at ample
+  gas); a fee of 0 creates, nothing moves.
+
+## red
+test_publicWrapsKat against the missing file:
+[FAIL: vm.readFile: failed to open file ".../smartcontracts/vectors/factory/public_wraps.json": No such file or directory (os error 2)] test_publicWrapsKat()
+one row flipped by hand (rows[5].address 0xA5Fb...C813 -> ...C810), then the file restored from its copy:
+[FAIL: public_wraps.json is stale: WRITE_PUBLIC_WRAPS_KAT=true forge test --match-path test/v2/PublicWrapsKat.t.sol: ...] test_publicWrapsKat()
+The relay rows test A3's built entry, so they pass from the start; their ability to fail is the mutants below (M41's
+positive control: with the entry returning instead of PublicWrapsComplete, the new-signature relay after completion
+pays one fee; the identical replay is the nonce control).
+A fixture fix on the way (not a code red): the first fixture used a 2-decimals underlying for the d = 6 record, which
+the stub refuses, so the setup reverted PublicWrapsComplete (0xe8047a7c); the underlying is 18 decimals and kind 5's
+release answers d = 0, 2 only.
+
+## gates (default set n2304-kmax4096, work tree)
+test/v2/PublicWrapsKat.t.sol | 0 | 2 passed
+test/metatx/PublicWrapsRelay.t.sol | 0 | 5 passed
+forge build src | 0 | size gate 0 errors, 188 contracts; OpenFactory 34,044 / init 34,272 and OpenFactoryLib 9,048
+(unchanged: A4 touches no source)
+existing readers of smartcontracts/vectors/factory/ (A4 adds a file, changes none): ua-rs `cargo test --test factory`
+2 passed; clientkeys `node --test test/create3.test.js test/typed-ops.test.js` 41 tests, 40 pass, 0 fail. The readers of
+public_wraps.json itself are A5 (ua-rs and the bindings) and A6 (clientkeys), paused by the owner (2026-12-09).
+pins: none moved by A4.
