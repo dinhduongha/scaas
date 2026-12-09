@@ -73,7 +73,7 @@ Prerequisite 3.
    contribution of ours). No ceremony, operator step or contribution is waited for: the controller pins the 2^15
    sub-transcript as published and runs the key generator. What that step leaves: the key rows with `"srs":
    "release"`, `POOL_KEY_DIGESTS[0..18]` and the 19 release proof rows. Only Task 9 Step 7 (the key libraries under
-   `src/`) and Tasks 31–34 read them; every other task runs on the test-SRS harness under
+   `src/`), Tasks 31–34 and 36 read them; every other task runs on the test-SRS harness under
    `test/`, as ZAP-0009 allows.
 5. **L0 Task 16 is closed** by the owner's rulings of 2026-12-06 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s
    Changes, the last one [`zether-deposit-lego-planned`](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)): CP-PLONK
@@ -203,7 +203,7 @@ release checks over the whole.
 | `smartcontracts/evm/src/zether/pool/ZetherPoolLib.sol` | linked library: trees, derivations, Σ links and PoKs, the entry bodies, the views | 4–6, 10, 14–26 |
 | `smartcontracts/evm/src/zether/pool/ZetherPoolVerifier.sol`, `IZetherPoolVerifier.sol` | the pool verifier set: PLONK verify, the per-element checks, the support probe, `probeGas()`, the digests | 7, 8, 9, 11 |
 | `smartcontracts/evm/src/zether/pool/keys/ZetherPoolKeys*.sol` (generated) | the release key libraries | 9 |
-| `clients/zether-prover/pool/src/{keys.rs,bin/zether-pool-setup.rs,bin/zether-pool-vectors.rs}` | the Solidity key-library writer; the entry-bound rows | 9, 18–22 |
+| `clients/zether-prover/pool/src/{keys.rs,bin/zether-pool-setup.rs,bin/zether-pool-vectors.rs}` | the Solidity key-library writer; the entry-bound rows; their release form (Task 31 Step 0) | 9, 18–24, 31 |
 | `smartcontracts/evm/src/factory/{IFactoryToken,ChainEnvCode}.sol` | `ENV_ZETHER_POOL`, `MAX_DEPS = 5`. `ZetherPoolConfig` and the two pool fields are declared in `IFactoryToken.sol` by Part S (PQZ plan Task 3) and nowhere else | 13 |
 | `smartcontracts/evm/script/modules/{entries.json,gen_faces.py}`, the generated `*ZetherToken*.sol` and `src/regulated/*Zether*` faces and modules | the declared forwarders of kinds 2, 3, 10, 11 and their pool body modules `<Kind>O` (group `O`, id 13; added by Task 14) | 13–26 |
 | `scaas-node/src/typed.rs`, `clients/ua-rs/src/factory.rs`, `clients/clientkeys/src/factory.js`, `smartcontracts/vectors/factory/create3_kat.json`, `docs/node/job-api.md` | the env cap's copies (the `TokenConfig` encoding is Part S's) | 13 |
@@ -391,6 +391,11 @@ release checks over the whole.
     In text written from now on, "the on-chain run (`script/onchain/matrix.sh`)" names that run and "the full CI run
     (`ci-full`)" the CI one; "matrix" alone is not used for either. Files are not renamed and earlier tasks' wording
     is not rewritten.
+29. **Task 31 builds release-key proofs for every pool entry circuit** (owner 2026-12-09: "Task 31 builds release-key
+    proofs for every pool entry circuit (the on-chain run and later clients need them)"). Task 31 Step 0 gives every
+    entry generator of `zether-pool-vectors` a release form, `release <entry>`, over the transcript pinned by
+    `POOL_TRANSCRIPT_SHA256`, from fixture forms written from chain state: keys 18, 0, 4, 1, 8, 9, 2, 6, 16 and 17.
+    Task 31's three-entry e2e and Task 36's group use it; Task 36's open item 1 is closed.
 
 ---
 
@@ -1315,16 +1320,53 @@ rule and the auto-split are L3 and L4 (Appendix).
 
 ## Part G — release
 
-### Task 31: Deploy, link and the digest refusal (ZAP-0080)
+### Task 31: Deploy, link, the digest refusal (ZAP-0080) and the release-key entry proofs (controller call 29)
 
 **Files:** Modify `script/DeployBase.sol`, `script/KindModules.sol`, `script/ZetherE2E.s.sol`,
-`script/verify-blockscout.sh`, `test/helpers/Catalogue.sol`, `test/v2/LinkClosure.t.sol`; Test
-`test/zether/ZetherDeploy.t.sol`, `script/test_deploybook.py`
+`script/verify-blockscout.sh`, `test/helpers/Catalogue.sol`, `test/v2/LinkClosure.t.sol`,
+`clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (the release form of the entry generators, Step 0); Test
+`test/zether/ZetherDeploy.t.sol`, `script/test_deploybook.py`, the generator's own tests
 
 **Interfaces:** Consumes (L0 Task 17 Step 3): the release key rows and digests (Prerequisite 4: generated from the published EIP-4844
-transcript, no contribution of ours). Produces: the
+transcript, no contribution of ours); the entry generators of Tasks 18–24 and their fixture forms. Produces: the
 release of kinds 2, 3, 10 and 11 with `PoseidonBls`, `ZetherPoolLib`, the key libraries and the pool verifier set as
-the fifth env dependency; the new transfer verifier and `ZetherLib` release.
+the fifth env dependency; the new transfer verifier and `ZetherLib` release; **the path that proves pool entries
+under the release keys** (owner 2026-12-09, controller call 29), which Steps 2–4's e2e and Task 36's group use, and
+later clients.
+
+- [ ] **Step 0: the release-key entry proofs** (owner 2026-12-09). The entry generators of `zether-pool-vectors`
+  gain a release form in the crate's own style: the existing `release` subcommand, which takes the transcript, takes
+  an entry subcommand after it, `zether-pool-vectors release <entry> write|--check <transcript.json> <dir>`, with
+  `<entry>` one of the entry generators: `entries` (key 18, the hidden deposit), `withdraws` (0, 4), `links` (1),
+  `hiddens` (8, 9), `asps` (2), `excludes` (6, Task 24's association key), `ragequits` (16, 17) and
+  `exclude-ragequits` (17). These ten keys are every pool key an entry of this plan proves under; the release form
+  covers each generator table, not a chosen three. `release write|--check <transcript.json> [dir]` (the 19 fixed
+  rows of `proofs-release.json`) and every test-string form stay as they are. Required properties:
+  - **The release string only.** The transcript's sha256 equals `POOL_TRANSCRIPT_SHA256` and the keys made from it
+    equal `keys-release.json` and `keys::POOL_KEY_DIGESTS`, each refused by name before any proof (the checks
+    `release` makes today, one code path, not a copy); no release-form row is proved over `Powers::test_insecure`.
+  - **The same rows as the test form.** Each generator reads the same fixture form (`entries-fixture.json` with
+    `entries-transfer.json`, `withdraw-fixture.json`, `link-fixture.json`, `hidden-fixture.json`, `asp-fixture.json`,
+    Task 24's `exclude-fixture.json` and `exclude-ragequit-fixture.json`, `ragequit-fixture.json`), here written from
+    chain state by the e2e or the on-chain group into a directory made at run time (`mktemp -d`), never into
+    `smartcontracts/vectors/`, and writes its output file into that directory, each file and row marked `"srs":
+    "release"` and its comment naming the release keys. Each row's circuit is the one its table and fixture name;
+    each honest row is verified by the reference verifier under the release verifying key before it is written; a
+    forged row is refused as in the test form. One seed per call: the same fixture gives the same bytes (`--check`).
+  - **Nothing committed moves.** Every committed entry file's test-form `--check` stays green, byte for byte.
+  - **Tests, red first** (the generator's own tests, under `capped`; red: `release entries` is refused as usage):
+    a positive control per key (each of the ten: a row proved by the release form and verified under its release
+    verifying key); per key, the row proved under the test keys refused by the release verifying key and the
+    release-form row refused by the test verifying key; a transcript with one byte changed and a `keys-release.json`
+    with one key row changed each refused by name with no file written; an unknown entry subcommand after `release`
+    refused as usage; two runs over one fixture byte-identical. On the contract side: on Step 2–4's anvil release, a
+    test-key row of an entry Step 2–4 calls refused `BadProof` by `eth_call` beside the accepted release-form row;
+    the test-SRS harness (Task 6) refusing a release-form row (`BadProof`).
+  - **Mutants** (`ZPL2_TASK=31`): `rel-entries-test-string` (the release form proving over the test string) killed by
+    the positive controls; `rel-transcript-unpinned` (the transcript's sha256 not compared) killed by the changed
+    transcript; `rel-keys-unchecked` (`keys-release.json` not compared) killed by the changed key row;
+    `rel-first-key-only` (each row of a table proved under the table's first key) killed by the positive controls of
+    keys 4, 9 and 17.
 
 - [ ] **Step 1: tests:** the deploy refuses a key library whose digest is not the release's (`PoolKeyDigest`, a
   whole test-key set caught by the script's release pins); every library's `LinkClosure` pin, and each kind's O module in its release (deployed with the kind's other modules,
@@ -1339,16 +1381,22 @@ takes); the deploy's fit check
 - [ ] **Steps 2–4:** red, implement, green; the anvil deploy e2e (`cd scaas-node && ../scripts/capped cargo test
   --test e2e -- --ignored`) and `ZetherE2E.s.sol` extended with one hidden deposit, one withdraw and one ragequit on
   anvil (no `anvil` left running). The anvil release links the release key libraries (Prerequisite 4); the three
-  proofs are made in the run, in sequence, by the prover over the release proving keys from the token's statement
-  views (`vm.ffi`, the path `ZetherE2E.s.sol` uses for transfers today); the e2e reads the three records back from
-  state (Codex B-22). **The release these scripts make of kind 3 is a local test release** (anvil): the
-  public-wraps spec puts the hook in the first pool release of kinds 3 and 5, so its publication on a shared chain
+  proofs are made in the run, in sequence, by Step 0's path: the script writes each entry's fixture form from the
+  token's state and statement views into a directory made at run time, `zether-cli pool-entries prepare|prove`
+  (controller call 14) makes the hidden deposit's transfer proof, and `zether-pool-vectors release entries`,
+  `release withdraws` and `release ragequits` make the entry proofs (`vm.ffi`, the path `ZetherE2E.s.sol` uses for
+  transfers today); no second prover path. The e2e reads the three records back from state (Codex B-22). **The
+  release these scripts make of kind 3 is a local test release** (anvil): the public-wraps spec puts the hook in the first pool release of kinds 3 and 5, so its publication on a shared chain
   waits for the public-wraps plan's B3 (the spec's "Build when"); no step of this plan publishes a pool release of
   kind 3 to a shared chain.
-- [ ] **Step 5: Mutants:** `dep-skip-digest-pin`; `dep-skip-fit-check`.
-- [ ] **Step 6: Commit** `zether-pool L2 T31: deploy and link the pool release`.
+- [ ] **Step 5: Mutants** (`ZPL2_TASK=31`): `dep-skip-digest-pin`; `dep-skip-fit-check`; Step 0's four.
+- [ ] **Gates** (ARCH-POS-0043, per task): red first, its own tests (Step 0's, Step 1's and the e2e), its mutants,
+  the build (the crate under `capped`, `forge build`) and the size gate (G-size); the sweeps (G-kinds, the other
+  sets) run at the group's end.
+- [ ] **Step 6: Commit** `zether-pool L2 T31: release-key entry proofs` (Step 0) and `zether-pool L2 T31: deploy and
+  link the pool release`.
 
-**Closes:** ZAP-0080 (catalogue release, deploy scripts), ZAP-0009's deploy-side refusal.
+**Closes:** ZAP-0080 (catalogue release, deploy scripts), ZAP-0009's deploy-side refusal; Task 36's open item 1.
 
 ### Task 32: Gas rows (ZAP-0048, ZAP-0080's table)
 
@@ -1496,7 +1544,8 @@ prover, `zether-cli`, `forge build src script/onchain/ZetherPool.s.sol`; the see
 note: `coverage.py note --net local`, the summary rows).
 
 **Interfaces:** Consumes Task 31 (the release booked in `deployments/local-31337-testnet.json`, the release-key entry
-proofs, `ZetherE2E.s.sol`'s statement views read by `vm.ffi`); Tasks 17–24 and 26 (the entries and views; the
+proofs of its Step 0, `zether-pool-vectors release <entry>`, for every circuit the group calls, `ZetherE2E.s.sol`'s
+statement views read by `vm.ffi`); Tasks 17–24 and 26 (the entries and views; the
 fixture forms `entries-fixture.json`, `withdraw-fixture.json`, `link-fixture.json`, `hidden-fixture.json`,
 `asp-fixture.json`, `ragequit-fixture.json` and Task 24's, which the script writes from chain state into a temp dir
 made at run time, `mktemp -d`, never into `smartcontracts/vectors/`, for the same generators to read);
@@ -1573,16 +1622,11 @@ a shared chain before the public-wraps plan's B3 (Task 31), so that run lists ki
 reason.
 
 **Open items** (named here, not designed around):
-1. **A release-key proof bound to an entry exists only on Task 31's path.** At `d66c76380` every entry-bound
-   generator (`zether-pool-vectors entries`, `withdraws`, `links`, `hiddens`, `asps`, `ragequits`, and Task 24's)
-   proves over the insecure test string only (`Powers::test_insecure(…, SRS_SEED)`), and Task 31's release refuses
-   test keys (its digest pin). The one release-key path, `zether-pool-vectors release`, makes the 19 fixed rows of
-   `proofs-release.json` from `srs/eip4844-2p15.json`, bound to no entry. Task 31 Steps 2–4 prove one hidden deposit,
-   one withdraw and one ragequit "by the prover over the release proving keys", and name no binary or subcommand.
-   This group needs that path for every circuit it calls: 18 (deposit), the withdraw keys of `P`, `L`, `A` and `D`
-   (0, 1, 2, 8, 9 and Task 24's association key), the ragequit keys (16, and 17 for `D`). If Task 31 leaves it for its own three
-   circuits, this task stops at Step 3 for the others and reports: the owner decides where it is widened; no prover
-   is written here.
+1. **Closed (owner 2026-12-09, controller call 29): Task 31 builds the release-key entry proofs.** Every entry-bound
+   generator proved only over the insecure test string, and the one release-key path (`zether-pool-vectors release`,
+   the 19 fixed rows) was bound to no entry. Task 31 Step 0 adds `zether-pool-vectors release <entry>` for every key
+   this group calls: 18 (deposit), 0, 1, 2, 8, 9 and 6 (the withdraws of `P`, `L`, `A` and `D`), 16 and 17
+   (ragequit), with 4 beside them; this group's script writes the fixture forms from chain state and calls it.
 2. **One note owner.** The generators prove for the pool crate's test owner (`kat::withdraw_wit`'s `ask`, `nk`, `d`),
    so every note of the group is that owner's; proving for another owner's keys is L3's wallet. Enough for a test
    chain; recorded, not built.
@@ -1600,8 +1644,8 @@ reason.
   Task 12 has no work.
 - **Gate once on the final tree:** the full matrix runs at Task 34 only; each task runs the gates its Step 4 names
   ("Gate recipes"), its mutants and every pin it moves, in its own commit.
-- **L0 edits from this layer:** Tasks 9 and 18 extend the L0 crate's generators (`keys --solidity`, `entries`). They
-  touch no circuit, transcript or relation; each runs G-pool and `zether-pool-vectors --check`, and no existing L0
+- **L0 edits from this layer:** Tasks 9, 18 and 31 extend the L0 crate's generators (`keys --solidity`, `entries`,
+  `release <entry>`). They touch no circuit, transcript or relation; each runs G-pool and `zether-pool-vectors --check`, and no existing L0
   row moves.
 
 ## Chains and families
