@@ -39,87 +39,9 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// a stale deposit's whole call, measured; the depositor's Schnorr verify alone adds more (EIP-2537 MSMs)
     uint256 constant CHEAP = 200_000;
 
-    string entries;
-
-    struct Row {
-        Case c;
-        address t;
-        IZetherToken.ZetherMulti m;
-        bytes transferProof;
-        bytes32 leaf;
-        ZetherPoolTypes.ZetherPoolSigma sigma;
-        bytes depositProof;
-        ZetherPoolTypes.ZetherPoolDelivery delivery;
-        uint64 vub;
-        IUARegistry.UASig auth;
-        bytes32 label;
-        bytes32 digest;
-        bytes32 entryRef;
-    }
-
     function setUp() public {
         _scenario();
         entries = vm.readFile(_path(ENTRIES));
-    }
-
-    // ------------------------------------------------------------------ the rows
-
-    function _k(uint256 i, string memory f) internal pure returns (string memory) {
-        return string.concat(".rows[", vm.toString(i), "].", f);
-    }
-
-    function _u(uint256 i, string memory f) internal view returns (uint256) {
-        return uint256(vm.parseJsonBytes32(entries, _k(i, f)));
-    }
-
-    function _p(uint256 i, string memory f) internal view returns (IZetherToken.G1 memory) {
-        return _g1(vm.parseJsonBytes(entries, _k(i, f)));
-    }
-
-    /// Row `i` of `entries.json`, its token, label, leaf and digest asserted equal to this scenario's, signed by its depositor.
-    function _row(uint256 i) internal view returns (Row memory r) {
-        r.c = _case(i);
-        r.t = ptok[r.c.tokenIx];
-        assertEq(vm.parseJsonAddress(entries, _k(i, "token")), r.t, "the row's token is this scenario's");
-        r.m = _transferOf(
-            vm.parseJsonBytes(entries, _k(i, "statement")), vm.parseJsonBytes(entries, _k(i, "memo")), _compact(i)
-        );
-        r.transferProof = vm.parseJsonBytes(entries, _k(i, "transferProof"));
-        r.leaf = vm.parseJsonBytes32(entries, _k(i, "leaf"));
-        r.sigma.cCp = _p(i, "cCp");
-        r.sigma.a1 = _p(i, "sigma.a1");
-        r.sigma.a2 = _p(i, "sigma.a2");
-        (r.sigma.zV, r.sigma.zS, r.sigma.zR0, r.sigma.zR1) =
-        (_u(i, "sigma.zV"), _u(i, "sigma.zS"), _u(i, "sigma.zR0"), _u(i, "sigma.zR1"));
-        r.sigma.pok = ZetherPoolTypes.ZetherPoolOpeningPok(
-            _p(i, "sigma.pok.a"), _u(i, "sigma.pok.zV"), _u(i, "sigma.pok.zR0"), _u(i, "sigma.pok.zR1")
-        );
-        r.depositProof = vm.parseJsonBytes(entries, _k(i, "depositProof"));
-        r.delivery = _delivery(r.c.delivery);
-        r.vub = VUB;
-        bytes32 dep = ZetherTypes.UA.unwrap(r.c.from.ua);
-        r.label = _labelOf(r.t, dep, r.m.sendCounter);
-        assertEq(r.label, vm.parseJsonBytes32(entries, _k(i, "label")), "label");
-        assertEq(r.leaf, _leafOf(r.c.wv, r.label), "leaf");
-        (r.digest,) = _digests(r.t, dep, r.m, r.leaf, r.label, r.delivery);
-        assertEq(r.digest, vm.parseJsonBytes32(entries, _k(i, "D")), "the statement digest is the row's");
-        r.entryRef = _entryRefOf(r.t, dep, r.m.sendCounter);
-        assertEq(r.entryRef, vm.parseJsonBytes32(entries, _k(i, "entryRef")), "entryRef");
-        _sign(r);
-    }
-
-    /// The depositor's Schnorr over the signed digest of `r` as it stands (purpose `zether-pool`).
-    function _sign(Row memory r) internal view {
-        (bytes32 sep,) = _separator(r.t);
-        (, bytes32 sh) = _digests(r.t, ZetherTypes.UA.unwrap(r.c.from.ua), r.m, r.leaf, r.label, r.delivery);
-        bytes32 signed = th.depositHiddenSigned(sep, sh, r.transferProof, r.sigma, r.depositProof);
-        r.auth.signature =
-            ZetherKeys.schnorr(r.c.from.x, reg.uaMessage(_zkind(), ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed), bls);
-    }
-
-    function _send(Row memory r) internal returns (bytes32) {
-        return IZetherPool(r.t)
-            .mtxPoolDepositHidden(r.m, r.transferProof, r.leaf, r.sigma, r.depositProof, r.delivery, r.vub, r.auth);
     }
 
     function _expect(Row memory r, bytes memory err) internal {

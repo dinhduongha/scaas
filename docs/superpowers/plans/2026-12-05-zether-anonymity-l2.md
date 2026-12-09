@@ -325,8 +325,8 @@ release checks over the whole.
     non-SIGNING derived relayer reverts as `mtxUnshield`'s recipient would (`UANotRegistered`, `UAKindNotAccepted`).
 21. **Gates batched after Task 27** (owner 2026-12-09; changed by the owner the same day: mutants run per task again,
     the lists of Tasks 19 and 20 run before Task 21): per task, red first, its own tests, its mutants, build and size
-    gate; every forge directory, every gas pin and the other three sets run once after Task 27; the full matrix at Task 34
-    on CI.
+    gate; every forge directory, every gas pin and the other three sets run once, after Tasks 27 and 35 (the batch runs
+    after Tasks 27 and 35, owner 2026-12-09: Task 35 moves `ZetherLib`); the full matrix at Task 34 on CI.
 22. **The ragequit's rows, its hidden-source and excluded tests, and its leaf mutant** (2026-12-09, Task 20; controller
     call, the owner may override): `PoolRagequitFixture.t.sol` (`RAGEQUIT_FIXTURE=1`) writes `ragequit-fixture.json` over
     `PoolWithdrawBase`'s scenario (the same tokens and deposits), and `zether-pool-vectors ragequits` proves six rows under
@@ -450,6 +450,23 @@ release checks over the whole.
     leaf's insert). The split is its own commit before Task 27. In it, the earlier mutant lists follow the moved
     text into `ZetherPoolSpendLib` (the runner's `_follow`), and list 18's signature edit is anchored on the
     deposit's own call (the ragequit's, since Task 20, reads the same line).
+33. **The ledger invariant runs on the proved rows already made; the matrix on Tasks 19, 20 and 24's tokens** (2026-12-09,
+    Task 27; controller call, the owner may override). No new rows are proved for the handler. `PoolInvariant.t.sol`
+    holds two handlers. `PoolLedgerInvariantTest`, on `PoolHiddenBase`'s scenario (W0 … W2, H0 … H3), runs the withdraw
+    rows of Task 19 (both legs), the hidden rows of Task 22 and the ragequit rows of Task 20 in any order, plus fresh
+    public deposits (at most 8 per token, so the rows' roots stay in the window). Row 2's note is made a hidden source
+    in `setUp`, as `PoolRagequit.t.sol` does, so both ragequit sources run. `PoolHiddenDepositInvariantTest`, on Task
+    18's scenario, runs the hidden deposit rows; with a beneficiary, the inner fee leaves `acc` and `totalShielded`.
+    A row refused in the order drawn changes nothing. The handler's model is per token: `ap` (the accounts' shielded
+    units) and `live` (the notes). Each file has a fixed-order test that pins the accepted count of every kind, so a
+    loader that refuses everything cannot pass. `test_payoutAboveShieldPoolReverts` drains W0's `SHIELD_POOL` balance by
+    a slot write. `PoolRegulatedMatrix.t.sol`, on `PoolExcludeBase` with Task 20's rows, has these cells, each from a
+    snapshot:
+    - kind 10 (W2, with X for the exclusion): six states × five entries;
+    - kind 2: `pause` and `freeze` refused, every entry open;
+    - kind 10 without `FREEZE` (Y): `freeze` and the exclusion are `FeatureNotSet(5)`.
+    The hidden entries' `PAUSE` and admission cells stay in their own files' tests (Tasks 18 and 22). The invariants
+    run 16 × 24 (inline config, as `ZetherInvariant.t.sol`). Task 18's row helpers move into `PoolEntryBase`.
 
 ---
 
@@ -1327,7 +1344,7 @@ cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every othe
 
 ### Task 27: The ledger invariant and the regulated matrix (ZAP-0014, ZAP-0045 … ZAP-0047)
 
-**Files:** Test `test/zether/pool/PoolInvariant.t.sol`, `test/zether/pool/PoolRegulatedMatrix.t.sol`. **`test/zether/ZetherInvariant.t.sol` is not edited** (Codex B-19): its token has the pool off (controller call 12), its check is
+**Files:** Test `test/zether/pool/PoolInvariant.t.sol`, `test/zether/pool/PoolRegulatedMatrix.t.sol`; Task 18's row helpers into `harness/PoolEntryFixture.t.sol` (controller call 33). **`test/zether/ZetherInvariant.t.sol` is not edited** (Codex B-19): its token has the pool off (controller call 12), its check is
 a sum over its three users with no per-balance bound, and the sink keeps no aggregate account (ZAP-0005), so there is
 nothing to except.
 
