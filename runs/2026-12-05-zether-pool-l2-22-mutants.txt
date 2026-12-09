@@ -1,0 +1,8 @@
+# 22 mutants at commit 646c1bbf6 (name | outcome | test)
+wh-skip-credit-sigma | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_valueMismatch_BadCreditSigma'
+wh-key-from-calldata | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_recipientKeyFromRegistry'
+wh-copy-rule-optional-half | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_auditorCopyRules'
+wh-credit-record-not-stored | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_acceptedPerAuditorMode'
+wh-memo-not-stored | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_acceptedPerAuditorMode'
+wh-total-lowered-by-credit | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_acceptedPerAuditorMode'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
