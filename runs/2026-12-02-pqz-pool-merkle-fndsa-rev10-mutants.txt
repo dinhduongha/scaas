@@ -1,0 +1,18 @@
+# merkle-fndsa-rev10 mutants at commit b8f3e1ae6 (name | outcome | test)
+fp-word-6 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fp-per-word-dropped-1024 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pc-base-two-passes | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-long-left-out | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-falcon-6 | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-pass-count-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-kind-set-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-pass-id-missing-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-pass-id-twice-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-long-row-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-non-finite-priced | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-one-kind-refuses-all | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+as-withheld-kind-taken | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+fv-no-long-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
+fv-longer-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
+fz-max-len-8192 | killed | PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1 rev10-mutant
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
