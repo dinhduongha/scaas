@@ -197,3 +197,15 @@ against the port gives byte-identical verdict lists over the 2,044 n2304-kmax409
 valid, 83 invalid; the pool and PQZH calibration corpora: 976 + 947 rows; in all 101 valid, 735 invalid, 1,208
 refused at decoding). Mutants: `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`, 13 killed, 1 equivalent (the
 partial-round mix, as above).
+
+Native A/B of the port (2026-12-10, host quiet by the controller's word, load average 2.94 at the start and 2.45 at the
+end): whole `pool::rel::try_verify` of the op 9 rows, a harness built once against b95488424 and once against
+28e49633f (pqzh-ligero unchanged in af5a9dfe2), 200 calls after 3 warm-up calls per run, three interleaved rounds,
+milliseconds. These are native ratios, not a calibration; no pin moves.
+
+| row | base p50 | port p50 | base p99 | port p99 | p50 | p99 |
+|---|---|---|---|---|---|---|
+| op 9 `mds` | 22.22 / 22.30 / 22.69 | 16.38 / 16.40 / 16.32 | 25.21 / 25.10 / 25.35 | 17.69 / 18.22 / 17.94 | −27 % | −29 % |
+| op 9 `p2` | 27.23 / 27.34 / 27.22 | 19.77 / 19.83 / 19.87 | 29.11 / 29.51 / 30.10 | 21.63 / 21.53 / 22.10 | −27 % | −26 % |
+
+The port gives the P1b + P2 prototype's −27 % (section 5).
