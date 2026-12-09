@@ -19,47 +19,147 @@ use crate::ligero::Circuit;
 use crate::ring::{Poly, D};
 use crate::{try_vec, Oom, Wipe};
 
-/// a linear form `sum c_i x_slot_i + k` with its value under the witness
-#[derive(Clone, Debug)]
-pub struct V {
-    pub t: Vec<(usize, Fq)>,
-    pub k: Fq,
-    pub v: Fq,
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for crate::fq::Fq {}
+    impl Sealed for super::NoVal {}
 }
 
-impl V {
-    pub fn konst(c: Fq) -> V {
+/// The value a builder keeps per slot and per linear form (owner 2026-12-09, research P1b,
+/// docs/research/2026-12-09-pqzh-p2-verify-profile.md): `Fq` in every build that carries a witness (the prover's, the
+/// reference build, the circuit cache's factored build), [`NoVal`] in the verifier's constants-only pass ([`Pass`]).
+/// The verifier reads no value of that pass, so the pass has none: its builder stores no witness row and its forms
+/// carry a [`NoVal`], which holds nothing and converts to nothing. No method here returns an `Fq` from a value (a
+/// closure given to [`Val::map`] or [`Val::derive`] never runs on a [`NoVal`]), so verifier code that tries to read a
+/// value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
+pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {
+    /// the verifier's constants-only pass: no slot's form carries a term or a value
+    const PASS: bool;
+    /// the witness rows (`m x l` values), or only their count
+    type Rows: Default;
+    /// the value `f` computes from this one (the prover's witness arithmetic)
+    fn map(self, f: impl FnOnce(Fq) -> Fq) -> Self;
+    /// the value `f` computes from this one and `o`
+    fn map2(self, o: Self, f: impl FnOnce(Fq, Fq) -> Fq) -> Self;
+    /// the `M` values `f` computes from `xs`
+    fn derive<const M: usize>(xs: &[Self], f: impl FnOnce(&[Fq]) -> [Fq; M]) -> [Self; M];
+    /// one more row of `ell` columns
+    fn push_row(rows: &mut Self::Rows, ell: usize);
+    /// the number of rows
+    fn nrows(rows: &Self::Rows) -> usize;
+    /// row `r`, column `c` holds `v`
+    fn set(rows: &mut Self::Rows, r: usize, c: usize, v: Self);
+    /// review P-C: the rows cleared
+    fn wipe_rows(rows: &mut Self::Rows);
+    /// review P-C: this value cleared
+    fn wipe_val(&mut self);
+}
+
+impl Val for Fq {
+    const PASS: bool = false;
+    type Rows = Vec<Vec<Fq>>;
+    fn map(self, f: impl FnOnce(Fq) -> Fq) -> Fq {
+        f(self)
+    }
+    fn map2(self, o: Fq, f: impl FnOnce(Fq, Fq) -> Fq) -> Fq {
+        f(self, o)
+    }
+    fn derive<const M: usize>(xs: &[Fq], f: impl FnOnce(&[Fq]) -> [Fq; M]) -> [Fq; M] {
+        f(xs)
+    }
+    fn push_row(rows: &mut Vec<Vec<Fq>>, ell: usize) {
+        rows.push(vec![Fq::ZERO; ell]);
+    }
+    fn nrows(rows: &Vec<Vec<Fq>>) -> usize {
+        rows.len()
+    }
+    fn set(rows: &mut Vec<Vec<Fq>>, r: usize, c: usize, v: Fq) {
+        rows[r][c] = v;
+    }
+    fn wipe_rows(rows: &mut Vec<Vec<Fq>>) {
+        rows.wipe();
+    }
+    fn wipe_val(&mut self) {
+        self.wipe();
+    }
+}
+
+/// No value: what a slot of the verifier's constants-only pass holds ([`Val`]). It carries no data and yields no
+/// `Fq`; every value computed from it is again `NoVal` and the closure that would compute it never runs
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NoVal;
+
+impl From<Fq> for NoVal {
+    fn from(_: Fq) -> NoVal {
+        NoVal
+    }
+}
+
+impl Val for NoVal {
+    const PASS: bool = true;
+    /// the row count only
+    type Rows = usize;
+    fn map(self, _: impl FnOnce(Fq) -> Fq) -> NoVal {
+        NoVal
+    }
+    fn map2(self, _: NoVal, _: impl FnOnce(Fq, Fq) -> Fq) -> NoVal {
+        NoVal
+    }
+    fn derive<const M: usize>(_: &[NoVal], _: impl FnOnce(&[Fq]) -> [Fq; M]) -> [NoVal; M] {
+        [NoVal; M]
+    }
+    fn push_row(rows: &mut usize, _: usize) {
+        *rows += 1;
+    }
+    fn nrows(rows: &usize) -> usize {
+        *rows
+    }
+    fn set(_: &mut usize, _: usize, _: usize, _: NoVal) {}
+    fn wipe_rows(_: &mut usize) {}
+    fn wipe_val(&mut self) {}
+}
+
+/// a linear form `sum c_i x_slot_i + k` with its value under the witness ([`Val`]: none in the verifier's pass)
+#[derive(Clone, Debug)]
+pub struct V<X: Val = Fq> {
+    pub t: Vec<(usize, Fq)>,
+    pub k: Fq,
+    pub v: X,
+}
+
+impl<X: Val> V<X> {
+    pub fn konst(c: Fq) -> V<X> {
         V {
             t: vec![],
             k: c,
-            v: c,
+            v: X::from(c),
         }
     }
-    fn slot(s: usize, v: Fq) -> V {
+    fn slot(s: usize, v: X) -> V<X> {
         V {
             t: vec![(s, Fq::ONE)],
             k: Fq::ZERO,
             v,
         }
     }
-    pub fn add(&self, o: &V) -> V {
+    pub fn add(&self, o: &V<X>) -> V<X> {
         self.lin(Fq::ONE, o, Fq::ONE)
     }
-    pub fn sub(&self, o: &V) -> V {
+    pub fn sub(&self, o: &V<X>) -> V<X> {
         self.lin(Fq::ONE, o, -Fq::ONE)
     }
-    pub fn addc(&self, c: Fq) -> V {
+    pub fn addc(&self, c: Fq) -> V<X> {
         V {
             t: self.t.clone(),
             k: self.k + c,
-            v: self.v + c,
+            v: self.v.map(|v| v + c),
         }
     }
-    pub fn scale(&self, c: Fq) -> V {
+    pub fn scale(&self, c: Fq) -> V<X> {
         V::konst(Fq::ZERO).lin(Fq::ZERO, self, c)
     }
     /// `a self + b o`, terms merged by slot
-    pub fn lin(&self, a: Fq, o: &V, b: Fq) -> V {
+    pub fn lin(&self, a: Fq, o: &V<X>, b: Fq) -> V<X> {
         let mut t: Vec<(usize, Fq)> = Vec::with_capacity(self.t.len() + o.t.len());
         let (mut i, mut j) = (0, 0);
         while i < self.t.len() || j < o.t.len() {
@@ -83,18 +183,18 @@ impl V {
         V {
             t,
             k: a * self.k + b * o.k,
-            v: a * self.v + b * o.v,
+            v: self.v.map2(o.v, |x, y| a * x + b * y),
         }
     }
 }
 
-impl Wipe for V {
+impl<X: Val> Wipe for V<X> {
     fn wipe(&mut self) {
-        self.v.wipe();
+        self.v.wipe_val();
     }
 }
 
-pub fn sum(vs: &[V]) -> V {
+pub fn sum<X: Val>(vs: &[V<X>]) -> V<X> {
     vs.iter().fold(V::konst(Fq::ZERO), |a, x| a.add(x))
 }
 
@@ -119,11 +219,11 @@ impl G {
 
 /// one ring-row block: `out_(i, k) = sum_j (mat(i, j) x_j)_k` (negacyclic, `x_j` 64 linear forms) `+ extra_(i, k) =
 /// rhs_(i, k)`, for `i < mat.len()`, `k < kk`
-pub struct Ring {
+pub struct Ring<X: Val = Fq> {
     pub mat: Vec<Vec<Poly>>,
     pub kk: usize,
-    pub x: Vec<V>,
-    pub extra: Vec<V>,
+    pub x: Vec<V<X>>,
+    pub extra: Vec<V<X>>,
     pub rhs: Vec<Fq>,
 }
 
@@ -183,23 +283,21 @@ impl Big {
 /// the panic of the honest builder on a value outside its range (a cheat prover sets `B::honest` false)
 pub const RANGE_OVERFLOW: &str = "RangeOverflow";
 
-pub struct B {
+/// The constraint builder over values `X` ([`Val`]): `B` (`B<Fq>`) carries the witness (the prover, the reference
+/// build, the circuit cache's factored build); [`Pass`] (`B<NoVal>`) is the verifier's constants-only pass over a
+/// cached circuit, with no witness row and no value at all
+pub struct B<X: Val = Fq> {
     pub ell: usize,
-    vals: Vec<Vec<Fq>>,
+    vals: X::Rows,
     open: Vec<(G, usize, usize)>,
     pub triples: Vec<(usize, usize, usize)>,
     pub lin: Vec<(Vec<(usize, Fq)>, Fq)>,
-    pub rings: Vec<Ring>,
+    pub rings: Vec<Ring<X>>,
     pub bigs: Vec<Big>,
     pub layout: Layout,
     /// false only for a test-hooks cheat witness: a range takes an out-of-range value (its bits wrap, the constraint
     /// fails) instead of panicking
     pub honest: bool,
-    /// the verifier's per-call pass over a cached circuit (the pool circuit cache, 2026-12-07): every slot's form carries no term, so
-    /// the forms carry their constants and values only; the constraints' right-hand sides, the ring rows' matrices and
-    /// constants, the triples and the big groups come out as a full build's, the terms come from the variant's
-    /// [`CachedCircuit`]
-    pub consts: bool,
     /// the pool circuit cache's factored build (`circuit_cache::build_shape`, owner 2026-12-07): [`B::name`] gives a
     /// form of two or more terms a virtual slot `VIRT + x` whose terms are `virt[x]`, so every constraint that uses it
     /// carries one term instead of the whole form; the verifier's combination weighs the virtual slot once and then
@@ -208,16 +306,124 @@ pub struct B {
     pub virt: Vec<Vec<(usize, Fq)>>,
 }
 
+// test only: the pass's permutation by the generic path (the reference of the values-free pass's differential,
+// `pool::rel::pass_tests`); never in a library build
+#[cfg(test)]
+thread_local! {
+    pub(crate) static GENERIC_PERM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn generic_perm() -> bool {
+    GENERIC_PERM.with(std::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+const fn generic_perm() -> bool {
+    false
+}
+
 /// the first virtual slot of a factored build ([`B::factor`]): above every real slot (`m l` is below 2^18 at every
 /// set; [`CachedCircuit::new`] refuses a build that reaches it), so a form's virtual terms sort after its real ones;
 /// [`CachedCircuit::new`] moves them to `m l + x`. 2^30: a wasm32 `usize` holds it (it was 2^48, which does not
 /// compile there)
 pub const VIRT: usize = 1 << 30;
 
+/// The verifier's per-call constants-only pass over a cached circuit (the pool circuit cache, 2026-12-07; owner
+/// 2026-12-09, research P1b): no slot's form carries a term, so a form is its constant; the constraints' right-hand
+/// sides, the ring rows' matrices and constants, the rows, the triples and the big groups come out as a full build's,
+/// the terms come from the variant's [`CachedCircuit`]. It keeps no value ([`NoVal`]): no witness row, no form value.
+/// The guarantee is the compiler's: verifier code that reads a value from the pass does not compile,
+/// ```compile_fail,E0308
+/// fn read(b: &pqzh_ligero::pool::cs::Pass) -> pqzh_ligero::fq::Fq {
+///     b.rings[0].x[0].v
+/// }
+/// ```
+/// ```compile_fail,E0599
+/// fn rows(b: &pqzh_ligero::pool::cs::Pass) -> usize {
+///     b.rows().len()
+/// }
+/// ```
+/// while the same reads compile on a builder that carries the witness (the control):
+/// ```
+/// fn read(b: &pqzh_ligero::pool::cs::B) -> (pqzh_ligero::fq::Fq, usize) {
+///     (b.rings[0].x[0].v, b.rows().len())
+/// }
+/// ```
+pub type Pass = B<NoVal>;
+
+/// test only: a builder's state without its values, for the values-free pass's differential (`pool::rel::pass_tests`):
+/// the row count, the open columns, the triples, every linear constraint, every ring block (matrices, `kk`, right-hand
+/// sides, each form's constant), the big groups, the virtual slots; with `terms` every form's terms too
+#[cfg(test)]
+#[derive(PartialEq, Debug)]
+pub(crate) struct Shape {
+    m: usize,
+    open: Vec<(G, usize, usize)>,
+    triples: Vec<(usize, usize, usize)>,
+    lin: Vec<FormShape>,
+    rings: Vec<RingShape>,
+    bigs: Vec<BigShape>,
+    virt: Vec<Vec<(usize, Fq)>>,
+    flags: (usize, Layout, bool, bool),
+}
+
+#[cfg(test)]
+type FormShape = (Option<Vec<(usize, Fq)>>, Fq);
+
+#[cfg(test)]
+type BigShape = (usize, usize, usize, usize, i64, i64, usize, Vec<usize>);
+
+#[cfg(test)]
+type RingShape = (
+    Vec<Vec<Poly>>,
+    usize,
+    Vec<Fq>,
+    Vec<FormShape>,
+    Vec<FormShape>,
+);
+
+#[cfg(test)]
+impl<X: Val> B<X> {
+    pub(crate) fn shape(&self, terms: bool) -> Shape {
+        let t = |x: &[(usize, Fq)]| terms.then(|| x.to_vec());
+        let f = |v: &[V<X>]| v.iter().map(|x| (t(&x.t), x.k)).collect::<Vec<_>>();
+        Shape {
+            m: self.m(),
+            open: self.open.clone(),
+            triples: self.triples.clone(),
+            lin: self.lin.iter().map(|(x, r)| (t(x), *r)).collect(),
+            rings: self
+                .rings
+                .iter()
+                .map(|r| (r.mat.clone(), r.kk, r.rhs.clone(), f(&r.x), f(&r.extra)))
+                .collect(),
+            bigs: self
+                .bigs
+                .iter()
+                .map(|g| {
+                    (
+                        g.base,
+                        g.n,
+                        g.nr,
+                        g.bits,
+                        g.off,
+                        g.b2,
+                        g.slack,
+                        g.rest.clone(),
+                    )
+                })
+                .collect(),
+            virt: self.virt.clone(),
+            flags: (self.ell, self.layout, self.honest, self.factor),
+        }
+    }
+}
+
 /// review P-C: the witness rows and the ring forms' values are cleared on every exit (`lib.rs` `Wipe`)
-impl Wipe for B {
+impl<X: Val> Wipe for B<X> {
     fn wipe(&mut self) {
-        self.vals.wipe();
+        X::wipe_rows(&mut self.vals);
         for r in &mut self.rings {
             r.x.wipe();
             r.extra.wipe();
@@ -225,17 +431,35 @@ impl Wipe for B {
     }
 }
 
-impl Drop for B {
+impl<X: Val> Drop for B<X> {
     fn drop(&mut self) {
         self.wipe();
     }
 }
 
 impl B {
+    /// a builder that carries the witness
     pub fn new(ell: usize, layout: Layout) -> B {
+        B::init(ell, layout)
+    }
+    /// the witness rows (`m x l`)
+    pub fn rows(&self) -> &[Vec<Fq>] {
+        &self.vals
+    }
+}
+
+impl Pass {
+    /// the verifier's constants-only pass
+    pub fn pass(ell: usize, layout: Layout) -> Pass {
+        B::init(ell, layout)
+    }
+}
+
+impl<X: Val> B<X> {
+    pub(crate) fn init(ell: usize, layout: Layout) -> B<X> {
         B {
             ell,
-            vals: vec![],
+            vals: X::Rows::default(),
             open: vec![],
             triples: vec![],
             lin: vec![],
@@ -243,17 +467,12 @@ impl B {
             bigs: vec![],
             layout,
             honest: true,
-            consts: false,
             factor: false,
             virt: vec![],
         }
     }
     pub fn m(&self) -> usize {
-        self.vals.len()
-    }
-    /// the witness rows (`m x l`)
-    pub fn rows(&self) -> &[Vec<Fq>] {
-        &self.vals
+        X::nrows(&self.vals)
     }
     /// a fresh column of group `g`: its rows' base and the column
     fn col(&mut self, g: G) -> (usize, usize) {
@@ -261,9 +480,9 @@ impl B {
             e.2 += 1;
             return (e.1, e.2 - 1);
         }
-        let base = self.vals.len();
+        let base = self.m();
         for _ in 0..g.rows() {
-            self.vals.push(vec![Fq::ZERO; self.ell]);
+            X::push_row(&mut self.vals, self.ell);
         }
         match g {
             G::Free => {}
@@ -278,13 +497,13 @@ impl B {
         self.open.push((g, base, 1));
         (base, 0)
     }
-    fn put(&mut self, row: usize, c: usize, v: Fq) -> usize {
-        self.vals[row][c] = v;
+    fn put(&mut self, row: usize, c: usize, v: X) -> usize {
+        X::set(&mut self.vals, row, c, v);
         row * self.ell + c
     }
-    /// slot `s`'s form: its term, none in a constants-only pass ([`B::consts`])
-    fn sv(&self, s: usize, v: Fq) -> V {
-        if self.consts {
+    /// slot `s`'s form: its term, none in the constants-only pass ([`Pass`])
+    fn sv(&self, s: usize, v: X) -> V<X> {
+        if X::PASS {
             V {
                 t: vec![],
                 k: Fq::ZERO,
@@ -294,27 +513,28 @@ impl B {
             V::slot(s, v)
         }
     }
-    pub fn free(&mut self, v: Fq) -> V {
-        self.free_at(v).0
+    pub fn free(&mut self, v: impl Into<X>) -> V<X> {
+        self.free_at(v.into()).0
     }
     /// [`B::free`] and its slot
-    fn free_at(&mut self, v: Fq) -> (V, usize) {
+    fn free_at(&mut self, v: X) -> (V<X>, usize) {
         let (r, c) = self.col(G::Free);
         let s = self.put(r, c, v);
         (self.sv(s, v), s)
     }
-    pub fn frees(&mut self, v: &[Fq]) -> Vec<V> {
+    pub fn frees(&mut self, v: &[Fq]) -> Vec<V<X>> {
         v.iter().map(|&x| self.free(x)).collect()
     }
     /// a slot under `x x = x` (boolean)
-    pub fn bit(&mut self, v: Fq) -> V {
+    pub fn bit(&mut self, v: impl Into<X>) -> V<X> {
+        let v = v.into();
         let (r, c) = self.col(G::Bit);
         let s = self.put(r, c, v);
         self.sv(s, v)
     }
     /// `v` itself, or in a factored build ([`B::factor`]) a form of one virtual slot holding `v`'s terms (its constant
     /// and value kept): the same constraints once each virtual slot is expanded, so the same combination
-    pub fn name(&mut self, v: &V) -> V {
+    pub fn name(&mut self, v: &V<X>) -> V<X> {
         if !self.factor || v.t.len() < 2 {
             return v.clone();
         }
@@ -326,16 +546,16 @@ impl B {
         }
     }
     /// `a = b` as linear forms
-    pub fn eq(&mut self, a: &V, b: &V) {
+    pub fn eq(&mut self, a: &V<X>, b: &V<X>) {
         let d = a.sub(b);
         self.lin.push((d.t, -d.k));
     }
     /// `a = c` (a public constant)
-    pub fn eq_pub(&mut self, a: &V, c: Fq) {
+    pub fn eq_pub(&mut self, a: &V<X>, c: Fq) {
         self.lin.push((a.t.clone(), c - a.k));
     }
     /// `x y` as a new slot (`x`, `y` copied into the Mul column)
-    pub fn mul(&mut self, x: &V, y: &V) -> V {
+    pub fn mul(&mut self, x: &V<X>, y: &V<X>) -> V<X> {
         let (r, c) = self.col(G::Mul);
         let s = self.put(r, c, x.v);
         let sx = self.sv(s, x.v);
@@ -343,47 +563,50 @@ impl B {
         let sy = self.sv(s, y.v);
         self.eq(&sx, x);
         self.eq(&sy, y);
-        let z = x.v * y.v;
+        let z = x.v.map2(y.v, |x, y| x * y);
         let s = self.put(r + 2, c, z);
         self.sv(s, z)
     }
     /// `x^3` as a new slot
-    pub fn cube(&mut self, x: &V) -> V {
+    pub fn cube(&mut self, x: &V<X>) -> V<X> {
         let (r, c) = self.col(G::Cube);
         let s = self.put(r, c, x.v);
         let a = self.sv(s, x.v);
         self.eq(&a, x);
-        self.put(r + 1, c, x.v * x.v);
-        let z = x.v * x.v * x.v;
+        self.put(r + 1, c, x.v.map(|x| x * x));
+        let z = x.v.map(|x| x * x * x);
         let s = self.put(r + 2, c, z);
         self.sv(s, z)
     }
     /// `(x, x^2)` committed in a Sq column: `x`'s own slot is the value
-    pub fn sq(&mut self, v: Fq) -> (V, V) {
-        let (x, z, _) = self.sq_at(v);
+    pub fn sq(&mut self, v: impl Into<X>) -> (V<X>, V<X>) {
+        let (x, z, _) = self.sq_at(v.into());
         (x, z)
     }
     /// [`B::sq`] and the square's slot
-    fn sq_at(&mut self, v: Fq) -> (V, V, usize) {
+    fn sq_at(&mut self, v: X) -> (V<X>, V<X>, usize) {
         let (r, c) = self.col(G::Sq);
         let s = self.put(r, c, v);
         let x = self.sv(s, v);
-        let sz = self.put(r + 1, c, v * v);
-        (x, self.sv(sz, v * v), sz)
+        let sz = self.put(r + 1, c, v.map(|v| v * v));
+        (x, self.sv(sz, v.map(|v| v * v)), sz)
     }
     /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. The honest builder panics `RangeOverflow` on a value
     /// outside; with `honest` false the bits wrap and the sum constraint fails
-    pub fn range(&mut self, x: &V, bits: u32) {
+    pub fn range(&mut self, x: &V<X>, bits: u32) {
         self.range_off(x, bits as usize, 0);
     }
     /// `x + off` in `bits` bits
-    fn range_off(&mut self, x: &V, bits: usize, off: i64) {
-        let w = (x.v + Fq::from_i64(off)).0;
-        assert!(
-            !self.honest || bits >= 64 || w >> bits == 0,
-            "{RANGE_OVERFLOW}"
-        );
-        let bs: Vec<V> = (0..bits).map(|j| self.bit(Fq((w >> j) & 1))).collect();
+    fn range_off(&mut self, x: &V<X>, bits: usize, off: i64) {
+        let honest = self.honest;
+        let w = x.v.map(|v| {
+            let w = (v + Fq::from_i64(off)).0;
+            assert!(!honest || bits >= 64 || w >> bits == 0, "{RANGE_OVERFLOW}");
+            Fq(w)
+        });
+        let bs: Vec<V<X>> = (0..bits)
+            .map(|j| self.bit(w.map(|w| Fq((w.0 >> j) & 1))))
+            .collect();
         let mut s = V::konst(Fq::from_i64(-off));
         for (j, b) in bs.iter().enumerate() {
             s = s.add(&b.scale(Fq(1 << j)));
@@ -391,12 +614,12 @@ impl B {
         self.eq(x, &s);
     }
     /// a short vector: each value in its Sq column with its range, and `sum x^2 + slack = bound^2`
-    pub fn short(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
+    pub fn short(&mut self, xs: &[i64], bound: usize) -> Vec<V<X>> {
         let (vs, sq) = self.sparse(xs, bound);
         self.norm(&sq, xs, bound);
         vs
     }
-    pub(crate) fn norm(&mut self, sq: &[V], xs: &[i64], bound: usize) {
+    pub(crate) fn norm(&mut self, sq: &[V<X>], xs: &[i64], bound: usize) {
         let b2 = (bound * bound) as i64;
         let l2 = xs
             .iter()
@@ -406,16 +629,16 @@ impl B {
         let s = sum(sq).add(&slack);
         self.eq_pub(&s, Fq(b2 as u64));
     }
-    pub(crate) fn sparse(&mut self, xs: &[i64], bound: usize) -> (Vec<V>, Vec<V>) {
+    pub(crate) fn sparse(&mut self, xs: &[i64], bound: usize) -> (Vec<V<X>>, Vec<V<X>>) {
         let (vs, sq, _) = self.sparse_at(xs, bound);
         (vs, sq)
     }
     /// [`B::sparse`] and the squares' slots
-    fn sparse_at(&mut self, xs: &[i64], bound: usize) -> (Vec<V>, Vec<V>, Vec<usize>) {
+    fn sparse_at(&mut self, xs: &[i64], bound: usize) -> (Vec<V<X>>, Vec<V<X>>, Vec<usize>) {
         let (bits, off) = range_of(bound);
         let (mut vs, mut sq, mut at) = (vec![], vec![], vec![]);
         for &x in xs {
-            let (v, z, s) = self.sq_at(Fq::from_i64(x));
+            let (v, z, s) = self.sq_at(X::from(Fq::from_i64(x)));
             self.range_off(&v, bits, off);
             vs.push(v);
             sq.push(z);
@@ -425,7 +648,7 @@ impl B {
     }
 
     /// one of the encryption's `N`-value short vectors (`r`, `e1`) in the builder's layout
-    pub fn long(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
+    pub fn long(&mut self, xs: &[i64], bound: usize) -> Vec<V<X>> {
         match self.layout {
             #[cfg(feature = "pool-layouts")]
             Layout::L0 => self.short(xs, bound),
@@ -434,7 +657,7 @@ impl B {
     }
 
     /// a short vector as a big group: its values' slots; at L3 the full rows only, the rest sparse in its norm
-    fn big(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
+    fn big(&mut self, xs: &[i64], bound: usize) -> Vec<V<X>> {
         let (bits, off) = range_of(bound);
         let ell = self.ell;
         let (n, nr) = match self.layout {
@@ -443,7 +666,7 @@ impl B {
             _ => (xs.len(), xs.len().div_ceil(ell)),
         };
         let g = Big {
-            base: self.vals.len(),
+            base: self.m(),
             n,
             nr,
             bits,
@@ -453,7 +676,7 @@ impl B {
             rest: vec![],
         };
         for _ in 0..nr * (2 + bits) {
-            self.vals.push(vec![Fq::ZERO; ell]);
+            X::push_row(&mut self.vals, ell);
         }
         for r in 0..nr {
             self.triples.push((g.vrow(r), g.vrow(r), g.srow(r)));
@@ -461,14 +684,18 @@ impl B {
                 self.triples
                     .push((g.brow(j, r), g.brow(j, r), g.brow(j, r)));
             }
+            // the values; the pass has no row to fill
+            if X::PASS {
+                continue;
+            }
             for c in 0..ell {
                 let x = Fq::from_i64(xs.get(r * ell + c).copied().unwrap_or(0));
-                self.vals[g.vrow(r)][c] = x;
-                self.vals[g.srow(r)][c] = x * x;
+                X::set(&mut self.vals, g.vrow(r), c, X::from(x));
+                X::set(&mut self.vals, g.srow(r), c, X::from(x * x));
                 let u = (x + Fq::from_i64(off)).0;
                 assert!(!self.honest || u >> bits == 0, "{RANGE_OVERFLOW}");
                 for j in 0..bits {
-                    self.vals[g.brow(j, r)][c] = Fq((u >> j) & 1);
+                    X::set(&mut self.vals, g.brow(j, r), c, X::from(Fq((u >> j) & 1)));
                 }
             }
         }
@@ -477,10 +704,15 @@ impl B {
         let l2 = xs[..if cheat!(L3Rest) { n } else { xs.len() }]
             .iter()
             .fold(Fq::ZERO, |a, &x| a + Fq::from_i64(x) * Fq::from_i64(x));
-        let (slack, slack_at) = self.free_at(Fq::from_i64(g.b2) - l2);
+        let (slack, slack_at) = self.free_at(X::from(Fq::from_i64(g.b2) - l2));
         self.range_off(&slack, blen(g.b2 as usize), 0);
         let vs = (0..n)
-            .map(|i| self.sv(g.vrow(i / ell) * ell + i % ell, Fq::from_i64(xs[i])))
+            .map(|i| {
+                self.sv(
+                    g.vrow(i / ell) * ell + i % ell,
+                    X::from(Fq::from_i64(xs[i])),
+                )
+            })
             .chain(rest)
             .collect();
         self.bigs.push(Big {
@@ -492,16 +724,20 @@ impl B {
     }
 
     /// a ring-row block (the encryption's `u`, `v` rows)
-    pub fn ring_rows(&mut self, r: Ring) {
+    pub fn ring_rows(&mut self, r: Ring<X>) {
         self.rings.push(r);
     }
 
     // ---- the pool hash ----
 
     /// the pool permutation of matrix `m` on 16 linear forms (PQP-0010): x^3 per S-box as a Cube column
-    pub fn perm(&mut self, m: PoolMatrix, s: [V; 16]) -> [V; 16] {
+    pub fn perm(&mut self, m: PoolMatrix, s: [V<X>; 16]) -> [V<X>; 16] {
+        // the pass's forms carry no term (none is ever made there): its own path, on constants alone
+        if X::PASS && s.iter().all(|x| x.t.is_empty()) && !generic_perm() {
+            return self.perm_pass(m, &s);
+        }
         let c = consts(m);
-        let me = |s: &[V; 16]| -> [V; 16] {
+        let me = |s: &[V<X>; 16]| -> [V<X>; 16] {
             std::array::from_fn(|i| {
                 (0..16).fold(V::konst(Fq::ZERO), |a, j| {
                     a.lin(Fq::ONE, &s[j], Fq(c.me[i][j]))
@@ -517,11 +753,50 @@ impl B {
                     s = std::array::from_fn(|i| t.lin(Fq::ONE, &s[i], Fq(c.mu[i])));
                 }
             }
-            let x: [V; 16] = std::array::from_fn(|i| s[i].addc(Fq(c.rc_full[r][i])));
-            let cubed: [V; 16] = std::array::from_fn(|i| self.cube(&x[i]));
+            let x: [V<X>; 16] = std::array::from_fn(|i| s[i].addc(Fq(c.rc_full[r][i])));
+            let cubed: [V<X>; 16] = std::array::from_fn(|i| self.cube(&x[i]));
             s = me(&cubed);
         }
         s
+    }
+
+    /// [`B::perm`] in the verifier's constants-only pass (owner 2026-12-09, research P1b): every input form is its
+    /// constant (no term, no value), so the permutation runs on the sixteen constants as plain `Fq`, with the same
+    /// columns, triples and constraints as the generic path: each S-box takes a Cube column and pushes `(no term, k)`
+    /// (the generic [`B::cube`]'s `eq(a, x)` with `a` a term-free slot form of constant 0), and its output is a
+    /// term-free slot of constant 0. Only the pass takes it (`X::PASS`)
+    fn perm_pass(&mut self, m: PoolMatrix, s: &[V<X>; 16]) -> [V<X>; 16] {
+        let c = consts(m);
+        let mut k: [Fq; 16] =
+            std::array::from_fn(|i| (0..16).fold(Fq::ZERO, |a, j| a + Fq(c.me[i][j]) * s[j].k));
+        for r in 0..c.rf {
+            if r == c.rf / 2 {
+                for &rc in c.rc_part {
+                    self.cube_pass(k[0] + Fq(rc));
+                    k[0] = Fq::ZERO;
+                    let t = k.iter().fold(Fq::ZERO, |a, &x| a + x);
+                    for i in 0..16 {
+                        k[i] = t + Fq(c.mu[i]) * k[i];
+                    }
+                }
+            }
+            for i in 0..16 {
+                self.cube_pass(k[i] + Fq(c.rc_full[r][i]));
+            }
+            // the S-box outputs are term-free slots of constant 0: so is every form of the linear layer
+            k = [Fq::ZERO; 16];
+        }
+        std::array::from_fn(|i| V {
+            t: vec![],
+            k: k[i],
+            v: X::from(Fq::ZERO),
+        })
+    }
+
+    /// [`B::cube`] of the term-free form of constant `k` in the pass: its Cube column and the constraint `(no term, k)`
+    fn cube_pass(&mut self, k: Fq) {
+        self.col(G::Cube);
+        self.lin.push((vec![], k));
     }
 
     /// the number of weight exponents the combination uses
@@ -547,7 +822,9 @@ impl B {
             comb: Box::new(|rho| self.comb(rho)),
         }
     }
+}
 
+impl B {
     fn val(&self, s: usize) -> Fq {
         self.vals[s / self.ell][s % self.ell]
     }
@@ -607,7 +884,9 @@ impl B {
         }
         Ok(())
     }
+}
 
+impl<X: Val> B<X> {
     /// the combination for `rho`: constraint `e` gets weight `rho^e`, `e = 1, 2, ...` (sparse first, then the ring rows,
     /// then the big groups' range and norm forms; review PQH-4: no exponent 0). Its relation-sized buffers are reserved
     /// fallibly (L0 review group 3: `Err(Oom)`, pqz-ffi's `NodeFault`, never an abort)
@@ -615,7 +894,7 @@ impl B {
         self.comb_with(None, rho)
     }
 
-    /// [`B::comb`] of a constants-only pass ([`B::consts`]) over the variant's cached circuits and the statement's salt
+    /// [`B::comb`] of a constants-only pass ([`Pass`]) over the variant's cached circuits and the statement's salt
     /// words: the same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). `None`: this
     /// builder's own terms
     pub fn comb_with(
@@ -938,8 +1217,8 @@ impl CachedCircuit {
 /// `f_(m+1) = rho f_m - rho^kk (X^m a_j)_(kk-1) - (X^m a_j)_63` (PQZH's `cs::Bld::ring`): `rows cols D` products for
 /// `a_j` and `3 D` per column, not `rows cols kk D`. `xt(i)`: the terms of `x_i` (the cached circuit's or the
 /// builder's). The lazy sums of `a_j` take at most `rows` (<= 40) terms
-fn ring_rec<'a>(
-    r: &Ring,
+fn ring_rec<'a, X: Val>(
+    r: &Ring<X>,
     wo: &[F4],
     rho: F4,
     xt: impl Fn(usize) -> &'a [(usize, Fq)],

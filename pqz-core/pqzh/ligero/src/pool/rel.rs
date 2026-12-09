@@ -16,7 +16,7 @@ use pqz_stmt::pool::{
 use pqz_stmt::Word;
 
 use super::circuit_cache;
-use super::cs::{CachedCircuit, Layout, B, V};
+use super::cs::{CachedCircuit, Layout, NoVal, Pass, Val, B, V};
 use super::gadgets::{addr, ivk, nf_creator, spend_image};
 use super::gadgets::{
     conserve, eq8, eq_pub8, frees8, idx_bits, konst6, leaf, limb, nf_lineage, path32, precommit,
@@ -63,20 +63,20 @@ pub fn dom(x: &[u64; 6]) -> Dom {
 }
 
 /// a public integer's two 32-bit limbs as constants
-fn pub_limbs(x: u64) -> [V; 2] {
+fn pub_limbs<X: Val>(x: u64) -> [V<X>; 2] {
     [V::konst(Fq(x & M32)), V::konst(Fq(x >> 32))]
 }
 
 /// an integer's two limbs, each in its ranged slot
-fn limbs(b: &mut B, x: u64) -> [V; 2] {
+fn limbs<X: Val>(b: &mut B<X>, x: u64) -> [V<X>; 2] {
     [limb(b, Fq(x & M32)), limb(b, Fq(x >> 32))]
 }
 
 /// word 0 plus one: a cheat's other value (never in a production build: every use is behind `cheat!`)
 #[allow(dead_code)]
-fn bump(x: &D8) -> D8 {
+fn bump<X: Val>(x: &[X; 8]) -> [X; 8] {
     let mut y = *x;
-    y[0] += Fq::ONE;
+    y[0] = y[0].map(|w| w + Fq::ONE);
     y
 }
 
@@ -547,14 +547,14 @@ fn polys_of(x: &[u64]) -> Vec<Poly> {
 /// op 8 (core §7.2): `(r, e1)` at op 1's bounds `BETA_S`, `BETA_E` (layout L3) with `u = Aᵀr + e1`, the digits `d_i <
 /// 16` of `v = Σ d_i 16^i` (two limbs) in the sink credit `v_t = pk_poolᵀ r + e2 + Δ·d` (`e2` at `BETA_2`), `β` the
 /// constant 0 under `C0`, a boolean under `C1`, `c = C_11(p, (β, 0^7); π)` and `cm = H_1(v_lo, v_hi, β, label, p; π)`
-fn note_in(b: &mut B, m: PoolMatrix, c1: bool, s: &NoteIn, n: &NoteInWit) {
+fn note_in<X: Val>(b: &mut B<X>, m: PoolMatrix, c1: bool, s: &NoteIn, n: &NoteInWit) {
     let pi = konst6(&dom(&s.pi));
     let pk = polys_of(&s.pk_pool);
     let vt = polys_of(&s.v_t)[0];
     let rv = b.long(&n.r, BETA_S);
     let e1v = b.long(&n.e1, BETA_E);
     enc_u(b, &polys_of(&s.u), &rv, e1v);
-    let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(n.digits[i])));
+    let dg: [V<X>; 16] = std::array::from_fn(|i| b.free(Fq(n.digits[i])));
     let l = digits16(b, &dg);
     enc_leg(b, &pk, &vt, &rv, &n.e2, &dg);
     let beta = if c1 {
@@ -563,7 +563,7 @@ fn note_in(b: &mut B, m: PoolMatrix, c1: bool, s: &NoteIn, n: &NoteInWit) {
         V::konst(Fq::ZERO)
     };
     let pv = frees8(b, &n.p);
-    let bw: [V; 8] = std::array::from_fn(|i| {
+    let bw: [V<X>; 8] = std::array::from_fn(|i| {
         if i == 0 {
             beta.clone()
         } else {
@@ -578,13 +578,13 @@ fn note_in(b: &mut B, m: PoolMatrix, c1: bool, s: &NoteIn, n: &NoteInWit) {
 }
 
 /// the values of `x`'s eight slots
-fn vals(x: &[V; 8]) -> D8 {
+fn vals<X: Val>(x: &[V<X>; 8]) -> [X; 8] {
     std::array::from_fn(|i| x[i].v)
 }
 
 /// PQP-0011's key chain `a = C_3(C_14(H_13(ask), nk), d_k)`: each value its own slot, bound to the hash of the one
 /// before (each edge one constraint); `a`'s value, its slots and `nk`'s
-fn key_chain(b: &mut B, m: PoolMatrix, k: &Keys) -> (D8, [V; 8], [V; 8]) {
+fn key_chain<X: Val>(b: &mut B<X>, m: PoolMatrix, k: &Keys) -> (D8, [V<X>; 8], [V<X>; 8]) {
     let zero = [Fq::ZERO; 6];
     let ak = k.ak(m);
     let mut o = h::tcompress(m, TAG_IVK, &zero, &ak, &k.nk);
@@ -615,7 +615,7 @@ fn key_chain(b: &mut B, m: PoolMatrix, k: &Keys) -> (D8, [V; 8], [V; 8]) {
 /// `C1`: `H_2(ρ; π + idx)`), `A1`'s `H_5(label)` under `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+
 /// feeL] + v′ = v`, step A's `cw = H_4(w, ρ_w)`, `L1`'s `label = H_6(π; n)` and `linkCommit = C_12(ρ_l, (n, 0^7);
 /// π)`, and the change leaf (`C0`: owner `a`, `β′ = 0`, PQP-0032; `C1`: PQP-0033's rule, [`creator_change`])
-fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
+fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
     let c1 = s.v_memo_salt.is_some();
     let pid = dom(s.pi);
     let pi = konst6(&pid);
@@ -661,7 +661,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
     if let Some(ar) = &s.asp_root {
         let (ai, ap) = w.asp.as_ref().expect("A1: the association path");
         let al = sponge(b, m, TAG_ASP, &pi, &labelv);
-        let ab: [V; DEPTH] = std::array::from_fn(|i| {
+        let ab: [V<X>; DEPTH] = std::array::from_fn(|i| {
             let x = if i == 0 && cheat!(AspBit) {
                 2
             } else {
@@ -687,7 +687,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
             }
             let wl = wl.map(|x| limb(b, x));
             let rwv = frees8(b, rw);
-            let msg: Vec<V> = wl.iter().chain(&rwv).cloned().collect();
+            let msg: Vec<V<X>> = wl.iter().chain(&rwv).cloned().collect();
             let c = sponge(b, m, TAG_CW, &pi, &msg);
             eq_pub8(b, &c, &d8(cw));
             lhs.push(wl);
@@ -700,7 +700,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
             let rv = b.long(&o.r, BETA_S);
             let e1v = b.long(&o.e1, BETA_E);
             enc_u(b, &polys_of(&hw.u), &rv, e1v);
-            let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
+            let dg: [V<X>; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
             let dl = digits16(b, &dg);
             let (pkh, vh) = (polys_of(&hw.pk_r), polys_of(&hw.v_r)[0]);
             enc_leg(b, &pkh, &vh, &rv, &o.e2_r, &dg);
@@ -721,7 +721,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         let x = sponge(b, m, TAG_LABEL, &pi, std::slice::from_ref(&nv));
         eq8(b, &labelv, &x);
         let rlv = frees8(b, rl);
-        let nw: [V; 8] = std::array::from_fn(|i| {
+        let nw: [V<X>; 8] = std::array::from_fn(|i| {
             if i == 0 {
                 nv.clone()
             } else {
@@ -761,8 +761,14 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         let rho2v = frees8(b, &rho2);
         (a2, beta2, rho2v)
     };
-    let a2w = vals(&a2);
-    let mut p2 = h::tcompress(m, TAG_PRE, &pid, &a2w, &vals(&rho2v));
+    let a2r: Vec<X> = vals(&a2).into_iter().chain(vals(&rho2v)).collect();
+    let mut p2 = X::derive(&a2r, |v| {
+        let (a2w, r2w) = (
+            std::array::from_fn(|i| v[i]),
+            std::array::from_fn(|i| v[8 + i]),
+        );
+        h::tcompress(m, TAG_PRE, &pid, &a2w, &r2w)
+    });
     if cheat!(ChangeP) {
         p2 = bump(&p2);
     }
@@ -775,13 +781,13 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
 
 /// op 11 (core §7.5, step B): `cw = H_4(w_lo, w_hi, ρ_w; π)` with `w`'s limbs from the digits, and §7.4's
 /// encryption of the digits (one short `(r, e1)`, the recipient's leg, `U1`'s auditor leg)
-fn note_out(b: &mut B, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
+fn note_out<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
     let pi = konst6(&dom(&s.pi));
     let o = &x.out;
     let rv = b.long(&o.r, BETA_S);
     let e1v = b.long(&o.e1, BETA_E);
     enc_u(b, &polys_of(&s.u), &rv, e1v);
-    let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
+    let dg: [V<X>; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
     let wl = digits16(b, &dg);
     let (pko, vo) = (polys_of(&s.pk_r), polys_of(&s.v_r)[0]);
     enc_leg(b, &pko, &vo, &rv, &o.e2_r, &dg);
@@ -790,7 +796,7 @@ fn note_out(b: &mut B, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
         enc_leg(b, &polys_of(pa), &polys_of(va)[0], &rv, e2a, &dg);
     }
     let rwv = frees8(b, &x.rho_w);
-    let msg: Vec<V> = wl.iter().chain(&rwv).cloned().collect();
+    let msg: Vec<V<X>> = wl.iter().chain(&rwv).cloned().collect();
     let c = sponge(b, m, TAG_CW, &pi, &msg);
     eq_pub8(b, &c, &d8(&s.cw));
 }
@@ -799,7 +805,7 @@ fn note_out(b: &mut B, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
 /// and its nullifier at the public `idx`: under `C0` `a` from PQP-0011's key chain and `nf = C_10(ρ, nk; π + idx)` with
 /// the chain's `nk`, `β` the constant 0; under `C1` `a` itself (no key), `nf = H_2(ρ; π + idx)`, `β` a boolean; the
 /// payout `v` in public, or `v`'s digits encrypted to the depositor and, `U1`, the auditor as §7.4
-fn ragequit(b: &mut B, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) {
+fn ragequit<X: Val>(b: &mut B<X>, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) {
     let pi = konst6(&dom(&rq.pi));
     let (av, keys) = match &q.owner {
         Owner::Keys(k) if !c1 => {
@@ -835,7 +841,7 @@ fn ragequit(b: &mut B, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) 
             let rv = b.long(&o.r, BETA_S);
             let e1v = b.long(&o.e1, BETA_E);
             enc_u(b, &polys_of(u), &rv, e1v);
-            let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
+            let dg: [V<X>; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
             let vd = digits16(b, &dg);
             let (pkq, vdq) = (polys_of(pk_d), polys_of(v_d)[0]);
             enc_leg(b, &pkq, &vdq, &rv, &o.e2_r, &dg);
@@ -850,7 +856,7 @@ fn ragequit(b: &mut B, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) 
     let cm = leaf(b, m, &pi, &vq, &beta, &label, &pv);
     eq_pub8(b, &cm, &d8(&rq.cm));
     // the nullifier at the public idx (its bits constants)
-    let bits: [V; DEPTH] = std::array::from_fn(|i| V::konst(Fq(u64::from((rq.idx >> i) & 1))));
+    let bits: [V<X>; DEPTH] = std::array::from_fn(|i| V::konst(Fq(u64::from((rq.idx >> i) & 1))));
     let nf = match keys {
         Some((k, nkv)) => {
             let nkr = frees8(b, &if cheat!(NfNk) { bump(&k.nk) } else { k.nk });
@@ -864,12 +870,12 @@ fn ragequit(b: &mut B, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) 
 
 /// op 14 (core §7.8): the digits `d_i < 16` of `n` with `d_8 … d_15 = 0`, `linkCommit = C_12(ρ_l, (n, 0^7); π)`, and
 /// the link ciphertext `u_l = Aᵀr_l + e1_l`, `v_l = pk_aᵀ r_l + e2_l + Δ·d` at op 1's bounds (one leg; layout L3)
-fn link_open(b: &mut B, m: PoolMatrix, s: &Link, x: &LinkWit) {
+fn link_open<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Link, x: &LinkWit) {
     let pi = konst6(&dom(&s.pi));
     let rv = b.long(&x.r, BETA_S);
     let e1v = b.long(&x.e1, BETA_E);
     enc_u(b, &polys_of(&s.u_l), &rv, e1v);
-    let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(x.digits[i])));
+    let dg: [V<X>; 16] = std::array::from_fn(|i| b.free(Fq(x.digits[i])));
     let nl = digits16(b, &dg);
     for d in &dg[8..] {
         b.eq_pub(d, Fq::ZERO);
@@ -877,7 +883,7 @@ fn link_open(b: &mut B, m: PoolMatrix, s: &Link, x: &LinkWit) {
     let (pkl, vl) = (polys_of(&s.pk_a), polys_of(&s.v_l)[0]);
     enc_leg(b, &pkl, &vl, &rv, &x.e2, &dg);
     let rlv = frees8(b, &x.rho_l);
-    let nw: [V; 8] = std::array::from_fn(|i| {
+    let nw: [V<X>; 8] = std::array::from_fn(|i| {
         if i == 0 {
             nl[0].clone()
         } else {
@@ -889,12 +895,12 @@ fn link_open(b: &mut B, m: PoolMatrix, s: &Link, x: &LinkWit) {
 }
 
 /// the spent note's wires a `CREATOR` change reads
-struct Spent<'a> {
-    pi: &'a [V; 6],
-    a: &'a [V; 8],
-    beta: &'a V,
-    rho: &'a [V; 8],
-    nf: &'a [V; 8],
+struct Spent<'a, X: Val> {
+    pi: &'a [V<X>; 6],
+    a: &'a [V<X>; 8],
+    beta: &'a V<X>,
+    rho: &'a [V<X>; 8],
+    nf: &'a [V<X>; 8],
 }
 
 /// PQP-0033's change under `C1`, exactly four flag constraints (controller call 231): `β` boolean (where `β` is placed),
@@ -902,16 +908,16 @@ struct Spent<'a> {
 /// when `β′ = 1` (a first pass keyed by the salt, a `β = 1` note's successor under bare `π`), free when `β′ = 0`; and
 /// the memo `vMemo_j = v′_j + pad_j` with `pad` the first two words of `C_9(ρ′, nf; π + salt)`
 #[allow(clippy::too_many_arguments)]
-fn creator_change(
-    b: &mut B,
+fn creator_change<X: Val>(
+    b: &mut B<X>,
     m: PoolMatrix,
     pid: &Dom,
-    sp: &Spent,
+    sp: &Spent<X>,
     w: &WithdrawWit,
-    c2: &[V; 2],
+    c2: &[V<X>; 2],
     memo: &[u64; 2],
     salt: &[u64; 2],
-) -> ([V; 8], V, [V; 8]) {
+) -> ([V<X>; 8], V<X>, [V<X>; 8]) {
     let salt = [Fq(salt[0]), Fq(salt[1])];
     // kept or passed is the secret bit x (L0 review group 2: Codex C-1, Fable C-4; CTR-PQZ-0009): both arms read the
     // variant's eight words at the same place, and the owner and ρ′ are selected by masks (`ct::mask`), every candidate
@@ -924,12 +930,16 @@ fn creator_change(
         let k = crate::ct::mask(c);
         Fq((a.0 & k) | (b.0 & !k))
     };
-    let a2w: D8 = std::array::from_fn(|j| pick(xw, d[j], sp.a[j].v));
+    let a2w: [X; 8] = std::array::from_fn(|j| sp.a[j].v.map(|a| pick(xw, d[j], a)));
     let xw = if cheat!(X2) { 2 } else { xw };
     let x = b.bit(Fq(xw));
     let xb = b.mul(&x, sp.beta);
     b.eq_pub(&xb, Fq::ZERO);
-    let beta2 = b.free(sp.beta.v + x.v + Fq(u64::from(cheat!(BetaPrimeFlag))));
+    let beta2 = b.free(
+        sp.beta
+            .v
+            .map2(x.v, |p, q| p + q + Fq(u64::from(cheat!(BetaPrimeFlag)))),
+    );
     b.eq(&beta2, &sp.beta.add(&x));
     // the owner: a′ = a when x = 0
     let a2 = frees8(b, &if cheat!(KeptOwner) { bump(&a2w) } else { a2w });
@@ -944,13 +954,17 @@ fn creator_change(
     hd[1] = hd[1].add(&x.scale(salt[1]));
     let h8 = sponge(b, m, TAG_RHO_NEXT, &hd, sp.rho);
     // the kept ρ′ when x = 0 and β′ = 0, else H_8's wires
-    let z = 1 ^ ((beta2.v.0 | beta2.v.0.wrapping_neg()) >> 63);
-    let mut rho2w: D8 = std::array::from_fn(|j| pick(z & (xw ^ 1), d[j], h8[j].v));
+    let mut rho2w: [X; 8] = std::array::from_fn(|j| {
+        beta2.v.map2(h8[j].v, |bv, hv| {
+            let z = 1 ^ ((bv.0 | bv.0.wrapping_neg()) >> 63);
+            pick(z & (xw ^ 1), d[j], hv)
+        })
+    });
     if cheat!(RhoNext) {
         rho2w = bump(&rho2w);
     }
     if cheat!(H8BarePi) {
-        rho2w = h::sponge(m, TAG_RHO_NEXT, pid, &vals(sp.rho));
+        rho2w = X::derive(&vals(sp.rho), |r| h::sponge(m, TAG_RHO_NEXT, pid, r));
     }
     let rho2 = frees8(b, &rho2w);
     for j in 0..8 {
@@ -1052,24 +1066,24 @@ fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
 /// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat,
 /// [`prove`]); `None` also for a witness not of the statement's shape ([`fits`])
 fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
-    build_mode(s, w, ell, honest, false, false)
+    build_mode(s, w, ell, honest, false)
 }
 
 /// the zero witness's build of `s` with its large path forms on virtual slots ([`B::factor`]): the pool circuit
 /// cache's input (`circuit_cache::build_shape`), never proved and never checked
 pub(crate) fn build_factored(s: &PoolStmt, ell: usize) -> Option<B> {
-    build_mode(s, None, ell, false, false, true)
+    build_mode(s, None, ell, false, true)
 }
 
-/// [`build_with`]; `consts`: the verifier's constants-only pass over a cached circuit ([`B::consts`])
-fn build_mode(
+/// [`build_with`] over values `X`: `B` the builds that carry the witness, [`Pass`] the verifier's constants-only pass
+/// over a cached circuit (no value at all, [`Val`])
+fn build_mode<X: Val>(
     s: &PoolStmt,
     w: Option<&Wit>,
     ell: usize,
     honest: bool,
-    consts: bool,
     factor: bool,
-) -> Option<B> {
+) -> Option<B<X>> {
     #[cfg(feature = "test-hooks")]
     BUILDS.with(|c| c.set(c.get() + 1));
     let m = matrix(&s.header.psid)?;
@@ -1084,9 +1098,8 @@ fn build_mode(
         Some(w) if fits(w, &z, creator) => w,
         Some(_) => return None,
     };
-    let mut b = B::new(ell, Layout::L3);
+    let mut b = B::<X>::init(ell, Layout::L3);
     b.honest = honest;
-    b.consts = consts;
     b.factor = factor;
     let c1 = c_flag(s);
     match (&s.body, w) {
@@ -1396,7 +1409,7 @@ pub fn comb_pair(
     let ((n, f), m) = from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid))?;
     let k = circuit_cache::shape(n, f, m, ell).ok()??;
     let full = build(&s, None, ell)?.comb_reference(rho).ok()?;
-    let b = build_mode(&s, None, ell, false, true, false)?;
+    let b = build_mode::<NoVal>(&s, None, ell, false, false)?;
     same_shape(&b, k);
     let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
     Some((full, b.comb_with(Some((k, salt)), rho).ok()?))
@@ -1468,7 +1481,7 @@ fn verify_cached(
     drop(crate::try_vec::<u8>(BUILD_RESERVE)?);
     #[cfg(feature = "stage-clock")]
     let t0 = std::time::Instant::now();
-    let Some(b) = build_mode(s, None, p.ell, false, true, false) else {
+    let Some(b) = build_mode::<NoVal>(s, None, p.ell, false, false) else {
         return Ok(false);
     };
     #[cfg(feature = "stage-clock")]
@@ -1496,7 +1509,7 @@ fn verify_cached(
 }
 
 /// the constants-only pass of a statement has its variant's cached circuit (a mismatch panics: a node fault)
-fn same_shape(b: &B, k: &CachedCircuit) {
+fn same_shape(b: &Pass, k: &CachedCircuit) {
     assert!(
         b.m() == k.m
             && b.triples == k.triples
@@ -1570,6 +1583,134 @@ fn prove_hooked(
 
 /// review P-C on the pool (L0 review group 1: Codex C-2, C-3, R-1, R-2, E-4; Fable R-1): a witness never prints its
 /// secrets and clears every word when wiped (its `Drop`)
+/// The verifier's values-free constants pass (owner 2026-12-09, research P1b): per pool statement of the set's
+/// vectors (`stmts.json`, `cheat.json`, `forced.json`: every relation, both matrices) and fuzzed statements, the pass
+/// ([`Pass`], its permutation on plain constants) has exactly the state of the generic builder's pass (the generic
+/// permutation over linear forms) with every form's terms, and, terms left out, the state of the full build that
+/// carries the zero witness: rows, open columns, triples, every linear constraint's right-hand side, the ring data,
+/// the big groups
+#[cfg(test)]
+mod pass_tests {
+    use super::*;
+    use crate::pool::cs::GENERIC_PERM;
+
+    fn field<'a>(l: &'a str, k: &str) -> Option<&'a str> {
+        let at = l.find(&format!("\"{k}\":"))? + k.len() + 3;
+        let r = l[at..].trim_start();
+        Some(match r.strip_prefix('"') {
+            Some(q) => &q[..q.find('"')?],
+            None => &r[..r.find([',', '}'])?],
+        })
+    }
+
+    /// the set's pool vector statements `(op, stmt)`
+    fn statements() -> Vec<(u8, Vec<u8>)> {
+        let dir = format!(
+            "{}/../../../smartcontracts/vectors/pqz-pool/{}",
+            env!("CARGO_MANIFEST_DIR"),
+            pqz_stmt::SET
+        );
+        let mut out = vec![];
+        // cheat.json: at n2304-kmax4096 only
+        for f in ["stmts.json", "cheat.json", "forced.json"] {
+            let Ok(text) = std::fs::read_to_string(format!("{dir}/{f}")) else {
+                assert!(f == "cheat.json", "the set's {f}");
+                continue;
+            };
+            for l in text.lines() {
+                if let (Some(op), Some(st)) = (field(l, "op"), field(l, "stmt")) {
+                    let h = st.trim_start_matches("0x");
+                    let b = (0..h.len())
+                        .step_by(2)
+                        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+                        .collect();
+                    out.push((op.trim_matches('"').parse().unwrap(), b));
+                }
+            }
+        }
+        out
+    }
+
+    /// the pass with the generic permutation (the reference)
+    fn generic_pass(s: &PoolStmt, ell: usize) -> Option<Pass> {
+        GENERIC_PERM.with(|g| g.set(true));
+        let b = build_mode::<NoVal>(s, None, ell, false, false);
+        GENERIC_PERM.with(|g| g.set(false));
+        b
+    }
+
+    #[test]
+    fn values_free_pass_equals_the_generic_builder() {
+        let ell = Params::proven().ell;
+        let (mut n, mut full, mut fuzzed, mut refused) = (0, 0, 0, 0);
+        let mut matrices = std::collections::HashSet::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut x = 0x9E37_79B9_7F4A_7C15u64;
+        for (op, st) in statements() {
+            if !seen.insert(st.clone()) {
+                continue;
+            }
+            for f in 0..1 + FUZZ {
+                let mut b = st.clone();
+                if f > 0 {
+                    // random words below q after the 192-byte header, at a random third of the positions
+                    for w in (192..b.len().saturating_sub(7)).step_by(8) {
+                        x ^= x << 13;
+                        x ^= x >> 7;
+                        x ^= x << 17;
+                        if x.is_multiple_of(3) {
+                            b[w..w + 8].copy_from_slice(&((x >> 3) % crate::fq::Q).to_be_bytes());
+                        }
+                    }
+                }
+                let Ok(s) = decode_pool(op, &b) else {
+                    refused += 1;
+                    continue;
+                };
+                let pass = build_mode::<NoVal>(&s, None, ell, false, false);
+                let generic = generic_pass(&s, ell);
+                assert_eq!(
+                    pass.is_some(),
+                    generic.is_some(),
+                    "op {op} fuzz {f}: a pass on one side only"
+                );
+                let Some(pass) = pass else {
+                    refused += 1;
+                    continue;
+                };
+                matrices.insert(format!("{:?}", matrix(&s.header.psid)));
+                assert!(
+                    pass.shape(true) == generic.unwrap().shape(true),
+                    "op {op} fuzz {f}: the values-free pass differs from the generic builder's"
+                );
+                n += 1;
+                fuzzed += usize::from(f > 0);
+                // the full build that carries the zero witness (every fuzzed statement's first variant too)
+                if f <= 1 {
+                    let w = build_mode::<Fq>(&s, None, ell, false, false).expect("the full build");
+                    assert!(
+                        pass.shape(false) == w.shape(false),
+                        "op {op} fuzz {f}: the values-free pass differs from the full build"
+                    );
+                    full += 1;
+                }
+            }
+        }
+        eprintln!(
+            "pass differential at {}: {n} statements ({fuzzed} fuzzed, {full} also against the full \
+             build), {refused} refused, matrices {matrices:?}",
+            pqz_stmt::SET
+        );
+        assert!(
+            n >= 100 && full >= 100 && fuzzed > 0 && matrices.len() == 2,
+            "too few statements"
+        );
+    }
+
+    /// fuzzed statements per distinct vector statement
+    const FUZZ: usize = 6;
+}
+
 #[cfg(test)]
 mod secret_tests {
     use super::*;
