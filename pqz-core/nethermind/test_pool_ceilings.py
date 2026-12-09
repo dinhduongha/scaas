@@ -276,14 +276,17 @@ class CalibrateScript(unittest.TestCase):
     def test_output_label_per_image_label(self):
         def label(img):
             r = subprocess.run(
-                ["sh", os.path.join(HERE, "calibrate.sh"), img, "--print-label"], capture_output=True, text=True
+                ["sh", os.path.join(HERE, "calibrate.sh"), img, "--print-label"],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PASS": "1"},
             )
             self.assertEqual(r.returncode, 0, r.stderr)
             return r.stdout.strip()
 
         a, b = label("merkle-n2304-kmax4096"), label("merkle-n2048-kmax1024")
         self.assertNotEqual(a, b, "two sets run on one day write different files")
-        self.assertTrue(re.fullmatch(r"\d{4}-\d\d-\d\d-calib-merkle-n2304-kmax4096", a), a)
+        self.assertTrue(re.fullmatch(r"\d{4}-\d\d-\d\d-calib-merkle-n2304-kmax4096-pass1", a), a)
 
 
 if __name__ == "__main__":

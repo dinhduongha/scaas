@@ -23,6 +23,8 @@
 !pqz-core/nethermind/pool-ceilings.json
 # op 13's vector file per pool set (the Merkle hash plan's Task 11: the calib stage copies it)
 !smartcontracts/vectors/pqz-pool/*/merkle-op.json
+# the ML-DSA calibration rows (the Merkle hash plan's Task 11a: the calib stage copies them beside verify.json)
+!pqz-core/nethermind/mldsa-rows.json
 !smartcontracts/vectors/pqz/proof_pqzl.json
 !smartcontracts/vectors/pqz/proof_pqzh.json
 !smartcontracts/vectors/pqz/*/proof_pqzl.json

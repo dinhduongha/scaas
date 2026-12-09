@@ -30,6 +30,12 @@ using Nethermind.Pqz;
 //           decoded and verified once, op 13's four mode and matrix cases answered (every output's bytes and length) and
 //           op 15's digest checked; no clock read (no ecMul, no timing), no price written;
 //           rc 1 on any wrong answer or an op 1 .. 7 selection without a row
+// PQ verify (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of verify.json and
+// the ML-DSA rows of mldsa-rows.json (PqVerify.cs), each answered once against its exact word before any clock read in a
+// full run, every priced run and a --pq pass; a wrong word: rc 1, no schedule, no pass output. A priced run writes
+// <label>-pq.json (the rows' p99 and gas, for pq_price.py) and its mldsa*Gas from the same rows (at least EIP-8355's base).
+//   --pq    the PQ verify rows only (no --ops): with --dry checked once, else timed into <label>-pq.json; no schedule
+//   --pq-falcon <verify.json> --pq-mldsa <mldsa-rows.json>   default: beside the corpus
 //   Calibrate cold                         (child: one cold OP_SELFTEST, prints its milliseconds)
 // t_ecMul = median of Nethermind's own BN254MulPrecompile.Run (EIP-196 vector, same process and JIT; after 2 s warm-up,
 // the smallest of 5 repeats' medians); per row
@@ -112,6 +118,12 @@ static class Cal
             Console.WriteLine($"# {gap}; no schedule written");
             return 2;
         }
+        bool pq = Array.IndexOf(a, "--pq") >= 0, dryRun = Array.IndexOf(a, "--dry") >= 0;
+        if (pq && ops is not null)
+        {
+            Console.WriteLine("# --pq and --ops: one selection; no schedule written");
+            return 2;
+        }
         Directory.CreateDirectory(outDir);
         // the pool circuit cache (owner 2026-12-07): the plugin's start-up op 15 probe, which builds the pool verifier's cached circuits
         // before any timed call, as at a node's start (a pool input before it is a node fault)
@@ -121,6 +133,18 @@ static class Cal
         string poolPath = Opt("--pool", Path.Combine(dataDir, "corpus-pool.jsonl")), ceilPath = Opt("--ceilings", Path.Combine(dataDir, "pool-ceilings.json"));
         // the pool group: the proof ops 8 .. 12 and 14, the Merkle hash 13 and the pool self-test 15 (complete: above)
         bool poolOps = ops is null || ops.Contains(PqzSchedule.OpPoolMerkleHash);
+        // fndsa-precompile FP-10, FP-13 (h): the Falcon and ML-DSA rows (a full run, every priced run, a --pq pass), each
+        // answered once against its word before anything is timed or written: a wrong word (an all-zero backend, say)
+        // ends the run with no schedule and no pass output
+        List<PqVerify.Row>? pqRows = pq || ops is null || !dryRun
+            ? PqVerify.Load(Opt("--pq-falcon", Path.Combine(dataDir, "verify.json")), Opt("--pq-mldsa", Path.Combine(dataDir, "mldsa-rows.json")))
+            : null;
+        if (pqRows is not null && PqVerify.Check(pqRows, W) > 0)
+        {
+            W("PQ verify: a wrong word; no schedule, no pass output (fndsa-precompile FP-13 (h))");
+            File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
+            return 1;
+        }
         var corpus = File.ReadLines(corpusPath).Select(l => JsonNode.Parse(l)!.AsObject()).Select(o =>
             (kind: (string)o["kind"]!, name: (string)o["name"]!, id: (string)o["id"]!, form: (string)o["form"]!, input: Convert.FromHexString((string)o["input"]!), expect: (string)o["expect"]!)).ToList();
         var fresh = File.ReadLines(freshPath).Select(l => JsonNode.Parse(l)!.AsObject())
@@ -150,6 +174,11 @@ static class Cal
         if (Array.IndexOf(a, "--dry") >= 0)
         {
             W($"# dry run ({label}) set {SelfTest.Set}; libpqz_ffi.so {PqzNative.LibraryPath} sha256 {SelfTest.LibrarySha256()}; no clock read, no price");
+            if (pq)
+            {
+                File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
+                return 0;
+            }
             int rc = 0;
             if (ops is null || ops.Any(o => o is >= 0 and <= 7)) rc |= Dry17(corpus.Select(r => (r.input, r.expect)), fresh.Select(f => f.input), keys, ops, sched, W);
             if (poolOps)
@@ -177,6 +206,14 @@ static class Cal
         List<List<double>> reps = [.. Enumerable.Range(0, 5).Select(_ => Time([mulIn], Math.Max(N * 10, 10_000), x => BN254MulPrecompile.Instance.Run(x, null!).IsSuccess))];
         List<double> ec = reps.MinBy(r => Pct(r, 0.5))!;
         double tEc = Pct(ec, 0.5);
+        if (pq)
+        {
+            W($"t_ecMul median {F(tEc)} ms ({F(6000 / tEc / 1e6)} M gas per ms)");
+            W("");
+            File.WriteAllText(Path.Combine(outDir, $"{label}-pq.json"), PqVerify.Time(pqRows!, N, tEc, label, W).ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
+            return 0;
+        }
         W($"t_ecMul median {F(tEc)} ms (p99 {F(Pct(ec, 0.99))}, n {ec.Count}) ⇒ {F(6000 / tEc / 1e6)} M gas per ms; min of 5 medians after 2 s warm-up: {string.Join(" ", reps.Select(r => F(Pct(r, 0.5))))}");
 
         W($"# rows {keys.Count}: {string.Join("; ", keys.Select(k => $"op {k.k.op} {k.id} {k.k.len}" + (k.k.op == PqzSchedule.OpMulti ? $" [{k.k.legs}, {k.k.aud}]" : "")))}");
@@ -269,28 +306,19 @@ static class Cal
         if (cold > 0) W($"OP_SELFTEST cold (first call in a fresh process, {coldMs.Count} processes): p50 {F(Pct(coldMs, 0.5))} ms, p99 {F(Pct(coldMs, 0.99))} ms ⇒ cold price would be {GasOf(Pct(coldMs, 0.99), tEc):N0} gas");
         W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; selftestGas = the smallest row = {minGas:N0} (D6, R3)");
 
-        // ML-DSA: ACVP external cases (pk ‖ sig ‖ msg: valid only with the empty context), EIP-8355 and the UA rows
-        JsonObject ext = JsonNode.Parse(File.ReadAllText(Path.Combine(uaDir, "pq_external.json")))!.AsObject();
-        // review 3w T-18: level 87 too, so a schedule written here keeps MLDSA87 (a schedule without mldsa87Gas drops it)
+        // ML-DSA and Falcon (fndsa-precompile FP-10, FP-13 (h)): the PQ verify rows, every call checking its word; the pass
+        // output for pq_price.py; the ML-DSA keys of this one-schedule output from the same rows (review 3w T-18: level 87
+        // too), at least EIP-8355's base
+        JsonObject pqPass = PqVerify.Time(pqRows!, N, tEc, label, W);
+        File.WriteAllText(Path.Combine(outDir, $"{label}-pq.json"), pqPass.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         long[] mlGas = new long[3];
-        var levels = new[] { (44, MlDsa.Pk44, MlDsa.Sig44, MlDsa.Base44), (65, MlDsa.Pk65, MlDsa.Sig65, MlDsa.Base65), (87, MlDsa.Pk87, MlDsa.Sig87, MlDsa.Base87) };
+        var levels = new[] { (44, MlDsa.Base44), (65, MlDsa.Base65), (87, MlDsa.Base87) };
         for (int lv = 0; lv < levels.Length; lv++)
         {
-            var (lvl, pk, sig, bas) = levels[lv];
-            List<byte[]> ins = [];
-            foreach (JsonNode? c in ext["acvp_mldsa"]!["cases"]!.AsArray())
-            {
-                if ((string)c!["iface"]! != "external") continue;
-                byte[] p = Convert.FromHexString(((string)c["pk"]!)[2..]), m = Convert.FromHexString(((string)c["mprime"]!)[2..]);
-                if (p.Length != pk) continue;
-                ins.Add([.. p, .. Convert.FromHexString(((string)c["sig"]!)[2..]), .. m[(2 + m[1])..]]);
-            }
-            if (ins.Count == 0) throw new InvalidOperationException($"ML-DSA-{lvl}: no ACVP external inputs");
-            List<double> t = Time(ins, N, x => (lvl switch { 44 => MlDsa44Precompile.Instance.Run(x, null!), 65 => MlDsa65Precompile.Instance.Run(x, null!), _ => MlDsa87Precompile.Instance.Run(x, null!) }).IsSuccess);
-            double p99 = Pct(t, 0.99);
-            long cal = GasOf(p99, tEc);
+            var (lvl, bas) = levels[lv];
+            long cal = pqPass["rows"]!.AsArray().Where(r => (string)r!["kind"]! == $"mldsa{lvl}").Max(r => (long)r!["gas"]!);
             mlGas[lv] = Math.Max(bas, cal);
-            W($"ML-DSA-{lvl}: {ins.Count} ACVP inputs, p50 {F(Pct(t, 0.5))} ms, p99 {F(p99)} ms ⇒ calibrated {cal:N0}, EIP-8355 BASE {bas:N0} ⇒ mldsa{lvl}Gas {Math.Max(bas, cal):N0}");
+            W($"ML-DSA-{lvl}: the PQ verify rows' largest gas {cal:N0}, EIP-8355 BASE {bas:N0} ⇒ mldsa{lvl}Gas {mlGas[lv]:N0}");
         }
 
         W("");

@@ -141,6 +141,9 @@ COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl pqz-core/nethermind/b
 # op 13's vector file, the source of the pool corpus' merkle rows (the Merkle hash plan's Task 11; its digest checked
 # against the source's after the build)
 COPY smartcontracts/vectors/pqz-pool/${PQZ_SET}/merkle-op.json /opt/pqz-calibrate/data/
+# the PQ verify rows (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of
+# verify.json and the ML-DSA rows of mldsa_rows.mjs, the same for every set
+COPY smartcontracts/vectors/fndsa/verify.json pqz-core/nethermind/mldsa-rows.json /opt/pqz-calibrate/data/
 COPY smartcontracts/vectors/ua/pq_external.json /opt/pqz-calibrate/data/ua/
 RUN cp /nethermind/plugins/libpqz_ffi.so /opt/pqz-calibrate/
 ENTRYPOINT ["dotnet", "/opt/pqz-calibrate/Calibrate.dll"]

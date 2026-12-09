@@ -195,7 +195,7 @@ CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh pqz1                  
 CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh pqz6   # 2.2.0-pqz6 + -calib (runs/2026-10-30-image-pqz6.txt)
 # 7. Calibrate the gas prices on the chain host (2026-10-31: two runs in slices, runs/2026-10-30-fs3-t13-calib-step.sh, then
 #    runs/2026-10-31-fs3-t13-rows-one-baseline.py: the rows of chain/engine-pqz.json; see § Prices)
-scripts/capped pqz-core/nethermind/calibrate.sh pqz1                                       # ONE run: runs/<date>-calib-pqz1.txt, chain/engine-pqz.json
+PASS=1 scripts/capped pqz-core/nethermind/calibrate.sh pqz1                                # ONE pass: runs/<date>-calib-pqz1-pass1{.txt,-engine-pqz.json,-pq.json}
 ```
 
 **The pool group (the Merkle hash plan's Task 11, PQP-0054).** Op 13 (the Merkle hash) and the pool proof ops 8 to 12,
@@ -237,7 +237,10 @@ installed files, `RUST_TOOLCHAIN_SHA256`); no C compiler takes part (the node's 
 The commands show the first image label, `pqz1`; the live image is `pqz11` (above). History: the multi-recipient
 calibration of 2026-10-17 was `calibrate.sh pqz2 --ops 7`: it writes only the op 7 rows
 (`runs/2026-10-17-calib-ops7*`) and leaves `chain/engine-pqz.json` unchanged, because those rows join the live rows in
-a second schedule.
+a second schedule. Since the Merkle hash plan's Task 11a (fndsa-precompile FP-10) no pass writes `chain/engine-pqz.json`: a pass writes
+only its run directory, its outputs named with its pass id (`PASS=<n>`, never overwritten on the same day), and the file
+changes only through the reset step or `chain/add-schedule.py`. The Falcon and ML-DSA prices come from two passes'
+`-pq.json` through `pq_price.py` (`mldsa_rows.mjs` writes the ML-DSA rows, `mldsa-rows.json`).
 
 **`FFI_REV` (2026-10-21; `2.2.0-pqz5` was built the same way, `FFI_REV=349b96b8`).** On main the library sources moved on after the reviewed build (pqzl-fs3 Task 5: the PQZL
 `proofSystemId` v3 and regenerated vectors; A-3 secret wiping), so a build from the work tree gives `ee2f7096…`, not
