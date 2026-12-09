@@ -267,6 +267,30 @@ library ZetherPoolLib {
         return (l.roots, l.rootCount);
     }
 
+    /// ZAP-0012: the ring of the ASP's last 30 roots and the number posted.
+    function poolAspRoots() public view returns (bytes32[30] memory roots, uint64 aspSeq) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        return (l.aspRoots, l.aspSeq);
+    }
+
+    /// ZAP-0026 (§5.6): the common checks (`PoolDisabled`, `Expired`), `NAMED_ASP` (`PoolFieldForMode`), `seq == aspSeq +
+    /// 1` (`AspSeq`), `0 < root < r` (`NotAField`); then the root into slot `aspSeq mod 30` of the ring, `aspSeq = seq`,
+    /// `PoolAspRoot`. Returns `aspUA` and the digest it signs; the token checks the signature after (controller call 26:
+    /// a refusal reverts the push with the call).
+    function setAspRoot(bytes32 root, uint64 seq, uint64 validUntilBlock, bytes32 separator)
+        public
+        returns (bytes32, bytes32)
+    {
+        poolOpen(validUntilBlock);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        if (l.associationMode != NAMED_ASP) revert IZetherPool.PoolFieldForMode();
+        if (seq != l.aspSeq + 1) revert IZetherPool.AspSeq();
+        if (root == 0 || uint256(root) >= R) revert IZetherPool.NotAField();
+        (l.aspRoots[l.aspSeq % WINDOW], l.aspSeq) = (root, seq);
+        emit IZetherPool.PoolAspRoot(root, seq);
+        return (l.aspUA, _aspRootDigest(Typed(separator, ChainEnvCode.chainUid()), root, seq, validUntilBlock));
+    }
+
     /// ZAP-0012: the number of deposits.
     function poolDepositCount() public view returns (uint64) {
         return uint64(ZetherPoolStore.$().depositLabels.length);

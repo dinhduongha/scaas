@@ -109,6 +109,7 @@ interface IWrappedZetherRegulatedTokenAbi {
         uint256 tax,
         bytes32 digest
     );
+    event PoolAspRoot(bytes32 root, uint64 seq);
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
@@ -208,6 +209,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error AmountOutOfRange(uint256 amount, uint256 max);
     error AmountZero();
     error AspRootForbidden();
+    error AspSeq();
     error AssociateFailed(int64 responseCode);
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
@@ -343,6 +345,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error PoolConfigInvalid(uint8 field);
     error PoolDecoyFee();
     error PoolDisabled();
+    error PoolFieldForMode();
     error PoolKeyDigest(uint8 circuitId);
     error PoolLeg();
     error PoolNonce();
@@ -923,6 +926,10 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         _forward(_MO);
     }
 
+    function mtxPoolSetAspRoot(bytes32, uint64, uint64, IUARegistry.UASig calldata) external {
+        _forwardRaw(_MO);
+    }
+
     function mtxPoolWithdraw(
         ZetherPoolTypes.ZetherPoolWithdraw calldata,
         ZetherPoolTypes.ZetherPoolDelivery calldata,
@@ -1236,6 +1243,10 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         )
     {
         _forwardView(_MW);
+    }
+
+    function poolAspRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
     }
 
     function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {

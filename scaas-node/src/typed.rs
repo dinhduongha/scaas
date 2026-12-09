@@ -289,6 +289,9 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor (purpose `zether-pool`); the
     // call takes five members of the signed statement and, unsigned, the proof; the token reads `chainUid` and hashes the proof itself
     ("ZetherPoolRagequit", "mtxPoolRagequit", Z, "ZetherPoolRagequitStatement statement,bytes32 proofHash", "statement.label statement.leafIndex statement.amount statement.nullifier statement.validUntilBlock proof:bytes @ua"),
+    // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA` (purpose `zether-pool`); the
+    // call takes `root`, `seq`, `validUntilBlock`; the token reads `chainUid`
+    ("ZetherPoolAspRoot", "mtxPoolSetAspRoot", Z, "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock", "root seq validUntilBlock @ua"),
     // set-auditor (spec §5.2): the new auditor's `AuditorConsent` in a confidential token's domain, no entry (the node relays the
     // consent a client built beside the holder's op, it never builds one)
     ("AuditorConsent", "", ZP, "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", ""),
@@ -3380,9 +3383,10 @@ mod tests {
         // CTR-GOV-0034: -> (111, 146, 143), the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`
         // zether-pool T17 (ZAP-0084): -> (112, 147, 144), `ZetherPoolDepositPublic` (one Zether domain in the vectors)
         // zether-pool T18 (ZAP-0084): -> (113, 148, 145), `ZetherPoolDepositHidden`; T20: -> (114, 149, 146), `ZetherPoolRagequit`
+        // zether-pool T23 (ZAP-0084): -> (115, 150, 147), `ZetherPoolAspRoot`
         assert_eq!(
             (structs, domains, calldata),
-            (114, 149, 146),
+            (115, 150, 147),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3398,11 +3402,11 @@ mod tests {
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
         // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`; CTR-GOV-0034: -> 116, the two pool exclusions; zether-pool T17 (ZAP-0084):
         // -> 117, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 118, `ZetherPoolDepositHidden`; T20: -> 119,
-        // `ZetherPoolRagequit`
+        // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            119,
-            "114 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            120,
+            "115 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -4257,6 +4261,8 @@ mod tests {
                     &DEPOSIT_HIDDEN_OFF[..]
                 } else if name == "ZetherPoolRagequit" {
                     &RAGEQUIT_OFF[..]
+                } else if name == "ZetherPoolAspRoot" {
+                    &["chainUid"][..]
                 } else {
                     &["accSeq", "modeNonce"][..]
                 };
@@ -4300,6 +4306,7 @@ mod tests {
                             | "ZetherPoolDepositPublic"
                             | "ZetherPoolDepositHidden"
                             | "ZetherPoolRagequit"
+                            | "ZetherPoolAspRoot"
                     ) && m.data == base.data;
                     assert!(
                         digest_only

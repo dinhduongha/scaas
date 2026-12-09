@@ -59,6 +59,8 @@ T21 = "test/zether/pool/PoolAuditorLink.t.sol"
 AL21 = "        _verifyAuditorLink(d, digest, abi.decode(z.auditorKey, (IZetherToken.G1)), epoch, b, m);\n"
 T19 = "test/zether/pool/PoolWithdraw.t.sol"
 T22 = "test/zether/pool/PoolWithdrawHidden.t.sol"
+T23 = "test/zether/pool/PoolAsp.t.sol"
+PUSH23 = "        (l.aspRoots[l.aspSeq % WINDOW], l.aspSeq) = (root, seq);\n"
 KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
 TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
 REC22 = (
@@ -567,6 +569,14 @@ TASKS = {
         ("wh-credit-record-not-stored", [(PLIB, REC22, "")], forge(T22, "test_acceptedPerAuditorMode"), "test_acceptedPerAuditorMode"),
         ("wh-memo-not-stored", [(PLIB, "        l.withdrawMemos[w.nullifier] = w.wMemo;\n", "        if (false) l.withdrawMemos[w.nullifier] = w.wMemo;\n")], forge(T22, "test_acceptedPerAuditorMode"), "test_acceptedPerAuditorMode"),
         ("wh-total-lowered-by-credit", [(PLIB, TOT22, TOT22.replace("-= w.fee;", "-= uint256(w.fee) + 1;"))], forge(T22, "test_acceptedPerAuditorMode"), "test_acceptedPerAuditorMode"),
+    ],
+    # Task 23: the ASP root (ZAP-0026) and its window (ZAP-0012); `asp-window-unbounded` keeps every root after the 30th
+    # out of the ring, so the first 30 stay known for ever (controller call 26)
+    "23": [
+        ("asp-seq-unchecked", [(PLIB, "if (seq != l.aspSeq + 1) revert", "if (false) revert")], forge(T23, "test_setAspRootChecks"), "test_setAspRootChecks"),
+        ("asp-zero-root-ok", [(PLIB, "if (root == 0 || uint256(root) >= R)", "if (uint256(root) >= R)")], forge(T23, "test_setAspRootChecks"), "test_setAspRootChecks"),
+        ("asp-window-unbounded", [(PLIB, PUSH23, "        if (l.aspSeq < WINDOW) l.aspRoots[l.aspSeq] = root;\n        l.aspSeq = seq;\n")], forge(T23, "test_rootLeavesWindowAfterThirty"), "test_rootLeavesWindowAfterThirty"),
+        ("asp-unwritten-known", [(PLIB, "_inWindow(l.aspRoots, l.aspSeq, aspRoot)", "_inWindow(l.aspRoots, WINDOW, aspRoot)")], forge(T23, "test_unwrittenSlotNeverKnown"), "test_unwrittenSlotNeverKnown"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

@@ -350,7 +350,7 @@ release checks over the whole.
 24. **`ZetherPoolLib` over its library T-1 line (35,694 B) from Task 21 on** (owner 2026-12-09): no split until the last
     source task (26); the split is decided then, before the batch after Task 27; the size gate's `ZetherPoolLib` error
     is known until then. Its baseline row stays unmoved so the gate keeps showing it; any other contract crossing its
-    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B.
+    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B.
 25. **The hidden withdraw's rows and mutants** (2026-12-09, Task 22; controller call, the owner may override):
     `PoolHiddenFixture.t.sol` (`HIDDEN_FIXTURE=1`) writes `hidden-fixture.json` over `PoolWithdrawBase`'s scenario and
     four kind-2 tokens (H0 `FULL` / `BUNDLE`, H1 `NONE` / `COMPACT`, H2 `OPTIONAL` / `BUNDLE`, H3 `OPTIONAL` /
@@ -367,6 +367,22 @@ release checks over the whole.
     `wd-nf-range-skipped`, `wd-zero-change-not-inserted` and `wd-regfeeto-skipped` retargeted to the shared or now
     repeated text (same mutation). `Groups.t.sol`'s stub walk sends 4,096 zero bytes (was 2,048): the hidden
     withdraw's static head is 99 words.
+26. **The ASP root's entry, rows and mutants** (2026-12-09, Task 23; controller call, the owner may override): one
+    library call `ZetherPoolLib.setAspRoot` makes ZAP-0026's checks in its order (the common checks, `PoolFieldForMode`,
+    `AspSeq`, `NotAField`), pushes the root into slot `aspSeq mod 30` and emits `PoolAspRoot`, and returns `aspUA` and
+    its digest; the token then checks `aspUA`'s signature (`requireAuthorized`, `PURPOSE_ZETHER_POOL`), a refusal
+    reverting the push with the call. `PAUSE` is not checked (ZAP-0026 names only the common checks).
+    `PoolFieldForMode()` and `AspSeq()` take no arguments. `PoolAspFixture.t.sol` (`ASP_FIXTURE=1`) writes
+    `asp-fixture.json` over `PoolWithdrawBase`'s scenario and one kind-2 token A (`LINEAGE`, `NAMED_ASP`, `aspUA` bob, a
+    registered Zether UA), and `zether-pool-vectors asps` proves one row under key 2 into `asp-entries.json` (`asps
+    --check` in CI), the note's label at position 1 of the ASP tree over `[OTHER_LABEL, label₀]` (the generator reads a
+    row's `aspLabels` and `aspIndex`; the withdraw rows now print the proof's `aspRoot`, 0 without association, so the
+    files of Tasks 19, 21 and 22 are unchanged). A root without the label is the row's proof against another posted root
+    (`BadProof`); the hidden withdraw's window check is one test on an unposted root. The plan's
+    `asp-window-unbounded` keeps every root after the thirtieth out of the ring (the first thirty stay known);
+    `asp-unwritten-known` scans all 30 slots whatever `aspSeq`. `ZetherPoolAspRoot` joins the typed tables
+    (`typed_ops.json`, clientkeys, ua-rs, zether-prover, scaas-sdk `PLANNED`, node `TYPED`, `selector_audit` `SIGNED`)
+    as Tasks 17, 18 and 20 did.
 
 ---
 
@@ -1115,7 +1131,9 @@ and 21, not used again here). Produces: the entry of §5.7;
 
 ### Task 23: `NAMED_ASP`: `mtxPoolSetAspRoot` and the ASP window (ZAP-0026, ZAP-0012, ZAP-0044)
 
-**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolAsp.t.sol`
+**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `ZetherLayer.sol`, the faces (`add_zether_pool.py`, `gen_faces.py`);
+Test `test/zether/pool/PoolAsp.t.sol`, `harness/PoolAspFixture.t.sol`; vectors `asp-fixture.json`, `asp-entries.json`; the
+typed tables of controller call 26
 
 **Interfaces:** Consumes (L0 Tasks 8, 10): circuits with the association bit (2, 3, 6, 7, 10, 11, 14, 15) and the
 association rows of `trees.json`. Produces: the entry of §5.6; `poolAspRoots()` with `aspSeq`; the `aspRoot` check of

@@ -91,6 +91,8 @@ const PLAN = {
   ZetherPoolDepositHidden: "0x7839cdf2…8b100fabb0",
   // ZAP-0022 (zether-pool L2 Task 20): the ragequit, ZetherPoolLib.TH_RAGEQUIT (zether-pool/typed.json's typehash)
   ZetherPoolRagequit: "0x13b6730a…3e0fbe4d5",
+  // ZAP-0026 (zether-pool L2 Task 23): an ASP root, ZetherPoolLib.TH_ASP_ROOT (zether-pool/typed.json's typehash)
+  ZetherPoolAspRoot: "0x08e5f49d…4bbf4e82",
   UACancelNonce: "0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54",
   UASetMandate: "0x77cac4912d9b5ea899e4894cd527290f239809543c0a3604b89ef74796d88492",
   UASetPayee: "0xf0fb362dece88eadf659a55ed5c2606877293dbd69f9bb7eba806da921a77dc4",
@@ -305,7 +307,8 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool L2 Task 17 (ZAP-0084): + the raw `ZetherPoolDepositPublic` (its own `UASig`, no envelope): 118, 105
   // zether-pool L2 Task 18 (ZAP-0084): + the raw `ZetherPoolDepositHidden` (its own `UASig`, no envelope): 119, 105
   // zether-pool L2 Task 20 (ZAP-0084): + the raw `ZetherPoolRagequit` (its own `UASig`, no envelope): 120, 105
-  assert.equal(Object.keys(TYPED_OPS).length, 120);
+  // zether-pool L2 Task 23 (ZAP-0084): + the raw `ZetherPoolAspRoot` (its own `UASig`, no envelope): 121, 105
+  assert.equal(Object.keys(TYPED_OPS).length, 121);
   assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 105);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);

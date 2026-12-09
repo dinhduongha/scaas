@@ -296,6 +296,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolDepositHidden", &["zether"]),
     // zether-pool L2 Task 20 (ZAP-0022): the ragequit, likewise
     ("mtxPoolRagequit", &["zether"]),
+    // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
+    ("mtxPoolSetAspRoot", &["zether"]),
 ];
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";

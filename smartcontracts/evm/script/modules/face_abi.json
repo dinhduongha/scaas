@@ -10786,6 +10786,11 @@
     },
     {
      "inputs": [],
+     "name": "AspSeq",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -11993,6 +11998,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -13372,6 +13382,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "indexed": true,
        "internalType": "bytes32",
        "name": "label",
@@ -14167,6 +14196,11 @@
     {
      "inputs": [],
      "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AspSeq",
      "type": "error"
     },
     {
@@ -15217,6 +15251,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -16242,6 +16281,25 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
      "type": "event"
     },
     {
@@ -30399,6 +30457,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AspSeq",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "int64",
@@ -31755,6 +31818,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -33379,6 +33447,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "indexed": true,
        "internalType": "bytes32",
        "name": "label",
@@ -34453,6 +34540,11 @@
     {
      "inputs": [],
      "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AspSeq",
      "type": "error"
     },
     {
@@ -35648,6 +35740,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -36921,6 +37018,25 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
      "type": "event"
     },
     {

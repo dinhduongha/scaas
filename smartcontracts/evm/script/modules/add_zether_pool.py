@@ -146,6 +146,16 @@ ROWS = [
         "",
     ),
     row("0f83155c", "poolCredit", "view", "", ["bytes32 nf"], "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0"),
+    # Task 23: the ASP's root (ZAP-0026), signed by `aspUA`; the ASP ring (ZAP-0066)
+    row(
+        "18d24710",
+        "mtxPoolSetAspRoot",
+        "nonpayable",
+        "",
+        ["bytes32 root", "uint64 seq", "uint64 validUntilBlock", "IUARegistry.UASig calldata auth"],
+        "",
+    ),
+    row("ff52ec64", "poolAspRoots", "view", "", [], "bytes32[30] memory _p0, uint64 _p1"),
 ]
 # The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -160,8 +170,10 @@ def er(name, *inputs):
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
 # deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19), the ragequit's (Task 20), the auditor
-# link's (Task 21), the hidden withdraw's (Task 22)
+# link's (Task 21), the hidden withdraw's (Task 22), the ASP root's (Task 23)
 ERRORS = [
+    er("AspSeq"),
+    er("PoolFieldForMode"),
     er("BadCredit"),
     er("BadCreditSigma"),
     er("BadOpeningPok"),
@@ -203,8 +215,9 @@ def arg(t, n, indexed):
     return {"indexed": indexed, "internalType": t, "name": n, "type": t}
 
 
-# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023; Task 22: ZAP-0063)
+# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023; Task 22: ZAP-0063; Task 23: ZAP-0026)
 EVENTS = [
+    ev("PoolAspRoot", arg("bytes32", "root", False), arg("uint64", "seq", False)),
     ev(
         "PoolWithdrawnHidden",
         arg("bytes32", "nullifier", True),

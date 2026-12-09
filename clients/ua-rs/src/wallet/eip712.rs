@@ -1022,6 +1022,8 @@ const OPS: &[Op] = &[
     raw("ZetherPoolDepositHidden", "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash", &[Z]),
     // ZAP-0022 (anonymity contract spec §5.4): the depositor's ragequit, its own struct over its statement (no envelope)
     raw("ZetherPoolRagequit", "ZetherPoolRagequitStatement statement,bytes32 proofHash", &[Z]),
+    // ZAP-0026 (anonymity contract spec §5.6): the pool's ASP posts a root, its own struct (no envelope)
+    raw("ZetherPoolAspRoot", "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock", &[Z]),
     // CTR-GOV-0033 Change (owner 2026-11-24): the keyed cancel, `lane` in the map the router checks for an op on `target`
     op("UACancelNonceFor", "address target,uint256 lane", &[ROUTER], None),
     op("UAGrantRole", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),

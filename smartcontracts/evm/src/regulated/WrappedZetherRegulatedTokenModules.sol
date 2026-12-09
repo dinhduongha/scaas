@@ -1354,6 +1354,13 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         _mtxPoolRagequitBody(label, leafIndex, amount, nullifier, validUntilBlock, proof, auth);
     }
 
+    function mtxPoolSetAspRoot(bytes32 root, uint64 seq, uint64 validUntilBlock, IUARegistry.UASig calldata auth)
+        external
+        onlyDelegated
+    {
+        _mtxPoolSetAspRootBody(root, seq, validUntilBlock, auth);
+    }
+
     function mtxPoolWithdraw(
         ZetherPoolTypes.ZetherPoolWithdraw calldata w,
         ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
@@ -1372,6 +1379,10 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         bytes calldata proof
     ) external onlyDelegated {
         _mtxPoolWithdrawHiddenBody(w, credit, sigma, delivery, link, proof);
+    }
+
+    function poolAspRoots() external view onlyDelegated returns (bytes32[30] memory _p0, uint64 _p1) {
+        return _poolAspRootsBody();
     }
 
     function poolAuditorLink(bytes32 nf)

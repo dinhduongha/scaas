@@ -762,9 +762,10 @@ pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
         "ZetherRollOver" | "ZetherSetRollOverMode" => "zether-owner",
         "PqzRollOver" | "PqzAuth" => "zether-auth",
         "AuditorConsent" => "auditor-consent",
-        "ZetherPoolDepositPublic" | "ZetherPoolDepositHidden" | "ZetherPoolRagequit" => {
-            "zether-pool"
-        }
+        "ZetherPoolDepositPublic"
+        | "ZetherPoolDepositHidden"
+        | "ZetherPoolRagequit"
+        | "ZetherPoolAspRoot" => "zether-pool",
         _ => "metatx",
     })?)
 }

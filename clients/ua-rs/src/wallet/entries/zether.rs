@@ -129,6 +129,14 @@ pub(super) const ROWS: &[Def] = &[
         "ZetherPoolRagequitStatement statement,bytes32 proofHash",
         "statement.label statement.leafIndex statement.amount statement.nullifier statement.validUntilBlock proof:bytes @ua",
     ),
+    // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA`; the token reads `chainUid`
+    (
+        "ZetherPoolAspRoot",
+        "mtxPoolSetAspRoot",
+        Z,
+        "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
+        "root seq validUntilBlock @ua",
+    ),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain, no entry (relayed beside the
     // holder's op, never built here)
     (

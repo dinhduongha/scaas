@@ -167,6 +167,20 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolCredit(nf);
     }
 
+    function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {
+        return ZetherPoolLib.poolAspRoots();
+    }
+
+    /// @notice ZAP-0026 (§5.6): the library's checks and push (`ZetherPoolLib.setAspRoot`), then `aspUA`'s signature over
+    ///         `ZetherPoolAspRoot` (`PURPOSE_ZETHER_POOL`); a refused signature reverts the push.
+    function _mtxPoolSetAspRootBody(bytes32 root, uint64 seq, uint64 validUntilBlock, IUARegistry.UASig calldata auth)
+        internal
+    {
+        (bytes32 asp, bytes32 signed) =
+            ZetherPoolLib.setAspRoot(root, seq, validUntilBlock, _separator(ChainEnvCode.chainUid()));
+        IUARegistry(_registry()).requireAuthorized(asp, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
+    }
+
     /// @notice ZAP-0017, ZAP-0018 (§5.2): a public deposit. The checks in ZAP-0017's order: the pool, the expiry and the
     ///         denominations (the library), `PAUSE` (`_regPoolPause`), the library's checks to the label, the
     ///         depositor's admission on kinds 10 / 11 (`_regSender`, then `_regReceiver`, before the signature, ZAP-0045),

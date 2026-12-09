@@ -791,6 +791,19 @@ const OPS = {
       ["UASig", uaSigOf(sig)],
     ],
   },
+  // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA` (purpose `zether-pool`); the
+  // token reads `chainUid`, the call takes the other three words
+  ZetherPoolAspRoot: {
+    raw: "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
+    on: ZETHER,
+    entry: "mtxPoolSetAspRoot",
+    call: (m, sig) => [
+      ["bytes32", m.root],
+      ["uint64", m.seq],
+      ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
   // CTR-PQZ-0041: the holder's rollover with skip marks on an opening token (purpose `zether-auth`, as `PqzAuth`); `rollSeq` and
   // `rolled` from `pqzAccount(ua, keyVersion)`, `entriesHash` over the entries' contents; the call takes neither
   PqzRollOver: {

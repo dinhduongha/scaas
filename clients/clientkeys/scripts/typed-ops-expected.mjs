@@ -310,6 +310,8 @@ const OTHER = {
     d.extra.proof,
     ["0x", s, []],
   ],
+  // ZAP-0026: the call takes `root`, `seq`, `validUntilBlock`; never `chainUid`
+  ZetherPoolAspRoot: (m, s) => [m.root, m.seq, m.validUntilBlock, ["0x", s, []]],
 };
 const ACCOUNT = new Set(["AddKey", "RemoveKey", "RotateKey", "SetGuardian", "CancelRecovery"]);
 

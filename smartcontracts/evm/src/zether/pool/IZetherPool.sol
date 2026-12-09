@@ -163,6 +163,18 @@ interface IZetherPool {
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external;
+
+    /// ZAP-0026: a pool field of another association mode (`mtxPoolSetAspRoot` off `NAMED_ASP`).
+    error PoolFieldForMode();
+    /// ZAP-0026: `seq` is not `aspSeq + 1`.
+    error AspSeq();
+    /// ZAP-0026: the ASP posted `root` as its `seq`-th.
+    event PoolAspRoot(bytes32 root, uint64 seq);
+
+    /// ZAP-0026 (§5.6, `NAMED_ASP`): the pool's `aspUA` posts `root` as its `seq`-th (`aspSeq + 1`), signed over
+    /// `ZetherPoolAspRoot` (purpose `zether-pool`); `0 < root < r`; pushed into the ASP ring of the last 30.
+    function mtxPoolSetAspRoot(bytes32 root, uint64 seq, uint64 validUntilBlock, IUARegistry.UASig calldata auth)
+        external;
     /// PWR-0002: a probe without the gas of its whole price (the factory's signature and selector, one error).
     error ProbeGasLow(uint256 gasLeft);
 
@@ -202,4 +214,7 @@ interface IZetherPool {
     /// SSTORE2 pointer, as the token's disclosure mode stored it), `keyEpoch` and that epoch's auditor key (all zero when
     /// none).
     function poolCredit(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory);
+    /// ZAP-0012, ZAP-0066 (`NAMED_ASP`): the ring of the ASP's last 30 roots (slot `k mod 30` holds the `(k+1)`-th posted)
+    /// and `aspSeq`, the number posted (the ASP signs `aspSeq + 1`).
+    function poolAspRoots() external view returns (bytes32[30] memory roots, uint64 aspSeq);
 }
