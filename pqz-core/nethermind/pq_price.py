@@ -11,12 +11,14 @@ alike. ML-DSA figures go to the owner, never into a schedule. Per kind:
     base = ceil(max(gas - w * ceil(msgLen / 32))) over every row of every pass, w = 64 for a Falcon degree, 6 for an
            ML-DSA level (FP-2): the smallest base whose charge covers every row at its own length
 The whole input is refused, nothing written (exit 1): fewer than two passes, passes holding different kinds, a file that
-cannot be read, two passes with the same `pass` id or a pass without one. Per kind, withheld (no price; printed with its
+cannot be read (not JSON, or not an object with a list of rows of known kinds), two passes with the same `pass` id
+or a pass without one; an older table at the output path is removed. Per kind, withheld (no price; printed with its
 reason and rows, for the owner) and every other kind priced: no 65,536-byte row in each class in every pass, or a
-non-finite gas figure. The table holds the priced kinds only."""
+gas figure that is not a finite number. The table holds the priced kinds only ("no kind priced" when it is empty)."""
 
 import json
 import math
+import os
 import sys
 
 FALCON = ("fndsa512", "fndsa1024")
@@ -31,6 +33,27 @@ class Refused(Exception):
 
 def words(n):
     return (n + 31) // 32
+
+
+def finite(g):
+    """a finite number (a bool, a string, null or an integer too large for a float is not)"""
+    try:
+        return type(g) in (int, float) and math.isfinite(g)
+    except OverflowError:
+        return False
+
+
+def shape(p):
+    """a pass's shape, or the reason it cannot be read: an object with a list of rows, each an object whose kind is one
+    of WORD's and whose msgLen is a non-negative integer"""
+    if not isinstance(p, dict) or not isinstance(p.get("rows"), list):
+        return "not an object with a list of rows"
+    for r in p["rows"]:
+        if not isinstance(r, dict) or r.get("kind") not in WORD:
+            return f"a row not an object of a known kind: {str(r)[:80]}"
+        if type(r.get("msgLen")) is not int or r["msgLen"] < 0:
+            return f"{r.get('id')}: msgLen {r.get('msgLen')!r}"
+    return None
 
 
 def base(rows, w):
@@ -60,7 +83,7 @@ def price(passes):
             for c in CLASSES
             if not any(r["kind"] == k and r["class"] == c and r["msgLen"] == LONG for r in p["rows"])
         ]
-        bad = [f"{i} {r['id']} gas {r['gas']}" for i, r in rows if not math.isfinite(r["gas"])]
+        bad = [f"{i} {r.get('id')} gas {str(r.get('gas'))[:40]}" for i, r in rows if not finite(r.get("gas"))]
         if missing:
             withheld[k] = (f"no {LONG:,} B row in {', '.join(missing)}", rows)
         elif bad:
@@ -79,17 +102,23 @@ def main(argv):
         for f in argv[1:-1]:
             try:
                 with open(f) as h:
-                    passes.append(json.load(h))
+                    p = json.load(h)
             except (OSError, ValueError) as e:
                 raise Refused(f"{f} cannot be read: {e}")
+            why = shape(p)
+            if why:
+                raise Refused(f"{f} cannot be read: {why}")
+            passes.append(p)
         table, withheld = price(passes)
     except Refused as e:
+        if os.path.exists(argv[-1]):
+            os.remove(argv[-1])  # no older table survives a refusal (a later add-schedule.py must not read it)
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1
     with open(argv[-1], "w") as f:
         json.dump(table, f, indent=1)
         f.write("\n")
-    print(f"pq_price: {argv[-1]}: " + ", ".join(f"{k} {v:,}" for k, v in table.items()))
+    print(f"pq_price: {argv[-1]}: " + (", ".join(f"{k} {v:,}" for k, v in table.items()) or "no kind priced"))
     for k, (why, rows) in withheld.items():
         print(f"pq_price: WITHHELD {k} (no price, to the owner): {why}")
         for i, r in rows:

@@ -174,6 +174,69 @@ class PqPrice(unittest.TestCase):
             self.assertEqual(s1["fndsa512Gas"], 47_000, "the table's figure")
             self.assertNotIn("fndsa1024Gas", s1)
 
+    def test_malformed_pass_cannot_be_read(self):
+        # a parseable file of the wrong shape: the whole input refused as unreadable, by name, no traceback
+        good = falcon_pass(40_000)
+        other = falcon_pass(40_000, kinds=("fndsa512", "fndsa1024", "falcon2048"))
+        for name, bad in (
+            ("a list", []),
+            ("no rows", {"pass": "fixture-norows"}),
+            ("rows not a list", {"pass": "fixture-rowsdict", "rows": {}}),
+            ("a row not an object", {"pass": "fixture-rowstr", "rows": ["x"]}),
+            ("a kind outside WORD", other),
+        ):
+            with tempfile.TemporaryDirectory() as d:
+                a, b, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
+                json.dump(good, open(a, "w"))
+                json.dump(bad, open(b, "w"))
+                r = cli(a, b, out)
+                self.assertEqual(r.returncode, 1, f"{name}: {r.stdout}{r.stderr}")
+                self.assertIn("cannot be read", r.stdout, name)
+                self.assertNotIn("Traceback", r.stderr, name)
+                self.assertFalse(os.path.exists(out), name)
+
+    def test_non_number_gas_withheld(self):
+        # a gas that is no finite number (null, a string, missing, an integer too large for a float): that kind withheld
+        for bad in (None, "41000", 10**400, "absent"):
+            a, b = falcon_pass(40_000), falcon_pass(40_000)
+            r0 = next(r for r in b["rows"] if r["kind"] == "fndsa1024")
+            r0.pop("gas") if bad == "absent" else r0.update({"gas": bad})
+            t, w = P.price([a, b])
+            self.assertEqual(t, {"fndsa512": 40_000}, f"{bad!r}: the other kind priced")
+            self.assertIn("not finite", w["fndsa1024"][0], repr(bad))
+        with tempfile.TemporaryDirectory() as d:
+            fa, fb, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
+            json.dump(a, open(fa, "w"))
+            b2 = falcon_pass(40_000)
+            # a marker gas, written to the file as an integer of 401 digits
+            next(r for r in b2["rows"] if r["kind"] == "fndsa1024")["gas"] = 7
+            open(fb, "w").write(json.dumps(b2).replace('"gas": 7}', '"gas": 1' + "0" * 400 + "}"))
+            r = cli(fa, fb, out)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(json.load(open(out)), {"fndsa512": 40_000})
+            self.assertIn("WITHHELD fndsa1024", r.stdout)
+
+    def test_refusal_removes_stale_table(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, out = os.path.join(d, "a.json"), os.path.join(d, "prices.json")
+            json.dump(falcon_pass(40_000), open(a, "w"))
+            json.dump({"fndsa512": 1}, open(out, "w"))  # an older table at the output path
+            r = cli(a, out)  # one pass: the whole input refused
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertFalse(os.path.exists(out), "no stale table survives a refusal")
+
+    def test_all_withheld_no_kind_priced(self):
+        a, b = falcon_pass(40_000), falcon_pass(40_000)
+        b["rows"] = [r for r in b["rows"] if r["msgLen"] != 65536]
+        with tempfile.TemporaryDirectory() as d:
+            fa, fb, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
+            json.dump(a, open(fa, "w"))
+            json.dump(b, open(fb, "w"))
+            r = cli(fa, fb, out)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(json.load(open(out)), {})
+            self.assertIn("no kind priced", r.stdout)
+
     def test_one_price_per_kind_all_sets(self):
         t, _ = P.price([falcon_pass(40_000), falcon_pass(41_000)])
         self.assertEqual(t, {"fndsa512": 41_000, "fndsa1024": 41_000}, "one figure per kind, no set dimension")
