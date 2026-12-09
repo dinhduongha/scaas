@@ -311,9 +311,36 @@ public class SpecTests
         }
     }
 
-    /// <summary>core-l0 owner ruling (4): <c>chain/engine-pqz.json</c> is the reset-5 schedule 0
-    /// (<c>runs/2026-11-16-testnet-reset5-engine-pqz.json</c>) with its 14 PQZL rows relabelled to <see cref="PqzSetIds"/>'
-    /// <c>/v7</c> id: every row and every other field the same, prices included (no calibration).</summary>
+    /// <summary>fndsa-precompile FP-4 "Where the calibrated prices enter": the three ML-DSA changes of the genesis schedule
+    /// (the calibrated figures of 2026-11-15) against the archived reset-5 schedule 0.</summary>
+    private static readonly (string Key, long? Old, long New)[] GenesisMlDsa =
+        [("mldsa44Gas", 49_000, 59_000), ("mldsa65Gas", 68_000, 100_000), ("mldsa87Gas", null, 135_000)];
+
+    /// <summary>The fields other than <c>pqz</c> in which <paramref name="now"/> differs from <paramref name="archive"/>
+    /// with exactly the three <see cref="GenesisMlDsa"/> changes applied (an archive that does not hold their old values
+    /// is named too).</summary>
+    public static string[] FirstScheduleMismatches(JsonObject now, JsonObject archive)
+    {
+        JsonObject want = archive.DeepClone().AsObject(), got = now.DeepClone().AsObject();
+        want.Remove("pqz");
+        got.Remove("pqz");
+        System.Collections.Generic.List<string> bad = [];
+        foreach (var (k, old, @new) in GenesisMlDsa)
+        {
+            if ((long?)want[k] != old) bad.Add($"archive {k}");
+            want[k] = @new;
+        }
+        foreach (string k in want.Select(f => f.Key).Union(got.Select(f => f.Key)))
+            if (!JsonNode.DeepEquals(want[k], got[k])) bad.Add(k);
+        return [.. bad];
+    }
+
+    /// <summary>core-l0 owner ruling (4), superseded for three fields by fndsa-precompile FP-4 (§0 item 5):
+    /// <c>chain/engine-pqz.json</c> is the reset-5 schedule 0 (<c>runs/2026-11-16-testnet-reset5-engine-pqz.json</c>,
+    /// untouched) with its 14 PQZL rows relabelled to <see cref="PqzSetIds"/>' <c>/v7</c> id, every row the same, and every
+    /// other field the same but exactly the three ML-DSA changes of <see cref="GenesisMlDsa"/> (<c>mldsa44Gas</c> 49,000 →
+    /// 59,000, <c>mldsa65Gas</c> 68,000 → 100,000, <c>mldsa87Gas</c> absent → 135,000): the no-rise rule leaves the genesis
+    /// schedule as the only place the calibrated prices can enter. "At the same prices" stands for every other field.</summary>
     [Test]
     public void Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices()
     {
@@ -333,9 +360,12 @@ public class SpecTests
             if ((string)want["id"]! == retired) want["id"] = pqzl;
             Assert.That(JsonNode.DeepEquals(rn[i], want), $"row {i}: {rn[i]!.ToJsonString()} != {want.ToJsonString()}");
         }
-        now.Remove("pqz");
-        old.Remove("pqz");
-        Assert.That(JsonNode.DeepEquals(now, old), "the schedule's other fields");
+        Assert.That(FirstScheduleMismatches(now, old), Is.Empty, "the schedule's other fields: the archive with the three ML-DSA changes");
+        // controls: the archive against itself differs in exactly the three fields; one other field changed is named
+        Assert.That(FirstScheduleMismatches(old, old), Is.EquivalentTo(new[] { "mldsa44Gas", "mldsa65Gas", "mldsa87Gas" }), "the archive itself");
+        JsonObject other = now.DeepClone().AsObject();
+        other["selftestGas"] = (long)other["selftestGas"]! + 1;
+        Assert.That(FirstScheduleMismatches(other, old), Is.EqualTo(new[] { "selftestGas" }), "a fourth field changed");
     }
 
     /// <summary>Plan 5h Task 8d part 2b: the head timestamp the id check reads (and <c>PQZ-START</c> logs) is the block

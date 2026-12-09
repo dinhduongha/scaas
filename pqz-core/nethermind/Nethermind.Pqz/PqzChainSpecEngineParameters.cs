@@ -110,6 +110,31 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
         }
     }
 
+    /// <summary>fndsa-precompile FP-4 and FP-13 (e), each an exception (the plugin's PQZ-REFUSE), over the whole list in
+    /// timestamp order, whatever the head (a restart past a transition included): a key is activated from the first
+    /// schedule that carries it, and every later schedule is checked against the one before it. Keep: a later schedule
+    /// without an activated optional key (<c>mldsa87Gas</c>, <c>fndsa512Gas</c>, <c>fndsa1024Gas</c>) is
+    /// <c>PQ_KEY_DROPPED &lt;key&gt; &lt;timestamp&gt;</c> (<c>mldsa44Gas</c> and <c>mldsa65Gas</c> are required fields: their
+    /// absence fails deserialization first). No rise (§0 item 5): a later price above the earlier one, for each of the
+    /// five keys, is <c>PQ_PRICE_RAISED &lt;key&gt; &lt;timestamp&gt; &lt;old&gt; &lt;new&gt;</c>; a lower one is allowed.</summary>
+    public void CheckKeys()
+    {
+        Validate();
+        for (int i = 1; i < Schedules.Count; i++)
+        {
+            long?[] was = Schedules[i - 1].VerifyPrices, now = Schedules[i].VerifyPrices;
+            string at = $"0x{Schedules[i].Timestamp:x}";
+            for (int k = 0; k < PqzSchedule.VerifyFields.Length; k++)
+            {
+                if (was[k] is not { } old) continue;
+                if (now[k] is not { } price)
+                    throw new ArgumentException($"PQ_KEY_DROPPED {PqzSchedule.VerifyFields[k]} {at}: the schedule before carries it ({old}); an activated key stays in every later schedule (fndsa-precompile FP-4)");
+                if (price > old)
+                    throw new ArgumentException($"PQ_PRICE_RAISED {PqzSchedule.VerifyFields[k]} {at} {old} {price}: a later price is at most the earlier one (fndsa-precompile FP-4, §0 item 5)");
+            }
+        }
+    }
+
     /// <summary>The schedule in force at <paramref name="timestamp"/>: the last one whose timestamp is ≤ it; null before
     /// the first.</summary>
     public PqzSchedule? ScheduleAt(ulong? timestamp)
@@ -169,6 +194,12 @@ public class PqzSchedule
     public long? PoolAppendP2Gas { get; init; }
     public long? PoolPathMdsGas { get; init; }
     public long? PoolPathP2Gas { get; init; }
+
+    /// <summary>The five PQ verify price fields' chainspec names (fndsa-precompile FP-4's keep and no-rise rules), in the
+    /// order of <see cref="VerifyPrices"/>: the two required ones, then the three optional ones.</summary>
+    public static readonly string[] VerifyFields = ["mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas"];
+
+    [JsonIgnore] public long?[] VerifyPrices => [MlDsa44Gas, MlDsa65Gas, MlDsa87Gas, FnDsa512Gas, FnDsa1024Gas];
 
     /// <summary>The four op 13 price fields' chainspec names, in the order of <see cref="MerklePrices"/>.</summary>
     public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];

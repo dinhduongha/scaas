@@ -105,8 +105,9 @@
         }
       ],
       "selftestGas": 3337000,
-      "mldsa44Gas": 49000,
-      "mldsa65Gas": 68000
+      "mldsa44Gas": 59000,
+      "mldsa65Gas": 100000,
+      "mldsa87Gas": 135000
     }
   ]
 }

@@ -73,6 +73,10 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         // R4-C3 from the block tree, not the wall clock (owner 2026-10-26, review of fix part b I-1): the head's
         // timestamp; on an empty database (no head yet: this step runs before LoadGenesisBlock) the genesis one
         (ulong head, string headFrom) = IdCheckHead(headTimestamp, headNumber, chainSpec.Genesis?.Timestamp);
+        // fndsa-precompile FP-4: the genesis guard, then keep and no rise over the whole schedule list (not from the head)
+        foreach (Address a in PqzAddresses.Reserved)
+            if (chainSpec.Allocations?.ContainsKey(a) == true) throw new InvalidOperationException($"PQ_ALLOC_RESERVED {a}");
+        p.CheckKeys();
         // the pool ids (PQP-0051) join the library's ids where the set has a pool
         string[] poolIds = PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
         p.CheckIds(head, [.. (PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }), .. poolIds]);

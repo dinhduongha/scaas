@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Nodes;
+using Nethermind.Core;
+using Nethermind.Logging;
+using Nethermind.Serialization.Json;
+using Nethermind.Specs.ChainSpecStyle;
+using NUnit.Framework;
+
+namespace Nethermind.Pqz.Test;
+
+/// <summary>fndsa-precompile FP-4 and FP-13 (e) (the Merkle hash plan's Task 9b): keep, no rise and the genesis guard over
+/// the whole schedule list at start-up (<see cref="PqzStartupCheck.Check"/>), whatever the head; the calibrated ML-DSA
+/// prices at genesis.</summary>
+public class ScheduleRulesTests
+{
+    private const ulong T1 = 1_000_000, T2 = 2_000_000, T3 = 3_000_000;
+
+    /// <summary>The five PQ verify keys with two fixture values each (low, high; not prices), the three optional ones first.</summary>
+    private static readonly (string Key, long Low, long High)[] Keys =
+    [
+        ("mldsa87Gas", 14_000, 14_001),
+        ("fndsa512Gas", 211, 212),
+        ("fndsa1024Gas", 223, 224),
+        ("mldsa44Gas", 6_600, 6_601),
+        ("mldsa65Gas", 9_100, 9_101),
+    ];
+
+    private static readonly string[] Optional = ["mldsa87Gas", "fndsa512Gas", "fndsa1024Gas"];
+
+    private static JsonObject S(ulong ts, params (string Key, long V)[] keys)
+    {
+        JsonObject s = SpecTests.Schedule(ts);
+        foreach (var (k, v) in keys) s[k] = v;
+        return s;
+    }
+
+    /// <summary>The block tree head at start-up: none (a fresh database, the genesis), before the transition at
+    /// <see cref="T2"/>, and past it (a restart whose head is beyond the transition).</summary>
+    private static readonly (ulong? Head, string Name)[] Heads = [(null, "fresh database"), (T2 - 2, "head before T2"), (T2 + 5, "restart past T2")];
+
+    /// <summary>The start-up checks of a chain spec with <paramref name="schedules"/> at <paramref name="head"/>; the
+    /// expected library hash is the loaded library's own (its pin is Task 10's).</summary>
+    private static string Start(ulong? head, params JsonObject[] schedules) => Start(SpecTests.WithPqz(schedules), head);
+
+    private static string Start(ChainSpec cs, ulong? head = null) =>
+        PqzStartupCheck.Check(cs, SpecTests.Provider(cs), new PqzPrecompileProvider(), head, head is null ? null : 7, SelfTest.LibrarySha256());
+
+    private static string Refused(ulong? head, string at, params JsonObject[] schedules) =>
+        Assert.Throws<ArgumentException>(() => Start(head, schedules), at)!.Message;
+
+    [Test]
+    public void Schedule_drops_activated_key_refused()
+    {
+        foreach (string k in Optional)
+        {
+            long v = Keys.First(x => x.Key == k).Low;
+            foreach (var (head, name) in Heads)
+            {
+                Assert.That(Start(head, S(T1, (k, v)), S(T2, (k, v))), Does.StartWith("PQZ-START "), $"{k} kept, {name} (control)");
+                Assert.That(Start(head, S(T1), S(T2, (k, v))), Does.StartWith("PQZ-START "), $"{k} first at T2, {name} (control)");
+                string m = Refused(head, $"{k} dropped, {name}", S(T1, (k, v)), S(T2));
+                Assert.That(m, Does.StartWith($"PQ_KEY_DROPPED {k} 0x{T2:x}:"), $"{k}, {name}");
+            }
+        }
+    }
+
+    /// <summary><c>mldsa44Gas</c> and <c>mldsa65Gas</c> are required fields: a later schedule without one is refused when
+    /// the chain spec is deserialized, by the required-field failure, never <c>PQ_KEY_DROPPED</c>.</summary>
+    [Test]
+    public void Schedule_without_required_mldsa_key_refused()
+    {
+        Assert.That(Start(null, S(T1), S(T2)), Does.StartWith("PQZ-START "), "both present (control)");
+        foreach (string k in new[] { "mldsa44Gas", "mldsa65Gas" })
+        {
+            JsonObject later = S(T2);
+            later.Remove(k);
+            Exception? e = Assert.Catch<Exception>(() => Start(null, S(T1), later), k);
+            string m = e!.ToString();
+            TestContext.Progress.WriteLine($"{k} missing: {e.GetType().Name}: {(e.InnerException ?? e).Message}");
+            Assert.That(m, Does.Contain(k).IgnoreCase.And.Contain("required"), k);
+            Assert.That(m, Does.Not.Contain("PQ_KEY_DROPPED"), k);
+        }
+    }
+
+    [Test]
+    public void Schedule_raises_activated_price_refused()
+    {
+        foreach (var (k, low, high) in Keys)
+            foreach (var (head, name) in Heads)
+            {
+                Assert.That(Start(head, S(T1, (k, low)), S(T2, (k, low))), Does.StartWith("PQZ-START "), $"{k} equal, {name} (control)");
+                string m = Refused(head, $"{k} raised, {name}", S(T1, (k, low)), S(T2, (k, high)));
+                Assert.That(m, Does.StartWith($"PQ_PRICE_RAISED {k} 0x{T2:x} {low} {high}:"), $"{k}, {name}");
+            }
+    }
+
+    [Test]
+    public void Schedule_lower_price_accepted()
+    {
+        foreach (var (k, low, high) in Keys)
+            foreach (var (head, name) in Heads)
+                Assert.That(Start(head, S(T1, (k, high)), S(T2, (k, low))), Does.StartWith("PQZ-START "), $"{k} lowered, {name}");
+    }
+
+    /// <summary>The whole list, whatever the head: a break between the first two of three schedules (the last pair
+    /// fine), and a break at the third with the head at genesis (a fresh database).</summary>
+    [Test]
+    public void Schedule_rule_broken_anywhere_refused()
+    {
+        (string k, long low, long high) = Keys[0];
+        Assert.That(Start(null, S(T1, (k, high)), S(T2, (k, low)), S(T3, (k, low))), Does.StartWith("PQZ-START "), "kept, lowered (control)");
+        foreach (var (head, name) in Heads)
+        {
+            string m = Refused(head, $"first pair raised, {name}", S(T1, (k, low)), S(T2, (k, high)), S(T3, (k, high)));
+            Assert.That(m, Does.StartWith($"PQ_PRICE_RAISED {k} 0x{T2:x} "), name);
+            m = Refused(head, $"first pair dropped, {name}", S(T1, (k, low)), S(T2), S(T3, (k, low)));
+            Assert.That(m, Does.StartWith($"PQ_KEY_DROPPED {k} 0x{T2:x}:"), name);
+        }
+        string third = Refused(null, "the third raised, fresh database", S(T1, (k, low)), S(T2, (k, low)), S(T3, (k, high)));
+        Assert.That(third, Does.StartWith($"PQ_PRICE_RAISED {k} 0x{T3:x} "));
+        third = Refused(null, "the third dropped, fresh database", S(T1, (k, low)), S(T2, (k, low)), S(T3));
+        Assert.That(third, Does.StartWith($"PQ_KEY_DROPPED {k} 0x{T3:x}:"));
+    }
+
+    /// <summary>FP-4's genesis guard at start-up: an allocation at a Falcon address (as at the ML-DSA ones) is refused.</summary>
+    [Test]
+    public void Genesis_alloc_at_falcon_address_refused()
+    {
+        Assert.That(Start(null, S(T1)), Does.StartWith("PQZ-START "), "no allocation there (control)");
+        foreach (Address a in new[] { PqzAddresses.FnDsa512, PqzAddresses.FnDsa1024, PqzAddresses.MlDsa87 })
+        {
+            ChainSpec cs = SpecTests.Load(g =>
+            {
+                g["accounts"]![a.ToString()] = new JsonObject { ["balance"] = "0x1" };
+                g["engine"]!["Pqz"] = new JsonObject { ["schedules"] = new JsonArray(S(T1)) };
+            });
+            InvalidOperationException? e = Assert.Throws<InvalidOperationException>(() => Start(cs), a.ToString());
+            Assert.That(e!.Message, Is.EqualTo($"PQ_ALLOC_RESERVED {a}"), a.ToString());
+        }
+    }
+
+    /// <summary>The committed SCaaS testnet chain spec (the live chain's record, not edited) raises the ML-DSA prices at its
+    /// second schedule: this plugin refuses it by name at start-up, on a fresh database and on a restart past it.</summary>
+    [Test]
+    public void Scaas_testnet_chainspec_refused_by_name()
+    {
+        string f = Repo.Path_("pqz-core", "nethermind", "chain", "scaas-testnet", "genesis.json");
+        ChainSpec cs = new ChainSpecLoader(new EthereumJsonSerializer(), LimboLogs.Instance).Load(new MemoryStream(Encoding.UTF8.GetBytes(File.ReadAllText(f))));
+        foreach (ulong? head in new ulong?[] { null, 0x6afa7f2aUL + 100 })
+        {
+            ArgumentException? e = Assert.Throws<ArgumentException>(() => Start(cs, head), $"head {head}");
+            Assert.That(e!.Message, Does.Match("^PQ_PRICE_RAISED mldsa(44|65)Gas 0x6afa7f2a "), $"head {head}");
+        }
+    }
+
+    /// <summary>FP-4 "Where the calibrated prices enter": the genesis schedule (0x0) of <c>chain/engine-pqz.json</c> and of
+    /// the four provisional files carries the calibrated ML-DSA prices (2026-11-15) and no Falcon key.</summary>
+    [Test]
+    public void Engine_pqz_genesis_carries_calibrated_mldsa()
+    {
+        Assert.That((MlDsa.Calibrated44Gas, MlDsa.Calibrated65Gas, MlDsa.Calibrated87Gas), Is.EqualTo((59_000L, 100_000L, 135_000L)), "the plugin's constants");
+        string[] files = ["engine-pqz.json", .. new[] { "n2048", "n2304", "n2560", "n2816" }.Select(n => $"engine-pqz-provisional-{n}.json")];
+        foreach (string f in files)
+        {
+            JsonObject s0 = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", f)))!["schedules"]![0]!.AsObject();
+            Assert.That((string)s0["timestamp"]!, Is.EqualTo("0x0"), f);
+            Assert.That(((long?)s0["mldsa44Gas"], (long?)s0["mldsa65Gas"], (long?)s0["mldsa87Gas"]), Is.EqualTo(((long?)59_000L, (long?)100_000L, (long?)135_000L)), f);
+            Assert.That(s0.ContainsKey("fndsa512Gas") || s0.ContainsKey("fndsa1024Gas"), Is.False, f + ": no Falcon key before the owner's calibration");
+        }
+    }
+}

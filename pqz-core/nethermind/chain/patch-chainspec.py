@@ -4,7 +4,8 @@
 
 Writes <out> = <genesis> with engine.Pqz = <engine-pqz.json> whose first schedule's timestamp is <timestamp>
 (decimal or 0x hex; later schedules keep theirs and must be later). Refuses if engine.Pqz is already there or a
-precompile address has an allocation. Prints the diff: exactly one added key, engine.Pqz.
+precompile address has an allocation (PQ_ALLOC_RESERVED, fndsa-precompile FP-4: the PQZ, ML-DSA and Falcon addresses).
+Prints the diff: exactly one added key, engine.Pqz.
 
 The first timestamp must lie at least 5 minutes in the future (wall clock, as in add-schedule.py): an activation at a
 block already made would change history and split a re-synced node from the chain (review CHAIN-02, 2026-10-19). Only
@@ -48,7 +49,9 @@ ADDR = [
     "000000000000000000000000000000005caa0012",
     "000000000000000000000000000000005caa0013",
     "000000000000000000000000000000005caa0014",
-]  # 0014: MLDSA87, CTR-UA-0039
+    "000000000000000000000000000000005caa0015",
+    "000000000000000000000000000000005caa0016",
+]  # 0014: MLDSA87, CTR-UA-0039; 0015 / 0016: FNDSA512 / FNDSA1024 (fndsa-precompile FP-4, the plugin's PqzAddresses.Reserved)
 RESET = {
     "eip4895TransitionTimestamp": 1,
     "maximumExtraDataSize": "0xffff",
@@ -101,7 +104,7 @@ def main(src, eng, ts, out, *flags):
         sys.exit("engine.Pqz already present")
     alloc = {k.lower().removeprefix("0x") for k in g.get("accounts", {})}
     if alloc & set(ADDR):
-        sys.exit("a precompile address has an allocation")
+        sys.exit(f"PQ_ALLOC_RESERVED 0x{min(alloc & set(ADDR))}: a precompile address has an allocation")
     t = int(ts, 0)
     g0 = int(str(g["genesis"]["timestamp"]), 0)
     if reset and int(str(g["params"].get("chainId", "0")), 0) != TESTNET:
@@ -252,6 +255,18 @@ def check():
                 print(
                     f"  refused (alloc, {os.path.basename(gs)}, {' '.join(os.path.basename(f) for f in fl)}): {e.code[:60]}"
                 )
+        # fndsa-precompile FP-4: a genesis allocation at each Falcon address (as at the ML-DSA ones) is refused
+        for a in ("000000000000000000000000000000005caa0015", "000000000000000000000000000000005caa0016"):
+            g = json.load(open(src))
+            g["accounts"]["0x" + a] = {"balance": "0x1"}
+            json.dump(g, open(other, "w"))
+            for fl in ([], ["--testnet-reset"]):
+                try:
+                    main(other, eng, "0" if fl else str(now + 900), out2, *fl)
+                    raise AssertionError(("allocation accepted", a, fl))
+                except SystemExit as e:
+                    assert isinstance(e.code, str) and e.code.startswith(f"PQ_ALLOC_RESERVED 0x{a}"), (a, e.code)
+                    print(f"  refused (allocation at 0x{a[-4:]}{' ' + fl[0] if fl else ''}): {e.code}")
         for g, bad, why in (
             (src, [str(now - 60)], "5 minutes"),
             (src, [str(now + 60)], "5 minutes"),
