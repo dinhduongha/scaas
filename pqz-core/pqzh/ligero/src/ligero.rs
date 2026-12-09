@@ -1003,9 +1003,9 @@ pub fn verify_circuit(
     #[cfg(feature = "test-hooks")]
     let cross = hooks::Cross::new(n, &comb)?;
     // H_k's table; H_n only at the opened indices: eta_j = GEN omega_n^j by one power each (spike C `eta_pow`), the
-    // same element as H_n's table entry j (omega_n = GEN^((q - 1) / n), `fft::Domain`)
+    // same element as H_n's table entry j (omega_n = GEN^((q - 1) / n) by `fft::root`, no 64-bit division)
     let hk = Domain::try_new(k)?;
-    let om = GEN.pow((crate::fq::Q - 1) / n as u64);
+    let om = crate::fft::root(n);
     // each own row by its nonzero entries (spike C `sparse_own`): a zero entry adds nothing to its Lagrange sum
     let mut own: Vec<(usize, Vec<(usize, F4)>)> = try_vec(m)?;
     for (i, v) in comb.own.iter().enumerate() {
