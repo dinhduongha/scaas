@@ -65,6 +65,15 @@ library ZetherPoolTypes {
         bytes32 withdrawMemo;
     }
 
+    /// ZAP-0066, ZAP-0056: one position of `poolSpends`: the nullifier, its record (`withdrawMemo` included), and, all
+    /// zero where none, the hidden withdraw's credit record and the auditor link record.
+    struct ZetherPoolSpendRecord {
+        bytes32 nullifier;
+        ZetherPoolNullifierRecord record;
+        ZetherPoolCreditRecord credit;
+        ZetherPoolAuditorLinkRecord link;
+    }
+
     /// ZAP-0067: the opening PoK of a commit-and-prove commitment, 224 B.
     struct ZetherPoolOpeningPok {
         IZetherToken.G1 a;

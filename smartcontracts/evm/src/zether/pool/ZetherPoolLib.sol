@@ -310,6 +310,28 @@ library ZetherPoolLib {
         }
     }
 
+    /// ZAP-0066, ZAP-0056: the spends at positions `from` .. `from + n` (n ≤ 100, else `PageTooLarge`) in landing order,
+    /// each with its record, credit and link (all zero where none), and `spendCount`; a page past the end is short or
+    /// empty.
+    function poolSpends(uint32 from, uint32 n)
+        public
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory spends, uint64 spendCount)
+    {
+        if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        spendCount = l.spendCount;
+        uint256 m = from >= spendCount ? 0 : spendCount - from < n ? spendCount - from : n;
+        spends = new ZetherPoolTypes.ZetherPoolSpendRecord[](m);
+        for (uint256 i; i < m; ++i) {
+            bytes32 nf = l.spends[from + i];
+            spends[i].nullifier = nf;
+            spends[i].record = poolNullifier(nf);
+            spends[i].credit = poolCredit(nf);
+            spends[i].link = poolAuditorLink(nf);
+        }
+    }
+
     /// ZAP-0012: the ring of the ASP's last 30 roots and the number posted.
     function poolAspRoots() public view returns (bytes32[30] memory roots, uint64 aspSeq) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();

@@ -9,6 +9,8 @@ import {NormalZetherToken} from "../../../../src/zether/NormalZetherToken.sol";
 import {IZetherPool} from "../../../../src/zether/pool/IZetherPool.sol";
 import {PoseidonBls} from "../../../../src/zether/pool/PoseidonBls.sol";
 import {ZetherPoolTypes} from "../../../../src/zether/pool/ZetherPoolTypes.sol";
+import {ZetherPoolLib} from "../../../../src/zether/pool/ZetherPoolLib.sol";
+import {IUARegistry} from "../../../../src/ua/IUARegistry.sol";
 import {EnvKit} from "../../../helpers/EnvKit.sol";
 import {nid} from "../../../helpers/Ids.sol";
 import {PoolWithdrawBase} from "./PoolWithdrawFixture.t.sol";
@@ -218,6 +220,64 @@ abstract contract PoolExcludeBase is PoolWithdrawBase {
             level = up;
         }
         root = bytes32(level.length == 0 ? PoseidonBls.zero(32) : level[0]);
+    }
+
+    // ------------------------------------------------------------------ the rows (Task 24; Task 26's pages read them too)
+
+    string exRows;
+    string rqRows;
+
+    /// The proved rows of this scenario: `exclude-entries.json`, `exclude-ragequit-entries.json`.
+    function _exLoad() internal {
+        exRows = vm.readFile(_path(EXCLUDES));
+        rqRows = vm.readFile(_path(EXRQS));
+    }
+
+    function _w(uint256 i) internal view returns (ZetherPoolTypes.ZetherPoolWithdraw memory w) {
+        string memory k = string.concat(".rows[", vm.toString(i), "]");
+        assertEq(vm.parseJsonAddress(exRows, string.concat(k, ".token")), xtok, "the row's token is this scenario's");
+        w.chainUid = vm.parseJsonBytes32(exRows, string.concat(k, ".w.chainUid"));
+        w.root = vm.parseJsonBytes32(exRows, string.concat(k, ".w.root"));
+        w.aspRoot = vm.parseJsonBytes32(exRows, string.concat(k, ".w.aspRoot"));
+        w.nullifier = vm.parseJsonBytes32(exRows, string.concat(k, ".w.nullifier"));
+        w.changeLeaf = vm.parseJsonBytes32(exRows, string.concat(k, ".w.changeLeaf"));
+        w.leg = uint8(vm.parseJsonUint(exRows, string.concat(k, ".w.leg")));
+        w.recipient = vm.parseJsonBytes32(exRows, string.concat(k, ".w.recipient"));
+        w.amount = uint64(vm.parseJsonUint(exRows, string.concat(k, ".w.amount")));
+        w.relayer = vm.parseJsonBytes32(exRows, string.concat(k, ".w.relayer"));
+        w.fee = uint64(vm.parseJsonUint(exRows, string.concat(k, ".w.fee")));
+        w.validUntilBlock = uint64(vm.parseJsonUint(exRows, string.concat(k, ".w.validUntilBlock")));
+        assertEq(w.recipient, MetaTxLib.pad(RCPT_REG));
+    }
+
+    function _withdraw(uint256 i, ZetherPoolTypes.ZetherPoolWithdraw memory w) internal {
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        ZetherPoolTypes.ZetherPoolAuditorLink memory nolink;
+        bytes memory proof = vm.parseJsonBytes(exRows, string.concat(".rows[", vm.toString(i), "].proof"));
+        IZetherPool(xtok).mtxPoolWithdraw(w, none, nolink, proof);
+    }
+
+    function _withdrawExpect(uint256 i, ZetherPoolTypes.ZetherPoolWithdraw memory w, bytes memory err) internal {
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        ZetherPoolTypes.ZetherPoolAuditorLink memory nolink;
+        bytes memory proof = vm.parseJsonBytes(exRows, string.concat(".rows[", vm.toString(i), "].proof"));
+        vm.expectRevert(err);
+        IZetherPool(xtok).mtxPoolWithdraw(w, none, nolink, proof);
+    }
+
+    function _ragequit() internal {
+        bytes32 label = vm.parseJsonBytes32(rqRows, ".rows[0].label");
+        assertEq(label, _labelOf(xtok, 0), "the row's label");
+        bytes32 nf = vm.parseJsonBytes32(rqRows, ".rows[0].nullifier");
+        bytes memory proof = vm.parseJsonBytes(rqRows, ".rows[0].proof");
+        (bytes32 sep, bytes32 uid) = _separator(xtok);
+        (bytes32 sh,) = th.ragequitStatement(ZetherPoolLib.Typed(sep, uid), label, 0, V, nf, VUB);
+        bytes32 signed = th.ragequitSigned(sep, sh, proof);
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(DK, reg.uaAuthDigest(dep, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed));
+        IUARegistry.UASig memory auth;
+        auth.signature = abi.encodePacked(r, s, v);
+        IZetherPool(xtok).mtxPoolRagequit(label, 0, V, nf, VUB, proof, auth);
     }
 }
 

@@ -165,6 +165,15 @@ ROWS = [
         ["uint32 from", "uint32 n"],
         "bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1",
     ),
+    # Task 26: the ordered spend pages (ZAP-0066, ZAP-0056), every kind
+    row(
+        "cb61d703",
+        "poolSpends",
+        "view",
+        "",
+        ["uint32 from", "uint32 n"],
+        "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    ),
 ]
 # The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`; Task 24), `freeze`'s guard on the exclusion
 REG_ONLY = [

@@ -7823,6 +7823,30 @@
     "group": "O"
    },
    {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "5d64e3fb",
     "sig": "pulled(bytes32)",
     "name": "pulled",
@@ -11811,6 +11835,30 @@
     "params": [],
     "names": [],
     "returns": "IZetherToken.G1 memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
     "ifaces": [
      "IZetherPool"
     ],
@@ -30109,6 +30157,30 @@
     "group": "O"
    },
    {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "5d64e3fb",
     "sig": "pulled(bytes32)",
     "name": "pulled",
@@ -34710,6 +34782,30 @@
     "params": [],
     "names": [],
     "returns": "IZetherToken.G1 memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "cb61d703",
+    "sig": "poolSpends(uint32,uint32)",
+    "name": "poolSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1",
     "ifaces": [
      "IZetherPool"
     ],

@@ -23,89 +23,9 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
     /// Row 0's whole call (`gasTotalUsed`; `FULL` with the copy, `BUNDLE`, a relayer fee), measured.
     uint256 constant GAS_HIDDEN = 4_124_996;
 
-    string hrows;
-
-    struct HRow {
-        address t;
-        ZetherPoolTypes.ZetherPoolWithdrawHidden w;
-        ZetherPoolTypes.ZetherPoolCredit credit;
-        ZetherPoolTypes.ZetherPoolCreditSigma sigma;
-        ZetherPoolTypes.ZetherPoolDelivery delivery;
-        ZetherPoolTypes.ZetherPoolAuditorLink link;
-        bytes proof;
-    }
-
     function setUp() public {
         _hiddenScenario();
-        hrows = vm.readFile(_path(HIDDENS));
-    }
-
-    function _k(uint256 i, string memory f) internal pure returns (string memory) {
-        return string.concat(".rows[", vm.toString(i), "].", f);
-    }
-
-    function _b(uint256 i, string memory f) internal view returns (bytes32) {
-        return vm.parseJsonBytes32(hrows, _k(i, f));
-    }
-
-    function _n(uint256 i, string memory f) internal view returns (uint256) {
-        return vm.parseJsonUint(hrows, _k(i, f));
-    }
-
-    function _pt(uint256 i, string memory f) internal view returns (IZetherToken.G1 memory) {
-        return abi.decode(vm.parseJsonBytes(hrows, _k(i, f)), (IZetherToken.G1));
-    }
-
-    function _wh(uint256 i) internal view returns (ZetherPoolTypes.ZetherPoolWithdrawHidden memory w) {
-        (w.chainUid, w.root, w.aspRoot, w.nullifier, w.changeLeaf) =
-        (_b(i, "w.chainUid"), _b(i, "w.root"), _b(i, "w.aspRoot"), _b(i, "w.nullifier"), _b(i, "w.changeLeaf"));
-        (w.recipient, w.wMemo, w.relayer) = (_b(i, "w.recipient"), _b(i, "w.wMemo"), _b(i, "w.relayer"));
-        (w.fee, w.validUntilBlock) = (uint64(_n(i, "w.fee")), uint64(_n(i, "w.validUntilBlock")));
-    }
-
-    function _pok(uint256 i, string memory p) internal view returns (ZetherPoolTypes.ZetherPoolOpeningPok memory k) {
-        k.a = _pt(i, string.concat(p, ".pok.a"));
-        (k.zV, k.zR0, k.zR1) =
-        (_n(i, string.concat(p, ".pok.zV")), _n(i, string.concat(p, ".pok.zR0")), _n(i, string.concat(p, ".pok.zR1")));
-    }
-
-    /// Row `i` of `hidden-entries.json`: its token, its name the case's, its `ctx` the library's (ZAP-0061).
-    function _hrow(uint256 i) internal view returns (HRow memory r) {
-        HCase memory c = _hcase(i);
-        r.t = htok[c.tokenIx];
-        assertEq(vm.parseJsonAddress(hrows, _k(i, "token")), r.t, "the row's token");
-        assertEq(vm.parseJsonString(hrows, _k(i, "name")), c.name, "row order");
-        r.w = _wh(i);
-        r.credit = ZetherPoolTypes.ZetherPoolCredit(
-            _pt(i, "credit.cW"), _pt(i, "credit.dW"), _pt(i, "credit.cWa"), _pt(i, "credit.dWa"), _pt(i, "credit.cCpW")
-        );
-        ZetherPoolTypes.ZetherPoolCreditSigma memory s;
-        (s.a1, s.a2, s.a3, s.a4, s.a5) =
-        (_pt(i, "sigma.a1"), _pt(i, "sigma.a2"), _pt(i, "sigma.a3"), _pt(i, "sigma.a4"), _pt(i, "sigma.a5"));
-        (s.zW, s.zS, s.zT, s.zR0, s.zR1) =
-        (_n(i, "sigma.zW"), _n(i, "sigma.zS"), _n(i, "sigma.zT"), _n(i, "sigma.zR0"), _n(i, "sigma.zR1"));
-        s.pok = _pok(i, "sigma");
-        r.sigma = s;
-        bool on = c.tokenIx == 3;
-        if (on) {
-            ZetherPoolTypes.ZetherPoolAuditorLink memory l;
-            (l.cA, l.dA, l.cCp) = (_pt(i, "link.cA"), _pt(i, "link.dA"), _pt(i, "link.cCp"));
-            (l.a1, l.a2, l.a3) = (_pt(i, "link.a1"), _pt(i, "link.a2"), _pt(i, "link.a3"));
-            (l.zL, l.zT, l.zR0, l.zR1) = (_n(i, "link.zL"), _n(i, "link.zT"), _n(i, "link.zR0"), _n(i, "link.zR1"));
-            l.pok = _pok(i, "link");
-            r.link = l;
-        }
-        r.proof = vm.parseJsonBytes(hrows, _k(i, "proof"));
-        (bytes32 sep,) = _separator(r.t);
-        assertEq(
-            uint256(th.withdrawHiddenCtx(sep, r.w, r.credit, r.delivery, r.link, on)) % R,
-            uint256(_b(i, "ctx")),
-            "the row's ctx is the library's (ZAP-0061)"
-        );
-    }
-
-    function _send(HRow memory r) internal {
-        IZetherPool(r.t).mtxPoolWithdrawHidden(r.w, r.credit, r.sigma, r.delivery, r.link, r.proof);
+        _hLoad();
     }
 
     function _expect(HRow memory r, bytes memory err) internal {

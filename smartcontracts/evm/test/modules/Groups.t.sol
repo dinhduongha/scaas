@@ -102,8 +102,8 @@ contract GroupsTest is Test {
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
     /// six views. Task 18: the hidden deposit. Task 19: the withdraw and `poolNullifier`. Task 20: the ragequit.
     /// Task 21: `poolAuditorLink`. Task 22: the hidden withdraw and `poolCredit`. Task 23: the ASP root and `poolAspRoots`. Task 24:
-    /// `poolDeposits`.
-    string[23] internal oNames = [
+    /// `poolDeposits`. Task 26: `poolSpends`.
+    string[24] internal oNames = [
         "poolOn",
         "poolConfig",
         "poolSink",
@@ -126,7 +126,8 @@ contract GroupsTest is Test {
         "poolCredit",
         "mtxPoolSetAspRoot",
         "poolAspRoots",
-        "poolDeposits"
+        "poolDeposits",
+        "poolSpends"
     ];
     /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025).
     string[] internal oRegNames = ["poolExclude", "poolAssocRoots"];

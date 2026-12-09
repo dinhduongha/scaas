@@ -233,6 +233,13 @@ interface IZetherPool {
     /// SSTORE2 pointer, as the token's disclosure mode stored it), `keyEpoch` and that epoch's auditor key (all zero when
     /// none).
     function poolCredit(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory);
+    /// ZAP-0066, ZAP-0056: the spends at positions `from` .. `from + n` (n ≤ 100, else `PageTooLarge`), in the order
+    /// they landed: each `nf`, its record and memo, the hidden withdraw's credit (`R_w`, `keyEpoch`) and the auditor link
+    /// (`cA`, `dA`, `cCp`, `keyEpoch`), all zero where none; and `spendCount`. A page past the end is short or empty.
+    function poolSpends(uint32 from, uint32 n)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory spends, uint64 spendCount);
     /// ZAP-0012, ZAP-0066 (`NAMED_ASP`): the ring of the ASP's last 30 roots (slot `k mod 30` holds the `(k+1)`-th posted)
     /// and `aspSeq`, the number posted (the ASP signs `aspSeq + 1`).
     function poolAspRoots() external view returns (bytes32[30] memory roots, uint64 aspSeq);

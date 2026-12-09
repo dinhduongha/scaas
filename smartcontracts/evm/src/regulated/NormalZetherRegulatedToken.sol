@@ -1107,6 +1107,14 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         _forwardView(_MO);
     }
 
+    function poolSpends(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        _forwardView(_MO);
+    }
+
     function pulled(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MT);
     }

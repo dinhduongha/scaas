@@ -1354,4 +1354,13 @@ contract WrappedZetherTokenO is WrappedZetherTokenCore {
     function poolSink() external view onlyDelegated returns (IZetherToken.G1 memory _p0) {
         return _poolSinkBody();
     }
+
+    function poolSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        return _poolSpendsBody(from, n);
+    }
 }

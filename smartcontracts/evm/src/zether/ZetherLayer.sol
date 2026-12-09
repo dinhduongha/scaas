@@ -188,6 +188,14 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolDeposits(from, n);
     }
 
+    function _poolSpendsBody(uint32 from, uint32 n)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory, uint64)
+    {
+        return ZetherPoolLib.poolSpends(from, n);
+    }
+
     function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {
         return ZetherPoolLib.poolAspRoots();
     }

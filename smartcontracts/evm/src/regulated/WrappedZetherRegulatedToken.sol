@@ -1332,6 +1332,14 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         _forwardView(_MO);
     }
 
+    function poolSpends(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        _forwardView(_MO);
+    }
+
     function previewUnwrap(address, uint256) external view returns (uint256 out, uint256 burned) {
         _forwardView(_MW);
     }

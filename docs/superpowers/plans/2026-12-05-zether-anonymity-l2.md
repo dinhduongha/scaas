@@ -350,7 +350,7 @@ release checks over the whole.
 24. **`ZetherPoolLib` over its library T-1 line (35,694 B) from Task 21 on** (owner 2026-12-09): no split until the last
     source task (26); the split is decided then, before the batch after Task 27; the size gate's `ZetherPoolLib` error
     is known until then. Its baseline row stays unmoved so the gate keeps showing it; any other contract crossing its
-    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B; Task 24: 44,409 → 46,620 B.
+    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B; Task 24: 44,409 → 46,620 B; Task 26: 46,620 → 47,483 B.
 25. **The hidden withdraw's rows and mutants** (2026-12-09, Task 22; controller call, the owner may override):
     `PoolHiddenFixture.t.sol` (`HIDDEN_FIXTURE=1`) writes `hidden-fixture.json` over `PoolWithdrawBase`'s scenario and
     four kind-2 tokens (H0 `FULL` / `BUNDLE`, H1 `NONE` / `COMPACT`, H2 `OPTIONAL` / `BUNDLE`, H3 `OPTIONAL` /
@@ -411,6 +411,18 @@ release checks over the whole.
     the holder's word check (`ChainUidMismatch` naming the row's word) and, under the token's word, `LabelUnknown`. A
     `label` / `ref` swap inside the token keeps both refusals, so the plan's `ex-params-swapped` is killed by
     `test_relayedFreshOpLandsOnRealToken` only; the decode test still runs in its command.
+29. **The ordered spend page and the surface tests** (2026-12-09, Task 26; controller call, the owner may override):
+    `poolSpends(from, n)` returns `(ZetherPoolSpendRecord[] spends, uint64 spendCount)`, each position the `nf`, its
+    `ZetherPoolNullifierRecord` (`withdrawMemo` in it), its `ZetherPoolCreditRecord` and its
+    `ZetherPoolAuditorLinkRecord`, all zero where none, so one struct serves every spend kind. Every other view of
+    ZAP-0066 was declared by its task, so `poolSpends` is the only new one. `PoolViews.t.sol` holds two contracts: the
+    surface, the pages and the bound over Task 24's scenario (whose row helpers move into `PoolExcludeBase`), and the
+    recovery over Task 22's (whose row helpers move into `PoolHiddenBase`); the scenarios are not combined, since each
+    row's proof binds its token's address. A pool selector is a face ABI name starting `pool` or `mtxPool`. The UA path
+    refuses a selector off `_uaAllowed` with `MtxSelectorNotAllowed(sel)` (the probe's control `mtxRollOver`). The
+    `selector_audit/` table test is `SelectorAuditZetherTest.test_zetherPoolRowsAsZap0084`. The plan's
+    `abi-exclude-on-plain-face` is a `poolExclude` stub in the generated kind-2 face: a row in `entries.json` alone moves no
+    bytecode until the generator runs. The node rows are unchanged: no new non-view entry.
 
 ---
 
@@ -1252,7 +1264,8 @@ forwarded Zether selector, the `typed_ops.json` rows of the op. Consumes Task 24
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `entries.json` and the faces,
 `test/vectors/selector_audit/` (no new row: each entry task added its own; this task holds the table test),
 `scaas-node/src/{typed,guard}.rs` only where the both-ways test still names a gap; Test
-`test/zether/pool/PoolViews.t.sol`, `test/governance/SelectorAudit.t.sol`
+`test/zether/pool/PoolViews.t.sol`, `test/governance/SelectorAudit.t.sol`; the row helpers into
+`harness/PoolExcludeFixture.t.sol` and `harness/PoolHiddenFixture.t.sol` (controller call 29)
 
 **Interfaces:** Consumes (L0): nothing. Produces: `poolSpends(uint32 from,
 uint32 n)` (per position `nf`, its record, the memo, for kind 3 `R_w` and its `keyEpoch`, with the link `(cA, dA,
