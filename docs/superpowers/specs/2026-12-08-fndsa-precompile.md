@@ -24,13 +24,15 @@ gain one 65,536-byte message per kind and class for the five kinds, and the pric
 kind that lacks that row or has a non-finite figure and still prices the others (FP-7, FP-10). The five PQ verify
 kinds follow one rule, with their differences in one table at the head of §2 (§0 item 10); FP-13 keeps only what
 is ML-DSA's alone. Changed: §0 items 8 to 10, §2's table, FP-2, FP-4, FP-6, FP-7, FP-8, FP-10, FP-13, §3, §4, §5,
-§6 item 5 and §7. Not changed:
+§6 item 5 and §7; and, by the owner's ruling of the same day, the no-rise rule is dropped and the registry's
+verifier call forwards its caller's gas (§0 item 5, FP-4, FP-6).
+Not changed:
 the on/off of the precompile (on a chain the optional schedule keys with the keep rule, FP-4; at deploy the
 `FNDSA_PRECOMPILE` flag, FP-9) and every ML-DSA price and formula. The change is SPECIFIED: the round's code is built
 against revision 9, and its plugin shell and price checker still carry 6 per word (§5). Revision 10 had one Codex
 review round (§7).
 
-## 0. Owner rulings this spec implements (2026-12-08; items 8 to 10 2026-12-09)
+## 0. Owner rulings this spec implements (2026-12-08; item 5 as ruled and items 8 to 10 2026-12-09)
 
 1. The PQZ Nethermind plugin gains a Falcon verify precompile **in this round**, at the Merkle hash plan's Task 9
    ([2026-12-08-pqz-merkle-hash.md](../plans/2026-12-08-pqz-merkle-hash.md)). It does not wait for FIPS 206.
@@ -39,14 +41,14 @@ review round (§7).
 3. This spec is written by Opus and reviewed by Codex.
 4. The gaps the Falcon review found in the built ML-DSA deploy and schedule (FP-13; FP-16 by item 6) are handled **in the
    same round and in this one spec** ("all of it is signing"), not split into a round or a spec of their own.
-5. **An activated PQ verify precompile's price never rises** (ML-DSA 44, 65, 87 and Falcon, FP-4): a verifier's cap is
-   fixed in an immutable registry, so a higher price could strand its holders. A measurement that finds a price too low
-   goes to the owner.
-   Scope (owner 2026-12-09): the rule binds a key that is already active on a running chain. A later schedule of
-   that chain never raises it, because the immutable registries deployed there hold the cap. It never blocks
-   computing a price: the calibration and its checker produce figures above an active price like any other, and
-   those go to the owner. On a chain reset the genesis schedule carries the calibrated price (FP-4, "Where the
-   calibrated prices enter"); every chain is test-only today, so a reset is how a higher figure enters.
+5. **No no-rise rule; the registry forwards its caller's gas** (owner 2026-12-09, replacing the no-rise rule of
+   2026-12-08). The price of an activated PQ verify precompile (ML-DSA 44, 65, 87 and Falcon) may change in a later
+   schedule, up or down: an ordinary chain-spec change the operators coordinate, which nothing refuses. The UA
+   registry's verifier call forwards the gas its caller supplied and is no longer limited to `verifyCap[kind]`, so
+   after a price rise callers supply more gas and nothing is stranded; the only hard limit is the transaction gas
+   cap. `verifyCap[kind]` stays the published per-kind figure the registry uses at registration (the `msig` fit
+   within `UA_VERIFY_BUDGET`, the PQZ worst-case bound). SPECIFIED: the built registry still calls a verifier with
+   exactly the cap (§5; [CTR-UA-0023](../../contracts/accounts.md#CTR-UA-0023)).
 6. The ML-DSA **Draft-candidate probing and the verify-only carry are refused by name in this round** (FP-16); their
    redesign comes later. The reviews of revisions 1 to 4 kept finding gaps in them, and no chain uses them.
 7. **One decider for the deploy of the five PQ kinds** (ML-DSA-44, 65 and 87, Falcon-512 and 1024; FP-6, FP-9, FP-13,
@@ -87,8 +89,7 @@ review round (§7).
      scale (6,000 gas per `t_ecMul` of about 0.016 ms).
    - Effect: at 6 per word a long message is underpriced, which is a denial-of-service lever (4,096 words add 24,576
      gas to the charge, against about 200,000 by the measured slope); at 64 a 32-byte message pays 58 gas more.
-   - Why now: no chain has activated a Falcon key (the keys enter after the calibration, FP-4, FP-10). After an
-     activation a higher charge per word would be a price rise (item 5).
+   - Why now: no chain has activated a Falcon key (the keys enter after the calibration, FP-4, FP-10).
    - Not changed: the on/off of the precompile, which stays the optional schedule keys with the keep rule on a chain
      (FP-4) and the `FNDSA_PRECOMPILE` flag at deploy (FP-9); and ML-DSA, whose formula keeps 6 per word (§6 item 5).
 9. **The price rule, its checks and the long row** (owner 2026-12-09; FP-7, FP-10).
@@ -105,7 +106,7 @@ review round (§7).
    - (d) ML-DSA keeps 6 per word; its long rows' figures go to the owner (§6 item 5).
 10. **One rule for the five PQ verify precompile kinds** (owner 2026-12-09): `mldsa44`, `mldsa65`, `mldsa87`,
     `fndsa512` and `fndsa1024` are all signatures, deployed alike, of the same shape. The spec states each rule once
-    for the five: the schedule key with keep and no rise (FP-4), the gas formula (FP-2), the timed rows and the price
+    for the five: the schedule key with keep (FP-4), the gas formula (FP-2), the timed rows and the price
     rule (FP-7, FP-10), the deploy flag, candidate and `DeployBase`'s per-kind rule (FP-9), the constructor and its
     cap (FP-6). What differs per kind is one table (§2). This restructures the text; it adds no check and changes
     none.
@@ -163,7 +164,7 @@ kind ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
   Solidity verifier is the reference; FP-7's rows and controls are the check.
 - Gas: the table's formula, for Falcon the schedule's `fndsa512Gas` / `fndsa1024Gas` + 64 · ⌈max(0, L − PK − SIG) /
   32⌉ (§0 item 8). The 64 per message word is a measured constant of the precompile, the same for both degrees,
-  never a schedule key, and for an activated key it never rises (§0 item 5). ML-DSA's `MlDsa.Gas` keeps its 6. A
+  never a schedule key. ML-DSA's `MlDsa.Gas` keeps its 6. A
   registry call carries the 32-byte `ua_msg`, one word. The key's value is set so that the charge covers every
   measured row at its own length (FP-10).
 
@@ -204,11 +205,8 @@ start-up otherwise. The keys belong to every set's schedule alike: Falcon does n
   optional keys (`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`). `mldsa44Gas` and `mldsa65Gas` are required fields of
   every schedule: a schedule without one is refused when the chain spec is deserialized, as today, by the
   required-field failure, before the continuity check runs; that refusal is their keep rule.
-- **No rise** (§0 item 5), on every chain: a later schedule's price for an activated key is at most the earlier one, for
-  `mldsa44Gas`, `mldsa65Gas`, `mldsa87Gas`, `fndsa512Gas` and `fndsa1024Gas` alike. The plugin refuses a rise at start-up
-  (`PQ_PRICE_RAISED <key> <timestamp> <old> <new>`); `add-schedule.py` refuses to write one (the rule's scope: §0
-  item 5). A lower price is allowed. No
-  inventory of registries is needed: an installed cap that fits a price fits every later one.
+- **A price may change** (§0 item 5): a later schedule's price for an activated key may be higher or lower than the
+  earlier one, for the five keys alike. The plugin and `add-schedule.py` refuse neither.
 - **Genesis guard.** Both chain-spec writers (`patch-chainspec.py`, `add-schedule.py`) and the plugin refuse it. A
   genesis allocation at `0x…5caa0015` or `0x…5caa0016` is refused, as one at the ML-DSA addresses:
   account code there would run before the precompile activates. `patch-chainspec.py` refuses to write it, and the
@@ -218,22 +216,16 @@ start-up otherwise. The keys belong to every set's schedule alike: Falcon does n
   head: a key is activated from the first schedule that carries it; every later schedule is checked against the one
   before it. A chain spec that breaks a rule anywhere in its list is refused, before and after the transition alike.
 - **Existing chains.** The repository's SCaaS testnet chain spec raises `mldsa44Gas` (49,000 → 59,000) and `mldsa65Gas`
-  (68,000 → 100,000) at its second schedule, so the plugin that enforces these rules cannot start on it. That plugin
-  image is deployed only with a testnet reset the owner approves, whose genesis schedule carries the calibrated ML-DSA
-  prices from the start; the reset recipe (`chain/RUNBOOK.md`) and `add-schedule.py --check`, which today expects that
-  rise, change with it. The live testnet keeps its current image until then.
-- **Where the calibrated prices enter.** The task that lands the no-rise check (the Merkle plan's Task 9, for the five
-  keys) edits the genesis schedule (timestamp `0x0`) of `chain/engine-pqz.json` and of its four
+  (68,000 → 100,000) at its second schedule. That is a price change like any other (§0 item 5).
+- **Where the calibrated prices enter.** The Merkle plan's Task 9 edits the genesis schedule (timestamp `0x0`) of `chain/engine-pqz.json` and of its four
   `engine-pqz-provisional-<set>.json` siblings: `mldsa44Gas` 49,000 → 59,000, `mldsa65Gas` 68,000 → 100,000,
-  `mldsa87Gas` absent → 135,000 (the calibrated figures of 2026-11-15, `add-schedule.py`), old → new in the commit,
-  never in a later schedule. The archived reset-5 record (`runs/2026-11-16-testnet-reset5-engine-pqz.json`) is not
+  `mldsa87Gas` absent → 135,000 (the calibrated figures of 2026-11-15, `add-schedule.py`), old → new in the commit. The archived reset-5 record (`runs/2026-11-16-testnet-reset5-engine-pqz.json`) is not
   edited. The test that pins the first schedule to it
   (`Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices`, `SpecTests.cs`) moves in the same commit,
   old → new: its comparison of `pqz` stays as it is (the row ids are relabelled, deliberately), and its comparison of
   every other field moves from "equal to the archive" to "the archive with exactly these three ML-DSA changes, every
   other field equal". For these three fields, and only for them, this supersedes "at the same prices" of core-l0 owner
-  ruling (4) (that test's summary), under §0 item 5: the no-rise rule leaves the genesis schedule as the only place the
-  calibrated prices can enter. The Merkle plan's Task 13 (one new schedule copied from the preceding one) then carries
+  ruling (4) (that test's summary): the genesis schedule carries the calibrated prices. The Merkle plan's Task 13 (one new schedule copied from the preceding one) then carries
   them forward, and its pinned figures move to these.
 - **The provisional files' generator.** `chain/provisional-rows.py`, which writes the `engine-pqz-provisional-<set>.json`
   files, carries every optional PQ key of the schedule it reads, the last one of its input (`mldsa87Gas`,
@@ -277,19 +269,22 @@ compiled into the plugin build (start-up reads no repository file):
   signed message (`pq_msg`, the empty context, CTR-UA-0023) and its cache path stay as built;
 - **the cap is in the address** (§0 item 7 (c)): `probeGas` is one function of the registry cap of the kind (the cap
   less the wrapper's own overhead, a constant per kind), so a wrapper's CREATE2 address names the cap it was probed
-  under and another cap gives another address. Required property, a forge test per kind at each cap `DeployBase`
-  installs: a backend that answers the constructor's probe within `probeGas` also answers `verify` and `verifyPop`
-  called with exactly the gas the registry forwards to a verifier (the cap, `UAStore`'s forwarding), with the words 1
-  and 0; a backend that needs one gas more makes the constructor revert. This test's backend is one whose answer
-  costs a set amount of gas, placed at the boundary; the test precompile over `Falcon.verify` (§4) serves the vector
-  rows only, its cost being the Solidity path's. No script checks a cap;
+  under and another cap gives another address. That still holds under §0 item 5: the constructor's probe runs under
+  `probeGas`, and code at the address says the candidate answered within the gas of that cap when the wrapper was
+  created. What changes is the registry's side: it forwards its caller's gas to `verify`, not exactly the cap, and
+  `verifyCap` is the registration-time figure, so a later price above `probeGas` leaves the wrapper usable.
+  Required property, a forge test per kind at each cap `DeployBase` installs: a backend that answers the
+  constructor's probe within `probeGas` also answers `verify` and `verifyPop` called with the cap as their gas,
+  with the words 1 and 0; a backend that needs one gas more makes the constructor revert. This test's backend is one
+  whose answer costs a set amount of gas, placed at the boundary; the test precompile over `Falcon.verify` (§4)
+  serves the vector rows only, its cost being the Solidity path's. No script checks a cap;
 - `verify(keyData, message, sig)`: wrong `keyData` or `sig` length ⇒ false (the fixed split, for both paths); with a
   precompile, `PqUA.callBool(PRECOMPILE, keyData ‖ sig ‖ message)` (exactly 32 bytes equal to 1); without, `Falcon.verify`
   as today; `verifyPop` unchanged (the same `verify`).
 - The message is the 32-byte `ua_msg`, as today (Falcon has no context string; `ua_msg` carries `TAG(kind)`).
 - Nothing else in the registry changes: no new storage, no new entry, no typehash, no layout pin moves.
-- `callBool` folds a failed call into `false`. That is right for the holder's own path (FP-4 keeps the precompile and its
-  price within the cap); a verify-only carry in a later generation needs more and is refused this round (FP-16).
+- `callBool` folds a failed call into `false`. That is right for the holder's own path (FP-4 keeps the precompile, and the
+  registry forwards its caller's gas, §0 item 5); a verify-only carry in a later generation needs more and is refused this round (FP-16).
 
 **FP-7 (the vectors).** One generated file, `smartcontracts/vectors/fndsa/verify.json` (name by the plan), the single
 source the readers use: forge (`Falcon.verify` and `FndsaVerifier`), Rust (the export) and C# (the plugin's tests and
@@ -363,8 +358,9 @@ codegen): `MLDSA_PRECOMPILE`, as built, for the three ML-DSA kinds and `FNDSA_PR
   needs no wiring: on an unlisted chain it installs Solidity, on a listed and active one it finds the wrapper or
   refuses.
 - **Why code at that address is enough.** FP-6's constructor reverts on a failed probe, so code there means this
-  candidate answered both probe rows on this chain within the gas of this cap. That stays true: the precompile is kept
-  and its price never rises (FP-4). So nothing is re-read at the end of the simulation or at broadcast, and the
+  candidate answered both probe rows on this chain within the gas of this cap. That stays true as a fact about the
+  creation: the precompile is kept (FP-4), and a later price change does not unbind the wrapper, since the registry
+  forwards its caller's gas (§0 item 5). So nothing is re-read at the end of the simulation or at broadcast, and the
   registry's constructor already refuses a verifier without code, so a fork node that lags or lies cannot yield an
   installed registry over a missing wrapper. A deploy simulated before an activation keeps Solidity for that kind, which
   is a valid outcome (FP-1; what `off` installs); an operator who wants the precompile deploys after the listed
@@ -425,7 +421,7 @@ precompile) sets lower ones with the margin policy of the ML-DSA caps (MD-11); a
 constructor probes under it (FP-6). A cap change moves the PQZ debit bound's figures of MD-13 for a Falcon holder:
 stated, re-measured, old → new. A registry
 deployed before the measurement keeps the interim cap for good (its cap is immutable): it pays more gas headroom, never
-fails for it. Inside the registry a verifier call never starves (the registry holds the cap before the call). An outside
+fails for it. Inside the registry, starvation of a verifier call is `UAVerifyGas`, never a verdict (accounts, the verifier-call rule as §0 item 5 changes it). An outside
 caller that forwards too little gas gets an inconclusive result: `false` from the precompile path when the wrapper still
 has gas to return, a revert when the outer call runs out (the Solidity path reverts); neither is a verdict on the
 signature.
@@ -546,8 +542,9 @@ in the same commit.
   probe rows are a liveness check, not a conformance test. The binding is in contract state, so a wrong choice holds on
   every node of the chain; a listed candidate that does not answer has no wrapper, and the deploy refuses by name before
   any registry exists.
-- **Continuity.** A precompile a verifier is bound to stays, and its price stays within the installed caps (FP-4); a
-  dropped key or a raised price refuses the node at start-up, not the signatures.
+- **Continuity.** A precompile a verifier is bound to stays (FP-4): a dropped key refuses the node at start-up, not
+  the signatures. Its price may change: the registry forwards its caller's gas, so a higher price asks callers for
+  more gas and strands no holder (§0 item 5).
 - **Consensus.** Every node must return the same word. The library is pinned by SHA-256, checked before its first Falcon
   call, and loaded from the hashed bytes; the verify is integer-only; `FnDsaKat` refuses a node whose library answers
   differently on either degree; an internal error code or an illegal status is a fault, not a word (FP-3). A fault ends
@@ -580,9 +577,9 @@ in the same commit.
   message bytes, for each degree the key's value, that + 64 and that + 128 (FP-2), with the ML-DSA prices at the same
   lengths unchanged (+ 0, 6 and 12); a schedule before a key's activation ⇒ address absent and `ulong.MaxValue`; a non-positive key ⇒ start-up
   refusal; a later schedule dropping an activated optional key (`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`) ⇒
-  `PQ_KEY_DROPPED`, one without `mldsa44Gas` or `mldsa65Gas` ⇒ the required-field failure at deserialization, and one
-  raising an activated price ⇒ `PQ_PRICE_RAISED` for each of the five keys, each key independently, across a timestamp
-  transition and on a restart past it; a lower price accepted; the first schedule equal to the archive with exactly
+  `PQ_KEY_DROPPED`, one without `mldsa44Gas` or `mldsa65Gas` ⇒ the required-field failure at deserialization, across a
+  timestamp transition and on a restart past it; a later schedule with a higher or a lower price for an activated
+  key accepted; the first schedule equal to the archive with exactly
   the three ML-DSA changes (FP-4); a wrong library pin ⇒ `PQZ-REFUSE` with zero Falcon calls; an always-zero backend
   for either degree ⇒ `PQZ-REFUSE`; an illegal export status injected at the managed seam ⇒ `PQZ-REFUSE` at start-up and
   `NodeFault` with no word at run time; the fault status ⇒ `NodeFault`. Mutants: the zero word on fault, the zero word on
@@ -597,7 +594,7 @@ in the same commit.
   `callBool`'s length check.
 - Chain tools: `patch-chainspec.py` and `add-schedule.py` (on a chain spec that already has the engine) each refuse an
   allocation at each Falcon address, each independently, with a first Falcon activation after genesis; the plugin
-  refuses such a chain spec at start-up; `add-schedule.py` refuses a dropped key and a raised price; the provisional
+  refuses such a chain spec at start-up; `add-schedule.py` refuses a dropped key; the provisional
   generator and its check with each optional key present and absent (FP-4); a calibration pass leaves a two-schedule
   `chain/engine-pqz.json` byte-identical (FP-10). The price checker (FP-10), one test per rule or check: the base over every pass, with the costliest row in a third
   pass; a 64 KiB row with the largest `gas − w · words` sets the base (the base equals that row's value and changes
@@ -638,7 +635,7 @@ in the same commit.
 In the Merkle hash plan's round, on `pqz-anonymity-build`; the plan's revision names the tasks. The order the gate rule
 forces ("gate once, on the final core tree"): the Rust export, FP-7's generator and **its whole file (the timed rows
 included)**, FP-8's target and FP-15's clean-build inputs change `ffi/src` and the files the gate reads, so they land in
-Part A, before its Task 8; the C# shell, the schedule keys, the keep, no-rise and genesis checks and `FnDsaKat` in
+Part A, before its Task 8; the C# shell, the schedule keys, the keep and genesis checks and `FnDsaKat` in
 Task 9; Task 11 prepares the calibration's Falcon inputs from FP-7's timed row ids and the pass outputs, adding no
 row, and the ML-DSA timed rows and the all-zero check (FP-7, FP-10) (the calibration's inputs, outside the gated core paths);
 FP-6, FP-9, FP-11, FP-13 and FP-16 on the contract and deploy side after Task 9, with contract suites at the default set
@@ -694,7 +691,20 @@ prices enter" says; this directory's README (the row under L1 verification).
   Solidity path ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). Activating one priced degree while the other is
   withheld is not a new rule: it follows from the per-kind refusal (§0 item 9 (c)) and FP-4's keys, each checked on
   its own.
-- No contract or deploy change: no Solidity file carries the per-word charge, and FP-6's `probeGas` and the caps
+- The no-rise rule leaves the build (§0 item 5): the plugin's start-up refusal `PQ_PRICE_RAISED`
+  (`Nethermind.Pqz/PqzChainSpecEngineParameters.cs`), `add-schedule.py`'s refusal to write a rise, and their tests
+  and mutants. The keep rule, the genesis guard and the calibrated prices at genesis stay.
+- The registry's verifier call (§0 item 5), as required properties: a verifier call made by the registry forwards
+  the gas its caller supplied and is not limited to `verifyCap[kind]`: the precompile-backed kinds' call in
+  `smartcontracts/evm/src/ua/UAKinds.sol` (`_precompile`, today `staticcall` with exactly the cap after a check that
+  `cap + cap / 63 + 5,000` gas is left), the verifier-contract call path and `UAStore`'s capped calls with their
+  hold. `verifyCap(kind)` stays readable and stays what registration uses (a PQ kind's enablement against
+  `UA_VERIFY_BUDGET`, the `msig` fit, the PQZ worst-case bound). Starvation still never becomes a verdict
+  (`UAVerifyGas`, T-AUTH-4). Tests: a verifier that needs more gas than `verifyCap` verifies when the caller
+  supplies that gas; the same call with too little gas is `UAVerifyGas`, not a refusal; the registration checks
+  that read `verifyCap` are unchanged. The gas pins of the verify paths move, old → new in the commit, and the
+  storage layout and typehash pins do not. Suites as AGENTS.md sizes them for a shared-base contract change.
+- The per-word charge itself needs no contract or deploy change: no Solidity file carries it, and FP-6's `probeGas` and the caps
   come from the registry cap, not from the price. The native library and its pin do not change; the plugin assembly
   does, so the runs on a real node use an image built after it.
 
@@ -713,8 +723,8 @@ prices enter" says; this directory's README (the row under L1 verification).
    its own addresses instead: Falcon does not depend on the PQZ parameter set, and the ML-DSA precompiles and the EIPs
    place one verify per address. No EVM opcode is added either way.
 5. **ML-DSA's 6 per message word** (not changed by revision 10). The ML-DSA precompiles also absorb the message with
-   SHAKE256 and charge `MlDsa.Gas`'s 6 per word, and their keys are active from genesis, so on a running chain a
-   higher charge would be a price rise (§0 item 5, with the rule's scope). The passes of 2026-12-09 do not settle
+   SHAKE256 and charge `MlDsa.Gas`'s 6 per word, and their keys are active from genesis, so a higher charge
+   is a price change on a running chain, which §0 item 5 allows. The passes of 2026-12-09 do not settle
    their cost per word: up to 4 KiB it is inside the noise of the p99. The least-squares slopes over all 16 passes
    (rows of at least 1 KiB, unrounded) are, valid and late refusal: `mldsa44` 2.2 and −15.7, `mldsa65` −47.9 and
    104.2, `mldsa87` 88.0 and 124.3 gas per word. Revision 10 adds a 65,536-byte row per level and class (§0 item 9
@@ -895,3 +905,10 @@ agent before its fix (ARCH-POS-0037), all P3: C2-1 and C2-2 confirmed, C2-3, C2-
 scoping of text and no new check: what `MldsaVerifier` shares of FP-6 (C2-1); FP-10's closing text is Falcon's, an
 ML-DSA figure enters no schedule (C2-2); the built ML-DSA floors stay (C2-3 → §2); the long-row test's wording
 (C2-4 → §4); a long row raises the base (C2-5 → §3).
+
+**Revision 10, the no-rise rule dropped (owner 2026-12-09, §0 item 5).** The rule "an activated price never rises"
+goes: §0 item 5 is rewritten, FP-4's bullet and `PQ_PRICE_RAISED` leave, with their tests and the scope note added
+earlier this day; a price change is an ordinary chain-spec change. With it the registry's verifier call forwards
+its caller's gas and is no longer limited to `verifyCap`, which stays the registration-time figure (FP-6, §5,
+accounts CTR-UA-0023 and CTR-UA-0046). The keep rule stays: it keeps a bound verifier's precompile present, which
+no-rise never did. Where the entries above cite no-rise, that is its place at the time.

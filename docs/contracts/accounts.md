@@ -1050,6 +1050,15 @@ and a **pure-Solidity verifier** everywhere else. Every check, the registration 
 transaction** within the chain's `UA_VERIFY_BUDGET = min(12,000,000, ⌊0.7 × chain per-transaction gas cap⌋)` (EIP-7825
 chains: 12 M ≈ 70 % of 16,777,216; Hedera, 15 M cap: 10.5 M), a constructor immutable published in the chain profile.
 
+Change (2026-12-09, owner; status: SPECIFIED, the built code still calls with exactly the cap): **a verifier call
+forwards the gas its caller supplied; it is not limited to `verifyCap[kind]`.** `verifyCap[kind]` stays the measured,
+published per-kind figure the registry uses at registration: a PQ kind's enablement against `UA_VERIFY_BUDGET`, the
+`msig` fit ([CTR-UA-0046](#CTR-UA-0046)) and the PQZ worst-case bound (MD-13). A PQ verify precompile's price may
+change in a later schedule, up or down, as an ordinary chain-spec change; after a rise callers supply more gas, and
+the only hard limit is the transaction gas cap. Starvation still never becomes a verdict (`UAVerifyGas`). Until the
+build, the text of this document that says a call is "capped at" a cap or "holds `cap + cap / 63`" describes the
+built code. Source: [fndsa-precompile](../superpowers/specs/2026-12-08-fndsa-precompile.md) §0 item 5.
+
 **Each kind's verify cap is measured per chain** (worst-case accepting and rejecting input, test T-GAS) and set as a
 constructor immutable `verifyCap[kind]`, also published: e.g. `mldsa65` ≈ 236 k with the SCaaS testnet precompile (`verify` through `MldsaVerifier`, P6f copy), the
 measured Solidity worst case elsewhere. Measured (P6a, `test/ua/PqGas.t.sol`): ML-DSA-44 / -65 11.4 / 18.9 M on the FIPS 204 key, 4.1 / 5.8 M on a stored EIP-8051 expanded key (owner 2026-10-12: the registry stores the FIPS 204 pk; the expanded key is an optional cache it derives itself with `expandKey(pk)`, never one from a caller),
@@ -2170,7 +2179,8 @@ The later writes (each relayable by anyone, no fee):
 - `setKemKey(ua, version, kem, sig)` — check order in [CTR-UA-0032](#CTR-UA-0032); `UAKemKeySet`.
 
 The event carries every argument of the call: records and ids are rebuildable offline from logs, and from state alone (`registrationOf`), except an `msig`'s `pop`: it comes from its `UAMemberSig` events, checked against `memberSigHashOf` / `popOf` ([CTR-UA-0033](#CTR-UA-0033) A). Every verifier `staticcall` is
-capped at `verifyCap[kind]`; **any failure — revert, out-of-gas (including 63/64 starvation by the caller's gas limit),
+capped at `verifyCap[kind]` as built; by the change of 2026-12-09 under [CTR-UA-0023](#CTR-UA-0023) (SPECIFIED) it
+forwards the caller's gas instead, and `verifyCap` stays the registration figure; **any failure — revert, out-of-gas (including 63/64 starvation by the caller's gas limit),
 short or malformed return — is a failed check and reverts**; nothing ever counts as success by default (test T-AUTH-4).
 
 Storage:
