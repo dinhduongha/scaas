@@ -11,13 +11,15 @@ alike. ML-DSA figures go to the owner, never into a schedule. Per kind:
     base = ceil(max(gas - w * ceil(msgLen / 32))) over every row of every pass, w = 64 for a Falcon degree, 6 for an
            ML-DSA level (FP-2): the smallest base whose charge covers every row at its own length
 The whole input is refused, nothing written (exit 1): fewer than two passes, passes holding different kinds, a file that
-cannot be read (not JSON, or not an object with a list of rows of known kinds, each with a class and a number for
-msgLen), two passes with the same `pass` id or a pass without one. Per kind, withheld (no price; printed with its
-reason and rows, for the owner) and every other kind priced: no 65,536-byte row in each class in every pass, or a gas
+cannot be read (not JSON, or not an object with a list of rows of known kinds, each with a class and a finite number
+for msgLen), two passes with the same `pass` id or a pass without one, an output path that exists (the table goes to
+a new path; a forgotten output argument would otherwise overwrite the last pass). Per kind, withheld (no price;
+printed with its reason and rows, for the owner) and every other kind priced: no 65,536-byte row in each class in every pass, or a gas
 figure that is not a finite number. The table holds the priced kinds only ("no kind priced" when it is empty)."""
 
 import json
 import math
+import os
 import sys
 
 FALCON = ("fndsa512", "fndsa1024")
@@ -44,7 +46,7 @@ def finite(g):
 
 def shape(p):
     """a pass's shape, or the reason it cannot be read: an object with a list of rows, each an object whose kind is one
-    of WORD's, with a class and a msgLen that is a number"""
+    of WORD's, with a class and a msgLen that is a finite number"""
     if not isinstance(p, dict) or not isinstance(p.get("rows"), list):
         return "not an object with a list of rows"
     for r in p["rows"]:
@@ -52,7 +54,7 @@ def shape(p):
             return f"a row not an object of a known kind: {str(r)[:80]}"
         if "class" not in r:
             return f"{r.get('id')}: no class"
-        if type(r.get("msgLen")) not in (int, float):
+        if not finite(r.get("msgLen")):
             return f"{r.get('id')}: msgLen {str(r.get('msgLen'))[:40]}"
     return None
 
@@ -99,6 +101,8 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     try:
+        if os.path.exists(argv[-1]):
+            raise Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
         passes = []
         for f in argv[1:-1]:
             try:
@@ -114,7 +118,7 @@ def main(argv):
     except Refused as e:
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1
-    with open(argv[-1], "w") as f:
+    with open(argv[-1], "x") as f:
         json.dump(table, f, indent=1)
         f.write("\n")
     print(f"pq_price: {argv[-1]}: " + (", ".join(f"{k} {v:,}" for k, v in table.items()) or "no kind priced"))

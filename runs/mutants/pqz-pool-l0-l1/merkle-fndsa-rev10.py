@@ -151,9 +151,23 @@ MUTANTS = [
     # round 2 R2-2: a msgLen that is not a number taken (a traceback, not "cannot be read")
     (
         "pc-msglen-type-unchecked",
-        [(PP, 'if type(r.get("msgLen")) not in (int, float):', "if False:")],
+        [(PP, 'if not finite(r.get("msgLen")):', "if False:")],
         T,
         "test_malformed_pass_cannot_be_read",
+    ),
+    # owner 2026-12-10: a NaN or Infinity msgLen taken as a number (only the type checked)
+    (
+        "pc-msglen-finite-unchecked",
+        [(PP, 'if not finite(r.get("msgLen")):', 'if type(r.get("msgLen")) not in (int, float):')],
+        T,
+        "test_malformed_pass_cannot_be_read",
+    ),
+    # owner 2026-12-10: an existing output path taken (three passes, output forgotten: the last pass overwritten)
+    (
+        "pc-existing-output-taken",
+        [(PP, "if os.path.exists(argv[-1]):", "if False:")],
+        T,
+        "test_existing_output_refused",
     ),
     # round 2 R2-3: a row without class taken (KeyError in price, not "cannot be read")
     (

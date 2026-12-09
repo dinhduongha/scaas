@@ -193,6 +193,8 @@ class PqPrice(unittest.TestCase):
             ("a kind outside WORD", other),
             ("a row without class", strip(falcon_pass(40_000), "class")),
             ("a msgLen not a number", strip(falcon_pass(40_000), "msgLen", "96")),
+            ("a msgLen NaN", strip(falcon_pass(40_000), "msgLen", float("nan"))),
+            ("a msgLen Infinity", strip(falcon_pass(40_000), "msgLen", float("inf"))),
         ):
             with tempfile.TemporaryDirectory() as d:
                 a, b, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
@@ -257,6 +259,21 @@ class PqPrice(unittest.TestCase):
             self.assertEqual(
                 open(b, "rb").read() if os.path.exists(b) else None, before, "the pass file left as it was"
             )
+
+    def test_existing_output_refused(self):
+        # the output path forgotten with three passes: the last pass file would be the output; an existing path is
+        # refused and left as it was (the table goes to a new path, Task 13)
+        with tempfile.TemporaryDirectory() as d:
+            a, b, c = (os.path.join(d, f"pass{i}-pq.json") for i in (1, 2, 3))
+            for f in (a, b, c):
+                json.dump(falcon_pass(40_000), open(f, "w"))
+            before = open(c, "rb").read()
+            r = cli(a, b, c)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("exists", r.stdout)
+            self.assertEqual(open(c, "rb").read(), before, "the pass file left as it was")
+            out = os.path.join(d, "prices.json")
+            self.assertEqual(cli(a, b, out).returncode, 0, "positive control: a new path")
 
     def test_all_withheld_no_kind_priced(self):
         a, b = falcon_pass(40_000), falcon_pass(40_000)
