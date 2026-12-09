@@ -63,6 +63,8 @@ T23 = "test/zether/pool/PoolAsp.t.sol"
 PUSH23 = "        (l.aspRoots[l.aspSeq % WINDOW], l.aspSeq) = (root, seq);\n"
 T24 = "test/zether/pool/PoolExclude.t.sol"
 USE24 = "        GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);\n"
+T25 = "test/governance/GovRouterZetherPool.t.sol"
+EXC25 = "        ZetherPoolLib.exclude(label, ref, siblings);\n"
 RST24 = "        (l.assocRoots[0], l.assocWindow) = (root, 1);\n        ++l.assocEpoch;\n"
 KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
 TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
@@ -589,6 +591,13 @@ TASKS = {
         ("ex-window-not-restarted", [(PLIB, RST24, "        l.assocRoots[l.assocWindow % WINDOW] = root;\n        ++l.assocWindow;\n")], forge(T24, "test_excludedLabelCannotWithdraw"), "test_excludedLabelCannotWithdraw"),
         ("ex-label-removed-from-list", [(PLIB, "        d.excluded = true;\n", "        d.excluded = true;\n        l.depositLabels[d.depositIndex] = 0;\n")], forge(T24, "test_readerRebuildsTreeFromPages"), "test_readerRebuildsTreeFromPages"),
         ("ex-pause-checked", [(ZL, USE24, USE24 + "        _regPoolPause();\n")], forge(T24, "test_openUnderPause"), "test_openUnderPause"),
+    ],
+    # Task 25: the token against the merged router (tests only; mutants on the token): the swap is read by the fresh op
+    # (the decode test reads the row's label and ref through the ABI and the token's word check, which a swap inside the
+    # token does not change; controller call 28)
+    "25": [
+        ("ex-params-swapped", [(ZL, EXC25, EXC25.replace("(label, ref,", "(ref, label,"))], forge(T25, "test_relayedVectorDigestAndDecode|test_relayedFreshOpLandsOnRealToken"), "test_relayedFreshOpLandsOnRealToken"),
+        ("ex-holder-check-only", [(ZL, USE24, "        _holderOnChain(GovernanceBits.FREEZE, chainUid_);\n")], forge(T25, "test_relayedAuthoritySet"), "test_relayedAuthoritySet"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

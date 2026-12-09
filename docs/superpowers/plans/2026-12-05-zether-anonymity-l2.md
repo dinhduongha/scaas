@@ -400,6 +400,17 @@ release checks over the whole.
     `exclude-ragequits` one ragequit row under key 17 (note 0) into `exclude-ragequit-entries.json` (`excludes --check`,
     `exclude-ragequits --check` in CI). A limited holder of bit 5 is a contract (`RoleNotContract` on a regulated
     bit). The plan's `ex-debit-kept-on-revert` is not expressible in the EVM and is recorded, not counted.
+28. **The token against the merged router** (2026-12-09, Task 25; controller call, the owner may override): the test
+    builds on Task 24's scenario (`PoolExcludeBase`, whose tree helpers `_leavesOf` and `_tree` move there from
+    `PoolExclude.t.sol`) and the fixture's own `GovernanceRouter`, which the factory names. A regulated bit's holder
+    has code, so the relayed holders of bit 5 are ERC-1271 wallets (`MockWallet`, each signing the router's digest with
+    its owner's key): one with an unbounded grant whose uses are counted, one with an expiry, one with one use, one
+    without the bit. The row's digest is reproduced by a `GovernanceRouter` deployed at the row's
+    `verifyingContract` under the row's chain word (the domain's salt); the row's router calldata is read word by word
+    (its static layout) and the forwarded call decoded on `IZetherPool`'s ABI; sent to the real token it is refused by
+    the holder's word check (`ChainUidMismatch` naming the row's word) and, under the token's word, `LabelUnknown`. A
+    `label` / `ref` swap inside the token keeps both refusals, so the plan's `ex-params-swapped` is killed by
+    `test_relayedFreshOpLandsOnRealToken` only; the decode test still runs in its command.
 
 ---
 
@@ -1208,7 +1219,8 @@ ZAP-0012 and ZAP-0066, on the four faces: `test_readerRebuildsTreeFromPages` rea
 The router op `mtxZetherPoolExclude`, its typehash, its vectors, its size and gas rows and both `gov_router` node
 rows are Part S's (PQZ plan Task 2; CTR-GOV-0034's Change of 2026-12-06). This task builds none of them (review B-1).
 
-**Files:** Test `test/governance/GovRouterZetherPool.t.sol`. No source file.
+**Files:** Test `test/governance/GovRouterZetherPool.t.sol`; the tree helpers into
+`test/zether/pool/harness/PoolExcludeFixture.t.sol` (controller call 28). No source file.
 
 **Interfaces:** Consumes (L0): nothing. Consumes (Part S): the merged `GovernanceRouter`, its constant of the
 forwarded Zether selector, the `typed_ops.json` rows of the op. Consumes Task 24's `poolExclude`.

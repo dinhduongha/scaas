@@ -52,37 +52,6 @@ contract PoolExcludeTest is PoolExcludeBase {
 
     // ------------------------------------------------------------------ the tree from pages (ZAP-0012, ZAP-0066)
 
-    /// The association leaves of `t` as a reader takes them from `poolDeposits` pages of `page`: `hash2(ASSOC, label, 0)`,
-    /// or 0 where the record says `excluded`.
-    function _leavesOf(address t, uint32 page) internal view returns (uint256[] memory leaves) {
-        uint256 n = IZetherPool(t).poolDepositCount();
-        leaves = new uint256[](n);
-        for (uint32 from; from < n; from += page) {
-            (bytes32[] memory labels, ZetherPoolTypes.ZetherPoolDepositRecord[] memory recs) =
-                IZetherPool(t).poolDeposits(from, page);
-            for (uint256 i; i < labels.length; ++i) {
-                assertEq(recs[i].depositIndex, from + i, "the record's position");
-                leaves[from + i] = recs[i].excluded ? 0 : PoseidonBls.hash2(PoseidonBls.ASSOC, uint256(labels[i]), 0);
-            }
-        }
-    }
-
-    /// The siblings of position `i` and the root of `leaves` (depth 32, empty subtrees `zero(h)`).
-    function _tree(uint256[] memory leaves, uint256 i) internal pure returns (bytes32[32] memory sib, bytes32 root) {
-        uint256[] memory level = leaves;
-        for (uint256 h; h < 32; ++h) {
-            uint256 j = (i >> h) ^ 1;
-            sib[h] = bytes32(j < level.length ? level[j] : PoseidonBls.zero(h));
-            uint256[] memory up = new uint256[]((level.length + 1) / 2);
-            for (uint256 k; k < up.length; ++k) {
-                uint256 r = 2 * k + 1 < level.length ? level[2 * k + 1] : PoseidonBls.zero(h);
-                up[k] = PoseidonBls.hash2(PoseidonBls.NODE, level[2 * k], r);
-            }
-            level = up;
-        }
-        root = bytes32(level.length == 0 ? PoseidonBls.zero(32) : level[0]);
-    }
-
     function _sib(address t, uint256 i) internal view returns (bytes32[32] memory s) {
         (s,) = _tree(_leavesOf(t, 100), i);
     }
