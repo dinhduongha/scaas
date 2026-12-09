@@ -69,6 +69,27 @@ fn perm_gadget_matches_reference() {
     }
 }
 
+/// a builder that carries the witness keeps the generic permutation when every input is a constant (owner
+/// 2026-12-09: only the verifier's values-free pass takes the constants path): the outputs' values are the
+/// reference's, the witness satisfies the circuit and its proof verifies
+#[test]
+fn perm_of_constants_keeps_values() {
+    let ell = Params::proven().ell;
+    for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+        let st: [Fq; 16] = std::array::from_fn(|i| Fq((i as u64 * 0x9e37_79b9_7f4a + 5) % Q));
+        let mut want = st;
+        permute(m, &mut want);
+        let mut b = B::new(ell, Layout::L3);
+        let y = b.perm(m, std::array::from_fn(|i| V::konst(st[i])));
+        for i in 0..16 {
+            assert_eq!(y[i].v, want[i], "constants, {m:?} word {i}");
+            b.eq_pub(&y[i], want[i]);
+        }
+        b.check().expect("honest");
+        assert!(ok(&b), "constants, {m:?}");
+    }
+}
+
 fn range_circuit(x: u64, honest: bool) -> B {
     let mut b = B::new(Params::proven().ell, Layout::L3);
     b.honest = honest;
