@@ -12,7 +12,7 @@ use shake::{ExtendableOutput, Update, XofReader};
 
 use crate::cs::{self, Comb, Layout, Rel};
 use crate::fft::{smooth, Domain, GEN};
-use crate::fq::{batch_inv, Acc4, Fq, EB, F4};
+use crate::fq::{batch_inv, powers, Acc4, Fq, EB, F4};
 use crate::merkle::{depth, leaf, root_from, Tree, H};
 use crate::transcript::{Seed, Tr};
 use crate::{ct, try_vec, Oom, Wiped};
@@ -1025,12 +1025,7 @@ pub fn verify_circuit(
     let (mut xp, mut dif, mut lc) = (try_vec(d2)?, try_vec(ell)?, try_vec(ell)?);
     for (&j, u) in idx.iter().zip(&cols) {
         let eta = GEN * om.pow(j as u64);
-        xp.clear();
-        let mut x = Fq::ONE;
-        for _ in 0..d2 {
-            xp.push(x);
-            x = x * eta;
-        }
+        powers(eta, d2, &mut xp);
         let (we, qe, he) = (eval4(&wp, &xp), eval4(&qp, &xp), eval4(&hp, &xp));
         let blind = |b: usize| {
             F4([
