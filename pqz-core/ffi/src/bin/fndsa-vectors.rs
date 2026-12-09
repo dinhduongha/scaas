@@ -42,8 +42,9 @@ const RS_SIGNATURES: &str = "ua/rs_signatures.json";
 /// the files the generator reads; each one's sha256 is in "inputs"
 const INPUTS: &[&str] = &[PQ_EXTERNAL, RS_SIGNATURES];
 /// the timed rows' message lengths (FP-10): empty, 32, each side of the SHAKE256 rate boundaries for `40 + msg` (136,
-/// 272), and three of at least 1 KiB (32, 64, 128 words)
-const TIMED: [usize; 9] = [0, 32, 95, 96, 231, 232, 1024, 2048, 4096];
+/// 272), three of at least 1 KiB (32, 64, 128 words) and the long row of 65,536 B (2,048 words; revision 10, owner
+/// 2026-12-09: a per-word cost above the charge shows in the price's maximum)
+const TIMED: [usize; 10] = [0, 32, 95, 96, 231, 232, 1024, 2048, 4096, 65536];
 
 #[derive(Clone, Copy)]
 struct Kind {

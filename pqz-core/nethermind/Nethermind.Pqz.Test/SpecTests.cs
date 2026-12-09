@@ -288,9 +288,9 @@ public class SpecTests
         Assert.DoesNotThrow(() => p.CheckIds(0, lib), f);
     }
 
-    /// <summary>3zh Fable F-9: <c>chain/engine-pqz.json</c> (the calibration's output, the default set's) either passes
-    /// the start-up id check or is refused with the check's named reason (today: its retired ids), never anything
-    /// else.</summary>
+    /// <summary>3zh Fable F-9: <c>chain/engine-pqz.json</c> (the default set's installed schedules, written by the reset
+    /// step or <c>add-schedule.py</c>, never by a calibration pass) either passes the start-up id check or is refused with
+    /// the check's named reason (today: its retired ids), never anything else.</summary>
     [Test]
     public void Engine_pqz_json_passes_the_id_check_or_is_refused_by_name()
     {

@@ -6,7 +6,8 @@
  * verdict 0 or 1 (the fault status or an illegal one is a finding), the same both times, and no panic (the panic hook
  * aborts). It counts, per kind, the 1 verdicts and the refusals after the length and header checks. Seeds (seeds.py, at
  * run time): every `wire` row of smartcontracts/vectors/fndsa/verify.json behind its selector byte. run.sh gives it
- * -max_len=8192 (1 + 1,793 + 1,280 + 4,096 for the longest row).
+ * -max_len=68610 (1 + 1,280 + 1,793 + 65,536 for the longest row, fndsa-precompile FP-7 revision 10) and refuses a
+ * longer seed.
  */
 #include <stddef.h>
 #include <stdint.h>

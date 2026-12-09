@@ -87,7 +87,8 @@ public class PqVerifyTests
     }
 
     /// <summary>FP-13 (h): each ML-DSA positive verifies under the plugin's ML-DSA path (pure ML-DSA, the empty context)
-    /// and each late refusal does not; per level both classes, with two or more distinct word counts of at least 1 KiB.</summary>
+    /// and each late refusal does not; per level both classes, with two or more distinct word counts of at least 1 KiB and
+    /// one row of 65,536 B and none longer (FP-7, revision 10).</summary>
     [Test]
     public void PqVerify_mldsa_rows_empty_context()
     {
@@ -99,6 +100,8 @@ public class PqVerifyTests
                 var mine = rows.Where(r => r.Kind == level && r.Class == cls).ToList();
                 Assert.That(mine.All(r => r.Expect == word), $"{level} {cls}: expect {word}");
                 Assert.That(mine.Where(r => r.MsgLen >= 1024).Select(r => (r.MsgLen + 31) / 32).Distinct().Count(), Is.GreaterThanOrEqualTo(2), $"{level} {cls}");
+                Assert.That(mine.Count(r => r.MsgLen == 65_536), Is.EqualTo(1), $"{level} {cls}: the 65,536 B row");
+                Assert.That(mine.Max(r => r.MsgLen), Is.EqualTo(65_536), $"{level} {cls}: none longer");
                 foreach (PqVerify.Row r in mine)
                 {
                     Result<byte[]> res = PqVerify.Plugin(r.Kind, r.Input);

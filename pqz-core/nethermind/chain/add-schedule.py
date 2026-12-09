@@ -17,8 +17,8 @@ that schedule on, to MLDSA87_GAS: calibrated 2026-11-15 (TODO 3zd, ../runs/2026-
 2026-11-15) sets all three ML-DSA keys, each calibrated by the same passes (MLDSA65_GAS: owner 2026-11-15, TODO 3zg).
 --fndsa512 <prices.json> and --fndsa1024 <prices.json> (fndsa-precompile FP-4) set the optional keys fndsa512Gas /
 fndsa1024Gas, which activate FNDSA512 / FNDSA1024 at 0x...5caa0015 / 0016 from that schedule on, to the figure of the
-price table (FP-10's output, Task 11a's pq_price.py: one positive integer gas figure per Falcon kind, keyed by its name,
-fndsa512 and fndsa1024), never a literal or an estimate. fndsa-precompile FP-4 (the plugin's start-up rules, refused here
+price table (FP-10's output, Task 11a's pq_price.py: one positive integer gas figure per priced kind, keyed by its name,
+fndsa512 and fndsa1024), never a literal or an estimate; a kind the table lacks (withheld by pq_price.py) is refused. fndsa-precompile FP-4 (the plugin's start-up rules, refused here
 before anything is written): no schedule of the result drops a key an earlier one carries (PQ_KEY_DROPPED, the three
 optional keys) or raises an activated price (PQ_PRICE_RAISED, the five ML-DSA / Falcon keys), over the whole list; the
 chainspec has no genesis allocation at a PQ precompile address (PQ_ALLOC_RESERVED, patch-chainspec.py's ADDR).
@@ -71,8 +71,14 @@ def schedule_rules(sch):
 
 
 def fndsa_price(table, kind):
-    """The price table's figure for <kind> (fndsa512 / fndsa1024): a positive integer, else refused."""
-    v = json.load(open(table)).get(kind)
+    """The price table's figure for <kind> (fndsa512 / fndsa1024): a positive integer, else refused; a kind the table lacks
+    (one pq_price.py withheld, FP-10) refused by name."""
+    t = json.load(open(table))
+    if kind not in t:
+        sys.exit(
+            f"{table}: {kind} absent, the price table lacks it (withheld by pq_price.py, FP-10): no {kind}Gas written"
+        )
+    v = t[kind]
     if type(v) is not int or v <= 0:
         sys.exit(f"{table}: {kind} {v!r} is not a positive integer gas figure")
     return v

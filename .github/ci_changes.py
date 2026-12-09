@@ -72,7 +72,8 @@ JOBS = {
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain
-    # scripts, the C# plugin), artifact/, glic/, research/, runs/ and the top-level gate scripts are run on the owner's machine
+    # scripts, the C# plugin), artifact/, glic/, research/, runs/ and the top-level gate scripts are run on the owner's machine,
+    # except the price checker's and the ML-DSA rows' files listed below
     "pqz": [
         "pqz-core/pqzl/",
         "pqz-core/ffi/",
@@ -84,6 +85,15 @@ JOBS = {
         "smartcontracts/vectors/pqz/",
         # the Falcon vector file (fndsa-precompile FP-7): fndsa-vectors --check, check.py and pqz-ffi's tests read it
         "smartcontracts/vectors/fndsa/",
+        # the price checker and what its test runs (FP-10), the ML-DSA calibration rows and their generator (FP-7)
+        "pqz-core/nethermind/pq_price.py",
+        "pqz-core/nethermind/test_pq_price.py",
+        "pqz-core/nethermind/calibrate.sh",
+        "pqz-core/nethermind/chain/add-schedule.py",
+        "pqz-core/nethermind/mldsa_rows.mjs",
+        "pqz-core/nethermind/mldsa-rows.json",
+        # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
+        "clients/clientkeys/package-lock.json",
     ]
     + VENDOR
     + RT,
@@ -380,6 +390,9 @@ if __name__ == "__main__":
     for p in (
         "smartcontracts/vectors/fndsa/verify.json",
         "smartcontracts/vectors/fndsa/check.py",
+        "pqz-core/nethermind/pq_price.py",
+        "pqz-core/nethermind/mldsa-rows.json",
+        "clients/clientkeys/package-lock.json",
         "vendor/falcon-rs-0.4.0.VENDORED.md",
         "vendor/falcon-rs-0.3.1.VENDORED.md",
         "scripts/vendor.sh",

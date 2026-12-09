@@ -8,8 +8,9 @@ key), decode `s2` by the reference compressed format (sign, 7 low bits, unary hi
 (q, x^n + 1)` centred (schoolbook), the norm `||s1||^2 + ||s2||^2`; require the recorded norm, and the expected word:
 1 iff the strict decoder (`|v| <= 2047`, no "-0", every bit after the last coefficient and the padding zero) takes `s2`
 and the norm is at most the bound. The decoder refusals (`dec-2048`, `dec-minus-zero`) must be within the bound: only
-the decoder refuses them. For the timed rows: the recorded draws and word count. For every row: its framing and header
-bytes agree with its class. Prints the count per class and kind; exit 1 naming each row that fails. UNAUDITED.
+the decoder refuses them. For the timed rows: the class's word (1 timed-valid, 0 timed-late), the recorded draws and
+word count, and per kind and class one row of 65,536 B and none longer. For every row: its framing and header bytes
+agree with its class. Prints the count per class and kind; exit 1 naming each row that fails. UNAUDITED.
 
   python3 -I smartcontracts/vectors/fndsa/check.py [verify.json]"""
 
@@ -24,6 +25,7 @@ KINDS = {
     "fndsa512": {"logn": 9, "pk": 897, "sig": 666, "bound": 34034726},
     "fndsa1024": {"logn": 10, "pk": 1793, "sig": 1280, "bound": 70265242},
 }
+LONG = 65536  # the timed rows' long message (FP-7, revision 10)
 FRAMING = {"frame-empty", "frame-short", "frame-pk-minus-1", "frame-pk-plus-1", "frame-sig-minus-1", "frame-sig-plus-1"}
 
 
@@ -137,6 +139,8 @@ def check_row(r, sec):
     if cls == "pk-coeff-q":
         return None if max(h) >= Q and want == 0 else "no coefficient >= q"
     if cls.startswith("timed-"):
+        if want != (cls == "timed-valid"):  # the class's word: 1 for a valid signature, 0 for a late refusal
+            return f"expect {want}, the class {cls} answers {int(cls == 'timed-valid')}"
         c, draws = hash_to_point(salt, msg, n)
         if r.get("timed") is not True or r["msgLen"] != len(msg) or r["words"] != -(-len(msg) // 32):
             return "timed fields"
@@ -173,6 +177,12 @@ def main():
             why = check_row(r, sec)
             if why:
                 bad.append(f"{r['id']}: {why}")
+    # the long row (FP-7, revision 10): per kind and timed class one row of 65,536 B, none longer
+    for kind in KINDS:
+        for cls in ("timed-valid", "timed-late"):
+            ls = [r["msgLen"] for r in d["wire"] if r["kind"] == kind and r["class"] == cls]
+            if ls.count(LONG) != 1 or max(ls, default=0) > LONG:
+                bad.append(f"{kind} {cls}: {ls.count(LONG)} rows of {LONG:,} B, longest {max(ls, default=0):,} B")
     for (sec, kind, cls), c in sorted(counts.items()):
         print(f"{sec} {kind} {cls}: {c}")
     for x in bad:

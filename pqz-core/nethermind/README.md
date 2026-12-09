@@ -68,8 +68,8 @@ was the literal 393,216 of `n2048-kmax1024`).
 | `0x000000000000000000000000000000005caa0012` | `MLDSA44` | an ML-DSA-44 signature; EIP-8355 input layout `pk ‖ sig ‖ msg`, empty context; .NET 10 `MLDsa` (OpenSSL 3.5 of the base image); never reverts: a short input or a `CryptographicException` from .NET is `…00` (review W-R); any other exception in the call is `PQZ-NODE-FAULT` and exit 120, as a managed exception in a `PQZ` call (D4, review 3w T-16) | `mldsa44Gas` (≥ 6,500; calibrated 59,000 on 2026-11-15, `MlDsa.Calibrated44Gas`; was 49,000) + 6·⌈max(0, L − 3,732)/32⌉ |
 | `0x000000000000000000000000000000005caa0013` | `MLDSA65` | the same for ML-DSA-65 | `mldsa65Gas` (≥ 9,000; calibrated 100,000 on 2026-11-15, `MlDsa.Calibrated65Gas`, TODO 3zg; was 68,000) + 6·⌈max(0, L − 5,261)/32⌉ |
 | `0x000000000000000000000000000000005caa0014` | `MLDSA87` | the same for ML-DSA-87 (CTR-UA-0039, owner 2026-11-04); active only under a schedule that carries `mldsa87Gas` | `mldsa87Gas` (optional per schedule, ≥ 13,500; **135,000**, `MlDsa.Calibrated87Gas`, calibrated 2026-11-15, `runs/2026-11-15-mldsa87-calib.txt`; reset 1's schedule 1 carries the provisional 102,000) + 6·⌈max(0, L − 7,219)/32⌉ |
-| `0x000000000000000000000000000000005caa0015` | `FNDSA512` | a Falcon-512 signature (fndsa-precompile FP-2): input `pk ‖ sig ‖ msg` split at 897 and 666 bytes (the round-3 padded signature), the verdict computed in `libpqz_ffi.so`'s export `pqz_fndsa_verify` (the vendored falcon-rs, FP-3); output always 32 bytes, the word 1 iff verdict 1, else 0 (a short input is 0); never reverts; the export's fault status, an illegal status or any exception in the shell is `PQZ-NODE-FAULT`, no word, exit 120 or the exit watchdog's abort (FP-5); active only under a schedule that carries `fndsa512Gas` | `fndsa512Gas` (optional per schedule, positive; no price before the owner's calibration run) + 6·⌈max(0, L − 1,563)/32⌉ |
-| `0x000000000000000000000000000000005caa0016` | `FNDSA1024` | the same for Falcon-1024 (1,793 and 1,280 bytes); active only under a schedule that carries `fndsa1024Gas` | `fndsa1024Gas` (likewise) + 6·⌈max(0, L − 3,073)/32⌉ |
+| `0x000000000000000000000000000000005caa0015` | `FNDSA512` | a Falcon-512 signature (fndsa-precompile FP-2): input `pk ‖ sig ‖ msg` split at 897 and 666 bytes (the round-3 padded signature), the verdict computed in `libpqz_ffi.so`'s export `pqz_fndsa_verify` (the vendored falcon-rs, FP-3); output always 32 bytes, the word 1 iff verdict 1, else 0 (a short input is 0); never reverts; the export's fault status, an illegal status or any exception in the shell is `PQZ-NODE-FAULT`, no word, exit 120 or the exit watchdog's abort (FP-5); active only under a schedule that carries `fndsa512Gas` | `fndsa512Gas` (optional per schedule, positive; no price before the owner's calibration run) + 64·⌈max(0, L − 1,563)/32⌉ (Falcon's own charge per message word, fndsa-precompile FP-2 revision 10, owner 2026-12-09; ML-DSA keeps 6) |
+| `0x000000000000000000000000000000005caa0016` | `FNDSA1024` | the same for Falcon-1024 (1,793 and 1,280 bytes); active only under a schedule that carries `fndsa1024Gas` | `fndsa1024Gas` (likewise) + 64·⌈max(0, L − 3,073)/32⌉ |
 
 How to read the gas column: `id` is the statement's `proofSystemId`, `stmtLen` its length in bytes and `len` the
 length of the whole input, so `PQZ` adds 3 gas per 32-byte input word to the row price. For ML-DSA, `L` is the input
@@ -239,8 +239,14 @@ calibration of 2026-10-17 was `calibrate.sh pqz2 --ops 7`: it writes only the op
 (`runs/2026-10-17-calib-ops7*`) and leaves `chain/engine-pqz.json` unchanged, because those rows join the live rows in
 a second schedule. Since the Merkle hash plan's Task 11a (fndsa-precompile FP-10) no pass writes `chain/engine-pqz.json`: a pass writes
 only its run directory, its outputs named with its pass id (`PASS=<n>`, never overwritten on the same day), and the file
-changes only through the reset step or `chain/add-schedule.py`. The Falcon and ML-DSA prices come from two passes'
-`-pq.json` through `pq_price.py` (`mldsa_rows.mjs` writes the ML-DSA rows, `mldsa-rows.json`).
+changes only through the reset step or `chain/add-schedule.py`. The Falcon prices come from every pass's `-pq.json`
+(two or more, `pq_price.py <pass-1-pq.json> <pass-2-pq.json> [...] <prices.json>`; FP-10, revision 10): per kind the
+largest `gas − w · words` over every row of every pass, rounded up, `w` 64 for a Falcon degree and 6 for an ML-DSA
+level; the whole input is refused for fewer than two passes, different kinds, an unreadable file, or a duplicate or
+missing `pass` id; a kind without its 65,536-byte row in each class in every pass, or with a non-finite figure, is
+withheld (printed with its rows, for the owner) and the others are priced. The table holds the priced kinds only;
+`add-schedule.py` refuses a kind it lacks. The ML-DSA figures go to the owner, never into a schedule
+(`mldsa_rows.mjs` writes the ML-DSA rows, `mldsa-rows.json`).
 
 **`FFI_REV` (2026-10-21; `2.2.0-pqz5` was built the same way, `FFI_REV=349b96b8`).** On main the library sources moved on after the reviewed build (pqzl-fs3 Task 5: the PQZL
 `proofSystemId` v3 and regenerated vectors; A-3 secret wiping), so a build from the work tree gives `ee2f7096…`, not

@@ -17,8 +17,9 @@ const { ml_dsa44, ml_dsa65, ml_dsa87 } = await import(
 );
 const out = join(here, "mldsa-rows.json");
 // FP-10's lengths: the empty message, 32 bytes, each side of the SHAKE256 rate boundaries of tr (64) || 0 || 0 || msg
-// (136 B blocks: 70 / 71 and 206 / 207), and three at and above 1 KiB (three distinct word counts per class)
-const LENGTHS = [0, 32, 70, 71, 206, 207, 1024, 2048, 4096];
+// (136 B blocks: 70 / 71 and 206 / 207), three at and above 1 KiB (three distinct word counts per class) and the long row
+// of 65,536 B (FP-7, revision 10, owner 2026-12-09; its figures go to the owner)
+const LENGTHS = [0, 32, 70, 71, 206, 207, 1024, 2048, 4096, 65536];
 const sha = (s) => new Uint8Array(createHash("sha256").update(s).digest());
 const msgOf = (tag, n) => {
   const m = new Uint8Array(n);

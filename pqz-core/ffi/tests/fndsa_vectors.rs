@@ -176,8 +176,10 @@ fn fndsa_generation_deterministic() {
     assert!(c.status.success(), "the committed file: {}", text(&c));
 }
 
-/// the timed rows (FP-7, FP-10): the listed lengths, two word counts of at least 1 KiB per degree and class, two draw
-/// counts per degree
+/// the timed rows (FP-7, FP-10): the listed lengths, one row of 65,536 B per degree and class and none longer (revision
+/// 10), two word counts of at least 1 KiB per degree and class, two draw counts per degree. The name is the Task 7a
+/// test's (the slope fit it served is gone, revision 10); the two-word-count assert stays as the spec says and pins the
+/// generator's list (it cannot fail on its own while 4,096 and 65,536 are required above it).
 #[test]
 fn fndsa_timed_rows_cover_fit() {
     let wire = rows(fresh(), "wire");
@@ -186,10 +188,13 @@ fn fndsa_timed_rows_cover_fit() {
         for c in ["timed-valid", "timed-late"] {
             let t = by_class(&wire, kind, c);
             let lens: BTreeSet<u64> = t.iter().map(|r| num(r, "msgLen")).collect();
-            for want in [0, 32, 95, 96, 4096] {
+            for want in [0, 32, 95, 96, 4096, 65536] {
                 assert!(lens.contains(&want), "{kind} {c}: no row of {want} bytes");
             }
-            assert!(*lens.last().unwrap() <= 4096, "{kind} {c}: above 4 KiB");
+            // the long row (FP-7, revision 10): one of 65,536 B per degree and class, nothing above
+            let long = t.iter().filter(|r| num(r, "msgLen") == 65536).count();
+            assert_eq!(long, 1, "{kind} {c}: {long} rows of 65,536 B");
+            assert!(*lens.last().unwrap() <= 65536, "{kind} {c}: above 64 KiB");
             let mut words = BTreeSet::new();
             for r in &t {
                 assert!(r.contains("\"timed\":true"), "{}", field(r, "id"));
@@ -202,6 +207,7 @@ fn fndsa_timed_rows_cover_fit() {
                 }
                 draws.insert(num(r, "draws"));
             }
+            // pins the generator's list of lengths of at least 1 KiB (implied by 4,096 and 65,536 above)
             assert!(
                 words.len() >= 2,
                 "{kind} {c}: {} word counts of at least 1 KiB",
