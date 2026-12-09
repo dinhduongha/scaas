@@ -71,7 +71,7 @@ statement and contract this plan builds is **UNAUDITED**; the pool release is an
 
 **Branches:** two, each its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`, then
 `check`): `pool-shared` for Part S (the pieces both pool designs share), merged into `dev` on its own; `pqz-pool-l2`
-for Tasks 0, 1 and 4 … 28, started from a `dev` that holds Part S. Commits local, staged by explicit path, `git commit
+for Tasks 0, 1 and 4 … 29, started from a `dev` that holds Part S. Commits local, staged by explicit path, `git commit
 --only -- <paths>` (`rtk proxy git …` where the hook rewrites), `git diff --cached --name-only` read before each
 commit, the session's attribution lines, no `Signed-off-by`. No push and no merge: the owner says so.
 
@@ -83,13 +83,13 @@ L0, L1 nor the calibration. Task 25's size question is ruled (owner 2026-12-06, 
 `registry-size-sketch`: a fourth registry library, the registry rearranged to fit its lines, `paymentKems` kept at
 registration; answer 15).
 
-**Tasks 0, 1 and 4 … 28** (Task 0 checks each; none is assumed):
+**Tasks 0, 1 and 4 … 29** (Task 0 checks each; none is assumed):
 
 1. **Part S is merged into `dev`.**
 2. **L0 is merged and reviewed clean.** L0 is merged into `dev` (PRs #71, #72); op 13 and its inputs are built on
    `pqz-anonymity-build` (the Merkle hash plan's Tasks 1–11).
 3. **L1 is merged and reviewed clean, with its calibration** (L0 / L1 plan Tasks 22–30; PQP-0053: the calibration is
-   L1's exit gate and the owner's run). Tasks 4 … 28 are not built before it.
+   L1's exit gate and the owner's run). Tasks 4 … 29 are not built before it.
 4. **The calibration's outcome is recorded:** each price under its ceiling, or the owner's decision where one is not
    (PQP-0053); the sets that keep the merged hidden withdraw (PQP-0003), as each set's `POOL_MERGED_WITHDRAW`.
 
@@ -243,7 +243,7 @@ its task.
 - **G-signers** (Tasks 2, 3, 25): the `ua-rs`, every `ua-*` and the SDK job's commands as the header of
   `.github/workflows/ci.yml` lists them, each through `scripts/capped` (`dotnet build-server shutdown` after the
   `dotnet` one).
-- **G-round:** Task 28; Part S has its own (Task S-end).
+- **G-round:** Task 28 (Task 29 between its Steps 2 and 3); Part S has its own (Task S-end).
 
 **What every task that adds an entry or links a library also moves** (controller call 10; a task leaves its gates
 green): (a) the entry's `entries.json` rows on the kinds its row names and the regenerated faces and modules; (b) its
@@ -300,6 +300,7 @@ checks over the whole.
 | `smartcontracts/vectors/factory/create_config.json`, `smartcontracts/vectors/typed/typed_ops.json` | regenerated rows | 2, 3, 22 |
 | `smartcontracts/evm/script/DeployBase.sol`, `script/pqz/e2e.py`, `pqz-core/nethermind/chain/copy.sh` | the sink key, the libraries, the e2e | 27, 28 |
 | `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol`, `test/vectors/sdk_gas/<Contract>.json`, `clients/scaas-sdk/gas/reference/<Contract>.json` | gas pins and rows | 26 |
+| `smartcontracts/evm/script/onchain/{pqzpool.py,groups.json,sched.py,matrix.sh,notrun.json,README.md}`, `smartcontracts/evm/runs/2026-12-09-pqz-pool-l2-onchain-*` | the pool group of the on-chain run (`script/onchain/matrix.sh`) | 29 |
 | `docs/contracts/pq-zero-knowledge.md`, `docs/contracts/accounts.md`, `docs/decisions/{ARCH-POS-0038,CTR-GOV-0034}.md` | the component-doc text of the built rules | 27 |
 
 ## Controller calls (the owner may override each)
@@ -392,6 +393,11 @@ checks over the whole.
     the `closureLibs` / `LinkClosure` names with a library's first link, the `selector_audit` row with the node rows
     (G-node-eq), the layout and typehash pins. The same re-review's other adjudicated rows (A-1 + F-1, A-2, A-4 …
     A-11, F-3 … F-5) are applied in the text where each falls; the open items they leave are in "Execution notes".
+17. **The pool group of the on-chain run is in this round** (owner 2026-12-09): Task 29 adds the group `pqzpool` to
+    the on-chain run (`script/onchain/matrix.sh`), run on `matrix.sh local` after Task 28's e2e and before its review;
+    `matrix.sh scaas-testnet` with it after the next reset, the owner's call, outside this round. Wording (owner
+    2026-12-09): "the on-chain run (`script/onchain/matrix.sh`)" and "the full CI run (`ci-full`)", never a bare
+    "matrix" for either; files and earlier task text keep their names.
 
 ## Size and gas: where this plan stops for the owner
 
@@ -1820,11 +1826,135 @@ the report names.
   view <run id> --json headSha,conclusion` shows `conclusion = success` and `headSha` equal to `git rev-parse HEAD`
   of the branch, and the e2e summary's `commit` has no diff to the head under `smartcontracts/evm/src`,
   `smartcontracts/evm/script`, `smartcontracts/evm/foundry.toml`, `smartcontracts/vectors/pqz-pool`, `scaas-node`
-  and `pqz-core` (otherwise Steps 1–2 run again); otherwise back to Step 5.
+  and `pqz-core`, `smartcontracts/evm/script/onchain` excepted (Task 29's files, which the e2e does not read)
+  (otherwise Steps 1–2 run again); otherwise back to Step 5.
   No merge and no pull request without the owner's word.
 
 Closes: PQP-0120 (the measured rows, the e2e); PQP-0119 (the forge and chain readers of every pool row); the
 round-end matrix.
+
+### Task 29: The pool group of the on-chain run (owner 2026-12-09, controller call 17)
+
+Listed last, **run after Task 28 Step 2 and before Task 28 Step 3**: it calls the pool entries on the release Task 27's
+scripts deploy, with proofs from the source Task 28 Step 1 uses, so the review of Task 28 Step 3 and the full CI run
+(`ci-full`) of Step 5 cover its commits. It edits nothing under `src/`, no vector, gas pin, size row or
+`selector_audit/` row, and nothing outside `smartcontracts/evm/script/onchain/` and `smartcontracts/evm/runs/`; a
+change it needs elsewhere (`script/pqz/e2e.py`, a deploy script) runs Task 28 Steps 1–2 again (Step 6's check).
+
+The on-chain run (`script/onchain/matrix.sh`) calls the exposed entries of every deployed contract on a real chain:
+`matrix.sh local` (a fresh anvil, and the local Nethermind copy for the PQ groups `pq` and `pqoff`) and `matrix.sh
+scaas-testnet` (its RPC, after a reset and deploy). At this plan's base no group calls a pool entry: the group
+scripts create their PQZ tokens with `PqzPoolConfig(0, …)`, and the entry list the run seeds from
+(`smartcontracts/evm/runs/2026-11-15-burner-wrap-caps-entries/coverage.json`) predates the pool rows. This task adds
+the group `pqzpool` (not `pool`: PQZ ≠ Zether; the Zether pool's group is the Zether L2 plan's Task 36). A forge
+script cannot carry it: forge simulates every call in its own EVM, which has no PQZ precompile (`matrix.sh`'s note
+on `pqzkeys`), so the group is a Python driver on the copy, as `pq.py`.
+
+**Files** (under `smartcontracts/evm/`): Create `script/onchain/pqzpool.py` (as `pq.py`: imports `script/pqz/e2e.py`
+unchanged, sends without simulation at Nethermind's estimate as `pq.py` asks it, records every transaction in
+`records-<net>-pqzpool.jsonl`, books its tokens in `deployments/onchain-<net>-pqzpool.json`, checks its negatives by
+`eth_call`; refuses a missing or stale `pqz-pool-vectors` or `pqz_prove` build by name); Modify
+`script/onchain/groups.json` (the pool libraries of Task 27's closure, the six pool libraries and both hash
+libraries, under `libraries`, `via` the four PQZ kinds; the kinds' pool rows come from `entries.json`), `sched.py`
+(`pqzpool` in `ALL`, after `pq` and `pqoff` in `AFTER`, its self-test rows), `matrix.sh` (the group in `GROUPS`
+after `pqoff`, its case in `group()` beside `pq | pqoff`: not run where `ONCHAIN_PQZ=off` or no PQ node, only its
+`OFFCHAIN` tokens where `ONCHAIN_PQZ=offchain`; its compile step under `capped`: `pqz-pool-vectors` with `prove,
+test-hooks` at the copy's set, `pqz_prove`; the seed list below), `notrun.json`, `README.md` (the group's row;
+"Before any target"); Create `runs/2026-12-09-pqz-pool-l2-onchain-entries/coverage.json` (`coverage.py gen` on the
+branch's build: the seed list `matrix.sh` copies in place of the 2026-11-15 one; whichever of this branch and the
+Zether L2 plan's merges second regenerates it over both) and `runs/2026-12-09-pqz-pool-l2-onchain-local.txt` (the
+runs note: `coverage.py note --net local`, the summary rows).
+
+**Interfaces:** Consumes Task 27 (the pool release, its libraries and the sink pointer, through `e2e.py`'s deploy on
+the copy and its book `deployments/<key>-pqz.json`, which `pq` and `pqoff` write first); Tasks 6 … 21 and 24 (the
+entries and views); Task 9's `entries` stage with the property Task 9 states (a fixture file written from the
+deployed tokens' views in the schema of `entries-fixture.json`, into a temp dir made at run time, `mktemp -d`,
+never into `smartcontracts/vectors/`), for the pool proofs of ops 8–12 and 14, as Task 28 Step 1; `pqz_prove` for
+step 1's op-1 proof; Part S's router op `mtxPqzPoolExclude`. Produces: no contract, no vector, no prover.
+
+**What the group calls**, on tokens it creates on `e2e.py`'s factory with every `PqzPoolConfig` field named, each of
+kinds 4, 5, 12 and 13 where the configuration is allowed (`CHAIN_DERIVED` and bit 5: kinds 12 and 13 only, Task 18);
+kinds 12 and 13 with a `ComplianceRegistry`, as `pq.py` creates them. The kind 5 release is the local test release
+of Task 27.
+
+| Token | Mode and config | Calls |
+|---|---|---|
+| `D`, each kind | `PRECOMPILE`, `DEFAULT` | `poolOn()` true; step 1 (`mtxPoolDepositHidden`) and step 2 (`mtxPoolDepositComplete`); the hidden withdraw in the form `poolWithdrawForm()` returns (`mtxPoolWithdrawHidden` where merged, else `mtxPoolWithdrawStepA` and `mtxPoolWithdrawStepB`); `mtxPoolWithdraw`; `mtxPoolRagequit` of each payout; direct and through a paid relayer |
+| `C`, each kind | `PRECOMPILE`, `CUSTOM`, one denomination | `mtxPoolDepositPublic` and the public withdraw of its note |
+| `L`, kinds 12 and 13 | `PRECOMPILE`, `CUSTOM`, `CHAIN_DERIVED` (`poolAssocStep() = 1`), the auditor link on, bit 5 held by one UA and granted once (one use) to another | step 1 and step 2, step A, `mtxPoolLink`, step B; `poolExclude` direct by the holder; `mtxPqzPoolExclude` through the deploy's `GovernanceRouter` at fee 0 by the grantee; the excluded depositor's ragequit; each note and association root compared with a rebuild from the leaves |
+| `A`, each kind that takes it | `PRECOMPILE`, `NAMED_ASP`, `aspUA` a UA the driver's key signs for | `mtxPoolPostAspRoot`, then a withdraw against the posted root |
+| `O`, each kind | `OFFCHAIN`, `CUSTOM`, a test verifier UA signing each verdict (as `pqoff`) | every pool-op entry of Task 24 with its verdict (step 1 under the token's own id, step 2, the public withdraw, step A, step B, the link, the ragequit) |
+
+The `poolAssocStep() = 2` token runs only where Task 28 Step 1 could make its registry (the open item F-5); else its
+rows are listed not run with that reason. After the writes, every pool view the plan builds (Task 21's list, the
+creation views of Tasks 6 and 7, the statement views of Tasks 10–17) is read by `eth_call` on each token and
+compared with what the group wrote: every record read back from state, never from an event; each statement view
+equal to the statement the `entries` stage built for that call. The group reads the views itself on the copy:
+locally the `views` group reads the anvil's contracts only.
+
+**Negatives**, by `eth_call` on the final state, each beside the accepted call it changes in one thing, named as the
+run's records name them. The refusal classes the on-chain run already checks for other groups: a sibling chain word
+(`ChainUidMismatch`) on an entry and on `poolExclude`; a signature by another key on a signed entry (`AuthRejected()`);
+`poolExclude` by a stranger (`MissingRole`), on a token without bit 5 (`FeatureNotSet`), the one-use grant's second
+exclusion (`GrantExhausted`); a replay (`NullifierSpent()`); an expired call (`PoolExpired()`); on kinds 12 and 13 a
+frozen or denied depositor's deposit (`PoolNotAdmitted(ua)`) and `PAUSE` (each entry answering as its task's pause
+test states), as the gov group freezes and pauses its regulated tokens. The pool's own: `PoolDisabled()` (a pool-off token, the form every other group creates),
+`PoolDenomination(d)` (a public deposit on `D`), `PoolWithdrawForm(uint8)` (the other form's entry; the merged entry
+on `O`), `ProofRejected()` (one byte of an accepted proof, and one of a statement input), `PqzVerdictMismatch(2)` (an
+`O` verdict under the PQZL id), `PoolAlreadyExcluded()`, `PoolFieldForMode()` (`mtxPoolPostAspRoot` on a token that
+is not `NAMED_ASP`), `PageTooLarge(101)` on a paged view (100 its control).
+
+**Coverage:** every pool selector of the four faces (the pool rows of `entries.json`) and `mtxPqzPoolExclude` on the
+router is called by a transaction of the group (state-changing) or answered (view), or is listed in `notrun.json` with
+what stops the call. None is expected on `local`; a row added is named in the report, one signature per row, never a
+glob over `mtxPool*`. The check is `coverage.py note --net local`'s count of state-changing entries `NO REASON
+RECORDED`, read over the pool rows.
+
+Gates per ARCH-POS-0043 (per task: red first, its own tests, its mutants, the build, the size gate; this task edits
+no source a group end sweeps).
+
+- [ ] **Step 1: Write the failing tests:** `sched.py self-test` gains `pqzpool` (its own key set in its wave, after
+  `pq` and `pqoff`, `views` after it; a list naming `pqzpool` before `pqoff` refused `GROUP_ORDER`); the driver's
+  refusals of a missing or stale `pqz-pool-vectors` and `pqz_prove`, each run once by hand (the lines in the
+  commit); the seed list holds every pool row of the four kinds and `mtxPqzPoolExclude` (the count read from
+  `entries.json`, not written as a number).
+- [ ] **Step 2: Run**; expected red: `sched.py self-test` fails `GROUP_UNKNOWN pqzpool`; on the new seed list,
+  `MATRIX_GROUPS="pq pqoff"` of `matrix.sh local` leaves every pool entry `NO REASON RECORDED` in the note: the count
+  in the commit.
+- [ ] **Step 3: Implement:** the driver, the group's rows in `groups.json`, `sched.py`, `matrix.sh`, the seed list,
+  `notrun.json`, `README.md`.
+- [ ] **Step 4: Green**, from `smartcontracts/evm`, foreground, outside `capped` (`matrix.sh` puts a local target under
+  it; no `anvil` and no copy left): `RPC_SCAAS_TESTNET=http://127.0.0.1:9 COPY=$PWD/../../scratchpad/onchain-copy
+  MATRIX_GROUPS="pq pqoff pqzpool" sh script/onchain/matrix.sh local`: the group's line `ok`, its negatives all
+  refused as expected, no pool row without a reason; then the whole on-chain run on `local` once (every group), so
+  that no other group's row moved. The build is the compile step; G-size (no `src/` change: unchanged); G-fmt;
+  G-docs. The runs note committed (`step | commit | rc | counts`, no machine path).
+- [ ] **Step 5: Mutants** (`POOL_TASK=29`, through `scripts/mutant_guard.py`; each mutant one `MATRIX_GROUPS="pq
+  pqoff pqzpool"` run of `matrix.sh local` under the guard's deadline): `onchain-relayed-exclude-dropped` (the router
+  call removed) killed by the note (`mtxPqzPoolExclude` `NO REASON RECORDED`); `onchain-neg-expects-other` (the
+  `PoolDenomination(d)` negative expecting `PoolDisabled()`) killed by the negative check; `onchain-fixture-other-token`
+  (`D`'s fixture written with `C`'s address) killed by the group's failing entry (`ProofRejected()`);
+  `onchain-group-not-scheduled` (`pqzpool` dropped from `sched.py`'s `ALL`) killed by `sched.py self-test`.
+- [ ] **Step 6: Commit** `pqz-pool L2 T29: the pool group of the on-chain run`; the record in `pqz-pool L2 T29:
+  mutants`.
+
+**Outside this round:** `matrix.sh scaas-testnet` with the group, after the next reset and deploy of the SCaaS testnet
+(the owner's call): compiled under `capped`, broadcast under the remote scope as every remote group, its `FUND` row in
+`sched.py` set from that run's measured spend (until then `FUND_MIN`). No pool release of kind 5 is published to a
+shared chain before the public-wraps plan's B4 (Task 27), so that run lists kind 5's pool rows as not run with that
+reason.
+
+**Open items** (named here, not designed around):
+1. **The proofs.** The group's pool proofs need Task 9's `entries` stage to take a fixture of the chain's tokens (the
+   Codex re-review's open item C-1, "Execution notes") and its scripted calls to cover every call above (each kind,
+   both relayer forms, both modes). A call outside its script stops this task at Step 3 with the list; no prover is
+   written here.
+2. **The copy's engine and image.** `matrix.sh` starts the copy with `engine-pqz-provisional-n2304.json` and
+   `scaas/nethermind-pqz:2.2.0-pqz7` (`COPY_ENGINE`, `COPY_IMAGE`), which predate ops 8–15 and the pool schedule; the
+   group needs the plugin and schedule Task 28 Step 1 runs. Until the defaults move (every PQ group on that copy, which
+   Step 4's whole run checks), the two variables are set to Task 28's by hand, written in the runs note.
+
+**Closes:** the on-chain run's coverage of the pool entries and views (owner 2026-12-09); no PQP row.
 
 ---
 
@@ -1832,7 +1962,7 @@ round-end matrix.
 
 - Order: **Part S** first and apart (2 and 3 in either order, then 25, S-end; merged
   into `dev`). Then Task 0, then 1 (a stop, and controller call 9's grouping), 4 → 9, 10 → 22 in order (11 needs 10;
-  13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 26 after 24, 27 after 26, 28 last.
+  13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 26 after 24, 27 after 26, 28 last; 29 after Task 28 Step 2 and before Task 28 Step 3.
 - A task that finds a spec rule it cannot follow as stated stops and adds it to the open questions; it does not
   choose.
 - Hand-offs to the public-wraps branch (its branch strategy item 3): B2 takes Task 3's commit (in `dev` with Part
