@@ -57,6 +57,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     bytes4 private constant _ROUTER = bytes4(keccak256("ROUTER()"));
     bytes4 private constant _GOV_ROUTER = bytes4(keccak256("govRouter()"));
     bytes4 private constant _IMPLEMENTATION = bytes4(keccak256("IMPLEMENTATION()"));
+    /// @dev The stipend of the reserve read (PWR-0005 step 2), with `OpenFactoryLib._supports`' floor rule.
+    uint256 private constant _PROBE_GAS = 30_000;
 
     /// @dev Keyed by domain: a `TokenKind`, `DEX_DOMAIN`, or a generic `class << 16 | kind` (T70; `>= 3 << 16`, so never
     ///      a token kind or the DEX). A `uint32` key hashes as the `uint8` one did: the slots did not move.
@@ -564,6 +566,125 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         _checkToken(kind, implementation, v);
         if (!tokenKindEnabled(kind)) revert KindDisabled(kind);
         return _create(kind, 0, implementation, v, initArgs, salt, _creatorId());
+    }
+
+    // ------------------------------------------------------------------ public wraps (CTR-TOK-0032, PWR-0003 … PWR-0007)
+
+    /// @notice PWR-0005, in order, for d = 0, 2, 6: (1) the record at PWR-0004's address is the answer; at the first
+    ///         place without one, once: (2) the kind's latest release (`VersionUnknown(kind, 0)` with none) and its reserve,
+    ///         `publicWrapGas()` by staticcall with a 30,000 stipend made only with the whole stipend present
+    ///         (`ProbeGasLow`), one word else `PublicWrapUnsupported`; then per place: (3) `gasleft() < reserve` stops the
+    ///         call (`PublicWrapGasLow` if nothing was created yet), a later record still answered; (4) the release's
+    ///         `publicWrapConfig(underlying, d)` by staticcall: one ABI `bytes` (empty: no wrap of this d), a revert with
+    ///         data bubbled, anything else `PublicWrapConfigFailed`; at the first non-empty config, once: (5) deprecated,
+    ///         the public notice (PWR-0017), the kind switch; (6) `_create` under the public creator id. A call that
+    ///         creates nothing reverts (`PublicWrapsComplete` after the loop). Not payable; reads nothing of `initArgs`.
+    function createPublicWraps(address underlying, PublicWrapKind kind)
+        external
+        configured
+        returns (address[3] memory wraps)
+    {
+        TokenKind tk = kind == PublicWrapKind.ZETHER ? TokenKind.WRAPPED_ZETHER : TokenKind.WRAPPED_PQZ;
+        uint64 version;
+        uint256 reserve;
+        bool created;
+        bool stopped;
+        for (uint256 i; i < 3; ++i) {
+            uint8 d = uint8(i * (i + 1)); // 0, 2, 6
+            bytes32 salt = keccak256(abi.encode(underlying, d));
+            address a = _publicAt(tk, salt);
+            if (_ix._rec[a].contractClass == CLASS_TOKEN) {
+                wraps[i] = a;
+                continue;
+            }
+            if (stopped) continue; // stopped for gas: later records only
+            if (version == 0) (version, reserve) = _publicReserve(tk);
+            if (gasleft() < reserve) {
+                if (!created) revert PublicWrapGasLow(reserve);
+                stopped = true;
+                continue;
+            }
+            a = _publicCreate(tk, version, underlying, d, salt, !created);
+            if (a != address(0)) (wraps[i], created) = (a, true);
+        }
+        if (!created) revert PublicWrapsComplete();
+    }
+
+    /// @dev PWR-0005 steps 4-6 for one place: the config (empty: no wrap, 0 returned); at the call's first creation
+    ///      (`first`) the release's state once (step 5: deprecated, the public notice, the kind switch); the creation.
+    function _publicCreate(TokenKind tk, uint64 version, address underlying, uint8 d, bytes32 salt, bool first)
+        private
+        returns (address)
+    {
+        Release storage r = _releases[tk][version];
+        bytes memory initArgs = _publicConfig(tk, version, r.implementation, underlying, d);
+        if (initArgs.length == 0) return address(0);
+        if (first) {
+            if (r.deprecated) revert VersionDeprecated(tk, version);
+            _checkPublicNotice(tk, version);
+            if (!tokenKindEnabled(tk)) revert KindDisabled(tk);
+        }
+        return _create(tk, version, r.implementation, r.envVersion, initArgs, salt, _publicCreator());
+    }
+
+    /// @notice PWR-0007: index `i` is kind 3 for `i < 3`, else 5, `d` = 0, 2, 6 by `i mod 3`; the address of PWR-0004 if
+    ///         the factory's record there is a token, else 0. Six storage reads, no external call.
+    function publicWraps(address underlying) external view returns (address[6] memory wraps) {
+        for (uint256 i; i < 6; ++i) {
+            uint256 j = i % 3;
+            address a = _publicAt(
+                i < 3 ? TokenKind.WRAPPED_ZETHER : TokenKind.WRAPPED_PQZ,
+                keccak256(abi.encode(underlying, uint8(j * (j + 1))))
+            );
+            if (_ix._rec[a].contractClass == CLASS_TOKEN) wraps[i] = a;
+        }
+    }
+
+    /// @dev PWR-0004: the public creator id, the factory's own address as a native id. No entry but `createPublicWraps`
+    ///      creates under it: `_creatorId()` answers the caller or the router's authenticated subject, never this.
+    function _publicCreator() private view returns (bytes32) {
+        return bytes32(uint256(uint160(address(this))));
+    }
+
+    function _publicAt(TokenKind tk, bytes32 salt) private view returns (address) {
+        return Create3.addressOf(address(this), _s(_publicCreator(), CLASS_TOKEN, uint16(tk), salt));
+    }
+
+    /// @dev PWR-0005 step 2: the kind's latest release and its `PUBLIC_WRAP_GAS` (PWR-0013), read only with the gas for the
+    ///      whole stipend, so the answer is the release's and never the sender's gas (`_supports`' rule).
+    function _publicReserve(TokenKind tk) private view returns (uint64 version, uint256 reserve) {
+        version = _latest[tk];
+        if (version == 0) revert VersionUnknown(tk, 0);
+        uint256 left = gasleft();
+        if (left < _PROBE_GAS * 64 / 63 + 5_000) revert ProbeGasLow(left);
+        (bool ok, bytes memory ret) = _releases[tk][version].implementation.staticcall{gas: _PROBE_GAS}(
+            abi.encodeWithSignature("publicWrapGas()")
+        );
+        if (!ok || ret.length != 32) revert PublicWrapUnsupported(tk, version);
+        reserve = abi.decode(ret, (uint256));
+    }
+
+    /// @dev PWR-0005 step 4: one ABI `bytes` (the first word 32, `returndatasize = 64 + ⌈len / 32⌉ · 32`), a revert with
+    ///      data bubbled, anything else `PublicWrapConfigFailed`.
+    function _publicConfig(TokenKind tk, uint64 version, address impl, address underlying, uint8 d)
+        private
+        view
+        returns (bytes memory)
+    {
+        (bool ok, bytes memory ret) =
+            impl.staticcall(abi.encodeWithSignature("publicWrapConfig(address,uint8)", underlying, d));
+        if (!ok && ret.length != 0) {
+            assembly ("memory-safe") {
+                revert(add(ret, 32), mload(ret))
+            }
+        }
+        if (ok && ret.length >= 64) {
+            (uint256 offset, uint256 len) = abi.decode(ret, (uint256, uint256));
+            if (offset == 32 && len <= ret.length && ret.length == 64 + (len + 31) / 32 * 32) {
+                return abi.decode(ret, (bytes));
+            }
+        }
+        revert PublicWrapConfigFailed(tk, version, d);
     }
 
     /// @notice Where `creatorId`'s creation of `(contractClass, kind)` with `salt` is, on every chain (CREATE3): neither

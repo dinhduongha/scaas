@@ -36,6 +36,11 @@
    "error": ""
   },
   {
+   "sig": "createPublicWraps(address,uint8)",
+   "class": "PERMISSIONLESS(unsigned: anyone creates the missing public wraps of an underlying under the factory's own creator id, from the kind's latest release; no subject, no signature, no fee; public wraps spec PWR-0005, PWR-0014)",
+   "error": ""
+  },
+  {
    "sig": "createToken(uint8,uint64,bytes,bytes32)",
    "class": "PERMISSIONLESS(anyone creates from a usable release of an enabled kind; the creator is the caller, or the subject the chain's router signed for)",
    "error": ""
