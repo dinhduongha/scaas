@@ -89,6 +89,9 @@ AUD26 = (
 )
 NZRA = "smartcontracts/evm/test/vectors/selector_audit/NormalZetherRegulatedToken.json"
 SPL = "smartcontracts/evm/src/zether/pool/ZetherPoolSpendLib.sol"
+T27 = "test/zether/pool/PoolInvariant.t.sol"
+TINV = "smartcontracts/evm/" + T27
+CONS27 = "assertEq(deposited, withdrawn + ragequitted + liveAll,"
 CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
 TWD = "test/zether/pool/PoolWithdraw.t.sol"
 CHKS = '        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawChecks.selector, "");\n'
@@ -642,6 +645,14 @@ TASKS = {
     "split": [
         ("split-spend-wrong-lib", [(ZL, CHKS, CHKS.replace("_lib(address(ZetherPoolSpendLib)", "_lib(address(ZetherPoolLib)"))], forge(TWD, "test_bothLegsAccepted"), "test_bothLegsAccepted"),
         ("split-closure-dropped", [(CAT, CATS, ""), (CAT, "(zth ? 4 : 0)", "(zth ? 3 : 0)")], forge(TLC, "test_envLibsEqualLinkClosure|test_linkClosureWithRegulatedLib"), "test_envLibsEqualLinkClosure"),
+    ],
+    # Task 27: the pool ledger's invariants (ZAP-0014); three mutants of earlier tasks run again, killed by the shield
+    # pool's backing, and the handler's own check without the live notes
+    "27": [
+        ("wd-fee-not-subtracted", [(PLIB, "z.totalShielded -= uint256(w.amount) + w.fee;", "z.totalShielded -= uint256(w.amount);")], forge(T27, "invariant_shieldPoolBacksTotal"), "invariant_shieldPoolBacksTotal"),
+        ("rq-public-total-not-lowered", [(PLIB, "            z.totalShielded -= amount;\n", "")], forge(T27, "invariant_shieldPoolBacksTotal"), "invariant_shieldPoolBacksTotal"),
+        ("dp-total-not-raised", [(PLIB, "        ZetherLib.$().totalShielded += denomination;\n", "")], forge(T27, "invariant_shieldPoolBacksTotal"), "invariant_shieldPoolBacksTotal"),
+        ("inv-live-notes-left-out", [(TINV, CONS27, CONS27.replace(" + liveAll,", ","))], forge(T27, "invariant_poolConserves"), "invariant_poolConserves"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [
