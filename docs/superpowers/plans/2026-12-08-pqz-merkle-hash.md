@@ -1228,12 +1228,6 @@ optional keys), `PqzReleaseSpec.cs`, `PqzPrecompileProvider.cs`, `PqzPlugin.cs` 
 
 ### Task 9b: Keep, no rise, the genesis guard; the calibrated ML-DSA prices at genesis (revision 1)
 
-**Changed after this task (owner 2026-12-09, fndsa-precompile §0 item 5): the no-rise rule is dropped.** The
-registry forwards its caller's gas to a verifier; a later schedule may change an activated key's price, up or down. `PQ_PRICE_RAISED`,
-`add-schedule.py`'s refusal to write a rise, and this task's tests and mutants for them leave the build; a later
-schedule with a higher or a lower price for an activated key is accepted. Keep, the genesis guard and the calibrated
-prices at genesis stay. The "No rise" text below records the task as it was written.
-
 **Files:** Modify `pqz-core/nethermind/Nethermind.Pqz/PqzChainSpecEngineParameters.cs` (the schedule rules over the
 whole list), `PqzPlugin.cs` (the allocation check at start-up), `pqz-core/nethermind/chain/patch-chainspec.py`,
 `pqz-core/nethermind/chain/add-schedule.py` (`--fndsa512`, `--fndsa1024`; its refusals; `--check` rewritten),
@@ -1895,7 +1889,7 @@ five pool scalar fields, revision 3); Create a run record; revision 1: the Falco
   Task 11a's checker output over the owner's two Falcon passes (written by `add-schedule.py --fndsa512 --fndsa1024`
   from that table, FP-4); a Falcon key enters a
   genesis schedule only when a reset is built. A checker refusal (a shortfall, a degenerate fit) goes to the owner with
-  the rows before any Falcon key is written (question 1). The installed file passes Task 9b's keep and genesis
+  the rows before any Falcon key is written (question 1). The installed file passes Task 9b's keep, no-rise and genesis
   checks. The provisional checks compare with the `0x0` schedule, which this task does not touch: they pass unchanged,
   and the four `engine-pqz-provisional-<set>.json` are not refreshed.
 
