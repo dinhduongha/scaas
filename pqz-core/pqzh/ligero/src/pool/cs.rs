@@ -438,10 +438,6 @@ impl<X: Val> Drop for B<X> {
 }
 
 impl B {
-    /// a builder that carries the witness
-    pub fn new(ell: usize, layout: Layout) -> B {
-        B::init(ell, layout)
-    }
     /// the witness rows (`m x l`)
     pub fn rows(&self) -> &[Vec<Fq>] {
         &self.vals
@@ -451,12 +447,14 @@ impl B {
 impl Pass {
     /// the verifier's constants-only pass
     pub fn pass(ell: usize, layout: Layout) -> Pass {
-        B::init(ell, layout)
+        B::new(ell, layout)
     }
 }
 
 impl<X: Val> B<X> {
-    pub(crate) fn init(ell: usize, layout: Layout) -> B<X> {
+    /// an empty builder: `B<Fq>` carries the witness, [`Pass`] (`B<NoVal>`) none (its value type comes from the
+    /// use, as in the relations' `build_mode`, whose `B::new(ell, Layout::L3)` the pool id's digest row reads, PQP-0051)
+    pub fn new(ell: usize, layout: Layout) -> B<X> {
         B {
             ell,
             vals: X::Rows::default(),

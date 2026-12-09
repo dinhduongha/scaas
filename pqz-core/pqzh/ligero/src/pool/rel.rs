@@ -1098,7 +1098,7 @@ fn build_mode<X: Val>(
         Some(w) if fits(w, &z, creator) => w,
         Some(_) => return None,
     };
-    let mut b = B::<X>::init(ell, Layout::L3);
+    let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
     b.factor = factor;
     let c1 = c_flag(s);
