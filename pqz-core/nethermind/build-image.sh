@@ -69,11 +69,19 @@ run ./ref.sh
 C=bin/corpus.jsonl
 [ "$SET" = n2304-kmax4096 ] || C=bin/corpus-$SET.jsonl
 run python3 -I corpus.py "$C"
-# the calib target's inputs at the set (L1 plan Task 29 / 30): bin/calib-<set>/ corpus.jsonl and corpus-pool.jsonl
+# the calib target's inputs at the set (L1 plan Task 29 / 30): bin/calib-<set>/ corpus.jsonl and corpus-pool.jsonl; a set
+# without a pool (no smartcontracts/vectors/pqz-pool/<set>/, e.g. n2816-kmax65536) gets the target calib-nopool: no pool
+# input, the pool ops absent (owner 2026-12-09); a set with the directory and incomplete vectors is still refused
+CT=calib
 if [ "${CALIB:-0}" = 1 ]; then
-    mkdir -p "bin/calib-$SET"
+    rm -rf "bin/calib-$SET" && mkdir -p "bin/calib-$SET"
     cp "$C" "bin/calib-$SET/corpus.jsonl"
-    run python3 -I corpus.py --pool "bin/calib-$SET/corpus-pool.jsonl"
+    if [ -d "$ROOT/smartcontracts/vectors/pqz-pool/$SET" ]; then
+        run python3 -I corpus.py --pool "bin/calib-$SET/corpus-pool.jsonl"
+    else
+        CT=calib-nopool
+        echo "no pool at $SET: the calib image without pool inputs (target $CT)"
+    fi
 fi
 export DOCKER_BUILDKIT=1
 B="docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
@@ -88,7 +96,7 @@ echo "libpqz_ffi.so sha256 $FFI, reviewed $EXP"
 }
 run $B $CTX --target node --build-arg COMMIT="$COMMIT" --build-arg FFI_SHA256="$EXP" --build-arg SELFTEST="$SELF" -t "$TAG" "$ROOT"
 if [ "${CALIB:-0}" = 1 ]; then
-    run $B $CTX --target calib --build-arg COMMIT="$COMMIT" --build-arg FFI_SHA256="$EXP" --build-arg SELFTEST="$SELF" -t "$TAG-calib" "$ROOT"
+    run $B $CTX --target "$CT" --build-arg COMMIT="$COMMIT" --build-arg FFI_SHA256="$EXP" --build-arg SELFTEST="$SELF" -t "$TAG-calib" "$ROOT"
 fi
 
 echo "## checks"

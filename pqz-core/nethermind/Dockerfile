@@ -131,21 +131,27 @@ LABEL scaas.pqz.commit="${COMMIT}" \
       org.opencontainers.image.title="scaas/nethermind-pqz" \
       org.opencontainers.image.description="Nethermind 2.2.0 + the SCaaS PQZ / ML-DSA precompile plugin (local only, never pushed)"
 
-FROM node AS calib
-# the set's corpus and pool corpus (build-image.sh with CALIB=1 writes bin/calib-<set>/)
+# the calib image of a set without a pool (build-image.sh picks it when smartcontracts/vectors/pqz-pool/<set>/ is absent,
+# owner 2026-12-09): no pool input, the pool ops absent; calib below adds the pool inputs
+FROM node AS calib-nopool
+# the set's corpus (build-image.sh with CALIB=1 writes bin/calib-<set>/)
 ARG PQZ_SET
 COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
 COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
-COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus-pool.jsonl \
-     pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
-# op 13's vector file, the source of the pool corpus' merkle rows (the Merkle hash plan's Task 11; its digest checked
-# against the source's after the build)
-COPY smartcontracts/vectors/pqz-pool/${PQZ_SET}/merkle-op.json /opt/pqz-calibrate/data/
+COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl /opt/pqz-calibrate/data/
 # the PQ verify rows (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of
 # verify.json and the ML-DSA rows of mldsa_rows.mjs, the same for every set
 COPY smartcontracts/vectors/fndsa/verify.json pqz-core/nethermind/mldsa-rows.json /opt/pqz-calibrate/data/
 COPY smartcontracts/vectors/ua/pq_external.json /opt/pqz-calibrate/data/ua/
 RUN cp /nethermind/plugins/libpqz_ffi.so /opt/pqz-calibrate/
 ENTRYPOINT ["dotnet", "/opt/pqz-calibrate/Calibrate.dll"]
+
+FROM calib-nopool AS calib
+# the set's pool corpus and the pool entries' per-shape ceilings
+ARG PQZ_SET
+COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus-pool.jsonl pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
+# op 13's vector file, the source of the pool corpus' merkle rows (the Merkle hash plan's Task 11; its digest checked
+# against the source's after the build)
+COPY smartcontracts/vectors/pqz-pool/${PQZ_SET}/merkle-op.json /opt/pqz-calibrate/data/
 
 FROM node
