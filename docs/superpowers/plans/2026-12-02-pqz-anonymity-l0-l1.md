@@ -1079,7 +1079,7 @@ commits, mutants after the task's commit (Global Constraints).
 - [ ] **Step 5: Run** `POOL_TASK=29 python3 -I runs/2026-12-02-pqz-pool-l0-l1-mutants.py check`, then the same command with `run`. Record the implementation commit and results in `runs/2026-12-02-pqz-pool-29-mutants.txt`. Every target must load and fail its intended assertion. Count a kill elsewhere as a survivor.
 - [ ] **Step 6: Commit** `pqz-pool L1 T29: pool rows of the calibration and the ceilings, untimed`.
 
-### Task 30: The calibration — **owner runs it; no agent runs timing** (controller call, owner 2026-12-09: the controller's agent runs Step 1 once the other build agents have stopped)
+### Task 30: The calibration — **owner runs it; no agent runs timing** (controller call, owner 2026-12-09: the controller's agent runs Step 1 once the other build agents have stopped; owner 2026-12-09: the two PQ verify passes also time the ML-DSA rows (FP-13 (h), empty context, every word checked) and pq_price.py checks each ML-DSA level against its genesis price, 59,000 / 100,000 / 135,000: a covered level keeps its price with the margin recorded, a level whose measured figure exceeds its price changes nothing and goes to the owner with its rows; owner 2026-12-09: Step 1 also times ops 1 to 7 at the four sets, each into its own output label: at n2304-kmax4096 a genesis row still covered keeps its price with the margin recorded, a row above its price is not raised and goes to the owner; at the other three sets the figures go into the run record only, no schedule and no provisional file changed; the results: the raw outputs plus one summary, pqz-core/nethermind/runs/2026-12-09-t30-calib.md)
 
 L1's exit gate (PQP-0053). L2 is not built before it passes.
 

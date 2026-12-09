@@ -1,0 +1,31 @@
+# P6f image scaas/nethermind-pqz:2.2.0-merkle2-n2816-kmax65536, 2026-12-09T07:06Z, commit 458ebf67d
+set n2816-kmax65536
+$ sh bin/ffi-src/scripts/vendor.sh install core
+vendor: falcon-rs 0.3.1: from the cargo cache
+vendor: falcon-rs-0.3.1 installed (tree 315fb462132276c5cdf64dca2ee094f9652c5f85)
+vendor: falcon-rs 0.4.0: from the cargo cache
+vendor: falcon-rs-0.4.0 installed (tree ce1881a943e0072ba67d67e697b23d5ee08daa40)
+vendor: openzeppelin-contracts-5.7.0 installed (tree 81034bc575199aa38658327f1c7643cbb94bd541)
+vendor: forge-std-1.17.0 installed (tree 1b681a9fd4f2eb68670e529082b158903abde81e)
+vendor: smartcontracts/evm/lib/openzeppelin-contracts -> vendor/openzeppelin-contracts-5.7.0
+vendor: smartcontracts/evm/lib/forge-std -> vendor/forge-std-1.17.0
+[rc=0]
+
+vendor: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85)
+vendor: falcon-rs-0.3.1 = the audited tree 57a1aa39f980835a94100cf0b0d81bf8b221752e without its VENDORED.md (blob c0866a60d826f57b50928e65231c55b57d47910e)
+vendor: falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40)
+vendor: openzeppelin-contracts-5.7.0 OK (commit cab19933c33c2ad1d4c7a84864a3601dddfd16f3, sha256 6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9, tree 81034bc575199aa38658327f1c7643cbb94bd541)
+vendor: forge-std-1.17.0 OK (commit f3dae6e6ee381f25eb6a246f7da9b85c91a68219, sha256 4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a, tree 1b681a9fd4f2eb68670e529082b158903abde81e)
+vendor: smartcontracts/evm/lib/openzeppelin-contracts -> vendor/openzeppelin-contracts-5.7.0 OK
+vendor: smartcontracts/evm/lib/forge-std -> vendor/forge-std-1.17.0 OK
+library sources: 9cedaf5f7 = 9cedaf5f72286d0da9ccd4ee7a0220069067bfa9
+$ ./ref.sh
+ref/ from nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38 (sha256:bb26a86176f3be2336f7a7f13e8c29864c1d89a9697511b1e6c5a176d2295bd3): 185 dlls
+[rc=0]
+
+$ python3 -I corpus.py bin/corpus-n2816-kmax65536.jsonl
+corpus bin/corpus-n2816-kmax65536.jsonl (set n2816-kmax65536): 509 inputs {'honest': 24, 'negative': 464, 'flip': 16, 'fee0': 4, 'selftest': 1}
+[rc=0]
+
+$ python3 -I corpus.py --pool bin/calib-n2816-kmax65536/corpus-pool.jsonl
+corpus --pool: no pool vectors for n2816-kmax65536
