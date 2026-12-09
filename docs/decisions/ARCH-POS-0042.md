@@ -1,8 +1,8 @@
 <a id="ARCH-POS-0042"></a>
 ### ARCH-POS-0042 — Rule indexes by domain and layer; the specs README's layer table points to them
-- old: — · status: current · owner: yes · date: 2026-12-09 · normative: decisions/ARCH-POS-0042.md#ARCH-POS-0042 · superseded-by: —
+- old: — · status: open · owner: no · date: 2026-12-09 · normative: decisions/ARCH-POS-0042.md#ARCH-POS-0042 · superseded-by: —
 
-**Rule.** The built system is indexed by **domain × layer**. A domain is one area of the product with its own stack:
+**Proposed rule (on hold).** The built system is indexed by **domain × layer**. A domain is one area of the product with its own stack:
 the shared base (the UA registry and its kinds, meta-transactions, governance, the factory and catalogue, the chain
 word, the signers and `clientkeys`, the SDK base, `scaas-rpc`, profiles, the CLI base, the node, the verifier service,
 vectors and gas rows), plain tokens, regulated tokens, PQZ tokens, Zether tokens, the DEX, PqChat, PqVault, the PQZ
@@ -28,4 +28,5 @@ domains it relies on in a "Depends on" table.
   coverage step before a round requires at least one unit for every cell; a cell with none goes to the owner first.
 - Who writes the indexes: Fable ([ARCH-POS-0036](ARCH-POS-0036.md)).
 
-**Status.** Current as a rule; the missing cells are PLANNED (TODO §0), after the pool plans and their review.
+**Status.** Open: a proposal discussed with the owner on 2026-12-09; the owner put it on hold and has not decided. Nothing
+follows from it until the owner rules.

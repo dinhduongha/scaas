@@ -118,7 +118,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0033](decisions/ARCH-POS-0033.md) | Gas under EIP-8037: regular gas against the transaction cap, regular + state against the block; every contract measured again | current | yes |
 | [ARCH-POS-0034](decisions/ARCH-POS-0034.md) | Language bindings support a floor version per language, chosen once | current | yes |
 | [ARCH-POS-0035](decisions/ARCH-POS-0035.md) | The node and the verifier service are specified separately; client and pool behaviour lives in the pool spec | current | yes |
-| [ARCH-POS-0042](decisions/ARCH-POS-0042.md) | Rule indexes by domain and layer; the specs README's layer table points to them | current | yes |
+| [ARCH-POS-0042](decisions/ARCH-POS-0042.md) | Rule indexes by domain and layer; the specs README's layer table points to them | open | no |
 | [ARCH-POS-0043](decisions/ARCH-POS-0043.md) | A round's gates per task are minimal; mutants, sweeps, pins and other sets run once per group of tasks | current | yes |
 
 ## 2. Node — General
