@@ -1,20 +1,19 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""FP-10's price checker (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a). Stdlib only. Run with
-python3 -I.
+"""FP-10's price checker (fndsa-precompile FP-10, revision 10, owner 2026-12-09; the Merkle hash plan's Task 11a).
+Stdlib only. Run with python3 -I.
 
-    pq_price.py <pass-1-pq.json> <pass-2-pq.json> <prices.json>
+    pq_price.py <pass-1-pq.json> <pass-2-pq.json> [<pass-n-pq.json> ...] <prices.json>
 
-Reads the two calibration passes' PQ verify outputs (Calibrate --pq or a full run: <label>-pq.json, each row's id, kind,
-class, msgLen and gas, its p99 as gas against the t_ecMul reference, D6) and writes the price table add-schedule.py
---fndsa512 / --fndsa1024 reads: one positive integer per kind (fndsa512, fndsa1024; mldsa44, mldsa65, mldsa87 where the
-passes hold ML-DSA rows), keyed by its name, for every set's schedule alike. Per kind:
-    base = the smallest base covering every row of both passes against FP-2's charge at that row's exact length,
-           base + 6 * ceil(msgLen / 32)
-    slope: per kind, row class (timed-valid, timed-late) and pass, the least-squares slope of gas over message words on
-           the rows of at least 1 KiB must not exceed 6 per word; a larger slope is a shortfall, reported with the rows
-Refused before anything is written (exit 1): not exactly two passes, a kind in one pass and not the other, a missing
-class, a fitted class with fewer than two distinct qualifying word counts, a non-finite gas or fit, a shortfall, a base
-not above zero."""
+Reads every pass of the calibration (Calibrate --pq or a full run: <label>-pq.json, its `pass` id and each row's id,
+kind, class, msgLen and gas, its p99 as gas against the t_ecMul reference, D6) and writes the price table
+add-schedule.py --fndsa512 / --fndsa1024 reads: one integer per priced kind, keyed by its name, for every set's schedule
+alike. ML-DSA figures go to the owner, never into a schedule. Per kind:
+    base = ceil(max(gas - w * ceil(msgLen / 32))) over every row of every pass, w = 64 for a Falcon degree, 6 for an
+           ML-DSA level (FP-2): the smallest base whose charge covers every row at its own length
+The whole input is refused, nothing written (exit 1): fewer than two passes, passes holding different kinds, a file that
+cannot be read, two passes with the same `pass` id or a pass without one. Per kind, withheld (no price; printed with its
+reason and rows, for the owner) and every other kind priced: no 65,536-byte row in each class in every pass, or a
+non-finite gas figure. The table holds the priced kinds only."""
 
 import json
 import math
@@ -22,8 +21,8 @@ import sys
 
 FALCON = ("fndsa512", "fndsa1024")
 CLASSES = ("timed-valid", "timed-late")
-WORD = 6  # FP-2's charge per message word
-MIN_FIT = 1024  # FP-10: the slope is fitted on the rows of at least 1 KiB
+WORD = {"fndsa512": 64, "fndsa1024": 64, "mldsa44": 6, "mldsa65": 6, "mldsa87": 6}  # FP-2's charge per message word
+LONG = 65536  # FP-7: the long row, one per kind and class
 
 
 class Refused(Exception):
@@ -34,70 +33,67 @@ def words(n):
     return (n + 31) // 32
 
 
-def slope(points):
-    """the least-squares slope of y over x"""
-    n = len(points)
-    mx = sum(x for x, _ in points) / n
-    my = sum(y for _, y in points) / n
-    den = sum((x - mx) ** 2 for x, _ in points)
-    return sum((x - mx) * (y - my) for x, y in points) / den if den else math.nan
+def base(rows, w):
+    """the largest gas - w * words over the rows, rounded up"""
+    return math.ceil(max(r["gas"] - w * words(r["msgLen"]) for r in rows))
 
 
 def price(passes):
-    """{kind: base} over the passes, or Refused"""
-    if len(passes) != 2:
-        raise Refused(f"{len(passes)} passes: FP-10 takes two passes")
+    """({kind: base}, {kind: (reason, [(pass id, row)])}) over the passes, or Refused (the whole input)"""
+    if len(passes) < 2:
+        raise Refused(f"{len(passes)} pass: FP-10 takes two or more passes")
+    ids = [p.get("pass") for p in passes]
+    if any(i in (None, "") for i in ids):
+        raise Refused("a pass without a pass id")
+    for i in ids:
+        if ids.count(i) > 1:
+            raise Refused(f"the pass id {i} twice")
     kinds = [sorted({r["kind"] for r in p["rows"]}) for p in passes]
-    if kinds[0] != kinds[1]:
-        raise Refused(f"the passes hold different kinds: {kinds[0]} / {kinds[1]}")
-    missing = [k for k in FALCON if k not in kinds[0]]
-    if missing:
-        raise Refused(f"no rows of {', '.join(missing)}")
-    for i, p in enumerate(passes, 1):
-        for r in p["rows"]:
-            if not math.isfinite(r["gas"]):
-                raise Refused(f"pass {i} {r['id']}: gas {r['gas']} not finite")
-    table = {}
+    if any(k != kinds[0] for k in kinds):
+        raise Refused(f"the passes hold different kinds: {' / '.join(map(str, kinds))}")
+    table, withheld = {}, {}
     for k in kinds[0]:
-        for i, p in enumerate(passes, 1):
-            for c in CLASSES:
-                rows = [r for r in p["rows"] if r["kind"] == k and r["class"] == c]
-                if not rows:
-                    raise Refused(f"pass {i} {k} {c}: no rows")
-                fit = [(words(r["msgLen"]), r["gas"]) for r in rows if r["msgLen"] >= MIN_FIT]
-                if len({x for x, _ in fit}) < 2:
-                    raise Refused(f"pass {i} {k} {c}: fewer than two distinct word counts at >= {MIN_FIT} B")
-                s = slope(fit)
-                if not math.isfinite(s):
-                    raise Refused(f"pass {i} {k} {c}: the fit is not finite ({s})")
-                if s > WORD:
-                    rs = "; ".join(f"{r['id']} {r['msgLen']} B gas {r['gas']}" for r in rows if r["msgLen"] >= MIN_FIT)
-                    raise Refused(f"shortfall: slope {s:.3f} > {WORD} per word on {k} {c} (pass {i}): {rs}")
-        base = max(r["gas"] - WORD * words(r["msgLen"]) for p in passes for r in p["rows"] if r["kind"] == k)
-        base = math.ceil(base)
-        if base <= 0:
-            raise Refused(f"{k}: base {base} not above zero")
-        table[k] = base
-    return table
+        rows = [(p["pass"], r) for p in passes for r in p["rows"] if r["kind"] == k]
+        missing = [
+            f"{p['pass']} {c}"
+            for p in passes
+            for c in CLASSES
+            if not any(r["kind"] == k and r["class"] == c and r["msgLen"] == LONG for r in p["rows"])
+        ]
+        bad = [f"{i} {r['id']} gas {r['gas']}" for i, r in rows if not math.isfinite(r["gas"])]
+        if missing:
+            withheld[k] = (f"no {LONG:,} B row in {', '.join(missing)}", rows)
+        elif bad:
+            withheld[k] = (f"gas not finite: {', '.join(bad)}", rows)
+        else:
+            table[k] = base([r for _, r in rows], WORD[k])
+    return table, withheld
 
 
 def main(argv):
-    if len(argv) != 4:
+    if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
-    passes = []
-    for f in argv[1:3]:
-        with open(f) as h:
-            passes.append(json.load(h))
     try:
-        t = price(passes)
+        passes = []
+        for f in argv[1:-1]:
+            try:
+                with open(f) as h:
+                    passes.append(json.load(h))
+            except (OSError, ValueError) as e:
+                raise Refused(f"{f} cannot be read: {e}")
+        table, withheld = price(passes)
     except Refused as e:
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1
-    with open(argv[3], "w") as f:
-        json.dump(t, f, indent=1)
+    with open(argv[-1], "w") as f:
+        json.dump(table, f, indent=1)
         f.write("\n")
-    print(f"pq_price: {argv[3]}: " + ", ".join(f"{k} {v:,}" for k, v in t.items()))
+    print(f"pq_price: {argv[-1]}: " + ", ".join(f"{k} {v:,}" for k, v in table.items()))
+    for k, (why, rows) in withheld.items():
+        print(f"pq_price: WITHHELD {k} (no price, to the owner): {why}")
+        for i, r in rows:
+            print(f"  {i} {r['id']} {r['msgLen']} B gas {r['gas']}")
     return 0
 
 

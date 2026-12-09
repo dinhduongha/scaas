@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pq_price.py (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a) and calibrate.sh's pass rule. Run:
+"""pq_price.py (fndsa-precompile FP-10, revision 10; the Merkle hash plan's Task 11a) and calibrate.sh's pass rule. Run:
 python3 -I pqz-core/nethermind/test_pq_price.py"""
 
+import itertools
 import json
 import math
 import os
@@ -17,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pq_price as P  # noqa: E402
 
-LENGTHS = [0, 32, 95, 96, 231, 232, 1024, 2048, 4096]
+LENGTHS = [0, 32, 95, 96, 231, 232, 1024, 2048, 4096, 65536]
+_IDS = itertools.count(1)
 
 
 def words(n):
@@ -25,114 +27,160 @@ def words(n):
 
 
 def row(kind, cls, n, gas):
-    return {"id": f"{kind}-{cls}-{n}", "kind": kind, "class": cls, "msgLen": n, "p99Ms": gas / 1000, "gas": gas}
+    return {"id": f"{kind}-{cls}-{n:04}", "kind": kind, "class": cls, "msgLen": n, "p99Ms": gas / 1000, "gas": gas}
 
 
-def falcon_pass(base, slope=6, bump=None, kinds=("fndsa512", "fndsa1024")):
-    """a synthetic pass: gas = base + slope * words, every class and kind; bump {(kind, cls, n): extra gas}"""
+def falcon_pass(base, slope=64, bump=None, kinds=("fndsa512", "fndsa1024")):
+    """a synthetic pass with its own pass id: gas = base + slope * words, every class and kind; bump {(kind, cls, n):
+    extra gas}"""
     rows = []
     for k in kinds:
         for cls in ("timed-valid", "timed-late"):
             for n in LENGTHS:
                 rows.append(row(k, cls, n, base + slope * words(n) + (bump or {}).get((k, cls, n), 0)))
-    return {"pass": "fixture", "tEcMs": 0.02, "rows": rows}
+    return {"pass": f"fixture-pass{next(_IDS)}", "tEcMs": 0.02, "rows": rows}
+
+
+def cli(*files):
+    return subprocess.run([sys.executable, "-I", P.__file__, *files], capture_output=True, text=True)
 
 
 class PqPrice(unittest.TestCase):
-    def test_base_covers_every_row_of_both_passes(self):
-        # the costliest row differs per pass: pass a at fndsa512 valid 32 B (+900), pass b at fndsa512 late 2,048 B (+1,500)
-        a = falcon_pass(40_000, bump={("fndsa512", "timed-valid", 32): 900})
-        b = falcon_pass(40_000, bump={("fndsa512", "timed-late", 2048): 1_500})
-        t = P.price([a, b])
-        self.assertEqual(t["fndsa512"], 41_500, "the smallest base over both passes")
-        for p in (a, b):
+    def test_base_over_every_pass(self):
+        # the costliest fndsa512 row is in the third pass (+1,500), the second pass's is smaller (+900)
+        a = falcon_pass(40_000)
+        b = falcon_pass(40_000, bump={("fndsa512", "timed-valid", 32): 900})
+        c = falcon_pass(40_000, bump={("fndsa512", "timed-late", 2048): 1_500})
+        t, w = P.price([a, b, c])
+        self.assertEqual(w, {})
+        self.assertEqual(t["fndsa512"], 41_500, "the largest gas - 64 * words over every row of every pass")
+        for p in (a, b, c):
             for r in p["rows"]:
                 if r["kind"] == "fndsa512":
-                    self.assertGreaterEqual(t["fndsa512"] + 6 * words(r["msgLen"]), r["gas"], r["id"])
-        self.assertEqual(P.price([b, a])["fndsa512"], 41_500, "either order")
+                    self.assertGreaterEqual(t["fndsa512"] + 64 * words(r["msgLen"]), r["gas"], r["id"])
+        self.assertEqual(P.price([c, b, a])[0]["fndsa512"], 41_500, "any order")
         self.assertEqual(t["fndsa1024"], 40_000)
 
-    def test_slope_over_6_refused(self):
-        # passes the base calculation (the base covers every row) and fails the slope: 7 per word on the rows >= 1 KiB
-        bump = {("fndsa512", "timed-valid", n): words(n) for n in (1024, 2048, 4096)}
-        a = falcon_pass(40_000, bump=bump)
-        base = max(r["gas"] - 6 * words(r["msgLen"]) for r in a["rows"] if r["kind"] == "fndsa512")
-        self.assertGreater(base, 0)
-        with self.assertRaisesRegex(P.Refused, r"slope 7\.0+ > 6 per word.*fndsa512 timed-valid"):
-            P.price([a, falcon_pass(40_000)])
+    def test_long_row_sets_base(self):
+        # the 64 KiB row of one pass has the largest gas - 64 * words: the base is its value, and without it the base
+        # is another
+        a = falcon_pass(40_000, bump={("fndsa1024", "timed-valid", 65536): 3_000})
+        b = falcon_pass(40_000)
+        t, _ = P.price([a, b])
+        self.assertEqual(t["fndsa1024"], 43_000, "the long row's value")
+        rows = [r for p in (a, b) for r in p["rows"] if r["kind"] == "fndsa1024"]
+        long_ = next(r for r in a["rows"] if r["id"] == "fndsa1024-timed-valid-65536")
+        self.assertEqual(P.base(rows, 64), 43_000)
+        self.assertEqual(P.base([r for r in rows if r is not long_], 64), 40_000, "the row removed")
+
+    def test_falcon_64_mldsa_6(self):
+        # the same rows (gas = 40,000 + 64 per word) under a Falcon degree and an ML-DSA level
+        ks = ("fndsa512", "mldsa44")
+        t, _ = P.price([falcon_pass(40_000, kinds=ks), falcon_pass(40_000, kinds=ks)])
+        self.assertEqual(t["fndsa512"], 40_000, "64 per word for a Falcon degree")
+        self.assertEqual(t["mldsa44"], 40_000 + 58 * 2048, "6 per word for an ML-DSA level: the 64 KiB row")
+        self.assertEqual(P.WORD, {"fndsa512": 64, "fndsa1024": 64, "mldsa44": 6, "mldsa65": 6, "mldsa87": 6})
+
+    def test_one_pass_refused(self):
+        with self.assertRaisesRegex(P.Refused, "1 pass"):
+            P.price([falcon_pass(40_000)])
         P.price([falcon_pass(40_000), falcon_pass(40_000)])  # positive control
 
-    def test_repeated_lengths_refused(self):
-        a = falcon_pass(40_000)
-        for r in a["rows"]:
-            if r["msgLen"] >= 1024:
-                r["msgLen"] = 2048
-        with self.assertRaisesRegex(P.Refused, "two distinct word counts"):
-            P.price([a, falcon_pass(40_000)])
+    def test_different_kinds_refused(self):
+        with self.assertRaisesRegex(P.Refused, "different kinds"):
+            P.price([falcon_pass(40_000), falcon_pass(40_000, kinds=("fndsa512",)), falcon_pass(40_000)])
 
-    def test_non_finite_refused(self):
-        a = falcon_pass(40_000)
-        a["rows"][0]["gas"] = math.inf
-        with self.assertRaisesRegex(P.Refused, "not finite"):
-            P.price([a, falcon_pass(40_000)])
-        b = falcon_pass(40_000)
-        b["rows"][-1]["gas"] = math.nan
-        with self.assertRaisesRegex(P.Refused, "not finite"):
-            P.price([falcon_pass(40_000), b])
-
-    def test_missing_class_refused(self):
-        a = falcon_pass(40_000)
-        a["rows"] = [r for r in a["rows"] if not (r["kind"] == "fndsa1024" and r["class"] == "timed-late")]
-        with self.assertRaisesRegex(P.Refused, "fndsa1024 timed-late: no rows"):
-            P.price([a, falcon_pass(40_000)])
-        with self.assertRaisesRegex(P.Refused, "two passes"):
-            P.price([falcon_pass(40_000)])
-
-    def test_one_price_per_kind_all_sets(self):
-        t = P.price([falcon_pass(40_000), falcon_pass(41_000)])
-        self.assertEqual(t, {"fndsa512": 41_000, "fndsa1024": 41_000}, "one figure per kind, no set dimension")
-        self.assertTrue(all(type(v) is int for v in t.values()))
-        ml = ("mldsa44", "mldsa65", "mldsa87")
-        t = P.price([falcon_pass(40_000, kinds=P.FALCON + ml), falcon_pass(40_000, kinds=P.FALCON + ml)])
-        self.assertEqual(sorted(t), sorted(P.FALCON + ml), "an ML-DSA pass: a price per level too")
-        with self.assertRaisesRegex(P.Refused, "fndsa1024"):
-            P.price([falcon_pass(40_000, kinds=("fndsa512",)), falcon_pass(40_000, kinds=("fndsa512",))])
-
-    def test_cli_writes_nothing_on_refusal(self):
+    def test_unreadable_file_refused(self):
         with tempfile.TemporaryDirectory() as d:
-            a, b, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
-            bad = falcon_pass(40_000, bump={("fndsa512", "timed-valid", n): 2 * words(n) for n in (1024, 2048, 4096)})
-            json.dump(bad, open(a, "w"))
+            a, b, bad, out = (os.path.join(d, f) for f in ("a.json", "b.json", "bad.json", "prices.json"))
+            json.dump(falcon_pass(40_000), open(a, "w"))
             json.dump(falcon_pass(40_000), open(b, "w"))
-            r = subprocess.run([sys.executable, "-I", P.__file__, a, b, out], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("shortfall", r.stdout + r.stderr)
-            self.assertFalse(os.path.exists(out), "no price written")
+            open(bad, "w").write('{"pass": "x", "rows": [')
+            for files in ((a, b, os.path.join(d, "absent.json")), (a, bad, b)):
+                r = cli(*files, out)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("cannot be read", r.stdout)
+                self.assertFalse(os.path.exists(out), "no price written")
+            self.assertEqual(cli(a, b, out).returncode, 0, "positive control")
 
-    def test_price_table_read_by_add_schedule(self):
+    def test_pass_id_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, a2, b, out = (os.path.join(d, f) for f in ("a.json", "a-copy.json", "b.json", "prices.json"))
+            pa = falcon_pass(40_000)
+            json.dump(pa, open(a, "w"))
+            json.dump(pa, open(a2, "w"))
+            json.dump(falcon_pass(40_000), open(b, "w"))
+            r = cli(a, b, a2, out)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(f"the pass id {pa['pass']} twice", r.stdout)
+            self.assertFalse(os.path.exists(out), "no price written")
+            r = cli(a, b, out)  # two passes of distinct ids: the positive control
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for drop in ("absent", "empty"):
+            p = falcon_pass(40_000)
+            p.pop("pass") if drop == "absent" else p.update({"pass": ""})
+            with self.assertRaisesRegex(P.Refused, "a pass without a pass id"):
+                P.price([falcon_pass(40_000), p])
+
+    def test_long_row_missing_withheld(self):
+        a, b = falcon_pass(40_000), falcon_pass(40_000)
+        b["rows"] = [r for r in b["rows"] if (r["kind"], r["class"], r["msgLen"]) != ("fndsa1024", "timed-late", 65536)]
+        t, w = P.price([a, b])
+        self.assertEqual(t, {"fndsa512": 40_000}, "the other kind priced")
+        self.assertIn(f"no 65,536 B row in {b['pass']} timed-late", w["fndsa1024"][0])
+        with tempfile.TemporaryDirectory() as d:
+            fa, fb, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
+            json.dump(a, open(fa, "w"))
+            json.dump(b, open(fb, "w"))
+            r = cli(fa, fb, out)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(json.load(open(out)), {"fndsa512": 40_000}, "the table holds the priced kinds only")
+            self.assertIn("WITHHELD fndsa1024", r.stdout)
+            self.assertIn(f"{a['pass']} fndsa1024-timed-late-65536", r.stdout, "the withheld kind's rows")
+
+    def test_non_finite_withheld(self):
+        for bad in (math.inf, math.nan):
+            a, b = falcon_pass(40_000), falcon_pass(40_000)
+            next(r for r in b["rows"] if r["kind"] == "fndsa512")["gas"] = bad
+            t, w = P.price([a, b])
+            self.assertEqual(t, {"fndsa1024": 40_000}, f"{bad}: the other kind priced")
+            self.assertIn("not finite", w["fndsa512"][0])
+
+    def test_add_schedule_refuses_withheld_kind(self):
         with tempfile.TemporaryDirectory() as d:
             a, b, tab, src, cal, out = (
                 os.path.join(d, f) for f in ("a.json", "b.json", "t.json", "g.json", "c.json", "o.json")
             )
-            json.dump(falcon_pass(40_000, bump={("fndsa1024", "timed-valid", 0): 7_000}), open(a, "w"))
-            json.dump(falcon_pass(39_000), open(b, "w"))
-            r = subprocess.run([sys.executable, "-I", P.__file__, a, b, tab], capture_output=True, text=True)
+            pb = falcon_pass(39_000)
+            pb["rows"] = [r for r in pb["rows"] if (r["kind"], r["msgLen"]) != ("fndsa1024", 65536)]
+            json.dump(falcon_pass(40_000, bump={("fndsa512", "timed-valid", 0): 7_000}), open(a, "w"))
+            json.dump(pb, open(b, "w"))
+            r = cli(a, b, tab)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertEqual(json.load(open(tab)), {"fndsa512": 40_000, "fndsa1024": 47_000})
+            self.assertEqual(json.load(open(tab)), {"fndsa512": 47_000})
             row_ = {"op": 1, "id": "0x" + "11" * 32, "stmtLen": 83072, "gas": 5}
             sched = {"timestamp": "0x0", "pqz": [row_], "selftestGas": 4, "mldsa44Gas": 59_000, "mldsa65Gas": 100_000}
             json.dump({"params": {}, "engine": {"Pqz": {"schedules": [sched]}}, "accounts": {}}, open(src, "w"))
             json.dump({"schedules": [sched]}, open(cal, "w"))
-            ts = str(int(time.time()) + 900)
-            r = subprocess.run(
-                [sys.executable, "-I", os.path.join(HERE, "chain", "add-schedule.py"), src, cal, ts, out, "--ops", "1"]
-                + ["--fndsa512", tab, "--fndsa1024", tab],
-                capture_output=True,
-                text=True,
-            )
+            add = [sys.executable, "-I", os.path.join(HERE, "chain", "add-schedule.py"), src, cal]
+            ts = lambda: str(int(time.time()) + 900)
+            r = subprocess.run(add + [ts(), out, "--ops", "1", "--fndsa1024", tab], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, "a withheld kind")
+            self.assertIn("fndsa1024 absent, the price table lacks it", r.stderr)
+            self.assertFalse(os.path.exists(out), "nothing written")
+            r = subprocess.run(add + [ts(), out, "--ops", "1", "--fndsa512", tab], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             s1 = json.load(open(out))["engine"]["Pqz"]["schedules"][1]
-            self.assertEqual((s1["fndsa512Gas"], s1["fndsa1024Gas"]), (40_000, 47_000), "the table's two figures")
+            self.assertEqual(s1["fndsa512Gas"], 47_000, "the table's figure")
+            self.assertNotIn("fndsa1024Gas", s1)
+
+    def test_one_price_per_kind_all_sets(self):
+        t, _ = P.price([falcon_pass(40_000), falcon_pass(41_000)])
+        self.assertEqual(t, {"fndsa512": 41_000, "fndsa1024": 41_000}, "one figure per kind, no set dimension")
+        self.assertTrue(all(type(v) is int for v in t.values()))
+        ml = ("mldsa44", "mldsa65", "mldsa87")
+        t, _ = P.price([falcon_pass(40_000, kinds=P.FALCON + ml), falcon_pass(40_000, kinds=P.FALCON + ml)])
+        self.assertEqual(sorted(t), sorted(P.FALCON + ml), "an ML-DSA pass: a figure per level too")
 
 
 class CalibratePass(unittest.TestCase):

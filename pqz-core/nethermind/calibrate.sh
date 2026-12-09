@@ -1,7 +1,7 @@
 #!/bin/sh
 # P6f Task 6 (D7): one calibration pass inside the calib image (build-image.sh with CALIB=1), on the chain host.
 #   PASS=1 scripts/capped pqz-core/nethermind/calibrate.sh pqz1   -> runs/<date>-calib-pqz1-pass1.txt, ...-engine-pqz.json,
-#                                                                    ...-pq.json (the Falcon and ML-DSA rows for pq_price.py)
+#                                                                    ...-pq.json (the Falcon and ML-DSA rows: every pass to pq_price.py)
 #   PASS=2 ... calibrate.sh pqz1 --ops 7                           only the op 7 rows (P6-ANON S8)
 #   PASS=1 calibrate.sh <label> --print-label                      prints the output label and runs nothing
 # A pass writes only its run directory (fndsa-precompile FP-10): chain/engine-pqz.json changes only through the reset step
