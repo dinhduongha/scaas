@@ -73,7 +73,7 @@ Prerequisite 3.
    contribution of ours). No ceremony, operator step or contribution is waited for: the controller pins the 2^15
    sub-transcript as published and runs the key generator. What that step leaves: the key rows with `"srs":
    "release"`, `POOL_KEY_DIGESTS[0..18]` and the 19 release proof rows. Only Task 9 Step 7 (the key libraries under
-   `src/`) and Tasks 31–34 read them; every other task runs on the test-SRS harness under
+   `src/`), Tasks 31–34 and 36 read them; every other task runs on the test-SRS harness under
    `test/`, as ZAP-0009 allows.
 5. **L0 Task 16 is closed** by the owner's rulings of 2026-12-06 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s
    Changes, the last one [`zether-deposit-lego-planned`](../../decisions/ARCH-POS-0031.md#zether-deposit-lego-planned)): CP-PLONK
@@ -203,7 +203,7 @@ release checks over the whole.
 | `smartcontracts/evm/src/zether/pool/ZetherPoolLib.sol` | linked library: trees, derivations, Σ links and PoKs, the entry bodies, the views | 4–6, 10, 14–26 |
 | `smartcontracts/evm/src/zether/pool/ZetherPoolVerifier.sol`, `IZetherPoolVerifier.sol` | the pool verifier set: PLONK verify, the per-element checks, the support probe, `probeGas()`, the digests | 7, 8, 9, 11 |
 | `smartcontracts/evm/src/zether/pool/keys/ZetherPoolKeys*.sol` (generated) | the release key libraries | 9 |
-| `clients/zether-prover/pool/src/{keys.rs,bin/zether-pool-setup.rs,bin/zether-pool-vectors.rs}` | the Solidity key-library writer; the entry-bound rows | 9, 18–22 |
+| `clients/zether-prover/pool/src/{keys.rs,bin/zether-pool-setup.rs,bin/zether-pool-vectors.rs}` | the Solidity key-library writer; the entry-bound rows; their release form (Task 31 Step 0) | 9, 18–24, 31 |
 | `smartcontracts/evm/src/factory/{IFactoryToken,ChainEnvCode}.sol` | `ENV_ZETHER_POOL`, `MAX_DEPS = 5`. `ZetherPoolConfig` and the two pool fields are declared in `IFactoryToken.sol` by Part S (PQZ plan Task 3) and nowhere else | 13 |
 | `smartcontracts/evm/script/modules/{entries.json,gen_faces.py}`, the generated `*ZetherToken*.sol` and `src/regulated/*Zether*` faces and modules | the declared forwarders of kinds 2, 3, 10, 11 and their pool body modules `<Kind>O` (group `O`, id 13; added by Task 14) | 13–26 |
 | `scaas-node/src/typed.rs`, `clients/ua-rs/src/factory.rs`, `clients/clientkeys/src/factory.js`, `smartcontracts/vectors/factory/create3_kat.json`, `docs/node/job-api.md` | the env cap's copies (the `TokenConfig` encoding is Part S's) | 13 |
@@ -215,6 +215,7 @@ release checks over the whole.
 | `smartcontracts/evm/script/{DeployBase.sol,KindModules.sol,ZetherE2E.s.sol,verify-blockscout.sh}`, `test/helpers/Catalogue.sol` | deploy, link, the digest refusal, the fit check (`closureLibs` moves at Task 14) | 14, 31 |
 | `smartcontracts/evm/test/gas/SdkGasConfZetherPool.t.sol`, `clients/scaas-sdk/gas/{inputs.json,reference/}`, `smartcontracts/evm/test/vectors/sdk_gas/` | the gas rows of ZAP-0080 | 32 |
 | `docs/contracts/{zether,token-wrappers}.md`, `docs/node/job-api.md`, `docs/decisions.md` | the rules written in, status tags | 33 |
+| `smartcontracts/evm/script/onchain/{ZetherPool.s.sol,zetherpool.sh,groups.json,sched.py,matrix.sh,notrun.json,verifiers.py,README.md}` | the pool group of the on-chain run (`script/onchain/matrix.sh`) and its coverage (controller call 30) | 36 |
 
 ## Controller calls (the owner may override each)
 
@@ -423,6 +424,18 @@ release checks over the whole.
     `selector_audit/` table test is `SelectorAuditZetherTest.test_zetherPoolRowsAsZap0084`. The plan's
     `abi-exclude-on-plain-face` is a `poolExclude` stub in the generated kind-2 face: a row in `entries.json` alone moves no
     bytecode until the generator runs. The node rows are unchanged: no new non-view entry.
+30. **The pool group of the on-chain run is in this round; "on-chain run" / "full CI run" wording** (owner
+    2026-12-09; number 27 is left to Task 24's call, which its rows cite). Task 36 adds the group `zetherpool` to the
+    on-chain run (`script/onchain/matrix.sh`) and runs it on `matrix.sh local` in this round; `matrix.sh
+    scaas-testnet` with the group follows the next reset of the SCaaS testnet, the owner's call, outside this round.
+    In text written from now on, "the on-chain run (`script/onchain/matrix.sh`)" names that run and "the full CI run
+    (`ci-full`)" the CI one; "matrix" alone is not used for either. Files are not renamed and earlier tasks' wording
+    is not rewritten.
+31. **Task 31 builds release-key proofs for every pool entry circuit** (owner 2026-12-09: "Task 31 builds release-key
+    proofs for every pool entry circuit (the on-chain run and later clients need them)"). Task 31 Step 0 gives every
+    entry generator of `zether-pool-vectors` a release form, `release <entry>`, over the transcript pinned by
+    `POOL_TRANSCRIPT_SHA256`, from fixture forms written from chain state: keys 18, 0, 4, 1, 8, 9, 2, 6, 16 and 17.
+    Task 31's three-entry e2e and Task 36's group use it; Task 36's open item 1 is closed.
 
 ---
 
@@ -1351,16 +1364,53 @@ rule and the auto-split are L3 and L4 (Appendix).
 
 ## Part G — release
 
-### Task 31: Deploy, link and the digest refusal (ZAP-0080)
+### Task 31: Deploy, link, the digest refusal (ZAP-0080) and the release-key entry proofs (controller call 31)
 
 **Files:** Modify `script/DeployBase.sol`, `script/KindModules.sol`, `script/ZetherE2E.s.sol`,
-`script/verify-blockscout.sh`, `test/helpers/Catalogue.sol`, `test/v2/LinkClosure.t.sol`; Test
-`test/zether/ZetherDeploy.t.sol`, `script/test_deploybook.py`
+`script/verify-blockscout.sh`, `test/helpers/Catalogue.sol`, `test/v2/LinkClosure.t.sol`,
+`clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (the release form of the entry generators, Step 0); Test
+`test/zether/ZetherDeploy.t.sol`, `script/test_deploybook.py`, the generator's own tests
 
 **Interfaces:** Consumes (L0 Task 17 Step 3): the release key rows and digests (Prerequisite 4: generated from the published EIP-4844
-transcript, no contribution of ours). Produces: the
+transcript, no contribution of ours); the entry generators of Tasks 18–24 and their fixture forms. Produces: the
 release of kinds 2, 3, 10 and 11 with `PoseidonBls`, `ZetherPoolLib`, the key libraries and the pool verifier set as
-the fifth env dependency; the new transfer verifier and `ZetherLib` release.
+the fifth env dependency; the new transfer verifier and `ZetherLib` release; **the path that proves pool entries
+under the release keys** (owner 2026-12-09, controller call 31), which Steps 2–4's e2e and Task 36's group use, and
+later clients.
+
+- [ ] **Step 0: the release-key entry proofs** (owner 2026-12-09). The entry generators of `zether-pool-vectors`
+  gain a release form in the crate's own style: the existing `release` subcommand, which takes the transcript, takes
+  an entry subcommand after it, `zether-pool-vectors release <entry> write|--check <transcript.json> <dir>`, with
+  `<entry>` one of the entry generators: `entries` (key 18, the hidden deposit), `withdraws` (0, 4), `links` (1),
+  `hiddens` (8, 9), `asps` (2), `excludes` (6, Task 24's association key), `ragequits` (16, 17) and
+  `exclude-ragequits` (17). These ten keys are every pool key an entry of this plan proves under; the release form
+  covers each generator table, not a chosen three. `release write|--check <transcript.json> [dir]` (the 19 fixed
+  rows of `proofs-release.json`) and every test-string form stay as they are. Required properties:
+  - **The release string only.** The transcript's sha256 equals `POOL_TRANSCRIPT_SHA256` and the keys made from it
+    equal `keys-release.json` and `keys::POOL_KEY_DIGESTS`, each refused by name before any proof (the checks
+    `release` makes today, one code path, not a copy); no release-form row is proved over `Powers::test_insecure`.
+  - **The same rows as the test form.** Each generator reads the same fixture form (`entries-fixture.json` with
+    `entries-transfer.json`, `withdraw-fixture.json`, `link-fixture.json`, `hidden-fixture.json`, `asp-fixture.json`,
+    Task 24's `exclude-fixture.json` and `exclude-ragequit-fixture.json`, `ragequit-fixture.json`), here written from
+    chain state by the e2e or the on-chain group into a directory made at run time (`mktemp -d`), never into
+    `smartcontracts/vectors/`, and writes its output file into that directory, each file and row marked `"srs":
+    "release"` and its comment naming the release keys. Each row's circuit is the one its table and fixture name;
+    each honest row is verified by the reference verifier under the release verifying key before it is written; a
+    forged row is refused as in the test form. One seed per call: the same fixture gives the same bytes (`--check`).
+  - **Nothing committed moves.** Every committed entry file's test-form `--check` stays green, byte for byte.
+  - **Tests, red first** (the generator's own tests, under `capped`; red: `release entries` is refused as usage):
+    a positive control per key (each of the ten: a row proved by the release form and verified under its release
+    verifying key); per key, the row proved under the test keys refused by the release verifying key and the
+    release-form row refused by the test verifying key; a transcript with one byte changed and a `keys-release.json`
+    with one key row changed each refused by name with no file written; an unknown entry subcommand after `release`
+    refused as usage; two runs over one fixture byte-identical. On the contract side: on Step 2–4's anvil release, a
+    test-key row of an entry Step 2–4 calls refused `BadProof` by `eth_call` beside the accepted release-form row;
+    the test-SRS harness (Task 6) refusing a release-form row (`BadProof`).
+  - **Mutants** (`ZPL2_TASK=31`): `rel-entries-test-string` (the release form proving over the test string) killed by
+    the positive controls; `rel-transcript-unpinned` (the transcript's sha256 not compared) killed by the changed
+    transcript; `rel-keys-unchecked` (`keys-release.json` not compared) killed by the changed key row;
+    `rel-first-key-only` (each row of a table proved under the table's first key) killed by the positive controls of
+    keys 4, 9 and 17.
 
 - [ ] **Step 1: tests:** the deploy refuses a key library whose digest is not the release's (`PoolKeyDigest`, a
   whole test-key set caught by the script's release pins); every library's `LinkClosure` pin, and each kind's O module in its release (deployed with the kind's other modules,
@@ -1375,16 +1425,22 @@ takes); the deploy's fit check
 - [ ] **Steps 2–4:** red, implement, green; the anvil deploy e2e (`cd scaas-node && ../scripts/capped cargo test
   --test e2e -- --ignored`) and `ZetherE2E.s.sol` extended with one hidden deposit, one withdraw and one ragequit on
   anvil (no `anvil` left running). The anvil release links the release key libraries (Prerequisite 4); the three
-  proofs are made in the run, in sequence, by the prover over the release proving keys from the token's statement
-  views (`vm.ffi`, the path `ZetherE2E.s.sol` uses for transfers today); the e2e reads the three records back from
-  state (Codex B-22). **The release these scripts make of kind 3 is a local test release** (anvil): the
-  public-wraps spec puts the hook in the first pool release of kinds 3 and 5, so its publication on a shared chain
+  proofs are made in the run, in sequence, by Step 0's path: the script writes each entry's fixture form from the
+  token's state and statement views into a directory made at run time, `zether-cli pool-entries prepare|prove`
+  (controller call 14) makes the hidden deposit's transfer proof, and `zether-pool-vectors release entries`,
+  `release withdraws` and `release ragequits` make the entry proofs (`vm.ffi`, the path `ZetherE2E.s.sol` uses for
+  transfers today); no second prover path. The e2e reads the three records back from state (Codex B-22). **The
+  release these scripts make of kind 3 is a local test release** (anvil): the public-wraps spec puts the hook in the first pool release of kinds 3 and 5, so its publication on a shared chain
   waits for the public-wraps plan's B3 (the spec's "Build when"); no step of this plan publishes a pool release of
   kind 3 to a shared chain.
-- [ ] **Step 5: Mutants:** `dep-skip-digest-pin`; `dep-skip-fit-check`.
-- [ ] **Step 6: Commit** `zether-pool L2 T31: deploy and link the pool release`.
+- [ ] **Step 5: Mutants** (`ZPL2_TASK=31`): `dep-skip-digest-pin`; `dep-skip-fit-check`; Step 0's four.
+- [ ] **Gates** (ARCH-POS-0043, per task): red first, its own tests (Step 0's, Step 1's and the e2e), its mutants,
+  the build (the crate under `capped`, `forge build`) and the size gate (G-size); the sweeps (G-kinds, the other
+  sets) run at the group's end.
+- [ ] **Step 6: Commit** `zether-pool L2 T31: release-key entry proofs` (Step 0) and `zether-pool L2 T31: deploy and
+  link the pool release`.
 
-**Closes:** ZAP-0080 (catalogue release, deploy scripts), ZAP-0009's deploy-side refusal.
+**Closes:** ZAP-0080 (catalogue release, deploy scripts), ZAP-0009's deploy-side refusal; Task 36's open item 1.
 
 ### Task 32: Gas rows (ZAP-0048, ZAP-0080's table)
 
@@ -1501,6 +1557,126 @@ deposit where Task 18 is built):
 
 **Closes:** CTR-ZTH-0005's Change of 2026-12-08 (owner; the recipient rule: controller call).
 
+### Task 36: The pool group of the on-chain run (owner 2026-12-09, controller call 30)
+
+Listed last, **run after Task 31 and before Task 34**: it calls the pool entries on Task 31's anvil release (the four
+kinds' faces and `<Kind>O` modules, `ZetherPoolLib`, `PoseidonBls`, the pool verifier set as the fifth env dependency,
+over the release keys) with the release-key proofs made the way Task 31's `ZetherE2E.s.sol` makes them; it runs after
+Task 35 too (Task 31's release pins follow Task 35). Task 34 records its run beside Task 31's anvil e2e (Task 34 Step 3:
+what the full CI run (`ci-full`) does not run). No `src/` file, vector, gas pin, size row or `selector_audit/` row
+moves.
+
+The on-chain run (`script/onchain/matrix.sh`) calls the exposed entries of every deployed contract on a real chain:
+`matrix.sh local` (a fresh anvil, and the local Nethermind copy for the PQ groups) and `matrix.sh scaas-testnet` (its
+RPC, after a reset and deploy). At `d66c76380` no group calls a pool entry: every group script creates its Zether
+tokens with `ZetherPoolConfig(0, …)` (pool off), and the entry list the run seeds from
+(`smartcontracts/evm/runs/2026-11-15-burner-wrap-caps-entries/coverage.json`) predates the pool rows; after Task 31
+its three calls in `ZetherE2E.s.sol` reach the zether group, nothing more. This task adds
+the group `zetherpool` (not `pool`: Zether ≠ PQZ; a PQZ pool group belongs to that design's plan).
+
+**Files** (under `smartcontracts/evm/`): Create `script/onchain/ZetherPool.s.sol` (on `OnchainBase`:
+`_init("zetherpool")`, `_book` every token, `_neg` / `_negData` the refusals, `_writeBook`) and its driver
+`script/onchain/zetherpool.sh` (as `zether.sh`: `zether-cli` and the pool prover refused by name when missing, stale
+or built without `hazmat`; the forge runs; `coverage.py forge`, `trace`, `neg`); Modify `script/onchain/groups.json`
+(the pool verifier set under `zether`; `ZetherPoolLib` and `PoseidonBls` under `libraries`, `via` the four Zether
+kinds; the key libraries `via` the verifier set), `sched.py` (`zetherpool` in `ALL`, its self-test rows),
+`matrix.sh` (the group in `GROUPS` after `zether`, its case in `group()`, its compile step under `capped`: the pool
+prover, `zether-cli`, `forge build src script/onchain/ZetherPool.s.sol`; the seed list below), `notrun.json`,
+`verifiers.py` (the pool verifier set), `README.md` (the group's row; "Before any target"); Create
+`runs/2026-12-09-zether-pool-l2-onchain-entries/coverage.json` (`coverage.py gen` on Task 31's build: the seed list
+`matrix.sh` copies in place of the 2026-11-15 one) and `runs/2026-12-09-zether-pool-l2-onchain-local.txt` (the runs
+note: `coverage.py note --net local`, the summary rows).
+
+**Interfaces:** Consumes Task 31 (the release booked in `deployments/local-31337-testnet.json`, the release-key entry
+proofs of its Step 0, `zether-pool-vectors release <entry>`, for every circuit the group calls, `ZetherE2E.s.sol`'s
+statement views read by `vm.ffi`); Tasks 17–24 and 26 (the entries and views; the
+fixture forms `entries-fixture.json`, `withdraw-fixture.json`, `link-fixture.json`, `hidden-fixture.json`,
+`asp-fixture.json`, `ragequit-fixture.json` and Task 24's, which the script writes from chain state into a temp dir
+made at run time, `mktemp -d`, never into `smartcontracts/vectors/`, for the same generators to read);
+`zether-cli pool-entries prepare|prove <dir>` (controller call 14) for the hidden deposit's transfer proof; Part S's
+router op `mtxZetherPoolExclude`. Produces: no contract, no vector, no prover.
+
+**What the group calls**, on each pool-capable kind the deploy books (2, 3, 10, 11), on tokens the script creates
+on the deploy's factory and release with every `ZetherPoolConfig` field named; the configs of kinds 10 and 11 name the
+deploy's `ComplianceRegistry` with KYC, as `zether_reg.py` writes them for the zether group. One script over the four
+kinds, no generated regulated twin: `poolExclude` and `poolAssocRoots` exist on kinds 10 and 11 only.
+
+| Token | Config | Calls |
+|---|---|---|
+| `P`, each kind | `LINEAGE`, `ALL`, link off | `mtxPoolDepositPublic`; `mtxPoolDepositHidden` (with a delivery); `mtxPoolWithdraw` on both legs (`PUBLIC`, `ZETHER`), direct and through a paid relayer; `mtxPoolWithdrawHidden`; `mtxPoolRagequit` from both sources |
+| `L`, each kind | `LINEAGE`, `ALL`, auditor link on (bit 32, its key set) | the linked `mtxPoolWithdraw` and the linked `mtxPoolWithdrawHidden`; `poolAuditorLink` read back |
+| `A`, each kind | `LINEAGE`, `NAMED_ASP`, `aspUA` a native id the script's key signs for | `mtxPoolSetAspRoot` (the ASP tree over the token's labels), a withdraw against that root |
+| `D`, kinds 10, 11 | `CREATOR`, `CHAIN_DERIVED`, bit 5 held by one native id and granted once (one use) to another | both deposits (the association leaf inserted, `poolAssocRoots` moved); `poolExclude` direct by the holder; `mtxZetherPoolExclude` through the deploy's `GovernanceRouter` at fee 0 by the grantee; the excluded label's withdraw refused under the newer root and its ragequit accepted; a withdraw of a label not excluded under the association root |
+
+After the writes, every pool view of ZAP-0066 (`poolDeposit`, `poolNonce`, `poolLeaves`, `poolNextIndex`,
+`poolRoots`, `poolDepositCount`, `poolDeliveries`, `poolDeliveryCount`, `poolNullifier`, `poolCredit`,
+`poolAuditorLink`, `poolAspRoots`, `poolAssocRoots`, `poolDeposits`, `poolSpends`, `poolConfig`, `poolOn`, `poolId`,
+`poolSink`) is read on each token and compared with what the group wrote: every record read back from state, never
+from an event. The `ZETHER` leg, the hidden credits and the hidden ragequit are checked by decryption after the
+recipient's roll-over (`zether-cli decrypt`, as the zether group checks its transfers). The `views` group then reads
+the static-argument views of every booked pool token. `verifiers.py` runs the pool verifier set's `verify` over the 19
+rows of `proofs-release.json` by `eth_call`, and its `keyBytes` and `POOL_KEY_DIGESTS` against `keys-release.json`.
+
+**Negatives**, by `eth_call` on the final state (`coverage.py neg`), each beside the accepted call it changes in one
+thing. The refusal classes the on-chain run already checks for other groups: a sibling chain word (`_wordRefused`,
+`IAdmin.ChainUidMismatch`) on a withdraw and on `poolExclude`; a signature by another key on a public deposit (the
+registry's `UAUnauthorized`); `poolExclude` by a stranger (`MissingRole`) and on a token without bit 5
+(`FeatureNotSet`); the one-use grant's second exclusion (`GrantExhausted`); a replay (`PoolNonce` on a public
+deposit, `NullifierSpent` on a spent note); an expired deadline (`Expired`); on kind 10 a frozen depositor's deposit
+(the kind's `Frozen`, its ragequit accepted) and `PAUSE` (deposits and withdraws refused, ragequit and exclusion
+open), as the gov group freezes and pauses its regulated tokens. The pool's own: `PoolDisabled` (a pool-off token, the
+form every other group creates), `PoolPayee` (a recipient `SHIELD_POOL`), `UnknownRoot`, `AuditorLinkRequired` on
+`L`, `AspSeq` on `A`, `LabelExcluded` (an excluded label again), `BadProof` (one byte of an accepted proof changed).
+
+**Coverage:** every pool selector of the four faces (the group `O` rows of `entries.json`), `mtxZetherPoolExclude` on
+the router and the pool verifier set's entries is called by a transaction of the group (state-changing) or answered
+(view), or is listed in `notrun.json` with what stops the call. None is expected on `local`; a row added is named in
+the report, one signature per row, never a glob over `mtxPool*`. The check is `coverage.py note --net local`'s count
+of state-changing entries `NO REASON RECORDED`, read over the pool rows.
+
+- [ ] **Step 1: tests:** `sched.py self-test` gains `zetherpool` (its own key set in its wave, `views` after it, a
+  list naming `views` before it refused `GROUP_ORDER`); `zetherpool.sh`'s refusals of a missing, stale or
+  non-`hazmat` `zether-cli` and of a missing or stale pool prover, each run once by hand (the lines in the commit);
+  the seed list holds every group-`O` row of the four kinds (the count read from `entries.json`, not written as a
+  number).
+- [ ] **Step 2: red:** `sched.py self-test` fails `GROUP_UNKNOWN zetherpool`; on the new seed list, `MATRIX_GROUPS="zether
+  views"` of `matrix.sh local` leaves every pool entry the zether group (Task 31's three) does not call
+  `NO REASON RECORDED` in the note: the count in the commit.
+- [ ] **Step 3: implement:** the script, its driver, the group's rows in `groups.json`, `sched.py`, `matrix.sh`,
+  `verifiers.py`, the seed list, `README.md`.
+- [ ] **Step 4: green**, from `smartcontracts/evm`, foreground, outside `capped` (`matrix.sh` puts a local target
+  under it; no `anvil` left): `RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zether zetherpool verifiers views"
+  sh script/onchain/matrix.sh local`: the group's line `ok`, its negatives all refused as expected, no pool row
+  without a reason; then the whole on-chain run on `local` once (every group; the PQ groups with `COPY`, else listed
+  not run), so that no other group's row moved. The build is the compile step; G-size (no `src/` change: unchanged);
+  G-docs. The runs note committed (`step | commit | rc | counts`, no machine path).
+- [ ] **Step 5: Mutants** (`ZPL2_TASK=36`; each mutant one `MATRIX_GROUPS=zetherpool` run of `matrix.sh local`
+  under the guard's deadline): `op-relayed-exclude-dropped` (the router call removed) killed by the note
+  (`mtxZetherPoolExclude` `NO REASON RECORDED`); `op-neg-expects-other` (the `PoolPayee` negative expecting
+  `UnknownRoot`) killed by `coverage.py neg` (`BAD`); `op-fixture-other-token` (`P`'s withdraw fixture written with
+  `L`'s address) killed by the group's failing withdraw (`BadProof`); `op-group-not-scheduled` (`zetherpool` dropped
+  from `sched.py`'s `ALL`) killed by `sched.py self-test`.
+- [ ] **Step 6: Commit** `zether-pool L2 T36: the pool group of the on-chain run`; the record in
+  `zether-pool L2 T36: mutants`.
+
+**Outside this round:** `matrix.sh scaas-testnet` with the group, after the next reset and deploy of the SCaaS testnet
+(the owner's call): compiled under `capped`, broadcast under the remote scope as every remote group, its `FUND` row
+in `sched.py` set from that run's measured spend (until then `FUND_MIN`). A pool release of kind 3 is not published to
+a shared chain before the public-wraps plan's B3 (Task 31), so that run lists kind 3's pool rows as not run with that
+reason.
+
+**Open items** (named here, not designed around):
+1. **Closed (owner 2026-12-09, controller call 31): Task 31 builds the release-key entry proofs.** Every entry-bound
+   generator proved only over the insecure test string, and the one release-key path (`zether-pool-vectors release`,
+   the 19 fixed rows) was bound to no entry. Task 31 Step 0 adds `zether-pool-vectors release <entry>` for every key
+   this group calls: 18 (deposit), 0, 1, 2, 8, 9 and 6 (the withdraws of `P`, `L`, `A` and `D`), 16 and 17
+   (ragequit), with 4 beside them; this group's script writes the fixture forms from chain state and calls it.
+2. **One note owner.** The generators prove for the pool crate's test owner (`kat::withdraw_wit`'s `ask`, `nk`, `d`),
+   so every note of the group is that owner's; proving for another owner's keys is L3's wallet. Enough for a test
+   chain; recorded, not built.
+
+**Closes:** the on-chain run's coverage of the pool entries and views (owner 2026-12-09); no ZAP row.
+
 ---
 
 ## Execution notes
@@ -1508,12 +1684,12 @@ deposit where Task 18 is built):
 - **Order.** 1 → 2. Then Part B (3 → 4 → 5) and Part C (6 → 7 → 8 → 9 Steps 1–6 → 10; 11 any time after 7) may run
   side by side; none of Tasks 1–12 waits for Part S. **Part S merged**, then 13 → 14 (14 also after 5, 9, 11).
   Entries: 15, 16 → 17 → 18 → 19 → 20; 21 and 22 after 19; 23 and 24 after 19; 25 after 24; 26 after 22 and 24; 27
-  after 26. 28–30 (the check) any time after Part S. 9 Step 7 and 31 after Prerequisite 4; 35 any time after 2 and before 31; 32 after 31; 33; 34 last.
+  after 26. 28–30 (the check) any time after Part S. 9 Step 7 and 31 after Prerequisite 4; 35 any time after 2 and before 31; 32 after 31; 33; 36 after 31 (and so after 35), before 34; 34 last.
   Task 12 has no work.
 - **Gate once on the final tree:** the full matrix runs at Task 34 only; each task runs the gates its Step 4 names
   ("Gate recipes"), its mutants and every pin it moves, in its own commit.
-- **L0 edits from this layer:** Tasks 9 and 18 extend the L0 crate's generators (`keys --solidity`, `entries`). They
-  touch no circuit, transcript or relation; each runs G-pool and `zether-pool-vectors --check`, and no existing L0
+- **L0 edits from this layer:** Tasks 9, 18 and 31 extend the L0 crate's generators (`keys --solidity`, `entries`,
+  `release <entry>`). They touch no circuit, transcript or relation; each runs G-pool and `zether-pool-vectors --check`, and no existing L0
   row moves.
 
 ## Chains and families
