@@ -1,0 +1,27 @@
+# The EVM-side bounds harness (the Merkle hash plan's Task 12; PQP-0053, "The codec before L2 exists"; UNAUDITED). A
+# forge project of its own, not imported by smartcontracts/evm/src: the main project's settings (Amsterdam, solc
+# 0.8.38, isolate = true: each top-level call its own transaction, every slot cold, regular and state gas apart in
+# vm.lastFrameGas; optimizer 200). Inputs: target/rows-<set>.json (bounds.py rows); figures: target/bounds-<set>.json.
+[profile.default]
+src = "src"
+test = "test"
+out = "target/forge-out"
+cache_path = "target/forge-cache"
+libs = []
+auto_detect_remappings = false
+solc_version = "0.8.38"
+evm_version = "amsterdam"
+experimental = true
+isolate = true
+gas_limit = 4_294_967_296
+dynamic_test_linking = false
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+bytecode_hash = "none"
+remappings = ["forge-std/=../../../vendor/forge-std-1.17.0/src/"]
+allow_paths = ["../../../vendor/forge-std-1.17.0"]
+fs_permissions = [{ access = "read-write", path = "./target" }]
+
+[fmt]
+line_length = 120
