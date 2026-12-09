@@ -296,6 +296,11 @@ plan's review is clean (owner 2026-12-08), and landed before the L2 plan's Task 
    full gate at the four sets. Group 2 is Tasks 11, 11a and 12. A task's "at the four sets" steps move to its group's
    end.
 
+17. **The chain scripts' self-checks run in CI** (controller call 2026-12-09, after Task 9b). The `pqz` job's step that
+   runs `check-provisional-ids.py` on the committed files is followed by one that runs `--check` of
+   `add-schedule.py`, `patch-chainspec.py`, `provisional-rows.py` and `check-provisional-ids.py` (Task 9b's refusals and
+   the generator's and the check's optional keys), so a later edit that breaks one fails CI, not only a local run.
+
 ## Resolved questions (owner 2026-12-08)
 
 1. **The `PATH` rows over the 1,000-insert tree are a fixed sample of 32 leaves**, per set and matrix, not one row per

@@ -47,7 +47,9 @@
 #                  params/sets/ks_check.py --all (the headers' knowledge-soundness side conditions, per set);
 #                  scripts/test_retired_ids_check.py, scripts/retired_ids_check.py (no tracked copy of a retired proofSystemId);
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
-#                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
+#                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs, its optional keys =
+#                  engine-pqz.json's 0x0 schedule); the chain scripts' self-checks: add-schedule.py, patch-chainspec.py,
+#                  provisional-rows.py, check-provisional-ids.py --check (fndsa-precompile FP-4);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
 #                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py (FP-7); cargo test --release (stmt, pqzh/ligero, ffi, tests/fndsa.rs and fndsa_vectors.rs included; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first);
@@ -1029,6 +1031,11 @@ jobs:
         run: sh gate-controls.sh
       - name: provisional engine schedules carry their set's compiled-in ids (check-provisional-ids.py)
         run: python3 -I nethermind/chain/check-provisional-ids.py
+      - name: the chain scripts' self-checks (add-schedule, patch-chainspec, provisional-rows, check-provisional-ids --check)
+        run: |
+          for s in add-schedule patch-chainspec provisional-rows check-provisional-ids; do
+            python3 -I "nethermind/chain/$s.py" --check
+          done
       - name: build (native) and KAT 19/19
         run: |
           cd pqzl && ./build.sh native
