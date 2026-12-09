@@ -236,7 +236,8 @@ contract ModulesTest is Test {
                 ++exempt;
                 continue;
             }
-            (bool ok, bytes memory ret) = m.call(bytes.concat(bytes4(h), new bytes(2048)));
+            // 4,096 zero bytes (was 2,048): the hidden withdraw's static head is 99 words (zether-pool L2 controller call 25)
+            (bool ok, bytes memory ret) = m.call(bytes.concat(bytes4(h), new bytes(4096)));
             if (
                 vm.envOr("T66B_LIST", false)
                     && (ok || keccak256(ret) != keccak256(abi.encodeWithSelector(MetaTokenBase.NotDelegated.selector)))
