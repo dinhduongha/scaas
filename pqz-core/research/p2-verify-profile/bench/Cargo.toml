@@ -1,0 +1,23 @@
+[package]
+name = "p2-bench"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../../LICENSE"
+publish = false
+
+# research (2026-12-09): op 9 p2 vs mds verify profile; the throw-away copy of pqzh-ligero (../tree, setup.sh), never a product crate
+[dependencies]
+pqzh-ligero = { path = "../tree/pqz-core/pqzh/ligero", default-features = false, features = [
+  "set-n2304-kmax4096",
+  "stage-clock",
+] }
+pqz-stmt = { path = "../tree/pqz-core/stmt", features = ["set-n2304-kmax4096"] }
+
+# pqz-ffi's release profile (the image's library)
+[profile.release]
+debug = 1
+panic = "unwind"
+lto = "fat"
+codegen-units = 1
+
+[workspace]

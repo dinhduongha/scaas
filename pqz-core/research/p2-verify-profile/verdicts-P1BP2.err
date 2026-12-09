@@ -1,0 +1,3 @@
+# P1b: consts pass without values
+# cache init 2985 ms
+# rows 2044, verdict != expect: 28
