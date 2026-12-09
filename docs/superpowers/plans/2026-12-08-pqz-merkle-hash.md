@@ -889,10 +889,12 @@ falcon-rs dependency, the binary), `pqz-core/ffi/Cargo.lock` and every other loc
   its one-byte-flipped twin**, marked as the probe rows, each `PK + SIG + 32` bytes in the wire form.
 - **`typed` rows:** wrong `keyData` and wrong `sig` lengths for `FndsaVerifier.verify`.
 - **Timed rows**, marked, per degree: valid signatures and late refusals (a well-encoded signature over another
-  message) at the empty message, 32 bytes, the lengths on each side of a SHAKE256 rate boundary for `40 + msg`, and
-  longer ones up to 4 KiB, with **at least two distinct word counts of at least 1 KiB per degree and row class** (FP-10's
-  slope fit needs them) and signatures whose hash-to-point draws differ (each row records its draw count; each degree
-  holds at least two distinct counts). Nothing is added to the file after Task 8.
+  message) at the empty message, 32 bytes, the lengths on each side of a SHAKE256 rate boundary for `40 + msg`, 1 KiB,
+  2 KiB and 4 KiB, and **65,536 bytes** (spec revision 10, owner 2026-12-09: one row per degree and timed class, formed
+  as the others, a `wire` row every reader replays), with signatures whose hash-to-point draws differ (each row records
+  its draw count; each degree holds at least two distinct counts). The 65,536-byte rows are the one addition to the file
+  after Task 8, under the gate rule: the affected steps before the merge, the full gate as the post-check on the final
+  tree.
 - **Deterministic:** fixed seeds; `fndsa-vectors --check` regenerates the file byte for byte and refuses a missing,
   stale or hand-edited file.
 - **The independent check** `check.py` (Python stdlib, `hashlib.shake_256`; it shares no code with falcon-rs or
@@ -904,7 +906,8 @@ falcon-rs dependency, the binary), `pqz-core/ffi/Cargo.lock` and every other loc
 - [ ] **Step 1: Write the failing tests.** In `fndsa_vectors.rs`, over **fresh output** (the generator run into a temp
   directory, the `pool_vectors.rs` pattern, so a generator mutant reaches them): `fndsa_rows_coverage` (each class
   above per kind by name; a missing class fails); `fndsa_generation_deterministic` (two runs byte-identical);
-  `fndsa_timed_rows_cover_fit` (the lengths listed, the two word counts of at least 1 KiB per degree and class, the two
+  `fndsa_timed_rows_cover_fit` (the lengths listed, one row of 65,536 B per degree and class and nothing above
+  (revision 10; it was "nothing above 4,096 B"), the two word counts of at least 1 KiB per degree and class, the two
   draw counts); `fndsa_probe_rows_pair` (per kind exactly one probe positive and one twin, one byte apart, both of the
   probe length); `fndsa_inputs_digest` (an input file changed by one byte: `--check` refuses by name);
   `falcon_rs_features_pinned` (the resolved set; a control with `std` added fails). In `FnDsaVectors.t.sol`
@@ -1178,8 +1181,9 @@ optional keys), `PqzReleaseSpec.cs`, `PqzPrecompileProvider.cs`, `PqzPlugin.cs` 
 **Required properties** (FP-2, FP-3's shell, FP-4's keys, FP-5):
 - **The interface** (FP-2): input `pk ‖ sig ‖ msg` split at the fixed lengths of its address's degree; output always
   exactly 32 bytes, the word 1 iff the export answers verdict 1, else the word 0; an input shorter than `PK + SIG` is the
-  word 0; the call never reverts. Gas: the schedule's `fndsa512Gas` / `fndsa1024Gas` + 6 · ⌈max(0, L − PK − SIG) / 32⌉,
-  `MlDsa.Gas`'s formula.
+  word 0; the call never reverts. Gas: the schedule's `fndsa512Gas` / `fndsa1024Gas` + 64 · ⌈max(0, L − PK − SIG) /
+  32⌉ (spec revision 10, owner 2026-12-09: Falcon's own measured charge per message word, the same for both degrees,
+  not a schedule key; revision 9 took `MlDsa.Gas`'s 6, which ML-DSA keeps).
 - **The shell** maps the export's verdict 0 and 1 to the word; **any other value**, the fault status included, and any
   exception in the shell are a fault of this node (`PqzPrecompile.NodeFault`), with the whole operation, the output
   allocation included, inside that boundary. A fault returns **no word**; the node ends by
@@ -1202,7 +1206,7 @@ optional keys), `PqzReleaseSpec.cs`, `PqzPrecompileProvider.cs`, `PqzPlugin.cs` 
 - [ ] **Step 1: Write the failing tests** in `FnDsaTests.cs`, each beside a positive control:
   `FnDsa_wire_rows_through_plugin` (every `wire` row through the precompile, the real library, both addresses: 32 bytes,
   the row's word); `FnDsa_short_input_is_zero_word`; `FnDsa_price_at_0_32_33` (both kinds at 0, 32 and 33 message
-  bytes: the key, the key + 6, the key + 12); `FnDsa_absent_before_activation` (a schedule without the key: the address
+  bytes: the key, the key + 64, the key + 128, revision 10; the three ML-DSA levels at the same lengths + 0, 6 and 12); `FnDsa_absent_before_activation` (a schedule without the key: the address
   out of the set and priced `ulong.MaxValue`; from the key's schedule on, in the set at its price);
   `FnDsa_key_not_positive_refused` (each key `0`, then `−1`, named); `FnDsa_wrong_library_pin_zero_falcon_calls`
   (`PQZ-REFUSE`, the managed seam's count 0); `FnDsaKat_always_zero_backend_refused` (per degree, a backend answering 0
@@ -1765,19 +1769,22 @@ it and no agent runs it.** Revision 1: the owner's run also holds the two Falcon
 - **The ML-DSA rows** (FP-13 (h)) are `wire` rows whose expected words hold **for the empty context the precompile
   uses**; the external vectors' validity flags, made for their own non-empty contexts, are not reused. Per level (44,
   65, 87): genuine positives and late refusals (a valid signature over another message) at the lengths FP-10 asks for,
-  with at least two distinct word counts of at least 1 KiB per level and row class. Their generator is deterministic,
+  with at least two distinct word counts of at least 1 KiB per level and row class and, from revision 10, one row of
+  65,536 B per level and class (`mldsa_rows.mjs`; their figures go to the owner). Their generator is deterministic,
   outside the gated core paths (its home is the implementer's, in the commit body), and its output is recorded with
   the corpus.
 - **An all-zero backend** fails the calibration before any schedule is produced.
-- **The checker** `pq_price.py`, per kind (`fndsa512`, `fndsa1024`; and per ML-DSA level when an ML-DSA pass exists):
-  in each pass, each row's p99 as gas against the `t_ecMul` reference is compared with the charge at that row's exact
-  length, `base + 6 · ⌈msg / 32⌉`; the base price is the smallest base that covers every row of both passes;
-  separately, per degree or level, row class and pass, the least-squares slope of p99 gas over message words on the
-  rows of at least 1 KiB must not exceed 6, a larger slope being a shortfall reported to the owner with the rows and no
-  price written; each fitted class holds rows at two or more distinct qualifying word counts, and a missing,
-  degenerate or non-finite fit refuses before any price is written. It writes one price per kind, for every set's
-  schedule alike.
-- **Two passes**, each with its own output files, a pass id in the name, never overwritten on the same day.
+- **The checker** `pq_price.py` (spec revision 10, owner 2026-12-09, FP-10; it replaces revision 9's slope check):
+  given every pass (two or more), per kind (`fndsa512`, `fndsa1024`, and each ML-DSA level the passes hold) the base is
+  the largest `gas − w · ⌈msg / 32⌉` over every row of every pass, rounded up, where `gas` is the row's p99 as gas
+  against the `t_ecMul` reference and `w` is 64 for a Falcon degree and 6 for an ML-DSA level; no fit, no limit on a
+  slope. The whole input is refused, nothing written, for fewer than two passes, passes holding different kinds, a
+  file that cannot be read, two passes with the same `pass` id or a pass without one. Per kind, a kind without its
+  65,536-byte row in each class in every pass, or with a non-finite figure, is withheld (printed with its reason and
+  rows, for the owner) and every other kind is priced. The table holds the priced kinds only, one figure per kind for
+  every set's schedule alike; `add-schedule.py` refuses a kind it lacks. The ML-DSA figures go to the owner, never into
+  a schedule.
+- **Two or more passes**, each with its own output files, a pass id in the name, never overwritten on the same day.
 - **`--dry`** runs every Falcon and ML-DSA timed row through the plugin, every word checked, no clock read, no price
   written.
 - **A pass writes only its run directory** (FP-10), with or without arguments: `calibrate.sh`'s copy of a pass's
@@ -1795,6 +1802,11 @@ it and no agent runs it.** Revision 1: the owner's run also holds the two Falcon
   under the plugin's ML-DSA path with the empty context and each late refusal does not). A script check
   `calibrate_pass_leaves_engine_pqz`: `calibrate.sh` with the image's run replaced by a fixture pass output (no
   clock; the means in the commit body) leaves a two-schedule `chain/engine-pqz.json` byte-identical.
+  Revision 10 replaces the Python checker tests by one per rule or check (spec §4): `base_over_every_pass` (the
+  costliest row in a third pass), `long_row_sets_base`, `falcon_64_mldsa_6`, `one_pass_refused`,
+  `different_kinds_refused`, `unreadable_file_refused`, `pass_id_refused` (the same pass under two file names, a pass
+  without an id; two distinct ids the positive control), `long_row_missing_withheld`, `non_finite_withheld`,
+  `add_schedule_refuses_withheld_kind`, `one_price_per_kind_all_sets`.
 - [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pq_price.py`. Expected red: the module does not exist.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the Python tests and Step 1's C# tests (R-cs); `scripts/format.sh --check`. Expected: PASS.
@@ -1804,7 +1816,11 @@ it and no agent runs it.** Revision 1: the owner's run also holds the two Falcon
   `pc-slope-skipped` killed by `slope_over_6_refused`; `pc-single-length-fit` killed by `repeated_lengths_refused`;
   `pc-success-not-word` (the timed call checks only success) killed by `PqVerify_wrong_word_is_wrong`;
   `pc-allzero-continues` killed by `PqVerify_all_zero_backend_writes_no_schedule`, both rebuilt under the mutation;
-  `pc-copy-over-engine` (the copy restored) killed by `calibrate_pass_leaves_engine_pqz`.
+  `pc-copy-over-engine` (the copy restored) killed by `calibrate_pass_leaves_engine_pqz`. Revision 10's mutants
+  (`POOL_TASK=merkle-fndsa-rev10`): the base over the first two passes only, the long rows left out of the maximum, 6
+  for a Falcon kind, the pass count check, the kind-set check and the pass-id checks skipped, the long-row check
+  skipped, a non-finite figure priced, one kind's failure refusing the whole table, `add-schedule.py` taking a withheld
+  kind.
 
 ### Task 12: The EVM-side execution bounds before L2
 
@@ -1885,11 +1901,14 @@ five pool scalar fields, revision 3); Create a run record; revision 1: the Falco
 - The dispositions per shape and the report of each merged shape's headroom are the L0/L1 plan's, unchanged.
 - **Revision 1** (FP-4 "Where the calibrated prices enter", FP-10): the new schedule copies the ML-DSA keys forward
   from the preceding one, the genesis schedule Task 9b wrote (`mldsa44Gas` 59,000, `mldsa65Gas` 100,000, `mldsa87Gas`
-  135,000). It carries `fndsa512Gas` and `fndsa1024Gas` as their **first activation after genesis**, each equal to
-  Task 11a's checker output over the owner's two Falcon passes (written by `add-schedule.py --fndsa512 --fndsa1024`
-  from that table, FP-4); a Falcon key enters a
-  genesis schedule only when a reset is built. A checker refusal (a shortfall, a degenerate fit) goes to the owner with
-  the rows before any Falcon key is written (question 1). The installed file passes Task 9b's keep, no-rise and genesis
+  135,000). It carries the Falcon keys of **exactly the kinds Task 11a's price table holds**, over the owner's Falcon
+  passes (two or more), as their **first activation after genesis**, each equal to the table's figure (written by
+  `add-schedule.py --fndsa512` / `--fndsa1024` from that table, FP-4; spec revision 10, §5); a Falcon key enters a
+  genesis schedule only when a reset is built. A kind the checker withheld goes to the owner with its rows: its key
+  stays absent, its address outside the precompile set, and that degree stays on the Solidity path
+  ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)); activating one priced degree while the other is withheld follows
+  from the per-kind refusal and FP-4's keys, each checked on its own. A refusal of the whole input writes no table and
+  goes to the owner before any Falcon key is written (question 1). The installed file passes Task 9b's keep, no-rise and genesis
   checks. The provisional checks compare with the `0x0` schedule, which this task does not touch: they pass unchanged,
   and the four `engine-pqz-provisional-<set>.json` are not refreshed.
 
@@ -1906,9 +1925,10 @@ five pool scalar fields, revision 3); Create a run record; revision 1: the Falco
   preceding schedule's, op 7's `legs` and `auditorOn` included; and the raw JSON of `selftestGas`, `mldsa44Gas`,
   `mldsa65Gas` and `mldsa87Gas`, presence and value, equals the preceding schedule's (after Task 9b, revision 1:
   2,012,000, 59,000, 100,000 and 135,000, the genesis schedule's; before it 2,012,000, 49,000, 68,000 and no
-  `mldsa87Gas`; `Calibrate` emits all four, and its values are never the ones installed); `fndsa512Gas` and
-  `fndsa1024Gas` are present, equal to Task 11a's price table, and absent from the preceding schedule, and both Falcon
-  addresses are in the precompile set from the new schedule's activation and not before. No refusal
+  `mldsa87Gas`; `Calibrate` emits all four, and its values are never the ones installed); each Falcon key of a kind
+  the price table holds is present, equal to the table, and absent from the preceding schedule, its address in the
+  precompile set from the new schedule's activation and not before; a withheld kind's key is absent and its address
+  outside the precompile set (revision 10). No refusal
   is an accepted outcome. The existing test of the first schedule stays. The installed-file id diagnostics take the
   library's ids: `Engine_pqz_json_passes_the_id_check_or_is_refused_by_name` gives `CheckIds` the PQZL, the PQZH and
   both pool ids and requires it to pass; `check-provisional-ids.py` adds the design set's `PoolIdMds` and `PoolIdP2`
@@ -1916,8 +1936,8 @@ five pool scalar fields, revision 3); Create a run record; revision 1: the Falco
   fixture stays the unknown-id refusal.
 - [ ] **Step 3:** Install the schedule by `add-schedule.py`, the spec's append step (it copies the preceding schedule,
   sets the new timestamp and refuses any other difference): `--ops` the pool proof ops with their rows from the run's
-  calibration output, the five pool scalar fields from the same output, `--fndsa512 --fndsa1024` from Task 11a's price
-  table, nothing else (revision 3: the deep-copy route is gone). Read 2026-12-08: `--ops` carries the pool rows; the
+  calibration output, the five pool scalar fields from the same output, `--fndsa512` / `--fndsa1024` for exactly the
+  kinds Task 11a's price table holds, nothing else (revision 3: the deep-copy route is gone). Read 2026-12-08: `--ops` carries the pool rows; the
   script has no flag for the five pool scalar fields, so this task adds one that takes them from the calibration output
   as `--selftest` takes `selftestGas`, with its `--check` case (each field written as the output holds it). Then
   `run-tests.sh` at the four sets,
@@ -1986,9 +2006,11 @@ status line; `docs/superpowers/specs/README.md`'s Falcon row
 Revision 1's questions 1, 4 and 5 are controller calls 11 to 13; revision 9 of the spec settles the provisional check's
 source (Task 9b).
 
-1. **A Falcon checker refusal at Task 13.** If Task 11a's checker reports a shortfall (FP-10's slope or per-row check)
-   or the Falcon passes are not in the owner's run, does Task 13 install the pool schedule without the Falcon keys
-   (Falcon in a later schedule, after the owner's ruling), or wait?
+1. **A Falcon checker refusal at Task 13.** Spec revision 10 (owner 2026-12-09) settles a withheld kind: Task 13
+   installs exactly the Falcon kinds the price table holds, a withheld degree staying on the Solidity path. Open: if
+   Task 11a's checker refuses the whole input (fewer than two passes, different kinds, an unreadable file, a duplicate
+   or missing `pass` id) or the Falcon passes are not in the owner's run, does Task 13 install the pool schedule without
+   the Falcon keys (Falcon in a later schedule, after the owner's ruling), or wait?
 2. **ML-DSA in the owner's run.** Task 11a gives the calibration FP-13 (h)'s ML-DSA rows and checks. Does the owner's
    run time ML-DSA again (a price found too low goes to the owner, §0 item 5), or do the prices of 2026-11-15 stand
    with the tool merely fixed?
