@@ -318,6 +318,14 @@ without the owner's word.**
    every pool entry task), the files of `test/vectors/sdk_gas/` (every pool gas task), `script/DeployBase.sol` (PQZ
    L2 Tasks 2, 6, 7, 25, 27; Zether L2 Task 31), `script/modules/entries.json` and `script/modules/face_abi.json`
    (every pool entry task).
+9. **Part A resumed (owner 2026-12-09; gates per ARCH-POS-0043, one group A3–A9).** It supersedes the per-task gate
+   recipes above for Part A from A3 on. Per task: the task's test written first and seen red (the red line in the
+   commit), its own tests green, its mutants right after its code commit (the record committed), the build, the size
+   gate. Part A is one group ending at A9 (the last task that edits source): at the group's end every suite the change
+   reaches at the default set, every pin moved (old → new, in the commit), and the other three sets as
+   `script/pqz/at-set.sh others sensitive` and `others modules` (a non-PQZ change; a task that edits `src/pqz/` takes
+   AGENTS.md's PQZ row). No full CI run (the round's end, after Part B). A10 records the group-end gates (no round
+   gate, no merge).
 
 ---
 
