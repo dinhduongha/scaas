@@ -65,6 +65,21 @@ T24 = "test/zether/pool/PoolExclude.t.sol"
 USE24 = "        GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);\n"
 T25 = "test/governance/GovRouterZetherPool.t.sol"
 EXC25 = "        ZetherPoolLib.exclude(label, ref, siblings);\n"
+T26 = "test/zether/pool/PoolViews.t.sol"
+TSA = "test/governance/SelectorAudit.t.sol"
+SPB26 = (
+    "        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory spends, uint64 spendCount)\n    {\n"
+    "        if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);\n"
+)
+LBL26 = "            labels[i] = l.depositLabels[from + i];\n"
+UA26 = "sel == IZetherToken.mtxSetRollOverMode.selector;"
+AL26 = "    function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {\n"
+EX26 = "    function poolExclude(bytes32, bytes32, bytes32[32] calldata, bytes32) external {\n        _forward(_MO);\n    }\n\n"
+AUD26 = (
+    '  {\n   "sig": "poolExclude(bytes32,bytes32,bytes32[32],bytes32)",\n   "class": "BIT(5)",\n'
+    '   "error": "MissingRole(uint8,bytes32)"\n  },\n'
+)
+NZRA = "smartcontracts/evm/test/vectors/selector_audit/NormalZetherRegulatedToken.json"
 RST24 = "        (l.assocRoots[0], l.assocWindow) = (root, 1);\n        ++l.assocEpoch;\n"
 KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
 TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
@@ -598,6 +613,16 @@ TASKS = {
     "25": [
         ("ex-params-swapped", [(ZL, EXC25, EXC25.replace("(label, ref,", "(ref, label,"))], forge(T25, "test_relayedVectorDigestAndDecode|test_relayedFreshOpLandsOnRealToken"), "test_relayedFreshOpLandsOnRealToken"),
         ("ex-holder-check-only", [(ZL, USE24, "        _holderOnChain(GovernanceBits.FREEZE, chainUid_);\n")], forge(T25, "test_relayedAuthoritySet"), "test_relayedAuthoritySet"),
+    ],
+    # Task 26: the ordered pages, the relay table and the ABI (ZAP-0066, ZAP-0084); the plan's `abi-exclude-on-plain-face`
+    # is the generated face's stub (a JSON row alone changes no bytecode until the generator runs; controller call 29)
+    "26": [
+        ("vw-page-skips-excluded", [(PLIB, LBL26, "            labels[i] = l.deposits[l.depositLabels[from + i]].excluded ? bytes32(0) : l.depositLabels[from + i];\n")], forge(T26, "test_pagesInOrder"), "test_pagesInOrder"),
+        ("vw-spends-without-credit", [(PLIB, "            spends[i].credit = poolCredit(nf);\n", "")], forge(T26, "test_recoveryNeedsNoKeyedRead"), "test_recoveryNeedsNoKeyedRead"),
+        ("vw-page-clamped", [(PLIB, SPB26, SPB26.replace("revert IOpenFactory.PageTooLarge(n);", "n = uint32(MAX_PAGE);"))], forge(T26, "test_pageBound"), "test_pageBound"),
+        ("sel-pool-entry-on-mtx-list", [(ZL, UA26, UA26.replace(";", " || sel == IZetherPool.mtxPoolWithdraw.selector;"))], forge(T26, "test_noPoolSelectorOnAllowLists"), "test_noPoolSelectorOnAllowLists"),
+        ("abi-exclude-on-plain-face", [(NZ, AL26, EX26 + AL26)], forge(T26, "test_plainFaces_haveNoPoolExclude|test_everyEntryDeclaredOnItsKinds"), "test_plainFaces_haveNoPoolExclude"),
+        ("sel-audit-row-dropped", [(NZRA, AUD26, "")], forge(TSA, "test_zetherPoolRowsAsZap0084|test_everySelectorIsClassified"), "test_zetherPoolRowsAsZap0084"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [
