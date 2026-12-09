@@ -14,7 +14,8 @@ AS = "pqz-core/nethermind/chain/add-schedule.py"
 GEN = "pqz-core/ffi/src/bin/fndsa-vectors.rs"
 RUN = "pqz-core/fuzz/run.sh"
 CV = "smartcontracts/vectors/fndsa/check.py"
-T = "python3 -I pqz-core/nethermind/test_pq_price.py"
+# -B: two mutants of the same size written in the same second would otherwise import the first one's stale .pyc
+T = "python3 -I -B pqz-core/nethermind/test_pq_price.py"
 PRICE = "FnDsa_price_at_0_32_33"
 # R-ffi --test fndsa_vectors at the design set (the generator run into a temp directory: a generator mutant reaches it)
 TV = (
