@@ -1,8 +1,8 @@
 # Spec: Falcon (`fndsa512`, `fndsa1024`) on the EVM, precompile or Solidity
 
-2026-12-08. Status: **SPECIFIED**, nothing built. Everything cryptographic is **UNAUDITED**. Revisions 1 to 6 were
-written by Opus (§0 item 3, the owner's exception to [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec);
-revisions 7 to 9 are written by Fable, as ARCH-POS-0036 states. The revisions, all of the same day, apply the Codex
+2026-12-08, revision 10 of 2026-12-09. Status: **SPECIFIED**. Everything cryptographic is **UNAUDITED**. Revisions
+1 to 6 were written by Opus (§0 item 3, the owner's exception to [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec);
+revisions 7 to 10 are written by Fable, as ARCH-POS-0036 states. The revisions, all of the same day, apply the Codex
 review rounds 1 to 7 (round 5 in two parts), two Fable rounds and, from revision 8, the owner's ruling on the deploy
 direction (§0 item 7). Revision 9 is final: the owner closed the review after round 7 (2026-12-08); it is not
 reviewed again. §7 names each round's reviewer; the findings are verified under
@@ -17,7 +17,14 @@ model is the ML-DSA spec [2026-11-15-mldsa-precompile-cache.md](2026-11-15-mldsa
 rules of [CTR-UA-0069](../../contracts/accounts.md#CTR-UA-0069): the same two-path rule, the same probe, the same output
 rule, the same start-up checks. Falcon is simpler: its Solidity verify already fits every EVM chain, so there is no cache.
 
-## 0. Owner rulings this spec implements (2026-12-08)
+**Revision 10 (2026-12-09, owner ruling, §0 item 8).** The Falcon precompile's charge per message word is its own
+measured constant, 64, in place of the ML-DSA formula's 6 (FP-2), and FP-10's slope check is one fit over the rows of
+every pass, with the limit 64. Changed: §0 item 8, FP-2, FP-10, FP-13 (h), §3, §4, §5, §6 item 5 and §7. Not changed:
+the on/off of the precompile (on a chain the optional schedule keys with the keep rule, FP-4; at deploy the
+`FNDSA_PRECOMPILE` flag, FP-9) and every ML-DSA price and formula. The change is SPECIFIED: the round's code is built
+against revision 9, and its plugin shell and price checker still carry 6 per word (§5). Revision 10 is not reviewed.
+
+## 0. Owner rulings this spec implements (2026-12-08; item 8 2026-12-09)
 
 1. The PQZ Nethermind plugin gains a Falcon verify precompile **in this round**, at the Merkle hash plan's Task 9
    ([2026-12-08-pqz-merkle-hash.md](../plans/2026-12-08-pqz-merkle-hash.md)). It does not wait for FIPS 206.
@@ -56,6 +63,23 @@ rule, the same start-up checks. Falcon is simpler: its Solidity verify already f
      three ML-DSA kinds and `FNDSA_PRECOMPILE` for the two Falcon kinds, each read once in `DeployBase`, each `on|off`,
      default `on`. A deploy-set label maps to a value of both, and the set check reads both. Reason: the split costs
      nothing and keeps the built flag: no rename of `MLDSA_PRECOMPILE` and its readers, no old name silently ignored.
+8. **Falcon's charge per message word is 64 gas, a measured figure, not the ML-DSA formula's 6** (owner 2026-12-09;
+   FP-2, FP-10). It is a constant of the precompile, the same for both degrees, and not a schedule key.
+   - Evidence: the 16 PQ verify passes of 2026-12-09 (`pqz-core/nethermind/runs/2026-12-09-t30-calib.md` §7 and §11,
+     and the `-pq.json` pass files beside it). The least-squares slope of gas over message words on the rows of at
+     least 1 KiB (1,024, 2,048 and 4,096 B), all passes in one fit (n = 48 per kind and class), on the unrounded
+     figure `6000 · p99 / t_ecMul`: `fndsa512` 50.2 (valid) and 40.2 (late refusal), `fndsa1024` 56.1 and 38.6; on
+     each length's median 41.8, 43.5, 46.0 and 39.8; on the rows' gas rounded to 1,000, as the checker reads it, 51.2,
+     41.3, 56.4 and 37.7. The rounding is not the cause of the earlier refusals. A single pass does not measure it:
+     the 64 single-pass slopes run from −9 to 92, with two outliers of 172 and 216.
+   - Cause: HashToPoint absorbs `salt ‖ msg` with SHAKE256, about 40 to 56 gas per 32-byte word at the calibration's
+     scale (6,000 gas per `t_ecMul` of about 0.016 ms).
+   - Effect: at 6 per word a long message is underpriced, which is a denial-of-service lever (4,096 words add 24,576
+     gas to the charge, against about 200,000 by the measured slope); at 64 a 32-byte message pays 58 gas more.
+   - Why now: no chain has activated a Falcon key (the keys enter after the calibration, FP-4, FP-10). After an
+     activation a higher charge per word would be a price rise (item 5).
+   - Not changed: the on/off of the precompile, which stays the optional schedule keys with the keep rule on a chain
+     (FP-4) and the `FNDSA_PRECOMPILE` flag at deploy (FP-9); and ML-DSA, whose formula keeps 6 per word (§6 item 5).
 
 Not ruled, recorded as the controller's calls (the owner may override each): no SLH-DSA precompile (its Solidity verify
 is 0.79 M, hash-only, already on the SHA-256 precompile `0x02`); the layout of FP-2, not EIP-8052's (§6 item 1); the
@@ -91,8 +115,10 @@ kind ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
   `c = HashToPoint(salt ‖ msg)` by SHAKE256 with the `t < 61445` rejection; accept iff `‖s1‖² + ‖s2‖² ≤ ⌊β²⌋` (34,034,726 /
   70,265,242), with `≤` as the reference `l2bound` and `FnDsa.sol`. Where the precompile and `FnDsa.sol` could differ, the
   Solidity verifier is the reference; FP-7's rows and controls are the check.
-- Gas: the schedule's `fndsa512Gas` / `fndsa1024Gas` + 6 · ⌈max(0, L − PK − SIG) / 32⌉ (the ML-DSA formula, `MlDsa.Gas`).
-  The charge must cover every measured row at its own length (FP-10); if it does not, the figures go to the owner before
+- Gas: the schedule's `fndsa512Gas` / `fndsa1024Gas` + 64 · ⌈max(0, L − PK − SIG) / 32⌉. This is Falcon's own formula
+  (§0 item 8): the 64 per message word is a measured constant of the precompile, the same for both degrees, never a
+  schedule key, and for an activated key it never rises (§0 item 5). ML-DSA's `MlDsa.Gas` keeps its 6. A registry call
+  carries the 32-byte `ua_msg`, one word. The charge must cover every measured row at its own length (FP-10); if it does not, the figures go to the owner before
   any schedule carries a price.
 
 **FP-3 (the implementation).** The verdict is computed in Rust, in the plugin's native library `libpqz_ffi.so` (the one
@@ -317,18 +343,22 @@ codegen): `MLDSA_PRECOMPILE`, as built, for the three ML-DSA kinds and `FNDSA_PR
   `fndsa_precompile`).
 
 **FP-10 (prices and caps).** The two prices come from the calibration (the L0/L1 plan's Task 30, the owner's grant of
-2026-12-08 to run it), with the method the ML-DSA prices used (p99 against the `t_ecMul` reference, two passes), extended:
+2026-12-08 to run it), with the method the ML-DSA prices used (p99 against the `t_ecMul` reference), extended, over
+two or more passes. The checker is given every pass of the calibration, never a selection, and refuses fewer than two:
 - the rows timed are FP-7's timed rows, by id; every timed call checks the exact expected word (1 or 0), not only that the
   call succeeded;
-- in each pass, every row's p99 (as gas against the reference) is compared with FP-2's charge at that row's exact length,
-  `base + 6 · ⌈msg / 32⌉`: the base price is the smallest base that covers every row of both passes;
-- separately, the marginal cost: per degree and per row class (valid, late refusal), the least-squares slope of p99 gas
-  over message words, on the rows of at least 1 KiB, must not exceed 6 per word (the interface accepts messages longer
-  than the corpus). A larger slope is a shortfall, reported to the owner with the rows before any price is written; the
-  checker's test feeds it a synthetic timing set that passes the base calculation and must fail the slope check. Each
-  fitted class (degree or level, row class, pass) holds rows at two or more distinct qualifying word counts; a missing,
+- every row's p99 of every pass (as gas against the reference) is compared with FP-2's charge at that row's exact
+  length, `base + 64 · ⌈msg / 32⌉`: the base price is the smallest base that covers every row of every pass, the
+  maximum of `gas − 64 · words` over them, rounded up;
+- separately, the marginal cost: per degree and per row class (valid, late refusal), one least-squares slope of p99 gas
+  over message words, fitted on the rows of at least 1 KiB of all passes together, must not exceed 64 per word (the
+  interface accepts messages longer than the corpus). The fit is over all passes because one pass's slope is noise
+  (§0 item 8). A larger slope is a shortfall, reported to the owner with the rows before any price is written. The
+  checker's tests feed it a synthetic timing set that passes the base calculation and must fail the slope check, and
+  a set where one pass alone fits above 64 while the fit over all passes does not, which must give a price. Each
+  fitted class (degree or level, row class) holds rows at two or more distinct qualifying word counts; a missing,
   degenerate or non-finite fit refuses before any price is written (test: repeated lengths only ⇒ refused);
-- the two Falcon passes have their own output files (a pass id in the name, never overwritten on the same day); the price
+- each Falcon pass has its own output file (a pass id in the name, never overwritten on the same day); the price
   per kind is written into every set's schedule;
 - a calibration pass, with or without arguments, writes only its run directory. `chain/engine-pqz.json` changes only
   through the reset step or the append step (`add-schedule.py`); `calibrate.sh`'s copy of a pass's one-schedule output
@@ -386,7 +416,8 @@ binding of a handed-in verifier, the script cap check) leaves the build (§5). T
 - (h) the calibration: the ML-DSA timed rows are wire rows with their exact expected words **for the empty context the
   precompile uses** (the external vectors' validity flags hold for their own non-empty contexts and are not reused); per
   level a genuine positive and a late refusal; every timed call checks the word; an all-zero backend fails the
-  calibration before any schedule is produced; FP-10's per-row and slope checks apply.
+  calibration before any schedule is produced; FP-10's per-row and slope checks apply, with ML-DSA's own 6 per word
+  in the charge and as the slope's limit (not changed by revision 10; §6 item 5).
 
 **FP-16 (ML-DSA, the Draft candidates and the verify-only carry: refused this round; owner 2026-12-08, §0 items 6 and 7
 (d)).** Two built paths of CTR-UA-0069 and CTR-UA-0064 that no chain uses today (no profile sets
@@ -473,7 +504,9 @@ in the same commit.
   the node (exit 120 or the watchdog's status, FP-5) instead of returning a word another node might not return.
 - **Denial of service.** An invalid input can do the full work (falcon-rs absorbs the message before decoding the
   signature body, and a well-encoded signature over another message reaches the norm check), so the charge must cover
-  every measured row, valid or not, at its own length (FP-10). No input can panic the library (FP-8).
+  every measured row, valid or not, at its own length (FP-10). The message's SHAKE256 absorb measured 38.6 to 56.1 gas
+  per word, which FP-2's 64 covers; a charge of 6 left a long message underpriced (§0 item 8). No input can panic the
+  library (FP-8).
 - **No secrets.** Verification reads public data only; no constant-time requirement; [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)
   does not apply (nothing is decrypted).
 - **Code provenance and build.** falcon-rs 0.3.1 was read by Fable on 2026-11-26 (`docs/audit/audited/vendor-falcon-rs.md`;
@@ -491,7 +524,8 @@ in the same commit.
   header check and a skipped length check (killed by the call count), an error code mapped to a verdict, the per-set
   length table swapped.
 - C# (`Nethermind.Pqz.Test`): the 32-byte output on every `wire` row; a short input ⇒ 0; the price at 0, 32 and 33
-  message bytes; a schedule before a key's activation ⇒ address absent and `ulong.MaxValue`; a non-positive key ⇒ start-up
+  message bytes, for each degree the key's value, that + 64 and that + 128 (FP-2), with the ML-DSA prices at the same
+  lengths unchanged (+ 0, 6 and 12); a schedule before a key's activation ⇒ address absent and `ulong.MaxValue`; a non-positive key ⇒ start-up
   refusal; a later schedule dropping an activated optional key (`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`) ⇒
   `PQ_KEY_DROPPED`, one without `mldsa44Gas` or `mldsa65Gas` ⇒ the required-field failure at deserialization, and one
   raising an activated price ⇒ `PQ_PRICE_RAISED` for each of the five keys, each key independently, across a timestamp
@@ -499,7 +533,8 @@ in the same commit.
   the three ML-DSA changes (FP-4); a wrong library pin ⇒ `PQZ-REFUSE` with zero Falcon calls; an always-zero backend
   for either degree ⇒ `PQZ-REFUSE`; an illegal export status injected at the managed seam ⇒ `PQZ-REFUSE` at start-up and
   `NodeFault` with no word at run time; the fault status ⇒ `NodeFault`. Mutants: the zero word on fault, the zero word on
-  an illegal status, the per-word term dropped, the KAT before the pin, the keep check skipped.
+  an illegal status, the per-word term dropped, Falcon's 64 per word replaced by ML-DSA's 6, the KAT before the pin,
+  the keep check skipped.
 - forge: the `wire` adapter on every `wire` row (short frames ⇒ 0 without slicing) and the predicate controls;
   `FndsaVerifier` on every `ua` and `typed` row with a test precompile at the candidate address (a test contract with
   FP-2's interface over `Falcon.verify`): the probe passes and fails as specified, a wrong probe length ⇒ the constructor reverts, the
@@ -511,7 +546,12 @@ in the same commit.
   allocation at each Falcon address, each independently, with a first Falcon activation after genesis; the plugin
   refuses such a chain spec at start-up; `add-schedule.py` refuses a dropped key and a raised price; the provisional
   generator and its check with each optional key present and absent (FP-4); a calibration pass leaves a two-schedule
-  `chain/engine-pqz.json` byte-identical (FP-10). A check compares the SCaaS testnet profile's listed addresses and
+  `chain/engine-pqz.json` byte-identical (FP-10). The price checker (FP-10): the base over every pass, with the
+  costliest row in a third pass; a slope over all passes above the limit ⇒ refused with the rows and no price; one
+  pass alone above 64 under a passing fit over all passes ⇒ a price; a Falcon slope between 6 and 64 ⇒ a price, the
+  same slope on an ML-DSA level ⇒ refused; one pass ⇒ refused; passes holding different kinds or missing a class ⇒
+  refused. Mutants: the slope check skipped, the fit per pass, the base over the first two passes only, 6 for a
+  Falcon kind, 64 for an ML-DSA level. A check compares the SCaaS testnet profile's listed addresses and
   first activation timestamps with its chain spec's schedules (an absent key included), so the sender and `DeployBase`
   cannot agree on a stale timestamp.
 - Deploy, `DeployBase` (the five kinds; the harness with a test precompile and its test profile): the wrapper present
@@ -566,6 +606,17 @@ the Merkle plan, before its Task 8, gains the Falcon and FP-13 tasks of this sec
 schedule's ML-DSA prices and its Task 13's new schedule gains the Falcon keys, both as FP-4 "Where the calibrated
 prices enter" says; this directory's README (the row under L1 verification).
 
+**Revision 10's code changes** (§0 item 8), as required properties; §4 names their tests and mutants:
+- `pqz-core/nethermind/Nethermind.Pqz/FnDsaPrecompile.cs`: both degrees' data gas is FP-2's formula with Falcon's own
+  constant. Today both call `MlDsa.Gas`, whose 6 stays ML-DSA's. Tests in `Nethermind.Pqz.Test/FnDsaTests.cs`.
+- `pqz-core/nethermind/pq_price.py`: the per-word figure is the kind's own (64 for a Falcon degree, 6 for an ML-DSA
+  level) in the base and as the slope's limit; one fit per kind and class over all passes; any number of passes from
+  two. Tests in `test_pq_price.py`. Its callers and usage text follow (`calibrate.sh`, the plugin README).
+- Text: the plugin README's two Falcon rows; the Merkle hash plan's Task 9 formula and Task 11a checker steps.
+- No contract or deploy change: no Solidity file carries the per-word charge, and FP-6's `probeGas` and the caps
+  come from the registry cap, not from the price. The native library and its pin do not change; the plugin assembly
+  does, so the runs on a real node use an image built after it.
+
 ## 6. Open, for the owner
 
 1. **EIP-8052.** Not followed. It is a draft (2025-10-17), Falcon-512 only, split into a hash-to-point call (input
@@ -580,8 +631,16 @@ prices enter" says; this directory's README (the row under L1 verification).
 4. **Own addresses, not an op of the `PQZ` precompile.** Falcon could be a new op (16) of `0x…5caa0f01`; FP-2 gives it
    its own addresses instead: Falcon does not depend on the PQZ parameter set, and the ML-DSA precompiles and the EIPs
    place one verify per address. No EVM opcode is added either way.
+5. **ML-DSA's 6 per message word** (not changed by revision 10). The ML-DSA precompiles also absorb the message with
+   SHAKE256 and charge `MlDsa.Gas`'s 6 per word, and their keys are active from genesis, so a higher charge would be a
+   price rise (§0 item 5). The passes of 2026-12-09 do not settle their slope: up to 4 KiB it is inside the noise of
+   the p99. The fits over all 16 passes (rows of at least 1 KiB, unrounded) are, valid and late refusal: `mldsa44`
+   2.2 and −15.7, `mldsa65` −47.9 and 104.2, `mldsa87` 88.0 and 124.3 gas per word. Under FP-10's check with the limit
+   6, three of these six fits are shortfalls, and the checker then writes no price, Falcon's included, from passes
+   that hold ML-DSA rows. Open: whether ML-DSA keeps 6 (a measurement with longer messages would settle the slope),
+   and how the Falcon prices are written while that is open.
 
-## 7. Revisions after the Codex reviews (2026-12-08)
+## 7. Revisions (2026-12-08; revision 10 2026-12-09)
 
 Reports and verifications are outside the repository (the review directory of 2026-12-08 12:52); every P1 and P2 was
 verified before its fix (ARCH-POS-0037), by the verifier each round's entry below records: a fresh Codex session for
@@ -715,3 +774,12 @@ FP-9, §4); the book's software path is
 `cache` for ML-DSA and `solidity` for Falcon (X-24 → FP-9, §4); the second Python caller of the constructor in §5's
 list (X-25); a label fixes both flags and the set check reads both (X-26's residue → FP-11); the cap property's
 metered test backend (C-27 → FP-6); a read failure is not `PQ_PROBE_FAILED` (P-20 → FP-9). No rule id is added.
+
+**Revision 10, the charge per message word (owner 2026-12-09, §0 item 8).** Written by Fable, after the calibration
+of 2026-12-09, whose checker refused on the slope each time it ran. No review round: revision 9 closed the
+rounds, and this revision is not reviewed. Changed: FP-2 charges 64 per message word, Falcon's own constant, where
+revisions 1 to 9 took the ML-DSA formula's 6; FP-10's base is over every pass with 64 per word, and its slope check
+is one fit per degree and class over all passes with the limit 64, where revision 9 fitted each pass against 6;
+FP-13 (h) keeps 6 for ML-DSA; §3's denial-of-service entry, §4's price and checker tests and mutants and §5's files
+follow; §6 item 5 records ML-DSA's per-word charge as open. This overrides round 4's rejection of P-3 for Falcon: the
+measurement settled its per-word cost. No rule id is added.
