@@ -88,6 +88,7 @@ interface INormalZetherTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolLabelExcluded(bytes32 indexed label, bytes32 ref);
     event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
     event PoolWithdrawn(
         bytes32 indexed nullifier,
@@ -147,6 +148,7 @@ interface INormalZetherTokenAbi {
     error AmountOutOfRange(uint256 amount, uint256 max);
     error AspRootForbidden();
     error AspSeq();
+    error AssociationPathStale();
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
@@ -207,6 +209,7 @@ interface INormalZetherTokenAbi {
     error GrantWindowInUse(uint8 bit, bytes32 holder);
     error GrantWordRefused(uint8 bit, uint8 field);
     error InvalidShortString();
+    error LabelExcluded();
     error LabelTaken();
     error LabelUnknown();
     error LeafUnknown();
@@ -930,6 +933,14 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     }
 
     function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposits(uint32, uint32)
+        external
+        view
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
         _forwardView(_MO);
     }
 

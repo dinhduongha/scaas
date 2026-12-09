@@ -383,8 +383,9 @@ contract LinkClosureTest is Test {
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
     /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
     /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `ZetherLib` (exactly 1, -> `ZetherPoolLib.init`, zether-pool L2
-    /// Task 14: 0 -> 1) and in `ZetherPoolLib` (exactly 4, -> `PoseidonBls.hash2`, external: the public deposit's leaf and
-    /// the association leaf, reached since zether-pool L2 Task 17: 0 -> 4).
+    /// Task 14: 0 -> 1) and in `ZetherPoolLib` (exactly 7, -> `PoseidonBls.hash2` and `PoseidonBls.rootOf`, external: the
+    /// public deposit's leaf and the association leaf, reached since zether-pool L2 Task 17: 0 -> 4; `poolExclude`'s
+    /// `_assocZero`, its leaf's `hash2` and the two `rootOf` of the old and the zeroed path, Task 24: 4 -> 7).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -399,7 +400,7 @@ contract LinkClosureTest is Test {
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
-                ? 4
+                ? 7
                 : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
                     || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
                     ? 2

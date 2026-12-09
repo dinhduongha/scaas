@@ -296,6 +296,11 @@
    "error": ""
   },
   {
+   "sig": "poolExclude(bytes32,bytes32,bytes32[32],bytes32)",
+   "class": "BIT(5)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
    "sig": "recordOrder(bytes32,bytes32,bytes32,bytes32,uint256,uint64,bytes32)",
    "class": "BIT(10)",
    "error": "MissingRole(uint8,bytes32)"

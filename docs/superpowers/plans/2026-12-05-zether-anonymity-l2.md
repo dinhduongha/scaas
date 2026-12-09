@@ -350,7 +350,7 @@ release checks over the whole.
 24. **`ZetherPoolLib` over its library T-1 line (35,694 B) from Task 21 on** (owner 2026-12-09): no split until the last
     source task (26); the split is decided then, before the batch after Task 27; the size gate's `ZetherPoolLib` error
     is known until then. Its baseline row stays unmoved so the gate keeps showing it; any other contract crossing its
-    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B.
+    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B; Task 24: 44,409 → 46,620 B.
 25. **The hidden withdraw's rows and mutants** (2026-12-09, Task 22; controller call, the owner may override):
     `PoolHiddenFixture.t.sol` (`HIDDEN_FIXTURE=1`) writes `hidden-fixture.json` over `PoolWithdrawBase`'s scenario and
     four kind-2 tokens (H0 `FULL` / `BUNDLE`, H1 `NONE` / `COMPACT`, H2 `OPTIONAL` / `BUNDLE`, H3 `OPTIONAL` /
@@ -383,6 +383,23 @@ release checks over the whole.
     `asp-unwritten-known` scans all 30 slots whatever `aspSeq`. `ZetherPoolAspRoot` joins the typed tables
     (`typed_ops.json`, clientkeys, ua-rs, zether-prover, scaas-sdk `PLANNED`, node `TYPED`, `selector_audit` `SIGNED`)
     as Tasks 17, 18 and 20 did.
+27. **The exclusion's entry, rows and mutants** (2026-12-09, Task 24; controller call, the owner may override): the
+    token's body runs `freeze`'s pair (`GovernanceUse.use(FREEZE, _holderOnChain(FREEZE, chainUid_), 0)`), then one
+    library call `ZetherPoolLib.exclude` makes the rest of ZAP-0025's checks in its order (`PoolDisabled`,
+    `PoolFieldForMode`, `RefRequired`, `LabelUnknown`, `LabelExcluded`, `AssociationPathStale` in `_assocZero`) and its
+    effects; `PAUSE` is not checked (ZAP-0045). `poolExclude` carries `freeze`'s guard (`nonReentrant`) and its
+    `selector_audit` row `BIT(5)` / `MissingRole` on kinds 10 and 11. `poolAssocRoots()` returns the ring, the window
+    count (roots pushed since the last restart: the current root is slot `(window − 1) mod 30`) and `assocEpoch`.
+    `poolDeposits(from, n)` returns two arrays, the labels and their `ZetherPoolDepositRecord`s, a page past the end
+    short or empty. `LabelExcluded()` takes no arguments. `PoolExcludeFixture.t.sol` (`EXCLUDE_FIXTURE=1`) writes
+    `exclude-fixture.json` and `exclude-ragequit-fixture.json` over `PoolWithdrawBase`'s scenario and two kind-10
+    tokens (`CHAIN_DERIVED`, ragequit on): X with `FREEZE` and three public deposits (`ρ = 0xC0 … 0xC2`), Y without
+    `FREEZE`, `RECORD` and `FORCE` (the regulated config check couples them) and one deposit (`ρ = 0xD0`);
+    `zether-pool-vectors excludes` proves two withdraw rows under key 6 into `exclude-entries.json` (note 0 under the
+    three-label root, note 1 under the root with label 0 at leaf 0: a fixture `aspLabels` entry `null` is leaf 0) and
+    `exclude-ragequits` one ragequit row under key 17 (note 0) into `exclude-ragequit-entries.json` (`excludes --check`,
+    `exclude-ragequits --check` in CI). A limited holder of bit 5 is a contract (`RoleNotContract` on a regulated
+    bit). The plan's `ex-debit-kept-on-revert` is not expressible in the EVM and is recorded, not counted.
 
 ---
 
@@ -1157,7 +1174,9 @@ both withdraws under `NAMED_ASP`; event `PoolAspRoot`; errors `PoolFieldForMode`
 the faces under `src/regulated/*Zether*` and their modules `NormalZetherRegulatedTokenO` and
 `WrappedZetherRegulatedTokenO`; no `poolExclude` or `poolAssocRoots` row for kinds 2 / 3, so `NormalZetherTokenO`
 and `WrappedZetherTokenO` hold neither, which `test_g_poolEntriesRunInO`'s table pins; `poolDeposits` for the
-four kinds); Test `test/zether/pool/PoolExclude.t.sol`
+four kinds), `ZetherLayer.sol`, the faces (`add_zether_pool.py`, `gen_faces.py`); Test
+`test/zether/pool/PoolExclude.t.sol`, `harness/PoolExcludeFixture.t.sol`; vectors `exclude-fixture.json`,
+`exclude-entries.json`, `exclude-ragequit-fixture.json`, `exclude-ragequit-entries.json` (controller call 27)
 
 **Interfaces:** Consumes (L0): the association-path proof rows and Task 4's `_assocInsert` / `_assocZero`. Produces:
 `poolExclude(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_)`; `poolAssocRoots()` with

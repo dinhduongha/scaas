@@ -8,6 +8,7 @@ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {IFactoryToken, ENV_ZETHER_POOL, pqzPoolFirstSet, zetherPoolFirstSet} from "../../factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../factory/IOpenFactory.sol";
 import {IAdmin} from "../../governance/IAdmin.sol";
+import {IRegulatedToken} from "../../regulated/IRegulatedToken.sol";
 import {TokenStore} from "../../metatx/TokenStore.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
@@ -265,6 +266,48 @@ library ZetherPoolLib {
     function poolRoots() public view returns (bytes32[30] memory roots, uint64 rootCount) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         return (l.roots, l.rootCount);
+    }
+
+    /// ZAP-0025 (§5.6): after the token's authority pair, in order: the pool on (`PoolDisabled`), `CHAIN_DERIVED`
+    /// (`PoolFieldForMode`), `ref ≠ 0` (`RefRequired`), the label known (`LabelUnknown`), not excluded (`LabelExcluded`),
+    /// `siblings` its association leaf's current path (`AssociationPathStale`); then the leaf at its `depositIndex` set
+    /// to 0 (`_assocZero`: the frontier, the window restarted), `excluded`, `PoolLabelExcluded`. The label stays in
+    /// `depositLabels`.
+    function exclude(bytes32 label, bytes32 ref, bytes32[32] calldata siblings) public {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        if (!l.poolOn) revert IZetherPool.PoolDisabled();
+        if (l.associationMode != CHAIN_DERIVED) revert IZetherPool.PoolFieldForMode();
+        if (ref == 0) revert IRegulatedToken.RefRequired();
+        ZetherPoolStore.Deposit storage d = l.deposits[label];
+        if (d.source == 0) revert IZetherPool.LabelUnknown();
+        if (d.excluded) revert IZetherPool.LabelExcluded();
+        _assocZero(d.depositIndex, label, siblings);
+        d.excluded = true;
+        emit IZetherPool.PoolLabelExcluded(label, ref);
+    }
+
+    /// ZAP-0012: the association window and the number of restarts.
+    function poolAssocRoots() public view returns (bytes32[30] memory roots, uint32 window, uint32 assocEpoch) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        return (l.assocRoots, l.assocWindow, l.assocEpoch);
+    }
+
+    /// ZAP-0012, ZAP-0066: the labels at positions `from` .. `from + n` (n ≤ 100, else `PageTooLarge`) and their records; a
+    /// page past the end is short or empty.
+    function poolDeposits(uint32 from, uint32 n)
+        public
+        view
+        returns (bytes32[] memory labels, ZetherPoolTypes.ZetherPoolDepositRecord[] memory records)
+    {
+        if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        uint256 count = l.depositLabels.length;
+        uint256 m = from >= count ? 0 : count - from < n ? count - from : n;
+        (labels, records) = (new bytes32[](m), new ZetherPoolTypes.ZetherPoolDepositRecord[](m));
+        for (uint256 i; i < m; ++i) {
+            labels[i] = l.depositLabels[from + i];
+            records[i] = poolDeposit(labels[i]);
+        }
     }
 
     /// ZAP-0012: the ring of the ASP's last 30 roots and the number posted.

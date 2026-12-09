@@ -164,6 +164,25 @@ interface IZetherPool {
         IUARegistry.UASig calldata auth
     ) external;
 
+    /// ZAP-0025: the label is excluded already (an exclusion is permanent).
+    error LabelExcluded();
+    /// ZAP-0025: `label`'s association leaf set to 0 by a holder of bit 5 `FREEZE`, `ref` its reference.
+    event PoolLabelExcluded(bytes32 indexed label, bytes32 ref);
+
+    /// ZAP-0025 (§5.6, `CHAIN_DERIVED`, kinds 10 / 11): `freeze`'s authority (bit 5 through `_holderOnChain` and
+    /// `GovernanceUse.use`), then the pool on, `CHAIN_DERIVED`, `ref ≠ 0`, the label known and not excluded, `siblings` its
+    /// association leaf's current path; the leaf set to 0, the window restarted (`assocEpoch + 1`). Open under `PAUSE`.
+    function poolExclude(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_) external;
+    /// ZAP-0012, ZAP-0066 (`CHAIN_DERIVED`, kinds 10 / 11): the association window (`window` roots pushed since the last
+    /// restart, the first at slot 0, slot `k mod 30` the `(k+1)`-th) and `assocEpoch`, the number of restarts.
+    function poolAssocRoots() external view returns (bytes32[30] memory roots, uint32 window, uint32 assocEpoch);
+    /// ZAP-0012, ZAP-0066: the deposits at positions `from` .. `from + n` (n ≤ 100, else `PageTooLarge`): each label of
+    /// `depositLabels` and its record, `excluded` included (a reader's association leaf is 0 there).
+    function poolDeposits(uint32 from, uint32 n)
+        external
+        view
+        returns (bytes32[] memory labels, ZetherPoolTypes.ZetherPoolDepositRecord[] memory records);
+
     /// ZAP-0026: a pool field of another association mode (`mtxPoolSetAspRoot` off `NAMED_ASP`).
     error PoolFieldForMode();
     /// ZAP-0026: `seq` is not `aspSeq + 1`.

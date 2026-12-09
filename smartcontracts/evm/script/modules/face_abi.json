@@ -10791,6 +10791,11 @@
     },
     {
      "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -11418,6 +11423,11 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
      "type": "error"
     },
     {
@@ -13444,6 +13454,25 @@
        "type": "bytes32"
       },
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
        "indexed": true,
        "internalType": "bytes32",
        "name": "depositor",
@@ -14205,6 +14234,11 @@
     },
     {
      "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -14761,6 +14795,11 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
      "type": "error"
     },
     {
@@ -16337,6 +16376,25 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
      "type": "event"
     },
     {
@@ -30474,6 +30532,11 @@
     },
     {
      "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -31181,6 +31244,11 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
      "type": "error"
     },
     {
@@ -33509,6 +33577,25 @@
        "type": "bytes32"
       },
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
        "indexed": true,
        "internalType": "bytes32",
        "name": "depositor",
@@ -34560,6 +34647,11 @@
     },
     {
      "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -35196,6 +35288,11 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
      "type": "error"
     },
     {
@@ -37074,6 +37171,25 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
      "type": "event"
     },
     {

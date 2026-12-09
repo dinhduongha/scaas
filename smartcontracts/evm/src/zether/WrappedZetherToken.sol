@@ -89,6 +89,7 @@ interface IWrappedZetherTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolLabelExcluded(bytes32 indexed label, bytes32 ref);
     event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
     event PoolWithdrawn(
         bytes32 indexed nullifier,
@@ -180,6 +181,7 @@ interface IWrappedZetherTokenAbi {
     error AspRootForbidden();
     error AspSeq();
     error AssociateFailed(int64 responseCode);
+    error AssociationPathStale();
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
@@ -246,6 +248,7 @@ interface IWrappedZetherTokenAbi {
     error InsufficientBalance(uint256 balance, uint256 needed);
     error InsufficientReserve(address u, uint256 out, uint256 reserve);
     error InvalidShortString();
+    error LabelExcluded();
     error LabelTaken();
     error LabelUnknown();
     error LeafUnknown();
@@ -1153,6 +1156,14 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     }
 
     function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposits(uint32, uint32)
+        external
+        view
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
         _forwardView(_MO);
     }
 

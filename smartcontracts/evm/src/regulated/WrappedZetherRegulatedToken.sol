@@ -113,6 +113,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     event PoolDeposited(
         bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
     );
+    event PoolLabelExcluded(bytes32 indexed label, bytes32 ref);
     event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
     event PoolWithdrawn(
         bytes32 indexed nullifier,
@@ -211,6 +212,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error AspRootForbidden();
     error AspSeq();
     error AssociateFailed(int64 responseCode);
+    error AssociationPathStale();
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
@@ -283,6 +285,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error InsufficientBalance(uint256 balance, uint256 needed);
     error InsufficientReserve(address u, uint256 out, uint256 reserve);
     error InvalidShortString();
+    error LabelExcluded();
     error LabelTaken();
     error LabelUnknown();
     error LeafUnknown();
@@ -1249,6 +1252,10 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         _forwardView(_MO);
     }
 
+    function poolAssocRoots() external view returns (bytes32[30] memory _p0, uint32 _p1, uint32 _p2) {
+        _forwardView(_MO);
+    }
+
     function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {
         _forwardView(_MO);
     }
@@ -1279,6 +1286,18 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
 
     function poolDepositCount() external view returns (uint64 _p0) {
         _forwardView(_MO);
+    }
+
+    function poolDeposits(uint32, uint32)
+        external
+        view
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolExclude(bytes32, bytes32, bytes32[32] calldata, bytes32) external {
+        _forward(_MO);
     }
 
     function poolId() external view returns (uint256 _p0) {

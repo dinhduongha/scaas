@@ -1385,6 +1385,10 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         return _poolAspRootsBody();
     }
 
+    function poolAssocRoots() external view onlyDelegated returns (bytes32[30] memory _p0, uint32 _p1, uint32 _p2) {
+        return _poolAssocRootsBody();
+    }
+
     function poolAuditorLink(bytes32 nf)
         external
         view
@@ -1431,6 +1435,22 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
 
     function poolDepositCount() external view onlyDelegated returns (uint64 _p0) {
         return _poolDepositCountBody();
+    }
+
+    function poolDeposits(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
+        return _poolDepositsBody(from, n);
+    }
+
+    function poolExclude(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_)
+        external
+        onlyDelegated
+    {
+        _poolExcludeBody(label, ref, siblings, chainUid_);
     }
 
     function poolId() external view onlyDelegated returns (uint256 _p0) {

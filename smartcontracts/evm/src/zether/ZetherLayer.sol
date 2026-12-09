@@ -167,6 +167,27 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolCredit(nf);
     }
 
+    /// @notice ZAP-0025 (§5.6): `freeze`'s pair, in its order (`RegulatedBase._freezeBody` → `RegulatedLib.freeze`): the
+    ///         holder of bit 5 on this chain's word (`_holderOnChain`), then `GovernanceUse.use` (bit 5 set, held, a limited
+    ///         grant's expiry and budget, one use); then the library's checks and effects. `PAUSE` is not checked
+    ///         (ZAP-0045). The faces of kinds 10 / 11 only.
+    function _poolExcludeBody(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_) internal {
+        GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);
+        ZetherPoolLib.exclude(label, ref, siblings);
+    }
+
+    function _poolAssocRootsBody() internal view returns (bytes32[30] memory, uint32, uint32) {
+        return ZetherPoolLib.poolAssocRoots();
+    }
+
+    function _poolDepositsBody(uint32 from, uint32 n)
+        internal
+        view
+        returns (bytes32[] memory, ZetherPoolTypes.ZetherPoolDepositRecord[] memory)
+    {
+        return ZetherPoolLib.poolDeposits(from, n);
+    }
+
     function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {
         return ZetherPoolLib.poolAspRoots();
     }

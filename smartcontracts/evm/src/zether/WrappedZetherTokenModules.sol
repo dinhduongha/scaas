@@ -1309,6 +1309,15 @@ contract WrappedZetherTokenO is WrappedZetherTokenCore {
         return _poolDepositCountBody();
     }
 
+    function poolDeposits(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
+        return _poolDepositsBody(from, n);
+    }
+
     function poolId() external view onlyDelegated returns (uint256 _p0) {
         return _poolIdBody();
     }

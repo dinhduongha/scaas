@@ -156,9 +156,28 @@ ROWS = [
         "",
     ),
     row("ff52ec64", "poolAspRoots", "view", "", [], "bytes32[30] memory _p0, uint64 _p1"),
+    # Task 24: the ordered deposit pages (ZAP-0012, ZAP-0066), every kind
+    row(
+        "267b4191",
+        "poolDeposits",
+        "view",
+        "",
+        ["uint32 from", "uint32 n"],
+        "bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1",
+    ),
 ]
-# The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
-REG_ONLY = []
+# The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`; Task 24), `freeze`'s guard on the exclusion
+REG_ONLY = [
+    row(
+        "7f687dd7",
+        "poolExclude",
+        "nonpayable",
+        "nonReentrant",
+        ["bytes32 label", "bytes32 ref", "bytes32[32] calldata siblings", "bytes32 chainUid_"],
+        "",
+    ),
+    row("ae68ca34", "poolAssocRoots", "view", "", [], "bytes32[30] memory _p0, uint32 _p1, uint32 _p2"),
+]
 
 U8 = lambda n: {"internalType": "uint8", "name": n, "type": "uint8"}  # noqa: E731
 U256 = lambda n: {"internalType": "uint256", "name": n, "type": "uint256"}  # noqa: E731
@@ -170,8 +189,10 @@ def er(name, *inputs):
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
 # deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19), the ragequit's (Task 20), the auditor
-# link's (Task 21), the hidden withdraw's (Task 22), the ASP root's (Task 23)
+# link's (Task 21), the hidden withdraw's (Task 22), the ASP root's (Task 23), the exclusion's (Task 24)
 ERRORS = [
+    er("AssociationPathStale"),
+    er("LabelExcluded"),
     er("AspSeq"),
     er("PoolFieldForMode"),
     er("BadCredit"),
@@ -215,8 +236,10 @@ def arg(t, n, indexed):
     return {"indexed": indexed, "internalType": t, "name": n, "type": t}
 
 
-# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023; Task 22: ZAP-0063; Task 23: ZAP-0026)
+# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023; Task 22: ZAP-0063; Task 23: ZAP-0026;
+# Task 24: ZAP-0025)
 EVENTS = [
+    ev("PoolLabelExcluded", arg("bytes32", "label", True), arg("bytes32", "ref", False)),
     ev("PoolAspRoot", arg("bytes32", "root", False), arg("uint64", "seq", False)),
     ev(
         "PoolWithdrawnHidden",

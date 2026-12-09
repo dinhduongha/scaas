@@ -366,6 +366,11 @@
    "error": ""
   },
   {
+   "sig": "poolExclude(bytes32,bytes32,bytes32[32],bytes32)",
+   "class": "BIT(5)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
    "sig": "proposeRate(address,uint96,uint96,bytes32)",
    "class": "BIT(3)",
    "error": "NotRateAdmin()"

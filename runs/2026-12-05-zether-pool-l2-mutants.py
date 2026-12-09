@@ -61,6 +61,9 @@ T19 = "test/zether/pool/PoolWithdraw.t.sol"
 T22 = "test/zether/pool/PoolWithdrawHidden.t.sol"
 T23 = "test/zether/pool/PoolAsp.t.sol"
 PUSH23 = "        (l.aspRoots[l.aspSeq % WINDOW], l.aspSeq) = (root, seq);\n"
+T24 = "test/zether/pool/PoolExclude.t.sol"
+USE24 = "        GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);\n"
+RST24 = "        (l.assocRoots[0], l.assocWindow) = (root, 1);\n        ++l.assocEpoch;\n"
 KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
 TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
 REC22 = (
@@ -577,6 +580,15 @@ TASKS = {
         ("asp-zero-root-ok", [(PLIB, "if (root == 0 || uint256(root) >= R)", "if (uint256(root) >= R)")], forge(T23, "test_setAspRootChecks"), "test_setAspRootChecks"),
         ("asp-window-unbounded", [(PLIB, PUSH23, "        if (l.aspSeq < WINDOW) l.aspRoots[l.aspSeq] = root;\n        l.aspSeq = seq;\n")], forge(T23, "test_rootLeavesWindowAfterThirty"), "test_rootLeavesWindowAfterThirty"),
         ("asp-unwritten-known", [(PLIB, "_inWindow(l.aspRoots, l.aspSeq, aspRoot)", "_inWindow(l.aspRoots, WINDOW, aspRoot)")], forge(T23, "test_unwrittenSlotNeverKnown"), "test_unwrittenSlotNeverKnown"),
+    ],
+    # Task 24: `poolExclude` (ZAP-0025): `freeze`'s pair, the window restart, the label kept, open under `PAUSE`; the
+    # plan's `ex-debit-kept-on-revert` is not expressible in the EVM (recorded, not counted; controller call 27)
+    "24": [
+        ("ex-holder-check-only", [(ZL, USE24, "        _holderOnChain(GovernanceBits.FREEZE, chainUid_);\n")], forge(T24, "test_authority_FeatureNotSet"), "test_authority_FeatureNotSet"),
+        ("ex-use-check-only", [(ZL, USE24, USE24.replace("_holderOnChain(GovernanceBits.FREEZE, chainUid_)", "_govSubject()"))], forge(T24, "test_authority_siblingChainWord"), "test_authority_siblingChainWord"),
+        ("ex-window-not-restarted", [(PLIB, RST24, "        l.assocRoots[l.assocWindow % WINDOW] = root;\n        ++l.assocWindow;\n")], forge(T24, "test_excludedLabelCannotWithdraw"), "test_excludedLabelCannotWithdraw"),
+        ("ex-label-removed-from-list", [(PLIB, "        d.excluded = true;\n", "        d.excluded = true;\n        l.depositLabels[d.depositIndex] = 0;\n")], forge(T24, "test_readerRebuildsTreeFromPages"), "test_readerRebuildsTreeFromPages"),
+        ("ex-pause-checked", [(ZL, USE24, USE24 + "        _regPoolPause();\n")], forge(T24, "test_openUnderPause"), "test_openUnderPause"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [
