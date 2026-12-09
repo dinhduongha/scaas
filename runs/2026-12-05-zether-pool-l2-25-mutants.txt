@@ -1,0 +1,4 @@
+# 25 mutants at commit 0494c26f7 (name | outcome | test)
+ex-params-swapped | killed | ../../scripts/capped forge test --match-path 'test/governance/GovRouterZetherPool.t.sol' --match-test 'test_relayedVectorDigestAndDecode|test_relayedFreshOpLandsOnRealToken'
+ex-holder-check-only | killed | ../../scripts/capped forge test --match-path 'test/governance/GovRouterZetherPool.t.sol' --match-test 'test_relayedAuthoritySet'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
