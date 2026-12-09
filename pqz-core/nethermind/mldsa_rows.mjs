@@ -27,20 +27,34 @@ const msgOf = (tag, n) => {
 };
 const hex = (b) => "0x" + Buffer.from(b).toString("hex");
 const rows = [];
-for (const [level, dsa] of [[44, ml_dsa44], [65, ml_dsa65], [87, ml_dsa87]]) {
+for (const [level, dsa] of [
+  [44, ml_dsa44],
+  [65, ml_dsa65],
+  [87, ml_dsa87],
+]) {
   const { publicKey, secretKey } = dsa.keygen(sha(`scaas mldsa calibration key ${level}`));
   for (const n of LENGTHS) {
     const msg = msgOf(`scaas mldsa calibration msg ${level} ${n}`, n);
     // the other message: the same length with its first byte changed; for the empty message, one byte
     const other = n === 0 ? new Uint8Array([1]) : Uint8Array.from(msg, (b, i) => (i === 0 ? b ^ 1 : b));
-    for (const [cls, signed, expect] of [["timed-valid", msg, 1], ["timed-late", other, 0]]) {
+    for (const [cls, signed, expect] of [
+      ["timed-valid", msg, 1],
+      ["timed-late", other, 0],
+    ]) {
       const sig = dsa.sign(signed, secretKey, { extraEntropy: false });
       if (dsa.verify(sig, msg, publicKey) !== (expect === 1)) throw new Error(`mldsa${level} ${cls} ${n}: self-check`);
       const input = new Uint8Array(publicKey.length + sig.length + n);
       input.set(publicKey, 0);
       input.set(sig, publicKey.length);
       input.set(msg, publicKey.length + sig.length);
-      rows.push({ id: `mldsa${level}-${cls}-${String(n).padStart(4, "0")}`, kind: `mldsa${level}`, class: cls, msgLen: n, expect, input: hex(input) });
+      rows.push({
+        id: `mldsa${level}-${cls}-${String(n).padStart(4, "0")}`,
+        kind: `mldsa${level}`,
+        class: cls,
+        msgLen: n,
+        expect,
+        input: hex(input),
+      });
     }
   }
 }
