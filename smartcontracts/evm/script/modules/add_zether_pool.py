@@ -129,6 +129,23 @@ ROWS = [
         ["bytes32 nf"],
         "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
     ),
+    # Task 22: the hidden-amount withdraw (ZAP-0061 to ZAP-0063), unsigned; its credit record (ZAP-0013, ZAP-0066)
+    row(
+        "e34ee4dc",
+        "mtxPoolWithdrawHidden",
+        "nonpayable",
+        "nonReentrant",
+        [
+            "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+            "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+            "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+            "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+            "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+            "bytes calldata proof",
+        ],
+        "",
+    ),
+    row("0f83155c", "poolCredit", "view", "", ["bytes32 nf"], "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0"),
 ]
 # The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -143,8 +160,12 @@ def er(name, *inputs):
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
 # deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19), the ragequit's (Task 20), the auditor
-# link's (Task 21)
+# link's (Task 21), the hidden withdraw's (Task 22)
 ERRORS = [
+    er("BadCredit"),
+    er("BadCreditSigma"),
+    er("BadOpeningPok"),
+    er("PoolAuditorCopy"),
     er("AuditorLinkRequired"),
     er("BadAuditorLink"),
     er("LabelUnknown"),
@@ -182,8 +203,16 @@ def arg(t, n, indexed):
     return {"indexed": indexed, "internalType": t, "name": n, "type": t}
 
 
-# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023)
+# the pool's events (Task 17: ZAP-0016, ZAP-0018; Task 19: ZAP-0021; Task 20: ZAP-0023; Task 22: ZAP-0063)
 EVENTS = [
+    ev(
+        "PoolWithdrawnHidden",
+        arg("bytes32", "nullifier", True),
+        arg("bytes32", "recipient", True),
+        arg("bytes32", "relayer", False),
+        arg("uint64", "fee", False),
+        arg("uint32", "changeIndex", False),
+    ),
     ev(
         "PoolRagequit",
         arg("bytes32", "label", True),

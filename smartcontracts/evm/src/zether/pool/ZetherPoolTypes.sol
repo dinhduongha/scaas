@@ -24,6 +24,7 @@ library ZetherPoolTypes {
     /// ZAP-0008: a spend's kind in its nullifier record.
     uint8 internal constant SPEND_WITHDRAW = 1;
     uint8 internal constant SPEND_RAGEQUIT = 2;
+    uint8 internal constant SPEND_WITHDRAW_HIDDEN = 3;
 
     /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field
@@ -160,5 +161,18 @@ library ZetherPoolTypes {
         uint256 zR0;
         uint256 zR1;
         ZetherPoolOpeningPok pok;
+    }
+
+    /// ZAP-0013, ZAP-0066: a hidden withdraw's credit record as `poolCredit` returns it: `R_w = Y_rcpt ‖ C_w ‖ D_w ‖ C_wa ‖
+    /// D_wa` read from state, the epoch of the auditor key the credit was made under and that epoch's key (empty under
+    /// `NONE`).
+    struct ZetherPoolCreditRecord {
+        IZetherToken.G1 yRcpt;
+        IZetherToken.G1 cW;
+        IZetherToken.G1 dW;
+        IZetherToken.G1 cWa;
+        IZetherToken.G1 dWa;
+        uint32 keyEpoch;
+        bytes auditorKey;
     }
 }

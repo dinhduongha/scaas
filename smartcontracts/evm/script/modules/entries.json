@@ -6685,6 +6685,38 @@
     "group": "O"
    },
    {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -7451,6 +7483,28 @@
     "params": [],
     "names": [],
     "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
     "ifaces": [
      "IZetherPool"
     ],
@@ -10208,6 +10262,38 @@
     "group": "O"
    },
    {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -11323,6 +11409,28 @@
     "params": [],
     "names": [],
     "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
     "ifaces": [
      "IZetherPool"
     ],
@@ -28567,6 +28675,38 @@
     "group": "O"
    },
    {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -29443,6 +29583,28 @@
     "params": [],
     "names": [],
     "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
     "ifaces": [
      "IZetherPool"
     ],
@@ -32657,6 +32819,38 @@
     "group": "O"
    },
    {
+    "sel": "e34ee4dc",
+    "sig": "mtxPoolWithdrawHidden(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHidden",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9da4562d",
     "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
     "name": "mtxRelayFee",
@@ -33882,6 +34076,28 @@
     "params": [],
     "names": [],
     "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "0f83155c",
+    "sig": "poolCredit(bytes32)",
+    "name": "poolCredit",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolCreditRecord memory _p0",
     "ifaces": [
      "IZetherPool"
     ],

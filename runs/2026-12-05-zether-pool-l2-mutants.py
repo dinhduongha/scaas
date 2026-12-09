@@ -58,6 +58,13 @@ ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
 T21 = "test/zether/pool/PoolAuditorLink.t.sol"
 AL21 = "        _verifyAuditorLink(d, digest, abi.decode(z.auditorKey, (IZetherToken.G1)), epoch, b, m);\n"
 T19 = "test/zether/pool/PoolWithdraw.t.sol"
+T22 = "test/zether/pool/PoolWithdrawHidden.t.sol"
+KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
+TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
+REC22 = (
+    "        if (z.disclosureMode == ZetherTypes.DisclosureMode.COMPACT) c.pointer = SSTORE2.write(rw);\n"
+    "        else c.record = rw;\n"
+)
 NF19 = (
     "        l.nullifiers[w.nullifier] = ZetherPoolTypes.SPEND_WITHDRAW | (uint256(changeIndex) << 8)\n"
     "            | (uint256(w.amount) << 40) | (uint256(w.fee) << 104);\n"
@@ -523,13 +530,13 @@ TASKS = {
     # change: mutants per task)
     "19": [
         ("wd-nullifier-not-written", [(PLIB, NF19, "")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
-        ("wd-nf-range-skipped", [(PLIB, "if (uint256(w.nullifier) >= R || uint256(w.changeLeaf) >= R)", "if (uint256(w.changeLeaf) >= R)")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
+        ("wd-nf-range-skipped", [(PLIB, "if (uint256(nullifier) >= R || uint256(changeLeaf) >= R || uint256(word) >= R)", "if (uint256(changeLeaf) >= R || uint256(word) >= R)")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
         ("wd-fee-not-subtracted", [(PLIB, "z.totalShielded -= uint256(w.amount) + w.fee;", "z.totalShielded -= uint256(w.amount);")], forge(T19, "test_bothLegsAccepted"), "test_bothLegsAccepted"),
         ("wd-payee-shield-pool-ok", [(ZL, "return a == MetaTxLib.pad(MetaTxLib.SHIELD_POOL) || a == MetaTxLib.pad(MetaTxLib.UA_POOL);", "return a == MetaTxLib.pad(MetaTxLib.UA_POOL);")], forge(T19, "test_payeeVectors"), "test_payeeVectors"),
-        ("wd-zero-change-not-inserted", [(PLIB, "        _insert(w.changeLeaf);\n", "")], forge(T19, "test_zeroChangeInserted"), "test_zeroChangeInserted"),
+        ("wd-zero-change-not-inserted", [(PLIB, "<< 104);\n        l.spends[l.spendCount++] = w.nullifier;\n        _insert(w.changeLeaf);\n", "<< 104);\n        l.spends[l.spendCount++] = w.nullifier;\n")], forge(T19, "test_zeroChangeInserted"), "test_zeroChangeInserted"),
         ("wd-ctx-without-chainuid", [(ZL, SEP19, SEP19.replace("ChainEnvCode.chainUid()", "bytes32(0)"))], forge(T19, "test_foreignChainUid"), "test_foreignChainUid"),
         ("wd-verify-before-root-scan", [(ZL, CHK19, ""), (ZL, "        if (pub) _fromPool(", CHK19 + "        if (pub) _fromPool(")], forge(T19, "test_staleRootCostsNoVerify"), "test_staleRootCostsNoVerify"),
-        ("wd-regfeeto-skipped", [(ZL, "        _regFeeTo(w.relayer, w.fee);\n", "")], forge(T19, "test_frozenRelayerRefused"), "test_frozenRelayerRefused"),
+        ("wd-regfeeto-skipped", [(ZL, "        if (pub) _regReceiver(w.recipient);\n        _regFeeTo(w.relayer, w.fee);\n", "        if (pub) _regReceiver(w.recipient);\n")], forge(T19, "test_frozenRelayerRefused"), "test_frozenRelayerRefused"),
     ],
     # Task 20: the ragequit (ZAP-0022, ZAP-0023); run before Task 21 (controller call 21's change). The plan's
     # `rq-leaf-from-calldata` has no literal form (the entry takes no leaf): its nearest, the leaf at the record's own
@@ -549,6 +556,17 @@ TASKS = {
         ("al-skip-pok", [(PLIB, "        _verifyOpeningPok(d, digest, 3, keccak256(proof), b, m.cCp, m.pok);\n", "")], forge(T21, "test_linkPok_BadOpeningPok"), "test_linkPok_BadOpeningPok"),
         ("al-epoch-not-absorbed", [(PLIB, AL21, AL21.replace("epoch, b, m);", "1, b, m);"))], forge(T21, "test_linkUnderCurrentKeyOnly"), "test_linkUnderCurrentKeyOnly"),
         ("al-record-not-stored", [(PLIB, "        l.auditorLinks[nf] = ZetherPoolStore.AuditorLink(", "        if (false) l.auditorLinks[nf] = ZetherPoolStore.AuditorLink(")], forge(T21, "test_acceptedLinkedWithdraw"), "test_acceptedLinkedWithdraw"),
+    ],
+    # Task 22: the hidden-amount withdraw (ZAP-0061 to ZAP-0063); the entry carries no key, so the plan's
+    # `wh-key-from-calldata` reads a key other than the registry's (the token's auditor key, row 6's forgery; controller
+    # call 25)
+    "22": [
+        ("wh-skip-credit-sigma", [(PLIB, "        _verifyCreditSigma(d, digest, st, b, c, s);\n", "")], forge(T22, "test_valueMismatch_BadCreditSigma"), "test_valueMismatch_BadCreditSigma"),
+        ("wh-key-from-calldata", [(PLIB, KEY22, KEY22.replace("IUARegistry(ChainEnvCode.registry()).keyOf(recipient)", "z.auditorKey"))], forge(T22, "test_recipientKeyFromRegistry"), "test_recipientKeyFromRegistry"),
+        ("wh-copy-rule-optional-half", [(PLIB, ": a != b) {", ": false) {")], forge(T22, "test_auditorCopyRules"), "test_auditorCopyRules"),
+        ("wh-credit-record-not-stored", [(PLIB, REC22, "")], forge(T22, "test_acceptedPerAuditorMode"), "test_acceptedPerAuditorMode"),
+        ("wh-memo-not-stored", [(PLIB, "        l.withdrawMemos[w.nullifier] = w.wMemo;\n", "        if (false) l.withdrawMemos[w.nullifier] = w.wMemo;\n")], forge(T22, "test_acceptedPerAuditorMode"), "test_acceptedPerAuditorMode"),
+        ("wh-total-lowered-by-credit", [(PLIB, TOT22, TOT22.replace("-= w.fee;", "-= uint256(w.fee) + 1;"))], forge(T22, "test_acceptedPerAuditorMode"), "test_acceptedPerAuditorMode"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

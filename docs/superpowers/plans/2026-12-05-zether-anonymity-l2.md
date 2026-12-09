@@ -350,7 +350,23 @@ release checks over the whole.
 24. **`ZetherPoolLib` over its library T-1 line (35,694 B) from Task 21 on** (owner 2026-12-09): no split until the last
     source task (26); the split is decided then, before the batch after Task 27; the size gate's `ZetherPoolLib` error
     is known until then. Its baseline row stays unmoved so the gate keeps showing it; any other contract crossing its
-    T-1 line still stops the task. Task 21: 34,112 → 36,683 B.
+    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B.
+25. **The hidden withdraw's rows and mutants** (2026-12-09, Task 22; controller call, the owner may override):
+    `PoolHiddenFixture.t.sol` (`HIDDEN_FIXTURE=1`) writes `hidden-fixture.json` over `PoolWithdrawBase`'s scenario and
+    four kind-2 tokens (H0 `FULL` / `BUNDLE`, H1 `NONE` / `COMPACT`, H2 `OPTIONAL` / `BUNDLE`, H3 `OPTIONAL` /
+    `COMPACT` with the auditor link), and `zether-pool-vectors hiddens` proves seven rows under keys 8 and 9 into
+    `hidden-entries.json` (`hiddens --check` in CI): one honest row per auditor mode (`OPTIONAL` with and without the
+    copy), the linked row, the value mismatch (`Forge.sigma_value`, `cp_value_mismatch_credit`) and `other_key`, a
+    credit under a key that is not the recipient's (the token's auditor key; the reference verifier refuses it before
+    the proof, `Input`). The entry carries no recipient key, so the plan's `wh-key-from-calldata` is a key other than
+    the registry's (the token's auditor key), killed by `test_recipientKeyFromRegistry` on `other_key`;
+    `wh-total-lowered-by-credit` lowers `totalShielded` by one unit more than `fee`. The withdraw's checks (3) to (6)
+    are one helper `_spendChecks` with the hidden `wMemo` as a third word below `r`; the link's Σ and its PoK split into
+    `_linkSigma` and `_linkKeep`, so ZAP-0062 (9)'s order (link Σ, credit Σ, PoK `cCpW`, PoK `link.cCp`) holds; the
+    relayer's rules of ZAP-0020 (2) are one helper `_relayerPayee` both withdraws call. Lists 19's
+    `wd-nf-range-skipped`, `wd-zero-change-not-inserted` and `wd-regfeeto-skipped` retargeted to the shared or now
+    repeated text (same mutation). `Groups.t.sol`'s stub walk sends 4,096 zero bytes (was 2,048): the hidden
+    withdraw's static head is 99 words.
 
 ---
 
@@ -1073,7 +1089,7 @@ SSTORE2, `keyEpoch`); `poolAuditorLink(bytes32 nf)`; errors `AuditorLinkRequired
 
 ### Task 22: `mtxPoolWithdrawHidden` (ZAP-0061, ZAP-0062, ZAP-0063, ZAP-0013 credit)
 
-**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolWithdrawHidden.t.sol`
+**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `ZetherPoolTypes.sol`, `ZetherLayer.sol`, the faces, `selector_audit/` (four Zether kinds), `scaas-node/src/{typed,guard}.rs`, the vectors generator (`hiddens`); Test `test/zether/pool/PoolWithdrawHidden.t.sol`, `harness/PoolHiddenFixture.t.sol`, `vectors/zether-pool/hidden-{fixture,entries}.json`
 
 **Interfaces:** Consumes (L0 Tasks 10, 12): circuits 8–15 (ZAP-0064's public inputs and column order), the credit Σ,
 both PoKs, `cp_value_mismatch_credit`, the `wMemo` rows (`cp_out_of_span` is circuit 1's row, refused in Tasks 10

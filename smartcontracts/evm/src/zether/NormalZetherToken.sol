@@ -97,6 +97,9 @@ interface INormalZetherTokenAbi {
         uint64 fee,
         uint32 changeIndex
     );
+    event PoolWithdrawnHidden(
+        bytes32 indexed nullifier, bytes32 indexed recipient, bytes32 relayer, uint64 fee, uint32 changeIndex
+    );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
     event Rescued(address indexed asset, address indexed to, uint256 amount);
@@ -156,10 +159,13 @@ interface INormalZetherTokenAbi {
     error AuditorSame();
     error BadAuditorLink();
     error BadAuditorMode(uint8 mode);
+    error BadCredit();
+    error BadCreditSigma();
     error BadDisclosureMode(uint8 mode);
     error BadFlags(bytes32 orderHash);
     error BadInit();
     error BadMinFill(bytes32 orderHash);
+    error BadOpeningPok();
     error BadPayload(uint256 length);
     error BadPoint();
     error BadRecipientCount(uint256 count);
@@ -241,6 +247,7 @@ interface INormalZetherTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingSeqMismatch(uint256 expected, uint256 got);
+    error PoolAuditorCopy();
     error PoolConfigInvalid(uint8 field);
     error PoolDecoyFee();
     error PoolDisabled();
@@ -694,6 +701,17 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         _forward(_MO);
     }
 
+    function mtxPoolWithdrawHidden(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
     function mtxRelayFee(
         bytes32,
         address,
@@ -877,6 +895,10 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     }
 
     function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolCredit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory _p0) {
         _forwardView(_MO);
     }
 

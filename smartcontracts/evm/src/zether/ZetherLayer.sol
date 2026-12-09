@@ -163,6 +163,10 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolAuditorLink(nf);
     }
 
+    function _poolCreditBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory) {
+        return ZetherPoolLib.poolCredit(nf);
+    }
+
     /// @notice ZAP-0017, ZAP-0018 (§5.2): a public deposit. The checks in ZAP-0017's order: the pool, the expiry and the
     ///         denominations (the library), `PAUSE` (`_regPoolPause`), the library's checks to the label, the
     ///         depositor's admission on kinds 10 / 11 (`_regSender`, then `_regReceiver`, before the signature, ZAP-0045),
@@ -281,6 +285,37 @@ abstract contract ZetherLayer is MetaTokenBase {
         _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
     }
 
+    /// @notice ZAP-0061 to ZAP-0063 (§5.7): the hidden-amount withdraw, unsigned (any sender), in ZAP-0062's order: (1)
+    ///         `PoolDisabled`, `ChainUidMismatch`, `Expired` (the library), the regulated kinds' `PAUSE`; (2) `recipient` a
+    ///         registered Zether UA (`AccountNotRegistered`), the relayer rules (`_relayerPayee`); (3) to (7) in the
+    ///         library; (8) `_regFeeTo` on the relayer's fee (the recipient takes a shielded credit and is not checked,
+    ///         ZAP-0047); (9) the proof, the Σ links and the effects in the library (its tail: the token's domain
+    ///         separator); then `fee` to the relayer from `SHIELD_POOL` by `_poolMove` (no hooks).
+    function _mtxPoolWithdrawHiddenBody(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) internal {
+        (credit, sigma, delivery, link, proof);
+        ZetherPoolLib.withdrawOpen(w.chainUid, w.validUntilBlock);
+        _regPoolPause();
+        if (!ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(w.recipient))) {
+            revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(w.recipient));
+        }
+        _relayerPayee(w.relayer, w.fee);
+        _lib(address(ZetherPoolLib), ZetherPoolLib.withdrawHiddenChecks.selector, "");
+        _regFeeTo(w.relayer, w.fee);
+        _lib(
+            address(ZetherPoolLib),
+            ZetherPoolLib.withdrawHiddenFinish.selector,
+            abi.encode(_separator(ChainEnvCode.chainUid()))
+        );
+        _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
+    }
+
     /// ZAP-0020 (2), in order: `leg` 1 or 2 (`PoolLeg`); `recipient` neither zero nor a pool id (`PoolPayee`); a
     /// `PUBLIC` recipient under `mtxUnshield`'s rule (CTR-ZTH-0051, `_requireRecipient`), a `ZETHER` one a registered
     /// Zether UA (`AccountNotRegistered`); neither the token (`PoolPayee`); `fee` only with a relayer
@@ -293,8 +328,14 @@ abstract contract ZetherLayer is MetaTokenBase {
         } else if (!ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(recipient))) {
             revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(recipient));
         }
-        bytes32 self = MetaTxLib.pad(address(this));
-        if (recipient == self || relayer == self) revert IZetherPool.PoolPayee();
+        if (recipient == MetaTxLib.pad(address(this))) revert IZetherPool.PoolPayee();
+        _relayerPayee(relayer, fee);
+    }
+
+    /// ZAP-0020 (2)'s relayer rules, ZAP-0062 (2): not the token (`PoolPayee`); `fee` only with a relayer
+    /// (`FeeWithoutRelayer`); a relayer neither a pool id (`PoolPayee`) and under the `PUBLIC` recipient's rule.
+    function _relayerPayee(bytes32 relayer, uint64 fee) private view {
+        if (relayer == MetaTxLib.pad(address(this))) revert IZetherPool.PoolPayee();
         if (relayer == 0) {
             if (fee != 0) revert IZetherPool.FeeWithoutRelayer();
             return;

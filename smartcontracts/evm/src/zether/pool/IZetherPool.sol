@@ -118,6 +118,30 @@ interface IZetherPool {
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
         bytes calldata proof
     ) external;
+    /// ZAP-0062 (7): the auditor copy `(cWa, dWa)` not as the token's `auditorMode` asks (`FULL` both set, `NONE` both
+    /// `O`, `OPTIONAL` both or neither).
+    error PoolAuditorCopy();
+    /// ZAP-0062 (7): `dW` or `cCpW` is `O`.
+    error BadCredit();
+
+    /// ZAP-0063: a hidden-amount withdraw landed; `changeIndex` the change leaf's position.
+    event PoolWithdrawnHidden(
+        bytes32 indexed nullifier, bytes32 indexed recipient, bytes32 relayer, uint64 fee, uint32 changeIndex
+    );
+
+    /// ZAP-0061 to ZAP-0063 (§5.7): a withdraw whose amount `w` stays hidden, paid as the fresh credit `(cW, dW)` into
+    /// the pending of `w.recipient` (a registered Zether UA, its key read from the registry) with the auditor copy as
+    /// the token's `auditorMode` asks, `w.fee` public to `w.relayer`, the change leaf inserted. Unsigned and sent by
+    /// anyone: the proof under the token's hidden-withdraw key, over `ctx` (ZAP-0061), with the credit's Σ and the
+    /// opening PoK of `cCpW` is the authority (ruling 5).
+    function mtxPoolWithdrawHidden(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external;
     /// ZAP-0022: no deposit record for `label`.
     error LabelUnknown();
     /// ZAP-0022: `leafIndex` not below the note tree's `nextIndex`.
@@ -174,4 +198,8 @@ interface IZetherPool {
     /// ZAP-0013, ZAP-0066: the auditor link record of `nf`: `cA`, `dA`, `cCp` read from state and the auditor key's
     /// epoch it was made under (all zero when none).
     function poolAuditorLink(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory);
+    /// ZAP-0013, ZAP-0066: the credit record of a hidden withdraw's `nf`: `R_w` read from state (inline or by its
+    /// SSTORE2 pointer, as the token's disclosure mode stored it), `keyEpoch` and that epoch's auditor key (all zero when
+    /// none).
+    function poolCredit(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory);
 }

@@ -1363,6 +1363,17 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         _mtxPoolWithdrawBody(w, delivery, link, proof);
     }
 
+    function mtxPoolWithdrawHidden(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenBody(w, credit, sigma, delivery, link, proof);
+    }
+
     function poolAuditorLink(bytes32 nf)
         external
         view
@@ -1374,6 +1385,15 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
 
     function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
         return _poolConfigBody();
+    }
+
+    function poolCredit(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolCreditRecord memory _p0)
+    {
+        return _poolCreditBody(nf);
     }
 
     function poolDeliveries(uint32 from, uint32 n)

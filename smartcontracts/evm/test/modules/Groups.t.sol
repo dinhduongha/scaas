@@ -101,8 +101,8 @@ contract GroupsTest is Test {
     /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution. Task 17: the public deposit and its
     /// six views. Task 18: the hidden deposit. Task 19: the withdraw and `poolNullifier`. Task 20: the ragequit.
-    /// Task 21: `poolAuditorLink`.
-    string[18] internal oNames = [
+    /// Task 21: `poolAuditorLink`. Task 22: the hidden withdraw and `poolCredit`.
+    string[20] internal oNames = [
         "poolOn",
         "poolConfig",
         "poolSink",
@@ -120,7 +120,9 @@ contract GroupsTest is Test {
         "mtxPoolWithdraw",
         "poolNullifier",
         "mtxPoolRagequit",
-        "poolAuditorLink"
+        "poolAuditorLink",
+        "mtxPoolWithdrawHidden",
+        "poolCredit"
     ];
     string[] internal oRegNames;
 
@@ -303,8 +305,9 @@ contract GroupsTest is Test {
         for (uint256 i; i < ms.length; ++i) {
             string[] memory sigs = _entries(names[i]);
             for (uint256 j; j < sigs.length; ++j) {
+                // 4,096 zero bytes: the longest static head, `mtxPoolWithdrawHidden`'s (99 words, zether-pool T22), fits
                 (bool ok, bytes memory ret) =
-                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(2048)));
+                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(4096)));
                 string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
                 assertTrue(ok, what);
                 assertEq(ret, abi.encode(i + 1), what);

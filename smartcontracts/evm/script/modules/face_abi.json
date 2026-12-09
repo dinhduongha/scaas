@@ -10878,6 +10878,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -10913,6 +10923,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -11952,6 +11967,11 @@
       }
      ],
      "name": "PendingSeqMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
      "type": "error"
     },
     {
@@ -13471,6 +13491,43 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
       },
@@ -14206,6 +14263,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -14241,6 +14308,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -15116,6 +15188,11 @@
       }
      ],
      "name": "PendingSeqMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
      "type": "error"
     },
     {
@@ -16282,6 +16359,43 @@
       }
      ],
      "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
      "type": "event"
     },
     {
@@ -30389,6 +30503,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -30424,6 +30548,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -31600,6 +31729,11 @@
       }
      ],
      "name": "PendingSeqMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
      "type": "error"
     },
     {
@@ -33364,6 +33498,43 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
       },
@@ -34389,6 +34560,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -34424,6 +34605,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -35436,6 +35622,11 @@
       }
      ],
      "name": "PendingSeqMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
      "type": "error"
     },
     {
@@ -36847,6 +37038,43 @@
       }
      ],
      "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
      "type": "event"
     },
     {
