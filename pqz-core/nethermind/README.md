@@ -195,8 +195,18 @@ CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh pqz1                  
 CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh pqz6   # 2.2.0-pqz6 + -calib (runs/2026-10-30-image-pqz6.txt)
 # 7. Calibrate the gas prices on the chain host (2026-10-31: two runs in slices, runs/2026-10-30-fs3-t13-calib-step.sh, then
 #    runs/2026-10-31-fs3-t13-rows-one-baseline.py: the rows of chain/engine-pqz.json; see § Prices)
-scripts/capped pqz-core/nethermind/calibrate.sh pqz1                                       # ONE run: runs/<date>-calib.txt, chain/engine-pqz.json
+scripts/capped pqz-core/nethermind/calibrate.sh pqz1                                       # ONE run: runs/<date>-calib-pqz1.txt, chain/engine-pqz.json
 ```
+
+**The pool group (the Merkle hash plan's Task 11, PQP-0054).** Op 13 (the Merkle hash) and the pool proof ops 8 to 12,
+14 and 15 are one selection: `--ops` naming a pool op and not 13, or 13 and no pool op, prints the missing group and
+writes nothing, before any clock read. The pool corpus (`corpus.py --pool`) holds op 13's inputs from the set's
+`merkle-op.json` (the calib image carries that file): per matrix the `APPEND` inputs at 32 and 31 set bits, the `PATH`
+inputs and the refusals as controls; `--dry` answers the four mode and matrix cases (every output's bytes and length).
+A priced run takes each `APPEND` price from the larger p99 of its two shapes and reports the controls apart.
+`pool_ceilings.py` writes `pool-ceilings.json` per shape (calldata, floor, kind; a figure only where every execution
+input is known, else `unresolved`); the calibration checks one scheduled price per key against each shape. The output
+label holds the image label (`runs/<date>-calib-<label>*`), so each set's run writes its own files.
 
 **Another parameter set (plan 5h Task 8d part 1b).** The plugin is built for the set of the library it loads: the
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the

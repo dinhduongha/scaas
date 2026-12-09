@@ -19,11 +19,16 @@ using Nethermind.Pqz;
 // sharing its (op, id, stmtLen), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
 // process' peak resident memory over the row's calls (the absolute VmHWM after /proc/self/clear_refs 5, review U-2) and
 // the row's figure from pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas
-// (controller call 39).
+// (controller call 39). Op 13 (PQP-0054, the Merkle hash plan's Task 11) belongs to the pool group: a selection naming a
+// pool op (8 .. 12, 14, 15) and not op 13, or op 13 and no pool op, prints its missing group and writes nothing, decided
+// before any clock read or file write; a priced run times op 13's valid shapes per mode and matrix through the plugin's
+// call (the APPEND price the larger p99 of its 32- and 31-set-bit inputs) and its refusals apart as controls
+// (controller call 4), and writes the four prices beside the pool rows; poolSelftestGas never takes one of them.
 //   --pool <corpus-pool.jsonl> --ceilings <pool-ceilings.json>   default: beside the corpus
 //   --dry   every input of the selected ops answered once against its expected answer: ops 0 .. 7 every corpus.jsonl
 //           input (its row by key, or "no row": op 0, the op 6 self-test) and every fresh proof; the pool inputs
-//           decoded and verified once and op 15's digest checked; no clock read (no ecMul, no timing), no price written;
+//           decoded and verified once, op 13's four mode and matrix cases answered (every output's bytes and length) and
+//           op 15's digest checked; no clock read (no ecMul, no timing), no price written;
 //           rc 1 on any wrong answer or an op 1 .. 7 selection without a row
 //   Calibrate cold                         (child: one cold OP_SELFTEST, prints its milliseconds)
 // t_ecMul = median of Nethermind's own BN254MulPrecompile.Run (EIP-196 vector, same process and JIT; after 2 s warm-up,
@@ -32,9 +37,9 @@ using Nethermind.Pqz;
 // inputs); gas = 1000·⌈6000·t_row / t_ecMul / 1000⌉ (D6). Everything through PqzPrecompile.Run / MlDsa*.Run.
 if (args[0] == "cold")
 {
-    long t0 = Stopwatch.GetTimestamp();
+    long t0 = Cal.Clock();
     string h = SelfTest.Run();
-    double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+    double ms = Cal.Ms(t0);
     Console.WriteLine(FormattableString.Invariant($"{ms:F3} {h}"));
     return h == SelfTest.ExpectedHash ? 0 : 1;
 }
@@ -44,6 +49,25 @@ static class Cal
 {
     static int N = 1000;
     static readonly StringBuilder Log = new();
+
+    /// <summary>Every clock read of the calibration (a test replaces it with one that throws, to show a path reads none).</summary>
+    internal static Func<long> Clock = Stopwatch.GetTimestamp;
+
+    internal static double Ms(long t0) => (Clock() - t0) * 1000.0 / Stopwatch.Frequency;
+
+    /// <summary>D6: gas = 1000·⌈6000·t / t_ecMul / 1000⌉.</summary>
+    internal static long GasOf(double t, double tEc) => 1000L * (long)Math.Ceiling(6000 * t / tEc / 1000);
+
+    /// <summary>The Merkle hash plan's Task 11: op 13 and the pool proof ops are one group; null when the selection is
+    /// complete (no --ops: every op), else the missing group's diagnostic.</summary>
+    internal static string? MerkleGroupGap(HashSet<int>? ops)
+    {
+        if (ops is null) return null;
+        bool pool = ops.Any(o => o is (>= 8 and <= 12) or 14 or 15), merkle = ops.Contains(PqzSchedule.OpPoolMerkleHash);
+        if (pool && !merkle) return $"--ops {string.Join(",", ops.Order())}: pool ops without op 13 (the Merkle hash prices belong to the complete pool set, PQP-0054); add 13";
+        if (merkle && !pool) return $"--ops {string.Join(",", ops.Order())}: op 13 without a pool op (8 .. 12, 14, 15; PQP-0054); add the pool ops";
+        return null;
+    }
 
     static void W(string s)
     {
@@ -66,9 +90,9 @@ static class Cal
         for (int i = 0; i < n; i++)
         {
             byte[] x = inputs[i % inputs.Count];
-            long t0 = Stopwatch.GetTimestamp();
+            long t0 = Clock();
             bool ok = f(x);
-            t.Add(Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
+            t.Add(Ms(t0));
             if (!ok) throw new InvalidOperationException("unexpected result while timing");
         }
         return t;
@@ -82,6 +106,12 @@ static class Cal
         int cold = Arg("--cold", 200);
         string label = Array.IndexOf(a, "--label") is var li and >= 0 ? a[li + 1] : "calib";
         HashSet<int>? ops = Array.IndexOf(a, "--ops") is var oi and >= 0 ? a[oi + 1].Split(',').Select(int.Parse).ToHashSet() : null;
+        // the Merkle hash plan's Task 11: an incomplete pool group says so and writes nothing, before any clock read
+        if (MerkleGroupGap(ops) is { } gap)
+        {
+            Console.WriteLine($"# {gap}; no schedule written");
+            return 2;
+        }
         Directory.CreateDirectory(outDir);
         // the pool circuit cache (owner 2026-12-07): the plugin's start-up op 15 probe, which builds the pool verifier's cached circuits
         // before any timed call, as at a node's start (a pool input before it is a node fault)
@@ -89,9 +119,8 @@ static class Cal
         string Opt(string name, string def) => Array.IndexOf(a, name) is var i and >= 0 ? a[i + 1] : def;
         string dataDir = Path.GetDirectoryName(Path.GetFullPath(corpusPath))!;
         string poolPath = Opt("--pool", Path.Combine(dataDir, "corpus-pool.jsonl")), ceilPath = Opt("--ceilings", Path.Combine(dataDir, "pool-ceilings.json"));
-        // the pool group: the proof ops 8 .. 12 and 14 and the pool self-test 15 (owner 2026-12-08: op 13, the Merkle hash,
-        // is not yet a row of this run; a selection of op 15 alone still enters the pool dry run)
-        bool poolOps = ops is null || ops.Any(o => o is (>= 8 and <= 12) or 14 or 15);
+        // the pool group: the proof ops 8 .. 12 and 14, the Merkle hash 13 and the pool self-test 15 (complete: above)
+        bool poolOps = ops is null || ops.Contains(PqzSchedule.OpPoolMerkleHash);
         var corpus = File.ReadLines(corpusPath).Select(l => JsonNode.Parse(l)!.AsObject()).Select(o =>
             (kind: (string)o["kind"]!, name: (string)o["name"]!, id: (string)o["id"]!, form: (string)o["form"]!, input: Convert.FromHexString((string)o["input"]!), expect: (string)o["expect"]!)).ToList();
         var fresh = File.ReadLines(freshPath).Select(l => JsonNode.Parse(l)!.AsObject())
@@ -126,7 +155,7 @@ static class Cal
             if (poolOps)
             {
                 W("");
-                rc |= Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _);
+                rc |= Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _, out _);
             }
             File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
             return rc;
@@ -143,8 +172,8 @@ static class Cal
         // fs3 Task 13 option (c), 2026-10-31: one median right at process start was bimodal across processes (0.016 or
         // 0.025 ms) while the rows, timed later in the same processes, varied <= 6 %: a start-up transient (tier-up /
         // TieredPGO re-JIT, CPU ramp). So: 2 s of ecMul warm-up, then the smallest median of 5 repeats.
-        long w0 = Stopwatch.GetTimestamp();
-        while (Stopwatch.GetElapsedTime(w0).TotalSeconds < 2) BN254MulPrecompile.Instance.Run(mulIn, null!);
+        long w0 = Clock();
+        while (Ms(w0) < 2000) BN254MulPrecompile.Instance.Run(mulIn, null!);
         List<List<double>> reps = [.. Enumerable.Range(0, 5).Select(_ => Time([mulIn], Math.Max(N * 10, 10_000), x => BN254MulPrecompile.Instance.Run(x, null!).IsSuccess))];
         List<double> ec = reps.MinBy(r => Pct(r, 0.5))!;
         double tEc = Pct(ec, 0.5);
@@ -197,7 +226,7 @@ static class Cal
                 if (p > pAdv) { pAdv = p; worst = $"{name} ({inputs.Count})"; }
             }
             double p99v = Pct(tv, 0.99), tRow = Math.Max(p99v, pAdv);
-            long gas = 1000L * (long)Math.Ceiling(6000 * tRow / tEc / 1000);
+            long gas = GasOf(tRow, tEc);
             minGas = Math.Min(minGas, gas);
             byte[] big = valid.MaxBy(x => x.Length)!;
             long direct = DirectTx(big, gas);
@@ -224,10 +253,11 @@ static class Cal
         List<double> warm = Time([[6, 0, 0, 0, 0]], N, x => PqzPrecompile.Run(x, sched).Data!.AsSpan().SequenceEqual(Convert.FromHexString(SelfTest.ExpectedHash)));
         // the pool rows (L1 plan Task 29): their own table, after the PQZ rows
         long? poolSelf = null;
+        List<Pool.MerklePrice> merkle = [];
         if (poolOps)
         {
             W("");
-            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes) != 0)
+            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes, out merkle) != 0)
                 throw new InvalidOperationException("a pool input gave an unexpected answer");
             foreach (JsonNode? r in poolRows) rowsOut.Add(r!.DeepClone());
             notes.AddRange(poolNotes);
@@ -236,7 +266,7 @@ static class Cal
         }
 
         W("");
-        if (cold > 0) W($"OP_SELFTEST cold (first call in a fresh process, {coldMs.Count} processes): p50 {F(Pct(coldMs, 0.5))} ms, p99 {F(Pct(coldMs, 0.99))} ms ⇒ cold price would be {1000L * (long)Math.Ceiling(6000 * Pct(coldMs, 0.99) / tEc / 1000):N0} gas");
+        if (cold > 0) W($"OP_SELFTEST cold (first call in a fresh process, {coldMs.Count} processes): p50 {F(Pct(coldMs, 0.5))} ms, p99 {F(Pct(coldMs, 0.99))} ms ⇒ cold price would be {GasOf(Pct(coldMs, 0.99), tEc):N0} gas");
         W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; selftestGas = the smallest row = {minGas:N0} (D6, R3)");
 
         // ML-DSA: ACVP external cases (pk ‖ sig ‖ msg: valid only with the empty context), EIP-8355 and the UA rows
@@ -258,7 +288,7 @@ static class Cal
             if (ins.Count == 0) throw new InvalidOperationException($"ML-DSA-{lvl}: no ACVP external inputs");
             List<double> t = Time(ins, N, x => (lvl switch { 44 => MlDsa44Precompile.Instance.Run(x, null!), 65 => MlDsa65Precompile.Instance.Run(x, null!), _ => MlDsa87Precompile.Instance.Run(x, null!) }).IsSuccess);
             double p99 = Pct(t, 0.99);
-            long cal = 1000L * (long)Math.Ceiling(6000 * p99 / tEc / 1000);
+            long cal = GasOf(p99, tEc);
             mlGas[lv] = Math.Max(bas, cal);
             W($"ML-DSA-{lvl}: {ins.Count} ACVP inputs, p50 {F(Pct(t, 0.5))} ms, p99 {F(p99)} ms ⇒ calibrated {cal:N0}, EIP-8355 BASE {bas:N0} ⇒ mldsa{lvl}Gas {Math.Max(bas, cal):N0}");
         }
@@ -277,6 +307,7 @@ static class Cal
             ["mldsa87Gas"] = mlGas[2],
         };
         if (poolSelf is { } ps) sched0["poolSelftestGas"] = ps;
+        foreach (Pool.MerklePrice m in merkle) sched0[m.Field] = m.Gas; // PQP-0054: the four prices with the pool rows
         JsonObject engine = new() { ["schedules"] = new JsonArray(sched0) };
         File.WriteAllText(Path.Combine(outDir, $"{label}-engine-pqz.json"), engine.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());

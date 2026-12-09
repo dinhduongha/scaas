@@ -138,6 +138,9 @@ COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
 COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
 COPY pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus.jsonl pqz-core/nethermind/bin/calib-${PQZ_SET}/corpus-pool.jsonl \
      pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
+# op 13's vector file, the source of the pool corpus' merkle rows (the Merkle hash plan's Task 11; its digest checked
+# against the source's after the build)
+COPY smartcontracts/vectors/pqz-pool/${PQZ_SET}/merkle-op.json /opt/pqz-calibrate/data/
 COPY smartcontracts/vectors/ua/pq_external.json /opt/pqz-calibrate/data/ua/
 RUN cp /nethermind/plugins/libpqz_ffi.so /opt/pqz-calibrate/
 ENTRYPOINT ["dotnet", "/opt/pqz-calibrate/Calibrate.dll"]

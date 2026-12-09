@@ -669,33 +669,188 @@ public class PqzPrecompileTests
     }
 }
 
-/// <summary>The calibration's selection (owner 2026-12-08): <c>--ops 15 --dry</c> alone enters the pool dry run, the
-/// production entry <c>Cal.Exec</c> on the set's library, its main corpus and its pool corpus (<c>corpus.py --pool</c>,
-/// beside the main corpus or <c>PQZ_POOL_CORPUS</c>). The start-up probe runs before the selection, so its success
-/// alone proves nothing: the test requires the pool dry run's op 15 line, a positive row count and no wrong answer.</summary>
+/// <summary>The calibration's selection (owner 2026-12-08; the Merkle hash plan's Task 11: op 13 joins the pool group, so
+/// the pool dry run is entered by <c>--ops 13,15</c>, was <c>--ops 15</c> alone, now refused): the production entry
+/// <c>Cal.Exec</c> on the set's library, its main corpus and its pool corpus (<c>corpus.py --pool</c>, beside the main
+/// corpus or <c>PQZ_POOL_CORPUS</c>). The start-up probe runs before the selection, so its success alone proves nothing:
+/// the test requires the pool dry run's op 15 line, op 13's four cases, a positive row count and no wrong answer.</summary>
 public class CalibrateTests
 {
     [Test]
-    public void Calibrate_singleton_15_runs_pool_dry()
+    public void Calibrate_pool_dry_13_15()
     {
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         string pool = Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS")
             ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl");
         string ceil = Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json");
         string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
+        Func<long> clock = Cal.Clock;
+        Cal.Clock = () => throw new InvalidOperationException("a clock read in --dry");
         try
         {
             string fresh = Path.Combine(tmp, "fresh.jsonl");
             File.WriteAllText(fresh, "");
-            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--ops", "15", "--dry", "--label", "dry", "--pool", pool, "--ceilings", ceil]);
+            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--ops", "13,15", "--dry", "--label", "dry", "--pool", pool, "--ceilings", ceil]);
             string log = File.ReadAllText(Path.Combine(tmp, "dry.txt"));
-            TestContext.Progress.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.StartsWith("op 15") || l.StartsWith("pool dry") || l.StartsWith("WRONG"))));
+            TestContext.Progress.WriteLine(string.Join("\n", log.Split('\n').Where(l => l.StartsWith("op 1") || l.StartsWith("| 13 ") || l.StartsWith("pool dry") || l.StartsWith("WRONG"))));
             Assert.That(log, Does.Contain("op 15: the set's digest"), "the pool dry run's op 15 line");
+            Assert.That(log, Does.Contain("op 13: 4 mode and matrix cases"), "op 13's four cases");
             Match m = Regex.Match(log, @"pool dry: (\d+) rows, (\d+) corpus inputs, wrong answers (\d+)");
             Assert.That(m.Success, "the pool dry run's summary");
             Assert.That(int.Parse(m.Groups[1].Value), Is.GreaterThan(0), "pool rows");
             Assert.That(int.Parse(m.Groups[3].Value), Is.EqualTo(0), "wrong answers");
             Assert.That(rc, Is.EqualTo(0));
+        }
+        finally
+        {
+            Cal.Clock = clock;
+            Directory.Delete(tmp, true);
+        }
+    }
+
+    /// <summary>The Merkle hash plan's Task 11: a selection naming pool ops and not op 13, op 15 alone (a selection that
+    /// reaches no pool branch, which a group holding 8 or 14 would hide), or op 13 alone prints its missing group and
+    /// writes nothing, decided before any clock read (the clock throws here), dry or priced.</summary>
+    [Test]
+    public void MerkleHash_selector_incomplete_writes_nothing()
+    {
+        Func<long> clock = Cal.Clock;
+        TextWriter stdout = Console.Out;
+        Cal.Clock = () => throw new InvalidOperationException("a clock read before the selection was decided");
+        try
+        {
+            foreach (string sel in new[] { "8,9,10,11,12,14,15", "15", "13" })
+                foreach (bool dry in new[] { false, true })
+                {
+                    string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
+                    try
+                    {
+                        StringWriter o = new();
+                        Console.SetOut(o);
+                        string[] a = ["run", Path.Combine(tmp, "none.jsonl"), Path.Combine(tmp, "none.jsonl"), tmp, Path.Combine(tmp, "out"), "--ops", sel, "--label", "x"];
+                        int rc = Cal.Exec(dry ? [.. a, "--dry"] : a);
+                        Console.SetOut(stdout);
+                        string want = sel == "13" ? "op 13 without a pool op" : "pool ops without op 13";
+                        Assert.That(o.ToString(), Does.Contain(want).And.Contain("no schedule written"), $"--ops {sel} dry {dry}");
+                        Assert.That(rc, Is.EqualTo(2), $"--ops {sel} dry {dry}");
+                        Assert.That(Directory.Exists(Path.Combine(tmp, "out")), Is.False, $"--ops {sel} dry {dry}: nothing written");
+                    }
+                    finally
+                    {
+                        Console.SetOut(stdout);
+                        Directory.Delete(tmp, true);
+                    }
+                }
+            Assert.That(Cal.MerkleGroupGap([8, 9, 10, 11, 12, 13, 14, 15]), Is.Null, "the complete group (positive control)");
+            Assert.That(Cal.MerkleGroupGap([13, 15]), Is.Null);
+            Assert.That(Cal.MerkleGroupGap(null), Is.Null, "no --ops: every op");
+            Assert.That(Cal.MerkleGroupGap([7]), Is.Null, "no pool op, no op 13");
+        }
+        finally
+        {
+            Cal.Clock = clock;
+        }
+    }
+
+    /// <summary>The Merkle hash plan's Task 11 (PQP-0054): op 13's price selection over fixed samples, no clock. The two
+    /// APPEND shapes at constant 2 and 7 ms, controls at 101 ms (enough to move a p99 they entered), PATH at 5 ms: the
+    /// APPEND p99 is 7 whichever shape is the dearer, PATH keeps its own, the controls' p99 is reported apart; with
+    /// t_ecMul = 6 the production conversion gives 7,000 for 7, 5,000 for 5 (a literal 7 is never a price).</summary>
+    [Test]
+    public void MerkleHash_price_selection_over_fixed_samples()
+    {
+        static List<double> C(double v, int n) => Enumerable.Repeat(v, n).ToList();
+        foreach ((double a32, double a31) in new[] { (2.0, 7.0), (7.0, 2.0) })
+        {
+            List<Pool.MerkleSamples> samples = [];
+            for (int matrix = 0; matrix <= 1; matrix++)
+            {
+                samples.Add(new(matrix, 0, "append-32", false, C(a32, 100)));
+                samples.Add(new(matrix, 0, "append-31", false, C(a31, 100)));
+                samples.Add(new(matrix, 0, "refusal", true, C(101, 60)));
+                samples.Add(new(matrix, 1, "path", false, C(5, 100)));
+                samples.Add(new(matrix, 1, "refusal", true, C(101, 60)));
+            }
+            List<Pool.MerklePrice> p = Pool.SelectMerkle(samples, 6);
+            Assert.That(p.Select(x => x.Field), Is.EqualTo(PqzSchedule.MerkleFields), "the four fields, in the schedule's order");
+            foreach (Pool.MerklePrice x in p)
+            {
+                bool append = x.Field.StartsWith("poolAppend");
+                Assert.That(x.P99Ms, Is.EqualTo(append ? 7.0 : 5.0), $"{x.Field} ({a32}, {a31})");
+                Assert.That(x.Shape, Is.EqualTo(append ? (a32 > a31 ? "append-32" : "append-31") : "path"), x.Field);
+                Assert.That(x.ControlP99Ms, Is.EqualTo(101.0), $"{x.Field}: the controls apart");
+                Assert.That(x.Gas, Is.EqualTo(append ? 7_000 : 5_000), x.Field);
+            }
+        }
+        Assert.That((Cal.GasOf(7, 6), Cal.GasOf(2, 6), Cal.GasOf(101, 6)), Is.EqualTo((7_000L, 2_000L, 101_000L)));
+        // a missing APPEND shape is refused, never priced on one shape
+        List<Pool.MerkleSamples> one = [];
+        for (int matrix = 0; matrix <= 1; matrix++)
+        {
+            one.Add(new(matrix, 0, "append-32", false, C(2, 10)));
+            one.Add(new(matrix, 1, "path", false, C(5, 10)));
+        }
+        Assert.Throws<InvalidOperationException>(() => Pool.SelectMerkle(one, 6));
+    }
+
+    /// <summary>L1 plan Task 29's reader_dispositions (PQP-0053's pins; untimed, no clock): <c>Calibrate/Pool.cs</c> reads
+    /// every shape of a key from a <c>pool-ceilings.json</c> and checks one scheduled price against each, on the
+    /// <c>CREATOR</c> <c>U1</c> key with its two figures (11,360,790 basic <c>7825-margin</c>, 11,445,230 pass
+    /// <c>floor-bound</c>, the length charge 26,886 already deducted): 11,350,000 passes both (a second deduction would
+    /// fail the basic shape); 11,373,114 raises the basic ceiling by 12,324 and leaves the pass shape 72,116 under;
+    /// 11,473,114 raises the basic ceiling by 112,324 and puts the pass shape 27,884 over, to the owner.</summary>
+    [Test]
+    public void PoolCeilings_reader_dispositions()
+    {
+        string tmp = Directory.CreateTempSubdirectory("pqz-ceilings-").FullName;
+        try
+        {
+            static JsonObject Sh(string shape, string kind, long fig, long cd) => new()
+            {
+                ["variant"] = "WITHDRAW-HIDDEN A0C1L0U1 mds",
+                ["shape"] = shape,
+                ["maxProofLen"] = 230_728,
+                ["calldata"] = cd,
+                ["floor"] = 15_000 + 64 * cd,
+                ["kind"] = kind,
+                ["lengthCharge"] = 26_886,
+                ["figure"] = fig,
+                ["status"] = "resolved",
+                ["execution"] = new JsonArray(new JsonObject { ["item"] = "fixture", ["gas"] = 435_148 }),
+            };
+            JsonObject j = new()
+            {
+                ["sets"] = new JsonObject
+                {
+                    ["n2304-kmax4096"] = new JsonObject
+                    {
+                        ["keys"] = new JsonArray(new JsonObject
+                        {
+                            ["op"] = 10,
+                            ["id"] = "0x" + new string('a', 64),
+                            ["stmtLen"] = 56_024,
+                            ["shapes"] = new JsonArray(Sh("basic", "7825-margin", 11_360_790, 246_212), Sh("pass", "floor-bound", 11_445_230, 248_068)),
+                        }),
+                    },
+                },
+            };
+            string path = Path.Combine(tmp, "pool-ceilings.json");
+            File.WriteAllText(path, j.ToJsonString());
+            var ceil = Pool.ReadCeilings(path, "n2304-kmax4096");
+            List<Pool.Shape> shapes = ceil[(10, 56_024u, new string('a', 64))];
+            Assert.That(shapes.Select(x => (x.Name, x.Kind, x.Figure)), Is.EqualTo(new[] { ("basic", "7825-margin", (long?)11_360_790), ("pass", "floor-bound", (long?)11_445_230) }), "every shape of the key");
+
+            List<string> d = Pool.Dispositions(11_350_000, shapes);
+            Assert.That(d[0], Does.Contain("basic: ok: 10,790 under"), "11,350,000 basic");
+            Assert.That(d[1], Does.Contain("pass: ok: at or under its floor-bound figure by 95,230"), "11,350,000 pass");
+            d = Pool.Dispositions(11_373_114, shapes);
+            Assert.That(d[0], Does.Contain("above its 7825-margin ceiling by 12,324: raise the ceiling to 11,373,114"), "11,373,114 basic");
+            Assert.That(d[1], Does.Contain("ok: at or under its floor-bound figure by 72,116"), "11,373,114 pass");
+            d = Pool.Dispositions(11_473_114, shapes);
+            Assert.That(d[0], Does.Contain("above its 7825-margin ceiling by 112,324: raise the ceiling"), "11,473,114 basic");
+            Assert.That(d[1], Does.Contain("over its floor-bound figure by 27,884: to the owner (ARCH-POS-0018), POOL_MERGED_WITHDRAW unchanged"), "11,473,114 pass");
+            Assert.That(d.All(x => x.Contains("headroom under 2^24 at this price")), "each merged shape's headroom, whatever its disposition");
+            Assert.That(Pool.Dispositions(11_350_000, [shapes[0] with { Figure = null, Status = "unresolved: codec" }])[0], Does.Contain("unresolved: codec: not passed"));
         }
         finally
         {

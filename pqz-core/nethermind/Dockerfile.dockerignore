@@ -21,6 +21,8 @@
 !pqz-core/nethermind/bin/calib-*/corpus.jsonl
 !pqz-core/nethermind/bin/calib-*/corpus-pool.jsonl
 !pqz-core/nethermind/pool-ceilings.json
+# op 13's vector file per pool set (the Merkle hash plan's Task 11: the calib stage copies it)
+!smartcontracts/vectors/pqz-pool/*/merkle-op.json
 !smartcontracts/vectors/pqz/proof_pqzl.json
 !smartcontracts/vectors/pqz/proof_pqzh.json
 !smartcontracts/vectors/pqz/*/proof_pqzl.json

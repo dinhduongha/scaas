@@ -1,70 +1,75 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Task 29's mutants of pool_ceilings.py (controller call 14 as amended 2026-12-07; runs/2026-12-02-pqz-pool-l0-l1-mutants.py
-loads this directory)."""
+"""Task 29's mutants of pool_ceilings.py (controller call 14 as amended 2026-12-07; revised for the per-shape figures by
+the Merkle hash plan's Task 11: 29-missing-row, 29-key-highest and 29-insert-mds retargeted, the others rechecked;
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory)."""
 
 PC = "pqz-core/nethermind/pool_ceilings.py"
-T = "python3 -I pqz-core/nethermind/test_pool_ceilings.py"
+T = "python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings"
+ROW = '            if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:'
 
 MUTANTS = [
     # calldata at max_proof_len without the 32-byte padding
     (
         "29-no-pad",
-        [(PC, "    cd = (max_proof_len + 31) // 32 * 32 + args", "    cd = max_proof_len + args")],
+        [(PC, "cd = (mpl + 31) // 32 * 32 + ABI[rel]", "cd = mpl + ABI[rel]")],
         T,
         "FAIL: test_pinned_figures",
     ),
     # the floor-bound kind dropped: a floor inside the margin reported over-cap
     (
         "29-no-floor-bound",
-        [(PC, "    if BASE + 64 * cd <= CAP:", "    if False:")],
+        [(PC, '"floor-bound" if floor <= CAP else "over-cap"', '"over-cap"')],
         T,
-        "FAIL: test_floor_bound_has_no_ceiling",
+        "FAIL: test_merged_per_shape",
     ),
     # over-cap dropped: a floor over 2^24 given a floor-binding figure
     (
         "29-no-over-cap",
-        [(PC, "    if BASE + 64 * cd <= CAP:", "    if True:")],
+        [(PC, '"floor-bound" if floor <= CAP else "over-cap"', '"floor-bound"')],
         T,
-        "FAIL: test_floor_bound_has_no_ceiling",
+        "FAIL: test_merged_per_shape",
     ),
-    # the matrix's own forge insert not used: the p2 rows at the mds execution (the spike's p2 section refuses it)
+    # the Cauchy APPEND (and PATH) price used for the Poseidon2 matrix too
     (
         "29-insert-mds",
-        [(PC, "        ex = forge[(set_, matrix)] + 100_000", "        pass")],
+        [(PC, "prices[MERKLE_FIELD[(m, matrix)]]", 'prices[MERKLE_FIELD[(m, "mds")]]')],
         T,
-        "spike args / execution",
+        "FAIL: test_regeneration_controls",
     ),
-    # a missing spike row not an error
+    # a max-proof-len.json row without its stmts.json row silently skipped
     (
         "29-missing-row",
-        [(PC, '    if sec is None or name not in sec["rows"]:', "    if sec is None:")],
+        [
+            (
+                PC,
+                ROW,
+                '            if r is None:\n                continue\n            if r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:',
+            )
+        ],
         T,
-        "test_missing_input_is_error",
+        'P.InputError, "LINK A0C0L0U0 p2: no equal stmts.json row"',
     ),
     # a max-proof-len.json row not checked against stmts.json
     (
         "29-no-join-check",
-        [
-            (
-                PC,
-                '            if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:',
-                "            if r is None:",
-            )
-        ],
+        [(PC, ROW, "            if r is None:")],
         T,
-        "no equal stmts.json row",
+        'self.assertRaisesRegex(P.InputError, "no equal stmts.json row")',
     ),
-    # a shared key at its highest variant, not its lowest
+    # the eligible CREATOR U1 pass shape dropped from its shared key (one figure kept for the key)
     (
         "29-key-highest",
         [
             (
                 PC,
-                "            if k not in keys or below((kind, price), keys[k][:2]):",
-                "            if k not in keys or below(keys[k][:2], (kind, price)):",
+                '                keys.setdefault((r["op"], r["psid"], r["stmtLen"]), []).append(x)',
+                (
+                    '                if not (sh == "pass" and fl.endswith("U1")):\n'
+                    '                    keys.setdefault((r["op"], r["psid"], r["stmtLen"]), []).append(x)'
+                ),
             )
         ],
         T,
-        "FAIL: test_keys_take_the_lowest_variant",
+        "FAIL: test_keys_keep_every_shape",
     ),
 ]

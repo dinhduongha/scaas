@@ -4,13 +4,18 @@
 
     [PQZ_SET=<set>] corpus.py <out.jsonl>
     [PQZ_SET=<set>] corpus.py --pool <out.jsonl>
+    [PQZ_SET=<set>] corpus.py --self-check      (the pool corpus built in memory: pool_corpus_holds_merkle_hash_shapes)
 
 --pool (L1 plan Task 29): the set's pool inputs from smartcontracts/vectors/pqz-pool/<set>/ (none: an error), apart from
 the main corpus (whose consumers build their schedule from its honest rows and hold no pool row). One JSON object per
 line as below, id = the pool id (0x hex), form = "<relation> <flags> <matrix>", and dearest (item 12's dearest variant
 of its op and matrix): honest = stmts.json's proved rows (expect "1"); negative = negatives.json's rows through their
 edits, each checked against its inputBytes / inputSha3; forced = forced.json; cheat = cheat.json (where present); the
-three expect "0"; selftest = op 15's input 0f 00000000 (the pool self-test; op 13 until the owner's numbering of
+three expect "0"; merkle = op 13's calibration inputs (PQP-0054 "The corpus"; the Merkle hash plan's Task 11) from
+merkle-op.json, per matrix the valid APPEND inputs at an index with 32 set bits (2,144 B in, 64 B out) and with 31 (2,080
+B in, 128 B out) and the valid PATH inputs (2,144 B in, 2,048 B out), form "<mode> <shape> <matrix>", expect the
+output's hex (its exact bytes and length); merkle-control = merkle-op.json's refusals, timed apart and never inside a
+valid input's p99 (controller call 4), expect the zero word; selftest = op 15's input 0f 00000000 (the pool self-test; op 13 until the owner's numbering of
 2026-12-08) and selftest.json's digest.
 
 PQZ_SET: the set (default n2304-kmax4096, pqz-ffi's default build, the library the node loads; plan 5h Task 8d), its
@@ -38,7 +43,11 @@ VEC = K.VEC_DIR
 POOL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../smartcontracts/vectors/pqz-pool")
 
 
-def pool_main(out):
+# op 13's corpus shapes: (mode byte, input bytes, output bytes) -> shape name (PQP-0054 "The corpus")
+MERKLE_SHAPES = {(0, 2144, 64): "append-32", (0, 2080, 128): "append-31", (1, 2144, 2048): "path"}
+
+
+def pool_rows():
     d = os.path.join(POOL_DIR, K.SET)
     if not os.path.isfile(os.path.join(d, "stmts.json")):
         sys.exit(f"corpus --pool: no pool vectors for {K.SET}")
@@ -117,7 +126,43 @@ def pool_main(out):
                 K.precompile_input(r["op"], st, h(load(r["proofFile"])["proof"])),
                 "0",
             )
+    for r in load("merkle-op.json")["rows"]:
+        inp, outp = h(r["input"]), h(r["output"])
+        if r["status"] != 0 or r["len"] != len(outp):
+            sys.exit(f"corpus --pool: merkle-op.json {r['name']}: status {r['status']}, len {r['len']}")
+        mode = {0: "APPEND", 1: "PATH"}.get(inp[2])
+        if r["class"] == "refusal":
+            add("merkle-control", r["name"], "-", f"{mode or 'REFUSED'} refusal {r['matrix']}", inp, outp.hex())
+        elif (shape := MERKLE_SHAPES.get((inp[2], len(inp), len(outp)))) is not None:
+            add("merkle", r["name"], "-", f"{mode} {shape} {r['matrix']}", inp, outp.hex())
     add("selftest", "POOL_SELFTEST", "-", "POOL-SELFTEST", bytes([15, 0, 0, 0, 0]), load("selftest.json")["digest"][2:])
+    return rows
+
+
+def pool_corpus_holds_merkle_hash_shapes(rows):
+    """both APPEND shapes and PATH per matrix with their lengths, the refusals marked as controls (the zero word)"""
+    m = [r for r in rows if r["kind"] in ("merkle", "merkle-control")]
+    for r in m:
+        inp, out = bytes.fromhex(r["input"]), bytes.fromhex(r["expect"])
+        assert r["op"] == 13 and inp[0] == 13, r["name"]
+        if r["kind"] == "merkle-control":
+            assert out == bytes(32), f"{r['name']}: a control expects the zero word"
+        else:
+            mode, shape, matrix = r["form"].split()
+            assert MERKLE_SHAPES[(inp[2], len(inp), len(out))] == shape and inp[1] == ("mds", "p2").index(matrix), r[
+                "name"
+            ]
+    for matrix in ("mds", "p2"):
+        for shape in MERKLE_SHAPES.values():
+            assert any(r["kind"] == "merkle" and r["form"].split()[1:] == [shape, matrix] for r in m), (
+                f"{matrix}: no {shape}"
+            )
+        assert any(r["kind"] == "merkle-control" and r["form"].endswith(matrix) for r in m), f"{matrix}: no control"
+    print(f"pool_corpus_holds_merkle_hash_shapes: ok (set {K.SET}, {len(m)} op 13 inputs)")
+
+
+def pool_main(out):
+    rows = pool_rows()
     with open(out, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
@@ -190,7 +235,9 @@ def main(out):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--pool":
+    if sys.argv[1] == "--self-check":
+        pool_corpus_holds_merkle_hash_shapes(pool_rows())
+    elif sys.argv[1] == "--pool":
         pool_main(sys.argv[2])
     else:
         main(sys.argv[1])
