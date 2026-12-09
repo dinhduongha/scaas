@@ -1908,7 +1908,9 @@ five pool scalar fields, revision 3); Create a run record; revision 1: the Falco
   stays absent, its address outside the precompile set, and that degree stays on the Solidity path
   ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)); activating one priced degree while the other is withheld follows
   from the per-kind refusal and FP-4's keys, each checked on its own. A refusal of the whole input writes no table and
-  goes to the owner before any Falcon key is written (question 1). The installed file passes Task 9b's keep, no-rise and genesis
+  goes to the owner before any Falcon key is written (question 1). The table goes to a path that does not exist before
+  the run (named with the run, beside its record), and `add-schedule.py` reads it only after `pq_price.py` exited 0.
+  The installed file passes Task 9b's keep, no-rise and genesis
   checks. The provisional checks compare with the `0x0` schedule, which this task does not touch: they pass unchanged,
   and the four `engine-pqz-provisional-<set>.json` are not refreshed.
 
