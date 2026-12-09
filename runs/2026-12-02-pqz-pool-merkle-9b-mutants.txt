@@ -1,0 +1,15 @@
+# merkle-9b mutants at commit e41949b52 (name | outcome | test)
+ks-keep-skipped | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_drops_activated_key_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+ks-rise-allowed | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_raises_activated_price_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+ks-last-pair-only | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_rule_broken_anywhere_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+ks-head-only | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_rule_broken_anywhere_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+ks-mldsa87-exempt | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_drops_activated_key_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+ks-alloc-mldsa-only | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Genesis_alloc_at_falcon_address_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+as-rise-written | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+ks-rise-required-exempt | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_raises_activated_price_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pr-optional-dropped | killed | python3 -I pqz-core/nethermind/chain/provisional-rows.py --check
+cp-optional-unread | killed | python3 -I pqz-core/nethermind/chain/check-provisional-ids.py --check
+cp-last-schedule | killed | python3 -I pqz-core/nethermind/chain/check-provisional-ids.py --check
+sp-first-schedule-any-field | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+ks-rise-after-head-only | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Schedule_raises_activated_price_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
