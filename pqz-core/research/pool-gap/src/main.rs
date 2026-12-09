@@ -4,8 +4,9 @@
 //! pqzh-ligero's research feature `stage-clock` (the verify's stages timed per thread). Research code, UNAUDITED.
 //!   pool-gap --dearest <pool corpus.jsonl> [n] [--dry]
 //!       per op and matrix the dearest honest row (`corpus.py --pool`'s `dearest`: item 12's dearest variant, the largest
-//!       statement then the most circuit rows): op 13 first (the node's start: the cache built), then per row n timed
-//!       precompile calls after 3 warm ones (default 30), p50 / p99 ms of each stage: the precompile input's decode, the
+//!       statement then the most circuit rows): op 15 first (the node's start: the self-test builds the cache; op 13
+//!       until the renumbering of 2026-12-08, now the Merkle hash), then per row n timed precompile calls after 3 warm
+//!       ones (default 30), p50 / p99 ms of each stage: the precompile input's decode, the
 //!       pool statement's decode, the cached circuit's lookup, the constants-only pass, the combination and its ring
 //!       part, columns and Merkle (`verify_circuit` without the combination), and the whole call. --dry: each row once,
 //!       its answer checked, no clock read reported. --form adds a corpus honest row by its form; --input adds a
@@ -217,7 +218,7 @@ fn main() {
     }
     assert!(!rows.is_empty(), "no dearest honest row");
     let t0 = Instant::now();
-    pqz_ffi::precompile(&[13, 0, 0, 0, 0]).expect("op 13");
+    pqz_ffi::precompile(&[15, 0, 0, 0, 0]).expect("op 15");
     let start = t0.elapsed().as_secs_f64() * 1e3;
     println!(
         "# pool-gap set {}: {} dearest rows; {}",
@@ -226,7 +227,7 @@ fn main() {
         if dry {
             "dry: each verified once, no clock reported".to_string()
         } else {
-            format!("op 13 at start {start:.0} ms; n {n} per row after 3 warm")
+            format!("op 15 at start {start:.0} ms; n {n} per row after 3 warm")
         }
     );
     if !dry {
