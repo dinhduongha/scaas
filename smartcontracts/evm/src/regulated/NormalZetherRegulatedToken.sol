@@ -180,10 +180,12 @@ interface INormalZetherRegulatedTokenAbi {
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
     error AuditorLinkForbidden();
+    error AuditorLinkRequired();
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
     error AuditorSame();
+    error BadAuditorLink();
     error BadAuditorMode(uint8 mode);
     error BadDisclosureMode(uint8 mode);
     error BadFlags(bytes32 orderHash);
@@ -991,6 +993,10 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
 
     function pendingGrant(uint8, bytes32) external view returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3) {
         _forwardView(_MA);
+    }
+
+    function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {
+        _forwardView(_MO);
     }
 
     function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory _p0) {

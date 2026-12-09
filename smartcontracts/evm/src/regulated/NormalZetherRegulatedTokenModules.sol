@@ -1071,6 +1071,15 @@ contract NormalZetherRegulatedTokenO is NormalZetherRegulatedTokenCore {
         _mtxPoolWithdrawBody(w, delivery, link, proof);
     }
 
+    function poolAuditorLink(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0)
+    {
+        return _poolAuditorLinkBody(nf);
+    }
+
     function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
         return _poolConfigBody();
     }

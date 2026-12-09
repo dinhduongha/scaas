@@ -10831,6 +10831,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint64",
@@ -10854,6 +10859,11 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
      "type": "error"
     },
     {
@@ -14149,6 +14159,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint64",
@@ -14172,6 +14187,11 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
      "type": "error"
     },
     {
@@ -30322,6 +30342,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint64",
@@ -30345,6 +30370,11 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
      "type": "error"
     },
     {
@@ -34312,6 +34342,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint64",
@@ -34335,6 +34370,11 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
      "type": "error"
     },
     {

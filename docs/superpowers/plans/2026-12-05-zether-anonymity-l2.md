@@ -322,9 +322,10 @@ release checks over the whole.
 20. **A relayer outside the pool ids takes the `PUBLIC` recipient rule's own error** (2026-12-09, Task 19; controller
     call, the owner may override): `PoolPayee` for `SHIELD_POOL`, `UA_POOL` and the token; an unregistered or
     non-SIGNING derived relayer reverts as `mtxUnshield`'s recipient would (`UANotRegistered`, `UAKindNotAccepted`).
-21. **Gates batched after Task 27** (owner 2026-12-09): per task, red first, its own tests, build and size gate; the
-    mutants of Tasks 19–27, every forge directory, every gas pin and the other three sets run once after Task 27;
-    Tasks 31–33 run their own tests; the full matrix runs at Task 34 on CI.
+21. **Gates batched after Task 27** (owner 2026-12-09; changed by the owner the same day: mutants run per task again,
+    the lists of Tasks 19 and 20 run before Task 21): per task, red first, its own tests, its mutants, build and size
+    gate; every forge directory, every gas pin and the other three sets run once after Task 27; the full matrix at Task 34
+    on CI.
 22. **The ragequit's rows, its hidden-source and excluded tests, and its leaf mutant** (2026-12-09, Task 20; controller
     call, the owner may override): `PoolRagequitFixture.t.sol` (`RAGEQUIT_FIXTURE=1`) writes `ragequit-fixture.json` over
     `PoolWithdrawBase`'s scenario (the same tokens and deposits), and `zether-pool-vectors ragequits` proves six rows under
@@ -336,6 +337,20 @@ release checks over the whole.
     `test_changeNoteRagequit` (the change at leaf 4 under a label whose deposit is leaf 0); `test_leafReadFromState` stays
     (a never-inserted note claimed at a filled index: `BadProof`). `Groups.t.sol`'s stub walk runs one call frame per
     kind (`routeKind`): with the seventeenth O entry the single frame ran out of memory (`MemoryOOG`).
+23. **The auditor link's rows** (2026-12-09, Task 21; controller call, the owner may override): `PoolLinkFixture.t.sol`
+    (`LINK_FIXTURE=1`) writes `link-fixture.json` over `PoolWithdrawBase`'s scenario and one more token L (kind 2,
+    `LINEAGE`, `ALL`, `auditorLink` on, the auditor bit 32, its key replaced once so the rows are made under epoch 1),
+    and `zether-pool-vectors links` proves three rows under key 1 into `link-entries.json` (`links --check` in CI): the
+    honest row, the value mismatch (`Forge.sigma_value`, `cp_value_mismatch_auditor`) and circuit 1's
+    `forgedCpOnPublicRow` (`Forge.cp_on_nf`); a forged row must be refused by the reference verifier and carries its
+    refusal. `withdraws` and `links` are one generator over a table of files. The link's bases are the key's last
+    committed column, read from the tail of `keyBytes(id)` as controller call 16 reads the deposit's. The plan's
+    `al-epoch-not-absorbed` is the link checked under a constant epoch, killed by `test_linkUnderCurrentKeyOnly`, whose
+    second half brings the rows' key back under a later epoch (the key alone would not kill it).
+24. **`ZetherPoolLib` over its library T-1 line (35,694 B) from Task 21 on** (owner 2026-12-09): no split until the last
+    source task (26); the split is decided then, before the batch after Task 27; the size gate's `ZetherPoolLib` error
+    is known until then. Its baseline row stays unmoved so the gate keeps showing it; any other contract crossing its
+    T-1 line still stops the task. Task 21: 34,112 → 36,683 B.
 
 ---
 
@@ -1029,7 +1044,10 @@ amount, nullifier, poolId, ctx)`; entry-bound rows. Produces: the entry of §5.4
 
 ### Task 21: The auditor link on the withdraws (ZAP-0013 link, ZAP-0020 (6) and (8))
 
-**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, the faces; Test `test/zether/pool/PoolAuditorLink.t.sol`
+**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `ZetherPoolTypes.sol` (`ZetherPoolAuditorLinkRecord`),
+`ZetherLayer.sol`, the faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`links`, controller
+call 23); Create `smartcontracts/vectors/zether-pool/{link-fixture,link-entries}.json`; Test
+`test/zether/pool/PoolAuditorLink.t.sol`, `harness/PoolLinkFixture.t.sol`
 
 **Interfaces:** Consumes (L0 Tasks 10, 12): circuits 1, 3, 5, 7 with the `label` column, the auditor-link Σ and its
 PoK, `cp_value_mismatch_auditor`. Produces: the link path of `mtxPoolWithdraw`; `auditorLinks[nf]` (384 B by

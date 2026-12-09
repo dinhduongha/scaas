@@ -94,6 +94,8 @@ interface IZetherPool {
     error DeliveryForbidden();
     /// ZAP-0020 (6): an auditor link that is not the all-zero form where the token takes none.
     error AuditorLinkForbidden();
+    /// ZAP-0020 (6): the all-zero link where the token's `auditorLink` is on.
+    error AuditorLinkRequired();
 
     /// ZAP-0021: a withdraw landed; `changeIndex` the change leaf's position.
     event PoolWithdrawn(
@@ -169,4 +171,7 @@ interface IZetherPool {
     function poolDepositCount() external view returns (uint64);
     /// ZAP-0008, ZAP-0066: the record of `nf` and its `withdrawMemos` word (all zero when unspent).
     function poolNullifier(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory);
+    /// ZAP-0013, ZAP-0066: the auditor link record of `nf`: `cA`, `dA`, `cCp` read from state and the auditor key's
+    /// epoch it was made under (all zero when none).
+    function poolAuditorLink(bytes32 nf) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory);
 }

@@ -129,6 +129,15 @@ library ZetherPoolTypes {
         ZetherPoolOpeningPok pok;
     }
 
+    /// ZAP-0013, ZAP-0066: an auditor link record as `poolAuditorLink` returns it: the link's statement points and the
+    /// epoch of the auditor key it was made under (CTR-ZTH-0095).
+    struct ZetherPoolAuditorLinkRecord {
+        IZetherToken.G1 cA;
+        IZetherToken.G1 dA;
+        IZetherToken.G1 cCp;
+        uint32 keyEpoch;
+    }
+
     /// ZAP-0065: the hidden withdraw's credit (`cWa = dWa = O` without the auditor copy).
     struct ZetherPoolCredit {
         IZetherToken.G1 cW;

@@ -55,6 +55,8 @@ COPY18 = (
 )
 AUTH18 = "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
 ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
+T21 = "test/zether/pool/PoolAuditorLink.t.sol"
+AL21 = "        _verifyAuditorLink(d, digest, abi.decode(z.auditorKey, (IZetherToken.G1)), epoch, b, m);\n"
 T19 = "test/zether/pool/PoolWithdraw.t.sol"
 NF19 = (
     "        l.nullifiers[w.nullifier] = ZetherPoolTypes.SPEND_WITHDRAW | (uint256(changeIndex) << 8)\n"
@@ -517,8 +519,8 @@ TASKS = {
         ("dh-own-counter-copy", [(PLIB, PRE18, COPY18)], forge(T18, "test_staleCountersCostNoVerify"), "test_staleCountersCostNoVerify"),
         ("z2-sink-credits-pending", [(LIB, "        if (!pool) _creditLegs(s, pp.to, t.legs, dOut);", "        _creditLegs(s, pp.to, t.legs, dOut);")], forge(T18, "test_sinkNeverCredited"), "test_sinkNeverCredited"),
     ],
-    # Task 19: the public-amount withdraw (ZAP-0019 to ZAP-0021, ZAP-0047); run after Task 27 with the batched gates
-    # (controller call 21)
+    # Task 19: the public-amount withdraw (ZAP-0019 to ZAP-0021, ZAP-0047); run before Task 21 (controller call 21's
+    # change: mutants per task)
     "19": [
         ("wd-nullifier-not-written", [(PLIB, NF19, "")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
         ("wd-nf-range-skipped", [(PLIB, "if (uint256(w.nullifier) >= R || uint256(w.changeLeaf) >= R)", "if (uint256(w.changeLeaf) >= R)")], forge(T19, "test_aliasNullifierCannotDoubleSpend"), "test_aliasNullifierCannotDoubleSpend"),
@@ -529,7 +531,7 @@ TASKS = {
         ("wd-verify-before-root-scan", [(ZL, CHK19, ""), (ZL, "        if (pub) _fromPool(", CHK19 + "        if (pub) _fromPool(")], forge(T19, "test_staleRootCostsNoVerify"), "test_staleRootCostsNoVerify"),
         ("wd-regfeeto-skipped", [(ZL, "        _regFeeTo(w.relayer, w.fee);\n", "")], forge(T19, "test_frozenRelayerRefused"), "test_frozenRelayerRefused"),
     ],
-    # Task 20: the ragequit (ZAP-0022, ZAP-0023); run after Task 27 with the batched gates (controller call 21). The plan's
+    # Task 20: the ragequit (ZAP-0022, ZAP-0023); run before Task 21 (controller call 21's change). The plan's
     # `rq-leaf-from-calldata` has no literal form (the entry takes no leaf): its nearest, the leaf at the record's own
     # `leafIndex`, is `rq-leaf-from-record` (controller call 22)
     "20": [
@@ -539,6 +541,14 @@ TASKS = {
         ("rq-payout-to-sender", [(ZL, "_fromPool(ZetherTypes.UA.wrap(depositor), amount);", "_fromPool(ZetherTypes.UA.wrap(MetaTxLib.pad(msg.sender)), amount);")], forge(T20, "test_cooperativeRagequit"), "test_cooperativeRagequit"),
         ("rq-public-total-not-lowered", [(PLIB, "            z.totalShielded -= amount;\n", "")], forge(T20, "test_bothSources"), "test_bothSources"),
         ("rq-any-signer", [(ZL, AUTH20, "        uint8 source")], forge(T20, "test_onlyRecordedDepositorSigns"), "test_onlyRecordedDepositorSigns"),
+    ],
+    # Task 21: the auditor link on the withdraw (ZAP-0013's link record, ZAP-0020 (6) and (8)); the epoch's mutant passes
+    # a constant epoch, killed by the rows' key coming back under a later epoch
+    "21": [
+        ("al-skip-sigma", [(PLIB, AL21, "")], forge(T21, "test_valueMismatch_BadAuditorLink"), "test_valueMismatch_BadAuditorLink"),
+        ("al-skip-pok", [(PLIB, "        _verifyOpeningPok(d, digest, 3, keccak256(proof), b, m.cCp, m.pok);\n", "")], forge(T21, "test_linkPok_BadOpeningPok"), "test_linkPok_BadOpeningPok"),
+        ("al-epoch-not-absorbed", [(PLIB, AL21, AL21.replace("epoch, b, m);", "1, b, m);"))], forge(T21, "test_linkUnderCurrentKeyOnly"), "test_linkUnderCurrentKeyOnly"),
+        ("al-record-not-stored", [(PLIB, "        l.auditorLinks[nf] = ZetherPoolStore.AuditorLink(", "        if (false) l.auditorLinks[nf] = ZetherPoolStore.AuditorLink(")], forge(T21, "test_acceptedLinkedWithdraw"), "test_acceptedLinkedWithdraw"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [

@@ -155,6 +155,14 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolNullifier(nf);
     }
 
+    function _poolAuditorLinkBody(bytes32 nf)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory)
+    {
+        return ZetherPoolLib.poolAuditorLink(nf);
+    }
+
     /// @notice ZAP-0017, ZAP-0018 (§5.2): a public deposit. The checks in ZAP-0017's order: the pool, the expiry and the
     ///         denominations (the library), `PAUSE` (`_regPoolPause`), the library's checks to the label, the
     ///         depositor's admission on kinds 10 / 11 (`_regSender`, then `_regReceiver`, before the signature, ZAP-0045),

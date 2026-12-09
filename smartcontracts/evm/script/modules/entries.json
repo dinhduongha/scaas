@@ -7419,6 +7419,28 @@
     "group": "A"
    },
    {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9695e195",
     "sig": "poolConfig()",
     "name": "poolConfig",
@@ -11267,6 +11289,28 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "9695e195",
@@ -29367,6 +29411,28 @@
     "group": "A"
    },
    {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "9695e195",
     "sig": "poolConfig()",
     "name": "poolConfig",
@@ -33782,6 +33848,28 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "e97d0754",
+    "sig": "poolAuditorLink(bytes32)",
+    "name": "poolAuditorLink",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    },
    {
     "sel": "9695e195",

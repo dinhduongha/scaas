@@ -120,6 +120,15 @@ ROWS = [
         ],
         "",
     ),
+    # Task 21: the auditor link record of a withdraw (ZAP-0013, ZAP-0066)
+    row(
+        "e97d0754",
+        "poolAuditorLink",
+        "view",
+        "",
+        ["bytes32 nf"],
+        "ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0",
+    ),
 ]
 # The kinds 10 / 11 only rows (ZAP-0025: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -133,8 +142,11 @@ def er(name, *inputs):
 
 
 # what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15), the public
-# deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19), the ragequit's (Task 20)
+# deposit's (Task 17), the hidden deposit's (Task 18), the withdraw's (Task 19), the ragequit's (Task 20), the auditor
+# link's (Task 21)
 ERRORS = [
+    er("AuditorLinkRequired"),
+    er("BadAuditorLink"),
     er("LabelUnknown"),
     er("LeafUnknown"),
     er("AspRootForbidden"),

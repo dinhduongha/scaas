@@ -472,20 +472,21 @@ library ZetherPoolLib {
         (p.cOut, p.dOut) = (t.legs[0].cOut, t.dOut);
         (p.leaf, p.label, p.entryRef) = (leaf, w.label, w.entryRef);
         p.depositor = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.yFrom));
-        Bases memory b = _depositBases(set);
+        Bases memory b = _keyBases(set, _depositId(), 0);
         Dom memory d = Dom(ChainEnvCode.chainUid(), block.chainid, address(this));
         ZetherPoolTypes.ZetherPoolSigma memory s = sigma;
         _verifyDepositSigma(d, w.digest, p, b, s);
         _verifyOpeningPok(d, w.digest, 1, keccak256(depositProof), b, s.cCp, s.pok);
     }
 
-    /// ZAP-0009: the deposit key's bases from the tail of its digest preimage, `… ‖ u32be(1) ‖ (u8 role ‖ u32be j ‖ B_1) ‖
-    /// B_2 ‖ B_3` (circuit 18 commits one column); the preimage is the one whose `sha256` the token checked at creation
-    /// (`PoolKeyDigest`), so its layout is the pinned key's.
-    function _depositBases(IZetherPoolVerifier set) private view returns (Bases memory b) {
-        bytes memory k = set.keyBytes(_depositId());
+    /// ZAP-0009: key `id`'s bases from the tail of its digest preimage, `… ‖ u32be(m) ‖ (u8 role ‖ u32be j ‖ B_1) per
+    /// column ‖ B_2 ‖ B_3`: `B_1` of the column `back` places before the last (133 B each), the shared `B_2`, `B_3`. The
+    /// preimage is the one whose `sha256` the token checked at creation (`PoolKeyDigest`), so its layout is the pinned
+    /// key's.
+    function _keyBases(IZetherPoolVerifier set, uint8 id, uint256 back) private view returns (Bases memory b) {
+        bytes memory k = set.keyBytes(id);
         uint256 n = k.length;
-        (b.b1, b.b2, b.b3) = (_g1At(k, n - 384), _g1At(k, n - 256), _g1At(k, n - 128));
+        (b.b1, b.b2, b.b3) = (_g1At(k, n - 384 - 133 * back), _g1At(k, n - 256), _g1At(k, n - 128));
     }
 
     function _g1At(bytes memory k, uint256 o) private pure returns (IZetherToken.G1 memory g) {
@@ -534,8 +535,9 @@ library ZetherPoolLib {
     /// (`NotAField`); a free slot for the change (`TreeFull`, ZAP-0069); `root` in the window (`UnknownRoot`); `aspRoot`
     /// zero under `ALL` (`AspRootForbidden`), else in the association window (`CHAIN_DERIVED`) or the ASP's (`NAMED_ASP`)
     /// (`UnknownAspRoot`); `nullifier` unspent (`NullifierSpent`); a delivery only under `CREATOR` (`DeliveryForbidden`),
-    /// well formed (ZAP-0055); the auditor link the all-zero form (`AuditorLinkForbidden`; the linked tokens' check is
-    /// Task 21's). Every read before the verify, so a stale proof costs no pairing.
+    /// well formed (ZAP-0055); the auditor link present exactly when the token's `auditorLink` is on (absent: the all-zero
+    /// form; `AuditorLinkRequired`, `AuditorLinkForbidden`). Every read before the verify, so a stale proof costs no
+    /// pairing.
     function withdrawChecks(
         ZetherPoolTypes.ZetherPoolWithdraw calldata w,
         ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
@@ -551,7 +553,7 @@ library ZetherPoolLib {
         bool creator = l.ragequitMode == RAGEQUIT_CREATOR;
         if (!creator && !_deliveryEmpty(delivery)) revert IZetherPool.DeliveryForbidden();
         _checkDelivery(delivery, creator);
-        if (!_linkEmpty(link)) revert IZetherPool.AuditorLinkForbidden();
+        _checkLinkShape(l, link);
     }
 
     /// ZAP-0020 (8) and ZAP-0021's pool effects: the proof under the token's withdraw key over `(root, nullifier,
@@ -559,7 +561,9 @@ library ZetherPoolLib {
     /// from the statement digest (ZAP-0019) under the tail's domain separator; then the nullifier's record (kind 1) and
     /// the spend log, the change leaf (a zero change too), the delivery of the change, on `ZETHER` `[amount]G` into the
     /// recipient's pending, `totalShielded` lowered by what leaves the shielded side (`amount + fee` on `PUBLIC`, `fee`
-    /// on `ZETHER`, ZAP-0014), `PoolWithdrawn`. The token moves the public units after.
+    /// on `ZETHER`, ZAP-0014), `PoolWithdrawn`. With the token's auditor link the proof also takes `link.cCp`, then the
+    /// link's Σ (`BadAuditorLink`) and its opening PoK (`BadOpeningPok`), and the link record is stored (`_link`). The
+    /// token moves the public units after.
     function withdrawFinish(
         ZetherPoolTypes.ZetherPoolWithdraw calldata w,
         ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
@@ -567,8 +571,18 @@ library ZetherPoolLib {
         bytes calldata proof
     ) public {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
-        _withdrawVerify(l, w, _ctx(_withdrawCtxDigest(_tailWord(), w, delivery, link, l.auditorLink)), proof);
+        bytes32 digest = _withdrawCtxDigest(_tailWord(), w, delivery, link, l.auditorLink);
+        _withdrawVerify(l, w, link, _ctx(digest), proof);
+        if (l.auditorLink) _link(l, w.nullifier, digest, link, proof);
         _withdrawEffects(l, w, delivery);
+    }
+
+    /// ZAP-0013, ZAP-0066: the auditor link record of `nf` (its three statement points and `keyEpoch`); all zero when none.
+    function poolAuditorLink(bytes32 nf) public view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory r) {
+        ZetherPoolStore.AuditorLink storage a = ZetherPoolStore.$().auditorLinks[nf];
+        if (a.pointer == address(0)) return r;
+        (r.cA, r.dA, r.cCp) = abi.decode(SSTORE2.read(a.pointer), (IZetherToken.G1, IZetherToken.G1, IZetherToken.G1));
+        r.keyEpoch = a.keyEpoch;
     }
 
     /// ZAP-0008, ZAP-0066: the record of `nf` by named fields and its `withdrawMemos` word.
@@ -660,6 +674,38 @@ library ZetherPoolLib {
         }
     }
 
+    /// ZAP-0020 (6): the link present exactly when the token's `auditorLink` is on.
+    function _checkLinkShape(ZetherPoolStore.Layout storage l, ZetherPoolTypes.ZetherPoolAuditorLink calldata link)
+        private
+        view
+    {
+        bool on = l.auditorLink;
+        if (_linkEmpty(link) == on) {
+            if (on) revert IZetherPool.AuditorLinkRequired();
+            revert IZetherPool.AuditorLinkForbidden();
+        }
+    }
+
+    /// ZAP-0020 (8), ZAP-0040, ZAP-0067, ZAP-0013: the link's Σ under the token's current auditor key and epoch with the
+    /// bases of the key's last committed column (role 3), then the opening PoK of `link.cCp` over the proof's hash; the
+    /// record `C_a ‖ D_a ‖ C_cp` (384 B) by SSTORE2 with that epoch.
+    function _link(
+        ZetherPoolStore.Layout storage l,
+        bytes32 nf,
+        bytes32 digest,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) private {
+        Bases memory b = _keyBases(IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL)), _withdrawId(false), 0);
+        ZetherLib.ZetherStorage storage z = ZetherLib.$();
+        uint32 epoch = z.auditorEpoch;
+        Dom memory d = Dom(ChainEnvCode.chainUid(), block.chainid, address(this));
+        ZetherPoolTypes.ZetherPoolAuditorLink memory m = link;
+        _verifyAuditorLink(d, digest, abi.decode(z.auditorKey, (IZetherToken.G1)), epoch, b, m);
+        _verifyOpeningPok(d, digest, 3, keccak256(proof), b, m.cCp, m.pok);
+        l.auditorLinks[nf] = ZetherPoolStore.AuditorLink(SSTORE2.write(abi.encode(m.cA, m.dA, m.cCp)), epoch);
+    }
+
     /// ZAP-0020 (6): the absent link is its one canonical form, every one of its 35 static words zero.
     function _linkEmpty(ZetherPoolTypes.ZetherPoolAuditorLink calldata link) private pure returns (bool e) {
         assembly ("memory-safe") {
@@ -672,6 +718,7 @@ library ZetherPoolLib {
     function _withdrawVerify(
         ZetherPoolStore.Layout storage l,
         ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
         uint256 ctx,
         bytes calldata proof
     ) private view {
@@ -680,8 +727,9 @@ library ZetherPoolLib {
         (x[0], x[1], x[2], x[3], x[4], x[5], x[6]) =
         (uint256(w.root), uint256(w.nullifier), uint256(w.changeLeaf), w.amount, w.fee, ctx, l.poolId);
         if (assoc) x[7] = uint256(w.aspRoot);
-        IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL))
-            .verify(_withdrawId(false), x, new IZetherToken.G1[](0), proof);
+        IZetherToken.G1[] memory c = new IZetherToken.G1[](l.auditorLink ? 1 : 0);
+        if (l.auditorLink) c[0] = link.cCp;
+        IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL)).verify(_withdrawId(false), x, c, proof);
     }
 
     function _withdrawEffects(
