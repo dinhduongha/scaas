@@ -55,4 +55,47 @@
   <ItemGroup>
     <EmbeddedResource Include="$(PqzProbeDir)probe_stmt.hex;$(PqzProbeDir)probe_pqzl.hex;$(PqzProbeDir)probe_pqzh.hex" LogicalName="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
+
+  <!-- fndsa-precompile FP-5 (the Merkle hash plan's Task 9a): FnDsaKat's start-up rows compiled in from the Falcon vector
+       file, read in place (start-up reads no repository file): the input of each wire row named here, in FnDsaKat.Rows'
+       order, one per line in the resource fndsa_kat.hex. Set-independent (Falcon does not depend on the PQZ set). -->
+  <PropertyGroup>
+    <FnDsaVectors>$(MSBuildThisFileDirectory)../../../smartcontracts/vectors/fndsa/verify.json</FnDsaVectors>
+    <FnDsaKatHex>$(BaseIntermediateOutputPath)fndsa_kat.hex</FnDsaKatHex>
+  </PropertyGroup>
+  <ItemGroup>
+    <FnDsaKatRow Include="fndsa512-kat-0;fndsa512-msg;fndsa512-norm-eq;fndsa512-norm-over;fndsa512-pk-header-other;fndsa512-dec-2048" />
+    <FnDsaKatRow Include="fndsa1024-kat-0;fndsa1024-msg;fndsa1024-norm-eq;fndsa1024-norm-over;fndsa1024-pk-header-other;fndsa1024-dec-2048" />
+  </ItemGroup>
+  <UsingTask TaskName="FnDsaKatRows" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Json ParameterType="System.String" Required="true" />
+      <Ids ParameterType="System.String[]" Required="true" />
+      <Out ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // the generator's compact rows: "id":"<id>", then that row's "input":"0x<hex>"
+        string j = System.IO.File.ReadAllText(Json);
+        var lines = new System.Collections.Generic.List<string>();
+        foreach (string id in Ids)
+        {
+            int r = j.IndexOf("\"id\":\"" + id + "\"", System.StringComparison.Ordinal);
+            int s = r < 0 ? -1 : j.IndexOf("\"input\":\"", r, System.StringComparison.Ordinal);
+            int e = r < 0 ? -1 : j.IndexOf('}', r);
+            if (s < 0 || s > e) { Log.LogError(Json + ": no wire row input for " + id); return false; }
+            s += 9;
+            lines.Add(j.Substring(s, j.IndexOf('"', s) - s));
+        }
+        System.IO.File.WriteAllLines(Out, lines);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="FnDsaKatResource" BeforeTargets="PrepareForBuild" Inputs="$(FnDsaVectors);$(MSBuildThisFileFullPath)" Outputs="$(FnDsaKatHex)">
+    <MakeDir Directories="$(BaseIntermediateOutputPath)" />
+    <FnDsaKatRows Json="$(FnDsaVectors)" Ids="@(FnDsaKatRow)" Out="$(FnDsaKatHex)" />
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="$(FnDsaKatHex)" LogicalName="fndsa_kat.hex" Visible="false" />
+  </ItemGroup>
 </Project>

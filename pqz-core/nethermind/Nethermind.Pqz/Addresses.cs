@@ -12,4 +12,7 @@ public static class PqzAddresses
     public static readonly Address MlDsa65 = new("0x000000000000000000000000000000005caa0013");
     /// <summary>CTR-UA-0039 (owner 2026-11-04): EIP-8355's ML-DSA-87 in the same form.</summary>
     public static readonly Address MlDsa87 = new("0x000000000000000000000000000000005caa0014");
+    /// <summary>fndsa-precompile FP-2: Falcon-512 and Falcon-1024, the next free addresses after <see cref="MlDsa87"/>.</summary>
+    public static readonly Address FnDsa512 = new("0x000000000000000000000000000000005caa0015");
+    public static readonly Address FnDsa1024 = new("0x000000000000000000000000000000005caa0016");
 }

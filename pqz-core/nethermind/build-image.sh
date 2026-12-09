@@ -120,8 +120,7 @@ readelf -d $SO | grep NEEDED
 echo "\$ nm -D --defined-only $SO | grep ' T '"
 nm -D --defined-only $SO | grep ' T '
 # the image check (fndsa-precompile FP-15): the licence notices and the library at the pin, in the node image and (CALIB=1)
-# the calib image. The PQZ-START line's FnDsaKat digest is checked once the plugin carries FnDsaKat (the Merkle hash
-# plan's Task 9a).
+# the calib image; then the node image's PQZ-START line carries FnDsaKat's pinned digest (below).
 for I in "$TAG" $([ "${CALIB:-0}" = 1 ] && echo "$TAG-calib"); do
     Y=bin/image-check-files
     rm -rf $Y && mkdir -p $Y
@@ -145,5 +144,27 @@ for I in "$TAG" $([ "${CALIB:-0}" = 1 ] && echo "$TAG-calib"); do
     }
     echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin $EXP"
 done
+# FnDsaKat's pinned digest in the node image's PQZ-START line (fndsa-precompile FP-5, FP-15; the Merkle hash plan's Task
+# 9a): a throwaway node (no network; the test chainspec with the set's provisional schedule from genesis) up to its
+# start-up checks, then removed (the container goes once the line is read, which ends the log stream; at most 300 s)
+FK=$(sed -n 's/.*ExpectedHash = "\([0-9a-f]\{64\}\)";.*/\1/p' Nethermind.Pqz/FnDsaKat.cs)
+S=bin/image-start
+rm -rf $S && mkdir -p $S
+run python3 -I chain/patch-chainspec.py Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json "chain/engine-pqz-provisional-${SET%%-*}.json" 0 $S/genesis.json --testnet-reset
+N=pqz-image-start-$$
+docker run -d --name "$N" --memory 2g --cpus 2 --network none -v "$(pwd)/$S:/c:ro" "$TAG" --config none \
+    --Init.ChainSpecPath /c/genesis.json --data-dir /nethermind/image-start-data >/dev/null
+LINE=$(timeout 300 docker logs -f "$N" 2>&1 | {
+    grep -m1 -E '^PQZ-(START|REFUSE)'
+    docker rm -f "$N" >/dev/null
+}) || :
+echo "$LINE"
+case "$LINE" in
+    "PQZ-START "*" fndsa_kat=$FK "*) echo "image check $TAG: PQZ-START carries FnDsaKat's digest $FK" ;;
+    *)
+        echo "FAIL $TAG: no PQZ-START line with fndsa_kat=$FK"
+        exit 1
+        ;;
+esac
 run docker run --rm "$TAG" --version
 echo "build-image: ok"

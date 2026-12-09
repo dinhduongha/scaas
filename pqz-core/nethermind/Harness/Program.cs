@@ -25,8 +25,25 @@ using Nethermind.Serialization.Json;
 //   Harness mldsa-fault [variant]                  (test child: a non-crypto exception in MlDsa.Verify ⇒ exit 120;
 //                                                   variants logger | stderr | message | blocking-exit | crypto-logger
 //                                                   | blocking-stderr | blocking-logger, review 3w-delta U3h-2, Fable F-1)
+//   Harness fndsa-fault <status>                   (test child: that status at the Falcon shell's seam ⇒ a node fault,
+//                                                   exit 120 or the watchdog's abort; fndsa-precompile FP-5)
 return args.Length > 0 && args[0] == "fault" ? Fault.Exec(args) : args.Length > 0 && args[0] == "panic" ? Panic.Exec(args)
-    : args.Length > 0 && args[0] == "mldsa-fault" ? MlDsaFault.Exec(args.Length > 1 ? args[1] : "") : Run.Exec(args);
+    : args.Length > 0 && args[0] == "mldsa-fault" ? MlDsaFault.Exec(args.Length > 1 ? args[1] : "")
+    : args.Length > 1 && args[0] == "fndsa-fault" ? FnDsaFault.Exec(int.Parse(args[1])) : Run.Exec(args);
+
+/// <summary>fndsa-precompile FP-3, FP-5: a status other than verdict 0 or 1 at the Falcon shell's seam (the fault status 2,
+/// an illegal one) is <c>PQZ-NODE-FAULT</c> and the node's end, never a word.</summary>
+static class FnDsaFault
+{
+    public static int Exec(int status)
+    {
+        byte[] input = new byte[FnDsa.Pk512 + FnDsa.Sig512 + 32];
+        Console.WriteLine($"fndsa fault child: the seam answers status {status}");
+        byte[] o = FnDsa.Verify(FnDsa.Logn512, input, (_, _) => status);
+        Console.WriteLine($"fndsa fault child: returned {Convert.ToHexStringLower(o)} (must not happen)");
+        return 1;
+    }
+}
 
 /// <summary>Review 3w T-16 (D4): an exception other than <see cref="CryptographicException"/> inside an ML-DSA verify,
 /// raised through the <see cref="MlDsa.VerifyFn"/> seam, is <c>PQZ-NODE-FAULT</c> and exit 120, never a word.</summary>

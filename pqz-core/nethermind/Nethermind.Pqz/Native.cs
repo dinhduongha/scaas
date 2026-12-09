@@ -121,6 +121,22 @@ public static unsafe partial class PqzNative
     private static partial nuint pqz_max_input();
 
     [LibraryImport("pqz_ffi")]
+    private static partial int pqz_fndsa_verify(uint logn, byte* input, nuint len);
+
+    /// <summary><c>pqz_fndsa_verify</c>'s three legal statuses (pqz_ffi.h, fndsa-precompile FP-3, controller call 8); any
+    /// other value is illegal.</summary>
+    public const int FnDsaVerdict0 = 0, FnDsaVerdict1 = 1, FnDsaFault = 2;
+
+    /// <summary>The Falcon export (fndsa-precompile FP-3): the status for <c>pk ‖ sig ‖ msg</c> at degree
+    /// <paramref name="logn"/> (9 or 10); the input is pinned for the call (an empty span is a null pointer with length 0,
+    /// which the ABI allows).</summary>
+    public static int FnDsaVerify(uint logn, ReadOnlySpan<byte> input)
+    {
+        fixed (byte* i = input)
+            return pqz_fndsa_verify(logn, i, (nuint)input.Length);
+    }
+
+    [LibraryImport("pqz_ffi")]
     private static partial nint pqz_pool_rows(byte* output, nuint cap);
 
     /// <summary>The library's pool length table (<c>pqz_pool_rows</c>, PQP-0051): one 37-byte row

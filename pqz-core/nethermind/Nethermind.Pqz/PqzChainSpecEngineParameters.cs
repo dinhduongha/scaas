@@ -156,6 +156,10 @@ public class PqzSchedule
     public required long MlDsa65Gas { get; init; }
     /// <summary>Optional (CTR-UA-0039 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
     public long? MlDsa87Gas { get; init; }
+    /// <summary>Optional (fndsa-precompile FP-4), as <see cref="MlDsa87Gas"/>: absent ⇒ <c>FNDSA512</c> / <c>FNDSA1024</c> is
+    /// inactive under this schedule; present ⇒ a positive integer. The same in every set's schedule.</summary>
+    public long? FnDsa512Gas { get; init; }
+    public long? FnDsa1024Gas { get; init; }
     /// <summary>Optional (PQP-0051): op 15's fixed price under a schedule holding the complete pool row set
     /// (<see cref="PoolComplete"/>); the start-up check refuses it without that set.</summary>
     public long? PoolSelftestGas { get; init; }
@@ -226,6 +230,8 @@ public class PqzSchedule
         if (MlDsa44Gas < MlDsa.Base44) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa44Gas {MlDsa44Gas} < EIP-8355's {MlDsa.Base44}");
         if (MlDsa65Gas < MlDsa.Base65) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa65Gas {MlDsa65Gas} < EIP-8355's {MlDsa.Base65}");
         if (MlDsa87Gas < MlDsa.Base87) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa87Gas {MlDsa87Gas} < EIP-8355's {MlDsa.Base87}");
+        if (FnDsa512Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsa512Gas {FnDsa512Gas} (positive)");
+        if (FnDsa1024Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: fndsa1024Gas {FnDsa1024Gas} (positive)");
         MinGas = Pqz.Min(r => r.Gas);
         _rows = rows;
     }
@@ -263,7 +269,7 @@ public class PqzSchedule
     }
 
     public override string ToString() =>
-        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}{(MerklePrices.Any(p => p is not null) ? $", op13 [{string.Join(", ", MerklePrices.Select(p => p?.ToString() ?? "-"))}]" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}}}";
+        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}{(MerklePrices.Any(p => p is not null) ? $", op13 [{string.Join(", ", MerklePrices.Select(p => p?.ToString() ?? "-"))}]" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}{(FnDsa512Gas is { } f9 ? $", fndsa512 {f9}" : "")}{(FnDsa1024Gas is { } f10 ? $", fndsa1024 {f10}" : "")}}}";
 }
 
 /// <summary>One row of the library's pool length table (<c>pqz_pool_rows</c>, pqz_ffi.h): op, id, statement length.</summary>
