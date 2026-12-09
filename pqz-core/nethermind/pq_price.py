@@ -11,14 +11,13 @@ alike. ML-DSA figures go to the owner, never into a schedule. Per kind:
     base = ceil(max(gas - w * ceil(msgLen / 32))) over every row of every pass, w = 64 for a Falcon degree, 6 for an
            ML-DSA level (FP-2): the smallest base whose charge covers every row at its own length
 The whole input is refused, nothing written (exit 1): fewer than two passes, passes holding different kinds, a file that
-cannot be read (not JSON, or not an object with a list of rows of known kinds), two passes with the same `pass` id
-or a pass without one; an older table at the output path is removed. Per kind, withheld (no price; printed with its
-reason and rows, for the owner) and every other kind priced: no 65,536-byte row in each class in every pass, or a
-gas figure that is not a finite number. The table holds the priced kinds only ("no kind priced" when it is empty)."""
+cannot be read (not JSON, or not an object with a list of rows of known kinds, each with a class and a number for
+msgLen), two passes with the same `pass` id or a pass without one. Per kind, withheld (no price; printed with its
+reason and rows, for the owner) and every other kind priced: no 65,536-byte row in each class in every pass, or a gas
+figure that is not a finite number. The table holds the priced kinds only ("no kind priced" when it is empty)."""
 
 import json
 import math
-import os
 import sys
 
 FALCON = ("fndsa512", "fndsa1024")
@@ -45,14 +44,16 @@ def finite(g):
 
 def shape(p):
     """a pass's shape, or the reason it cannot be read: an object with a list of rows, each an object whose kind is one
-    of WORD's and whose msgLen is a non-negative integer"""
+    of WORD's, with a class and a msgLen that is a number"""
     if not isinstance(p, dict) or not isinstance(p.get("rows"), list):
         return "not an object with a list of rows"
     for r in p["rows"]:
         if not isinstance(r, dict) or r.get("kind") not in WORD:
             return f"a row not an object of a known kind: {str(r)[:80]}"
-        if type(r.get("msgLen")) is not int or r["msgLen"] < 0:
-            return f"{r.get('id')}: msgLen {r.get('msgLen')!r}"
+        if "class" not in r:
+            return f"{r.get('id')}: no class"
+        if type(r.get("msgLen")) not in (int, float):
+            return f"{r.get('id')}: msgLen {str(r.get('msgLen'))[:40]}"
     return None
 
 
@@ -111,8 +112,6 @@ def main(argv):
             passes.append(p)
         table, withheld = price(passes)
     except Refused as e:
-        if os.path.exists(argv[-1]):
-            os.remove(argv[-1])  # no older table survives a refusal (a later add-schedule.py must not read it)
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1
     with open(argv[-1], "w") as f:
@@ -122,7 +121,7 @@ def main(argv):
     for k, (why, rows) in withheld.items():
         print(f"pq_price: WITHHELD {k} (no price, to the owner): {why}")
         for i, r in rows:
-            print(f"  {i} {r['id']} {r['msgLen']} B gas {r['gas']}")
+            print(f"  {i} {r.get('id')} {r['msgLen']} B gas {str(r.get('gas'))[:40]}")
     return 0
 
 

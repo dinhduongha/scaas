@@ -41,6 +41,13 @@ def falcon_pass(base, slope=64, bump=None, kinds=("fndsa512", "fndsa1024")):
     return {"pass": f"fixture-pass{next(_IDS)}", "tEcMs": 0.02, "rows": rows}
 
 
+def strip(p, key, value=None, kind=None):
+    """the pass with one row's key removed (value None) or set to value; the first row, or the first of kind"""
+    r = next(r for r in p["rows"] if kind in (None, r["kind"]))
+    r.pop(key) if value is None else r.update({key: value})
+    return p
+
+
 def cli(*files):
     return subprocess.run([sys.executable, "-I", P.__file__, *files], capture_output=True, text=True)
 
@@ -184,6 +191,8 @@ class PqPrice(unittest.TestCase):
             ("rows not a list", {"pass": "fixture-rowsdict", "rows": {}}),
             ("a row not an object", {"pass": "fixture-rowstr", "rows": ["x"]}),
             ("a kind outside WORD", other),
+            ("a row without class", strip(falcon_pass(40_000), "class")),
+            ("a msgLen not a number", strip(falcon_pass(40_000), "msgLen", "96")),
         ):
             with tempfile.TemporaryDirectory() as d:
                 a, b, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
@@ -204,26 +213,39 @@ class PqPrice(unittest.TestCase):
             t, w = P.price([a, b])
             self.assertEqual(t, {"fndsa512": 40_000}, f"{bad!r}: the other kind priced")
             self.assertIn("not finite", w["fndsa1024"][0], repr(bad))
-        with tempfile.TemporaryDirectory() as d:
-            fa, fb, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
-            json.dump(a, open(fa, "w"))
-            b2 = falcon_pass(40_000)
-            # a marker gas, written to the file as an integer of 401 digits
-            next(r for r in b2["rows"] if r["kind"] == "fndsa1024")["gas"] = 7
-            open(fb, "w").write(json.dumps(b2).replace('"gas": 7}', '"gas": 1' + "0" * 400 + "}"))
-            r = cli(fa, fb, out)
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertEqual(json.load(open(out)), {"fndsa512": 40_000})
-            self.assertIn("WITHHELD fndsa1024", r.stdout)
+        # through the CLI: a gas of 401 digits, a row without gas, a row without id (its kind withheld): no traceback
+        big = falcon_pass(40_000)
+        next(r for r in big["rows"] if r["kind"] == "fndsa1024")["gas"] = 7  # a marker, written as 401 digits
+        noid = falcon_pass(40_000)
+        r1, r2 = [r for r in noid["rows"] if r["kind"] == "fndsa1024"][:2]
+        r1.pop("id"), r2.pop("gas")
+        for name, text in (
+            ("401 digits", json.dumps(big).replace('"gas": 7}', '"gas": 1' + "0" * 400 + "}")),
+            ("no gas", json.dumps(strip(falcon_pass(40_000), "gas", kind="fndsa1024"))),
+            ("no id", json.dumps(noid)),
+        ):
+            with tempfile.TemporaryDirectory() as d:
+                fa, fb, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
+                json.dump(a, open(fa, "w"))
+                open(fb, "w").write(text)
+                r = cli(fa, fb, out)
+                self.assertEqual(r.returncode, 0, f"{name}: {r.stdout}{r.stderr}")
+                self.assertNotIn("Traceback", r.stderr, name)
+                self.assertEqual(json.load(open(out)), {"fndsa512": 40_000}, name)
+                self.assertIn("WITHHELD fndsa1024", r.stdout, name)
 
-    def test_refusal_removes_stale_table(self):
+    def test_refusal_leaves_last_file(self):
+        # the output path forgotten: the second pass file is the last argument; the refusal writes and removes nothing
         with tempfile.TemporaryDirectory() as d:
-            a, out = os.path.join(d, "a.json"), os.path.join(d, "prices.json")
+            a, b = os.path.join(d, "pass1-pq.json"), os.path.join(d, "pass2-pq.json")
             json.dump(falcon_pass(40_000), open(a, "w"))
-            json.dump({"fndsa512": 1}, open(out, "w"))  # an older table at the output path
-            r = cli(a, out)  # one pass: the whole input refused
+            json.dump(falcon_pass(40_000), open(b, "w"))
+            before = open(b, "rb").read()
+            r = cli(a, b)  # one pass: the whole input refused
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertFalse(os.path.exists(out), "no stale table survives a refusal")
+            self.assertEqual(
+                open(b, "rb").read() if os.path.exists(b) else None, before, "the pass file left as it was"
+            )
 
     def test_all_withheld_no_kind_priced(self):
         a, b = falcon_pass(40_000), falcon_pass(40_000)
