@@ -177,7 +177,9 @@ fn fndsa_generation_deterministic() {
 }
 
 /// the timed rows (FP-7, FP-10): the listed lengths, one row of 65,536 B per degree and class and none longer (revision
-/// 10), two word counts of at least 1 KiB per degree and class, two draw counts per degree
+/// 10), two word counts of at least 1 KiB per degree and class, two draw counts per degree. The name is the Task 7a
+/// test's (the slope fit it served is gone, revision 10); the two-word-count assert stays as the spec says and pins the
+/// generator's list (it cannot fail on its own while 4,096 and 65,536 are required above it).
 #[test]
 fn fndsa_timed_rows_cover_fit() {
     let wire = rows(fresh(), "wire");
@@ -205,6 +207,7 @@ fn fndsa_timed_rows_cover_fit() {
                 }
                 draws.insert(num(r, "draws"));
             }
+            // pins the generator's list of lengths of at least 1 KiB (implied by 4,096 and 65,536 above)
             assert!(
                 words.len() >= 2,
                 "{kind} {c}: {} word counts of at least 1 KiB",

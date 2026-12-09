@@ -307,8 +307,10 @@ static class Cal
         W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; selftestGas = the smallest row = {minGas:N0} (D6, R3)");
 
         // ML-DSA and Falcon (fndsa-precompile FP-10, FP-13 (h)): the PQ verify rows, every call checking its word; the pass
-        // output for pq_price.py; the ML-DSA keys of this one-schedule output from the same rows (review 3w T-18: level 87
-        // too), at least EIP-8355's base
+        // output for pq_price.py. The three ML-DSA keys of this one-schedule output are the rows' largest raw gas (the
+        // 65,536 B rows included, review 3w T-18: level 87 too), at least EIP-8355's base, kept so the file has the
+        // schedule's required fields; they are never installed (a schedule keeps its ML-DSA keys, FP-10; the plan's
+        // Task 13), and the figure for the owner is pq_price.py's
         JsonObject pqPass = PqVerify.Time(pqRows!, N, tEc, label, W);
         File.WriteAllText(Path.Combine(outDir, $"{label}-pq.json"), pqPass.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         long[] mlGas = new long[3];
@@ -318,7 +320,7 @@ static class Cal
             var (lvl, bas) = levels[lv];
             long cal = pqPass["rows"]!.AsArray().Where(r => (string)r!["kind"]! == $"mldsa{lvl}").Max(r => (long)r!["gas"]!);
             mlGas[lv] = Math.Max(bas, cal);
-            W($"ML-DSA-{lvl}: the PQ verify rows' largest gas {cal:N0}, EIP-8355 BASE {bas:N0} ⇒ mldsa{lvl}Gas {mlGas[lv]:N0}");
+            W($"ML-DSA-{lvl}: the PQ verify rows' largest raw gas {cal:N0} (the long row included; not installed: a schedule keeps its ML-DSA keys, FP-10; the figure for the owner is pq_price.py's)");
         }
 
         W("");

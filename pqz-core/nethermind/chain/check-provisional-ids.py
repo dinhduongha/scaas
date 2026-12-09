@@ -92,7 +92,7 @@ def main():
     got = rows(here / "engine-pqz.json")
     other = sorted({i[:8] for i in got if i not in ids["n2304"]})
     print(
-        f"engine-pqz.json (n2304-kmax4096): {'ok' if not other else 'refused at start-up, retired ids ' + str(other) + ' (a calibration rewrites it)'}"
+        f"engine-pqz.json (n2304-kmax4096): {'ok' if not other else 'refused at start-up, retired ids ' + str(other) + ' (the reset step or add-schedule.py renews it; a calibration pass never writes it)'}"
     )
     sys.exit(1 if bad else 0)
 

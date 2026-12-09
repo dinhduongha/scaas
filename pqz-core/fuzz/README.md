@@ -156,7 +156,7 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   the same one; a verdict 1 only on a frame of at least `PK + SIG` bytes whose two headers are right (the lengths are
   the oracle's own). The summary line counts per kind the verdicts 1 and the refusals after the length and header
   checks (frames that passed both and answered 0). Seeds: every `wire` row of
-  `smartcontracts/vectors/fndsa/verify.json` behind its selector byte (102, at every set); `seeds.py` reads them back
+  `smartcontracts/vectors/fndsa/verify.json` behind its selector byte (106, at every set); `seeds.py` reads them back
   and compares them with the file as a multiset. `-max_len=68610` (the selector and the longest full frame, 1,280 +
   1,793 + 65,536 bytes, the long timed row of FP-7 revision 10), not the 512 of the edit-script targets; `run.sh`
   refuses a seed longer than that before the campaign. `run.sh fndsa <seconds>`.
