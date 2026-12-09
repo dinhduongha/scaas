@@ -1,0 +1,8 @@
+# 20 mutants at commit fa85e41f6 (name | outcome | test)
+rq-pause-checked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_openUnderPause'
+rq-freeze-hook-applied | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_frozenDepositorRagequits'
+rq-leaf-from-record | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_changeNoteRagequit'
+rq-payout-to-sender | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_cooperativeRagequit'
+rq-public-total-not-lowered | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_bothSources'
+rq-any-signer | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_onlyRecordedDepositorSigns'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

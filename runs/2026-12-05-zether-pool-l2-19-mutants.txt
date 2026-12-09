@@ -1,0 +1,10 @@
+# 19 mutants at commit fa85e41f6 (name | outcome | test)
+wd-nullifier-not-written | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_aliasNullifierCannotDoubleSpend'
+wd-nf-range-skipped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_aliasNullifierCannotDoubleSpend'
+wd-fee-not-subtracted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_bothLegsAccepted'
+wd-payee-shield-pool-ok | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_payeeVectors'
+wd-zero-change-not-inserted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_zeroChangeInserted'
+wd-ctx-without-chainuid | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_foreignChainUid'
+wd-verify-before-root-scan | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_staleRootCostsNoVerify'
+wd-regfeeto-skipped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_frozenRelayerRefused'
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
