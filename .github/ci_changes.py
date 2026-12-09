@@ -92,6 +92,8 @@ JOBS = {
         "pqz-core/nethermind/chain/add-schedule.py",
         "pqz-core/nethermind/mldsa_rows.mjs",
         "pqz-core/nethermind/mldsa-rows.json",
+        # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
+        "clients/clientkeys/package-lock.json",
     ]
     + VENDOR
     + RT,
@@ -390,6 +392,7 @@ if __name__ == "__main__":
         "smartcontracts/vectors/fndsa/check.py",
         "pqz-core/nethermind/pq_price.py",
         "pqz-core/nethermind/mldsa-rows.json",
+        "clients/clientkeys/package-lock.json",
         "vendor/falcon-rs-0.4.0.VENDORED.md",
         "vendor/falcon-rs-0.3.1.VENDORED.md",
         "scripts/vendor.sh",
