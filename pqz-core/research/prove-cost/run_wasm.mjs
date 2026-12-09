@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // wasm32 prover cost per case (see src/lib.rs): node run_wasm.mjs <prove_cost.wasm> [--dry] [--n 10] [--from a] [--to b]
-//   [--cases i,j,...] [--emit <dir>] [--rnd-fails | --rnd-unfilled]
-// A fresh instance per case: its linear memory after the fixture (load) and after the proofs (wasm memory only grows,
-// so the latter is the case's peak). Every proof's randomness: the module asks its import host.random32 once per proof,
-// 32 fresh bytes from crypto.getRandomValues (inside the timed call); a throw there is reported as a failure (0), which
+//   [--cases i,j,...] [--emit <dir>] [--rnd-fails | --rnd-unfilled] [--record <json> | --expect <json>]
+// A fresh instance per case: its linear memory after the fixture (load) and after its first proof, before the verify
+// (wasm memory only grows, so the latter is the prover's peak). --record: those peaks to <json> ({name: MiB}); --expect:
+// each case's peak must equal <json>'s figure for its name, else the run fails (PQP-0052's wasm32 peak per relation,
+// owner 2026-12-09; peak_check.sh shows a wrong figure failing). Every proof's randomness: the module asks its import
+// host.random32 once per proof, 32 fresh bytes from crypto.getRandomValues (inside the timed call); a throw there is reported as a failure (0), which
 // the prove entry answers with its error. --dry: proved once and verified, no clock read. --rnd-fails, --rnd-unfilled
 // (negative controls): the import reports failure, or success without writing; every case must end in the entry's error. --emit: the first proof's precompile input per case to <dir>/case<i>.bin (op, u32 length, statement,
 // proof), for a native check (research/pool-gap --dearest ... --dry --input). UNAUDITED.
@@ -34,6 +36,10 @@ const total = inst().count();
 const from = arg("--from", 0),
   to = Math.min(arg("--to", total - 1), total - 1);
 const emit = rest.includes("--emit") ? rest[rest.indexOf("--emit") + 1] : null;
+const opt = (k) => (rest.includes(k) ? rest[rest.indexOf(k) + 1] : null);
+const record = opt("--record"),
+  expect = opt("--expect") && JSON.parse(readFileSync(opt("--expect"), "utf8"));
+const peaks = {};
 const only = rest.includes("--cases") ? new Set(rest[rest.indexOf("--cases") + 1].split(",").map(Number)) : null;
 const text = (x, n) => new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.name_ptr(), n));
 let ran = 0;
@@ -55,9 +61,12 @@ const MiB = (x) => (x.memory.buffer.byteLength / 1048576).toFixed(1);
 console.log(
   `# prove-cost wasm32; cases ${from}..=${to} of ${total}; ${dry ? "dry: proved once and verified, no clock read" : `timed, n ${n} per case`}`,
 );
-console.log("| case | name | proof B | verifies | p50 ms | p99 ms | memory after fixture MiB | peak MiB |");
+console.log(
+  "| case | name | proof B | verifies | p50 ms | p99 ms | memory after fixture MiB | peak MiB (after the first proof) |",
+);
 console.log("|---|---|---|---|---|---|---|---|");
-let bad = 0;
+let bad = 0,
+  wrong = 0;
 for (let i = from; i <= to; i++) {
   if (only && !only.has(i)) continue;
   ran++;
@@ -65,7 +74,13 @@ for (let i = from; i <= to; i++) {
   const name = text(x, x.load(i));
   const fixture = MiB(x);
   const len = x.prove();
+  const peak = MiB(x);
   const ok = len > 0 && x.verify() === 1;
+  peaks[name] = peak;
+  if (expect && expect[name] !== peak) {
+    wrong++;
+    console.log(`FIGURE case ${i} ${name}: peak ${peak} MiB, expected ${expect[name]}`);
+  }
   if (emit && ok) {
     const st = new Uint8Array(x.memory.buffer, x.stmt_ptr(), x.stmt_len());
     const pf = new Uint8Array(x.memory.buffer, x.proof_ptr(), len);
@@ -90,7 +105,8 @@ for (let i = from; i <= to; i++) {
     const q = (p) => t[Math.round((t.length - 1) * p)].toFixed(1);
     [p50, p99] = [q(0.5), q(0.99)];
   }
-  console.log(`| ${i} | ${name} | ${len} | ${ok ? "yes" : "NO"} | ${p50} | ${p99} | ${fixture} | ${MiB(x)} |`);
+  console.log(`| ${i} | ${name} | ${len} | ${ok ? "yes" : "NO"} | ${p50} | ${p99} | ${fixture} | ${peak} |`);
 }
-console.log(`cases ${ran}, not verified ${bad}`);
-process.exit(bad > 0 || ran === 0 ? 1 : 0);
+if (record) writeFileSync(record, JSON.stringify(peaks, null, 1) + "\n");
+console.log(`cases ${ran}, not verified ${bad}${expect ? `, peak not the expected figure ${wrong}` : ""}`);
+process.exit(bad > 0 || wrong > 0 || ran === 0 ? 1 : 0);
