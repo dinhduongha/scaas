@@ -288,11 +288,19 @@ contract PoolLedgerInvariantTest is PoolHiddenBase, PoolRagequitBase {
 /// @notice The hidden deposit under the same ledger (ZAP-0014; controller call 33): the rows of `entries.json` (Task 18's
 ///         scenario) in any order beside `PoolLedgerInvariantTest`'s; a deposit moves `V` from the depositor's `acc` into a
 ///         note; with a beneficiary the inner fee (`confidentialFee`) leaves `acc` too, paid in public units out of
-///         `SHIELD_POOL` (`totalShielded − fee`). UNAUDITED.
+///         `SHIELD_POOL` (`totalShielded − fee`). Beside it, Task 35's payee: carol's transfers to bob with a native id
+///         as the fee's beneficiary. UNAUDITED.
 contract PoolHiddenDepositInvariantTest is PoolEntryBase {
+    /// Task 35's payee in the ledger: a native id (no registration) as the inner fee's beneficiary
+    bytes32 constant NAT = bytes32(uint256(uint160(address(0xFEE0))));
+    uint256 constant FV = 10;
+    uint256 constant MAX_FEES = 4;
+
     mapping(address => uint256) ap;
     mapping(address => uint256) live;
     uint256 hit;
+    uint256 feeHits;
+    uint256 carolAcc = B_ACC; // carol's `acc` on A (her hidden row is the forged one), as the prover needs it
 
     function setUp() public {
         _scenario();
@@ -303,8 +311,8 @@ contract PoolHiddenDepositInvariantTest is PoolEntryBase {
             ap[t] = NormalZetherToken(t).totalShielded() - live[t];
         }
         targetContract(address(this));
-        bytes4[] memory s = new bytes4[](1);
-        s[0] = this.handleHiddenDeposit.selector;
+        bytes4[] memory s = new bytes4[](2);
+        (s[0], s[1]) = (this.handleHiddenDeposit.selector, this.handleFeeToNativeId.selector);
         targetSelector(FuzzSelector(address(this), s));
     }
 
@@ -327,6 +335,26 @@ contract PoolHiddenDepositInvariantTest is PoolEntryBase {
 
     /// forge-config: default.invariant.runs = 16
     /// forge-config: default.invariant.depth = 24
+    /// carol sends `FV` to bob on A with a native id as the inner fee's beneficiary (Task 35, CTR-ZTH-0005's Change):
+    /// the fee leaves `acc` and `totalShielded`, paid in public units out of `SHIELD_POOL`.
+    function doFeeTransfer() external {
+        NormalZetherToken t = NormalZetherToken(ptok[0]);
+        ZetherTypes.UA b = ZetherTypes.UA.wrap(NAT);
+        Tx memory x = _proveTransfer(t, carol, bob, FV, carolAcc, b, 0);
+        t.mtxConfidentialTransferSingle(_zSingle(x.payload, b), x.proof);
+    }
+
+    function handleFeeToNativeId(uint256) external {
+        if (feeHits >= MAX_FEES) return;
+        address t = ptok[0];
+        uint256 fee = NormalZetherToken(t).confidentialFee();
+        try this.doFeeTransfer() {
+            carolAcc -= FV + fee;
+            ap[t] -= fee; // `FV` stays shielded (bob's pending)
+            ++feeHits;
+        } catch {}
+    }
+
     function invariant_poolConserves() public view {
         for (uint256 i; i < 4; ++i) {
             address t = ptok[i];
@@ -356,5 +384,15 @@ contract PoolHiddenDepositInvariantTest is PoolEntryBase {
             invariant_shieldPoolBacksTotal();
         }
         assertEq(hit, 5, "every row but the forged one (row 5)");
+        uint256 paid = NormalZetherToken(ptok[0]).balanceOfUA(NAT);
+        this.handleFeeToNativeId(0);
+        invariant_poolConserves();
+        invariant_shieldPoolBacksTotal();
+        assertEq(feeHits, 1, "the fee to a native id");
+        assertEq(
+            NormalZetherToken(ptok[0]).balanceOfUA(NAT),
+            paid + NormalZetherToken(ptok[0]).confidentialFee() * SCALE,
+            "the native id paid fee x scale"
+        );
     }
 }

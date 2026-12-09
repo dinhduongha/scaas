@@ -1,5 +1,6 @@
-# 35 mutants at commit 45ace4a1b (name | outcome | test)
+# 35 mutants at commit c9b379189 (name | outcome | test)
 fee-beneficiary-zether-check-restored | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherFeeBeneficiary.t.sol' --match-test 'test_paid_nativeId_everyEntry'
 fee-beneficiary-payee-check-dropped | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherFeeBeneficiary.t.sol' --match-test 'test_refused_shieldPool_everyEntry|test_refused_unregisteredDerivedUa_everyEntry'
 fee-zero-beneficiary-pays | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherFeeBeneficiary.t.sol' --match-test 'test_zeroBeneficiary_paysNothing_everyEntry'
-3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+inv-fee-to-native-id-refused | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolInvariant.t.sol' --match-test 'test_handlerReachesTheHiddenDeposit'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

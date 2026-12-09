@@ -674,6 +674,12 @@ TASKS = {
             forge(T35, "test_zeroBeneficiary_paysNothing_everyEntry"),
             "zero beneficiary refused",
         ),
+        (
+            "inv-fee-to-native-id-refused",
+            [(LIB, FEE35, FEE35.replace("private pure", "private view").replace(ZERO35, ZERO35 + "        _requireRegistered(c, beneficiary);\n"))],
+            forge(T27, "test_handlerReachesTheHiddenDeposit"),
+            "the fee to a native id",
+        ),
     ],
 }
 
