@@ -35,7 +35,7 @@ MUTANTS = [
     # the per-word term dropped (FNDSA512)
     (
         "fp-per-word-dropped",
-        [(FN, "(ulong)MlDsa.Gas(inputData.Length, FnDsa.Pk512, FnDsa.Sig512, g)", "(ulong)g")],
+        [(FN, "(ulong)FnDsa.Gas(inputData.Length, FnDsa.Pk512, FnDsa.Sig512, g)", "(ulong)g")],
         run_tests("FnDsa_price_at_0_32_33"),
         "FnDsa_price_at_0_32_33",
     ),

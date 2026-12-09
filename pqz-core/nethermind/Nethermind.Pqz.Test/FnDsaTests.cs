@@ -81,22 +81,26 @@ public class FnDsaTests
         }
     }
 
-    /// <summary>FP-2: the key's price + 6 per started 32-byte word after <c>PK + SIG</c>, at 0, 32 and 33 message bytes (and
-    /// below the split: the key alone).</summary>
+    /// <summary>FP-2 (revision 10, owner 2026-12-09): the key's price + 64 per started 32-byte word after <c>PK + SIG</c>
+    /// (Falcon's own constant), at 0, 32 and 33 message bytes (and below the split: the key alone); the ML-DSA prices at
+    /// the same lengths keep 6 per word (+ 0, 6 and 12).</summary>
     [Test]
     public void FnDsa_price_at_0_32_33()
     {
-        JsonObject s = With(With(SpecTests.Schedule(T1), "fndsa512Gas", Gas512), "fndsa1024Gas", Gas1024);
+        JsonObject s = With(With(With(SpecTests.Schedule(T1), "fndsa512Gas", Gas512), "fndsa1024Gas", Gas1024), "mldsa87Gas", 13_501);
         IReleaseSpec spec = SpecTests.Provider(SpecTests.WithPqz(s)).GetSpec(new ForkActivation(10_000, T1));
-        foreach (var (pk, sig, g, gas) in new (int, int, long, Func<byte[], ulong>)[]
+        foreach (var (pk, sig, g, w, gas) in new (int, int, long, long, Func<byte[], ulong>)[]
                  {
-                     (FnDsa.Pk512, FnDsa.Sig512, Gas512, i => FnDsa512Precompile.Instance.DataGasCost(i, spec)),
-                     (FnDsa.Pk1024, FnDsa.Sig1024, Gas1024, i => FnDsa1024Precompile.Instance.DataGasCost(i, spec)),
+                     (FnDsa.Pk512, FnDsa.Sig512, Gas512, 64, i => FnDsa512Precompile.Instance.DataGasCost(i, spec)),
+                     (FnDsa.Pk1024, FnDsa.Sig1024, Gas1024, 64, i => FnDsa1024Precompile.Instance.DataGasCost(i, spec)),
+                     (MlDsa.Pk44, MlDsa.Sig44, 6500, 6, i => MlDsa44Precompile.Instance.DataGasCost(i, spec)),
+                     (MlDsa.Pk65, MlDsa.Sig65, 9000, 6, i => MlDsa65Precompile.Instance.DataGasCost(i, spec)),
+                     (MlDsa.Pk87, MlDsa.Sig87, 13_501, 6, i => MlDsa87Precompile.Instance.DataGasCost(i, spec)),
                  })
         {
             Assert.That(gas(new byte[pk + sig]), Is.EqualTo((ulong)g), $"PK {pk}: 0 message bytes");
-            Assert.That(gas(new byte[pk + sig + 32]), Is.EqualTo((ulong)(g + 6)), $"PK {pk}: 32");
-            Assert.That(gas(new byte[pk + sig + 33]), Is.EqualTo((ulong)(g + 12)), $"PK {pk}: 33");
+            Assert.That(gas(new byte[pk + sig + 32]), Is.EqualTo((ulong)(g + w)), $"PK {pk}: 32");
+            Assert.That(gas(new byte[pk + sig + 33]), Is.EqualTo((ulong)(g + 2 * w)), $"PK {pk}: 33");
             Assert.That(gas(new byte[pk]), Is.EqualTo((ulong)g), $"PK {pk}: below the split");
         }
     }
