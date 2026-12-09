@@ -90,7 +90,7 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
 
 The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
 [the public-wraps spec](../superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-0001 … PWR-0019).
-**Status.** Factory half BUILT on branch `public-wraps-build` (public wraps plan Task A3: `createPublicWraps`,
+**Status.** Factory half BUILT on branch `public-wraps-build` (public wraps plan Task A3, commit 899cef518: `createPublicWraps`,
 `publicWraps`, the public notice; UNAUDITED): until the pool release of kinds 3 and 5 carries the hook every call reverts
 `PublicWrapUnsupported`. Token half (the hook, the public default config, PWR-0008 … PWR-0012) SPECIFIED: it waits for
 the pool releases (owner 2026-12-02). The spec review of 2026-12-04 (four Fable
