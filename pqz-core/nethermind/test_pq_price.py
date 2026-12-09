@@ -204,6 +204,17 @@ class PqPrice(unittest.TestCase):
                 self.assertNotIn("Traceback", r.stderr, name)
                 self.assertFalse(os.path.exists(out), name)
 
+    def test_msglen_number_priced(self):
+        # a negative or float msgLen is a number: priced as before, no check of its own (R2-2, minimal checks)
+        for v, want in ((-32, 40_064), (96.0, 40_000)):
+            with tempfile.TemporaryDirectory() as d:
+                a, b, out = (os.path.join(d, f) for f in ("a.json", "b.json", "prices.json"))
+                json.dump(strip(falcon_pass(40_000), "msgLen", v), open(a, "w"))
+                json.dump(falcon_pass(40_000), open(b, "w"))
+                r = cli(a, b, out)
+                self.assertEqual(r.returncode, 0, f"msgLen {v!r}: " + r.stdout + r.stderr)
+                self.assertEqual(json.load(open(out))["fndsa512"], want, f"msgLen {v!r}")
+
     def test_non_number_gas_withheld(self):
         # a gas that is no finite number (null, a string, missing, an integer too large for a float): that kind withheld
         for bad in (None, "41000", 10**400, "absent"):
