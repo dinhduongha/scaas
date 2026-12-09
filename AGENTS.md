@@ -184,9 +184,9 @@ test, the touched gates. Multi-step gates log per step and resume. Full output s
 A review (spec or code, any reviewer, the audit rounds) follows the skill `scaas-review` or `scaas-audit` and covers every dimension of [docs/review.md](docs/review.md), with one area
 per layer touched, a cross-layer area, a cryptography area and an adversarial area ([ARCH-POS-0022](docs/review.md#ARCH-POS-0022)).
 A round of several tasks on one branch ([ARCH-POS-0043](docs/decisions/ARCH-POS-0043.md), owner 2026-12-09): each task runs
-red first, its own tests, the build and the size gate. Each group of tasks, up to the last task that edits source (the
-plan names its group ends), runs once at its end: the group's mutants, every suite the change reaches at the default set,
-every pin moved (old → new), and the other sets. A pqz-core group's mutants run before the full gate. The full matrix
+red first, its own tests, its mutants, the build and the size gate. Each group of tasks, up to the last task that edits
+source (the plan names its group ends), runs once at its end: every suite the change reaches at the default set, every
+pin moved (old → new), and the other sets. The full matrix
 (every forge directory, the set-sensitive tests at the four sets, node and e2e, clients, vectors) runs once at the
 round's end, before the merge, on the final tree. The rules above still decide what that matrix holds. It runs on
 CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f full=ci-full`); the machine runs only
