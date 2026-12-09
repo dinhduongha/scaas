@@ -20,8 +20,8 @@ and per shape the entry can submit (a PRECOMPILE token: no opening, an empty ver
     "floor-bound": 2^24 - 1,000,000 < floor <= 2^24: figure 48 B - E - lengthCharge, a hard limit
     "over-cap":    floor > 2^24: no figure, no price fits
 A missing vector row is an error, never a default. An execution input without a value (op 13's prices before the
-owner's run, read from pool-prices.json; an EVM side, the codec or an authorization without a measurement or a
-justified bound) leaves the shape unresolved: no figure, it has not passed. n2560-kmax16384 is a customer set: its
+owner's run, read from pool-prices.json; an EVM side or the codec without its bound in pool-evm-bounds/bounds.json,
+Task 12's forge harness, each bound entering E once; an authorization without a measurement) leaves the shape unresolved: no figure, it has not passed. n2560-kmax16384 is a customer set: its
 shapes keep bytes and kind only (the Merkle hash plan's Global Constraints)."""
 
 import json
@@ -34,6 +34,8 @@ ROOT = os.path.normpath(os.path.join(HERE, "../.."))
 POOL_VEC = os.path.join(ROOT, "smartcontracts/vectors/pqz-pool")
 SETS_DIR = os.path.join(ROOT, "pqz-core/params/sets")
 PRICES = os.path.join(HERE, "pool-prices.json")  # op 13's four prices per set, from the owner's run (Task 13)
+# the EVM-side bounds before L2 (the Merkle hash plan's Task 12: pool-evm-bounds/bounds.py, its forge harness)
+BOUNDS = os.path.join(HERE, "pool-evm-bounds", "bounds.json")
 OUT = os.path.join(HERE, "pool-ceilings.json")
 CAP = 1 << 24
 LIMIT = CAP - 1_000_000
@@ -79,6 +81,11 @@ TREE_WRITES = {
 }
 CODEC = ("WITHDRAW-HIDDEN", "NOTE-OUT", "LINK", "RAGEQUIT-HID")  # the entries that take a packed ciphertext
 AUTH = ("RAGEQUIT-PUB", "RAGEQUIT-HID")
+# the bounds the rows read (bounds.json's items): each tree write's EVM side by op 13 mode (a PATH in a proof row is the
+# stored-node association write of step 2 where poolAssocStep() = 2) and the codec by the v legs; bounds.json also holds
+# the exclusions' (exclusion1, exclusion2), which no proof row carries
+EVM_SIDE = {"APPEND": "append", "PATH": "pathStored"}
+EVM_BOUNDS = ("append", "pathStored", "codec1", "codec2")
 MERKLE_FIELD = {
     ("APPEND", "mds"): "poolAppendMdsGas",
     ("APPEND", "p2"): "poolAppendP2Gas",
@@ -123,23 +130,25 @@ def figure(kind, cd, e):
     return None
 
 
-def execution(relation, shape, matrix, prices):
-    """E's items, each once: [{item, gas}], gas None where no value exists"""
+def execution(relation, shape, matrix, prices, bounds, nv):
+    """E's items, each once: [{item, gas}], gas None where no value exists; bounds: {item: gas} at the set (may lack
+    any), nv: the packed ciphertext's v legs"""
     modes = TREE_WRITES[(relation, shape)]
     out = [{"item": "entry work (the spike's allowance)", "gas": WORK_INSERT if modes else WORK[relation]}]
     for m in modes:
-        out.append({"item": f"{m} EVM side", "gas": None})
+        out.append({"item": f"{m} EVM side", "gas": bounds.get(EVM_SIDE[m])})
         p = None if prices is None else prices[MERKLE_FIELD[(m, matrix)]]
         out.append({"item": f"op 13 {m} {matrix}", "gas": p})
     if relation in CODEC:
-        out.append({"item": "codec", "gas": None})
+        out.append({"item": "codec", "gas": bounds.get("codec2" if nv == 2 else "codec1")})
     if relation in AUTH:
         out.append({"item": "depositor authorization", "gas": None})
     return out
 
 
-def compute(pool_vec=POOL_VEC, prices=None):
-    """prices: {set: {the four chainspec fields}}; None reads PRICES (absent file: no prices)"""
+def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
+    """prices: {set: {the four chainspec fields}}; None reads PRICES (absent file: no prices). bounds: {set: {item:
+    gas}}; None reads BOUNDS (absent file: no bounds)"""
 
     def read(p):
         if not os.path.isfile(p):
@@ -149,6 +158,13 @@ def compute(pool_vec=POOL_VEC, prices=None):
 
     if prices is None:
         prices = read(PRICES) if os.path.isfile(PRICES) else {}
+    if bounds is None:
+        r = read(BOUNDS) if os.path.isfile(BOUNDS) else {"sets": {}}
+        bounds = {s: {k: v["gas"] for k, v in b.items()} for s, b in r["sets"].items()}
+    for s, b in bounds.items():
+        for k, v in b.items():
+            if type(v) is not int or v <= 0:
+                raise InputError(f"{s} {k}: the bound {v!r} is not a positive integer")
     sets = sorted(d for d in os.listdir(pool_vec) if os.path.isfile(os.path.join(pool_vec, d, "max-proof-len.json")))
     if not sets:
         raise InputError("no pool set")
@@ -194,7 +210,7 @@ def compute(pool_vec=POOL_VEC, prices=None):
                 if s not in FIGURE_SETS:
                     x |= {"figure": None, "status": "informational (a customer set: bytes and kind only)"}
                 else:
-                    ex = execution(rel, sh, mx, p)
+                    ex = execution(rel, sh, mx, p, bounds.get(s, {}), nv)
                     missing = [e["item"] for e in ex if e["gas"] is None]
                     e = None if missing else sum(e["gas"] for e in ex)
                     if kind == "over-cap":

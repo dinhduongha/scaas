@@ -250,13 +250,97 @@ class PoolCeilings(unittest.TestCase):
                 P.compute(pool_vec=t)
 
     def test_unresolved_until_bounded(self):
-        # before Task 12's bounds every shape of a figure set lacks an execution input: unresolved, no figure
+        # before the owner's run (Task 13) every shape of a figure set with a tree write lacks op 13's price, and a
+        # ragequit its authorization: unresolved, no figure; the EVM sides and the codec carry Task 12's bounds
         for s in P.FIGURE_SETS:
             for k, x in shapes(self.j, s).items():
                 if x["kind"] == "over-cap":
                     continue
-                self.assertIsNone(x["figure"], k)
-                self.assertTrue(x["status"].startswith("unresolved: "), k)
+                missing = [e["item"] for e in x["execution"] if e["gas"] is None]
+                self.assertTrue(all(m.startswith("op 13") or m == "depositor authorization" for m in missing), k)
+                if missing:
+                    self.assertIsNone(x["figure"], k)
+                    self.assertTrue(x["status"].startswith("unresolved: "), k)
+
+    def bounds(self, bump=0):
+        """a fixture bound per item and set, distinct (never Task 12's figures)"""
+        return {
+            s: {k: 10_000 * (i + 1) + 101 * (s == N2048) + bump for i, k in enumerate(P.EVM_BOUNDS)}
+            for s in P.FIGURE_SETS
+        }
+
+    def test_evm_bounds_are_inputs(self):
+        ps = {N2304: prices(31_001, 37_003, 41_005, 43_007), N2048: prices(47_011, 53_013, 59_017, 61_019)}
+        b = self.bounds()
+        j = P.compute(prices=ps, bounds=b)
+        seen = set()
+        for s in P.FIGURE_SETS:
+            for (rel, fl, mx, sh), x in shapes(j, s).items():
+                items = [(e["item"], e["gas"]) for e in x["execution"]]
+                want = [(f"{m} EVM side", b[s][P.EVM_SIDE[m]]) for m in P.TREE_WRITES[(rel, sh)]]
+                got = [i for i in items if i[0].endswith("EVM side")]
+                self.assertEqual(got, want, f"{s} {rel} {fl} {mx} {sh}: each tree write's bound, once")
+                codec = [g for i, g in items if i == "codec"]
+                if rel in P.CODEC:
+                    two = P.LEGS[rel] == "U" and fl[6:8] == "U1"
+                    self.assertEqual(codec, [b[s]["codec2" if two else "codec1"]], f"{s} {rel} {fl} {sh}")
+                    seen.add("codec2" if two else "codec1")
+                else:
+                    self.assertEqual(codec, [], f"{s} {rel} {fl} {sh}: no codec")
+                seen |= {P.EVM_SIDE[m] for m in P.TREE_WRITES[(rel, sh)]}
+                if x["figure"] is not None:
+                    e = sum(g for _, g in items)
+                    self.assertEqual(x["figure"], P.figure(x["kind"], x["calldata"], e + x["lengthCharge"]))
+        self.assertEqual(seen, {"append", "pathStored", "codec1", "codec2"}, "every bound the rows read")
+        # one bound raised by 1,000: each figure that takes it falls by exactly 1,000 (counted once), no other moves
+        for item, uses in (
+            ("append", lambda rel, fl, sh: "APPEND" in P.TREE_WRITES[(rel, sh)]),
+            ("pathStored", lambda rel, fl, sh: "PATH" in P.TREE_WRITES[(rel, sh)]),
+            ("codec2", lambda rel, fl, sh: rel in P.CODEC and P.LEGS[rel] == "U" and fl[6:8] == "U1"),
+        ):
+            b2 = self.bounds()
+            b2[N2304][item] += 1_000
+            j2 = P.compute(prices=ps, bounds=b2)
+            moved = 0
+            for k, x in shapes(j, N2304).items():
+                y = shapes(j2, N2304)[k]
+                if x["figure"] is None:
+                    self.assertIsNone(y["figure"], k)
+                    continue
+                d = 1_000 if uses(k[0], k[1], k[3]) else 0
+                self.assertEqual(x["figure"] - y["figure"], d, f"{item} {k}")
+                moved += d > 0
+            self.assertGreater(moved, 0, item)
+            for k, x in shapes(j, N2048).items():
+                self.assertEqual(x["figure"], shapes(j2, N2048)[k]["figure"], f"{item}: another set unchanged")
+
+    def test_missing_bound_is_unresolved(self):
+        ps = {N2304: prices(31_001, 37_003, 41_005, 43_007), N2048: prices(47_011, 53_013, 59_017, 61_019)}
+        b = self.bounds()
+        del b[N2304]["codec2"]
+        j = P.compute(prices=ps, bounds=b)
+        for (rel, fl, mx, sh), x in shapes(j, N2304).items():
+            if x["kind"] == "over-cap" or rel in P.AUTH:
+                continue
+            two = rel in P.CODEC and P.LEGS[rel] == "U" and fl[6:8] == "U1"
+            if two:
+                self.assertIsNone(x["figure"], (rel, fl, sh))
+                self.assertIn("codec", x["status"], (rel, fl, sh))
+            else:
+                self.assertIsNotNone(x["figure"], (rel, fl, sh))
+        # no bound file: every EVM side and codec unresolved, never a default
+        j = P.compute(prices=ps, bounds={})
+        for s in P.FIGURE_SETS:
+            for x in shapes(j, s).values():
+                for e in x["execution"]:
+                    if e["item"].endswith("EVM side") or e["item"] == "codec":
+                        self.assertIsNone(e["gas"])
+        # the committed result file holds every bound the rows read, as integers
+        with open(P.BOUNDS) as f:
+            r = json.load(f)
+        for s in P.FIGURE_SETS:
+            for k in P.EVM_BOUNDS:
+                self.assertIs(type(r["sets"][s][k]["gas"]), int, f"{s} {k}")
 
 
 class PoolCorpus(unittest.TestCase):
