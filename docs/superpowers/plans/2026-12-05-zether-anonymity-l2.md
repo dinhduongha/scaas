@@ -351,7 +351,7 @@ release checks over the whole.
 24. **`ZetherPoolLib` over its library T-1 line (35,694 B) from Task 21 on** (owner 2026-12-09): no split until the last
     source task (26); the split is decided then, before the batch after Task 27; the size gate's `ZetherPoolLib` error
     is known until then. Its baseline row stays unmoved so the gate keeps showing it; any other contract crossing its
-    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B; Task 24: 44,409 → 46,620 B; Task 26: 46,620 → 47,483 B.
+    T-1 line still stops the task. Task 21: 34,112 → 36,683 B; Task 22: 36,683 → 43,644 B; Task 23: 43,644 → 44,409 B; Task 24: 44,409 → 46,620 B; Task 26: 46,620 → 47,483 B; the split (call 32): `ZetherPoolLib` 47,483 → 33,738 B, `ZetherPoolSpendLib` 22,551 B (new).
 25. **The hidden withdraw's rows and mutants** (2026-12-09, Task 22; controller call, the owner may override):
     `PoolHiddenFixture.t.sol` (`HIDDEN_FIXTURE=1`) writes `hidden-fixture.json` over `PoolWithdrawBase`'s scenario and
     four kind-2 tokens (H0 `FULL` / `BUNDLE`, H1 `NONE` / `COMPACT`, H2 `OPTIONAL` / `BUNDLE`, H3 `OPTIONAL` /
@@ -436,6 +436,20 @@ release checks over the whole.
     entry generator of `zether-pool-vectors` a release form, `release <entry>`, over the transcript pinned by
     `POOL_TRANSCRIPT_SHA256`, from fixture forms written from chain state: keys 18, 0, 4, 1, 8, 9, 2, 6, 16 and 17.
     Task 31's three-entry e2e and Task 36's group use it; Task 36's open item 1 is closed.
+32. **`ZetherPoolLib` split by flow** (owner 2026-12-09, option 1 of the measured breakdown after Task 26).
+    `ZetherPoolLib` keeps init, config and sink, the note tree, the public and hidden deposits, the ASP root, the
+    exclusion and association tree, the deliveries and every `pool*` view. A new linked external library,
+    `ZetherPoolSpendLib`, takes the public withdraw with its auditor link, the hidden withdraw with its credit, and
+    the ragequit (`withdrawOpen`, `withdrawChecks`, `withdrawFinish`, `withdrawHiddenChecks`,
+    `withdrawHiddenFinish`, `ragequitChecks`, `ragequitFinish` and their private helpers). Each entry calls one
+    library and neither library calls the other. The shared Σ, PoK, point, tree, delivery and typed-digest helpers
+    stay `ZetherPoolLib`'s internal functions, compiled into both (accepted); the six that were private become
+    internal, and `poolOpen`'s checks become the internal `_poolOpen`. No `fallback()`: the faces and module O keep
+    their declared forwarders (ARCH-POS-0029). `ZetherPoolSpendLib` joins the Zether kinds' link closure (deploy
+    `_zetherLibs`, `Catalogue.closureLibs`, `LinkClosure`); it links `PoseidonBls` only (one DELEGATECALL, the change
+    leaf's insert). The split is its own commit before Task 27. In it, the earlier mutant lists follow the moved
+    text into `ZetherPoolSpendLib` (the runner's `_follow`), and list 18's signature edit is anchored on the
+    deposit's own call (the ragequit's, since Task 20, reads the same line).
 
 ---
 

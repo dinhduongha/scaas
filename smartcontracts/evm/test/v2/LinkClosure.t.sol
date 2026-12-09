@@ -15,6 +15,7 @@ import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
@@ -67,7 +68,8 @@ contract LinkClosureTest is Test {
         "ZetherPoolKeysPart1",
         "ZetherPoolKeysPart2",
         "ZetherPoolLib",
-        "PoseidonBls"
+        "PoseidonBls",
+        "ZetherPoolSpendLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -95,6 +97,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolKeysPart2")) return address(ZetherPoolKeysPart2);
         if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
         if (h == keccak256("PoseidonBls")) return address(PoseidonBls);
+        if (h == keccak256("ZetherPoolSpendLib")) return address(ZetherPoolSpendLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -385,7 +388,10 @@ contract LinkClosureTest is Test {
     /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `ZetherLib` (exactly 1, -> `ZetherPoolLib.init`, zether-pool L2
     /// Task 14: 0 -> 1) and in `ZetherPoolLib` (exactly 7, -> `PoseidonBls.hash2` and `PoseidonBls.rootOf`, external: the
     /// public deposit's leaf and the association leaf, reached since zether-pool L2 Task 17: 0 -> 4; `poolExclude`'s
-    /// `_assocZero`, its leaf's `hash2` and the two `rootOf` of the old and the zeroed path, Task 24: 4 -> 7).
+    /// `_assocZero`, its leaf's `hash2` and the two `rootOf` of the old and the zeroed path, Task 24: 4 -> 7) and in
+    /// `ZetherPoolSpendLib` (exactly 1, -> `PoseidonBls.hash2`: the change leaf's insert, `ZetherPoolLib._insert`
+    /// compiled in; the split by flow, controller call 32: new, 1; `ZetherPoolLib` stays 7, its deposits insert by the
+    /// same site).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -406,7 +412,7 @@ contract LinkClosureTest is Test {
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
-                        || h == keccak256("ZetherLib")
+                        || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
                         ? 1
                         : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));

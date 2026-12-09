@@ -1,8 +1,10 @@
 {
   "_forms": {
     "PoseidonBls": "library",
-    "ZetherPoolLib": "library"
+    "ZetherPoolLib": "library",
+    "ZetherPoolSpendLib": "library"
   },
   "PoseidonBls": 35386,
-  "ZetherPoolLib": 34112
+  "ZetherPoolLib": 33738,
+  "ZetherPoolSpendLib": 22551
 }

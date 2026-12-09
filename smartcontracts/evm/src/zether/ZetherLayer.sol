@@ -13,6 +13,7 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "./pool/ZetherPoolSpendLib.sol";
 import {IZetherPool} from "./pool/IZetherPool.sol";
 import {ZetherPoolTypes} from "./pool/ZetherPoolTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
@@ -312,16 +313,16 @@ abstract contract ZetherLayer is MetaTokenBase {
         bytes calldata proof
     ) internal {
         (delivery, link, proof);
-        ZetherPoolLib.withdrawOpen(w.chainUid, w.validUntilBlock);
+        ZetherPoolSpendLib.withdrawOpen(w.chainUid, w.validUntilBlock);
         _regPoolPause();
         _withdrawPayees(w.leg, w.recipient, w.relayer, w.fee);
-        _lib(address(ZetherPoolLib), ZetherPoolLib.withdrawChecks.selector, "");
+        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawChecks.selector, "");
         bool pub = w.leg == ZetherPoolTypes.LEG_PUBLIC;
         if (pub) _regReceiver(w.recipient);
         _regFeeTo(w.relayer, w.fee);
         _lib(
-            address(ZetherPoolLib),
-            ZetherPoolLib.withdrawFinish.selector,
+            address(ZetherPoolSpendLib),
+            ZetherPoolSpendLib.withdrawFinish.selector,
             abi.encode(_separator(ChainEnvCode.chainUid()))
         );
         if (pub) _fromPool(ZetherTypes.UA.wrap(w.recipient), w.amount);
@@ -343,17 +344,17 @@ abstract contract ZetherLayer is MetaTokenBase {
         bytes calldata proof
     ) internal {
         (credit, sigma, delivery, link, proof);
-        ZetherPoolLib.withdrawOpen(w.chainUid, w.validUntilBlock);
+        ZetherPoolSpendLib.withdrawOpen(w.chainUid, w.validUntilBlock);
         _regPoolPause();
         if (!ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(w.recipient))) {
             revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(w.recipient));
         }
         _relayerPayee(w.relayer, w.fee);
-        _lib(address(ZetherPoolLib), ZetherPoolLib.withdrawHiddenChecks.selector, "");
+        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawHiddenChecks.selector, "");
         _regFeeTo(w.relayer, w.fee);
         _lib(
-            address(ZetherPoolLib),
-            ZetherPoolLib.withdrawHiddenFinish.selector,
+            address(ZetherPoolSpendLib),
+            ZetherPoolSpendLib.withdrawHiddenFinish.selector,
             abi.encode(_separator(ChainEnvCode.chainUid()))
         );
         _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
@@ -404,15 +405,15 @@ abstract contract ZetherLayer is MetaTokenBase {
         (label, leafIndex, nullifier, validUntilBlock, proof);
         (bytes32 depositor, bytes32 digest, bytes32 signed) = abi.decode(
             _lib(
-                address(ZetherPoolLib),
-                ZetherPoolLib.ragequitChecks.selector,
+                address(ZetherPoolSpendLib),
+                ZetherPoolSpendLib.ragequitChecks.selector,
                 abi.encode(_separator(ChainEnvCode.chainUid()))
             ),
             (bytes32, bytes32, bytes32)
         );
         IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
         uint8 source = abi.decode(
-            _lib(address(ZetherPoolLib), ZetherPoolLib.ragequitFinish.selector, abi.encode(digest)), (uint8)
+            _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.ragequitFinish.selector, abi.encode(digest)), (uint8)
         );
         if (source == ZetherPoolTypes.SOURCE_PUBLIC) _fromPool(ZetherTypes.UA.wrap(depositor), amount);
     }
