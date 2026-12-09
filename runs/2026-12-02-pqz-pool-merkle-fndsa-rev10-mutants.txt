@@ -1,25 +1,27 @@
-# merkle-fndsa-rev10 mutants at commit 50d98ca39 (name | outcome | test)
+# merkle-fndsa-rev10 mutants at commit f569b6e2a (name | outcome | test)
 fp-word-6 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 fp-per-word-dropped-1024 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
-pc-base-two-passes | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-long-left-out | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-falcon-6 | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-pass-count-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-kind-set-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-pass-id-missing-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-pass-id-twice-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-long-row-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-non-finite-priced | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-one-kind-refuses-all | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-as-withheld-kind-taken | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-shape-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-kind-outside-word-taken | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-gas-type-unchecked | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-gas-overflow-uncaught | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-stale-table-kept | killed | python3 -I pqz-core/nethermind/test_pq_price.py
-pc-no-kind-priced-silent | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-base-two-passes | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-long-left-out | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-falcon-6 | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-pass-count-skipped | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-kind-set-skipped | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-pass-id-missing-skipped | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-pass-id-twice-skipped | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-long-row-skipped | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-non-finite-priced | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-one-kind-refuses-all | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+as-withheld-kind-taken | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-shape-skipped | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-kind-outside-word-taken | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-gas-type-unchecked | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-gas-overflow-uncaught | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-msglen-type-unchecked | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-class-unchecked | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-withheld-print-id | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-no-kind-priced-silent | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
 cv-timed-word-unchecked | killed | python3 -I smartcontracts/vectors/fndsa/test_check.py
 fv-no-long-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
 fv-longer-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
 fz-max-len-8192 | killed | PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1 rev10-mutant
-23 mutants, 23 killed, 0 survived (0 killed elsewhere), 0 not loaded
+25 mutants, 25 killed, 0 survived (0 killed elsewhere), 0 not loaded
