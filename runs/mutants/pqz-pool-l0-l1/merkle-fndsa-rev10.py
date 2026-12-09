@@ -147,12 +147,26 @@ MUTANTS = [
         T,
         "test_non_number_gas_withheld",
     ),
-    # review B-2: an older table survives a refusal
+    # round 2 R2-2: a msgLen that is not a number taken (a traceback, not "cannot be read")
     (
-        "pc-stale-table-kept",
-        [(PP, "            os.remove(argv[-1])", "            pass")],
+        "pc-msglen-type-unchecked",
+        [(PP, 'if type(r.get("msgLen")) not in (int, float):', "if False:")],
         T,
-        "test_refusal_removes_stale_table",
+        "test_malformed_pass_cannot_be_read",
+    ),
+    # round 2 R2-3: a row without class taken (KeyError in price, not "cannot be read")
+    (
+        "pc-class-unchecked",
+        [(PP, '        if "class" not in r:\n', "        if False:\n")],
+        T,
+        "test_malformed_pass_cannot_be_read",
+    ),
+    # round 2 R2-3: the WITHHELD rows printed with r["id"] (a row without id traces back)
+    (
+        "pc-withheld-print-id",
+        [(PP, "{i} {r.get('id')} {r['msgLen']} B", "{i} {r['id']} {r['msgLen']} B")],
+        T,
+        "test_non_number_gas_withheld",
     ),
     # review B-3: an empty table prints nothing after the path
     (
