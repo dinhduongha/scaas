@@ -138,7 +138,9 @@ ML-DSA side is built and Falcon's is added. A kind differs from another in this 
 | `fndsa1024` `0x0135` | `FNDSA1024` `0x…5caa0016` | 1,793 | 1,280 | 64 | `fndsa1024Gas`, optional | `FNDSA_PRECOMPILE` | as `fndsa512` | `verify.json` (FP-7) |
 
 The gas of a call of `L` input bytes is the kind's schedule key + `w` · ⌈max(0, `L` − `PK` − `SIG`) / 32⌉. A required
-key is a field of every schedule, an optional one activates with the first schedule that carries it (FP-4).
+key is a field of every schedule, an optional one activates with the first schedule that carries it (FP-4). The
+built EIP-8355 floors of the ML-DSA keys (`MlDsa.Base44` / `65` / `87`, CTR-PQZ's component rule) stay as built (§0
+item 10 changes no check).
 
 **FP-1 (two paths, exactly one per verifier).** A Falcon kind (`0x0132` `fndsa512`, `0x0135` `fndsa1024`) verifies through
 exactly one of: (a) the chain's Falcon precompile (FP-2), chosen at deploy by FP-9 and fixed in `FndsaVerifier`'s
@@ -271,7 +273,8 @@ compiled into the plugin build (start-up reads no repository file):
   probes are exactly `PK + SIG + 32` bytes of this kind (the length of every registry call, so a probe costs what a
   registry call costs); it never falls back to Solidity, so the CREATE2 address of a precompile-backed verifier can
   never hold a software one (a creation before activation reverts and leaves the address free). `MldsaVerifier` takes
-  the same rule, as it takes all of FP-6 (the table of §2);
+  the same rule and the cap rule of the next bullet (§0 item 10: the constructor and its cap); its `verify`, its
+  signed message (`pq_msg`, the empty context, CTR-UA-0023) and its cache path stay as built;
 - **the cap is in the address** (§0 item 7 (c)): `probeGas` is one function of the registry cap of the kind (the cap
   less the wrapper's own overhead, a constant per kind), so a wrapper's CREATE2 address names the cap it was probed
   under and another cap gives another address. Required property, a forge test per kind at each cap `DeployBase`
@@ -409,12 +412,14 @@ two or more passes. The checker is given every pass of the calibration, never a 
   and goes to the owner with its rows; every other kind is priced. The table the checker writes holds the priced
   kinds only, and `add-schedule.py` refuses a kind the table lacks. The ML-DSA levels' figures go to the owner
   (§6 item 5): their prices are active from genesis (FP-4);
-- each Falcon pass has its own output file (a pass id in the name, never overwritten on the same day); the price
-  per kind is written into every set's schedule;
+- each Falcon pass has its own output file (a pass id in the name, never overwritten on the same day); a Falcon
+  kind's price is written into every set's schedule (FP-4); an ML-DSA level's figure enters no schedule: a new
+  schedule copies the installed ML-DSA keys forward, whether or not the level was priced;
 - a calibration pass, with or without arguments, writes only its run directory. `chain/engine-pqz.json` changes only
   through the reset step or the append step (`add-schedule.py`); `calibrate.sh`'s copy of a pass's one-schedule output
   over it goes. Test: a full pass leaves a two-schedule `chain/engine-pqz.json` byte-identical.
-Until measured, no price exists and no schedule carries the keys. Caps: the Solidity path keeps 2,500,000 / 5,250,000;
+Until measured, no Falcon price exists and no schedule carries the Falcon keys. Falcon caps (the ML-DSA caps are
+`DeployBase`'s, unchanged): the Solidity path keeps 2,500,000 / 5,250,000;
 the precompile path keeps the same caps until a measurement on the SCaaS testnet (`FndsaVerifier.verify` through the
 precompile) sets lower ones with the margin policy of the ML-DSA caps (MD-11); a lowered cap is another wrapper, whose
 constructor probes under it (FP-6). A cap change moves the PQZ debit bound's figures of MD-13 for a Falcon holder:
@@ -551,7 +556,8 @@ in the same commit.
   signature body, and a well-encoded signature over another message reaches the norm check), so the charge must cover
   every measured row, valid or not, at its own length (FP-10). The cost per message word measured 38.6 to 56.1 gas
   (the whole verify, rows of 1 to 4 KiB, §0 item 8; its cause is HashToPoint's SHAKE256 absorb), which FP-2's 64
-  covers; the 64 KiB rows confirm it at the owner's run (FP-10). A charge of 6 left a long message
+  covers at those lengths; a 64 KiB row that costs more than 64 per word raises the base (FP-10), so the charge
+  covers every measured row up to 64 KiB. A charge of 6 left a long message
   underpriced. No input can panic the
   library (FP-8).
 - **No secrets.** Verification reads public data only; no constant-time requirement; [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)
@@ -594,7 +600,8 @@ in the same commit.
   refuses such a chain spec at start-up; `add-schedule.py` refuses a dropped key and a raised price; the provisional
   generator and its check with each optional key present and absent (FP-4); a calibration pass leaves a two-schedule
   `chain/engine-pqz.json` byte-identical (FP-10). The price checker (FP-10), one test per rule or check: the base over every pass, with the costliest row in a third
-  pass; a 64 KiB row that is the costliest sets the base; the same rows give a Falcon base at 64 per word and an
+  pass; a 64 KiB row with the largest `gas − w · words` sets the base (the base equals that row's value and changes
+  when the row is removed); the same rows give a Falcon base at 64 per word and an
   ML-DSA base at 6; one pass ⇒ everything refused; passes holding different kinds ⇒ everything refused; an
   unreadable file ⇒ everything refused; the same pass under two file names, and a pass without an id ⇒ everything
   refused, with two passes of distinct ids as the positive control (the tests' fixture gives each pass its own id);
@@ -882,3 +889,9 @@ no-rise rule's scope.
 table at the head of §2 holds what differs per kind; FP-13's (e), (g) and (h) are read in FP-4, FP-6, FP-7 and
 FP-10, and FP-13 keeps the standalone e2e; FP-16 is as it was. Where the entries above cite a lettered part of
 FP-13, that is its place at the time.
+
+**Revision 10, Codex round 2 (2026-12-09).** Five rows over the rewritten revision, each ruled by a fresh Fable
+agent before its fix (ARCH-POS-0037), all P3: C2-1 and C2-2 confirmed, C2-3, C2-4 and C2-5 wording. Applied, as
+scoping of text and no new check: what `MldsaVerifier` shares of FP-6 (C2-1); FP-10's closing text is Falcon's, an
+ML-DSA figure enters no schedule (C2-2); the built ML-DSA floors stay (C2-3 → §2); the long-row test's wording
+(C2-4 → §4); a long row raises the base (C2-5 → §3).
