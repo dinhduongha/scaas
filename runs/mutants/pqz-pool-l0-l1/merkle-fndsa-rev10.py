@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """fndsa-precompile revision 10's mutants (docs/superpowers/specs/2026-12-08-fndsa-precompile.md §4, §5; the Merkle hash
 plan's Tasks 7a, 7c, 9a, 11a; POOL_TASK=merkle-fndsa-rev10): Falcon's 64 per message word in the plugin, FP-10's price
-rule and checks in pq_price.py, add-schedule.py's refusal of a withheld kind, the 65,536-byte timed rows and the fuzz
-target's -max_len. Run after the commits, with the design set's artifacts exported (PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS,
+rule and checks in pq_price.py (with the code review's B-1 to B-3), check.py's timed word (C-2), add-schedule.py's
+refusal of a withheld kind, the 65,536-byte timed rows and the fuzz target's -max_len. Run after the commits, with the design set's artifacts exported (PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS,
 PQZ_HOOKS_DIR) and the fuzz targets built under PQZ_BUILD_TAG=rev10 (pqz-core/fuzz/build.sh).
 runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory."""
 
@@ -13,6 +13,7 @@ PP = "pqz-core/nethermind/pq_price.py"
 AS = "pqz-core/nethermind/chain/add-schedule.py"
 GEN = "pqz-core/ffi/src/bin/fndsa-vectors.rs"
 RUN = "pqz-core/fuzz/run.sh"
+CV = "smartcontracts/vectors/fndsa/check.py"
 T = "python3 -I pqz-core/nethermind/test_pq_price.py"
 PRICE = "FnDsa_price_at_0_32_33"
 # R-ffi --test fndsa_vectors at the design set (the generator run into a temp directory: a generator mutant reaches it)
@@ -117,6 +118,55 @@ MUTANTS = [
         [(AS, "    if kind not in t:\n", "    if False:\n")],
         T,
         "test_add_schedule_refuses_withheld_kind",
+    ),
+    # review B-1: a parseable pass of the wrong shape taken (a traceback, not "cannot be read")
+    (
+        "pc-shape-skipped",
+        [(PP, "            if why:\n", "            if False:\n")],
+        T,
+        "test_malformed_pass_cannot_be_read",
+    ),
+    # review B-1: a kind outside WORD no longer a wrong shape
+    (
+        "pc-kind-outside-word-taken",
+        [(PP, 'r.get("kind") not in WORD:', 'r.get("kind") is None:')],
+        T,
+        "test_malformed_pass_cannot_be_read",
+    ),
+    # review B-1: a non-number gas (null, a string) reaches math.isfinite
+    (
+        "pc-gas-type-unchecked",
+        [(PP, "return type(g) in (int, float) and math.isfinite(g)", "return math.isfinite(g)")],
+        T,
+        "test_non_number_gas_withheld",
+    ),
+    # review B-1: an integer too large for a float escapes as OverflowError
+    (
+        "pc-gas-overflow-uncaught",
+        [(PP, "    except OverflowError:\n", "    except ZeroDivisionError:\n")],
+        T,
+        "test_non_number_gas_withheld",
+    ),
+    # review B-2: an older table survives a refusal
+    (
+        "pc-stale-table-kept",
+        [(PP, "            os.remove(argv[-1])", "            pass")],
+        T,
+        "test_refusal_removes_stale_table",
+    ),
+    # review B-3: an empty table prints nothing after the path
+    (
+        "pc-no-kind-priced-silent",
+        [(PP, 'or "no kind priced"', 'or ""')],
+        T,
+        "test_all_withheld_no_kind_priced",
+    ),
+    # review C-2: check.py no longer checks a timed row's word
+    (
+        "cv-timed-word-unchecked",
+        [(CV, 'if want != (cls == "timed-valid"):', "if False:")],
+        "python3 -I smartcontracts/vectors/fndsa/test_check.py",
+        "test_timed_word_of_its_class",
     ),
     # the generator's long row left out
     (
