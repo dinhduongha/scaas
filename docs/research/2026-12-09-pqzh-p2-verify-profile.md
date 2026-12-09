@@ -182,3 +182,18 @@ affect anything later, as a compile-time guarantee. The verifier's constants pas
 that has no value storage and no value accessor at all, so any future verifier code that tries to read a value from that
 pass fails to compile; the prover's builder keeps its values, unchanged. All three prototypes stay in the repository as
 research (`prototype-P1-P1b-P2.patch`).
+
+The port (UNAUDITED): the pool builder `pool::cs::B<X: Val>` is generic over a sealed value type, `Fq` or `NoVal`.
+`B` (`B<Fq>`) is the prover's, the reference build's and the circuit cache's builder, as before. `Pass` (`B<NoVal>`) is
+the verifier's constants pass: its witness storage is a row count, its forms carry a `NoVal` that holds nothing and
+converts to no `Fq`, `rows()` / `val()` / `check()` exist on `B<Fq>` only, and no `Val` method returns an `Fq` from a
+value. A value read from the pass is a compile error, pinned by `compile_fail` doc tests (E0308, E0599) beside a
+compiling control on `B`. The pass's permutation runs on the sixteen constants (`perm_pass`). P2 is `fq::powers` and the
+four-lane `fq::batch_inv` in `verify_circuit`. Tests: the pass against the generic builder's pass and the full build
+over the pool vectors and fuzzed statements (`pool::rel::pass_tests`), a builder that carries the witness keeping
+the generic permutation on constants (`tests/pool_cs.rs` `perm_of_constants_keeps_values`), and the chains against one
+chain (`fq::tests::interleaved_chains_equal_one_chain`). End to end, a harness built once against b95488424 and once
+against the port gives byte-identical verdict lists over the 2,044 n2304-kmax4096 rows (the 121 pool vector rows: 38
+valid, 83 invalid; the pool and PQZH calibration corpora: 976 + 947 rows; in all 101 valid, 735 invalid, 1,208
+refused at decoding). Mutants: `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`, 13 killed, 1 equivalent (the
+partial-round mix, as above).
