@@ -53,7 +53,15 @@ COPY18 = (
     "        if (t.accSeq != a.accSeq) revert IZetherToken.StaleAccSeq(a.accSeq, t.accSeq);\n"
     "        if (t.sendCounter != a.sendCounter) revert IZetherToken.StaleSendCounter(a.sendCounter, t.sendCounter);\n"
 )
-AUTH18 = "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
+# the deposit's own (the ragequit's since Task 20 reads the same line): from the digests' call to the signature
+AUTH18 = (
+    "                ZetherPoolLib.depositHiddenDigests.selector,\n"
+    "                abi.encode(_separator(ChainEnvCode.chainUid()))\n"
+    "            ),\n"
+    "            (bytes32, bytes32, bytes32)\n"
+    "        );\n"
+    "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
+)
 ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
 T21 = "test/zether/pool/PoolAuditorLink.t.sol"
 AL21 = "        _verifyAuditorLink(d, digest, abi.decode(z.auditorKey, (IZetherToken.G1)), epoch, b, m);\n"
@@ -80,6 +88,11 @@ AUD26 = (
     '   "error": "MissingRole(uint8,bytes32)"\n  },\n'
 )
 NZRA = "smartcontracts/evm/test/vectors/selector_audit/NormalZetherRegulatedToken.json"
+SPL = "smartcontracts/evm/src/zether/pool/ZetherPoolSpendLib.sol"
+CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
+TWD = "test/zether/pool/PoolWithdraw.t.sol"
+CHKS = '        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawChecks.selector, "");\n'
+CATS = "    if (zth) l[n++] = address(ZetherPoolSpendLib); // controller call 32: module O's spends link it (the split by flow)\n"
 RST24 = "        (l.assocRoots[0], l.assocWindow) = (root, 1);\n        ++l.assocEpoch;\n"
 KEY22 = "        st.yRcpt = abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(recipient), (IZetherToken.G1));\n"
 TOT22 = "        z.totalShielded -= w.fee;\n        ZetherLib._credit(z, ZetherTypes.UA.wrap(w.recipient), abi.encode(credit.cW)"
@@ -624,6 +637,12 @@ TASKS = {
         ("abi-exclude-on-plain-face", [(NZ, AL26, EX26 + AL26)], forge(T26, "test_plainFaces_haveNoPoolExclude|test_everyEntryDeclaredOnItsKinds"), "test_plainFaces_haveNoPoolExclude"),
         ("sel-audit-row-dropped", [(NZRA, AUD26, "")], forge(TSA, "test_zetherPoolRowsAsZap0084|test_everySelectorIsClassified"), "test_zetherPoolRowsAsZap0084"),
     ],
+    # controller call 32: the split by flow (ZetherPoolSpendLib); a spend entry sent to the wrong library, the library
+    # dropped from the kinds' link closure
+    "split": [
+        ("split-spend-wrong-lib", [(ZL, CHKS, CHKS.replace("_lib(address(ZetherPoolSpendLib)", "_lib(address(ZetherPoolLib)"))], forge(TWD, "test_bothLegsAccepted"), "test_bothLegsAccepted"),
+        ("split-closure-dropped", [(CAT, CATS, ""), (CAT, "(zth ? 4 : 0)", "(zth ? 3 : 0)")], forge(TLC, "test_envLibsEqualLinkClosure|test_linkClosureWithRegulatedLib"), "test_envLibsEqualLinkClosure"),
+    ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
     "35": [
         (
@@ -646,6 +665,37 @@ TASKS = {
         ),
     ],
 }
+
+_SHARED = (
+    "_tailWord _ctx _withdrawCtxDigest _keyBases _set _withdrawId _withdrawHiddenCtxDigest _isO _verifyCreditSigma "
+    "_verifyOpeningPok _dom _ragequitStatement _ragequitSigned _ragequitId _rootKnown _deliveryEmpty _checkDelivery "
+    "_inWindow _verifyAuditorLink _insert _storeDelivery"
+).split()
+
+
+def _spent(t):
+    import re
+
+    t = re.sub(r"(?<![\w.])(" + "|".join(_SHARED) + r")\(", r"ZetherPoolLib.\1(", t)
+    return t
+
+
+def _follow(lists):
+    for ms in lists.values():
+        for k, (name, edits, *rest) in enumerate(ms):
+            out = []
+            for f, o, n in edits:
+                if f == PLIB and o not in Path(PLIB).read_text() and _spent(o) in Path(SPL).read_text():
+                    f, o, n = SPL, _spent(o), _spent(n)
+                elif f == ZL and o not in Path(ZL).read_text():
+                    for a, b in (("_lib(address(ZetherPoolLib), ZetherPoolLib.", "_lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib."),
+                                 ("ZetherPoolLib.withdraw", "ZetherPoolSpendLib.withdraw")):
+                        o, n = o.replace(a, b), n.replace(a, b)
+                out.append((f, o, n))
+            ms[k] = (name, out, *rest)
+
+
+_follow(TASKS)
 
 if __name__ == "__main__":
     task = os.environ.get("ZPL2_TASK", "")
