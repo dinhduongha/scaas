@@ -292,12 +292,14 @@ class PqPrice(unittest.TestCase):
             self.assertIn("exists", r.stdout)
             self.assertNotIn("Traceback", r.stderr)
             self.assertFalse(os.path.exists(os.path.join(d, "nowhere.json")), "nothing written through the link")
-            # an existing directory spelled with a trailing slash: the same refusal
+            # an existing directory spelled with a trailing slash, and a new name ending in /: refused by one wording
             os.mkdir(os.path.join(d, "outdir"))
-            r = cli(a, b, os.path.join(d, "outdir") + os.sep)
-            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("exists", r.stdout)
-            self.assertNotIn("Traceback", r.stderr)
+            for name in ("outdir", "newdir"):
+                r = cli(a, b, os.path.join(d, name) + os.sep)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("a directory or a path ending in /; give a new file name", r.stdout, name)
+                self.assertNotIn("Traceback", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, "newdir")), "nothing made at the new name")
             out = os.path.join(d, "prices.json")
             self.assertEqual(cli(a, b, out).returncode, 0, "positive control: a new path")
 

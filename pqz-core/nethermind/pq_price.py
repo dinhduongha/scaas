@@ -116,8 +116,10 @@ def main(argv):
         table, withheld = price(passes)
         try:  # the exclusive create refuses any existing entry, a dangling symlink included
             out = open(argv[-1], "x")
-        except (FileExistsError, IsADirectoryError):  # a directory spelled with a trailing slash
+        except FileExistsError:
             raise Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
+        except IsADirectoryError:  # an existing directory or a new name, either spelled with a trailing slash
+            raise Refused(f"{argv[-1]} is a directory or a path ending in /; give a new file name")
     except Refused as e:
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1
