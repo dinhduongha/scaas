@@ -63,7 +63,8 @@ ROWS += [
         f"pqz-ffi-wasm/{s}",
         "pqz-core/ffi/wasm",
         (WASM,),
-        ["--no-default-features", "--features", f"pqzl-rust,set-{s}"],
+        # the replay's provider, cache-off (code review round 2 B-5: no cache feature would select preload)
+        ["--no-default-features", "--features", f"pqzl-rust,set-{s},cache-off"],
         "pqz_ffi_wasm",
         None,
     )

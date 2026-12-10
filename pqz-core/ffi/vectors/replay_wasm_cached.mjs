@@ -3,10 +3,11 @@
 // (pqzh-ligero `pool::rel::verify_cached`), which replay_wasm.mjs never reaches (its module's provider is off). The module
 // (../wasm built with --no-default-features --features pqzl-<backend>,set-<set>,cache-on-demand) must report the
 // on-demand provider (the positive control); then through the wasm32 precompile every stored positive of the set's
-// pool stmts.json is valid (both matrices, each variant's shape built at its first use), and every forced.json row and,
-// at n2304-kmax4096, every cheat.json row refused. Prints JSON lines; exit 1 on any difference or no row.
+// pool stmts.json is valid (both matrices, each variant's shape built at its first use), every forced.json row refused,
+// and at n2304-kmax4096 every cheat.json row refused (cheat.json required there, refused at another set); each fixture
+// counted apart (code review round 2 B-4). Prints JSON lines; exit 1 on any difference or a fixture with no row.
 //   [PQZ_SET=<set>] node replay_wasm_cached.mjs <pqz_ffi_wasm.wasm>
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 
 const SET = process.env.PQZ_SET || "n2304-kmax4096";
 const POOL = new URL(`../../../smartcontracts/vectors/pqz-pool/${SET}/`, import.meta.url).pathname;
@@ -34,7 +35,10 @@ const verdict = (op, s, p) => {
   inp.set(p, 5 + s.length);
   return x.precompile_v(put(inp), inp.length);
 };
-const r = { set: SET, mode: x.pool_cache_mode(), positives: 0, refused: 0, matrices: [], fails: 0 };
+// the export exists in the cache-on-demand build only (code review round 2 F-2)
+const mode = typeof x.pool_cache_mode === "function" ? x.pool_cache_mode() : null;
+const CHEATS = SET === "n2304-kmax4096";
+const r = { set: SET, mode, positives: 0, forced: 0, cheats: 0, matrices: [], fails: 0 };
 if (r.mode !== 1) {
   out({ pool_cache_mode: r.mode, want: "1 (on-demand)" });
   r.fails++;
@@ -52,19 +56,24 @@ if (r.mode !== 1) {
       out({ pool_positive: `${row.relation} ${row.flags} ${row.matrix}`, wasm_precompile: v });
     }
   }
-  const bad = [...P("forced.json").rows.map((row) => [row.circuit, row.op, row.stmt, row.proof])];
-  if (existsSync(`${POOL}/cheat.json`))
-    for (const row of P("cheat.json").rows) bad.push([row.name, row.op, row.stmt, P(row.proofFile).proof]);
-  for (const [name, op, s, p] of bad) {
+  const refuse = (key, name, op, s, p) => {
     const v = verdict(Number(op), h0(s), h0(p));
-    r.refused++;
+    r[key]++;
     if (v !== 0) {
       r.fails++;
       out({ pool_refused: name, wasm_precompile: v });
     }
+  };
+  for (const row of P("forced.json").rows) refuse("forced", row.circuit, row.op, row.stmt, row.proof);
+  if (CHEATS)
+    for (const row of P("cheat.json").rows) refuse("cheats", row.name, row.op, row.stmt, P(row.proofFile).proof);
+  // not even a dangling link (round 2 D-4: existsSync follows links)
+  else if (lstatSync(`${POOL}/cheat.json`, { throwIfNoEntry: false })) {
+    out({ pool: `${SET}: cheat.json only at n2304-kmax4096` });
+    r.fails++;
   }
   r.matrices = [...m].sort();
-  if (r.positives === 0 || r.refused === 0 || r.matrices.length !== 2) r.fails++;
+  if (r.positives === 0 || r.forced === 0 || (CHEATS && r.cheats === 0) || r.matrices.length !== 2) r.fails++;
 }
 out({ pool_cached: r });
 process.exit(r.fails ? 1 : 0);

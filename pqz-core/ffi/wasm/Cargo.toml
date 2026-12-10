@@ -15,8 +15,9 @@ path = "lib.rs"
 [dependencies]
 # the cached circuits' provider (the pool circuit cache): a feature below, exactly one
 pqz-ffi = { path = "..", default-features = false, features = ["prove"] }
-# the provider's name, for the cached replay's positive control (pool_cache_mode)
-pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }
+# the provider's name, for the cached replay's positive control (pool_cache_mode); only in the cache-on-demand build, so
+# the ordinary module at a set without PQZH (n2816-kmax65536) has no pqzh-ligero (code review round 2 F-2)
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false, optional = true }
 # the off-chain verifier's entry (verify_offchain: PQZL_SPLIT_ID too), for vectors/replay_wasm.mjs
 pqz-offchain = { path = "../offchain", default-features = false }
 
@@ -27,7 +28,7 @@ default = ["pqzl-rust", "set-n2304-kmax4096", "cache-off"]
 # diff and the vectors' replay (each verify builds its circuit); on-demand for the cached replay
 # (vectors/replay_wasm_cached.mjs: the verifier's values-free pass over a cached circuit, review B-2 / F-1)
 cache-off = ["pqz-ffi/pool-circuit-cache-off"]
-cache-on-demand = ["pqz-ffi/pool-circuit-cache-on-demand"]
+cache-on-demand = ["pqz-ffi/pool-circuit-cache-on-demand", "dep:pqzh-ligero"]
 pqzl-rust = ["pqz-ffi/pqzl-rust"]
 pqzl-c = ["pqz-ffi/pqzl-c"]
 # the parameter set, forwarded to pqz-ffi (exactly one; ../run.sh: PQZ_SET)

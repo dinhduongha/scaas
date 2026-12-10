@@ -131,9 +131,10 @@ if [ "$POOL" = True ]; then
             fail=1
         }
     done
-    # the cached wasm32 replay's line: the on-demand provider, positives and refusals, both matrices, no failure
-    grep -hE -- '^\{"pool_cached":\{"set":"[^"]*","mode":1,"positives":[1-9][0-9]*,"refused":[1-9][0-9]*,"matrices":\["mds","p2"\],"fails":0\}\}$' "$R-wasm-cached.txt" 2>/dev/null || {
-        echo "MISSING in $R-wasm-cached.txt: {\"pool_cached\": mode 1, positives and refusals, both matrices, fails 0}"
+    # the cached wasm32 replay's line: the on-demand provider, positives, forced rows and (n2304-kmax4096) cheat rows,
+    # each fixture counted apart (code review round 2 B-4), both matrices, no failure
+    grep -hE -- '^\{"pool_cached":\{"set":"[^"]*","mode":1,"positives":[1-9][0-9]*,"forced":[1-9][0-9]*,"cheats":[0-9]+,"matrices":\["mds","p2"\],"fails":0\}\}$' "$R-wasm-cached.txt" 2>/dev/null || {
+        echo "MISSING in $R-wasm-cached.txt: {\"pool_cached\": mode 1, positives, forced and cheat rows, both matrices, fails 0}"
         fail=1
     }
     # the wasm32 replay's pool line with at least one row (cx V-7: rows 0 ran nothing)
