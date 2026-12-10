@@ -32,22 +32,29 @@ TF = (
     "PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1"
     " rev10-mutant"
 )
-# the fndsa target with a fixture in regress/fndsa, green when run.sh refuses it by name (rc 1 and the refusal). The fixture is this run's own
-# (Codex round 2 D-4): a directory made exclusively under a unique name (mktemp -d), removed with what it holds; the
-# regress/fndsa directory removed only if this run made it; nothing else there is touched.
-FX0 = "R=pqz-core/fuzz/regress/fndsa; [ -d $R ] || { mkdir $R && MADE=1; }; X=$(mktemp -d $R/mutant.XXXXXX) &&"
-FX1 = (
-    " out=$(PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa"
-    ' 1 rev10-mutant-fixture 2>&1); rc=$?; echo "$out";'
+# the fndsa target with a fixture in regress/fndsa, green when run.sh refuses it by name (rc 1 and the refusal). The
+# fixture is this run's own (Codex D-4, rounds 2 and 3): the ownership variables start empty; a directory made
+# exclusively under a unique name (mktemp -d); a failed setup runs no campaign; the cleanup removes only what this
+# run allocated, and regress/fndsa only if this run made it. capped's stderr stays live for mutant_guard's deadline
+# (round 3 D-5); every path is quoted (D-6).
+def fixture(setup, refusal):
+    return (
+        'MADE=; X=; O=; R=pqz-core/fuzz/regress/fndsa; if { [ -d "$R" ] || { mkdir "$R" && MADE=1; }; }'
+        ' && X=$(mktemp -d "$R/mutant.XXXXXX") && ' + setup + "; then"
+        " out=$(PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh"
+        ' fndsa 1 rev10-mutant-fixture); rc=$?; echo "$out"; else rc=setup; echo "fixture setup failed"; fi;'
+        ' [ -z "$O" ] || rm -f "$O"; [ -z "$X" ] || rm -rf "$X"; [ -z "$MADE" ] || rmdir "$R";'
+        ' [ "$rc" = 1 ] && echo "$out" | grep -q ' + refusal
+    )
+
+
+# a link to a 68,611 B file (a run-time temp file outside the tree), made before the campaign starts
+TFO = fixture(
+    'O=$(mktemp) && head -c 68611 /dev/zero > "$O" && ln -s "$O" "$X/oversize"',
+    "'is 68611 B, longer than -max_len=68610'",
 )
-FX2 = ' rm -rf "$X"; [ -z "${MADE:-}" ] || rmdir $R; [ $rc = 1 ] && echo "$out" | grep -q '
-# a link to a 68,611 B file (a run-time temp file outside the tree)
-TFO = (
-    FX0 + " O=$(mktemp) && head -c 68611 /dev/zero > $O && ln -s $O $X/oversize;" + FX1 + ' rm -f "$O";' + FX2
-    + "'is 68611 B, longer than -max_len=68610'"
-)
-# a directory find cannot read
-TFE = FX0 + " mkdir $X/unreadable && chmod 000 $X/unreadable;" + FX1 + ' chmod 755 "$X/unreadable";' + FX2 + "'could not read'"
+# a self-referential link: find -L fails on it whatever the caller's privileges (round 3 D-7)
+TFE = fixture('ln -s loop "$X/loop"', "'could not read'")
 MLV = "PqVerify_mldsa_rows_empty_context"
 # mldsa44's valid 4,096 B and 65,536 B rows, the msgLen line of each
 ML4 = '"id": "mldsa44-timed-valid-4096",\n   "kind": "mldsa44",\n   "class": "timed-valid",\n   "msgLen": 4096,'
@@ -231,14 +238,15 @@ MUTANTS = [
     # Codex B-7: the exclusive create's FileExistsError escapes (a dangling symlink: a traceback)
     (
         "pc-exclusive-create-uncaught",
-        [(PP, "except (FileExistsError, IsADirectoryError):", "except (ZeroDivisionError, IsADirectoryError):")],
+        [(PP, "        except FileExistsError:\n", "        except ZeroDivisionError:\n")],
         T,
         "test_existing_output_refused",
     ),
-    # Codex round 2 B-7: an existing directory spelled with a trailing slash escapes as IsADirectoryError
+    # Codex round 2 B-7 / round 3 B-11: a path ending in / (an existing directory or a new name) escapes as
+    # IsADirectoryError
     (
         "pc-directory-uncaught",
-        [(PP, "except (FileExistsError, IsADirectoryError):", "except (FileExistsError, ZeroDivisionError):")],
+        [(PP, "        except IsADirectoryError:", "        except ZeroDivisionError:")],
         T,
         "test_existing_output_refused",
     ),
