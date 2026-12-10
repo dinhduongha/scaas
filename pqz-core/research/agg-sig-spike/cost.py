@@ -45,11 +45,12 @@ def calldata(nbytes, exec_gas):
 
 def rows_from(paths):
     rows = []
-    for r in (r for path in paths for r in json.load(open(path))):
+    for path, r in ((path, r) for path in paths for r in json.load(open(path))):
         if r.get("t_verify_s") and r.get("proof_kib_estimate") and r.get("mode") == "real":
             rows.append(
                 dict(
-                    source="measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",
+                    source=f"measured {os.path.basename(path)[:-5]}, AVX2 (SIMDe)"
+                    + ("" if r["verify_ok"] else ", verify FAILED"),
                     falcon=r["falcon"],
                     n=r["n"],
                     t_verify_s=r["t_verify_labrador_s"],
