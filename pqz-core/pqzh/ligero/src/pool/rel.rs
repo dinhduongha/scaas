@@ -761,8 +761,13 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         let rho2v = frees8(b, &rho2);
         (a2, beta2, rho2v)
     };
-    // a′ and ρ′ on the stack, as before the port (review A-3 / B-1 / C-1: a heap copy was freed unwiped)
+    // the 16 hash inputs a′‖ρ′ assembled in a stack array, as before the port (review A-3 / B-1 / C-1: a separate heap
+    // copy was freed unwiped; the builder's rows still hold the words, wiped on drop; code review round 2 G-6)
+    #[cfg(feature = "test-hooks")]
+    super::hooks::a2r_window(true);
     let a2r: [X; 16] = std::array::from_fn(|i| if i < 8 { a2[i].v } else { rho2v[i - 8].v });
+    #[cfg(feature = "test-hooks")]
+    super::hooks::a2r_window(false);
     let mut p2 = X::derive(&a2r, move |v| {
         let (a2w, r2w) = (
             std::array::from_fn(|i| v[i]),
@@ -1600,6 +1605,31 @@ mod pass_tests {
     use super::*;
     use crate::pool::cs::GENERIC_PERM;
 
+    /// no entry at `path`, not even a dangling link (code review round 2 D-4: `Path::exists` follows links)
+    fn absent(path: &str) -> bool {
+        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    }
+
+    /// D-4: a dangling link is not absent; a missing path is
+    #[test]
+    fn a_dangling_link_is_not_absent() {
+        let d = std::env::temp_dir().join(format!("pqzh-absent-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (link, none) = (d.join("cheat.json"), d.join("none"));
+        let _ = std::fs::remove_file(&link);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(d.join("no-target"), &link).unwrap();
+        let (l, n) = (
+            absent(link.to_str().unwrap()),
+            absent(none.to_str().unwrap()),
+        );
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&d);
+        assert!(n, "a missing path is absent");
+        #[cfg(unix)]
+        assert!(!l, "a dangling link read as absent");
+    }
+
     fn field<'a>(l: &'a str, k: &str) -> Option<&'a str> {
         let at = l.find(&format!("\"{k}\":"))? + k.len() + 3;
         let r = l[at..].trim_start();
@@ -1622,10 +1652,7 @@ mod pass_tests {
         for f in ["stmts.json", "cheat.json", "forced.json"] {
             let path = format!("{dir}/{f}");
             if f == "cheat.json" && pqz_stmt::SET != "n2304-kmax4096" {
-                assert!(
-                    !std::path::Path::new(&path).exists(),
-                    "{f} only at n2304-kmax4096"
-                );
+                assert!(absent(&path), "{f} only at n2304-kmax4096");
                 continue;
             }
             let text =

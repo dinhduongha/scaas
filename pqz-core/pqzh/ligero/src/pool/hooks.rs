@@ -5,6 +5,7 @@
 //! already express (a value passed in) has no variant: the test passes the value. UNAUDITED.
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// one witness change per constraint that a gadget's inputs cannot express (Tasks 10-14 add theirs)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +68,19 @@ pub enum Cheat {
 
 thread_local! {
     static ON: Cell<Option<Cheat>> = const { Cell::new(None) };
+}
+
+/// code review round 2 D-3: how many times withdraw opened its assembly of the change's a′‖ρ′ hash input, and whether it
+/// is open now; tests/pool_wipe.rs counts the heap allocations made while it is open and requires none
+pub static A2R_OPENED: AtomicUsize = AtomicUsize::new(0);
+pub static A2R_OPEN: AtomicBool = AtomicBool::new(false);
+
+/// withdraw's a′‖ρ′ assembly opened (`true`) or closed
+pub(crate) fn a2r_window(open: bool) {
+    if open {
+        A2R_OPENED.fetch_add(1, Ordering::SeqCst);
+    }
+    A2R_OPEN.store(open, Ordering::SeqCst);
 }
 
 /// `f` with cheat `c` in force on this thread; the cheat before it is restored on every exit, an unwind too (L0 review
