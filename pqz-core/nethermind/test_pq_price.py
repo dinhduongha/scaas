@@ -224,6 +224,10 @@ class PqPrice(unittest.TestCase):
         next(r for r in a["rows"] if r["kind"] == "fndsa512").update({"msgLen": 32.5, "gas": 50_000})
         self.assertEqual(P.price([a, b])[0]["fndsa512"], 50_000 - 64 * 2)
         self.assertIs(type(P.words(96.0)), int, "an integer word count, so the base stays exact")
+        # a float gas beside a huge finite msgLen: integer arithmetic, no overflow; the ordinary row sets the base
+        a, b = falcon_pass(40_000), falcon_pass(40_000)
+        next(r for r in a["rows"] if r["kind"] == "fndsa512").update({"msgLen": 1e308, "gas": 1.0})
+        self.assertEqual(P.price([a, b])[0]["fndsa512"], 40_000)
 
     def test_non_number_gas_withheld(self):
         # a gas that is no finite number (null, a string, missing, an integer too large for a float): that kind withheld
@@ -288,6 +292,12 @@ class PqPrice(unittest.TestCase):
             self.assertIn("exists", r.stdout)
             self.assertNotIn("Traceback", r.stderr)
             self.assertFalse(os.path.exists(os.path.join(d, "nowhere.json")), "nothing written through the link")
+            # an existing directory spelled with a trailing slash: the same refusal
+            os.mkdir(os.path.join(d, "outdir"))
+            r = cli(a, b, os.path.join(d, "outdir") + os.sep)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("exists", r.stdout)
+            self.assertNotIn("Traceback", r.stderr)
             out = os.path.join(d, "prices.json")
             self.assertEqual(cli(a, b, out).returncode, 0, "positive control: a new path")
 

@@ -75,8 +75,8 @@ MUTANTS = [
         [
             (
                 PP,
-                'w * words(r["msgLen"]) for r in rows))',
-                'w * words(r["msgLen"]) for r in rows if r["msgLen"] < LONG))',
+                'w * words(r["msgLen"]) for r in rows)',
+                'w * words(r["msgLen"]) for r in rows if r["msgLen"] < LONG)',
             )
         ],
         T,
@@ -222,9 +222,23 @@ MUTANTS = [
     # Codex B-7: the exclusive create's FileExistsError escapes (a dangling symlink: a traceback)
     (
         "pc-exclusive-create-uncaught",
-        [(PP, "        except FileExistsError:\n", "        except ZeroDivisionError:\n")],
+        [(PP, "except (FileExistsError, IsADirectoryError):", "except (ZeroDivisionError, IsADirectoryError):")],
         T,
         "test_existing_output_refused",
+    ),
+    # Codex round 2 B-7: an existing directory spelled with a trailing slash escapes as IsADirectoryError
+    (
+        "pc-directory-uncaught",
+        [(PP, "except (FileExistsError, IsADirectoryError):", "except (FileExistsError, ZeroDivisionError):")],
+        T,
+        "test_existing_output_refused",
+    ),
+    # Codex round 2 B-10: the gas subtracted as a float from the integer word charge (OverflowError at msgLen 1e308)
+    (
+        "pc-gas-float-overflow",
+        [(PP, 'max(math.ceil(r["gas"]) - w *', 'math.ceil(max(r["gas"] - w *'), (PP, "for r in rows)\n", "for r in rows))\n")],
+        T,
+        "test_fractional_msglen_words",
     ),
     # Codex B-4: calibrate.sh reads only the pass's log (a retry overwrites a -pq.json)
     (

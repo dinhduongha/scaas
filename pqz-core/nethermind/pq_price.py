@@ -60,8 +60,9 @@ def shape(p):
 
 
 def base(rows, w):
-    """the largest gas - w * words over the rows, rounded up"""
-    return math.ceil(max(r["gas"] - w * words(r["msgLen"]) for r in rows))
+    """the largest gas - w * words over the rows, rounded up (w * words is an integer, so each gas is rounded up first:
+    integer arithmetic, no float overflow)"""
+    return max(math.ceil(r["gas"]) - w * words(r["msgLen"]) for r in rows)
 
 
 def price(passes):
@@ -115,7 +116,7 @@ def main(argv):
         table, withheld = price(passes)
         try:  # the exclusive create refuses any existing entry, a dangling symlink included
             out = open(argv[-1], "x")
-        except FileExistsError:
+        except (FileExistsError, IsADirectoryError):  # a directory spelled with a trailing slash
             raise Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
     except Refused as e:
         print(f"pq_price: REFUSED, no price written: {e}")
