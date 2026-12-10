@@ -32,17 +32,67 @@ mod sealed {
 /// carry a [`NoVal`], which holds nothing and converts to nothing. No method here returns an `Fq` from a value (a
 /// closure given to [`Val::map`] or [`Val::derive`] never runs on a [`NoVal`]), so verifier code that tries to read a
 /// value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
+///
+/// Nor can a closure carry a value out beside its result (review A-2): the closures of [`Val::map`], [`Val::map2`] and
+/// [`Val::derive`] are `Fn + Copy + Sync + 'static`, so they mutate no capture, borrow no local and hold no shared cell
+/// (the one channel left is a `static`, which no pool code has). A write to a captured local,
+/// ```compile_fail,E0525
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// fn leak<X: Val>(x: X) -> Fq {
+///     let mut c = Fq::ZERO;
+///     x.map(|v| {
+///         c = v;
+///         v
+///     });
+///     c
+/// }
+/// ```
+/// a store through a borrowed local,
+/// ```compile_fail,E0597
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// fn leak<X: Val>(x: X) -> u64 {
+///     let c = std::sync::atomic::AtomicU64::new(0);
+///     x.map2(x, |v, _| {
+///         c.store(v.0, std::sync::atomic::Ordering::Relaxed);
+///         v
+///     });
+///     c.into_inner()
+/// }
+/// ```
+/// and a shared cell moved in,
+/// ```compile_fail,E0277
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// fn leak<X: Val>(x: X) -> Fq {
+///     let c = std::rc::Rc::new(std::cell::Cell::new(Fq::ZERO));
+///     let d = c.clone();
+///     X::derive(&[x], move |v| {
+///         d.set(v[0]);
+///         [v[0]]
+///     });
+///     c.get()
+/// }
+/// ```
+/// do not compile, while a closure that only computes does (the control):
+/// ```
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// fn square<X: Val>(x: X, c: Fq) -> X {
+///     x.map(move |v| v * v + c)
+/// }
+/// ```
 pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {
     /// the verifier's constants-only pass: no slot's form carries a term or a value
     const PASS: bool;
     /// the witness rows (`m x l` values), or only their count
     type Rows: Default;
     /// the value `f` computes from this one (the prover's witness arithmetic)
-    fn map(self, f: impl FnOnce(Fq) -> Fq) -> Self;
+    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Self;
     /// the value `f` computes from this one and `o`
-    fn map2(self, o: Self, f: impl FnOnce(Fq, Fq) -> Fq) -> Self;
+    fn map2(self, o: Self, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Self;
     /// the `M` values `f` computes from `xs`
-    fn derive<const M: usize>(xs: &[Self], f: impl FnOnce(&[Fq]) -> [Fq; M]) -> [Self; M];
+    fn derive<const M: usize>(
+        xs: &[Self],
+        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,
+    ) -> [Self; M];
     /// one more row of `ell` columns
     fn push_row(rows: &mut Self::Rows, ell: usize);
     /// the number of rows
@@ -58,13 +108,16 @@ pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {
 impl Val for Fq {
     const PASS: bool = false;
     type Rows = Vec<Vec<Fq>>;
-    fn map(self, f: impl FnOnce(Fq) -> Fq) -> Fq {
+    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Fq {
         f(self)
     }
-    fn map2(self, o: Fq, f: impl FnOnce(Fq, Fq) -> Fq) -> Fq {
+    fn map2(self, o: Fq, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Fq {
         f(self, o)
     }
-    fn derive<const M: usize>(xs: &[Fq], f: impl FnOnce(&[Fq]) -> [Fq; M]) -> [Fq; M] {
+    fn derive<const M: usize>(
+        xs: &[Fq],
+        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,
+    ) -> [Fq; M] {
         f(xs)
     }
     fn push_row(rows: &mut Vec<Vec<Fq>>, ell: usize) {
@@ -99,13 +152,16 @@ impl Val for NoVal {
     const PASS: bool = true;
     /// the row count only
     type Rows = usize;
-    fn map(self, _: impl FnOnce(Fq) -> Fq) -> NoVal {
+    fn map(self, _: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {
         NoVal
     }
-    fn map2(self, _: NoVal, _: impl FnOnce(Fq, Fq) -> Fq) -> NoVal {
+    fn map2(self, _: NoVal, _: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> NoVal {
         NoVal
     }
-    fn derive<const M: usize>(_: &[NoVal], _: impl FnOnce(&[Fq]) -> [Fq; M]) -> [NoVal; M] {
+    fn derive<const M: usize>(
+        _: &[NoVal],
+        _: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,
+    ) -> [NoVal; M] {
         [NoVal; M]
     }
     fn push_row(rows: &mut usize, _: usize) {
@@ -152,7 +208,7 @@ impl<X: Val> V<X> {
         V {
             t: self.t.clone(),
             k: self.k + c,
-            v: self.v.map(|v| v + c),
+            v: self.v.map(move |v| v + c),
         }
     }
     pub fn scale(&self, c: Fq) -> V<X> {
@@ -183,7 +239,7 @@ impl<X: Val> V<X> {
         V {
             t,
             k: a * self.k + b * o.k,
-            v: self.v.map2(o.v, |x, y| a * x + b * y),
+            v: self.v.map2(o.v, move |x, y| a * x + b * y),
         }
     }
 }
@@ -612,13 +668,13 @@ impl<X: Val> B<X> {
     /// `x + off` in `bits` bits
     fn range_off(&mut self, x: &V<X>, bits: usize, off: i64) {
         let honest = self.honest;
-        let w = x.v.map(|v| {
+        let w = x.v.map(move |v| {
             let w = (v + Fq::from_i64(off)).0;
             assert!(!honest || bits >= 64 || w >> bits == 0, "{RANGE_OVERFLOW}");
             Fq(w)
         });
         let bs: Vec<V<X>> = (0..bits)
-            .map(|j| self.bit(w.map(|w| Fq((w.0 >> j) & 1))))
+            .map(|j| self.bit(w.map(move |w| Fq((w.0 >> j) & 1))))
             .collect();
         let mut s = V::konst(Fq::from_i64(-off));
         for (j, b) in bs.iter().enumerate() {
@@ -826,7 +882,6 @@ impl<X: Val> B<X> {
                 .map(|g| (g.nr * self.ell + 1) as u64)
                 .sum::<u64>()
     }
-
 }
 
 impl B {

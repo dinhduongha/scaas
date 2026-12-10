@@ -762,7 +762,7 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         (a2, beta2, rho2v)
     };
     let a2r: Vec<X> = vals(&a2).into_iter().chain(vals(&rho2v)).collect();
-    let mut p2 = X::derive(&a2r, |v| {
+    let mut p2 = X::derive(&a2r, move |v| {
         let (a2w, r2w) = (
             std::array::from_fn(|i| v[i]),
             std::array::from_fn(|i| v[8 + i]),
@@ -930,7 +930,10 @@ fn creator_change<X: Val>(
         let k = crate::ct::mask(c);
         Fq((a.0 & k) | (b.0 & !k))
     };
-    let a2w: [X; 8] = std::array::from_fn(|j| sp.a[j].v.map(|a| pick(xw, d[j], a)));
+    let a2w: [X; 8] = std::array::from_fn(|j| {
+        let dj = d[j];
+        sp.a[j].v.map(move |a| pick(xw, dj, a))
+    });
     let xw = if cheat!(X2) { 2 } else { xw };
     let x = b.bit(Fq(xw));
     let xb = b.mul(&x, sp.beta);
@@ -955,16 +958,18 @@ fn creator_change<X: Val>(
     let h8 = sponge(b, m, TAG_RHO_NEXT, &hd, sp.rho);
     // the kept ρ′ when x = 0 and β′ = 0, else H_8's wires
     let mut rho2w: [X; 8] = std::array::from_fn(|j| {
-        beta2.v.map2(h8[j].v, |bv, hv| {
+        let dj = d[j];
+        beta2.v.map2(h8[j].v, move |bv, hv| {
             let z = 1 ^ ((bv.0 | bv.0.wrapping_neg()) >> 63);
-            pick(z & (xw ^ 1), d[j], hv)
+            pick(z & (xw ^ 1), dj, hv)
         })
     });
     if cheat!(RhoNext) {
         rho2w = bump(&rho2w);
     }
     if cheat!(H8BarePi) {
-        rho2w = X::derive(&vals(sp.rho), |r| h::sponge(m, TAG_RHO_NEXT, pid, r));
+        let pid = *pid;
+        rho2w = X::derive(&vals(sp.rho), move |r| h::sponge(m, TAG_RHO_NEXT, &pid, r));
     }
     let rho2 = frees8(b, &rho2w);
     for j in 0..8 {
