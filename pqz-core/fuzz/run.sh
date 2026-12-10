@@ -83,7 +83,11 @@ H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
 # fndsa (FP-8): an input longer than -max_len would be truncated, never replayed whole: refused, in every directory the
 # campaign reads (the seeds, the work corpus, corpus/ and regress/)
 if [ "$T" = fndsa ]; then
-    big=$(find "$W" "corpus/$T" "regress/$T" "$SEEDS" -type f -size +"$ML"c | head -1)
+    # -L: a link counts by its target's size (libFuzzer reads it); a find error refuses the run
+    big=$(find -L "$W" "corpus/$T" "regress/$T" "$SEEDS" -type f -size +"$ML"c -print -quit) || {
+        echo "fuzz/run.sh fndsa: the length check could not read its input directories" | tee -a "$LOG"
+        exit 1
+    }
     [ -z "$big" ] || {
         echo "fuzz/run.sh fndsa: seed $(basename "$big") is $(wc -c <"$big") B, longer than -max_len=$ML" | tee -a "$LOG"
         exit 1
