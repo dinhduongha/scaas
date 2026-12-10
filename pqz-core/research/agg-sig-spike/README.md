@@ -11,7 +11,7 @@ This folder holds the code that produced the figures and the raw results.
 | File | Role |
 |---|---|
 | `build.sh` | Builds the inputs below and the Python module. Run it through `scripts/capped`. |
-| `avx512shim.h`, `test_shim.c` | Let LaBRADOR's AVX-512 code run on an AVX2 host. SIMDe v0.8.2 supplies most intrinsics. The shim adds the 15 that SIMDe lacks and the mask conversions. `test_shim.c` checks each shim intrinsic against a scalar model; `build.sh` runs it. Mutant control: with the `srai_epi64` clamp changed from 63 to 62, it reports 229 failures. |
+| `avx512shim.h`, `test_shim.c` | Let LaBRADOR's AVX-512 code run on an AVX2 host. SIMDe v0.8.2 supplies most intrinsics. The shim adds the 14 that SIMDe lacks and the mask conversions. `test_shim.c` checks each shim intrinsic against a scalar model; `build.sh` runs it. Mutant control: with the `srai_epi64` clamp changed from 63 to 62, it reports 229 failures. |
 | `agg_bench.py` | Builds one aggregate of N signatures, then times proving and verifying (described below). |
 | `run.py` | Runs `agg_bench.py` over a list of N values. It writes `results/<label>.json` and `.csv` with the load average before and after each run. Full output goes to the git-ignored `out-*.log`. |
 | `cost.py` | Turns the measured rows plus the published native figure into the on-chain cost table, `results/cost.csv`. |
@@ -52,14 +52,16 @@ build.
 
 ## Limits of these figures
 
-- **The timings are not native AVX-512.** The host, an AMD Ryzen 5 7235HS, has no AVX-512. LaBRADOR's README says
-  the code compiles and runs only on AVX-512 CPUs, so here every 512-bit operation is emulated with AVX2. The timings
-  are an upper bound. The native reference is the published figure that `cost.py` carries: 2.65 s to verify 10,000
+- **The timings are AVX2, not AVX-512.** The host, an AMD Ryzen 5 7235HS, has no AVX-512. LaBRADOR's README says
+  the code compiles and runs only on AVX-512 CPUs, so here every 512-bit operation is emulated with AVX2. AVX2
+  x86-64 without AVX-512 is one of the owner's target platforms (with ARM NEON and wasm32 SIMD128), so these are
+  target figures, though not of an optimised AVX2 implementation. The functional runs ran under load (recorded per
+  row). The native AVX-512 reference is the published figure that `cost.py` carries: 2.65 s to verify 10,000
   Falcon-512 signatures on an i5-11400H, single thread (ethresear.ch 22282).
 - **The proof size is LaBRADOR's own estimate** (`pibits`, printed as "Estimated proof size"). The code has no wire
   encoding: the proof is an in-memory C struct.
 - **Some honest proofs fail to verify at larger N, and the cause is not isolated.** The failure appears at the tail,
-  `ldr_tail_reduce(): the system check is not satisfied`. Counts are in the note. The 15 shim intrinsics pass their
+  `ldr_tail_reduce(): the system check is not satisfied`. Counts are in the note. The 14 shim intrinsics pass their
   scalar check; SIMDe's own intrinsics are trusted from upstream. Telling an emulation fault from an upstream
   completeness fault needs an AVX-512 host.
 - **Memory limits N per proof.** At about 2.2 to 2.6 MiB per signature, the 3 GB cap allows up to about N ≈ 1,100.

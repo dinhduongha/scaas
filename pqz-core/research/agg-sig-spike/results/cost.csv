@@ -1,0 +1,8 @@
+source,load,falcon,n,verify_ok,t_verify_ms,verify_gas,proof_bytes,salt_bytes,calldata_gas_2028,calldata_gas_7623_floor,agg_total_gas,agg_gas_per_sig,fits_eip7825,single_total_gas,single_gas_per_sig,mldsa44_per_sig,mldsa65_per_sig,ratio_agg_over_single,break_even_verify_ms,speedup_needed
+"measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",3.05,512,1,True,2339,877142000,106516,40,1704896,4262240,878846896,878846896,False,28336,28336,97726,152950,31015.2,0.0,
+"measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",2.97,1024,8,True,2575,965741000,106547,320,1709872,4274680,967450872,120931359,False,473280,59160,97726,152950,2044.1,0.0,
+"measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",2.97,1024,64,True,6334,2375281000,111739,2560,1828784,4571960,2377109784,37142340,False,3786240,59160,97726,152950,627.8,5.22,1213.5
+"measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",12.24,512,8,True,8256,3095833000,106516,320,1709376,4273440,3097542376,387192797,False,226688,28336,97726,152950,13664.3,0.0,
+"measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",19.1,512,64,True,12670,4751180000,113500,2560,1856960,4642400,4753036960,74266202,False,1813504,28336,97726,152950,2620.9,0.0,
+"measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",21.02,512,512,True,10822,4058178000,109097,20480,2073232,5183080,4060251232,7930178,False,14508032,28336,97726,152950,279.9,33.16,326.4
+"published, native AVX-512 (ethresear.ch 22282)",,512,10000,True,2650,993750000,74070,400000,7585120,18962800,1001335120,100134,False,283360000,28336,97726,152950,3.5,735.4,3.6

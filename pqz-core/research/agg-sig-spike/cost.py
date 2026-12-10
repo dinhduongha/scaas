@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """On-chain cost model of one LaBRADOR aggregate of N Falcon signatures against N single verifies (research only).
-Usage: python3 cost.py results/timed.json  -> results/cost.csv and a Markdown table on stdout.
+Usage: python3 cost.py results/<label>.json [more.json ...]  -> results/cost.csv and a Markdown table on stdout.
 
 Rules applied (sources in README.md):
 - verify gas under the PQZ precompile pricing rule: gas = 1000*ceil(6000*t_ms/t_ecMul/1000), t_ecMul = 0.016 ms;
@@ -43,18 +43,19 @@ def calldata(nbytes, exec_gas):
     return max(std, floor) - exec_gas  # the part the bytes add, under EIP-7623
 
 
-def rows_from(path):
+def rows_from(paths):
     rows = []
-    for r in json.load(open(path)):
+    for r in (r for path in paths for r in json.load(open(path))):
         if r.get("t_verify_s") and r.get("proof_kib_estimate") and r.get("mode") == "real":
             rows.append(
                 dict(
-                    source="measured, SIMDe on AVX2 (upper bound)",
+                    source="measured, AVX2 x86-64, AVX-512 emulated by SIMDe, functional under load",
                     falcon=r["falcon"],
                     n=r["n"],
                     t_verify_s=r["t_verify_labrador_s"],
                     proof_b=round(r["proof_kib_estimate"] * 1024),
                     verify_ok=r["verify_ok"],
+                    load=r.get("load_before", [None])[0],
                 )
             )
     # Published native AVX-512 figure (ethresear.ch 22282, Falcon-512, 10,000 signatures, single thread, i5-11400H):
@@ -66,6 +67,7 @@ def rows_from(path):
             t_verify_s=2.65,
             proof_b=74_070,
             verify_ok=True,
+            load=None,
         )
     )
     return rows
@@ -73,7 +75,7 @@ def rows_from(path):
 
 def main():
     out = []
-    for r in rows_from(sys.argv[1]):
+    for r in rows_from(sys.argv[1:]):
         n, kind = r["n"], f"fndsa{r['falcon']}"
         vgas = pqz_gas(r["t_verify_s"])
         agg_bytes = r["proof_b"] + SALT * n
@@ -86,6 +88,7 @@ def main():
         out.append(
             dict(
                 source=r["source"],
+                load=r["load"],
                 falcon=r["falcon"],
                 n=n,
                 verify_ok=r["verify_ok"],
@@ -112,13 +115,14 @@ def main():
         w.writeheader()
         w.writerows(out)
     print(
-        "| Falcon | N | source | verify ms | verify gas (PQZ rule) | proof + salts B | calldata gas 16/B (floor 40/B) "
+        "| Falcon | N | source | load | verify ms | verify gas (PQZ rule) | proof + salts B | calldata gas 16/B (floor 40/B) "
         "| aggregate total | per sig | N single verifies (per sig) | ratio | fits 2^24 | verify ms for break-even |"
     )
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for o in out:
         print(
-            f"| {o['falcon']} | {o['n']:,} | {o['source']} | {o['t_verify_ms']:,} | {o['verify_gas']:,} | "
+            f"| {o['falcon']} | {o['n']:,} | {o['source']} | {o['load'] if o['load'] is not None else '-'} | "
+            f"{o['t_verify_ms']:,} | {o['verify_gas']:,} | "
             f"{o['proof_bytes'] + o['salt_bytes']:,} | {o['calldata_gas_2028']:,} ({o['calldata_gas_7623_floor']:,}) | "
             f"{o['agg_total_gas']:,} | {o['agg_gas_per_sig']:,} | {o['single_total_gas']:,} "
             f"({o['single_gas_per_sig']:,}) | {o['ratio_agg_over_single']} | {'yes' if o['fits_eip7825'] else 'no'} | "
