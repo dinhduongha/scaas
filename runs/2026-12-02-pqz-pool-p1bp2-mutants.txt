@@ -1,9 +1,8 @@
-# p1bp2 mutants at commit 3bf3b8d5e (name | outcome | test)
+# p1bp2 mutants at commit afbc95415 (name | outcome | test)
 p1b-rhs | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
 p1b-full-round-constant | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
 p1b-partial-round-constant | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
 p1b-partial-round-skipped | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
-p1b-partial-round-mix | survived | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
 p1b-partial-rounds-late | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
 p1b-first-layer | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
 p1b-round-output | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
@@ -13,4 +12,11 @@ p2-lanes | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} 
 p2-prefix-lane | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- fq::tests::interleaved_chains_equal_one_chain
 p2-power-step | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- fq::tests::interleaved_chains_equal_one_chain
 p2-power-seed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- fq::tests::interleaved_chains_equal_one_chain
-14 mutants, 13 killed, 1 survived (0 killed elsewhere), 0 not loaded
+a1-pass-comb | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --doc pool::cs
+a2-map2-not-static | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --doc pool::cs
+a2-derive-not-copy-sync | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --doc pool::cs
+a3-heap-a2r | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_wipe
+a4-link-refused-by-pass | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
+a5-cheat-skipped | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --lib --features set-n2304-kmax4096 -- pool::rel::pass_tests
+b2-wasm-cached-rhs | killed | node vectors/replay_wasm_cached.mjs wasm/target/cached/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm
+20 mutants, 20 killed, 0 survived (0 killed elsewhere), 0 not loaded

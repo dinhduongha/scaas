@@ -198,6 +198,14 @@ valid, 83 invalid; the pool and PQZH calibration corpora: 976 + 947 rows; in all
 refused at decoding). Mutants: `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`, 13 killed, 1 equivalent (the
 partial-round mix, as above).
 
+After the code review (Codex, 2026-12-10; each finding verified, then fixed; no proof, transcript, parameter, id or
+vector byte moves): `circuit()` and `comb()` exist on `B<Fq>` only and the pass's `comb_with` requires the cached
+circuit; the `Val` closures are `Fn + Copy + Sync + 'static`, so a closure cannot carry a value out through a capture
+(compile_fail doc tests; a `static` is the one channel the compiler cannot close); the change's a′ and ρ′ stay off the
+heap in withdraw (`tests/pool_wipe.rs`); the differential requires the full build to refuse what both values-free
+builds refuse and requires `cheat.json` at n2304-kmax4096; the wasm32 replay has a cached run on an on-demand module
+(`ffi/vectors/replay_wasm_cached.mjs`). The equivalent mutant left the list; the record is now 20 of 20 killed.
+
 Native A/B of the port (2026-12-10, host quiet by the controller's word, load average 2.94 at the start and 2.45 at the
 end): whole `pool::rel::try_verify` of the op 9 rows, a harness built once against b95488424 and once against
 28e49633f (pqzh-ligero unchanged in af5a9dfe2), 200 calls after 3 warm-up calls per run, three interleaved rounds,
