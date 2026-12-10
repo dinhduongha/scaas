@@ -1093,7 +1093,9 @@ outside its pool selection); revision 1: `.github/workflows/pqz-gate.yml`, and i
   The structured Poseidon2 product (§10.1 open item 8) is not built by this plan; built later, it restarts the gate
   and the timed run.
 - [ ] **Step 5: Commit** `pqz-pool merkle T8: gate steps for op 13 and the Falcon export`. **The core tree is final
-  from here.**
+  from here but for revision 10's addition above**: the gate commit is the head that holds revision 10's generator,
+  vectors and fuzz runner, not this task's commit `3149b56d2` (its generator ends at 4,096 bytes, its fuzz maximum is
+  8,192).
 
 ---
 
@@ -1660,8 +1662,8 @@ the vendored `core` group (Task 7d); Step 2's unfiltered `run-tests.sh` runs Tas
 against the pinned libraries, so it runs after Task 9b. The pins record names the falcon-rs pins (the tree ids of
 `vendor/falcon-rs-0.4.0.VENDORED.md` and `vendor/falcon-rs-0.3.1.VENDORED.md`) beside the commit and toolchain.
 
-- [ ] **Step 1:** Ask the owner to run `pqz-gate.yml` on the head after Task 8 (a push to `pqz-gate/pool-merkle` or a
-  manual dispatch; agents do not push). It also covers the core edits made since the L0/L1 plan's Task 28 (the pool
+- [ ] **Step 1:** Ask the owner to run `pqz-gate.yml` on the head that holds revision 10's generator, vectors and fuzz
+  runner, not Task 8's commit `3149b56d2` (a push to `pqz-gate/pool-merkle` or a manual dispatch; agents do not push). It also covers the core edits made since the L0/L1 plan's Task 28 (the pool
   circuit cache, the wasm32 prove entry). Fallback, on the owner's word: `PQZ_SET=<set> scripts/capped
   pqz-core/gate.sh` per set, one at a time, with **no label** (the default is the set's name; one shared label would
   overwrite the previous set's summary and resume state), after reading `pqz-core/runs/gate/last`.
