@@ -8,10 +8,15 @@ gave it to pqz-ffi's tests/pool_circuit_cache.rs and to tests/pool_gadgets.rs, w
 permutes only constants in a build that carries the witness, and the cache's factored build has no witness; the test
 was added for it). p1b-partial-round-mix is equivalent: after the first full round every constant is
 zero, so in the partial rounds `t + mu_i k_i` is zero whatever `mu_i` is (research note section 6); the pass keeps the
-generic path's arithmetic, correct for any round schedule."""
+generic path's arithmetic, correct for any round schedule. It is retired from the list (code review G-1).
+The code review's fixes (scratchpad adjudication, 2026-12-10) add: the pass's own circuit / combination and the `Val`
+closures' bounds (pqzh-ligero's compile_fail doc tests on `Pass` and `Val`), the heap copy of the change's rho'
+(tests/pool_wipe.rs), the differential's shared refusal and its cheat.json (pool::rel::pass_tests), and the cached path
+in wasm32 (ffi/vectors/replay_wasm_cached.mjs on the on-demand module)."""
 
 CS = "pqz-core/pqzh/ligero/src/pool/cs.rs"
 FQ = "pqz-core/pqzh/ligero/src/fq.rs"
+REL = "pqz-core/pqzh/ligero/src/pool/rel.rs"
 
 
 def lib(filt):
@@ -27,6 +32,22 @@ PERMK = (
     " --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_cs perm_of_constants_keeps_values"
 )
 GEN = "the values-free pass differs from the generic builder's"
+DOC = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096 --doc pool::cs"
+)
+COMPILED = "Test compiled successfully, but it's marked `compile_fail`"
+WIPE = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_wipe"
+)
+# the on-demand wasm32 module (its own target under the ignored wasm/target) and the cached replay
+WASMC = (
+    "CAPPED_MEM=3G ${CAPPED:-scripts/capped} sh -c 'cd pqz-core/ffi/wasm && CARGO_TARGET_DIR=target/cached cargo build"
+    " --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,cache-on-demand"
+    " --target wasm32-unknown-unknown' && cd pqz-core/ffi"
+    " && node vectors/replay_wasm_cached.mjs wasm/target/cached/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm"
+)
 
 MUTANTS = [
     # a right-hand side: the S-box constraint's constant off by one
@@ -63,13 +84,9 @@ MUTANTS = [
         P1B,
         GEN,
     ),
-    # a partial-round step: the mix without mu (equivalent: every constant is zero in the partial rounds)
-    (
-        "p1b-partial-round-mix",
-        [(CS, "                        k[i] = t + Fq(c.mu[i]) * k[i];", "                        k[i] = t + k[i];")],
-        P1B,
-        GEN,
-    ),
+    # p1b-partial-round-mix retired at the P1b + P2 code review (G-1): equivalent (the docstring), so a clean run
+    # reported failure; it was `k[i] = t + Fq(c.mu[i]) * k[i];` -> `k[i] = t + k[i];` in perm_pass, a survivor in the
+    # record at 3bf3b8d5e (runs/2026-12-02-pqz-pool-p1bp2-mutants.txt before this review)
     # the partial rounds one full round late
     (
         "p1b-partial-rounds-late",
@@ -148,4 +165,88 @@ MUTANTS = [
     ("p2-power-step", [(FQ, "    let x4 = x2 * x2;", "    let x4 = x2 * x;")], P2, "powers"),
     # P2: the fourth seed power x^4 instead of x^3
     ("p2-power-seed", [(FQ, "[Fq::ONE, x, x2, x2 * x]", "[Fq::ONE, x, x2, x2 * x2]")], P2, "powers"),
+    # review A-1 / C-2: a pass's own combination (without the cache) is back
+    (
+        "a1-pass-comb",
+        [
+            (
+                CS,
+                "impl Pass {\n    /// [`B::comb`] of a constants-only pass",
+                "impl Pass {\n    pub fn comb(&self, rho: F4) -> Result<Comb, Oom> {\n        self.comb_in(None, rho, true)\n    }\n"
+                "    /// [`B::comb`] of a constants-only pass",
+            )
+        ],
+        DOC,
+        COMPILED,
+    ),
+    # review A-2: map2's closure may borrow a local (no 'static), in the trait and both values
+    (
+        "a2-map2-not-static",
+        [
+            (CS, "    fn map2(self, o: Self, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Self;",
+             "    fn map2(self, o: Self, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync) -> Self;"),
+            (CS, "    fn map2(self, o: Fq, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Fq {",
+             "    fn map2(self, o: Fq, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync) -> Fq {"),
+            (CS, "    fn map2(self, _: NoVal, _: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> NoVal {",
+             "    fn map2(self, _: NoVal, _: impl Fn(Fq, Fq) -> Fq + Copy + Sync) -> NoVal {"),
+        ],
+        DOC,
+        COMPILED,
+    ),
+    # review A-2: derive's closure may hold a shared cell (no Copy, no Sync), in the trait and both values
+    (
+        "a2-derive-not-copy-sync",
+        [
+            (CS, "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
+             "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + 'static,"),
+            (CS, "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
+             "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + 'static,"),
+            (CS, "        _: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
+             "        _: impl Fn(&[Fq]) -> [Fq; M] + 'static,"),
+        ],
+        DOC,
+        COMPILED,
+    ),
+    # review A-3 / B-1 / C-1: the change's a' and rho' collected on the heap again
+    (
+        "a3-heap-a2r",
+        [
+            (
+                REL,
+                "    let a2r: [X; 16] = std::array::from_fn(|i| if i < 8 { a2[i].v } else { rho2v[i - 8].v });",
+                "    let a2r: Vec<X> = vals(&a2).into_iter().chain(vals(&rho2v)).collect();",
+            )
+        ],
+        WIPE,
+        "a freed heap buffer held a word of rho'",
+    ),
+    # review A-4 / C-3 / D-1 / G-2: LINK refused by the values-free builds only (a shared refusal of both)
+    (
+        "a4-link-refused-by-pass",
+        [
+            (
+                REL,
+                "    let m = matrix(&s.header.psid)?;\n    let z = zero_wit(s);",
+                "    let m = matrix(&s.header.psid)?;\n    if X::PASS && matches!(s.body, Body::Link(_)) {\n        return None;\n"
+                "    }\n    let z = zero_wit(s);",
+            )
+        ],
+        P1B,
+        "the values-free builds refuse a statement the full build builds",
+    ),
+    # review A-5 / B-3 / D-2 / G-3: cheat.json skipped at the design set
+    (
+        "a5-cheat-skipped",
+        [(REL, '            if f == "cheat.json" && pqz_stmt::SET != "n2304-kmax4096" {', '            if f == "cheat.json" {')],
+        P1B,
+        "cheat.json only at n2304-kmax4096",
+    ),
+    # review B-2 / F-1: the pass's S-box right-hand side off by one, seen by the wasm32 cached replay (the off replay
+    # never reaches the pass)
+    (
+        "b2-wasm-cached-rhs",
+        [(CS, "        self.lin.push((vec![], k));", "        self.lin.push((vec![], k + Fq::ONE));")],
+        WASMC,
+        "pool_positive",
+    ),
 ]
