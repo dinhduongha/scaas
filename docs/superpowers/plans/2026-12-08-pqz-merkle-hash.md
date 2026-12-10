@@ -5,8 +5,8 @@
 
 **Status:** PLAN, not started (2026-12-08). The spec is SPECIFIED; nothing of op 13 is built. Everything this plan
 builds is **UNAUDITED**. Written by Fable ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)); it takes a Codex review by
-`scaas-review` (owner 2026-12-08), looped until no P0 to P2 is open, before execution. **Tracks Falcon spec revision 9
-(final).**
+`scaas-review` (owner 2026-12-08), looped until no P0 to P2 is open, before execution. **Tracks Falcon spec revision 10
+(`4dca227fa`; revision 9, `da1608999`, was final until the owner's rulings of 2026-12-09).**
 
 **Revision 1 (2026-12-08, Opus; plans from a settled spec, [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)).** Follows
 the Falcon spec [2026-12-08-fndsa-precompile.md](../specs/2026-12-08-fndsa-precompile.md) **revision 6** (`d219e4765`),
@@ -76,7 +76,7 @@ Foundry 1.9.0 only for the per-set runs a moved `PqzSet.sol` asks for.
 | [overview](../specs/2026-11-30-pqz-anonymity.md) | [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119): the op 13 row, source (1) `<set>/merkle-op.json` |
 | [L2 contract](../specs/2026-11-30-pqz-anonymity-contract.md) | read for the rows this plan generates: [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) and [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the synthetic scenarios), [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) to PQP-0030 (the link's packed fields, op 14 only), §10.1's open items 1, 2 and 9. No contract code is built here ("What this plan takes of the L2 plan") |
 | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) | the Change of 2026-12-07; the two Changes of 2026-12-08 (the `PATH` sample and the execution bounds; the op numbers: the Merkle hash op 13, the self-test op 15) |
-| [Falcon precompile](../specs/2026-12-08-fndsa-precompile.md), revision 9, final (`da1608999`) | §5's share, with the §4 tests and mutants of each rule: FP-3 (the export), FP-7 (the generator and the whole file, timed rows included), FP-8, FP-15 and FP-17 in Tasks 7a to 7d; FP-2, FP-3's shell, FP-4, FP-5 and FP-13 (e) in Tasks 9a and 9b; Part C: FP-6 and FP-13 (g) in Task 9c, FP-16 in Task 9d, FP-9 and FP-13's "same rule" in Tasks 9e (`DeployBase`) and 9f (the sender), FP-11, the deploy sets and FP-13's standalone e2e in Task 9g; FP-10's inputs and checker and FP-13 (h) in Task 11a; FP-4's prices in Tasks 9b and 13; FP-18 in every task that moves a pin; FP-12 as a constraint; the docs in Task 14. §0 items 1 to 7 |
+| [Falcon precompile](../specs/2026-12-08-fndsa-precompile.md), revision 10 (`4dca227fa`; revision 9 `da1608999`) | §5's share, with the §4 tests and mutants of each rule: FP-3 (the export), FP-7 (the generator and the whole file, timed rows included), FP-8, FP-15 and FP-17 in Tasks 7a to 7d; FP-2, FP-3's shell, FP-4, FP-5 and FP-13 (e) in Tasks 9a and 9b; Part C: FP-6 and FP-13 (g) in Task 9c, FP-16 in Task 9d, FP-9 and FP-13's "same rule" in Tasks 9e (`DeployBase`) and 9f (the sender), FP-11, the deploy sets and FP-13's standalone e2e in Task 9g; FP-10's inputs and checker and FP-13 (h) in Task 11a; FP-4's prices in Tasks 9b and 13; FP-18 in every task that moves a pin; FP-12 as a constraint; the docs in Task 14. §0 items 1 to 7 |
 
 **Prior art:** the research spike `pqz-core/research/pool-insert-spike/` (`src/main.rs`: an unreduced external layer,
 an op over a frontier; `sol/InsertSpike.t.sol`: the replay pattern; `RESULTS.md`). Research code: read it, do not link
@@ -925,7 +925,8 @@ falcon-rs dependency, the binary), `pqz-core/ffi/Cargo.lock` and every other loc
 - [ ] **Step 5: Commit** `pqz-pool merkle T7a: the Falcon vector file, its generator and independent check (fndsa-precompile FP-7)`.
 - [ ] **Step 6: Mutants** (`POOL_TASK=merkle-7a`): `fv-norm-below` (the equality row built at `⌊β²⌋ − 1`) killed by
   `check.py`'s norm check; `fv-timed-one-length` (the long timed rows at one length) killed by
-  `fndsa_timed_rows_cover_fit`; `fv-probe-twin-equal` (the twin equal to the positive) killed by
+  `fndsa_timed_rows_cover_fit` (superseded by revision 10's `TIMED`: kept in the file's `SUPERSEDED`, not run; its
+  successor is `fv-timed-short-lengths` in `POOL_TASK=merkle-fndsa-rev10`); `fv-probe-twin-equal` (the twin equal to the positive) killed by
   `fndsa_probe_rows_pair`; `fv-input-unhashed` (an input left out of `"inputs"`) killed by `fndsa_inputs_digest`; on
   `FnDsa.sol`, `fs-norm-strict` (`≤` → `<`) killed by `test_wire_rows` on the equality row, `fs-dec-2048` (the decoder
   accepts `|v| = 2048`) and `fs-dec-minus-zero` killed by their decoder-bound rows, `fs-pk-coeff-q` (the `< q` check of
@@ -988,7 +989,8 @@ falcon-rs dependency, the binary), `pqz-core/ffi/Cargo.lock` and every other loc
 - Any input: no panic, a verdict 0 or 1 (the fault status or an illegal one fails the oracle), the same verdict when
   called twice. The input selects the degree (the means is the implementer's, in the commit body), so both kinds are
   reached.
-- Its maximum input length covers the longest full input (1,280 + 1,793 + at least 4,096 bytes); the runner's default
+- Its maximum input length covers the longest full input with the selector byte (1 + 1,280 + 1,793 + 65,536 = 68,610
+  bytes, revision 10); the runner refuses an input longer than that maximum before the campaign; the runner's default
   `-max_len=512` is not used for it.
 - The corpus is seeded with every `wire` row of `verify.json`.
 - The oracle counts, per kind, the 1 verdicts and the refusals after the header checks (inputs that passed the
@@ -1816,7 +1818,8 @@ it and no agent runs it.** Revision 1: the owner's run also holds the two Falcon
   `pc-slope-skipped` killed by `slope_over_6_refused`; `pc-single-length-fit` killed by `repeated_lengths_refused`;
   `pc-success-not-word` (the timed call checks only success) killed by `PqVerify_wrong_word_is_wrong`;
   `pc-allzero-continues` killed by `PqVerify_all_zero_backend_writes_no_schedule`, both rebuilt under the mutation;
-  `pc-copy-over-engine` (the copy restored) killed by `calibrate_pass_leaves_engine_pqz`. Revision 10's mutants
+  `pc-copy-over-engine` (the copy restored) killed by `calibrate_pass_leaves_engine_pqz`. The first three target the
+  slope fit revision 10 removed: kept in the file's `SUPERSEDED`, not run. Revision 10's mutants
   (`POOL_TASK=merkle-fndsa-rev10`): the base over the first two passes only, the long rows left out of the maximum, 6
   for a Falcon kind, the pass count check, the kind-set check and the pass-id checks skipped, the long-row check
   skipped, a non-finite figure priced, one kind's failure refusing the whole table, `add-schedule.py` taking a withheld
