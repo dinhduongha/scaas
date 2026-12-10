@@ -344,10 +344,25 @@ pub const VIRT: usize = 1 << 30;
 ///     b.rows().len()
 /// }
 /// ```
+/// and a pass has no circuit or combination of its own (its forms carry no term): only the cached circuit's
+/// ([`Pass::comb_with`], review A-1 / C-2),
+/// ```compile_fail,E0599
+/// fn circuit(b: &pqzh_ligero::pool::cs::Pass) {
+///     let _ = b.circuit();
+/// }
+/// ```
+/// ```compile_fail,E0599
+/// fn comb(b: &pqzh_ligero::pool::cs::Pass, rho: pqzh_ligero::fq::F4) {
+///     let _ = b.comb(rho);
+/// }
+/// ```
 /// while the same reads compile on a builder that carries the witness (the control):
 /// ```
 /// fn read(b: &pqzh_ligero::pool::cs::B) -> (pqzh_ligero::fq::Fq, usize) {
 ///     (b.rings[0].x[0].v, b.rows().len())
+/// }
+/// fn circuit(b: &pqzh_ligero::pool::cs::B, rho: pqzh_ligero::fq::F4) {
+///     let _ = (b.circuit(), b.comb(rho));
 /// }
 /// ```
 pub type Pass = B<NoVal>;
@@ -812,14 +827,6 @@ impl<X: Val> B<X> {
                 .sum::<u64>()
     }
 
-    /// the circuit (rows, triples, this builder's combination) for the crate's Ligero
-    pub fn circuit(&self) -> Circuit<'_> {
-        Circuit {
-            m: self.m(),
-            triples: &self.triples,
-            comb: Box::new(|rho| self.comb(rho)),
-        }
-    }
 }
 
 impl B {
@@ -884,23 +891,23 @@ impl B {
     }
 }
 
-impl<X: Val> B<X> {
+/// a builder's own circuit and combination: only on one whose forms carry their terms (`B<Fq>`); a [`Pass`] has none
+/// of its own (review A-1 / C-2: its forms carry no term), only the cached circuit's ([`Pass::comb_with`])
+impl B {
+    /// the circuit (rows, triples, this builder's combination) for the crate's Ligero
+    pub fn circuit(&self) -> Circuit<'_> {
+        Circuit {
+            m: self.m(),
+            triples: &self.triples,
+            comb: Box::new(|rho| self.comb(rho)),
+        }
+    }
+
     /// the combination for `rho`: constraint `e` gets weight `rho^e`, `e = 1, 2, ...` (sparse first, then the ring rows,
     /// then the big groups' range and norm forms; review PQH-4: no exponent 0). Its relation-sized buffers are reserved
     /// fallibly (L0 review group 3: `Err(Oom)`, pqz-ffi's `NodeFault`, never an abort)
     pub fn comb(&self, rho: F4) -> Result<Comb, Oom> {
-        self.comb_with(None, rho)
-    }
-
-    /// [`B::comb`] of a constants-only pass ([`Pass`]) over the variant's cached circuits and the statement's salt
-    /// words: the same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). `None`: this
-    /// builder's own terms
-    pub fn comb_with(
-        &self,
-        cache: Option<(&CachedCircuit, [Fq; 2])>,
-        rho: F4,
-    ) -> Result<Comb, Oom> {
-        self.comb_in(cache, rho, true)
+        self.comb_in(None, rho, true)
     }
 
     /// test-hooks: [`B::comb`] as before spike C (each ring constraint's kk-term sum per `(o, j, m)`, every slot reduced):
@@ -909,7 +916,18 @@ impl<X: Val> B<X> {
     pub fn comb_reference(&self, rho: F4) -> Result<Comb, Oom> {
         self.comb_in(None, rho, false)
     }
+}
 
+impl Pass {
+    /// [`B::comb`] of a constants-only pass over the variant's cached circuits and the statement's salt words: the
+    /// same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). The
+    /// cache is required: the pass's own forms carry no term
+    pub fn comb_with(&self, cache: (&CachedCircuit, [Fq; 2]), rho: F4) -> Result<Comb, Oom> {
+        self.comb_in(Some(cache), rho, true)
+    }
+}
+
+impl<X: Val> B<X> {
     /// `rec`: the ring rows by [`ring_rec`] and the zero-sum slots skipped (spike C, owner 2026-12-07); else the
     /// per-row sums (the reference). The same field values either way: F_q^4 is exact, only the order of the sums moves
     fn comb_in(

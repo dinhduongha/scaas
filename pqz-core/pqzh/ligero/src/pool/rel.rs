@@ -1412,7 +1412,7 @@ pub fn comb_pair(
     let b = build_mode::<NoVal>(&s, None, ell, false, false)?;
     same_shape(&b, k);
     let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
-    Some((full, b.comb_with(Some((k, salt)), rho).ok()?))
+    Some((full, b.comb_with((k, salt), rho).ok()?))
 }
 
 fn try_verify_with(
@@ -1494,7 +1494,7 @@ fn verify_cached(
         comb: Box::new(|rho| {
             #[cfg(feature = "stage-clock")]
             let t0 = std::time::Instant::now();
-            let r = b.comb_with(Some((k, salt)), rho);
+            let r = b.comb_with((k, salt), rho);
             #[cfg(feature = "stage-clock")]
             super::clock::add(2, t0);
             r
