@@ -2,7 +2,9 @@
 """fndsa-precompile revision 10's mutants (docs/superpowers/specs/2026-12-08-fndsa-precompile.md §4, §5; the Merkle hash
 plan's Tasks 7a, 7c, 9a, 11a; POOL_TASK=merkle-fndsa-rev10): Falcon's 64 per message word in the plugin, FP-10's price
 rule and checks in pq_price.py (with the code review's B-1 to B-3), check.py's timed word (C-2), add-schedule.py's
-refusal of a withheld kind, the 65,536-byte timed rows and the fuzz target's -max_len. Run after the commits, with the design set's artifacts exported (PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS,
+refusal of a withheld kind, the 65,536-byte timed rows and the fuzz target's -max_len; the Codex rows of 2026-12-10
+(the fractional word count, a non-string kind, the exclusive create, calibrate.sh's three outputs, the fuzz length
+refusal over every input directory, the ML-DSA input length, the generator's ten lengths). Run after the commits, with the design set's artifacts exported (PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS,
 PQZ_HOOKS_DIR) and the fuzz targets built under PQZ_BUILD_TAG=rev10 (pqz-core/fuzz/build.sh).
 runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory."""
 
@@ -13,6 +15,8 @@ PP = "pqz-core/nethermind/pq_price.py"
 AS = "pqz-core/nethermind/chain/add-schedule.py"
 GEN = "pqz-core/ffi/src/bin/fndsa-vectors.rs"
 RUN = "pqz-core/fuzz/run.sh"
+CAL = "pqz-core/nethermind/calibrate.sh"
+MR = "pqz-core/nethermind/mldsa-rows.json"
 CV = "smartcontracts/vectors/fndsa/check.py"
 # -B: two mutants of the same size written in the same second would otherwise import the first one's stale .pyc
 T = "python3 -I -B pqz-core/nethermind/test_pq_price.py"
@@ -28,6 +32,17 @@ TF = (
     "PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1"
     " rev10-mutant"
 )
+# the fndsa target with a 68,611 B input in regress/fndsa (made and removed here): green when run.sh refuses it (rc 1)
+TFO = (
+    "mkdir -p pqz-core/fuzz/regress/fndsa && head -c 68611 /dev/zero > pqz-core/fuzz/regress/fndsa/oversize-mutant;"
+    " PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1"
+    " rev10-mutant-oversize; rc=$?; rm -f pqz-core/fuzz/regress/fndsa/oversize-mutant; rmdir pqz-core/fuzz/regress/fndsa;"
+    " [ $rc = 1 ]"
+)
+MLV = "PqVerify_mldsa_rows_empty_context"
+# mldsa44's valid 4,096 B and 65,536 B rows, the msgLen line of each
+ML4 = '"id": "mldsa44-timed-valid-4096",\n   "kind": "mldsa44",\n   "class": "timed-valid",\n   "msgLen": 4096,'
+ML64 = '"id": "mldsa44-timed-valid-65536",\n   "kind": "mldsa44",\n   "class": "timed-valid",\n   "msgLen": 65536,'
 TIMED = "const TIMED: [usize; 10] = [0, 32, 95, 96, 231, 232, 1024, 2048, 4096, 65536];"
 MISSING = "            withheld[k] = (f\"no {LONG:,} B row in {', '.join(missing)}\", rows)\n"
 
@@ -130,7 +145,7 @@ MUTANTS = [
     # review B-1: a kind outside WORD no longer a wrong shape
     (
         "pc-kind-outside-word-taken",
-        [(PP, 'r.get("kind") not in WORD:', 'r.get("kind") is None:')],
+        [(PP, 'r["kind"] not in WORD:', 'r["kind"] is None:')],
         T,
         "test_malformed_pass_cannot_be_read",
     ),
@@ -190,6 +205,41 @@ MUTANTS = [
         T,
         "test_all_withheld_no_kind_priced",
     ),
+    # Codex B-5: the word count floor((n + 31) / 32), one word for 32.5 B
+    (
+        "pc-words-floor",
+        [(PP, "    return (math.ceil(n) + 31) // 32\n", "    return (n + 31) // 32\n")],
+        T,
+        "FAIL: test_fractional_msglen_words",
+    ),
+    # Codex B-8: a non-string kind reaches the dictionary membership test (a traceback, not "cannot be read")
+    (
+        "pc-kind-type-unchecked",
+        [(PP, 'not isinstance(r.get("kind"), str) or r["kind"]', 'r["kind"]')],
+        T,
+        "test_malformed_pass_cannot_be_read",
+    ),
+    # Codex B-7: the exclusive create's FileExistsError escapes (a dangling symlink: a traceback)
+    (
+        "pc-exclusive-create-uncaught",
+        [(PP, "        except FileExistsError:\n", "        except ZeroDivisionError:\n")],
+        T,
+        "test_existing_output_refused",
+    ),
+    # Codex B-4: calibrate.sh reads only the pass's log (a retry overwrites a -pq.json)
+    (
+        "cs-log-only",
+        [(CAL, 'for f in "runs/$D.txt" "runs/$D-pq.json" "runs/$D-engine-pqz.json"; do', 'for f in "runs/$D.txt"; do')],
+        T,
+        "FAIL: test_pass_never_overwritten",
+    ),
+    # Codex E-5: an ML-DSA row whose msgLen disagrees with its input (two rows' msgLen swapped)
+    (
+        "md-msglen-swapped",
+        [(MR, ML4, ML4.replace("4096,", "65536,")), (MR, ML64, ML64.replace("65536,", "4096,"))],
+        run_tests(MLV),
+        MLV,
+    ),
     # review C-2: check.py no longer checks a timed row's word
     (
         "cv-timed-word-unchecked",
@@ -204,6 +254,13 @@ MUTANTS = [
         TV,
         "no row of 65536 bytes",
     ),
+    # Codex E-4: the 1 KiB and 2 KiB rows lost (the successor of merkle-7a's fv-timed-one-length)
+    (
+        "fv-timed-short-lengths",
+        [(GEN, TIMED, TIMED.replace("1024, 2048, 4096", "4096, 4096, 4096"))],
+        TV,
+        "no row of 1024 bytes",
+    ),
     # a timed row longer than 65,536 B
     (
         "fv-longer-row",
@@ -213,4 +270,11 @@ MUTANTS = [
     ),
     # the fndsa target's -max_len back to 8,192: the seed check refuses the long rows' seeds
     ("fz-max-len-8192", [(RUN, "fndsa) ML=68610 ;;", "fndsa) ML=8192 ;;")], TF, "longer than -max_len=8192"),
+    # Codex D-2: the length refusal over the seeds only (a 68,611 B regression input reaches the campaign)
+    (
+        "fz-scan-seeds-only",
+        [(RUN, 'find "$W" "corpus/$T" "regress/$T" "$SEEDS" -type f', 'find "$SEEDS" -type f')],
+        TFO,
+        "[fuzz rc=",
+    ),
 ]
