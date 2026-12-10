@@ -1,0 +1,66 @@
+> **Research note — background and rationale only, not normative; the current rules are in docs/ (see decisions.md).**
+
+# Aggregate-signature spike: LaBRADOR aggregates of Falcon signatures (2026-12-10)
+
+**UNAUDITED.** This is research code only. The analysis, the cost table and the open questions are in
+[docs/research/2026-12-10-aggregate-signatures-spike.md](../../../docs/research/2026-12-10-aggregate-signatures-spike.md).
+This folder holds the code that produced the figures and the raw results.
+
+## What is here
+
+| File | Role |
+|---|---|
+| `build.sh` | Builds the inputs below and the Python module. Run it through `scripts/capped`. |
+| `avx512shim.h`, `test_shim.c` | Let LaBRADOR's AVX-512 code run on an AVX2 host. SIMDe v0.8.2 supplies most intrinsics. The shim adds the 15 that SIMDe lacks and the mask conversions. `test_shim.c` checks each shim intrinsic against a scalar model; `build.sh` runs it. Mutant control: with the `srai_epi64` clamp changed from 63 to 62, it reports 229 failures. |
+| `agg_bench.py` | Builds one aggregate of N signatures, then times proving and verifying (described below). |
+| `run.py` | Runs `agg_bench.py` over a list of N values. It writes `results/<label>.json` and `.csv` with the load average before and after each run. Full output goes to the git-ignored `out-*.log`. |
+| `cost.py` | Turns the measured rows plus the published native figure into the on-chain cost table, `results/cost.csv`. |
+| `results/` | `build-info.txt` (pins, compiler, CPU), the timed runs, the functional runs, `cost.csv`. |
+
+`agg_bench.py` has two modes:
+- `--mode demo` is the statement of LaZer's `python/agg_sig/agg_sig.py` with N as a parameter: one key, one fixed
+  target, and separate bounds on `s1` and `s2`.
+- `--mode real` uses N distinct Falcon keys, random 32-byte messages and 40-byte salts. Each `c_i` is
+  `HashToPoint(salt_i ‖ msg_i)`, computed outside the proof, and each signature comes from Falcon's own `sign_dyn`.
+  Every signature is checked against Falcon's verification equation with numpy. The statement is Falcon's acceptance
+  test: an exact `‖(s1, s2)‖² ≤ ⌊β²⌋` and an integer lift with no wrap-around (asserted). The verifier rebuilds the
+  statement and the LaBRADOR parameters itself. A negative control (one message bit flipped) must be rejected.
+
+Git-ignored and rebuilt by `build.sh`, never committed:
+- `lazer/`: a clone of `vendor/lazer-3330e48`.
+- `lazer/src/labrados`: <https://github.com/lazer-crypto/labrador> at `18b6814bc81ebcdf1c6b7e033fe648d35005937d`, the
+  submodule commit that LaZer `3330e48` records.
+- `deps/simde`: <https://github.com/simd-everywhere/simde> tag v0.8.2, `71fd833d9666141edcd1d3c109a80e228303d8d7`.
+- `deps/root`: the Ubuntu `libgmp-dev` and `libmpfr-dev` headers (`apt-get download`, `dpkg -x`; no root needed).
+- `out-*.log`: full output.
+- The built libraries.
+
+## How to rerun
+
+```sh
+scripts/vendor.sh install kat            # or: scripts/vendor.sh link <main checkout> kat; then check
+scripts/capped sh pqz-core/research/agg-sig-spike/build.sh
+# functional (any load)
+scripts/capped python3 pqz-core/research/agg-sig-spike/agg_bench.py --mode real --n 8
+# timed (quiet host only; label "timed")
+scripts/capped python3 pqz-core/research/agg-sig-spike/run.py timed real:512:1,8,64,256,512 real:1024:1,8,64,256 demo:512:64,512
+python3 pqz-core/research/agg-sig-spike/cost.py pqz-core/research/agg-sig-spike/results/timed.json
+```
+
+`AGG_TIMING=4` with `build.sh` builds LaBRADOR's own phase timings, for profiling only. The timed runs use the plain
+build.
+
+## Limits of these figures
+
+- **The timings are not native AVX-512.** The host, an AMD Ryzen 5 7235HS, has no AVX-512. LaBRADOR's README says
+  the code compiles and runs only on AVX-512 CPUs, so here every 512-bit operation is emulated with AVX2. The timings
+  are an upper bound. The native reference is the published figure that `cost.py` carries: 2.65 s to verify 10,000
+  Falcon-512 signatures on an i5-11400H, single thread (ethresear.ch 22282).
+- **The proof size is LaBRADOR's own estimate** (`pibits`, printed as "Estimated proof size"). The code has no wire
+  encoding: the proof is an in-memory C struct.
+- **Some honest proofs fail to verify at larger N, and the cause is not isolated.** The failure appears at the tail,
+  `ldr_tail_reduce(): the system check is not satisfied`. Counts are in the note. The 15 shim intrinsics pass their
+  scalar check; SIMDe's own intrinsics are trusted from upstream. Telling an emulation fault from an upstream
+  completeness fault needs an AVX-512 host.
+- **Memory limits N per proof.** At about 2.2 to 2.6 MiB per signature, the 3 GB cap allows up to about N ≈ 1,100.
+  The demo statement at N = 1,024 peaked at 2,639 MiB.
