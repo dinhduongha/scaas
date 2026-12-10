@@ -13,14 +13,21 @@ crate-type = ["cdylib"]
 path = "lib.rs"
 
 [dependencies]
-# the cached circuits' provider (the pool circuit cache): off, the reference path (the replay verifies every variant once)
-pqz-ffi = { path = "..", default-features = false, features = ["prove", "pool-circuit-cache-off"] }
+# the cached circuits' provider (the pool circuit cache): a feature below, exactly one
+pqz-ffi = { path = "..", default-features = false, features = ["prove"] }
+# the provider's name, for the cached replay's positive control (pool_cache_mode)
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }
 # the off-chain verifier's entry (verify_offchain: PQZL_SPLIT_ID too), for vectors/replay_wasm.mjs
 pqz-offchain = { path = "../offchain", default-features = false }
 
 # the PQZL backend, forwarded to pqz-ffi (the same default as pqz-ffi's; ../run.sh's PQZL=rust|c picks one alone)
 [features]
-default = ["pqzl-rust", "set-n2304-kmax4096"]
+default = ["pqzl-rust", "set-n2304-kmax4096", "cache-off"]
+# the pool circuit cache's provider, exactly one (the build scripts name it): off, the reference path, for the digest
+# diff and the vectors' replay (each verify builds its circuit); on-demand for the cached replay
+# (vectors/replay_wasm_cached.mjs: the verifier's values-free pass over a cached circuit, review B-2 / F-1)
+cache-off = ["pqz-ffi/pool-circuit-cache-off"]
+cache-on-demand = ["pqz-ffi/pool-circuit-cache-on-demand"]
 pqzl-rust = ["pqz-ffi/pqzl-rust"]
 pqzl-c = ["pqz-ffi/pqzl-c"]
 # the parameter set, forwarded to pqz-ffi (exactly one; ../run.sh: PQZ_SET)
