@@ -12,11 +12,16 @@ generic path's arithmetic, correct for any round schedule. It is retired from th
 The code review's fixes (scratchpad adjudication, 2026-12-10) add: the pass's own circuit / combination and the `Val`
 closures' bounds (pqzh-ligero's compile_fail doc tests on `Pass` and `Val`), the heap copy of the change's rho'
 (tests/pool_wipe.rs), the differential's shared refusal and its cheat.json (pool::rel::pass_tests), and the cached path
-in wasm32 (ffi/vectors/replay_wasm_cached.mjs on the on-demand module)."""
+in wasm32 (ffi/vectors/replay_wasm_cached.mjs on the on-demand module). Round 2 (Codex, same day): one mutant per closure
+bound, each against the doc test that fails on that bound alone (G-4); `Val` without `Debug` and the pinned unwind
+catchers and statics under src/pool/ (A-6, tests/pool_channels.rs); the wipe test's allocation count (D-3); the
+dangling cheat.json link (D-4); the ordinary wasm32 module at n2816-kmax65536 (F-2); each fixture of the cached replay
+counted apart (B-4)."""
 
 CS = "pqz-core/pqzh/ligero/src/pool/cs.rs"
 FQ = "pqz-core/pqzh/ligero/src/fq.rs"
 REL = "pqz-core/pqzh/ligero/src/pool/rel.rs"
+RWC = "pqz-core/ffi/vectors/replay_wasm_cached.mjs"
 
 
 def lib(filt):
@@ -41,12 +46,26 @@ WIPE = (
     "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
     " --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_wipe"
 )
-# the on-demand wasm32 module (its own target under the ignored wasm/target) and the cached replay
+CHAN = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096 --test pool_channels"
+)
+ABSENT = lib("pool::rel::pass_tests::a_dangling_link_is_not_absent")
+# the ordinary wasm32 module at the set without PQZH (code review round 2 F-2); the build's output in a log beside it
+WASM16 = (
+    "CAPPED_MEM=3G ${CAPPED:-scripts/capped} sh -c 'cd pqz-core/ffi/wasm && mkdir -p target/n2816 && CARGO_TARGET_DIR=target/n2816"
+    " cargo build --release --offline -j2 --no-default-features --features pqzl-rust,set-n2816-kmax65536,cache-off"
+    " --target wasm32-unknown-unknown > target/n2816/build.log 2>&1"
+    " && echo the ordinary module builds at n2816-kmax65536"
+    " || { echo the ordinary module does not build at n2816-kmax65536; exit 1; }'"
+)
+# the on-demand wasm32 module (its own target under the ignored wasm/target) and the cached replay, both at
+# n2304-kmax4096 whatever PQZ_SET the caller exports (code review round 2 G-5)
 WASMC = (
     "CAPPED_MEM=3G ${CAPPED:-scripts/capped} sh -c 'cd pqz-core/ffi/wasm && CARGO_TARGET_DIR=target/cached cargo build"
     " --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,cache-on-demand"
     " --target wasm32-unknown-unknown' && cd pqz-core/ffi"
-    " && node vectors/replay_wasm_cached.mjs wasm/target/cached/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm"
+    " && PQZ_SET=n2304-kmax4096 node vectors/replay_wasm_cached.mjs wasm/target/cached/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm"
 )
 
 MUTANTS = [
@@ -193,19 +212,68 @@ MUTANTS = [
         DOC,
         COMPILED,
     ),
-    # review A-2: derive's closure may hold a shared cell (no Copy, no Sync), in the trait and both values
+    # code review round 2 G-4: one bound dropped at a time, in the trait and both values; map's closure FnMut
     (
-        "a2-derive-not-copy-sync",
+        "a2-map-fnmut",
         [
-            (CS, "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
-             "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + 'static,"),
-            (CS, "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
-             "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + 'static,"),
-            (CS, "        _: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
-             "        _: impl Fn(&[Fq]) -> [Fq; M] + 'static,"),
+            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Self;",
+             "    fn map(self, f: impl FnMut(Fq) -> Fq + Copy + Sync + 'static) -> Self;"),
+            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Fq {",
+             "    fn map(self, mut f: impl FnMut(Fq) -> Fq + Copy + Sync + 'static) -> Fq {"),
+            (CS, "    fn map(self, _: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {",
+             "    fn map(self, _: impl FnMut(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {"),
         ],
         DOC,
         COMPILED,
+    ),
+    # G-4: map's closure without Sync
+    (
+        "a2-map-not-sync",
+        [
+            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Self;",
+             "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + 'static) -> Self;"),
+            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Fq {",
+             "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + 'static) -> Fq {"),
+            (CS, "    fn map(self, _: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {",
+             "    fn map(self, _: impl Fn(Fq) -> Fq + Copy + 'static) -> NoVal {"),
+        ],
+        DOC,
+        COMPILED,
+    ),
+    # G-4: derive's closure without Copy
+    (
+        "a2-derive-not-copy",
+        [
+            (CS, "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
+             "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Sync + 'static,"),
+            (CS, "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
+             "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Sync + 'static,"),
+            (CS, "        _: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
+             "        _: impl Fn(&[Fq]) -> [Fq; M] + Sync + 'static,"),
+        ],
+        DOC,
+        COMPILED,
+    ),
+    # code review round 2 A-6: Val formats again (generic code could print a value)
+    (
+        "a6-val-debug",
+        [(CS, "pub trait Val: sealed::Sealed + From<Fq> + Copy {", "pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {")],
+        DOC,
+        COMPILED,
+    ),
+    # A-6: a gadget catches an unwind
+    (
+        "a6-gadget-catch-unwind",
+        [(CS, "        let z = x.v.map2(y.v, |x, y| x * y);", "        let _ = std::panic::catch_unwind(|| 0u8);\n        let z = x.v.map2(y.v, |x, y| x * y);")],
+        CHAN,
+        "an unwind catcher or a static under src/pool/ that the list does not hold",
+    ),
+    # A-6: a new static a closure could write
+    (
+        "a6-new-static",
+        [(CS, "/// the forms cached in this process, each once", "static LEAK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);\n\n/// the forms cached in this process, each once")],
+        CHAN,
+        "an unwind catcher or a static under src/pool/ that the list does not hold",
     ),
     # review A-3 / B-1 / C-1: the change's a' and rho' collected on the heap again
     (
@@ -218,7 +286,7 @@ MUTANTS = [
             )
         ],
         WIPE,
-        "a freed heap buffer held a word of rho'",
+        "a heap allocation while assembling",
     ),
     # review A-4 / C-3 / D-1 / G-2: LINK refused by the values-free builds only (a shared refusal of both)
     (
@@ -248,5 +316,50 @@ MUTANTS = [
         [(CS, "        self.lin.push((vec![], k));", "        self.lin.push((vec![], k + Fq::ONE));")],
         WASMC,
         "pool_positive",
+    ),
+    # code review round 2 D-4: a dangling cheat.json link read as absent
+    (
+        "d4-absent-follows-links",
+        [
+            (
+                REL,
+                "        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)",
+                "        !std::path::Path::new(path).exists()",
+            )
+        ],
+        ABSENT,
+        "a dangling link read as absent",
+    ),
+    # code review round 2 F-2: pqzh-ligero a direct dependency of every harness build again
+    (
+        "f2-ligero-required",
+        [
+            (
+                "pqz-core/ffi/wasm/Cargo.toml",
+                'pqzh-ligero = { path = "../../pqzh/ligero", default-features = false, optional = true }',
+                'pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }',
+            ),
+            (
+                "pqz-core/ffi/wasm/Cargo.toml",
+                'cache-on-demand = ["pqz-ffi/pool-circuit-cache-on-demand", "dep:pqzh-ligero"]',
+                'cache-on-demand = ["pqz-ffi/pool-circuit-cache-on-demand"]',
+            ),
+        ],
+        WASM16,
+        "the ordinary module does not build at n2816-kmax65536",
+    ),
+    # code review round 2 B-4: the cached replay reads no cheat row
+    (
+        "b4-cheats-empty",
+        [(RWC, 'for (const row of P("cheat.json").rows) refuse(', 'for (const row of P("cheat.json").rows.slice(0, 0)) refuse(')],
+        WASMC,
+        '"cheats":0',
+    ),
+    # B-4: the cached replay reads no forced row
+    (
+        "b4-forced-empty",
+        [(RWC, 'for (const row of P("forced.json").rows)', 'for (const row of P("forced.json").rows.slice(0, 0))')],
+        WASMC,
+        '"forced":0',
     ),
 ]
