@@ -32,13 +32,22 @@ TF = (
     "PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1"
     " rev10-mutant"
 )
-# the fndsa target with a 68,611 B input in regress/fndsa (made and removed here): green when run.sh refuses it (rc 1)
-TFO = (
-    "mkdir -p pqz-core/fuzz/regress/fndsa && head -c 68611 /dev/zero > pqz-core/fuzz/regress/fndsa/oversize-mutant;"
-    " PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1"
-    " rev10-mutant-oversize; rc=$?; rm -f pqz-core/fuzz/regress/fndsa/oversize-mutant; rmdir pqz-core/fuzz/regress/fndsa;"
-    " [ $rc = 1 ]"
+# the fndsa target with a fixture in regress/fndsa, green when run.sh refuses it by name (rc 1 and the refusal). The fixture is this run's own
+# (Codex round 2 D-4): a directory made exclusively under a unique name (mktemp -d), removed with what it holds; the
+# regress/fndsa directory removed only if this run made it; nothing else there is touched.
+FX0 = "R=pqz-core/fuzz/regress/fndsa; [ -d $R ] || { mkdir $R && MADE=1; }; X=$(mktemp -d $R/mutant.XXXXXX) &&"
+FX1 = (
+    " out=$(PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa"
+    ' 1 rev10-mutant-fixture 2>&1); rc=$?; echo "$out";'
 )
+FX2 = ' rm -rf "$X"; [ -z "${MADE:-}" ] || rmdir $R; [ $rc = 1 ] && echo "$out" | grep -q '
+# a link to a 68,611 B file (a run-time temp file outside the tree)
+TFO = (
+    FX0 + " O=$(mktemp) && head -c 68611 /dev/zero > $O && ln -s $O $X/oversize;" + FX1 + ' rm -f "$O";' + FX2
+    + "'is 68611 B, longer than -max_len=68610'"
+)
+# a directory find cannot read
+TFE = FX0 + " mkdir $X/unreadable && chmod 000 $X/unreadable;" + FX1 + ' chmod 755 "$X/unreadable";' + FX2 + "'could not read'"
 MLV = "PqVerify_mldsa_rows_empty_context"
 # mldsa44's valid 4,096 B and 65,536 B rows, the msgLen line of each
 ML4 = '"id": "mldsa44-timed-valid-4096",\n   "kind": "mldsa44",\n   "class": "timed-valid",\n   "msgLen": 4096,'
@@ -254,6 +263,14 @@ MUTANTS = [
         run_tests(MLV),
         MLV,
     ),
+    # Codex round 2 A-2: a row of another class whose msgLen disagrees with its input (mldsa44's valid 4,096 B row
+    # relabelled timed-other, msgLen 65,536)
+    (
+        "md-class-relabelled",
+        [(MR, ML4, ML4.replace('"timed-valid",\n   "msgLen": 4096', '"timed-other",\n   "msgLen": 65536'))],
+        run_tests(MLV),
+        MLV,
+    ),
     # review C-2: check.py no longer checks a timed row's word
     (
         "cv-timed-word-unchecked",
@@ -287,8 +304,22 @@ MUTANTS = [
     # Codex D-2: the length refusal over the seeds only (a 68,611 B regression input reaches the campaign)
     (
         "fz-scan-seeds-only",
-        [(RUN, 'find "$W" "corpus/$T" "regress/$T" "$SEEDS" -type f', 'find "$SEEDS" -type f')],
+        [(RUN, 'find -L "$W" "corpus/$T" "regress/$T" "$SEEDS" -type f', 'find -L "$SEEDS" -type f')],
         TFO,
+        "[fuzz rc=",
+    ),
+    # Codex round 2 D-2: links not followed (a linked 68,611 B input reaches the campaign)
+    (
+        "fz-links-unfollowed",
+        [(RUN, 'big=$(find -L "$W"', 'big=$(find "$W"')],
+        TFO,
+        "[fuzz rc=",
+    ),
+    # Codex round 2 D-2: a find error masked by a pipeline (an unreadable directory passes the check)
+    (
+        "fz-find-error-masked",
+        [(RUN, "-print -quit) || {", "-print -quit | head -1) || {")],
+        TFE,
         "[fuzz rc=",
     ),
 ]
