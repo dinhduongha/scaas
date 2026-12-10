@@ -364,6 +364,13 @@ class CalibratePass(unittest.TestCase):
         r = self.run_sh("lbl", env={"PASS": "1"})
         self.assertNotEqual(r.returncode, 0, "the same pass on the same day")
         self.assertIn("exists", r.stdout + r.stderr)
+        # a pass stopped after its -pq.json, before its log: a retry of that pass is refused, the file kept
+        label = self.run_sh("lbl", "--print-label", env={"PASS": "2"}).stdout.strip()
+        pq = os.path.join(self.d, "runs", f"{label}-pq.json")
+        open(pq, "w").write("interrupted\n")
+        r = self.run_sh("lbl", env={"PASS": "2"})
+        self.assertNotEqual(r.returncode, 0, "only the -pq.json of the pass exists")
+        self.assertEqual(open(pq).read(), "interrupted\n", "the pass output left as it was")
         r = self.run_sh("lbl", env={"PASS": "x1"})
         self.assertNotEqual(r.returncode, 0, "a pass id is a number")
         self.assertNotEqual(self.run_sh("lbl").returncode, 0, "a pass id is required")
