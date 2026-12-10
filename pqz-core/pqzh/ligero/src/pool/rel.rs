@@ -1617,12 +1617,20 @@ mod pass_tests {
             pqz_stmt::SET
         );
         let mut out = vec![];
-        // cheat.json: at n2304-kmax4096 only
+        // cheat.json: at n2304-kmax4096 only, and required there (review A-5 / B-3 / D-2 / G-3; as pqz-ffi's
+        // `cheats_refused`); every file read contributes rows
         for f in ["stmts.json", "cheat.json", "forced.json"] {
-            let Ok(text) = std::fs::read_to_string(format!("{dir}/{f}")) else {
-                assert!(f == "cheat.json", "the set's {f}");
+            let path = format!("{dir}/{f}");
+            if f == "cheat.json" && pqz_stmt::SET != "n2304-kmax4096" {
+                assert!(
+                    !std::path::Path::new(&path).exists(),
+                    "{f} only at n2304-kmax4096"
+                );
                 continue;
-            };
+            }
+            let text =
+                std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("the set's {f}: {e}"));
+            let before = out.len();
             for l in text.lines() {
                 if let (Some(op), Some(st)) = (field(l, "op"), field(l, "stmt")) {
                     let h = st.trim_start_matches("0x");
@@ -1633,6 +1641,7 @@ mod pass_tests {
                     out.push((op.trim_matches('"').parse().unwrap(), b));
                 }
             }
+            assert!(out.len() > before, "the set's {f}: no statement");
         }
         out
     }
@@ -1648,7 +1657,7 @@ mod pass_tests {
     #[test]
     fn values_free_pass_equals_the_generic_builder() {
         let ell = Params::proven().ell;
-        let (mut n, mut full, mut fuzzed, mut refused) = (0, 0, 0, 0);
+        let (mut n, mut full, mut fuzzed, mut undecoded, mut refused) = (0, 0, 0, 0, 0);
         let mut matrices = std::collections::HashSet::new();
         let mut seen = std::collections::HashSet::new();
         let mut x = 0x9E37_79B9_7F4A_7C15u64;
@@ -1670,7 +1679,7 @@ mod pass_tests {
                     }
                 }
                 let Ok(s) = decode_pool(op, &b) else {
-                    refused += 1;
+                    undecoded += 1;
                     continue;
                 };
                 let pass = build_mode::<NoVal>(&s, None, ell, false, false);
@@ -1680,7 +1689,13 @@ mod pass_tests {
                     generic.is_some(),
                     "op {op} fuzz {f}: a pass on one side only"
                 );
+                // a refusal of both values-free builds is the full build's too (review A-4 / C-3 / D-1 / G-2: the
+                // two share `build_mode::<NoVal>`)
                 let Some(pass) = pass else {
+                    assert!(
+                        build_mode::<Fq>(&s, None, ell, false, false).is_none(),
+                        "op {op} fuzz {f}: the values-free builds refuse a statement the full build builds"
+                    );
                     refused += 1;
                     continue;
                 };
@@ -1704,7 +1719,7 @@ mod pass_tests {
         }
         eprintln!(
             "pass differential at {}: {n} statements ({fuzzed} fuzzed, {full} also against the full \
-             build), {refused} refused, matrices {matrices:?}",
+             build), {undecoded} refused by the decoder, {refused} by every builder, matrices {matrices:?}",
             pqz_stmt::SET
         );
         assert!(
