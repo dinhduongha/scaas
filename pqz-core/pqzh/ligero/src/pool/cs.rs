@@ -33,21 +33,47 @@ mod sealed {
 /// closure given to [`Val::map`] or [`Val::derive`] never runs on a [`NoVal`]), so verifier code that tries to read a
 /// value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
 ///
-/// Nor can a closure carry a value out beside its result (review A-2): the closures of [`Val::map`], [`Val::map2`] and
-/// [`Val::derive`] are `Fn + Copy + Sync + 'static`, so they mutate no capture, borrow no local and hold no shared cell
-/// (the one channel left is a `static`, which no pool code has). A write to a captured local,
+/// Nor can a closure carry a value out through a capture (review A-2): the closures of [`Val::map`], [`Val::map2`] and
+/// [`Val::derive`] are `Fn + Copy + Sync + 'static`, and each bound refuses a channel on its own (code review round 2
+/// G-4: each example below fails on one bound alone; stable rustdoc does not check the error code). `Fn`, a closure
+/// that mutates its state,
 /// ```compile_fail,E0525
 /// use pqzh_ligero::{fq::Fq, pool::cs::Val};
-/// fn leak<X: Val>(x: X) -> Fq {
+/// fn count<X: Val>(x: X) -> X {
 ///     let mut c = Fq::ZERO;
-///     x.map(|v| {
-///         c = v;
-///         v
-///     });
-///     c
+///     x.map(move |v| {
+///         c = c + v;
+///         c
+///     })
 /// }
 /// ```
-/// a store through a borrowed local,
+/// `Copy`, a shared atomic moved in,
+/// ```compile_fail,E0277
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// use std::sync::{atomic::{AtomicU64, Ordering}, Arc};
+/// fn leak<X: Val>(x: X) -> u64 {
+///     let c = Arc::new(AtomicU64::new(0));
+///     let d = c.clone();
+///     X::derive(&[x], move |v| {
+///         d.store(v[0].0, Ordering::Relaxed);
+///         [v[0]]
+///     });
+///     c.load(Ordering::Relaxed)
+/// }
+/// ```
+/// `Sync`, a leaked cell,
+/// ```compile_fail,E0277
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// fn leak<X: Val>(x: X) -> Fq {
+///     let c: &'static std::cell::Cell<Fq> = Box::leak(Box::new(std::cell::Cell::new(Fq::ZERO)));
+///     x.map(move |v| {
+///         c.set(v);
+///         v
+///     });
+///     c.get()
+/// }
+/// ```
+/// `'static`, a store through a borrowed local,
 /// ```compile_fail,E0597
 /// use pqzh_ligero::{fq::Fq, pool::cs::Val};
 /// fn leak<X: Val>(x: X) -> u64 {
@@ -59,19 +85,6 @@ mod sealed {
 ///     c.into_inner()
 /// }
 /// ```
-/// and a shared cell moved in,
-/// ```compile_fail,E0277
-/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
-/// fn leak<X: Val>(x: X) -> Fq {
-///     let c = std::rc::Rc::new(std::cell::Cell::new(Fq::ZERO));
-///     let d = c.clone();
-///     X::derive(&[x], move |v| {
-///         d.set(v[0]);
-///         [v[0]]
-///     });
-///     c.get()
-/// }
-/// ```
 /// do not compile, while a closure that only computes does (the control):
 /// ```
 /// use pqzh_ligero::{fq::Fq, pool::cs::Val};
@@ -79,7 +92,19 @@ mod sealed {
 ///     x.map(move |v| v * v + c)
 /// }
 /// ```
-pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {
+/// Nor can generic code format a value (code review round 2 A-6): `Val` has no `Debug` (the concrete `Fq` and [`NoVal`]
+/// keep theirs),
+/// ```compile_fail,E0277
+/// use pqzh_ligero::pool::cs::Val;
+/// fn show<X: Val>(x: X) -> String {
+///     format!("{x:?}")
+/// }
+/// ```
+/// Left open (code review round 2 A-6, the owner's call): a closure's side effects, a panic whose payload carries the
+/// value or a write to a `static` or thread-local, which a gadget could read back. No pool gadget does: pool code catches
+/// no unwind inside a build and declares no `static` but the listed ones (tests/pool_channels.rs pins both lists, so a
+/// new one is a reviewed change); closing them by construction needs named witness operations in place of the closures.
+pub trait Val: sealed::Sealed + From<Fq> + Copy {
     /// the verifier's constants-only pass: no slot's form carries a term or a value
     const PASS: bool;
     /// the witness rows (`m x l` values), or only their count
