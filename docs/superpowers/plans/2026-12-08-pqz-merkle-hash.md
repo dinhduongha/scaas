@@ -76,7 +76,7 @@ Foundry 1.9.0 only for the per-set runs a moved `PqzSet.sol` asks for.
 | [overview](../specs/2026-11-30-pqz-anonymity.md) | [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119): the op 13 row, source (1) `<set>/merkle-op.json` |
 | [L2 contract](../specs/2026-11-30-pqz-anonymity-contract.md) | read for the rows this plan generates: [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) and [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the synthetic scenarios), [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) to PQP-0030 (the link's packed fields, op 14 only), §10.1's open items 1, 2 and 9. No contract code is built here ("What this plan takes of the L2 plan") |
 | [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) | the Change of 2026-12-07; the two Changes of 2026-12-08 (the `PATH` sample and the execution bounds; the op numbers: the Merkle hash op 13, the self-test op 15) |
-| [Falcon precompile](../specs/2026-12-08-fndsa-precompile.md), revision 10 (`4dca227fa`; revision 9 `da1608999`) | §5's share, with the §4 tests and mutants of each rule: FP-3 (the export), FP-7 (the generator and the whole file, timed rows included), FP-8, FP-15 and FP-17 in Tasks 7a to 7d; FP-2, FP-3's shell, FP-4, FP-5 and FP-13 (e) in Tasks 9a and 9b; Part C: FP-6 and FP-13 (g) in Task 9c, FP-16 in Task 9d, FP-9 and FP-13's "same rule" in Tasks 9e (`DeployBase`) and 9f (the sender), FP-11, the deploy sets and FP-13's standalone e2e in Task 9g; FP-10's inputs and checker and FP-13 (h) in Task 11a; FP-4's prices in Tasks 9b and 13; FP-18 in every task that moves a pin; FP-12 as a constraint; the docs in Task 14. §0 items 1 to 7 |
+| [Falcon precompile](../specs/2026-12-08-fndsa-precompile.md), revision 10 (`4dca227fa`; revision 9 `da1608999`) | §5's share, with the §4 tests and mutants of each rule: FP-3 (the export), FP-7 (the generator and the whole file, timed rows included), FP-8, FP-15 and FP-17 in Tasks 7a to 7d; FP-2, FP-3's shell, FP-4, FP-5 and FP-13 (e) in Tasks 9a and 9b; Part C: FP-6 and FP-13 (g) in Task 9c, FP-16 in Task 9d, FP-9 and FP-13's "same rule" in Tasks 9e (`DeployBase`) and 9f (the sender), FP-11, the deploy sets and FP-13's standalone e2e in Task 9g; FP-10's inputs and checker and FP-13 (h) in Task 11a; FP-4's prices in Tasks 9b and 13; FP-18 in every task that moves a pin; FP-12 as a constraint; the docs in Task 14. §0 items 1 to 10 |
 
 **Prior art:** the research spike `pqz-core/research/pool-insert-spike/` (`src/main.rs`: an unreduced external layer,
 an op over a frontier; `sol/InsertSpike.t.sol`: the replay pattern; `RESULTS.md`). Research code: read it, do not link
@@ -1085,10 +1085,13 @@ outside its pool selection); revision 1: `.github/workflows/pqz-gate.yml`, and i
   C# and the chain tools; Tasks 9c to 9g are contracts, deploy scripts and their `legacy/` moves; Tasks 11 to 13 and
   11a are the calibration;
   the L2 plan's stage `entries` is `test-hooks` code). None of them edits `verify.json` (FP-7: nothing is added after
-  this task), the export, the fuzz target, `pqz-ffi`'s manifest or a lockfile over it; Tasks 7a to 7d's edits all
-  precede this commit. The Falcon spec is final at revision 9, and its revisions 7 to 9 changed none of FP-3, FP-7,
-  FP-8 and FP-15. The structured Poseidon2 product (§10.1 open item 8) is not built by
-  this plan; built later, it restarts the gate and the timed run.
+  this task but revision 10's long rows, below), the export, the fuzz target, `pqz-ffi`'s manifest or a lockfile over
+  it; Tasks 7a to 7d's edits all precede this commit. The Falcon spec's revisions 7 to 9 changed none of FP-3, FP-7,
+  FP-8 and FP-15. Revision 10 (owner 2026-12-09) adds after this task the 65,536-byte timed rows (FP-7: the generator,
+  `verify.json`, its checks and readers) and the fuzz target's 68,610-byte maximum (FP-8), the one addition after Task
+  8, under the gate rule: the affected steps before the merge, the full gate as the post-check on the final tree.
+  The structured Poseidon2 product (§10.1 open item 8) is not built by this plan; built later, it restarts the gate
+  and the timed run.
 - [ ] **Step 5: Commit** `pqz-pool merkle T8: gate steps for op 13 and the Falcon export`. **The core tree is final
   from here.**
 
@@ -1818,8 +1821,10 @@ it and no agent runs it.** Revision 1: the owner's run also holds the two Falcon
   `pc-slope-skipped` killed by `slope_over_6_refused`; `pc-single-length-fit` killed by `repeated_lengths_refused`;
   `pc-success-not-word` (the timed call checks only success) killed by `PqVerify_wrong_word_is_wrong`;
   `pc-allzero-continues` killed by `PqVerify_all_zero_backend_writes_no_schedule`, both rebuilt under the mutation;
-  `pc-copy-over-engine` (the copy restored) killed by `calibrate_pass_leaves_engine_pqz`. The first three target the
-  slope fit revision 10 removed: kept in the file's `SUPERSEDED`, not run. Revision 10's mutants
+  `pc-copy-over-engine` (the copy restored) killed by `calibrate_pass_leaves_engine_pqz`. Revision 10 superseded the
+  first three, kept in the file's `SUPERSEDED`, not run: `pc-base-one-pass` (the base over one of two passes; its
+  successor is `pc-base-two-passes`, the base over the first two passes only), `pc-slope-skipped` and
+  `pc-single-length-fit` (the slope fit revision 10 removed). Revision 10's mutants
   (`POOL_TASK=merkle-fndsa-rev10`): the base over the first two passes only, the long rows left out of the maximum, 6
   for a Falcon kind, the pass count check, the kind-set check and the pass-id checks skipped, the long-row check
   skipped, a non-finite figure priced, one kind's failure refusing the whole table, `add-schedule.py` taking a withheld
