@@ -10,10 +10,11 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <immintrin.h>
+#include <immintrin.h> /* empty stand-in from portable-inc/ in the portable build */
 #include <x86intrin.h>
 
 #define SIMDE_ENABLE_NATIVE_ALIASES
+#include <simde/x86/aes.h> /* portable AES when built with -DSIMDE_NO_NATIVE */
 #include <simde/x86/avx512.h>
 
 typedef union {
@@ -150,6 +151,44 @@ static inline simde__m512i shim_mm512_aesenclast_epi128(simde__m512i a, simde__m
 }
 #undef _mm512_aesenclast_epi128
 #define _mm512_aesenclast_epi128(a, k) shim_mm512_aesenclast_epi128((a), (k))
+
+/* SIMDe v0.8.2's portable simde_mm512_mask_storeu_epi16 stores all 64 bytes with zeros in the masked-out lanes
+ * (storeu of mask_mov(zero, k, a)); AVX-512 leaves those bytes untouched. LaBRADOR's poly_rotate writes a masked
+ * store whose base lies before the destination (the lanes below it masked out), so SIMDe's version zeroed the tail
+ * of the preceding polynomial. Lane-exact store: */
+static inline void shim_mm512_mask_storeu_epi16(void *mem, uint32_t k, simde__m512i a) {
+    uint16_t v[32];
+    memcpy(v, &a, 64);
+    for (int i = 0; i < 32; i++)
+        if ((k >> i) & 1)
+            memcpy((char *)mem + 2 * i, &v[i], 2);
+}
+#undef _mm512_mask_storeu_epi16
+#define _mm512_mask_storeu_epi16(m, k, a) shim_mm512_mask_storeu_epi16((m), (k), (a))
+
+/* AESKEYGENASSIST in plain C (SIMDe v0.8.2 has none): words X1 = a[63:32], X3 = a[127:96];
+ * result = SubWord(X1), RotWord(SubWord(X1)) ^ rcon, SubWord(X3), RotWord(SubWord(X3)) ^ rcon.
+ * Used only by the portable build (LaBRADOR's aesctr.c key schedule); test_shim.c checks it against AES-NI. */
+static inline uint32_t shim_subword(uint32_t w) {
+    return (uint32_t)simde_x_aes_s_box[w & 0xff] | (uint32_t)simde_x_aes_s_box[(w >> 8) & 0xff] << 8 |
+           (uint32_t)simde_x_aes_s_box[(w >> 16) & 0xff] << 16 | (uint32_t)simde_x_aes_s_box[w >> 24] << 24;
+}
+static inline simde__m128i shim_aeskeygenassist(simde__m128i a, int rcon) {
+    uint32_t w[4], r[4];
+    memcpy(w, &a, 16);
+    r[0] = shim_subword(w[1]);
+    r[1] = ((r[0] >> 8) | (r[0] << 24)) ^ (uint32_t)rcon;
+    r[2] = shim_subword(w[3]);
+    r[3] = ((r[2] >> 8) | (r[2] << 24)) ^ (uint32_t)rcon;
+    memcpy(&a, r, 16);
+    return a;
+}
+#if defined(SIMDE_NO_NATIVE)
+#undef _mm_aeskeygenassist_si128
+#define _mm_aeskeygenassist_si128(a, imm) shim_aeskeygenassist((a), (imm))
+#define _popcnt32(x) __builtin_popcount((unsigned)(x)) /* from x86intrin.h in the native build */
+#define _popcnt64(x) __builtin_popcountll((unsigned long long)(x))
+#endif
 
 /* mask-register conversions: plain integers here */
 #undef _cvtu64_mask64

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Run agg_bench.py over a list of (mode, falcon, N), one process each, in the foreground; write
+"""Run agg_bench.py (or orthus_agg for mode orthus-real / orthus-fixed, orthus_agg_portable for orthusp-real / orthusp-fixed) over a list of (mode, falcon, N), one process each, in the foreground; write
 results/<label>.json (one row per run) and results/<label>.csv. Run it through scripts/capped (3 GB for the
 whole scope), e.g.:  scripts/capped python3 pqz-core/research/agg-sig-spike/run.py timed real:512:1,8,64,512
 A row records the load average before and after, LaBRADOR's own proof-size estimate and the bench's RESULT line.
@@ -26,8 +26,12 @@ def main():
             load0 = os.getloadavg()
             t0 = time.time()
             print(f"[agg-run] {label}: {mode} falcon-{falcon} N={n} start (load {load0[0]:.2f})", flush=True)
+            cmd = [sys.executable, os.path.join(X, "agg_bench.py"), "--mode", mode, "--falcon", falcon, "--n", n]
+            if mode.startswith("orthus"):  # orthus-real / orthus-fixed: the C driver, Falcon-512 only
+                exe = "orthus_agg_portable" if mode.startswith("orthusp-") else "orthus_agg"  # orthusp-: portable build
+                cmd = [os.path.join(X, exe), n, mode.split("-", 1)[1]]
             p = subprocess.run(
-                [sys.executable, os.path.join(X, "agg_bench.py"), "--mode", mode, "--falcon", falcon, "--n", n],
+                cmd,
                 capture_output=True,
                 text=True,
             )
@@ -41,7 +45,9 @@ def main():
                 if m
                 else {"mode": mode, "falcon": int(falcon), "n": int(n), "error": p.returncode}
             )
-            row["proof_kib_estimate"] = float(kb.group(1)) if kb else None
+            if kb or "proof_kib_estimate" not in row:
+                row["proof_kib_estimate"] = float(kb.group(1)) if kb else None
+            row["exe"] = os.path.basename(cmd[1] if cmd[0] == sys.executable else cmd[0])
             row["load_before"] = [round(x, 2) for x in load0]
             row["load_after"] = [round(x, 2) for x in os.getloadavg()]
             row["wall_s"] = round(time.time() - t0, 1)

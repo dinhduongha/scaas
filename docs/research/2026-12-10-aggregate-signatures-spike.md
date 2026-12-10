@@ -30,6 +30,10 @@ measurements. Status: **research**. Nothing is decided or planned, and the owner
   verifies fit in one transaction anyway.
 - **An EVM Solidity verifier is out**, by about 1.3·10^11 gas (§5).
 - **ML-DSA has no aggregate to price** (§5).
+- **Follow-up, Orthus (§8).** Orthus proves a real aggregate to N = 10,000 here (proof 111–113 KiB, 2.4 GB), and a
+  portable build without AVX2 or AES-NI runs at about 1.7× the AVX2 build's verify time. Its verify is still seconds;
+  under the PQZ rule or an op-count rule it pays only in the thousands of signatures with a native-speed verifier
+  [hypothetical]. Recommendation: keep it as research, build no op now.
 
 ## 1. What LaZer's demo proves, and what a real Falcon aggregate needs (question 1)
 
@@ -221,7 +225,7 @@ Write `t_v` for the aggregate verify time and `P` for its proof size.
 - **Against N single verifies** it needs `t_v < N·(28,336 − 640)/375,000 ms − 16·P/375,000`, for example 2.7 ms at
   N = 100 and 69 ms at N = 1,000 (P = 109 KB).
 - **The fixed cost decides it.** At small N it is a fraction of a second at best, before any per-signature work.
-- **Candidates to lower `t_v`, all unmeasured here:**
+- **Candidates to lower `t_v`** (Orthus measured functionally in §8, the others not):
   - Orthus (Bolboceanu, Bootle, Lyubashevsky, Merino-Gallardo, Seiler, Crypto 2026, ePrint 2026/398), whose code is
     the `aggsig.c` in this same LaBRADOR commit. It preprocesses the N public keys into a commitment and reports
     "reduces the verifier running time by a factor of 9X when aggregating 2^17 signatures" [abstract only; the PDF
@@ -302,7 +306,7 @@ factor of about 130. LaBRADOR's verifier is native seconds of AVX-512 work, so i
 ## 7. Open questions and the owner's answers
 
 The owner answered questions 2, 3 and 4 on 2026-12-10, after the first version of this section. Questions 1 and 5
-remain open. No decision on adoption is taken.
+remain open. No decision on adoption is taken. §8 follows up on Orthus under answers 2, 3 and 4.
 
 1. **Close or keep open?** Aggregation does not pay under the PQZ precompile pricing rule; the verify is seconds.
    Should aggregate signatures be closed for now, or kept open waiting for a faster verifier (Orthus-style key
@@ -321,6 +325,159 @@ remain open. No decision on adoption is taken.
    on any target chain, so that a calldata-only aggregate would matter if a cheap verifier existed?
    **Owner's answer (2026-12-10):** customer chains may relax the calldata, storage and execution-time limits.
 5. **ML-DSA.** Does ML-DSA aggregation stay out of scope? Nothing is published to build on.
+
+## 8. Follow-up (2026-12-10): Orthus, portability, and the price under the owner's answers
+
+Status: research. This section was added after the owner's answers in §7. All of its figures are **functional runs under
+load** (1-minute load average 4–15; the host has 8 hardware threads, and the runs are single-threaded). Timing on the
+reference platforms is a later step.
+
+### 8.1 What Orthus changes, and where its code is
+
+- **Code.** Orthus (ePrint 2026/398, Crypto 2026) is in the LaBRADOR commit `18b6814` that LaZer pins as its submodule:
+  `orthus.c`, `orthus_pack.c` and the Falcon driver `aggsig.c`, with `falcon_poly.c` and `Falcon-impl-20211101/`.
+  It is **not** in `vendor/lazer-3330e48`, which carries LaZer without the submodule's files, and LaZer's Python has no
+  binding for it. `build.sh` fetches the commit into the spike's git-ignored clone.
+- **What it changes against LaBRADOR** (read from the code; the paper's PDF refused fetching):
+  - The statement is **N blocks that share one constraint set** (`ort_statement`: `SIGS` blocks, one `ort_cnstset`).
+    LaBRADOR, as LaZer drives it, carries one constraint per signature (§1), and its witness-part limit stops it at
+    N = 768 (Falcon-512) here.
+  - Some witness vectors are **preprocessed**: the keys `(1 | 0 | h_0 | x·h_1)` are committed once
+    (`ort_pack_preprocess`), and the verifier takes that commitment (`ort_pack_verify(outcom, …)`) instead of the keys
+    themselves. For a fixed key set the commitment can be computed once and reused.
+  - Upstream's `aggsig.c` proves N preimages of **one fixed target** `t`, like LaZer's demo (§1). It is not an aggregate
+    of real signatures.
+  - N must be a multiple of 16, and the code is Falcon-512 only (`FALCON_LOGN 9`).
+  - The abstract reports a 9× faster verifier at 2^17 signatures, a proof of 110–115 KB (LaBRADOR's: 100 KB), and that
+    its 2^17 setting "is no longer supported by the 38-bit modulus" [abstract only].
+- **The spike's real aggregate on Orthus** (`orthus_agg.c`, adapted from `aggsig.c` under its Apache-2.0 licence):
+  - Each signature gets its own target `c_i = HashToPoint(salt_i ‖ msg_i)` (round-3 Falcon's `hash_to_point_vartime`,
+    40-byte salt, 32-byte message). The target is a fifth, preprocessed vector, so the verifier commits to the N targets
+    from public data, and constraints 0 and 1 read `⟨sig, key⟩ + p·m_j − c_i,j = 0`.
+  - Every signature passes Falcon's own `verify_raw` before it enters the witness.
+  - The verifier's time is its own commitment to the public preprocessed vectors (keys and targets) plus
+    `ort_pack_verify`.
+  - Negative control: one changed target, recommitted, must be rejected. It was rejected in every run.
+  - Limit: the `L2EXACT` norm and the constraint layout are upstream's, not re-derived here, as in §6.
+
+### 8.2 Results (`results/orthus-*.json`)
+
+Falcon-512. "AVX2" is LaBRADOR's AVX-512 code through SIMDe on this AVX2 host (§2); "portable" is the build in §8.3.
+Verify = the verifier's commitment to keys and targets + `ort_pack_verify`.
+
+| build | statement | N | load | prove s | verify s (commit + verify) | proof KiB | max RSS MiB |
+|---|---|---|---|---|---|---|---|
+| AVX2 | real | 64 | 14.07 | 13.38 | 8.02 (0.01 + 8.01) | 110.62 | 304 |
+| AVX2 | real | 512 | 14.39 | 18.82 | 9.09 (0.06 + 9.03) | 110.62 | 399 |
+| AVX2 | real | 2,048 | 14.34 | 29.21 | 12.87 (0.22 + 12.65) | 110.9 | 768 |
+| AVX2 | real | 8,192 | 13.78 | 72.28 | 17.67 (0.84 + 16.83) | 110.9 | 1,688 |
+| AVX2 | fixed | 512 | 14.49 | 16.91 | 9.18 (0.03 + 9.14) | 110.62 | 345 |
+| AVX2 | real | 10,000 | 14.62 | 85.62 | 21.81 (0.82 + 20.99) | 112.65 | 2,400 |
+| AVX2 | real | 16 | 5.8 | 10.09 | 6.92 (0.01 + 6.92) | 110.62 | 290 |
+| portable | real | 16 | 5.68 | 18.24 | 11.10 (0.01 + 11.09) | 110.62 | 290 |
+| AVX2 | real | 64 | 4.18 | 10.38 | 6.63 (0.01 + 6.62) | 110.62 | 304 |
+| portable | real | 64 | 4.78 | 19.08 | 11.33 (0.02 + 11.31) | 110.62 | 304 |
+
+- **Every run verified**, every changed target was rejected, and every signature passed `verify_raw`. No completeness
+  failure occurred, against 2 of 4 runs at N = 512 on the LaZer path (§2).
+- **The proof stays 110.6–112.7 KiB** from N = 16 to 10,000, matching the abstract's 110–115 KB.
+- **Verify grows slowly with N**: about 7–8 s at N ≤ 512, 21.8 s at 10,000 (load 14). The verifier's commitment to
+  the N targets is linear but small: 0.84 s at N = 8,192.
+- **Memory**: 2.4 GB at N = 10,000, under the 3 GB cap. N = 2^17 needs a larger modulus (abstract) and more memory.
+- **Against the LaZer path at small N** Orthus is not faster here: 6.6 s at N = 64 (load 4.2) against LaZer's 5.0 s
+  (timed, load 1.0). Its gain is at large N, where the LaZer path stops at N = 768.
+- **An emulation defect, found and fixed.** Upstream's own `aggsig.c` first failed its input check here. The cause was
+  SIMDe v0.8.2's portable `_mm512_mask_storeu_epi16`, which stores all 64 bytes with zeros in the masked-out lanes;
+  AVX-512 leaves them untouched. LaBRADOR's `poly_rotate` relies on that, so the store corrupted the neighbouring
+  polynomial. The shim now stores lane by lane; `test_shim.c` checks it, and the old store fails that test in 2,000
+  of 2,000 cases. `poly_rotate` is called only by `aggsig.c` and an FFT test, so the LaZer path (§2) did not use it,
+  and its completeness failures stay open.
+
+### 8.3 Portability (owner's answer to question 3)
+
+- **The code needs AVX-512 as written.** LaBRADOR and Orthus call `_mm512_*` intrinsics and mask registers directly
+  (`poly.c`, `polz.c`, `ntt.c`, `jlproj.c`, …), AES-NI in `aesctr.c` and `_popcnt32`. There is no scalar path
+  upstream, and its README says AVX-512 is required.
+- **A portable build works.** `build.sh` also builds `orthus_agg_portable`: SIMDe's portable C (`-DSIMDE_NO_NATIVE`),
+  the x86-64 baseline (`-march=x86-64`, SSE2 only), empty stand-ins for `immintrin.h` / `x86intrin.h`, and two more
+  shims: `AESKEYGENASSIST` in plain C (checked against AES-NI over every AES-128 round constant) and `_popcnt32`.
+  `build.sh` refuses the binary if `objdump` finds any AVX, AES-NI or POPCNT instruction; it found none.
+- **Its cost** (same host, back to back, load 4–6): verify 1.60× (N = 16) and 1.71× (N = 64), prove 1.81× and 1.84×
+  the AVX2 build.
+- **NEON and wasm32 SIMD128.** SIMDe maps x86 intrinsics onto NEON and onto wasm SIMD128 natively, and its portable C
+  compiles for both. Not built here: the host has no AArch64 or WASI sysroot. Known points to check there:
+  `__int128` in `poly.c` (native on AArch64; a compiler-rt call on wasm32 [unverified]), `randombytes.c` (needs
+  `getrandom` or a WASI / browser source), and wasm32's 4 GiB address space against 2.4 GB at N = 10,000 (browsers
+  often allow less).
+- **Reading.** The portable build is a lower bound for wasm32 and NEON: within about 2× of the AVX2 build on the same
+  CPU, before any SIMD back-end.
+
+### 8.4 The price under the owner's answers (questions 2 and 4)
+
+**Under the PQZ rule** (375,000 gas per ms), Orthus does not change §3's conclusion
+(`results/cost-orthus.md`):
+
+| N | verify (source) | aggregate total gas | per signature | N single Falcon-512 verifies (per sig) | ratio |
+|---|---|---|---|---|---|
+| 64 | 8,019 ms (Orthus measured orthus-func, AVX2 (SIMDe), load 14.07) | 3,008,978,360 | 47,015,287 | 1,813,504 (28,336) | 1659.2 |
+| 512 | 9,090 ms (Orthus measured orthus-func, AVX2 (SIMDe), load 14.39) | 3,410,890,080 | 6,661,895 | 14,508,032 (28,336) | 235.1 |
+| 2,048 | 12,873 ms (Orthus measured orthus-func-big, AVX2 (SIMDe), load 14.34) | 4,830,502,712 | 2,358,644 | 58,032,128 (28,336) | 83.2 |
+| 8,192 | 17,674 ms (Orthus measured orthus-func-big, AVX2 (SIMDe), load 13.78) | 6,634,809,872 | 809,913 | 232,128,512 (28,336) | 28.6 |
+| 10,000 | 21,812 ms (Orthus measured orthus-func-10k, AVX2 (SIMDe), load 14.62) | 8,187,745,664 | 818,775 | 283,360,000 (28,336) | 28.9 |
+| 16 | 6,922 ms (Orthus measured orthus-portable, AVX2 (SIMDe), load 5.8) | 2,597,572,640 | 162,348,290 | 453,376 (28,336) | 5729.4 |
+| 16 | 11,101 ms (Orthus measured orthus-portable, portable C, load 5.68) | 4,164,697,640 | 260,293,602 | 453,376 (28,336) | 9186.0 |
+| 64 | 6,631 ms (Orthus measured orthus-portable, AVX2 (SIMDe), load 4.18) | 2,488,478,360 | 38,882,474 | 1,813,504 (28,336) | 1372.2 |
+| 64 | 11,333 ms (Orthus measured orthus-portable, portable C, load 4.78) | 4,251,728,360 | 66,433,256 | 1,813,504 (28,336) | 2344.5 |
+| 10,000 | 2,650 ms (published, native AVX-512 (ethresear.ch 22282)) | 1,001,335,120 | 100,134 | 283,360,000 (28,336) | 3.5 |
+| 10,000 | 294 ms (hypothetical: published native / 9 (Orthus claim at 2^17, unverified at 10,000)) | 118,662,664 | 11,866 | 283,360,000 (28,336) | 0.4 |
+
+**On a customer chain with relaxed limits** (question 4), the aggregate total above is the transaction cap the chain
+would need, and the verify time is the per-op execution time it must allow:
+- N = 64: about 2.5–4.3 B gas (150–250 × 2^24) and 6.6–11.3 s per op, at 39–66 M gas per signature, against 28,336
+  for a single verify. Calldata alone (1.85 M gas) already exceeds 64 single verifies (1.81 M).
+- N = 512: about 3.4 B gas (200 × 2^24) and 9.1 s, at 6.7 M gas per signature.
+- N = 10,000: 8.2 B gas (490 × 2^24) and 21.8 s here; 1.0 B gas and 2.65 s with the published native LaBRADOR
+  verifier (100,134 per signature); 119 M gas (7 × 2^24) and 0.29 s if Orthus's 9× held at 10,000 natively
+  [hypothetical], at 11,866 per signature: the only row that beats single verifies (0.4×).
+- Relaxing the cap alone does not make it pay: the price per signature is set by verify time per signature, and
+  only N in the thousands with a native-speed Orthus verifier gets below 28,336.
+
+**A price from an op count** (owner's answer to question 2). The verifier's work does not depend on the data: for a given N and parameter set it
+runs the same steps. So a price from a count of operations is well defined, and it is independent of load. The spike
+counted instructions retired (valgrind callgrind) in the portable build at N = 16 (`results/opcount-orthus-portable-16.txt`):
+- the aggregate verify: 63.8·10^9 instructions (commitment to keys and targets 0.08·10^9, `ort_pack_verify`
+  63.7·10^9);
+- one Falcon-512 verify in the same build: 222,930 instructions (`verify_raw` 123,862 and `HashToPoint` 99,068).
+
+At the Falcon precompile's own rate (17,616 gas for one verify, so 0.079 gas per instruction), the aggregate verify
+would cost about **5.0 B gas**, the work of about **286,000 single Falcon-512 verifies**. That is the same order as the
+time-based figure (4.2 B gas, portable, N = 16), so an op-count basis changes the units, not the verdict.
+Limits of this count:
+- instructions depend on the instruction set: SIMDe's portable C spends many scalar instructions per 512-bit
+  operation, so native AVX-512, AVX2, NEON or SIMD128 code executes fewer; a real op-count price would count abstract
+  operations (ring multiplications, hash blocks, JL rows) per parameter set, calibrated on the reference platforms;
+- by the published native figures the ratio is smaller but still far off: 2.65 s at N = 10,000 against 47 µs per
+  Falcon verify (17,616 / 375,000 ms) is about 56,000 single verifies, so an op-count price at Falcon's rate breaks
+  even near N ≈ 56,000 for LaBRADOR, and near 6,000 if Orthus's 9× held natively [hypothetical].
+
+### 8.5 Updated recommendation and open questions
+
+- **Recommendation: keep aggregate signatures as research; build no PQZ op now.**
+  - Orthus fixes the structural limits of the LaZer path: it proves a real aggregate to N = 10,000 here, every run
+    complete, with a 111–113 KiB proof and a verifier that grows slowly with N.
+  - It does not fix the price at the sizes SCaaS sees. Below N in the thousands, its verify is a fixed
+    several-second cost (here) that no per-signature saving repays, under the PQZ rule or an op-count rule.
+  - The one regime where it could pay is a relayer batching thousands of Falcon-512 ops into one transaction on a
+    chain that allows a cap of about 120 M gas and a 0.3 s op, and only if the 9× claim holds natively at that N.
+  - The code is research code (its README), Falcon-512 only, and not portable without the shims written here.
+    Adoption would be a new proof system with an AI audit round (§6).
+- **Open questions.**
+  1. Question 1 (close or keep open) and question 5 (ML-DSA) remain the owner's.
+  2. Timing on the reference platforms: the AVX2 and portable builds on a quiet host, and NEON and wasm32 SIMD128
+     builds, are the next window (not run).
+  3. Does the 9× hold at N = 1,000–10,000 natively? Only a native AVX-512 run or the paper's tables (PDF refused)
+     would say [unverified].
+  4. The LaZer path's completeness failures (§2) remain unexplained.
 
 ## Sources
 

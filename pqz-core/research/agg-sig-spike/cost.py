@@ -49,11 +49,15 @@ def rows_from(paths):
         if r.get("t_verify_s") and r.get("proof_kib_estimate") and r.get("mode") == "real":
             rows.append(
                 dict(
-                    source=f"measured {os.path.basename(path)[:-5]}, AVX2 (SIMDe)"
+                    source=("Orthus " if r.get("impl") == "orthus" else "")
+                    + f"measured {os.path.basename(path)[:-5]}, "
+                    + ("portable C" if "portable" in r.get("exe", "") else "AVX2 (SIMDe)")
                     + ("" if r["verify_ok"] else ", verify FAILED"),
                     falcon=r["falcon"],
                     n=r["n"],
-                    t_verify_s=r["t_verify_labrador_s"],
+                    # LaZer rows: LaBRADOR's part; Orthus rows: the verifier's own commitment to the public
+                    # preprocessed vectors (keys, targets) plus ort_pack_verify
+                    t_verify_s=r.get("t_verify_labrador_s") or r["t_verify_s"] + r.get("t_verify_preprocess_s", 0),
                     proof_b=round(r["proof_kib_estimate"] * 1024),
                     verify_ok=r["verify_ok"],
                     load=r.get("load_before", [None])[0],
@@ -67,6 +71,19 @@ def rows_from(paths):
             n=10_000,
             t_verify_s=2.65,
             proof_b=74_070,
+            verify_ok=True,
+            load=None,
+        )
+    )
+    # Not measured: Orthus at its claimed 9x over LaBRADOR (ePrint 2026/398 abstract, stated for 2^17 signatures,
+    # [unverified] at 10,000), applied to the published native figure.
+    rows.append(
+        dict(
+            source="hypothetical: published native / 9 (Orthus claim at 2^17, unverified at 10,000)",
+            falcon=512,
+            n=10_000,
+            t_verify_s=2.65 / 9,
+            proof_b=round(112.65 * 1024),
             verify_ok=True,
             load=None,
         )

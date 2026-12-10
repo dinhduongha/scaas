@@ -131,6 +131,59 @@ int main(void) {
             e.x[l] = _mm_aesenclast_si128(a.x[l], b.x[l]);
         CHECK("aesenclast_epi128", &r, &e, 64);
 
+        { /* AESKEYGENASSIST, plain C against AES-NI, every rcon of the AES-128 schedule */
+            static const int rc[10] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36};
+            __m128i x = a.x[0], want;
+            simde__m128i got;
+            for (int j = 0; j < 10; j++) {
+                switch (j) {
+                case 0:
+                    want = _mm_aeskeygenassist_si128(x, 0x01);
+                    break;
+                case 1:
+                    want = _mm_aeskeygenassist_si128(x, 0x02);
+                    break;
+                case 2:
+                    want = _mm_aeskeygenassist_si128(x, 0x04);
+                    break;
+                case 3:
+                    want = _mm_aeskeygenassist_si128(x, 0x08);
+                    break;
+                case 4:
+                    want = _mm_aeskeygenassist_si128(x, 0x10);
+                    break;
+                case 5:
+                    want = _mm_aeskeygenassist_si128(x, 0x20);
+                    break;
+                case 6:
+                    want = _mm_aeskeygenassist_si128(x, 0x40);
+                    break;
+                case 7:
+                    want = _mm_aeskeygenassist_si128(x, 0x80);
+                    break;
+                case 8:
+                    want = _mm_aeskeygenassist_si128(x, 0x1b);
+                    break;
+                default:
+                    want = _mm_aeskeygenassist_si128(x, 0x36);
+                    break;
+                }
+                got = shim_aeskeygenassist(x, rc[j]);
+                CHECK("aeskeygenassist", &got, &want, 16);
+            }
+        }
+
+        { /* masked store: masked-out lanes keep their bytes */
+            uint16_t buf[34], ref[34];
+            fill(buf, sizeof buf);
+            memcpy(ref, buf, sizeof buf);
+            _mm512_mask_storeu_epi16(&buf[1], k, a.v);
+            for (int i = 0; i < 32; i++)
+                if ((k >> i) & 1)
+                    ref[1 + i] = a.uw[i];
+            CHECK("mask_storeu_epi16", buf, ref, sizeof buf);
+        }
+
         uint64_t k64 = rnd();
         if (_cvtu64_mask64(k64) != k64 || _cvtmask32_u32(_cvtu32_mask32((uint32_t)k64)) != (uint32_t)k64 ||
             _knot_mask32((uint32_t)k64) != (uint32_t)~(uint32_t)k64) {

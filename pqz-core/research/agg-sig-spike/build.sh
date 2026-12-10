@@ -79,6 +79,26 @@ say "shim check"
 T=$(mktemp -d)
 gcc -O2 -march=native -w -Wno-psabi -I"$D/simde" -I"$X" "$X/test_shim.c" -o "$T/test_shim" && "$T/test_shim"
 rm -rf "$T"
+say "orthus_agg (Orthus, LaBRADOR's aggsig.c adapted; AVX-512 through SIMDe)"
+LB=$L/src/labrados
+make -C "$LB/Falcon-impl-20211101" CC=gcc falcon_static.a >"$X/out-falcon.log" 2>&1
+(cd "$LB" && gcc -std=gnu2x -w -Wno-psabi -flto=auto -fwrapv -ffast-math -march=native -mtune=native -O3 -DNDEBUG \
+    $TFLAGS -I"$D/simde" -include "$X/avx512shim.h" -I. -IFalcon-impl-20211101 "$X/orthus_agg.c" orthus.c \
+    orthus_pack.c pack.c labrador_core.c labradoodle.c labrador.c labrador_tail.c timing.c proofsystem.c \
+    constraints.c comkey.c falcon_poly.c jlproj.c gaussian.c data.c polx.c poly.c polz.c ntt.c aesctr.c fips202.c \
+    randombytes.c rejection.c lnp.c Falcon-impl-20211101/falcon_static.a -o "$X/orthus_agg" -lm) >"$X/out-orthus.log" 2>&1
+say "orthus_agg_portable (no AVX2, no AES-NI: SIMDe's portable C, x86-64 baseline)"
+(cd "$LB" && gcc -std=gnu2x -w -Wno-psabi -flto=auto -fwrapv -ffast-math -march=x86-64 -O3 -DNDEBUG -DSIMDE_NO_NATIVE \
+    -I"$X/portable-inc" -I"$D/simde" -include "$X/avx512shim.h" -I. -IFalcon-impl-20211101 "$X/orthus_agg.c" orthus.c \
+    orthus_pack.c pack.c labrador_core.c labradoodle.c labrador.c labrador_tail.c timing.c proofsystem.c \
+    constraints.c comkey.c falcon_poly.c jlproj.c gaussian.c data.c polx.c poly.c polz.c ntt.c aesctr.c fips202.c \
+    randombytes.c rejection.c lnp.c Falcon-impl-20211101/falcon_static.a -o "$X/orthus_agg_portable" -lm) \
+    >"$X/out-orthus-portable.log" 2>&1
+n=$(objdump -d "$X/orthus_agg_portable" | grep -cE '%[yz]mm|[[:space:]]aes(enc|dec|keygen)|[[:space:]]popcnt') || true
+[ "$n" = 0 ] || {
+    say "FAIL: orthus_agg_portable holds $n AVX / AES-NI / POPCNT instructions"
+    exit 1
+}
 say "python module"
 cd "$L/python"
 rm -f _lazer_cffi*.so _lazer_cffi.c _lazer_cffi.o
