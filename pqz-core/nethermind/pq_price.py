@@ -51,7 +51,7 @@ def shape(p):
     if not isinstance(p, dict) or not isinstance(p.get("rows"), list):
         return "not an object with a list of rows"
     for r in p["rows"]:
-        if not isinstance(r, dict) or r.get("kind") not in WORD:
+        if not isinstance(r, dict) or not isinstance(r.get("kind"), str) or r["kind"] not in WORD:
             return f"a row not an object of a known kind: {str(r)[:80]}"
         if "class" not in r:
             return f"{r.get('id')}: no class"
@@ -101,9 +101,10 @@ def main(argv):
     if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
+    exists = Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
     try:
         if os.path.exists(argv[-1]):
-            raise Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
+            raise exists
         passes = []
         for f in argv[1:-1]:
             try:
@@ -116,10 +117,14 @@ def main(argv):
                 raise Refused(f"{f} cannot be read: {why}")
             passes.append(p)
         table, withheld = price(passes)
+        try:  # a dangling symlink, or a path made since the check
+            out = open(argv[-1], "x")
+        except FileExistsError:
+            raise exists
     except Refused as e:
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1
-    with open(argv[-1], "x") as f:
+    with out as f:
         json.dump(table, f, indent=1)
         f.write("\n")
     print(f"pq_price: {argv[-1]}: " + (", ".join(f"{k} {v:,}" for k, v in table.items()) or "no kind priced"))

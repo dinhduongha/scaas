@@ -191,6 +191,7 @@ class PqPrice(unittest.TestCase):
             ("rows not a list", {"pass": "fixture-rowsdict", "rows": {}}),
             ("a row not an object", {"pass": "fixture-rowstr", "rows": ["x"]}),
             ("a kind outside WORD", other),
+            ("a kind that is a list", strip(falcon_pass(40_000), "kind", ["fndsa512"])),
             ("a row without class", strip(falcon_pass(40_000), "class")),
             ("a msgLen not a number", strip(falcon_pass(40_000), "msgLen", "96")),
             ("a msgLen NaN", strip(falcon_pass(40_000), "msgLen", float("nan"))),
@@ -279,6 +280,14 @@ class PqPrice(unittest.TestCase):
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("exists", r.stdout)
             self.assertEqual(open(c, "rb").read(), before, "the pass file left as it was")
+            # a dangling symlink (os.path.exists is false): the exclusive create refuses it by the same name
+            link = os.path.join(d, "link.json")
+            os.symlink(os.path.join(d, "nowhere.json"), link)
+            r = cli(a, b, link)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("exists", r.stdout)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, "nowhere.json")), "nothing written through the link")
             out = os.path.join(d, "prices.json")
             self.assertEqual(cli(a, b, out).returncode, 0, "positive control: a new path")
 
