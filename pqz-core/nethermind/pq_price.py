@@ -33,7 +33,8 @@ class Refused(Exception):
 
 
 def words(n):
-    return (n + 31) // 32
+    """ceil(n / 32) as an integer, for any finite n (FP-10)"""
+    return (math.ceil(n) + 31) // 32
 
 
 def finite(g):

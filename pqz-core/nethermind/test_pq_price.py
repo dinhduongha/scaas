@@ -217,6 +217,13 @@ class PqPrice(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, f"msgLen {v!r}: " + r.stdout + r.stderr)
                 self.assertEqual(json.load(open(out))["fndsa512"], want, f"msgLen {v!r}")
 
+    def test_fractional_msglen_words(self):
+        # FP-10's words = ceil(msgLen / 32) for any finite msgLen: 32.5 B is two words, on the row that sets the base
+        a, b = falcon_pass(40_000), falcon_pass(40_000)
+        next(r for r in a["rows"] if r["kind"] == "fndsa512").update({"msgLen": 32.5, "gas": 50_000})
+        self.assertEqual(P.price([a, b])[0]["fndsa512"], 50_000 - 64 * 2)
+        self.assertIs(type(P.words(96.0)), int, "an integer word count, so the base stays exact")
+
     def test_non_number_gas_withheld(self):
         # a gas that is no finite number (null, a string, missing, an integer too large for a float): that kind withheld
         for bad in (None, "41000", 10**400, "absent"):
