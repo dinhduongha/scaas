@@ -19,7 +19,6 @@ figure that is not a finite number. The table holds the priced kinds only ("no k
 
 import json
 import math
-import os
 import sys
 
 FALCON = ("fndsa512", "fndsa1024")
@@ -101,10 +100,7 @@ def main(argv):
     if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
-    exists = Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
     try:
-        if os.path.exists(argv[-1]):
-            raise exists
         passes = []
         for f in argv[1:-1]:
             try:
@@ -117,10 +113,10 @@ def main(argv):
                 raise Refused(f"{f} cannot be read: {why}")
             passes.append(p)
         table, withheld = price(passes)
-        try:  # a dangling symlink, or a path made since the check
+        try:  # the exclusive create refuses any existing entry, a dangling symlink included
             out = open(argv[-1], "x")
         except FileExistsError:
-            raise exists
+            raise Refused(f"{argv[-1]} exists: the table goes to a new path (the output path forgotten?)")
     except Refused as e:
         print(f"pq_price: REFUSED, no price written: {e}")
         return 1

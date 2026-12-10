@@ -180,7 +180,7 @@ MUTANTS = [
     # owner 2026-12-10: an existing output path taken (three passes, output forgotten: the last pass overwritten)
     (
         "pc-existing-output-taken",
-        [(PP, "if os.path.exists(argv[-1]):", "if False:")],
+        [(PP, 'out = open(argv[-1], "x")', 'out = open(argv[-1], "w")')],
         T,
         "test_existing_output_refused",
     ),
