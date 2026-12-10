@@ -761,7 +761,8 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         let rho2v = frees8(b, &rho2);
         (a2, beta2, rho2v)
     };
-    let a2r: Vec<X> = vals(&a2).into_iter().chain(vals(&rho2v)).collect();
+    // a′ and ρ′ on the stack, as before the port (review A-3 / B-1 / C-1: a heap copy was freed unwiped)
+    let a2r: [X; 16] = std::array::from_fn(|i| if i < 8 { a2[i].v } else { rho2v[i - 8].v });
     let mut p2 = X::derive(&a2r, move |v| {
         let (a2w, r2w) = (
             std::array::from_fn(|i| v[i]),
