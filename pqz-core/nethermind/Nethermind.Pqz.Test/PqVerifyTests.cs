@@ -94,6 +94,12 @@ public class PqVerifyTests
     {
         if (!System.Security.Cryptography.MLDsa.IsSupported) Assert.Fail("ML-DSA not supported by this OpenSSL: the test needs the SDK image");
         List<PqVerify.Row> rows = PqVerify.Load(Falcon, MlDsaRows).Where(r => r.Kind.StartsWith("mldsa")).ToList();
+        // msgLen comes from the file: every loaded row (calibration times them all, any class) holds that many message bytes
+        foreach (PqVerify.Row r in rows)
+        {
+            int frame = r.Kind switch { "mldsa44" => MlDsa.Pk44 + MlDsa.Sig44, "mldsa65" => MlDsa.Pk65 + MlDsa.Sig65, _ => MlDsa.Pk87 + MlDsa.Sig87 };
+            Assert.That(r.Input.Length, Is.EqualTo(frame + r.MsgLen), $"{r.Id}: pk + sig + msgLen bytes");
+        }
         foreach (string level in new[] { "mldsa44", "mldsa65", "mldsa87" })
             foreach ((string cls, int word) in new[] { ("timed-valid", 1), ("timed-late", 0) })
             {
@@ -102,11 +108,8 @@ public class PqVerifyTests
                 Assert.That(mine.Where(r => r.MsgLen >= 1024).Select(r => (r.MsgLen + 31) / 32).Distinct().Count(), Is.GreaterThanOrEqualTo(2), $"{level} {cls}");
                 Assert.That(mine.Count(r => r.MsgLen == 65_536), Is.EqualTo(1), $"{level} {cls}: the 65,536 B row");
                 Assert.That(mine.Max(r => r.MsgLen), Is.EqualTo(65_536), $"{level} {cls}: none longer");
-                int frame = level switch { "mldsa44" => MlDsa.Pk44 + MlDsa.Sig44, "mldsa65" => MlDsa.Pk65 + MlDsa.Sig65, _ => MlDsa.Pk87 + MlDsa.Sig87 };
                 foreach (PqVerify.Row r in mine)
                 {
-                    // msgLen comes from the file: the input must hold that many message bytes (the counts above read it)
-                    Assert.That(r.Input.Length, Is.EqualTo(frame + r.MsgLen), $"{r.Id}: pk + sig + msgLen bytes");
                     Result<byte[]> res = PqVerify.Plugin(r.Kind, r.Input);
                     Assert.That(res.IsSuccess && res.Data!.Length == 32 && res.Data[31] == word && res.Data.Take(31).All(b => b == 0), $"{r.Id}: the word {word}");
                 }
