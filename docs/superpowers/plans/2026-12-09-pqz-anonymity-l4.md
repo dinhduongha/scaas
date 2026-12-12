@@ -1317,7 +1317,8 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
   decision entry, tagged BUILT, **UNAUDITED** (`scripts/decisions_split.py` keeps the index): the `OPL-n` rules as
   S3's header says; VWF-0006 … VWF-0008 as S5's; the pool's calls. The two sentences S3 names as behind the code
   (CLI-SDK-0010's "next `submit`", the multi-recipient trace) are corrected.
-- [ ] **Step 2:** the note for operators and app authors: `Op::end_preview` after every `prepare` on wasm32; the
+- [ ] **Step 2:** the note for operators and app authors: `Op::end_preview` on wasm32 after every `prepare`
+  error and when the holder cancels a preview, never at `prepare`'s return (BCF-0006; L5-L7 review P-4); the
   signers' configuration (endpoints, stores, `sig_max`, caps); the verdict margin.
 - [ ] **Step 3:** G-docs, `python3 scripts/test_docs_check.py`, G-fmt.
 - [ ] **Step 4: Commit** `pqz-pool L4 T37: docs`.

@@ -30,6 +30,11 @@ This spec closes only after L4 and L6 are reviewed clean.
 **Revision 2 (2026-12-08).** After the Fable review of the pool's node, L5, L6 and L7 specs and its verification
 ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Row fixed: U-5 (§28.16: what holds while questions 2 to 5 are open). No rule id is added.
 
+**Revision 3 (2026-12-13).** After the Codex review of L5 to L7 and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: P-1 (§28.14, §28.15: the view key's file created new,
+an existing path or a symlink refused), P-3 (the import's notice before its read), P-7 (§28.14, §28.15: the ASP lists
+from files the user names; a controller call, the owner may override). No rule id is added.
+
 ## 28. Clients (part of §28)
 
 ### 28.13 The clients (SPECIFIED; two rows PLANNED)
@@ -56,10 +61,11 @@ How the rules that exist read for a pool screen; none of this is new:
 | The signing screen shows every named field and the quote before anything is signed, and confirm counts only after each line was drawn ([CLI-TUI-0002](../../clients/scaas-tui.md#CLI-TUI-0002), [CLI-TUI-0008](../../clients/scaas-tui.md#CLI-TUI-0008)) | the lines are the SDK's review with PQP-0114's row for the step, its warnings included; the unsigned spends (a withdraw, step A, step B, the link) and the cooperative ragequit's owner proof are approved, not signed, and pass the same screen (PQP-0114) |
 | The SDK names each note's state and what each tier shows (PQP-0117) | a client draws the SDK's state under its name: a revocable note with its depositor, never as settled money; on a view handle "watched" (full) or "received; this handle does not report spend status" (incoming), never a balance; `unknown` and `unverified` as those words |
 | Operation states and their ends are the SDK's; nothing is sent, resent or cancelled by a timer, an event or a decrypted value ([CLI-TUI-0003](../../clients/scaas-tui.md#CLI-TUI-0003)) | a pool operation has no cancel (PQP-0116) and is shown as live until it lands, is consumed or expires; a row consumed by the depositor's ragequit is the payee's note revoked, never paid |
-| No secret on screen, in scrollback, on the clipboard or in a log ([CLI-TUI-0004](../../clients/scaas-tui.md#CLI-TUI-0004)); no QR payload carries a secret ([qr-payloads](2026-11-28-qr-payloads.md) §3.5) | a view key's bytes (PQP-0126: a secret, never to a node, never logged) go from the export to the place the user names and are never drawn, copied or shown as a code, except `check`, the wire form's last field (PQP-0126, verdict P-1): the export screen draws it, the import screen draws the value `poolViewKeyImport` recomputed, each as 64 hex digits, and the import screen offers the confirm of `pqz_anon_view_key_check_confirm` only with that value drawn, for the user to compare it with the exporter's |
+| No secret on screen, in scrollback, on the clipboard or in a log ([CLI-TUI-0004](../../clients/scaas-tui.md#CLI-TUI-0004)); no QR payload carries a secret ([qr-payloads](2026-11-28-qr-payloads.md) §3.5) | a view key's bytes (PQP-0126: a secret, never to a node, never logged) go from the export to the place the user names, as a new owner-only file created in one step, an existing path or a symlink there refused and left unchanged (PQP-0122; review P-1), and are never drawn, copied or shown as a code, except `check`, the wire form's last field (PQP-0126, verdict P-1): the export screen draws it, the import screen draws the value `poolViewKeyImport` recomputed, each as 64 hex digits, and the import screen offers the confirm of `pqz_anon_view_key_check_confirm` only with that value drawn, for the user to compare it with the exporter's; before `pqz_anon_view_key_import` is called, the import screen draws that the nodes read learn this device watches `<ua>`, at import and at each later scan of a shared or full handle (PQP-0126's notice), and reads nothing until the user goes on (review P-3) |
 | Text the client did not write passes its filter; a refusal is shown by its code ([CLI-TUI-0005](../../clients/scaas-tui.md#CLI-TUI-0005), [CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)) | the pool's refusals (`AnonDepositUnavailable`, `AnonTierRefused`, `PqzSetMismatch`, the contract's) by their names |
 | Nothing decrypts for another party and lets it learn the result ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md), [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)) | a client does nothing that another party can observe because of what a scan, an imported opening or a decrypted value gave |
 | The SDK prices a deposit before anything is sent and reports what does not fit (`pqz_anon_availability`, §10) | the token's view and the deposit screen show that answer; a client computes no fit of its own |
+| The SDK fetches no `NAMED_ASP` list; its caller hands it each posted root's leaf list (PQP-0092, PQP-0038) | controller call 2026-12-13 (the owner may override; review P-7): the client takes each posted root's whole leaf list from a file the user names, read within the wallet's size limit, on the user's action, whatever the wallet's notes match, and hands it to the scan; it draws the SDK's "no verified witness" and "spendable using an older root" with its line, and `AspListRefused` by its code |
 
 ### 28.15 Tests (SPECIFIED)
 
@@ -72,7 +78,8 @@ In `clients/scaas-tui` once its branch is merged; each negative with its positiv
 | A revocable note is not money | a revocable note is drawn as settled or added into a balance; a spendable note as the control |
 | The states' names | a view handle's notes are drawn as a balance; `unknown` is drawn as a number; a row that may still land is drawn as failed or cancelled |
 | Availability | the token's view or the deposit screen does not show `pqz_anon_availability`'s answer, or a client computes its own |
-| The view key | its bytes before `check` appear in a drawn frame, an OSC 52 sequence or the log; `check` is not drawn on the export or the import screen (drawn on both as the control); the handle issues a request before `pqz_anon_view_key_check_confirm` was confirmed |
+| The view key | its bytes before `check` appear in a drawn frame, an OSC 52 sequence or the log; `check` is not drawn on the export or the import screen (drawn on both as the control); the handle issues a request before `pqz_anon_view_key_check_confirm` was confirmed; an export to an existing file or a symlink is not refused, or the target's bytes change; the import reads before its notice was drawn and the user went on |
+| The ASP lists | a missing file or one over the size limit is parsed or handed to the scan; a malformed newer list beside a valid older one is not drawn as `AspListRefused` and "spendable using an older root" (a valid list as the control) |
 
 ### 28.16 Open, for the owner
 

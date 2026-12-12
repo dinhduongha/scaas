@@ -33,6 +33,12 @@ are open), D-3 (the subsection numbers), D-4 (the languages by CLI-SDK-0012). No
 **Revision 3 (2026-12-08).** After the second Fable review. Row fixed: R2-6 (§28.9, §28.12: the test that makes a call
 an `EXCLUDED` row). No rule id is added.
 
+**Revision 4 (2026-12-13).** After the Codex review of L5 to L7 and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: P-1 (§28.9, §28.11, §28.12: the view key's file is
+created new; an existing path or a symlink is refused), P-3 (§28.9: the import's notice before its read), P-5 (§28.11
+row 3: local proving for a preview is not counted), P-7 (§28.9, §28.12 question 3: the ASP lists from files the user
+names; a controller call), Z-9's twin (§28.12 question 5 marked answered). No rule id is added.
+
 ## 28. CLI and bindings (part of §28)
 
 ### 28.8 What exists today, and what L6 adds (BUILT, without the pool)
@@ -56,9 +62,14 @@ rows and the tests of §28.11.
 <a id="PQP-0122"></a>**PQP-0122 — The CLI.** One command per SDK call of PQP-0116, named after it, its options the
 call's named inputs, its `--json` the SDK's API ([CLI-CMD-0002](../../clients/scaas-cli.md#CLI-CMD-0002)), every refusal
 a named code and a fixed exit code ([CLI-CMD-0001](../../clients/scaas-cli.md#CLI-CMD-0001)); no secret on the command
-line; the view-key export writes its bytes to a file the user names, created owner-only, never to stdout or `--json`,
+line; the view-key export writes its bytes to a new file the user names, created owner-only in one step (exclusive
+create, mode `0600`, as `write_new` in `clients/scaas-profile/src/export.rs`): an existing path or a symlink there is
+refused (`Argument`) and left unchanged, nothing written (review P-1); never to stdout or `--json`,
 except `check`, the wire form's last field (PQP-0126), which the export and the import each print as 64 hex digits
-for the user to compare; the import reads a file or stdin (PQP-0126's custody; review X-6); the command of
+for the user to compare; the import reads a file or stdin (PQP-0126's custody; review X-6) and, before
+`pqz_anon_view_key_import` is called, prints that the nodes read learn this device watches `<ua>`, at import and at
+each later scan of a shared or full handle (PQP-0126's notice), and asks: answered `n`, nothing is read (review P-3);
+the command of
 `pqz_anon_view_key_check_confirm` shows the imported handle's `check` and is a command that needs a confirm, answered
 only after the user has compared the two values (verdict P-1); a call the CLI does not offer is listed in its
 excluded list, as for every SDK call ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
@@ -66,9 +77,19 @@ excluded list, as for every SDK call ([CLI-SDK-0017](../../clients/scaas-cli.md#
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
 at most 1 MiB (`OutputTooLarge`, nothing printed). A handoff with one proof at the design set is 186,808 to 202,856 B,
 373,616 to 405,712 hex characters; a three-job group's is 1,185,040 hex characters
-([job-api.md](../../node/job-api.md#NODE-JOB-0032)). Until question 3 of §28.12 is answered, a call is an `EXCLUDED`
-row when a value its rule allows cannot pass a limit (the handoff calls; the ASP root's leaf list; the dedications),
-so the list is the same in every build.
+([job-api.md](../../node/job-api.md#NODE-JOB-0032)). A call is an `EXCLUDED` row when a value its rule allows cannot
+pass a limit and no file form below carries it (the handoff calls; the dedications), so the list is the same in every
+build.
+
+**The ASP lists** (controller call 2026-12-13, the owner may override; review P-7; question 3 of §28.12 for this
+value). The SDK fetches no `NAMED_ASP` list and takes each posted root's leaf list from its caller (PQP-0092's
+`NAMED_ASP` lists); the scan's command takes them from files the user names, one file per posted root's whole leaf list,
+read on the user's command, whatever the wallet's notes match, within the wallet's size limit that the command hands
+the scan (PQP-0038), refused above it before any parse (`FileTooLarge`) or when it cannot be read (`FileUnreadable`),
+and passes each to `pqz_anon_scan` as its named input. A list the SDK refuses is its `AspListRefused` and its notes the
+SDK's "no verified witness"; a note a verified older list includes while a newer one is refused or missing is the
+SDK's "spendable using an older root" with its line (PQP-0038). With this file form the scan is a command, not an
+`EXCLUDED` row.
 
 How the CLI's existing rules read for the pool's commands; none of this is new:
 
@@ -104,17 +125,17 @@ Each negative has its positive control and is run once with its guard removed, t
 |---|---|---|
 | One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of PQP-0116 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call (`pqz_anon_view_key_check_confirm` among them) |
 | The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one; `pqz_anon_view_key_check_confirm` is on the first side. It holds whichever names question 2 settles |
-| Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is proved, signed or sent; `y` as the control |
-| The view key's file | `tests/cli.rs` | the export's bytes before `check` appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment; `check` is missing from the export's or the import's output, or differs from the value the SDK returned (`check` printed by both as the control); `pqz_anon_view_key_check_confirm` answered `n` confirms the handle |
+| Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is sent, signed or released (local proving for the preview is OPL-0007's; review P-5); the cooperative exit's owner proof (`pqz_anon_ragequit_prove`, PQP-0114) made before its own confirmation is answered `y`, or a handoff released after `n`; `y` as the control |
+| The view key's file | `tests/cli.rs` | the export's bytes before `check` appear on stdout, on stderr or in `--json`; the file is readable by group or others; an export to an existing `0644` file or to a symlink is not refused, or the target's bytes change (review P-1); the import's notice answered `n` and the RPC record is not empty (`y` as the control; review P-3); an import takes the key from a flag's value or the environment; `check` is missing from the export's or the import's output, or differs from the value the SDK returned (`check` printed by both as the control); `pqz_anon_view_key_check_confirm` answered `n` confirms the handle |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
+| The ASP lists' files | `tests/cli.rs` | a missing file is not `FileUnreadable`, an oversized one not `FileTooLarge` with nothing parsed, or a malformed newer list beside a valid older one does not print the SDK's `AspListRefused` and "spendable using an older root" (a valid list as the control; review P-7) |
 | The pool's calls in the list | `clients/scaas-sdk/tests/binding.rs` | a pool call is in neither `binding_list!` nor a Rust-only list; a twin is missing; the wasm export set differs |
 | Each wrapper reads the pool's rows | each `ua-*` test (PQP-0115) | a wrapper offers a pool entry point and its test reads no row of PQP-0119 for it |
 
 ### 28.12 Open, for the owner
 
-Questions only; none is a rule of this spec. Questions 1 and 4 are answered before the L6 plan: left open, the
-built behaviour is today's, `--yes` answering every confirm but a seed's reveal and a create that leaves an existing
-file's mode.
+Questions only; none is a rule of this spec. Question 1 is answered before the L6 plan: left open, the built
+behaviour is today's, `--yes` answering every confirm but a seed's reveal.
 
 1. **`--yes`.** The CLI's `--yes` answers a confirm for a script (never a seed's reveal). Should it answer the
    view-key export (PQP-0126: it cannot be revoked), a self-relay's confirmation that names the link, and a rebuild
@@ -125,9 +146,13 @@ file's mode.
 3. **Values longer than one argument.** A handoff with its proof (the cooperative ragequit's, the submitter's), an ASP
    root's leaf list and 1,024 dedication entries can fail §28.9's two limits, and a call whose rule allows such a value
    is an `EXCLUDED` row until this is answered. The CLI has no file form for a public value today. Add one?
-4. **The view key's file**: the frame says "created owner-only". Also refuse an existing path and a symlink?
+   **Answered for the ASP root's leaf list** (controller call 2026-12-13, the owner may override; review P-7): §28.9's
+   "The ASP lists". The handoffs and the dedications keep their `EXCLUDED` rows while the rest stays open.
+4. **The view key's file**: PQP-0122 creates it new and refuses an existing path and a symlink (review P-1). Should
+   an explicit option allow overwriting an existing file?
 5. **The wrappers without PQZ key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
    `ua-cs` and `ua-dart` hold no PQZ key code today. PQP-0115 says every wrapper adds the pool's builders, digests
-   and signing calls. All eight, or only the wrappers that offer PQZ calls today?
+   and signing calls. All eight, or only the wrappers that offer PQZ calls today? **Answered** (owner 2026-12-09, Q3;
+   PQP-0115's Change): all eight, `ua-dart` in Dart.
 6. **The browser.** No figure exists for a pool proof on wasm32 without threads. Measure with the L4 build, or leave
    the pool out of the web build until bridge mode?

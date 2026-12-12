@@ -193,8 +193,9 @@ for L4, not fixed here.
   fail).
 - [ ] **Steps 2–4:** what Step 1 showed missing, nothing else; G-sdk in both cells.
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `sdk-appcore-name-dropped` (one app core's name removed from the test's
-  list), killed by the second control; `sdk-appcore-dep` (`pqvault-core` added to the SDK's `[dependencies]` in the
-  scratch tree, the lock regenerated there), killed by the check.
+  list), killed by the second control; `sdk-appcore-dep` (the scratch lock given one `[[package]]` entry named
+  `pqvault-core`, no manifest edit: `pqvault-core` depends on the SDK, so a real dependency would be a cycle Cargo
+  refuses before the check runs; review P-10), killed by the check with the name in its failure.
 - [ ] **Step 6: Commit** `pqz-pool L5 T3: the SDK names no app core with the pool built in`.
 
 **Closes:** §28.3's row for the SDK.
