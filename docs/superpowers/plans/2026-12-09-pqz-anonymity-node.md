@@ -611,7 +611,8 @@ an amendment replaces.
 | §4's preamble | NODE-JOB-0034 … NODE-JOB-0036, NODE-STO-0011 | every citation of a `VS-` rule the service spec marks "Outside this spec" or dropped moves to the rule it points to; "from their descriptors" leaves NODE-JOB-0035 |
 | PQP-0132 | NODE-JOB-0034 "Transport"; NODE-JOB-0036; NODE-STO-0011 | the plain request on two transports; the fetch by `requestId` or `(writer, requestId)`; `pool_request_auth` without `sealed` and `reply_master`, its `signers` column; the acceptance rule; the pins |
 | PQP-0133 | NODE-JOB-0034 "Transport"; NODE-JOB-0035 "Checks"; [NODE-STO-0003](../../node/store.md#NODE-STO-0003)'s toml-only list; job-api.md §6 step 8 and §14 | signers from the chain, paths and caps from `[pqz_verifier]`; the result bound per element; the times of an attached request; `422 PQZ_VERIFIER_UNREACHABLE`; the announce of such a token; the pins |
-| PQP-0134 | NODE-JOB-0036 "Delivery and holding" | the node's table of seven answers in place of `retryable`; the store sentences; the pins |
+| PQP-0134 | NODE-JOB-0036 "Delivery and holding"; NODE-JOB-0036 "Usable" | the node's table of seven answers in place of `retryable`; the store sentences; an exhausted attachment no longer usable (round-2 review P-4); the pins |
+| PQP-0169 | NODE-GW-0003 (the PQZ signed entries' "`UAEnvelope` twins" sentence, then for step 1 only) | door A takes the ragequit, the public deposit and the ASP root as `call` jobs: the signature checked before any proof work (`BAD_SIGNATURE`, zero sends), the fee-0 rule, `fee0_entries`, the `intent_id` as the signed typed digest; the pins (owner 2026-12-13, open point 3 closed) |
 | PQP-0135 | `D/store.md` §4, §6, §7; NODE-JOB-0030; NODE-JOB-0037's status line | `pool_release_margin_blocks` in the chain's row, no default, refused when a chain serves a pool token without it; the rest is SH-D's |
 | PQP-0136 | `D/ops.md` §4, §8, §10 | beside SH-D's: verdict requests by outcome class; the alert on any job under `POOL_QUORUM_UNFIT` |
 | PQP-0137 | `D/threat-model.md` §2 | beside SH-D's: a lying or slow verifier; request forgery through verifier paths; the store's readers; the group cap and the result bound |
@@ -628,9 +629,9 @@ amended section keeps the status **SPECIFIED**; the BUILT tags are Task 24's.
 - [ ] **Step 3:** the checks of Step 1 pass; G-docs.
 - [ ] **Step 4:** the review by a fresh Fable agent (skill `scaas-review`; the report in
   `scratchpad/pqz-pool-node-docs-review-<YYYYMMDD-HHMM>/`); verification; fixes; again until no P0–P2 is open.
-- [ ] **Step 5: Commit** `docs(node): the PQZ pool's amendments (PQP-0127 … PQP-0137)`.
+- [ ] **Step 5: Commit** `docs(node): the PQZ pool's amendments (PQP-0127 … PQP-0137, PQP-0169)`.
 
-Closes: PQP-0127; the text of PQP-0128 … PQP-0137.
+Closes: PQP-0127; the text of PQP-0128 … PQP-0137 and PQP-0169.
 
 ## Part B — the frame
 
@@ -848,8 +849,12 @@ task stops and reports it, so that the row is generated once with every reader.
 **Required properties:** `POST /v1/op` takes, on a PQZ pool token, the entries NODE-GW-0003 lists: the step 2, the
 three withdraw forms, the step B and the link, as `call` jobs in `~gateway` through SH-8's intake with the PQZ
 rows of Tasks 2, 4 and 10; a dependent group in one body (Task 7); step 2 under NODE-GW-0001's fee-0 rule; step 1
-arrives as its `UAEnvelope` twin on the signed door, as the PQZ debits do. Which other PQZ entries the door takes
-is open point 3. `GET /v1/intents/{intent_id}` answers `reason` with NODE-JOB-0031's names and the terminal errors
+arrives as its `UAEnvelope` twin on the signed door, as the PQZ debits do. It also takes the ragequit, the public deposit and the
+ASP root ([PQP-0169](../specs/2026-12-08-pqz-anonymity-node.md#PQP-0169); owner 2026-12-13, open point 3 closed):
+after the named fields are parsed and bounded, the entry's typed digest rebuilt and its signature checked as the token
+does, by the UA record cache's path, before any work unit or simulation (`BAD_SIGNATURE`, zero sends); each under
+the fee-0 rule; only when `fee0_entries` lists it for the token; its `intent_id` the signed typed digest (a client
+value that differs `400 BAD_PAYLOAD`). `GET /v1/intents/{intent_id}` answers `reason` with NODE-JOB-0031's names and the terminal errors
 `POOL_REPROVE`, `POOL_PARENT_FAILED` and a contract error by name. S3's send step posts one body to the gateways a
 wallet chose and may post it again: a repeated body never makes a second job (Task 10's pin).
 
@@ -857,11 +862,16 @@ wallet chose and may post it again: a repeated body never makes a second job (Ta
   refused on a `public` one; a withdraw whose root left the window refused `POOL_ROOT_STALE` with zero queued; a
   linked withdraw with its link in one body queued as a pair, the withdraw alone refused; `~gateway` past its
   budget, the next withdraw `QUOTA` with no simulation); PQP-0131's pin (a queued withdraw under `POOL_ROOT_STALE`
-  read with that reason; a `dead` one with `POOL_REPROVE`); `step1_twin_taken_on_the_signed_door`.
+  read with that reason; a `dead` one with `POOL_REPROVE`); `step1_twin_taken_on_the_signed_door`; PQP-0169's pins
+  (a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
+  one without a sponsor policy; each with a wrong signature `BAD_SIGNATURE` with no work unit spent and no
+  simulation, correctly signed queued as the control; an entry `fee0_entries` does not list refused; `intent_id`
+  equal to the token's digest for the same fields).
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `step2-on-public-taken-without-a-policy`;
-  `linked-withdraw-alone-taken-at-the-door`; `reason-absent-on-a-terminal-row`.
-- [ ] **Step 6: Commit** `pqz-pool node T11: the PQZ entries at door A (PQP-0131)`.
+  `linked-withdraw-alone-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `signed-entry-simulated-before-its-signature`
+  and `client-intent-id-kept` (PQP-0169).
+- [ ] **Step 6: Commit** `pqz-pool node T11: the PQZ entries at door A (PQP-0131, PQP-0169)`.
 
 ## Part F — verdicts (waits for the verifier-service round)
 
@@ -1038,7 +1048,7 @@ Every step is **(job API)**.
 
 **Required properties:** each `call` row of Task 2 and step 1's `ua_metatx` row taken from a namespace through
 SH-10; the signed entries (the public deposit, the ragequit, the ASP root) and the exclusion as jobs of a namespace
-with the grant; a group in one `POST /v1/jobs` call, each child naming its parent in `after`; `GET /v1/info` as
+with the grant (the three signed entries reach door A too: Task 11, PQP-0169; nothing of their rows here changes); a group in one `POST /v1/jobs` call, each child naming its parent in `after`; `GET /v1/info` as
 Task 9 states.
 
 - [ ] **Step 1: tests:** one job per row accepted from a namespace with `allow_call` and refused without it; the
@@ -1190,7 +1200,9 @@ closes the round.
    state it for an unset `fee_recipient`. Reading (b): the entry is taken at fee 0 under the fee-0 rule, and only a
    fee in that token is refused. SH-6 and SH-7 build "no minimum announced" and wait for this before they build the
    intake's answer.
-3. **Which PQZ entries door A takes** ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003); PQP-0124; the spec's §7
+3. **Closed (owner 2026-12-13): reading (b),** [PQP-0169](../specs/2026-12-08-pqz-anonymity-node.md#PQP-0169):
+   door A takes the ragequit, the public deposit and the ASP root, each signature checked before any proof work; Task
+   1's row, Task 11 and Task 20 carry it. The point as it stood: **Which PQZ entries door A takes** ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003); PQP-0124; the spec's §7
    item 11). NODE-GW-0003 says the PQZ design's signed pool entries (its deposits, the ragequit, the ASP root) stay
    jobs of a namespace with the grant and "have their `UAEnvelope` twins on the ordinary signed door"; PQP-0124
    gives a twin to step 1 only (the public deposit and the ASP root "no envelope", the ragequit a direct call);
@@ -1239,5 +1251,6 @@ closes the round.
 | PQP-0135 | SH-2, SH-6, 3, 21 | |
 | PQP-0136 | SH-11, 21 | |
 | PQP-0137 | 1 | the rows into `threat-model.md`; each control built by the task of its rule |
+| PQP-0169 | 1, 11, 20 | owner 2026-12-13 (open point 3, reading (b)) |
 | §7 items 1 … 11 | 1; 2; SH-2, 3; SH-3, 5; SH-4, 6; 7, 8; 12 … 18; SH-1; SH-8, 9 … 11, SH-9, 19; SH-5, SH-11, 21; 22 | in the spec's order |
 | §8, PQP-0091's Change (L4) | 23 | the door renewal run against the node |

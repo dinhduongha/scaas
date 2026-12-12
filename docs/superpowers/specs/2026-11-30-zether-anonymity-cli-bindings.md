@@ -100,7 +100,7 @@ Each negative has its positive control and is run once with its guard removed, t
 |---|---|---|
 | One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of ZAP-0077 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call |
 | The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one. It holds whichever names question 2 settles |
-| Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is sent, signed or released (local proving for the preview is OPL-0007's; Codex L3L4 E-14); `y` as the control |
+| Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is sent, signed or released (local proving for the preview is OPL-0007's; Codex L3L4 E-14); the cooperative exit's owner proof (`zether_anon_ragequit_prove`, ZAP-0075) made before its own confirmation is answered `y`, or a handoff released after `n` (round-2 review Z-14); `y` as the control |
 | The view key's file | `tests/cli.rs` | the export's bytes appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
 | The feature | `tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs` | a build without `zether-anon` lists a pool command or exports a pool call (ZAP-0077) |

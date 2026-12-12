@@ -170,7 +170,11 @@ exported bytes:
 **Per hash instance:** `ak` and `o` depend on the set (PQP-0090's `W` keeps words `< q`) and on `hashMatrix`, so a
 view key carries one per instance with a pool, six in PQP-0010's order (`n2304-kmax4096`, `n2560-kmax16384`,
 `n2048-kmax1024`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3; an address carries
-no pool). **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
+no pool). **Every build computes all six** (owner 2026-12-13, question Q1 of the L3/L4 review): every `pqz` build of
+`ua-rs` carries the pool hash constants of all three pool sets, public constants only, so an export from any build is
+byte-identical; its prover and verifier stay the one set it links. The change is the first task of the L3 round, in
+`pqzh-ligero`'s pool hash, and does not touch the verify path of the Nethermind plugin; a test shows the active set's
+constants byte-identical to the one-set build's. **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
 `ivkSeed_v`, the incoming branch of the payment KEM version `v` the address is issued under, and the payment KEM keys
 from one root per UA (ZAP-0054's path), so the **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every
 version made from the exporting seed, so every pool on every chain, later versions included (Q3), and a **per-version** incoming key (scope 1:
@@ -353,8 +357,9 @@ amount, PQP-0126), each note's line with `ρ′`, the change leaf check, `wMemo`
 against `cw` (on a full handle by the change leaf, or marked unverified on a line of unknown value), the creator memo's open checked against `leaves[changeIndex]`; outgoing deposits by their public identity, Fable
 F11-7) returns positions, values, `β` and
 `passed`, `k`, deposit numbers, the nullifiers the traversal matches and a recovered `w`, never `ρ`, `ρ′`, `a′`, an owner `a` or a
-pad; **`poolImport`** takes a replacement opening (PQP-0115's wire form), checks it as PQP-0092 says, keeps it in the vault
-and returns its position and `v`; **`poolLinkRead`** (the auditor's handle; review U-2) takes the link record's
+pad; **`poolImport`** takes a replacement opening (PQP-0115's wire form), checks it as PQP-0092 says (a sealed `k = 0` is
+refused, `Argument`, as the scan drops it), keeps it in the vault and returns its position, `v`, `k` and the payment KEM
+version of the key that opened it (round-2 review P-10); **`poolLinkRead`** (the auditor's handle; review U-2) takes the link record's
 location (`chainUid`, `token`, the link record's nullifier key `keccak256(abi.encode(nf))` as its `poolSpends` entry
 gives it, the reader's `ua`; never the raw `nf`, which no state page holds), its raw words and SSTORE2 ciphertext, and
 the op-14
@@ -396,8 +401,11 @@ returns its plaintext, and `open_balance_cache` refuses it (another key). Each o
 with nothing read: a balance-cache box, a box of another UA, pool or handle tier, a box changed in one byte, and one over
 the box's length bound, checked before any parse (PQP-0115's rule; the bound is a constant the plan fixes from the
 entry size). A caller with no usable box passes none: the entries are opened again from the delivery records
-(above), and a replacement opening it held is gone, PQP-0092's stated limit. The box carries no counter: an older box
-handed back loses only the entries added since, which the same re-opening restores.
+(above), and a replacement opening it held is gone, PQP-0092's stated limit. The box carries no counter (no rollback
+detection, by design): an older box handed back loses the entries added since. Re-opening from the delivery records
+restores the opened deliveries' entries (`ρ`, `seedLeg`); the rest added since is gone as after a restore from the
+seed: replacement openings, issued requests, dedication records and kept attestations (PQP-0117's sealed records);
+PQP-0117's issuance rule keeps an older box from issuing a paid `k` again (round-2 review P-11).
 
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
@@ -423,7 +431,7 @@ rules:
 
 | Signature | Shown, besides the struct's named fields |
 |---|---|
-| step 1 (`PqzAuth`) | that it is a hidden deposit into the pool of that token and chain; the amount and every fee; the payee (the payment request's recipient UA, its KEM version and `a_k`, or "self"); under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, PQP-0030); under `NAMED_ASP` with `LINEAGE`, for another owner, PQP-0030's lock warning (Fable F10-8); under `CREATOR` that the payee's note stays revocable by the depositor; that step 2 follows unsigned; on a group UA the attesting member from its verified attestation and who can spend, recover and ragequit (PQP-0090) |
+| step 1 (`PqzAuth`) | that it is a hidden deposit into the pool of that token and chain; the amount and every fee; the payee (the payment request's recipient UA, its KEM version and `a_k`, or "self"); under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, PQP-0030); under `NAMED_ASP` with `LINEAGE`, for another owner, PQP-0030's lock warning (Fable F10-8); under `CREATOR` that the payee's note stays revocable by the depositor; that step 2 follows unsigned; on a group UA the attesting member from its verified attestation and who can spend, recover and ragequit (PQP-0090), and on an `msig` that a pending hidden deposit is recovered from the mnemonic and the vault or backup entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (PQP-0091's stated limit, CLI-SGN-0049; round-2 review P-2) |
 | step 1's relayed envelope (`UAPqzPoolDepositHidden`, review U-12) | the relayer, the outer fee and its recipient, `validUntil`, `mode`; signed only when its fields rebuild the step-1 `PqzAuth` digest shown above, on a group UA the digest the custody attestation carries |
 | public deposit | the denomination, `passed`, the payee or "self", the same mode lines as step 1 |
 | ragequit | the deposit number, the note's value, the payout (public, or a credit at `keyVersion`) to the depositor's own account, that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§13) |
@@ -435,14 +443,16 @@ rules:
 | published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that it shows everyone that this UA receives this token through the pool (review R3-X-4); that payers using it pay one address (ZAP-0052's payer-linking); under a dedicated version, the dedication it falls under (PQP-0126) |
 | custody attestation | the `msig`, the member, the role and the record it attests, its named fields decoded from the record the call was given (PQP-0112: the call takes the record, never a digest); for role 3, that everything paid to the published address is spent by that member alone (ruling 4's spend secret; review R3-X-2) |
 | view key export (PQP-0126; confirmed, not signed) | the tier and the UA; the `check` of the bytes (all 32 bytes, 64 hex digits), and that the importing device shows the same value and must be told they are equal before it issues a request (PQP-0126, verdict P-1); in general terms, drawn from the overview's known disclosures (§12's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' spends and the amounts and changes of those spends and of the other steps of their lines, the line's deposit amount included (`seedLeg`, PQP-0081); a full key, all an incoming key may and the spends, changes and hidden amounts of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5) in every pool on every chain, past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the pool's history (late dedication, PQP-0126; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70); the dedication entries the bytes carry (controller call 71); that two devices issuing requests for one UA do not see each other's `k`, so one of them issues or two payers can be handed one address (PQP-0126); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
-| verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13); for `disclose`, that the request carries the amount in clear to the verifier asked |
+| verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13); for `disclose`, that the request carries the amount in clear to the verifier asked, its RPC nodes and a TLS terminator, and goes on no store (VS-0062; round-2 review P-14) |
 
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) shows the recipient, the amount (or "hidden" with its value), every
 fee (`fee`, `feeB`, `feeL`) and its recipient, the relayer, the number of transactions (one; two with step B or the
 link; three, PQP-0036), and under `CREATOR` the kept or passed change; for a passed change the payee (its request's
 recipient UA, KEM version and `a_k`), the change value it receives (`v − w − fee − feeB − feeL`) and that the pass
-publishes a delivery (§13); the proving call takes the shown payee and change value as named fields and refuses
+publishes a delivery (§13), and, for a hidden-deposit line on an opening token, that the payee learns the line's
+deposit number and its step-1 amount through the sealed `seedLeg` (§13, PQP-0081; round-2 review P-13, pinned: that
+line shown for such a pass, absent for a public-deposit line and for a token without openings); the proving call takes the shown payee and change value as named fields and refuses
 (`Argument`, no proof) when they differ from the request and the change it builds. **The cooperative ragequit's owner
 proof** (PQP-0030;
 controller call 127, as the Zether anonymity spec's ZAP-0075) is approved, not signed: the owner's facade proves only
@@ -491,16 +501,18 @@ one byte short and one long, a `bundle` on a note-only request). **Tests** (revi
 a negative that can fail, beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: the
 issuance check (a `kemPkHash` of another seed, a bundle off the record, two nodes that disagree under the majority
 option), the custody attestation check (PQP-0090's vectors), the custody attestation's input (Codex D-2, E-1; for each role a
-record another member's seed built, handed with its correct digest, refused with nothing signed: role 1 another
+record another member's seed built, handed as the record (the call takes the record, never a bare digest), refused with nothing signed: role 1 another
 builder's commitment, role 2 another seed's `kemPkHash`, role 3 another seed's `a_k`; the handle's own record of each
-role shown and attested as the positive control; a mutant that signs the digest it is handed killed by the role-2
-case), the display check (a shown term that differs from the
+role shown and attested as the positive control; a mutant that skips the seed check and attests the digest it rebuilds from the record it is handed killed by the role-2
+case; round-2 review P-15), the display check (a shown term that differs from the
 struct, PQP-0114, the envelope row included), the salt (a caller salt refused outside `vectors`), `poolLinkRead`'s
 verification (in `no_oracle.rs`'s form: a crafted `(u, v)` with no proof and with the proof of another link refused on
 an `OFFCHAIN` token with the key unused; the landed pair read as the positive control), the wire forms' length
 checks; the kept entries (Codex A-5, C-4, D-3): two pending hidden deposits for one payee imported as replacement
 openings and completed in the reverse order, each kept under its own deposit number and read after its step 2 with no
-re-keying, and a change delivered at leaf `2^32 − 1` kept beside a pending deposit (a mutant keying by `leafIndex`
+re-keying, and, in separate fixtures each reachable under PQP-0007's capacity rule (round-2 review P-15: the last leaf is not
+free while a reservation is outstanding), a change delivered at leaf `2^32 − 1` with no reservation outstanding kept
+under `(pool, leafIndex)`, and a pending deposit kept beside a change at a lower leaf (a mutant keying by `leafIndex`
 alone loses one of the two pending entries); the box: a balance-cache box, a full handle's box given to the spend
 handle of the same UA, a box of another pool and one changed in one byte each refused with nothing read,
 `open_balance_cache` refusing a pool box, two seals of one content under two IVs, and a spend handle restored from the
@@ -517,7 +529,7 @@ refused without agreement, verified with it (review R5-F-1), a genuine version-0
 refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
 (review R6-U-1); the dedication count
 (review R4-U-1): 1,024 entries accepted and 1,025 refused, at export and at import; a list with two versions for one
-`(chainUid, token)` and one with one version for two tokens of one chain and one with one version for a pool on each of two chains refused at import (review R4-S-1); the pool reads (Codex A-4, A-6, A-7, A-9): a fresh auditor reading a link and a hidden payout from the pages alone, a node serving no logs; the sink read: a genuine sink credit read; an altered `O_a`, a non-zero recipient slot on a sink credit, and an ordinary credit with a zeroed recipient opening each unreadable; `poolLinkRead` before the verifier is ready and after a failed self-test, on a build without `test-hooks`: the fault refusal, the key unused; then the landed pair read; a requested and an unsolicited delivery at one `k` under two versions told apart by the returned version; the displays and wire forms (Codex A-3, D-5, D-6): a withdraw whose change payee alone was replaced after the confirmation: no proof; a full export of a UA with no family-2 version: the limit shown, the import refused; after one publication, imported; a request, a published record and a delivery with `k = 0` each refused, `k = 2^32 − 1` taken; a derived member's custody attestation in the membership-style wrapper refused (Codex A-11). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
+`(chainUid, token)` and one with one version for two tokens of one chain and one with one version for a pool on each of two chains refused at import (review R4-S-1); the pool reads (Codex A-4, A-6, A-7, A-9): a fresh auditor reading a hidden payout from the pages alone and a link on a `PRECOMPILE` token from the pages alone, a node serving no logs, and a link on an `OFFCHAIN` token from the pages with the retained proof and `ctx` of PQP-0036 (round-2 review P-15: without them it stays unread); the sink read: a genuine sink credit read; an altered `O_a`, a non-zero recipient slot on a sink credit, and an ordinary credit with a zeroed recipient opening each unreadable; `poolLinkRead` before the verifier is ready and after a failed self-test, on a build without `test-hooks`: the fault refusal, the key unused; then the landed pair read; a requested and an unsolicited delivery at one `k` under two versions told apart by the returned version; the displays and wire forms (Codex A-3, D-5, D-6): a withdraw whose change payee alone was replaced after the confirmation: no proof; a full export of a UA with no family-2 version: the limit shown, the import refused; after one publication, imported; a request, a published record and a delivery with `k = 0` each refused, `k = 2^32 − 1` taken; a derived member's custody attestation in the membership-style wrapper refused (Codex A-11). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI-UAL-0066)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,
 `ua-dart-frb`) adds the builders, digests and signing calls beside its PQZ calls (a facade adds custody and the ABI, no
 cryptography, [CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)) and reads PQP-0119's typed, derivation and

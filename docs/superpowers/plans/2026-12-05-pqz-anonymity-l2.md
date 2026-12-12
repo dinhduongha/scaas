@@ -1866,8 +1866,10 @@ public payout destination; PQP-0009 (nullifier record, spend log).
    `u` is `N·PACK_BITS/8` bytes and a `v` `2·PACK_BITS` bytes (13,248 and 92 at the design set). The widths are read
    from `PqzSet`; no source file holds a literal of them. No field holds two components.
 2. **Checks:** each present field has exactly its stored length (`BadPayload()`); every coefficient is `< q`
-   (`PoolNotCanonical()`). The spec's third check, a bit that belongs to no coefficient, has no reachable case at
-   the three pool sets: fix-round question 1, answered before this task starts.
+   (`PoolNotCanonical()`). No run-time check for a bit that belongs to no coefficient: a compile-time assertion
+   over `PqzSet` that `N·PACK_BITS` and `16·PACK_BITS` are multiples of 8 keeps a set with such a bit from
+   building (owner 2026-12-13, fix-round question 1, closed). It reads the widths from `PqzSet` (never a literal)
+   and sits beside the decoder, outside the generated `PqzSet.sol`.
 3. **The statement is rebuilt, the blob is not repacked.** The token rebuilds the exact `be8` statement bytes from
    the fields by that expansion and writes the fields into the blob as received: no entry packs a ciphertext on
    chain, and the whole ciphertext stays in state (CTR-PQZ-0007).
@@ -1886,7 +1888,10 @@ public payout destination; PQP-0009 (nullifier record, spend log).
   for `poolWithdrawHiddenStatement`: the positive control first, then one change at a time per present field `u`,
   `vRecipient`, `vAuditor`: one byte short and one byte long, `BadPayload()`; a coefficient equal to `q` and one
   above it, at the first and at the last coefficient, `PoolNotCanonical()`; nothing written on the entry;
-  Tasks 15, 16 and 17 add their entry's and view's rows to the same table); `test_view_repeatsNoEntryCheck` (the
+  Tasks 15, 16 and 17 add their entry's and view's rows to the same table; no unused-bit row at any view);
+  **`packed_no_unused_bit_assert`** (the compile-time assertion: the build at each of the three pool sets passes,
+  and a build with a synthetic set whose `N·PACK_BITS` is not a multiple of 8 fails to compile, the negative that
+  shows the assertion can fail; a mutant that drops the assertion makes that build pass and is killed); `test_view_repeatsNoEntryCheck` (the
   view returns the statement where the entry refuses for a reason the statement does not hold: a spent nullifier, a
   sender that is not `relayer`, a passed `validUntilBlock`); `test_openingsHash_mismatch`;
   `test_vAuditor_presentIffAuditorMode` (and always on `OPTIONAL`); `test_blob_isOp1Layout` (parsed by the existing
@@ -2884,12 +2889,15 @@ task follows the spec as it now reads.
 plan's question on paging: a paged view with `count > 100` reverts `PageTooLarge(uint256 n)`
 ([PQP-0042](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0042); Task 21).
 
-## Open questions of the fix round (2026-12-12), not answered
+## Open questions of the fix round (2026-12-12)
 
-Two places where the spec is silent or differs from a built artefact. Neither is chosen here; each names the task
-it stops. No ruling is reopened by either.
+Two places where the spec is silent or differs from a built artefact; the first is closed by the owner, the second
+is not answered here and names the task it stops. No ruling is reopened by either.
 
-1. **The unused-bit check has no reachable case** ([PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027),
+1. **Closed (owner 2026-12-13): option (a).** The unreachable per-view unused-bit test goes; a compile-time
+   assertion over `PqzSet` replaces it (PQP-0027, PQP-0061; Task 14's property 2 and `packed_no_unused_bit_assert`).
+   Tasks 14 to 17 no longer wait on it. The question as it stood:
+   **The unused-bit check has no reachable case** ([PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027),
    [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)). The spec has three checks on a packed field: its length, every coefficient `< q`,
    and "a bit of a field that belongs to no coefficient is zero (`PoolNotCanonical()`)", and it says the stream has
    no such bit at the three pool sets (`PACK_BITS` even, the counts multiples of 4). PQP-0061 still asks for the test
