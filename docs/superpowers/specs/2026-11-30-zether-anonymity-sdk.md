@@ -37,7 +37,9 @@ configuration (`Limits`), not a constant of this spec; the SDK takes `validUntil
 is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
 withdraw and takes the amount the caller gives; it neither rounds nor splits, and the choice is the caller's.
 (c) **The dummy delivery record:** both deposit calls of ZAP-0077 take a named input the caller sets; when it is set
-on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule.
+on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule. The record is `ua-rs`'s to build
+(ZAP-0074's dummy delivery record: a real encapsulation to a key drawn and discarded, no marker; Codex L3L4 D-8,
+E-11), never bytes the SDK or its caller fills in.
 
 ## 13. Scanning and the wallet (part of §13; SPECIFIED)
 
@@ -49,9 +51,17 @@ that way. The note tree's root, the association root and an ASP list's root are 
 calls (ZAP-0076, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read
 that feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
 ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010): storage words, not views, review R2-Z-4), so a note is shown as received only from final blocks; the
-proof's root alone is read at the **head**: the leaf pages from the wallet's last final checkpoint to the head and the
-newest root of `poolRoots()` there, the root recomputed from them and checked against it, never fed to a decapsulation
-and never shown. The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
+proof's roots alone are read at the **head**, both of them (the note root and, with association, the association
+root: the contract checks each against its own window, ZAP-0020 (4), so call 66 reads as covering both; Codex L3L4
+E-8): the leaf pages from the wallet's last final checkpoint to the head and the newest root of `poolRoots()` there,
+the root recomputed from them and checked against it; under `CHAIN_DERIVED` the `poolDeposits` pages from that
+checkpoint to the head (from position 0 when `assocEpoch` at the head is not the checkpoint's), the association tree
+rebuilt and checked against the newest root of `poolAssocRoots()` there; under `NAMED_ASP` the ring `poolAspRoots()`
+at the head, a list the wallet holds serving as the witness when it rebuilds a root of that ring. None of these head
+reads is fed to a decapsulation or shown: acceptances, note states and balances stay the final scan's. So a finality
+lag longer than the association window (more than 29 deposits, or ASP posts, between the final block and the head)
+does not stop a withdraw; a label with no association witness at the head (excluded there, or in no held list that
+rebuilds a ring root) is not proved for, and the note's state is shown (ZAP-0078). The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
 `POOL_ROOT_STALE`), and on that refusal the SDK rebuilds the proof against the newest root (ZAP-0060). **Privacy** (Codex ALL-1; spec review A-14 closed only the path): a node sees every read, and majority
 agreement gives integrity, not query privacy. So a wallet's and an auditor's pool reads are whole ordered pages from
 position 0 or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, and the root
@@ -60,7 +70,8 @@ its payment KEM versions, ZAP-0054), which name only what the node already sees 
 by a value of its notes: no `poolNullifier`, `poolDeposit`, `poolCredit` or `poolAuditorLink` with a nullifier, label,
 leaf or change index of its own, and no page chosen around its own position; matching (leaves, labels, nullifiers,
 hidden credits by `Y_rcpt`, auditor records) is local. The auditor reads the labels from the `poolDeposits` pages and
-each withdraw's `(cA, dA, cCp, keyEpoch)` from the `poolSpends` pages (ZAP-0040). Building an entry reads nothing keyed
+each withdraw's `(cA, dA, cCp, keyEpoch)` from the `poolSpends` pages (ZAP-0040), and every hidden deposit's `R` by its
+`entryRef` (Codex L3L4 B-9, C-5). Building an entry reads nothing keyed
 either (Codex RR-3): a ragequit takes the depositor and the payout source from the label's deposit record in the
 scanned `poolDeposits` pages, and the leaf index, the opening and the stored leaf from the selected live note of the
 locally rebuilt line (ZAP-0053 (2), the `poolSpends` and `poolLeaves` pages): a deposit's unspent note sits at the
@@ -86,8 +97,8 @@ the same checks (`KemHashMismatch` against the stored hash; `AnonRequestForeign`
 chain word or token; review R3-C-2). A lying node can then only withhold the request or serve an earlier genuine one
 of that UA and token, which pays the payee's own address (ZAP-0054's stated residue). A
 hidden-amount withdraw takes the recipient's Zether key `Y_rcpt` from the recipient with its UA (an input): the
-contract reads `Y_rcpt` itself (ZAP-0062 (2)) and a wrong key fails the credit's Σ (`BadCreditSigma`), so the SDK checks
-nothing more. So on an off-chain request an RPC node learns no depositor → payee link a deposit's chain record does
+contract reads `Y_rcpt` itself (ZAP-0062 (2)) and a wrong key fails the credit's Σ (`BadCreditSigma`); the prover refuses a mismatched recipient pair locally first (ZAP-0065), under its own name
+(Codex L3L4 C-12), so the SDK checks nothing more. So on an off-chain request an RPC node learns no depositor → payee link a deposit's chain record does
 not show, and no recipient before the withdraw lands; a payment by UA alone shows the node a lookup of the payee,
 which the owner accepts.
 **Checkpoints** (Codex RR-4): pages are
@@ -96,14 +107,17 @@ unchanged. So a wallet's or auditor's checkpoint (its last position per list) is
 (number and hash) and to `assocEpoch`; every incremental read runs at one final block, under ARCH-POS-0015; when `assocEpoch`
 moved, the reader rereads the `poolDeposits` pages from position 0 at one block and accepts them only when the
 association tree they give equals that block's association root (ZAP-0012); a checkpoint whose block is no longer
-canonical is discarded and the reader resumes from its last canonical one. **Test:** a fresh wallet (ZAP-0053's recovery
+canonical is discarded and the reader resumes from its last canonical one, and with the checkpoint go the notes, lines
+and spend states read past it; a kept `ρ` or replacement opening of the box (ZAP-0078) is used again only after
+`ua-rs` matched it to the canonical leaf at its index (ZAP-0074; Codex L3L4 E-10). **Test:** a fresh wallet (ZAP-0053's recovery
 test) and a fresh auditor recover against a node that serves no logs and records every request; the test fails if a
 request carries a nullifier, label, leaf or change index of the recovered notes outside a whole page; the trace
 continues through preparing and cancelling a ragequit, of a deposit's note and of a change note (RR-3), and a
 change-note ragequit built from the live note's index and opening lands, verifies and pays its remaining value
 (R2-2). Checkpoint
 vectors (RR-4): an exclusion behind the cursor with no deposit after it, the note shown excluded on the next scan; a
-checkpoint on a block reorganised away discarded.
+checkpoint on a block reorganised away discarded, and a replacement opening imported on such a block whose index then
+holds another leaf dropped with its note (Codex L3L4 E-10).
 **Per delivery record** from the last position: decapsulate with each own `zether-pool` payment KEM version and open;
 take the sealed `k` and accept only if the leaf rebuilt with `a_k` of that `k` **and the UA and version of the key that
 opened the record** (ZAP-0053) equals `leaves[leafIndex]`. The pairing is cryptographic, not remembered (spec review R-6,
@@ -120,10 +134,14 @@ depends on that label (spec review E-5); under `CREATOR` it shows the note as re
 withdrawn (ZAP-0033). Failures drop silently. ≈ one hybrid decapsulation per record and version (tens of microseconds;
 10^6 records ≈ 30–60 s of one core, after which the scan is incremental [estimate, PQZ note §7.3]).
 **`NAMED_ASP` lists** (review Z-6): the SDK fetches none; its caller (the app layer) hands it each posted root's leaf
-list as bytes with the size limit it sets (ZAP-0026's "size limit the wallet sets"), and the SDK reads the list within
+list as bytes with the size limit it sets (ZAP-0026's "size limit the wallet sets"; one form: records of
+`u32be(position) ‖ Fr32be(label)`, 36 B each, no header; a length that is not a multiple of 36, a label `≥ r` or a
+duplicate position is `AspListRefused`; flat, so there is no depth to bound; Codex L3L4 B-10), and the SDK reads the list within
 that limit before parsing, parses it by ZAP-0026's bounds, rebuilds its root through the facade's tree call and uses it
-only when that root is one of `poolAspRoots()` read at the scan's final block; any other list is dropped
-(`AspListRefused`, local, nothing sent), its notes shown as ZAP-0026's "no verified witness".
+only when that root is one of `poolAspRoots()` read at the scan's final block (for the note's state; a proof's
+`aspRoot` is matched against the ring at the head, above); any other list is dropped
+(`AspListRefused`, local, nothing sent), each note then classified by ZAP-0026 over the verified lists that remain (an
+older verified list that includes the label keeps it spendable using an older root; Codex L3L4 B-11).
 
 <a id="ZAP-0059"></a>**ZAP-0059 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller
 call 65); a self-relay (the user's own account as sender, either withdraw, the generic `resend` of
@@ -131,7 +149,8 @@ call 65); a self-relay (the user's own account as sender, either withdraw, the g
 display shows what it links: the sender account is public, so it ties that account to the withdrawal (owner
 2026-12-02, replacing review Z-4's refusal; ZAP-0084 lets anyone send); sets `passed = 1` on a `CREATOR` deposit for another owner and writes its creator memo; under `CREATOR` shows a
 received note as revocable by the label's depositor until withdrawn, never as settled money, names that depositor and,
-while the token is paused, says the depositor can still revoke it and the payee cannot withdraw (spec review E-1, A-17,
+while the token is paused, says the depositor can still revoke it while it holds the note's live opening (always on the `passed = 1` path,
+ZAP-0033; Codex L3L4 E-13) and the payee cannot withdraw (spec review E-1, A-17,
 R2-5); warns before a deposit for another owner under `NAMED_ASP` that an
 exclusion locks it unless both cooperate (ZAP-0046); keeps pool notes in the open profile's sealed store (ZAP-0078; review
 Z-11) with the balance cache rules of CTR-ZTH-0019 / -0024, keyed `chainUid:ua:token` plus the pool (`chainUid`, since two
@@ -140,7 +159,11 @@ chains may share a chain id). **Another relayer** (review Z-5): a withdraw's `ct
 (ZAP-0057), so the same bytes are refused by every other relayer; on a refusal or a timeout the SDK builds again for the
 next relayer of its list (a withdraw: `ctx` bound to that relayer and its fee, a new proof; a hidden deposit: re-signed
 at the same `sendCounter` with a fresh `t.salt`, ZAP-0053's `ρ` rule), each new fee shown and confirmed again unless the
-first confirmation covered the whole relayer list at one fee (review R2-Z-1) and keeps both attempts as one operation until one
+first confirmation covered the whole relayer list at one fee (review R2-Z-1); with an in-pool transfer the fee changes
+what the change's payee receives (`v − w − fee`: a note of 100 with a payout of 30 leaves 68 at a fee of 2 and 65 at
+5), so a confirmation of another fee shows that amount beside the fee, and the earlier attempt's while it is still
+live, and the landed result reports the payee's amount of the attempt that landed, by the record's `fee` (ZAP-0077;
+Codex L3L4 E-12); and keeps both attempts as one operation until one
 lands or each expires at its block bound (one nullifier, one counter: at most one lands), the earlier attempt shown as
 still live. A relayer-bound entry is never sent as the same bytes to another gateway (the exception to ZAP-0078's write
 rule).
@@ -149,15 +172,27 @@ rule).
 inclusion; 30 cheap pool operations (≈ 30 × 3.18 M regular [estimate from measured]; one zero-value note reused for
 ever, ≈ 96 M gas per expiry round) expire every proof in flight. **Honest load alone** (spec review E-7; ruling 10 not
 reopened): withdraws fail without any attacker once the pool sees more than `30 / (t_prove + t_queue + t_incl)`
-inserts per second; at a 60 M block and ≈ 3.2 M per insert a block holds ≈ 18, so the window is under two full blocks,
+inserts per second; at a 60 M block and ≈ 3.56 M regular plus state per steady withdraw (L2 §10) a block holds at most 16 [estimate;
+the measured row replaces it; Codex L3L4 B-20], so the window is under two full blocks,
 and on a short block time a phone's proving time alone may exceed it. The ceiling is stated per prover target once
-ZAP-0048's proving times exist; each exclusion voids every association proof in flight as well. The proof's root is
+ZAP-0048's proving times exist; each exclusion voids every association proof in flight as well. The proof's roots are
 read at the head (ZAP-0056, controller call 66), so the chain's finality lag adds no term to the ceiling. The SDK proves
-against the newest root and re-proves on `POOL_ROOT_STALE` or `UnknownRoot` only when its own read of `poolRoots()`
-(the whole ring, at the head) no longer holds the proof's root; otherwise the answer is that relayer's refusal (ZAP-0059's
-next relayer; review Z-8). After `UnknownAspRoot` under `CHAIN_DERIVED` or `NAMED_ASP` it rescans first and, when the
-label is no longer in the set, ends the operation with the note's state (ZAP-0078) instead of proving again; a relayer orders a queued withdraw before newer inserts of its own
-lane (ZAP-0057); nothing on chain is added.
+against the newest roots. **A stale-root answer** (Codex L3L4 B-5, C-8): the gateway answers `POOL_ROOT_STALE` for
+`UnknownRoot` and for `UnknownAspRoot` alike ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)), so on that answer,
+and on either contract error of a self-relay, the SDK reads both windows at the head (the whole `poolRoots()` ring
+and, with association, `poolAssocRoots()` with `assocEpoch`, or `poolAspRoots()`). Both still hold the proof's roots:
+the answer is that relayer's refusal (ZAP-0059's next relayer; review Z-8). The note root is gone: it re-proves against
+the newest. The association root is gone: it rebuilds the association witness at the head (ZAP-0056) and re-proves, or,
+when the label has no witness there, proves nothing more. **Proving stops; the operation does not end** (Codex L3L4
+B-2): an attempt already handed to a relayer can still land (an ASP may post its root again, and an exclusion can
+return an earlier association root, [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)), so it stays live until it
+lands, is consumed or expires (ZAP-0077), with the note's state (ZAP-0078) shown beside it. **Where a re-proved attempt
+goes** (Codex L3L4 E-9): it is another attempt of the same operation (ZAP-0059: all kept until one lands or each
+expires) with another `intent_id`, and the gateway that still holds the stale attempt refuses it
+(`POOL_NOT_ADMITTED: pending`, one live withdraw per nullifier, ZAP-0090) until that job is `dead` (`POOL_REPROVE`, on
+final evidence, ZAP-0091). So the SDK sends it to the next relayer of its list, bound to that relayer and its fee, and
+to the first relayer again only once its stale job reads `dead`; with one relayer it waits for that. A relayer orders
+a queued withdraw before newer inserts of its own lane (ZAP-0057); nothing on chain is added.
 
 ## 22. The SDK's calls, records and quotes (SPECIFIED)
 
@@ -168,7 +203,7 @@ crate and its second arkworks major (ZAP-0074), so an app with plain Zether carr
 call is an operation that is quoted, confirmed, written ahead and sent ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009))
 and ends only on chain facts ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), as the pool has them: below). Every
 pool entry is a direct call (ZAP-0084); its path is a relayer's gateway door (`POST /v1/op`,
-[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65), as ZAP-0052 asks; a withdraw is self-relayed only on the user's choice (ZAP-0059). Inputs are
+[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65), as ZAP-0052 asks (the exclusion excepted: a governance action, its row; Codex L3L4 B-12); a withdraw is self-relayed only on the user's choice (ZAP-0059). Inputs are
 named fields; secrets stay in `ua-rs` (ZAP-0074). The contract's errors reach the caller under their own names
 ([CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)); the SDK pre-checks nothing the contract enforces, and refuses on
 its own, with zero sends, only what no contract can see. Every row is held to CLI-SDK-0009's two gas caps as every
@@ -177,11 +212,11 @@ over 2^24, ZAP-0017) or regular + state over the block (ZAP-0048) is `GasAboveTx
 
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
-| payment request (spend handle or either view key, ZAP-0087) | `zether_anon_request` | token, own UA, payment KEM version, `k` | the request's named fields (ZAP-0055), the payment KEM key `kemPk` among them (controller call 64) | `KemKeyNotOwn` (ZAP-0053's same-seed check), `KemVersionDedicated` (a version dedicated to another token, or another version for a token with a dedicated one; ZAP-0087), `KemDedicationsUnconfirmed` (a wallet restored from the seed before the user confirms the dedications, or any handle under a version first seen outside the versions its sealed store knows and not yet confirmed there; ZAP-0087, controller calls 71, 76, 81) |
+| payment request (spend handle or either view key, ZAP-0087) | `zether_anon_request` | token, own UA, payment KEM version, `k` (optional; omitted, the lowest `k ≥ 1` this store has not issued; Codex L3L4 C-7) | the request's named fields (ZAP-0055), the payment KEM key `kemPk` among them (controller call 64) | `KemKeyNotOwn` (ZAP-0053's same-seed check), `KemVersionDedicated` (a version dedicated to another token, or another version for a token with a dedicated one; ZAP-0087), `KemDedicationsUnconfirmed` (a wallet restored from the seed before the user confirms the dedications, or any handle under a version first seen outside the versions its sealed store knows and not yet confirmed there; ZAP-0087, controller calls 71, 76, 81), `Argument` (`k = 0`, or `k` more than 20 above the highest `k` of that version a scanned note used: ZAP-0053's gap limit; C-7); after a restore the issued set is empty, so an unpaid `k` can be issued again (ZAP-0087's stated limit) |
 | dedications (ZAP-0087, controller calls 76, 81) | `zether_anon_dedications_confirm` (the spend handle or a view handle) | own UA, the entries (`chainUid`, token, version each; an empty list is a valid answer; at most 1,024, controller call 82) | the entries shown, then added to the sealed store (ZAP-0078) for versions not yet confirmed; the versions the registry lists that no entry names are shared | `Argument` (an entry naming a version the registry does not list for the UA, or, on a per-version handle, another version; an entry that contradicts one the handle holds; a list with two versions for one `(chainUid, token)` or one version for two tokens of one chain; more than 1,024 entries; reviews R4-S-1, R4-U-1) |
 | published request (owner 2026-12-02, ZAP-0054) | `zether_anon_publish_request` (the spend handle: it signs), `zether_anon_published_request` (anyone: the read) | token, own UA, payment KEM version, `k` (`seq` from the token's current count); for the read, the payee UA and token | operation (the registry's `setPaymentRequest`, relayed by the gateway's registry writes, NODE-GW-0003, fee 0 allowed); the signed record kept as pending in the sealed store until it lands or is dead (the token's count passed its `seq`), its display saying that anyone may land a pending one (controller call 80, review R4-C-1); for the read the request's named fields, verified (ZAP-0054's payer rule), its chain word the registry's and its token the one asked | as `zether_anon_request`'s (a token's dedication covers its published request, controller call 74); for the read `AnonRequestNone` (none published), `AnonRequestUnverified` (a record or key whose signature does not verify under the UA's key data, or an `msig` structure not tied to the id without the majority option; controller call 79), `KemHashMismatch` |
-| hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads and verifies, ZAP-0056, or none for self), relayer and fee schedule (paid as `t.beneficiaryUA`) | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-0055), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`, ZAP-0056), `AnonRequestNone` (a payee UA with none published), `AnonRequestUnverified` (a published request that does not verify, ZAP-0054) |
-| public deposit | `zether_anon_deposit_public` | token, denomination, payee (as the hidden deposit's: a request, a payee UA alone, or none for self; review R4-X-3) | the label and the leaf index | the hidden deposit's: `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
+| hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads and verifies, ZAP-0056, or none for self), relayer (from its announce, ZAP-0089: `t.beneficiaryUA` is the native id of its `fee_recipient`); the inner fee is the token's fixed `confidentialFee()`, not a schedule value, so a relayer whose `fee_min.deposit_hidden` is above it is passed over for the next (Codex L3L4 B-13, C-13); `auditor` (the nested transfer's `ZetherAuditorChoice` of `scaas-sdk.md`: absent, the token's mode decides; `Omit` on `FULL` and `Include` on `NONE` are `Argument`; Codex L3L4 A-6, B-3, C-3) | operation; the label at preparation, the leaf index from the landed deposit record (Codex L3L4 B-16) | `AnonRequestForeign` (chain word or token, ZAP-0055), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`, ZAP-0056), `AnonRequestNone` (a payee UA with none published), `AnonRequestUnverified` (a published request that does not verify, ZAP-0054) |
+| public deposit | `zether_anon_deposit_public` | token, denomination, payee (as the hidden deposit's: a request, a payee UA alone, or none for self; review R4-X-3) | operation; the label at preparation, the leaf index from the landed deposit record (Codex L3L4 B-16) | the hidden deposit's: `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
 | withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch`; a self-relay only after the confirmation that names the link (ZAP-0059) |
 | hidden-amount withdraw | `zether_anon_withdraw_hidden` | token, note, recipient Zether UA with its key `Y_rcpt` (from the recipient, ZAP-0056), amount, relayer and fee schedule, `auditorCopy` (read under `OPTIONAL` only: the user's choice, included by default as PQZ's pool always carries it, PQP-0035; under `FULL` the copy is always built, under `NONE` never; Fable F9-7), under `CREATOR` an optional change payee's request (an in-pool transfer of the change, `x = 1`, ZAP-0033: the change owner and its delivery and creator memo built from it; it may name another UA than the credit's recipient; Codex U-16, controller call 152) | operation | the same (the change payee's request checked as the withdraw's) |
 | ragequit | `zether_anon_ragequit`; the cooperative exit (ZAP-0022) as `zether_anon_ragequit_prove` (the owner: a proof over the statement digest, handed to the depositor) and `zether_anon_ragequit_sign` (the depositor) | token, note or label; for `…_prove` the two shown terms, the label's depositor and the note's value (ZAP-0075); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the public ragequit fields it proved over (`label`, `leafIndex`, `amount`, `nullifier`, `validUntilBlock`) and the proof, its fixed length checked, so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `HandoffMismatch` (`…_sign`, before it signs: a `label` whose record's depositor is not the signing UA, `leafIndex ≥ nextIndex`, a spent nullifier or one `≥ r`, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof of another length or failing locally against the statement rebuilt from these fields and the stored leaf, the local verifier (`ua-rs`'s `poolVerifyRagequit`, ZAP-0074; controller call 154) applying the contract's proof-byte checks of ZAP-0036 first: every evaluation and scalar `< r`, every point's encoding, curve and subgroup checks, the identity refused; Codex U-2, controller call 145) |
@@ -189,16 +224,16 @@ over 2^24, ZAP-0017) or regular + state over the block (ZAP-0048) is `GasAboveTx
 | a replacement opening | `zether_anon_import_opening` (payee), `zether_anon_resend_opening` (payer; the payee's `kemPk` from the payment request the payer kept with the deposit's record, never read again, call 64; review R2-Z-3) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, ZAP-0054) |
 | payment KEM version | `zether_anon_publish_kem` | own UA, version and, on the user's choice, the token it is dedicated to (ZAP-0087) | operation (ZAP-0054; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, NODE-GW-0003); when that token has a published or a pending request, its republication under the version (one `setPaymentRequest`, confirmed by the user), sent once the version's record has landed (final by the chain's rule), shown as pending until it lands; declined or failed, the display keeps saying that payers by UA pay under the earlier version (controller calls 77, 80, 84) | — |
 | payment KEM at UA registration (owner 2026-12-02; owner: yes; ZAP-0054, one row for both families) | the account module's registration (`prepare_register`), its `RegisterAttrs` gaining `payment_kem: { zether_pool: bool, pqz_pool: bool }`, both `true` by default (private receiving is on by default; the user may switch either off; the record depends on no token, so no token of the chain is read) | the key's registration args | the registration with one `UAPaymentKemAttr` per family left on (version 1, the shared version, its own signature by `ua-rs`; the families are those the registry's `paymentKemFamilies()` lists, a family it does not list left out and registered at first receive; a registry without the view, of a release before the payment KEM record, is refused `RegistryReleaseUnsupported`, zero sends, controller call 98; a `PaymentKemFamily` refusal at simulation registers without the entries, left to the first receive; controller call 90; an `msig` and the group-key kinds `0x0110`–`0x0113` and `0x0121` carry none by default and register at first receive on the group's explicit choice, after ZAP-0053's custody terms are shown, controller call 87), quoted by ZAP-0054's auto-split: one transaction, or the entries taken out first, then the proof, sent as `register`, then `storePqzPop` when the proof left too, then one `setPaymentKemKey` per entry, each step held to the same (on a chain without the `mldsa65` precompile an `mldsa65` registration with both families always splits by the regular cap, 2^24, controller call 92), the entries kept in `sdk.state` until their write lands and resumed after a restart; after `register`, or on `UAAlreadyRegistered`, a carried entry missing from `paymentKemAt` is sent as `setPaymentKemKey` with its signature (a front-run without it); a UA registered from a registration blob (a sponsored registration: the receiver's blob, sent by the sender) carries none, the blob's `v: 1` omitting `paymentKems`, its wallet sending `setPaymentKemKey` itself at first receive, controller call 108 | `GasAboveTxCap`, `GasAboveBlockShare` (a step that does not fit, nothing sent); `RegistryReleaseUnsupported` (a registry without `paymentKemFamilies()`, zero sends) |
-| first receive (owner 2026-12-02; ZAP-0054) | `zether_anon_request`, `zether_anon_publish_request` on a UA with no family-1 version (`paymentKemCount(ua, 1) == 0`: registered without it, from a registration blob included, or an older UA) | as the call's own | first version 1's `setPaymentKemKey` (the shared version, the payment KEM version's ZAP-0075 row confirmed), then the request under version 1 once the record has landed, final by the chain's rule (ZAP-0053's issuance check reads it); for an `msig` or a group-key UA (`0x0110`–`0x0113`, `0x0121`) only on the group's explicit choice, ZAP-0053's custody terms shown before any participant signs the record (controller call 87, review R5-X-3) | on a view handle `AnonTierRefused` (it signs nothing), zero sends |
-| group custody (ZAP-0053, ZAP-0074; review X-6) | `zether_anon_custody_attest` (the building member), `zether_anon_custody_check` (each cosigner, before it approves the group's public deposit, KEM version or published request) | the `msig`, the role (1 the deposit, 2 the family-1 KEM record, 3 a published family-1 request) and the record's digest; the attestation | the `ZetherPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (ZAP-0053); a role-2 attestation the cosigner approves is kept in its sealed store (ZAP-0078) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (ZAP-0053's vector; review R2-X-3), or for role 3 names another member than the role-2 attestation this cosigner kept for the version (reviews R3-X-2, R4-X-2); the cosigner approves nothing); with no kept role-2 attestation for the version, "the version's member is not verified" and no approval by default (controller call 83) |
-| issuer and ASP | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` (each named after its contract entry) | token, label, `ref` (the siblings from state, by the tree call); root and `seq` | operation (direct, or the router's `mtxZetherPoolExclude`); a `ref` staled by a deposit (`AssociationPathStale`, ZAP-0025) is rebuilt and its ZAP-0075 row shown again before it is signed again, never re-signed unseen (review Z-11) | — |
-| auditor | `zether_anon_audit_scan` | token | deposit and payout amounts, each withdraw's label under the link (ZAP-0040), the hidden credits' copies (ZAP-0013), each read by `zetherPoolLinkRead` (ZAP-0074; review X-3) | — |
-| view keys (ruling 14, ZAP-0087) | `zether_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71), `zether_anon_view_key_import` (the watching device) | own UA, token, tier and, for an incoming key, the shared scope or one version (the token's dedicated version); the export's bytes | the bytes, after ZAP-0075's row is confirmed; a view handle of that tier, its import display listing every registered version with its status (ZAP-0087, controller call 81) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82) |
+| first receive (owner 2026-12-02; ZAP-0054) | `zether_anon_request`, `zether_anon_publish_request` on a UA with no family-1 version (`paymentKemCount(ua, 1) == 0`: registered without it, from a registration blob included, or an older UA) | as the call's own | first version 1's `setPaymentKemKey` (the shared version, the payment KEM version's ZAP-0075 row confirmed), then the request under version 1 once the record has landed, final by the chain's rule (ZAP-0053's issuance check reads it), when the call names version 1 (a user who wants the token on its own key from the first request calls `zether_anon_publish_kem` with the token first and requests under that version, so no shared-version address is issued for it; Codex L3L4 E-7); for an `msig` or a group-key UA (`0x0110`–`0x0113`, `0x0121`) only on the group's explicit choice, ZAP-0053's custody terms shown before any participant signs the record (controller call 87, review R5-X-3) | on a view handle `AnonTierRefused` (it signs nothing), zero sends |
+| group custody (ZAP-0053, ZAP-0074; review X-6) | `zether_anon_custody_attest` (the building member), `zether_anon_custody_check` (each cosigner, before it approves the group's public deposit, KEM version or published request) | the `msig`, the role (1 the deposit, 2 the family-1 KEM record, 3 a published family-1 request) and the record's named fields, never its digest alone (`ua-rs` rebuilds the digest and attests only a record this seed built, ZAP-0053; Codex L3L4 E-2); for the check, the record asked to be approved and the attestation | the `ZetherPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (ZAP-0053); a role-2 attestation the cosigner approves is kept in its sealed store (ZAP-0078) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (ZAP-0053's vector; review R2-X-3), or for role 3 names another member than the role-2 attestation this cosigner kept for the version (reviews R3-X-2, R4-X-2), a kept attestation whose digest is not the registered record's counting as none kept (Codex L3L4 E-3); the cosigner approves nothing); `Argument` from `ua-rs` for an attest call over a record this seed did not build, nothing signed (E-2); with no kept role-2 attestation for the version, "the version's member is not verified" and no approval by default (controller call 83) |
+| issuer and ASP | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` (each named after its contract entry) | token, label, the issuer's `ref` and the `siblings` from state, by the tree call (Codex L3L4 A-10, C-2); root and `seq` | operation, outside the pool's gateway rule: direct by a native holder, else the router's `mtxZetherPoolExclude` by the `admin` module's path for relayed router ops (CTR-GOV-0034), `SubmitPathNone` where the profile has none (Codex L3L4 B-12); `siblings` staled by a deposit (`AssociationPathStale`, ZAP-0025) are rebuilt, `ref` unchanged, and its ZAP-0075 row shown again before it is signed again, never re-signed unseen (review Z-11) | — |
+| auditor | `zether_anon_audit_scan` | token | deposit amounts (a public deposit's denomination from its record; a hidden deposit's from its transfer record `R` at the record's `entryRef`, read for every hidden deposit of the pages, none chosen, and opened by the Zether transfer's auditor read `openDisclosure`, CLI-UAL-0021, with its own epoch check, `absent` where the copy was left out), public payouts from the spend records, each withdraw's label under the link (ZAP-0040) and the hidden credits' copies (ZAP-0013), these two by `zetherPoolLinkRead` (ZAP-0074; review X-3; Codex L3L4 B-9, C-5) | — |
+| view keys (ruling 14, ZAP-0087) | `zether_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71), `zether_anon_view_key_import` (the watching device) | own UA, token, tier and, for an incoming key, the shared scope or one version (the token's dedicated version); the export's bytes, as `SecretBytes` (the import names the same UA, token, tier and scope, reads that UA's registered family-1 versions and hashes at one final block and passes them to `ua-rs`, ZAP-0087; Codex L3L4 A-8) | the bytes as `SecretBytes` (the one raw-key crossing CLI-SDK-0002 allows here, ruling 14's export; ZAP-0086; Codex L3L4 B-4), after ZAP-0075's row is confirmed; a reference to a view handle of that tier, its import display listing every registered version with its status (ZAP-0087, controller call 81) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); for the export `KemDedicationsUnconfirmed` (the exporting handle's dedications are not confirmed: its list would be read as "every other version is shared"; Codex L3L4 D-3, E-4) and `KemKeyNotOwn` (the registry lists no version of this UA that the exporting seed made, so no import could check the bytes; D-6); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed, controller calls 81, 82; at import a failed `check`, bytes that are not the named UA, token, tier or scope, or no registered version the key rebuilds; D-1, E-1) |
 | on a view handle (either tier; review X-3): `zether_anon_deposit_hidden`, `zether_anon_deposit_public`, `zether_anon_withdraw`, `zether_anon_withdraw_hidden`, `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`, `zether_anon_resend_opening`, `zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `zether_anon_request`, the scans, `zether_anon_import_opening`, `zether_anon_custody_check`, `zether_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **The `ua-rs` call behind each** (review X-10): the scan runs `poolScan` (per accepted note its position, `v`, `label`,
 `passed`, `k` and nullifier), a fresh install's recovery `poolRecover`, the import `poolImport`, the auditor's scan
-`zetherPoolLinkRead`; every root and path (the leaf tree, the association tree, an exclusion's `ref`, an ASP list) the
+`zetherPoolLinkRead` and, for a hidden deposit, `openDisclosure` (Codex L3L4 B-9, C-5); every root and path (the leaf tree, the association tree, an exclusion's `siblings`, an ASP list) the
 public tree calls; the deposits, withdraws, ragequits and the request the proving, signing and issuance calls of
 ZAP-0074 and ZAP-0076, the payer's request checks ZAP-0076's. **A withdraw's token fee** (Fable's UNSURE under E): the `fee`
 comes from the relayer's schedule in token units; CLI-SDK-0009's `FeeAboveCap` bounds native gas cost only and no SDK
@@ -208,29 +243,59 @@ rule caps a token fee, so the confirmation row that shows it (ZAP-0075) is the o
 executed event and no lane nonce of the user's, so its facts are its consumption read (as
 [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)'s: the nullifier or the record), made from the ordered pages the wallet
 already reads at a final block (ZAP-0056), never by a read keyed by the note: **landed** when the record the operation
-writes is there with its own values (a withdraw of either form: its nullifier in the `poolSpends` pages with kind 1 or
-3 and `leaves[changeIndex]` equal to the change leaf it proved; a ragequit: its nullifier with kind 2; a deposit: its
-label in the `poolDeposits` pages with the leaf it built; an ASP root: `aspSeq` at its `seq` with its root; a payment
-KEM version: CLI-SDK-0018's registry record); **consumed** when that record was written by another operation (under
-`CREATOR` the depositor's ragequit ahead of the payee's withdraw: the nullifier spent with kind 2, the payee shown its
-note revoked, never paid; a deposit's counter used by another build's label, ZAP-0059); **expired** when the entry's
-`validUntilBlock` is below a final block's number with the record absent. **No pool operation has a cancel**: an entry
+writes is there with the values of one of its attempts (ZAP-0059), which the result names: a withdraw of either form,
+its nullifier in the `poolSpends` pages with its kind (1 or 3), that attempt's `fee` and `leaves[changeIndex]` equal to
+the change leaf it proved, for kind 1 also its `amount`, for kind 3 also the credit record `R_w` holding its `Y_rcpt`
+and credit and `withdrawMemos[nf]` its `wMemo`, and with an in-pool transfer the delivery record of the change leaf
+equal to the one it sealed; a ragequit, its nullifier with kind 2 (the payout is the label's depositor's, fixed by the
+deposit record); a deposit, its label in the `poolDeposits` pages and `leaves[leafIndex]` of that record equal to the
+leaf it built; an ASP root, the ring slot of its `seq` in `poolAspRoots()` holding its root (the slot is there while
+`aspSeq − seq < 30`); a payment KEM version, CLI-SDK-0018's registry record. **What a public-amount record does not
+prove** (Codex L3L4 B-1): a kind-1 record holds neither the recipient nor the leg, and without an in-pool transfer the
+change leaf follows from the note, the amount and the fee alone (ZAP-0053's `ρ′`), so two withdraws of one note with
+one amount and fee to two recipients leave the same record. Only the note's seed proves either (the proof takes
+`ask`), so the other can only come from another device of that seed, or a restore of it. The SDK therefore reports a
+kind-1 withdraw without an in-pool transfer as landed with `payout: unproven`: the note was spent by a withdraw of
+this amount and fee, and the recipient and leg are this operation's unless another device of the seed spent the note;
+it never states more. A hidden-amount withdraw (its record names `Y_rcpt`) and a withdraw with an in-pool transfer
+(its delivery record is one build's) are landed with `payout: proven`. Decisive evidence for the plain kind-1 case
+(the `PoolWithdrawn` event, or a field in the record) is an open point for the owner, not taken here. **Consumed**
+when that record was written by another operation: under `CREATOR` the depositor's ragequit ahead of the payee's
+withdraw (the nullifier spent with kind 2, the payee shown its note revoked, never paid); a withdraw's nullifier with
+a kind, amount, fee, change leaf, credit record or delivery record of none of its attempts (another device of the
+seed); a deposit's label there with another leaf (another build at that counter: the label is the counter's,
+ZAP-0024, so it cannot tell two builds apart; Codex L3L4 B-6), or absent while the depositor's counter is past the
+build's (a hidden deposit: `sendCounter`, which any Zether transfer of the account also advances; a public one:
+`poolNonce(ua)`; both reads keyed by the wallet's own UA, ZAP-0056, as
+[NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s consumption reads); an ASP root whose `seq`'s ring slot holds
+another root. An ASP root whose slot has left the ring (`aspSeq − seq ≥ 30` at the wallet's next final read) is
+shown as **sequence passed**: its `seq` was taken, by this publication or by another of the same `aspUA` (the only
+signer), which state no longer tells apart (Codex L3L4 B-8, C-10); the `PoolAspRoot(root, seq)` event, where logs
+are served, decides it. **Expired** when the attempt's block bound is below a final block's number with the record
+absent: the entry's `validUntilBlock`, and for a hidden deposit the earlier of it and `t.validUntilBlock` (ZAP-0015
+checks both and the node uses the earlier, NODE-JOB-0030; Codex L3L4 B-7, C-9); an operation expires when each of its
+attempts has. **No pool operation has a cancel**: an entry
 handed to a relayer stays live until it lands, is consumed or expires, so the wallet shows it as live until then and
 never as cancelled. The relayed exclusion (`mtxZetherPoolExclude`) keeps CLI-SDK-0018's facts (the router's event and
 nonce).
 
 **Tests** (review Z-7; as L3's ZAP-0076 for its layer): each refusal of the table's last column has a negative that can
 fail beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: `KemKeyNotOwn` (a
-`kemPkHash` of another seed; the own one issued), `AnonRequestForeign` (another token, another `chainUid`; the
+`kemPkHash` of another seed; the own one issued), the request's `k` (a `k` 20 above the highest used issued, 21 above refused
+`Argument`; the issued set kept over a restart; a restore issuing an unpaid `k` again; Codex L3L4 C-7), `AnonRequestForeign` (another token, another `chainUid`; the
 request's own), `KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for an
 in-pool payee; the matching key), the self-relay display (a self-relayed withdraw sent only after the confirmation that names the link; without it, zero
 sends; owner 2026-12-02), `HandoffMismatch` (another label, another note, another statement; the matching
 handoff), `AspListRefused` (a list that does not rebuild a posted root, one over the caller's limit, one with a
-duplicate position; a matching list used), `OpeningRefused` (ZAP-0054's import tests; a matching opening merged),
+duplicate position, a length one byte off, a label `≥ r` (Codex L3L4 B-10); a matching list used; an older valid
+list beside a newer malformed one, the note spendable using an older root (B-11)), `OpeningRefused` (ZAP-0054's import tests; a matching opening merged),
 `CustodyAttestationRefused` (ZAP-0053's vectors: an attestation naming another member, one bound to another record
 digest, a role-3 attestation by a member other than the version's, one handed with that member's own role-2
 attestation for the version while the cosigner kept another's, review R4-X-2; the attesting member shown; a cosigner
-with no kept role-2 attestation shows the member as not verified and approves nothing), `AnonTierRefused` (on an incoming and on a full view handle: both withdraws, a
+with no kept role-2 attestation shows the member as not verified and approves nothing; a kept role-2 attestation for
+a proposal that lost the version to another member's record treated as none kept, in both landing orders, Codex L3L4
+E-3; an attest call over a record another seed built refused with nothing signed, E-2; a FROST UA's public
+self-deposit showing the custody terms with the builder not verified before any participant signs, E-5), `AnonTierRefused` (on an incoming and on a full view handle: both withdraws, a
 ragequit and its cooperative proof, a deposit, a KEM publication, a full export from an incoming handle, and a shared
 or another version's export from a per-version handle; the same calls on the spend handle, a per-version export from a
 shared handle, and a request on each view handle, as positive controls), `KemVersionDedicated` (both directions, for
@@ -238,7 +303,10 @@ shared handle, and a request on each view handle, as positive controls), `KemVer
 dedicated version, one for the dedicated token under another version; the dedicated pair issued and published as
 control; review R4-X-3), `KemDedicationsUnconfirmed` (a wallet restored from the seed, the UA
 with two versions: zero requests before `zether_anon_dedications_confirm`, one after, an empty list accepted; a shared
-view handle whose export names no dedication issues at once, both versions shared; a version published after the
+view handle whose export names no dedication, made after the exporter confirmed the empty list, issues at once, both
+versions shared; an export from the restored wallet before its confirmation refused, and after a confirmation naming
+one of two versions carrying that entry (Codex L3L4 D-3, E-4); an export from a wallet with no registered version of
+its seed refused `KemKeyNotOwn`, and made after its first receive (D-6); a version published after the
 import refused on the handle until confirmed there; the same on the original spend handle for a version another
 device of the seed published; reviews R2-Z-2, R3-S-1, R4-S-1), the confirm call's `Argument` (an entry that
 contradicts a held one, a list with two versions for one token of one chain, one with a version for two tokens, 1,025
@@ -255,8 +323,11 @@ published request republished under version 2, sent only once version 2's record
 lands, a payer by UA paying under version 1 before and under version 2 after; review R3-X-3, R4-S-2; and a token
 with a signed request still pending, never landed, dedicated to version 2: the republication sent, the pending
 record dead once it lands; review R4-C-1), `AnonRequestNone` (a payment by UA to a token with none published, by a
-hidden and by a public deposit: zero sends; the published one paid; review R4-X-3), the payment KEM at registration (owner 2026-12-02, ZAP-0054's vectors): the default registration carrying both families' version 1, one transaction where it fits ARCH-POS-0033's block share and `register` then `storePqzPop` then the `setPaymentKemKey` steps where it does not, a restart between the steps resumed, both forms leaving the same state; on the cached path (no `mldsa65` precompile) an `mldsa65` registration with both families splitting by the regular cap on a 200 M block, both entries leaving (review R5-P-1); a registry without `paymentKemFamilies()` refused `RegistryReleaseUnsupported` with zero sends (review R6-X-1, controller call 98), and a `PaymentKemFamily` simulation refusal registered without the entries, with zero entries sent (review R5-S-1); a FROST registration by default carrying no entry, and its first receive showing the custody terms before the group signs (review R5-X-3); switched off for one family, that family registered at its first payment request, the request issued only after the record landed, and on a view handle refused (`AnonTierRefused`, zero sends); a UA registered from a registration blob read back with no entry, repaired at its first receive (review R7-X-1, controller call 108); a registration front-run without its entries repaired by `setPaymentKemKey`, and `GasAboveTxCap` on a pool row (a depositor kind over 2^24, a deposit over the
-block; one under both caps quoted). Each "zero sends" is asserted on a counting gateway and a counting RPC list. With
+hidden and by a public deposit: zero sends; the published one paid; review R4-X-3), the hidden deposit's `auditor` input (both choices on an
+`OPTIONAL` token; `Omit` on `FULL` and `Include` on `NONE` refused `Argument`; Codex L3L4 A-6, B-3, C-3), the payment KEM at registration (owner 2026-12-02, ZAP-0054's vectors): the default registration carrying both families' version 1, one transaction where it fits ARCH-POS-0033's block share and `register` then `storePqzPop` then the `setPaymentKemKey` steps where it does not, a restart between the steps resumed, both forms leaving the same state; on the cached path (no `mldsa65` precompile) an `mldsa65` registration with both families splitting by the regular cap on a 200 M block, both entries leaving (review R5-P-1); a registry without `paymentKemFamilies()` refused `RegistryReleaseUnsupported` with zero sends (review R6-X-1, controller call 98), and a `PaymentKemFamily` simulation refusal registered without the entries, with zero entries sent (review R5-S-1); a FROST registration by default carrying no entry, and its first receive showing the custody terms before the group signs (review R5-X-3); switched off for one family, that family registered at its first payment request, the request issued only after the record landed, and on a view handle refused (`AnonTierRefused`, zero sends); a UA registered from a registration blob read back with no entry, repaired at its first receive (review R7-X-1, controller call 108); a registration front-run without its entries repaired by `setPaymentKemKey`, and `GasAboveTxCap` on a pool row (a depositor kind over 2^24, a deposit over the
+block; one under both caps quoted); the split's boundary pairs (ARCH-POS-0033's block share at and one above, 2^24 at
+and one above, a later step over its own limit) and the SDK's exclusion digest with non-zero unbound `relayer` and
+`feeRecipient` (Codex L3L4 B-19). Each "zero sends" is asserted on a counting gateway and a counting RPC list. With
 them: ZAP-0056's request trace and a lying-node fixture (a leaf page altered, refused because it does not rebuild a ring
 root; a root withheld; two nodes that disagree under the majority option; the honest node as positive control); no
 read of a secret of the destination in any trace, and no read keyed by the destination in the trace of a payment on an
@@ -264,10 +335,24 @@ off-chain request or of a hidden-amount withdraw (controller call 64 as restated
 payee's published request and key, a published request for token A refused when paying token B, a stored `kemPk`
 one byte off its `kemPkHash` refused (the matching record paid; owner 2026-12-02); a note shown as
 received only once its block is final (controller call 66); the terminal facts above (a `CREATOR` withdraw consumed by
-the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired, never cancelled);
+the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired, never cancelled;
+two devices of one seed withdrawing one note with one amount and fee to two recipients, one landing: neither reports
+the other's recipient as paid, both `payout: unproven`, and the same pair as hidden-amount withdraws to two `Y_rcpt`:
+one landed and proven, the other consumed (Codex L3L4 B-1); a deposit whose counter another build took, its label
+there with another leaf, and one whose `sendCounter` a plain transfer took, its label absent: both consumed, the
+build's own record landed as control (B-6); a hidden deposit whose `t.validUntilBlock` passes before the entry's
+bound, expired at the earlier one, in both orders and at equality (B-7, C-9); an ASP root of `seq` 12 read at `aspSeq`
+13 landed by its ring slot, another root in that slot consumed, the slot rotated out shown sequence passed (B-8,
+C-10));
 ZAP-0059's relayer failover (the first relayer refusing: a second build bound to the second relayer, both attempts shown
-live until one lands); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
-proof, the next relayer; the root gone: one re-prove).
+live until one lands; with an in-pool transfer at fees 2 and 5, both payee amounts confirmed and the landed one
+reported, in each inclusion order, Codex L3L4 E-12); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
+proof, the next relayer; the root gone: one re-prove; a live note root beside an association root out of its window:
+the witness rebuilt at the head and one re-prove, Codex L3L4 B-5, C-8; a label an ASP dropped and whose root it posts
+again before the block bound: no new proof, the first attempt shown live and landing, B-2; under `CHAIN_DERIVED` more
+than 30 deposits between the final block and the head: proved from the head's pages and landed, E-8; a re-proved
+attempt refused `POOL_NOT_ADMITTED: pending` by the gateway that holds the stale one, sent to the second relayer and
+settled there, and with one relayer sent only after the stale job reads `dead`, E-9).
 
 **Change (owner 2026-12-09).** (a) **A second step that waits for a chain fact** (a token's republication under a new
 KEM version; the first receive's request after version 1's `setPaymentKemKey`): the second step is prepared and
@@ -282,7 +367,8 @@ once, by whichever pool's SDK round comes first.
 each note with its line (ZAP-0053's recovery), each outgoing deposit for another owner (label, value, leaf index, the
 payee's UA, request and address; its opening in `ua-rs`'s vault, by position; Fable F10-3, F11-7), the labels and deposit records it holds, the checkpoints of ZAP-0056,
 replacement openings (the vault, outside seed-only recovery, ZAP-0054), each paid payment request with the payee's `kemPk`
-(the resend's key, call 64; review R3-X-2) and unrequested notes, apart; each signed `setPaymentRequest` as pending
+(the resend's key, call 64; review R3-X-2) and unrequested notes, apart; per `(token, version)` the `k` values issued
+(outside seed-only recovery; Codex L3L4 C-7); each signed `setPaymentRequest` as pending
 until it lands or is dead (the token's count passed its `seq`; controller call 80, review R4-C-1); a cosigner's
 approved role-2 custody attestations (ZAP-0053; controller call 83, review R4-X-2); the payment KEM versions dedicated
 to a token (ZAP-0087: chain, token and version; as display data only, the dedication point, the block at which the
@@ -290,12 +376,20 @@ version's `setPaymentKemKey` landed on that chain, which a restored wallet re-re
 (display data, absent when the logs are not served; controller call 84, review R4-S-2), and the list of earlier
 versions that still cover the token's history; controller call 75),
 outside seed-only recovery: a wallet restored from the seed, and a view handle, hold the entries the user confirmed or
-the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71). **Note states** shown
+the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71). A hidden set's accounts (CLI-SDK-0004) keep
+none of this on disk: their pool records, the box, pending operations, dedications and events are session-only and
+dropped at lock, the operations still in flight listed then; after reopening, the wallet recovers from the seed
+(ZAP-0053) and confirms its dedications again (Codex L3L4 C-11). **Note states** shown
 by `zether_anon_notes`: spendable; spendable using an older root, at risk; excluded, or no verified witness, with its exit
 (ZAP-0026); revocable (`CREATOR`, by the named depositor); locked for another owner under an exclusion, with the
 cooperative exit (ZAP-0046); outgoing, a deposit for another owner (payee or `unknown`, label, leaf index; under
 `LINEAGE` no exit by this wallet alone, the cooperative exit on the owner's handoff, ZAP-0022; Fable F10-3, controller
-call 146 of the PQZ anonymity spec's §17). **Scans by tier** (ruling 14, ZAP-0087): the reads are ZAP-0056's whole ordered pages for every
+call 146 of the PQZ anonymity spec's §17); unattributed, a group UA's deposit this seed neither rebuilds nor holds a
+record of (label, value, leaf index; another member's, or an own outgoing one whose record is lost; never counted;
+ZAP-0053, Codex L3L4 A-2); own or outgoing, undetermined, a hidden deposit on a full handle until its spend or its
+record decides (ZAP-0053, D-5); a received `LINEAGE` note at a full tree, with the cooperative exit (ZAP-0069; Codex
+L3L4 B-17); and, on a `CREATOR` line, followed to its last known opening, the successor not
+followed (ZAP-0053 (2), A-3). **Scans by tier** (ruling 14, ZAP-0087): the reads are ZAP-0056's whole ordered pages for every
 tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows what the
 spend handle shows (every note and line, withdraws, changes, hidden amounts), except an own hidden deposit's value (Q5:
 its notes shown with their withdraws) and a received hidden credit's amount it reads no spend for (below), and never a spendable state: its notes are shown as watched. **Display states**
@@ -314,8 +408,8 @@ ZAP-0033). A view handle issues payment requests (ZAP-0053's checks on it) and r
 every call that proves, signs or seals for another party (ZAP-0077's last row names them), `AnonTierRefused` with zero
 sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)): every read that feeds a decryption, an acceptance or a recovery under the
-decryption-read rule ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), ZAP-0056) at a final block, the proof's root
-alone at the head (controller call 66), whole ordered pages, and reads of nothing secret of another UA (public data
+decryption-read rule ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), ZAP-0056) at a final block, the proof's roots
+alone at the head (both, ZAP-0056; controller call 66), whole ordered pages, and reads of nothing secret of another UA (public data
 keyed by another UA may be read: a payee's published request and `kemPk`, a watched UA's `paymentKemVersions`, read
 again at each scan by a shared or full view handle, ZAP-0087; controller call 64 as restated by the owner 2026-12-02,
 which closes review R2-Z-4); writes send the
@@ -328,7 +422,8 @@ second pin and no truncated download. **Quotes** take the chain profile's gas ro
 measured row, CLI-SDK-0009's estimate rule, never a figure in SDK code, the quote naming its source. **The row's key**
 (review X-7): a pool row is keyed by the entry and its `variant`, the string of ZAP-0080's columns for that entry in that
 table's order, each named by its value, beside CLI-SDK-0009's key (a direct pool call takes its domain kind from the token
-and has no fresh-lane part); the SDK picks the variant from `poolConfig()` and the operation's own fields, and a column
+and has no fresh-lane part); the SDK picks the variant from `poolConfig()`, the token's disclosure mode, the counters of its scan (`poolNextIndex()`,
+`poolDepositCount()`: a tree's first insert) and the operation's own fields (Codex L3L4 B-14), and a column
 it may not read without a read keyed by the destination (a first credit, a `pendC`-only `pending` of the recipient)
 takes the dearest row of the entry over that column (review Z-10). The key field is CLI-SDK-0009's format's to carry (a
 key outside the format is `GasFieldUnknown`), added with the pool's gas rows. Events by subscription
@@ -339,7 +434,8 @@ landed, consumed, expired or re-proved after `POOL_ROOT_STALE` (ZAP-0060, ZAP-00
 (a note's opening and `ρ`, a replacement opening, the sealed records above) is sealed by `ua-rs` into a box under a
 key of the handle (ZAP-0074's Change of the same day); the SDK stores that box as an item of the `SecureStore` it was
 opened over, whichever it is, and hands it back to `ua-rs`. Feature `zether-anon` does not take `user-profile`.
-"`ua-rs`'s vault" and "the vault" above read as that box. (b) **The reference string's source.** The chain profile
+"`ua-rs`'s vault" and "the vault" above read as that box; its key and scope are ZAP-0074's (one box per UA, pool and
+handle; Codex L3L4 D-9). (b) **The reference string's source.** The chain profile
 names where the release's transcript file is; the SDK fetches it through `scaas-rpc`'s node list
 ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), then checks its sha256 against the release's row
 (`POOL_TRANSCRIPT_SHA256`) before it hands the bytes to the facade, which checks them again (ZAP-0074). A file whose
