@@ -46,7 +46,7 @@ giữ `msig` của PQZ dùng phương án (A), operator. Chi tiết: [pqz-thresh
 |---|---|---|---|---|
 | MuSig2 / FROST (cổ điển) | Các kind `0x0110`–`0x0113`; phiên ua-rs trên `ua-rs-sign` | [repo] | có, kind đã có | giữ nguyên |
 | MPC-ECDSA (GG20, CGGMP21) | Triển khai rộng; nhiều lỗi triển khai 2023–2025 | [paper] [vendor] | có: khóa native hoặc `0x0101` | cho phép qua khóa ngoài T16, không làm gì thêm |
-| ML-DSA ngưỡng, đầu ra FIPS 204 | Quorus (USENIX 2026); preprint masked-Lagrange | [to appear] [preprint] | có: xác minh như `0x0130`/`0x0131`/`0x0134` | theo dõi; T16 khi chín muồi |
+| ML-DSA ngưỡng, đầu ra FIPS 204 | Mithril, Quorus (USENIX 2026); TALUS, Beskar; §3.4 | [to appear] [preprint] | có: xác minh như `0x0130`/`0x0131`/`0x0134` | theo dõi; T16 khi chín muồi |
 | Ringtail, Raccoon ngưỡng, Tanuki | Ngưỡng lattice hai vòng, định dạng chữ ký riêng | [paper] [NIST preview] | không: kind + verifier mới | không trước khi NIST hoặc thị trường chọn |
 | Falcon ngưỡng | Lấy mẫu Gauss trong MPC, CCS 2026 | [to appear] | có thể `0x0132`/`0x0135` [unverified] | theo dõi |
 | HAWK / Kettle | HAWK ngưỡng, ePrint 2026/2288 | [preprint] | không: không có kind HAWK | theo dõi |
@@ -131,6 +131,58 @@ bật nó lên ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013): bản ghi b
 **Phương án hôm nay** là `msig` `0x0120` trên chuỗi: t-of-n các thành viên ML-DSA đã chạy và đủ điều kiện PQ
 ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)); nó tốn m lần kiểm chữ ký và lộ quorum, điều mà khóa ngưỡng sẽ
 che đi.
+
+### 3.4 ML-DSA ngưỡng và lô nhiều người ký: cập nhật 2026-12-12
+
+Chủ dự án quan tâm (2026-12-12): một thao tác, ví dụ một lệnh chuyển, cần nhiều người duyệt bằng khóa hậu lượng tử; và lô
+hàng trăm lệnh của nhiều người khác nhau, ví dụ khi quản trị token. Chưa lên lịch việc gì.
+
+**ML-DSA ngưỡng.** Bốn preview của lời kêu gọi ngưỡng NIST ký ML-DSA. Mọi lược đồ dưới đây cho ra chữ ký FIPS 204 bình
+thường dưới một khóa, nên kết luận ở §3.3 giữ nguyên: không cần kind mới, không đổi hợp đồng.
+
+| Lược đồ | Số người ký | Giả định tin cậy | Vòng online | Tình trạng | Bằng sáng chế |
+|---|---|---|---|---|---|
+| **Mithril** (PQShield, Brave; [ePrint 2026/013](https://eprint.iacr.org/2026/013), [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/Mithril-PW01.pdf)) | tới 6; dự kiến 8 | đa số không trung thực, tới `T − 1` bên bị chiếm | 3 mỗi lần thử, trung bình 6; 751 ms với 4-of-6 qua WAN | bản Go thử nghiệm, dự kiến có bản C; khi hủy không chỉ ra được ai gây ra | hai đơn đang chờ |
+| **Quorus** (J.P. Morgan; [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/Quorus-PW01.pdf)) | tới 64 | đa số người ký trung thực | 16 (Beskar đếm), 16–29 (TALUS đếm) | mã C++ nghiên cứu, "should NOT be considered safe for production uses" | không khai |
+| **TALUS** (Codebat, cùng tác giả với preprint masked-Lagrange ở §3.3; [arXiv 2603.22109](https://arxiv.org/abs/2603.22109), [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/TALUS-PW02.pdf)) | tùy ý, `N ≥ 2T − 1` | đa số trung thực | 2, sau tiền xử lý offline | Rust; bản phân tán chưa xong; giới hạn khoảng 2^13 đến 2^14 chữ ký mỗi khóa, vì tấn công thụ động lấy được khóa sau khoảng 2^30 | một đơn tạm thời ở Mỹ |
+| **Trilithium**, trong SplitForge ([ePrint 2025/675](https://eprint.iacr.org/2025/675), [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/SplitForge-PW01.pdf)) | 2, thêm một bên hỗ trợ tạo ngẫu nhiên tương quan | bên hỗ trợ trung thực | chưa đọc | preview | không khai |
+| **Beskar** (Aarhus; [ePrint 2026/3023](https://eprint.iacr.org/2026/3023)) | số lần thử không tăng theo số người ký | đa số trung thực, an toàn trước bên chủ động phá | 3 | bài báo có bản triển khai: 5 người ký, dưới 700 ms mỗi lần thử ở độ trễ cao | chưa kiểm |
+
+Mọi dòng là [NIST preview] hoặc [preprint]; bài Mithril và Quorus ở USENIX Security 2026. "Không khai" là theo cột bằng sáng
+chế của [trang NIST](https://csrc.nist.gov/projects/threshold-cryptography/tcall-1), không phải kết quả tra cứu của chúng tôi.
+
+- **Tấn công gây lỗi** [preprint]. Một lỗi khiến một bên trung thực dùng lại nonce qua các phiên sẽ làm lộ phần khóa của bên
+  đó; `t` lỗi như vậy cho ra cả khóa, đã chứng minh trọn vẹn trên hai phiên bản Mithril
+  ([ePrint 2026/2566](https://eprint.iacr.org/2026/2566)). Chỉ cần bộ sinh ngẫu nhiên bị quay lui, ví dụ khôi phục một máy ảo.
+- **Mã nguồn mở còn non.** Crate Rust [`threshold-ml-dsa`](https://github.com/lattice-safe/threshold-ml-dsa) (Mithril, chỉ
+  ký ML-DSA-44) có hai cảnh báo nghiêm trọng: trước bản 0.5.0 bước sinh khóa đưa cả khóa cho mọi bên, và các bản 0.3.1 đến
+  0.4.0 ký khi rejection sampling bị tắt.
+- **So với `msig` trên chuỗi** [inference]. Khóa ngưỡng chỉ tốn một chữ ký, một lần kiểm và giấu quorum. Đổi lại, người ký
+  phải online cùng lúc, chuỗi không ghi ai đã duyệt, và phần khóa cũ của thành viên đã rời vẫn dùng được cùng các phần cũ
+  khác cho tới khi những người còn lại làm mới và xóa phần cũ. Tổ chức cần lưu dấu vết phê duyệt thì giữ `msig`.
+- **Kết luận không đổi:** theo dõi, đọc lại sau đợt nộp gói của NIST từ 2027-03-01 đến 2027-03-15.
+
+**Nhiều người ký trong một lô.** Đây là gộp chữ ký, không phải ký ngưỡng: mỗi người giữ khóa và UA riêng, một chứng minh cho
+thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates.md](2026-12-12-lattice-aggregation-candidates.md)).
+
+- Không thêm kind. Trong một `msig`, nó chỉ là một cách mã hóa khác của chữ ký thành viên, và không có lợi khi dưới khoảng
+  130 người ký (tính theo thời gian) hoặc 260 (tính theo số phép toán).
+- **Một quản trị viên tác động nhiều tài khoản** chỉ ký một lần; không có gì để gộp.
+- **Hàng trăm người nắm giữ cùng ký biểu quyết hoặc đồng ý** là trường hợp phù hợp: 10.013 gas mỗi chữ ký ở 512 người, so với
+  28.336 khi kiểm lẻ. Hai giới hạn: chỉ chữ ký Falcon vào được chứng minh Aerie, nên người dùng passkey, ed25519 và ML-DSA vẫn
+  kiểm từng chữ ký; và phần state riêng của mỗi người (cờ đã bỏ phiếu, trọng số, đọc khóa) không giảm [inference].
+- **Hàng trăm người cùng duyệt một lệnh chuyển số tiền lớn** (chủ dự án 2026-12-12) là trường hợp phù hợp thứ hai.
+  - `msig` hiện nay chưa đáp ứng: tối đa 16 thành viên đang bật ([CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)), tức
+    16 × 16 = 256 người ký qua hai tầng của [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038).
+  - Gas khi tính khoảng 21.000 cho mỗi lần đọc bản ghi thành viên [estimate, từ số đo 21.224 của registry cho một thành viên
+    dẫn xuất], chưa kể việc khác: 64 người ký tốn 3,2 M khi kiểm lẻ, 4,8 M với Aerie; 512 người ký tốn 25,4 M so với 16,0 M.
+    Với trần 2^24 (16,8 M) mỗi giao dịch, 512 lần kiểm lẻ không vừa; lô Aerie chỉ vừa sát.
+  - Không cần gộp, nhu cầu này vẫn đáp ứng được bằng cách thu phê duyệt qua nhiều giao dịch: mỗi người hoặc mỗi nhóm duyệt mã
+    băm của lệnh chuyển, phê duyệt cuối cùng đạt ngưỡng thì thực thi. Cách này chạy với mọi kind và không giới hạn số người ký,
+    đổi lại tổng gas cao hơn và phải có trạng thái chờ trên chuỗi [inference]. Chưa có đặc tả.
+- Chấp nhận lô chỉ gồm chữ ký Falcon cho hướng gộp chữ ký (chủ dự án 2026-12-12).
+- Ghi lại như các ca sử dụng của hướng gộp chữ ký. Chưa có kế hoạch làm token biểu quyết (chủ dự án 2026-11-05) và chưa lên
+  lịch xây.
 
 ## 4. Mã hóa và giải mã số dư
 
